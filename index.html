@@ -15736,6 +15736,10 @@ function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=O
   return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
 window.__ps_campagne={PS_ARMEE,psSpec,psPool};
 /* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */
+/* ================= BATAILLES : SUITES DE LA VAGUE 1 (forêt en résolution automatique, artillerie de siège) ================= */
+/* ================= FIN BATAILLES : SUITES ================= */
+/* ================= NAVAL : SUITES DE LA VAGUE 1 (types de navires, côtes réelles pour naval.html) ================= */
+/* ================= FIN NAVAL : SUITES ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();

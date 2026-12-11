@@ -92,4 +92,6 @@
 089-garnisons-population-et-journal-etape-3.part
 090-premiere-partie-et-regles-simples-etape.part
 092-pike-shot-campagne.part
+093-batailles-suites.part
+094-naval-suites.part
 091-boucle.part
