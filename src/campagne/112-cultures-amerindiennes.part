@@ -1,0 +1,20 @@
+/* ================= CULTURES AMÉRINDIENNES : NOMS DE VILLAGES (Brave New World, données) =================
+   Fabriqué par outils/lieux/fabriquer_lieux.py à partir de outils/lieux/nations.json : ne pas modifier à la main.
+   Syllabes tirées de fragments de vrais toponymes de chaque famille de langues, pour vName (bloc 012) : 1 ou 2 débuts + 1 fin.
+   Exemples tirés : iroq : Kanake, Ossosané, Tekonta; algq : Manising, Wabisipi, Nipigamik; cher : Tanasee, Etowah, Hiwasee; musk : Coosa, Tallahassee, Kasihta; timu : Utina, Potano, Ocale; calu : Calos, Muspa, Tequesta; pueb : Hawikku, Halona, Orayvi; atha : Dinetah, Tseyi, Tonasani; maya : Nojpeten, Zacpeten, Yaxha; chic : Mazapil, Mezquitic, Matehuala; mapu : Lumaco, Ranco, Pilmaiquen; tupi : Itapetinga, Piraguaçu, Paratinga; guar : Itaguá, Caaguazú, Guairá; cari : Karukera, Madinina, Hairouna; siou : Bdote, Wakpa, Imniska */
+SYL.iroq=[["onon","kana","tsi","hoch","oga","gan","tio","kah","sken","oswe","gai","tekon","kenta","ossos","teo","ihon","kaien","ona","sone","ta"],["aga","ague","on","ke","ta","ennes","ané","ego","oton","ia"]];
+SYL.algq=[["kichi","mani","wino","naga","mata","pema","shaka","miti","ouaba","ashu","tado","kebe","pisi","mona","wabi","nipi","sako","musko","penob","matta"],["sing","ac","ouan","ka","ague","oc","sipi","gamik","et","kwa"]];
+SYL.cher=[["kitu","cho","tana","tel","usta","eto","nanta","hiwa","keo","tuga","nequa","chota","itse","ama","nunda","talas","tomo","coo"],["wah","ta","see","co","hala","nayi","yi","ee","loo","gi"]];
+SYL.musk=[["coo","tuck","kasi","cowe","ocmul","talla","oaka","chicka","okla","yazo","tombi","pakana","hoba","tali","abi","chuka","koni","okfu","tuska","eufa"],["sa","batchee","hta","ta","hassee","ula","loosa","homa","chee","bee"]];
+SYL.timu=[["uti","pota","oca","sata","moca","yusta","acue","sari","hosta","arapa","tari","yufe","ibi","ita","cascan","agua","ayacu","ocone"],["na","no","le","wa","ma","ga","ca","ja","fi","qua"]];
+SYL.calu=[["calo","mus","teque","maya","escam","guarun","tam","jea","tate","mati","sene","oto","cuchi","coya"],["s","pa","sta","mi","ba","gunve","ga","ca","ye"]];
+SYL.pueb=[["hawi","halo","kia","mat","tsan","pu","tyuo","koty","katish","oray","wal","shungo","awa","misho","wala","giuse","posu","tetsu","kua","nam"],["kku","na","ki","ye","nyi","iti","tya","vi","pi","towa","we","ge"]];
+SYL.atha=[["dine","tse","dzi","be","chi","tona","to","naa","shash","hash","bika","gowa","nde","tsi","kin","ha"],["tah","yi","lii","dzil","kai","ni","sani","bito","ndee"]];
+SYL.maya=[["noj","tay","yal","cha","sak","ix","zac","yax","itz","tip","kan","hol","chun","tzuk","bal","ek","kux","chich"],["peten","sal","ain","kan","ha","uj","mul","tok","che","pop"]];
+SYL.chic=[["maza","mezqui","char","mate","tepe","xi","atoto","toli","jal","zaca","gua","tunal","coli","pina","xala","pa","chiu","tuxa","tama"],["pil","tic","cas","huala","zala","chu","nilco","man","pan","tecas"]];
+SYL.mapu=[["cura","lau","hue","pil","ran","luma","tir","ango","mallo","pai","maqui","tol","colli","mai","pu","nahuel","toque","quila"],["quen","co","mapu","hue","lafquen","lebu","ten","ma","ral","huen"]];
+SYL.tupi=[["ita","tapui","jun","cuma","iba","pira","guana","mara","para","japi","tupi","cama","ari","cuna","jagua","mboi","itape","jacare","guaru","tamoi"],["ba","tuba","tinga","guaçu","pe","rá","mirim","una","tama","ú"]];
+SYL.guar=[["ita","pua","ygua","para","yvy","mbo","tava","caa","guai","pira","arapi","tacu","itapu","acara","yaci","ñe","cura","tape","aña"],["ty","zú","rá","pé","guá","y","rendá","pó","guazú"]];
+SYL.cari=[["wai","karu","madi","hai","ioua","came","lia","oua","bala","kali","ali","tuku","aya","bou"],["kera","nina","rouna","nalao","muiga","lie","bouli","ago","rhogne","ba"]];
+SYL.siou=[["mde","mni","wak","kapo","wita","imni","tin","bdo","sota","ohe","hoka","wase","isan","tanka","mato","owa","kea","waz"],["te","ta","pa","sa","ka","tan","ska","yomni","wan"]];
+for(const k of ["iroq","algq","cher","musk","timu","calu","pueb","atha","maya","chic","mapu","tupi","guar","cari","siou"])VPRE[k]=VPRE[k]||[''];

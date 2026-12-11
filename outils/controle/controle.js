@@ -21,8 +21,9 @@
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
 //      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
 //  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche.
+//  11b. que les lieux de 1607 et les nations amérindiennes (?carte=monde&lieux=1607) soient cohérents et jouables 30 jours.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, lieux)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -341,6 +342,21 @@ async function main() {
     } catch (e) { note('Carte du monde', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-carte-monde.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   } else if (veut('monde')) note('Carte du monde : données absentes (carte/monde/), contrôle sauté', true);
+
+  // 8b. lieux de 1607 et nations amérindiennes (?carte=monde&lieux=1607) : données cohérentes, tous les lieux placés, 30 jours sans erreur
+  if (veut('lieux') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    try {
+      p = await page('?carte=monde&lieux=1607'); await commencer(p);
+      const v = await p.ev(`JSON.stringify({...verifierLieux1607(),N:N.length,PL:PL.length,mer:N.filter(n=>!isLand(n.x,n.y)).map(n=>n.id),
+        nom:vName('iroq','village',7)+' / '+vName('mapu','bourg',11),en:nationsEn(-76.1,42.9),site:(sitesProches(-71.2,46.8,30)[0]||{s:[]}).s[0]})`).then(JSON.parse);
+      const j = await jours(p, 30);
+      const bon = !v.err.length && v.N === v.PL && v.N > 250 && v.nations >= 25 && v.sites > 40 && v.mer.length <= v.N * .1 && v.en.includes('iro') && v.site === 'quebec' && !j.err.length && !p.errs.length && j.day >= 29;
+      note(`Lieux de 1607 : ${v.n} lieux, ${v.nations} nations, ${v.sites} sites, 30 jours`, bon, JSON.stringify({ ...v, err: v.err.slice(0, 5), mer: v.mer.length + " (côtes, avant les tuiles fines) : " + v.mer.slice(0, 6).join(" "), jours: j, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'lieux-1607.png') });
+    } catch (e) { note('Lieux de 1607', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-lieux-1607.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
 
   // 9. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
   if (veut('naval')) {

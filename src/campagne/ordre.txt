@@ -91,5 +91,9 @@
 088-performance-des-grandes-armees-fil-perfo.part
 089-garnisons-population-et-journal-etape-3.part
 090-premiere-partie-et-regles-simples-etape.part
+110-lieux-1607.part
+111-nations-1607.part
+112-cultures-amerindiennes.part
+113-lieux-1607-branchement.part
 092-pike-shot-campagne.part
 091-boucle.part
