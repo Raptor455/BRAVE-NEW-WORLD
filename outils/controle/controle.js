@@ -12,6 +12,8 @@
 //   5. qu'une sauvegarde se reprend au bon jour (à mi-année) ;
 //   6. qu'une partie à deux (deux onglets) reste synchronisée ;
 //   7. que la première partie guidée (Cannes) amène une bataille en moins de 15 jours de jeu.
+//   8. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
+//      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés.
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -187,6 +189,32 @@ async function main() {
       note('Partie à deux : rejoindre et rester synchronisés', ok, `hôte jour ${da.toFixed(2)}, invité jour ${Number(db).toFixed(2)} (${role})` + (A.errs.length + B.errs.length ? ' · ' + [...A.errs, ...B.errs].slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Partie à deux : rejoindre et rester synchronisés', false, String(e.message || e).slice(0, 300)); }
     for (const p of [A, B]) if (p) await p.close();
+  }
+
+  // 8. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
+  {
+    let p;
+    try {
+      p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
+      const joue = async (hash) => {
+        await p.goto(base + 'naval.html?' + Date.now() + hash); // une nouvelle adresse : sinon le seul changement de # ne recharge pas la page await p.waitForFunction(() => window.__naval && window.__naval.S, null, { timeout: 60000 });
+        return p.evaluate(() => { const N = window.__naval; N.aiBoth(true); N.begin(); let err = null;
+          try { for (let i = 0; i < 48000 && !N.S.ended; i++) N.step(1); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
+          const c = N.S.cnt; return { t: Math.round(N.S.time), fin: N.S.ended, w: N.S.winner, bordees: c.fire, coups: c.hit, enfilades: c.rake, res: N.results(), err }; });
+      };
+      const r = await joue('');
+      await p.evaluate(() => window.__naval.render()); await p.screenshot({ path: path.join(RAPPORT, 'naval.png') });
+      const pertes = s => ['sunk', 'capt', 'fled', 'ground'].reduce((a, k) => a + Object.values(s[k]).reduce((x, y) => x + y, 0), 0);
+      const ok = !r.err && !p.errs.length && r.fin && r.bordees > 20 && r.coups > 0 && pertes(r.res.sides[0]) + pertes(r.res.sides[1]) > 0;
+      note('Bataille navale : bordées jusqu\'à la victoire', ok, `${r.t} s, vainqueur ${r.w}, ${r.bordees} bordées, ${r.coups} coups au but, ${r.enfilades} enfilades` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      const cfg = { place: 'Essai', year: '1650', sides: [{ nat: 'car', name: 'A', sq: [{ n: 'Q', t: 'quin', k: 5 }, { n: 'T', t: 'tri', k: 4 }, { n: 'C', t: 'trans', k: 3, troops: 100 }] },
+        { nat: 'pir', name: 'Pirates', natDef: { name: 'Pirates', css: '#4a4038', light: '#e6dccb' }, sq: [{ n: 'L', t: 'tri', k: 6 }] }], land: null };
+      const r2 = await joue('#n=' + Buffer.from(JSON.stringify(cfg)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+      const cles = new Set(r2.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
+      const ok2 = !r2.err && !p.errs.length && r2.fin && [...cles].every(k => ['quin', 'tri', 'trans'].includes(k)) && r2.res.sides[0].start.quin === 5;
+      note('Bataille navale venue de la campagne : mêmes clés de navires', ok2, `${r2.t} s, clés ${[...cles].join(',')}` + (r2.err ? ' · ' + r2.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+    } catch (e) { note('Bataille navale', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-naval.png') }).catch(() => {}); }
+    if (p) await p.close();
   }
 
   await br.close(); srv.close();
