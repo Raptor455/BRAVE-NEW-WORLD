@@ -1691,15 +1691,21 @@ const MD={ok:false,g:6,ts:192,tw:0,th:0,gw:0,gh:0,cls:null,H:null,TB:null,KG:nul
 const MD_N=128,MD_M=384,MD_R=1.5; // cases de relief et de masque par tuile, km par case de relief
 function mdImg(src){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);ok(g.getImageData(0,0,im.width,im.height))};im.onerror=()=>ko(new Error('image '+src));im.src=src})}
 const mdAlt=(d,o)=>d[o]*256+d[o+1]-11000;
+// couche d'ensemble : WebP sans perte (outils/carte/alleger.py, 4 Mo au lieu de 7), sinon PNG ; demandée dès la lecture du script
+const mdImg6=n=>mdImg(MD.url+n+'.webp').catch(()=>mdImg(MD.url+n+'.png'));
+let MD_PRE_J=null,MD_PRE=null;
+if(MONDE){MD_PRE_J=fetch(MD.url+'monde.json').then(r=>r.json());
+  MD_PRE=Promise.all([mdImg6('relief6'),mdImg6('climat6'),fetch(MD.url+'cotes.json').then(r=>r.json()),fetch(MD.url+'fleuves.json').then(r=>r.json())]);
+  MD_PRE.catch(()=>{});MD_PRE_J.catch(()=>{})}
 // dénivelé local (max - min) sur ± K cases, pour distinguer la montagne du haut plateau
 function mdRug(a,w,h,K){const mx=new Float32Array(w*h),mn=new Float32Array(w*h),rug=new Float32Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let M=-1e9,m=1e9;for(let k=-K;k<=K;k++){const v=a[y*w+Math.min(w-1,Math.max(0,x+k))];if(v>M)M=v;if(v<m)m=v}mx[y*w+x]=M;mn[y*w+x]=m}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let M=-1e9,m=1e9;for(let k=-K;k<=K;k++){const o=Math.min(h-1,Math.max(0,y+k))*w+x;if(mx[o]>M)M=mx[o];if(mn[o]<m)m=mn[o]}rug[y*w+x]=Math.max(0,M-Math.max(0,m))}
   return rug}
 async function loadMonde(){
-  const J=await (await fetch(MD.url+'monde.json')).json();
+  const J=await MD_PRE_J;
   MD.g=J.g;MD.ts=J.tuile;MD.tw=J.tw;MD.th=J.th;MD.cls=new Uint8Array(J.tw*J.th);for(let k=0;k<MD.cls.length;k++)MD.cls[k]=J.tuiles.charCodeAt(k)-48;
-  const [R6,C6,CO,FL]=await Promise.all([mdImg(MD.url+'relief6.png'),mdImg(MD.url+'climat6.png'),fetch(MD.url+'cotes.json').then(r=>r.json()),fetch(MD.url+'fleuves.json').then(r=>r.json())]);
+  const [R6,C6,CO,FL]=await MD_PRE;
   const w=R6.width,h=R6.height,n=w*h;MD.gw=w;MD.gh=h;MD.H=new Float32Array(n);MD.TB=new Uint8Array(n);MD.KG=new Uint8Array(n);MD.LF=new Uint8Array(n);
   for(let i=0;i<n;i++){MD.H[i]=mdAlt(R6.data,i*4);MD.TB[i]=R6.data[i*4+2];MD.KG[i]=C6.data[i*4];MD.LF[i]=C6.data[i*4+1]}
   MD.RUG=mdRug(MD.H,w,h,1);
@@ -1715,9 +1721,14 @@ const mdCls=(x,y)=>{const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);return t
 // couche d'ensemble, bilinéaire
 function mdG(arr,x,y){const g=MD.g,u=Math.max(0,Math.min(MD.gw-1.001,x/g-.5)),v=Math.max(0,Math.min(MD.gh-1.001,y/g-.5)),i=u|0,j=v|0,fx=u-i,fy=v-j,o=j*MD.gw+i;
   return (arr[o]*(1-fx)+arr[o+1]*fx)*(1-fy)+(arr[o+MD.gw]*(1-fx)+arr[o+MD.gw+1]*fx)*fy}
+// couche d'ensemble, bicubique (Catmull-Rom) : là où la tuile de détail manque, pentes continues au lieu de facettes de 6 km
+function mdGC(arr,x,y){const g=MD.g,W=MD.gw,u=Math.max(1,Math.min(W-2.001,x/g-.5)),v=Math.max(1,Math.min(MD.gh-2.001,y/g-.5)),i=u|0,j=v|0,fx=u-i,fy=v-j;
+  const cr=(p0,p1,p2,p3,t)=>p1+.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));
+  const row=k=>{const o=(j+k)*W+i;return cr(arr[o-1],arr[o],arr[o+1],arr[o+2],fx)};
+  return cr(row(-1),row(0),row(1),row(2),fy)}
 const mdGc=(arr,x,y)=>{const i=Math.max(0,Math.min(MD.gw-1,Math.floor(x/MD.g))),j=Math.max(0,Math.min(MD.gh-1,Math.floor(y/MD.g)));return arr[j*MD.gw+i]};
 // altitude d'une case de 1,5 km (i, j sur toute la carte) : la tuile si elle est là, sinon la couche d'ensemble
-function mdH15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.h[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.H,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdH15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.h[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGC(MD.H,(i+.5)*MD_R,(j+.5)*MD_R)}
 function mdRug15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.rug[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.RUG,(i+.5)*MD_R,(j+.5)*MD_R)}
 function mdT15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.t[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGc(MD.TB,(i+.5)*MD_R,(j+.5)*MD_R)}
 function mdH(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
@@ -1744,11 +1755,11 @@ async function mdFetch(k){const ti=k%MD.tw,tj=(k/MD.tw)|0,c=MD.cls[k];MD.load.ad
   try{const R=await mdImg(MD.url+'t/r_'+ti+'_'+tj+'.png'),M=c===2?await mdImg(MD.url+'t/m_'+ti+'_'+tj+'.png'):null;
     const n=MD_N*MD_N,h=new Float32Array(n),t=new Uint8Array(n);for(let i=0;i<n;i++){h[i]=mdAlt(R.data,i*4);t[i]=R.data[i*4+2]}
     let m=null;if(M){m=new Uint8Array(MD_M*MD_M);for(let i=0;i<m.length;i++)m[i]=M.data[i*4]>127?1:0}
-    MD.T[k]={h,t,m,rug:mdRug(h,MD_N,MD_N,3),use:MD.n};mdLoaded(ti*MD.ts,tj*MD.ts,(ti+1)*MD.ts,(tj+1)*MD.ts)}
+    MD.T[k]={h,t,m,rug:mdRug(h,MD_N,MD_N,3),use:MD.n};if(typeof perfTuileW==='function'&&PERF.W.length)perfTuileW(k,MD.T[k]);mdLoaded(ti*MD.ts,tj*MD.ts,(ti+1)*MD.ts,(tj+1)*MD.ts)}
   catch(e){console.warn('tuile',ti,tj,e);MD.T[k]=null}
   finally{MD.load.delete(k)}}
 // une tuile arrivée : le relief qu'on a dessiné autour est à refaire
-let MD_DIRTY=[];function mdLoaded(x0,y0,x1,y1){MD_DIRTY.push([x0-2,y0-2,x1+2,y1+2])}
+let MD_DIRTY=[];function mdLoaded(x0,y0,x1,y1){MD_DIRTY.push([x0-4,y0-4,x1+4,y1+4])}
 function mdPump(){if(!MD.ok)return;MD.n++;
   // autour de la vue quand on est assez près pour voir le détail, et autour de chaque armée et flotte
   if(typeof view!=='undefined'&&typeof cv!=='undefined'&&view.s>.35){const x0=-view.ox/view.s,y0=-view.oy/view.s,x1=x0+cv.clientWidth/view.s,y1=y0+cv.clientHeight/view.s;if(x1-x0<2600)mdWant(x0-60,y0-60,x1+60,y1+60)}
@@ -1756,13 +1767,13 @@ function mdPump(){if(!MD.ok)return;MD.n++;
   for(const k of MD.want){if(MD.load.size>=6)break;MD.want.delete(k);if(MD.T[k]===undefined&&!MD.load.has(k))mdFetch(k)}
   if(MD.want.size>400)MD.want.clear();
   let n=0;for(const T of MD.T)if(T)n++;
-  if(n>MD.max){const L=[];MD.T.forEach((T,k)=>{if(T)L.push([T.use,k])});L.sort((a,b)=>a[0]-b[0]);for(let q=0;q<n-MD.max;q++)MD.T[L[q][1]]=undefined}}
+  if(n>MD.max){const L=[];MD.T.forEach((T,k)=>{if(T)L.push([T.use,k])});L.sort((a,b)=>a[0]-b[0]);for(let q=0;q<n-MD.max;q++){MD.T[L[q][1]]=undefined;if(PERF.W.length)perfOubliW(L[q][1])}}}
 // charge tout de suite (en attendant) les tuiles d'un rectangle : pour un calcul qui doit être exact (début de partie, contrôle)
 async function mdEnsure(x0,y0,x1,y1){mdWant(x0,y0,x1,y1);const L=[...MD.want];MD.want.clear();await Promise.all(L.map(k=>MD.T[k]===undefined&&!MD.load.has(k)?mdFetch(k):null))}
 // à chaque image : demandes de tuiles de temps en temps ; les tuiles de fond touchées par une tuile arrivée sont à redessiner
 function mdFrame(){if(++MD.fr%15===0)mdPump();if(!MD_DIRTY.length)return;
   for(const [x0,y0,x1,y1] of MD_DIRTY)for(const [k,T] of TILES){const q=k.split('/'),sz=TS/2**+q[0],i=+q[1],j=+q[2];if(i*sz<x1&&(i+1)*sz>x0&&j*sz<y1&&(j+1)*sz>y0)T.gen=-1}
-  MD_DIRTY=[];PERF.cache.clear()}
+  for(const r of MD_DIRTY)perfDirty(...r);MD_DIRTY=[]}
 /* ================= PROJECTION (km) ================= */
 const LON0=-10.5,LAT1=47.5,KX=111.32*Math.cos(38*Math.PI/180),KY=111.32,MW=MONDE?LAEA.W:42*KX,MH=MONDE?LAEA.H:18.5*KY;
 // prj : (lon, lat) -> km de jeu ; unprj : l'inverse ; latOf : latitude d'un point de la carte
@@ -2293,6 +2304,16 @@ function crossRiv(ax,ay,bx,by){const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Ma
   for(let r=0;r<RIVD.length;r++){const R=RIVD[r];if(R.b[0]>x1||R.b[2]<x0||R.b[1]>y1||R.b[3]<y0)continue;const P=R.P;
     for(let q=1;q<P.length;q++){const [cx,cy]=P[q-1],[dx,dy]=P[q];if(Math.max(cx,dx)<x0||Math.min(cx,dx)>x1||Math.max(cy,dy)<y0||Math.min(cy,dy)>y1)continue;const t=segX(ax,ay,bx,by,cx,cy,dx,dy);if(t!=null)return {r,t,ang:Math.atan2(dy-cy,dx-cx)}}}
   return null}
+// carte du monde : des milliers de fleuves ; les segments sont rangés par cases de 16 km (même résultat : le plus petit fleuve, puis le premier segment)
+let RIVX=null;
+if(MONDE){const _cr=crossRiv;crossRiv=function(ax,ay,bx,by){const K=16;
+  if(!RIVX||RIVX.n!==RIVD.length){const m=new Map();RIVD.forEach((R,r)=>{const P=R.P;for(let q=1;q<P.length;q++){const [cx,cy]=P[q-1],[dx,dy]=P[q];
+      for(let i=Math.floor(Math.min(cx,dx)/K);i<=Math.floor(Math.max(cx,dx)/K);i++)for(let j=Math.floor(Math.min(cy,dy)/K);j<=Math.floor(Math.max(cy,dy)/K);j++){const k=i*65536+j;let L=m.get(k);if(!L)m.set(k,L=[]);L.push(r,q)}}});RIVX={n:RIVD.length,m}}
+  const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Math.min(ay,by),y1=Math.max(ay,by);let best=null,br=1e9,bq=1e9;
+  for(let i=Math.floor(x0/K);i<=Math.floor(x1/K);i++)for(let j=Math.floor(y0/K);j<=Math.floor(y1/K);j++){const L=RIVX.m.get(i*65536+j);if(!L)continue;
+    for(let z=0;z<L.length;z+=2){const r=L[z],q=L[z+1];if(r>br||(r===br&&q>=bq))continue;const P=RIVD[r].P,[cx,cy]=P[q-1],[dx,dy]=P[q];
+      if(Math.max(cx,dx)<x0||Math.min(cx,dx)>x1||Math.max(cy,dy)<y0||Math.min(cy,dy)>y1)continue;const t=segX(ax,ay,bx,by,cx,cy,dx,dy);if(t!=null){best={r,t,ang:Math.atan2(dy-cy,dx-cx)};br=r;bq=q}}}
+  return best}}
 const lineCrossesRiv=P=>{for(let q=1;q<P.length;q++)if(crossRiv(P[q-1][0],P[q-1][1],P[q][0],P[q][1]))return true;return false};
 // fleuves sur la grille de 1,5 km : la marche hors route ne les traverse pas
 let RIVG=null;
@@ -2795,7 +2816,7 @@ function buildSeaGrid(){
   // passages permis entre cases voisines : la ligne entre les centres reste en mer
   const mv=new Uint8Array(w*h),DD=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!sea[k])continue;const x=(i+.5)*c,y=(j+.5)*c;let m=0;
-    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;const NS=MONDE?4:12;for(let s=1;s<NS;s++){if(landC(x+DD[d][0]*c*s/NS,y+DD[d][1]*c*s/NS)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
+    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;const NS=MONDE?4:12;if(MONDE&&!mdCls(x,y)&&!mdCls(x+DD[d][0]*c,y+DD[d][1]*c)){m|=1<<d;continue}for(let s=1;s<NS;s++){if(landC(x+DD[d][0]*c*s/NS,y+DD[d][1]*c*s/NS)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
   Object.assign(SG,{w,h,sea,coast,mv});
   // mouillage de chaque port : de l'eau tout près de la ville, reliée en ligne droite à la grille
   for(const n of N)if(n.port){n.anch=null;const W=nearestWater(n.x,n.y,8,.5);if(W&&seaCell(W[0],W[1])>=0)n.anch=W;
@@ -3715,7 +3736,7 @@ function draw(){
   const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))m++;return m})();
   if(miss0){const absent=l=>{let m=0;const [i0,i1,j0,j1]=tileRange(l,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!TILES.has(l+'/'+i+'/'+j))m++;return m};
     let done=false;for(const l of [L-1,L+1,L-2]){if(l<LMIN||l>LMAX)continue;if(!absent(l)){drawLevel(l,w,h);done=true;break}}
-    if(!done){drawLevel(LMIN,w,h);for(const l of [L-2,L-1])if(l>LMIN)drawLevel(l,w,h)}}
+    if(!done){drawLevel(LMIN,w,h);for(const l of MONDE?[L-3,L-2,L-1,L+1]:[L-2,L-1])if(l>LMIN&&l<=LMAX)drawLevel(l,w,h)}} // carte du monde : chaque trou prend la tuile la plus fine qu'on a, pas le fond le plus large étiré
   if(!PERF.skip.tiles)drawLevel(L,w,h);/*PERF*/
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   perfTiles(L,w,h,miss0,now,lastVT);/*PERF*/
@@ -10468,7 +10489,7 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
-  PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H});
+  PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
 paintRelief=function(w,h){
@@ -10480,7 +10501,7 @@ paintRelief=function(w,h){
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;
-  if(MONDE){PERF.fail=true;return} // carte du monde : relief tiré des tuiles chargées, calculé ici (à faire : envoyer les tuiles aux workers)
+  if(MONDE){perfStartWorkersMonde();return} // carte du monde : les workers reçoivent la couche d'ensemble puis chaque tuile de détail chargée
   try{
     const fns=[hash,vnoise,demS,demC,relH,perfReliefPx].map(f=>f.toString()).join('\n');
     const src=`'use strict';${fns}
@@ -10496,14 +10517,54 @@ onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MK=d.MK;postMess
       wk.onmessage=e=>{const d=e.data;if(d.ready){W.ready=true;PERF.ok=true;perfPump();return}
         const job=W.busy;W.busy=null;PERF.pend.delete(d.key);
         if(d.err){console.warn('relief worker',d.err);perfKill();return}
-        if(job)perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
+        if(job&&perfFrais(job))perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
       wk.onerror=e=>{console.warn('relief worker indisponible',e.message||e);perfKill()};
       wk.postMessage(init);PERF.W.push(W)}
   }catch(e){console.warn('relief : pas de worker',e);perfKill()}}
+// ---- carte du monde : mêmes workers, avec les données du monde ----
+// Chaque worker garde sa copie de la couche d'ensemble (altitudes, dénivelés, part de terre, classes des tuiles)
+// et reçoit les tuiles de détail à leur arrivée (mdFetch) ; il les oublie quand le jeu les oublie.
+// PERF.ep change quand une tuile arrive : un relief calculé avant est jeté, comme le cache.
+PERF.ep=0;PERF.dr=[];
+// une tuile de détail est arrivée sur (x0,y0)-(x1,y1) : seuls les reliefs qui la touchent sont à refaire
+function perfDirty(x0,y0,x1,y1){PERF.ep++;PERF.dr.push([PERF.ep,x0,y0,x1,y1]);if(PERF.dr.length>300)PERF.dr.splice(0,100);
+  for(const [k,E] of PERF.cache)if(!E.b||E.b[0]<x1&&E.b[2]>x0&&E.b[1]<y1&&E.b[3]>y0)PERF.cache.delete(k)}
+// un relief calculé par un worker est-il encore bon (aucune tuile arrivée depuis sur sa zone) ?
+function perfFrais(job){if(job.ep===PERF.ep)return true;const P=job.P,x0=P.wx0,y0=P.wy0,x1=x0+P.W*P.pk,y1=y0+P.H*P.pk;
+  if(PERF.dr.length&&PERF.dr[0][0]>job.ep+1)return false;for(const [e,a,b,c,d] of PERF.dr)if(e>job.ep&&a<x1&&c>x0&&b<y1&&d>y0)return false;return true}
+function perfStartWorkersMonde(){
+  try{
+    const fns=[hash,vnoise,demS,demC,relH,perfReliefPx,mdG,mdGC,mdGc,mdH15,mdRug15,mdH,mdRugAt,mdHC,mdLand].map(f=>f.toString()).join('\n');
+    const src=`'use strict';const MONDE=true,MD_N=${MD_N},MD_M=${MD_M},MD_R=${MD_R};${fns}
+const ss=${ss.toString()};const ROT=${JSON.stringify(ROT)};
+const mdTile=(ti,tj)=>ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.T[tj*MD.tw+ti]:undefined;
+const demH=(x,y,k=0)=>k?demS(DEM.lv[k],DEM.lv[k].a,x,y):mdH(x,y);const demRug=mdRugAt;const landFast=mdLand;
+let DEM=null,LANDD=null,MD=null;
+onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MD=d.MD;MD.T=[];postMessage({ready:1});return}
+  if(d.tuile!=null){MD.T[d.tuile]=d.T;return}if(d.oubli!=null){MD.T[d.oubli]=undefined;return}
+  let D=null;try{D=perfReliefPx(d.P)}catch(err){postMessage({key:d.key,err:String(err)});return}
+  postMessage({key:d.key,D},D?[D.buffer]:[])}`;
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+    // deux workers au plus : chacun garde ~45 Mo de couche d'ensemble
+    const n=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||4)-1)),LD=perfLandD(),g=DEM.lv[1];
+    const init={init:1,DEM:{lv:[{a:null,w:DEM.lv[0].w,h:DEM.lv[0].h,r:DEM.lv[0].r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:DEM.lv[3].a,w:DEM.lv[3].w,h:DEM.lv[3].h,r:DEM.lv[3].r}],w:DEM.w,h:DEM.h,r:DEM.r},
+      LANDD:{d:LD.d,w:LD.w,h:LD.h,R:LD.R},MD:{g:MD.g,ts:MD.ts,tw:MD.tw,th:MD.th,gw:MD.gw,gh:MD.gh,cls:MD.cls,H:MD.H,RUG:MD.RUG,LF:MD.LF,TB:MD.TB}};
+    for(let k=0;k<n;k++){const wk=new Worker(url),W={wk,busy:null,ready:false};
+      wk.onmessage=e=>{const d=e.data;if(d.ready){W.ready=true;PERF.ok=true;perfPump();return}
+        const job=W.busy;W.busy=null;PERF.pend.delete(d.key);
+        if(d.err){console.warn('relief worker',d.err);perfKill();return}
+        if(job&&perfFrais(job))perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
+      wk.onerror=e=>{console.warn('relief worker indisponible',e.message||e);perfKill()};
+      wk.postMessage(init);PERF.W.push(W)}
+    // tuiles déjà là
+    MD.T.forEach((T,k)=>{if(T)perfTuileW(k,T)});
+  }catch(e){console.warn('relief : pas de worker',e);perfKill()}}
+function perfTuileW(k,T){for(const W of PERF.W)W.wk.postMessage({tuile:k,T:{h:T.h,t:T.t,m:T.m,rug:T.rug}})}
+function perfOubliW(k){for(const W of PERF.W)W.wk.postMessage({oubli:k})}
 function perfKill(){PERF.fail=true;PERF.ok=false;for(const W of PERF.W)try{W.wk.terminate()}catch(e){}PERF.W=[];PERF.pend.clear();PERF.queue=[]}
 function perfPump(){if(!PERF.ok)return;for(const W of PERF.W){if(!W.ready||W.busy)continue;let job=null;
   while(PERF.queue.length){const q=PERF.queue.shift();if(!PERF.cache.has(q.P.key)&&!PERF.pend.has(q.P.key)){job=q;break}}
-  if(!job)break;W.busy=job;PERF.pend.set(job.P.key,1);W.wk.postMessage({key:job.P.key,P:job.P})}}
+  if(!job)break;job.ep=PERF.ep;W.busy=job;PERF.pend.set(job.P.key,1);W.wk.postMessage({key:job.P.key,P:job.P})}}
 const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
 function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}

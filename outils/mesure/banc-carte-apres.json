@@ -1,0 +1,91 @@
+{
+ "date": "2026-12-11T21:19:30.117Z",
+ "charge": {
+  "ecran_titre_s": 6.406,
+  "octets_titre_mo": 6.98,
+  "requetes_titre": 29,
+  "partie_s": 0.106,
+  "octets_total_mo": 7.67,
+  "requetes_total": 87,
+  "detail": {
+   "/carte/monde/relief6.webp": 4.02,
+   "/index.html": 1.68,
+   "tuiles": 0.96,
+   "/carte/monde/fleuves.json": 0.6,
+   "/carte/monde/cotes.json": 0.22,
+   "/carte/monde/climat6.webp": 0.21,
+   "/carte/monde/monde.json": 0
+  },
+  "memoire_mo": 386
+ },
+ "vues": [
+  {
+   "nom": "monde",
+   "nette_s": 3.432,
+   "ips": 61,
+   "pire_image_ms": 17,
+   "octets_mo": 0.96,
+   "tuiles": 99
+  },
+  {
+   "nom": "atlantique",
+   "nette_s": 0.355,
+   "ips": 60,
+   "pire_image_ms": 17,
+   "octets_mo": 0,
+   "tuiles": 99
+  },
+  {
+   "nom": "europe",
+   "nette_s": 1.054,
+   "ips": 60,
+   "pire_image_ms": 33,
+   "octets_mo": 0,
+   "tuiles": 99
+  },
+  {
+   "nom": "quebec_proche",
+   "nette_s": 1.283,
+   "ips": 49,
+   "pire_image_ms": 67,
+   "octets_mo": 0.06,
+   "tuiles": 102
+  },
+  {
+   "nom": "mexique_proche",
+   "nette_s": 1.364,
+   "ips": 59,
+   "pire_image_ms": 33,
+   "octets_mo": 0.32,
+   "tuiles": 115
+  },
+  {
+   "nom": "andes_tres_proche",
+   "nette_s": 0.787,
+   "ips": 61,
+   "pire_image_ms": 17,
+   "octets_mo": 0.21,
+   "tuiles": 124
+  },
+  {
+   "nom": "paris_tres_proche",
+   "nette_s": 0.859,
+   "ips": 60,
+   "pire_image_ms": 33,
+   "octets_mo": 0,
+   "tuiles": 124
+  },
+  {
+   "nom": "glissement_cote_us",
+   "ips": 60,
+   "pire_image_ms": 33
+  },
+  {
+   "nom": "zoom_paris",
+   "ips": 60,
+   "pire_image_ms": 33
+  }
+ ],
+ "sim_ms_par_jour": 7,
+ "erreurs": []
+}
