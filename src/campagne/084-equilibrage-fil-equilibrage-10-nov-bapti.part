@@ -67,8 +67,8 @@ function eqStart218(){if(!S||S.day>3||S.eqStart)return;S.eqStart=1;
     if((a.sub||[]).length===3){const MAP={hcav:1,ncav:1,iber:2,sling:3,eleph:3};for(let i=n0;i<a.units.length;i++)a.units[i].cp=MAP[a.units[i].t]||0}}}
 {const _ngE=newGame;newGame=function(){const r=_ngE.apply(this,arguments);try{eqStart218();eqMilAll();S.eqMil=1}catch(e){console.error(e)}return r}}
 {const _psE=peo218Setup;peo218Setup=function(k){const r=_psE.apply(this,arguments);try{const P=EQ_PEO[k];if(P&&!S.eqPeo){S.eqPeo=1;
-    const L=S.armies.filter(a=>a.side==='car'&&!a.dead&&!a.g);const a=L.find(x=>x.name===P.army)||L.sort((p,q)=>q.units.length-p.units.length)[0];
-    eqAdd(a,P.add);if(P.gold)S.gold.car=(S.gold.car||0)+P.gold}eqMilAll()}catch(e){console.error(e)}return r}}
+    const L=S.armies.filter(a=>a.side===ME()&&!a.dead&&!a.g);const a=L.find(x=>x.name===P.army)||L.sort((p,q)=>q.units.length-p.units.length)[0];
+    eqAdd(a,P.add);if(P.gold)S.gold[ME()]=(S.gold[ME()]||0)+P.gold}eqMilAll()}catch(e){console.error(e)}return r}}
 // ---- 5. états-majors de départ (11 nov., Baptiste : « 2 sous-généraux en plus du général principal à toutes les armées de départ, organisées en corps ») ----
 const EQ_STAFF={'Hannibal':['Maharbal','Magon'],'Hasdrubal':['Hannon','Bostar'],'Giscon':['Adherbal','Bomilcar'],
   'P. Cornelius Scipio':['Cn. Cornelius Scipio','P. Scipio le Jeune'],'Ti. Sempronius Longus':['Sex. Pomponius','M. Aemilius Lepidus'],'C. Flaminius':['L. Manlius Vulso','C. Centenius'],
@@ -104,7 +104,7 @@ function eqStaff(a){if(!a||a.dead||a.g||a.units.length<3||a._eqSt)return;a._eqSt
   eqCorps(a)}
 function eqStaffAll(){if(!S||!S.armies||!S.gens||(S.day||0)>3)return;for(const a of S.armies)try{eqStaff(a)}catch(e){console.error(e)}}
 {const _ngS=newGame;newGame=function(){const r=_ngS.apply(this,arguments);try{eqStaffAll()}catch(e){console.error(e)}return r}}
-{const _psS=peo218Setup;peo218Setup=function(k){const r=_psS.apply(this,arguments);try{eqStaffAll();for(const a of S.armies)if(a.side==='car'&&!a.dead&&!a.g&&a._eqSt)eqCorps(a)}catch(e){console.error(e)}return r}}
+{const _psS=peo218Setup;peo218Setup=function(k){const r=_psS.apply(this,arguments);try{eqStaffAll();for(const a of S.armies)if(a.side===ME()&&!a.dead&&!a.g&&a._eqSt)eqCorps(a)}catch(e){console.error(e)}return r}}
 {const _dS=daily;daily=function(d){const r=_dS.apply(this,arguments);try{if(S&&(S.day||0)<=3)eqStaffAll()}catch(e){console.error(e)}return r}}
 // coop (trésors séparés par commandement) : les régiments ajoutés au départ sont payés par un trésor de guerre de leur commandement
 // (argent des mines d'Ibérie pour Hannibal, subsides du Sénat pour Scipion), tant qu'ils vivent ; sinon le commandement d'Hannibal fait faillite au 3e mois.

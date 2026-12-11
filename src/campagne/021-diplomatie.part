@@ -1,29 +1,84 @@
 /* ================= DIPLOMATIE ================= */
+// attitudes des peuples mineurs : une par puissance en jeu (S.fac[f][camp]) ; une puissance ajoutée part de 0
+function facNorm(){if(!S||!S.fac)return;const L=sidesList();for(const f in S.fac){const F=S.fac[f];for(const s of L)if(typeof F[s]!=='number')F[s]=0}}
+// la meilleure attitude du peuple envers une AUTRE puissance que s (0 s'il n'y en a pas)
+function attOther(F,s){let m=null;for(const o of sidesList())if(o!==s){const v=F[o]||0;if(m===null||v>m)m=v}return m===null?0:m}
+// l'ennemi principal d'une puissance (pour les textes et les jauges) : Rome pour Carthage, Carthage pour Rome, sinon le premier ennemi
+function mainFoe(s){const f=foesOf(s);if(s!=='rom'&&f.includes('rom'))return 'rom';if(f.includes('car'))return 'car';return f[0]||(s==='rom'?'car':'rom')}
 function contact(side,f){
   return N.some(n=>ownerN(n.i)===f&&(S.armies.some(a=>a.side===side&&Math.hypot(a.x-n.x,a.y-n.y)<160)||N.some(m=>ownerN(m.i)===side&&Math.hypot(m.x-n.x,m.y-n.y)<180)));
 }
 function joinAlliance(f,side){
   S.fac[f].st='allie_'+side;
   N.forEach(n=>{if(ownerN(n.i)===f){S.own[n.id]=side;delete S.siege[n.id]}});
-  S.armies.forEach(a=>{if(a.side===f){a.side=side;a.name=(side==='car'?'Alliés ':'Socii ')+'– '+a.name.replace(/^Garnison d(e |')/,'')}});
+  S.armies.forEach(a=>{if(a.side===f){a.side=side;a.name=(side==='rom'?'Socii ':'Alliés ')+'– '+a.name.replace(/^Garnison d(e |')/,'')}});
   log(`Ralliement : ${FAC[f].n} rejoint le camp de ${sideName(side)} !`);territoryDirty=true;
 }
 function dipAction(f,kind){
-  const F=S.fac[f];if(F.cd>0||F.st!=='neutre')return;
-  if(kind==='env'){if(S.gold.car<25)return;S.gold.car-=25;const g=6+Math.round(Math.random()*10);F.car=Math.min(100,F.car+g);F.cd=1;log(`Émissaires envoyés (${FAC[f].n}) : attitude +${g}.`)}
-  if(kind==='gift'){if(S.gold.car<120)return;S.gold.car-=120;F.car=Math.min(100,F.car+25);F.rom-=5;F.cd=1;log(`Présents bien reçus (${FAC[f].n}) : attitude +25.`)}
-  if(kind==='ally'){const ch=Math.min(.95,.3+(F.car-50)/100);F.cd=2;if(Math.random()<ch)joinAlliance(f,'car');else{F.car-=5;log(`Alliance refusée (${FAC[f].n}) pour l'instant.`)}}
+  const F=S.fac[f],me=ME();if(F.cd>0||F.st!=='neutre')return;facNorm();
+  if(kind==='env'){if(S.gold[me]<25)return;S.gold[me]-=25;const g=6+Math.round(Math.random()*10);F[me]=Math.min(100,F[me]+g);F.cd=1;log(`Émissaires envoyés (${FAC[f].n}) : attitude +${g}.`)}
+  if(kind==='gift'){if(S.gold[me]<120)return;S.gold[me]-=120;F[me]=Math.min(100,F[me]+25);for(const o of foesOf(me))F[o]=(F[o]||0)-5;F.cd=1;log(`Présents bien reçus (${FAC[f].n}) : attitude +25.`)}
+  if(kind==='ally'){const ch=Math.min(.95,.3+(F[me]-50)/100);F.cd=2;if(Math.random()<ch)joinAlliance(f,me);else{F[me]-=5;log(`Alliance refusée (${FAC[f].n}) pour l'instant.`)}}
   renderAll();openDip();
 }
-const canAlly=F=>F.car>=50&&F.car>F.rom+15;
+const canAlly=(F,s)=>{s=s||ME();const v=F[s]||0;return v>=50&&v>attOther(F,s)+15};
+// chaque puissance de l'IA courtise le peuple neutre le mieux disposé envers elle (avec Carthage et Rome seules : Rome, comme avant)
 function aiDiplomacy(){
-  let best=null,bv=-1e9;
-  for(const f in S.fac){const F=S.fac[f];if(F.st!=='neutre'||!contact('rom',f))continue;const v=F.rom-F.car;if(v>bv){bv=v;best=f}}
-  if(!best)return;const F=S.fac[best];F.rom=Math.min(100,F.rom+6+Math.random()*6);
-  if(F.rom>=60&&F.rom>F.car+20&&Math.random()<.3)joinAlliance(best,'rom');
+  facNorm();
+  for(const s of aiSides()){
+    let best=null,bv=-1e9;
+    for(const f in S.fac){const F=S.fac[f];if(F.st!=='neutre'||!contact(s,f))continue;const v=F[s]-attOther(F,s);if(v>bv){bv=v;best=f}}
+    if(!best)continue;const F=S.fac[best];F[s]=Math.min(100,F[s]+6+Math.random()*6);
+    if(F[s]>=60&&F[s]>attOther(F,s)+20&&Math.random()<.3)joinAlliance(best,s);
+  }
+  try{aiPowers()}catch(e){console.error(e)}
 }
 function shiftOpinion(x,y,winner,loser){
   const fs=new Set();N.forEach(n=>{const o=ownerN(n.i);if(o&&S.fac[o]&&Math.hypot(n.x-x,n.y-y)<300)fs.add(o)});
   fs.forEach(f=>{const F=S.fac[f];if(F.st!=='neutre')return;if(F[winner]!==undefined)F[winner]=Math.min(100,F[winner]+6);if(F[loser]!==undefined)F[loser]-=4});
 }
 
+/* ---------- DIPLOMATIE ENTRE PUISSANCES (S.rel) : guerre, paix, alliance ----------
+   Tout passe par setRel. La guerre historique Carthage–Rome ne se négocie pas ici (pwLocked).
+   S.relD[clé] : jour du dernier changement (posé la première fois qu'on regarde la paire) · S.pwOff : propositions faites à un joueur · S.pwCd[clé] : une démarche par mois. */
+const PW_REL={guerre:'en guerre',paix:'en paix',allie:'alliés'};
+const pwLocked=(a,b)=>relKey(a,b)==='car|rom';
+const pwOthers=s=>sidesList().filter(o=>o!==s&&isMajor(o));
+// la diplomatie entre puissances n'existe que s'il y a d'autres puissances que Carthage et Rome
+const pwActive=()=>sidesList().some(s=>s!=='car'&&s!=='rom');
+function relSince(a,b){S.relD=S.relD||{};const k=relKey(a,b);if(S.relD[k]==null)S.relD[k]=Math.floor(S.day);return Math.floor(S.day)-S.relD[k]}
+// force d'une puissance : ses armées et ses villes
+function pwForce(s){let v=0;for(const a of S.armies)if(a.side===s&&!a.dead)v+=strength(a);for(const n of N)if(!n.col&&ownerN(n.i)===s)v+=60*(1+n.size);return v}
+function pwSet(a,b,v){if(a===b||relOf(a,b)===v)return;const was=relOf(a,b);setRel(a,b,v);S.relD=S.relD||{};S.relD[relKey(a,b)]=Math.floor(S.day);
+  if(v!=='guerre')for(const id in S.siege){const sg=S.siege[id],o=ownerN(NI[id]);if(sg&&((sg.side===a&&o===b)||(sg.side===b&&o===a)))delete S.siege[id]}
+  S.pwOff=(S.pwOff||[]).filter(x=>relKey(x.from,x.to)!==relKey(a,b));
+  const A=sideName(a),B=sideName(b);
+  log(v==='guerre'?`${A} déclare la guerre à ${B} !`:v==='paix'?(was==='allie'?`${A} et ${B} rompent leur alliance : ils restent en paix.`:`La paix est signée entre ${A} et ${B}.`):`${A} et ${B} concluent une alliance.`);
+  if((a===ME()||b===ME())&&v==='guerre')S.paused=true;
+  territoryDirty=true}
+// une puissance de l'IA accepte-t-elle ce que lui propose « from » ?
+function pwAccepts(s,from,k){
+  if(k==='paix'){const fs=pwForce(s),ff=pwForce(from);return fs<ff*1.3||foesOf(s).length>1&&fs<ff*2}
+  if(k==='allie'){const com=foesOf(s).some(x=>x!==from&&atWar(from,x));return com&&relSince(s,from)>=60}
+  return false}
+// le joueur de cet écran : déclarer la guerre, proposer la paix ou l'alliance, rompre une alliance, répondre à une proposition
+function pwAct(o,k){const me=ME();if(!isMajor(o)||o===me||pwLocked(me,o))return;const r=relOf(me,o),key=relKey(me,o);S.pwCd=S.pwCd||{};
+  if(k==='guerre'){if(r==='guerre')return;if(relSince(me,o)<360&&S.dv){S.dv.rep=Math.max(0,S.dv.rep-10);log(`Vous rompez une paix récente avec ${sideName(o)} : tous les peuples s'en souviendront (réputation −10).`)}pwSet(me,o,'guerre')}
+  else if(k==='rompre'){if(r!=='allie')return;pwSet(me,o,'paix')}
+  else if(k==='paix'||k==='allie'){if((k==='paix'&&r!=='guerre')||(k==='allie'&&r!=='paix'))return;if((S.pwCd[key]||0)>S.day)return;S.pwCd[key]=Math.floor(S.day)+30;
+    if(isHuman(o)){S.pwOff=(S.pwOff||[]).filter(x=>!(x.from===me&&x.to===o));S.pwOff.push({from:me,to:o,k,until:Math.floor(S.day)+30});log(`Vous proposez ${k==='paix'?'la paix':'une alliance'} à ${sideName(o)}.`)}
+    else if(pwAccepts(o,me,k))pwSet(me,o,k);
+    else log(`${sideName(o)} repousse votre proposition ${k==='paix'?'de paix':"d'alliance"}.`)}
+  renderAll()}
+function pwAnswer(i,yes){const L=S.pwOff||[],x=L[i];if(!x||x.to!==ME())return;L.splice(i,1);
+  if(yes&&relOf(x.from,x.to)===(x.k==='paix'?'guerre':'paix'))pwSet(x.from,x.to,x.k);else if(!yes)log(`Vous repoussez la proposition ${x.k==='paix'?'de paix':"d'alliance"} de ${sideName(x.from)}.`);renderAll()}
+// l'IA, une fois par mois : la paix quand la guerre tourne mal, une alliance contre un ennemi commun, rarement une guerre opportuniste
+function aiPowers(){if(!pwActive())return;const D=Math.floor(S.day);S.pwOff=(S.pwOff||[]).filter(x=>x.until>D);
+  for(const s of aiSides()){if(!isMajor(s))continue;const fs=pwForce(s);
+    for(const o of pwOthers(s)){if(pwLocked(s,o))continue;const r=relOf(s,o),since=relSince(s,o),fo=pwForce(o);let k=null;
+      if(r==='guerre'&&since>=180&&(fs<fo*.6||foesOf(s).length>2&&Math.random()<.3))k='paix';
+      else if(r==='paix'&&since>=180&&foesOf(s).some(x=>x!==o&&atWar(o,x))&&Math.random()<.1)k='allie';
+      else if(r==='paix'&&since>=360&&foesOf(s).length<=1&&fs>fo*2&&Math.random()<.03){pwSet(s,o,'guerre');break}
+      if(!k)continue;
+      if(isHuman(o)){const ck=relKey(s,o);S.pwCd=S.pwCd||{};if(!S.pwOff.some(x=>x.from===s&&x.to===o)&&!((S.pwCd['ia|'+ck]||0)>D)){S.pwCd['ia|'+ck]=D+120;S.pwOff.push({from:s,to:o,k,until:D+30});if(o===ME())log(`${sideName(s)} vous propose ${k==='paix'?'la paix':'une alliance'} (fenêtre Diplomatie, 30 jours pour répondre).`)}break}
+      if(pwAccepts(o,s,k)){pwSet(s,o,k);break}}}}

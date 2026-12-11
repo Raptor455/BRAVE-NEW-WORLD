@@ -85,13 +85,13 @@ function armyFoodDaily(a,home,sup){
   else if(sup)a.food=Math.min(max,a.food+a.units.length*1.5);
   else{const lt=a.legs.length?a.legs[0].type:null;a.food-=a.units.length*((ROAD[lt]&&ROAD[lt].food)||1);
     // fourrage en passant : le village le plus proche donne un peu (les neutres grognent)
-    if(a.food<max*.7){const v=nearestVillage(a.x,a.y,5);if(v&&!vRuined(v)){const rel=vRel(v,a.side);if(rel!=='own'){const got=vTake(v,a,a.units.length*(lt==='chemin'?3:1.5));if(got>0&&rel==='neutre'&&!FAC[a.side].a){const o=ownerN(v.t);S.fac[o][a.side]-=.15}}}}}
-  if(a.food<=0){a.food=0;if(!a._starve){a._starve=1;if(a.side==='car')log(`${a.name} n'a plus de vivres : l'armée fond. Fourragez, pillez ou rentrez sur vos terres.`)}}else a._starve=0;
+    if(a.food<max*.7){const v=nearestVillage(a.x,a.y,5);if(v&&!vRuined(v)){const rel=vRel(v,a.side);if(rel!=='own'){const got=vTake(v,a,a.units.length*(lt==='chemin'?3:1.5));if(got>0&&rel==='neutre'&&!FAC[a.side].a){const o=ownerN(v.t);S.fac[o][a.side]=(S.fac[o][a.side]||0)-.15}}}}}
+  if(a.food<=0){a.food=0;if(!a._starve){a._starve=1;if(a.side===ME())log(`${a.name} n'a plus de vivres : l'armée fond. Fourragez, pillez ou rentrez sur vos terres.`)}}else a._starve=0;
   a.food=Math.min(max,a.food)}
-// IA : une armée romaine affamée en terre ennemie pille le village le plus proche
-function aiForage(a){if(a.side==='car'||a.g||a.ship||a.inG||FAC[a.side].a)return;const max=armyFoodMax(a);aFood(a);if(a.food>max*.45)return;
+// IA : une armée de l'IA (romaine d'abord) affamée en terre ennemie pille le village le plus proche
+function aiForage(a){if(isHuman(a.side)||a.g||a.ship||a.inG||FAC[a.side].a)return;const max=armyFoodMax(a);aFood(a);if(a.food>max*.45)return;
   const v=nearestVillage(a.x,a.y,6);if(!v||vRuined(v))return;const rel=vRel(v,a.side);
-  if(rel==='hostile'){const r=vPillage(v,a);const t=N[v.t];if(ownerN(v.t)==='car'||visAt(v.x,v.y)>=1)log(`Les Romains pillent ${v.n}, près ${deN(t.n)}.`)}
+  if(rel==='hostile'){const r=vPillage(v,a);const t=N[v.t];if(ownerN(v.t)===ME()||visAt(v.x,v.y)>=1)log(`${a.side==='rom'?'Les Romains pillent':sideName(a.side)+' pille'} ${v.n}, près ${deN(t.n)}.`)}
   else if(rel!=='own')vForage(v,a)}
 // ---- dessin ----
 // fixe, dans les tuiles : maisons à taille réelle, champs autour ; repère discret de loin
@@ -140,7 +140,7 @@ function pickVillage(mx,my){const s=view.s;if(s<1.2)return null;const [wx,wy]=to
 // ---- panneau ----
 const REL_TXT={own:'à vous',hostile:'ennemi',neutre:'neutre',autre:'',libre:''};
 function villageBlock(v,a,main){
-  const t=N[v.t],o=ownerN(v.t),st=vSt(v),ru=vRuined(v),rel=vRel(v,'car'),cap=VK[v.k].cap;
+  const t=N[v.t],o=ownerN(v.t),st=vSt(v),ru=vRuined(v),rel=vRel(v,ME()),cap=VK[v.k].cap;
   let h=main?`<h2>${esc(v.n)}</h2>`:`<h3>${VK[v.k].n} : ${esc(v.n)}</h3>`;
   h+=`<p>${o?`<span class="tag" style="border-color:rgb(${FAC[o].c})">${sideName(o)}</span>`:''}<span class="tag">${VK[v.k].n}</span><span class="tag">${TERR[terrainAt(v.x,v.y)].n}</span></p>`;
   h+=`<p class="sub">Dépend ${deN(t.n)}. ${ru?`Pillé et brûlé${S.vil[v.id].by?' par '+sideName(S.vil[v.id].by):''} : rien à prendre avant ${Math.ceil((S.vil[v.id].r-S.day)/30)} mois.`:`Réserves : ${st.f>=cap*.75?'greniers pleins':st.f>=cap*.4?'bonnes':st.f>=cap*.15?'maigres':'presque vides'} (${Math.round(st.f)} rations de régiment).`}</p>`;
@@ -149,20 +149,20 @@ function villageBlock(v,a,main){
   const btn=(id,lbl,tip,dis)=>`<button id="${id}" type="button" title="${tip}" ${dis?'disabled':''}>${lbl}</button>`;
   h+=`<div class="row">`;
   if(rel==='own')h+=btn('vReq','Réquisitionner',"Prend les vivres du village sans payer (ce sont vos terres)",ru||buy<1);
-  else if(rel!=='hostile')h+=btn('vBuy',`Acheter des vivres (${cost} or)`,"Paie les paysans : aucun ressentiment",ru||buy<1||S.gold.car<cost);
+  else if(rel!=='hostile')h+=btn('vBuy',`Acheter des vivres (${cost} or)`,"Paie les paysans : aucun ressentiment",ru||buy<1||S.gold[ME()]<cost);
   if(rel!=='own')h+=btn('vFor','Fourrager',rel==='neutre'?'Prend les vivres sans payer : le peuple voisin vous en voudra un peu':'Prend les vivres sans payer',ru||buy<1);
   if(rel!=='own')h+=btn('vPil',`Piller et brûler (+${VK[v.k].loot} or)`,rel==='neutre'?'Butin et vivres, mais ce peuple neutre et ses voisins vous en voudront beaucoup':'Butin et vivres ; le village ne produit plus rien pendant 8 mois et sa ville perd du revenu',ru);
   else h+=btn('vBrn','Brûler les champs',"Terre brûlée : plus rien à prendre ici pour l'ennemi pendant plus de 6 mois",ru);
   h+=btn('vAsk','Interroger les habitants',"Signale les armées ennemies à moins de 90 km",q);
-  if(v.k==='bourg'&&rel==='own')h+=btn('vAux',`Lever des auxiliaires (${AUX_COST} or)`,"Un régiment local à demi-effectif, une fois tous les six mois",aux||S.gold.car<AUX_COST||a.units.length>=MAXU);
+  if(v.k==='bourg'&&rel==='own')h+=btn('vAux',`Lever des auxiliaires (${AUX_COST} or)`,"Un régiment local à demi-effectif, une fois tous les six mois",aux||S.gold[ME()]<AUX_COST||a.units.length>=MAXU);
   return h+`</div>`}
 function bindVillage(v,a){const B=(id,f)=>{const e=$(id);if(e)e.onclick=f};
   B('vReq',()=>{const g=vTake(v,a,1e9);log(`${a.name} réquisitionne ${Math.round(g)} rations à ${v.n}.`);renderAll()});
   B('vBuy',()=>{const c=vBuy(v,a);if(c)log(`${a.name} achète des vivres à ${v.n} pour ${c} or.`);renderAll()});
   B('vFor',()=>{const g=vForage(v,a);log(`${a.name} fourrage autour ${deN(v.n)} : ${Math.round(g)} rations.`);renderAll()});
   B('vPil',()=>{const go=()=>{const r=vPillage(v,a);log(`${a.name} pille et brûle ${v.n} : ${r.g} or, ${Math.round(r.got)} rations.`);renderAll()};
-    if(vRel(v,'car')==='neutre'){const o=ownerN(v.t);modal(`<h2>Piller ${esc(v.n)} ?</h2><p>Ce village dépend ${deN(N[v.t].n)}, chez les ${FAC[o].n}, qui sont neutres. Ils s'en souviendront, et leurs voisins aussi.</p><div class="row"><button class="warn" id="mYes" type="button">Piller quand même</button><button class="go" id="mNo" type="button">Annuler</button></div>`);$('mYes').onclick=()=>{closeModal();go()};$('mNo').onclick=closeModal}else go()});
-  B('vBrn',()=>{vBurn(v,'car');log(`${a.name} brûle les champs de ${v.n} : l'ennemi n'y trouvera rien.`);renderAll()});
+    if(vRel(v,ME())==='neutre'){const o=ownerN(v.t);modal(`<h2>Piller ${esc(v.n)} ?</h2><p>Ce village dépend ${deN(N[v.t].n)}, chez les ${FAC[o].n}, qui sont neutres. Ils s'en souviendront, et leurs voisins aussi.</p><div class="row"><button class="warn" id="mYes" type="button">Piller quand même</button><button class="go" id="mNo" type="button">Annuler</button></div>`);$('mYes').onclick=()=>{closeModal();go()};$('mNo').onclick=closeModal}else go()});
+  B('vBrn',()=>{vBurn(v,ME());log(`${a.name} brûle les champs de ${v.n} : l'ennemi n'y trouvera rien.`);renderAll()});
   B('vAsk',()=>{const n=vAsk(v,a);log(n?`Les habitants ${deN(v.n)} parlent : ${n} troupe${n>1?'s':''} ennemie${n>1?'s':''} vue${n>1?'s':''} dans la région.`:`Les habitants ${deN(v.n)} n'ont vu passer aucun ennemi.`);renderAll()});
   B('vAux',()=>{const t=vAux(v,a);if(t)log(`${v.n} fournit un régiment : ${UT[t].n}.`);renderAll()})}
 const armyVillage=a=>a.legs.length||a.ship||a.inG?null:nearestVillage(a.x,a.y,3);
