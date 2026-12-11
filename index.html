@@ -15736,7 +15736,59 @@ function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=O
   return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
 window.__ps_campagne={PS_ARMEE,psSpec,psPool};
 /* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */
-/* ================= BATAILLES : SUITES DE LA VAGUE 1 (forêt en résolution automatique, artillerie de siège) ================= */
+/* ================= BATAILLES : SUITES DE LA VAGUE 1 (forêt en résolution automatique, artillerie de siège) =================
+   1. Couvert dans la résolution automatique (odds, autoResolve) comme dans la bataille jouée (src/bataille/031) :
+      en forêt, la cavalerie ne charge plus en ligne, les canons n'ont plus de champ de tir, la fumée et les troncs gâchent
+      les salves ; marais et montagne gênent aussi chevaux et canons. Les types UT[t].forest (guerriers, tireurs amérindiens)
+      ne sont pas touchés ici : leur bonus propre vient du fil « diplomatie amérindienne » (bloc 145). Le vaincu d'un combat
+      sous bois ou dans le marais se dérobe mieux (pertes ×0,85). Les assauts de murs (b.assault) gardent leurs règles.
+   2. Artillerie de siège : les canons lourds (×1) et légers (×0,35) des assiégeants (batteries = hommes / UT.men)
+      avancent le siège chaque jour, usent la garnison et ouvrent une brèche (sg.breach, comme la mine du bloc 050) au bout
+      d'un nombre de jours de batterie qui dépend de la taille de la ville ; à l'assaut, les murs comptent moins (engW).
+      Les machines antiques du génie (bloc 058/075) prennent leurs noms d'époque. */
+const COUVERT={foret:{cav:.7,lcav:.8,art:.55,feu:.85},marais:{cav:.75,lcav:.8,art:.7,feu:1},montagne:{cav:.8,lcav:.9,art:.8,feu:1}};
+const ARME_FEU={mousquet:1,arquebuse:1,tercio:.5,enfants:.6,dragons:.8,cuirass:.3,reitres:.5};
+// multiplicateur de puissance d'un camp sur ce terrain (1 en plaine) : moyenne des malus pondérée par power()
+function couvertK(ids,ter){const C=COUVERT[ter];if(!C)return 1;let p0=0,p1=0;
+  for(const u of bFlat(ids)){const U=UT[u.t];if(!U)continue;const w=u.men/U.men*uCost(u);p0+=w;
+    let k=1;if(!U.forest){const kk=U.k;if(C[kk])k*=C[kk];if(ARME_FEU[u.t])k*=1-(1-C.feu)*ARME_FEU[u.t]}p1+=w*k}
+  return p0>0?p1/p0:1}
+const terrainB=b=>{try{return terrainAt(b.x,b.y)}catch(e){return 'plaine'}};
+{const _odC=odds;odds=function(b){const p=_odC.apply(this,arguments);try{if(!b||b.assault!=null||b.sortie!=null)return p;const ter=terrainB(b);if(!COUVERT[ter])return p;
+  const kA=couvertK(b.att,ter),kD=couvertK(b.def,ter);if(Math.abs(kA-kD)<1e-3)return p;
+  const q=Math.min(.999,Math.max(.001,p));let r=Math.sqrt(q/(1-q))*kA/kD;return r*r/(r*r+1)}catch(e){return p}}}
+{const _arC=autoResolve;autoResolve=function(b){const res=_arC.apply(this,arguments);try{if(!b||b.assault!=null)return res;const ter=terrainB(b);if(ter!=='foret'&&ter!=='marais')return res;
+  const L=bFlat(res.attWin?b.def:b.att),K=res.attWin?'D':'A';res[K]=res[K].map((m,j)=>{const m0=L[j]?L[j].men:m;return Math.round(m0-(m0-m)*.85)})}catch(e){}return res}}
+
+/* ---- artillerie de siège ---- */
+const SIEGE_CAN={canlourd:1,canleg:.35};
+const BRECHE_J=[3,6,10,16]; // jours de batterie lourde pour ouvrir une brèche, selon la taille de la ville (0 à 3)
+function siegeGuns(i,side){let g=0;for(const a of besiegers(i,side))for(const u of a.units){const w=SIEGE_CAN[u.t];if(w&&UT[u.t])g+=w*u.men/UT[u.t].men}return g}
+{const _dC=daily;daily=function(d){const r=_dC.apply(this,arguments);try{if(S.cur||S.over)return r;
+  for(const id in S.siege){const sg=S.siege[id],i=NI[id];if(i==null)continue;const g=siegeGuns(i,sg.side);if(g<.2){sg.gun=0;continue}
+    const n=N[i],seen=sg.side===ME()||ownerN(i)===ME();
+    if(!sg.gun&&seen)log(`Les canons de siège (${sideName(sg.side)}) ouvrent le feu sur ${n.n} (${Math.round(g*10)/10} batterie${g>=1.95?'s':''} de siège).`);
+    sg.gun=g;sg.d=Math.min(sg.need,sg.d+Math.min(1,.2*g));
+    for(const x of shutIn(i)){for(const u of x.units)u.men*=1-Math.min(.006,.0015*g);cleanArmy(x)}
+    if(!sg.breach){sg.bomb=(sg.bomb||0)+g;if(sg.bomb>=BRECHE_J[n.size]){sg.breach=1;sg.bomb=0;sg.d=Math.min(sg.need,sg.d+sg.need*.15);
+      if(seen)log(`Les canons de siège (${sideName(sg.side)}) ouvrent une brèche dans les murs de ${n.n} (murs ×0,7, siège avancé).`)}}}
+  }catch(e){}return r}}
+// à l'assaut : les canons battent les murs (jusqu'à −30 %), en plus des machines du génie
+{const _ewC=engW;engW=function(i){let m=_ewC.apply(this,arguments);try{const sg=S.siege[N[i].id];if(sg){const g=siegeGuns(i,sg.side);if(g>0)m*=Math.max(.7,1-.12*g)}}catch(e){}return m}}
+// panneau de l'armée qui assiège : batteries et brèche
+{const _rsC=renderSide;renderSide=function(){_rsC.apply(this,arguments);try{if(!S||!(sel&&sel.a&&!sel.a.dead&&isMine(sel.a)))return;const a=sel.a;if(a.at==null||a.legs.length)return;
+  const n=N[a.at],sg=S.siege[n.id];if(!sg||sg.side!==a.side||n.col)return;const box=$('side').querySelector('.genbox');if(!box)return;const g=siegeGuns(a.at,a.side);
+  const t=g<.2?`Sans canons lourds, le siège n'avance qu'au blocus : amenez de l'artillerie pour battre les murs.`
+    :sg.breach?`Artillerie de siège : ${Math.round(g*10)/10} batterie${g>=1.95?'s':''}, la brèche est ouverte.`
+    :`Artillerie de siège : ${Math.round(g*10)/10} batterie${g>=1.95?'s':''} ; brèche dans ${Math.max(1,Math.ceil((BRECHE_J[n.size]-(sg.bomb||0))/g))} jour${Math.ceil((BRECHE_J[n.size]-(sg.bomb||0))/g)>1?'s':''}.`;
+  box.insertAdjacentHTML('beforeend',`<p class="sub" id="sgCanons" style="margin:4px 0 2px">${esc(t)}</p>`)}catch(e){}}}
+// machines du génie : noms et textes d'époque (mêmes clés, mêmes effets)
+{const R={lad:['Échelles',"Des dizaines d'échelles pour l'escalade : à l'assaut, les murs comptent 6 % de moins."],
+  rams:['Pétards',"Des pétards de bronze vissés aux portes : à l'assaut, les murs comptent 12 % de moins."],
+  tow:['Sapes et tranchées',"Des tranchées en zigzag jusqu'au glacis : à l'assaut, les murs comptent 20 % de moins. Pas contre une simple bourgade."],
+  cat:['Mortiers',"Bombes et grenades par-dessus les remparts : la garnison perd des hommes chaque jour et le siège avance 15 % plus vite."]};
+ for(const k in R)if(ENG[k]){ENG[k].n=R[k][0];ENG[k].t=R[k][1]}}
+window.__batSuites={couvertK,siegeGuns,COUVERT,BRECHE_J};
 /* ================= FIN BATAILLES : SUITES ================= */
 /* ================= NAVAL : SUITES DE LA VAGUE 1 (types de navires, côtes réelles pour naval.html) ================= */
 // Crochets sur le bloc NAVAL VIVANT (064) : nv3Side, nv3Cfg et nv3Apply sont redéfinies ici.

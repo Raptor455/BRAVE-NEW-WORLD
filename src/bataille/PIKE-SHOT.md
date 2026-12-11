@@ -80,3 +80,12 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 - `034-pike-shot-replis.part` (après 033, avant la BOUCLE) donne un teint (`LOOK`), une tunique (`TUNIC`) et un équipement (`GEAR_DEF`)
   par défaut aux types qui n'en ont pas encore : 032 peut les poser lui-même, le repli ne touche alors plus à rien.
 - Banc : `node outils/banc/banc.js ia pike` (terrain `Forêt` ajouté à `outils/banc/terrains.json`) ; contrôle : étape « Bataille Pike & Shot ».
+
+## Équilibrage (bloc 035, vague 2)
+
+- `035-pike-shot-equilibrage.part` (après 034) : réglages propres aux types Pike & Shot, exposés dans `window.__psEq`
+  (`fuite` = pertes subies par un carré en déroute, 0,6 ; `feu` = dégâts des armes à feu hors canons, 1 ; `choc` = pertes
+  infligées par la cavalerie à l'infanterie sans piques au corps à corps, 1). Au banc : `BANC_EQ='{"fuite":.5}'`.
+- Banc : `BANC_DETAIL=1` ajoute les tués (sans les fuyards) et les pertes par source (tir, poursuite des fuyards, par kind).
+- Campagne (bloc 093) : couvert dans la résolution automatique (`COUVERT`, `couvertK`) et artillerie de siège (`siegeGuns`,
+  `BRECHE_J`) ; essai : `node outils/banc/essai-suites.js`.

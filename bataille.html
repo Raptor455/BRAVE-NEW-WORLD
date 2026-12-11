@@ -6873,6 +6873,21 @@ window.__psIA={doctrine:safeDoc,PERF,ST,regs,targets,applyFire,applyH,applyDig,a
    if(TUNIC[k]==null)TUNIC[k]=t.forest?0x8a5a34:t.kind==='art'?0x5a4a3a:0x9a7a52;
    if(!GEAR_DEF[k])GEAR_DEF[k]=Object.assign({},t.forest?PS_GEAR.forest:t.pike?PS_GEAR.pike:PS_GEAR[t.kind]||PS_GEAR.inf)}}
 /* ================= FIN PIKE & SHOT : REPLIS ================= */
+/* ================= PIKE & SHOT : ÉQUILIBRAGE (vague 2, fil « Batailles : suites de la vague 1 ») =================
+   Mesuré au banc (node outils/banc/banc.js simple pike / ia pike, BANC_DETAIL=1 pour les pertes par source) :
+   près de la moitié des tués venaient de la poursuite des carrés en déroute, et les batailles se jouaient en 1 min 30.
+   Réglages propres aux types Pike & Shot (les types antiques ne changent pas) ; window.__psEq les expose pour le banc
+   (BANC_EQ='{"fuite":.6}'). fuite : pertes subies par un carré en déroute (×) ; feu : dégâts des armes à feu d'infanterie
+   et de cavalerie (×, pas les canons) ; choc : pertes au corps à corps infligées par la cavalerie à l'infanterie sans piques (×). */
+const PS_EQ=window.__psEq=Object.assign({fuite:.6,feu:1,choc:1},window.__psEq||{});
+{const isPS=t=>!!(t&&(t.ranged&&t.ranged.gun||t.pike||t.kind==='art'||t.forest||t.caracole||t.drag||t.mixOf));
+ const D0={};for(const k in T){const t=T[k];if(isPS(t)&&t.ranged&&t.ranged.gun&&t.ranged.gun!=='canon')D0[k]=t.ranged.dmg}
+ PS_EQ.appliquer=function(){for(const k in D0)T[k].ranged.dmg=D0[k]*PS_EQ.feu};PS_EQ.appliquer();
+ {const _h=hurt;hurt=function(e,cas){if(e&&!e.dead&&cas>0&&isPS(e.T)){
+     if(e.routing)cas*=PS_EQ.fuite;
+     else if(PS_EQ.choc!==1&&e.contacts&&e.contacts.length&&(e.T.kind==='inf'||e.T.kind==='skirm')&&!e.T.pike&&e.contacts.some(a=>a.T&&(a.T.kind==='cav'||a.T.kind==='lcav')))cas*=PS_EQ.choc}
+   return _h.call(this,e,cas)}}}
+/* ================= FIN PIKE & SHOT : ÉQUILIBRAGE ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   GROUND=await groundP;
