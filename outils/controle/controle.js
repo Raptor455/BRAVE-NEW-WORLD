@@ -370,7 +370,7 @@ async function main() {
         // croissance puis promotion : un village porté à 2 100 habitants devient bourg puis ville
         const pr=vil[0];let ville=null;if(pr){pr.pop=2100;coGrowK(coVilOf(pr));ville=NI['co_'+pr.id]!=null?N[NI['co_'+pr.id]]:null}
         const vt=ville&&{n:ville.n,routes:ADJ[ville.i].length,terr:townAt(ville.x,ville.y)===ville,own:ownerN(ville.i)===me,cell:!!CELL[ville.i]};
-        if(ville){const a=S.armies.find(a=>a.side===me&&!a.dead&&!ncArmy(a));vt.chemin=!!(a&&plan(a,0,0,ville.i))}
+        if(ville){const a=S.armies.filter(a=>a.side===me&&!a.dead&&!ncArmy(a)&&!a.ship).sort((p,q)=>Math.hypot(p.x-ville.x,p.y-ville.y)-Math.hypot(q.x-ville.x,q.y-ville.y))[0];vt.chemin=!!(a&&plan(a,0,0,ville.i));vt.depuis=a&&a.name}
         // le reste de l'année
         jours(Math.max(0,d0+360-Math.floor(S.day)));
         // sauvegarde et reprise : mêmes villages, mêmes villes, même grille explorée
