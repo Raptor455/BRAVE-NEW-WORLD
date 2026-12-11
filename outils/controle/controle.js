@@ -351,6 +351,8 @@ async function main() {
     const nom = 'Nations amérindiennes : un traité signé et une nation qui entre en guerre en un an, clauses et réputation commune';
     try {
       p = await page('?carte=monde'); await commencer(p);
+      // hasard reproductible pour cette étape : le même tirage à chaque contrôle
+      await p.ev(`(()=>{let a=1607;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};return 1})()`);
       const r = await jours(p, 360);
       const v = await p.ev(`(()=>{const L=indList(),jr=S.ind.jr,tr=jr.filter(e=>e.k==='traite'),gu=jr.filter(e=>e.k==='guerre'&&e.d>0);
         const f=L.find(g=>contact(ME(),g)&&!(S.fac[g].st||'').startsWith('guerre_')&&!(S.fac[g].st||'').startsWith('allie_')&&!trOf(g).length&&!S.ind.mis[g])||L.find(g=>S.fac[g].st==='neutre');
