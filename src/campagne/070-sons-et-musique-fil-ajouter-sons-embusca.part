@@ -163,28 +163,28 @@ window.__son=SON;
     // oiseaux au printemps et en été, vue rapprochée, sur terre
     birdT-=.5;if(!bo&&birdT<=0&&view.s>3&&(season()==='Printemps'||season()==='Été')){birdT=3+Math.random()*7;try{const c=toWorld(cv.clientWidth/2,cv.clientHeight/2);if(landFast(c[0],c[1]))SW.bird(SW.now()+.05,.1,Math.random()*1.6-.8)}catch(e){}}
     // villes prises ou perdues
-    try{const o=S.own;if(lastOwn&&o){let won=0,lost=0;for(const id in o){const a=lastOwn[id],b=o[id];if(a===b)continue;if(b==='car')won++;else if(a==='car')lost++}
+    try{const o=S.own;if(lastOwn&&o){let won=0,lost=0;for(const id in o){const a=lastOwn[id],b=o[id];if(a===b)continue;if(b===ME())won++;else if(a===ME())lost++}
         if(won&&rl('ville',4000))fanfare(SW.now()+.05);else if(lost&&rl('ville',4000))lament(SW.now()+.05)}
       lastOwn=o?Object.assign({},o):null}catch(e){}
   },500);
   // bataille : appel de trompe quand elle s'annonce, fanfare ou plainte au résultat
   {const _sb=startBattle;startBattle=function(att,defs){const had=S.cur;const r=_sb.apply(this,arguments);
-      if(SW.ok()&&!had&&S.cur&&rl('bataille',3000)){const mine=(att&&att.side==='car')||(defs&&defs.some(d=>d&&d.side==='car'));if(mine){const t=SW.now()+.05;SW.horn(t,[[147,.9],[220,1.4]],.2,null,0,true);SW.drum(t+.2,.5,true,'e');SW.drum(t+.7,.5,true,'e')}}
+      if(SW.ok()&&!had&&S.cur&&rl('bataille',3000)){const mine=(att&&att.side===ME())||(defs&&defs.some(d=>d&&d.side===ME()));if(mine){const t=SW.now()+.05;SW.horn(t,[[147,.9],[220,1.4]],.2,null,0,true);SW.drum(t+.2,.5,true,'e');SW.drum(t+.7,.5,true,'e')}}
       return r}}
   {const _ar=applyResult;applyResult=function(b,res){let w=null;try{const a=S.armies.find(x=>x.id===b.att[0]),d=S.armies.find(x=>x.id===b.def[0]);
-      if(a&&a.side==='car')w=!!res.attWin;else if(d&&d.side==='car')w=!res.attWin}catch(e){}
+      if(a&&a.side===ME())w=!!res.attWin;else if(d&&d.side===ME())w=!res.attWin}catch(e){}
     const r=_ar.apply(this,arguments);
     if(SW.ok()&&w!=null&&rl('resultat',2500)){const t=SW.now()+.4;if(w){fanfare(t);SW.crowd(t+.3,.12,0,6)}else lament(t)}
     return r}}
   // ordres de marche : tambour et pas cadencés
   {const _or=order;order=function(a){const r=_or.apply(this,arguments);
-    if(r&&SW.ok()&&a&&a.side==='car'&&rl('marche',700)){const t=SW.now()+.03;SW.drum(t,.35,true,'e');for(let i=0;i<4;i++)SW.thud(t+.25+i*.32,.22,(i%2?.15:-.15),160)}
+    if(r&&SW.ok()&&a&&a.side===ME()&&rl('marche',700)){const t=SW.now()+.03;SW.drum(t,.35,true,'e');for(let i=0;i<4;i++)SW.thud(t+.25+i*.32,.22,(i%2?.15:-.15),160)}
     return r}}
   if(typeof orderFleet==='function'){const _of=orderFleet;orderFleet=function(f){const r=_of.apply(this,arguments);
-    if(r&&SW.ok()&&f&&f.side==='car'&&rl('flotte',700)){const t=SW.now()+.03;for(let i=0;i<3;i++){SW.noise(t+i*.45,.4,'bandpass',600,1.2,.22,null,0,true,.12,.12)}SW.drum(t,.25,false,'e')}
+    if(r&&SW.ok()&&f&&f.side===ME()&&rl('flotte',700)){const t=SW.now()+.03;for(let i=0;i<3;i++){SW.noise(t+i*.45,.4,'bandpass',600,1.2,.22,null,0,true,.12,.12)}SW.drum(t,.25,false,'e')}
     return r}}
   // recrues : enclume de l'armurier
-  {const _rc=addRecruit;addRecruit=function(i,side){const r=_rc.apply(this,arguments);if(side==='car'&&SW.ok()&&rl('recrue',1500))SW.anvil(SW.now()+.05,.35,0);return r}}
+  {const _rc=addRecruit;addRecruit=function(i,side){const r=_rc.apply(this,arguments);if(side===ME()&&SW.ok()&&rl('recrue',1500))SW.anvil(SW.now()+.05,.35,0);return r}}
   // journal : cloche pour les messagers et les éclaireurs, pièces pour l'or reçu
   {const _lg=log;log=function(t){const r=_lg.apply(this,arguments);if(SW.ok()){const s=String(t||'').toLowerCase();
       if(/messager|éclaireur|repér|signal/.test(s)&&rl('msg',2500))SW.bell(SW.now()+.03,660,.12);

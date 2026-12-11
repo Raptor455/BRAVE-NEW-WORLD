@@ -26,18 +26,24 @@ const SEN_P={
   mas:{t:'Le Conseil des Six-Cents',sub:'Les Timouques de Massalia',tot:600,mag:'Timouques',s0:[250,150,200],
     f:{g:{n:'Amis de Rome',ch:'Hermocratès',w:'chasser Carthage de l’Ibérie'},m:{n:'Armateurs',ch:'Apellis',w:'les comptoirs, la mer libre'},p:{n:'Anciens',ch:'les Quinze',w:'garder la cité, éviter la guerre'}}}};
 const SEN_COL={g:'#9a6fd6',m:'#e0b458',p:'#5f9a6a'},SEN_K=['g','m','p'];
-function senPeo(){if(!S)return 'car';if(S.mirror)return 'rom';const k=S.peo;if(k&&k!=='car'&&k!=='rom'&&SEN_P[k]&&typeof isMac==='function'&&isMac())return k;return 'car'}
-const senProf=()=>SEN_P[senPeo()]||SEN_P.car;
+// le conseil du joueur de cet écran : Carthage (ou Rome en miroir, ou le peuple choisi en Macédoine), une puissance connue de SEN_P, sinon un conseil générique ('gen')
+function senPeo(){if(!S)return 'car';if(S.mirror)return 'rom';const me=ME();if(me!=='car')return SEN_P[me]?me:'gen';const k=S.peo;if(k&&k!=='car'&&k!=='rom'&&SEN_P[k]&&typeof isMac==='function'&&isMac())return k;return 'car'}
+const senProf=()=>{const k=senPeo();return SEN_P[k]||(k==='gen'?senGen():SEN_P.car)};
+// conseil générique d'une puissance ajoutée (nom tiré de la puissance)
+function senGen(){const nm=sideName(ME());return {t:`Le Conseil de ${nm}`,sub:`Conseil de ${nm}`,tot:60,mag:'Magistrats',s0:[26,14,20],
+  f:{g:{n:'Parti de la guerre',ch:'le chef du parti de la guerre',w:'la guerre, la gloire, des conquêtes'},m:{n:'Marchands',ch:'les grands marchands',w:'les routes ouvertes, le commerce'},p:{n:'Parti de la paix',ch:'le chef du parti de la paix',w:'la paix, garder ce que l’on tient'}}}}
 const senClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const senMonth=()=>Math.floor(S.day/30);
-function senBar(){return S.pol&&typeof S.pol.bar==='number'?S.pol.bar:(S.sen&&typeof S.sen.bar==='number'?S.sen.bar:60)}
-function senBarSet(v){v=senClamp(v,0,100);if(S.pol&&typeof S.pol.bar==='number')S.pol.bar=v;if(S.sen)S.sen.bar=v}
+// l'appui historique S.pol.bar est celui de Carthage : une autre puissance n'a que S.sen.bar
+const senPolOn=()=>ME()==='car'&&!!S.pol&&typeof S.pol.bar==='number';
+function senBar(){return senPolOn()?S.pol.bar:(S.sen&&typeof S.sen.bar==='number'?S.sen.bar:60)}
+function senBarSet(v){v=senClamp(v,0,100);if(senPolOn())S.pol.bar=v;if(S.sen)S.sen.bar=v}
 function senBarOf(){const F=S.sen.fa,T=senProf().tot;return 100*(F.g.s+.8*F.m.s)/T}
 // les sièges suivent l'appui : la paix cède des sièges à la guerre (ou l'inverse), les marchands en dernier recours
 function senSync(){const X=S.sen;if(!X)return;const F=X.fa,T=senProf().tot,min=T*.04;let x=(senBar()-senBarOf())*T/100;if(Math.abs(x)<.01)return;
   if(x>0){const a=Math.min(x,Math.max(0,F.p.s-min));F.p.s-=a;F.g.s+=a;x-=a;if(x>0){const b=Math.min(x*5,Math.max(0,F.m.s-min));F.m.s-=b;F.g.s+=b}}
   else{x=-x;const a=Math.min(x,Math.max(0,F.g.s-min));F.g.s-=a;F.p.s+=a;x-=a;if(x>0){const b=Math.min(x*1.25,Math.max(0,F.m.s-min));F.m.s-=b;F.p.s+=b}}}
-function senInit(){if(!S)return;const pk=senPeo();if(S.sen&&S.sen.pk===pk){if(!S.sen.laws)S.sen.laws={};return}const P=SEN_P[pk]||SEN_P.car;
+function senInit(){if(!S)return;const pk=senPeo();if(S.sen&&S.sen.pk===pk){if(!S.sen.laws)S.sen.laws={};return}const P=senProf();
   S.sen={pk,fa:{g:{s:P.s0[0],l:78},m:{s:P.s0[1],l:52},p:{s:P.s0[2],l:26}},cr:20,bar:60,last:-9,cd:{},prep:{},opp:[],dem:null,demNext:senMonth()+2,mag:['g','p'],back:{},debt:{},noSub:0,loan:0,laws:{},h:[]};
   senSync()}
 function senSeats(){const F=S.sen.fa,T=senProf().tot;const g=Math.round(F.g.s),m=Math.round(F.m.s);return {g,m,p:T-g-m}}
@@ -49,15 +55,15 @@ const senSg=k=>/^Parti/.test(senName(k));
 const senLe=k=>(senSg(k)?'le ':'les ')+senName(k).replace(/^Parti/,'parti'),senDu=k=>(senSg(k)?'du ':'des ')+senName(k).replace(/^Parti/,'parti'),senUp=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const senV=(k,a,b)=>senSg(k)?a:b;
 function senCapI(){const k=senPeo();if(typeof PX!=='undefined'&&PX&&PX[k]&&PX[k].cap&&NI[PX[k].cap]!=null)return NI[PX[k].cap];
-  const id={mac:'pella',syr:'syracusae',ath:'athenae'}[k];if(id&&NI[id]!=null)return NI[id];return capOf('car')}
-function senPortI(){const c=N[senCapI()];if(c.port)return c.i;let b=-1,bd=1e9;for(const n of N){if(!n.port||n.col||ownerN(n.i)!=='car')continue;const d=Math.hypot(n.x-c.x,n.y-c.y);if(d<bd){bd=d;b=n.i}}return b}
-const senMine=()=>S.armies.filter(a=>a.side==='car'&&!a.dead&&!a.g&&!a.ship&&a.reinf==null&&!a.conv);
+  const id={mac:'pella',syr:'syracusae',ath:'athenae'}[k];if(id&&NI[id]!=null)return NI[id];return capOf(ME())}
+function senPortI(){const c=N[senCapI()];if(c.port)return c.i;let b=-1,bd=1e9;for(const n of N){if(!n.port||n.col||ownerN(n.i)!==ME())continue;const d=Math.hypot(n.x-c.x,n.y-c.y);if(d<bd){bd=d;b=n.i}}return b}
+const senMine=()=>S.armies.filter(a=>a.side===ME()&&!a.dead&&!a.g&&!a.ship&&a.reinf==null&&!a.conv);
 // troupes votées par le Sénat : celles du peuple (types de l'armée de départ), équipées comme elles
 function senTroops(spec){const pk=senPeo(),R=(typeof DEP_R!=='undefined'&&DEP_R[pk])||null;const by={inf:[],skirm:[],cav:[]};
   if(R)for(const t in R){if(!UT[t])continue;const K=UT[t].k;(K==='lcav'||K==='cav'?by.cav:K==='skirm'?by.skirm:by.inf).push(t)}
   if(!by.inf.length)by.inf=[pk==='rom'?'legion':'lib'];if(!by.skirm.length)by.skirm=[pk==='rom'?'velites':'sling'];if(!by.cav.length)by.cav=[pk==='rom'?'rcav':'ncav'];
   const out=[];for(const [r,k] of spec)for(let j=0;j<k;j++){const L=by[r]||by.inf;out.push([L[j%L.length],1])}return out}
-function senSpawn(name,spec,gen){const i=senCapI(),n=N[i];const a=scenArmy('car',n.id,senTroops(spec),name||nextGen('car'));if(!a)return null;
+function senSpawn(name,spec,gen){const i=senCapI(),n=N[i];const a=scenArmy(ME(),n.id,senTroops(spec),name||nextGen(ME()));if(!a)return null;
   try{if(typeof depArmy==='function')depArmy(a)}catch(e){}if(gen)try{syncGens()}catch(e){}return a}
 /* ---- les voix ---- */
 function senPrep(id){const X=S.sen;return X.prep[id]||(X.prep[id]={b:{},buy:0,fav:null})}
@@ -69,41 +75,41 @@ function senVotes(M,mine){const X=S.sen,F=X.fa,T=senProf().tot,P=senPrep(M.id),S
   v+=(mine?1:-1)*senMagBonus()+(mine?1:-1)*(P.buy||0)*.05*T-(mine?0:(P.blk||0)*.07*T);
   v=Math.round(senClamp(v,0,T));return {v,need:Math.floor(T/2)+1,T,det}}
 /* ---- les motions du joueur ---- */
-function senTowns(){return N.filter(n=>!n.col&&ownerN(n.i)==='car')}
+function senTowns(){return N.filter(n=>!n.col&&ownerN(n.i)===ME())}
 function senOrdAll(v){S.ord=S.ord||{};for(const n of senTowns())S.ord[n.id]=senClamp((S.ord[n.id]==null?60:S.ord[n.id])+v,0,100)}
 function senBestArmy(){return senMine().sort((a,b)=>armyMen(b)-armyMen(a))[0]||null}
 const SEN_M={
   renf:{n:'Envoyer des renforts',d:()=>`Cinq régiments levés aux frais de l'État vous attendent à ${N[senCapI()].n}.`,aff:[.9,0,-.6],cd:6,cat:'g',dif:.05,
     run(){const a=senSpawn('Renforts du Sénat',[['inf',3],['skirm',1],['cav',1]]);if(a){a.mor=65;a.food=20}senBarSet(senBar()-4);return `Cinq régiments de renfort se rassemblent à ${N[senCapI()].n}.`}},
   levee:{n:'Lever une armée citoyenne',d:()=>`Une nouvelle armée de sept régiments, avec son général, à ${N[senCapI()].n}. Le peuple gronde : appui −6.`,aff:[.7,-.3,-.5],cd:12,cat:'g',dif:.08,
-    run(){const a=senSpawn(null,[['inf',4],['skirm',2],['cav',1]],true);senBarSet(senBar()-6);try{const n=N[senCapI()];if(typeof popTake==='function')popTake('car',n.i,3000,true)}catch(e){}return `${a?a.name:'Un général'} prend la tête d'une armée citoyenne à ${N[senCapI()].n}.`}},
+    run(){const a=senSpawn(null,[['inf',4],['skirm',2],['cav',1]],true);senBarSet(senBar()-6);try{const n=N[senCapI()];if(typeof popTake==='function')popTake(ME(),n.i,3000,true)}catch(e){}return `${a?a.name:'Un général'} prend la tête d'une armée citoyenne à ${N[senCapI()].n}.`}},
   flotte:{n:'Armer une escadre',d:()=>`Vingt navires de guerre et cinq transports au port de ${senPortI()>=0?N[senPortI()].n:'…'}.`,aff:[.2,.9,-.4],cd:12,cat:'g',ok:()=>senPortI()>=0?true:'Vous ne tenez aucun port.',
-    run(){const i=senPortI();newFleet('car',i,{quin:15,tri:5,trans:5},'Escadre du Sénat');senLoy('m',6);return `Une escadre neuve sort des arsenaux de ${N[i].n}.`}},
+    run(){const i=senPortI();newFleet(ME(),i,{quin:15,tri:5,trans:5},'Escadre du Sénat');senLoy('m',6);return `Une escadre neuve sort des arsenaux de ${N[i].n}.`}},
   impot:{n:'Voter un impôt de guerre',d:()=>'250 or tout de suite. Les villes grondent (ordre public −4) et les marchands vous en veulent.',aff:[.6,-.8,-.1],cd:8,cat:'f',dif:.05,
-    run(){S.gold.car+=250;senOrdAll(-4);senLoy('m',-8);return 'L’impôt de guerre rapporte 250 or.'}},
+    run(){S.gold[ME()]+=250;senOrdAll(-4);senLoy('m',-8);return 'L’impôt de guerre rapporte 250 or.'}},
   emprunt:{n:'Emprunter aux marchands',d:()=>'300 or tout de suite, remboursés 30 or par mois pendant un an. Les marchands y gagnent.',aff:[.3,.8,-.3],cd:14,cat:'f',ok:()=>S.sen.loan>0?'Un emprunt court déjà.':true,
-    run(){S.gold.car+=300;S.sen.loan=12;senLoy('m',5);return 'Les marchands avancent 300 or au trésor.'}},
-  jeux:{n:'Donner des jeux et des sacrifices',d:()=>'120 or. Appui +6, ordre public +5 partout, tous les partis vous regardent d’un meilleur œil.',aff:[.3,.4,.3],cd:6,cat:'c',ok:()=>S.gold.car>=120?true:'Il faut 120 or.',
-    run(){S.gold.car-=120;senBarSet(senBar()+6);senOrdAll(5);for(const k of SEN_K)senLoy(k,4);return 'Jeux et sacrifices : la ville est en fête.'}},
+    run(){S.gold[ME()]+=300;S.sen.loan=12;senLoy('m',5);return 'Les marchands avancent 300 or au trésor.'}},
+  jeux:{n:'Donner des jeux et des sacrifices',d:()=>'120 or. Appui +6, ordre public +5 partout, tous les partis vous regardent d’un meilleur œil.',aff:[.3,.4,.3],cd:6,cat:'c',ok:()=>S.gold[ME()]>=120?true:'Il faut 120 or.',
+    run(){S.gold[ME()]-=120;senBarSet(senBar()+6);senOrdAll(5);for(const k of SEN_K)senLoy(k,4);return 'Jeux et sacrifices : la ville est en fête.'}},
   pouvoirs:{n:'Donner les pleins pouvoirs',pick:'army',d:()=>'Le général choisi gagne en autorité (expérience +3, moral de son armée +10). Les autres partis jalousent.',aff:[.8,-.2,-.7],cd:12,cat:'g',dif:.1,ok:()=>senMine().length?true:'Aucune armée en campagne.',
     run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';const g=genOf(a);if(g)g.xp=(g.xp||0)+3;a.mor=Math.min(100,(a.mor||60)+10);senLoy('m',-5);senLoy('p',-6);return `${a.name} reçoit les pleins pouvoirs.`}},
   releve:{n:'Relever un général',pick:'army',d:()=>'Le général choisi est rappelé ; un autre prend son armée. Utile contre un chef médiocre.',aff:[-.3,.1,.5],cd:6,cat:'g',ok:()=>senMine().length?true:'Aucune armée en campagne.',
-    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';const old=a.name,g=mkGen('car',nextGen('car'));if(!S.gens)S.gens=[];giveGen(a,g);a.mor=Math.max(20,(a.mor||60)-6);return `${old} est relevé ; ${g.name} prend l'armée.`}},
-  colonie:{n:'Installer des vétérans',pick:'town',d:()=>'100 or. La ville choisie reçoit deux régiments de garnison et son ordre public monte de 15.',aff:[.2,.5,.4],cd:10,cat:'c',ok:()=>S.gold.car>=100?true:'Il faut 100 or.',
-    run(arg){const n=N.find(x=>x.id===arg)||N[senCapI()];S.gold.car-=100;S.ord=S.ord||{};S.ord[n.id]=senClamp((S.ord[n.id]==null?60:S.ord[n.id])+15,0,100);
-      try{let a=S.armies.find(x=>x.g&&!x.dead&&x.at===n.i&&x.side==='car');if(!a){a={id:S.uid++,side:'car',name:'Garnison '+deN(n.n),x:n.x,y:n.y,at:n.i,legs:[],units:[],scout:0,cool:0,g:true,mor:65};S.armies.push(a)}
+    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';const old=a.name,g=mkGen(ME(),nextGen(ME()));if(!S.gens)S.gens=[];giveGen(a,g);a.mor=Math.max(20,(a.mor||60)-6);return `${old} est relevé ; ${g.name} prend l'armée.`}},
+  colonie:{n:'Installer des vétérans',pick:'town',d:()=>'100 or. La ville choisie reçoit deux régiments de garnison et son ordre public monte de 15.',aff:[.2,.5,.4],cd:10,cat:'c',ok:()=>S.gold[ME()]>=100?true:'Il faut 100 or.',
+    run(arg){const n=N.find(x=>x.id===arg)||N[senCapI()];S.gold[ME()]-=100;S.ord=S.ord||{};S.ord[n.id]=senClamp((S.ord[n.id]==null?60:S.ord[n.id])+15,0,100);
+      try{let a=S.armies.find(x=>x.g&&!x.dead&&x.at===n.i&&x.side===ME());if(!a){a={id:S.uid++,side:ME(),name:'Garnison '+deN(n.n),x:n.x,y:n.y,at:n.i,legs:[],units:[],scout:0,cool:0,g:true,mor:65};S.armies.push(a)}
         for(const [t] of senTroops([['inf',2]])){const u={t,men:UT[t].men,gm:1};a.units.push(u);try{if(typeof depOne==='function')depOne(a,u,{})}catch(e){}}}catch(e){console.error(e)}
       return `Des vétérans s'installent à ${n.n}.`}},
-  completer:{n:'Compléter les rangs',pick:'army',d:()=>'80 or. Tous les régiments de l’armée choisie retrouvent leur effectif complet.',aff:[.7,.1,-.3],cd:6,cat:'g',ok:()=>S.gold.car<80?'Il faut 80 or.':senMine().length?true:'Aucune armée en campagne.',
-    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';S.gold.car-=80;let k=0;for(const u of a.units){const mx=UT[u.t].men;if(u.men<mx){k+=mx-u.men;u.men=mx}}return `${a.name} reçoit ${k} recrues.`}},
-  mercs:{n:'Enrôler des mercenaires',pick:'army',d:()=>'220 or. Quatre régiments rejoignent tout de suite l’armée choisie, où qu’elle soit. Aucun citoyen levé : les marchands approuvent.',aff:[.5,.4,-.3],cd:8,cat:'g',ok:()=>S.gold.car<220?'Il faut 220 or.':senMine().some(a=>a.units.length<=36)?true:'Aucune armée ne peut les accueillir.',
-    run(arg){const a=S.armies.find(x=>x.id===+arg&&x.units.length<=36)||senMine().find(x=>x.units.length<=36);if(!a)return 'Aucune armée.';S.gold.car-=220;for(const [t] of senTroops([['inf',2],['skirm',1],['cav',1]])){const u={t,men:UT[t].men};a.units.push(u);try{if(typeof depOne==='function')depOne(a,u,{})}catch(e){}}return `Quatre régiments de mercenaires rejoignent ${a.name}.`}},
-  solde:{n:'Doubler la solde',d:()=>'150 or. Moral +12 dans toutes vos armées ; le parti de la guerre apprécie.',aff:[.8,-.3,-.2],cd:6,cat:'g',ok:()=>S.gold.car>=150?true:'Il faut 150 or.',
-    run(){S.gold.car-=150;for(const a of senMine())a.mor=Math.min(100,(a.mor||60)+12);senLoy('g',3);return 'La solde est doublée pour la saison : les camps acclament le Sénat.'}},
-  vivres:{n:'Voter un convoi de vivres',pick:'army',d:()=>'60 or. L’armée choisie reçoit un mois de vivres.',aff:[.6,.3,0],cd:3,cat:'g',ok:()=>S.gold.car<60?'Il faut 60 or.':senMine().length?true:'Aucune armée en campagne.',
-    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';S.gold.car-=60;a.food=(a.food||0)+30;return `Un convoi de vivres part rejoindre ${a.name}.`}},
-  triomphe:{n:'Célébrer un triomphe',d:()=>'100 or, après une victoire : crédit +15, appui +8, ordre public +5 partout.',aff:[.8,.4,-.1],cd:6,cat:'c',ok:()=>(S.vict||0)<=(S.sen.tri||0)?'Il faut une nouvelle victoire.':S.gold.car>=100?true:'Il faut 100 or.',
-    run(){S.gold.car-=100;S.sen.tri=S.vict||0;senCr(15);senBarSet(senBar()+8);senOrdAll(5);senLoy('g',5);return 'La ville entière fête la victoire.'}},
+  completer:{n:'Compléter les rangs',pick:'army',d:()=>'80 or. Tous les régiments de l’armée choisie retrouvent leur effectif complet.',aff:[.7,.1,-.3],cd:6,cat:'g',ok:()=>S.gold[ME()]<80?'Il faut 80 or.':senMine().length?true:'Aucune armée en campagne.',
+    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';S.gold[ME()]-=80;let k=0;for(const u of a.units){const mx=UT[u.t].men;if(u.men<mx){k+=mx-u.men;u.men=mx}}return `${a.name} reçoit ${k} recrues.`}},
+  mercs:{n:'Enrôler des mercenaires',pick:'army',d:()=>'220 or. Quatre régiments rejoignent tout de suite l’armée choisie, où qu’elle soit. Aucun citoyen levé : les marchands approuvent.',aff:[.5,.4,-.3],cd:8,cat:'g',ok:()=>S.gold[ME()]<220?'Il faut 220 or.':senMine().some(a=>a.units.length<=36)?true:'Aucune armée ne peut les accueillir.',
+    run(arg){const a=S.armies.find(x=>x.id===+arg&&x.units.length<=36)||senMine().find(x=>x.units.length<=36);if(!a)return 'Aucune armée.';S.gold[ME()]-=220;for(const [t] of senTroops([['inf',2],['skirm',1],['cav',1]])){const u={t,men:UT[t].men};a.units.push(u);try{if(typeof depOne==='function')depOne(a,u,{})}catch(e){}}return `Quatre régiments de mercenaires rejoignent ${a.name}.`}},
+  solde:{n:'Doubler la solde',d:()=>'150 or. Moral +12 dans toutes vos armées ; le parti de la guerre apprécie.',aff:[.8,-.3,-.2],cd:6,cat:'g',ok:()=>S.gold[ME()]>=150?true:'Il faut 150 or.',
+    run(){S.gold[ME()]-=150;for(const a of senMine())a.mor=Math.min(100,(a.mor||60)+12);senLoy('g',3);return 'La solde est doublée pour la saison : les camps acclament le Sénat.'}},
+  vivres:{n:'Voter un convoi de vivres',pick:'army',d:()=>'60 or. L’armée choisie reçoit un mois de vivres.',aff:[.6,.3,0],cd:3,cat:'g',ok:()=>S.gold[ME()]<60?'Il faut 60 or.':senMine().length?true:'Aucune armée en campagne.',
+    run(arg){const a=S.armies.find(x=>x.id===+arg)||senBestArmy();if(!a)return 'Aucune armée.';S.gold[ME()]-=60;a.food=(a.food||0)+30;return `Un convoi de vivres part rejoindre ${a.name}.`}},
+  triomphe:{n:'Célébrer un triomphe',d:()=>'100 or, après une victoire : crédit +15, appui +8, ordre public +5 partout.',aff:[.8,.4,-.1],cd:6,cat:'c',ok:()=>(S.vict||0)<=(S.sen.tri||0)?'Il faut une nouvelle victoire.':S.gold[ME()]>=100?true:'Il faut 100 or.',
+    run(){S.gold[ME()]-=100;S.sen.tri=S.vict||0;senCr(15);senBarSet(senBar()+8);senOrdAll(5);senLoy('g',5);return 'La ville entière fête la victoire.'}},
   l_eco:{n:'Loi : économie de guerre',law:'eco',d:()=>'Pendant un an : +35 or par mois. Ordre public −1 par mois partout, les marchands se lassent.',aff:[.6,-.6,0],cd:18,cat:'f',dif:.05,
     run(){S.sen.laws.eco=senMonth()+12;return 'L’économie de guerre est votée pour un an.'}},
   l_ble:{n:'Loi : distributions de blé',law:'ble',d:()=>'Pendant un an : −25 or par mois. Ordre public +2 par mois partout, appui +1 par mois.',aff:[0,.7,.5],cd:18,cat:'c',
@@ -114,12 +120,12 @@ const SEN_M={
     run(){S.sen.laws.port=senMonth()+12;return 'Les ports sont ouverts en franchise pour un an.'}},
   exil:{n:'Exiler le chef de l’opposition',d:()=>`30 de crédit. ${senProf().f.p.ch} est banni : son parti perd un cinquième de ses sièges et ne dépose plus de motion pendant un an. Ordre public −5, ce parti ne vous le pardonnera pas.`,aff:[.8,-.2,-1],cd:36,cat:'c',dif:.14,ok:()=>S.sen.cr>=30?true:'Il faut 30 de crédit.',
     run(){const X=S.sen,F=X.fa,k=F.p.s*.2;senCr(-30);F.p.s-=k;F.m.s+=k;senLoy('p',-25);senLoy('m',-5);X.quiet=senMonth()+12;X.opp=[];senOrdAll(-5);senBarSet(Math.max(senBar(),senBarOf()));return `${senProf().f.p.ch} prend le chemin de l'exil.`}},
-  ambassade:{n:'Voter une ambassade solennelle',pick:'fac',d:()=>'60 or. Le peuple choisi reçoit une ambassade officielle : confiance +10.',aff:[0,.6,.4],cd:4,cat:'c',ok:()=>S.gold.car<60?'Il faut 60 or.':senFacs().length?true:'Aucun peuple à portée.',
-    run(arg){if(!arg||!S.fac[arg])arg=senFacs()[0];const F=S.fac&&S.fac[arg];if(!F)return 'Aucun peuple.';S.gold.car-=60;F.car=Math.min(100,F.car+10);try{F.why=F.why||{};F.why['ambassade du Sénat']=(F.why['ambassade du Sénat']||0)+10}catch(e){}return `Une ambassade solennelle part chez ${FAC[arg].n}.`}},
+  ambassade:{n:'Voter une ambassade solennelle',pick:'fac',d:()=>'60 or. Le peuple choisi reçoit une ambassade officielle : confiance +10.',aff:[0,.6,.4],cd:4,cat:'c',ok:()=>S.gold[ME()]<60?'Il faut 60 or.':senFacs().length?true:'Aucun peuple à portée.',
+    run(arg){if(!arg||!S.fac[arg])arg=senFacs()[0];const F=S.fac&&S.fac[arg];if(!F)return 'Aucun peuple.';S.gold[ME()]-=60;F[ME()]=Math.min(100,F[ME()]+10);try{F.why=F.why||{};F.why['ambassade du Sénat']=(F.why['ambassade du Sénat']||0)+10}catch(e){}return `Une ambassade solennelle part chez ${FAC[arg].n}.`}},
   dictateur:{n:'Nommer un dictateur',d:()=>'Après deux désastres : appui +10, moral de toutes vos armées +8, crédit +10.',aff:[.2,.5,.7],cd:24,cat:'c',only:'rom',ok:()=>(S.defeats||0)>=2?true:'Il faut avoir subi deux défaites.',
     run(){senBarSet(senBar()+10);for(const a of senMine())a.mor=Math.min(100,(a.mor||60)+8);senCr(10);senLoy('p',10);return 'Le Sénat nomme un dictateur pour six mois.'}}
 };
-function senFacs(){if(!S.fac)return [];return Object.keys(S.fac).filter(f=>FAC[f]&&['neutre','pacte_car','tribut_car'].includes(S.fac[f].st)&&(typeof contact!=='function'||contact('car',f)))}
+function senFacs(){if(!S.fac)return [];return Object.keys(S.fac).filter(f=>FAC[f]&&['neutre','pacte_'+ME(),'tribut_'+ME()].includes(S.fac[f].st)&&(typeof contact!=='function'||contact(ME(),f)))}
 function senList(){const pk=senPeo(),out=[];for(const id in SEN_M){const M=SEN_M[id];if(M.only&&M.only!==pk)continue;out.push(Object.assign({id},M))}
   const o='gfc';out.sort((a,b)=>o.indexOf(a.cat)-o.indexOf(b.cat));const rt=[];for(const R of S.sen.rat||[])rt.push({id:'rat'+R.id,n:'Ratifier : '+R.n,d:()=>R.d,aff:R.aff,cd:0,rat:R});return rt.concat(out)}
 function senAvail(M){const X=S.sen;if(M.law&&X.laws[M.law]>senMonth())return `En vigueur encore ${X.laws[M.law]-senMonth()} mois.`;if(M.ok){const r=M.ok();if(r!==true)return r}const c=X.cd[M.id];if(c&&c>senMonth())return `Possible dans ${c-senMonth()} mois.`;return true}
@@ -133,7 +139,7 @@ function senVote(id,arg){const X=S.sen,M=senList().find(m=>m.id===id);if(!M)retu
 // leviers
 function senLever(id,what,k){const X=S.sen,P=senPrep(id),T=senProf().tot;
   if(what==='conv'){if(X.cr<15||P.b[k]>=.3)return;senCr(-15);P.b[k]=(P.b[k]||0)+.3}
-  if(what==='buy'){if(S.gold.car<80||P.buy>=2)return;S.gold.car-=80;P.buy++;if(Math.random()<.15){senCr(-8);senNote('Scandale : on parle de voix achetées (crédit −8).');log('Scandale au Sénat : on parle de voix achetées.')}}
+  if(what==='buy'){if(S.gold[ME()]<80||P.buy>=2)return;S.gold[ME()]-=80;P.buy++;if(Math.random()<.15){senCr(-8);senNote('Scandale : on parle de voix achetées (crédit −8).');log('Scandale au Sénat : on parle de voix achetées.')}}
   if(what==='fav'){if(P.fav||X.debt[k])return;P.fav=k;P.b[k]=(P.b[k]||0)+.45}
   if(what==='blk'){if(X.cr<10||(P.blk||0)>=3)return;senCr(-10);P.blk=(P.blk||0)+1}
   if(what==='oconv'){if(X.cr<15||P.b[k]>=.3)return;senCr(-15);P.b[k]=(P.b[k]||0)+.3}}
@@ -142,7 +148,7 @@ function senRatDone(R,ok){S.sen.rat=(S.sen.rat||[]).filter(x=>x.id!==R.id);try{c
 /* ---- les motions de l'opposition ---- */
 const SEN_O={
   rappel:{n:a=>`Rappeler ${a.nm}`,d:()=>'Si elle passe, ce général est relevé de son commandement.',aff:[-.8,0,.6],
-    run(o){const a=S.armies.find(x=>x.id===o.arg&&!x.dead);if(!a)return 'Le général n’est plus en campagne.';const old=a.name,g=mkGen('car',nextGen('car'));if(!S.gens)S.gens=[];giveGen(a,g);a.mor=Math.max(20,(a.mor||60)-8);senLoy('g',-6);return `${old} est rappelé ; ${g.name} le remplace.`}},
+    run(o){const a=S.armies.find(x=>x.id===o.arg&&!x.dead);if(!a)return 'Le général n’est plus en campagne.';const old=a.name,g=mkGen(ME(),nextGen(ME()));if(!S.gens)S.gens=[];giveGen(a,g);a.mor=Math.max(20,(a.mor||60)-8);senLoy('g',-6);return `${old} est rappelé ; ${g.name} le remplace.`}},
   proces:{n:a=>`Procès de ${a.nm} pour sa défaite`,d:()=>'Si elle passe, le général perd de son autorité (expérience −2) et son armée 10 de moral.',aff:[-.7,.1,.6],
     run(o){const a=S.armies.find(x=>x.id===o.arg&&!x.dead);if(!a)return 'Le général n’est plus en campagne.';const g=genOf(a);if(g)g.xp=Math.max(0,(g.xp||0)-2);a.mor=Math.max(15,(a.mor||60)-10);return `${a.name} est blâmé publiquement.`}},
   coupe:{n:()=>'Suspendre les subsides de guerre',d:()=>'Si elle passe, plus de subsides du Sénat pendant six mois.',aff:[-.9,.2,.7],
@@ -150,12 +156,12 @@ const SEN_O={
   paix:{n:()=>'Envoyer une ambassade de paix à l’ennemi',d:()=>'Si elle passe : appui −8, crédit −5, le parti de la guerre vous en veut.',aff:[-1,.3,.9],
     run(){senBarSet(senBar()-8);senCr(-5);senLoy('g',-8);return 'Une ambassade de paix part sans votre accord.'}},
   enquete:{n:()=>'Ouvrir une enquête sur le trésor de guerre',d:()=>'Si elle passe : un sixième de votre or est saisi, crédit −5.',aff:[-.7,-.2,.7],
-    run(){const g=Math.round(S.gold.car/6);S.gold.car-=g;senCr(-5);return `Les enquêteurs saisissent ${g} or.`}},
+    run(){const g=Math.round(S.gold[ME()]/6);S.gold[ME()]-=g;senCr(-5);return `Les enquêteurs saisissent ${g} or.`}},
   bride:{n:()=>'Soumettre vos motions à une commission',d:()=>'Si elle passe : vous ne pouvez plus faire voter de motion pendant trois mois.',aff:[-.8,.1,.7],
     run(){S.sen.last=senMonth()+2;return 'Une commission examinera vos motions : rien ne sera voté avant trois mois.'}},
   taxe:{n:()=>'Baisser les taxes des ports',d:()=>'Si elle passe : vous perdez 20 or par mois pendant six mois, mais les marchands sont contents.',aff:[-.4,1,.2],
     run(){S.sen.cut=senMonth()+6;senLoy('m',8);return 'Les taxes des ports sont allégées pour six mois.'}}};
-function senOppAdd(k,by,arg,nm){const X=S.sen;if(X.opp.length>=2||X.opp.some(o=>o.k===k))return;if(k==='enquete'&&S.gold.car<150)k='bride';if(k==='bride'&&X.last>senMonth())return;X.oppNext=senMonth()+3;const o={id:'o'+(X.ou=(X.ou||0)+1),k,by,arg,nm,until:Math.floor(S.day)+30};X.opp.push(o);
+function senOppAdd(k,by,arg,nm){const X=S.sen;if(X.opp.length>=2||X.opp.some(o=>o.k===k))return;if(k==='enquete'&&S.gold[ME()]<150)k='bride';if(k==='bride'&&X.last>senMonth())return;X.oppNext=senMonth()+3;const o={id:'o'+(X.ou=(X.ou||0)+1),k,by,arg,nm,until:Math.floor(S.day)+30};X.opp.push(o);
   const t=`${senUp(senLe(by))} ${senV(by,'dépose','déposent')} une motion : « ${SEN_O[k].n(o)} ». Vote dans un mois.`;senNote(t);log(`${senProf().sub} · ${t}`);if(!S.auto)S.paused=true}
 function senOppM(o){const D=SEN_O[o.k];return {id:o.id,n:D.n(o),aff:D.aff}}
 function senOppVote(o){const X=S.sen,D=SEN_O[o.k],V=senVotes(senOppM(o),false),T=V.T,v=Math.round(senClamp(V.v+(Math.random()*.06-.03)*T,0,T)),ok=v>=V.need;
@@ -165,16 +171,16 @@ function senOppDaily(){const X=S.sen,d=Math.floor(S.day);for(const o of X.opp.sl
 /* ---- les exigences ---- */
 const SEN_D={
   afr:{by:'p',mo:5,t:()=>`« Mettez ${N[senCapI()].n} à l'abri » : gardez au moins 8 régiments à moins de 150 km de la capitale, à l'échéance.`,
-    ok:()=>{const c=N[senCapI()];let k=0;for(const a of S.armies)if(a.side==='car'&&!a.dead&&Math.hypot(a.x-c.x,a.y-c.y)<150)k+=a.units.length;return k>=8}},
+    ok:()=>{const c=N[senCapI()];let k=0;for(const a of S.armies)if(a.side===ME()&&!a.dead&&Math.hypot(a.x-c.x,a.y-c.y)<150)k+=a.units.length;return k>=8}},
   vic:{by:'g',mo:6,mk:()=>({v:S.vict||0}),t:()=>'« Une victoire ! » : gagnez une bataille rangée avant l’échéance.',ok:D=>(S.vict||0)>D.v},
   ville:{by:'g',mo:8,mk:()=>({n:S.sen.cap||0}),t:()=>'« Prenez une ville » : enlevez une ville à l’ennemi avant l’échéance.',ok:D=>(S.sen.cap||0)>D.n},
-  or:{by:'m',mo:5,mk:()=>({g:Math.round(S.gold.car/50)*50+200}),t:D=>`« Remplissez les coffres » : ayez au moins ${D.g} or au trésor à l'échéance.`,ok:D=>S.gold.car>=D.g},
+  or:{by:'m',mo:5,mk:()=>({g:Math.round(S.gold[ME()]/50)*50+200}),t:D=>`« Remplissez les coffres » : ayez au moins ${D.g} or au trésor à l'échéance.`,ok:D=>S.gold[ME()]>=D.g},
   tenir:{by:'m',mo:6,mk:()=>({n:S.sen.lost||0}),t:()=>'« Ne perdez rien » : aucune de vos villes ne doit tomber avant l’échéance.',ok:D=>(S.sen.lost||0)<=D.n,early:D=>(S.sen.lost||0)>D.n?false:null},
   flotte:{by:'m',mo:8,mk:()=>({n:senWar()+10}),t:D=>`« Tenez la mer » : alignez au moins ${D.n} navires de guerre à l'échéance.`,ok:D=>senWar()>=D.n},
   armee:{by:'g',mo:6,t:()=>'« Une grande armée » : réunissez une armée d’au moins 16 régiments à l’échéance.',ok:()=>senMine().some(a=>a.units.length>=16)},
   ordre:{by:'p',mo:6,t:()=>'« Du calme dans les villes » : l’ordre public moyen de vos villes doit atteindre 62 à l’échéance.',ok:()=>senOrdAvg()>=62},
   calme:{by:'p',mo:6,mk:()=>({d:S.defeats||0}),t:()=>'« Pas d’aventure » : ne subissez aucune défaite avant l’échéance.',ok:D=>(S.defeats||0)<=D.d,early:D=>(S.defeats||0)>D.d?false:null}};
-function senWar(){let k=0;for(const f of S.fleets||[])if(f.side==='car'&&f.ships)k+=(f.ships.quin||0)+(f.ships.tri||0);return k}
+function senWar(){let k=0;for(const f of S.fleets||[])if(f.side===ME()&&f.ships)k+=(f.ships.quin||0)+(f.ships.tri||0);return k}
 function senOrdAvg(){const L=senTowns();if(!L.length)return 60;let s=0;for(const n of L)s+=S.ord&&S.ord[n.id]!=null?S.ord[n.id]:60;return s/L.length}
 function senDemand(by){const X=S.sen;if(X.dem)return;const L=Object.keys(SEN_D).filter(k=>!by||SEN_D[k].by===by);if(!L.length)return;const k=L[Math.floor(Math.random()*L.length)],D=SEN_D[k];
   X.dem=Object.assign({k,by:D.by,until:Math.floor(S.day)+D.mo*30,debt:!!by},D.mk?D.mk():{});
@@ -187,35 +193,35 @@ function senDemDaily(){const X=S.sen,D=X.dem;if(!D)return;const T=SEN_D[D.k];if(
 /* ---- les lois en vigueur ---- */
 const SEN_L={eco:'Économie de guerre : +35 or par mois',ble:'Distributions de blé : −25 or par mois, ordre +2',serv:'Service prolongé : rangs regarnis de 5 % par mois',port:'Franchise des ports : −15 or par mois'};
 function senLaws(){const X=S.sen,L=X.laws,m=senMonth(),on=k=>L[k]>m;
-  if(on('eco')){S.gold.car+=35;senOrdAll(-1);senLoy('m',-1)}
-  if(on('ble')){S.gold.car=Math.max(0,S.gold.car-25);senOrdAll(2);senBarSet(senBar()+1);senLoy('p',.5)}
+  if(on('eco')){S.gold[ME()]+=35;senOrdAll(-1);senLoy('m',-1)}
+  if(on('ble')){S.gold[ME()]=Math.max(0,S.gold[ME()]-25);senOrdAll(2);senBarSet(senBar()+1);senLoy('p',.5)}
   if(on('serv')){for(const a of senMine())for(const u of a.units){const mx=UT[u.t].men;if(u.men<mx)u.men=Math.min(mx,Math.round(u.men+mx*.05))}senBarSet(senBar()-1)}
-  if(on('port')){S.gold.car=Math.max(0,S.gold.car-15);senLoy('m',2);for(const f of senFacs())S.fac[f].car=Math.min(100,S.fac[f].car+1)}
+  if(on('port')){S.gold[ME()]=Math.max(0,S.gold[ME()]-15);senLoy('m',2);for(const f of senFacs())S.fac[f][ME()]=Math.min(100,S.fac[f][ME()]+1)}
   for(const k in L)if(L[k]===m){const t=`La loi « ${SEN_L[k].split(' :')[0]} » arrive à son terme.`;senNote(t);log(`${senProf().sub} · ${t}`)}}
 /* ---- les crises : une affaire à trancher, trois réponses ; sans réponse au bout d'un mois, la dernière s'applique ---- */
 const SEN_C={
   disette:{t:()=>`Disette à ${N[senCapI()].n}`,d:()=>'La récolte est mauvaise, le prix du blé double. La foule attend sous les murs du Conseil.',
-    o:[['Acheter du blé (150 or)',()=>S.gold.car>=150,()=>{S.gold.car-=150;senOrdAll(5);senLoy('p',5);return 'Le blé arrive : la foule se disperse.'}],
+    o:[['Acheter du blé (150 or)',()=>S.gold[ME()]>=150,()=>{S.gold[ME()]-=150;senOrdAll(5);senLoy('p',5);return 'Le blé arrive : la foule se disperse.'}],
        ['Réquisitionner chez les marchands',null,()=>{senLoy('m',-12);senOrdAll(3);return 'Les greniers des marchands sont ouverts de force.'}],
        ['Laisser faire',null,()=>{senOrdAll(-8);senBarSet(senBar()-4);return 'La faim gagne les quartiers : appui −4.'}]]},
   scandale:{t:()=>'Un proche accusé de détournement',d:()=>'Un de vos intendants aurait puisé dans la caisse de l’armée. Vos adversaires réclament sa tête.',
     o:[['Le livrer aux juges',null,()=>{senLoy('g',-8);senCr(6);return 'Vous le sacrifiez : on loue votre droiture (crédit +6).'}],
-       ['Étouffer l’affaire (100 or)',()=>S.gold.car>=100,()=>{S.gold.car-=100;if(Math.random()<.3){senCr(-12);return 'L’affaire éclate quand même : crédit −12.'}return 'On n’en parlera plus.'}],
+       ['Étouffer l’affaire (100 or)',()=>S.gold[ME()]>=100,()=>{S.gold[ME()]-=100;if(Math.random()<.3){senCr(-12);return 'L’affaire éclate quand même : crédit −12.'}return 'On n’en parlera plus.'}],
        ['Nier en bloc',null,()=>{senCr(-8);senLoy('m',-4);return 'Personne ne vous croit : crédit −8.'}]]},
   complot:{t:()=>`Complot ${senDu('p')}`,d:()=>`Des lettres saisies montrent que ${senProf().f.p.ch} négocie en secret avec l'ennemi.`,
     o:[['Frapper fort',null,()=>{const F=S.sen.fa,k=F.p.s*.1;F.p.s-=k;F.m.s+=k;senLoy('p',-15);senOrdAll(-4);senBarSet(Math.max(senBar(),senBarOf()));return 'Arrestations et exils : le parti est affaibli, la ville murmure.'}],
        ['Négocier en coulisse (10 de crédit)',()=>S.sen.cr>=10,()=>{senCr(-10);senLoy('p',10);return 'Un arrangement est trouvé.'}],
        ['Fermer les yeux',null,()=>{if(Math.random()<.5){senOppAdd('paix','p');return 'Enhardis, ils déposent une motion de paix.'}return 'L’affaire en reste là.'}]]},
   escorte:{t:()=>'Les marchands réclament une escorte',d:()=>'Des pirates coupent les routes de mer. Les armateurs demandent des navires ou de l’or.',
-    o:[['Payer une escorte (120 or)',()=>S.gold.car>=120,()=>{S.gold.car-=120;senLoy('m',12);return 'Les convois repartent sous escorte.'}],
+    o:[['Payer une escorte (120 or)',()=>S.gold[ME()]>=120,()=>{S.gold[ME()]-=120;senLoy('m',12);return 'Les convois repartent sous escorte.'}],
        ['Promettre sans payer',null,()=>{senLoy('m',4);S.sen.debt.m=(S.sen.debt.m||0)+1;return 'Ils attendront, mais vous leur devez une faveur.'}],
-       ['Refuser',null,()=>{senLoy('m',-10);S.gold.car=Math.max(0,S.gold.car-40);return 'Le commerce souffre : 40 or de recettes perdus.'}]]},
+       ['Refuser',null,()=>{senLoy('m',-10);S.gold[ME()]=Math.max(0,S.gold[ME()]-40);return 'Le commerce souffre : 40 or de recettes perdus.'}]]},
   acclame:{t:()=>'Le peuple acclame vos victoires',need:()=>(S.vict||0)>0,d:()=>'On veut vous dresser une statue sur la place. Certains y voient déjà un roi.',
     o:[['Accepter les honneurs',null,()=>{senBarSet(senBar()+5);senLoy('p',-6);senLoy('m',-3);return 'La statue est dressée : appui +5, les jaloux grincent.'}],
        ['Refuser avec modestie',null,()=>{senCr(8);for(const k of SEN_K)senLoy(k,2);return 'Votre modestie désarme vos adversaires (crédit +8).'}],
        ['Offrir l’argent aux temples',null,()=>{senOrdAll(4);senCr(3);return 'Les prêtres bénissent votre nom.'}]]},
   transfuge:{t:()=>'Des sénateurs hésitent',d:()=>`Des voix ${senDu('m')} sont à prendre. Chaque camp leur fait des offres.`,
-    o:[['Les acheter (140 or)',()=>S.gold.car>=140,()=>{const F=S.sen.fa,k=Math.min(F.m.s*.25,senProf().tot*.06);F.m.s-=k;F.g.s+=k;senBarSet(senBarOf());return 'Ils rejoignent vos bancs.'}],
+    o:[['Les acheter (140 or)',()=>S.gold[ME()]>=140,()=>{const F=S.sen.fa,k=Math.min(F.m.s*.25,senProf().tot*.06);F.m.s-=k;F.g.s+=k;senBarSet(senBarOf());return 'Ils rejoignent vos bancs.'}],
        ['Leur promettre des charges (15 de crédit)',()=>S.sen.cr>=15,()=>{senCr(-15);senLoy('m',10);return 'Ils restent où ils sont, mais voteront pour vous.'}],
        ['Ne rien faire',null,()=>{const F=S.sen.fa,k=Math.min(F.m.s*.25,senProf().tot*.06);F.m.s-=k;F.p.s+=k;senBarSet(senBarOf());return 'Ils passent à l’opposition.'}]]}};
 function senCrisis(k){const X=S.sen;if(X.cri)return;const L=Object.keys(SEN_C).filter(c=>!SEN_C[c].need||SEN_C[c].need());k=k||pick(L);X.cri={k,until:Math.floor(S.day)+30};
@@ -231,14 +237,14 @@ function senMonthly(d){senInit();const X=S.sen,F=X.fa,c=cal(d);
   if(X.cr<45)senCr(1+((X.mag||[]).filter(k=>F[k].l>=55).length?1:0));
   // humeur des partis
   if(X.w6==null)X.w6=senMonth();if((S.vict||0)>(X.v0||0)){X.v0=S.vict||0;X.w6=senMonth()}else if(senMonth()-X.w6>=6)senLoy('g',-1);
-  const r=typeof income==='function'?income('car'):{inc:1,up:0};senLoy('m',r.inc-r.up>=0?1:-2);
+  const r=typeof income==='function'?income(ME()):{inc:1,up:0};senLoy('m',r.inc-r.up>=0?1:-2);
   if(F.p.l<30)senLoy('p',.5);if(F.g.l>85)senLoy('g',-.5);
   // emprunt, taxes allégées, subsides suspendus
   senLaws();
   if(!X.cri&&!S.over&&senMonth()>=(X.criNext||4)&&Math.random()<.14)senCrisis();
-  if(X.loan>0){X.loan--;S.gold.car=Math.max(0,S.gold.car-30)}
-  if(X.cut&&X.cut>senMonth())S.gold.car=Math.max(0,S.gold.car-20);
-  if(X.noSub&&X.noSub>senMonth()&&S.pol&&typeof SUBS==='function'){const s=SUBS(S.pol.bar);if(s)S.gold.car=Math.max(0,S.gold.car-s)}
+  if(X.loan>0){X.loan--;S.gold[ME()]=Math.max(0,S.gold[ME()]-30)}
+  if(X.cut&&X.cut>senMonth())S.gold[ME()]=Math.max(0,S.gold[ME()]-20);
+  if(X.noSub&&X.noSub>senMonth()&&senPolOn()&&typeof SUBS==='function'){const s=SUBS(S.pol.bar);if(s)S.gold[ME()]=Math.max(0,S.gold[ME()]-s)}
   // opposition : un parti hostile dépose une motion
   if(!S.over&&!(X.quiet>senMonth())&&!(X.oppNext>senMonth())&&Math.random()<.25){const hostile=SEN_K.filter(k=>F[k].l<40&&k!=='g');if(hostile.length){const by=hostile[Math.floor(Math.random()*hostile.length)];
     const a=X.lostA&&S.armies.find(x=>x.id===X.lostA&&!x.dead);
@@ -249,13 +255,13 @@ function senMonthly(d){senInit();const X=S.sen,F=X.fa,c=cal(d);
   senSync()}
 /* ---- branchements ---- */
 {const _sa=senAdj;senAdj=function(v){const r=_sa.apply(this,arguments);try{if(S&&S.sen){if(!S.pol||typeof S.pol.bar!=='number')S.sen.bar=senClamp(S.sen.bar+v,0,100);senSync()}}catch(e){}return r}}
-{const _ar=applyResult;applyResult=function(b,res){let mine=null,my=null;try{for(const id of [...b.att,...b.def]){const a=S.armies.find(x=>x.id===id);if(a&&a.side==='car'&&!a.g){my=a;break}}
-    const aS=(S.armies.find(x=>x.id===b.att[0])||{}).side,dS=(S.armies.find(x=>x.id===b.def[0])||{}).side;if(aS==='car'||dS==='car')mine=(res.attWin?aS:dS)==='car'}catch(e){}
+{const _ar=applyResult;applyResult=function(b,res){let mine=null,my=null;try{for(const id of [...b.att,...b.def]){const a=S.armies.find(x=>x.id===id);if(a&&a.side===ME()&&!a.g){my=a;break}}
+    const aS=(S.armies.find(x=>x.id===b.att[0])||{}).side,dS=(S.armies.find(x=>x.id===b.def[0])||{}).side;if(aS===ME()||dS===ME())mine=(res.attWin?aS:dS)===ME()}catch(e){}
   const bw0=S&&S.bigWin||0;const r=_ar.apply(this,arguments);
   try{if(mine!=null&&S&&S.sen){if(mine){const big=(S.bigWin||0)>bw0;senCr(big?12:6);senLoy('g',4);senLoy('m',1)}else{senCr(-4);senLoy('g',-5);senLoy('m',-3);if(my){S.sen.lostA=my.id;S.sen.lostM=senMonth()}}senSync()}}catch(e){console.error(e)}return r}}
 {const _cp=capture;capture=function(i,side){const prev=ownerN(i);const r=_cp.apply(this,arguments);try{if(S&&S.sen){const n=N[i];
-    if(side==='car'&&prev!=='car'){S.sen.cap=(S.sen.cap||0)+1;senCr(n.size>=2?6:3);senLoy('g',2);if(n.port)senLoy('m',3)}
-    else if(prev==='car'&&side!=='car'){S.sen.lost=(S.sen.lost||0)+1;senCr(-3);for(const k of SEN_K)senLoy(k,-3)}senSync()}}catch(e){}return r}}
+    if(side===ME()&&prev!==ME()){S.sen.cap=(S.sen.cap||0)+1;senCr(n.size>=2?6:3);senLoy('g',2);if(n.port)senLoy('m',3)}
+    else if(prev===ME()&&side!==ME()){S.sen.lost=(S.sen.lost||0)+1;senCr(-3);for(const k of SEN_K)senLoy(k,-3)}senSync()}}catch(e){}return r}}
 {const _dS=daily;daily=function(d){const r=_dS.apply(this,arguments);try{if(S&&!S.over){senInit();if(d%30===0)senMonthly(d);senOppDaily();senDemDaily();senCrisisDaily()}}catch(e){console.error(e)}return r}}
 {const _alS=afterLoad;afterLoad=function(){const r=_alS.apply(this,arguments);try{senInit()}catch(e){console.error(e)}return r}}
 /* ---- la fenêtre ---- */
@@ -298,7 +304,7 @@ function senPick(M){if(!M.pick)return '';const cur=SEN_UI.arg[M.id];let L=[];
 function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=senSeats(),T=P.tot,bar=Math.round(senBar()),c=cal(Math.floor(S.day));
   const aG=180*S3.g/T,aM=aG+180*S3.m/T;
   const hemi=`background:conic-gradient(from 270deg at 50% 100%,${SEN_COL.g} 0deg ${aG}deg,${SEN_COL.m} ${aG}deg ${aM}deg,${SEN_COL.p} ${aM}deg 180deg,transparent 180deg)`;
-  const sub=S.pol&&typeof SUBS==='function'?(X.noSub>senMonth()?0:SUBS(S.pol.bar)):null;
+  const sub=senPolOn()&&typeof SUBS==='function'?(X.noSub>senMonth()?0:SUBS(S.pol.bar)):null;
   const fac=SEN_K.map(k=>{const f=P.f[k],m=senMood(F[k].l),por=senPor(f.ch);
     return `<div class="sn-f" style="border-top-color:${SEN_COL[k]}"><div class="nm"><span>${esc(f.n)}</span></div><div class="h">${por?`<img src="${por}" alt="">`:`<span class="av" style="color:${SEN_COL[k]}">${esc(f.n.replace(/^(Parti d'|Parti de la |Parti )/,'').charAt(0).toUpperCase())}</span>`}<div class="sub" style="min-width:0">${esc(f.ch)}<br>${S3[k]} sièges</div></div>
       <div>Veulent : <b>${esc(f.w)}</b>.</div><div class="sn-g" title="Loyauté envers vous : ${Math.round(F[k].l)}"><i style="width:${Math.round(F[k].l)}%;background:${SEN_COL[k]}"></i></div><div class="${m[1]}">${m[0]}${X.debt[k]?' · vous leur devez une faveur':''}</div></div>`}).join('');
@@ -312,7 +318,7 @@ function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=sen
   const cats=`<div class="sn-cats">${SEN_CAT.filter(c=>c[0]!=='t'||(X.rat||[]).length).map(c=>`<button type="button" data-snc="${c[0]}" class="${SEN_UI.cat===c[0]?'on':''}">${c[1]}</button>`).join('')}</div>`;
   const mo=cats+senList().filter(M=>SEN_UI.cat==='all'||(M.rat?'t':M.cat)===SEN_UI.cat).map(M=>{const av=senAvail(M),V=senVotes(M,true),sel=SEN_UI.sel===M.id,Pp=senPrep(M.id),ok=av===true&&(can||M.rat);
     const lev=sel?`<div class="sn-lev">${senPick(M)}${SEN_K.map(k=>`<button type="button" data-snl="conv:${k}" ${X.cr<15||Pp.b[k]>=.3?'disabled':''} title="15 de crédit : ce parti vote davantage pour">Convaincre : ${esc(P.f[k].n)}${Pp.b[k]>=.3?' ✓':''}</button>`).join('')}
-      <button type="button" data-snl="buy:" ${S.gold.car<80||Pp.buy>=2?'disabled':''} title="80 or : des voix en plus ; risque de scandale">Acheter des voix (80 or)${Pp.buy?' ×'+Pp.buy:''}</button>
+      <button type="button" data-snl="buy:" ${S.gold[ME()]<80||Pp.buy>=2?'disabled':''} title="80 or : des voix en plus ; risque de scandale">Acheter des voix (80 or)${Pp.buy?' ×'+Pp.buy:''}</button>
       ${SEN_K.filter(k=>k!=='g').map(k=>`<button type="button" data-snl="fav:${k}" ${Pp.fav||X.debt[k]?'disabled':''} title="Gratuit : ce parti vote pour, mais formulera une exigence que vous devrez tenir">Promettre une faveur : ${esc(P.f[k].n)}${Pp.fav===k?' ✓':''}</button>`).join('')}
       <button type="button" class="go" data-snv="${M.id}" ${ok?'':'disabled'}>Mettre au vote</button></div>`:'';
     return `<div class="sn-m ${av===true?'':'off'} ${sel?'sel':''}" ${sel?'data-me':''}><div class="top"><div><div class="nm">${esc(M.n)}</div><div class="sub">${esc(M.d())}${av!==true?' <b>'+esc(av)+'</b>':''}</div></div><button type="button" data-sns="${M.id}">${sel?'Replier':'Préparer'}</button></div>${senVoteBar(V,true)}${lev}</div>`}).join('');
@@ -331,7 +337,7 @@ function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=sen
        <div class="sn-leg">${SEN_K.map(k=>`<span><i style="background:${SEN_COL[k]}"></i>${esc(P.f[k].n)} <b>${S3[k]}</b></span>`).join('')}</div></div>
      <div class="sn-fac">${fac}</div>
      <div class="sn-box"><p class="sn-t">${esc(P.mag)} de l'année</p>${mag}</div>
-     <div class="sn-box"><p class="sn-t">Lois en vigueur et trésor public</p>${laws||'<p class="sub" style="margin:0 0 8px">Aucune loi en vigueur. Les lois se votent dans « Vos motions ».</p>'}<div class="row" style="margin:0"><button type="button" id="snLoot" ${S.gold.car<100?'disabled':''} title="100 or : crédit +10, appui +6">Verser du butin (100 or)</button></div>
+     <div class="sn-box"><p class="sn-t">Lois en vigueur et trésor public</p>${laws||'<p class="sub" style="margin:0 0 8px">Aucune loi en vigueur. Les lois se votent dans « Vos motions ».</p>'}<div class="row" style="margin:0"><button type="button" id="snLoot" ${S.gold[ME()]<100?'disabled':''} title="100 or : crédit +10, appui +6">Verser du butin (100 or)</button></div>
        <p class="sub" style="margin:8px 0 0">${X.loan>0?`Emprunt : encore ${X.loan} mois à 30 or. `:''}${X.cut>senMonth()?'Taxes des ports allégées : −20 or par mois. ':''}${X.noSub>senMonth()?`Subsides suspendus encore ${X.noSub-senMonth()} mois.`:''}</p></div>
    </div><div>${cri}<div class="sn-box" style="margin-bottom:10px"><p class="sn-t">Exigence du Sénat</p>${dem}</div>
      <div class="sn-tabs" role="tablist">${tabs.map(t=>`<button type="button" data-snt="${t[0]}" class="${SEN_UI.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}<span class="sub" style="align-self:center">${can?'Une motion par mois : vous pouvez en mettre une au vote.':'Vous avez déjà fait voter ce mois-ci.'}</span></div>
@@ -339,7 +345,7 @@ function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=sen
   const C=$('mcard');C.classList.add('wide','sn-win');try{const e=C.querySelector('.sn-m.sel[data-me]');if(e)e.scrollIntoView({block:'nearest'})}catch(e){}
   $('snX').onclick=()=>{C.classList.remove('sn-win');closeModal()};
   $('snWar').onclick=()=>{C.classList.remove('sn-win');senOldPol()};
-  $('snLoot').onclick=()=>{if(S.gold.car<100)return;S.gold.car-=100;senCr(10);senBarSet(senBar()+6);senLoy('g',3);senNote('Du butin est versé au trésor public (crédit +10, appui +6).');senSync();renderAll();openSenat()};
+  $('snLoot').onclick=()=>{if(S.gold[ME()]<100)return;S.gold[ME()]-=100;senCr(10);senBarSet(senBar()+6);senLoy('g',3);senNote('Du butin est versé au trésor public (crédit +10, appui +6).');senSync();renderAll();openSenat()};
   C.querySelectorAll('[data-snt]').forEach(b=>b.onclick=()=>{SEN_UI.tab=b.dataset.snt;openSenat()});
   C.querySelectorAll('[data-snc]').forEach(b=>b.onclick=()=>{SEN_UI.cat=b.dataset.snc;openSenat()});
   C.querySelectorAll('[data-snk]').forEach(b=>b.onclick=()=>{senCrisisPick(+b.dataset.snk);openSenat()});

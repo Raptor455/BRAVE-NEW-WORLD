@@ -14,9 +14,9 @@ function sendHome(g,x,y){g.sub=null;const n=nearestNode(x,y,n=>!n.col&&ownerN(n.
 function addSub(a,g,silent){a.sub=a.sub||[];if(a.sub.length>=MAXSUB||g.dead)return false;g.army=null;g.at=null;g.sub=a.id;a.sub.push(g.id);const k=a.sub.length;
   // ses anciens régiments reforment son corps
   let n=0;for(const u of a.units)if(u.og===g.id&&!u.gd){u.cp=k;n++}
-  if(!silent&&a.side==='car')log(`${g.name} prend le commandement du ${corpsN(k)} de ${armyLabel(a)}${n?` (${n} régiments qui servaient déjà sous lui)`:''}.`);return true}
+  if(!silent&&a.side===ME())log(`${g.name} prend le commandement du ${corpsN(k)} de ${armyLabel(a)}${n?` (${n} régiments qui servaient déjà sous lui)`:''}.`);return true}
 function dropSub(a,k){const id=(a.sub||[])[k-1];if(id==null)return;const g=S.gens.find(x=>x.id===id);a.sub.splice(k-1,1);
-  for(const u of a.units){if(u.cp===k)u.cp=0;else if(u.cp>k)u.cp--}if(g){sendHome(g,a.x,a.y);if(a.side==='car')log(`${g.name} quitte ${armyLabel(a)} et rentre ${g.at!=null?'à '+N[g.at].n:''}.`)}fixCorps(a)}
+  for(const u of a.units){if(u.cp===k)u.cp=0;else if(u.cp>k)u.cp--}if(g){sendHome(g,a.x,a.y);if(a.side===ME())log(`${g.name} quitte ${armyLabel(a)} et rentre ${g.at!=null?'à '+N[g.at].n:''}.`)}fixCorps(a)}
 // répartition automatique : la cavalerie au cavalier, le reste partagé à force égale ; la garde reste au chef
 function autoCorps(a,mode){const C=corpsOf(a),n=C.length;if(n<2){a.units.forEach(u=>u.cp=0);return}
   const pw=u=>power([u]),cavG=C.findIndex((c,j)=>j>0&&hasTr(c.g,'cav')),L=a.units.filter(u=>!u.gd).sort((p,q)=>pw(q)-pw(p)),load=new Array(n).fill(0);
@@ -62,7 +62,7 @@ syncGens=function(){if(!S||!S.gens)return _syncGens10.apply(this,arguments);
     const host=S.armies.find(x=>!x.dead&&!x.g&&x.side===g.side&&x.gen!==g.id&&!x.legs.length&&g.lx!=null&&Math.hypot(x.x-g.lx,x.y-g.ly)<3&&x.units.some(u=>u.og===g.id)&&(x.sub||[]).length<MAXSUB);
     if(host)addSub(host,g)}
   const r=_syncGens10.apply(this,arguments);
-  for(const g of S.gens){if(g.dead||g.sub==null)continue;const a=S.armies.find(x=>x.id===g.sub&&!x.dead);if(!a||!(a.sub||[]).includes(g.id)){const p=a||{x:g.lx||0,y:g.ly||0};sendHome(g,p.x,p.y);if(g.side==='car'&&!g.dead)log(`${g.name}, sans armée à seconder, rentre ${g.at!=null?'à '+N[g.at].n:''}.`)}else{g.lx=a.x;g.ly=a.y}}
+  for(const g of S.gens){if(g.dead||g.sub==null)continue;const a=S.armies.find(x=>x.id===g.sub&&!x.dead);if(!a||!(a.sub||[]).includes(g.id)){const p=a||{x:g.lx||0,y:g.ly||0};sendHome(g,p.x,p.y);if(g.side===ME()&&!g.dead)log(`${g.name}, sans armée à seconder, rentre ${g.at!=null?'à '+N[g.at].n:''}.`)}else{g.lx=a.x;g.ly=a.y}}
   for(const a of S.armies)if(!a.dead)fixCorps(a);
   return r};
 // au combat, un second peut tomber ; une armée battue perd plus souvent les siens
@@ -74,21 +74,21 @@ readReturn=function(){try{if(location.hash.startsWith('#r=')){const x=JSON.parse
 function cutSub(a,g){const j=(a.sub||[]).indexOf(g.id);if(j<0)return;a.sub.splice(j,1);for(const u of a.units){if(u.cp===j+1)u.cp=0;else if(u.cp>j+1)u.cp--}g.sub=null;fixCorps(a)}
 function fallen3D(R){const pick=key=>{const [aid,k]=String(key).split(':').map(Number),a=S.armies.find(x=>x.id===aid);if(!a)return null;const g=k?subsOf(a)[k-1]:genOf(a);return g?{a,g,k}:null};
   for(const key of R.gf||[]){const o=pick(key);if(!o||o.g.dead)continue;const {a,g,k}=o;
-    if(k){g.dead=true;cutSub(a,g);if(!a.dead)a.mor=Math.max(0,(a.mor==null?MOR0:a.mor)-6);if(g.side==='car'||visOfArmy(a)>=1)log(`${g.name}, qui menait le ${corpsN(k)} de ${a.name}, est tombé au combat.`)}
+    if(k){g.dead=true;cutSub(a,g);if(!a.dead)a.mor=Math.max(0,(a.mor==null?MOR0:a.mor)-6);if(g.side===ME()||visOfArmy(a)>=1)log(`${g.name}, qui menait le ${corpsN(k)} de ${a.name}, est tombé au combat.`)}
     else killGen(g,'est tombé au combat, à la tête de ses troupes')}
   for(const key of R.gw||[]){const o=pick(key);if(!o||o.g.dead||woundOf(o.g))continue;const {a,g,k}=o;g.wound=Math.floor(S.day)+10+Math.floor(Math.random()*20);
-    if(g.side==='car'||visOfArmy(a)>=1)log(`${g.name}${k?`, à la tête du ${corpsN(k)},`:''} a été emporté dans la déroute ; il est blessé.`)}}
+    if(g.side===ME()||visOfArmy(a)>=1)log(`${g.name}${k?`, à la tête du ${corpsN(k)},`:''} a été emporté dans la déroute ; il est blessé.`)}}
 const _applyResult10=applyResult;
 applyResult=function(b,res){const attA=sideArmies(b.att),defA=sideArmies(b.def),lose=res.attWin?defA:attA,win=res.attWin?attA:defA,R=RES3D;RES3D=null;
   if(R)try{fallen3D(R)}catch(e){console.warn(e)}
   _applyResult10(b,res);
   if(!R)for(const [L,k] of [[lose,.1],[win,.03]])for(const a of L)for(const g of subsOf(a)){if(Math.random()>=k)continue;g.dead=true;if(!a.dead){const j=a.sub.indexOf(g.id);if(j>=0){a.sub.splice(j,1);for(const u of a.units){if(u.cp===j+1)u.cp=0;else if(u.cp>j+1)u.cp--}fixCorps(a)}}
-    if(g.side==='car'||visAt(b.x,b.y)>=1)log(`${g.name}, qui commandait un corps de ${a.name}, est tué au combat.`)}
+    if(g.side===ME()||visAt(b.x,b.y)>=1)log(`${g.name}, qui commandait un corps de ${a.name}, est tué au combat.`)}
   for(const a of win)for(const g of subsOf(a))gainXp(g,1)};
 // IA : les grandes armées romaines reçoivent des seconds
 const _daily10=daily;
 daily=function(d){_daily10(d);if(S.cur||S.over||d%10)return;
-  for(const a of S.armies){if(a.dead||a.g||a.side==='car'||a.units.length<12||(a.sub||[]).length>=Math.min(MAXSUB,Math.floor(a.units.length/6)))continue;if(typeof MPRH==='function'&&MPRH(a.side))continue;
+  for(const a of S.armies){if(a.dead||a.g||isHuman(a.side)||a.units.length<12||(a.sub||[]).length>=Math.min(MAXSUB,Math.floor(a.units.length/6)))continue;if(typeof MPRH==='function'&&MPRH(a.side))continue;
     const g=mkGen(a.side,nextGen(a.side));S.gens.push(g);addSub(a,g,true);autoCorps(a);if(!a.units.some(u=>u.gd))pickGuard(a)}};
 // début de partie : Hannibal part avec son état-major (Maharbal à la cavalerie, Magon son frère, Carthalon)
 const _nextGen10=nextGen;

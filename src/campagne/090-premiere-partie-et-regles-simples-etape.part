@@ -38,16 +38,16 @@ const PP_STEPS=[
   {t:'Faites avancer le temps',s:'Bouton ×2 en haut de l’écran (Espace met en pause). Les consuls arrivent de Canusium.',go:()=>{const b=document.querySelector('.spd[data-s="2"]');if(b)b.click()},ok:G=>S.day>G.d0+.4},
   {t:'Marchez sur les consuls',s:'Hannibal choisi, clic droit sur l’armée romaine. Au contact, la bataille s’ouvre.',go:()=>{const V=ppConsuls();if(V)centerOn(V.x,V.y,Math.max(view.s,1.2))},ok:G=>{const H=ppH();return G.bat>0||!!(H&&H.legs.length)}},
   {t:'Livrez bataille',s:'Placez vos régiments, puis « Au combat ! ». Clic sur un régiment, clic droit pour l’envoyer ; la cavalerie va sur les ailes.',go:()=>{const V=ppConsuls();if(V)centerOn(V.x,V.y,Math.max(view.s,1.2))},ok:G=>G.bat>1},
-  {t:'Prenez une ville',s:'Clic droit sur une ville romaine (Canusium, Venusia…) : Hannibal l’assiège, elle tombe au bout du compteur.',go:()=>{const n=N[NI.canusium];if(n)centerOn(n.x,n.y,Math.max(view.s,1.2))},ok:G=>Object.values(S.siege||{}).some(sg=>sg.side==='car')||!!G.prise},
+  {t:'Prenez une ville',s:'Clic droit sur une ville romaine (Canusium, Venusia…) : Hannibal l’assiège, elle tombe au bout du compteur.',go:()=>{const n=N[NI.canusium];if(n)centerOn(n.x,n.y,Math.max(view.s,1.2))},ok:G=>Object.values(S.siege||{}).some(sg=>sg.side===ME())||!!G.prise},
   {t:'Vous savez l’essentiel',s:'Cliquez ici pour finir le guide. Recrutez dans vos villes (clic sur la ville), gardez vos armées nourries ; « Aide » explique le reste.',go:()=>{S.guide.fin=1;nvTodoSig='';nvTodo()},ok:G=>!!G.fin}];
 function ppGuideTick(){const G=S&&S.guide;if(!G||G.fin)return;if(S.cur&&!G.bat)G.bat=1;
   while(G.k<PP_STEPS.length&&PP_STEPS[G.k].ok(G))G.k++;
   // un pas déjà rempli plus loin (bataille livrée avant d'avoir cliqué sur Hannibal) fait sauter ceux d'avant
   for(let j=PP_STEPS.length-2;j>G.k;j--)if(PP_STEPS[j].ok(G)){G.k=j+1;break}
   if(G.k>=PP_STEPS.length)G.fin=1}
-{const _ar=applyResult;applyResult=function(b,res){const r=_ar.apply(this,arguments);try{const G=S&&S.guide;if(G&&!G.fin&&[...b.att,...b.def].some(id=>{const a=S.armies.find(x=>x.id===id);return !a||a.side==='car'}))G.bat=2}catch(e){}return r}}
+{const _ar=applyResult;applyResult=function(b,res){const r=_ar.apply(this,arguments);try{const G=S&&S.guide;if(G&&!G.fin&&[...b.att,...b.def].some(id=>{const a=S.armies.find(x=>x.id===id);return !a||a.side===ME()}))G.bat=2}catch(e){}return r}}
 // une ville prise par une armée (et non ralliée d'elle-même après une victoire)
-{const _cp=capture;capture=function(i,side){const r=_cp.apply(this,arguments);try{const G=S&&S.guide;if(G&&!G.fin&&side==='car'&&S.armies.some(a=>a.side==='car'&&!a.g&&!a.dead&&a.at===i))G.prise=1}catch(e){}return r}}
+{const _cp=capture;capture=function(i,side){const r=_cp.apply(this,arguments);try{const G=S&&S.guide;if(G&&!G.fin&&side===ME()&&S.armies.some(a=>a.side===side&&!a.g&&!a.dead&&a.at===i))G.prise=1}catch(e){}return r}}
 {const _tl=nvTodoList;nvTodoList=function(){let L=_tl.apply(this,arguments);try{
   if(ppSimple())L=L.filter(x=>!(x.lv>=3&&x.ic==='✉'));
   const G=S&&S.guide;if(G&&!G.fin){ppGuideTick();if(!G.fin){const st=PP_STEPS[G.k];L.unshift({lv:-1,ic:'★',t:`Premiers pas ${G.k+1}/${PP_STEPS.length} · ${st.t}`,s:st.s,go:st.go})}}}catch(e){console.error(e)}return L}}

@@ -26,7 +26,7 @@ const _tick3=tick;
 tick=function(dd){
   if(S&&S.armies&&!S.cur&&!S.over)for(const a of S.armies){if(a.dead||a.ship)continue;
     if(a.decamp){if(!a.legs.length){a.camp=a.decamp.cam;a.decamp=null}else if(S.day>=a.decamp.end){a.decamp=null;a.camp=null}}
-    else if(a.camp&&a.legs.length){a.decamp={t0:S.day,end:S.day+(a.camp.ok?DECAMP_D:.08),cam:{...a.camp}};if(a.side==='car'&&a.camp.ok)log(`${a.name} lève le camp.`)}}
+    else if(a.camp&&a.legs.length){a.decamp={t0:S.day,end:S.day+(a.camp.ok?DECAMP_D:.08),cam:{...a.camp}};if(a.side===ME()&&a.camp.ok)log(`${a.name} lève le camp.`)}}
   S._mv=1;try{_tick3(dd)}finally{S._mv=0}
 };
 const _legSpeed4=legSpeed;

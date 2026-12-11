@@ -38,12 +38,13 @@ const PVPC={cur:null,done:new Set()};
   {const _g=mpOnGuest;mpOnGuest=function(d){if(d&&(d.t==='bv'||d.t==='bvb')){if(d.to&&d.to!==MP.me)return;pvpRecv(d);return}return _g.apply(this,arguments)}}
   // les deux veulent le terrain : bataille à deux (l'attaquant héberge la bataille)
   {const _r=mpResolve;mpResolve=function(){const b=S.cur;
-    if(b&&b.mp&&!b.mp.state&&b.mp.car==='3d'&&b.mp.rom==='3d'){const O=b.mp.o||{},aS=sideOfIds(b.att)||'car',dS=aS==='car'?'rom':'car';
+    const BS=b&&b.mp?mpBS(b.mp):[];
+    if(b&&b.mp&&!b.mp.state&&BS.length===2&&BS.every(s=>b.mp[s]==='3d')){const O=b.mp.o||{},aS=BS.includes(sideOfIds(b.att))?sideOfIds(b.att):BS[0],dS=BS.find(s=>s!==aS);
       if(O[aS]&&O[dS]&&O[aS]!==O[dS]){b.mp.state='pvp';b.mp.bh=O[aS];b.mp.bg=O[dS];b.mp.id=Math.random().toString(36).slice(2,8);b.mp.s0='att';
-        log(`${battleTitle(b)} : ${esc(mpName(O.car))} et ${esc(mpName(O.rom))} vont s'affronter sur le terrain.`);MP.bmod=null;save();mpBattleUI();mpKfSoon(0);return}}
+        log(`${battleTitle(b)} : ${esc(mpName(O[aS]))} et ${esc(mpName(O[dS]))} vont s'affronter sur le terrain.`);MP.bmod=null;save();mpBattleUI();mpKfSoon(0);return}}
     // un seul joueur sur le terrain, contre l'IA : il héberge la bataille (on peut la rejoindre)
-    if(b&&b.mp&&!b.mp.state){const want=['car','rom'].filter(s=>b.mp[s]==='3d'),O=b.mp.o||{};
-      if(want.length===1&&!['car','rom'].some(k=>b.mp[k]===0)&&!['car','rom'].some(k=>b.mp[k]==='flee')){const s=want[0];b.mp.bh=O[s];b.mp.id=b.mp.id||Math.random().toString(36).slice(2,8);b.mp.s0=(sideOfIds(b.att)===s)?'att':'def'}}
+    if(b&&b.mp&&!b.mp.state){const want=BS.filter(s=>b.mp[s]==='3d'),O=b.mp.o||{};
+      if(want.length===1&&!BS.some(k=>b.mp[k]===0)&&!BS.some(k=>b.mp[k]==='flee')){const s=want[0];b.mp.bh=O[s];b.mp.id=b.mp.id||Math.random().toString(36).slice(2,8);b.mp.s0=(sideOfIds(b.att)===s)?'att':'def'}}
     return _r.apply(this,arguments)}}
   // l'hôte d'une bataille contre l'IA prépare la liaison avant d'entrer sur le terrain
   {const _g3=go3D;go3D=function(){try{const b=S.cur,mp=b&&b.mp;
@@ -61,7 +62,7 @@ const PVPC={cur:null,done:new Set()};
     if(PVPC.done.has(mp.id))return;
     if(mp.bh===MP.me||mp.bg===MP.me){if(PVPC.cur&&PVPC.cur.key===key)return;
       const h=mp.bh===MP.me;PVPC.cur=h?{role:'h',peer:mp.bg,peers:new Set([mp.bg]),key,id:mp.id}:{role:'g',peer:mp.bh,key,id:mp.id};MP.played=key;
-      if(h){if(MP.role==='guest')MP.in3d=key;closeModal();const att=S.armies.find(x=>x.id===b.att[0]);go3D(!!att&&att.side==='car')}
+      if(h){if(MP.role==='guest')MP.in3d=key;closeModal();const att=S.armies.find(x=>x.id===b.att[0]);go3D(!!att&&att.side===ME())}
       else{MP.pvpG=key;MP.bmod=null;modal(`<i data-mpb hidden></i><h2>${battleTitle(b)}</h2><p>Bataille à deux : ${esc(mpName(mp.bh))} prépare le champ de bataille…</p><p class="sub">Il commande l'attaquant ; vous commanderez votre armée depuis votre écran.</p>`);
         pvpAsk()}
       return}

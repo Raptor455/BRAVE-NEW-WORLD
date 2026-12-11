@@ -56,8 +56,9 @@ function readReturn(){
   return true;
 }
 function afterLoad(){
+  try{powStatic()}catch(e){console.error(e)}
   sel=null;preview=null;territoryDirty=true;computeVis();fit();
-  const h=S.armies.find(a=>a.side==='car')||S.armies[0];view.s=Math.max(minS(),Math.min(1,cv.clientHeight/MH*1.6));centerOn(h.x,h.y);
+  const h=S.armies.find(a=>a.side===ME())||S.armies[0];view.s=Math.max(minS(),Math.min(1,cv.clientHeight/MH*1.6));centerOn(h.x,h.y);
   renderAll();if(S.cur)openBattle();else if(S.over)endGame();
 }
 

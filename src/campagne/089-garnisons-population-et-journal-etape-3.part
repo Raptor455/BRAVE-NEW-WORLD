@@ -45,12 +45,12 @@ function openJournal(f){if(f)LOG_F=f;const L=S.log||[],inF=l=>{const k=logCat(l.
 details.garFold{margin:4px 0}details.garFold summary{cursor:pointer;padding:4px 0}`;document.head.appendChild(st)}
 // barre du haut : hommes en campagne / en garnison
 {const _rtG=renderTop;renderTop=function(){const r=_rtG.apply(this,arguments);try{const b=document.querySelector('#gold .ui-r[data-tt^="Hommes sous les armes"]');if(b&&S){let fm=0,gm=0;
-    for(const a of S.armies)if(a.side==='car'&&!a.dead)for(const u of a.units){if(a.g)gm+=u.men;else fm+=u.men}
+    for(const a of S.armies)if(a.side===ME()&&!a.dead)for(const u of a.units){if(a.g)gm+=u.men;else fm+=u.men}
     b.dataset.tt='Hommes en campagne (armées hors garnisons)';b.innerHTML=`${uIco('helm',18)}<b>${Math.round(fm).toLocaleString('fr-FR')}</b>`;
     b.insertAdjacentHTML('afterend',`<div class="ui-r" data-tt="Hommes en garnison dans vos villes">${uIco('tower',18)}<b>${Math.round(gm).toLocaleString('fr-FR')}</b></div>`)}}catch(e){console.error(e)}return r}}
 // chiffres de la barre tenus à jour (au lancement, le revenu affiché datait d'avant les garnisons)
-{setInterval(()=>{try{if(typeof S==='undefined'||!S||S.cur||!S.armies||!S.gold)return;const i=document.querySelector('#gold .ui-r i'),g=document.querySelector('#gold .ui-r b');if(!i||!g)return;const {inc,up}=income('car'),net=Math.round(inc-up);
-  if(i.textContent!==(net>=0?'+':'')+net||g.textContent!==Math.round(S.gold.car).toLocaleString('fr-FR'))renderTop()}catch(e){}},1000)}
+{setInterval(()=>{try{if(typeof S==='undefined'||!S||S.cur||!S.armies||!S.gold)return;const i=document.querySelector('#gold .ui-r i'),g=document.querySelector('#gold .ui-r b');if(!i||!g)return;const me=ME(),{inc,up}=income(me),net=Math.round(inc-up);
+  if(i.textContent!==(net>=0?'+':'')+net||g.textContent!==Math.round(S.gold[me]||0).toLocaleString('fr-FR'))renderTop()}catch(e){}},1000)}
 // fiche de territoire : à côté du panneau quand elle n'a pas la place au-dessus
 {const _rgP=rgcPlace;rgcPlace=function(){const r=_rgP.apply(this,arguments);try{const c=$('rgCard'),t=$('top'),sd=$('side');if(!c||!t)return r;const tb=t.getBoundingClientRect().bottom,H=window.innerHeight;
   if(c.getBoundingClientRect().top<tb+6&&sd&&sd.style.display!=='none'&&sd.offsetHeight>0){const q=sd.getBoundingClientRect();c.style.left=(q.right+8)+'px';c.style.bottom='10px';c.style.width='300px';c.style.maxHeight=Math.max(120,H-tb-24)+'px'}}catch(e){}return r}}

@@ -7,8 +7,8 @@ function tick(dd){
     let budget=dd;
     while(budget>0&&a.legs.length){
       const L=a.legs[0];
-      {const bb=brOnSeg(a.x,a.y,L.x,L.y);if(bb){a.legs=[];a._e=null;if(a.side==='car'){log(`${a.name} s'arrête : ${bridgeName(bb)} est coupé.`);S.paused=true}break}}
-      if(L.e!=null&&L.e!==a._e){const e=EDGES[L.e];if(edgeSnow(e)){a.legs=[];a._e=null;if(a.side==='car'){log(`${a.name} s'arrête : ${e.type==='col'?(N[e.a].col?N[e.a]:N[e.b]).n+' est fermé':'la '+ROAD[e.type].n+' est coupée'} par la neige.`);S.paused=true}break}}
+      {const bb=brOnSeg(a.x,a.y,L.x,L.y);if(bb){a.legs=[];a._e=null;if(a.side===ME()){log(`${a.name} s'arrête : ${bridgeName(bb)} est coupé.`);S.paused=true}break}}
+      if(L.e!=null&&L.e!==a._e){const e=EDGES[L.e];if(edgeSnow(e)){a.legs=[];a._e=null;if(a.side===ME()){log(`${a.name} s'arrête : ${e.type==='col'?(N[e.a].col?N[e.a]:N[e.b]).n+' est fermé':'la '+ROAD[e.type].n+' est coupée'} par la neige.`);S.paused=true}break}}
       a._e=L.e!=null?L.e:null;
       const dist=Math.hypot(L.x-a.x,L.y-a.y),sp=legSpeed(a,L.type,L.tf,a.x,a.y),need=dist/sp;
       if(need<=budget){a.x=L.x;a.y=L.y;budget-=need;a.legs.shift();a.at=L.n!=null?L.n:null;if(!a.legs.length){arrive(a);break}a.at=null}
@@ -31,7 +31,7 @@ function intercept(a){
 }
 function storm(a){
   const loss=.05+Math.random()*.15;a.units.forEach(u=>u.men=Math.round(u.men*(1-loss)));
-  if(a.side==='car'||visOfArmy(a)>=1)log(`Tempête en mer : l'armée de ${a.name} perd ${Math.round(loss*100)} % de ses hommes.`);
+  if(a.side===ME()||visOfArmy(a)>=1)log(`Tempête en mer : l'armée de ${a.name} perd ${Math.round(loss*100)} % de ses hommes.`);
   cleanArmy(a);
 }
 function arrive(a){
@@ -42,8 +42,8 @@ function arrive(a){
     if(S.armies.some(x=>x.side===o&&!x.dead&&Math.hypot(x.x-a.x,x.y-a.y)<6))return; // une garnison : la bataille suivra
     const sg=S.siege[N[i].id];if(sg&&sg.side===a.side&&S.armies.some(x=>x.id===sg.a&&!x.dead&&x.at===i&&!x.legs.length))return;
     S.siege[N[i].id]={side:a.side,a:a.id,d:0,need:[5,15,30,60][N[i].size]};
-    if(a.side==='car')log(`${a.name} met le siège devant ${N[i].n}.`);
-    else if(o==='car'){log(`Les Romains assiègent ${N[i].n} !`);S.paused=true}
+    if(a.side===ME())log(`${a.name} met le siège devant ${N[i].n}.`);
+    else if(o===ME()){log(a.side==='rom'?`Les Romains assiègent ${N[i].n} !`:`${sideName(a.side)} assiège ${N[i].n} !`);S.paused=true}
   }
 }
 function daily(d){
@@ -64,36 +64,40 @@ function daily(d){
       else if(!home&&!a.g){let l=.0012*(se==='Hiver'?2.5:1)*(terr==='desert'?2:1);if(sup)l*=.4;l*=fed?.6:5;if(onCol)l+=se==='Hiver'?.012:.003;u.men-=u.men*l}
       u.men=Math.max(0,u.men)}
     // traverser les terres d'un peuple neutre l'agace
-    if(o&&FAC[o].a&&S.fac[o].st==='neutre'&&!FAC[a.side].a)S.fac[o][a.side]-=.3;
+    if(o&&FAC[o].a&&S.fac[o].st==='neutre'&&!FAC[a.side].a)S.fac[o][a.side]=(S.fac[o][a.side]||0)-.3;
     cleanArmy(a);
   }
   fleetsDaily(d);villagesDaily();
   for(const id in S.q){const q=S.q[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side)addRecruit(i,q.side,q.t,q.ds);delete S.q[id]}}
   if(d%30===0){
-    for(const side of ['car','rom']){const {inc,up}=income(side);S.gold[side]=Math.max(0,S.gold[side]+inc-up);if(side==='car'&&S.gold.car===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
+    for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
     const c=cal(d);if(c.mo===2)log(`Printemps ${c.year} av. J.-C. : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
   }
-  if(d%5===0)aiTurn();
+  // l'IA romaine (consuls, Fabius…) : seulement si Rome est en jeu et n'est pas tenue par un joueur
+  if(d%5===0&&(sidesList().includes('rom')&&!isHuman('rom')||S.auto))aiTurn();
+  // puissances ajoutées (ni Carthage ni Rome) : l'IA générale, tous les deux jours
+  if(d%2===0)for(const s of aiSides())if(s!=='rom'&&!(s==='car'&&(S.auto||S.mirror))&&!S.over)try{aiSide(s)}catch(e){console.error(e)}
   save();
 }
 function cleanArmy(a){
   a.units=a.units.filter(u=>u.men>=UT[u.t].men*.1);
-  if(!a.units.length&&!a.dead){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(a.side==='car')log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} s'est dissoute.`);if(sel&&sel.a===a)sel=null}
+  if(!a.units.length&&!a.dead){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(a.side===ME())log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} s'est dissoute.`);if(sel&&sel.a===a)sel=null}
 }
 function addRecruit(i,side,t,ds){
   const n=N[i];let a=S.armies.find(x=>x.side===side&&!x.g&&x.at===i&&!x.legs.length&&x.units.length<MAXU);
-  if(!a){a={id:S.uid++,side,name:nextGen(side),x:n.x,y:n.y,at:i,legs:[],units:[],scout:0,cool:0};S.armies.push(a);if(side==='car')log(`${a.name} prend le commandement d'une nouvelle armée à ${n.n}.`)}
-  const u={t,men:UT[t].men};if(ds!=null&&desOf(ds))u.d=ds;a.units.push(u);if(side==='car')log(`${esc(uName(u))} : régiment prêt à ${n.n}.`);
+  if(!a){a={id:S.uid++,side,name:nextGen(side),x:n.x,y:n.y,at:i,legs:[],units:[],scout:0,cool:0};S.armies.push(a);if(side===ME())log(`${a.name} prend le commandement d'une nouvelle armée à ${n.n}.`)}
+  const u={t,men:UT[t].men};if(ds!=null&&desOf(ds))u.d=ds;a.units.push(u);if(side===ME())log(`${esc(uName(u))} : régiment prêt à ${n.n}.`);
 }
 function capture(i,side){
   const n=N[i],prev=ownerN(i);S.own[n.id]=side;delete S.siege[n.id];delete S.q[n.id];
-  if(side==='car'||prev==='car'||visAt(n.x,n.y)>=1)log(`${n.n} tombe aux mains de ${sideName(side)}.`);
+  if(side===ME()||prev===ME()||visAt(n.x,n.y)>=1)log(`${n.n} tombe aux mains de ${sideName(side)}.`);
   if(prev&&FAC[prev].a&&!N.some(x=>ownerN(x.i)===prev))S.fac[prev].st='soumis';
-  if(n.id==='roma'&&side==='car')S.over='win';
-  if(n.id==='carthago'&&side==='rom')S.over='lose';
+  // fin de partie du scénario romain (joueur carthaginois) ; une autre puissance perd si sa capitale tombe aux mains d'un ennemi
+  if(ME()==='car'){if(n.id==='roma'&&side==='car')S.over='win';if(n.id==='carthago'&&side==='rom')S.over='lose'}
+  else if(i===capOf(ME())&&side!==ME()&&isMajor(side)&&atWar(side,ME()))S.over='lose';
   territoryDirty=true;if(S.over)endGame();
 }
 function declareWar(side,f){

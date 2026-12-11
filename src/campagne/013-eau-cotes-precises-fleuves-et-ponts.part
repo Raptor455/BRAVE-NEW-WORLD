@@ -77,24 +77,25 @@ function startRebuild(b,a){const p=S.pont[b.id];if(!p)return false;if(!p.rb){if(
 // chaque jour : chantiers des ponts, réparation par les habitants, ponts coupés par les Romains devant l'ennemi
 function bridgesDaily(){if(!S.pont)S.pont={};
   for(const id in S.pont){const p=S.pont[id],b=BR[BRI[id]];if(!b){delete S.pont[id];continue}
-    if(p.rb&&p.rb.a!=null){const a=S.armies.find(x=>x.id===p.rb.a);if(a&&!a.dead&&!a.legs.length&&!a.ship&&Math.hypot(a.x-b.x,a.y-b.y)<2){if(--p.rb.left<=0){delete S.pont[id];TGEN++;if(a.side==='car'||visAt(b.x,b.y)>=1)log(`${a.name} a rebâti ${bridgeName(b)}.`);continue}}else p.rb.a=null}
+    if(p.rb&&p.rb.a!=null){const a=S.armies.find(x=>x.id===p.rb.a);if(a&&!a.dead&&!a.legs.length&&!a.ship&&Math.hypot(a.x-b.x,a.y-b.y)<2){if(--p.rb.left<=0){delete S.pont[id];TGEN++;if(a.side===ME()||visAt(b.x,b.y)>=1)log(`${a.name} a rebâti ${bridgeName(b)}.`);continue}}else p.rb.a=null}
     // au bout de 4 mois, les gens du pays rebâtissent eux-mêmes s'il n'y a pas d'armée ennemie autour
     const o=brOwner(b);if(S.day-p.day>120&&!S.armies.some(x=>!x.dead&&o&&x.side!==o&&Math.hypot(x.x-b.x,x.y-b.y)<25)){delete S.pont[id];TGEN++;if(visAt(b.x,b.y)>=1)log(`Les gens du pays ont rebâti ${bridgeName(b)}.`)}}
   // IA : une armée romaine arrêtée près d'un pont coupé sur ses terres le rebâtit
-  for(const a of S.armies){if(a.side!=='rom'||a.dead||a.legs.length||a.ship)continue;const b=nearestBridge(a.x,a.y,2);if(b&&brDown(b)&&!S.pont[b.id].rb&&brOwner(b)==='rom'&&!S.armies.some(x=>x.side==='car'&&!x.dead&&Math.hypot(x.x-b.x,x.y-b.y)<20))startRebuild(b,a)}
+  const AI=aiSides(),SL=sidesList();
+  for(const a of S.armies){if(!AI.includes(a.side)||a.dead||a.legs.length||a.ship)continue;const b=nearestBridge(a.x,a.y,2),F=foesOf(a.side);if(b&&brDown(b)&&!S.pont[b.id].rb&&brOwner(b)===a.side&&!S.armies.some(x=>F.includes(x.side)&&!x.dead&&Math.hypot(x.x-b.x,x.y-b.y)<20))startRebuild(b,a)}
   // IA : dans une ville romaine voisine, on coupe le pont quand une armée carthaginoise s'apprête à le franchir
-  for(const a of S.armies){if(a.side!=='car'||a.dead||a.ship||!a.legs.length)continue;let px=a.x,py=a.y,km=0;
-    for(const L of a.legs){km+=Math.hypot(L.x-px,L.y-py);if(km>60)break;for(const bi of (L.e!=null?EDGES[L.e].br:[])){const b=BR[bi];if(brDown(b)||brOwner(b)!=='rom')continue;
+  for(const a of S.armies){if(!SL.includes(a.side)||a.dead||a.ship||!a.legs.length)continue;let px=a.x,py=a.y,km=0;
+    for(const L of a.legs){km+=Math.hypot(L.x-px,L.y-py);if(km>60)break;for(const bi of (L.e!=null?EDGES[L.e].br:[])){const b=BR[bi],o=brOwner(b);if(brDown(b)||!AI.includes(o)||!atWar(o,a.side))continue;
       const dx=L.x-px,dy=L.y-py,l2=dx*dx+dy*dy;let t=l2?((b.x-px)*dx+(b.y-py)*dy)/l2:0;if(t<0||t>1||Math.hypot(px+dx*t-b.x,py+dy*t-b.y)>.2)continue;
-      const town=N.find(n=>!n.col&&ownerN(n.i)==='rom'&&Math.hypot(n.x-b.x,n.y-b.y)<15);if(!town||Math.hypot(a.x-b.x,a.y-b.y)<3)continue;
-      if(Math.random()<.35){cutBridge(b,'rom');log(`Les Romains coupent ${bridgeName(b)} devant ${a.name}.`)}}
+      const town=N.find(n=>!n.col&&ownerN(n.i)===o&&Math.hypot(n.x-b.x,n.y-b.y)<15);if(!town||Math.hypot(a.x-b.x,a.y-b.y)<3)continue;
+      if(Math.random()<.35){cutBridge(b,o);if(a.side===ME()||visAt(b.x,b.y)>=1)log(`${o==='rom'?'Les Romains coupent':sideName(o)+' coupe'} ${bridgeName(b)} devant ${a.name}.`)}}
       px=L.x;py=L.y}}}
 // ---- panneau ----
 function bridgeBlock(b,a){const p=S.pont[b.id],own=brOwner(b);
   let h=`<h3>${b.sea?'Pont du bras de mer':'Pont sur '+esc(b.riv)}</h3><p class="sub">Tronçon : ${ROAD[b.road].n} ${deN(N[EDGES[b.k].a].n)} à ${N[EDGES[b.k].b].n}. `;
   if(!p)h+=`Intact. Le couper bloque la route : l'ennemi devra faire le tour par un autre pont.</p><div class="row"><button id="bCut" type="button" class="warn">Couper le pont</button></div>`;
   else if(p.rb&&p.rb.a===a.id)h+=`Coupé. Vos hommes le rebâtissent : encore ${p.rb.left} jour${p.rb.left>1?'s':''} (l'armée doit rester sur place).</p>`;
-  else h+=`Coupé${p.by?' par '+sideName(p.by):''}. Personne ne passe tant qu'il n'est pas rebâti.</p><div class="row"><button id="bFix" type="button" ${p.rb||S.gold.car>=BR_COST?'':'disabled'}>${p.rb?`Reprendre le chantier (${p.rb.left} j)`:`Rebâtir (${brWork(b)} jours, ${BR_COST} or)`}</button></div>`;
+  else h+=`Coupé${p.by?' par '+sideName(p.by):''}. Personne ne passe tant qu'il n'est pas rebâti.</p><div class="row"><button id="bFix" type="button" ${p.rb||(S.gold[a.side]||0)>=BR_COST?'':'disabled'}>${p.rb?`Reprendre le chantier (${p.rb.left} j)`:`Rebâtir (${brWork(b)} jours, ${BR_COST} or)`}</button></div>`;
   return h}
 function bindBridge(b,a){const B=(id,f)=>{const e=$(id);if(e)e.onclick=f};
   B('bCut',()=>{cutBridge(b,a.side);log(`${a.name} coupe ${bridgeName(b)}.`);renderAll()});

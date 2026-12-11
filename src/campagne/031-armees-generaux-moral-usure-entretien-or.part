@@ -56,17 +56,17 @@ function syncGens(){
   for(const g of S.gens){if(g.dead||g.army==null)continue;const a=S.armies.find(x=>x.id===g.army&&!x.dead);
     if(a&&a.gen===g.id){g.lx=a.x;g.ly=a.y;if(a.name!==g.name)a.name=g.name;continue}
     g.army=null;
-    if(g._cap){g.dead=true;if(g.side==='car')log(`${g.name} est capturé par l'ennemi.`);continue}
+    if(g._cap){g.dead=true;if(g.side===ME())log(`${g.name} est capturé par l'ennemi.`);continue}
     const n=nearestNode(g.lx!=null?g.lx:0,g.ly!=null?g.ly:0,n=>!n.col&&ownerN(n.i)===g.side);
     if(!n){g.dead=true;continue}g.at=n.i;
-    if(g.side==='car')log(`${g.name} rentre à ${n.n}, sans commandement.`)}
+    if(g.side===ME())log(`${g.name} rentre à ${n.n}, sans commandement.`)}
   for(const a of S.armies){if(a.dead||a.g||a.reinf!=null)continue;if(a.mor==null)a.mor=MOR0;
     if(genOf(a)&&genOf(a).army===a.id)continue;
     // un général sans commandement du même nom reprend son armée ; sinon on en crée un
     let g=S.gens.find(x=>!x.dead&&x.army==null&&x.side===a.side&&x.name===a.name);
     if(!g){g=mkGen(a.side,a.name);S.gens.push(g)}
     g.army=a.id;g.at=null;g.lx=a.x;g.ly=a.y;a.gen=g.id;a.name=g.name}
-  S.gens=S.gens.filter(g=>!g.dead||g.side==='car');
+  S.gens=S.gens.filter(g=>!g.dead||isHuman(g.side));
 }
 function giveGen(a,g){
   const old=genOf(a);
@@ -77,8 +77,8 @@ function giveGen(a,g){
 function gainXp(g,x){
   if(!g||g.dead)return;const s0=stars(g);g.xp+=x;const s1=stars(g);
   if(s1>s0){if((s1===2||s1===4)){const c=GOOD_TR.filter(k=>!g.tr.includes(k));if(c.length){const k=c[Math.floor(Math.random()*c.length)];g.tr.push(k);
-      if(g.side==='car')log(`${g.name} gagne en renommée (${starTxt(s1)}) : ${TRAITS[k].n.toLowerCase()}.`);return}}
-    if(g.side==='car')log(`${g.name} gagne en renommée (${starTxt(s1)}).`)}
+      if(g.side===ME())log(`${g.name} gagne en renommée (${starTxt(s1)}) : ${TRAITS[k].n.toLowerCase()}.`);return}}
+    if(g.side===ME())log(`${g.name} gagne en renommée (${starTxt(s1)}).`)}
 }
 // multiplicateur de force d'une armée (général + moral)
 function armyMul(a,role){
@@ -115,8 +115,8 @@ applyResult=function(b,res){
   syncGens();
 };
 function killGen(g,why){g.dead=true;const a=S.armies.find(x=>x.id===g.army);g.army=null;if(a){a.gen=null;a.mor=Math.max(0,(a.mor==null?MOR0:a.mor)-15)}
-  if(g.side==='car'||(a&&visOfArmy(a)>=1))log(`${g.name} ${why}.`);
-  if(a&&!a.dead){const ng=mkGen(a.side,nextGen(a.side));S.gens.push(ng);giveGen(a,ng);if(a.side==='car')log(`${ng.name} prend le commandement.`)}}
+  if(g.side===ME()||(a&&visOfArmy(a)>=1))log(`${g.name} ${why}.`);
+  if(a&&!a.dead){const ng=mkGen(a.side,nextGen(a.side));S.gens.push(ng);giveGen(a,ng);if(a.side===ME())log(`${ng.name} prend le commandement.`)}}
 
 const _retreat=retreat;
 retreat=function(a){
@@ -159,16 +159,16 @@ daily=function(d){
     tgt=Math.max(5,Math.min(95,tgt));a.mor+=Math.max(-2,Math.min(2,tgt-a.mor));
     // désertions sous 35 de moral
     if(a.mor<35&&!a.ship){let k=(35-a.mor)*.0004;if(hasTr(g,'aime'))k*=.5;let des=0;for(const u of a.units){const l=u.men*k*(mercenary({t:u.t,side:a.side})?1.5:1);u.men-=l;des+=l}
-      if(a.side==='car'&&des>=20&&d%10===0)log(`${a.name} : le moral est au plus bas, ${Math.round(des*10)} hommes ont déserté ces dix derniers jours.`);
+      if(a.side===ME()&&des>=20&&d%10===0)log(`${a.name} : le moral est au plus bas, ${Math.round(des*10)} hommes ont déserté ces dix derniers jours.`);
       cleanArmy(a)}
   }
   // sièges menés par un preneur de villes
   for(const id in S.siege){const sg=S.siege[id],a=S.armies.find(x=>x.id===sg.a);if(a&&hasTr(genOf(a),'polio')&&sg0[id]!=null&&sg.d>sg0[id])sg.d+=(sg.d-sg0[id])*.35;
     if(sg.d>=sg.need&&ownerN(NI[id])!==sg.side)capture(NI[id],sg.side)}
   // solde impayée : les mercenaires s'en vont
-  if(d%30===0)for(const side of ['car','rom']){const {inc,up}=income(side);if(S.gold[side]>0||up<=inc)continue;
+  if(d%30===0)for(const side of sidesList()){const {inc,up}=income(side);if(S.gold[side]>0||up<=inc)continue;
     let gone=0;for(const a of S.armies){if(a.side!==side)continue;a.mor=Math.max(0,(a.mor==null?MOR0:a.mor)-10);for(const u of a.units)if(mercenary({t:u.t,side})){gone+=u.men*.06;u.men*=.94}cleanArmy(a)}
-    if(side==='car'&&gone>0)log(`Solde impayée : ${Math.round(gone)} mercenaires désertent.`)}
+    if(side===ME()&&gone>0)log(`Solde impayée : ${Math.round(gone)} mercenaires désertent.`)}
   reinforcementsDaily();
   syncGens();
 };
@@ -178,12 +178,12 @@ function reinforcementsDaily(){
   for(const c of S.armies.slice()){
     if(c.dead||c.reinf==null||c.ship)continue;
     const t=S.armies.find(x=>x.id===c.reinf&&!x.dead);
-    if(!t||t.side!==c.side||t.reinf!=null){c.reinf=null;c.name=nextGen(c.side);if(c.side==='car')log(`Les renforts n'ont plus d'armée à rejoindre : ${c.name} en prend la tête.`);continue}
+    if(!t||t.side!==c.side||t.reinf!=null){c.reinf=null;c.name=nextGen(c.side);if(c.side===ME())log(`Les renforts n'ont plus d'armée à rejoindre : ${c.name} en prend la tête.`);continue}
     if(t.ship){c.legs=[];continue}
     if(Math.hypot(t.x-c.x,t.y-c.y)<3.5){mergeInto(t,c);continue}
     if(!c.legs.length||Math.hypot((c._tx||0)-t.x,(c._ty||0)-t.y)>4){
       const ok=order(c,t.x,t.y,!t.legs.length&&t.at!=null?t.at:null);c._tx=t.x;c._ty=t.y;
-      if(!ok&&!c._np){c._np=1;if(c.side==='car')log(`Les renforts pour ${t.name} ne trouvent pas de chemin par la terre.`)}if(ok)c._np=0}
+      if(!ok&&!c._np){c._np=1;if(c.side===ME())log(`Les renforts pour ${t.name} ne trouvent pas de chemin par la terre.`)}if(ok)c._np=0}
   }
 }
 // fait passer les régiments de b dans a (vivres et moral suivent) ; b disparaît s'il est vide
@@ -195,8 +195,8 @@ function moveUnit(from,to,u){
 function dropArmy(a){if(!a.units.length&&!a.dead){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(sel&&sel.a===a)sel=null}}
 function mergeInto(a,b){
   let n=0;for(const u of b.units.slice()){if(!moveUnit(b,a,u))break;n++}
-  if(a.side==='car'&&n)log(`${n} régiment${n>1?'s':''} de renfort rejoigne${n>1?'nt':''} ${armyLabel(a)}.`);
-  if(b.units.length){b.legs=[];if(a.side==='car'&&!b._full){b._full=1;log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} est au complet (${MAXU} régiments) : les autres renforts attendent.`)}}
+  if(a.side===ME()&&n)log(`${n} régiment${n>1?'s':''} de renfort rejoigne${n>1?'nt':''} ${armyLabel(a)}.`);
+  if(b.units.length){b.legs=[];if(a.side===ME()&&!b._full){b._full=1;log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} est au complet (${MAXU} régiments) : les autres renforts attendent.`)}}
   dropArmy(b);
 }
 // recrues d'une ville envoyées d'office vers une armée (point de ralliement)
@@ -207,7 +207,7 @@ addRecruit=function(i,side,t,ds){
   const n=N[i];let c=S.armies.find(x=>x.reinf===tg.id&&x.at===i&&!x.legs.length&&x.units.length<MAXU);
   if(!c){c={id:S.uid++,side,name:'Renforts',reinf:tg.id,x:n.x,y:n.y,at:i,legs:[],units:[],scout:0,cool:0,mor:70,food:0};S.armies.push(c)}
   const u={t,men:UT[t].men};if(ds!=null&&desOf(ds))u.d=ds;c.units.push(u);
-  if(side==='car')log(`${esc(uName(u))} : régiment prêt à ${n.n}, envoyé en renfort à ${tg.name}.`);
+  if(side===ME())log(`${esc(uName(u))} : régiment prêt à ${n.n}, envoyé en renfort à ${tg.name}.`);
 };
 
 // ---- interface : bloc de l'armée dans le panneau, fenêtre « Organiser l'armée » ----
@@ -252,7 +252,7 @@ renderSide=function(){
     if($('aOrg'))$('aOrg').onclick=()=>openOrg(a);bindFatigue(a);
     if($('aRStop'))$('aRStop').onclick=()=>{a.reinf=null;a.legs=[];a.name=nextGen(a.side);syncGens();renderAll()};
   }else if(!sel){
-    const free=S.gens.filter(g=>g.side==='car'&&!g.dead&&g.army==null&&g.at!=null);
+    const free=S.gens.filter(g=>g.side===ME()&&!g.dead&&g.army==null&&g.at!=null);
     const box=el.querySelector('h3');
     if(free.length&&box)box.insertAdjacentHTML('beforebegin',`<h3>Généraux sans commandement</h3>`+free.map(g=>`<div class="rec"><span>${esc(g.name)} <span class="sub">· ${starTxt(stars(g))} · à ${N[g.at].n}</span></span><button data-gto="${g.at}" type="button">Voir</button></div>`).join(''));
     el.querySelectorAll('[data-gto]').forEach(b=>b.onclick=()=>{const n=N[+b.dataset.gto];sel={n:n.i};centerOn(n.x,n.y,Math.max(view.s,1.2));renderAll()});
@@ -262,10 +262,10 @@ renderSide=function(){
 const _townBlock=townBlock;
 townBlock=function(i,main){
   let h=_townBlock(i,main);const n=N[i];
-  if(!S.gens||n.col||ownerN(i)!=='car')return h;
-  const free=S.gens.filter(g=>g.side==='car'&&!g.dead&&g.army==null&&g.at===i);
+  if(!S.gens||n.col||ownerN(i)!==ME())return h;
+  const free=S.gens.filter(g=>g.side===ME()&&!g.dead&&g.army==null&&g.at===i);
   if(free.length)h+=`<h3>Généraux à ${n.n}</h3>`+free.map(g=>`<div class="genbox">${genHtml(g,false)}</div>`).join('')+`<p class="sub">Pour leur confier une armée : amenez-la ici, puis « Organiser l'armée… ».</p>`;
-  if(n.size>=1){const mine=S.armies.filter(a=>a.side==='car'&&!a.dead&&!a.g&&a.reinf==null);const cur=S.rally[n.id];
+  if(n.size>=1){const mine=S.armies.filter(a=>a.side===ME()&&!a.dead&&!a.g&&a.reinf==null);const cur=S.rally[n.id];
     h+=`<h3>Recrues de ${n.n}</h3><div class="rec"><span class="sub">Envoyer chaque nouveau régiment rejoindre :</span><select data-rally="${n.id}" style="font:inherit;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:4px;padding:3px">`+
       `<option value="">rester en ville</option>`+mine.map(a=>`<option value="${a.id}" ${cur===a.id?'selected':''}>${esc(a.name)}</option>`).join('')+`</select></div>`}
   return h;
@@ -312,7 +312,7 @@ function openOrg(a,tid){
    <div class="row" style="justify-content:flex-end"><button class="go" id="oClose" type="button">Fermer</button></div>`);
   $('mcard').classList.add('wide');
   const re=x=>openOrg(a,x);
-  const tgt=()=>{if(t!=='new')return t;const b={id:S.uid++,side:a.side,name:nextGen(a.side),x:a.x+1.2,y:a.y,at:a.at,legs:[],units:[],scout:0,cool:0,mor:a.mor,food:0};S.armies.push(b);syncGens();if(a.side==='car')log(`${b.name} prend la tête d'un détachement.`);return b};
+  const tgt=()=>{if(t!=='new')return t;const b={id:S.uid++,side:a.side,name:nextGen(a.side),x:a.x+1.2,y:a.y,at:a.at,legs:[],units:[],scout:0,cool:0,mor:a.mor,food:0};S.armies.push(b);syncGens();if(a.side===ME())log(`${b.name} prend la tête d'un détachement.`);return b};
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const u=a.units[+b.dataset.mv];if(!u)return;if(a.units.length===1&&t==='new')return;const T=tgt();moveUnit(a,T,u);if(!a.units.length){dropArmy(a);syncGens();sel={a:T};closeModal();renderAll();return}re(T.id)});
   document.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{const u=t.units[+b.dataset.bk];if(!u)return;moveUnit(t,a,u);const id=t.id;if(!t.units.length){dropArmy(t);syncGens();re(null)}else re(id)});
   if($('oWith'))$('oWith').onchange=()=>{const v=$('oWith').value;re(v==='new'?'new':+v)};
@@ -322,16 +322,16 @@ function openOrg(a,tid){
     for(const k in G){const L=G[k];if(L.length<2)continue;const max=UT[L[0].t].men;let tot=L.reduce((s,u)=>s+u.men,0);for(const u of L){u.men=Math.min(max,tot);tot-=u.men}}
     a.units=a.units.filter(u=>u.men>=UT[u.t].men*.1);re(t&&t!=='new'?t.id:t)};
   const checked=()=>[...document.querySelectorAll('input[data-ck]:checked')].map(c=>a.units[+c.dataset.ck]).filter(Boolean);
-  $('oDis').onclick=()=>{const L=checked();if(!L.length)return;a.units=a.units.filter(u=>!L.includes(u));if(a.side==='car')log(`${L.length} régiment${L.length>1?'s':''} licencié${L.length>1?'s':''} : ${esc(a.name)} coûte moins cher.`);
+  $('oDis').onclick=()=>{const L=checked();if(!L.length)return;a.units=a.units.filter(u=>!L.includes(u));if(a.side===ME())log(`${L.length} régiment${L.length>1?'s':''} licencié${L.length>1?'s':''} : ${esc(a.name)} coûte moins cher.`);
     if(!a.units.length){dropArmy(a);syncGens();closeModal();renderAll();return}re(t&&t!=='new'?t.id:t)};
   if($('oSend'))$('oSend').onclick=()=>{const L=checked(),T=S.armies.find(x=>x.id===+$('oTo').value);if(!L.length||!T)return;
     if(L.length===a.units.length){const og=genOf(a);if(og){og.army=null;og.at=inCity?a.at:null;if(og.at==null){const n=nearestNode(a.x,a.y,n=>!n.col&&ownerN(n.i)===a.side);if(n)og.at=n.i;else og.dead=true}}
       a.gen=null;a.reinf=T.id;a.name='Renforts';a.title=undefined;a.inG=false;a._tx=null;closeModal();reinforcementsDaily();renderAll();return}
     const c={id:S.uid++,side:a.side,name:'Renforts',reinf:T.id,x:a.x+.8,y:a.y,at:a.at,legs:[],units:[],scout:0,cool:0,mor:a.mor,food:0};S.armies.push(c);
     for(const u of L)moveUnit(a,c,u);log(`${L.length} régiment${L.length>1?'s':''} de ${esc(a.name)} part${L.length>1?'ent':''} en renfort vers ${esc(T.name)}.`);reinforcementsDaily();re(t&&t!=='new'?t.id:t)};
-  document.querySelectorAll('[data-gfree]').forEach(b=>b.onclick=()=>{const x=S.gens.find(y=>y.id===+b.dataset.gfree);if(!x)return;giveGen(a,x);if(a.side==='car')log(`${x.name} prend le commandement de l'armée.`);re(t&&t!=='new'?t.id:t)});
+  document.querySelectorAll('[data-gfree]').forEach(b=>b.onclick=()=>{const x=S.gens.find(y=>y.id===+b.dataset.gfree);if(!x)return;giveGen(a,x);if(a.side===ME())log(`${x.name} prend le commandement de l'armée.`);re(t&&t!=='new'?t.id:t)});
   document.querySelectorAll('[data-gcand]').forEach(b=>b.onclick=()=>{const k=N[a.at].id,L=S.cand[k].L,x=L[+b.dataset.gcand];if(!x||S.gold[a.side]<hireCost(x))return;S.gold[a.side]-=hireCost(x);
-    x.id=S.guid++;L.splice(L.indexOf(x),1);giveGen(a,x);if(a.side==='car')log(`${x.name} est engagé et prend le commandement.`);re(t&&t!=='new'?t.id:t)});
+    x.id=S.guid++;L.splice(L.indexOf(x),1);giveGen(a,x);if(a.side===ME())log(`${x.name} est engagé et prend le commandement.`);re(t&&t!=='new'?t.id:t)});
   $('oClose').onclick=()=>{closeModal();renderAll()};
 }
 // sur la carte : étoiles du général et jauge de moral à côté du médaillon
@@ -339,7 +339,7 @@ const _genCard=genCard;
 genCard=function(a,s){_genCard(a,s);if(!a._sq||!S.gens)return;const [X,my]=a._sq[a._sq.length-1],k=s<.5?.78:s<.8?.9:1,mr=Math.round(18*k);
   ctx.save();const g=genOf(a);
   if(g){const n=stars(g);if(n){ctx.font=`${Math.round(9*k)}px Georgia, serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=2.5;ctx.strokeStyle='rgba(30,20,10,.85)';const t='★'.repeat(n);ctx.strokeText(t,X,my-mr-2);ctx.fillStyle='#f3d98a';ctx.fillText(t,X,my-mr-2)}}
-  if(visOfArmy(a)===2&&(a.side==='car'||a.mor<45)){const m=a.mor==null?MOR0:a.mor,h=mr*1.6,x=X+mr+4,y=my-h/2;ctx.fillStyle='rgba(30,20,10,.75)';ctx.fillRect(x-1,y-1,5,h+2);
+  if(visOfArmy(a)===2&&(a.side===ME()||a.mor<45)){const m=a.mor==null?MOR0:a.mor,h=mr*1.6,x=X+mr+4,y=my-h/2;ctx.fillStyle='rgba(30,20,10,.75)';ctx.fillRect(x-1,y-1,5,h+2);
     ctx.fillStyle=m>=65?'#7fae6a':m>=45?'#d6b878':m>=25?'#e0a060':'#d0644f';ctx.fillRect(x,y+h*(1-m/100),3,h*m/100)}
   ctx.restore()};
 const _afterLoad=afterLoad;

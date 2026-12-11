@@ -1,6 +1,7 @@
 /* ================= IA ROMAINE ================= */
 function aiTurn(){
   const mine=S.armies.filter(a=>a.side==='rom'),foes=romKnown(),roma=NI.roma;
+  const foeCaps=new Set(foesOf('rom').map(capOf)); // capitales ennemies (Carthage avec les deux camps d'origine)
   if(S.gold.rom>220&&Math.floor(S.day)%10===0){
     const spots=N.filter(n=>ownerN(n.i)==='rom'&&n.size>=1&&!S.q[n.id]&&(n.id==='roma'||S.armies.some(a=>a.side==='rom'&&!a.g&&a.at===n.i&&!a.legs.length&&a.units.length<MAXU)));
     const n=spots.sort((a,b)=>(b.id==='roma')-(a.id==='roma'))[0];
@@ -24,7 +25,7 @@ function aiTurn(){
       const days=D.dist[n.i];if(days>=1e9)continue;
       const def=aiDef(n).reduce((s,x)=>s+strength(x),0);
       if(def>my*.85)continue;
-      const v=(n.inc+12+(n.id==='carthago'?30:0))/(8+days);if(v>bv){bv=v;best=['n',n.i]}
+      const v=(n.inc+12+(foeCaps.has(n.i)?30:0))/(8+days);if(v>bv){bv=v;best=['n',n.i]}
     }
     for(const f of foes){
       if(f.g||abriteMurs(f))continue; // une armée derrière des murs se prend par un siège (la ville est déjà une cible), pas en la poursuivant

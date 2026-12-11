@@ -128,7 +128,7 @@ function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.clas
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Votre pays, la date, la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
     `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;
-  if(chgE('chgCont'))chgE('chgCont').onclick=()=>{chgFin();const h=S.armies.find(a=>a.side==='car'&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
+  if(chgE('chgCont'))chgE('chgCont').onclick=()=>{chgFin();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
   chgE('chgNew').onclick=()=>{CHG.keep=false;_chgOpenStart()};
   if(chgE('chgMp'))chgE('chgMp').onclick=()=>{$('mpTag').click()};
   chgE('chgHelp').onclick=()=>{CHG.keep=true;openHelp()}}

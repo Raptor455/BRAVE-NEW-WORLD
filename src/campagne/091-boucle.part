@@ -10,7 +10,7 @@ setTimeout(async()=>{
     const raw=Math.min(.1,(now-last)/1000);last=now;
     if(!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH())/*MP*/){
       {const _p=performance.now();tick(raw/DAY_S*S.speed);computeVis();PERF.t.sim+=performance.now()-_p}/*PERF*/
-      for(const a of S.armies)if(a.side!=='car'&&visOfArmy(a)>0)S.intel[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)};
+      {const me=ME(),I=intelOf(me);for(const a of S.armies)if(a.side!==me&&visOfArmy(a)>0)I[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)}}
       uiT-=raw;if(uiT<=0){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
     }
     if(sel&&sel.a&&sel.a.dead){sel=null;renderSide()}

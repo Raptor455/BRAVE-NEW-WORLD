@@ -88,7 +88,7 @@ const legsDays=(f,legs)=>{let d=0,px=f.x,py=f.y;for(const L of legs){d+=Math.hyp
 function newFleet(side,i,ships,name){const n=N[i],[x,y]=n.anch||[n.x,n.y];const f={id:S.uid++,side,name:name||'Flotte '+deN(n.n),x,y,at:i,legs:[],ships:{quin:0,tri:0,trans:0,...ships},cargo:[],mode:'cote',water:MAXW,task:null,dest:null};S.fleets.push(f);return f}
 function initFleets(){
   S.fleets=[];S.fq={};S.raid={};S.block={};
-  const F=(side,id,q,t,tr,nm)=>{if(NI[id]!=null)newFleet(side,NI[id],{quin:q,tri:t,trans:tr},nm)};
+  const F=(side,id,q,t,tr,nm)=>{if(NI[id]!=null&&sidesList().includes(side))newFleet(side,NI[id],{quin:q,tri:t,trans:tr},nm)};
   F('car','carthago',40,10,10,'Flotte de Carthage');F('car','cnova',30,5,20,"Flotte d'Hispanie");
   F('rom','ostia',50,10,0,"Flotte d'Ostie");F('rom','ostia',10,0,40,"Convoi d'Ostie");F('rom','lilybaeum',60,10,0,'Flotte de Sicile');F('rom','lilybaeum',20,0,30,'Convoi de Sicile');F('rom','brundisium',20,5,0,"Escadre de l'Adriatique");
 }
@@ -101,7 +101,7 @@ function cleanFleet(f){
   // cargaison au-delà de la capacité : l'armée perd ce qui ne tient plus à bord
   if(f.cargo.length){const cap=fCap(f),used=fUsed(f);if(used>cap){const keep=cap/used;for(const id of f.cargo){const a=S.armies.find(x=>x.id===id);if(a){a.units.forEach(u=>u.men*=keep);cleanArmy(a)}}}}
   f.cargo=f.cargo.filter(id=>S.armies.some(a=>a.id===id&&!a.dead));
-  if(!shipsN(f)){S.fleets=S.fleets.filter(x=>x!==f);if(sel&&sel.f===f)sel=null;if(f.side==='car')log(`${f.name} n'existe plus.`)}
+  if(!shipsN(f)){S.fleets=S.fleets.filter(x=>x!==f);if(sel&&sel.f===f)sel=null;if(f.side===ME())log(`${f.name} n'existe plus.`)}
 }
 // pertes : une part des navires sombre, l'armée à bord perd autant
 function sink(f,frac,kinds){let lost=0;for(const k of kinds||Object.keys(SHIP)){const n=f.ships[k],l=Math.min(n,Math.round(n*frac+(Math.random()<n*frac%1?1:0)));f.ships[k]-=l;lost+=l}
@@ -127,7 +127,7 @@ function tickFleets(dd){
       if(need<=budget){f.x=L.x;f.y=L.y;budget-=need;f.legs.shift()}else{f.x+=(L.x-f.x)*budget/need;f.y+=(L.y-f.y)*budget/need;budget=0}
       f.at=null}
     if(!f.legs.length&&f.dest!=null){const n=N[f.dest];if(n.anch&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<4){if(!ownerN(n.i)||ownerN(n.i)===f.side||!cityHostile(n.i,f.side))f.at=n.i;
-      if(f.side==='car'&&f.at!=null)log(`${f.name} entre au port de ${n.n}.`)}f.dest=null}
+      if(f.side===ME()&&f.at!=null)log(`${f.name} entre au port de ${n.n}.`)}f.dest=null}
     if(!f.legs.length&&f.ai&&f.ai.land!=null)aiLand(f);
     for(const id of f.cargo){const a=S.armies.find(x=>x.id===id);if(a){a.x=f.x;a.y=f.y}}
   }
@@ -138,29 +138,31 @@ function fleetsDaily(d){
     if(f.inG&&(f.at==null||ownerN(f.at)!==f.side)){if(f.at!=null)leavePort(f);else f.inG=false}
     const atSea=f.at==null,coast=!atSea||onCoast(f.x,f.y),z=zoneOf(f.x,f.y);
     // eau douce : les galères relâchent chaque soir le long des côtes ; au large, la réserve s'épuise
-    if(coast)f.water=MAXW;else{f.water--;if(f.water<0){const l=sink(f,.04);if(l&&(f.side==='car'||visAt(f.x,f.y)>=1))log(`${f.name} manque d'eau au large : ${l} navires abandonnés.`)}
+    if(coast)f.water=MAXW;else{f.water--;if(f.water<0){const l=sink(f,.04);if(l&&(f.side===ME()||visAt(f.x,f.y)>=1))log(`${f.name} manque d'eau au large : ${l} navires abandonnés.`)}
       // à court d'eau et sans ordre : la flotte rallie d'elle-même la côte la plus proche
-      if(f.water<=1&&!f.legs.length){const k=nearestCoast(f.x,f.y);if(k>=0){const [x,y]=sgXY(k),L=seaPath(f.x,f.y,x,y,'large');if(L){f.legs=L;if(f.side==='car')log(`${f.name} manque d'eau : elle rallie la côte.`)}}}}
+      if(f.water<=1&&!f.legs.length){const k=nearestCoast(f.x,f.y);if(k>=0){const [x,y]=sgXY(k),L=seaPath(f.x,f.y,x,y,'large');if(L){f.legs=L;if(f.side===ME())log(`${f.name} manque d'eau : elle rallie la côte.`)}}}}
     if(atSea&&!window.__navStorm/*NAV*/){const p=(se==='Été'?.002:se==='Hiver'?.04:.006)*(coast?1:2.5);
-      if(Math.random()<p){const fr=.08+Math.random()*.17,l=sink(f,fr);if(l&&(f.side==='car'||visAt(f.x,f.y)>=1))log(`Tempête ${ZONES[z].loc} : ${f.name} perd ${l} navires.`);if(f.side==='car')S.paused=true}}
+      if(Math.random()<p){const fr=.08+Math.random()*.17,l=sink(f,fr);if(l&&(f.side===ME()||visAt(f.x,f.y)>=1))log(`Tempête ${ZONES[z].loc} : ${f.name} perd ${l} navires.`);if(f.side===ME())S.paused=true}}
     // convoi mal escorté : les escadres ennemies de la zone le traquent
     if(atSea&&!window.__navStorm/*NAV*/&&f.ships.trans>0&&warN(f)*4<f.ships.trans){
       const hunters=S.fleets.filter(o=>o.side!==f.side&&hostileSides(o.side,f.side)&&warN(o)>=8&&zoneOf(o.x,o.y)===z&&(o.task&&o.task.k==='patrol'||Math.hypot(o.x-f.x,o.y-f.y)<80));
       if(hunters.length){const p=(warN(f)?.12:.3)*(hunters.some(o=>o.task&&o.task.k==='patrol')?1:.6);
-        if(Math.random()<p){const fr=.25+Math.random()*.35,l=sink(f,fr,['trans']);if(l)log(`${hunters[0].name} surprend un convoi mal escorté ${ZONES[z].loc} : ${f.name} perd ${l} transports${f.cargo.length?', avec les troupes à bord':''}.`);if(f.side==='car')S.paused=true}}}
+        if(Math.random()<p){const fr=.25+Math.random()*.35,l=sink(f,fr,['trans']);if(l)log(`${hunters[0].name} surprend un convoi mal escorté ${ZONES[z].loc} : ${f.name} perd ${l} transports${f.cargo.length?', avec les troupes à bord':''}.`);if(f.side===ME())S.paused=true}}}
     // blocus et pillage
     if(f.task&&f.task.k==='block'){const n=N[f.task.n];if(n.anch&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20&&cityHostile(n.i,f.side)&&warN(f)>=5){const r=S.block[n.id];if(!r||warN(f)>r.w)S.block[n.id]={side:f.side,w:warN(f)}}else if(!f.legs.length)f.task=null}
     if(f.task&&f.task.k==='raid'){const n=N[f.task.n];if(Math.hypot(n.x-f.x,n.y-f.y)<30&&cityHostile(n.i,f.side)&&warN(f)>=5){const g=2+Math.round(warN(f)/10);S.gold[f.side]=(S.gold[f.side]||0)+g;
-        if(!S.raid[n.id]||S.raid[n.id]<10){const o=ownerN(n.i);if(f.side==='car'||o==='car')log(`${f.name} pille les côtes autour ${deN(n.n)} (+${g} par jour).`);if(o==='car')S.paused=true}S.raid[n.id]=45}
+        if(!S.raid[n.id]||S.raid[n.id]<10){const o=ownerN(n.i);if(f.side===ME()||o===ME())log(`${f.name} pille les côtes autour ${deN(n.n)} (+${g} par jour).`);if(o===ME())S.paused=true}S.raid[n.id]=45}
       else if(!f.legs.length)f.task=null}
     cleanFleet(f);
   }
   for(const id in S.raid){S.raid[id]--;if(S.raid[id]<=0)delete S.raid[id]}
   // une flotte ennemie plus forte au mouillage brise le blocus
   for(const id in S.block){const n=N[NI[id]],b=S.block[id],def=S.fleets.filter(f=>f.side===ownerN(n.i)&&f.at===n.i&&!f.inG).reduce((s,f)=>s+warN(f),0);if(def>b.w)delete S.block[id]}
-  for(const id in S.fq){const q=S.fq[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side){let f=S.fleets.find(x=>x.side===q.side&&x.at===i&&!x.legs.length);if(!f)f=newFleet(q.side,i,{});f.ships[q.t]+=q.n;if(q.side==='car')log(`${q.n} ${SHIP[q.t].n.toLowerCase()} lancées à ${N[i].n}.`)}delete S.fq[id]}}
+  for(const id in S.fq){const q=S.fq[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side){let f=S.fleets.find(x=>x.side===q.side&&x.at===i&&!x.legs.length);if(!f)f=newFleet(q.side,i,{});f.ships[q.t]+=q.n;if(q.side===ME())log(`${q.n} ${SHIP[q.t].n.toLowerCase()} lancées à ${N[i].n}.`)}delete S.fq[id]}}
 }
-const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a||(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
+const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a?atWar(a,b):(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
+// ce que voit une puissance en (x,y) : vision du joueur de cet écran, de Rome (IA historique) ; une autre puissance IA voit tout ce qui est à portée de ses escadres (repli)
+const visSide=(sd,x,y)=>sd===ME()?visAt(x,y):sd==='rom'?visAtR(x,y):2;
 // ravitaillement par mer : un port ami libre à moins de 60 km, ou un convoi ami tout près
 function seaSupplied(a){
   if(N.some(n=>n.port&&ownerN(n.i)===a.side&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
@@ -174,33 +176,37 @@ function goHome(f){const n=homePort(f);if(!n)return false;const L=fleetLegsTo(f,
 function aiLand(f){const t=f.ai.land;f.ai=null;const ids=f.cargo.slice();if(!unload(f))return;
   for(const id of ids){const a=S.armies.find(x=>x.id===id);if(a){a.ai=null;order(a,0,0,t)}}
   goHome(f)}
-function aiFleets(){
-  // chantiers romains : remplacer les pertes
-  if(S.gold.rom>320&&Math.random()<.15&&S.fleets.filter(f=>f.side==='rom').reduce((s,f)=>s+warN(f),0)<170){const ys=N.filter(n=>YARD.has(n.id)&&ownerN(n.i)==='rom'&&!S.fq[n.id]&&!S.block[n.id]);
-    if(ys.length){const n=ys[Math.floor(Math.random()*ys.length)],war=S.fleets.filter(f=>f.side==='rom').reduce((s,f)=>s+warN(f),0),t=war<120||S.fleets.some(f=>f.side==='rom'&&f.ships.trans>=20)?'quin':'trans';S.gold.rom-=SHIP[t].cost*BATCH;S.fq[n.id]={t,d:SHIP[t].d,n:BATCH,side:'rom'}}}
+// zones de patrouille d'une puissance : Rome garde ses eaux historiques ; une autre puissance IA croise dans les zones les plus proches de ses ports
+function aiPatrolZones(side){if(side==='rom')return [8,7,6,3];
+  const P=N.filter(n=>n.port&&n.anch&&ownerN(n.i)===side);if(!P.length)return [zoneOf(N[capOf(side)].x,N[capOf(side)].y)];
+  return ZONES.map((z,k)=>({k,d:Math.min(...P.map(n=>Math.hypot(n.x-z.x,n.y-z.y)))})).sort((p,q)=>p.d-q.d).slice(0,4).map(o=>o.k)}
+function aiFleets(side){side=side||'rom';const mine=()=>S.fleets.filter(f=>f.side===side);
+  // chantiers : remplacer les pertes
+  if((S.gold[side]||0)>320&&Math.random()<.15&&mine().reduce((s,f)=>s+warN(f),0)<170){const ys=N.filter(n=>YARD.has(n.id)&&ownerN(n.i)===side&&!S.fq[n.id]&&!S.block[n.id]);
+    if(ys.length){const n=ys[Math.floor(Math.random()*ys.length)],war=mine().reduce((s,f)=>s+warN(f),0),t=war<120||mine().some(f=>f.ships.trans>=20)?'quin':'trans';S.gold[side]-=SHIP[t].cost*BATCH;S.fq[n.id]={t,d:SHIP[t].d,n:BATCH,side}}}
   const winter=season()==='Hiver';
   // escadres au même port : on les réunit (sauf les convois)
-  for(const f of S.fleets.slice()){if(f.side!=='rom'||f.at==null||f.legs.length||f.cargo.length||f.ships.trans>=10||!S.fleets.includes(f))continue;
-    for(const o of S.fleets.slice())if(o!==f&&o.side==='rom'&&o.at===f.at&&!o.legs.length&&!o.cargo.length&&o.ships.trans<10&&!o.ai){for(const k in SHIP)f.ships[k]+=o.ships[k];S.fleets=S.fleets.filter(x=>x!==o)}}
-  for(const f of S.fleets){if(f.side!=='rom'||f.legs.length||f.cargo.length||f.ai)continue;
+  for(const f of S.fleets.slice()){if(f.side!==side||f.at==null||f.legs.length||f.cargo.length||f.ships.trans>=10||!S.fleets.includes(f))continue;
+    for(const o of S.fleets.slice())if(o!==f&&o.side===side&&o.at===f.at&&!o.legs.length&&!o.cargo.length&&o.ships.trans<10&&!o.ai){for(const k in SHIP)f.ships[k]+=o.ships[k];S.fleets=S.fleets.filter(x=>x!==o)}}
+  for(const f of S.fleets){if(f.side!==side||f.legs.length||f.cargo.length||f.ai)continue;
     // l'hiver, la mer est fermée : les escadres rentrent au port
     if(winter){if(f.at==null)goHome(f);continue}
     if(warN(f)<12){if(f.at==null&&!f.task)goHome(f);continue} // petite escadre : attend au port d'être renforcée
     if(f.at==null&&!f.task){goHome(f);continue}
     if(f.task&&Math.random()<.85)continue;
-    // soutenir un siège côtier, sinon bloquer ou piller un port punique, sinon patrouiller
-    const tgt=[];for(const n of N){if(!n.port||!n.anch||!cityHostile(n.i,'rom'))continue;const d=Math.hypot(n.x-f.x,n.y-f.y);if(d>700)continue;
-      if(!MONDE&&n.lat<37.4&&n.lon>-6&&S.day<120)continue;const sg=S.siege[n.id];tgt.push({n,v:(sg&&sg.side==='rom'?5:1)*(n.size+1)/(1+d/150)})}
+    // soutenir un siège côtier, sinon bloquer ou piller un port ennemi, sinon patrouiller
+    const tgt=[];for(const n of N){if(!n.port||!n.anch||!cityHostile(n.i,side))continue;const d=Math.hypot(n.x-f.x,n.y-f.y);if(d>700)continue;
+      if(!MONDE&&side==='rom'&&n.lat<37.4&&n.lon>-6&&S.day<120)continue;const sg=S.siege[n.id];tgt.push({n,v:(sg&&sg.side===side?5:1)*(n.size+1)/(1+d/150)})}
     tgt.sort((a,b)=>b.v-a.v);
     if(f.ships.trans>=10)continue; // flotte de transport : reste au port pour les expéditions
     const r=Math.random();
     if(tgt.length&&r<.55){const n=tgt[0].n,L=fleetLegsTo(f,n.anch[0],n.anch[1]);if(L){f.legs=L;f.at=null;f.task={k:'block',n:n.i}}}
     else if(tgt.length&&r<.75){const n=tgt[Math.floor(Math.random()*Math.min(3,tgt.length))].n,L=fleetLegsTo(f,n.anch[0],n.anch[1]);if(L){f.legs=L;f.at=null;f.task={k:'raid',n:n.i}}}
-    else{const z=ZONES[[8,7,6,3][Math.floor(Math.random()*4)]],k=nearestCoast(z.x,z.y),[px,py]=k>=0?sgXY(k):[z.x,z.y],L=fleetLegsTo(f,px,py);if(L){f.legs=L;f.at=null;f.task={k:'patrol'}}}
+    else{const zs=aiPatrolZones(side),z=ZONES[zs[Math.floor(Math.random()*zs.length)]],k=nearestCoast(z.x,z.y),[px,py]=k>=0?sgXY(k):[z.x,z.y],L=fleetLegsTo(f,px,py);if(L){f.legs=L;f.at=null;f.task={k:'patrol'}}}
   }
 }
-// expédition : une armée sans cible terrestre gagne un port, embarque et part assiéger une ville punique d'outre-mer
-function aiExpedition(a,bv0=0){
+// expédition : une armée sans cible terrestre gagne un port, embarque et part assiéger une ville ennemie d'outre-mer
+function aiExpedition(a,bv0=0){const side=a.side;
   if(a.ai==='embark'){const f=S.fleets.find(x=>x.id===a.aiF);if(!f||f.legs.length||f.cargo.length){a.ai=null;return true}
     if(a.at===f.at&&f.at!=null){if(f.inG)leavePort(f); // une flotte désarmée au port reprend la mer pour embarquer (avant : l'armée attendait au port pour toujours)
       if(!canBoard(a,f)){a.ai=null;return true}const n=N[a.aiT];board(a,f);const L=fleetLegsTo(f,n.anch[0],n.anch[1]);if(!L){unload(f);a.ai=null;return true}
@@ -208,10 +214,10 @@ function aiExpedition(a,bv0=0){
     if(!a.legs.length)order(a,0,0,f.at);return true}
   if(a.units.length<6||S.day<15)return false;
   const D=dijkstra(a,startsOf(a));let best=null,bv=bv0*1.25;
-  for(const f of S.fleets){if(f.side!=='rom'||f.at==null||f.legs.length||f.cargo.length||fCap(f)<armyPlaces(a))continue;const days=D.dist[f.at];if(days>=1e9||days>12)continue;
-    for(const n of N){if(!n.port||!n.anch||n.col||!cityHostile(n.i,'rom'))continue;if(!MONDE&&n.lat<37.4&&n.lon>-6&&S.day<330)continue;
-      const def=aiDef(n).reduce((s,x)=>s+strength(x),0);if(def>strength(a)*.8)continue;
-      const sea=Math.hypot(n.x-N[f.at].x,n.y-N[f.at].y)/70,v=(n.inc+12+(n.id==='carthago'?30:0))/(8+days+sea);if(v>bv){bv=v;best={f,n}}}}
+  for(const f of S.fleets){if(f.side!==side||f.at==null||f.legs.length||f.cargo.length||fCap(f)<armyPlaces(a))continue;const days=D.dist[f.at];if(days>=1e9||days>12)continue;
+    for(const n of N){if(!n.port||!n.anch||n.col||!cityHostile(n.i,side))continue;if(!MONDE&&side==='rom'&&n.lat<37.4&&n.lon>-6&&S.day<330)continue;
+      const def=(side==='rom'?aiDef(n):S.armies.filter(x=>x.side===ownerN(n.i)&&!x.dead&&Math.hypot(x.x-n.x,x.y-n.y)<6)).reduce((s,x)=>s+strength(x),0);if(def>strength(a)*.8)continue;
+      const sea=Math.hypot(n.x-N[f.at].x,n.y-N[f.at].y)/70,v=(n.inc+12+(foesOf(side).some(o=>capOf(o)===n.i)?30:0))/(8+days+sea);if(v>bv){bv=v;best={f,n}}}}
   if(!best)return false;
   a.ai='embark';a.aiF=best.f.id;a.aiT=best.n.i;order(a,0,0,best.f.at);return true}
 
@@ -226,26 +232,26 @@ function drawFleet(f,X,Y,selected,v){
     ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fillRect(-1,-12,1.4,10);ctx.beginPath();ctx.moveTo(.4,-11);ctx.lineTo(7,-8);ctx.lineTo(.4,-4);ctx.closePath();ctx.fill();ctx.restore()}
   ctx.restore();
   ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
-  const t=v===2?(f.side==='car'?`${f.name} · ${n}`:`${n} navires`):'Flotte ?',tw=ctx.measureText(t).width;
+  const t=v===2?(f.side===ME()?`${f.name} · ${n}`:`${n} navires`):'Flotte ?',tw=ctx.measureText(t).width;
   ctx.fillStyle=selected?'rgba(255,243,196,.95)':'rgba(240,232,212,.85)';ctx.fillRect(20,-20,tw+8,14);ctx.strokeStyle=selected?'#fff3c4':'rgba(30,22,14,.7)';ctx.lineWidth=selected?2:1;ctx.strokeRect(20,-20,tw+8,14);
   ctx.fillStyle='#2b2115';ctx.fillText(t,24,-13);
   if(f.cargo.length&&v===2){ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.beginPath();ctx.arc(14,4,5,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.stroke()}
   if(f.task&&v===2){ctx.fillStyle='#2b2115';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(f.task.k==='block'?'⛓':f.task.k==='raid'?'🔥':'⚓',-18,-4)}
   ctx.restore()}
 function drawFleets(s,z,inV){
-  for(const f of S.fleets){f._p=null;updTrail(f,[f.x,f.y],'f');const v=f.side==='car'?2:visAt(f.x,f.y);if(!v||!inV(f.x,f.y,60))continue;f._p=[f.x,f.y];
-    if(!f.inG&&(f.side==='car'||v===2)&&f.legs.length&&(f.side==='car'||sel&&sel.f===f)){ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.setLineDash([7*z,4*z]);ctx.strokeStyle=f.side==='car'?'rgba(52,26,82,.8)':'rgba(150,40,30,.75)';ctx.lineWidth=(sel&&sel.f===f?3.2:2)*z;ctx.beginPath();ctx.moveTo(f.x,f.y);for(const L of f.legs)ctx.lineTo(L.x,L.y);ctx.stroke();ctx.setLineDash([])}
+  for(const f of S.fleets){f._p=null;updTrail(f,[f.x,f.y],'f');const v=f.side===ME()?2:visAt(f.x,f.y);if(!v||!inV(f.x,f.y,60))continue;f._p=[f.x,f.y];
+    if(!f.inG&&(f.side===ME()||v===2)&&f.legs.length&&(f.side===ME()||sel&&sel.f===f)){ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.setLineDash([7*z,4*z]);ctx.strokeStyle=f.side===ME()?'rgba(52,26,82,.8)':'rgba(150,40,30,.75)';ctx.lineWidth=(sel&&sel.f===f?3.2:2)*z;ctx.beginPath();ctx.moveTo(f.x,f.y);for(const L of f.legs)ctx.lineTo(L.x,L.y);ctx.stroke();ctx.setLineDash([])}
   }
   if(preview&&preview.f){ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.setLineDash([8*z,5*z]);ctx.strokeStyle='rgba(255,240,190,.95)';ctx.lineWidth=2.8*z;ctx.beginPath();ctx.moveTo(preview.f.x,preview.f.y);for(const L of preview.legs)ctx.lineTo(L.x,L.y);ctx.stroke();ctx.setLineDash([])}
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  for(const id in S.block){const n=N[NI[id]];if(!n||!inV(n.x,n.y,40))continue;if(S.block[id].side!=='car'&&ownerN(n.i)!=='car'&&visAt(n.x,n.y)<1)continue;const X=view.ox+n.x*s,Y=view.oy+n.y*s;ctx.strokeStyle=S.block[id].side==='car'?'rgba(150,100,220,.9)':'rgba(210,70,60,.9)';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(X,Y,16,0,7);ctx.stroke();ctx.setLineDash([])}
+  for(const id in S.block){const n=N[NI[id]];if(!n||!inV(n.x,n.y,40))continue;if(S.block[id].side!==ME()&&ownerN(n.i)!==ME()&&visAt(n.x,n.y)<1)continue;const X=view.ox+n.x*s,Y=view.oy+n.y*s;ctx.strokeStyle=S.block[id].side===ME()?'rgba(150,100,220,.9)':'rgba(210,70,60,.9)';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(X,Y,16,0,7);ctx.stroke();ctx.setLineDash([])}
   // escadres empilées au même mouillage : décalées côte à côte
   const pos={};for(const f of S.fleets){if(!f._p||f.inG)continue;const k=Math.round(f._p[0]*s/18)+','+Math.round(f._p[1]*s/18);const n=pos[k]=(pos[k]||0)+1;if(n>1)f._p=[f._p[0]+(n-1)*26/s,f._p[1]]}
   const CARD_S=UNIT_MIN_PX/UNIT_KM;
-  for(const f of S.fleets){if(!f.inG||!f._p)continue;const h=f._h||(f._h=harborPt(f));f._p=[h.x,h.y];const X=view.ox+h.x*s,Y=view.oy+h.y*s+10;f._sq=[[X,Y-10]];if(f.side==='car'||visAt(h.x,h.y)===2)garToken(X,Y,f.side,String(shipsN(f)),sel&&sel.f===f,true)}
-  for(const f of S.fleets){if(f.inG)continue;f._sq=null;if(!f._p)continue;const v=f.side==='car'?2:visAt(f.x,f.y);if(v===2&&s>=CARD_S)fleetFormation(f,s)}
-  for(const f of S.fleets.filter(f=>f._p&&!f.inG&&(f.side==='car'||visAt(f.x,f.y)===2)&&s<CARD_S).sort((p,q)=>p._p[1]-q._p[1]))fleetCard(f,s);
-  for(const f of S.fleets)if(f._p&&!f.inG&&f.side!=='car'&&visAt(f.x,f.y)===1)token(view.ox+f._p[0]*s,view.oy+f._p[1]*s-18,f.side,'~',sel&&sel.f===f,{g:false});
+  for(const f of S.fleets){if(!f.inG||!f._p)continue;const h=f._h||(f._h=harborPt(f));f._p=[h.x,h.y];const X=view.ox+h.x*s,Y=view.oy+h.y*s+10;f._sq=[[X,Y-10]];if(f.side===ME()||visAt(h.x,h.y)===2)garToken(X,Y,f.side,String(shipsN(f)),sel&&sel.f===f,true)}
+  for(const f of S.fleets){if(f.inG)continue;f._sq=null;if(!f._p)continue;const v=f.side===ME()?2:visAt(f.x,f.y);if(v===2&&s>=CARD_S)fleetFormation(f,s)}
+  for(const f of S.fleets.filter(f=>f._p&&!f.inG&&(f.side===ME()||visAt(f.x,f.y)===2)&&s<CARD_S).sort((p,q)=>p._p[1]-q._p[1]))fleetCard(f,s);
+  for(const f of S.fleets)if(f._p&&!f.inG&&f.side!==ME()&&visAt(f.x,f.y)===1)token(view.ox+f._p[0]*s,view.oy+f._p[1]*s-18,f.side,'~',sel&&sel.f===f,{g:false});
 }
 /* ---- flottes sur la carte : même langage que les armées ---- */
 // escadres de 10 navires (davantage si la flotte est énorme), dans l'ordre de marche : galères devant, transports derrière
@@ -304,7 +310,7 @@ function fleetFormation(f,s){
   if(sel&&sel.f===f){ctx.fillStyle='rgba(255,243,196,.35)';pts.forEach(([x,y],i)=>{if(hid[i])return;ctx.beginPath();ctx.arc(x,y,q*.85,0,7);ctx.fill()})}
   U.forEach((u,i)=>{if(!hid[i])shipSq(pts[i][0],pts[i][1],q,u,c,dark,angs[i])});
   f._sq=pts.filter((p,i)=>!hid[i]);
-  if(s>1.4||f.side==='car'){const lx=X+14,ly=Y-30;ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';const t=f.name+(f.cargo.length?' · troupes à bord':'')+(f.task?(f.task.k==='block'?' · blocus':f.task.k==='raid'?' · pillage':(window.NAVTK&&NAVTK[f.task.k]||' · patrouille')/*NAV*/):''),tw=ctx.measureText(t).width;
+  if(s>1.4||f.side===ME()){const lx=X+14,ly=Y-30;ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';const t=f.name+(f.cargo.length?' · troupes à bord':'')+(f.task?(f.task.k==='block'?' · blocus':f.task.k==='raid'?' · pillage':(window.NAVTK&&NAVTK[f.task.k]||' · patrouille')/*NAV*/):''),tw=ctx.measureText(t).width;
     ctx.fillStyle='rgba(238,226,196,.92)';ctx.strokeStyle='rgba(60,40,20,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.rect(lx,ly-7,tw+10,14);ctx.fill();ctx.stroke();ctx.fillStyle='#2b2115';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,lx+5,ly)}
 }
 // cartouche d'une flotte en vue dézoomée : médaillon à l'ancre, nom, escadres, et troupes à bord
@@ -345,20 +351,20 @@ function fleetTarget(mx,my){const n=pickTown(mx,my),[wx,wy]=toWorld(mx,my);
   const W=nearestWater(wx,wy,4,.3);if(W)return {x:W[0],y:W[1],n:null};const q=seaCell(wx,wy,20);if(q>=0){const [x,y]=sgXY(q);return {x,y,n:null}}return null}
 function orderFleet(f,mx,my){const t=fleetTarget(mx,my);if(!t)return false;if(f.inG)leavePort(f);const L=fleetLegsTo(f,t.x,t.y);if(!L)return false;f.legs=L;f.at=null;f.dest=t.n;if(f.task&&f.task.k!=='patrol')f.task=null;else f.task=null;return true}
 function fleetPanel(f){
-  const v=f.side==='car'?2:visAt(f.x,f.y);
-  if(f.side!=='car')return `<h2>${esc(v===2?f.name:'Flotte inconnue')}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${sideName(f.side)}</span></p>`+(v===2?`<p>${f.ships.quin} quinquérèmes, ${f.ships.tri} trières, ${f.ships.trans} transports${f.cargo.length?' · une armée à bord':''}.</p>`:'<p>Des voiles au loin. Approchez-vous pour les compter.</p>');
+  const v=f.side===ME()?2:visAt(f.x,f.y);
+  if(f.side!==ME())return `<h2>${esc(v===2?f.name:'Flotte inconnue')}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${sideName(f.side)}</span></p>`+(v===2?`<p>${f.ships.quin} quinquérèmes, ${f.ships.tri} trières, ${f.ships.trans} transports${f.cargo.length?' · une armée à bord':''}.</p>`:'<p>Des voiles au loin. Approchez-vous pour les compter.</p>');
   const z=ZONES[zoneOf(f.x,f.y)].loc,eta=f.legs.length?Math.ceil(legsDays(f,f.legs)):0,cap=fCap(f),used=fUsed(f);
   const st=f.legs.length?`En mer vers ${f.dest!=null?'<b>'+N[f.dest].n+'</b>':'le point choisi'}, ≈ ${Math.max(1,eta)} jours.`:f.inG?`À l'abri dans le port de <b>${N[f.at].n}</b> : navires désarmés, entretien réduit de moitié. Clic droit sur la mer pour reprendre la mer.`:f.at!=null?`Au port de <b>${N[f.at].n}</b>.`:`Au mouillage ${z}.`;
   const task=f.task?(f.task.k==='patrol'?`En patrouille ${z}.`:f.task.k==='block'?`Blocus de ${N[f.task.n].n}.`:(f.task.n==null/*NAV*/?((window.NAVTK&&NAVTK[f.task.k]||' · mission').slice(3).replace(/^./,c=>c.toUpperCase())+'.'):`Pillage des côtes autour ${deN(N[f.task.n].n)}.`)):'';
-  const near=N.filter(n=>!n.col&&cityHostile(n.i,'car')&&Math.hypot(n.x-f.x,n.y-f.y)<30).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[0];
-  const nearPort=N.filter(n=>n.port&&n.anch&&cityHostile(n.i,'car')&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20)[0];
-  const others=S.fleets.filter(o=>o!==f&&o.side==='car'&&!o.legs.length&&!f.legs.length&&Math.hypot(o.x-f.x,o.y-f.y)<6);
+  const near=N.filter(n=>!n.col&&cityHostile(n.i,f.side)&&Math.hypot(n.x-f.x,n.y-f.y)<30).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[0];
+  const nearPort=N.filter(n=>n.port&&n.anch&&cityHostile(n.i,f.side)&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20)[0];
+  const others=S.fleets.filter(o=>o!==f&&o.side===f.side&&!o.legs.length&&!f.legs.length&&Math.hypot(o.x-f.x,o.y-f.y)<6);
   const cargo=f.cargo.map(id=>S.armies.find(a=>a.id===id)).filter(Boolean);
   const coastNow=f.at!=null||onCoast(f.x,f.y);
   return `<h2>${esc(f.name)}</h2><p>${st} ${task}</p>
     <p class="sub">${f.ships.quin} quinquérèmes · ${f.ships.tri} trières · ${f.ships.trans} transports · ${Math.round(fSpeed(f))} km/jour · eau ${coastNow?'renouvelée chaque soir':f.water+' j'}</p>
     <div class="row"><button id="fCote" type="button" class="${f.mode==='cote'?'on':''}" title="Longer les côtes : plus lent, sûr, eau douce chaque soir">Cabotage</button><button id="fLarge" type="button" class="${f.mode==='large'?'on':''}" title="Couper au large : plus rapide, mais tempêtes plus dures et eau limitée à ${MAXW} jours">Haute mer</button></div>
-    ${f.inG||f.at!=null&&!f.legs.length&&ownerN(f.at)==='car'?`<div class="row"><button id="fGar" type="button" class="${f.inG?'on':''}">${f.inG?'Réarmer la flotte':'Mettre à l\'abri au port'}</button></div>`:''}
+    ${f.inG||f.at!=null&&!f.legs.length&&ownerN(f.at)===f.side?`<div class="row"><button id="fGar" type="button" class="${f.inG?'on':''}">${f.inG?'Réarmer la flotte':'Mettre à l\'abri au port'}</button></div>`:''}
     <div class="row"><button id="fHalt" type="button" ${f.legs.length?'':'disabled'}>Halte</button><button id="fPatrol" type="button" ${f.legs.length||!warN(f)?'disabled':''} title="Surveille la zone : vue étendue, traque les convois ennemis mal escortés">Patrouiller</button>
       ${nearPort?`<button id="fBlock" type="button" ${warN(f)<5?'disabled':''} title="Coupe le commerce du port et le ravitaillement par mer de la ville">Bloquer ${esc(nearPort.n)}</button>`:''}
       ${near?`<button id="fRaid" type="button" ${warN(f)<5?'disabled':''} title="Rapporte de l'or chaque jour et réduit le revenu de la ville">Piller ${esc(near.n)}</button>`:''}
@@ -373,18 +379,18 @@ function bindFleet(f){
   if($('fGar'))$('fGar').onclick=()=>{if(f.inG)leavePort(f);else{f.inG=true;f.task=null;const n=N[f.at];if(n.anch){f.x=n.anch[0];f.y=n.anch[1]}log(`${f.name} rentre à l'abri dans le port de ${n.n}.`)}R()};
   $('fPatrol').onclick=()=>{f.task={k:'patrol'};computeVis();R()};
   $('fFind').onclick=()=>centerOn(f.x,f.y,Math.max(view.s,1));
-  if($('fBlock'))$('fBlock').onclick=()=>{const n=N.filter(n=>n.port&&n.anch&&cityHostile(n.i,'car')&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20)[0];f.task={k:'block',n:n.i};log(`${f.name} commence le blocus de ${n.n}.`);R()};
-  if($('fRaid'))$('fRaid').onclick=()=>{const n=N.filter(n=>!n.col&&cityHostile(n.i,'car')&&Math.hypot(n.x-f.x,n.y-f.y)<30).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[0];f.task={k:'raid',n:n.i};R()};
-  if($('fMerge'))$('fMerge').onclick=()=>{for(const o of S.fleets.filter(o=>o!==f&&o.side==='car'&&!o.legs.length&&Math.hypot(o.x-f.x,o.y-f.y)<6)){for(const k in SHIP)f.ships[k]+=o.ships[k];f.cargo.push(...o.cargo);S.fleets=S.fleets.filter(x=>x!==o)}R()};
-  if($('fSplit'))$('fSplit').onclick=()=>{const g={id:S.uid++,side:'car',name:'Convoi de '+f.name.replace(/^Flotte (de |d')/,''),x:f.x+1,y:f.y,at:f.at,legs:[],ships:{quin:0,tri:0,trans:f.ships.trans},cargo:f.cargo,mode:f.mode,water:f.water,task:null,dest:null};f.ships.trans=0;f.cargo=[];S.fleets.push(g);sel={f:g};R()};
+  if($('fBlock'))$('fBlock').onclick=()=>{const n=N.filter(n=>n.port&&n.anch&&cityHostile(n.i,f.side)&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20)[0];f.task={k:'block',n:n.i};log(`${f.name} commence le blocus de ${n.n}.`);R()};
+  if($('fRaid'))$('fRaid').onclick=()=>{const n=N.filter(n=>!n.col&&cityHostile(n.i,f.side)&&Math.hypot(n.x-f.x,n.y-f.y)<30).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[0];f.task={k:'raid',n:n.i};R()};
+  if($('fMerge'))$('fMerge').onclick=()=>{for(const o of S.fleets.filter(o=>o!==f&&o.side===f.side&&!o.legs.length&&Math.hypot(o.x-f.x,o.y-f.y)<6)){for(const k in SHIP)f.ships[k]+=o.ships[k];f.cargo.push(...o.cargo);S.fleets=S.fleets.filter(x=>x!==o)}R()};
+  if($('fSplit'))$('fSplit').onclick=()=>{const g={id:S.uid++,side:f.side,name:'Convoi de '+f.name.replace(/^Flotte (de |d')/,''),x:f.x+1,y:f.y,at:f.at,legs:[],ships:{quin:0,tri:0,trans:f.ships.trans},cargo:f.cargo,mode:f.mode,water:f.water,task:null,dest:null};f.ships.trans=0;f.cargo=[];S.fleets.push(g);sel={f:g};R()};
   if($('fUnload'))$('fUnload').onclick=()=>{if(!unload(f))log("Pas de plage où débarquer ici : approchez la flotte d'une côte.");computeVis();R()};
 }
 function shipyardBlock(n){
-  if(!n.port||ownerN(n.i)!=='car')return '';
-  const yard=YARD.has(n.id),blocked=S.block[n.id]&&S.block[n.id].side!=='car',q=S.fq[n.id];
+  if(!n.port||ownerN(n.i)!==ME())return '';
+  const yard=YARD.has(n.id),blocked=S.block[n.id]&&S.block[n.id].side!==ME(),q=S.fq[n.id];
   let h=`<h3>Chantier naval ${yard?'':'(transports seulement)'}</h3>`;
   if(blocked)return h+'<p class="sub">Le port est bloqué : aucun navire ne peut être lancé.</p>';
   if(q)return h+`<p>${q.n} ${SHIP[q.t].n.toLowerCase()} en construction : ${q.d} jours.</p>`;
-  return h+Object.keys(SHIP).filter(k=>yard||k==='trans').map(k=>`<div class="rec"><span>${BATCH} ${SHIP[k].n.toLowerCase()} <span class="sub">· ${SHIP[k].d} j · entretien ${+(SHIP[k].up*BATCH).toFixed(2)}/mois</span></span><button data-ship="${k}" data-n="${n.i}" type="button" ${S.gold.car<SHIP[k].cost*BATCH?'disabled':''}>${SHIP[k].cost*BATCH}</button></div>`).join('')}
-function bindShipyard(){document.querySelectorAll('[data-ship]').forEach(b=>b.onclick=()=>{const k=b.dataset.ship,i=+b.dataset.n,c=SHIP[k].cost*BATCH;if(S.gold.car<c)return;S.gold.car-=c;S.fq[N[i].id]={t:k,d:SHIP[k].d,n:BATCH,side:'car'};renderAll()})}
+  return h+Object.keys(SHIP).filter(k=>yard||k==='trans').map(k=>`<div class="rec"><span>${BATCH} ${SHIP[k].n.toLowerCase()} <span class="sub">· ${SHIP[k].d} j · entretien ${+(SHIP[k].up*BATCH).toFixed(2)}/mois</span></span><button data-ship="${k}" data-n="${n.i}" type="button" ${S.gold[ME()]<SHIP[k].cost*BATCH?'disabled':''}>${SHIP[k].cost*BATCH}</button></div>`).join('')}
+function bindShipyard(){document.querySelectorAll('[data-ship]').forEach(b=>b.onclick=()=>{const k=b.dataset.ship,i=+b.dataset.n,c=SHIP[k].cost*BATCH;if(S.gold[ME()]<c)return;S.gold[ME()]-=c;S.fq[N[i].id]={t:k,d:SHIP[k].d,n:BATCH,side:ME()};renderAll()})}
 

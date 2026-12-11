@@ -1,20 +1,32 @@
 /* ================= MULTIJOUEUR (fil « Jouer à plusieurs en multijoueur ») =================
-   Jusqu'à 6 joueurs sur la même campagne, en temps réel : l'hôte joue Carthage et fait tourner la simulation,
-   chaque invité choisit Carthage ou Rome. Dans un camp, chaque armée a un chef (a.cmd, joueurs dans S.mpP) ;
+   Jusqu'à 6 joueurs sur la même campagne, en temps réel : l'hôte joue sa puissance (ME(), Carthage d'ordinaire) et fait tourner
+   la simulation ; chaque invité choisit une puissance parmi sidesList() (une puissance libre, ou une puissance déjà tenue, en coop).
+   Chez l'invité, MY = sa puissance (ME()) ; l'hôte tient S.hum à jour (puissances tenues par des joueurs : l'IA ne les joue pas). Dans un camp, chaque armée a un chef (a.cmd, joueurs dans S.mpP) ;
    trésor, villes et diplomatie sont communs. Transport : salon en direct de la page publiée (capacité « room », sujet « mp »),
    ou, à défaut, BroadcastChannel (deux onglets du même navigateur).
    - L'hôte envoie l'état complet (compressé, en morceaux) toutes les 1,5 s et les positions 4 fois par seconde.
-   - L'invité voit la partie « en miroir » : chez lui, 'car' et 'rom' sont échangés partout (état, FAC, GEN),
-     si bien que toute l'interface existante lui montre Rome comme son camp. Ses actions modifient sa copie ;
-     les différences sont renvoyées à l'hôte (camps rééchangés), qui les applique.
+   - Ses actions modifient sa copie ; les différences sont renvoyées à l'hôte, qui les applique.
+   - Chemin de compatibilité, tant que des blocs écrivent encore 'car' pour « le joueur » : un invité qui tient Rome voit la partie
+     « en miroir » (chez lui, 'car' et 'rom' sont échangés partout : état, FAC, GEN ; ses différences sont rééchangées).
+     Toute autre puissance (ajoutée par addPower) n'a pas de miroir : juste MY = sa puissance.
    - Bataille impliquant un joueur : pause commune, chaque joueur concerné choisit (3D, auto, retraite).
-   - L'IA romaine est coupée tant qu'on héberge. */
+   - L'IA se tait pour toute puissance tenue par un joueur (MPRH, isHuman). */
 const MP={role:null,code:null,tr:null,me:(()=>{let v=null;try{v=sessionStorage.getItem('bellum.mp.id')}catch(e){}if(!v){v='p'+Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('bellum.mp.id',v)}catch(e){}}return v})(),
   side:'car',gs:{},lastMsg:0,seq:0,lastAck:0,pending:[],base:null,hold:false,kfId:0,kfBusy:false,kfDue:0,lastKf:0,lastPos:0,bufs:{},bmod:null,played:null,glog:[],swapped:false,kind:'',
   nick:(()=>{try{return localStorage.getItem('bellum.mp.nick')||''}catch(e){return ''}})()};
 const MP_MAX=6;
-// Rome est-elle tenue par un joueur ? (l'IA romaine se tait alors)
-function MPRH(side){return MP.role==='host'&&(side===undefined||side==='rom')&&!!S&&!!S.mpP&&Object.values(S.mpP).some(p=>p.side==='rom')}
+// une puissance (Rome par défaut) est-elle tenue par un joueur ? (son IA se tait alors) — S.hum, tenu à jour par l'hôte (mpHumSync)
+function MPRH(side){return MP.role==='host'&&!!S&&!!S.mpP&&isHuman(side===undefined?'rom':side)}
+// l'hôte : S.hum = puissances humaines d'avant la partie à plusieurs + celles des joueurs (présents ou partis, comme avant)
+function mpHumSync(){if(MP.role!=='host'||!S||!S.mpP)return;if(!S.mpHum0)S.mpHum0={v:S.hum?S.hum.slice():null};
+  const H=[...(S.mpHum0.v||['car'])];for(const id in S.mpP){const s=S.mpP[id]&&S.mpP[id].side;if(s&&!H.includes(s))H.push(s)}
+  if(JSON.stringify(H)!==JSON.stringify(S.hum||null))S.hum=H}
+// fin de la partie à plusieurs (ou partie hébergée reprise seule) : les puissances des invités reviennent à l'IA
+function mpHumRestore(){if(!S||!S.mpHum0)return;if(S.mpHum0.v)S.hum=S.mpHum0.v;else delete S.hum;delete S.mpHum0}
+// puissances que l'on peut rejoindre (vraies puissances : le miroir solo « Jouer Rome » échange car/rom)
+const mpSides=()=>sidesList().filter(s=>isMajor(s)||s==='car'||s==='rom');
+// camps engagés dans une bataille à plusieurs (b.mp[camp] : choix du joueur qui le commande)
+const mpBS=mp=>mp?sidesList().filter(s=>mp[s]!==undefined):[];
 function MPH(){return MP.role==='host'&&Object.keys(MP.gs).length>0}
 const mpAnyOn=()=>Object.values(MP.gs).some(g=>g.on);
 /* ---- joueurs et chefs d'armée ---- */
@@ -70,16 +82,21 @@ async function mpTransport(code,host){
   const bc=new BroadcastChannel('bellum-'+code);
   return {kind:'local',send:d=>bc.postMessage(d),on:fn=>{bc.onmessage=e=>fn(e.data,{})},leave:()=>bc.close()};
 }
-/* ---- miroir des camps : chez l'invité, 'car' <-> 'rom' ---- */
+/* ---- miroir des camps : chez un invité romain seulement (compatibilité), 'car' <-> 'rom' ---- */
 const MP_SW={car:'rom',rom:'car',intel:'intelR',intelR:'intel'};
-function mpSwapStr(s){if(s==='car')return 'rom';if(s==='rom')return 'car';const m=/^(guerre_|allie_|3d:)(car|rom)$/.exec(s);return m?m[1]+(m[2]==='car'?'rom':'car'):s}
+// mpSwFull : échange aussi tribut_/pacte_ (le miroir solo « Jouer Rome », mirrorGame, les rééchange lui-même après mpSwap)
+let mpSwFull=false;
+function mpSwapStr(s){if(s==='car')return 'rom';if(s==='rom')return 'car';const m=(mpSwFull?/^(guerre_|allie_|tribut_|pacte_|3d:)(car|rom)$/:/^(guerre_|allie_|3d:)(car|rom)$/).exec(s);return m?m[1]+(m[2]==='car'?'rom':'car'):s}
+// clés de S.rel ('a|b', triées) : car|mac -> mac|rom
+function mpSwapRel(k){const p=String(k).split('|');return p.length===2?relKey(mpSwapStr(p[0]),mpSwapStr(p[1])):k}
 function mpSwap(x,key){
   if(typeof x==='string')return key==='over'?(x==='win'?'lose':x==='lose'?'win':x):mpSwapStr(x);
   if(Array.isArray(x))return x.map(v=>mpSwap(v));
-  if(x&&typeof x==='object'){const o={};for(const k in x){const nk=MP_SW[k]||k;o[nk]=mpSwap(x[k],k)}return o}
+  if(x&&typeof x==='object'){const o={};for(const k in x){const nk=key==='rel'?mpSwapRel(k):(MP_SW[k]||k);o[nk]=mpSwap(x[k],k)}return o}
   return x}
-const mpSwapPath=p=>p.map(k=>typeof k==='string'?(MP_SW[k]||k):k);
-function mpSwapOp(op){const o={p:mpSwapPath(op.p)};if('v' in op)o.v=mpSwap(op.v,op.p[op.p.length-1]);if('add' in op)o.add=mpSwap(op.add);if('d' in op)o.d=op.d;if(op.x)o.x=1;return o}
+const mpSwapFull=(x,key)=>{mpSwFull=true;try{return mpSwap(x,key)}finally{mpSwFull=false}};
+const mpSwapPath=p=>p.map((k,i)=>typeof k==='string'?(i===1&&p[0]==='rel'?mpSwapRel(k):(MP_SW[k]||k)):k);
+function mpSwapOp(op){const o={p:mpSwapPath(op.p)};if('v' in op)o.v=mpSwapFull(op.v,op.p[op.p.length-1]);if('add' in op)o.add=mpSwapFull(op.add);if('d' in op)o.d=op.d;if(op.x)o.x=1;return o}
 function mpSwapStatic(){if(MP.swapped)return;MP.swapped=true;
   const t=FAC.car;FAC.car=FAC.rom;FAC.rom=t;const g=GEN.car;GEN.car=GEN.rom;GEN.rom=g;
   const cul=new Set(N.map(n=>n.cul));for(const c of cul)POOL_CAR[c]=c==='ita'?['legion','velites','rcav','acav']:['velites','acav'];
@@ -88,7 +105,7 @@ function mpSwapStatic(){if(MP.swapped)return;MP.swapped=true;
   document.documentElement.style.setProperty('--punic',ro);document.documentElement.style.setProperty('--roma',pu);
   document.title='Roma Delenda Est · Rome (à plusieurs)'}
 /* ---- différences d'état ---- */
-const MPX_TOP=new Set(['mirror','peo','mpD','mpCity','mpNews','log','intel','intelR','cur','day','uid','over','msg','rep','overMsg','ev','vict','defeats','bigWin','t0']);
+const MPX_TOP=new Set(['mirror','peo','mpD','mpCity','mpNews','log','intel','intelR','intelBy','hum','mpHum0','cur','day','uid','over','msg','rep','overMsg','ev','vict','defeats','bigWin','t0']);
 const MPX_OBJ=new Set(['x','y','food','fat','mor']);
 const MP_DELTA=new Set(['gold','fac']);
 const mpKeyed=a=>a.length>0&&a.every(o=>o&&typeof o==='object'&&!Array.isArray(o)&&o.id!=null);
@@ -149,15 +166,21 @@ function mpSendPos(){MP.lastPos=performance.now();const r=v=>Math.round(v*100)/1
   flush()}
 const mpKfSoon=(ms)=>{if(MP.role==='host'&&mpAnyOn()){const t=performance.now()+(ms==null?150:ms);if(!MP.kfDue||t<MP.kfDue)MP.kfDue=t}};
 const MP_PEO={mac:'Macédoine',syr:'Syracuse',ath:'Athènes',num:'Numidie',ins:'Gaulois cisalpins',per:'Pergame',mas:'Massalia'};
-const mpSideTxt=s=>s==='rom'?'Rome':(S&&MP_PEO[S.peo]&&!(MP.role==='guest'&&MP.rs==='rom')?MP_PEO[S.peo]:'Carthage');
+// nom d'une puissance, donnée par son vrai nom de camp (car, rom, ou une puissance ajoutée)
+const mpSideTxt=s=>s==='?'?'puissance à choisir':s==='rom'?'Rome':s&&s!=='car'?((S&&S.pw&&S.pw[s]&&S.pw[s].n)||(FAC[s]&&FAC[s].n)||String(s)):(S&&MP_PEO[S.peo]&&!(MP.role==='guest'&&MP.rs==='rom')?MP_PEO[S.peo]:'Carthage');
+// l'hôte : liste des puissances à rejoindre (vrai camp, nom, joueurs qui la tiennent)
+const mpLobby=()=>mpSides().map(s=>{const r=realSide(s);return {s:r,n:mpSideTxt(r),p:mpPlayers().filter(p=>p.side===s).map(p=>p.n||'Joueur')}});
 function mpOnHost(d,m){
   let g=MP.gs[d.f];
   if(d.t==='hello'){
     if(!g){if(Object.keys(MP.gs).length>=MP_MAX-1){mpSend({t:'full',to:d.f});return}
-      const rs=d.side==='rom'?'rom':'car',side=S.mirror?(rs==='rom'?'car':'rom'):rs,P=S.mpP=S.mpP||{};
+      // d.side : vrai camp voulu ('car', 'rom' ou une puissance de sidesList()) ; inconnu ou '?' : on lui envoie la liste
+      const rs=d.side==='rom'||d.side==='car'?d.side:typeof d.side==='string'&&mpSides().includes(sideOfReal(d.side))?d.side:null;
+      if(!rs){mpSend({t:'lobby',to:d.f,L:mpLobby()});return}
+      const side=sideOfReal(rs),P=S.mpP=S.mpP||{};
       g=MP.gs[d.f]={side,ack:0,idmap:{},lastHb:performance.now(),on:true};
-      P[d.f]={n:String(d.nick||'').slice(0,20)||(rs==='rom'?'Romain':'Punique'),side,rn:mpSideTxt(rs),on:1};
-      log(`${esc(P[d.f].n)} rejoint la partie (${mpSideTxt(rs)}).`);S.paused=true}
+      P[d.f]={n:String(d.nick||'').slice(0,20)||(rs==='rom'?'Romain':rs==='car'?'Punique':'Joueur'),side,rn:mpSideTxt(rs),on:1};
+      mpHumSync();log(`${esc(P[d.f].n)} rejoint la partie (${mpSideTxt(rs)}).`);S.paused=true}
     else{g.on=true;g.lastHb=performance.now();if(S.mpP&&S.mpP[d.f])S.mpP[d.f].on=1;if(d.s!=null&&d.s<g.ack)g.ack=d.s}
     mpSend({t:'welcome',to:d.f,side:g.side});mpKfSoon(0);mpStatus();renderAll();return}
   if(!g)return;g.lastHb=performance.now();
@@ -180,7 +203,8 @@ function mpHostCmd(c){
 function mpOnGuest(d){
   if(d.to&&d.to!==MP.me)return;
   if(d.t==='full'){MP.err="La partie est complète ("+MP_MAX+" joueurs).";mpStatus();return}
-  if(d.t==='welcome'){MP.lastMsg=performance.now();if(!MP.ready&&(d.side==='car'||d.side==='rom'))MP.side=d.side;return}
+  if(d.t==='welcome'){MP.lastMsg=performance.now();if(!MP.ready&&typeof d.side==='string'&&d.side)MP.side=d.side;return}
+  if(d.t==='lobby'){MP.lastMsg=performance.now();if(MP.rs==='?'&&Array.isArray(d.L))mpPick(d.L);return}
   if(MP.host&&d.f!==MP.host&&d.t!=='welcome')return;
   MP.lastMsg=performance.now();
   if(d.t==='k')mpChunk(d,(o,dd)=>{MP.host=dd.f;mpGuestKf(o)});
@@ -190,21 +214,25 @@ function mpOnGuest(d){
 function mpAck(a){if(a!=null&&a>MP.lastAck){MP.lastAck=a;MP.pending=MP.pending.filter(x=>x.s>a)}}
 function mpGuestKf(o){
   mpGuestDiff();
-  const R=MP.side==='rom',ns=R?mpSwap(o.S):o.S;mpAck(o.acks&&o.acks[MP.me]);
-  if(ns.mpD&&!ns.peo){const S0=S;S=ns;try{if(mpdOn('car')){const k=mpdView('car');if(k&&ns.mpD[k])ns.gold.car=ns.mpD[k].g}}finally{S=S0}} // trésor affiché = celui de mon commandement
+  // Rome : miroir (compatibilité) et MY='car' ; toute autre puissance : pas de miroir, MY = cette puissance
+  const R=MP.side==='rom',ns=R?mpSwapFull(o.S):o.S;mpAck(o.acks&&o.acks[MP.me]);MY=R?'car':MP.side;
+  // journal à soi si l'on ne tient pas la puissance de l'hôte (celui de l'hôte parle de son camp)
+  const hp=o.S.mpP&&MP.host&&o.S.mpP[MP.host],OWN=R||!!(hp&&hp.side!==MP.side);
+  if(ns.mpD&&!ns.peo){const S0=S;S=ns;try{if(mpdOn(ME())){const k=mpdView(ME());if(k&&ns.mpD[k])ns.gold[ME()]=ns.mpD[k].g}}finally{S=S0}} // trésor affiché = celui de mon commandement
   for(const x of MP.pending)mpApply(ns,x.ops,false);
   const first=!MP.ready,old=MP.ready?mpSnap(S):null;
-  if(R)ns.log=MP.glog;ns.intel=ns.intel||{};ns.log=ns.log||[];
-  const VR=MP.rs==='rom';ns.mirror=VR||undefined;if(!VR)delete ns.mirror;
+  if(OWN)ns.log=MP.glog;ns.intel=ns.intel||{};ns.log=ns.log||[];
+  const VR=MP.rs==='rom',XG=MP.rs!=='car'&&!VR;if(!XG){ns.mirror=VR||undefined;if(!VR)delete ns.mirror}
   const peo=MP_PEO[ns.peo]?ns.peo:null;
   if(first&&typeof peoDone!=='undefined'&&peoDone&&peoDone!==(peo||(VR?'rom':null))){mpSS('bellum.mp.autoJoin',JSON.stringify({code:MP.code,side:MP.rs}));try{if(typeof SAVE!=='undefined')localStorage.removeItem(SAVE)}catch(e){}const tr=MP.tr;MP.tr=null;MP.role=null;try{tr.leave()}catch(e){}location.reload();return}
   if(peo&&R)delete ns.peo;
   const smD=first?null:mpSmBefore();
-  if(first){if(peo&&typeof peoStatic==='function')peoStatic(peo);else if(peo==='syr'&&typeof syrStatic==='function')syrStatic();else if(peo==='ath'&&typeof athStatic==='function')athStatic();else if(peo&&typeof macStatic==='function')macStatic();if(VR){if(typeof mirrorStatic==='function')mirrorStatic();else mpSwapStatic()}S=ns}else{mpMerge(S,ns);try{mpSmAfter(smD)}catch(e){console.warn(e)}}
+  if(first){if(peo&&typeof peoStatic==='function')peoStatic(peo);else if(peo==='syr'&&typeof syrStatic==='function')syrStatic();else if(peo==='ath'&&typeof athStatic==='function')athStatic();else if(peo&&typeof macStatic==='function')macStatic();if(VR||(XG&&ns.mirror)){if(typeof mirrorStatic==='function')mirrorStatic();else mpSwapStatic()}S=ns}else{mpMerge(S,ns);try{mpSmAfter(smD)}catch(e){console.warn(e)}}
+  try{powStatic()}catch(e){console.warn(e)} // puissances ajoutées (FAC, GEN), y compris en cours de partie
   MP.ready=true;
-  if(old&&R)mpGuestLog(old,S);
+  if(old&&OWN)mpGuestLog(old,S);
   if(first){MP.terr=null}mpTerrCheck();computeVis();
-  if(first){closeModal();afterLoad();if(VR)log('Vous commandez Rome. La partie est en pause : chacun peut la relancer (Espace).');mpStatus()}
+  if(first){closeModal();afterLoad();if(VR||XG)log(`Vous commandez ${mpSideTxt(MP.rs)}. La partie est en pause : chacun peut la relancer (Espace).`);mpStatus()}
   MP.base=mpSnap(S);
   renderTop();renderLog();if(!$('side').matches(':hover'))renderSide();
   mpBattleUI();if(S.over&&!MP.overShown){MP.overShown=true;endGame()}
@@ -246,11 +274,12 @@ function mpResendPending(){const now=performance.now();for(const x of MP.pending
 function mpGuestLog(o,n){
   const L=[];
   for(const id in n.own){const a=o.own[id],b=n.own[id];if(a===b)continue;const nn=N[NI[id]];if(!nn)continue;
-    if(b==='car')L.push(`${nn.n} est à vous.`);else if(a==='car')L.push(`${nn.n} est perdue (${sideName(b)}).`)}
+    if(b===ME())L.push(`${nn.n} est à vous.`);else if(a===ME())L.push(`${nn.n} est perdue (${sideName(b)}).`)}
   const ids=new Set(n.armies.map(a=>a.id));
-  for(const a of o.armies)if(a.side==='car'&&!ids.has(a.id))L.push(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} a disparu.`);
-  const oi=new Set(o.armies.map(a=>a.id));for(const a of n.armies)if(a.side==='car'&&!oi.has(a.id)&&!a.g)L.push(`${a.name} prend la tête d'une armée.`);
-  const seen=new Set((o.mpNews||[]).map(x=>x.k)),news=(n.mpNews||[]).filter(x=>!seen.has(x.k)&&(x.sd==null||x.sd===MP.side));
+  for(const a of o.armies)if(a.side===ME()&&!ids.has(a.id))L.push(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} a disparu.`);
+  const oi=new Set(o.armies.map(a=>a.id));for(const a of n.armies)if(a.side===ME()&&!oi.has(a.id)&&!a.g)L.push(`${a.name} prend la tête d'une armée.`);
+  // x.sd : camp vu de cet écran (l'état reçu est déjà en miroir chez un invité romain)
+  const seen=new Set((o.mpNews||[]).map(x=>x.k)),news=(n.mpNews||[]).filter(x=>!seen.has(x.k)&&(x.sd==null||x.sd===ME()));
   for(const x of news)L.push(x.t);
   if(o.cur&&!n.cur&&!news.length)L.push(battleTitle(o.cur)+' : la bataille est terminée.');
   for(const t of L.slice(0,6))log(t);
@@ -262,7 +291,10 @@ function mpGuestLog(o,n){
   const side=ids=>{const a=S.armies.find(x=>x.id===ids[0]);return a&&a.side},aS=side(b.att),dS=side(b.def);
   const lost=(L,men)=>Math.round(L.reduce((s,u,j)=>s+Math.max(0,u.men-(men[j]||0)),0)),la=lost(bFlat(b.att),res.A),ld=lost(bFlat(b.def),res.D);
   const r=_ar.apply(this,arguments);
-  if(aS==='rom'||dS==='rom'||visAtR(b.x,b.y)>=1){S.mpNews=S.mpNews||[];const w=res.attWin?aS:dS;
+  // une bataille qui concerne la puissance d'un invité (autre que celle de l'hôte), ou qu'elle voit
+  const gS=[...new Set(Object.values(S.mpP||{}).map(p=>p.side))].filter(s=>s&&s!==MP.side);
+  const sees=s=>s==='rom'?visAtR(b.x,b.y)>=1:(()=>{try{return visIn(sourcesOf(s),b.x,b.y)>=1}catch(e){return false}})();
+  if(aS==='rom'||dS==='rom'||gS.some(s=>s===aS||s===dS||sees(s))||visAtR(b.x,b.y)>=1){S.mpNews=S.mpNews||[];const w=res.attWin?aS:dS;
     S.mpNews.push({k:(S.mpK=(S.mpK||0)+1),t:`${battleTitle(b)} : victoire de ${sideName(w)}. Pertes ${sideName(aS)} ${la.toLocaleString('fr-FR')}, ${sideName(dS)} ${ld.toLocaleString('fr-FR')}.`});
     if(S.mpNews.length>8)S.mpNews.shift()}
   return r}}
@@ -271,7 +303,7 @@ const _startBattleMP=startBattle;
 startBattle=function(att,defs){
   if(MP.role==='guest'&&MP.ready){mpGuestDiff({k:'battle',att:att.id,defs:defs.map(d=>d.id),pend:typeof PEND!=='undefined'?PEND:null});return}
   if(!MPH())return _startBattleMP.apply(this,arguments);
-  const human=s=>s==='car'||(s==='rom'&&MPRH()),sides=[att.side,defs[0].side];
+  const human=s=>s===MP.side||MPRH(s),sides=[att.side,defs[0].side];
   if(!sides.some(human))return _startBattleMP.apply(this,arguments);
   const nn=nearestNode((att.x+defs[0].x)/2,(att.y+defs[0].y)/2);
   const b={att:[att.id],def:defs.map(d=>d.id),x:(att.x+defs[0].x)/2,y:(att.y+defs[0].y)/2,node:nn.i,mp:{o:{}}};
@@ -296,37 +328,37 @@ function mpBattleUI(){
   const b=S.cur,mk=$('mcard').querySelector('[data-mpb]');
   if(!b){if(MP.bmod){MP.bmod=null;if(mk&&!$('modal').hidden)closeModal()}return}
   if(!b.mp&&MP.role==='host')return;
-  const mp=b.mp||{},O=mp.o||{},me='car',ch=O[me],inv=mp[me]!==undefined&&ch===MP.me,st=mp.state||'',key=mpBKey(b)+'|'+JSON.stringify(mp);
+  const mp=b.mp||{},O=mp.o||{},me=ME(),ch=O[me],inv=mp[me]!==undefined&&ch===MP.me,st=mp.state||'',key=mpBKey(b)+'|'+JSON.stringify(mp),BS=mpBS(mp);
   if(MP.bmod===key&&!$('modal').hidden&&mk)return;MP.bmod=key;
-  const att=S.armies.find(x=>x.id===b.att[0]),attMine=!!att&&att.side==='car';
+  const att=S.armies.find(x=>x.id===b.att[0]),attMine=!!att&&att.side===me;
   if(st==='3d:'+me&&ch===MP.me){if(MP.role==='guest'&&MP.played!==mpBKey(b)){MP.played=MP.in3d=mpBKey(b);closeModal();go3D(attMine)}return}
   if(inv&&!mp[me]&&!st){
     _openBattleMP();
-    const card=$('mcard'),pvp=mp.car!==undefined&&mp.rom!==undefined;
-    card.insertAdjacentHTML('beforeend',`<i data-mpb hidden></i><p class="sub"><b>À plusieurs :</b> ${pvp?`vous choisissez pour votre camp, ${esc(mpName(O.rom))} pour le sien. Si un seul veut livrer bataille sur le terrain, il la joue contre l'IA qui commande l'autre camp ; si les deux la veulent, résolution automatique pour l'instant (la bataille à deux arrive bientôt). Une retraite l'emporte sur tout le reste.`:"vous commandez cette armée : c'est à vous de choisir. Le jeu reste en pause pour tous."}</p>`);
-    const send=c=>{if(MP.role==='host'){S.cur.mp.car=c;mpResolve()}else{mp.car=c;mpSend({t:'ch',c,k:mpBKey(b)});MP.bmod=null;mpBattleUI()}};
+    const card=$('mcard'),oth=BS.find(s=>s!==me),pvp=BS.length>1;
+    card.insertAdjacentHTML('beforeend',`<i data-mpb hidden></i><p class="sub"><b>À plusieurs :</b> ${pvp?`vous choisissez pour votre camp, ${esc(mpName(O[oth]))} pour le sien. Si un seul veut livrer bataille sur le terrain, il la joue contre l'IA qui commande l'autre camp ; si les deux la veulent, résolution automatique pour l'instant (la bataille à deux arrive bientôt). Une retraite l'emporte sur tout le reste.`:"vous commandez cette armée : c'est à vous de choisir. Le jeu reste en pause pour tous."}</p>`);
+    const send=c=>{if(MP.role==='host'){S.cur.mp[me]=c;mpResolve()}else{mp[me]=c;mpSend({t:'ch',c,k:mpBKey(b)});MP.bmod=null;mpBattleUI()}};
     $('b3d').onclick=()=>send('3d');$('bAuto').onclick=()=>send('auto');$('bFlee').onclick=()=>send('flee');
     mpFixText();return}
   // en attente
   const nm=ids=>ids.map(id=>S.armies.find(x=>x.id===id)).filter(Boolean).map(a=>esc(a.name)).join(', ')||'?';
   const who=s=>esc(mpName(O[s]));
   const other=st.startsWith('3d:')?`${who(st.slice(3))} livre la bataille sur le terrain.`:inv?`Votre choix : <b>${{'3d':'bataille sur le terrain',auto:'résolution automatique',flee:'retraite'}[mp[me]]||'—'}</b>. En attente des autres…`
-    :`${['car','rom'].filter(s=>mp[s]===0).map(who).join(' et ')||'Les joueurs concernés'} ${['car','rom'].filter(s=>mp[s]===0).length>1?'choisissent':'choisit'} comment livrer la bataille.`;
-  const off=MP.role==='host'&&!st&&['car','rom'].some(s=>mp[s]===0&&O[s]&&O[s]!==MP.me&&!(MP.gs[O[s]]&&MP.gs[O[s]].on));
+    :`${BS.filter(s=>mp[s]===0).map(who).join(' et ')||'Les joueurs concernés'} ${BS.filter(s=>mp[s]===0).length>1?'choisissent':'choisit'} comment livrer la bataille.`;
+  const off=MP.role==='host'&&!st&&BS.some(s=>mp[s]===0&&O[s]&&O[s]!==MP.me&&!(MP.gs[O[s]]&&MP.gs[O[s]].on));
   modal(`<i data-mpb hidden></i><h2>${battleTitle(b)}</h2><p>${nm(b.att)} contre ${nm(b.def)}.</p><p>${other}</p><p class="sub">Le jeu est en pause pour tous les joueurs.</p>${off?'<div class="row"><button id="mpForce" type="button">Un joueur est déconnecté : résolution automatique</button></div>':''}`);
-  if($('mpForce'))$('mpForce').onclick=()=>{if(S.cur&&S.cur.mp){for(const k of ['car','rom'])if(S.cur.mp[k]===0)S.cur.mp[k]='auto';mpResolve()}};
+  if($('mpForce'))$('mpForce').onclick=()=>{if(S.cur&&S.cur.mp){for(const k of mpBS(S.cur.mp))if(S.cur.mp[k]===0)S.cur.mp[k]='auto';mpResolve()}};
 }
 function mpResolve(){
-  const b=S.cur;if(!b||!b.mp||b.mp.state)return;const mp=b.mp,O=mp.o||{};
-  if(['car','rom'].some(k=>mp[k]===0)){MP.bmod=null;mpBattleUI();mpKfSoon(0);return}
+  const b=S.cur;if(!b||!b.mp||b.mp.state)return;const mp=b.mp,O=mp.o||{},BS=mpBS(mp);
+  if(BS.some(k=>mp[k]===0)){MP.bmod=null;mpBattleUI();mpKfSoon(0);return}
   const sideOf=ids=>{const a=S.armies.find(x=>x.id===ids[0]);return a&&a.side},aS=sideOf(b.att);
-  const fl=['car','rom'].filter(s=>mp[s]==='flee');
+  const fl=BS.filter(s=>mp[s]==='flee');
   if(fl.length){for(const s of fl){const isAtt=s===aS,ids=isAtt?b.att:b.def;for(const id of ids){const a=S.armies.find(x=>x.id===id);if(!a)continue;a.units.forEach(u=>u.men*=isAtt?.97:.85);a.legs=[];retreat(a)}
       log(`${battleTitle(b)} : ${sideName(s)} se dérobe et bat en retraite.`)}
     S.cur=null;closeModal();refreshAfterBattle();mpKfSoon(0);return}
-  const want=['car','rom'].filter(s=>mp[s]==='3d');
+  const want=BS.filter(s=>mp[s]==='3d');
   if(want.length===1){const s=want[0];mp.state='3d:'+s;if(O[s]===MP.me){closeModal();go3D(aS===s)}else{MP.bmod=null;mpBattleUI()}mpKfSoon(0);return}
-  if(want.length===2)log('Les deux camps voulaient livrer la bataille : en attendant la bataille à plusieurs, elle est résolue automatiquement.');
+  if(want.length>=2)log('Les deux camps voulaient livrer la bataille : en attendant la bataille à plusieurs, elle est résolue automatiquement.');
   finishBattle(autoResolve(b));mpKfSoon(0);
 }
 // nouvelle armée de recrues : elle obéit au joueur qui a levé les régiments
@@ -343,16 +375,16 @@ function mpResolve(){
   if(MP.role==='guest'&&MP.in3d&&b&&mpBKey(b)===MP.in3d){MP.in3d=null;mpSend({t:'bres',k:mpBKey(b),res:{attWin:res.attWin,A:res.A,D:res.D}});
     MP.hold=true;setTimeout(()=>{MP.base=mpSnap(S);MP.hold=false},0)}
   return _ar2.apply(this,arguments)}}
-/* ---- l'IA romaine se tait quand Rome est un joueur ---- */
+/* ---- l'IA se tait pour une puissance tenue par un joueur (aiTurn, aiDiplomacy, aiRome : Rome ; aiSide : les autres) ---- */
 {const w=f0=>function(){if(MPRH())return;return f0.apply(this,arguments)};
   aiTurn=w(aiTurn);aiDiplomacy=w(aiDiplomacy);if(typeof aiRome==='function')aiRome=w(aiRome);
-  const _aiF=aiForage;aiForage=function(a){if(MPRH()&&a&&a.side==='rom')return;return _aiF.apply(this,arguments)};}
+  const _aiF=aiForage;aiForage=function(a){if(a&&a.side!==MP.side&&MPRH(a.side))return;return _aiF.apply(this,arguments)};}
 /* ---- invité : pas de simulation locale, pas de sauvegarde ---- */
 {const _t=tick;tick=function(){if(MP.role==='guest')return;return _t.apply(this,arguments)};
   const _s=save;save=function(){if(MP.role==='guest')return;return _s.apply(this,arguments)};}
 /* ---- invité : textes écrits pour Carthage ---- */
 function mpFixText(){if(MP.role!=='guest')return;
-  {const b=$('bPol');if(b&&MP.ready)b.hidden=MP.side==='rom'}
+  {const b=$('bPol');if(b&&MP.ready)b.hidden=MP.side!=='car'} // le Sénat de Carthage : pour qui tient Carthage
   if(MP.rs!=='rom')return;
   const h=document.querySelector('#side>h2:first-child');if(h&&h.textContent==='Carthage')h.textContent=FAC.car.n;
   {const e=document.querySelector('#mcard .vs h4');if(e&&e.textContent==='Carthage'){e.textContent=FAC.car.n;e.style.color='#e2665a'}}
@@ -367,15 +399,15 @@ function mpFixText(){if(MP.role!=='guest')return;
   const _eg=endGame;endGame=function(){const r=_eg.apply(this,arguments);if(MP.role==='guest'){const b=$('mNew');if(b)b.hidden=true}return r};}
 function mpArmyBox(){
   if(!MP.role||!S.mpP||!sel)return;const el=$('side');if(!el)return;
-  const isF=!!sel.f,a=isF?sel.f:sel.a;if(!a||a.dead||a.side!=='car'||a.g)return;
-  if(S.mpD&&mpdOn('car')){const k=mpdArmy(a),ow=mpdOwner(k);
+  const isF=!!sel.f,a=isF?sel.f:sel.a;if(!a||a.dead||a.side!==ME()||a.g)return;
+  if(S.mpD&&mpdOn(ME())){const k=mpdArmy(a),ow=mpdOwner(k);
     let h=`<div class="mpbox" style="margin:8px 0;padding:6px 8px;border:1px solid var(--line);border-left:4px solid ${MPD_ALL[k].c};border-radius:4px;font-size:13px">Commandement : <b>${mpdLbl(k)}</b>`;
-    if(ow===MP.me)h+=`<div class="row" style="margin:6px 0 0">${mpdKeys('car').filter(x=>x!==k).map(x=>`<button type="button" data-mpdgive="${x}">Confier à ${mpdName(x)}</button>`).join('')}</div>`;
+    if(ow===MP.me)h+=`<div class="row" style="margin:6px 0 0">${mpdKeys(ME()).filter(x=>x!==k).map(x=>`<button type="button" data-mpdgive="${x}">Confier à ${mpdName(x)}</button>`).join('')}</div>`;
     else h+=`<div class="sub">${isF?'Flotte':'Armée'} d'un autre commandement : vous la voyez, mais c'est ${esc(mpName(ow))} qui la commande.</div>`;
     h+='</div>';const h2=el.querySelector('h2');if(h2)h2.insertAdjacentHTML('afterend',h);else el.insertAdjacentHTML('afterbegin',h);
     el.querySelectorAll('[data-mpdgive]').forEach(b=>b.onclick=()=>{mpdAct({a:isF?'fleet':'army',id:a.id,t:b.dataset.mpdgive});sel=null;renderAll()});return}
   if(isF)return;const ow=mpOwner(a);
-  const mates=mpPlayers().filter(p=>p.side==='car'&&p.id!==MP.me);
+  const mates=mpPlayers().filter(p=>p.side===ME()&&p.id!==MP.me);
   let h=`<div class="mpbox" style="margin:8px 0;padding:6px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px">Chef : <b>${esc(mpName(ow))}</b>${ow===MP.me?' (vous)':''}`;
   if(ow===MP.me&&mates.length)h+=`<div class="row" style="margin:6px 0 0">${mates.map(p=>`<button type="button" data-mpgive="${esc(p.id)}">Confier à ${esc(p.n||'Joueur')}</button>`).join('')}</div>`;
   else if(ow!==MP.me)h+=`<div class="sub">Armée de votre allié : vous la voyez, mais c'est lui qui la commande.</div>`;
@@ -386,7 +418,7 @@ function mpArmyBox(){
 for(const ev of ['click','contextmenu','keydown','pointerup','change','input'])document.addEventListener(ev,()=>{if(MP.role==='guest')setTimeout(()=>mpGuestDiff(),0);else if(MP.role==='host')mpKfSoon(250)},true);
 setInterval(()=>{
   const now=performance.now();
-  if(MP.role==='host'){
+  if(MP.role==='host'){mpHumSync();
     for(const id in MP.gs){const g=MP.gs[id];if(g.on&&now-g.lastHb>8000){g.on=false;if(S.mpP&&S.mpP[id])S.mpP[id].on=0;S.paused=true;log(`${esc(mpName(id))} ne répond plus : partie en pause.`);mpStatus();renderAll();MP.bmod=null;mpBattleUI()}}
     if(mpAnyOn()){
       const pz=S.paused&&!mpLbOn();
@@ -413,37 +445,50 @@ function mpSetNick(){const e=$('mpN');if(e){MP.nick=e.value.trim().slice(0,20);t
 async function mpHost(fresh){
   mpSetNick();const code=mpCode(),tr=await mpTransport(code,true);if(!tr){MP.err="Ce navigateur ne permet pas de jouer à plusieurs.";openMP();return}
   if(fresh){newGame();afterLoad()}
-  MP.role='host';MP.side='car';MP.code=code;MP.tr=tr;MP.kind=tr.kind;MP.err=null;MP.gs={};S.paused=true;
-  S.mpP={[MP.me]:{n:MP.nick||'Hôte',side:'car',rn:S.mirror?'Rome':mpSideTxt('car'),on:1}};
+  // l'hôte garde sa puissance : ME() (Carthage d'ordinaire ; « Rome » dans le miroir solo)
+  MP.role='host';MP.side=ME();MP.code=code;MP.tr=tr;MP.kind=tr.kind;MP.err=null;MP.gs={};S.paused=true;mpHumRestore();
+  const hn=mpSideTxt(realSide(MP.side));
+  S.mpP={[MP.me]:{n:MP.nick||'Hôte',side:MP.side,rn:hn,on:1}};mpHumSync();
   tr.on((d)=>{if(!d||d.f===MP.me)return;try{mpOnHost(d)}catch(e){console.error('[MP]',e)}});
-  log(`Partie à plusieurs ouverte : code ${code.toUpperCase()}. Vous jouez ${S.mirror?'Rome':mpSideTxt('car')}.`);mpStatus();renderAll();openMP();
+  log(`Partie à plusieurs ouverte : code ${code.toUpperCase()}. Vous jouez ${hn}.`);mpStatus();renderAll();openMP();
 }
 async function mpJoin(code,side){
   mpSetNick();code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length<3){MP.err='Entrez le code donné par l\'hôte.';openMP();return}
   const tr=await mpTransport(code,false);if(!tr){MP.err=MP.err||"Ce navigateur ne permet pas de jouer à plusieurs.";openMP();return}
-  MP.role='guest';MP.rs=side==='rom'?'rom':'car';MP.side=MP.rs;MP.code=code;MP.tr=tr;MP.kind=tr.kind;MP.err=null;MP.ready=false;MP.lastAck=0;MP.lastMsg=performance.now();sel=null;
+  // side : vrai camp voulu ('car', 'rom', une puissance ajoutée) ou '?' (l'hôte envoie la liste, mpPick)
+  MP.role='guest';MP.rs=side==='rom'||side==='car'||side==='?'?side:String(side||'car');MP.side=MP.rs==='?'?'car':MP.rs;MP.code=code;MP.tr=tr;MP.kind=tr.kind;MP.err=null;MP.ready=false;MP.lastAck=0;MP.lastMsg=performance.now();sel=null;
   tr.on((d)=>{if(!d||d.f===MP.me)return;try{mpOnGuest(d)}catch(e){console.error('[MP]',e)}});
-  MP.glog=[];mpSend({t:'hello',s:0,side:MP.side,nick:MP.nick});MP.lastBeat=performance.now();mpStatus();openMP();
+  MP.glog=[];mpSend({t:'hello',s:0,side:MP.rs,nick:MP.nick});MP.lastBeat=performance.now();mpStatus();openMP();
 }
 function mpLeave(){if(MP.tr){mpSend({t:'bye'});const tr=MP.tr;setTimeout(()=>tr.leave(),300)}
   if(MP.role==='guest'){setTimeout(()=>location.reload(),400);return}
-  mpdMerge();MP.role=null;MP.tr=null;MP.gs={};delete S.mpP;log(`Partie à plusieurs terminée : ${S.mirror?'Carthage':'Rome'} est de nouveau commandée par l'IA.`);mpStatus();renderAll();closeModal()}
+  const gS=[...new Set(Object.values(S.mpP||{}).map(p=>p.side))].filter(s=>s&&s!==MP.side);
+  const txt=gS.length===1?`${mpSideTxt(realSide(gS[0]))} est de nouveau commandée par l'IA`:gS.length?`${gS.map(s=>mpSideTxt(realSide(s))).join(', ')} sont de nouveau commandées par l'IA`:`${S.mirror?'Carthage':'Rome'} est de nouveau commandée par l'IA`;
+  mpdMerge();MP.role=null;MP.tr=null;MP.gs={};delete S.mpP;mpHumRestore();log(`Partie à plusieurs terminée : ${txt}.`);mpStatus();renderAll();closeModal()}
+// invité : choisir sa puissance dans la liste de l'hôte (libre, ou déjà tenue : coopération)
+function mpPick(L){if(MP.ready||(!$('modal').hidden&&$('mcard').querySelector('[data-mppick]')))return;
+  modal(`<i data-mppick hidden></i><h2>Choisissez votre puissance</h2><p class="sub">Partie <b>${esc(MP.code.toUpperCase())}</b>. Une puissance libre vous revient ; une puissance déjà tenue se partage (coopération : chacun ses armées).</p>
+    <div class="row" style="flex-wrap:wrap">${L.map(x=>`<button type="button" class="${x.p.length?'':'go'}" data-mpside="${esc(x.s)}">${esc(x.n)}${x.p.length?` <span class="sub">(avec ${x.p.map(esc).join(', ')})</span>`:' <span class="sub">(libre)</span>'}</button>`).join('')}</div>
+    <div class="row" style="justify-content:flex-end"><button class="warn" id="mpX" type="button">Quitter</button></div>`);
+  document.querySelectorAll('[data-mpside]').forEach(b=>b.onclick=()=>{const s=b.dataset.mpside;MP.rs=s;MP.side=s;MP.lastBeat=performance.now();
+    mpSend({t:'hello',s:MP.lastAck,side:s,nick:MP.nick});mpStatus();openMP()});
+  $('mpX').onclick=mpLeave}
 function openMP(){
   const help=!mpInClaude()?`<p class="sub">Pour jouer avec des amis : chacun ouvre cette même version du jeu (même lien ou même fichier), sans compte. L'hôte donne le code de partie, les autres le saisissent ; la connexion se fait directement d'un navigateur à l'autre. Jusqu'à ${MP_MAX} joueurs.</p>`:`<p class="sub">Pour jouer avec des amis en ligne : partagez cette page avec eux depuis le menu Partager, avec l'accès <b>Contributeur</b> au moins (sans cela, ils voient la partie mais ne peuvent pas envoyer d'ordres). Tout le monde ouvre la même page ; l'hôte donne le code de partie. Jusqu'à ${MP_MAX} joueurs. Pour essayer seul : plusieurs onglets du même navigateur.</p>`;
   const err=MP.err?`<p style="color:var(--bad)">${esc(MP.err)}</p>`:'';
   const inp=(id,ph,w,extra)=>`<input id="${id}" placeholder="${ph}" ${extra||''} style="font:inherit;font-size:16px;width:${w}px;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 8px;-webkit-user-select:text;user-select:text">`;
   const plist=()=>`<table class="dip"><tr><th>Joueur</th><th>Camp</th><th></th></tr>${mpPlayers().map(p=>`<tr><td><b>${esc(p.n||'Joueur')}</b>${p.id===MP.me?' (vous)':''}</td><td>${p.rn||mpSideTxt(p.side)}${S.mpD&&p.dm&&S.mpD[p.dm]?' · '+mpdName(p.dm):''}</td><td>${p.on?'<span style="color:var(--good)">en ligne</span>':'<span class="sub">absent</span>'}</td></tr>`).join('')}</table>`;
   if(!MP.role){
-    modal(`<i data-mpw hidden></i><h2>Jouer à plusieurs</h2><p>Une campagne en temps réel jusqu'à ${MP_MAX} joueurs, dans le camp de Carthage ou de Rome. Dans un même camp, chacun commande ses armées ; le trésor, les villes et la diplomatie sont communs. Chacun ne voit que ce que voit son camp. La pause et la vitesse sont communes. Quand une bataille éclate, tout se met en pause et le chef de chaque armée concernée choisit : bataille sur le terrain, résolution automatique ou retraite.</p>${err}
+    modal(`<i data-mpw hidden></i><h2>Jouer à plusieurs</h2><p>Une campagne en temps réel jusqu'à ${MP_MAX} joueurs, dans le camp de Carthage, de Rome ou d'une autre puissance de la partie. Dans un même camp, chacun commande ses armées ; le trésor, les villes et la diplomatie sont communs. Chacun ne voit que ce que voit son camp. La pause et la vitesse sont communes. Quand une bataille éclate, tout se met en pause et le chef de chaque armée concernée choisit : bataille sur le terrain, résolution automatique ou retraite.</p>${err}
       <div class="row"><label class="sub" style="align-self:center">Votre nom</label>${inp('mpN','Votre nom',180,`maxlength="20" value="${esc(MP.nick)}"`)}</div>
-      <h3>Héberger (vous gardez votre camp${S&&S.mirror?' : Rome':' : Carthage'})</h3><div class="row"><button class="go" id="mpH" type="button">Héberger la partie en cours</button><button id="mpHN" type="button">Héberger une nouvelle campagne (scénario, camp)</button></div>
-      <h3>Rejoindre</h3><div class="row">${inp('mpC','Code',100,'maxlength="6"')}<button class="go" id="mpJC" type="button">Rejoindre Carthage (ou Macédoine, Syracuse)</button><button class="go" id="mpJR" type="button">Rejoindre Rome</button></div>
+      <h3>Héberger (vous gardez votre camp : ${S?mpSideTxt(realSide(ME())):'Carthage'})</h3><div class="row"><button class="go" id="mpH" type="button">Héberger la partie en cours</button><button id="mpHN" type="button">Héberger une nouvelle campagne (scénario, camp)</button></div>
+      <h3>Rejoindre</h3><div class="row">${inp('mpC','Code',100,'maxlength="6"')}<button class="go" id="mpJC" type="button">Rejoindre Carthage (ou Macédoine, Syracuse)</button><button class="go" id="mpJR" type="button">Rejoindre Rome</button><button id="mpJP" type="button" title="L'hôte envoie la liste des puissances de sa partie (y compris celles qu'il a ajoutées)">Choisir une autre puissance…</button></div>
       ${help}<div class="row" style="justify-content:flex-end"><button id="mClose" type="button">Fermer</button></div>`);
-    $('mpH').onclick=()=>mpHost(false);$('mpHN').onclick=()=>{mpSetNick();if(typeof openScen==='function'&&typeof startScen==='function'){MP.hostAfter=true;mpSS('bellum.mp.hostAfter','1');openScen();const h=document.querySelector('#mcard h2');if(h)h.textContent='Nouvelle campagne à plusieurs'}else mpHost(true)};$('mpJC').onclick=()=>mpJoin($('mpC').value,'car');$('mpJR').onclick=()=>mpJoin($('mpC').value,'rom');
+    $('mpH').onclick=()=>mpHost(false);$('mpHN').onclick=()=>{mpSetNick();if(typeof openScen==='function'&&typeof startScen==='function'){MP.hostAfter=true;mpSS('bellum.mp.hostAfter','1');openScen();const h=document.querySelector('#mcard h2');if(h)h.textContent='Nouvelle campagne à plusieurs'}else mpHost(true)};$('mpJC').onclick=()=>mpJoin($('mpC').value,'car');$('mpJR').onclick=()=>mpJoin($('mpC').value,'rom');$('mpJP').onclick=()=>mpJoin($('mpC').value,'?');
     for(const id of ['mpC','mpN'])$(id).onkeydown=e=>e.stopPropagation();$('mClose').onclick=closeModal;return}
   const via=MP.kind==='direct'?"Connexion directe entre navigateurs, par internet.":MP.kind==='local'?"Connexion locale : entre onglets de ce navigateur seulement (le salon en ligne n'est disponible que sur la page publiée).":'Connexion par le salon en direct de la page.';
   if(MP.role==='host')modal(`<i data-mpw hidden></i><h2>Partie à plusieurs</h2><p>Code de la partie : <b style="font-size:26px;letter-spacing:.2em;color:var(--gold)">${MP.code.toUpperCase()}</b></p>
-      ${plist()}${err}<p class="sub">${via} ${MPRH()?"Rome est tenue par un joueur : l'IA romaine ne joue pas.":"Personne ne joue Rome : l'IA la commande."} Pour confier une armée à un allié : choisissez-la, puis « Confier à… ».</p>${S.mpD&&mpdOn('car')?'<div class="row"><button type="button" id="mpDom">Commandements</button></div>':''}${help}
+      ${plist()}${err}<p class="sub">${via} ${mpSides().length<=2?(MPRH()?"Rome est tenue par un joueur : l'IA romaine ne joue pas.":"Personne ne joue Rome : l'IA la commande."):(()=>{const A=aiSides().filter(s=>mpSides().includes(s)).map(s=>mpSideTxt(realSide(s)));return `Puissances des joueurs : ${humanSides().map(s=>mpSideTxt(realSide(s))).join(', ')}. ${A.length?`L'IA commande ${A.join(', ')}.`:''}`})()} Pour confier une armée à un allié : choisissez-la, puis « Confier à… ».</p>${S.mpD&&mpdOn('car')?'<div class="row"><button type="button" id="mpDom">Commandements</button></div>':''}${help}
       <div class="row" style="justify-content:flex-end"><button class="warn" id="mpX" type="button">Arrêter la partie à plusieurs</button><button class="go" id="mClose" type="button">Fermer</button></div>`);
   else modal(`<i data-mpw hidden></i><h2>Partie à plusieurs</h2><p>Partie <b>${MP.code.toUpperCase()}</b> · vous jouez <b>${mpSideTxt(MP.rs||MP.side)}</b>. ${MP.ready&&!MP.lost?'<b style="color:var(--good)">Connecté à l\'hôte.</b>':'Connexion à l\'hôte…'}</p>${MP.ready?plist():''}${err}<p class="sub">${via} Votre campagne solo n'est pas touchée : elle revient quand vous quittez.</p>
       <div class="row" style="justify-content:flex-end"><button class="warn" id="mpX" type="button">Quitter</button><button class="go" id="mClose" type="button">Fermer</button></div>`);

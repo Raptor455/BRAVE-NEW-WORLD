@@ -6,7 +6,7 @@
      le chantier ; une fois fini, c'est un passage pour tout le monde, qu'on peut brûler (ou replier, pour un pont de bateaux).
    - Machines de siège (section 11 du fil Mécaniques) payées en matériel pour le joueur, plus les échelles ; dessinées aux murs.
    - Défense des assiégés : contre-mur et contre-mine, avec les réserves de la ville (sg.mat) et le matériel de la garnison. */
-const GEN_HUM=side=>side==='car'||(typeof MPRH==='function'&&MPRH(side));
+const GEN_HUM=side=>isHuman(side)||(typeof MPRH==='function'&&MPRH(side));
 const matCap=a=>a.g?10+a.units.length:a.bag?20+4*a.units.length:4+a.units.length;
 const matOf=a=>Math.floor(a.mat||0);
 const genIng=a=>hasTr(genOf(a),'ing');
@@ -25,7 +25,7 @@ const woodKind=a=>{const r=woodRate(a)/Math.max(1,a.units.length);return r>=.7?'
 const matPrice=a=>a.at!=null&&bl(N[a.at].id,'ars')?15:25;
 const canBuy=a=>a.at!=null&&!a.legs.length&&!a.ship&&!N[a.at].col&&ownerN(a.at)===a.side&&Math.hypot(a.x-N[a.at].x,a.y-N[a.at].y)<3;
 function buyMat(a){if(!canBuy(a))return false;const c=matPrice(a),side=a.side;if((S.gold[side]||0)<c||matOf(a)+1>matCap(a))return false;
-  return engPay(a,()=>{S.gold[side]-=c;a.mat=Math.min(matCap(a),(a.mat||0)+10);if(side==='car')log(`${a.name} achète du matériel à ${N[a.at].n} (−${c} or).`);return true})}
+  return engPay(a,()=>{S.gold[side]-=c;a.mat=Math.min(matCap(a),(a.mat||0)+10);if(side===ME())log(`${a.name} achète du matériel à ${N[a.at].n} (−${c} or).`);return true})}
 // ---- ponts du génie ----
 const GBRK={bat:{n:'Pont de bateaux',d:3,m:15,t:"Des barques liées et recouvertes de planches : vite fait, et on peut le replier pour reprendre une partie du matériel."},
   bois:{n:'Pont de bois',d:6,m:30,t:"Des pieux enfoncés dans le lit et un tablier de poutres : plus long à bâtir, il reste jusqu'à ce qu'on le brûle."}};
@@ -42,14 +42,14 @@ function bridgeSite(a){if(a.legs.length||a.ship||a.inG||a.g)return null;const p=
   if(BR.some(b=>!b.sea&&Math.hypot(b.x-p.x,b.y-p.y)<5)||gbNear(p.x,p.y,5))return null;return p}
 function startBridge(a,k){const p=bridgeSite(a),K=GBRK[k];if(!p||a.gch||matOf(a)<K.m)return false;
   a.mat-=K.m;const d=genDays(a,K.d);a.gch={k,x:p.x,y:p.y,ang:p.ang,riv:p.riv,left:d,tot:d};
-  if(a.side==='car')log(`${a.name} commence un ${K.n.toLowerCase()} sur ${p.riv} (${d} jours, ${K.m} de matériel).`);return true}
+  if(a.side===ME())log(`${a.name} commence un ${K.n.toLowerCase()} sur ${p.riv} (${d} jours, ${K.m} de matériel).`);return true}
 function stopBridge(a){if(!a.gch)return;const K=GBRK[a.gch.k],back=Math.floor(K.m*(1-.5*(1-a.gch.left/a.gch.tot)));a.mat=Math.min(matCap(a),(a.mat||0)+back);
-  if(a.side==='car')log(`${a.name} abandonne le chantier du pont (${back} de matériel récupéré).`);a.gch=null}
+  if(a.side===ME())log(`${a.name} abandonne le chantier du pont (${back} de matériel récupéré).`);a.gch=null}
 const gbName=b=>`le ${GBRK[b.k].n.toLowerCase()} sur ${b.riv}`;
 function gbGrid(){RIVG=null;TGEN++}
 function burnGb(b,a){S.gb=S.gb.filter(x=>x!==b);gbGrid();
-  if(a&&(a.side==='car'||b.side==='car'||visAt(b.x,b.y)>=1))log(a?`${a.side===b.side?a.name+' brûle':(a.side==='car'?a.name:"L'ennemi")+' incendie'} ${gbName(b)}.`:`${gbName(b)} est détruit.`)}
-function foldGb(b,a){S.gb=S.gb.filter(x=>x!==b);gbGrid();a.mat=Math.min(matCap(a),(a.mat||0)+10);if(a.side==='car')log(`${a.name} replie ${gbName(b)} (+10 de matériel).`)}
+  if(a&&(a.side===ME()||b.side===ME()||visAt(b.x,b.y)>=1))log(a?`${a.side===b.side?a.name+' brûle':(a.side===ME()?a.name:"L'ennemi")+' incendie'} ${gbName(b)}.`:`${gbName(b)} est détruit.`)}
+function foldGb(b,a){S.gb=S.gb.filter(x=>x!==b);gbGrid();a.mat=Math.min(matCap(a),(a.mat||0)+10);if(a.side===ME())log(`${a.name} replie ${gbName(b)} (+10 de matériel).`)}
 // les fleuves se traversent sur un pont du génie
 {const _cr=crossRiv;crossRiv=function(ax,ay,bx,by){let c=_cr(ax,ay,bx,by);if(!c||!gbOn())return c;
   let t0=0;for(let it=0;it<6&&c;it++){const t=t0+(1-t0)*c.t,px=ax+(bx-ax)*t,py=ay+(by-ay)*t;if(!gbNear(px,py,.6))return Object.assign({},c,{t});
@@ -67,7 +67,7 @@ const ENG_M={lad:6,rams:12,tow:30,cat:20};
 {const _be=buildEng;buildEng=function(a,i,k){if(!GEN_HUM(a.side))return _be.apply(this,arguments);
   const sg=S.siege[N[i].id],E=ENG[k],c=ENG_M[k];if(!sg||sg.side!==a.side||!E)return false;sg.eng=sg.eng||{};if(sg.eng[k])return false;if(E.min&&N[i].size<E.min)return false;
   if(matOf(a)<c)return false;a.mat-=c;const d=genDays(a,lineDays(a,E.d));sg.eng[k]={t0:Math.floor(S.day),t:Math.floor(S.day)+d};
-  if(a.side==='car')log(`${a.name} fait construire des ${E.n.toLowerCase()} devant ${N[i].n} (${d} jours, ${c} de matériel).`);return true}}
+  if(a.side===ME())log(`${a.name} fait construire des ${E.n.toLowerCase()} devant ${N[i].n} (${d} jours, ${c} de matériel).`);return true}}
 // machine prête (1) ou non (0), pour le dessin du siège (module ARMÉES)
 function genSV(sg,k){return engOk(sg,k)?1:0}
 // ---- défense : contre-mur et contre-mine ----
@@ -78,7 +78,7 @@ const defOk=(sg,k)=>!!(sg&&sg[k]&&S.day>=sg[k].t);
 function buildDef(i,k,a){const sg=S.siege[N[i].id],D=DEF[k];if(!sg||sg[k])return false;if(k==='cmur'&&N[i].size<1)return false;
   if(a&&GEN_HUM(a.side)){const have=cityMat(i)+matOf(a);if(have<D.m)return false;let need=D.m;const c=Math.min(sg.mat,need);sg.mat-=c;need-=c;if(need>0)a.mat-=need}
   const d=a?genDays(a,D.d):D.d;sg[k]={t0:Math.floor(S.day),t:Math.floor(S.day)+d};
-  if(ownerN(i)==='car'||sg.side==='car')log(ownerN(i)==='car'?`${N[i].n} : ${k==='cmur'?'on élève un contre-mur':'on creuse des contre-mines'} (${d} jours).`:`Les assiégés de ${N[i].n} ${k==='cmur'?'élèvent un contre-mur':'creusent des contre-mines'}.`);return true}
+  if(ownerN(i)===ME()||sg.side===ME())log(ownerN(i)===ME()?`${N[i].n} : ${k==='cmur'?'on élève un contre-mur':'on creuse des contre-mines'} (${d} jours).`:`Les assiégés de ${N[i].n} ${k==='cmur'?'élèvent un contre-mur':'creusent des contre-mines'}.`);return true}
 // contre-mur : l'assaut compte des murs plus forts (résolution automatique et bataille)
 {const _od=odds;odds=function(b){const p=_od.apply(this,arguments);try{if(b&&b.assault!=null&&defOk(S.siege[N[b.assault].id],'cmur')){const q=Math.min(.999,Math.max(.001,p)),r=q/(1-q)/(1.2*1.2);return r/(1+r)}}catch(e){}return p}}
 {const _dv=dive;dive=function(payload){try{const b=S.cur;if(b&&b.assault!=null&&payload&&payload.b&&payload.b.walls){const sg=S.siege[N[b.assault].id],W=payload.b.walls;
@@ -91,23 +91,23 @@ function buildDef(i,k,a){const sg=S.siege[N[i].id],D=DEF[k];if(!sg||sg[k])return
   try{if(S&&!S.cur&&!S.over){S.gb=S.gb||[];
     // contre-mine prête : la mine qui arrive à terme a trois chances sur quatre d'être effondrée
     for(const id in S.siege){const sg=S.siege[id],i=NI[id];if(i==null||!sg.mine||S.day<sg.mine.t||!defOk(sg,'cmin'))continue;
-      if(Math.random()<.75){sg.mine=null;if(sg.side==='car'||ownerN(i)==='car')log(`Les contre-mines de ${N[i].n} ont trouvé la galerie des assiégeants : elle est effondrée.`)}}}}catch(e){console.error(e)}
+      if(Math.random()<.75){sg.mine=null;if(sg.side===ME()||ownerN(i)===ME())log(`Les contre-mines de ${N[i].n} ont trouvé la galerie des assiégeants : elle est effondrée.`)}}}}catch(e){console.error(e)}
   const r=_dG.apply(this,arguments);if(!S||S.cur||S.over)return r;
   try{if(!S.gen0){S.gen0=1;for(const a of S.armies)if(!a.dead&&a.mat==null)a.mat=a.bag?20:a.g?4:2}
     for(const a of S.armies){if(a.dead)continue;if(a.mat==null)a.mat=0;
       // coupe du bois
       if(a.wood){if(a.legs.length||a.ship||a.inG){a.wood=false}else{a.mat=Math.min(matCap(a),a.mat+woodRate(a));a.fat=Math.min(100,(a.fat||0)+4);
-        if(a.mat>=matCap(a)){a.wood=false;if(a.side==='car')log(`${a.name} a rempli ses chariots de matériel.`)}}}
+        if(a.mat>=matCap(a)){a.wood=false;if(a.side===ME())log(`${a.name} a rempli ses chariots de matériel.`)}}}
       // arsenal : un peu chaque jour aux armées présentes (≈ 12 par mois)
       if(a.at!=null&&!a.legs.length&&!N[a.at].col&&ownerN(a.at)===a.side&&bl(N[a.at].id,'ars')&&Math.hypot(a.x-N[a.at].x,a.y-N[a.at].y)<3)a.mat=Math.min(matCap(a),a.mat+.4);
       if(a.mat>matCap(a))a.mat=matCap(a);
       // chantier de pont
       const c=a.gch;if(c){if(a.legs.length||a.ship||Math.hypot(a.x-c.x,a.y-c.y)>3.2){stopBridge(a);continue}
         const foe=S.armies.find(o=>!o.dead&&!o.ship&&hostile(o,a)&&Math.hypot(o.x-c.x,o.y-c.y)<8);
-        if(foe){if(!c.halt&&a.side==='car')log(`Le chantier du pont sur ${c.riv} est interrompu : l'ennemi approche.`);c.halt=1;continue}
-        if(c.halt){c.halt=0;if(a.side==='car')log(`Le chantier du pont sur ${c.riv} reprend.`)}
+        if(foe){if(!c.halt&&a.side===ME())log(`Le chantier du pont sur ${c.riv} est interrompu : l'ennemi approche.`);c.halt=1;continue}
+        if(c.halt){c.halt=0;if(a.side===ME())log(`Le chantier du pont sur ${c.riv} reprend.`)}
         if(--c.left<=0){const b={id:'gb'+(S.gbN=(S.gbN||0)+1),k:c.k,x:c.x,y:c.y,ang:c.ang,riv:c.riv,side:a.side,day:Math.floor(S.day)};S.gb.push(b);a.gch=null;gbGrid();
-          if(a.side==='car'||visAt(b.x,b.y)>=1)log(`${a.side==='car'?a.name+' a fini':"L'ennemi a jeté"} ${gbName(b)} : le fleuve se passe ici.`)}}}
+          if(a.side===ME()||visAt(b.x,b.y)>=1)log(`${a.side===ME()?a.name+' a fini':"L'ennemi a jeté"} ${gbName(b)} : le fleuve se passe ici.`)}}}
     // l'ennemi brûle les ponts du génie qu'il atteint quand personne ne les garde
     for(const b of S.gb.slice()){const foe=S.armies.find(o=>!o.dead&&!o.ship&&!GEN_HUM(o.side)&&hostileSides(o.side,b.side)&&Math.hypot(o.x-b.x,o.y-b.y)<2);
       if(foe&&!S.armies.some(o=>!o.dead&&o.side===b.side&&Math.hypot(o.x-b.x,o.y-b.y)<6)&&Math.random()<.3)burnGb(b,foe)}
@@ -133,7 +133,7 @@ function buildDef(i,k,a){const sg=S.siege[N[i].id],D=DEF[k];if(!sg||sg[k])return
   const rv=[...box.children].find(n=>/^Ravitaillement/.test((n.textContent||'').trim()));let anchor=rv;if(rv&&rv.nextElementSibling&&rv.nextElementSibling.classList.contains('row'))anchor=rv.nextElementSibling;
   if(anchor)anchor.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h);
   const on=(id,f)=>{const e=$(id);if(e)e.onclick=()=>{f();renderAll()}};
-  on('gWood',()=>{a.wood=!a.wood;if(a.wood&&a.side==='car')log(`${a.name} s'arrête pour couper du bois.`)});on('gBuy',()=>buyMat(a));
+  on('gWood',()=>{a.wood=!a.wood;if(a.wood&&a.side===ME())log(`${a.name} s'arrête pour couper du bois.`)});on('gBuy',()=>buyMat(a));
   on('gBrX',()=>stopBridge(a));if(gb){on('gBrBurn',()=>burnGb(gb,a));on('gBrFold',()=>foldGb(gb,a))}
   for(const k in GBRK)on('gBr_'+k,()=>startBridge(a,k));
   // machines de siège : en matériel
@@ -160,7 +160,7 @@ function gbDeck(L,W,k,prog){// tablier de -L à -L+2L*prog
     ctx.strokeStyle='rgba(60,40,22,.9)';ctx.lineWidth=W*.16;ctx.beginPath();ctx.moveTo(-L,-W/2);ctx.lineTo(a1,-W/2);ctx.moveTo(-L,W/2);ctx.lineTo(a1,W/2);ctx.stroke()}}
 {const _dB=drawBridges;drawBridges=function(s,z,x0,y0,x1,y1){_dB.apply(this,arguments);try{if(!S)return;
   const items=(S.gb||[]).map(b=>({b,p:1}));for(const a of S.armies)if(!a.dead&&a.gch)items.push({b:Object.assign({side:a.side},a.gch),p:Math.max(.08,1-a.gch.left/a.gch.tot),site:1});
-  for(const {b,p,site} of items){if(b.x<x0-2||b.x>x1+2||b.y<y0-2||b.y>y1+2)continue;if(b.side!=='car'&&visAt(b.x,b.y)<1)continue;
+  for(const {b,p,site} of items){if(b.x<x0-2||b.x>x1+2||b.y<y0-2||b.y>y1+2)continue;if(b.side!==ME()&&visAt(b.x,b.y)<1)continue;
     if(s<1.4){const r=Math.max(3.5*z,.1);ctx.fillStyle=site?'rgba(214,184,120,.9)':'#8d6a43';ctx.strokeStyle='rgba(30,20,10,.9)';ctx.lineWidth=Math.max(1.2*z,.02);ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.ang);ctx.fillRect(-r*1.6,-r*.45,r*3.2,r*.9);ctx.strokeRect(-r*1.6,-r*.45,r*3.2,r*.9);ctx.restore();continue}
     const L=Math.max(.45,15*z),W=Math.max(6*z,.11);ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.ang);gbDeck(L,W,b.k,p);
     if(site){// piles de poutres et grue sur la rive
@@ -202,7 +202,7 @@ function gbDeck(L,W,k,prog){// tablier de -L à -L+2L*prog
 /* ---- GARNISON (9 nov., demande de Baptiste) : clic droit d'une armée sur une de vos villes = elle y entre en garnison ;
    au début de la partie, armées et flottes commencent en garnison dans une ville (ou un port) de leur camp ---- */
 const garCity=(i,side)=>i!=null&&!N[i].col&&ownerN(i)===side;
-function garEnter(a){if(!canGar(a))return false;a.inG=true;a.garGo=null;a.x=N[a.at].x;a.y=N[a.at].y;if(a.side==='car')log(`${a.name} entre en garnison à ${N[a.at].n}.`);return true}
+function garEnter(a){if(!canGar(a))return false;a.inG=true;a.garGo=null;a.x=N[a.at].x;a.y=N[a.at].y;if(a.side===ME())log(`${a.name} entre en garnison à ${N[a.at].n}.`);return true}
 {const _or=order;order=function(a,tx,ty,node,vil){const r=_or.apply(this,arguments);try{if(a&&!a.g&&GEN_HUM(a.side)){a.garGo=r&&node!=null&&!vil&&garCity(node,a.side)?node:null;
   if(a.garGo!=null&&a.at===node&&!a.legs.length)garEnter(a)}}catch(e){console.error(e)}return r}}
 {const _ar=arrive;arrive=function(a){const r=_ar.apply(this,arguments);try{if(a.garGo!=null&&a.at===a.garGo&&!a.legs.length){if(!garEnter(a))a.garGo=null}}catch(e){console.error(e)}return r}}
@@ -262,11 +262,11 @@ function peuDaily(){if(!S||!S.peu)return;const d=Math.floor(S.day);
     const P=peuP(f);if(!P)continue;const T=Math.max(3,Math.min(16,Math.round(P*1.2)+2)),R=peuRegs(f),pu=S.peu[f];
     if(R<T&&d>=(pu.t||0)){const c=peuCap(f);if(c){const k=Math.min(T-R,Math.max(2,Math.round(P*.6)));const h=F.find(a=>a.at===c.i&&!a.legs.length);
       if(h)h.units.push(...peuUnits(f,k));else peuArmy(f,c,k,true);pu.t=d+45;
-      if(e==='car')log(`${FAC[f].n} lèvent ${k} régiments à ${c.n} contre vous !`)}}
+      if(e===ME())log(`${FAC[f].n} lèvent ${k} régiments à ${c.n} contre vous !`)}}
     // secours : la ville assiégée la plus proche que l'armée peut raisonnablement attaquer
     for(const a of peuField(f)){if(a.cool>0||a.mut)continue;const men=armyMen(a);
       const B=peuTowns(f).map(n=>({n,sg:S.siege[n.id]})).filter(x=>x.sg&&x.sg.side!==f).map(x=>{const b=S.armies.find(o=>o.id===x.sg.a&&!o.dead);return {n:x.n,b,dd:Math.hypot(x.n.x-a.x,x.n.y-a.y)}}).filter(x=>x.b&&men>=armyMen(x.b)*.55&&x.dd<700).sort((p,q)=>p.dd-q.dd)[0];
-      if(B){if(a.target!==B.n.i||!a.legs.length&&a.at!==B.n.i){if(a.at!==B.n.i&&order(a,0,0,B.n.i)){a.peuGo=B.n.i;if(e==='car'&&!a._peuLog){a._peuLog=1;log(`${a.name} marche au secours de ${B.n.n}.`)}}}continue}
+      if(B){if(a.target!==B.n.i||!a.legs.length&&a.at!==B.n.i){if(a.at!==B.n.i&&order(a,0,0,B.n.i)){a.peuGo=B.n.i;if(e===ME()&&!a._peuLog){a._peuLog=1;log(`${a.name} marche au secours de ${B.n.n}.`)}}}continue}
       a._peuLog=0;
       if(!a.legs.length&&(a.at==null||ownerN(a.at)!==f)){const c=peuCap(f);if(c)order(a,0,0,c.i)}
       else if(!a.legs.length&&a.at!=null&&ownerN(a.at)===f)a.inG=true}}}
@@ -336,24 +336,24 @@ function cardPiece(x,y,q,u,c){const T=UT[u.t];if(!T)return;const k=T.k==='skirm'
    est arrivé ») : « Piller et brûler » et « Brûler les champs » du panneau de village n'agissent plus sur-le-champ : un petit carré
    part de l'armée (ou du camp de siège), va au village, le brûle à son arrivée (butin et vivres à ce moment-là), puis revient. ---- */
 function pilSend(v,a,mk){if(!v||!a)return;const p=newPar(a,'raid',{state:'out',v:v.id,mk});goStraight(p,v.x,v.y);
-  if(a.side==='car')log(mk==='brn'?`${a.name} envoie un détachement brûler les champs ${deN(v.n)}.`:`${a.name} envoie un détachement piller ${v.n}.`);renderAll()}
+  if(a.side===ME())log(mk==='brn'?`${a.name} envoie un détachement brûler les champs ${deN(v.n)}.`:`${a.name} envoie un détachement piller ${v.n}.`);renderAll()}
 {const _bv=bindVillage;bindVillage=function(v,a){const r=_bv.apply(this,arguments);try{if(!v||!a)return r;
   const busy=S.par.some(p=>p.k==='raid'&&p.v===v.id&&p.state!=='back');
   for(const id of ['vPil','vBrn']){const e=document.getElementById(id);if(!e)continue;
     if(busy){e.disabled=true;e.title='Un détachement est déjà en route vers ce village';continue}
     e.onclick=()=>{if(id==='vBrn'){pilSend(v,a,'brn');return}
-      if(vRel(v,'car')==='neutre'){const o=ownerN(v.t);modal(`<h2>Piller ${esc(v.n)} ?</h2><p>Ce village dépend ${deN(N[v.t].n)}, chez les ${FAC[o].n}, qui sont neutres. Ils s'en souviendront, et leurs voisins aussi.</p><div class="row"><button class="warn" id="mYes" type="button">Piller quand même</button><button class="go" id="mNo" type="button">Annuler</button></div>`);
+      if(vRel(v,a.side)==='neutre'){const o=ownerN(v.t);modal(`<h2>Piller ${esc(v.n)} ?</h2><p>Ce village dépend ${deN(N[v.t].n)}, chez les ${FAC[o].n}, qui sont neutres. Ils s'en souviendront, et leurs voisins aussi.</p><div class="row"><button class="warn" id="mYes" type="button">Piller quand même</button><button class="go" id="mNo" type="button">Annuler</button></div>`);
         $('mYes').onclick=()=>{closeModal();pilSend(v,a,'pil')};$('mNo').onclick=closeModal}else pilSend(v,a,'pil')}}}catch(e){console.error(e)}return r}}
 // à l'arrivée d'un détachement « brûler les champs » : terre brûlée au lieu du pillage
 {const _vp=vPillage;vPillage=function(v,a){const p=S.par&&S.par.find(q=>q.k==='raid'&&q.v===(v&&v.id)&&q.state==='burn'&&q.mk==='brn');
-  if(p){vBurn(v,a.side);p._rl=1;if(a.side==='car')log(`${a.name} a brûlé les champs ${deN(v.n)} : l'ennemi n'y trouvera rien.`);return {got:0,g:0}}
+  if(p){vBurn(v,a.side);p._rl=1;if(a.side===ME())log(`${a.name} a brûlé les champs ${deN(v.n)} : l'ennemi n'y trouvera rien.`);return {got:0,g:0}}
   if(S.par&&S.par.some(q=>q.k==='raid'&&q.v===(v&&v.id)&&q.state==='burn'&&q.mk==='pil'))a._rl=0;return _vp.apply(this,arguments)}}
 {const _lg=log;log=function(t){if(typeof t==='string'&&/pillent et brûlent .*\(0 rations, 0 or\)/.test(t))return;return _lg.apply(this,arguments)}}
 
 /* ---- CORPS EN AVANT (10 nov., Baptiste : « l'option pour envoyer un corps plus en avant et le rappeler a disparu ») ----
    Le détachement existait encore (Registre › Corps et garde › « Détacher en mission »), mais caché. On le remet dans l'onglet Corps
    du panneau, à côté de chaque second, et le détachement reçoit « Rappeler » : il marche vers son armée et la rejoint seul. */
-function cfwdSend(a,k){const d=splitCorps(a,k,'det');if(!d)return;sel={a:d};if(a.side==='car'||isMine(a))log(`${corpsN(k).replace(/^./,m=>m.toUpperCase())} part en avant : donnez-lui sa destination.`);renderAll()}
+function cfwdSend(a,k){const d=splitCorps(a,k,'det');if(!d)return;sel={a:d};if(a.side===ME()||isMine(a))log(`${corpsN(k).replace(/^./,m=>m.toUpperCase())} part en avant : donnez-lui sa destination.`);renderAll()}
 function cfwdRecall(d){const p=d&&d.det&&S.armies.find(x=>x.id===d.det.p&&!x.dead);if(!p)return;
   if(rejoin(d)){d._recall=0;if(sel&&sel.a===d)sel={a:p};log(`${esc(genOf(p)?genOf(p).name:p.name)} : le détachement a rejoint l'armée.`);renderAll();return true}
   d._recall=1;try{order(d,p.x+.6,p.y+.3,null)}catch(e){}return false}
@@ -371,12 +371,12 @@ function cfwdRecall(d){const p=d&&d.det&&S.armies.find(x=>x.id===d.det.p&&!x.dea
    formée de régiments pris aux armées de la ville (garnison comprise). Il peut aussi partir rejoindre une armée éloignée comme second (g.trav). */
 const GR_KMD=40;
 const grCost=x=>40+30*stars(x)+(x.tr.some(k=>TRAITS[k].neg)?-15:0);
-function grCand(i){const n=N[i],k=n.id;S.cand=S.cand||{};const c=S.cand[k];
-  if(!c||S.day-c.d>90)S.cand[k]={d:Math.floor(S.day),L:[0,1].map(()=>{const x=mkGen('car',nextGen('car'));S.guid--;x.id=null;return x})};return S.cand[k].L}
-function grHere(i){return S.armies.filter(a=>!a.dead&&a.side==='car'&&a.at===i&&a.reinf==null&&isMine(a)&&!a.ship)}
-function grFree(i){return S.gens.filter(g=>g.side==='car'&&!g.dead&&g.army==null&&g.sub==null&&!g.trav&&g.at===i)}
-function grHire(i,j){const L=grCand(i),x=L[j];if(!x)return;const c=grCost(x);if(S.gold.car<c)return;
-  const go=()=>{S.gold.car-=c};if(typeof mpdWith==='function'&&N[i].dm)try{mpdWith(N[i].dm,go)}catch(e){go()}else go();
+function grCand(i){const n=N[i],k=n.id,sd=ownerN(i)||ME();S.cand=S.cand||{};const c=S.cand[k];
+  if(!c||S.day-c.d>90||(c.s||'car')!==sd)S.cand[k]={d:Math.floor(S.day),s:sd,L:[0,1].map(()=>{const x=mkGen(sd,nextGen(sd));S.guid--;x.id=null;return x})};return S.cand[k].L}
+function grHere(i){return S.armies.filter(a=>!a.dead&&a.side===ME()&&a.at===i&&a.reinf==null&&isMine(a)&&!a.ship)}
+function grFree(i){return S.gens.filter(g=>g.side===ME()&&!g.dead&&g.army==null&&g.sub==null&&!g.trav&&g.at===i)}
+function grHire(i,j){const L=grCand(i),x=L[j];if(!x)return;const c=grCost(x),me=ME();if((S.gold[me]||0)<c)return;
+  const go=()=>{S.gold[me]-=c};if(typeof mpdWith==='function'&&N[i].dm)try{mpdWith(N[i].dm,go)}catch(e){go()}else go();
   x.id=S.guid++;L.splice(j,1);x.army=null;x.sub=null;x.at=i;S.gens.push(x);log(`${x.name} est engagé à ${N[i].n} (${c} or).`);renderAll()}
 function grNewArmy(g,i){const A=grHere(i).filter(a=>a.units.length);if(!A.length)return;
   let h=`<h2>Nouvelle armée de ${esc(g.name)}</h2><p class="sub">Cochez les régiments qui partent avec lui. Ils quittent leur armée ou la garnison de ${esc(N[i].n)}.</p>`;
@@ -387,16 +387,16 @@ function grNewArmy(g,i){const A=grHere(i).filter(a=>a.units.length);if(!A.length
   $('grOk').onclick=()=>{const pick=[...document.querySelectorAll('#mcard [data-gra]:checked')].map(c=>[+c.dataset.gra,+c.dataset.grk]);if(!pick.length)return;
     const units=[];for(const a of A){const ks=pick.filter(p=>p[0]===a.id).map(p=>p[1]);if(!ks.length)continue;ks.forEach(k=>{const u=a.units[k];if(u){u.cp=0;u.gd=false;units.push(u)}});a.units=a.units.filter((u,k)=>!ks.includes(k));
       if(!a.units.length&&!a.g){a.dead=true}if(typeof fixCorps==='function'&&!a.dead)try{fixCorps(a)}catch(e){}}
-    const n=N[i],b={id:S.uid++,side:'car',name:g.name,x:n.x+1,y:n.y+.4,at:i,legs:[],units:units.slice(0,MAXU),scout:0,cool:0,mor:70,food:0,bag:true};
+    const n=N[i],b={id:S.uid++,side:g.side||ME(),name:g.name,x:n.x+1,y:n.y+.4,at:i,legs:[],units:units.slice(0,MAXU),scout:0,cool:0,mor:70,food:0,bag:true};
     try{b.food=armyFoodMax(b)}catch(e){}if(N[i].dm)b.dm=N[i].dm;S.armies.push(b);giveGen(b,g);syncGens();
     log(`${g.name} prend la tête d'une nouvelle armée à ${n.n} (${b.units.length} régiments).`);closeModal();sel={a:b};renderAll()}}
 function grTravel(g,a){const n=N[g.at],km=Math.hypot(a.x-n.x,a.y-n.y);g.trav={a:a.id,t:Math.max(1,Math.ceil(km/GR_KMD))};log(`${g.name} part rejoindre ${a.name} (${g.trav.t} jour${g.trav.t>1?'s':''}).`);renderAll()}
 {const _dl=daily;daily=function(d){const r=_dl.apply(this,arguments);try{for(const g of S.gens||[]){if(!g.trav||g.dead)continue;if(--g.trav.t>0)continue;
     const a=S.armies.find(x=>x.id===g.trav.a&&!x.dead);g.trav=null;
-    if(a&&(a.sub||[]).length<MAXSUB&&addSub(a,g)){try{autoCorps(a,'eq')}catch(e){}if(g.side==='car')log(`${g.name} rejoint ${a.name} comme second.`)}
-    else if(g.side==='car')log(`${g.name} n'a pas pu rejoindre son armée et attend à ${N[g.at].n}.`)}}catch(e){console.error(e)}return r}}
-{const _tb=townBlock;townBlock=function(i,main){let h=_tb.apply(this,arguments);try{const n=N[i];if(!S.gens||n.col||ownerN(i)!=='car')return h;
-  const here=grHere(i),free=grFree(i),far=S.armies.filter(a=>!a.dead&&a.side==='car'&&a.reinf==null&&!a.g&&isMine(a)&&a.at!==i&&(a.sub||[]).length<MAXSUB);
+    if(a&&(a.sub||[]).length<MAXSUB&&addSub(a,g)){try{autoCorps(a,'eq')}catch(e){}if(g.side===ME())log(`${g.name} rejoint ${a.name} comme second.`)}
+    else if(g.side===ME())log(`${g.name} n'a pas pu rejoindre son armée et attend à ${N[g.at].n}.`)}}catch(e){console.error(e)}return r}}
+{const _tb=townBlock;townBlock=function(i,main){let h=_tb.apply(this,arguments);try{const n=N[i];if(!S.gens||n.col||ownerN(i)!==ME())return h;
+  const here=grHere(i),free=grFree(i),far=S.armies.filter(a=>!a.dead&&a.side===ME()&&a.reinf==null&&!a.g&&isMine(a)&&a.at!==i&&(a.sub||[]).length<MAXSUB);
   h=h.replace(`<p class="sub">Pour leur confier une armée : amenez-la ici, puis « Organiser l'armée… ».</p>`,'');
   for(const g of free){h+=`<div class="row" style="margin:2px 0 8px;flex-wrap:wrap;gap:4px"><span class="sub" style="width:100%">${esc(g.name)} :</span>`;
     for(const a of here.filter(a=>!a.g)){if((a.sub||[]).length<MAXSUB)h+=`<button type="button" data-grs="${g.id}:${a.id}" title="Il devient sous-général et prend un corps de l'armée">Second de ${esc(a.name)}</button>`;
@@ -404,8 +404,8 @@ function grTravel(g,a){const n=N[g.at],km=Math.hypot(a.x-n.x,a.y-n.y);g.trav={a:
     if(here.some(a=>a.units.length))h+=`<button type="button" class="go" data-grn="${g.id}" title="Choisir des régiments présents en ville pour former une nouvelle armée">Nouvelle armée…</button>`;
     if(far.length)h+=`<select data-grt="${g.id}" style="font:inherit;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:4px;padding:3px"><option value="">Rejoindre une armée éloignée…</option>${far.map(a=>`<option value="${a.id}">${esc(a.name)} (${Math.round(Math.hypot(a.x-n.x,a.y-n.y))} km)</option>`).join('')}</select>`;
     h+=`</div>`}
-  const tr=S.gens.filter(g=>g.side==='car'&&!g.dead&&g.trav&&g.at===i);if(tr.length)h+=`<p class="sub">En route : ${tr.map(g=>`${esc(g.name)} → ${esc((S.armies.find(a=>a.id===g.trav.a)||{name:'?'}).name)} (${g.trav.t} j)`).join(', ')}</p>`;
-  if(n.size>=1){const L=grCand(i);h+=`<h3>Recruter un général</h3>`+(L.length?L.map((x,j)=>`<div class="rec"><span>${genHtml(x,false)}</span><button type="button" data-grh="${i}:${j}" ${S.gold.car<grCost(x)?'disabled':''}>Engager ${grCost(x)}</button></div>`).join(''):`<p class="sub">Plus de candidat ici pour le moment.</p>`)}
+  const tr=S.gens.filter(g=>g.side===ME()&&!g.dead&&g.trav&&g.at===i);if(tr.length)h+=`<p class="sub">En route : ${tr.map(g=>`${esc(g.name)} → ${esc((S.armies.find(a=>a.id===g.trav.a)||{name:'?'}).name)} (${g.trav.t} j)`).join(', ')}</p>`;
+  if(n.size>=1){const L=grCand(i);h+=`<h3>Recruter un général</h3>`+(L.length?L.map((x,j)=>`<div class="rec"><span>${genHtml(x,false)}</span><button type="button" data-grh="${i}:${j}" ${(S.gold[ME()]||0)<grCost(x)?'disabled':''}>Engager ${grCost(x)}</button></div>`).join(''):`<p class="sub">Plus de candidat ici pour le moment.</p>`)}
 }catch(e){console.error('[généraux]',e)}return h}}
 {const _bt=bindTown;bindTown=function(){const r=_bt.apply(this,arguments);try{const G=id=>S.gens.find(g=>g.id===+id),A=id=>S.armies.find(a=>a.id===+id);
   document.querySelectorAll('[data-grh]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.grh.split(':').map(Number);grHire(i,j)});
@@ -570,7 +570,7 @@ function bivFormation(a,s){
    carré de la taille d'un régiment (12 px au moins), liseré doré, fanion, poussière, et un pointillé qui les relie à leur armée et à leur village. */
 {const _dfF=drawFleets;drawFleets=function(s,z,inV){const r=_dfF.apply(this,arguments);
   try{if(S&&S.par&&S.par.length){const dark='rgba(26,18,10,.95)';
-    for(const p of S.par){if(p.k!=='raid')continue;const a=parArmy(p);if(!a)continue;if(!(p.side==='car'||isMine(a)||visAt(p.x,p.y)===2))continue;if(!inV(p.x,p.y,40))continue;
+    for(const p of S.par){if(p.k!=='raid')continue;const a=parArmy(p);if(!a)continue;if(!(p.side===ME()||isMine(a)||visAt(p.x,p.y)===2))continue;if(!inV(p.x,p.y,40))continue;
       const c=FAC[p.side].c,col=`rgb(${c[0]},${c[1]},${c[2]})`,X=view.ox+p.x*s,Y=view.oy+p.y*s,q=Math.max(12,UNIT_KM*s*.85),AX=view.ox+a.x*s,AY=view.oy+a.y*s;
       ctx.save();
       // fil d'Ariane : de l'armée au détachement, puis jusqu'au village visé

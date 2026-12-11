@@ -23,12 +23,12 @@ daily=function(d){
     if(a.legs.length){const t=a.legs[0].type;f+=(a.pace==='force'?9:a.pace==='prud'?1.5:4)+(t==='col'?4:t==='hors'||t==='chemin'?1.5:0)+(se==='Hiver'&&ownerAt(a.x,a.y)!==a.side?1.5:0)}
     else f-=a.camp&&a.camp.ok?15:a.inG||(a.at!=null&&ownerN(a.at)===a.side)?20:a.camp?6:8;
     a.fat=Math.max(0,Math.min(100,f));
-    if(a.side==='car'&&!a.g&&f0<85&&a.fat>=85)log(`${a.name} est épuisée : faites une halte, idéalement dans un camp.`);
+    if(a.side===ME()&&!a.g&&f0<85&&a.fat>=85)log(`${a.name} est épuisée : faites une halte, idéalement dans un camp.`);
   }
 };
 // l'IA romaine adopte le camp chaque soir quand ses armées sont fatiguées, et campe à l'arrêt hors de ses terres
 const _daily4=daily;
 daily=function(d){_daily4(d);if(S.cur||S.over)return;
-  for(const a of S.armies){if(a.side!=='rom'||a.g||a.dead||a.ship)continue;a.pace=undefined;
-    if(!a.legs.length&&!a.camp&&!a.inG&&ownerAt(a.x,a.y)!=='rom'&&(a.at==null||!S.siege[N[a.at].id]))a.camp={t:S.day+1,ok:false,x:a.x,y:a.y}}};
+  const AI=aiSides();for(const a of S.armies){if(!AI.includes(a.side)||a.g||a.dead||a.ship)continue;a.pace=undefined;
+    if(!a.legs.length&&!a.camp&&!a.inG&&ownerAt(a.x,a.y)!==a.side&&(a.at==null||!S.siege[N[a.at].id]))a.camp={t:S.day+1,ok:false,x:a.x,y:a.y}}};
 

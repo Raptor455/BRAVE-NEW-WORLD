@@ -32,7 +32,7 @@ function drawFieldPreview(cvs,b){const c2=cvs.getContext('2d'),W=cvs.width,H=cvs
     if(t==='foret'){c2.fillStyle='rgba(20,40,18,.6)';c2.beginPath();c2.arc(x,y,3+hash(k,3)*3,0,7);c2.fill()}else if(t==='montagne'){c2.strokeStyle='rgba(50,40,30,.5)';c2.beginPath();c2.moveTo(x-5,y+3);c2.lineTo(x,y-4);c2.lineTo(x+5,y+3);c2.stroke()}}
   // villes proches
   for(const n of N){if(n.col)continue;const X=(n.x-b.x)/(2*R)*W+W/2,Y=(n.y-b.y)/(2*R*H/W)*H+H/2;if(X<0||X>W||Y<0||Y>H)continue;c2.fillStyle='#e9dcc0';c2.fillRect(X-4,Y-4,8,8);c2.fillStyle='#1a120a';c2.font='10px Georgia,serif';c2.fillText(n.n,X+6,Y+3)}
-  const mine=b.attMine!=null?b.attMine:(sideOfIds(b.att)==='car');const pIds=mine?b.att:b.def,eIds=mine?b.def:b.att;
+  const mine=b.attMine!=null?b.attMine:(sideOfIds(b.att)===ME());const pIds=mine?b.att:b.def,eIds=mine?b.def:b.att;
   const block=(x,y,w,h,col,k)=>{c2.fillStyle=col;c2.fillRect(x-w/2,y-h/2,w,h);c2.strokeStyle='rgba(20,12,6,.8)';c2.lineWidth=1;c2.strokeRect(x-w/2,y-h/2,w,h);
     if(k==='cav'){c2.beginPath();c2.moveTo(x-w/2,y+h/2);c2.lineTo(x+w/2,y-h/2);c2.stroke()}else if(k==='inf'){c2.beginPath();c2.moveTo(x-w/2,y-h/2);c2.lineTo(x+w/2,y+h/2);c2.moveTo(x+w/2,y-h/2);c2.lineTo(x-w/2,y+h/2);c2.stroke()}};
   const army=(ids,f,cy,dir,col)=>{const c=compOf(ids),n=Math.min(20,Math.max(4,ids.reduce((t,id)=>{const a=S.armies.find(x=>x.id===id);return t+(a?a.units.length:0)},0))),nc=Math.max(c.cav>0?2:0,Math.round(n*c.cav)),ns=Math.round(n*c.sk),ni=Math.max(1,n-nc-ns);
@@ -47,13 +47,14 @@ function drawFieldPreview(cvs,b){const c2=cvs.getContext('2d'),W=cvs.width,H=cvs
     // cavalerie
     const half=Math.ceil(nc/2),wing=W*.5/2+bw*Math.max(ni,4)*.35;
     for(let k=0;k<nc;k++){const side=k<half?-1:1,j=k<half?k:k-half,adv=f==='ailes'?bh*2.2:f==='cannes'?bh*1.4:0;block(cx+side*(Math.min(W/2-14,ni*bw*.55+14+j*bw*.9)),cy-dir*adv,bw*.85,bh*.9,col,'cav')}};
-  army(pIds,fmOf(b,mine?'att':'def'),H*.74,1,'#8a63c9');army(eIds,fmOf(b,mine?'def':'att'),H*.24,-1,'#c9544a');
+  const me=ME(),eS=sideOfIds(eIds),pCol=me==='car'?'#8a63c9':rgb(FAC[me].c,1),eCol=me==='car'||!FAC[eS]?'#c9544a':rgb(FAC[eS].c,1);
+  army(pIds,fmOf(b,mine?'att':'def'),H*.74,1,pCol);army(eIds,fmOf(b,mine?'def':'att'),H*.24,-1,eCol);
   c2.fillStyle='rgba(20,12,6,.65)';c2.fillRect(0,H-16,W,16);c2.fillStyle='#f3e6c8';c2.font='11px Georgia,serif';c2.fillText(`${TERR[terrainAt(b.x,b.y)].n} · 24 km de côté`,6,H-4)}
 const oddsWord=m=>m>.75?'très favorables':m>.55?'favorables':m>.45?'incertaines':m>.25?'défavorables':'très mauvaises';
 function deployUI(){const b=S.cur;if(!b)return;const card=$('mcard'),od=card&&card.querySelector('p.odds');if(!od||card.querySelector('#depl'))return;
-  const att=S.armies.find(x=>x.id===b.att[0]),attMine=att&&att.side==='car',role=attMine?'att':'def',side='car';
-  if(!S.armies.some(x=>x.side==='car'&&(b.att.includes(x.id)||b.def.includes(x.id))))return;
-  fmOf(b,'att');fmOf(b,'def');const sug=aiFm(attMine?b.att:b.def,attMine?b.def:b.att,'car'),eF=b.fm[sideOfIds(attMine?b.def:b.att)];
+  const att=S.armies.find(x=>x.id===b.att[0]),attMine=att&&att.side===ME(),role=attMine?'att':'def',side=ME();
+  if(!S.armies.some(x=>x.side===side&&(b.att.includes(x.id)||b.def.includes(x.id))))return;
+  fmOf(b,'att');fmOf(b,'def');const sug=aiFm(attMine?b.att:b.def,attMine?b.def:b.att,side),eF=b.fm[sideOfIds(attMine?b.def:b.att)];
   // Plus de choix de formation ici : le joueur range ses troupes lui-même dans la phase de déploiement de la bataille.
   // Sa formation « de calcul » (résolution automatique) reste celle que ses troupes conseillent (fmOf → aiFm).
   od.insertAdjacentHTML('beforebegin',`<div id="depl" style="margin:8px 0"><h3 style="margin:4px 0">Le terrain</h3>

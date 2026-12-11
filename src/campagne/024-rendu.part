@@ -13,6 +13,8 @@ function stepZoom(dt){if(!ZT)return;const k=1-Math.exp(-dt*16),ls=Math.log(view.
 function zoomAt(mx,my,f){const [wx,wy]=toWorld(mx,my);view.s*=f;clampView();view.ox=mx-wx*view.s;view.oy=my-wy*view.s;clampView()}
 function centerOn(x,y,s){ZT=null;/*CMD*/if(s)view.s=s;const w=cv.clientWidth,h=cv.clientHeight;view.ox=w/2-x*view.s;view.oy=h/2-y*view.s;clampView()}
 function rgb(c,a){return `rgba(${c[0]},${c[1]},${c[2]},${a})`}
+// teinte claire d'une puissance (textes, barres de siège) : violet de Carthage, rouge de Rome, sinon tirée de sa couleur
+function sideHue(s){if(s==='car')return '#b48ae6';if(s==='rom'||!FAC[s]||FAC[s].a)return '#e2665a';const c=FAC[s].c;return `rgb(${c.map(v=>Math.min(255,Math.round(v*1.2+40))).join(',')})`}
 function buildOwnerPaths(){
   ownerPaths={};
   N.forEach(n=>{if(n.col||!CELL[n.i])return;const o=ownerN(n.i)||'_';(ownerPaths[o]=ownerPaths[o]||new Path2D()).addPath(CELL[n.i].path)});
@@ -150,15 +152,16 @@ function drawDynamic(w,h,s,z,inV){
   // itinéraires
   const line=(pts,color,wd,dash)=>{ctx.setLineDash(dash?dash.map(v=>v*z):[]);ctx.strokeStyle=color;ctx.lineWidth=wd*z;ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([])};
   const routePts=(a,legs)=>{const st=dispPos(a),out=[st];let px=a.x,py=a.y;for(const L of legs){out.push(...legDrawPts(px,py,L));px=L.x;py=L.y}return out};
-  for(const a of S.armies){if(a.side!=='car'||!a.legs.length||a.ship)continue;line(routePts(a,a.legs),'rgba(52,26,82,.8)',sel&&sel.a===a?3.2:2,[7,4])}
+  const me=ME(),meRoute=me==='car'?'rgba(52,26,82,.8)':rgb(FAC[me].c.map(v=>v*.42),.8);
+  for(const a of S.armies){if(a.side!==me||!a.legs.length||a.ship)continue;line(routePts(a,a.legs),meRoute,sel&&sel.a===a?3.2:2,[7,4])}
   if(preview&&preview.a)line(routePts(preview.a,preview.legs),'rgba(255,240,190,.95)',2.8,[8,5]);
   // armées
-  for(const a of S.armies){const dp=dispPos(a);updTrail(a,dp);const v=a.inG&&a.side!=='car'?0:visOfArmy(a);a._p=null;a._sq=null;if(!v||a.ship)continue;if(!inV(dp[0],dp[1],60))continue;a._p=dp;}
+  for(const a of S.armies){const dp=dispPos(a);updTrail(a,dp);const v=a.inG&&a.side!==me?0:visOfArmy(a);a._p=null;a._sq=null;if(!v||a.ship)continue;if(!inV(dp[0],dp[1],60))continue;a._p=dp;}
   const pos={};
   for(const a of S.armies){if(!a._p)continue;const k=Math.round(a._p[0]/(18*z))+','+Math.round(a._p[1]/(18*z));const n=pos[k]=(pos[k]||0)+1;if(n>1)a._p=[a._p[0]+(n-1)*22*z,a._p[1]]}
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  for(const id in S.intel){const it=S.intel[id],a=S.armies.find(x=>x.id==id);if(!a||S.day-it.d>60){delete S.intel[id];continue}if(visOfArmy(a)>0)continue;if(visAt(it.x,it.y)===2&&S.day-it.d>=1){delete S.intel[id];continue}if(!inV(it.x,it.y,30))continue;
-    const X=view.ox+it.x*s,Y=view.oy+it.y*s-18,k=Math.floor(S.day)-it.d;ctx.globalAlpha=.45;token(X,Y,a.side,'?',false);ctx.globalAlpha=.85;ctx.font='600 10px Georgia,serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,16,12,.8)';const L=k<1?'vue à l\'instant':'vue il y a '+k+' j';ctx.strokeText(L,X,Y+22);ctx.fillStyle='rgba(240,230,205,1)';ctx.fillText(L,X,Y+22);ctx.globalAlpha=1}
+  {const I=intelOf(me);for(const id in I){const it=I[id],a=S.armies.find(x=>x.id==id);if(!a||S.day-it.d>60){delete I[id];continue}if(visOfArmy(a)>0)continue;if(visAt(it.x,it.y)===2&&S.day-it.d>=1){delete I[id];continue}if(!inV(it.x,it.y,30))continue;
+    const X=view.ox+it.x*s,Y=view.oy+it.y*s-18,k=Math.floor(S.day)-it.d;ctx.globalAlpha=.45;token(X,Y,a.side,'?',false);ctx.globalAlpha=.85;ctx.font='600 10px Georgia,serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,16,12,.8)';const L=k<1?'vue à l\'instant':'vue il y a '+k+' j';ctx.strokeText(L,X,Y+22);ctx.fillStyle='rgba(240,230,205,1)';ctx.fillText(L,X,Y+22);ctx.globalAlpha=1}}
   const CARD_S=UNIT_MIN_PX/UNIT_KM;
   for(const a of S.armies){if(!a._p||(a.g&&!a.legs.length)||a.inG)continue;if(visOfArmy(a)===2&&s>=CARD_S)formation(a,s)}/*CAPT-VIS*/
   // vue dézoomée : cartouche du général (médaillon, nom, grille d'unités), les plus au sud devant
@@ -171,7 +174,7 @@ function drawDynamic(w,h,s,z,inV){
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;f.drawImage(vsMask(v),X-R,Y-R,2*R,2*R)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
   // noms des peuples, vue lointaine
-  if(s<.75){ctx.textAlign='center';ctx.textBaseline='middle';const fb=[];for(const L of FACLAB.slice().sort((a,b)=>(['car','rom'].includes(b.o)-['car','rom'].includes(a.o))||b.n-a.n)){if(L.n<2&&!['car','rom'].includes(L.o))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;const fs=L.o==='car'||L.o==='rom'?17:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
+  if(s<.75){ctx.textAlign='center';ctx.textBaseline='middle';const fb=[],SL=sidesList();for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){if(L.n<2&&!SL.includes(L.o))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;const fs=SL.includes(L.o)?17:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
     const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width,bx=[X-tw/2-10,Y-fs/2-6,X+tw/2+10,Y+fs/2+6];if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);ctx.lineWidth=3;ctx.strokeStyle='rgba(240,230,205,.6)';ctx.strokeText(t,X,Y);ctx.fillStyle=rgb(FAC[L.o].c.map(v=>v*.55),.9);ctx.fillText(t,X,Y)}}
 }
 // point d'une courbe de route au paramètre t (0 = départ "from")

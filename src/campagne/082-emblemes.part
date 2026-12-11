@@ -219,7 +219,7 @@ const nvTownKind=t=>/abri des murs|Patrouille/i.test(t)?'vil':/Recrut|Recrues/i.
 function townTabs(){const el=$('side');if(!el||nvTownBusy)return;
   const on=!!(typeof sel!=='undefined'&&sel&&sel.n!=null&&!sel.a&&!sel.f);
   if(!on){el.classList.remove('nvTown');return}
-  let i=sel.n;try{if(ownerN(i)!=='car'||N[i].col){el.classList.remove('nvTown');return}}catch(e){return}
+  let i=sel.n;try{if(ownerN(i)!==ME()||N[i].col){el.classList.remove('nvTown');return}}catch(e){return}
   nvTownBusy=true;try{
     let bar=el.querySelector(':scope > .nvTT'),body=el.querySelector(':scope > .nvTB');
     const loose=[...el.childNodes].filter(c=>c!==bar&&c!==body&&!(c.nodeType===1&&(c.classList.contains('ui-x')||c.classList.contains('ui-head')||c.classList.contains('nvKeep'))));
@@ -243,24 +243,24 @@ let nvTodoOpen=true,nvTodoSig='',nvDipCache={t:0,L:[]};
 try{nvTodoOpen=localStorage.getItem('bellum.nvTodo')!=='0'}catch(e){}
 const nvSelArmy=a=>{sel={a};centerOn(a.x,a.y,Math.max(view.s,1.2));renderAll()};
 const nvSelTown=i=>{sel={n:i};centerOn(N[i].x,N[i].y,Math.max(view.s,1.2));renderAll()};
-function nvTodoList(){const L=[],add=(lv,ic,t,s,go,ok)=>L.push({lv,ic,t,s,go,ok});if(!S||S.over)return L;
+function nvTodoList(){const L=[],add=(lv,ic,t,s,go,ok)=>L.push({lv,ic,t,s,go,ok});if(!S||S.over)return L;const me=ME();
   const mine=S.armies.filter(a=>{try{return isMine(a)&&!a.dead}catch(e){return false}});
   const sieger={};for(const id in (S.siege||{})){const sg=S.siege[id];if(sg&&sg.a!=null)sieger[sg.a]=id}
   try{for(const id in (S.siege||{})){const sg=S.siege[id],i=NI[id];if(i==null)continue;
-    if(sg.side!=='car'&&ownerN(i)==='car')add(0,'!',`${N[i].n} est assiégée`,`${Math.floor(sg.d)} jours sur ${sg.need} avant la chute`,()=>nvSelTown(i));
-    else if(sg.side==='car'){const a=mine.find(x=>x.id===sg.a);if(a)add(3,'⚔',`Siège ${deN(N[i].n)}`,`${esc(a.name)} · ${Math.floor(sg.d)} jours sur ${sg.need}`,()=>nvSelArmy(a))}}}catch(e){}
+    if(sg.side!==me&&ownerN(i)===me)add(0,'!',`${N[i].n} est assiégée`,`${Math.floor(sg.d)} jours sur ${sg.need} avant la chute`,()=>nvSelTown(i));
+    else if(sg.side===me){const a=mine.find(x=>x.id===sg.a);if(a)add(3,'⚔',`Siège ${deN(N[i].n)}`,`${esc(a.name)} · ${Math.floor(sg.d)} jours sur ${sg.need}`,()=>nvSelArmy(a))}}}catch(e){}
   try{for(const a of mine){if(a.g||a.inG)continue;const fd=foodDays(a);if(fd<=5)add(1,'!',`${a.name} : ${fd} jour${fd>1?'s':''} de vivres`,'Rejoignez une ville amie, un dépôt ou un village',()=>nvSelArmy(a))}}catch(e){}
   try{for(const a of mine){if(a.legs.length)delete a.nvOk;if(a.g||a.inG||a.ship||a.legs.length||sieger[a.id]||a.nvOk)continue;
     add(2,'➤',`${a.name} attend vos ordres`,where(a),()=>nvSelArmy(a),()=>{a.nvOk=1})}}catch(e){}
-  try{for(const id in (S.ord||{})){const i=NI[id];if(i==null||ownerN(i)!=='car')continue;const o=S.ord[id];if(o!=null&&o<25)add(1,'!',`Ordre public bas à ${N[i].n}`,`${Math.round(o)} sur 100 : la ville peut se révolter`,()=>{nvSelTown(i);nvTownTab='bat'})}}catch(e){}
-  try{const {inc,up}=income('car'),net=inc-up,g=Math.round(S.gold.car);
+  try{for(const id in (S.ord||{})){const i=NI[id];if(i==null||ownerN(i)!==me)continue;const o=S.ord[id];if(o!=null&&o<25)add(1,'!',`Ordre public bas à ${N[i].n}`,`${Math.round(o)} sur 100 : la ville peut se révolter`,()=>{nvSelTown(i);nvTownTab='bat'})}}catch(e){}
+  try{const {inc,up}=income(me),net=inc-up,g=Math.round(S.gold[me]||0);
     if(net<0)add(1,'!',`Vous perdez ${-net} or par mois`,'Voir les revenus et les dépenses',()=>nvGo('bEco'));
     else if(g>=250)add(4,'●',`${g} or à dépenser`,'Recruter, construire ou acheter des appuis',()=>nvGo('bEco'))}catch(e){}
-  try{for(const g of (S.gens||[])){if(g.side!=='car'||g.dead||g.loy==null||g.loy>=25)continue;add(1,'!',`La loyauté de ${g.name} chancelle`,`${Math.round(g.loy)} sur 100`,()=>nvGo('bGen'))}}catch(e){}
-  try{if(S.pol&&S.pol.bar!=null&&S.pol.bar<25&&!S.peo&&!S.mirror)add(1,'!','Le Sénat se détourne de vous',`Appui ${Math.round(S.pol.bar)} sur 100`,()=>nvGo('bPol'))}catch(e){}
+  try{for(const g of (S.gens||[])){if(g.side!==me||g.dead||g.loy==null||g.loy>=25)continue;add(1,'!',`La loyauté de ${g.name} chancelle`,`${Math.round(g.loy)} sur 100`,()=>nvGo('bGen'))}}catch(e){}
+  try{if(me==='car'&&S.pol&&S.pol.bar!=null&&S.pol.bar<25&&!S.peo&&!S.mirror)add(1,'!','Le Sénat se détourne de vous',`Appui ${Math.round(S.pol.bar)} sur 100`,()=>nvGo('bPol'))}catch(e){}
   try{const now=Date.now();if(now-nvDipCache.t>4000){nvDipCache={t:now,L:[]};
       if(S.dv&&typeof dvDisp==='function'){for(const r of (S.dv.req||[])){if(!r.st&&S.fac[r.f])nvDipCache.L.push([2,'✉',`Une demande ${dvDes(r.f)}`,'Ils attendent votre réponse',r.f])}
-        for(const f in S.fac){const F=S.fac[f];if(!F||F.st!=='neutre'||!contact('car',f))continue;if(dvDisp(f).v>=25)nvDipCache.L.push([3,'✉',`${dvC(dvLes(f))} sont prêts à traiter`,'Le moment de conclure une alliance',f])}}}
+        for(const f in S.fac){const F=S.fac[f];if(!F||F.st!=='neutre'||!contact(me,f))continue;if(dvDisp(f).v>=25)nvDipCache.L.push([3,'✉',`${dvC(dvLes(f))} sont prêts à traiter`,'Le moment de conclure une alliance',f])}}}
     for(const x of nvDipCache.L)add(x[0],x[1],x[2],x[3],()=>dipOpenFac(x[4]))}catch(e){}
   return L.sort((a,b)=>a.lv-b.lv)}
 function nvTodo(){try{if(!S||!document.querySelector('.ui-menu'))return;
@@ -353,13 +353,13 @@ function bdIco(k,on,sz){const u=++bdIcoN;const c=(()=>{try{const p=START_PEO.fin
     <g transform="translate(24 24) scale(.8) translate(-24 -25)"><g transform="translate(0 1.600)" fill="rgba(8,5,2,.55)" stroke="none" style="--x:0">${(BD_ICO[k]||BD_ICO._).replace(/class="s"/g,'fill="none" stroke="rgba(8,5,2,.55)" stroke-linecap="round"').replace(/class="hf?"/g,'fill="none" stroke="none"')}</g>
     <g fill="url(#bdE${u})" stroke="none">${d}</g></g></svg>`}
 const bdPips=(l,max)=>`<span class="bdP" aria-label="niveau ${l} sur ${max}">${'<i class="on"></i>'.repeat(l)}${'<i></i>'.repeat(max-l)}</span>`;
-if(typeof ecoBlock==='function'){const _ebE=ecoBlock;ecoBlock=function(i){try{ecoInit();const n=N[i],id=n.id;if(ownerN(i)!=='car'||n.col)return '';
+if(typeof ecoBlock==='function'){const _ebE=ecoBlock;ecoBlock=function(i){try{ecoInit();const n=N[i],id=n.id;if(ownerN(i)!==ME()||n.col)return '';
   const o=Math.round(S.ord[id]==null?ordTarget(n):S.ord[id]),P=ordParts(n),tg=Math.round(ordTarget(n));
   const parts=P.filter(p=>p[0]!=='base').map(p=>`<span class="${p[1]>0?'pos':'neg'}">${esc(p[0])} ${p[1]>0?'+':'−'}${Math.abs(p[1])}</span>`).join('');
   let h=`<h3>Gouvernement de la ville</h3><div class="bdO"><div class="bdOh"><b>Ordre public</b><span>${o}<small> sur 100${tg!==o?` · tend vers ${tg}`:''}</small></span></div>
     <div class="bdOg"><i style="width:${o}%;background:${o<30?'var(--bad)':o<50?'var(--gold)':'var(--good)'}"></i>${tg!==o?`<u style="left:${Math.max(0,Math.min(100,tg))}%"></u>`:''}</div>
     ${parts?`<div class="bdOp">${parts}</div>`:''}<p class="sub">Revenu <b>${townIncome(n)}</b> or par mois${o<30?' · sous 12, la ville peut se révolter':''}</p></div>`;
-  const q=S.bq[id],ks=Object.keys(BLD).filter(k=>!BLD[k].need||BLD[k].need(n)),gold=S.gold.car;
+  const q=S.bq[id],ks=Object.keys(BLD).filter(k=>!BLD[k].need||BLD[k].need(n)),gold=S.gold[ME()]||0;
   if(q&&BLD[q.k]){const B=BLD[q.k],l=bl(id,q.k),tot=(B.days&&B.days[l])||q.d,pr=Math.max(0,Math.min(1,1-q.d/tot));
     h+=`<div class="bdW">${bdIco(q.k,true,40)}<div><b>En chantier : ${esc(B.n)}${B.max>1?' (niveau '+(l+1)+')':''}</b><div class="bdOg"><i style="width:${Math.round(pr*100)}%;background:var(--gold)"></i></div><small>encore ${Math.ceil(q.d)} jour${Math.ceil(q.d)>1?'s':''}</small></div></div>`}
   const card=k=>{const B=BLD[k],l=bl(id,k),full=l>=B.max,busy=q&&q.k===k,c=full?0:B.cost[l],poor=!full&&gold<c;
@@ -417,13 +417,13 @@ const NF_ROLE={quin:['Vaisseaux de ligne : combat et blocus','Éperonnent, abord
   trans:['Portent les armées, un régiment par navire','Un régiment par navire. Sans défense s\'ils naviguent seuls.']};
 const nfPl=(n,k)=>n+' '+(n>1?SHIP[k].n.toLowerCase():SHIP[k].one);
 if(typeof shipyardBlock==='function'){const _sbE=shipyardBlock;shipyardBlock=function(n){try{
-  if(!n.port||ownerN(n.i)!=='car')return '';
-  const yard=YARD.has(n.id),blocked=S.block[n.id]&&S.block[n.id].side!=='car',q=S.fq[n.id],gold=S.gold.car;
+  const me=ME();if(!n.port||ownerN(n.i)!==me)return '';
+  const yard=YARD.has(n.id),blocked=S.block[n.id]&&S.block[n.id].side!==me,q=S.fq[n.id],gold=S.gold[me]||0;
   let h=`<h3>Chantier naval</h3>`;
   if(blocked)h+=`<div class="bdW nfBad"><div><b>Port bloqué</b><small>Une flotte ennemie tient la rade : aucun navire ne peut être lancé. Chassez-la pour rouvrir le chantier.</small></div></div>`;
   else if(q&&SHIP[q.t]){const tot=SHIP[q.t].d,pr=Math.max(0,Math.min(1,1-q.d/tot));
     h+=`<div class="bdW">${bdIco(q.t,true,40)}<div><b>Sur cale : ${nfPl(q.n,q.t)}</b><div class="bdOg"><i style="width:${Math.round(pr*100)}%;background:var(--gold)"></i></div><small>lancement dans ${Math.ceil(q.d)} jour${Math.ceil(q.d)>1?'s':''}</small></div></div>`}
-  const here=S.fleets.filter(f=>f.side==='car'&&f.at===n.i&&!f.legs.length);
+  const here=S.fleets.filter(f=>f.side===me&&f.at===n.i&&!f.legs.length);
   h+=`<p class="sub nfIn">Les navires sortent par escadres de ${BATCH}${here.length?` et rejoignent <b>${esc(here[0].name)}</b>, au port`:' et forment une flotte au port'}.${yard?'':' Petit port : il ne construit que des transports.'}</p>`;
   h+=`<div class="bdH">Mettre sur cale${q?' <small>· une seule cale à la fois</small>':''}</div>`;
   h+=Object.keys(SHIP).map(k=>{const s=SHIP[k],c=s.cost*BATCH,no=!yard&&k!=='trans',poor=gold<c,R=NF_ROLE[k]||['',''];
@@ -440,7 +440,7 @@ const NF_KIND=t=>/À bord/i.test(t)?'brd':/Commandement/i.test(t)?'adm':'mis';
 const NF_HELP=/Clic droit|Une armée embarque|Une descente demande/;
 function nfFleet(){const el=$('side');if(!el||nfBusy)return;
   const f=typeof sel!=='undefined'&&sel&&sel.f;
-  if(!f||f.side!=='car'||!S.fleets.includes(f)){el.classList.remove('nfFleet');return}
+  if(!f||f.side!==ME()||!S.fleets.includes(f)){el.classList.remove('nfFleet');return}
   if(el.querySelector(':scope > .nfW')||!$('fCote'))return;
   nfBusy=true;try{
     const skip=c=>c.nodeType===1&&(c.classList.contains('ui-x')||c.classList.contains('ui-head')||c.tagName==='H2'||c.classList.contains('nvKeep'));
