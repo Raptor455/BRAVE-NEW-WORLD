@@ -25,7 +25,7 @@ const LB={K:30,CAND:40,AUTO:3,DAY:60,in:false,ext:null};
       if(x.side!==a0.side&&x.side!==d0.side)continue;if(distB(x,b)>LB.CAND)continue;const own=mpOwner(x);if(!own||lead.has(own)||!S.mpP||!S.mpP[own])continue;
       L.push({id:x.id,g:x.side===a0.side?'att':'def',n:x.units.length})}
     return L}
-  {const _r=mpResolve;mpResolve=function(){const b=S.cur;try{if(MPH()&&b&&b.mp&&!b.mp.state&&!b.jc&&!['car','rom'].some(k=>b.mp[k]===0))b.jc=cands(b)}catch(e){console.warn(e)}
+  {const _r=mpResolve;mpResolve=function(){const b=S.cur;try{if(MPH()&&b&&b.mp&&!b.mp.state&&!b.jc&&!mpBS(b.mp).some(k=>b.mp[k]===0))b.jc=cands(b)}catch(e){console.warn(e)}
     return _r.apply(this,arguments)}}
   // ---- le champ de bataille reçoit aussi les régiments des candidats (en fin de liste, tenus hors du champ) ----
   {const _bf=bFlat;bFlat=function(ids){const r=_bf(ids);const X=LB.ext;if(X&&(ids===X.b.att||ids===X.b.def)){for(const c of X.b.jc)if(c.g===(ids===X.b.att?'att':'def')){const a=armyOf(c.id);if(!a)continue;r.push(..._bf([c.id]).slice(0,c.n))}}return r}}
