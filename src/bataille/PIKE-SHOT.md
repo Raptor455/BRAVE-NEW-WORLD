@@ -52,3 +52,14 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 - Boulet : traverse les carrés alignés, plus de pertes contre les formations profondes. Mitraille : cône meurtrier à courte portée.
 - Retranchement : l'infanterie immobile creuse ; à l'abri, moins de pertes au tir et la charge ennemie perd son élan.
 - Forêt : les guerriers amérindiens y frappent plus fort, y sont moins touchés et moins visibles.
+
+## Lien avec la campagne, couleurs, replis
+
+- Campagne : mêmes clés dans `UT` et `SHORT` (`src/campagne/002-regiments.part`), kind `art` dans `KSPEED`/`TRAIN` et les tables par kind.
+  Armée type par puissance : `PS_ARMEE`, `psSpec(pk,n)` (format de `scenArmy`), `psPool(pk)` dans `src/campagne/092-pike-shot-campagne.part`.
+- Puissances (clés de `PALS` dans 001, de `PEUPLES` dans 002, de `pk` envoyé par la campagne) : `esp` Espagne, `por` Portugal, `fra` France,
+  `ang` Angleterre, `hol` Provinces-Unies, `sue` Suède, `dan` Danemark, `ind` nations amérindiennes.
+- Déploiement (011 `deployCamp`, 012 `layoutMain`) : l'artillerie se place devant l'infanterie, derrière les tirailleurs.
+- `034-pike-shot-replis.part` (après 033, avant la BOUCLE) donne un teint (`LOOK`), une tunique (`TUNIC`) et un équipement (`GEAR_DEF`)
+  par défaut aux types qui n'en ont pas encore : 032 peut les poser lui-même, le repli ne touche alors plus à rien.
+- Banc : `node outils/banc/banc.js ia pike` (terrain `Forêt` ajouté à `outils/banc/terrains.json`) ; contrôle : étape « Bataille Pike & Shot ».

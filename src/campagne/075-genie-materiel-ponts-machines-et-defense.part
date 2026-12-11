@@ -518,7 +518,7 @@ function bivPath(P,tt){const D=[];let L=0;for(let k=1;k<P.length;k++){const d=Ma
 function bivKey(a){const sg=a.at!=null&&!a.legs.length&&N[a.at]&&!N[a.at].col&&S.siege&&S.siege[N[a.at].id];
   return a.decamp?'d':a.legs.length?(a.camp?'c':'m'):sg&&sg.a===a.id&&!a.inG?'s':a.camp?'c':'b'+(a.at==null?'':a.at)}
 function bivStill(a,key){return key[0]==='b'&&!a.ship&&a.units&&a.units.length&&!(typeof lgLand==='function'&&lgLand(a))}
-const BIV_ORD={inf:0,eleph:1,skirm:2,lcav:3,cav:4};
+const BIV_ORD={inf:0,eleph:1,art:1,skirm:2,lcav:3,cav:4};
 function bivFormation(a,s){
   const c=FAC[a.side].c,dark='rgba(26,18,10,.95)',col=`rgb(${c[0]},${c[1]},${c[2]})`,q=UNIT_KM*s,n=a.units.length,T=(S.day||0)*DAY_S;
   const U=a.units.slice().sort((p,r)=>BIV_ORD[UT[p.t].k]-BIV_ORD[UT[r.t].k]);

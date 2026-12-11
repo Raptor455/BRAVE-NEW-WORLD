@@ -59,7 +59,16 @@ const PEUPLES={
   rome:{n:'Rome',col:0xa8332b,armee:{hastati:4,principes:4,triarii:2,velites:4,socii:4,rcav:2,acav:2}},
   mac:{n:'Macédoine',col:0xb8862e,armee:{phalange:6,hypasp:2,peltaste:2,cretois:2,compagnons:2,thessal:2}},
   spa:{n:'Sparte',col:0x8e1f1a,armee:{spartiates:3,perieques:5,skirites:2,hilotes:3,laccav:2}},
-  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}}
+  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}},
+  /* Brave New World : armée type de chaque puissance vers 1640-1700 (mêmes poids que PS_ARMEE dans la campagne, bloc 092) */
+  esp:{n:'Espagne',col:0x9a1a20,armee:{tercio:4,mousquet:2,arquebuse:2,enfants:1,cuirass:2,chevleg:1,dragons:1,canleg:1,canlourd:1}}, // les tercios, encore à Rocroi
+  por:{n:'Portugal',col:0x2a8a4a,armee:{piquiers:3,mousquet:4,enfants:1,chevleg:3,dragons:1,canleg:2}}, // guerre de Restauration : armée légère, cavalerie nombreuse
+  fra:{n:'France',col:0x2848a0,armee:{mousquet:6,piquiers:3,cuirass:3,dragons:2,chevleg:1,canleg:2,canlourd:1}}, // l'armée de Louvois : le mousquet gagne sur la pique
+  ang:{n:'Angleterre',col:0xd8402a,armee:{mousquet:5,piquiers:4,cuirass:3,dragons:2,canleg:1,canlourd:1}}, // New Model Army : Ironsides et dragons
+  hol:{n:'Provinces-Unies',col:0xe07a18,armee:{mousquet:5,piquiers:4,enfants:1,cuirass:1,reitres:2,canleg:2,canlourd:1}}, // l'ordre de Maurice de Nassau, artillerie de siège
+  sue:{n:'Suède',col:0x2e78c0,armee:{mousquet:6,piquiers:4,canleg:3,chevleg:3,dragons:1}}, // brigades de Gustave Adolphe, canons de régiment, charge à l'épée
+  dan:{n:'Danemark',col:0xc02c3c,armee:{piquiers:4,mousquet:4,reitres:3,cuirass:1,canleg:1,canlourd:1}}, // armée à l'allemande, reîtres
+  ind:{n:'Nations amérindiennes',col:0xa0662e,armee:{guerriers:8,tireurs:6}} // guerre de forêt : embuscades, arc et fusil de traite
 };
 // Rythme façon NTW3 : mêlées longues, moral qui s'use lentement, la charge et les flancs décident
 const RUN=1.55,CAS=.42,MOR=.9,FEAR=.5;
