@@ -44,6 +44,10 @@ prémultiplie et détruit les valeurs).
 - R, G : altitude codée `h = R*256 + G − 11000` (m) ; la mer a sa vraie profondeur.
 - B : terrain, voir « Octet de terrain ».
 
+Copies légères pour le jeu : `relief6.webp` et `climat6.webp` (WebP sans perte, RGB, fonds au-delà de 50 m
+arrondis à 10 m), fabriquées par `outils/carte/alleger.py` à relancer après `fabriquer.py`. Le jeu les charge
+en priorité (4,2 Mo au lieu de 7,5) et se replie sur les PNG, qui restent la référence des outils.
+
 `carte/monde/climat6.png` : même grille.
 - R : classe Köppen-Geiger (1 à 30, codes de Beck et al. 2023), 0 en mer.
 - G : part de terre dans la case (0 à 255).

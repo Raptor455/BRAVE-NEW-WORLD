@@ -1,0 +1,52 @@
+/* ================= LIEUX DE 1607 : BRANCHEMENT (Brave New World) =================
+   Outils autour des données des blocs 110 (LIEUX_1607, SITES_1607, LIEUX_NOTES), 111 (NATIONS_1607) et 112 (SYL).
+   POINTS D'ENTRÉE pour les autres fils :
+     lieux1607Rows()        lignes au format PL (bloc 006) de tous les lieux de départ (puissances, neutres, villages amérindiens)
+     nations1607Fac(id)     fiche FAC d'une nation {n,c,a,cul} ; nations1607Dv(id) fiche DV_P {c,t,w,r,a} (désirs connus de 077 seulement)
+     nations1607Brancher()  inscrit toutes les nations dans FAC, DV_P et POOL_CAR (guerriers, tireurs) sans écraser l'existant
+     nationsEn(lon,lat)     ids des nations dont le territoire approximatif contient le point (souvent 0 ou 1, parfois 2)
+     sitesProches(lon,lat,km)  sites à fonder (SITES_1607) à moins de km, du plus proche au plus loin : [{s,d}]
+     verifierLieux1607()    contrôle de cohérence des données (ids, maîtres, renvois, points à terre) : {n, err:[…]}
+   Sur la carte du monde (carte par défaut), la base complète remplace les lieux d'essai des blocs 007b et 100 ; les puissances
+   (esp por fra ang hol sue dan) sont celles du registre (bloc 100, BNW_P) ; les neutres d'Europe et les nations sont des peuples mineurs.
+   La mise en place des armées est au bloc 101 (scénario 1607). ?lieux=1607 reste accepté (anciens liens d'essai). */
+const LIEUX1607=MONDE;
+const L1607_IDX=new Map(LIEUX_1607.map(r=>[r[0],r]));
+const lieux1607Rows=()=>LIEUX_1607.map(r=>r.slice(0,7));
+const DV_W_OK=['chasse','guerre','or','butin','protect','mariage','ville','commerce'];
+function nations1607Fac(id){const N=NATIONS_1607[id];if(!N)return null;return {n:N.n,c:N.c.slice(),a:[0,0],cul:N.cul}}
+function nations1607Dv(id){const N=NATIONS_1607[id];if(!N)return null;const isN=g=>!!NATIONS_1607[g];
+  return {c:N.chef,t:N.t,w:N.w.filter(w=>DV_W_OK.includes(w[0])&&(w[0]!=='guerre'||isN(w[1]))),r:N.r.filter(isN),a:N.a.filter(isN)}}
+function nations1607Brancher(){
+  for(const id in NATIONS_1607){if(!FAC[id])FAC[id]=nations1607Fac(id);if(typeof DV_P!=='undefined'&&!DV_P[id])DV_P[id]=nations1607Dv(id)}
+  const pool=['guerriers','tireurs'].filter(t=>typeof UT==='undefined'||UT[t]);
+  for(const k in SYL)if(!POOL_CAR[k]&&Object.values(NATIONS_1607).some(N=>N.cul===k))POOL_CAR[k]=pool.slice()}
+// point dans un polygone (lon, lat) ; les territoires sont petits devant la courbure : le plan suffit
+function l1607In(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+const nationsEn=(lon,lat)=>Object.keys(NATIONS_1607).filter(id=>l1607In(NATIONS_1607[id].terr,lon,lat));
+function sitesProches(lon,lat,km){const [x,y]=prj(lon,lat),out=[];
+  for(const s of SITES_1607){const [sx,sy]=prj(s[2],s[3]),d=Math.hypot(sx-x,sy-y);if(d<=km)out.push({s,d})}
+  return out.sort((a,b)=>a.d-b.d)}
+function verifierLieux1607(){const err=[],ids=new Set(),P=['esp','por','fra','ang','hol','sue','dan'];
+  for(const r of LIEUX_1607.concat(SITES_1607)){if(ids.has(r[0]))err.push('id en double '+r[0]);ids.add(r[0]);
+    if(!(r[2]>=-180&&r[2]<=180&&r[3]>=-90&&r[3]<=90))err.push('coordonnées '+r[0])}
+  for(const r of LIEUX_1607){const m=r[4];if(!P.includes(m)&&!LIEUX_NEUTRES[m]&&!NATIONS_1607[m])err.push('maître inconnu '+r[0]+' '+m);
+    if(MONDE&&typeof MD!=='undefined'&&MD.ok){const [x,y]=prj(r[2],r[3]);if(mdCls(x,y)===0)err.push('en pleine mer '+r[0])}}
+  for(const s of SITES_1607){if(!P.includes(s[4]))err.push('fondateur inconnu '+s[0]);if(s[9]&&!L1607_IDX.has(s[9]))err.push('pres inconnu '+s[0])}
+  for(const id in NATIONS_1607){const N=NATIONS_1607[id];if(!L1607_IDX.has(N.cap)||L1607_IDX.get(N.cap)[4]!==id)err.push('capitale '+id);
+    for(const v of N.vil)if(!L1607_IDX.has(v)||L1607_IDX.get(v)[4]!==id)err.push('village '+id+' '+v);
+    for(const g of N.r.concat(N.a,N.guerres))if(!NATIONS_1607[g]&&!P.includes(g))err.push('renvoi '+id+' → '+g);
+    if(!DV_TR[N.t])err.push('caractère '+id);if(!SYL[N.cul])err.push('culture '+id);if(!(N.terr.length>=3))err.push('territoire '+id)}
+  return {n:LIEUX_1607.length,sites:SITES_1607.length,nations:Object.keys(NATIONS_1607).length,err}}
+// la base complète sur la carte du monde
+if(LIEUX1607){
+  PL.length=0;for(const r of lieux1607Rows())PL.push(r);
+  nations1607Brancher();
+  for(const k in LIEUX_NEUTRES)if(!FAC[k])FAC[k]={n:LIEUX_NEUTRES[k].n,c:[140,140,140],a:[0,0],cul:'gau'};
+  SEA.length=0;STRAIT.length=0;
+  for(const [a,b] of [['larochelle','portroyal'],['plymouth','jamestown'],['seville','lahavane'],['cadix','veracruz'],['lahavane','veracruz'],
+    ['lahavane','carthageneind'],['carthageneind','portobelo'],['panama','callao'],['lisbonne','salvador'],['lisbonne','recife'],['salvador','riodejaneiro'],
+    ['amsterdam','londres'],['calais','douvres'],['helsingor','helsingborg'],['lisbonne','funchal'],['seville','laspalmas'],
+    ['seville','santodomingo'],['lisbonne','olinda'],['amsterdam','copenhague'],['copenhague','stockholm'],['brest','portroyal'],['lahavane','saintaugustin']])
+    if(L1607_IDX.has(a)&&L1607_IDX.has(b))(a==='calais'||a==='helsingor'?STRAIT:SEA).push([a,b])}

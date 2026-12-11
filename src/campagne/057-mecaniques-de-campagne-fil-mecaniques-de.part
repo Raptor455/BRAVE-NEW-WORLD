@@ -483,7 +483,7 @@ function openPol(){polInit();const P=S.pol,b=Math.round(P.bar),c=cal(Math.floor(
    <div class="att" style="grid-template-columns:90px 1fr 90px"><span>Hannon</span><span class="g"><i style="background:var(--punic);left:0;width:${b}%"></i></span><span style="text-align:right">Barcides ${b}</span></div>
    <p>Subsides du Sénat : <b>${SUBS(P.bar)}</b> or par mois.${P.bar<20?' <b style="color:var(--bad)">Le Sénat retient 15 or par mois.</b>':''}</p>
    <div class="row"><button id="pLoot" type="button" ${S.gold.car<100?'disabled':''} title="Influence des Barcides +8">Envoyer du butin (100)</button><button id="pReinf" type="button" ${P.cd>0||P.bar<45?'disabled':''} title="Influence 45 au moins ; 5 régiments à Carthage ; influence −8">Demander des renforts${P.cd>0?' (dans '+P.cd+' mois)':''}</button></div>
-   <h3 style="margin:16px 0 4px">Rome, ${c.year} av. J.-C.</h3>
+   <h3 style="margin:16px 0 4px">Rome, ${anJC(c.year)}</h3>
    <p>Consuls : ${P.cons.map(x=>`<b>${x[0]}</b> <span class="sub">(${TRAIT[x[1]]})</span>`).join(' et ')}.${P.dict&&P.dict>S.day?' <b>Dictateur : Q. Fabius Maximus</b>.':''}</p>
    <p class="sub">Conduite de la guerre : <b>${P.mode==='agressif'?'offensive':P.mode==='temporise'?'temporisation':'prudence'}</b> : Rome ${MODE[P.mode]}. Nouveaux consuls chaque printemps ; après un désastre, Rome nomme un dictateur et lève de nouvelles légions.</p>
    <h3 style="margin:16px 0 4px">Score de guerre : ${warScore().v}</h3>
@@ -690,7 +690,7 @@ function chronText(){const by={};for(const e of (S.chron||[])){const c=cal(e.d),
   const ys=Object.keys(by).map(Number).sort((a,b)=>b-a);
   return ys.map(y=>({y,parts:['Printemps','Été','Automne','Hiver'].filter(s=>by[y][s]).map(s=>({s,L:by[y][s]}))}))}
 function openChron(){const Y=chronText();
-  const html=Y.map(({y,parts})=>`<h3 style="margin:14px 0 4px;font-family:var(--display);font-size:20px;text-transform:none;letter-spacing:.02em;color:var(--gold)">An ${y} av. J.-C.</h3>`+parts.map(({s,L})=>`<p style="margin:4px 0"><b>${s}.</b> ${L.map(e=>{const c=cal(e.d);return e.bil?`<i>${e.t}</i>`:`${e.t.replace(/\s*$/,'')}${/[.!»]$/.test(e.t.trim())?'':'.'} <span class="sub">(${c.dm} ${MONTHS[c.mo]})</span>`}).join(' ')}</p>`).join('')).join('');
+  const html=Y.map(({y,parts})=>`<h3 style="margin:14px 0 4px;font-family:var(--display);font-size:20px;text-transform:none;letter-spacing:.02em;color:var(--gold)">An ${anJC(y)}</h3>`+parts.map(({s,L})=>`<p style="margin:4px 0"><b>${s}.</b> ${L.map(e=>{const c=cal(e.d);return e.bil?`<i>${e.t}</i>`:`${e.t.replace(/\s*$/,'')}${/[.!»]$/.test(e.t.trim())?'':'.'} <span class="sub">(${c.dm} ${MONTHS[c.mo]})</span>`}).join(' ')}</p>`).join('')).join('');
   modal(`<h2>Chroniques de la guerre</h2><p class="sub">Les faits marquants de votre partie, année par année, comme les consignerait un annaliste.</p><div style="max-height:62vh;overflow:auto;padding-right:6px">${html||'<p class="sub">Rien encore : l\'histoire commence.</p>'}</div>
     <div class="row" style="justify-content:flex-end"><button id="chDl" type="button">Télécharger</button><button class="go" id="mClose" type="button">Fermer</button></div>`);
   $('mcard').classList.add('wide');$('mClose').onclick=closeModal;

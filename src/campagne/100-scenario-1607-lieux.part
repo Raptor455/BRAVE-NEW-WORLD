@@ -1,0 +1,74 @@
+/* ================= SCÉNARIO 1607 : LIEUX ET PUISSANCES (Brave New World, fil « Relier puissances, carte et armées en 1607 ») =================
+   Sur la carte du monde (carte par défaut), les lieux d'essai du bloc 007b passent aux puissances du registre (fra, ang, esp, hol, por, sue, dan)
+   au lieu de 'car' / 'rom', avec quelques capitales et colonies de plus. Les lieux fondés après le printemps 1607 sont retirés de la liste de départ
+   (ils deviendront des sites favorables à fonder, voir le fil « Lieux de 1607 » : blocs 110-114, BNW_LIEUX remplace alors cette liste).
+   Format PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
+// puissances de 1607 : jouables (j) ou mineures tenues par l'ordinateur ; couleurs, capitale, trésor de départ ;
+// eco : multiplicateur du revenu des villes (commerce, argent des Indes, sucre, péage du Sund) en attendant le fil « Commerce et comptoirs »
+const BNW_P={
+  fra:{eco:2,n:'France',c:[44,82,170],css:'#2c52aa',cap:'paris',gold:700,j:1},
+  ang:{eco:2,n:'Angleterre',c:[196,48,52],css:'#c43034',cap:'londres',gold:600,j:1},
+  esp:{eco:2.2,n:'Espagne',c:[214,170,40],css:'#d6aa28',cap:'madrid',gold:900,j:1},
+  hol:{eco:3,n:'Provinces-Unies',c:[232,120,30],css:'#e8781e',cap:'amsterdam',gold:800,j:1},
+  por:{eco:2.4,n:'Portugal',c:[40,130,80],css:'#288250',cap:'lisbonne',gold:450,j:1},
+  sue:{eco:2.4,n:'Suède',c:[60,120,190],css:'#3c78be',cap:'stockholm',gold:350},
+  dan:{eco:2.6,n:'Danemark',c:[150,30,50],css:'#961e32',cap:'copenhague',gold:450}};
+const BNW_K=Object.keys(BNW_P),BNW_J=BNW_K.filter(k=>BNW_P[k].j);
+// fondés après 1607 : retirés du départ (Québec 1608, Plymouth 1620, Fort Orange 1624, Nouvelle-Amsterdam 1625, Boston 1630,
+// Trois-Rivières 1634, Ville-Marie 1642) ; « Kebec (Innus) » faisait doublon avec Québec (Stadaconé avait disparu vers 1580)
+const BNW_APRES={quebec:1608,nplymouth:1620,fortorange:1624,nouvamsterdam:1625,boston:1630,troisrivieres:1634,montreal:1642,stadacone:-1};
+const BNW_PLUS=[
+ // France
+ ['marseille','Marseille',5.37,43.30,'fra',2,'p'],
+ // Angleterre (Jacques Ier tient aussi l'Écosse et l'Irlande)
+ ['dublin','Dublin',-6.26,53.35,'ang',2,'p'],['edimbourg','Édimbourg',-3.19,55.95,'ang',2,'p'],
+ // Provinces-Unies
+ ['lahaye','La Haye',4.30,52.08,'hol',2],['middelbourg','Middelbourg',3.61,51.50,'hol',1,'p'],['breda','Bréda',4.78,51.59,'hol',1],
+ // Espagne : Europe et Indes occidentales
+ ['ostende','Ostende',2.92,51.23,'esp',1,'p'],['barcelone','Barcelone',2.17,41.39,'esp',2,'p'],['valence','Valence',-0.38,39.47,'esp',2,'p'],
+ ['lacorogne','La Corogne',-8.40,43.37,'esp',1,'p'],
+ ['havane','La Havane',-82.36,23.13,'esp',2,'p'],['stdomingue','Saint-Domingue',-69.93,18.48,'esp',2,'p'],['sanjuan','San Juan',-66.11,18.47,'esp',1,'p'],
+ ['cartagene','Carthagène des Indes',-75.51,10.39,'esp',2,'p'],['portobelo','Portobelo',-79.65,9.55,'esp',1,'p'],['panama','Panamá',-79.52,8.98,'esp',1,'p'],
+ ['veracruz','Veracruz',-96.13,19.20,'esp',1,'p'],['mexico','Mexico',-99.13,19.43,'esp',3],['staugustin','Saint-Augustin',-81.31,29.89,'esp',0,'p'],
+ ['lima','Lima',-77.03,-12.05,'esp',3,'p'],['buenosaires','Buenos Aires',-58.38,-34.60,'esp',1,'p'],
+ // Portugal (Union ibérique : même roi que l'Espagne depuis 1580) et Brésil
+ ['salvador','Salvador de Bahia',-38.51,-12.97,'por',2,'p'],['olinda','Olinda',-34.86,-8.01,'por',1,'p'],['rio','Rio de Janeiro',-43.17,-22.91,'por',1,'p'],
+ ['saovicente','São Vicente',-46.39,-23.96,'por',0,'p'],
+ // Suède
+ ['stockholm','Stockholm',18.07,59.33,'sue',3,'p'],['uppsala','Uppsala',17.64,59.86,'sue',1],['kalmar','Kalmar',16.36,56.66,'sue',1,'p'],['lodose','Nya Lödöse',11.97,57.72,'sue',0,'p'],
+ // Danemark-Norvège (la Scanie est danoise)
+ ['copenhague','Copenhague',12.57,55.68,'dan',3,'p'],['elseneur','Elseneur',12.61,56.04,'dan',1,'p'],['malmo','Malmö',13.00,55.61,'dan',1,'p'],
+ ['bergen','Bergen',5.32,60.39,'dan',2,'p'],['christiania','Christiania',10.75,59.91,'dan',1,'p']];
+const BNW_MAITRE={car:'fra',rom:'ang',lisbonne:'por',porto:'por'};
+if(MONDE){
+  // la liste du fil « Lieux de 1607 » (BNW_LIEUX, même format, avec l'année de fondation en 8e colonne) remplace celle-ci quand elle est là
+  const L=typeof BNW_LIEUX!=='undefined'&&BNW_LIEUX.length?BNW_LIEUX.filter(p=>!(p[7]>1607)):
+    PL.filter(p=>!BNW_APRES[p[0]]).map(p=>{const q=p.slice();q[4]=BNW_MAITRE[q[0]]||BNW_MAITRE[q[4]]||q[4];return q}).concat(BNW_PLUS.filter(p=>!PL.some(q=>q[0]===p[0])));
+  PL.length=0;PL.push(...L);
+  for(let k=SEA.length-1;k>=0;k--)if(!SEA[k].every(id=>PL.some(p=>p[0]===id)))SEA.splice(k,1);
+  SEA.push(['cadix','havane'],['seville','stdomingue'],['lisbonne','salvador'],['lisbonne','olinda'],['amsterdam','copenhague'],['copenhague','stockholm'],
+    ['plymouth','jamestown'],['brest','portroyal'],['havane','veracruz'],['cartagene','portobelo'],['buenosaires','rio']);
+  STRAIT.push(['elseneur','malmo']);
+  for(const k of BNW_K)FAC[k]={n:BNW_P[k].n,c:BNW_P[k].c,cul:k==='esp'||k==='por'?'ibe':'gau'};
+  FAC.car.n='Carthage';FAC.rom.n='Rome'}
+// titre de la page et de l'écran de chargement
+if(MONDE)try{document.title='Brave New World · Campagne';const T=document.querySelector('#chg .chg-tt');if(T){T.querySelector('h1').textContent='Brave New World';
+  T.querySelector('p').textContent='Les puissances et le Nouveau Monde · 1607 – 1713'}}catch(e){}
+// régions de 1607 (noms sur la carte, rattachement des villes) à la place des régions antiques du bloc 007
+if(MONDE){REGIONS.length=0;REGIONS.push(
+ ['Île-de-France',2.4,48.8],['Normandie',0.3,49.2],['Bretagne',-2.9,48.1],['Picardie',2.3,49.9],['Champagne',4.3,48.9],['Lorraine',6.2,48.7],['Bourgogne',4.8,47.2],
+ ['Lyonnais',4.6,45.8],['Dauphiné',5.7,45.0],['Provence',6.0,43.6],['Languedoc',3.0,43.6],['Guyenne',0.0,44.6],['Gascogne',-0.6,43.6],['Poitou',-0.3,46.5],
+ ['Anjou et Touraine',0.2,47.3],['Orléanais',1.9,47.9],['Auvergne',3.0,45.5],['Limousin',1.5,45.6],
+ ['Flandre',3.2,50.9],['Brabant',4.6,51.0],['Artois et Hainaut',3.3,50.4],['Hollande',4.6,52.3],['Zélande',3.8,51.5],['Gueldre et Utrecht',5.6,52.0],['Frise et Groningue',6.0,53.1],
+ ['Kent et Sussex',0.5,51.1],['Wessex',-2.2,51.0],['Cornouailles et Devon',-4.3,50.5],['Midlands',-1.6,52.5],['East Anglia',1.0,52.5],['Yorkshire',-1.3,54.0],['Nord de l’Angleterre',-2.5,54.9],
+ ['Pays de Galles',-3.7,52.3],['Écosse',-3.9,56.4],['Irlande',-7.8,53.2],
+ ['Galice',-8.0,42.7],['Asturies et Biscaye',-4.6,43.2],['Vieille-Castille',-4.2,41.8],['Nouvelle-Castille',-3.5,39.8],['Aragon',-0.8,41.6],['Catalogne',1.8,41.8],
+ ['Valence',-0.6,39.3],['Andalousie',-5.2,37.4],['Grenade',-3.6,37.1],['Estrémadure',-6.2,39.2],['Portugal du Nord',-8.2,41.4],['Portugal du Sud',-8.2,38.6],
+ ['Saint-Empire',9.5,50.5],['Suisse',8.2,46.8],['Savoie',6.6,45.5],['Milanais',9.3,45.4],['Italie',12.5,42.8],['Maroc',-6.5,32.5],
+ ['Danemark',9.6,55.8],['Scanie',13.5,55.9],['Norvège',9.5,61.0],['Suède',15.5,59.0],['Finlande',25.0,61.5],['Livonie',25.0,57.5],['Pologne-Lituanie',21.0,52.5],
+ ['Canada',-71.5,47.5],['Acadie',-65.0,45.3],['Terre-Neuve',-55.5,48.5],['Nouvelle-Angleterre',-71.5,42.8],['Virginie',-77.0,37.5],['Carolines',-79.5,34.8],
+ ['Floride',-82.0,29.0],['Pays des Iroquois',-75.5,42.8],['Pays d’en Haut',-82.0,45.5],['Louisiane',-90.5,32.0],['Nouveau-Mexique',-106.0,34.5],
+ ['Nouvelle-Espagne',-99.0,19.8],['Nouvelle-Galice',-103.5,21.5],['Yucatán',-89.0,20.0],['Guatemala',-90.5,15.0],['Cuba',-79.0,21.8],['Hispaniola',-71.0,19.0],
+ ['Petites Antilles',-61.5,15.5],['Terre Ferme',-76.0,9.5],['Nouvelle-Grenade',-74.0,5.0],['Venezuela',-66.5,9.5],['Guyanes',-56.0,4.5],
+ ['Quito',-78.5,-1.0],['Pérou',-76.0,-11.0],['Haut-Pérou',-66.0,-18.5],['Chili',-71.0,-34.0],['Río de la Plata',-60.0,-32.0],['Paraguay',-57.5,-25.0],
+ ['Brésil du Nord',-37.0,-7.5],['Bahia',-40.0,-13.0],['Brésil du Sud',-45.0,-22.5],['Amazonie',-60.0,-4.0],['Patagonie',-68.0,-45.0])}

@@ -34,7 +34,7 @@ async function lancer(peuple = 'Carthage', q = '') {
   if (LIB) await ctx.route(/^https?:\/\/(?!localhost)/, rt => { const u = rt.request().url(), f = libFile(u);
     if (f) return rt.fulfill({ body: fs.readFileSync(f), contentType: 'application/javascript' }); if (/fonts/.test(u)) return rt.fulfill({ body: '', contentType: 'text/css' }); return rt.abort(); });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
-  await p.goto(base + 'index.html' + q); await p.waitForSelector('#chgNew', { state: 'visible', timeout: 120000 }); await p.waitForTimeout(1500);
+  await p.goto(base + 'index.html' + (/carte=/.test(q) ? q : q ? q + '&carte=med' : '?carte=med')); // la Méditerranée de 218 pour les contrôles d'origine (la carte du monde est la carte par défaut) await p.waitForSelector('#chgNew', { state: 'visible', timeout: 120000 }); await p.waitForTimeout(1500);
   const ev = c => p.evaluate(c => window.__ev(c), c);
   await p.click('#chgNew'); await p.waitForTimeout(600);
   await p.evaluate(n => [...document.querySelectorAll('button')].filter(b => b.offsetParent).find(b => b.innerText.trim().startsWith(n)).click(), peuple);

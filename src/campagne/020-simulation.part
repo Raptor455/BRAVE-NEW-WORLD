@@ -74,7 +74,7 @@ function daily(d){
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
-    const c=cal(d);if(c.mo===2)log(`Printemps ${c.year} av. J.-C. : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
+    const c=cal(d);if(c.mo===2)log(`Printemps ${anJC(c.year)} : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
   }
   // l'IA romaine (consuls, Fabius…) : seulement si Rome est en jeu et n'est pas tenue par un joueur
   if(d%5===0&&(sidesList().includes('rom')&&!isHuman('rom')||S.auto))aiTurn();

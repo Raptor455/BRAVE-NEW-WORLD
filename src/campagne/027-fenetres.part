@@ -39,7 +39,7 @@ function go3D(attMine){
   const mk=L=>{const cnt={};return L.map(u=>{const x=u3D(u),key=x?'d'+u.d:u.t;cnt[key]=(cnt[key]||0)+1;const r={t:u.t,men:Math.round(u.men),label:(x?x.name:SHORT[u.t])+' '+ROMAN[(cnt[key]-1)%20]};if(x)r.x=x;return r})};
   const c=cal(Math.floor(S.day));b.attMine=attMine;
   const ter=terrainAt(b.x,b.y);
-  const payload={v:2,st:S,b:{title:`${placeName(b).replace(/^./,m=>m.toUpperCase())}, ${c.season.toLowerCase()} ${c.year} av. J.-C.`,
+  const payload={v:2,st:S,b:{title:`${placeName(b).replace(/^./,m=>m.toUpperCase())}, ${c.season.toLowerCase()} ${anJC(c.year)}`,
     desc:`${attMine?'Vous attaquez':'Vous êtes attaqué par'} ${sideName(eSide)} (terrain : ${TERR[ter].n.toLowerCase()}). Vos ${P.length} régiments contre ${E.length}.`,
     enemy:sideName(eSide),terrain:ter,p:mk(P),e:mk(E)},t:battleTerrain(b,attMine)};
   save();
