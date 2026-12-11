@@ -31,7 +31,7 @@ const PL_MONDE=[
  // nations amérindiennes
  ['wendake','Ossossané',-79.96,44.64,'hur',1],['onontague','Onontagué',-76.08,42.95,'iro',1],['ganondagan','Ganondagan',-77.42,42.96,'iro',1],
  ['werowocomoco','Werowocomoco',-76.66,37.42,'pow',1],['pokanoket','Pokanoket',-71.27,41.73,'wam',0],['norridgewock','Norridgewock',-69.79,44.71,'abe',0],
- ['stadacone','Kebec (Innus)',-70.05,48.30,'inn',0]
+ ['pessamit','Pessamit (Innus)',-68.64,48.93,'inn',0]
 ];
 if(MONDE){PL.length=0;PL.push(...PL_MONDE);for(const A of [VIA,ROUTE,VALLEYS,COLS,SEA,STRAIT])A.length=0;
   SEA.push(['brest','quebec'],['larochelle','portroyal'],['plymouth','jamestown'],['londres','boston'],['amsterdam','nouvamsterdam'],['lisbonne','cadix']);
