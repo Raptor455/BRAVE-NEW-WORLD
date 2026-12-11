@@ -16,18 +16,18 @@ cv.addEventListener('pointermove',e=>{
   const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;
   if(drag&&cmdMove(e))return;/*CMD*/
   const tip=$('tip'),a=pickArmy(mx,my),n=pickTown(mx,my),[wx,wy]=toWorld(mx,my);
-  if(sel&&sel.f&&sel.f.side==='car'){if(performance.now()-lastPrev>110){lastPrev=performance.now();const t=fleetTarget(mx,my),L=t&&fleetLegsTo(sel.f,t.x,t.y);preview=L?{f:sel.f,legs:L}:null;
+  if(sel&&sel.f&&sel.f.side===ME()){if(performance.now()-lastPrev>110){lastPrev=performance.now();const t=fleetTarget(mx,my),L=t&&fleetLegsTo(sel.f,t.x,t.y);preview=L?{f:sel.f,legs:L}:null;
       if(L){const d=legsDays(sel.f,L);tip.hidden=false;tip.textContent=`${t.n!=null?N[t.n].n:'Ici'} : ≈ ${Math.max(1,Math.ceil(d))} jours de mer · ${sel.f.mode==='cote'?'cabotage':'haute mer'}${sel.f.mode==='large'&&d>MAXW?' · eau insuffisante !':''}`}else tip.hidden=true}
     tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
   const fl=!a&&pickFleet(mx,my);
   if(sel&&sel.a&&isMine(sel.a)&&!a&&performance.now()-lastPrev>70){lastPrev=performance.now();
-    if(fl&&fl.side==='car'&&!sel.a.ship){preview=null;tip.hidden=false;tip.textContent=canBoard(sel.a,fl)?`Embarquer sur ${fl.name}`:`${fl.name} · amenez l'armée au port pour embarquer`}else{
+    if(fl&&fl.side===ME()&&!sel.a.ship){preview=null;tip.hidden=false;tip.textContent=canBoard(sel.a,fl)?`Embarquer sur ${fl.name}`:`${fl.name} · amenez l'armée au port pour embarquer`}else{
     const vv=!n&&pickVillage(mx,my),tx=vv?vv.x:wx,ty=vv?vv.y:wy;const land=n||vv||isLand(wx,wy);const p=land&&!sel.a.ship?(vv?planVillage(sel.a,vv):plan(sel.a,tx,ty,n?n.i:null)):null;preview=p?{a:sel.a,legs:p.legs}:null;
     if(!p&&land&&!sel.a.ship){tip.hidden=false;tip.textContent=!isPassable(tx,ty)?'Impraticable : hauteurs'+(season()==='Hiver'?' enneigées':'')+', aucun passage hors des cols':!landFine(tx,ty)?'Impraticable : c\'est la mer':'Aucun passage : fleuve sans pont, pont coupé ou neige'}
-    if(p){const off=p.legs.some(L=>L.type==='hors');tip.hidden=false;tip.textContent=`${n?n.n:vv?vv.n:'Ici'} : ≈ ${Math.max(1,Math.ceil(p.days))} jours${off?' · hors route':''}${n&&cityHostile(n.i,'car')||n&&ownerN(n.i)&&FAC[ownerN(n.i)].a&&ownerN(n.i)!=='car'?' · siège':''}`}else tip.hidden=true}}
+    if(p){const off=p.legs.some(L=>L.type==='hors');tip.hidden=false;tip.textContent=`${n?n.n:vv?vv.n:'Ici'} : ≈ ${Math.max(1,Math.ceil(p.days))} jours${off?' · hors route':''}${n&&cityHostile(n.i,ME())||n&&ownerN(n.i)&&FAC[ownerN(n.i)].a&&ownerN(n.i)!==ME()?' · siège':''}`}else tip.hidden=true}}
   else if(!sel||!sel.a||!isMine(sel.a)||a){preview=null;
     if(a){tip.hidden=false;tip.textContent=visOfArmy(a)===2?`${a.name} · ${a.units.length} régiments`:`Armée ${sideName(a.side)} · ${approx(a.units.length)} rég.`}
-    else if(fl){tip.hidden=false;const v=fl.side==='car'?2:visAt(fl.x,fl.y);tip.textContent=v===2?`${fl.name} · ${shipsN(fl)} navires${fl.cargo.length?' · troupes à bord':''}`:`Flotte ${sideName(fl.side)}`}
+    else if(fl){tip.hidden=false;const v=fl.side===ME()?2:visAt(fl.x,fl.y);tip.textContent=v===2?`${fl.name} · ${shipsN(fl)} navires${fl.cargo.length?' · troupes à bord':''}`:`Flotte ${sideName(fl.side)}`}
     else if(n){tip.hidden=false;const o=ownerN(n.i);tip.textContent=`${n.n}${n.col?'':' · '+SIZE[n.size].toLowerCase()+(o?' · '+sideName(o):'')}`}
     else if(pickBridge(mx,my)){const b=pickBridge(mx,my);tip.hidden=false;tip.textContent=`${b.sea?'Pont du bras de mer':'Pont sur '+b.riv} · ${brDown(b)?'coupé'+(S.pont[b.id].rb?' · chantier en cours':''):'intact'}`}
     else if(pickVillage(mx,my)){const v=pickVillage(mx,my);tip.hidden=false;tip.textContent=`${v.n} · ${VK[v.k].n.toLowerCase()}${vRuined(v)?' · pillé':''} · dépend ${deN(N[v.t].n)}`}
@@ -38,10 +38,10 @@ cv.addEventListener('pointerup',e=>{
   if(drag&&e.pointerId!==drag.id)return;/*CMD*/const d=drag;drag=null;if(d&&d.box&&cmdBox(d,e))return;if(d&&!d.moved&&d.btn===0&&e.shiftKey&&cmdShift(e))return;if(!d||d.moved)return;
   const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;
   const fl=pickFleet(mx,my,10),a=fl?null:pickArmy(mx,my);
-  if(sel&&sel.f&&sel.f.side==='car'&&(d.btn===2||d.touch)&&!(fl&&fl.side==='car')){if(orderFleet(sel.f,mx,my)){preview=null;renderAll()}return}
-  if(sel&&sel.a&&isMine(sel.a)&&(d.btn===2||d.touch)&&fl&&fl.side==='car'){if(canBoard(sel.a,fl)){board(sel.a,fl);log(`${sel.a.name} embarque sur ${fl.name}.`);sel={f:fl};preview=null;renderAll()}else if(fl.at!=null&&!sel.a.ship){order(sel.a,0,0,fl.at);preview=null;renderAll()}return}
-  if(d.btn===2){if(sel&&sel.a&&isMine(sel.a)&&!sel.a.ship&&!(a&&a.side==='car'))tryOrder(mx,my);else{sel=null;preview=null;renderAll()}return}
-  if(d.touch&&sel&&sel.a&&isMine(sel.a)&&!sel.a.ship&&!(a&&a.side==='car')){tryOrder(mx,my);return}
+  if(sel&&sel.f&&sel.f.side===ME()&&(d.btn===2||d.touch)&&!(fl&&fl.side===ME())){if(orderFleet(sel.f,mx,my)){preview=null;renderAll()}return}
+  if(sel&&sel.a&&isMine(sel.a)&&(d.btn===2||d.touch)&&fl&&fl.side===ME()){if(canBoard(sel.a,fl)){board(sel.a,fl);log(`${sel.a.name} embarque sur ${fl.name}.`);sel={f:fl};preview=null;renderAll()}else if(fl.at!=null&&!sel.a.ship){order(sel.a,0,0,fl.at);preview=null;renderAll()}return}
+  if(d.btn===2){if(sel&&sel.a&&isMine(sel.a)&&!sel.a.ship&&!(a&&a.side===ME()))tryOrder(mx,my);else{sel=null;preview=null;renderAll()}return}
+  if(d.touch&&sel&&sel.a&&isMine(sel.a)&&!sel.a.ship&&!(a&&a.side===ME())){tryOrder(mx,my);return}
   if(fl){sel={f:fl};preview=null;renderAll();return}
   if(a){sel={a};preview=null;renderAll();return}
   const n=pickTown(mx,my);if(n){sel={n:n.i};preview=null;renderAll();return}

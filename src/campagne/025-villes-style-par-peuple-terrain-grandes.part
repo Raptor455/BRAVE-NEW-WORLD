@@ -398,8 +398,8 @@ function royalTomb(g,s,a,d){const rr=g.r*rayK(g,a)+d,x=g.cx+Math.cos(a)*rr,y=g.c
   if(.16*s>14){ctx.fillStyle='rgba(150,124,84,.9)';for(let k=0;k<24;k++){const b=k/24*6.283;ctx.beginPath();ctx.arc(x+Math.cos(b)*.16,y+Math.sin(b)*.16,LW(.006,.7,s),0,7);ctx.fill()}}}
 
 function drawSieges(s,z,inV){
-  for(const id in S.siege){const n=N[NI[id]];if(!n||!inV(n.x,n.y,40))continue;const sg=S.siege[id];if(!(sg.side==='car'||visAt(n.x,n.y)>=1))continue;
-    const planR=(.55+n.size*.55)*s,f=sg.d/sg.need,bw=30*z,by=n.y+Math.max(planR*z,(s>1.6?12:8)*z)+(s<1?16:20)*z;ctx.fillStyle='rgba(20,15,10,.75)';ctx.fillRect(n.x-bw/2,by,bw,4*z);ctx.fillStyle=sg.side==='car'?'#b48ae6':'#e2665a';ctx.fillRect(n.x-bw/2,by,bw*f,4*z)}
+  for(const id in S.siege){const n=N[NI[id]];if(!n||!inV(n.x,n.y,40))continue;const sg=S.siege[id];if(!(sg.side===ME()||visAt(n.x,n.y)>=1))continue;
+    const planR=(.55+n.size*.55)*s,f=sg.d/sg.need,bw=30*z,by=n.y+Math.max(planR*z,(s>1.6?12:8)*z)+(s<1?16:20)*z;ctx.fillStyle='rgba(20,15,10,.75)';ctx.fillRect(n.x-bw/2,by,bw,4*z);ctx.fillStyle=sideHue(sg.side);ctx.fillRect(n.x-bw/2,by,bw*f,4*z)}
 }
 function drawTowns(s,z,inV,lo){
   const labels=[],boxes=[];
@@ -530,7 +530,7 @@ function token(x,y,side,txt,selected,a){
   if(a&&!a.g&&!neutral){ctx.strokeStyle='rgba(30,20,10,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,r*1.1);ctx.lineTo(0,18);ctx.stroke();ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,18,5,2,0,0,7);ctx.fill()}
   ctx.beginPath();ctx.moveTo(-r,-r);ctx.lineTo(r,-r);ctx.lineTo(r,r*.25);ctx.quadraticCurveTo(r*.6,r,0,r*1.15);ctx.quadraticCurveTo(-r*.6,r,-r,r*.25);ctx.closePath();
   ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fill();ctx.lineWidth=selected?2.6:1.4;ctx.strokeStyle=selected?'#fff3c4':'#1e160d';ctx.stroke();
-  if(a&&a.side==='car'&&a.at!=null&&S.siege[N[a.at].id]&&S.siege[N[a.at].id].a===a.id){ctx.strokeStyle='#ffd27a';ctx.lineWidth=1;ctx.strokeRect(-r-2,-r-2,2*r+4,2*r+6)}
+  if(a&&a.side===ME()&&a.at!=null&&S.siege[N[a.at].id]&&S.siege[N[a.at].id].a===a.id){ctx.strokeStyle='#ffd27a';ctx.lineWidth=1;ctx.strokeRect(-r-2,-r-2,2*r+4,2*r+6)}
   ctx.fillStyle='#fff';ctx.font=`600 ${r<10?10:12}px Barlow Semi Condensed, Arial Narrow, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,0,-1);
   ctx.restore();
 }

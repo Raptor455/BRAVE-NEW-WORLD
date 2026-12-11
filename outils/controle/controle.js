@@ -13,9 +13,10 @@
 //   6. qu'une partie à deux (deux onglets) reste synchronisée ;
 //   7. que la première partie guidée (Cannes) amène une bataille en moins de 15 jours de jeu ;
 //   8. qu'une partie à plusieurs puissances (Rome + trois puissances ajoutées, toutes à l'IA, guerres et paix mêlées)
-//      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle.
+//      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle ;
+//   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, puissances)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, puissances, joueur)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -197,6 +198,33 @@ async function main() {
       const ok = prep.ai.length >= 4 && !r.err.length && !p.errs.length && r.day >= 60 && agit && !bilan.paix.length && !bilan.bad.length;
       note('Plusieurs puissances : 4 IA pendant 60 jours', ok, JSON.stringify({ ia: prep.ai, ...bilan, jour: r.day, tick: r.err, page: p.errs.slice(0, 3) }));
     } catch (e) { note('Plusieurs puissances : 4 IA pendant 60 jours', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-puissances.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
+
+  // 9. le joueur de cet écran sur une puissance ajoutée (Macédoine) : vision, rendu, panneaux et fenêtres sans erreur pendant 30 jours
+  if (veut('joueur')) {
+    let p;
+    try {
+      p = await page(); await commencer(p, 'Carthage');
+      const prep = await p.ev(`(()=>{addPower('mac',{cap:'pella',human:true,rel:{rom:'guerre',car:'paix'}});MY='mac';
+        scenArmy('mac','pella',[['lib',4],['hcav',2],['sling',1]],'Philippe');computeVis();renderAll();
+        return JSON.stringify({me:ME(),hum:humanSides(),ai:aiSides(),villes:N.filter(n=>ownerN(n.i)==='mac').length,armees:S.armies.filter(a=>a.side==='mac').length})})()`).then(JSON.parse);
+      // 30 jours, avec le dessin de la carte et les panneaux à chaque demi-journée
+      const r = await p.ev(`(()=>{const err=[];for(let i=0;i<60;i++){if(S.over)break;try{S.paused=false;tick(.5);computeVis();draw();renderTop();renderSide()}catch(e){err.push(String(e&&e.message||e).slice(0,200))}
+        const m=document.getElementById('modal');if(m&&!m.hidden){try{closeModal()}catch(e){}}if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}
+        return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day)})})()`).then(JSON.parse);
+      // sélections : son armée, sa capitale, une armée et une ville étrangères ; fenêtres : diplomatie, bataille, menu du haut
+      const f = await p.ev(`(()=>{const err=[],T=(k,f)=>{try{f();draw();renderAll()}catch(e){err.push(k+': '+String(e&&e.message||e).slice(0,160))}try{closeModal()}catch(e){}};
+        const A=S.armies.find(a=>a.side==='mac'&&!a.dead&&!a.g),E=S.armies.find(a=>a.side==='rom'&&!a.dead&&!a.g);
+        T('armée',()=>{sel={a:A}});T('capitale',()=>{sel={n:capOf('mac')}});T('armée romaine',()=>{sel={a:E}});T('Rome',()=>{sel={n:NI.roma}});T('rien',()=>{sel=null});
+        T('diplomatie',()=>openDip());
+        T('bataille',()=>{S.cur={att:[A.id],def:[E.id],x:A.x,y:A.y,node:nearestNode(A.x,A.y,n=>true).i};openBattle()});S.cur=null;
+        for(const b of [...document.querySelectorAll('.ui-menu button, #bDip, #bMenu')].filter(b=>b.offsetParent))T('menu '+(b.id||b.textContent.trim()),()=>b.click());
+        T('à faire',()=>nvTodoList());
+        return JSON.stringify({err,me:ME()})})()`).then(JSON.parse);
+      const ok = prep.me === 'mac' && prep.armees > 0 && !r.err.length && !f.err.length && !p.errs.length && r.day >= 30;
+      note('Joueur sur une puissance ajoutée (Macédoine) : 30 jours et fenêtres', ok, JSON.stringify({ ...prep, jour: r.day, tick: r.err, fen: f.err.slice(0, 4), page: p.errs.slice(0, 3) }));
+    } catch (e) { note('Joueur sur une puissance ajoutée (Macédoine) : 30 jours et fenêtres', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-joueur.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   }
 

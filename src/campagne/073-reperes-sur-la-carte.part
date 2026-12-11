@@ -3,11 +3,11 @@
   const MK_DAYS=20,seenMk=new Set(),mkKey=m=>m.x+','+m.y+','+m.k,pingT=new Map();let mkMode=false,mkInit=false;
   const marks=()=>{if(!S.marks)S.marks=[];return S.marks};
   const myNick=()=>{try{return typeof MP!=='undefined'&&MP.role?(MP.nick||mpName(MP.me)||''):''}catch(e){return ''}};
-  function addMark(x,y,k,txt){const L=marks();while(L.length>=12)L.shift();const m={id:Math.random().toString(36).slice(2,9),x:+x.toFixed(2),y:+y.toFixed(2),k,side:'car',d:Math.floor(S.day)};
+  function addMark(x,y,k,txt){const L=marks();while(L.length>=12)L.shift();const m={id:Math.random().toString(36).slice(2,9),x:+x.toFixed(2),y:+y.toFixed(2),k,side:ME(),d:Math.floor(S.day)};
     const t=String(txt||'').trim().slice(0,60);if(t)m.txt=t;const by=myNick();if(by)m.by=by;L.push(m);seenMk.add(mkKey(m));pingT.set(m.id,performance.now());
     try{const W=window.__son;if(W&&W.ok())W.bell(W.now()+.02,880,.1)}catch(e){}save();renderAll()}
   function delMark(id){S.marks=marks().filter(m=>m.id!==id);save();renderAll()}
-  const hitMark=(sx,sy)=>{const s=view.s;for(const m of marks().slice().reverse()){if(m.side!=='car')continue;const X=m.x*s+view.ox,Y=m.y*s+view.oy;if(Math.hypot(sx-X,sy-(Y-16))<14)return m}return null};
+  const hitMark=(sx,sy)=>{const s=view.s;for(const m of marks().slice().reverse()){if(m.side!==ME())continue;const X=m.x*s+view.ox,Y=m.y*s+view.oy;if(Math.hypot(sx-X,sy-(Y-16))<14)return m}return null};
   // fenêtre pour poser un repère
   function askMark(sx,sy){const [x,y]=toWorld(sx,sy);const old=document.getElementById('mkPop');if(old)old.remove();
     const pop=document.createElement('div');pop.id='mkPop';const r=cv.getBoundingClientRect();
@@ -32,14 +32,14 @@
   // nouveaux repères des alliés : message, son, onde
   function checkNew(){const L=marks(),now=performance.now();
     if(!mkInit){mkInit=true;for(const m of L)seenMk.add(mkKey(m));return}
-    for(const m of L){const K=mkKey(m);if(seenMk.has(K))continue;seenMk.add(K);if(m.side!=='car'||m.by&&m.by===myNick())continue;pingT.set(m.id,now);const o=MK[m.k]||MK.ral;
+    for(const m of L){const K=mkKey(m);if(seenMk.has(K))continue;seenMk.add(K);if(m.side!==ME()||m.by&&m.by===myNick())continue;pingT.set(m.id,now);const o=MK[m.k]||MK.ral;
       let where='';try{const n=nearestNode(m.x,m.y);where=Math.hypot(n.x-m.x,n.y-m.y)<6?' à '+n.n:' près '+deN(n.n)}catch(e){}
       log(`${m.by?esc(m.by):'Un allié'} pose un repère${where} : <b>${o.n}</b>${m.txt?` — « ${esc(m.txt)} »`:''}.`);
       try{const W=window.__son;if(W&&W.ok()){const t=W.now()+.03;W.bell(t,660,.12);W.bell(t+.18,880,.1)}}catch(e){}}
     // repères expirés
     const d=Math.floor(S.day);if(L.some(m=>d-m.d>MK_DAYS))S.marks=L.filter(m=>d-m.d<=MK_DAYS)}
   function drawMarks(s){if(!S)return;checkNew();const L=S.marks;if(!L||!L.length)return;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);const now=performance.now();
-    for(const m of L){if(m.side!=='car')continue;const o=MK[m.k]||MK.ral,X=m.x*s+view.ox,Y=m.y*s+view.oy;
+    for(const m of L){if(m.side!==ME())continue;const o=MK[m.k]||MK.ral,X=m.x*s+view.ox,Y=m.y*s+view.oy;
       const pt=pingT.get(m.id);if(pt!=null){const k=(now-pt)/1000;if(k>6)pingT.delete(m.id);else for(let j=0;j<2;j++){const q=((k+j*.5)%1.2)/1.2;ctx.strokeStyle=o.c;ctx.globalAlpha=(1-q)*.9;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(X,Y,6+q*34,0,7);ctx.stroke()}ctx.globalAlpha=1}
       // hampe et fanion
       ctx.strokeStyle='rgba(20,14,8,.85)';ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X,Y-28);ctx.stroke();ctx.strokeStyle='#eadfc4';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X,Y-28);ctx.stroke();

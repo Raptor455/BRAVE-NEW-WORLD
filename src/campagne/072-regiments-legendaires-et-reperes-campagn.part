@@ -45,9 +45,9 @@ const LEGE={exp:null,expK:{}};
     return `Les ${L[0]} ${ROMAN[(used.size+1)%20]||''}`.trim()}
   function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${c.year} av. J.-C.)${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
   function promote(u,a,b,j){j=j||0;const g=u.lg;g.leg={n:makeName(u,b,j),c:Math.floor(rndB(b,j*7+31)*COLS.length),em:Math.floor(rndB(b,j*7+53)*EMB.length),d:Math.floor(S.day)};
-    const seen=a.side==='car'||visOfArmyL(a)>=1;
-    if(seen)log(`${a.side==='car'?'Gloire !':'L’ennemi a ses héros :'} le régiment ${esc(uName(u))} de ${esc(a.name||'l’armée')} devient légendaire : <b>${esc(g.leg.n)}</b>. Il reçoit son étendard (+8 % au combat, moral +20 % sur le terrain).`);
-    if(a.side==='car')try{const W=window.__son;if(W&&W.ok()){const t=W.now()+.4;W.horn(t,[[262,.3],[330,.3],[392,.3],[523,1.4]],.2,'e',0);W.crowd(t+.6,.18,0,6)}}catch(e){}}
+    const seen=a.side===ME()||visOfArmyL(a)>=1;
+    if(seen)log(`${a.side===ME()?'Gloire !':'L’ennemi a ses héros :'} le régiment ${esc(uName(u))} de ${esc(a.name||'l’armée')} devient légendaire : <b>${esc(g.leg.n)}</b>. Il reçoit son étendard (+8 % au combat, moral +20 % sur le terrain).`);
+    if(a.side===ME())try{const W=window.__son;if(W&&W.ok()){const t=W.now()+.4;W.horn(t,[[262,.3],[330,.3],[392,.3],[523,1.4]],.2,'e',0);W.crowd(t+.6,.18,0,6)}}catch(e){}}
   const visOfArmyL=a=>{try{return typeof visOfArmy==='function'?visOfArmy(a):visAt(a.x,a.y)}catch(e){return 0}};
   // ---- bilan d'une bataille, régiment par régiment ----
   function account(b,res,before,KA,KD,p){
@@ -59,7 +59,7 @@ const LEGE={exp:null,expK:{}};
     const run=(L,K,win)=>L.forEach((o,j)=>{const u=o.u,a=o.a;if(!u)return;
       const alive=a&&!a.dead&&a.units.includes(u);
       if(!alive){if(isLeg(u)){const W=(win?before.dA:before.wA)||[];const sideA=a&&a.side;
-          if(sideA==='car'||W.some(x=>x.side==='car')||visAt(b.x,b.y)>=1)log(`${esc(u.lg.leg.n)} ${win?'sont tombés jusqu’au dernier':'sont anéantis'} : ${sideA==='car'?'leur étendard est perdu':'leur étendard est pris'}.`);
+          if(sideA===ME()||W.some(x=>x.side===ME())||visAt(b.x,b.y)>=1)log(`${esc(u.lg.leg.n)} ${win?'sont tombés jusqu’au dernier':'sont anéantis'} : ${sideA===ME()?'leur étendard est perdu':'leur étendard est pris'}.`);
           for(const x of S.armies){if(x.dead)continue;const d=Math.hypot(x.x-b.x,x.y-b.y);if(d>30)continue;if(x.side===sideA)x.mor=Math.max(0,(x.mor==null?MOR0:x.mor)-8);else if(W.includes(x))x.mor=Math.min(100,(x.mor==null?MOR0:x.mor)+8)}}
         return}
       const g=u.lg=u.lg||{b:0,v:0,k:0,hf:[]};const was=gloire(u),wasLeg=isLeg(u);g.b++;if(win)g.v++;g.k+=K[j]||0;
@@ -67,7 +67,7 @@ const LEGE={exp:null,expK:{}};
       const big=(K[j]||0)>=Math.max(150,UT[u.t].men*.4);
       if(win||big){g.hf.push(hfTxt(b,win,K[j]||0)+(win&&upset?' — contre toute attente':''));if(g.hf.length>6)g.hf.shift()}
       if(!wasLeg&&g.v>=LG_VIC&&gloire(u)>=LG_PTS)promote(u,a,b,j+(L===A?0:100));
-      else if(wasLeg&&a.side==='car'&&win&&was<10&&gloire(u)>=10)log(`${esc(g.leg.n)} : leur renommée grandit encore (${Math.round(g.k).toLocaleString('fr-FR')} ennemis tués, ${g.v} victoires).`)});
+      else if(wasLeg&&a.side===ME()&&win&&was<10&&gloire(u)>=10)log(`${esc(g.leg.n)} : leur renommée grandit encore (${Math.round(g.k).toLocaleString('fr-FR')} ennemis tués, ${g.v} victoires).`)});
     run(A,kA,res.attWin);run(D,kD,!res.attWin)}
   const snapSide=ids=>{const L=[];for(const id of ids){const a=S.armies.find(x=>x.id===id);if(a)a.units.forEach(u=>L.push({u,a,t:u.t,d:u.d,men:u.men}))}return L};
   {const _ar=applyResult;applyResult=function(b,res){

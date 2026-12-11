@@ -247,10 +247,10 @@ const st=document.createElement('style');st.id='ui-bronze';st.textContent=css;do
 const _rTop=renderTop;
 renderTop=function(){_rTop();if(!S)return;
   document.querySelectorAll('.ui-menu button:not([title])').forEach(b=>{b.title=b.textContent.trim()});
-  const {inc,up}=income('car'),net=Math.round(inc-up);
-  let men=0;for(const a of S.armies)if(a.side==='car'&&!a.dead)for(const u of a.units)men+=u.men;
-  const sen=S.pol&&S.pol.bar!=null?Math.round(S.pol.bar):null;
-  $('gold').innerHTML=`<div class="ui-r" data-tt="Trésor, or de Carthage et solde du mois">${ico('coin',18)}<b>${Math.round(S.gold.car).toLocaleString('fr-FR')}</b><i class="${net<0?'neg':''}">${net>=0?'+':''}${net}</i></div>`+
+  const me=ME(),{inc,up}=income(me),net=Math.round(inc-up);
+  let men=0;for(const a of S.armies)if(a.side===me&&!a.dead)for(const u of a.units)men+=u.men;
+  const sen=me==='car'&&S.pol&&S.pol.bar!=null?Math.round(S.pol.bar):null;
+  $('gold').innerHTML=`<div class="ui-r" data-tt="Trésor, or ${me==='car'?'de Carthage':'de '+esc(sideName(me))} et solde du mois">${ico('coin',18)}<b>${Math.round(S.gold[me]||0).toLocaleString('fr-FR')}</b><i class="${net<0?'neg':''}">${net>=0?'+':''}${net}</i></div>`+
     `<div class="ui-r" data-tt="Hommes sous les armes, armées et garnisons">${ico('helm',18)}<b>${Math.round(men).toLocaleString('fr-FR')}</b></div>`+
     (sen!=null?`<div class="ui-r" data-tt="Sénat, appui des Barcides au Sénat de Carthage">${ico('col',18)}<b>${sen} %</b></div>`:'');
 };
@@ -275,7 +275,7 @@ renderLog=function(){const el=$('log');if(!el||!S)return;
 
 /* ---------- régiments en tuiles ---------- */
 unitLines=function(a,checks){
-  const rom=a.side!=='car';
+  const rom=a.side!==ME();
   return `<div class="ui-tiles">`+a.units.map((u,k)=>{const T=UT[u.t],f=u.men/T.men,nm=uName(u),sh=(u.d==null&&u.ds==null&&SHORT[u.t])||nm;
     return `<label class="ui-tile${rom?' rom':''}" title="${esc(nm)} · ${Math.round(u.men).toLocaleString('fr-FR')} hommes">${checks?`<input type="checkbox" data-k="${k}">`:''}${symSVG(T.k,26)}<span class="n">${esc(sh)}</span><b>${Math.round(u.men).toLocaleString('fr-FR')}</b><u><i class="${f<.5?'lo':''}" style="width:${Math.round(Math.min(1,f)*100)}%"></i></u></label>`}).join('')+`</div>`};
 
@@ -287,11 +287,11 @@ function decorate(){
   if(sel&&!el.querySelector('.ui-x')){const x=document.createElement('button');x.type='button';x.className='ui-x';x.title='Désélectionner (Échap)';x.innerHTML=ico('x',14);x.onclick=()=>{sel=null;renderAll()};el.prepend(x)}
   // médaillon devant le titre
   const h2=el.querySelector('h2');
-  if(h2&&!h2.closest('.ui-head')){let cls='',ch='';
-    if(sel&&sel.a){cls=sel.a.side==='car'?'':'rom';ch=(sel.a.name||'?').replace(/^(Garnison d(?:e |')|Armée )/,'').charAt(0)}
+  if(h2&&!h2.closest('.ui-head')){let cls='',ch='',sty='';
+    if(sel&&sel.a){const sd=sel.a.side;cls=sd==='car'?'':'rom';if(sd!=='car'&&sd!=='rom'&&isMajor(sd)){const c=FAC[sd].c;sty=` style="background:radial-gradient(circle at 35% 30%,${rgb(c.map(v=>Math.min(255,v*1.15+30)),1)},${rgb(c.map(v=>v*.45),1)})"`}ch=(sel.a.name||'?').replace(/^(Garnison d(?:e |')|Armée )/,'').charAt(0)}
     else if(sel&&sel.f){cls='fl';ch=''}else if(sel&&sel.n!=null){cls='tw'}else{cls='';ch=''}
     const w=document.createElement('div');w.className='ui-head';h2.before(w);
-    w.innerHTML=`<div class="ui-med ${cls}">${sel&&sel.f?ico('ship',24):sel&&(sel.n!=null||sel.v!=null)?ico('tower',24):ch?esc(ch):ico('tanit',24)}</div>`;w.appendChild(h2)}
+    w.innerHTML=`<div class="ui-med ${cls}"${sty}>${sel&&sel.f?ico('ship',24):sel&&(sel.n!=null||sel.v!=null)?ico('tower',24):ch?esc(ch):ico('tanit',24)}</div>`;w.appendChild(h2)}
   // sans sélection : on garde la liste, pas le mode d'emploi ni la légende (dans l'aide)
   if(!sel){const p=el.querySelector('.ui-head + p.sub');if(p)p.remove();
     el.querySelectorAll('h3').forEach(h=>{if(/^Légende/.test(h.textContent)){const n=h.nextElementSibling;if(n&&n.tagName==='P')n.remove();h.remove()}})}
