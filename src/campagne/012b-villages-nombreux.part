@@ -1,0 +1,23 @@
+/* ================= VILLAGES NOMBREUX ================= */
+// Des milliers de villages (colonies, hameaux de colons) : rien ne doit parcourir tous les villages ni tout S.vil à chaque appel.
+// Les recherches passent par la grille VB (villagesIn, nearestVillage) ; le dessin ne prend que les villages de la vue ou de la tuile.
+// Pillages par ville : un seul passage sur S.vil par jour (ou après un pillage), au lieu d'un passage par ville et par appel.
+let VRU=null,VRU_G=0;
+const VRU_W={ferme:.1,village:.25,bourg:.6}; // poids d'un village pour la production des dépôts (bloc 080, hubHinter)
+// à appeler si l'on touche S.vil[id].r ailleurs que par vPillage / vBurn
+const vilTouch=()=>{VRU_G++};
+// st.r est un jour entier : « pillé » ne change qu'au changement de jour, d'où la clé floor(S.day)
+function vilRuins(){const d=Math.floor(S.day);if(VRU&&VRU.S===S&&VRU.vil===S.vil&&VRU.d===d&&VRU.g===VRU_G&&VRU.nv===VIL.length)return VRU;
+  const loss={},w={};if(S.vil)for(const id in S.vil){const st=S.vil[id];if(!st.r||S.day>=st.r)continue;const v=VIL[id];if(!v)continue;
+    loss[v.t]=(loss[v.t]||0)+VK[v.k].inc;w[v.t]=(w[v.t]||0)+(VRU_W[v.k]||.2)}
+  return VRU={S,vil:S.vil,d,g:VRU_G,nv:VIL.length,loss,w}}
+ruinLoss=function(n){return vilRuins().loss[n.i]||0};
+{const _p=vPillage,_b=vBurn;vPillage=function(){try{return _p.apply(this,arguments)}finally{VRU_G++}};vBurn=function(){try{return _b.apply(this,arguments)}finally{VRU_G++}}}
+// tuiles du fond touchées par une zone : seules celles-là seront redessinées (pas de TGEN++, qui refait toute la carte)
+function tilesDirty(x0,y0,x1,y1){let n=0;if(typeof TILES==='undefined')return 0;
+  for(const [k,T] of TILES){const p=k.split('/'),sz=TS/2**T.L,i=+p[1],j=+p[2];if(i*sz>x1||(i+1)*sz<x0||j*sz>y1||(j+1)*sz<y0)continue;if(T.gen!==-1){T.gen=-1;n++}}return n}
+// nouveau village en cours de partie (colonisation) : même fiche que ceux de buildVillages, rangé dans la grille, tuiles voisines à refaire.
+// o={x,y,k} au minimum ; t, cul, seed et n se déduisent. Renvoie le village (ou null hors des terres d'une ville).
+function vilAdd(o){const x=o.x,y=o.y,k=o.k||'village',t=o.t!=null?N[o.t]:townAt(x,y);if(!t)return null;
+  const cul=o.cul||cityStyle(t),seed=o.seed!=null?o.seed:700000+VIL.length,v=Object.assign({},o,{id:VIL.length,x,y,k,t:t.i,cul,seed,n:o.n||vName(cul,k,seed)});
+  VIL.push(v);const key=vBucket(x,y);if(!VB.has(key))VB.set(key,[]);VB.get(key).push(v);tilesDirty(x-4,y-4,x+4,y+4);return v}
