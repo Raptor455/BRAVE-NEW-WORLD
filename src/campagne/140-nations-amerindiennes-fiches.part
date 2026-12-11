@@ -1,0 +1,118 @@
+/* ================= NATIONS AMÉRINDIENNES : FICHES ET ÉTAT (fil « Diplomatie amérindienne et traités », blocs 140-149) =================
+   Les nations amérindiennes sont des peuples mineurs (FAC avec .a, S.fac[f]) tenus par l'IA, jamais jouables.
+   Fiches : NATIONS_1607 (fil « Lieux de 1607 et nations amérindiennes », blocs 110-114) si elle existe, sinon IND_REPLI ci-dessous
+   pour les nations du bloc 007b. Format lu de façon tolérante, champs facultatifs :
+     id → {n, c:[r,g,b], cul, cap:'id du lieu', vil:['ids'], chef, t:'fier|cupide|prudent|belliqueux|ambitieux|fidele',
+           w:[['commerce'],['guerre','id'],['terres'],['cadeaux'],['armes'],['mission'],['protect'],['or'],['butin']], r:['rivaux'], a:['amis'],
+           att:{fra:30,ang:-10,…} (attitude de départ par puissance), pop, guerriers, terr:[[lon,lat],…] (territoire), guerres:['ids en guerre en 1607'], src}  (les noms de FAC sont au pluriel : « les Wendats », « des Wendats »)
+   État S.ind (sauvegardé avec la partie) :
+     pop/pop0 : habitants par nation · rep[puissance] : réputation commune auprès de toutes les nations (0-100)
+     war : [{a,b,d0,la,lb}] guerres entre nations · ptr : [{id,f,p,k,d0,until,…}] traités des puissances de l'IA avec les nations
+     mis[f] : {p,d0,conv,div} mission · epi[f] : jour de la dernière épidémie · ces['f|p'] : terres cédées · base['f|p'] : établissements de départ
+     jr : chronique chiffrée [{d,k,f,g,p,t}] (k : traite, guerre, paix, raid, epidemie, mission, rupture, cession, prise)
+   API pour les autres fils : indIs(f), indList(), indLandAt(x,y), indCanSettle(side,x,y), indOnFound(side,x,y), indMonopole(f), indWarriors(f). */
+const IND_REPLI={
+  hur:{chef:'Atironta, chef des Arendarhonons',t:'fidele',w:[['commerce'],['guerre','iro'],['armes']],r:['iro'],a:['inn','abe'],att:{fra:30,ang:0,hol:5},pop:25000,guerres:['iro']},
+  iro:{chef:"le Grand Conseil d'Onontagué",t:'belliqueux',w:[['guerre','hur'],['armes'],['butin'],['terres']],r:['hur','inn','abe'],att:{fra:-30,ang:0,hol:20},pop:20000,guerres:['hur','inn']},
+  pow:{chef:'Wahunsenacawh, le Powhatan',t:'ambitieux',w:[['terres'],['cadeaux'],['armes']],att:{ang:0,fra:0},pop:15000},
+  wam:{chef:'Ousamequin, grand sachem',t:'prudent',w:[['protect'],['commerce'],['terres']],att:{ang:5,fra:5,hol:5},pop:12000},
+  abe:{chef:'les sagamos abénaquis',t:'fidele',w:[['commerce'],['protect'],['guerre','iro']],r:['iro'],a:['hur','inn'],att:{fra:25,ang:-5},pop:10000},
+  inn:{chef:'Anadabijou, grand sagamo',t:'prudent',w:[['commerce'],['guerre','iro'],['cadeaux']],r:['iro'],a:['hur','abe'],att:{fra:35,ang:0},pop:5000}
+};
+// puissances du scénario d'essai (bloc 007b) : la France joue en 'car', l'Angleterre en 'rom'
+const IND_ALIAS={car:'fra',rom:'ang'};
+const indSrc=()=>(typeof NATIONS_1607!=='undefined'&&NATIONS_1607)||{};
+const indFiche=f=>indSrc()[f]||IND_REPLI[f]||null;
+// une nation amérindienne : un peuple mineur en jeu qui a une fiche (ou marqué FAC[f].ind)
+const indIs=f=>!!(f&&FAC[f]&&!isMajor(f)&&S&&S.fac&&S.fac[f]&&(FAC[f].ind||indFiche(f)));
+let IND_L=null,IND_LD=-1;
+function indList(){if(!S||!S.fac)return [];const d=Math.floor(S.day);if(IND_L&&IND_LD===d)return IND_L;IND_LD=d;return IND_L=Object.keys(S.fac).filter(indIs)}
+const indAtt=(Fi,p)=>{const A=Fi&&Fi.att;if(!A)return null;if(A[p]!=null)return A[p];const q=IND_ALIAS[p];return q&&A[q]!=null?A[q]:null};
+const indKey=(f,p)=>f+'|'+p;
+// noms des puissances avec l'article : « avec l’Angleterre », « au Portugal », « des Provinces-Unies »
+const IND_ART={France:'la France',Angleterre:'l’Angleterre',Espagne:'l’Espagne','Provinces-Unies':'les Provinces-Unies',Portugal:'le Portugal','Suède':'la Suède',Danemark:'le Danemark'};
+const indLe=p=>FAC[p]&&FAC[p].a?dvLes(p):IND_ART[sideName(p)]||sideName(p);
+const indA=p=>{const l=indLe(p);return l.startsWith('le ')?'au '+l.slice(3):l.startsWith('les ')?'aux '+l.slice(4):'à '+l};
+const indDe=p=>{const l=indLe(p);return l.startsWith('le ')?'du '+l.slice(3):l.startsWith('les ')?'des '+l.slice(4):/^[AEIOUÉÈÂÎH]/i.test(l)?'d’'+l:'de '+l};
+const indJour=()=>Math.floor(S.day);
+// enregistrement des fiches dans FAC (nations nouvelles de NATIONS_1607), DV_P (chef, caractère, désirs, rivaux, amis) et les articles
+function indRegister(){const L={...IND_REPLI,...indSrc()};
+  for(const f in L){const Fi=L[f];if(!Fi)continue;
+    if(!FAC[f]){if(!indSrc()[f])continue;FAC[f]={n:Fi.n||f,c:Fi.c||[140,120,90],a:[0,0],cul:Fi.cul||'gau'}}
+    if(!FAC[f].a&&!FAC[f].a0)continue;FAC[f].ind=1;if(Fi.cul&&!FAC[f].cul)FAC[f].cul=Fi.cul;
+    if(!DV_P[f]||Fi.chef)DV_P[f]={c:Fi.chef||(DV_P[f]&&DV_P[f].c)||'le conseil des chefs',t:DV_TR[Fi.t]?Fi.t:'prudent',w:(Fi.w&&Fi.w.length?Fi.w:[['commerce']]),r:Fi.r||[],a:Fi.a||[]};
+    // « la Confédération illinoise », « la Ligue … » : un nom au singulier prend l'article la (dvLes, dvDes du bloc 077)
+    if(typeof DV_SG!=='undefined'&&!DV_SG[f]&&/^(Confédération|Ligue|Nation)\b/.test(FAC[f].n))DV_SG[f]='la '+FAC[f].n;
+    try{PEU_WAR.add(f)}catch(e){}}}
+indRegister();
+// première rencontre avec l'état de la partie : population, attitudes de départ, guerres de 1607, établissements déjà là
+function indInit(){if(!S||!S.fac)return;IND_L=null;const fresh=!S.ind;const I=S.ind=S.ind||{};
+  I.pop=I.pop||{};I.pop0=I.pop0||{};I.rep=I.rep||{};I.war=I.war||[];I.ptr=I.ptr||[];I.mis=I.mis||{};I.epi=I.epi||{};I.ces=I.ces||{};I.base=I.base||{};I.jr=I.jr||[];I.al=I.al||{};I.mono=I.mono||{};if(I.uid==null)I.uid=1;
+  for(const f of indList()){const Fi=indFiche(f)||{};
+    if(I.pop[f]==null){const v=dvTowns(f).reduce((s,n)=>s+1500*(1+n.size),0);I.pop[f]=I.pop0[f]=Math.max(1500,Math.round(Fi.pop||v||3000))}
+    // les régiments de la nation : guerriers et tireurs (types Pike & Shot du bloc 092)
+    if(S.peu&&S.peu[f]&&!(S.peu[f].mix||[]).every(t=>t==='guerriers'||t==='tireurs'))S.peu[f].mix=indMix();
+    for(const a of S.armies)if(a.side===f&&!a.dead)for(const u of a.units)if(u.t!=='guerriers'&&u.t!=='tireurs'&&UT.guerriers){const t=u.t==='sling'||u.t==='velites'?'tireurs':'guerriers';u.men=Math.round(u.men*UT[t].men/(UT[u.t]?UT[u.t].men:UT[t].men));u.t=t}}
+  for(const p of sidesList())if(I.rep[p]==null)I.rep[p]=50;
+  // attitudes de départ : pour chaque puissance présente dans les premiers jours (le scénario peut en ajouter après newGame)
+  I.attD=I.attD||{};if(S.day<5)for(const p of sidesList()){if(I.attD[p])continue;I.attD[p]=1;for(const f of indList()){const v=indAtt(indFiche(f),p);if(v!=null)S.fac[f][p]=v;if(I.base[indKey(f,p)]==null)I.base[indKey(f,p)]=indSettled(f,p)}}
+  if(fresh||!I.done){I.done=1;
+    for(const f of indList()){const Fi=indFiche(f)||{},F=S.fac[f];
+      for(const p of sidesList())I.base[indKey(f,p)]=indSettled(f,p);
+      for(const g of Fi.guerres||[])if(indIs(g)&&!indAtWar(f,g))I.war.push({a:f,b:g,d0:indJour(),la:0,lb:0,h:1})}}}
+const indMix=()=>UT.guerriers&&UT.tireurs?['guerriers','tireurs','guerriers']:['iber'];
+// part des combattants : guerriers/pop de la fiche si elle les donne (entre 12 et 30 %), sinon 22 %
+const indShare=f=>{const Fi=indFiche(f);return Fi&&Fi.guerriers&&Fi.pop?dvClamp(Fi.guerriers/Fi.pop,.12,.3):.22};
+const indWarriors=f=>Math.round(((S.ind&&S.ind.pop[f])||0)*indShare(f));
+function indLog(k,f,g,p,t,show){const I=S.ind;if(!I)return;I.jr.push({d:indJour(),k,f,g:g||null,p:p||null,t});if(I.jr.length>160)I.jr.splice(0,I.jr.length-160);if(show!==false)log(t)}
+/* ---- les terres d'une nation : le polygone de sa fiche (terr, en longitude/latitude), sinon 110 km autour de ses villages ---- */
+const IND_R=110;let IND_POLY={},IND_TC={},IND_TD=-1;
+// villages d'une nation, gardés le temps d'une journée (les calculs de terres les demandent souvent)
+function indTowns(f){const d=Math.floor(S.day);if(d!==IND_TD){IND_TC={};IND_TD=d}return IND_TC[f]||(IND_TC[f]=dvTowns(f))}
+function indPoly(f){if(IND_POLY[f]!==undefined)return IND_POLY[f];const Fi=indFiche(f),T=Fi&&Fi.terr;let P=null;
+  try{if(T&&T.length>=3&&typeof prj==='function')P=T.map(q=>prj(q[0],q[1]))}catch(e){P=null}return IND_POLY[f]=P}
+function inPoly(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function indLandHas(f,x,y){const P=indPoly(f);if(P)return inPoly(P,x,y);return indTowns(f).some(n=>Math.abs(n.x-x)<IND_R&&Math.abs(n.y-y)<IND_R&&Math.hypot(n.x-x,n.y-y)<IND_R)}
+function indLandAt(x,y){for(const f of indList())if(indLandHas(f,x,y))return f;return null}
+// établissements d'une puissance sur les terres d'une nation : ses lieux, plus les villages fondés en cours de partie (VIL après IND_VIL0)
+let IND_VIL0=null,IND_SC={},IND_SD=-1;
+function indSettled(f,p){const d=Math.floor(S.day),key=f+'|'+p;if(d!==IND_SD){IND_SC={};IND_SD=d}if(IND_SC[key]!=null)return IND_SC[key];return IND_SC[key]=indSettled0(f,p)}
+function indSettled0(f,p){let k=0;for(const n of N)if(!n.col&&ownerN(n.i)===p&&indLandHas(f,n.x,n.y))k++;
+  try{if(IND_VIL0==null)IND_VIL0=VIL.length;for(let i=IND_VIL0;i<VIL.length;i++){const v=VIL[i];if(v&&ownerN(v.t)===p&&indLandHas(f,v.x,v.y))k++}}catch(e){}return k}
+const indCeded=(f,p)=>!!(S.ind&&S.ind.ces[indKey(f,p)]);
+const indPress=(f,p)=>indCeded(f,p)?0:Math.max(0,indSettled(f,p)-((S.ind&&S.ind.base[indKey(f,p)])||0));
+// pour la colonisation (fil 4) : peut-on fonder ici ? {ok, f (nation dont ce sont les terres), ceded, front (une ligne de frontière l'interdit)}
+function indCanSettle(side,x,y){if(!S||!S.ind)return {ok:true,f:null};const f=indLandAt(x,y);if(!f)return {ok:true,f:null};
+  const ceded=indCeded(f,side),front=!ceded&&indFront(f,side);return {ok:!front,f,ceded,front,why:front?`Une ligne de frontière vous interdit les terres ${dvDes(f)}.`:ceded?'':`Terres ${dvDes(f)} : s'y établir sans cession les fâchera.`}}
+// à appeler après une fondation (fil 4) : la nation dont ce sont les terres réagit tout de suite
+function indOnFound(side,x,y){if(!S||!S.ind)return;const f=indLandAt(x,y);if(!f||indCeded(f,side))return;const F=S.fac[f];
+  F[side]=(F[side]||0)-6;if(side===ME()){F.why=F.why||{};F.why['vos colons sur leurs terres']=(F.why['vos colons sur leurs terres']||0)-6}
+  if(indFront(f,side))indFrontBreach(f,side)}
+const indFront=(f,p)=>p===ME()?!!(S.tr||[]).some(T=>T.f===f&&T.cl.frontiere!=null):(S.ind.ptr||[]).some(t=>t.f===f&&t.p===p&&t.k==='frontiere');
+const indMonopole=f=>{const m=S&&S.ind&&S.ind.mono[f];return m&&m.until>S.day?m.p:null};
+const indAtWar=(a,b)=>!!(S.ind&&S.ind.war.some(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a)));
+const indWarsOf=f=>(S.ind?S.ind.war:[]).filter(w=>w.a===f||w.b===f);
+const indPtrOf=(f,p)=>(S.ind?S.ind.ptr:[]).filter(t=>t.f===f&&(p==null||t.p===p));
+// fin d'une alliance militaire (échue, ou remplacée) : le traité de l'IA qui la portait tombe aussi
+function indAlEnd(f){const al=S.ind.al[f];if(!al)return;delete S.ind.al[f];S.ind.ptr=S.ind.ptr.filter(t=>!(t.f===f&&t.k==='milit'&&t.p===al.p))}
+// une fondation au-delà d'une ligne de frontière : le traité est rompu
+function indFrontBreach(f,side){if(side===ME()){const T=(S.tr||[]).find(t=>t.f===f&&t.cl.frontiere!=null);if(T)trBreak(T,'vos colons ont franchi la ligne de frontière')}
+  else{const T=S.ind.ptr.find(t=>t.f===f&&t.p===side&&t.k==='frontiere');if(T)indPtrEnd(T,'ses colons ont franchi la ligne')}}
+// S.ind est prêt dès que les traités le sont (négociation ouverte au jour 0, vieille sauvegarde)
+{const _ti=trInit;trInit=function(){const r=_ti.apply(this,arguments);try{if(S&&S.fac&&!S.ind)indInit()}catch(e){console.error(e)}return r}}
+{const _po=poolOf;poolOf=function(f){if(indIs(f)&&UT.guerriers)return Math.random()<.35?'tireurs':'guerriers';return _po.apply(this,arguments)}}
+{const _pm=peuMix;peuMix=function(f){if(indIs(f))return indMix();return _pm.apply(this,arguments)}}
+// la levée d'une nation suit ses guerriers (environ 700 par « taille »), donc ses pertes et ses épidémies
+{const _pp=peuP;peuP=function(f){const v=_pp.apply(this,arguments);if(!indIs(f)||!S.ind)return v;return Math.max(v*Math.min(1,(S.ind.pop[f]||1)/(S.ind.pop0[f]||1)),indWarriors(f)/700)}}
+// une nation ne livre pas ses villages à une puissance : l'alliance (bloc 021, IA comprise) devient une alliance militaire, villages gardés
+{const _ja=joinAlliance;joinAlliance=function(f,side){if(!indIs(f)||!S.ind||!isMajor(side))return _ja.apply(this,arguments);
+  const F0=S.fac[f],cur=S.ind.al[f];if(cur&&cur.until>S.day)return;if(side!==ME()&&(F0.otD||F0.neu>S.day))return;if(cur)indAlEnd(f);const e=foesOf(side).find(isMajor)||null;if(side===ME()){S.ind.al[f]={p:side,e,until:indJour()+720};S.fac[f][side]=Math.min(100,(S.fac[f][side]||0)+5);indLog('traite',f,null,side,`${dvC(dvLes(f))} concluent une alliance militaire avec vous ; ils gardent leurs villages.`)}
+  else{const T=indPtrSign(f,side,'milit',720,{e});S.ind.al[f]={p:side,e,until:T.until}}}}
+// carte du monde en essai : l'IA et les événements écrits pour Rome (aiTurn, eventsMonthly) cherchent des lieux de 218 av. J.-C. ;
+// une erreur n'y arrête plus la journée (le scénario 1607 du fil 1 les remplace)
+const indGarde=(fn,k)=>{let vu=false;return function(){if(!MONDE)return fn.apply(this,arguments);try{return fn.apply(this,arguments)}catch(e){if(!vu){vu=true;console.warn('carte du monde : '+k+' ignoré ('+e.message+')')}}}};
+if(MONDE){if(typeof aiTurn==='function')aiTurn=indGarde(aiTurn,'aiTurn');if(typeof eventsMonthly==='function')eventsMonthly=indGarde(eventsMonthly,'eventsMonthly')}
+const indReset=()=>{IND_POLY={};IND_VIL0=null;IND_L=null;IND_LD=-1;IND_TC={};IND_TD=-1;IND_SC={};IND_SD=-1};
+{const _ng=newGame;newGame=function(){indReset();const r=_ng.apply(this,arguments);try{if(S)delete S.ind}catch(e){}return r}}
+{const _al=afterLoad;afterLoad=function(){const r=_al.apply(this,arguments);try{indReset();if(S&&S.fac)indInit()}catch(e){console.error(e)}return r}}
+/* ================= FIN NATIONS AMÉRINDIENNES : FICHES ET ÉTAT ================= */

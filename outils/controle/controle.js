@@ -23,10 +23,14 @@
 //  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche ;
 //  11 bis. que le scénario 1607 (carte du monde, carte par défaut) démarre pour chaque puissance jouable et tienne 60 jours ;
 //  11 ter. que les lieux de 1607 et les nations amérindiennes (?carte=monde&lieux=1607) soient cohérents et jouables 30 jours ;
-//  12. qu'une colonie y fonde 2 villages et 1 fort en un an, qu'un bourg de 2 000 habitants y devienne ville, et que la reprise
+//  12. qu'un an de commerce sur la carte du monde passe sans erreur (comptoir, navires vendus en Europe, flotte de l'argent,
+//      recettes par marchandise égales à l'or encaissé, prix qui baisse quand on inonde le marché) ;
+//  13. qu'en un an du scénario 1607 une nation amérindienne signe un traité et une autre entre en guerre, que les clauses
+//      propres aux nations s'appliquent et que rompre un traité avec l'une fâche toutes les autres ;
+//  14. qu'une colonie y fonde 2 villages et 1 fort en un an, qu'un bourg de 2 000 habitants y devienne ville, et que la reprise
 //      d'une sauvegarde redonne les mêmes villages, villes et zones explorées (étape « colonie »).
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, colonie)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, commerce, nations, colonie)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -391,6 +395,39 @@ async function main() {
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   } else if (veut('colonie')) note('Colonisation : données de la carte du monde absentes, contrôle sauté', true);
 
+
+  // 8 bis. nations amérindiennes (carte du monde) : en un an, une nation signe un traité et une autre entre en guerre ;
+  //        les clauses propres aux nations s'appliquent, et rompre un traité avec l'une fâche toutes les autres
+  if (veut('nations') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    const nom = 'Nations amérindiennes : un traité signé et une nation qui entre en guerre en un an, clauses et réputation commune';
+    try {
+      p = await page('?carte=monde');
+      await p.click('#chgNew'); await p.waitForTimeout(600);
+      if (await p.evaluate(() => !!document.querySelector('#stPeo [data-peo="fra"]'))) {
+        await p.evaluate(() => document.querySelector('#stPeo [data-peo="fra"]').click()); await p.waitForTimeout(200);
+        await p.evaluate(() => document.getElementById('stGo').click());
+        await p.waitForFunction(() => typeof window.__ev === 'function' && !(document.querySelector('#chgNew') || {}).offsetParent, null, { timeout: 90000 }).catch(() => {});
+        await p.waitForTimeout(2500); await p.evaluate(() => { const b = document.getElementById('mGo'); if (b) b.click(); }); await p.waitForTimeout(1000);
+      } else await commencer(p);
+      // hasard reproductible pour cette étape : le même tirage à chaque contrôle
+      await p.ev(`(()=>{let a=1607;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};return 1})()`);
+      const r = await jours(p, 360);
+      const v = await p.ev(`(()=>{const L=indList(),jr=S.ind.jr,tr=jr.filter(e=>e.k==='traite'),gu=jr.filter(e=>e.k==='guerre'&&e.d>0);
+        const f=L.find(g=>contact(ME(),g)&&!(S.fac[g].st||'').startsWith('guerre_')&&!(S.fac[g].st||'').startsWith('allie_')&&!trOf(g).length&&!S.ind.mis[g])||L.find(g=>S.fac[g].st==='neutre');
+        S.fac[f][ME()]=40;trApply(f,{tr:1,dur:720,cl:{cadeaux:30,frontiere:1,mission:1}});const T=S.tr.find(t=>t.f===f&&t.cl.cadeaux!=null&&t.cl.frontiere!=null);
+        const mis=!!(S.ind.mis[f]&&S.ind.mis[f].p===ME()),autres=L.filter(g=>g!==f),av=autres.map(g=>S.fac[g][ME()]),rep0=indRep(ME());
+        if(T)trBreak(T,'essai');const ap=autres.map(g=>S.fac[g][ME()]);
+        let html='';try{openDip(f);html=(document.getElementById('modal')||{}).innerHTML||''}catch(e){html='ERR '+e.message}
+        return JSON.stringify({n:L.length,traites:tr.length,guerres:gu.length,ex:[...tr.slice(0,2),...gu.slice(0,2)].map(e=>e.t),f,signe:!!T,mis,
+          tous:autres.length>0&&autres.every((g,k)=>ap[k]<av[k]),rep:[Math.round(rep0),Math.round(indRep(ME()))],fiche:html.includes('Nation amérindienne'),
+          pop:L.map(g=>g+':'+S.ind.pop[g]).join(' '),chron:jr.length})})()`).then(JSON.parse);
+      await p.waitForTimeout(500); await p.screenshot({ path: path.join(RAPPORT, 'nations.png') });
+      const ok = !r.err.length && !p.errs.length && r.day >= 360 && v.n >= 4 && v.traites >= 1 && v.guerres >= 1 && v.signe && v.mis && v.tous && v.rep[1] < v.rep[0] && v.fiche;
+      note(nom, ok, JSON.stringify({ jour: r.day, tick: r.err, page: p.errs.slice(0, 3), ...v }));
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-nations.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  } else if (veut('nations')) note('Nations amérindiennes : données de la carte absentes (carte/monde/), contrôle sauté', true);
   // 8 bis. scénario 1607 : chaque puissance jouable choisie à l'écran de départ, démarrage (titre, date, bandeau, puissances du registre,
   //        armées et flottes) puis 60 jours sans erreur ni défaite
   if (veut('1607') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
@@ -433,6 +470,31 @@ async function main() {
       note(`Lieux de 1607 : ${v.n} lieux, ${v.nations} nations, ${v.sites} sites, 30 jours`, bon, JSON.stringify({ ...v, err: v.err.slice(0, 5), mer: v.mer.length + " (côtes, avant les tuiles fines) : " + v.mer.slice(0, 6).join(" "), jours: j, page: p.errs.slice(0, 3) }));
       await p.screenshot({ path: path.join(RAPPORT, 'lieux-1607.png') });
     } catch (e) { note('Lieux de 1607', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-lieux-1607.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
+
+  // 8 quater. commerce et comptoirs (carte du monde) : un an de commerce, recettes par marchandise cohérentes,
+  // un comptoir du joueur, des navires arrivés en Europe, la flotte de l'argent, un marché qui baisse quand on l'inonde
+  if (veut('commerce') && !RAPIDE && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    const nom = 'Commerce : un an de commerce et de traite sur la carte du monde';
+    try {
+      p = await page('?carte=monde'); await commencer(p);
+      const r0 = await p.ev(`(()=>{const me=ME();if(!comFlotaSide()&&FAC.esp)addPower('esp',{});comInit();S.gold[me]=Math.max(S.gold[me]||0,600);
+        const own=N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===me&&comNeighbours(n,me).length).sort((a,b)=>b.size-a.size);
+        return JSON.stringify({me,esp:comFlotaSide(),cpt:own.length?comFound(own[0].id,me):false,col:N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===me).length})})()`).then(JSON.parse);
+      const r = await jours(p, 365);
+      const c = await p.ev(`(()=>{const me=ME(),C=S.com,Y=comYear(me),k=Object.keys(Y),sum=k.reduce((a,g)=>a+Y[g],0);
+        const all=sidesList().every(s=>Object.values(comYear(s)).every(v=>isFinite(v)&&v>=0)),tot=C.tot[me]||0;
+        const p0=comPrice('four');comSell(me,'four',600);const p1=comPrice('four');
+        try{openTrade()}catch(e){return JSON.stringify({ui:String(e.message)})}const ui=/Recettes de/.test(document.getElementById('mcard').innerText);closeModal();
+        return JSON.stringify({rev:Object.fromEntries(k.map(g=>[g,Math.round(Y[g])])),sum:Math.round(sum),tot:Math.round(tot),all,arr:C.arr[me]||0,lost:C.lost[me]||0,
+          fl:C.fl.n+C.fl.lost+(C.cv.some(x=>x.k==='flota')?1:0),cpt:Object.values(C.cpt).filter(x=>x.side===me).length,prix:[+p0.toFixed(2),+p1.toFixed(2)],ui,ko:JSON.stringify(C).length})})()`).then(JSON.parse);
+      const ok = !r.err.length && !p.errs.length && r.day >= 365 && r0.cpt && c.all && Math.abs(c.sum - c.tot) <= 2 && c.rev.four > 0 && c.arr >= 2
+        && c.fl >= 1 && c.prix[1] < c.prix[0] * .75 && c.ui && c.ko < 300000;
+      note(nom, ok, JSON.stringify({ depart: r0, jour: r.day, ...c, tick: r.err, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'commerce.png') });
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-commerce.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   }
 
