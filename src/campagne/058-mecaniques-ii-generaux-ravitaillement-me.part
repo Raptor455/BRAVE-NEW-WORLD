@@ -5,7 +5,7 @@
 // 'rom' le camp de l'ordinateur (Carthage). realSide() rend le vrai peuple d'un camp.
 const realSide=s=>S&&S.mirror?(s==='car'?'rom':s==='rom'?'car':s):s;
 const sideOfReal=r=>S&&S.mirror?(r==='car'?'rom':r==='rom'?'car':r):r;
-const capOf=s=>realSide(s)==='rom'?NI.roma:NI.carthago;
+const capOf=s=>S&&S.cap&&S.cap[s]!=null&&NI[S.cap[s]]!=null?NI[S.cap[s]]:realSide(s)==='rom'?NI.roma:NI.carthago;
 const yearNow=()=>cal(Math.floor(S.day)).year;
 const rnd=L=>L[Math.floor(Math.random()*L.length)];
 

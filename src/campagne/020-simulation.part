@@ -70,13 +70,15 @@ function daily(d){
   fleetsDaily(d);villagesDaily();
   for(const id in S.q){const q=S.q[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side)addRecruit(i,q.side,q.t,q.ds);delete S.q[id]}}
   if(d%30===0){
-    for(const side of ['car','rom']){const {inc,up}=income(side);S.gold[side]=Math.max(0,S.gold[side]+inc-up);if(side==='car'&&S.gold.car===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
+    for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
     const c=cal(d);if(c.mo===2)log(`Printemps ${c.year} av. J.-C. : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
   }
   if(d%5===0)aiTurn();
+  // puissances ajoutées (ni Carthage ni Rome) : l'IA générale, tous les deux jours
+  if(d%2===0)for(const s of aiSides())if(s!=='car'&&s!=='rom'&&!S.over)try{aiSide(s)}catch(e){console.error(e)}
   save();
 }
 function cleanArmy(a){

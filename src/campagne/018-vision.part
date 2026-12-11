@@ -39,11 +39,11 @@ function sourcesOf(side){const L=[];
   for(const f of S.fleets||[])if(f.side===side)L.push([f.x,f.y,f.task&&f.task.k==='patrol'?VIS.fpat:VIS.fleet,15]);
   for(const p of S.tpat||[])if(p.side===side)L.push([p.x,p.y,VIS.pat,10]);
   return L}
-function computeVis(){SRC=sourcesOf('car')}
+function computeVis(){SRC=sourcesOf(ME())}
 function computeVisR(){SRCR=sourcesOf('rom');if(S.par)for(const p of S.par)if(p.side==='rom')SRCR.push([p.x,p.y,p.k==='scout'?45:12])}
 function visAt(x,y){return visIn(SRC,x,y)}
 const visAtR=(x,y)=>visIn(SRCR,x,y);
-const visOfArmy=a=>a.side==='car'?2:visAt(a.x,a.y);
+const visOfArmy=a=>a.side===ME()?2:visAt(a.x,a.y);
 /* patrouilles de cavalerie levées dans une ville : sorties en étoile sur ≈ 22 km, interceptées par l'ennemi */
 const PTG={};
 function patTargets(i){if(PTG[i])return PTG[i];const n=N[i],L=[];

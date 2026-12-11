@@ -2293,7 +2293,7 @@ function newGame(){
   initFleets();
   log("Printemps 218 : Sagonte est tombée, Rome déclare la guerre. Hannibal attend vos ordres à Nova Carthago.");
 }
-function nextGen(side){const L=GEN[side];const n=L[S.gi[side]%L.length]+(S.gi[side]>=L.length?' II':'');S.gi[side]++;return n}
+function nextGen(side){const L=GEN[side]||['Capitaine'];S.gi[side]=S.gi[side]||0;const n=L[S.gi[side]%L.length]+(S.gi[side]>=L.length?' II':'');S.gi[side]++;return n}
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 function load(){try{const t=localStorage.getItem(SAVE);if(t)return JSON.parse(t)}catch(e){}return null}
 
@@ -2308,7 +2308,7 @@ const season=()=>cal(Math.floor(S.day)).season;
 function armySpeed(a){let s=99;for(const u of a.units)s=Math.min(s,uKm(u));return s}
 const power=units=>units.reduce((s,u)=>s+u.men/UT[u.t].men*uCost(u),0);
 const strength=a=>power(a.units);
-const isMine=a=>a.side==='car'&&mpCan(a)/*MP*/;
+const isMine=a=>a.side===ME()&&mpCan(a)/*MP*/;
 const landFast=(x,y)=>{const X=Math.round(x*relief.R),Y=Math.round(y*relief.R);return X>=0&&Y>=0&&X<relief.w&&Y<relief.h&&relief.mask[Y*relief.w+X]===1};
 const sideName=s=>FAC[s]?FAC[s].n:s;
 const armyLabel=a=>a.g?'la '+a.name.charAt(0).toLowerCase()+a.name.slice(1):"l'armée de "+a.name;
@@ -2317,8 +2317,37 @@ const deN=t=>/^[AEIOUÉÈÂÎH]/i.test(t)?"d'"+t:'de '+t;
 function log(t){const e={d:Math.floor(S.day),t};try{const k=typeof logKey==='function'?logKey(t):null;if(k){e.k=k;for(let j=0;j<Math.min(20,S.log.length);j++){const o=S.log[j];if(o.k===k&&e.d-o.d<=30){S.log.splice(j,1);e.n=(o.n||1)+1;break}}}}catch(x){}
   S.log.unshift(e);S.log.length=Math.min(S.log.length,200);renderLog()}
 function income(side){let inc=0,up=fleetUpkeep(side);N.forEach(n=>{if(ownerN(n.i)===side)inc+=townIncome(n)});S.armies.forEach(a=>{if(a.side===side)a.units.forEach(u=>up+=uCost(u)/12)});return {inc,up:Math.round(up)}}
-function hostile(a,b){if(a.side===b.side)return false;const ma=!FAC[a.side].a,mb=!FAC[b.side].a;if(ma&&mb)return true;if(!ma&&!mb)return false;const f=ma?b.side:a.side,s=ma?a.side:b.side;return S.fac[f]&&S.fac[f].st==='guerre_'+s}
-function cityHostile(i,side){const o=ownerN(i);if(!o||o===side)return false;if(!FAC[o].a)return true;return S.fac[o]&&S.fac[o].st==='guerre_'+side}
+function hostile(a,b){if(a.side===b.side)return false;const ma=!FAC[a.side].a,mb=!FAC[b.side].a;if(ma&&mb)return atWar(a.side,b.side);if(!ma&&!mb)return false;const f=ma?b.side:a.side,s=ma?a.side:b.side;return S.fac[f]&&S.fac[f].st==='guerre_'+s}
+function cityHostile(i,side){const o=ownerN(i);if(!o||o===side)return false;if(!FAC[o].a)return isMajor(side)?atWar(o,side):true;return S.fac[o]&&S.fac[o].st==='guerre_'+side}
+/* ---------- PUISSANCES : registre des camps majeurs (fil « Passer à plusieurs puissances », déc. 2026) ----------
+   Une puissance = une entrée de FAC sans .a ; les peuples mineurs (FAC avec .a) gardent une attitude envers chaque puissance (S.fac[f][camp]).
+   S.sides : puissances en jeu (défaut car, rom) · S.hum : puissances tenues par des joueurs (défaut car)
+   S.rel['a|b'] : 'guerre' (défaut), 'paix' ou 'allie' · S.cap[camp] : id de la capitale · S.pw[camp] : nom et couleur d'une puissance ajoutée.
+   ME() : le camp du joueur de cet écran. Tant que S.sides vaut [car, rom], le jeu se comporte exactement comme avant. */
+let MY='car';
+const ME=()=>MY;
+const sidesList=()=>(S&&S.sides)||['car','rom'];
+const isMajor=s=>!!(FAC[s]&&!FAC[s].a);
+const humanSides=()=>(S&&S.hum)||['car'];
+const isHuman=s=>humanSides().includes(s);
+const aiSides=()=>sidesList().filter(s=>!isHuman(s));
+const relKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const relOf=(a,b)=>a===b?'soi':(S&&S.rel&&S.rel[relKey(a,b)])||'guerre';
+const atWar=(a,b)=>a!==b&&relOf(a,b)==='guerre';
+function setRel(a,b,v){if(a===b)return;S.rel=S.rel||{};S.rel[relKey(a,b)]=v}
+const foesOf=s=>sidesList().filter(o=>atWar(s,o));
+const alliesOf=s=>sidesList().filter(o=>o!==s&&relOf(s,o)==='allie');
+// renseignement par puissance : S.intel (car) et S.intelR (rom) restent les noms d'origine (sauvegardes, miroir du multijoueur)
+function intelOf(s){if(s==='car')return S.intel=S.intel||{};if(s==='rom')return S.intelR=S.intelR||{};S.intelBy=S.intelBy||{};return S.intelBy[s]=S.intelBy[s]||{}}
+// ajouter une puissance : un peuple mineur promu (il perd son attitude) ou une nouvelle entrée {n, c}
+function addPower(id,o){o=o||{};S.pw=S.pw||{};S.pw[id]={n:o.n||(FAC[id]&&FAC[id].n)||id,c:o.c||(FAC[id]&&FAC[id].c)||[150,150,150]};
+  S.sides=sidesList().includes(id)?sidesList():[...sidesList(),id];if(o.human&&!isHuman(id))S.hum=[...humanSides(),id];
+  if(o.cap){S.cap=S.cap||{};S.cap[id]=o.cap}S.gold[id]=S.gold[id]!=null?S.gold[id]:(o.gold!=null?o.gold:400);S.gi=S.gi||{};S.gi[id]=S.gi[id]||0;
+  delete S.fac[id];for(const s of sidesList())if(s!==id&&!(S.rel&&S.rel[relKey(s,id)]))setRel(s,id,o.rel&&o.rel[s]||'paix');
+  powStatic();territoryDirty=true}
+// statique (FAC, GEN) rétabli au chargement d'une partie à plusieurs puissances
+function powStatic(){if(!S||!S.pw)return;for(const id in S.pw){const P=S.pw[id];if(FAC[id]){if(FAC[id].a){FAC[id].a0=FAC[id].a;delete FAC[id].a}}else FAC[id]={n:P.n,c:P.c};
+    if(!GEN[id])GEN[id]=(P.gen&&P.gen.slice())||['Capitaine','Colonel','Maréchal de camp','Lieutenant général','Gouverneur'].map(t=>t+' '+P.n)}}
 const nearestNode=(x,y,filter)=>{let b=null,bd=1e9;for(const n of N){if(filter&&!filter(n))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;b=n}}return b};
 // vitesse (km/jour) sur un tronçon, selon la route, le terrain et la saison
 function legSpeed(a,type,tf,x,y){
@@ -2445,11 +2474,11 @@ function sourcesOf(side){const L=[];
   for(const f of S.fleets||[])if(f.side===side)L.push([f.x,f.y,f.task&&f.task.k==='patrol'?VIS.fpat:VIS.fleet,15]);
   for(const p of S.tpat||[])if(p.side===side)L.push([p.x,p.y,VIS.pat,10]);
   return L}
-function computeVis(){SRC=sourcesOf('car')}
+function computeVis(){SRC=sourcesOf(ME())}
 function computeVisR(){SRCR=sourcesOf('rom');if(S.par)for(const p of S.par)if(p.side==='rom')SRCR.push([p.x,p.y,p.k==='scout'?45:12])}
 function visAt(x,y){return visIn(SRC,x,y)}
 const visAtR=(x,y)=>visIn(SRCR,x,y);
-const visOfArmy=a=>a.side==='car'?2:visAt(a.x,a.y);
+const visOfArmy=a=>a.side===ME()?2:visAt(a.x,a.y);
 /* patrouilles de cavalerie levées dans une ville : sorties en étoile sur ≈ 22 km, interceptées par l'ennemi */
 const PTG={};
 function patTargets(i){if(PTG[i])return PTG[i];const n=N[i],L=[];
@@ -2665,7 +2694,7 @@ function fleetsDaily(d){
   for(const id in S.block){const n=N[NI[id]],b=S.block[id],def=S.fleets.filter(f=>f.side===ownerN(n.i)&&f.at===n.i&&!f.inG).reduce((s,f)=>s+warN(f),0);if(def>b.w)delete S.block[id]}
   for(const id in S.fq){const q=S.fq[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side){let f=S.fleets.find(x=>x.side===q.side&&x.at===i&&!x.legs.length);if(!f)f=newFleet(q.side,i,{});f.ships[q.t]+=q.n;if(q.side==='car')log(`${q.n} ${SHIP[q.t].n.toLowerCase()} lancées à ${N[i].n}.`)}delete S.fq[id]}}
 }
-const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a||(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
+const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a?atWar(a,b):(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
 // ravitaillement par mer : un port ami libre à moins de 60 km, ou un convoi ami tout près
 function seaSupplied(a){
   if(N.some(n=>n.port&&ownerN(n.i)===a.side&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
@@ -2965,13 +2994,15 @@ function daily(d){
   fleetsDaily(d);villagesDaily();
   for(const id in S.q){const q=S.q[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side)addRecruit(i,q.side,q.t,q.ds);delete S.q[id]}}
   if(d%30===0){
-    for(const side of ['car','rom']){const {inc,up}=income(side);S.gold[side]=Math.max(0,S.gold[side]+inc-up);if(side==='car'&&S.gold.car===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
+    for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
     const c=cal(d);if(c.mo===2)log(`Printemps ${c.year} av. J.-C. : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
   }
   if(d%5===0)aiTurn();
+  // puissances ajoutées (ni Carthage ni Rome) : l'IA générale, tous les deux jours
+  if(d%2===0)for(const s of aiSides())if(s!=='car'&&s!=='rom'&&!S.over)try{aiSide(s)}catch(e){console.error(e)}
   save();
 }
 function cleanArmy(a){
@@ -4286,8 +4317,9 @@ function readReturn(){
   return true;
 }
 function afterLoad(){
+  try{powStatic()}catch(e){console.error(e)}
   sel=null;preview=null;territoryDirty=true;computeVis();fit();
-  const h=S.armies.find(a=>a.side==='car')||S.armies[0];view.s=Math.max(minS(),Math.min(1,cv.clientHeight/MH*1.6));centerOn(h.x,h.y);
+  const h=S.armies.find(a=>a.side===ME())||S.armies[0];view.s=Math.max(minS(),Math.min(1,cv.clientHeight/MH*1.6));centerOn(h.x,h.y);
   renderAll();if(S.cur)openBattle();else if(S.over)endGame();
 }
 
@@ -7075,7 +7107,7 @@ window.__meca={agRecruit,agSend,agDaily,agMonthly,openAgents,qhDaily,openChron,c
 // 'rom' le camp de l'ordinateur (Carthage). realSide() rend le vrai peuple d'un camp.
 const realSide=s=>S&&S.mirror?(s==='car'?'rom':s==='rom'?'car':s):s;
 const sideOfReal=r=>S&&S.mirror?(r==='car'?'rom':r==='rom'?'car':r):r;
-const capOf=s=>realSide(s)==='rom'?NI.roma:NI.carthago;
+const capOf=s=>S&&S.cap&&S.cap[s]!=null&&NI[S.cap[s]]!=null?NI[S.cap[s]]:realSide(s)==='rom'?NI.roma:NI.carthago;
 const yearNow=()=>cal(Math.floor(S.day)).year;
 const rnd=L=>L[Math.floor(Math.random()*L.length)];
 

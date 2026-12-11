@@ -23,7 +23,7 @@ function newGame(){
   initFleets();
   log("Printemps 218 : Sagonte est tombée, Rome déclare la guerre. Hannibal attend vos ordres à Nova Carthago.");
 }
-function nextGen(side){const L=GEN[side];const n=L[S.gi[side]%L.length]+(S.gi[side]>=L.length?' II':'');S.gi[side]++;return n}
+function nextGen(side){const L=GEN[side]||['Capitaine'];S.gi[side]=S.gi[side]||0;const n=L[S.gi[side]%L.length]+(S.gi[side]>=L.length?' II':'');S.gi[side]++;return n}
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 function load(){try{const t=localStorage.getItem(SAVE);if(t)return JSON.parse(t)}catch(e){}return null}
 

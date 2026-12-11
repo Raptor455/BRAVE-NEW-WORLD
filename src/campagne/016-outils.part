@@ -9,7 +9,7 @@ const season=()=>cal(Math.floor(S.day)).season;
 function armySpeed(a){let s=99;for(const u of a.units)s=Math.min(s,uKm(u));return s}
 const power=units=>units.reduce((s,u)=>s+u.men/UT[u.t].men*uCost(u),0);
 const strength=a=>power(a.units);
-const isMine=a=>a.side==='car'&&mpCan(a)/*MP*/;
+const isMine=a=>a.side===ME()&&mpCan(a)/*MP*/;
 const landFast=(x,y)=>{const X=Math.round(x*relief.R),Y=Math.round(y*relief.R);return X>=0&&Y>=0&&X<relief.w&&Y<relief.h&&relief.mask[Y*relief.w+X]===1};
 const sideName=s=>FAC[s]?FAC[s].n:s;
 const armyLabel=a=>a.g?'la '+a.name.charAt(0).toLowerCase()+a.name.slice(1):"l'armée de "+a.name;
@@ -18,8 +18,37 @@ const deN=t=>/^[AEIOUÉÈÂÎH]/i.test(t)?"d'"+t:'de '+t;
 function log(t){const e={d:Math.floor(S.day),t};try{const k=typeof logKey==='function'?logKey(t):null;if(k){e.k=k;for(let j=0;j<Math.min(20,S.log.length);j++){const o=S.log[j];if(o.k===k&&e.d-o.d<=30){S.log.splice(j,1);e.n=(o.n||1)+1;break}}}}catch(x){}
   S.log.unshift(e);S.log.length=Math.min(S.log.length,200);renderLog()}
 function income(side){let inc=0,up=fleetUpkeep(side);N.forEach(n=>{if(ownerN(n.i)===side)inc+=townIncome(n)});S.armies.forEach(a=>{if(a.side===side)a.units.forEach(u=>up+=uCost(u)/12)});return {inc,up:Math.round(up)}}
-function hostile(a,b){if(a.side===b.side)return false;const ma=!FAC[a.side].a,mb=!FAC[b.side].a;if(ma&&mb)return true;if(!ma&&!mb)return false;const f=ma?b.side:a.side,s=ma?a.side:b.side;return S.fac[f]&&S.fac[f].st==='guerre_'+s}
-function cityHostile(i,side){const o=ownerN(i);if(!o||o===side)return false;if(!FAC[o].a)return true;return S.fac[o]&&S.fac[o].st==='guerre_'+side}
+function hostile(a,b){if(a.side===b.side)return false;const ma=!FAC[a.side].a,mb=!FAC[b.side].a;if(ma&&mb)return atWar(a.side,b.side);if(!ma&&!mb)return false;const f=ma?b.side:a.side,s=ma?a.side:b.side;return S.fac[f]&&S.fac[f].st==='guerre_'+s}
+function cityHostile(i,side){const o=ownerN(i);if(!o||o===side)return false;if(!FAC[o].a)return isMajor(side)?atWar(o,side):true;return S.fac[o]&&S.fac[o].st==='guerre_'+side}
+/* ---------- PUISSANCES : registre des camps majeurs (fil « Passer à plusieurs puissances », déc. 2026) ----------
+   Une puissance = une entrée de FAC sans .a ; les peuples mineurs (FAC avec .a) gardent une attitude envers chaque puissance (S.fac[f][camp]).
+   S.sides : puissances en jeu (défaut car, rom) · S.hum : puissances tenues par des joueurs (défaut car)
+   S.rel['a|b'] : 'guerre' (défaut), 'paix' ou 'allie' · S.cap[camp] : id de la capitale · S.pw[camp] : nom et couleur d'une puissance ajoutée.
+   ME() : le camp du joueur de cet écran. Tant que S.sides vaut [car, rom], le jeu se comporte exactement comme avant. */
+let MY='car';
+const ME=()=>MY;
+const sidesList=()=>(S&&S.sides)||['car','rom'];
+const isMajor=s=>!!(FAC[s]&&!FAC[s].a);
+const humanSides=()=>(S&&S.hum)||['car'];
+const isHuman=s=>humanSides().includes(s);
+const aiSides=()=>sidesList().filter(s=>!isHuman(s));
+const relKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const relOf=(a,b)=>a===b?'soi':(S&&S.rel&&S.rel[relKey(a,b)])||'guerre';
+const atWar=(a,b)=>a!==b&&relOf(a,b)==='guerre';
+function setRel(a,b,v){if(a===b)return;S.rel=S.rel||{};S.rel[relKey(a,b)]=v}
+const foesOf=s=>sidesList().filter(o=>atWar(s,o));
+const alliesOf=s=>sidesList().filter(o=>o!==s&&relOf(s,o)==='allie');
+// renseignement par puissance : S.intel (car) et S.intelR (rom) restent les noms d'origine (sauvegardes, miroir du multijoueur)
+function intelOf(s){if(s==='car')return S.intel=S.intel||{};if(s==='rom')return S.intelR=S.intelR||{};S.intelBy=S.intelBy||{};return S.intelBy[s]=S.intelBy[s]||{}}
+// ajouter une puissance : un peuple mineur promu (il perd son attitude) ou une nouvelle entrée {n, c}
+function addPower(id,o){o=o||{};S.pw=S.pw||{};S.pw[id]={n:o.n||(FAC[id]&&FAC[id].n)||id,c:o.c||(FAC[id]&&FAC[id].c)||[150,150,150]};
+  S.sides=sidesList().includes(id)?sidesList():[...sidesList(),id];if(o.human&&!isHuman(id))S.hum=[...humanSides(),id];
+  if(o.cap){S.cap=S.cap||{};S.cap[id]=o.cap}S.gold[id]=S.gold[id]!=null?S.gold[id]:(o.gold!=null?o.gold:400);S.gi=S.gi||{};S.gi[id]=S.gi[id]||0;
+  delete S.fac[id];for(const s of sidesList())if(s!==id&&!(S.rel&&S.rel[relKey(s,id)]))setRel(s,id,o.rel&&o.rel[s]||'paix');
+  powStatic();territoryDirty=true}
+// statique (FAC, GEN) rétabli au chargement d'une partie à plusieurs puissances
+function powStatic(){if(!S||!S.pw)return;for(const id in S.pw){const P=S.pw[id];if(FAC[id]){if(FAC[id].a){FAC[id].a0=FAC[id].a;delete FAC[id].a}}else FAC[id]={n:P.n,c:P.c};
+    if(!GEN[id])GEN[id]=(P.gen&&P.gen.slice())||['Capitaine','Colonel','Maréchal de camp','Lieutenant général','Gouverneur'].map(t=>t+' '+P.n)}}
 const nearestNode=(x,y,filter)=>{let b=null,bd=1e9;for(const n of N){if(filter&&!filter(n))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;b=n}}return b};
 // vitesse (km/jour) sur un tronçon, selon la route, le terrain et la saison
 function legSpeed(a,type,tf,x,y){

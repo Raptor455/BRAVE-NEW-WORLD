@@ -160,7 +160,7 @@ function fleetsDaily(d){
   for(const id in S.block){const n=N[NI[id]],b=S.block[id],def=S.fleets.filter(f=>f.side===ownerN(n.i)&&f.at===n.i&&!f.inG).reduce((s,f)=>s+warN(f),0);if(def>b.w)delete S.block[id]}
   for(const id in S.fq){const q=S.fq[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side){let f=S.fleets.find(x=>x.side===q.side&&x.at===i&&!x.legs.length);if(!f)f=newFleet(q.side,i,{});f.ships[q.t]+=q.n;if(q.side==='car')log(`${q.n} ${SHIP[q.t].n.toLowerCase()} lancées à ${N[i].n}.`)}delete S.fq[id]}}
 }
-const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a||(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
+const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a?atWar(a,b):(FAC[a].a?S.fac[a]&&S.fac[a].st==='guerre_'+b:S.fac[b]&&S.fac[b].st==='guerre_'+a));
 // ravitaillement par mer : un port ami libre à moins de 60 km, ou un convoi ami tout près
 function seaSupplied(a){
   if(N.some(n=>n.port&&ownerN(n.i)===a.side&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
