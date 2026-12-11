@@ -21,10 +21,12 @@
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
 //      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
 //  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche ;
-//  12. qu'en un an sur la carte du monde une nation amérindienne signe un traité et une autre entre en guerre, que les clauses
+//  11 bis. que le scénario 1607 (carte du monde, carte par défaut) démarre pour chaque puissance jouable et tienne 60 jours ;
+//  11 ter. que les lieux de 1607 et les nations amérindiennes (?carte=monde&lieux=1607) soient cohérents et jouables 30 jours ;
+//  12. qu'en un an du scénario 1607 une nation amérindienne signe un traité et une autre entre en guerre, que les clauses
 //      propres aux nations s'appliquent et que rompre un traité avec l'une fâche toutes les autres.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, nations)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, nations)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -40,6 +42,7 @@ const RAPIDE = process.argv.includes('rapide');
 const SEUL = (process.argv.find(a => a.startsWith('seul=')) || '').slice(5), veut = k => !SEUL || SEUL === k;
 const PEUPLES = ['Carthage', 'Rome', 'Macédoine', 'Syracuse', 'Athènes', 'Numidie', 'Gaulois', 'Pergame', 'Massalia'];
 const BOUCLE = '/* ================= BOUCLE';
+const sideName0 = k => ({ fra: 'France', ang: 'Angleterre', esp: 'Espagne', hol: 'Provinces-Unies', por: 'Portugal' })[k] || k;
 
 fs.mkdirSync(RAPPORT, { recursive: true });
 const resultats = [];
@@ -90,7 +93,7 @@ async function main() {
   const page = async (q = '') => {
     const p = await ctx.newPage(); p.errs = [];
     p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
-    await p.goto(base + 'index.html' + q);
+    await p.goto(base + 'index.html' + (/carte=/.test(q) ? q : q ? q + '&carte=med' : '?carte=med')); // la Méditerranée de 218 pour les contrôles d'origine (la carte du monde est la carte par défaut)
     await p.waitForSelector('#chgNew', { state: 'visible', timeout: 120000 });
     await p.waitForTimeout(1500);
     p.ev = c => p.evaluate(c => window.__ev(c), c);
@@ -327,7 +330,7 @@ async function main() {
     let p;
     try {
       p = await page('?carte=monde'); await commencer(p);
-      const r = await p.evaluate(() => window.__ev(`(async()=>{const C=S.armies.find(a=>a.name==='Champlain'),K=S.armies.find(a=>a.name==='Condé'),tr=N[NI.troisrivieres],ro=N[NI.rouen];
+      const r = await p.evaluate(() => window.__ev(`(async()=>{const C=S.armies.find(a=>a.name==='Juan de Mendoza'),K=S.armies.find(a=>a.name==='Sully'),tr=N[NI.puebla],ro=N[NI.rouen];
         for(const [a,n] of [[C,tr],[K,ro]])await mdEnsure(Math.min(a.x,n.x)-200,Math.min(a.y,n.y)-200,Math.max(a.x,n.x)+200,Math.max(a.y,n.y)+200);
         const q=prj(-71.2,46.8),ll=unprj(q[0],q[1]),ba=prj(-58.4,-34.6);
         const geo={rt:Math.abs(ll[0]+71.2)+Math.abs(ll[1]-46.8)<1e-6,sud:seasonAt(ba[0],ba[1],'Hiver')==='Été',terre:[isLand(tr.x,tr.y),isLand(ro.x,ro.y)],mer:!isLand(...prj(-40,40))};
@@ -338,7 +341,7 @@ async function main() {
         const d1=[Math.hypot(C.x-tr.x,C.y-tr.y),Math.hypot(K.x-ro.x,K.y-ro.y)];
         return JSON.stringify({geo,ok,d0:d0.map(Math.round),d1:d1.map(Math.round),err:[...new Set(err)].slice(0,3)})})()`)).then(JSON.parse);
       const bon = r.geo.rt && r.geo.sud && r.geo.terre.every(Boolean) && r.geo.mer && r.ok.every(Boolean) && !r.err.length && !p.errs.length && r.d1.every((d, k) => d < Math.max(5, r.d0[k] * .3));
-      note('Carte du monde : chargement, Québec → Trois-Rivières et Paris → Rouen en 30 jours', bon, JSON.stringify({ ...r, page: p.errs.slice(0, 3) }));
+      note('Carte du monde : chargement, Mexico → Puebla et Paris → Rouen en 30 jours', bon, JSON.stringify({ ...r, page: p.errs.slice(0, 3) }));
       await p.screenshot({ path: path.join(RAPPORT, 'carte-monde.png') });
     } catch (e) { note('Carte du monde', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-carte-monde.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
@@ -350,7 +353,14 @@ async function main() {
     let p;
     const nom = 'Nations amérindiennes : un traité signé et une nation qui entre en guerre en un an, clauses et réputation commune';
     try {
-      p = await page('?carte=monde'); await commencer(p);
+      p = await page('?carte=monde');
+      await p.click('#chgNew'); await p.waitForTimeout(600);
+      if (await p.evaluate(() => !!document.querySelector('#stPeo [data-peo="fra"]'))) {
+        await p.evaluate(() => document.querySelector('#stPeo [data-peo="fra"]').click()); await p.waitForTimeout(200);
+        await p.evaluate(() => document.getElementById('stGo').click());
+        await p.waitForFunction(() => typeof window.__ev === 'function' && !(document.querySelector('#chgNew') || {}).offsetParent, null, { timeout: 90000 }).catch(() => {});
+        await p.waitForTimeout(2500); await p.evaluate(() => { const b = document.getElementById('mGo'); if (b) b.click(); }); await p.waitForTimeout(1000);
+      } else await commencer(p);
       // hasard reproductible pour cette étape : le même tirage à chaque contrôle
       await p.ev(`(()=>{let a=1607;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};return 1})()`);
       const r = await jours(p, 360);
@@ -369,6 +379,50 @@ async function main() {
     } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-nations.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   } else if (veut('nations')) note('Nations amérindiennes : données de la carte absentes (carte/monde/), contrôle sauté', true);
+  // 8 bis. scénario 1607 : chaque puissance jouable choisie à l'écran de départ, démarrage (titre, date, bandeau, puissances du registre,
+  //        armées et flottes) puis 60 jours sans erreur ni défaite
+  if (veut('1607') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    for (const pk of ['fra', 'ang', 'esp', 'hol', 'por']) {
+      let p;
+      try {
+        p = await page('?carte=monde');
+        const titre = await p.evaluate(() => (document.querySelector('#chg h1') || {}).textContent + ' · ' + document.title);
+        await p.click('#chgNew'); await p.waitForTimeout(600);
+        await p.evaluate(k => document.querySelector(`#stPeo [data-peo="${k}"]`).click(), pk); await p.waitForTimeout(200);
+        await p.evaluate(() => document.getElementById('stGo').click());
+        await p.waitForFunction(() => typeof window.__ev === 'function' && !(document.querySelector('#chgNew') || {}).offsetParent && document.getElementById('mGo'), null, { timeout: 90000 }).catch(() => {});
+        await p.waitForTimeout(2500);
+        await p.evaluate(() => { const b = document.getElementById('mGo'); if (b) b.click(); });
+        await p.waitForTimeout(1000);
+        const d = await p.ev(`(()=>{renderAll();const vis=((document.getElementById('top')||{}).innerText||'')+' '+((document.getElementById('side')||{}).innerText||'');
+          return JSON.stringify({me:ME(),bnw:S.bnw,sides:sidesList(),date:document.getElementById('date').textContent,fac:(document.querySelector('.ui-fac b')||{}).textContent,
+          armees:S.armies.filter(a=>a.side===ME()&&!a.g).length,flottes:S.fleets.filter(f=>f.side===ME()).map(f=>Object.keys(f.ships).filter(k=>f.ships[k]).join('+')),
+          antique:(vis.match(/Carthage|Sénat|av\. J\.-C\.|Hannibal|Rome\b/g)||[])})})()`).then(JSON.parse);
+        const j = await jours(p, 60);
+        const an = await p.ev(`cal(S.day).year`);
+        const ok = /Brave New World/.test(titre) && d.me === pk && d.bnw === 1607 && d.sides.length === 7 && !d.sides.includes('car') && !d.sides.includes('rom') &&
+          /1607/.test(d.date) && !/J\.-C/.test(d.date) && d.fac === sideName0(pk) && d.armees >= 2 && d.flottes.length >= 1 && !d.flottes.join().match(/quin|tri|trans/) &&
+          !d.antique.length && !j.err.length && !p.errs.length && j.day >= 60 && !j.over && an === 1607;
+        note(`1607 · ${sideName0(pk)} : départ et 60 jours`, ok, ok ? `${d.armees} armées, flottes ${d.flottes.join(' / ')}` : JSON.stringify({ titre, ...d, an, tick: j, page: p.errs.slice(0, 3) }));
+      } catch (e) { note(`1607 · ${sideName0(pk)} : départ et 60 jours`, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, `echec-1607-${pk}.png`) }).catch(() => {}); }
+      if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+    }
+  }
+
+  // 8b. lieux de 1607 et nations amérindiennes (?carte=monde&lieux=1607) : données cohérentes, tous les lieux placés, 30 jours sans erreur
+  if (veut('lieux') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    try {
+      p = await page('?carte=monde&lieux=1607'); await commencer(p);
+      const v = await p.ev(`JSON.stringify({...verifierLieux1607(),N:N.length,PL:PL.length,mer:N.filter(n=>!isLand(n.x,n.y)).map(n=>n.id),
+        nom:vName('iroq','village',7)+' / '+vName('mapu','bourg',11),en:nationsEn(-76.1,42.9),site:(sitesProches(-71.2,46.8,30)[0]||{s:[]}).s[0]})`).then(JSON.parse);
+      const j = await jours(p, 30);
+      const bon = !v.err.length && v.N === v.PL && v.N > 250 && v.nations >= 25 && v.sites > 40 && v.mer.length <= v.N * .1 && v.en.includes('iro') && v.site === 'quebec' && !j.err.length && !p.errs.length && j.day >= 29;
+      note(`Lieux de 1607 : ${v.n} lieux, ${v.nations} nations, ${v.sites} sites, 30 jours`, bon, JSON.stringify({ ...v, err: v.err.slice(0, 5), mer: v.mer.length + " (côtes, avant les tuiles fines) : " + v.mer.slice(0, 6).join(" "), jours: j, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'lieux-1607.png') });
+    } catch (e) { note('Lieux de 1607', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-lieux-1607.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
 
   // 9. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
   if (veut('naval')) {
@@ -392,6 +446,15 @@ async function main() {
       const cles = new Set(r2.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
       const ok2 = !r2.err && !p.errs.length && r2.fin && [...cles].every(k => ['quin', 'tri', 'trans'].includes(k)) && r2.res.sides[0].start.quin === 5;
       note('Bataille navale venue de la campagne : mêmes clés de navires', ok2, `${r2.t} s, clés ${[...cles].join(',')}` + (r2.err ? ' · ' + r2.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      // carte du monde : la campagne envoie directement les types de l'époque (vaisseau, galion, fregate, flute, sloop) ; les pertes reviennent sous ces clés
+      const NK = ['vaisseau', 'galion', 'fregate', 'flute', 'sloop'];
+      const cfg3 = { place: 'Essai', year: 'été 1650', sides: [{ nat: 'fra', name: 'Escadre du Ponant', sq: [{ n: 'Vaisseaux de ligne', t: 'vaisseau', k: 3 }, { n: 'Galions', t: 'galion', k: 2 }, { n: 'Frégates', t: 'fregate', k: 3 }, { n: 'Flûtes', t: 'flute', k: 3, troops: 120 }] },
+        { nat: 'esp', name: 'Flotte des Indes', sq: [{ n: 'Galions', t: 'galion', k: 4 }, { n: 'Frégates', t: 'fregate', k: 2 }, { n: 'Sloops', t: 'sloop', k: 3 }] }], land: null };
+      const r3 = await joue('#n=' + Buffer.from(JSON.stringify(cfg3)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+      const cles3 = new Set(r3.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
+      const pertes3 = r3.res.sides.reduce((a, s) => a + pertes(s), 0);
+      const ok3 = !r3.err && !p.errs.length && r3.fin && [...cles3].every(k => NK.includes(k)) && r3.res.sides[0].start.vaisseau === 3 && r3.res.sides[1].start.sloop === 3 && pertes3 > 0;
+      note('Bataille navale venue de la carte du monde : clés vaisseau/galion/fregate/flute/sloop', ok3, `${r3.t} s, clés ${[...cles3].join(',')}, ${pertes3} navires perdus` + (r3.err ? ' · ' + r3.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Bataille navale', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-naval.png') }).catch(() => {}); }
     if (p) await p.close();
   }

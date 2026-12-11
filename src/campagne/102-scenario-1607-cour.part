@@ -1,0 +1,95 @@
+/* ================= SCÉNARIO 1607 : COURS, PARLEMENT, ÉTATS GÉNÉRAUX, MÉDAILLONS (Brave New World) =================
+   Le « Sénat » du bloc 086 devient le conseil de chaque puissance : la Cour (France, Espagne, Portugal), le Parlement (Angleterre),
+   les États généraux (Provinces-Unies) ; les partis sont ceux de 1607. Médaillons provisoires des puissances (PEO_EMB, bloc 082),
+   anecdotes de l'écran de chargement. */
+Object.assign(SEN_P,{
+  fra:{t:'Le Conseil du roi',sub:'Cour de France · Henri IV',tot:40,mag:'Secrétaires d’État',s0:[14,14,12],inst:'la Cour',
+    f:{g:{n:'Gens d’épée',ch:'le duc d’Épernon',w:'la guerre contre l’Espagne, la gloire du roi'},m:{n:'Financiers',ch:'Sully',w:'le trésor rempli, le commerce, les compagnies de la Nouvelle-France'},p:{n:'Dévots',ch:'le chancelier de Sillery',w:'la paix avec l’Espagne catholique, l’entente avec Rome'}}},
+  esp:{t:'Le Conseil d’État',sub:'Cour de Madrid · Philippe III',tot:24,mag:'Conseillers d’État',s0:[9,6,9],inst:'la Cour',
+    f:{g:{n:'Parti de la réputation',ch:'le comte de Fuentes',w:'écraser les rebelles de Hollande, la réputation de la monarchie'},m:{n:'Conseil des Indes',ch:'le comte de Lemos',w:'l’argent des Indes, les flottes à l’heure'},p:{n:'Clientèle de Lerma',ch:'le duc de Lerma',w:'la trêve avec la Hollande, les finances du roi'}}},
+  por:{t:'Le Conseil du Portugal',sub:'Cour de Lisbonne · vice-roi de Philippe III',tot:30,mag:'Gouverneurs',s0:[10,12,8],inst:'la Cour',
+    f:{g:{n:'Fidalgos',ch:'Dom Duarte de Meneses',w:'chasser les Hollandais du Brésil et des Indes'},m:{n:'Marchands de Lisbonne',ch:'les armateurs du Tage',w:'le sucre du Brésil, les flottes de l’Inde'},p:{n:'Parti de Castille',ch:'Dom Cristóvão de Moura',w:'l’obéissance à Madrid, la paix'}}},
+  ang:{t:'Le Parlement',sub:'Lords et Communes · Jacques Ier',tot:540,mag:'Grands officiers',s0:[180,200,160],inst:'le Parlement',
+    f:{g:{n:'Puritains',ch:'Sir Edwin Sandys',w:'la guerre à l’Espagne papiste, les colonies protestantes'},m:{n:'Compagnies marchandes',ch:'Sir Thomas Smythe',w:'la Compagnie de Virginie, le commerce des Indes'},p:{n:'Parti de la Cour',ch:'Robert Cecil, comte de Salisbury',w:'la paix avec l’Espagne, le trésor du roi'}}},
+  hol:{t:'Les États généraux',sub:'Provinces-Unies · La Haye',tot:56,mag:'Stathouders',s0:[20,22,14],inst:'les États généraux',
+    f:{g:{n:'Parti orangiste',ch:'Maurice de Nassau',w:'la guerre contre l’Espagne jusqu’à la victoire'},m:{n:'Marchands d’Amsterdam',ch:'les directeurs de la VOC',w:'la mer libre, les Indes, le commerce'},p:{n:'Parti des États',ch:'Johan van Oldenbarnevelt',w:'la trêve avec l’Espagne, les finances des provinces'}}},
+  sue:{t:'Le Conseil du royaume',sub:'Riksråd · Charles IX',tot:30,mag:'Conseillers',s0:[12,8,10],inst:'le Conseil',
+    f:{g:{n:'Parti de la guerre',ch:'Jacob De la Gardie',w:'la Livonie, la Baltique, la guerre contre le Danemark'},m:{n:'Marchands de Stockholm',ch:'les bourgeois de Stockholm',w:'le cuivre et le fer, le commerce'},p:{n:'Haute noblesse',ch:'Axel Oxenstierna',w:'la paix, les privilèges du Conseil'}}},
+  dan:{t:'Le Conseil du royaume',sub:'Rigsråd · Christian IV',tot:24,mag:'Conseillers',s0:[9,8,7],inst:'le Conseil',
+    f:{g:{n:'Parti du roi',ch:'Christian IV',w:'la guerre contre la Suède, la gloire du roi'},m:{n:'Marchands du Sund',ch:'les bourgeois de Copenhague',w:'le péage du Sund, le commerce'},p:{n:'Noblesse',ch:'le chancelier Christian Friis',w:'la paix, les privilèges de la noblesse'}}}});
+// nom de l'institution du joueur, pour les textes (« le Sénat » en Méditerranée)
+const instName=()=>{try{const P=senProf();return P&&P.inst||'le Sénat'}catch(e){return 'le Sénat'}};
+// médaillons provisoires : dessin blanc sur la couleur de la puissance (cadre de bronze de PEO_EMB)
+if(MONDE&&typeof PEO_EMB_D!=='undefined')Object.assign(PEO_EMB_D,{
+  // France : trois fleurs de lis
+  fra:[[50,30],[33,62],[67,62]].map(([x,y])=>`<g transform="translate(${x} ${y}) scale(.55)" style="fill:#f3d27a"><path d="M0 -22 C7 -12 7 -4 0 6 C-7 -4 -7 -12 0 -22Z"/><path d="M-3 2 C-10 -12 -26 -10 -22 2 C-19 10 -10 6 -8 4 C-8 10 -4 12 -2 8Z"/><path d="M3 2 C10 -12 26 -10 22 2 C19 10 10 6 8 4 C8 10 4 12 2 8Z"/><rect x="-11" y="6" width="22" height="5" rx="1.5"/><path d="M-3 11 L3 11 L1 20 L-1 20Z"/></g>`).join(''),
+  // Angleterre : croix de saint Georges
+  ang:`<rect x="18" y="18" width="64" height="64" rx="4" style="fill:#f6ecd0"/><rect x="43" y="18" width="14" height="64" style="fill:#c43034"/><rect x="18" y="43" width="64" height="14" style="fill:#c43034"/>`,
+  // Espagne : croix de Bourgogne (bâtons écotés en sautoir)
+  esp:`<rect x="18" y="18" width="64" height="64" rx="4" style="fill:#f6ecd0"/><path d="M26 26 L74 74 M74 26 L26 74" style="stroke:#b8262a;stroke-width:9;stroke-linecap:round;fill:none"/><path d="M34 30 l-6 6 M50 46 l-6 6 M66 62 l-6 6 M66 30 l6 6 M50 46 l6 -6 M34 62 l-6 -6" style="stroke:#b8262a;stroke-width:5;stroke-linecap:round;fill:none"/>`,
+  // Provinces-Unies : drapeau du prince (orange, blanc, bleu)
+  hol:`<rect x="18" y="22" width="64" height="19" style="fill:#e8781e"/><rect x="18" y="41" width="64" height="19" style="fill:#f6ecd0"/><rect x="18" y="60" width="64" height="19" style="fill:#2a4f9a"/>`,
+  // Portugal : écu blanc aux cinq quinas
+  por:`<path d="M26 20 H74 V52 C74 70 62 80 50 84 C38 80 26 70 26 52Z" style="fill:#f6ecd0"/>${[[50,34],[38,50],[50,50],[62,50],[50,66]].map(([x,y])=>`<rect x="${x-5}" y="${y-6}" width="10" height="12" rx="3" style="fill:#2a4f9a"/>`).join('')}`,
+  // Suède : croix jaune
+  sue:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#3c78be"/><rect x="36" y="22" width="11" height="56" style="fill:#f3d27a"/><rect x="18" y="44" width="64" height="11" style="fill:#f3d27a"/>`,
+  // Danemark : Dannebrog
+  dan:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#c8102e"/><rect x="36" y="22" width="10" height="56" style="fill:#f6ecd0"/><rect x="18" y="45" width="64" height="10" style="fill:#f6ecd0"/>`});
+// écran de chargement : anecdotes et étapes de l'époque
+if(MONDE){
+  CHG_FAITS.length=0;CHG_FAITS.push(
+    "Le 14 mai 1607, les cent quatre colons de la Compagnie de Virginie débarquent à Jamestown ; à l'hiver, il en reste trente-huit.",
+    "Le 25 avril 1607, Jacob van Heemskerck attaque la flotte espagnole dans la baie de Gibraltar et la détruit ; il y meurt d'un boulet.",
+    "Le 3 juillet 1608, Champlain fonde Québec au pied du cap Diamant, là où le Saint-Laurent se resserre.",
+    "En 1609, l'Espagne et les Provinces-Unies signent à Anvers une trêve de douze ans.",
+    "Les flottes des Indes partent de Séville et se rassemblent à La Havane : l'argent du Potosí traverse l'Atlantique deux fois par an.",
+    "Un tercio espagnol aligne des piquiers au centre et des manches de mousquetaires aux angles ; Maurice de Nassau lui oppose des bataillons plus minces qui tirent par rangs.",
+    "En 1628, Piet Hein capture toute la flotte de l'argent dans la baie de Matanzas, à Cuba.",
+    "La Haudenosaunee, la ligue des Cinq-Nations, réunit Mohawks, Onneiouts, Onontagués, Goyogouins et Tsonnontouans autour d'un même feu.",
+    "En 1630, Gustave-Adolphe débarque en Poméranie avec une armée de mousquetaires, de cavaliers qui chargent à l'épée et de canons de régiment légers.",
+    "Le traité d'Utrecht, en 1713, donne l'Acadie, Terre-Neuve et la baie d'Hudson à la Grande-Bretagne.",
+    "Les flûtes hollandaises, à fond plat et à faible équipage, portent deux fois plus de marchandises que les navires de leurs rivaux.",
+    "En 1654, les Portugais du Brésil reprennent Recife aux Hollandais après dix ans de guerre.");
+  CHG_ETAPES.length=0;CHG_ETAPES.push('Tracé des côtes de l’Europe et des Amériques','Relief, fleuves et grands lacs','Villes, ports et forts','Levée des régiments','Courriers et ambassades');
+  try{const el=chgE('chgFait');if(el&&CHG.mode==='charge'){clearInterval(CHG.fi);CHG.fi=chgFaits(el)}}catch(e){}
+  // la frise de l'écran d'accueil : la fresque antique cède la place aux médaillons des puissances
+  try{const v=document.querySelector('#chg .chg-ver');if(v)v.textContent='Brave New World'}catch(e){}
+}
+// pirates de l'époque à la place des Illyriens, Ligures et Baléares (repaires : longitude, latitude, nom)
+if(MONDE){for(const k in PIRD)delete PIRD[k];Object.assign(PIRD,{
+  bar:{n:'corsaires barbaresques',chefs:['Simon Danseker','John Ward','Murat Reis','Ali Bitchin','Sulayman Reis'],
+    sites:[[-6.80,34.04,'Salé'],[-6.65,34.30,'La Mamora'],[-5.37,35.57,'Tétouan'],[3.06,36.78,'Alger']]},
+  ant:{n:'flibustiers des Antilles',chefs:['Cornelis Jol','Pierre Belain d’Esnambuc','Diego le Mulâtre','Le Grand Pierre','Jacques de Sores'],
+    sites:[[-72.78,20.04,'île de la Tortue'],[-62.72,17.30,'Saint-Christophe'],[-82.83,21.70,'île des Pins'],[-68.73,18.15,'Saona'],[-86.53,16.32,'Roatán']]},
+  tn:{n:'pirates de Terre-Neuve',chefs:['Peter Easton','Henry Mainwaring','John Nutt','Thomas Salkeld','Gilbert Roope'],
+    sites:[[-53.22,47.70,'Harbour Grace'],[-52.86,47.02,'Ferryland'],[-53.97,47.24,'baie de Plaisance'],[-64.78,32.30,'Bermudes']]}})}
+/* ---- textes : les tournures antiques encore écrites en dur (Sénat, sénateurs, Romains, rameurs) prennent les mots de 1607 ----
+   Passe sur le journal (log) et, comme le miroir de Rome (bloc 058), sur les panneaux et les fenêtres (side, top, mcard, log). */
+const BNW_INST={'la Cour':{le:'la Cour',Le:'La Cour',du:'de la Cour',au:'à la Cour',nom:'Cour',mb:'courtisans'},
+  'le Parlement':{le:'le Parlement',Le:'Le Parlement',du:'du Parlement',au:'au Parlement',nom:'Parlement',mb:'parlementaires'},
+  'les États généraux':{le:'les États généraux',Le:'Les États généraux',du:'des États généraux',au:'aux États généraux',nom:'États généraux',mb:'députés'},
+  'le Conseil':{le:'le Conseil',Le:'Le Conseil',du:'du Conseil',au:'au Conseil',nom:'Conseil',mb:'conseillers'}};
+function bnwTxt(t){if(typeof t!=='string'||!bnwOn())return t;const I=BNW_INST[instName()]||BNW_INST['le Conseil'],mb=I.mb;
+  return t.replace(/\bLe Sénat\b/g,I.Le).replace(/\ble Sénat\b/g,I.le).replace(/\bdu Sénat\b/g,I.du).replace(/\bau Sénat\b/g,I.au).replace(/\bSénat\b/g,I.nom)
+    .replace(/\bDes sénateurs\b/g,'Des '+mb).replace(/\bLes sénateurs\b/g,'Les '+mb).replace(/\bsénateurs\b/g,mb).replace(/\bSénateurs\b/g,mb.charAt(0).toUpperCase()+mb.slice(1)).replace(/\bsénateur\b/g,mb.replace(/s$/,''))
+    .replace(/agents romains/g,'agents ennemis').replace(/espions? romains?/g,m=>m.replace('romain','ennemi')).replace(/armées romaines/g,'armées ennemies').replace(/armée romaine/g,'armée ennemie')
+    .replace(/patrouille romaine/g,'patrouille ennemie').replace(/\bLes Romains\b/g,"L'ennemi").replace(/\bles Romains\b/g,"l'ennemi").replace(/\bRomains\b/g,'ennemis')
+    .replace(/Rome a aussi ses espions/g,"L'ennemi a aussi ses espions").replace(/les rameurs désertent/g,'les matelots désertent').replace(/\brameurs\b/g,'matelots').replace(/cols des montagnes meurtriers/g,'chemins enneigés meurtriers')}
+{const _lg=log;log=function(t){return _lg.apply(this,[bnwTxt(t)].concat([].slice.call(arguments,1)))}}
+let _bnwObs=null;
+function bnwFix(root){if(!root||!bnwOn())return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),L=[];while(w.nextNode())L.push(w.currentNode);
+  for(const t of L){const v=t.nodeValue;if(!/[Ss]énat|[Rr]omain|rameurs|cols des montagnes|Rome a aussi/.test(v))continue;const nv=bnwTxt(v);if(nv!==v)t.nodeValue=nv}}
+function bnwObserve(){if(_bnwObs||typeof MutationObserver==='undefined'||!MONDE)return;_bnwObs=new MutationObserver(()=>{try{for(const id of ['side','top','mcard','log'])bnwFix($(id))}catch(e){}});
+  for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
+try{bnwObserve()}catch(e){}
+// bandeau du haut et panneau latéral : la puissance du joueur à la place de « Carthage · Famille Barca »
+function bnwTop(){if(!bnwOn())return;const me=ME(),nm=sideName(me);
+  const f=document.querySelector('.ui-fac b');if(f&&f.textContent!==nm){f.textContent=nm;const sm=f.nextElementSibling;if(sm)sm.textContent=BNW_SUB[me]||'';
+    const md=document.querySelector('.ui-fac .ui-med');if(md)md.innerHTML=PEO_EMB(me,30);const fc=document.querySelector('.ui-fac');if(fc)fc.title='Brave New World, 1607-1713'}
+  for(const id of ['mcard','side']){const el=$(id);if(el)el.querySelectorAll('.att>span:first-child').forEach(e=>{if(e.textContent==='Carthage')e.textContent=nm})}
+  if(!sel){const h=$('side')&&$('side').querySelector('h2');if(h&&h.textContent==='Carthage')h.textContent=nm}}
+if(MONDE&&_bnwObs){const _o=_bnwObs;_bnwObs=null;_o.disconnect();
+  _bnwObs=new MutationObserver(()=>{try{for(const id of ['side','top','mcard','log'])bnwFix($(id));bnwTop()}catch(e){}});
+  for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
+// la première partie guidée (Cannes, 216 av. J.-C.) n'existe pas en 1607 : on garde seulement la case « règles simples »
+if(MONDE){const _pp=ppStartCard;ppStartCard=function(){const r=_pp.apply(this,arguments);try{const c=$('ppFirst');if(c)c.remove()}catch(e){}return r}}
