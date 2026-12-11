@@ -206,7 +206,7 @@ daily=function(d){const w0={},c0={};if(S.fleets)for(const f of S.fleets){w0[f.id
    aiTurn garde la flotte romaine ; toute autre puissance IA (aiSides hors car/rom) arme, bloque, pille, patrouille
    et embarque ses armées sans cible terrestre pour une expédition outre-mer. */
 if(typeof aiSide==='function'){const _aiSideN=aiSide;aiSide=function(side){
-  const nav=side!=='car'&&side!=='rom'&&aiSides().includes(side)&&!(typeof MPRH==='function'&&MPRH(side));
+  const nav=side!=='rom'&&!(side==='car'&&(S.auto||S.mirror))&&aiSides().includes(side)&&!(typeof MPRH==='function'&&MPRH(side));
   const idle=a=>a.side===side&&!a.dead&&!a.g&&!a.ship&&!a.conv&&a.reinf==null&&!(a.cool>0);
   if(nav)for(const a of S.armies.slice())if(idle(a)&&a.ai==='embark')try{aiExpedition(a)}catch(e){console.error(e)}
   const r=_aiSideN.apply(this,arguments);

@@ -79,7 +79,7 @@ function daily(d){
   // l'IA romaine (consuls, Fabius…) : seulement si Rome est en jeu et n'est pas tenue par un joueur
   if(d%5===0&&(sidesList().includes('rom')&&!isHuman('rom')||S.auto))aiTurn();
   // puissances ajoutées (ni Carthage ni Rome) : l'IA générale, tous les deux jours
-  if(d%2===0)for(const s of aiSides())if(s!=='car'&&s!=='rom'&&!S.over)try{aiSide(s)}catch(e){console.error(e)}
+  if(d%2===0)for(const s of aiSides())if(s!=='rom'&&!(s==='car'&&(S.auto||S.mirror))&&!S.over)try{aiSide(s)}catch(e){console.error(e)}
   save();
 }
 function cleanArmy(a){
