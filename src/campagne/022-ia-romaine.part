@@ -20,7 +20,7 @@ function aiTurn(){
     const my=strength(a),D=dijkstra(a,startsOf(a));let best=null,bv=0;
     for(const n of N){
       if(n.col||!cityHostile(n.i,'rom')||a.evite&&a.evite[n.i]>S.day)continue;
-      if(n.lat<37.4&&n.lon>-6&&S.day<330)continue; // pas d'invasion de l'Afrique la première année
+      if(!MONDE&&n.lat<37.4&&n.lon>-6&&S.day<330)continue; // pas d'invasion de l'Afrique la première année
       const days=D.dist[n.i];if(days>=1e9)continue;
       const def=aiDef(n).reduce((s,x)=>s+strength(x),0);
       if(def>my*.85)continue;
@@ -28,7 +28,7 @@ function aiTurn(){
     }
     for(const f of foes){
       if(f.g||abriteMurs(f))continue; // une armée derrière des murs se prend par un siège (la ville est déjà une cible), pas en la poursuivant
-      if(f.x>prj(-6,0)[0]&&S.day<330&&LAT1-f.y/KY<37.4)continue;
+      if(!MONDE&&f.x>prj(-6,0)[0]&&S.day<330&&latOf(f.x,f.y)<37.4)continue;
       if(strength(f)>my*.8)continue;
       const nn=nearestNode(f.x,f.y),days=D.dist[nn.i];if(days>=1e9)continue;
       const v=(60+strength(f)/10)/(8+days);if(v>bv){bv=v;best=['p',f.x,f.y]}

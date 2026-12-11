@@ -6,7 +6,9 @@
 005-peuples.part
 006-lieux.part
 007-meca-lieux-fil-mecaniques-de-campagne.part
+007b-lieux-du-monde.part
 008-relief-fleuves.part
+008b-carte-du-monde.part
 009-projection-km.part
 010-relief-reel-altitudes-mesurees-cases-de.part
 011-geographie-calculee.part

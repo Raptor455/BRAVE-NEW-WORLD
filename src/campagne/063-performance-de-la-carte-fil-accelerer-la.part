@@ -10,7 +10,7 @@ const PERF={cache:new Map(),CMAX:480,est:{},estF:{},pend:new Map(),queue:[],W:[]
 function perfRP(s,ox,oy,w,h){
   const q=w*dpr>1100?Math.ceil(w*dpr/520):Math.max(1.5,dpr*1.2),W=Math.ceil(w*dpr/q)+1,H=Math.ceil(h*dpr/q)+1,pk=q/(dpr*s);
   const wx0=-ox/s,wy0=-oy/s,lvl=pk>9?3:pk>4.5?2:pk>2.2?1:0,minL=Math.max(pk*2.2,.006);
-  const se=S?season():'',SNV=S?SNOW[se]+(se==='Été'?0:200):2800,WIN=!!S&&se==='Hiver';
+  const cx=wx0+W*pk/2,cy=wy0+H*pk/2,se0=S?season():'',se=S&&MONDE?seasonAt(cx,cy,se0):se0,SNV=S?(MONDE?snowAt(cx,cy,se0):SNOW[se])+(se==='Été'?0:200):2800,WIN=!!S&&se==='Hiver';
   return {wx0,wy0,W,H,pk,lvl,minL,SNV,WIN,key:s+'/'+ox+'/'+oy+'/'+w+'x'+h+'/'+dpr+'/'+se}}
 // le calcul lui-même, sans rien toucher au document : sert ici et dans les workers (copié par toString)
 function perfReliefPx(P){
@@ -32,7 +32,7 @@ function perfReliefPx(P){
     if(WIN){const fr=ss(800,1400,hc+nz*.4)*.3;if(fr){r+=(236-r)*fr;gg+=(238-gg)*fr;bb+=(240-bb)*fr}}
     if(t3){r+=(246-r)*t3;gg+=(246-gg)*t3;bb+=(244-bb)*t3}
     let k=sh-1;if(k<0){k=Math.max(-.75,k)*(1-.45*t3);r*=1+k*.8;gg*=1+k*.76;bb*=1+k*.55}else{k=Math.min(.6,k*.8);r+=(255-r)*k*.5;gg+=(248-gg)*k*.46;bb+=(225-bb)*k*.36}
-    const p=(j*W+i)*4;D[p]=r;D[p+1]=gg;D[p+2]=bb;D[p+3]=255}}
+    const p=(j*W+i)*4;D[p]=r;D[p+1]=gg;D[p+2]=bb;D[p+3]=MONDE&&!mdLand(x,y)?0:255}}
   return D}
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
@@ -45,10 +45,11 @@ paintRelief=function(w,h){
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
-  ctx.save();ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
+  ctx.save();if(!MONDE)ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;
+  if(MONDE){PERF.fail=true;return} // carte du monde : relief tiré des tuiles chargées, calculé ici (à faire : envoyer les tuiles aux workers)
   try{
     const fns=[hash,vnoise,demS,demC,relH,perfReliefPx].map(f=>f.toString()).join('\n');
     const src=`'use strict';${fns}

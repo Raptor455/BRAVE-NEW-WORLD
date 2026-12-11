@@ -36,7 +36,7 @@ function makeTexture(){
 // Chaque niveau L dessine la carte à l'échelle fixe 2^L px/km, en tuiles de 256 px gardées en mémoire.
 // À l'écran on affiche le niveau le plus proche, étiré ou réduit ; les tuiles manquantes se dessinent quelques-unes par image,
 // et en attendant on montre celles des niveaux voisins. Le niveau le plus large reste toujours en mémoire.
-const TS=256,TILES=new Map(),TMAX=260,LMIN=-2,LMAX=9;let TGEN=0;
+const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
 function tileOK(T){return T&&T.gen===TGEN&&T.dpr===dpr}
@@ -54,6 +54,7 @@ function drawLevel(L,w,h){const sL=2**L,k=view.s/sL,sz=TS*k,[i0,i1,j0,j1]=tileRa
   return missing}
 let lastV='',lastVT=0;
 function draw(){
+  if(MONDE)mdFrame();
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
   const w=cv.clientWidth,h=cv.clientHeight,s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
@@ -232,7 +233,7 @@ function fineDetail(x0,y0,x1,y1,s,z){
     if(t==='marais'){const q=P('reed');for(let k=0;k<6;k++){const rx=x+(hash(i+k,j)-.5)*c,ry=y+(hash(i,j+k)-.5)*c;q.moveTo(rx,ry);q.lineTo(rx+(hash(k,i)-.5)*c*.1,ry-c*.15)}
       if(h<.25){const q2=P('pond');q2.moveTo(x+c*.35,y);q2.ellipse(x,y,c*.35,c*.2,0,0,7)}continue}
     if(t==='desert'){if(h<.08)dot('stone',x,y,c*.06);else if(h<.16){const q=P('dune');q.moveTo(x+Math.cos(3.6)*c*.4,y+c*.3+Math.sin(3.6)*c*.4);q.arc(x,y+c*.3,c*.4,3.6,5.8)}continue}
-    const lat=LAT1-y/KY,cult=vnoise(x*.09,y*.09)+vnoise(x*.4,y*.4)*.25;
+    const lat=latOf(x,y),cult=vnoise(x*.09,y*.09)+vnoise(x*.4,y*.4)*.25;
     if(false&&cult>.6){const big=hash((i>>1)+77,(j>>1)-5)<.45,kind=big?hash((i>>1)*3+1,(j>>1)*5+2):hash(i*3+1,j*5+2),w=big?c*1.002:c*(.8+.14*hash(j,i+3));
       const k=kind<.15?'wheat':kind<.3?'wheat2':kind<.5?'green':kind<.68&&lat<43.5?'olive':kind<.8?'vine':'fallow';
       P(k).rect(x-w/2,y-w/2,w,w);

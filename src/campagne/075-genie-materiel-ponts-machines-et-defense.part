@@ -55,7 +55,7 @@ function foldGb(b,a){S.gb=S.gb.filter(x=>x!==b);gbGrid();a.mat=Math.min(matCap(a
   let t0=0;for(let it=0;it<6&&c;it++){const t=t0+(1-t0)*c.t,px=ax+(bx-ax)*t,py=ay+(by-ay)*t;if(!gbNear(px,py,.6))return Object.assign({},c,{t});
     t0=Math.min(1,t+.6/Math.max(.6,Math.hypot(bx-ax,by-ay)));if(t0>=1)return null;c=_cr(ax+(bx-ax)*t0,ay+(by-ay)*t0,bx,by)}return null}}
 // la marche hors route passe par la case du pont
-{const _rg=rivGrid;rivGrid=function(){const fresh=!RIVG,G=_rg();if(fresh&&gbOn()){const L=DEM.lv[0],r=L.r,w=L.w;
+{const _rg=rivGrid;rivGrid=function(){const fresh=!RIVG,G=_rg();if(fresh&&G&&gbOn()){const L=DEM.lv[0],r=L.r,w=L.w;
   for(const b of S.gb){const i0=Math.floor(b.x/r),j0=Math.floor(b.y/r);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const i=i0+di,j=j0+dj;if(i>=0&&j>=0&&i<w&&j<L.h)G[j*w+i]=0}}}return G}}
 // la marche hors route ne traverse jamais un fleuve hors d'un pont (la grille de 1,5 km laissait passer les courts trajets)
 {const _hl=horsLegs;horsLegs=function(x0,y0,x1,y1){const L=_hl.apply(this,arguments);if(!L)return L;let px=x0,py=y0;for(const l of L){if(crossRiv(px,py,l.x,l.y))return null;px=l.x;py=l.y}return L}}
