@@ -530,11 +530,28 @@ const UT={
   legion:{n:'Légionnaires',men:640,cost:60,k:'inf'},
   velites:{n:'Vélites',men:300,cost:30,k:'skirm'},
   rcav:{n:'Cavalerie romaine',men:300,cost:65,k:'cav'},
-  acav:{n:'Cavalerie alliée',men:300,cost:55,k:'cav'}
+  acav:{n:'Cavalerie alliée',men:300,cost:55,k:'cav'},
+  /* ---- BRAVE NEW WORLD : Pike & Shot (1607-1713), mêmes clés que T dans bataille.html (src/bataille/002, contrat PIKE-SHOT.md).
+     Aucun peuple antique ne les recrute : les armées types par puissance sont dans PS_ARMEE (bloc 092-pike-shot-campagne).
+     Nouveau kind 'art' (artillerie) : KSPEED, TRAIN ci-dessous ; replis pour les autres tables par kind dans le bloc 092. ---- */
+  piquiers:{n:'Piquiers',men:600,cost:45,k:'inf'},
+  mousquet:{n:'Mousquetaires',men:600,cost:55,k:'inf'},
+  arquebuse:{n:'Arquebusiers',men:600,cost:45,k:'inf'},
+  tercio:{n:'Tercio',men:750,cost:85,k:'inf'},
+  enfants:{n:'Enfants perdus',men:300,cost:35,k:'skirm'},
+  cuirass:{n:'Cuirassiers',men:250,cost:75,k:'cav'},
+  reitres:{n:'Reîtres',men:250,cost:65,k:'cav'},
+  chevleg:{n:'Chevau-légers',men:300,cost:60,k:'cav'},
+  dragons:{n:'Dragons',men:300,cost:55,k:'lcav'},
+  canleg:{n:'Canons légers',men:12,cost:90,k:'art'},
+  canlourd:{n:'Canons lourds',men:16,cost:140,k:'art'},
+  guerriers:{n:'Guerriers amérindiens',men:300,cost:35,k:'skirm'},
+  tireurs:{n:'Tireurs amérindiens',men:300,cost:45,k:'skirm'}
 };
-const SHORT={lib:'Libyens',iber:'Ibères',gaul:'Gaulois',sling:'Frondeurs',hcav:'Cavaliers',ncav:'Numides',eleph:'Éléphants',legion:'Légionnaires',velites:'Vélites',rcav:'Equites',acav:'Alae'};
-const KSPEED={inf:20,skirm:22,cav:32,lcav:38,eleph:15}; // km par jour sur une piste de plaine
-const TRAIN={inf:20,skirm:15,cav:25,lcav:20,eleph:40};
+const SHORT={lib:'Libyens',iber:'Ibères',gaul:'Gaulois',sling:'Frondeurs',hcav:'Cavaliers',ncav:'Numides',eleph:'Éléphants',legion:'Légionnaires',velites:'Vélites',rcav:'Equites',acav:'Alae',
+  piquiers:'Piquiers',mousquet:'Mousquetaires',arquebuse:'Arquebusiers',tercio:'Tercio',enfants:'Enfants perdus',cuirass:'Cuirassiers',reitres:'Reîtres',chevleg:'Chevau-légers',dragons:'Dragons',canleg:'Canons légers',canlourd:'Canons lourds',guerriers:'Guerriers',tireurs:'Tireurs'};
+const KSPEED={inf:20,skirm:22,cav:32,lcav:38,eleph:15,art:12}; // km par jour sur une piste de plaine (art : trains d'artillerie, attelages lents)
+const TRAIN={inf:20,skirm:15,cav:25,lcav:20,eleph:40,art:45}; // jours de levée (art : fonte des pièces, attelages, canonniers)
 // Quatre classes de routes, plus les cols et la marche hors route. m = vitesse relative ; mud = boue par saison ; snow = marge au-dessus de la limite des neiges avant fermeture ; food = vivres mangés
 const ROAD={
   via:{n:'voie romaine',m:1.35,mud:{Automne:1,Hiver:.95},snow:500,food:.7,txt:"pavée : la plus rapide, praticable par tous les temps ; relais et marchés : on y mange 30 % de vivres en moins"},
@@ -4009,7 +4026,7 @@ function drawTowns(s,z,inV,lo){
 const TRAIL={};
 function updTrail(a,dp,pre=''){const id=pre+a.id;if(!a.legs.length){delete TRAIL[id];return}const T=TRAIL[id]=TRAIL[id]||[];const l=T[T.length-1];
   if(!l||Math.hypot(l[0]-dp[0],l[1]-dp[1])>.08){T.push([dp[0],dp[1]]);let len=0;for(let k=T.length-1;k>0;k--){len+=Math.hypot(T[k][0]-T[k-1][0],T[k][1]-T[k-1][1]);if(len>400){T.splice(0,k-1);break}}}}
-const MARCH={lcav:0,skirm:1,inf:2,eleph:3,cav:4};
+const MARCH={lcav:0,skirm:1,inf:2,eleph:3,art:3,cav:4}; // art : le train d'artillerie marche derrière l'infanterie
 function unitSq(x,y,q,u,c,dark){const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/UT[u.t].men));
   if(k==='skirm'){for(const [dx,dy] of [[-.32,.22],[.32,.22],[0,-.3]]){ctx.beginPath();ctx.arc(x+dx*q,y+dy*q,q*.24,0,7);ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fill();ctx.lineWidth=Math.max(1,q/12);ctx.strokeStyle=dark;ctx.stroke()}return}
   const h=q/2;ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(x-h+Math.max(1,q*.08),y-h+Math.max(1.5,q*.12),q,q);
@@ -4020,6 +4037,7 @@ function unitSq(x,y,q,u,c,dark){const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/
   if(k==='inf'){ctx.moveTo(x-i,y-i);ctx.lineTo(x+i,y+i);ctx.moveTo(x+i,y-i);ctx.lineTo(x-i,y+i)}
   else if(k==='cav'||k==='lcav'){ctx.moveTo(x-i,y+i);ctx.lineTo(x+i,y-i)}
   else if(k==='eleph'){ctx.moveTo(x-i*.6,y+i);ctx.lineTo(x-i*.6,y-i*.2);ctx.quadraticCurveTo(x,y-i*1.3,x+i*.6,y-i*.2);ctx.lineTo(x+i*.6,y+i)}
+  else if(k==='art'){ctx.stroke();ctx.beginPath();ctx.arc(x,y,i*.45,0,7);ctx.fillStyle=dark;ctx.fill()} // artillerie : le boulet, comme le signe militaire
   ctx.stroke()}
 // taille réelle fixe d'un régiment sur la carte : 300 m de côté ; en dessous de 6 pixels, l'armée devient un cartouche
 const UNIT_KM=.3,UNIT_MIN_PX=6;
@@ -4039,7 +4057,7 @@ function formation(a,s){
     ctx.strokeStyle='rgba(60,40,20,.35)';ctx.lineWidth=q*.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X,Y);pts.forEach((p,i)=>{if(!hid[i])ctx.lineTo(p[0],p[1])});ctx.stroke();
   }else{
     // à l'arrêt : en ligne de bataille, troupes légères devant, cavalerie aux ailes
-    const front=U.filter(u=>UT[u.t].k==='skirm'||UT[u.t].k==='eleph'),cav=U.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav'),inf=U.filter(u=>UT[u.t].k==='inf');
+    const front=U.filter(u=>UT[u.t].k==='skirm'||UT[u.t].k==='eleph'||UT[u.t].k==='art'),cav=U.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav'),inf=U.filter(u=>UT[u.t].k==='inf');
     const per=Math.max(3,Math.min(7,Math.ceil(inf.length/2))),rows=[];for(let i=0;i<inf.length;i+=per)rows.push(inf.slice(i,i+per));
     const wingL=cav.slice(0,Math.ceil(cav.length/2)),wingR=cav.slice(Math.ceil(cav.length/2));
     const w0=Math.max(1,...rows.map(r=>r.length),front.length),Uo=[];let y0=Y+4,X0=X;
@@ -8872,6 +8890,7 @@ function symSVG(k,s){s=s||22;const c='currentColor',w=1.6;let o=`<svg class="ui-
   else if(k==='cav')o+=`<path d="M1 13L19 1" stroke="${c}" stroke-width="${w}"/>`;
   else if(k==='lcav')o+=`<path d="M1 13L19 1" stroke="${c}" stroke-width="${w}"/><circle cx="15" cy="10" r="1.5" fill="${c}"/>`;
   else if(k==='eleph')o+=`<path d="M5 10c0-5 3-7 5-7s5 2 5 7M10 3v8" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  else if(k==='art')o+=`<circle cx="10" cy="7" r="2.6" fill="${c}"/>`; // artillerie (Pike & Shot) : un boulet
   else o+=`<circle cx="6" cy="7" r="1.6" fill="${c}"/><circle cx="10" cy="7" r="1.6" fill="${c}"/><circle cx="14" cy="7" r="1.6" fill="${c}"/>`;
   return o+'</svg>'}
 
@@ -12343,7 +12362,7 @@ function bivPath(P,tt){const D=[];let L=0;for(let k=1;k<P.length;k++){const d=Ma
 function bivKey(a){const sg=a.at!=null&&!a.legs.length&&N[a.at]&&!N[a.at].col&&S.siege&&S.siege[N[a.at].id];
   return a.decamp?'d':a.legs.length?(a.camp?'c':'m'):sg&&sg.a===a.id&&!a.inG?'s':a.camp?'c':'b'+(a.at==null?'':a.at)}
 function bivStill(a,key){return key[0]==='b'&&!a.ship&&a.units&&a.units.length&&!(typeof lgLand==='function'&&lgLand(a))}
-const BIV_ORD={inf:0,eleph:1,skirm:2,lcav:3,cav:4};
+const BIV_ORD={inf:0,eleph:1,art:1,skirm:2,lcav:3,cav:4};
 function bivFormation(a,s){
   const c=FAC[a.side].c,dark='rgba(26,18,10,.95)',col=`rgb(${c[0]},${c[1]},${c[2]})`,q=UNIT_KM*s,n=a.units.length,T=(S.day||0)*DAY_S;
   const U=a.units.slice().sort((p,r)=>BIV_ORD[UT[p.t].k]-BIV_ORD[UT[r.t].k]);
@@ -13428,7 +13447,7 @@ function resIncome(side){const key=Math.floor(S.day/2)+':'+Object.keys(S.dep).le
   return RES_INC[side]={tot,lost}}
 function resMonthly(){resInit();for(const s of ['car','rom']){const inc=resIncome(s).tot,R=S.res[s],cap=resCap(s);for(const k of RES_K)R[k]=Math.min(Math.max(R[k],k==='el'?Math.max(4,cap/8):cap),R[k]+inc[k])}}
 // coût d'un régiment ou d'une escadre
-function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
+function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='art'?{fe:3,ch:2}/* artillerie : bronze ou fer des pièces, chevaux de trait */:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
 const RES_SHIP={quin:{bo:6},tri:{bo:4},trans:{bo:3}};
 const resTxt=c=>c?Object.keys(c).map(k=>`${c[k]} ${c[k]>1||k==='ch'||k==='el'?RES_N[k]:RES_N[k]}`).join(', ').replace(/(\b1 )chevaux/,'$1cheval').replace(/(\b1 )éléphants/,'$1éléphant'):'';
 function resHas(side,c){if(!c)return true;resInit();const R=S.res[side];for(const k in c)if((R[k]||0)<c[k])return false;return true}
@@ -13624,7 +13643,7 @@ window.__hubs={applyResult:(b,r)=>applyResult(b,r),caraDaily,caraSend,moveCara,r
    - Rome et Carthage (IA) recrutent ce qui manque à l'armée qui recevra la recrue, au lieu de tirer au sort ;
      Rome lève aussi des fantassins alliés (socii) hors de Rome. ---- */
 const IAC_R=['inf','skirm','cav','eleph'];
-const iacRole=t=>{const k=UT[t]&&UT[t].k;return k==='lcav'?'cav':k||'inf'};
+const iacRole=t=>{const k=UT[t]&&UT[t].k;return k==='lcav'?'cav':k==='art'?'eleph'/* artillerie : même rôle d'appui rare et coûteux */:k||'inf'};
 // adjectif de chaque peuple (pour nommer ses troupes)
 const IAC_ADJ={num:'numides',mae:'masaesyles',mau:'maures',cyr:'cyrénéens',ibe:'ibères',cel:'celtibères',lus:'lusitaniens',carp:'carpétans',olc:'olcades',vac:'vaccéens',
   bal:'baléares',mas:'massaliotes',gau:'gaulois',lig:'ligures',ins:'cisalpins',ven:'vénètes',syr:'syracusains',ill:'illyriens',dar:'dardaniens',epi:'épirotes',
@@ -14414,8 +14433,8 @@ addEventListener('resize',()=>{const c=document.querySelector('#chg canvas');if(
 const CHG_ROM=new Set(['legion','velites','rcav','acav']);
 function chgLook(L){const n=L.length||1,rom=L.filter(u=>CHG_ROM.has(u.t)).length/n>.45,k=t=>(UT[t]||{}).k;
   return {shield:rom?'scutum':'oval',crest:rom?'plume':null,flag:rom?'eagle':'banner',eleph:Math.min(3,L.filter(u=>k(u.t)==='eleph').length),cav:L.some(u=>k(u.t)==='cav'||k(u.t)==='lcav')}}
-function chgCount(L){const k=t=>(UT[t]||{}).k,men=L.reduce((s,u)=>s+(u.men||0),0),inf=L.filter(u=>['inf','skirm'].includes(k(u.t))).length,cav=L.filter(u=>['cav','lcav'].includes(k(u.t))).length,el=L.filter(u=>k(u.t)==='eleph').length;
-  return `<b>${L.length}</b> régiment${L.length>1?'s':''} · <b>${Math.round(men).toLocaleString('fr-FR')}</b> hommes<br><span>${inf} d'infanterie · ${cav} de cavalerie${el?` · ${el} d'éléphants`:''}</span>`}
+function chgCount(L){const k=t=>(UT[t]||{}).k,men=L.reduce((s,u)=>s+(u.men||0),0),inf=L.filter(u=>['inf','skirm'].includes(k(u.t))).length,cav=L.filter(u=>['cav','lcav'].includes(k(u.t))).length,el=L.filter(u=>k(u.t)==='eleph').length,art=L.filter(u=>k(u.t)==='art').length;
+  return `<b>${L.length}</b> régiment${L.length>1?'s':''} · <b>${Math.round(men).toLocaleString('fr-FR')}</b> hommes<br><span>${inf} d'infanterie · ${cav} de cavalerie${el?` · ${el} d'éléphants`:''}${art?` · ${art} d'artillerie`:''}</span>`}
 function chgCols(eName){let pc='#7d4fb8',ec='#bf3b31';try{const me=START_PEO.find(p=>p.k===(S.peo||(S.mirror?'rom':'car')));if(me)pc=me.c}catch(e){}
   try{const f=Object.values(FAC).find(f=>f.n===eName);if(f&&f.c)ec='rgb('+f.c.join(',')+')';if(/^Rome|romain/i.test(eName||''))ec='#bf3b31'}catch(e){}
   if(ec===pc)ec='#bf3b31';return [pc,ec]}
@@ -15454,6 +15473,37 @@ function ppStartCard(){const c=$('mcard');if(!c||c.querySelector('#ppFirst'))ret
     b.onclick=()=>{S.simple=S.simple?0:1;save();nvTodoSig='';try{nvBuild();nvTodo()}catch(e){}log(S.simple?'Règles simples : le temps ne s’arrête que pour vos armées et vos villes.':'Règles complètes : tous les événements arrêtent le temps.');closeModal()};
     const row=c.querySelector('.row');if(row)row.appendChild(b);else c.appendChild(b)}}catch(e){console.error(e)}return r}}
 /* ================= FIN PREMIÈRE PARTIE ET RÈGLES SIMPLES ================= */
+/* ================= PIKE & SHOT : LIEN CAMPAGNE (Brave New World, 1607-1713) ================= */
+/* Les régiments Pike & Shot (UT, bloc 002) ont les mêmes clés que T dans bataille.html (src/bataille/002, contrat
+   src/bataille/PIKE-SHOT.md) : go3D les envoie tels quels dans #c=… ({t, men, label, x?}).
+   Le kind 'art' (artillerie) est nouveau. Tables par kind déjà complétées : KSPEED, TRAIN (002), MARCH et le pion de carte
+   (025), BIV_ORD (075), symSVG (059), resCost (080), chgCount (083), iacRole (081 : l'artillerie prend le rôle d'appui des
+   éléphants). Ici : PLACE (019, places à bord des transports). Les autres usages du kind ne cassent pas sur 'art' : il
+   compte comme ni cavalerie ni tirailleur (corps d'armée, formations, éclaireurs, vision, écrans de chargement). */
+PLACE.art=PLACE.art||3; // une batterie, ses avant-trains et ses chevaux de trait : autant de place qu'un éléphant
+
+/* Armée type de chaque puissance vers 1640-1700 : type de régiment → poids (mêmes compositions que PEUPLES dans
+   src/bataille/002, mêmes clés que PALS dans src/bataille/001 pour les couleurs de la bataille).
+   POINT D'ENTRÉE pour le fil « plusieurs puissances » : psSpec(pk,n) donne n régiments au format de scenArmy
+   ([[type, nombre], …]) ; psPool(pk) les types qu'une puissance recrute (pour aiPick, le pool de recrutement, l'atelier). */
+const PS_ARMEE={
+  esp:{n:'Espagne',armee:{tercio:4,mousquet:2,arquebuse:2,enfants:1,cuirass:2,chevleg:1,dragons:1,canleg:1,canlourd:1}},
+  por:{n:'Portugal',armee:{piquiers:3,mousquet:4,enfants:1,chevleg:3,dragons:1,canleg:2}},
+  fra:{n:'France',armee:{mousquet:6,piquiers:3,cuirass:3,dragons:2,chevleg:1,canleg:2,canlourd:1}},
+  ang:{n:'Angleterre',armee:{mousquet:5,piquiers:4,cuirass:3,dragons:2,canleg:1,canlourd:1}},
+  hol:{n:'Provinces-Unies',armee:{mousquet:5,piquiers:4,enfants:1,cuirass:1,reitres:2,canleg:2,canlourd:1}},
+  sue:{n:'Suède',armee:{mousquet:6,piquiers:4,canleg:3,chevleg:3,dragons:1}},
+  dan:{n:'Danemark',armee:{piquiers:4,mousquet:4,reitres:3,cuirass:1,canleg:1,canlourd:1}},
+  ind:{n:'Nations amérindiennes',armee:{guerriers:8,tireurs:6}}
+};
+const psPool=pk=>Object.keys((PS_ARMEE[pk]||{}).armee||{}).filter(t=>UT[t]);
+// n régiments répartis selon les poids (plus forts restes), au moins un de chaque type tant que n le permet
+function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=Object.entries(A).filter(([t])=>UT[t]),W=L.reduce((s,[,w])=>s+w,0)||1;
+  const out=L.map(([t,w])=>{const x=n*w/W;return [t,Math.floor(x),x-Math.floor(x)]});let left=n-out.reduce((s,e)=>s+e[1],0);
+  out.slice().sort((a,b)=>b[2]-a[2]).forEach(e=>{if(left>0){e[1]++;left--}});
+  return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
+window.__ps_campagne={PS_ARMEE,psSpec,psPool};
+/* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();

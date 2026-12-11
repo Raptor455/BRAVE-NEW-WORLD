@@ -6,8 +6,11 @@
    - gre « défense et usure » : arrêté au contact, le carré se défend mieux (+15 %) ; les hommes se fatiguent moins vite (Romains : un peu moins vite, relève des manipules).
    Pour tous : fatigue au corps à corps (u._fa 0..1, selon l'endurance) : jusqu'à −30 % d'attaque et −20 % de défense ; on récupère hors du contact. */
 const EQB_DOC={legion:'rom',velites:'rom',rcav:'rom',acav:'rom',lib:'car',iber:'car',gaul:'car',sling:'car',hcav:'car',ncav:'car',eleph:'car',
-  phalange:'gre',hypasp:'gre',peltaste:'gre',cretois:'gre',compagnons:'gre',thessal:'gre',athoplites:'gre',thureo:'gre',athpelt:'gre',hippeis:'gre',scythes:'gre'};
-const EQB_COH={lib:60,legion:75,phalange:68,hypasp:70,athoplites:68,compagnons:60,velites:45,gaul:45};
+  phalange:'gre',hypasp:'gre',peltaste:'gre',cretois:'gre',compagnons:'gre',thessal:'gre',athoplites:'gre',thureo:'gre',athpelt:'gre',hippeis:'gre',scythes:'gre',
+  // Pike & Shot : la pique tient (défense et usure) ; tirailleurs amérindiens et dragons harcèlent (mobilité) ; le reste sans doctrine
+  tercio:'gre',piquiers:'gre',guerriers:'car',tireurs:'car',enfants:'car',dragons:'car'};
+const EQB_COH={lib:60,legion:75,phalange:68,hypasp:70,athoplites:68,compagnons:60,velites:45,gaul:45,
+  tercio:72,piquiers:66,cuirass:62,guerriers:40,tireurs:40};
 function eqInfo(u){if(u._eq)return u._eq;let c=null;try{if(CAMP&&CAMP.b&&u.ci!=null)c=(u.side===0?CAMP.b.p:CAMP.b.e)[u.ci]||null}catch(e){}
   const X=c&&c.x,base=(c&&c.t)||u.type,doc=(X&&X.doc)||EQB_DOC[base]||null;
   const coh=X&&X.cohesion!=null?X.cohesion:(EQB_COH[base]||50),end=X&&X.endurance!=null?X.endurance:70;

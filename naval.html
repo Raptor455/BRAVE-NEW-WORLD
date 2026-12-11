@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Roma Delenda Est · Bataille navale</title>
+<title>Brave New World · Bataille navale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Marcellus&display=swap">
 <style>
@@ -33,6 +33,7 @@ body{background:var(--sea);color:var(--ink);font-family:var(--ui);font-size:15px
 #forces .bar{height:8px;border-radius:4px;background:var(--c1,#bf3b31);overflow:hidden;position:relative}
 #forces .bar i{position:absolute;inset:0 auto 0 0;background:var(--c0,#7d4fb8);transition:width .3s}
 .ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#wind{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px;white-space:nowrap}#wind i{display:inline-block;font-style:normal;color:var(--gold);font-size:17px;transition:transform .3s}
 #clock{font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;text-align:right}
 button{font:inherit;font-size:14px;color:var(--ink);background:rgba(214,184,120,.10);border:1px solid var(--line);border-radius:4px;padding:5px 10px;cursor:pointer}
 button:hover{background:rgba(214,184,120,.22)}
@@ -84,9 +85,10 @@ button:disabled{opacity:.4;cursor:default}
   <div id="toasts"></div>
 
   <div id="top" class="hud">
-    <div class="brand"><h1>Bataille navale</h1><span id="place">Au large de Lilybée</span></div>
+    <div class="brand"><h1>Bataille navale</h1><span id="place">Au large de Carthagène des Indes</span></div>
     <div id="forces"><span id="f0"></span><div class="bar"><i id="fBar"></i></div><span id="f1"></span></div>
     <div class="ctrl">
+      <span id="wind" title="Le vent : d'où il vient et sa force"><i id="windA">↑</i> <span id="windT"></span></span>
       <span id="clock">0:00</span>
       <button id="bPause" type="button" title="Espace">Lancer</button>
       <button class="spd on" data-s="1" type="button">×1</button>
@@ -109,9 +111,11 @@ button:disabled{opacity:.4;cursor:default}
     <div class="k">Sélection</div>
     <div id="selBody"></div>
     <div class="btns" id="selBtns">
-      <div class="seg"><button id="bRam" type="button" title="Éperonner (B pour basculer)">Éperon</button><button id="bBoard" type="button" title="Aborder (B pour basculer)">Abordage</button></div>
-      <div class="seg"><button id="bLine" type="button" title="Ligne de front (L pour basculer)">Ligne</button><button id="bCol" type="button" title="En file (L pour basculer)">File</button></div>
-      <button id="bHalt" type="button" title="Retour arrière">Halte</button>
+      <div class="seg"><button id="bFeu" type="button" title="Canonnade : l'escadre manœuvre en bloc et tire ses bordées (B pour basculer)">Canonnade</button><button id="bBoard" type="button" title="Abordage : chaque navire va accrocher le sien (B pour basculer)">Abordage</button></div>
+      <div class="seg"><button id="bCol" type="button" title="Ligne de file : la ligne de bataille, chaque navire dans le sillage du précédent (L pour basculer)">File</button><button id="bLine" type="button" title="Ligne de front : de front, pour la chasse (L pour basculer)">Front</button></div>
+      <div class="seg"><button id="bSh0" type="button" title="Boulets : contre la coque, jusqu'à 650 m (T pour changer)">Boulets</button><button id="bSh1" type="button" title="Boulets ramés : contre le gréement, jusqu'à 320 m (T)">Ramés</button><button id="bSh2" type="button" title="Mitraille : contre l'équipage, à 170 m (T)">Mitraille</button></div>
+      <div class="seg"><button id="bSail1" type="button" title="Voiles de combat : plus lent, tir plus juste (G pour basculer)">Voiles de combat</button><button id="bSail2" type="button" title="Toute la toile : plus vite, le navire gîte et tire moins juste (G)">Toute la toile</button></div>
+      <button id="bHalt" type="button" title="Mettre en panne (Retour arrière)">En panne</button>
       <button id="bFlee" type="button" title="Rompre le combat et fuir (X)">Retraite</button>
       <button id="bAll" type="button" title="Ctrl+A">Toute la flotte</button>
     </div>
@@ -121,20 +125,20 @@ button:disabled{opacity:.4;cursor:default}
 
   <div id="help" class="hud" hidden>
     <b>Clic gauche</b> sur un navire : choisir son escadre (Ctrl ou Maj : ajouter) · <b>double-clic</b> : toutes les escadres du même type · <b>glisser</b> : cadre<br>
-    <b>Clic droit</b> sur la mer : ramer jusque-là · sur un navire ennemi : attaquer son escadre · <b>double clic droit</b> : à la cadence de charge<br>
-    <b>Clic droit glissé</b> : tracer la ligne de bataille<br>
-    <b>B</b> : éperon ou abordage · <b>L</b> : ligne ou file · <b>X</b> : retraite · <b>Retour</b> : halte<br>
+    <b>Clic droit</b> sur la mer : faire route · sur un navire ennemi : engager son escadre · <b>double clic droit</b> : sous toute la toile<br>
+    <b>Clic droit glissé</b> : tracer la ligne de bataille (la tête de file au bout du trait)<br>
+    <b>B</b> : canonnade ou abordage · <b>L</b> : file ou front · <b>T</b> : munitions · <b>G</b> : voilure · <b>X</b> : retraite · <b>Retour</b> : en panne<br>
     <b>ZQSD / flèches</b> : déplacer · <b>A / E</b> ou <b>clic molette glissé</b> : tourner · <b>Molette</b> : zoom · <b>F</b> : centrer · <b>V</b> : vue d'ensemble · <b>Espace</b> : pause<br>
-    <b>Éperon</b> : de flanc et à pleine cadence, une quinquérème coule. De face, les deux navires souffrent. Passer en rasant un flanc brise ses rames.<br>
-    <b>Abordage</b> : les navires s'accrochent et les soldats à bord se battent. Le navire vaincu est pris.<br>
-    Les rameurs s'épuisent à la cadence de combat et de charge : laissez-les souffler.
+    <b>Vent</b> : nul navire ne remonte au-delà de son plus près (le sloop serre le vent, le galion beaucoup moins) ; il louvoie. Au vent, votre fumée aveugle l'ennemi.<br>
+    <b>Bordées</b> : chaque bord tire quand l'ennemi passe dans son secteur, puis recharge. Prendre un navire par l'avant ou l'arrière (<b>barrer le T</b>) le ravage dans toute sa longueur.<br>
+    <b>Abordage</b> : les navires s'accrochent et les équipages se battent. Un navire crevé ou décimé peut aussi amener son pavillon.
   </div>
 
   <div id="start" class="overlay">
     <div class="card">
       <h2 id="startT">Au large de Lilybée</h2>
       <p id="startP"></p>
-      <p style="font-size:13px">Commandes comme sur terre : clic droit pour ramer, double clic droit pour charger, clic droit glissé pour tracer la ligne. Le bouton « ? » détaille tout.</p>
+      <p style="font-size:13px">Commandes comme sur terre : clic droit pour faire route, clic droit glissé pour tracer la ligne de bataille. Regardez d'où vient le vent. Le bouton « ? » détaille tout.</p>
       <button class="go" id="bGo" type="button">Lancer la bataille</button>
       <button id="bPrep" type="button" style="align-self:flex-start">Placer mes escadres d'abord</button>
     </div>
@@ -173,38 +177,96 @@ function vnoise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=x
 const fbm=(x,y)=>vnoise(x,y)*.55+vnoise(x*2.1,y*2.1)*.3+vnoise(x*4.3,y*4.3)*.15;
 
 /* ---------------- Nations et navires ---------------- */
-// Carthage : meilleurs rameurs (vitesse, virage, endurance, rames rentrées à temps). Rome : plus de soldats à bord, meilleurs à l'abordage.
-const NAT={
-  car:{key:'car',name:'Carthage',adj:'carthaginoise',col:0x7d4fb8,css:'#7d4fb8',light:'#cbb1ee',row:1.06,turn:1.12,stam:.85,mar:.8,bq:1,oarSkill:.75,mode:'eperon'},
-  rom:{key:'rom',name:'Rome',adj:'romaine',col:0xbf3b31,css:'#bf3b31',light:'#f1a097',row:1,turn:1,stam:1,mar:1,bq:1.05,oarSkill:.4,mode:'abordage'},
-};
-// sp = cadences [croisière, combat, charge] en m/s ; turn en rad/s ; mar = soldats de marine (Rome ; ×NAT.mar)
+// Traits de marine : sail = vitesse sous voiles, reload = durée de rechargement (×), gun = précision,
+// mar = soldats embarqués (×), bq = qualité à l'abordage, seam = manœuvre, mode = doctrine de l'IA.
+const NATBASE={sail:1,reload:1,gun:1,mar:1,bq:1,seam:1,mode:'feu'};
+const NAT={};
+function addNat(k,o){const css=o.css||'#808080';NAT[k]=Object.assign({},NATBASE,o,{key:k,css,col:parseInt(css.slice(1),16),adjM:o.adjM||o.adj.replace(/e$/,'')})}
+addNat('esp',{name:'Espagne',adj:'espagnole',css:'#c9a227',light:'#f0dc8a',reload:1.15,mar:1.3,bq:1.2,seam:.95,mode:'abordage'});
+addNat('por',{name:'Portugal',adj:'portugaise',css:'#2a7a48',light:'#a8d8b4',reload:1.05,mar:1.1,bq:1.1});
+addNat('fra',{name:'France',adj:'française',css:'#2f56a8',light:'#b8c8f0',sail:1.05,gun:1.05});
+addNat('ang',{name:'Angleterre',adj:'anglaise',css:'#b0302a',light:'#f1a097',reload:.85,mar:.9,seam:1.05});
+addNat('hol',{name:'Provinces-Unies',adj:'hollandaise',css:'#e0731e',light:'#f6c79a',sail:1.03,reload:.95,seam:1.1});
+addNat('sue',{name:'Suède',adj:'suédoise',css:'#3f86c6',light:'#bcd9f0'});
+addNat('dan',{name:'Danemark',adj:'danoise',css:'#8a1c2c',light:'#e0a0a8'});
+addNat('pir',{name:'Pirates',adj:'pirate',adjM:'pirate',css:'#3a332c',light:'#e6dccb',sail:1.05,reload:1.1,gun:.9,mar:1.2,bq:1.25,mode:'abordage'});
+// anciennes clés de la campagne (tant qu'elle n'a pas son registre des puissances)
+addNat('car',{name:'Carthage',adj:'carthaginoise',css:'#7d4fb8',light:'#cbb1ee'});
+addNat('rom',{name:'Rome',adj:'romaine',css:'#bf3b31',light:'#f1a097',mar:1.2,bq:1.1,mode:'abordage'});
+
+// L,B,D,K : longueur, largeur, hauteur du pont, tirant d'eau (m) ; masts, rig, decks, ports, castle, stern : forme (voir shipGeo)
+// hp = coque, gr = gréement ; sp = vitesse au largue par bon vent (m/s) ; turn = virage (rad/s) ;
+// close = angle le plus serré au vent (rad) ; cal = poids d'un boulet (×) ; rel = rechargement d'une bordée (s) ;
+// crew = équipage ; war = navire de ligne de bataille (compte pour la victoire)
 const TYP={
-  quin:{key:'quin',name:'Quinquérème',pl:'quinquérèmes',L:42,B:6.6,D:2.4,K:-1.6,hp:100,sp:[4,5.3,7.1],turn:.15,acc:.85,mar:120,arch:10,oars:16,oarL:11,ram:true,mass:1,crew:20,f:1},
-  tri:{key:'tri',name:'Trière',pl:'trières',L:36,B:5.2,D:1.9,K:-1.2,hp:60,sp:[4.5,6,8.2],turn:.22,acc:1.15,mar:30,arch:6,oars:14,oarL:8.5,ram:true,mass:.55,crew:8,f:1},
-  trans:{key:'trans',name:'Transport',pl:'transports',L:26,B:7.6,D:2.2,K:-1.8,hp:55,sp:[2.9,3.3,3.5],turn:.09,acc:.4,mar:15,arch:4,oars:0,oarL:0,ram:false,mass:.7,sail:true,crew:10},
+  vaisseau:{key:'vaisseau',name:'Vaisseau de ligne',pl:'vaisseaux de ligne',f:0,L:46,B:12.5,D:5.5,K:-5,masts:3,rig:'carre',decks:2,ports:14,castle:.3,stern:'carree',
+    hp:220,gr:120,sp:4.6,turn:.075,close:1.2,cal:1.25,rel:34,crew:420,mass:1.6,war:true},
+  galion:{key:'galion',name:'Galion',pl:'galions',f:0,L:38,B:11,D:4.5,K:-4.5,masts:3,rig:'carre',decks:1,ports:10,castle:1,stern:'carree',
+    hp:170,gr:100,sp:4.0,turn:.065,close:1.29,cal:1.1,rel:42,crew:300,mass:1.3,war:true},
+  fregate:{key:'fregate',name:'Frégate',pl:'frégates',f:1,L:36,B:9.5,D:3.8,K:-3.8,masts:3,rig:'carre',decks:1,ports:13,castle:.1,stern:'carree',
+    hp:120,gr:90,sp:5.3,turn:.1,close:1.15,cal:.9,rel:30,crew:200,mass:1,war:true},
+  flute:{key:'flute',name:'Flûte',pl:'flûtes',f:1,L:30,B:7.5,D:3.4,K:-3.5,masts:3,rig:'carre',decks:1,ports:4,castle:.25,stern:'poire',
+    hp:85,gr:70,sp:3.9,turn:.075,close:1.25,cal:.55,rel:38,crew:45,mass:.8,war:false},
+  sloop:{key:'sloop',name:'Sloop',pl:'sloops',f:0,L:20,B:6,D:2.2,K:-2,masts:1,rig:'aurique',decks:0,ports:5,castle:0,stern:'carree',
+    hp:48,gr:42,sp:5.6,turn:.2,close:.85,cal:.4,rel:24,crew:80,mass:.4,war:true},
 };
-const spacing=T=>T.oars?T.B+T.oarL*1.7+6:T.B+12;
+// types venus de la campagne antique : quinquérème → galion, trière → frégate (liburne pirate → sloop), transport → flûte
+const ALIAS={quin:'galion',tri:'fregate',trans:'flute',lib:'sloop'};
+const typOf=(t,nat)=>TYP[t]||TYP[nat==='pir'&&t==='tri'?'sloop':ALIAS[t]]||TYP.fregate;
+const spacing=T=>T.B+45;        // ligne de front : d'un navire à l'autre
+const spacingF=T=>T.L+45;       // ligne de file : de l'étrave du suivant à l'étrave du précédent
 
 /* ---------------- Configuration (venue de la campagne par #n=, sinon scénario d'essai) ---------------- */
 const W=6000,H=4000; // champ de bataille en mètres
 function defaultCfg(){
-  return {place:'Au large de Lilybée',year:'217 av. J.-C.',
+  return {place:'Au large de Carthagène des Indes',year:'juin 1708',
     sides:[
-      {nat:'car',name:'Flotte d\'Himilcon',sq:[
-        {n:'Escadre de Bomilcar',t:'quin',k:10},{n:'Escadre d\'Himilcon',t:'quin',k:10},{n:'Escadre d\'Adherbal',t:'quin',k:10},
-        {n:'Trières de Magon',t:'tri',k:8},{n:'Convoi d\'Hannon',t:'trans',k:10,troops:120}]},
-      {nat:'rom',name:'Flotte de Sempronius',sq:[
-        {n:'Escadre de Sempronius',t:'quin',k:10},{n:'Escadre de Fulvius',t:'quin',k:10},{n:'Escadre d\'Otacilius',t:'quin',k:10},
-        {n:'Escadre d\'Atilius',t:'quin',k:10},{n:'Trières de Cornelius',t:'tri',k:6}]}],
-    land:null};
+      {nat:'ang',name:'Escadre de Wager',sq:[
+        {n:'Vaisseaux de Wager',t:'vaisseau',k:4},{n:'Frégates de Bridges',t:'fregate',k:4},{n:'Sloops de Windsor',t:'sloop',k:3}]},
+      {nat:'esp',name:'Flotte de Santillán',sq:[
+        {n:'Galions de Santillán',t:'galion',k:5},{n:'Frégates de Villanueva',t:'fregate',k:4},
+        {n:'Flotte de l\'argent',t:'flute',k:6,troops:40}]}],
+    wind:null,land:null};
 }
 let CFG=defaultCfg(),FROM_CAMP=false;
 try{
   const m=location.hash.match(/[#&]n=([^&]+)/);
   if(m){const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(j&&j.sides&&j.sides.length===2){CFG=Object.assign(defaultCfg(),j);FROM_CAMP=true}}
 }catch(e){console.warn('config navale illisible',e)}
-/*NAV3D*/for(const sd of CFG.sides)if(!NAT[sd.nat]){const d=sd.natDef||{},base=NAT[d.base||'rom'],css=d.css||base.css;NAT[sd.nat]=Object.assign({},base,d,{key:sd.nat,css,col:parseInt(css.slice(1),16),light:d.light||base.light})}
+/*NAV3D*/for(const sd of CFG.sides)if(!NAT[sd.nat]){const d=sd.natDef||{},base=NAT[d.base]||NAT.fra;addNat(sd.nat,Object.assign({},base,{css:d.css||base.css,light:d.light||base.light,name:d.name||sd.name||base.name,adj:d.adj||base.adj,adjM:null}))}
+
+/* ---------------- Vent ---------------- */
+// WIND.from : direction d'où vient le vent (rad, 0 = est, π/2 = sud) ; WIND.v : force (1 = bon vent frais)
+const WIND={from:0,v:1,base:0,ph:0};
+function setWind(){
+  const w=CFG.wind;
+  WIND.from=WIND.base=w&&isFinite(w.from)?w.from:(Math.random()<.5?0:Math.PI)+rnd(-.6,.6);
+  WIND.v=w&&isFinite(w.v)?w.v:rnd(.85,1.2);WIND.v0=WIND.v;WIND.ph=rnd(0,TAU);
+}
+function windStep(t){ // le vent tourne lentement et varie en force
+  WIND.from=WIND.base+.22*Math.sin(t/260+WIND.ph)+.08*Math.sin(t/71+2*WIND.ph);
+  WIND.v=WIND.v0*(1+.12*Math.sin(t/90+WIND.ph*3));
+}
+const windTo=()=>WIND.from+Math.PI;
+// rendement de la voilure selon l'angle au vent θ (0 = vent debout, π = vent arrière)
+function polar(T,th){
+  const c=T.close;
+  if(th<c-.2)return 0;
+  if(th<c)return .5*(th-c+.2)/.2;
+  if(th<Math.PI/2)return .5+.45*(th-c)/Math.max(.05,Math.PI/2-c);
+  if(th<2.1)return .95+.05*(th-Math.PI/2)/(2.1-Math.PI/2);
+  return 1-(T.rig==='aurique'?.3:.22)*(th-2.1)/(Math.PI-2.1);
+}
+// cap réalisable le plus proche (sans mémoire de bord)
+function feasH(T,h,cur){const d=angDiff(h,WIND.from);if(Math.abs(d)>=T.close)return h;
+  const a=WIND.from+T.close,b=WIND.from-T.close;return Math.abs(angDiff(a,cur))<Math.abs(angDiff(b,cur))?a:b}
+// louvoyer : garder le même bord jusqu'à ce que le but passe nettement de l'autre côté du lit du vent
+function tackH(o,T,h){const d=angDiff(h,WIND.from);if(Math.abs(d)>=T.close){o.tack=0;return h}
+  const sg=d>=0?1:-1;if(!o.tack)o.tack=Math.abs(angDiff(WIND.from+T.close,o.h))<Math.abs(angDiff(WIND.from-T.close,o.h))?1:-1;
+  else if(sg!==o.tack&&Math.abs(d)>.35)o.tack=sg;
+  return WIND.from+o.tack*T.close}
+function windName(){const n=['est','sud-est','sud','sud-ouest','ouest','nord-ouest','nord','nord-est'][((Math.round(WIND.from/(Math.PI/4))%8)+8)%8];
+  const f=WIND.v<.9?'faible':WIND.v<1.1?'bon vent':'frais';return 'Vent '+(/^[eo]/.test(n)?'d\'':'du ')+n+' · '+f}
 
 /* ---------------- Côtes : masque terre/mer et distances ---------------- */
 // Région du masque, plus large que le champ de bataille pour que la côte continue à l'horizon
@@ -259,7 +321,7 @@ function landH(x,y){
   return 2.2+Math.pow(inl-40,.8)*.16*(.6+.8*n)+Math.min(1,inl/900)*55*fbm(x/1300+7,y/1300+3);
 }
 
-/* ---------------- Fabrication des galères (géométrie fusionnée, couleurs par sommet) ---------------- */
+/* ---------------- Fabrication des vaisseaux (géométrie fusionnée, couleurs par sommet) ---------------- */
 class GB{
   constructor(){this.p=[];this.c=[]}
   tri(a,b,c,col){this.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);for(let i=0;i<3;i++)this.c.push(col.r,col.g,col.b)}
@@ -277,63 +339,338 @@ class GB{
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeVertexNormals();return g}
 }
 const C=h=>new THREE.Color(h);
-function hullW(T,t){
-  t=clamp(t,0,1);
-  if(T.sail)return T.B/2*Math.pow(Math.sin(Math.PI*clamp(t,.03,.97)),.55);
-  const s=Math.sin(Math.PI*clamp(t*.95+.025,0,1));return T.B/2*Math.pow(s,t>.5?.8:.5);
-}
-function sheer(T,t){const e=Math.abs(t-.5)*2;return T.D+(T.sail?1.3:.9)*e*e*e}
-function shipGeo(T,nat){
-  const g=new GB(),L=T.L,N=22;
-  const band=C(nat.col).multiplyScalar(.85),tar=C(T.sail?0x5e4029:0x2d2219),under=C(0x4a2e22),deck=C(0x86673f),wood=C(0x6b4a2c),bronze=C(0xb0813e),linen=C(0xe8dfc8),white=C(0xf2efe6),black=C(0x111111);
-  const ring=i=>{const t=i/N,x=-L/2+t*L,w=Math.max(.12,hullW(T,t)),sh=sheer(T,t),k=T.K*(.35+.65*Math.sin(Math.PI*clamp(t,.05,.95)));
-    return [[x,sh,-w],[x,sh-.55,-w*1.0],[x,.25,-w*.97],[x,k*.6,-w*.74],[x,k,0],[x,k*.6,w*.74],[x,.25,w*.97],[x,sh-.55,w],[x,sh,w]]};
-  const cols=[band,tar,under,under,under,under,tar,band];
-  let prev=ring(0);
-  for(let i=1;i<=N;i++){const cur=ring(i);
-    for(let j=0;j<8;j++)g.quad(prev[j],cur[j],cur[j+1],prev[j+1],cols[j]);
-    g.quad(prev[0],prev[8],cur[8],cur[0],deck);
-    prev=cur;}
-  // fermer les extrémités
-  for(const i of [0,N]){const r=ring(i),cx=r[0][0],cy=(r[0][1]+r[4][1])/2;for(let j=0;j<8;j++)g.tri(r[j],r[j+1],[cx,cy,0],tar)}
-  const D=T.D;
-  if(T.ram){
-    // éperon de bronze à trois lames
-    const bx=L/2-.6,tip=[L/2+2.8,0,0];
-    const p=[[bx,.5,-.55],[bx,.5,.55],[bx,-.6,.55],[bx,-.6,-.55]];
-    for(let j=0;j<4;j++)g.tri(p[j],p[(j+1)%4],tip,bronze);
-    g.box(L/2+1.1,.25,0,3.2,.12,1.3,bronze);g.box(L/2+1.1,-.3,0,3.2,.12,1.1,bronze);
-    // étrave relevée
-    let a=[L/2-.1,sheer(T,1),0];for(let i=1;i<=4;i++){const b=[L/2+.2+Math.sin(i*.45)*1.1,sheer(T,1)+i*.65,0];g.seg(a,b,.38,wood);a=b}
-    // caisse de nage (apostis) des deux bords
-    for(const s of [-1,1]){g.box(0,D-.35,s*(T.B/2+.45),L*.6,.7,.95,band.clone().multiplyScalar(.7));
-      for(let i=0;i<12;i++){const x=-L*.27+i*L*.54/11;g.box(x,D+.45,s*(T.B/2+.92),.95,.95,.12,i%2?bronze:C(nat.col))}}
-    // mât court et voile ferlée
-    g.box(L*.05,D+4.2,0,.35,8.4,.35,wood);g.box(L*.05,D+8.2,0,.28,.28,T.B*1.9,wood);g.box(L*.05+.1,D+7.85,0,.55,.55,T.B*1.7,linen);
-    // œil peint
-    const te=(L-2.6)/L,we=hullW(T,te);
-    for(const s of [-1,1]){g.box(L/2-2.6,D-.55,s*(we+.05),1.2,.55,.06,white);g.box(L/2-2.5,D-.55,s*(we+.1),.45,.45,.06,black)}
-  }else{
-    // transport : étrave simple, grande voile carrée bordée aux couleurs du camp
-    let a=[L/2-.2,sheer(T,1),0];for(let i=1;i<=3;i++){const b=[L/2+.1+Math.sin(i*.6)*.7,sheer(T,1)+i*.5,0];g.seg(a,b,.34,wood);a=b}
-    g.box(0,D+5.5,0,.4,11,.4,wood);g.box(.3,D+10.6,0,.3,.3,T.B*2.2,wood);
-    g.box(.5,D+6.6,0,.16,7.2,T.B*2.05,linen);g.box(.56,D+8.6,0,.17,1.1,T.B*2.06,C(nat.col));
-    g.box(L*.15,D+.6,0,L*.4,.9,T.B*.7,wood); // cargaison
+/* ================= Vaisseaux du XVIIe siècle : géométrie procédurale low-poly =================
+   Suppose définis : THREE (r128), GB, C, clamp, TAU.
+   Repère local : +x = proue, +y = haut, +z = tribord ; origine à la flottaison, milieu de coque.
+   Paramètre t le long de la coque : 0 = poupe (x=-L/2), 1 = proue (x=+L/2).
+   Exporte : hullW, sheer, shipGeo, sailGeos, gunPorts, mastTops.
+   ============================================================================================ */
+
+// --- paramètres dérivés de chaque type ---
+function _cfg(T){
+  const k=T.key,c=T.castle||0;
+  const cf={
+    bh:T.decks===0?.8:1.1,                                                     // hauteur du pavois
+    sa:({vaisseau:.9,galion:1.0,fregate:.55,flute:1.7,sloop:.5})[k]??.8,       // tonture (relèvement des extrémités)
+    tb:({galion:.2,vaisseau:.15,flute:.13,sloop:.08})[k]??.11,                 // rentrée (tumblehome)
+    orne:k==='galion'||k==='vaisseau',                                         // poupe dorée
+    cast:[]};
+  cf.railM=T.D+cf.bh;
+  if(c>=.25){ // gaillards : d'arrière, dunette, d'avant
+    const h1=.7+c*1.6;
+    cf.cast.push({t0:0,t1:.2+c*.13,hb:0,h:h1,r:'qd'});
+    if(c>=.3)cf.cast.push({t0:0,t1:c>.5?.17:.1,hb:h1,h:c>.5?2.1:.6+c*1.4,r:'dunette'});
+    cf.cast.push({t0:c>.5?.79:.81,t1:c>.5?.96:.94,hb:0,h:.5+c*1.6,r:'gaillard'});
   }
-  // aphlaston (poupe recourbée)
-  {let a=[-L/2+.6,sheer(T,0)-.2,0];const r=T.sail?1.6:2.6,c0=sheer(T,0);
-   for(let i=1;i<=7;i++){const u=i/7*(T.sail?2.0:2.5),b=[-L/2+.6-r*Math.sin(u),c0+r*(1-Math.cos(u)),0];g.seg(a,b,T.sail?.32:.4,i===7?bronze:wood);a=b}}
-  // abri du pilote et rames-gouvernails
-  g.box(-L/2+4.5,D+.65,0,3.2,1.3,T.B*.55,wood);
-  for(const s of [-1,1])g.box(-L/2+3,D-1.2,s*(hullW(T,.07)+.35),.3,4.8,.3,wood,0,.55);
+  return cf;
+}
+// demi-largeur maximale (vers la flottaison) à la station t
+function hullW(T,t){
+  t=clamp(t,0,1);const b=T.B/2,tb=.58,ts=.4;
+  if(t>tb)return b*Math.sqrt(Math.max(0,1-Math.pow((t-tb)/(1-tb),2)));       // avant rond et plein
+  if(t<ts){const u=(ts-t)/ts;return b*(T.stern==='poire'?1-.55*Math.pow(u,1.5):1-.42*u*u)}
+  return b;
+}
+function _rail(T,t,cf){return T.D+cf.bh+cf.sa*(t<.5?Math.pow((.5-t)/.5,2):.75*Math.pow((t-.5)/.5,2))}
+// hauteur du pont principal
+function sheer(T,t){const cf=_cfg(T);return _rail(T,clamp(t,0,1),cf)-cf.bh}
+function _kk(T,t){return T.K*(t>.78?1-.85*Math.pow((t-.78)/.22,2):1)}                // quille (relevée à l'avant)
+function _castH(cf,t){let h=0;for(const c of cf.cast)if(t>=c.t0-1e-6&&t<=c.t1+1e-6)h+=c.h;return h}
+// demi-largeur de la coque à la station t et à la hauteur y
+function _W(T,t,y,cf){
+  const wu=hullW(T,t);
+  if(y>=0){let tb=cf.tb;if(T.stern==='poire')tb+=.75*Math.pow(Math.max(0,1-t/.45),1.3);
+    const r=y/cf.railM;return wu*Math.max(.2,1-tb*r*r)}
+  const s=clamp(y/_kk(T,t),0,1);
+  const fe=t<.4?Math.pow(t/.4,.8):t>.72?Math.pow((1-t)/.28,.7):1;           // façons fines (avant et arrière)
+  return wu*(1-(1-fe)*Math.pow(s,.55))*Math.sqrt(Math.max(0,1-Math.pow(s,3)));
+}
+// point de la coque (s=-1 bâbord, +1 tribord)
+function _P(T,t,y,s,cf){
+  const L=T.L,f=clamp((y-T.K)/(cf.railM-T.K),0,1.6);
+  let x=-L/2+t*L;
+  x+=Math.pow(Math.max(0,(t-.72)/.28),2)*L*.06*f;   // étrave élancée
+  x-=Math.max(0,(.08-t)/.08)*L*.03*f;              // quête de l'étambot
+  return [x,y,s*_W(T,t,y,cf)];
+}
+// poutre à section carrée de a à b (8 triangles, sans bouts)
+function _poutre(g,a,b,th,col){
+  const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+  const u=new THREE.Vector3().crossVectors(d,Math.abs(d.y)<.95?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0)).normalize().multiplyScalar(th/2);
+  const v=new THREE.Vector3().crossVectors(d,u).normalize().multiplyScalar(th/2);
+  const o=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([p,q])=>[u.x*p+v.x*q,u.y*p+v.y*q,u.z*p+v.z*q]);
+  for(let i=0;i<4;i++){const m=o[i],n=o[(i+1)%4];
+    g.quad([a[0]+m[0],a[1]+m[1],a[2]+m[2]],[b[0]+m[0],b[1]+m[1],b[2]+m[2]],[b[0]+n[0],b[1]+n[1],b[2]+n[2]],[a[0]+n[0],a[1]+n[1],a[2]+n[2]],col)}
+}
+// rangées de sabords : hauteurs au maître-couple
+function _rangees(T){
+  if(!T.decks)return [T.D+.4];
+  const r=[];for(let i=0;i<T.decks;i++)r.push(T.D-.1-i*2.1);return r;
+}
+// sabords : positions communes au dessin et aux effets
+function _sabords(T){
+  const cf=_cfg(T),L=T.L,n=T.ports||0,out=[];if(!n)return out;
+  const span=Math.min(.63,n*.055)*L,xc=-L*.02;
+  _rangees(T).forEach((u,row)=>{
+    for(let i=0;i<n;i++){
+      const x=n===1?xc:xc-span/2+span*i/(n-1),t=(x+L/2)/L,y=u*_rail(T,t,cf)/cf.railM;
+      for(const side of [0,1])out.push({x,y,t,u,row,side});
+    }});
+  return out;
+}
+function gunPorts(T){
+  const cf=_cfg(T);
+  return _sabords(T).map(p=>({x:p.x,y:p.y,z:(p.side?1:-1)*(_W(T,p.t,p.y,cf)+.8),side:p.side}));
+}
+// bandes peintes au-dessus de la flottaison : [{u0,u1,col}]
+function _bandes(T,nat,cf,K){
+  const segs=[],R=_rangees(T),rM=cf.railM;
+  segs.push([0,.45,K.tar]);
+  if(T.decks){
+    for(const r of R){segs.push([r-.95,r-.55,K.tar]);segs.push([r-.55,r+.5,K.pb])}
+    segs.push([R[0]+.5,R[0]+.72,K.tar]);
+  }else segs.push([T.D-1,T.D-.7,K.tar]);
+  if(cf.orne)segs.push([rM-.52,rM-.38,K.gold]);
+  segs.push([rM-.38,rM,K.nat]);
+  segs.sort((a,b)=>a[0]-b[0]);
+  const out=[];let cur=0;const w1=T.decks?R[R.length-1]-.95:1e9;
+  const fill=u=>(T.key==='vaisseau'&&u>w1)?K.tar:K.hull;
+  for(const s of segs){
+    if(s[0]>cur+1e-3){out.push({u0:cur,u1:s[0],col:fill(cur)});cur=s[0]}
+    const a=Math.max(s[0],cur),b=Math.min(s[1],rM);
+    if(b>a+1e-3){out.push({u0:a,u1:b,col:s[2]});cur=b}
+  }
+  if(cur<rM-1e-3)out.push({u0:cur,u1:rM,col:K.hull});
+  return out;
+}
+// mâture : positions et hauteurs
+function _mats(T){
+  const L=T.L,out=[];
+  if(T.masts===1){const t=.6,yd=sheer(T,t),H=L*1.05;
+    out.push({t,x:-L/2+t*L,yd,h:H,y1:yd+H*.66,y2:yd+H,y3:yd+H,th:T.B*.055,r:'unique'});return out}
+  const H=L*(({flute:.95,galion:.76,fregate:.86})[T.key]??.8);
+  for(const [t,f,r] of [[.8,.87,'misaine'],[.54,1,'grand'],[.25,.62,'artimon']]){
+    const yd=sheer(T,t),h=H*f,m={t,x:-L/2+t*L,yd,h,r,th:T.B*.05*Math.sqrt(f)};
+    if(r==='artimon'){m.y1=yd+.56*h;m.y2=m.y3=yd+h}else{m.y1=yd+.46*h;m.y2=yd+.76*h;m.y3=yd+h}
+    out.push(m)}
+  return out;
+}
+function mastTops(T){return _mats(T).map(m=>({x:m.x+(m.r==='unique'?m.th*.8:m.th*(m.y3>m.y2?1.4:.9)),y:m.y3+.3}))}
+// beaupré : pied et bout
+function _beaupre(T){
+  const cf=_cfg(T),L=T.L,t=.97,y0=_rail(T,t,cf)+_castH(cf,t)*.5-.3,a=[_P(T,1,y0,0,cf)[0]-L*.04,y0,0];
+  const sl=T.rig==='aurique',len=L*(sl?.42:.33),ang=sl?.14:.5;
+  return {a,b:[a[0]+len*Math.cos(ang),a[1]+len*Math.sin(ang),0],ang,len};
+}
+
+/* ------------------------- coque, gaillards, artillerie, mâture fixe ------------------------- */
+function shipGeo(T,nat){
+  const g=new GB(),L=T.L,cf=_cfg(T),N=24,rM=cf.railM,orne=cf.orne;
+  const K={
+    nat:C(nat.col),lt:C(nat.light),tar:C(0x1d1712),gold:C(0xd2a63c),
+    hull:C(({galion:0x55311c,vaisseau:0x5e3d22,fregate:0x7c5432,flute:0x6a4a2c,sloop:0x7a5836})[T.key]??0x6b4526),
+    pb:C(({vaisseau:0xc99a3e,galion:0x7c2a1b,fregate:0xa77c45})[T.key]??0x6a4a2c),
+    suif:C(0xbcae8c),deck:C(0x9c7c4e),mast:C(0x9a7646),dark:C(0x2a221a),port:C(0x110c09),
+    lid:C(0xa8432b),fer:C(0x18181a),cast:C(T.key==='galion'?0x7a2c1c:0x5e3d22),lin:C(0xe9dfc5),lamp:C(0xffd879)};
+  const sternC=orne?K.gold:K.hull.clone().multiplyScalar(1.15);
+  const bands=_bandes(T,nat,cf,K);
+  const P=(t,y,s)=>_P(T,t,y,s,cf),rail=t=>_rail(T,t,cf);
+  // niveaux d'un couple : sous l'eau en fractions de quille, au-dessus selon les bandes (qui suivent la tonture)
+  const lev=t=>{const k=_kk(T,t),sc=rail(t)/rM;return [k,k*.72,k*.42,k*.18,0,...bands.map(b=>b.u1*sc)]};
+  const lcol=[K.suif,K.suif,K.suif,K.tar,...bands.map(b=>b.col)];
+  // --- bordé ---
+  for(let i=0;i<N;i++){
+    const t0=i/N,t1=(i+1)/N,a=lev(t0),b=lev(t1);
+    for(let j=0;j<a.length-1;j++)for(const s of [-1,1])
+      g.quad(P(t0,a[j],s),P(t1,b[j],s),P(t1,b[j+1],s),P(t0,a[j+1],s),lcol[j]);
+    const d0=rail(t0)-cf.bh,d1=rail(t1)-cf.bh;
+    g.quad(P(t0,d0,-1),P(t1,d1,-1),P(t1,d1,1),P(t0,d0,1),K.deck);
+  }
+  // --- tableau arrière (fermeture en éventail) ---
+  {const a=lev(0),r=[];for(const y of a)r.push(P(0,y,-1));for(let j=a.length-1;j>=0;j--)r.push(P(0,a[j],1));
+   const c=[0,0,0];for(const p of r){c[0]+=p[0]/r.length;c[1]+=p[1]/r.length}
+   for(let j=0;j<r.length-1;j++){const ym=(r[j][1]+r[j+1][1])/2;g.tri(r[j],r[j+1],c,ym>rM*.55?sternC:K.hull)}}
+  // gouvernail
+  {const p=P(0,0,0);g.box(p[0]-.25,(T.K+rail(0)*.7)/2,0,.5,rail(0)*.7-T.K,.3,K.dark,0,-.08)}
+  // --- gaillards ---
+  for(const c of cf.cast){
+    const n=Math.max(2,Math.round((c.t1-c.t0)*24)),pts=[];
+    for(let k=0;k<=n;k++){
+      const t=c.t0+(c.t1-c.t0)*k/n,yb=rail(t)+c.hb,w0=_W(T,t,rail(t),cf),x=P(t,rail(t),0)[0];
+      const wl=hb=>w0*(1-.035*hb)+.02;
+      const hs=[0,c.h-.5,c.h-.36,c.h];
+      pts.push(hs.map(h=>[x,yb+h,wl(c.hb+h)]));
+    }
+    const wc=[K.cast,orne?K.gold:K.cast,K.nat];
+    for(let k=0;k<n;k++)for(let j=0;j<3;j++)for(const s of [-1,1]){
+      const A=pts[k][j],B=pts[k+1][j],Cc=pts[k+1][j+1],D=pts[k][j+1];
+      g.quad([A[0],A[1],s*A[2]],[B[0],B[1],s*B[2]],[Cc[0],Cc[1],s*Cc[2]],[D[0],D[1],s*D[2]],wc[j]);
+    }
+    // pont du gaillard
+    for(let k=0;k<n;k++){const A=pts[k][0],B=pts[k+1][0],ya=A[1]+c.h-.8,yb2=B[1]+c.h-.8;
+      g.quad([A[0],ya,-A[2]],[B[0],yb2,-B[2]],[B[0],yb2,B[2]],[A[0],ya,A[2]],K.deck)}
+    // cloisons d'extrémité
+    for(const k of [0,n]){const p=pts[k],atS=k===0&&c.t0<.001;
+      for(let j=0;j<3;j++)g.quad([p[j][0],p[j][1],-p[j][2]],[p[j][0],p[j][1],p[j][2]],[p[j+1][0],p[j+1][1],p[j+1][2]],[p[j+1][0],p[j+1][1],-p[j+1][2]],atS?(j===0?sternC:wc[j]):wc[j]);
+      if(atS){ // fenêtres de poupe
+        const w=p[0][2],nw=Math.max(2,Math.min(5,Math.floor(w*2/1.3))),y=p[0][1]+c.h*.45;
+        for(let q=0;q<nw;q++){const z=-w*.75+1.5*w*q/(nw-1);g.box(p[0][0]-.05,y,z,.08,Math.min(.7,c.h*.35),.5,K.port)}
+      }
+      if(!atS&&k===0){ // portes de la cloison
+        g.box(p[0][0]+.04,p[0][1]+.55,0,.08,1.1,.7,K.dark)}
+    }
+  }
+  // fenêtres basses du tableau et galeries de quartier (navires ornés)
+  {const y=rM*.72,p=P(0,y,0),w=_W(T,0,y,cf);
+   for(let q=0;q<4;q++)g.box(p[0]-.05,y,-w*.6+1.2*w*q/3,.08,.6,.45,K.port);
+   if(orne){const t=.035,yy=rail(t)+(cf.cast[0]?cf.cast[0].h*.4:0);
+     for(const s of [-1,1]){const pq=P(t,yy,s);g.box(pq[0]+.6,yy,pq[2]+s*.35,2.2,2.4,.7,K.gold);g.box(pq[0]+.6,yy+.1,pq[2]+s*.72,1.5,.8,.06,K.port)}}}
+  // --- sabords, mantelets, canons ---
+  const sz=T.decks?.66:.42;
+  for(const p of _sabords(T)){
+    const s=p.side?1:-1,dt=sz/2/L,ya=p.y-sz/2,yb=p.y+sz/2,o=s*.05;
+    const pt=(t,y)=>{const q=P(t,y,s);q[2]+=o;return q};
+    const A=pt(p.t-dt,ya),B=pt(p.t+dt,ya),Cc=pt(p.t+dt,yb),D=pt(p.t-dt,yb);
+    if(T.decks){g.quad(A,B,Cc,D,K.port);
+      g.quad(D,Cc,[Cc[0],Cc[1]+sz*.35,Cc[2]+s*sz*.85],[D[0],D[1]+sz*.35,D[2]+s*sz*.85],K.lid);}
+    else{g.quad(A,B,Cc,D,K.port)}
+    const w=_W(T,p.t,p.y,cf);
+    _poutre(g,[p.x,p.y-.06,s*(w-.3)],[p.x,p.y-.06,s*(w+.6)],T.decks?.22:.17,K.fer);
+  }
+  // --- éperon (taille-mer) ---
+  if(T.rig==='carre'&&T.key!=='flute'){
+    const bl=L*(T.key==='galion'?.11:T.key==='vaisseau'?.075:.06),yb=T.D*(T.key==='galion'?.6:.72),xs=P(1,yb,0)[0];
+    const a1=[xs-1.4,yb+.6,-.5],a2=[xs-1.4,yb+.6,.5],a3=[xs-1.4,yb-.8,0],tip=[xs+bl,yb+.9,0];
+    g.tri(a1,a2,tip,K.hull);g.tri(a1,a3,tip,K.hull);g.tri(a2,a3,tip,K.hull);
+    g.box(tip[0]-.2,tip[1]+.25,0,.6,.7,.35,orne?K.gold:K.nat);   // figure de proue
+  }
+  // --- beaupré ---
+  const bp=_beaupre(T);
+  _poutre(g,bp.a,bp.b,T.B*.045,K.mast);
+  if(T.rig==='carre'){
+    const m=[bp.a[0]+(bp.b[0]-bp.a[0])*.75,bp.a[1]+(bp.b[1]-bp.a[1])*.75];
+    _poutre(g,[m[0],m[1]-.5,-T.B*.45],[m[0],m[1]-.5,T.B*.45],.18,K.mast);       // vergue de civadière
+    g.box(m[0],m[1]-.75,0,.4,.4,T.B*.8,K.lin);                                   // civadière ferlée
+    if(orne)_poutre(g,[bp.b[0]-.3,bp.b[1]-.2,0],[bp.b[0]-.1,bp.b[1]+L*.07,0],.16,K.mast); // petit mât de perroquet de beaupré
+  }
+  // --- mâts, hunes, haubans, étais ---
+  const ms=_mats(T);
+  for(const m of ms){
+    const tw=T.B*.3*Math.sqrt(m.h/ms[ms.length>1?1:0].h),th=m.th,pont=rail(m.t)-cf.bh+_castH(cf,m.t);
+    _poutre(g,[m.x,m.yd-1,0],[m.x,m.y1+.9,0],th,K.mast);
+    if(m.r==='unique'){_poutre(g,[m.x+th*.8,m.y1-.8,0],[m.x+th*.8,m.y3,0],th*.6,K.mast);
+      g.box(m.x+th*.4,m.y1,0,th*2.2,.25,tw*.5,K.dark)}
+    else{
+      _poutre(g,[m.x+th*.9,m.y1-.6,0],[m.x+th*.9,m.y2+.6,0],th*.7,K.mast);
+      if(m.y3>m.y2)_poutre(g,[m.x+th*1.4,m.y2-.4,0],[m.x+th*1.4,m.y3,0],th*.45,K.mast);
+      g.box(m.x+th*.4,m.y1,0,tw*.8,.3,tw,K.dark);                 // hune
+      g.box(m.x+th*.9,m.y2,0,tw*.35,.16,tw*.6,K.dark);            // barres de perroquet
+    }
+    {const tx=m.x+(m.r==='unique'?th*.8:th*(m.y3>m.y2?1.4:.9));g.box(tx,m.y3+.12,0,th*.8,.24,th*.8,K.dark)}
+    // haubans : des porte-haubans au ton du mât
+    const wr=_W(T,m.t,rail(m.t),cf),yr=rail(m.t)+_castH(cf,m.t)*.0-.3,nb=m.r==='unique'?2:3,sp=T.B*.08;
+    for(const s of [-1,1]){
+      g.box(m.x-sp*(nb-1)/2,yr,s*(wr+.2),sp*nb+.6,.18,.45,K.tar);
+      for(let k=0;k<nb;k++)_poutre(g,[m.x-sp*k,yr,s*(wr+.4)],[m.x,m.y1-.3,s*tw*.2],.07,K.tar);
+      if(m.r!=='unique')for(let k=0;k<2;k++)_poutre(g,[m.x-.2-k*.6,m.y1+.12,s*tw*.47],[m.x+th*.9,m.y2-.3,s*.15],.06,K.tar);
+    }
+    m.pont=pont;
+  }
+  // étais
+  const lerp3=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,0];
+  if(ms.length===3){const [f,mm,z]=ms;
+    _poutre(g,[f.x,f.y1,0],lerp3(bp.a,bp.b,.45),.09,K.tar);
+    _poutre(g,[f.x+f.th,f.y2,0],bp.b,.07,K.tar);
+    _poutre(g,[mm.x,mm.y1,0],[f.x-.3,f.pont+.6,0],.09,K.tar);
+    _poutre(g,[mm.x+mm.th,mm.y2,0],[f.x+f.th,f.y1+.3,0],.07,K.tar);
+    _poutre(g,[z.x,z.y1,0],[mm.x-.3,mm.pont+.8,0],.07,K.tar);
+  }else{const m=ms[0];
+    _poutre(g,[m.x+m.th*.8,m.y3-.6,0],bp.b,.08,K.tar);
+    _poutre(g,[m.x,m.y1,0],lerp3(bp.a,bp.b,.15),.08,K.tar);
+    for(const s of [-1,1])_poutre(g,[m.x,m.y3-.8,0],[-L/2+1.2,rail(.04),s*_W(T,.04,rail(.04),cf)*.9],.06,K.tar); // galhaubans
+  }
+  // --- pont : panneaux, chaloupe ---
+  if(T.decks){const yd=sheer(T,.45);g.box(L*.02-L*.08,yd+.08,0,L*.05,.16,T.B*.25,K.dark);g.box(L*.18,sheer(T,.68)+.08,0,L*.04,.16,T.B*.22,K.dark);
+    g.box(-L*.08,yd+.45,0,L*.13,.7,T.B*.28,K.hull.clone().multiplyScalar(1.3))}
+  // --- poupe : feux et pavillon ---
+  const tS=rail(0)+_castH(cf,0),xS=P(0,tS,0)[0]-.3*0;
+  {const wS=_W(T,0,rail(0),cf)*(1-.035*_castH(cf,0));
+   const zs=T.key==='galion'||T.key==='vaisseau'?[-wS*.6,0,wS*.6]:[0];
+   for(const z of zs){const big=z===0?1:.75;
+     _poutre(g,[xS+.4,tS-.2,z],[xS-.2,tS+.9*big,z],.12,K.fer);
+     g.box(xS-.25,tS+1.15*big,z,.55*big,.75*big,.55*big,K.lamp);
+     g.box(xS-.25,tS+1.6*big,z,.4*big,.2,.4*big,orne?K.gold:K.fer)}
+   if(orne)g.box(xS-.05,tS-.15,0,.25,.3,wS*2,K.gold);           // couronnement doré
+  }
+  {const fw=L*.13+1.5,fh=fw*.66,base=[xS+.9,tS-.3,0],tip=[xS-.5,tS+fh*1.5+1.5,0];
+   _poutre(g,base,tip,.14,K.mast);
+   const nu=7,nv=5,F=(u,v)=>[tip[0]-.05-u*fw,tip[1]-.1-(1-v)*fh-u*u*.35*fh,Math.sin(u*Math.PI*1.6)*u*.5];
+   for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+     const col=(i===2||j===2)?K.lt:K.nat;
+     g.quad(F(i/nu,j/nv),F((i+1)/nu,j/nv),F((i+1)/nu,(j+1)/nv),F(i/nu,(j+1)/nv),col)}
+  }
   return g.geo();
 }
-function oarGeo(){const g=new THREE.BoxGeometry(.16,.16,1);g.translate(0,0,.5);
-  // pelle plus large au bout
-  const b=new THREE.BoxGeometry(.06,.5,.18);b.translate(0,0,.92);
-  const m=new THREE.BufferGeometry();const a=g.toNonIndexed(),c=b.toNonIndexed();
-  const p=new Float32Array(a.attributes.position.array.length+c.attributes.position.array.length);p.set(a.attributes.position.array);p.set(c.attributes.position.array,a.attributes.position.array.length);
-  m.setAttribute('position',new THREE.BufferAttribute(p,3));m.computeVertexNormals();return m}
+
+/* ------------------------- voilure (un jeu par mât, orientable) ------------------------- */
+// grille de voile : F(u,v) -> point ; col(i,j) -> couleur
+function _grille(g,F,nu,nv,col){
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)
+    g.quad(F(i/nu,j/nv),F((i+1)/nu,j/nv),F((i+1)/nu,(j+1)/nv),F(i/nu,(j+1)/nv),col(i,j));
+}
+function sailGeos(T,nat){
+  const cf=_cfg(T),L=T.L,ms=_mats(T),out=[];
+  const lin=C(0xece3cb),lin2=C(0xddd2b6),natc=C(nat.col),spar=C(0x8a6a40),lt=C(nat.light);
+  const sh=(i,j,nv)=>j===nv-1?lin2:lin;
+  // voile carrée : yT (vergue), yB (bordure), largeurs haut/bas, creux
+  const carree=(g,x0,yT,yB,wT,wB,emb)=>{
+    const d=(wT+wB)*.06,nu=emb?5:4,nv=emb?4:3;
+    const F=(u,v)=>{const hw=(wB+(wT-wB)*v)/2,z=(u*2-1)*hw;
+      return [x0+.35+d*Math.pow(Math.sin(Math.PI*u),.8)*Math.sin(Math.PI*(1-v)*.62),yB+(yT-yB)*v+Math.sin(Math.PI*u)*(1-v)*.25*(yT-yB)*.15,z]};
+    _grille(g,F,nu,nv,(i,j)=>emb&&(i===2||j===1)?natc:sh(i,j,nv));
+    _poutre(g,[x0+.25,yT+.12,-wT*.56],[x0+.25,yT+.12,wT*.56],.24,spar);
+  };
+  for(const m of ms){
+    const g=new GB(),pont=_rail(T,m.t,cf)-cf.bh+_castH(cf,m.t);let top,bot;
+    if(m.r==='unique'){
+      // grand-voile à corne : guindant au mât, bôme et corne vers l'arrière (plan x-y)
+      const yb=pont+1.4,yt=m.y1-.3,bl=L*.5,pk=[-bl*.82,m.y3-.8];
+      const F=(u,v)=>{const xb=-u*bl,xt=pk[0]*u,ytt=yt+(pk[1]-yt)*u;
+        return [xb+(xt-xb)*v,yb+(ytt-yb)*v,.25+L*.025*Math.sin(Math.PI*u)*Math.sin(Math.PI*v)]};
+      _grille(g,F,4,4,(i,j)=>j===1?natc:sh(i,j,4));
+      _poutre(g,[0,yb-.1,.2],[-bl,yb-.1,.2],.24,spar);     // bôme
+      _poutre(g,[0,yt+.1,.2],[pk[0],pk[1]+.1,.2],.2,spar);  // corne
+      top=pk[1];bot=yb;out.push({x:m.x,geo:g.geo(),top,bottom:bot});
+      // foc : point d'amure au bout du beaupré, pivot à l'étrave
+      const bp=_beaupre(T),xp=L/2,gj=new GB();
+      const A=[bp.b[0]-xp,bp.b[1]],H=[m.x+m.th-xp+.3,m.y3-.9],Cl=[m.x+1.8-xp,_rail(T,.8,cf)+1.0];
+      const Fj=(u,v)=>{const p0=[A[0]+(Cl[0]-A[0])*u,A[1]+(Cl[1]-A[1])*u];
+        return [p0[0]+(H[0]-p0[0])*v,p0[1]+(H[1]-p0[1])*v,.2+L*.03*Math.sin(Math.PI*u)*Math.sin(Math.PI*(1-v)*.8)*(1-v*.5)]};
+      _grille(gj,Fj,3,4,()=>lin);
+      out.push({x:xp,geo:gj.geo(),top:H[1],bottom:Math.min(A[1],Cl[1])});
+      continue;
+    }
+    const wsc=({misaine:.93,grand:1,artimon:.68})[m.r],Wc=T.B*1.75*wsc,th=m.th;
+    if(m.r==='artimon'){
+      // artimon latine (plan x-y) + perroquet de fougue carré
+      const a=.62,yc=m.y1-.9,A=[m.h*.24,yc-m.h*.24*a],B=[-m.h*.42,yc+m.h*.42*a],Cl=[-m.h*.36,pont+2.2];
+      const F=(u,v)=>{const p0=[A[0]+(Cl[0]-A[0])*v,A[1]+(Cl[1]-A[1])*v],p1=[B[0]+(Cl[0]-B[0])*v,B[1]+(Cl[1]-B[1])*v];
+        return [p0[0]+(p1[0]-p0[0])*u,p0[1]+(p1[1]-p0[1])*u,.4+m.h*.035*Math.sin(Math.PI*u)*Math.sin(Math.PI*Math.min(1,v*1.2))*(1-v*.6)]};
+      _grille(g,F,4,3,(i,j)=>j===0?lin2:lin);
+      _poutre(g,[A[0]+.2,A[1]-.15,.3],[B[0]-.2,B[1]+.15,.3],.22,spar);
+      carree(g,th*.9,m.y2-.45,m.y1+.3,Wc*.6,Wc*.85,false);
+      top=Math.max(B[1],m.y2-.45);bot=Math.min(A[1],Cl[1]);
+    }else{
+      const yC=m.y1-.5,fC=pont+1.7;
+      carree(g,0,yC,fC,Wc,Wc*1.02,m.r==='grand');                      // basse voile
+      carree(g,th*.9,m.y2-.45,m.y1+.3,Wc*.66,Wc*.95,false);             // hunier
+      carree(g,th*1.4,m.y3-.55,m.y2+.2,Wc*.42,Wc*.62,false);            // perroquet
+      top=m.y3-.55;bot=fC;
+    }
+    out.push({x:m.x,geo:g.geo(),top,bottom:bot});
+  }
+  return out;
+}
 
 /* ================= SCÈNE ================= */
 const host=$('gl');
@@ -402,11 +739,18 @@ const sea=new THREE.Mesh(new THREE.PlaneGeometry(60000,60000),seaMat);sea.rotati
 })();
 
 /* ================= FLOTTES ================= */
-const GEO={};
-function geoFor(t,nk){const k=t+nk;return GEO[k]||(GEO[k]=shipGeo(TYP[t],NAT[nk]))}
+const GEO={},SGEO={};
+function geoFor(T,nk){const k=T.key+nk;return GEO[k]||(GEO[k]=shipGeo(T,NAT[nk]))}
+function sailsFor(T,nk){const k=T.key+nk;return SGEO[k]||(SGEO[k]=sailGeos(T,NAT[nk]))}
+const PORTS={};const portsOf=T=>PORTS[T.key]||(PORTS[T.key]=gunPorts(T));
 const shipMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-const MAXO=7000,oarMesh=new THREE.InstancedMesh(oarGeo(),new THREE.MeshLambertMaterial({color:0x5e4630,side:THREE.DoubleSide}),MAXO);
-oarMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);oarMesh.frustumCulled=false;scene.add(oarMesh);
+const sailMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x4a463c});
+function shipLook(T,nk){return {geo:geoFor(T,nk),mat:shipMat}}
+function dressShip(s,nk){ // coque et voiles aux couleurs d'une nation
+  const l=shipLook(s.T,nk);s.mesh.geometry=l.geo;s.mesh.material=l.mat;
+  for(const c of s.sails||[])s.mesh.remove(c);
+  s.sails=sailsFor(s.T,nk).map(o=>{const m=new THREE.Mesh(o.geo,sailMat);m.position.x=o.x;m.userData=o;s.mesh.add(m);return m});
+}
 const MAXC=2600,crewMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,1.7,.45),new THREE.MeshLambertMaterial({color:0xffffff}),MAXC);
 crewMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);crewMesh.frustumCulled=false;crewMesh.setColorAt(0,new THREE.Color());scene.add(crewMesh);
 const ringGeo=new THREE.RingGeometry(.86,1,40);ringGeo.rotateX(-Math.PI/2);
@@ -416,57 +760,57 @@ ringMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);ringMesh.frustumCulled=
 let S=null; // état de la bataille
 let ships=[],squads=[],pairs=[];
 const sides=[0,1];
+let AI_SIDES=[1];
 const isAlive=s=>s.state==='ok'||s.state==='grap'||s.state==='ground';
 const enemyOf=(a,b)=>a.side!==b.side;
 const sqLive=q=>q.ships.filter(isAlive);
 function centroid(arr){let x=0,y=0;for(const s of arr){x+=s.x;y+=s.y}return {x:x/arr.length,y:y/arr.length}}
+function meanH(arr){let x=0,y=0;for(const s of arr){x+=Math.cos(s.h);y+=Math.sin(s.h)}return Math.atan2(y,x)}
+const inc=(o,k,n=1)=>{o[k]=(o[k]||0)+n};
 
 function clearBattle(){
   for(const s of ships)scene.remove(s.mesh);
-  ships=[];squads=[];pairs=[];pending.length=0;arrows.length=0;parts.length=0;debris.length=0;
+  ships=[];squads=[];pairs=[];pending.length=0;balls.length=0;parts.length=0;debris.length=0;smoke.length=0;flashes.length=0;
 }
 function setup(){
-  clearBattle();
-  S={cnt:{imp:0,dmg:0,rake:0,grap:0,arrowK:0},time:0,ended:false,stat:[mkStat(),mkStat()],aiT:0,vicT:0,result:null};
+  clearBattle();setWind();
+  S={cnt:{fire:0,hit:0,rake:0,grap:0,strike:0,boom:0},time:0,ended:false,stat:[mkStat(),mkStat()],aiT:0,vicT:0,result:null};
   CFG.sides.forEach((sd,side)=>{
-    const nat=NAT[sd.nat],war=sd.sq.filter(q=>q.t!=='trans'),tr=sd.sq.filter(q=>q.t==='trans');
-    const h=side===0?-Math.PI/2:Math.PI/2,y0=side===0?2650:1350;
-    const wid=q=>(q.k-1)*spacing(TYP[q.t]);
-    const gap=90,total=war.reduce((a,q)=>a+wid(q),0)+gap*(war.length-1);
-    let x=W/2+250-total/2*(side===0?1:-1);
-    // le camp 0 est rangé d'ouest en est vu de son côté ; le camp 1 aussi (de son point de vue)
-    for(const q of war){const w=wid(q);const cx=x+(side===0?w/2:-w/2);addSquad(side,nat,q,cx,y0,h);x+=(side===0?1:-1)*(w+gap)}
-    tr.forEach((q,i)=>addSquad(side,nat,q,W/2+250+(i-(tr.length-1)/2)*400,side===0?3200:800,h));
+    const nat=NAT[sd.nat],war=sd.sq.filter(q=>typOf(q.t,sd.nat).war),tr=sd.sq.filter(q=>!typOf(q.t,sd.nat).war);
+    const toward=side===0?-Math.PI/2:Math.PI/2,y0=side===0?2700:1300;
+    // chaque escadre en ligne de file, au cap réalisable le plus proche de l'ennemi
+    let x=W/2-(war.length-1)/2*380;
+    for(const q of war){const T=typOf(q.t,sd.nat),h=feasH(T,toward,toward);addSquad(side,nat,q,x,y0,h);x+=380}
+    tr.forEach((q,i)=>{const T=typOf(q.t,sd.nat);addSquad(side,nat,q,W/2+(i-(tr.length-1)/2)*420,side===0?3350:650,feasH(T,toward,toward))});
     S.stat[side].nat=nat;S.stat[side].name=sd.name||nat.name;
   });
-  for(const s of ships)S.stat[s.side].start[s.T.key]++;
+  for(const s of ships)inc(S.stat[s.side].start,s.k);
   selected.clear();hover=null;buildTags();renderSel();
   started=false;paused=true;updatePauseBtn();
   $('end').hidden=true;
-  const p=squads.filter(q=>q.side===0),e=squads.filter(q=>q.side===1);
-  cam.tx=W/2+250;cam.ty=2500;cam.dist=1300;cam.yaw=0;cam.pitch=.62;
+  cam.tx=W/2;cam.ty=2550;cam.dist=1400;cam.yaw=0;cam.pitch=.62;
 }
-function mkStat(){const z=()=>({quin:0,tri:0,trans:0});return {start:z(),sunk:z(),capt:z(),prize:z(),fled:z(),ground:z(),marLost:0,troopsLost:0}}
+function mkStat(){return {start:{},sunk:{},capt:{},prize:{},fled:{},ground:{},marLost:0,troopsLost:0}}
 let sqId=0;
 function addSquad(side,nat,def,x,y,h){
-  const T=TYP[def.t];
-  const q={id:sqId++,side,nat,T,t:def.t,name:def.n,ships:[],form:'ligne',mode:T.ram?nat.mode:'abordage',order:null,
-    anc:{x,y,h,v:0},morale:1,routing:false,engaged:false,tq:null,lost:0,troops:def.troops||0};
-  if(side===0&&T.ram)q.mode='eperon'; // le joueur commence à l'éperon ; libre à lui de changer
+  const T=typOf(def.t,nat.key);
+  const q={id:sqId++,side,nat,T,t:def.t,name:def.n,ships:[],form:T.war?'colonne':'ligne',mode:T.war?(side===0?'feu':nat.mode):'feu',shot:0,sails:1,order:null,
+    anc:{x,y,h,v:0,tack:0},trail:[],morale:1,routing:false,engaged:false,tq:null,lost:0,troops:def.troops||0};
+  const np=portsOf(T).length/2;
   for(let i=0;i<def.k;i++){
-    const mar0=Math.round(T.mar*nat.mar)+(def.troops||0);
-    const s={id:ships.length,sq:q,side,nat,T,x,y,h,v:0,hp:T.hp,mar:mar0,mar0,troops:def.troops||0,stam:1,oarsB:[false,false],state:'ok',slot:{f:0,r:0},
-      tgt:null,back:0,lodged:0,ramCd:0,rakeT:-99,fireT:rnd(1,3),sink:0,oarPh:rnd(0,TAU),bob:rnd(0,TAU),trail:[],trailT:0,grap:[],capBy:-1,
-      crewLocal:[]};
-    {const l=shipLook(def.t,nat.key);s.mesh=new THREE.Mesh(l.geo,l.mat)}scene.add(s.mesh);
-    const nc=Math.min(T.crew,Math.ceil(mar0/6));
-    const DD=MOD[def.t]?MOD[def.t].D:T.D;for(let k=0;k<nc;k++)s.crewLocal.push([rnd(-T.L*.3,T.L*.25),DD+.85,rnd(-T.B*.3,T.B*.3)]);
+    const mar0=Math.round(T.crew*nat.mar)+(def.troops||0);
+    const s={id:ships.length,sq:q,side,nat,T,k:def.t,x,y,h,v:0,hp:T.hp,gr:T.gr,mar:mar0,mar0,troops:def.troops||0,state:'ok',slot:{f:0,r:0},tack:0,
+      guns:[np,np],ld:[rnd(0,4),rnd(0,4)],fire:0,tgt:null,back:0,sink:0,bob:rnd(0,TAU),trail:[],trailT:0,grap:[],capBy:-1,crewLocal:[],chk:rnd(0,.25)};
+    s.mesh=new THREE.Mesh();dressShip(s,nat.key);scene.add(s.mesh);
+    const nc=Math.min(26,Math.ceil(mar0/14));
+    for(let k=0;k<nc;k++)s.crewLocal.push([rnd(-T.L*.32,T.L*.3),T.D+.9,rnd(-T.B*.3,T.B*.3)]);
     q.ships.push(s);ships.push(s);
   }
-  setSlots(q,true);
-  for(const s of q.ships){const p=slotPos(q,s);s.x=p.x;s.y=p.y}
+  setSlots(q,true);resetTrail(q);
+  for(const s of q.ships){const p=slotPos(q,s);s.x=p.x;s.y=p.y;s.h=h}
   squads.push(q);return q;
 }
+// ligne de file : l'ancre est le navire de tête et les autres suivent son sillage ; ligne de front : de part et d'autre de l'ancre
 function setSlots(q,init){
   const act=q.ships.filter(s=>s.state==='ok'||(init&&isAlive(s)));const n=act.length;if(!n)return;
   const A=q.anc,fx=Math.cos(A.h),fy=Math.sin(A.h);
@@ -475,69 +819,79 @@ function setSlots(q,init){
     const sp=spacing(q.T);act.forEach((s,i)=>s.slot={f:0,r:(i-(n-1)/2)*sp});
   }else{
     if(!init)act.sort((a,b)=>((b.x-A.x)*fx+(b.y-A.y)*fy)-((a.x-A.x)*fx+(a.y-A.y)*fy));
-    const sp=q.T.L+18;act.forEach((s,i)=>s.slot={f:((n-1)/2-i)*sp,r:0});
+    const sp=spacingF(q.T);act.forEach((s,i)=>s.slot={f:-i*sp,r:0});
   }
 }
-function slotPos(q,s){const A=q.anc,c=Math.cos(A.h),n=Math.sin(A.h);return {x:A.x+c*s.slot.f-n*s.slot.r,y:A.y+n*s.slot.f+c*s.slot.r}}
+function resetTrail(q){q.trail=[{x:q.anc.x,y:q.anc.y,h:q.anc.h}]}
+function trailAt(q,dist){ // point du sillage de l'ancre à « dist » mètres en arrière
+  const tr=q.trail;let px=q.anc.x,py=q.anc.y,ph=q.anc.h,left=dist;
+  for(let i=0;i<tr.length;i++){const p=tr[i],d=Math.hypot(p.x-px,p.y-py);
+    if(d>=left){const k=left/(d||1);return {x:px+(p.x-px)*k,y:py+(p.y-py)*k,h:Math.atan2(py-p.y,px-p.x)}}
+    left-=d;px=p.x;py=p.y;ph=p.h}
+  return {x:px-Math.cos(ph)*left,y:py-Math.sin(ph)*left,h:ph};
+}
+function slotPos(q,s){const A=q.anc;
+  if(q.form==='colonne'&&s.slot.f<0)return trailAt(q,-s.slot.f);
+  const c=Math.cos(A.h),n=Math.sin(A.h);return {x:A.x+c*s.slot.f-n*s.slot.r,y:A.y+n*s.slot.f+c*s.slot.r,h:A.h}}
 function resetAnchor(q){
   const act=q.ships.filter(s=>s.state==='ok');if(!act.length)return;
-  const c=centroid(act);let sx=0,sy=0;for(const s of act){sx+=Math.cos(s.h);sy+=Math.sin(s.h)}
-  q.anc.x=c.x;q.anc.y=c.y;q.anc.h=Math.atan2(sy,sx);q.anc.v=0;setSlots(q);
+  const h=meanH(act),fx=Math.cos(h),fy=Math.sin(h);
+  if(q.form==='colonne'){const lead=act.reduce((a,s)=>s.x*fx+s.y*fy>a.x*fx+a.y*fy?s:a);q.anc.x=lead.x;q.anc.y=lead.y;q.anc.h=lead.h}
+  else{const c=centroid(act);q.anc.x=c.x;q.anc.y=c.y;q.anc.h=h}
+  q.anc.v=0;q.anc.tack=0;
+  // sillage : la file telle qu'elle est
+  if(q.form==='colonne'){act.sort((a,b)=>(b.x*fx+b.y*fy)-(a.x*fx+a.y*fy));q.trail=act.slice(1).map(s=>({x:s.x,y:s.y,h:s.h}))}else resetTrail(q);
+  setSlots(q);
 }
 
-/* ---------------- vitesse et endurance ---------------- */
-function vmax(s,gear){
-  let v=s.T.sp[gear]*s.nat.row;
-  if(gear===2&&s.stam<.12)v=s.T.sp[1]*s.nat.row;
-  if(s.stam<.04)v=Math.min(v,s.T.sp[0]*.7);
-  const ob=(s.oarsB[0]?1:0)+(s.oarsB[1]?1:0);if(ob)v*=ob===2?.12:.35;
-  return v*(.5+.5*clamp(s.hp/s.T.hp,0,1));
+/* ---------------- voiles, vent et vitesse ---------------- */
+const SAILF=[0,.62,1]; // en panne, voiles de combat, toute la toile
+function vmax(s,h,sails){
+  const T=s.T,th=Math.abs(angDiff(h,WIND.from));
+  const rig=.3+.7*clamp(s.gr/T.gr,0,1),hull=.65+.35*clamp(s.hp/T.hp,0,1),crew=.55+.45*clamp(s.mar/(s.mar0*.5),0,1);
+  return T.sp*s.nat.sail*WIND.v*polar(T,th)*SAILF[sails==null?s.sq.sails:sails]*rig*hull*crew;
 }
 function avoid(s,wantH,ign){
-  // s'écarter des navires qui barrent la route (sauf la cible)
   const fx=Math.cos(s.h),fy=Math.sin(s.h);let push=0;
   for(const o of ships){if(o===s||o===ign||o.state==='gone'||o.state==='fled'||o.state==='sink')continue;
-    const dx=o.x-s.x,dy=o.y-s.y;if(Math.abs(dx)>60||Math.abs(dy)>60)continue;
+    const dx=o.x-s.x,dy=o.y-s.y;if(Math.abs(dx)>110||Math.abs(dy)>110)continue;
     const ah=dx*fx+dy*fy;if(ah<0)continue;const lat=-dx*fy+dy*fx,d=Math.hypot(dx,dy);
-    const need=(s.T.B+o.T.B)/2+(s.T.oarL+o.T.oarL)*.35+4;if(Math.abs(lat)>need||d>55)continue;
-    push+=(lat>0?-1:1)*(1-d/60)*(o.side===s.side?1:.5)}
-  return wantH+clamp(push,-1,1)*.9}
+    const need=(s.T.B+o.T.B)/2+6;if(Math.abs(lat)>need||d>100)continue;
+    push+=(lat>0?-1:1)*(1-d/110)*(o.side===s.side?1:.6)}
+  return wantH+clamp(push,-1,1)*.7}
 function drive(s,wantH,wantV,dt,ign){
   const T=s.T;
   if(s.state==='ok'&&wantV>0)wantH=avoid(s,wantH,ign);
   // éviter la côte : regarder devant
-  const look=Math.max(70,Math.abs(s.v)*16),lx=s.x+Math.cos(wantH)*look,ly=s.y+Math.sin(wantH)*look;
-  if(sdist(lx,ly)<40){const g=sgrad(lx,ly);const ah=Math.atan2(g[1],g[0]);const d=angDiff(ah,wantH);wantH+=clamp(d,-1.2,1.2)*.8;if(sdist(s.x+Math.cos(s.h)*look*.5,s.y+Math.sin(s.h)*look*.5)<20)wantV=Math.min(wantV,1)}
-  const ob=s.oarsB[0]||s.oarsB[1];
-  const turn=T.turn*s.nat.turn*(ob?.4:1)*(.45+.55*clamp(Math.abs(s.v)/2,0,1));
+  const look=Math.max(140,Math.abs(s.v)*40),lx=s.x+Math.cos(wantH)*look,ly=s.y+Math.sin(wantH)*look;
+  if(sdist(lx,ly)<50){const g=sgrad(lx,ly);const ah=Math.atan2(g[1],g[0]);wantH+=clamp(angDiff(ah,wantH),-1.2,1.2)*.8;if(sdist(s.x+Math.cos(s.h)*look*.5,s.y+Math.sin(s.h)*look*.5)<25)wantV=Math.min(wantV,.6)}
+  wantH=tackH(s,T,wantH);
+  const rig=clamp(s.gr/T.gr,0,1),turn=T.turn*s.nat.seam*(.3+.7*clamp(Math.abs(s.v)/2.2,0,1))*(.45+.55*rig);
   s.h+=clamp(angDiff(wantH,s.h),-turn*dt,turn*dt);
-  wantV=clamp(wantV,-1,vmax(s,2));
-  if(wantV>1.5&&s.v<.7&&s.state==='ok'&&S.time-(s.touchT||-9)<.3){s.stuckT=(s.stuckT||0)+dt;if(s.stuckT>3&&s.back<=0){s.back=2.5;s.tgt=null;s.stuckT=0}}else s.stuckT=0;
-  const dv=wantV-s.v;s.v+=clamp(dv,-T.acc*2*dt,T.acc*s.nat.row*dt);
-  // endurance des rameurs
-  if(T.oars){
-    if(s.v>T.sp[1]*1.03)s.stam-=dt/38*s.nat.stam;
-    else if(s.v>T.sp[0]*1.08)s.stam-=dt/300*s.nat.stam;
-    else s.stam+=dt/(Math.abs(s.v)<.5?55:130);
-    s.stam=clamp(s.stam,0,1);
-  }
+  const vm=vmax(s,s.h,s.sq.routing?2:s.sq.sails);
+  wantV=clamp(wantV,0,vm);
+  // un navire prend de l'erre lentement et la perd lentement (dans le lit du vent aussi)
+  const dv=wantV-s.v;s.v+=clamp(dv,-.09*dt*(1+T.sp/4),.06*T.sp*dt/2);
+  if(s.v<0)s.v=0;
 }
 function moveShip(s,dt){
   s.x+=Math.cos(s.h)*s.v*dt;s.y+=Math.sin(s.h)*s.v*dt;
-  if(s.state==='ok'&&sdist(s.x,s.y)<5){s.state='ground';s.v=0;s.hp-=8;toastShip(s,'s\'échoue sur la côte');S.stat[s.side].ground[s.T.key]++;onLoss(s,.6)}
+  // dérive sous le vent
+  const dr=(s.state==='ok'?.06:.18)*WIND.v;s.x+=Math.cos(windTo())*dr*dt;s.y+=Math.sin(windTo())*dr*dt;
+  if(s.state==='ok'&&sdist(s.x,s.y)<5){s.state='ground';s.v=0;s.hp-=12;toastShip(s,'s\'échoue sur la côte');inc(S.stat[s.side].ground,s.k);onLoss(s,.6)}
 }
 
 /* ---------------- escadres ---------------- */
 function nearestEnemySquad(q,maxD){
   const c=centroid(sqLive(q).length?sqLive(q):q.ships);let best=null,bd=maxD;
   for(const o of squads){if(o.side===q.side)continue;const l=sqLive(o).filter(s=>s.state!=='ground');if(!l.length)continue;
-    for(const s of l){const d=Math.hypot(s.x-c.x,s.y-c.y)+(o.routing?250:0);if(d<bd){bd=d;best=o}}}
+    for(const s of l){const d=Math.hypot(s.x-c.x,s.y-c.y)+(o.routing?250:0)+(o.T.war?0:150);if(d<bd){bd=d;best=o}}}
   return best;
 }
 function minDistSq(a,b){let d=1e9;for(const s of a)for(const t of b){const e=Math.hypot(s.x-t.x,s.y-t.y);if(e<d)d=e}return d}
 function rout(q){
   if(q.routing)return;q.routing=true;q.order=null;q.engaged=false;
-  toast((q.side===0?'':'')+q.name+' rompt le combat et fuit',q.side===0?'bad':'good');
+  toast(q.name+' rompt le combat et prend la fuite',q.side===0?'bad':'good');
 }
 function updSquad(q,dt){
   const live=sqLive(q);q.live=live;
@@ -545,148 +899,205 @@ function updSquad(q,dt){
   q.lost=1-live.length/q.ships.length;
   const cap=1-q.lost*.55;
   q.morale=Math.min(cap,q.morale+dt*(q.routing?.004:.006));
-  if(q.T.oars){const st=live.reduce((a,s)=>a+s.stam,0)/live.length;if(st<.2)q.morale-=dt*.004}
-  if(q.T.key==='trans'){ // un convoi attaqué sans escorte proche s'affole
-    const near=ships.some(o=>enemyOf(o,live[0])&&o.state==='ok'&&Math.hypot(o.x-live[0].x,o.y-live[0].y)<260);if(near)q.morale-=dt*.01}
+  if(!q.T.war){ // un convoi menacé sans escorte proche s'affole
+    const near=ships.some(o=>enemyOf(o,live[0])&&o.state==='ok'&&o.T.war&&Math.hypot(o.x-live[0].x,o.y-live[0].y)<450);if(near)q.morale-=dt*.008}
   if(!q.routing&&(q.morale<.18||q.lost>.7))rout(q);
   else if(q.routing&&!q.forceFlee&&q.morale>.5&&q.lost<.5){q.routing=false;toast(q.name+' se reforme',q.side===0?'good':'bad');resetAnchor(q)}
   if(q.routing){q.engaged=false;return}
-  // cible
   let tq=null;
   if(q.order&&q.order.type==='attack'){tq=q.order.target;
-    if(tq.dead||!sqLive(tq).some(s=>s.state!=='ground')||(tq.routing&&!sqLive(tq).some(s=>s.state!=='ground'&&s.y>-150&&s.y<H+150))){tq=nearestEnemySquad(q,800);q.order=tq?{type:'attack',target:tq,run:q.order.run}:null;if(!tq)resetAnchor(q)}}
-  else if(!q.order&&q.T.ram){const o=nearestEnemySquad(q,330);if(o)tq=o}
+    if(tq.dead||!sqLive(tq).some(s=>s.state!=='ground')||(tq.routing&&!sqLive(tq).some(s=>s.state!=='ground'&&s.y>-150&&s.y<H+150))){tq=nearestEnemySquad(q,1500);q.order=tq?{type:'attack',target:tq,run:q.order.run}:null;if(!tq)resetAnchor(q)}}
   q.tq=tq;
   const wasEng=q.engaged;
-  if(tq){const d=minDistSq(live,sqLive(tq));q.engaged=d<(wasEng?900:450)}else q.engaged=false;
+  // à l'abordage, chaque navire va chercher le sien ; à la canonnade, l'escadre manœuvre en bloc
+  if(tq&&q.mode==='abordage'){const d=minDistSq(live,sqLive(tq));q.engaged=d<(wasEng?900:420)}else q.engaged=false;
   if(wasEng&&!q.engaged)resetAnchor(q);
   if(!q.engaged)moveAnchor(q,dt);
 }
+// où placer l'escadre contre l'escadre visée : bord à bord à portée de canon, ou en travers de sa tête (barrer le T)
+function tactic(q,tq){
+  const E=sqLive(tq).filter(s=>s.state!=='ground');if(!E.length)return null;
+  const c=centroid(E),eh=meanH(E),fx=Math.cos(eh),fy=Math.sin(eh),px=-fy,py=fx;
+  const me=q.live&&q.live.length?q.live:sqLive(q),mc=centroid(me);
+  const side=((mc.x-c.x)*px+(mc.y-c.y)*py)>=0?1:-1;
+  const R=q.T.war?(q.T.key==='sloop'?200:260):700;
+  let head=-1e9;for(const s of E)head=Math.max(head,(s.x-c.x)*fx+(s.y-c.y)*fy);
+  const myAhead=(mc.x-c.x)*fx+(mc.y-c.y)*fy;
+  const eV=E.reduce((a,s)=>a+s.v,0)/E.length,myV=me.reduce((a,s)=>a+vmax(s,eh,2),0)/me.length;
+  // barrer le T : seulement si l'on est déjà devant sa tête et assez rapide
+  if(q.T.war&&E.length>1&&myAhead>head+80&&myV>eV*.9){
+    const tx=c.x+fx*(head+R*.9),ty=c.y+fy*(head+R*.9),face=Math.atan2(-py*side,-px*side);
+    if(Math.abs(angDiff(face,WIND.from))>=q.T.close*.9)return {x:tx+px*side*R*.3,y:ty+py*side*R*.3,face,T:true,speed:eV};
+  }
+  // ligne parallèle, sous le même cap, à portée ; la tête de notre file au niveau de la sienne
+  let face=eh;if(Math.abs(angDiff(face,WIND.from))<q.T.close)face=feasH(q.T,face,q.anc.h);
+  const lead=q.form==='colonne'?head*.5+60:0;
+  return {x:c.x+px*side*R+fx*lead,y:c.y+py*side*R+fy*lead,face,speed:eV};
+}
 function moveAnchor(q,dt){
   const A=q.anc,act=q.ships.filter(s=>s.state==='ok');if(!act.length)return;
-  let gx=null,gy,gh=null,run=false;
-  if(q.order&&q.order.type==='move'){gx=q.order.x;gy=q.order.y;gh=q.order.face;run=q.order.run}
-  else if(q.tq){const c=centroid(sqLive(q.tq));gx=c.x;gy=c.y;run=q.order&&q.order.run}
-  if(gx==null){A.v=Math.max(0,A.v-dt*.6);A.x+=Math.cos(A.h)*A.v*dt;A.y+=Math.sin(A.h)*A.v*dt;return}
-  const gear=run?1:0;
-  let minSp=1e9,minTurn=1e9;for(const s of act){minSp=Math.min(minSp,vmax(s,gear));minTurn=Math.min(minTurn,s.T.turn*s.nat.turn)}
+  let gx=null,gy,gh=null,match=null;
+  if(q.order&&q.order.type==='move'){gx=q.order.x;gy=q.order.y;gh=q.order.face}
+  else if(q.tq){const t=tactic(q,q.tq);if(t){gx=t.x;gy=t.y;gh=t.face;match=t.speed;q.crossT=!!t.T}}
+  const sails=q.order&&q.order.run?2:q.sails;
+  if(gx==null){A.v=Math.max(0,A.v-dt*.1);stepAnchor(q,dt);return}
   const dx=gx-A.x,dy=gy-A.y,d=Math.hypot(dx,dy);
-  const wantH=d>25?Math.atan2(dy,dx):(gh!=null?gh:A.h);
-  A.h+=clamp(angDiff(wantH,A.h),-minTurn*.55*dt,minTurn*.55*dt);
+  // près du but : prendre le cap voulu ; loin : y aller (en louvoyant au besoin)
+  let wantH=d>160||gh==null?Math.atan2(dy,dx):gh+clamp(angDiff(Math.atan2(dy,dx),gh),-.5,.5)*clamp(d/160,0,1);
+  wantH=tackH(A,q.T,wantH);
+  let minTurn=1e9,minSp=1e9;for(const s of act){minTurn=Math.min(minTurn,s.T.turn*s.nat.seam);minSp=Math.min(minSp,vmax(s,A.h,sails))}
+  A.h+=clamp(angDiff(wantH,A.h),-minTurn*.6*dt,minTurn*.6*dt);
   const al=Math.abs(angDiff(wantH,A.h));
-  let v=d>25?minSp*.92*clamp(d/150,.3,1)*(al>1.2?.15:al>.5?.5:1):0;
+  let v=minSp*.9*(al>1.2?.5:al>.5?.75:1);
+  if(gh==null||q.order&&q.order.type==='move')v*=clamp(d/120,.15,1);
+  else if(d<200&&match!=null)v=Math.min(v,Math.max(match*1.05,minSp*.35)+d*.004);
+  // attendre les traînards
   let lag=0;for(const s of act){const p=slotPos(q,s);lag+=Math.hypot(p.x-s.x,p.y-s.y)}lag/=act.length;
-  if(lag>50)v*=clamp(1-(lag-50)/220,.15,1);
-  if(d<=25&&sdist(A.x,A.y)>0){A.v=0}else A.v=v;
-  // ne pas pousser le point de ralliement sur la côte
+  if(lag>70)v*=clamp(1-(lag-70)/260,.2,1);
+  if(q.order&&q.order.type==='move'&&d<=30){v=0;if(gh==null||Math.abs(angDiff(gh,A.h))<.08)q.order=null}
+  A.v+=clamp(v-A.v,-.25*dt,.2*dt);
+  stepAnchor(q,dt);
+}
+function stepAnchor(q,dt){const A=q.anc;
   const nx=A.x+Math.cos(A.h)*A.v*dt,ny=A.y+Math.sin(A.h)*A.v*dt;
-  if(sdist(nx,ny)>45){A.x=nx;A.y=ny}else{A.v=0;A.h+=clamp(angDiff((g=>Math.atan2(g[1],g[0]))(sgrad(nx,ny)),A.h),-.3*dt,.3*dt)}
-  if(q.order&&q.order.type==='move'&&d<=25&&Math.abs(angDiff(wantH,A.h))<.04&&lag<25)q.order=null;
+  if(sdist(nx,ny)>60){A.x=nx;A.y=ny}else{A.v*=.5;A.h+=clamp(angDiff((g=>Math.atan2(g[1],g[0]))(sgrad(nx,ny)),A.h),-.15*dt,.15*dt)}
+  const tr=q.trail,l0=tr[0];
+  if(!l0||Math.hypot(l0.x-A.x,l0.y-A.y)>8){tr.unshift({x:A.x,y:A.y,h:A.h});const need=q.ships.length*spacingF(q.T)+200;let L=0;for(let i=1;i<tr.length;i++){L+=Math.hypot(tr[i].x-tr[i-1].x,tr[i].y-tr[i-1].y);if(L>need){tr.length=i+1;break}}}
 }
 
 /* ---------------- comportement des navires ---------------- */
 function pickTarget(s,tq){
   const pool=(tq?sqLive(tq):[]).filter(t=>t.state!=='ground');
-  const cand=pool.length?pool:ships.filter(t=>enemyOf(t,s)&&isAlive(t)&&t.state!=='ground'&&Math.hypot(t.x-s.x,t.y-s.y)<700);
+  const cand=pool.length?pool:ships.filter(t=>enemyOf(t,s)&&isAlive(t)&&t.state!=='ground'&&Math.hypot(t.x-s.x,t.y-s.y)<900);
   let best=null,bs=1e9;
   for(const t of cand){let n=0;for(const o of s.sq.ships)if(o!==s&&o.tgt===t)n++;
-    const d=Math.hypot(t.x-s.x,t.y-s.y),sc=d+n*120+(t.state==='grap'&&s.sq.mode==='eperon'?-60:0);if(sc<bs){bs=sc;best=t}}
+    const d=Math.hypot(t.x-s.x,t.y-s.y),sc=d+n*150-(t.mar<s.mar?80:0);if(sc<bs){bs=sc;best=t}}
   return best;
 }
 function shipAI(s,dt){
-  const q=s.sq,T=s.T;
-  if(s.state!=='ok'){s.v*=Math.pow(.2,dt);return}
-  if(s.lodged>0){s.lodged-=dt;s.v=0;return}
-  if(s.back>0){s.back-=dt;drive(s,s.h,-.9,dt);return}
+  const q=s.sq;
+  if(s.state!=='ok'){s.v*=Math.pow(.3,dt);return}
+  if(s.back>0){s.back-=dt;drive(s,s.h+(s.side?.6:-.6),vmax(s,s.h,1),dt);return}
   if(q.routing){
-    const fh=q.side===0?Math.PI/2:-Math.PI/2;drive(s,fh,vmax(s,s.stam>.3?2:1),dt);return;
+    // fuir : s'éloigner de l'ennemi, au plus près de vent arrière si possible
+    const en=ships.filter(o=>enemyOf(o,s)&&o.state==='ok'&&Math.hypot(o.x-s.x,o.y-s.y)<1500);
+    let fh=en.length?(c=>Math.atan2(s.y-c.y,s.x-c.x))(centroid(en)):(s.side===0?Math.PI/2:-Math.PI/2);
+    drive(s,fh,99,dt);return;
   }
-  if(q.engaged){
-    if(!s.tgt||!isAlive(s.tgt)||s.tgt.state==='ground'||Math.hypot(s.tgt.x-s.x,s.tgt.y-s.y)>1000||(s.retarget-=dt)<0){s.tgt=pickTarget(s,q.tq);s.retarget=6}
+  if(q.engaged){ // abordage : venir bord à bord sous voiles réduites
+    if(!s.tgt||!isAlive(s.tgt)||s.tgt.state==='ground'||Math.hypot(s.tgt.x-s.x,s.tgt.y-s.y)>1200||(s.retarget-=dt)<0){s.tgt=pickTarget(s,q.tq);s.retarget=8}
     const t=s.tgt;if(!t){formation(s,dt);return}
-    const dx=t.x-s.x,dy=t.y-s.y,d=Math.hypot(dx,dy);
-    const lead=d/Math.max(2,s.v+1.5)*.75;
+    const dx=t.x-s.x,dy=t.y-s.y,d=Math.hypot(dx,dy),lead=d/Math.max(2,s.v+1.5)*.7;
     let px=t.x+Math.cos(t.h)*t.v*lead,py=t.y+Math.sin(t.h)*t.v*lead;
     const rx=-Math.sin(t.h),ry=Math.cos(t.h),side=Math.sign((s.x-t.x)*rx+(s.y-t.y)*ry)||1;
-    if(q.mode==='eperon'&&T.ram){
-      // de face contre un éperon : passer le long de son flanc pour briser ses rames
-      const app=angDiff(Math.atan2(py-s.y,px-s.x),t.h),flank=Math.abs(Math.sin(app))>.5||t.v<1.5;
-      if(Math.cos(app)<-.72&&d>45&&t.T.oars){const off=(s.T.B+t.T.B)/2+2+t.T.oarL*.45;px+=rx*side*off;py+=ry*side*off}
-      else if(!flank&&d<260&&d>30){px+=rx*side*70-Math.cos(t.h)*15;py+=ry*side*70-Math.sin(t.h)*15} // tourner pour prendre le flanc
-      const wantH=Math.atan2(py-s.y,px-s.x),aligned=Math.abs(angDiff(wantH,s.h))<.3;
-      const gear=d>230?1:(aligned&&flank&&s.stam>.12?2:1);
-      drive(s,wantH,vmax(s,gear)*(aligned||d>230?1:.6),dt,t);
-    }else{
-      // abordage : venir bord à bord, lentement
-      const off=(s.T.B+t.T.B)/2+1.2;px+=rx*side*off*(d<120?1:0);py+=ry*side*off*(d<120?1:0);
-      const wantH=Math.atan2(py-s.y,px-s.x);
-      drive(s,wantH,d<90?Math.min(1.8,vmax(s,1)):d<180?Math.min(2.6,vmax(s,1)):vmax(s,1),dt,t);
-    }
+    const off=(s.T.B+t.T.B)/2+1.5;if(d<160){px+=rx*side*off;py+=ry*side*off}
+    drive(s,Math.atan2(py-s.y,px-s.x),d<80?Math.max(t.v+.6,1.4):99,dt,t);
     return;
   }
   formation(s,dt);
 }
 function formation(s,dt){
   const q=s.sq,A=q.anc,p=slotPos(q,s),ex=p.x-s.x,ey=p.y-s.y,d=Math.hypot(ex,ey);
-  const run=q.order&&q.order.run;
-  if(d>45){let wantH=Math.atan2(ey,ex);let v=Math.min(vmax(s,1),A.v+d*.03);if(!run)v=Math.min(v,Math.max(vmax(s,0)*1.15,A.v+.6));if(Math.abs(angDiff(wantH,s.h))>1.2)v*=.35;drive(s,wantH,v,dt)}
-  else{const fx=Math.cos(A.h),fy=Math.sin(A.h),along=ex*fx+ey*fy,lat=-ex*fy+ey*fx;
-    let wantH=A.h+clamp(lat*.035,-.6,.6),v=A.v+clamp(along*.07,-1.1,1.5);
-    if(d<4&&A.v<.1){v=0;wantH=A.h}
-    drive(s,wantH,v,dt)}
+  const fx=Math.cos(p.h),fy=Math.sin(p.h),along=ex*fx+ey*fy,lat=-ex*fy+ey*fx;
+  if(d>120&&along<-40){ // loin derrière ou de côté : rejoindre sa place
+    drive(s,Math.atan2(ey,ex),99,dt);return}
+  if(d>120){drive(s,Math.atan2(ey,ex),A.v+.8,dt);return}
+  // tenir son poste : viser un point un peu en avant de la place, régler la vitesse sur l'avance
+  const look=60,wantH=Math.atan2(ey+fy*look,ex+fx*look);
+  let v=A.v+clamp(along*.03,-1.5,1.6);
+  if(d<6&&A.v<.1)v=0;
+  drive(s,Math.abs(lat)<3&&A.v<.1?p.h:wantH,v,dt);
 }
 
-/* ---------------- chocs : éperon, rames, collisions, accrochage ---------------- */
+/* ---------------- canons : bordées ---------------- */
+// 0 boulets (coque), 1 boulets ramés (gréement), 2 mitraille (équipage)
+const SHOT=[{n:'Boulets',r:650,hull:1,rig:.22,crew:.8,fire:.006},{n:'Boulets ramés',r:320,hull:.15,rig:1.7,crew:.35,fire:.002},{n:'Mitraille',r:170,hull:.06,rig:.35,crew:4.2,fire:.001}];
 function local(x,y,t){const dx=x-t.x,dy=y-t.y,c=Math.cos(t.h),n=Math.sin(t.h);return [dx*c+dy*n,-dx*n+dy*c]}
-function ramCheck(a){
-  if(a.state!=='ok'||!a.T.ram||a.ramCd>0||a.v<1.2)return;
-  const bx=a.x+Math.cos(a.h)*(a.T.L/2+2),by=a.y+Math.sin(a.h)*(a.T.L/2+2);
-  for(const b of ships){
-    if(b===a||b.state==='sink'||b.state==='gone'||b.state==='fled'||b.state==='capt')continue;
-    if(Math.abs(b.x-bx)>b.T.L||Math.abs(b.y-by)>b.T.L)continue;
-    const [lx,ly]=local(bx,by,b);
-    if(Math.abs(lx)>b.T.L/2+.5||Math.abs(ly)>b.T.B/2+.4)continue;
-    if(!enemyOf(a,b)){a.v*=.4;a.ramCd=2;return}
-    const fa=[Math.cos(a.h),Math.sin(a.h)],vr=(a.v*fa[0]-b.v*Math.cos(b.h))*fa[0]+(a.v*fa[1]-b.v*Math.sin(b.h))*fa[1];
-    if(vr<1.2)return;
-    if(a.sq.mode==='abordage'&&vr<2.6){grapple(a,b);a.v=0;return}
-    impact(a,b,vr,lx,ly);return;
+function blocked(s,t){ // un navire ami entre le tireur et la cible ?
+  const dx=t.x-s.x,dy=t.y-s.y,L2=dx*dx+dy*dy;
+  for(const o of ships){if(o===s||o===t||o.side!==s.side||!(isAlive(o)||o.state==='capt'))continue;
+    const k=((o.x-s.x)*dx+(o.y-s.y)*dy)/L2;if(k<.05||k>.95)continue;
+    const ex=s.x+dx*k-o.x,ey=s.y+dy*k-o.y;if(ex*ex+ey*ey<Math.pow(o.T.B/2+o.T.L*.25,2))return true}
+  return false}
+function smokeOn(s,t){ // densité de fumée sur la ligne de tir
+  const dx=t.x-s.x,dy=t.y-s.y,L2=dx*dx+dy*dy||1;let a=0;
+  for(const p of smoke){const k=((p.x-s.x)*dx+(p.y-s.y)*dy)/L2;if(k<.08||k>.95)continue;const ex=s.x+dx*k-p.x,ey=s.y+dy*k-p.y,r=p.sz*.5;if(ex*ex+ey*ey<r*r)a+=p.a}
+  return a}
+function gunnery(s,dt){
+  if(!(s.state==='ok'||s.state==='grap'||s.state==='ground')||s.mar<5)return;
+  const crewF=clamp(s.mar/(s.mar0*.6),.25,1);
+  for(const b of [0,1])if(s.ld[b]>0)s.ld[b]-=dt*crewF;
+  if((s.chk-=dt)>0)return;s.chk=.25;
+  const q=s.sq,sh=SHOT[q.shot],R=sh.r;
+  for(const b of [0,1]){
+    if(s.ld[b]>0||s.guns[b]<1)continue;
+    let best=null,bs=1e9;
+    for(const t of ships){
+      if(!enemyOf(s,t)||!(t.state==='ok'||t.state==='grap'||t.state==='ground'))continue;
+      const dx=t.x-s.x,dy=t.y-s.y;if(Math.abs(dx)>R+40||Math.abs(dy)>R+40)continue;
+      const d=Math.hypot(dx,dy);if(d>R+t.T.L*.3)continue;
+      const [lx,ly]=local(t.x,t.y,s);if((ly>0?1:0)!==b)continue;
+      if(Math.abs(lx)>Math.abs(ly)*.85+s.T.L*.45)continue; // hors du secteur de la bordée
+      if(t.state==='grap'&&t.grap.some(o=>o.side===s.side))continue; // ne pas tirer dans une mêlée
+      let sc=d;if(q.tq&&t.sq===q.tq)sc-=150;if(s.tgt===t)sc-=60;if(!t.T.war)sc+=120;
+      if(sc<bs&&!blocked(s,t)){bs=sc;best=t}
+    }
+    if(best)broadside(s,b,best);
   }
 }
-function impact(a,b,vr,lx,ly){S.cnt.imp++;S.cnt.dmg+=0;
-  const ang=Math.abs(Math.sin(a.h-b.h)),headOn=Math.cos(a.h-b.h)<-.75&&lx>b.T.L/2-8&&b.T.ram;
-  let dmg=1.9*vr*vr*(.2+.8*ang)*Math.sqrt(a.T.mass/b.T.mass)*(1.15-.45*Math.abs(lx)/(b.T.L/2));
-  if(headOn)dmg*=.55;
-  if(a.sq.mode==='abordage')dmg*=.5;
-  S.cnt['r'+a.side]=(S.cnt['r'+a.side]||0)+1;if(headOn)S.cnt.head=(S.cnt.head||0)+1;
-  S.cnt.dmg+=dmg;b.hp-=dmg;a.hp-=headOn?dmg*.85:dmg*.06+1.5;
-  if(ang>.5&&b.T.oars&&Math.random()<.45)b.oarsB[ly>0?1:0]=true;
-  b.mar-=Math.min(b.mar,Math.round(dmg*.08));
-  const bx=a.x+Math.cos(a.h)*(a.T.L/2+1),by=a.y+Math.sin(a.h)*(a.T.L/2+1);
-  splash(bx,by,Math.min(90,20+dmg));
-  a.v=.15;b.v*=.4;b.x+=Math.cos(a.h)*vr*.25;b.y+=Math.sin(a.h)*vr*.25;
-  a.lodged=1.2;a.back=a.lodged+4.5;a.ramCd=9;
-  b.sq.morale-=.02;
-  if(a.side===0||b.side===0)S.lastHit=S.time;
-  if(b.hp<=0){sinkShip(b,'éperonné',a);S.cnt['k'+a.side]=(S.cnt['k'+a.side]||0)+1}
-  if(a.hp<=0)sinkShip(a,'brisé par le choc',b);
-  if(isAlive(a)&&isAlive(b)){
-    if(b.sq.mode==='abordage'&&b.mar>a.mar*1.1&&b.state==='ok'&&b.hp>b.T.hp*.3&&Math.random()<.2)grapple(b,a);
-  }
+function broadside(s,b,t){
+  const q=s.sq,sh=SHOT[q.shot],T=s.T,n=Math.round(s.guns[b]);if(n<1)return;
+  S.cnt.fire++;
+  s.ld[b]=T.rel*s.nat.reload*rnd(.92,1.1);
+  const dx=t.x-s.x,dy=t.y-s.y,d=Math.hypot(dx,dy),dir=Math.atan2(dy,dx);
+  // précision : distance, taille de la cible, équipage, gîte sous toute la toile, fumée, vent
+  const lee=Math.cos(angDiff(dir,windTo()))<-.3; // on tire contre le vent : sa propre fumée revient
+  let p=clamp(1.08-d/(sh.r*1.05),.06,.95)*Math.sqrt(t.T.L/36)*s.nat.gun*(.6+.4*clamp(s.mar/s.mar0,0,1));
+  if(q.sails===2)p*=.85;if(lee)p*=.88;p*=clamp(1-smokeOn(s,t)*.05,.45,1);
+  // enfilade : la bordée prend la cible par l'avant ou par l'arrière, dans toute sa longueur
+  const asp=Math.abs(Math.cos(angDiff(dir,t.h))),rake=asp>.82,stern=rake&&Math.cos(angDiff(dir,t.h))>0;
+  let hits=0;for(let i=0;i<n;i++)if(Math.random()<p)hits++;
+  const fl=.35+d/420,cal=T.cal;
+  // effets visuels : salve qui court le long du bord, boulets, fumée
+  const P=portsOf(T).filter(o=>o.side===b),c=Math.cos(s.h),sn=Math.sin(s.h);
+  const nh=hits;let shown=0;
+  P.forEach((o,i)=>{if(i>=n)return;const dl=i*.06+rnd(0,.05),wx=s.x+o.x*c-o.z*sn,wy=s.y+o.x*sn+o.z*c,hit=shown<nh&&Math.random()<(nh-shown)/(n-i);if(hit)shown++;
+    setTimeout0(dl,()=>{if(s.state==='sink'||s.state==='gone')return;gunFx(wx,wy,o.y,b?s.h+Math.PI/2:s.h-Math.PI/2);
+      const tx=t.x+rnd(-t.T.L*.4,t.T.L*.4)*(hit?1:2.2),ty=t.y+rnd(-t.T.B*.4,t.T.B*.4)*(hit?1:2.5)+(hit?0:rnd(-30,30));
+      balls.push({x0:wx,y0:wy,z0:o.y,x1:tx,y1:ty,z1:hit?rnd(1,t.T.D+1):0,t:0,T:fl,hit})})});
+  if(s.side===0||t.side===0)S.lastHit=S.time;
+  setTimeout0(fl+n*.06,()=>{
+    if(!isAlive(t)&&t.state!=='capt')return;
+    const k=hits*cal*(rake?(stern?1.9:1.5):1);
+    t.hp-=k*sh.hull*1.0;t.gr=Math.max(0,t.gr-k*sh.rig*1.1);
+    const men=Math.min(t.mar,k*sh.crew*1.6*(rake?1.8:1)*rnd(.7,1.3));t.mar-=men;S.stat[t.side].marLost+=men;
+    if(t.troops)S.stat[t.side].troopsLost+=Math.min(t.troops,men*.3);
+    // canons démontés sur le bord touché
+    const [lx,ly]=local(s.x,s.y,t),tb=ly>0?1:0;t.guns[tb]=Math.max(0,t.guns[tb]-hits*sh.hull*.05*rnd(0,1.5));
+    if(hits&&Math.random()<hits*sh.fire)t.fire=Math.max(t.fire,.15);
+    t.sq.morale-=hits*.0022*(rake?2.5:1);S.cnt.hit+=hits;if(rake&&hits){S.cnt.rake++;if(s.side===0&&hits>3&&S.time-(S.rakeT||-99)>10&&(S.rakeT=S.time))toast(`Enfilade ${stern?'par la poupe':'par la proue'} : ${t.T.f?'une':'un'} ${t.T.name.toLowerCase()} ${t.T.f?t.nat.adj:t.nat.adjM} est ravagé${t.T.f?'e':''}`,'good')}
+    if(t.hp<=0&&isAlive(t))sinkShip(t,'coulé bas',s);
+  });
 }
-function rakeCheck(a,b){
-  // a passe le long de b à bonne vitesse, presque parallèle : les rames de b se brisent
-  if(a.state!=='ok'||!b.T.oars||S.time-a.rakeT<5)return;
-  const dh=Math.cos(a.h-b.h);if(Math.abs(dh)<.82)return;
-  const rv=Math.hypot(a.v*Math.cos(a.h)-b.v*Math.cos(b.h),a.v*Math.sin(a.h)-b.v*Math.sin(b.h));if(rv<2.4||a.v<2)return;
-  const [lx,ly]=local(a.x,a.y,b),hw=(a.T.B+b.T.B)/2;
-  if(Math.abs(lx)>(a.T.L+b.T.L)*.4||Math.abs(ly)<hw-.5||Math.abs(ly)>hw+b.T.oarL*.8)return;
-  const bs=ly>0?1:0;if(b.oarsB[bs])return;
-  S.cnt.rake++;a.rakeT=S.time;b.oarsB[bs]=true;b.stam*=.6;
-  if(a.T.oars&&Math.random()>a.nat.oarSkill)a.oarsB[ly>0?0:1]=true;
-  b.sq.morale-=.03;
-  if(b.side===0)toastShip(b,'a les rames brisées');else if(a.side===0)toast('Rames brisées sur '+(b.T.f?'une ':'un ')+b.T.name.toLowerCase()+' '+(b.T.f?b.nat.adj:b.nat.adj.replace(/e$/,'')),'good');
+// le feu à bord : l'équipage le combat ; s'il atteint la sainte-barbe, le navire saute
+function burn(s,dt){
+  if(s.fire<=0||!(isAlive(s)||s.state==='capt'))return;
+  const crew=clamp(s.mar/(s.mar0*.4),0,1);
+  s.fire+=dt*(.012-crew*.02+(s.fire>.6?.01:0));s.hp-=dt*s.fire*.9;s.gr-=dt*s.fire*.5;
+  if(Math.random()<dt*s.fire*3)fireFx(s);
+  if(s.fire<=0){s.fire=0;return}
+  if(s.fire>1.3){S.cnt.boom++;explode(s);return}
+  if(s.hp<=0)sinkShip(s,'incendié');
 }
+function explode(s){
+  sinkShip(s,'la sainte-barbe saute');s.sink=.5;
+  for(let i=0;i<14;i++)flashes.push({x:s.x+rnd(-s.T.L/3,s.T.L/3),y:s.y+rnd(-4,4),z:rnd(2,20),life:rnd(.5,1.6),sz:rnd(8,22)});
+  for(let i=0;i<40;i++)smoke.push({x:s.x+rnd(-15,15),y:s.y+rnd(-10,10),z:rnd(2,30),vx:rnd(-3,3),vy:rnd(-3,3),sz:rnd(14,30),a:.75,age:0,life:rnd(40,70),dark:1});
+  spawnDebris(s);spawnDebris(s);splash(s.x,s.y,140);
+  for(const o of ships){if(o===s||!isAlive(o))continue;const d=Math.hypot(o.x-s.x,o.y-s.y);if(d<70){o.hp-=(70-d)*.6;o.gr-=(70-d)*.5;if(Math.random()<.4)o.fire=Math.max(o.fire,.2)}}
+}
+
+/* ---------------- abordage, prise, naufrage ---------------- */
 function collide(a,b,dt){
   const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>Math.pow((a.T.L+b.T.L)/2+6,2))return;
   const ca=Math.cos(a.h),sa=Math.sin(a.h),cb=Math.cos(b.h),sb=Math.sin(b.h),ra=a.T.B/2+.5,rb=b.T.B/2+.5;
@@ -699,12 +1110,13 @@ function collide(a,b,dt){
     if(o>0){if(d<.01){ex=1;ey=0;d=1}ex/=d;ey/=d;const k=o/ws/3;a.x-=ex*k*wa;a.y-=ey*k*wa;b.x+=ex*k*wb;b.y+=ey*k*wb;}
   }
   if(touch){a.touchT=b.touchT=S.time;
-    if(enemyOf(a,b)){if(a.state==='ok')a.v*=Math.pow(.7,dt);if(b.state==='ok')b.v*=Math.pow(.7,dt)}
+    if(a.state==='ok')a.v*=Math.pow(.75,dt);if(b.state==='ok')b.v*=Math.pow(.75,dt);
     if(enemyOf(a,b)&&isAlive(a)&&isAlive(b)){
       if(a.mar<1&&b.mar>=5){capture(a,b);return}if(b.mar<1&&a.mar>=5){capture(b,a);return}
-      const want=(a.sq.mode==='abordage'&&a.back<=0)||(b.sq.mode==='abordage'&&b.back<=0)||a.state==='ground'||b.state==='ground';
+      const want=a.sq.mode==='abordage'||b.sq.mode==='abordage'||a.state==='ground'||b.state==='ground';
       const rv=Math.hypot(a.v*ca-b.v*cb,a.v*sa-b.v*sb);
-      if(want&&rv<2&&Math.random()<dt*.5)grapple(a.sq.mode==='abordage'?a:b,a.sq.mode==='abordage'?b:a);
+      // grappins : à l'abordage, ou par accident quand deux navires se heurtent (navires engagés)
+      if(rv<2.5&&Math.random()<dt*(want?.6:.08))grapple(a.sq.mode==='abordage'?a:b,a.sq.mode==='abordage'?b:a);
     }
   }
 }
@@ -716,191 +1128,171 @@ function grapple(a,b){
 }
 function unpair(a,b){a.grap=a.grap.filter(o=>o!==b);b.grap=b.grap.filter(o=>o!==a);pairs=pairs.filter(p=>!((p.a===a&&p.b===b)||(p.a===b&&p.b===a)));for(const s of [a,b])if(s.state==='grap'&&!s.grap.length)s.state='ok'}
 function release(s){
-  for(const o of s.grap){o.grap=o.grap.filter(x=>x!==s);if(o.state==='grap'&&!o.grap.length){o.state='ok';o.back=3}}
+  for(const o of s.grap){o.grap=o.grap.filter(x=>x!==s);if(o.state==='grap'&&!o.grap.length){o.state='ok';o.back=6}}
   s.grap=[];pairs=pairs.filter(p=>p.a!==s&&p.b!==s);
 }
 function boarding(dt){
   for(const p of pairs){
     const {a,b}=p;
-    const fa=Math.min(a.mar,70)*a.nat.bq*(a.troops?1.1:1),fb=Math.min(b.mar,70)*b.nat.bq*(b.troops?1.1:1);
-    const la=Math.min(a.mar,fb*.02*dt*rnd(.6,1.4)),lb=Math.min(b.mar,fa*.02*dt*rnd(.6,1.4));
+    const fa=Math.min(a.mar,120)*a.nat.bq*(a.troops?1.15:1),fb=Math.min(b.mar,120)*b.nat.bq*(b.troops?1.15:1);
+    const la=Math.min(a.mar,fb*.016*dt*rnd(.6,1.4)),lb=Math.min(b.mar,fa*.016*dt*rnd(.6,1.4));
     a.mar-=la;b.mar-=lb;S.stat[a.side].marLost+=la;S.stat[b.side].marLost+=lb;
   }
   for(const p of pairs.slice()){
     const {a,b}=p;if(!pairs.includes(p))continue;
-    // un navire à l'éperon, moins fourni en soldats, tente de couper les grappins et de se dégager
-    for(const [x,y] of [[a,b],[b,a]])if(x.sq.mode==='eperon'&&x.mar<y.mar&&x.state==='grap'&&x.grap.length===1&&Math.random()<dt*.14*x.nat.oarSkill){
-      unpair(x,y);x.back=3.5;if(x.side===0)S.cnt.cut=(S.cnt.cut||0)+1;break}
+    // un navire qui veut la canonnade, moins fourni en hommes, coupe les grappins et se dégage
+    for(const [x,y] of [[a,b],[b,a]])if(x.sq.mode==='feu'&&x.mar<y.mar&&x.state==='grap'&&x.grap.length===1&&Math.random()<dt*.06*x.nat.seam){
+      unpair(x,y);x.back=6;if(x.side===0)S.cnt.cut=(S.cnt.cut||0)+1;break}
     if(!pairs.includes(p))continue;
-    if(b.mar<Math.max(2,b.mar0*.06))capture(b,a);
-    else if(a.mar<Math.max(2,a.mar0*.06))capture(a,b);
+    if(b.mar<Math.max(3,b.mar0*.06))capture(b,a);
+    else if(a.mar<Math.max(3,a.mar0*.06))capture(a,b);
   }
 }
-function capture(s,by){
-  release(s);s.state='capt';s.capBy=by.side;s.v=0;
-  S.stat[s.side].capt[s.T.key]++;S.stat[by.side].prize[s.T.key]++;
-  {const l=shipLook(s.T.key,by.nat.key);s.mesh.geometry=l.geo;s.mesh.material=l.mat}
-  const crew=Math.min(by.mar*.15,12);by.mar-=crew;s.mar=crew;s.prizeNat=by.nat;
+// amener le pavillon : coque crevée ou équipage décimé, un ennemi tout près
+function strikeCheck(s,dt){
+  if(s.state!=='ok'||(s.strT=(s.strT||0)-dt)>0)return;s.strT=2;
+  const hull=s.hp/s.T.hp,crew=s.mar/s.mar0,rig=s.gr/s.T.gr;
+  if(!(hull<.28||crew<.22||(rig<.12&&hull<.55)))return;
+  let by=null,bd=380;for(const o of ships){if(!enemyOf(o,s)||o.state!=='ok'||o.mar<20)continue;const d=Math.hypot(o.x-s.x,o.y-s.y);if(d<bd){bd=d;by=o}}
+  if(!by)return;
+  const pr=.07*(1.2-clamp(s.sq.morale,0,1))*(hull<.15?2:1);
+  if(Math.random()<pr){S.cnt.strike++;capture(s,by,true)}
+}
+function capture(s,by,struck){
+  release(s);s.state='capt';s.capBy=by.side;s.v=0;s.fire=Math.min(s.fire,.1);
+  inc(S.stat[s.side].capt,s.k);inc(S.stat[by.side].prize,s.k);
+  dressShip(s,by.nat.key);
+  const crew=Math.min(by.mar*.12,25);by.mar-=crew;s.mar=crew;s.prizeNat=by.nat;
   onLoss(s,1);
-  toastShip(s,'est pris à l\'abordage');
+  toastShip(s,struck?'amène son pavillon':'est pris à l\'abordage');
 }
 function sinkShip(s,why,by){
   if(s.state==='sink'||s.state==='gone')return;
+  const prize=s.state==='capt';
   release(s);s.state='sink';s.sink=0;s.v=0;s.sinkRoll=Math.random()<.5?-1:1;
-  S.stat[s.side].sunk[s.T.key]++;S.stat[s.side].marLost+=s.mar;if(s.troops)S.stat[s.side].troopsLost+=Math.min(s.troops,s.mar);s.mar=0;
+  if(prize)inc(S.stat[s.capBy].prize,s.k,-1); // une prise qui coule : perdue pour le vainqueur, déjà comptée prise pour le vaincu
+  else inc(S.stat[s.side].sunk,s.k);S.stat[s.side].marLost+=s.mar*.6;if(s.troops)S.stat[s.side].troopsLost+=Math.min(s.troops,s.mar);s.mar=0;
   onLoss(s,1);splash(s.x,s.y,70);spawnDebris(s);
   toastShip(s,'coule'+(why?' ('+why+')':''));
 }
 function onLoss(s,w){
   s.sq.morale-=.13*w;
   for(const q of squads){if(q===s.sq||q.dead)continue;const c=q.live&&q.live.length?centroid(q.live):null;if(!c)continue;
-    const d=Math.hypot(c.x-s.x,c.y-s.y);if(d>600)continue;q.morale+=(q.side===s.side?-.04:.025)*w}
-}
-
-/* ---------------- traits (archers et frondeurs sur le pont) ---------------- */
-const arrows=[];
-function missiles(s,dt){
-  if(!(s.state==='ok'||s.state==='grap'||s.state==='ground')||s.mar<=0)return;
-  if((s.fireT-=dt)>0)return;s.fireT=rnd(2.2,3.2);
-  let best=null,bd=170;
-  for(const t of ships){if(!enemyOf(s,t)||!isAlive(t)||t.mar<=0)continue;const d=Math.hypot(t.x-s.x,t.y-s.y);if(d<bd){bd=d;best=t}}
-  if(!best)return;
-  const n=s.T.arch*clamp(s.mar/s.mar0,0,1);if(n<.5)return;
-  const fl=.6+bd/120;
-  for(let i=0;i<3;i++)arrows.push({x0:s.x+rnd(-8,8),y0:s.y+rnd(-3,3),z0:s.T.D+2,x1:best.x+rnd(-12,12),y1:best.y+rnd(-4,4),z1:best.T.D,t:-i*.12,T:fl});
-  const t=best;setTimeout0(fl,()=>{if(isAlive(t)){const k=Math.min(t.mar,n*.006*rnd(.5,1.5));t.mar-=k;S.cnt.arrowK+=k;S.stat[t.side].marLost+=k}});
+    const d=Math.hypot(c.x-s.x,c.y-s.y);if(d>800)continue;q.morale+=(q.side===s.side?-.04:.025)*w}
 }
 const pending=[];function setTimeout0(d,f){pending.push({t:S.time+d,f})}
 
 /* ---------------- IA ---------------- */
 function aiThink(){
-  if(S.time<6)return;
+  if(S.time<4)return;
   for(const q of squads){
-    if(q.side!==1||q.dead||q.routing)continue;
+    if(!AI_SIDES.includes(q.side)||q.dead||q.routing)continue;
     const live=sqLive(q);if(!live.length)continue;
-    if(q.T.key==='trans'){ // rester derrière la flotte
-      const war=squads.filter(o=>o.side===q.side&&o.T.ram&&!o.dead&&sqLive(o).length);
-      if(war.length&&!q.order){const c=centroid(war.flatMap(sqLive));q.order={type:'move',x:c.x,y:c.y+(q.side===0?500:-500),face:q.anc.h}}
-      continue;
+    if(!q.T.war){ // le convoi se tient sous le vent de la flotte, hors de portée
+      const war=squads.filter(o=>o.side===q.side&&o.T.war&&!o.dead&&sqLive(o).length);
+      if(war.length){const c=centroid(war.flatMap(sqLive)),e=ships.filter(o=>enemyOf(o,live[0])&&o.state==='ok'&&o.T.war);
+        const away=e.length?(k=>Math.atan2(c.y-k.y,c.x-k.x))(centroid(e)):windTo();
+        const tx=clamp(c.x+Math.cos(away)*700,200,W-200),ty=clamp(c.y+Math.sin(away)*700,200,H-200);
+        if(!q.order||Math.hypot(q.order.x-tx,q.order.y-ty)>250)q.order={type:'move',x:tx,y:ty,face:null}}
+      q.sails=1;continue;
     }
     const cur=q.order&&q.order.type==='attack'?q.order.target:null;
-    if(cur&&!cur.dead&&sqLive(cur).length&&q.engaged)continue;
     const c=centroid(live);let best=null,bs=1e9;
     for(const o of squads){if(o.side===q.side||o.dead)continue;const l=sqLive(o).filter(s=>s.state!=='ground');if(!l.length)continue;
       const oc=centroid(l);let sc=Math.hypot(oc.x-c.x,oc.y-c.y);
-      if(o.T.key==='trans')sc-=350;if(o.routing)sc+=300;else if(o.morale<.4)sc-=250;
-      sc+=squads.filter(z=>z!==q&&z.side===q.side&&z.order&&z.order.target===o).length*350;
+      if(!o.T.war)sc-=300;if(o.routing)sc+=400;else if(o.morale<.4)sc-=250;
+      sc+=squads.filter(z=>z!==q&&z.side===q.side&&z.order&&z.order.target===o).length*300;
+      if(o===cur)sc-=200;
       if(sc<bs){bs=sc;best=o}}
-    if(best&&best!==cur){q.order={type:'attack',target:best,run:false}}
+    if(best&&best!==cur)q.order={type:'attack',target:best,run:false};
+    if(!best)continue;
+    const bl=sqLive(best),d=minDistSq(live,bl);
+    // doctrine : l'abordage seulement avec plus d'hommes que l'adversaire, sinon la canonnade en ligne de file
+    const menMe=live.reduce((a,s)=>a+s.mar,0)/live.length,menEn=bl.reduce((a,s)=>a+s.mar,0)/bl.length;
+    const wantB=q.nat.mode==='abordage'?menMe>menEn*1.1:menMe>menEn*1.8&&d<400;
+    if(q.mode!==(wantB?'abordage':'feu')){q.mode=wantB?'abordage':'feu';if(q.mode==='feu'){q.form='colonne';resetAnchor(q)}}
+    q.sails=d>1400?2:1;
+    // munitions : mitraille avant l'abordage, boulets ramés contre un fuyard, boulets sinon
+    const fleeing=best.routing||bl.every(s=>s.v>3.5&&Math.cos(angDiff(Math.atan2(s.y-c.y,s.x-c.x),s.h))>.5);
+    q.shot=q.mode==='abordage'&&d<220?2:fleeing&&d<320?1:0;
   }
 }
 
 /* ---------------- boucle de simulation ---------------- */
 const DT=1/20;
 function step(){
-  S.time+=DT;
+  S.time+=DT;windStep(S.time);
   for(let i=pending.length-1;i>=0;i--)if(pending[i].t<=S.time){const p=pending.splice(i,1)[0];p.f()}
   if((S.aiT-=DT)<=0){S.aiT=1.5;aiThink()}
   for(const q of squads)if(!q.dead)updSquad(q,DT);
   for(const s of ships){
-    if(s.ramCd>0)s.ramCd-=DT;
     if(s.state==='ok'||s.state==='grap'||s.state==='ground'||s.state==='capt'){shipAI(s,DT);moveShip(s,DT)}
     if(s.state==='ground'&&s.hp>0)s.hp-=DT*.15;
-    if(isAlive(s)&&s.hp<s.T.hp*.4)s.hp-=DT*.45; // voie d'eau
+    if((isAlive(s)||s.state==='capt')&&s.hp<s.T.hp*.35)s.hp-=DT*.3; // voie d'eau
     if(isAlive(s)&&s.hp<=0)sinkShip(s,'voie d\'eau');
-    if(s.state==='sink'){s.sink+=DT/22;if(s.sink>=1)s.state='gone'}
-    if(s.sq.routing&&s.state==='ok'&&(s.y<-200||s.y>H+200||s.x<-200||s.x>W+200)){s.state='fled';S.stat[s.side].fled[s.T.key]++;s.mesh.visible=false}
+    if(s.state==='capt'&&s.hp<=0)sinkShip(s,'voie d\'eau');
+    burn(s,DT);strikeCheck(s,DT);gunnery(s,DT);
+    if(s.state==='sink'){s.sink+=DT/26;if(s.sink>=1)s.state='gone'}
+    if(s.sq.routing&&s.state==='ok'&&(s.y<-300||s.y>H+300||s.x<-300||s.x>W+300)){s.state='fled';inc(S.stat[s.side].fled,s.k);s.mesh.visible=false}
   }
-  for(const s of ships)ramCheck(s);
   for(let i=0;i<ships.length;i++){const a=ships[i];if(a.state==='gone'||a.state==='sink'||a.state==='fled')continue;
-    for(let j=i+1;j<ships.length;j++){const b=ships[j];if(b.state==='gone'||b.state==='sink'||b.state==='fled')continue;
-      collide(a,b,DT);if(enemyOf(a,b)&&Math.abs(a.x-b.x)<80&&Math.abs(a.y-b.y)<80){rakeCheck(a,b);rakeCheck(b,a)}}}
-  boarding(DT);
-  for(const s of ships)missiles(s,DT);
+    for(let j=i+1;j<ships.length;j++){const b=ships[j];if(b.state==='gone'||b.state==='sink'||b.state==='fled')continue;collide(a,b,DT)}}
+  boarding(DT);smokeStep(DT);
   for(const s of ships){const sd=sdist(s.x,s.y);if(sd<3&&isAlive(s)){const g=sgrad(s.x,s.y),n=Math.hypot(g[0],g[1])||1;s.x+=g[0]/n*(3-sd);s.y+=g[1]/n*(3-sd)}}
   if((S.vicT-=DT)<=0){S.vicT=1;checkVictory()}
 }
-function sideBeaten(side){const war=ships.filter(s=>s.side===side&&s.T.ram);const ok=war.filter(s=>(s.state==='ok'||s.state==='grap')&&!s.sq.routing).length;return ok===0||ok<war.length*.12}
+function sideBeaten(side){const war=ships.filter(s=>s.side===side&&s.T.war);if(!war.length)return !ships.some(s=>s.side===side&&s.state==='ok'&&!s.sq.routing);const ok=war.filter(s=>(s.state==='ok'||s.state==='grap')&&!s.sq.routing).length;return ok===0||ok<war.length*.15}
 function checkVictory(){
   if(S.ended)return;
   const b0=sideBeaten(0),b1=sideBeaten(1);
-  if(!b0&&!b1&&S.time<45*60)return;
+  if(!b0&&!b1&&S.time<60*60)return;
   S.ended=true;S.winner=b0&&b1?-1:b1?0:b0?1:-1;
   for(const q of squads)if(q.side!==S.winner&&!q.dead){q.routing=true;q.forceFlee=true}
   setTimeout(showEnd,2500);
 }
 
-/* ================= MODÈLES DU PACK « ANCIENT GREECE » (aitordsgn, version du PC seulement) =================
-   Fichiers dans jeu/navires/ (FBX + TexturaLowPoly.png). Absents (artefact en ligne) : galères dessinées en code.
-   Les rames du modèle sont retirées et remplacées par les rames animées, aux mêmes emplacements. */
-const MODELS={quin:'Trireme con double Height',tri:'Trireme basic',trans:'Sailboat basic'};
-const MOD={},MODMAT={};
-function natTexture(img,nat){
-  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
-  const d=g.getImageData(0,0,c.width,c.height),col=new THREE.Color(nat.col);
-  for(let i=0;i<d.data.length;i+=4){const r=d.data[i],gg=d.data[i+1],b=d.data[i+2];
-    if(nat.key!=='rom'&&r>gg*1.5&&r>b*1.4&&r>70){const l=(r+gg+b)/3/150;d.data[i]=clamp(col.r*255*l*1.25,0,255);d.data[i+1]=clamp(col.g*255*l*1.25,0,255);d.data[i+2]=clamp(col.b*255*l*1.25,0,255)}}
-  g.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;
-}
-function prepModel(o,T,keepOars){
-  let mesh=null;o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh&&!mesh)mesh=m});if(!mesh)return null;
-  const g=mesh.geometry.clone().applyMatrix4(mesh.matrixWorld).toNonIndexed(),p=g.attributes.position,uv=g.attributes.uv,n=p.count,NT=n/3;
-  // pièces séparées (union des triangles qui partagent un sommet)
-  const id=new Map(),vid=new Int32Array(n);
-  for(let i=0;i<n;i++){const k=Math.round(p.getX(i)*10)+','+Math.round(p.getY(i)*10)+','+Math.round(p.getZ(i)*10);if(!id.has(k))id.set(k,id.size);vid[i]=id.get(k)}
-  const par=new Int32Array(id.size);for(let i=0;i<par.length;i++)par[i]=i;const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
-  for(let t=0;t<NT;t++){const a=f(vid[t*3]);par[f(vid[t*3+1])]=a;par[f(vid[t*3+2])]=a}
-  const comp=new Map();
-  for(let t=0;t<NT;t++){const r=f(vid[t*3]);let c=comp.get(r);if(!c)comp.set(r,c={tris:[],mn:[1e9,1e9,1e9],mx:[-1e9,-1e9,-1e9]});c.tris.push(t);
-    for(let k=0;k<3;k++){const i=t*3+k,v=[p.getX(i),p.getY(i),p.getZ(i)];for(let a=0;a<3;a++){if(v[a]<c.mn[a])c.mn[a]=v[a];if(v[a]>c.mx[a])c.mx[a]=v[a]}}}
-  const cs=[...comp.values()],hull=cs.reduce((a,c)=>c.tris.length>a.tris.length?c:a);
-  const cx=(hull.mn[0]+hull.mx[0])/2,cz=(hull.mn[2]+hull.mx[2])/2,len=hull.mx[2]-hull.mn[2],k=T.L/len,wl=hull.mn[1]+(hull.mx[1]-hull.mn[1])*.05;
-  const isOar=c=>c.tris.length===80&&(c.mx[0]-c.mn[0])>250&&Math.min(Math.abs(c.mn[0]-cx),Math.abs(c.mx[0]-cx))>150;
-  const X=i=>(p.getZ(i)-cz)*k,Y=i=>(p.getY(i)-wl)*k,Z=i=>-(p.getX(i)-cx)*k;
-  const pos=[],uvs=[],oars=[];
-  for(const c of cs){
-    if(!keepOars&&isOar(c)){
-      let inn=-1,out=-1,di=1e9,dout=-1;
-      for(const t of c.tris)for(let q=0;q<3;q++){const i=t*3+q,d=Math.abs(p.getX(i)-cx);if(d<di){di=d;inn=i}if(d>dout){dout=d;out=i}}
-      const dx=X(out)-X(inn),dy=Y(out)-Y(inn),dz=Z(out)-Z(inn);
-      oars.push({x:X(inn),y:Y(inn),z:Z(inn),side:Z(out)>Z(inn)?1:-1,len:Math.hypot(dx,dy,dz)*1.05});continue;
-    }
-    for(const t of c.tris)for(let q=0;q<3;q++){const i=t*3+q;pos.push(X(i),Y(i),Z(i));uvs.push(uv?uv.getX(i):0,uv?uv.getY(i):0)}
-  }
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.computeVertexNormals();
-  oars.sort((a,b)=>a.side-b.side||a.x-b.x);
-  const D=oars.length?oars.reduce((a,o)=>a+o.y,0)/oars.length+.35:T.D;
-  const B=(hull.mx[0]-hull.mn[0])*k;
-  return {geo,oars,D,B};
-}
-function shipLook(t,nk){const m=MOD[t];return m&&MODMAT[nk]?{geo:m.geo,mat:MODMAT[nk]}:{geo:geoFor(t,nk),mat:shipMat}}
-function applyModel(t){
-  for(const s of ships){if(s.T.key!==t)continue;const nk=s.state==='capt'?s.prizeNat.key:s.nat.key,l=shipLook(t,nk);s.mesh.geometry=l.geo;s.mesh.material=l.mat;
-    const D=MOD[t].D;for(const c of s.crewLocal)c[1]=D+.85}
-}
-function loadModels(){
-  if(!THREE.FBXLoader||location.protocol==='file:')return;
-  new THREE.TextureLoader().load('navires/TexturaLowPoly.png',tex=>{
-    for(const k in NAT)MODMAT[k]=new THREE.MeshLambertMaterial({map:natTexture(tex.image,NAT[k]),side:THREE.DoubleSide});
-    const L=new THREE.FBXLoader();
-    for(const t in MODELS)L.load('navires/'+encodeURIComponent(MODELS[t])+'.fbx',o=>{
-      try{const m=prepModel(o,TYP[t],!TYP[t].oars);if(!m)return;MOD[t]=m;applyModel(t);console.log('navire',t,m.oars.length,'rames')}catch(e){console.warn('modèle',t,e)}
-    },undefined,()=>{});
-  },undefined,()=>{});
-}
-
 /* ================= EFFETS ================= */
-const parts=[],MAXP=1500;
+const parts=[],MAXP=2500;
 const partGeo=new THREE.BufferGeometry();partGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXP*3),3));
 const partPts=new THREE.Points(partGeo,new THREE.PointsMaterial({color:0xf4f8f8,size:1.6,sizeAttenuation:true,transparent:true,opacity:.85,depthWrite:false}));partPts.frustumCulled=false;scene.add(partPts);
 function splash(x,y,n){for(let i=0;i<n&&parts.length<MAXP;i++){const a=rnd(0,TAU),sp=rnd(1,6);parts.push({x,y,z:rnd(0,1),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:rnd(3,11),life:rnd(1,2.2)})}}
-const debris=[],MAXD=600;
+const debris=[],MAXD=800;
 const debMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(3.5,.3,.6),new THREE.MeshLambertMaterial({color:0x5a4130}),MAXD);debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);debMesh.frustumCulled=false;debMesh.count=0;scene.add(debMesh);
-function spawnDebris(s){for(let i=0;i<10&&debris.length<MAXD;i++)debris.push({x:s.x+rnd(-s.T.L/2,s.T.L/2),y:s.y+rnd(-5,5),r:rnd(0,TAU),vx:rnd(-.3,.3),vy:rnd(-.3,.3),ph:rnd(0,TAU),sc:rnd(.6,1.6)})}
-const MAXA=600,arrGeo=new THREE.BufferGeometry();arrGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXA*6),3));
-const arrLines=new THREE.LineSegments(arrGeo,new THREE.LineBasicMaterial({color:0x2a2218}));arrLines.frustumCulled=false;scene.add(arrLines);
+function spawnDebris(s){for(let i=0;i<12&&debris.length<MAXD;i++)debris.push({x:s.x+rnd(-s.T.L/2,s.T.L/2),y:s.y+rnd(-5,5),r:rnd(0,TAU),vx:rnd(-.3,.3),vy:rnd(-.3,.3),ph:rnd(0,TAU),sc:rnd(.6,1.6)})}
+// boulets en vol
+const balls=[],MAXB=1500,ballGeo=new THREE.BufferGeometry();ballGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXB*3),3));
+const ballPts=new THREE.Points(ballGeo,new THREE.PointsMaterial({color:0x151515,size:.9,sizeAttenuation:true}));ballPts.frustumCulled=false;scene.add(ballPts);
+// fumée (simulée : elle gêne le tir) et éclairs de bouche, rendus en points doux de taille variable
+const smoke=[],MAXS=5000,flashes=[],MAXF=800;
+function softPoints(max,color,additive){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(max*3),3));
+  g.setAttribute('sz',new THREE.BufferAttribute(new Float32Array(max),1));g.setAttribute('al',new THREE.BufferAttribute(new Float32Array(max),1));g.setAttribute('dk',new THREE.BufferAttribute(new Float32Array(max),1));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
+    uniforms:{uS:{value:600},uC:{value:new THREE.Color(color)}},
+    vertexShader:'attribute float sz,al,dk;uniform float uS;varying float vA,vK;void main(){vA=al;vK=dk;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(900.,sz*uS/max(1.,-mv.z));gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 uC;varying float vA,vK;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;gl_FragColor=vec4(mix(uC,uC*.32,vK),vA*(1.-r)*(1.-r));}'});
+  const pts=new THREE.Points(g,m);pts.frustumCulled=false;scene.add(pts);return pts}
+const smokePts=softPoints(MAXS,0xe9e6de,false),flashPts=softPoints(MAXF,0xffb040,true);smokePts.renderOrder=3;flashPts.renderOrder=4;
+function gunFx(x,y,z,h){ // h : direction de la bouche
+  const c=Math.cos(h),s=Math.sin(h);
+  if(flashes.length<MAXF)flashes.push({x:x+c*2,y:y+s*2,z,life:.18,sz:rnd(5,8)});
+  for(let i=0;i<2&&smoke.length<MAXS;i++){const sp=rnd(3,7)*(i?1:.4);smoke.push({x:x+c*(3+i*4),y:y+s*(3+i*4),z:z+rnd(0,1),vx:c*sp,vy:s*sp,sz:rnd(5,8),a:.55,age:0,life:rnd(22,34),dark:0})}
+  splash(x+c*rnd(30,120),y+s*rnd(30,120),0);
+}
+function fireFx(s){const x=s.x+rnd(-s.T.L*.35,s.T.L*.35),y=s.y+rnd(-2,2);
+  if(flashes.length<MAXF)flashes.push({x,y,z:s.T.D+rnd(1,5),life:rnd(.4,.9),sz:rnd(3,7),up:3});
+  if(smoke.length<MAXS)smoke.push({x,y,z:s.T.D+3,vx:0,vy:0,vz:2.5,sz:rnd(5,9),a:.6,age:0,life:rnd(25,40),dark:1})}
+function smokeStep(dt){
+  const wx=Math.cos(windTo())*WIND.v*2.2,wy=Math.sin(windTo())*WIND.v*2.2;
+  for(let i=smoke.length-1;i>=0;i--){const p=smoke[i];p.age+=dt;if(p.age>p.life){smoke[i]=smoke[smoke.length-1];smoke.pop();continue}
+    const k=Math.pow(.6,dt);p.vx=p.vx*k+wx*(1-k);p.vy=p.vy*k+wy*(1-k);p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=((p.vz||.35)*dt);if(p.vz)p.vz*=Math.pow(.9,dt);
+    p.sz+=dt*(p.age<3?6:1.1);p.a=(p.dark?.62:.5)*clamp(1-p.age/p.life,0,1)*clamp(p.age*4,0,1)+.0}
+}
+function drawSoft(pts,arr,max,f){const g=pts.geometry,P=g.attributes.position.array,Z=g.attributes.sz.array,A=g.attributes.al.array,K=g.attributes.dk.array;let n=0;
+  for(const p of arr){if(n>=max)break;P[n*3]=p.x;P[n*3+1]=p.z;P[n*3+2]=p.y;Z[n]=p.sz;A[n]=f?f(p):p.a;K[n]=p.dark||0;n++}
+  g.setDrawRange(0,n);for(const k of ['position','sz','al','dk'])g.attributes[k].needsUpdate=true}
 // sillages
-const MAXW=ships.length?0:0,WK=26;
+const WK=26;
 const wakeGeo=new THREE.BufferGeometry();const WMAX=200*WK*2;
 wakeGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(WMAX*3),3));wakeGeo.setAttribute('a',new THREE.BufferAttribute(new Float32Array(WMAX),1));
 {const idx=[];for(let s=0;s<200;s++)for(let k=0;k<WK-1;k++){const b=(s*WK+k)*2;idx.push(b,b+1,b+2,b+1,b+3,b+2)}wakeGeo.setIndex(idx)}
@@ -927,7 +1319,7 @@ const M4=new THREE.Matrix4(),M5=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=n
 let rtime=0;const TINT=new THREE.Color(0xd8c8a8);
 function render(dt){
   rtime+=dt;seaMat.uniforms.uT.value=rtime;
-  let oi=0,ci=0,ri=0;
+  let ci=0,ri=0;
   for(const s of ships){
     const m=s.mesh;
     if(s.state==='gone'||s.state==='fled'){m.visible=false;continue}
@@ -937,25 +1329,17 @@ function render(dt){
     if(s.state==='sink'){const k=s.sink;y-=k*k*9;rx+=s.sinkRoll*k*.7;rz+=k*.25}
     else if(s.hp<s.T.hp*.4)y-=(1-s.hp/(s.T.hp*.4))*.8;
     if(s.state==='capt'||s.state==='ground')rx+=.05;
+    else if(s.state==='ok'){const rel=angDiff(WIND.from,s.h);rx-=Math.sin(rel)*.05*SAILF[s.sq.routing?2:s.sq.sails]*WIND.v} // gîte sous le vent
     m.position.set(s.x,y,s.y);E.set(rx,-s.h,rz,'YXZ');m.rotation.copy(E);m.updateMatrix();m.matrixAutoUpdate=false;
     m.updateMatrixWorld(true);
-    // rames
-    if(s.T.oars&&s.state!=='sink'){
-      const rowing=s.state==='ok'&&Math.abs(s.v)>.15;
-      if(rowing)s.oarPh+=dt*(1.3+Math.abs(s.v)*.55)*(s.v<0?-1:1);
-      const sw=rowing?.34*Math.sin(s.oarPh):0,dip=rowing?.33+.13*Math.cos(s.oarPh):(s.state==='ok'?.18:.05);
-      for(const side of [1,-1]){
-        const broken=s.oarsB[side>0?1:0];
-        const MO=MOD[s.T.key],list=MO?MO.oars:null,no=list?list.length:s.T.oars;
-        for(let i=0;i<no&&oi<MAXO;i++){
-          const o=list?list[i]:null;if(o&&o.side!==side)continue;
-          const x=o?o.x:-s.T.L*.26+i*s.T.L*.53/(s.T.oars-1),L0=o?o.len:s.T.oarL;
-          const len=broken?(i%3?L0*.3:L0*.55):L0;
-          const a=broken?.5+.2*Math.sin(i*1.7):dip,b=broken?(i%2?.4:-.2):sw;
-          E.set(side*a,side*b,0,'YXZ');Q.setFromEuler(E);if(o)V.set(o.x,o.y,o.z);else V.set(x,s.T.D-.2,side*(s.T.B/2+.9));SC.set(1,1,side*len);
-          M5.compose(V,Q,SC);M4.multiplyMatrices(m.matrixWorld,M5);oarMesh.setMatrixAt(oi++,M4);
-        }
-      }
+    // voiles : orientées au vent, réduites selon l'allure choisie et les avaries du gréement
+    if(s.sails&&s.state!=='sink'){
+      const rel=angDiff(WIND.from,s.h),set=s.state==='ok'||s.state==='grap'?SAILF[s.sq.routing?2:s.sq.sails]:.15,rig=clamp(s.gr/s.T.gr,0,1);
+      const fy=clamp(.12+.88*set,.12,1)*(.35+.65*rig);
+      for(const c of s.sails){const o=c.userData,aur=s.T.rig==='aurique'&&o.x<s.T.L/2-.5;
+        // vergues brassées : au plus près, presque dans l'axe ; vent arrière, en travers. Bôme du sloop : sous le vent.
+        const br=aur?-Math.sign(rel||1)*clamp((Math.PI-Math.abs(rel))*.55,.12,1.25):Math.sign(rel||1)*clamp((Math.PI-Math.abs(rel))*.42,0,.62);
+        c.rotation.y=br;c.scale.y=fy;c.position.y=o.top*(1-fy);c.visible=fy>.14||!aur}
     }
     // équipage
     if(s.state!=='sink'){
@@ -966,11 +1350,10 @@ function render(dt){
     // anneaux de sélection
     let rc=null;
     if(selected.has(s.sq)&&isAlive(s))rc=0xf3dc9a;else if(hover&&hover===s.sq&&isAlive(s))rc=s.side===0?0xf3dc9a:0xff6a50;
-    if(rc&&ri<MAXR){E.set(0,-s.h,0);Q.setFromEuler(E);V.set(s.x,.25,s.y);SC.set(s.T.L*.62,1,s.T.B/2+(s.T.oarL?s.T.oarL*.75:2));M4.compose(V,Q,SC);ringMesh.setMatrixAt(ri,M4);ringMesh.setColorAt(ri,COL.set(rc));ri++}
+    if(rc&&ri<MAXR){E.set(0,-s.h,0);Q.setFromEuler(E);V.set(s.x,.25,s.y);SC.set(s.T.L*.62,1,s.T.B/2+3);M4.compose(V,Q,SC);ringMesh.setMatrixAt(ri,M4);ringMesh.setColorAt(ri,COL.set(rc));ri++}
   }
   // aperçu de ligne / ordres
   for(const g of ghosts){if(ri>=MAXR)break;E.set(0,-g.h,0);Q.setFromEuler(E);V.set(g.x,.3,g.y);SC.set(g.L*.62,1,g.B);M4.compose(V,Q,SC);ringMesh.setMatrixAt(ri,M4);ringMesh.setColorAt(ri,COL.set(0xffffff));ri++}
-  oarMesh.count=oi;oarMesh.instanceMatrix.needsUpdate=true;
   crewMesh.count=ci;crewMesh.instanceMatrix.needsUpdate=true;if(crewMesh.instanceColor)crewMesh.instanceColor.needsUpdate=true;
   ringMesh.count=ri;ringMesh.instanceMatrix.needsUpdate=true;if(ringMesh.instanceColor)ringMesh.instanceColor.needsUpdate=true;
   // particules
@@ -981,12 +1364,14 @@ function render(dt){
   // débris
   debris.forEach((d,i)=>{d.x+=d.vx*dt;d.y+=d.vy*dt;E.set(Math.sin(rtime+d.ph)*.1,d.r,0);Q.setFromEuler(E);V.set(d.x,.1+Math.sin(rtime*.9+d.ph)*.1,d.y);SC.set(d.sc,1,1);M4.compose(V,Q,SC);debMesh.setMatrixAt(i,M4)});
   debMesh.count=debris.length;debMesh.instanceMatrix.needsUpdate=true;
-  // flèches
-  const aa=arrGeo.attributes.position.array;let ai=0;
-  for(let i=arrows.length-1;i>=0;i--){const a=arrows[i];a.t+=dt*simSpeed();if(a.t>a.T){arrows.splice(i,1)}}
-  for(const a of arrows){if(a.t<0||ai>=MAXA)continue;const f=a.t/a.T,g=Math.max(0,f-.05),P=(u)=>[a.x0+(a.x1-a.x0)*u,a.z0+(a.z1-a.z0)*u+Math.sin(Math.PI*u)*a.T*9,a.y0+(a.y1-a.y0)*u];
-    const p=P(f),q=P(g);aa.set(p,ai*6);aa.set(q,ai*6+3);ai++}
-  arrGeo.setDrawRange(0,ai*2);arrGeo.attributes.position.needsUpdate=true;
+  // boulets, éclairs, fumée
+  const ba=ballGeo.attributes.position.array;let bi=0;const sp=dt*simSpeed();
+  for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.t+=sp;if(b.t>=b.T){if(!b.hit)splash(b.x1,b.y1,8);else if(Math.random()<.3)parts.length<MAXP&&splash(b.x1,b.y1,2);balls[i]=balls[balls.length-1];balls.pop()}}
+  for(const b of balls){if(bi>=MAXB)break;const f=b.t/b.T;ba[bi*3]=b.x0+(b.x1-b.x0)*f;ba[bi*3+1]=b.z0+(b.z1-b.z0)*f+Math.sin(Math.PI*f)*b.T*3;ba[bi*3+2]=b.y0+(b.y1-b.y0)*f;bi++}
+  ballGeo.setDrawRange(0,bi);ballGeo.attributes.position.needsUpdate=true;
+  for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.life-=sp||dt*.0;if(f.up)f.z+=f.up*sp;if(f.life<=0){flashes[i]=flashes[flashes.length-1];flashes.pop()}}
+  const uS=host.clientHeight/(2*Math.tan(camera.fov*Math.PI/360));smokePts.material.uniforms.uS.value=uS;flashPts.material.uniforms.uS.value=uS;
+  drawSoft(smokePts,smoke,MAXS);drawSoft(flashPts,flashes,MAXF,f=>clamp(f.life*6,0,1));
   // sillages
   const wp=wakeGeo.attributes.position.array,wa=wakeGeo.attributes.a.array;let wi=0;
   for(const s of ships){if(wi>=200)break;
@@ -1019,7 +1404,7 @@ function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'
 function toast(msg,cls){const d=document.createElement('div');d.textContent=msg;if(cls)d.className=cls;const box=$('toasts');box.prepend(d);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),700)},4200)}
 function toastShip(s,what){
   if(s.side!==0&&!(s.state==='sink'||s.state==='capt'))return;
-  const mine=s.side===0,f=s.T.f;what=what.replace('pris',f?'prise':'pris');toast((mine?(f?'Une de vos ':'Un de vos ')+s.T.pl:(f?'Une ':'Un ')+s.T.name.toLowerCase()+' '+(f?s.nat.adj:s.nat.adj.replace(/e$/,'')))+' ('+s.sq.name+') '+what,mine?'bad':'good');
+  const mine=s.side===0,f=s.T.f;what=what.replace('pris',f?'prise':'pris');toast((mine?(f?'Une de vos ':'Un de vos ')+s.T.pl:(f?'Une ':'Un ')+s.T.name.toLowerCase()+' '+(f?s.nat.adj:s.nat.adjM))+' ('+s.sq.name+') '+what,mine?'bad':'good');
 }
 function buildTags(){
   const box=$('tags');box.innerHTML='';
@@ -1043,26 +1428,29 @@ const mine=()=>[...selected].filter(q=>q.side===0&&!q.dead&&!q.routing);
 function renderSel(){
   const arr=[...selected].filter(q=>!q.dead),body=$('selBody');
   $('selBtns').hidden=!arr.length;
-  if(!arr.length){body.innerHTML='<p style="margin:0;color:var(--muted)">Aucune escadre. Cliquez sur un de vos navires '+(NAT[CFG.sides[0].nat].key==='car'?'violets':'rouges')+'.</p>';return}
+  if(!arr.length){body.innerHTML='<p style="margin:0;color:var(--muted)">Aucune escadre. Cliquez sur un de vos navires (pavillon '+NAT[CFG.sides[0].nat].adjM+').</p>';return}
   const all=arr.flatMap(q=>q.ships),live=all.filter(isAlive),act=live.filter(s=>s.state!=='ground');
   const avg=f=>live.length?live.reduce((a,s)=>a+f(s),0)/live.length:0;
-  const hull=avg(s=>clamp(s.hp/s.T.hp,0,1)),stam=avg(s=>s.stam),mar=live.reduce((a,s)=>a+s.mar,0),mor=arr.reduce((a,q)=>a+clamp(q.morale,0,1),0)/arr.length;
+  const hull=avg(s=>clamp(s.hp/s.T.hp,0,1)),rig=avg(s=>clamp(s.gr/s.T.gr,0,1)),ld=avg(s=>Math.max(s.ld[0],s.ld[1])<=0?1:0),fire=live.some(s=>s.fire>0),mar=live.reduce((a,s)=>a+s.mar,0),mor=arr.reduce((a,q)=>a+clamp(q.morale,0,1),0)/arr.length;
   const lost=n=>all.filter(n).length;
   const title=arr.length===1?arr[0].name:arr.length+' escadres';
-  const sub=arr.length===1?`${arr[0].ships.length} ${arr[0].T.pl}${arr[0].troops?' · '+arr[0].troops+' soldats par navire':''}${arr[0].routing?' · en déroute':''}`:[...new Set(arr.map(q=>q.T.pl))].join(', ');
+  const sub=arr.length===1?`${arr[0].ships.length} ${arr[0].ships.length>1?arr[0].T.pl:arr[0].T.name.toLowerCase()} · ${portsOf(arr[0].T).length} canons${arr[0].troops?' · '+arr[0].troops+' soldats par navire':''}${arr[0].routing?' · en déroute':''}`:[...new Set(arr.map(q=>q.T.pl))].join(', ');
   const m=(v,c)=>`<div class="meter"><i style="width:${v*100}%;background:${c||'var(--gold)'}"></i></div>`;
   body.innerHTML=`<h2>${title}</h2><div style="color:var(--muted);font-size:13px">${sub}</div>
     <div class="row"><span>Navires en état</span><span>${act.length} / ${all.length}${lost(s=>s.state==='sink'||s.state==='gone')?' · '+lost(s=>s.state==='sink'||s.state==='gone')+' coulés':''}${lost(s=>s.state==='capt')?' · '+lost(s=>s.state==='capt')+' pris':''}</span></div>
     <div class="row"><span>Coques</span><span>${Math.round(hull*100)} %</span></div>${m(hull,'#e6dcc3')}
-    ${arr.some(q=>q.T.oars)?`<div class="row"><span>Rameurs</span><span>${stam>.6?'frais':stam>.3?'fatigués':stam>.1?'épuisés':'à bout'}</span></div>${m(stam,stam>.3?'#8fbf7a':'#e0883c')}`:''}
-    <div class="row"><span>Soldats à bord</span><span>${Math.round(mar).toLocaleString('fr-FR')}</span></div>
+    <div class="row"><span>Gréement</span><span>${Math.round(rig*100)} %</span></div>${m(rig,rig>.5?'#8fbf7a':'#e0883c')}
+    <div class="row"><span>Bordées</span><span>${ld>.99?'chargées':ld>0?'en partie chargées':'on recharge'}${fire?' · <b style="color:#f1a097">le feu à bord</b>':''}</span></div>
+    <div class="row"><span>Équipage</span><span>${Math.round(mar).toLocaleString('fr-FR')}</span></div>
     <div class="row"><span>Moral</span><span>${Math.round(mor*100)} %</span></div>${m(mor,mor>.5?'#d6b878':mor>.25?'#e0883c':'#d24a3a')}`;
   const own=mine();
   const allMode=own.length&&own.every(q=>q.mode===own[0].mode)?own[0].mode:null,allForm=own.length&&own.every(q=>q.form===own[0].form)?own[0].form:null;
-  $('bRam').classList.toggle('on',allMode==='eperon');$('bBoard').classList.toggle('on',allMode==='abordage');
+  const same=f=>own.length&&own.every(q=>q[f]===own[0][f])?own[0][f]:null,allShot=same('shot'),allSail=same('sails');
+  $('bFeu').classList.toggle('on',allMode==='feu');$('bBoard').classList.toggle('on',allMode==='abordage');
+  for(const i of [0,1,2]){$('bSh'+i).classList.toggle('on',allShot===i);$('bSh'+i).disabled=!own.length}
+  $('bSail1').classList.toggle('on',allSail===1);$('bSail2').classList.toggle('on',allSail===2);$('bSail1').disabled=$('bSail2').disabled=!own.length;
   $('bLine').classList.toggle('on',allForm==='ligne');$('bCol').classList.toggle('on',allForm==='colonne');
-  $('bRam').disabled=!own.some(q=>q.T.ram);
-  for(const id of ['bRam','bBoard','bLine','bCol','bHalt','bFlee'])if(id!=='bRam')$(id).disabled=!own.length;
+  for(const id of ['bFeu','bBoard','bLine','bCol','bHalt','bFlee'])$(id).disabled=!own.length;
 }
 function hudTick(){
   $('clock').textContent=fmt(S.time);
@@ -1071,6 +1459,9 @@ function hudTick(){
   $('f0').textContent=n0.name+' '+a;$('f0').style.color=n0.light;$('f1').textContent=b+' '+n1.name;$('f1').style.color=n1.light;
   $('forces').style.setProperty('--c0',n0.css);$('forces').style.setProperty('--c1',n1.css);
   $('fBar').style.width=(a+b?a/(a+b)*100:50)+'%';
+  // flèche du vent : où il souffle, vu de la caméra
+  const wt=windTo(),wx=Math.cos(wt),wy=Math.sin(wt),sx=wx*Math.cos(cam.yaw)-wy*Math.sin(cam.yaw),su=-wx*Math.sin(cam.yaw)-wy*Math.cos(cam.yaw);
+  $('windA').style.transform=`rotate(${Math.atan2(sx,su)*180/Math.PI}deg)`;$('windT').textContent=windName();
   renderSel();
 }
 function updatePauseBtn(){$('bPause').textContent=!started?'Lancer':paused?'Reprendre':'Pause';$('bPause').classList.toggle('on',started&&paused)}
@@ -1079,7 +1470,7 @@ function togglePause(){if(!started){begin();return}paused=!paused;updatePauseBtn
 
 /* ---------------- ordres ---------------- */
 function pickShip(p,cx,cy){
-  if(p)for(const s of ships){if(!(isAlive(s)||s.state==='capt'))continue;const [lx,ly]=local(p.x,p.y,s);if(Math.abs(lx)<s.T.L/2+3&&Math.abs(ly)<s.T.B/2+(s.T.oarL||2)*.7)return s}
+  if(p)for(const s of ships){if(!(isAlive(s)||s.state==='capt'))continue;const [lx,ly]=local(p.x,p.y,s);if(Math.abs(lx)<s.T.L/2+3&&Math.abs(ly)<s.T.B/2+3)return s}
   let best=null,bd=20;
   for(const s of ships){if(!isAlive(s))continue;const q=toScreen(s.x,s.y,3);const d=Math.hypot(q.x-cx,q.y-cy);if(q.ok&&d<bd){bd=d;best=s}}
   return best;
@@ -1093,27 +1484,27 @@ function orderMove(p,run){
   arr.forEach((q,i)=>{const t=clampMap(p.x+(arr.length>1?cs[i].x-cx:0),p.y+(arr.length>1?cs[i].y-cy:0));q.order={type:'move',x:t.x,y:t.y,face:far?face:q.anc.h,run:!!run}});
   markOrder(p);
 }
-function orderAttack(tq,run){for(const q of mine()){if(!q.T.ram&&q.mode!=='abordage')continue;resetAnchor(q);q.order={type:'attack',target:tq,run:!!run}}}
-function halt(){for(const q of mine()){resetAnchor(q);q.order={type:'move',x:q.anc.x,y:q.anc.y,face:q.anc.h}}}
+function orderAttack(tq,run){for(const q of mine()){resetAnchor(q);q.order={type:'attack',target:tq,run:!!run}}}
+function halt(){for(const q of mine()){resetAnchor(q);q.order={type:'move',x:q.anc.x,y:q.anc.y,face:null}}}
 function retreat(){for(const q of mine()){rout(q);q.forceFlee=true;q.morale=Math.min(q.morale,.45)}renderSel()}
-function setMode(m){for(const q of mine())if(q.T.ram)q.mode=m;renderSel()}
-function setForm(f){for(const q of mine()){q.form=f;setSlots(q)}renderSel()}
+function setMode(m){for(const q of mine()){if(q.mode===m)continue;q.mode=m;if(m==='feu')resetAnchor(q)}renderSel()}
+function setShot(k){for(const q of mine())q.shot=k;renderSel()}
+function setSails(k){for(const q of mine())q.sails=k;renderSel()}
+function setForm(f){for(const q of mine()){if(q.form===f)continue;q.form=f;resetAnchor(q)}renderSel()}
 function markOrder(p){splash(p.x,p.y,0)}
-function planLine(arr,p0,p1){
+function planLine(arr,p0,p1){ // la ligne de bataille : une file le long du trait, la tête au bout (p1)
   const dx=p1.x-p0.x,dy=p1.y-p0.y,L=Math.hypot(dx,dy);if(L<40)return null;
-  const ux=dx/L,uy=dy/L;
-  let fx=-uy,fy=ux;const cfx=-Math.sin(cam.yaw),cfy=-Math.cos(cam.yaw);if(fx*cfx+fy*cfy<0){fx=-fx;fy=-fy}
-  const face=Math.atan2(fy,fx);
-  const sorted=[...arr].sort((a,b)=>(a.anc.x*ux+a.anc.y*uy)-(b.anc.x*ux+b.anc.y*uy));
-  const wid=q=>(q.ships.filter(s=>s.state==='ok').length-1)*spacing(q.T)+q.T.B+20;
-  const sum=sorted.reduce((a,q)=>a+wid(q),0),gap=sorted.length>1?Math.max(25,(L-sum)/(sorted.length-1)):0;
-  let off=sorted.length>1?0:(L-sum)/2;const out=[];
-  for(const q of sorted){const w=wid(q);const c=clampMap(p0.x+ux*(off+w/2),p0.y+uy*(off+w/2));out.push({q,x:c.x,y:c.y,face});off+=w+gap}
+  const ux=dx/L,uy=dy/L,face=Math.atan2(uy,ux);
+  const sorted=[...arr].sort((a,b)=>(b.anc.x*ux+b.anc.y*uy)-(a.anc.x*ux+a.anc.y*uy));
+  const len=q=>Math.max(0,q.ships.filter(s=>s.state==='ok').length-1)*spacingF(q.T);
+  const sum=sorted.reduce((a,q)=>a+len(q),0),gap=sorted.length>1?Math.max(spacingF(sorted[0].T),(L-sum)/(sorted.length-1)):0;
+  let off=0;const out=[];
+  for(const q of sorted){const c=clampMap(p1.x-ux*off,p1.y-uy*off);out.push({q,x:c.x,y:c.y,face});off+=len(q)+gap}
   return out;
 }
-function previewPlan(plan){ghosts=[];if(!plan)return;for(const o of plan){const q=o.q,n=q.ships.filter(s=>s.state==='ok').length,sp=spacing(q.T);
-  for(let i=0;i<n;i++){const r=(i-(n-1)/2)*sp;ghosts.push({x:o.x-Math.sin(o.face)*r,y:o.y+Math.cos(o.face)*r,h:o.face,L:q.T.L,B:q.T.B/2+(q.T.oarL?q.T.oarL*.75:2)})}}}
-function applyPlan(plan,run){for(const o of plan){const q=o.q;resetAnchor(q);q.form='ligne';setSlots(q);q.order={type:'move',x:o.x,y:o.y,face:o.face,run:!!run}}ghosts=[];renderSel()}
+function previewPlan(plan){ghosts=[];if(!plan)return;for(const o of plan){const q=o.q,n=q.ships.filter(s=>s.state==='ok').length,sp=spacingF(q.T);
+  for(let i=0;i<n;i++)ghosts.push({x:o.x-Math.cos(o.face)*i*sp,y:o.y-Math.sin(o.face)*i*sp,h:o.face,L:q.T.L,B:q.T.B/2+3})}}
+function applyPlan(plan,run){for(const o of plan){const q=o.q;if(q.form!=='colonne'){q.form='colonne'};resetAnchor(q);q.order={type:'move',x:o.x,y:o.y,face:o.face,run:!!run}}ghosts=[];renderSel()}
 function selectSet(list,add){if(!add)selected.clear();for(const q of list)if(q.side===0&&!q.dead)selected.add(q);renderSel()}
 function centerOn(list){const l=list.flatMap(q=>sqLive(q));if(!l.length)return;const c=centroid(l);cam.tx=c.x;cam.ty=c.y}
 const lastClick={t:0,btn:-1,x:0,y:0};
@@ -1184,7 +1575,9 @@ window.addEventListener('keydown',e=>{
   if(k==='backspace'){e.preventDefault();halt();return}
   if(k==='v'){toggleTac();return}
   if(k==='f'||k==='home'){centerOn(mine());return}
-  if(k==='b'){const own=mine().filter(q=>q.T.ram);if(own.length)setMode(own[0].mode==='eperon'?'abordage':'eperon');return}
+  if(k==='b'){const own=mine();if(own.length)setMode(own[0].mode==='feu'?'abordage':'feu');return}
+  if(k==='t'){const own=mine();if(own.length)setShot((own[0].shot+1)%3);return}
+  if(k==='g'){const own=mine();if(own.length)setSails(own[0].sails===2?1:2);return}
   if(k==='l'){const own=mine();if(own.length)setForm(own[0].form==='ligne'?'colonne':'ligne');return}
   if(k==='x'){retreat();return}
   if((e.ctrlKey||e.metaKey)&&k==='a'){e.preventDefault();selectSet(squads,false);return}
@@ -1204,7 +1597,7 @@ function keyPan(dt){
 $('bPause').onclick=togglePause;$('bGo').onclick=begin;$('bPrep').onclick=()=>{$('start').hidden=true};
 $('bReset').onclick=()=>setup();$('bAgain').onclick=()=>setup();$('bWatch').onclick=()=>{$('end').hidden=true};
 $('bAll').onclick=()=>selectSet(squads,false);$('bHalt').onclick=halt;$('bFlee').onclick=retreat;
-$('bRam').onclick=()=>setMode('eperon');$('bBoard').onclick=()=>setMode('abordage');$('bLine').onclick=()=>setForm('ligne');$('bCol').onclick=()=>setForm('colonne');
+$('bFeu').onclick=()=>setMode('feu');for(const i of [0,1,2])$('bSh'+i).onclick=()=>setShot(i);$('bSail1').onclick=()=>setSails(1);$('bSail2').onclick=()=>setSails(2);$('bBoard').onclick=()=>setMode('abordage');$('bLine').onclick=()=>setForm('ligne');$('bCol').onclick=()=>setForm('colonne');
 $('cZin').onclick=()=>{cam.dist*=.78};$('cZout').onclick=()=>{cam.dist*=1.28};$('cTac').onclick=toggleTac;$('cRl').onclick=()=>{cam.yaw+=.4};$('cRr').onclick=()=>{cam.yaw-=.4};
 $('bHelp').onclick=()=>{$('help').hidden=!$('help').hidden};
 document.querySelectorAll('.spd').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('.spd').forEach(x=>x.classList.toggle('on',x===b))});
@@ -1230,11 +1623,11 @@ function results(){
 function showEnd(){
   const r=S.result=results(),w=S.winner,n=[0,1].map(i=>NAT[CFG.sides[i].nat]);
   $('endT').textContent=w===0?'Victoire navale':w===1?'Défaite navale':'Les flottes se séparent';
-  const tot=o=>o.quin+o.tri+o.trans;
+  const tot=o=>Object.values(o||{}).reduce((a,v)=>a+v,0);
   $('endP').textContent=w===0?`La flotte ${n[1].adj} est rompue. Les navires pris rejoignent votre flotte.`:w===1?`Votre flotte est rompue. Les navires qui ont pu fuir rallient le port le plus proche.`:'Aucun camp ne l\'emporte.';
   const row=(lab,f)=>`<span>${lab}</span><span>${f(r.sides[0])}</span><span>${f(r.sides[1])}</span>`;
   $('endS').innerHTML=`<span class="h"></span><span class="h">${n[0].name}</span><span class="h">${n[1].name}</span>`+
-    row('Navires engagés',s=>tot(s.start))+row('Coulés',s=>tot(s.sunk))+row('Pris par l\'ennemi',s=>tot(s.capt))+row('Échoués',s=>tot(s.ground))+row('Navires capturés',s=>tot(s.prize))+row('Soldats perdus',s=>s.marLost.toLocaleString('fr-FR'));
+    row('Navires engagés',s=>tot(s.start))+row('Coulés',s=>tot(s.sunk))+row('Pris par l\'ennemi',s=>tot(s.capt))+row('Échoués',s=>tot(s.ground))+row('Navires capturés',s=>tot(s.prize))+row('Hommes perdus',s=>s.marLost.toLocaleString('fr-FR'));
   $('bBack').hidden=!FROM_CAMP;$('end').hidden=false;
   if(window.parent!==window)try{window.parent.postMessage({bellum:'retour-naval',res:r},'*')}catch(e){}
 }
@@ -1253,15 +1646,16 @@ function frame(now){
 }
 function intro(){
   const a=CFG.sides[0],b=CFG.sides[1],na=NAT[a.nat],nb=NAT[b.nat];
-  const desc=sd=>{const c={};for(const q of sd.sq)c[q.t]=(c[q.t]||0)+q.k;return Object.entries(c).map(([t,k])=>k+' '+TYP[t].pl).join(', ')};
+  const desc=sd=>{const c={};for(const q of sd.sq){const T=typOf(q.t,sd.nat);c[T.key]=(c[T.key]||0)+q.k}return Object.entries(c).map(([t,k])=>k+' '+(k>1?TYP[t].pl:TYP[t].name.toLowerCase())).join(', ')};
   $('place').textContent=CFG.place+(CFG.year?' · '+CFG.year:'');$('startT').textContent=CFG.place;
-  $('startP').innerHTML=`Vous commandez ${na.name} (${desc(a)}) contre ${nb.name} (${desc(b)}).<br><br>`+
-    (na.key==='car'?'Vos rameurs sont meilleurs : éperonnez de flanc à pleine cadence et rasez les flancs pour briser les rames. Les Romains embarquent bien plus de soldats : évitez de vous laisser accrocher. Protégez le convoi.':
-     'Vos navires portent beaucoup de soldats : accrochez les galères puniques et prenez-les à l\'abordage. Leurs rameurs sont meilleurs, ne leur offrez pas vos flancs.');
+  const lw=(()=>{const c=k=>{const l=ships.filter(s=>s.side===k);return l.length?centroid(l):{x:W/2,y:H/2}},A=c(0),B=c(1);return Math.cos(angDiff(Math.atan2(B.y-A.y,B.x-A.x),WIND.from))})();
+  $('startP').innerHTML=`Vous commandez ${na.name} (${desc(a)}) contre ${nb.name} (${desc(b)}). ${windName()}.<br><br>`+
+    (lw>.35?'Vous avez l\'avantage du vent : vous choisissez quand engager, et votre fumée aveugle l\'ennemi. ':lw<-.35?'L\'ennemi a l\'avantage du vent : sa fumée vous rabat dessus, mais vous pourrez rompre plus aisément. ':'Le vent prend les deux flottes par le travers. ')+
+    'Formez la ligne de file et présentez vos bordées ; si vous passez devant ou derrière sa ligne, vous la prenez en enfilade. '+
+    (nb.mode==='abordage'?`Les navires ${nb.adjM.endsWith('s')?nb.adjM:nb.adjM+'s'} portent beaucoup de soldats : ne les laissez pas vous accrocher, ou passez à la mitraille avant qu'ils n'arrivent.`:'Son artillerie vaut la vôtre : visez juste, gardez la ligne.');
 }
-window.__naval={step:(n=1)=>{for(let i=0;i<n;i++)step()},get S(){return S},get ships(){return ships},get squads(){return squads},cam,begin,orderMove:(i,x,y)=>{selected.clear();selected.add(squads[i]);orderMove({x,y})},orderAttack:(i,j)=>{selected.clear();selected.add(squads[i]);orderAttack(squads[j])},render:()=>{updCamera();render(.016);updateTags();hudTick();drawMini()},results};
+window.__naval={step:(n=1)=>{for(let i=0;i<n;i++)step()},get S(){return S},get ships(){return ships},get squads(){return squads},cam,begin,orderMove:(i,x,y)=>{selected.clear();selected.add(squads[i]);orderMove({x,y})},orderAttack:(i,j)=>{selected.clear();selected.add(squads[i]);orderAttack(squads[j])},render:()=>{updCamera();render(.016);updateTags();hudTick();drawMini()},results,WIND,setup,aiBoth:(on)=>{AI_SIDES=on?[0,1]:[1]},TYP,NAT};
 resize();setup();intro();updCamera();requestAnimationFrame(frame);
-loadModels();
 </script>
 </body>
 </html>

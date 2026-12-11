@@ -428,7 +428,7 @@ function partsOf(u){
 }
 // couleurs d'un soldat, pièce par pièce (posées une fois)
 function colorFigure(u,sl,set){
-  const L=LOOK[u.type],g=gearOf(u),k=u.T.kind,tunic=TUNIC[u.type],metal=g.helm==='fer'?IRON:BRZ;
+  const L=LOOK[u.type]||{skin:0xc69a74},g=gearOf(u),k=u.T.kind,tunic=TUNIC[u.type]||0x6a5a48,metal=g.helm==='fer'?IRON:BRZ;
   const ST={pourpre:[0x6b3f9f,0xe0b84f],rouge:[0x9b2a22,0xecd08a],noir:[0x2e2620,0xe0b84f],blanc:[0xece4d0,0x5a2f6e],ocre:[0xc08a3e,0x2e1d10],bleu:[0x2f4f7a,0xecd08a],vert:[0x3f6b4a,0xecd08a]}[g.teinte],shc=ST?ST[0]:tunic;
   set('torso',TC.setHex(tunic).multiplyScalar(sl.cv));
   TC.setHex(L.skin).multiplyScalar(.9+sl.cv*.1);set('legL',TC);set('legR',TC);set('arms',TC);set('armR',TC);set('head',TC);

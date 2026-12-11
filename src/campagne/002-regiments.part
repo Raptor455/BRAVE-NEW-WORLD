@@ -11,11 +11,28 @@ const UT={
   legion:{n:'Légionnaires',men:640,cost:60,k:'inf'},
   velites:{n:'Vélites',men:300,cost:30,k:'skirm'},
   rcav:{n:'Cavalerie romaine',men:300,cost:65,k:'cav'},
-  acav:{n:'Cavalerie alliée',men:300,cost:55,k:'cav'}
+  acav:{n:'Cavalerie alliée',men:300,cost:55,k:'cav'},
+  /* ---- BRAVE NEW WORLD : Pike & Shot (1607-1713), mêmes clés que T dans bataille.html (src/bataille/002, contrat PIKE-SHOT.md).
+     Aucun peuple antique ne les recrute : les armées types par puissance sont dans PS_ARMEE (bloc 092-pike-shot-campagne).
+     Nouveau kind 'art' (artillerie) : KSPEED, TRAIN ci-dessous ; replis pour les autres tables par kind dans le bloc 092. ---- */
+  piquiers:{n:'Piquiers',men:600,cost:45,k:'inf'},
+  mousquet:{n:'Mousquetaires',men:600,cost:55,k:'inf'},
+  arquebuse:{n:'Arquebusiers',men:600,cost:45,k:'inf'},
+  tercio:{n:'Tercio',men:750,cost:85,k:'inf'},
+  enfants:{n:'Enfants perdus',men:300,cost:35,k:'skirm'},
+  cuirass:{n:'Cuirassiers',men:250,cost:75,k:'cav'},
+  reitres:{n:'Reîtres',men:250,cost:65,k:'cav'},
+  chevleg:{n:'Chevau-légers',men:300,cost:60,k:'cav'},
+  dragons:{n:'Dragons',men:300,cost:55,k:'lcav'},
+  canleg:{n:'Canons légers',men:12,cost:90,k:'art'},
+  canlourd:{n:'Canons lourds',men:16,cost:140,k:'art'},
+  guerriers:{n:'Guerriers amérindiens',men:300,cost:35,k:'skirm'},
+  tireurs:{n:'Tireurs amérindiens',men:300,cost:45,k:'skirm'}
 };
-const SHORT={lib:'Libyens',iber:'Ibères',gaul:'Gaulois',sling:'Frondeurs',hcav:'Cavaliers',ncav:'Numides',eleph:'Éléphants',legion:'Légionnaires',velites:'Vélites',rcav:'Equites',acav:'Alae'};
-const KSPEED={inf:20,skirm:22,cav:32,lcav:38,eleph:15}; // km par jour sur une piste de plaine
-const TRAIN={inf:20,skirm:15,cav:25,lcav:20,eleph:40};
+const SHORT={lib:'Libyens',iber:'Ibères',gaul:'Gaulois',sling:'Frondeurs',hcav:'Cavaliers',ncav:'Numides',eleph:'Éléphants',legion:'Légionnaires',velites:'Vélites',rcav:'Equites',acav:'Alae',
+  piquiers:'Piquiers',mousquet:'Mousquetaires',arquebuse:'Arquebusiers',tercio:'Tercio',enfants:'Enfants perdus',cuirass:'Cuirassiers',reitres:'Reîtres',chevleg:'Chevau-légers',dragons:'Dragons',canleg:'Canons légers',canlourd:'Canons lourds',guerriers:'Guerriers',tireurs:'Tireurs'};
+const KSPEED={inf:20,skirm:22,cav:32,lcav:38,eleph:15,art:12}; // km par jour sur une piste de plaine (art : trains d'artillerie, attelages lents)
+const TRAIN={inf:20,skirm:15,cav:25,lcav:20,eleph:40,art:45}; // jours de levée (art : fonte des pièces, attelages, canonniers)
 // Quatre classes de routes, plus les cols et la marche hors route. m = vitesse relative ; mud = boue par saison ; snow = marge au-dessus de la limite des neiges avant fermeture ; food = vivres mangés
 const ROAD={
   via:{n:'voie romaine',m:1.35,mud:{Automne:1,Hiver:.95},snow:500,food:.7,txt:"pavée : la plus rapide, praticable par tous les temps ; relais et marchés : on y mange 30 % de vivres en moins"},

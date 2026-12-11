@@ -185,7 +185,7 @@ window.__son=SON;
     // pas des fantassins
     if(inf){const w=where(ix/inf,iy/inf);eT+=dt*k*1.8;if(eT>=1){eT=0;SW.thud(t,Math.min(.3,.08+inf*.012)*w.v,w.p,120)}}
     // volées : un sifflement par groupe de traits
-    const nk={};for(const p of projs){if(seenP.has(p))continue;seenP.add(p);const kk=p.k||'fleche';(nk[kk]=nk[kk]||[]).push(p)}
+    const nk={};for(const p of projs){if(seenP.has(p))continue;seenP.add(p);const kk=p.k||'fleche';if(p.ball||p.can||kk==='balle'||kk==='boulet'||kk==='mitraille')continue; /* armes à feu : sons du bloc 032 */(nk[kk]=nk[kk]||[]).push(p)}
     for(const kk in nk){const L=nk[kk],p=L[0],w=where(p.x0,p.y0);if(!rl('vol'+kk,.12))continue;SW.whoosh(t,Math.min(.35,.12+L.length*.04)*w.v,w.p,kk);
       if(kk==='pierre')SW.thud(t,.1*w.v,w.p,900)}
   }
