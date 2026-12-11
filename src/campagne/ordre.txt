@@ -13,6 +13,7 @@
 010-relief-reel-altitudes-mesurees-cases-de.part
 011-geographie-calculee.part
 012-villages-bourgs-et-domaines.part
+012b-villages-nombreux.part
 013-eau-cotes-precises-fleuves-et-ponts.part
 014-routes-sur-le-relief-chemins-passages.part
 015-etat.part
@@ -20,6 +21,7 @@
 017-itineraires.part
 018-vision.part
 019-flottes.part
+019b-navigation-hauturiere.part
 020-simulation.part
 021-diplomatie.part
 022-ia-romaine.part

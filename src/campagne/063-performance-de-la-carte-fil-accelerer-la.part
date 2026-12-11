@@ -37,7 +37,7 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
-  PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H});
+  PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
 paintRelief=function(w,h){
@@ -49,7 +49,7 @@ paintRelief=function(w,h){
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;
-  if(MONDE){PERF.fail=true;return} // carte du monde : relief tiré des tuiles chargées, calculé ici (à faire : envoyer les tuiles aux workers)
+  if(MONDE){perfStartWorkersMonde();return} // carte du monde : les workers reçoivent la couche d'ensemble puis chaque tuile de détail chargée
   try{
     const fns=[hash,vnoise,demS,demC,relH,perfReliefPx].map(f=>f.toString()).join('\n');
     const src=`'use strict';${fns}
@@ -65,14 +65,54 @@ onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MK=d.MK;postMess
       wk.onmessage=e=>{const d=e.data;if(d.ready){W.ready=true;PERF.ok=true;perfPump();return}
         const job=W.busy;W.busy=null;PERF.pend.delete(d.key);
         if(d.err){console.warn('relief worker',d.err);perfKill();return}
-        if(job)perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
+        if(job&&perfFrais(job))perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
       wk.onerror=e=>{console.warn('relief worker indisponible',e.message||e);perfKill()};
       wk.postMessage(init);PERF.W.push(W)}
   }catch(e){console.warn('relief : pas de worker',e);perfKill()}}
+// ---- carte du monde : mêmes workers, avec les données du monde ----
+// Chaque worker garde sa copie de la couche d'ensemble (altitudes, dénivelés, part de terre, classes des tuiles)
+// et reçoit les tuiles de détail à leur arrivée (mdFetch) ; il les oublie quand le jeu les oublie.
+// PERF.ep change quand une tuile arrive : un relief calculé avant est jeté, comme le cache.
+PERF.ep=0;PERF.dr=[];
+// une tuile de détail est arrivée sur (x0,y0)-(x1,y1) : seuls les reliefs qui la touchent sont à refaire
+function perfDirty(x0,y0,x1,y1){PERF.ep++;PERF.dr.push([PERF.ep,x0,y0,x1,y1]);if(PERF.dr.length>300)PERF.dr.splice(0,100);
+  for(const [k,E] of PERF.cache)if(!E.b||E.b[0]<x1&&E.b[2]>x0&&E.b[1]<y1&&E.b[3]>y0)PERF.cache.delete(k)}
+// un relief calculé par un worker est-il encore bon (aucune tuile arrivée depuis sur sa zone) ?
+function perfFrais(job){if(job.ep===PERF.ep)return true;const P=job.P,x0=P.wx0,y0=P.wy0,x1=x0+P.W*P.pk,y1=y0+P.H*P.pk;
+  if(PERF.dr.length&&PERF.dr[0][0]>job.ep+1)return false;for(const [e,a,b,c,d] of PERF.dr)if(e>job.ep&&a<x1&&c>x0&&b<y1&&d>y0)return false;return true}
+function perfStartWorkersMonde(){
+  try{
+    const fns=[hash,vnoise,demS,demC,relH,perfReliefPx,mdG,mdGC,mdGc,mdH15,mdRug15,mdH,mdRugAt,mdHC,mdLand].map(f=>f.toString()).join('\n');
+    const src=`'use strict';const MONDE=true,MD_N=${MD_N},MD_M=${MD_M},MD_R=${MD_R};${fns}
+const ss=${ss.toString()};const ROT=${JSON.stringify(ROT)};
+const mdTile=(ti,tj)=>ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.T[tj*MD.tw+ti]:undefined;
+const demH=(x,y,k=0)=>k?demS(DEM.lv[k],DEM.lv[k].a,x,y):mdH(x,y);const demRug=mdRugAt;const landFast=mdLand;
+let DEM=null,LANDD=null,MD=null;
+onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MD=d.MD;MD.T=[];postMessage({ready:1});return}
+  if(d.tuile!=null){MD.T[d.tuile]=d.T;return}if(d.oubli!=null){MD.T[d.oubli]=undefined;return}
+  let D=null;try{D=perfReliefPx(d.P)}catch(err){postMessage({key:d.key,err:String(err)});return}
+  postMessage({key:d.key,D},D?[D.buffer]:[])}`;
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+    // deux workers au plus : chacun garde ~45 Mo de couche d'ensemble
+    const n=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||4)-1)),LD=perfLandD(),g=DEM.lv[1];
+    const init={init:1,DEM:{lv:[{a:null,w:DEM.lv[0].w,h:DEM.lv[0].h,r:DEM.lv[0].r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:DEM.lv[3].a,w:DEM.lv[3].w,h:DEM.lv[3].h,r:DEM.lv[3].r}],w:DEM.w,h:DEM.h,r:DEM.r},
+      LANDD:{d:LD.d,w:LD.w,h:LD.h,R:LD.R},MD:{g:MD.g,ts:MD.ts,tw:MD.tw,th:MD.th,gw:MD.gw,gh:MD.gh,cls:MD.cls,H:MD.H,RUG:MD.RUG,LF:MD.LF,TB:MD.TB}};
+    for(let k=0;k<n;k++){const wk=new Worker(url),W={wk,busy:null,ready:false};
+      wk.onmessage=e=>{const d=e.data;if(d.ready){W.ready=true;PERF.ok=true;perfPump();return}
+        const job=W.busy;W.busy=null;PERF.pend.delete(d.key);
+        if(d.err){console.warn('relief worker',d.err);perfKill();return}
+        if(job&&perfFrais(job))perfStore(d.key,job.P,d.D||null);PERF.stats.wk++;perfPump()};
+      wk.onerror=e=>{console.warn('relief worker indisponible',e.message||e);perfKill()};
+      wk.postMessage(init);PERF.W.push(W)}
+    // tuiles déjà là
+    MD.T.forEach((T,k)=>{if(T)perfTuileW(k,T)});
+  }catch(e){console.warn('relief : pas de worker',e);perfKill()}}
+function perfTuileW(k,T){for(const W of PERF.W)W.wk.postMessage({tuile:k,T:{h:T.h,t:T.t,m:T.m,rug:T.rug}})}
+function perfOubliW(k){for(const W of PERF.W)W.wk.postMessage({oubli:k})}
 function perfKill(){PERF.fail=true;PERF.ok=false;for(const W of PERF.W)try{W.wk.terminate()}catch(e){}PERF.W=[];PERF.pend.clear();PERF.queue=[]}
 function perfPump(){if(!PERF.ok)return;for(const W of PERF.W){if(!W.ready||W.busy)continue;let job=null;
   while(PERF.queue.length){const q=PERF.queue.shift();if(!PERF.cache.has(q.P.key)&&!PERF.pend.has(q.P.key)){job=q;break}}
-  if(!job)break;W.busy=job;PERF.pend.set(job.P.key,1);W.wk.postMessage({key:job.P.key,P:job.P})}}
+  if(!job)break;job.ep=PERF.ep;W.busy=job;PERF.pend.set(job.P.key,1);W.wk.postMessage({key:job.P.key,P:job.P})}}
 const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
 function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}

@@ -29,7 +29,7 @@ function buildSeaGrid(){
   // passages permis entre cases voisines : la ligne entre les centres reste en mer
   const mv=new Uint8Array(w*h),DD=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!sea[k])continue;const x=(i+.5)*c,y=(j+.5)*c;let m=0;
-    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;const NS=MONDE?4:12;for(let s=1;s<NS;s++){if(landC(x+DD[d][0]*c*s/NS,y+DD[d][1]*c*s/NS)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
+    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;const NS=MONDE?4:12;if(MONDE&&!mdCls(x,y)&&!mdCls(x+DD[d][0]*c,y+DD[d][1]*c)){m|=1<<d;continue}for(let s=1;s<NS;s++){if(landC(x+DD[d][0]*c*s/NS,y+DD[d][1]*c*s/NS)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
   Object.assign(SG,{w,h,sea,coast,mv});
   // mouillage de chaque port : de l'eau tout près de la ville, reliée en ligne droite à la grille
   for(const n of N)if(n.port){n.anch=null;const W=nearestWater(n.x,n.y,8,.5);if(W&&seaCell(W[0],W[1])>=0)n.anch=W;

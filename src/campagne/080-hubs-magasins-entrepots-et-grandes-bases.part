@@ -30,7 +30,7 @@ const hubDebit=n=>Math.max(1,Math.round((n.size===0?8:HUB_D[hubLvl(n)])*hubRoadK
 let HUB_HV=null;
 function hubHinter(n){
   if(!HUB_HV||HUB_HV.n!==VIL.length){HUB_HV={n:VIL.length,w:{}};const W={ferme:.1,village:.25,bourg:.6};for(const v of VIL)HUB_HV.w[v.t]=(HUB_HV.w[v.t]||0)+(W[v.k]||.2)}
-  let w=HUB_HV.w[n.i]||0;if(S.vil){const W={ferme:.1,village:.25,bourg:.6};for(const id in S.vil){const st=S.vil[id],v=VIL[id];if(v&&v.t===n.i&&st.r&&S.day<st.r)w-=(W[v.k]||.2)}}
+  let w=HUB_HV.w[n.i]||0;if(S.vil)w-=vilRuins().w[n.i]||0; // villages pillés : index par ville (bloc 012b)
   return Math.max(0,w)}
 function hubProd(n){const base=depProd(n),sf=base/(2+n.size*2);return base*[1,1,1.5,3][hubLvl(n)]+hubHinter(n)*sf}
 // ---- chaîne : quels hubs sont reliés à une grande base, et par où ----
