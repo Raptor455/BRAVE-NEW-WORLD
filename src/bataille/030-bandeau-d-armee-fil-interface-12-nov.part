@@ -9,7 +9,7 @@
 try{(function(){
 const bar=document.getElementById('uiCards');if(!bar)return;
 const COL=['#e8c77e','#7fc4d8','#e59a86','#9fd18c','#c9a6ef','#d8b25e','#8fa8e8','#d88ac0','#a8c070','#e0a0a0'];
-const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants'};
+const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants',art:'Artillerie'};
 const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
 const escB=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const PARW=()=>{try{return window.parent&&window.parent!==window?window.parent:null}catch(e){return null}};
@@ -63,7 +63,7 @@ function mkGroups(heads){
       L.push({k:'c'+o.k,o,up:o.chef?'Général en chef':o.corps==='corps du chef'?(nog||/^Garnison/.test(o.n)?'Garnison':'Autre armée'):o.corps+(o.armee&&o.armee!==chief?' · '+o.armee:''),
         name:nog?(o.armee||'Sans général'):o.n,stars:o.st||0,glyph:o.chef?'★':'✦',tip:`${o.corps}${o.armee?' ('+o.armee+')':''}${o.tr&&o.tr.length?' · '+o.tr.join(', '):''}`,has:u=>u.cp===o.k})});
     if(heads.some(u=>!L.some(g=>g.has(u))))L.push({k:'c?',up:'Hors corps',name:'Sans général',stars:0,glyph:'·',tip:'Régiments sans chef de corps',has:u=>!L.slice(0,-1).some(g=>g.has(u))})}
-  else for(const k of ['cav','inf','skirm','eleph'])if(heads.some(u=>KG[u.T.kind]===k))L.push({k:'k'+k,up:'Arme',name:KGN[k],stars:0,glyph:{cav:'◣',inf:'✕',skirm:'∴',eleph:'◗'}[k],tip:KGN[k],has:u=>KG[u.T.kind]===k});
+  else for(const k of ['cav','inf','skirm','eleph','art'])if(heads.some(u=>KG[u.T.kind]===k))L.push({k:'k'+k,up:'Arme',name:KGN[k],stars:0,glyph:{cav:'◣',inf:'✕',skirm:'∴',eleph:'◗',art:'●'}[k],tip:KGN[k],has:u=>KG[u.T.kind]===k});
   L.forEach((g,i)=>g.col=COL[i%COL.length]);return L}
 function portrait(g){if(g.porOk||!g.po)return;let src=null,emb=null;const P=PARW();
   try{if(g.o&&P&&P.__apercu)src=P.__apercu.por(g.o.k)}catch(e){}
