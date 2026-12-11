@@ -101,6 +101,9 @@
 113-lieux-1607-branchement.part
 092-pike-shot-campagne.part
 102-scenario-1607-cour.part
+130-commerce-marchandises.part
+131-commerce-moteur.part
+132-commerce-fenetre.part
 140-nations-amerindiennes-fiches.part
 141-nations-amerindiennes-clauses.part
 142-nations-amerindiennes-reputation.part
