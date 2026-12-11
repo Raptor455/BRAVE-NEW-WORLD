@@ -1,6 +1,6 @@
 /* ================= ÉTAT ================= */
 let S=null;
-const SAVE='bellum.campagne.v2';
+const SAVE=MONDE?'bnw.monde.v1':'bellum.campagne.v2';
 const GEN={car:['Hannibal','Hasdrubal','Magon','Giscon','Hannon','Bomilcar','Himilcon','Maharbal','Carthalon','Hamilcar','Adherbal','Bostar','Mutines','Hasdrubal le Chauve'],
   rom:['P. Cornelius Scipio','Ti. Sempronius Longus','C. Flaminius','Cn. Cornelius Scipio','Q. Fabius Maximus','M. Claudius Marcellus','L. Aemilius Paullus','C. Terentius Varro','M. Minucius Rufus','Ti. Sempronius Gracchus','Q. Fulvius Flaccus','M. Livius Salinator','C. Claudius Nero','T. Manlius Torquatus']};
 function newGame(){

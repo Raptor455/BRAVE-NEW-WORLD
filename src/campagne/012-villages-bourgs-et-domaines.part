@@ -31,7 +31,8 @@ function buildVillages(){
     if(tooNear(x,y,k==='ferme'?3:4.5))return;if(demH(x,y)>1650)return;
     const cul=cityStyle(t),v={id:VIL.length,x,y,k,t:t.i,cul,seed,n:vName(cul,k,seed)};VIL.push(v);const key=vBucket(x,y);if(!VB.has(key))VB.set(key,[]);VB.get(key).push(v)};
   // le long des routes : un village toutes les 12 à 24 km, un peu à l'écart de la chaussée ; bourgs aux étapes
-  for(const e of EDGES){if(e.type==='mer'||e.type==='detroit')continue;const P=e.cv||[[N[e.a].x,N[e.a].y],[N[e.b].x,N[e.b].y]];
+  for(const e of EDGES){if(e.type==='mer'||e.type==='detroit')continue;if(MONDE&&N[e.a].lon<-25)continue; // Amériques de 1608 : pas de villages en chapelet le long des pistes
+    const P=e.cv||[[N[e.a].x,N[e.a].y],[N[e.b].x,N[e.b].y]];
     let d0=0,next=6+hash(e.a*13,e.b*7)*10,c=0;
     for(let k=1;k<P.length;k++){const [ax,ay]=P[k-1],[bx,by]=P[k],L=Math.hypot(bx-ax,by-ay);if(L<1e-6)continue;let sp=0;
       while(d0+(L-sp)>=next){sp+=next-d0;d0=0;c++;const h=hash(e.a*31+c,e.b*17-c),x=ax+(bx-ax)*sp/L,y=ay+(by-ay)*sp/L,nx=-(by-ay)/L,ny=(bx-ax)/L,off=(h>.5?1:-1)*(.35+hash(c,e.a)*.6);
@@ -40,7 +41,7 @@ function buildVillages(){
   // campagnes : selon le terrain, plus serré dans les plaines
   const C=15,PT={plaine:.36,foret:.16,marais:.07,montagne:.15,desert:.03};
   for(let i=0;i<Math.ceil(MW/C);i++)for(let j=0;j<Math.ceil(MH/C);j++){const h=hash(i*31+7,j*17+3),x=(i+.15+.7*hash(j,i+3))*C,y=(j+.15+.7*hash(i+5,j))*C;if(!landFast(x,y))continue;
-    const ter=terrFast(x,y),t=townAt(x,y),dt=t?Math.hypot(t.x-x,t.y-y):999;if(dt>90)continue;let p=PT[ter]||.3;if(ter==='desert'&&dt<30)p=.2;if(h>p)continue;
+    const ter=terrFast(x,y),t=townAt(x,y),dt=t?Math.hypot(t.x-x,t.y-y):999;if(dt>90)continue;let p=PT[ter]||.3;if(ter==='desert'&&dt<30)p=.2;if(MONDE&&t.lon<-25)p*=FAC[t.o0]&&FAC[t.o0].a?.3:.15;if(h>p)continue;
     const h2=hash(i*3+1,j*5+2);add(x,y,h2<.38?'ferme':h2<.95?'village':'bourg',i*7919+j)}
 }
 // état (seuls les lieux touchés sont gardés dans la sauvegarde)

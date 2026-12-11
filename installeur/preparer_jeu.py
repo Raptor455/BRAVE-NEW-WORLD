@@ -13,11 +13,14 @@ if zipfile.is_zipfile(src):
         for n in z.namelist():
             if n.endswith('/'): continue
             base = n.split('/', 1)[1] if '/' in n else n
-            if not base.endswith('.html'): continue
+            # pages du jeu et données de la carte du monde (carte/monde/...)
+            if not (base.endswith('.html') or base.startswith('carte/')): continue
+            os.makedirs(os.path.dirname(os.path.join(out, base)) or out, exist_ok=True)
             with open(os.path.join(out, base), 'wb') as f: f.write(z.read(n))
 else:
     for n in os.listdir(src):
         if n.endswith('.html'): shutil.copy(os.path.join(src, n), out)
+    if os.path.isdir(os.path.join(src, 'carte')): shutil.copytree(os.path.join(src, 'carte'), os.path.join(out, 'carte'))
 
 # Interdit : modèles sous licence non redistribuable.
 for bad in ('units', 'navires', 'ancient'):

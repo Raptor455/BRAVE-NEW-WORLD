@@ -16,7 +16,7 @@ const PL_MONDE=[
  ['plymouth','Plymouth',-4.14,50.37,'rom',1,'p'],['bristol','Bristol',-2.59,51.45,'rom',2,'p'],['oxford','Oxford',-1.26,51.75,'rom',1],['norwich','Norwich',1.30,52.63,'rom',1],
  ['york','York',-1.08,53.96,'rom',2],['lincoln','Lincoln',-0.54,53.23,'rom',1],
  // Provinces-Unies et Pays-Bas espagnols
- ['amsterdam','Amsterdam',4.90,52.37,'ned',3,'p'],['rotterdam','Rotterdam',4.48,51.92,'ned',1,'p'],['anvers','Anvers',4.40,51.22,'esp',2,'p'],['bruxelles','Bruxelles',4.35,50.85,'esp',2],
+ ['amsterdam','Amsterdam',4.90,52.37,'hol',3,'p'],['rotterdam','Rotterdam',4.48,51.92,'hol',1,'p'],['anvers','Anvers',4.40,51.22,'esp',2,'p'],['bruxelles','Bruxelles',4.35,50.85,'esp',2],
  // Espagne et Portugal
  ['madrid','Madrid',-3.70,40.42,'esp',3],['burgos','Burgos',-3.70,42.34,'esp',1],['bilbao','Bilbao',-2.93,43.26,'esp',1,'p'],['valladolid','Valladolid',-4.72,41.65,'esp',2],
  ['seville','Séville',-5.98,37.39,'esp',2,'p'],['cadix','Cadix',-6.29,36.53,'esp',1,'p'],['lisbonne','Lisbonne',-9.14,38.72,'esp',3,'p'],['porto','Porto',-8.61,41.15,'esp',1,'p'],
@@ -26,7 +26,7 @@ const PL_MONDE=[
  // colonies anglaises
  ['jamestown','Jamestown',-76.78,37.21,'rom',1,'p'],['nplymouth','Plymouth (Nouvelle-Angleterre)',-70.67,41.96,'rom',0,'p'],['boston','Boston',-71.06,42.36,'rom',1,'p'],
  // Nouvelle-Néerlande
- ['nouvamsterdam','Nouvelle-Amsterdam',-74.01,40.70,'ned',1,'p'],['fortorange','Fort Orange',-73.75,42.65,'ned',0,'p'],
+ ['nouvamsterdam','Nouvelle-Amsterdam',-74.01,40.70,'hol',1,'p'],['fortorange','Fort Orange',-73.75,42.65,'hol',0,'p'],
  // nations amérindiennes
  ['wendake','Ossossané',-79.96,44.64,'hur',1],['onontague','Onontagué',-76.08,42.95,'iro',1],['ganondagan','Ganondagan',-77.42,42.96,'iro',1],
  ['werowocomoco','Werowocomoco',-76.66,37.42,'pow',1],['pokanoket','Pokanoket',-71.27,41.73,'wam',0],['norridgewock','Norridgewock',-69.79,44.71,'abe',0],
@@ -35,13 +35,13 @@ const PL_MONDE=[
 if(MONDE){PL.length=0;PL.push(...PL_MONDE);for(const A of [VIA,ROUTE,VALLEYS,COLS,SEA,STRAIT])A.length=0;
   SEA.push(['brest','quebec'],['larochelle','portroyal'],['plymouth','jamestown'],['londres','boston'],['amsterdam','nouvamsterdam'],['lisbonne','cadix']);
   STRAIT.push(['calais','douvres']);
-  Object.assign(FAC,{ned:{n:'Provinces-Unies',c:[214,128,40],a:[10,10],cul:'gau'},esp:{n:'Espagne',c:[200,170,60],a:[-10,0],cul:'ibe'},
+  Object.assign(FAC,{hol:{n:'Provinces-Unies',c:[214,128,40],a:[10,10],cul:'gau'},esp:{n:'Espagne',c:[200,170,60],a:[-10,0],cul:'ibe'},
     hur:{n:'Hurons-Wendats',c:[120,150,90],a:[40,-10],cul:'gau'},iro:{n:'Cinq-Nations iroquoises',c:[150,110,80],a:[-30,10],cul:'gau'},
     pow:{n:'Powhatans',c:[140,120,90],a:[0,0],cul:'gau'},wam:{n:'Wampanoags',c:[130,130,90],a:[0,10],cul:'gau'},abe:{n:'Abénaquis',c:[110,140,100],a:[30,-10],cul:'gau'},
     inn:{n:'Innus',c:[120,140,120],a:[30,0],cul:'gau'}});
   FAC.car.n='France';FAC.rom.n='Angleterre'}
 // départ de la partie d'essai sur la carte du monde : une armée française à Québec et une à Paris, des Anglais à Jamestown et à Londres
-function newGameMonde(army,U){
+function newGameMonde(army,U){S.monde=1;
   army('car','quebec',[...U('lib',2),...U('sling',1)],'Champlain');army('car','paris',[...U('lib',3),...U('hcav',1)],'Condé');
   army('car','paris',[...U('lib',2)],'Garnison de Paris').g=true;
   army('rom','jamestown',[...U('legion',1),...U('velites',1)],'J. Smith');army('rom','londres',[...U('legion',3),...U('rcav',1)],'Essex');

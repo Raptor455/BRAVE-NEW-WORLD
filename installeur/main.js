@@ -1,6 +1,19 @@
 // Roma Delenda Est (ex-Bellum) : coquille Electron autour des fichiers du jeu (jeu/index.html, bataille.html, naval.html).
-const { app, BrowserWindow, shell, Menu, session, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, session, dialog, protocol, net } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
+
+// Les pages sont servies par jeu://app/ plutôt qu'en file:// : la carte du monde charge ses tuiles
+// avec fetch() et lit les pixels des images, ce que Chromium refuse en file://.
+protocol.registerSchemesAsPrivileged([{ scheme: 'jeu', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+const JEU = path.join(__dirname, 'jeu');
+function servirJeu() {
+  protocol.handle('jeu', (req) => {
+    const f = path.normalize(path.join(JEU, decodeURIComponent(new URL(req.url).pathname)));
+    if (!f.startsWith(JEU)) return new Response('', { status: 404 });
+    return net.fetch(pathToFileURL(f).toString());
+  });
+}
 
 // Carte graphique puissante sur les PC à deux cartes, pas de frein en arrière-plan.
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -36,7 +49,7 @@ function creer() {
 
   // Liens externes : navigateur du système. Pages du jeu : même fenêtre.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('file:')) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#1a140e' } };
+    if (url.startsWith('file:') || url.startsWith('jeu:')) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#1a140e' } };
     shell.openExternal(url); return { action: 'deny' };
   });
 
@@ -48,10 +61,11 @@ function creer() {
     else if ((i.control || i.meta) && i.key.toLowerCase() === 'r') { win.webContents.reload(); e.preventDefault(); }
   });
 
-  win.loadFile(path.join(__dirname, 'jeu', 'index.html'));
+  win.loadURL('jeu://app/index.html');
 }
 
 app.whenReady().then(() => {
+  servirJeu();
   // Micro pour rien, notifications non ; le reste (plein écran, presse-papiers) oui.
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm !== 'notifications'));
   creer();
