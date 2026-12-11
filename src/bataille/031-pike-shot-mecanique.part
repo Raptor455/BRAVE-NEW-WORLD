@@ -1,0 +1,253 @@
+/* ================= PIKE & SHOT : MÉCANIQUE (Brave New World) =================
+   Règles des batailles 1607-1713 (contrat : src/bataille/PIKE-SHOT.md ; dessin : bloc 032 ; IA et commandes : bloc 033).
+   Les types antiques ne passent jamais par ces règles : tout dépend de champs qu'ils n'ont pas (ranged.gun, pike, drag,
+   caracole, forest, kind 'art'), sauf le retranchement et la fumée, qui ne gênent que s'il y en a sur le terrain.
+   Unités de pertes : hurt(e,X) tue X/T.m0 d'un carré (X en hommes « d'origine » du régiment, comme le reste du code).
+   1. Armes à feu (ranged.gun) : rechargement réel. u.fire = 'roul' (contremarche : un rang sur rk tire tous les cd/rk s,
+      1/rk de la salve), 'salve' (tout le régiment d'un coup, ×1,15 de précision, choc moral 14 contre 0,6 par rang, puis rechargement 1,5 × cd),
+      'hold' (feu retenu : on reste chargé). Précision 1,3 à bout portant, 0,25 à portée maximale ; la fumée sur la ligne de tir
+      la réduit jusqu'à −55 %. Pas de tir à travers ses propres carrés (los), ni sur une mêlée où sont les siens, ni au corps à corps.
+      L'infanterie ne tire pas en marchant ; tirailleurs et pistolets oui (précision ×0,6).
+   2. Fumée : chaque tir laisse un nuage (SMOKE) qui dérive avec WIND, grossit et se dissipe en 20 à 40 s.
+   3. Hérisson (u.wantH → u.herisson 0..1, 4 s pour se former) : immobile, aucun flanc, la charge de cavalerie se brise.
+      Piques de face sans hérisson : la cavalerie perd aussi son élan et ne frappe qu'à moitié.
+   4. Caracole (reîtres ; setCaracole pour les cuirassiers) ; dragons qui mettent pied à terre après 3 s d'arrêt.
+   5. Artillerie : boulet qui traverse les carrés alignés et rebondit ; mitraille en cône à courte portée.
+   6. Retranchements (FORTS) creusés par l'infanterie immobile en 38 s ; forêt : bonus des guerriers amérindiens. */
+const PS_SMOKE=[],PS_FORTS=[],PS_WIND={x:0,y:0};
+{
+  const SMOKE=PS_SMOKE,FORTS=PS_FORTS,WIND=PS_WIND;
+  const HER_T=4,DIG_T=38,DRAG_PIED=3,DRAG_SELLE=2,SMOKE_MAX=500;
+  const rnd=()=>Math.random();
+  const gunOf=u=>u&&u.T&&u.T.ranged&&u.T.ranged.gun||null;
+  const isCav=u=>u.T.kind==='cav'||u.T.kind==='lcav';
+  const pikeOf=u=>!!(u&&u.T&&u.T.pike);                       // carré de piques (piquiers, centre du tercio)
+  const canH=u=>!!(u&&u.T&&(u.T.pike||u.T.mixOf));            // peut former le hérisson (piquiers, tout le tercio)
+  const facing=(def,x,y,lim)=>Math.abs(angDiff(Math.atan2(y-def.y,x-def.x),def.ang))<(lim||1.0);
+  const fortB=u=>u&&u.fort&&!u.moving?u.fort.b:0;
+  // abri du retranchement contre un coup venu de (x,y) : seulement de face
+  const coverK=(e,x,y,k)=>{const b=fortB(e);return b>0&&facing(e,x,y,1.25)?1-(k||.55)*b:1};
+  const forestIn=u=>!!(u&&u.T&&u.T.forest&&inForest(u));
+  function psInit(u){if(!u||u._ps)return;u._ps=1;
+    if(gunOf(u)){if(u.fire==null)u.fire='roul';if(u.load==null)u.load=1}
+    if(u.herisson==null)u.herisson=0;u.wantH=!!u.wantH;if(u.dig==null)u.dig=0;if(u.fort===undefined)u.fort=null;
+    if(u.carac===undefined)u.carac=null;if(u.wantCarac==null)u.wantCarac=!!u.T.caracole;
+    if(u.T.drag&&u.mounted==null)u.mounted=true;if(u.smokeK==null)u.smokeK=0}
+
+  /* ---------- fumée ---------- */
+  const SC=50;let SG=null,SGdirty=true;
+  function addSmoke(x,y,r,a,life){SGdirty=true;
+    for(let i=SMOKE.length-1,n=0;i>=0&&n<40;i--,n++){const c=SMOKE[i];
+      if(c.t<c.life*.3&&Math.abs(c.x-x)<c.r*.6&&Math.abs(c.y-y)<c.r*.6){c.a=Math.min(1,c.a+a*.5);c.r=Math.max(c.r,r);c.life=Math.max(c.life,c.t+life*.8);return c}}
+    const c={x,y,r,a:Math.min(1,a),t:0,life,r0:r};SMOKE.push(c);if(SMOKE.length>SMOKE_MAX)SMOKE.splice(0,SMOKE.length-SMOKE_MAX);return c}
+  function smokeTick(dt){if(!SMOKE.length)return;const w=Math.hypot(WIND.x,WIND.y);
+    for(const c of SMOKE){c.t+=dt;c.x+=WIND.x*dt;c.y+=WIND.y*dt;c.r=Math.min(c.r0*3,c.r+dt*(.25+w*.12));c.a*=Math.exp(-dt*2.4/c.life)}
+    let j=0;for(let i=0;i<SMOKE.length;i++){const c=SMOKE[i];if(c.t<c.life&&c.a>.03)SMOKE[j++]=c}SMOKE.length=j;SGdirty=true}
+  function smokeGrid(){if(!SGdirty&&SG)return SG;SG=new Map();SGdirty=false;
+    for(const c of SMOKE){const x0=Math.floor((c.x-c.r)/SC),x1=Math.floor((c.x+c.r)/SC),y0=Math.floor((c.y-c.r)/SC),y1=Math.floor((c.y+c.r)/SC);
+      for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){const k=i*131072+j;let l=SG.get(k);if(!l)SG.set(k,l=[]);l.push(c)}}
+    return SG}
+  // densité de fumée en un point (0..1)
+  function smokeAt(x,y){if(!SMOKE.length)return 0;const l=smokeGrid().get(Math.floor(x/SC)*131072+Math.floor(y/SC));if(!l)return 0;let s=0;
+    for(const c of l){const dx=x-c.x,dy=y-c.y,q=(dx*dx+dy*dy)/(c.r*c.r);if(q<1)s+=c.a*(1-q)}return Math.min(1,s)}
+  // ligne de vue de a vers b : un carré ami sur la ligne bloque le tir ; fumée moyenne le long de la ligne
+  function los(a,b){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,m0=(a.dd||16)/2+2,m1=L-(b.dd||16)/2-2;let friend=null;
+    if(units)for(const f of units){if(f===a||f.side!==a.side||f.dead||f.pend||f.routing)continue;const rx=f.x-a.x,ry=f.y-a.y,al=rx*ux+ry*uy;
+      if(al<m0||al>m1)continue;if(Math.abs(ry*ux-rx*uy)<(f.w||16)*.5+1){friend=f;break}}
+    let sm=0;const n=Math.max(2,Math.min(8,Math.round(L/30)));if(SMOKE.length){for(let i=1;i<n;i++)sm+=smokeAt(a.x+dx*i/n,a.y+dy*i/n);sm=Math.min(1,sm/(n-1)*1.6)}
+    return {ok:!friend,smoke:sm,friend}}
+
+  /* ---------- tir ---------- */
+  const seen=(s,e)=>{const B=window.__brume;try{return !B||!B.VIS||!B.VIS[s]||!B.VIS[s].size||B.seenBy(s,e)}catch(x){return true}};
+  // l'ennemi caché dans un bois (guerriers amérindiens) ne se cible qu'à moins de 90 m, sauf s'il vient de tirer ou se bat
+  const hidden=(e,d)=>forestIn(e)&&!e.contacts.length&&!(e._psT!=null&&time-e._psT<3)&&d>90*G;
+  function arcOf(u){const k=u.T.kind;if(k==='skirm'||isCav(u))return 9;return k==='art'?.45:1.2}
+  function pickTarget(u,r){const R=r.range,arc=arcOf(u),o=u.order,C=[];let side=null;
+    for(const e of units){if(e.side===u.side||e.dead||e.pend)continue;const d=Math.hypot(e.x-u.x,e.y-u.y)-(e.w||16)/3;if(d>R)continue;
+      if(!seen(u.side,e)||hidden(e,d))continue;
+      if(e.contacts.length&&e.contacts.some(f=>f.side===u.side))continue; // on ne tire pas dans une mêlée où sont les siens
+      const a=Math.atan2(e.y-u.y,e.x-u.x);if(arc<9&&Math.abs(angDiff(a,u.ang))>arc){if(!side||d<side.d)side={a,d};continue}
+      let sc=Math.max(1,d)*(1+(e.smokeK||0)*.8)*(e.routing?1.6:1);if(o&&o.type==='attack'&&o.target===e)sc*=.3;C.push([sc,e,Math.max(0,d)])}
+    u._aim=side&&!C.length?side.a:null;  // l'artillerie au repos pivote vers une cible hors de son angle de tir
+    C.sort((a,b)=>a[0]-b[0]);const art=u.T.kind==='art',hill=art&&onHill(u);
+    for(let i=0;i<C.length&&i<4;i++){const e=C[i][1],L=los(u,e);if(L.ok||hill&&!onHill(L.friend))return {e,d:C[i][2],L}}
+    return null}
+  function credit(s,e,m0){if(s&&e&&s.side!==e.side&&m0>e.men)s.kills=(s.kills||0)+(m0-e.men)}
+  function shock(e,m){if(!e||e.dead||e.routing||!(m>0))return;e.morale-=m;if(e.morale<=0)rout(e)}
+  // pertes plus fortes contre les formations profondes (boulet) : piques, hérisson ; moindres contre l'ordre lâche
+  function depthK(e){const k=e.T.kind;let d=k==='skirm'?.4:k==='lcav'?.7:k==='cav'?.9:k==='art'?.5:e.T.pike?1.35:1;
+    d*=Math.max(.6,Math.min(1.8,(e.dd||16)/16));return d*(1+.9*(e.herisson||0))}
+  function muzzle(u){const c=Math.cos(u.ang),s=Math.sin(u.ang),o=(u.dd||16)/2+3;return [u.x+c*o,u.y+s*o]}
+  function fireGun(u,r,t){const e=t.e,d=t.d,g=r.gun,pist=g==='pistolet',rk=Math.max(1,r.rk||1);
+    const salve=pist||rk===1||u.fire==='salve',part=salve?1:1/rk,q=Math.max(0,Math.min(1,d/r.range));
+    if(salve){u._cdMax=r.cd*(pist||rk===1?1:1.5)*(.9+.2*rnd());u.load=0}else u._cdMax=r.cd/rk*(.85+.3*rnd());u.cd=u._cdMax;
+    let acc=(1.3-1.05*q)*(1-.55*t.L.smoke)*(salve&&!pist?1.15:1);
+    if(u.moving)acc*=.6;if(e.T.kind==='skirm')acc*=.65;else if(isCav(e))acc*=1.1;
+    let dmg=r.dmg*6*Math.sqrt(frac(u))*part*acc;if(u.T.drag)dmg*=.75; // dragons : un homme sur quatre tient les chevaux
+    const sh=(salve?(pist?2.5:14):.6)*(1.6-1.2*q)*Math.sqrt(frac(u))*(1-.4*t.L.smoke);
+    const [x0,y0]=muzzle(u),n=salve&&!pist?2:1;
+    // smoke: une salve générale fait un grand nuage sur tout le front du carré
+    const px=-Math.sin(u.ang),py=Math.cos(u.ang);
+    for(let i=0;i<n;i++){const o=(n>1?(i-.5)*.5:0)*(u.w||16);addSmoke(x0+px*o,y0+py*o,salve&&!pist?14:9,salve&&!pist?.75:pist?.3:.35,22+rnd()*14)}
+    projs.push({x0,y0,tx:e.x+(rnd()-.5)*12,ty:e.y+(rnd()-.5)*8,t:0,dur:.05+d/1100,target:e,dmg:0,seed:rnd(),arc:0,k:pist?'pistolet':'balle',gun:g,salve:salve?1:0,
+      ps:{dmg,sh},srcU:u,src:u.id})}
+  function landGun(p){const e=p.target,s=p.srcU;if(!e||e.dead)return;e.underFire=1.5;
+    let cas=p.ps.dmg/e.T.def*(onHill(e)?.85:1)/Math.sqrt(e.T.tough||1)*coverK(e,p.x0,p.y0)*(forestIn(e)?.55:1)*(1+.3*(e.herisson||0));
+    if(e.T.kind==='eleph')cas/=6;
+    const m0=e.men;hurt(e,cas);credit(s,e,m0);
+    shock(e,p.ps.sh*coverK(e,p.x0,p.y0,.4)*(isCav(e)?1.15:1)*(forestIn(e)?.6:1))}
+  // boulet : trajectoire tendue jusqu'au point de chute (la cible), puis rebonds ; il blesse chaque carré ennemi aligné
+  function fireBall(u,r,t){const e=t.e,d=t.d+(e.w||16)/3,a=Math.atan2(e.y-u.y,e.x-u.x)+(rnd()-.5)*.035*(1+t.L.smoke),c=Math.cos(a),s=Math.sin(a);
+    const [x0,y0]=muzzle(u),D=Math.max(30,d+(rnd()-.5)*24),tot=Math.min(r.range*1.15,D+150*G);
+    const B=[D,D+65*G,D+120*G].filter(x=>x<tot).map(x=>({x:x0+c*x,y:y0+s*x}));
+    u._cdMax=u.cd=r.cd*(.9+.2*rnd());addSmoke(x0+c*6,y0+s*6,22,.85,30+rnd()*10);
+    projs.push({ball:1,gun:'canon',k:'boulet',x0,y0,tx:x0+c*D,ty:y0+s*D,ex:x0+c*tot,ey:y0+s*tot,ang:a,bounces:B,len:tot,graze:D,t:0,dur:.12+D/450,target:e,dmg:0,seed:rnd(),arc:0,hits:[],
+      ps:{dmg:r.dmg},srcU:u,src:u.id})}
+  function landBall(p){const s=p.srcU,c=Math.cos(p.ang),sn=Math.sin(p.ang),D=p.graze,tot=p.len,side=s?s.side:-1;
+    // zones où le boulet est à hauteur d'homme : fin de la trajectoire tendue, puis les rebonds (il passe au-dessus entre deux)
+    const Z=[[D*.35,D+12],[D+50*G,D+85*G],[D+110*G,tot]],inZ=a=>Z.some(z=>a>=z[0]&&a<=z[1]),C=[];
+    for(const e of units){if(e.dead||e.pend||e.side===side)continue;const rx=e.x-p.x0,ry=e.y-p.y0,al=rx*c+ry*sn;if(al<0||al>tot)continue;
+      if(Math.abs(ry*c-rx*sn)<(e.w||16)/2+1.5&&inZ(al))C.push([al,e])}
+    C.sort((a,b)=>a[0]-b[0]);let E=1;
+    for(const [al,e] of C){if(E<.15)break;const cas=p.ps.dmg*1.1*E*depthK(e)*coverK(e,p.x0,p.y0,.5)*(forestIn(e)?.6:1)/(e.T.kind==='eleph'?3:1);
+      e.underFire=1.5;const m0=e.men;hurt(e,cas);credit(s,e,m0);p.hits.push(e);shock(e,3*E*coverK(e,p.x0,p.y0,.4));E*=.72}}
+  // mitraille : un cône meurtrier (±0,12 rad) jusqu'à la portée de la mitraille
+  function fireCan(u,r,t){const e=t.e,cn=r.can,a=Math.atan2(e.y-u.y,e.x-u.x),[x0,y0]=muzzle(u);
+    u._cdMax=u.cd=r.cd*.8*(.9+.2*rnd());addSmoke(x0+Math.cos(a)*8,y0+Math.sin(a)*8,24,.9,28+rnd()*10);
+    projs.push({can:1,gun:'canon',k:'mitraille',x0,y0,tx:e.x,ty:e.y,ang:a,spread:.12,range:cn.range*1.05,t:0,dur:.08+t.d/900,target:e,dmg:0,seed:rnd(),arc:0,hits:[],
+      ps:{dmg:cn.dmg},srcU:u,src:u.id})}
+  function landCan(p){const s=p.srcU,side=s?s.side:-1;
+    for(const e of units){if(e.dead||e.pend||e.side===side)continue;const dx=e.x-p.x0,dy=e.y-p.y0,d=Math.hypot(dx,dy);if(d>p.range+(e.w||16)/2)continue;
+      if(Math.abs(angDiff(Math.atan2(dy,dx),p.ang))>p.spread+Math.atan2((e.w||16)/2,Math.max(1,d)))continue;
+      const f=Math.max(.15,1-.65*d/p.range),k=e.T.kind==='skirm'?.6:isCav(e)?1.1:1;
+      const cas=p.ps.dmg*1.5*f*k*coverK(e,p.x0,p.y0,.45)*(forestIn(e)?.6:1)*(1+.3*(e.herisson||0))/(e.T.kind==='eleph'?3:1);
+      e.underFire=1.5;const m0=e.men;hurt(e,cas);credit(s,e,m0);p.hits.push(e);shock(e,5*f*coverK(e,p.x0,p.y0,.4))}}
+  {const _sh=shoot;shoot=function(u,dt){const r=u&&u.T&&u.T.ranged;
+    if(!r||!r.gun){const n=projs.length,res=_sh.apply(this,arguments);if(projs.length>n)u._psT=time;return res}
+    if(u.routing||u.contacts.length)return;psInit(u);
+    u.cd-=dt;if(u.cd>0)return;u.load=1;
+    if(u.fire==='hold'){u.cd=0;return}
+    const k=u.T.kind,art=k==='art';
+    if(u.T.drag&&u.mounted)return;                                    // dragons : à cheval, on ne tire pas
+    if(art&&(u.moving||time-(u._movT==null?-99:u._movT)<3))return;     // la pièce se remet en batterie
+    if(k==='inf'&&u.moving)return;                                     // l'infanterie ne tire pas en marchant
+    if(isCav(u)&&!u.T.drag&&u.wantCarac&&u.carac&&u.carac!=='tir')return;
+    if(u.herisson>.5&&!pikeOf(u)&&u.T.mixOf)return;                    // mousquetaires abrités sous les piques
+    const t=pickTarget(u,r);if(!t){u.cd=.5;return}
+    u.shotT=rt;u._psT=time;
+    if(r.ball){if(r.can&&t.d<r.can.range)fireCan(u,r,t);else fireBall(u,r,t)}else fireGun(u,r,t)}}
+  {const _lp=landProj;landProj=function(p){
+    if(p&&p.ps){try{if(p.ball)landBall(p);else if(p.can)landCan(p);else landGun(p)}catch(e){console.warn('Pike & Shot, tir',e)}return}
+    const q=RNG;RNG=p;try{return _lp.apply(this,arguments)}finally{RNG=q}}}
+
+  /* ---------- corps à corps : piques, hérisson, retranchement, forêt ---------- */
+  let MEL=null,RNG=null;
+  // la cavalerie qui charge des piques de face, un hérisson ou un retranchement perd son élan
+  const breaks=(u,e)=>{if(e.dead)return false;const fr=facing(e,u.x,u.y);
+    return isCav(u)&&((e.herisson||0)>.5||pikeOf(e)&&fr)||fortB(e)>.5&&fr};
+  function meleeK(a,e){let k=1;
+    if(isCav(a)&&canH(e)){const h=e.herisson||0,fr=facing(e,a.x,a.y);if(pikeOf(e)||h>0)k*=(pikeOf(e)&&fr?.5:1)*(1-h)+.3*h}
+    if(pikeOf(a)&&isCav(e))k*=(facing(a,e.x,e.y)?1.6:1)*(1+1.4*(a.herisson||0));
+    if(isCav(a)&&e.T.drag&&e.mounted===false&&facing(e,a.x,a.y))k*=.7;
+    k*=coverK(e,a.x,a.y,.3);
+    if(forestIn(a))k*=1.35;if(forestIn(e))k*=.75;
+    return k}
+  {const _h=hurt;hurt=function(e,cas){if(e&&!e.dead&&cas>0){
+      if(MEL&&MEL!==e&&MEL.side!==e.side)cas*=meleeK(MEL,e);
+      else if(RNG&&RNG.target===e){cas*=(forestIn(e)?.55:1)*coverK(e,RNG.x0,RNG.y0)}}
+    return _h.call(this,e,cas)}}
+  {const _m=melee;melee=function(u,dt){if(!u||!u.contacts.length||u.routing)return _m.apply(this,arguments);psInit(u);
+    if(u.chargeT>0&&u.contacts.some(e=>breaks(u,e)))u.chargeT=0;
+    if(isCav(u))for(const e of u.contacts){if(e.dead||!canH(e))continue;const h=e.herisson||0;if(h>0||pikeOf(e)&&facing(e,u.x,u.y))u.morale-=(1.2+3.5*h)*dt}
+    if(u.morale<=0&&!u.routing){rout(u);return}
+    const p=MEL;MEL=u;try{return _m.apply(this,arguments)}finally{MEL=p}}}
+  {const _f=flankMult;flankMult=function(def,att){return def&&(def.herisson||0)>.5?1:_f.apply(this,arguments)}}
+
+  /* ---------- déplacements : hérisson immobile, dragons, caracole, forêt ---------- */
+  {const _mu=moveUnit;moveUnit=function(u,dt){psInit(u);
+    if(u.wantH||(u.herisson||0)>.05){u.moving=false;u.v=0;return}
+    if(u.T.drag){const o=u.order;
+      if(o&&o.type==='attack'&&o.target&&!o.target.dead&&u.T.ranged&&Math.hypot(o.target.x-u.x,o.target.y-u.y)<u.T.ranged.range*.85){
+        rotateToward(u,Math.atan2(o.target.y-u.y,o.target.x-u.x),u.T.turn,dt);u.moving=false;u.v=0;return}
+      if(!u.mounted){if(!o||o.type==='move'&&Math.hypot(o.x-u.x,o.y-u.y)<5){u._remT=0;if(o&&o.face!=null){if(rotateToward(u,o.face,u.T.turn,dt)<.02)u.order=null}else u.order=null;u.moving=false;u.v=0;return}u._remT=(u._remT||0)+dt;u.moving=false;u.v=0;if(u._remT<DRAG_SELLE)return;u.mounted=true;u._remT=0}}
+    // tireurs à pied et canons : un ordre d'attaque sans « courir » les arrête à bonne portée pour tirer (60 % de la portée ;
+    // les canons à 90 %, même au pas de course) ; avec « courir », l'infanterie charge à l'arme blanche
+    const o=u.order,g=gunOf(u),k=u.T.kind;
+    if(g&&o&&o.type==='attack'&&o.target&&!o.target.dead&&(k==='art'||(k==='inf'||k==='skirm')&&!o.run)&&u.fire!=='hold'){const t=o.target,d=Math.hypot(t.x-u.x,t.y-u.y)-(t.w||16)/3;
+      if(d<u.T.ranged.range*(k==='art'?.9:.6)){rotateToward(u,Math.atan2(t.y-u.y,t.x-u.x),u.T.turn,dt);u.moving=false;u.v=0;return}}
+    const x0=u.x,y0=u.y,r=_mu.apply(this,arguments);
+    if(u.T.forest&&u.moving&&inForest(u)){u.x=x0+(u.x-x0)*1.6;u.y=y0+(u.y-y0)*1.6} // à l'aise sous les arbres
+    return r}}
+  // caracole : approche au trot jusqu'à portée de pistolet, tir, demi-tour, rechargement à l'abri, et on recommence
+  function caracole(u){const o=u.order;
+    if(u.routing||u.contacts.length){u.carac=null;return}
+    if(o&&!o._cc){if(o.type==='attack'&&o.target&&!o.target.dead){if(u._ccT!==o.target||!u.carac){u._ccT=o.target;u.carac='approche';u._ccS=time;u._ccO=-9}}
+      else{u.carac=null;u._ccT=null;return}}
+    if(!u.carac)return;const t=u._ccT;
+    if(!t||t.dead||t.routing){u.carac=null;u._ccT=null;if(o&&o._cc)u.order=null;return}
+    const R=u.T.ranged.range,dx=t.x-u.x,dy=t.y-u.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),mine=o&&o._cc;
+    if(u.carac==='approche'){if(d<=R*.85+(t.w||16)/3){u.carac='tir';u._ccS=time}
+      else{if(!mine||time-u._ccO>.6){u._ccO=time;u.order={type:'move',x:t.x-dx/d*R*.7,y:t.y-dy/d*R*.7,face:a,run:true,_cc:1}}return}}
+    if(u.carac==='tir'){if(!mine||o.x!==u._ccX){u._ccX=u.x;u.order={type:'move',x:u.x,y:u.y,face:a,_cc:1}}else o.face=a;
+      if((u._psT==null?-1:u._psT)>=u._ccS||time-u._ccS>4){u.carac='retour';u._ccS=time;u._ccB={x:t.x-dx/d*(R+70*G),y:t.y-dy/d*(R+70*G)};u._ccX=null}else return}
+    if(u.carac==='retour'){const B=u._ccB||{x:u.x,y:u.y},there=Math.hypot(B.x-u.x,B.y-u.y)<12||time-u._ccS>9;
+      if(!there){if(!mine||o.x!==B.x)u.order={type:'move',x:B.x,y:B.y,face:null,run:true,_cc:1};return}
+      if(!mine||o.face==null)u.order={type:'move',x:u.x,y:u.y,face:a,_cc:1};else o.face=a;
+      if(u.cd<=1){u.carac='approche';u._ccS=time;u._ccO=-9}}}
+
+  /* ---------- retranchements ---------- */
+  function fortSpot(u){const c=Math.cos(u.ang),s=Math.sin(u.ang),o=(u.dd||16)/2+5;return {x:u.x+c*o,y:u.y+s*o}}
+  function fortTick(dt){
+    for(const u of units){if(u.dead||u.pend)continue;
+      if(u.wantDig){if(u.routing||u.moving||u.contacts.length){u.wantDig=false;u._digF=null}
+        else{let F=u._digF;if(!F){const p=fortSpot(u);F=FORTS.find(f=>Math.hypot(f.x-p.x,f.y-p.y)<10&&Math.abs(angDiff(f.ang,u.ang))<.5);
+            if(!F){F={x:p.x,y:p.y,ang:u.ang,w:(u.w||16)*1.25,side:u.side,b:0};FORTS.push(F);if(FORTS.length>300)FORTS.shift()}u._digF=F}
+          F.b=Math.min(1,F.b+dt/(DIG_T*(u.T.kind==='art'?.8:1)*(.6+.4/Math.max(.3,frac(u)))));u.dig=F.b;if(F.b>=1){u.wantDig=false;u._digF=null}}}
+      // occupation : un retranchement juste devant, dans le même sens
+      let best=null;if(FORTS.length&&!u.routing&&!u.moving){const c=Math.cos(u.ang),s=Math.sin(u.ang),lim=(u.dd||16)/2+14;
+        for(const f of FORTS){if(f.b<.25)continue;const rx=f.x-u.x,ry=f.y-u.y;if(Math.abs(rx)>40||Math.abs(ry)>40)continue;const al=rx*c+ry*s,lat=Math.abs(ry*c-rx*s);
+          if(al>=-2&&al<=lim&&lat<f.w/2+2&&Math.abs(angDiff(f.ang,u.ang))<.7&&(!best||f.b>best.b))best=f}}
+      u.fort=best}}
+
+  /* ---------- pas de simulation ---------- */
+  let smT=0;
+  {const _st=step;step=function(dt){
+    if(units)for(const u of units){if(u.dead||u.pend)continue;psInit(u);if(u.wantCarac&&isCav(u)&&u.T.ranged)try{caracole(u)}catch(e){console.warn(e)}}
+    const r=_st.apply(this,arguments);
+    try{if(!units)return r;smokeTick(dt);
+      // le vent tourne doucement
+      const wa=Math.atan2(WIND.y,WIND.x)+(rnd()-.5)*.02*dt,ws=Math.hypot(WIND.x,WIND.y);WIND.x=Math.cos(wa)*ws;WIND.y=Math.sin(wa)*ws;
+      smT-=dt;const sm=smT<=0;if(sm)smT=.25;
+      for(const u of units){if(u.dead||u.pend)continue;
+        if(u.moving)u._movT=time;
+        // hérisson : se forme à l'arrêt, se défait en 2 s
+        if(canH(u)){if(u.routing){u.wantH=false;u.herisson=0}
+          else if(u.wantH&&!u.moving)u.herisson=Math.min(1,(u.herisson||0)+dt/HER_T*(u.contacts.length?.4:1)*(u.T.mixOf?.8:1));
+          else if(!u.wantH&&u.herisson)u.herisson=Math.max(0,u.herisson-dt/2)}
+        // dragons : pied à terre après 3 s d'arrêt
+        if(u.T.drag){if(u.moving||u.routing)u._stillT=0;else u._stillT=(u._stillT||0)+dt;if(u.mounted&&u._stillT>=DRAG_PIED&&!u.contacts.length&&!u.routing)u.mounted=false;if(u.routing)u.mounted=true}
+        // la cavalerie qui vient buter contre un hérisson ou des piques de face : pertes et moral au choc
+        if(isCav(u)&&!u.routing){const n=u.contacts.length;if(n&&!u._psC)for(const e of u.contacts){if(!canH(e)||e.dead)continue;const h=e.herisson||0;
+            if(h>.5||pikeOf(e)&&facing(e,u.x,u.y)){const m0=u.men;hurt(u,(4+10*h)*(pikeOf(e)?1:.5));credit(e,u,m0);shock(u,4+8*h)}}
+          u._psC=n}
+        if(gunOf(u)){if(u.cd>0&&u._cdMax)u.load=Math.max(0,Math.min(1,1-u.cd/u._cdMax));else u.load=1}
+        // l'artillerie au repos pivote vers sa cible
+        if(u.T.kind==='art'&&u._aim!=null&&!u.order&&!u.contacts.length&&!u.routing){if(rotateToward(u,u._aim,u.T.turn,dt)<.02)u._aim=null}
+        if(sm)u.smokeK=SMOKE.length?smokeAt(u.x,u.y):0}
+      fortTick(dt)}catch(e){console.warn('Pike & Shot',e)}
+    return r}}
+  {const _su=setup;setup=function(){SMOKE.length=0;FORTS.length=0;const a=rnd()*Math.PI*2,s=1.5+rnd()*2;WIND.x=Math.cos(a)*s;WIND.y=Math.sin(a)*s;SGdirty=true;
+    const r=_su.apply(this,arguments);try{for(const u of units)psInit(u)}catch(e){}return r}}
+
+  /* ---------- ordres ---------- */
+  const each=(u,f)=>{if(!u)return false;if(Array.isArray(u)||u instanceof Set){let ok=false;for(const v of u)ok=f(v)||ok;return ok}return f(u)};
+  function setFire(u,mode){return each(u,v=>{if(!gunOf(v)||!['roul','salve','hold'].includes(mode))return false;psInit(v);const r=v.T.ranged;
+    // passer de la contremarche à la salve générale : les rangs qui viennent de tirer doivent finir de recharger
+    if(mode==='salve'&&v.fire==='roul'&&v._psT!=null&&time-v._psT<r.cd&&(r.rk||1)>1){v._cdMax=r.cd*.6;v.cd=Math.max(v.cd,v._cdMax)}
+    v.fire=mode;return true})}
+  function setHerisson(u,on){return each(u,v=>{if(!canH(v)||v.dead)return false;psInit(v);v.wantH=!!on;if(on){v.order=null;v.wantDig=false}return true})}
+  function entrench(u){return each(u,v=>{if(!v||v.dead||v.routing||!['inf','art','skirm'].includes(v.T.kind))return false;psInit(v);v.wantDig=true;v.order=null;return true})}
+  function setCaracole(u,on){return each(u,v=>{if(!v||!isCav(v)||!v.T.ranged||v.T.drag)return false;psInit(v);v.wantCarac=!!on;if(!on){v.carac=null;if(v.order&&v.order._cc)v.order=v._ccT&&!v._ccT.dead?{type:'attack',target:v._ccT}:null;v._ccT=null}return true})}
+  window.__ps={SMOKE,FORTS,WIND,smokeAt,los,setFire,setHerisson,entrench,setCaracole,addSmoke,psInit};
+}
+/* ================= FIN PIKE & SHOT : MÉCANIQUE ================= */

@@ -9,6 +9,8 @@
 //   2. que les neuf peuples démarrent et tiennent 60 jours ;
 //   3. qu'un an de campagne de Carthage passe sans erreur (une défaite en règle compte comme une fin normale) ;
 //   4. qu'une bataille Hannibal contre Scipion s'ouvre, se déploie et se joue 3 minutes ;
+//   4 bis. qu'une bataille Pike & Shot (Espagne contre France, les treize types de régiment) s'ouvre directement
+//      dans bataille.html (#c=… comme outils/banc), se déploie et se joue 3 minutes avec des pertes des deux côtés ;
 //   5. qu'une sauvegarde se reprend au bon jour (à mi-année) ;
 //   6. qu'une partie à deux (deux onglets) reste synchronisée ;
 //   7. que la première partie guidée (Cannes) amène une bataille en moins de 15 jours de jeu.
@@ -153,6 +155,36 @@ async function main() {
       note('Bataille : ouverture, déploiement direct, 8 minutes de combat', ok, `Carthage ${r.a[0]} → ${r.b[0]}, Rome ${r.a[1]} → ${r.b[1]}` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Bataille : ouverture, déploiement direct, 8 minutes de combat', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-bataille.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
+
+  // 4 bis. bataille Pike & Shot ouverte directement (sans la campagne), comme le banc d'essai : tous les types Pike & Shot
+  {
+    let p;
+    const nom = 'Bataille Pike & Shot : ouverture directe, déploiement, 3 minutes de combat';
+    try {
+      const TER = JSON.parse(fs.readFileSync(path.join(DEPOT, 'outils', 'banc', 'terrains.json'), 'utf8'))['Pô'];
+      // hommes de T (src/bataille/002) ×4, comme les effectifs réels de la campagne
+      const H = { tercio: 750, mousquet: 600, arquebuse: 600, piquiers: 600, enfants: 300, cuirass: 250, reitres: 250, chevleg: 300, dragons: 300, canleg: 12, canlourd: 16, guerriers: 300, tireurs: 300 };
+      const L = l => { const c = {}; return l.flatMap(([t, n]) => Array.from({ length: n }, () => { c[t] = (c[t] || 0) + 1; return { t, men: H[t] * 4, label: t + ' ' + c[t] }; })); };
+      const charge = { v: 1, st: { day: 1 }, t: TER.t, b: { title: 'Contrôle Pike & Shot', desc: 'Contrôle automatique.', enemy: 'fra', terrain: TER.t.ter, pk: ['esp', 'fra'],
+        p: L([['tercio', 2], ['mousquet', 1], ['arquebuse', 1], ['enfants', 1], ['cuirass', 1], ['reitres', 1], ['dragons', 1], ['canleg', 1], ['canlourd', 1]]),
+        e: L([['mousquet', 2], ['piquiers', 2], ['chevleg', 1], ['cuirass', 1], ['dragons', 1], ['canleg', 1], ['guerriers', 1], ['tireurs', 1]]) } };
+      p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
+      await p.goto(base + 'bataille.html?banc=1#c=' + encodeURIComponent(JSON.stringify(charge)));
+      await p.waitForFunction(() => window.__bellum && window.__bellum.units && window.__bellum.units.length > 0 && typeof window.__ev === 'function', null, { timeout: 120000 });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => { const b = document.getElementById('bDepGo'); if (b && b.offsetParent) b.click(); else window.__ev('begin()'); window.__ev('paused=false'); });
+      await p.waitForTimeout(1000);
+      const r = await p.evaluate(() => window.__ev(`(()=>{const B=window.__bellum;const tot=()=>{const s=[0,0];for(const u of B.units)s[u.side]+=u.men||0;return s.map(Math.round)};const a=tot();let err=null;
+        const types=[...new Set(B.units.map(u=>u.type))].length;
+        try{const pas=dt=>(window.__pilote?window.__pilote.step:B.step)(dt);
+          for(let i=0;i<2700;i++){pas(1/15);if(i%150===0){/* comme l'étape 4 : les carrés libres du joueur marchent sur l'ennemi le plus proche */
+          const E=B.units.filter(u=>u.side===1&&!u.dead&&!u.fled&&!u.routing&&!u.pend);for(const u of B.units){if(u.side!==0||u.dead||u.fled||u.routing||u.pend||u.order||u._wait||u._ex||!E.length)continue;let t=null,d=1e9;for(const e of E){const q=Math.hypot(e.x-u.x,e.y-u.y);if(q<d){d=q;t=e}}u.order={type:'attack',target:t}}}}}catch(e){err=String(e&&e.message||e).slice(0,200)}return JSON.stringify({a,b:tot(),n:B.units.length,types,err})})()`)).then(JSON.parse);
+      await p.screenshot({ path: path.join(RAPPORT, 'bataille-pike-shot.png') });
+      const ok = !r.err && !p.errs.length && r.n > 0 && r.types >= 13 && r.b[0] < r.a[0] && r.b[1] < r.a[1];
+      note(nom, ok, `Espagne ${r.a[0]} → ${r.b[0]}, France ${r.a[1]} → ${r.b[1]}, ${r.types} types` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-bataille-pike-shot.png') }).catch(() => {}); }
+    if (p) await p.close();
   }
 
   // 7. première partie guidée (Cannes) : règles simples, guide, et les consuls viennent livrer bataille

@@ -1,0 +1,31 @@
+/* ================= PIKE & SHOT : LIEN CAMPAGNE (Brave New World, 1607-1713) ================= */
+/* Les régiments Pike & Shot (UT, bloc 002) ont les mêmes clés que T dans bataille.html (src/bataille/002, contrat
+   src/bataille/PIKE-SHOT.md) : go3D les envoie tels quels dans #c=… ({t, men, label, x?}).
+   Le kind 'art' (artillerie) est nouveau. Tables par kind déjà complétées : KSPEED, TRAIN (002), MARCH et le pion de carte
+   (025), BIV_ORD (075), symSVG (059), resCost (080), chgCount (083), iacRole (081 : l'artillerie prend le rôle d'appui des
+   éléphants). Ici : PLACE (019, places à bord des transports). Les autres usages du kind ne cassent pas sur 'art' : il
+   compte comme ni cavalerie ni tirailleur (corps d'armée, formations, éclaireurs, vision, écrans de chargement). */
+PLACE.art=PLACE.art||3; // une batterie, ses avant-trains et ses chevaux de trait : autant de place qu'un éléphant
+
+/* Armée type de chaque puissance vers 1640-1700 : type de régiment → poids (mêmes compositions que PEUPLES dans
+   src/bataille/002, mêmes clés que PALS dans src/bataille/001 pour les couleurs de la bataille).
+   POINT D'ENTRÉE pour le fil « plusieurs puissances » : psSpec(pk,n) donne n régiments au format de scenArmy
+   ([[type, nombre], …]) ; psPool(pk) les types qu'une puissance recrute (pour aiPick, le pool de recrutement, l'atelier). */
+const PS_ARMEE={
+  esp:{n:'Espagne',armee:{tercio:4,mousquet:2,arquebuse:2,enfants:1,cuirass:2,chevleg:1,dragons:1,canleg:1,canlourd:1}},
+  por:{n:'Portugal',armee:{piquiers:3,mousquet:4,enfants:1,chevleg:3,dragons:1,canleg:2}},
+  fra:{n:'France',armee:{mousquet:6,piquiers:3,cuirass:3,dragons:2,chevleg:1,canleg:2,canlourd:1}},
+  ang:{n:'Angleterre',armee:{mousquet:5,piquiers:4,cuirass:3,dragons:2,canleg:1,canlourd:1}},
+  hol:{n:'Provinces-Unies',armee:{mousquet:5,piquiers:4,enfants:1,cuirass:1,reitres:2,canleg:2,canlourd:1}},
+  sue:{n:'Suède',armee:{mousquet:6,piquiers:4,canleg:3,chevleg:3,dragons:1}},
+  dan:{n:'Danemark',armee:{piquiers:4,mousquet:4,reitres:3,cuirass:1,canleg:1,canlourd:1}},
+  ind:{n:'Nations amérindiennes',armee:{guerriers:8,tireurs:6}}
+};
+const psPool=pk=>Object.keys((PS_ARMEE[pk]||{}).armee||{}).filter(t=>UT[t]);
+// n régiments répartis selon les poids (plus forts restes), au moins un de chaque type tant que n le permet
+function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=Object.entries(A).filter(([t])=>UT[t]),W=L.reduce((s,[,w])=>s+w,0)||1;
+  const out=L.map(([t,w])=>{const x=n*w/W;return [t,Math.floor(x),x-Math.floor(x)]});let left=n-out.reduce((s,e)=>s+e[1],0);
+  out.slice().sort((a,b)=>b[2]-a[2]).forEach(e=>{if(left>0){e[1]++;left--}});
+  return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
+window.__ps_campagne={PS_ARMEE,psSpec,psPool};
+/* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */

@@ -1,6 +1,8 @@
-// Banc d'essai des batailles : 20 batailles types jouées en accéléré, comparées à la résolution automatique.
+// Banc d'essai des batailles : 20 batailles types antiques et 8 batailles Pike & Shot jouées en accéléré, comparées à la résolution automatique.
 //
-//   node outils/banc/banc.js                 toutes les batailles, joueur commandé par l'IA à doctrines
+//   node outils/banc/banc.js                 les 20 batailles antiques (comme avant), joueur commandé par l'IA à doctrines
+//   node outils/banc/banc.js ia pike         les batailles Pike & Shot (Brave New World, 1607-1713) ; « pike suède » : filtre en plus
+//   node outils/banc/banc.js ia tout         les antiques et les Pike & Shot
 //   node outils/banc/banc.js simple          le joueur « joue simplement » : toute l'armée attaque, sans manœuvre
 //   node outils/banc/banc.js passif          le joueur ne donne aucun ordre (mesure la riposte)
 //   node outils/banc/banc.js ia hannibal     seulement les batailles dont le nom contient « hannibal »
@@ -15,7 +17,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DEPOT = path.resolve(__dirname, '..', '..'), RAPPORT = path.join(__dirname, 'rapport');
 const MODE = ['ia', 'simple', 'passif'].find(m => process.argv.includes(m)) || 'ia';
-const FILTRE = process.argv.slice(2).filter(a => !['ia', 'simple', 'passif'].includes(a)).map(s => s.toLowerCase());
+const FILTRE = process.argv.slice(2).filter(a => !['ia', 'simple', 'passif', 'tout'].includes(a)).map(s => s.toLowerCase()), TOUT = process.argv.includes('tout');
 const PAR = +(process.env.BANC_PAR || 3), GRAINES = +(process.env.BANC_GRAINES || 1), TMAX = +(process.env.BANC_TMAX || 1500), CAMPS = !!process.env.BANC_CAMPS;
 const VILLE = process.env.BANC_VILLE || ''; // BANC_VILLE=Parma : la bataille se livre près de cette ville (carte « devant les murs »)
 const TER = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrains.json'), 'utf8'));
@@ -25,7 +27,10 @@ fs.mkdirSync(RAPPORT, { recursive: true });
 // coût des régiments, comme power() de la campagne (men / UT.men * coût) ; les types hors UT reçoivent un coût voisin
 const COUT = { lib: [600, 60], iber: [600, 50], gaul: [600, 40], sling: [300, 35], hcav: [300, 70], ncav: [300, 55], eleph: [16, 130], legion: [640, 60], velites: [300, 30], rcav: [300, 65], acav: [300, 55],
   hastati: [480, 50], principes: [480, 60], triarii: [240, 45], socii: [600, 50], phalange: [640, 65], hypasp: [480, 65], peltaste: [300, 35], cretois: [300, 35], compagnons: [300, 80], thessal: [300, 70],
-  athoplites: [600, 60], thureo: [480, 45], hippeis: [300, 65], athpelt: [300, 35] };
+  athoplites: [600, 60], thureo: [480, 45], hippeis: [300, 65], athpelt: [300, 35],
+  // Pike & Shot : comme UT dans src/campagne/002-regiments.part (hommes de T dans src/bataille/002, coût de la campagne)
+  piquiers: [600, 45], mousquet: [600, 55], arquebuse: [600, 45], tercio: [750, 85], enfants: [300, 35], cuirass: [250, 75], reitres: [250, 65],
+  chevleg: [300, 60], dragons: [300, 55], canleg: [12, 90], canlourd: [16, 140], guerriers: [300, 35], tireurs: [300, 45] };
 const A = (...l) => l; // [type, nombre]
 const HANNIBAL40 = A(['lib', 14], ['iber', 8], ['gaul', 6], ['hcav', 4], ['ncav', 4], ['sling', 2], ['eleph', 2]);
 const SCIPION20 = A(['hastati', 5], ['principes', 5], ['triarii', 3], ['socii', 2], ['velites', 2], ['rcav', 2], ['acav', 1]);
@@ -35,6 +40,15 @@ const MACED = n => A(['phalange', Math.round(n * .45)], ['hypasp', Math.round(n 
 const GAULE = n => A(['gaul', Math.round(n * .75)], ['hcav', Math.round(n * .15)], ['sling', Math.max(1, Math.round(n * .1))]);
 const GRECS = n => A(['athoplites', Math.round(n * .6)], ['thureo', Math.round(n * .15)], ['athpelt', Math.round(n * .1)], ['hippeis', Math.max(1, Math.round(n * .15))]);
 const NUMID = n => A(['ncav', Math.round(n * .6)], ['iber', Math.round(n * .2)], ['sling', Math.round(n * .2)]);
+// Pike & Shot : n régiments selon l'armée type de la puissance (mêmes poids que PEUPLES de src/bataille/002 et PS_ARMEE de la campagne)
+const PS = { esp: { tercio: 4, mousquet: 2, arquebuse: 2, enfants: 1, cuirass: 2, chevleg: 1, dragons: 1, canleg: 1, canlourd: 1 },
+  fra: { mousquet: 6, piquiers: 3, cuirass: 3, dragons: 2, chevleg: 1, canleg: 2, canlourd: 1 },
+  ang: { mousquet: 5, piquiers: 4, cuirass: 3, dragons: 2, canleg: 1, canlourd: 1 },
+  sue: { mousquet: 6, piquiers: 4, canleg: 3, chevleg: 3, dragons: 1 },
+  dan: { piquiers: 4, mousquet: 4, reitres: 3, cuirass: 1, canleg: 1, canlourd: 1 },
+  ind: { guerriers: 8, tireurs: 6 } };
+const PSA = (pk, n) => { const L = Object.entries(PS[pk]), W = L.reduce((s, e) => s + e[1], 0), out = L.map(([t, w]) => [t, Math.floor(n * w / W), n * w / W % 1]);
+  let left = n - out.reduce((s, e) => s + e[1], 0); out.slice().sort((a, b) => b[2] - a[2]).forEach(e => { if (left > 0) { e[1]++; left--; } }); return out.filter(e => e[1] > 0).map(([t, k]) => [t, k]); };
 const BATAILLES = [
   { nom: 'Hannibal 40 contre Scipion 20, plaine', ter: 'Pô', pk: ['car', 'rom'], p: HANNIBAL40, e: SCIPION20 },
   { nom: 'Hannibal 40 contre Scipion 20, plaine à fleuve', ter: 'Aufide', pk: ['car', 'rom'], p: HANNIBAL40, e: SCIPION20 },
@@ -56,6 +70,15 @@ const BATAILLES = [
   { nom: 'Numides 16 contre Rome 16 (joueur numide)', ter: 'Aufide', pk: ['num', 'rom'], p: NUMID(16), e: ROME(16) },
   { nom: 'Carthage 8 contre Rome 8, petite bataille', ter: 'Pô', pk: ['car', 'rom'], p: CARTH(8), e: ROME(8) },
   { nom: 'Carthage 40 contre Rome 40, grande bataille', ter: 'Pô', pk: ['car', 'rom'], p: CARTH(40), e: ROME(40) },
+  // Pike & Shot (ps : hors de la série par défaut ; « pike » ou « tout » pour les jouer)
+  { ps: 1, nom: 'Pike & Shot : Espagne 20 contre France 20, plaine', ter: 'Pô', pk: ['esp', 'fra'], p: PSA('esp', 20), e: PSA('fra', 20) },
+  { ps: 1, nom: 'Pike & Shot : France 20 contre Espagne 20, plaine à fleuve (joueur français)', ter: 'Aufide', pk: ['fra', 'esp'], p: PSA('fra', 20), e: PSA('esp', 20) },
+  { ps: 1, nom: 'Pike & Shot : Suède 18 contre Danemark 18, plaine', ter: 'Pô', pk: ['sue', 'dan'], p: PSA('sue', 18), e: PSA('dan', 18) },
+  { ps: 1, nom: 'Pike & Shot : Angleterre 12 contre amérindiens 16, forêt', ter: 'Forêt', pk: ['ang', 'ind'], p: PSA('ang', 12), e: PSA('ind', 16) },
+  { ps: 1, nom: 'Pike & Shot : amérindiens 16 contre Angleterre 12, forêt (joueur amérindien)', ter: 'Forêt', pk: ['ind', 'ang'], p: PSA('ind', 16), e: PSA('ang', 12) },
+  { ps: 1, nom: 'Pike & Shot : Suède 12 contre Danemark 24 (un contre deux)', ter: 'Pô', pk: ['sue', 'dan'], p: PSA('sue', 12), e: PSA('dan', 24) },
+  { ps: 1, nom: 'Pike & Shot : Espagne 8 contre France 8, petite bataille', ter: 'Pô', pk: ['esp', 'fra'], p: PSA('esp', 8), e: PSA('fra', 8) },
+  { ps: 1, nom: 'Pike & Shot : Espagne 36 contre France 36, grande bataille', ter: 'Pô', pk: ['esp', 'fra'], p: PSA('esp', 36), e: PSA('fra', 36) },
 ];
 const liste = l => { const out = [], c = {}; for (const [t, n] of l) for (let i = 0; i < n; i++) { c[t] = (c[t] || 0) + 1; out.push({ t, men: COUT[t][0], label: t + ' ' + c[t] }); } return out; };
 const puissance = l => l.reduce((s, u) => s + u.men / COUT[u.t][0] * COUT[u.t][1], 0);
@@ -102,7 +125,7 @@ function jouer({ mode, tmax }) {
   const srv = await serveur(), base = `http://localhost:${srv.address().port}/`, br = await chromium.launch();
   const ctx = await br.newContext({ viewport: { width: 1280, height: 760 } });
   await ctx.route(/^https?:\/\/(?!localhost)/, rt => { const u = rt.request().url(), f = libFile(u); if (f) return rt.fulfill({ body: fs.readFileSync(f), contentType: 'application/javascript' }); if (/fonts/.test(u)) return rt.fulfill({ body: '', contentType: 'text/css' }); return LIB ? rt.abort() : rt.continue(); });
-  const taches = []; BATAILLES.forEach((sc, i) => { if (FILTRE.length && !FILTRE.every(f => sc.nom.toLowerCase().includes(f))) return; for (let g = 1; g <= GRAINES; g++) taches.push({ sc, i, g }); });
+  const taches = []; BATAILLES.forEach((sc, i) => { if (FILTRE.length ? !FILTRE.every(f => sc.nom.toLowerCase().includes(f)) : sc.ps && !TOUT) return; for (let g = 1; g <= GRAINES; g++) taches.push({ sc, i, g }); });
   const res = []; let k = 0;
   const pct = x => (x * 100).toFixed(0).padStart(3) + ' %';
   async function ouvrier() { while (k < taches.length) { const { sc, i, g } = taches[k++], c = charge(sc), a = auto(c.b); let p, r;

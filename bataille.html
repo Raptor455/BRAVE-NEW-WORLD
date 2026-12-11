@@ -167,7 +167,7 @@ try{SIZE=+localStorage.getItem('bellum.taille')||1;SHADOWS=localStorage.getItem(
 {const q=new URLSearchParams(location.search).get('taille');if(q)SIZE=+q||1}try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.pvp&&c.pvp.size)SIZE=+c.pvp.size||1}}catch(e){}/*PVP*/
 const REVUE=new URLSearchParams(location.search).has('revue'),REVUE_P=new URLSearchParams(location.search).get('revue')==='peuples'; // revue des troupes : toutes les unités et variantes d'équipement en ligne
 if(!SIZES.includes(SIZE))SIZE=1;
-const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'?1:SQ;
+const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'||k==='art'?1:SQ;
 /* Échelle du monde : la carte grandit avec la taille des unités (×√taille en largeur et en longueur). W0/H0/RIVER0 = carte d'origine, W/H/RIVER = monde de jeu. */
 /* Terrain venu de la campagne (#c=… champ t) : forêts, champs, collines, routes, ville et eau de l'endroit exact de la carte */
 const CT=(()=>{try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.t&&c.t.v)return c.t}}catch(e){}return null})();
@@ -181,7 +181,16 @@ try{if(location.hash.startsWith('#c=')){CAMP=JSON.parse(decodeURIComponent(locat
 /*PAL*/const PALS={car:{flag:'#5d3592',blk:'#6b3f9f',str:'#e3c46c',stk:'#26133b',foot:0x7a4ab6,mini:'#9b63e0',plume:0xe8e0cc,css:'#7d4fb8',lt:'#cbb1ee',pl:'violets',n:'Carthage',adj:'violet',emb:'tanit'},
   rom:{flag:'#a8332b',blk:'#ab342b',str:'#efdcaa',stk:'#3c0e0a',foot:0xc0392b,mini:'#e04a3c',plume:0x231612,css:'#bf3b31',lt:'#f1a097',pl:'rouges',n:'Rome',adj:'rouge',emb:'spqr'},
   mac:{flag:'#8a5e14',blk:'#a87a22',str:'#f0dca0',stk:'#3a2808',foot:0xc8962e,mini:'#e0b040',plume:0xe8e0cc,css:'#c8962e',lt:'#f0d080',pl:'dorés',n:'Macédoine',adj:'or',emb:'sun'},
-  syr:{flag:'#2f5a8a',blk:'#35659a',str:'#e8dcb0',stk:'#0e2238',foot:0x3f7ac0,mini:'#5a9ae0',plume:0xe8e0cc,css:'#3f7ac0',lt:'#a8c8f0',pl:'bleus',n:'Syracuse',adj:'bleu',emb:'sun'},num:{flag:'#8a5a28',blk:'#9a6a32',str:'#f0e0b8',stk:'#2e1d0c',foot:0xb07a3a,mini:'#d89a50',plume:0xe8e0cc,css:'#b07a3a',lt:'#ecc890',pl:'ocre',n:'Numidie',adj:'ocre',emb:'sun'},mae:{flag:'#5a5a5a',blk:'#6a6a6a',str:'#e0d8c8',stk:'#1a1a1a',foot:0x7a7a72,mini:'#a0a098',plume:0xe8e0cc,css:'#7a7a72',lt:'#d0d0c8',pl:'gris',n:'Masaesyles',adj:'gris',emb:'sun'},ins:{flag:'#22685c',blk:'#2a7a6c',str:'#e8dcb0',stk:'#0c2420',foot:0x2f8a7a,mini:'#4ac0aa',plume:0xe8e0cc,css:'#2f8a7a',lt:'#a8e0d4',pl:'turquoise',n:'Gaulois cisalpins',adj:'turquoise',emb:'sun'},per:{flag:'#343e86',blk:'#3c4896',str:'#e8dcb0',stk:'#10142e',foot:0x4a56a8,mini:'#6a7ae0',plume:0xe8e0cc,css:'#4a56a8',lt:'#b0b8f0',pl:'indigo',n:'Pergame',adj:'indigo',emb:'sun'},mas:{flag:'#24508a',blk:'#2c5d9e',str:'#f2ecdc',stk:'#0c1c34',foot:0x2c5d9e,mini:'#5a8ee0',plume:0xf2ecdc,css:'#2c5d9e',lt:'#b8d0f0',pl:'bleu et blanc',n:'Massalia',adj:'bleu',emb:'sun'},ath:{flag:'#4f6b3a',blk:'#5a7a42',str:'#e8dcb0',stk:'#1e2a14',foot:0x6f9a4a,mini:'#8cc060',plume:0xe8e0cc,css:'#6f9a4a',lt:'#c8e0a8',pl:'verts',n:'Athènes',adj:'vert',emb:'sun'}};
+  syr:{flag:'#2f5a8a',blk:'#35659a',str:'#e8dcb0',stk:'#0e2238',foot:0x3f7ac0,mini:'#5a9ae0',plume:0xe8e0cc,css:'#3f7ac0',lt:'#a8c8f0',pl:'bleus',n:'Syracuse',adj:'bleu',emb:'sun'},num:{flag:'#8a5a28',blk:'#9a6a32',str:'#f0e0b8',stk:'#2e1d0c',foot:0xb07a3a,mini:'#d89a50',plume:0xe8e0cc,css:'#b07a3a',lt:'#ecc890',pl:'ocre',n:'Numidie',adj:'ocre',emb:'sun'},mae:{flag:'#5a5a5a',blk:'#6a6a6a',str:'#e0d8c8',stk:'#1a1a1a',foot:0x7a7a72,mini:'#a0a098',plume:0xe8e0cc,css:'#7a7a72',lt:'#d0d0c8',pl:'gris',n:'Masaesyles',adj:'gris',emb:'sun'},ins:{flag:'#22685c',blk:'#2a7a6c',str:'#e8dcb0',stk:'#0c2420',foot:0x2f8a7a,mini:'#4ac0aa',plume:0xe8e0cc,css:'#2f8a7a',lt:'#a8e0d4',pl:'turquoise',n:'Gaulois cisalpins',adj:'turquoise',emb:'sun'},per:{flag:'#343e86',blk:'#3c4896',str:'#e8dcb0',stk:'#10142e',foot:0x4a56a8,mini:'#6a7ae0',plume:0xe8e0cc,css:'#4a56a8',lt:'#b0b8f0',pl:'indigo',n:'Pergame',adj:'indigo',emb:'sun'},mas:{flag:'#24508a',blk:'#2c5d9e',str:'#f2ecdc',stk:'#0c1c34',foot:0x2c5d9e,mini:'#5a8ee0',plume:0xf2ecdc,css:'#2c5d9e',lt:'#b8d0f0',pl:'bleu et blanc',n:'Massalia',adj:'bleu',emb:'sun'},ath:{flag:'#4f6b3a',blk:'#5a7a42',str:'#e8dcb0',stk:'#1e2a14',foot:0x6f9a4a,mini:'#8cc060',plume:0xe8e0cc,css:'#6f9a4a',lt:'#c8e0a8',pl:'verts',n:'Athènes',adj:'vert',emb:'sun'},
+  /* Brave New World (1607-1713) : les puissances, couleurs d'époque (mêmes clés que PEUPLES dans 002 et PS_ARMEE dans la campagne) */
+  esp:{flag:'#7e1418',blk:'#8e1a1e',str:'#e8b830',stk:'#2c0406',foot:0x9a1a20,mini:'#c83038',plume:0xe8b830,css:'#9a1a20',lt:'#e89aa0',pl:'rouge et or',n:'Espagne',adj:'rouge et or',emb:'sun'},
+  por:{flag:'#1e6a3a',blk:'#247a44',str:'#f2ecdc',stk:'#0a2414',foot:0x2a8a4a,mini:'#4ac070',plume:0xf2ecdc,css:'#2a8a4a',lt:'#a8e0b8',pl:'vert et blanc',n:'Portugal',adj:'vert et blanc',emb:'sun'},
+  fra:{flag:'#1c3478',blk:'#22408f',str:'#f2ecdc',stk:'#0a1430',foot:0x2848a0,mini:'#5a7ae0',plume:0xf2ecdc,css:'#2848a0',lt:'#b0c0f0',pl:'bleu et blanc',n:'France',adj:'bleu et blanc',emb:'sun'},
+  ang:{flag:'#b0281a',blk:'#c43222',str:'#efdcaa',stk:'#3c0e06',foot:0xd8402a,mini:'#f05a40',plume:0x231612,css:'#d8402a',lt:'#f8a890',pl:'rouges',n:'Angleterre',adj:'rouge',emb:'sun'},
+  hol:{flag:'#c0600e',blk:'#d06c16',str:'#f2ecdc',stk:'#3a1c04',foot:0xe07a18,mini:'#f09a40',plume:0xf2ecdc,css:'#e07a18',lt:'#f8c890',pl:'orange',n:'Provinces-Unies',adj:'orange',emb:'sun'},
+  sue:{flag:'#1d5a9a',blk:'#2468ac',str:'#f0cc30',stk:'#0a2038',foot:0x2e78c0,mini:'#4a9ae8',plume:0xf0cc30,css:'#2e78c0',lt:'#a8d0f4',pl:'bleu et jaune',n:'Suède',adj:'bleu et jaune',emb:'sun'},
+  dan:{flag:'#a01e2a',blk:'#b02634',str:'#f6f0e4',stk:'#38060c',foot:0xc02c3c,mini:'#e8505e',plume:0xf6f0e4,css:'#c02c3c',lt:'#f4b0b8',pl:'rouge et blanc',n:'Danemark',adj:'rouge et blanc',emb:'sun'},
+  ind:{flag:'#6e4420',blk:'#80502a',str:'#e8d4a8',stk:'#261606',foot:0xa0662e,mini:'#c88a48',plume:0x1a1410,css:'#a0662e',lt:'#e8c090',pl:'ocre',n:'Nations amérindiennes',adj:'ocre',emb:'sun'}};
 const PK=(CAMP&&CAMP.b&&Array.isArray(CAMP.b.pk))?CAMP.b.pk:['car','rom'],PAL=PK.map((k,i)=>PALS[k]||palX(CAMP&&CAMP.b&&CAMP.b.pkx&&CAMP.b.pkx[i])||PALS[i?'rom':'car']);/*PALX*/
 function palX(o){if(!o||!Array.isArray(o.c))return null;const [r,g,b]=o.c,h=v=>v.toString(16).padStart(2,'0'),hx=(f,a)=>'#'+[r,g,b].map(v=>h(Math.max(0,Math.min(255,Math.round(a?v+(255-v)*f:v*f))))).join(''),num=f=>parseInt(hx(f).slice(1),16);
   const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let adj='gris';if(mx-mn>30){const H=(mx===r?((g-b)/(mx-mn)+6)%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4)*60;adj=H<20||H>=330?'rouge':H<45?(mx<150?'brun':'orange'):H<70?'jaune':H<160?'vert':H<200?'turquoise':H<255?'bleu':H<290?'violet':'pourpre'}
@@ -237,14 +246,41 @@ const T={
   thureo:{name:"Thuréophores",kind:"inf",men:480,w:80,d:24,speed:15,turn:.9,atk:8.5,def:1,morale:92,tough:1,charge:1.3,ranged:{range:90,dmg:4,cd:3}},
   scythes:{name:"Archers scythes",kind:"skirm",men:300,w:62,d:12,speed:20,turn:1.6,atk:2.5,def:.6,morale:70,tough:1,charge:1,ranged:{range:220,dmg:5,cd:1.8}},
   athpelt:{name:"Peltastes",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.7,atk:4,def:.7,morale:74,tough:1,charge:1.1,ranged:{range:140,dmg:6,cd:2}},
-  hippeis:{name:"Cavaliers athéniens",kind:"cav",men:300,w:56,d:22,speed:36,turn:1.8,atk:9,def:1,morale:96,tough:1,charge:2.2}
+  hippeis:{name:"Cavaliers athéniens",kind:"cav",men:300,w:56,d:22,speed:36,turn:1.8,atk:9,def:1,morale:96,tough:1,charge:2.2},
+  /* ---- BRAVE NEW WORLD : Pike & Shot (1607-1713). Mécanique : bloc 031 ; dessin : 032 ; IA et commandes : 033.
+     pike : piques (arrête la charge de cavalerie) ; ranged.gun : arme à feu (salves, rechargement, fumée, choc moral) ;
+     ranged.ball : boulet qui traverse les rangs ; ranged.can : mitraille à courte portée ; mix : régiment mixte (types par carré) ;
+     caracole : cavalerie à pistolets qui tire et se retire ; drag : dragons (marchent à cheval, tirent pied à terre) ;
+     forest : guerriers amérindiens (bonus en forêt) ; nspl : nombre de carrés du régiment (10 par défaut). ---- */
+  piquiers:{name:"Piquiers",kind:"inf",men:600,w:84,d:30,speed:11,turn:.5,atk:7,def:1.45,morale:100,tough:1,charge:1.05,pike:1},
+  mousquet:{name:"Mousquetaires",kind:"inf",men:600,w:84,d:24,speed:13,turn:.75,atk:4,def:.8,morale:90,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  arquebuse:{name:"Arquebusiers",kind:"inf",men:600,w:84,d:24,speed:14,turn:.8,atk:4.5,def:.8,morale:85,tough:1,charge:1,ranged:{range:120,dmg:7,cd:6.5,gun:'arquebuse',rk:5}},
+  tercio:{name:"Tercio",kind:"inf",men:750,w:96,d:34,speed:10,turn:.45,atk:7,def:1.4,morale:115,tough:1,charge:1.05,pike:1,mix:{pike:'piquiers',shot:'mousquet',corners:4},ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  enfants:{name:"Enfants perdus",kind:"skirm",men:300,w:62,d:12,speed:19,turn:1.6,atk:3.5,def:.65,morale:80,tough:1,charge:1,ranged:{range:150,dmg:6,cd:5,gun:'mousquet',rk:1}},
+  cuirass:{name:"Cuirassiers",kind:"cav",men:250,w:56,d:22,speed:30,turn:1.5,atk:10,def:1.35,morale:105,tough:1,charge:2,ranged:{range:40,dmg:5,cd:12,gun:'pistolet',rk:2}},
+  reitres:{name:"Reîtres",kind:"cav",men:250,w:56,d:22,speed:32,turn:1.7,atk:8,def:1.1,morale:95,tough:1,charge:1.6,caracole:1,ranged:{range:40,dmg:6,cd:10,gun:'pistolet',rk:2}},
+  chevleg:{name:"Chevau-légers",kind:"cav",men:300,w:56,d:22,speed:37,turn:1.9,atk:9.5,def:.95,morale:100,tough:1,charge:2.4},
+  dragons:{name:"Dragons",kind:"lcav",men:300,w:56,d:20,speed:34,turn:1.9,atk:5.5,def:.9,morale:90,tough:1,charge:1.3,drag:1,ranged:{range:140,dmg:7,cd:8,gun:'mousquet',rk:3}},
+  canleg:{name:"Canons légers",kind:"art",men:12,w:40,d:24,speed:7,turn:.6,atk:2,def:.7,morale:85,tough:3,charge:1,nspl:4,ranged:{range:600,dmg:14,cd:12,gun:'canon',ball:1,can:{range:190,dmg:22}}},
+  canlourd:{name:"Canons lourds",kind:"art",men:16,w:44,d:28,speed:3.5,turn:.35,atk:2,def:.8,morale:90,tough:4,charge:1,nspl:3,ranged:{range:900,dmg:22,cd:20,gun:'canon',ball:1,can:{range:220,dmg:30}}},
+  guerriers:{name:"Guerriers amérindiens",kind:"skirm",men:300,w:62,d:12,speed:22,turn:1.8,atk:7.5,def:.85,morale:95,tough:1,charge:1.4,forest:1,ranged:{range:140,dmg:5,cd:2.6}},
+  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}}
 };
 // Peuples jouables à venir : composition de chaque armée (type de régiment → nombre) et couleur de camp
 const PEUPLES={
   rome:{n:'Rome',col:0xa8332b,armee:{hastati:4,principes:4,triarii:2,velites:4,socii:4,rcav:2,acav:2}},
   mac:{n:'Macédoine',col:0xb8862e,armee:{phalange:6,hypasp:2,peltaste:2,cretois:2,compagnons:2,thessal:2}},
   spa:{n:'Sparte',col:0x8e1f1a,armee:{spartiates:3,perieques:5,skirites:2,hilotes:3,laccav:2}},
-  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}}
+  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}},
+  /* Brave New World : armée type de chaque puissance vers 1640-1700 (mêmes poids que PS_ARMEE dans la campagne, bloc 092) */
+  esp:{n:'Espagne',col:0x9a1a20,armee:{tercio:4,mousquet:2,arquebuse:2,enfants:1,cuirass:2,chevleg:1,dragons:1,canleg:1,canlourd:1}}, // les tercios, encore à Rocroi
+  por:{n:'Portugal',col:0x2a8a4a,armee:{piquiers:3,mousquet:4,enfants:1,chevleg:3,dragons:1,canleg:2}}, // guerre de Restauration : armée légère, cavalerie nombreuse
+  fra:{n:'France',col:0x2848a0,armee:{mousquet:6,piquiers:3,cuirass:3,dragons:2,chevleg:1,canleg:2,canlourd:1}}, // l'armée de Louvois : le mousquet gagne sur la pique
+  ang:{n:'Angleterre',col:0xd8402a,armee:{mousquet:5,piquiers:4,cuirass:3,dragons:2,canleg:1,canlourd:1}}, // New Model Army : Ironsides et dragons
+  hol:{n:'Provinces-Unies',col:0xe07a18,armee:{mousquet:5,piquiers:4,enfants:1,cuirass:1,reitres:2,canleg:2,canlourd:1}}, // l'ordre de Maurice de Nassau, artillerie de siège
+  sue:{n:'Suède',col:0x2e78c0,armee:{mousquet:6,piquiers:4,canleg:3,chevleg:3,dragons:1}}, // brigades de Gustave Adolphe, canons de régiment, charge à l'épée
+  dan:{n:'Danemark',col:0xc02c3c,armee:{piquiers:4,mousquet:4,reitres:3,cuirass:1,canleg:1,canlourd:1}}, // armée à l'allemande, reîtres
+  ind:{n:'Nations amérindiennes',col:0xa0662e,armee:{guerriers:8,tireurs:6}} // guerre de forêt : embuscades, arc et fusil de traite
 };
 // Rythme façon NTW3 : mêlées longues, moral qui s'use lentement, la charge et les flancs décident
 const RUN=1.55,CAS=.42,MOR=.9,FEAR=.5;
@@ -264,7 +300,7 @@ const FORESTS=CT?CT.forests:[{x:600,y:1040,r:120},{x:2880,y:720,r:140},{x:2960,y
 const ROMAN=["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"];
 let units,projs,time,paused,started,speed=1,selected,ended,aiClock,uid;
 
-const NF0b={inf:12,skirm:10,cav:8,lcav:8,eleph:3},NR0b={inf:5,skirm:3,cav:3,lcav:3,eleph:2},NF0={},NR0={};
+const NF0b={inf:12,skirm:10,cav:8,lcav:8,eleph:3,art:3},NR0b={inf:5,skirm:3,cav:3,lcav:3,eleph:2,art:2},NF0={},NR0={};
 for(const k in NF0b){NF0[k]=Math.round(NF0b[k]*SK(k));NR0[k]=Math.round(NR0b[k]*SK(k))}
 // régiments plus grands (espacement d'origine), portées à l'échelle de la carte, vitesse un peu plus grande pour traverser
 for(const k in T){const t=T[k],q=SK(t.kind);t.w*=q;t.d*=q;t.speed*=Math.sqrt(G);if(t.ranged)t.ranged.range*=G}
@@ -995,7 +1031,7 @@ function partsOf(u){
 }
 // couleurs d'un soldat, pièce par pièce (posées une fois)
 function colorFigure(u,sl,set){
-  const L=LOOK[u.type],g=gearOf(u),k=u.T.kind,tunic=TUNIC[u.type],metal=g.helm==='fer'?IRON:BRZ;
+  const L=LOOK[u.type]||{skin:0xc69a74},g=gearOf(u),k=u.T.kind,tunic=TUNIC[u.type]||0x6a5a48,metal=g.helm==='fer'?IRON:BRZ;
   const ST={pourpre:[0x6b3f9f,0xe0b84f],rouge:[0x9b2a22,0xecd08a],noir:[0x2e2620,0xe0b84f],blanc:[0xece4d0,0x5a2f6e],ocre:[0xc08a3e,0x2e1d10],bleu:[0x2f4f7a,0xecd08a],vert:[0x3f6b4a,0xecd08a]}[g.teinte],shc=ST?ST[0]:tunic;
   set('torso',TC.setHex(tunic).multiplyScalar(sl.cv));
   TC.setHex(L.skin).multiplyScalar(.9+sl.cv*.1);set('legL',TC);set('legR',TC);set('arms',TC);set('armR',TC);set('head',TC);
@@ -1980,11 +2016,11 @@ if(CAMP&&CAMP.b&&(CAMP.b.cmd||CAMP.b.walls)){try{
     ps[0].after(p)}}catch(e){}}
 /* ================= FIN ARMÉES-CAMPAGNE ================= */
 /* ================= DÉPLOIEMENT ================= */
-// Armées venues de la campagne : infanterie en ligne (12 par rang), tirailleurs et éléphants devant, cavalerie aux ailes
+// Armées venues de la campagne : infanterie en ligne (12 par rang), tirailleurs, éléphants et canons devant, cavalerie aux ailes
 function deployCamp(){
   [[CAMP.b.p,0,1470,-1],[CAMP.b.e,1,560,1]].forEach(([L,side,y0,fw])=>{
-    const g={inf:[],skirm:[],cav:[],eleph:[]};
-    L.forEach((c,ci)=>{if(!T[c.t])return;const k=T[c.t].kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:g.cav).push([c,ci])});
+    const g={inf:[],skirm:[],cav:[],eleph:[],art:[]};
+    L.forEach((c,ci)=>{if(!T[c.t])return;const k=T[c.t].kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:k==='art'?g.art:g.cav).push([c,ci])});
     const cx=1700,add=(c,ci,x,y)=>{const u=mk(side,c.t,x,y,c.label);
       // unité créée dans l'atelier de la campagne : ses statistiques remplacent celles du type de base (vitesse et portée à l'échelle G)
       if(c.x){const X=c.x,o=Object.assign({},u.T,{name:X.name,atk:X.atk,def:X.def,morale:X.morale,charge:X.charge,speed:X.speed*Math.sqrt(G),ranged:X.ranged?{range:X.ranged.range*G,dmg:X.ranged.dmg,cd:X.ranged.cd}:null});u.T=o;u.morale=o.morale;if(X.gear)u.gear=X.gear}
@@ -1994,6 +2030,8 @@ function deployCamp(){
     g.skirm.forEach(([c,ci],i)=>{const n=g.skirm.length;add(c,ci,cx+(n>1?(i/(n-1)-.5)*half*1.8:0),y0+fw*85)});
     g.eleph.forEach(([c,ci],i)=>{const n=g.eleph.length;add(c,ci,cx+(i-(n-1)/2)*260,y0+fw*65)});
     g.cav.forEach(([c,ci],i)=>{const s=i%2?1:-1,k=Math.floor(i/2);add(c,ci,cx+s*(half+70+k*76),y0+10)});
+    // artillerie (Pike & Shot) : en batterie devant le centre de l'infanterie
+    g.art.forEach(([c,ci],i)=>{const n=g.art.length;add(c,ci,cx+(i-(n-1)/2)*Math.min(130,2*half/Math.max(1,n)),y0+fw*48)});
   });
 }
 // Revue des troupes : Carthage aligne ses unités classiques puis douze unités d'atelier qui montrent chaque pièce d'équipement ; Rome en face
@@ -2093,13 +2131,14 @@ function sideWord(dx,dy,side){ // vu depuis le camp du joueur (il regarde vers -
   if(side===1){dx=-dx;dy=-dy}
   return Math.abs(dx)>Math.abs(dy)?(dx>0?'par la droite':'par la gauche'):(dy>0?'par vos arrières':'par le front')}
 function layoutMain(list,y0,fw){
-  const g={inf:[],skirm:[],cav:[],eleph:[]};for(const u of list){const k=u.T.kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:g.cav).push(u)}
+  const g={inf:[],skirm:[],cav:[],eleph:[],art:[]};for(const u of list){const k=u.T.kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:k==='art'?g.art:g.cav).push(u)}
   const cx=1700,n=g.inf.length,perRow=n<=12?Math.max(1,n):Math.min(20,Math.max(12,Math.ceil(n/2))),nf=Math.min(perRow,n),half=Math.max(2,nf)*95/2;
   const P=(u,x,y)=>{u.x=x*G;u.y=y*G};
   g.inf.forEach((u,i)=>{const row=Math.floor(i/perRow),col=i%perRow,m=Math.min(perRow,n-row*perRow);P(u,cx+(col-(m-1)/2)*95,y0-fw*row*75)});
   g.skirm.forEach((u,i)=>{const m=g.skirm.length,w=Math.max(half*1.8,m*80);P(u,cx+(m>1?(i/(m-1)-.5)*w:0),y0+fw*85)});
   g.eleph.forEach((u,i)=>{const m=g.eleph.length;P(u,cx+(i-(m-1)/2)*Math.min(260,2*half/Math.max(1,m)),y0+fw*65)});
   g.cav.forEach((u,i)=>{const s=i%2?1:-1,k=Math.floor(i/2);P(u,cx+s*(half+70+k*76),y0+10)});
+  g.art.forEach((u,i)=>{const m=g.art.length;P(u,cx+(i-(m-1)/2)*Math.min(130,2*half/Math.max(1,m)),y0+fw*48)}); // artillerie devant le centre
 }
 const _dcE=deployCamp;
 deployCamp=function(){
@@ -2287,6 +2326,8 @@ if(!V3D){
 
   /* -- régiments -- */
   const INK='#1d150c';
+  // crochets de dessin pour les blocs suivants (Pike & Shot : 032) : sym, weapon, drawWeapon, proj, under, over, post, fiche
+  const H2=window.__d2h=window.__d2h||{};
   function shade(hex,k){const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
   function unitAngle(u){const fx=Math.cos(u.ang),fy=Math.sin(u.ang);return Math.atan2(M[1]*fx+M[3]*fy,M[0]*fx+M[2]*fy)}
   // ---- régiments : 5 petits carrés qui se fissurent avec les pertes, se brisent un à un ----
@@ -2311,10 +2352,12 @@ if(!V3D){
     if(k==='inf'){g2.moveTo(x0+m,y0+m);g2.lineTo(x0+z-m,y0+z-m);g2.moveTo(x0+z-m,y0+m);g2.lineTo(x0+m,y0+z-m);g2.stroke()}
     else if(k==='cav'||k==='lcav'){g2.moveTo(x0+z,y0);g2.lineTo(x0,y0+z);g2.stroke();if(k==='lcav'){g2.beginPath();g2.arc(x0+z*.7,y0+z*.7,z*.1,0,6.283);g2.fillStyle=INK;g2.fill()}}
     else if(k==='skirm'){g2.fillStyle=INK;for(const [a,b] of [[.32,.36],[.68,.36],[.5,.68]]){g2.beginPath();g2.arc(x0+z*a,y0+z*b,z*.1,0,6.283);g2.fill()}}
+    else if(k==='art'){g2.fillStyle=INK;g2.beginPath();g2.arc(x0+z/2,y0+z/2,z*.18,0,6.283);g2.fill()}
     else if(k==='eleph'){g2.moveTo(x0+m,y0+m);g2.lineTo(x0+z-m,y0+z-m);g2.moveTo(x0+z-m,y0+m);g2.lineTo(x0+m,y0+z-m);g2.stroke();g2.beginPath();g2.arc(x0+z/2,y0+z/2,z*.2,0,6.283);g2.fillStyle=P.str;g2.fill();g2.stroke()}}
   function sym2(k,x0,y0,z,col){const m=z*.04;g2.lineWidth=Math.max(.8,z*.06);g2.strokeStyle=col;g2.lineCap='round';g2.beginPath();
     if(k==='inf'||k==='eleph'){g2.moveTo(x0+m,y0+m);g2.lineTo(x0+z-m,y0+z-m);g2.moveTo(x0+z-m,y0+m);g2.lineTo(x0+m,y0+z-m);g2.stroke();
       if(k==='eleph'){g2.beginPath();g2.arc(x0+z/2,y0+z/2,z*.2,0,6.283);g2.stroke()}}
+    else if(k==='art'){g2.fillStyle=col;g2.beginPath();g2.arc(x0+z/2,y0+z/2,z*.2,0,6.283);g2.fill()}
     else if(k==='cav'||k==='lcav'){g2.moveTo(x0+z-m,y0+m);g2.lineTo(x0+m,y0+z-m);g2.stroke();if(k==='lcav'){g2.beginPath();g2.arc(x0+z*.7,y0+z*.7,z*.09,0,6.283);g2.fillStyle=col;g2.fill()}}
     else{g2.fillStyle=col;for(const [a,b] of [[.3,.33],[.7,.33],[.5,.7]]){g2.beginPath();g2.arc(x0+z*a,y0+z*b,z*.11,0,6.283);g2.fill()}}
     g2.lineCap='butt'}
@@ -2327,8 +2370,9 @@ if(!V3D){
     SMEAR=[]}
   // ---- armes qui s'affrontent au contact : épées, lances, haches selon l'équipement de chaque régiment ----
   let CLASH=[];
-  function weaponOf(u){if(u._wp)return u._wp;let w='epee';try{const g=gearOf(u);w=g.arm==='lance'||g.arm==='sarisse'||g.arm==='xyston'?'lance':g.arm==='hache'?'hache':'epee'}catch(e){}if(u.T.kind==='eleph')w='lance';return u._wp=w}
+  function weaponOf(u){if(H2.weapon){const w=H2.weapon(u);if(w)return w}if(u._wp)return u._wp;let w='epee';try{const g=gearOf(u);w=g.arm==='lance'||g.arm==='sarisse'||g.arm==='xyston'?'lance':g.arm==='hache'?'hache':'epee'}catch(e){}if(u.T.kind==='eleph')w='lance';return u._wp=w}
   function drawWeapon(w,L,P){ // arme couchée le long de +x, poignée à l'origine
+    if(H2.drawWeapon&&H2.drawWeapon(w,L,P))return;
     g2.lineCap='round';
     if(w==='lance'){g2.strokeStyle=INK;g2.lineWidth=3.2;g2.beginPath();g2.moveTo(-L*.35,0);g2.lineTo(L*.95,0);g2.stroke();
       g2.strokeStyle='#8a6440';g2.lineWidth=1.8;g2.stroke();
@@ -2341,7 +2385,7 @@ if(!V3D){
       g2.fillStyle='#5a3a22';g2.fillRect(-L*.12,-L*.035,L*.2,L*.07)}
     g2.lineCap='butt'}
   function drawClashes(){
-    for(const [u,e] of CLASH){if(u.dead||e.dead)continue;
+    for(const [u,e] of CLASH){if(u.dead||e.dead||!H2.clash(u,e))continue;
       const [ax,ay]=scr(u.x,u.y),[bx,by]=scr(e.x,e.y);let dx=bx-ax,dy=by-ay;const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
       const L=Math.max(11,Math.min(22,Math.min(u.w,e.w)/(u.reg!=null?1:NSQ)*s2*.9)),n=Math.max(1,Math.min(4,Math.round(Math.min(u.w,e.w)*s2/34))),wa=weaponOf(u),wb=weaponOf(e);
       const [mx,my]=scr((u.x+e.x)/2,(u.y+e.y)/2),span=Math.min(u.w,e.w)*s2*.85;
@@ -2352,7 +2396,7 @@ if(!V3D){
         for(const [w,sgn,P] of [[wa,1,PAL[u.side]],[wb,-1,PAL[e.side]]]){
           const base=Math.atan2(dy*sgn,dx*sgn); // vers l'adversaire
           g2.save();
-          if(w==='lance'){const th=(1-st)*L*.35;g2.translate(cx-dx*sgn*(L*1.05-th)+(-dy)*sgn*L*.08,cy-dy*sgn*(L*1.05-th)+dx*sgn*L*.08);g2.rotate(base+sgn*.12*st)}
+          if(w==='lance'||w==='pique'){const th=(1-st)*L*.35;g2.translate(cx-dx*sgn*(L*1.05-th)+(-dy)*sgn*L*.08,cy-dy*sgn*(L*1.05-th)+dx*sgn*L*.08);g2.rotate(base+sgn*.12*st)}
           else{const sw=st*1.05*sgn;g2.translate(cx-dx*sgn*L*.78+(-dy)*sgn*L*.3,cy-dy*sgn*L*.78+dx*sgn*L*.3);g2.rotate(base-sw)}
           drawWeapon(w,L,P);g2.restore()}
         // éclat de métal quand les fers se touchent
@@ -2436,7 +2480,7 @@ if(!V3D){
       g2.lineWidth=Math.max(.8,b*.55);g2.strokeStyle='rgba(0,0,0,.35)';g2.beginPath();g2.moveTo(x0+b,y0+z-b);g2.lineTo(x0+b,y0+b);g2.lineTo(x0+z-b,y0+b);g2.stroke();
       g2.strokeStyle=shade(P.lt||P.blk,.95).replace('rgb','rgba').replace(')',',.45)');g2.beginPath();g2.moveTo(x0+z-b,y0+b);g2.lineTo(x0+z-b,y0+z-b);g2.lineTo(x0+b,y0+z-b);g2.stroke();
       if(hk){g2.fillStyle=`rgba(255,90,50,${.5*hk})`;g2.fillRect(x0,y0,z,z)}
-      sym2(k,x0+b,y0+b,pz,tint);
+      if(!(H2.sym&&H2.sym(u,t,x0+b,y0+b,pz,tint)))sym2(k,x0+b,y0+b,pz,tint);
       if(c>.05){const nc=Math.ceil(c*cr.L.length*1.4);
         for(let i=0;i<Math.min(nc,cr.L.length);i++){const L=cr.L[i],deep=Math.min(1,c*1.6);g2.beginPath();g2.moveTo(L[0][0]*z,L[0][1]*z);const mm=1+Math.ceil(deep*(L.length-1));for(let j=1;j<mm&&j<L.length;j++)g2.lineTo(L[j][0]*z,L[j][1]*z);
           g2.lineJoin='round';g2.lineWidth=Math.max(1.8,z*.06*(.6+deep*.7));g2.strokeStyle='rgba(255,236,200,.32)';g2.stroke();g2.lineWidth=Math.max(1.1,z*.034*(.6+deep*.9));g2.strokeStyle='rgba(10,6,2,.97)';g2.stroke()}
@@ -2453,6 +2497,7 @@ if(!V3D){
     if(fight)for(const e of u.contacts){if(e.id<u.id)continue;const mx=(u.x+e.x)/2,my=(u.y+e.y)/2;
       if(Math.random()<.15)fx('dust',mx+(Math.random()-.5)*u.w*.8,my+(Math.random()-.5)*u.w*.3,{life:1.4+Math.random(),r:6+Math.random()*6,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,c:'110,86,58',a:.15});
       CLASH.push([u,e])}
+    if(H2.post)try{H2.post(u,z,shot)}catch(e){}
     if(u.moving&&(k==='cav'||k==='lcav'||k==='eleph')&&Math.random()<.15)fx('dust',u.x-Math.cos(u.ang)*u.dd*.8+(Math.random()-.5)*u.w*.5,u.y-Math.sin(u.ang)*u.dd*.8+(Math.random()-.5)*u.w*.5,{life:1.2,r:5,c:'150,128,92',a:.14});
   }
   function drawOrders(){
@@ -2470,7 +2515,8 @@ if(!V3D){
   // volées : chaque tir part en l'air en cloche (flèches haut, javelots tendus), avec sa traînée et son ombre au sol
   function drawProjs(){
     const f=Math.max(.9,Math.min(2.2,s2*1.1));
-    for(const p of projs){const ty=p.k||'fleche',R=srand(Math.floor(p.seed*1e6)),k=Math.min(1,p.t/p.dur);
+    for(const p of projs){if(H2.proj&&H2.proj(p))continue;if(p.gun)continue; // armes à feu, boulets, mitraille (Pike & Shot) : dessinés par le bloc 032
+      const ty=p.k||'fleche',R=srand(Math.floor(p.seed*1e6)),k=Math.min(1,p.t/p.dur);
       const [ax,ay]=scr(p.x0,p.y0),[bx,by]=scr(p.tx,p.ty),L=Math.hypot(bx-ax,by-ay);
       const H=Math.max(18,Math.min(260,L*(ty==='fleche'?.55:ty==='pierre'?.35:.28))),n=ty==='javelot'?6:ty==='pierre'?8:9,sp=Math.max(6,Math.min(40,8*s2));
       const at=(kk,ox,oy)=>[ax+(bx-ax)*kk+ox,ay+(by-ay)*kk+oy-H*4*kk*(1-kk)];
@@ -2516,16 +2562,20 @@ if(!V3D){
     for(const u of units){if(u.reg==null||!u.dead||u.pend||u._shat||!u._sq||!u._sq[0])continue;u._shat=1;const q=u._sq[0],z=Math.max(5,u.w*s2*.92);
       for(let i=0;i<10;i++){const an=Math.random()*6.283,sp=(40+Math.random()*60)/s2;fx('shard',q.x,q.y,{vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,life:.8+Math.random()*.6,r:Math.max(1.6,z*.18)*(.6+Math.random()*.8),c:PAL[u.side].blk,rot:an,vr:(Math.random()-.5)*12})}
       fx('dust',q.x,q.y,{life:1.2,r:u.w*.5,a:.28})}
-    drawFx(true);CLASH=[];SMEAR=[];for(const u of order)drawUnit(u);drawSmears();
+    drawFx(true);if(H2.under)try{H2.under()}catch(e){}CLASH=[];SMEAR=[];for(const u of order)drawUnit(u);drawSmears();if(H2.clash)drawClashes();
     drawFx(false);
-    drawProjs();drawBanners();
+    drawProjs();if(H2.over)try{H2.over()}catch(e){}drawBanners();
     g2.restore();
   }
   /* -- carrés indépendants : chaque régiment se partage en 10 carrés (1/10 des hommes chacun) que l'on sélectionne
         et déplace un à un. C'est au joueur (et à l'IA) d'échelonner ses rangs pour relever les carrés qui faiblissent.
         Le régiment reste un tout pour la campagne (pertes additionnées), les cartes d'unités et les corps. -- */
   const NSPL=10,SQ=16; // 10 carrés par régiment (5 de front sur 2 rangs au déploiement) // tous les carrés ont la même taille (m)
-  const T5=new Map();const tOf=T=>{let t=T5.get(T);if(!t){t=Object.assign({},T,{men:T.men/NSPL,w:SQ,d:SQ});T5.set(T,t);T5.set(t,t)}return t};
+  // Pike & Shot : T.nspl = nombre de carrés (artillerie : 4 ou 3 pièces) ; T.mix = régiment mixte (tercio : angles en mousquetaires)
+  const nOf=T=>T&&T.nspl||NSPL;
+  const T5=new Map();const tOf=T=>{let t=T5.get(T);if(!t){t=Object.assign({},T,{men:T.men/nOf(T),w:SQ,d:SQ});T5.set(T,t);T5.set(t,t)}return t};
+  const MX=new Map();const mixT=(T0,role)=>{let m=MX.get(T0);if(!m)MX.set(T0,m={});if(m[role])return m[role];const B=T[T0.mix[role]]||T0;
+    const t=Object.assign({},B,{name:T0.name,men:T0.men/nOf(T0),w:SQ,d:SQ,morale:T0.morale,speed:T0.speed,turn:T0.turn,nspl:nOf(T0),mixOf:T0,mixRole:role});delete t.mix;T5.set(t,t);return m[role]=t};
   const KIDS=new Map(); // id du régiment → ses carrés (le premier est l'unité d'origine)
   const regOf=u=>KIDS.get(u.reg!=null?u.reg:u.id)||[u];
   window.__carres={regOf,get regs(){return KIDS}};
@@ -2535,12 +2585,14 @@ if(!V3D){
     for(const u of list){if(u.reg!=null)continue;
       const T0=u.T,men=u.men,w5=SQ,c=Math.cos(u.ang),s=Math.sin(u.ang),px=-s,py=c,leg=u.leg;
       const ai=u.side===1&&T0.kind==='inf';                  // l'IA garde son second rang en relève
-      const COLS=[0,-1,1,-2,2],slots=[...COLS.map(c=>[c,0]),...COLS.map(c=>[c,-1])];
-      const T1=tOf(T0),grp=[];
-      for(let k=0;k<NSPL;k++){const v=k===0?u:Object.assign({},u,{id:uid++,contacts:[],order:null,preview:null,slots:makeSlots(T1),ib:null,tag:null,_sq:null,_cr:null,_ord:null,_gd:null,_nA:null,_men:null,_lx:null,_ly:null,genO:null,leg:null});
+      const N=nOf(T0),COLS=[0,-1,1,-2,2],slots=N===NSPL?[...COLS.map(c=>[c,0]),...COLS.map(c=>[c,-1])]:Array.from({length:N},(_,k)=>[(k-(N-1)/2)*(T0.kind==='art'?1.7:1),0]);
+      const T1=tOf(T0),grp=[];let nc=0;
+      for(let k=0;k<N;k++){const v=k===0?u:Object.assign({},u,{id:uid++,contacts:[],order:null,preview:null,slots:makeSlots(T1),ib:null,tag:null,_sq:null,_cr:null,_ord:null,_gd:null,_nA:null,_men:null,_lx:null,_ly:null,genO:null,leg:null});
         if(k>0)delete v.kills;
-        v.T=T1;v.men=men/NSPL;v.w=T1.w;v.dBase=T1.d;v.dd=T1.d*(.45+.55*frac(v));v.reg=u.id;v.rk=k;
         const [sx,sr]=slots[k%slots.length],back=sr*(T1.d+4);
+        // tercio : les carrés d'angle (colonnes ±2) en mousquetaires, les autres en piquiers
+        const T2=T0.mix?(Math.abs(sx)===2&&nc++<(T0.mix.corners||4)?mixT(T0,'shot'):mixT(T0,'pike')):T1;
+        v.T=T2;v.men=men/N;v.w=T2.w;v.dBase=T2.d;v.dd=T2.d*(.45+.55*frac(v));v.reg=u.id;v.rk=k;
         v.x=u.x+px*sx*w5*1.04+c*back;v.y=u.y+py*sx*w5*1.04+s*back;v.res=ai&&sr<0;v._sx=sx;v._sr=sr;
         if(u.order&&u.order.type==='move'&&k>0)v.order=Object.assign({},u.order,{x:u.order.x+(v.x-u.x),y:u.order.y+(v.y-u.y)});
         grp.push(v);if(k>0){units.push(v);
@@ -2593,7 +2645,7 @@ if(!V3D){
     if(u.y<BY0()-80||u.y>BY1()+80){u.fled=true;u.dead=true;selected.delete(u)}
   };
   // pertes : chaque carré ne compte que pour 1/10 du régiment (mêlée comme traits)
-  {const _h=hurt;hurt=function(e,cas){return _h.call(this,e,e&&e.reg!=null?cas/NSPL:cas)}}
+  {const _h=hurt;hurt=function(e,cas){return _h.call(this,e,e&&e.reg!=null?cas/nOf(e.T):cas)}}
   // une déroute n'ébranle les voisins que comme un cinquième de régiment
   {const _r=rout;rout=function(u){if(!u||u.reg==null)return _r.apply(this,arguments);
     const near=units.filter(o=>o!==u&&o.side===u.side&&!o.dead&&!o.routing&&Math.hypot(o.x-u.x,o.y-u.y)<190*G);
@@ -2606,7 +2658,7 @@ if(!V3D){
   {const _cr=campReturn;campReturn=function(win){
     for(const [id,grp] of KIDS){const u=grp[0];if(u.ci===undefined)continue;let m=0;
       for(const v of grp)m+=v.pend?v.men:v.dead?0:v.men*(v.fled?.7:v.routing?.85:1);
-      u.men=m;u.dead=m<=0;u.fled=false;u.routing=false;u.T=Object.assign({},u.T,{men:u.T.men*NSPL});for(const v of grp)if(v!==u)delete v.ci}
+      u.men=m;u.dead=m<=0;u.fled=false;u.routing=false;u.T=Object.assign({},u.T,{men:u.T.men*nOf(u.T)});for(const v of grp)if(v!==u)delete v.ci}
     return _cr.apply(this,arguments)}}
   // IA : les carrés de relève suivent leur régiment et montent quand un carré du premier rang plie
   {const _ai=ai;ai=function(){const r=_ai.apply(this,arguments);
@@ -2840,7 +2892,7 @@ if(!V3D){
       g2.restore()}};
   /* -- fiche d'unité : un clic gauche sur un carré, ami ou ennemi, montre le régiment : aperçu de l'atelier, équipement, statistiques -- */
   const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const KIND={inf:'Infanterie',skirm:'Tirailleurs',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants'};
+  const KIND={inf:'Infanterie',skirm:'Tirailleurs',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants',art:'Artillerie'};
   let FU=null;
   function ficheBox(){let b=document.getElementById('fiche');if(b)return b;b=document.createElement('div');b.id='fiche';b.className='hud';b.hidden=true;
     (document.getElementById('app')||document.body).appendChild(b);
@@ -2860,19 +2912,20 @@ if(!V3D){
   function payOf(u){try{const h=regOf(u)[0];if(!CAMP||!CAMP.b||h.ci==null)return null;return (h.side===0?CAMP.b.p:CAMP.b.e)[h.ci]||null}catch(e){return null}}
   function fiche(u){const b=ficheBox();if(!u){hideFiche();return}FU=u;
     const g=regOf(u),h=g[0],al=g.filter(v=>!v.dead),T=h.T,c=payOf(h),X=c&&c.x,P=PAR(),base=(c&&c.t)||h.type,gear=h.gear||(X&&X.gear)||null,k=msOf(h);
-    const men=al.reduce((a,v)=>a+v.men,0),tot=T.men*(h.reg!=null?NSPL:1),mor=al.length?al.reduce((a,v)=>a+Math.max(0,v.morale/v.T.morale),0)/al.length:0;
+    const men=al.reduce((a,v)=>a+v.men,0),tot=T.men*(h.reg!=null?nOf(T):1),mor=al.length?al.reduce((a,v)=>a+Math.max(0,v.morale/v.T.morale),0)/al.length:0;
     const svg=P&&P.svg(base,gear),eq=P&&P.gear(base,gear),pal=PAL[h.side];
-    const sym={inf:'✕',skirm:'∴',cav:'⟋',lcav:'⟋',eleph:'◆'}[T.kind]||'■';
+    const sym={inf:'✕',skirm:'∴',cav:'⟋',lcav:'⟋',eleph:'◆',art:'●'}[T.kind]||'■';
     const row=(a,v)=>v==null||v===''?'':`<span>${a}</span><span>${v}</span>`,n1=x=>(Math.round(x*100)/100).toLocaleString('fr-FR');
     let s=`<button class="fx" type="button" title="Fermer" aria-label="Fermer">×</button><div class="fh"><div class="pv${svg?'':' sym'}" style="${svg?'':'color:'+pal.lt}">${svg||sym}</div><div>
       <div class="sd" style="color:${pal.lt}">${esc2(pal.n)}</div><h4>${esc2(h.label||T.name)}</h4><div style="color:#b9a98a">${esc2(T.name)}${KIND[T.kind]?' · '+KIND[T.kind]:''}</div></div></div>
-      <div class="gr">${row('Effectif',`${Math.ceil(men*k).toLocaleString('fr-FR')} / ${Math.round(tot*k).toLocaleString('fr-FR')}`)}${h.reg!=null?row('Carrés',`${al.filter(v=>!v.routing).length} / ${NSPL}`):''}</div>
+      <div class="gr">${row('Effectif',`${Math.ceil(men*k).toLocaleString('fr-FR')} / ${Math.round(tot*k).toLocaleString('fr-FR')}`)}${h.reg!=null?row('Carrés',`${al.filter(v=>!v.routing).length} / ${g.length}`):''}</div>
       <div class="bar" title="Effectif"><i style="width:${Math.min(100,men/tot*100)}%;background:#d2ae6c"></i></div>
       <div class="bar" title="Moral"><i style="width:${Math.round(mor*100)}%;background:${mor>.5?'#9fd18c':mor>.25?'#e0883c':'#d24a3a'}"></i></div>
       <div class="tt">Statistiques</div><div class="gr">${row('Attaque',n1(T.atk))}${row('Défense',n1(T.def))}${row('Moral',Math.round(T.morale))}${row('Charge',n1(T.charge))}${row('Vitesse',Math.round(T.speed)+' m/s')}
       ${T.ranged?row('Tir',`${Math.round(T.ranged.range)} m · ${n1(T.ranged.dmg)} dégâts`):''}${T.fear?row('Effroi',T.fear):''}
       ${X&&X.weight!=null?row('Poids porté',Math.round(X.weight)+' kg'):''}${X&&X.endurance!=null?row('Endurance',Math.round(X.endurance)):''}${X&&X.missileDef!=null?row('Contre les traits',n1(X.missileDef)):''}
       ${X&&X.pierce!=null?row('Perforation',n1(X.pierce)):''}${X&&X.antiCav!=null?row('Contre la cavalerie',n1(X.antiCav)):''}${X&&X.cohesion!=null?row('Cohésion',Math.round(X.cohesion)):''}</div>`;
+    if(H2.fiche)try{s+=H2.fiche(h,al,row,n1)||''}catch(e){console.warn('fiche',e)}
     if(eq&&eq.length)s+=`<div class="tt">Équipement</div><div class="gr">${eq.map(([a,v])=>row(esc2(a),esc2(v))).join('')}</div>`;
     if(X&&X.aux&&X.aux.length)s+=`<div class="tt">Auxiliaires</div><div>${X.aux.map(esc2).join(', ')}</div>`;
     if(!svg&&!eq)s+=`<div class="tt" style="border:0;text-transform:none;letter-spacing:0">L'aperçu de l'atelier s'affiche dans les batailles lancées depuis la campagne.</div>`;
@@ -3221,7 +3274,7 @@ if(!V3D){
     else if(box.parentNode!==card){if(h)h.after(box);else card.prepend(box)}
     // les remarques des autres modules sur la bataille (murs voisins, brume…) suivent dans le volet
     const notes=DIRECT()?[...card.querySelectorAll(':scope > p')].filter(p=>p.style.display!=='none'&&p.textContent.trim()).map(p=>`<p class="ap">${esc(p.textContent.trim())}</p>`).join(''):'';
-    const KN=[['inf','Infanterie'],['skirm','Tirailleurs'],['cav','Cavalerie'],['eleph','Éléphants']],kOf=k=>k==='lcav'?'cav':k;
+    const KN=[['inf','Infanterie'],['skirm','Tirailleurs'],['cav','Cavalerie'],['eleph','Éléphants'],['art','Artillerie']],kOf=k=>k==='lcav'?'cav':k;
     const col=s=>{const U=units.filter(u=>u.side===s&&!u.dead&&!u.pend),regs=new Map();for(const u of U){const id=rkey(u);if(!regs.has(id))regs.set(id,kOf(u.T.kind))}
       const men=Math.round(U.reduce((a,u)=>a+u.men*(u._ms||1),0)),cnt={};for(const k of regs.values())cnt[k]=(cnt[k]||0)+1;const cmd=String((b.cmd&&b.cmd[s?'e':'p'])||'');
       return `<div class="ac"><div class="an"><i style="background:${PAL[s].blk}"></i>${esc(PAL[s].n||(s?b.enemy:'Vous'))}</div><div class="ag">${esc(cmd||(s?'Commandement inconnu':''))}</div><div class="at"><b>${men.toLocaleString('fr-FR')}</b> hommes · ${regs.size} régiment${regs.size>1?'s':''}</div><div class="ak">${KN.filter(k=>cnt[k[0]]).map(k=>`<span>${k[1]} ${cnt[k[0]]}</span>`).join('')}</div></div>`};
@@ -3310,6 +3363,7 @@ if(!V3D){
   {const _su7=setup;setup=function(){FIN=null;MSG2=null;return _su7.apply(this,arguments)}}
   {const _db7=drawBanners;drawBanners=function(){const r=_db7.apply(this,arguments);const m=MSG2;if(m){const a=(performance.now()-m.t)/1000;if(a>7)MSG2=null;else{g2.save();g2.globalAlpha=a<.4?a/.4:a>6?7-a:1;g2.font='bold 18px Georgia,serif';g2.textAlign='center';g2.textBaseline='middle';const tw=g2.measureText(m.tx).width+40,x=SW/2,y=SH*.27;
         g2.fillStyle='rgba(24,16,10,.9)';g2.fillRect(x-tw/2,y-20,tw,40);g2.strokeStyle=m.own?'#c0503c':'#c9a45a';g2.lineWidth=1.5;g2.strokeRect(x-tw/2,y-20,tw,40);g2.fillStyle=m.own?'#f3b0a0':'#f1e2b8';g2.fillText(m.tx,x,y);g2.restore()}}return r}}
+  window.__d2={get g2(){return g2},scr,unscr,scrAng,get s2(){return s2},get SW(){return SW},get SH(){return SH},get M(){return M},fx,FXP,INK,shade,gridOf,srand,frac:u=>frac(u),get rt(){return rt}};
   window.__pilote={get fin(){return FIN},stance:k=>applyStance(k),regMode:a=>regMode(a||mine()),relieve,scr:u=>toScreen(u.x,u.y,2),sel:()=>[...selected],get step(){return step},get kamp(){return KAMP},kdbg:()=>{let r=[ISCAMP(),!!CAMP.pvp,!!CAMP.b.walls,!!(window.__villes&&window.__villes.MODE),CAMPS_ON()];try{campsInit();r.push(!!KAMP,!!campGeom(0),!!campGeom(1))}catch(e){r.push(String(e))}return r},dep:{start:()=>startDep(),get on(){return DEP},get zone(){return DZ},end:()=>endDep()},fiche:u=>fiche(u),par:()=>PAR(),om:(x,y)=>orderMove({x,y}),oa:t=>orderAttack(t),st:ST,get alt(){return ALT},set alt(v){ALT=v}};
   /* -- effectifs affichés à l'échelle de la campagne (fil Armées, v149) : la simulation garde l'ancienne échelle,
         la campagne envoie men/ms et b.ms=1 ; on remultiplie seulement ce que l'on montre (fiche, cartes, barre, bilan). -- */
@@ -3346,11 +3400,11 @@ const _ht=hudTick;hudTick=function(){const r=_ht.apply(this,arguments);try{fixTo
         if(!d._u){const u=units.find(x=>x.side===0&&x.reg===x.id&&(x.label+' · '+x.T.name)===t&&!seen.has(x.id))||units.find(x=>x.side===0&&(x.label+' · '+x.T.name)===t&&!seen.has(x.reg));d._u=u||null}
         const u=d._u;if(!u||seen.has(u.reg!=null?u.reg:u.id)){d.style.display='none';continue}seen.add(u.reg!=null?u.reg:u.id);d.style.display='';
         const g=regOf(u),alive=g.filter(v=>!v.dead),men=alive.reduce((a,v)=>a+v.men,0),b=d.querySelector('b');if(b)b.textContent=Math.ceil(men*msOf(u)).toLocaleString('fr-FR');
-        const gi=d.querySelectorAll('.g i');if(gi[0])gi[0].style.width=Math.min(100,men/(u.T.men*NSPL)*100)+'%';
+        const gi=d.querySelectorAll('.g i');if(gi[0])gi[0].style.width=Math.min(100,men/(u.T.men*nOf(u.T))*100)+'%';
         if(gi[1]&&alive.length){const m=alive.reduce((a,v)=>a+Math.max(0,v.morale/v.T.morale),0)/alive.length;gi[1].style.width=m*100+'%';gi[1].style.background=m>.5?'#9fd18c':m>.25?'#e0883c':'#d24a3a'}
         d.classList.toggle('on',g.some(v=>selected.has(v)));d.classList.toggle('dead',!alive.length);d.classList.toggle('rout',alive.length>0&&alive.every(v=>v.routing));
         d.classList.toggle('fight',g.some(v=>!v.dead&&!v.routing&&v.contacts.length));
-        const n=alive.length;d.title=t.split(' · carrés')[0]+(n<NSPL?` · carrés : ${n}/${NSPL}`:'')}}}catch(e){}return r}}
+        const n=alive.length;d.title=t.split(' · carrés')[0]+(n<g.length?` · carrés : ${n}/${g.length}`:'')}}}catch(e){}return r}}
   renderer.render=function(){hookCards();draw2d()};
   // hors campagne, la vue de départ montre tout le front
   let zoomed=false;const _su=setup;setup=function(){const r=_su.apply(this,arguments);if(!INTRO&&!zoomed){zoomed=true;cam.dist*=.85}return r};
@@ -3856,7 +3910,7 @@ window.__son=SON;
     // pas des fantassins
     if(inf){const w=where(ix/inf,iy/inf);eT+=dt*k*1.8;if(eT>=1){eT=0;SW.thud(t,Math.min(.3,.08+inf*.012)*w.v,w.p,120)}}
     // volées : un sifflement par groupe de traits
-    const nk={};for(const p of projs){if(seenP.has(p))continue;seenP.add(p);const kk=p.k||'fleche';(nk[kk]=nk[kk]||[]).push(p)}
+    const nk={};for(const p of projs){if(seenP.has(p))continue;seenP.add(p);const kk=p.k||'fleche';if(p.ball||p.can||kk==='balle'||kk==='boulet'||kk==='mitraille')continue; /* armes à feu : sons du bloc 032 */(nk[kk]=nk[kk]||[]).push(p)}
     for(const kk in nk){const L=nk[kk],p=L[0],w=where(p.x0,p.y0);if(!rl('vol'+kk,.12))continue;SW.whoosh(t,Math.min(.35,.12+L.length*.04)*w.v,w.p,kk);
       if(kk==='pierre')SW.thud(t,.1*w.v,w.p,900)}
   }
@@ -5548,8 +5602,11 @@ function effK(e){const t=e&&e.T;return t&&t.kind==='eleph'?EFF_ELE/16:EFF_K}
    - gre « défense et usure » : arrêté au contact, le carré se défend mieux (+15 %) ; les hommes se fatiguent moins vite (Romains : un peu moins vite, relève des manipules).
    Pour tous : fatigue au corps à corps (u._fa 0..1, selon l'endurance) : jusqu'à −30 % d'attaque et −20 % de défense ; on récupère hors du contact. */
 const EQB_DOC={legion:'rom',velites:'rom',rcav:'rom',acav:'rom',lib:'car',iber:'car',gaul:'car',sling:'car',hcav:'car',ncav:'car',eleph:'car',
-  phalange:'gre',hypasp:'gre',peltaste:'gre',cretois:'gre',compagnons:'gre',thessal:'gre',athoplites:'gre',thureo:'gre',athpelt:'gre',hippeis:'gre',scythes:'gre'};
-const EQB_COH={lib:60,legion:75,phalange:68,hypasp:70,athoplites:68,compagnons:60,velites:45,gaul:45};
+  phalange:'gre',hypasp:'gre',peltaste:'gre',cretois:'gre',compagnons:'gre',thessal:'gre',athoplites:'gre',thureo:'gre',athpelt:'gre',hippeis:'gre',scythes:'gre',
+  // Pike & Shot : la pique tient (défense et usure) ; tirailleurs amérindiens et dragons harcèlent (mobilité) ; le reste sans doctrine
+  tercio:'gre',piquiers:'gre',guerriers:'car',tireurs:'car',enfants:'car',dragons:'car'};
+const EQB_COH={lib:60,legion:75,phalange:68,hypasp:70,athoplites:68,compagnons:60,velites:45,gaul:45,
+  tercio:72,piquiers:66,cuirass:62,guerriers:40,tireurs:40};
 function eqInfo(u){if(u._eq)return u._eq;let c=null;try{if(CAMP&&CAMP.b&&u.ci!=null)c=(u.side===0?CAMP.b.p:CAMP.b.e)[u.ci]||null}catch(e){}
   const X=c&&c.x,base=(c&&c.t)||u.type,doc=(X&&X.doc)||EQB_DOC[base]||null;
   const coh=X&&X.cohesion!=null?X.cohesion:(EQB_COH[base]||50),end=X&&X.endurance!=null?X.endurance:70;
@@ -5905,6 +5962,917 @@ try{const box=document.getElementById('taille');if(box&&!document.getElementById
   sel.addEventListener('change',()=>{IB.on=sel.value==='nouvelle';IB.sd={};try{localStorage.setItem('bellum.ia',sel.value)}catch(e){}})}}catch(e){}
 }
 /* ================= FIN IA PLAN DE BATAILLE ================= */
+/* ================= PIKE & SHOT : MÉCANIQUE (Brave New World) =================
+   Règles des batailles 1607-1713 (contrat : src/bataille/PIKE-SHOT.md ; dessin : bloc 032 ; IA et commandes : bloc 033).
+   Les types antiques ne passent jamais par ces règles : tout dépend de champs qu'ils n'ont pas (ranged.gun, pike, drag,
+   caracole, forest, kind 'art'), sauf le retranchement et la fumée, qui ne gênent que s'il y en a sur le terrain.
+   Unités de pertes : hurt(e,X) tue X/T.m0 d'un carré (X en hommes « d'origine » du régiment, comme le reste du code).
+   1. Armes à feu (ranged.gun) : rechargement réel. u.fire = 'roul' (contremarche : un rang sur rk tire tous les cd/rk s,
+      1/rk de la salve), 'salve' (tout le régiment d'un coup, ×1,15 de précision, choc moral 14 contre 0,6 par rang, puis rechargement 1,5 × cd),
+      'hold' (feu retenu : on reste chargé). Précision 1,3 à bout portant, 0,25 à portée maximale ; la fumée sur la ligne de tir
+      la réduit jusqu'à −55 %. Pas de tir à travers ses propres carrés (los), ni sur une mêlée où sont les siens, ni au corps à corps.
+      L'infanterie ne tire pas en marchant ; tirailleurs et pistolets oui (précision ×0,6).
+   2. Fumée : chaque tir laisse un nuage (SMOKE) qui dérive avec WIND, grossit et se dissipe en 20 à 40 s.
+   3. Hérisson (u.wantH → u.herisson 0..1, 4 s pour se former) : immobile, aucun flanc, la charge de cavalerie se brise.
+      Piques de face sans hérisson : la cavalerie perd aussi son élan et ne frappe qu'à moitié.
+   4. Caracole (reîtres ; setCaracole pour les cuirassiers) ; dragons qui mettent pied à terre après 3 s d'arrêt.
+   5. Artillerie : boulet qui traverse les carrés alignés et rebondit ; mitraille en cône à courte portée.
+   6. Retranchements (FORTS) creusés par l'infanterie immobile en 38 s ; forêt : bonus des guerriers amérindiens. */
+const PS_SMOKE=[],PS_FORTS=[],PS_WIND={x:0,y:0};
+{
+  const SMOKE=PS_SMOKE,FORTS=PS_FORTS,WIND=PS_WIND;
+  const HER_T=4,DIG_T=38,DRAG_PIED=3,DRAG_SELLE=2,SMOKE_MAX=500;
+  const rnd=()=>Math.random();
+  const gunOf=u=>u&&u.T&&u.T.ranged&&u.T.ranged.gun||null;
+  const isCav=u=>u.T.kind==='cav'||u.T.kind==='lcav';
+  const pikeOf=u=>!!(u&&u.T&&u.T.pike);                       // carré de piques (piquiers, centre du tercio)
+  const canH=u=>!!(u&&u.T&&(u.T.pike||u.T.mixOf));            // peut former le hérisson (piquiers, tout le tercio)
+  const facing=(def,x,y,lim)=>Math.abs(angDiff(Math.atan2(y-def.y,x-def.x),def.ang))<(lim||1.0);
+  const fortB=u=>u&&u.fort&&!u.moving?u.fort.b:0;
+  // abri du retranchement contre un coup venu de (x,y) : seulement de face
+  const coverK=(e,x,y,k)=>{const b=fortB(e);return b>0&&facing(e,x,y,1.25)?1-(k||.55)*b:1};
+  const forestIn=u=>!!(u&&u.T&&u.T.forest&&inForest(u));
+  function psInit(u){if(!u||u._ps)return;u._ps=1;
+    if(gunOf(u)){if(u.fire==null)u.fire='roul';if(u.load==null)u.load=1}
+    if(u.herisson==null)u.herisson=0;u.wantH=!!u.wantH;if(u.dig==null)u.dig=0;if(u.fort===undefined)u.fort=null;
+    if(u.carac===undefined)u.carac=null;if(u.wantCarac==null)u.wantCarac=!!u.T.caracole;
+    if(u.T.drag&&u.mounted==null)u.mounted=true;if(u.smokeK==null)u.smokeK=0}
+
+  /* ---------- fumée ---------- */
+  const SC=50;let SG=null,SGdirty=true;
+  function addSmoke(x,y,r,a,life){SGdirty=true;
+    for(let i=SMOKE.length-1,n=0;i>=0&&n<40;i--,n++){const c=SMOKE[i];
+      if(c.t<c.life*.3&&Math.abs(c.x-x)<c.r*.6&&Math.abs(c.y-y)<c.r*.6){c.a=Math.min(1,c.a+a*.5);c.r=Math.max(c.r,r);c.life=Math.max(c.life,c.t+life*.8);return c}}
+    const c={x,y,r,a:Math.min(1,a),t:0,life,r0:r};SMOKE.push(c);if(SMOKE.length>SMOKE_MAX)SMOKE.splice(0,SMOKE.length-SMOKE_MAX);return c}
+  function smokeTick(dt){if(!SMOKE.length)return;const w=Math.hypot(WIND.x,WIND.y);
+    for(const c of SMOKE){c.t+=dt;c.x+=WIND.x*dt;c.y+=WIND.y*dt;c.r=Math.min(c.r0*3,c.r+dt*(.25+w*.12));c.a*=Math.exp(-dt*2.4/c.life)}
+    let j=0;for(let i=0;i<SMOKE.length;i++){const c=SMOKE[i];if(c.t<c.life&&c.a>.03)SMOKE[j++]=c}SMOKE.length=j;SGdirty=true}
+  function smokeGrid(){if(!SGdirty&&SG)return SG;SG=new Map();SGdirty=false;
+    for(const c of SMOKE){const x0=Math.floor((c.x-c.r)/SC),x1=Math.floor((c.x+c.r)/SC),y0=Math.floor((c.y-c.r)/SC),y1=Math.floor((c.y+c.r)/SC);
+      for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){const k=i*131072+j;let l=SG.get(k);if(!l)SG.set(k,l=[]);l.push(c)}}
+    return SG}
+  // densité de fumée en un point (0..1)
+  function smokeAt(x,y){if(!SMOKE.length)return 0;const l=smokeGrid().get(Math.floor(x/SC)*131072+Math.floor(y/SC));if(!l)return 0;let s=0;
+    for(const c of l){const dx=x-c.x,dy=y-c.y,q=(dx*dx+dy*dy)/(c.r*c.r);if(q<1)s+=c.a*(1-q)}return Math.min(1,s)}
+  // ligne de vue de a vers b : un carré ami sur la ligne bloque le tir ; fumée moyenne le long de la ligne
+  function los(a,b){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,m0=(a.dd||16)/2+2,m1=L-(b.dd||16)/2-2;let friend=null;
+    if(units)for(const f of units){if(f===a||f.side!==a.side||f.dead||f.pend||f.routing)continue;const rx=f.x-a.x,ry=f.y-a.y,al=rx*ux+ry*uy;
+      if(al<m0||al>m1)continue;if(Math.abs(ry*ux-rx*uy)<(f.w||16)*.5+1){friend=f;break}}
+    let sm=0;const n=Math.max(2,Math.min(8,Math.round(L/30)));if(SMOKE.length){for(let i=1;i<n;i++)sm+=smokeAt(a.x+dx*i/n,a.y+dy*i/n);sm=Math.min(1,sm/(n-1)*1.6)}
+    return {ok:!friend,smoke:sm,friend}}
+
+  /* ---------- tir ---------- */
+  const seen=(s,e)=>{const B=window.__brume;try{return !B||!B.VIS||!B.VIS[s]||!B.VIS[s].size||B.seenBy(s,e)}catch(x){return true}};
+  // l'ennemi caché dans un bois (guerriers amérindiens) ne se cible qu'à moins de 90 m, sauf s'il vient de tirer ou se bat
+  const hidden=(e,d)=>forestIn(e)&&!e.contacts.length&&!(e._psT!=null&&time-e._psT<3)&&d>90*G;
+  function arcOf(u){const k=u.T.kind;if(k==='skirm'||isCav(u))return 9;return k==='art'?.45:1.2}
+  function pickTarget(u,r){const R=r.range,arc=arcOf(u),o=u.order,C=[];let side=null;
+    for(const e of units){if(e.side===u.side||e.dead||e.pend)continue;const d=Math.hypot(e.x-u.x,e.y-u.y)-(e.w||16)/3;if(d>R)continue;
+      if(!seen(u.side,e)||hidden(e,d))continue;
+      if(e.contacts.length&&e.contacts.some(f=>f.side===u.side))continue; // on ne tire pas dans une mêlée où sont les siens
+      const a=Math.atan2(e.y-u.y,e.x-u.x);if(arc<9&&Math.abs(angDiff(a,u.ang))>arc){if(!side||d<side.d)side={a,d};continue}
+      let sc=Math.max(1,d)*(1+(e.smokeK||0)*.8)*(e.routing?1.6:1);if(o&&o.type==='attack'&&o.target===e)sc*=.3;C.push([sc,e,Math.max(0,d)])}
+    u._aim=side&&!C.length?side.a:null;  // l'artillerie au repos pivote vers une cible hors de son angle de tir
+    C.sort((a,b)=>a[0]-b[0]);const art=u.T.kind==='art',hill=art&&onHill(u);
+    for(let i=0;i<C.length&&i<4;i++){const e=C[i][1],L=los(u,e);if(L.ok||hill&&!onHill(L.friend))return {e,d:C[i][2],L}}
+    return null}
+  function credit(s,e,m0){if(s&&e&&s.side!==e.side&&m0>e.men)s.kills=(s.kills||0)+(m0-e.men)}
+  function shock(e,m){if(!e||e.dead||e.routing||!(m>0))return;e.morale-=m;if(e.morale<=0)rout(e)}
+  // pertes plus fortes contre les formations profondes (boulet) : piques, hérisson ; moindres contre l'ordre lâche
+  function depthK(e){const k=e.T.kind;let d=k==='skirm'?.4:k==='lcav'?.7:k==='cav'?.9:k==='art'?.5:e.T.pike?1.35:1;
+    d*=Math.max(.6,Math.min(1.8,(e.dd||16)/16));return d*(1+.9*(e.herisson||0))}
+  function muzzle(u){const c=Math.cos(u.ang),s=Math.sin(u.ang),o=(u.dd||16)/2+3;return [u.x+c*o,u.y+s*o]}
+  function fireGun(u,r,t){const e=t.e,d=t.d,g=r.gun,pist=g==='pistolet',rk=Math.max(1,r.rk||1);
+    const salve=pist||rk===1||u.fire==='salve',part=salve?1:1/rk,q=Math.max(0,Math.min(1,d/r.range));
+    if(salve){u._cdMax=r.cd*(pist||rk===1?1:1.5)*(.9+.2*rnd());u.load=0}else u._cdMax=r.cd/rk*(.85+.3*rnd());u.cd=u._cdMax;
+    let acc=(1.3-1.05*q)*(1-.55*t.L.smoke)*(salve&&!pist?1.15:1);
+    if(u.moving)acc*=.6;if(e.T.kind==='skirm')acc*=.65;else if(isCav(e))acc*=1.1;
+    let dmg=r.dmg*6*Math.sqrt(frac(u))*part*acc;if(u.T.drag)dmg*=.75; // dragons : un homme sur quatre tient les chevaux
+    const sh=(salve?(pist?2.5:14):.6)*(1.6-1.2*q)*Math.sqrt(frac(u))*(1-.4*t.L.smoke);
+    const [x0,y0]=muzzle(u),n=salve&&!pist?2:1;
+    // smoke: une salve générale fait un grand nuage sur tout le front du carré
+    const px=-Math.sin(u.ang),py=Math.cos(u.ang);
+    for(let i=0;i<n;i++){const o=(n>1?(i-.5)*.5:0)*(u.w||16);addSmoke(x0+px*o,y0+py*o,salve&&!pist?14:9,salve&&!pist?.75:pist?.3:.35,22+rnd()*14)}
+    projs.push({x0,y0,tx:e.x+(rnd()-.5)*12,ty:e.y+(rnd()-.5)*8,t:0,dur:.05+d/1100,target:e,dmg:0,seed:rnd(),arc:0,k:pist?'pistolet':'balle',gun:g,salve:salve?1:0,
+      ps:{dmg,sh},srcU:u,src:u.id})}
+  function landGun(p){const e=p.target,s=p.srcU;if(!e||e.dead)return;e.underFire=1.5;
+    let cas=p.ps.dmg/e.T.def*(onHill(e)?.85:1)/Math.sqrt(e.T.tough||1)*coverK(e,p.x0,p.y0)*(forestIn(e)?.55:1)*(1+.3*(e.herisson||0));
+    if(e.T.kind==='eleph')cas/=6;
+    const m0=e.men;hurt(e,cas);credit(s,e,m0);
+    shock(e,p.ps.sh*coverK(e,p.x0,p.y0,.4)*(isCav(e)?1.15:1)*(forestIn(e)?.6:1))}
+  // boulet : trajectoire tendue jusqu'au point de chute (la cible), puis rebonds ; il blesse chaque carré ennemi aligné
+  function fireBall(u,r,t){const e=t.e,d=t.d+(e.w||16)/3,a=Math.atan2(e.y-u.y,e.x-u.x)+(rnd()-.5)*.035*(1+t.L.smoke),c=Math.cos(a),s=Math.sin(a);
+    const [x0,y0]=muzzle(u),D=Math.max(30,d+(rnd()-.5)*24),tot=Math.min(r.range*1.15,D+150*G);
+    const B=[D,D+65*G,D+120*G].filter(x=>x<tot).map(x=>({x:x0+c*x,y:y0+s*x}));
+    u._cdMax=u.cd=r.cd*(.9+.2*rnd());addSmoke(x0+c*6,y0+s*6,22,.85,30+rnd()*10);
+    projs.push({ball:1,gun:'canon',k:'boulet',x0,y0,tx:x0+c*D,ty:y0+s*D,ex:x0+c*tot,ey:y0+s*tot,ang:a,bounces:B,len:tot,graze:D,t:0,dur:.12+D/450,target:e,dmg:0,seed:rnd(),arc:0,hits:[],
+      ps:{dmg:r.dmg},srcU:u,src:u.id})}
+  function landBall(p){const s=p.srcU,c=Math.cos(p.ang),sn=Math.sin(p.ang),D=p.graze,tot=p.len,side=s?s.side:-1;
+    // zones où le boulet est à hauteur d'homme : fin de la trajectoire tendue, puis les rebonds (il passe au-dessus entre deux)
+    const Z=[[D*.35,D+12],[D+50*G,D+85*G],[D+110*G,tot]],inZ=a=>Z.some(z=>a>=z[0]&&a<=z[1]),C=[];
+    for(const e of units){if(e.dead||e.pend||e.side===side)continue;const rx=e.x-p.x0,ry=e.y-p.y0,al=rx*c+ry*sn;if(al<0||al>tot)continue;
+      if(Math.abs(ry*c-rx*sn)<(e.w||16)/2+1.5&&inZ(al))C.push([al,e])}
+    C.sort((a,b)=>a[0]-b[0]);let E=1;
+    for(const [al,e] of C){if(E<.15)break;const cas=p.ps.dmg*1.1*E*depthK(e)*coverK(e,p.x0,p.y0,.5)*(forestIn(e)?.6:1)/(e.T.kind==='eleph'?3:1);
+      e.underFire=1.5;const m0=e.men;hurt(e,cas);credit(s,e,m0);p.hits.push(e);shock(e,3*E*coverK(e,p.x0,p.y0,.4));E*=.72}}
+  // mitraille : un cône meurtrier (±0,12 rad) jusqu'à la portée de la mitraille
+  function fireCan(u,r,t){const e=t.e,cn=r.can,a=Math.atan2(e.y-u.y,e.x-u.x),[x0,y0]=muzzle(u);
+    u._cdMax=u.cd=r.cd*.8*(.9+.2*rnd());addSmoke(x0+Math.cos(a)*8,y0+Math.sin(a)*8,24,.9,28+rnd()*10);
+    projs.push({can:1,gun:'canon',k:'mitraille',x0,y0,tx:e.x,ty:e.y,ang:a,spread:.12,range:cn.range*1.05,t:0,dur:.08+t.d/900,target:e,dmg:0,seed:rnd(),arc:0,hits:[],
+      ps:{dmg:cn.dmg},srcU:u,src:u.id})}
+  function landCan(p){const s=p.srcU,side=s?s.side:-1;
+    for(const e of units){if(e.dead||e.pend||e.side===side)continue;const dx=e.x-p.x0,dy=e.y-p.y0,d=Math.hypot(dx,dy);if(d>p.range+(e.w||16)/2)continue;
+      if(Math.abs(angDiff(Math.atan2(dy,dx),p.ang))>p.spread+Math.atan2((e.w||16)/2,Math.max(1,d)))continue;
+      const f=Math.max(.15,1-.65*d/p.range),k=e.T.kind==='skirm'?.6:isCav(e)?1.1:1;
+      const cas=p.ps.dmg*1.5*f*k*coverK(e,p.x0,p.y0,.45)*(forestIn(e)?.6:1)*(1+.3*(e.herisson||0))/(e.T.kind==='eleph'?3:1);
+      e.underFire=1.5;const m0=e.men;hurt(e,cas);credit(s,e,m0);p.hits.push(e);shock(e,5*f*coverK(e,p.x0,p.y0,.4))}}
+  {const _sh=shoot;shoot=function(u,dt){const r=u&&u.T&&u.T.ranged;
+    if(!r||!r.gun){const n=projs.length,res=_sh.apply(this,arguments);if(projs.length>n)u._psT=time;return res}
+    if(u.routing||u.contacts.length)return;psInit(u);
+    u.cd-=dt;if(u.cd>0)return;u.load=1;
+    if(u.fire==='hold'){u.cd=0;return}
+    const k=u.T.kind,art=k==='art';
+    if(u.T.drag&&u.mounted)return;                                    // dragons : à cheval, on ne tire pas
+    if(art&&(u.moving||time-(u._movT==null?-99:u._movT)<3))return;     // la pièce se remet en batterie
+    if(k==='inf'&&u.moving)return;                                     // l'infanterie ne tire pas en marchant
+    if(isCav(u)&&!u.T.drag&&u.wantCarac&&u.carac&&u.carac!=='tir')return;
+    if(u.herisson>.5&&!pikeOf(u)&&u.T.mixOf)return;                    // mousquetaires abrités sous les piques
+    const t=pickTarget(u,r);if(!t){u.cd=.5;return}
+    u.shotT=rt;u._psT=time;
+    if(r.ball){if(r.can&&t.d<r.can.range)fireCan(u,r,t);else fireBall(u,r,t)}else fireGun(u,r,t)}}
+  {const _lp=landProj;landProj=function(p){
+    if(p&&p.ps){try{if(p.ball)landBall(p);else if(p.can)landCan(p);else landGun(p)}catch(e){console.warn('Pike & Shot, tir',e)}return}
+    const q=RNG;RNG=p;try{return _lp.apply(this,arguments)}finally{RNG=q}}}
+
+  /* ---------- corps à corps : piques, hérisson, retranchement, forêt ---------- */
+  let MEL=null,RNG=null;
+  // la cavalerie qui charge des piques de face, un hérisson ou un retranchement perd son élan
+  const breaks=(u,e)=>{if(e.dead)return false;const fr=facing(e,u.x,u.y);
+    return isCav(u)&&((e.herisson||0)>.5||pikeOf(e)&&fr)||fortB(e)>.5&&fr};
+  function meleeK(a,e){let k=1;
+    if(isCav(a)&&canH(e)){const h=e.herisson||0,fr=facing(e,a.x,a.y);if(pikeOf(e)||h>0)k*=(pikeOf(e)&&fr?.5:1)*(1-h)+.3*h}
+    if(pikeOf(a)&&isCav(e))k*=(facing(a,e.x,e.y)?1.6:1)*(1+1.4*(a.herisson||0));
+    if(isCav(a)&&e.T.drag&&e.mounted===false&&facing(e,a.x,a.y))k*=.7;
+    k*=coverK(e,a.x,a.y,.3);
+    if(forestIn(a))k*=1.35;if(forestIn(e))k*=.75;
+    return k}
+  {const _h=hurt;hurt=function(e,cas){if(e&&!e.dead&&cas>0){
+      if(MEL&&MEL!==e&&MEL.side!==e.side)cas*=meleeK(MEL,e);
+      else if(RNG&&RNG.target===e){cas*=(forestIn(e)?.55:1)*coverK(e,RNG.x0,RNG.y0)}}
+    return _h.call(this,e,cas)}}
+  {const _m=melee;melee=function(u,dt){if(!u||!u.contacts.length||u.routing)return _m.apply(this,arguments);psInit(u);
+    if(u.chargeT>0&&u.contacts.some(e=>breaks(u,e)))u.chargeT=0;
+    if(isCav(u))for(const e of u.contacts){if(e.dead||!canH(e))continue;const h=e.herisson||0;if(h>0||pikeOf(e)&&facing(e,u.x,u.y))u.morale-=(1.2+3.5*h)*dt}
+    if(u.morale<=0&&!u.routing){rout(u);return}
+    const p=MEL;MEL=u;try{return _m.apply(this,arguments)}finally{MEL=p}}}
+  {const _f=flankMult;flankMult=function(def,att){return def&&(def.herisson||0)>.5?1:_f.apply(this,arguments)}}
+
+  /* ---------- déplacements : hérisson immobile, dragons, caracole, forêt ---------- */
+  {const _mu=moveUnit;moveUnit=function(u,dt){psInit(u);
+    if(u.wantH||(u.herisson||0)>.05){u.moving=false;u.v=0;return}
+    if(u.T.drag){const o=u.order;
+      if(o&&o.type==='attack'&&o.target&&!o.target.dead&&u.T.ranged&&Math.hypot(o.target.x-u.x,o.target.y-u.y)<u.T.ranged.range*.85){
+        rotateToward(u,Math.atan2(o.target.y-u.y,o.target.x-u.x),u.T.turn,dt);u.moving=false;u.v=0;return}
+      if(!u.mounted){if(!o||o.type==='move'&&Math.hypot(o.x-u.x,o.y-u.y)<5){u._remT=0;if(o&&o.face!=null){if(rotateToward(u,o.face,u.T.turn,dt)<.02)u.order=null}else u.order=null;u.moving=false;u.v=0;return}u._remT=(u._remT||0)+dt;u.moving=false;u.v=0;if(u._remT<DRAG_SELLE)return;u.mounted=true;u._remT=0}}
+    // tireurs à pied et canons : un ordre d'attaque sans « courir » les arrête à bonne portée pour tirer (60 % de la portée ;
+    // les canons à 90 %, même au pas de course) ; avec « courir », l'infanterie charge à l'arme blanche
+    const o=u.order,g=gunOf(u),k=u.T.kind;
+    if(g&&o&&o.type==='attack'&&o.target&&!o.target.dead&&(k==='art'||(k==='inf'||k==='skirm')&&!o.run)&&u.fire!=='hold'){const t=o.target,d=Math.hypot(t.x-u.x,t.y-u.y)-(t.w||16)/3;
+      if(d<u.T.ranged.range*(k==='art'?.9:.6)){rotateToward(u,Math.atan2(t.y-u.y,t.x-u.x),u.T.turn,dt);u.moving=false;u.v=0;return}}
+    const x0=u.x,y0=u.y,r=_mu.apply(this,arguments);
+    if(u.T.forest&&u.moving&&inForest(u)){u.x=x0+(u.x-x0)*1.6;u.y=y0+(u.y-y0)*1.6} // à l'aise sous les arbres
+    return r}}
+  // caracole : approche au trot jusqu'à portée de pistolet, tir, demi-tour, rechargement à l'abri, et on recommence
+  function caracole(u){const o=u.order;
+    if(u.routing||u.contacts.length){u.carac=null;return}
+    if(o&&!o._cc){if(o.type==='attack'&&o.target&&!o.target.dead){if(u._ccT!==o.target||!u.carac){u._ccT=o.target;u.carac='approche';u._ccS=time;u._ccO=-9}}
+      else{u.carac=null;u._ccT=null;return}}
+    if(!u.carac)return;const t=u._ccT;
+    if(!t||t.dead||t.routing){u.carac=null;u._ccT=null;if(o&&o._cc)u.order=null;return}
+    const R=u.T.ranged.range,dx=t.x-u.x,dy=t.y-u.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),mine=o&&o._cc;
+    if(u.carac==='approche'){if(d<=R*.85+(t.w||16)/3){u.carac='tir';u._ccS=time}
+      else{if(!mine||time-u._ccO>.6){u._ccO=time;u.order={type:'move',x:t.x-dx/d*R*.7,y:t.y-dy/d*R*.7,face:a,run:true,_cc:1}}return}}
+    if(u.carac==='tir'){if(!mine||o.x!==u._ccX){u._ccX=u.x;u.order={type:'move',x:u.x,y:u.y,face:a,_cc:1}}else o.face=a;
+      if((u._psT==null?-1:u._psT)>=u._ccS||time-u._ccS>4){u.carac='retour';u._ccS=time;u._ccB={x:t.x-dx/d*(R+70*G),y:t.y-dy/d*(R+70*G)};u._ccX=null}else return}
+    if(u.carac==='retour'){const B=u._ccB||{x:u.x,y:u.y},there=Math.hypot(B.x-u.x,B.y-u.y)<12||time-u._ccS>9;
+      if(!there){if(!mine||o.x!==B.x)u.order={type:'move',x:B.x,y:B.y,face:null,run:true,_cc:1};return}
+      if(!mine||o.face==null)u.order={type:'move',x:u.x,y:u.y,face:a,_cc:1};else o.face=a;
+      if(u.cd<=1){u.carac='approche';u._ccS=time;u._ccO=-9}}}
+
+  /* ---------- retranchements ---------- */
+  function fortSpot(u){const c=Math.cos(u.ang),s=Math.sin(u.ang),o=(u.dd||16)/2+5;return {x:u.x+c*o,y:u.y+s*o}}
+  function fortTick(dt){
+    for(const u of units){if(u.dead||u.pend)continue;
+      if(u.wantDig){if(u.routing||u.moving||u.contacts.length){u.wantDig=false;u._digF=null}
+        else{let F=u._digF;if(!F){const p=fortSpot(u);F=FORTS.find(f=>Math.hypot(f.x-p.x,f.y-p.y)<10&&Math.abs(angDiff(f.ang,u.ang))<.5);
+            if(!F){F={x:p.x,y:p.y,ang:u.ang,w:(u.w||16)*1.25,side:u.side,b:0};FORTS.push(F);if(FORTS.length>300)FORTS.shift()}u._digF=F}
+          F.b=Math.min(1,F.b+dt/(DIG_T*(u.T.kind==='art'?.8:1)*(.6+.4/Math.max(.3,frac(u)))));u.dig=F.b;if(F.b>=1){u.wantDig=false;u._digF=null}}}
+      // occupation : un retranchement juste devant, dans le même sens
+      let best=null;if(FORTS.length&&!u.routing&&!u.moving){const c=Math.cos(u.ang),s=Math.sin(u.ang),lim=(u.dd||16)/2+14;
+        for(const f of FORTS){if(f.b<.25)continue;const rx=f.x-u.x,ry=f.y-u.y;if(Math.abs(rx)>40||Math.abs(ry)>40)continue;const al=rx*c+ry*s,lat=Math.abs(ry*c-rx*s);
+          if(al>=-2&&al<=lim&&lat<f.w/2+2&&Math.abs(angDiff(f.ang,u.ang))<.7&&(!best||f.b>best.b))best=f}}
+      u.fort=best}}
+
+  /* ---------- pas de simulation ---------- */
+  let smT=0;
+  {const _st=step;step=function(dt){
+    if(units)for(const u of units){if(u.dead||u.pend)continue;psInit(u);if(u.wantCarac&&isCav(u)&&u.T.ranged)try{caracole(u)}catch(e){console.warn(e)}}
+    const r=_st.apply(this,arguments);
+    try{if(!units)return r;smokeTick(dt);
+      // le vent tourne doucement
+      const wa=Math.atan2(WIND.y,WIND.x)+(rnd()-.5)*.02*dt,ws=Math.hypot(WIND.x,WIND.y);WIND.x=Math.cos(wa)*ws;WIND.y=Math.sin(wa)*ws;
+      smT-=dt;const sm=smT<=0;if(sm)smT=.25;
+      for(const u of units){if(u.dead||u.pend)continue;
+        if(u.moving)u._movT=time;
+        // hérisson : se forme à l'arrêt, se défait en 2 s
+        if(canH(u)){if(u.routing){u.wantH=false;u.herisson=0}
+          else if(u.wantH&&!u.moving)u.herisson=Math.min(1,(u.herisson||0)+dt/HER_T*(u.contacts.length?.4:1)*(u.T.mixOf?.8:1));
+          else if(!u.wantH&&u.herisson)u.herisson=Math.max(0,u.herisson-dt/2)}
+        // dragons : pied à terre après 3 s d'arrêt
+        if(u.T.drag){if(u.moving||u.routing)u._stillT=0;else u._stillT=(u._stillT||0)+dt;if(u.mounted&&u._stillT>=DRAG_PIED&&!u.contacts.length&&!u.routing)u.mounted=false;if(u.routing)u.mounted=true}
+        // la cavalerie qui vient buter contre un hérisson ou des piques de face : pertes et moral au choc
+        if(isCav(u)&&!u.routing){const n=u.contacts.length;if(n&&!u._psC)for(const e of u.contacts){if(!canH(e)||e.dead)continue;const h=e.herisson||0;
+            if(h>.5||pikeOf(e)&&facing(e,u.x,u.y)){const m0=u.men;hurt(u,(4+10*h)*(pikeOf(e)?1:.5));credit(e,u,m0);shock(u,4+8*h)}}
+          u._psC=n}
+        if(gunOf(u)){if(u.cd>0&&u._cdMax)u.load=Math.max(0,Math.min(1,1-u.cd/u._cdMax));else u.load=1}
+        // l'artillerie au repos pivote vers sa cible
+        if(u.T.kind==='art'&&u._aim!=null&&!u.order&&!u.contacts.length&&!u.routing){if(rotateToward(u,u._aim,u.T.turn,dt)<.02)u._aim=null}
+        if(sm)u.smokeK=SMOKE.length?smokeAt(u.x,u.y):0}
+      fortTick(dt)}catch(e){console.warn('Pike & Shot',e)}
+    return r}}
+  {const _su=setup;setup=function(){SMOKE.length=0;FORTS.length=0;const a=rnd()*Math.PI*2,s=1.5+rnd()*2;WIND.x=Math.cos(a)*s;WIND.y=Math.sin(a)*s;SGdirty=true;
+    const r=_su.apply(this,arguments);try{for(const u of units)psInit(u)}catch(e){}return r}}
+
+  /* ---------- ordres ---------- */
+  const each=(u,f)=>{if(!u)return false;if(Array.isArray(u)||u instanceof Set){let ok=false;for(const v of u)ok=f(v)||ok;return ok}return f(u)};
+  function setFire(u,mode){return each(u,v=>{if(!gunOf(v)||!['roul','salve','hold'].includes(mode))return false;psInit(v);const r=v.T.ranged;
+    // passer de la contremarche à la salve générale : les rangs qui viennent de tirer doivent finir de recharger
+    if(mode==='salve'&&v.fire==='roul'&&v._psT!=null&&time-v._psT<r.cd&&(r.rk||1)>1){v._cdMax=r.cd*.6;v.cd=Math.max(v.cd,v._cdMax)}
+    v.fire=mode;return true})}
+  function setHerisson(u,on){return each(u,v=>{if(!canH(v)||v.dead)return false;psInit(v);v.wantH=!!on;if(on){v.order=null;v.wantDig=false}return true})}
+  function entrench(u){return each(u,v=>{if(!v||v.dead||v.routing||!['inf','art','skirm'].includes(v.T.kind))return false;psInit(v);v.wantDig=true;v.order=null;return true})}
+  function setCaracole(u,on){return each(u,v=>{if(!v||!isCav(v)||!v.T.ranged||v.T.drag)return false;psInit(v);v.wantCarac=!!on;if(!on){v.carac=null;if(v.order&&v.order._cc)v.order=v._ccT&&!v._ccT.dead?{type:'attack',target:v._ccT}:null;v._ccT=null}return true})}
+  window.__ps={SMOKE,FORTS,WIND,smokeAt,los,setFire,setHerisson,entrench,setCaracole,addSmoke,psInit};
+}
+/* ================= FIN PIKE & SHOT : MÉCANIQUE ================= */
+/* ================= PIKE & SHOT : DESSIN (Brave New World) ================= */
+/* --- équipement et teint par défaut des nouveaux types (l'ancienne vue 3D et gearOf() en ont besoin pour ne pas casser) --- */
+{
+  const GD={
+    piquiers:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'sarisse',jet:'aucune'},
+    mousquet:{helm:'fer',crest:'rien',armor:'tunique',shield:'aucun',arm:'epee',jet:'aucune'},
+    arquebuse:{helm:'fer',crest:'rien',armor:'tunique',shield:'aucun',arm:'epee',jet:'aucune'},
+    tercio:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'sarisse',jet:'aucune'},
+    enfants:{helm:'cuir',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'},
+    cuirass:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'longue',jet:'aucune'},
+    reitres:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'epee',jet:'aucune'},
+    chevleg:{helm:'fer',crest:'plumes',armor:'cuir',shield:'aucun',arm:'epee',jet:'aucune'},
+    dragons:{helm:'cuir',crest:'rien',armor:'cuir',shield:'aucun',arm:'epee',jet:'aucune'},
+    canleg:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'},
+    canlourd:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'},
+    guerriers:{helm:'nu',crest:'plumes',armor:'tunique',shield:'aucun',arm:'hache',jet:'arc'},
+    tireurs:{helm:'nu',crest:'plumes',armor:'tunique',shield:'aucun',arm:'hache',jet:'aucune'}};
+  const SKIN={guerriers:0xa8683e,tireurs:0xa8683e};
+  try{for(const k in T){if(typeof GEAR_DEF!=='undefined'&&!GEAR_DEF[k])GEAR_DEF[k]=GD[k]||{helm:'fer',crest:'rien',armor:'tunique',shield:'aucun',arm:'epee',jet:'aucune'};
+    if(typeof LOOK!=='undefined'&&!LOOK[k])LOOK[k]={skin:SKIN[k]||0xd2a882};
+    if(typeof TUNIC!=='undefined'&&TUNIC[k]==null)TUNIC[k]=SKIN[k]?0x8a5a32:0x5a5048}}catch(e){console.warn('[pike-shot dessin]',e)}
+}
+/* --- Pike & Shot à l'écran : symboles des nouveaux régiments, armes au contact, feu, fumée, boulets, hérisson, retranchements, sons.
+   Lit seulement l'état posé par la mécanique (031, voir PIKE-SHOT.md) : u.fire, u.load, u.shotT, u.herisson, u.dig, u.fort, u.carac,
+   u.mounted, u.smokeK, window.__ps.{SMOKE,FORTS,WIND} et les projectiles ball/can. Tout reste sûr si ces champs manquent.
+   Se branche sur les crochets de la vue 2D (window.__d2h : sym, post, weapon, drawWeapon, proj, under, over, fiche ; window.__d2). --- */
+{
+  const H=window.__d2h=window.__d2h||{},D=()=>window.__d2;
+  const PS=()=>window.__ps||null;
+  const gunOf=t=>t&&t.ranged&&t.ranged.gun||null;
+  const TT=u=>(typeof T!=='undefined'&&T[u.type])||u.T||{};      // type du régiment (le carré peut avoir son propre u.T)
+  const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
+  const PSTYPES=new Set(['piquiers','mousquet','arquebuse','tercio','enfants','cuirass','reitres','chevleg','dragons','canleg','canlourd','guerriers','tireurs']);
+  // carré du tercio sans u.T propre : les angles (mangas) sont des mousquetaires
+  function tercioShot(u){const g=regOf(u),i=g.indexOf(u),n=g.length;if(i<0||n<4)return false;const C=Math.ceil(n/2);return i===0||i===C-1||i===C||i===n-1}
+  // rôle d'un carré : ce que montre sa plaque
+  function role(u){const t=u.T||{},R=TT(u),ty=u.type,k=t.kind,g=gunOf(t);
+    if(k==='art'||R.kind==='art')return 'canon';
+    if(t.drag||R.drag)return u.mounted===false?'dragpied':'dragcheval';
+    if(ty==='guerriers')return 'guerrier';
+    if(ty==='tireurs')return 'tireur';
+    if(k==='cav'||k==='lcav'){if(!PSTYPES.has(ty))return null;return ty==='cuirass'?'cuirass':(t.caracole||R.caracole)?'reitre':g?'reitre':'cavalier'}
+    if(t.mix||(R.mix&&t===R)){return tercioShot(u)?'mousquet':'pique'}
+    if(t.pike&&!g)return 'pique';
+    if(t.pike&&g)return 'pique';
+    if(g==='mousquet'||g==='arquebuse'||g==='fusil')return k==='skirm'?'enfants':g==='arquebuse'?'arquebuse':'mousquet';
+    return null}
+  H.role=role;
+
+  /* ---------- symboles gravés sur la plaque (repère du carré : +x = front) ---------- */
+  function musket(g,x0,cy,z,len,fork){const lw=Math.max(.9,z*.075);
+    g.beginPath();g.moveTo(x0+z*.06,cy-z*.11);g.lineTo(x0+z*.36,cy-z*.05);g.lineTo(x0+z*.36,cy+z*.05);g.lineTo(x0+z*.06,cy+z*.15);g.closePath();g.fill();
+    g.lineWidth=lw;g.beginPath();g.moveTo(x0+z*.34,cy);g.lineTo(x0+z*len,cy);g.stroke();
+    if(fork){g.lineWidth=Math.max(.7,z*.05);g.beginPath();g.moveTo(x0+z*.72,cy-z*.03);g.lineTo(x0+z*.72,cy+z*.3);g.moveTo(x0+z*.64,cy-z*.06);g.lineTo(x0+z*.72,cy+z*.03);g.lineTo(x0+z*.8,cy-z*.06);g.stroke()}}
+  function diag(g,x0,y0,z){const m=z*.04;g.beginPath();g.moveTo(x0+z-m,y0+m);g.lineTo(x0+m,y0+z-m);g.stroke()}
+  function feather(g,x,y,z,a){g.save();g.translate(x,y);g.rotate(a);g.beginPath();g.ellipse(0,0,z*.16,z*.05,0,0,6.283);g.fill();g.restore()}
+  function glyph(r,x0,y0,z,col){const g=D().g2,cx=x0+z/2,cy=y0+z/2,lw=Math.max(.8,z*.065);
+    g.strokeStyle=col;g.fillStyle=col;g.lineWidth=lw;g.lineCap='round';g.lineJoin='round';
+    if(r==='pique'){ // trois piques pointées vers l'ennemi
+      for(const o of [-.28,0,.28]){const y=cy+o*z;g.lineWidth=lw;g.beginPath();g.moveTo(x0+z*.06,y);g.lineTo(x0+z*.76,y);g.stroke();
+        g.beginPath();g.moveTo(x0+z*.96,y);g.lineTo(x0+z*.74,y-z*.07);g.lineTo(x0+z*.74,y+z*.07);g.closePath();g.fill()}}
+    else if(r==='mousquet')musket(g,x0,cy,z,.95,true);
+    else if(r==='arquebuse'){musket(g,x0,cy-z*.18,z,.8,false);musket(g,x0,cy+z*.2,z,.8,false)}
+    else if(r==='enfants'||r==='tireur'){for(const [a,b] of [[.3,.3],[.3,.7],[.62,.5]]){g.beginPath();g.arc(x0+z*a,y0+z*b,z*.09,0,6.283);g.fill();g.lineWidth=Math.max(.7,z*.05);g.beginPath();g.moveTo(x0+z*a,y0+z*b);g.lineTo(x0+z*(a+.3),y0+z*b);g.stroke()}
+      if(r==='tireur')feather(g,x0+z*.8,y0+z*.18,z,-.9)}
+    else if(r==='guerrier'){ // arc bandé et flèche, plume
+      g.beginPath();g.arc(x0+z*.3,cy,z*.4,-1.05,1.05);g.stroke();g.lineWidth=Math.max(.6,z*.035);g.beginPath();g.moveTo(x0+z*.3+Math.cos(1.05)*z*.4,cy-Math.sin(1.05)*z*.4);g.lineTo(x0+z*.42,cy);g.lineTo(x0+z*.3+Math.cos(1.05)*z*.4,cy+Math.sin(1.05)*z*.4);g.stroke();
+      g.lineWidth=Math.max(.7,z*.05);g.beginPath();g.moveTo(x0+z*.42,cy);g.lineTo(x0+z*.92,cy);g.stroke();g.beginPath();g.moveTo(x0+z*.96,cy);g.lineTo(x0+z*.84,cy-z*.06);g.lineTo(x0+z*.84,cy+z*.06);g.closePath();g.fill();
+      feather(g,x0+z*.2,y0+z*.16,z,-.6)}
+    else if(r==='cuirass'){diag(g,x0,y0,z);g.beginPath();g.moveTo(cx-z*.17,cy-z*.2);g.lineTo(cx+z*.17,cy-z*.2);g.quadraticCurveTo(cx+z*.2,cy+z*.12,cx,cy+z*.24);g.quadraticCurveTo(cx-z*.2,cy+z*.12,cx-z*.17,cy-z*.2);g.fill()}
+    else if(r==='reitre'){diag(g,x0,y0,z);for(const [a,b] of [[.28,.28],[.72,.72]]){g.beginPath();g.arc(x0+z*a,y0+z*b,z*.09,0,6.283);g.fill()}}
+    else if(r==='cavalier')diag(g,x0,y0,z);
+    else if(r==='dragcheval'){diag(g,x0,y0,z);g.lineWidth=Math.max(.7,z*.05);g.beginPath();g.moveTo(x0+z*.15,y0+z*.78);g.lineTo(x0+z*.55,y0+z*.78);g.stroke()}
+    else if(r==='dragpied'){musket(g,x0,cy-z*.06,z,.92,false);g.lineWidth=Math.max(.7,z*.05);g.beginPath();g.arc(x0+z*.2,y0+z*.78,z*.11,Math.PI,0);g.stroke()}
+    else if(r==='canon'){ // fût sur son affût : flasque, deux roues, crosse en arrière
+      g.lineWidth=Math.max(.8,z*.06);g.beginPath();g.moveTo(x0+z*.36,cy);g.lineTo(x0+z*.04,cy);g.stroke();
+      for(const s of [-1,1]){g.fillRect(x0+z*.3,cy+s*z*.3-z*.06,z*.26,z*.12)}
+      g.beginPath();g.moveTo(x0+z*.24,cy-z*.13);g.lineTo(x0+z*.94,cy-z*.075);g.lineTo(x0+z*.94,cy+z*.075);g.lineTo(x0+z*.24,cy+z*.13);g.closePath();g.fill();
+      g.beginPath();g.arc(x0+z*.22,cy,z*.1,0,6.283);g.fill()}
+    g.lineCap='butt';g.lineJoin='miter'}
+  H.sym=function(u,t,x0,y0,z,tint){const r=role(u);if(!r)return false;glyph(r,x0,y0,z,tint);return true};
+
+  /* ---------- autour du carré : piques abaissées, hérisson, chevaux tenus, servants, terrassement, caracole ---------- */
+  const fin=v=>typeof v==='number'&&v===v;
+  function pikes(g,z,front,all,ph){ // piques sortant du bord du carré (repère : +x = front)
+    const sides=all>0?[0,1,2,3]:[0],n=z>26?4:3;
+    for(const sd of sides){const L=z*(sd===0?Math.max(front,all):all)*(.95+.06*Math.sin(ph+sd));if(L<1)continue;
+      g.save();g.rotate(sd*Math.PI/2);
+      for(let i=0;i<n;i++){const y=(i/(n-1)-.5)*z*.8,x=z*.5;g.strokeStyle='rgba(29,21,12,.85)';g.lineWidth=Math.max(1.2,z*.055);g.beginPath();g.moveTo(x-z*.15,y);g.lineTo(x+L,y);g.stroke();
+        g.strokeStyle='#8a6440';g.lineWidth=Math.max(.6,z*.028);g.stroke();
+        g.fillStyle='#c9ced2';g.beginPath();g.moveTo(x+L+Math.max(1.8,z*.09),y);g.lineTo(x+L-.5,y-Math.max(.8,z*.028));g.lineTo(x+L-.5,y+Math.max(.8,z*.028));g.closePath();g.fill()}
+      g.restore()}}
+  function horse(g,x,y,z,col){g.save();g.translate(x,y);g.fillStyle='rgba(12,8,3,.3)';g.beginPath();g.ellipse(z*.03,z*.04,z*.19,z*.08,0,0,6.283);g.fill();
+    g.fillStyle=col;g.strokeStyle='rgba(20,14,8,.9)';g.lineWidth=Math.max(.6,z*.025);g.beginPath();g.ellipse(0,0,z*.17,z*.07,0,0,6.283);g.fill();g.stroke();
+    g.beginPath();g.ellipse(-z*.21,0,z*.06,z*.035,0,0,6.283);g.fill();g.stroke();g.restore()}
+  function man(g,x,y,z,col){g.fillStyle=col;g.strokeStyle='rgba(20,14,8,.9)';g.lineWidth=Math.max(.6,z*.025);g.beginPath();g.arc(x,y,Math.max(1.3,z*.06),0,6.283);g.fill();g.stroke()}
+  H.post=function(u,z){const d=D();if(!d||!u._sq)return;const r=role(u);
+    const her=fin(u.herisson)?Math.max(0,Math.min(1,u.herisson)):0,fight=u.contacts&&u.contacts.length>0,dig=fin(u.dig)?u.dig:0,car=u.carac;
+    const dpied=r==='dragpied',can=r==='canon',pk=r==='pique';
+    if(!(pk&&(her>.02||fight))&&!dpied&&!can&&!(dig>0&&dig<1)&&!car)return;
+    const g=d.g2,P=PAL[u.side],rt0=d.rt;
+    for(const q of u._sq){if(!q||!(q.x===q.x))continue;const [sx,sy]=d.scr(q.x,q.y),a=d.scrAng(q.a);g.save();g.translate(sx,sy);g.rotate(a);if(u.routing)g.globalAlpha=.5;
+      if(pk&&(her>.02||fight))pikes(g,z,fight?.55+.12*Math.sin(rt0*7+u.id):her*.55,her*.55,rt0*3+u.id);
+      if(dpied&&z>6){for(const s of [-1,1])horse(g,-z*.95,s*z*.24,z,s<0?'#5a3d26':'#7a5634');man(g,-z*.72,0,z,P.blk);
+        g.strokeStyle='rgba(30,20,10,.5)';g.lineWidth=.7;g.beginPath();g.moveTo(-z*.72,0);g.lineTo(-z*.82,-z*.2);g.moveTo(-z*.72,0);g.lineTo(-z*.82,z*.2);g.stroke()}
+      if(can&&z>8){const sh=u.shotT!=null&&rt0-u.shotT<.6?1-(rt0-u.shotT)/.6:0; // servants : écouvillon, refouloir, boute-feu ; ils s'écartent au coup
+        for(const [x,y] of [[-.66,-.34],[-.66,.34],[-.85,0]])man(g,z*(x-sh*.08),z*y*(1+sh*.3),z,P.blk);
+        if(sh>0){g.fillStyle=`rgba(255,220,140,${sh*.5})`;g.beginPath();g.arc(-z*.85,0,z*.06,0,6.283);g.fill()}}
+      if(dig>0&&dig<1){ // terre remuée devant le carré, qui monte avec le travail
+        g.fillStyle='rgba(98,70,40,.75)';g.beginPath();g.ellipse(z*.72,0,z*.12+z*.1*dig,z*.5*Math.min(1,.3+dig),0,0,6.283);g.fill();
+        g.strokeStyle='rgba(60,40,20,.6)';g.setLineDash([3,3]);g.lineWidth=1;g.strokeRect(z*.58,-z*.55,z*.3,z*1.1);g.setLineDash([]);
+        if(Math.random()<.12)d.fx('dust',q.x+Math.cos(q.a)*u.w*.6,q.y+Math.sin(q.a)*u.w*.6,{life:.8,r:2.5,c:'98,70,40',a:.4,vx:(Math.random()-.5)*8,vy:(Math.random()-.5)*8})}
+      if(car&&z>6){ // caracole : la boucle du rang qui tire puis tourne bride
+        g.strokeStyle=P.lt||'#fff2c0';g.globalAlpha*=.85;g.lineWidth=1.3;g.setLineDash([3,2]);g.beginPath();
+        if(car==='retour'){g.arc(z*.1,-z*.75,z*.45,0,Math.PI,true)}else{g.moveTo(-z*.5,-z*.75);g.lineTo(z*.6,-z*.75)}
+        g.stroke();g.setLineDash([]);const [ex,ey,ea]=car==='retour'?[-z*.35,-z*.75,Math.PI/2]:[z*.6,-z*.75,0];
+        g.fillStyle=g.strokeStyle;g.beginPath();g.moveTo(ex+Math.cos(ea)*4,ey+Math.sin(ea)*4);g.lineTo(ex+Math.cos(ea+2.4)*4,ey+Math.sin(ea+2.4)*4);g.lineTo(ex+Math.cos(ea-2.4)*4,ey+Math.sin(ea-2.4)*4);g.closePath();g.fill()}
+      g.restore()}};
+
+  /* ---------- armes au contact ---------- */
+  H.clash=(u,e)=>!!(role(u)||role(e));
+  H.weapon=function(u){const r=role(u);if(!r)return null;
+    return r==='pique'?'pique':r==='mousquet'||r==='arquebuse'||r==='enfants'||r==='dragpied'?'crosse':r==='guerrier'||r==='tireur'?'cassetete':r==='canon'?'ecouvillon':r==='cuirass'||r==='reitre'?'epee':'sabre'};
+  H.drawWeapon=function(w,L,P){const g=D().g2;
+    if(w==='pique'){ // pique de 5 m : bien plus longue que la lance
+      g.lineCap='round';g.strokeStyle='#1d150c';g.lineWidth=3;g.beginPath();g.moveTo(-L*.9,0);g.lineTo(L*1.6,0);g.stroke();g.strokeStyle='#9a7448';g.lineWidth=1.6;g.stroke();
+      g.fillStyle='#dfe3e6';g.strokeStyle='#1d150c';g.lineWidth=.9;g.beginPath();g.moveTo(L*1.82,0);g.lineTo(L*1.6,-L*.05);g.lineTo(L*1.6,L*.05);g.closePath();g.fill();g.stroke();g.lineCap='butt';return true}
+    if(w==='crosse'){ // mousquet retourné, tenu par le canon : la crosse sert de massue (pas encore de baïonnette)
+      g.lineCap='round';g.strokeStyle='#1d150c';g.lineWidth=2.6;g.beginPath();g.moveTo(-L*.15,0);g.lineTo(L*.5,0);g.stroke();g.strokeStyle='#6d7276';g.lineWidth=1.3;g.stroke();
+      g.fillStyle='#7a5230';g.strokeStyle='#1d150c';g.lineWidth=1;g.beginPath();g.moveTo(L*.46,-L*.05);g.lineTo(L*1.02,-L*.12);g.lineTo(L*1.06,L*.14);g.lineTo(L*.46,L*.06);g.closePath();g.fill();g.stroke();g.lineCap='butt';return true}
+    if(w==='sabre'){g.fillStyle='#e2e6e8';g.strokeStyle='#1d150c';g.lineWidth=1.1;g.beginPath();g.moveTo(L*.12,-L*.05);g.quadraticCurveTo(L*.6,-L*.1,L*1.02,-L*.2);g.quadraticCurveTo(L*.62,L*.02,L*.12,L*.05);g.closePath();g.fill();g.stroke();
+      g.strokeStyle=P.str;g.lineWidth=1.4;g.beginPath();g.arc(L*.06,0,L*.1,-1.6,1.6);g.stroke();g.fillStyle='#3a2616';g.fillRect(-L*.14,-L*.035,L*.2,L*.07);return true}
+    if(w==='cassetete'){g.lineCap='round';g.strokeStyle='#1d150c';g.lineWidth=2.8;g.beginPath();g.moveTo(-L*.1,0);g.lineTo(L*.78,0);g.stroke();g.strokeStyle='#8a5a32';g.lineWidth=1.5;g.stroke();
+      g.fillStyle='#6a4426';g.strokeStyle='#1d150c';g.lineWidth=1;g.beginPath();g.arc(L*.86,0,L*.14,0,6.283);g.fill();g.stroke();
+      g.fillStyle='#d9d2c0';g.beginPath();g.moveTo(L*.86,-L*.13);g.lineTo(L*.8,-L*.3);g.lineTo(L*.92,-L*.14);g.closePath();g.fill();g.stroke();
+      g.fillStyle='#b8322a';g.beginPath();g.ellipse(L*.1,L*.06,L*.12,L*.03,.5,0,6.283);g.fill();g.lineCap='butt';return true}
+    if(w==='ecouvillon'){g.lineCap='round';g.strokeStyle='#1d150c';g.lineWidth=2.4;g.beginPath();g.moveTo(-L*.3,0);g.lineTo(L*1.05,0);g.stroke();g.strokeStyle='#9a7448';g.lineWidth=1.2;g.stroke();
+      g.fillStyle='#3a3028';g.fillRect(L*.95,-L*.08,L*.22,L*.16);g.lineCap='butt';return true}
+    return false};
+
+  /* ---------- fumée de poudre : nuages de __ps.SMOKE, bouffées locales au départ du coup ---------- */
+  const SPR=[0,1,2].map(i=>{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),R=(()=>{let s=17+i*31;return ()=>(s=(s*16807)%2147483647)/2147483647})();
+    for(let k=0;k<7;k++){const a=R()*6.283,d=k?14+R()*14:0,x=48+Math.cos(a)*d,y=48+Math.sin(a)*d,r=k?18+R()*12:30;
+      const gr=g.createRadialGradient(x-r*.25,y-r*.3,r*.1,x,y,r);gr.addColorStop(0,'rgba(246,244,238,.85)');gr.addColorStop(.55,'rgba(222,220,212,.55)');gr.addColorStop(1,'rgba(200,198,190,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.283);g.fill()}
+    return c});
+  const PUFF=[];let lastRt=null;
+  function puff(x,y,r,a,life,vx,vy){if(PUFF.length>260)PUFF.splice(0,PUFF.length-200);PUFF.push({x,y,r,a,t:0,life,vx:vx||0,vy:vy||0,s:(Math.random()*3)|0})}
+  function stepPuff(dt){const W=(PS()&&PS().WIND)||{x:1.2,y:.4};for(let i=PUFF.length-1;i>=0;i--){const p=PUFF[i];p.t+=dt;if(p.t>=p.life){PUFF.splice(i,1);continue}
+      p.x+=(p.vx+W.x)*dt;p.y+=(p.vy+W.y)*dt;p.vx*=1-dt*2.5;p.vy*=1-dt*2.5}}
+  function cloud(d,x,y,r,al,s){if(al<.01)return;const [sx,sy]=d.scr(x,y),R=Math.max(4,r*d.s2);if(sx<-R||sy<-R||sx>d.SW+R||sy>d.SH+R)return;
+    const g=d.g2;g.globalAlpha=Math.min(.9,al);g.drawImage(SPR[s%3],sx-R*1.1,sy-R*1.1,R*2.2,R*2.2)}
+  function drawSmoke(d){const ps=PS(),S=ps&&Array.isArray(ps.SMOKE)?ps.SMOKE:null,g=d.g2;g.save();
+    const L=[];
+    if(S)for(let i=0;i<S.length;i++){const c=S[i];if(!c)continue;const k=fin(c.life)&&c.life>0&&fin(c.t)?Math.min(1,c.t/c.life):0;
+      const al=(fin(c.a)?c.a:.5)*Math.min(1,(fin(c.t)?c.t:1)/.25+.2)*(1-k*k)*.62;L.push([c.x,c.y,(fin(c.r)?c.r:10)*(1+.35*k),al,i])}
+    else for(const u of units){if(u.dead||u.pend||!fin(u.smokeK)||u.smokeK<.04)continue;const f=(u.d||u.w||16)*.7;L.push([u.x+Math.cos(u.ang)*f,u.y+Math.sin(u.ang)*f,(u.w||16)*.8,u.smokeK*.5,u.id])}
+    for(const p of PUFF){const k=p.t/p.life;L.push([p.x,p.y,p.r*(1+1.4*k),p.a*Math.min(1,p.t/.08)*(1-k),p.s])}
+    // beaucoup de nuages : on les regroupe par cases de l'écran (un nuage par case, plus dense)
+    if(L.length>160){const cs=Math.max(18,Math.min(48,8*d.s2+14)),B=new Map();
+      for(const [x,y,r,al] of L){const [sx,sy]=d.scr(x,y);const k=Math.floor(sx/cs)+Math.floor(sy/cs)*4096;let b=B.get(k);if(!b){b=[0,0,0,0,0];B.set(k,b)}b[0]+=x*al;b[1]+=y*al;b[2]=Math.max(b[2],r);b[3]+=al;b[4]++}
+      for(const [k,b] of B){if(b[3]<=0)continue;cloud(d,b[0]/b[3],b[1]/b[3],Math.max(b[2],cs*.75/d.s2),Math.min(.85,b[3]*.8),k&3)}}
+    else for(const [x,y,r,al,s] of L)cloud(d,x,y,r,al,s);
+    g.restore()}
+
+  /* ---------- feu : éclairs de bouche, ligne de feu du rang, salve générale ---------- */
+  const FIRE=[];
+  function fireEv(u,d){const t=u.T||{},R=TT(u),g=gunOf(t)||gunOf(R);if(!g)return null;
+    const art=g==='canon',salve=u.fire==='salve',pist=g==='pistolet',dep=(u.d||u.w||16)*.5;
+    const e={x:u.x+Math.cos(u.ang)*dep,y:u.y+Math.sin(u.ang)*dep,ang:u.ang,w:u.w||16,t0:d.rt,art,salve,pist,side:u.side,n:art?1:salve?6:pist?2:4,rk:(R.ranged&&R.ranged.rk)||1};
+    if(FIRE.length>160)FIRE.shift();FIRE.push(e);
+    // bouffées de fumée au départ (la fumée durable vient de __ps.SMOKE)
+    const c=Math.cos(u.ang),s=Math.sin(u.ang),nP=art?3:salve?5:pist?1:2;
+    for(let i=0;i<nP;i++){const o=(Math.random()-.5)*e.w*(art?.3:.9),v=art?14:8;puff(e.x-s*o+c*(art?6:3),e.y+c*o+s*(art?6:3),art?6:salve?4.5:3.5,art?.55:salve?.42:.32,art?2.6:salve?2.2:1.5,c*v*(.6+Math.random()),s*v*(.6+Math.random()))}
+    return e}
+  function drawFire(d){const g=d.g2,now=d.rt;g.save();g.globalCompositeOperation='lighter';
+    for(let i=FIRE.length-1;i>=0;i--){const e=FIRE[i],age=now-e.t0,life=e.art?.35:e.salve?.45:.5;if(age>life||age<-1){FIRE.splice(i,1);continue}
+      const [sx,sy]=d.scr(e.x,e.y);if(sx<-80||sy<-80||sx>d.SW+80||sy>d.SH+80)continue;const a=d.scrAng(e.ang),z=Math.max(4,e.w*d.s2*.92);
+      g.save();g.translate(sx,sy);g.rotate(a);
+      if(e.art){const k=1-age/life,L=Math.max(6,z*.55)*(.6+.4*k);
+        const gr=g.createRadialGradient(L*.3,0,0,L*.3,0,L);gr.addColorStop(0,`rgba(255,236,190,${.8*k})`);gr.addColorStop(.45,`rgba(255,150,60,${.4*k})`);gr.addColorStop(1,'rgba(255,90,20,0)');g.fillStyle=gr;g.beginPath();g.arc(L*.3,0,L,0,6.283);g.fill();
+        g.fillStyle=`rgba(255,236,170,${k})`;g.beginPath();g.moveTo(0,-L*.14);g.lineTo(L*1.25,0);g.lineTo(0,L*.14);g.closePath();g.fill()}
+      else{ // le long du front : contremarche = un rang qui s'allume de proche en proche ; salve = tout le front d'un coup, et le rang de derrière
+        const ranks=e.salve?2:1,n=e.n,fl=Math.max(1.4,z*(e.salve?.1:.075));
+        for(let rk=0;rk<ranks;rk++)for(let j=0;j<n;j++){const delay=e.salve?rk*.03+j*.006:j*.06,f=age-delay;if(f<0||f>.14)continue;const k=1-f/.14,y=(n>1?(j/(n-1)-.5):0)*z*.8,x=fl*.6-rk*z*.3;
+          const gr=g.createRadialGradient(x+fl*.6,y,0,x+fl*.6,y,fl*1.9);gr.addColorStop(0,`rgba(255,246,210,${.85*k})`);gr.addColorStop(.4,`rgba(255,180,80,${.5*k})`);gr.addColorStop(1,'rgba(255,120,40,0)');g.fillStyle=gr;g.beginPath();g.arc(x+fl*.6,y,fl*1.9,0,6.283);g.fill();
+          g.strokeStyle=`rgba(255,244,200,${k})`;g.lineWidth=Math.max(.8,fl*.3);g.beginPath();g.moveTo(x,y);g.lineTo(x+fl*2.8*k,y);g.stroke()}
+        // ligne de feu : un trait clair sur tout le rang qui tire
+        const kL=Math.max(0,1-age/(e.salve?.3:.2));if(kL>0){g.strokeStyle=`rgba(255,226,150,${(e.salve?.7:.4)*kL})`;g.lineWidth=Math.max(1,z*(e.salve?.06:.035));g.beginPath();g.moveTo(0,-z*.45);g.lineTo(0,z*.45);g.stroke()}
+        if(e.salve&&age<.3){const k=1-age/.3,gr=g.createRadialGradient(z*.25,0,0,z*.25,0,z*.75);gr.addColorStop(0,`rgba(255,200,110,${.28*k})`);gr.addColorStop(1,'rgba(255,140,40,0)');g.fillStyle=gr;g.beginPath();g.ellipse(z*.25,0,z*.45,z*.75,0,0,6.283);g.fill()}}
+      g.restore()}
+    g.restore()}
+
+  /* ---------- projectiles : boulets (tendus, rebonds, traînée), mitraille (gerbe en cône), balles ---------- */
+  H.proj=function(p){const d=D();if(!d)return false;const k0=p.k;
+    const ball=p.ball||k0==='boulet',can=p.can||k0==='mitraille',bal=k0==='balle';if(!ball&&!can&&!bal)return false;
+    const g=d.g2,k=Math.max(0,Math.min(1,p.t/(p.dur||1))),[ax,ay]=d.scr(p.x0,p.y0),[bx,by]=d.scr(p.tx,p.ty),L=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/L,uy=(by-ay)/L;
+    if(Math.min(ax,bx)>d.SW+40||Math.max(ax,bx)<-40||Math.min(ay,by)>d.SH+40||Math.max(ay,by)<-40)return true;
+    if(ball){ // un vol tendu, puis deux ricochets de plus en plus bas
+      const H1=Math.max(6,Math.min(36,L*.05)),hOf=kk=>kk<.6?H1*4*(kk/.6)*(1-kk/.6):kk<.85?H1*.32*4*((kk-.6)/.25)*(1-(kk-.6)/.25):H1*.1*4*((kk-.85)/.15)*(1-(kk-.85)/.15);
+      const at=kk=>[ax+(bx-ax)*kk,ay+(by-ay)*kk-hOf(kk)],r=Math.max(1.8,Math.min(4.5,d.s2*1.6));
+      for(const gk of [.6,.85])if(k>=gk&&!(p._gz&(gk<.7?1:2))){p._gz=(p._gz||0)|(gk<.7?1:2);const wx=p.x0+(p.tx-p.x0)*gk,wy=p.y0+(p.ty-p.y0)*gk;for(let i=0;i<3;i++)d.fx('dust',wx+(Math.random()-.5)*6,wy+(Math.random()-.5)*6,{life:1+Math.random()*.6,r:3+Math.random()*2,c:'120,96,64',a:.35,vx:(p.tx-p.x0)*.02,vy:(p.ty-p.y0)*.02})}
+      g.fillStyle='rgba(20,14,8,.22)';g.beginPath();g.ellipse(ax+(bx-ax)*k,ay+(by-ay)*k,r*1.1,r*.6,0,0,6.283);g.fill();
+      const [qx,qy]=at(k);g.lineCap='round';
+      for(let j=1;j<=5;j++){const k1=Math.max(0,k-.025*j),k2=Math.max(0,k-.025*(j-1)),[x1,y1]=at(k1),[x2,y2]=at(k2);g.strokeStyle=`rgba(225,220,205,${.42*(1-j/6)})`;g.lineWidth=r*(1.5-j*.2);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+      g.lineCap='butt';g.fillStyle='#141210';g.beginPath();g.arc(qx,qy,r,0,6.283);g.fill();g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(qx-r*.35,qy-r*.35,r*.35,0,6.283);g.fill();return true}
+    if(can){ // gerbe de balles de fer : un cône qui s'ouvre et s'efface
+      const R=d.srand(Math.floor((p.seed||.5)*1e6)),sp=.24,an=Math.atan2(uy,ux);
+      if(k<.6){const kk=1-k/.6;g.fillStyle=`rgba(240,230,200,${.12*kk})`;g.beginPath();g.moveTo(ax,ay);g.lineTo(ax+Math.cos(an-sp)*L*k*1.05,ay+Math.sin(an-sp)*L*k*1.05);g.lineTo(ax+Math.cos(an+sp)*L*k*1.05,ay+Math.sin(an+sp)*L*k*1.05);g.closePath();g.fill()}
+      for(let i=0;i<16;i++){const o=(R()-.5)*2*sp,f=.75+R()*.35,dd=L*k*f,x=ax+Math.cos(an+o)*dd,y=ay+Math.sin(an+o)*dd,tl=Math.min(dd,8+L*.04);
+        g.strokeStyle='rgba(235,228,210,.35)';g.lineWidth=1;g.beginPath();g.moveTo(x-Math.cos(an+o)*tl,y-Math.sin(an+o)*tl);g.lineTo(x,y);g.stroke();g.fillStyle='#1a1612';g.beginPath();g.arc(x,y,Math.max(1,d.s2*.45),0,6.283);g.fill()}
+      if(k>.85&&!p._gz){p._gz=1;for(let i=0;i<5;i++){const o=(Math.random()-.5)*2*sp,f=.8+Math.random()*.3,ww=d.unscr(ax+Math.cos(an+o)*L*f,ay+Math.sin(an+o)*L*f);d.fx('dust',ww.x,ww.y,{life:.8,r:3,c:'130,104,70',a:.3})}}
+      return true}
+    // balle de mousquet : un trait rapide et presque droit
+    const x=ax+(bx-ax)*k,y=ay+(by-ay)*k-Math.min(8,L*.03)*4*k*(1-k),tl=Math.min(L*k,14);
+    g.strokeStyle='rgba(240,232,210,.45)';g.lineWidth=1;g.beginPath();g.moveTo(x-ux*tl,y-uy*tl);g.lineTo(x,y);g.stroke();g.fillStyle='#22201c';g.fillRect(x-.9,y-.9,1.8,1.8);return true};
+  // type de projectile des armes à feu (le dessin et les sons s'en servent)
+  if(typeof shoot==='function'){const _sh=shoot;shoot=function(u){const n=projs.length,r=_sh.apply(this,arguments);
+    try{const g=gunOf(u.T)||gunOf(TT(u));if(g)for(let i=n;i<projs.length;i++){const p=projs[i];if(!p)continue;p.k=p.ball?'boulet':p.can?'mitraille':g==='canon'?'boulet':'balle'}}catch(e){}return r}}
+
+  /* ---------- retranchements (sous les régiments) ---------- */
+  H.under=function(){const d=D(),ps=PS();if(!d||!ps||!Array.isArray(ps.FORTS)||!ps.FORTS.length)return;const g=d.g2,s2=d.s2;
+    for(const f of ps.FORTS){if(!f||!fin(f.x)||!fin(f.y))continue;const [sx,sy]=d.scr(f.x,f.y),w=(fin(f.w)?f.w:40)*s2,b=fin(f.b)?Math.max(0,Math.min(1,f.b)):1;
+      if(sx<-w-60||sy<-w-60||sx>d.SW+w+60||sy>d.SH+w+60)continue;
+      g.save();g.translate(sx,sy);g.rotate(d.scrAng(fin(f.ang)?f.ang:0));const m=Math.max(1,s2),hw=w/2,bl=-hw+w*b;
+      // tracé au cordeau de ce qui reste à creuser
+      if(b<1){g.setLineDash([4,4]);g.strokeStyle='rgba(70,50,28,.6)';g.lineWidth=1;g.strokeRect(-3*m,-hw,11*m,w);g.setLineDash([])}
+      // fossé devant (côté ennemi), talus de terre, gabions sur la crête
+      g.fillStyle='rgba(58,40,22,.55)';g.fillRect(4*m,-hw,4*m,w*b);
+      g.fillStyle='rgba(12,8,3,.3)';g.beginPath();g.roundRect?g.roundRect(-3*m+2,-hw+2,6.5*m,w*b,3*m):g.rect(-3*m+2,-hw+2,6.5*m,w*b);g.fill();
+      const gr=g.createLinearGradient(-3*m,0,3.5*m,0);gr.addColorStop(0,'#8a6a42');gr.addColorStop(.55,'#a8865a');gr.addColorStop(1,'#6a4c2c');g.fillStyle=gr;
+      g.beginPath();g.roundRect?g.roundRect(-3*m,-hw,6.5*m,w*b,3*m):g.rect(-3*m,-hw,6.5*m,w*b);g.fill();g.strokeStyle='rgba(40,26,12,.7)';g.lineWidth=1;g.stroke();
+      const gs=Math.max(2.4*m,3),n=Math.floor(w/(gs*2.1));
+      for(let i=0;i<n;i++){const y=-hw+gs*1.05+i*gs*2.1;if(y>bl-gs)break;g.fillStyle='#7c6038';g.strokeStyle='#3e2a14';g.lineWidth=Math.max(.6,m*.25);g.beginPath();g.arc(1.6*m,y,gs*.95,0,6.283);g.fill();g.stroke();
+        if(gs>4){g.beginPath();g.arc(1.6*m,y,gs*.55,0,6.283);g.stroke()}}
+      g.restore()}};
+
+  /* ---------- sons : mousquetade (crépitement, gros fracas de salve), canon (grave, écho), mitraille ---------- */
+  const stT={};const rl=(k,s)=>{const t=performance.now();if(stT[k]&&t-stT[k]<s*1000)return false;stT[k]=t;return true};
+  function where(x,y){let p;try{p=toScreen(x,y,0)}catch(e){return {p:0,v:.5}}const w=host.clientWidth||innerWidth,h=host.clientHeight||innerHeight;
+    const off=Math.max(0,-p.x,p.x-w,-p.y,p.y-h)/Math.max(w,h);const far=Math.max(.3,Math.min(1,900*Math.sqrt(G)/Math.max(300,cam.dist)));
+    return {p:Math.max(-1,Math.min(1,(p.x/w)*2-1))*.8,v:far*Math.max(.12,1-off*1.6)}}
+  const SND={roul:[],salve:[],canon:[],mitr:[]};
+  function play(){const S=window.__son;for(const k in SND){const L=SND[k];SND[k]=[];if(!L.length||!S||!S.ok||!S.ok()||paused||!S.noise)continue;
+      let x=0,y=0;for(const e of L){x+=e.x;y+=e.y}const w=where(x/L.length,y/L.length),t=S.now()+.02,n=L.length,R=Math.random;
+      if(k==='roul'){if(!rl('roul',.07))continue; // crépitement : quelques coups secs, décalés
+        for(let i=0;i<Math.min(6,1+n);i++){const tt=t+R()*.16;S.noise(tt,.12,'bandpass',900+R()*900,.9,(.11+R()*.06)*w.v,'e',w.p+(R()-.5)*.4,i===0,.001,.025);S.noise(tt,.1,'lowpass',260,.7,.07*w.v,'e',w.p,false,.002,.04)}}
+      else if(k==='salve'){if(!rl('salve',.3))continue; // salve générale : un seul grand fracas qui roule
+        const v=Math.min(1,.6+n*.1)*w.v;S.noise(t,.7,'lowpass',2200,.6,.42*v,'e',w.p,true,.002,.12);S.noise(t,1.2,'lowpass',170,.8,.55*v,'e',w.p,true,.004,.3);
+        for(let i=0;i<8;i++)S.noise(t+R()*.07,.08,'bandpass',1200+R()*1500,1,.12*v,'e',w.p+(R()-.5)*.6,false,.001,.02);
+        S.noise(t+.35+R()*.1,.9,'lowpass',500,.7,.12*v,'e',w.p*.5,true,.05,.35)}
+      else{if(!rl('canon',.16))continue; // coup de canon : grave, puis l'écho qui revient des collines
+        const v=Math.min(1,.75+n*.08)*w.v;try{const o=S.osc(t,'sine',72,1.3,.5*v,'e',w.p,true,.004,.35);o.frequency.setValueAtTime(72,t);o.frequency.exponentialRampToValueAtTime(26,t+.7)}catch(e){}
+        S.noise(t,1.3,'lowpass',480,.8,.5*v,'e',w.p,true,.003,.32);S.noise(t,.09,'bandpass',1500,1,.22*v,'e',w.p,false,.001,.02);
+        S.noise(t+.5+R()*.25,1.1,'lowpass',300,.7,.16*v,'e',-w.p*.6,true,.08,.45);S.noise(t+1.1+R()*.3,1,'lowpass',220,.7,.07*v,'e',w.p*.3,true,.1,.5);
+        if(k==='mitr'){S.noise(t+.04,.6,'bandpass',3200,.9,.16*v,'e',w.p,false,.01,.14);for(let i=0;i<6;i++)S.noise(t+.12+R()*.3,.05,'bandpass',2000+R()*2500,3,.07*v,'e',w.p+(R()-.5)*.5,false,.001,.015)}}}}
+
+  /* ---------- chaque image : détecter les tirs, avancer les bouffées, dessiner fumée et feu par-dessus les régiments ---------- */
+  H.over=function(){const d=D();if(!d||typeof units==='undefined'||!units)return;const now=d.rt,dt=lastRt==null?0:Math.max(0,Math.min(.1,now-lastRt));lastRt=now;stepPuff(dt);
+    for(const u of units){if(u.dead||u.pend||u.shotT==null)continue;if(u._psT===u.shotT)continue;const fresh=u._psT!==undefined||now-u.shotT<.3;u._psT=u.shotT;if(!fresh||now-u.shotT>.5||now<u.shotT-.01)continue;
+      const e=fireEv(u,d);if(!e)continue;
+      if(e.art){const can=u._psCan||(Array.isArray(projs)&&projs.some(p=>p&&(p.can||p.k==='mitraille')&&Math.hypot(p.x0-u.x,p.y0-u.y)<u.w*1.5&&p.t<.2));SND[can?'mitr':'canon'].push(e)}
+      else SND[e.salve?'salve':'roul'].push(e)}
+    try{drawSmoke(d)}catch(e){}
+    drawFire(d);
+    try{play()}catch(e){}};
+
+  /* ---------- fiche d'unité : armes à feu, piques, manœuvres ---------- */
+  const GUN={mousquet:'Mousquet à mèche',arquebuse:'Arquebuse',pistolet:'Pistolets à rouet',fusil:'Fusil de traite',canon:'Canon'};
+  const FIRE_N={roul:'Feu roulant (contremarche)',salve:'Salve générale',hold:'Feu retenu'};
+  const pct=v=>Math.round(Math.max(0,Math.min(1,v))*100)+' %';
+  H.fiche=function(h,al,row,n1){const R=TT(h),r=R.ranged,g=gunOf(R),L=al&&al.length?al:[h],avg=f=>{let s=0,n=0;for(const v of L){const x=v[f];if(fin(x)){s+=x;n++}}return n?s/n:null};
+    if(!PSTYPES.has(h.type)&&!g&&!R.pike)return '';let s='';
+    if(g){s+=row('Arme',GUN[g]||g)+row('Rechargement',n1(r.cd)+' s');
+      if(r.rk>1)s+=row('Contremarche',r.rk+' rangs');
+      if(g==='canon'){s+=row('Boulet','traverse les rangs');if(r.can)s+=row('Mitraille',Math.round(r.can.range)+' m · '+n1(r.can.dmg)+' dégâts');if(R.nspl)s+=row('Pièces',R.nspl)}
+      else if(g!=='pistolet'){const f=h.fire||'roul';s+=row('Feu',FIRE_N[f]||f);const ld=avg('load');if(f==='salve'&&ld!=null)s+=row('Salve',ld>=.99?'prête':'chargée à '+pct(ld))}}
+    if(R.mix)s+=row('Composition','piques au centre, mousquets aux angles');
+    if(R.pike){s+=row('Piques','arrêtent la cavalerie');const hz=avg('herisson');s+=row('Hérisson',hz==null||hz<.01?(h.wantH?'en formation':'non'):hz>=.99?'formé':'se forme ('+pct(hz)+')')}
+    if(R.caracole||h.type==='cuirass'||h.type==='reitres'){const c=h.carac;s+=row('Caracole',c==='approche'?'approche':c==='tir'?'feu des pistolets':c==='retour'?'demi-tour':R.caracole?'oui':'possible')}
+    if(R.drag)s+=row('Dragons',h.mounted===false?'pied à terre':'à cheval');
+    if(R.forest)s+=row('Forêt','frappent plus fort, moins vus');
+    {const dg=avg('dig');if(L.some(v=>v.fort))s+=row('Retranchement','à l\'abri');else if(dg!=null&&dg>0)s+=row('Retranchement','creusé à '+pct(dg))}
+    return s?`<div class="tt">Armes et manœuvres</div><div class="gr">${s}</div>`:''};
+}
+/* ================= FIN PIKE & SHOT : DESSIN ================= */
+/* ================= PIKE & SHOT : IA ET COMMANDES (Brave New World) =================
+   Contrat commun avec 031 (mécanique) et 032 (dessin) : src/bataille/PIKE-SHOT.md.
+   1. Commandes du joueur, dans le panneau de sélection (sous « Ordre de combat ») ; seules s'affichent celles qui s'appliquent :
+      - Feu : roulant (contremarche, par défaut), salve générale, retenu — régiments à arme à feu (pas les pistolets) ; touche G : mode suivant ;
+      - Hérisson : piquiers et tercios ; touche H ;
+      - Retrancher : infanterie ; touche B (comme bêche) ;
+      - Caracole : cavalerie à pistolets (cuirassiers, reîtres) ; touche C.
+      L'ordre va à tous les carrés du régiment (Alt+clic : au seul carré choisi). Bataille à deux : l'invité envoie ces ordres
+      à l'hôte ({k:'ps'}), l'hôte renvoie l'état Pike & Shot des carrés ({k:'pss'}) pour que chacun voie hérissons et retranchements.
+   2. Doctrines de l'IA, appliquées après le plan de bataille (027, window.__iaB.tick) ou l'ancienne ai() en repli, seulement
+      pour les régiments Pike & Shot (une armée antique garde exactement l'ancienne IA) :
+      - les tireurs se rangent à côté des piques, ne vont pas au corps à corps, et s'abritent près des piques quand la cavalerie vient ;
+      - les piquiers et tercios forment le hérisson quand la cavalerie ennemie menace, et le lèvent quand elle s'éloigne ;
+      - l'artillerie se met en batterie devant la ligne ou sur une hauteur, jamais seule, vise les formations profondes et
+        l'artillerie de loin, la troupe la plus proche à la mitraille ;
+      - feu roulant par défaut, salve générale gardée pour la courte portée ou contre une charge ;
+      - cuirassiers : chargent l'infanterie désorganisée ou la cavalerie, évitent les piques de face ; reîtres en caracole contre
+        l'infanterie ; dragons pied à terre sur les points d'appui (bois, hauteurs) ;
+      - le défenseur moins nombreux se retranche avant le contact ;
+      - guerriers et tireurs amérindiens : restent au bois, embuscades, harcèlement, pas de choc de front en plaine.
+   Sans window.__ps (mécanique absente), les ordres posent seulement les champs du contrat (u.fire, u.wantH, u.wantCarac, u.wantDig). */
+{
+const PS_TYPES=new Set(['piquiers','mousquet','arquebuse','tercio','enfants','cuirass','reitres','chevleg','dragons','canleg','canlourd','guerriers','tireurs']);
+const TT=u=>T[u.type]||u.T;                       // type du régiment (le carré d'un tercio a son propre u.T)
+const isPS=u=>PS_TYPES.has(u.type);
+const KC=k=>k==='cav'||k==='lcav';
+const gunT=t=>t&&t.ranged&&t.ranged.gun||null;
+const canFire=u=>{const g=gunT(TT(u))||gunT(u.T);return !!g&&g!=='pistolet'};
+const canH=u=>!!(TT(u).pike||u.T.pike);
+const canDig=u=>TT(u).kind==='inf';
+const canCarac=u=>{const t=TT(u);return KC(t.kind)&&gunT(t)==='pistolet'};
+const okv=v=>!v.dead&&!v.routing&&!v.pend;
+const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
+// ---- ordres : par l'API de la mécanique (031) si elle est là, sinon on pose les champs du contrat ----
+function psCall(fn,u,arg,fb){const p=window.__ps;if(p&&typeof p[fn]==='function'){try{p[fn](u,arg);return}catch(e){console.warn('[pike&shot]',fn,e)}}fb()}
+const FIRES=['roul','salve','hold'];
+function setFire(u,m){if(!FIRES.includes(m)||u.fire===m)return;psCall('setFire',u,m,()=>{u.fire=m})}
+function setH(u,on){on=!!on;if(!!u.wantH===on)return;psCall('setHerisson',u,on,()=>{u.wantH=on})}
+function setCarac(u,on){on=!!on;if(!!u.wantCarac===on)return;psCall('setCaracole',u,on,()=>{u.wantCarac=on})}
+const dug=u=>(u.dig||0)>0||!!u.fort;
+function entrench(u,force){if(dug(u)||!force&&u._psDig!=null&&time-u._psDig<6)return;u._psDig=time;psCall('entrench',u,undefined,()=>{u.wantDig=true})}
+
+/* ================= 1. COMMANDES DU JOUEUR ================= */
+const CMD={
+  roul:['Feu roulant','Feu roulant (contremarche) : les rangs tirent l\'un après l\'autre, puis passent derrière pour recharger. Feu continu mais modéré. C\'est le feu ordinaire. Touche G : mode de feu suivant.'],
+  salve:['Salve','Salve générale : tous les rangs tirent ensemble. Gros choc sur le moral de l\'ennemi, puis long rechargement. À garder pour la courte portée ou pour briser une charge. Touche G : mode de feu suivant.'],
+  hold:['Retenu','Feu retenu : on ne tire pas. Les armes restent chargées pour le bon moment, et pas de fumée pour gêner la vue. Touche G : mode de feu suivant.'],
+  h:['Hérisson','Hérisson : les piquiers abaissent leurs piques de tous les côtés. La charge de cavalerie se brise dessus, mais le régiment ne bouge plus et devient une belle cible pour le canon. Recliquez pour le lever. Touche H.'],
+  dig:['Retrancher','Retrancher : l\'infanterie s\'arrête et creuse un abri. À couvert, elle perd moins d\'hommes sous le feu et la charge ennemie y perd son élan. Il faut du temps, et le régiment ne doit plus bouger. Touche B.'],
+  carac:['Caracole','Caracole : les cavaliers approchent au trot, déchargent leurs pistolets rang par rang, puis se retirent recharger, sans aller au corps à corps. Recliquez pour revenir à la charge à l\'arme blanche. Touche C.']};
+const ICO={roul:'<path d="M2 4h4M2 7h7M2 10h10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+  salve:'<path d="M2 3h10M2 7h10M2 11h10" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="7" r="1.3" fill="currentColor"/>',
+  hold:'<rect x="3" y="3" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 9 9 5" stroke="currentColor" stroke-width="1.5"/>',
+  h:'<path d="M7 1v12M1 7h12M2.8 2.8l8.4 8.4M11.2 2.8l-8.4 8.4" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="7" r="2.2" fill="currentColor"/>',
+  dig:'<path d="M1 11h12M3 11V8h8v3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 1l3 3-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  carac:'<path d="M3 11c0-5 8-5 8-8M9 1.5 11 3 9 4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="3" cy="11" r="1.5" fill="currentColor"/>'};
+const ico=k=>'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+ICO[k]+'</svg>';
+// carrés visés : le régiment entier de chaque carré choisi (Alt+clic : le carré seul)
+function targets(pred){const alt=!!(window.__pilote&&window.__pilote.alt),out=new Set();
+  for(const u of mine())for(const v of (alt?[u]:regOf(u)))if(v.side===0&&okv(v)&&isPS(v)&&pred(v))out.add(v);return [...out]}
+const fireOf=L=>{const k=L.length&&(L[0].fire||'roul');return k&&L.every(v=>(v.fire||'roul')===k)?k:null};
+function applyFire(m){const L=targets(canFire);if(!L.length)return;for(const v of L){setFire(v,m);v._psT=performance.now()}sendPS(L);renderSel()}
+function cycleFire(){const L=targets(canFire);if(!L.length)return;const k=fireOf(L)||'hold';applyFire(FIRES[(FIRES.indexOf(k)+1)%3])}
+function applyH(){const L=targets(canH);if(!L.length)return;const on=!L.every(v=>v.wantH);
+  for(const v of L){setH(v,on);v._psT=performance.now();if(on&&!v.contacts.length)v.order=null}sendPS(L);renderSel()}
+function applyDig(){const L=targets(canDig);if(!L.length)return;for(const v of L){if(!v.contacts.length)v.order=null;entrench(v,true);v._psT=performance.now()}sendPS(L,1);renderSel()}
+function applyCarac(){const L=targets(canCarac);if(!L.length)return;const on=!L.every(v=>v.wantCarac);for(const v of L){setCarac(v,on);v._psT=performance.now()}sendPS(L);renderSel()}
+const ACT={roul:()=>applyFire('roul'),salve:()=>applyFire('salve'),hold:()=>applyFire('hold'),h:applyH,dig:applyDig,carac:applyCarac};
+function psBox(){let box=document.getElementById('psBtns');if(box)return box;const sel=document.getElementById('sel');if(!sel)return null;
+  box=document.createElement('div');box.id='psBtns';
+  const b=k=>`<button type="button" data-ps="${k}" title="${CMD[k][1]}">${ico(k)}<span>${CMD[k][0]}</span></button>`;
+  box.innerHTML='<div class="psg" data-g="fire"><div class="fl">Feu</div><div class="fg">'+b('roul')+b('salve')+b('hold')+'</div></div>'+
+    '<div class="psg" data-g="man"><div class="fl">Manœuvres</div><div class="fg">'+b('h')+b('dig')+b('carac')+'</div></div><div class="fh fa" style="color:#e8c77e"></div>';
+  box.addEventListener('click',e=>{const x=e.target.closest('button[data-ps]');if(x&&ACT[x.dataset.ps])ACT[x.dataset.ps]()});
+  const st0=document.getElementById('stBtns'),fb=document.getElementById('formBtns'),btns=sel.querySelector('.btns');
+  if(st0)st0.after(box);else if(fb)fb.before(box);else if(btns)btns.after(box);else sel.appendChild(box);
+  const st=document.createElement('style');st.textContent=`#psBtns{display:none;flex-direction:column;gap:4px;margin-top:2px}#psBtns.on{display:flex}
+#psBtns .psg{display:flex;flex-direction:column;gap:4px}#psBtns .psg[hidden]{display:none}
+#psBtns .fl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#b9a98a)}#psBtns .fh{font-size:11px}#psBtns .fa:empty{display:none}
+#psBtns .fg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#psBtns button{display:flex;align-items:center;gap:4px;padding:3px 5px;font-size:12px;line-height:1.1;min-width:0;white-space:nowrap}
+#psBtns button[hidden]{display:none}
+#psBtns button svg{flex:none}#psBtns button span{overflow:hidden;text-overflow:ellipsis}
+#psBtns button.act{background:#d6b878;color:#1c140c;border-color:#f0dca8}
+@media (max-width:760px){#psBtns button span{display:none}}`;document.head.appendChild(st);return box}
+// état des boutons à chaque mise à jour du panneau (appelée souvent : on ne refait pas le HTML)
+{const _rs=renderSel;renderSel=function(){const r=_rs.apply(this,arguments);try{const box=psBox();if(!box)return r;
+    const all=targets(()=>true),F=all.filter(canFire),Hh=all.filter(canH),D=all.filter(canDig),C=all.filter(canCarac);
+    const show=(k,on,act)=>{const x=box.querySelector(`button[data-ps="${k}"]`);if(!x)return;x.hidden=!on;x.classList.toggle('act',!!act);x.setAttribute('aria-pressed',act?'true':'false')};
+    const fk=fireOf(F);for(const k of FIRES)show(k,F.length>0,fk===k);
+    show('h',Hh.length>0,Hh.length&&Hh.every(v=>v.wantH));show('dig',D.length>0,D.length&&D.every(v=>dug(v)||v.wantDig));show('carac',C.length>0,C.length&&C.every(v=>v.wantCarac));
+    box.querySelector('[data-g="fire"]').hidden=!F.length;box.querySelector('[data-g="man"]').hidden=!(Hh.length||D.length||C.length);
+    box.classList.toggle('on',!!(F.length||Hh.length||D.length||C.length));
+    const h=box.querySelector('.fa');if(h){const t=Hh.length&&Hh.every(v=>v.wantH)?'Hérisson : immobile, face à tous les côtés.':D.length&&D.some(v=>(v.dig||0)>0&&(v.dig||0)<1)?'On creuse : ne bougez pas.':'';if(h.textContent!==t)h.textContent=t}
+  }catch(e){}return r}}
+// raccourcis : G, H, B, C (libres : ZQSD/WASD, A/E, R/T, V, F, chiffres, Espace, Échap, Retour sont déjà pris)
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const tg=e.target;if(tg&&(/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)||tg.isContentEditable))return;
+  if(typeof ended!=='undefined'&&ended)return;const k=(e.key||'').toLowerCase(),f={g:cycleFire,h:applyH,b:applyDig,c:applyCarac}[k];if(!f||!mine().length)return;f();e.preventDefault()});
+try{const hp=document.getElementById('help');if(hp&&!hp.querySelector('.psHelp')){const s=document.createElement('span');s.className='psHelp';
+  s.innerHTML='<br><b>G</b> : mode de feu · <b>H</b> : hérisson · <b>B</b> : retrancher · <b>C</b> : caracole';hp.appendChild(s)}}catch(e){}
+
+/* ---- bataille à deux : l'invité envoie ses ordres Pike & Shot, l'hôte renvoie l'état des carrés ---- */
+const PV=()=>window.__pvpB&&window.__pvpB.PVP||null;
+const sendP=d=>{try{window.parent.postMessage({bellum:'pvp',d},'*')}catch(e){}};
+const FI={roul:0,salve:1,hold:2},CA={approche:1,tir:2,retour:3},CAr=[null,'approche','tir','retour'];
+function sendPS(L,dg){const P=PV();if(!P||P.role==='h')return;sendP({k:'ps',L:L.map(v=>[v.id,FI[v.fire]??0,v.wantH?1:0,v.wantCarac?1:0,dg?1:0])})}
+const byId=id=>{for(const u of units||[])if(u.id===id)return u;return null};
+addEventListener('message',ev=>{const P=PV();if(!P||ev.source!==window.parent||!ev.data||ev.data.bellum!=='pvp')return;const m=ev.data.d,f=ev.data.f;if(!m)return;
+  try{
+    if(m.k==='ps'&&P.role==='h'&&Array.isArray(m.L)){const ctl=window.__pvpH&&window.__pvpH.ctl;
+      for(const [id,fi,h,c,dg] of m.L){const u=byId(id);if(!u||u.dead||!isPS(u)||ctl&&ctl(u)!==f)continue;
+        if(canFire(u))setFire(u,FIRES[fi]||'roul');if(canH(u)){setH(u,!!h);if(h&&!u.contacts.length)u.order=null}if(canCarac(u))setCarac(u,!!c);if(dg&&canDig(u)){u.order=null;entrench(u,true)}}}
+    else if(m.k==='pss'&&P.role!=='h'&&Array.isArray(m.U)){const now=performance.now();
+      for(const [id,fi,h,hp,dgv,c,mo,ld] of m.U){const u=byId(id);if(!u)continue;const own=now-(u._psT||0)<1500;
+        if(!own){u.fire=FIRES[fi]||'roul';u.wantH=!!h;u.wantCarac=!!(c&8)}u.herisson=hp;u.dig=dgv;u.carac=CAr[c&7]||null;u.mounted=mo===2?undefined:!!mo;u.load=ld}}
+  }catch(e){console.warn('[pike&shot pvp]',e)}});
+// l'hôte : état des carrés Pike & Shot qui a changé, toutes les 300 ms
+{const sent=new Map();setInterval(()=>{const P=PV();if(!P||P.role!=='h'||!P.on||!P.on.size||!units)return;const U=[];
+  for(const u of units){if(!isPS(u)||u.pend)continue;const r1=x=>Math.round((x||0)*10)/10;
+    const e=[u.id,FI[u.fire]??0,u.wantH?1:0,r1(u.herisson),r1(u.dig),(CA[u.carac]||0)|(u.wantCarac?8:0),u.mounted==null?2:u.mounted?1:0,r1(u.load==null?1:u.load)],k=e.join(',');
+    if(sent.get(u.id)===k)continue;sent.set(u.id,k);U.push(e)}
+  for(let i=0;i<U.length;i+=60)sendP({k:'pss',U:U.slice(i,i+60)})},300)}
+
+/* ================= 2. DOCTRINES DE L'IA ================= */
+const cx=x=>Math.max(RIVER+20,Math.min(W-20,x)),cy=y=>Math.max(20,Math.min(H-20,y));
+const cenOf=a=>{let x=0,y=0;for(const u of a){x+=u.x;y+=u.y}return {x:x/a.length,y:y/a.length}};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pwv=v=>v.men*(v.T.atk+(v.T.ranged?v.T.ranged.dmg*.5:0))*(1+(v.T.charge-1)*.25)*Math.sqrt(v.T.def)*(.4+.6*Math.max(0,v.morale)/v.T.morale)*(v.T.tough||1);
+const seen=(s,e)=>{try{return !window.__brume||window.__brume.seenBy(s,e)}catch(_){return true}};
+// ordres de marche : on ne remplace l'ordre que s'il change vraiment (comme 027)
+function mv(v,x,y,face,run){x=cx(x);y=cy(y);const o=v.order;
+  if(!o&&Math.hypot(v.x-x,v.y-y)<6&&(face==null||Math.abs(angDiff(face,v.ang))<.15))return;
+  if(o&&o.type==='move'&&Math.hypot(o.x-x,o.y-y)<4&&!!o.run===!!run&&(o.face==null||face==null||Math.abs(angDiff(o.face,face))<.1))return;
+  v.order={type:'move',x,y,face,run:!!run}}
+function atk(v,t,run){const o=v.order;if(o&&o.type==='attack'&&o.target===t){o.run=!!run;return}v.order={type:'attack',target:t,run:!!run}}
+// bloc de carrés autour d'un point (5 de front au plus), face à F
+function blk(sq,P,F,run,sp){const fx=Math.cos(F),fy=Math.sin(F),rx=-fy,ry=fx,n=sq.length,cols=Math.min(5,n);sp=sp||17.6;
+  const L=[...sq].sort((a,b)=>(a.x*rx+a.y*ry)-(b.x*rx+b.y*ry));
+  L.forEach((u,i)=>{if(u.contacts.length)return;const r=Math.floor(i/cols),m=Math.min(cols,n-r*cols),c=i%cols,o=(c-(m-1)/2)*sp;mv(u,P.x+rx*o-fx*r*19,P.y+ry*o-fy*r*19,F,run)})}
+// qui l'IA commande-t-elle ? (bataille à deux : seulement les régiments sans joueur)
+function aiOwns(u){const P=PV();if(!P)return true;if(P.role!=='h')return false;try{return window.__pvpH.ctl(u)==='ai'}catch(e){return true}}
+// régiments d'un camp (carrés vivants ; pour l'ennemi, seulement ceux que l'on voit)
+const PREV=new Map(),ST=new Map();
+function regs(side,viewer){const C=window.__carres,L=[],groups=[];
+  if(C&&C.regs&&C.regs.size){for(const [id,grp] of C.regs)if(grp[0]&&grp[0].side===side)groups.push([id,grp])}
+  else for(const u of units)if(u.side===side&&!u.dead)groups.push([u.id,[u]]);
+  for(const [id,grp] of groups){const sq=grp.filter(v=>okv(v)&&(viewer==null||seen(viewer,v)));if(!sq.length)continue;const g0=grp[0],t=TT(g0),c=cenOf(sq);
+    // vitesse du régiment : d'après le dernier relevé vieux d'au moins 0,3 s (les deux camps peuvent le lire au même instant)
+    let p=PREV.get(id);if(!p||time-p.t>.3||time<p.t){const ok=p&&time>p.t&&time-p.t<4;p={x:c.x,y:c.y,t:time,vx:ok?(c.x-p.x)/(time-p.t):0,vy:ok?(c.y-p.y)/(time-p.t):0};PREV.set(id,p)}
+    const vx=p.vx,vy=p.vy;
+    const mor=sq.reduce((a,v)=>a+Math.max(0,v.morale)/v.T.morale,0)/sq.length,ang=Math.atan2(sq.reduce((a,v)=>a+Math.sin(v.ang),0),sq.reduce((a,v)=>a+Math.cos(v.ang),0));
+    L.push({id,grp,sq,type:g0.type,t,k:t.kind,c,vx,vy,mor,ang,ps:isPS(g0),pike:!!t.pike,gun:gunT(t),eng:sq.some(v=>v.contacts.length),
+      rt:grp.filter(v=>!v.dead&&!v.pend&&v.routing).length,pw:sq.reduce((a,v)=>a+pwv(v),0),
+      shaken:mor<.45||sq.length<grp.filter(v=>!v.pend).length*.5,hh:sq.some(v=>v.wantH||(v.herisson||0)>.3)})}
+  return L}
+const closing=(E,P)=>{const dx=P.x-E.c.x,dy=P.y-E.c.y,l=Math.hypot(dx,dy)||1;return (E.vx*dx+E.vy*dy)/l};
+const targetsReg=(E,R)=>E.sq.some(v=>v.order&&v.order.type==='attack'&&R.sq.includes(v.order.target));
+const minD=(R,E)=>{let d=1e9;for(const a of R.sq)for(const b of E.sq){const q=Math.hypot(a.x-b.x,a.y-b.y);if(q<d)d=q}return d};
+// menace de cavalerie sur un régiment : la plus proche qui vient vers lui
+function cavThreat(R,EN,near,far){let best=null,bd=1e9;
+  for(const E of EN){if(!KC(E.k)||E.rt>=E.sq.length)continue;if(E.t.drag&&E.sq.every(v=>v.mounted===false))continue;
+    const d0=dist(E.c,R.c);if(d0>far*G+120)continue;const d=minD(R,E),cl=closing(E,R.c);
+    if(d<near*G||d<far*G&&(cl>3*Math.sqrt(G)||targetsReg(E,R))){if(d<bd){bd=d;best=E}}}
+  return best?{E:best,d:bd}:null}
+const hillsG=()=>{const L=[];try{if(HILLg&&HILLg.r>1&&HILLg.x>-1e4)L.push(HILLg);for(const q of HILLS||[])L.push({x:q.x*G,y:q.y*G,r:q.r*G})}catch(e){}return L};
+
+// ---- la passe de doctrine, après les ordres du plan (ou de l'ancienne IA) ----
+let warned=false;
+function doctrine(side,viaTick){
+  if(typeof MODE!=='undefined'&&MODE==='assaut'||REVUE||REVUE_P)return;
+  const ME=regs(side),MY=ME.filter(R=>R.ps);if(!MY.length)return;           // armée antique : rien ne change
+  const EN=regs(1-side,side).filter(E=>E.rt<E.sq.length);if(!EN.length)return;
+  for(const R of MY)R.sq=R.sq.filter(aiOwns);
+  const S=viaTick&&window.__iaB&&window.__iaB.sd?window.__iaB.sd[side]:null,Sok=!!(S&&S.A&&S.f&&S.roles);
+  const INF=ME.filter(R=>R.k==='inf'),M=cenOf((INF.length?INF:ME).map(R=>R.c)),E=cenOf(EN.map(R=>R.c));
+  let f;if(Sok)f=S.f;else{const l=dist(E,M)||1;f={x:(E.x-M.x)/l,y:(E.y-M.y)/l}}
+  const A=Sok?S.A:M,F=Math.atan2(f.y,f.x),rx=-f.y,ry=f.x,lat=p=>(p.x-A.x)*rx+(p.y-A.y)*ry,fwd=p=>(p.x-A.x)*f.x+(p.y-A.y)*f.y;
+  const st=R=>{let s=ST.get(R.id);if(!s){s={};ST.set(R.id,s)}return s};
+  const role=R=>Sok&&S.roles.get(R.id)||null;
+  // ---- ligne : les tireurs à côté des piques (une fois, au premier ordre de bataille du plan) ----
+  if(Sok&&!S._psOrd&&S.t0>=0){S._psOrd=1;
+    const line=ME.filter(R=>{const r=role(R);return r&&r.ro==='line'}).sort((a,b)=>(role(a).ord??lat(a.c))-(role(b).ord??lat(b.c)));
+    const P=line.filter(R=>R.pike),Sh=line.filter(R=>!R.pike&&R.gun&&R.ps),O=line.filter(R=>!P.includes(R)&&!Sh.includes(R));
+    if(P.length&&Sh.length){const slot=P.map(()=>[[],[]]);Sh.forEach((R,j)=>{slot[Math.floor(j/2)%P.length][j%2].push(R)});
+      const seq=[];O.forEach((R,j)=>{if(j%2===0)seq.push(R)});P.forEach((R,i)=>{seq.push(...slot[i][0],R,...slot[i][1])});O.forEach((R,j)=>{if(j%2)seq.push(R)});
+      seq.forEach((R,i)=>role(R).ord=(i-(seq.length-1)/2)*100)}}
+  // rapport de forces (pour le retranchement)
+  const myP=ME.reduce((a,R)=>a+R.pw,0),enP=EN.reduce((a,R)=>a+R.pw,0)||1,ratio=myP/enP;
+  const pikes=MY.filter(R=>R.pike);
+  // carré ennemi le plus proche (et son régiment)
+  const nearestSq=(p,pred)=>{let b=null,bd=1e9;for(const Q of EN){if(pred&&!pred(Q))continue;if(dist(Q.c,p)>bd+160*G)continue;for(const e of Q.sq){const d=dist(e,p);if(d<bd){bd=d;b=Q}}}return b?{E:b,d:bd}:null};
+  const nearestEn=(p,pred)=>{let b=null,bd=1e9;for(const Q of EN){if(pred&&!pred(Q))continue;const d=dist(Q.c,p);if(d<bd){bd=d;b=Q}}return b?{E:b,d:bd}:null};
+
+  // ---- la ligne règle son pas sur ses pièces légères pendant l'approche (elle les laisse ensuite à la mêlée) ----
+  const heavy=R=>R.type==='canlourd'||R.t.speed<5*Math.sqrt(G);
+  if(Sok&&S.post==='att'&&S.contact<0){const LG=MY.filter(R=>R.k==='art'&&!heavy(R)&&(st(R).st||'')!=='repli');
+    const near=nearestSq(A,Q=>Q.k!=='skirm');
+    if(LG.length&&(!near||near.d>320*G)){let g=1e9;for(const R of LG)g=Math.min(g,fwd(R.c));
+      if(g<26*G){const k=Math.min(9,26*G-g);A.x-=f.x*k;A.y-=f.y*k}}}   // A est S.A : on reprend le pas que le plan vient de faire
+  for(const R of MY){if(!R.sq.length)continue;const s=st(R),t=R.t;
+    /* -- hérisson : piquiers et tercios, quand la cavalerie menace -- */
+    if(R.pike){const th=cavThreat(R,EN,s.h?220:150,s.h?380:320);
+      if(th){if(!s.h)s.h=time;s.hT=time}
+      else if(s.h&&time-s.hT>4&&time-s.h>6)s.h=0;
+      if(s.h||s.hSet){for(const v of R.sq){setH(v,!!s.h);if(s.h&&!v.contacts.length)v.order=null}s.hSet=!!s.h}
+      s.st=s.h?'hérisson':''}
+    /* -- artillerie : en batterie, jamais seule -- */
+    if(R.k==='art'){artillery(R,s);continue}
+    /* -- mode de feu (tireurs, tercios, dragons, amérindiens à fusil) -- */
+    if(R.gun&&R.gun!=='pistolet'&&R.gun!=='canon')for(const v of R.sq){if(!gunT(v.T))continue;const rg=(v.T.ranged||t.ranged).range,n=nearestSq(v,Q=>Q.k!=='art');if(!n)continue;
+      const d=Math.max(0,n.d-8),charge=n.E&&KC(n.E.k)?closing(n.E,v)>3:n.E.sq.some(e=>e.order&&e.order.run&&e.order.type==='attack'&&regOf(e.order.target)===regOf(v));
+      let m=v.fire||'roul';
+      if(d<rg*(m==='salve'?.6:.45))m='salve';else if(charge&&d<rg*1.05)m='hold';else m='roul';
+      setFire(v,m)}
+    /* -- tireurs à pied : pas de mêlée, abri près des piques quand la cavalerie vient -- */
+    if(R.k==='inf'&&R.gun&&!R.pike){
+      const th=cavThreat(R,EN,180,300);
+      if(th||s.shel&&time-s.shel<4){if(th)s.shel=time;const cav=th?th.E.c:s.shelC;s.shelC=cav;
+        let P=null,bd=1e9;for(const Q of pikes){const d=dist(Q.c,R.c);if(d<bd&&d<420*G){bd=d;P=Q}}
+        if(!P){const Q=ME.filter(X=>X.k==='inf'&&X!==R&&!X.gun).sort((a,b)=>dist(a.c,R.c)-dist(b.c,R.c))[0];if(Q&&dist(Q.c,R.c)<300*G)P=Q}
+        if(P&&cav){const dx=P.c.x-cav.x,dy=P.c.y-cav.y,l=Math.hypot(dx,dy)||1,o=P.hh?24*G:30*G;
+          blk(R.sq,{x:P.c.x+dx/l*o-dy/l*20*G*Math.sign(lat(R.c)-lat(P.c)||1),y:P.c.y+dy/l*o+dx/l*20*G*Math.sign(lat(R.c)-lat(P.c)||1)},Math.atan2(-dy,-dx),true,15);s.st='abri';continue}
+        // pas de piques à portée : on serre les rangs et l'on garde le feu
+        for(const v of R.sq)if(!v.contacts.length&&v.order&&v.order.type==='attack')v.order=null;s.st='serre';continue}
+      s.st='';
+      for(const v of R.sq){const o=v.order;if(!o||o.type!=='attack'||v.contacts.length)continue;const tg=o.target;if(!tg||tg.dead)continue;
+        if(tg.routing||tg.morale<tg.T.morale*.35||tg.contacts.length&&tg.contacts.some(c=>c.side===side&&c!==v))continue; // achever un ennemi brisé ou déjà engagé
+        const rg=(v.T.ranged||t.ranged).range,d=dist(tg,v),a=Math.atan2(tg.y-v.y,tg.x-v.x);
+        if(d>rg*.85)v.order={type:'move',x:cx(tg.x-Math.cos(a)*rg*.72),y:cy(tg.y-Math.sin(a)*rg*.72),face:a,run:false};
+        else v.order={type:'move',x:v.x,y:v.y,face:a,run:false}}
+      continue}
+    /* -- cavalerie -- */
+    if(KC(R.k)&&!t.drag){cavalry(R,s);continue}
+    if(t.drag){dragoons(R,s);continue}
+    if(t.forest){natives(R,s);continue}
+  }
+  /* -- retranchement : le défenseur moins nombreux creuse avant le contact -- */
+  if(Sok&&S.post==='def'&&S.contact<0&&ratio<.85){
+    for(const R of MY){if(R.k!=='inf'||R.eng)continue;const n=nearestEn(R.c,Q=>Q.k!=='skirm');if(n&&n.d<220*G)continue;
+      for(const v of R.sq){if(v.contacts.length||v.wantH)continue;const o=v.order;if(o&&!(o.type==='move'&&Math.hypot(o.x-v.x,o.y-v.y)<5))continue;entrench(v)}}}
+  // un carré qui creuse ne reçoit plus de petits ordres de place (le plan les redonne à chaque tour)
+  for(const R of MY)if(R.k==='inf')for(const v of R.sq){const o=v.order;if((dug(v)||v.wantDig)&&o&&o.type==='move'&&Math.hypot(o.x-v.x,o.y-v.y)<6)v.order=null}
+
+  // ---- artillerie ----
+  function artillery(R,s){const t=R.t;
+    const arts=MY.filter(Q=>Q.k==='art'),j=arts.indexOf(R),nAll=arts.reduce((a,Q)=>a+Q.sq.length,0);let k0=0;for(let i=0;i<j;i++)k0+=arts[i].sq.length;
+    // position : une hauteur proche, de notre côté, sinon devant le centre de la ligne.
+    // Pièces légères : elles accompagnent la ligne qui marche à l'ennemi, devant elle (la ligne règle son pas sur elles, plus bas).
+    // Pièces lourdes : elles restent en batterie tant qu'elles ont des cibles et que la ligne ne s'est pas trop éloignée ;
+    // ensuite elles gagnent le flanc de la ligne, à sa hauteur (derrière nos propres troupes, elles ne pourraient plus tirer).
+    if(!s.bat||time-s.batT>10){s.batT=time;let P=null;
+      for(const h of hillsG()){const dM=dist(h,A),dE=dist(h,E);if(dM>480*G||dE<dist(A,E)-200*G||Math.abs(fwd(h))>320*G)continue;if(!P||dM<dist(P,A))P=h}
+      s.bat=P?{x:P.x+f.x*Math.min(P.r*.3,40*G),y:P.y+f.y*Math.min(P.r*.3,40*G),hill:1}:{}}
+    const adv=Sok&&S.post==='att',rg0=(t.ranged?t.ranged.range:600),front={x:A.x+f.x*42*G,y:A.y+f.y*42*G},light=!heavy(R);
+    let B;
+    if(s.bat.hill&&fwd(s.bat)>-40*G&&(!light||!adv))B=s.bat;
+    else if(!adv||light){B=front;s.hold=null}
+    else{if(!s.hold)s.hold=s.bat.hill?{x:s.bat.x,y:s.bat.y}:front;
+      const tg=nearestSq(s.hold,Q=>Q.k!=='skirm');
+      if(fwd(s.hold)>-300*G&&tg&&tg.d<rg0*.95)B=s.hold;
+      else{let lo=1e9,hi=-1e9;for(const Q of ME)if(Q.k==='inf')for(const v of Q.sq){const l=lat(v);lo=Math.min(lo,l);hi=Math.max(hi,l)}
+        if(lo>hi){lo=hi=0}const sd=s.side||(s.side=lat(R.c)<(lo+hi)/2?-1:1),half=Math.min(26*G*(nAll-1)/2,180*G),o=(sd<0?lo:hi)+sd*(half+30*G);
+        B={x:A.x+rx*o-f.x*10*G,y:A.y+ry*o-f.y*10*G};s.hold=null}}
+    // jamais seule : un ennemi de mêlée plus près des pièces que notre infanterie, on se replie derrière elle
+    const inf=ME.filter(Q=>Q.k==='inf'&&Q.sq.length).sort((a,b)=>dist(a.c,R.c)-dist(b.c,R.c))[0];
+    const foe=nearestSq(R.c,Q=>Q.k!=='skirm'&&Q.k!=='art'),cr=(t.ranged&&t.ranged.can?t.ranged.can.range:190)*G;
+    const dInf=inf?minD(R,inf):1e9,danger=foe&&foe.d<Math.max(260*G,cr*1.3)&&dInf>foe.d*.8&&(dInf>90*G||KC(foe.E.k)&&closing(foe.E,R.c)>2);
+    R.sq.forEach((v,i)=>{if(v.contacts.length)return;const k=k0+i,o=(k-(nAll-1)/2)*26*G;
+      if(danger&&inf){const back={x:inf.c.x-f.x*45*G+rx*o*.4,y:inf.c.y-f.y*45*G+ry*o*.4};mv(v,back.x,back.y,F,true);s.st='repli';return}
+      // on n'avance pas dans la mêlée : à portée de mitraille d'un ennemi, on reste et l'on tire
+      if(foe&&foe.d<cr*.9){if(v.order&&v.order.type==='attack')v.order=null;else if(v.order&&v.order.type==='move'&&fwd(v.order)>fwd(v))v.order=null;s.st='mitraille';return}
+      mv(v,B.x+rx*o,B.y+ry*o,F,false);s.st=B===s.bat?'hauteur':B===s.hold?'batterie':B===front?'devant la ligne':'flanc'});
+    // cibles : de près la troupe la plus proche (mitraille), de loin la formation la plus profonde ou l'artillerie
+    for(const v of R.sq){const r=v.T.ranged||t.ranged;if(!r)continue;const rg=r.range,cr2=(r.can?r.can.range:190)*G;let best=null,bs=-1e9;
+      const C=[];for(const Q of EN)for(const e of Q.sq){const d=dist(e,v);if(d<rg)C.push([e,d,Q])}
+      const close=C.filter(c=>c[1]<cr2*1.1&&c[2].k!=='art').sort((a,b)=>a[1]-b[1])[0];
+      if(close){v._psTgt=close[0];continue}
+      C.sort((a,b)=>a[1]-b[1]);
+      for(const [e,d,Q] of C.slice(0,30)){const ux=(e.x-v.x)/(d||1),uy=(e.y-v.y)/(d||1);let deep=0;
+        for(const Z of EN)for(const z of Z.sq){if(z===e)continue;const a=(z.x-e.x)*ux+(z.y-e.y)*uy;if(a<0||a>140*G)continue;if(Math.abs(-(z.x-e.x)*uy+(z.y-e.y)*ux)<12*G)deep++}
+        const sc=deep+(Q.k==='art'?2.5:0)+(Q.pike||Q.hh?1:0)+(Q.k==='skirm'?-1.5:0)-d/rg*1.5;if(sc>bs){bs=sc;best=e}}
+      v._psTgt=best}}
+
+  // ---- cavalerie : cuirassiers, chevau-légers, reîtres ----
+  function cavalry(R,s){const carac=!!R.t.caracole;
+    const soft=Q=>!Q.pike&&!Q.hh&&(Q.k==='inf'&&(Q.shaken||Q.eng||!EN.some(P=>P.pike&&dist(P.c,Q.c)<130*G))||KC(Q.k)||Q.k==='art');
+    const pikeFront=(u,e)=>{if(!e||e.dead||e.routing)return false;const tq=TT(e);if(!(tq.pike||e.T.pike||e.wantH||(e.herisson||0)>.3))return false;
+      if(e.morale<e.T.morale*.45||e.contacts.length)return false;if(e.wantH||(e.herisson||0)>.3)return true;return Math.abs(angDiff(Math.atan2(u.y-e.y,u.x-e.x),e.ang))<1.1};
+    const enCav=nearestEn(R.c,Q=>KC(Q.k));
+    for(const v of R.sq){if(v.contacts.length)continue;const o=v.order,tg=o&&o.type==='attack'?o.target:null;
+      if(carac){// reîtres : la caracole contre l'infanterie et le canon, la charge contre la cavalerie
+        const on=!!tg&&!KC(tg.T.kind)&&!tg.routing;setCarac(v,on);continue}
+      if(tg&&pikeFront(v,tg)){// pas de charge de front sur des piques : une autre proie, sinon le flanc
+        let alt=null,bd=360*G;for(const Q of EN){if(!soft(Q))continue;for(const e of Q.sq){const d=dist(e,v);if(d<bd){bd=d;alt=e}}}
+        if(alt){atk(v,alt,bd<160*G);continue}
+        const tq=regOf(tg).filter(okv),tc=tq.length?cenOf(tq):tg,sd=Math.sign((v.x-tc.x)*Math.cos(tg.ang+Math.PI/2)+(v.y-tc.y)*Math.sin(tg.ang+Math.PI/2))||1;
+        if(tg.wantH||(tg.herisson||0)>.3){const a=Math.atan2(v.y-tc.y,v.x-tc.x);mv(v,tc.x+Math.cos(a)*170*G,tc.y+Math.sin(a)*170*G,a+Math.PI,false)}
+        else mv(v,tc.x+Math.cos(tg.ang+Math.PI/2)*sd*120*G-Math.cos(tg.ang)*60*G,tc.y+Math.sin(tg.ang+Math.PI/2)*sd*120*G-Math.sin(tg.ang)*60*G,tg.ang,true);
+        s.st='contourne';continue}}
+    if(carac){// reîtres sans proie : infanterie ennemie à portée, si la cavalerie ennemie n'est pas là
+      if(R.sq.every(v=>!(v.order&&v.order.type==='attack'))&&!(enCav&&enCav.d<300*G)){const n=nearestEn(R.c,Q=>Q.k==='inf'||Q.k==='art');
+        if(n&&n.d<420*G){const tq=n.E.sq;R.sq.forEach((v,i)=>{if(v.contacts.length)return;atk(v,tq[i%tq.length],false);setCarac(v,true)});s.st='caracole'}}
+      return}
+    // cuirassiers : l'infanterie désorganisée ou sans piques, si la cavalerie ennemie ne menace pas
+    if(R.k==='cav'&&!R.eng&&!(enCav&&enCav.d<320*G)&&R.sq.every(v=>!(v.order&&v.order.type==='attack'))){
+      let P=null,bd=380*G;for(const Q of EN){if(!soft(Q)||KC(Q.k)||!(Q.shaken||Q.eng||Q.k==='art'))continue;const d=dist(Q.c,R.c);if(d<bd){bd=d;P=Q}}
+      if(P){R.sq.forEach((v,i)=>{if(!v.contacts.length)atk(v,P.sq[i%P.sq.length],bd<200*G)});s.st='charge'}}}
+
+  // ---- dragons : pied à terre sur un point d'appui (bois, hauteur) ----
+  function dragoons(R,s){if(R.eng)return;
+    const th=cavThreat(R,EN,120,220);if(th)return;                                        // la cavalerie vient : le plan les fait esquiver
+    if(!s.pt||time-s.ptT>15){s.ptT=time;const taken=new Set(MY.filter(Q=>Q!==R&&ST.get(Q.id)&&ST.get(Q.id).pt).map(Q=>ST.get(Q.id).pt.k));let best=null,bs=1e9;
+      const C=[...FORESTSg.map((q,i)=>({x:q.x,y:q.y,r:q.r,k:'f'+i})),...hillsG().map((q,i)=>({x:q.x,y:q.y,r:q.r,k:'h'+i}))];
+      for(const q of C){if(taken.has(q.k)||q.r<35*G)continue;const fw=fwd(q),la=Math.abs(lat(q));if(fw>300*G||fw<-200*G||la>700*G)continue;const sc=dist(q,R.c)+Math.max(0,fw)*.5;if(sc<bs){bs=sc;best=q}}
+      s.pt=best?{x:best.x+f.x*best.r*.55,y:best.y+f.y*best.r*.55,k:best.k}:null}
+    if(!s.pt)return;const d=dist(s.pt,R.c);blk(R.sq,s.pt,F,d>150*G,16);s.st='appui'}
+
+  // ---- guerriers et tireurs amérindiens : le bois, l'embuscade, le harcèlement ----
+  function natives(R,s){const melee=!R.gun;
+    if(!s.home||time-s.homeT>20){s.homeT=time;let best=null,bs=1e9;const used=new Map();for(const Q of MY){const q=ST.get(Q.id);if(Q!==R&&q&&q.home)used.set(q.home,(used.get(q.home)||0)+1)}
+      for(const q of FORESTSg){if(q.r<40*G||(used.get(q)||0)>=2)continue;const fw=fwd(q);if(fw>420*G)continue;const sc=dist(q,R.c)+Math.max(0,fw)*.6;if(sc<bs&&dist(q,R.c)<900*G){bs=sc;best=q}}
+      s.home=best}
+    const Hf=s.home,n=nearestEn(R.c);if(!n)return;const Q=n.E,inFo=p=>FORESTSg.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r);
+    const weak=Q.shaken||Q.rt>0||Q.k==='skirm'||Q.k==='art'||Q.eng&&R.sq.some(v=>Math.abs(angDiff(Math.atan2(v.y-Q.c.y,v.x-Q.c.x),Q.ang))>1.2);
+    if(Hf){const edge=Math.hypot(Q.c.x-Hf.x,Q.c.y-Hf.y)-Hf.r,qIn=inFo(Q.c);
+      // embuscade : l'ennemi entre dans le bois ou passe tout près, ou c'est une proie facile
+      if(melee&&(qIn||edge<110*G&&weak||edge<60*G&&Q.k!=='cav')){for(const v of R.sq)if(!v.contacts.length)atk(v,Q.sq.reduce((b,e)=>dist(e,v)<dist(b,v)?e:b,Q.sq[0]),true);s.st='embuscade';return}
+      // les tireurs se retirent au fond du bois si l'on vient sur eux
+      const dx=Q.c.x-Hf.x,dy=Q.c.y-Hf.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+      const back=!melee&&n.d<75*G&&!weak,P=back?{x:Hf.x-ux*Hf.r*.45,y:Hf.y-uy*Hf.r*.45}:{x:Hf.x+ux*Hf.r*.5,y:Hf.y+uy*Hf.r*.5};
+      blk(R.sq,P,Math.atan2(uy,ux),dist(P,R.c)>140*G||back,15);s.st=back?'fond du bois':'au bois';
+      for(const v of R.sq){const o=v.order;if(o&&o.type==='attack'&&!v.contacts.length&&!inFo(o.target)&&!weak)v.order=null}
+      return}
+    // pas de bois : harcèlement à portée, jamais de choc de front en plaine
+    const rg=(R.t.ranged?R.t.ranged.range:140),a=Math.atan2(Q.c.y-R.c.y,Q.c.x-R.c.x);
+    if(melee&&weak&&n.d<200*G){for(const v of R.sq)if(!v.contacts.length)atk(v,Q.sq[0],true);s.st='curée';return}
+    if(n.d<110*G&&Q.k!=='skirm'){blk(R.sq,{x:R.c.x-Math.cos(a)*130*G,y:R.c.y-Math.sin(a)*130*G},a,true,15);s.st='esquive';return}
+    if(n.d>rg*.95){blk(R.sq,{x:Q.c.x-Math.cos(a)*rg*.78,y:Q.c.y-Math.sin(a)*rg*.78},a,false,15);s.st='harcèle';return}
+    for(const v of R.sq)if(!v.contacts.length&&(!v.order||v.order.type==='attack'))v.order={type:'move',x:v.x,y:v.y,face:a,run:false};s.st='tire'}
+}
+const PERF={n:0,ms:0};
+function safeDoc(side,viaTick){const t0=performance.now();try{doctrine(side,viaTick)}catch(e){if(!warned){warned=true;console.warn('[pike&shot IA]',e)}}PERF.n++;PERF.ms+=performance.now()-t0}
+// branchement : après le plan de bataille (027) pour le camp qu'il commande, sinon après l'ancienne ai()
+let byTick=false;
+if(window.__iaB&&typeof window.__iaB.tick==='function'){const IB=window.__iaB,_t=IB.tick;
+  IB.tick=function(side){const r=_t.apply(this,arguments);if(r){const sd=side==null?1:side;if(sd===1)byTick=true;safeDoc(sd,true)}return r}}
+{const _ai=ai;ai=function(){byTick=false;const r=_ai.apply(this,arguments);if(!byTick&&!window.__vue3d)safeDoc(1);return r}}
+// l'artillerie tire sur la cible choisie par la doctrine (sans marcher dessus)
+{const _sh=shoot;shoot=function(u){const t=u._psTgt;if(t&&u.T.kind==='art'&&!t.dead&&!t.routing&&!(u.order&&u.order.type==='attack')){const o=u.order;u.order={type:'attack',target:t};
+    try{return _sh.apply(this,arguments)}finally{if(u.order&&u.order.type==='attack'&&u.order.target===t)u.order=o}}return _sh.apply(this,arguments)}}
+// nouvelle bataille : on oublie tout
+{const _su=setup;setup=function(){PREV.clear();ST.clear();return _su.apply(this,arguments)}}
+window.__psIA={doctrine:safeDoc,PERF,ST,regs,targets,applyFire,applyH,applyDig,applyCarac,cycleFire};
+}
+/* ================= FIN PIKE & SHOT : IA ET COMMANDES ================= */
+/* ================= PIKE & SHOT : REPLIS (Brave New World) ================= */
+/* Placé après 031-033 et avant la BOUCLE : ne remplit que ce que le dessin (032) n'a pas posé pour les types Pike & Shot,
+   pour qu'une bataille Pike & Shot tourne déjà avec le moteur antique (teint, tunique, équipement de figurine par défaut).
+   Dès que 032 donne LOOK / TUNIC / GEAR_DEF à un type, ce repli ne fait plus rien pour lui. */
+{const PS_GEAR={
+  inf:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'epee',jet:'aucune'},
+  pike:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'sarisse',jet:'aucune'},
+  skirm:{helm:'cuir',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'},
+  forest:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'hache',jet:'arc'},
+  cav:{helm:'fer',crest:'plumes',armor:'pect',shield:'aucun',arm:'epee',jet:'aucune'},
+  lcav:{helm:'cuir',crest:'rien',armor:'tunique',shield:'aucun',arm:'epee',jet:'aucune'},
+  art:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'}};
+ // justaucorps de buffle pour les Européens, peau tannée pour les guerriers amérindiens
+ for(const k in T){const t=T[k];if(LOOK[k]&&TUNIC[k]!=null&&GEAR_DEF[k])continue;
+   if(!LOOK[k])LOOK[k]={skin:t.forest?0x9a6446:0xd4aa84};
+   if(TUNIC[k]==null)TUNIC[k]=t.forest?0x8a5a34:t.kind==='art'?0x5a4a3a:0x9a7a52;
+   if(!GEAR_DEF[k])GEAR_DEF[k]=Object.assign({},t.forest?PS_GEAR.forest:t.pike?PS_GEAR.pike:PS_GEAR[t.kind]||PS_GEAR.inf)}}
+/* ================= FIN PIKE & SHOT : REPLIS ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   GROUND=await groundP;
@@ -5976,9 +6944,10 @@ const symB=k=>{const c='currentColor',w=1.6;let o=`<svg viewBox="0 0 20 14" widt
   else if(k==='cav')o+=`<path d="M1 13L19 1" stroke="${c}" stroke-width="${w}"/>`;
   else if(k==='lcav')o+=`<path d="M1 13L19 1" stroke="${c}" stroke-width="${w}"/><circle cx="15" cy="10" r="1.5" fill="${c}"/>`;
   else if(k==='eleph')o+=`<path d="M5 10c0-5 3-7 5-7s5 2 5 7M10 3v8" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  else if(k==='art')o+=`<circle cx="10" cy="7" r="2.6" fill="${c}"/>`;
   else o+=`<circle cx="6" cy="7" r="1.6" fill="${c}"/><circle cx="10" cy="7" r="1.6" fill="${c}"/><circle cx="14" cy="7" r="1.6" fill="${c}"/>`;
   return o+'</svg>'};
-const ORD={cav:0,lcav:1,inf:2,eleph:3,skirm:4};
+const ORD={cav:0,lcav:1,inf:2,eleph:3,skirm:4,art:5};
 const bar=document.createElement('div');bar.id='uiCards';bar.className='hud';bar.setAttribute('aria-label','Vos régiments');
 $('app').appendChild(bar);
 let built=null,cards=[];
@@ -6019,7 +6988,7 @@ hudTick=function(){_hudTick();try{updCards()}catch(e){}};
 try{(function(){
 const bar=document.getElementById('uiCards');if(!bar)return;
 const COL=['#e8c77e','#7fc4d8','#e59a86','#9fd18c','#c9a6ef','#d8b25e','#8fa8e8','#d88ac0','#a8c070','#e0a0a0'];
-const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants'};
+const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants',art:'Artillerie'};
 const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
 const escB=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const PARW=()=>{try{return window.parent&&window.parent!==window?window.parent:null}catch(e){return null}};
@@ -6073,7 +7042,7 @@ function mkGroups(heads){
       L.push({k:'c'+o.k,o,up:o.chef?'Général en chef':o.corps==='corps du chef'?(nog||/^Garnison/.test(o.n)?'Garnison':'Autre armée'):o.corps+(o.armee&&o.armee!==chief?' · '+o.armee:''),
         name:nog?(o.armee||'Sans général'):o.n,stars:o.st||0,glyph:o.chef?'★':'✦',tip:`${o.corps}${o.armee?' ('+o.armee+')':''}${o.tr&&o.tr.length?' · '+o.tr.join(', '):''}`,has:u=>u.cp===o.k})});
     if(heads.some(u=>!L.some(g=>g.has(u))))L.push({k:'c?',up:'Hors corps',name:'Sans général',stars:0,glyph:'·',tip:'Régiments sans chef de corps',has:u=>!L.slice(0,-1).some(g=>g.has(u))})}
-  else for(const k of ['cav','inf','skirm','eleph'])if(heads.some(u=>KG[u.T.kind]===k))L.push({k:'k'+k,up:'Arme',name:KGN[k],stars:0,glyph:{cav:'◣',inf:'✕',skirm:'∴',eleph:'◗'}[k],tip:KGN[k],has:u=>KG[u.T.kind]===k});
+  else for(const k of ['cav','inf','skirm','eleph','art'])if(heads.some(u=>KG[u.T.kind]===k))L.push({k:'k'+k,up:'Arme',name:KGN[k],stars:0,glyph:{cav:'◣',inf:'✕',skirm:'∴',eleph:'◗',art:'●'}[k],tip:KGN[k],has:u=>KG[u.T.kind]===k});
   L.forEach((g,i)=>g.col=COL[i%COL.length]);return L}
 function portrait(g){if(g.porOk||!g.po)return;let src=null,emb=null;const P=PARW();
   try{if(g.o&&P&&P.__apercu)src=P.__apercu.por(g.o.k)}catch(e){}

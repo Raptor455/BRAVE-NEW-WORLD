@@ -34,14 +34,41 @@ const T={
   thureo:{name:"Thuréophores",kind:"inf",men:480,w:80,d:24,speed:15,turn:.9,atk:8.5,def:1,morale:92,tough:1,charge:1.3,ranged:{range:90,dmg:4,cd:3}},
   scythes:{name:"Archers scythes",kind:"skirm",men:300,w:62,d:12,speed:20,turn:1.6,atk:2.5,def:.6,morale:70,tough:1,charge:1,ranged:{range:220,dmg:5,cd:1.8}},
   athpelt:{name:"Peltastes",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.7,atk:4,def:.7,morale:74,tough:1,charge:1.1,ranged:{range:140,dmg:6,cd:2}},
-  hippeis:{name:"Cavaliers athéniens",kind:"cav",men:300,w:56,d:22,speed:36,turn:1.8,atk:9,def:1,morale:96,tough:1,charge:2.2}
+  hippeis:{name:"Cavaliers athéniens",kind:"cav",men:300,w:56,d:22,speed:36,turn:1.8,atk:9,def:1,morale:96,tough:1,charge:2.2},
+  /* ---- BRAVE NEW WORLD : Pike & Shot (1607-1713). Mécanique : bloc 031 ; dessin : 032 ; IA et commandes : 033.
+     pike : piques (arrête la charge de cavalerie) ; ranged.gun : arme à feu (salves, rechargement, fumée, choc moral) ;
+     ranged.ball : boulet qui traverse les rangs ; ranged.can : mitraille à courte portée ; mix : régiment mixte (types par carré) ;
+     caracole : cavalerie à pistolets qui tire et se retire ; drag : dragons (marchent à cheval, tirent pied à terre) ;
+     forest : guerriers amérindiens (bonus en forêt) ; nspl : nombre de carrés du régiment (10 par défaut). ---- */
+  piquiers:{name:"Piquiers",kind:"inf",men:600,w:84,d:30,speed:11,turn:.5,atk:7,def:1.45,morale:100,tough:1,charge:1.05,pike:1},
+  mousquet:{name:"Mousquetaires",kind:"inf",men:600,w:84,d:24,speed:13,turn:.75,atk:4,def:.8,morale:90,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  arquebuse:{name:"Arquebusiers",kind:"inf",men:600,w:84,d:24,speed:14,turn:.8,atk:4.5,def:.8,morale:85,tough:1,charge:1,ranged:{range:120,dmg:7,cd:6.5,gun:'arquebuse',rk:5}},
+  tercio:{name:"Tercio",kind:"inf",men:750,w:96,d:34,speed:10,turn:.45,atk:7,def:1.4,morale:115,tough:1,charge:1.05,pike:1,mix:{pike:'piquiers',shot:'mousquet',corners:4},ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  enfants:{name:"Enfants perdus",kind:"skirm",men:300,w:62,d:12,speed:19,turn:1.6,atk:3.5,def:.65,morale:80,tough:1,charge:1,ranged:{range:150,dmg:6,cd:5,gun:'mousquet',rk:1}},
+  cuirass:{name:"Cuirassiers",kind:"cav",men:250,w:56,d:22,speed:30,turn:1.5,atk:10,def:1.35,morale:105,tough:1,charge:2,ranged:{range:40,dmg:5,cd:12,gun:'pistolet',rk:2}},
+  reitres:{name:"Reîtres",kind:"cav",men:250,w:56,d:22,speed:32,turn:1.7,atk:8,def:1.1,morale:95,tough:1,charge:1.6,caracole:1,ranged:{range:40,dmg:6,cd:10,gun:'pistolet',rk:2}},
+  chevleg:{name:"Chevau-légers",kind:"cav",men:300,w:56,d:22,speed:37,turn:1.9,atk:9.5,def:.95,morale:100,tough:1,charge:2.4},
+  dragons:{name:"Dragons",kind:"lcav",men:300,w:56,d:20,speed:34,turn:1.9,atk:5.5,def:.9,morale:90,tough:1,charge:1.3,drag:1,ranged:{range:140,dmg:7,cd:8,gun:'mousquet',rk:3}},
+  canleg:{name:"Canons légers",kind:"art",men:12,w:40,d:24,speed:7,turn:.6,atk:2,def:.7,morale:85,tough:3,charge:1,nspl:4,ranged:{range:600,dmg:14,cd:12,gun:'canon',ball:1,can:{range:190,dmg:22}}},
+  canlourd:{name:"Canons lourds",kind:"art",men:16,w:44,d:28,speed:3.5,turn:.35,atk:2,def:.8,morale:90,tough:4,charge:1,nspl:3,ranged:{range:900,dmg:22,cd:20,gun:'canon',ball:1,can:{range:220,dmg:30}}},
+  guerriers:{name:"Guerriers amérindiens",kind:"skirm",men:300,w:62,d:12,speed:22,turn:1.8,atk:7.5,def:.85,morale:95,tough:1,charge:1.4,forest:1,ranged:{range:140,dmg:5,cd:2.6}},
+  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}}
 };
 // Peuples jouables à venir : composition de chaque armée (type de régiment → nombre) et couleur de camp
 const PEUPLES={
   rome:{n:'Rome',col:0xa8332b,armee:{hastati:4,principes:4,triarii:2,velites:4,socii:4,rcav:2,acav:2}},
   mac:{n:'Macédoine',col:0xb8862e,armee:{phalange:6,hypasp:2,peltaste:2,cretois:2,compagnons:2,thessal:2}},
   spa:{n:'Sparte',col:0x8e1f1a,armee:{spartiates:3,perieques:5,skirites:2,hilotes:3,laccav:2}},
-  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}}
+  ath:{n:'Athènes',col:0x2f5a8a,armee:{athoplites:6,thureo:2,scythes:2,athpelt:2,hippeis:2}},
+  /* Brave New World : armée type de chaque puissance vers 1640-1700 (mêmes poids que PS_ARMEE dans la campagne, bloc 092) */
+  esp:{n:'Espagne',col:0x9a1a20,armee:{tercio:4,mousquet:2,arquebuse:2,enfants:1,cuirass:2,chevleg:1,dragons:1,canleg:1,canlourd:1}}, // les tercios, encore à Rocroi
+  por:{n:'Portugal',col:0x2a8a4a,armee:{piquiers:3,mousquet:4,enfants:1,chevleg:3,dragons:1,canleg:2}}, // guerre de Restauration : armée légère, cavalerie nombreuse
+  fra:{n:'France',col:0x2848a0,armee:{mousquet:6,piquiers:3,cuirass:3,dragons:2,chevleg:1,canleg:2,canlourd:1}}, // l'armée de Louvois : le mousquet gagne sur la pique
+  ang:{n:'Angleterre',col:0xd8402a,armee:{mousquet:5,piquiers:4,cuirass:3,dragons:2,canleg:1,canlourd:1}}, // New Model Army : Ironsides et dragons
+  hol:{n:'Provinces-Unies',col:0xe07a18,armee:{mousquet:5,piquiers:4,enfants:1,cuirass:1,reitres:2,canleg:2,canlourd:1}}, // l'ordre de Maurice de Nassau, artillerie de siège
+  sue:{n:'Suède',col:0x2e78c0,armee:{mousquet:6,piquiers:4,canleg:3,chevleg:3,dragons:1}}, // brigades de Gustave Adolphe, canons de régiment, charge à l'épée
+  dan:{n:'Danemark',col:0xc02c3c,armee:{piquiers:4,mousquet:4,reitres:3,cuirass:1,canleg:1,canlourd:1}}, // armée à l'allemande, reîtres
+  ind:{n:'Nations amérindiennes',col:0xa0662e,armee:{guerriers:8,tireurs:6}} // guerre de forêt : embuscades, arc et fusil de traite
 };
 // Rythme façon NTW3 : mêlées longues, moral qui s'use lentement, la charge et les flancs décident
 const RUN=1.55,CAS=.42,MOR=.9,FEAR=.5;
@@ -61,7 +88,7 @@ const FORESTS=CT?CT.forests:[{x:600,y:1040,r:120},{x:2880,y:720,r:140},{x:2960,y
 const ROMAN=["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"];
 let units,projs,time,paused,started,speed=1,selected,ended,aiClock,uid;
 
-const NF0b={inf:12,skirm:10,cav:8,lcav:8,eleph:3},NR0b={inf:5,skirm:3,cav:3,lcav:3,eleph:2},NF0={},NR0={};
+const NF0b={inf:12,skirm:10,cav:8,lcav:8,eleph:3,art:3},NR0b={inf:5,skirm:3,cav:3,lcav:3,eleph:2,art:2},NF0={},NR0={};
 for(const k in NF0b){NF0[k]=Math.round(NF0b[k]*SK(k));NR0[k]=Math.round(NR0b[k]*SK(k))}
 // régiments plus grands (espacement d'origine), portées à l'échelle de la carte, vitesse un peu plus grande pour traverser
 for(const k in T){const t=T[k],q=SK(t.kind);t.w*=q;t.d*=q;t.speed*=Math.sqrt(G);if(t.ranged)t.ranged.range*=G}

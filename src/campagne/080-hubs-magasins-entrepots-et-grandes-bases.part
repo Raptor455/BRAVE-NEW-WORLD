@@ -276,7 +276,7 @@ function resIncome(side){const key=Math.floor(S.day/2)+':'+Object.keys(S.dep).le
   return RES_INC[side]={tot,lost}}
 function resMonthly(){resInit();for(const s of ['car','rom']){const inc=resIncome(s).tot,R=S.res[s],cap=resCap(s);for(const k of RES_K)R[k]=Math.min(Math.max(R[k],k==='el'?Math.max(4,cap/8):cap),R[k]+inc[k])}}
 // coût d'un régiment ou d'une escadre
-function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
+function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='art'?{fe:3,ch:2}/* artillerie : bronze ou fer des pièces, chevaux de trait */:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
 const RES_SHIP={quin:{bo:6},tri:{bo:4},trans:{bo:3}};
 const resTxt=c=>c?Object.keys(c).map(k=>`${c[k]} ${c[k]>1||k==='ch'||k==='el'?RES_N[k]:RES_N[k]}`).join(', ').replace(/(\b1 )chevaux/,'$1cheval').replace(/(\b1 )éléphants/,'$1éléphant'):'';
 function resHas(side,c){if(!c)return true;resInit();const R=S.res[side];for(const k in c)if((R[k]||0)<c[k])return false;return true}
