@@ -15779,6 +15779,8 @@ function indRegister(){const L={...IND_REPLI,...indSrc()};
     if(!FAC[f]){if(!indSrc()[f])continue;FAC[f]={n:Fi.n||f,c:Fi.c||[140,120,90],a:[0,0],cul:Fi.cul||'gau'}}
     if(!FAC[f].a&&!FAC[f].a0)continue;FAC[f].ind=1;if(Fi.cul&&!FAC[f].cul)FAC[f].cul=Fi.cul;
     if(!DV_P[f]||Fi.chef)DV_P[f]={c:Fi.chef||(DV_P[f]&&DV_P[f].c)||'le conseil des chefs',t:DV_TR[Fi.t]?Fi.t:'prudent',w:(Fi.w&&Fi.w.length?Fi.w:[['commerce']]),r:Fi.r||[],a:Fi.a||[]};
+    // « la Confédération illinoise », « la Ligue … » : un nom au singulier prend l'article la (dvLes, dvDes du bloc 077)
+    if(typeof DV_SG!=='undefined'&&!DV_SG[f]&&/^(Confédération|Ligue|Nation)\b/.test(FAC[f].n))DV_SG[f]='la '+FAC[f].n;
     try{PEU_WAR.add(f)}catch(e){}}}
 indRegister();
 // première rencontre avec l'état de la partie : population, attitudes de départ, guerres de 1607, établissements déjà là
@@ -15997,8 +15999,8 @@ function indMonthly(){const I=S.ind,D=indJour(),L=indList();if(!L.length)return;
     if(Math.random()<.7)indRaid(w);
     const len=D-w.d0,ex=(w.la+w.lb)/(indWarriors(w.a)+indWarriors(w.b)+1);
     if(len>=240&&Math.random()<.03+ex*.25&&!(S.ind.al[w.a]&&S.ind.al[w.a].e===w.b)&&!(S.ind.al[w.b]&&S.ind.al[w.b].e===w.a)){indWarEnd(w,`Paix entre ${dvLes(w.a)} et ${dvLes(w.b)} après ${Math.round(len/30)} mois de guerre (${w.la+w.lb} morts).`);continue}
-    // les amis d'un belligérant le rejoignent
-    for(const [x,y] of [[w.a,w.b],[w.b,w.a]])for(const g of dvP(x).a){if(!indIs(g)||indAtWar(g,y)||dvP(g).a.includes(y))continue;if(Math.random()<.12*(IND_BEL[dvP(g).t]||1))indWarStart(g,y,'ami:'+x)}}
+    // les amis d'un belligérant le rejoignent, s'ils n'ont pas déjà leur propre guerre (pas d'embrasement en chaîne)
+    if(len<360)for(const [x,y] of [[w.a,w.b],[w.b,w.a]])for(const g of dvP(x).a){if(!indIs(g)||indAtWar(g,y)||dvP(g).a.includes(y)||indWarsOf(g).length)continue;if(Math.random()<.08*(IND_BEL[dvP(g).t]||1)){indWarStart(g,y,'ami:'+x);break}}}
   for(const f of L){const r=dvP(f).r;if(!r.length||indWarsOf(f).length>=2)continue;
     for(const g of r){if(!indIs(g)||indAtWar(f,g))continue;const af=S.ind.al[f],ag=S.ind.al[g],ins=af&&ag&&atWar(af.p,ag.p)?2.5:1; // deux puissances en guerre poussent leurs alliés l'un contre l'autre
       if(Math.random()<.01*(IND_BEL[dvP(f).t]||1)*ins){indWarStart(f,g);break}}}
