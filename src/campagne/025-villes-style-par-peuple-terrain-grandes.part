@@ -435,7 +435,7 @@ function drawTowns(s,z,inV,lo){
 const TRAIL={};
 function updTrail(a,dp,pre=''){const id=pre+a.id;if(!a.legs.length){delete TRAIL[id];return}const T=TRAIL[id]=TRAIL[id]||[];const l=T[T.length-1];
   if(!l||Math.hypot(l[0]-dp[0],l[1]-dp[1])>.08){T.push([dp[0],dp[1]]);let len=0;for(let k=T.length-1;k>0;k--){len+=Math.hypot(T[k][0]-T[k-1][0],T[k][1]-T[k-1][1]);if(len>400){T.splice(0,k-1);break}}}}
-const MARCH={lcav:0,skirm:1,inf:2,eleph:3,cav:4};
+const MARCH={lcav:0,skirm:1,inf:2,eleph:3,art:3,cav:4}; // art : le train d'artillerie marche derrière l'infanterie
 function unitSq(x,y,q,u,c,dark){const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/UT[u.t].men));
   if(k==='skirm'){for(const [dx,dy] of [[-.32,.22],[.32,.22],[0,-.3]]){ctx.beginPath();ctx.arc(x+dx*q,y+dy*q,q*.24,0,7);ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fill();ctx.lineWidth=Math.max(1,q/12);ctx.strokeStyle=dark;ctx.stroke()}return}
   const h=q/2;ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(x-h+Math.max(1,q*.08),y-h+Math.max(1.5,q*.12),q,q);
@@ -446,6 +446,7 @@ function unitSq(x,y,q,u,c,dark){const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/
   if(k==='inf'){ctx.moveTo(x-i,y-i);ctx.lineTo(x+i,y+i);ctx.moveTo(x+i,y-i);ctx.lineTo(x-i,y+i)}
   else if(k==='cav'||k==='lcav'){ctx.moveTo(x-i,y+i);ctx.lineTo(x+i,y-i)}
   else if(k==='eleph'){ctx.moveTo(x-i*.6,y+i);ctx.lineTo(x-i*.6,y-i*.2);ctx.quadraticCurveTo(x,y-i*1.3,x+i*.6,y-i*.2);ctx.lineTo(x+i*.6,y+i)}
+  else if(k==='art'){ctx.stroke();ctx.beginPath();ctx.arc(x,y,i*.45,0,7);ctx.fillStyle=dark;ctx.fill()} // artillerie : le boulet, comme le signe militaire
   ctx.stroke()}
 // taille réelle fixe d'un régiment sur la carte : 300 m de côté ; en dessous de 6 pixels, l'armée devient un cartouche
 const UNIT_KM=.3,UNIT_MIN_PX=6;
@@ -465,7 +466,7 @@ function formation(a,s){
     ctx.strokeStyle='rgba(60,40,20,.35)';ctx.lineWidth=q*.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X,Y);pts.forEach((p,i)=>{if(!hid[i])ctx.lineTo(p[0],p[1])});ctx.stroke();
   }else{
     // à l'arrêt : en ligne de bataille, troupes légères devant, cavalerie aux ailes
-    const front=U.filter(u=>UT[u.t].k==='skirm'||UT[u.t].k==='eleph'),cav=U.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav'),inf=U.filter(u=>UT[u.t].k==='inf');
+    const front=U.filter(u=>UT[u.t].k==='skirm'||UT[u.t].k==='eleph'||UT[u.t].k==='art'),cav=U.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav'),inf=U.filter(u=>UT[u.t].k==='inf');
     const per=Math.max(3,Math.min(7,Math.ceil(inf.length/2))),rows=[];for(let i=0;i<inf.length;i+=per)rows.push(inf.slice(i,i+per));
     const wingL=cav.slice(0,Math.ceil(cav.length/2)),wingR=cav.slice(Math.ceil(cav.length/2));
     const w0=Math.max(1,...rows.map(r=>r.length),front.length),Uo=[];let y0=Y+4,X0=X;
