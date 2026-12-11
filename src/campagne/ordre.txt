@@ -92,4 +92,11 @@
 089-garnisons-population-et-journal-etape-3.part
 090-premiere-partie-et-regles-simples-etape.part
 092-pike-shot-campagne.part
+120-colonisation-base.part
+121-colonisation-villages.part
+122-colonisation-villes.part
+123-colonisation-forts.part
+124-colonisation-exploration.part
+125-colonisation-ia.part
+126-colonisation-interface.part
 091-boucle.part

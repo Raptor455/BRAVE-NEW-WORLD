@@ -20,9 +20,11 @@
 //   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur ;
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
 //      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
-//  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche.
+//  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche ;
+//  12. qu'une colonie y fonde 2 villages et 1 fort en un an, qu'un bourg de 2 000 habitants y devienne ville, et que la reprise
+//      d'une sauvegarde redonne les mêmes villages, villes et zones explorées (étape « colonie »).
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, colonie)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -341,6 +343,50 @@ async function main() {
     } catch (e) { note('Carte du monde', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-carte-monde.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   } else if (veut('monde')) note('Carte du monde : données absentes (carte/monde/), contrôle sauté', true);
+
+  // 8 bis. colonisation (carte du monde) : une colonie de la puissance du joueur fonde 2 villages et 1 fort en un an ;
+  //   un bourg de 2 000 habitants devient une ville du réseau ; tout revient pareil après une sauvegarde ; l'IA colonise aussi.
+  if (veut('colonie') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    try {
+      p = await page('?carte=monde'); await commencer(p);
+      const r = await p.evaluate(() => window.__ev(`(async()=>{const me=ME(),err=[],Q=N.filter(n=>!n.col&&n.port&&ownerN(n.i)===me&&n.lon<-25).sort((a,b)=>b.size-a.size)[0];
+        await mdEnsure(Q.x-400,Q.y-400,Q.x+400,Q.y+400);
+        const jours=n=>{for(let i=0;i<n*4;i++){if(S.over)break;try{S.paused=false;tick(.25)}catch(e){err.push(String(e&&e.message||e).slice(0,200))}
+          const m=document.getElementById('modal');if(m&&getComputedStyle(m).display!=='none'){try{closeM()}catch(e){m.style.display='none'}}
+          if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}};
+        const out={port:Q.n,pool:recPool(me,Q).includes('colons'),fond:[],fort:null};S.gold[me]=(S.gold[me]||0)+1500;
+        // deux groupes de colons levés au port (comme le bouton de recrutement), puis chacun marche vers un site et fonde
+        S.q[Q.id]={t:'colons',d:TRAIN[UT.colons.k],side:me};jours(TRAIN[UT.colons.k]+1);
+        S.q[Q.id]={t:'colons',d:TRAIN[UT.colons.k],side:me};jours(TRAIN[UT.colons.k]+1);
+        const d0=Math.floor(S.day);
+        for(let k=0;k<2;k++){const A=S.armies.find(a=>a.side===me&&!a.dead&&coColons(a).length);if(!A){out.fond.push('pas de colons');continue}
+          const s=coAiSites(me,A.x,A.y,300,40).find(s=>coOrder(A,s.x,s.y));if(!s){out.fond.push('pas de site');continue}const go=true;A.coT=[s.x,s.y];
+          for(let d=0;d<90&&A.legs.length&&!A.dead;d++)jours(1);const v=coFound(A);out.fond.push(v?v.n+' ('+v.k+', '+Math.round(Math.hypot(v.x-Q.x,v.y-Q.y))+' km)':'échec '+JSON.stringify({go,legs:A.legs.length,ck:coCheck(A.x,A.y,me).why}))}
+        // un fort : une armée de campagne de la colonie bâtit un blockhaus près du port
+        const C=S.armies.find(a=>a.side===me&&!a.dead&&!ncArmy(a)&&!a.g&&!a.ship&&Math.hypot(a.x-Q.x,a.y-Q.y)<60);
+        if(C){C.inG=false;out.fort=ftStart(C,'blockhaus');for(let d=0;d<40&&C.fch;d++)jours(1)}
+        const forts=coForts().filter(f=>f.side===me),vil=coState().v.filter(v=>v.side===me);
+        // croissance puis promotion : un village porté à 2 100 habitants devient bourg puis ville
+        const pr=vil[0];let ville=null;if(pr){pr.pop=2100;coGrowK(coVilOf(pr));ville=NI['co_'+pr.id]!=null?N[NI['co_'+pr.id]]:null}
+        const vt=ville&&{n:ville.n,routes:ADJ[ville.i].length,terr:townAt(ville.x,ville.y)===ville,own:ownerN(ville.i)===me,cell:!!CELL[ville.i]};
+        if(ville){const a=S.armies.find(a=>a.side===me&&!a.dead&&!ncArmy(a));vt.chemin=!!(a&&plan(a,0,0,ville.i))}
+        // le reste de l'année
+        jours(Math.max(0,d0+360-Math.floor(S.day)));
+        // sauvegarde et reprise : mêmes villages, mêmes villes, même grille explorée
+        const nV=VIL.length,nN=N.length,ex0=exPack(exGet(me));save();S=load();fixOldSave();afterLoad();
+        const rep={vil:VIL.length===nV,n:N.length===nN,ex:exPack(exGet(me))===ex0,ville:ville?NI[ville.id]===ville.i&&townAt(ville.x,ville.y).id===ville.id:true};
+        jours(5);
+        const ia={};for(const s of sidesList())if(s!==me)ia[s]={v:coState().v.filter(v=>v.side===s).length,f:coForts().filter(f=>f.side===s).length};
+        const g=exGet(me);let vus=0;for(const b of g)vus+=b;
+        return JSON.stringify({...out,jours:Math.floor(S.day)-d0,villages:vil.length,forts:forts.map(f=>f.n+' ('+f.k+')'),ville:vt,reprise:rep,ia,vus,decouvertes:Object.keys(coState().dc).length,err:[...new Set(err)].slice(0,3)})})()`)).then(JSON.parse);
+      const ok = r.pool && r.villages >= 2 && r.forts.length >= 1 && r.jours >= 360 && r.ville && r.ville.routes > 0 && r.ville.terr && r.ville.own && r.ville.chemin
+        && Object.values(r.reprise).every(Boolean) && !r.err.length && !p.errs.length;
+      note('Colonisation : 2 villages et 1 fort en un an, une ville promue, reprise de la sauvegarde', ok, JSON.stringify({ ...r, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'colonie.png') });
+    } catch (e) { note('Colonisation', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-colonie.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  } else if (veut('colonie')) note('Colonisation : données de la carte du monde absentes, contrôle sauté', true);
 
   // 9. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
   if (veut('naval')) {

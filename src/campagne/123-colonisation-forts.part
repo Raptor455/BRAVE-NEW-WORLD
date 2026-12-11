@@ -1,0 +1,75 @@
+/* ================= COLONISATION : FORTS DU GÉNIE ================= */
+/* Une armée (pas une garnison) bâtit un fort là où elle se tient, comme un pont du génie (bloc 075) : matériel (a.mat ; ce qui
+   manque est abattu sur place, un jour de plus par unité), or, jours de chantier ; l'ennemi qui approche arrête le chantier. Trois niveaux, chacun s'élève sur le précédent :
+   blockhaus → fort à palissade → fort bastionné. Un fort :
+   - a sa petite garnison (g, hommes) et abrite les armées de son camp arrêtées à moins de 2 km (défense ×def en bataille) ;
+   - contrôle les routes et les rivières à 8 km : l'ennemi y marche moins vite, il est vu (coFortCtl pour les convois du fil Commerce) ;
+   - est un dépôt : les armées amies à moins de 4 km s'y ravitaillent ; ses vivres viennent des villages voisins ;
+   - assiégé sans armée amie à côté, il perd sa garnison jour après jour : blockhaus et palissade brûlent, le fort bastionné est pris.
+   S.colo.f : {id, k, n, x, y, side, g, food, d}. */
+const FK={blockhaus:{n:'Blockhaus',d:6,m:8,or:0,g:60,def:1.25,food:60,vis:12,t:"Une maison forte de rondins, meurtrières et étage en surplomb : vite bâtie, elle tient un gué ou un portage."},
+  palissade:{n:'Fort à palissade',d:15,m:20,or:60,g:150,def:1.5,food:150,vis:14,t:"Une enceinte de pieux, des bastions de terre aux angles, magasins et casernes : le fort colonial ordinaire."},
+  bastion:{n:'Fort bastionné',d:45,m:40,or:300,g:400,def:2,food:400,vis:18,t:"Remparts de terre et de pierre à la Vauban, bastions, fossé, demi-lunes : il faut un siège pour le prendre."}};
+const FK_ORD=['blockhaus','palissade','bastion'],FT_CTL=8;
+const coForts=()=>S&&S.colo?S.colo.f:[];
+const coFortNear=(x,y,d,f)=>{let b=null,bd=d;for(const t of coForts()){if(f&&!f(t))continue;const q=Math.hypot(t.x-x,t.y-y);if(q<bd){bd=q;b=t}}return b};
+// noms : saints et princes selon la puissance
+const FT_NOMS={fra:['Fort Saint-Louis','Fort Sainte-Anne','Fort Saint-Jean','Fort Frontenac','Fort Richelieu','Fort Chambly','Fort Sainte-Thérèse','Fort Saint-Frédéric','Fort Rouillé','Fort Niagara','Fort Duquesne','Fort Carillon','Fort Pontchartrain','Fort Saint-Pierre','Fort La Tour'],
+  ang:['Fort James','Fort Charles','Fort William','Fort George','Fort Anne','Fort Mary','Fort Henry','Fort Saybrook','Fort Hill','Fort Caroline','Fort Edward','Fort Albany','Fort Nelson','Fort Pitt','Fort Loyal'],
+  hol:['Fort Nassau','Fort Oranje','Fort Amsterdam','Fort Goede Hoop','Fort Casimir','Fort Wilhelmus','Fort Zeelandia','Fort Kijkuit'],
+  esp:['Presidio de San Marcos','Castillo de San Felipe','Fuerte de San Carlos','Presidio de Santa María','Fuerte de San Juan','Castillo de San Antonio','Presidio de San Luis','Fuerte de la Concepción'],
+  por:['Forte de São Jorge','Forte dos Reis Magos','Forte de Santo Antônio','Forte de São Pedro','Forte do Presépio','Forte de Santa Cruz','Forte de São João'],
+  sue:['Fort Christina','Fort Elfsborg','Fort Nya Korsholm','Fort Trefaldighet'],dan:['Fort Christiansborg','Fort Frederik','Fort Dansborg']};
+function ftName(side){const used=new Set(coForts().map(f=>f.n)),L=FT_NOMS[coPow(side)]||[];for(const n of L)if(!used.has(n))return n;return 'Fort '+(coForts().length+1)}
+// ---- chantier ----
+// emplacement : terre ferme, pas à moins de 6 km d'un autre fort ; à moins de 2 km d'un fort de son camp, on l'élève au niveau suivant
+function ftSite(a){if(!MONDE||!a||a.dead||a.legs.length||a.ship||a.inG||a.g||ncArmy(a))return null;if(!isLand(a.x,a.y)&&!N.some(n=>!n.col&&Math.hypot(n.x-a.x,n.y-a.y)<3))return null; // une ville de la rive compte pour terre ferme
+  const own=coFortNear(a.x,a.y,2,f=>f.side===a.side);if(own){const j=FK_ORD.indexOf(own.k);return j<FK_ORD.length-1?{up:own,k:FK_ORD[j+1]}:null}
+  if(coFortNear(a.x,a.y,6))return null;return {k:null}}
+function ftCost(a,k,up){const K=FK[k],P=up?FK[up.k]:null;return {m:Math.max(0,K.m-(P?Math.round(P.m*.6):0)),or:Math.max(0,K.or-(P?Math.round(P.or*.6):0)),d:genDays(a,K.d-(P?Math.round(P.d*.5):0))}}
+function ftStart(a,k){const s=ftSite(a);if(!s||a.fch||a.gch)return false;if(!FK[k]||(s.up&&k!==s.k))return false;
+  const c=ftCost(a,k,s.up);if((S.gold[a.side]||0)<c.or)return false;
+  // le matériel manquant est abattu sur place : un jour de plus par unité
+  const take=Math.min(matOf(a),c.m),d=c.d+(c.m-take);
+  a.mat-=take;S.gold[a.side]-=c.or;a.fch={k,x:s.up?s.up.x:a.x,y:s.up?s.up.y:a.y,up:s.up?s.up.id:null,left:d,tot:d,m:take,or:c.or};
+  if(a.side===ME())log(`${a.name} commence ${s.up?'à élever '+s.up.n+' en '+FK[k].n.toLowerCase():'un '+FK[k].n.toLowerCase()} (${d} jours, ${take} de matériel${c.or?', '+c.or+' or':''}${take<c.m?' ; le bois manquant sera abattu sur place':''}).`);return true}
+const ftDays=(a,c)=>c.d+Math.max(0,c.m-matOf(a));
+function ftStop(a){if(!a.fch)return;const c=a.fch,back=Math.floor(c.m*.5*(c.left/c.tot));a.mat=Math.min(matCap(a),(a.mat||0)+back);if(a.side===ME())log(`${a.name} abandonne le chantier du fort (${back} de matériel récupéré).`);a.fch=null}
+function ftDone(a){const c=a.fch,C=coState();a.fch=null;let f=c.up&&C.f.find(x=>x.id===c.up);
+  if(f){f.k=c.k;f.g=Math.max(f.g,FK[c.k].g)}else{f={id:'ft'+(C.fN=(C.fN||0)+1),k:c.k,n:ftName(a.side),x:c.x,y:c.y,side:a.side,g:FK[c.k].g,food:FK[c.k].food*.5,d:Math.floor(S.day)};C.f.push(f)}
+  TGEN++;if(a.side===ME()||visAt(f.x,f.y)>=1)log(`${a.side===ME()?a.name+' achève':sideName(a.side)+' achève'} ${f.n} : ${FK[f.k].n.toLowerCase()}.`);return f}
+// ---- chaque jour : chantiers, dépôt, garnison, sièges ----
+function ftDaily(){const C=coState();
+  for(const a of S.armies){const c=a.fch;if(!c||a.dead)continue;if(a.legs.length||a.ship||Math.hypot(a.x-c.x,a.y-c.y)>3){ftStop(a);continue}
+    const foe=S.armies.find(o=>!o.dead&&!o.ship&&!ncArmy(o)&&hostile(o,a)&&Math.hypot(o.x-c.x,o.y-c.y)<8);
+    if(foe){if(!c.halt&&a.side===ME())log(`Le chantier du fort est interrompu : l'ennemi approche.`);c.halt=1;continue}c.halt=0;
+    if(--c.left<=0)ftDone(a)}
+  for(const f of C.f.slice()){const K=FK[f.k];
+    // vivres : les villages et villes de son camp à moins de 40 km le nourrissent
+    let src=0;for(const v of villagesIn(f.x-40,f.y-40,f.x+40,f.y+40))if(ownerN(v.t)===f.side&&!vRuined(v))src+=v.k==='bourg'?3:v.k==='village'?1.5:.6;
+    for(const n of N)if(!n.col&&ownerN(n.i)===f.side&&Math.abs(n.x-f.x)<40&&Math.abs(n.y-f.y)<40)src+=2+n.size;
+    f.food=Math.min(K.food,f.food+Math.min(6,src)+.5);
+    f.g=Math.min(K.g,f.g+K.g/60); // la garnison se refait en deux mois
+    // assiégé : ennemi arrêté à moins de 2 km, aucune armée amie à moins de 3 km
+    const foes=S.armies.filter(o=>!o.dead&&!o.ship&&!ncArmy(o)&&!o.legs.length&&hostileSides(o.side,f.side)&&Math.hypot(o.x-f.x,o.y-f.y)<2);
+    if(!foes.length){f.sg=0;continue}
+    if(S.armies.some(o=>!o.dead&&o.side===f.side&&!ncArmy(o)&&Math.hypot(o.x-f.x,o.y-f.y)<3)){f.sg=0;continue}
+    const men=foes.reduce((s,o)=>s+o.units.reduce((t,u)=>t+u.men,0),0);if(!f.sg){f.sg=1;if(f.side===ME())log(`${f.n} est assiégé par ${sideName(foes[0].side)}.`)}
+    f.g-=Math.max(4,men/(K.def*K.def*60))+(f.food<=0?K.g/20:0);f.food=Math.max(0,f.food-K.g/100);
+    if(f.g<=0){const by=foes[0];
+      if(f.k==='bastion'&&isMajor(by.side)){f.side=by.side;f.g=K.g*.3;f.food=K.food*.2;f.sg=0;log(`${f.n} capitule : ${sideName(by.side)} s'en empare.`)}
+      else{C.f.splice(C.f.indexOf(f),1);if(f.side===ME()||by.side===ME()||visAt(f.x,f.y)>=1)log(`${f.n} est pris et brûlé par ${sideName(by.side)}.`)}
+      TGEN++}}}
+// ---- effets ----
+// défense : en bataille près d'un fort, le défenseur tient mieux
+{const _td=terrainDef;terrainDef=function(b){let k=_td.apply(this,arguments);try{if(MONDE&&S&&S.colo&&S.colo.f.length){const d=b.def&&S.armies.find(x=>x.id===b.def[0]);
+  const f=d&&coFortNear(b.x,b.y,3,t=>t.side===d.side);if(f)k*=FK[f.k].def}}catch(e){}return k}}
+// contrôle à 8 km : l'ennemi marche moins vite autour d'un fort (routes et rivières tenues)
+function coFortCtl(x,y,side){if(!S||!S.colo||!S.colo.f.length)return null;for(const f of S.colo.f){if(Math.abs(f.x-x)>FT_CTL||Math.abs(f.y-y)>FT_CTL)continue;
+  if(f.g>0&&hostileSides(f.side,side)&&Math.hypot(f.x-x,f.y-y)<FT_CTL)return f}return null}
+{const _ls=legSpeed;legSpeed=function(a,type,tf,x,y){const v=_ls.apply(this,arguments);if(!MONDE||!a||(!x&&!y)||type==='mer')return v;try{if(coFortCtl(x,y,a.side))return v*.6}catch(e){}return v}}
+// vision : un fort voit alentour
+{const _so=sourcesOf;sourcesOf=function(side){const L=_so.apply(this,arguments);try{if(MONDE&&S&&S.colo)for(const f of S.colo.f)if(f.side===side)L.push([f.x,f.y,FK[f.k].vis,25])}catch(e){}return L}}
+// dépôt : une armée amie à moins de 4 km d'un fort pourvu se ravitaille comme chez elle
+{const _af=armyFoodDaily;armyFoodDaily=function(a,home,sup){try{if(MONDE&&!home&&S.colo&&S.colo.f.length&&!a.ship){const f=coFortNear(a.x,a.y,4,t=>t.side===a.side&&t.food>1);
+  if(f){const need=Math.max(0,armyFoodMax(a)-aFood(a)),got=Math.min(need,f.food*4,a.units.length*4);f.food-=got/4;a.food+=got;return _af.call(this,a,false,true)}}}catch(e){console.error(e)}return _af.apply(this,arguments)}}

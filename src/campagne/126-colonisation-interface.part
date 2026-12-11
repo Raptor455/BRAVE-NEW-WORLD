@@ -1,0 +1,60 @@
+/* ================= COLONISATION : INTERFACE ================= */
+/* Panneau d'une armée : fonder un village (colons), s'installer dans un village, aller au meilleur site ou à un site favorable,
+   explorer l'inconnu (explorateurs), bâtir ou élever un fort (toute armée de campagne). Les forts se dessinent sur la carte,
+   se survolent (bulle) et se choisissent d'un clic (panneau du fort). */
+function coArmyBox(a){const me=ME();let h='';const B=(id,t,tt,dis,cl)=>`<button id="${id}" type="button" class="${cl||''}" title="${esc(tt||'')}" ${dis?'disabled':''}>${t}</button>`;
+  const still=!a.legs.length&&!a.ship;
+  if(coColons(a).length){const ck=coCheck(a.x,a.y,a.side),jv=coJoinable(a);
+    h+=`<h3>Colons</h3><p class="sub">${coColons(a).length} groupe${coColons(a).length>1?'s':''} de ${UT.colons.men} colons. ${still?(ck.ok?`Ici : ${TERR[ck.ter].n.toLowerCase()}${ck.site?', <b>site favorable ('+esc(ck.site.n)+')</b>':''}, le village dépendra ${deN(N[ck.t].n)}${ck.own&&FAC[ck.own].a?' ; ce sont les terres des '+esc(FAC[ck.own].n)+', qui le verront d\'un mauvais œil':''}.`:`On ne peut pas fonder ici : ${esc(ck.why)}.`):'En marche.'}</p>`;
+    h+=`<div class="row">${B('coFound','Fonder un village ici',"Les colons s'installent : une ferme de 200 habitants qui grandira en village, en bourg puis en ville.",!still||!ck.ok,'go')}${jv?B('coJoin',`S'installer à ${esc(jv.n)}`,"Les colons rejoignent ce village : +200 habitants."):''}${B('coBest','Aller au meilleur site',"Cherche, autour de vos établissements, le meilleur endroit où fonder.",a.ship)}</div>`;
+    const sites=coSiteXY().filter(s=>coSiteFree(s)&&Math.hypot(s.x-a.x,s.y-a.y)<600).map(s=>[s,Math.hypot(s.x-a.x,s.y-a.y),coSitePoint(s,a.side)]).sort((p,q)=>(!p[2].ck-!q[2].ck)||p[1]-q[1]).slice(0,3);
+    if(sites.length)h+=`<p class="sub" style="margin-top:6px">Sites favorables proches :</p>`+sites.map(([s,d,P])=>`<div class="rec"><span>${esc(s.n)} <span class="sub">· ${Math.round(d)} km${P.ck?'':' · '+esc(P.why)}</span></span><button type="button" data-cosite="${esc(s.id)}" ${P.ck&&!a.ship?'':'disabled'}>Y aller</button></div>`).join('')}
+  if(a.units.some(u=>u.t==='explo'))h+=`<h3>Explorateurs</h3><p class="sub">Ils voient à ${EX_R.explo} km et ne se battent pas.</p><div class="row">${B('coEx',a.exAuto?'Exploration en cours ✓':'Explorer l\'inconnu',"Ils partent seuls vers les terres inconnues les plus proches, étape par étape.",a.ship)}</div>`;
+  if(!ncArmy(a)&&!a.g&&!a.inG&&!a.ship){
+    if(a.fch){const c=a.fch;h+=`<h3>Fort</h3><p class="sub">Chantier : ${FK[c.k].n.toLowerCase()}, encore ${c.left} jour${c.left>1?'s':''}${c.halt?' · <b style="color:var(--bad)">interrompu, l\'ennemi est proche</b>':''}.</p><div class="row">${B('coFtX','Abandonner le chantier',"On récupère une partie du matériel.")}</div>`}
+    else{const s=ftSite(a),own=coFortNear(a.x,a.y,2,f=>f.side===a.side);
+      if(own)h+=`<h3>${esc(own.n)}</h3><p class="sub">${FK[own.k].n}, garnison ${Math.round(own.g)} hommes, vivres ${Math.round(own.food)} / ${FK[own.k].food}. Votre armée s'y abrite (défense ×${FK[own.k].def}).</p>`;
+      if(s){const ks=s.up?[s.k]:FK_ORD;h+=`${own?'':'<h3>Fort</h3>'}<p class="sub">${s.up?'Élever le fort :':'Bâtir un fort ici (génie) :'} il tient les routes et rivières à ${FT_CTL} km, garde ses vivres pour vos armées et abrite une garnison.</p><div class="row">`+
+        ks.map(k=>{const c=ftCost(a,k,s.up),d=ftDays(a,c);return B('coFt_'+k,`${FK[k].n} (${d} j${c.or?', '+c.or+' or':''})`,FK[k].t+` ${c.m} de matériel (vous en avez ${matOf(a)} ; le reste est abattu sur place, un jour par unité).`,!still||(S.gold[a.side]||0)<c.or)}).join('')+'</div>'}
+      else if(!own&&still&&coFortNear(a.x,a.y,6))h+=`<p class="sub">Un fort se dresse à moins de 6 km : on n'en bâtit pas un autre si près.</p>`}}
+  return h}
+{const _rs=renderSide;renderSide=function(){const r=_rs.apply(this,arguments);try{if(!COLO_ON())return r;const el=$('side');if(!el)return r;
+  if(sel&&sel.fort){const f=coForts().find(x=>x.id===sel.fort);if(!f){sel=null;return _rs.apply(this,arguments)}el.innerHTML=ftPanel(f);return r}
+  const a=sel&&sel.a;if(!a||a.dead||!isMine(a))return r;const h=coArmyBox(a);if(!h)return r;
+  const box=document.createElement('div');box.className='coBox';box.innerHTML=h;el.appendChild(box);
+  const on=(id,f)=>{const e=box.querySelector('#'+id);if(e)e.onclick=()=>{f();renderAll()}};
+  on('coFound',()=>coFound(a));on('coJoin',()=>coJoin(a));
+  on('coBest',()=>{const s=coAiSites(a.side,a.x,a.y,400,40).find(s=>coOrder(a,s.x,s.y));if(s){a.coT=[s.x,s.y];preview=null;log(`${a.name} part vers un bon site, à ${Math.round(Math.hypot(s.x-a.x,s.y-a.y))} km${s.ck.site?' : '+s.ck.site.n:''}.`)}else log(`${a.name} ne trouve aucun site où fonder à moins de 400 km.`)});
+  box.querySelectorAll('[data-cosite]').forEach(b=>b.onclick=()=>{const s=coSiteXY().find(x=>x.id===b.dataset.cosite),P=s&&coSitePoint(s,a.side);if(P&&P.ck&&coOrder(a,P.x,P.y)){a.coT=[P.x,P.y];log(`${a.name} part vers ${s.n}.`)}else if(s)log(`${a.name} ne trouve pas de chemin jusqu'à ${s.n}.`);renderAll()});
+  on('coEx',()=>{a.exAuto=!a.exAuto;if(a.exAuto){if(a.side===ME())log(`${a.name} part vers l'inconnu.`);exAutoStep(a)}});
+  on('coFtX',()=>ftStop(a));for(const k of FK_ORD)on('coFt_'+k,()=>ftStart(a,k));
+}catch(e){console.error('[COLONIES] panneau',e)}return r}}
+function ftPanel(f){const K=FK[f.k],me=ME(),mine=f.side===me,seen=mine||visAt(f.x,f.y)>=1;
+  let h=`<h2>${esc(f.n)}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${esc(sideName(f.side))}</span><span class="tag">${K.n}</span><span class="tag">${TERR[terrainAt(f.x,f.y)].n}</span></p><p class="sub">${K.t}</p>`;
+  if(seen)h+=`<p>Garnison ${Math.round(f.g)} / ${K.g} hommes · vivres ${Math.round(f.food)} / ${K.food}${f.sg?' · <b style="color:var(--bad)">assiégé</b>':''}.</p>`;else h+=`<p class="sub">Garnison inconnue.</p>`;
+  h+=`<p class="sub">Bâti en ${cal(f.d).year}. Il tient routes et rivières à ${FT_CTL} km (l'ennemi y marche moins vite et y est vu), ravitaille les armées de son camp à moins de 4 km et renforce leur défense (×${K.def}).${mine&&f.k!=='bastion'?' Pour l\'élever, amenez une armée à moins de 2 km.':''}</p>`;
+  const here=S.armies.filter(a=>!a.dead&&a.side===f.side&&!ncArmy(a)&&Math.hypot(a.x-f.x,a.y-f.y)<2);if(seen&&here.length)h+=`<h3>À l'abri du fort</h3>`+here.map(a=>`<div class="rec"><span>${esc(a.name)} <span class="sub">· ${a.units.length} rég.</span></span></div>`).join('');
+  return h}
+// ---- dessin des forts (coordonnées du monde, après les ponts) ----
+function ftShape(f,s,z,site,p){const c=FAC[f.side]?FAC[f.side].c:[150,150,150],col=`rgb(${c[0]},${c[1]},${c[2]})`,R=Math.max(f.k==='bastion'?9*z:f.k==='palissade'?7*z:5*z,f.k==='bastion'?.35:f.k==='palissade'?.22:.08);
+  ctx.save();ctx.translate(f.x,f.y);ctx.globalAlpha=site?.55+.4*(p||0):1;ctx.lineWidth=Math.max(1.4*z,R*.12);ctx.strokeStyle='rgba(30,20,10,.95)';
+  if(site)ctx.setLineDash([3*z,2*z]);
+  if(f.k==='bastion'){ctx.fillStyle='#b9a27a';ctx.beginPath();for(let k=0;k<10;k++){const an=k/10*6.2832-Math.PI/2,r=k%2?R*.58:R;ctx.lineTo(Math.cos(an)*r,Math.sin(an)*r)}ctx.closePath();ctx.fill();ctx.stroke()}
+  else if(f.k==='palissade'){ctx.fillStyle='#8f6a42';ctx.fillRect(-R*.8,-R*.8,R*1.6,R*1.6);ctx.strokeRect(-R*.8,-R*.8,R*1.6,R*1.6);ctx.fillStyle='#6f4f2e';for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.beginPath();ctx.arc(sx*R*.8,sy*R*.8,R*.3,0,7);ctx.fill();ctx.stroke()}}
+  else{ctx.fillStyle='#7a5632';ctx.fillRect(-R*.6,-R*.6,R*1.2,R*1.2);ctx.strokeRect(-R*.6,-R*.6,R*1.2,R*1.2);ctx.fillStyle='#5a3e22';ctx.fillRect(-R*.35,-R*.35,R*.7,R*.7)}
+  ctx.setLineDash([]);if(!site){ctx.fillStyle=col;ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=Math.max(.8*z,R*.05);ctx.beginPath();ctx.moveTo(0,-R*.2);ctx.lineTo(0,-R*1.5);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-R*1.5);ctx.lineTo(R*.8,-R*1.3);ctx.lineTo(0,-R*1.1);ctx.closePath();ctx.fill()}
+  ctx.restore()}
+{const _dB=drawBridges;drawBridges=function(s,z,x0,y0,x1,y1){_dB.apply(this,arguments);try{if(!COLO_ON())return;const me=ME();
+  for(const f of coForts()){if(f.x<x0-5||f.x>x1+5||f.y<y0-5||f.y>y1+5)continue;if(f.side!==me&&visAt(f.x,f.y)<1&&!exKnown(me,f.x,f.y))continue;ftShape(f,s,z,false);
+    if(s>=1.2){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);const X=view.ox+f.x*s,Y=view.oy+f.y*s+Math.max(14,.4*s)+6;ctx.textAlign='center';ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.7)';ctx.strokeText(f.n,X,Y);ctx.fillStyle=sel&&sel.fort===f.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(f.n,X,Y);ctx.restore()}}
+  for(const a of S.armies){const c=a.fch;if(!c||a.dead||c.up)continue;if(a.side!==me&&visAt(c.x,c.y)<1)continue;ftShape({x:c.x,y:c.y,k:c.k,side:a.side},s,z,true,1-c.left/c.tot)}
+}catch(e){console.error('[FORTS] dessin',e)}}}
+// ---- survol et clic ----
+function pickFort(mx,my){if(!COLO_ON())return null;const [wx,wy]=toWorld(mx,my),r=Math.max(12/view.s,.4),me=ME();let b=null,bd=r;
+  for(const f of coForts()){if(f.side!==me&&visAt(f.x,f.y)<1&&!exKnown(me,f.x,f.y))continue;const d=Math.hypot(f.x-wx,f.y-wy);if(d<bd){bd=d;b=f}}return b}
+{let down=null;cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button}});
+  cv.addEventListener('pointerup',e=>{try{const d=down;down=null;if(!d||d.b!==0||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5||sel)return;
+    const rc=cv.getBoundingClientRect(),f=pickFort(e.clientX-rc.left,e.clientY-rc.top);if(f){sel={fort:f.id};preview=null;renderAll()}}catch(x){console.error(x)}});
+  cv.addEventListener('pointermove',e=>{try{if(!COLO_ON())return;const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,f=pickFort(mx,my),tip=$('tip');if(!tip)return;
+    if(f){tip.hidden=false;tip.textContent=`${f.n} · ${FK[f.k].n.toLowerCase()} · ${sideName(f.side)}`;tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px'}
+    else if(!exKnown(ME(),...toWorld(mx,my))&&!tip.hidden){tip.textContent='Terres inconnues'}}catch(x){}})}
