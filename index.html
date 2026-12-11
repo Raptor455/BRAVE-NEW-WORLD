@@ -3137,6 +3137,197 @@ function shipyardBlock(n){
   return h+Object.keys(SHIP).filter(k=>yard||k==='trans').map(k=>`<div class="rec"><span>${BATCH} ${SHIP[k].n.toLowerCase()} <span class="sub">· ${SHIP[k].d} j · entretien ${+(SHIP[k].up*BATCH).toFixed(2)}/mois</span></span><button data-ship="${k}" data-n="${n.i}" type="button" ${S.gold[ME()]<SHIP[k].cost*BATCH?'disabled':''}>${SHIP[k].cost*BATCH}</button></div>`).join('')}
 function bindShipyard(){document.querySelectorAll('[data-ship]').forEach(b=>b.onclick=()=>{const k=b.dataset.ship,i=+b.dataset.n,c=SHIP[k].cost*BATCH;if(S.gold[ME()]<c)return;S.gold[ME()]-=c;S.fq[N[i].id]={t:k,d:SHIP[k].d,n:BATCH,side:ME()};renderAll()})}
 
+/* ================= NAVIGATION HAUTURIÈRE (carte du monde : routage rapide, vents dominants, traversées) =================
+   Carte du monde seulement (MONDE) : la carte de la Méditerranée garde le routage et les vitesses de 019.
+   1) Routage : grille large (24 km) pour la haute mer, grille fine (6 km) près des ports et des côtes ; tas binaire typé ;
+      raccord des ports de fleuve (Québec, Lisbonne, Séville…) à la mer libre ; cache des routes.
+   2) Vents dominants selon le mois : alizés, vents d'ouest, calmes équatoriaux, latitudes des chevaux, vents polaires ;
+      Gulf Stream, courants des Canaries, du Labrador, équatoriaux et du Brésil. Ils pèsent sur le coût de l'A* (route des Canaries
+      et des alizés, volta do mar, retour par le Gulf Stream) et sur la vitesse des flottes : une traversée prend 5 à 10 semaines.
+      Ouragans (août-octobre, Caraïbes) et tempêtes d'hiver (Atlantique nord) : ralentissement et pertes.
+      Vivres de traversée : au large, une flotte vit sur sa cale (100 jours) au lieu de l'eau et des vivres du cabotage.
+   Aides pour les autres fils : ventAt(x,y,jour), traverseeJours(a,b,jour,flotte), traversee(a,b,jour,flotte). */
+const NAVH={F:4/*cases fines par côté de case large*/,v:135/*km/jour au large par vent de travers*/,court:450,legMax:380,soute:100,hmax:.9,
+  cache:new Map(),G:null,WG:null,L:[],jour:null,tas:null,tasL:null};
+const N8I=[1,-1,0,0,1,1,-1,-1],N8J=[0,0,1,-1,1,-1,1,-1],N8L=[1,1,1,1,Math.SQRT2,Math.SQRT2,Math.SQRT2,Math.SQRT2],N8X=N8I.map((v,d)=>v/N8L[d]),N8Y=N8J.map((v,d)=>v/N8L[d]);
+// tas binaire typé (clé Float64, valeur Int32), doublons permis : on saute les cases déjà fermées
+function navTas(cap){const T={K:new Float64Array(cap),V:new Int32Array(cap),n:0,
+  push(v,k){if(T.n===T.K.length){const K=new Float64Array(T.n*2),V=new Int32Array(T.n*2);K.set(T.K);V.set(T.V);T.K=K;T.V=V}const K=T.K,V=T.V;let i=T.n++;while(i>0){const p=(i-1)>>1;if(K[p]<=k)break;K[i]=K[p];V[i]=V[p];i=p}K[i]=k;V[i]=v},
+  pop(){const K=T.K,V=T.V,top=V[0];T.k0=K[0];const n=--T.n;if(n>0){const k=K[n],v=V[n];let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;K[i]=K[c];V[i]=V[c];i=c}K[i]=k;V[i]=v}return top}};return T}
+function navTampon(){const n=SG.w*SG.h;if(!SPB||SPB.n!==n)SPB={n,g:new Float32Array(n),prev:new Int32Array(n),st:new Uint32Array(n),cl:new Uint32Array(n),gen:0};return SPB}
+const navBlk=k=>{const w=SG.w,i=k%w,j=(k-i)/w;return ((j/NAVH.F)|0)*NAVH.G.cw+((i/NAVH.F)|0)};
+
+/* ---- grille large : une case de mer représentative par bloc de 4 × 4 cases fines, passages vérifiés sur la grille fine ---- */
+function navGrille(){if(NAVH.G)return NAVH.G;const F=NAVH.F,w=SG.w,h=SG.h,cw=Math.ceil(w/F),ch=Math.ceil(h/F),nc=cw*ch,sea=SG.sea,mv=SG.mv;
+  const rep=new Int32Array(nc).fill(-1),pur=new Uint8Array(nc),cmv=new Uint8Array(nc);
+  {const cnt=new Uint8Array(nc),tot=new Uint8Array(nc),bd=new Float32Array(nc).fill(1e9),hf=F/2-.5;
+    for(let j=0;j<h;j++){const bj=(j/F)|0,dj=(j-bj*F-hf)**2,row=bj*cw;for(let i=0;i<w;i++){const bi=(i/F)|0,K=row+bi;tot[K]++;const k=j*w+i;if(!sea[k])continue;cnt[K]++;const di=i-bi*F-hf,d=di*di+dj;if(d<bd[K]){bd[K]=d;rep[K]=k}}}
+    for(let K=0;K<nc;K++)pur[K]=cnt[K]&&cnt[K]===tot[K]?1:0}
+  // liaison de deux blocs voisins : chemin sur la grille fine qui ne sort pas des deux blocs
+  const B=navTampon(),cl=B.cl,Q=new Int32Array(4*F*F+8);
+  const lie=(K,K2,dir)=>{if(pur[K]&&pur[K2])return true;const a=rep[K],b=rep[K2];let gen=++B.gen,qa=0,qb=0;Q[qb++]=a;cl[a]=gen;
+    while(qa<qb){const k=Q[qa++];if(k===b)return true;const i=k%w,j=(k-i)/w,m=mv[k];for(let d=0;d<8;d++){if(!(m>>d&1))continue;const q=(j+N8J[d])*w+i+N8I[d];if(cl[q]===gen)continue;const Kq=navBlkS(q);if(Kq!==K&&Kq!==K2)continue;cl[q]=gen;Q[qb++]=q}}return false};
+  const navBlkS=q=>{const i=q%w,j=(q-i)/w;return ((j/F)|0)*cw+((i/F)|0)};
+  const OPP=[1,0,3,2,7,6,5,4];
+  for(let bj=0;bj<ch;bj++)for(let bi=0;bi<cw;bi++){const K=bj*cw+bi;if(rep[K]<0)continue;
+    for(const d of [0,2,4,6]){const ii=bi+N8I[d],jj=bj+N8J[d];if(ii<0||jj<0||ii>=cw||jj>=ch)continue;const K2=jj*cw+ii;if(rep[K2]<0)continue;if(lie(K,K2,d)){cmv[K]|=1<<d;cmv[K2]|=1<<OPP[d]}}}
+  // bassins : composantes de la grille large
+  const comp=new Int32Array(nc).fill(-1),csz=[],st=new Int32Array(nc);
+  for(let K0=0;K0<nc;K0++){if(rep[K0]<0||comp[K0]>=0)continue;const c=csz.length;let sp=0,n=0;st[sp++]=K0;comp[K0]=c;
+    while(sp){const K=st[--sp];n++;const i=K%cw,j=(K-i)/cw,m=cmv[K];for(let d=0;d<8;d++){if(!(m>>d&1))continue;const q=(j+N8J[d])*cw+i+N8I[d];if(comp[q]<0){comp[q]=c;st[sp++]=q}}}csz.push(n)}
+  return NAVH.G={cw,ch,nc,rep,pur,cmv,comp,csz,g:new Float32Array(nc),pv:new Int32Array(nc),st:new Uint32Array(nc),cl:new Uint32Array(nc),gen:0}}
+const navGrand=(G,c)=>G.csz[c]>=40;
+
+/* ---- vents dominants (géographiques : u vers l'est, v vers le nord, là où le vent pousse) ---- */
+const NAV_TRN=[-.87,-.5],NAV_WE=[.95,.31],NAV_PO=[-.95,-.31],NAV_TRS=[-.87,.5],NAV_WS=[1,0];
+const navMois=j=>cal(Math.floor(Math.max(0,j))).mo;
+function navVentGeo(lo,la,m){
+  // m : mois (0 janvier … 11 décembre), 12 : moyenne de l'année. Les ceintures montent vers le nord en été boréal.
+  const an=m>11?0:Math.cos((m-6.5)*Math.PI/6),zc=4+4*an/*zone des calmes*/,hiv=-an;let u=0,v=0,s=.08,z='calmes';
+  const sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)},mix=(A,sa,B,sb,t)=>{t=sm(t);u=A[0]+(B[0]-A[0])*t;v=A[1]+(B[1]-A[1])*t;s=sa+(sb-sa)*t};
+  if(la>=zc){const y=la-zc,b1=27+3*an,sw=.8+.17*hiv;
+    if(y<6){mix([0,0],.08,NAV_TRN,.8,(y-2.5)/3.5);z=y<3.5?'calmes':'alizés'}
+    else if(la<b1){u=NAV_TRN[0];v=NAV_TRN[1];s=.8;z='alizés'}
+    else if(la<b1+10){const t=(la-b1)/10;mix(NAV_TRN,.8,NAV_WE,sw,t);s*=1-.55*Math.sin(Math.PI*t);z='latitudes des chevaux'}
+    else if(la<62){u=NAV_WE[0];v=NAV_WE[1];s=sw;z="vents d'ouest"}
+    else{mix(NAV_WE,sw,NAV_PO,.55,(la-62)/4);z=la<64?"vents d'ouest":'vents polaires'}
+    // alizé portugais : l'été, le vent du nord descend la côte ibérique vers les Canaries
+    if(m<=11&&m>=4&&m<=8&&lo>-22&&lo<-5&&la>28&&la<44){const t=Math.min(1,(lo+22)/6,(-5-lo)/4,(la-28)/4,(44-la)/4)*.7;u+=(-.3-u)*t;v+=(-.95-v)*t;s+=(.65-s)*t}}
+  else{const y=zc-la,ls=-la,b1=27-3*an,sw=.85-.17*hiv;
+    if(y<5){mix([0,0],.08,NAV_TRS,.8,(y-2)/3);z=y<3?'calmes':'alizés'}
+    else if(ls<b1){u=NAV_TRS[0];v=NAV_TRS[1];s=.8;z='alizés'}
+    else if(ls<b1+10){const t=(ls-b1)/10;mix(NAV_TRS,.8,NAV_WS,sw,t);s*=1-.55*Math.sin(Math.PI*t);z='latitudes des chevaux'}
+    else{u=NAV_WS[0];v=NAV_WS[1];s=sw;z="vents d'ouest"}}
+  const n=Math.hypot(u,v);if(n>1e-6){u/=n;v/=n}else{u=0;v=0}
+  return [u,v,s,z]}
+const navOuragan=(lo,la,m)=>m>=7&&m<=9&&lo>-98&&lo<-55&&la>10&&la<35,navTempete=(lo,la,m)=>(m>=10||m<=1)&&la>40&&la<66&&lo>-72&&lo<-2;
+// courants : [lon,lat,force]… largeur en km
+const NAV_COUR=[{l:130,p:[[-86,22,.3],[-82.5,23.4,.4],[-80,25,.45],[-79.8,27.5,.45],[-79.5,30,.4],[-76.5,33.5,.35],[-74.5,36,.3],[-70,38.3,.25],[-62,40,.2],[-50,42,.15],[-40,45,.12],[-28,48,.1],[-15,51,.08]]},
+  {l:220,p:[[-10,42,.15],[-11,36,.2],[-14,30,.2],[-18,24,.2],[-22,17,.15]]},{l:300,p:[[-20,15,.12],[-40,14,.15],[-60,14,.15],[-75,16,.1]]},
+  {l:160,p:[[-62,61,.15],[-56,55,.2],[-52,49,.2],[-50,44,.1]]},{l:300,p:[[2,-2,.12],[-20,-4,.18],[-34,-6,.15]]},{l:200,p:[[-35,-9,.1],[-38,-15,.15],[-41,-22,.15],[-46,-28,.1]]}];
+
+/* ---- grille des vents (96 km) : repères locaux et courants calculés une fois, une couche de vent par mois ---- */
+function navWG(){if(NAVH.WG)return NAVH.WG;const G=navGrille(),st=4*NAVH.F*SG.c,ww=Math.ceil(G.cw/4),wh=Math.ceil(G.ch/4),n=ww*wh;
+  const lo=new Float32Array(n),la=new Float32Array(n),ex=new Float32Array(n),ey=new Float32Array(n),nx=new Float32Array(n),ny=new Float32Array(n),cx=new Float32Array(n),cy=new Float32Array(n);
+  const SEG=[];for(const C of NAV_COUR){const P=C.p.map(([a,b,f])=>{const [x,y]=prj(a,b);return [x,y,f]});for(let q=1;q<P.length;q++)SEG.push([P[q-1],P[q],C.l])}
+  for(let j=0;j<wh;j++)for(let i=0;i<ww;i++){const k=j*ww+i,x=(i+.5)*st,y=(j+.5)*st,[o,a]=unprj(x,y);lo[k]=o;la[k]=a;
+    const e0=prj(o-.25,a),e1=prj(o+.25,a),n0=prj(o,a-.25),n1=prj(o,a+.25);let dx=e1[0]-e0[0],dy=e1[1]-e0[1],d=Math.hypot(dx,dy)||1;ex[k]=dx/d;ey[k]=dy/d;
+    dx=n1[0]-n0[0];dy=n1[1]-n0[1];d=Math.hypot(dx,dy)||1;nx[k]=dx/d;ny[k]=dy/d;
+    for(const [A,B,L] of SEG){const vx=B[0]-A[0],vy=B[1]-A[1],l2=vx*vx+vy*vy||1;let t=((x-A[0])*vx+(y-A[1])*vy)/l2;if(t<0||t>1)continue;const px=A[0]+vx*t,py=A[1]+vy*t,dd=Math.hypot(x-px,y-py);if(dd>L)continue;
+      const f=(A[2]+(B[2]-A[2])*t)*(1-dd/L),l=Math.sqrt(l2);cx[k]+=vx/l*f;cy[k]+=vy/l*f}}
+  return NAVH.WG={st,ww,wh,n,lo,la,ex,ey,nx,ny,cx,cy}}
+function navCouche(m){if(NAVH.L[m])return NAVH.L[m];const W=navWG(),wx=new Float32Array(W.n),wy=new Float32Array(W.n),ws=new Float32Array(W.n),fl=new Uint8Array(W.n);
+  for(let k=0;k<W.n;k++){const [u,v,s]=navVentGeo(W.lo[k],W.la[k],m);wx[k]=u*W.ex[k]+v*W.nx[k];wy[k]=u*W.ey[k]+v*W.ny[k];ws[k]=s;fl[k]=(m<12&&navOuragan(W.lo[k],W.la[k],m)?1:0)|(m<12&&navTempete(W.lo[k],W.la[k],m)?2:0)}
+  return NAVH.L[m]={wx,wy,ws,fl}}
+// facteur de vitesse d'un voilier carré : vent arrière et grand largue rapides, près serré lent, louvoyage contre le vent ; calmes ; courant
+const NAV_POL=[-.4,-.26,-.1,.06,.22];
+function navFacteur(wx,wy,s,cx,cy,hx,hy){const c=wx*hx+wy*hy,t=(Math.max(-1,Math.min(1,c))+1)*2,i=Math.min(3,t|0),g=NAV_POL[i]+(NAV_POL[i+1]-NAV_POL[i])*(t-i);
+  return Math.max(.25,(s<.5?.42+.58*s/.5:1)*(1+g*s/.8)+cx*hx+cy*hy)}
+const navWk=(x,y)=>{const W=navWG(),i=Math.max(0,Math.min(W.ww-1,Math.floor(x/W.st))),j=Math.max(0,Math.min(W.wh-1,Math.floor(y/W.st)));return j*W.ww+i};
+// multiplicateur de vitesse en (x,y) pour un cap (hx,hy) : vent amorti près des côtes, ouragans et tempêtes d'hiver
+function navM(x,y,hx,hy,m){const W=navWG(),C=navCouche(m),k=navWk(x,y);let f=navFacteur(C.wx[k],C.wy[k],C.ws[k],W.cx[k],W.cy[k],hx,hy);
+  const q=sgIdx(x,y);if(q>=0&&SG.coast[q])f=1+(f-1)*.6;if(C.fl[k]&1)f*=.8;if(C.fl[k]&2)f*=.9;return f}
+const navCoucheJour=()=>NAVH.jour!=null?navMois(NAVH.jour):S&&S.day!=null&&S.fleets?navMois(S.day):12;
+
+/* ---- recherches ---- */
+// A* sur la grille fine, borné (lim : coût au-delà duquel on renonce)
+function navFin(s,t,mode,lim){const w=SG.w,B=navTampon(),gen=++B.gen,g=B.g,prev=B.prev,st=B.st,cl=B.cl,mv=SG.mv,co=SG.coast,c=SG.c,ti=t%w,tj=(t-ti)/w,cote=mode==='cote';
+  const H=NAVH.tas||(NAVH.tas=navTas(1<<16));H.n=0;g[s]=0;st[s]=gen;prev[s]=-1;H.push(s,0);
+  while(H.n){const k=H.pop();if(cl[k]===gen)continue;cl[k]=gen;if(k===t)break;if(H.k0>lim)return null;const i=k%w,j=(k-i)/w,m=mv[k];
+    for(let d=0;d<8;d++){if(!(m>>d&1))continue;const ii=i+N8I[d],jj=j+N8J[d],q=jj*w+ii;if(cl[q]===gen)continue;const gc=g[k]+N8L[d]*c*(cote&&!co[q]?5:1);
+      if(st[q]!==gen||gc<g[q]){g[q]=gc;st[q]=gen;prev[q]=k;const di=ii-ti,dj=jj-tj;H.push(q,gc+Math.sqrt(di*di+dj*dj)*c)}}}
+  if(cl[t]!==gen)return null;const r=[];for(let k=t;;k=prev[k]){r.push(k);if(k===s)break}return r.reverse()}
+// raccord d'un port à la mer libre : Dijkstra sur la grille fine qui peut remonter un fleuve ou un estuaire trop étroit pour la grille
+function navRaccord(s,comp){const lim=comp<0?1500:4000;const G=navGrille(),w=SG.w,h=SG.h,B=navTampon(),gen=++B.gen,g=B.g,prev=B.prev,st=B.st,cl=B.cl,mv=SG.mv,sea=SG.sea,c=SG.c;
+  const H=NAVH.tas||(NAVH.tas=navTas(1<<16));H.n=0;g[s]=0;st[s]=gen;prev[s]=-1;H.push(s,0);let fin=-1;
+  while(H.n){const k=H.pop();if(cl[k]===gen)continue;cl[k]=gen;if(g[k]>lim)break;const K=navBlk(k);
+    if(G.rep[K]===k&&(comp<0?navGrand(G,G.comp[K]):G.comp[K]===comp)){fin=k;break}
+    const i=k%w,j=(k-i)/w,m=mv[k];
+    for(let d=0;d<8;d++){const ii=i+N8I[d],jj=j+N8J[d];if(ii<0||jj<0||ii>=w||jj>=h)continue;const q=jj*w+ii;if(cl[q]===gen)continue;const gc=g[k]+N8L[d]*c*((m>>d&1)?1:sea[q]?4:6);
+      if(st[q]!==gen||gc<g[q]){g[q]=gc;st[q]=gen;prev[q]=k;H.push(q,gc)}}}
+  if(fin<0)return null;const r=[];for(let k=fin;;k=prev[k]){r.push(k);if(k===s)break}return r.reverse()}
+// A* sur la grille large, coût = temps de mer selon les vents du mois (couche L)
+// coût de chaque pas de la grille large (8 directions), par couche de vent : calculé une fois
+function navCouts(L){const C=navCouche(L);if(C.ct)return C.ct;const G=navGrille(),W=navWG(),cw=G.cw,nc=G.nc,ww=W.ww,ct=new Float32Array(nc*8),bl=NAVH.F*SG.c;
+  for(let k=0;k<nc;k++){if(!G.cmv[k])continue;const i=k%cw,j=(k-i)/cw,wk=(j>>2)*ww+(i>>2),ri=C.fl[wk]?(C.fl[wk]&1?1.6:1.15):1/*on évite ouragans et tempêtes*/;
+    for(let d=0;d<8;d++)if(G.cmv[k]>>d&1)ct[k*8+d]=N8L[d]*bl*ri/navFacteur(C.wx[wk],C.wy[wk],C.ws[wk],W.cx[wk],W.cy[wk],N8X[d],N8Y[d])}
+  return C.ct=ct}
+function navLarge(A,Bk,L){const G=navGrille(),ct=navCouts(L),cw=G.cw,gen=++G.gen,g=G.g,pv=G.pv,st=G.st,cl=G.cl,cmv=G.cmv;
+  const bl=NAVH.F*SG.c,hm=1/NAVH.hmax,bi=Bk%cw,bj=(Bk-bi)/cw,T=NAVH.tasL||(NAVH.tasL=navTas(1<<14));T.n=0;g[A]=0;st[A]=gen;pv[A]=-1;T.push(A,0);
+  while(T.n){const k=T.pop();if(cl[k]===gen)continue;cl[k]=gen;if(k===Bk)break;const i=k%cw,j=(k-i)/cw,m=cmv[k];
+    for(let d=0;d<8;d++){if(!(m>>d&1))continue;const ii=i+N8I[d],jj=j+N8J[d],q=jj*cw+ii;if(cl[q]===gen)continue;
+      const gc=g[k]+ct[k*8+d];
+      if(st[q]!==gen||gc<g[q]){g[q]=gc;st[q]=gen;pv[q]=k;const di=ii-bi,dj=jj-bj;T.push(q,gc+Math.sqrt(di*di+dj*dj)*bl*hm)}}}
+  if(cl[Bk]!==gen)return null;const r=[];for(let k=Bk;;k=pv[k]){r.push(k);if(k===A)break}return r.reverse()}
+// ligne droite en mer, rapide : la côte dessinée n'est consultée que dans la bande côtière ; tronçons limités pour suivre les vents
+function navLigne(ax,ay,bx,by){const L=Math.hypot(bx-ax,by-ay);if(L>NAVH.legMax)return false;const m=Math.ceil(L/.35),sea=SG.sea,co=SG.coast;
+  for(let q=1;q<m;q++){const x=ax+(bx-ax)*q/m,y=ay+(by-ay)*q/m,k=sgIdx(x,y);if(k<0)return false;if((!sea[k]||co[k])&&landFine(x,y))return false}return true}
+function navSimplifie(P,ok){const pts=[];let a=0;
+  while(a<P.length-1){let lo=a+1,step=1;while(lo+step<P.length&&ok(a,lo+step)){lo+=step;step*=2}
+    let hi=Math.min(lo+step,P.length-1);if(hi>lo&&ok(a,hi))lo=hi;else while(hi-lo>1){const m=(lo+hi)>>1;if(ok(a,m))lo=m;else hi=m}
+    pts.push(P[lo]);a=lo}
+  return pts.map(([x,y])=>({x,y}))}
+// longue route : raccords des deux ports, grille large selon les vents, affinage fin là où la ligne droite toucherait terre
+function navLoin(s,t,L){const G=navGrille();let a=navRaccord(s,-1),b=a&&navRaccord(t,-1);if(!a||!b)return null;
+  let ca=G.comp[navBlk(a[a.length-1])],cb=G.comp[navBlk(b[b.length-1])];
+  if(ca!==cb){const a2=navRaccord(s,cb);if(a2){a=a2;ca=cb}else{const b2=navRaccord(t,ca);if(b2){b=b2;cb=ca}}}
+  if(ca!==cb)return null;
+  const KS=navLarge(navBlk(a[a.length-1]),navBlk(b[b.length-1]),L);if(!KS)return null;
+  const cells=a.slice();
+  for(let q=1;q<KS.length;q++){const p=G.rep[KS[q-1]],r=G.rep[KS[q]];
+    if(G.pur[KS[q-1]]&&G.pur[KS[q]]){cells.push(r);continue}const [px,py]=sgXY(p),[rx,ry]=sgXY(r);
+    if(navLigne(px,py,rx,ry)){cells.push(r);continue}const f=navFin(p,r,null,250);if(f)for(let z=1;z<f.length;z++)cells.push(f[z]);else cells.push(r)}
+  for(let z=b.length-2;z>=0;z--)cells.push(b[z]);
+  return cells}
+function navChemin(x0,y0,x1,y1,mode,L){const D=Math.hypot(x1-x0,y1-y0);let s=seaCell(x0,y0),t=seaCell(x1,y1);
+  // courte route (cabotage) : grille fine, comme en 019 mais bornée
+  if(s>=0&&t>=0&&D<NAVH.court){const cells=navFin(s,t,mode,(mode==='cote'?3:2)*D+250);
+    if(cells){const P=[[x0,y0],...cells.map(sgXY),[x1,y1]];return navSimplifie(P,(i,j)=>seaLine(P[i][0],P[i][1],P[j][0],P[j][1],mode==='cote'&&i>0&&j<P.length-1?'cote':null))}}
+  // haute mer : pas de pénalité de cabotage, les vents décident
+  if(s<0)s=sgIdx(x0,y0);if(t<0)t=sgIdx(x1,y1);if(s<0||t<0)return null;
+  let cells=navLoin(s,t,L);
+  if(!cells&&SG.sea[s]&&SG.sea[t])cells=navFin(s,t,null,3*D+2000);// bassins que la grille large ne relie pas
+  if(!cells)return null;const P=[[x0,y0],...cells.map(sgXY),[x1,y1]];
+  return navSimplifie(P,(i,j)=>navLigne(P[i][0],P[i][1],P[j][0],P[j][1]))}
+{const _sp=seaPath;seaPath=function(x0,y0,x1,y1,mode){if(!MONDE||!SG.mv)return _sp.apply(this,arguments);
+  const L=navCoucheJour(),key=Math.round(x0*4)+','+Math.round(y0*4)+','+Math.round(x1*4)+','+Math.round(y1*4)+'|'+(mode||'')+'|'+L,C=NAVH.cache;let r;
+  if(C.has(key))r=C.get(key);else{r=navChemin(x0,y0,x1,y1,mode,L);if(C.size>500)C.delete(C.keys().next().value);C.set(key,r)}
+  return r&&r.map(p=>({x:p.x,y:p.y}))}}
+
+/* ---- vitesse des flottes ---- */
+// rapport du navire le plus lent à la moyenne des types (les noms des navires peuvent changer)
+function navRatio(f){let sp=999,t=0,n=0;for(const k in SHIP){t+=SHIP[k].sp;n++;if(f&&f.ships&&f.ships[k]>0)sp=Math.min(sp,SHIP[k].sp)}if(sp>900||!n)return 1;return Math.max(.85,Math.min(1.15,Math.sqrt(sp/(t/n))))}
+{const _f=fSpeed;fSpeed=function(f){if(!MONDE||!SG.mv||!S)return _f(f);let v=NAVH.v*navRatio(f);if(f.mode==='cote'&&onCoast(f.x,f.y))v*=.85;
+  if(f.legs&&f.legs.length){const L=f.legs[0],dx=L.x-f.x,dy=L.y-f.y,d=Math.hypot(dx,dy);if(d>.01)v*=navM(f.x,f.y,dx/d,dy/d,navMois(S.day))}return v}}
+// même saison que le bloc 066 (hiver, automne) pour que l'estimation colle au jeu
+const navSaisonMul=j=>{const se=cal(Math.floor(j)).season;return se==='Hiver'?.85:se==='Automne'?.93:1};
+const navPt=a=>{if(Array.isArray(a))return a;const n=typeof a==='number'?N[a]:N[NI[a]];return n?(n.anch||[n.x,n.y]):null};
+// estimation d'une traversée : route du mois de départ, vents et saisons qui changent en route
+function traversee(a,b,jour,f){if(!MONDE)return null;const pa=navPt(a),pb=navPt(b);if(!pa||!pb)return null;jour=jour!=null?jour:(S?S.day:0);
+  NAVH.jour=jour;let R;try{R=seaPath(pa[0],pa[1],pb[0],pb[1],'large')}finally{NAVH.jour=null}if(!R)return null;
+  const ra=navRatio(f);let x=pa[0],y=pa[1],d=jour,km=0;
+  for(const p of R){const dx=p.x-x,dy=p.y-y;let L=Math.hypot(dx,dy);if(L<1e-6)continue;const hx=dx/L,hy=dy/L;
+    while(L>1e-6){const st=Math.min(30,L),v=NAVH.v*ra*navM(x+hx*st/2,y+hy*st/2,hx,hy,navMois(d))*navSaisonMul(d);d+=st/v;x+=hx*st;y+=hy*st;L-=st;km+=st}}
+  return {jours:d-jour,km,route:R}}
+function traverseeJours(a,b,jour,f){const T=traversee(a,b,jour,f);return T?Math.round(T.jours*10)/10:null}
+// vent au point (x,y) le jour donné : direction (vecteur carte vers où il pousse), force 0..1, zone, risques, courant
+const NAV_DIR=['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest'];
+function ventAt(x,y,jour){if(!MONDE)return null;const m=navMois(jour!=null?jour:(S?S.day:0)),[lo,la]=unprj(x,y),[u,v,s,z]=navVentGeo(lo,la,m),W=navWG(),k=navWk(x,y);
+  let b=Math.atan2(-u,-v);if(b<0)b+=2*Math.PI;
+  return {vx:u*W.ex[k]+v*W.nx[k],vy:u*W.ey[k]+v*W.ny[k],force:s,zone:z,de:s<.15?'calme':NAV_DIR[Math.round(b/(Math.PI/4))%8],ouragan:navOuragan(lo,la,m),tempete:navTempete(lo,la,m),cx:W.cx[k],cy:W.cy[k],mois:m}}
+
+/* ---- au large : vivres de traversée, ouragans et tempêtes ---- */
+{const _fd=fleetsDaily;fleetsDaily=function(d){if(!MONDE||!S||!S.fleets||!SG.mv)return _fd.apply(this,arguments);
+  for(const f of S.fleets){if(f.at!=null||f.inG){f.soute=NAVH.soute;f._hau=0;continue}if(f.soute==null)f.soute=NAVH.soute;
+    // en haute mer, l'eau et les vivres viennent de la cale ; le cabotage garde l'aiguade de 019 et 066
+    if(!onCoast(f.x,f.y)&&f.soute>0){f.soute--;f.water=MAXW+1;f._hau=1;if(f.soute===10&&f.side===ME())log(`${f.name} : dix jours de vivres en cale. Gagnez un port.`)}else f._hau=0}
+  const r=_fd.apply(this,arguments);
+  for(const f of S.fleets.slice()){if(f.at!=null||f.inG||!S.fleets.includes(f))continue;const W=navWG(),C=navCouche(navMois(S.day)),k=navWk(f.x,f.y),fl=C.fl[k];if(!fl)continue;
+    const our=fl&1,p=our?.035:.02;if(Math.random()>=p)continue;const l=sink(f,our?.08+Math.random()*.2:.05+Math.random()*.12);
+    if(l&&(f.side===ME()||visAt(f.x,f.y)>=1))log(our?`Un ouragan frappe ${f.name} : ${l} navires perdus.`:`Tempête d'hiver au large : ${f.name} perd ${l} navires.`);if(l&&f.side===ME())S.paused=true;cleanFleet(f)}
+  return r}}
+{const _fo=foodDaily;foodDaily=function(f){const r=_fo.apply(this,arguments);if(MONDE&&f._hau&&f.soute>0)f.food=FL.food;return r}}
+window.__navh={NAVH,ventAt,traversee,traverseeJours,navGrille,navWG,navCouche,navM,navRatio,navVentGeo};
 /* ================= SIMULATION ================= */
 function tick(dd){
   if(S.over)return;
