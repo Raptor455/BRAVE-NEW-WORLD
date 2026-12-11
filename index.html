@@ -15739,6 +15739,116 @@ window.__ps_campagne={PS_ARMEE,psSpec,psPool};
 /* ================= BATAILLES : SUITES DE LA VAGUE 1 (forêt en résolution automatique, artillerie de siège) ================= */
 /* ================= FIN BATAILLES : SUITES ================= */
 /* ================= NAVAL : SUITES DE LA VAGUE 1 (types de navires, côtes réelles pour naval.html) ================= */
+// Crochets sur le bloc NAVAL VIVANT (064) : nv3Side, nv3Cfg et nv3Apply sont redéfinies ici.
+// 1. Tous les types de f.ships partent dans naval.html, anciennes clés (quin, tri, trans) comme nouvelles
+//    (vaisseau, galion, fregate, flute, sloop, brigantin) ; naval.html rend ses pertes sous les clés reçues
+//    (res.sides[i].sunk/capt/ground indexés par la clé envoyée ; prize par la clé du navire pris, celle de l'adversaire).
+// 2. Sur la carte du monde, la config porte les vraies côtes autour du lieu du combat (land : polygones en mètres).
+
+// classe navale de chaque clé, et clé ancienne équivalente (pour ranger une prise dans une flotte aux anciennes clés)
+const NV3CLS={quin:'galion',tri:'fregate',trans:'flute',lib:'sloop',vaisseau:'vaisseau',galion:'galion',fregate:'fregate',flute:'flute',sloop:'sloop',brigantin:'brigantin'};
+const NV3OLD={vaisseau:'quin',galion:'quin',fregate:'tri',sloop:'tri',brigantin:'tri',flute:'trans'};
+const NV3NOM={vaisseau:'Vaisseaux',galion:'Galions',fregate:'Frégates',flute:'Flûtes',sloop:'Sloops',brigantin:'Brigantins',quin:'Quinquérèmes',tri:'Trières',trans:'Transports'};
+const NV3ORD=['vaisseau','galion','quin','fregate','tri','brigantin','sloop','lib','flute','trans'];
+const nv3Tr=k=>NV3CLS[k]?NV3CLS[k]==='flute':!!(SHIP[k]&&!SHIP[k].war);
+const nv3Keys=f=>Object.keys(f.ships||{}).filter(k=>typeof f.ships[k]==='number'&&isFinite(f.ships[k])).sort((a,b)=>(NV3ORD.indexOf(a)+1||99)-(NV3ORD.indexOf(b)+1||99));
+const nv3Sum=o=>{let n=0;if(o)for(const k in o)n+=+o[k]||0;return n};
+function nv3Tot(p){if(p.t==='p')return p.o.n;let n=0;for(const k of nv3Keys(p.o))n+=p.o.ships[k];return Math.round(n)}
+// clé de f.ships où ranger un navire de type k (une prise vient avec la clé de l'adversaire)
+function nv3KeyFor(f,k){const s=f.ships||{},c=NV3CLS[k],o=c&&NV3OLD[c];
+  if(k in s)return k;for(const x of [c,o])if(x&&x in s)return x;for(const x of [k,c,o])if(x&&SHIP[x])return x;return c||k}
+
+nv3Side=function(p){
+  if(p.t==='p'){const b=p.o,n=b.n,sq=[];
+    // carte du monde : brigantins et sloops ; carte antique : liburnes (rendues en sloops par naval.html)
+    const parts=MONDE?[['Brigantins','brigantin',Math.round(n/3)],['Sloops','sloop',n-Math.round(n/3)]]:[['Liburnes','tri',n]];
+    for(const [nom,t,m0] of parts){const k=Math.ceil(m0/8);for(let i=0;i<k;i++){const m=Math.round(m0*(i+1)/k)-Math.round(m0*i/k);if(m>0)sq.push({n:nom+' '+deN(b.chef)+(k>1?' '+ROMAN[i]:''),t,k:m})}}
+    return {nat:'pir',name:cap1(pName(p)),natDef:NV3NAT.pir,sq}}
+  const f=p.o,sq=[],keys=nv3Keys(f);
+  let men=0;for(const id of f.cargo||[]){const a=S.armies.find(x=>x.id===id);if(a)for(const u of a.units)men+=u.men}
+  const trN=keys.filter(nv3Tr).reduce((a,k)=>a+Math.round(f.ships[k]||0),0);
+  for(const k of keys){const n=Math.round(f.ships[k]||0);if(n<=0)continue;const c=Math.ceil(n/10),nom=(SHIP[k]&&SHIP[k].n)||NV3NOM[k]||cap1(k);
+    for(let i=0;i<c;i++){const m=Math.round(n*(i+1)/c)-Math.round(n*i/c);if(m<=0)continue;const q={n:nom+(c>1?' '+ROMAN[i]:''),t:k,k:m};
+      if(nv3Tr(k)&&men&&trN)q.troops=Math.min(250,Math.round(men/trN));sq.push(q)}}
+  const side=f.side,o={nat:side,name:f.name,sq};
+  if(side!=='car'&&side!=='rom'){const F=FAC[side]||{n:sideName(side),c:[120,120,120]},c=F.c||[120,120,120];
+    o.natDef={name:F.n,adj:deN(F.n),css:hex2(c),light:hex2(c.map(v=>v+(255-v)*.55)),base:'rom'}}
+  return o};
+
+// pertes et prises de la bataille 3D (camp 0 = me), sur les clés réellement présentes dans f.ships
+nv3Apply=function(me,foe,res){
+  const lost=s=>{const o={};for(const c of ['sunk','capt','ground'])for(const k in (s&&s[c])||{})o[k]=(o[k]||0)+(+s[c][k]||0);return o};
+  const start=[nv3Tot(me),nv3Tot(foe)],L=[lost(res.sides[0]),lost(res.sides[1])];
+  [me,foe].forEach((p,i)=>{const pr=res.sides[i].prize||{};
+    if(p.t==='p'){p.o.n=Math.max(0,p.o.n-nv3Sum(L[i]))+nv3Sum(pr);
+      for(const k in pr){const c=NV3CLS[k]||k;p.o.loot+=(pr[k]||0)*(c==='flute'?6:c==='galion'||c==='vaisseau'?3:0)}return}
+    const f=p.o,t0=nv3Keys(f).filter(nv3Tr).reduce((a,k)=>a+(f.ships[k]||0),0);let lt=0;
+    for(const k in L[i]){if(!L[i][k])continue;const kk=nv3KeyFor(f,k);f.ships[kk]=Math.max(0,(f.ships[kk]||0)-L[i][k]);if(nv3Tr(kk))lt+=L[i][k]}
+    for(const k in pr){if(!pr[k])continue;const kk=nv3KeyFor(f,k);f.ships[kk]=(f.ships[kk]||0)+pr[k]}
+    if(lt&&t0&&(f.cargo||[]).length){const fr=Math.min(1,lt/t0);for(const id of f.cargo){const a=S.armies.find(x=>x.id===id);if(a){a.units.forEach(u=>u.men*=1-fr);cleanArmy(a)}}}});
+  let w=res.winner,draw=false;
+  if(w!==0&&w!==1){draw=true;w=nv3Sum(L[0])/Math.max(1,start[0])<=nv3Sum(L[1])/Math.max(1,start[1])?0:1}
+  const sum=s=>({sunk:nv3Sum(s.sunk)+nv3Sum(s.ground),capt:nv3Sum(s.capt),ships:{}});
+  const LM=sum(res.sides[0]),LF=sum(res.sides[1]);
+  return nvAfter(me,foe,'3d','3d',w===0,w===0?LF:LM,w===0?LM:LF,{noPrize:true,d3:true,draw})};
+
+// ---- côtes réelles (carte du monde) ----
+// Champ de naval.html : 6 × 4 km (x est, y sud), masque de terre de -4 à +10 km en x, de -4 à +8 km en y.
+// Entrée : le point du combat (km de la carte). Sortie : polygones de terre en mètres, origine au coin nord-ouest du champ,
+// ou [] (pleine mer) sans terre à moins de ~8 km. Le champ est déplacé (8 km au plus) pour que la zone de déploiement
+// soit en mer et que la côte proche se voie.
+const NV3BB=new WeakMap();
+function nv3BBox(P){let b=NV3BB.get(P);if(!b){b=[1e9,1e9,-1e9,-1e9];for(const [x,y] of P){if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}NV3BB.set(P,b)}return b}
+// Sutherland-Hodgman contre un rectangle
+function nv3Clip(P,x0,y0,x1,y1){
+  const cut=(pts,inside,inter)=>{const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],ia=inside(a),ib=inside(b);
+    if(ia)out.push(a);if(ia!==ib)out.push(inter(a,b))}return out};
+  const ix=(a,b,x)=>[x,a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])],iy=(a,b,y)=>[a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]),y];
+  let r=P;
+  r=cut(r,p=>p[0]>=x0,(a,b)=>ix(a,b,x0));if(r.length<3)return [];
+  r=cut(r,p=>p[0]<=x1,(a,b)=>ix(a,b,x1));if(r.length<3)return [];
+  r=cut(r,p=>p[1]>=y0,(a,b)=>iy(a,b,y0));if(r.length<3)return [];
+  r=cut(r,p=>p[1]<=y1,(a,b)=>iy(a,b,y1));return r.length<3?[]:r}
+// Douglas-Peucker (tolérance en unités des points)
+function nv3Simp(P,tol){if(P.length<=4)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();const a=P[i],b=P[j],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;let m=-1,md=tol;
+    for(let k=i+1;k<j;k++){const d=Math.abs((P[k][0]-a[0])*dy-(P[k][1]-a[1])*dx)/L;if(d>md){md=d;m=k}}
+    if(m>0){keep[m]=1;st.push([i,m],[m,j])}}
+  return P.filter((p,k)=>keep[k])}
+function nv3Land(px,py,polys){
+  polys=polys||LAND;const R=16,C=.1,N=Math.round(2*R/C),X0=px-R,Y0=py-R;
+  const near=[];for(const P of polys){if(!P||P.length<3)continue;const b=nv3BBox(P);if(b[2]<X0||b[0]>X0+2*R||b[3]<Y0||b[1]>Y0+2*R)continue;const q=nv3Clip(P,X0,Y0,X0+2*R,Y0+2*R);if(q.length>=3)near.push({P,q})}
+  if(!near.length)return [];
+  // grille de 100 m : terre (1) / mer (0), remplissage par lignes (pair-impair par polygone)
+  const g=new Uint8Array(N*N);
+  for(const {q} of near)for(let j=0;j<N;j++){const y=Y0+(j+.5)*C,xs=[];
+    for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];if((a[1]<=y)!==(b[1]<=y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
+    xs.sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2){const i0=Math.max(0,Math.ceil((xs[k]-X0)/C-.5)),i1=Math.min(N-1,Math.floor((xs[k+1]-X0)/C-.5));for(let i=i0;i<=i1;i++)g[j*N+i]=1}}
+  // table des sommes : nombre de cases de terre dans un rectangle en O(1)
+  const T=new Uint32Array((N+1)*(N+1));for(let j=0;j<N;j++){let r=0;for(let i=0;i<N;i++){r+=g[j*N+i];T[(j+1)*(N+1)+i+1]=T[j*(N+1)+i+1]+r}}
+  const cnt=(x0,y0,x1,y1)=>{const i0=Math.max(0,Math.floor((x0-X0)/C)),j0=Math.max(0,Math.floor((y0-Y0)/C)),i1=Math.min(N,Math.ceil((x1-X0)/C)),j1=Math.min(N,Math.ceil((y1-Y0)/C));
+    if(i1<=i0||j1<=j0)return 0;return T[j1*(N+1)+i1]-T[j0*(N+1)+i1]-T[j1*(N+1)+i0]+T[j0*(N+1)+i0]};
+  if(!cnt(px-8,py-8,px+8,py+8))return [];
+  // centre du champ : la zone de déploiement en mer ; la côte à moins d'un kilomètre si possible, visible au départ ; peu de déplacement
+  let best=null;
+  for(let dy=-8;dy<=8;dy+=.25)for(let dx=-8;dx<=8;dx+=.25){const sh=Math.hypot(dx,dy);if(sh>8)continue;const cx=px+dx,cy=py+dy,ox=cx-3,oy=cy-2;
+    // escadres de naval.html : x = 3 km ± 0,6 km (jusqu'à 4 escadres de front), y de 0,5 à 3,5 km (files et convois compris)
+    const bad=cnt(ox+1.4,oy+.1,ox+4.6,oy+3.9);
+    let vis=8;for(const m of [.4,.6,.8,1,1.25,1.5,2,2.5,3,4,5,6])if(cnt(ox+1.4-m,oy+.1-m,ox+4.6+m,oy+3.9+m)){vis=m;break}
+    const vue=Math.min(1,cnt(ox+.5,oy-2.5,ox+5.5,oy+2.2)/500); // part de terre (jusqu'à 5 km²) dans ce que montre la caméra de départ, vers le nord
+    const s=bad*10+sh*.7+(vis>=8?16:Math.max(0,vis-.8)*3)+(1-vue)*3;
+    if(!best||s<best.s)best={s,ox,oy}}
+  const {ox,oy}=best,out=[];
+  for(const {P} of near){const b=nv3BBox(P);if(b[2]<ox-4.6||b[0]>ox+10.6||b[3]<oy-4.6||b[1]>oy+8.6)continue;
+    const q=nv3Clip(P,ox-4.6,oy-4.6,ox+10.6,oy+8.6);if(q.length<3)continue;
+    const m=nv3Simp(q.map(([x,y])=>[Math.round((x-ox)*1000),Math.round((y-oy)*1000)]),25);
+    let A=0;for(let i=0;i<m.length;i++){const a=m[i],c=m[(i+1)%m.length];A+=a[0]*c[1]-c[0]*a[1]}
+    if(m.length>=3&&Math.abs(A)/2>2000)out.push(m)}
+  return out}
+nv3Cfg=(f=>function(me,foe){const cfg=f(me,foe);
+  if(MONDE&&MD.ok&&LAND.length){try{cfg.land=nv3Land((me.o.x+foe.o.x)/2,(me.o.y+foe.o.y)/2)}catch(e){console.warn('côtes navales',e)}}
+  return cfg})(nv3Cfg);
+if(window.__naval)Object.assign(window.__naval,{nv3Apply,nv3Side,nv3Land,cfg3D:e=>nv3Cfg(e.A,e.B)});
 /* ================= FIN NAVAL : SUITES ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
