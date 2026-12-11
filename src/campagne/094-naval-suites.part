@@ -8,6 +8,8 @@
 // classe navale de chaque clé, et clé ancienne équivalente (pour ranger une prise dans une flotte aux anciennes clés)
 const NV3CLS={quin:'galion',tri:'fregate',trans:'flute',lib:'sloop',vaisseau:'vaisseau',galion:'galion',fregate:'fregate',flute:'flute',sloop:'sloop',brigantin:'brigantin'};
 const NV3OLD={vaisseau:'quin',galion:'quin',fregate:'tri',sloop:'tri',brigantin:'tri',flute:'trans'};
+// type de la carte du monde le plus proche, quand SHIP n'a pas la clé (brigantin pris, anciennes clés)
+const NV3NEW={brigantin:'sloop',quin:'galion',tri:'fregate',trans:'flute',lib:'sloop'};
 const NV3NOM={vaisseau:'Vaisseaux',galion:'Galions',fregate:'Frégates',flute:'Flûtes',sloop:'Sloops',brigantin:'Brigantins',quin:'Quinquérèmes',tri:'Trières',trans:'Transports'};
 const NV3ORD=['vaisseau','galion','quin','fregate','tri','brigantin','sloop','lib','flute','trans'];
 const nv3Tr=k=>NV3CLS[k]?NV3CLS[k]==='flute':!!(SHIP[k]&&!SHIP[k].war);
@@ -16,7 +18,7 @@ const nv3Sum=o=>{let n=0;if(o)for(const k in o)n+=+o[k]||0;return n};
 function nv3Tot(p){if(p.t==='p')return p.o.n;let n=0;for(const k of nv3Keys(p.o))n+=p.o.ships[k];return Math.round(n)}
 // clé de f.ships où ranger un navire de type k (une prise vient avec la clé de l'adversaire)
 function nv3KeyFor(f,k){const s=f.ships||{},c=NV3CLS[k],o=c&&NV3OLD[c];
-  if(k in s)return k;for(const x of [c,o])if(x&&x in s)return x;for(const x of [k,c,o])if(x&&SHIP[x])return x;return c||k}
+  if(k in s)return k;for(const x of [c,o])if(x&&x in s)return x;for(const x of [k,c,o,NV3NEW[k],NV3NEW[c]])if(x&&SHIP[x])return x;return c||k}
 
 nv3Side=function(p){
   if(p.t==='p'){const b=p.o,n=b.n,sq=[];
@@ -32,7 +34,7 @@ nv3Side=function(p){
       if(nv3Tr(k)&&men&&trN)q.troops=Math.min(250,Math.round(men/trN));sq.push(q)}}
   const side=f.side,o={nat:side,name:f.name,sq};
   if(side!=='car'&&side!=='rom'){const F=FAC[side]||{n:sideName(side),c:[120,120,120]},c=F.c||[120,120,120];
-    o.natDef={name:F.n,adj:deN(F.n),css:hex2(c),light:hex2(c.map(v=>v+(255-v)*.55)),base:'rom'}}
+    o.natDef={name:F.n,adj:deN(F.n),css:hex2(c),light:hex2(c.map(v=>v+(255-v)*.55)),base:MONDE?'fra':'rom'}}
   return o};
 
 // pertes et prises de la bataille 3D (camp 0 = me), sur les clés réellement présentes dans f.ships
