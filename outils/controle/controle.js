@@ -11,11 +11,12 @@
 //   4. qu'une bataille Hannibal contre Scipion s'ouvre, se déploie et se joue 3 minutes ;
 //   5. qu'une sauvegarde se reprend au bon jour (à mi-année) ;
 //   6. qu'une partie à deux (deux onglets) reste synchronisée ;
+//   6 bis. qu'une partie à trois (hôte Carthage, un invité Rome, un invité sur une puissance ajoutée) reste synchronisée ;
 //   7. que la première partie guidée (Cannes) amène une bataille en moins de 15 jours de jeu ;
 //   8. qu'une partie à plusieurs puissances (Rome + trois puissances ajoutées, toutes à l'IA, guerres et paix mêlées)
 //      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, puissances)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -219,6 +220,41 @@ async function main() {
       note('Partie à deux : rejoindre et rester synchronisés', ok, `hôte jour ${da.toFixed(2)}, invité jour ${Number(db).toFixed(2)} (${role})` + (A.errs.length + B.errs.length ? ' · ' + [...A.errs, ...B.errs].slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Partie à deux : rejoindre et rester synchronisés', false, String(e.message || e).slice(0, 300)); }
     for (const p of [A, B]) if (p) await p.close();
+  }
+
+  // 6 bis. partie à trois : hôte (Carthage) + invité Rome (miroir) + invité sur une puissance ajoutée avant l'ouverture du salon
+  if (!RAPIDE && veut('trois')) {
+    let A, B, C;
+    const nom = 'Partie à trois : puissance ajoutée, rejoindre et rester synchronisés 20 jours';
+    try {
+      A = await page('?mplocal'); await commencer(A, 'Carthage');
+      await A.ev(`(()=>{addPower('mac',{cap:'pella',gold:500,rel:{rom:'guerre',car:'paix'}});scenArmy('mac','pella',[['lib',4],['hcav',2],['sling',1]],'Philippe');try{closeM()}catch(e){}})()`);
+      await A.ev('mpHost(false)'); await A.waitForTimeout(2500);
+      const code = await A.ev('MP.code');
+      B = await page('?mplocal'); C = await page('?mplocal');
+      await B.ev(`(MP.nick='Romain',mpJoin('${code}','rom'),1)`);
+      await C.ev(`(MP.nick='Philippe',mpJoin('${code}','?'),1)`);
+      // le troisième joueur reçoit la liste des puissances de l'hôte et choisit la Macédoine
+      await C.waitForSelector('[data-mpside="mac"]', { state: 'attached', timeout: 20000 }); await C.evaluate(() => document.querySelector('[data-mpside="mac"]').click());
+      await B.waitForFunction(() => window.__ev('MP.ready'), null, { timeout: 30000 }); await C.waitForFunction(() => window.__ev('MP.ready'), null, { timeout: 30000 });
+      const d0 = await A.ev("try{closeM()}catch(e){};S.paused=false;S.speed=10;S.day"); await A.bringToFront();
+      await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 20, d0, { timeout: 150000, polling: 1000 }).catch(() => {});
+      await A.ev('S.paused=true'); await A.waitForTimeout(3500);
+      // l'invité macédonien donne un ordre à son armée : l'hôte le reçoit ; sa vision est celle de la Macédoine
+      const ordre = await C.evaluate(() => JSON.parse(window.__ev(`(()=>{const a=S.armies.find(x=>x.side==='mac'&&!x.g&&!x.dead);if(!a)return 'null';const n=N.filter(n=>!n.col&&n.i!==a.at).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
+        order(a,n.x,n.y,n.i);return JSON.stringify({id:a.id,vis:SRC.length===sourcesOf('mac').length&&SRC.length>0})})()`)));
+      await A.waitForTimeout(3000);
+      const recu = ordre ? await A.ev(`(()=>{const a=S.armies.find(x=>x.id===${ordre.id});return !!a&&!!((a.legs&&a.legs.length)||a.wp)})()`) : false;
+      const ha = await A.ev(`JSON.stringify({day:S.day,hum:humanSides(),ai:aiSides(),me:ME(),rh:MPRH(),mh:MPRH('mac'),gold:Math.round(S.gold.mac),n:Object.keys(S.mpP||{}).length})`).then(JSON.parse);
+      const gv = async (P) => P.evaluate(() => JSON.parse(window.__ev(`JSON.stringify({day:S.day,role:MP.role,ready:!!MP.ready,me:ME(),side:MP.side,mirror:!!S.mirror,gold:Math.round(S.gold[ME()]||0)})`)));
+      const hb = await gv(B), hc = await gv(C);
+      const ok = ha.day >= d0 + 20 && hb.ready && hc.ready && Math.abs(ha.day - hb.day) < 0.5 && Math.abs(ha.day - hc.day) < 0.5
+        && recu && ordre.vis && hb.me === 'car' && hb.side === 'rom' && hc.me === 'mac' && hc.side === 'mac' && !hc.mirror
+        && ha.hum.includes('rom') && ha.hum.includes('mac') && !ha.ai.includes('mac') && ha.rh && ha.mh && ha.n === 3
+        && !A.errs.length && !B.errs.length && !C.errs.length;
+      note(nom, ok, JSON.stringify({ d0, ordre, recu, hote: ha, rome: hb, mac: hc }) + (A.errs.length + B.errs.length + C.errs.length ? ' · ' + [...A.errs, ...B.errs, ...C.errs].slice(0, 3).join(' | ') : ''));
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (C) await C.screenshot({ path: path.join(RAPPORT, 'echec-trois.png') }).catch(() => {}); }
+    for (const p of [A, B, C]) if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }).catch(() => {}); await p.close(); }
   }
 
   await br.close(); srv.close();

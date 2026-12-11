@@ -4,7 +4,8 @@
    l'est de l'Ibérie, ses conquêtes), Hasdrubal (l'ouest de l'Ibérie). Rome : le Sénat (Rome et l'Italie), les Scipions
    (Ibérie et Gaule), Sempronius (Sicile, Sardaigne, Afrique). Un commandement sans joueur est tenu par le premier joueur du camp.
    État : S.mpD[k]={s,p,g} (camp interne, joueur, or), S.mpCity[idVille]=k, a.dm / f.dm. S.gold[camp] reste le trésor
-   « affiché » (celui du commandement du joueur) ; l'hôte attribue chaque variation au bon commandement (mpdSync). */
+   « affiché » (celui du commandement du joueur) ; l'hôte attribue chaque variation au bon commandement (mpdSync).
+   Une puissance ajoutée (addPower) n'a pas de commandements historiques : en coop, chacun y commande ses armées (a.cmd). */
 const MPD_DEF={
   car:[{k:'suf',n:'Les suffètes',t:"Carthage et l'Afrique",c:'#8a5fc0'},{k:'han',n:'Hannibal',t:"Nouvelle-Carthage, l'est de l'Ibérie et ses conquêtes",c:'#c9a24a'},{k:'has',n:'Hasdrubal',t:"L'ouest de l'Ibérie",c:'#4f8f86'}],
   rom:[{k:'sen',n:'Le Sénat',t:"Rome et l'Italie",c:'#b8433a'},{k:'sci',n:'Les Scipions',t:"Pise, puis la guerre d'Ibérie et de Gaule",c:'#c9a24a'},{k:'sem',n:'Sempronius',t:"La Sicile, la Sardaigne et l'Afrique",c:'#4f8f86'}]};
@@ -37,7 +38,7 @@ function mpdInc(k){const D=S.mpD[k],X=D.s;MP.inDom=true;const A=S.armies,F=S.fle
 {_mpdInc=income;income=function(side){if(MP.inDom||!mpdOn(side))return _mpdInc.apply(this,arguments);const k=mpdView(side);return k?mpdInc(k):_mpdInc.apply(this,arguments)}}
 // l'hôte : toute variation du trésor affiché revient au commandement affiché
 function mpdSync(){if(MP.role==='guest'||!S||!S.mpD)return;
-  for(const X of ['car','rom']){if(!mpdOn(X))continue;const v=mpdView(X),D=S.mpD;
+  for(const X of sidesList()){if(!mpdOn(X))continue;const v=mpdView(X),D=S.mpD;
     if(MP.dv[X]===undefined||!D[MP.dv[X]]){MP.dv[X]=v;S.gold[X]=D[v].g;MP.dl[X]=S.gold[X];continue}
     const old=MP.dv[X];D[old].g=Math.max(0,D[old].g+(S.gold[X]-MP.dl[X]));
     if(old!==v)MP.dv[X]=v;S.gold[X]=D[v].g;MP.dl[X]=S.gold[X]}}
@@ -53,7 +54,7 @@ function mpdInit(X){const defs=MPD_DEF[mpdReal(X)];if(!defs||S.peo)return;S.mpD=
   if(left>0)S.mpD[defs[0].k].g+=left;delete MP.dv[X];
   mpdNews(X,`Le camp se partage entre ${defs.map(d=>d.n).join(', ')} : chacun ses villes, son trésor, ses armées et ses flottes. Choisissez votre général (bouton « Commandements »).`)}
 // fin du jeu à plusieurs : tout redevient commun
-function mpdMerge(){if(!S||!S.mpD)return;for(const X of ['car','rom']){const ks=mpdKeys(X);if(!ks.length)continue;mpdSync();S.gold[X]=ks.reduce((s,k)=>s+S.mpD[k].g,0)}
+function mpdMerge(){if(!S||!S.mpD)return;for(const X of sidesList()){const ks=mpdKeys(X);if(!ks.length)continue;mpdSync();S.gold[X]=ks.reduce((s,k)=>s+S.mpD[k].g,0)}
   delete S.mpD;delete S.mpCity;for(const a of S.armies)delete a.dm;for(const f of S.fleets||[])delete f.dm;MP.dv={};MP.dl={}}
 function mpdNews(X,t){S.mpNews=S.mpNews||[];S.mpNews.push({k:(S.mpK=(S.mpK||0)+1),t,sd:X});if(S.mpNews.length>8)S.mpNews.shift();
   if(MP.role!=='guest'&&(!S.mpP||!S.mpP[MP.me]||S.mpP[MP.me].side===X))log(t)}
@@ -64,7 +65,7 @@ function mpdDo(by,c){if(!S.mpD||!S.mpP||!S.mpP[by])return;const P=S.mpP[by],D=S.
   if(c.a==='claim'){const d=D[c.k];if(!d||d.s!==P.side)return;if(d.p&&d.p!==by&&S.mpP[d.p]&&S.mpP[d.p].on)return;
     for(const k in D)if(D[k].p===by)D[k].p=null;d.p=by;P.dm=c.k;mpdNews(d.s,`${who} prend le commandement : ${mpdName(c.k)}.`);return}
   if(c.a==='gold'){const f=D[c.f],t=D[c.t];if(!f||!t||f.s!==t.s||mpdOwner(c.f)!==by||c.f===c.t)return;mpdSync();const n=Math.max(0,Math.min(Math.round(+c.n||0),Math.floor(f.g)));if(!n)return;
-    f.g-=n;t.g+=n;for(const X of ['car','rom'])if(MP.dv[X]&&D[MP.dv[X]]){S.gold[X]=D[MP.dv[X]].g;MP.dl[X]=S.gold[X]}
+    f.g-=n;t.g+=n;for(const X of sidesList())if(MP.dv[X]&&D[MP.dv[X]]){S.gold[X]=D[MP.dv[X]].g;MP.dl[X]=S.gold[X]}
     mpdNews(f.s,`${mpdName(c.f)} envoie ${n} or à ${mpdName(c.t)}.`);return}
   if(c.a==='army'||c.a==='fleet'){const L=c.a==='army'?S.armies:S.fleets||[],a=L.find(x=>x.id===c.id),t=D[c.t];if(!a||!t||t.s!==a.side)return;
     const k=mpdArmy(a);if(mpdOwner(k)!==by)return;a.dm=c.t;delete a.cmd;mpdNews(a.side,`${esc(a.name)} passe sous le commandement de ${mpdName(c.t)}.`);return}
@@ -74,11 +75,11 @@ function mpdDo(by,c){if(!S.mpD||!S.mpP||!S.mpP[by])return;const P=S.mpP[by],D=S.
     mpdNews(t.s,`${mpdName(mpdFor(by,P.side))} (${who}) ${m} et appelle ${mpdName(c.t)} à l'aide.`)}}
 // l'hôte : activer le partage dès que deux joueurs tiennent le même camp ; rattacher les nouvelles armées
 setInterval(()=>{if(MP.role!=='host'||!S||!S.mpP||S.peo)return;
-  for(const X of ['car','rom']){const n=Object.values(S.mpP).filter(p=>p.side===X).length;if(n>=2&&!mpdOn(X)){mpdInit(X);mpKfSoon(0);renderAll()}}
+  for(const X of sidesList()){const n=Object.values(S.mpP).filter(p=>p.side===X).length;if(n>=2&&!mpdOn(X)&&MPD_DEF[mpdReal(X)]){mpdInit(X);mpKfSoon(0);renderAll()}}
   if(!S.mpD)return;for(const L of [S.armies,S.fleets||[]])for(const a of L)if(mpdOn(a.side)&&!(a.dm&&S.mpD[a.dm]&&S.mpD[a.dm].s===a.side))a.dm=mpdGuessArmy(a);
   mpdSync()},500);
 {const _d=daily;daily=function(d){if(MP.role==='host')mpdSync();const r=_d.apply(this,arguments);
-  if(MP.role==='host'&&S.mpD&&d%30===0){mpdSync();for(const X of ['car','rom']){if(!mpdOn(X))continue;for(const k of mpdKeys(X)){if(k===MP.dv[X])continue;const {inc,up}=mpdInc(k);S.mpD[k].g=Math.max(0,S.mpD[k].g+inc-up)}}}
+  if(MP.role==='host'&&S.mpD&&d%30===0){mpdSync();for(const X of sidesList()){if(!mpdOn(X))continue;for(const k of mpdKeys(X)){if(k===MP.dv[X])continue;const {inc,up}=mpdInc(k);S.mpD[k].g=Math.max(0,S.mpD[k].g+inc-up)}}}
   return r}}
 if(typeof polMonthly==='function'){const _pm=polMonthly;polMonthly=function(){return mpdWith(S&&S.mpD&&mpdOn('car')&&realSide('car')==='car'?mpdKeys('car')[0]:null,()=>_pm.apply(this,arguments))}} // le Sénat de Carthage finance les suffètes
 if(typeof eventsMonthly==='function'){const _em=eventsMonthly;eventsMonthly=function(){return mpdWith(S&&S.mpD&&mpdOn('car')&&realSide('car')==='car'?mpdKeys('car')[0]:null,()=>_em.apply(this,arguments))}} // les événements de Carthage touchent le trésor des suffètes
@@ -88,9 +89,9 @@ if(typeof vPillage==='function'){const _vp=vPillage;vPillage=function(v,a){retur
 {const _cp=capture;capture=function(i,side){const r=_cp.apply(this,arguments);try{if(S.mpD&&mpdOn(side)&&ownerN(i)===side){const n=N[i];let b=null,bd=80;
   for(const a of S.armies)if(a.side===side&&!a.dead){const d=a.at===i?0:Math.hypot(a.x-n.x,a.y-n.y);if(d<bd){bd=d;b=a}}
   S.mpCity[n.id]=b?mpdArmy(b):mpdGeo(n.lon,n.lat,side)}}catch(e){console.error('[MP]',e)}return r}}
-{const _al=afterLoad;afterLoad=function(){const r=_al.apply(this,arguments);if(!MP.role&&S&&S.mpD)mpdMerge();return r}}
+{const _al=afterLoad;afterLoad=function(){const r=_al.apply(this,arguments);if(!MP.role&&S&&S.mpD)mpdMerge();if(!MP.role&&S&&S.mpHum0)mpHumRestore();return r}} // partie hébergée reprise seule : les puissances des invités reviennent à l'IA
 /* ---- fenêtre « Commandements » ---- */
-function openDom(){const X='car',ks=mpdKeys(X);if(!ks.length){openMP();return}const mine=mpdView(X),myD=S.mpD[mine];
+function openDom(){const X=ME(),ks=mpdKeys(X);if(!ks.length){openMP();return}const mine=mpdView(X),myD=S.mpD[mine];
   const card=k=>{const d=S.mpD[k],def=MPD_ALL[k],o=mpdOwner(k),own=o===MP.me,{inc,up}=mpdInc(k),net=inc-up;
     let towns=0;for(const n of N)if(!n.col&&ownerN(n.i)===X&&mpdCity(n)===k)towns++;
     const A=S.armies.filter(a=>a.side===X&&!a.dead&&!a.g&&mpdArmy(a)===k),men=A.reduce((s,a)=>s+a.units.reduce((t,u)=>t+u.men,0),0),F=(S.fleets||[]).filter(f=>f.side===X&&mpdArmy(f)===k);
@@ -110,20 +111,20 @@ function openDom(){const X='car',ks=mpdKeys(X);if(!ks.length){openMP();return}co
   document.querySelectorAll('[data-dgold]').forEach(b=>b.onclick=()=>{mpdAct({a:'gold',f:mine,t:b.dataset.dgold,n:+b.dataset.n});if(MP.role!=='guest')openDom();else{b.disabled=true;b.textContent='Envoyé'}});
   document.querySelectorAll('[data-dhelp]').forEach(s=>s.onchange=()=>{if(!s.value)return;mpdAct({a:'help',t:s.dataset.dhelp,w:s.value});s.disabled=true})}
 // bouton dans la barre, visible quand le camp est partagé
-function mpdBtn(){let b=$('bDom');const on=MP.role&&mpdOn('car');if(!b){if(!on)return;b=document.createElement('button');b.id='bDom';b.type='button';b.textContent='Commandements';b.title='Les généraux de votre camp, leurs villes et leur trésor';b.onclick=openDom;($('bDip')||$('bMenu')).before(b);if($('bDip')&&$('bDip').querySelector('.ui-i'))b.innerHTML='<svg class="ui-i" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="18" cy="7" r="3"/><circle cx="12" cy="5" r="3.2"/><path d="M1 19c0-4 2.5-6 5-6s5 2 5 6zM13 19c0-4 2.5-6 5-6s5 2 5 6zM6.5 21c0-5 2.6-8 5.5-8s5.5 3 5.5 8z"/></svg><span>Commandements</span>'}
-  b.hidden=!on;if(on){const k=mpdView('car');b.style.borderColor=MPD_ALL[k]?MPD_ALL[k].c:''}}
-{const _rt=renderTop;renderTop=function(){const r=_rt.apply(this,arguments);try{mpdBtn();if(MP.role&&mpdOn('car')){const g=$('gold'),k=mpdView('car');if(g&&k&&!g.querySelector('.mpdN'))g.insertAdjacentHTML('afterbegin',`<span class="mpdN sub" style="margin-right:6px">${mpdName(k)} ·</span>`)}}catch(e){}return r}}
+function mpdBtn(){let b=$('bDom');const on=MP.role&&mpdOn(ME());if(!b){if(!on)return;b=document.createElement('button');b.id='bDom';b.type='button';b.textContent='Commandements';b.title='Les généraux de votre camp, leurs villes et leur trésor';b.onclick=openDom;($('bDip')||$('bMenu')).before(b);if($('bDip')&&$('bDip').querySelector('.ui-i'))b.innerHTML='<svg class="ui-i" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="18" cy="7" r="3"/><circle cx="12" cy="5" r="3.2"/><path d="M1 19c0-4 2.5-6 5-6s5 2 5 6zM13 19c0-4 2.5-6 5-6s5 2 5 6zM6.5 21c0-5 2.6-8 5.5-8s5.5 3 5.5 8z"/></svg><span>Commandements</span>'}
+  b.hidden=!on;if(on){const k=mpdView(ME());b.style.borderColor=MPD_ALL[k]?MPD_ALL[k].c:''}}
+{const _rt=renderTop;renderTop=function(){const r=_rt.apply(this,arguments);try{mpdBtn();if(MP.role&&mpdOn(ME())){const g=$('gold'),k=mpdView(ME());if(g&&k&&!g.querySelector('.mpdN'))g.insertAdjacentHTML('afterbegin',`<span class="mpdN sub" style="margin-right:6px">${mpdName(k)} ·</span>`)}}catch(e){}return r}}
 // panneau latéral : ville d'un autre commandement (pas de levée), céder une ville
 {const _rs2=renderSide;renderSide=function(){const r=_rs2.apply(this,arguments);try{mpdSide()}catch(e){console.error('[MP]',e)}return r}}
-function mpdSide(){if(!MP.role||!mpdOn('car')||!sel||sel.n==null)return;const n=N[sel.n];if(!n||ownerN(n.i)!=='car')return;const k=mpdCity(n),o=mpdOwner(k),el=$('side');if(!el||el.querySelector('.mpdbox'))return;
+function mpdSide(){if(!MP.role||!mpdOn(ME())||!sel||sel.n==null)return;const n=N[sel.n];if(!n||ownerN(n.i)!==ME())return;const k=mpdCity(n),o=mpdOwner(k),el=$('side');if(!el||el.querySelector('.mpdbox'))return;
   let h=`<div class="mpdbox" style="margin:8px 0;padding:6px 8px;border:1px solid var(--line);border-left:4px solid ${MPD_ALL[k].c};border-radius:4px;font-size:13px">Ville de <b>${mpdLbl(k)}</b>`;
   if(o!==MP.me){h+=`<div class="sub">Seul ${esc(mpName(o))} peut y lever des troupes ou y construire.</div>`;el.querySelectorAll('[data-rec],[data-recd],[data-work]').forEach(b=>{b.disabled=true;b.title='Ville d\'un autre commandement'})}
-  else{const oth=mpdKeys('car').filter(x=>x!==k);if(oth.length)h+=`<div class="row" style="margin:6px 0 0">${oth.map(x=>`<button type="button" data-dcity="${x}">Céder à ${mpdName(x)}</button>`).join('')}</div>`}
+  else{const oth=mpdKeys(ME()).filter(x=>x!==k);if(oth.length)h+=`<div class="row" style="margin:6px 0 0">${oth.map(x=>`<button type="button" data-dcity="${x}">Céder à ${mpdName(x)}</button>`).join('')}</div>`}
   h+='</div>';const h2=el.querySelector('h2');if(h2)h2.insertAdjacentHTML('afterend',h);else el.insertAdjacentHTML('afterbegin',h);
   el.querySelectorAll('[data-dcity]').forEach(b=>b.onclick=()=>{mpdAct({a:'city',id:n.id,t:b.dataset.dcity});b.disabled=true})}
 // un invité qui n'a pas encore de général le choisit en arrivant
-setInterval(()=>{if(!MP.role||!S||!S.mpP||!mpdOn('car')||MP.domAsked)return;const me=S.mpP[MP.me];if(!me||(MP.role==='guest'&&!MP.ready))return;
-  if(me.dm&&S.mpD[me.dm])return;const free=mpdKeys('car').filter(k=>{const d=S.mpD[k];return !(d.p&&S.mpP[d.p]&&S.mpP[d.p].on)});if(!free.length)return;
+setInterval(()=>{if(!MP.role||!S||!S.mpP||!mpdOn(ME())||MP.domAsked)return;const me=S.mpP[MP.me];if(!me||(MP.role==='guest'&&!MP.ready))return;
+  if(me.dm&&S.mpD[me.dm])return;const free=mpdKeys(ME()).filter(k=>{const d=S.mpD[k];return !(d.p&&S.mpP[d.p]&&S.mpP[d.p].on)});if(!free.length)return;
   if(!$('modal').hidden||S.cur)return;MP.domAsked=true;openDom();const h=document.querySelector('#mcard h2');if(h)h.textContent='Choisissez votre général'},700);
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='mpDom')openDom()});
 window.__mpd={mpdOn,mpdKeys,mpdView,mpdInc,mpdArmy,mpdCity,mpdOwner,mpdAct,openDom,mpdSync};
@@ -132,12 +133,12 @@ window.__mpd={mpdOn,mpdKeys,mpdView,mpdInc,mpdArmy,mpdCity,mpdOwner,mpdAct,openD
    2e : plus claire, 3e : plus sombre…). Terres : villes de son commandement (coop). Armées : pastille à son initiale. Légende en haut à gauche. ---- */
 let MPTERR=null,mpColSig='';
 function mpSidePlayers(X){const P=S&&S.mpP;if(!P)return [];return Object.keys(P).filter(id=>P[id]&&P[id].side===X)}
-const mpMulti=X=>!!MP.role&&(X==='car'||X==='rom')&&mpSidePlayers(X).length>1;
+const mpMulti=X=>!!MP.role&&sidesList().includes(X)&&mpSidePlayers(X).length>1;
 function mpShadeOf(X,pid){const L=mpSidePlayers(X),i=Math.max(0,L.indexOf(pid)),c=(FAC[X]&&FAC[X].c)||[128,128,128];
   const mix=(t,k)=>c.map((v,j)=>Math.round(v+(t[j]-v)*k));
   return [c,mix([255,255,255],.5),mix([0,0,0],.5),mix([255,232,170],.72),mix([0,0,0],.72),mix([255,255,255],.82)][i%6]}
 {const _bo=buildOwnerPaths;buildOwnerPaths=function(){const r=_bo.apply(this,arguments);MPTERR=null;
-  try{if(MP.role&&S.mpD)for(const X of ['car','rom']){if(!mpdOn(X)||!mpMulti(X))continue;const T={};
+  try{if(MP.role&&S.mpD)for(const X of sidesList()){if(!mpdOn(X)||!mpMulti(X))continue;const T={};
       for(const n of N){if(n.col||!CELL[n.i]||ownerN(n.i)!==X)continue;const k=mpdCity(n),p=k?mpdOwner(k):null,key=p||'_';(T[key]=T[key]||new Path2D()).addPath(CELL[n.i].path)}
       (MPTERR=MPTERR||{})[X]=T}}catch(e){console.warn(e);MPTERR=null}
   return r}}
@@ -153,7 +154,7 @@ function mpBadge(x,y,r,side,p){const c=mpShadeOf(side,p),nm=String(mpName(p)||'?
 {const _gc=genCard;genCard=function(a,s){const r=_gc.apply(this,arguments);
   try{if(a&&!a.g&&a._sq&&a._sq.length&&mpMulti(a.side)){const p=mpOwner(a);if(p){const [X,my]=a._sq[a._sq.length-1],k=s<.5?.78:s<.8?.9:1,mr=Math.round(27*k);mpBadge(X+mr*.8,my-mr*.62,Math.round(11*k),a.side,p)}}}catch(e){}
   return r}}
-function mpColLegend(){let e=$('mpCol');const sides=['car','rom'].filter(mpMulti);
+function mpColLegend(){let e=$('mpCol');const sides=sidesList().filter(mpMulti);
   if(!sides.length){if(e)e.remove();return}
   if(!e){e=document.createElement('div');e.id='mpCol';e.setAttribute('role','note');
     e.style.cssText='position:absolute;left:12px;bottom:200px;z-index:5;padding:6px 9px;border-radius:6px;background:rgba(24,19,13,.86);border:1px solid #a8823c;color:#efe6d2;font:12px Georgia,serif;line-height:1.5;pointer-events:none;max-width:220px';
@@ -162,6 +163,6 @@ function mpColLegend(){let e=$('mpCol');const sides=['car','rom'].filter(mpMulti
       h+=`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis${on?'':';opacity:.55'}"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:rgb(${c[0]},${c[1]},${c[2]});border:1px solid #f3e6c4"></i>${esc(mpName(id))}${id===MP.me?' <span style="opacity:.7">(vous)</span>':''}</div>`}}
   if(e._h!==h){e._h=h;e.innerHTML=h}}
 setInterval(()=>{try{if(!MP.role||!S){const e=$('mpCol');if(e)e.remove();return}mpColLegend();
-    const sig=JSON.stringify([S.mpCity||null,S.mpD?Object.keys(S.mpD).map(k=>[k,S.mpD[k].p]):null,mpSidePlayers('car'),mpSidePlayers('rom')]);
+    const sig=JSON.stringify([S.mpCity||null,S.mpD?Object.keys(S.mpD).map(k=>[k,S.mpD[k].p]):null,...sidesList().map(mpSidePlayers)]);
     if(sig!==mpColSig){mpColSig=sig;territoryDirty=true}}catch(e){}},1000);
 /* ================= FIN MULTIJOUEUR ================= */
