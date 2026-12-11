@@ -92,4 +92,7 @@
 089-garnisons-population-et-journal-etape-3.part
 090-premiere-partie-et-regles-simples-etape.part
 092-pike-shot-campagne.part
+130-commerce-marchandises.part
+131-commerce-moteur.part
+132-commerce-fenetre.part
 091-boucle.part
