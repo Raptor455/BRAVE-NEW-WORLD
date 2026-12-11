@@ -36,7 +36,7 @@ const OUTILS = `(()=>{const ev=window.__ev,U=()=>ev('units'),R=ev('window.__carr
     rout:g=>g.filter(v=>v.routing||v.fled).length,
     attack(g,t,run){for(let i=0;i<g.length;i++){const v=g[i];v._st=null;v.order={type:'attack',target:t[i%t.length],run:!!run}}}};
   // IA coupée : les deux camps n'obéissent qu'aux ordres de l'essai
-  if(!window.__iaB._t0)window.__iaB._t0=window.__iaB.tick;window.__iaB.tick=()=>true;H.iaOn=()=>{window.__iaB.tick=window.__iaB._t0};ev('begin()');ev('paused=true');
+  if(!window.__iaB._t0)window.__iaB._t0=window.__iaB.tick;window.__iaB.tick=()=>true;ev('window.__ai0=window.__ai0||ai;ai=()=>{}'); /* doctrines Pike & Shot (033) coupées aussi */H.iaOn=()=>{window.__iaB.tick=window.__iaB._t0;ev('ai=window.__ai0')};ev('begin()');ev('paused=true');
   const c=ev('({x:1700*G,y:1000*G})');H.cx=c.x;H.cy=c.y;return H})()`;
 
 const ESSAIS = [

@@ -61,7 +61,7 @@ function jouer(f) {
     const still = regs(1).filter(R => R.type === 'piquiers').flatMap(R => R.sq).filter(v => v.wantH).length;
     if (ev('ended')) note('(bataille finie avant le départ de la cavalerie : levée du hérisson non mesurée)');
     note(`hérisson formé à ${tH} s (cavalerie à ${dH} m), carrés en hérisson au plus : ${maxH} ; encore levé après le départ de la cavalerie : ${still}`);
-    if (!maxH) faux('les piquiers n\'ont pas formé le hérisson'); if (still) faux('le hérisson n\'est pas levé quand la cavalerie s\'éloigne');
+    if (!maxH) faux('les piquiers n\'ont pas formé le hérisson'); if (still && !ev('ended')) faux('le hérisson n\'est pas levé quand la cavalerie s\'éloigne');
   }
   if (f === 'ligne' || f === 'ligne2') {
     // deux temps : jusqu'à 35 s (mesure du dispositif, puis capture), puis la suite de la bataille
