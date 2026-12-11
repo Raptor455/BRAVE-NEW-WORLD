@@ -1,4 +1,6 @@
-// Roma Delenda Est (ex-Bellum) : coquille Electron autour des fichiers du jeu (jeu/index.html, bataille.html, naval.html).
+// Brave New World : coquille Electron autour des fichiers du jeu (jeu/index.html, bataille.html, naval.html).
+// Tirée de celle de Roma Delenda Est, mais c'est une appli séparée (autre appId, autre dossier de données) :
+// les deux jeux peuvent être installés côte à côte sans s'écraser.
 const { app, BrowserWindow, shell, Menu, session, dialog, protocol, net } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -9,7 +11,10 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'jeu', privileges: { standard: t
 const JEU = path.join(__dirname, 'jeu');
 function servirJeu() {
   protocol.handle('jeu', (req) => {
-    const f = path.normalize(path.join(JEU, decodeURIComponent(new URL(req.url).pathname)));
+    let p = decodeURIComponent(new URL(req.url).pathname);
+    // Le retour de bataille va à « ./ » (le dossier) : on sert alors index.html.
+    if (p === '' || p.endsWith('/')) p += 'index.html';
+    const f = path.normalize(path.join(JEU, p));
     if (!f.startsWith(JEU)) return new Response('', { status: 404 });
     return net.fetch(pathToFileURL(f).toString());
   });
@@ -21,11 +26,11 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
-// Le jeu s'appelait « Bellum » : on garde ce dossier de données pour ne pas perdre
-// les sauvegardes (localStorage) des joueurs qui l'avaient déjà installé.
-app.setPath('userData', path.join(app.getPath('appData'), 'Bellum'));
+// Dossier de données à part : les sauvegardes (localStorage) de Brave New World ne se mélangent
+// pas avec celles de Roma Delenda Est (dossier « Bellum »), même si les deux sont installés.
+app.setPath('userData', path.join(app.getPath('appData'), 'Brave New World'));
 
-const TITRE = 'Roma Delenda Est';
+const TITRE = 'Brave New World';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -61,7 +66,9 @@ function creer() {
     else if ((i.control || i.meta) && i.key.toLowerCase() === 'r') { win.webContents.reload(); e.preventDefault(); }
   });
 
-  win.loadURL('jeu://app/index.html');
+  // Carte du monde (Europe + Amériques) par défaut : preparer_jeu.py ajoute aussi ?carte=monde
+  // quand une page revient à index.html sans paramètre (retour de bataille, rechargement).
+  win.loadURL('jeu://app/index.html?carte=monde');
 }
 
 app.whenReady().then(() => {
@@ -73,9 +80,11 @@ app.whenReady().then(() => {
 });
 
 // Mise à jour automatique : au lancement, l'appli regarde la dernière version publiée
-// sur GitHub (Releases de Raptor455/roma-delanda-est), la télécharge en fond,
-// puis propose de redémarrer. Sinon elle s'installe à la fermeture du jeu.
+// sur GitHub (Releases de Raptor455/BRAVE-NEW-WORLD, voir « publish » dans package.json),
+// la télécharge en fond, puis propose de redémarrer. Sinon elle s'installe à la fermeture du jeu.
 // Les sauvegardes (localStorage) ne sont pas touchées.
+// Tant que le dépôt est privé, GitHub refuse la lecture des Releases sans jeton : la vérification
+// échoue alors en silence et le jeu se lance normalement (il suffit de réinstaller à la main).
 function verifierMiseAJour() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   let autoUpdater;
@@ -87,7 +96,7 @@ function verifierMiseAJour() {
     if (!win) return;
     dialog.showMessageBox(win, {
       type: 'info', title: TITRE, buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
-      message: 'Nouvelle version de Roma Delenda Est prête (v' + String(info.version).split('.')[0] + ')',
+      message: 'Nouvelle version de Brave New World prête (v' + String(info.version).split('.')[0] + ')',
       detail: 'Redémarrez pour en profiter. Sinon, elle s\'installera à la fermeture du jeu. Vos sauvegardes sont conservées.',
     }).then((r) => { if (r.response === 0) autoUpdater.quitAndInstall(false, true); });
   });

@@ -1,4 +1,4 @@
-# Fabrique l'installeur Windows de Roma Delenda Est et le publie dans les Releases du dépôt.
+# Fabrique l'installeur Windows de Brave New World et le publie dans les Releases du dépôt.
 # Se lance tout seul quand le site change de version (VERSION.txt sur main),
 # ou à la main depuis l'onglet Actions (« Run workflow »).
 # L'appli installée vérifie ces Releases au démarrage et se met à jour seule.
@@ -51,7 +51,7 @@ jobs:
           done
           ls
 
-      - name: Copier le jeu dans l'application
+      - name: Copier le jeu (pages + carte du monde) dans l'application
         shell: bash
         env:
           PYTHONUTF8: "1"
@@ -79,7 +79,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" $fichiers --clobber
           else
-            gh release create "$tag" $fichiers --target "$GITHUB_SHA" --title "Roma Delenda Est v${{ steps.v.outputs.num }}" \
-              --notes "Installeur Windows de Roma Delenda Est v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
+            gh release create "$tag" $fichiers --target "$GITHUB_SHA" --title "Brave New World v${{ steps.v.outputs.num }}" \
+              --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
           fi
           gh release edit "$tag" --latest

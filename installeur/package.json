@@ -1,8 +1,8 @@
 {
-  "name": "bellum",
-  "productName": "Roma Delenda Est",
+  "name": "brave-new-world",
+  "productName": "Brave New World",
   "version": "132.0.0",
-  "description": "Roma Delenda Est : campagne de la deuxième guerre punique",
+  "description": "Brave New World : la colonisation des Amériques, batailles Pike & Shot",
   "author": "Baptiste",
   "main": "main.js",
   "private": true,
@@ -11,8 +11,8 @@
     "electron-builder": "26.17.0"
   },
   "build": {
-    "appId": "fr.baptiste.bellum",
-    "productName": "Roma Delenda Est",
+    "appId": "fr.baptiste.bravenewworld",
+    "productName": "Brave New World",
     "files": [
       "main.js",
       "icone.png",
@@ -39,8 +39,8 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Roma Delenda Est",
-      "artifactName": "Roma-Delenda-Est-installation-${version}.exe",
+      "shortcutName": "Brave New World",
+      "artifactName": "Brave-New-World-installation-${version}.exe",
       "language": "1036",
       "deleteAppDataOnUninstall": false
     },
@@ -48,7 +48,7 @@
       {
         "provider": "github",
         "owner": "Raptor455",
-        "repo": "roma-delanda-est",
+        "repo": "BRAVE-NEW-WORLD",
         "releaseType": "release"
       }
     ]
@@ -56,5 +56,5 @@
   "dependencies": {
     "electron-updater": "6.8.10"
   },
-  "repository": "https://github.com/Raptor455/roma-delanda-est"
+  "repository": "https://github.com/Raptor455/BRAVE-NEW-WORLD"
 }
