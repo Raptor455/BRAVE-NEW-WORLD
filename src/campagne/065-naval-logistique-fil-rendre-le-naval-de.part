@@ -9,7 +9,7 @@ board=function(a,f){const n=a.at!=null?N[a.at]:null,fx=f.x,fy=f.y,ax=n?n.x:a.x,a
   const r=_boardL.apply(this,arguments);
   const t0=Math.max(S.day,lgBusy(f)?f.busy.t1-.1:S.day),dur=LGX.emb+units.length*LGX.per;
   f.busy={k:'emb',t0,t1:t0+dur,ax,ay,fx,fy,units,side:a.side};
-  if(a.side==='car')log(`${a.name} descend au port et embarque sur ${f.name} : la flotte pourra lever l'ancre dans ${Math.max(1,Math.round(dur*24))} heures.`);
+  if(a.side===ME())log(`${a.name} descend au port et embarque sur ${f.name} : la flotte pourra lever l'ancre dans ${Math.max(1,Math.round(dur*24))} heures.`);
   return r};
 const _unloadL=unload;
 unload=function(f){const ids=f.cargo.slice(),fx=f.x,fy=f.y;const r=_unloadL.apply(this,arguments);if(!r)return r;
@@ -17,7 +17,7 @@ unload=function(f){const ids=f.cargo.slice(),fx=f.x,fy=f.y;const r=_unloadL.appl
   if(!n)return r;const t0=S.day,dur=LGX.deb+n*LGX.per,a0=S.armies.find(x=>x.id===ids[0]);
   for(const id of ids){const a=S.armies.find(x=>x.id===id);if(a)a.land={t0,t1:t0+dur,fx,fy}}
   f.busy={k:'deb',t0,t1:t0+dur,ax:a0?a0.x:fx,ay:a0?a0.y:fy,fx,fy,units:all,side:f.side,port:a0&&a0.at!=null};
-  if(f.side==='car'&&a0)log(`${a0.at!=null?'Débarquement au port de '+N[a0.at].n:'Débarquement sur la plage'} : les chaloupes font la navette ; l'armée sera à terre dans ${Math.max(1,Math.round(dur*24))} heures.`);
+  if(f.side===ME()&&a0)log(`${a0.at!=null?'Débarquement au port de '+N[a0.at].n:'Débarquement sur la plage'} : les chaloupes font la navette ; l'armée sera à terre dans ${Math.max(1,Math.round(dur*24))} heures.`);
   return r};
 // pendant l'embarquement ou le débarquement, ni la flotte ni l'armée ne bougent ; les ordres attendent
 const _tickL=tick;
@@ -42,7 +42,7 @@ function lgBoat(x,y,ang,q,load,c){ctx.save();ctx.translate(x,y);ctx.rotate(ang);
   const t=performance.now()/180;ctx.strokeStyle='rgba(40,28,16,.9)';ctx.beginPath();for(const s of [-1,1])for(const o of [-.4,0,.4]){const w=Math.sin(t+o*3)*q*.25;ctx.moveTo(o*q,s*q*.34);ctx.lineTo(o*q+w,s*q*.85)}ctx.stroke();
   if(load){ctx.fillStyle=`rgb(${c})`;for(const o of [-.45,-.15,.15,.45]){ctx.fillRect(o*q-1.1,-1.1,2.2,2.2)}}ctx.restore()}
 function lgDraw(s,w,h){if(!S)return;const z=UNIT_KM*s,q=Math.max(3,Math.min(14,z)),now=performance.now()/1000;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-  for(const f of S.fleets||[]){const b=f.busy;if(!b||b.t1<=S.day)continue;if(f.side!=='car'&&visAt(f.x,f.y)<2)continue;
+  for(const f of S.fleets||[]){const b=f.busy;if(!b||b.t1<=S.day)continue;if(f.side!==ME()&&visAt(f.x,f.y)<2)continue;
     const u=Math.max(0,Math.min(1,(S.day-b.t0)/(b.t1-b.t0))),X1=view.ox+b.fx*s,Y1=view.oy+b.fy*s,X0=view.ox+b.ax*s,Y0=view.oy+b.ay*s;
     if(Math.max(X0,X1)<-60||Math.min(X0,X1)>w+60||Math.max(Y0,Y1)<-60||Math.min(Y0,Y1)>h+60)continue;
     const c=FAC[b.side].c,dark='rgba(26,18,10,.95)',n=b.units.length,ang=Math.atan2(Y1-Y0,X1-X0),L=Math.hypot(X1-X0,Y1-Y0);
@@ -63,21 +63,21 @@ function lgDraw(s,w,h){if(!S)return;const z=UNIT_KM*s,q=Math.max(3,Math.min(14,z
     const sx=b.k==='emb'?QX:X1,sy=b.k==='emb'?QY:Y1,ex=b.k==='emb'?X1:X0+(X1-X0)*.08,ey=b.k==='emb'?Y1:Y0+(Y1-Y0)*.08,a2=Math.atan2(ey-sy,ex-sx);
     for(let i=0;i<boats;i++){let ph=(now*.25+i/boats)%1;const go=ph<.5,t=go?ph*2:2-ph*2,lat=((i%3)-1)*q*.9;
       const x=sx+(ex-sx)*t-Math.sin(a2)*lat,y=sy+(ey-sy)*t+Math.cos(a2)*lat;if(u>.97&&!go)continue;lgBoat(x,y,go?a2:a2+Math.PI,Math.max(3.5,q*.7),go,c)}
-    if(f.side==='car'||s>.8){ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,16,12,.8)';
+    if(f.side===ME()||s>.8){ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,16,12,.8)';
       const t=(b.k==='emb'?'Embarquement':'Débarquement')+` · ${Math.round(u*100)} %`;ctx.strokeText(t,QX,QY-q*2.2);ctx.fillStyle='#f3e8cc';ctx.fillText(t,QX,QY-q*2.2)}}
   ctx.restore()}
 const _drawDynamicL=drawDynamic;
 drawDynamic=function(w,h,s){const r=_drawDynamicL.apply(this,arguments);try{lgDraw(s,w,h)}catch(e){console.error(e)}return r};
 // panneau de flotte : suivre une autre flotte ; séparer les transports = convoi qui suit
 const _fleetPanelL=fleetPanel;
-fleetPanel=function(f){let h=_fleetPanelL.apply(this,arguments);if(f.side!=='car')return h;
+fleetPanel=function(f){let h=_fleetPanelL.apply(this,arguments);if(f.side!==ME())return h;
   const b=f.busy&&f.busy.t1>S.day?f.busy:null,lead=f.follow!=null&&S.fleets.find(x=>x.id===f.follow);
-  const near=S.fleets.filter(o=>o!==f&&o.side==='car'&&o.follow!==f.id&&Math.hypot(o.x-f.x,o.y-f.y)<40);
+  const near=S.fleets.filter(o=>o!==f&&o.side===f.side&&o.follow!==f.id&&Math.hypot(o.x-f.x,o.y-f.y)<40);
   h+=`<h3>Convoi</h3>${b?`<p><b>${b.k==='emb'?'Embarquement':'Débarquement'} en cours</b> : ${Math.max(1,Math.round((b.t1-S.day)*24))} heures.</p>`:''}
     ${lead?`<p>Suit <b>${esc(lead.name)}</b> à une encablure. <button id="lgUn" type="button">Ne plus suivre</button></p>`:near.length?`<div class="row">${near.slice(0,3).map(o=>`<button data-lgf="${o.id}" type="button" title="Garde le sillage de cette flotte : même route, même port">Suivre ${esc(o.name)}</button>`).join('')}</div>`:'<p class="sub">Aucune flotte amie à moins de 40 km à suivre.</p>'}`;
   return h};
 const _bindFleetL=bindFleet;
-bindFleet=function(f){_bindFleetL.apply(this,arguments);if(f.side!=='car')return;
+bindFleet=function(f){_bindFleetL.apply(this,arguments);if(f.side!==ME())return;
   const sp=$('fSplit');if(sp&&sp.onclick){const o=sp.onclick;sp.onclick=()=>{o();const g=sel&&sel.f;if(g&&g!==f){g.follow=f.id;log(`${g.name} suivra ${f.name}.`);renderAll()}}}
   if($('lgUn'))$('lgUn').onclick=()=>{f.follow=null;renderAll()};
   document.querySelectorAll('[data-lgf]').forEach(b=>b.onclick=()=>{f.follow=+b.dataset.lgf;LGT.delete(f.id);renderAll()})};

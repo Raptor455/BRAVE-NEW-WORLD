@@ -3,7 +3,10 @@
    Étape 1 : situation de départ de Carthage en 218 (lieux et tributaires dans MÉCA-LIEUX), régions historiques,
    peuples tributaires (tribut, fidélité, contingents, otages de Sagonte). */
 const TRIB_ADJ={carp:'carpétan',olc:'olcade',vac:'vaccéen'};
-const isTrib=f=>S.fac[f]&&S.fac[f].st==='tribut_car';
+const isTrib=(f,s)=>!!S.fac[f]&&S.fac[f].st==='tribut_'+(s||ME()); // tributaire du joueur de cet écran (ou de s)
+const tribLord=f=>{const st=S.fac[f]&&S.fac[f].st;return st&&/^tribut_/.test(st)?st.slice(7):null};
+// contenu historique (Carthage contre Rome, 218) : seulement si les deux camps sont en jeu
+const RDE=()=>!!(FAC.car&&FAC.rom&&!FAC.car.a&&!FAC.rom.a)&&sidesList().includes('car')&&sidesList().includes('rom');
 // ---- régions ----
 let REGN=null;
 const o0s=n=>S&&S.mirror?(n.o0==='car'?'rom':n.o0==='rom'?'car':n.o0):n.o0; // propriétaire d'origine, vu du camp interne (miroir « Jouer Rome »)
@@ -60,38 +63,38 @@ afterLoad=function(){
 function tribTowns(f){return N.filter(n=>!n.col&&ownerN(n.i)===f)}
 function tribute(f){return Math.round(tribTowns(f).reduce((s,n)=>s+townIncome(n),0)*.5)}
 const _incomeM=income;
-income=function(side){const r=_incomeM.apply(this,arguments);if(side==='car'){let t=0;for(const f in S.fac)if(isTrib(f))t+=tribute(f);r.inc+=t;r.trib=t}return r};
+income=function(side){const r=_incomeM.apply(this,arguments);let t=0;for(const f in S.fac)if(tribLord(f)===side)t+=tribute(f);if(t||side===ME()){r.inc+=t;r.trib=t}return r};
 function near(f,side,km){const T=tribTowns(f);return S.armies.some(a=>a.side===side&&!a.g&&!a.dead&&T.some(n=>Math.hypot(a.x-n.x,a.y-n.y)<km))}
 function fidTxt(v){return v>=75?'loyaux':v>=50?'soumis':v>=30?'agités':'au bord de la révolte'}
 function tribMonthly(){
-  for(const f in S.fac){if(!isTrib(f))continue;const F=S.fac[f];let d=-2;
-    if(near(f,'car',200))d+=3;if(near(f,'rom',200))d-=5;
-    if(S.otages&&ownerN(NI.saguntum)==='car')d+=2;if(S.gold.car<=0)d-=8;
+  for(const f in S.fac){const lord=tribLord(f);if(!lord)continue;const F=S.fac[f];let d=-2;
+    if(near(f,lord,200))d+=3;if(foesOf(lord).some(o=>near(f,o,200)))d-=5;
+    if(lord==='car'&&S.otages&&ownerN(NI.saguntum)==='car')d+=2;if((S.gold[lord]||0)<=0)d-=8;
     F.fid=Math.max(0,Math.min(100,(F.fid==null?55:F.fid)+d));
-    if(F.fid<30&&!F.warn){F.warn=1;log(`Les ${FAC[f].n} s'agitent : leur fidélité faiblit (${Math.round(F.fid)}).`)}
+    if(F.fid<30&&!F.warn){F.warn=1;if(lord===ME())log(`Les ${FAC[f].n} s'agitent : leur fidélité faiblit (${Math.round(F.fid)}).`)}
     if(F.fid>=40)F.warn=0;
-    if(F.fid<12){F.st='neutre';F.car=Math.min(F.car,-15);F.rom=Math.max(F.rom,10);F.fid=0;log(`Révolte ! Les ${FAC[f].n} refusent le tribut et chassent vos percepteurs.`);S.paused=true;territoryDirty=true}
+    if(F.fid<12){F.st='neutre';F[lord]=Math.min(F[lord]||0,-15);for(const o of foesOf(lord))F[o]=Math.max(F[o]||0,10);F.fid=0;if(lord===ME()){log(`Révolte ! Les ${FAC[f].n} refusent le tribut et chassent vos percepteurs.`);S.paused=true}territoryDirty=true}
   }
 }
 const _dailyM=daily;
 daily=function(d){const r=_dailyM.apply(this,arguments);if(d%30===0){try{tribMonthly()}catch(e){console.error(e)}}return r};
 // Rome travaille les tributaires de Carthage
 const _aiDipM=aiDiplomacy;
-aiDiplomacy=function(){_aiDipM.apply(this,arguments);for(const f in S.fac)if(isTrib(f)&&contact('rom',f)){S.fac[f].fid-=2;S.fac[f].rom=Math.min(100,S.fac[f].rom+3)}};
+aiDiplomacy=function(){_aiDipM.apply(this,arguments);if(sidesList().includes('rom'))for(const f in S.fac)if(tribLord(f)&&atWar('rom',tribLord(f))&&contact('rom',f)){S.fac[f].fid-=2;S.fac[f].rom=Math.min(100,S.fac[f].rom+3)}};
 // Sagonte perdue : les otages s'échappent (ou sont rendus par Rome)
 const _captureM=capture;
 capture=function(i,side){const prev=ownerN(i);const r=_captureM.apply(this,arguments);
-  if(N[i].id==='saguntum'&&prev==='car'&&side!=='car'&&S.otages){S.otages=false;for(const f in S.fac)if(isTrib(f)){S.fac[f].fid-=25}
+  if(N[i].id==='saguntum'&&prev==='car'&&side!=='car'&&S.otages){S.otages=false;for(const f in S.fac)if(isTrib(f,'car')){S.fac[f].fid-=25}
     for(const f in S.fac)if(FAC[f].cul==='ibe'&&S.fac[f].st==='neutre')S.fac[f].car-=10;
     log("Sagonte est perdue : les otages ibères sont rendus à leurs peuples. Les tributaires d'Hispanie relèvent la tête.");S.paused=true}
   return r};
 function tribAction(f,k){const F=S.fac[f];if(!isTrib(f)||F.cd>0)return;
-  if(k==='gift'){if(S.gold.car<60)return;S.gold.car-=60;F.fid=Math.min(100,F.fid+15);F.cd=1;log(`Présents aux chefs ${FAC[f].n.toLowerCase()} : fidélité +15.`)}
+  if(k==='gift'){if(S.gold[ME()]<60)return;S.gold[ME()]-=60;F.fid=Math.min(100,F.fid+15);F.cd=1;log(`Présents aux chefs ${FAC[f].n.toLowerCase()} : fidélité +15.`)}
   if(k==='levy'){const T=tribTowns(f).sort((a,b)=>b.size-a.size)[0];if(!T)return;const n=T;
     const units=Array.from({length:2},()=>({t:'iber',men:UT.iber.men}));
-    S.armies.push({id:S.uid++,side:'car',name:'Contingent '+(TRIB_ADJ[f]||FAC[f].n),x:n.x,y:n.y,at:n.i,legs:[],units,scout:0,cool:0,mor:60,food:12});
+    S.armies.push({id:S.uid++,side:ME(),name:'Contingent '+(TRIB_ADJ[f]||FAC[f].n),x:n.x,y:n.y,at:n.i,legs:[],units,scout:0,cool:0,mor:60,food:12});
     F.fid=Math.max(0,F.fid-12);F.cd=3;log(`Les ${FAC[f].n} fournissent un contingent de 2 régiments à ${n.n} (fidélité −12).`)}
-  if(k==='annex'){if(F.fid<80)return;joinAlliance(f,'car');F.cd=2;log(`Les ${FAC[f].n} entrent pleinement dans l'empire barcide.`)}
+  if(k==='annex'){if(F.fid<80)return;joinAlliance(f,ME());F.cd=2;log(`Les ${FAC[f].n} entrent pleinement dans l'empire barcide.`)}
   renderAll();openDip();
 }
 // ---- fenêtre Diplomatie : alliés italiens de Rome, tributaires, peuples et traités ----
@@ -105,16 +108,16 @@ openDip=function(){
   const soc=Object.keys(SOCII).map(g=>{const G=S.soc[g],T=socTowns(g),own=T.filter(id=>ownerN(NI[id])===PUN).length,near=MI?socTowns(g).some(id=>{const n=N[NI[id]];return S.armies.find(a=>a.side==='rom'&&!a.g&&!a.dead&&!a.ship&&a.units.length>=4&&Math.hypot(a.x-n.x,a.y-n.y)<200)}):socNearCar(g,200);
     const st=MI?(own===T.length?'<b style="color:var(--bad)">passés à Carthage</b>':own?`<b style="color:var(--bad)">${own} ville${own>1?'s':''} perdue${own>1?'s':''}</b>`:G.fid<25?'<b style="color:var(--bad)">prêts à faire défection</b>':G.fid<45?'<span class="sub">hésitants</span>':'<span class="sub">fidèles</span>'):own===T.length?'<b style="color:var(--good)">passés à Carthage</b>':own?`<b style="color:var(--good)">${own} ville${own>1?'s':''} ralliée${own>1?'s':''}</b>`:G.fid<25?'<b style="color:var(--gold)">prêts à faire défection</b>':G.fid<45?'<span class="sub">hésitants</span>':'<span class="sub">fidèles à Rome</span>';
     const pend=(S.env||[]).find(x=>x.f===g&&x.kind==='s');
-    const act=own===T.length?'':MI?`<br>${B(`data-s="env" data-g="${g}"`,'Rassurer 40',G.cd>0||S.gold.car<40,'Fidélité +6')} ${B(`data-s="prom" data-g="${g}"`,'Promesses 100',G.cd>0||S.gold.car<100,'Part du butin et des terres : fidélité +14')}`:pend?`<br><span class="sub">Ambassade en route (${ENV_LAB[pend.key]})</span>`:`<br>${B(`data-s="env" data-g="${g}"`,'Émissaires 40',G.cd>0||S.gold.car<40,'Fidélité envers Rome −3, −7 si une de vos armées est à moins de 200 km')} ${B(`data-s="prom" data-g="${g}"`,'Promesses 100',G.cd>0||S.gold.car<100,'Liberté et autonomie : −6, −14 avec une armée proche')}`;
+    const act=own===T.length?'':MI?`<br>${B(`data-s="env" data-g="${g}"`,'Rassurer 40',G.cd>0||S.gold[ME()]<40,'Fidélité +6')} ${B(`data-s="prom" data-g="${g}"`,'Promesses 100',G.cd>0||S.gold[ME()]<100,'Part du butin et des terres : fidélité +14')}`:pend?`<br><span class="sub">Ambassade en route (${ENV_LAB[pend.key]})</span>`:`<br>${B(`data-s="env" data-g="${g}"`,'Émissaires 40',G.cd>0||S.gold[ME()]<40,'Fidélité envers Rome −3, −7 si une de vos armées est à moins de 200 km')} ${B(`data-s="prom" data-g="${g}"`,'Promesses 100',G.cd>0||S.gold[ME()]<100,'Liberté et autonomie : −6, −14 avec une armée proche')}`;
     return `<tr><td><b>${SOCII[g].n}</b><br><span class="sub">${T.map(id=>N[NI[id]].n).join(', ')}</span></td><td style="min-width:190px"><div class="att"><span>Fidélité à Rome</span><span class="g">${bar01(G.fid,MI?'var(--punic)':'var(--roma)')}</span><span>${Math.round(G.fid)}</span></div>${near?'<span class="sub">une armée punique est proche</span>':''}</td><td>${st}${act}</td></tr>`}).join('');
-  const rows=Object.keys(S.fac).map(f=>{const F=S.fac[f],c=contact('car',f);let st,act='';
+  const rows=Object.keys(S.fac).map(f=>{const F=S.fac[f],c=contact(ME(),f);let st,act='';
     if(isTrib(f)){st=`<b style="color:var(--gold)">tributaire</b><br><span class="sub">tribut ${tribute(f)}/mois · ${fidTxt(F.fid)}</span>`;
-      act=`<br>${B(`data-t="gift" data-f="${f}"`,'Présents 60',F.cd>0||S.gold.car<60,'Fidélité +15')} ${B(`data-t="levy" data-f="${f}"`,'Contingent',F.cd>0,'2 régiments ibères, fidélité −12')} ${B(`data-t="annex" data-f="${f}"`,'Intégrer',F.cd>0||F.fid<80,'Possible quand leur fidélité atteint 80')} ${F.ot?'<span class="sub">otages échangés</span>':B(`data-k="host" data-f="${f}"`,'Otages',F.cd>0,'Fidélité +10')}`}
+      act=`<br>${B(`data-t="gift" data-f="${f}"`,'Présents 60',F.cd>0||S.gold[ME()]<60,'Fidélité +15')} ${B(`data-t="levy" data-f="${f}"`,'Contingent',F.cd>0,'2 régiments ibères, fidélité −12')} ${B(`data-t="annex" data-f="${f}"`,'Intégrer',F.cd>0||F.fid<80,'Possible quand leur fidélité atteint 80')} ${F.ot?'<span class="sub">otages échangés</span>':B(`data-k="host" data-f="${f}"`,'Otages',F.cd>0,'Fidélité +10')}`}
     else if(isPact(f)){st='<b style="color:var(--good)">traité d’amitié</b>'+(F.ot?'<br><span class="sub">otages échangés</span>':'');
-      act=`<br>${B(`data-k="levy" data-f="${f}"`,'Demander des troupes 40',F.cd>0||S.gold.car<40,'2 ou 3 régiments de leur peuple, attitude −6')} ${F.ot?'':B(`data-k="host" data-f="${f}"`,'Otages',F.cd>0,'Attitude +8, puis +2 par mois')} ${B(`data-d="ally" data-f="${f}"`,'Alliance',F.cd>0||!canAlly(F),'Ils rejoignent Carthage avec leurs villes')}`}
-    else{st=F.st==='neutre'?(c?(F.pass?'<span class="sub">passage accordé</span>':''):'<span class="sub">hors de portée</span>'):F.st==='allie_car'?'<b style="color:var(--good)">allié</b>':F.st==='allie_rom'?'<b style="color:var(--bad)">allié de Rome</b>':F.st==='soumis'?'<span class="sub">soumis</span>':'<b style="color:var(--bad)">en guerre</b>';
-      if(F.st==='neutre'&&c){act=`<br>${B(`data-d="env" data-f="${f}"`,'Émissaires 25',F.cd>0||S.gold.car<25)} ${B(`data-d="gift" data-f="${f}"`,'Présents 120',F.cd>0||S.gold.car<120)} ${F.pass?'':B(`data-k="pass" data-f="${f}"`,'Passage 40',F.cd>0||S.gold.car<40||F.car<20,'Attitude 20 : vos armées traversent leurs terres sans les fâcher')} ${B(`data-k="pact" data-f="${f}"`,'Traité 80',F.cd>0||S.gold.car<80||F.car<40||F.car<F.rom+10,'Attitude 40 et 10 de plus que Rome : ils gardent leurs villes et vous prêtent des troupes')} ${B(`data-d="ally" data-f="${f}"`,'Alliance',F.cd>0||!canAlly(F),'Attitude 50 et 15 de plus que Rome : ils rejoignent Carthage avec leurs villes')}`;
-        if(['num','mae'].includes(f)&&!S.mar)act+=` ${B(`data-k="marr" data-f="${f}"`,'Mariage royal 150',F.cd>0||S.gold.car<150,'Une fille de grande famille carthaginoise épouse leur roi : attitude +30 (une seule fois)')}`}}
+      act=`<br>${B(`data-k="levy" data-f="${f}"`,'Demander des troupes 40',F.cd>0||S.gold[ME()]<40,'2 ou 3 régiments de leur peuple, attitude −6')} ${F.ot?'':B(`data-k="host" data-f="${f}"`,'Otages',F.cd>0,'Attitude +8, puis +2 par mois')} ${B(`data-d="ally" data-f="${f}"`,'Alliance',F.cd>0||!canAlly(F),'Ils rejoignent Carthage avec leurs villes')}`}
+    else{st=F.st==='neutre'?(c?(F.pass?'<span class="sub">passage accordé</span>':''):'<span class="sub">hors de portée</span>'):F.st==='allie_'+ME()?'<b style="color:var(--good)">allié</b>':F.st==='allie_rom'?'<b style="color:var(--bad)">allié de Rome</b>':F.st==='soumis'?'<span class="sub">soumis</span>':'<b style="color:var(--bad)">en guerre</b>';
+      if(F.st==='neutre'&&c){act=`<br>${B(`data-d="env" data-f="${f}"`,'Émissaires 25',F.cd>0||S.gold[ME()]<25)} ${B(`data-d="gift" data-f="${f}"`,'Présents 120',F.cd>0||S.gold[ME()]<120)} ${F.pass?'':B(`data-k="pass" data-f="${f}"`,'Passage 40',F.cd>0||S.gold[ME()]<40||(F[ME()]||0)<20,'Attitude 20 : vos armées traversent leurs terres sans les fâcher')} ${B(`data-k="pact" data-f="${f}"`,'Traité 80',F.cd>0||S.gold[ME()]<80||(F[ME()]||0)<40||(F[ME()]||0)<rivalAtt(F)+10,'Attitude 40 et 10 de plus que Rome : ils gardent leurs villes et vous prêtent des troupes')} ${B(`data-d="ally" data-f="${f}"`,'Alliance',F.cd>0||!canAlly(F),'Attitude 50 et 15 de plus que Rome : ils rejoignent Carthage avec leurs villes')}`;
+        if(['num','mae'].includes(f)&&!S.mar)act+=` ${B(`data-k="marr" data-f="${f}"`,'Mariage royal 150',F.cd>0||S.gold[ME()]<150,'Une fille de grande famille carthaginoise épouse leur roi : attitude +30 (une seule fois)')}`}}
     {const e=(S.env||[]).find(x=>x.f===f&&x.kind!=='s');if(e){act=`<br><span class="sub">Ambassade en route (${ENV_LAB[e.key]}) : ≈ ${Math.max(1,Math.round(Math.hypot(e.tx-e.x,e.ty-e.y)/ENV_KMD))} j</span>`}}
     const why=typeof whyTxt==='function'?whyTxt(f):'';
     const fidRow=isTrib(f)?`<div class="att"><span>Fidélité</span><span class="g">${bar01(F.fid,'var(--gold)')}</span><span>${Math.round(F.fid)}</span></div>`:'';
@@ -203,30 +206,32 @@ const _vPillageM=vPillage;
 vPillage=function(v,a){const r=_vPillageM.apply(this,arguments);try{if(a&&a.side==='car'){socInit();const n=N[v.t];for(const g in SOCII)if(SOCII[g].t[n.id]!=null)socAdj(g,4)}}catch(e){}return r};
 function socAction(g,k){socInit();const G=S.soc[g];if(G.cd>0)return;
   const near=socNearCar(g,200);
-  if(k==='env'){if(S.gold.car<40)return;S.gold.car-=40;const d=near?7:3;socAdj(g,-d);G.cd=1;log(`Émissaires chez les ${SOCII[g].n} : fidélité envers Rome −${d}.`)}
-  if(k==='prom'){if(S.gold.car<100)return;S.gold.car-=100;const d=near?14:6;socAdj(g,-d);G.cd=3;log(`Promesse de liberté et d'autonomie aux ${SOCII[g].n} : fidélité envers Rome −${d}.`)}
+  if(k==='env'){if(S.gold[ME()]<40)return;S.gold[ME()]-=40;const d=near?7:3;socAdj(g,-d);G.cd=1;log(`Émissaires chez les ${SOCII[g].n} : fidélité envers Rome −${d}.`)}
+  if(k==='prom'){if(S.gold[ME()]<100)return;S.gold[ME()]-=100;const d=near?14:6;socAdj(g,-d);G.cd=3;log(`Promesse de liberté et d'autonomie aux ${SOCII[g].n} : fidélité envers Rome −${d}.`)}
   socCheck();renderAll();openDip();
 }
 // Traités avec les peuples neutres : droit de passage, pacte d'amitié (ils gardent leurs villes), otages, mariage royal numide
-const isPact=f=>S.fac[f]&&S.fac[f].st==='pacte_car';
+const isPact=(f,s)=>!!S.fac[f]&&S.fac[f].st==='pacte_'+(s||ME());
+// meilleure attitude d'un rival du joueur (Rome par défaut) envers ce peuple
+const rivalAtt=F=>Math.max(-Infinity,...foesOf(ME()).map(o=>F[o]||0));
 function poolOf(f){const c=FAC[f].cul;return (POOL_CAR[c]||['iber'])[0]}
 function treaty(f,k){const F=S.fac[f];if(F.cd>0)return;
-  if(k==='pass'){if(S.gold.car<40||F.car<20||F.pass)return;S.gold.car-=40;F.pass=1;F.cd=1;log(`Droit de passage accordé par les ${FAC[f].n}.`)}
-  if(k==='pact'){if(S.gold.car<80||F.car<40||F.car<F.rom+10)return;S.gold.car-=80;F.st='pacte_car';F.pass=1;F.cd=1;log(`Traité d'amitié avec les ${FAC[f].n} : ils gardent leurs villes, ouvrent leurs routes et vous fourniront des troupes.`);territoryDirty=true}
-  if(k==='levy'){if(!isPact(f)||S.gold.car<40)return;const T=N.filter(n=>!n.col&&ownerN(n.i)===f).sort((a,b)=>b.size-a.size)[0];if(!T)return;S.gold.car-=40;
+  if(k==='pass'){if(S.gold[ME()]<40||(F[ME()]||0)<20||F.pass)return;S.gold[ME()]-=40;F.pass=1;F.cd=1;log(`Droit de passage accordé par les ${FAC[f].n}.`)}
+  if(k==='pact'){if(S.gold[ME()]<80||(F[ME()]||0)<40||(F[ME()]||0)<rivalAtt(F)+10)return;S.gold[ME()]-=80;F.st='pacte_'+ME();F.pass=1;F.cd=1;log(`Traité d'amitié avec les ${FAC[f].n} : ils gardent leurs villes, ouvrent leurs routes et vous fourniront des troupes.`);territoryDirty=true}
+  if(k==='levy'){if(!isPact(f)||S.gold[ME()]<40)return;const T=N.filter(n=>!n.col&&ownerN(n.i)===f).sort((a,b)=>b.size-a.size)[0];if(!T)return;S.gold[ME()]-=40;
     const t=poolOf(f),units=Array.from({length:t==='ncav'||t==='sling'?3:2},()=>({t,men:UT[t].men}));
-    S.armies.push({id:S.uid++,side:'car',name:'Alliés '+FAC[f].n.toLowerCase(),x:T.x,y:T.y,at:T.i,legs:[],units,scout:0,cool:0,mor:65,food:12});F.car-=6;F.cd=4;log(`Les ${FAC[f].n} envoient ${units.length} régiments à ${T.n}.`)}
-  if(k==='host'){if(F.ot||!(isPact(f)||isTrib(f)))return;F.ot=1;F.cd=1;if(isTrib(f))F.fid=Math.min(100,F.fid+10);else F.car=Math.min(100,F.car+8);log(`Échange d'otages avec les ${FAC[f].n} : le traité est plus solide.`)}
-  if(k==='marr'){if(S.mar||S.gold.car<150||!['num','mae'].includes(f))return;S.gold.car-=150;S.mar=f;F.car=Math.min(100,F.car+30);F.rom-=10;F.cd=1;log(`Une fille de grande famille carthaginoise épouse le roi des ${FAC[f].n} : attitude +30.`)}
+    S.armies.push({id:S.uid++,side:ME(),name:'Alliés '+FAC[f].n.toLowerCase(),x:T.x,y:T.y,at:T.i,legs:[],units,scout:0,cool:0,mor:65,food:12});F[ME()]=(F[ME()]||0)-6;F.cd=4;log(`Les ${FAC[f].n} envoient ${units.length} régiments à ${T.n}.`)}
+  if(k==='host'){if(F.ot||!(isPact(f)||isTrib(f)))return;F.ot=1;F.cd=1;if(isTrib(f))F.fid=Math.min(100,F.fid+10);else F[ME()]=Math.min(100,(F[ME()]||0)+8);log(`Échange d'otages avec les ${FAC[f].n} : le traité est plus solide.`)}
+  if(k==='marr'){if(S.mar||S.gold[ME()]<150||!['num','mae'].includes(f))return;S.gold[ME()]-=150;S.mar=f;F[ME()]=Math.min(100,(F[ME()]||0)+30);if(F.rom!=null)F.rom-=10;F.cd=1;log(`Une fille de grande famille carthaginoise épouse le roi des ${FAC[f].n} : attitude +30.`)}
   renderAll();openDip();
 }
 // le pacte tient tant que l'attitude reste positive ; les otages le renforcent
-function pactMonthly(){for(const f in S.fac){const F=S.fac[f];if(F.st==='pacte_car'){if(F.ot)F.car=Math.min(100,F.car+2);if(F.car<0){F.st='neutre';F.pass=0;log(`Les ${FAC[f].n} rompent leur traité avec Carthage.`);territoryDirty=true}}}}
+function pactMonthly(){for(const f in S.fac){const F=S.fac[f],m=/^pacte_(.+)$/.exec(F.st||'');if(m){const s=m[1];if(F.ot)F[s]=Math.min(100,(F[s]||0)+2);if((F[s]||0)<0){F.st='neutre';F.pass=0;if(s===ME())log(`Les ${FAC[f].n} rompent leur traité avec ${sideName(s)}.`);territoryDirty=true}}}}
 const _dailyM2=daily;
-daily=function(d){const keep={};for(const f in S.fac)if(S.fac[f].pass)keep[f]=S.fac[f].car;
+daily=function(d){const keep={},me=ME();for(const f in S.fac)if(S.fac[f].pass)keep[f]=S.fac[f][me]||0;
   const r=_dailyM2.apply(this,arguments);
-  for(const f in keep)if(S.fac[f].car<keep[f])S.fac[f].car=Math.max(S.fac[f].car,keep[f]-.01); // passage autorisé : traverser ne fâche plus
-  if(d%30===0){try{socMonthly();pactMonthly()}catch(e){console.error(e)}}return r};
+  for(const f in keep)if(S.fac[f]&&(S.fac[f][me]||0)<keep[f])S.fac[f][me]=Math.max(S.fac[f][me]||0,keep[f]-.01); // passage autorisé : traverser ne fâche plus
+  if(d%30===0){try{if(RDE())socMonthly();pactMonthly()}catch(e){console.error(e)}}return r};
 
 /* ---- Étape 3 : ambassades sur la carte, raisons de l'attitude, grands acteurs ---- */
 // Ambassades : la démarche part de votre ville ou armée la plus proche et ne compte qu'à l'arrivée ; une armée romaine peut l'intercepter.
@@ -235,27 +240,27 @@ const ENV_LAB={env:'émissaires',gift:'présents',ally:"proposition d'alliance",
 const ENV_KMD=45;
 let NO_DIP=false;
 function envTarget(kind,f){const T=kind==='s'?socTowns(f).map(id=>N[NI[id]]).filter(n=>ownerN(n.i)==='rom'):N.filter(n=>!n.col&&ownerN(n.i)===f);return T.sort((a,b)=>b.size-a.size)[0]}
-function envOrigin(t){let best=null,bd=1e9;for(const n of N)if(!n.col&&ownerN(n.i)==='car'){const d=Math.hypot(n.x-t.x,n.y-t.y);if(d<bd){bd=d;best=[n.x,n.y,n.n]}}
-  for(const a of S.armies)if(a.side==='car'&&!a.g&&!a.dead&&!a.ship){const d=Math.hypot(a.x-t.x,a.y-t.y);if(d<bd){bd=d;best=[a.x,a.y,a.name]}}return best}
+function envOrigin(t){let best=null,bd=1e9;for(const n of N)if(!n.col&&ownerN(n.i)===ME()){const d=Math.hypot(n.x-t.x,n.y-t.y);if(d<bd){bd=d;best=[n.x,n.y,n.n]}}
+  for(const a of S.armies)if(a.side===ME()&&!a.g&&!a.dead&&!a.ship){const d=Math.hypot(a.x-t.x,a.y-t.y);if(d<bd){bd=d;best=[a.x,a.y,a.name]}}return best}
 const envPending=(kind,f)=>(S.env||[]).find(e=>e.kind===kind&&e.f===f);
 function sendEnvoy(kind,key,f){S.env=S.env||[];if(envPending(kind,f))return;
-  const cost=ENV_COST[kind][key]||0;if(S.gold.car<cost)return;
+  const cost=ENV_COST[kind][key]||0;if(S.gold[ME()]<cost)return;
   const cdObj=kind==='s'?S.soc[f]:S.fac[f];if(cdObj.cd>0)return;
   const t=envTarget(kind,f);if(!t)return;const o=envOrigin(t);if(!o)return;
-  S.gold.car-=cost;cdObj.cd=1;
+  S.gold[ME()]-=cost;cdObj.cd=1;
   const days=Math.max(1,Math.round(Math.hypot(t.x-o[0],t.y-o[1])/ENV_KMD));
   S.env.push({kind,key,f,x:o[0],y:o[1],tx:t.x,ty:t.y,tn:t.n,cost});
   log(`Ambassade (${ENV_LAB[key]}) partie ${o[2].startsWith('Garnison')?'avec la '+o[2].charAt(0).toLowerCase()+o[2].slice(1):deN(o[2])} vers ${t.n} : ≈ ${days} jour${days>1?'s':''}.`);
   renderAll();openDip();
 }
 function envArrive(e){const cdObj=e.kind==='s'?S.soc[e.f]:S.fac[e.f];if(!cdObj)return;
-  S.gold.car+=e.cost;cdObj.cd=0;NO_DIP=true;
+  S.gold[ME()]+=e.cost;cdObj.cd=0;NO_DIP=true;
   try{if(e.kind==='d')dipAction(e.f,e.key);else if(e.kind==='k')treaty(e.f,e.key);else if(e.kind==='s')socAction(e.f,e.key);else if(e.kind==='t')tribAction(e.f,e.key)}finally{NO_DIP=false}
-  if(S.gold.car>=e.cost&&cdObj.cd===0){S.gold.car-=0;log(`L'ambassade arrive à ${e.tn}, mais la démarche n'a plus d'objet : présents rapportés.`)}
+  if(S.gold[ME()]>=e.cost&&cdObj.cd===0){log(`L'ambassade arrive à ${e.tn}, mais la démarche n'a plus d'objet : présents rapportés.`)}
 }
 function envDaily(){if(!S.env||!S.env.length)return;
   S.env=S.env.filter(e=>{const d=Math.hypot(e.tx-e.x,e.ty-e.y);
-    const r=S.armies.find(a=>a.side==='rom'&&!a.dead&&!a.ship&&Math.hypot(a.x-e.x,a.y-e.y)<6);
+    const fo=foesOf(ME()),r=S.armies.find(a=>fo.includes(a.side)&&!a.dead&&!a.ship&&Math.hypot(a.x-e.x,a.y-e.y)<6);
     if(r&&!(r.g&&e.kind==='s')){log(`Votre ambassade vers ${e.tn} est interceptée par ${armyLabel(r)}.`);return false}
     if(d<=ENV_KMD){e.x=e.tx;e.y=e.ty;envArrive(e);return false}
     e.x+=(e.tx-e.x)/d*ENV_KMD;e.y+=(e.ty-e.y)/d*ENV_KMD;return true});
@@ -273,10 +278,10 @@ drawDynamic=function(w,h,s){const r=_drawDynamicE.apply(this,arguments);try{draw
 
 // Raisons de l'attitude envers Carthage : chaque changement est attribué à sa cause (en retirant les causes imbriquées)
 const ATT=[];
-function attSnap(){const o={};for(const f in S.fac)o[f]=S.fac[f].car;return o}
+function attSnap(){const o={},me=ME();for(const f in S.fac)o[f]=S.fac[f][me]||0;return o}
 function attWrap(fn,why){return function(){if(!S||!S.fac)return fn.apply(this,arguments);const b=attSnap(),fr={};ATT.push(fr);let r;
   try{r=fn.apply(this,arguments)}finally{ATT.pop();
-    for(const f in S.fac){const d=S.fac[f].car-(b[f]==null?S.fac[f].car:b[f]);if(!d)continue;const own=d-(fr[f]||0);
+    for(const f in S.fac){const v=S.fac[f][ME()]||0,d=v-(b[f]==null?v:b[f]);if(!d)continue;const own=d-(fr[f]||0);
       if(Math.abs(own)>1e-6){const F=S.fac[f];F.why=F.why||{};F.why[why]=(F.why[why]||0)+own}
       const up=ATT[ATT.length-1];if(up)up[f]=(up[f]||0)+d}}
   return r}}
@@ -319,7 +324,7 @@ function bigActors(d){S.ev=S.ev||{};const E=S.ev,c=cal(d);
 const _incomeE=income;
 income=function(side){const r=_incomeE.apply(this,arguments);if(side==='rom'&&S.macWar)r.up+=25;return r};
 const _dailyE=attWrap(daily,'traversées de vos armées');
-daily=function(d){const r=_dailyE.apply(this,arguments);try{envDaily();if(d%30===0){whyMonthly();bigActors(d)}else if(d%10===0)bigActors(d)}catch(e){console.error(e)}return r};
+daily=function(d){const r=_dailyE.apply(this,arguments);try{envDaily();if(d%30===0){whyMonthly();if(RDE())bigActors(d)}else if(d%10===0&&RDE())bigActors(d)}catch(e){console.error(e)}return r};
 
 /* ---- Points 1 et 2 : VILLES À GÉRER ET ÉCONOMIE ---- */
 const MINES=new Set(['castulo','cnova','oretum','corduba']);
@@ -338,16 +343,16 @@ function ecoInit(){S.bld=S.bld||{};S.ord=S.ord||{};S.bq=S.bq||{};S.conq=S.conq||
   if(!S.eco0){S.eco0=1;const B={carthago:{mar:2,port:2,tem:1,mur:2,gre:1,cas:1},cnova:{mar:1,port:1,mur:1,cas:1,min:1},castulo:{min:1},gades:{mar:1,port:1,tem:1},utica:{mar:1,port:1,mur:1},hadrumetum:{mar:1,port:1},leptis:{mar:1,port:1},saguntum:{mur:1},
     roma:{mar:3,tem:2,mur:2,gre:1,cas:2},capua:{mar:2,mur:1},tarentum:{mar:2,port:2,mur:2},syracusae:{mar:2,port:2,mur:2},neapolis:{mar:1,port:1},ostia:{port:2},brundisium:{port:1,mur:1},placentia:{mur:1},cremona:{mur:1}};
     for(const id in B)if(NI[id]!=null)S.bld[id]=Object.assign({},B[id])}
-  for(const n of N)if(!n.col&&ownerN(n.i)==='car'&&S.ord[n.id]==null)S.ord[n.id]=ordTarget(n)}
+  for(const n of N)if(!n.col&&ownerN(n.i)===ME()&&S.ord[n.id]==null)S.ord[n.id]=ordTarget(n)}
 // ordre public : cible vers laquelle l'ordre tend de 3 points par mois
-function ordParts(n){const id=n.id,P=[['base',50]];
+function ordParts(n){const id=n.id,P=[['base',50]],me=ME(),fo=foesOf(me);
   if(bl(id,'tem'))P.push(['temple',8*bl(id,'tem')]);if(bl(id,'gre'))P.push(['greniers',5]);
   const t=TAX[S.tax||'norm'];if(t.o)P.push(['impôts',t.o]);
-  if(S.armies.some(a=>a.side==='car'&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<8))P.push(['troupes en ville',10]);
+  if(S.armies.some(a=>a.side===me&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<8))P.push(['troupes en ville',10]);
   const cq=S.conq&&S.conq[id];if(cq!=null){const m=Math.max(0,25-Math.floor((S.day-cq)/30)*2);if(m)P.push(['conquête récente',-m])}
   if(n.cul&&!['afr','ibe','bal','num'].includes(n.cul))P.push(['peuple étranger',-10]);
-  if(S.gold.car<=0)P.push(['trésor vide',-10]);
-  if(S.armies.some(a=>a.side==='rom'&&!a.g&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<40))P.push(['Romains tout près',-8]);
+  if((S.gold[me]||0)<=0)P.push(['trésor vide',-10]);
+  if(S.armies.some(a=>fo.includes(a.side)&&!a.g&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<40))P.push([fo.length===1&&fo[0]==='rom'?'Romains tout près':'ennemis tout près',-8]);
   return P}
 const ordTarget=n=>Math.max(0,Math.min(100,ordParts(n).reduce((s,p)=>s+p[1],0)));
 const ordMul=o=>.7+.006*o; // 50 → 1, 100 → 1,3, 20 → 0,82
@@ -356,50 +361,50 @@ townIncome=function(n){let v=_townIncomeM.apply(this,arguments);if(!S||!S.bld)re
   v*=1+.15*bl(id,'mar');
   if(bl(id,'port')&&!(S.block&&S.block[id]))v+=2*bl(id,'port');
   v+=8*bl(id,'min');
-  if(o==='car'){v*=TAX[S.tax||'norm'].m*ordMul(S.ord[id]==null?60:S.ord[id]);
-    if(S.armies.some(a=>a.side==='rom'&&!a.g&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<30))v*=.7}
+  if(o===ME()){v*=TAX[S.tax||'norm'].m*ordMul(S.ord[id]==null?60:S.ord[id]);const fo=foesOf(o);
+    if(S.armies.some(a=>fo.includes(a.side)&&!a.g&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<30))v*=.7}
   return Math.max(0,Math.round(v))};
-function revolt(n){const id=n.id,o0=o0s(n),back=o0&&o0!=='car'&&!(FAC[o0].a&&S.fac[o0]&&S.fac[o0].st==='soumis')?o0:null;
+function revolt(n){const id=n.id,o0=o0s(n),back=o0&&o0!==ME()&&!(FAC[o0].a&&S.fac[o0]&&S.fac[o0].st==='soumis')?o0:null;
   delete S.ord[id];delete S.bq[id];delete S.q[id];
-  for(const a of S.armies)if(a.side==='car'&&a.g&&a.at===n.i){a.dead=true}S.armies=S.armies.filter(a=>!a.dead);
+  for(const a of S.armies)if(a.side===ME()&&a.g&&a.at===n.i){a.dead=true}S.armies=S.armies.filter(a=>!a.dead);
   if(back){S.own[id]=back;const t=back==='rom'?['legion','velites']:['iber','iber'];
     S.armies.push({id:S.uid++,side:back,name:'Garnison '+deN(n.n),x:n.x,y:n.y,at:n.i,legs:[],units:t.map(t=>({t,men:UT[t].men})),scout:0,cool:0,g:true});
-    if(back!=='rom'&&S.fac[back]){S.fac[back].car=Math.min(S.fac[back].car,-20)}}
+    if(S.fac[back]){S.fac[back][ME()]=Math.min(S.fac[back][ME()]||0,-20)}}
   else S.own[id]=null;
   territoryDirty=true;log(`Révolte à ${n.n} ! La ville chasse vos officiers${back?' et revient '+(back==='rom'?'à Rome':'aux '+FAC[back].n):''}.`);S.paused=true}
 function ecoMonthly(){ecoInit();
-  for(const n of N){if(n.col||ownerN(n.i)!=='car')continue;const id=n.id,t=ordTarget(n),o=S.ord[id]==null?t:S.ord[id];
+  for(const n of N){if(n.col||ownerN(n.i)!==ME())continue;const id=n.id,t=ordTarget(n),o=S.ord[id]==null?t:S.ord[id];
     S.ord[id]=o+Math.max(-3,Math.min(3,t-o));
-    if(S.ord[id]<30&&!S.armies.some(a=>a.side==='car'&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<8)){if(Math.random()<(30-S.ord[id])/40&&n.size>=1)log(`Troubles à ${n.n} : l'ordre public s'effondre.`);if(S.ord[id]<12&&Math.random()<.5)revolt(n)}}
-  // Rome entretient aussi ses villes
-  if(S.gold.rom>260&&Math.random()<.4){const T=N.filter(n=>!n.col&&ownerN(n.i)==='rom'&&n.size>=1);const n=T[Math.floor(Math.random()*T.length)];if(n){const k=Math.random()<.5?'mar':'mur',b=S.bld[n.id]=S.bld[n.id]||{};if((b[k]||0)<BLD[k].max){S.gold.rom-=BLD[k].cost[b[k]||0];b[k]=(b[k]||0)+1}}}
+    if(S.ord[id]<30&&!S.armies.some(a=>a.side===ME()&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<8)){if(Math.random()<(30-S.ord[id])/40&&n.size>=1)log(`Troubles à ${n.n} : l'ordre public s'effondre.`);if(S.ord[id]<12&&Math.random()<.5)revolt(n)}}
+  // les puissances de l'IA entretiennent aussi leurs villes
+  for(const sd of aiSides())if((S.gold[sd]||0)>260&&Math.random()<.4){const T=N.filter(n=>!n.col&&ownerN(n.i)===sd&&n.size>=1);const n=T[Math.floor(Math.random()*T.length)];if(n){const k=Math.random()<.5?'mar':'mur',b=S.bld[n.id]=S.bld[n.id]||{};if((b[k]||0)<BLD[k].max){S.gold[sd]-=BLD[k].cost[b[k]||0];b[k]=(b[k]||0)+1}}}
 }
 function ecoDaily(){ecoInit();
-  for(const id in S.bq){const q=S.bq[id];if(ownerN(NI[id])!=='car'){delete S.bq[id];continue}if(--q.d<=0){const b=S.bld[id]=S.bld[id]||{};b[q.k]=(b[q.k]||0)+1;delete S.bq[id];log(`${BLD[q.k].n} ${b[q.k]>1?'(niveau '+b[q.k]+') ':''}achevé à ${N[NI[id]].n}.`)}}
+  for(const id in S.bq){const q=S.bq[id];if(ownerN(NI[id])!==ME()){delete S.bq[id];continue}if(--q.d<=0){const b=S.bld[id]=S.bld[id]||{};b[q.k]=(b[q.k]||0)+1;delete S.bq[id];log(`${BLD[q.k].n} ${b[q.k]>1?'(niveau '+b[q.k]+') ':''}achevé à ${N[NI[id]].n}.`)}}
   for(const id in S.q){const q=S.q[id],c=bl(id,'cas');if(c&&q.d>1){q._c=(q._c||0)+.4*c;if(q._c>=1){q.d--;q._c--}}}
   for(const id in S.siege){const sg=S.siege[id],m=bl(id,'mur');if(m&&!sg._mur){sg._mur=1;sg.need=Math.round(sg.need*(1+.5*m))}}
-  for(const id in S.bld){if(!bl(id,'gre')||ownerN(NI[id])!=='car')continue;const n=N[NI[id]];for(const a of S.armies)if(a.side==='car'&&!a.dead&&a.at===n.i&&!a.legs.length&&a.food!=null){const mx=typeof armyFoodMax==='function'?armyFoodMax(a):20;a.food=Math.min(mx,a.food+a.units.length)}}
+  for(const id in S.bld){if(!bl(id,'gre')||ownerN(NI[id])!==ME())continue;const n=N[NI[id]];for(const a of S.armies)if(a.side===ME()&&!a.dead&&a.at===n.i&&!a.legs.length&&a.food!=null){const mx=typeof armyFoodMax==='function'?armyFoodMax(a):20;a.food=Math.min(mx,a.food+a.units.length)}}
 }
-function build(id,k){ecoInit();const n=N[NI[id]],B=BLD[k],l=bl(id,k);if(ownerN(n.i)!=='car'||S.bq[id]||l>=B.max||(B.need&&!B.need(n)))return;const c=B.cost[l];if(S.gold.car<c)return;
-  S.gold.car-=c;S.bq[id]={k,d:B.days[l]};log(`Travaux à ${n.n} : ${B.n.toLowerCase()}${l?' (niveau '+(l+1)+')':''}, ${B.days[l]} jours.`);renderAll()}
+function build(id,k){ecoInit();const n=N[NI[id]],B=BLD[k],l=bl(id,k);if(ownerN(n.i)!==ME()||S.bq[id]||l>=B.max||(B.need&&!B.need(n)))return;const c=B.cost[l];if(S.gold[ME()]<c)return;
+  S.gold[ME()]-=c;S.bq[id]={k,d:B.days[l]};log(`Travaux à ${n.n} : ${B.n.toLowerCase()}${l?' (niveau '+(l+1)+')':''}, ${B.days[l]} jours.`);renderAll()}
 const _captureE=capture;
-capture=function(i,side){const r=_captureE.apply(this,arguments);try{ecoInit();const id=N[i].id;if(side==='car'){S.conq[id]=S.day;S.ord[id]=35}else{delete S.ord[id];delete S.bq[id]}}catch(e){}return r};
+capture=function(i,side){const r=_captureE.apply(this,arguments);try{ecoInit();const id=N[i].id;if(side===ME()){S.conq[id]=S.day;S.ord[id]=35}else{delete S.ord[id];delete S.bq[id]}}catch(e){}return r};
 const _defectE=defect;defect=function(id){_defectE(id);ecoInit();S.conq[id]=S.day;S.ord[id]=55};
 // panneau de la ville
-function ecoBlock(i){ecoInit();const n=N[i],id=n.id;if(ownerN(i)!=='car'||n.col)return '';const o=Math.round(S.ord[id]==null?ordTarget(n):S.ord[id]),P=ordParts(n);
+function ecoBlock(i){ecoInit();const n=N[i],id=n.id;if(ownerN(i)!==ME()||n.col)return '';const o=Math.round(S.ord[id]==null?ordTarget(n):S.ord[id]),P=ordParts(n);
   let h=`<h3>Gouvernement de la ville</h3><div class="att"><span>Ordre</span><span class="g"><i style="background:${o<30?'var(--bad)':o<50?'var(--gold)':'var(--good)'};left:0;width:${o}%"></i></span><span>${o}</span></div>`;
   h+=`<p class="sub">Vers ${Math.round(ordTarget(n))} : ${P.filter(p=>p[0]!=='base').map(p=>`${p[0]} ${p[1]>0?'+':'−'}${Math.abs(p[1])}`).join(', ')||'rien à signaler'}. Revenu ${townIncome(n)} or par mois${o<30?' ; sous 12, la ville peut se révolter':''}.</p>`;
   const q=S.bq[id];if(q)h+=`<p>Travaux : ${BLD[q.k].n.toLowerCase()}, encore ${Math.ceil(q.d)} jours.</p>`;
   h+=Object.keys(BLD).filter(k=>!BLD[k].need||BLD[k].need(n)).map(k=>{const B=BLD[k],l=bl(id,k),full=l>=B.max;
-    return `<div class="rec"><span>${B.n} ${l?`<b style="color:var(--gold)">${'●'.repeat(l)}</b>`:''}<span class="sub">${'○'.repeat(B.max-l)} · ${B.txt}</span></span>${full?'<span class="sub">complet</span>':`<button data-bld="${k}" data-id="${id}" type="button" ${q||S.gold.car<B.cost[l]?'disabled':''} title="${B.days[l]} jours">${B.cost[l]}</button>`}</div>`}).join('');
+    return `<div class="rec"><span>${B.n} ${l?`<b style="color:var(--gold)">${'●'.repeat(l)}</b>`:''}<span class="sub">${'○'.repeat(B.max-l)} · ${B.txt}</span></span>${full?'<span class="sub">complet</span>':`<button data-bld="${k}" data-id="${id}" type="button" ${q||S.gold[ME()]<B.cost[l]?'disabled':''} title="${B.days[l]} jours">${B.cost[l]}</button>`}</div>`}).join('');
   return h}
 const _townBlockE=townBlock;
 townBlock=function(i,main){let h=_townBlockE.apply(this,arguments);const n=N[i];if(!n.col)h=h.replace(`Revenu ${n.inc} par mois.`,`Revenu ${townIncome(n)} par mois.`);if(main)try{h+=ecoBlock(i)}catch(e){console.error(e)}return h};
 const _bindTownE=bindTown;
 bindTown=function(){const r=_bindTownE.apply(this,arguments);document.querySelectorAll('[data-bld]').forEach(b=>b.onclick=()=>build(b.dataset.id,b.dataset.bld));return r};
 // fenêtre Économie
-function openEco(){ecoInit();const T=N.filter(n=>!n.col&&ownerN(n.i)==='car').sort((a,b)=>townIncome(b)-townIncome(a));
-  const I=income('car');let towns=0,mines=0,trade=0;for(const n of T){towns+=townIncome(n);mines+=8*bl(n.id,'min');if(!(S.block&&S.block[n.id]))trade+=2*bl(n.id,'port')}
+function openEco(){ecoInit();const T=N.filter(n=>!n.col&&ownerN(n.i)===ME()).sort((a,b)=>townIncome(b)-townIncome(a));
+  const I=income(ME());let towns=0,mines=0,trade=0;for(const n of T){towns+=townIncome(n);mines+=8*bl(n.id,'min');if(!(S.block&&S.block[n.id]))trade+=2*bl(n.id,'port')}
   const rows=T.map(n=>{const o=Math.round(S.ord[n.id]==null?ordTarget(n):S.ord[n.id]),q=S.bq[n.id];
     return `<tr><td><b>${n.n}</b><br><span class="sub">${regOf(n)||''}</span></td><td><div class="att" style="grid-template-columns:minmax(60px,1fr) 30px"><span class="g"><i style="background:${o<30?'var(--bad)':o<50?'var(--gold)':'var(--good)'};left:0;width:${o}%"></i></span><span>${o}</span></div></td><td>${townIncome(n)}</td><td class="sub">${Object.keys(BLD).filter(k=>bl(n.id,k)).map(k=>BLD[k].n+(bl(n.id,k)>1?' '+bl(n.id,k):'')).join(', ')||'—'}${q?`<br>travaux : ${BLD[q.k].n.toLowerCase()} (${Math.ceil(q.d)} j)`:''}</td><td><button data-goto="${n.i}" type="button">Voir</button></td></tr>`}).join('');
   modal(`<h2>Économie et villes</h2>
@@ -488,7 +493,7 @@ function openPol(){polInit();const P=S.pol,b=Math.round(P.bar),c=cal(Math.floor(
   $('pLoot').onclick=()=>senAction('loot');$('pReinf').onclick=()=>senAction('reinf');$('mClose').onclick=closeModal}
 {const b=document.createElement('button');b.id='bPol';b.type='button';b.textContent='Politique';b.title='Sénat de Carthage, consuls de Rome';b.onclick=()=>openPol();$('bDip').after(b)}
 const _dailyP=daily;
-daily=function(d){const r=_dailyP.apply(this,arguments);try{if(d%30===0)polMonthly(d)}catch(e){console.error(e)}return r};
+daily=function(d){const r=_dailyP.apply(this,arguments);try{if(d%30===0&&RDE())polMonthly(d)}catch(e){console.error(e)}return r};
 const _afterLoadP=afterLoad;afterLoad=function(){const r=_afterLoadP.apply(this,arguments);try{polInit()}catch(e){}return r};
 
 /* ---- Point 5 : ÉVÉNEMENTS ---- */
@@ -562,7 +567,7 @@ function aiRome(d){
   if(d%30===0&&S.armies.some(a=>a.side==='car'&&!a.g&&inItaly(a.x,a.y)))S.gold.rom+=30;
 }
 const _dailyV=daily;
-daily=function(d){const r=_dailyV.apply(this,arguments);try{S.ev=S.ev||{};if(d%10===0)aiRome(d);if(d%30===0){eventsMonthly(d);victoryCheck(d)}}catch(e){console.error(e)}return r};
+daily=function(d){const r=_dailyV.apply(this,arguments);try{S.ev=S.ev||{};if(!RDE())return r;if(d%10===0)aiRome(d);if(d%30===0){eventsMonthly(d);victoryCheck(d)}}catch(e){console.error(e)}return r};
 
 /* ---- Point 4 : ESPIONS ET AGENTS ---- */
 // Un agent est recruté dans une ville punique (bourg ou plus), voyage sur la carte (50 km/j) et accomplit une mission à l'arrivée.
@@ -580,22 +585,22 @@ const mnL=m=>MISS[m].n.charAt(0).toLowerCase()+MISS[m].n.slice(1);
 const grpOf=id=>{for(const g in SOCII)if(SOCII[g].t[id]!=null)return g;return null};
 const AG_NAMES=['Bostar','Carthalon','Magon le Phénicien','Himilcon','Sosylos','Silénos','Gisgon','Bomilcar','Adherbal','Himilcon le Jeune','Abdmelqart','Hannon le Borgne'];
 function agInit(){S.ag=S.ag||[];if(S.agU==null)S.agU=1}
-function agRecruit(i){agInit();const n=N[i];if(ownerN(i)!=='car'||n.size<1||S.ag.length>=AG_MAX||S.gold.car<AG_COST)return;S.gold.car-=AG_COST;
+function agRecruit(i){agInit();const n=N[i];if(ownerN(i)!==ME()||n.size<1||S.ag.length>=AG_MAX||S.gold[ME()]<AG_COST)return;S.gold[ME()]-=AG_COST;
   const name=AG_NAMES[(S.agU-1)%AG_NAMES.length];S.ag.push({id:S.agU++,name,lv:1,x:n.x,y:n.y,m:null,t:null,st:'idle',at:n.i});log(`${name} entre à votre service comme agent à ${n.n}.`);renderAll();openAgents()}
 function agSend(id,m,ti){agInit();const ag=S.ag.find(a=>a.id===id);if(!ag)return;const M=MISS[m];const n=ti!=null?N[ti]:N[capOf('rom')];
-  const c=typeof M.c==='function'?M.c(n):M.c;if(S.gold.car<c)return;S.gold.car-=c;ag.m=m;ag.t=n.i;ag.cost=c;ag.st='route';ag.d0=S.day;
+  const c=typeof M.c==='function'?M.c(n):M.c;if(S.gold[ME()]<c)return;S.gold[ME()]-=c;ag.m=m;ag.t=n.i;ag.cost=c;ag.st='route';ag.d0=S.day;
   log(`${ag.name} part pour ${n.n} : ${mnL(m)}.`);renderAll();openAgents()}
 function agCaught(ag,n){S.ag=S.ag.filter(a=>a!==ag);log(`${ag.name} a été pris à ${n.n} et mis à mort.`);if(ownerN(n.i)==='rom'&&S.pol)S.pol.bar=Math.max(0,S.pol.bar-2)}
 function agDo(ag){const n=N[ag.t],M=MISS[ag.m],o=ownerN(n.i);let p=M.p(ag,n);
   if(ag.m==='vue'||ag.m==='garde'){ag.st='poste';log(`${ag.name} est en place à ${n.n}.`);return}
-  if(ag.m==='corr'&&(n.size>=3||COL_IDS.has(n.id)||o==='car'))p=0;
+  if(ag.m==='corr'&&(n.size>=3||COL_IDS.has(n.id)||o===ME()))p=0;
   if(ag.m==='rev'&&!(S.mirror?(S.fac[o]&&/^tribut_/.test(S.fac[o].st||'')):grpOf(n.id)))p=0;
   if(Math.random()<Math.max(0,Math.min(.95,p))){ag.lv=Math.min(3,ag.lv+1);
-    if(ag.m==='corr'){if(o==='rom')defect(n.id);else{capture(n.i,'car');log(`${n.n} est livrée par ses magistrats corrompus.`)}}
+    if(ag.m==='corr'){if(o==='rom'&&ME()==='car')defect(n.id);else{capture(n.i,ME());log(`${n.n} est livrée par ses magistrats corrompus.`)}}
     if(ag.m==='sab'){S.sab=S.sab||{};S.sab[n.id]=S.day+60;delete S.q[n.id];const b=S.bld&&S.bld[n.id];if(b&&b.mur)b.mur--;log(`Sabotage réussi à ${n.n} : greniers et chantiers en flammes.`)}
     if(ag.m==='rev'&&S.mirror){const F=S.fac[o];F.fid=Math.max(0,(F.fid==null?50:F.fid)-12);log(`${ag.name} attise la haine de Carthage chez les ${FAC[o].n} (fidélité −12).`)}
     else if(ag.m==='rev'){socAdj(grpOf(n.id),-12);log(`${ag.name} attise la haine de Rome chez les ${SOCII[grpOf(n.id)].n} (fidélité −12).`);socCheck()}
-    if(ag.m==='ass'){const a=S.armies.filter(a=>a.side==='rom'&&!a.dead&&!a.g).sort((p,q)=>Math.hypot(p.x-n.x,p.y-n.y)-Math.hypot(q.x-n.x,q.y-n.y))[0];
+    if(ag.m==='ass'){const fo=foesOf(ME()),a=S.armies.filter(a=>fo.includes(a.side)&&!a.dead&&!a.g).sort((p,q)=>Math.hypot(p.x-n.x,p.y-n.y)-Math.hypot(q.x-n.x,q.y-n.y))[0];
       if(a&&Math.hypot(a.x-n.x,a.y-n.y)<80){const g=a.gen!=null&&S.gens?S.gens.find(g=>g.id===a.gen):null;if(g){g.dead=true;a.gen=null}a.mor=Math.max(0,(a.mor||60)-20);log(`${ag.name} a assassiné ${g?g.name:'le chef'} de ${armyLabel(a)} : l'armée est désemparée.`)}else log(`${ag.name} ne trouve aucune armée romaine près ${deN(n.n)}.`)}
     if(ag.m==='disc'&&S.mirror){S.gold.rom=Math.max(0,S.gold.rom-100);log("Vos agents répandent à Carthage des rumeurs de trahison : le Sénat punique retient l'or de ses généraux (−100).")}
     else if(ag.m==='disc'){polInit();S.pol.mode='prudent';S.gold.rom=Math.max(0,S.gold.rom-80);for(const g in SOCII)socAdj(g,-4);log("Vos agents sèment la discorde à Rome : les consuls se querellent, la guerre est menée sans audace.")}
@@ -608,9 +613,9 @@ function agDaily(){agInit();
   // agent en poste : un risque d'être découvert chaque mois en ville ennemie
 }
 function agMonthly(){agInit();
-  for(const ag of S.ag.slice())if(ag.st==='poste'&&ag.m==='vue'&&ownerN(ag.t)!=='car'&&Math.random()<.08)agCaught(ag,N[ag.t]);
+  for(const ag of S.ag.slice())if(ag.st==='poste'&&ag.m==='vue'&&ownerN(ag.t)!==ME()&&Math.random()<.08)agCaught(ag,N[ag.t]);
   // les agents romains
-  if(Math.random()<.18){const T=N.filter(n=>!n.col&&ownerN(n.i)==='car'&&n.size>=1);const n=T[Math.floor(Math.random()*T.length)];if(!n)return;
+  if(Math.random()<.18&&foesOf(ME()).length){const T=N.filter(n=>!n.col&&ownerN(n.i)===ME()&&n.size>=1);const n=T[Math.floor(Math.random()*T.length)];if(!n)return;
     const guard=S.ag.find(a=>a.st==='poste'&&a.m==='garde'&&Math.hypot(N[a.t].x-n.x,N[a.t].y-n.y)<150);
     if(guard&&Math.random()<.7){guard.lv=Math.min(3,guard.lv+1);log(`${guard.name} démasque un espion ${S.mirror?"carthaginois":"romain"} à ${n.n}.`);return}
     const k=Math.random();
@@ -618,7 +623,7 @@ function agMonthly(){agInit();
     else if(k<.75){const f=Object.keys(S.fac).find(f=>isTrib(f));if(f){S.fac[f].fid-=10;log(`Des émissaires secrets ${S.mirror?'de Carthage':'de Rome'} travaillent les ${FAC[f].n} (fidélité −10).`)}}
     else{if(S.ord&&S.ord[n.id]!=null){S.ord[n.id]=Math.max(0,S.ord[n.id]-12);log(`Des agents ${S.mirror?'carthaginois':'romains'} sèment le trouble à ${n.n} (ordre −12).`)}}}}
 const _townIncomeA=townIncome;townIncome=function(n){const v=_townIncomeA.apply(this,arguments);return S&&S.sab&&S.sab[n.id]>S.day?Math.round(v*.5):v};
-const _sourcesOfA=sourcesOf;sourcesOf=function(side){const L=_sourcesOfA.apply(this,arguments);if(side==='car'&&S&&S.ag)for(const a of S.ag)if(a.st==='poste'&&a.m==='vue')L.push([a.x,a.y,30]);return L};
+const _sourcesOfA=sourcesOf;sourcesOf=function(side){const L=_sourcesOfA.apply(this,arguments);if(side===ME()&&S&&S.ag)for(const a of S.ag)if(a.st==='poste'&&a.m==='vue')L.push([a.x,a.y,30]);return L};
 function drawAgents(s){if(!S.ag||!S.ag.length)return;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   for(const a of S.ag){const X=a.x*s+view.ox,Y=a.y*s+view.oy;if(a.st==='route'){const n=N[a.t];ctx.setLineDash([2,4]);ctx.strokeStyle='rgba(200,200,210,.6)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(n.x*s+view.ox,n.y*s+view.oy);ctx.stroke();ctx.setLineDash([])}
     ctx.fillStyle='#1d1a22';ctx.strokeStyle='#c9c3b2';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(X,Y-(a.st==='route'?0:12),7,0,7);ctx.fill();ctx.stroke();
@@ -626,15 +631,15 @@ function drawAgents(s){if(!S.ag||!S.ag.length)return;ctx.save();ctx.setTransform
     if(s>.6){ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.7)';ctx.strokeText(a.name,X+10,y);ctx.fillStyle='#d8d2c0';ctx.fillText(a.name,X+10,y)}}
   ctx.restore()}
 const _drawDynamicA=drawDynamic;drawDynamic=function(w,h,s){const r=_drawDynamicA.apply(this,arguments);try{drawAgents(s)}catch(e){}return r};
-function openAgents(){agInit();const mine=N.filter(n=>!n.col&&ownerN(n.i)==='car'&&n.size>=1).sort((a,b)=>b.size-a.size||a.n.localeCompare(b.n));
-  const foe=N.filter(n=>!n.col&&ownerN(n.i)&&ownerN(n.i)!=='car'&&(ownerN(n.i)==='rom'||(S.fac[ownerN(n.i)]&&(S.fac[ownerN(n.i)].st==='neutre'||(S.mirror&&/^tribut_/.test(S.fac[ownerN(n.i)].st||'')))))).sort((a,b)=>a.n.localeCompare(b.n));
+function openAgents(){agInit();const me=ME(),fo=foesOf(me),mine=N.filter(n=>!n.col&&ownerN(n.i)===me&&n.size>=1).sort((a,b)=>b.size-a.size||a.n.localeCompare(b.n));
+  const foe=N.filter(n=>!n.col&&ownerN(n.i)&&ownerN(n.i)!==me&&(fo.includes(ownerN(n.i))||(S.fac[ownerN(n.i)]&&(S.fac[ownerN(n.i)].st==='neutre'||(S.mirror&&/^tribut_/.test(S.fac[ownerN(n.i)].st||'')))))).sort((a,b)=>a.n.localeCompare(b.n));
   const opt=(L,sel)=>L.map(n=>`<option value="${n.i}" ${sel===n.i?'selected':''}>${n.n} (${sideName(ownerN(n.i))})</option>`).join('');
   const rows=S.ag.map(a=>{const lv='★'.repeat(a.lv)+'☆'.repeat(3-a.lv);
     const st=a.st==='route'?`en route vers ${N[a.t].n} (${mnL(a.m)}), ≈ ${Math.max(1,Math.round(Math.hypot(N[a.t].x-a.x,N[a.t].y-a.y)/AG_KMD))} j`:a.st==='poste'?`en poste à ${N[a.t].n} (${mnL(a.m)})`:'disponible';
     return `<tr><td><b>${esc(a.name)}</b> <span style="color:var(--gold)">${lv}</span><br><span class="sub">${st}</span></td><td>${a.st==='route'?'':`<select data-agm="${a.id}">${Object.keys(MISS).map(k=>`<option value="${k}">${MISS[k].n}</option>`).join('')}</select> <select data-agt="${a.id}">${opt(foe,null)}</select><select data-agt2="${a.id}" hidden>${opt(mine,null)}</select> <button data-ago="${a.id}" type="button">Envoyer</button>`}</td></tr>`}).join('');
   modal(`<h2>Agents</h2><p class="sub">Recrutez jusqu'à ${AG_MAX} agents (${AG_COST} or) dans vos villes. Chacun voyage à ${AG_KMD} km par jour et tente sa mission à l'arrivée ; s'il échoue, il peut être pris. Chaque réussite le rend plus habile (★). Rome a aussi ses espions : un agent en contre-espionnage les déjoue.</p>
     <p class="sub">${Object.values(MISS).map(m=>`<b>${m.n}</b>${m.c&&typeof m.c==='number'?' ('+m.c+')':m.c?' (120 + 80 par taille)':''} : ${m.txt}.`).join(' ')}</p>
-    <div class="row"><select id="agTown">${opt(mine,null)}</select><button id="agRec" type="button" ${S.ag.length>=AG_MAX||S.gold.car<AG_COST?'disabled':''}>Recruter un agent (${AG_COST})</button></div>
+    <div class="row"><select id="agTown">${opt(mine,null)}</select><button id="agRec" type="button" ${S.ag.length>=AG_MAX||S.gold[ME()]<AG_COST?'disabled':''}>Recruter un agent (${AG_COST})</button></div>
     <table class="dip"><tr><th>Agent</th><th>Mission</th></tr>${rows||'<tr><td class="sub">Aucun agent.</td><td></td></tr>'}</table>
     <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
   $('mcard').classList.add('wide');
@@ -649,24 +654,24 @@ function openAgents(){agInit();const mine=N.filter(n=>!n.col&&ownerN(n.i)==='car
 /* ---- Point 5 : QUARTIERS D'HIVER ---- */
 // L'hiver, une armée arrêtée dans une de vos villes (ou chez un tributaire ou un peuple ami) prend ses quartiers d'hiver :
 // plus d'usure, régiments refaits, fatigue effacée, moral en hausse ; elle en sort au printemps ou dès qu'elle repart.
-const qhOK=(a)=>{if(a.at==null||a.legs.length||a.ship||a.g)return false;const o=ownerN(a.at);return o===a.side||(a.side==='car'&&o&&(isTrib(o)||isPact(o)))};
+const qhOK=(a)=>{if(a.at==null||a.legs.length||a.ship||a.g)return false;const o=ownerN(a.at);return o===a.side||(!!o&&(isTrib(o,a.side)||isPact(o,a.side)))};
 function qhDaily(){const win=season()==='Hiver';
   for(const a of S.armies){if(a.dead)continue;
-    if(a.qh&&(!win||!qhOK(a))){a.qh=false;if(a.side==='car')log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} quitte ses quartiers d'hiver.`);continue}
-    if(!a.qh&&win&&qhOK(a)&&(a.side!=='car'||S.qhAuto!==false)){a.qh=true;if(a.side==='car')log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} prend ses quartiers d'hiver à ${N[a.at].n}.`)}
+    if(a.qh&&(!win||!qhOK(a))){a.qh=false;if(a.side===ME())log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} quitte ses quartiers d'hiver.`);continue}
+    if(!a.qh&&win&&qhOK(a)&&(a.side!==ME()||S.qhAuto!==false)){a.qh=true;if(a.side===ME())log(`${armyLabel(a).replace(/^./,m=>m.toUpperCase())} prend ses quartiers d'hiver à ${N[a.at].n}.`)}
     if(!a.qh)continue;const n=N[a.at],own=ownerN(a.at)===a.side;
     for(const u of a.units){const mx=UT[u.t].men;u.men=Math.min(mx,u.men+mx*(own?.006:.012))}
     if(a.fat!=null)a.fat=Math.max(0,a.fat-10);if(a.mor!=null)a.mor=Math.min(85,a.mor+.4);
     if(a.food!=null&&typeof armyFoodMax==='function')a.food=Math.min(armyFoodMax(a),a.food+a.units.length);
     // une grosse armée pèse sur la ville qui la loge
-    if(a.side==='car'&&own&&S.ord&&S.ord[n.id]!=null&&a.units.length>[4,8,14,20][n.size])S.ord[n.id]=Math.max(0,S.ord[n.id]-.15);
-    if(a.side==='car'&&!own){const F=S.fac[ownerN(a.at)];if(F){if(isTrib(ownerN(a.at)))F.fid=Math.max(0,F.fid-.1);else F.car-=.1}}}
-  // l'IA romaine rentre hiverner chez elle quand l'hiver arrive
-  if(win&&Math.floor(S.day)%10===5)for(const a of S.armies){if(a.side!=='rom'||a.g||a.dead||a.ship||a.legs.length||a.qh||a.ai==='defend')continue;
-    if(a.at!=null&&S.siege[N[a.at].id]&&S.siege[N[a.at].id].a===a.id)continue;if(ownerAt(a.x,a.y)==='rom')continue;
-    let best=null,bd=300;for(const n of N)if(!n.col&&ownerN(n.i)==='rom'&&n.size>=1){const d=Math.hypot(n.x-a.x,n.y-a.y);if(d<bd){bd=d;best=n}}if(best)order(a,0,0,best.i)}}
+    if(a.side===ME()&&own&&S.ord&&S.ord[n.id]!=null&&a.units.length>[4,8,14,20][n.size])S.ord[n.id]=Math.max(0,S.ord[n.id]-.15);
+    if(a.side===ME()&&!own){const F=S.fac[ownerN(a.at)];if(F){if(isTrib(ownerN(a.at)))F.fid=Math.max(0,F.fid-.1);else F[a.side]=(F[a.side]||0)-.1}}}
+  // l'IA rentre hiverner chez elle quand l'hiver arrive
+  const ais=aiSides();if(win&&Math.floor(S.day)%10===5)for(const a of S.armies){if(!ais.includes(a.side)||a.g||a.dead||a.ship||a.legs.length||a.qh||a.ai==='defend')continue;
+    if(a.at!=null&&S.siege[N[a.at].id]&&S.siege[N[a.at].id].a===a.id)continue;if(ownerAt(a.x,a.y)===a.side)continue;
+    let best=null,bd=300;for(const n of N)if(!n.col&&ownerN(n.i)===a.side&&n.size>=1){const d=Math.hypot(n.x-a.x,n.y-a.y);if(d<bd){bd=d;best=n}}if(best)order(a,0,0,best.i)}}
 // les délices de Capoue : hiverner dans une grande ville riche et étrangère amollit l'armée au printemps
-function qhSpring(){for(const a of S.armies)if(a.side==='car'&&a._qhRich){a._qhRich=0;if(a.mor!=null)a.mor=Math.max(0,a.mor-8);log(`Les délices de l'hiver ont amolli ${armyLabel(a)} (moral −8).`)}}
+function qhSpring(){for(const a of S.armies)if(a.side===ME()&&a._qhRich){a._qhRich=0;if(a.mor!=null)a.mor=Math.max(0,a.mor-8);log(`Les délices de l'hiver ont amolli ${armyLabel(a)} (moral −8).`)}}
 const _renderSideQ=renderSide;
 renderSide=function(){const r=_renderSideQ.apply(this,arguments);try{if(sel&&sel.a&&isMine(sel.a)&&!sel.a.dead){const a=sel.a,el=$('side');const d=document.createElement('div');
   if(a.qh)d.innerHTML=`<p class="sub" style="color:var(--gold)">En quartiers d'hiver à ${N[a.at].n} : pas d'usure, régiments refaits, repos complet.</p>`;
@@ -679,7 +684,7 @@ const CHR=[/victoire|défaite|tombe aux mains|Défection|Ralliement|Révolte|él
 const _logC=log;
 log=function(t){const r=_logC.apply(this,arguments);try{if(S&&CHR[0].test(t)){S.chron=S.chron||[];const tt=String(t).replace(/<[^>]+>/g,'');if(!S.chron.slice(-8).some(e=>e.t===tt&&S.day-e.d<20))S.chron.push({d:Math.floor(S.day),t:tt});if(S.chron.length>600)S.chron.splice(0,S.chron.length-600)}}catch(e){}return r};
 function chronYear(d){const c=cal(d);return c.year}
-function chronEndYear(d){polInit();const c=cal(d);if(c.mo!==2||d===0)return;const W=warScore(),held=N.filter(n=>!n.col&&ownerN(n.i)==='car').length;
+function chronEndYear(d){if(!RDE())return;polInit();const c=cal(d);if(c.mo!==2||d===0)return;const W=warScore(),held=N.filter(n=>!n.col&&ownerN(n.i)==='car').length;
   S.chron=S.chron||[];S.chron.push({d:d-1,t:`Bilan de l'année ${c.year+1} : Carthage tient ${held} villes, trésor ${Math.round(S.gold.car)} or, Sénat ${Math.round(S.pol.bar)} pour les Barcides, score de guerre ${W.v}.`,bil:1})}
 function chronText(){const by={};for(const e of (S.chron||[])){const c=cal(e.d),k=c.year;(by[k]=by[k]||{})[c.season]=(by[k][c.season]||[]);by[k][c.season].push(e)}
   const ys=Object.keys(by).map(Number).sort((a,b)=>b-a);
@@ -701,7 +706,7 @@ const _endGameC=endGame;endGame=function(){const r=_endGameC.apply(this,argument
 
 const _dailyQ=daily;
 daily=function(d){const r=_dailyQ.apply(this,arguments);try{agDaily();qhDaily();if(d%30===0){agMonthly();chronEndYear(d);if(cal(d).mo===2){qhSpring()}}
-  for(const a of S.armies)if(a.qh&&a.side==='car'){const n=N[a.at];if(n&&n.size>=2&&ownerN(a.at)==='car'&&o0s(n)!=='car'&&['ita','gre'].includes(n.cul))a._qhRich=1}}catch(e){console.error(e)}return r};
+  for(const a of S.armies)if(a.qh&&a.side===ME()){const n=N[a.at];if(n&&n.size>=2&&ownerN(a.at)===ME()&&o0s(n)!==ME()&&['ita','gre'].includes(n.cul))a._qhRich=1}}catch(e){console.error(e)}return r};
 
 // icônes des boutons Agents et Chroniques, dans le style de l'interface (si elle est présente)
 setTimeout(()=>{try{const svg=(p,n)=>`<svg class="ui-i" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="0" aria-hidden="true">${p}</svg><span>${n}</span>`;

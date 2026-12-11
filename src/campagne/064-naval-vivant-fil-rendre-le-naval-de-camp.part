@@ -50,7 +50,7 @@ const pName=p=>p.t==='f'?p.o.name:`les ${PIRD[p.o.k].n} ${deN(p.o.chef)}`;
 const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const vb=(p,s,pl)=>p.t==='p'?pl:s;
 const pAlive=p=>p.t==='f'?S.fleets.includes(p.o):nvV().bands.includes(p.o);
-const pMine=p=>p.t==='f'&&p.o.side==='car';
+const pMine=p=>p.t==='f'&&p.o.side===ME();
 function pDesc(p){if(p.t==='p')return `${p.o.n} liburnes`;const s=p.o.ships;return [s.quin&&s.quin+' quinquérèmes',s.tri&&s.tri+' trières',s.trans&&s.trans+' transports'].filter(Boolean).join(', ')+(p.o.cargo.length?' · troupes à bord':'')}
 
 /* ---- trajets en mer ---- */
@@ -77,11 +77,11 @@ function chaseTgt(c){if(!c)return null;
   if(c.k==='p'){const b=nvV().bands.find(x=>x.id===c.id);return b?{x:b.x,y:b.y,o:b}:null}
   if(c.k==='f'){const f=S.fleets.find(x=>x.id===c.id);return f&&f.at==null&&!f.inG?{x:f.x,y:f.y,o:f}:null}
   if(c.k==='m'){const m=mById(c.r,c.i);return m?{x:m.x,y:m.y,o:m}:null}return null}
-function chaseLabel(c){const t=chaseTgt(c);if(!t)return '';return c.k==='p'?`${bandName(t.o)} de ${t.o.chef}`:c.k==='f'?(t.o.side==='car'||visAt(t.x,t.y)===2?t.o.name:'une flotte ennemie'):`un marchand (${rName(t.o.r)})`}
+function chaseLabel(c){const t=chaseTgt(c);if(!t)return '';return c.k==='p'?`${bandName(t.o)} de ${t.o.chef}`:c.k==='f'?(t.o.side===ME()||visAt(t.x,t.y)===2?t.o.name:'une flotte ennemie'):`un marchand (${rName(t.o.r)})`}
 function chaseTick(f){const c=f.chase,t=chaseTgt(c);if(!t){f.chase=null;return}
-  const v=f.side==='car'?visAt(t.x,t.y):visAtR(t.x,t.y);
-  if(v<1){if(!c.lost){c.lost=S.day;if(f.side==='car')nvLog(`${f.name} perd de vue ${chaseLabel(c)}.`)}if(S.day-c.lost>2){f.chase=null;if(f.side==='car')nvLog(`${f.name} abandonne la poursuite.`)}return}
-  c.lost=0;if(f.side!=='car'&&S.day-(c.d0||0)>8){f.chase=null;return}
+  const v=visSide(f.side,t.x,t.y);
+  if(v<1){if(!c.lost){c.lost=S.day;if(f.side===ME())nvLog(`${f.name} perd de vue ${chaseLabel(c)}.`)}if(S.day-c.lost>2){f.chase=null;if(f.side===ME())nvLog(`${f.name} abandonne la poursuite.`)}return}
+  c.lost=0;if(!isHuman(f.side)&&S.day-(c.d0||0)>8){f.chase=null;return}
   const key='r'+f.id;if((NAVT.get(key)||-1)>S.day)return;NAVT.set(key,S.day+.12);
   if(f.inG)leavePort(f);const L=fleetLegsTo(f,t.x,t.y);if(L){f.legs=L;f.at=null;f.dest=null}}
 function setChase(f,c){f.chase={...c,d0:S.day,lost:0};NAVT.delete('r'+f.id);chaseTick(f)}
@@ -91,7 +91,7 @@ function wants(p,q){
   if(p.t==='p'){const b=p.o;return !!(b.tgt&&q.t==='f'&&b.tgt.k==='f'&&b.tgt.id===q.o.id)||(b.mode!=='flee'&&pPow(q)<bandPow(b)*.7)}
   const f=p.o,c=f.chase;if(c&&((q.t==='p'&&c.k==='p'&&c.id===q.o.id)||(q.t==='f'&&c.k==='f'&&c.id===q.o.id)))return true;
   if(f.cargo.length||warN(f)<3)return false;
-  if(f.side==='car')return !!(f.task&&['hunt','patrol','escort','course'].includes(f.task.k)&&(q.t==='p'||f.task.k!=='hunt'));
+  if(isHuman(f.side))return !!(f.task&&['hunt','patrol','escort','course'].includes(f.task.k)&&(q.t==='p'||f.task.k!=='hunt'));
   return pPow(p)>=pPow(q)*.9}
 function evadeChance(ev,pu){const st=nvV().storms.some(s=>Math.hypot(s.x-ev.o.x,s.y-ev.o.y)<s.r+20);
   return Math.max(.05,Math.min(.85,.35+(pSpeed(ev)-pSpeed(pu))/40+(st?.2:0)))}
@@ -107,7 +107,7 @@ function autoFight(init,other,otherWants){
   nvFight(init,other,aiTac(init),aiTac(other))}
 function evaded(ev,pu){const seen=pMine(ev)||pMine(pu)||visAt(ev.o.x,ev.o.y)===2;
   if(seen)nvLog(`${cap1(pName(ev))} ${vb(ev,'se dérobe','se dérobent')} devant ${pName(pu)} ${ZONES[zoneOf(ev.o.x,ev.o.y)].loc}.`);
-  if(ev.t==='p')bandHome(ev.o,'flee');else if(ev.o.side!=='car'){ev.o.chase=null;goHome(ev.o)}}
+  if(ev.t==='p')bandHome(ev.o,'flee');else if(!isHuman(ev.o.side)){ev.o.chase=null;goHome(ev.o)}}
 const aiTac=p=>p.t==='p'?'abord':(p.o.ships.tri>p.o.ships.quin?'eperon':'abord');
 function tacMul(p,t){if(p.t==='p')return t==='abord'?1.15:t==='prudent'?.85:1;const s=p.o.ships,w=Math.max(1,s.quin+s.tri);
   if(t==='eperon')return 1+.25*s.tri/w-.05*s.quin/w;if(t==='abord')return 1+.2*s.quin/w+(p.o.cargo.length?.15:0);return .85}
@@ -130,21 +130,21 @@ function nvAfter(A,B,tA,tB,aWin,LL,LW,o){o=o||{};const W=aWin?A:B,Lo=aWin?B:A;
   let gold=0,extra='';
   if(Lo.t==='p'){const b=Lo.o;if(!o.draw||b.n<3){gold=Math.round(b.loot*.6)+LL.capt*3;b.loot-=Math.round(b.loot*.6)}
     if(b.n<3){gold+=b.loot+25;nvV().bands=nvV().bands.filter(x=>x!==b);extra=` La bande ${deN(b.chef)} est anéantie.`;bounty(b.k,pSide(W));
-      if(pSide(W)==='car'&&nvR()<.6&&nvV().lairs[b.k]&&!nvV().lairs[b.k].known){nvV().lairs[b.k].known=1;extra+=` Des prisonniers avouent où est leur repaire : ${nvV().lairs[b.k].site}.`}}
+      if(pSide(W)===ME()&&nvR()<.6&&nvV().lairs[b.k]&&!nvV().lairs[b.k].known){nvV().lairs[b.k].known=1;extra+=` Des prisonniers avouent où est leur repaire : ${nvV().lairs[b.k].site}.`}}
     else bandHome(b,'flee');
     if(W.t==='f'){flG(W.o,()=>{S.gold[W.o.side]=(S.gold[W.o.side]||0)+gold})}}
   if(W.t==='p'){W.o.loot+=LL.capt*4+10;W.o.tgt=null}
-  if(Lo.t==='f'){const f=Lo.o;f.chase=null;if(S.fleets.includes(f)){if(f.side!=='car')goHome(f);else{f.legs=[];f.task=null}}}
+  if(Lo.t==='f'){const f=Lo.o;f.chase=null;if(S.fleets.includes(f)){if(!isHuman(f.side))goHome(f);else{f.legs=[];f.task=null}}}
   if(W.t==='f')W.o.chase=null;
   for(const p of [A,B])if(p.t==='f'&&S.fleets.includes(p.o))cleanFleet(p.o);
   nvV().fx.push({x,y,d:S.day});if(nvV().fx.length>12)nvV().fx.shift();
   const res={A,B,tA,tB,aWin,W,Lo,LL,LW,gold,extra,z,names:[pName(A),pName(B)],d3:!!o.d3,draw:!!o.draw};
   const seen=pMine(A)||pMine(B)||visAt(x,y)>=1;
-  if(seen)nvLog(`Bataille navale ${z} : ${o.draw?`${pName(A)} et ${pName(B)} se séparent sans vainqueur (${(aWin?LW:LL).sunk+(aWin?LW:LL).capt} et ${(aWin?LL:LW).sunk+(aWin?LL:LW).capt} navires perdus).`:`${pName(W)} ${vb(W,"l'emporte","l'emportent")} sur ${pName(Lo)} (${LL.sunk} navires coulés, ${LL.capt} pris ; le vainqueur perd ${LW.sunk+LW.capt}).`}${gold&&pSide(W)==='car'?' Butin : '+gold+' or.':''}${extra}`);
+  if(seen)nvLog(`Bataille navale ${z} : ${o.draw?`${pName(A)} et ${pName(B)} se séparent sans vainqueur (${(aWin?LW:LL).sunk+(aWin?LW:LL).capt} et ${(aWin?LL:LW).sunk+(aWin?LL:LW).capt} navires perdus).`:`${pName(W)} ${vb(W,"l'emporte","l'emportent")} sur ${pName(Lo)} (${LL.sunk} navires coulés, ${LL.capt} pris ; le vainqueur perd ${LW.sunk+LW.capt}).`}${gold&&pSide(W)===ME()?' Butin : '+gold+' or.':''}${extra}`);
   return res}
-function bounty(k,side){if(side!=='car'&&side!=='rom')return;const L=nvV().lairs[k];if(!L)return;const done={};
-  for(const n of N){const o=ownerN(n.i);if(!o||done[o]||!FAC[o]||!FAC[o].a||!S.fac[o]||S.fac[o].st!=='neutre')continue;if(Math.hypot(n.x-L.x,n.y-L.y)>350)continue;done[o]=1;S.fac[o][side]=Math.min(100,S.fac[o][side]+5)}
-  const names=Object.keys(done).map(o=>FAC[o].n);if(side==='car'&&names.length)nvLog(`Les côtes respirent : ${names.slice(0,3).join(', ')} vous en savent gré (estime +5).`)}
+function bounty(k,side){if(!sidesList().includes(side))return;const L=nvV().lairs[k];if(!L)return;const done={};
+  for(const n of N){const o=ownerN(n.i);if(!o||done[o]||!FAC[o]||!FAC[o].a||!S.fac[o]||S.fac[o].st!=='neutre')continue;if(Math.hypot(n.x-L.x,n.y-L.y)>350)continue;done[o]=1;S.fac[o][side]=Math.min(100,(S.fac[o][side]||0)+5)}
+  const names=Object.keys(done).map(o=>FAC[o].n);if(side===ME()&&names.length)nvLog(`Les côtes respirent : ${names.slice(0,3).join(', ')} vous en savent gré (estime +5).`)}
 
 /* ---- prises de marchands ---- */
 function takeMerchant(taker,m){const r=m.r;
@@ -155,20 +155,20 @@ function takeMerchant(taker,m){const r=m.r;
     nvFight(taker,E,aiTac(taker),aiTac(E));return}
   const z=ZONES[zoneOf(m.x,m.y)].loc;
   if(taker.t==='p'){const b=taker.o;b.loot+=r.v*2;b.tgt=null;r.sus=S.day+30;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);
-    if(r.side==='car'){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} liburnes.`,true)}
+    if(r.side===ME()){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} liburnes.`,true)}
     else if(visAt(m.x,m.y)>=1)nvJ(`Des pirates prennent un marchand ${sideName(r.side)} ${z}.`);return}
   const f=taker.o,prize=r.v*3;S.gold[f.side]=(S.gold[f.side]||0)+prize;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);r.sus=S.day+45;if(f.chase&&f.chase.k==='m')f.chase=null;
-  if(f.side==='car')nvLog(`${f.name} arraisonne un marchand ennemi ${z} : ${prize} or de prises ; la route ${rName(r)} est coupée six semaines.`);
-  else if(r.side==='car')nvLog(`Des galères ${sideName(f.side).toLowerCase()==='rome'?'romaines':'ennemies'} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or). Une escadre en escorte l'aurait défendu.`,true)}
+  if(f.side===ME())nvLog(`${f.name} arraisonne un marchand ennemi ${z} : ${prize} or de prises ; la route ${rName(r)} est coupée six semaines.`);
+  else if(r.side===ME())nvLog(`Des galères ${sideName(f.side).toLowerCase()==='rome'?'romaines':'ennemies'} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or). Une escadre en escorte l'aurait défendu.`,true)}
 
 /* ---- tempêtes ---- */
 function stormsDaily(){const V=nvV(),se=season(),p={Hiver:.16,Automne:.08,Printemps:.04,'Été':.015}[se]||.04;
   if(V.storms.length<4&&nvR()<p){for(let tr=0;tr<6;tr++){const z=ZONES[Math.floor(nvR()*ZONES.length)],x=z.x+(nvR()-.5)*220,y=z.y+(nvR()-.5)*140;if(landFine(x,y))continue;
     const s={id:S.uid++,x,y,r:35+nvR()*45,vx:15+nvR()*40,vy:(nvR()-.5)*30,t:3+Math.floor(nvR()*5),a:nvR()*6};V.storms.push(s);
-    if(S.fleets.some(f=>f.side==='car'&&f.at==null&&!f.inG&&Math.hypot(f.x-x,f.y-y)<350))nvLog(`Le ciel se charge ${ZONES[zoneOf(x,y)].loc} : une tempête se lève et dérive vers l'est.`);break}}
+    if(S.fleets.some(f=>f.side===ME()&&f.at==null&&!f.inG&&Math.hypot(f.x-x,f.y-y)<350))nvLog(`Le ciel se charge ${ZONES[zoneOf(x,y)].loc} : une tempête se lève et dérive vers l'est.`);break}}
   for(const s of V.storms){s.t--;
     for(const f of S.fleets.slice()){if(f.at!=null||f.inG||Math.hypot(f.x-s.x,f.y-s.y)>s.r)continue;if(nvR()>(onCoast(f.x,f.y)?.25:.45))continue;
-      const l=sink(f,.06+nvR()*.16);if(l&&(f.side==='car'||visAt(f.x,f.y)>=1))nvLog(`Tempête ${ZONES[zoneOf(f.x,f.y)].loc} : ${f.name} perd ${l} navires.`,f.side==='car');cleanFleet(f)}
+      const l=sink(f,.06+nvR()*.16);if(l&&(f.side===ME()||visAt(f.x,f.y)>=1))nvLog(`Tempête ${ZONES[zoneOf(f.x,f.y)].loc} : ${f.name} perd ${l} navires.`,f.side===ME());cleanFleet(f)}
     for(const b of V.bands.slice()){if(atLair(b)||Math.hypot(b.x-s.x,b.y-s.y)>s.r||nvR()>.4)continue;b.n-=Math.max(1,Math.round(b.n*(.05+nvR()*.15)));if(b.n<3)V.bands=V.bands.filter(x=>x!==b)}}
   V.storms=V.storms.filter(s=>s.t>0)}
 function stormsTick(dd){for(const s of nvV().storms){s.x+=s.vx*dd;s.y+=s.vy*dd;s.a+=dd*3}}
@@ -185,7 +185,7 @@ function bandDaily(b){const V=nvV(),L=V.lairs[b.k],w=season()==='Hiver';if(!L){V
   if(b.mode==='home'&&b.legs.length)return;
   if(b.mode==='raid'&&b.tgt&&b.tgt.k==='n'){const n=N[b.tgt.n],p=n.anch||[n.x,n.y];
     if(Math.hypot(p[0]-b.x,p[1]-b.y)<7){b.tgt.t=(b.tgt.t||0)+1;const g=4+n.size*3;b.loot+=g;S.raid[n.id]=Math.max(S.raid[n.id]||0,30);const o=ownerN(n.i);
-      if(o==='car'&&b.tgt.t===1){V.seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} pillent les côtes autour ${deN(n.n)} : le revenu de la ville baisse.`,true)}
+      if(o===ME()&&b.tgt.t===1){V.seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} pillent les côtes autour ${deN(n.n)} : le revenu de la ville baisse.`,true)}
       if(b.tgt.t>=3){b.mode='rove';b.tgt=null}return}
     if(!b.legs.length)b.mode='rove';else return}
   if(b.mode==='hunt'&&b.tgt&&nvR()<.8){const ok=b.tgt.k==='m'?mById(b.tgt.r,b.tgt.i):S.fleets.find(f=>f.id===b.tgt.id&&f.at==null);if(ok)return}
@@ -206,13 +206,13 @@ function bandTick(b,dd){
 function navDaily(d){navInit();const V=nvV();
   stormsDaily();
   for(const k in PIRD){const L=V.lairs[k];
-    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side==='car'))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des liburnes.`)}
+    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des liburnes.`)}
     const L2=V.lairs[k];if(!L2||L2.dead)continue;
     if(nvR()<.03)L2.gar=Math.min(20,L2.gar+1);
     const cap=S.day>300?2:1;if(bandsOf(k).length<cap&&(V.cd[k]||0)<=S.day&&season()!=='Hiver'){spawnBand(k);V.cd[k]=S.day+90}
     if(!L2.known&&visAt(L2.x,L2.y)>=1){L2.known=1;nvLog(`Vos vigies repèrent un repaire de ${PIRD[k].n} à ${L2.site} : palissade, cales sèches, liburnes tirées sur la grève.`)}
     // une armée débarquée tout près brûle le repaire
-    const a=S.armies.find(a=>!a.dead&&!a.ship&&!a.g&&(a.side==='car'||a.side==='rom')&&Math.hypot(a.x-L2.x,a.y-L2.y)<5&&a.units.length>=2);if(a)flG(a,()=>burnLair(k,a.side,`${a.name} débarque et donne l'assaut`))}
+    const a=S.armies.find(a=>!a.dead&&!a.ship&&!a.g&&sidesList().includes(a.side)&&Math.hypot(a.x-L2.x,a.y-L2.y)<5&&a.units.length>=2);if(a)flG(a,()=>burnLair(k,a.side,`${a.name} débarque et donne l'assaut`))}
   for(const b of V.bands.slice())bandDaily(b);
   // ce que voient vos vigies ; pirates suivis jusqu'à leur repaire
   for(const b of V.bands){if(visAt(b.x,b.y)<2)continue;V.seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n};const L=V.lairs[b.k];
@@ -220,22 +220,22 @@ function navDaily(d){navInit();const V=nvV();
   for(const id in V.seen)if(d-V.seen[id].d>40||!V.bands.some(b=>b.id==id))delete V.seen[id];
   V.fx=V.fx.filter(e=>S.day-e.d<5);
   // missions des flottes du joueur
-  for(const f of S.fleets){if(f.side!=='car'||f.inG||f.cargo.length)continue;const t=f.task;if(!t||f.chase)continue;
-    if(t.k==='hunt'){const vb=V.bands.filter(b=>visAt(b.x,b.y)>=1&&Math.hypot(b.x-f.x,b.y-f.y)<220).sort((p,q)=>Math.hypot(p.x-f.x,p.y-f.y)-Math.hypot(q.x-f.x,q.y-f.y))[0];
-      if(vb){setChase(f,{k:'p',id:vb.id});nvLog(`${f.name} a repéré ${PIRD[vb.k].n} : elle leur donne la chasse.`);continue}
+  for(const f of S.fleets){if(!isHuman(f.side)||f.inG||f.cargo.length)continue;const t=f.task;if(!t||f.chase)continue;
+    if(t.k==='hunt'){const vb=V.bands.filter(b=>visSide(f.side,b.x,b.y)>=1&&Math.hypot(b.x-f.x,b.y-f.y)<220).sort((p,q)=>Math.hypot(p.x-f.x,p.y-f.y)-Math.hypot(q.x-f.x,q.y-f.y))[0];
+      if(vb){setChase(f,{k:'p',id:vb.id});if(f.side===ME())nvLog(`${f.name} a repéré ${PIRD[vb.k].n} : elle leur donne la chasse.`);continue}
       if(f.legs.length)continue;
       const sg=Object.values(V.seen).filter(s=>d-s.d<25&&Math.hypot(s.x-f.x,s.y-f.y)>15).sort((p,q)=>q.d-p.d)[0];
       const kl=Object.values(V.lairs).filter(L=>L.known&&!L.dead).sort((p,q)=>Math.hypot(p.ax-f.x,p.ay-f.y)-Math.hypot(q.ax-f.x,q.ay-f.y))[0];
       let goal=sg?[sg.x,sg.y]:kl?[kl.ax+(nvR()-.5)*30,kl.ay+(nvR()-.5)*30]:null;
       if(!goal){const a=nvR()*6.283;goal=[f.x+Math.cos(a)*80,f.y+Math.sin(a)*80]}
       if(!landFine(goal[0],goal[1])){const L=fleetLegsTo(f,goal[0],goal[1]);if(L){f.legs=L;f.at=null;f.dest=null}}}
-    if(t.k==='course'){const m=merchants().filter(m=>hostileSides('car',m.r.side)&&visAt(m.x,m.y)===2&&Math.hypot(m.x-f.x,m.y-f.y)<150).sort((p,q)=>Math.hypot(p.x-f.x,p.y-f.y)-Math.hypot(q.x-f.x,q.y-f.y))[0];
+    if(t.k==='course'){const m=merchants().filter(m=>hostileSides(f.side,m.r.side)&&visSide(f.side,m.x,m.y)===2&&Math.hypot(m.x-f.x,m.y-f.y)<150).sort((p,q)=>Math.hypot(p.x-f.x,p.y-f.y)-Math.hypot(q.x-f.x,q.y-f.y))[0];
       if(m)setChase(f,{k:'m',r:m.r.id,i:m.i})}}
   // IA : les escadres ennemies en mer chassent pirates, flottes plus faibles et marchands qu'elles voient
-  for(const f of S.fleets){if(f.side==='car'||f.inG||f.at!=null||f.cargo.length||f.ai||f.chase||warN(f)<8)continue;const fp=fleetPow(f);
+  for(const f of S.fleets){if(isHuman(f.side)||f.inG||f.at!=null||f.cargo.length||f.ai||f.chase||warN(f)<8)continue;const fp=fleetPow(f);
     const b=V.bands.find(b=>!atLair(b)&&Math.hypot(b.x-f.x,b.y-f.y)<60&&bandPow(b)<fp);if(b){setChase(f,{k:'p',id:b.id});continue}
-    const e=S.fleets.find(o=>o.side==='car'&&o.at==null&&!o.inG&&Math.hypot(o.x-f.x,o.y-f.y)<120&&visAtR(o.x,o.y)===2&&fleetPow(o)<fp*.9);if(e){setChase(f,{k:'f',id:e.id});continue}
-    const m=merchants().find(m=>m.r.side==='car'&&Math.hypot(m.x-f.x,m.y-f.y)<100&&visAtR(m.x,m.y)===2);if(m)setChase(f,{k:'m',r:m.r.id,i:m.i})}}
+    const e=S.fleets.find(o=>o.side!==f.side&&hostileSides(f.side,o.side)&&o.at==null&&!o.inG&&Math.hypot(o.x-f.x,o.y-f.y)<120&&visSide(f.side,o.x,o.y)===2&&fleetPow(o)<fp*.9);if(e){setChase(f,{k:'f',id:e.id});continue}
+    const m=merchants().find(m=>m.r.side!==f.side&&hostileSides(f.side,m.r.side)&&Math.hypot(m.x-f.x,m.y-f.y)<100&&visSide(f.side,m.x,m.y)===2);if(m)setChase(f,{k:'m',r:m.r.id,i:m.i})}}
 
 /* ---- en continu : mouvements, poursuites, escortes, rencontres ---- */
 function navTick(dd){if(!S.nav)navInit();if(S.cur||S.over||NAVQ.length)return;const V=nvV();
@@ -258,12 +258,12 @@ function lairDef(k){const L=nvV().lairs[k];return {t:'p',o:{id:-1,k,chef:L.chef,
 function burnLair(k,side,how){const V=nvV(),L=V.lairs[k];if(!L||L.dead)return;L.dead=1;L.known=1;L.burnt=Math.floor(S.day);S.pir[k]=S.day+720;
   const g=L.loot+40;S.gold[side]=(S.gold[side]||0)+g;const n=V.bands.filter(b=>b.k===k).length;V.bands=V.bands.filter(b=>b.k!==k);bounty(k,side);
   V.fx.push({x:L.x,y:L.y,d:S.day,fire:1});
-  if(side==='car'){nvLog(`${how||'Vos galères donnent l\'assaut'} : le repaire de ${L.site} brûle. ${L.chef} est pris, ${n?'ses bandes se dispersent, ':''}${g} or de butin. La mer est sûre pour deux ans.`);
+  if(side===ME()){nvLog(`${how||'Vos galères donnent l\'assaut'} : le repaire de ${L.site} brûle. ${L.chef} est pris, ${n?'ses bandes se dispersent, ':''}${g} or de butin. La mer est sûre pour deux ans.`);
     if(typeof evCard==='function')evCard('Repaire incendié',`Le repaire des ${PIRD[k].n} à ${L.site} n'est plus que cendres. Butin : ${g} or ; vos routes marchandes ne craignent plus rien dans ces eaux pendant deux ans.`,true)}
-  else if(visAt(L.x,L.y)>=1||S.trade&&S.trade.some(r=>r.side==='car'))nvLog(`${sideName(side)} a brûlé le repaire des ${PIRD[k].n} à ${L.site}.`)}
+  else if(visAt(L.x,L.y)>=1||S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`${sideName(side)} a brûlé le repaire des ${PIRD[k].n} à ${L.site}.`)}
 function lairNear(f){return Object.values(nvV().lairs).find(L=>L.known&&!L.dead&&Math.hypot(L.ax-f.x,L.ay-f.y)<14)}
 function assaultLair(f,tac){const L=lairNear(f);if(!L)return null;const D=lairDef(L.k),A=nvP('f',f);D.o.n=Math.round(D.o.n*1.3);
-  const res=nvFight(A,D,tac||aiTac(A),'abord');if(res.aWin)flG(f,()=>burnLair(L.k,f.side,`${f.name} force l'entrée de la crique`));else{L.gar=Math.max(4,D.o.n);if(f.side==='car')nvLog(`L'assaut sur ${L.site} échoue : les pirates tiennent la crique.`)}
+  const res=nvFight(A,D,tac||aiTac(A),'abord');if(res.aWin)flG(f,()=>burnLair(L.k,f.side,`${f.name} force l'entrée de la crique`));else{L.gar=Math.max(4,D.o.n);if(f.side===ME())nvLog(`L'assaut sur ${L.site} échoue : les pirates tiennent la crique.`)}
   res.lair=L;return res}
 
 /* ---- fenêtres : rencontre, résultat ---- */
@@ -367,7 +367,7 @@ function drawNav(s,w,h){if(!S||!S.nav)return;const V=nvV(),now=performance.now()
     if(Math.sin(now*7+st.id)>.97){ctx.strokeStyle='rgba(255,250,200,.9)';ctx.lineWidth=1.5;const lx=X+(Math.sin(st.id*3+Math.floor(now))*R*.4);ctx.beginPath();ctx.moveTo(lx,Y-R*.3);ctx.lineTo(lx+4,Y-R*.1);ctx.lineTo(lx-3,Y);ctx.lineTo(lx+3,Y+R*.2);ctx.stroke()}
     if(R>40){ctx.font='italic 12px Marcellus, Georgia, serif';ctx.textAlign='center';ctx.fillStyle='rgba(230,236,240,.85)';ctx.fillText('Tempête',X,Y+4)}}
   // routes : marchands
-  if(s>=.35)for(const m of merchants()){const mine=m.r.side==='car';if(!inS(m.x,m.y,20))continue;if(!mine&&visAt(m.x,m.y)<2)continue;const c=FAC[m.r.side]?FAC[m.r.side].c:[200,200,200];
+  if(s>=.35)for(const m of merchants()){const mine=m.r.side===ME();if(!inS(m.x,m.y,20))continue;if(!mine&&visAt(m.x,m.y)<2)continue;const c=FAC[m.r.side]?FAC[m.r.side].c:[200,200,200];
     nvShip(view.ox+m.x*s,view.oy+m.y*s,Math.max(5,Math.min(10,s*1.4)),m.ang,'#8a6a44',`rgb(${c.map(v=>Math.round(v+(255-v)*.55)).join(',')})`)}
   // repaires connus
   for(const L of Object.values(V.lairs)){if(!L.known||!inS(L.x,L.y,30))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;
@@ -387,7 +387,7 @@ function drawNav(s,w,h){if(!S||!S.nav)return;const V=nvV(),now=performance.now()
   for(const id in V.seen){const sg=V.seen[id],b=V.bands.find(x=>x.id==id);if(!b||b._p||!inS(sg.x,sg.y,30))continue;const X=view.ox+sg.x*s,Y=view.oy+sg.y*s,k=Math.floor(S.day)-sg.d;ctx.globalAlpha=.55;skull(X,Y,7,'#efe6d2');ctx.globalAlpha=1;
     ctx.font='600 10px Georgia,serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,16,12,.8)';const t=`pirates ${sg.rep?'signalés':'vus'} ${k<1?'à l\'instant':'il y a '+k+' j'}`;ctx.strokeText(t,X,Y+16);ctx.fillStyle='#efe6d2';ctx.fillText(t,X,Y+16)}
   // poursuites
-  for(const f of S.fleets){if(f.side!=='car'||!f.chase)continue;const t=chaseTgt(f.chase);if(!t||visAt(t.x,t.y)<1)continue;ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(220,70,50,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(view.ox+f.x*s,view.oy+f.y*s);ctx.lineTo(view.ox+t.x*s,view.oy+t.y*s);ctx.stroke();ctx.setLineDash([])}
+  for(const f of S.fleets){if(f.side!==ME()||!f.chase)continue;const t=chaseTgt(f.chase);if(!t||visAt(t.x,t.y)<1)continue;ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(220,70,50,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(view.ox+f.x*s,view.oy+f.y*s);ctx.lineTo(view.ox+t.x*s,view.oy+t.y*s);ctx.stroke();ctx.setLineDash([])}
   // traces de combat
   for(const e of V.fx){if(!inS(e.x,e.y,20))continue;const X=view.ox+e.x*s,Y=view.oy+e.y*s,a=Math.max(0,1-(S.day-e.d)/5);ctx.globalAlpha=a;
     ctx.fillStyle=e.fire?'rgba(230,120,40,.8)':'rgba(90,60,30,.8)';for(let k=0;k<6;k++){ctx.fillRect(X+Math.cos(k*1.7)*7-2,Y+Math.sin(k*2.3)*5-1,4,2)}
@@ -408,8 +408,8 @@ function lairPanel(L){const nb=bandsOf(L.k).length;
   return `<h2>Repaire de ${esc(L.site)}</h2><p><span class="tag">${esc(PIRD[L.k].n)}</span><span class="tag">${esc(L.chef)}</span></p><p>${nb} bande${nb>1?'s':''} en activité · défenses ≈ ${L.gar} liburnes et une palissade · butin entassé ≈ ${Math.round(L.loot)} or.</p>
     <p class="sub">Amenez une flotte (6 galères au moins) au mouillage et donnez l'assaut depuis son panneau ; des troupes embarquées aident beaucoup. Ou débarquez une armée tout près : elle brûle le repaire.</p>`}
 const _fleetPanelN=fleetPanel;
-fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!=='car'||!S.nav)return h;
-  const c=f.chase,lab=c&&chaseLabel(c),L=lairNear(f),mine=S.trade?S.trade.filter(r=>r.side==='car'):[];const t=f.task&&f.task.k;
+fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!==ME()||!S.nav)return h;
+  const c=f.chase,lab=c&&chaseLabel(c),L=lairNear(f),mine=S.trade?S.trade.filter(r=>r.side===ME()):[];const t=f.task&&f.task.k;
   h+=`<h3>Missions</h3>${c&&lab?`<p>Poursuit <b>${esc(lab)}</b>${c.lost?' (perdu de vue)':''}. <button id="nvStop" type="button">Cesser</button></p>`:''}
     <div class="row"><button id="nvHunt" type="button" class="${t==='hunt'?'on':''}" ${warN(f)?'':'disabled'} title="Va où les pirates ont été vus, fouille les parages, les poursuit dès qu'elle les voit">Chasse aux pirates</button>
     <button id="nvCourse" type="button" class="${t==='course'?'on':''}" ${warN(f)>=3?'':'disabled'} title="Guette les marchands ennemis et les arraisonne (3 galères au moins)">Guerre de course</button></div>
@@ -418,7 +418,7 @@ fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!=='car
     <p class="sub">Vitesse ${Math.round(fSpeed(f))} km/jour (pirates ${NV.psp}). <b>Clic droit</b> sur des pirates, une flotte ennemie ou un marchand ennemi : poursuite.</p>`;
   return h};
 const _bindFleetN=bindFleet;
-bindFleet=function(f){_bindFleetN.apply(this,arguments);if(f.side!=='car'||!S.nav)return;const R=()=>renderAll();
+bindFleet=function(f){_bindFleetN.apply(this,arguments);if(f.side!==ME()||!S.nav)return;const R=()=>renderAll();
   if($('nvStop'))$('nvStop').onclick=()=>{f.chase=null;f.legs=[];R()};
   if($('nvHunt'))$('nvHunt').onclick=()=>{if(f.inG)leavePort(f);f.task=f.task&&f.task.k==='hunt'?null:{k:'hunt'};f.chase=null;if(f.task)nvLog(`${f.name} part en chasse contre les pirates.`);navDaily_hunt(f);R()};
   if($('nvCourse'))$('nvCourse').onclick=()=>{if(f.inG)leavePort(f);f.task=f.task&&f.task.k==='course'?null:{k:'course'};f.chase=null;R()};
@@ -427,10 +427,10 @@ bindFleet=function(f){_bindFleetN.apply(this,arguments);if(f.side!=='car'||!S.na
 function navDaily_hunt(f){if(!f.task||f.task.k!=='hunt')return;const V=nvV();const vb=V.bands.find(b=>visAt(b.x,b.y)>=1&&Math.hypot(b.x-f.x,b.y-f.y)<220);if(vb){setChase(f,{k:'p',id:vb.id});return}
   const sg=Object.values(V.seen).sort((p,q)=>q.d-p.d)[0];if(sg){const L=fleetLegsTo(f,sg.x,sg.y);if(L){f.legs=L;f.at=null;f.dest=null}}}
 const _orderFleetN=orderFleet;
-orderFleet=function(f,mx,my){if(S.nav&&f.side==='car'){
+orderFleet=function(f,mx,my){if(S.nav&&f.side===ME()){
     const b=pickBand(mx,my);if(b&&visAt(b.x,b.y)>=1){setChase(f,{k:'p',id:b.id});f.task=f.task&&f.task.k==='hunt'?f.task:null;nvLog(`${f.name} donne la chasse aux ${PIRD[b.k].n}.`);return true}
-    const o=pickFleet(mx,my,14);if(o&&o.side!=='car'&&hostileSides('car',o.side)&&visAt(o.x,o.y)>=1&&o.at==null&&!o.inG){setChase(f,{k:'f',id:o.id});f.task=null;return true}
-    const m=merchants().find(m=>m.r.side!=='car'&&hostileSides('car',m.r.side)&&visAt(m.x,m.y)===2&&Math.hypot(view.ox+m.x*view.s-mx,view.oy+m.y*view.s-my)<12);if(m){setChase(f,{k:'m',r:m.r.id,i:m.i});f.task=null;return true}}
+    const o=pickFleet(mx,my,14);if(o&&o.side!==ME()&&hostileSides(ME(),o.side)&&visAt(o.x,o.y)>=1&&o.at==null&&!o.inG){setChase(f,{k:'f',id:o.id});f.task=null;return true}
+    const m=merchants().find(m=>m.r.side!==ME()&&hostileSides(ME(),m.r.side)&&visAt(m.x,m.y)===2&&Math.hypot(view.ox+m.x*view.s-mx,view.oy+m.y*view.s-my)<12);if(m){setChase(f,{k:'m',r:m.r.id,i:m.i});f.task=null;return true}}
   if(f)f.chase=null;return _orderFleetN.apply(this,arguments)};
 const _renderSideN=renderSide;
 renderSide=function(){if(S&&S.nav&&sel&&(sel.p!=null||sel.L!=null)){const el=$('side');
@@ -472,7 +472,7 @@ drawDynamic=function(w,h,s){const r=_drawDynamicN.apply(this,arguments);try{draw
     const b=pickBand(mx,my);if(b){sel={p:b.id};preview=null;renderAll();return}
     const L=pickLair(mx,my);if(L&&(!sel||sel.n!=null||sel.v!=null)){sel={L:L.k};preview=null;renderAll()}});
   cv.addEventListener('pointermove',e=>{if(!S||!S.nav)return;const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,b=pickBand(mx,my),tip=$('tip');
-    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side==='car'?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} liburnes`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
+    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side===ME()?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} liburnes`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
     const L=pickLair(mx,my);if(L){tip.hidden=false;tip.textContent=`Repaire ${deN(PIRD[L.k].n)} · ${L.site}`;tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px'}})}
 window.__naval={navInit,navDaily,navTick,spawnBand,newLair,merchants,merchPos,nvFight,nvContact,assaultLair,burnLair,fleetPow,bandPow,setChase,stormsDaily,nvP,
   cfg3D:e=>nv3Cfg(e.A,e.B),nv3Open,nv3Apply,nv3Close,get NV3(){return NV3},
