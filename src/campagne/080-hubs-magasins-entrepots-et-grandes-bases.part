@@ -9,8 +9,8 @@
    - Prise : qui prend un hub prend son stock. Greniers romains de départ à Cannes et à Placentia.
    - Vue Logistique (bouton du haut) : rayons, chaîne, hubs isolés, lignes des armées.
    État : S.dep[id] = {f, auto, fr (gratuit : hub de départ ou de l'IA)}, S.hub0, convoi entre hubs c.hub = indice du lieu visé. */
-const HUB_SIDE=s=>s==='car'||s==='rom';
-const HUB_HUM=s=>s==='car'||(typeof MPRH==='function'&&MPRH(s));
+const HUB_SIDE=s=>!!s&&sidesList().includes(s);
+const HUB_HUM=s=>isHuman(s)||(typeof MPRH==='function'&&MPRH(s));
 const HUB_N=['','Magasin de campagne','Entrepôt régional','Grande base'],HUB_R=[0,80,150,220],HUB_D=[0,12,28,60],HUB_LINK=250,HUB_GRAN={cannae:600};
 const hubLvl=n=>n.size>=3||(n.size===2&&YARD.has(n.id))?3:n.size===2?2:1;
 const HUB_XC=[60,120],hubExt=n=>(S&&S.dep&&S.dep[n.id]&&S.dep[n.id].x)||0,hubRad=n=>HUB_R[hubLvl(n)]+35*hubExt(n);
@@ -83,8 +83,8 @@ depotsDaily=function(){
     if(d.auto!=null){const a=S.armies.find(x=>x.id===d.auto&&!x.dead);if(!a||a.side!==o){delete d.auto;continue}
       if(a.ship||convsTo(a).some(c=>c.from===i))continue;const need=armyFoodMax(a)-aFood(a);
       if(need>=Math.min(40,armyFoodMax(a)*.35)&&d.f>=30&&Math.hypot(a.x-n.x,a.y-n.y)>3.5){const c=sendConvoy(i,a,need);
-        if(!c&&!d._np){d._np=1;if(o==='car')log(`Le dépôt de ${n.n} ne trouve pas de route vers ${a.name}.`)}else if(c)d._np=0}}}
-  for(const side of ['car','rom']){const net=hubNet(side);
+        if(!c&&!d._np){d._np=1;if(o===ME())log(`Le dépôt de ${n.n} ne trouve pas de route vers ${a.name}.`)}else if(c)d._np=0}}}
+  for(const side of sidesList()){const net=hubNet(side);
     for(const k in net.info){const I=net.info[k];if(!I.lk||I.up==null)continue;const n=N[k],U=N[I.up],d=S.dep[n.id],du=S.dep[U.id];if(!d||!du)continue;
       const amt=Math.min(hubCap(n)-d.f,hubDebit(n)*.6,du.f-hubCap(U)*.2);if(amt>0){d.f+=amt;du.f-=amt}}}
 };
@@ -120,7 +120,7 @@ function hubSupply(snap){
   let r;HUBD=true;try{r=_dH.apply(this,arguments)}finally{HUBD=false;if(S&&S.armies)for(const a of S.armies)if(a.line&&a.line.k==='hubl')a.line.k='line'}
   if(!S||S.cur||S.over)return r;
   try{hubSupply(snap);
-    for(const a of S.armies)if(!a.dead&&a.side==='car'&&pre.get(a)==='line'&&a.line&&a.line.k==='cut')log(`La ligne de ravitaillement de ${a.name} est coupée : plus aucun hub à portée.`);
+    for(const a of S.armies)if(!a.dead&&a.side===ME()&&pre.get(a)==='line'&&a.line&&a.line.k==='cut')log(`La ligne de ravitaillement de ${a.name} est coupée : plus aucun hub à portée.`);
     if(Math.floor(d)%30===0)hubAiMonthly()}catch(e){console.error(e)}
   return r}}
 // hubs gratuits : pas d'entretien
@@ -132,8 +132,8 @@ function hubSupply(snap){
     else{delete d.auto;let took=0,a=null,bd=8;for(const x of S.armies){if(x.dead||x.g||x.ship||x.side!==side)continue;const km=Math.hypot(x.x-n.x,x.y-n.y);if(km<bd){bd=km;a=x}}
       if(a){aFood(a);took=Math.max(0,Math.min(d.f,armyFoodMax(a)-a.food));a.food+=took;d.f-=took}
       d.f=Math.round(d.f*.7);d.fr=HUB_HUM(side)?0:1;
-      if(side==='car')log(`Vous saisissez les réserves de ${n.n} : ${Math.round(took)} rations pour l'armée, ${d.f} restent en magasin.`);
-      else if(prev==='car'&&f0>0)log(`L'ennemi s'empare de vos réserves à ${n.n} (${f0} rations).`)}}}catch(e){console.error(e)}
+      if(side===ME())log(`Vous saisissez les réserves de ${n.n} : ${Math.round(took)} rations pour l'armée, ${d.f} restent en magasin.`);
+      else if(prev===ME()&&f0>0)log(`L'ennemi s'empare de vos réserves à ${n.n} (${f0} rations).`)}}}catch(e){console.error(e)}
   return r}}
 // ---- convois entre hubs ----
 function hubConvoy(i,j,amt){const n=N[i],d=S.dep[n.id];if(!d||!S.dep[N[j].id]||i===j)return null;amt=Math.min(d.f,amt,CONV_MAX);if(amt<10)return null;
@@ -141,7 +141,7 @@ function hubConvoy(i,j,amt){const n=N[i],d=S.dep[n.id];if(!d||!S.dep[N[j].id]||i
   if(!order(c,N[j].x,N[j].y,j))return null;d.f-=amt;S.conv.push(c);return c}
 {const _mcH=moveConvoys;moveConvoys=function(dd){const L=(S.conv||[]).filter(c=>c.hub!=null);_mcH.apply(this,arguments);
   for(const c of L){if(S.conv.includes(c))continue;const n=N[c.hub],d=S.dep[n.id];
-    if(Math.hypot(c.x-n.x,c.y-n.y)<1.5&&d&&ownerN(c.hub)===c.side){d.f+=c.food;if(c.side==='car')log(`Un convoi livre ${Math.round(c.food)} rations au hub de ${n.n}.`)}}}}
+    if(Math.hypot(c.x-n.x,c.y-n.y)<1.5&&d&&ownerN(c.hub)===c.side){d.f+=c.food;if(c.side===ME())log(`Un convoi livre ${Math.round(c.food)} rations au hub de ${n.n}.`)}}}}
 // ---- interface : ville ----
 function hubState(i,side){const I=hubNet(side).info[i];if(!I)return '';
   if(hubSieged(i,side))return '<b style="color:var(--bad)">assiégé</b>';
@@ -150,26 +150,26 @@ function hubState(i,side){const I=hubNet(side).info[i];if(!I)return '';
   return I.sea?`relié par mer à ${N[I.up].n}`:`relié à ${N[I.up].n} (${I.km} km de route)`}
 {const _tbH=townBlock;townBlock=function(i,main){let h=_tbH.apply(this,arguments);try{const n=N[i];if(!S||!S.gens||n.col)return h;hubInit();
   const o=ownerN(i),d=S.dep[n.id],lv=hubLvl(n),nm=HUB_N[lv];
-  if(o==='car'){
-    if(d){const info=`<p class="sub">Rayon servi ${hubRad(n)} km · débit ${hubDebit(n)} rations par jour${hubCross(n)?' (carrefour)':''} · ${hubState(i,'car')}</p>`;
+  if(o===ME()){
+    if(d){const info=`<p class="sub">Rayon servi ${hubRad(n)} km · débit ${hubDebit(n)} rations par jour${hubCross(n)?' (carrefour)':''} · ${hubState(i,ME())}</p>`;
       if(h.includes('<h3>Dépôt de vivres</h3>'))h=h.replace('<h3>Dépôt de vivres</h3>',`<h3>${nm}</h3>`+info).replace(`+${Math.round(depProd(n))} par jour`,`+${Math.round(hubProd(n))} par jour`);
       else h+=`<h3>${nm}</h3>${info}<p>${Math.round(d.f)} / ${hubCap(n)} rations <span class="sub">· +${Math.round(hubProd(n))} par jour</span></p>`;
-      {const x=d.x||0,up=x<2?`<div class="row"><button data-hubup="${i}" type="button" ${S.gold.car<HUB_XC[x]?'disabled':''} title="Plus de chariots, de bêtes et de magasins : le hub sert plus loin et livre plus">Agrandir le hub (${HUB_XC[x]}) : rayon +35 km, débit +25 %</button></div>`:`<p class="sub">Hub agrandi au maximum.</p>`;
+      {const x=d.x||0,up=x<2?`<div class="row"><button data-hubup="${i}" type="button" ${S.gold[ME()]<HUB_XC[x]?'disabled':''} title="Plus de chariots, de bêtes et de magasins : le hub sert plus loin et livre plus">Agrandir le hub (${HUB_XC[x]}) : rayon +35 km, débit +25 %</button></div>`:`<p class="sub">Hub agrandi au maximum.</p>`;
         const q0=h.indexOf(`<h3>${nm}</h3>`),q1=q0<0?-1:h.indexOf('<h3',q0+8);h=q1<0?h+up:h.slice(0,q1)+up+h.slice(q1)}
-      const oth=[];for(const id in S.dep){const j=NI[id];if(j!=null&&j!==i&&ownerN(j)==='car')oth.push(N[j])}
+      const oth=[];for(const id in S.dep){const j=NI[id];if(j!=null&&j!==i&&ownerN(j)===ME())oth.push(N[j])}
       oth.sort((p,q)=>Math.hypot(p.x-n.x,p.y-n.y)-Math.hypot(q.x-n.x,q.y-n.y));
       if(oth.length){const ss='font:inherit;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:4px;padding:3px;max-width:170px';
         const tr=`<div class="rec"><select data-hubto="${i}" style="${ss}">${oth.slice(0,12).map(m=>`<option value="${m.i}">${esc(m.n)} (${Math.round(Math.hypot(m.x-n.x,m.y-n.y))} km)</option>`).join('')}</select><button data-hubsend="${i}" type="button" ${d.f<40?'disabled':''} title="Un convoi de chariots porte jusqu'à ${CONV_MAX} rations vers un autre de vos hubs. Il peut être intercepté.">Transférer des rations</button></div>`;
         const p0=h.indexOf(`<h3>${nm}</h3>`),p1=p0<0?-1:h.indexOf('<h3',p0+8);h=p1<0?h+tr:h.slice(0,p1)+tr+h.slice(p1)}}
-    else if(n.size<1)h+=`<h3>${nm}</h3><p class="sub">Un magasin ici sert vos armées à ${hubRad(n)} km à la ronde (${hubDebit(n)} rations par jour) et prolonge votre chaîne de ravitaillement.</p><div class="row"><button data-depmk="${i}" type="button" ${S.gold.car<30?'disabled':''}>Établir un magasin (30, puis 2 par mois)</button></div>`;
+    else if(n.size<1)h+=`<h3>${nm}</h3><p class="sub">Un magasin ici sert vos armées à ${hubRad(n)} km à la ronde (${hubDebit(n)} rations par jour) et prolonge votre chaîne de ravitaillement.</p><div class="row"><button data-depmk="${i}" type="button" ${S.gold[ME()]<30?'disabled':''}>Établir un magasin (30, puis 2 par mois)</button></div>`;
     else h=h.replace('<h3>Dépôt de vivres</h3>',`<h3>${nm} (à établir)</h3><p class="sub">Rayon servi ${hubRad(n)} km · débit ${hubDebit(n)} rations par jour${hubCross(n)?' (carrefour)':''}.</p>`)}
   else if(d&&HUB_SIDE(o)&&visAt(n.x,n.y)>=1)h+=`<p class="sub">${nm} ennemi${n.id==='cannae'?' (grenier de l\'armée romaine)':''} : environ ${Math.max(50,Math.round(d.f/50)*50)} rations à saisir.</p>`;
   }catch(e){console.error(e)}return h}}
 {const _btH=bindTown;bindTown=function(){const r=_btH.apply(this,arguments);try{
   document.querySelectorAll('[data-hubsend]').forEach(b=>b.onclick=()=>{const i=+b.dataset.hubsend,s=document.querySelector(`[data-hubto="${i}"]`);if(!s)return;const j=+s.value,d=S.dep[N[i].id];if(!d)return;
     const c=hubConvoy(i,j,Math.min(CONV_MAX,d.f-20));log(c?`Un convoi de ${Math.round(c.food)} rations part de ${N[i].n} vers ${N[j].n}.`:`Aucune route de ${N[i].n} vers ${N[j].n}.`);renderAll()});
-  document.querySelectorAll('[data-hubup]').forEach(b=>b.onclick=()=>{const i=+b.dataset.hubup,d=S.dep[N[i].id];if(!d)return;const x=d.x||0;if(x>=2||S.gold.car<HUB_XC[x])return;
-    const fn=()=>{S.gold.car-=HUB_XC[x];d.x=x+1;log(`Le hub de ${N[i].n} est agrandi : il sert maintenant ${hubRad(N[i])} km à la ronde.`);return true};
+  document.querySelectorAll('[data-hubup]').forEach(b=>b.onclick=()=>{const i=+b.dataset.hubup,d=S.dep[N[i].id];if(!d)return;const x=d.x||0;if(x>=2||S.gold[ME()]<HUB_XC[x])return;
+    const fn=()=>{S.gold[ME()]-=HUB_XC[x];d.x=x+1;log(`Le hub de ${N[i].n} est agrandi : il sert maintenant ${hubRad(N[i])} km à la ronde.`);return true};
     try{if(typeof mpdWith==='function')mpdWith(null,fn);else fn()}catch(e){fn()}HNET={};renderAll()});
   document.querySelectorAll('[data-depmk]').forEach(b=>b.addEventListener('click',()=>{HNET={}}))}catch(e){console.error(e)}return r}}
 // ---- interface : armée ----
@@ -197,7 +197,7 @@ function hubSea(i,j){const key=i+'-'+j;let P=HSEA.get(key);if(P)return P;const A
   P=[{x:A.x,y:A.y},...D,{x:B.x,y:B.y}];HSEA.set(key,P);return P}
 function hubDraw(s,inV){
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  for(const side of ['car','rom']){const net=hubNet(side),own=side==='car',col=own?'120,200,110':'214,96,80';
+  for(const side of sidesList()){const net=hubNet(side),own=side===ME(),col=own?'120,200,110':'214,96,80';
     for(const k in net.info){const I=net.info[k],n=N[k],d=S.dep[n.id];if(!d||(!own&&visAt(n.x,n.y)<1))continue;
       const lv=hubLvl(n),R=hubRad(n),X=view.ox+n.x*s,Y=view.oy+n.y*s,ok=I.lk&&!hubSieged(+k,side);
       if(inV(n.x,n.y,R*s+40)){ctx.beginPath();ctx.arc(X,Y,R*s,0,7);ctx.fillStyle=`rgba(${ok?col:'230,150,60'},.10)`;ctx.fill();
@@ -216,7 +216,7 @@ function hubDraw(s,inV){
       if(own||s>1){ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,20,10,.9)';ctx.fillStyle='#f4e2b0';
         const t=own?`${Math.round(d.f)} · ${hubDebit(n)}/j`:`≈${Math.max(50,Math.round(d.f/50)*50)}`;ctx.strokeText(t,X,Y-w/2-4);ctx.fillText(t,X,Y-w/2-4)}}}
   // lignes de vos armées
-  for(const a of S.armies){if(a.dead||a.g||a.side!=='car'||a.ship||!a.line||!inV(a.x,a.y,60))continue;const X=view.ox+a.x*s,Y=view.oy+a.y*s;
+  for(const a of S.armies){if(a.dead||a.g||a.side!==ME()||a.ship||!a.line||!inV(a.x,a.y,60))continue;const X=view.ox+a.x*s,Y=view.oy+a.y*s;
     if(a.line.k==='line'&&a.line.hub){const n=N[a.line.from],q=a.line.q==null?1:a.line.q;ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(view.ox+n.x*s,view.oy+n.y*s);ctx.setLineDash([8,5]);ctx.lineWidth=2.4;ctx.strokeStyle=q>=.99?'#a8e08a':'#f0c050';ctx.stroke();ctx.setLineDash([])}
     else if(a.line.k==='cut'){ctx.beginPath();ctx.arc(X,Y,16,0,7);ctx.lineWidth=3;ctx.strokeStyle='#e0553a';ctx.stroke()}}
   ctx.restore()}
@@ -227,12 +227,12 @@ function hubPanel(){let el=$('hubLeg');
   if(!HUBV){if(el)el.remove();hubPlace(null);return}
   if(!el){el=document.createElement('div');el.id='hubLeg';el.style.cssText='position:fixed;left:12px;bottom:12px;z-index:40;width:min(360px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:rgba(30,22,12,.94);border:1px solid var(--line,#8a6a3a);border-radius:8px;padding:10px 12px;color:var(--ink,#f0e2c0);font:14px/1.35 Barlow Semi Condensed,Arial Narrow,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)';document.body.appendChild(el)}
   hubPlace(el);
-  const net=hubNet('car'),L=Object.keys(net.info).map(k=>N[k]).sort((p,q)=>hubLvl(q)-hubLvl(p)||p.n.localeCompare(q.n));
-  const cut=S.armies.filter(a=>!a.dead&&!a.g&&a.side==='car'&&a.line&&a.line.k==='cut');
+  const net=hubNet(ME()),L=Object.keys(net.info).map(k=>N[k]).sort((p,q)=>hubLvl(q)-hubLvl(p)||p.n.localeCompare(q.n));
+  const cut=S.armies.filter(a=>!a.dead&&!a.g&&a.side===ME()&&a.line&&a.line.k==='cut');
   let h=`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Logistique</b><button id="hubX" type="button" title="Fermer la vue">Fermer</button></div>`;
   h+=`<p class="sub" style="margin:4px 0 6px">Cercle : zone servie par un hub. Trait vert : chaîne par la route vers une grande base. Tirets bleus : chaîne par mer, de port à port. Orange : hub isolé. Tirets : ligne d'une armée (jaune si elle n'est pas servie en entier). Cercle rouge : armée sans hub à portée.</p>`;
   if(cut.length)h+=`<p style="margin:0 0 6px;color:var(--bad,#e0553a)">Sans ravitaillement : ${cut.map(a=>esc(a.name)).join(', ')}.</p>`;
-  h+=`<details id="hubDet" ${HUBO?'open':''}><summary style="cursor:pointer;margin:2px 0 4px">Vos hubs (${L.length})</summary>`+L.map(n=>{const d=S.dep[n.id],I=net.info[n.i],ok=I.lk&&!hubSieged(n.i,'car');return `<div class="rec"><span><b>${esc(n.n)}</b> <span class="sub">· ${HUB_N[hubLvl(n)].toLowerCase()} · ${Math.round(d.f)}/${hubCap(n)} · ${hubDebit(n)}/j${ok?'':' · <b style="color:var(--bad,#e0553a)">'+(I.lk?'assiégé':'isolé')+'</b>'}</span></span><button data-hubgo="${n.i}" type="button">Voir</button></div>`}).join('')||'<p class="sub">Aucun hub. Établissez-en un dans une de vos villes.</p>';
+  h+=`<details id="hubDet" ${HUBO?'open':''}><summary style="cursor:pointer;margin:2px 0 4px">Vos hubs (${L.length})</summary>`+L.map(n=>{const d=S.dep[n.id],I=net.info[n.i],ok=I.lk&&!hubSieged(n.i,ME());return `<div class="rec"><span><b>${esc(n.n)}</b> <span class="sub">· ${HUB_N[hubLvl(n)].toLowerCase()} · ${Math.round(d.f)}/${hubCap(n)} · ${hubDebit(n)}/j${ok?'':' · <b style="color:var(--bad,#e0553a)">'+(I.lk?'assiégé':'isolé')+'</b>'}</span></span><button data-hubgo="${n.i}" type="button">Voir</button></div>`}).join('')||'<p class="sub">Aucun hub. Établissez-en un dans une de vos villes.</p>';
   h+='</details>';el.innerHTML=h;$('hubDet').ontoggle=()=>{HUBO=$('hubDet').open};$('hubX').onclick=()=>hubToggle(false);
   el.querySelectorAll('[data-hubgo]').forEach(b=>b.onclick=()=>{const n=N[+b.dataset.hubgo];centerOn(n.x,n.y,Math.max(view.s,1.2));sel={n:n.i};renderAll()})}
 function hubToggle(v){HUBV=v==null?!HUBV:v;const b=$('bHub');if(b)b.classList.toggle('on',HUBV);try{hubInit()}catch(e){}hubPanel();try{renderAll()}catch(e){}}
@@ -257,14 +257,14 @@ const resBle=n=>RES_REG.bl[regOf(n)]||1;
 // ce qu'un lieu produit par mois : {ch,fe,bo,el}
 function resOf(n){if(n.col)return null;if(n._res!==undefined)return n._res;const g=regOf(n);let o=null;for(const k of RES_K){const v=RES_REG[k][g];if(v){o=o||{};o[k]=Math.round(v*RES_SZ[n.size]*(k==='el'?.5:1)*100)/100}}return n._res=o}
 // à quel camp un lieu livre, et quelle part
-function resSide(i){const o=ownerN(i);if(!o)return null;if(HUB_SIDE(o))return [o,1];const st=S.fac[o]&&S.fac[o].st,m=st&&/^(tribut|pacte|allie)_(car|rom)$/.exec(st);return m?[m[2],.5]:null}
+function resSide(i){const o=ownerN(i);if(!o)return null;if(HUB_SIDE(o))return [o,1];const st=S.fac[o]&&S.fac[o].st,m=st&&/^(tribut|pacte|allie)_(\w+)$/.exec(st);return m&&HUB_SIDE(m[2])?[m[2],.5]:null}
 // le hub qui reçoit la production d'un lieu (ou qui donne accès au réseau à une ville) : le sien, sinon le plus proche à 200 km
 function resHub(i,side){const n=N[i];if(S.dep[n.id]&&ownerN(i)===side)return i;let b=null,bd=200;for(const id in S.dep){const j=NI[id];if(j==null||ownerN(j)!==side)continue;const d=Math.hypot(N[j].x-n.x,N[j].y-n.y);if(d<bd){bd=d;b=j}}return b}
 function resLinked(i,side){const h=resHub(i,side);if(h==null)return false;const I=hubNet(side).info[h];return !!(I&&I.lk&&!hubSieged(h,side))}
 function resCap(side){let c=0;const info=hubNet(side).info;for(const k in info)if(info[k].lk)c+=hubLvl(N[k])*4;return Math.min(60,10+c)}
-function resInit(){if(S.res)return;S.res={car:{ch:0,fe:0,bo:0,el:0},rom:{ch:0,fe:0,bo:0,el:0}};
-  for(const s of ['car','rom']){let b=0;for(const id in S.dep){const j=NI[id];if(j!=null&&ownerN(j)===s&&hubLvl(N[j])===3)b++}const R=S.res[s];R.ch=4+2*b;R.fe=6+2*b;R.bo=6+2*b}
-  if(NI.carthago!=null&&HUB_SIDE(ownerN(NI.carthago)))S.res[ownerN(NI.carthago)].el=3}
+function resInit(){const fresh=!S.res;S.res=S.res||{};const L=sidesList().filter(s=>!S.res[s]);if(!L.length)return;for(const s of L)S.res[s]={ch:0,fe:0,bo:0,el:0};
+  for(const s of L){let b=0;for(const id in S.dep){const j=NI[id];if(j!=null&&ownerN(j)===s&&hubLvl(N[j])===3)b++}const R=S.res[s];R.ch=4+2*b;R.fe=6+2*b;R.bo=6+2*b}
+  if(fresh&&NI.carthago!=null&&HUB_SIDE(ownerN(NI.carthago)))S.res[ownerN(NI.carthago)].el=3}
 // production du mois, par camp : {tot:{…}, lost:{…}}
 let RES_INC=null;
 function resIncome(side){const key=Math.floor(S.day/2)+':'+Object.keys(S.dep).length;if(RES_INC&&RES_INC.S===S&&RES_INC.key===key&&RES_INC[side])return RES_INC[side];
@@ -274,7 +274,7 @@ function resIncome(side){const key=Math.floor(S.day/2)+':'+Object.keys(S.dep).le
     const ok=resLinked(n.i,side);for(const k in p)(ok?tot:lost)[k]+=p[k]*sd[1]}
   for(const k of RES_K){tot[k]=Math.round(tot[k]*10)/10;lost[k]=Math.round(lost[k]*10)/10}
   return RES_INC[side]={tot,lost}}
-function resMonthly(){resInit();for(const s of ['car','rom']){const inc=resIncome(s).tot,R=S.res[s],cap=resCap(s);for(const k of RES_K)R[k]=Math.min(Math.max(R[k],k==='el'?Math.max(4,cap/8):cap),R[k]+inc[k])}}
+function resMonthly(){resInit();for(const s of sidesList()){const inc=resIncome(s).tot,R=S.res[s],cap=resCap(s);for(const k of RES_K)R[k]=Math.min(Math.max(R[k],k==='el'?Math.max(4,cap/8):cap),R[k]+inc[k])}}
 // coût d'un régiment ou d'une escadre
 function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
 const RES_SHIP={quin:{bo:6},tri:{bo:4},trans:{bo:3}};
@@ -294,10 +294,10 @@ function resWhy(i,side,c){if(!c)return '';if(!resLinked(i,side))return "Cette vi
 // prise d'un hub : une part de la réserve change de mains
 {const _cpR=capture;capture=function(i,side){const prev=ownerN(i),had=S&&S.dep&&S.dep[N[i].id]&&HUB_SIDE(prev)&&prev!==side;let nb=0;if(had){resInit();const info=hubNet(prev).info;for(const k in info)if(info[k].lk)nb++}
   const r=_cpR.apply(this,arguments);try{if(had&&nb>0&&S.res){const P=S.res[prev],got=[];for(const k of RES_K){const x=Math.floor(P[k]/nb*hubLvl(N[i])/1.5);if(x<=0)continue;P[k]-=x;if(HUB_SIDE(side)){S.res[side][k]+=x;got.push(`${x} ${RES_N[k]}`)}}
-    if(got.length&&side==='car')log(`Dans les magasins de ${N[i].n} : ${got.join(', ')}.`);RES_INC=null}}catch(e){console.error(e)}return r}}
+    if(got.length&&side===ME())log(`Dans les magasins de ${N[i].n} : ${got.join(', ')}.`);RES_INC=null}}catch(e){console.error(e)}return r}}
 // achat par mer
-function resBuy(k){resInit();const n=k==='el'?1:5,c=RES_PRICE[k]*n;if((S.gold.car||0)<c||!resSeaOk('car'))return false;
-  const fn=()=>{S.gold.car-=c;S.res.car[k]+=n;log(`Des marchands livrent ${n} ${n>1?RES_N[k]:RES_N[k].replace(/x$|s$/,'')} à vos ports (−${c} or).`);return true};
+function resBuy(k){resInit();const n=k==='el'?1:5,c=RES_PRICE[k]*n;if((S.gold[ME()]||0)<c||!resSeaOk(ME()))return false;
+  const fn=()=>{S.gold[ME()]-=c;S.res[ME()][k]+=n;log(`Des marchands livrent ${n} ${n>1?RES_N[k]:RES_N[k].replace(/x$|s$/,'')} à vos ports (−${c} or).`);return true};
   try{if(typeof mpdWith==='function')return mpdWith(null,fn)}catch(e){}return fn()}
 function resSeaOk(side){const info=hubNet(side).info;for(const k in info){const n=N[k];if(info[k].lk&&n.port&&!hubBlocked(n)&&hubLvl(n)===3)return true}return false}
 // ---- interface ----
@@ -305,30 +305,30 @@ function resLine(side){resInit();const R=S.res[side],I=resIncome(side);return RE
 {const _tbR=townBlock;townBlock=function(i,main){let h=_tbR.apply(this,arguments);try{const n=N[i];if(!S||!S.gens||n.col)return h;const p=resOf(n),bl=resBle(n);if(!p&&bl===1)return h;
   const parts=[];if(p)for(const k in p)parts.push(`<b style="color:${RES_C[k]}">${RES_N[k]}</b> +${p[k]} par mois`);if(bl!==1)parts.push(bl>1?`<b style="color:${RES_C.bl}">terre à blé</b> (vivres des hubs ×${String(bl).replace('.',',')})`:`terre pauvre en blé (vivres des hubs ×${String(bl).replace('.',',')})`);
   let t=`<p class="sub">Ressources de ${esc(regOf(n)||'la région')} : ${parts.join(' · ')}`;
-  if(p){const sd=resSide(i);if(sd&&sd[0]==='car')t+=resLinked(i,'car')?(sd[1]<1?' · un allié vous en livre la moitié':''):' · <b style="color:var(--bad)">perdues : aucun hub relié à 200 km</b>'}
+  if(p){const sd=resSide(i);if(sd&&sd[0]===ME())t+=resLinked(i,ME())?(sd[1]<1?' · un allié vous en livre la moitié':''):' · <b style="color:var(--bad)">perdues : aucun hub relié à 200 km</b>'}
   t+='.</p>';const p1=h.indexOf('<h3');h=p1<0?h+t:h.slice(0,p1)+t+h.slice(p1)}catch(e){console.error(e)}return h}}
 {const _btR=bindTown;bindTown=function(){const r=_btR.apply(this,arguments);try{resInit();
   document.querySelectorAll('[data-rec],[data-recd]').forEach(b=>{const i=+b.dataset.n,n=N[i];if(!n)return;const d=b.dataset.recd!=null?desOf(+b.dataset.recd):null,t=d?d.base:b.dataset.rec,c=resCost(t);if(!c)return;
     const sp=b.parentElement&&b.parentElement.querySelector('.sub');if(sp&&!sp.dataset.res){sp.dataset.res=1;sp.insertAdjacentHTML('beforeend',` · ${resTxt(c)}`)}
-    if(b.disabled)return;const why=resWhy(i,'car',c);if(why){b.disabled=true;b.title=why;return}
-    const old=b.onclick;b.onclick=function(e){const id=n.id,had=!!S.q[id];const res=old&&old.call(this,e);try{if(!had&&S.q[id]){resPay('car',c);renderAll()}}catch(x){}return res}});
+    if(b.disabled)return;const why=resWhy(i,ME(),c);if(why){b.disabled=true;b.title=why;return}
+    const old=b.onclick;b.onclick=function(e){const id=n.id,had=!!S.q[id];const res=old&&old.call(this,e);try{if(!had&&S.q[id]){resPay(ME(),c);renderAll()}}catch(x){}return res}});
   document.querySelectorAll('[data-ship]').forEach(b=>{const i=+b.dataset.n,n=N[i],c=RES_SHIP[b.dataset.ship];if(!n||!c)return;
     const sp=b.parentElement&&b.parentElement.querySelector('.sub');if(sp&&!sp.dataset.res){sp.dataset.res=1;sp.insertAdjacentHTML('beforeend',` · ${resTxt(c)}`)}
-    if(b.disabled)return;const why=resWhy(i,'car',c);if(why){b.disabled=true;b.title=why;return}
-    const old=b.onclick;b.onclick=function(e){const id=n.id,had=!!S.fq[id];const res=old&&old.call(this,e);try{if(!had&&S.fq[id]){resPay('car',c);renderAll()}}catch(x){}return res}})}catch(e){console.error(e)}return r}}
+    if(b.disabled)return;const why=resWhy(i,ME(),c);if(why){b.disabled=true;b.title=why;return}
+    const old=b.onclick;b.onclick=function(e){const id=n.id,had=!!S.fq[id];const res=old&&old.call(this,e);try{if(!had&&S.fq[id]){resPay(ME(),c);renderAll()}}catch(x){}return res}})}catch(e){console.error(e)}return r}}
 // carte : lieux de production (vue Logistique)
 function resDraw(s,inV){if(s<.35)return;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 9px Barlow Semi Condensed, Arial Narrow, sans-serif';
-  for(const n of N){const p=resOf(n);if(!p||!inV(n.x,n.y,30))continue;const ks=Object.keys(p),sd=resSide(n.i),mine=sd&&sd[0]==='car',lost=mine&&!resLinked(n.i,'car');let X=view.ox+n.x*s-(ks.length-1)*8,Y=view.oy+n.y*s+17;
+  for(const n of N){const p=resOf(n);if(!p||!inV(n.x,n.y,30))continue;const ks=Object.keys(p),sd=resSide(n.i),mine=sd&&sd[0]===ME(),lost=mine&&!resLinked(n.i,ME());let X=view.ox+n.x*s-(ks.length-1)*8,Y=view.oy+n.y*s+17;
     for(const k of ks){ctx.beginPath();ctx.arc(X,Y,7,0,7);ctx.fillStyle=RES_C[k];ctx.globalAlpha=mine?1:.55;ctx.fill();ctx.lineWidth=lost?2.2:1.2;ctx.strokeStyle=lost?'#e0553a':'rgba(25,18,8,.9)';ctx.stroke();ctx.fillStyle='#1c1408';ctx.fillText(RES_L[k],X,Y+.5);X+=16}ctx.globalAlpha=1}
   ctx.restore()}
 {const _hdR=hubDraw;hubDraw=function(s,inV){_hdR.apply(this,arguments);try{resDraw(s,inV)}catch(e){console.error(e)}}}
 // panneau : réserves et achats
-{const _hpR=hubPanel;hubPanel=function(){_hpR.apply(this,arguments);try{const el=$('hubLeg'),det=el&&$('hubDet');if(!el||!det)return;resInit();const I=resIncome('car'),sea=resSeaOk('car');
+{const _hpR=hubPanel;hubPanel=function(){_hpR.apply(this,arguments);try{const el=$('hubLeg'),det=el&&$('hubDet');if(!el||!det)return;resInit();const I=resIncome(ME()),sea=resSeaOk(ME());
   const lost=RES_K.filter(k=>I.lost[k]>0).map(k=>`${I.lost[k]} ${RES_N[k]}`);
-  let h=`<div id="hubRes" style="margin:0 0 6px;padding:6px 0;border-top:1px solid var(--line,#8a6a3a);border-bottom:1px solid var(--line,#8a6a3a)"><div style="line-height:1.5">${resLine('car')}</div>`;
+  let h=`<div id="hubRes" style="margin:0 0 6px;padding:6px 0;border-top:1px solid var(--line,#8a6a3a);border-bottom:1px solid var(--line,#8a6a3a)"><div style="line-height:1.5">${resLine(ME())}</div>`;
   if(lost.length)h+=`<div style="color:var(--bad,#e0553a)">Production perdue chaque mois, faute de hub relié : ${lost.join(', ')}.</div>`;
   h+=`<div class="sub" id="hubResLeg" style="margin-top:3px">Pastilles sur la carte : Ch chevaux, Fe fer, Bo bois, Él éléphants (cerclées de rouge si la production se perd).</div>`;
-  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_K.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold.car<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
+  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_K.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold[ME()]<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
   det.insertAdjacentHTML('beforebegin',h);el.querySelectorAll('[data-resbuy]').forEach(b=>b.onclick=()=>{resBuy(b.dataset.resbuy);renderAll();hubPanel()})}catch(e){console.error(e)}}}
 // ================= DESSINS DES RESSOURCES (à la place des lettres) =================
 function resIcon(c,k,X,Y,r){c.save();c.translate(X,Y);c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=RES_C[k];c.fill();c.lineWidth=Math.max(1,r*.14);c.strokeStyle='rgba(25,18,8,.9)';c.stroke();
@@ -344,7 +344,7 @@ const resCan=(k,px)=>`<canvas data-ric="${k}" width="${(px||18)*2}" height="${(p
 function resIcons(root){(root||document).querySelectorAll('canvas[data-ric]').forEach(cv2=>{if(cv2.dataset.ok)return;cv2.dataset.ok=1;const c=cv2.getContext('2d'),w=cv2.width;resIcon(c,cv2.dataset.ric,w/2,w/2,w/2-2)})}
 resDraw=function(s,inV){if(s<.35)return;const r=Math.max(7,Math.min(11,6+s*2));
   for(const n of N){const p=resOf(n),bl=resBle(n)>1.2;if((!p&&!bl)||!inV(n.x,n.y,40))continue;const ks=p?Object.keys(p):[];if(bl)ks.push('bl');
-    const sd=resSide(n.i),mine=sd&&sd[0]==='car',lost=mine&&!resLinked(n.i,'car');let X=view.ox+n.x*s-(ks.length-1)*(r+1),Y=view.oy+n.y*s+r+11;
+    const sd=resSide(n.i),mine=sd&&sd[0]===ME(),lost=mine&&!resLinked(n.i,ME());let X=view.ox+n.x*s-(ks.length-1)*(r+1),Y=view.oy+n.y*s+r+11;
     ctx.globalAlpha=mine?1:.6;for(const k of ks){resIcon(ctx,k,X,Y,r);if(lost&&k!=='bl'){ctx.beginPath();ctx.arc(X,Y,r+1.5,0,7);ctx.lineWidth=2;ctx.strokeStyle='#e0553a';ctx.stroke()}X+=2*r+2}ctx.globalAlpha=1}};
 resLine=function(side){resInit();const R=S.res[side],I=resIncome(side);return RES_K.map(k=>`<span style="white-space:nowrap">${resCan(k)} <b>${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')};
 // ================= RÔLE DES LIEUX (étape 3) : villages, bourgs, villes moyennes, capitales =================
@@ -386,7 +386,7 @@ function hinterLoss(n){if(n.size<3)return 0;const o=ownerN(n.i);if(!o)return 0;l
     if(bl2!==1)parts.push(bl2>1?`${resCan('bl')} terre à blé (vivres des hubs ×${String(bl2).replace('.',',')})`:`terre pauvre en blé (vivres des hubs ×${String(bl2).replace('.',',')})`);
     let t=`<p class="sub">Ressources de ${esc(regOf(n)||'la région')} : ${parts.join(' · ')}`;const vf=vilFrac(n);
     if(p&&vf<.98)t+=` · <b style="color:var(--bad)">villages dévastés à ${Math.round((1-vf)*100)} %</b>, la production en souffre`;
-    if(p){const sd=resSide(i);if(sd&&sd[0]==='car')t+=resLinked(i,'car')?(sd[1]<1?' · un allié vous en livre la moitié':''):' · <b style="color:var(--bad)">perdues : aucun hub relié à 200 km</b>'}
+    if(p){const sd=resSide(i);if(sd&&sd[0]===ME())t+=resLinked(i,ME())?(sd[1]<1?' · un allié vous en livre la moitié':''):' · <b style="color:var(--bad)">perdues : aucun hub relié à 200 km</b>'}
     h=h.slice(0,a)+t+'.'+h.slice(b)}
   let x='';const pg=peageOf(n);if(pg)x+=`<p class="sub">Péage : +${pg} or par mois (${pg===3?'au pied d\'un col':'carrefour de routes'}).</p>`;
   if(n.size>=3){const hl=hinterLoss(n);x+=`<p class="sub">Arrière-pays : ${hl<=.1?'intact, la ville est bien nourrie':`<b style="color:var(--bad)">perdu à ${Math.round(hl*100)} %</b> (villages brûlés, lieux voisins à l'ennemi) : vivres amassés −${Math.round(70*hl)} %, ordre −${Math.round(25*hl)}`}.</p>`}
@@ -403,7 +403,7 @@ const caraTxt=load=>Object.keys(load).filter(k=>load[k]>0).map(k=>`${String(Math
 function caraSend(i,h,side,load){const n=N[i],c={id:S.uid++,side,x:n.x,y:n.y,at:i,legs:[],units:[],cool:0,scout:0,conv:1,res:load,hub:h,from:i};
   try{if(!order(c,N[h].x,N[h].y,h))return false}catch(e){return false}if(!c.legs.length)return false;S.cara.push(c);return true}
 resMonthly=function(){resInit();S.cara=S.cara||[];
-  for(const s of ['car','rom'])for(const n of N){const p=resEff(n);if(!p)continue;const sd=resSide(n.i);if(!sd||sd[0]!==s||S.siege[n.id]||!resLinked(n.i,s))continue;
+  for(const s of sidesList())for(const n of N){const p=resEff(n);if(!p)continue;const sd=resSide(n.i);if(!sd||sd[0]!==s||S.siege[n.id]||!resLinked(n.i,s))continue;
     const h=resHub(n.i,s),load={};for(const k in p)load[k]=p[k]*sd[1];
     if(h===n.i||S.cara.length>120||!caraSend(n.i,h,s,load))resAdd(s,load)}};
 function moveCara(dd){for(const c of S.cara.slice()){let budget=dd;
@@ -415,15 +415,15 @@ function caraDaily(){if(!S.cara)return;
   for(const c of S.cara.slice()){const foe=S.armies.find(o=>!o.dead&&!o.ship&&!o.g&&!o.inG&&hostile(o,{side:c.side})&&Math.hypot(o.x-c.x,o.y-c.y)<5);if(!foe)continue;
     if(S.armies.some(o=>!o.dead&&!o.ship&&o.side===c.side&&Math.hypot(o.x-c.x,o.y-c.y)<5))continue;
     S.cara=S.cara.filter(x=>x!==c);if(HUB_SIDE(foe.side))resAdd(foe.side,c.res);
-    if(c.side==='car')log(`Une caravane venue de ${N[c.from].n} (${caraTxt(c.res)}) est enlevée par ${foe.name}.`);
-    else if(foe.side==='car')log(`${foe.name} enlève une caravane ennemie : ${caraTxt(c.res)}.`)}
-  if(typeof MPRH==='function'&&MPRH('rom'))return;
-  for(const a of S.armies){if(a.side!=='rom'||a.g||a.dead||a.ship||a.inG||a.legs.length||a.units.length<2||Math.random()>.5)continue;
-    const c=S.cara.find(c=>c.side==='car'&&Math.hypot(c.x-a.x,c.y-a.y)<30&&(typeof visAtR!=='function'||visAtR(c.x,c.y)>=1));if(c){try{order(a,c.x,c.y)}catch(e){}}}}
+    if(c.side===ME())log(`Une caravane venue de ${N[c.from].n} (${caraTxt(c.res)}) est enlevée par ${foe.name}.`);
+    else if(foe.side===ME())log(`${foe.name} enlève une caravane ennemie : ${caraTxt(c.res)}.`)}
+  const ais=aiSides().filter(s=>!(typeof MPRH==='function'&&MPRH(s)));
+  for(const a of S.armies){if(!ais.includes(a.side)||a.g||a.dead||a.ship||a.inG||a.legs.length||a.units.length<2||Math.random()>.5)continue;
+    const c=S.cara.find(c=>c.side!==a.side&&hostileSides(a.side,c.side)&&Math.hypot(c.x-a.x,c.y-a.y)<30&&visSide(a.side,c.x,c.y)>=1);if(c){try{order(a,c.x,c.y)}catch(e){}}}}
 {const _tkC=tick;tick=function(dd){_tkC.apply(this,arguments);try{if(S&&S.cara&&S.cara.length&&!S.cur&&!S.over)moveCara(dd)}catch(e){console.error(e)}}}
 {const _dC=daily;daily=function(d){const r=_dC.apply(this,arguments);try{if(S&&!S.cur&&!S.over)caraDaily()}catch(e){console.error(e)}return r}}
 function caraDraw(s,inV){if(!S.cara||!S.cara.length||s<(HUBV?.45:.9))return;const k=Math.max(.8,Math.min(1.5,s/1.6));
-  for(const c of S.cara){if(!inV(c.x,c.y,30)||(c.side!=='car'&&visAt(c.x,c.y)<1))continue;const X=view.ox+c.x*s,Y=view.oy+c.y*s,col=FAC[c.side].c;
+  for(const c of S.cara){if(!inV(c.x,c.y,30)||(c.side!==ME()&&visAt(c.x,c.y)<1))continue;const X=view.ox+c.x*s,Y=view.oy+c.y*s,col=FAC[c.side].c;
     ctx.save();ctx.translate(X,Y);ctx.scale(k,k);
     // deux mulets bâtés
     for(const dx of [-7,5]){ctx.fillStyle='#6b4a2c';ctx.strokeStyle='#2b1c0e';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(dx,-3,5,2.6,0,0,7);ctx.fill();ctx.stroke();ctx.fillRect(dx+3.5,-7,2.2,3.5);
@@ -432,7 +432,7 @@ function caraDraw(s,inV){if(!S.cara||!S.cara.length||s<(HUBV?.45:.9))return;cons
     let x=-(Object.keys(c.res).length-1)*6.5;for(const r in c.res){resIcon(ctx,r,x,-22,6);x+=13}
     ctx.restore()}}
 {const _dfC=drawFleets;drawFleets=function(s,z,inV){try{if(S&&S.cara)caraDraw(s,inV)}catch(e){console.error(e)}return _dfC.apply(this,arguments)}}
-{const _hpC=hubPanel;hubPanel=function(){_hpC.apply(this,arguments);try{const leg=$('hubResLeg');if(!leg||!S.cara)return;const mine=S.cara.filter(c=>c.side==='car');
+{const _hpC=hubPanel;hubPanel=function(){_hpC.apply(this,arguments);try{const leg=$('hubResLeg');if(!leg||!S.cara)return;const mine=S.cara.filter(c=>c.side===ME());
   if(mine.length)leg.insertAdjacentHTML('beforebegin',`<div class="sub">Caravanes en route : ${mine.length}. Une armée ennemie à moins de 5 km les enlève si vous ne les escortez pas.</div>`)}catch(e){}}}
 /* ---- Camp pillé en bataille (res.pille={p,e} envoyé par bataille.html, fil Batailles 2D) :
    l'armée dont le camp est pillé perd ses vivres (il en reste 15 %), tout son matériel et ses bagages ;
@@ -448,7 +448,7 @@ function campPille(lose,win,snap){
   const w=win.find(x=>!x.dead&&x.units.length);let gf=0,gm=0;
   if(w){const mx=armyFoodMax(w);aFood(w);gf=Math.max(0,Math.min(mx-w.food,f*.6));w.food+=gf;
     const cap=typeof matCap==='function'?matCap(w):0;gm=Math.max(0,Math.min(cap-(w.mat||0),Math.floor(m*.5)));if(gm)w.mat=(w.mat||0)+gm}
-  const hum=s=>s==='car'||(typeof MPRH==='function'&&MPRH(s));
+  const hum=s=>s===ME()||(typeof MPRH==='function'&&MPRH(s));
   if(lose.length&&hum(lose[0].side))log(`Le camp de ${noms[0]||lose[0].name} est pillé : les vivres, le matériel et les bagages sont perdus.`);
   if(w&&hum(w.side))log(`${w.name} pille le camp ennemi${gf>=1||gm?' : '+[gf>=1?Math.round(gf)+' rations':'',gm?gm+' de matériel':''].filter(Boolean).join(' et ')+' récupérés':''}. L\'ennemi a perdu ses vivres et son matériel.`);
 }
@@ -458,7 +458,7 @@ function campPille(lose,win,snap){
   const get=L=>(L||[]).map(id=>S.armies.find(x=>x.id===id)).filter(Boolean),attA=get(b.att),defA=get(b.def),snap={};
   for(const a of [...attA,...defA])snap[a.id]={f:aFood(a),m:Math.floor(a.mat||0)};
   const r=_arP.apply(this,arguments);
-  try{const am=b.attMine!=null?b.attMine:!!(attA[0]&&attA[0].side==='car'),mine=am?attA:defA,other=am?defA:attA;
+  try{const am=b.attMine!=null?b.attMine:!!(attA[0]&&attA[0].side===ME()),mine=am?attA:defA,other=am?defA:attA;
     if(pl.p)campPille(mine,other,snap);if(pl.e)campPille(other,mine,snap)}catch(e){console.warn('campPille',e)}
   return r}}
 window.__hubs={applyResult:(b,r)=>applyResult(b,r),caraDaily,caraSend,moveCara,resAdd,resEff,vilFrac,hinterLoss,peageOf,relaisOf,resOf,resIncome,resMonthly,resCost,resHas,resPay,resLinked,resBuy,resInit,resWhy,regOf:n=>regOf(n),addRecruit:(i,s,t)=>addRecruit(i,s,t),get N(){return N},get S(){return S},get sel(){return sel},set sel(v){sel=v},renderAll:()=>renderAll(),centerOn:(x,y,s)=>centerOn(x,y,s),capture:(i,s)=>capture(i,s),hubNet,hubLvl,hubDebit,hubProd,hubCap,hubInit,hubSupply,hubConvoy,hubToggle,hubNearest,hubHinter,lineOf:a=>lineOf(a),get HUBV(){return HUBV},HUB_R,HUB_D,HUB_N};
