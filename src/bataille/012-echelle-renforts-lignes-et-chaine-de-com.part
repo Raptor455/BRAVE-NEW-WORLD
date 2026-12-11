@@ -13,13 +13,14 @@ function sideWord(dx,dy,side){ // vu depuis le camp du joueur (il regarde vers -
   if(side===1){dx=-dx;dy=-dy}
   return Math.abs(dx)>Math.abs(dy)?(dx>0?'par la droite':'par la gauche'):(dy>0?'par vos arrières':'par le front')}
 function layoutMain(list,y0,fw){
-  const g={inf:[],skirm:[],cav:[],eleph:[]};for(const u of list){const k=u.T.kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:g.cav).push(u)}
+  const g={inf:[],skirm:[],cav:[],eleph:[],art:[]};for(const u of list){const k=u.T.kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:k==='art'?g.art:g.cav).push(u)}
   const cx=1700,n=g.inf.length,perRow=n<=12?Math.max(1,n):Math.min(20,Math.max(12,Math.ceil(n/2))),nf=Math.min(perRow,n),half=Math.max(2,nf)*95/2;
   const P=(u,x,y)=>{u.x=x*G;u.y=y*G};
   g.inf.forEach((u,i)=>{const row=Math.floor(i/perRow),col=i%perRow,m=Math.min(perRow,n-row*perRow);P(u,cx+(col-(m-1)/2)*95,y0-fw*row*75)});
   g.skirm.forEach((u,i)=>{const m=g.skirm.length,w=Math.max(half*1.8,m*80);P(u,cx+(m>1?(i/(m-1)-.5)*w:0),y0+fw*85)});
   g.eleph.forEach((u,i)=>{const m=g.eleph.length;P(u,cx+(i-(m-1)/2)*Math.min(260,2*half/Math.max(1,m)),y0+fw*65)});
   g.cav.forEach((u,i)=>{const s=i%2?1:-1,k=Math.floor(i/2);P(u,cx+s*(half+70+k*76),y0+10)});
+  g.art.forEach((u,i)=>{const m=g.art.length;P(u,cx+(i-(m-1)/2)*Math.min(130,2*half/Math.max(1,m)),y0+fw*48)}); // artillerie devant le centre
 }
 const _dcE=deployCamp;
 deployCamp=function(){

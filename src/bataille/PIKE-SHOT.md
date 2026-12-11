@@ -35,6 +35,12 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 - `u.carac` : `null | 'approche' | 'tir' | 'retour'` (caracole) ; `u.wantCarac` : ordre donné.
 - `u.mounted` : dragons à cheval (true) ou pied à terre (false).
 - `u.smokeK` : 0..1, fumée devant l'unité (pour le dessin du brouillard de poudre).
+- `u.wantDig` : ordre de creuser en cours (posé par `entrench`, retombe quand c'est fini ou si l'unité bouge).
+- `u._psT` : instant (`time`, temps de simulation) du dernier tir, toutes armes ; `u._aim` : angle vers lequel une pièce au repos pivote.
+- Carrés du tercio : `u.T.mixOf` (le type tercio d'origine) et `u.T.mixRole` (`'pike'` | `'shot'`) ; `u.type` reste `'tercio'`.
+- Découpage (bloc 013) : `T.nspl` carrés par régiment (10 par défaut) ; `__carres.regOf(u).length` donne le nombre réel.
+- Ordre d'attaque : un tireur à pied (inf, skirm) sans `run` s'arrête à 60 % de sa portée et tire ; avec `run`, il charge.
+  L'artillerie s'arrête toujours à 90 % de sa portée ; les dragons à 85 % (puis mettent pied à terre).
 
 ## Objets globaux : `window.__ps`
 
@@ -43,8 +49,13 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 - `smokeAt(x,y)` → densité ; `los(a,b)` → `{ok, smoke, friend}` (ligne de vue de l'unité a vers b).
 - Ordres : `setFire(u,mode)`, `setHerisson(u,on)`, `entrench(u)`, `setCaracole(u,on)`.
 - Projectiles : `projs` reçoit des boulets `{ball:1, ...}` (trajet tendu, rebonds, `hits` = unités traversées) et des gerbes de mitraille `{can:1}`.
+  Tous les tirs d'armes à feu portent `p.gun` (nom de l'arme) et `p.k` (`'balle'` | `'pistolet'` | `'boulet'` | `'mitraille'`) ; balles : `p.salve` (1 = salve générale).
+  Boulet : `x0,y0` bouche, `tx,ty` premier point de chute, `ex,ey` fin de course, `ang`, `bounces:[{x,y}]`, `graze`, `len`. Mitraille : `x0,y0,ang,spread,range`.
+  Le dessin des traits du bloc 013 (drawProjs) ignore tout projectile qui a `p.gun` : c'est au bloc 032 de les dessiner.
+- Les ordres acceptent un carré ou un tableau / Set de carrés et rendent `true` si au moins un carré l'a pris.
+  `window.__ps` expose aussi `addSmoke(x,y,r,a,life)` et `psInit(u)`. Nuage : `r0` = rayon de départ.
 
-## Règles (résumé)
+## Règles (résumé, chiffres dans l'en-tête de 031)
 
 - Arme à feu : pas de tir à travers ses propres troupes ; la fumée gêne la visée ; chaque salve coûte du moral en plus des pertes.
 - Contremarche : un rang tire à la fois, feu continu. Salve générale : tout tire d'un coup, choc moral fort, puis long rechargement.
@@ -52,3 +63,9 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 - Boulet : traverse les carrés alignés, plus de pertes contre les formations profondes. Mitraille : cône meurtrier à courte portée.
 - Retranchement : l'infanterie immobile creuse ; à l'abri, moins de pertes au tir et la charge ennemie perd son élan.
 - Forêt : les guerriers amérindiens y frappent plus fort, y sont moins touchés et moins visibles.
+- Chiffres (bloc 031) : précision 1,3 à bout portant → 0,25 à portée max, fumée sur la ligne jusqu'à −55 % ; choc moral 14 par salve
+  générale (0,6 par rang en contremarche), ×(1,6 → 0,4) selon la distance ; salve : rechargement 1,5 × cd. Hérisson : 4 s pour se former,
+  cavalerie ×0,3 contre lui, ×0,5 contre des piques de face ; piques ×1,6 (×2,24 en hérisson) contre la cavalerie ; au choc, le cavalier
+  perd 4 à 14 hommes « d'origine » et 4 à 12 de moral. Boulet : énergie ×0,72 par carré traversé, ×1,35 contre les piques, ×1,9 contre
+  le hérisson. Retranchement : 38 s, −55 % de pertes au tir de face, −30 % au corps à corps, plus d'élan de charge.
+  Forêt : guerriers ×1,35 en attaque, ×0,75 en défense, ×0,55 au tir, invisibles au-delà de 90 m s'ils ne tirent pas.

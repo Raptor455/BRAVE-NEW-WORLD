@@ -1,9 +1,9 @@
 /* ================= DÉPLOIEMENT ================= */
-// Armées venues de la campagne : infanterie en ligne (12 par rang), tirailleurs et éléphants devant, cavalerie aux ailes
+// Armées venues de la campagne : infanterie en ligne (12 par rang), tirailleurs, éléphants et canons devant, cavalerie aux ailes
 function deployCamp(){
   [[CAMP.b.p,0,1470,-1],[CAMP.b.e,1,560,1]].forEach(([L,side,y0,fw])=>{
-    const g={inf:[],skirm:[],cav:[],eleph:[]};
-    L.forEach((c,ci)=>{if(!T[c.t])return;const k=T[c.t].kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:g.cav).push([c,ci])});
+    const g={inf:[],skirm:[],cav:[],eleph:[],art:[]};
+    L.forEach((c,ci)=>{if(!T[c.t])return;const k=T[c.t].kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:k==='art'?g.art:g.cav).push([c,ci])});
     const cx=1700,add=(c,ci,x,y)=>{const u=mk(side,c.t,x,y,c.label);
       // unité créée dans l'atelier de la campagne : ses statistiques remplacent celles du type de base (vitesse et portée à l'échelle G)
       if(c.x){const X=c.x,o=Object.assign({},u.T,{name:X.name,atk:X.atk,def:X.def,morale:X.morale,charge:X.charge,speed:X.speed*Math.sqrt(G),ranged:X.ranged?{range:X.ranged.range*G,dmg:X.ranged.dmg,cd:X.ranged.cd}:null});u.T=o;u.morale=o.morale;if(X.gear)u.gear=X.gear}
@@ -13,6 +13,8 @@ function deployCamp(){
     g.skirm.forEach(([c,ci],i)=>{const n=g.skirm.length;add(c,ci,cx+(n>1?(i/(n-1)-.5)*half*1.8:0),y0+fw*85)});
     g.eleph.forEach(([c,ci],i)=>{const n=g.eleph.length;add(c,ci,cx+(i-(n-1)/2)*260,y0+fw*65)});
     g.cav.forEach(([c,ci],i)=>{const s=i%2?1:-1,k=Math.floor(i/2);add(c,ci,cx+s*(half+70+k*76),y0+10)});
+    // artillerie (Pike & Shot) : en batterie devant le centre de l'infanterie
+    g.art.forEach(([c,ci],i)=>{const n=g.art.length;add(c,ci,cx+(i-(n-1)/2)*Math.min(130,2*half/Math.max(1,n)),y0+fw*48)});
   });
 }
 // Revue des troupes : Carthage aligne ses unités classiques puis douze unités d'atelier qui montrent chaque pièce d'équipement ; Rome en face
