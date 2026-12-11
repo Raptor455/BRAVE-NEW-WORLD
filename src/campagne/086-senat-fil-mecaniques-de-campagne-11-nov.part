@@ -328,7 +328,7 @@ function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=sen
       ${SEN_K.map(k=>`<button type="button" data-sno="oconv:${o.id}:${k}" ${X.cr<15||Pp.b[k]>=.3?'disabled':''} title="15 de crédit : ce parti vote davantage contre">Retourner : ${esc(P.f[k].n)}</button>`).join('')}</div></div>`}).join(''):'<p class="sub">L’opposition n’a rien déposé. Un parti hostile dépose une motion après une défaite, ou quand l’appui baisse.</p>';
   const hist=X.h.length?X.h.map(h=>{const cc=cal(h.d);return `<p class="sub" style="margin:0 0 6px">${cc.season} ${cc.year} · ${esc(h.t)}</p>`}).join(''):'<p class="sub">Rien encore.</p>';
   const tabs=[['mo','Vos motions'],['op',`Opposition${X.opp.length?' ('+X.opp.length+')':''}`],['hi','Séances passées']];
-  modal(`<div class="sn-head"><div><h2>${esc(P.t)}</h2><div class="sub">${esc(P.sub)} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</div></div>
+  modal(`<div class="sn-head"><div><h2>${esc(P.t)}</h2><div class="sub">${esc(P.sub)} · ${c.season.toLowerCase()} ${anJC(c.year)}</div></div>
     <div class="sn-chips"><span class="sn-chip" title="Gagné par les victoires, les villes prises, les exigences tenues ; dépensé pour convaincre, faire barrage, soutenir un candidat">Crédit politique <b style="color:var(--bzL,#d2ae6c)">${Math.round(X.cr)}</b></span>
     <span class="sn-chip" title="Part du Sénat qui soutient votre guerre. À 0, la partie est perdue.">Appui <b>${bar}</b> %</span>${sub!=null?`<span class="sn-chip">Subsides <b>${sub}</b> or / mois</span>`:''}
     <button type="button" id="snWar">Guerre et objectifs</button><button type="button" id="snX" aria-label="Fermer">Fermer</button></div></div>

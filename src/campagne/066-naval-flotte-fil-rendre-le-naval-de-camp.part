@@ -64,7 +64,7 @@ function vigDaily(){const V=flS();V.vrep=V.vrep||{};const d=Math.floor(S.day);
     for(const o of S.fleets){if(o.side===f.side||!hostileSides(f.side,o.side))continue;const dd=Math.hypot(o.x-f.x,o.y-f.y);if(dd>FL.vigR||(V.vrep['f'+o.id]||-99)>d-4)continue;
       V.vrep['f'+o.id]=d;seen.push(`${shipsN(o)} voiles ${sideName(o.side)==='Rome'?'romaines':deN(sideName(o.side))} à ${Math.round(dd)} km ${bearing(o.x-f.x,o.y-f.y)}, ${capTxt(o)}${o.cargo.length?', des troupes à bord':''}`)}
     for(const b of V.bands){const dd=Math.hypot(b.x-f.x,b.y-f.y);if(dd>FL.vigR)continue;V.seen[b.id]={x:b.x,y:b.y,d,n:b.n};if((V.vrep['p'+b.id]||-99)>d-4)continue;
-      V.vrep['p'+b.id]=d;seen.push(`${b.n} liburnes ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
+      V.vrep['p'+b.id]=d;seen.push(`${b.n} ${PIR_N} ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
     if(seen.length){nvLog(`${f.name} signale ${seen.join(' ; ')}.`);flAnim({k:'signal',x:f.x,y:f.y,t:1})}}}
 
 /* ---- vivres, aiguades, convoi ravitailleur ---- */

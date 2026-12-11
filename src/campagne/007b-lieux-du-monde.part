@@ -2,8 +2,9 @@
    Premier jeu de lieux pour ?carte=monde : Europe de l'Ouest et Nord-Est américain vers 1607-1640.
    En attendant le registre des puissances, la France tient le rôle du joueur ('car') et l'Angleterre celui de l'adversaire ('rom').
    Même format que PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
-// carte choisie : ?carte=monde dans l'adresse (voir le bloc CARTE DU MONDE)
-const MONDE=/[?&]carte=monde(&|$)/.test(location.search);
+// carte choisie (voir le bloc CARTE DU MONDE)
+// la carte du monde (1607) est la carte par défaut ; ?carte=med rouvre la Méditerranée de 218 av. J.-C. (contrôles automatiques)
+const MONDE=!/[?&]carte=med(&|$)/.test(location.search);
 const PL_MONDE=[
  // France
  ['paris','Paris',2.35,48.86,'car',3],['rouen','Rouen',1.10,49.44,'car',2,'p'],['lehavre','Le Havre',0.11,49.49,'car',1,'p'],['dieppe','Dieppe',1.08,49.92,'car',1,'p'],

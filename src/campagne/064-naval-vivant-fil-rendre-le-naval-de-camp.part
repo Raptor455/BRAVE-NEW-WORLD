@@ -164,7 +164,7 @@ function takeMerchant(taker,m){const r=m.r;
     nvFight(taker,E,aiTac(taker),aiTac(E));return}
   const z=ZONES[zoneOf(m.x,m.y)].loc;
   if(taker.t==='p'){const b=taker.o;b.loot+=r.v*2;b.tgt=null;r.sus=S.day+30;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);
-    if(r.side===ME()){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} liburnes.`,true)}
+    if(r.side===ME()){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} ${PIR_N}.`,true)}
     else if(visAt(m.x,m.y)>=1)nvJ(`Des pirates prennent un marchand ${sideName(r.side)} ${z}.`);return}
   const f=taker.o,prize=r.v*3;S.gold[f.side]=(S.gold[f.side]||0)+prize;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);r.sus=S.day+45;if(f.chase&&f.chase.k==='m')f.chase=null;
   if(f.side===ME())nvLog(`${f.name} arraisonne un marchand ennemi ${z} : ${prize} or de prises ; la route ${rName(r)} est coupée six semaines.`);
@@ -215,11 +215,11 @@ function bandTick(b,dd){
 function navDaily(d){navInit();const V=nvV();
   stormsDaily();
   for(const k in PIRD){const L=V.lairs[k];
-    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des liburnes.`)}
+    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des ${PIR_N}.`)}
     const L2=V.lairs[k];if(!L2||L2.dead)continue;
     if(nvR()<.03)L2.gar=Math.min(20,L2.gar+1);
     const cap=S.day>300?2:1;if(bandsOf(k).length<cap&&(V.cd[k]||0)<=S.day&&season()!=='Hiver'){spawnBand(k);V.cd[k]=S.day+90}
-    if(!L2.known&&visAt(L2.x,L2.y)>=1){L2.known=1;nvLog(`Vos vigies repèrent un repaire de ${PIRD[k].n} à ${L2.site} : palissade, cales sèches, liburnes tirées sur la grève.`)}
+    if(!L2.known&&visAt(L2.x,L2.y)>=1){L2.known=1;nvLog(`Vos vigies repèrent un repaire de ${PIRD[k].n} à ${L2.site} : palissade, cales sèches, ${MONDE?"sloops tirés":"liburnes tirées"} sur la grève.`)}
     // une armée débarquée tout près brûle le repaire
     const a=S.armies.find(a=>!a.dead&&!a.ship&&!a.g&&sidesList().includes(a.side)&&Math.hypot(a.x-L2.x,a.y-L2.y)<5&&a.units.length>=2);if(a)flG(a,()=>burnLair(k,a.side,`${a.name} débarque et donne l'assaut`))}
   for(const b of V.bands.slice())bandDaily(b);
@@ -411,13 +411,13 @@ function pickLair(mx,my){let best=null,bd=16;for(const L of Object.values(S.nav?
 /* ---- panneaux ---- */
 const NVMODE={home:'à l\'abri dans leur repaire',rove:'rôdent le long des côtes',hunt:'en chasse',raid:'pillent les côtes',flee:'fuient vers leur repaire'};
 function bandPanel(b){const v=visAt(b.x,b.y),L=nvV().lairs[b.k],sg=nvV().seen[b.id];
-  if(v<1)return `<h2>${bandName(b)}</h2><p>${sg?`Vus il y a ${Math.floor(S.day)-sg.d} jours, ${sg.n>10?'une dizaine de liburnes ou plus':'quelques liburnes'}.`:'On ne sait où ils sont.'}</p><p class="sub">Envoyez une flotte en « Chasse aux pirates » : elle va où ils ont été vus et fouille les parages.</p>`;
-  return `<h2>${bandName(b)}</h2><p><span class="tag">${esc(b.chef)}</span>${v===2?`${b.n} liburnes, ${NVMODE[b.mode]||''}${b.loot?' · butin à bord ≈ '+Math.round(b.loot)+' or':''}.`:'Des voiles noires au loin.'}</p>
+  if(v<1)return `<h2>${bandName(b)}</h2><p>${sg?`Vus il y a ${Math.floor(S.day)-sg.d} jours, ${sg.n>10?'une dizaine de ${PIR_N} ou plus':'quelques ${PIR_N}'}.`:'On ne sait où ils sont.'}</p><p class="sub">Envoyez une flotte en « Chasse aux pirates » : elle va où ils ont été vus et fouille les parages.</p>`;
+  return `<h2>${bandName(b)}</h2><p><span class="tag">${esc(b.chef)}</span>${v===2?`${b.n} ${PIR_N}, ${NVMODE[b.mode]||''}${b.loot?' · butin à bord ≈ '+Math.round(b.loot)+' or':''}.`:'Des voiles noires au loin.'}</p>
     <p>Repaire : ${L&&L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}.</p>
     <p class="sub">Liburnes rapides (${NV.psp} km/jour) : seules des ${SHIP[SHIP_FAST].n.toLowerCase()} en haute mer (${SHIP[SHIP_FAST].sp} km/jour) les rattrapent. Sinon, coincez-les quand ils rentrent, attendez-les devant leur repaire ou brûlez-le. Sélectionnez une flotte, puis <b>clic droit sur eux</b> pour leur donner la chasse.</p>`}
 function lairPanel(L){const nb=bandsOf(L.k).length;
-  if(L.dead)return `<h2>Ruines du repaire de ${esc(L.site)}</h2><p>Brûlé en ${cal(L.burnt||0).year} av. J.-C. Mer sûre jusqu'en ${cal(Math.floor(S.pir[L.k]||S.day)).year} av. J.-C.</p>`;
-  return `<h2>Repaire de ${esc(L.site)}</h2><p><span class="tag">${esc(PIRD[L.k].n)}</span><span class="tag">${esc(L.chef)}</span></p><p>${nb} bande${nb>1?'s':''} en activité · défenses ≈ ${L.gar} liburnes et une palissade · butin entassé ≈ ${Math.round(L.loot)} or.</p>
+  if(L.dead)return `<h2>Ruines du repaire de ${esc(L.site)}</h2><p>Brûlé en ${anJC(cal(L.burnt||0).year)} Mer sûre jusqu'en ${anJC(cal(Math.floor(S.pir[L.k]||S.day)).year)}</p>`;
+  return `<h2>Repaire de ${esc(L.site)}</h2><p><span class="tag">${esc(PIRD[L.k].n)}</span><span class="tag">${esc(L.chef)}</span></p><p>${nb} bande${nb>1?'s':''} en activité · défenses ≈ ${L.gar} ${PIR_N} et une palissade · butin entassé ≈ ${Math.round(L.loot)} or.</p>
     <p class="sub">Amenez une flotte (6 galères au moins) au mouillage et donnez l'assaut depuis son panneau ; des troupes embarquées aident beaucoup. Ou débarquez une armée tout près : elle brûle le repaire.</p>`}
 const _fleetPanelN=fleetPanel;
 fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!==ME()||!S.nav)return h;
@@ -426,7 +426,7 @@ fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!==ME()
     <div class="row"><button id="nvHunt" type="button" class="${t==='hunt'?'on':''}" ${warN(f)?'':'disabled'} title="Va où les pirates ont été vus, fouille les parages, les poursuit dès qu'elle les voit">Chasse aux pirates</button>
     <button id="nvCourse" type="button" class="${t==='course'?'on':''}" ${warN(f)>=3?'':'disabled'} title="Guette les marchands ennemis et les arraisonne (3 galères au moins)">Guerre de course</button></div>
     ${mine.length?`<div class="row"><select id="nvR">${mine.map(r=>`<option value="${r.id}" ${t==='escort'&&f.task.r===r.id?'selected':''}>${esc(rName(r))}</option>`).join('')}</select><button id="nvEsc" type="button" class="${t==='escort'?'on':''}" ${warN(f)>=3?'':'disabled'} title="Accompagne les marchands de la route ; s'interpose si pirates ou corsaires attaquent">Escorter</button></div>`:''}
-    ${L?`<div class="row"><button class="warn" id="nvLair" type="button" ${warN(f)>=6?'':'disabled'} title="Défenses ≈ ${L.gar} liburnes et une palissade, plus les bandes au repaire">Assaut du repaire de ${esc(L.site)}</button></div>`:''}
+    ${L?`<div class="row"><button class="warn" id="nvLair" type="button" ${warN(f)>=6?'':'disabled'} title="Défenses ≈ ${L.gar} ${PIR_N} et une palissade, plus les bandes au repaire">Assaut du repaire de ${esc(L.site)}</button></div>`:''}
     <p class="sub">Vitesse ${Math.round(fSpeed(f))} km/jour (pirates ${NV.psp}). <b>Clic droit</b> sur des pirates, une flotte ennemie ou un marchand ennemi : poursuite.</p>`;
   return h};
 const _bindFleetN=bindFleet;
@@ -455,7 +455,7 @@ const _openTradeN=openTrade;
 openTrade=function(){const r=_openTradeN.apply(this,arguments);try{navInit();const V=nvV();
   const h3=[...document.querySelectorAll('#mcard h3')].find(x=>/^Pirates/.test(x.textContent));if(!h3)return r;const row=h3.nextElementSibling;
   const rows=Object.keys(PIRD).map(k=>{const L=V.lairs[k],B=bandsOf(k),sg=B.map(b=>V.seen[b.id]).filter(Boolean).sort((p,q)=>q.d-p.d)[0];
-    const st=!L||L.dead?`<b style="color:var(--good)">mer sûre</b> jusqu'en ${cal(Math.floor(S.pir[k]||S.day)).year} av. J.-C.`:`${B.length} bande${B.length>1?'s':''} · chef : ${esc(L.chef)} · repaire ${L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}${sg?` · vus il y a ${Math.floor(S.day)-sg.d} j`:''}`;
+    const st=!L||L.dead?`<b style="color:var(--good)">mer sûre</b> jusqu'en ${anJC(cal(Math.floor(S.pir[k]||S.day)).year)}`:`${B.length} bande${B.length>1?'s':''} · chef : ${esc(L.chef)} · repaire ${L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}${sg?` · vus il y a ${Math.floor(S.day)-sg.d} j`:''}`;
     const tgt=L&&!L.dead&&L.known?[L.x,L.y]:sg?[sg.x,sg.y]:L&&L.dead?[L.x,L.y]:null;
     return `<tr><td>${PIRD[k].n.replace(/^./,c=>c.toUpperCase())}</td><td>${st}</td><td>${tgt?`<button type="button" data-nvgo="${tgt[0]},${tgt[1]}">Voir</button>`:''}</td></tr>`}).join('');
   h3.textContent='Pirates : à vous de les chasser';
@@ -484,7 +484,7 @@ drawDynamic=function(w,h,s){const r=_drawDynamicN.apply(this,arguments);try{draw
     const b=pickBand(mx,my);if(b){sel={p:b.id};preview=null;renderAll();return}
     const L=pickLair(mx,my);if(L&&(!sel||sel.n!=null||sel.v!=null)){sel={L:L.k};preview=null;renderAll()}});
   cv.addEventListener('pointermove',e=>{if(!S||!S.nav)return;const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,b=pickBand(mx,my),tip=$('tip');
-    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side===ME()?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} liburnes`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
+    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side===ME()?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} ${PIR_N}`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
     const L=pickLair(mx,my);if(L){tip.hidden=false;tip.textContent=`Repaire ${deN(PIRD[L.k].n)} · ${L.site}`;tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px'}})}
 window.__naval={navInit,navDaily,navTick,spawnBand,newLair,merchants,merchPos,nvFight,nvContact,assaultLair,burnLair,fleetPow,bandPow,setChase,stormsDaily,nvP,
   cfg3D:e=>nv3Cfg(e.A,e.B),nv3Open,nv3Apply,nv3Close,get NV3(){return NV3},

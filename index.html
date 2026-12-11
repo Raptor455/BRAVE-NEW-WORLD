@@ -1575,8 +1575,9 @@ Object.assign(REG_FIX,{abydos:'Troade',adramyttium:'Éolide',elaia:'Éolide',cym
    Premier jeu de lieux pour ?carte=monde : Europe de l'Ouest et Nord-Est américain vers 1607-1640.
    En attendant le registre des puissances, la France tient le rôle du joueur ('car') et l'Angleterre celui de l'adversaire ('rom').
    Même format que PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
-// carte choisie : ?carte=monde dans l'adresse (voir le bloc CARTE DU MONDE)
-const MONDE=/[?&]carte=monde(&|$)/.test(location.search);
+// carte choisie (voir le bloc CARTE DU MONDE)
+// la carte du monde (1607) est la carte par défaut ; ?carte=med rouvre la Méditerranée de 218 av. J.-C. (contrôles automatiques)
+const MONDE=!/[?&]carte=med(&|$)/.test(location.search);
 const PL_MONDE=[
  // France
  ['paris','Paris',2.35,48.86,'car',3],['rouen','Rouen',1.10,49.44,'car',2,'p'],['lehavre','Le Havre',0.11,49.49,'car',1,'p'],['dieppe','Dieppe',1.08,49.92,'car',1,'p'],
@@ -1624,6 +1625,62 @@ function newGameMonde(army,U){S.monde=1;
 const mondeGarde=(f,k)=>function(){if(!MONDE)return f.apply(this,arguments);try{return f.apply(this,arguments)}catch(e){console.warn('carte du monde : '+k+' ignoré ('+e.message+')')}};
 if(MONDE){mecaStart=mondeGarde(mecaStart,'mecaStart');depStart=mondeGarde(depStart,'depStart');eqStart218=mondeGarde(eqStart218,'eqStart218');
   eqMilAll=mondeGarde(eqMilAll,'eqMilAll');iacSweep=mondeGarde(iacSweep,'iacSweep');initFleets=mondeGarde(initFleets,'initFleets')}
+/* ================= SCÉNARIO 1607 : LIEUX ET PUISSANCES (Brave New World, fil « Relier puissances, carte et armées en 1607 ») =================
+   Sur la carte du monde (carte par défaut), les lieux d'essai du bloc 007b passent aux puissances du registre (fra, ang, esp, hol, por, sue, dan)
+   au lieu de 'car' / 'rom', avec quelques capitales et colonies de plus. Les lieux fondés après le printemps 1607 sont retirés de la liste de départ
+   (ils deviendront des sites favorables à fonder, voir le fil « Lieux de 1607 » : blocs 110-114, BNW_LIEUX remplace alors cette liste).
+   Format PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
+// puissances de 1607 : jouables (j) ou mineures tenues par l'ordinateur ; couleurs, capitale, trésor de départ ;
+// eco : multiplicateur du revenu des villes (commerce, argent des Indes, sucre, péage du Sund) en attendant le fil « Commerce et comptoirs »
+const BNW_P={
+  fra:{eco:2,n:'France',c:[44,82,170],css:'#2c52aa',cap:'paris',gold:700,j:1},
+  ang:{eco:2,n:'Angleterre',c:[196,48,52],css:'#c43034',cap:'londres',gold:600,j:1},
+  esp:{eco:2.2,n:'Espagne',c:[214,170,40],css:'#d6aa28',cap:'madrid',gold:900,j:1},
+  hol:{eco:3,n:'Provinces-Unies',c:[232,120,30],css:'#e8781e',cap:'amsterdam',gold:800,j:1},
+  por:{eco:2.4,n:'Portugal',c:[40,130,80],css:'#288250',cap:'lisbonne',gold:450,j:1},
+  sue:{eco:2.4,n:'Suède',c:[60,120,190],css:'#3c78be',cap:'stockholm',gold:350},
+  dan:{eco:2.6,n:'Danemark',c:[150,30,50],css:'#961e32',cap:'copenhague',gold:450}};
+const BNW_K=Object.keys(BNW_P),BNW_J=BNW_K.filter(k=>BNW_P[k].j);
+// fondés après 1607 : retirés du départ (Québec 1608, Plymouth 1620, Fort Orange 1624, Nouvelle-Amsterdam 1625, Boston 1630,
+// Trois-Rivières 1634, Ville-Marie 1642) ; « Kebec (Innus) » faisait doublon avec Québec (Stadaconé avait disparu vers 1580)
+const BNW_APRES={quebec:1608,nplymouth:1620,fortorange:1624,nouvamsterdam:1625,boston:1630,troisrivieres:1634,montreal:1642,stadacone:-1};
+const BNW_PLUS=[
+ // France
+ ['marseille','Marseille',5.37,43.30,'fra',2,'p'],
+ // Angleterre (Jacques Ier tient aussi l'Écosse et l'Irlande)
+ ['dublin','Dublin',-6.26,53.35,'ang',2,'p'],['edimbourg','Édimbourg',-3.19,55.95,'ang',2,'p'],
+ // Provinces-Unies
+ ['lahaye','La Haye',4.30,52.08,'hol',2],['middelbourg','Middelbourg',3.61,51.50,'hol',1,'p'],['breda','Bréda',4.78,51.59,'hol',1],
+ // Espagne : Europe et Indes occidentales
+ ['ostende','Ostende',2.92,51.23,'esp',1,'p'],['barcelone','Barcelone',2.17,41.39,'esp',2,'p'],['valence','Valence',-0.38,39.47,'esp',2,'p'],
+ ['lacorogne','La Corogne',-8.40,43.37,'esp',1,'p'],
+ ['havane','La Havane',-82.36,23.13,'esp',2,'p'],['stdomingue','Saint-Domingue',-69.93,18.48,'esp',2,'p'],['sanjuan','San Juan',-66.11,18.47,'esp',1,'p'],
+ ['cartagene','Carthagène des Indes',-75.51,10.39,'esp',2,'p'],['portobelo','Portobelo',-79.65,9.55,'esp',1,'p'],['panama','Panamá',-79.52,8.98,'esp',1,'p'],
+ ['veracruz','Veracruz',-96.13,19.20,'esp',1,'p'],['mexico','Mexico',-99.13,19.43,'esp',3],['staugustin','Saint-Augustin',-81.31,29.89,'esp',0,'p'],
+ ['lima','Lima',-77.03,-12.05,'esp',3,'p'],['buenosaires','Buenos Aires',-58.38,-34.60,'esp',1,'p'],
+ // Portugal (Union ibérique : même roi que l'Espagne depuis 1580) et Brésil
+ ['salvador','Salvador de Bahia',-38.51,-12.97,'por',2,'p'],['olinda','Olinda',-34.86,-8.01,'por',1,'p'],['rio','Rio de Janeiro',-43.17,-22.91,'por',1,'p'],
+ ['saovicente','São Vicente',-46.39,-23.96,'por',0,'p'],
+ // Suède
+ ['stockholm','Stockholm',18.07,59.33,'sue',3,'p'],['uppsala','Uppsala',17.64,59.86,'sue',1],['kalmar','Kalmar',16.36,56.66,'sue',1,'p'],['lodose','Nya Lödöse',11.97,57.72,'sue',0,'p'],
+ // Danemark-Norvège (la Scanie est danoise)
+ ['copenhague','Copenhague',12.57,55.68,'dan',3,'p'],['elseneur','Elseneur',12.61,56.04,'dan',1,'p'],['malmo','Malmö',13.00,55.61,'dan',1,'p'],
+ ['bergen','Bergen',5.32,60.39,'dan',2,'p'],['christiania','Christiania',10.75,59.91,'dan',1,'p']];
+const BNW_MAITRE={car:'fra',rom:'ang',lisbonne:'por',porto:'por'};
+if(MONDE){
+  // la liste du fil « Lieux de 1607 » (BNW_LIEUX, même format, avec l'année de fondation en 8e colonne) remplace celle-ci quand elle est là
+  const L=typeof BNW_LIEUX!=='undefined'&&BNW_LIEUX.length?BNW_LIEUX.filter(p=>!(p[7]>1607)):
+    PL.filter(p=>!BNW_APRES[p[0]]).map(p=>{const q=p.slice();q[4]=BNW_MAITRE[q[0]]||BNW_MAITRE[q[4]]||q[4];return q}).concat(BNW_PLUS.filter(p=>!PL.some(q=>q[0]===p[0])));
+  PL.length=0;PL.push(...L);
+  for(let k=SEA.length-1;k>=0;k--)if(!SEA[k].every(id=>PL.some(p=>p[0]===id)))SEA.splice(k,1);
+  SEA.push(['cadix','havane'],['seville','stdomingue'],['lisbonne','salvador'],['lisbonne','olinda'],['amsterdam','copenhague'],['copenhague','stockholm'],
+    ['plymouth','jamestown'],['brest','portroyal'],['havane','veracruz'],['cartagene','portobelo'],['buenosaires','rio']);
+  STRAIT.push(['elseneur','malmo']);
+  for(const k of BNW_K)FAC[k]={n:BNW_P[k].n,c:BNW_P[k].c,cul:k==='esp'||k==='por'?'ibe':'gau'};
+  FAC.car.n='Carthage';FAC.rom.n='Rome'}
+// titre de la page et de l'écran de chargement
+if(MONDE)try{document.title='Brave New World · Campagne';const T=document.querySelector('#chg .chg-tt');if(T){T.querySelector('h1').textContent='Brave New World';
+  T.querySelector('p').textContent='Les puissances et le Nouveau Monde · 1607 – 1713'}}catch(e){}
 /* ================= RELIEF, FLEUVES ================= */
 const MOUNT=[
  {n:'Alpes',bar:1,p:[[5.6,44.0],[6.3,43.95],[7.3,44.1],[7.8,44.3],[7.4,44.8],[7.2,45.3],[7.7,45.7],[8.5,46.0],[9.3,46.2],[10.5,46.2],[11.5,46.0],[12.5,46.15],[13.6,46.3],[14.4,46.5],[14.6,47.5],[11,47.6],[9.5,47.4],[8,46.9],[7,46.6],[6.6,46.3],[6.2,45.6],[5.8,45.0],[5.5,44.4]]},
@@ -2502,7 +2559,9 @@ const tFind=(x,y)=>{if(TLAB){const X=Math.floor(x/TLAB.G),Y=Math.floor(y/TLAB.G)
 let TOWNS=null;const townAt=(x,y)=>TOWNS[tFind(x,y)];
 const ownerAt=(x,y)=>ownerN(townAt(x,y).i);
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-function cal(d){const m=Math.floor(d/30),mo=(m+2)%12,year=218-Math.floor((m+2)/12);return {dm:d%30+1,mo,year,season:mo>=2&&mo<=4?'Printemps':mo>=5&&mo<=7?'Été':mo>=8&&mo<=10?'Automne':'Hiver'}}
+// calendrier : avant J.-C. en Méditerranée (218 → 201), après J.-C. sur la carte du monde (printemps 1607 → 1713)
+const AN0=1607,anJC=y=>MONDE?String(y):y+" av. J.-C.";
+function cal(d){const m=Math.floor(d/30),mo=(m+2)%12,year=MONDE?AN0+Math.floor((m+2)/12):218-Math.floor((m+2)/12);return {dm:d%30+1,mo,year,season:mo>=2&&mo<=4?'Printemps':mo>=5&&mo<=7?'Été':mo>=8&&mo<=10?'Automne':'Hiver'}}
 const season=()=>cal(Math.floor(S.day)).season;
 function armySpeed(a){let s=99;for(const u of a.units)s=Math.min(s,uKm(u));return s}
 const power=units=>units.reduce((s,u)=>s+u.men/UT[u.t].men*uCost(u),0);
@@ -3244,7 +3303,7 @@ function daily(d){
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
-    const c=cal(d);if(c.mo===2)log(`Printemps ${c.year} av. J.-C. : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
+    const c=cal(d);if(c.mo===2)log(`Printemps ${anJC(c.year)} : la saison des campagnes s'ouvre.`);if(c.mo===11)log(`L'hiver arrive : marches plus lentes, cols des montagnes meurtriers.`);
   }
   // l'IA romaine (consuls, Fabius…) : seulement si Rome est en jeu et n'est pas tenue par un joueur
   if(d%5===0&&(sidesList().includes('rom')&&!isHuman('rom')||S.auto))aiTurn();
@@ -4270,7 +4329,7 @@ function token(x,y,side,txt,selected,a){
 /* ================= INTERFACE ================= */
 function renderTop(){
   const c=cal(Math.floor(S.day));
-  $('date').innerHTML=`${c.dm===1?'1<sup>er</sup>':c.dm} ${MONTHS[c.mo]} ${c.year} av. J.-C.<small>${c.season}</small>`;
+  $('date').innerHTML=`${c.dm===1?'1<sup>er</sup>':c.dm} ${MONTHS[c.mo]} ${anJC(c.year)}<small>${c.season}</small>`;
   const me=ME(),{inc,up}=income(me),net=inc-up;
   $('gold').innerHTML=`Trésor <b>${Math.round(S.gold[me]||0)}</b> <span class="sub">(${net>=0?'+':''}${net} par mois)</span>`;
   $('bPause').classList.toggle('on',S.paused);$('pauseTag').hidden=!S.paused||!!S.cur;
@@ -4409,7 +4468,7 @@ function go3D(attMine){
   const mk=L=>{const cnt={};return L.map(u=>{const x=u3D(u),key=x?'d'+u.d:u.t;cnt[key]=(cnt[key]||0)+1;const r={t:u.t,men:Math.round(u.men),label:(x?x.name:SHORT[u.t])+' '+ROMAN[(cnt[key]-1)%20]};if(x)r.x=x;return r})};
   const c=cal(Math.floor(S.day));b.attMine=attMine;
   const ter=terrainAt(b.x,b.y);
-  const payload={v:2,st:S,b:{title:`${placeName(b).replace(/^./,m=>m.toUpperCase())}, ${c.season.toLowerCase()} ${c.year} av. J.-C.`,
+  const payload={v:2,st:S,b:{title:`${placeName(b).replace(/^./,m=>m.toUpperCase())}, ${c.season.toLowerCase()} ${anJC(c.year)}`,
     desc:`${attMine?'Vous attaquez':'Vous êtes attaqué par'} ${sideName(eSide)} (terrain : ${TERR[ter].n.toLowerCase()}). Vos ${P.length} régiments contre ${E.length}.`,
     enemy:sideName(eSide),terrain:ter,p:mk(P),e:mk(E)},t:battleTerrain(b,attMine)};
   save();
@@ -7192,7 +7251,7 @@ function openPol(){polInit();const P=S.pol,b=Math.round(P.bar),c=cal(Math.floor(
    <div class="att" style="grid-template-columns:90px 1fr 90px"><span>Hannon</span><span class="g"><i style="background:var(--punic);left:0;width:${b}%"></i></span><span style="text-align:right">Barcides ${b}</span></div>
    <p>Subsides du Sénat : <b>${SUBS(P.bar)}</b> or par mois.${P.bar<20?' <b style="color:var(--bad)">Le Sénat retient 15 or par mois.</b>':''}</p>
    <div class="row"><button id="pLoot" type="button" ${S.gold.car<100?'disabled':''} title="Influence des Barcides +8">Envoyer du butin (100)</button><button id="pReinf" type="button" ${P.cd>0||P.bar<45?'disabled':''} title="Influence 45 au moins ; 5 régiments à Carthage ; influence −8">Demander des renforts${P.cd>0?' (dans '+P.cd+' mois)':''}</button></div>
-   <h3 style="margin:16px 0 4px">Rome, ${c.year} av. J.-C.</h3>
+   <h3 style="margin:16px 0 4px">Rome, ${anJC(c.year)}</h3>
    <p>Consuls : ${P.cons.map(x=>`<b>${x[0]}</b> <span class="sub">(${TRAIT[x[1]]})</span>`).join(' et ')}.${P.dict&&P.dict>S.day?' <b>Dictateur : Q. Fabius Maximus</b>.':''}</p>
    <p class="sub">Conduite de la guerre : <b>${P.mode==='agressif'?'offensive':P.mode==='temporise'?'temporisation':'prudence'}</b> : Rome ${MODE[P.mode]}. Nouveaux consuls chaque printemps ; après un désastre, Rome nomme un dictateur et lève de nouvelles légions.</p>
    <h3 style="margin:16px 0 4px">Score de guerre : ${warScore().v}</h3>
@@ -7399,7 +7458,7 @@ function chronText(){const by={};for(const e of (S.chron||[])){const c=cal(e.d),
   const ys=Object.keys(by).map(Number).sort((a,b)=>b-a);
   return ys.map(y=>({y,parts:['Printemps','Été','Automne','Hiver'].filter(s=>by[y][s]).map(s=>({s,L:by[y][s]}))}))}
 function openChron(){const Y=chronText();
-  const html=Y.map(({y,parts})=>`<h3 style="margin:14px 0 4px;font-family:var(--display);font-size:20px;text-transform:none;letter-spacing:.02em;color:var(--gold)">An ${y} av. J.-C.</h3>`+parts.map(({s,L})=>`<p style="margin:4px 0"><b>${s}.</b> ${L.map(e=>{const c=cal(e.d);return e.bil?`<i>${e.t}</i>`:`${e.t.replace(/\s*$/,'')}${/[.!»]$/.test(e.t.trim())?'':'.'} <span class="sub">(${c.dm} ${MONTHS[c.mo]})</span>`}).join(' ')}</p>`).join('')).join('');
+  const html=Y.map(({y,parts})=>`<h3 style="margin:14px 0 4px;font-family:var(--display);font-size:20px;text-transform:none;letter-spacing:.02em;color:var(--gold)">An ${anJC(y)}</h3>`+parts.map(({s,L})=>`<p style="margin:4px 0"><b>${s}.</b> ${L.map(e=>{const c=cal(e.d);return e.bil?`<i>${e.t}</i>`:`${e.t.replace(/\s*$/,'')}${/[.!»]$/.test(e.t.trim())?'':'.'} <span class="sub">(${c.dm} ${MONTHS[c.mo]})</span>`}).join(' ')}</p>`).join('')).join('');
   modal(`<h2>Chroniques de la guerre</h2><p class="sub">Les faits marquants de votre partie, année par année, comme les consignerait un annaliste.</p><div style="max-height:62vh;overflow:auto;padding-right:6px">${html||'<p class="sub">Rien encore : l\'histoire commence.</p>'}</div>
     <div class="row" style="justify-content:flex-end"><button id="chDl" type="button">Télécharger</button><button class="go" id="mClose" type="button">Fermer</button></div>`);
   $('mcard').classList.add('wide');$('mClose').onclick=closeModal;
@@ -7811,7 +7870,7 @@ function applyScen(k){const sc=SCEN[k];if(!sc||k==218)return;if(!sidesList().inc
   for(const g of S.gens){const b=BORN[g.name];if(b)g.born=b;if(g.name==='Hannibal')g.xp=Math.max(g.xp,k==216?17:20)}
   for(const a of S.armies)if(a.food==null)a.food=armyFoodMax(a);
   S.t0=N.filter(n=>!n.col&&S.own[n.id]==='car').length;S.scen=+k;territoryDirty=true;
-  S.log=[];log(`${sc.n.replace(/^\d+ : /,'').replace(/^./,m=>m.toUpperCase())} : ${cal(S.day).season.toLowerCase()} ${cal(S.day).year} av. J.-C.`)}
+  S.log=[];log(`${sc.n.replace(/^\d+ : /,'').replace(/^./,m=>m.toUpperCase())} : ${cal(S.day).season.toLowerCase()} ${anJC(cal(S.day).year)}`)}
 function startScen(k,side,df){newGame();S.diff=DIFF[df]?df:'normal';try{tradeInit();genInit();applyScen(k)}catch(e){console.error(e)}
   if(side==='rom')mirrorGame();S.started=false;S.paused=true;save();afterLoad();closeModal();
   const sc=SCEN[k];modal(`<h2>${sc.n}</h2><p>${side==='rom'?'Vous commandez Rome. ':''}${sc.d}</p>${side==='rom'?`<p class="sub">${ROME_TXT}</p>`:''}<div class="row"><button class="go" id="mGo" type="button">Commencer</button><button id="mHelp" type="button">Comment jouer</button></div>`);
@@ -8335,7 +8394,7 @@ function peoWar(early){if(!S||!S.peace)return;const k=S.peo;S.peace=null;
 {const _agP=agMonthly;agMonthly=function(){if(!(S&&S.peace&&isMac()))return _agP.apply(this,arguments);agInit();for(const ag of S.ag.slice())if(ag.st==='poste'&&ag.m==='vue'&&ownerN(ag.t)!=='car'&&Math.random()<.08)agCaught(ag,N[ag.t])}}
 // la fenêtre Politique propose d'ouvrir la guerre plus tôt
 {const _opP=openPol;openPol=function(){const r=_opP.apply(this,arguments);try{if(S&&S.peace&&isMac()&&P218[S.peo]){const P=P218[S.peo],C=$('mcard'),rows=C.querySelectorAll('.row'),row=rows[rows.length-1];
-    const el=document.createElement('div');el.className='rec';el.innerHTML=`<span><b>${P.war}</b><br><span class="sub">${P.wt} Sinon, la guerre commence en ${cal(P.d).year} av. J.-C.</span></span><button class="go" id="pwGo" type="button">Déclarer</button>`;
+    const el=document.createElement('div');el.className='rec';el.innerHTML=`<span><b>${P.war}</b><br><span class="sub">${P.wt} Sinon, la guerre commence en ${anJC(cal(P.d).year)}</span></span><button class="go" id="pwGo" type="button">Déclarer</button>`;
     const h2=C.querySelectorAll('h3')[1]||row;if(h2)h2.parentNode.insertBefore(el,h2);else C.appendChild(el);$('pwGo').onclick=()=>{peoWar(true);closeModal()}}}catch(e){console.error(e)}return r}}
 
 /* ---------- 11. MACHINES DE SIÈGE ET DÉFENSE DES VILLES ---------- */
@@ -8588,7 +8647,7 @@ function startCamp(){if(!S)return '';return S.peo==='mac'?'Macédoine':S.peo==='
 function openStart(){let peo=S&&(S.peo||(S.mirror?'rom':'car'))||'car',date='218',df=(S&&S.diff)||'normal';const canGo=S&&(S.started||S.day>0)&&!S.over;
   const draw=()=>{const D=startDates(peo);if(!D.some(x=>x.k===date))date=D[0].k;const c=cal(S.day);
     modal(`<h2 style="margin-bottom:2px">Roma Delenda Est</h2><p class="sub" style="margin-top:0">La deuxième guerre punique, 218 à 201 av. J.-C.</p>
-    ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${startCamp()} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
+    ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${startCamp()} · ${c.season.toLowerCase()} ${anJC(c.year)}</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
     <div class="stH">Votre pays</div>
     <div id="stPeo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">${START_PEO.map(p=>`<button type="button" data-peo="${p.k}" style="display:flex;gap:10px;align-items:center;text-align:left;padding:10px;min-height:64px;${peo===p.k?`border-color:${p.c};background:${p.c}33;box-shadow:inset 0 0 0 1px ${p.c}`:''}">
       ${PEO_EMB(p.k,56)}
@@ -9026,6 +9085,132 @@ function depStart(){if(!S||!S.armies||S.day>3)return;if(!S.garMin){S.garMin=1;ga
 window.__meca2={daily:d=>daily(d),depSweep,depPeo,DEP_R,garAll,garFill,GARMIN,popMax,popGet,popTake,popAvail,popHome,popRegen,raiseLevy,levyInfo,levyDesign,mercFill,mercFillCost,get POPV(){return popVil()},rgcShow,rgcClose,dipOpenFac,get RGC(){return RGC},openCoord,cdAsk,cdRegions,cdMonthly,cdInit,mxDaily,MX,inSard,mxLand,openTreaty,pzScore,pzSign,pzRegions,PX,pxStatic,pxMonthly,buildEng,rationGar,repairWall,burnEng,engW,openStart,startPeo218,peoWar,startAth,athMonthly,athDaily,income:s=>income(s),startMac,macMonthly,isMac,startSyr,syrMonthly,genInit,genYearly,genMonthly,openGens,addRival,killGen:(g,w)=>killGen(g,w),scorch,exhDaily,campSickDaily,buyGrain,tradeInit,tradeMonthly,tradeIncome,openTrade,openRoute,corsairDaily,pirHunt,
   aiSide,applyScen,startScen,openScen,autoRun,autoTxt,openAutoTest,showAuto,mirrorGame,openPolRome,romElectPlayer,warScore:()=>warScore(),victoryCheck:d=>victoryCheck(d),SCEN,realSide,routeState,get S(){return S}};
 /* ================= FIN MÉCANIQUES II ================= */
+/* ================= SCÉNARIO 1607 : DÉPART DES PUISSANCES (Brave New World) =================
+   Au printemps 1607 : France, Angleterre, Espagne, Provinces-Unies et Portugal jouables ; Suède et Danemark tenus par l'ordinateur.
+   Plus de 'car' ni de 'rom' en jeu : S.sides = les puissances du registre (addPower), S.hum = la puissance du joueur, MY = ME() = elle.
+   Armées et généraux de départ historiques, régiments Pike & Shot (psSpec, bloc 092), flottes aux types de naval.html (bloc 019).
+   S.bnw = 1607 marque une partie de ce scénario (sauvegarde : bnw.monde.v1). */
+// généraux par puissance (nextGen) : les premiers sont ceux du départ, les suivants arrivent avec les levées
+Object.assign(GEN,{
+  fra:['Sully','Lesdiguières','Champlain','Bassompierre','Condé','Créqui','Rohan','Schomberg','Châtillon','La Force','Toiras','Guébriant'],
+  ang:['Horace Vere','Chichester','Christopher Newport','John Smith','Edward Cecil','Lord Conway','Thomas Gates','Thomas Dale','Lord Essex','George Somers'],
+  esp:['Ambrogio Spinola','Luis de Velasco','Pedro de Toledo','Pedro Valdés','Pedro de Ibarra','Juan de Mendoza','Fadrique de Toledo','Gonzalo de Córdoba','Carlos Coloma','Juan de Oñate'],
+  hol:['Maurice de Nassau','Ernest-Casimir de Nassau','Frédéric-Henri','Jacob van Heemskerck','Guillaume-Louis de Nassau','Horace Vere','Piet Hein','Henri de Bréderode'],
+  por:['Cristóvão de Moura','Diogo Botelho','Jerónimo de Albuquerque','Diogo de Meneses','Martim de Sá','Duarte de Meneses','Salvador Correia de Sá'],
+  sue:['Jacob De la Gardie','Evert Horn','Joachim Mörner','Herman Wrangel','Jesper Matsson Krus'],
+  dan:['Christian IV','Gert Rantzau','Breide Rantzau','Steen Maltesen Sehested','Jørgen Lunge']});
+// relations au printemps 1607 : l'Espagne et les Provinces-Unies ont signé le cessez-le-feu du 24 avril (la trêve de Douze Ans suivra en 1609) ;
+// l'Espagne et le Portugal ont le même roi ; la France soutient les Hollandais ; partout ailleurs la paix (Vervins 1598, Londres 1604).
+// Aucune guerre au départ : elles viennent de la diplomatie (fenêtre Politique) et des événements.
+const BNW_REL=[['esp','hol','paix'],['esp','por','allie'],['fra','hol','allie']];
+// attitude des nations amérindiennes envers chaque puissance (−100 à 100)
+const BNW_ATT={hur:{fra:40},inn:{fra:35},abe:{fra:25,ang:-10},iro:{fra:-30,hol:10,ang:0},pow:{ang:-10},wam:{ang:5,fra:5}};
+// départ : [puissance, lieu, régiments, nom, extra] ; flottes : [puissance, port, navires, nom]
+const BNW_ARMEES=[
+  ['fra','paris',8,'Sully'],['fra','lyon',5,'Lesdiguières'],['fra','portroyal',1,'Champlain'],
+  ['ang','londres',6,'Horace Vere'],['ang','dublin',3,'Chichester'],['ang','jamestown',1,'John Smith'],
+  ['esp','bruxelles',12,'Ambrogio Spinola',{mor:78}],['esp','anvers',5,'Luis de Velasco'],['esp','madrid',4,'Pedro de Toledo'],
+  ['esp','havane',2,'Pedro Valdés'],['esp','staugustin',1,'Pedro de Ibarra'],['esp','mexico',3,'Juan de Mendoza'],
+  ['hol','lahaye',10,'Maurice de Nassau',{mor:80}],['hol','breda',5,'Ernest-Casimir de Nassau'],
+  ['por','lisbonne',4,'Cristóvão de Moura'],['por','salvador',2,'Diogo Botelho'],['por','olinda',1,'Jerónimo de Albuquerque'],
+  ['sue','stockholm',6,'Jacob De la Gardie'],['sue','kalmar',3,'Evert Horn'],
+  ['dan','copenhague',6,'Christian IV'],['dan','malmo',3,'Gert Rantzau']];
+const BNW_FLOTTES=[
+  ['esp','cadix',{galion:8,fregate:2,flute:6},'Flotte des Indes'],['esp','havane',{fregate:2,sloop:2},'Armada de Barlovento'],
+  ['por','lisbonne',{galion:4,flute:4},'Armada de la côte'],
+  ['hol','amsterdam',{fregate:8,galion:2,flute:6},'Escadre de Heemskerck'],
+  ['ang','portsmouth',{galion:5,fregate:3},'Flotte du Channel'],['ang','jamestown',{flute:2,sloop:1},'Navires de Newport'],
+  ['fra','brest',{fregate:2,flute:3},'Escadre du Ponant'],
+  ['sue','stockholm',{galion:3,fregate:2},'Flotte de Stockholm'],['dan','copenhague',{galion:4,fregate:3},'Flotte du Sund']];
+// textes de l'écran de départ et de la première fenêtre
+// le souverain ou le gouvernement, sous le nom de la puissance (bandeau du haut)
+const BNW_SUB={fra:'Henri IV, roi',ang:'Jacques Ier, roi',esp:'Philippe III, roi',hol:'Maurice de Nassau, stathouder',por:'Philippe II de Portugal',sue:'Charles IX, roi',dan:'Christian IV, roi'};
+const BNW_TXT={
+  fra:{t:"Henri IV a refait la paix. Champlain cherche une place sur le Saint-Laurent : fondez la Nouvelle-France.",
+    d:"Printemps 1607. La France d'Henri IV se relève des guerres de Religion ; Sully remplit le trésor. En Acadie, Port-Royal tient à peine et Champlain rêve d'un poste sur le Saint-Laurent. Les Wendats et les Innus attendent des alliés contre les Cinq-Nations."},
+  ang:{t:"Jamestown vient d'être fondée en Virginie. Tenez-la, puis faites de l'Amérique une Angleterre nouvelle.",
+    d:"Printemps 1607. Jacques Ier règne sur l'Angleterre, l'Écosse et l'Irlande ; la paix de Londres a fini la guerre contre l'Espagne. Les trois navires de Christopher Newport débarquent les colons de la Compagnie de Virginie à Jamestown, au pays des Powhatans."},
+  esp:{t:"Les Indes, l'argent du Pérou et l'armée de Flandre : tenez l'empire où le soleil ne se couche pas.",
+    d:"Printemps 1607. Philippe III règne de Madrid à Mexico et à Lima, et sur le Portugal. Spinola commande l'armée de Flandre face aux rebelles de Hollande, avec qui un cessez-le-feu vient d'être signé ; la flotte des Indes rapporte l'argent deux fois l'an. Le trésor est pourtant vide : le duc de Lerma veut la trêve."},
+  hol:{t:"Les rebelles devenus marchands : changez le cessez-le-feu en paix, et prenez la mer à tout le monde.",
+    d:"Printemps 1607. Les Provinces-Unies se battent contre l'Espagne depuis quarante ans. Maurice de Nassau tient la frontière ; Heemskerck vient de brûler la flotte espagnole devant Gibraltar, puis un cessez-le-feu a été signé. Les marchands d'Amsterdam regardent déjà vers les Indes et le Nouveau Monde."},
+  por:{t:"Le sucre du Brésil et les routes des Indes, sous le même roi que l'Espagne. Préparez la restauration.",
+    d:"Printemps 1607. Depuis 1580, le roi d'Espagne est aussi roi de Portugal. Le Brésil, de Bahia à Olinda, vit du sucre ; les Hollandais et les Français rôdent sur ses côtes. Lisbonne garde ses Cortes, ses flottes et l'espoir d'un roi à elle."}};
+const bnwOn=()=>!!(MONDE&&S&&S.bnw);
+// mise en place de la partie (appelée par newGame sur la carte du monde, bloc 015)
+let BNW_NEXT='fra';
+newGameMonde=function(army,U){const me=BNW_J.includes(BNW_NEXT)?BNW_NEXT:'fra';
+  S.monde=1;S.bnw=1607;S.peo=me;S.sides=[];S.hum=[me];S.rel={};S.cap={};S.pw={};S.gold={};S.gi={};
+  const fac={},ici=new Set(N.map(n=>n.o0));for(const f in FAC)if(FAC[f].a&&ici.has(f)){const F={st:'neutre',cd:0},A=BNW_ATT[f]||{};for(const k of BNW_K)F[k]=A[k]||0;fac[f]=F}S.fac=fac;
+  for(const k of BNW_K){if(NI[BNW_P[k].cap]==null)continue;addPower(k,{n:BNW_P[k].n,c:BNW_P[k].c,cap:BNW_P[k].cap,gold:BNW_P[k].gold,human:k===me})}
+  S.hum=[me];MY=me;
+  for(const [a,b,v] of BNW_REL)if(sidesList().includes(a)&&sidesList().includes(b))setRel(a,b,v);
+  // armées de campagne, puis une garnison dans chaque bourg et chaque ville (les villages restent sans garnison)
+  for(const [s,at,n,name,ex] of BNW_ARMEES){if(!sidesList().includes(s)||NI[at]==null)continue;const a=scenArmy(s,at,psSpec(s,n),name,ex);if(a&&GEN[s].includes(name))S.gi[s]=Math.max(S.gi[s]||0,GEN[s].indexOf(name)+1)}
+  N.forEach(n=>{const o=n.o0;if(!o||n.col||n.size<1||!FAC[o])return;const k=n.size>=3?4:n.size===2?2:1;
+    scenArmy(o,n.id,psSpec(FAC[o].a?'ind':o,k),'Garnison '+deN(n.n),{g:true})});
+  log(`Printemps 1607 : ${BNW_TXT[me]?BNW_TXT[me].t:'la partie commence.'}`)};
+// flottes de départ : initFleets (appelé par newGame juste après) remet S.fleets à zéro, on les crée donc après lui
+{const _if=initFleets;initFleets=function(){const r=_if.apply(this,arguments);if(MONDE&&S&&S.bnw)
+  for(const [s,at,ships,name] of BNW_FLOTTES)if(sidesList().includes(s)&&NI[at]!=null)newFleet(s,NI[at],ships,name);return r}}
+// début de partie depuis l'écran de départ
+function start1607(pk,df){BNW_NEXT=pk;newGame();S.diff=DIFF[df]?df:'normal';
+  try{tradeInit();genInit()}catch(e){console.error(e)}
+  for(const a of S.armies)if(a.food==null)a.food=armyFoodMax(a);
+  S.started=false;S.paused=true;territoryDirty=true;save();afterLoad();closeModal();
+  const P=BNW_P[pk],T=BNW_TXT[pk]||{d:''};
+  modal(`<div style="display:flex;gap:14px;align-items:center">${PEO_EMB(pk,64)}<div><h2 style="margin:0">${esc(P.n)}, printemps 1607</h2><p class="sub" style="margin:2px 0 0">Brave New World · 1607 – 1713</p></div></div>
+    <p>${T.d}</p><p class="sub">Les autres puissances sont jouées par l'ordinateur. Le registre des lieux, la colonisation, le commerce et les nations amérindiennes arrivent par étapes.</p>
+    <div class="row"><button class="go" id="mGo" type="button">Commencer</button><button id="mHelp" type="button">Comment jouer</button></div>`);
+  $('mGo').onclick=()=>{closeModal();const h=S.armies.find(a=>a.side===ME()&&!a.g)||S.armies[0];if(h)centerOn(h.x,h.y,1.1)};$('mHelp').onclick=openHelp}
+// écran de départ : la puissance et la difficulté
+if(MONDE){
+  START_PEO.length=0;for(const k of BNW_K)START_PEO.push({k,n:BNW_P[k].n,c:BNW_P[k].css,t:(BNW_TXT[k]||{}).t||''});
+  startCamp=function(){return S&&S.bnw?sideName(ME()):''};
+  openStart=function(){let peo=S&&S.bnw&&BNW_J.includes(ME())?ME():'fra',df=(S&&S.diff)||'normal';const canGo=S&&S.bnw&&(S.started||S.day>0)&&!S.over;
+    const draw=()=>{const c=cal(S?S.day:0);
+      modal(`<h2 style="margin-bottom:2px">Brave New World</h2><p class="sub" style="margin-top:0">Les puissances européennes et le Nouveau Monde, 1607 à 1713</p>
+      ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
+      <div class="stH">Votre puissance</div>
+      <div id="stPeo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${BNW_J.map(k=>{const p=START_PEO.find(x=>x.k===k);return `<button type="button" data-peo="${k}" style="display:flex;gap:10px;align-items:center;text-align:left;padding:10px;min-height:64px;${peo===k?`border-color:${p.c};background:${p.c}33;box-shadow:inset 0 0 0 1px ${p.c}`:''}">
+        ${PEO_EMB(k,56)}<span><b style="font-size:16px">${esc(p.n)}</b><br><span class="sub">${esc(p.t)}</span></span></button>`}).join('')}</div>
+      <p class="sub" style="margin:8px 0 0">La Suède et le Danemark sont joués par l'ordinateur.</p>
+      <div class="stH">La date</div>
+      <div id="stDate"><button type="button" data-date="1607" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;border-color:var(--gold);background:rgba(214,184,120,.22)"><b>Printemps 1607 : Jamestown et la trêve de Flandre</b><br><span class="sub">${esc((BNW_TXT[peo]||{}).d||'')}</span></button></div>
+      <div class="stH">Difficulté</div>${difRow(df,'stDif')}
+      <div class="row" style="justify-content:space-between;margin-top:14px"><span class="row" style="margin:0">${$('mpTag')?'<button id="stMp" type="button">Jouer à plusieurs</button>':''}<button id="stHelp" type="button">Comment jouer</button></span><button class="go" id="stGo" type="button">Commencer</button></div>`);
+      $('mcard').classList.add('wide');$('modal').style.background='rgba(10,8,5,.86)';
+      document.querySelectorAll('#stPeo [data-peo]').forEach(b=>b.onclick=()=>{peo=b.dataset.peo;draw()});
+      document.querySelectorAll('#stDif [data-dif]').forEach(b=>b.onclick=()=>{df=b.dataset.dif;draw()});
+      if($('stCont'))$('stCont').onclick=()=>{closeModal();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
+      if($('stMp'))$('stMp').onclick=()=>{closeModal();$('mpTag').click()};
+      $('stHelp').onclick=openHelp;
+      $('stGo').onclick=()=>scenGo(()=>start1607(peo,df),null,peo,df)};
+    draw()};
+  // une partie de 1607 rechargée : le joueur de cet écran reprend sa puissance (hors partie à plusieurs, où le multijoueur la fixe)
+  // les peuples de la Méditerranée antique (FAC du bloc 005) ne sont pas sur la carte : le chargement (bloc 057) les remet dans S.fac, on les retire
+  {const _al=afterLoad;afterLoad=function(){try{if(S&&S.bnw&&!(typeof MP!=='undefined'&&MP&&MP.role)&&S.hum&&S.hum.length)MY=S.hum[0]}catch(e){}
+    if(S&&S.bnw&&S.fac){const ici=new Set(N.map(n=>n.o0));for(const f in S.fac)if(!ici.has(f))delete S.fac[f]}
+    const r=_al.apply(this,arguments);
+    if(S&&S.bnw&&S.fac){const ici=new Set(N.map(n=>n.o0));for(const f in S.fac)if(!ici.has(f))delete S.fac[f]}return r}}
+}
+window.__bnw={BNW_P,BNW_K,BNW_J,BNW_ARMEES,BNW_FLOTTES,start1607};
+// revenus : les villes de 1607 rapportent plus que les cités antiques (BNW_P[s].eco)
+{const _inc=income;income=function(side){const r=_inc.apply(this,arguments);try{if(bnwOn()&&BNW_P[side]&&r&&r.inc)return Object.assign({},r,{inc:Math.round(r.inc*BNW_P[side].eco)})}catch(e){}return r}}
+// noms des villages des puissances européennes (les villages amérindiens gardent la culture de leur nation)
+const BNW_SYL={
+  fra:[['Saint-','Le ','La ','','',''],['Beau','Mont','Ville','Font','Roche','Ver','Bois','Mar','Bel','Champ','Clair','Val','Chaumont','Bourg'],['mont','ville','fort','court','lieu','val','bourg','champ','ières','ac','ay','ey']],
+  ang:[['','','','Little ','Great '],['Ash','Brad','Brook','Ches','Ham','Hart','Kings','Long','Mill','New','Oak','Stan','Wood','West','North','Thorn'],['ford','ton','bury','ham','field','ley','wick','stead','worth','by','port','dale']],
+  hol:[['','','','Nieuw-','Oud-'],['Ber','Breu','Dor','Hout','Leer','Mid','Noord','Oost','Rijs','Slo','Wes','Zand','Vel','Gro'],['dam','dijk','hoven','wijk','drecht','huizen','burg','kerk','veen','horst','sloot','zande']],
+  esp:[['San ','Santa ','Villa','','',''],['Al','Ben','Cal','Cor','Gua','Mar','Mon','Ri','Sal','Tor','Val','Vil'],['ada','ejo','illa','ero','ar','ez','ales','eda','uela','ón']],
+  por:[['São ','Santa ','Vila ','','',''],['Al','Bel','Cas','Fon','Mon','Pen','Ri','San','Tor','Vi','Ar','Cam'],['eira','inho','al','ães','elo','ada','ela','ões','ar','oso']],
+  sue:[['','','Norra ','Södra '],['As','Berg','Dal','Eke','Hol','Lind','Norr','Sjö','Sten','Strand','Vik','Ål'],['by','borg','holm','sund','stad','köping','vik','dal','näs','berga']]};
+BNW_SYL.dan=BNW_SYL.sue;
+function bnwVName(pk,k,seed){const L=BNW_SYL[pk],r=j=>hash(seed*7+j,seed*3-j*11),pick=(A,j)=>A[Math.floor(r(j)*A.length)];
+  let w=pick(L[1],2)+pick(L[2],4);if(pk==='fra'||pk==='esp'||pk==='por')w=w.charAt(0)+w.slice(1).toLowerCase();
+  w=pick(L[0],1)+w;
+  return k==='ferme'?({fra:'Ferme de ',ang:'',hol:'Hoeve ',esp:'Hacienda ',por:'Fazenda ',sue:'',dan:''}[pk]||'')+w+(pk==='ang'?' Farm':pk==='sue'||pk==='dan'?'gård':''):w}
+if(MONDE){const _bv=buildVillages;buildVillages=function(){const r=_bv.apply(this,arguments);try{for(const v of VIL){const o=N[v.t]&&N[v.t].o0;if(BNW_SYL[o])v.n=bnwVName(o,v.k,v.seed)}}catch(e){console.warn(e)}return r}}
 /* ================= INTERFACE BRONZE (fil « Refaire l'interface ») =================
    Habillage de la campagne choisi par Baptiste (maquette « Bronze et frise ») :
    barre du haut à icônes + frise, tablette flottante en bas à gauche (armée, ville, flotte),
@@ -10577,7 +10762,7 @@ function takeMerchant(taker,m){const r=m.r;
     nvFight(taker,E,aiTac(taker),aiTac(E));return}
   const z=ZONES[zoneOf(m.x,m.y)].loc;
   if(taker.t==='p'){const b=taker.o;b.loot+=r.v*2;b.tgt=null;r.sus=S.day+30;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);
-    if(r.side===ME()){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} liburnes.`,true)}
+    if(r.side===ME()){nvV().seen[b.id]={x:b.x,y:b.y,d:Math.floor(S.day),n:b.n,rep:1};nvLog(`Les ${PIRD[b.k].n} ${deN(b.chef)} ont pris un de vos marchands ${z} (route ${rName(r)}, −${r.v} or, un mois sans commerce). Les survivants signalent ${b.n>10?'une dizaine de':'quelques'} ${PIR_N}.`,true)}
     else if(visAt(m.x,m.y)>=1)nvJ(`Des pirates prennent un marchand ${sideName(r.side)} ${z}.`);return}
   const f=taker.o,prize=r.v*3;S.gold[f.side]=(S.gold[f.side]||0)+prize;S.gold[r.side]=Math.max(0,(S.gold[r.side]||0)-r.v);r.sus=S.day+45;if(f.chase&&f.chase.k==='m')f.chase=null;
   if(f.side===ME())nvLog(`${f.name} arraisonne un marchand ennemi ${z} : ${prize} or de prises ; la route ${rName(r)} est coupée six semaines.`);
@@ -10628,11 +10813,11 @@ function bandTick(b,dd){
 function navDaily(d){navInit();const V=nvV();
   stormsDaily();
   for(const k in PIRD){const L=V.lairs[k];
-    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des liburnes.`)}
+    if(L&&L.dead&&(!S.pir[k]||S.pir[k]<=S.day)){delete S.pir[k];const nl=newLair(k,L.site);if(nl&&S.trade&&S.trade.some(r=>r.side===ME()))nvLog(`On parle de nouveaux ${PIRD[k].n} : un certain ${nl.chef} a rassemblé des ${PIR_N}.`)}
     const L2=V.lairs[k];if(!L2||L2.dead)continue;
     if(nvR()<.03)L2.gar=Math.min(20,L2.gar+1);
     const cap=S.day>300?2:1;if(bandsOf(k).length<cap&&(V.cd[k]||0)<=S.day&&season()!=='Hiver'){spawnBand(k);V.cd[k]=S.day+90}
-    if(!L2.known&&visAt(L2.x,L2.y)>=1){L2.known=1;nvLog(`Vos vigies repèrent un repaire de ${PIRD[k].n} à ${L2.site} : palissade, cales sèches, liburnes tirées sur la grève.`)}
+    if(!L2.known&&visAt(L2.x,L2.y)>=1){L2.known=1;nvLog(`Vos vigies repèrent un repaire de ${PIRD[k].n} à ${L2.site} : palissade, cales sèches, ${MONDE?"sloops tirés":"liburnes tirées"} sur la grève.`)}
     // une armée débarquée tout près brûle le repaire
     const a=S.armies.find(a=>!a.dead&&!a.ship&&!a.g&&sidesList().includes(a.side)&&Math.hypot(a.x-L2.x,a.y-L2.y)<5&&a.units.length>=2);if(a)flG(a,()=>burnLair(k,a.side,`${a.name} débarque et donne l'assaut`))}
   for(const b of V.bands.slice())bandDaily(b);
@@ -10824,13 +11009,13 @@ function pickLair(mx,my){let best=null,bd=16;for(const L of Object.values(S.nav?
 /* ---- panneaux ---- */
 const NVMODE={home:'à l\'abri dans leur repaire',rove:'rôdent le long des côtes',hunt:'en chasse',raid:'pillent les côtes',flee:'fuient vers leur repaire'};
 function bandPanel(b){const v=visAt(b.x,b.y),L=nvV().lairs[b.k],sg=nvV().seen[b.id];
-  if(v<1)return `<h2>${bandName(b)}</h2><p>${sg?`Vus il y a ${Math.floor(S.day)-sg.d} jours, ${sg.n>10?'une dizaine de liburnes ou plus':'quelques liburnes'}.`:'On ne sait où ils sont.'}</p><p class="sub">Envoyez une flotte en « Chasse aux pirates » : elle va où ils ont été vus et fouille les parages.</p>`;
-  return `<h2>${bandName(b)}</h2><p><span class="tag">${esc(b.chef)}</span>${v===2?`${b.n} liburnes, ${NVMODE[b.mode]||''}${b.loot?' · butin à bord ≈ '+Math.round(b.loot)+' or':''}.`:'Des voiles noires au loin.'}</p>
+  if(v<1)return `<h2>${bandName(b)}</h2><p>${sg?`Vus il y a ${Math.floor(S.day)-sg.d} jours, ${sg.n>10?'une dizaine de ${PIR_N} ou plus':'quelques ${PIR_N}'}.`:'On ne sait où ils sont.'}</p><p class="sub">Envoyez une flotte en « Chasse aux pirates » : elle va où ils ont été vus et fouille les parages.</p>`;
+  return `<h2>${bandName(b)}</h2><p><span class="tag">${esc(b.chef)}</span>${v===2?`${b.n} ${PIR_N}, ${NVMODE[b.mode]||''}${b.loot?' · butin à bord ≈ '+Math.round(b.loot)+' or':''}.`:'Des voiles noires au loin.'}</p>
     <p>Repaire : ${L&&L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}.</p>
     <p class="sub">Liburnes rapides (${NV.psp} km/jour) : seules des ${SHIP[SHIP_FAST].n.toLowerCase()} en haute mer (${SHIP[SHIP_FAST].sp} km/jour) les rattrapent. Sinon, coincez-les quand ils rentrent, attendez-les devant leur repaire ou brûlez-le. Sélectionnez une flotte, puis <b>clic droit sur eux</b> pour leur donner la chasse.</p>`}
 function lairPanel(L){const nb=bandsOf(L.k).length;
-  if(L.dead)return `<h2>Ruines du repaire de ${esc(L.site)}</h2><p>Brûlé en ${cal(L.burnt||0).year} av. J.-C. Mer sûre jusqu'en ${cal(Math.floor(S.pir[L.k]||S.day)).year} av. J.-C.</p>`;
-  return `<h2>Repaire de ${esc(L.site)}</h2><p><span class="tag">${esc(PIRD[L.k].n)}</span><span class="tag">${esc(L.chef)}</span></p><p>${nb} bande${nb>1?'s':''} en activité · défenses ≈ ${L.gar} liburnes et une palissade · butin entassé ≈ ${Math.round(L.loot)} or.</p>
+  if(L.dead)return `<h2>Ruines du repaire de ${esc(L.site)}</h2><p>Brûlé en ${anJC(cal(L.burnt||0).year)} Mer sûre jusqu'en ${anJC(cal(Math.floor(S.pir[L.k]||S.day)).year)}</p>`;
+  return `<h2>Repaire de ${esc(L.site)}</h2><p><span class="tag">${esc(PIRD[L.k].n)}</span><span class="tag">${esc(L.chef)}</span></p><p>${nb} bande${nb>1?'s':''} en activité · défenses ≈ ${L.gar} ${PIR_N} et une palissade · butin entassé ≈ ${Math.round(L.loot)} or.</p>
     <p class="sub">Amenez une flotte (6 galères au moins) au mouillage et donnez l'assaut depuis son panneau ; des troupes embarquées aident beaucoup. Ou débarquez une armée tout près : elle brûle le repaire.</p>`}
 const _fleetPanelN=fleetPanel;
 fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!==ME()||!S.nav)return h;
@@ -10839,7 +11024,7 @@ fleetPanel=function(f){let h=_fleetPanelN.apply(this,arguments);if(f.side!==ME()
     <div class="row"><button id="nvHunt" type="button" class="${t==='hunt'?'on':''}" ${warN(f)?'':'disabled'} title="Va où les pirates ont été vus, fouille les parages, les poursuit dès qu'elle les voit">Chasse aux pirates</button>
     <button id="nvCourse" type="button" class="${t==='course'?'on':''}" ${warN(f)>=3?'':'disabled'} title="Guette les marchands ennemis et les arraisonne (3 galères au moins)">Guerre de course</button></div>
     ${mine.length?`<div class="row"><select id="nvR">${mine.map(r=>`<option value="${r.id}" ${t==='escort'&&f.task.r===r.id?'selected':''}>${esc(rName(r))}</option>`).join('')}</select><button id="nvEsc" type="button" class="${t==='escort'?'on':''}" ${warN(f)>=3?'':'disabled'} title="Accompagne les marchands de la route ; s'interpose si pirates ou corsaires attaquent">Escorter</button></div>`:''}
-    ${L?`<div class="row"><button class="warn" id="nvLair" type="button" ${warN(f)>=6?'':'disabled'} title="Défenses ≈ ${L.gar} liburnes et une palissade, plus les bandes au repaire">Assaut du repaire de ${esc(L.site)}</button></div>`:''}
+    ${L?`<div class="row"><button class="warn" id="nvLair" type="button" ${warN(f)>=6?'':'disabled'} title="Défenses ≈ ${L.gar} ${PIR_N} et une palissade, plus les bandes au repaire">Assaut du repaire de ${esc(L.site)}</button></div>`:''}
     <p class="sub">Vitesse ${Math.round(fSpeed(f))} km/jour (pirates ${NV.psp}). <b>Clic droit</b> sur des pirates, une flotte ennemie ou un marchand ennemi : poursuite.</p>`;
   return h};
 const _bindFleetN=bindFleet;
@@ -10868,7 +11053,7 @@ const _openTradeN=openTrade;
 openTrade=function(){const r=_openTradeN.apply(this,arguments);try{navInit();const V=nvV();
   const h3=[...document.querySelectorAll('#mcard h3')].find(x=>/^Pirates/.test(x.textContent));if(!h3)return r;const row=h3.nextElementSibling;
   const rows=Object.keys(PIRD).map(k=>{const L=V.lairs[k],B=bandsOf(k),sg=B.map(b=>V.seen[b.id]).filter(Boolean).sort((p,q)=>q.d-p.d)[0];
-    const st=!L||L.dead?`<b style="color:var(--good)">mer sûre</b> jusqu'en ${cal(Math.floor(S.pir[k]||S.day)).year} av. J.-C.`:`${B.length} bande${B.length>1?'s':''} · chef : ${esc(L.chef)} · repaire ${L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}${sg?` · vus il y a ${Math.floor(S.day)-sg.d} j`:''}`;
+    const st=!L||L.dead?`<b style="color:var(--good)">mer sûre</b> jusqu'en ${anJC(cal(Math.floor(S.pir[k]||S.day)).year)}`:`${B.length} bande${B.length>1?'s':''} · chef : ${esc(L.chef)} · repaire ${L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}${sg?` · vus il y a ${Math.floor(S.day)-sg.d} j`:''}`;
     const tgt=L&&!L.dead&&L.known?[L.x,L.y]:sg?[sg.x,sg.y]:L&&L.dead?[L.x,L.y]:null;
     return `<tr><td>${PIRD[k].n.replace(/^./,c=>c.toUpperCase())}</td><td>${st}</td><td>${tgt?`<button type="button" data-nvgo="${tgt[0]},${tgt[1]}">Voir</button>`:''}</td></tr>`}).join('');
   h3.textContent='Pirates : à vous de les chasser';
@@ -10897,7 +11082,7 @@ drawDynamic=function(w,h,s){const r=_drawDynamicN.apply(this,arguments);try{draw
     const b=pickBand(mx,my);if(b){sel={p:b.id};preview=null;renderAll();return}
     const L=pickLair(mx,my);if(L&&(!sel||sel.n!=null||sel.v!=null)){sel={L:L.k};preview=null;renderAll()}});
   cv.addEventListener('pointermove',e=>{if(!S||!S.nav)return;const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,b=pickBand(mx,my),tip=$('tip');
-    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side===ME()?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} liburnes`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
+    if(b){tip.hidden=false;tip.textContent=sel&&sel.f&&sel.f.side===ME()?`Clic droit : donner la chasse aux ${PIRD[b.k].n}`:(visAt(b.x,b.y)===2?`${bandName(b)} · ${b.chef} · ${b.n} ${PIR_N}`:'Voiles suspectes');tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px';return}
     const L=pickLair(mx,my);if(L){tip.hidden=false;tip.textContent=`Repaire ${deN(PIRD[L.k].n)} · ${L.site}`;tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px'}})}
 window.__naval={navInit,navDaily,navTick,spawnBand,newLair,merchants,merchPos,nvFight,nvContact,assaultLair,burnLair,fleetPow,bandPow,setChase,stormsDaily,nvP,
   cfg3D:e=>nv3Cfg(e.A,e.B),nv3Open,nv3Apply,nv3Close,get NV3(){return NV3},
@@ -11056,7 +11241,7 @@ function vigDaily(){const V=flS();V.vrep=V.vrep||{};const d=Math.floor(S.day);
     for(const o of S.fleets){if(o.side===f.side||!hostileSides(f.side,o.side))continue;const dd=Math.hypot(o.x-f.x,o.y-f.y);if(dd>FL.vigR||(V.vrep['f'+o.id]||-99)>d-4)continue;
       V.vrep['f'+o.id]=d;seen.push(`${shipsN(o)} voiles ${sideName(o.side)==='Rome'?'romaines':deN(sideName(o.side))} à ${Math.round(dd)} km ${bearing(o.x-f.x,o.y-f.y)}, ${capTxt(o)}${o.cargo.length?', des troupes à bord':''}`)}
     for(const b of V.bands){const dd=Math.hypot(b.x-f.x,b.y-f.y);if(dd>FL.vigR)continue;V.seen[b.id]={x:b.x,y:b.y,d,n:b.n};if((V.vrep['p'+b.id]||-99)>d-4)continue;
-      V.vrep['p'+b.id]=d;seen.push(`${b.n} liburnes ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
+      V.vrep['p'+b.id]=d;seen.push(`${b.n} ${PIR_N} ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
     if(seen.length){nvLog(`${f.name} signale ${seen.join(' ; ')}.`);flAnim({k:'signal',x:f.x,y:f.y,t:1})}}}
 
 /* ---- vivres, aiguades, convoi ravitailleur ---- */
@@ -11852,7 +12037,7 @@ const LEGE={exp:null,expK:{}};
     const place=b&&N[b.node]?N[b.node].n:null;
     for(let i=0;i<20;i++){const nm=L[Math.floor(rndB(b,j*7+i)*L.length)],n=place?`Les ${nm} ${deN(place)}`:`Les ${nm}`;if(!used.has(n))return n}
     return `Les ${L[0]} ${ROMAN[(used.size+1)%20]||''}`.trim()}
-  function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${c.year} av. J.-C.)${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
+  function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${anJC(c.year)})${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
   function promote(u,a,b,j){j=j||0;const g=u.lg;g.leg={n:makeName(u,b,j),c:Math.floor(rndB(b,j*7+31)*COLS.length),em:Math.floor(rndB(b,j*7+53)*EMB.length),d:Math.floor(S.day)};
     const seen=a.side===ME()||visOfArmyL(a)>=1;
     if(seen)log(`${a.side===ME()?'Gloire !':'L’ennemi a ses héros :'} le régiment ${esc(uName(u))} de ${esc(a.name||'l’armée')} devient légendaire : <b>${esc(g.leg.n)}</b>. Il reçoit son étendard (+8 % au combat, moral +20 % sur le terrain).`);
@@ -14114,7 +14299,7 @@ const peoCur=()=>{try{return S&&(S.peo&&(PEO_EMB_D[S.peo]||PEO_IMG[S.peo])?S.peo
 // le menu : médaillon du peuple, rappel de la pause, « Comment jouer » et « Écran de départ »
 {const _omE=openMenu;openMenu=function(){const r=_omE.apply(this,arguments);try{
   const h=document.querySelector('#mcard h2');
-  if(h&&h.textContent.trim()==='Partie'){let c='';try{const d=cal(S.day);c=`${d.season} ${d.year} av. J.-C.`}catch(e){}
+  if(h&&h.textContent.trim()==='Partie'){let c='';try{const d=cal(S.day);c=`${d.season} ${anJC(d.year)}`}catch(e){}
     h.style.cssText+=';display:flex;align-items:center;gap:12px';
     h.innerHTML=`${PEO_EMB(peoCur(),46)}<span style="display:flex;flex-direction:column;line-height:1.2">Partie en pause<span class="sub" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">${typeof startCamp==='function'?startCamp():''}${c?' · '+c:''}</span></span>`}
   const close=$('mClose');if(close&&!$('mHelpE')){
@@ -14680,7 +14865,7 @@ function frqPrep(pk,L){const P=FRQ_D[pk]||FRQ_D.car,ps=[],box=[10,-8,192,182],sb
 /* ---------- 1. lancement et accueil ---------- */
 function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.classList.remove('charge');R.classList.add('accueil');
   const canGo=S&&(S.started||S.day>0)&&!S.over,c=canGo?cal(S.day):null;
-  chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</small></button>`:'')+
+  chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</small></button>`:'')+
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Votre pays, la date, la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
     `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;
@@ -15244,7 +15429,7 @@ function openSenat(){senInit();senSync();const X=S.sen,P=senProf(),F=X.fa,S3=sen
       ${SEN_K.map(k=>`<button type="button" data-sno="oconv:${o.id}:${k}" ${X.cr<15||Pp.b[k]>=.3?'disabled':''} title="15 de crédit : ce parti vote davantage contre">Retourner : ${esc(P.f[k].n)}</button>`).join('')}</div></div>`}).join(''):'<p class="sub">L’opposition n’a rien déposé. Un parti hostile dépose une motion après une défaite, ou quand l’appui baisse.</p>';
   const hist=X.h.length?X.h.map(h=>{const cc=cal(h.d);return `<p class="sub" style="margin:0 0 6px">${cc.season} ${cc.year} · ${esc(h.t)}</p>`}).join(''):'<p class="sub">Rien encore.</p>';
   const tabs=[['mo','Vos motions'],['op',`Opposition${X.opp.length?' ('+X.opp.length+')':''}`],['hi','Séances passées']];
-  modal(`<div class="sn-head"><div><h2>${esc(P.t)}</h2><div class="sub">${esc(P.sub)} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</div></div>
+  modal(`<div class="sn-head"><div><h2>${esc(P.t)}</h2><div class="sub">${esc(P.sub)} · ${c.season.toLowerCase()} ${anJC(c.year)}</div></div>
     <div class="sn-chips"><span class="sn-chip" title="Gagné par les victoires, les villes prises, les exigences tenues ; dépensé pour convaincre, faire barrage, soutenir un candidat">Crédit politique <b style="color:var(--bzL,#d2ae6c)">${Math.round(X.cr)}</b></span>
     <span class="sn-chip" title="Part du Sénat qui soutient votre guerre. À 0, la partie est perdue.">Appui <b>${bar}</b> %</span>${sub!=null?`<span class="sn-chip">Subsides <b>${sub}</b> or / mois</span>`:''}
     <button type="button" id="snWar">Guerre et objectifs</button><button type="button" id="snX" aria-label="Fermer">Fermer</button></div></div>
@@ -15799,6 +15984,101 @@ function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=O
   return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
 window.__ps_campagne={PS_ARMEE,psSpec,psPool};
 /* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */
+/* ================= SCÉNARIO 1607 : COURS, PARLEMENT, ÉTATS GÉNÉRAUX, MÉDAILLONS (Brave New World) =================
+   Le « Sénat » du bloc 086 devient le conseil de chaque puissance : la Cour (France, Espagne, Portugal), le Parlement (Angleterre),
+   les États généraux (Provinces-Unies) ; les partis sont ceux de 1607. Médaillons provisoires des puissances (PEO_EMB, bloc 082),
+   anecdotes de l'écran de chargement. */
+Object.assign(SEN_P,{
+  fra:{t:'Le Conseil du roi',sub:'Cour de France · Henri IV',tot:40,mag:'Secrétaires d’État',s0:[14,14,12],inst:'la Cour',
+    f:{g:{n:'Gens d’épée',ch:'le duc d’Épernon',w:'la guerre contre l’Espagne, la gloire du roi'},m:{n:'Financiers',ch:'Sully',w:'le trésor rempli, le commerce, les compagnies de la Nouvelle-France'},p:{n:'Dévots',ch:'le chancelier de Sillery',w:'la paix avec l’Espagne catholique, l’entente avec Rome'}}},
+  esp:{t:'Le Conseil d’État',sub:'Cour de Madrid · Philippe III',tot:24,mag:'Conseillers d’État',s0:[9,6,9],inst:'la Cour',
+    f:{g:{n:'Parti de la réputation',ch:'le comte de Fuentes',w:'écraser les rebelles de Hollande, la réputation de la monarchie'},m:{n:'Conseil des Indes',ch:'le comte de Lemos',w:'l’argent des Indes, les flottes à l’heure'},p:{n:'Clientèle de Lerma',ch:'le duc de Lerma',w:'la trêve avec la Hollande, les finances du roi'}}},
+  por:{t:'Le Conseil du Portugal',sub:'Cour de Lisbonne · vice-roi de Philippe III',tot:30,mag:'Gouverneurs',s0:[10,12,8],inst:'la Cour',
+    f:{g:{n:'Fidalgos',ch:'Dom Duarte de Meneses',w:'chasser les Hollandais du Brésil et des Indes'},m:{n:'Marchands de Lisbonne',ch:'les armateurs du Tage',w:'le sucre du Brésil, les flottes de l’Inde'},p:{n:'Parti de Castille',ch:'Dom Cristóvão de Moura',w:'l’obéissance à Madrid, la paix'}}},
+  ang:{t:'Le Parlement',sub:'Lords et Communes · Jacques Ier',tot:540,mag:'Grands officiers',s0:[180,200,160],inst:'le Parlement',
+    f:{g:{n:'Puritains',ch:'Sir Edwin Sandys',w:'la guerre à l’Espagne papiste, les colonies protestantes'},m:{n:'Compagnies marchandes',ch:'Sir Thomas Smythe',w:'la Compagnie de Virginie, le commerce des Indes'},p:{n:'Parti de la Cour',ch:'Robert Cecil, comte de Salisbury',w:'la paix avec l’Espagne, le trésor du roi'}}},
+  hol:{t:'Les États généraux',sub:'Provinces-Unies · La Haye',tot:56,mag:'Stathouders',s0:[20,22,14],inst:'les États généraux',
+    f:{g:{n:'Parti orangiste',ch:'Maurice de Nassau',w:'la guerre contre l’Espagne jusqu’à la victoire'},m:{n:'Marchands d’Amsterdam',ch:'les directeurs de la VOC',w:'la mer libre, les Indes, le commerce'},p:{n:'Parti des États',ch:'Johan van Oldenbarnevelt',w:'la trêve avec l’Espagne, les finances des provinces'}}},
+  sue:{t:'Le Conseil du royaume',sub:'Riksråd · Charles IX',tot:30,mag:'Conseillers',s0:[12,8,10],inst:'le Conseil',
+    f:{g:{n:'Parti de la guerre',ch:'Jacob De la Gardie',w:'la Livonie, la Baltique, la guerre contre le Danemark'},m:{n:'Marchands de Stockholm',ch:'les bourgeois de Stockholm',w:'le cuivre et le fer, le commerce'},p:{n:'Haute noblesse',ch:'Axel Oxenstierna',w:'la paix, les privilèges du Conseil'}}},
+  dan:{t:'Le Conseil du royaume',sub:'Rigsråd · Christian IV',tot:24,mag:'Conseillers',s0:[9,8,7],inst:'le Conseil',
+    f:{g:{n:'Parti du roi',ch:'Christian IV',w:'la guerre contre la Suède, la gloire du roi'},m:{n:'Marchands du Sund',ch:'les bourgeois de Copenhague',w:'le péage du Sund, le commerce'},p:{n:'Noblesse',ch:'le chancelier Christian Friis',w:'la paix, les privilèges de la noblesse'}}}});
+// nom de l'institution du joueur, pour les textes (« le Sénat » en Méditerranée)
+const instName=()=>{try{const P=senProf();return P&&P.inst||'le Sénat'}catch(e){return 'le Sénat'}};
+// médaillons provisoires : dessin blanc sur la couleur de la puissance (cadre de bronze de PEO_EMB)
+if(MONDE&&typeof PEO_EMB_D!=='undefined')Object.assign(PEO_EMB_D,{
+  // France : trois fleurs de lis
+  fra:[[50,30],[33,62],[67,62]].map(([x,y])=>`<g transform="translate(${x} ${y}) scale(.55)" style="fill:#f3d27a"><path d="M0 -22 C7 -12 7 -4 0 6 C-7 -4 -7 -12 0 -22Z"/><path d="M-3 2 C-10 -12 -26 -10 -22 2 C-19 10 -10 6 -8 4 C-8 10 -4 12 -2 8Z"/><path d="M3 2 C10 -12 26 -10 22 2 C19 10 10 6 8 4 C8 10 4 12 2 8Z"/><rect x="-11" y="6" width="22" height="5" rx="1.5"/><path d="M-3 11 L3 11 L1 20 L-1 20Z"/></g>`).join(''),
+  // Angleterre : croix de saint Georges
+  ang:`<rect x="18" y="18" width="64" height="64" rx="4" style="fill:#f6ecd0"/><rect x="43" y="18" width="14" height="64" style="fill:#c43034"/><rect x="18" y="43" width="64" height="14" style="fill:#c43034"/>`,
+  // Espagne : croix de Bourgogne (bâtons écotés en sautoir)
+  esp:`<rect x="18" y="18" width="64" height="64" rx="4" style="fill:#f6ecd0"/><path d="M26 26 L74 74 M74 26 L26 74" style="stroke:#b8262a;stroke-width:9;stroke-linecap:round;fill:none"/><path d="M34 30 l-6 6 M50 46 l-6 6 M66 62 l-6 6 M66 30 l6 6 M50 46 l6 -6 M34 62 l-6 -6" style="stroke:#b8262a;stroke-width:5;stroke-linecap:round;fill:none"/>`,
+  // Provinces-Unies : drapeau du prince (orange, blanc, bleu)
+  hol:`<rect x="18" y="22" width="64" height="19" style="fill:#e8781e"/><rect x="18" y="41" width="64" height="19" style="fill:#f6ecd0"/><rect x="18" y="60" width="64" height="19" style="fill:#2a4f9a"/>`,
+  // Portugal : écu blanc aux cinq quinas
+  por:`<path d="M26 20 H74 V52 C74 70 62 80 50 84 C38 80 26 70 26 52Z" style="fill:#f6ecd0"/>${[[50,34],[38,50],[50,50],[62,50],[50,66]].map(([x,y])=>`<rect x="${x-5}" y="${y-6}" width="10" height="12" rx="3" style="fill:#2a4f9a"/>`).join('')}`,
+  // Suède : croix jaune
+  sue:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#3c78be"/><rect x="36" y="22" width="11" height="56" style="fill:#f3d27a"/><rect x="18" y="44" width="64" height="11" style="fill:#f3d27a"/>`,
+  // Danemark : Dannebrog
+  dan:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#c8102e"/><rect x="36" y="22" width="10" height="56" style="fill:#f6ecd0"/><rect x="18" y="45" width="64" height="10" style="fill:#f6ecd0"/>`});
+// écran de chargement : anecdotes et étapes de l'époque
+if(MONDE){
+  CHG_FAITS.length=0;CHG_FAITS.push(
+    "Le 14 mai 1607, les cent quatre colons de la Compagnie de Virginie débarquent à Jamestown ; à l'hiver, il en reste trente-huit.",
+    "Le 25 avril 1607, Jacob van Heemskerck attaque la flotte espagnole dans la baie de Gibraltar et la détruit ; il y meurt d'un boulet.",
+    "Le 3 juillet 1608, Champlain fonde Québec au pied du cap Diamant, là où le Saint-Laurent se resserre.",
+    "En 1609, l'Espagne et les Provinces-Unies signent à Anvers une trêve de douze ans.",
+    "Les flottes des Indes partent de Séville et se rassemblent à La Havane : l'argent du Potosí traverse l'Atlantique deux fois par an.",
+    "Un tercio espagnol aligne des piquiers au centre et des manches de mousquetaires aux angles ; Maurice de Nassau lui oppose des bataillons plus minces qui tirent par rangs.",
+    "En 1628, Piet Hein capture toute la flotte de l'argent dans la baie de Matanzas, à Cuba.",
+    "La Haudenosaunee, la ligue des Cinq-Nations, réunit Mohawks, Onneiouts, Onontagués, Goyogouins et Tsonnontouans autour d'un même feu.",
+    "En 1630, Gustave-Adolphe débarque en Poméranie avec une armée de mousquetaires, de cavaliers qui chargent à l'épée et de canons de régiment légers.",
+    "Le traité d'Utrecht, en 1713, donne l'Acadie, Terre-Neuve et la baie d'Hudson à la Grande-Bretagne.",
+    "Les flûtes hollandaises, à fond plat et à faible équipage, portent deux fois plus de marchandises que les navires de leurs rivaux.",
+    "En 1654, les Portugais du Brésil reprennent Recife aux Hollandais après dix ans de guerre.");
+  CHG_ETAPES.length=0;CHG_ETAPES.push('Tracé des côtes de l’Europe et des Amériques','Relief, fleuves et grands lacs','Villes, ports et forts','Levée des régiments','Courriers et ambassades');
+  try{const el=chgE('chgFait');if(el&&CHG.mode==='charge'){clearInterval(CHG.fi);CHG.fi=chgFaits(el)}}catch(e){}
+  // la frise de l'écran d'accueil : la fresque antique cède la place aux médaillons des puissances
+  try{const v=document.querySelector('#chg .chg-ver');if(v)v.textContent='Brave New World'}catch(e){}
+}
+// pirates de l'époque à la place des Illyriens, Ligures et Baléares (repaires : longitude, latitude, nom)
+if(MONDE){for(const k in PIRD)delete PIRD[k];Object.assign(PIRD,{
+  bar:{n:'corsaires barbaresques',chefs:['Simon Danseker','John Ward','Murat Reis','Ali Bitchin','Sulayman Reis'],
+    sites:[[-6.80,34.04,'Salé'],[-6.65,34.30,'La Mamora'],[-5.37,35.57,'Tétouan'],[3.06,36.78,'Alger']]},
+  ant:{n:'flibustiers des Antilles',chefs:['Cornelis Jol','Pierre Belain d’Esnambuc','Diego le Mulâtre','Le Grand Pierre','Jacques de Sores'],
+    sites:[[-72.78,20.04,'île de la Tortue'],[-62.72,17.30,'Saint-Christophe'],[-82.83,21.70,'île des Pins'],[-68.73,18.15,'Saona'],[-86.53,16.32,'Roatán']]},
+  tn:{n:'pirates de Terre-Neuve',chefs:['Peter Easton','Henry Mainwaring','John Nutt','Thomas Salkeld','Gilbert Roope'],
+    sites:[[-53.22,47.70,'Harbour Grace'],[-52.86,47.02,'Ferryland'],[-53.97,47.24,'baie de Plaisance'],[-64.78,32.30,'Bermudes']]}})}
+/* ---- textes : les tournures antiques encore écrites en dur (Sénat, sénateurs, Romains, rameurs) prennent les mots de 1607 ----
+   Passe sur le journal (log) et, comme le miroir de Rome (bloc 058), sur les panneaux et les fenêtres (side, top, mcard, log). */
+const BNW_INST={'la Cour':{le:'la Cour',Le:'La Cour',du:'de la Cour',au:'à la Cour',nom:'Cour',mb:'courtisans'},
+  'le Parlement':{le:'le Parlement',Le:'Le Parlement',du:'du Parlement',au:'au Parlement',nom:'Parlement',mb:'parlementaires'},
+  'les États généraux':{le:'les États généraux',Le:'Les États généraux',du:'des États généraux',au:'aux États généraux',nom:'États généraux',mb:'députés'},
+  'le Conseil':{le:'le Conseil',Le:'Le Conseil',du:'du Conseil',au:'au Conseil',nom:'Conseil',mb:'conseillers'}};
+function bnwTxt(t){if(typeof t!=='string'||!bnwOn())return t;const I=BNW_INST[instName()]||BNW_INST['le Conseil'],mb=I.mb;
+  return t.replace(/\bLe Sénat\b/g,I.Le).replace(/\ble Sénat\b/g,I.le).replace(/\bdu Sénat\b/g,I.du).replace(/\bau Sénat\b/g,I.au).replace(/\bSénat\b/g,I.nom)
+    .replace(/\bDes sénateurs\b/g,'Des '+mb).replace(/\bLes sénateurs\b/g,'Les '+mb).replace(/\bsénateurs\b/g,mb).replace(/\bSénateurs\b/g,mb.charAt(0).toUpperCase()+mb.slice(1)).replace(/\bsénateur\b/g,mb.replace(/s$/,''))
+    .replace(/agents romains/g,'agents ennemis').replace(/espions? romains?/g,m=>m.replace('romain','ennemi')).replace(/armées romaines/g,'armées ennemies').replace(/armée romaine/g,'armée ennemie')
+    .replace(/patrouille romaine/g,'patrouille ennemie').replace(/\bLes Romains\b/g,"L'ennemi").replace(/\bles Romains\b/g,"l'ennemi").replace(/\bRomains\b/g,'ennemis')
+    .replace(/Rome a aussi ses espions/g,"L'ennemi a aussi ses espions").replace(/les rameurs désertent/g,'les matelots désertent').replace(/\brameurs\b/g,'matelots').replace(/cols des montagnes meurtriers/g,'chemins enneigés meurtriers')}
+{const _lg=log;log=function(t){return _lg.apply(this,[bnwTxt(t)].concat([].slice.call(arguments,1)))}}
+let _bnwObs=null;
+function bnwFix(root){if(!root||!bnwOn())return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),L=[];while(w.nextNode())L.push(w.currentNode);
+  for(const t of L){const v=t.nodeValue;if(!/[Ss]énat|[Rr]omain|rameurs|cols des montagnes|Rome a aussi/.test(v))continue;const nv=bnwTxt(v);if(nv!==v)t.nodeValue=nv}}
+function bnwObserve(){if(_bnwObs||typeof MutationObserver==='undefined'||!MONDE)return;_bnwObs=new MutationObserver(()=>{try{for(const id of ['side','top','mcard','log'])bnwFix($(id))}catch(e){}});
+  for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
+try{bnwObserve()}catch(e){}
+// bandeau du haut et panneau latéral : la puissance du joueur à la place de « Carthage · Famille Barca »
+function bnwTop(){if(!bnwOn())return;const me=ME(),nm=sideName(me);
+  const f=document.querySelector('.ui-fac b');if(f&&f.textContent!==nm){f.textContent=nm;const sm=f.nextElementSibling;if(sm)sm.textContent=BNW_SUB[me]||'';
+    const md=document.querySelector('.ui-fac .ui-med');if(md)md.innerHTML=PEO_EMB(me,30);const fc=document.querySelector('.ui-fac');if(fc)fc.title='Brave New World, 1607-1713'}
+  for(const id of ['mcard','side']){const el=$(id);if(el)el.querySelectorAll('.att>span:first-child').forEach(e=>{if(e.textContent==='Carthage')e.textContent=nm})}
+  if(!sel){const h=$('side')&&$('side').querySelector('h2');if(h&&h.textContent==='Carthage')h.textContent=nm}}
+if(MONDE&&_bnwObs){const _o=_bnwObs;_bnwObs=null;_o.disconnect();
+  _bnwObs=new MutationObserver(()=>{try{for(const id of ['side','top','mcard','log'])bnwFix($(id));bnwTop()}catch(e){}});
+  for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
+// la première partie guidée (Cannes, 216 av. J.-C.) n'existe pas en 1607 : on garde seulement la case « règles simples »
+if(MONDE){const _pp=ppStartCard;ppStartCard=function(){const r=_pp.apply(this,arguments);try{const c=$('ppFirst');if(c)c.remove()}catch(e){}return r}}
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();

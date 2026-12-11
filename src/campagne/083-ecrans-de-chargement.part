@@ -124,7 +124,7 @@ function frqPrep(pk,L){const P=FRQ_D[pk]||FRQ_D.car,ps=[],box=[10,-8,192,182],sb
 /* ---------- 1. lancement et accueil ---------- */
 function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.classList.remove('charge');R.classList.add('accueil');
   const canGo=S&&(S.started||S.day>0)&&!S.over,c=canGo?cal(S.day):null;
-  chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</small></button>`:'')+
+  chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</small></button>`:'')+
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Votre pays, la date, la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
     `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;

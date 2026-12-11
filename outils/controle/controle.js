@@ -88,7 +88,7 @@ async function main() {
   const page = async (q = '') => {
     const p = await ctx.newPage(); p.errs = [];
     p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
-    await p.goto(base + 'index.html' + q);
+    await p.goto(base + 'index.html' + (/carte=/.test(q) ? q : q ? q + '&carte=med' : '?carte=med')); // la Méditerranée de 218 pour les contrôles d'origine (la carte du monde est la carte par défaut)
     await p.waitForSelector('#chgNew', { state: 'visible', timeout: 120000 });
     await p.waitForTimeout(1500);
     p.ev = c => p.evaluate(c => window.__ev(c), c);

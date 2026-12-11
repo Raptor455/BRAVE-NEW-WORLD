@@ -94,7 +94,7 @@ const peoCur=()=>{try{return S&&(S.peo&&(PEO_EMB_D[S.peo]||PEO_IMG[S.peo])?S.peo
 // le menu : médaillon du peuple, rappel de la pause, « Comment jouer » et « Écran de départ »
 {const _omE=openMenu;openMenu=function(){const r=_omE.apply(this,arguments);try{
   const h=document.querySelector('#mcard h2');
-  if(h&&h.textContent.trim()==='Partie'){let c='';try{const d=cal(S.day);c=`${d.season} ${d.year} av. J.-C.`}catch(e){}
+  if(h&&h.textContent.trim()==='Partie'){let c='';try{const d=cal(S.day);c=`${d.season} ${anJC(d.year)}`}catch(e){}
     h.style.cssText+=';display:flex;align-items:center;gap:12px';
     h.innerHTML=`${PEO_EMB(peoCur(),46)}<span style="display:flex;flex-direction:column;line-height:1.2">Partie en pause<span class="sub" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">${typeof startCamp==='function'?startCamp():''}${c?' · '+c:''}</span></span>`}
   const close=$('mClose');if(close&&!$('mHelpE')){
