@@ -167,7 +167,7 @@ try{SIZE=+localStorage.getItem('bellum.taille')||1;SHADOWS=localStorage.getItem(
 {const q=new URLSearchParams(location.search).get('taille');if(q)SIZE=+q||1}try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.pvp&&c.pvp.size)SIZE=+c.pvp.size||1}}catch(e){}/*PVP*/
 const REVUE=new URLSearchParams(location.search).has('revue'),REVUE_P=new URLSearchParams(location.search).get('revue')==='peuples'; // revue des troupes : toutes les unités et variantes d'équipement en ligne
 if(!SIZES.includes(SIZE))SIZE=1;
-const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'?1:SQ;
+const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'||k==='art'?1:SQ;
 /* Échelle du monde : la carte grandit avec la taille des unités (×√taille en largeur et en longueur). W0/H0/RIVER0 = carte d'origine, W/H/RIVER = monde de jeu. */
 /* Terrain venu de la campagne (#c=… champ t) : forêts, champs, collines, routes, ville et eau de l'endroit exact de la carte */
 const CT=(()=>{try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.t&&c.t.v)return c.t}}catch(e){}return null})();

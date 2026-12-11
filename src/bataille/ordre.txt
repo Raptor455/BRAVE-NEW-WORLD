@@ -26,6 +26,9 @@
 025-equilibrage-bataille-fil-equilibrage-10.part
 026-performance-des-grandes-batailles-fil-pe.part
 027-ia-plan-de-bataille-fil-ameliorer-l-ia-d.part
+031-pike-shot-mecanique.part
+032-pike-shot-dessin.part
+033-pike-shot-ia-commandes.part
 028-boucle.part
 029-interface-bronze-bataille-fil-refaire-l.part
 030-bandeau-d-armee-fil-interface-12-nov.part
