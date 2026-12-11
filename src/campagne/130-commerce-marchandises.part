@@ -1,0 +1,49 @@
+/* ================= COMMERCE ET COMPTOIRS : MARCHANDISES (Brave New World, fil « Commerce et comptoirs », vague 2) =================
+   Blocs 130 à 132, actifs sur la carte du monde (MONDE) seulement ; la Méditerranée de 218 av. J.-C. garde son commerce d'origine.
+   130 : marchandises, prix d'Europe, ce que chaque lieu produit selon son climat (Köppen, couche climat6) et son biome, mines d'argent,
+         pirates et corsaires de l'Atlantique (remplacent ceux de la Méditerranée antique du bloc 064).
+   131 : moteur (stocks, production, comptoirs, convois, marché, flotte de l'argent, prises).  132 : fenêtre « Commerce », panneau des villes, dessin. */
+// k : clé, n : nom, u : unité, p : prix de base en Europe (or par unité), K : volume qui fait baisser le prix d'un tiers environ (marché inondé)
+const MCH={
+  four:{n:'Fourrures',u:'ballots',p:3.5,K:280,c:'#8a5a32',d:'Castor et martre : la traite du Nord, par les comptoirs et les nations alliées.'},
+  sucre:{n:'Sucre',u:'barriques',p:2.2,K:240,c:'#e8e0cc',d:'Cannes des terres chaudes, moulins et sucreries.'},
+  tabac:{n:'Tabac',u:'boucauts',p:2.4,K:200,c:'#7a6a2a',d:'Feuilles des pays chauds et humides : Virginie, Antilles, Brésil.'},
+  argent:{n:'Argent',u:'barres',p:5,K:900,c:'#c9ccd2',d:'Barres et piastres des mines du Mexique et du Pérou.'},
+  morue:{n:'Morue',u:'quintaux',p:1.2,K:320,c:'#9fb4bc',d:'Pêche des bancs de Terre-Neuve et des côtes du Nord.'},
+  bois:{n:'Bois',u:'cargaisons',p:.7,K:420,c:'#6d7a3a',d:'Mâts, merrains, bois de teinture du Brésil.'},
+  manuf:{n:'Produits d\'Europe',l:'produits d\'Europe',u:'balles',p:1.5,K:0,c:'#b04a3a',d:'Étoffes, haches, chaudrons, fusils : ce que réclament colons et nations.'}};
+const MCK=['four','sucre','tabac','argent','morue','bois'];   // marchandises vendues en Europe (manuf part d'Europe)
+const AMER_LON=-25;                                          // à l'ouest : les Amériques
+const comAmer=n=>n&&n.lon<AMER_LON;
+// mines d'argent connues (lon, lat, nom) : un lieu à moins de 160 km produit de l'argent
+const MCH_MINES=[[-65.75,-19.59,'Potosí'],[-67.11,-17.97,'Oruro'],[-102.57,22.77,'Zacatecas'],[-101.26,21.02,'Guanajuato'],[-99.60,18.56,'Taxco'],
+  [-100.98,22.15,'San Luis Potosí'],[-98.73,20.12,'Pachuca'],[-105.66,26.93,'Parral'],[-104.65,24.02,'Durango'],[-75.97,-12.79,'Castrovirreyna']];
+// climat d'un point : classe Köppen-Geiger (1 Af … 30 EF, codes de Beck et al. 2023) et biome (1 à 15, FORMAT.md) ; sans données : d'après la latitude
+function comClim(x,y){let kg=0,bi=0;try{if(typeof MD!=='undefined'&&MD.ok&&MD.KG){kg=mdGc(MD.KG,x,y);bi=mdTerr(x,y)&31}}catch(e){}
+  if(!kg){const la=Math.abs(latOf(x,y));kg=la<15?1:la<23?3:la<32?14:la<38?14:la<45?25:la<55?26:la<62?27:29}
+  if(!bi){const la=Math.abs(latOf(x,y));bi=la<23?1:la<38?4:la<55?5:6}
+  return {kg,bi}}
+// aptitude (0 à 1) d'un lieu à produire une marchandise
+function comApt(g,n,C){C=C||comClim(n.x,n.y);const kg=C.kg,bi=C.bi,la=Math.abs(n.lat),A=kg>=1&&kg<=3,D=kg>=17&&kg<=28;
+  switch(g){
+    case 'four':return D?1:kg===29?.7:kg===15||kg===16?.5:kg===14&&la>36?.3:0;
+    case 'tabac':return kg===14?(la<40?1:.5):kg===11?.8:A?.6:kg===8?.3:0;
+    case 'sucre':return A?(la<20?1:.8):(kg===14||kg===11)&&la<32?.5:0;
+    case 'argent':{let b=0;for(const m of MCH_MINES){const p=prj(m[0],m[1]),d=Math.hypot(p[0]-n.x,p[1]-n.y);if(d<160)b=Math.max(b,1-d/320)}return b}
+    case 'morue':return n.port&&n.lat>=41&&kg!==14?1:n.port&&n.lat>=38?.3:0;
+    case 'bois':return bi===4||bi===5||bi===6?1:bi===1||bi===2?.5:bi===3||bi===14?.4:0;
+    default:return 0}}
+// production mensuelle selon la taille (0 village, 1 bourg, 2 ville, 3 capitale)
+const COM_SZ=[1.2,2.5,4,6];
+const COM_MUL={four:1.1,sucre:1.3,tabac:1.2,argent:2.2,morue:1.6,bois:.9};
+// pirates et corsaires de l'Atlantique (même format que PIRD du bloc 064 : sites en longitude, latitude)
+const PIRD_ATL={
+  ant:{n:'flibustiers des Antilles',chefs:['Pierre le Grand','Rock le Brésilien','Jean David Nau','Bartolomeu le Portugais','Daniel Montbars'],
+    sites:[[-72.78,20.05,'la Tortue'],[-73.62,18.07,'l\'île à Vache'],[-76.84,17.93,'Port Royal'],[-81.37,13.35,'la Providence'],[-77.35,25.06,'New Providence']]},
+  ter:{n:'forbans de Terre-Neuve',chefs:['Peter Easton','Henry Mainwaring','Gilbert Pike','John Nutt','Thomas Salkeld'],
+    sites:[[-53.22,47.69,'Harbour Grace'],[-52.86,47.02,'Ferryland'],[-53.97,47.24,'Plaisance'],[-55.6,51.4,'l\'anse aux Meadows'],[-59.1,47.6,'cap Ray']]},
+  sal:{n:'corsaires de Salé',chefs:['Jan Janszoon','Mohammed el-Ayachi','Simon Danziker','Abdallah ben Aïcha','Mourad Raïs'],
+    sites:[[-6.82,34.04,'Salé'],[-6.65,34.27,'la Mamora'],[-6.16,35.19,'Larache'],[-9.6,30.42,'Agadir'],[-8.5,33.25,'Azemmour']]}};
+// la carte du monde : les pirates de l'Atlantique remplacent ceux de l'Adriatique, de la Ligurie et des Baléares
+if(MONDE&&typeof PIRD!=='undefined'){for(const k of Object.keys(PIRD))delete PIRD[k];Object.assign(PIRD,PIRD_ATL)}
+/* ================= FIN COMMERCE ET COMPTOIRS : MARCHANDISES ================= */

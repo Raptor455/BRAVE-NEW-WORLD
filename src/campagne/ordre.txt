@@ -101,4 +101,7 @@
 113-lieux-1607-branchement.part
 092-pike-shot-campagne.part
 102-scenario-1607-cour.part
+130-commerce-marchandises.part
+131-commerce-moteur.part
+132-commerce-fenetre.part
 091-boucle.part

@@ -17334,6 +17334,354 @@ if(MONDE&&_bnwObs){const _o=_bnwObs;_bnwObs=null;_o.disconnect();
   for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
 // la première partie guidée (Cannes, 216 av. J.-C.) n'existe pas en 1607 : on garde seulement la case « règles simples »
 if(MONDE){const _pp=ppStartCard;ppStartCard=function(){const r=_pp.apply(this,arguments);try{const c=$('ppFirst');if(c)c.remove()}catch(e){}return r}}
+/* ================= COMMERCE ET COMPTOIRS : MARCHANDISES (Brave New World, fil « Commerce et comptoirs », vague 2) =================
+   Blocs 130 à 132, actifs sur la carte du monde (MONDE) seulement ; la Méditerranée de 218 av. J.-C. garde son commerce d'origine.
+   130 : marchandises, prix d'Europe, ce que chaque lieu produit selon son climat (Köppen, couche climat6) et son biome, mines d'argent,
+         pirates et corsaires de l'Atlantique (remplacent ceux de la Méditerranée antique du bloc 064).
+   131 : moteur (stocks, production, comptoirs, convois, marché, flotte de l'argent, prises).  132 : fenêtre « Commerce », panneau des villes, dessin. */
+// k : clé, n : nom, u : unité, p : prix de base en Europe (or par unité), K : volume qui fait baisser le prix d'un tiers environ (marché inondé)
+const MCH={
+  four:{n:'Fourrures',u:'ballots',p:3.5,K:280,c:'#8a5a32',d:'Castor et martre : la traite du Nord, par les comptoirs et les nations alliées.'},
+  sucre:{n:'Sucre',u:'barriques',p:2.2,K:240,c:'#e8e0cc',d:'Cannes des terres chaudes, moulins et sucreries.'},
+  tabac:{n:'Tabac',u:'boucauts',p:2.4,K:200,c:'#7a6a2a',d:'Feuilles des pays chauds et humides : Virginie, Antilles, Brésil.'},
+  argent:{n:'Argent',u:'barres',p:5,K:900,c:'#c9ccd2',d:'Barres et piastres des mines du Mexique et du Pérou.'},
+  morue:{n:'Morue',u:'quintaux',p:1.2,K:320,c:'#9fb4bc',d:'Pêche des bancs de Terre-Neuve et des côtes du Nord.'},
+  bois:{n:'Bois',u:'cargaisons',p:.7,K:420,c:'#6d7a3a',d:'Mâts, merrains, bois de teinture du Brésil.'},
+  manuf:{n:'Produits d\'Europe',l:'produits d\'Europe',u:'balles',p:1.5,K:0,c:'#b04a3a',d:'Étoffes, haches, chaudrons, fusils : ce que réclament colons et nations.'}};
+const MCK=['four','sucre','tabac','argent','morue','bois'];   // marchandises vendues en Europe (manuf part d'Europe)
+const AMER_LON=-25;                                          // à l'ouest : les Amériques
+const comAmer=n=>n&&n.lon<AMER_LON;
+// mines d'argent connues (lon, lat, nom) : un lieu à moins de 160 km produit de l'argent
+const MCH_MINES=[[-65.75,-19.59,'Potosí'],[-67.11,-17.97,'Oruro'],[-102.57,22.77,'Zacatecas'],[-101.26,21.02,'Guanajuato'],[-99.60,18.56,'Taxco'],
+  [-100.98,22.15,'San Luis Potosí'],[-98.73,20.12,'Pachuca'],[-105.66,26.93,'Parral'],[-104.65,24.02,'Durango'],[-75.97,-12.79,'Castrovirreyna']];
+// climat d'un point : classe Köppen-Geiger (1 Af … 30 EF, codes de Beck et al. 2023) et biome (1 à 15, FORMAT.md) ; sans données : d'après la latitude
+function comClim(x,y){let kg=0,bi=0;try{if(typeof MD!=='undefined'&&MD.ok&&MD.KG){kg=mdGc(MD.KG,x,y);bi=mdTerr(x,y)&31}}catch(e){}
+  if(!kg){const la=Math.abs(latOf(x,y));kg=la<15?1:la<23?3:la<32?14:la<38?14:la<45?25:la<55?26:la<62?27:29}
+  if(!bi){const la=Math.abs(latOf(x,y));bi=la<23?1:la<38?4:la<55?5:6}
+  return {kg,bi}}
+// aptitude (0 à 1) d'un lieu à produire une marchandise
+function comApt(g,n,C){C=C||comClim(n.x,n.y);const kg=C.kg,bi=C.bi,la=Math.abs(n.lat),A=kg>=1&&kg<=3,D=kg>=17&&kg<=28;
+  switch(g){
+    case 'four':return D?1:kg===29?.7:kg===15||kg===16?.5:kg===14&&la>36?.3:0;
+    case 'tabac':return kg===14?(la<40?1:.5):kg===11?.8:A?.6:kg===8?.3:0;
+    case 'sucre':return A?(la<20?1:.8):(kg===14||kg===11)&&la<32?.5:0;
+    case 'argent':{let b=0;for(const m of MCH_MINES){const p=prj(m[0],m[1]),d=Math.hypot(p[0]-n.x,p[1]-n.y);if(d<160)b=Math.max(b,1-d/320)}return b}
+    case 'morue':return n.port&&n.lat>=41&&kg!==14?1:n.port&&n.lat>=38?.3:0;
+    case 'bois':return bi===4||bi===5||bi===6?1:bi===1||bi===2?.5:bi===3||bi===14?.4:0;
+    default:return 0}}
+// production mensuelle selon la taille (0 village, 1 bourg, 2 ville, 3 capitale)
+const COM_SZ=[1.2,2.5,4,6];
+const COM_MUL={four:1.1,sucre:1.3,tabac:1.2,argent:2.2,morue:1.6,bois:.9};
+// pirates et corsaires de l'Atlantique (même format que PIRD du bloc 064 : sites en longitude, latitude)
+const PIRD_ATL={
+  ant:{n:'flibustiers des Antilles',chefs:['Pierre le Grand','Rock le Brésilien','Jean David Nau','Bartolomeu le Portugais','Daniel Montbars'],
+    sites:[[-72.78,20.05,'la Tortue'],[-73.62,18.07,'l\'île à Vache'],[-76.84,17.93,'Port Royal'],[-81.37,13.35,'la Providence'],[-77.35,25.06,'New Providence']]},
+  ter:{n:'forbans de Terre-Neuve',chefs:['Peter Easton','Henry Mainwaring','Gilbert Pike','John Nutt','Thomas Salkeld'],
+    sites:[[-53.22,47.69,'Harbour Grace'],[-52.86,47.02,'Ferryland'],[-53.97,47.24,'Plaisance'],[-55.6,51.4,'l\'anse aux Meadows'],[-59.1,47.6,'cap Ray']]},
+  sal:{n:'corsaires de Salé',chefs:['Jan Janszoon','Mohammed el-Ayachi','Simon Danziker','Abdallah ben Aïcha','Mourad Raïs'],
+    sites:[[-6.82,34.04,'Salé'],[-6.65,34.27,'la Mamora'],[-6.16,35.19,'Larache'],[-9.6,30.42,'Agadir'],[-8.5,33.25,'Azemmour']]}};
+// la carte du monde : les pirates de l'Atlantique remplacent ceux de l'Adriatique, de la Ligurie et des Baléares
+if(MONDE&&typeof PIRD!=='undefined'){for(const k of Object.keys(PIRD))delete PIRD[k];Object.assign(PIRD,PIRD_ATL)}
+/* ================= FIN COMMERCE ET COMPTOIRS : MARCHANDISES ================= */
+/* ================= COMMERCE ET COMPTOIRS : MOTEUR =================
+   S.com : st[lieu][marchandise] stocks des lieux d'Amérique · eu[puissance].manuf entrepôts d'Europe · G[m] marché inondé (baisse des prix)
+           dr[m] humeur du marché · cpt[lieu] comptoirs {side, d} · cv convois en route · off[lieu] expéditions automatiques coupées
+           rev[puissance][m] recettes du mois · hist[puissance] douze derniers mois · tot[puissance] total des recettes · dep[puissance] achats de traite
+           sup[lieu] dernier mois où la colonie a été fournie en produits d'Europe · fl flotte de l'argent · j journal.
+   Chaque mois : production (climat, biome, taille), consommation des colonies, traite des comptoirs, départ des convois.
+   Chaque jour : arrivées, ventes en Europe, prises (escadres ennemies, corsaires, pirates), embuscades sur les pistes.
+   Toutes les puissances (joueurs et IA) suivent les mêmes règles ; l'IA fonde ses comptoirs elle-même. */
+const comOn=()=>MONDE&&!!S;
+const COM_EURO=['esp','por','fra','ang','hol','sue','dan','car','rom'];
+const COM_SPD={mer:85,flota:75,canot:30,caravane:20};
+const COM_KN={mer:'navire marchand',flota:'flotte de l\'argent',canot:'canots',caravane:'caravane'};
+const COM_CPT=80,COM_R=320;
+function comInit(){if(!S)return null;const C=S.com=S.com||{v:1};
+  for(const k of ['st','eu','G','dr','cpt','off','rev','hist','tot','dep','sup','arr','lost','pr'])C[k]=C[k]||{};
+  C.cv=C.cv||[];C.j=C.j||[];C.uid=C.uid||1;C.fl=C.fl||{n:0,lost:0,last:null};
+  for(const g of MCK){if(C.G[g]==null)C.G[g]=0;if(C.dr[g]==null)C.dr[g]=1}return C}
+const comV=()=>S.com||comInit();
+const comSt=id=>{const C=comV();return C.st[id]=C.st[id]||{}};
+const comAdd=(o,g,q)=>{o[g]=Math.round(((o[g]||0)+q)*100)/100};
+const comPow=s=>sidesList().includes(s);
+// une nation amérindienne : peuple mineur d'Amérique (pas une puissance européenne, même tenue par l'IA)
+const comNatSet=()=>{const s=new Set();for(const n of N)if(!n.col&&comAmer(n)){const o=ownerN(n.i);if(o&&FAC[o]&&FAC[o].a&&!comPow(o)&&!COM_EURO.includes(o))s.add(o)}return s};
+// accroche des traités (fil « diplomatie amérindienne », blocs 140-146) : multiplicateur de la traite d'une puissance avec une nation
+// (0 : interdite, par exemple monopole de traite d'une autre puissance ; 1,5 : traité de commerce…). À envelopper par les autres blocs.
+function comBonus(f,side){try{if(typeof indMonopole==='function'){const m=indMonopole(f);if(m&&m!==side)return 0}}catch(e){}return 1}
+const comNatRel=(f,side)=>{const F=S.fac&&S.fac[f];if(!F)return 0;if(F.st==='guerre_'+side)return -1;return Math.max(0,Math.min(1.2,((+F[side]||0)+50)/100))};
+// prix en Europe aujourd'hui (or par unité) ; un gros lot se vend au prix moyen pendant que le marché s'inonde
+function comPrice(g,q){const C=comV(),M=MCH[g];if(!M.K)return M.p;return M.p*(C.dr[g]||1)/(1+((C.G[g]||0)+(q||0)/2)/M.K)}
+function comJ(t,mine){const C=comV();C.j.unshift({d:Math.floor(S.day),t,s:mine?1:0});C.j.length=Math.min(C.j.length,40);if(mine)log(t)}
+function comCredit(side,g,v){const C=comV();v=Math.round(v*10)/10;if(!(v>0))return 0;S.gold[side]=(S.gold[side]||0)+v;
+  const R=C.rev[side]=C.rev[side]||{};comAdd(R,g,v);C.tot[side]=Math.round(((C.tot[side]||0)+v)*10)/10;return v}
+function comSell(side,g,q){if(!(q>0))return 0;const C=comV(),v=q*comPrice(g,q);C.G[g]=(C.G[g]||0)+q;return comCredit(side,g,v)}
+const comVal=cargo=>{let v=0;for(const g in cargo)if(MCH[g])v+=(cargo[g]||0)*(g==='manuf'?MCH.manuf.p:comPrice(g));return v};
+const comNode=id=>{const i=NI[id];return i==null?null:N[i]};
+// production mensuelle d'un lieu (sans la traite des comptoirs)
+function comProd(n){const o={};if(!n||n.col||!comAmer(n))return o;const C=comClim(n.x,n.y),s=COM_SZ[n.size]||1;
+  for(const g of MCK){const a=comApt(g,n,C);if(a<.05)continue;o[g]=Math.round(s*COM_MUL[g]*a*10)/10}return o}
+const COM_PC=new Map();
+const comProdC=n=>{let p=COM_PC.get(n.id);if(!p||p.s!==n.size){p={s:n.size,o:comProd(n)};COM_PC.set(n.id,p)}return p.o};
+// nations voisines d'un comptoir : villages amérindiens à moins de COM_R km
+function comNeighbours(n,side){const NS=comNatSet(),out=[];for(const t of N){if(t.col||!comAmer(t))continue;const f=ownerN(t.i);if(!NS.has(f))continue;
+  const d=Math.hypot(t.x-n.x,t.y-n.y);if(d<COM_R)out.push({t,f,d,rel:comNatRel(f,side)})}return out}
+// ports d'Europe d'une puissance : le plus grand, le plus proche à taille égale
+function comHome(side,from){let b=null,bs=-1e9;for(const n of N){if(!n.port||n.col||comAmer(n)||ownerN(n.i)!==side)continue;if(S.block&&S.block[n.id]&&S.block[n.id].side!==side)continue;
+  const sc=n.size*5000-(from?Math.hypot(n.x-from.x,n.y-from.y):0);if(sc>bs){bs=sc;b=n}}return b}
+function comPortOf(n,side){if(n.port)return n;let b=null,bd=900;for(const m of N){if(!m.port||m.col||!comAmer(m)||ownerN(m.i)!==side)continue;const d=Math.hypot(m.x-n.x,m.y-n.y);if(d<bd){bd=d;b=m}}return b}
+// trajet : par mer (seaPath par les mouillages) ou à travers les terres
+// mouillage d'un lieu : celui du bloc FLOTTES, sinon l'eau navigable la plus proche (ports de rivière : Nantes, Séville, Ville-Marie…)
+function comAnch(n){if(n.anch)return n.anch;if(n._can!==undefined)return n._can;let W=null;try{for(const r of [15,40,90]){const w=nearestWater(n.x,n.y,r,.5);if(w&&seaCell(w[0],w[1])>=0){W=w;break}}}catch(e){}n._can=W;return W}
+function comPath(A,B,sea){if(sea){const a=comAnch(A),b=comAnch(B);try{const P=routePts({x:A.x,y:A.y,anch:a},{x:B.x,y:B.y,anch:b});if(P&&P.length>2)return P}catch(e){}}return [[Math.round(A.x),Math.round(A.y)],[Math.round(B.x),Math.round(B.y)]]}
+function comLen(P){let s=0;for(let k=1;k<P.length;k++)s+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);return s}
+function comMk(side,k,A,B,cargo,o){const C=comV(),sea=k==='mer'||k==='flota',P=comPath(A,B,sea),km=Math.max(1,comLen(P));
+  const c={id:C.uid++,side,k,a:A.id||null,b:B.id||null,an:A.n,bn:B.n,P,km:Math.round(km),t:0,x:P[0][0],y:P[0][1],ang:0,cargo,d0:Math.floor(S.day),...(o||{})};C.cv.push(c);return c}
+// le Saint-Laurent et les ports du Nord sont pris par les glaces l'hiver : aucun départ
+const comIce=n=>n.lat>=45&&comAmer(n)&&(typeof seasonAt==='function'?seasonAt(n.x,n.y):season())==='Hiver';
+const comBusy=(id,side)=>comV().cv.some(c=>c.side===side&&c.a===id&&!c.ret);
+// convoi : où il en est
+function comPos(c){const P=c.P;let t=c.t;for(let k=1;k<P.length;k++){const d=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);if(t<=d||k===P.length-1){const f=d?Math.min(1,t/d):1;
+    return [P[k-1][0]+(P[k][0]-P[k-1][0])*f,P[k-1][1]+(P[k][1]-P[k-1][1])*f,Math.atan2(P[k][1]-P[k-1][1],P[k][0]-P[k-1][0])]}t-=d}return [P[0][0],P[0][1],0]}
+function comSpd(c){let v=COM_SPD[c.k]||50;const se=typeof seasonAt==='function'?seasonAt(c.x,c.y):season();
+  if(se==='Hiver'){if(c.k==='canot'&&latOf(c.x,c.y)>40)v*=.35;else v*=.8}return v}
+function comTick(dd){if(!S.com)return;for(const c of S.com.cv){if(c.t>=c.km)continue;c.t=Math.min(c.km,c.t+comSpd(c)*dd);const p=comPos(c);c.x=p[0];c.y=p[1];c.ang=p[2]}}
+
+/* ---- chaque mois ---- */
+function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
+  // le marché d'Europe se remet peu à peu ; son humeur varie un peu
+  for(const g of MCK){C.G[g]=Math.round(C.G[g]*.85*10)/10;C.dr[g]=Math.max(.8,Math.min(1.2,C.dr[g]+(Math.random()-.5)*.08+(1-C.dr[g])*.1))}
+  // entrepôts d'Europe : les villes de la métropole fabriquent les produits d'Europe
+  for(const s of SL){const E=C.eu[s]=C.eu[s]||{manuf:0};let q=0;for(const n of N)if(!n.col&&!comAmer(n)&&ownerN(n.i)===s)q+=[.5,1,2,4][n.size]||0;E.manuf=Math.min(600,Math.round((E.manuf+q)*10)/10)}
+  // colonies : production, consommation des produits d'Europe
+  for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
+    let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
+    for(const g in P)comAdd(st,g,P[g]*k);
+    const need=Math.round(.3*(n.size+1)*10)/10;if((st.manuf||0)>=need){comAdd(st,'manuf',-need);C.sup[n.id]=Math.floor(S.day)}}
+  // comptoirs : traite avec les nations voisines (fourrures au nord, tabac au sud), payée en produits d'Europe ou en or
+  comTrade();
+  // l'IA fonde des comptoirs
+  for(const s of aiSides())try{comAI(s)}catch(e){console.error(e)}
+  // départs : des lieux de l'intérieur vers le port, des ports vers l'Europe
+  comDispatch();
+  // flotte de l'argent
+  try{comFlota()}catch(e){console.error(e)}
+  // recettes : le mois part dans l'historique (douze mois)
+  for(const s of SL){const H=C.hist[s]=C.hist[s]||[];H.push({d:Math.floor(S.day),r:C.rev[s]||{}});if(H.length>12)H.shift();C.rev[s]={}}}
+function comTrade(){const C=comV(),cnt=new Map(),L=[];
+  for(const id in C.cpt){const n=comNode(id),K=C.cpt[id];if(!n||ownerN(n.i)!==K.side){delete C.cpt[id];continue}
+    for(const v of comNeighbours(n,K.side)){if(v.rel<=0)continue;v.bon=comBonus(v.f,K.side);if(!(v.bon>0))continue;L.push({n,K,v});cnt.set(v.t.id,(cnt.get(v.t.id)||0)+1)}}
+  const got={};
+  for(const {n,K,v} of L){const t=v.t,share=1/cnt.get(t.id),C2=comClim(t.x,t.y),st=comSt(n.id);
+    for(const g of ['four','tabac']){const a=comApt(g,t,C2)*(g==='tabac'?.6:1);if(a<.05)continue;
+      let q=(COM_SZ[t.size]||1)*2*a*v.rel*v.bon*share*(1-Math.min(.5,v.d/COM_R*.5));if(q<.05)continue;
+      // paiement : une demi-balle de produits d'Europe par unité, sinon de l'or
+      const pm=Math.min(st.manuf||0,q*.5);comAdd(st,'manuf',-pm);let rest=q-pm*2;
+      if(rest>0){const cost=rest*.9,g0=S.gold[K.side]||0;if(g0<cost+40){q-=rest;rest=0}else{S.gold[K.side]=g0-cost;C.dep[K.side]=Math.round(((C.dep[K.side]||0)+cost)*10)/10}}
+      if(q<=0)continue;comAdd(st,g,q);const k=K.side+'|'+v.f;got[k]=(got[k]||0)+q}
+    const F=S.fac[v.f];if(F)F[K.side]=Math.min(100,(+F[K.side]||0)+.3)}
+  C.lastTrade=got}
+// expéditions : l'intérieur vers le port le plus proche (canots au nord, caravanes au sud), puis le port vers l'Europe
+function comDispatch(only){const C=comV();
+  for(const n of N){if(only&&n.id!==only)continue;if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=C.st[n.id];if(!st)continue;
+    const exp={};let v=0;for(const g of MCK){if(g==='argent'&&comFlotaSide()===o)continue;if((st[g]||0)>=.5){exp[g]=Math.floor(st[g]*10)/10;v+=exp[g]*comPrice(g)}}
+    if(!v||comBusy(n.id,o))continue;
+    if(!n.port){if(v<(only?.5:4))continue;const p=comPortOf(n,o);if(!p)continue;for(const g in exp)comAdd(st,g,-exp[g]);
+      comMk(o,n.lat>=36?'canot':'caravane',n,p,exp);continue}
+    if(!only&&(C.off[n.id]||v<10))continue;if(comIce(n))continue;if(S.block&&S.block[n.id]&&S.block[n.id].side!==o)continue;
+    const H=comHome(o,n);if(!H)continue;
+    // une cale de 400 unités
+    let room=400;for(const g of MCK)if(exp[g]){exp[g]=Math.min(exp[g],room);room-=exp[g];if(!exp[g])delete exp[g]}
+    for(const g in exp)comAdd(st,g,-exp[g]);
+    const c=comMk(o,'mer',n,H,exp,{home:n.id});if(o===ME())comJ(`Un navire marchand quitte ${n.n} pour ${H.n} : ${comCargoTxt(exp)} (≈ ${Math.round(comVal(exp))} or en Europe).`,false)}}
+const comCargoTxt=(cg,noM)=>Object.keys(cg).filter(g=>cg[g]>=.5&&MCH[g]&&!(noM&&g==='manuf')).map(g=>`${Math.round(cg[g])} ${MCH[g].u} ${deN(MCH[g].l||MCH[g].n.toLowerCase())}`).join(', ')||'cale vide';
+// IA : un comptoir là où des nations amies attendent, si le trésor le permet
+function comAI(s){const C=comV(),mine=Object.values(C.cpt).filter(K=>K.side===s).length,own=N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===s);
+  if(!own.length||(S.gold[s]||0)<COM_CPT+200||mine>=1+Math.floor(own.length/3))return;
+  let b=null,bv=0;for(const n of own){if(C.cpt[n.id])continue;const v=comNeighbours(n,s).reduce((a,x)=>a+x.rel*(x.t.size+1),0);if(v>bv){bv=v;b=n}}
+  if(b&&bv>.5)comFound(b.id,s)}
+function comFound(id,side){const C=comInit(),n=comNode(id);side=side||ME();if(!n||C.cpt[id]||ownerN(n.i)!==side||!comAmer(n)||(S.gold[side]||0)<COM_CPT)return false;
+  S.gold[side]-=COM_CPT;C.cpt[id]={side,d:Math.floor(S.day)};const nb=comNeighbours(n,side),nf=[...new Set(nb.map(x=>x.f))].map(f=>sideName(f));
+  comJ(`${sideName(side)} ouvre un comptoir à ${n.n}${nf.length?' : traite avec '+nf.join(', '):''}.`,side===ME());return true}
+
+/* ---- flotte de l'argent : deux fois par an (mars et août), de La Havane à Séville ---- */
+const FL_HAV=[-82.4,23.35],FL_SEV=[-5.98,37.39];
+const comFlotaSide=()=>sidesList().find(s=>s==='esp'||(FAC[s]&&/^Espagne/.test(FAC[s].n)))||null;
+function comFlota(){const s=comFlotaSide();if(!s)return;const mo=cal(Math.floor(S.day)).mo;if(mo!==2&&mo!==7)return;const C=comV();
+  if(C.cv.some(c=>c.k==='flota'))return;
+  const hv=prj(FL_HAV[0],FL_HAV[1]),sv=prj(FL_SEV[0],FL_SEV[1]);
+  let A=null,ad=1500;for(const n of N)if(n.port&&comAmer(n)&&ownerN(n.i)===s){const d=Math.hypot(n.x-hv[0],n.y-hv[1]);if(d<ad){ad=d;A=n}}
+  if(!A)A={id:null,n:'La Havane',x:hv[0],y:hv[1],anch:hv};
+  let B=null,bd=1e9;for(const n of N)if(n.port&&!comAmer(n)&&ownerN(n.i)===s){const d=Math.hypot(n.x-sv[0],n.y-sv[1]);if(d<bd){bd=d;B=n}}if(!B)return;
+  // l'argent de toutes les colonies espagnoles, le sucre et le tabac des îles, rassemblés à La Havane
+  const cargo={};let mines=false;for(const n of N){if(!comAmer(n)||ownerN(n.i)!==s)continue;const st=C.st[n.id];if((comProdC(n).argent||0)>0)mines=true;if(!st)continue;
+    if(st.argent>0){comAdd(cargo,'argent',st.argent);st.argent=0}
+    if(n.lat<30)for(const g of ['sucre','tabac'])if(st[g]>0){comAdd(cargo,g,st[g]);st[g]=0}}
+  // les mines du Mexique et du Pérou, tant que la carte ne les porte pas
+  if(!mines)comAdd(cargo,'argent',45+Math.round(Math.random()*30));
+  const c=comMk(s,'flota',A,B,cargo,{esc:8});C.fl.last={d:Math.floor(S.day),v:Math.round(comVal(cargo)),id:c.id};
+  comJ(`La flotte de l'argent appareille de ${A.n} pour ${B.n} : ${comCargoTxt(cargo)}, ${c.esc} galions d'escorte.`,s===ME()||visAt(A.x,A.y)>=1)}
+
+/* ---- chaque jour : arrivées, prises ---- */
+function comDaily(d){const C=comV();if(!C.cv.length)return;
+  for(const c of C.cv.slice()){
+    if(c.t>=c.km){comArrive(c);continue}
+    if(c.k==='mer'||c.k==='flota')comSea(c);else comLand(c)}}
+const comDrop=c=>{const C=comV();C.cv=C.cv.filter(x=>x!==c)};
+function comArrive(c){const C=comV(),B=comNode(c.b),s=c.side;comDrop(c);
+  if(c.k==='canot'||c.k==='caravane'){if(B&&ownerN(B.i)===s){const st=comSt(B.id);for(const g in c.cargo)comAdd(st,g,c.cargo[g])}return}
+  if(c.ret){if(!B||ownerN(B.i)!==s)return;const q=c.cargo.manuf||0;comAdd(comSt(B.id),'manuf',q);
+    // les colons achètent étoffes et outils : la marge revient au trésor
+    const v=comCredit(s,'manuf',q*MCH.manuf.p*.35);if(s===ME()&&q)comJ(`${B.n} reçoit ${Math.round(q)} balles de produits d'Europe (+${Math.round(v)} or de marge).`,false);return}
+  // en Europe : vente au marché
+  if(!B||ownerN(B.i)!==s){const H=comHome(s,B||{x:c.x,y:c.y});if(!H){C.lost[s]=(C.lost[s]||0)+1;return}c.b=H.id;c.bn=H.n}
+  let v=0;for(const g in c.cargo)v+=comSell(s,g,c.cargo[g]);C.arr[s]=(C.arr[s]||0)+1;
+  if(c.k==='flota'){C.fl.n++;comJ(`La flotte de l'argent est entrée à ${c.bn} : ${comCargoTxt(c.cargo)}, ${Math.round(v)} or pour ${sideName(s)}.`,true);return}
+  if(s===ME())comJ(`Arrivé à ${c.bn} depuis ${c.an} : ${comCargoTxt(c.cargo)} vendus ${Math.round(v)} or.`,true);
+  // retour vers la colonie avec des produits d'Europe
+  const H=comNode(c.home),E=C.eu[s];if(!H||ownerN(H.i)!==s||!E)return;const q=Math.min(E.manuf||0,Math.round(8*(H.size+1)));if(q<1)return;
+  E.manuf=Math.round((E.manuf-q)*10)/10;const r=comMk(s,'mer',comNode(c.b),H,{manuf:q},{ret:1});r.an=c.bn}
+const comEsc=c=>S.fleets.filter(f=>f.side===c.side&&f.at==null&&!f.dead&&comWar(f)>=2&&Math.hypot(f.x-c.x,f.y-c.y)<45).reduce((a,f)=>a+comWar(f),0);
+const comWar=f=>{try{return warN(f)}catch(e){return 0}};
+function comSea(c){const flota=c.k==='flota',esc=comEsc(c)+(c.esc||0);
+  // escadres ennemies en mer (guerre de course)
+  for(const f of S.fleets){if(f.at!=null||f.dead||!hostileSides(f.side,c.side)||Math.hypot(f.x-c.x,f.y-c.y)>35)continue;const w=comWar(f);if(w<(flota?6:2))continue;
+    const p=flota?(w>=esc*1.5?.5:w>=esc?.2:.04):(esc>=w?.06:.35);if(Math.random()<p){comTaken(c,f.side,f.name,flota?.7:.6);return}}
+  // pirates (bloc 064)
+  if(S.nav&&S.nav.bands)for(const b of S.nav.bands){if(!(b.n>=3)||Math.hypot(b.x-c.x,b.y-c.y)>30)continue;if(flota&&b.n<12)continue;
+    const p=flota?.04:esc>=b.n/2?.05:.3;if(Math.random()<p){comTaken(c,null,`les ${PIRD[b.k]?PIRD[b.k].n:'pirates'} ${deN(b.chef||'?')}`,.5,b);return}}
+  // ouragans et tempêtes
+  if(!c.st&&S.nav&&S.nav.storms)for(const s of S.nav.storms)if(Math.hypot(s.x-c.x,s.y-c.y)<(s.r||40)){c.st=1;const k=flota?.2:.35;for(const g in c.cargo)c.cargo[g]=Math.round(c.cargo[g]*(1-k)*10)/10;
+    comJ(`Tempête sur ${flota?'la flotte de l\'argent':'un navire marchand '+deN(sideName(c.side))} : ${Math.round(k*100)} % de la cargaison à la mer.`,c.side===ME()||flota);break}}
+function comLand(c){
+  // fort ennemi tenant la piste ou la rivière (fil Colonisation I, coFortCtl : 8 km, garnison) : il prélève le quart de la cargaison, une fois
+  if(typeof coFortCtl==='function'){let F=null;try{F=coFortCtl(c.x,c.y,c.side)}catch(e){}if(F&&!(c.tx&&c.tx[F.id])){c.tx=c.tx||{};c.tx[F.id]=1;const cut={};
+    for(const g in c.cargo){cut[g]=Math.round(c.cargo[g]*.25*10)/10;c.cargo[g]=Math.round((c.cargo[g]-cut[g])*10)/10}const v=comVal(cut),gn=F.n||'un fort';
+    if(comPow(F.side))comCredit(F.side,'prises',v);if(c.side===ME())comJ(`${gn.replace(/^./,x=>x.toUpperCase())} ${deN(sideName(F.side))} prélève le quart de la cargaison de vos ${c.k==='canot'?'canots':'caravanes'} (${Math.round(v)} or).`,true);
+    else if(F.side===ME())comJ(`${gn.replace(/^./,x=>x.toUpperCase())} prélève ${Math.round(v)} or sur des ${c.k==='canot'?'canots':'caravanes'} ${deN(sideName(c.side))}.`,true)}}
+  for(const a of S.armies){if(a.dead||a.g||!hostileSides(a.side,c.side)||Math.hypot(a.x-c.x,a.y-c.y)>8)continue;comTaken(c,a.side,armyLabel(a),.8);return}
+  // villages d'une nation en guerre : embuscade sur la piste
+  if(Math.random()<.5)return;for(const t of N){if(!comAmer(t)||Math.hypot(t.x-c.x,t.y-c.y)>25)continue;const f=ownerN(t.i);const F=S.fac&&S.fac[f];
+    if(F&&F.st==='guerre_'+c.side&&Math.random()<.06){comTaken(c,f,`des guerriers ${deN(sideName(f))}`,0);return}}}
+function comTaken(c,who,by,frac,band){const C=comV(),v=comVal(c.cargo);comDrop(c);C.lost[c.side]=(C.lost[c.side]||0)+1;let g=0;
+  if(who&&comPow(who))g=comCredit(who,'prises',v*frac);else if(band&&frac)band.loot=(band.loot||0)+Math.round(v*frac);
+  const what=c.k==='flota'?'la flotte de l\'argent':c.ret?'un navire de retour':COM_KN[c.k];
+  if(c.k==='flota'){C.fl.lost++;comJ(`${by.charAt(0).toUpperCase()+by.slice(1)} ${who&&comPow(who)?'('+sideName(who)+') ':''}enlève${/^les /.test(by)?'nt':''} la flotte de l'argent : ${Math.round(v)} or de cargaison${g?', '+Math.round(g)+' or de prises':''} !`,true);
+    if((c.side===ME()||who===ME())&&typeof evCard==='function')evCard('La flotte de l\'argent',c.side===ME()?`La flotte de l'argent est perdue : ${Math.round(v)} or de barres et de piastres. Le crédit de la Couronne en tremble.`:`Vos navires ont pris la flotte de l'argent : ${Math.round(g)} or de prises !`,true);return}
+  if(c.side===ME())comJ(`${by.charAt(0).toUpperCase()+by.slice(1)} ${/^les |^des /.test(by)?'ont':'a'} pris ${what} (${c.an} → ${c.bn}) : ${Math.round(v)} or perdus. Une escorte de deux navires de guerre ou plus les protège.`,true);
+  else if(who===ME())comJ(`${by.charAt(0).toUpperCase()+by.slice(1)} capture ${what} ${deN(sideName(c.side))} (${c.an} → ${c.bn}) : ${Math.round(g)} or de prises.`,true)}
+// recettes : douze derniers mois (par marchandise), et ce mois-ci
+function comYear(side){const C=comV(),o={};for(const h of (C.hist[side]||[]))for(const g in h.r)comAdd(o,g,h.r[g]);for(const g in (C.rev[side]||{}))comAdd(o,g,C.rev[side][g]);return o}
+
+/* ---- branchements ---- */
+// la carte du monde est encore en essai : l'IA historique de Rome (aiTurn) y cherche des lieux de 218 av. J.-C. et lève une erreur
+// tous les cinq jours, ce qui coupait le reste de la journée (dont le commerce). Garde, en attendant le scénario 1607 (bloc 007b).
+if(MONDE&&typeof mondeGarde==='function')aiTurn=mondeGarde(aiTurn,'aiTurn');
+// une colonie fournie en produits d'Europe ce mois-ci rend 20 % de plus
+{const _tiC=townIncome;townIncome=function(n){const v=_tiC.apply(this,arguments);try{if(comOn()&&S.com&&comAmer(n)&&S.com.sup[n.id]!=null&&S.day-S.com.sup[n.id]<45)return Math.round(v*1.2)}catch(e){}return v}}
+{const _dC=daily;daily=function(d){const r=_dC.apply(this,arguments);if(!comOn()||S.cur||S.over)return r;try{comInit();comDaily(d);if(d%30===0)comMonthly()}catch(e){console.error(e)}return r}}
+{const _tfC=tickFleets;tickFleets=function(dd){const r=_tfC.apply(this,arguments);try{if(comOn()&&!S.cur)comTick(dd)}catch(e){console.error(e)}return r}}
+{const _alC=afterLoad;afterLoad=function(){const r=_alC.apply(this,arguments);try{if(comOn()){comInit();
+  // pirates d'une ancienne sauvegarde (Méditerranée antique) : retirés de la carte du monde
+  if(S.nav){for(const k in S.nav.lairs||{})if(!PIRD[k])delete S.nav.lairs[k];if(S.nav.bands)S.nav.bands=S.nav.bands.filter(b=>PIRD[b.k])}}}catch(e){console.error(e)}return r}}
+window.__commerce={comBonus,comInit,comMonthly,comDaily,comTick,comSell,comPrice,comProd,comApt,comClim,comFound,comFlota,comYear,comNeighbours,comHome,get C(){return S&&S.com}};
+/* ================= FIN COMMERCE ET COMPTOIRS : MOTEUR ================= */
+/* ================= COMMERCE ET COMPTOIRS : FENÊTRE, PANNEAU DES VILLES, CARTE =================
+   La fenêtre « Commerce » (bouton du royaume, openTrade) est refaite sur la carte du monde : recettes par marchandise sur douze mois,
+   marché d'Europe, colonies (production, stocks, expéditions), comptoirs, convois en route, flotte de l'argent, pirates et corsaires.
+   Le panneau d'un lieu d'Amérique montre ce qu'il produit et ce qu'il a en magasin ; un bouton y ouvre un comptoir. */
+const comRgb=s=>{const c=(FAC[s]&&FAC[s].c)||[150,150,150];return `rgb(${c[0]},${c[1]},${c[2]})`};
+const comN=v=>Math.round(v).toLocaleString('fr-FR');
+const comP2=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const comGName=g=>g==='prises'?'Prises (course)':g==='manuf'?'Produits d\'Europe (marge)':MCH[g]?MCH[g].n:g;
+const comMoTxt=()=>{const mo=cal(Math.floor(S.day)).mo;return mo<2?'en mars':mo<7?'en août':'en mars prochain'};
+function comWindow(){const C=comInit(),me=ME(),Y=comYear(me),R=C.rev[me]||{};
+  const keys=[...MCK,'manuf','prises'].filter(g=>(Y[g]||0)>0||MCK.includes(g)),tot=keys.reduce((a,g)=>a+(Y[g]||0),0),mx=Math.max(1,...keys.map(g=>Y[g]||0));
+  const rows=keys.map(g=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${(MCH[g]&&MCH[g].c)||'#c9a050'};margin-right:6px"></span>${comGName(g)}</td>
+    <td style="text-align:right">${comN(Y[g]||0)}</td><td style="text-align:right" class="sub">${comN(R[g]||0)}</td><td style="width:40%"><div style="height:8px;border-radius:3px;background:${(MCH[g]&&MCH[g].c)||'#c9a050'};width:${Math.round((Y[g]||0)/mx*100)}%"></div></td></tr>`).join('');
+  const mkt=MCK.map(g=>{const p=comPrice(g),b=MCH[g].p,dv=Math.round((p/b-1)*100),gl=C.G[g]/MCH[g].K;
+    return `<tr><td>${MCH[g].n}</td><td style="text-align:right">${comP2(p)}</td><td style="text-align:right" class="sub">${comP2(b)}</td><td>${dv>=0?'<b style="color:var(--good)">+':'<b style="color:'+(dv<-15?'var(--bad)':'#e0a060')+'">'}${dv} %</b>${gl>.3?' · marché inondé':''}</td></tr>`}).join('');
+  const cols=N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===me).sort((a,b)=>b.size-a.size||a.n.localeCompare(b.n));
+  const colRows=cols.map(n=>{const P=comProdC(n),st=C.st[n.id]||{},sv=comVal(Object.fromEntries(MCK.map(g=>[g,st[g]||0]))),nb=comNeighbours(n,me);
+    const pr=Object.keys(P).map(g=>`${P[g]} ${MCH[g].n.toLowerCase()}`).join(', ')||'—';
+    const sup=C.sup[n.id]!=null&&S.day-C.sup[n.id]<45?'<span style="color:var(--good)">fournie</span>':'<span class="sub">en manque de produits d\'Europe</span>';
+    const cpt=C.cpt[n.id]?'<b>comptoir</b>':nb.length?`<button type="button" data-cmcpt="${n.id}" ${(S.gold[me]||0)<COM_CPT?'disabled':''} title="${nb.length} village${nb.length>1?'s':''} amérindien${nb.length>1?'s':''} à moins de ${COM_R} km">Ouvrir un comptoir (${COM_CPT})</button>`:'';
+    const ship=n.port?`<label class="sub" style="white-space:nowrap"><input type="checkbox" data-cmoff="${n.id}" ${C.off[n.id]?'':'checked'}> expédier seul</label> <button type="button" data-cmexp="${n.id}" ${sv<1||comBusy(n.id,me)||comIce(n)?'disabled':''} title="${comIce(n)?'Port pris par les glaces jusqu\'au printemps':comBusy(n.id,me)?'Un navire de ce port est déjà en route':'Charger tout le magasin sur un navire pour l\'Europe'}">Expédier</button>`:'<span class="sub">vers le port par la piste</span>';
+    return `<tr><td><a href="#" data-cmgo="${Math.round(n.x)},${Math.round(n.y)}">${esc(n.n)}</a><br><span class="sub">${sup}</span></td><td class="sub">${pr}</td><td>${comCargoTxt(st,1)}<br><span class="sub">≈ ${comN(sv)} or en Europe · ${Math.round(st.manuf||0)} balles d'Europe</span></td><td>${ship} ${cpt}</td></tr>`}).join('');
+  const cpts=Object.keys(C.cpt).filter(id=>C.cpt[id].side===me).map(id=>{const n=comNode(id);if(!n)return '';const nb=comNeighbours(n,me),by={};for(const v of nb){by[v.f]=by[v.f]||{rel:v.rel,k:0};by[v.f].k++}
+    const lt=C.lastTrade||{};return `<tr><td>${esc(n.n)}</td><td>${Object.keys(by).map(f=>`${esc(sideName(f))} (${by[f].k} village${by[f].k>1?'s':''}, ${by[f].rel<=0?'<b style="color:var(--bad)">en guerre</b>':by[f].rel>=.8?'amis':by[f].rel>=.5?'cordiaux':'méfiants'}${lt[me+'|'+f]?', '+Math.round(lt[me+'|'+f])+' ballots le mois dernier':''})`).join('<br>')||'<span class="sub">aucune nation à portée</span>'}</td></tr>`}).join('');
+  const mine=C.cv.filter(c=>c.side===me);
+  const cvRows=mine.map(c=>{const sp=comSpd(c),eta=Math.ceil((c.km-c.t)/Math.max(1,sp)),e=c.k==='mer'||c.k==='flota'?comEsc(c):0;
+    return `<tr><td>${c.k==='flota'?'Flotte de l\'argent':c.ret?'Retour de '+esc(c.an):COM_KN[c.k].replace(/^./,x=>x.toUpperCase())}<br><span class="sub">${esc(c.an)} → ${esc(c.bn)}</span></td><td>${comCargoTxt(c.cargo)}<br><span class="sub">≈ ${comN(comVal(c.cargo))} or</span></td>
+      <td>${Math.round(c.t/c.km*100)} % · ${eta} j${c.k==='mer'||c.k==='flota'?(e?' · escorte '+e:' · <span style="color:#e0a060">sans escorte</span>'):''}</td><td><button type="button" data-cmgo="${Math.round(c.x)},${Math.round(c.y)}">Voir</button></td></tr>`}).join('');
+  const fs=comFlotaSide(),fl=C.cv.find(c=>c.k==='flota');
+  const flTxt=!fs?'<p class="sub">L\'Espagne n\'est pas en jeu : pas de flotte de l\'argent.</p>':`<p>${fl?`<b>En mer</b> : ${esc(fl.an)} → ${esc(fl.bn)}, ${Math.round(fl.t/fl.km*100)} % du trajet, ≈ ${comN(comVal(fl.cargo))} or de cargaison, ${fl.esc} galions. <button type="button" data-cmgo="${Math.round(fl.x)},${Math.round(fl.y)}">Voir</button>`:`Prochain départ de La Havane ${comMoTxt()}.`}
+    <span class="sub">${C.fl.n} arrivée${C.fl.n>1?'s':''} à bon port, ${C.fl.lost} perdue${C.fl.lost>1?'s':''}.</span></p>
+    <p class="sub">${fs===me?'Vos galions la protègent ; une escadre ennemie d\'au moins six vaisseaux, une fois et demie plus forte que l\'escorte, peut l\'enlever.':'Pour la prendre : une escadre de six vaisseaux de guerre ou plus, une fois et demie plus forte que ses galions, sur sa route entre les Antilles et l\'Espagne, en guerre avec l\'Espagne.'}</p>`;
+  let pir='';try{if(typeof navInit==='function'){navInit();const V=S.nav;pir=Object.keys(PIRD).map(k=>{const L=V.lairs[k],B=bandsOf(k),sg=B.map(b=>V.seen[b.id]).filter(Boolean).sort((p,q)=>q.d-p.d)[0];
+    const st=!L||L.dead?'<b style="color:var(--good)">mer sûre</b>':`${B.length} bande${B.length>1?'s':''} · ${esc(L.chef)} · repaire ${L.known?'<b>'+esc(L.site)+'</b>':'inconnu'}${sg?` · vus il y a ${Math.floor(S.day)-sg.d} j`:''}`;
+    const t=L&&!L.dead&&L.known?[L.x,L.y]:sg?[sg.x,sg.y]:null;return `<tr><td>${PIRD[k].n.replace(/^./,c=>c.toUpperCase())}</td><td>${st}</td><td>${t?`<button type="button" data-cmgo="${Math.round(t[0])},${Math.round(t[1])}">Voir</button>`:''}</td></tr>`}).join('')}}catch(e){console.error(e)}
+  const foe=C.cv.filter(c=>c.side!==me&&hostileSides(c.side,me)&&(c.k==='flota'||visAt(c.x,c.y)>=1));
+  const jr=C.j.slice(0,8).map(e=>{const c=cal(e.d);return `${c.dm} ${MONTHS[c.mo].slice(0,4)}. ${esc(e.t)}`}).join('<br>')||'—';
+  modal(`<h2>Commerce</h2><p class="sub">Les colonies produisent selon leur climat (fourrures au nord, tabac et sucre au sud, morue sur les côtes, argent près des mines). Les lieux de l'intérieur envoient leurs marchandises au port en canots ou en caravanes ; les ports les expédient en Europe, où elles se vendent au marché : plus on y vend d'une marchandise, plus son prix baisse, et il remonte peu à peu. Les navires rapportent des produits d'Europe que les colonies consomment (une colonie fournie rend 20 % de plus) et que les comptoirs échangent avec les nations amérindiennes.</p>
+    <h3>Recettes de ${esc(sideName(me))} : ${comN(tot)} or sur douze mois</h3>
+    <table class="dip"><tr><th>Marchandise</th><th>12 mois</th><th>ce mois</th><th></th></tr>${rows}</table>
+    <p class="sub">Achats de traite payés en or : ${comN(C.dep[me]||0)} · navires arrivés : ${C.arr[me]||0} · convois perdus : ${C.lost[me]||0}.</p>
+    <h3>Marché d'Europe (or par unité)</h3><table class="dip"><tr><th>Marchandise</th><th>Prix</th><th>Prix de base</th><th>Tendance</th></tr>${mkt}</table>
+    <h3>Vos colonies (${cols.length})</h3><table class="dip"><tr><th>Lieu</th><th>Production par mois</th><th>En magasin</th><th></th></tr>${colRows||'<tr><td class="sub">Aucune colonie en Amérique.</td></tr>'}</table>
+    <p class="sub">Entrepôts d'Europe : ${Math.round((C.eu[me]||{}).manuf||0)} balles de produits d'Europe, chargées au retour des navires.</p>
+    <h3>Comptoirs</h3>${cpts?`<table class="dip"><tr><th>Comptoir</th><th>Nations de traite</th></tr>${cpts}</table>`:'<p class="sub">Aucun. Un comptoir achète chaque mois fourrures et tabac aux villages amérindiens à moins de '+COM_R+' km, payés en produits d\'Europe (ou en or), d\'autant plus que la nation vous estime ; il partage la traite avec les comptoirs rivaux.</p>'}
+    <h3>Convois en route (${mine.length})</h3>${cvRows?`<table class="dip">${cvRows}</table>`:'<p class="sub">Aucun.</p>'}
+    <p class="sub">Escadres ennemies, corsaires et pirates prennent les navires sans escorte : gardez deux navires de guerre ou plus près des routes. Sur les pistes, une armée ennemie ou une nation en guerre peut enlever canots et caravanes.</p>
+    <h3>Flotte de l'argent</h3>${flTxt}
+    <h3>Pirates et corsaires</h3>${pir?`<table class="dip">${pir}</table>`:'<p class="sub">—</p>'}
+    <h3>Commerce ennemi en vue</h3><p class="sub">${foe.map(c=>`${c.k==='flota'?'Flotte de l\'argent':COM_KN[c.k]} ${deN(sideName(c.side))} (${esc(c.an)} → ${esc(c.bn)}) <button type="button" data-cmgo="${Math.round(c.x)},${Math.round(c.y)}">Voir</button>`).join(' · ')||'—'}</p>
+    <h3>Journal du commerce</h3><p class="sub">${jr}</p>
+    <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
+  $('mcard').classList.add('wide');$('mClose').onclick=closeModal;
+  document.querySelectorAll('[data-cmgo]').forEach(b=>b.onclick=e=>{e.preventDefault();const [x,y]=b.dataset.cmgo.split(',').map(Number);closeModal();centerOn(x,y,Math.max(view.s,1.2))});
+  document.querySelectorAll('[data-cmoff]').forEach(b=>b.onchange=()=>{if(b.checked)delete C.off[b.dataset.cmoff];else C.off[b.dataset.cmoff]=1});
+  document.querySelectorAll('[data-cmexp]').forEach(b=>b.onclick=()=>{comDispatch(b.dataset.cmexp);renderAll();comWindow()});
+  document.querySelectorAll('[data-cmcpt]').forEach(b=>b.onclick=()=>{comFound(b.dataset.cmcpt,me);renderAll();comWindow()})}
+{const _otC=openTrade;openTrade=function(){if(!comOn())return _otC.apply(this,arguments);try{comWindow()}catch(e){console.error(e);return _otC.apply(this,arguments)}}}
+
+/* ---- panneau d'un lieu d'Amérique (ou d'un port d'Europe) ---- */
+function comSide(){if(!comOn()||!S.com||!sel||sel.n==null)return;const n=N[sel.n],el=$('side');if(!n||!el||el.querySelector('.combox'))return;
+  const me=ME(),o=ownerN(n.i),C=S.com;let h='';
+  if(comAmer(n)&&comPow(o)){const P=comProdC(n),st=C.st[n.id]||{};
+    h=`<b>Commerce</b> · produit par mois : ${Object.keys(P).map(g=>P[g]+' '+MCH[g].n.toLowerCase()).join(', ')||'rien à vendre'}`;
+    if(o===me){h+=`<br>En magasin : ${comCargoTxt(st,1)}${st.manuf?' · '+Math.round(st.manuf)+' balles d\'Europe':''}`;
+      if(C.cpt[n.id])h+='<br><b>Comptoir</b> : traite avec '+([...new Set(comNeighbours(n,me).filter(v=>v.rel>0).map(v=>sideName(v.f)))].join(', ')||'personne à portée');
+      else if(comNeighbours(n,me).length)h+=`<div class="row" style="margin:6px 0 0"><button type="button" id="comCpt" ${(S.gold[me]||0)<COM_CPT?'disabled':''}>Ouvrir un comptoir (${COM_CPT} or)</button></div>`}
+    else if(C.cpt[n.id])h+=`<br>Comptoir ${deN(sideName(o))}.`}
+  else if(comAmer(n)&&comNatSet().has(o)){const Cl=comClim(n.x,n.y),g=['four','tabac'].filter(k=>comApt(k,n,Cl)>=.05).map(k=>MCH[k].n.toLowerCase());
+    const by=Object.keys(C.cpt).filter(id=>{const m=comNode(id);return m&&Math.hypot(m.x-n.x,m.y-n.y)<COM_R}).map(id=>comNode(id).n+' ('+sideName(C.cpt[id].side)+')');
+    h=`<b>Traite</b> : ${g.join(' et ')||'peu à échanger'}${by.length?'<br>Comptoirs à portée : '+by.join(', '):'<br><span class="sub">Aucun comptoir à portée ('+COM_R+' km).</span>'}`}
+  else if(!comAmer(n)&&n.port&&o===me&&comHome(me,n)===n)h=`<b>Commerce</b> : port d'arrivée des navires d'Amérique · entrepôts : ${Math.round((C.eu[me]||{}).manuf||0)} balles de produits d'Europe`;
+  if(!h)return;const d=document.createElement('div');d.className='combox';d.style.cssText='margin:8px 0;padding:6px 8px;border:1px solid var(--line);border-left:4px solid #c9a050;border-radius:4px;font-size:13px';d.innerHTML=h;
+  // fiche de ville à onglets (bloc 082) : dans l'onglet « Ville », sinon avant le premier titre (rangé ensuite dans « Ville »)
+  const vp=el.querySelector('.nvTP[data-k="vil"]'),h3=el.querySelector(':scope > h3');if(vp)vp.appendChild(d);else if(h3)h3.before(d);else el.appendChild(d);
+  const b=d.querySelector('#comCpt');if(b)b.onclick=()=>{comFound(n.id,me);renderAll()}}
+{const _rsC=renderSide;renderSide=function(){const r=_rsC.apply(this,arguments);try{comSide()}catch(e){console.error(e)}return r}}
+
+/* ---- sur la carte : convois, flotte de l'argent, comptoirs ---- */
+function drawCom(s){if(!comOn()||!S.com)return;const C=S.com,me=ME(),now=performance.now()/1000;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(s>.25)for(const id in C.cpt){const n=comNode(id);if(!n)continue;const X=n.x*s+view.ox,Y=n.y*s+view.oy;
+    ctx.fillStyle=comRgb(C.cpt[id].side);ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+9,Y-4);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+16,Y-11.5);ctx.lineTo(X+9,Y-9);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#e8c870';ctx.beginPath();ctx.arc(X+9,Y-3.5,2,0,7);ctx.fill()}
+  for(const c of C.cv){const own=c.side===me;if(!own&&c.k!=='flota'&&visAt(c.x,c.y)<1)continue;const X=c.x*s+view.ox,Y=c.y*s+view.oy;
+    if(own&&s>.3&&c.k!=='flota'){ctx.setLineDash([3,6]);ctx.lineWidth=1;ctx.strokeStyle='rgba(232,200,112,.35)';ctx.beginPath();ctx.moveTo(X,Y);
+      let t=0,started=false;for(let k=1;k<c.P.length;k++){t+=Math.hypot(c.P[k][0]-c.P[k-1][0],c.P[k][1]-c.P[k-1][1]);if(t<c.t)continue;ctx.lineTo(c.P[k][0]*s+view.ox,c.P[k][1]*s+view.oy);started=true}if(started)ctx.stroke();ctx.setLineDash([])}
+    if(c.k==='mer'){if(typeof nvShip==='function')nvShip(X,Y,7,c.ang,'#6b4a2a',comRgb(c.side))}
+    else if(c.k==='flota'){const q=9;for(const [dx,dy] of [[0,0],[-11,-6],[-11,6],[-20,0]]){const ca=Math.cos(c.ang),sa=Math.sin(c.ang);if(typeof nvShip==='function')nvShip(X+dx*ca-dy*sa,Y+dx*sa+dy*ca,q,c.ang,'#5a3a1e','#e8c870')}
+      if(typeof nvLabel==='function')nvLabel(X+14,Y-12,'Flotte de l\'argent','rgba(60,44,14,.9)','#f3e2a8')}
+    else if(s>.3){const ca=Math.cos(c.ang),sa=Math.sin(c.ang);ctx.fillStyle=c.k==='canot'?'#7a4a26':'#8a7a5a';ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=1;
+      for(let k=0;k<3;k++){const ox=-k*7*ca,oy=-k*7*sa;ctx.beginPath();if(c.k==='canot')ctx.ellipse(X+ox,Y+oy,5,1.8,c.ang,0,7);else ctx.arc(X+ox,Y+oy+Math.sin(now*4+k)*.6,2.4,0,7);ctx.fill();ctx.stroke()}
+      ctx.fillStyle=comRgb(c.side);ctx.fillRect(X-1,Y-8,1.4,6);ctx.fillRect(X+.4,Y-8,4,3)}}
+  ctx.restore()}
+{const _ddC=drawDynamic;drawDynamic=function(w,h,s){const r=_ddC.apply(this,arguments);try{drawCom(s)}catch(e){console.error(e)}return r}}
+/* ================= FIN COMMERCE ET COMPTOIRS : FENÊTRE ================= */
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();

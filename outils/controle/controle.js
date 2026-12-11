@@ -23,8 +23,10 @@
 //  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche.
 //  11 bis. que le scénario 1607 (carte du monde, carte par défaut) démarre pour chaque puissance jouable et tienne 60 jours ;
 //  11 ter. que les lieux de 1607 et les nations amérindiennes (?carte=monde&lieux=1607) soient cohérents et jouables 30 jours.
+//  12. qu'un an de commerce sur la carte du monde passe sans erreur (comptoir, navires vendus en Europe, flotte de l'argent,
+//      recettes par marchandise égales à l'or encaissé, prix qui baisse quand on inonde le marché).
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, commerce)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -387,6 +389,31 @@ async function main() {
       note(`Lieux de 1607 : ${v.n} lieux, ${v.nations} nations, ${v.sites} sites, 30 jours`, bon, JSON.stringify({ ...v, err: v.err.slice(0, 5), mer: v.mer.length + " (côtes, avant les tuiles fines) : " + v.mer.slice(0, 6).join(" "), jours: j, page: p.errs.slice(0, 3) }));
       await p.screenshot({ path: path.join(RAPPORT, 'lieux-1607.png') });
     } catch (e) { note('Lieux de 1607', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-lieux-1607.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  }
+
+  // 8 quater. commerce et comptoirs (carte du monde) : un an de commerce, recettes par marchandise cohérentes,
+  // un comptoir du joueur, des navires arrivés en Europe, la flotte de l'argent, un marché qui baisse quand on l'inonde
+  if (veut('commerce') && !RAPIDE && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    const nom = 'Commerce : un an de commerce et de traite sur la carte du monde';
+    try {
+      p = await page('?carte=monde'); await commencer(p);
+      const r0 = await p.ev(`(()=>{const me=ME();if(!comFlotaSide()&&FAC.esp)addPower('esp',{});comInit();S.gold[me]=Math.max(S.gold[me]||0,600);
+        const own=N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===me&&comNeighbours(n,me).length).sort((a,b)=>b.size-a.size);
+        return JSON.stringify({me,esp:comFlotaSide(),cpt:own.length?comFound(own[0].id,me):false,col:N.filter(n=>!n.col&&comAmer(n)&&ownerN(n.i)===me).length})})()`).then(JSON.parse);
+      const r = await jours(p, 365);
+      const c = await p.ev(`(()=>{const me=ME(),C=S.com,Y=comYear(me),k=Object.keys(Y),sum=k.reduce((a,g)=>a+Y[g],0);
+        const all=sidesList().every(s=>Object.values(comYear(s)).every(v=>isFinite(v)&&v>=0)),tot=C.tot[me]||0;
+        const p0=comPrice('four');comSell(me,'four',600);const p1=comPrice('four');
+        try{openTrade()}catch(e){return JSON.stringify({ui:String(e.message)})}const ui=/Recettes de/.test(document.getElementById('mcard').innerText);closeModal();
+        return JSON.stringify({rev:Object.fromEntries(k.map(g=>[g,Math.round(Y[g])])),sum:Math.round(sum),tot:Math.round(tot),all,arr:C.arr[me]||0,lost:C.lost[me]||0,
+          fl:C.fl.n+C.fl.lost+(C.cv.some(x=>x.k==='flota')?1:0),cpt:Object.values(C.cpt).filter(x=>x.side===me).length,prix:[+p0.toFixed(2),+p1.toFixed(2)],ui,ko:JSON.stringify(C).length})})()`).then(JSON.parse);
+      const ok = !r.err.length && !p.errs.length && r.day >= 365 && r0.cpt && c.all && Math.abs(c.sum - c.tot) <= 2 && c.rev.four > 0 && c.arr >= 2
+        && c.fl >= 1 && c.prix[1] < c.prix[0] * .75 && c.ui && c.ko < 300000;
+      note(nom, ok, JSON.stringify({ depart: r0, jour: r.day, ...c, tick: r.err, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'commerce.png') });
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-commerce.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   }
 
