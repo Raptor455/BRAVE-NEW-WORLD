@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copie le jeu (zip Bellum-a-plusieurs.zip ou dossier) dans coquille/jeu/ et remplace
+"""Copie le jeu (zip ou dossier du dépôt) dans coquille/jeu/ et remplace
 les bibliothèques en ligne par des copies locales (le jeu marche alors sans internet,
 sauf le multijoueur qui a besoin du serveur de rendez-vous PeerJS).
 Usage : preparer_jeu.py <zip_ou_dossier> <dossier_vendor> <coquille/jeu>"""
@@ -21,6 +21,10 @@ else:
     for n in os.listdir(src):
         if n.endswith('.html'): shutil.copy(os.path.join(src, n), out)
     if os.path.isdir(os.path.join(src, 'carte')): shutil.copytree(os.path.join(src, 'carte'), os.path.join(out, 'carte'))
+
+# Brave New World se joue sur la carte du monde : sans ses données, l'appli ouvrirait une carte vide.
+if not os.path.isfile(os.path.join(out, 'carte', 'monde', 'monde.json')):
+    sys.exit('carte/monde/monde.json manquant : la carte du monde doit être dans le dépôt')
 
 # Interdit : modèles sous licence non redistribuable.
 for bad in ('units', 'navires', 'ancient'):
@@ -64,6 +68,12 @@ for n in os.listdir(out):
     h = re.sub(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\s*', '', h)
     h = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/css2[^"]*">', '<link rel="stylesheet" href="lib/polices.css">', h)
     h = h.replace('<head>', '<head><script>window.BELLUM_APP=1</script>', 1)
+    if n == 'index.html':
+        # Appli Brave New World : carte du monde par défaut. Le retour de bataille (« ./ ») et
+        # certains rechargements arrivent sans ?carte=… : on l'ajoute avant que le jeu ne lise l'adresse.
+        h = h.replace('<script>window.BELLUM_APP=1</script>', '<script>window.BELLUM_APP=1;'
+            "if(!/[?&]carte=/.test(location.search))try{history.replaceState(null,'',location.pathname"
+            "+(location.search?location.search+'&':'?')+'carte=monde'+location.hash)}catch(e){}</script>", 1)
     open(fp, 'w', encoding='utf-8').write(h)
     reste = sorted(set(re.findall(r'https://(?:cdn|unpkg|fonts)[^\s"\')]+', h)))
     print(n, 'liens en ligne restants :', reste or 'aucun')
