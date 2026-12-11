@@ -1,2 +1,355 @@
-/* ================= PIKE & SHOT : IA ET COMMANDES (Brave New World) ================= */
+/* ================= PIKE & SHOT : IA ET COMMANDES (Brave New World) =================
+   Contrat commun avec 031 (mécanique) et 032 (dessin) : src/bataille/PIKE-SHOT.md.
+   1. Commandes du joueur, dans le panneau de sélection (sous « Ordre de combat ») ; seules s'affichent celles qui s'appliquent :
+      - Feu : roulant (contremarche, par défaut), salve générale, retenu — régiments à arme à feu (pas les pistolets) ; touche G : mode suivant ;
+      - Hérisson : piquiers et tercios ; touche H ;
+      - Retrancher : infanterie ; touche B (comme bêche) ;
+      - Caracole : cavalerie à pistolets (cuirassiers, reîtres) ; touche C.
+      L'ordre va à tous les carrés du régiment (Alt+clic : au seul carré choisi). Bataille à deux : l'invité envoie ces ordres
+      à l'hôte ({k:'ps'}), l'hôte renvoie l'état Pike & Shot des carrés ({k:'pss'}) pour que chacun voie hérissons et retranchements.
+   2. Doctrines de l'IA, appliquées après le plan de bataille (027, window.__iaB.tick) ou l'ancienne ai() en repli, seulement
+      pour les régiments Pike & Shot (une armée antique garde exactement l'ancienne IA) :
+      - les tireurs se rangent à côté des piques, ne vont pas au corps à corps, et s'abritent près des piques quand la cavalerie vient ;
+      - les piquiers et tercios forment le hérisson quand la cavalerie ennemie menace, et le lèvent quand elle s'éloigne ;
+      - l'artillerie se met en batterie devant la ligne ou sur une hauteur, jamais seule, vise les formations profondes et
+        l'artillerie de loin, la troupe la plus proche à la mitraille ;
+      - feu roulant par défaut, salve générale gardée pour la courte portée ou contre une charge ;
+      - cuirassiers : chargent l'infanterie désorganisée ou la cavalerie, évitent les piques de face ; reîtres en caracole contre
+        l'infanterie ; dragons pied à terre sur les points d'appui (bois, hauteurs) ;
+      - le défenseur moins nombreux se retranche avant le contact ;
+      - guerriers et tireurs amérindiens : restent au bois, embuscades, harcèlement, pas de choc de front en plaine.
+   Sans window.__ps (mécanique absente), les ordres posent seulement les champs du contrat (u.fire, u.wantH, u.wantCarac, u.wantDig). */
+{
+const PS_TYPES=new Set(['piquiers','mousquet','arquebuse','tercio','enfants','cuirass','reitres','chevleg','dragons','canleg','canlourd','guerriers','tireurs']);
+const TT=u=>T[u.type]||u.T;                       // type du régiment (le carré d'un tercio a son propre u.T)
+const isPS=u=>PS_TYPES.has(u.type);
+const KC=k=>k==='cav'||k==='lcav';
+const gunT=t=>t&&t.ranged&&t.ranged.gun||null;
+const canFire=u=>{const g=gunT(TT(u))||gunT(u.T);return !!g&&g!=='pistolet'};
+const canH=u=>!!(TT(u).pike||u.T.pike);
+const canDig=u=>TT(u).kind==='inf';
+const canCarac=u=>{const t=TT(u);return KC(t.kind)&&gunT(t)==='pistolet'};
+const okv=v=>!v.dead&&!v.routing&&!v.pend;
+const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
+// ---- ordres : par l'API de la mécanique (031) si elle est là, sinon on pose les champs du contrat ----
+function psCall(fn,u,arg,fb){const p=window.__ps;if(p&&typeof p[fn]==='function'){try{p[fn](u,arg);return}catch(e){console.warn('[pike&shot]',fn,e)}}fb()}
+const FIRES=['roul','salve','hold'];
+function setFire(u,m){if(!FIRES.includes(m)||u.fire===m)return;psCall('setFire',u,m,()=>{u.fire=m})}
+function setH(u,on){on=!!on;if(!!u.wantH===on)return;psCall('setHerisson',u,on,()=>{u.wantH=on})}
+function setCarac(u,on){on=!!on;if(!!u.wantCarac===on)return;psCall('setCaracole',u,on,()=>{u.wantCarac=on})}
+const dug=u=>(u.dig||0)>0||!!u.fort;
+function entrench(u,force){if(dug(u)||!force&&u._psDig!=null&&time-u._psDig<6)return;u._psDig=time;psCall('entrench',u,undefined,()=>{u.wantDig=true})}
+
+/* ================= 1. COMMANDES DU JOUEUR ================= */
+const CMD={
+  roul:['Feu roulant','Feu roulant (contremarche) : les rangs tirent l\'un après l\'autre, puis passent derrière pour recharger. Feu continu mais modéré. C\'est le feu ordinaire. Touche G : mode de feu suivant.'],
+  salve:['Salve','Salve générale : tous les rangs tirent ensemble. Gros choc sur le moral de l\'ennemi, puis long rechargement. À garder pour la courte portée ou pour briser une charge. Touche G : mode de feu suivant.'],
+  hold:['Retenu','Feu retenu : on ne tire pas. Les armes restent chargées pour le bon moment, et pas de fumée pour gêner la vue. Touche G : mode de feu suivant.'],
+  h:['Hérisson','Hérisson : les piquiers abaissent leurs piques de tous les côtés. La charge de cavalerie se brise dessus, mais le régiment ne bouge plus et devient une belle cible pour le canon. Recliquez pour le lever. Touche H.'],
+  dig:['Retrancher','Retrancher : l\'infanterie s\'arrête et creuse un abri. À couvert, elle perd moins d\'hommes sous le feu et la charge ennemie y perd son élan. Il faut du temps, et le régiment ne doit plus bouger. Touche B.'],
+  carac:['Caracole','Caracole : les cavaliers approchent au trot, déchargent leurs pistolets rang par rang, puis se retirent recharger, sans aller au corps à corps. Recliquez pour revenir à la charge à l\'arme blanche. Touche C.']};
+const ICO={roul:'<path d="M2 4h4M2 7h7M2 10h10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+  salve:'<path d="M2 3h10M2 7h10M2 11h10" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="7" r="1.3" fill="currentColor"/>',
+  hold:'<rect x="3" y="3" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 9 9 5" stroke="currentColor" stroke-width="1.5"/>',
+  h:'<path d="M7 1v12M1 7h12M2.8 2.8l8.4 8.4M11.2 2.8l-8.4 8.4" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="7" r="2.2" fill="currentColor"/>',
+  dig:'<path d="M1 11h12M3 11V8h8v3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 1l3 3-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  carac:'<path d="M3 11c0-5 8-5 8-8M9 1.5 11 3 9 4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="3" cy="11" r="1.5" fill="currentColor"/>'};
+const ico=k=>'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+ICO[k]+'</svg>';
+// carrés visés : le régiment entier de chaque carré choisi (Alt+clic : le carré seul)
+function targets(pred){const alt=!!(window.__pilote&&window.__pilote.alt),out=new Set();
+  for(const u of mine())for(const v of (alt?[u]:regOf(u)))if(v.side===0&&okv(v)&&isPS(v)&&pred(v))out.add(v);return [...out]}
+const fireOf=L=>{const k=L.length&&(L[0].fire||'roul');return k&&L.every(v=>(v.fire||'roul')===k)?k:null};
+function applyFire(m){const L=targets(canFire);if(!L.length)return;for(const v of L){setFire(v,m);v._psT=performance.now()}sendPS(L);renderSel()}
+function cycleFire(){const L=targets(canFire);if(!L.length)return;const k=fireOf(L)||'hold';applyFire(FIRES[(FIRES.indexOf(k)+1)%3])}
+function applyH(){const L=targets(canH);if(!L.length)return;const on=!L.every(v=>v.wantH);
+  for(const v of L){setH(v,on);v._psT=performance.now();if(on&&!v.contacts.length)v.order=null}sendPS(L);renderSel()}
+function applyDig(){const L=targets(canDig);if(!L.length)return;for(const v of L){if(!v.contacts.length)v.order=null;entrench(v,true);v._psT=performance.now()}sendPS(L,1);renderSel()}
+function applyCarac(){const L=targets(canCarac);if(!L.length)return;const on=!L.every(v=>v.wantCarac);for(const v of L){setCarac(v,on);v._psT=performance.now()}sendPS(L);renderSel()}
+const ACT={roul:()=>applyFire('roul'),salve:()=>applyFire('salve'),hold:()=>applyFire('hold'),h:applyH,dig:applyDig,carac:applyCarac};
+function psBox(){let box=document.getElementById('psBtns');if(box)return box;const sel=document.getElementById('sel');if(!sel)return null;
+  box=document.createElement('div');box.id='psBtns';
+  const b=k=>`<button type="button" data-ps="${k}" title="${CMD[k][1]}">${ico(k)}<span>${CMD[k][0]}</span></button>`;
+  box.innerHTML='<div class="psg" data-g="fire"><div class="fl">Feu</div><div class="fg">'+b('roul')+b('salve')+b('hold')+'</div></div>'+
+    '<div class="psg" data-g="man"><div class="fl">Manœuvres</div><div class="fg">'+b('h')+b('dig')+b('carac')+'</div></div><div class="fh fa" style="color:#e8c77e"></div>';
+  box.addEventListener('click',e=>{const x=e.target.closest('button[data-ps]');if(x&&ACT[x.dataset.ps])ACT[x.dataset.ps]()});
+  const st0=document.getElementById('stBtns'),fb=document.getElementById('formBtns'),btns=sel.querySelector('.btns');
+  if(st0)st0.after(box);else if(fb)fb.before(box);else if(btns)btns.after(box);else sel.appendChild(box);
+  const st=document.createElement('style');st.textContent=`#psBtns{display:none;flex-direction:column;gap:4px;margin-top:2px}#psBtns.on{display:flex}
+#psBtns .psg{display:flex;flex-direction:column;gap:4px}#psBtns .psg[hidden]{display:none}
+#psBtns .fl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#b9a98a)}#psBtns .fh{font-size:11px}#psBtns .fa:empty{display:none}
+#psBtns .fg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#psBtns button{display:flex;align-items:center;gap:4px;padding:3px 5px;font-size:12px;line-height:1.1;min-width:0;white-space:nowrap}
+#psBtns button[hidden]{display:none}
+#psBtns button svg{flex:none}#psBtns button span{overflow:hidden;text-overflow:ellipsis}
+#psBtns button.act{background:#d6b878;color:#1c140c;border-color:#f0dca8}
+@media (max-width:760px){#psBtns button span{display:none}}`;document.head.appendChild(st);return box}
+// état des boutons à chaque mise à jour du panneau (appelée souvent : on ne refait pas le HTML)
+{const _rs=renderSel;renderSel=function(){const r=_rs.apply(this,arguments);try{const box=psBox();if(!box)return r;
+    const all=targets(()=>true),F=all.filter(canFire),Hh=all.filter(canH),D=all.filter(canDig),C=all.filter(canCarac);
+    const show=(k,on,act)=>{const x=box.querySelector(`button[data-ps="${k}"]`);if(!x)return;x.hidden=!on;x.classList.toggle('act',!!act);x.setAttribute('aria-pressed',act?'true':'false')};
+    const fk=fireOf(F);for(const k of FIRES)show(k,F.length>0,fk===k);
+    show('h',Hh.length>0,Hh.length&&Hh.every(v=>v.wantH));show('dig',D.length>0,D.length&&D.every(v=>dug(v)||v.wantDig));show('carac',C.length>0,C.length&&C.every(v=>v.wantCarac));
+    box.querySelector('[data-g="fire"]').hidden=!F.length;box.querySelector('[data-g="man"]').hidden=!(Hh.length||D.length||C.length);
+    box.classList.toggle('on',!!(F.length||Hh.length||D.length||C.length));
+    const h=box.querySelector('.fa');if(h){const t=Hh.length&&Hh.every(v=>v.wantH)?'Hérisson : immobile, face à tous les côtés.':D.length&&D.some(v=>(v.dig||0)>0&&(v.dig||0)<1)?'On creuse : ne bougez pas.':'';if(h.textContent!==t)h.textContent=t}
+  }catch(e){}return r}}
+// raccourcis : G, H, B, C (libres : ZQSD/WASD, A/E, R/T, V, F, chiffres, Espace, Échap, Retour sont déjà pris)
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const tg=e.target;if(tg&&(/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)||tg.isContentEditable))return;
+  if(typeof ended!=='undefined'&&ended)return;const k=(e.key||'').toLowerCase(),f={g:cycleFire,h:applyH,b:applyDig,c:applyCarac}[k];if(!f||!mine().length)return;f();e.preventDefault()});
+try{const hp=document.getElementById('help');if(hp&&!hp.querySelector('.psHelp')){const s=document.createElement('span');s.className='psHelp';
+  s.innerHTML='<br><b>G</b> : mode de feu · <b>H</b> : hérisson · <b>B</b> : retrancher · <b>C</b> : caracole';hp.appendChild(s)}}catch(e){}
+
+/* ---- bataille à deux : l'invité envoie ses ordres Pike & Shot, l'hôte renvoie l'état des carrés ---- */
+const PV=()=>window.__pvpB&&window.__pvpB.PVP||null;
+const sendP=d=>{try{window.parent.postMessage({bellum:'pvp',d},'*')}catch(e){}};
+const FI={roul:0,salve:1,hold:2},CA={approche:1,tir:2,retour:3},CAr=[null,'approche','tir','retour'];
+function sendPS(L,dg){const P=PV();if(!P||P.role==='h')return;sendP({k:'ps',L:L.map(v=>[v.id,FI[v.fire]??0,v.wantH?1:0,v.wantCarac?1:0,dg?1:0])})}
+const byId=id=>{for(const u of units||[])if(u.id===id)return u;return null};
+addEventListener('message',ev=>{const P=PV();if(!P||ev.source!==window.parent||!ev.data||ev.data.bellum!=='pvp')return;const m=ev.data.d,f=ev.data.f;if(!m)return;
+  try{
+    if(m.k==='ps'&&P.role==='h'&&Array.isArray(m.L)){const ctl=window.__pvpH&&window.__pvpH.ctl;
+      for(const [id,fi,h,c,dg] of m.L){const u=byId(id);if(!u||u.dead||!isPS(u)||ctl&&ctl(u)!==f)continue;
+        if(canFire(u))setFire(u,FIRES[fi]||'roul');if(canH(u)){setH(u,!!h);if(h&&!u.contacts.length)u.order=null}if(canCarac(u))setCarac(u,!!c);if(dg&&canDig(u)){u.order=null;entrench(u,true)}}}
+    else if(m.k==='pss'&&P.role!=='h'&&Array.isArray(m.U)){const now=performance.now();
+      for(const [id,fi,h,hp,dgv,c,mo,ld] of m.U){const u=byId(id);if(!u)continue;const own=now-(u._psT||0)<1500;
+        if(!own){u.fire=FIRES[fi]||'roul';u.wantH=!!h;u.wantCarac=!!(c&8)}u.herisson=hp;u.dig=dgv;u.carac=CAr[c&7]||null;u.mounted=mo===2?undefined:!!mo;u.load=ld}}
+  }catch(e){console.warn('[pike&shot pvp]',e)}});
+// l'hôte : état des carrés Pike & Shot qui a changé, toutes les 300 ms
+{const sent=new Map();setInterval(()=>{const P=PV();if(!P||P.role!=='h'||!P.on||!P.on.size||!units)return;const U=[];
+  for(const u of units){if(!isPS(u)||u.pend)continue;const r1=x=>Math.round((x||0)*10)/10;
+    const e=[u.id,FI[u.fire]??0,u.wantH?1:0,r1(u.herisson),r1(u.dig),(CA[u.carac]||0)|(u.wantCarac?8:0),u.mounted==null?2:u.mounted?1:0,r1(u.load==null?1:u.load)],k=e.join(',');
+    if(sent.get(u.id)===k)continue;sent.set(u.id,k);U.push(e)}
+  for(let i=0;i<U.length;i+=60)sendP({k:'pss',U:U.slice(i,i+60)})},300)}
+
+/* ================= 2. DOCTRINES DE L'IA ================= */
+const cx=x=>Math.max(RIVER+20,Math.min(W-20,x)),cy=y=>Math.max(20,Math.min(H-20,y));
+const cenOf=a=>{let x=0,y=0;for(const u of a){x+=u.x;y+=u.y}return {x:x/a.length,y:y/a.length}};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pwv=v=>v.men*(v.T.atk+(v.T.ranged?v.T.ranged.dmg*.5:0))*(1+(v.T.charge-1)*.25)*Math.sqrt(v.T.def)*(.4+.6*Math.max(0,v.morale)/v.T.morale)*(v.T.tough||1);
+const seen=(s,e)=>{try{return !window.__brume||window.__brume.seenBy(s,e)}catch(_){return true}};
+// ordres de marche : on ne remplace l'ordre que s'il change vraiment (comme 027)
+function mv(v,x,y,face,run){x=cx(x);y=cy(y);const o=v.order;
+  if(!o&&Math.hypot(v.x-x,v.y-y)<6&&(face==null||Math.abs(angDiff(face,v.ang))<.15))return;
+  if(o&&o.type==='move'&&Math.hypot(o.x-x,o.y-y)<4&&!!o.run===!!run&&(o.face==null||face==null||Math.abs(angDiff(o.face,face))<.1))return;
+  v.order={type:'move',x,y,face,run:!!run}}
+function atk(v,t,run){const o=v.order;if(o&&o.type==='attack'&&o.target===t){o.run=!!run;return}v.order={type:'attack',target:t,run:!!run}}
+// bloc de carrés autour d'un point (5 de front au plus), face à F
+function blk(sq,P,F,run,sp){const fx=Math.cos(F),fy=Math.sin(F),rx=-fy,ry=fx,n=sq.length,cols=Math.min(5,n);sp=sp||17.6;
+  const L=[...sq].sort((a,b)=>(a.x*rx+a.y*ry)-(b.x*rx+b.y*ry));
+  L.forEach((u,i)=>{if(u.contacts.length)return;const r=Math.floor(i/cols),m=Math.min(cols,n-r*cols),c=i%cols,o=(c-(m-1)/2)*sp;mv(u,P.x+rx*o-fx*r*19,P.y+ry*o-fy*r*19,F,run)})}
+// qui l'IA commande-t-elle ? (bataille à deux : seulement les régiments sans joueur)
+function aiOwns(u){const P=PV();if(!P)return true;if(P.role!=='h')return false;try{return window.__pvpH.ctl(u)==='ai'}catch(e){return true}}
+// régiments d'un camp (carrés vivants ; pour l'ennemi, seulement ceux que l'on voit)
+const PREV=new Map(),ST=new Map();
+function regs(side,viewer){const C=window.__carres,L=[],groups=[];
+  if(C&&C.regs&&C.regs.size){for(const [id,grp] of C.regs)if(grp[0]&&grp[0].side===side)groups.push([id,grp])}
+  else for(const u of units)if(u.side===side&&!u.dead)groups.push([u.id,[u]]);
+  for(const [id,grp] of groups){const sq=grp.filter(v=>okv(v)&&(viewer==null||seen(viewer,v)));if(!sq.length)continue;const g0=grp[0],t=TT(g0),c=cenOf(sq);
+    // vitesse du régiment : d'après le dernier relevé vieux d'au moins 0,3 s (les deux camps peuvent le lire au même instant)
+    let p=PREV.get(id);if(!p||time-p.t>.3||time<p.t){const ok=p&&time>p.t&&time-p.t<4;p={x:c.x,y:c.y,t:time,vx:ok?(c.x-p.x)/(time-p.t):0,vy:ok?(c.y-p.y)/(time-p.t):0};PREV.set(id,p)}
+    const vx=p.vx,vy=p.vy;
+    const mor=sq.reduce((a,v)=>a+Math.max(0,v.morale)/v.T.morale,0)/sq.length,ang=Math.atan2(sq.reduce((a,v)=>a+Math.sin(v.ang),0),sq.reduce((a,v)=>a+Math.cos(v.ang),0));
+    L.push({id,grp,sq,type:g0.type,t,k:t.kind,c,vx,vy,mor,ang,ps:isPS(g0),pike:!!t.pike,gun:gunT(t),eng:sq.some(v=>v.contacts.length),
+      rt:grp.filter(v=>!v.dead&&!v.pend&&v.routing).length,pw:sq.reduce((a,v)=>a+pwv(v),0),
+      shaken:mor<.45||sq.length<grp.filter(v=>!v.pend).length*.5,hh:sq.some(v=>v.wantH||(v.herisson||0)>.3)})}
+  return L}
+const closing=(E,P)=>{const dx=P.x-E.c.x,dy=P.y-E.c.y,l=Math.hypot(dx,dy)||1;return (E.vx*dx+E.vy*dy)/l};
+const targetsReg=(E,R)=>E.sq.some(v=>v.order&&v.order.type==='attack'&&R.sq.includes(v.order.target));
+const minD=(R,E)=>{let d=1e9;for(const a of R.sq)for(const b of E.sq){const q=Math.hypot(a.x-b.x,a.y-b.y);if(q<d)d=q}return d};
+// menace de cavalerie sur un régiment : la plus proche qui vient vers lui
+function cavThreat(R,EN,near,far){let best=null,bd=1e9;
+  for(const E of EN){if(!KC(E.k)||E.rt>=E.sq.length)continue;if(E.t.drag&&E.sq.every(v=>v.mounted===false))continue;
+    const d0=dist(E.c,R.c);if(d0>far*G+120)continue;const d=minD(R,E),cl=closing(E,R.c);
+    if(d<near*G||d<far*G&&(cl>3*Math.sqrt(G)||targetsReg(E,R))){if(d<bd){bd=d;best=E}}}
+  return best?{E:best,d:bd}:null}
+const hillsG=()=>{const L=[];try{if(HILLg&&HILLg.r>1&&HILLg.x>-1e4)L.push(HILLg);for(const q of HILLS||[])L.push({x:q.x*G,y:q.y*G,r:q.r*G})}catch(e){}return L};
+
+// ---- la passe de doctrine, après les ordres du plan (ou de l'ancienne IA) ----
+let warned=false;
+function doctrine(side,viaTick){
+  if(typeof MODE!=='undefined'&&MODE==='assaut'||REVUE||REVUE_P)return;
+  const ME=regs(side),MY=ME.filter(R=>R.ps);if(!MY.length)return;           // armée antique : rien ne change
+  const EN=regs(1-side,side).filter(E=>E.rt<E.sq.length);if(!EN.length)return;
+  for(const R of MY)R.sq=R.sq.filter(aiOwns);
+  const S=viaTick&&window.__iaB&&window.__iaB.sd?window.__iaB.sd[side]:null,Sok=!!(S&&S.A&&S.f&&S.roles);
+  const INF=ME.filter(R=>R.k==='inf'),M=cenOf((INF.length?INF:ME).map(R=>R.c)),E=cenOf(EN.map(R=>R.c));
+  let f;if(Sok)f=S.f;else{const l=dist(E,M)||1;f={x:(E.x-M.x)/l,y:(E.y-M.y)/l}}
+  const A=Sok?S.A:M,F=Math.atan2(f.y,f.x),rx=-f.y,ry=f.x,lat=p=>(p.x-A.x)*rx+(p.y-A.y)*ry,fwd=p=>(p.x-A.x)*f.x+(p.y-A.y)*f.y;
+  const st=R=>{let s=ST.get(R.id);if(!s){s={};ST.set(R.id,s)}return s};
+  const role=R=>Sok&&S.roles.get(R.id)||null;
+  // ---- ligne : les tireurs à côté des piques (une fois, au premier ordre de bataille du plan) ----
+  if(Sok&&!S._psOrd&&S.t0>=0){S._psOrd=1;
+    const line=ME.filter(R=>{const r=role(R);return r&&r.ro==='line'}).sort((a,b)=>(role(a).ord??lat(a.c))-(role(b).ord??lat(b.c)));
+    const P=line.filter(R=>R.pike),Sh=line.filter(R=>!R.pike&&R.gun&&R.ps),O=line.filter(R=>!P.includes(R)&&!Sh.includes(R));
+    if(P.length&&Sh.length){const slot=P.map(()=>[[],[]]);Sh.forEach((R,j)=>{slot[Math.floor(j/2)%P.length][j%2].push(R)});
+      const seq=[];O.forEach((R,j)=>{if(j%2===0)seq.push(R)});P.forEach((R,i)=>{seq.push(...slot[i][0],R,...slot[i][1])});O.forEach((R,j)=>{if(j%2)seq.push(R)});
+      seq.forEach((R,i)=>role(R).ord=(i-(seq.length-1)/2)*100)}}
+  // rapport de forces (pour le retranchement)
+  const myP=ME.reduce((a,R)=>a+R.pw,0),enP=EN.reduce((a,R)=>a+R.pw,0)||1,ratio=myP/enP;
+  const pikes=MY.filter(R=>R.pike);
+  // carré ennemi le plus proche (et son régiment)
+  const nearestSq=(p,pred)=>{let b=null,bd=1e9;for(const Q of EN){if(pred&&!pred(Q))continue;if(dist(Q.c,p)>bd+160*G)continue;for(const e of Q.sq){const d=dist(e,p);if(d<bd){bd=d;b=Q}}}return b?{E:b,d:bd}:null};
+  const nearestEn=(p,pred)=>{let b=null,bd=1e9;for(const Q of EN){if(pred&&!pred(Q))continue;const d=dist(Q.c,p);if(d<bd){bd=d;b=Q}}return b?{E:b,d:bd}:null};
+
+  // ---- la ligne règle son pas sur ses pièces légères pendant l'approche (elle les laisse ensuite à la mêlée) ----
+  const heavy=R=>R.type==='canlourd'||R.t.speed<5*Math.sqrt(G);
+  if(Sok&&S.post==='att'&&S.contact<0){const LG=MY.filter(R=>R.k==='art'&&!heavy(R)&&(st(R).st||'')!=='repli');
+    const near=nearestSq(A,Q=>Q.k!=='skirm');
+    if(LG.length&&(!near||near.d>320*G)){let g=1e9;for(const R of LG)g=Math.min(g,fwd(R.c));
+      if(g<26*G){const k=Math.min(9,26*G-g);A.x-=f.x*k;A.y-=f.y*k}}}   // A est S.A : on reprend le pas que le plan vient de faire
+  for(const R of MY){if(!R.sq.length)continue;const s=st(R),t=R.t;
+    /* -- hérisson : piquiers et tercios, quand la cavalerie menace -- */
+    if(R.pike){const th=cavThreat(R,EN,s.h?220:150,s.h?380:320);
+      if(th){if(!s.h)s.h=time;s.hT=time}
+      else if(s.h&&time-s.hT>4&&time-s.h>6)s.h=0;
+      if(s.h||s.hSet){for(const v of R.sq){setH(v,!!s.h);if(s.h&&!v.contacts.length)v.order=null}s.hSet=!!s.h}
+      s.st=s.h?'hérisson':''}
+    /* -- artillerie : en batterie, jamais seule -- */
+    if(R.k==='art'){artillery(R,s);continue}
+    /* -- mode de feu (tireurs, tercios, dragons, amérindiens à fusil) -- */
+    if(R.gun&&R.gun!=='pistolet'&&R.gun!=='canon')for(const v of R.sq){if(!gunT(v.T))continue;const rg=(v.T.ranged||t.ranged).range,n=nearestSq(v,Q=>Q.k!=='art');if(!n)continue;
+      const d=Math.max(0,n.d-8),charge=n.E&&KC(n.E.k)?closing(n.E,v)>3:n.E.sq.some(e=>e.order&&e.order.run&&e.order.type==='attack'&&regOf(e.order.target)===regOf(v));
+      let m=v.fire||'roul';
+      if(d<rg*(m==='salve'?.6:.45))m='salve';else if(charge&&d<rg*1.05)m='hold';else m='roul';
+      setFire(v,m)}
+    /* -- tireurs à pied : pas de mêlée, abri près des piques quand la cavalerie vient -- */
+    if(R.k==='inf'&&R.gun&&!R.pike){
+      const th=cavThreat(R,EN,180,300);
+      if(th||s.shel&&time-s.shel<4){if(th)s.shel=time;const cav=th?th.E.c:s.shelC;s.shelC=cav;
+        let P=null,bd=1e9;for(const Q of pikes){const d=dist(Q.c,R.c);if(d<bd&&d<420*G){bd=d;P=Q}}
+        if(!P){const Q=ME.filter(X=>X.k==='inf'&&X!==R&&!X.gun).sort((a,b)=>dist(a.c,R.c)-dist(b.c,R.c))[0];if(Q&&dist(Q.c,R.c)<300*G)P=Q}
+        if(P&&cav){const dx=P.c.x-cav.x,dy=P.c.y-cav.y,l=Math.hypot(dx,dy)||1,o=P.hh?24*G:30*G;
+          blk(R.sq,{x:P.c.x+dx/l*o-dy/l*20*G*Math.sign(lat(R.c)-lat(P.c)||1),y:P.c.y+dy/l*o+dx/l*20*G*Math.sign(lat(R.c)-lat(P.c)||1)},Math.atan2(-dy,-dx),true,15);s.st='abri';continue}
+        // pas de piques à portée : on serre les rangs et l'on garde le feu
+        for(const v of R.sq)if(!v.contacts.length&&v.order&&v.order.type==='attack')v.order=null;s.st='serre';continue}
+      s.st='';
+      for(const v of R.sq){const o=v.order;if(!o||o.type!=='attack'||v.contacts.length)continue;const tg=o.target;if(!tg||tg.dead)continue;
+        if(tg.routing||tg.morale<tg.T.morale*.35||tg.contacts.length&&tg.contacts.some(c=>c.side===side&&c!==v))continue; // achever un ennemi brisé ou déjà engagé
+        const rg=(v.T.ranged||t.ranged).range,d=dist(tg,v),a=Math.atan2(tg.y-v.y,tg.x-v.x);
+        if(d>rg*.85)v.order={type:'move',x:cx(tg.x-Math.cos(a)*rg*.72),y:cy(tg.y-Math.sin(a)*rg*.72),face:a,run:false};
+        else v.order={type:'move',x:v.x,y:v.y,face:a,run:false}}
+      continue}
+    /* -- cavalerie -- */
+    if(KC(R.k)&&!t.drag){cavalry(R,s);continue}
+    if(t.drag){dragoons(R,s);continue}
+    if(t.forest){natives(R,s);continue}
+  }
+  /* -- retranchement : le défenseur moins nombreux creuse avant le contact -- */
+  if(Sok&&S.post==='def'&&S.contact<0&&ratio<.85){
+    for(const R of MY){if(R.k!=='inf'||R.eng)continue;const n=nearestEn(R.c,Q=>Q.k!=='skirm');if(n&&n.d<220*G)continue;
+      for(const v of R.sq){if(v.contacts.length||v.wantH)continue;const o=v.order;if(o&&!(o.type==='move'&&Math.hypot(o.x-v.x,o.y-v.y)<5))continue;entrench(v)}}}
+  // un carré qui creuse ne reçoit plus de petits ordres de place (le plan les redonne à chaque tour)
+  for(const R of MY)if(R.k==='inf')for(const v of R.sq){const o=v.order;if((dug(v)||v.wantDig)&&o&&o.type==='move'&&Math.hypot(o.x-v.x,o.y-v.y)<6)v.order=null}
+
+  // ---- artillerie ----
+  function artillery(R,s){const t=R.t;
+    const arts=MY.filter(Q=>Q.k==='art'),j=arts.indexOf(R),nAll=arts.reduce((a,Q)=>a+Q.sq.length,0);let k0=0;for(let i=0;i<j;i++)k0+=arts[i].sq.length;
+    // position : une hauteur proche, de notre côté, sinon devant le centre de la ligne.
+    // Pièces légères : elles accompagnent la ligne qui marche à l'ennemi, devant elle (la ligne règle son pas sur elles, plus bas).
+    // Pièces lourdes : elles restent en batterie tant qu'elles ont des cibles et que la ligne ne s'est pas trop éloignée ;
+    // ensuite elles gagnent le flanc de la ligne, à sa hauteur (derrière nos propres troupes, elles ne pourraient plus tirer).
+    if(!s.bat||time-s.batT>10){s.batT=time;let P=null;
+      for(const h of hillsG()){const dM=dist(h,A),dE=dist(h,E);if(dM>480*G||dE<dist(A,E)-200*G||Math.abs(fwd(h))>320*G)continue;if(!P||dM<dist(P,A))P=h}
+      s.bat=P?{x:P.x+f.x*Math.min(P.r*.3,40*G),y:P.y+f.y*Math.min(P.r*.3,40*G),hill:1}:{}}
+    const adv=Sok&&S.post==='att',rg0=(t.ranged?t.ranged.range:600),front={x:A.x+f.x*42*G,y:A.y+f.y*42*G},light=!heavy(R);
+    let B;
+    if(s.bat.hill&&fwd(s.bat)>-40*G&&(!light||!adv))B=s.bat;
+    else if(!adv||light){B=front;s.hold=null}
+    else{if(!s.hold)s.hold=s.bat.hill?{x:s.bat.x,y:s.bat.y}:front;
+      const tg=nearestSq(s.hold,Q=>Q.k!=='skirm');
+      if(fwd(s.hold)>-300*G&&tg&&tg.d<rg0*.95)B=s.hold;
+      else{let lo=1e9,hi=-1e9;for(const Q of ME)if(Q.k==='inf')for(const v of Q.sq){const l=lat(v);lo=Math.min(lo,l);hi=Math.max(hi,l)}
+        if(lo>hi){lo=hi=0}const sd=s.side||(s.side=lat(R.c)<(lo+hi)/2?-1:1),half=Math.min(26*G*(nAll-1)/2,180*G),o=(sd<0?lo:hi)+sd*(half+30*G);
+        B={x:A.x+rx*o-f.x*10*G,y:A.y+ry*o-f.y*10*G};s.hold=null}}
+    // jamais seule : un ennemi de mêlée plus près des pièces que notre infanterie, on se replie derrière elle
+    const inf=ME.filter(Q=>Q.k==='inf'&&Q.sq.length).sort((a,b)=>dist(a.c,R.c)-dist(b.c,R.c))[0];
+    const foe=nearestSq(R.c,Q=>Q.k!=='skirm'&&Q.k!=='art'),cr=(t.ranged&&t.ranged.can?t.ranged.can.range:190)*G;
+    const dInf=inf?minD(R,inf):1e9,danger=foe&&foe.d<Math.max(260*G,cr*1.3)&&dInf>foe.d*.8&&(dInf>90*G||KC(foe.E.k)&&closing(foe.E,R.c)>2);
+    R.sq.forEach((v,i)=>{if(v.contacts.length)return;const k=k0+i,o=(k-(nAll-1)/2)*26*G;
+      if(danger&&inf){const back={x:inf.c.x-f.x*45*G+rx*o*.4,y:inf.c.y-f.y*45*G+ry*o*.4};mv(v,back.x,back.y,F,true);s.st='repli';return}
+      // on n'avance pas dans la mêlée : à portée de mitraille d'un ennemi, on reste et l'on tire
+      if(foe&&foe.d<cr*.9){if(v.order&&v.order.type==='attack')v.order=null;else if(v.order&&v.order.type==='move'&&fwd(v.order)>fwd(v))v.order=null;s.st='mitraille';return}
+      mv(v,B.x+rx*o,B.y+ry*o,F,false);s.st=B===s.bat?'hauteur':B===s.hold?'batterie':B===front?'devant la ligne':'flanc'});
+    // cibles : de près la troupe la plus proche (mitraille), de loin la formation la plus profonde ou l'artillerie
+    for(const v of R.sq){const r=v.T.ranged||t.ranged;if(!r)continue;const rg=r.range,cr2=(r.can?r.can.range:190)*G;let best=null,bs=-1e9;
+      const C=[];for(const Q of EN)for(const e of Q.sq){const d=dist(e,v);if(d<rg)C.push([e,d,Q])}
+      const close=C.filter(c=>c[1]<cr2*1.1&&c[2].k!=='art').sort((a,b)=>a[1]-b[1])[0];
+      if(close){v._psTgt=close[0];continue}
+      C.sort((a,b)=>a[1]-b[1]);
+      for(const [e,d,Q] of C.slice(0,30)){const ux=(e.x-v.x)/(d||1),uy=(e.y-v.y)/(d||1);let deep=0;
+        for(const Z of EN)for(const z of Z.sq){if(z===e)continue;const a=(z.x-e.x)*ux+(z.y-e.y)*uy;if(a<0||a>140*G)continue;if(Math.abs(-(z.x-e.x)*uy+(z.y-e.y)*ux)<12*G)deep++}
+        const sc=deep+(Q.k==='art'?2.5:0)+(Q.pike||Q.hh?1:0)+(Q.k==='skirm'?-1.5:0)-d/rg*1.5;if(sc>bs){bs=sc;best=e}}
+      v._psTgt=best}}
+
+  // ---- cavalerie : cuirassiers, chevau-légers, reîtres ----
+  function cavalry(R,s){const carac=!!R.t.caracole;
+    const soft=Q=>!Q.pike&&!Q.hh&&(Q.k==='inf'&&(Q.shaken||Q.eng||!EN.some(P=>P.pike&&dist(P.c,Q.c)<130*G))||KC(Q.k)||Q.k==='art');
+    const pikeFront=(u,e)=>{if(!e||e.dead||e.routing)return false;const tq=TT(e);if(!(tq.pike||e.T.pike||e.wantH||(e.herisson||0)>.3))return false;
+      if(e.morale<e.T.morale*.45||e.contacts.length)return false;if(e.wantH||(e.herisson||0)>.3)return true;return Math.abs(angDiff(Math.atan2(u.y-e.y,u.x-e.x),e.ang))<1.1};
+    const enCav=nearestEn(R.c,Q=>KC(Q.k));
+    for(const v of R.sq){if(v.contacts.length)continue;const o=v.order,tg=o&&o.type==='attack'?o.target:null;
+      if(carac){// reîtres : la caracole contre l'infanterie et le canon, la charge contre la cavalerie
+        const on=!!tg&&!KC(tg.T.kind)&&!tg.routing;setCarac(v,on);continue}
+      if(tg&&pikeFront(v,tg)){// pas de charge de front sur des piques : une autre proie, sinon le flanc
+        let alt=null,bd=360*G;for(const Q of EN){if(!soft(Q))continue;for(const e of Q.sq){const d=dist(e,v);if(d<bd){bd=d;alt=e}}}
+        if(alt){atk(v,alt,bd<160*G);continue}
+        const tq=regOf(tg).filter(okv),tc=tq.length?cenOf(tq):tg,sd=Math.sign((v.x-tc.x)*Math.cos(tg.ang+Math.PI/2)+(v.y-tc.y)*Math.sin(tg.ang+Math.PI/2))||1;
+        if(tg.wantH||(tg.herisson||0)>.3){const a=Math.atan2(v.y-tc.y,v.x-tc.x);mv(v,tc.x+Math.cos(a)*170*G,tc.y+Math.sin(a)*170*G,a+Math.PI,false)}
+        else mv(v,tc.x+Math.cos(tg.ang+Math.PI/2)*sd*120*G-Math.cos(tg.ang)*60*G,tc.y+Math.sin(tg.ang+Math.PI/2)*sd*120*G-Math.sin(tg.ang)*60*G,tg.ang,true);
+        s.st='contourne';continue}}
+    if(carac){// reîtres sans proie : infanterie ennemie à portée, si la cavalerie ennemie n'est pas là
+      if(R.sq.every(v=>!(v.order&&v.order.type==='attack'))&&!(enCav&&enCav.d<300*G)){const n=nearestEn(R.c,Q=>Q.k==='inf'||Q.k==='art');
+        if(n&&n.d<420*G){const tq=n.E.sq;R.sq.forEach((v,i)=>{if(v.contacts.length)return;atk(v,tq[i%tq.length],false);setCarac(v,true)});s.st='caracole'}}
+      return}
+    // cuirassiers : l'infanterie désorganisée ou sans piques, si la cavalerie ennemie ne menace pas
+    if(R.k==='cav'&&!R.eng&&!(enCav&&enCav.d<320*G)&&R.sq.every(v=>!(v.order&&v.order.type==='attack'))){
+      let P=null,bd=380*G;for(const Q of EN){if(!soft(Q)||KC(Q.k)||!(Q.shaken||Q.eng||Q.k==='art'))continue;const d=dist(Q.c,R.c);if(d<bd){bd=d;P=Q}}
+      if(P){R.sq.forEach((v,i)=>{if(!v.contacts.length)atk(v,P.sq[i%P.sq.length],bd<200*G)});s.st='charge'}}}
+
+  // ---- dragons : pied à terre sur un point d'appui (bois, hauteur) ----
+  function dragoons(R,s){if(R.eng)return;
+    const th=cavThreat(R,EN,120,220);if(th)return;                                        // la cavalerie vient : le plan les fait esquiver
+    if(!s.pt||time-s.ptT>15){s.ptT=time;const taken=new Set(MY.filter(Q=>Q!==R&&ST.get(Q.id)&&ST.get(Q.id).pt).map(Q=>ST.get(Q.id).pt.k));let best=null,bs=1e9;
+      const C=[...FORESTSg.map((q,i)=>({x:q.x,y:q.y,r:q.r,k:'f'+i})),...hillsG().map((q,i)=>({x:q.x,y:q.y,r:q.r,k:'h'+i}))];
+      for(const q of C){if(taken.has(q.k)||q.r<35*G)continue;const fw=fwd(q),la=Math.abs(lat(q));if(fw>300*G||fw<-200*G||la>700*G)continue;const sc=dist(q,R.c)+Math.max(0,fw)*.5;if(sc<bs){bs=sc;best=q}}
+      s.pt=best?{x:best.x+f.x*best.r*.55,y:best.y+f.y*best.r*.55,k:best.k}:null}
+    if(!s.pt)return;const d=dist(s.pt,R.c);blk(R.sq,s.pt,F,d>150*G,16);s.st='appui'}
+
+  // ---- guerriers et tireurs amérindiens : le bois, l'embuscade, le harcèlement ----
+  function natives(R,s){const melee=!R.gun;
+    if(!s.home||time-s.homeT>20){s.homeT=time;let best=null,bs=1e9;const used=new Map();for(const Q of MY){const q=ST.get(Q.id);if(Q!==R&&q&&q.home)used.set(q.home,(used.get(q.home)||0)+1)}
+      for(const q of FORESTSg){if(q.r<40*G||(used.get(q)||0)>=2)continue;const fw=fwd(q);if(fw>420*G)continue;const sc=dist(q,R.c)+Math.max(0,fw)*.6;if(sc<bs&&dist(q,R.c)<900*G){bs=sc;best=q}}
+      s.home=best}
+    const Hf=s.home,n=nearestEn(R.c);if(!n)return;const Q=n.E,inFo=p=>FORESTSg.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r);
+    const weak=Q.shaken||Q.rt>0||Q.k==='skirm'||Q.k==='art'||Q.eng&&R.sq.some(v=>Math.abs(angDiff(Math.atan2(v.y-Q.c.y,v.x-Q.c.x),Q.ang))>1.2);
+    if(Hf){const edge=Math.hypot(Q.c.x-Hf.x,Q.c.y-Hf.y)-Hf.r,qIn=inFo(Q.c);
+      // embuscade : l'ennemi entre dans le bois ou passe tout près, ou c'est une proie facile
+      if(melee&&(qIn||edge<110*G&&weak||edge<60*G&&Q.k!=='cav')){for(const v of R.sq)if(!v.contacts.length)atk(v,Q.sq.reduce((b,e)=>dist(e,v)<dist(b,v)?e:b,Q.sq[0]),true);s.st='embuscade';return}
+      // les tireurs se retirent au fond du bois si l'on vient sur eux
+      const dx=Q.c.x-Hf.x,dy=Q.c.y-Hf.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+      const back=!melee&&n.d<75*G&&!weak,P=back?{x:Hf.x-ux*Hf.r*.45,y:Hf.y-uy*Hf.r*.45}:{x:Hf.x+ux*Hf.r*.5,y:Hf.y+uy*Hf.r*.5};
+      blk(R.sq,P,Math.atan2(uy,ux),dist(P,R.c)>140*G||back,15);s.st=back?'fond du bois':'au bois';
+      for(const v of R.sq){const o=v.order;if(o&&o.type==='attack'&&!v.contacts.length&&!inFo(o.target)&&!weak)v.order=null}
+      return}
+    // pas de bois : harcèlement à portée, jamais de choc de front en plaine
+    const rg=(R.t.ranged?R.t.ranged.range:140),a=Math.atan2(Q.c.y-R.c.y,Q.c.x-R.c.x);
+    if(melee&&weak&&n.d<200*G){for(const v of R.sq)if(!v.contacts.length)atk(v,Q.sq[0],true);s.st='curée';return}
+    if(n.d<110*G&&Q.k!=='skirm'){blk(R.sq,{x:R.c.x-Math.cos(a)*130*G,y:R.c.y-Math.sin(a)*130*G},a,true,15);s.st='esquive';return}
+    if(n.d>rg*.95){blk(R.sq,{x:Q.c.x-Math.cos(a)*rg*.78,y:Q.c.y-Math.sin(a)*rg*.78},a,false,15);s.st='harcèle';return}
+    for(const v of R.sq)if(!v.contacts.length&&(!v.order||v.order.type==='attack'))v.order={type:'move',x:v.x,y:v.y,face:a,run:false};s.st='tire'}
+}
+const PERF={n:0,ms:0};
+function safeDoc(side,viaTick){const t0=performance.now();try{doctrine(side,viaTick)}catch(e){if(!warned){warned=true;console.warn('[pike&shot IA]',e)}}PERF.n++;PERF.ms+=performance.now()-t0}
+// branchement : après le plan de bataille (027) pour le camp qu'il commande, sinon après l'ancienne ai()
+let byTick=false;
+if(window.__iaB&&typeof window.__iaB.tick==='function'){const IB=window.__iaB,_t=IB.tick;
+  IB.tick=function(side){const r=_t.apply(this,arguments);if(r){const sd=side==null?1:side;if(sd===1)byTick=true;safeDoc(sd,true)}return r}}
+{const _ai=ai;ai=function(){byTick=false;const r=_ai.apply(this,arguments);if(!byTick&&!window.__vue3d)safeDoc(1);return r}}
+// l'artillerie tire sur la cible choisie par la doctrine (sans marcher dessus)
+{const _sh=shoot;shoot=function(u){const t=u._psTgt;if(t&&u.T.kind==='art'&&!t.dead&&!t.routing&&!(u.order&&u.order.type==='attack')){const o=u.order;u.order={type:'attack',target:t};
+    try{return _sh.apply(this,arguments)}finally{if(u.order&&u.order.type==='attack'&&u.order.target===t)u.order=o}}return _sh.apply(this,arguments)}}
+// nouvelle bataille : on oublie tout
+{const _su=setup;setup=function(){PREV.clear();ST.clear();return _su.apply(this,arguments)}}
+window.__psIA={doctrine:safeDoc,PERF,ST,regs,targets,applyFire,applyH,applyDig,applyCarac,cycleFire};
+}
 /* ================= FIN PIKE & SHOT : IA ET COMMANDES ================= */
