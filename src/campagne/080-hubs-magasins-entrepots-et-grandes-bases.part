@@ -12,7 +12,7 @@
 const HUB_SIDE=s=>!!s&&sidesList().includes(s);
 const HUB_HUM=s=>isHuman(s)||(typeof MPRH==='function'&&MPRH(s));
 const HUB_N=['','Magasin de campagne','Entrepôt régional','Grande base'],HUB_R=[0,80,150,220],HUB_D=[0,12,28,60],HUB_LINK=250,HUB_GRAN={cannae:600};
-const hubLvl=n=>n.size>=3||(n.size===2&&YARD.has(n.id))?3:n.size===2?2:1;
+const hubLvl=n=>n.size>=3||(n.size===2&&isYard(n))?3:n.size===2?2:1;
 const HUB_XC=[60,120],hubExt=n=>(S&&S.dep&&S.dep[n.id]&&S.dep[n.id].x)||0,hubRad=n=>HUB_R[hubLvl(n)]+35*hubExt(n);
 const hubCap=n=>HUB_GRAN[n.id]||depCap(n);
 const hubSieged=(i,side)=>{const sg=S.siege[N[i].id];return !!(sg&&sg.side!==side)};
@@ -277,7 +277,7 @@ function resIncome(side){const key=Math.floor(S.day/2)+':'+Object.keys(S.dep).le
 function resMonthly(){resInit();for(const s of sidesList()){const inc=resIncome(s).tot,R=S.res[s],cap=resCap(s);for(const k of RES_K)R[k]=Math.min(Math.max(R[k],k==='el'?Math.max(4,cap/8):cap),R[k]+inc[k])}}
 // coût d'un régiment ou d'une escadre
 function resCost(t){const u=UT[t];if(!u)return null;const k=u.k;return k==='eleph'?{el:1}:k==='art'?{fe:3,ch:2}/* artillerie : bronze ou fer des pièces, chevaux de trait */:k==='cav'?{ch:3,fe:1}:k==='lcav'?{ch:2}:k==='inf'?{fe:t==='lib'||t==='legion'?2:1}:null}
-const RES_SHIP={quin:{bo:6},tri:{bo:4},trans:{bo:3}};
+const RES_SHIP=MONDE?{vaisseau:{bo:8,fe:3},galion:{bo:6,fe:2},fregate:{bo:4,fe:1},sloop:{bo:2},flute:{bo:3}}:{quin:{bo:6},tri:{bo:4},trans:{bo:3}};
 const resTxt=c=>c?Object.keys(c).map(k=>`${c[k]} ${c[k]>1||k==='ch'||k==='el'?RES_N[k]:RES_N[k]}`).join(', ').replace(/(\b1 )chevaux/,'$1cheval').replace(/(\b1 )éléphants/,'$1éléphant'):'';
 function resHas(side,c){if(!c)return true;resInit();const R=S.res[side];for(const k in c)if((R[k]||0)<c[k])return false;return true}
 function resPay(side,c){if(!c)return;resInit();const R=S.res[side];for(const k in c)R[k]=Math.max(0,(R[k]||0)-c[k])}

@@ -412,21 +412,41 @@ Object.assign(BD_ICO,{
   trans:`<path d="M4.500 27H43.500Q43 40 33 42H15Q5 40 4.500 27Z"/><path d="M6 28Q2.500 21 6 15.500Q8.500 13 10.500 15.500" class="s" stroke-width="2.400"/><path d="M42 28Q45.500 24 44 19.500" class="s" stroke-width="2.200"/>
     <path d="M24 3.500v24" class="s" stroke-width="2.200"/><path d="M11 6H37Q39.500 14 37 22.500H11Q13.500 14 11 6Z"/><path d="M11.800 11.500h24.400M11.800 17h24.400M19.500 6.500v15.500M28.500 6.500v15.500" class="h" stroke-width="1.100"/>
     <path d="M7.500 32h33M9.500 36.500h29" class="h" stroke-width="1.200"/><path d="M9 29.500L5.500 44" class="s" stroke-width="2"/><path d="M4 41l3.500 .800l-1.800 4.700l-3 -.700Z"/>`});
-const NF_ROLE={quin:['Vaisseaux de ligne : combat et blocus','Éperonnent, abordent, tiennent un blocus. Portent aussi quelques troupes.'],
+// carte du monde : vaisseau (deux ponts de sabords), galion (château haut), frégate (fine), flûte (ronde), sloop (un mât, voile aurique)
+if(MONDE)Object.assign(BD_ICO,{
+  vaisseau:`<path d="M4 27H42L46 25L42.500 33Q40 38 35 38H11Q5 37 4 27Z"/><path d="M42 26L47.500 22" class="s" stroke-width="1.600"/>
+    <path d="M14 3v24M24 2v25M34 4v23" class="s" stroke-width="1.700"/><path d="M8.500 6h11v6.500h-11ZM18.500 5h11v7.500h-11ZM29 7h10v6h-10ZM9 14h10v7H9ZM19 14h10.500v8H19ZM29.500 14.500h9.500v6.500h-9.500Z"/>
+    <path d="M8 30.500h32M9 34.500h29" class="h" stroke-width="1.600" stroke-dasharray="1.800 2.200"/>`,
+  galion:`<path d="M3 26H10V22H38V26H44L41 34Q39 38.500 34 38.500H11Q4.500 38 3 26Z"/><path d="M38 22L45 20.500L44 26" class="s" stroke-width="1.400"/>
+    <path d="M14 5v17M25 3v19M35 7v15" class="s" stroke-width="1.700"/><path d="M9 7.500h10v6.500H9ZM19.500 5.500h11v7.500h-11ZM30.500 9h9v5.500h-9ZM10 15h9v5.500h-9ZM20 15h10.500v6h-10.500Z"/>
+    <path d="M8 31h31" class="h" stroke-width="1.500" stroke-dasharray="1.800 2.600"/><circle cx="6.500" cy="21" r="1.600" class="hf"/>`,
+  fregate:`<path d="M3 29H43L47 27.500L42.500 34Q40.500 37.500 35.500 37.500H10Q4.500 37 3 29Z"/><path d="M43 28L47.500 24" class="s" stroke-width="1.500"/>
+    <path d="M13 5v24M24 3v26M35 6v23" class="s" stroke-width="1.500"/><path d="M8 7.500h10v6H8ZM18.500 5.500h11v7h-11ZM30 8.500h10v5.500H30ZM8.500 15.500h9v6h-9ZM19 15h10v7H19ZM30.500 15.500h9v6h-9Z"/>
+    <path d="M8 32.500h31" class="h" stroke-width="1.500" stroke-dasharray="1.600 2.400"/>`,
+  flute:`<path d="M5 26H43Q43 40 33 41.500H15Q5 40 5 26Z"/><path d="M5 26Q4 20 8 18.500" class="s" stroke-width="2"/><path d="M43 27L47 23" class="s" stroke-width="1.400"/>
+    <path d="M14 6v20M25 4v22M35 8v18" class="s" stroke-width="1.600"/><path d="M9.500 8h9v6h-9ZM20 6h10v7H20ZM30.500 10h9v5.500h-9ZM10 16h8.500v6H10ZM20.500 15h9v7h-9Z"/>
+    <path d="M9 31h30M11 35.500h26" class="h" stroke-width="1.200"/>`,
+  sloop:`<path d="M6 31H41L46 29.500L41 36Q39 38.500 34 38.500H12Q6.500 38 6 31Z"/><path d="M41 30L47.500 26" class="s" stroke-width="1.400"/>
+    <path d="M22 4v27" class="s" stroke-width="1.700"/><path d="M21 6Q12 12 9 29H21ZM23 7L39 28.500H23Z"/><path d="M11 34h26" class="h" stroke-width="1.200" stroke-dasharray="1.600 2.800"/>`});
+const NF_ROLE=MONDE?{vaisseau:['Vaisseaux de ligne : bataille et blocus','Deux ponts de canons : décident des batailles en ligne et tiennent les blocus. Chers à armer.'],
+  galion:['Galions : combat, abordage et convois','Hauts de bord, bien armés, portent aussi quelques troupes. Forts à l\'abordage.'],
+  fregate:['Frégates : croisière, escorte et course','Rapides et bien armées : poursuivent corsaires et marchands, escortent les convois.'],
+  sloop:['Sloops : vigie et poursuite','Petits, rapides, bon marché : partent en vigie, chassent les pirates.'],
+  flute:['Flûtes : portent les armées, un régiment par navire','Un régiment par navire. Sans défense si elles naviguent seules.']}:{quin:['Vaisseaux de ligne : combat et blocus','Éperonnent, abordent, tiennent un blocus. Portent aussi quelques troupes.'],
   tri:['Galères rapides : poursuite et vigie','Poursuivent pirates et marchands, partent en vigie.'],
   trans:['Portent les armées, un régiment par navire','Un régiment par navire. Sans défense s\'ils naviguent seuls.']};
 const nfPl=(n,k)=>n+' '+(n>1?SHIP[k].n.toLowerCase():SHIP[k].one);
 if(typeof shipyardBlock==='function'){const _sbE=shipyardBlock;shipyardBlock=function(n){try{
   const me=ME();if(!n.port||ownerN(n.i)!==me)return '';
-  const yard=YARD.has(n.id),blocked=S.block[n.id]&&S.block[n.id].side!==me,q=S.fq[n.id],gold=S.gold[me]||0;
+  const yard=isYard(n),blocked=S.block[n.id]&&S.block[n.id].side!==me,q=S.fq[n.id],gold=S.gold[me]||0;
   let h=`<h3>Chantier naval</h3>`;
   if(blocked)h+=`<div class="bdW nfBad"><div><b>Port bloqué</b><small>Une flotte ennemie tient la rade : aucun navire ne peut être lancé. Chassez-la pour rouvrir le chantier.</small></div></div>`;
   else if(q&&SHIP[q.t]){const tot=SHIP[q.t].d,pr=Math.max(0,Math.min(1,1-q.d/tot));
     h+=`<div class="bdW">${bdIco(q.t,true,40)}<div><b>Sur cale : ${nfPl(q.n,q.t)}</b><div class="bdOg"><i style="width:${Math.round(pr*100)}%;background:var(--gold)"></i></div><small>lancement dans ${Math.ceil(q.d)} jour${Math.ceil(q.d)>1?'s':''}</small></div></div>`}
   const here=S.fleets.filter(f=>f.side===me&&f.at===n.i&&!f.legs.length);
-  h+=`<p class="sub nfIn">Les navires sortent par escadres de ${BATCH}${here.length?` et rejoignent <b>${esc(here[0].name)}</b>, au port`:' et forment une flotte au port'}.${yard?'':' Petit port : il ne construit que des transports.'}</p>`;
+  h+=`<p class="sub nfIn">Les navires sortent par escadres de ${BATCH}${here.length?` et rejoignent <b>${esc(here[0].name)}</b>, au port`:' et forment une flotte au port'}.${yard?'':` Petit port : il ne construit que des ${SHIP[SHIP_CHG].n.toLowerCase()}.`}</p>`;
   h+=`<div class="bdH">Mettre sur cale${q?' <small>· une seule cale à la fois</small>':''}</div>`;
-  h+=Object.keys(SHIP).map(k=>{const s=SHIP[k],c=s.cost*BATCH,no=!yard&&k!=='trans',poor=gold<c,R=NF_ROLE[k]||['',''];
+  h+=Object.keys(SHIP).map(k=>{const s=SHIP[k],c=s.cost*BATCH,no=!yard&&shipRole(k)!=='charge',poor=gold<c,R=NF_ROLE[k]||['',''];
     return `<div class="bdC nfY${no?' nfNo':''}" title="${esc(s.n+' : '+R[1])}">${bdIco(k,!no)}
       <div class="bdT"><b>${BATCH} ${s.n.toLowerCase()}</b><small class="nfR">${R[0]}</small>
         <small class="sub nfS">${s.d} jours · entretien ${+(s.up*BATCH).toFixed(2)} or/mois</small></div>
@@ -455,7 +475,7 @@ function nfFleet(){const el=$('side');if(!el||nfBusy)return;
         if(/^(À bord|Missions|Commandement)$/.test(t)){c.remove();continue}
         c.classList.add('nfH');P[cur].appendChild(c);continue}
       if(c.tagName==='P'&&first&&cur==='ord'){first=false;stat=c;continue}
-      if(c.tagName==='P'&&cur==='ord'&&c.classList.contains('sub')&&/quinquérèmes ·/.test(c.textContent)){c.remove();continue}
+      if(c.tagName==='P'&&cur==='ord'&&c.classList.contains('sub')&&(c.classList.contains('nfComp')||/quinquérèmes ·/.test(c.textContent))){c.remove();continue}
       if(c.tagName==='P'&&c.classList.contains('sub')&&!c.querySelector('button,select')&&NF_HELP.test(c.textContent)){c.removeAttribute('style');help.push(c);
         if(/^Aucune troupe/.test(c.textContent.trim()))P[cur].insertAdjacentHTML('beforeend','<p class="sub nfE">Aucune troupe à bord.</p>');continue}
       if(cur==='ord'&&c.classList.contains('row')){const lab=c.querySelector('#fCote')?'Route':c.querySelector('#fGar')?'Port':c.querySelector('#fHalt')?'Manœuvres':'';

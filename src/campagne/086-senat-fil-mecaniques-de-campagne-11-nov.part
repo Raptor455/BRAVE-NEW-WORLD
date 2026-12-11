@@ -180,7 +180,7 @@ const SEN_D={
   armee:{by:'g',mo:6,t:()=>'« Une grande armée » : réunissez une armée d’au moins 16 régiments à l’échéance.',ok:()=>senMine().some(a=>a.units.length>=16)},
   ordre:{by:'p',mo:6,t:()=>'« Du calme dans les villes » : l’ordre public moyen de vos villes doit atteindre 62 à l’échéance.',ok:()=>senOrdAvg()>=62},
   calme:{by:'p',mo:6,mk:()=>({d:S.defeats||0}),t:()=>'« Pas d’aventure » : ne subissez aucune défaite avant l’échéance.',ok:D=>(S.defeats||0)<=D.d,early:D=>(S.defeats||0)>D.d?false:null}};
-function senWar(){let k=0;for(const f of S.fleets||[])if(f.side===ME()&&f.ships)k+=(f.ships.quin||0)+(f.ships.tri||0);return k}
+function senWar(){let k=0;for(const f of S.fleets||[])if(f.side===ME()&&f.ships)k+=warN(f);return k}
 function senOrdAvg(){const L=senTowns();if(!L.length)return 60;let s=0;for(const n of L)s+=S.ord&&S.ord[n.id]!=null?S.ord[n.id]:60;return s/L.length}
 function senDemand(by){const X=S.sen;if(X.dem)return;const L=Object.keys(SEN_D).filter(k=>!by||SEN_D[k].by===by);if(!L.length)return;const k=L[Math.floor(Math.random()*L.length)],D=SEN_D[k];
   X.dem=Object.assign({k,by:D.by,until:Math.floor(S.day)+D.mo*30,debt:!!by},D.mk?D.mk():{});

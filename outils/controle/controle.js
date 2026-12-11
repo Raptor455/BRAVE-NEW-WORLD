@@ -364,6 +364,15 @@ async function main() {
       const cles = new Set(r2.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
       const ok2 = !r2.err && !p.errs.length && r2.fin && [...cles].every(k => ['quin', 'tri', 'trans'].includes(k)) && r2.res.sides[0].start.quin === 5;
       note('Bataille navale venue de la campagne : mêmes clés de navires', ok2, `${r2.t} s, clés ${[...cles].join(',')}` + (r2.err ? ' · ' + r2.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      // carte du monde : la campagne envoie directement les types de l'époque (vaisseau, galion, fregate, flute, sloop) ; les pertes reviennent sous ces clés
+      const NK = ['vaisseau', 'galion', 'fregate', 'flute', 'sloop'];
+      const cfg3 = { place: 'Essai', year: 'été 1650', sides: [{ nat: 'fra', name: 'Escadre du Ponant', sq: [{ n: 'Vaisseaux de ligne', t: 'vaisseau', k: 3 }, { n: 'Galions', t: 'galion', k: 2 }, { n: 'Frégates', t: 'fregate', k: 3 }, { n: 'Flûtes', t: 'flute', k: 3, troops: 120 }] },
+        { nat: 'esp', name: 'Flotte des Indes', sq: [{ n: 'Galions', t: 'galion', k: 4 }, { n: 'Frégates', t: 'fregate', k: 2 }, { n: 'Sloops', t: 'sloop', k: 3 }] }], land: null };
+      const r3 = await joue('#n=' + Buffer.from(JSON.stringify(cfg3)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+      const cles3 = new Set(r3.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
+      const pertes3 = r3.res.sides.reduce((a, s) => a + pertes(s), 0);
+      const ok3 = !r3.err && !p.errs.length && r3.fin && [...cles3].every(k => NK.includes(k)) && r3.res.sides[0].start.vaisseau === 3 && r3.res.sides[1].start.sloop === 3 && pertes3 > 0;
+      note('Bataille navale venue de la carte du monde : clés vaisseau/galion/fregate/flute/sloop', ok3, `${r3.t} s, clés ${[...cles3].join(',')}, ${pertes3} navires perdus` + (r3.err ? ' · ' + r3.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Bataille navale', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-naval.png') }).catch(() => {}); }
     if (p) await p.close();
   }
