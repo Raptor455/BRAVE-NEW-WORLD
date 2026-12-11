@@ -7,10 +7,10 @@
      nationsEn(lon,lat)     ids des nations dont le territoire approximatif contient le point (souvent 0 ou 1, parfois 2)
      sitesProches(lon,lat,km)  sites à fonder (SITES_1607) à moins de km, du plus proche au plus loin : [{s,d}]
      verifierLieux1607()    contrôle de cohérence des données (ids, maîtres, renvois, points à terre) : {n, err:[…]}
-   Essai : ?carte=monde&lieux=1607 remplace les lieux d'essai du bloc 007b par la base complète. En attendant le registre
-   des puissances du fil « Relier puissances, carte et armées en 1607 », la France joue en 'car' et l'Angleterre en 'rom'
-   (comme le bloc 007b) ; les autres puissances et les neutres sont des peuples mineurs. */
-const LIEUX1607=MONDE&&/[?&]lieux=1607(&|$)/.test(location.search);
+   Sur la carte du monde (carte par défaut), la base complète remplace les lieux d'essai des blocs 007b et 100 ; les puissances
+   (esp por fra ang hol sue dan) sont celles du registre (bloc 100, BNW_P) ; les neutres d'Europe et les nations sont des peuples mineurs.
+   La mise en place des armées est au bloc 101 (scénario 1607). ?lieux=1607 reste accepté (anciens liens d'essai). */
+const LIEUX1607=MONDE;
 const L1607_IDX=new Map(LIEUX_1607.map(r=>[r[0],r]));
 const lieux1607Rows=()=>LIEUX_1607.map(r=>r.slice(0,7));
 const DV_W_OK=['chasse','guerre','or','butin','protect','mariage','ville','commerce'];
@@ -39,21 +39,14 @@ function verifierLieux1607(){const err=[],ids=new Set(),P=['esp','por','fra','an
     for(const g of N.r.concat(N.a,N.guerres))if(!NATIONS_1607[g]&&!P.includes(g))err.push('renvoi '+id+' → '+g);
     if(!DV_TR[N.t])err.push('caractère '+id);if(!SYL[N.cul])err.push('culture '+id);if(!(N.terr.length>=3))err.push('territoire '+id)}
   return {n:LIEUX_1607.length,sites:SITES_1607.length,nations:Object.keys(NATIONS_1607).length,err}}
-// essai ?carte=monde&lieux=1607
-if(LIEUX1607){const J={fra:'car',ang:'rom'};
-  PL.length=0;for(const r of lieux1607Rows()){r[4]=J[r[4]]||r[4];PL.push(r)}
+// la base complète sur la carte du monde
+if(LIEUX1607){
+  PL.length=0;for(const r of lieux1607Rows())PL.push(r);
   nations1607Brancher();
-  const AUT={por:['Portugal',[60,140,80]],sue:['Suède',[60,100,170]],dan:['Danemark',[180,40,50]]};
-  for(const k in AUT)if(!FAC[k])FAC[k]={n:AUT[k][0],c:AUT[k][1],a:[0,0],cul:'gau'};
   for(const k in LIEUX_NEUTRES)if(!FAC[k])FAC[k]={n:LIEUX_NEUTRES[k].n,c:[140,140,140],a:[0,0],cul:'gau'};
   SEA.length=0;STRAIT.length=0;
   for(const [a,b] of [['larochelle','portroyal'],['plymouth','jamestown'],['seville','lahavane'],['cadix','veracruz'],['lahavane','veracruz'],
     ['lahavane','carthageneind'],['carthageneind','portobelo'],['panama','callao'],['lisbonne','salvador'],['lisbonne','recife'],['salvador','riodejaneiro'],
-    ['amsterdam','londres'],['calais','douvres'],['helsingor','helsingborg'],['lisbonne','funchal'],['seville','laspalmas']])
-    if(L1607_IDX.has(a)&&L1607_IDX.has(b))(a==='calais'||a==='helsingor'?STRAIT:SEA).push([a,b]);
-  newGameMonde=function(army,U){S.monde=1;
-    army('car','portroyal',[...U('lib',2)],'Poutrincourt');army('car','paris',[...U('lib',3),...U('hcav',1)],'Condé');
-    army('car','paris',[...U('lib',2)],'Garnison de Paris').g=true;
-    army('rom','jamestown',[...U('legion',1),...U('velites',1)],'J. Smith');army('rom','londres',[...U('legion',3),...U('rcav',1)],'Essex');
-    army('rom','londres',[...U('legion',2)],'Garnison de Londres').g=true;S.gi.car=2;S.gi.rom=2;
-    log('Printemps 1607 : '+LIEUX_1607.length+' lieux, '+Object.keys(NATIONS_1607).length+' nations amérindiennes et '+SITES_1607.length+' sites à fonder (essai).')}}
+    ['amsterdam','londres'],['calais','douvres'],['helsingor','helsingborg'],['lisbonne','funchal'],['seville','laspalmas'],
+    ['seville','santodomingo'],['lisbonne','olinda'],['amsterdam','copenhague'],['copenhague','stockholm'],['brest','portroyal'],['lahavane','saintaugustin']])
+    if(L1607_IDX.has(a)&&L1607_IDX.has(b))(a==='calais'||a==='helsingor'?STRAIT:SEA).push([a,b])}

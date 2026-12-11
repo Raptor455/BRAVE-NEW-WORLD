@@ -23,13 +23,13 @@ const BNW_ARMEES=[
   ['fra','paris',8,'Sully'],['fra','lyon',5,'Lesdiguières'],['fra','portroyal',1,'Champlain'],
   ['ang','londres',6,'Horace Vere'],['ang','dublin',3,'Chichester'],['ang','jamestown',1,'John Smith'],
   ['esp','bruxelles',12,'Ambrogio Spinola',{mor:78}],['esp','anvers',5,'Luis de Velasco'],['esp','madrid',4,'Pedro de Toledo'],
-  ['esp','havane',2,'Pedro Valdés'],['esp','staugustin',1,'Pedro de Ibarra'],['esp','mexico',3,'Juan de Mendoza'],
-  ['hol','lahaye',10,'Maurice de Nassau',{mor:80}],['hol','breda',5,'Ernest-Casimir de Nassau'],
+  ['esp','lahavane',2,'Pedro Valdés'],['esp','saintaugustin',1,'Pedro de Ibarra'],['esp','mexico',3,'Juan de Mendoza'],
+  ['hol','lahaye',10,'Maurice de Nassau',{mor:80}],['hol','middelbourg',5,'Ernest-Casimir de Nassau'],
   ['por','lisbonne',4,'Cristóvão de Moura'],['por','salvador',2,'Diogo Botelho'],['por','olinda',1,'Jerónimo de Albuquerque'],
   ['sue','stockholm',6,'Jacob De la Gardie'],['sue','kalmar',3,'Evert Horn'],
   ['dan','copenhague',6,'Christian IV'],['dan','malmo',3,'Gert Rantzau']];
 const BNW_FLOTTES=[
-  ['esp','cadix',{galion:8,fregate:2,flute:6},'Flotte des Indes'],['esp','havane',{fregate:2,sloop:2},'Armada de Barlovento'],
+  ['esp','cadix',{galion:8,fregate:2,flute:6},'Flotte des Indes'],['esp','lahavane',{fregate:2,sloop:2},'Armada de Barlovento'],
   ['por','lisbonne',{galion:4,flute:4},'Armada de la côte'],
   ['hol','amsterdam',{fregate:8,galion:2,flute:6},'Escadre de Heemskerck'],
   ['ang','portsmouth',{galion:5,fregate:3},'Flotte du Channel'],['ang','jamestown',{flute:2,sloop:1},'Navires de Newport'],
@@ -54,7 +54,7 @@ const bnwOn=()=>!!(MONDE&&S&&S.bnw);
 let BNW_NEXT='fra';
 newGameMonde=function(army,U){const me=BNW_J.includes(BNW_NEXT)?BNW_NEXT:'fra';
   S.monde=1;S.bnw=1607;S.peo=me;S.sides=[];S.hum=[me];S.rel={};S.cap={};S.pw={};S.gold={};S.gi={};
-  const fac={},ici=new Set(N.map(n=>n.o0));for(const f in FAC)if(FAC[f].a&&ici.has(f)){const F={st:'neutre',cd:0},A=BNW_ATT[f]||{};for(const k of BNW_K)F[k]=A[k]||0;fac[f]=F}S.fac=fac;
+  const fac={},ici=new Set(N.map(n=>n.o0));for(const f in FAC)if(FAC[f].a&&ici.has(f)){const F={st:'neutre',cd:0},A=(typeof NATIONS_1607!=='undefined'&&NATIONS_1607[f]&&Object.keys(NATIONS_1607[f].att||{}).length?NATIONS_1607[f].att:BNW_ATT[f])||{};for(const k of BNW_K)F[k]=A[k]||0;fac[f]=F}S.fac=fac;
   for(const k of BNW_K){if(NI[BNW_P[k].cap]==null)continue;addPower(k,{n:BNW_P[k].n,c:BNW_P[k].c,cap:BNW_P[k].cap,gold:BNW_P[k].gold,human:k===me})}
   S.hum=[me];MY=me;
   for(const [a,b,v] of BNW_REL)if(sidesList().includes(a)&&sidesList().includes(b))setRel(a,b,v);

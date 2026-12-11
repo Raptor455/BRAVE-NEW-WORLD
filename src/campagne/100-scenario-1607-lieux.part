@@ -54,3 +54,21 @@ if(MONDE){
 // titre de la page et de l'écran de chargement
 if(MONDE)try{document.title='Brave New World · Campagne';const T=document.querySelector('#chg .chg-tt');if(T){T.querySelector('h1').textContent='Brave New World';
   T.querySelector('p').textContent='Les puissances et le Nouveau Monde · 1607 – 1713'}}catch(e){}
+// régions de 1607 (noms sur la carte, rattachement des villes) à la place des régions antiques du bloc 007
+if(MONDE){REGIONS.length=0;REGIONS.push(
+ ['Île-de-France',2.4,48.8],['Normandie',0.3,49.2],['Bretagne',-2.9,48.1],['Picardie',2.3,49.9],['Champagne',4.3,48.9],['Lorraine',6.2,48.7],['Bourgogne',4.8,47.2],
+ ['Lyonnais',4.6,45.8],['Dauphiné',5.7,45.0],['Provence',6.0,43.6],['Languedoc',3.0,43.6],['Guyenne',0.0,44.6],['Gascogne',-0.6,43.6],['Poitou',-0.3,46.5],
+ ['Anjou et Touraine',0.2,47.3],['Orléanais',1.9,47.9],['Auvergne',3.0,45.5],['Limousin',1.5,45.6],
+ ['Flandre',3.2,50.9],['Brabant',4.6,51.0],['Artois et Hainaut',3.3,50.4],['Hollande',4.6,52.3],['Zélande',3.8,51.5],['Gueldre et Utrecht',5.6,52.0],['Frise et Groningue',6.0,53.1],
+ ['Kent et Sussex',0.5,51.1],['Wessex',-2.2,51.0],['Cornouailles et Devon',-4.3,50.5],['Midlands',-1.6,52.5],['East Anglia',1.0,52.5],['Yorkshire',-1.3,54.0],['Nord de l’Angleterre',-2.5,54.9],
+ ['Pays de Galles',-3.7,52.3],['Écosse',-3.9,56.4],['Irlande',-7.8,53.2],
+ ['Galice',-8.0,42.7],['Asturies et Biscaye',-4.6,43.2],['Vieille-Castille',-4.2,41.8],['Nouvelle-Castille',-3.5,39.8],['Aragon',-0.8,41.6],['Catalogne',1.8,41.8],
+ ['Valence',-0.6,39.3],['Andalousie',-5.2,37.4],['Grenade',-3.6,37.1],['Estrémadure',-6.2,39.2],['Portugal du Nord',-8.2,41.4],['Portugal du Sud',-8.2,38.6],
+ ['Saint-Empire',9.5,50.5],['Suisse',8.2,46.8],['Savoie',6.6,45.5],['Milanais',9.3,45.4],['Italie',12.5,42.8],['Maroc',-6.5,32.5],
+ ['Danemark',9.6,55.8],['Scanie',13.5,55.9],['Norvège',9.5,61.0],['Suède',15.5,59.0],['Finlande',25.0,61.5],['Livonie',25.0,57.5],['Pologne-Lituanie',21.0,52.5],
+ ['Canada',-71.5,47.5],['Acadie',-65.0,45.3],['Terre-Neuve',-55.5,48.5],['Nouvelle-Angleterre',-71.5,42.8],['Virginie',-77.0,37.5],['Carolines',-79.5,34.8],
+ ['Floride',-82.0,29.0],['Pays des Iroquois',-75.5,42.8],['Pays d’en Haut',-82.0,45.5],['Louisiane',-90.5,32.0],['Nouveau-Mexique',-106.0,34.5],
+ ['Nouvelle-Espagne',-99.0,19.8],['Nouvelle-Galice',-103.5,21.5],['Yucatán',-89.0,20.0],['Guatemala',-90.5,15.0],['Cuba',-79.0,21.8],['Hispaniola',-71.0,19.0],
+ ['Petites Antilles',-61.5,15.5],['Terre Ferme',-76.0,9.5],['Nouvelle-Grenade',-74.0,5.0],['Venezuela',-66.5,9.5],['Guyanes',-56.0,4.5],
+ ['Quito',-78.5,-1.0],['Pérou',-76.0,-11.0],['Haut-Pérou',-66.0,-18.5],['Chili',-71.0,-34.0],['Río de la Plata',-60.0,-32.0],['Paraguay',-57.5,-25.0],
+ ['Brésil du Nord',-37.0,-7.5],['Bahia',-40.0,-13.0],['Brésil du Sud',-45.0,-22.5],['Amazonie',-60.0,-4.0],['Patagonie',-68.0,-45.0])}
