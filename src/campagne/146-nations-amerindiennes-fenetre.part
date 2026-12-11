@@ -1,0 +1,22 @@
+/* ================= NATIONS AMÉRINDIENNES : FICHE DANS LA FENÊTRE DIPLOMATIE ================= */
+/* Sous la fiche d'une nation (bloc 077) : population et guerriers, terres et colons, guerres entre nations, traités avec les autres
+   puissances, mission, épidémies, réputation commune, et les derniers faits de la chronique qui la concernent. */
+const IND_JR_ICO={traite:'✍',guerre:'⚔',paix:'☮',raid:'🔥',prise:'⚑',epidemie:'✚',mission:'✝',rupture:'✗',cession:'⌖'};
+function indFicheHtml(f){const I=S.ind;if(!I)return '';const me=ME(),pop=I.pop[f]||0,p0=I.pop0[f]||pop,li=[];
+  li.push(`<li><span>👥</span><span>Environ ${indN(indRound(pop))} habitants, ${indN(indRound(indWarriors(f)))} guerriers</span><small>${pop<p0*.97?`${indN(indRound(p0))} au début de la partie (−${Math.round(100*(1-pop/p0))} %)`:'population de départ'}</small></li>`);
+  const pr=indPress(f,me),ced=indCeded(f,me),fr=indFront(f,me),set=indSettled(f,me);
+  li.push(`<li><span>⌖</span><span>Leurs terres</span><small>${ced?'Ils vous ont cédé des terres : vos colons peuvent s’y établir.':fr?`Une ligne de frontière vous en tient à l’écart (${set} lieu${set>1?'x':''} à vous chez eux).`:pr?`${pr} nouvel${pr>1?'s':''} établissement${pr>1?'s':''} de vos colons chez eux, sans cession : ils s’en irritent chaque mois.`:set?`Vous y tenez ${set} lieu${set>1?'x':''} depuis le début.`:'Vous n’y avez aucun établissement.'}</small></li>`);
+  const W=indWarsOf(f).map(w=>{const e=w.a===f?w.b:w.a,l=w.a===f?w.la:w.lb;return `${FAC[e].n} (depuis ${Math.max(1,Math.round((indJour()-w.d0)/30))} mois, ${indN(l)} des leurs tués)`});
+  const wp=indWarPw(f);if(wp)W.unshift(`${sideName(wp)}`);
+  li.push(`<li><span>⚔</span><span>${W.length?'En guerre':'En paix'}</span><small>${W.length?esc(W.join(' · ')):'Aucune guerre en cours.'}</small></li>`);
+  const al=I.al[f];if(al&&al.until>S.day)li.push(`<li><span>🤝</span><span>Alliance militaire</span><small>avec ${esc(sideName(al.p))}${al.e&&FAC[al.e]?` contre ${esc(sideName(al.e))}`:''}, jusqu’à ${dvDate(al.until)}</small></li>`);
+  const pt=indPtrOf(f).filter(t=>t.p!==me);if(pt.length){const NK={commerce:'commerce',mission:'mission',milit:'alliance militaire',terres:'cession de terres',frontiere:'ligne de frontière'};
+    li.push(`<li><span>✍</span><span>Traités avec d’autres puissances</span><small>${esc(pt.map(t=>`${sideName(t.p)} : ${NK[t.k]||t.k}`).join(' · '))}</small></li>`)}
+  const mo=indMonopole(f);if(mo)li.push(`<li><span>⚖</span><span>Monopole de la traite</span><small>${mo===me?'à vous':esc(sideName(mo))}</small></li>`);
+  const M=I.mis[f];if(M)li.push(`<li><span>✝</span><span>${dvC(indMisName(M.p))} (${esc(sideName(M.p))})</span><small>depuis ${dvDate(M.d0)} · ${indN(indRound(M.conv))} baptisés${M.div?' · la nation est divisée':''}</small></li>`);
+  if(I.epi[f]!=null)li.push(`<li><span>✚</span><span>Dernière épidémie</span><small>${dvDate(I.epi[f])}</small></li>`);
+  const rp=indRep(me);li.push(`<li><span>🗣</span><span>Votre réputation chez toutes les nations : ${Math.round(rp)}</span><small>${indRepTxt(rp)} · un traité rompu avec l’une fâche toutes les autres</small></li>`);
+  const jr=I.jr.filter(e=>e.f===f||e.g===f).slice(-5).reverse().map(e=>`<li><span>${IND_JR_ICO[e.k]||'·'}</span><span>${esc(e.t)}</span><small>${dvDate(e.d)}</small></li>`).join('');
+  return `<div class="dv-sec ind-sec"><b>Nation amérindienne</b><ul class="dv-w">${li.join('')}</ul></div>${jr?`<div class="dv-sec"><b>Chronique</b><ul class="dv-w">${jr}</ul></div>`:''}`}
+{const _df=dvFiche;dvFiche=function(f){const h=_df.apply(this,arguments);try{if(indIs(f)&&S.ind){const x=indFicheHtml(f),k=h.lastIndexOf('<div class="row" style="margin-top:12px">');return k>0?h.slice(0,k)+x+h.slice(k):h+x}}catch(e){console.error(e)}return h}}
+/* ================= FIN NATIONS AMÉRINDIENNES : FICHE DANS LA FENÊTRE DIPLOMATIE ================= */
