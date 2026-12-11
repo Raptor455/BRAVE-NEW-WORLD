@@ -1,3 +1,6 @@
 outils/controle/rapport/
 outils/controle/node_modules/
 outils/mesure/rapport/
+outils/carte/sources/
+outils/carte/sources_demo/
+__pycache__/
