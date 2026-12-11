@@ -20,9 +20,11 @@
 //   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur ;
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
 //      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
-//  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche.
+//  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche ;
+//  12. qu'en un an sur la carte du monde une nation amérindienne signe un traité et une autre entre en guerre, que les clauses
+//      propres aux nations s'appliquent et que rompre un traité avec l'une fâche toutes les autres.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, nations)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -341,6 +343,30 @@ async function main() {
     } catch (e) { note('Carte du monde', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-carte-monde.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   } else if (veut('monde')) note('Carte du monde : données absentes (carte/monde/), contrôle sauté', true);
+
+  // 8 bis. nations amérindiennes (carte du monde) : en un an, une nation signe un traité et une autre entre en guerre ;
+  //        les clauses propres aux nations s'appliquent, et rompre un traité avec l'une fâche toutes les autres
+  if (veut('nations') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    const nom = 'Nations amérindiennes : un traité signé et une nation qui entre en guerre en un an, clauses et réputation commune';
+    try {
+      p = await page('?carte=monde'); await commencer(p);
+      const r = await jours(p, 360);
+      const v = await p.ev(`(()=>{const L=indList(),jr=S.ind.jr,tr=jr.filter(e=>e.k==='traite'),gu=jr.filter(e=>e.k==='guerre'&&e.d>0);
+        const f=L.find(g=>contact(ME(),g)&&!(S.fac[g].st||'').startsWith('guerre_')&&!(S.fac[g].st||'').startsWith('allie_')&&!trOf(g).length&&!S.ind.mis[g])||L.find(g=>S.fac[g].st==='neutre');
+        S.fac[f][ME()]=40;trApply(f,{tr:1,dur:720,cl:{cadeaux:30,frontiere:1,mission:1}});const T=S.tr.find(t=>t.f===f&&t.cl.cadeaux!=null&&t.cl.frontiere!=null);
+        const mis=!!(S.ind.mis[f]&&S.ind.mis[f].p===ME()),autres=L.filter(g=>g!==f),av=autres.map(g=>S.fac[g][ME()]),rep0=indRep(ME());
+        if(T)trBreak(T,'essai');const ap=autres.map(g=>S.fac[g][ME()]);
+        let html='';try{openDip(f);html=(document.getElementById('modal')||{}).innerHTML||''}catch(e){html='ERR '+e.message}
+        return JSON.stringify({n:L.length,traites:tr.length,guerres:gu.length,ex:[...tr.slice(0,2),...gu.slice(0,2)].map(e=>e.t),f,signe:!!T,mis,
+          tous:autres.length>0&&autres.every((g,k)=>ap[k]<av[k]),rep:[Math.round(rep0),Math.round(indRep(ME()))],fiche:html.includes('Nation amérindienne'),
+          pop:L.map(g=>g+':'+S.ind.pop[g]).join(' '),chron:jr.length})})()`).then(JSON.parse);
+      await p.waitForTimeout(500); await p.screenshot({ path: path.join(RAPPORT, 'nations.png') });
+      const ok = !r.err.length && !p.errs.length && r.day >= 360 && v.n >= 4 && v.traites >= 1 && v.guerres >= 1 && v.signe && v.mis && v.tous && v.rep[1] < v.rep[0] && v.fiche;
+      note(nom, ok, JSON.stringify({ jour: r.day, tick: r.err, page: p.errs.slice(0, 3), ...v }));
+    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-nations.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  } else if (veut('nations')) note('Nations amérindiennes : données de la carte absentes (carte/monde/), contrôle sauté', true);
 
   // 9. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
   if (veut('naval')) {

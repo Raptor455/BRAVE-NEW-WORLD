@@ -92,4 +92,11 @@
 089-garnisons-population-et-journal-etape-3.part
 090-premiere-partie-et-regles-simples-etape.part
 092-pike-shot-campagne.part
+140-nations-amerindiennes-fiches.part
+141-nations-amerindiennes-clauses.part
+142-nations-amerindiennes-reputation.part
+143-nations-amerindiennes-ia.part
+144-nations-amerindiennes-missions-epidemies.part
+145-nations-amerindiennes-batailles.part
+146-nations-amerindiennes-fenetre.part
 091-boucle.part

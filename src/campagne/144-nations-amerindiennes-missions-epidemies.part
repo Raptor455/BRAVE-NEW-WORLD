@@ -1,0 +1,35 @@
+/* ================= NATIONS AMÉRINDIENNES : MISSIONS ET ÉPIDÉMIES ================= */
+/* Des événements chiffrés, racontés sobrement dans le journal (catégorie Diplomatie pour les missions, Autres pour les épidémies).
+   Missions (S.ind.mis[f] = {p, d0, conv, div}) : conversions chaque mois, interprètes (contact), divisions quand les convertis pèsent,
+   plus de contacts donc plus de risque de maladie. Épidémies (S.ind.epi[f] = jour) : le risque monte avec les contacts européens
+   (établissements proches, commerce, mission) ; la mortalité va de 10 à 45 % ; cinq ans de répit après une vague. */
+const IND_MIS={fra:'jésuite',car:'jésuite',esp:'franciscaine',por:'jésuite',ang:'puritaine',rom:'puritaine',hol:'réformée',sue:'luthérienne',dan:'luthérienne'};
+const indMisName=p=>'mission '+(IND_MIS[p]||'chrétienne');
+const indN=v=>Math.round(v).toLocaleString('fr-FR');
+const indRound=v=>v>=1000?Math.round(v/100)*100:v>=100?Math.round(v/10)*10:Math.round(v);
+function indMissionStart(f,p){if(!S.ind||S.ind.mis[f])return;const c=trCapN(f);S.ind.mis[f]={p,d0:indJour(),conv:0,div:0,at:c?c.id:null};
+  indLog('mission',f,null,p,`Une ${indMisName(p)} s’installe chez ${dvLes(f)}${c?`, à ${c.n}`:''}.`,indSeen(f)||p===ME())}
+function indMissionEnd(f,why){const M=S.ind&&S.ind.mis[f];if(!M)return;delete S.ind.mis[f];
+  indLog('mission',f,null,M.p,`La ${indMisName(M.p)} quitte ${dvLes(f)} (${why}) : ${indN(indRound(M.conv))} baptisés y restent.`,M.p===ME())}
+function indMissionsMonthly(){const I=S.ind;
+  for(const f in I.mis){const M=I.mis[f],F=S.fac[f];if(!F||!indIs(f)){delete I.mis[f];continue}
+    if(indWarPw(f)===M.p){indMissionEnd(f,`la guerre avec ${indLe(M.p)}`);F[M.p]=(F[M.p]||0)-5;continue}
+    const t=dvP(f).t,pop=I.pop[f]||1,k=t==='fier'||t==='belliqueux'?.5:t==='fidele'||t==='prudent'?1.2:1;
+    M.conv=Math.min(pop*.6,M.conv+pop*.0025*k*(.5+Math.random())*(M.conv<pop*.3?1:.4));
+    F[M.p]=dvClamp((F[M.p]||0)+(k>=1?.5:-.3),-100,100);
+    if(!M.div&&M.conv>pop*.15){M.div=1;const tr=k>=1;F[M.p]=(F[M.p]||0)+(tr?4:-8);
+      indLog('mission',f,null,M.p,`Chez ${dvLes(f)}, ${indN(indRound(M.conv))} baptisés sur ${indN(indRound(pop))} : ${tr?'les convertis rapprochent la nation '+indDe(M.p):'traditionalistes et convertis se divisent ; les chefs se méfient '+indDe(M.p)}.`,indSeen(f)||M.p===ME())}}}
+const IND_MAL=[['variole',.3,.45],['rougeole',.15,.3],['grippe',.1,.2],['typhus',.1,.25]];
+function indEpidemicsMonthly(){const I=S.ind,D=indJour();
+  for(const f of indList()){if(D-(I.epi[f]==null?-99999:I.epi[f])<1800)continue;const T=dvTowns(f);if(!T.length)continue;
+    let c=0;for(const n of N){const o=ownerN(n.i);if(!o||!isMajor(o)||n.col)continue;if(T.some(m=>Math.abs(m.x-n.x)<300&&Math.abs(m.y-n.y)<300&&Math.hypot(m.x-n.x,m.y-n.y)<300))c+=1+(n.size||0)*.5}
+    if(I.mis[f])c+=3;c+=trOf(f).filter(t=>t.cl.commerce!=null).length*2+indPtrOf(f).filter(t=>t.k==='commerce').length*2;
+    if(!c||Math.random()>=Math.min(.035,.0025*c))continue;
+    const M=IND_MAL[Math.floor(Math.random()*IND_MAL.length)],m=M[1]+Math.random()*(M[2]-M[1]),pop=I.pop[f],dead=indRound(pop*m);
+    I.pop[f]=Math.max(500,pop-dead);I.epi[f]=D;
+    const part=m>=.4?'près de la moitié':m>=.3?'un tiers':m>=.22?'un quart':m>=.15?'un sixième':'un dixième';
+    indLog('epidemie',f,null,null,`Épidémie de ${M[0]} chez ${dvLes(f)} : environ ${indN(dead)} morts, ${part} de la nation (${indN(indRound(I.pop[f]))} survivants).`,indSeen(f));
+    // on cherche des coupables : la mission, si elle est là
+    const Mi=I.mis[f];if(Mi&&Math.random()<.5){S.fac[f][Mi.p]=(S.fac[f][Mi.p]||0)-8;if(Mi.p===ME()){const F=S.fac[f];F.why=F.why||{};F.why['la maladie venue avec vos missionnaires']=(F.why['la maladie venue avec vos missionnaires']||0)-8}}}}
+{const _dM=daily;daily=function(d){const r=_dM.apply(this,arguments);try{if(S&&S.ind&&!S.over&&d%30===15){indMissionsMonthly();indEpidemicsMonthly()}}catch(e){console.error(e)}return r}}
+/* ================= FIN NATIONS AMÉRINDIENNES : MISSIONS ET ÉPIDÉMIES ================= */

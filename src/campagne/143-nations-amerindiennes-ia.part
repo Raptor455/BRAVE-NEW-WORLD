@@ -1,0 +1,97 @@
+/* ================= NATIONS AMÉRINDIENNES : IA, GUERRES ET ALLIANCES ================= */
+/* Chaque mois (en plus de PEUPLES EN ARMES, bloc 075, qui lève leurs armées et secourt leurs villages) :
+   1. les colons qui s'installent sur leurs terres sans cession les fâchent ;
+   2. guerres entre nations (rivaux de la fiche) : raids chiffrés, pertes, villages pris, alliés qui entrent en guerre, paix d'usure ;
+   3. guerre contre une puissance quand la colère déborde, raids sur ses établissements, paix ;
+   4. les puissances de l'IA traitent avec les nations : cadeaux, commerce, mission, alliance militaire, cession de terres. */
+const IND_BEL={belliqueux:2,ambitieux:1.4,fier:1.2,cupide:1,fidele:.8,prudent:.6};
+function indWarStart(a,b,why){if(!S.ind||a===b||indAtWar(a,b))return;S.ind.war.push({a,b,d0:indJour(),la:0,lb:0});
+  const t=why==='alliance'?`${dvC(dvLes(a))} déterrent la hache contre ${dvLes(b)}, aux côtés de leurs alliés.`:why&&why.startsWith('ami:')?`${dvC(dvLes(a))} entrent en guerre contre ${dvLes(b)} pour soutenir ${dvLes(why.slice(4))}.`:`${dvC(dvLes(a))} entrent en guerre contre ${dvLes(b)}.`;
+  indLog('guerre',a,b,null,t,indSeen(a)||indSeen(b))}
+function indWarEnd(w,t){S.ind.war=S.ind.war.filter(x=>x!==w);indLog('paix',w.a,w.b,null,t,indSeen(w.a)||indSeen(w.b))}
+// le joueur entend parler des nations proches de lui (ou liées à lui par traité)
+const indSeen=f=>{try{return contact(ME(),f)||trOf(f).length>0}catch(e){return false}};
+// un raid entre deux nations en guerre ; le plus fort gagne plus souvent ; les pertes sont chiffrées
+function indRaid(w){const a=Math.random()<.5?w.a:w.b,b=a===w.a?w.b:w.a,I=S.ind;const wa=indWarriors(a),wb=indWarriors(b);if(wa<100||wb<100)return;
+  const sa=wa*(.5+Math.random())*(IND_BEL[dvP(a).t]||1),sb=wb*(.5+Math.random())*1.15,win=sa>sb;
+  const party=Math.round(Math.min(wa,40+wa*(.04+Math.random()*.08))),lw=Math.round(party*(win?.05:.25)),ll=Math.round(party*(win?.35:.08)+(win?Math.random()*party*.3:0));
+  I.pop[a]=Math.max(500,I.pop[a]-lw-(win?0:ll));I.pop[b]=Math.max(500,I.pop[b]-(win?ll:0));if(a===w.a){w.la+=lw;w.lb+=win?ll:0}else{w.lb+=lw;w.la+=win?ll:0}
+  let prise='';if(win&&sa>sb*2.2&&Math.random()<.25){const T=dvTowns(b).filter(n=>n.size===0&&!dvTowns(a).every(m=>Math.hypot(m.x-n.x,m.y-n.y)>260));
+    const n=T[Math.floor(Math.random()*T.length)];if(n&&dvTowns(b).length>1){S.own[n.id]=a;delete S.siege[n.id];territoryDirty=true;prise=` et prennent ${n.n}`}}
+  const t=win?`Raid ${dvDes(a)} chez ${dvLes(b)} : ${party} guerriers, environ ${ll} tués ou captifs chez ${dvLes(b)}${prise}.`:`Raid ${dvDes(a)} repoussé par ${dvLes(b)} : ${lw} guerriers perdus.`;
+  indLog(prise?'prise':'raid',a,b,null,t,!!prise&&(indSeen(a)||indSeen(b)))}
+// les puissances qui ont un établissement près des villages d'une nation (en km)
+function indNearPowers(f,km){const T=dvTowns(f),out=new Set();for(const n of N){const o=ownerN(n.i);if(!o||!isMajor(o)||n.col)continue;if(T.some(m=>Math.abs(m.x-n.x)<km&&Math.abs(m.y-n.y)<km&&Math.hypot(m.x-n.x,m.y-n.y)<km))out.add(o)}return [...out]}
+// raid d'une nation en guerre contre une puissance : un établissement proche est pillé, ses villages ruinés pour un temps
+function indRaidPower(f,p){const T=dvTowns(f);if(!T.length)return;let best=null,bd=320;
+  for(const n of N){if(n.col||ownerN(n.i)!==p)continue;for(const m of T){const d=Math.hypot(m.x-n.x,m.y-n.y);if(d<bd){bd=d;best=n}}}if(!best)return;
+  const gar=S.armies.filter(a=>a.side===p&&!a.dead&&Math.hypot(a.x-best.x,a.y-best.y)<15).reduce((s,a)=>s+armyMen(a),0),wa=indWarriors(f),party=Math.round(Math.min(wa,60+wa*(.03+Math.random()*.07)));
+  if(party<40)return;const I=S.ind;
+  if(party*(.6+Math.random()*.8)>gar*.7+(best.size||0)*120){const g=Math.min(Math.max(0,Math.floor(S.gold[p]||0)),20+(best.size||0)*25+Math.round(Math.random()*20));S.gold[p]=(S.gold[p]||0)-g;
+    let ru=0;try{for(const v of villagesIn(best.x-25,best.y-25,best.x+25,best.y+25))if(v.t===best.i&&Math.random()<.5){vMut(v).r=Math.floor(S.day)+150;ru++}}catch(e){}
+    const t=`Raid ${dvDes(f)} sur ${best.n} (${sideName(p)}) : ${g} or de pertes${ru?`, ${ru} ferme${ru>1?'s':''} et village${ru>1?'s':''} brûlé${ru>1?'s':''}`:''}.`;indLog('raid',f,null,p,t,p===ME()||indSeen(f));
+    if(p===ME()&&typeof dvCard==='function'&&!(I.rc>S.day)){I.rc=Math.floor(S.day)+90;dvCard('Raid amérindien',t)}}
+  else{const l=Math.round(party*.3);I.pop[f]=Math.max(500,I.pop[f]-l);indLog('raid',f,null,p,`La garnison de ${best.n} repousse un raid ${dvDes(f)} (${l} guerriers tués).`,p===ME())}}
+// guerre contre une puissance : par le statut du bloc 020 (S.fac[f].st = 'guerre_'+p)
+const indWarPw=f=>{const st=S.fac[f].st||'';return st.startsWith('guerre_')?st.slice(7):null};
+function indMonthly(){const I=S.ind,D=indJour(),L=indList();if(!L.length)return;
+  for(const f in I.al)if(!(I.al[f].until>D))indAlEnd(f);
+  // 1. pression des colons
+  for(const f of L){const F=S.fac[f];for(const p of sidesList()){if(!isMajor(p))continue;const k=indPress(f,p);if(!k)continue;const v=Math.min(5,1.2*k)*(indWants(f,'terres')?1.4:1);F[p]=(F[p]||0)-v;
+    if(p===ME()){F.why=F.why||{};F.why['vos colons sur leurs terres']=(F.why['vos colons sur leurs terres']||0)-v}}}
+  // 2. guerres entre nations
+  for(const w of I.war.slice()){if(!indIs(w.a)||!indIs(w.b)){I.war=I.war.filter(x=>x!==w);continue}
+    if(Math.random()<.7)indRaid(w);
+    const len=D-w.d0,ex=(w.la+w.lb)/(indWarriors(w.a)+indWarriors(w.b)+1);
+    if(len>=240&&Math.random()<.03+ex*.25&&!(S.ind.al[w.a]&&S.ind.al[w.a].e===w.b)&&!(S.ind.al[w.b]&&S.ind.al[w.b].e===w.a)){indWarEnd(w,`Paix entre ${dvLes(w.a)} et ${dvLes(w.b)} après ${Math.round(len/30)} mois de guerre (${w.la+w.lb} morts).`);continue}
+    // les amis d'un belligérant le rejoignent
+    for(const [x,y] of [[w.a,w.b],[w.b,w.a]])for(const g of dvP(x).a){if(!indIs(g)||indAtWar(g,y)||dvP(g).a.includes(y))continue;if(Math.random()<.12*(IND_BEL[dvP(g).t]||1))indWarStart(g,y,'ami:'+x)}}
+  for(const f of L){const r=dvP(f).r;if(!r.length||indWarsOf(f).length>=2)continue;
+    for(const g of r){if(!indIs(g)||indAtWar(f,g))continue;const af=S.ind.al[f],ag=S.ind.al[g],ins=af&&ag&&atWar(af.p,ag.p)?2.5:1; // deux puissances en guerre poussent leurs alliés l'un contre l'autre
+      if(Math.random()<.01*(IND_BEL[dvP(f).t]||1)*ins){indWarStart(f,g);break}}}
+  // 3. guerre et paix avec les puissances
+  for(const f of L){const F=S.fac[f],e=indWarPw(f);
+    if(e){if(Math.random()<.45)indRaidPower(f,e);
+      const since=D-((I.wd&&I.wd[indKey(f,e)])||D-400);
+      if(!isHuman(e)&&since>=150&&(F[e]>-40||indWarriors(f)<(indFiche(f)&&indFiche(f).pop||9000)*.22*.5||Math.random()<.04)&&Math.random()<.2){F.st='neutre';F[e]=Math.max(F[e],-25);territoryDirty=true;
+        indLog('paix',f,null,e,`Paix entre ${dvLes(f)} et ${indLe(e)}.`,indSeen(f)||e===ME())}
+      continue}
+    // alliés d'une puissance en guerre : ils razzient ses ennemis proches (guerre par procuration)
+    const al=I.al[f];if(al&&al.until>D){for(const x of foesOf(al.p))if(isMajor(x)&&indNearPowers(f,320).includes(x)&&Math.random()<.25){indRaidPower(f,x);break}}
+    if(F.st!=='neutre'||(F.neu>S.day))continue;
+    for(const p of sidesList()){if(!isMajor(p))continue;const a=F[p]||0,pr=indPress(f,p);if(a>-45||(!pr&&a>-70))continue;
+      if(p===ME()&&trOf(f).length)continue;if(indPtrOf(f,p).some(t=>t.k==='frontiere'||t.k==='commerce'))continue;
+      if(Math.random()<.06*(IND_BEL[dvP(f).t]||1)){F.st='guerre_'+p;F[p]=Math.min(F[p]||0,-60);territoryDirty=true;I.wd=I.wd||{};I.wd[indKey(f,p)]=D;indLog('guerre',f,null,p,`${dvC(dvLes(f))} prennent les armes contre ${indLe(p)} : ${pr?`${pr} établissement${pr>1?'s':''} sur leurs terres`:'trop d’offenses'}.`,true);
+        if(p===ME()&&typeof dvCard==='function')dvCard('Une nation prend les armes',`${dvC(dvLes(f))} vous déclarent la guerre. Leurs partis de guerre vont razzier vos établissements les plus proches ; un traité de paix se négocie depuis leur fiche.`,true);break}}}
+  // 4. les puissances de l'IA et les nations
+  indAiPowers()}
+/* ---- traités des puissances de l'IA avec les nations (S.ind.ptr) ---- */
+const IND_CATH={esp:1,fra:1,por:1,car:1};
+const indPtrHas=(f,p,k)=>S.ind.ptr.some(t=>t.f===f&&t.p===p&&t.k===k);
+function indPtrSign(f,p,k,dur,x){const T=Object.assign({id:S.ind.uid++,f,p,k,d0:indJour(),until:indJour()+dur},x||{});S.ind.ptr.push(T);const F=S.fac[f];F[p]=Math.min(100,(F[p]||0)+4);
+  if(k==='mission')indMissionStart(f,p);if(k==='terres')S.ind.ces[indKey(f,p)]=indJour();if(k==='frontiere')T.fb=indSettled(f,p);
+  const N2={commerce:'un traité de commerce',mission:'l’ouverture d’une mission',milit:'une alliance militaire',terres:'une cession de terres',frontiere:'une ligne de frontière'};
+  indLog('traite',f,null,p,`${dvC(dvLes(f))} signent avec ${indLe(p)} ${N2[k]||'un traité'}${x&&x.e?` contre ${indLe(x.e)}`:''}.`,indSeen(f)||p===ME());return T}
+function indPtrEnd(T,broken,war){S.ind.ptr=S.ind.ptr.filter(x=>x!==T);const f=T.f;
+  if(T.k==='milit'&&S.ind.al[f]&&S.ind.al[f].p===T.p)delete S.ind.al[f];if(T.k==='mission'&&S.ind.mis[f]&&S.ind.mis[f].p===T.p)indMissionEnd(f,war?`la guerre avec ${indLe(T.p)}`:broken?'le traité est rompu':'le traité est échu');
+  if(broken){S.fac[f][T.p]=(S.fac[f][T.p]||0)-20;indRepHit(T.p,6,'',f);indLog('rupture',f,null,T.p,`${dvC(indLe(T.p))} rompt sa parole envers ${dvLes(f)} (${broken}) : toutes les nations l’apprennent.`,indSeen(f))}
+  else if(!war)indRepGain(T.p,2)}
+function indAiPowers(){const I=S.ind,D=indJour();
+  for(const T of I.ptr.slice()){const F=S.fac[T.f];if(!F||!indIs(T.f)){I.ptr=I.ptr.filter(x=>x!==T);continue}
+    if(indWarPw(T.f)===T.p){indPtrEnd(T,null,true);continue}
+    if(D>=T.until){indPtrEnd(T,null);continue}
+    if(T.k==='commerce'){S.gold[T.p]=(S.gold[T.p]||0)+Math.round(indComm(T.f)*.8);F[T.p]=Math.min(100,(F[T.p]||0)+.5)}
+    if(T.k==='frontiere'&&indSettled(T.f,T.p)>T.fb){indPtrEnd(T,'ses colons ont franchi la ligne');continue}
+    if(T.k==='milit'){const m=cal(D);if(m.mo===3&&T.ca!==m.year&&atWar(T.p,T.e||'')){T.ca=m.year;indArmy(T.f,T.p,2)}}}
+  for(const p of aiSides()){if(!isMajor(p))continue;
+    for(const f of indList()){const F=S.fac[f];if(!contact(p,f)||(F.st||'').startsWith('guerre_')||(F.st||'').startsWith('allie_')&&F.st!=='allie_'+p)continue;const a=F[p]||0,g=S.gold[p]||0;
+      if(a<35&&g>250&&Math.random()<.3){S.gold[p]-=40;F[p]=a+5+Math.random()*4;continue}
+      if(a<5)continue;
+      if(!indPtrHas(f,p,'commerce')&&indMonopole(f)!==ME()&&Math.random()<.25){indPtrSign(f,p,'commerce',720);continue}
+      if(IND_CATH[p]&&indPtrHas(f,p,'commerce')&&!I.mis[f]&&a>=20&&Math.random()<.08){indPtrSign(f,p,'mission',1800);continue}
+      const foe=foesOf(p).find(x=>isMajor(x)&&(F[x]||0)<-10&&indNearPowers(f,400).includes(x));
+      if(foe&&!(I.al[f]&&I.al[f].until>D)&&a>=25&&Math.random()<.15){const T=indPtrSign(f,p,'milit',720,{e:foe});I.al[f]={p,e:foe,until:T.until};F[foe]=(F[foe]||0)-20;indArmy(f,p,2);continue}
+      const pr=indPress(f,p);if(pr&&!indCeded(f,p)&&a>=30&&g>200&&Math.random()<.12){S.gold[p]-=100;indPtrSign(f,p,'terres',99999);continue}
+      if(pr&&!indPtrHas(f,p,'frontiere')&&!indCeded(f,p)&&a>=10&&Math.random()<.05)indPtrSign(f,p,'frontiere',1080)}}}
+{const _dI=daily;daily=function(d){const r=_dI.apply(this,arguments);try{if(S&&!S.over){if(!S.ind||!S.ind.done||S.day<5)indInit();if(S.ind&&d%30===15)indMonthly()}}catch(e){console.error(e)}return r}}
+/* ================= FIN NATIONS AMÉRINDIENNES : IA, GUERRES ET ALLIANCES ================= */
