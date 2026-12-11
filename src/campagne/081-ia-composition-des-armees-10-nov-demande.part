@@ -7,7 +7,7 @@
    - Rome et Carthage (IA) recrutent ce qui manque à l'armée qui recevra la recrue, au lieu de tirer au sort ;
      Rome lève aussi des fantassins alliés (socii) hors de Rome. ---- */
 const IAC_R=['inf','skirm','cav','eleph'];
-const iacRole=t=>{const k=UT[t]&&UT[t].k;return k==='lcav'?'cav':k||'inf'};
+const iacRole=t=>{const k=UT[t]&&UT[t].k;return k==='lcav'?'cav':k==='art'?'eleph'/* artillerie : même rôle d'appui rare et coûteux */:k||'inf'};
 // adjectif de chaque peuple (pour nommer ses troupes)
 const IAC_ADJ={num:'numides',mae:'masaesyles',mau:'maures',cyr:'cyrénéens',ibe:'ibères',cel:'celtibères',lus:'lusitaniens',carp:'carpétans',olc:'olcades',vac:'vaccéens',
   bal:'baléares',mas:'massaliotes',gau:'gaulois',lig:'ligures',ins:'cisalpins',ven:'vénètes',syr:'syracusains',ill:'illyriens',dar:'dardaniens',epi:'épirotes',

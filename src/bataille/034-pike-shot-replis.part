@@ -1,0 +1,18 @@
+/* ================= PIKE & SHOT : REPLIS (Brave New World) ================= */
+/* Placé après 031-033 et avant la BOUCLE : ne remplit que ce que le dessin (032) n'a pas posé pour les types Pike & Shot,
+   pour qu'une bataille Pike & Shot tourne déjà avec le moteur antique (teint, tunique, équipement de figurine par défaut).
+   Dès que 032 donne LOOK / TUNIC / GEAR_DEF à un type, ce repli ne fait plus rien pour lui. */
+{const PS_GEAR={
+  inf:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'epee',jet:'aucune'},
+  pike:{helm:'fer',crest:'rien',armor:'pect',shield:'aucun',arm:'sarisse',jet:'aucune'},
+  skirm:{helm:'cuir',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'},
+  forest:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'hache',jet:'arc'},
+  cav:{helm:'fer',crest:'plumes',armor:'pect',shield:'aucun',arm:'epee',jet:'aucune'},
+  lcav:{helm:'cuir',crest:'rien',armor:'tunique',shield:'aucun',arm:'epee',jet:'aucune'},
+  art:{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'aucune'}};
+ // justaucorps de buffle pour les Européens, peau tannée pour les guerriers amérindiens
+ for(const k in T){const t=T[k];if(LOOK[k]&&TUNIC[k]!=null&&GEAR_DEF[k])continue;
+   if(!LOOK[k])LOOK[k]={skin:t.forest?0x9a6446:0xd4aa84};
+   if(TUNIC[k]==null)TUNIC[k]=t.forest?0x8a5a34:t.kind==='art'?0x5a4a3a:0x9a7a52;
+   if(!GEAR_DEF[k])GEAR_DEF[k]=Object.assign({},t.forest?PS_GEAR.forest:t.pike?PS_GEAR.pike:PS_GEAR[t.kind]||PS_GEAR.inf)}}
+/* ================= FIN PIKE & SHOT : REPLIS ================= */
