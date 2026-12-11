@@ -43,7 +43,7 @@ const LEGE={exp:null,expK:{}};
     const place=b&&N[b.node]?N[b.node].n:null;
     for(let i=0;i<20;i++){const nm=L[Math.floor(rndB(b,j*7+i)*L.length)],n=place?`Les ${nm} ${deN(place)}`:`Les ${nm}`;if(!used.has(n))return n}
     return `Les ${L[0]} ${ROMAN[(used.size+1)%20]||''}`.trim()}
-  function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${c.year} av. J.-C.)${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
+  function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${anJC(c.year)})${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
   function promote(u,a,b,j){j=j||0;const g=u.lg;g.leg={n:makeName(u,b,j),c:Math.floor(rndB(b,j*7+31)*COLS.length),em:Math.floor(rndB(b,j*7+53)*EMB.length),d:Math.floor(S.day)};
     const seen=a.side===ME()||visOfArmyL(a)>=1;
     if(seen)log(`${a.side===ME()?'Gloire !':'L’ennemi a ses héros :'} le régiment ${esc(uName(u))} de ${esc(a.name||'l’armée')} devient légendaire : <b>${esc(g.leg.n)}</b>. Il reçoit son étendard (+8 % au combat, moral +20 % sur le terrain).`);

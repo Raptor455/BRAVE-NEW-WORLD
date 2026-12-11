@@ -1,0 +1,126 @@
+/* ================= SCÉNARIO 1607 : DÉPART DES PUISSANCES (Brave New World) =================
+   Au printemps 1607 : France, Angleterre, Espagne, Provinces-Unies et Portugal jouables ; Suède et Danemark tenus par l'ordinateur.
+   Plus de 'car' ni de 'rom' en jeu : S.sides = les puissances du registre (addPower), S.hum = la puissance du joueur, MY = ME() = elle.
+   Armées et généraux de départ historiques, régiments Pike & Shot (psSpec, bloc 092), flottes aux types de naval.html (bloc 019).
+   S.bnw = 1607 marque une partie de ce scénario (sauvegarde : bnw.monde.v1). */
+// généraux par puissance (nextGen) : les premiers sont ceux du départ, les suivants arrivent avec les levées
+Object.assign(GEN,{
+  fra:['Sully','Lesdiguières','Champlain','Bassompierre','Condé','Créqui','Rohan','Schomberg','Châtillon','La Force','Toiras','Guébriant'],
+  ang:['Horace Vere','Chichester','Christopher Newport','John Smith','Edward Cecil','Lord Conway','Thomas Gates','Thomas Dale','Lord Essex','George Somers'],
+  esp:['Ambrogio Spinola','Luis de Velasco','Pedro de Toledo','Pedro Valdés','Pedro de Ibarra','Juan de Mendoza','Fadrique de Toledo','Gonzalo de Córdoba','Carlos Coloma','Juan de Oñate'],
+  hol:['Maurice de Nassau','Ernest-Casimir de Nassau','Frédéric-Henri','Jacob van Heemskerck','Guillaume-Louis de Nassau','Horace Vere','Piet Hein','Henri de Bréderode'],
+  por:['Cristóvão de Moura','Diogo Botelho','Jerónimo de Albuquerque','Diogo de Meneses','Martim de Sá','Duarte de Meneses','Salvador Correia de Sá'],
+  sue:['Jacob De la Gardie','Evert Horn','Joachim Mörner','Herman Wrangel','Jesper Matsson Krus'],
+  dan:['Christian IV','Gert Rantzau','Breide Rantzau','Steen Maltesen Sehested','Jørgen Lunge']});
+// relations au printemps 1607 : l'Espagne et les Provinces-Unies ont signé le cessez-le-feu du 24 avril (la trêve de Douze Ans suivra en 1609) ;
+// l'Espagne et le Portugal ont le même roi ; la France soutient les Hollandais ; partout ailleurs la paix (Vervins 1598, Londres 1604).
+// Aucune guerre au départ : elles viennent de la diplomatie (fenêtre Politique) et des événements.
+const BNW_REL=[['esp','hol','paix'],['esp','por','allie'],['fra','hol','allie']];
+// attitude des nations amérindiennes envers chaque puissance (−100 à 100)
+const BNW_ATT={hur:{fra:40},inn:{fra:35},abe:{fra:25,ang:-10},iro:{fra:-30,hol:10,ang:0},pow:{ang:-10},wam:{ang:5,fra:5}};
+// départ : [puissance, lieu, régiments, nom, extra] ; flottes : [puissance, port, navires, nom]
+const BNW_ARMEES=[
+  ['fra','paris',8,'Sully'],['fra','lyon',5,'Lesdiguières'],['fra','portroyal',1,'Champlain'],
+  ['ang','londres',6,'Horace Vere'],['ang','dublin',3,'Chichester'],['ang','jamestown',1,'John Smith'],
+  ['esp','bruxelles',12,'Ambrogio Spinola',{mor:78}],['esp','anvers',5,'Luis de Velasco'],['esp','madrid',4,'Pedro de Toledo'],
+  ['esp','lahavane',2,'Pedro Valdés'],['esp','saintaugustin',1,'Pedro de Ibarra'],['esp','mexico',3,'Juan de Mendoza'],
+  ['hol','lahaye',10,'Maurice de Nassau',{mor:80}],['hol','middelbourg',5,'Ernest-Casimir de Nassau'],
+  ['por','lisbonne',4,'Cristóvão de Moura'],['por','salvador',2,'Diogo Botelho'],['por','olinda',1,'Jerónimo de Albuquerque'],
+  ['sue','stockholm',6,'Jacob De la Gardie'],['sue','kalmar',3,'Evert Horn'],
+  ['dan','copenhague',6,'Christian IV'],['dan','malmo',3,'Gert Rantzau']];
+const BNW_FLOTTES=[
+  ['esp','cadix',{galion:8,fregate:2,flute:6},'Flotte des Indes'],['esp','lahavane',{fregate:2,sloop:2},'Armada de Barlovento'],
+  ['por','lisbonne',{galion:4,flute:4},'Armada de la côte'],
+  ['hol','amsterdam',{fregate:8,galion:2,flute:6},'Escadre de Heemskerck'],
+  ['ang','portsmouth',{galion:5,fregate:3},'Flotte du Channel'],['ang','jamestown',{flute:2,sloop:1},'Navires de Newport'],
+  ['fra','brest',{fregate:2,flute:3},'Escadre du Ponant'],
+  ['sue','stockholm',{galion:3,fregate:2},'Flotte de Stockholm'],['dan','copenhague',{galion:4,fregate:3},'Flotte du Sund']];
+// textes de l'écran de départ et de la première fenêtre
+// le souverain ou le gouvernement, sous le nom de la puissance (bandeau du haut)
+const BNW_SUB={fra:'Henri IV, roi',ang:'Jacques Ier, roi',esp:'Philippe III, roi',hol:'Maurice de Nassau, stathouder',por:'Philippe II de Portugal',sue:'Charles IX, roi',dan:'Christian IV, roi'};
+const BNW_TXT={
+  fra:{t:"Henri IV a refait la paix. Champlain cherche une place sur le Saint-Laurent : fondez la Nouvelle-France.",
+    d:"Printemps 1607. La France d'Henri IV se relève des guerres de Religion ; Sully remplit le trésor. En Acadie, Port-Royal tient à peine et Champlain rêve d'un poste sur le Saint-Laurent. Les Wendats et les Innus attendent des alliés contre les Cinq-Nations."},
+  ang:{t:"Jamestown vient d'être fondée en Virginie. Tenez-la, puis faites de l'Amérique une Angleterre nouvelle.",
+    d:"Printemps 1607. Jacques Ier règne sur l'Angleterre, l'Écosse et l'Irlande ; la paix de Londres a fini la guerre contre l'Espagne. Les trois navires de Christopher Newport débarquent les colons de la Compagnie de Virginie à Jamestown, au pays des Powhatans."},
+  esp:{t:"Les Indes, l'argent du Pérou et l'armée de Flandre : tenez l'empire où le soleil ne se couche pas.",
+    d:"Printemps 1607. Philippe III règne de Madrid à Mexico et à Lima, et sur le Portugal. Spinola commande l'armée de Flandre face aux rebelles de Hollande, avec qui un cessez-le-feu vient d'être signé ; la flotte des Indes rapporte l'argent deux fois l'an. Le trésor est pourtant vide : le duc de Lerma veut la trêve."},
+  hol:{t:"Les rebelles devenus marchands : changez le cessez-le-feu en paix, et prenez la mer à tout le monde.",
+    d:"Printemps 1607. Les Provinces-Unies se battent contre l'Espagne depuis quarante ans. Maurice de Nassau tient la frontière ; Heemskerck vient de brûler la flotte espagnole devant Gibraltar, puis un cessez-le-feu a été signé. Les marchands d'Amsterdam regardent déjà vers les Indes et le Nouveau Monde."},
+  por:{t:"Le sucre du Brésil et les routes des Indes, sous le même roi que l'Espagne. Préparez la restauration.",
+    d:"Printemps 1607. Depuis 1580, le roi d'Espagne est aussi roi de Portugal. Le Brésil, de Bahia à Olinda, vit du sucre ; les Hollandais et les Français rôdent sur ses côtes. Lisbonne garde ses Cortes, ses flottes et l'espoir d'un roi à elle."}};
+const bnwOn=()=>!!(MONDE&&S&&S.bnw);
+// mise en place de la partie (appelée par newGame sur la carte du monde, bloc 015)
+let BNW_NEXT='fra';
+newGameMonde=function(army,U){const me=BNW_J.includes(BNW_NEXT)?BNW_NEXT:'fra';
+  S.monde=1;S.bnw=1607;S.peo=me;S.sides=[];S.hum=[me];S.rel={};S.cap={};S.pw={};S.gold={};S.gi={};
+  const fac={},ici=new Set(N.map(n=>n.o0));for(const f in FAC)if(FAC[f].a&&ici.has(f)){const F={st:'neutre',cd:0},A=(typeof NATIONS_1607!=='undefined'&&NATIONS_1607[f]&&Object.keys(NATIONS_1607[f].att||{}).length?NATIONS_1607[f].att:BNW_ATT[f])||{};for(const k of BNW_K)F[k]=A[k]||0;fac[f]=F}S.fac=fac;
+  for(const k of BNW_K){if(NI[BNW_P[k].cap]==null)continue;addPower(k,{n:BNW_P[k].n,c:BNW_P[k].c,cap:BNW_P[k].cap,gold:BNW_P[k].gold,human:k===me})}
+  S.hum=[me];MY=me;
+  for(const [a,b,v] of BNW_REL)if(sidesList().includes(a)&&sidesList().includes(b))setRel(a,b,v);
+  // armées de campagne, puis une garnison dans chaque bourg et chaque ville (les villages restent sans garnison)
+  for(const [s,at,n,name,ex] of BNW_ARMEES){if(!sidesList().includes(s)||NI[at]==null)continue;const a=scenArmy(s,at,psSpec(s,n),name,ex);if(a&&GEN[s].includes(name))S.gi[s]=Math.max(S.gi[s]||0,GEN[s].indexOf(name)+1)}
+  N.forEach(n=>{const o=n.o0;if(!o||n.col||n.size<1||!FAC[o])return;const k=n.size>=3?4:n.size===2?2:1;
+    scenArmy(o,n.id,psSpec(FAC[o].a?'ind':o,k),'Garnison '+deN(n.n),{g:true})});
+  log(`Printemps 1607 : ${BNW_TXT[me]?BNW_TXT[me].t:'la partie commence.'}`)};
+// flottes de départ : initFleets (appelé par newGame juste après) remet S.fleets à zéro, on les crée donc après lui
+{const _if=initFleets;initFleets=function(){const r=_if.apply(this,arguments);if(MONDE&&S&&S.bnw)
+  for(const [s,at,ships,name] of BNW_FLOTTES)if(sidesList().includes(s)&&NI[at]!=null)newFleet(s,NI[at],ships,name);return r}}
+// début de partie depuis l'écran de départ
+function start1607(pk,df){BNW_NEXT=pk;newGame();S.diff=DIFF[df]?df:'normal';
+  try{tradeInit();genInit()}catch(e){console.error(e)}
+  for(const a of S.armies)if(a.food==null)a.food=armyFoodMax(a);
+  S.started=false;S.paused=true;territoryDirty=true;save();afterLoad();closeModal();
+  const P=BNW_P[pk],T=BNW_TXT[pk]||{d:''};
+  modal(`<div style="display:flex;gap:14px;align-items:center">${PEO_EMB(pk,64)}<div><h2 style="margin:0">${esc(P.n)}, printemps 1607</h2><p class="sub" style="margin:2px 0 0">Brave New World · 1607 – 1713</p></div></div>
+    <p>${T.d}</p><p class="sub">Les autres puissances sont jouées par l'ordinateur. Le registre des lieux, la colonisation, le commerce et les nations amérindiennes arrivent par étapes.</p>
+    <div class="row"><button class="go" id="mGo" type="button">Commencer</button><button id="mHelp" type="button">Comment jouer</button></div>`);
+  $('mGo').onclick=()=>{closeModal();const h=S.armies.find(a=>a.side===ME()&&!a.g)||S.armies[0];if(h)centerOn(h.x,h.y,1.1)};$('mHelp').onclick=openHelp}
+// écran de départ : la puissance et la difficulté
+if(MONDE){
+  START_PEO.length=0;for(const k of BNW_K)START_PEO.push({k,n:BNW_P[k].n,c:BNW_P[k].css,t:(BNW_TXT[k]||{}).t||''});
+  startCamp=function(){return S&&S.bnw?sideName(ME()):''};
+  openStart=function(){let peo=S&&S.bnw&&BNW_J.includes(ME())?ME():'fra',df=(S&&S.diff)||'normal';const canGo=S&&S.bnw&&(S.started||S.day>0)&&!S.over;
+    const draw=()=>{const c=cal(S?S.day:0);
+      modal(`<h2 style="margin-bottom:2px">Brave New World</h2><p class="sub" style="margin-top:0">Les puissances européennes et le Nouveau Monde, 1607 à 1713</p>
+      ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
+      <div class="stH">Votre puissance</div>
+      <div id="stPeo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${BNW_J.map(k=>{const p=START_PEO.find(x=>x.k===k);return `<button type="button" data-peo="${k}" style="display:flex;gap:10px;align-items:center;text-align:left;padding:10px;min-height:64px;${peo===k?`border-color:${p.c};background:${p.c}33;box-shadow:inset 0 0 0 1px ${p.c}`:''}">
+        ${PEO_EMB(k,56)}<span><b style="font-size:16px">${esc(p.n)}</b><br><span class="sub">${esc(p.t)}</span></span></button>`}).join('')}</div>
+      <p class="sub" style="margin:8px 0 0">La Suède et le Danemark sont joués par l'ordinateur.</p>
+      <div class="stH">La date</div>
+      <div id="stDate"><button type="button" data-date="1607" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;border-color:var(--gold);background:rgba(214,184,120,.22)"><b>Printemps 1607 : Jamestown et la trêve de Flandre</b><br><span class="sub">${esc((BNW_TXT[peo]||{}).d||'')}</span></button></div>
+      <div class="stH">Difficulté</div>${difRow(df,'stDif')}
+      <div class="row" style="justify-content:space-between;margin-top:14px"><span class="row" style="margin:0">${$('mpTag')?'<button id="stMp" type="button">Jouer à plusieurs</button>':''}<button id="stHelp" type="button">Comment jouer</button></span><button class="go" id="stGo" type="button">Commencer</button></div>`);
+      $('mcard').classList.add('wide');$('modal').style.background='rgba(10,8,5,.86)';
+      document.querySelectorAll('#stPeo [data-peo]').forEach(b=>b.onclick=()=>{peo=b.dataset.peo;draw()});
+      document.querySelectorAll('#stDif [data-dif]').forEach(b=>b.onclick=()=>{df=b.dataset.dif;draw()});
+      if($('stCont'))$('stCont').onclick=()=>{closeModal();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
+      if($('stMp'))$('stMp').onclick=()=>{closeModal();$('mpTag').click()};
+      $('stHelp').onclick=openHelp;
+      $('stGo').onclick=()=>scenGo(()=>start1607(peo,df),null,peo,df)};
+    draw()};
+  // une partie de 1607 rechargée : le joueur de cet écran reprend sa puissance (hors partie à plusieurs, où le multijoueur la fixe)
+  // les peuples de la Méditerranée antique (FAC du bloc 005) ne sont pas sur la carte : le chargement (bloc 057) les remet dans S.fac, on les retire
+  {const _al=afterLoad;afterLoad=function(){try{if(S&&S.bnw&&!(typeof MP!=='undefined'&&MP&&MP.role)&&S.hum&&S.hum.length)MY=S.hum[0]}catch(e){}
+    if(S&&S.bnw&&S.fac){const ici=new Set(N.map(n=>n.o0));for(const f in S.fac)if(!ici.has(f))delete S.fac[f]}
+    const r=_al.apply(this,arguments);
+    if(S&&S.bnw&&S.fac){const ici=new Set(N.map(n=>n.o0));for(const f in S.fac)if(!ici.has(f))delete S.fac[f]}return r}}
+}
+window.__bnw={BNW_P,BNW_K,BNW_J,BNW_ARMEES,BNW_FLOTTES,start1607};
+// revenus : les villes de 1607 rapportent plus que les cités antiques (BNW_P[s].eco)
+{const _inc=income;income=function(side){const r=_inc.apply(this,arguments);try{if(bnwOn()&&BNW_P[side]&&r&&r.inc)return Object.assign({},r,{inc:Math.round(r.inc*BNW_P[side].eco)})}catch(e){}return r}}
+// noms des villages des puissances européennes (les villages amérindiens gardent la culture de leur nation)
+const BNW_SYL={
+  fra:[['Saint-','Le ','La ','','',''],['Beau','Mont','Ville','Font','Roche','Ver','Bois','Mar','Bel','Champ','Clair','Val','Chaumont','Bourg'],['mont','ville','fort','court','lieu','val','bourg','champ','ières','ac','ay','ey']],
+  ang:[['','','','Little ','Great '],['Ash','Brad','Brook','Ches','Ham','Hart','Kings','Long','Mill','New','Oak','Stan','Wood','West','North','Thorn'],['ford','ton','bury','ham','field','ley','wick','stead','worth','by','port','dale']],
+  hol:[['','','','Nieuw-','Oud-'],['Ber','Breu','Dor','Hout','Leer','Mid','Noord','Oost','Rijs','Slo','Wes','Zand','Vel','Gro'],['dam','dijk','hoven','wijk','drecht','huizen','burg','kerk','veen','horst','sloot','zande']],
+  esp:[['San ','Santa ','Villa','','',''],['Al','Ben','Cal','Cor','Gua','Mar','Mon','Ri','Sal','Tor','Val','Vil'],['ada','ejo','illa','ero','ar','ez','ales','eda','uela','ón']],
+  por:[['São ','Santa ','Vila ','','',''],['Al','Bel','Cas','Fon','Mon','Pen','Ri','San','Tor','Vi','Ar','Cam'],['eira','inho','al','ães','elo','ada','ela','ões','ar','oso']],
+  sue:[['','','Norra ','Södra '],['As','Berg','Dal','Eke','Hol','Lind','Norr','Sjö','Sten','Strand','Vik','Ål'],['by','borg','holm','sund','stad','köping','vik','dal','näs','berga']]};
+BNW_SYL.dan=BNW_SYL.sue;
+function bnwVName(pk,k,seed){const L=BNW_SYL[pk],r=j=>hash(seed*7+j,seed*3-j*11),pick=(A,j)=>A[Math.floor(r(j)*A.length)];
+  let w=pick(L[1],2)+pick(L[2],4);if(pk==='fra'||pk==='esp'||pk==='por')w=w.charAt(0)+w.slice(1).toLowerCase();
+  w=pick(L[0],1)+w;
+  return k==='ferme'?({fra:'Ferme de ',ang:'',hol:'Hoeve ',esp:'Hacienda ',por:'Fazenda ',sue:'',dan:''}[pk]||'')+w+(pk==='ang'?' Farm':pk==='sue'||pk==='dan'?'gård':''):w}
+if(MONDE){const _bv=buildVillages;buildVillages=function(){const r=_bv.apply(this,arguments);try{for(const v of VIL){const o=N[v.t]&&N[v.t].o0;if(BNW_SYL[o])v.n=bnwVName(o,v.k,v.seed)}}catch(e){console.warn(e)}return r}}

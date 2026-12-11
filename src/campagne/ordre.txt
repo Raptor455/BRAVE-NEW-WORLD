@@ -7,6 +7,7 @@
 006-lieux.part
 007-meca-lieux-fil-mecaniques-de-campagne.part
 007b-lieux-du-monde.part
+100-scenario-1607-lieux.part
 008-relief-fleuves.part
 008b-carte-du-monde.part
 009-projection-km.part
@@ -61,6 +62,7 @@
 056-etat-major-conseil-de-guerre-carriere-de.part
 057-mecaniques-de-campagne-fil-mecaniques-de.part
 058-mecaniques-ii-generaux-ravitaillement-me.part
+101-scenario-1607-depart.part
 059-interface-bronze-fil-refaire-l-interface.part
 060-multijoueur-fil-jouer-a-plusieurs-en-mul.part
 061-commandements-coop-chaque-joueur-choisit.part
@@ -98,4 +100,5 @@
 112-cultures-amerindiennes.part
 113-lieux-1607-branchement.part
 092-pike-shot-campagne.part
+102-scenario-1607-cour.part
 091-boucle.part

@@ -4,7 +4,9 @@ const tFind=(x,y)=>{if(TLAB){const X=Math.floor(x/TLAB.G),Y=Math.floor(y/TLAB.G)
 let TOWNS=null;const townAt=(x,y)=>TOWNS[tFind(x,y)];
 const ownerAt=(x,y)=>ownerN(townAt(x,y).i);
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-function cal(d){const m=Math.floor(d/30),mo=(m+2)%12,year=218-Math.floor((m+2)/12);return {dm:d%30+1,mo,year,season:mo>=2&&mo<=4?'Printemps':mo>=5&&mo<=7?'Été':mo>=8&&mo<=10?'Automne':'Hiver'}}
+// calendrier : avant J.-C. en Méditerranée (218 → 201), après J.-C. sur la carte du monde (printemps 1607 → 1713)
+const AN0=1607,anJC=y=>MONDE?String(y):y+" av. J.-C.";
+function cal(d){const m=Math.floor(d/30),mo=(m+2)%12,year=MONDE?AN0+Math.floor((m+2)/12):218-Math.floor((m+2)/12);return {dm:d%30+1,mo,year,season:mo>=2&&mo<=4?'Printemps':mo>=5&&mo<=7?'Été':mo>=8&&mo<=10?'Automne':'Hiver'}}
 const season=()=>cal(Math.floor(S.day)).season;
 function armySpeed(a){let s=99;for(const u of a.units)s=Math.min(s,uKm(u));return s}
 const power=units=>units.reduce((s,u)=>s+u.men/UT[u.t].men*uCost(u),0);
