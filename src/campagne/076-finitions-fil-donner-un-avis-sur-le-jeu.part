@@ -93,7 +93,7 @@
     if(f.inG){lost=sink(f,.1);f.inG=false}
     const ok=typeof goHome==='function'&&goHome(f);
     if(!ok){f.at=null;f.legs=f.legs||[]}
-    if(f.side==='car'){
+    if(f.side===ME()){
       const to=ok&&f.dest!=null?N[f.dest].n:null;
       log(`${f.name} quitte en hâte le port ${deN(n.n)}, tombé à l'ennemi${lost?` (${lost} navire${lost>1?'s':''} désarmé${lost>1?'s':''} perdu${lost>1?'s':''} à quai)`:''}${to?` : cap sur ${to}.`:' : aucun port ami où se réfugier.'}`);
       S.paused=true;

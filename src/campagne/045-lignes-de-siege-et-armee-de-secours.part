@@ -12,6 +12,6 @@ function reliefize(b){if(!b||b.relief!=null||b.sortie!=null||b.assault!=null)ret
   const A=S.armies.find(x=>x.id===b.att[0]);if(!A||insideOf(A))return false;const i=siegeOfDefs(b.def);if(i==null)return false;
   const sg=S.siege[N[i].id];if(sg.side===A.side)return false;b.relief=i;
   const G=shutIn(i).filter(x=>x.side===A.side&&!b.att.includes(x.id));for(const x of G){b.att.push(x.id);x.inG=false}
-  if(A.side==='car'||sg.side==='car')log(`${A.side==='car'?'Votre armée de secours':'Une armée de secours'} attaque les assiégeants de ${N[i].n}${G.length?' : la garnison sort des murs et se joint à elle':''} !`);
+  if(A.side===ME()||sg.side===ME())log(`${A.side===ME()?'Votre armée de secours':'Une armée de secours'} attaque les assiégeants de ${N[i].n}${G.length?' : la garnison sort des murs et se joint à elle':''} !`);
   return G.length>0}
 

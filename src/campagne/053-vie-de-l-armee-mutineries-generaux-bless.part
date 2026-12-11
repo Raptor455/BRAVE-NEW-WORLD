@@ -12,9 +12,9 @@ applyResult=function(b,res){const attA=sideArmies(b.att),defA=sideArmies(b.def),
   const p=odds(b),big=res.attWin?p<.45:p>.55;const gens=[...win.map(a=>[genOf(a),.05]),...lose.map(a=>[genOf(a),.14])].filter(x=>x[0]);
   _applyResult9(b,res);
   for(const [g,k] of gens){if(g.dead||woundOf(g)||Math.random()>=k)continue;g.wound=Math.floor(S.day)+15+Math.floor(Math.random()*25);
-    if(g.side==='car'||visAt(b.x,b.y)>=1)log(`${g.name} est blessé au combat : ${Math.ceil(g.wound-S.day)} jours de convalescence (son armée combat à −7 %, il guérit plus vite dans une ville amie).`)}
-  for(const a of win){if(a.dead)continue;if(a.side==='car')a.rew=Math.floor(S.day)+20;
-    if(b.assault!=null){a.units.forEach(u=>u.xp=(u.xp||0)+2);if(a.side==='car')log(`Couronne murale : les premiers à escalader les murs de ${N[b.assault].n} sont honorés (expérience +2).`)}
+    if(g.side===ME()||visAt(b.x,b.y)>=1)log(`${g.name} est blessé au combat : ${Math.ceil(g.wound-S.day)} jours de convalescence (son armée combat à −7 %, il guérit plus vite dans une ville amie).`)}
+  for(const a of win){if(a.dead)continue;if(isHuman(a.side))a.rew=Math.floor(S.day)+20;
+    if(b.assault!=null){a.units.forEach(u=>u.xp=(u.xp||0)+2);if(a.side===ME())log(`Couronne murale : les premiers à escalader les murs de ${N[b.assault].n} sont honorés (expérience +2).`)}
     if(a.side==='rom'&&big&&genOf(a)){const g=genOf(a);gainXp(g,3);if(visAt(b.x,b.y)>=1||Math.random()<.5)log(`Rome décerne les honneurs du triomphe à ${g.name}.`)}}};
 
 /* ---- journée : mutineries, blessures, feux trompeurs, déserteurs ---- */
@@ -22,18 +22,18 @@ const _daily9=daily;
 daily=function(d){_daily9(d);if(S.cur||S.over)return;
   for(const a of S.armies){if(a.dead||a.g||a.ship)continue;const m=a.mor==null?MOR0:a.mor;
     const unpaid=S.gold[a.side]!=null&&S.gold[a.side]<=0&&!FAC[a.side].a,starv=a.food!=null&&a.food<=0;
-    if(a.mut){if(m>40){a.mut=null;if(a.side==='car')log(`${a.name} : la mutinerie s'éteint d'elle-même.`)}else{a.legs=[];a.mor=Math.max(0,m-.3);for(const u of a.units)u.men*=.997}}
-    else if(m<20&&(unpaid||starv)&&Math.random()<.08){a.mut={t0:Math.floor(S.day)};a.legs=[];if(a.side==='car'){log(`Mutinerie dans ${armyLabel(a)} ! Sans solde ni pain, les soldats refusent d'avancer. Payez un donativum ou faites un exemple.`);S.paused=true}
-      else if(a.side==='rom'&&!(typeof MPRH==='function'&&MPRH('rom'))&&Math.random()<.5){a.units.forEach(u=>u.men*=.9);a.mut=null;a.mor=m+15}}
+    if(a.mut){if(m>40){a.mut=null;if(a.side===ME())log(`${a.name} : la mutinerie s'éteint d'elle-même.`)}else{a.legs=[];a.mor=Math.max(0,m-.3);for(const u of a.units)u.men*=.997}}
+    else if(m<20&&(unpaid||starv)&&Math.random()<.08){a.mut={t0:Math.floor(S.day)};a.legs=[];if(a.side===ME()){log(`Mutinerie dans ${armyLabel(a)} ! Sans solde ni pain, les soldats refusent d'avancer. Payez un donativum ou faites un exemple.`);S.paused=true}
+      else if(aiRun(a.side)&&Math.random()<.5){a.units.forEach(u=>u.men*=.9);a.mut=null;a.mor=m+15}}
     // feux trompeurs
-    if(a.feux){if(S.day>=a.feux.t)a.feux=null;else{S.intelR=S.intelR||{};S.intelR[a.id]={x:a.feux.x,y:a.feux.y,d}}}
+    if(a.feux){if(S.day>=a.feux.t)a.feux=null;else foesIntel(a,a.feux.x,a.feux.y,d)}
     if(a.dupe&&S.day>=a.dupe.t)a.dupe=null;
     if(a.rew&&S.day>a.rew)a.rew=null}
-  for(const g of S.gens||[]){if(!g.wound)continue;if(S.day>=g.wound){g.wound=0;if(g.side==='car'&&!g.dead)log(`${g.name} est remis de ses blessures.`);continue}
+  for(const g of S.gens||[]){if(!g.wound)continue;if(S.day>=g.wound){g.wound=0;if(g.side===ME()&&!g.dead)log(`${g.name} est remis de ses blessures.`);continue}
     const a=S.armies.find(x=>x.id===g.army);if(a&&(a.inG||(a.at!=null&&ownerN(a.at)===a.side)))g.wound-=1}
   // déserteurs ennemis : une armée démoralisée laisse filer des hommes qui renseignent l'adversaire
-  for(const e of S.armies){if(e.dead||e.g||e.side==='car'||(e.mor==null?MOR0:e.mor)>=45)continue;const mine=S.armies.find(a=>a.side==='car'&&!a.dead&&hostile(a,e)&&Math.hypot(a.x-e.x,a.y-e.y)<70);
-    if(mine&&Math.random()<.04){S.intel=S.intel||{};S.intel[e.id]={x:e.x,y:e.y,d:Math.floor(S.day)};const n=Math.round(20+Math.random()*60);e.units.forEach(u=>u.men*=1-n/Math.max(1,armyMen(e)));
+  const me=ME();for(const e of S.armies){if(e.dead||e.g||e.side===me||(e.mor==null?MOR0:e.mor)>=45)continue;const mine=S.armies.find(a=>a.side===me&&!a.dead&&hostile(a,e)&&Math.hypot(a.x-e.x,a.y-e.y)<70);
+    if(mine&&Math.random()<.04){intelOf(me)[e.id]={x:e.x,y:e.y,d:Math.floor(S.day)};const n=Math.round(20+Math.random()*60);e.units.forEach(u=>u.men*=1-n/Math.max(1,armyMen(e)));
       log(`Des déserteurs de ${esc(e.name)} passent dans votre camp (${n} hommes) : ils révèlent sa position et son état (moral ${Math.round(e.mor)}).`)}}
   if(S.lures)S.lures=S.lures.filter(l=>S.day-l.t0<1.5);
 };
