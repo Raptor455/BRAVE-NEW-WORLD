@@ -466,7 +466,7 @@ function dvBalFill(f){const el=$('dvBal');if(!el)return;const o=DVS.offer,e=dvEv
   try{if(typeof mirFix==='function')mirFix(el)}catch(x){}}
 function dvRender(){dvInit();const keys=Object.keys(S.fac);if(!keys.length){modal('<h2>Diplomatie</h2><p>Aucun peuple.</p><div class="row"><button class="go" id="mClose" type="button">Fermer</button></div>');$('mClose').onclick=closeModal;return}
   if(!DVS.f||!S.fac[DVS.f]){const G=dvGroups(),g=G.find(x=>x[0].startsWith('Neutres à'))||G[0];DVS.f=(g&&g[1][0])||keys[0]}
-  const f=DVS.f,rep=S.dv.rep,ita=typeof SOCII!=='undefined'&&!(typeof isMac==='function'&&isMac());
+  const f=DVS.f,rep=S.dv.rep,ita=typeof SOCII!=='undefined'&&!(typeof isMac==='function'&&isMac())&&!(S&&S.bnw);
   const allReq=S.dv.req.filter(r=>!r.st).length;
   const html=`<h2>Diplomatie</h2>
    <div class="dv-top"><div class="dv-rep" title="Chaque parole tenue la renforce ; chaque parole trahie, chaque traité rompu la ruine auprès de tous les peuples. Elle donne leur valeur à vos promesses."><span>Réputation de ${dvMe()}</span><span class="g"><i style="width:${rep}%"></i></span><b>${dvR(rep)}</b><span class="sub">${dvRepTxt(rep)}</span></div>
@@ -521,7 +521,7 @@ function dvIta(prev){DVS.tab='ita';prev();const M=$('mcard');if(!M)return;M.clas
 {const _odDV=openDip;openDip=function(a){if(typeof NO_DIP!=='undefined'&&NO_DIP)return;if(!S||!S.fac)return _odDV.apply(this,arguments);
   if(typeof a==='string'&&S.fac[a]){DVS.f=a;DVS.tab='peu';if(DVS.view==='neg'&&DVS.offer&&DVS._f!==a)DVS.view='fiche'}
   else if(a&&typeof a==='object'&&a.type&&typeof sel!=='undefined'&&sel&&sel.n!=null){const o=ownerN(sel.n);if(o&&S.fac[o]){DVS.f=o;DVS.tab='peu';DVS.view='fiche'}}
-  DVS._f=DVS.f;if(DVS.tab==='pw'&&a==null&&pwActive())return dvPwRender();if(DVS.tab==='ita'&&typeof SOCII!=='undefined'&&!(typeof isMac==='function'&&isMac()))return dvIta(()=>_odDV.call(this));DVS.tab='peu';return dvRender()}}
+  DVS._f=DVS.f;if(DVS.tab==='pw'&&a==null&&pwActive())return dvPwRender();if(DVS.tab==='ita'&&typeof SOCII!=='undefined'&&!(typeof isMac==='function'&&isMac())&&!S.bnw)return dvIta(()=>_odDV.call(this));DVS.tab='peu';return dvRender()}}
 // clic sur une région (fil des mécaniques) : la fiche du peuple, ou l'onglet des alliés italiens
 try{if(typeof dipOpenFac==='function'){const _dofDV=dipOpenFac;dipOpenFac=function(f,g){if(g&&!f){DVS.tab='ita';return _dofDV.apply(this,arguments)}if(f&&S&&S.fac[f]){try{closeModal()}catch(e){}DVS.view='fiche';return openDip(f)}return _dofDV.apply(this,arguments)}}}catch(e){}
 if(typeof TT!=='undefined'&&TT.bDip)TT.bDip=['Diplomatie','Fiches des peuples, négociations, promesses et demandes ; carte diplomatique.'];

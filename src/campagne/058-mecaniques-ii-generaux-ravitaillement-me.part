@@ -383,7 +383,7 @@ function applyScen(k){const sc=SCEN[k];if(!sc||k==218)return;if(!sidesList().inc
   for(const g of S.gens){const b=BORN[g.name];if(b)g.born=b;if(g.name==='Hannibal')g.xp=Math.max(g.xp,k==216?17:20)}
   for(const a of S.armies)if(a.food==null)a.food=armyFoodMax(a);
   S.t0=N.filter(n=>!n.col&&S.own[n.id]==='car').length;S.scen=+k;territoryDirty=true;
-  S.log=[];log(`${sc.n.replace(/^\d+ : /,'').replace(/^./,m=>m.toUpperCase())} : ${cal(S.day).season.toLowerCase()} ${cal(S.day).year} av. J.-C.`)}
+  S.log=[];log(`${sc.n.replace(/^\d+ : /,'').replace(/^./,m=>m.toUpperCase())} : ${cal(S.day).season.toLowerCase()} ${anJC(cal(S.day).year)}`)}
 function startScen(k,side,df){newGame();S.diff=DIFF[df]?df:'normal';try{tradeInit();genInit();applyScen(k)}catch(e){console.error(e)}
   if(side==='rom')mirrorGame();S.started=false;S.paused=true;save();afterLoad();closeModal();
   const sc=SCEN[k];modal(`<h2>${sc.n}</h2><p>${side==='rom'?'Vous commandez Rome. ':''}${sc.d}</p>${side==='rom'?`<p class="sub">${ROME_TXT}</p>`:''}<div class="row"><button class="go" id="mGo" type="button">Commencer</button><button id="mHelp" type="button">Comment jouer</button></div>`);
@@ -907,7 +907,7 @@ function peoWar(early){if(!S||!S.peace)return;const k=S.peo;S.peace=null;
 {const _agP=agMonthly;agMonthly=function(){if(!(S&&S.peace&&isMac()))return _agP.apply(this,arguments);agInit();for(const ag of S.ag.slice())if(ag.st==='poste'&&ag.m==='vue'&&ownerN(ag.t)!=='car'&&Math.random()<.08)agCaught(ag,N[ag.t])}}
 // la fenêtre Politique propose d'ouvrir la guerre plus tôt
 {const _opP=openPol;openPol=function(){const r=_opP.apply(this,arguments);try{if(S&&S.peace&&isMac()&&P218[S.peo]){const P=P218[S.peo],C=$('mcard'),rows=C.querySelectorAll('.row'),row=rows[rows.length-1];
-    const el=document.createElement('div');el.className='rec';el.innerHTML=`<span><b>${P.war}</b><br><span class="sub">${P.wt} Sinon, la guerre commence en ${cal(P.d).year} av. J.-C.</span></span><button class="go" id="pwGo" type="button">Déclarer</button>`;
+    const el=document.createElement('div');el.className='rec';el.innerHTML=`<span><b>${P.war}</b><br><span class="sub">${P.wt} Sinon, la guerre commence en ${anJC(cal(P.d).year)}</span></span><button class="go" id="pwGo" type="button">Déclarer</button>`;
     const h2=C.querySelectorAll('h3')[1]||row;if(h2)h2.parentNode.insertBefore(el,h2);else C.appendChild(el);$('pwGo').onclick=()=>{peoWar(true);closeModal()}}}catch(e){console.error(e)}return r}}
 
 /* ---------- 11. MACHINES DE SIÈGE ET DÉFENSE DES VILLES ---------- */
@@ -1160,7 +1160,7 @@ function startCamp(){if(!S)return '';return S.peo==='mac'?'Macédoine':S.peo==='
 function openStart(){let peo=S&&(S.peo||(S.mirror?'rom':'car'))||'car',date='218',df=(S&&S.diff)||'normal';const canGo=S&&(S.started||S.day>0)&&!S.over;
   const draw=()=>{const D=startDates(peo);if(!D.some(x=>x.k===date))date=D[0].k;const c=cal(S.day);
     modal(`<h2 style="margin-bottom:2px">Roma Delenda Est</h2><p class="sub" style="margin-top:0">La deuxième guerre punique, 218 à 201 av. J.-C.</p>
-    ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${startCamp()} · ${c.season.toLowerCase()} ${c.year} av. J.-C.</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
+    ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${startCamp()} · ${c.season.toLowerCase()} ${anJC(c.year)}</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
     <div class="stH">Votre pays</div>
     <div id="stPeo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">${START_PEO.map(p=>`<button type="button" data-peo="${p.k}" style="display:flex;gap:10px;align-items:center;text-align:left;padding:10px;min-height:64px;${peo===p.k?`border-color:${p.c};background:${p.c}33;box-shadow:inset 0 0 0 1px ${p.c}`:''}">
       ${PEO_EMB(p.k,56)}
