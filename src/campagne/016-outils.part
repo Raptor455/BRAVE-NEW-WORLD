@@ -10,7 +10,7 @@ function armySpeed(a){let s=99;for(const u of a.units)s=Math.min(s,uKm(u));retur
 const power=units=>units.reduce((s,u)=>s+u.men/UT[u.t].men*uCost(u),0);
 const strength=a=>power(a.units);
 const isMine=a=>a.side===ME()&&mpCan(a)/*MP*/;
-const landFast=(x,y)=>{const X=Math.round(x*relief.R),Y=Math.round(y*relief.R);return X>=0&&Y>=0&&X<relief.w&&Y<relief.h&&relief.mask[Y*relief.w+X]===1};
+const landFast=MONDE?(x,y)=>mdLand(x,y):(x,y)=>{const X=Math.round(x*relief.R),Y=Math.round(y*relief.R);return X>=0&&Y>=0&&X<relief.w&&Y<relief.h&&relief.mask[Y*relief.w+X]===1};
 const sideName=s=>FAC[s]?FAC[s].n:s;
 const armyLabel=a=>a.g?'la '+a.name.charAt(0).toLowerCase()+a.name.slice(1):"l'armée de "+a.name;
 const deN=t=>/^[AEIOUÉÈÂÎH]/i.test(t)?"d'"+t:'de '+t;

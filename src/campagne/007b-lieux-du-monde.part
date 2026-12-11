@@ -1,0 +1,53 @@
+/* ================= LIEUX DU MONDE (carte Europe + Amériques, essai) =================
+   Premier jeu de lieux pour ?carte=monde : Europe de l'Ouest et Nord-Est américain vers 1607-1640.
+   En attendant le registre des puissances, la France tient le rôle du joueur ('car') et l'Angleterre celui de l'adversaire ('rom').
+   Même format que PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
+// carte choisie : ?carte=monde dans l'adresse (voir le bloc CARTE DU MONDE)
+const MONDE=/[?&]carte=monde(&|$)/.test(location.search);
+const PL_MONDE=[
+ // France
+ ['paris','Paris',2.35,48.86,'car',3],['rouen','Rouen',1.10,49.44,'car',2,'p'],['lehavre','Le Havre',0.11,49.49,'car',1,'p'],['dieppe','Dieppe',1.08,49.92,'car',1,'p'],
+ ['calais','Calais',1.86,50.95,'car',1,'p'],['amiens','Amiens',2.30,49.89,'car',1],['reims','Reims',4.03,49.26,'car',1],['orleans','Orléans',1.91,47.90,'car',2],
+ ['tours','Tours',0.69,47.39,'car',1],['nantes','Nantes',-1.55,47.22,'car',2,'p'],['stmalo','Saint-Malo',-2.02,48.65,'car',1,'p'],['brest','Brest',-4.49,48.39,'car',1,'p'],
+ ['larochelle','La Rochelle',-1.15,46.16,'car',2,'p'],['bordeaux','Bordeaux',-0.58,44.84,'car',2,'p'],['lyon','Lyon',4.84,45.76,'car',2],['dijon','Dijon',5.04,47.32,'car',1],
+ ['bayonne','Bayonne',-1.47,43.49,'car',1,'p'],['toulouse','Toulouse',1.44,43.60,'car',2],
+ // Angleterre
+ ['londres','Londres',-0.10,51.51,'rom',3,'p'],['douvres','Douvres',1.31,51.13,'rom',1,'p'],['portsmouth','Portsmouth',-1.09,50.80,'rom',1,'p'],
+ ['plymouth','Plymouth',-4.14,50.37,'rom',1,'p'],['bristol','Bristol',-2.59,51.45,'rom',2,'p'],['oxford','Oxford',-1.26,51.75,'rom',1],['norwich','Norwich',1.30,52.63,'rom',1],
+ ['york','York',-1.08,53.96,'rom',2],['lincoln','Lincoln',-0.54,53.23,'rom',1],
+ // Provinces-Unies et Pays-Bas espagnols
+ ['amsterdam','Amsterdam',4.90,52.37,'hol',3,'p'],['rotterdam','Rotterdam',4.48,51.92,'hol',1,'p'],['anvers','Anvers',4.40,51.22,'esp',2,'p'],['bruxelles','Bruxelles',4.35,50.85,'esp',2],
+ // Espagne et Portugal
+ ['madrid','Madrid',-3.70,40.42,'esp',3],['burgos','Burgos',-3.70,42.34,'esp',1],['bilbao','Bilbao',-2.93,43.26,'esp',1,'p'],['valladolid','Valladolid',-4.72,41.65,'esp',2],
+ ['seville','Séville',-5.98,37.39,'esp',2,'p'],['cadix','Cadix',-6.29,36.53,'esp',1,'p'],['lisbonne','Lisbonne',-9.14,38.72,'esp',3,'p'],['porto','Porto',-8.61,41.15,'esp',1,'p'],
+ // Nouvelle-France et Acadie
+ ['quebec','Québec',-71.21,46.81,'car',2,'p'],['tadoussac','Tadoussac',-69.72,48.14,'car',0,'p'],['troisrivieres','Trois-Rivières',-72.54,46.35,'car',0,'p'],
+ ['montreal','Ville-Marie',-73.55,45.50,'car',1,'p'],['portroyal','Port-Royal',-65.56,44.74,'car',1,'p'],
+ // colonies anglaises
+ ['jamestown','Jamestown',-76.78,37.21,'rom',1,'p'],['nplymouth','Plymouth (Nouvelle-Angleterre)',-70.67,41.96,'rom',0,'p'],['boston','Boston',-71.06,42.36,'rom',1,'p'],
+ // Nouvelle-Néerlande
+ ['nouvamsterdam','Nouvelle-Amsterdam',-74.01,40.70,'hol',1,'p'],['fortorange','Fort Orange',-73.75,42.65,'hol',0,'p'],
+ // nations amérindiennes
+ ['wendake','Ossossané',-79.96,44.64,'hur',1],['onontague','Onontagué',-76.08,42.95,'iro',1],['ganondagan','Ganondagan',-77.42,42.96,'iro',1],
+ ['werowocomoco','Werowocomoco',-76.66,37.42,'pow',1],['pokanoket','Pokanoket',-71.27,41.73,'wam',0],['norridgewock','Norridgewock',-69.79,44.71,'abe',0],
+ ['stadacone','Kebec (Innus)',-70.05,48.30,'inn',0]
+];
+if(MONDE){PL.length=0;PL.push(...PL_MONDE);for(const A of [VIA,ROUTE,VALLEYS,COLS,SEA,STRAIT])A.length=0;
+  SEA.push(['brest','quebec'],['larochelle','portroyal'],['plymouth','jamestown'],['londres','boston'],['amsterdam','nouvamsterdam'],['lisbonne','cadix']);
+  STRAIT.push(['calais','douvres']);
+  Object.assign(FAC,{hol:{n:'Provinces-Unies',c:[214,128,40],a:[10,10],cul:'gau'},esp:{n:'Espagne',c:[200,170,60],a:[-10,0],cul:'ibe'},
+    hur:{n:'Hurons-Wendats',c:[120,150,90],a:[40,-10],cul:'gau'},iro:{n:'Cinq-Nations iroquoises',c:[150,110,80],a:[-30,10],cul:'gau'},
+    pow:{n:'Powhatans',c:[140,120,90],a:[0,0],cul:'gau'},wam:{n:'Wampanoags',c:[130,130,90],a:[0,10],cul:'gau'},abe:{n:'Abénaquis',c:[110,140,100],a:[30,-10],cul:'gau'},
+    inn:{n:'Innus',c:[120,140,120],a:[30,0],cul:'gau'}});
+  FAC.car.n='France';FAC.rom.n='Angleterre'}
+// départ de la partie d'essai sur la carte du monde : une armée française à Québec et une à Paris, des Anglais à Jamestown et à Londres
+function newGameMonde(army,U){S.monde=1;
+  army('car','quebec',[...U('lib',2),...U('sling',1)],'Champlain');army('car','paris',[...U('lib',3),...U('hcav',1)],'Condé');
+  army('car','paris',[...U('lib',2)],'Garnison de Paris').g=true;
+  army('rom','jamestown',[...U('legion',1),...U('velites',1)],'J. Smith');army('rom','londres',[...U('legion',3),...U('rcav',1)],'Essex');
+  army('rom','londres',[...U('legion',2)],'Garnison de Londres').g=true;S.gi.car=2;S.gi.rom=2;
+  log("Printemps 1608 : Champlain fonde Québec. La carte de l'Europe et des Amériques est en essai.")}
+// fonctions de départ écrites pour 218 av. J.-C. (lieux de la Méditerranée) : sur la carte du monde, une erreur ne bloque pas la partie
+const mondeGarde=(f,k)=>function(){if(!MONDE)return f.apply(this,arguments);try{return f.apply(this,arguments)}catch(e){console.warn('carte du monde : '+k+' ignoré ('+e.message+')')}};
+if(MONDE){mecaStart=mondeGarde(mecaStart,'mecaStart');depStart=mondeGarde(depStart,'depStart');eqStart218=mondeGarde(eqStart218,'eqStart218');
+  eqMilAll=mondeGarde(eqMilAll,'eqMilAll');iacSweep=mondeGarde(iacSweep,'iacSweep');initFleets=mondeGarde(initFleets,'initFleets')}

@@ -1,16 +1,16 @@
 /* ================= EAU : côtes précises, fleuves et ponts ================= */
 // Terre ou mer au sens de la côte dessinée (lissée) : grille de 500 m, et tracé exact sur les cases du bord.
 let LFR=null,LFW=0,LFH=0;const LF_R=2;
-function buildLandFine(){LFW=Math.ceil(MW*LF_R);LFH=Math.ceil(MH*LF_R);LFR=new Uint8Array(LFW*LFH);const SH=1024;
+function buildLandFine(){if(MONDE)return;LFW=Math.ceil(MW*LF_R);LFH=Math.ceil(MH*LF_R);LFR=new Uint8Array(LFW*LFH);const SH=1024;
   const c=document.createElement('canvas');c.width=LFW;c.height=SH;const g=c.getContext('2d',{willReadFrequently:true});
   for(let y0=0;y0<LFH;y0+=SH){const h=Math.min(SH,LFH-y0);g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,LFW,SH);g.setTransform(LF_R,0,0,LF_R,0,-y0);g.fillStyle='#fff';g.fill(landSmooth);
     const d=g.getImageData(0,0,LFW,h).data,o0=y0*LFW;for(let k=0,n=LFW*h;k<n;k++)LFR[o0+k]=d[k*4+3]>127?1:0}
   for(let y=1;y<LFH-1;y++)for(let x=1;x<LFW-1;x++){const o=y*LFW+x,v=LFR[o]&1;if((LFR[o-1]&1)!==v||(LFR[o+1]&1)!==v||(LFR[o-LFW]&1)!==v||(LFR[o+LFW]&1)!==v)LFR[o]|=2}}
 // grille seule (rapide, pour les grilles de calcul)
-function landR(x,y){const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);return X>=0&&Y>=0&&X<LFW&&Y<LFH&&(LFR[Y*LFW+X]&1)===1}
+function landR(x,y){if(MONDE)return mdLand(x,y);const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);return X>=0&&Y>=0&&X<LFW&&Y<LFH&&(LFR[Y*LFW+X]&1)===1}
 // prudent : les cases du bord comptent comme terre
-function landC(x,y){const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);return !(X>=0&&Y>=0&&X<LFW&&Y<LFH)||LFR[Y*LFW+X]!==0}
-function landFine(x,y){const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);if(X<0||Y<0||X>=LFW||Y>=LFH)return false;const v=LFR[Y*LFW+X];if(v<2)return v===1;return landCtx.isPointInPath(landSmooth,x,y)}
+function landC(x,y){if(MONDE)return mdLand(x,y);const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);return !(X>=0&&Y>=0&&X<LFW&&Y<LFH)||LFR[Y*LFW+X]!==0}
+function landFine(x,y){if(MONDE)return mdLand(x,y);const X=Math.floor(x*LF_R),Y=Math.floor(y*LF_R);if(X<0||Y<0||X>=LFW||Y>=LFH)return false;const v=LFR[Y*LFW+X];if(v<2)return v===1;return landCtx.isPointInPath(landSmooth,x,y)}
 // point de terre le plus proche (à moins de maxR km), poussé un peu vers l'intérieur
 function nearestLand(x,y,maxR,inset){for(let r=.1;r<=maxR+1e-6;r+=.1){const n=Math.max(10,Math.round(r*30));for(let k=0;k<n;k++){const an=k/n*6.2832,c=Math.cos(an),s=Math.sin(an),px=x+c*r,py=y+s*r;
   if(landFine(px,py)){const ix=px+c*(inset||0),iy=py+s*(inset||0);return landFine(ix,iy)?[ix,iy]:[px,py]}}}return null}
@@ -30,9 +30,12 @@ function dryLine(P){const out=[P[0]],last=P.length-1;let moved=false;
   return moved?rdp(out,.03):out}
 // ---- fleuves tels qu'ils sont dessinés (courbes) ----
 const RIVN=['l\'Èbre','le Rhône','la Garonne','le Pô','la Trébie','le Tessin','le Tibre','l\'Arno','le Volturne','l\'Aufide','le Métaure','le Bagradas','le Bétis','le Tage','le Douro','la Save','le Danube','l\'Axios','le Strymon','l\'Hèbre','la Charente'];
-const RIVD=RIV.map(r=>{const P=[[r[0][0],r[0][1]]];let cx=r[0][0],cy=r[0][1];
-  for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2,qx=r[k][0],qy=r[k][1];for(let s=1;s<=10;s++){const t=s/10,u=1-t;P.push([u*u*cx+2*u*t*qx+t*t*mx,u*u*cy+2*u*t*qy+t*t*my])}cx=mx;cy=my}
-  P.push([r[r.length-1][0],r[r.length-1][1]]);let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return {P,b:[a,b,c,d]}});
+if(MONDE)RIVN.length=0;
+const RIVD=RIV.map(r=>rivDraw(r));
+// tracé courbe d'un fleuve (sommets lissés) et sa boîte
+function rivDraw(r){const P=[[r[0][0],r[0][1]]];let cx=r[0][0],cy=r[0][1];const ST=MONDE?2:10;
+  for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2,qx=r[k][0],qy=r[k][1];for(let s=1;s<=ST;s++){const t=s/ST,u=1-t;P.push([u*u*cx+2*u*t*qx+t*t*mx,u*u*cy+2*u*t*qy+t*t*my])}cx=mx;cy=my}
+  P.push([r[r.length-1][0],r[r.length-1][1]]);let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return {P,b:[a,b,c,d]}}
 function segX(ax,ay,bx,by,cx,cy,dx,dy){const rx=bx-ax,ry=by-ay,sx=dx-cx,sy=dy-cy,den=rx*sy-ry*sx;if(Math.abs(den)<1e-12)return null;
   const t=((cx-ax)*sy-(cy-ay)*sx)/den,u=((cx-ax)*ry-(cy-ay)*rx)/den;return t>=0&&t<=1&&u>=0&&u<=1?t:null}
 // le segment traverse-t-il un fleuve ? renvoie l'indice du fleuve et t
@@ -43,7 +46,7 @@ function crossRiv(ax,ay,bx,by){const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Ma
 const lineCrossesRiv=P=>{for(let q=1;q<P.length;q++)if(crossRiv(P[q-1][0],P[q-1][1],P[q][0],P[q][1]))return true;return false};
 // fleuves sur la grille de 1,5 km : la marche hors route ne les traverse pas
 let RIVG=null;
-function rivGrid(){if(RIVG)return RIVG;const L=DEM.lv[0],r=L.r,w=L.w;RIVG=new Uint8Array(w*L.h);
+function rivGrid(){if(RIVG)return RIVG;if(MONDE)return RIVG=null;const L=DEM.lv[0],r=L.r,w=L.w;RIVG=new Uint8Array(w*L.h);
   for(const R of RIVD){let pi=-1,pj=-1;const P=R.P;for(let q=1;q<P.length;q++){const [ax,ay]=P[q-1],[bx,by]=P[q],m=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.25));
     for(let s=0;s<=m;s++){const x=ax+(bx-ax)*s/m,y=ay+(by-ay)*s/m,i=Math.floor(x/r),j=Math.floor(y/r);if(i<0||j<0||i>=w||j>=L.h)continue;RIVG[j*w+i]=1;
       if(pi>=0&&pi!==i&&pj!==j){RIVG[pj*w+i]=1;RIVG[j*w+pi]=1}pi=i;pj=j}}}

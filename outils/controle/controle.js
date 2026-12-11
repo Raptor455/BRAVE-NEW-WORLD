@@ -19,9 +19,10 @@
 //      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle ;
 //   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur ;
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
-//      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés.
+//      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
+//  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -319,7 +320,29 @@ async function main() {
     for (const p of [A, B, C]) if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }).catch(() => {}); await p.close(); }
   }
 
-  // 8. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
+  // 8. carte du monde (?carte=monde) : chargement, projection, saisons du sud, puis une armée marche au Nord-Est américain et une en Europe de l'Ouest
+  if (veut('monde') && fs.existsSync(path.join(DEPOT, 'carte', 'monde', 'monde.json'))) {
+    let p;
+    try {
+      p = await page('?carte=monde'); await commencer(p);
+      const r = await p.evaluate(() => window.__ev(`(async()=>{const C=S.armies.find(a=>a.name==='Champlain'),K=S.armies.find(a=>a.name==='Condé'),tr=N[NI.troisrivieres],ro=N[NI.rouen];
+        for(const [a,n] of [[C,tr],[K,ro]])await mdEnsure(Math.min(a.x,n.x)-200,Math.min(a.y,n.y)-200,Math.max(a.x,n.x)+200,Math.max(a.y,n.y)+200);
+        const q=prj(-71.2,46.8),ll=unprj(q[0],q[1]),ba=prj(-58.4,-34.6);
+        const geo={rt:Math.abs(ll[0]+71.2)+Math.abs(ll[1]-46.8)<1e-6,sud:seasonAt(ba[0],ba[1],'Hiver')==='Été',terre:[isLand(tr.x,tr.y),isLand(ro.x,ro.y)],mer:!isLand(...prj(-40,40))};
+        const ok=[order(C,tr.x,tr.y,tr.i),order(K,ro.x,ro.y,ro.i)],d0=[Math.hypot(C.x-tr.x,C.y-tr.y),Math.hypot(K.x-ro.x,K.y-ro.y)],err=[];
+        for(let i=0;i<30*4;i++){try{S.paused=false;tick(.25)}catch(e){err.push(String(e&&e.message||e).slice(0,200))}
+          const m=document.getElementById('modal');if(m&&getComputedStyle(m).display!=='none'){try{closeM()}catch(e){m.style.display='none'}}
+          if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}
+        const d1=[Math.hypot(C.x-tr.x,C.y-tr.y),Math.hypot(K.x-ro.x,K.y-ro.y)];
+        return JSON.stringify({geo,ok,d0:d0.map(Math.round),d1:d1.map(Math.round),err:[...new Set(err)].slice(0,3)})})()`)).then(JSON.parse);
+      const bon = r.geo.rt && r.geo.sud && r.geo.terre.every(Boolean) && r.geo.mer && r.ok.every(Boolean) && !r.err.length && !p.errs.length && r.d1.every((d, k) => d < Math.max(5, r.d0[k] * .3));
+      note('Carte du monde : chargement, Québec → Trois-Rivières et Paris → Rouen en 30 jours', bon, JSON.stringify({ ...r, page: p.errs.slice(0, 3) }));
+      await p.screenshot({ path: path.join(RAPPORT, 'carte-monde.png') });
+    } catch (e) { note('Carte du monde', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-carte-monde.png') }).catch(() => {}); }
+    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
+  } else if (veut('monde')) note('Carte du monde : données absentes (carte/monde/), contrôle sauté', true);
+
+  // 9. bataille navale à bordées : les deux camps à l'IA, jusqu'à la victoire (au plus 40 minutes de jeu)
   if (veut('naval')) {
     let p;
     try {
