@@ -1,7 +1,7 @@
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();
-  if(!readReturn()){S=load();if(!S||!S.own||!S.own.roma)newGame()}
+  if(!readReturn()){S=load();if(!S||!S.own||!(MONDE?S.monde:S.own.roma))newGame()}
   fixOldSave();
   afterLoad();save();
   if(!S.started&&!S.cur&&S.day===0)openHelpIntro();

@@ -6,20 +6,33 @@
 const SNOW={Printemps:2000,'Été':3000,Automne:2300,Hiver:1500};
 const HLIM={Printemps:1800,'Été':2400,Automne:1900,Hiver:1150};
 const snowLine=se=>SNOW[se||season()];
+// carte du monde : saisons inversées au sud de l'équateur ; limite des neiges selon la latitude
+// (été : 5 000 m sous les tropiques, 3 000 m vers 46°, 1 500 m vers 60° ; hors été on l'abaisse comme dans les Alpes, sauf sous les tropiques)
+const SEAS_INV={Printemps:'Automne','Été':'Hiver',Automne:'Printemps',Hiver:'Été'};
+const seasonAt=(x,y,se)=>{se=se||season();return MONDE&&latOf(x,y)<0?SEAS_INV[se]:se};
+function snowAt(x,y,se){if(!MONDE)return SNOW[se||season()];const la=Math.abs(latOf(x,y));se=seasonAt(x,y,se);
+  const su=la<20?5000:la<35?5000-(la-20)*67:la<46?4000-(la-35)*91:la<60?3000-(la-46)*107:Math.max(300,1500-(la-60)*90);
+  return Math.max(0,su-Math.max(0,Math.min(1,(la-15)/30))*(SNOW['Été']-SNOW[se]))}
+// au-delà de cette altitude, pas de marche hors route ; jamais moins de 600 m (on marche en raquettes l'hiver au Canada)
+const hlimAt=(x,y,se)=>{if(!MONDE)return HLIM[se||season()];se=seasonAt(x,y,se);return Math.max(600,snowAt(x,y,se)-(SNOW[se]-HLIM[se]))};
 // altitude réelle des cols (le modèle de terrain lisse les passages)
 const COL_ALT={montgenevre:1850,petitbernard:2188,perthus:290,roncevaux:1057,mcenis:2083,gdbernard:2469,tende:1871,somport:1632};
 function edgeClosed(e,se){return edgeSnow(e,se)||edgeBroken(e)}
 function edgeSnow(e,se){if(e.type==='mer'||e.type==='detroit')return false;se=se||season();
-  if(e.type==='col'){const c=N[e.a].col?N[e.a]:N[e.b];return (COL_ALT[c.id]||e.top||0)>SNOW[se]}
-  return (e.top||0)>SNOW[se]+(ROAD[e.type]?ROAD[e.type].snow:0)}
-const isPassable=(x,y,se)=>demH(x,y)<HLIM[se||season()]&&demRug(x,y)<1250&&landFine(x,y);
+  const SN=MONDE?snowAt((N[e.a].x+N[e.b].x)/2,(N[e.a].y+N[e.b].y)/2,se):SNOW[se];
+  if(e.type==='col'){const c=N[e.a].col?N[e.a]:N[e.b];return (COL_ALT[c.id]||e.top||0)>SN}
+  return (e.top||0)>SN+(ROAD[e.type]?ROAD[e.type].snow:0)}
+const isPassable=(x,y,se)=>demH(x,y)<hlimAt(x,y,se)&&demRug(x,y)<1250&&landFine(x,y);
 let LANDG=null;
-function landG(){if(LANDG)return LANDG;const L=DEM.lv[0],w=L.w,h=L.h,m=new Uint8Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)m[j*w+i]=landR((i+.5)*L.r,(j+.5)*L.r)?1:0;return LANDG=m}
+function landG(){if(MONDE)return null;if(LANDG)return LANDG;const L=DEM.lv[0],w=L.w,h=L.h,m=new Uint8Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)m[j*w+i]=landR((i+.5)*L.r,(j+.5)*L.r)?1:0;return LANDG=m}
 // A* sur la grille du relief (1,5 km) : o.margin (km), o.ks (pente), o.kh (altitude), o.sea (surcoût de l'eau), o.noise (méandres), o.block(h,rug)
 function gridPath(ax,ay,bx,by,o){
-  const L=DEM.lv[0],r=L.r,w=L.w,A=L.a,RG=DEM.rug,land=landG(),m=o.margin,RV=o.riv?rivGrid():null;
+  const L=DEM.lv[0],r=L.r,m=o.margin;let w=L.w,A=L.a,RG=DEM.rug,land=landG(),RV=o.riv?rivGrid():null;
   const i0=Math.max(1,Math.floor((Math.min(ax,bx)-m)/r)),i1=Math.min(w-2,Math.ceil((Math.max(ax,bx)+m)/r)),j0=Math.max(1,Math.floor((Math.min(ay,by)-m)/r)),j1=Math.min(L.h-2,Math.ceil((Math.max(ay,by)+m)/r));
   const W=i1-i0+1,H=j1-j0+1,n=W*H;if(n>(o.maxCells||250000)||W<1||H<1)return null;
+  // carte du monde : la fenêtre est copiée depuis les tuiles (ou la couche d'ensemble), indices locaux
+  let gi0=i0,gj0=j0;if(MONDE){gi0=0;gj0=0;w=W;A=new Float32Array(n);RG=new Float32Array(n);land=new Uint8Array(n);RV=o.riv?new Uint8Array(n):null;
+    for(let jj=0;jj<H;jj++)for(let ii=0;ii<W;ii++){const k=jj*W+ii,I=ii+i0,J=jj+j0;A[k]=mdH15(I,J);RG[k]=mdRug15(I,J);land[k]=mdLand((I+.5)*r,(J+.5)*r)?1:0;if(RV&&mdT15(I,J)&128)RV[k]=1}}
   const ci=x=>Math.min(i1,Math.max(i0,Math.floor(x/r)))-i0,cj=y=>Math.min(j1,Math.max(j0,Math.floor(y/r)))-j0;
   const s=cj(ay)*W+ci(ax),t=cj(by)*W+ci(bx),ti=t%W,tj=(t/W)|0;
   const g=new Float32Array(n).fill(Infinity),from=new Int32Array(n).fill(-1),done=new Uint8Array(n);
@@ -27,8 +40,8 @@ function gridPath(ax,ay,bx,by,o){
   const pop=()=>{const k=hp[0],lk=hp.pop(),lv=hv.pop();if(hp.length){hp[0]=lk;hv[0]=lv;let c=0;for(;;){const l=2*c+1,rr=l+1;let b=c;if(l<hp.length&&hv[l]<hv[b])b=l;if(rr<hp.length&&hv[rr]<hv[b])b=rr;if(b===c)break;[hp[b],hp[c]]=[hp[c],hp[b]];[hv[b],hv[c]]=[hv[c],hv[b]];c=b}}return k};
   const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
   g[s]=0;push(s,0);
-  while(hp.length){const k=pop();if(done[k])continue;done[k]=1;if(k===t)break;const ki=k%W,kj=(k/W)|0,G=(kj+j0)*w+ki+i0,h0=A[G];
-    for(const [di,dj,dl] of NB){const ni=ki+di,nj=kj+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const nk=nj*W+ni;if(done[nk])continue;const NG=(nj+j0)*w+ni+i0,h1=A[NG];
+  while(hp.length){const k=pop();if(done[k])continue;done[k]=1;if(k===t)break;const ki=k%W,kj=(k/W)|0,G=(kj+gj0)*w+ki+gi0,h0=A[G];
+    for(const [di,dj,dl] of NB){const ni=ki+di,nj=kj+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const nk=nj*W+ni;if(done[nk])continue;const NG=(nj+gj0)*w+ni+gi0,h1=A[NG];
       if(o.block&&nk!==t&&k!==s&&o.block(h1,RG[NG],land[NG]))continue;if(RV&&RV[NG]&&nk!==t&&k!==s)continue;
       const d=dl*r,sl=Math.abs(h1-h0)/(d*1000);let c=d*(1+o.ks*(sl*10)**2+o.kh*h1/1000+(o.noise?o.noise*hash(ni+i0,nj+j0):0));
       if(!land[NG])c*=o.sea;if(h1>2500)c*=8;if(o.hp&&h1>1300)c*=1+o.hp*((h1-1300)/250)**2;

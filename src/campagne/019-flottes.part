@@ -18,7 +18,7 @@ function fSpeed(f){let sp=999;for(const k in SHIP)if(f.ships[k]>0)sp=Math.min(sp
   return sp*(f.mode==='cote'?.75:1)*(season()==='Hiver'?.8:1)}
 
 // ---- grille marine (3 km) pour tracer les routes des navires ; les tracés sont vérifiés sur la côte dessinée ----
-const SG={c:3,w:0,h:0,sea:null,coast:null};
+const SG={c:MONDE?6:3,w:0,h:0,sea:null,coast:null};
 function buildSeaGrid(){
   const c=SG.c,w=Math.ceil(MW/c),h=Math.ceil(MH/c),sea=new Uint8Array(w*h),coast=new Uint8Array(w*h),R=Math.round(12/c);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)sea[j*w+i]=landR((i+.5)*c,(j+.5)*c)?0:1;
@@ -29,7 +29,7 @@ function buildSeaGrid(){
   // passages permis entre cases voisines : la ligne entre les centres reste en mer
   const mv=new Uint8Array(w*h),DD=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!sea[k])continue;const x=(i+.5)*c,y=(j+.5)*c;let m=0;
-    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;for(let s=1;s<12;s++){if(landC(x+DD[d][0]*c*s/12,y+DD[d][1]*c*s/12)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
+    for(let d=0;d<8;d++){const ii=i+DD[d][0],jj=j+DD[d][1];if(ii<0||jj<0||ii>=w||jj>=h||!sea[jj*w+ii])continue;let ok=true;const NS=MONDE?4:12;for(let s=1;s<NS;s++){if(landC(x+DD[d][0]*c*s/NS,y+DD[d][1]*c*s/NS)){ok=false;break}}if(ok)m|=1<<d}mv[k]=m}
   Object.assign(SG,{w,h,sea,coast,mv});
   // mouillage de chaque port : de l'eau tout près de la ville, reliée en ligne droite à la grille
   for(const n of N)if(n.port){n.anch=null;const W=nearestWater(n.x,n.y,8,.5);if(W&&seaCell(W[0],W[1])>=0)n.anch=W;
@@ -190,7 +190,7 @@ function aiFleets(){
     if(f.task&&Math.random()<.85)continue;
     // soutenir un siège côtier, sinon bloquer ou piller un port punique, sinon patrouiller
     const tgt=[];for(const n of N){if(!n.port||!n.anch||!cityHostile(n.i,'rom'))continue;const d=Math.hypot(n.x-f.x,n.y-f.y);if(d>700)continue;
-      if(n.lat<37.4&&n.lon>-6&&S.day<120)continue;const sg=S.siege[n.id];tgt.push({n,v:(sg&&sg.side==='rom'?5:1)*(n.size+1)/(1+d/150)})}
+      if(!MONDE&&n.lat<37.4&&n.lon>-6&&S.day<120)continue;const sg=S.siege[n.id];tgt.push({n,v:(sg&&sg.side==='rom'?5:1)*(n.size+1)/(1+d/150)})}
     tgt.sort((a,b)=>b.v-a.v);
     if(f.ships.trans>=10)continue; // flotte de transport : reste au port pour les expéditions
     const r=Math.random();
@@ -209,7 +209,7 @@ function aiExpedition(a,bv0=0){
   if(a.units.length<6||S.day<15)return false;
   const D=dijkstra(a,startsOf(a));let best=null,bv=bv0*1.25;
   for(const f of S.fleets){if(f.side!=='rom'||f.at==null||f.legs.length||f.cargo.length||fCap(f)<armyPlaces(a))continue;const days=D.dist[f.at];if(days>=1e9||days>12)continue;
-    for(const n of N){if(!n.port||!n.anch||n.col||!cityHostile(n.i,'rom'))continue;if(n.lat<37.4&&n.lon>-6&&S.day<330)continue;
+    for(const n of N){if(!n.port||!n.anch||n.col||!cityHostile(n.i,'rom'))continue;if(!MONDE&&n.lat<37.4&&n.lon>-6&&S.day<330)continue;
       const def=aiDef(n).reduce((s,x)=>s+strength(x),0);if(def>strength(a)*.8)continue;
       const sea=Math.hypot(n.x-N[f.at].x,n.y-N[f.at].y)/70,v=(n.inc+12+(n.id==='carthago'?30:0))/(8+days+sea);if(v>bv){bv=v;best={f,n}}}}
   if(!best)return false;

@@ -1,6 +1,6 @@
 /* ================= ÉTAT ================= */
 let S=null;
-const SAVE='bellum.campagne.v2';
+const SAVE=MONDE?'bnw.monde.v1':'bellum.campagne.v2';
 const GEN={car:['Hannibal','Hasdrubal','Magon','Giscon','Hannon','Bomilcar','Himilcon','Maharbal','Carthalon','Hamilcar','Adherbal','Bostar','Mutines','Hasdrubal le Chauve'],
   rom:['P. Cornelius Scipio','Ti. Sempronius Longus','C. Flaminius','Cn. Cornelius Scipio','Q. Fabius Maximus','M. Claudius Marcellus','L. Aemilius Paullus','C. Terentius Varro','M. Minucius Rufus','Ti. Sempronius Gracchus','Q. Fulvius Flaccus','M. Livius Salinator','C. Claudius Nero','T. Manlius Torquatus']};
 function newGame(){
@@ -9,6 +9,7 @@ function newGame(){
   for(const f in FAC)if(FAC[f].a)S.fac[f]={car:FAC[f].a[0],rom:FAC[f].a[1],st:'neutre',cd:0};
   const U=(t,n)=>Array.from({length:n},()=>({t,men:UT[t].men}));
   const army=(side,at,units,name)=>{const n=N[NI[at]];const a={id:S.uid++,side,name:name||nextGen(side),x:n.x,y:n.y,at:n.i,legs:[],units,scout:0,cool:0};S.armies.push(a);return a};
+  if(MONDE){newGameMonde(army,U);initFleets();return}
   army('car','cnova',[...U('lib',3),...U('iber',4),...U('sling',2),...U('hcav',2),...U('ncav',2),...U('eleph',1)],'Hannibal');
   army('car','castulo',[...U('iber',2),...U('sling',1),...U('hcav',1),...U('eleph',1)],'Hasdrubal');
   army('car','carthago',[...U('lib',2),...U('ncav',1),...U('sling',1)],'Giscon');S.gi.car=4;

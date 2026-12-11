@@ -1,0 +1,92 @@
+/* ================= CARTE DU MONDE : projection, couche d'ensemble et tuiles de détail ================= */
+// Avec ?carte=monde dans l'adresse : l'Europe et les Amériques (données dans carte/monde/, format dans outils/carte/FORMAT.md).
+// Sinon la carte de la Méditerranée d'origine, inchangée.
+// Projection azimutale équivalente de Lambert centrée sur l'Atlantique (40° O, 20° N) : distances justes à ± 13 % de Londres à Mexico.
+// Couche d'ensemble (6 km) toujours en mémoire ; tuiles de 192 km (relief 1,5 km, terre et mer 500 m) chargées autour de la vue et des armées.
+const LAEA={R:6371,l0:-40,p0:20,X0:-6700,Y0:6600,W:11300,H:14700};
+{const r=Math.PI/180;LAEA.sp0=Math.sin(LAEA.p0*r);LAEA.cp0=Math.cos(LAEA.p0*r)}
+function laeaF(lon,lat){const r=Math.PI/180,l=(lon-LAEA.l0)*r,p=lat*r,sp=Math.sin(p),cp=Math.cos(p),cl=Math.cos(l);
+  const k=Math.sqrt(2/(1+LAEA.sp0*sp+LAEA.cp0*cp*cl)),X=LAEA.R*k*cp*Math.sin(l),Y=LAEA.R*k*(LAEA.cp0*sp-LAEA.sp0*cp*cl);
+  return [X-LAEA.X0,LAEA.Y0-Y]}
+function laeaI(x,y){const X=x+LAEA.X0,Y=LAEA.Y0-y,rho=Math.hypot(X,Y),d=180/Math.PI;if(rho<1e-9)return [LAEA.l0,LAEA.p0];
+  const c=2*Math.asin(Math.min(1,rho/(2*LAEA.R))),sc=Math.sin(c),cc=Math.cos(c);
+  return [LAEA.l0+Math.atan2(X*sc,rho*LAEA.cp0*cc-Y*LAEA.sp0*sc)*d,Math.asin(Math.max(-1,Math.min(1,cc*LAEA.sp0+Y*sc*LAEA.cp0/rho)))*d]}
+
+// ---- données du monde ----
+// MD.cls : classe de chaque tuile (0 mer, 1 terre pleine, 2 côte) ; MD.T[k] : tuile chargée {h, t, rug, m}
+const MD={ok:false,g:6,ts:192,tw:0,th:0,gw:0,gh:0,cls:null,H:null,TB:null,KG:null,LF:null,RUG:null,T:[],load:new Set(),want:new Set(),n:0,max:320,url:'carte/monde/',fr:0};
+const MD_N=128,MD_M=384,MD_R=1.5; // cases de relief et de masque par tuile, km par case de relief
+function mdImg(src){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);ok(g.getImageData(0,0,im.width,im.height))};im.onerror=()=>ko(new Error('image '+src));im.src=src})}
+const mdAlt=(d,o)=>d[o]*256+d[o+1]-11000;
+// dénivelé local (max - min) sur ± K cases, pour distinguer la montagne du haut plateau
+function mdRug(a,w,h,K){const mx=new Float32Array(w*h),mn=new Float32Array(w*h),rug=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let M=-1e9,m=1e9;for(let k=-K;k<=K;k++){const v=a[y*w+Math.min(w-1,Math.max(0,x+k))];if(v>M)M=v;if(v<m)m=v}mx[y*w+x]=M;mn[y*w+x]=m}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let M=-1e9,m=1e9;for(let k=-K;k<=K;k++){const o=Math.min(h-1,Math.max(0,y+k))*w+x;if(mx[o]>M)M=mx[o];if(mn[o]<m)m=mn[o]}rug[y*w+x]=Math.max(0,M-Math.max(0,m))}
+  return rug}
+async function loadMonde(){
+  const J=await (await fetch(MD.url+'monde.json')).json();
+  MD.g=J.g;MD.ts=J.tuile;MD.tw=J.tw;MD.th=J.th;MD.cls=new Uint8Array(J.tw*J.th);for(let k=0;k<MD.cls.length;k++)MD.cls[k]=J.tuiles.charCodeAt(k)-48;
+  const [R6,C6,CO,FL]=await Promise.all([mdImg(MD.url+'relief6.png'),mdImg(MD.url+'climat6.png'),fetch(MD.url+'cotes.json').then(r=>r.json()),fetch(MD.url+'fleuves.json').then(r=>r.json())]);
+  const w=R6.width,h=R6.height,n=w*h;MD.gw=w;MD.gh=h;MD.H=new Float32Array(n);MD.TB=new Uint8Array(n);MD.KG=new Uint8Array(n);MD.LF=new Uint8Array(n);
+  for(let i=0;i<n;i++){MD.H[i]=mdAlt(R6.data,i*4);MD.TB[i]=R6.data[i*4+2];MD.KG[i]=C6.data[i*4];MD.LF[i]=C6.data[i*4+1]}
+  MD.RUG=mdRug(MD.H,w,h,1);
+  const dec=p=>{const P=[];let x=p[0]/10,y=p[1]/10;P.push([x,y]);for(let i=2;i<p.length;i+=2){x+=p[i]/10;y+=p[i+1]/10;P.push([x,y])}return P};
+  for(const p of CO.terre)LAND.push(dec(p));
+  for(const L of CO.lacs||[])MD_LAKES.push({n:L.n,P:dec(L.p)});
+  for(const f of FL.fleuves){const P=dec(f.p);if(P.length<2)continue;RIV.push(P);RIVN.push(f.n||'le fleuve');RIVO.push(f.o||5);RIVD.push(rivDraw(P))}
+  MD.ok=true}
+const MD_LAKES=[],RIVO=[];
+// ---- échantillonnage ----
+const mdTile=(ti,tj)=>ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.T[tj*MD.tw+ti]:undefined;
+const mdCls=(x,y)=>{const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);return ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.cls[tj*MD.tw+ti]:0};
+// couche d'ensemble, bilinéaire
+function mdG(arr,x,y){const g=MD.g,u=Math.max(0,Math.min(MD.gw-1.001,x/g-.5)),v=Math.max(0,Math.min(MD.gh-1.001,y/g-.5)),i=u|0,j=v|0,fx=u-i,fy=v-j,o=j*MD.gw+i;
+  return (arr[o]*(1-fx)+arr[o+1]*fx)*(1-fy)+(arr[o+MD.gw]*(1-fx)+arr[o+MD.gw+1]*fx)*fy}
+const mdGc=(arr,x,y)=>{const i=Math.max(0,Math.min(MD.gw-1,Math.floor(x/MD.g))),j=Math.max(0,Math.min(MD.gh-1,Math.floor(y/MD.g)));return arr[j*MD.gw+i]};
+// altitude d'une case de 1,5 km (i, j sur toute la carte) : la tuile si elle est là, sinon la couche d'ensemble
+function mdH15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.h[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.H,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdRug15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.rug[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.RUG,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdT15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.t[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGc(MD.TB,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdH(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
+  return (mdH15(i,j)*(1-fx)+mdH15(i+1,j)*fx)*(1-fy)+(mdH15(i,j+1)*(1-fx)+mdH15(i+1,j+1)*fx)*fy}
+function mdRugAt(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
+  return (mdRug15(i,j)*(1-fx)+mdRug15(i+1,j)*fx)*(1-fy)+(mdRug15(i,j+1)*(1-fx)+mdRug15(i+1,j+1)*fx)*fy}
+// bicubique (Catmull-Rom), pour le relief peint de près
+function mdHC(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
+  const cr=(p0,p1,p2,p3,t)=>p1+.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));
+  const row=k=>cr(mdH15(i-1,j+k),mdH15(i,j+k),mdH15(i+1,j+k),mdH15(i+2,j+k),fx);
+  return cr(row(-1),row(0),row(1),row(2),fy)}
+const mdTerr=(x,y)=>mdT15(Math.floor(x/MD_R),Math.floor(y/MD_R));
+// terre ou eau : tuile pleine ou mer d'après l'index, masque de 500 m sur les côtes (part de terre de la couche d'ensemble en attendant)
+function mdLand(x,y){const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);if(ti<0||tj<0||ti>=MD.tw||tj>=MD.th)return false;const c=MD.cls[tj*MD.tw+ti];
+  if(c<2)return c===1;
+  const T=MD.T[tj*MD.tw+ti];if(T&&T.m){const X=Math.min(MD_M-1,Math.floor((x-ti*MD.ts)*2)),Y=Math.min(MD_M-1,Math.floor((y-tj*MD.ts)*2));return T.m[Y*MD_M+X]===1}
+  return mdG(MD.LF,x,y)>127}
+const mdLat=(x,y)=>laeaI(x,y)[1];
+// ---- chargement des tuiles ----
+// on demande des rectangles (km) ; les tuiles absentes se chargent en tâche de fond, 6 à la fois, les plus anciennes partent au-delà de MD.max
+function mdWant(x0,y0,x1,y1){if(!MD.ok)return;const t=MD.ts;for(let tj=Math.max(0,Math.floor(y0/t));tj<=Math.min(MD.th-1,Math.floor(y1/t));tj++)for(let ti=Math.max(0,Math.floor(x0/t));ti<=Math.min(MD.tw-1,Math.floor(x1/t));ti++){const k=tj*MD.tw+ti;if(!MD.cls[k])continue;
+  const T=MD.T[k];if(T){T.use=MD.n;continue}MD.want.add(k)}}
+async function mdFetch(k){const ti=k%MD.tw,tj=(k/MD.tw)|0,c=MD.cls[k];MD.load.add(k);
+  try{const R=await mdImg(MD.url+'t/r_'+ti+'_'+tj+'.png'),M=c===2?await mdImg(MD.url+'t/m_'+ti+'_'+tj+'.png'):null;
+    const n=MD_N*MD_N,h=new Float32Array(n),t=new Uint8Array(n);for(let i=0;i<n;i++){h[i]=mdAlt(R.data,i*4);t[i]=R.data[i*4+2]}
+    let m=null;if(M){m=new Uint8Array(MD_M*MD_M);for(let i=0;i<m.length;i++)m[i]=M.data[i*4]>127?1:0}
+    MD.T[k]={h,t,m,rug:mdRug(h,MD_N,MD_N,3),use:MD.n};mdLoaded(ti*MD.ts,tj*MD.ts,(ti+1)*MD.ts,(tj+1)*MD.ts)}
+  catch(e){console.warn('tuile',ti,tj,e);MD.T[k]=null}
+  finally{MD.load.delete(k)}}
+// une tuile arrivée : le relief qu'on a dessiné autour est à refaire
+let MD_DIRTY=[];function mdLoaded(x0,y0,x1,y1){MD_DIRTY.push([x0-2,y0-2,x1+2,y1+2])}
+function mdPump(){if(!MD.ok)return;MD.n++;
+  // autour de la vue quand on est assez près pour voir le détail, et autour de chaque armée et flotte
+  if(typeof view!=='undefined'&&typeof cv!=='undefined'&&view.s>.35){const x0=-view.ox/view.s,y0=-view.oy/view.s,x1=x0+cv.clientWidth/view.s,y1=y0+cv.clientHeight/view.s;if(x1-x0<2600)mdWant(x0-60,y0-60,x1+60,y1+60)}
+  if(typeof S!=='undefined'&&S){for(const a of S.armies||[])if(!a.dead)mdWant(a.x-150,a.y-150,a.x+150,a.y+150)}
+  for(const k of MD.want){if(MD.load.size>=6)break;MD.want.delete(k);if(MD.T[k]===undefined&&!MD.load.has(k))mdFetch(k)}
+  if(MD.want.size>400)MD.want.clear();
+  let n=0;for(const T of MD.T)if(T)n++;
+  if(n>MD.max){const L=[];MD.T.forEach((T,k)=>{if(T)L.push([T.use,k])});L.sort((a,b)=>a[0]-b[0]);for(let q=0;q<n-MD.max;q++)MD.T[L[q][1]]=undefined}}
+// charge tout de suite (en attendant) les tuiles d'un rectangle : pour un calcul qui doit être exact (début de partie, contrôle)
+async function mdEnsure(x0,y0,x1,y1){mdWant(x0,y0,x1,y1);const L=[...MD.want];MD.want.clear();await Promise.all(L.map(k=>MD.T[k]===undefined&&!MD.load.has(k)?mdFetch(k):null))}
+// à chaque image : demandes de tuiles de temps en temps ; les tuiles de fond touchées par une tuile arrivée sont à redessiner
+function mdFrame(){if(++MD.fr%15===0)mdPump();if(!MD_DIRTY.length)return;
+  for(const [x0,y0,x1,y1] of MD_DIRTY)for(const [k,T] of TILES){const q=k.split('/'),sz=TS/2**+q[0],i=+q[1],j=+q[2];if(i*sz<x1&&(i+1)*sz>x0&&j*sz<y1&&(j+1)*sz>y0)T.gen=-1}
+  MD_DIRTY=[];PERF.cache.clear()}

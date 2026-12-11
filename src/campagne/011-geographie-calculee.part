@@ -1,23 +1,28 @@
 /* ================= GÉOGRAPHIE CALCULÉE ================= */
 let landPath,landSmooth,COAST=[],landCtx,N=[],NI={},EDGES=[],ADJ=[],delaunay,voronoi,CELL=[],BORDER=[],TLAB=null,GLYPH={far:[],near:[],forest:[]},relief;
-function isLand(x,y){return landCtx.isPointInPath(landPath,x,y)}
+function isLand(x,y){return MONDE?mdLand(x,y):landCtx.isPointInPath(landPath,x,y)}
 // grille de terrain à 1 km (pour le dessin des détails, rapide), bords cassés par un bruit
 let TGRID=null;
-function buildTGrid(){const w=Math.ceil(MW),h=Math.ceil(MH),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
+function buildTGrid(){if(MONDE){TGRID={a:new Uint8Array(1),w:0,h:0};return}const w=Math.ceil(MW),h=Math.ceil(MH),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
   const poly=(q,col)=>{g.fillStyle=col;g.beginPath();q.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
   for(const f of SPOLY)poly(f,'#0f0');for(const f of FPOLY)poly(f,'#00f');
   const d=g.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<w*h;i++){const o=i*4;a[i]=d[o+1]>127?2:d[o+2]>127?3:0}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(isMountain(x+.5,y+.5))a[y*w+x]=1;TGRID={a,w,h}}
 const TNAME=['plaine','montagne','marais','foret'],DESX=()=>prj(-6,0)[0];
-function terrFast(x,y){if(!TGRID)buildTGrid();const jx=x+(vnoise(x*.7,y*.7)-.5)*1.6,jy=y+(vnoise(x*.7+9,y*.7-4)-.5)*1.6,i=Math.floor(jx),j=Math.floor(jy);
-  const v=i<0||j<0||i>=TGRID.w||j>=TGRID.h?0:TGRID.a[j*TGRID.w+i];if(v)return TNAME[v];return LAT1-y/KY<33.4&&x>DESX()?'desert':'plaine'}
+function terrFast(x,y){if(MONDE)return terrMonde(x+(vnoise(x*.7,y*.7)-.5)*1.6,y+(vnoise(x*.7+9,y*.7-4)-.5)*1.6);if(!TGRID)buildTGrid();const jx=x+(vnoise(x*.7,y*.7)-.5)*1.6,jy=y+(vnoise(x*.7+9,y*.7-4)-.5)*1.6,i=Math.floor(jx),j=Math.floor(jy);
+  const v=i<0||j<0||i>=TGRID.w||j>=TGRID.h?0:TGRID.a[j*TGRID.w+i];if(v)return TNAME[v];return latOf(x,y)<33.4&&x>DESX()?'desert':'plaine'}
 function terrainAt(x,y){
+  if(MONDE)return terrMonde(x,y);
   if(isMountain(x,y))return 'montagne';
   for(const f of SPOLY)if(pip(f,x,y))return 'marais';
   for(const f of FPOLY)if(pip(f,x,y))return 'foret';
-  const lat=LAT1-y/KY;if(lat<33.4&&x>prj(-6,0)[0])return 'desert';
+  const lat=latOf(x,y);if(lat<33.4&&x>prj(-6,0)[0])return 'desert';
   return 'plaine';
 }
+// carte du monde : terrain tiré des données (biome, marais, relief). En Europe, la forêt tempérée de feuillus est en grande partie défrichée en 1607.
+const BIOME_FORET=[0,1,1,1,1,1,1,0,0,0,0,0,0,0,1,0];
+function terrMonde(x,y){if(isMountain(x,y))return 'montagne';const t=mdTerr(x,y),b=t&31;if(t&32)return 'marais';if(b===15)return 'montagne';if(b===13)return 'desert';
+  if(BIOME_FORET[b]){if(b===4&&lonOf(x,y)>-12&&vnoise(x*.03+7,y*.03)<.7)return 'plaine';return 'foret'}return 'plaine'}
 const TERR={plaine:{n:'Plaine',m:1},foret:{n:'Forêt',m:.7},montagne:{n:'Montagne',m:.55},desert:{n:'Désert',m:.75},marais:{n:'Marais',m:.65}};
 function buildGeo(){
   landPath=new Path2D();for(const poly of LAND){poly.forEach(([x,y],i)=>i?landPath.lineTo(x,y):landPath.moveTo(x,y));landPath.closePath()}
@@ -34,7 +39,7 @@ function buildGeo(){
   // une ville posée dans l'eau (côte simplifiée) revient sur la rive
   N.forEach(n=>{if(!landFine(n.x,n.y)){const p=nearestLand(n.x,n.y,4,.3);if(p){n.x=p[0];n.y=p[1]}}});
   N.forEach(n=>{NI[n.id]=n.i;n.terr=terrainAt(n.x,n.y);
-    n.cul=n.o0==='car'?(n.lon<4&&n.lat>36.1?'ibe':'afr'):n.o0==='rom'?(n.lon>19?'gre':'ita'):n.o0?FAC[n.o0].cul:null;
+    n.cul=MONDE?(n.o0&&FAC[n.o0]?FAC[n.o0].cul:null):n.o0==='car'?(n.lon<4&&n.lat>36.1?'ibe':'afr'):n.o0==='rom'?(n.lon>19?'gre':'ita'):n.o0?FAC[n.o0].cul:null;
     if(n.id==='ebusus')n.cul='bal';
     if(['igilgili','rusicade','saldae','icosium','iol','rusaddir','tingis','lixus'].includes(n.id))n.cul='afr'; // comptoirs puniques de la côte numide et maure
     n.inc=n.col?0:[1,4,9,20][n.size]+(n.port?2:0);
@@ -51,13 +56,13 @@ function buildGeo(){
   for(let e=0;e<triangles.length;e++){
     if(e<halfedges[e])continue;
     const a=towns[triangles[e]].i,b=towns[triangles[e%3===2?e-2:e+1]].i,A=N[a],B=N[b],d=Math.hypot(A.x-B.x,A.y-B.y);
-    if(d>260)continue;
+    if(d>(MONDE?420:260))continue;
     let ok=true,wet=0;const steps=Math.ceil(d/4);
     for(let s=1;s<steps&&ok;s++){const x=A.x+(B.x-A.x)*s/steps,y=A.y+(B.y-A.y)*s/steps;if(!isLand(x,y)){wet+=d/steps;if(wet>9)ok=false}else for(const m of MPOLY)if(m.bar&&pip(m.q,x,y)){ok=false;break}}
     if(ok)add(a,b,'piste');
   }
   for(const n of towns){if(Object.keys(has).some(k=>k.split('|').includes(String(n.i))))continue;
-    let best=null,bd=1e9;for(const m of towns){if(m===n)continue;const dd=Math.hypot(m.x-n.x,m.y-n.y);if(dd<bd){bd=dd;best=m}}if(best&&bd<340)add(n.i,best.i,"piste")}
+    let best=null,bd=1e9;for(const m of towns){if(m===n)continue;const dd=Math.hypot(m.x-n.x,m.y-n.y);if(dd<bd){bd=dd;best=m}}if(best&&bd<(MONDE?600:340))add(n.i,best.i,"piste")}
   for(const half of halfedges)void half;
   for(const L of VIA)for(let k=1;k<L.length;k++)add(NI[L[k-1]],NI[L[k]],'via');
   for(const L of ROUTE)for(let k=1;k<L.length;k++)add(NI[L[k-1]],NI[L[k]],'route');
@@ -68,7 +73,7 @@ function buildGeo(){
   ADJ=N.map(()=>[]);EDGES.forEach((e,k)=>{ADJ[e.a].push(k);ADJ[e.b].push(k)});
   /*TERR-RASTER*/ // territoires : chaque parcelle de terre va à la ville la plus proche par voie de terre (bruit pour des frontières naturelles), coins adoucis, aucun trou hors du désert
   delaunay=d3.Delaunay.from(towns,n=>n.x,n=>n.y);voronoi=null;CELL=N.map(()=>null);
-  {const G=3,gw=Math.ceil(MW/G)+2,gh=Math.ceil(MH/G)+2,NP=gw*gh,nT=towns.length;
+  {const G=MONDE?6:3,gw=Math.ceil(MW/G)+2,gh=Math.ceil(MH/G)+2,NP=gw*gh,nT=towns.length;
    const cv=document.createElement('canvas');cv.width=gw;cv.height=gh;const g=cv.getContext('2d');g.setTransform(1/G,0,0,1/G,0,0);g.fillStyle='#fff';g.fill(landPath);
    const im=g.getImageData(0,0,gw,gh).data,land=new Uint8Array(NP);for(let p=0;p<NP;p++)land[p]=im[p*4+3]>110?1:0;
    // mer côtière (5 cases) : les cellules débordent un peu sur l'eau, la côte les coupe ensuite
@@ -86,7 +91,7 @@ function buildGeo(){
    while(hn){const [d,p,l]=pop();if(lab[p]>=0)continue;lab[p]=l;const x=p%gw,y=(p/gw)|0;
      for(const [dx,dy,w] of nb){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=gw||Y>=gh)continue;const k=Y*gw+X;if(!near[k]||lab[k]>=0)continue;
        const nd=d+G*w*(fac[p]+fac[k])/2;if(nd>=dist[k])continue;
-       if(land[k]&&nd>110){const la=LAT1-(Y+.5)*G/KY-34.4+(vnoise(X*.04,Y*.04)-.5)*1.1;if(la<0||nd>110+la*380)continue} // désert : pas de territoire loin des villes, lisière irrégulière
+       if(MONDE){if(nd>260)continue}else if(land[k]&&nd>110){const la=LAT1-(Y+.5)*G/KY-34.4+(vnoise(X*.04,Y*.04)-.5)*1.1;if(la<0||nd>110+la*380)continue} // désert : pas de territoire loin des villes, lisière irrégulière
        dist[k]=nd;push(nd,k,l)}}
    // adoucir : filtre de majorité (coins et pointes émoussés)
    const cnt=new Int32Array(nT);
@@ -137,8 +142,13 @@ function buildGeo(){
   GLYPH.close=[];
 }
 // teinte peinte des terres : vert tendre au nord, olive sec au sud, sable au Sahara
+// teintes par biome (carte du monde)
+const BIOME_COL=[[0,0,0],[64,104,52],[118,128,70],[78,108,62],[104,134,70],[78,112,74],[92,112,84],[176,164,98],[178,172,112],[118,150,100],[150,146,106],[162,160,140],[168,160,106],[212,192,142],[66,102,74],[236,238,240]];
+function landColorMonde(wx,wy){const t=mdGc(MD.TB,wx,wy),b=t&31;let c=BIOME_COL[b]||BIOME_COL[4];if(b===4&&lonOf(wx,wy)>-12)c=[150,154,96];
+  let [r,g,bb]=c;if(t&32){r=r*.8+30;g=g*.8+34;bb=bb*.8+32}const n=vnoise(wx*.02,wy*.02)*.6+vnoise(wx*.08,wy*.08)*.4-.5;return [r+n*30,g+n*34,bb+n*18]}
 function landColor(wx,wy){
-  const n=vnoise(wx*.02,wy*.02)*.6+vnoise(wx*.08,wy*.08)*.4,n2=vnoise(wx*.006+5,wy*.006),lat=LAT1-wy/KY;
+  if(MONDE)return landColorMonde(wx,wy);
+  const n=vnoise(wx*.02,wy*.02)*.6+vnoise(wx*.08,wy*.08)*.4,n2=vnoise(wx*.006+5,wy*.006),lat=latOf(wx,wy);
   const gr=Math.max(0,Math.min(1,(lat-35.6+(n2-.5)*3)/5.5)),sand=Math.max(0,Math.min(1,(34.4-lat+(n2-.5)*.8)/1.6));
   let r=186-gr*50,g=178-gr*14,b=118-gr*24;
   r+=sand*38;g+=sand*20;b+=sand*26;
@@ -150,7 +160,7 @@ function tintTerrain(g,R){g.save();g.globalCompositeOperation='source-atop';g.fi
   g.restore()}
 // Fond en image : mer, hauts-fonds, terres et déserts (redessiné en vectoriel par-dessus)
 function buildRelief(){
-  const R=.6,w=Math.round(MW*R),h=Math.round(MH*R),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  const R=MONDE?1/6:.6,w=Math.round(MW*R),h=Math.round(MH*R),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3f6576');gr.addColorStop(1,'#2b4d5d');g.fillStyle=gr;g.fillRect(0,0,w,h);
   g.save();g.scale(R,R);g.shadowColor='rgba(160,205,210,.6)';g.shadowBlur=26*R*3;g.fillStyle='#6a96a0';g.fill(landPath);g.restore();
   g.save();g.scale(R,R);g.fillStyle='#d9cba6';g.fill(landPath);g.restore();
@@ -160,9 +170,9 @@ function buildRelief(){
     const col=landColor(x/R,y/R);d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2]}
   g.putImageData(img,0,0);tintTerrain(g,R);
   // couleur des terres sans masque, pour peindre sous les côtes lissées en vue rapprochée
-  const R2=.25,w2=Math.round(MW*R2),h2=Math.round(MH*R2),c2=document.createElement('canvas');c2.width=w2;c2.height=h2;const g2=c2.getContext('2d'),im2=g2.createImageData(w2,h2);
+  const R2=MONDE?1/6:.25,w2=Math.round(MW*R2),h2=Math.round(MH*R2),c2=document.createElement('canvas');c2.width=w2;c2.height=h2;const g2=c2.getContext('2d'),im2=g2.createImageData(w2,h2);
   for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){const o=(y*w2+x)*4,col=landColor(x/R2,y/R2);im2.data[o]=col[0];im2.data[o+1]=col[1];im2.data[o+2]=col[2];im2.data[o+3]=255}
-  g2.putImageData(im2,0,0);tintTerrain(g2,R2);
+  g2.putImageData(im2,0,0);tintTerrain(g2,R2);if(MONDE){g2.filter='blur(1.2px)';g2.drawImage(c2,0,0);g2.filter='none'}
   relief={c,R,w,h,mask,land:c2};
 }
 

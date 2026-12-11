@@ -36,7 +36,7 @@ function makeTexture(){
 // Chaque niveau L dessine la carte à l'échelle fixe 2^L px/km, en tuiles de 256 px gardées en mémoire.
 // À l'écran on affiche le niveau le plus proche, étiré ou réduit ; les tuiles manquantes se dessinent quelques-unes par image,
 // et en attendant on montre celles des niveaux voisins. Le niveau le plus large reste toujours en mémoire.
-const TS=256,TILES=new Map(),TMAX=260,LMIN=-2,LMAX=9;let TGEN=0;
+const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
 function tileOK(T){return T&&T.gen===TGEN&&T.dpr===dpr}
@@ -54,6 +54,7 @@ function drawLevel(L,w,h){const sL=2**L,k=view.s/sL,sz=TS*k,[i0,i1,j0,j1]=tileRa
   return missing}
 let lastV='',lastVT=0;
 function draw(){
+  if(MONDE)mdFrame();
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
   const w=cv.clientWidth,h=cv.clientHeight,s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
@@ -109,7 +110,12 @@ function drawStatic(w,h,T){
   ctx.strokeStyle='#5b8996';ctx.lineCap='round';ctx.lineJoin='round';
   const rivPath=r=>{ctx.beginPath();ctx.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2;ctx.quadraticCurveTo(r[k][0],r[k][1],mx,my)}ctx.lineTo(r[r.length-1][0],r[r.length-1][1])};
   const rw=Math.max(1.4*z,.25);
-  for(const r of RIV){rivPath(r);ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=rw+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=rw;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=rw*.3;ctx.stroke()}
+  // carte du monde : seulement les fleuves de la tuile, et de loin les plus grands ; largeur selon la taille du fleuve
+  if(MONDE){const omax=s<.15?1:s<.4?2:s<1?3:s<2.5?4:5;for(const L of MD_LAKES){if(!L.b){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of L.P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}L.b=[a,b,c,d]}
+      if(L.b[2]<vx0||L.b[0]>vx1||L.b[3]<vy0||L.b[1]>vy1)continue;ctx.beginPath();L.P.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
+    for(let k=0;k<RIV.length;k++){const o=RIVO[k],b=RIVD[k].b;if(o>omax||b[2]<vx0-2||b[0]>vx1+2||b[3]<vy0-2||b[1]>vy1+2)continue;const r=RIV[k],w=rw*[0,2.2,1.6,1.2,.9,.7][o];
+      rivPath(r);ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=w+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=w;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=w*.3;ctx.stroke()}}
+  else for(const r of RIV){rivPath(r);ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=rw+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=rw;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=rw*.3;ctx.stroke()}
   // relief et forêts
   // sommets : trois densités selon le zoom, dessinés d'un seul tenant ; de très près, place aux rochers et éboulis (fineDetail)
   if(false)for(const [x,y] of GLYPH.forest){if(!inV(x,y,10))continue;ctx.fillStyle='rgba(62,90,48,.5)';ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill()}
@@ -232,7 +238,7 @@ function fineDetail(x0,y0,x1,y1,s,z){
     if(t==='marais'){const q=P('reed');for(let k=0;k<6;k++){const rx=x+(hash(i+k,j)-.5)*c,ry=y+(hash(i,j+k)-.5)*c;q.moveTo(rx,ry);q.lineTo(rx+(hash(k,i)-.5)*c*.1,ry-c*.15)}
       if(h<.25){const q2=P('pond');q2.moveTo(x+c*.35,y);q2.ellipse(x,y,c*.35,c*.2,0,0,7)}continue}
     if(t==='desert'){if(h<.08)dot('stone',x,y,c*.06);else if(h<.16){const q=P('dune');q.moveTo(x+Math.cos(3.6)*c*.4,y+c*.3+Math.sin(3.6)*c*.4);q.arc(x,y+c*.3,c*.4,3.6,5.8)}continue}
-    const lat=LAT1-y/KY,cult=vnoise(x*.09,y*.09)+vnoise(x*.4,y*.4)*.25;
+    const lat=latOf(x,y),cult=vnoise(x*.09,y*.09)+vnoise(x*.4,y*.4)*.25;
     if(false&&cult>.6){const big=hash((i>>1)+77,(j>>1)-5)<.45,kind=big?hash((i>>1)*3+1,(j>>1)*5+2):hash(i*3+1,j*5+2),w=big?c*1.002:c*(.8+.14*hash(j,i+3));
       const k=kind<.15?'wheat':kind<.3?'wheat2':kind<.5?'green':kind<.68&&lat<43.5?'olive':kind<.8?'vine':'fallow';
       P(k).rect(x-w/2,y-w/2,w,w);
