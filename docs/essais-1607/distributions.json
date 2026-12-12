@@ -1,0 +1,62 @@
+{
+  "v233.0.3": {
+    "revision": "10c5899",
+    "pages": {
+      "index.html": {
+        "source": "0976bb1bd8e04ad1a6e9bdce3fc059cd242efa1ead23e663430ce383b1f36bf6",
+        "paquet": "db74afad3143246ad4581a389c79f47b6193b1e4cf2a3b22970d2e4e7f9eab0a",
+        "statut": "CRLF"
+      },
+      "bataille.html": {
+        "source": "9fb6dc032a35e9a2d9ff7923d4c318ad21c7af5ea7438353c7c27c59706ed57e",
+        "paquet": "2e4184c97bf2f4243a88125e01a8eb0e0b80618fbd796bacf8c3b4395b2e9bfb",
+        "statut": "CRLF"
+      },
+      "naval.html": {
+        "source": "f333a78c3706f6a7cd6402e749214e801c0fea44c4ed8d25ddeaaffb85e32abb",
+        "paquet": "e0b91ac43953e6beec373a1d5b73493aa35f6bf5c3d1b47a5268d516a156e33d",
+        "statut": "CRLF"
+      }
+    }
+  },
+  "v233.0.4": {
+    "revision": "33002b5",
+    "pages": {
+      "index.html": {
+        "source": "40685d9ce39751262ef781fc37b44a5b4b58eb78c895acd4ed92129a3be3d623",
+        "paquet": "b7c9aae1cbb45a3e87de0ededa1549f891e73ba947b5ca3ed9cd97b3e9d1dbfa",
+        "statut": "CRLF"
+      },
+      "bataille.html": {
+        "source": "32d277720e1f9722438ec69d1f0f3fd718c95d7856553ac7d550a67d9e2d643c",
+        "paquet": "2f6acbdec572e758baf20c071fffdb46bf1ae5134ffb8aa49f4ce0ec5c74949a",
+        "statut": "CRLF"
+      },
+      "naval.html": {
+        "source": "f749ab581216ad8abbea7d08a2d4913e930cdd68ea7d27b72afb78c25b7bb809",
+        "paquet": "c6139f0da458c8c4d207e308847c9a9aa9c7b4e7bf1ee30d55554d63611cebdf",
+        "statut": "CRLF"
+      }
+    }
+  },
+  "v233.0.5": {
+    "revision": "eb91e8a",
+    "pages": {
+      "index.html": {
+        "source": "7b2ce084b377ec900ba4e94b20c46d6f321cc7d4e93376b231d13e8c7a83d96e",
+        "paquet": "79bbc1946a27d09a34ed3025509065e9c4153ca515d84bbfd807252bdbf08bbb",
+        "statut": "CRLF"
+      },
+      "bataille.html": {
+        "source": "32d277720e1f9722438ec69d1f0f3fd718c95d7856553ac7d550a67d9e2d643c",
+        "paquet": "2f6acbdec572e758baf20c071fffdb46bf1ae5134ffb8aa49f4ce0ec5c74949a",
+        "statut": "CRLF"
+      },
+      "naval.html": {
+        "source": "f749ab581216ad8abbea7d08a2d4913e930cdd68ea7d27b72afb78c25b7bb809",
+        "paquet": "c6139f0da458c8c4d207e308847c9a9aa9c7b4e7bf1ee30d55554d63611cebdf",
+        "statut": "CRLF"
+      }
+    }
+  }
+}

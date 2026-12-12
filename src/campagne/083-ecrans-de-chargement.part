@@ -21,10 +21,12 @@ function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.clas
   chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</small></button>`:'')+
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Choisir une puissance et la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
-    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;
+    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`+
+    `<button type="button" id="chgAbout"><b>À propos</b><small>Version et diagnostic</small></button>`;
   if(chgE('chgCont'))chgE('chgCont').onclick=()=>{chgFin();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
   chgE('chgNew').onclick=()=>{CHG.keep=false;_chgOpenStart()};
   if(chgE('chgMp'))chgE('chgMp').onclick=()=>{$('mpTag').click()};
+  chgE("chgAbout").onclick=ouvrirDiagnostic;
   chgE('chgHelp').onclick=()=>{CHG.keep=true;openHelp()}}
 function chgFin(){const R=chgE('chg');if(!R||CHG.mode==='fin')return;CHG.mode='fin';R.classList.add('part');clearInterval(CHG.fi);setTimeout(()=>R.remove(),900)}
 CHG.fi=chgE('chgFait')?chgFaits(chgE('chgFait')):0;

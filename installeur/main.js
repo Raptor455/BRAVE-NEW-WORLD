@@ -10,13 +10,19 @@ const { pathToFileURL } = require('url');
 protocol.registerSchemesAsPrivileged([{ scheme: 'jeu', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const JEU = path.join(__dirname, 'jeu');
 function servirJeu() {
-  protocol.handle('jeu', (req) => {
-    let p = decodeURIComponent(new URL(req.url).pathname);
+  const diagnostic = require('./diagnostic')(JEU, app.getVersion());
+  protocol.handle('jeu', async (req) => {
+    const url = new URL(req.url);
+    if (url.host !== 'app') return new Response('', { status: 404 });
+    if (url.pathname === '/__diagnostic') {
+      return Response.json(await diagnostic.report(), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    let p = decodeURIComponent(url.pathname);
     // Le retour de bataille va à « ./ » (le dossier) : on sert alors index.html.
     if (p === '' || p.endsWith('/')) p += 'index.html';
     const f = path.normalize(path.join(JEU, p));
-    if (!f.startsWith(JEU)) return new Response('', { status: 404 });
-    return net.fetch(pathToFileURL(f).toString());
+    if (!f.startsWith(JEU + path.sep)) return new Response('', { status: 404 });
+    return diagnostic.observe(path.relative(JEU, f), await net.fetch(pathToFileURL(f).toString()));
   });
 }
 

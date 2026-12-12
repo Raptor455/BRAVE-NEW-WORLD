@@ -33,7 +33,7 @@ jobs:
       - name: Contrôles du lanceur Windows
         run: |
           node --check installeur/main.js
-          node --test outils/controle/maj.test.js
+          node --test outils/controle/maj.test.js outils/controle/diagnostic.test.js
 
       - name: Navigateur de test
         run: |
