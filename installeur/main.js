@@ -30,7 +30,8 @@ app.commandLine.appendSwitch('ignore-gpu-blocklist');
 // pas avec celles de Roma Delenda Est (dossier « Bellum »), même si les deux sont installés.
 app.setPath('userData', path.join(app.getPath('appData'), 'Brave New World'));
 
-const TITRE = 'Brave New World';
+const TITRE = 'Brave New World · v' + app.getVersion();
+let misesAJour;
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -61,7 +62,8 @@ function creer() {
   // F11 plein écran, F12 outils de développement, Ctrl+R recharger.
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
-    if (i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    if (i.key === 'F10' && misesAJour) { e.preventDefault(); if (!i.isAutoRepeat) misesAJour.verifier(true); }
+    else if (i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     else if (i.key === 'F12') { win.webContents.toggleDevTools(); e.preventDefault(); }
     else if ((i.control || i.meta) && i.key.toLowerCase() === 'r') { win.webContents.reload(); e.preventDefault(); }
   });
@@ -83,26 +85,18 @@ app.whenReady().then(() => {
 // sur GitHub (Releases de Raptor455/BRAVE-NEW-WORLD, voir « publish » dans package.json),
 // la télécharge en fond, puis propose de redémarrer. Sinon elle s'installe à la fermeture du jeu.
 // Les sauvegardes (localStorage) ne sont pas touchées.
-// Tant que le dépôt est privé, GitHub refuse la lecture des Releases sans jeton : la vérification
-// échoue alors en silence et le jeu se lance normalement (il suffit de réinstaller à la main).
 function verifierMiseAJour() {
   if (!app.isPackaged || process.platform !== 'win32') return;
-  let autoUpdater;
-  try { ({ autoUpdater } = require('electron-updater')); } catch (e) { console.warn('[maj]', e.message); return; }
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('error', (e) => console.warn('[maj]', e && e.message));
-  autoUpdater.on('update-downloaded', (info) => {
-    if (!win) return;
-    dialog.showMessageBox(win, {
-      type: 'info', title: TITRE, buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
-      message: 'Nouvelle version de Brave New World prête (v' + String(info.version).split('.')[0] + ')',
-      detail: 'Redémarrez pour en profiter. Sinon, elle s\'installera à la fermeture du jeu. Vos sauvegardes sont conservées.',
-    }).then((r) => { if (r.response === 0) autoUpdater.quitAndInstall(false, true); });
+  const { surveiller } = require('./maj.js');
+  let updater;
+  try { updater = require('electron-updater').autoUpdater; }
+  catch (e) { console.warn('[maj]', e.message); }
+  misesAJour = surveiller(updater, TITRE, {
+    titre: t => { if (win && !win.isDestroyed()) win.setTitle(t); },
+    avertir: options => win && !win.isDestroyed() ? dialog.showMessageBox(win, options) : Promise.resolve({response: 1})
   });
-  autoUpdater.checkForUpdates().catch((e) => console.warn('[maj]', e && e.message));
-  // Une partie peut durer longtemps : nouvelle vérification toutes les 2 heures.
-  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 2 * 3600 * 1000);
+  misesAJour.verifier();
+  setInterval(() => misesAJour.verifier(), 2 * 3600 * 1000);
 }
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());

@@ -15,6 +15,7 @@
     "productName": "Brave New World",
     "files": [
       "main.js",
+      "maj.js",
       "icone.png",
       "jeu/**/*"
     ],
