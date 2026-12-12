@@ -24,7 +24,7 @@ Depuis la révision auditée, `main` est passé à `7f5170f` :
 
 Les installeurs 233.0.8 et 233.0.9 ont été publiés comme versions stables par ces fusions. La décision 1 reste ouverte. La PR #31 décrit une répartition Codex et Claude qui n'a plus cours.
 
-Fils lancés ce soir : établissements (1.1), IA (1.2), carte (1.6), identité (1.8), contrôles et pré-version des installeurs (0.3). À lancer : buts et fin de partie (1.4), provinces et villes d'Europe (1.7).
+Sept fils lancés ce soir : établissements (1.1), IA (1.2), buts et fin de partie (1.4), carte (1.6), provinces et villes d'Europe (1.7), identité (1.8), contrôles et pré-version des installeurs (0.3).
 
 ## 1. Ce que Codex a fait
 
