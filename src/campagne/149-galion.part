@@ -1,0 +1,81 @@
+/* Maquette du chantier : coordonnées longitudinales, hauteur, largeur.
+   Projection orthographique et tri arrière-avant, sans toucher à la simulation. */
+document.addEventListener('click',e=>{
+  if(!e.target.closest?.('[data-galion]'))return;
+  const d=document.createElement('dialog');
+  d.style.cssText='padding:12px;background:#182d38;color:#eedcb3;border:1px solid #cda46c';
+  d.innerHTML='<strong>Galion · 1607</strong><canvas width="720" height="480" style="display:block;width:min(75vw,90vh,720px);height:auto;margin:10px 0"></canvas><button type="button">Arrêter</button> <button type="button">Fermer</button>';
+  document.body.append(d);
+  const c=d.querySelector('canvas').getContext('2d'),[pause,close]=d.querySelectorAll('button');
+  let frame,t=0,last=0;
+  function draw(now){
+    if(!d.open)return;
+    if(last&&now-last<40){frame=requestAnimationFrame(draw);return}
+    t+=last?Math.min(.1,(now-last)/1000):0;last=now;
+    const sky=c.createLinearGradient(0,0,0,480);
+    ['#152e45','#789da3','#ebc891','#28606b','#122f42'].forEach((v,i)=>sky.addColorStop([0,.4,.58,.585,1][i],v));
+    c.fillStyle=sky;c.fillRect(0,0,720,480);
+    c.fillStyle='#ccf4ef55';
+    for(let i=0;i<94;i++)c.fillRect((i*223+12*t)%760-40,289+i*73%191,8+i%31,1.5);
+    const a=.47+t*.21,C=Math.cos(a),S=Math.sin(a),faces=[];
+    function project([x,y,z]){
+      y+=2*Math.sin(1.7*t)+x*.024*Math.sin(t);
+      z+=y*.046*Math.cos(t*1.7);
+      const depth=x*S+z*C;
+      return [360+x*C-z*S,390-.97*y+depth*.23,depth+.23*y];
+    }
+    function face(color,pts,w=1){
+      const p=pts.map(project);
+      faces.push({color,p,w,z:p.reduce((s,q)=>s+q[2],0)/p.length});
+    }
+    const wood='#482c22',gold='#ecb953';
+    const stations=[[-230,35,85],[-171,49,83],[-127,60,54],[0,63,49],[130,51,52],[176,36,65],[226,0,78]];
+    function ring([x,r,h],side){
+      return [[x,0,side*r*.64],[x,29,side*r],[x,35,side*r],[x,h-5,side*r*.91],[x,h,side*r*.91],[x,h,0]];
+    }
+    for(const side of [-1,1]){
+      const ribs=stations.map(q=>ring(q,side));
+      ribs.forEach((p,i)=>{
+        if(!i){face('#744023',[...p,[p[0][0],0,0]]);return}
+        const q=ribs[i-1];
+        for(let j=0;j<5;j++)face(['#563023',gold,'#954b2d',gold,'#c39258'][j],[p[j],q[j],q[j+1],p[j+1]]);
+      });
+    }
+    face(wood,[[163,58,0],[305,104,0]],6);
+    for(const [x,h,r] of [[-165,236,48],[-39,334,91],[108,287,76]]){
+      face(wood,[[x,52,0],[x,h,0]],7);
+      face('#b53b30',[[x,h,0],[x-51,h+6*Math.sin(t*4),6],[x,h-17,0]]);
+      for(const s of [-1,1])face(wood,[[x,h-38,0],[x-43,69,s*39]]);
+      for(let k=0;k<2;k++){
+        const y=h-31-k*r*1.2,b=r*(k?1:.76);
+        face(wood,[[x-b*.42,y,-b],[x+b*.42,y,b]],4);
+        function cloth(u,v){
+          const z=u*b*(1-.12*v);
+          return [x+.42*z+(.34+.03*Math.cos(t*3))*b*(1-u*u)*Math.sin(Math.PI*v),y-b*v,z];
+        }
+        for(let i=-4;i<4;i++)for(let j=0;j<4;j++){
+          const u=i/4,v=j/4;
+          face(['#c4a474','#ddc392','#eddaad','#fff0cc'][Math.floor((i+4)/2)],
+            [cloth(u,v),cloth(u+.25,v),cloth(u+.25,v+.25),cloth(u,v+.25)],.3);
+        }
+      }
+    }
+    faces.sort((a,b)=>a.z-b.z);
+    for(const f of faces){
+      c.beginPath();for(const p of f.p)c.lineTo(p[0],p[1]);
+      if(f.p.length>2){c.closePath();c.fillStyle=f.color;c.fill()}
+      c.strokeStyle=f.p.length>2?'#57342077':f.color;c.lineWidth=f.w;c.stroke();
+    }
+    frame=requestAnimationFrame(draw);
+  }
+  pause.onclick=()=>{
+    if(frame){cancelAnimationFrame(frame);frame=0;pause.textContent='Animer'}
+    else{last=0;draw(performance.now());pause.textContent='Arrêter'}
+  };
+  close.onclick=()=>d.close();
+  d.onclose=()=>{cancelAnimationFrame(frame);d.remove()};
+  // Garder les raccourcis de campagne inactifs dans la visionneuse.
+  d.onkeydown=e=>e.stopPropagation();
+  d.showModal();draw(performance.now());
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)pause.click();
+});

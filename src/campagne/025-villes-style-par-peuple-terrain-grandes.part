@@ -219,7 +219,7 @@ function cityPlan(n,s){
   if(g.harbor&&!g.harbor.big)drawHarbor(g,s);
   if(L&&L.over)L.over(g,s);
   // bannière du maître
-  const top=g.cit||{x:g.cx,y:g.cy-g.r*.8};ctx.fillStyle=rgb(c,.95);ctx.fillRect(top.x-.02,top.y-.5,.04,.5);ctx.beginPath();ctx.moveTo(top.x+.02,top.y-.5);ctx.lineTo(top.x+.32,top.y-.42);ctx.lineTo(top.x+.02,top.y-.32);ctx.fill();
+  const top=g.cit||{x:g.cx,y:g.cy-g.r*.8};ctx.fillStyle=rgb(c,.95);ctx.fillRect(top.x-.02,top.y-.5,.04,.5);ctx.beginPath();ctx.moveTo(top.x+.02,top.y-.5);ctx.lineTo(top.x+.32,top.y-.42+.04*Math.sin(S.day*DAY_S*4+n.i));ctx.lineTo(top.x+.02,top.y-.32);ctx.fill();
   ctx.restore()}
 /* ---- icône de ville en vue moyenne : même style, en plus petit ---- */
 function townIcon(n,R,z){const g=cityGeom(n),own=ownerN(n.i),c=own?FAC[own].c:[150,140,120],S_=CSTY[g.st],k=R/g.r,seed=g.seed;
@@ -228,7 +228,7 @@ function townIcon(n,R,z){const g=cityGeom(n),own=ownerN(n.i),c=own?FAC[own].c:[1
   const m=[4,8,13,20][n.size];for(let q=0;q<m;q++){const a=hk(seed+q,3)*6.28,d=Math.sqrt(hk(q,seed+1))*R*.7,x=n.x+Math.cos(a)*d,y=n.y+Math.sin(a)*d,sz=R*(.14+hk(seed,q+9)*.08),col=S_.roof[q%S_.roof.length];
     if(g.st==='gau')roundHut(x,y,sz*.5,col,1/z);else blockRect(x,y,sz,sz*(g.st==='gre'?.6:1),g.rot,col,null,1/z)}
   if(n.size>=2&&g.cit){const cx=n.x+(g.cit.x-n.x)*k,cy=n.y+(g.cit.y-n.y)*k;temple(cx,cy,R*.3,R*.2,g.rot,1/z,0)}
-  ctx.fillStyle=rgb(c,1);ctx.fillRect(n.x-.6*z,n.y-R-8*z,1.2*z,8*z);ctx.beginPath();ctx.moveTo(n.x+.6*z,n.y-R-8*z);ctx.lineTo(n.x+6*z,n.y-R-6.5*z);ctx.lineTo(n.x+.6*z,n.y-R-5*z);ctx.fill()}
+  ctx.fillStyle=rgb(c,1);ctx.fillRect(n.x-.6*z,n.y-R-8*z,1.2*z,8*z);ctx.beginPath();ctx.moveTo(n.x+.6*z,n.y-R-8*z);ctx.lineTo(n.x+6*z,n.y-R-(6.5+Math.sin(S.day*DAY_S*4+n.i))*z);ctx.lineTo(n.x+.6*z,n.y-R-5*z);ctx.fill()}
 
 /* ---- grandes villes : repères propres à chacune (repère local : u vers la mer, v à sa droite, en km) ---- */
 const LANDMARK={};

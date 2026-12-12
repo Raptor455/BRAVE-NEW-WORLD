@@ -250,7 +250,24 @@ if(!V3D){
       g2.restore();
       // arête claire très fine autour du cadre
       shape();g2.lineWidth=.7;g2.strokeStyle='rgba(255,245,220,.18)';g2.stroke();
-      if(sel||hov){g2.lineWidth=sel?2:1;g2.strokeStyle=sel?'#fff2c0':'rgba(255,250,230,.7)';g2.strokeRect(x0-2.5,y0-2.5,z+5,z+5)}
+      if((sel||hov)&&z>=9){g2.lineWidth=sel?2:1;g2.strokeStyle=sel?'#fff2c0':'rgba(255,250,230,.7)';g2.strokeRect(x0-2.5,y0-2.5,z+5,z+5)}
+      // Le repère du carré a déjà tourné avec la caméra. Son front est en +x.
+      if(z<9){
+        if(sel||hov){g2.strokeStyle=sel?"#ffdb65":"white";g2.lineWidth=1;g2.strokeRect(x0-.4,y0-.4,z+.8,z+.8)}
+        // À distance, conserver la couleur du camp et marquer uniquement le front.
+        g2.fillStyle=P.mini||P.lt||P.blk;
+        g2.fillRect(x0+.8,y0+.8,z-1.6,z-1.6);
+        if(row===0){
+          g2.fillStyle=sel?'#ffe580':hov?'white':'rgba(255,250,225,.72)';
+          g2.fillRect(z/2-1.2,-z*.32,1.2,z*.64);
+        }
+      }else if((sel||hov)&&row===0){
+        const r=Math.min(5,z*.23),front=z/2+2;
+        g2.beginPath();g2.moveTo(front-r,-r);g2.lineTo(front,0);g2.lineTo(front-r,r);
+        g2.lineJoin='round';g2.lineCap='round';
+        g2.strokeStyle='#231509';g2.lineWidth=3.5;g2.stroke();
+        g2.strokeStyle='#ffdf80';g2.lineWidth=1.7;g2.stroke();
+      }
       g2.restore();
       // mêlée : traînée de poussière sur le bord qui touche l'ennemi (dessinée après tous les régiments)
       if(fight&&row===0){const fx_=Math.cos(a),fy_=Math.sin(a);SMEAR.push([sx+fx_*z*.5,sy+fy_*z*.5,a,z,q.r])}}
