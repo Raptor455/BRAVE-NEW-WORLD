@@ -77,3 +77,15 @@ for n in os.listdir(out):
     open(fp, 'w', encoding='utf-8').write(h)
     reste = sorted(set(re.findall(r'https://(?:cdn|unpkg|fonts)[^\s"\')]+', h)))
     print(n, 'liens en ligne restants :', reste or 'aucun')
+
+# Empreintes des octets effectivement emballés, après réécriture et fins de ligne.
+import hashlib, json
+from pathlib import Path
+version, revision = os.getenv('BNW_VERSION'), os.getenv('BUILD_SHA')
+if version or revision:
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version or '') or not re.fullmatch(r'[0-9a-f]{40}', revision or ''):
+        sys.exit('BNW_VERSION et BUILD_SHA requis ensemble pour une distribution')
+pages = ('index.html', 'bataille.html', 'naval.html')
+manifest = dict(version=version, revision=revision, canal=os.getenv('BNW_CANAL', 'stable') if version else 'local',
+                pages={n: hashlib.sha256((Path(out) / n).read_bytes()).hexdigest() for n in pages})
+(Path(out) / 'build.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')

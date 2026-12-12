@@ -200,6 +200,13 @@ kbd{font-family:var(--ui);border:1px solid var(--line);border-radius:3px;padding
 @media (max-width:700px){.chgB-vs{grid-template-columns:1fr}.chgB-c.e{flex-direction:row;text-align:left}.chgB-x{text-align:center}.chgB-h{top:4vh}.chg-tt{top:5vh}}
 @media (max-height:640px){.chgB-d,.chgB-p .chg-fait{display:none}}
 #chgMenu button{background:linear-gradient(90deg,#132229ec,#102127a6);border:1px solid #e5c89555;border-left:3px solid #bda77b;padding:12px 18px}
+#bnwAbout{background:#102127;color:#eee1c8;border:1px solid #bd9964;padding:24px;width:min(440px,86vw);max-height:88vh;overflow:auto;box-shadow:0 20px 80px #0009}
+#bnwAbout::backdrop{background:#071014ba}
+#bnwAbout h2{font:26px Marcellus,Georgia,serif;color:#efd19b;margin:0}
+#bnwAbout .versions{white-space:pre-line;line-height:1.6;border-top:1px solid #bda77b66;padding-top:12px}
+#bnwAbout summary{cursor:pointer;color:#eacb95;margin:14px 0}
+#bnwAbout textarea{width:100%;background:#08161b;color:#eee1c8;user-select:text}
+#bnwAbout .row{justify-content:space-between;margin-top:18px}
 #chgMenu button small{color:#ded3bd}
 #chgMenu button.go{background:linear-gradient(90deg,#714324f7,#60341ade);border-color:#dcad6e}
 #chg .chg-ver{color:#efddbc}
@@ -5025,7 +5032,8 @@ function openHelp(){
   $('mClose').onclick=closeModal;
 }
 function openMenu(){
-  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button id="mAbout" type="button">À propos</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  $("mAbout").onclick=ouvrirDiagnostic;
   $('mNew').onclick=()=>{newGame();afterLoad();closeModal()};$('mClose').onclick=closeModal;
 }
 function openHelpIntro(){
@@ -15486,10 +15494,12 @@ function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.clas
   chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</small></button>`:'')+
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Choisir une puissance et la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
-    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;
+    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`+
+    `<button type="button" id="chgAbout"><b>À propos</b><small>Version et diagnostic</small></button>`;
   if(chgE('chgCont'))chgE('chgCont').onclick=()=>{chgFin();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
   chgE('chgNew').onclick=()=>{CHG.keep=false;_chgOpenStart()};
   if(chgE('chgMp'))chgE('chgMp').onclick=()=>{$('mpTag').click()};
+  chgE("chgAbout").onclick=ouvrirDiagnostic;
   chgE('chgHelp').onclick=()=>{CHG.keep=true;openHelp()}}
 function chgFin(){const R=chgE('chg');if(!R||CHG.mode==='fin')return;CHG.mode='fin';R.classList.add('part');clearInterval(CHG.fi);setTimeout(()=>R.remove(),900)}
 CHG.fi=chgE('chgFait')?chgFaits(chgE('chgFait')):0;
@@ -20144,6 +20154,50 @@ function atlAlertes(add){
     const b=communityBudget(site);
     if(b.shortage>0)add(1,'!',site.name+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>communityOpen(site))
   }
+}
+// Le navigateur ordinaire ne dépend ni du protocole Electron ni de GitHub.
+async function ouvrirDiagnostic(){
+  const d=document.createElement('dialog');
+  d.id='bnwAbout';
+  d.setAttribute('aria-labelledby','bnwTitre');
+  d.innerHTML=`<h2 id="bnwTitre">Brave New World</h2>
+    <p role="status">Lecture des versions…</p><div class="versions"></div>
+    <details><summary>Diagnostic technique</summary>
+    <textarea aria-label="Diagnostic à copier" readonly rows="8"></textarea></details>
+    <div class="row"><button type="button" disabled>Copier le diagnostic</button>
+    <button type="button" class="go" autofocus>Fermer</button></div>`;
+  const status=d.querySelector('p'),info=d.querySelector('.versions'),raw=d.querySelector('textarea');
+  const [copy,close]=d.querySelectorAll('button');
+  close.onclick=()=>d.close();
+  d.onclose=()=>d.remove();
+  d.onkeydown=e=>e.stopPropagation();
+  document.body.appendChild(d);
+  d.showModal();
+  let lines=[];
+  if(!window.BELLUM_APP){
+    status.textContent='Édition navigateur';
+    info.textContent='Le numéro de l’application Windows est disponible dans le jeu installé.';
+  }else try{
+    const r=await fetch('/__diagnostic',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const b=await r.json();
+    status.textContent=b.issues.length?b.issues.join(' · '):'Les trois pages correspondent au paquet.';
+    if(b.issues.length)status.style.color='#ffb28c';
+    info.textContent=['Lanceur   '+(b.launcher||'inconnu'),'Contenu   '+(b.version||'inconnu'),
+      'Révision   '+(b.revision?.slice(0,10)||'inconnue'),'Canal   '+(b.canal||'inconnu')].join('\n');
+    lines=['Révision complète '+(b.revision||'inconnue'),'SHA-256'];
+    for(const f of b.files)lines.push(f.name+' · '+(f.loaded?'dernière réponse servie':'fichier du paquet'),
+      'Attendu '+(f.expected||'inconnu'),'Lu '+(f.actual||'indisponible'));
+  }catch{
+    status.textContent='Diagnostic Windows indisponible';
+    info.textContent='Utilisez F10 pour vérifier les mises à jour.';
+  }
+  raw.value=['Brave New World',info.textContent,status.textContent,...lines].join('\n');
+  copy.disabled=false;
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(raw.value);copy.textContent='Diagnostic copié'}
+    catch{d.querySelector('details').open=true;raw.focus();raw.select();copy.textContent='Utilisez Ctrl + C'}
+  };
 }
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
