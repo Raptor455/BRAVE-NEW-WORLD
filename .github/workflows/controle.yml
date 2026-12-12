@@ -7,9 +7,9 @@ name: Contrôle du jeu
 on:
   push:
     branches: [main]
-    paths: [index.html, bataille.html, 'src/**', 'outils/**', .github/workflows/controle.yml]
+    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   pull_request:
-    paths: [index.html, bataille.html, 'src/**', 'outils/**', .github/workflows/controle.yml]
+    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   workflow_dispatch:
 
 concurrency:
@@ -29,6 +29,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Contrôles du lanceur Windows
+        run: |
+          node --check installeur/main.js
+          node --test outils/controle/maj.test.js
 
       - name: Navigateur de test
         run: |

@@ -1,13 +1,12 @@
 # Fabrique l'installeur Windows de Brave New World et le publie dans les Releases du dépôt.
-# Se lance tout seul quand le site change de version (VERSION.txt sur main),
-# ou à la main depuis l'onglet Actions (« Run workflow »).
-# L'appli installée vérifie ces Releases au démarrage et se met à jour seule.
+# Automatique après contrôle réussi d'un push interne sur main. Les PR ne publient jamais.
 name: Installeur Windows
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Contrôle du jeu"]
+    types: [completed]
     branches: [main]
-    paths: [VERSION.txt]
   workflow_dispatch:
 
 permissions:
@@ -19,9 +18,21 @@ concurrency:
 
 jobs:
   windows:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: windows-latest
+    env:
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -74,12 +85,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag=v${{ steps.v.outputs.ver }}
-          fichiers="$(ls *.exe *.exe.blockmap) latest.yml"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" $fichiers --clobber
-          else
-            gh release create "$tag" $fichiers --target "$GITHUB_SHA" --title "Brave New World v${{ steps.v.outputs.num }}" \
-              --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          # Ne jamais faire repasser en tête un ancien build relancé.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$BUILD_SHA" ]; then
+            echo "::notice::main a avancé, publication abandonnée."
+            exit 0
           fi
-          gh release edit "$tag" --latest
+          tag=v${{ steps.v.outputs.ver }}
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" = "$tag" ] || [ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" != "$tag" ]; then
+            echo "::notice::Une version identique ou supérieure existe déjà."
+            exit 0
+          fi
+          test -s latest.yml
+          grep -F "version: ${{ steps.v.outputs.ver }}" latest.yml
+          fichiers="$(ls *.exe *.exe.blockmap) latest.yml"
+          gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
+              --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
