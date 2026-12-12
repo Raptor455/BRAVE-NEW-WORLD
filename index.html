@@ -19396,7 +19396,7 @@ function etDraw(s){if(!COLO_ON()||!CO_BASE||s>=14)return;const me=ME(),W=cv.clie
     const war=etWar(r,o),c={x:r.x,pop:r.pop*.3,fort:!!etFort(r,o),war,flag:o===me?'#ffd778':'rgb('+FAC[o].c+')'}; // 0,3 : seuils de dessin des communautés (600 habitants au plus)
     ctx.save();nordDroit(x,y);ctx.translate(x,y);ctx.lineWidth=2;ctx.strokeStyle='#271c12';ctx.fillStyle=war||r.famine?'#ff8660':'#fae0a1';
     if(s>.4)etTown(ctx,c,s);else{ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);if(c.fort)for(const dx of [-8,4])for(const dy of [-8,4])ctx.fillRect(dx,dy,4,4)}
-    if(s>.4){ctx.textAlign='center';ctx.font='bold 13px Georgia';ctx.strokeText(r.n,0,31);ctx.fillText(r.n,0,31)}
+    if(s>.4){ctx.textAlign='center';ctx.font='bold 13px Georgia';const ny=c.fort?46:31;ctx.strokeText(r.n,0,ny);ctx.fillText(r.n,0,ny)} // sous le nom du fort, s'il y en a un
     ctx.restore()}
   ctx.restore()}
 {const _dcE=drawCom;drawCom=function(s){const out=_dcE.apply(this,arguments);try{etDraw(s)}catch(e){console.error('[ÉTABLISSEMENTS] dessin',e)}return out}}
