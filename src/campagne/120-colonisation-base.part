@@ -54,7 +54,7 @@ function coReset(){if(!CO_BASE)return;const B=CO_BASE;
     BORDER.length=0;BORDER.push(...B.border);CELL=B.cell.slice();try{buildBridges()}catch(e){console.error(e)}}
   CO_EX={};CO_VEIL=null;TGEN++;territoryDirty=true}
 // incrémental : n'ajoute que ce qui manque ; si l'état ne correspond plus (autre partie), on repart de la carte d'origine
-function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
+function coRestore(){if(!MONDE||!S)return;coBase();try{etMigrate()}catch(e){console.error('[ÉTABLISSEMENTS] reprise',e)}const C=S.colo;
   const nd=C?C.nd||[]:[],vv=C?C.v||[]:[],B=CO_BASE,haveN=N.length-B.n,haveV=VIL.length-B.vil;
   let same=haveN<=nd.length&&haveV<=vv.length;
   for(let k=0;same&&k<haveN;k++)if(N[B.n+k].id!==nd[k].id)same=false;
@@ -64,6 +64,11 @@ function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
   for(let k=VIL.length-B.vil;k<vv.length;k++)try{coVilAdd(vv[k])}catch(e){console.error('[COLONIES] village',e)}
   for(let k=0;k<vv.length;k++){const v=VIL[B.vil+k];if(v){v.rec=vv[k];if(v.k!==vv[k].k&&vv[k].k!=='ville'){v.k=vv[k].k;TGEN++}}}
   coIncDirty=true}
+// La liste de la carte (VIL, N) suit-elle S.colo ? En partie à plusieurs, l'hôte reçoit les villages fondés par un invité dans l'état
+// de la partie, sans passer par coFound : on les pose sur la carte avant tout calcul (sinon les numéros se décalent).
+function coSync(){if(!MONDE||!S||!S.colo||!CO_BASE)return;const C=S.colo,v=C.v||[],nd=C.nd||[],nv=VIL.length-CO_BASE.vil;
+  if(nv===v.length&&N.length-CO_BASE.n===nd.length&&(!nv||VIL[VIL.length-1].cid===v[nv-1].id))return;
+  try{coRestore()}catch(e){console.error('[COLONIES] carte',e)}}
 {const _fo=fixOldSave;fixOldSave=function(){try{coRestore()}catch(e){console.error('[COLONIES]',e)}return _fo.apply(this,arguments)}}
 {const _ps=powStatic;powStatic=function(){const r=_ps.apply(this,arguments);try{if(MONDE&&S&&S.colo)coRestore()}catch(e){console.error('[COLONIES]',e)}return r}}
 {const _ng=newGame;newGame=function(){try{if(MONDE){coBase();coReset()}}catch(e){console.error('[COLONIES]',e)}const r=_ng.apply(this,arguments);

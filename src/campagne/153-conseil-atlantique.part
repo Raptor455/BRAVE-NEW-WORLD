@@ -9,12 +9,12 @@ const atlSolo=()=>MONDE&&S.bnw&&!MP.role&&!S.mpP;
 const atlBloque=n=>!!(S.siege?.[n.id]||S.block?.[n.id]&&S.block[n.id].side!==ME());
 function atlProches(n){
   const proche=c=>Math.hypot(c.x-n.x,c.y-n.y)<=180;
-  const sites=(S.communautes||[]).filter(c=>c.side===ME()&&proche(c)&&!communityWar(c));
   const villages=(S.colo?.v||[]).filter(r=>{
     if(r.k==='ville'||!proche(r))return false;
     const v=coVilOf(r);return v&&ownerN(v.t)===ME()&&!vRuined(v)
   });
   const nations=S.ind?indList().filter(f=>indLandHas(f,n.x,n.y)||indTowns(f).some(t=>Math.hypot(n.x-t.x,n.y-t.y)<=COM_R)):[];
+  const sites=villages.filter(r=>!etWar(r,ME())); // greniers à servir : les villages en paix (bloc 160)
   return {sites,villages,nations}
 }
 const atlAccord=f=>trHas(f,'commerce')&&indWarPw(f)!==ME()&&comBonus(f,ME())>0;
@@ -69,11 +69,11 @@ function atlLivrer(c){
     const {sites,villages,nations}=atlProches(b);
     if(k==='secours'){
       let vivres=Math.floor(q*4),livres=0;
-      const besoins=sites.map(c=>({c,b:communityBudget(c)})).sort((a,b)=>a.b.stock/a.b.demand-b.b.stock/b.b.demand);
+      const besoins=sites.map(c=>({c,b:etBudget(c)})).sort((a,b)=>a.b.stock/a.b.demand-b.b.stock/b.b.demand);
       for(const {c,b:besoin} of besoins){
         const part=Math.min(vivres,Math.max(0,5*besoin.demand-besoin.stock));
         if(!part)continue;
-        c.grain=besoin.stock+part;vivres-=part;livres+=part
+        c.grain=besoin.stock+part;if(part>=besoin.shortage)c.famine=false;vivres-=part;livres+=part
       }
       reste-=livres/4;
       if(livres)bilan=livres+' unités de vivres distribuées. '
@@ -198,8 +198,8 @@ function atlConseil(choix){
     atlCarte($('atlCarte'),P,a,b);
     const km=P?Math.round(comLen(P)):0;
     $('atlDist').textContent=P?km.toLocaleString('fr-FR')+' km · '+Math.ceil(km/COM_SPD.mer)+' à '+Math.ceil(km/(COM_SPD.mer*.8))+' jours selon la saison':'Liaison indisponible';
-    const besoin=loc.sites.reduce((t,c)=>{const d=communityBudget(c);return t+Math.max(0,5*d.demand-d.stock)},0);
-    $('atlLocal').innerHTML=`<b>${esc(b.n)} · rayon de 180 km</b><small>${loc.sites.length} communautés · ${loc.villages.length} villages · place pour ${besoin} vivres</small>
+    const besoin=loc.sites.reduce((t,c)=>{const d=etBudget(c);return t+Math.max(0,5*d.demand-d.stock)},0);
+    $('atlLocal').innerHTML=`<b>${esc(b.n)} · rayon de 180 km</b><small>${loc.villages.length} villages · place pour ${besoin} vivres dans les greniers</small>
       <small>${loc.villages.filter(r=>r.atelier?.side===s&&r.atelier.fin>S.day).length} ateliers actifs · ${Number(C.st[b.id]?.manuf||0).toFixed(1)} balles en magasin</small>`;
     mission()
   }
@@ -219,9 +219,9 @@ function atlAlertes(add){
     if(!c.charte||c.side!==me||c.attente==null)continue;
     add(1,'!','Débarquement suspendu à '+c.bn,Math.max(0,30-Math.floor(S.day-c.attente))+' j avant la perte du chargement',()=>atlConseil(comNode(c.b)?.i))
   }
-  for(const site of S.communautes||[]){
-    if(site.side!==me||communityWar(site))continue;
-    const b=communityBudget(site);
-    if(b.shortage>0)add(1,'!',site.name+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>communityOpen(site))
+  for(const site of etList()){
+    if(etOwner(site)!==me||etWar(site,me))continue;
+    const b=etBudget(site);
+    if(b.shortage>0)add(1,'!',site.n+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>etOpen(site))
   }
 }

@@ -2220,7 +2220,6 @@ function vAux(v,a){const st=vMut(v),t=(AUX[a.side]||AUX.car)[v.cul]||'sling';if(
   a.units.push({t,men:Math.round(UT[t].men*.6)});a.food=(a.food||0)+10;return t}
 // vivres au jour le jour : refaits sur ses terres et en garnison, mangés ailleurs ; fourrage automatique en chemin
 function armyFoodDaily(a,home,sup){
-  if(!home&&!sup&&communitySupply(a))sup=true;
   const max=armyFoodMax(a);aFood(a);
   if(home||a.inG)a.food=Math.min(max,a.food+a.units.length*4);
   else if(sup)a.food=Math.min(max,a.food+a.units.length*1.5);
@@ -17898,7 +17897,7 @@ function coReset(){if(!CO_BASE)return;const B=CO_BASE;
     BORDER.length=0;BORDER.push(...B.border);CELL=B.cell.slice();try{buildBridges()}catch(e){console.error(e)}}
   CO_EX={};CO_VEIL=null;TGEN++;territoryDirty=true}
 // incrémental : n'ajoute que ce qui manque ; si l'état ne correspond plus (autre partie), on repart de la carte d'origine
-function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
+function coRestore(){if(!MONDE||!S)return;coBase();try{etMigrate()}catch(e){console.error('[ÉTABLISSEMENTS] reprise',e)}const C=S.colo;
   const nd=C?C.nd||[]:[],vv=C?C.v||[]:[],B=CO_BASE,haveN=N.length-B.n,haveV=VIL.length-B.vil;
   let same=haveN<=nd.length&&haveV<=vv.length;
   for(let k=0;same&&k<haveN;k++)if(N[B.n+k].id!==nd[k].id)same=false;
@@ -17908,6 +17907,11 @@ function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
   for(let k=VIL.length-B.vil;k<vv.length;k++)try{coVilAdd(vv[k])}catch(e){console.error('[COLONIES] village',e)}
   for(let k=0;k<vv.length;k++){const v=VIL[B.vil+k];if(v){v.rec=vv[k];if(v.k!==vv[k].k&&vv[k].k!=='ville'){v.k=vv[k].k;TGEN++}}}
   coIncDirty=true}
+// La liste de la carte (VIL, N) suit-elle S.colo ? En partie à plusieurs, l'hôte reçoit les villages fondés par un invité dans l'état
+// de la partie, sans passer par coFound : on les pose sur la carte avant tout calcul (sinon les numéros se décalent).
+function coSync(){if(!MONDE||!S||!S.colo||!CO_BASE)return;const C=S.colo,v=C.v||[],nd=C.nd||[],nv=VIL.length-CO_BASE.vil;
+  if(nv===v.length&&N.length-CO_BASE.n===nd.length&&(!nv||VIL[VIL.length-1].cid===v[nv-1].id))return;
+  try{coRestore()}catch(e){console.error('[COLONIES] carte',e)}}
 {const _fo=fixOldSave;fixOldSave=function(){try{coRestore()}catch(e){console.error('[COLONIES]',e)}return _fo.apply(this,arguments)}}
 {const _ps=powStatic;powStatic=function(){const r=_ps.apply(this,arguments);try{if(MONDE&&S&&S.colo)coRestore()}catch(e){console.error('[COLONIES]',e)}return r}}
 {const _ng=newGame;newGame=function(){try{if(MONDE){coBase();coReset()}}catch(e){console.error('[COLONIES]',e)}const r=_ng.apply(this,arguments);
@@ -17955,7 +17959,6 @@ function coHome(x,y,side){let b=null,bd=1e9;for(const n of N){if(n.col||ownerN(n
 // peut-on fonder ici ? {ok, why, t (ville de rattachement), site, own (maître des terres)}
 function coCheck(x,y,side,marge){const MIN=CO_MIN+(marge||0);
   if(!MONDE)return {ok:false,why:"seulement sur la carte du monde"};
-  if((S.communautes||[]).some(c=>Math.hypot(c.x-x,c.y-y)<35))return {ok:false,why:'à moins de 35 km d’une communauté'};
   const st=coSiteAt(x,y),pres=st&&st.pres;
   for(const n of N){if(n.col)continue;const d=Math.hypot(n.x-x,n.y-y);if(n.id===pres&&d>=5)continue;if(d<MIN)return {ok:false,why:d<2?`dans ${n.n} : éloignez-vous de 15 km au moins`:`à ${Math.round(d)} km ${deN(n.n)} (15 km au moins)`}}
   if(!landFast(x,y)||!isLand(x,y))return {ok:false,why:'sur l\'eau'};
@@ -17984,6 +17987,10 @@ function coChemin(v){const r=nearestRoad(v.x,v.y,30);let tgt=null,best=r?r.d:1e9
   v.chL=0;for(let q=1;q<v.ch.length;q++)v.chL+=Math.hypot(v.ch[q][0]-v.ch[q-1][0],v.ch[q][1]-v.ch[q-1][1]);
   let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of v.ch){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}v.chB=[a,b,c,d];
   const key=vBucket(v.x,v.y);if(!CHB.has(key))CHB.set(key,[]);CHB.get(key).push(v)}
+// enregistrement d'un village fondé (colons du bloc 121, armée ou ancienne communauté du bloc 160) : une seule fabrique
+function coCreate(side,x,y,ck,pop,nom){coSync();const C=coState(),t=N[ck.t],site=ck.site||null;
+  const r={id:'cv'+(C.vN=(C.vN||0)+1),x,y,k:coKOf(pop),t:t.id,side,n:nom||(site?site.n:coName(side,t.i)),pop,d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
+  C.v.push(r);coVilAdd(r);return r}
 const coColons=a=>a&&!a.dead?a.units.filter(u=>u.t==='colons'):[];
 // fonder : un régiment de colons de l'armée a est consommé
 function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=y!=null?y:a.y;const C=coState();
@@ -17991,9 +17998,8 @@ function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=
   // arrivés un peu à côté du site choisi : on cherche à moins de 4 km (les colons font les derniers pas)
   if(!ck.ok&&a.coT!==undefined)for(const R of [1.5,3,4]){for(let q=0;q<12&&!ck.ok;q++){const px=x+Math.cos(q/12*6.2832)*R,py=y+Math.sin(q/12*6.2832)*R,c=coCheck(px,py,a.side);if(c.ok){ck=c;x=px;y=py}}if(ck.ok)break}
   if(!ck.ok)return null;
-  const t=N[ck.t],pop=Math.round(u.men),id='cv'+(C.vN=(C.vN||0)+1),site=ck.site;
-  const r={id,x,y,k:coKOf(pop+(site?150:0)),t:t.id,side:a.side,n:site?site.n:coName(a.side,t.i),pop:pop+(site?150:0),d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
-  C.v.push(r);coVilAdd(r);a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
+  const t=N[ck.t],pop=Math.round(u.men),site=ck.site,r=coCreate(a.side,x,y,ck,pop+(site?150:0));
+  a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
   if(typeof indOnFound==='function')try{indOnFound(a.side,x,y)}catch(e){console.error(e)}
   // sur les terres d'une nation amérindienne : elle s'en souvient (sauf si le fil Diplomatie s'en charge ou si la terre est cédée)
   else if(ck.own&&FAC[ck.own]&&FAC[ck.own].a&&S.fac[ck.own]){S.fac[ck.own][a.side]=(S.fac[ck.own][a.side]||0)-6;if(a.side===ME())log(`Les ${FAC[ck.own].n} voient d'un mauvais œil des colons s'installer sur leurs terres.`)}
@@ -18017,19 +18023,20 @@ function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y
     const f=r.nation===undefined?(r.nation=indLandAt(r.x,r.y)):r.nation;
     const o=ownerN(v.t);
     if(f&&S.fac[f]&&o){
-      if(indWarPw(f)===o)return Math.min(k,-.06);
+      if(indWarPw(f)===o)return etFort(r)?Math.min(k,0):Math.min(k,-.06); // à l'abri d'un fort, on tient (bloc 160)
       if(indCeded(f,o))k+=.015;
       if(o===ME()&&trHas(f,'commerce')||o!==ME()&&indPtrOf(f).some(t=>t.p===o&&t.k==='commerce'))k+=.025;
       if(!indCeded(f,o))k-=Math.min(.06,.012*indPress(f,o));
     }
   }
   if(r.atelier&&S.day<r.atelier.fin&&ownerN(v.t)===r.atelier.side)k+=.12;
+  if(r.famine)k=Math.min(k,0); // grenier vide (bloc 160) : plus personne ne vient
   return k}
-const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
+const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);if(k<0)return null;let v=VIL[CO_BASE.vil+k];if(!v||v.cid!==r.id){coSync();v=VIL[CO_BASE.vil+k]}return v&&v.cid===r.id?v:null};
 function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
     const o=ownerN(v.t);if(o===ME())log(`${v.n} ${up?'grandit : c\'est maintenant un '+VK[k].n.toLowerCase():'décline : ce n\'est plus qu\'un '+VK[k].n.toLowerCase()} (${Math.round(r.pop)} habitants).`)}
   if(r.k==='bourg'&&r.pop>=CO_PROMO&&typeof coPromote==='function')coPromote(r)}
-function coGrowth(){const C=coState();
+function coGrowth(){coSync();const C=coState();
   for(let i=0;i<C.v.length;i++){const r=C.v[i],v=VIL[CO_BASE.vil+i];if(!v||r.k==='ville')continue;const o=ownerN(v.t);
     if(!o||!isMajor(o)){continue}
     if(vRuined(v)){r.pop=Math.max(50,r.pop*(1-.002));coGrowK(v);continue}
@@ -18521,7 +18528,6 @@ function comTick(dd){if(!S.com)return;for(const c of S.com.cv){if(c.t>=c.km)cont
 
 /* ---- chaque mois ---- */
 function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
-  communityMonth();
   // le marché d'Europe se remet peu à peu ; son humeur varie un peu
   for(const g of MCK){C.G[g]=Math.round(C.G[g]*.85*10)/10;C.dr[g]=Math.max(.8,Math.min(1.2,C.dr[g]+(Math.random()-.5)*.08+(1-C.dr[g])*.1))}
   // entrepôts d'Europe : les villes de la métropole fabriquent les produits d'Europe
@@ -18738,36 +18744,7 @@ function comSide(){if(!comOn()||!S.com||!sel||sel.n==null)return;const n=N[sel.n
 {const _rsC=renderSide;renderSide=function(){const r=_rsC.apply(this,arguments);try{comSide()}catch(e){console.error(e)}return r}}
 
 /* ---- sur la carte : convois, flotte de l'argent, comptoirs ---- */
-// Quartier des artisans, sous les maisons. Le temps simulé respecte la pause.
-function communityMill(g,c){
-  if(c.pop<300)return;
-  const t=S.day*DAY_S+c.x,war=communityWar(c);
-  g.save();
-  g.translate(-16,-5);
-  g.fillStyle='#efd6a0';
-  g.beginPath();g.moveTo(-5,4);g.lineTo(-3,-10);g.lineTo(3,-10);g.lineTo(5,4);g.closePath();g.fill();g.stroke();
-  g.fillStyle='#85422b';
-  g.beginPath();g.moveTo(-5,-10);g.lineTo(0,-15);g.lineTo(5,-10);g.closePath();g.fill();g.stroke();
-  g.translate(0,-10);g.rotate(war?.55:t*.72);
-  for(let j=0;j<4;j++){
-    g.rotate(Math.PI/2);
-    g.fillStyle='#fff2c4';g.fillRect(2,-2,7,2);g.strokeRect(2,-2,7,2);
-  }
-  g.fillStyle='#50351e';g.beginPath();g.arc(0,0,1.5,0,7);g.fill();
-  g.restore();
-  if(c.pop<450)return;
-  // Atelier à cheminée, foyer éteint en temps de guerre.
-  g.save();g.translate(5,-13);
-  g.fillStyle='#88452e';g.fillRect(-2,-9,4,10);g.strokeRect(-2,-9,4,10);
-  if(!war)for(let j=0;j<4;j++){
-    const f=((t*.35+j/4)%1+1)%1;
-    g.globalAlpha=.75*(1-f);g.fillStyle='#f5ecdd';
-    g.beginPath();g.arc(5*f+Math.sin(f*5),-10-12*f,1.3+2*f,0,7);g.fill();
-  }
-  g.restore();
-}
 function drawCom(s){if(!comOn()||!S.com)return;const C=S.com,me=ME(),now=performance.now()/1000;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-  communityDraw(s);
   if(s>.25)for(const id in C.cpt){const n=comNode(id);if(!n)continue;const X=n.x*s+view.ox,Y=n.y*s+view.oy;
     ctx.fillStyle=comRgb(C.cpt[id].side);ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+9,Y-4);ctx.stroke();
     ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+16,Y-11.5);ctx.lineTo(X+9,Y-9);ctx.closePath();ctx.fill();ctx.stroke();
@@ -18863,7 +18840,7 @@ function indLandAt(x,y){for(const f of indList())if(indLandHas(f,x,y))return f;r
 // établissements d'une puissance sur les terres d'une nation : ses lieux, plus les villages fondés en cours de partie (VIL après IND_VIL0)
 let IND_VIL0=null,IND_SC={},IND_SD=-1;
 function indSettled(f,p){const d=Math.floor(S.day),key=f+'|'+p;if(d!==IND_SD){IND_SC={};IND_SD=d}if(IND_SC[key]!=null)return IND_SC[key];return IND_SC[key]=indSettled0(f,p)}
-function indSettled0(f,p){let k=(S.communautes||[]).filter(c=>c.side===p&&c.f===f).length;for(const n of N)if(!n.col&&ownerN(n.i)===p&&indLandHas(f,n.x,n.y))k++;
+function indSettled0(f,p){let k=0;for(const n of N)if(!n.col&&ownerN(n.i)===p&&indLandHas(f,n.x,n.y))k++;
   try{if(IND_VIL0==null)IND_VIL0=VIL.length;for(let i=IND_VIL0;i<VIL.length;i++){const v=VIL[i];if(v&&ownerN(v.t)===p&&indLandHas(f,v.x,v.y))k++}}catch(e){}return k}
 const indCeded=(f,p)=>S.ind?.ces?.[indKey(f,p)]!=null;
 const indPress=(f,p)=>indCeded(f,p)?0:Math.max(0,indSettled(f,p)-((S.ind&&S.ind.base[indKey(f,p)])||0));
@@ -19235,10 +19212,10 @@ function atlasOpen(){
     const [x,y]=atlasXY(n.x,n.y);g.save();g.translate(x,y);g.rotate(Math.PI/4);
     g.fillStyle='#ffdb83';g.fillRect(-3,-3,6,6);g.strokeRect(-3,-3,6,6);g.restore();
   }
-  for(const site of S.communautes||[])if(site.side===me){
+  for(const site of etList())if(etOwner(site)===me){
     const [x,y]=atlasXY(site.x,site.y);g.fillStyle='#95fff0';g.fillRect(x-4,y-4,8,8);g.strokeRect(x-4,y-4,8,8);
-    const b=document.createElement('button');b.textContent=site.name+' · '+site.pop+' hab.';
-    b.onclick=()=>{closeModal();centerOn(site.x,site.y,2);communityOpen(site)};box.appendChild(b);
+    const b=document.createElement('button');b.textContent=site.n+' · '+Math.round(site.pop)+' hab.';
+    b.onclick=()=>etOpen(site);box.appendChild(b);
   }
   const [x,y]=atlasXY(...toWorld(cv.clientWidth/2,cv.clientHeight/2));
   g.strokeStyle='#fff5d2';g.beginPath();g.arc(x,y,10,0,7);g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke();
@@ -19258,161 +19235,173 @@ if(MONDE){
   const b=document.createElement('button');b.id='atlasBtn';b.type='button';b.textContent='N ↑';
   b.title='Atlas de campagne · nord en haut';b.onclick=atlasOpen;$('zoom').prepend(b);
 }
-/* ================= COMMUNAUTÉS D'AMÉRIQUE ================= */
-// Les sites autonomes ne changent jamais l'ordre des villes N des sauvegardes.
-function communityReason(a){
-  if(MP.role||S.mpP)return 'Fondation disponible en solo.';
-  if(!a||!S.armies.includes(a)||a.side!==ME()||a.dead||a.g||a.ship||a.inG||!a.units.length)return 'Sélectionnez une armée de campagne à terre.';
+/* ================= ÉTABLISSEMENTS : UN SEUL SYSTÈME (ticket 15, déc. 2026) ================= */
+/* Les communautés du bloc 148 (S.communautes, solo seulement) rejoignent les villages fondés des blocs 120 à 126 (S.colo.v).
+   Il n'y a plus qu'une liste : S.colo.v. Ce bloc apporte aux villages ce que les communautés avaient en propre :
+   - le grenier : chaque mois, récolte selon le terrain et la saison, apports d'un traité de commerce et des voisins,
+     consommation ; grenier vide, des habitants partent et plus personne ne vient (coRate, bloc 121) ;
+   - les refuges : en guerre contre la nation dont il occupe les terres, un village sans fort se vide ; ses habitants
+     rejoignent un village de la même puissance gardé par un fort, à 45 km au plus ; un village gardé tient ;
+   - le lien avec les traités : cession, commerce et guerre pèsent sur le grenier et la croissance, la fiche du village
+     mène à la diplomatie de la nation ;
+   - les gestes du joueur : livrer des vivres, accueillir des habitants, élever une palissade, fonder un poste avec une armée.
+   Tout passe par l'état de la partie (S.colo, S.gold) : l'IA et le multijoueur suivent les mêmes règles.
+   Reprise : les communautés d'une ancienne sauvegarde deviennent des villages (etMigrate), sans perte d'habitants,
+   de grenier ni de fort. Champs ajoutés à un village : grain (réserve), famine, nation (terres de qui), anc (ancienne communauté). */
+const ET_ABRI=3,ET_REFUGE=45,ET_VOISIN=90,ET_MOIS=5,ET_POSTE={or:120,pop:60},ET_ACCUEIL={or:80,pop:40},ET_PALISSADE={or:180,pop:100};
+const ET_SOL={plaine:1.28,foret:1.04,marais:.70,montagne:.80,desert:.60};
+const etList=()=>(S&&S.colo&&S.colo.v||[]).filter(r=>r.k!=='ville');
+function etOwner(r){const v=coVilOf(r);return v?ownerN(v.t):r.side}
+function etNation(r){if(!S.ind)return null;if(r.nation===undefined)r.nation=indLandAt(r.x,r.y);return r.nation&&S.fac[r.nation]?r.nation:null}
+function etWar(r,o){const f=etNation(r);return !!f&&indWarPw(f)===(o||etOwner(r))}
+// fort de la puissance, avec garnison, à moins de 3 km : il garde le village
+function etFort(r,o){o=o||etOwner(r);return coFortNear(r.x,r.y,ET_ABRI,f=>f.side===o&&f.g>0)}
+const etTraite=(f,o)=>o===ME()?trHas(f,'commerce'):indPtrOf(f).some(t=>t.p===o&&t.k==='commerce');
+// Budget du mois en unités de vivres (une unité nourrit 25 habitants un mois). Calcul pur, utilisé par la fiche, le registre,
+// la Compagnie de l'Atlantique et le bilan mensuel. Un village sans grenier connu reçoit deux mois de réserve.
+function etBudget(r){
+  const o=etOwner(r),f=etNation(r),war=etWar(r,o),demand=Math.ceil(r.pop/25),stock=r.grain??2*demand,cap=ET_MOIS*demand;
+  const terr=terrainAt(r.x,r.y),cold=seasonAt(r.x,r.y,season())==='Hiver',agr=ET_SOL[terr]??1;
+  const trade=!!f&&!war&&etTraite(f,o);
+  const next=etList().some(u=>u!==r&&u.pop>=100&&Math.hypot(u.x-r.x,u.y-r.y)<ET_VOISIN&&etOwner(u)===o&&!etWar(u,o));
+  const harvest=Math.round(demand*agr*(cold?.45:1.13))+(r.pop>=300?2:0);
+  const imports=(trade?Math.max(3,Math.round(demand*.15)):0)+(next?Math.max(1,Math.round(demand*.05)):0);
+  const balance=harvest+imports-demand,shortage=Math.max(0,-stock-balance),reserve=Math.min(cap,Math.max(0,stock+balance));
+  return {stock,demand,cap,harvest,imports,cold,trade,next,shortage,reserve,balance,war,departs:shortage?Math.min(Math.max(0,r.pop-50),2*shortage):0}
+}
+// village gardé le plus proche, de la même puissance, à 45 km au plus
+function etRefuge(r,o){o=o||etOwner(r);let best=null,dist=ET_REFUGE;
+  for(const u of etList()){if(u===r||etOwner(u)!==o)continue;const d=Math.hypot(u.x-r.x,u.y-r.y);if(d<=dist&&etFort(u,o)&&etPlaces(u,o)>0){best=u;dist=d}}
+  return best}
+// places de refuge du mois : la garnison prévue du fort (blockhaus 60, palissade 150, bastionné 400), moins les déjà accueillis
+function etPlaces(u,o){const f=etFort(u,o);return f?Math.max(0,FK[f.k].g-(u.acc&&u.acc.m===etMoisN()?u.acc.n:0)):0}
+const etMoisN=()=>Math.floor(S.day/30);
+const etDit=(o,t)=>{if(o===ME())log(t)};
+// ---- bilan du mois : greniers, disettes, exodes ----
+function etMonth(){if(!COLO_ON()||!CO_BASE)return;
+  const L=etList().map(r=>[r,etOwner(r)]).filter(([,o])=>o&&isMajor(o));
+  const B=new Map();for(const [r,o] of L)if(!etWar(r,o))B.set(r,etBudget(r)); // tous les budgets avant le premier changement
+  for(const [r,o] of L){const v=coVilOf(r);
+    if(etWar(r,o)){r.famine=false;
+      if(etFort(r,o))continue;
+      const partis=Math.min(Math.max(0,Math.round(r.pop)-50),Math.max(12,Math.round(r.pop*.04)));if(!partis)continue;
+      r.pop-=partis;const abri=etRefuge(r,o);
+      if(abri){const n=Math.min(partis,etPlaces(abri,o));abri.pop+=n;abri.acc={m:etMoisN(),n:(abri.acc&&abri.acc.m===etMoisN()?abri.acc.n:0)+n};
+        etDit(o,`${r.n} : la guerre chasse ${partis} habitants, ${n} trouvent refuge à ${abri.n}.`);const av=coVilOf(abri);if(av)coGrowK(av)}
+      else if(!r.exode)etDit(o,`${r.n} : la guerre chasse les habitants, et aucun village gardé par un fort n'est à moins de ${ET_REFUGE} km.`);
+      r.exode=1;if(v)coGrowK(v);continue}
+    r.exode=0;const b=B.get(r);if(!b)continue;
+    r.grain=b.reserve;
+    if(b.shortage){r.pop-=b.departs;if(!r.famine)etDit(o,`${r.n} manque de vivres : des habitants partent. Livrez des vivres depuis sa fiche ou par la Compagnie.`)}
+    r.famine=!!b.shortage;if(v&&b.departs)coGrowK(v)}
+  for(const s of sidesList())if(!isHuman(s)&&isMajor(s))try{etAi(s)}catch(e){console.error('[ÉTABLISSEMENTS] IA',e)}}
+// l'ordinateur secourt son village le plus affamé quand le trésor le permet
+function etAi(side){const L=etList().filter(r=>r.famine&&etOwner(r)===side&&!etWar(r,side)).sort((a,b)=>b.pop-a.pop);
+  for(const r of L){if((S.gold[side]||0)<200+etReliefCost(r))break;etRelief(r,side)}}
+{const _dE=daily;daily=function(d){const r=_dE.apply(this,arguments);
+  try{if(COLO_ON()&&!S.cur&&!S.over&&Math.floor(S.day)%30===0)etMonth()}catch(e){console.error('[ÉTABLISSEMENTS] mois',e)}return r}}
+// ---- gestes ----
+const etMine=(r,side)=>!!r&&r.k!=='ville'&&coState().v.includes(r)&&etOwner(r)===(side||ME());
+const etReliefCost=r=>Math.max(35,Math.round(Math.ceil(r.pop/25)*2.2));
+// deux mois de vivres, dans la limite du grenier
+function etRelief(r,side){side=side||ME();if(!etMine(r,side)||etWar(r,side))return false;
+  const b=etBudget(r),cost=etReliefCost(r);if(b.stock>=b.cap||!(S.gold[side]>=cost))return false;
+  S.gold[side]-=cost;r.grain=Math.min(b.cap,b.stock+2*b.demand);if(etBudget(r).shortage===0)r.famine=false;return true}
+function etInvite(r,side){side=side||ME();if(!etMine(r,side)||etWar(r,side)||r.famine||r.pop>CO_PROMO-ET_ACCUEIL.pop||!(S.gold[side]>=ET_ACCUEIL.or))return false;
+  S.gold[side]-=ET_ACCUEIL.or;r.pop+=ET_ACCUEIL.pop;const v=coVilOf(r);if(v)coGrowK(v);return true}
+// palissade payée par le trésor (sans armée du génie) : un fort ordinaire du bloc 123, au village même
+function etPalissadeWhy(r,side){side=side||ME();if(!etMine(r,side))return 'Ce village ne dépend pas de vous.';
+  if(etWar(r,side))return 'La guerre empêche le chantier.';if(coFortNear(r.x,r.y,6))return 'Un fort se dresse déjà à moins de 6 km.';
+  if(r.pop<ET_PALISSADE.pop)return ET_PALISSADE.pop+' habitants requis.';if(!(S.gold[side]>=ET_PALISSADE.or))return 'Il faut '+ET_PALISSADE.or+' or.';return ''}
+function etPalissade(r,side){side=side||ME();if(etPalissadeWhy(r,side))return null;S.gold[side]-=ET_PALISSADE.or;const f=etFortAdd(side,r.x,r.y,'palissade');
+  etDit(side,`${r.n} s'entoure d'une palissade : ${f.n}.`);return f}
+function etFortAdd(side,x,y,k,jour){const C=coState(),f={id:'ft'+(C.fN=(C.fN||0)+1),k,n:ftName(side),x,y,side,g:FK[k].g,food:FK[k].food*.5,d:jour??Math.floor(S.day)};C.f.push(f);TGEN++;return f}
+// ---- fondation par une armée : un poste de 60 habitants, aux règles des villages (coCheck) ----
+function etFoundWhy(a){
+  if(!COLO_ON()||!a||!S.armies.includes(a)||a.dead||a.g||a.ship||a.inG||!a.units.length||ncArmy(a))return 'Sélectionnez une armée de campagne à terre.';
   if(a.legs.length)return 'Arrêtez la marche pour reconnaître le site.';
-  if(lonOf(a.x,a.y)>=AMER_LON||!isLand(a.x,a.y))return 'Rejoignez les terres américaines.';
-  const near=t=>Math.hypot(a.x-t.x,a.y-t.y)<35;
-  if((S.colo?.v||[]).some(near)||N.some(n=>!n.col&&near(n))||(S.communautes||[]).some(near))return 'Éloignez-vous de 35 km des autres implantations.';
-  const rule=indCanSettle(ME(),a.x,a.y);
-  if(!rule.ok)return rule.why;
-  if(rule.f&&indWarPw(rule.f)===ME())return 'La guerre empêche toute fondation.';
-  if(!(S.gold[ME()]>=120))return 'Il faut 120 or.';
-  return '';
-}
-function communityFound(a){
-  if(communityReason(a))return false;
-  const side=ME(),{x,y}=a,{f}=indCanSettle(side,x,y);
-  const list=S.communautes||(S.communautes=[]);
-  let number=list.length+1;
-  while(list.some(t=>t.name==='Établissement '+number))number++;
-  const c={side,x,y,f,name:'Établissement '+number,pop:60,fort:false,day:Math.floor(S.day)};
-  S.gold[side]-=120;list.push(c);IND_SD=-1;indOnFound(side,x,y);
-  log(c.name+' fondé par '+sideName(side)+'.');return c;
-}
-function communityWar(c){return !!c.f&&indWarPw(c.f)===c.side}
-// Les cessions sont consultées chaque mois : un traité peut évoluer après la fondation.
-function communityGrowth(c){
-  if(communityWar(c))return 0;
-  return 6+(c.f&&comNatRel(c.f,c.side)>.6?6:0)+(c.f&&S.ind&&indCeded(c.f,c.side)?2:0);
-}
-function communityRefuge(c){
-  let best=null,dist=Infinity;
-  for(const t of S.communautes||[]){
-    if(!t.fort||t.side!==c.side||t.pop>=600||t===c)continue;
-    const d=Math.hypot(t.x-c.x,t.y-c.y);
-    if(d<=45&&d<dist){best=t;dist=d}
-  }
-  return best;
-}
-// Budget en unités vivrières par mois. Les paramètres sont des hypothèses de jeu.
-// Calcul pur utilisé aussi par le panneau. Les anciens sites reçoivent deux mois de réserve.
-function communityBudget(c){
-  const demand=Math.ceil(c.pop/25),stock=c.grain??2*demand;
-  const terr=terrainAt(c.x,c.y),cold=seasonAt(c.x,c.y,season())==='Hiver';
-  const agr=({plaine:1.28,foret:1.04,marais:.70,montagne:.80,desert:.60})[terr]??1;
-  const trade=c.f&&S.ind&&trHas(c.f,'commerce')&&!communityWar(c);
-  const next=(S.communautes||[]).some(u=>u!==c&&u.side===c.side&&u.pop>=100&&!communityWar(u)&&Math.hypot(u.x-c.x,u.y-c.y)<90)
-    ||(S.colo?.v||[]).some(r=>r.side===c.side&&r.pop>=100&&Math.hypot(r.x-c.x,r.y-c.y)<90);
-  const harvest=Math.round(demand*agr*(cold?.45:1.13))+(c.pop>=300?2:0);
-  const imports=(trade?3:0)+(next?1:0);
-  const balance=harvest+imports-demand;
-  const shortage=Math.max(0,-stock-balance);
-  const reserve=Math.min(demand*5,Math.max(0,stock+balance));
-  const base=communityGrowth(c);
-  const arrivals=shortage?-Math.min(c.pop,2*shortage):Math.min(600-c.pop,Math.round((base+Number(next))*(cold?.5:1)*Math.min(1,(600-c.pop)/140)));
-  return {stock,demand,harvest,imports,cold,trade,next,shortage,reserve,arrivals,balance}
-}
-function communityRelief(c){
-  if(MP.role||S.mpP||!S.communautes?.includes(c)||c.side!==ME()||communityWar(c)||!(S.gold[c.side]>=35))return false;
-  const b=communityBudget(c);
-  if(b.stock>=5*b.demand)return false;
-  S.gold[c.side]-=35;c.grain=Math.min(5*b.demand,b.stock+2*b.demand);return true
-}
-function communityMonth(){
-  if(MP.role||S.mpP)return;
-  const budgets=new Map();
-  if(S.bnw)for(const c of S.communautes||[])if(!communityWar(c))budgets.set(c,communityBudget(c));
-  for(const c of S.communautes||[]){
-    if(communityWar(c)){
-      if(!c.fort){
-        const displaced=Math.min(c.pop,12),fort=communityRefuge(c);
-        c.pop-=displaced;
-        if(fort){
-          const n=Math.min(displaced,600-fort.pop);
-          fort.pop+=n;
-          log(c.name+' · '+n+' personnes trouvent refuge à '+fort.name+'.');
-        }
-      }
-      if(!c.pop)log(c.name+' abandonné pendant la guerre.');
-    }else{
-      const before=c.pop;
-      const b=budgets.get(c);
-      if(b){
-        c.grain=b.reserve;c.pop=Math.min(600,Math.max(0,c.pop+b.arrivals));
-        if(b.shortage&&!c.famine)log(c.name+' manque de vivres. Une livraison est possible depuis Outre-mer.');
-        if(!c.pop)log(c.name+' est abandonné, faute de vivres.');
-        c.famine=!!b.shortage;
-      }else c.pop=Math.min(600,c.pop+communityGrowth(c));
-      if(before<200&&c.pop>=200&&!c.fort)log(c.name+' devient un bourg.');
-      S.gold[c.side]+=Math.floor(c.pop/50);
-    }
-  }
-  if(S.communautes?.some(c=>!c.pop)){S.communautes=S.communautes.filter(c=>c.pop);IND_SD=-1}
-}
-function communitySupply(a){
-  return !!(MONDE&&!MP.role&&!S.mpP&&S.communautes?.some(c=>c.side===a.side&&c.fort&&Math.hypot(c.x-a.x,c.y-a.y)<=45));
-}
-function communityInvest(c,fort){
-  const cost=fort?180:80;
-  if(MP.role||S.mpP||!S.communautes?.includes(c)||c.side!==ME()||communityWar(c)||!(S.gold[c.side]>=cost))return false;
-  if(fort?c.fort||c.pop<100:c.pop>560)return false;
-  S.gold[c.side]-=cost;if(fort)c.fort=true;else c.pop+=40;return true;
-}
-function communityOpen(c){
-  if(!c||!S.communautes?.includes(c)||c.side!==ME())return;
-  const war=communityWar(c),refuge=war&&!c.fort&&communityRefuge(c);
-  const b=!war&&S.bnw?communityBudget(c):null;
-  modal(`<h2>${esc(c.name)}</h2><p>${c.pop} habitants · ${c.fort?'Fort stratégique':c.pop>=200?'Bourg':'Hameau'} · Fondation au jour ${c.day}</p>
-    <p>${war?(c.fort?'Guerre · La garnison protège les habitants.':'Guerre · Départ de 12 habitants par mois.'):b?`Prévision du mois · <b>${b.arrivals>0?'+':''}${b.arrivals} habitants</b> · ${Math.floor((c.pop+b.arrivals)/50)} or de recettes.`:'Croissance mensuelle de '+communityGrowth(c)+' habitants.'}</p>
-    ${b?`<div class="ad-ledger"><b>Grenier · ${b.stock} / ${5*b.demand}</b><p>Production ${b.harvest} · Apports ${b.imports} · Consommation ${b.demand}</p>
-    <p>${b.cold?'L’hiver réduit les récoltes. ':''}${b.next?'Une implantation voisine vous ravitaille. ':''}${b.trade?'Le traité de commerce garantit trois unités. ':''}${b.shortage?'Pénurie prévue. Des habitants partiront.':'Réserve attendue · '+b.reserve}</p>
-    <button id="coGrain" ${b.stock>=5*b.demand||S.gold[c.side]<35?'disabled':''}>Livrer jusqu’à 2 mois de vivres · 35 or</button></div>`:''}
-    ${refuge?'<p>Refuge le plus proche · '+esc(refuge.name)+' ('+(600-refuge.pop)+' places).</p>':''}
-    ${!war&&c.f?'<p>Relations avec '+esc(sideName(c.f))+' · '+(comNatRel(c.f,c.side)>.6?'Échanges favorables':'Échanges limités')+' · '+(indCeded(c.f,c.side)?'Cession reconnue':'Sans cession')+'.</p>':''}
-    <p class="sub">Le fort accueille les déplacés, protège les habitants en guerre et ravitaille les armées amies dans un rayon de 45 km.</p>
-    <div class="row"><button id="coGrow" ${war||c.pop>560||S.gold[c.side]<80?'disabled':''}>Accueillir 40 habitants · 80 or</button>
-    ${c.fort?'':'<button id="coFort" '+(war||c.pop<100||S.gold[c.side]<180?'disabled':'')+'>Fort · 100 habitants requis · 180 or</button>'}
-    ${c.f?'<button id="coTalk">'+esc(sideName(c.f))+'</button>':''}<button id="coClose">Fermer</button></div>`);
-  $('coClose').onclick=closeModal;
-  if($('coGrain'))$('coGrain').onclick=()=>{communityRelief(c);renderAll();communityOpen(c)};
-  if(c.f)$('coTalk').onclick=()=>openDip(c.f);
-  for(const id of ['coGrow','coFort'])if($(id))$(id).onclick=()=>{communityInvest(c,id==='coFort');renderAll();communityOpen(c)};
-}
-function communityScout(){
-  if(!S||!S.ind||!$('modal').hidden)return;
-  const a=sel?.a,own=a&&a.side===ME()&&!a.dead&&!a.ship&&lonOf(a.x,a.y)<AMER_LON;
-  const rule=own?indCanSettle(ME(),a.x,a.y):{},why=communityReason(a);
+  if(!coAmer(a.x,a.y)||!isLand(a.x,a.y))return 'Rejoignez les terres américaines.';
+  const ck=coCheck(a.x,a.y,a.side);if(!ck.ok)return 'On ne peut pas fonder ici : '+ck.why+'.';
+  if(ck.ind&&ck.ind.f&&indWarPw(ck.ind.f)===a.side)return 'La guerre empêche toute fondation.';
+  if(!(S.gold[a.side]>=ET_POSTE.or))return 'Il faut '+ET_POSTE.or+' or.';
+  return ''}
+function etFound(a){if(etFoundWhy(a))return null;const side=a.side,ck=coCheck(a.x,a.y,side),site=ck.site;
+  S.gold[side]-=ET_POSTE.or;const r=coCreate(side,a.x,a.y,ck,ET_POSTE.pop+(site?150:0));
+  if(typeof indOnFound==='function')try{indOnFound(side,a.x,a.y)}catch(e){console.error(e)}
+  coIncDirty=true;TGEN++;IND_SD=-1;
+  if(side===ME()||visAt(a.x,a.y)>=1)log(`${side===ME()?a.name+' fonde':sideName(side)+' fonde'} ${r.n}${site?' (site favorable)':''}, près ${deN(N[ck.t].n)} : ${Math.round(r.pop)} habitants.`);
+  return r}
+// ---- reprise d'une ancienne sauvegarde : S.communautes → S.colo.v ----
+// Appelé au début de coRestore (bloc 120), avant que les villages ne rejoignent VIL. Une communauté dont la puissance n'a plus
+// aucune ville reste dans S.communautes (rien n'est effacé) et sera reprise dès qu'une ville existe.
+function etMigrate(){const L=S&&S.communautes;if(!MONDE||!Array.isArray(L))return 0;if(!L.length){delete S.communautes;return 0}
+  const C=coState(),reste=[];let n=0;
+  for(const c of L){const t=c&&c.side&&coHome(c.x,c.y,c.side);if(!t){if(c)reste.push(c);continue}
+    const pop=Math.max(1,Math.round(+c.pop||0));
+    const r={id:'cv'+(C.vN=(C.vN||0)+1),x:c.x,y:c.y,k:coKOf(pop),t:t.id,side:c.side,n:c.name||coName(c.side,t.i),pop,d:c.day??Math.floor(S.day),site:null,
+      cul:cityStyle(t),seed:1+Math.floor(hash(c.x*7,c.y*3)*1e6),nation:c.f||null,anc:1};
+    if(c.grain!=null)r.grain=c.grain;if(c.famine)r.famine=true;
+    C.v.push(r);n++;
+    if(c.fort&&!coFortNear(c.x,c.y,ET_ABRI,f=>f.side===c.side))etFortAdd(c.side,c.x,c.y,'palissade',c.day)}
+  if(reste.length)S.communautes=reste;else delete S.communautes;
+  if(n)try{log(`Reprise : ${n} communauté${n>1?'s deviennent des villages':' devient un village'} de vos colonies (Outre-mer).`)}catch(e){}
+  return n}
+// ---- fiche du village : grenier, nation voisine, gestes ----
+function etBox(r){const me=ME(),o=etOwner(r),mine=o===me,f=etNation(r),war=etWar(r,o),fort=etFort(r,o),b=war?null:etBudget(r);let h='<h3>Grenier et habitants</h3>';
+  if(war){const abri=!fort&&etRefuge(r,o);h+=`<p class="sub"><b style="color:var(--bad)">Guerre avec ${esc(sideName(f))}.</b> ${fort?esc(fort.n)+' garde les habitants : le village tient.':abri?'Sans fort, les habitants partent chaque mois ; ils trouvent refuge à '+esc(abri.n)+' ('+etPlaces(abri,o)+' places ce mois-ci).':'Sans fort, les habitants partent chaque mois, et aucun village gardé n\'est à moins de '+ET_REFUGE+' km.'}</p>`}
+  else{h+=`<p class="sub">Grenier <b>${Math.round(b.stock)} / ${b.cap}</b> unités. Ce mois : récolte ${b.harvest}, apports ${b.imports}, consommation ${b.demand}.
+    ${b.cold?'L\'hiver réduit la récolte. ':''}${b.trade?'Le traité de commerce apporte des vivres. ':''}${b.next?'Un village voisin aide. ':''}${b.shortage?'<b style="color:var(--bad)">Disette : '+b.departs+' habitants partiront et plus personne ne viendra.</b>':(r.famine?'<b style="color:var(--bad)">Disette : plus personne ne vient tant que le grenier est vide.</b> ':'')+'Réserve attendue : '+b.reserve+'.'}</p>`}
+  if(f&&!war)h+=`<p class="sub">Terres ${deN(sideName(f))} : ${indCeded(f,o)?'cession reconnue':'sans cession'}, ${etTraite(f,o)?'traité de commerce en vigueur':'pas de traité de commerce'}.</p>`;
+  if(fort&&!war)h+=`<p class="sub">${esc(fort.n)} garde le village : en guerre, il tient et accueille les réfugiés des villages voisins.</p>`;
+  if(!mine)return h;
+  const B=(id,t,tt,dis)=>`<button id="${id}" type="button" title="${esc(tt)}" ${dis?'disabled':''}>${t}</button>`,g=S.gold[me]||0,pw=etPalissadeWhy(r,me);
+  h+='<div class="row">'+B('etGrain',`Livrer des vivres · ${etReliefCost(r)} or`,'Deux mois de vivres, dans la limite du grenier.',war||b.stock>=b.cap||g<etReliefCost(r))
+    +B('etGrow',`Accueillir ${ET_ACCUEIL.pop} habitants · ${ET_ACCUEIL.or} or`,'Des engagés rejoignent le village. Impossible en temps de disette ou de guerre.',war||r.famine||r.pop>CO_PROMO-ET_ACCUEIL.pop||g<ET_ACCUEIL.or)
+    +(fort?'':B('etFort',`Palissade · ${ET_PALISSADE.or} or`,pw||'Un fort à palissade au village : il garde les habitants en guerre, accueille les réfugiés et ravitaille vos armées.',!!pw))
+    +(f?B('etTalk',esc(sideName(f)),'Ouvrir la diplomatie avec cette nation.'):'')+'</div>';
+  return h}
+{const _rsE=renderSide;renderSide=function(){const out=_rsE.apply(this,arguments);try{
+  if(!COLO_ON()||!sel||sel.v==null)return out;const v=VIL[sel.v],r=v&&v.colo&&v.rec,el=$('side');if(!r||r.k==='ville'||!el)return out;
+  if(etOwner(r)!==ME()&&visAt(r.x,r.y)<1)return out;
+  const box=document.createElement('div');box.className='coBox etBox';box.innerHTML=etBox(r);el.appendChild(box);
+  const on=(id,f)=>{const e=box.querySelector('#'+id);if(e)e.onclick=()=>{f();renderAll()}};
+  on('etGrain',()=>etRelief(r));on('etGrow',()=>etInvite(r));on('etFort',()=>etPalissade(r));on('etTalk',()=>openDip(etNation(r)));
+}catch(e){console.error('[ÉTABLISSEMENTS] fiche',e)}return out}}
+// ouvrir la fiche d'un village depuis une liste (Outre-mer, atlas, alertes)
+function etOpen(r){const v=coVilOf(r);if(!v)return;closeModal();sel={v:v.id};centerOn(r.x,r.y,Math.max(view.s,6));renderAll()}
+// ---- reconnaître un site avec une armée (bouton ⚑ et registre des établissements) ----
+function etScout(){
+  if(!S||!COLO_ON()||!$('modal').hidden)return;
+  const a=sel&&sel.a,own=a&&a.side===ME()&&!a.dead&&!a.ship&&coAmer(a.x,a.y),why=etFoundWhy(own?a:null);
+  let rule={};if(own&&S.ind)try{rule=indCanSettle(ME(),a.x,a.y)||{}}catch(e){}
   modal(`<h2>Expédition en Amérique</h2>
     <p>${own?esc(a.name):'Sélectionnez une armée en Amérique pour reconnaître le terrain.'}</p>
-    ${rule.f?'<p>Terres de '+esc(sideName(rule.f))+' · '+(rule.ceded?'Cession obtenue':esc(rule.why)+(rule.ok?' (−6 de relations)':''))+'</p><button id="coTalk">Diplomatie</button>':''}
-    <p>${esc(why)||'La fondation accueille 60 habitants. Retrouvez ensuite la communauté dans l’atlas N ↑.'}</p>
-    <div class="row"><button id="coFound" ${why?'disabled':''}>Fonder · 120 or</button><button id="coClose">Fermer</button></div>`);
+    ${rule.f?'<p>Terres de '+esc(sideName(rule.f))+' · '+(rule.ceded?'Cession obtenue':esc(rule.why||'')+(rule.ok?' (−6 de relations)':''))+'</p><button id="coTalk">Diplomatie</button>':''}
+    <p>${esc(why)||'L\'armée laisse un poste de '+ET_POSTE.pop+' habitants : un village de vos colonies, comme ceux que fondent les colons. Retrouvez-le dans Outre-mer.'}</p>
+    <div class="row"><button id="coFound" ${why?'disabled':''}>Fonder un poste · ${ET_POSTE.or} or</button><button id="coClose">Fermer</button></div>`);
   $('coClose').onclick=closeModal;
   if(rule.f)$('coTalk').onclick=()=>openDip(rule.f);
-  $('coFound').onclick=()=>{const c=communityFound(a);if(c){renderAll();communityOpen(c)}};
-}
-function communityDraw(s){
-  for(const c of S.communautes||[]){
-    if(c.side!==ME())continue;
-    const x=c.x*s+view.ox,y=c.y*s+view.oy;
-    ctx.save();nordDroit(x,y);ctx.translate(x,y);ctx.lineWidth=2;ctx.strokeStyle='#271c12';
-    ctx.fillStyle=communityWar(c)?'#ff8660':'#fae0a1';
-    if(s>.4)communityTown(ctx,c,s);else{ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);
-    if(c.fort)for(const dx of [-8,4])for(const dy of [-8,4])ctx.fillRect(dx,dy,4,4);}
-    if(s>.4){ctx.textAlign='center';ctx.font='bold 13px Georgia';ctx.strokeText(c.name,0,31);ctx.fillText(c.name,0,31)}
-    ctx.restore();
-  }
+  $('coFound').onclick=()=>{const r=etFound(a);if(r)etOpen(r)};
 }
 if(MONDE){
-  const b=document.createElement('button');b.type='button';b.id='coScout';b.title='Reconnaître un site et fonder une communauté en Amérique';
-  b.textContent='⚑';b.onclick=communityScout;$('zoom').prepend(b);
+  const b=document.createElement('button');b.type='button';b.id='coScout';b.title='Reconnaître un site et fonder un poste en Amérique';
+  b.textContent='⚑';b.onclick=etScout;$('zoom').prepend(b);
 }
+// ---- sur la carte : à moyen zoom, les villages fondés gardent le dessin des communautés (maisons, palissade, fanion, nom) ----
+// Au-delà de 14 px/km, les maisons à l'échelle et les noms du bloc 012 prennent le relais. Les villages des autres ne sont dessinés que s'ils sont vus.
+function etDraw(s){if(!COLO_ON()||!CO_BASE||s>=14)return;const me=ME(),W=cv.clientWidth,H=cv.clientHeight;
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  for(const r of etList()){const x=r.x*s+view.ox,y=r.y*s+view.oy;if(x<-60||y<-60||x>W+60||y>H+60)continue;
+    const o=etOwner(r);if(!o||!FAC[o]||o!==me&&visAt(r.x,r.y)<1)continue;
+    const war=etWar(r,o),c={x:r.x,pop:r.pop*.3,fort:!!etFort(r,o),war,flag:o===me?'#ffd778':'rgb('+FAC[o].c+')'}; // 0,3 : seuils de dessin des communautés (600 habitants au plus)
+    ctx.save();nordDroit(x,y);ctx.translate(x,y);ctx.lineWidth=2;ctx.strokeStyle='#271c12';ctx.fillStyle=war||r.famine?'#ff8660':'#fae0a1';
+    if(s>.4)etTown(ctx,c,s);else{ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);if(c.fort)for(const dx of [-8,4])for(const dy of [-8,4])ctx.fillRect(dx,dy,4,4)}
+    if(s>.4){ctx.textAlign='center';ctx.font='bold 13px Georgia';ctx.strokeText(r.n,0,31);ctx.fillText(r.n,0,31)}
+    ctx.restore()}
+  ctx.restore()}
+{const _dcE=drawCom;drawCom=function(s){const out=_dcE.apply(this,arguments);try{etDraw(s)}catch(e){console.error('[ÉTABLISSEMENTS] dessin',e)}return out}}
 // Maisons à pignon, palissade et fanion. Aucun tirage aléatoire dans le rendu.
-function communityTown(g,c,s){
+function etTown(g,c,s){
   const k=Math.min(1.25,.65+s*.2);
   g.save();g.scale(k,k);g.lineJoin='round';g.lineWidth=1.2;g.strokeStyle='#32251c';
   g.fillStyle='rgba(27,21,13,.38)';g.beginPath();g.ellipse(2,5,23,10,0,0,7);g.fill();
@@ -19421,7 +19410,7 @@ function communityTown(g,c,s){
     g.strokeStyle='#dfba7a';g.beginPath();g.moveTo(x,y-5);g.lineTo(u,v-5);g.stroke();g.strokeStyle='#32251c';
   };
   if(c.fort){wall(-22,2,0,-9);wall(0,-9,22,2)}
-  communityMill(g,c);
+  etMill(g,c);
   const house=(x,y,h)=>{
     g.save();g.translate(x,y);g.fillStyle='#eed19a';g.fillRect(-5,-h,10,h);g.strokeRect(-5,-h,10,h);
     g.fillStyle='#a16645';g.fillRect(1,1-h,3,h-2);g.fillStyle='#482e21';g.fillRect(-3,-4,2,4);
@@ -19433,7 +19422,35 @@ function communityTown(g,c,s){
   if(c.fort){wall(-22,2,-3,12);wall(3,12,22,2)}
   g.beginPath();g.moveTo(13,2);g.lineTo(13,-22);g.stroke();
   const flutter=Math.sin(performance.now()*.004+c.x)*1.6;
-  g.fillStyle=communityWar(c)?'#ff6847':'#ffd778';g.beginPath();g.moveTo(13,-22);g.lineTo(25,-20+flutter);g.lineTo(13,-16);g.closePath();g.fill();g.stroke();g.restore();
+  g.fillStyle=c.war?'#ff6847':c.flag;g.beginPath();g.moveTo(13,-22);g.lineTo(25,-20+flutter);g.lineTo(13,-16);g.closePath();g.fill();g.stroke();g.restore();
+}
+// Quartier des artisans, sous les maisons. Le temps simulé respecte la pause.
+function etMill(g,c){
+  if(c.pop<300)return;
+  const t=S.day*DAY_S+c.x,war=c.war;
+  g.save();
+  g.translate(-16,-5);
+  g.fillStyle='#efd6a0';
+  g.beginPath();g.moveTo(-5,4);g.lineTo(-3,-10);g.lineTo(3,-10);g.lineTo(5,4);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#85422b';
+  g.beginPath();g.moveTo(-5,-10);g.lineTo(0,-15);g.lineTo(5,-10);g.closePath();g.fill();g.stroke();
+  g.translate(0,-10);g.rotate(war?.55:t*.72);
+  for(let j=0;j<4;j++){
+    g.rotate(Math.PI/2);
+    g.fillStyle='#fff2c4';g.fillRect(2,-2,7,2);g.strokeRect(2,-2,7,2);
+  }
+  g.fillStyle='#50351e';g.beginPath();g.arc(0,0,1.5,0,7);g.fill();
+  g.restore();
+  if(c.pop<450)return;
+  // Atelier à cheminée, foyer éteint en temps de guerre.
+  g.save();g.translate(5,-13);
+  g.fillStyle='#88452e';g.fillRect(-2,-9,4,10);g.strokeRect(-2,-9,4,10);
+  if(!war)for(let j=0;j<4;j++){
+    const f=((t*.35+j/4)%1+1)%1;
+    g.globalAlpha=.75*(1-f);g.fillStyle='#f5ecdd';
+    g.beginPath();g.arc(5*f+Math.sin(f*5),-10-12*f,1.3+2*f,0,7);g.fill();
+  }
+  g.restore();
 }
 /* Maquette du chantier : coordonnées longitudinales, hauteur, largeur.
    Projection orthographique et tri arrière-avant, sans toucher à la simulation. */
@@ -19692,43 +19709,36 @@ if(MONDE){
   });
 }
 /* ================= CONSEIL ET REGISTRES DE CAMPAGNE ================= */
-// Un seul point d'entrée pour les deux systèmes de peuplement. Les villages relèvent
-// de leur ville, les communautés de leur fondateur. Ne pas fusionner leurs identités.
+// Une seule liste d'établissements : les villages fondés (S.colo.v), anciennes communautés comprises (bloc 160).
 function registreColonial(){
   const me=ME(),rows=[];
-  for(const c of S.communautes||[])if(c.side===me){
-    const war=communityWar(c),b=war?null:communityBudget(c);
-    rows.push({nom:c.name,pop:c.pop,x:c.x,y:c.y,urgence:war||b.shortage>0,
-      info:war?(c.fort?'Refuge fortifié':'Départs en cours'):
-        (b.shortage?'Pénurie':b.cold?'Hiver':'Grenier')+' · '+b.stock+' unités · '+(b.arrivals>=0?'+':'')+b.arrivals+' hab./mois',
-      f:c.f,c})
-  }
   for(const r of S.colo?.v||[]){
     const v=coVilOf(r);
     if(!v||r.k==='ville'||ownerN(v.t)!==me)continue;
-    const dr=vRuined(v)||r.thr!=null&&S.day-r.thr<3;
+    const dr=vRuined(v)||r.thr!=null&&S.day-r.thr<3,war=etWar(r,me),fort=etFort(r,me),b=war?null:etBudget(r);
     const seuil=r.k==='bourg'?CO_PROMO:r.k==='village'?1000:400;
-    rows.push({nom:r.n,pop:Math.round(r.pop),x:r.x,y:r.y,urgence:dr,
-      info:dr?'Territoire menacé':VK[r.k].n+' · '+(coRate(r)*100).toFixed(1)+' %/an · prochain seuil '+seuil,
-      f:S.ind?indLandAt(r.x,r.y):null})
+    rows.push({nom:r.n,pop:Math.round(r.pop),x:r.x,y:r.y,urgence:dr||war&&!fort||!!r.famine||!!b&&b.shortage>0,
+      info:(war?(fort?'Guerre · gardé par '+fort.n:'Guerre · les habitants partent'):dr?'Territoire menacé':VK[r.k].n+' · '+(coRate(r)*100).toFixed(1)+' %/an · prochain seuil '+seuil)+
+        (b?' · '+(b.shortage||r.famine?'Disette · grenier':b.cold?'Hiver · grenier':'Grenier')+' '+Math.round(b.stock)+' / '+b.cap:'')+(fort&&!war?' · '+fort.n:''),
+      f:etNation(r),c:r})
   }
   rows.sort((a,b)=>Number(b.urgence)-Number(a.urgence)||b.pop-a.pop);
   const depart=S.armies.filter(a=>a.side===me&&!a.dead&&!a.ship&&coColons(a).length);
   const total=rows.reduce((n,r)=>n+r.pop,0);
   modal(`<h2>Établissements</h2><div class="ad-metrics"><div><b>${rows.length}</b>implantations</div><div><b>${total.toLocaleString('fr-FR')}</b>habitants</div><div><b>${rows.filter(r=>r.urgence).length}</b>à surveiller</div></div>
-    <p class="sub">Villages et communautés autonomes, hors villes constituées. Une cession préserve les relations. Une frontière négociée interdit la fondation sur les terres concernées.</p>
+    <p class="sub">Villages fondés par vos colons et vos armées, hors villes constituées. Chaque village a son grenier ; un fort le garde en temps de guerre. Une cession préserve les relations. Une frontière négociée interdit la fondation sur les terres concernées.</p>
     ${rows.map((r,i)=>`<div class="ad-line"><div><b>${esc(r.nom)} · ${r.pop} hab.</b><small class="${r.urgence?'ad-warn':''}">${esc(r.info)}</small></div>
     ${r.f?'<button data-contact="'+i+'">'+esc(sideName(r.f))+'</button>':''}
-    ${r.c?'<button data-site="'+i+'">Gérer</button>':''}<button data-carte="${i}">Centrer</button></div>`).join('')||'<p>Pour créer un village, conduisez un régiment de colons sur un site libre. Une armée à terre peut aussi reconnaître un site pour y fonder une communauté en solo.</p>'}
+    ${r.c?'<button data-site="'+i+'">Gérer</button>':''}<button data-carte="${i}">Centrer</button></div>`).join('')||'<p>Pour créer un village, conduisez un régiment de colons sur un site libre. Une armée à terre peut aussi reconnaître un site et y laisser un poste.</p>'}
     ${depart.length?'<h3>Colons en campagne</h3>':''}
     ${depart.map((a,i)=>`<button data-colon="${i}">${esc(a.name)} · ${coColons(a).length} rég.</button>`).join('')}
     <div class="row"><button id="adReco">Reconnaître le site sélectionné</button><button id="adDip">Diplomatie</button><button class="go" id="mClose">Fermer</button></div>`);
   const m=$('mcard');m.classList.add('wide');
-  for(const b of m.querySelectorAll('[data-site]'))b.onclick=()=>communityOpen(rows[b.dataset.site].c);
+  for(const b of m.querySelectorAll('[data-site]'))b.onclick=()=>etOpen(rows[b.dataset.site].c);
   for(const b of m.querySelectorAll('[data-carte]'))b.onclick=()=>{const r=rows[b.dataset.carte];closeModal();centerOn(r.x,r.y,8)};
   for(const b of m.querySelectorAll('[data-contact]'))b.onclick=()=>openDip(rows[b.dataset.contact].f);
   for(const b of m.querySelectorAll('[data-colon]'))b.onclick=()=>{closeModal();nvSelArmy(depart[b.dataset.colon])};
-  $('adReco').onclick=()=>{closeModal();communityScout()};
+  $('adReco').onclick=()=>{closeModal();etScout()};
   $('adDip').onclick=()=>openDip();$('mClose').onclick=closeModal
 }
 function indexDiplomatique(m,st){
@@ -19953,12 +19963,12 @@ const atlSolo=()=>MONDE&&S.bnw&&!MP.role&&!S.mpP;
 const atlBloque=n=>!!(S.siege?.[n.id]||S.block?.[n.id]&&S.block[n.id].side!==ME());
 function atlProches(n){
   const proche=c=>Math.hypot(c.x-n.x,c.y-n.y)<=180;
-  const sites=(S.communautes||[]).filter(c=>c.side===ME()&&proche(c)&&!communityWar(c));
   const villages=(S.colo?.v||[]).filter(r=>{
     if(r.k==='ville'||!proche(r))return false;
     const v=coVilOf(r);return v&&ownerN(v.t)===ME()&&!vRuined(v)
   });
   const nations=S.ind?indList().filter(f=>indLandHas(f,n.x,n.y)||indTowns(f).some(t=>Math.hypot(n.x-t.x,n.y-t.y)<=COM_R)):[];
+  const sites=villages.filter(r=>!etWar(r,ME())); // greniers à servir : les villages en paix (bloc 160)
   return {sites,villages,nations}
 }
 const atlAccord=f=>trHas(f,'commerce')&&indWarPw(f)!==ME()&&comBonus(f,ME())>0;
@@ -20013,11 +20023,11 @@ function atlLivrer(c){
     const {sites,villages,nations}=atlProches(b);
     if(k==='secours'){
       let vivres=Math.floor(q*4),livres=0;
-      const besoins=sites.map(c=>({c,b:communityBudget(c)})).sort((a,b)=>a.b.stock/a.b.demand-b.b.stock/b.b.demand);
+      const besoins=sites.map(c=>({c,b:etBudget(c)})).sort((a,b)=>a.b.stock/a.b.demand-b.b.stock/b.b.demand);
       for(const {c,b:besoin} of besoins){
         const part=Math.min(vivres,Math.max(0,5*besoin.demand-besoin.stock));
         if(!part)continue;
-        c.grain=besoin.stock+part;vivres-=part;livres+=part
+        c.grain=besoin.stock+part;if(part>=besoin.shortage)c.famine=false;vivres-=part;livres+=part
       }
       reste-=livres/4;
       if(livres)bilan=livres+' unités de vivres distribuées. '
@@ -20142,8 +20152,8 @@ function atlConseil(choix){
     atlCarte($('atlCarte'),P,a,b);
     const km=P?Math.round(comLen(P)):0;
     $('atlDist').textContent=P?km.toLocaleString('fr-FR')+' km · '+Math.ceil(km/COM_SPD.mer)+' à '+Math.ceil(km/(COM_SPD.mer*.8))+' jours selon la saison':'Liaison indisponible';
-    const besoin=loc.sites.reduce((t,c)=>{const d=communityBudget(c);return t+Math.max(0,5*d.demand-d.stock)},0);
-    $('atlLocal').innerHTML=`<b>${esc(b.n)} · rayon de 180 km</b><small>${loc.sites.length} communautés · ${loc.villages.length} villages · place pour ${besoin} vivres</small>
+    const besoin=loc.sites.reduce((t,c)=>{const d=etBudget(c);return t+Math.max(0,5*d.demand-d.stock)},0);
+    $('atlLocal').innerHTML=`<b>${esc(b.n)} · rayon de 180 km</b><small>${loc.villages.length} villages · place pour ${besoin} vivres dans les greniers</small>
       <small>${loc.villages.filter(r=>r.atelier?.side===s&&r.atelier.fin>S.day).length} ateliers actifs · ${Number(C.st[b.id]?.manuf||0).toFixed(1)} balles en magasin</small>`;
     mission()
   }
@@ -20163,10 +20173,10 @@ function atlAlertes(add){
     if(!c.charte||c.side!==me||c.attente==null)continue;
     add(1,'!','Débarquement suspendu à '+c.bn,Math.max(0,30-Math.floor(S.day-c.attente))+' j avant la perte du chargement',()=>atlConseil(comNode(c.b)?.i))
   }
-  for(const site of S.communautes||[]){
-    if(site.side!==me||communityWar(site))continue;
-    const b=communityBudget(site);
-    if(b.shortage>0)add(1,'!',site.name+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>communityOpen(site))
+  for(const site of etList()){
+    if(etOwner(site)!==me||etWar(site,me))continue;
+    const b=etBudget(site);
+    if(b.shortage>0)add(1,'!',site.n+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>etOpen(site))
   }
 }
 // Le navigateur ordinaire ne dépend ni du protocole Electron ni de GitHub.

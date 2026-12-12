@@ -122,7 +122,7 @@
 145-nations-amerindiennes-batailles.part
 146-nations-amerindiennes-fenetre.part
 147-atlas.part
-148-communautes.part
+160-etablissements.part
 149-galion.part
 150-juridictions.part
 151-conseil.part
