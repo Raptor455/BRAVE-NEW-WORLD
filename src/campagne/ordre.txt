@@ -101,6 +101,13 @@
 113-lieux-1607-branchement.part
 092-pike-shot-campagne.part
 102-scenario-1607-cour.part
+120-colonisation-base.part
+121-colonisation-villages.part
+122-colonisation-villes.part
+123-colonisation-forts.part
+124-colonisation-exploration.part
+125-colonisation-ia.part
+126-colonisation-interface.part
 130-commerce-marchandises.part
 131-commerce-moteur.part
 132-commerce-fenetre.part

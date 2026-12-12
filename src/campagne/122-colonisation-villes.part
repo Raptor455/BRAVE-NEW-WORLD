@@ -1,0 +1,70 @@
+/* ================= COLONISATION : UN BOURG DEVIENT VILLE (nœud du réseau) ================= */
+/* Un bourg fondé qui atteint 2 000 habitants devient une ville (taille 1) : un nouveau lieu de N, relié par des pistes aux
+   deux ou trois villes voisines, avec son territoire pris sur celui des voisines (recalcul local de la grille TLAB, des
+   contours CELL et des frontières BORDER autour d'elle seulement). Il garde son maître ; on y recrute, on l'assiège.
+   Les villes promues sont dans S.colo.nd, dans l'ordre : au chargement elles sont recréées avant les villages (bloc 120). */
+function coPromote(r){const C=coState();if(r.k==='ville')return null;
+  for(const n of N)if(!n.col&&Math.hypot(n.x-r.x,n.y-r.y)<CO_MIN)return null;
+  const v=coVilOf(r),side=v?ownerN(v.t):r.side;if(!side||!isMajor(side))return null;
+  const rec={id:'co_'+r.id,n:r.n,x:r.x,y:r.y,side,vid:r.id,d:Math.floor(S.day),port:!!nearestWater(r.x,r.y,4,.5)};
+  C.nd.push(rec);r.k='ville';
+  if(v){const L=VB.get(vBucket(v.x,v.y));if(L){const j=L.indexOf(v);if(j>=0)L.splice(j,1)}const H=CHB.get(vBucket(v.x,v.y));if(H){const j=H.indexOf(v);if(j>=0)H.splice(j,1)}}
+  const n=coAddNode(rec,false);coIncDirty=true;
+  if(side===ME()||visAt(r.x,r.y)>=1)log(`${r.n} compte ${Math.round(r.pop).toLocaleString('fr-FR')} habitants : ${side===ME()?'votre colonie':'la colonie '+deN(sideName(side))} devient une ville${rec.port?' et un port':''}.`);
+  return n}
+// ajoute le lieu à N (et à TOWNS, ADJ, CELL), ses routes et son territoire ; restoring : partie reprise (S.own est déjà là)
+function coAddNode(rec,restoring){
+  if(NI[rec.id]!=null)return N[NI[rec.id]];
+  const [lon,lat]=unprj(rec.x,rec.y),i=N.length;
+  const n={i,id:rec.id,n:rec.n,lon,lat,x:rec.x,y:rec.y,o0:rec.side,size:1,port:!!rec.port,col:false,terr:terrainAt(rec.x,rec.y),cul:(FAC[rec.side]&&FAC[rec.side].cul)||'gau',inc:[1,4,9,20][1]+(rec.port?2:0),colo:1};
+  N.push(n);NI[n.id]=i;ADJ.push([]);CELL.push(null);TOWNS.push(n);
+  if(!restoring)S.own[n.id]=rec.side;
+  if(n.port){n.anch=null;try{const W=nearestWater(n.x,n.y,8,.5);if(W&&seaCell(W[0],W[1])>=0)n.anch=W;if(!n.anch){const k=seaCell(n.x,n.y);if(k>=0)n.anch=sgXY(k)}}catch(e){}if(!n.anch)n.port=false}
+  coRoads(n);coTerr(n);
+  TGEN++;territoryDirty=true;
+  return n}
+// pistes vers les deux ou trois villes les plus proches, sans traverser la mer (même règle que buildGeo)
+function coRoads(n){
+  const C=TOWNS.filter(m=>m!==n).map(m=>[m,Math.hypot(m.x-n.x,m.y-n.y)]).sort((p,q)=>p[1]-q[1]);let made=0;
+  for(const [m,d] of C){if(made>=3||d>(made?300:600))break;
+    let ok=true,wet=0;const steps=Math.ceil(d/4);for(let s=1;s<steps&&ok;s++){const x=n.x+(m.x-n.x)*s/steps,y=n.y+(m.y-n.y)*s/steps;if(!isLand(x,y)){wet+=d/steps;if(wet>9)ok=false}}
+    if(!ok)continue;
+    let tf=1;for(let s=1;s<10;s++){const t=terrainAt(n.x+(m.x-n.x)*s/10,n.y+(m.y-n.y)*s/10);tf=Math.min(tf,TERR[t].m)}
+    const e={a:m.i,b:n.i,km:d*1.12,type:'piste',tf};e.cv=dryLine(shapeRoad([m.x,m.y],[n.x,n.y],'piste'));edgeStats(e);
+    if(wetRuns(e.cv,.1).some(w=>w.len>2.1))continue;
+    ADJ[m.i].push(EDGES.length);ADJ[n.i].push(EDGES.length);EDGES.push(e);made++}
+  try{buildBridges()}catch(e){console.error('[COLONIES] ponts',e)}}
+// ---- territoire : les cases plus proches de la nouvelle ville que de la leur passent à elle (rayon 140 km) ----
+function coTerr(n){if(!TLAB)return;const {lab,G,gw,gh}=TLAB,ti=TOWNS.length-1,R=140,aff=new Set();
+  const X0=Math.max(0,Math.floor((n.x-R)/G)),X1=Math.min(gw-1,Math.ceil((n.x+R)/G)),Y0=Math.max(0,Math.floor((n.y-R)/G)),Y1=Math.min(gh-1,Math.ceil((n.y+R)/G));
+  const fac=(x,y)=>.85+.3*vnoise(x*.025,y*.025);
+  for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){const p=Y*gw+X,l=lab[p];if(l<0||l===ti)continue;const cx=(X+.5)*G,cy=(Y+.5)*G,o=TOWNS[l];if(!o)continue;
+    const dn=Math.hypot(cx-n.x,cy-n.y),f=fac(cx,cy);if(dn>R)continue;
+    if(dn*f<Math.hypot(cx-o.x,cy-o.y)*(2-f)){CO_BASE.lab.push([p,l]);lab[p]=ti;aff.add(l)}}
+  {const X=Math.min(gw-1,Math.max(0,Math.floor(n.x/G))),Y=Math.min(gh-1,Math.max(0,Math.floor(n.y/G))),p=Y*gw+X;if(lab[p]!==ti){if(lab[p]>=0)aff.add(lab[p]);CO_BASE.lab.push([p,lab[p]]);lab[p]=ti}}
+  const set=new Set([ti,...aff]);
+  // frontières : on retire celles des villes touchées et on les refait depuis la grille
+  for(let k=BORDER.length-1;k>=0;k--){const B=BORDER[k],a=TOWNS.indexOf(N[B.a]),b=TOWNS.indexOf(N[B.b]);if(set.has(a)||set.has(b))BORDER.splice(k,1)}
+  for(const l of set){const T=coTrace(l);CELL[TOWNS[l].i]=T.cell;
+    for(const [b,runs] of T.runs){if(b<0||(set.has(b)&&b<l))continue;for(const P of runs)BORDER.push({a:TOWNS[l].i,b:TOWNS[b].i,pts:P})}}}
+// contour d'une région de la grille (label l) : chemin de remplissage et frontières par voisine
+function coTrace(l){const {lab,G,gw,gh}=TLAB,t=TOWNS[l],RR=Math.ceil(300/G);
+  const X0=Math.max(0,Math.floor(t.x/G)-RR),X1=Math.min(gw-1,Math.floor(t.x/G)+RR),Y0=Math.max(0,Math.floor(t.y/G)-RR),Y1=Math.min(gh-1,Math.floor(t.y/G)+RR),VW=gw+1;
+  const E=[],out=new Map(),add=(v0,v1,b)=>{let L=out.get(v0);if(!L)out.set(v0,L=[]);L.push(E.length);E.push([v0,v1,b,0])};
+  for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++){const p=y*gw+x;if(lab[p]!==l)continue;
+    const up=y>0?lab[p-gw]:-1,dn=y<gh-1?lab[p+gw]:-1,lf=x>0?lab[p-1]:-1,rt=x<gw-1?lab[p+1]:-1,v=(X,Y)=>Y*VW+X;
+    if(up!==l)add(v(x,y),v(x+1,y),up);if(rt!==l)add(v(x+1,y),v(x+1,y+1),rt);if(dn!==l)add(v(x+1,y+1),v(x,y+1),dn);if(lf!==l)add(v(x,y+1),v(x,y),lf)}
+  const W=v=>[(v%VW)*G,Math.floor(v/VW)*G],path=new Path2D(),runs=new Map();let pts=[];
+  for(let e0=0;e0<E.length;e0++){if(E[e0][3])continue;const L=[];let e=e0;
+    while(e!=null&&!E[e][3]){E[e][3]=1;L.push(e);const nx=out.get(E[e][1]);e=null;if(nx)for(const k of nx)if(!E[k][3]){e=k;break}}
+    const P=coChaikin(coDP(L.map(k=>W(E[k][0])),G*.7),true);P.forEach(([x,y],k)=>k?path.lineTo(x,y):path.moveTo(x,y));path.closePath();if(P.length>pts.length)pts=P;
+    // morceaux de la boucle par voisine
+    let st=0;for(let k=0;k<L.length;k++)if(E[L[k]][2]!==E[L[(k-1+L.length)%L.length]][2]){st=k;break}
+    let k=0;while(k<L.length){const b=E[L[(st+k)%L.length]][2],vs=[E[L[(st+k)%L.length]][0]];while(k<L.length&&E[L[(st+k)%L.length]][2]===b){vs.push(E[L[(st+k)%L.length]][1]);k++}
+      if(!runs.has(b))runs.set(b,[]);runs.get(b).push(coChaikin(coDP(vs.map(W),G*.7),false))}}
+  return {cell:{path,pts},runs}}
+function coDP(P,tol){if(P.length<3)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();const [x1,y1]=P[i],[x2,y2]=P[j],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1;let m=-1,md=tol;
+    for(let k=i+1;k<j;k++){const d=Math.abs((P[k][0]-x1)*dy-(P[k][1]-y1)*dx)/L;if(d>md){md=d;m=k}}if(m>0){keep[m]=1;st.push([i,m],[m,j])}}
+  return P.filter((_,k)=>keep[k])}
+function coChaikin(P,closed){if(P.length<2)return P;for(let it=0;it<2;it++){const Q=closed?[]:[P[0]],n=P.length;for(let k=0;k<(closed?n:n-1);k++){const a=P[k],b=P[(k+1)%n];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}if(!closed)Q.push(P[n-1]);P=Q}return P}

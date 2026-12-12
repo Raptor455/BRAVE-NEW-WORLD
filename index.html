@@ -17334,6 +17334,546 @@ if(MONDE&&_bnwObs){const _o=_bnwObs;_bnwObs=null;_o.disconnect();
   for(const id of ['side','top','mcard','log']){const e=$(id);if(e)_bnwObs.observe(e,{childList:true,subtree:true,characterData:true})}}
 // la première partie guidée (Cannes, 216 av. J.-C.) n'existe pas en 1607 : on garde seulement la case « règles simples »
 if(MONDE){const _pp=ppStartCard;ppStartCard=function(){const r=_pp.apply(this,arguments);try{const c=$('ppFirst');if(c)c.remove()}catch(e){}return r}}
+/* ================= COLONISATION I : COLONS, VILLAGES, FORTS, EXPLORATION (Brave New World, vague 2, déc. 2026) ================= */
+/* Blocs 120 à 126, sur la carte du monde seulement (MONDE) :
+   120 base : unités colons et explorateurs (sans combat), état S.colo, sauvegarde et reprise ;
+   121 fondation des villages par les colons, croissance ferme → village → bourg ;
+   122 promotion d'un bourg de 2 000 habitants en ville du réseau (nœud de N), routes et territoire recalculés autour ;
+   123 forts du génie : blockhaus, palissade, fort bastionné (garnison, contrôle à 8 km, dépôt) ;
+   124 exploration : zones vues par puissance, voile sur l'inconnu, découvertes nommées ;
+   125 IA coloniale ; 126 interface (panneaux, sélection d'un fort).
+   État (dans la sauvegarde) : S.colo = {v:[villages fondés], f:[forts], fN, ex:{puissance: zones vues, en RLE}, dc:{découvertes}, nd:[villes promues]}.
+   Les villages fondés ne vont PAS dans la liste générée VIL du bloc 012 au chargement : ils y sont ajoutés à la suite, dans l'ordre
+   de S.colo.v, après chaque buildVillages (la liste générée ne change pas d'une partie à l'autre, leurs numéros restent stables).
+   Aucune clé de puissance n'est écrite en dur : tout passe par ME(), sidesList(), isMajor() (registre du bloc 016). */
+const COLO_ON=()=>!!(MONDE&&typeof S!=='undefined'&&S);
+UT.colons={n:'Colons',men:200,m0:200,cost:60,k:'skirm',nc:1};
+UT.explo={n:'Explorateurs',men:40,m0:40,cost:40,k:'skirm',nc:1};
+SHORT.colons='Colons';SHORT.explo='Explorateurs';
+const NC=t=>!!(UT[t]&&UT[t].nc);
+const ncArmy=a=>!!(a&&a.units&&a.units.length&&a.units.every(u=>NC(u.t)));
+const coAmer=(x,y)=>MONDE&&lonOf(x,y)<-25;
+// clé de puissance pour les noms (le scénario d'essai joue encore la France en 'car' et l'Angleterre en 'rom')
+function coPow(side){if(PS_ARMEE[side])return side;const n=(FAC[side]&&FAC[side].n)||'';
+  return /France/.test(n)?'fra':/Angleterre/.test(n)?'ang':/Provinces|Hollande/.test(n)?'hol':/Espagne/.test(n)?'esp':/Portugal/.test(n)?'por':/Suède/.test(n)?'sue':/Danemark/.test(n)?'dan':side}
+function coState(){if(!S.colo)S.colo={v:[],f:[],fN:0,ex:{},dc:{},nd:[]};const C=S.colo;C.v=C.v||[];C.f=C.f||[];C.ex=C.ex||{};C.dc=C.dc||{};C.nd=C.nd||[];return C}
+// ---- recrutement : colons et explorateurs dans les ports d'une grande puissance ----
+{const _rp=recPool;recPool=function(side,n){const p=_rp.apply(this,arguments);try{if(MONDE&&isMajor(side)&&n&&n.port){p.push('colons');if(coAmer(n.x,n.y))p.push('explo')}}catch(e){console.error(e)}return p}}
+// une recrue sans combat forme sa propre troupe (jamais mêlée à une armée)
+{const _ar=addRecruit;addRecruit=function(i,side,t,ds){
+  if(!NC(t)){const hid=S.armies.filter(a=>a.side===side&&a.at===i&&!a.g&&ncArmy(a));hid.forEach(a=>a.g=true);try{return _ar.apply(this,arguments)}finally{hid.forEach(a=>delete a.g)}}
+  const n=N[i];let a=S.armies.find(x=>x.side===side&&x.at===i&&!x.legs.length&&!x.g&&ncArmy(x)&&x.units[0].t===t&&x.units.length<6);
+  if(!a){a={id:S.uid++,side,name:(t==='colons'?'Colons ':'Explorateurs ')+deN(n.n),x:n.x,y:n.y,at:i,legs:[],units:[],scout:0,cool:0,nc:1};a.food=0;S.armies.push(a)}
+  a.units.push({t,men:UT[t].men});a.food=armyFoodMax(a);if(side===ME())log(`${UT[t].n} prêts à ${n.n} : ${a.name}.`);return a}}
+// ---- sans combat : les colons et les explorateurs ne se battent pas ; surpris par l'ennemi, ils sont dispersés ----
+{const _bf=bFlat;bFlat=function(ids){return _bf.apply(this,arguments).filter(u=>!NC(u.t))}}
+{const _sb=startBattle;startBattle=function(att,defs){
+  if(!MONDE)return _sb.apply(this,arguments);
+  if(ncArmy(att))return;
+  const D=defs.filter(d=>!ncArmy(d));
+  if(!D.length){for(const d of defs)coDisperse(d,att);return}
+  return _sb.call(this,att,D)}}
+// une troupe sans combat qui disparaît (fondation, installation, dispersion) : son « général » (un simple chef de convoi) ne rentre pas en ville
+function coDrop(a){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(sel&&sel.a===a)sel=null;if(S.gens)S.gens=S.gens.filter(g=>g.army!==a.id)}
+// les colons et explorateurs vivent de chasse et de pêche : ils mangent quatre fois moins qu'une armée
+{const _af=armyFoodDaily;armyFoodDaily=function(a,home,sup){if(!MONDE||!ncArmy(a)||home||sup)return _af.apply(this,arguments);const f0=aFood(a),r=_af.apply(this,arguments);if(a.food<f0)a.food=f0-(f0-a.food)*.25;return r}}
+function coDisperse(a,by){if(a.dead)return;coDrop(a);
+  if(a.side===ME()||(by&&by.side===ME())||visAt(a.x,a.y)>=1)log(`${a.name} ${by?'surpris par '+sideName(by.side)+', se dispersent':'se dispersent'} : ${a.units.reduce((s,u)=>s+Math.round(u.men),0)} hommes perdus.`)}
+// ---- reprise : remet en place villages, villes promues et forts d'après S.colo (après buildVillages, avant le reste du chargement) ----
+let CO_BASE=null; // tailles d'origine de VIL, N, EDGES… pour revenir en arrière au changement de partie
+function coBase(){if(CO_BASE)return;CO_BASE={vil:VIL.length,n:N.length,towns:TOWNS.length,edges:EDGES.length,border:BORDER.slice(),cell:CELL.slice(),lab:[]}}
+function coReset(){if(!CO_BASE)return;const B=CO_BASE;
+  for(let k=B.lab.length-1;k>=0;k--){const [p,o]=B.lab[k];TLAB.lab[p]=o}B.lab=[];
+  for(let k=B.vil;k<VIL.length;k++){const v=VIL[k],L=VB.get(vBucket(v.x,v.y));if(L){const j=L.indexOf(v);if(j>=0)L.splice(j,1)}const C=CHB.get(vBucket(v.x,v.y));if(C){const j=C.indexOf(v);if(j>=0)C.splice(j,1)}}
+  VIL.length=B.vil;
+  if(N.length>B.n){for(let k=B.n;k<N.length;k++)delete NI[N[k].id];N.length=B.n;TOWNS.length=B.towns;EDGES.length=B.edges;ADJ=N.map(()=>[]);EDGES.forEach((e,k)=>{ADJ[e.a].push(k);ADJ[e.b].push(k)});
+    BORDER.length=0;BORDER.push(...B.border);CELL=B.cell.slice();try{buildBridges()}catch(e){console.error(e)}}
+  CO_EX={};CO_VEIL=null;TGEN++;territoryDirty=true}
+// incrémental : n'ajoute que ce qui manque ; si l'état ne correspond plus (autre partie), on repart de la carte d'origine
+function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
+  const nd=C?C.nd||[]:[],vv=C?C.v||[]:[],B=CO_BASE,haveN=N.length-B.n,haveV=VIL.length-B.vil;
+  let same=haveN<=nd.length&&haveV<=vv.length;
+  for(let k=0;same&&k<haveN;k++)if(N[B.n+k].id!==nd[k].id)same=false;
+  for(let k=0;same&&k<haveV;k++)if(VIL[B.vil+k].cid!==vv[k].id)same=false;
+  if(!same)coReset();
+  for(let k=N.length-B.n;k<nd.length;k++)try{coAddNode(nd[k],true)}catch(e){console.error('[COLONIES] ville',e)}
+  for(let k=VIL.length-B.vil;k<vv.length;k++)try{coVilAdd(vv[k])}catch(e){console.error('[COLONIES] village',e)}
+  for(let k=0;k<vv.length;k++){const v=VIL[B.vil+k];if(v){v.rec=vv[k];if(v.k!==vv[k].k&&vv[k].k!=='ville'){v.k=vv[k].k;TGEN++}}}
+  coIncDirty=true}
+{const _fo=fixOldSave;fixOldSave=function(){try{coRestore()}catch(e){console.error('[COLONIES]',e)}return _fo.apply(this,arguments)}}
+{const _ps=powStatic;powStatic=function(){const r=_ps.apply(this,arguments);try{if(MONDE&&S&&S.colo)coRestore()}catch(e){console.error('[COLONIES]',e)}return r}}
+{const _ng=newGame;newGame=function(){try{if(MONDE){coBase();coReset()}}catch(e){console.error('[COLONIES]',e)}const r=_ng.apply(this,arguments);
+  try{if(MONDE)coState()}catch(e){console.error('[COLONIES]',e)}return r}}
+// la sauvegarde garde les zones vues en texte compact (RLE)
+{const _sv=save;save=function(){try{if(COLO_ON())coExPack()}catch(e){console.error('[EXPLORATION]',e)}return _sv.apply(this,arguments)}}
+/* ================= COLONISATION : FONDATION ET CROISSANCE DES VILLAGES ================= */
+/* Des colons (200 hommes) fondent une ferme là où ils se tiennent : sur la terre ferme, hors des marais et de la haute
+   montagne, à plus de 15 km de tout autre lieu, sur des terres qui ne sont pas à une autre puissance européenne.
+   Le village dépend de la ville la plus proche de la même puissance (il la suit si elle change de maître, comme les villages
+   du bloc 012). Croissance : ferme (moins de 400 habitants) → village (400) → bourg (1 000) → ville (2 000, bloc 122).
+   Sites favorables (fil « Lieux de 1607 ») : un village fondé à moins de 12 km prend le nom du site et grandit plus vite. */
+const CO_MIN=15,CO_PROMO=2000,CO_KPOP=[['ferme',0],['village',400],['bourg',1000]];
+const coKOf=pop=>{let k='ferme';for(const [kk,p] of CO_KPOP)if(pop>=p)k=kk;return k};
+// sites favorables provisoires (lieux fondés après 1607) : [id, nom, longitude, latitude]. Le fil « Lieux de 1607 » fournit
+// la liste complète dans SITES_1607 (bloc 110 : [id, nom, lon, lat, fondateur, taille, 'p', année, genre, pres]) : elle remplace
+// celle-ci dès qu'elle existe. pres = lieu existant à moins de 15 km (Plymouth sur Patuxet) : la règle des 15 km ne compte pas ce lieu-là
+// pour un village fondé sur le site (il faut tout de même 5 km).
+const COLO_SITES=[['montreal_s','Ville-Marie',-73.55,45.50],['troisriv_s','Trois-Rivières',-72.54,46.35],['hartford','Hartford',-72.68,41.76],['providence','Providence',-71.41,41.82],
+  ['newhaven','New Haven',-72.93,41.31],['salem','Salem',-70.90,42.52],['charleston','Charles Town',-79.93,32.78],['philadelphie','Philadelphie',-75.16,39.95],
+  ['albany_s','Beverwijck',-73.75,42.65],['annapolis','Annapolis',-76.49,38.98],['detroit','Fort Pontchartrain du Détroit',-83.05,42.33],['kingston','Cataraqui',-76.48,44.23],
+  ['louisbourg','Louisbourg',-59.99,45.92],['plaisance','Plaisance',-53.97,47.24],['biloxi','Biloxi',-88.89,30.40],['mobile','Mobile',-88.04,30.69],
+  ['nouvorleans','La Nouvelle-Orléans',-90.07,29.95],['kaskaskia','Kaskaskia',-89.91,37.92],['michilimackinac','Michillimakinac',-84.73,45.78],['pensacola','Pensacola',-87.22,30.42],
+  ['santafe','Santa Fe',-105.94,35.69],['saopaulo','São Paulo',-46.63,-23.55],['belem','Belém',-48.50,-1.46],['saoluis','São Luís',-44.30,-2.53],
+  ['coloniasac','Colonia del Sacramento',-57.84,-34.47],['buenosaires','Buenos Aires',-58.38,-34.60],['cayenne','Cayenne',-52.33,4.94],['nieuwamstel','Nieuw-Amstel',-75.56,39.66]];
+const coSites=()=>(typeof SITES_1607!=='undefined'&&Array.isArray(SITES_1607)&&SITES_1607.length?SITES_1607:COLO_SITES);
+let CO_SITEXY=null;
+function coSiteXY(){const L=coSites();if(CO_SITEXY&&CO_SITEXY.src===L)return CO_SITEXY.p;CO_SITEXY={src:L,p:L.map(s=>{const [x,y]=prj(s[2],s[3]);return {id:s[0],n:s[1],x,y,pres:s[9]||null}})};return CO_SITEXY.p}
+const coSiteFree=s=>!coState().v.some(v=>v.site===s.id)&&!N.some(n=>!n.col&&n.id!==s.pres&&Math.abs(n.x-s.x)<8&&Math.abs(n.y-s.y)<8&&Math.hypot(n.x-s.x,n.y-s.y)<8);
+// point fondable le plus proche d'un site (le point exact peut tomber dans l'eau ou à 14 km d'un lieu) : {x,y,ck} ou {why}
+function coSitePoint(s,side){let ck=coCheck(s.x,s.y,side);if(ck.ok)return {x:s.x,y:s.y,ck};const why=ck.why;
+  for(const R of [2,4,6])for(let q=0;q<12;q++){const x=s.x+Math.cos(q/12*6.2832)*R,y=s.y+Math.sin(q/12*6.2832)*R;ck=coCheck(x,y,side,1);if(ck.ok)return {x,y,ck}}return {why}}
+function coSiteAt(x,y,r){let b=null,bd=r||12;for(const s of coSiteXY()){const d=Math.hypot(s.x-x,s.y-y);if(d<bd&&coSiteFree(s)){bd=d;b=s}}return b}
+// noms de villages par puissance (premier libre de la liste, sinon un nom tiré de la ville dont il dépend)
+const CO_NOMS={fra:['Beauport','Charlesbourg','Sillery','Lachine','Boucherville','Sorel','Chambly','Repentigny','Batiscan','Champlain','Lévis','Beaupré','Saint-Ours','Verchères','Contrecœur','Lotbinière','Kamouraska','Bécancour','Nicolet','Longueuil','Saint-Sulpice','Lavaltrie','Berthier','Maskinongé','Yamachiche','Portneuf','Deschambault','Saint-Augustin','Sainte-Anne','Saint-Joachim'],
+  ang:['Hampton','Dorchester','Windsor','Wethersfield','Newport','Ipswich','Concord','Springfield','Stamford','Greenwich','Henrico','Charles City','Elizabeth City','Warwick','Exeter','Dover','Newbury','Andover','Medford','Cambridge','Duxbury','Marshfield','Barnstable','Yarmouth','Roxbury','Watertown','Sudbury','Dedham','Lynn','Hingham'],
+  hol:['Breuckelen','Haarlem','Vlissingen','Wiltwijck','Schenectade','Bergen','Midwout','Amersfoort','Rensselaerswijck','Pavonia','Swaanendael','Esopus','Nieuw-Utrecht','Boswijck','Hoboken'],
+  esp:['San Mateo','Santa Elena','San Miguel','Santa Lucía','San Juan','Santo Tomás','San Felipe','Santa Rosa','San Luis','Santa Bárbara','San José','La Concepción','San Marcos','Santa Catalina','San Pedro'],
+  por:['São Vicente','Santos','Olinda','Ilhéus','Porto Seguro','Vitória','Cabo Frio','Paraíba','Natal','Itamaracá','Santa Cruz','Cananéia','Iguape','Paranaguá','Igaraçu'],
+  sue:['Nya Göteborg','Upland','Finlandia','Nya Vasa','Mölndal','Nya Stockholm','Kristinehamn'],dan:['Christianshavn','Ny Bergen','Nyborg','Frederiksberg','Ny Aalborg']};
+function coName(side,t){const used=new Set([...N.map(n=>n.n),...coState().v.map(v=>v.n)]),L=CO_NOMS[coPow(side)]||[];for(const n of L)if(!used.has(n))return n;
+  const b=N[t]?N[t].n:'Colonie';for(const p of ['Nouveau-','Petit-','Haut-','Bas-','Port-'])if(!used.has(p+b))return p+b;return b+' '+(coState().v.length+1)}
+// ville de rattachement : la plus proche de la même puissance (pas un col)
+function coHome(x,y,side){let b=null,bd=1e9;for(const n of N){if(n.col||ownerN(n.i)!==side)continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;b=n}}return b}
+// peut-on fonder ici ? {ok, why, t (ville de rattachement), site, own (maître des terres)}
+function coCheck(x,y,side,marge){const MIN=CO_MIN+(marge||0);
+  if(!MONDE)return {ok:false,why:"seulement sur la carte du monde"};
+  const st=coSiteAt(x,y),pres=st&&st.pres;
+  for(const n of N){if(n.col)continue;const d=Math.hypot(n.x-x,n.y-y);if(n.id===pres&&d>=5)continue;if(d<MIN)return {ok:false,why:d<2?`dans ${n.n} : éloignez-vous de 15 km au moins`:`à ${Math.round(d)} km ${deN(n.n)} (15 km au moins)`}}
+  if(!landFast(x,y)||!isLand(x,y))return {ok:false,why:'sur l\'eau'};
+  const ter=terrainAt(x,y);if(ter==='marais')return {ok:false,why:'dans un marais'};
+  if(demH(x,y)>1500)return {ok:false,why:'en haute montagne'};
+  for(const v of villagesIn(x-MIN,y-MIN,x+MIN,y+MIN)){const d=Math.hypot(v.x-x,v.y-y);if(d<MIN)return {ok:false,why:`à ${Math.round(d)} km ${deN(v.n)} (15 km au moins)`}}
+  const tw=townAt(x,y),own=tw?ownerN(tw.i):null;
+  if(own&&own!==side&&isMajor(own))return {ok:false,why:`sur les terres ${deN(sideName(own))}`};
+  // fil « Diplomatie amérindienne » : terres d'une nation, cédées ou non, et lignes de frontière d'un traité
+  let ind=null;if(typeof indCanSettle==='function'){try{ind=indCanSettle(side,x,y)}catch(e){console.error(e)}if(ind&&ind.ok===false)return {ok:false,why:ind.why||'au-delà de la ligne fixée par traité'}}
+  const t=coHome(x,y,side);if(!t)return {ok:false,why:'aucune ville de votre puissance'};
+  if(Math.hypot(t.x-x,t.y-y)>900)return {ok:false,why:`trop loin de vos villes (${deN(t.n)} : ${Math.round(Math.hypot(t.x-x,t.y-y))} km)`};
+  return {ok:true,t:t.i,site:st,own,ter,ind}}
+// entrée de VIL pour un village fondé (r : enregistrement de S.colo.v)
+function coVilAdd(r){const t=NI[r.t];const v={id:VIL.length,x:r.x,y:r.y,k:r.k==='ville'?'bourg':r.k,t:t!=null?t:0,cul:r.cul||'gau',seed:r.seed||1,n:r.n,cid:r.id,rec:r,colo:1};VIL.push(v);
+  if(r.k==='ville')return v; // devenu ville du réseau : gardé pour les numéros, ni dessiné ni relié
+  const key=vBucket(v.x,v.y);if(!VB.has(key))VB.set(key,[]);VB.get(key).push(v);coChemin(v);return v}
+// chemin de terre jusqu'à la route la plus proche ou un village relié (comme buildChemins, pour un seul village)
+function coChemin(v){const r=nearestRoad(v.x,v.y,30);let tgt=null,best=r?r.d:1e9;
+  for(const u of villagesIn(v.x-14,v.y-14,v.x+14,v.y+14)){if(u===v||!u.ch)continue;const d=Math.hypot(u.x-v.x,u.y-v.y);if(d<best*.7&&d<14){best=d;tgt=u}}
+  if(r&&r.d<.12&&!tgt){v.up={road:r};v.ch=[[v.x,v.y],[r.x,r.y]]}
+  else if(tgt){v.up={v:tgt.id};v.ch=dryLine(shapeRoad([v.x,v.y],[tgt.x,tgt.y],'chemin'))}
+  else if(r){v.up={road:r};v.ch=dryLine(shapeRoad([v.x,v.y],[r.x,r.y],'chemin'))}
+  else return;
+  if(lineCrossesRiv(v.ch)||wetRuns(v.ch,.15).length){v.up=null;v.ch=null;return}
+  v.chL=0;for(let q=1;q<v.ch.length;q++)v.chL+=Math.hypot(v.ch[q][0]-v.ch[q-1][0],v.ch[q][1]-v.ch[q-1][1]);
+  let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of v.ch){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}v.chB=[a,b,c,d];
+  const key=vBucket(v.x,v.y);if(!CHB.has(key))CHB.set(key,[]);CHB.get(key).push(v)}
+const coColons=a=>a&&!a.dead?a.units.filter(u=>u.t==='colons'):[];
+// fonder : un régiment de colons de l'armée a est consommé
+function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=y!=null?y:a.y;const C=coState();
+  const u=coColons(a)[0];if(!u||a.legs.length||a.ship)return null;let ck=coCheck(x,y,a.side);
+  // arrivés un peu à côté du site choisi : on cherche à moins de 4 km (les colons font les derniers pas)
+  if(!ck.ok&&a.coT!==undefined)for(const R of [1.5,3,4]){for(let q=0;q<12&&!ck.ok;q++){const px=x+Math.cos(q/12*6.2832)*R,py=y+Math.sin(q/12*6.2832)*R,c=coCheck(px,py,a.side);if(c.ok){ck=c;x=px;y=py}}if(ck.ok)break}
+  if(!ck.ok)return null;
+  const t=N[ck.t],pop=Math.round(u.men),id='cv'+(C.vN=(C.vN||0)+1),site=ck.site;
+  const r={id,x,y,k:coKOf(pop+(site?150:0)),t:t.id,side:a.side,n:site?site.n:coName(a.side,t.i),pop:pop+(site?150:0),d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
+  C.v.push(r);coVilAdd(r);a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
+  if(typeof indOnFound==='function')try{indOnFound(a.side,x,y)}catch(e){console.error(e)}
+  // sur les terres d'une nation amérindienne : elle s'en souvient (sauf si le fil Diplomatie s'en charge ou si la terre est cédée)
+  else if(ck.own&&FAC[ck.own]&&FAC[ck.own].a&&S.fac[ck.own]){S.fac[ck.own][a.side]=(S.fac[ck.own][a.side]||0)-6;if(a.side===ME())log(`Les ${FAC[ck.own].n} voient d'un mauvais œil des colons s'installer sur leurs terres.`)}
+  coIncDirty=true;TGEN++;
+  if(a.side===ME()||visAt(x,y)>=1)log(`${a.side===ME()?'Vos colons fondent':sideName(a.side)+' fonde'} ${r.n}${site?' (site favorable)':''}, près ${deN(t.n)} : ${pop} habitants.`);
+  return r}
+// des colons rejoignent un village fondé de leur puissance (à moins de 3 km)
+function coJoinable(a){if(!coColons(a).length||a.legs.length)return null;const v=nearestVillage(a.x,a.y,3);return v&&v.colo&&v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===a.side?v:null}
+function coJoin(a){const v=coJoinable(a);if(!v)return null;const u=coColons(a)[0];v.rec.pop+=Math.round(u.men);a.units.splice(a.units.indexOf(u),1);
+  if(!a.units.length)coDrop(a)
+  if(a.side===ME())log(`${Math.round(u.men)} colons s'installent à ${v.n} (${Math.round(v.rec.pop)} habitants).`);coGrowK(v);return v}
+// ---- croissance ----
+// taux annuel : terrain, climat, site, voisins, côte ; menace ennemie : rien ne pousse
+function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y),lat=Math.abs(latOf(r.x,r.y));
+  let k=.06+({plaine:.04,foret:.015,montagne:-.02,desert:-.03,marais:-.02}[ter]||0);
+  k+=lat>=25&&lat<=48?.02:lat>52?-.03:lat<15?-.01:0;
+  if(r.site)k+=.05;
+  if(r.cst==null)r.cst=nearestWater(r.x,r.y,6,.5)?1:0;if(r.cst)k+=.02;
+  let nb=0;for(const u of coState().v)if(u!==r&&u.k!=='ville'&&Math.hypot(u.x-r.x,u.y-r.y)<40)nb++;k+=Math.min(.04,nb*.01);
+  return k}
+const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
+function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
+    const o=ownerN(v.t);if(o===ME())log(`${v.n} ${up?'grandit : c\'est maintenant un '+VK[k].n.toLowerCase():'décline : ce n\'est plus qu\'un '+VK[k].n.toLowerCase()} (${Math.round(r.pop)} habitants).`)}
+  if(r.k==='bourg'&&r.pop>=CO_PROMO&&typeof coPromote==='function')coPromote(r)}
+function coGrowth(){const C=coState();
+  for(let i=0;i<C.v.length;i++){const r=C.v[i],v=VIL[CO_BASE.vil+i];if(!v||r.k==='ville')continue;const o=ownerN(v.t);
+    if(!o||!isMajor(o)){continue}
+    if(vRuined(v)){r.pop=Math.max(50,r.pop*(1-.002));coGrowK(v);continue}
+    const foe=S.armies.some(a=>!a.dead&&!a.ship&&!ncArmy(a)&&hostileSides(a.side,o)&&Math.abs(a.x-r.x)<15&&Math.abs(a.y-r.y)<15&&Math.hypot(a.x-r.x,a.y-r.y)<15);
+    if(foe){r.pop*=1-.0008;r.thr=Math.floor(S.day);coGrowK(v);continue}
+    r.pop+=r.pop*coRate(r)/360+12/360;coGrowK(v)}}
+// revenu : un village fondé rapporte à sa ville comme les villages du pays (VK.inc par mois)
+let coIncDirty=true,CO_INC=new Map();
+function coIncome(i){if(!MONDE||!S||!S.colo)return 0;if(coIncDirty){CO_INC=new Map();coIncDirty=false;if(CO_BASE)for(let k=CO_BASE.vil;k<VIL.length;k++){const v=VIL[k];if(!v.rec||v.rec.k==='ville')continue;CO_INC.set(v.t,(CO_INC.get(v.t)||0)+VK[v.k].inc)}}
+  return CO_INC.get(i)||0} // les villages pillés sont déjà retirés par ruinLoss (bloc 012)
+{const _ti=townIncome;townIncome=function(n){const r=_ti.apply(this,arguments);try{return r+Math.round(coIncome(n.i)*10)/10}catch(e){return r}}}
+// les villages fondés montrent leur population
+{const _vb=villageBlock;villageBlock=function(v,a,main){let h=_vb.apply(this,arguments);try{if(v.colo&&v.rec){const r=v.rec,rt=coRate(r);
+  h=h.replace('</p>',`</p><p class="sub">Colonie fondée en ${cal(r.d).year}${r.site?', sur un site favorable':''} : <b>${Math.round(r.pop).toLocaleString('fr-FR')}</b> habitants, croissance ${Math.round(rt*1000)/10} % par an${r.k==='bourg'?` (ville à ${CO_PROMO.toLocaleString('fr-FR')})`:''}${r.thr&&S.day-r.thr<3?' · <b style="color:var(--bad)">menacée : rien ne pousse</b>':''}.</p>`)}}catch(e){console.error(e)}return h}}
+/* ================= COLONISATION : UN BOURG DEVIENT VILLE (nœud du réseau) ================= */
+/* Un bourg fondé qui atteint 2 000 habitants devient une ville (taille 1) : un nouveau lieu de N, relié par des pistes aux
+   deux ou trois villes voisines, avec son territoire pris sur celui des voisines (recalcul local de la grille TLAB, des
+   contours CELL et des frontières BORDER autour d'elle seulement). Il garde son maître ; on y recrute, on l'assiège.
+   Les villes promues sont dans S.colo.nd, dans l'ordre : au chargement elles sont recréées avant les villages (bloc 120). */
+function coPromote(r){const C=coState();if(r.k==='ville')return null;
+  for(const n of N)if(!n.col&&Math.hypot(n.x-r.x,n.y-r.y)<CO_MIN)return null;
+  const v=coVilOf(r),side=v?ownerN(v.t):r.side;if(!side||!isMajor(side))return null;
+  const rec={id:'co_'+r.id,n:r.n,x:r.x,y:r.y,side,vid:r.id,d:Math.floor(S.day),port:!!nearestWater(r.x,r.y,4,.5)};
+  C.nd.push(rec);r.k='ville';
+  if(v){const L=VB.get(vBucket(v.x,v.y));if(L){const j=L.indexOf(v);if(j>=0)L.splice(j,1)}const H=CHB.get(vBucket(v.x,v.y));if(H){const j=H.indexOf(v);if(j>=0)H.splice(j,1)}}
+  const n=coAddNode(rec,false);coIncDirty=true;
+  if(side===ME()||visAt(r.x,r.y)>=1)log(`${r.n} compte ${Math.round(r.pop).toLocaleString('fr-FR')} habitants : ${side===ME()?'votre colonie':'la colonie '+deN(sideName(side))} devient une ville${rec.port?' et un port':''}.`);
+  return n}
+// ajoute le lieu à N (et à TOWNS, ADJ, CELL), ses routes et son territoire ; restoring : partie reprise (S.own est déjà là)
+function coAddNode(rec,restoring){
+  if(NI[rec.id]!=null)return N[NI[rec.id]];
+  const [lon,lat]=unprj(rec.x,rec.y),i=N.length;
+  const n={i,id:rec.id,n:rec.n,lon,lat,x:rec.x,y:rec.y,o0:rec.side,size:1,port:!!rec.port,col:false,terr:terrainAt(rec.x,rec.y),cul:(FAC[rec.side]&&FAC[rec.side].cul)||'gau',inc:[1,4,9,20][1]+(rec.port?2:0),colo:1};
+  N.push(n);NI[n.id]=i;ADJ.push([]);CELL.push(null);TOWNS.push(n);
+  if(!restoring)S.own[n.id]=rec.side;
+  if(n.port){n.anch=null;try{const W=nearestWater(n.x,n.y,8,.5);if(W&&seaCell(W[0],W[1])>=0)n.anch=W;if(!n.anch){const k=seaCell(n.x,n.y);if(k>=0)n.anch=sgXY(k)}}catch(e){}if(!n.anch)n.port=false}
+  coRoads(n);coTerr(n);
+  TGEN++;territoryDirty=true;
+  return n}
+// pistes vers les deux ou trois villes les plus proches, sans traverser la mer (même règle que buildGeo)
+function coRoads(n){
+  const C=TOWNS.filter(m=>m!==n).map(m=>[m,Math.hypot(m.x-n.x,m.y-n.y)]).sort((p,q)=>p[1]-q[1]);let made=0;
+  for(const [m,d] of C){if(made>=3||d>(made?300:600))break;
+    let ok=true,wet=0;const steps=Math.ceil(d/4);for(let s=1;s<steps&&ok;s++){const x=n.x+(m.x-n.x)*s/steps,y=n.y+(m.y-n.y)*s/steps;if(!isLand(x,y)){wet+=d/steps;if(wet>9)ok=false}}
+    if(!ok)continue;
+    let tf=1;for(let s=1;s<10;s++){const t=terrainAt(n.x+(m.x-n.x)*s/10,n.y+(m.y-n.y)*s/10);tf=Math.min(tf,TERR[t].m)}
+    const e={a:m.i,b:n.i,km:d*1.12,type:'piste',tf};e.cv=dryLine(shapeRoad([m.x,m.y],[n.x,n.y],'piste'));edgeStats(e);
+    if(wetRuns(e.cv,.1).some(w=>w.len>2.1))continue;
+    ADJ[m.i].push(EDGES.length);ADJ[n.i].push(EDGES.length);EDGES.push(e);made++}
+  try{buildBridges()}catch(e){console.error('[COLONIES] ponts',e)}}
+// ---- territoire : les cases plus proches de la nouvelle ville que de la leur passent à elle (rayon 140 km) ----
+function coTerr(n){if(!TLAB)return;const {lab,G,gw,gh}=TLAB,ti=TOWNS.length-1,R=140,aff=new Set();
+  const X0=Math.max(0,Math.floor((n.x-R)/G)),X1=Math.min(gw-1,Math.ceil((n.x+R)/G)),Y0=Math.max(0,Math.floor((n.y-R)/G)),Y1=Math.min(gh-1,Math.ceil((n.y+R)/G));
+  const fac=(x,y)=>.85+.3*vnoise(x*.025,y*.025);
+  for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){const p=Y*gw+X,l=lab[p];if(l<0||l===ti)continue;const cx=(X+.5)*G,cy=(Y+.5)*G,o=TOWNS[l];if(!o)continue;
+    const dn=Math.hypot(cx-n.x,cy-n.y),f=fac(cx,cy);if(dn>R)continue;
+    if(dn*f<Math.hypot(cx-o.x,cy-o.y)*(2-f)){CO_BASE.lab.push([p,l]);lab[p]=ti;aff.add(l)}}
+  {const X=Math.min(gw-1,Math.max(0,Math.floor(n.x/G))),Y=Math.min(gh-1,Math.max(0,Math.floor(n.y/G))),p=Y*gw+X;if(lab[p]!==ti){if(lab[p]>=0)aff.add(lab[p]);CO_BASE.lab.push([p,lab[p]]);lab[p]=ti}}
+  const set=new Set([ti,...aff]);
+  // frontières : on retire celles des villes touchées et on les refait depuis la grille
+  for(let k=BORDER.length-1;k>=0;k--){const B=BORDER[k],a=TOWNS.indexOf(N[B.a]),b=TOWNS.indexOf(N[B.b]);if(set.has(a)||set.has(b))BORDER.splice(k,1)}
+  for(const l of set){const T=coTrace(l);CELL[TOWNS[l].i]=T.cell;
+    for(const [b,runs] of T.runs){if(b<0||(set.has(b)&&b<l))continue;for(const P of runs)BORDER.push({a:TOWNS[l].i,b:TOWNS[b].i,pts:P})}}}
+// contour d'une région de la grille (label l) : chemin de remplissage et frontières par voisine
+function coTrace(l){const {lab,G,gw,gh}=TLAB,t=TOWNS[l],RR=Math.ceil(300/G);
+  const X0=Math.max(0,Math.floor(t.x/G)-RR),X1=Math.min(gw-1,Math.floor(t.x/G)+RR),Y0=Math.max(0,Math.floor(t.y/G)-RR),Y1=Math.min(gh-1,Math.floor(t.y/G)+RR),VW=gw+1;
+  const E=[],out=new Map(),add=(v0,v1,b)=>{let L=out.get(v0);if(!L)out.set(v0,L=[]);L.push(E.length);E.push([v0,v1,b,0])};
+  for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++){const p=y*gw+x;if(lab[p]!==l)continue;
+    const up=y>0?lab[p-gw]:-1,dn=y<gh-1?lab[p+gw]:-1,lf=x>0?lab[p-1]:-1,rt=x<gw-1?lab[p+1]:-1,v=(X,Y)=>Y*VW+X;
+    if(up!==l)add(v(x,y),v(x+1,y),up);if(rt!==l)add(v(x+1,y),v(x+1,y+1),rt);if(dn!==l)add(v(x+1,y+1),v(x,y+1),dn);if(lf!==l)add(v(x,y+1),v(x,y),lf)}
+  const W=v=>[(v%VW)*G,Math.floor(v/VW)*G],path=new Path2D(),runs=new Map();let pts=[];
+  for(let e0=0;e0<E.length;e0++){if(E[e0][3])continue;const L=[];let e=e0;
+    while(e!=null&&!E[e][3]){E[e][3]=1;L.push(e);const nx=out.get(E[e][1]);e=null;if(nx)for(const k of nx)if(!E[k][3]){e=k;break}}
+    const P=coChaikin(coDP(L.map(k=>W(E[k][0])),G*.7),true);P.forEach(([x,y],k)=>k?path.lineTo(x,y):path.moveTo(x,y));path.closePath();if(P.length>pts.length)pts=P;
+    // morceaux de la boucle par voisine
+    let st=0;for(let k=0;k<L.length;k++)if(E[L[k]][2]!==E[L[(k-1+L.length)%L.length]][2]){st=k;break}
+    let k=0;while(k<L.length){const b=E[L[(st+k)%L.length]][2],vs=[E[L[(st+k)%L.length]][0]];while(k<L.length&&E[L[(st+k)%L.length]][2]===b){vs.push(E[L[(st+k)%L.length]][1]);k++}
+      if(!runs.has(b))runs.set(b,[]);runs.get(b).push(coChaikin(coDP(vs.map(W),G*.7),false))}}
+  return {cell:{path,pts},runs}}
+function coDP(P,tol){if(P.length<3)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();const [x1,y1]=P[i],[x2,y2]=P[j],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1;let m=-1,md=tol;
+    for(let k=i+1;k<j;k++){const d=Math.abs((P[k][0]-x1)*dy-(P[k][1]-y1)*dx)/L;if(d>md){md=d;m=k}}if(m>0){keep[m]=1;st.push([i,m],[m,j])}}
+  return P.filter((_,k)=>keep[k])}
+function coChaikin(P,closed){if(P.length<2)return P;for(let it=0;it<2;it++){const Q=closed?[]:[P[0]],n=P.length;for(let k=0;k<(closed?n:n-1);k++){const a=P[k],b=P[(k+1)%n];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}if(!closed)Q.push(P[n-1]);P=Q}return P}
+/* ================= COLONISATION : FORTS DU GÉNIE ================= */
+/* Une armée (pas une garnison) bâtit un fort là où elle se tient, comme un pont du génie (bloc 075) : matériel (a.mat ; ce qui
+   manque est abattu sur place, un jour de plus par unité), or, jours de chantier ; l'ennemi qui approche arrête le chantier. Trois niveaux, chacun s'élève sur le précédent :
+   blockhaus → fort à palissade → fort bastionné. Un fort :
+   - a sa petite garnison (g, hommes) et abrite les armées de son camp arrêtées à moins de 2 km (défense ×def en bataille) ;
+   - contrôle les routes et les rivières à 8 km : l'ennemi y marche moins vite, il est vu (coFortCtl pour les convois du fil Commerce) ;
+   - est un dépôt : les armées amies à moins de 4 km s'y ravitaillent ; ses vivres viennent des villages voisins ;
+   - assiégé sans armée amie à côté, il perd sa garnison jour après jour : blockhaus et palissade brûlent, le fort bastionné est pris.
+   S.colo.f : {id, k, n, x, y, side, g, food, d}. */
+const FK={blockhaus:{n:'Blockhaus',d:6,m:8,or:0,g:60,def:1.25,food:60,vis:12,t:"Une maison forte de rondins, meurtrières et étage en surplomb : vite bâtie, elle tient un gué ou un portage."},
+  palissade:{n:'Fort à palissade',d:15,m:20,or:60,g:150,def:1.5,food:150,vis:14,t:"Une enceinte de pieux, des bastions de terre aux angles, magasins et casernes : le fort colonial ordinaire."},
+  bastion:{n:'Fort bastionné',d:45,m:40,or:300,g:400,def:2,food:400,vis:18,t:"Remparts de terre et de pierre à la Vauban, bastions, fossé, demi-lunes : il faut un siège pour le prendre."}};
+const FK_ORD=['blockhaus','palissade','bastion'],FT_CTL=8;
+const coForts=()=>S&&S.colo?S.colo.f:[];
+const coFortNear=(x,y,d,f)=>{let b=null,bd=d;for(const t of coForts()){if(f&&!f(t))continue;const q=Math.hypot(t.x-x,t.y-y);if(q<bd){bd=q;b=t}}return b};
+// noms : saints et princes selon la puissance
+const FT_NOMS={fra:['Fort Saint-Louis','Fort Sainte-Anne','Fort Saint-Jean','Fort Frontenac','Fort Richelieu','Fort Chambly','Fort Sainte-Thérèse','Fort Saint-Frédéric','Fort Rouillé','Fort Niagara','Fort Duquesne','Fort Carillon','Fort Pontchartrain','Fort Saint-Pierre','Fort La Tour'],
+  ang:['Fort James','Fort Charles','Fort William','Fort George','Fort Anne','Fort Mary','Fort Henry','Fort Saybrook','Fort Hill','Fort Caroline','Fort Edward','Fort Albany','Fort Nelson','Fort Pitt','Fort Loyal'],
+  hol:['Fort Nassau','Fort Oranje','Fort Amsterdam','Fort Goede Hoop','Fort Casimir','Fort Wilhelmus','Fort Zeelandia','Fort Kijkuit'],
+  esp:['Presidio de San Marcos','Castillo de San Felipe','Fuerte de San Carlos','Presidio de Santa María','Fuerte de San Juan','Castillo de San Antonio','Presidio de San Luis','Fuerte de la Concepción'],
+  por:['Forte de São Jorge','Forte dos Reis Magos','Forte de Santo Antônio','Forte de São Pedro','Forte do Presépio','Forte de Santa Cruz','Forte de São João'],
+  sue:['Fort Christina','Fort Elfsborg','Fort Nya Korsholm','Fort Trefaldighet'],dan:['Fort Christiansborg','Fort Frederik','Fort Dansborg']};
+function ftName(side){const used=new Set(coForts().map(f=>f.n)),L=FT_NOMS[coPow(side)]||[];for(const n of L)if(!used.has(n))return n;return 'Fort '+(coForts().length+1)}
+// ---- chantier ----
+// emplacement : terre ferme, pas à moins de 6 km d'un autre fort ; à moins de 2 km d'un fort de son camp, on l'élève au niveau suivant
+function ftSite(a){if(!MONDE||!a||a.dead||a.legs.length||a.ship||a.inG||a.g||ncArmy(a))return null;if(!isLand(a.x,a.y)&&!N.some(n=>!n.col&&Math.hypot(n.x-a.x,n.y-a.y)<3))return null; // une ville de la rive compte pour terre ferme
+  const own=coFortNear(a.x,a.y,2,f=>f.side===a.side);if(own){const j=FK_ORD.indexOf(own.k);return j<FK_ORD.length-1?{up:own,k:FK_ORD[j+1]}:null}
+  if(coFortNear(a.x,a.y,6))return null;return {k:null}}
+function ftCost(a,k,up){const K=FK[k],P=up?FK[up.k]:null;return {m:Math.max(0,K.m-(P?Math.round(P.m*.6):0)),or:Math.max(0,K.or-(P?Math.round(P.or*.6):0)),d:genDays(a,K.d-(P?Math.round(P.d*.5):0))}}
+function ftStart(a,k){const s=ftSite(a);if(!s||a.fch||a.gch)return false;if(!FK[k]||(s.up&&k!==s.k))return false;
+  const c=ftCost(a,k,s.up);if((S.gold[a.side]||0)<c.or)return false;
+  // le matériel manquant est abattu sur place : un jour de plus par unité
+  const take=Math.min(matOf(a),c.m),d=c.d+(c.m-take);
+  a.mat-=take;S.gold[a.side]-=c.or;a.fch={k,x:s.up?s.up.x:a.x,y:s.up?s.up.y:a.y,up:s.up?s.up.id:null,left:d,tot:d,m:take,or:c.or};
+  if(a.side===ME())log(`${a.name} commence ${s.up?'à élever '+s.up.n+' en '+FK[k].n.toLowerCase():'un '+FK[k].n.toLowerCase()} (${d} jours, ${take} de matériel${c.or?', '+c.or+' or':''}${take<c.m?' ; le bois manquant sera abattu sur place':''}).`);return true}
+const ftDays=(a,c)=>c.d+Math.max(0,c.m-matOf(a));
+function ftStop(a){if(!a.fch)return;const c=a.fch,back=Math.floor(c.m*.5*(c.left/c.tot));a.mat=Math.min(matCap(a),(a.mat||0)+back);if(a.side===ME())log(`${a.name} abandonne le chantier du fort (${back} de matériel récupéré).`);a.fch=null}
+function ftDone(a){const c=a.fch,C=coState();a.fch=null;let f=c.up&&C.f.find(x=>x.id===c.up);
+  if(f){f.k=c.k;f.g=Math.max(f.g,FK[c.k].g)}else{f={id:'ft'+(C.fN=(C.fN||0)+1),k:c.k,n:ftName(a.side),x:c.x,y:c.y,side:a.side,g:FK[c.k].g,food:FK[c.k].food*.5,d:Math.floor(S.day)};C.f.push(f)}
+  TGEN++;if(a.side===ME()||visAt(f.x,f.y)>=1)log(`${a.side===ME()?a.name+' achève':sideName(a.side)+' achève'} ${f.n} : ${FK[f.k].n.toLowerCase()}.`);return f}
+// ---- chaque jour : chantiers, dépôt, garnison, sièges ----
+function ftDaily(){const C=coState();
+  for(const a of S.armies){const c=a.fch;if(!c||a.dead)continue;if(a.legs.length||a.ship||Math.hypot(a.x-c.x,a.y-c.y)>3){ftStop(a);continue}
+    const foe=S.armies.find(o=>!o.dead&&!o.ship&&!ncArmy(o)&&hostile(o,a)&&Math.hypot(o.x-c.x,o.y-c.y)<8);
+    if(foe){if(!c.halt&&a.side===ME())log(`Le chantier du fort est interrompu : l'ennemi approche.`);c.halt=1;continue}c.halt=0;
+    if(--c.left<=0)ftDone(a)}
+  for(const f of C.f.slice()){const K=FK[f.k];
+    // vivres : les villages et villes de son camp à moins de 40 km le nourrissent
+    let src=0;for(const v of villagesIn(f.x-40,f.y-40,f.x+40,f.y+40))if(ownerN(v.t)===f.side&&!vRuined(v))src+=v.k==='bourg'?3:v.k==='village'?1.5:.6;
+    for(const n of N)if(!n.col&&ownerN(n.i)===f.side&&Math.abs(n.x-f.x)<40&&Math.abs(n.y-f.y)<40)src+=2+n.size;
+    f.food=Math.min(K.food,f.food+Math.min(6,src)+.5);
+    f.g=Math.min(K.g,f.g+K.g/60); // la garnison se refait en deux mois
+    // assiégé : ennemi arrêté à moins de 2 km, aucune armée amie à moins de 3 km
+    const foes=S.armies.filter(o=>!o.dead&&!o.ship&&!ncArmy(o)&&!o.legs.length&&hostileSides(o.side,f.side)&&Math.hypot(o.x-f.x,o.y-f.y)<2);
+    if(!foes.length){f.sg=0;continue}
+    if(S.armies.some(o=>!o.dead&&o.side===f.side&&!ncArmy(o)&&Math.hypot(o.x-f.x,o.y-f.y)<3)){f.sg=0;continue}
+    const men=foes.reduce((s,o)=>s+o.units.reduce((t,u)=>t+u.men,0),0);if(!f.sg){f.sg=1;if(f.side===ME())log(`${f.n} est assiégé par ${sideName(foes[0].side)}.`)}
+    f.g-=Math.max(4,men/(K.def*K.def*60))+(f.food<=0?K.g/20:0);f.food=Math.max(0,f.food-K.g/100);
+    if(f.g<=0){const by=foes[0];
+      if(f.k==='bastion'&&isMajor(by.side)){f.side=by.side;f.g=K.g*.3;f.food=K.food*.2;f.sg=0;log(`${f.n} capitule : ${sideName(by.side)} s'en empare.`)}
+      else{C.f.splice(C.f.indexOf(f),1);if(f.side===ME()||by.side===ME()||visAt(f.x,f.y)>=1)log(`${f.n} est pris et brûlé par ${sideName(by.side)}.`)}
+      TGEN++}}}
+// ---- effets ----
+// défense : en bataille près d'un fort, le défenseur tient mieux
+{const _td=terrainDef;terrainDef=function(b){let k=_td.apply(this,arguments);try{if(MONDE&&S&&S.colo&&S.colo.f.length){const d=b.def&&S.armies.find(x=>x.id===b.def[0]);
+  const f=d&&coFortNear(b.x,b.y,3,t=>t.side===d.side);if(f)k*=FK[f.k].def}}catch(e){}return k}}
+// contrôle à 8 km : l'ennemi marche moins vite autour d'un fort (routes et rivières tenues)
+function coFortCtl(x,y,side){if(!S||!S.colo||!S.colo.f.length)return null;for(const f of S.colo.f){if(Math.abs(f.x-x)>FT_CTL||Math.abs(f.y-y)>FT_CTL)continue;
+  if(f.g>0&&hostileSides(f.side,side)&&Math.hypot(f.x-x,f.y-y)<FT_CTL)return f}return null}
+{const _ls=legSpeed;legSpeed=function(a,type,tf,x,y){const v=_ls.apply(this,arguments);if(!MONDE||!a||(!x&&!y)||type==='mer')return v;try{if(coFortCtl(x,y,a.side))return v*.6}catch(e){}return v}}
+// vision : un fort voit alentour
+{const _so=sourcesOf;sourcesOf=function(side){const L=_so.apply(this,arguments);try{if(MONDE&&S&&S.colo)for(const f of S.colo.f)if(f.side===side)L.push([f.x,f.y,FK[f.k].vis,25])}catch(e){}return L}}
+// dépôt : une armée amie à moins de 4 km d'un fort pourvu se ravitaille comme chez elle
+{const _af=armyFoodDaily;armyFoodDaily=function(a,home,sup){try{if(MONDE&&!home&&S.colo&&S.colo.f.length&&!a.ship){const f=coFortNear(a.x,a.y,4,t=>t.side===a.side&&t.food>1);
+  if(f){const need=Math.max(0,armyFoodMax(a)-aFood(a)),got=Math.min(need,f.food*4,a.units.length*4);f.food-=got/4;a.food+=got;return _af.call(this,a,false,true)}}}catch(e){console.error(e)}return _af.apply(this,arguments)}}
+/* ================= COLONISATION : EXPLORATION ================= */
+/* Chaque puissance a sa grille des zones vues (cases de 20 km), gardée dans la sauvegarde en RLE (S.colo.ex).
+   En 1607 on connaît l'Ancien Monde, les mers et les côtes de l'Atlantique, et les abords de ses propres établissements ;
+   l'Espagne et le Portugal connaissent aussi les côtes de leurs Indes. Le reste est sous un voile sombre (« terra incognita »).
+   Armées, flottes, villes, villages et forts découvrent autour d'eux ; les explorateurs (unité du bloc 120) voient trois fois
+   plus loin et peuvent partir seuls vers l'inconnu. Les grands lieux (lacs, fleuves, chutes, montagnes) sont des découvertes
+   nommées : la première puissance qui les voit en a le mérite (or, journal), et leur nom s'inscrit sur sa carte. */
+const EX_G=20;let CO_EX={},CO_VEIL=null,EX_LL=null,EX_DCI=null;
+const exW=()=>Math.ceil(MW/EX_G),exH=()=>Math.ceil(MH/EX_G);
+const CO_DECOUV=[['champlain','Lac Champlain',-73.3,44.5,"Un long lac entre deux chaînes de montagnes, chemin de guerre des Iroquois vers le Saint-Laurent."],
+  ['ontario','Lac Ontario',-77.8,43.6,"Une mer d'eau douce à l'ouest du Saint-Laurent."],['erie','Lac Érié',-81.2,42.2,"Un grand lac peu profond, bordé de forêts."],
+  ['huron','Lac Huron',-82.4,44.8,"La mer douce des Hurons."],['michigan','Lac Michigan',-87.0,44.0,"Un lac immense qui s'enfonce vers le sud, vers les prairies."],
+  ['superieur','Lac Supérieur',-87.5,47.7,"Le plus grand des lacs, au cœur du pays des fourrures."],['niagara','Chutes du Niagara',-79.07,43.08,"Une chute d'eau prodigieuse entre deux lacs : il faut porter les canots."],
+  ['nipissing','Lac Nipissing',-79.9,46.3,"La halte des canots sur la route des Outaouais vers les Grands Lacs."],['saintjean','Lac Saint-Jean',-72.0,48.6,"Un grand lac au bout du Saguenay, en pays innu."],
+  ['winnipeg','Lac Winnipeg',-97.6,52.5,"Un lac sans fin aux portes des plaines du Nord-Ouest."],['hudson','Baie d\'Hudson',-85.0,59.0,"Une mer intérieure glacée : le passage vers la Chine ?"],
+  ['fhudson','Fleuve Hudson',-73.95,42.0,"Un fleuve large et profond, remonté par les navires jusqu'au pays des Mohawks."],
+  ['mississippi','Fleuve Mississippi',-91.1,33.0,"Le Père des eaux, qui coule vers le golfe du Mexique."],['ohio','Rivière Ohio',-84.5,39.1,"La Belle Rivière, entre les Appalaches et le Mississippi."],
+  ['missouri','Rivière Missouri',-100.4,44.4,"Une rivière boueuse qui monte vers l'ouest inconnu."],['stantoine','Chutes Saint-Antoine',-93.26,44.98,"Les chutes du haut Mississippi, au pays des Sioux."],
+  ['appalaches','Monts Appalaches',-80.5,37.5,"De longues crêtes boisées qui ferment la côte vers l'ouest."],['rocheuses','Montagnes Rocheuses',-105.7,40.3,"Des montagnes enneigées qui barrent le continent."],
+  ['canyon','Grand Canyon',-112.1,36.1,"Une gorge vertigineuse creusée par le Colorado."],['plaines','Grandes Plaines',-100.0,41.0,"Une mer d'herbe parcourue par les bisons."],
+  ['amazone','Fleuve Amazone',-60.0,-3.1,"Le plus grand fleuve du monde, dans une forêt sans fin."],['orenoque','Fleuve Orénoque',-66.0,7.6,"Le fleuve de l'Eldorado."],
+  ['titicaca','Lac Titicaca',-69.4,-15.9,"Un lac à près de 4 000 mètres, berceau des Incas."],['potosi','Cerro Rico de Potosí',-65.75,-19.62,"La montagne d'argent qui finance l'Espagne."],
+  ['iguacu','Chutes d\'Iguaçu',-54.44,-25.69,"Des centaines de cascades dans la forêt guarani."],['pantanal','Pantanal',-56.9,-17.6,"Une immense plaine inondée au cœur du continent."],
+  ['aconcagua','Aconcagua',-70.0,-32.65,"Le plus haut sommet des Andes."]];
+function exLL(){if(EX_LL)return EX_LL;const w=exW(),h=exH();EX_LL=new Float32Array(w*h*2);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const [lo,la]=unprj((i+.5)*EX_G,(j+.5)*EX_G),o=(j*w+i)*2;EX_LL[o]=lo;EX_LL[o+1]=la}return EX_LL}
+function exDCI(){if(EX_DCI)return EX_DCI;EX_DCI=new Map();const w=exW(),h=exH();for(const d of CO_DECOUV){const [x,y]=prj(d[2],d[3]),i=Math.floor(x/EX_G),j=Math.floor(y/EX_G);if(i<0||j<0||i>=w||j>=h)continue;d.x=x;d.y=y;d.c=j*w+i;
+  const k=j*w+i;if(!EX_DCI.has(k))EX_DCI.set(k,[]);EX_DCI.get(k).push(d)}return EX_DCI}
+// état de 1607
+let EX_LAND=null,EX_COAST=null,EX_OCEAN=null;
+// terre, océan (eau reliée au bord de la carte : les Grands Lacs n'en sont pas) et côtes de l'océan, sur la grille de 20 km
+function exGeo(){if(EX_LAND)return;const w=exW(),h=exH(),n=w*h;EX_LAND=new Uint8Array(n);EX_COAST=new Uint8Array(n);EX_OCEAN=new Uint8Array(n);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++)EX_LAND[j*w+i]=landFast((i+.5)*EX_G,(j+.5)*EX_G)?1:0;
+  const q=[];for(let i=0;i<w;i++)for(const j of [0,h-1]){const k=j*w+i;if(!EX_LAND[k]&&!EX_OCEAN[k]){EX_OCEAN[k]=1;q.push(k)}}
+  for(let j=0;j<h;j++)for(const i of [0,w-1]){const k=j*w+i;if(!EX_LAND[k]&&!EX_OCEAN[k]){EX_OCEAN[k]=1;q.push(k)}}
+  while(q.length){const k=q.pop(),i=k%w,j=(k/w)|0;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const I=i+di,J=j+dj;if(I<0||J<0||I>=w||J>=h)continue;const m=J*w+I;if(!EX_LAND[m]&&!EX_OCEAN[m]){EX_OCEAN[m]=1;q.push(m)}}}
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!EX_LAND[k])continue;let c=0;for(let dj=-2;dj<=2&&!c;dj++)for(let di=-2;di<=2;di++){const I=i+di,J=j+dj;if(I<0||J<0||I>=w||J>=h)continue;if(EX_OCEAN[J*w+I]){c=1;break}}EX_COAST[k]=c}}
+function exInitial(side,g){const w=exW(),h=exH(),LL=exLL(),ib=coPow(side)==='esp'||coPow(side)==='por';exGeo();
+  for(let k=0;k<w*h;k++){const lo=LL[2*k],la=LL[2*k+1];
+    if(lo>-30){g[k]=1;continue}
+    if(EX_OCEAN[k]&&((la<50&&lo>-100)||(lo>-65&&la<62))){g[k]=1;continue}
+    if(EX_COAST[k]&&((lo>-98&&la<56&&la>-40)||(ib&&la<40)))g[k]=1}
+  for(const n of N)if(!n.col&&ownerN(n.i)===side)exDisk(g,n.x,n.y,150);
+  exDCI();for(const d of CO_DECOUV){if(d.c!=null&&g[d.c]){const C=coState();if(!C.dc[d[0]])C.dc[d[0]]={s:null,d:0}}}}
+function exDisk(g,x,y,r){const w=exW(),h=exH(),i0=Math.max(0,Math.floor((x-r)/EX_G)),i1=Math.min(w-1,Math.floor((x+r)/EX_G)),j0=Math.max(0,Math.floor((y-r)/EX_G)),j1=Math.min(h-1,Math.floor((y+r)/EX_G));let n=0;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*w+i;if(g[k])continue;const cx=(i+.5)*EX_G,cy=(j+.5)*EX_G;if(Math.hypot(cx-x,cy-y)>r+EX_G*.5)continue;g[k]=1;n++;if(g.onNew)g.onNew(k)}return n}
+function exPack(g){const out=[];let v=0,run=0;for(let k=0;k<g.length;k++){if(g[k]===v)run++;else{out.push(run.toString(36));v=g[k];run=1}}out.push(run.toString(36));return out.join('.')}
+function exUnpack(s,g){let k=0,v=0;for(const t of s.split('.')){const n=parseInt(t,36)||0;if(v)g.fill(1,k,Math.min(g.length,k+n));k+=n;v^=1}}
+function exGet(side){const C=coState();let E=CO_EX[side];
+  if(E&&C.ex[side]&&C.ex[side]!==E.src&&!E.dirty)E=null; // partie reprise ou reçue de l'hôte : on relit
+  if(E)return E.g;const g=new Uint8Array(exW()*exH());
+  if(C.ex[side])exUnpack(C.ex[side],g);else{exInitial(side,g);C.ex[side]=exPack(g)}
+  CO_EX[side]={g,src:C.ex[side],dirty:false};CO_VEIL=null;return g}
+function coExPack(){if(!S.colo)return;for(const s in CO_EX){const E=CO_EX[s];if(!E.dirty)continue;E.src=S.colo.ex[s]=exPack(E.g);E.dirty=false}}
+function exKnown(side,x,y){if(!COLO_ON())return true;const g=exGet(side),i=Math.floor(x/EX_G),j=Math.floor(y/EX_G),w=exW();if(i<0||j<0||i>=w||j>=exH())return true;return !!g[j*w+i]}
+// découvrir autour d'un point ; who : l'armée qui découvre (pour le journal)
+function exMark(side,x,y,r,who){const g=exGet(side),D=exDCI(),found=[];g.onNew=k=>{const L=D.get(k);if(L)found.push(...L)};const n=exDisk(g,x,y,r);g.onNew=null;
+  if(n){CO_EX[side].dirty=true;if(side===ME())CO_VEIL=null}
+  for(const d of found)exFound(side,d,who);return n}
+function exFound(side,d,who){const C=coState(),first=!C.dc[d[0]];
+  if(first){C.dc[d[0]]={s:side,d:Math.floor(S.day),by:who?who.name:null};S.gold[side]=(S.gold[side]||0)+25;
+    if(side===ME())log(`Découverte : ${d[1]}${who?' ('+who.name+')':''}. ${d[4]} (+25 or)`);
+    else if(isMajor(side))log(`On apprend que ${sideName(side)} a découvert ${d[1]}.`)}
+  else if(side===ME()){const o=C.dc[d[0]];log(`${who?who.name+' atteint':'Vous atteignez'} ${d[1]}${o.s&&o.s!==side?', déjà découvert par '+sideName(o.s):''}.`)}}
+// chaque jour : ce que voient les armées, flottes, villes, villages et forts de chaque grande puissance
+const EX_R={army:25,explo:60,fleet:35,town:60,vil:25,fort:30};
+function exDaily(){const d=Math.floor(S.day);
+  for(const side of sidesList()){if(!isMajor(side))continue;
+    for(const a of S.armies)if(a.side===side&&!a.dead&&!a.inG&&!(a.g&&!a.legs.length))exMark(side,a.x,a.y,a.units.some(u=>u.t==='explo')?EX_R.explo:EX_R.army,a);
+    for(const f of S.fleets||[])if(f.side===side&&!f.inG)exMark(side,f.x,f.y,EX_R.fleet,f);
+    if(d%10===0){for(const n of N)if(!n.col&&ownerN(n.i)===side&&n.lon<-25)exMark(side,n.x,n.y,EX_R.town+10*n.size);
+      if(CO_BASE)for(let k=CO_BASE.vil;k<VIL.length;k++){const v=VIL[k];if(v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side)exMark(side,v.x,v.y,EX_R.vil)}
+      for(const f of coForts())if(f.side===side)exMark(side,f.x,f.y,EX_R.fort)}}}
+// explorateurs en mission : vers l'inconnu le plus proche, par étapes de 60 à 200 km
+function exAutoStep(a){if(!a.exAuto||a.dead||a.legs.length||a.ship||a.inG)return;const side=a.side,g=exGet(side),w=exW(),h=exH();
+  const cand=[];for(const R of [60,110,170,230])for(let q=0;q<24;q++){const an=(q+hash(a.id,Math.floor(S.day))*.9)/24*6.2832,x=a.x+Math.cos(an)*R,y=a.y+Math.sin(an)*R,i=Math.floor(x/EX_G),j=Math.floor(y/EX_G);
+    if(i<0||j<0||i>=w||j>=h||g[j*w+i]||!landFast(x,y))continue;cand.push([x,y,R])}
+  cand.sort((p,q)=>p[2]-q[2]);
+  for(const [x,y] of cand.slice(0,12)){const back=[a.x+(x-a.x)*.6,a.y+(y-a.y)*.6];if(order(a,x,y)||order(a,back[0],back[1])){a.exT=Math.floor(S.day);return true}}
+  a.exAuto=false;if(side===ME())log(`${a.name} ne trouve plus de chemin vers l'inconnu : ils attendent vos ordres.`);return false}
+// ---- voile sur l'inconnu (carte de la puissance de l'écran) ----
+function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if(CO_VEIL&&CO_VEIL.side===me&&CO_VEIL.src===CO_EX[me])return CO_VEIL.c;
+  const w=exW(),h=exH(),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data;
+  for(let k=0;k<w*h;k++){if(g[k])continue;const o=k*4,i=k%w,j=(k/w)|0,n=hash(i*3+1,j*5+2);D[o]=30+n*10;D[o+1]=26+n*8;D[o+2]=21+n*6;D[o+3]=222+n*22}
+  x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
+function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(c,0,0,c.width*EX_G,c.height*EX_G);
+  // découvertes nommées : sur la carte de qui les a vues
+  if(s>.08&&s<6){const me=ME(),g=exGet(me),[x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h);exDCI();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.font='italic 600 12px Georgia, serif';
+    for(const d of CO_DECOUV){if(d.c==null||!g[d.c]||d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;const X=view.ox+d.x*s,Y=view.oy+d.y*s;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,30,40,.6)';ctx.strokeText(d[1],X,Y);ctx.fillStyle='rgba(220,236,246,.95)';ctx.fillText(d[1],X,Y)}}
+  ctx.restore()}
+{const _dd=drawDynamic;drawDynamic=function(w,h,s,z,inV){const r=_dd.apply(this,arguments);try{exDraw(w,h,s)}catch(e){console.error('[EXPLORATION]',e)}return r}}
+/* ================= COLONISATION : IA COLONIALE ET JOUR DE CAMPAGNE ================= */
+/* Les puissances menées par l'ordinateur colonisent depuis leurs ports d'Amérique : elles lèvent des colons quand le trésor le
+   permet, fondent des villages autour de leurs établissements (meilleur site à 18-50 km : plaine, site favorable, eau proche),
+   renforcent leurs villages, bâtissent un blockhaus près de chaque établissement puis l'élèvent, et envoient des explorateurs.
+   L'IA générale (aiSide, aiTurn) ne touche pas aux colons ni aux explorateurs. */
+{const hideNC=f=>function(){if(!MONDE)return f.apply(this,arguments);const keep=a=>ncArmy(a)||!!a.fch,hid=S.armies.filter(keep);if(!hid.length)return f.apply(this,arguments);
+  S.armies=S.armies.filter(a=>!keep(a));try{return f.apply(this,arguments)}finally{for(const a of hid)if(!a.dead&&!S.armies.includes(a))S.armies.push(a)}};
+  aiSide=hideNC(aiSide);const _aT=hideNC(aiTurn);
+  // sur la carte du monde, l'IA historique de Rome n'a pas de Rome (elle plantait dès qu'elle voyait une armée ennemie) : on la saute
+  aiTurn=function(){if(MONDE&&NI.roma==null)return;return _aT.apply(this,arguments)}}
+// ordre précis vers un point (plan() colle à la route la plus proche selon le zoom de l'écran : jusqu'à 25 km)
+function coOrder(a,x,y){const s0=view.s;view.s=60;try{return order(a,x,y)}finally{view.s=s0}}
+const coAmerTowns=side=>N.filter(n=>!n.col&&ownerN(n.i)===side&&n.lon<-25);
+// meilleur site autour des établissements proches de (x,y)
+function coAiSite(side,x,y,maxd){return coAiSites(side,x,y,maxd,1)[0]||null}
+function coAiSites(side,x,y,maxd,nb){const bases=[...coAmerTowns(side).map(n=>[n.x,n.y]),...(CO_BASE?VIL.slice(CO_BASE.vil).filter(v=>v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side).map(v=>[v.x,v.y]):[])]
+    .filter(b=>Math.hypot(b[0]-x,b[1]-y)<(maxd||300));
+  const L=[];const seen=new Set();
+  for(const [bx,by] of bases)for(const R of [18,25,35,50])for(let q=0;q<12;q++){const an=(q+.5*(R%2))/12*6.2832,px=bx+Math.cos(an)*R,py=by+Math.sin(an)*R,key=Math.round(px/4)+','+Math.round(py/4);if(seen.has(key))continue;seen.add(key);
+    if(Math.hypot(px-x,py-y)>(maxd||300))continue;const ck=coCheck(px,py,side,3);if(!ck.ok)continue;
+    let v=-Math.hypot(px-x,py-y)/20-R/10+({plaine:4,foret:1.5,montagne:-2,desert:-3}[ck.ter]||0)+(ck.site?8:0);
+    if(ck.own&&FAC[ck.own]&&FAC[ck.own].a)v-=2;if(coForts().some(f=>f.side!==side&&Math.hypot(f.x-px,f.y-py)<20))v-=5;
+    L.push({x:px,y:py,ck,v})}
+  return L.sort((p,q)=>q.v-p.v).slice(0,nb||1)}
+function coAi(side){if(!COLO_ON()||isHuman(side)||!isMajor(side))return;const T=coAmerTowns(side);if(!T.length)return;const C=coState(),g=S.gold[side]||0;
+  const mineNC=S.armies.filter(a=>a.side===side&&!a.dead&&ncArmy(a));
+  // colons : rejoindre un village voisin qui en a besoin, fonder, ou marcher vers un site
+  for(const a of mineNC.filter(a=>coColons(a).length)){if(a.legs.length||a.ship)continue;
+    if(a.coT){const near=Math.hypot(a.coT[0]-a.x,a.coT[1]-a.y)<2.5;a.coT=null;if(coFound(a,near?null:a.x,near?null:a.y))continue}
+    const s=coAiSites(side,a.x,a.y,400,40).find(s=>coOrder(a,s.x,s.y));if(s){a.coT=[s.x,s.y];a.coTd=Math.floor(S.day);continue}
+    a.coT=null;if(coJoin(a))continue;
+    const v=VIL.slice(CO_BASE?CO_BASE.vil:VIL.length).filter(v=>v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
+    if(v&&coOrder(a,v.x,v.y))a.coT=null}
+  // explorateurs : toujours en mission
+  for(const a of mineNC.filter(a=>a.units.some(u=>u.t==='explo'))){if(!a.exAuto&&!a.legs.length&&!(a.exOff>S.day)){a.exAuto=true}if(a.exAuto&&!a.legs.length&&!exAutoStep(a))a.exOff=S.day+120}
+  // levées : un port d'Amérique libre
+  const port=T.filter(n=>n.port&&!S.q[n.id]&&!S.siege[n.id]).sort((p,q)=>q.size-p.size)[0],queued=t=>Object.values(S.q).filter(q=>q.side===side&&q.t===t).length;
+  const yrs=Math.floor(S.day/360),nCol=C.v.filter(v=>v.side===side).length;
+  if(port&&g>=200&&mineNC.filter(a=>coColons(a).length).length+queued('colons')<(g>700?2:1)&&nCol<3+3*yrs){S.gold[side]-=UT.colons.cost;S.q[port.id]={t:'colons',d:TRAIN[UT.colons.k],side}}
+  else if(port&&g>=350&&!mineNC.some(a=>a.units.some(u=>u.t==='explo'))&&!queued('explo')&&!C['exq'+side]){S.gold[side]-=UT.explo.cost;S.q[port.id]={t:'explo',d:TRAIN[UT.explo.k],side};C['exq'+side]=1}
+  // forts : une armée de campagne arrêtée près d'un établissement sans fort bâtit, puis élève
+  for(const a of S.armies){if(a.side!==side||a.dead||ncArmy(a)||a.g||a.ship||a.legs.length||a.fch||a.gch||lonOf(a.x,a.y)>=-25)continue;
+    const near=T.find(n=>Math.hypot(n.x-a.x,n.y-a.y)<30);if(!near)continue;
+    const wasG=a.inG;a.inG=false;const s=ftSite(a);a.inG=wasG;if(!s)continue;const k=s.up?s.k:'blockhaus';if(s.up&&(g<FK[k].or+250||(s.up.k==='palissade'&&S.day-s.up.d<720)))continue;
+    if(!s.up&&coForts().some(f=>f.side===side&&Math.hypot(f.x-near.x,f.y-near.y)<25))continue;
+    const c=ftCost(a,k,s.up);if((S.gold[side]||0)<c.or+40)continue;
+    if(matOf(a)<c.m&&canBuy(a))buyMat(a);a.inG=false;if(!ftStart(a,k))a.inG=wasG}}
+// ---- le jour de campagne ----
+{const _dC=daily;daily=function(d){const r=_dC.apply(this,arguments);if(!COLO_ON()||S.cur||S.over)return r;
+  try{coState();coGrowth()}catch(e){console.error('[COLONIES] croissance',e)}
+  try{ftDaily()}catch(e){console.error('[FORTS]',e)}
+  try{exDaily();for(const a of S.armies)if(a.exAuto&&!a.dead&&!a.legs.length&&isHuman(a.side))exAutoStep(a)}catch(e){console.error('[EXPLORATION]',e)}
+  try{const k=Math.floor(S.day);sidesList().forEach((s,j)=>{if((k+j)%3===0)coAi(s)})}catch(e){console.error('[COLONIES] IA',e)}
+  return r}}
+/* ================= COLONISATION : INTERFACE ================= */
+/* Panneau d'une armée : fonder un village (colons), s'installer dans un village, aller au meilleur site ou à un site favorable,
+   explorer l'inconnu (explorateurs), bâtir ou élever un fort (toute armée de campagne). Les forts se dessinent sur la carte,
+   se survolent (bulle) et se choisissent d'un clic (panneau du fort). */
+function coArmyBox(a){const me=ME();let h='';const B=(id,t,tt,dis,cl)=>`<button id="${id}" type="button" class="${cl||''}" title="${esc(tt||'')}" ${dis?'disabled':''}>${t}</button>`;
+  const still=!a.legs.length&&!a.ship;
+  if(coColons(a).length){const ck=coCheck(a.x,a.y,a.side),jv=coJoinable(a);
+    h+=`<h3>Colons</h3><p class="sub">${coColons(a).length} groupe${coColons(a).length>1?'s':''} de ${UT.colons.men} colons. ${still?(ck.ok?`Ici : ${TERR[ck.ter].n.toLowerCase()}${ck.site?', <b>site favorable ('+esc(ck.site.n)+')</b>':''}, le village dépendra ${deN(N[ck.t].n)}${ck.own&&FAC[ck.own].a?' ; ce sont les terres des '+esc(FAC[ck.own].n)+', qui le verront d\'un mauvais œil':''}.`:`On ne peut pas fonder ici : ${esc(ck.why)}.`):'En marche.'}</p>`;
+    h+=`<div class="row">${B('coFound','Fonder un village ici',"Les colons s'installent : une ferme de 200 habitants qui grandira en village, en bourg puis en ville.",!still||!ck.ok,'go')}${jv?B('coJoin',`S'installer à ${esc(jv.n)}`,"Les colons rejoignent ce village : +200 habitants."):''}${B('coBest','Aller au meilleur site',"Cherche, autour de vos établissements, le meilleur endroit où fonder.",a.ship)}</div>`;
+    const sites=coSiteXY().filter(s=>coSiteFree(s)&&Math.hypot(s.x-a.x,s.y-a.y)<600).map(s=>[s,Math.hypot(s.x-a.x,s.y-a.y),coSitePoint(s,a.side)]).sort((p,q)=>(!p[2].ck-!q[2].ck)||p[1]-q[1]).slice(0,3);
+    if(sites.length)h+=`<p class="sub" style="margin-top:6px">Sites favorables proches :</p>`+sites.map(([s,d,P])=>`<div class="rec"><span>${esc(s.n)} <span class="sub">· ${Math.round(d)} km${P.ck?'':' · '+esc(P.why)}</span></span><button type="button" data-cosite="${esc(s.id)}" ${P.ck&&!a.ship?'':'disabled'}>Y aller</button></div>`).join('')}
+  if(a.units.some(u=>u.t==='explo'))h+=`<h3>Explorateurs</h3><p class="sub">Ils voient à ${EX_R.explo} km et ne se battent pas.</p><div class="row">${B('coEx',a.exAuto?'Exploration en cours ✓':'Explorer l\'inconnu',"Ils partent seuls vers les terres inconnues les plus proches, étape par étape.",a.ship)}</div>`;
+  if(!ncArmy(a)&&!a.g&&!a.inG&&!a.ship){
+    if(a.fch){const c=a.fch;h+=`<h3>Fort</h3><p class="sub">Chantier : ${FK[c.k].n.toLowerCase()}, encore ${c.left} jour${c.left>1?'s':''}${c.halt?' · <b style="color:var(--bad)">interrompu, l\'ennemi est proche</b>':''}.</p><div class="row">${B('coFtX','Abandonner le chantier',"On récupère une partie du matériel.")}</div>`}
+    else{const s=ftSite(a),own=coFortNear(a.x,a.y,2,f=>f.side===a.side);
+      if(own)h+=`<h3>${esc(own.n)}</h3><p class="sub">${FK[own.k].n}, garnison ${Math.round(own.g)} hommes, vivres ${Math.round(own.food)} / ${FK[own.k].food}. Votre armée s'y abrite (défense ×${FK[own.k].def}).</p>`;
+      if(s){const ks=s.up?[s.k]:FK_ORD;h+=`${own?'':'<h3>Fort</h3>'}<p class="sub">${s.up?'Élever le fort :':'Bâtir un fort ici (génie) :'} il tient les routes et rivières à ${FT_CTL} km, garde ses vivres pour vos armées et abrite une garnison.</p><div class="row">`+
+        ks.map(k=>{const c=ftCost(a,k,s.up),d=ftDays(a,c);return B('coFt_'+k,`${FK[k].n} (${d} j${c.or?', '+c.or+' or':''})`,FK[k].t+` ${c.m} de matériel (vous en avez ${matOf(a)} ; le reste est abattu sur place, un jour par unité).`,!still||(S.gold[a.side]||0)<c.or)}).join('')+'</div>'}
+      else if(!own&&still&&coFortNear(a.x,a.y,6))h+=`<p class="sub">Un fort se dresse à moins de 6 km : on n'en bâtit pas un autre si près.</p>`}}
+  return h}
+{const _rs=renderSide;renderSide=function(){const r=_rs.apply(this,arguments);try{if(!COLO_ON())return r;const el=$('side');if(!el)return r;
+  if(sel&&sel.fort){const f=coForts().find(x=>x.id===sel.fort);if(!f){sel=null;return _rs.apply(this,arguments)}el.innerHTML=ftPanel(f);return r}
+  const a=sel&&sel.a;if(!a||a.dead||!isMine(a))return r;const h=coArmyBox(a);if(!h)return r;
+  const box=document.createElement('div');box.className='coBox';box.innerHTML=h;el.appendChild(box);
+  const on=(id,f)=>{const e=box.querySelector('#'+id);if(e)e.onclick=()=>{f();renderAll()}};
+  on('coFound',()=>coFound(a));on('coJoin',()=>coJoin(a));
+  on('coBest',()=>{const s=coAiSites(a.side,a.x,a.y,400,40).find(s=>coOrder(a,s.x,s.y));if(s){a.coT=[s.x,s.y];preview=null;log(`${a.name} part vers un bon site, à ${Math.round(Math.hypot(s.x-a.x,s.y-a.y))} km${s.ck.site?' : '+s.ck.site.n:''}.`)}else log(`${a.name} ne trouve aucun site où fonder à moins de 400 km.`)});
+  box.querySelectorAll('[data-cosite]').forEach(b=>b.onclick=()=>{const s=coSiteXY().find(x=>x.id===b.dataset.cosite),P=s&&coSitePoint(s,a.side);if(P&&P.ck&&coOrder(a,P.x,P.y)){a.coT=[P.x,P.y];log(`${a.name} part vers ${s.n}.`)}else if(s)log(`${a.name} ne trouve pas de chemin jusqu'à ${s.n}.`);renderAll()});
+  on('coEx',()=>{a.exAuto=!a.exAuto;if(a.exAuto){if(a.side===ME())log(`${a.name} part vers l'inconnu.`);exAutoStep(a)}});
+  on('coFtX',()=>ftStop(a));for(const k of FK_ORD)on('coFt_'+k,()=>ftStart(a,k));
+}catch(e){console.error('[COLONIES] panneau',e)}return r}}
+function ftPanel(f){const K=FK[f.k],me=ME(),mine=f.side===me,seen=mine||visAt(f.x,f.y)>=1;
+  let h=`<h2>${esc(f.n)}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${esc(sideName(f.side))}</span><span class="tag">${K.n}</span><span class="tag">${TERR[terrainAt(f.x,f.y)].n}</span></p><p class="sub">${K.t}</p>`;
+  if(seen)h+=`<p>Garnison ${Math.round(f.g)} / ${K.g} hommes · vivres ${Math.round(f.food)} / ${K.food}${f.sg?' · <b style="color:var(--bad)">assiégé</b>':''}.</p>`;else h+=`<p class="sub">Garnison inconnue.</p>`;
+  h+=`<p class="sub">Bâti en ${cal(f.d).year}. Il tient routes et rivières à ${FT_CTL} km (l'ennemi y marche moins vite et y est vu), ravitaille les armées de son camp à moins de 4 km et renforce leur défense (×${K.def}).${mine&&f.k!=='bastion'?' Pour l\'élever, amenez une armée à moins de 2 km.':''}</p>`;
+  const here=S.armies.filter(a=>!a.dead&&a.side===f.side&&!ncArmy(a)&&Math.hypot(a.x-f.x,a.y-f.y)<2);if(seen&&here.length)h+=`<h3>À l'abri du fort</h3>`+here.map(a=>`<div class="rec"><span>${esc(a.name)} <span class="sub">· ${a.units.length} rég.</span></span></div>`).join('');
+  return h}
+// ---- dessin des forts (coordonnées du monde, après les ponts) ----
+function ftShape(f,s,z,site,p){const c=FAC[f.side]?FAC[f.side].c:[150,150,150],col=`rgb(${c[0]},${c[1]},${c[2]})`,R=Math.max(f.k==='bastion'?9*z:f.k==='palissade'?7*z:5*z,f.k==='bastion'?.35:f.k==='palissade'?.22:.08);
+  ctx.save();ctx.translate(f.x,f.y);ctx.globalAlpha=site?.55+.4*(p||0):1;ctx.lineWidth=Math.max(1.4*z,R*.12);ctx.strokeStyle='rgba(30,20,10,.95)';
+  if(site)ctx.setLineDash([3*z,2*z]);
+  if(f.k==='bastion'){ctx.fillStyle='#b9a27a';ctx.beginPath();for(let k=0;k<10;k++){const an=k/10*6.2832-Math.PI/2,r=k%2?R*.58:R;ctx.lineTo(Math.cos(an)*r,Math.sin(an)*r)}ctx.closePath();ctx.fill();ctx.stroke()}
+  else if(f.k==='palissade'){ctx.fillStyle='#8f6a42';ctx.fillRect(-R*.8,-R*.8,R*1.6,R*1.6);ctx.strokeRect(-R*.8,-R*.8,R*1.6,R*1.6);ctx.fillStyle='#6f4f2e';for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.beginPath();ctx.arc(sx*R*.8,sy*R*.8,R*.3,0,7);ctx.fill();ctx.stroke()}}
+  else{ctx.fillStyle='#7a5632';ctx.fillRect(-R*.6,-R*.6,R*1.2,R*1.2);ctx.strokeRect(-R*.6,-R*.6,R*1.2,R*1.2);ctx.fillStyle='#5a3e22';ctx.fillRect(-R*.35,-R*.35,R*.7,R*.7)}
+  ctx.setLineDash([]);if(!site){ctx.fillStyle=col;ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=Math.max(.8*z,R*.05);ctx.beginPath();ctx.moveTo(0,-R*.2);ctx.lineTo(0,-R*1.5);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-R*1.5);ctx.lineTo(R*.8,-R*1.3);ctx.lineTo(0,-R*1.1);ctx.closePath();ctx.fill()}
+  ctx.restore()}
+{const _dB=drawBridges;drawBridges=function(s,z,x0,y0,x1,y1){_dB.apply(this,arguments);try{if(!COLO_ON())return;const me=ME();
+  for(const f of coForts()){if(f.x<x0-5||f.x>x1+5||f.y<y0-5||f.y>y1+5)continue;if(f.side!==me&&visAt(f.x,f.y)<1&&!exKnown(me,f.x,f.y))continue;ftShape(f,s,z,false);
+    if(s>=1.2){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);const X=view.ox+f.x*s,Y=view.oy+f.y*s+Math.max(14,.4*s)+6;ctx.textAlign='center';ctx.font='600 11px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.7)';ctx.strokeText(f.n,X,Y);ctx.fillStyle=sel&&sel.fort===f.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(f.n,X,Y);ctx.restore()}}
+  for(const a of S.armies){const c=a.fch;if(!c||a.dead||c.up)continue;if(a.side!==me&&visAt(c.x,c.y)<1)continue;ftShape({x:c.x,y:c.y,k:c.k,side:a.side},s,z,true,1-c.left/c.tot)}
+}catch(e){console.error('[FORTS] dessin',e)}}}
+// ---- survol et clic ----
+function pickFort(mx,my){if(!COLO_ON())return null;const [wx,wy]=toWorld(mx,my),r=Math.max(12/view.s,.4),me=ME();let b=null,bd=r;
+  for(const f of coForts()){if(f.side!==me&&visAt(f.x,f.y)<1&&!exKnown(me,f.x,f.y))continue;const d=Math.hypot(f.x-wx,f.y-wy);if(d<bd){bd=d;b=f}}return b}
+{let down=null;cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button}});
+  cv.addEventListener('pointerup',e=>{try{const d=down;down=null;if(!d||d.b!==0||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5||sel)return;
+    const rc=cv.getBoundingClientRect(),f=pickFort(e.clientX-rc.left,e.clientY-rc.top);if(f){sel={fort:f.id};preview=null;renderAll()}}catch(x){console.error(x)}});
+  cv.addEventListener('pointermove',e=>{try{if(!COLO_ON())return;const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,f=pickFort(mx,my),tip=$('tip');if(!tip)return;
+    if(f){tip.hidden=false;tip.textContent=`${f.n} · ${FK[f.k].n.toLowerCase()} · ${sideName(f.side)}`;tip.style.left=(mx+14)+'px';tip.style.top=(my+12)+'px'}
+    else if(!exKnown(ME(),...toWorld(mx,my))&&!tip.hidden){tip.textContent='Terres inconnues'}}catch(x){}})}
 /* ================= COMMERCE ET COMPTOIRS : MARCHANDISES (Brave New World, fil « Commerce et comptoirs », vague 2) =================
    Blocs 130 à 132, actifs sur la carte du monde (MONDE) seulement ; la Méditerranée de 218 av. J.-C. garde son commerce d'origine.
    130 : marchandises, prix d'Europe, ce que chaque lieu produit selon son climat (Köppen, couche climat6) et son biome, mines d'argent,

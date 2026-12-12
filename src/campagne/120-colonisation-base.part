@@ -1,0 +1,72 @@
+/* ================= COLONISATION I : COLONS, VILLAGES, FORTS, EXPLORATION (Brave New World, vague 2, déc. 2026) ================= */
+/* Blocs 120 à 126, sur la carte du monde seulement (MONDE) :
+   120 base : unités colons et explorateurs (sans combat), état S.colo, sauvegarde et reprise ;
+   121 fondation des villages par les colons, croissance ferme → village → bourg ;
+   122 promotion d'un bourg de 2 000 habitants en ville du réseau (nœud de N), routes et territoire recalculés autour ;
+   123 forts du génie : blockhaus, palissade, fort bastionné (garnison, contrôle à 8 km, dépôt) ;
+   124 exploration : zones vues par puissance, voile sur l'inconnu, découvertes nommées ;
+   125 IA coloniale ; 126 interface (panneaux, sélection d'un fort).
+   État (dans la sauvegarde) : S.colo = {v:[villages fondés], f:[forts], fN, ex:{puissance: zones vues, en RLE}, dc:{découvertes}, nd:[villes promues]}.
+   Les villages fondés ne vont PAS dans la liste générée VIL du bloc 012 au chargement : ils y sont ajoutés à la suite, dans l'ordre
+   de S.colo.v, après chaque buildVillages (la liste générée ne change pas d'une partie à l'autre, leurs numéros restent stables).
+   Aucune clé de puissance n'est écrite en dur : tout passe par ME(), sidesList(), isMajor() (registre du bloc 016). */
+const COLO_ON=()=>!!(MONDE&&typeof S!=='undefined'&&S);
+UT.colons={n:'Colons',men:200,m0:200,cost:60,k:'skirm',nc:1};
+UT.explo={n:'Explorateurs',men:40,m0:40,cost:40,k:'skirm',nc:1};
+SHORT.colons='Colons';SHORT.explo='Explorateurs';
+const NC=t=>!!(UT[t]&&UT[t].nc);
+const ncArmy=a=>!!(a&&a.units&&a.units.length&&a.units.every(u=>NC(u.t)));
+const coAmer=(x,y)=>MONDE&&lonOf(x,y)<-25;
+// clé de puissance pour les noms (le scénario d'essai joue encore la France en 'car' et l'Angleterre en 'rom')
+function coPow(side){if(PS_ARMEE[side])return side;const n=(FAC[side]&&FAC[side].n)||'';
+  return /France/.test(n)?'fra':/Angleterre/.test(n)?'ang':/Provinces|Hollande/.test(n)?'hol':/Espagne/.test(n)?'esp':/Portugal/.test(n)?'por':/Suède/.test(n)?'sue':/Danemark/.test(n)?'dan':side}
+function coState(){if(!S.colo)S.colo={v:[],f:[],fN:0,ex:{},dc:{},nd:[]};const C=S.colo;C.v=C.v||[];C.f=C.f||[];C.ex=C.ex||{};C.dc=C.dc||{};C.nd=C.nd||[];return C}
+// ---- recrutement : colons et explorateurs dans les ports d'une grande puissance ----
+{const _rp=recPool;recPool=function(side,n){const p=_rp.apply(this,arguments);try{if(MONDE&&isMajor(side)&&n&&n.port){p.push('colons');if(coAmer(n.x,n.y))p.push('explo')}}catch(e){console.error(e)}return p}}
+// une recrue sans combat forme sa propre troupe (jamais mêlée à une armée)
+{const _ar=addRecruit;addRecruit=function(i,side,t,ds){
+  if(!NC(t)){const hid=S.armies.filter(a=>a.side===side&&a.at===i&&!a.g&&ncArmy(a));hid.forEach(a=>a.g=true);try{return _ar.apply(this,arguments)}finally{hid.forEach(a=>delete a.g)}}
+  const n=N[i];let a=S.armies.find(x=>x.side===side&&x.at===i&&!x.legs.length&&!x.g&&ncArmy(x)&&x.units[0].t===t&&x.units.length<6);
+  if(!a){a={id:S.uid++,side,name:(t==='colons'?'Colons ':'Explorateurs ')+deN(n.n),x:n.x,y:n.y,at:i,legs:[],units:[],scout:0,cool:0,nc:1};a.food=0;S.armies.push(a)}
+  a.units.push({t,men:UT[t].men});a.food=armyFoodMax(a);if(side===ME())log(`${UT[t].n} prêts à ${n.n} : ${a.name}.`);return a}}
+// ---- sans combat : les colons et les explorateurs ne se battent pas ; surpris par l'ennemi, ils sont dispersés ----
+{const _bf=bFlat;bFlat=function(ids){return _bf.apply(this,arguments).filter(u=>!NC(u.t))}}
+{const _sb=startBattle;startBattle=function(att,defs){
+  if(!MONDE)return _sb.apply(this,arguments);
+  if(ncArmy(att))return;
+  const D=defs.filter(d=>!ncArmy(d));
+  if(!D.length){for(const d of defs)coDisperse(d,att);return}
+  return _sb.call(this,att,D)}}
+// une troupe sans combat qui disparaît (fondation, installation, dispersion) : son « général » (un simple chef de convoi) ne rentre pas en ville
+function coDrop(a){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(sel&&sel.a===a)sel=null;if(S.gens)S.gens=S.gens.filter(g=>g.army!==a.id)}
+// les colons et explorateurs vivent de chasse et de pêche : ils mangent quatre fois moins qu'une armée
+{const _af=armyFoodDaily;armyFoodDaily=function(a,home,sup){if(!MONDE||!ncArmy(a)||home||sup)return _af.apply(this,arguments);const f0=aFood(a),r=_af.apply(this,arguments);if(a.food<f0)a.food=f0-(f0-a.food)*.25;return r}}
+function coDisperse(a,by){if(a.dead)return;coDrop(a);
+  if(a.side===ME()||(by&&by.side===ME())||visAt(a.x,a.y)>=1)log(`${a.name} ${by?'surpris par '+sideName(by.side)+', se dispersent':'se dispersent'} : ${a.units.reduce((s,u)=>s+Math.round(u.men),0)} hommes perdus.`)}
+// ---- reprise : remet en place villages, villes promues et forts d'après S.colo (après buildVillages, avant le reste du chargement) ----
+let CO_BASE=null; // tailles d'origine de VIL, N, EDGES… pour revenir en arrière au changement de partie
+function coBase(){if(CO_BASE)return;CO_BASE={vil:VIL.length,n:N.length,towns:TOWNS.length,edges:EDGES.length,border:BORDER.slice(),cell:CELL.slice(),lab:[]}}
+function coReset(){if(!CO_BASE)return;const B=CO_BASE;
+  for(let k=B.lab.length-1;k>=0;k--){const [p,o]=B.lab[k];TLAB.lab[p]=o}B.lab=[];
+  for(let k=B.vil;k<VIL.length;k++){const v=VIL[k],L=VB.get(vBucket(v.x,v.y));if(L){const j=L.indexOf(v);if(j>=0)L.splice(j,1)}const C=CHB.get(vBucket(v.x,v.y));if(C){const j=C.indexOf(v);if(j>=0)C.splice(j,1)}}
+  VIL.length=B.vil;
+  if(N.length>B.n){for(let k=B.n;k<N.length;k++)delete NI[N[k].id];N.length=B.n;TOWNS.length=B.towns;EDGES.length=B.edges;ADJ=N.map(()=>[]);EDGES.forEach((e,k)=>{ADJ[e.a].push(k);ADJ[e.b].push(k)});
+    BORDER.length=0;BORDER.push(...B.border);CELL=B.cell.slice();try{buildBridges()}catch(e){console.error(e)}}
+  CO_EX={};CO_VEIL=null;TGEN++;territoryDirty=true}
+// incrémental : n'ajoute que ce qui manque ; si l'état ne correspond plus (autre partie), on repart de la carte d'origine
+function coRestore(){if(!MONDE||!S)return;coBase();const C=S.colo;
+  const nd=C?C.nd||[]:[],vv=C?C.v||[]:[],B=CO_BASE,haveN=N.length-B.n,haveV=VIL.length-B.vil;
+  let same=haveN<=nd.length&&haveV<=vv.length;
+  for(let k=0;same&&k<haveN;k++)if(N[B.n+k].id!==nd[k].id)same=false;
+  for(let k=0;same&&k<haveV;k++)if(VIL[B.vil+k].cid!==vv[k].id)same=false;
+  if(!same)coReset();
+  for(let k=N.length-B.n;k<nd.length;k++)try{coAddNode(nd[k],true)}catch(e){console.error('[COLONIES] ville',e)}
+  for(let k=VIL.length-B.vil;k<vv.length;k++)try{coVilAdd(vv[k])}catch(e){console.error('[COLONIES] village',e)}
+  for(let k=0;k<vv.length;k++){const v=VIL[B.vil+k];if(v){v.rec=vv[k];if(v.k!==vv[k].k&&vv[k].k!=='ville'){v.k=vv[k].k;TGEN++}}}
+  coIncDirty=true}
+{const _fo=fixOldSave;fixOldSave=function(){try{coRestore()}catch(e){console.error('[COLONIES]',e)}return _fo.apply(this,arguments)}}
+{const _ps=powStatic;powStatic=function(){const r=_ps.apply(this,arguments);try{if(MONDE&&S&&S.colo)coRestore()}catch(e){console.error('[COLONIES]',e)}return r}}
+{const _ng=newGame;newGame=function(){try{if(MONDE){coBase();coReset()}}catch(e){console.error('[COLONIES]',e)}const r=_ng.apply(this,arguments);
+  try{if(MONDE)coState()}catch(e){console.error('[COLONIES]',e)}return r}}
+// la sauvegarde garde les zones vues en texte compact (RLE)
+{const _sv=save;save=function(){try{if(COLO_ON())coExPack()}catch(e){console.error('[EXPLORATION]',e)}return _sv.apply(this,arguments)}}
