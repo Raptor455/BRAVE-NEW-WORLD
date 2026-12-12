@@ -17,6 +17,27 @@ Priorité : une campagne 1607 lisible, vivante et historiquement crédible, avec
 
 Les branches sont des espaces de travail, pas des agents actifs. Chaque lot doit être lancé en tant que tâche Codex distincte, en indiquant explicitement la branche et le ticket correspondant. Ne pas supposer que Codex a démarré parce qu'une branche ou un ticket existe.
 
+## Feuille de route active
+
+Les tickets GitHub sont la référence pour l'état des tâches. Un ticket ouvert ne signifie pas qu'un agent travaille dessus.
+
+| Priorité | Mission | Ticket | Branche |
+| --- | --- | --- | --- |
+| P0 | Établir la référence de qualité v233 | #18 | studio/qualite |
+| P1 | Carte 1607 et atlas | #14 | studio/carte |
+| P1 | Colonisation | #15 | studio/colonisation |
+| P1 | Installation Windows et mises à jour | #19 | studio/publication |
+| P2 | Batailles et coordination avec #12 | #16 | studio/batailles |
+| P2 | Graphismes | #17 | studio/graphismes |
+
+Architecture et IA : responsabilités transversales au départ ; créer des lots dédiés après le bilan #18 et l'identification de périmètres indépendants. Éviter les réécritures concurrentes.
+
+## Démarrage d'une tâche Codex
+Dans un environnement Codex autorisé sur ce dépôt, lancer une tâche séparée par ticket. Instruction type : « Lire AGENTS.md et docs/STUDIO.md, prendre le ticket #NUMERO et la branche indiquée. Synchroniser avec main sans écraser les changements existants. Réaliser un premier incrément testable, exécuter les contrôles pertinents et ouvrir une PR en brouillon. Ne pas fusionner ni publier. » Commencer par #18 ; les audits de #14, #15 et #19 peuvent se dérouler en parallèle si les périmètres ne se chevauchent pas. Les branches ne sont pas des processus actifs.
+
+## Publication Windows
+Le workflow .github/workflows/installeur.yml publie lors d'un changement de VERSION.txt sur main ou d'un déclenchement manuel. Ne modifier VERSION.txt qu'après validation des contrôles du jeu et décision de publication. La configuration Electron prévoit une mise à jour automatique ; #19 doit la vérifier sur Windows. Ne pas confondre la présence d'un installeur en Release et un essai réussi sur une machine Windows.
+
 ## Coordination
 1. Examiner les travaux existants et définir les fichiers à toucher avant d'écrire. Les agents signalent les chevauchements ; carte/colonisation/graphismes partagent parfois le rendu ou l'état de campagne.
 2. Commencer par un petit incrément testable sur chaque lot. Ouvrir une PR en brouillon vers main ; ne pas fusionner automatiquement.
