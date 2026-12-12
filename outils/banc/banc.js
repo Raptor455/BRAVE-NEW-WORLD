@@ -102,10 +102,11 @@ function serveur() { const srv = http.createServer((q, r) => { let p = decodeURI
   return new Promise(ok => srv.listen(0, () => ok(srv))); }
 
 // joué dans la page : avance la simulation jusqu'à l'écran de fin
-function jouer({ mode, tmax }) {
+function jouer({ mode, tmax, detail }) {
   const ev = window.__ev, U = () => ev('units'), step = ev('(dt)=>step(dt)'), compte = s => U().filter(u => u.side === s).reduce((a, u) => a + (u.dead && !u.fled ? 0 : u.men * (u.fled ? .7 : u.routing ? .85 : 1)), 0);
   const tot = s => U().filter(u => u.side === s).reduce((a, u) => a + (u.men0 || u.men), 0);
   for (const u of U()) u.men0 = u.men; const m0 = [tot(0), tot(1)];
+  if (detail) ev(`(()=>{window.__T={};const _h=hurt;hurt=function(e,c){const m0=e&&e.men,ro=e&&e.routing;const r=_h.apply(this,arguments);if(e&&m0>e.men){const k=(e.side?'J ':'E ')+(typeof CURA!=='undefined'&&CURA?CURA.T.kind:'tir')+(ro?'>fuyard':'>'+e.T.kind);window.__T[k]=Math.round((window.__T[k]||0)+(m0-e.men))}return r}})()`);
   { const b = document.getElementById('bDepGo'); if (b && b.offsetParent) b.click(); else ev('begin()'); } ev('paused=false');
   const ok = u => !u.dead && !u.routing && !u.pend, near = (u, L) => { let b = null, bd = 1e9; for (const e of L) { const d = Math.hypot(e.x - u.x, e.y - u.y); if (d < bd) { bd = d; b = e; } } return b; };
   function joueur(T) { if (mode === 'ia') { window.__iaB.tick(0); return; } if (mode === 'passif') return;
@@ -118,7 +119,7 @@ function jouer({ mode, tmax }) {
   const vivant = s => U().some(u => u.side === s && ok(u)), m1 = [compte(0), compte(1)];
   const titre = (document.getElementById('endT') || {}).textContent || '';
   return { duree: Math.round(T), fini: !!(fin && !fin.hidden), titre, vainqueur: /Victoire/.test(titre) ? 'joueur' : /Défaite/.test(titre) ? 'ennemi' : vivant(0) && !vivant(1) ? 'joueur' : vivant(1) && !vivant(0) ? 'ennemi' : 'indécis',
-    pertes: [1 - m1[0] / m0[0], 1 - m1[1] / m0[1]], hommes: m0.map(Math.round), camp: [0, 1].map(sd => U().filter(u => u.side === sd && (u._wait || u._ex)).length), ms: Math.round(performance.now() - t0), doctrine: [(window.__iaB.sd[0] || {}).D && window.__iaB.sd[0].D.k, (window.__iaB.sd[1] || {}).D && window.__iaB.sd[1].D.k] };
+    pertes: [1 - m1[0] / m0[0], 1 - m1[1] / m0[1]], detailT: detail ? window.__T : null, coups: [0, 1].map(sd => { const o = {}; for (const u of U()) if (u.side === sd && u.kills) o[u.type] = Math.round((o[u.type] || 0) + u.kills); return o; }), tues: [0, 1].map(sd => 1 - U().filter(u => u.side === sd).reduce((a, u) => a + (u.dead && !u.fled ? 0 : u.men), 0) / m0[sd]), hommes: m0.map(Math.round), camp: [0, 1].map(sd => U().filter(u => u.side === sd && (u._wait || u._ex)).length), ms: Math.round(performance.now() - t0), doctrine: [(window.__iaB.sd[0] || {}).D && window.__iaB.sd[0].D.k, (window.__iaB.sd[1] || {}).D && window.__iaB.sd[1].D.k] };
 }
 
 (async () => {
@@ -130,15 +131,16 @@ function jouer({ mode, tmax }) {
   const pct = x => (x * 100).toFixed(0).padStart(3) + ' %';
   async function ouvrier() { while (k < taches.length) { const { sc, i, g } = taches[k++], c = charge(sc), a = auto(c.b); let p, r;
       try { p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
+        if (process.env.BANC_EQ) await p.addInitScript(q => { window.__psEq = JSON.parse(q); }, process.env.BANC_EQ);
         await p.addInitScript(s => { let x = s * 9301 + 49297; Math.random = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }, g * 7 + i);
         await p.goto(base + 'bataille.html?banc=' + (CAMPS ? 2 : 1) + '#c=' + encodeURIComponent(JSON.stringify(c)), { waitUntil: 'load' });
         await p.waitForFunction(() => window.__bellum && window.__bellum.units && window.__bellum.units.length > 0 && typeof window.__ev === 'function', null, { timeout: 120000 }); await p.waitForTimeout(1200);
-        if (CAMPS) { await p.waitForFunction(() => { const b = document.getElementById('bDepGo'); return b && b.offsetParent; }, null, { timeout: 30000 }); await p.waitForTimeout(300); } r = await p.evaluate(jouer, { mode: MODE, tmax: TMAX }); if (process.env.BANC_PHOTO) { await p.evaluate(() => { const c = window.__bellum.cam; c.tx = 1600; c.ty = 1000; c.dist = 5200; }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(RAPPORT, 'banc-' + (i + 1) + '.png') }); } r.erreurs = [...new Set(errs)].slice(0, 3);
+        if (CAMPS) { await p.waitForFunction(() => { const b = document.getElementById('bDepGo'); return b && b.offsetParent; }, null, { timeout: 30000 }); await p.waitForTimeout(300); } r = await p.evaluate(jouer, { mode: MODE, tmax: TMAX, detail: !!process.env.BANC_DETAIL }); if (process.env.BANC_PHOTO) { await p.evaluate(() => { const c = window.__bellum.cam; c.tx = 1600; c.ty = 1000; c.dist = 5200; }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(RAPPORT, 'banc-' + (i + 1) + '.png') }); } r.erreurs = [...new Set(errs)].slice(0, 3);
       } catch (e) { r = { echec: String(e.message || e).slice(0, 200) }; }
       if (p) await p.close().catch(() => {});
       const l = { n: i + 1, nom: sc.nom, graine: g, auto: a, ...r }; res.push(l);
-      console.log(r.echec ? `ÉCHEC ${sc.nom} · ${r.echec}` : `${String(i + 1).padStart(2)} ${sc.nom}\n     joué : ${r.vainqueur.padEnd(8)} pertes joueur ${pct(r.pertes[0])}, ennemi ${pct(r.pertes[1])}, ${Math.floor(r.duree / 60)} min ${r.duree % 60} s${r.fini ? '' : ' (pas fini)'}` +
-        `\n     auto : ${a.vainqueur.padEnd(8)} cote ${pct(a.cote)}, pertes du vainqueur ${pct(a.pertesVainqueur)}, du vaincu 35 à 65 %${r.erreurs && r.erreurs.length ? '\n     erreurs : ' + r.erreurs.join(' | ') : ''}`); } }
+      console.log(r.echec ? `ÉCHEC ${sc.nom} · ${r.echec}` : `${String(i + 1).padStart(2)} ${sc.nom}\n     joué : ${r.vainqueur.padEnd(8)} pertes joueur ${pct(r.pertes[0])}, ennemi ${pct(r.pertes[1])} (tués ${pct(r.tues[0])} / ${pct(r.tues[1])}), ${Math.floor(r.duree / 60)} min ${r.duree % 60} s${r.fini ? '' : ' (pas fini)'}` +
+        `\n     auto : ${a.vainqueur.padEnd(8)} cote ${pct(a.cote)}, pertes du vainqueur ${pct(a.pertesVainqueur)}, du vaincu 35 à 65 %${process.env.BANC_DETAIL && r.coups ? '\n     coups : joueur ' + JSON.stringify(r.coups[0]) + ' · ennemi ' + JSON.stringify(r.coups[1]) + (r.detailT ? '\n     pertes par source (J = coups du joueur) : ' + JSON.stringify(r.detailT) : '') : ''}${r.erreurs && r.erreurs.length ? '\n     erreurs : ' + r.erreurs.join(' | ') : ''}`); } }
   await Promise.all(Array.from({ length: Math.min(PAR, taches.length) }, ouvrier));
   res.sort((a, b) => a.n - b.n || a.graine - b.graine);
   const bons = res.filter(r => !r.echec), acc = bons.filter(r => r.vainqueur === r.auto.vainqueur).length;

@@ -209,10 +209,21 @@ const TYP={
     hp:85,gr:70,sp:3.9,turn:.075,close:1.25,cal:.55,rel:38,crew:45,mass:.8,war:false},
   sloop:{key:'sloop',name:'Sloop',pl:'sloops',f:0,L:20,B:6,D:2.2,K:-2,masts:1,rig:'aurique',decks:0,ports:5,castle:0,stern:'carree',
     hp:48,gr:42,sp:5.6,turn:.2,close:.85,cal:.4,rel:24,crew:80,mass:.4,war:true},
+  // brigantin : misaine carrée, grand mât à voile aurique (corsaires, pirates, garde-côtes)
+  brigantin:{key:'brigantin',name:'Brigantin',pl:'brigantins',f:0,L:26,B:7.2,D:2.7,K:-2.6,masts:2,rig:'carre',decks:0,ports:7,castle:0,stern:'carree',
+    hp:68,gr:56,sp:5.5,turn:.15,close:1.0,cal:.5,rel:25,crew:110,mass:.55,war:true},
 };
 // types venus de la campagne antique : quinquérème → galion, trière → frégate (liburne pirate → sloop), transport → flûte
-const ALIAS={quin:'galion',tri:'fregate',trans:'flute',lib:'sloop'};
-const typOf=(t,nat)=>TYP[t]||TYP[nat==='pir'&&t==='tri'?'sloop':ALIAS[t]]||TYP.fregate;
+// noms tolérés (accents, majuscules, pluriels, synonymes) : la campagne peut écrire « Frégate », « flûte », « ligne »…
+const ALIAS={quin:'galion',tri:'fregate',trans:'flute',lib:'sloop',
+  ligne:'vaisseau',vaisseau_ligne:'vaisseau',vaisseau_de_ligne:'vaisseau',vaisseaux:'vaisseau',navire_de_ligne:'vaisseau',ship_of_the_line:'vaisseau',
+  galions:'galion',galeon:'galion',galleon:'galion',caraque:'galion',
+  fregates:'fregate',frigate:'fregate',corvette:'fregate',
+  flutes:'flute',fluyt:'flute',fluit:'flute',transport:'flute',transports:'flute',marchand:'flute',hourque:'flute',pinasse:'flute',
+  sloops:'sloop',cotre:'sloop',barque:'sloop',
+  brigantins:'brigantin',brigantine:'brigantin',brick:'brigantin',brig:'brigantin',goelette:'brigantin',ketch:'brigantin'};
+const typKey=t=>String(t==null?'':t).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s-]+/g,'_');
+const typOf=(t,nat)=>{if(TYP[t])return TYP[t];if(nat==='pir'&&t==='tri')return TYP.sloop;const k=typKey(t);return TYP[k]||TYP[ALIAS[t]]||TYP[ALIAS[k]]||TYP.fregate};
 const spacing=T=>T.B+45;        // ligne de front : d'un navire à l'autre
 const spacingF=T=>T.L+45;       // ligne de file : de l'étrave du suivant à l'étrave du précédent
 
@@ -233,6 +244,12 @@ try{
   const m=location.hash.match(/[#&]n=([^&]+)/);
   if(m){const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(j&&j.sides&&j.sides.length===2){CFG=Object.assign(defaultCfg(),j);FROM_CAMP=true}}
 }catch(e){console.warn('config navale illisible',e)}
+// essai près d'une vraie côte : naval.html?cote=havane lit outils/naval/cotes/havane.json (fait par outils/naval/cotes.js)
+try{
+  const m=!FROM_CAMP&&location.search.match(/[?&]cote=([\w-]+)/);
+  if(m){const x=new XMLHttpRequest();x.open('GET','outils/naval/cotes/'+m[1]+'.json',false);x.send();
+    if(x.status===200){const j=JSON.parse(x.responseText);if(j&&j.sides&&j.sides.length===2)CFG=Object.assign(defaultCfg(),j)}else console.warn('côte d\'essai introuvable : '+m[1])}
+}catch(e){console.warn('côte d\'essai illisible',e)}
 /*NAV3D*/for(const sd of CFG.sides)if(!NAT[sd.nat]){const d=sd.natDef||{},base=NAT[d.base]||NAT.fra;addNat(sd.nat,Object.assign({},base,{css:d.css||base.css,light:d.light||base.light,name:d.name||sd.name||base.name,adj:d.adj||base.adj,adjM:null}))}
 
 /* ---------------- Vent ---------------- */
@@ -286,7 +303,18 @@ function defaultLand(){
   polys.push(isl(4750,650,210,1.7));polys.push(isl(5350,330,90,3.1));polys.push(isl(-1500,-2600,900,.5));
   return polys;
 }
-const LAND=CFG.land||defaultLand();
+// côte réelle venue de la campagne (polygones en mètres, simplifiés à ~1 km) : on rend le trait plus naturel
+// par déplacement des milieux (déterministe) jusqu'à des segments de ~50 m ; land:[] = pleine mer ; land:null = côte d'essai
+function roughen(polys,amp){
+  const out=[];
+  for(const P of polys){if(!Array.isArray(P)||P.length<3)continue;const Q=[];
+    const sub=(a,b,depth)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L<50||depth>7){Q.push(b);return}
+      const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,k=(hash2(Math.round(mx),Math.round(my))-.5)*2*Math.min(amp,L*.15);
+      const m=[mx-dy/L*k,my+dx/L*k];sub(a,m,depth+1);sub(m,b,depth+1)};
+    Q.push(P[0]);for(let i=0;i<P.length;i++)sub(P[i],P[(i+1)%P.length],0);Q.pop(); // le dernier point refait le premier
+    out.push(Q)}
+  return out}
+const LAND=Array.isArray(CFG.land)?(CFG.landRough===0?CFG.land:roughen(CFG.land,CFG.landRough||140)):defaultLand();
 const SD=new Float32Array(MW*MH); // distance signée : >0 en mer (distance à la terre), <0 à terre
 (function buildMask(){
   const cv=document.createElement('canvas');cv.width=MW;cv.height=MH;const g=cv.getContext('2d');
@@ -351,7 +379,7 @@ function _cfg(T){
   const k=T.key,c=T.castle||0;
   const cf={
     bh:T.decks===0?.8:1.1,                                                     // hauteur du pavois
-    sa:({vaisseau:.9,galion:1.0,fregate:.55,flute:1.7,sloop:.5})[k]??.8,       // tonture (relèvement des extrémités)
+    sa:({vaisseau:.9,galion:1.0,fregate:.55,flute:1.7,sloop:.5,brigantin:.6})[k]??.8,       // tonture (relèvement des extrémités)
     tb:({galion:.2,vaisseau:.15,flute:.13,sloop:.08})[k]??.11,                 // rentrée (tumblehome)
     orne:k==='galion'||k==='vaisseau',                                         // poupe dorée
     cast:[]};
@@ -448,8 +476,8 @@ function _mats(T){
   const L=T.L,out=[];
   if(T.masts===1){const t=.6,yd=sheer(T,t),H=L*1.05;
     out.push({t,x:-L/2+t*L,yd,h:H,y1:yd+H*.66,y2:yd+H,y3:yd+H,th:T.B*.055,r:'unique'});return out}
-  const H=L*(({flute:.95,galion:.76,fregate:.86})[T.key]??.8);
-  for(const [t,f,r] of [[.8,.87,'misaine'],[.54,1,'grand'],[.25,.62,'artimon']]){
+  const H=L*(({flute:.95,galion:.76,fregate:.86,brigantin:.95})[T.key]??.8);
+  for(const [t,f,r] of T.masts===2?[[.72,.92,'misaine'],[.4,1,'artimon']]:[[.8,.87,'misaine'],[.54,1,'grand'],[.25,.62,'artimon']]){
     const yd=sheer(T,t),h=H*f,m={t,x:-L/2+t*L,yd,h,r,th:T.B*.05*Math.sqrt(f)};
     if(r==='artimon'){m.y1=yd+.56*h;m.y2=m.y3=yd+h}else{m.y1=yd+.46*h;m.y2=yd+.76*h;m.y3=yd+h}
     out.push(m)}
@@ -584,6 +612,11 @@ function shipGeo(T,nat){
     _poutre(g,[mm.x,mm.y1,0],[f.x-.3,f.pont+.6,0],.09,K.tar);
     _poutre(g,[mm.x+mm.th,mm.y2,0],[f.x+f.th,f.y1+.3,0],.07,K.tar);
     _poutre(g,[z.x,z.y1,0],[mm.x-.3,mm.pont+.8,0],.07,K.tar);
+  }else if(ms.length===2){const [f,mm]=ms;
+    _poutre(g,[f.x,f.y1,0],lerp3(bp.a,bp.b,.45),.09,K.tar);
+    _poutre(g,[f.x+f.th,f.y2,0],bp.b,.07,K.tar);
+    _poutre(g,[mm.x,mm.y1,0],[f.x-.3,f.pont+.6,0],.09,K.tar);
+    _poutre(g,[mm.x+mm.th,mm.y2,0],[f.x+f.th,f.y1+.3,0],.07,K.tar);
   }else{const m=ms[0];
     _poutre(g,[m.x+m.th*.8,m.y3-.6,0],bp.b,.08,K.tar);
     _poutre(g,[m.x,m.y1,0],lerp3(bp.a,bp.b,.15),.08,K.tar);
@@ -780,16 +813,36 @@ function setup(){
     const toward=side===0?-Math.PI/2:Math.PI/2,y0=side===0?2700:1300;
     // chaque escadre en ligne de file, au cap réalisable le plus proche de l'ennemi
     let x=W/2-(war.length-1)/2*380;
-    for(const q of war){const T=typOf(q.t,sd.nat),h=feasH(T,toward,toward);addSquad(side,nat,q,x,y0,h);x+=380}
-    tr.forEach((q,i)=>{const T=typOf(q.t,sd.nat);addSquad(side,nat,q,W/2+(i-(tr.length-1)/2)*420,side===0?3350:650,feasH(T,toward,toward))});
+    for(const q of war){const T=typOf(q.t,sd.nat),h=feasH(T,toward,toward),p=seaSpot(T,q.k,true,x,y0,h);addSquad(side,nat,q,p.x,p.y,h);x+=380}
+    tr.forEach((q,i)=>{const T=typOf(q.t,sd.nat),h=feasH(T,toward,toward),p=seaSpot(T,q.k,false,W/2+(i-(tr.length-1)/2)*420,side===0?3350:650,h);addSquad(side,nat,q,p.x,p.y,h)});
     S.stat[side].nat=nat;S.stat[side].name=sd.name||nat.name;
   });
   for(const s of ships)inc(S.stat[s.side].start,s.k);
   selected.clear();hover=null;buildTags();renderSel();
   started=false;paused=true;updatePauseBtn();
   $('end').hidden=true;
-  cam.tx=W/2;cam.ty=2550;cam.dist=1400;cam.yaw=0;cam.pitch=.62;
+  frameStart();
 }
+// une escadre posée en (x,y), cap h : tous ses navires (file derrière l'ancre, ou front de part et d'autre) à bonne distance de la côte ?
+function squadFits(T,k,col,x,y,h,marge){const c=Math.cos(h),n=Math.sin(h);
+  for(let i=0;i<k;i++){const f=col?-i*spacingF(T):0,r=col?0:(i-(k-1)/2)*spacing(T),px=x+c*f-n*r,py=y+n*f+c*r;
+    if(px<-1500||px>W+1500||py<-1500||py>H+1500||sdist(px,py)<marge)return false;
+    for(const o of ships)if(Math.abs(o.x-px)<90&&Math.abs(o.y-py)<90)return false} // pas sur une escadre déjà placée
+  return true}
+// point de départ en mer le plus proche de celui prévu (une vraie côte peut tomber sur la zone de déploiement)
+function seaSpot(T,k,col,x,y,h){
+  for(const marge of [160,90,40]){if(squadFits(T,k,col,x,y,h,marge))return {x,y};
+    for(let r=120;r<=3600;r+=120)for(let a=0,na=Math.max(8,Math.round(r/60));a<na;a++){const t=a/na*TAU,px=x+Math.cos(t)*r,py=y+Math.sin(t)*r;
+      if(squadFits(T,k,col,px,py,h,marge))return {x:px,y:py}}}
+  return {x,y}}
+// caméra de départ : sur les escadres du joueur, assez près pour qu'une escadre fasse à peu près un tiers de l'écran (V : vue d'ensemble)
+function frameStart(){
+  const own=squads.filter(q=>q.side===0),war=own.filter(q=>q.T.war),ref=war.length?war:own;
+  cam.yaw=0;cam.pitch=.62;
+  if(!ref.length){cam.tx=W/2;cam.ty=2550;cam.dist=1400;prevDist=cam.dist;return}
+  const c=centroid(ref.flatMap(q=>q.ships)),ext=ref.reduce((a,q)=>a+(q.ships.length-1)*(q.form==='colonne'?spacingF(q.T):spacing(q.T))+q.T.L,0)/ref.length;
+  const asp=Math.max(.5,camera.aspect||1.6),d=clamp(4.5*ext/(2*Math.tan(camera.fov*Math.PI/360)*asp),420,1400);
+  cam.dist=d;cam.tx=c.x;cam.ty=c.y-d*.12;prevDist=d}
 function mkStat(){return {start:{},sunk:{},capt:{},prize:{},fled:{},ground:{},marLost:0,troopsLost:0}}
 let sqId=0;
 function addSquad(side,nat,def,x,y,h){
@@ -1301,7 +1354,7 @@ const wakeMesh=new THREE.Mesh(wakeGeo,new THREE.ShaderMaterial({transparent:true
   fragmentShader:'varying float vA;void main(){gl_FragColor=vec4(.93,.96,.96,vA*.55);}'}));wakeMesh.frustumCulled=false;wakeMesh.renderOrder=1;scene.add(wakeMesh);
 
 /* ================= CAMÉRA ================= */
-const cam={tx:W/2,ty:H/2,dist:1500,yaw:0,pitch:.62};
+const cam={tx:W/2,ty:H/2,dist:1500,yaw:0,pitch:.62};let prevDist=1500;
 function updCamera(){
   cam.dist=clamp(cam.dist,35,6500);cam.pitch=clamp(cam.pitch,.1,1.45);cam.tx=clamp(cam.tx,-1500,W+1500);cam.ty=clamp(cam.ty,-1500,H+1500);
   const cp=Math.cos(cam.pitch);
@@ -1565,7 +1618,7 @@ host.addEventListener('pointerleave',()=>{mouse.inside=false;if(!drag)hover=null
 host.addEventListener('wheel',e=>{e.preventDefault();const k=Math.exp(e.deltaY*.0012),p=k<1?groundAt(e.clientX,e.clientY):null;cam.dist*=k;if(p){cam.tx+=(p.x-cam.tx)*(1-k);cam.ty+=(p.y-cam.ty)*(1-k)}},{passive:false});
 function panScreen(dx,dy){const k=cam.dist*.0016,fx=-Math.sin(cam.yaw),fy=-Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);cam.tx-=(dx*rx-dy*fx)*k;cam.ty-=(dx*ry-dy*fy)*k}
 function panDir(f,r,dt){const sp=cam.dist*.9*dt;cam.tx+=(-Math.sin(cam.yaw)*f+Math.cos(cam.yaw)*r)*sp;cam.ty+=(-Math.cos(cam.yaw)*f-Math.sin(cam.yaw)*r)*sp}
-const keys=new Set();let prevDist=1500;
+const keys=new Set();
 function toggleTac(){if(cam.dist<3500){prevDist=cam.dist;cam.dist=5200;cam.pitch=Math.max(cam.pitch,1.0)}else cam.dist=prevDist}
 const groups={};
 window.addEventListener('keydown',e=>{
@@ -1654,7 +1707,7 @@ function intro(){
     'Formez la ligne de file et présentez vos bordées ; si vous passez devant ou derrière sa ligne, vous la prenez en enfilade. '+
     (nb.mode==='abordage'?`Les navires ${nb.adjM.endsWith('s')?nb.adjM:nb.adjM+'s'} portent beaucoup de soldats : ne les laissez pas vous accrocher, ou passez à la mitraille avant qu'ils n'arrivent.`:'Son artillerie vaut la vôtre : visez juste, gardez la ligne.');
 }
-window.__naval={step:(n=1)=>{for(let i=0;i<n;i++)step()},get S(){return S},get ships(){return ships},get squads(){return squads},cam,begin,orderMove:(i,x,y)=>{selected.clear();selected.add(squads[i]);orderMove({x,y})},orderAttack:(i,j)=>{selected.clear();selected.add(squads[i]);orderAttack(squads[j])},render:()=>{updCamera();render(.016);updateTags();hudTick();drawMini()},results,WIND,setup,aiBoth:(on)=>{AI_SIDES=on?[0,1]:[1]},TYP,NAT};
+window.__naval={step:(n=1)=>{for(let i=0;i<n;i++)step()},get S(){return S},get ships(){return ships},get squads(){return squads},cam,sdist,LAND,begin,orderMove:(i,x,y)=>{selected.clear();selected.add(squads[i]);orderMove({x,y})},orderAttack:(i,j)=>{selected.clear();selected.add(squads[i]);orderAttack(squads[j])},render:()=>{updCamera();render(.016);updateTags();hudTick();drawMini()},results,WIND,setup,aiBoth:(on)=>{AI_SIDES=on?[0,1]:[1]},TYP,NAT};
 resize();setup();intro();updCamera();requestAnimationFrame(frame);
 </script>
 </body>

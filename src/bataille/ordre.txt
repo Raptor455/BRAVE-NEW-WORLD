@@ -30,6 +30,7 @@
 032-pike-shot-dessin.part
 033-pike-shot-ia-commandes.part
 034-pike-shot-replis.part
+035-pike-shot-equilibrage.part
 028-boucle.part
 029-interface-bronze-bataille-fil-refaire-l.part
 030-bandeau-d-armee-fil-interface-12-nov.part
