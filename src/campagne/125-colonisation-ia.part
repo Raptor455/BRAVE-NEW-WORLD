@@ -1,0 +1,54 @@
+/* ================= COLONISATION : IA COLONIALE ET JOUR DE CAMPAGNE ================= */
+/* Les puissances menées par l'ordinateur colonisent depuis leurs ports d'Amérique : elles lèvent des colons quand le trésor le
+   permet, fondent des villages autour de leurs établissements (meilleur site à 18-50 km : plaine, site favorable, eau proche),
+   renforcent leurs villages, bâtissent un blockhaus près de chaque établissement puis l'élèvent, et envoient des explorateurs.
+   L'IA générale (aiSide, aiTurn) ne touche pas aux colons ni aux explorateurs. */
+{const hideNC=f=>function(){if(!MONDE)return f.apply(this,arguments);const keep=a=>ncArmy(a)||!!a.fch,hid=S.armies.filter(keep);if(!hid.length)return f.apply(this,arguments);
+  S.armies=S.armies.filter(a=>!keep(a));try{return f.apply(this,arguments)}finally{for(const a of hid)if(!a.dead&&!S.armies.includes(a))S.armies.push(a)}};
+  aiSide=hideNC(aiSide);const _aT=hideNC(aiTurn);
+  // sur la carte du monde, l'IA historique de Rome n'a pas de Rome (elle plantait dès qu'elle voyait une armée ennemie) : on la saute
+  aiTurn=function(){if(MONDE&&NI.roma==null)return;return _aT.apply(this,arguments)}}
+// ordre précis vers un point (plan() colle à la route la plus proche selon le zoom de l'écran : jusqu'à 25 km)
+function coOrder(a,x,y){const s0=view.s;view.s=60;try{return order(a,x,y)}finally{view.s=s0}}
+const coAmerTowns=side=>N.filter(n=>!n.col&&ownerN(n.i)===side&&n.lon<-25);
+// meilleur site autour des établissements proches de (x,y)
+function coAiSite(side,x,y,maxd){return coAiSites(side,x,y,maxd,1)[0]||null}
+function coAiSites(side,x,y,maxd,nb){const bases=[...coAmerTowns(side).map(n=>[n.x,n.y]),...(CO_BASE?VIL.slice(CO_BASE.vil).filter(v=>v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side).map(v=>[v.x,v.y]):[])]
+    .filter(b=>Math.hypot(b[0]-x,b[1]-y)<(maxd||300));
+  const L=[];const seen=new Set();
+  for(const [bx,by] of bases)for(const R of [18,25,35,50])for(let q=0;q<12;q++){const an=(q+.5*(R%2))/12*6.2832,px=bx+Math.cos(an)*R,py=by+Math.sin(an)*R,key=Math.round(px/4)+','+Math.round(py/4);if(seen.has(key))continue;seen.add(key);
+    if(Math.hypot(px-x,py-y)>(maxd||300))continue;const ck=coCheck(px,py,side,3);if(!ck.ok)continue;
+    let v=-Math.hypot(px-x,py-y)/20-R/10+({plaine:4,foret:1.5,montagne:-2,desert:-3}[ck.ter]||0)+(ck.site?8:0);
+    if(ck.own&&FAC[ck.own]&&FAC[ck.own].a)v-=2;if(coForts().some(f=>f.side!==side&&Math.hypot(f.x-px,f.y-py)<20))v-=5;
+    L.push({x:px,y:py,ck,v})}
+  return L.sort((p,q)=>q.v-p.v).slice(0,nb||1)}
+function coAi(side){if(!COLO_ON()||isHuman(side)||!isMajor(side))return;const T=coAmerTowns(side);if(!T.length)return;const C=coState(),g=S.gold[side]||0;
+  const mineNC=S.armies.filter(a=>a.side===side&&!a.dead&&ncArmy(a));
+  // colons : rejoindre un village voisin qui en a besoin, fonder, ou marcher vers un site
+  for(const a of mineNC.filter(a=>coColons(a).length)){if(a.legs.length||a.ship)continue;
+    if(a.coT){const near=Math.hypot(a.coT[0]-a.x,a.coT[1]-a.y)<2.5;a.coT=null;if(coFound(a,near?null:a.x,near?null:a.y))continue}
+    const s=coAiSites(side,a.x,a.y,400,40).find(s=>coOrder(a,s.x,s.y));if(s){a.coT=[s.x,s.y];a.coTd=Math.floor(S.day);continue}
+    a.coT=null;if(coJoin(a))continue;
+    const v=VIL.slice(CO_BASE?CO_BASE.vil:VIL.length).filter(v=>v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
+    if(v&&coOrder(a,v.x,v.y))a.coT=null}
+  // explorateurs : toujours en mission
+  for(const a of mineNC.filter(a=>a.units.some(u=>u.t==='explo'))){if(!a.exAuto&&!a.legs.length&&!(a.exOff>S.day)){a.exAuto=true}if(a.exAuto&&!a.legs.length&&!exAutoStep(a))a.exOff=S.day+120}
+  // levées : un port d'Amérique libre
+  const port=T.filter(n=>n.port&&!S.q[n.id]&&!S.siege[n.id]).sort((p,q)=>q.size-p.size)[0],queued=t=>Object.values(S.q).filter(q=>q.side===side&&q.t===t).length;
+  const yrs=Math.floor(S.day/360),nCol=C.v.filter(v=>v.side===side).length;
+  if(port&&g>=200&&mineNC.filter(a=>coColons(a).length).length+queued('colons')<(g>700?2:1)&&nCol<3+3*yrs){S.gold[side]-=UT.colons.cost;S.q[port.id]={t:'colons',d:TRAIN[UT.colons.k],side}}
+  else if(port&&g>=350&&!mineNC.some(a=>a.units.some(u=>u.t==='explo'))&&!queued('explo')&&!C['exq'+side]){S.gold[side]-=UT.explo.cost;S.q[port.id]={t:'explo',d:TRAIN[UT.explo.k],side};C['exq'+side]=1}
+  // forts : une armée de campagne arrêtée près d'un établissement sans fort bâtit, puis élève
+  for(const a of S.armies){if(a.side!==side||a.dead||ncArmy(a)||a.g||a.ship||a.legs.length||a.fch||a.gch||lonOf(a.x,a.y)>=-25)continue;
+    const near=T.find(n=>Math.hypot(n.x-a.x,n.y-a.y)<30);if(!near)continue;
+    const wasG=a.inG;a.inG=false;const s=ftSite(a);a.inG=wasG;if(!s)continue;const k=s.up?s.k:'blockhaus';if(s.up&&(g<FK[k].or+250||(s.up.k==='palissade'&&S.day-s.up.d<720)))continue;
+    if(!s.up&&coForts().some(f=>f.side===side&&Math.hypot(f.x-near.x,f.y-near.y)<25))continue;
+    const c=ftCost(a,k,s.up);if((S.gold[side]||0)<c.or+40)continue;
+    if(matOf(a)<c.m&&canBuy(a))buyMat(a);a.inG=false;if(!ftStart(a,k))a.inG=wasG}}
+// ---- le jour de campagne ----
+{const _dC=daily;daily=function(d){const r=_dC.apply(this,arguments);if(!COLO_ON()||S.cur||S.over)return r;
+  try{coState();coGrowth()}catch(e){console.error('[COLONIES] croissance',e)}
+  try{ftDaily()}catch(e){console.error('[FORTS]',e)}
+  try{exDaily();for(const a of S.armies)if(a.exAuto&&!a.dead&&!a.legs.length&&isHuman(a.side))exAutoStep(a)}catch(e){console.error('[EXPLORATION]',e)}
+  try{const k=Math.floor(S.day);sidesList().forEach((s,j)=>{if((k+j)%3===0)coAi(s)})}catch(e){console.error('[COLONIES] IA',e)}
+  return r}}

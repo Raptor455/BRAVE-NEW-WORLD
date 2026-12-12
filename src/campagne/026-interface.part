@@ -1,7 +1,7 @@
 /* ================= INTERFACE ================= */
 function renderTop(){
   const c=cal(Math.floor(S.day));
-  $('date').innerHTML=`${c.dm===1?'1<sup>er</sup>':c.dm} ${MONTHS[c.mo]} ${c.year} av. J.-C.<small>${c.season}</small>`;
+  $('date').innerHTML=`${c.dm===1?'1<sup>er</sup>':c.dm} ${MONTHS[c.mo]} ${anJC(c.year)}<small>${c.season}</small>`;
   const me=ME(),{inc,up}=income(me),net=inc-up;
   $('gold').innerHTML=`Trésor <b>${Math.round(S.gold[me]||0)}</b> <span class="sub">(${net>=0?'+':''}${net} par mois)</span>`;
   $('bPause').classList.toggle('on',S.paused);$('pauseTag').hidden=!S.paused||!!S.cur;

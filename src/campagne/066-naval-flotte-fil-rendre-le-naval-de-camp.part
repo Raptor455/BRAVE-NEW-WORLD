@@ -2,7 +2,7 @@
    Flottes plus lentes et vent ; vigies détachées et lignes de patrouille ; vivres, aiguades et convoi ravitailleur ;
    blocus vivant (forceurs, arraisonnements, sorties) ; raids marins (descentes, brûlots) ; amiraux et expérience des équipages ;
    marchandises sur les routes de commerce ; animations (rames, écume, chaloupes, patrouilles, incendies, vent). */
-SHIP.quin.sp=45;SHIP.tri.sp=55;SHIP.trans.sp=35;NV.psp=50;NV.mersp=30;
+if(!MONDE){SHIP.quin.sp=45;SHIP.tri.sp=55;SHIP.trans.sp=35;NV.psp=50}else NV.psp=Math.round(SHIP.sloop.sp*.9);NV.mersp=30;
 Object.assign(window.NAVTK,{vig:' · vigie',vline:' · ligne de vigie'});
 const FL={food:20,vigR:70,fireCd:30,raidCd:12,stock:40};
 const flS=()=>S.nav;
@@ -46,9 +46,9 @@ function takeMerchantFL(taker,m){const side=taker.t==='f'?taker.o.side:null,g0=s
   if(side&&admTr(taker.o)==='cor'){const d=(S.gold[side]||0)-g0;if(d>0)S.gold[side]+=Math.round(d*.5)}return r};
 
 /* ---- vigies ---- */
-function makeVigie(f,n){n=Math.min(n,f.ships.tri);if(n<1)return null;f.ships.tri-=n;
+function makeVigie(f,n){const V_=SHIP_FAST;n=Math.min(n,f.ships[V_]||0);if(n<1)return null;f.ships[V_]-=n;
   const k=S.fleets.filter(x=>x.vig&&x.side===f.side).length+1;
-  const g={id:S.uid++,side:f.side,name:'Vigie '+(['I','II','III','IV','V','VI','VII','VIII'][k-1]||k)+' ('+f.name.replace(/^Flotte (de |d')/,'')+')',x:f.x+1.5,y:f.y-1,at:f.at,legs:[],ships:{quin:0,tri:n,trans:0},cargo:[],mode:'large',water:f.water,task:{k:'vig'},dest:null,vig:1,food:f.food==null?FL.food:f.food,xp:f.xp};
+  const g={id:S.uid++,side:f.side,name:'Vigie '+(['I','II','III','IV','V','VI','VII','VIII'][k-1]||k)+' ('+f.name.replace(/^Flotte (de |d')/,'')+')',x:f.x+1.5,y:f.y-1,at:f.at,legs:[],ships:fleetShips({[V_]:n}),cargo:[],mode:'large',water:f.water,task:{k:'vig'},dest:null,vig:1,food:f.food==null?FL.food:f.food,xp:f.xp};
   admOf(g);S.fleets.push(g);cleanFleet(f);return g}
 const _sourcesOfF=sourcesOf;
 sourcesOf=function(side){const L=_sourcesOfF(side);for(const f of S.fleets||[])if(f.side===side&&f.vig&&!f.inG)L.push([f.x,f.y,FL.vigR,25]);return L};
@@ -57,25 +57,25 @@ function bearing(dx,dy){let b=Math.atan2(dx,-dy);if(b<0)b+=6.2832;return DIRN[Ma
 const capTxt=o=>{if(!o.legs||!o.legs.length)return 'au mouillage';const L=o.legs[o.legs.length-1];return 'cap '+bearing(L.x-o.x,L.y-o.y).replace(/^(au |à l')/,'')};
 function vigDaily(){const V=flS();V.vrep=V.vrep||{};const d=Math.floor(S.day);
   for(const f of S.fleets){if(!f.vig)continue;
-    if(f.ships.quin||f.ships.trans||f.ships.tri>3){f.vig=0;if(f.task&&(f.task.k==='vig'||f.task.k==='vline'))f.task=null;continue}
+    if(shipsN(f)-(f.ships[SHIP_FAST]||0)>0||f.ships[SHIP_FAST]>3){f.vig=0;if(f.task&&(f.task.k==='vig'||f.task.k==='vline'))f.task=null;continue}
     if(f.task&&f.task.k==='vline'&&!f.legs.length){const T=f.task,to=T.to?T.a:T.b;T.to=T.to?0:1;const L=fleetLegsTo(f,to[0],to[1]);if(L){f.legs=L;f.at=null}}
     if(f.side!==ME())continue;
     const seen=[];
     for(const o of S.fleets){if(o.side===f.side||!hostileSides(f.side,o.side))continue;const dd=Math.hypot(o.x-f.x,o.y-f.y);if(dd>FL.vigR||(V.vrep['f'+o.id]||-99)>d-4)continue;
       V.vrep['f'+o.id]=d;seen.push(`${shipsN(o)} voiles ${sideName(o.side)==='Rome'?'romaines':deN(sideName(o.side))} à ${Math.round(dd)} km ${bearing(o.x-f.x,o.y-f.y)}, ${capTxt(o)}${o.cargo.length?', des troupes à bord':''}`)}
     for(const b of V.bands){const dd=Math.hypot(b.x-f.x,b.y-f.y);if(dd>FL.vigR)continue;V.seen[b.id]={x:b.x,y:b.y,d,n:b.n};if((V.vrep['p'+b.id]||-99)>d-4)continue;
-      V.vrep['p'+b.id]=d;seen.push(`${b.n} liburnes ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
+      V.vrep['p'+b.id]=d;seen.push(`${b.n} ${PIR_N} ${PIRD[b.k].n.replace('pirates ','')} à ${Math.round(dd)} km ${bearing(b.x-f.x,b.y-f.y)}`)}
     if(seen.length){nvLog(`${f.name} signale ${seen.join(' ; ')}.`);flAnim({k:'signal',x:f.x,y:f.y,t:1})}}}
 
 /* ---- vivres, aiguades, convoi ravitailleur ---- */
 const friendlyPort=(i,side)=>i!=null&&ownerN(i)===side;
 const neutralPort=(i,side)=>i!=null&&!cityHostile(i,side)&&ownerN(i)!==side;
 function coastHostile(f){const p=nearestLand(f.x,f.y,14,.3);if(!p)return false;const o=ownerAt(p[0],p[1]);return !!o&&o!==f.side&&hostileSides(o,f.side)&&S.armies.some(a=>a.side===o&&!a.dead&&!a.ship&&Math.hypot(a.x-p[0],a.y-p[1])<12)}
-function supplyOf(f){return S.fleets.find(g=>g!==f&&g.side===f.side&&g.follow===f.id&&!warN(g)&&g.ships.trans>0&&!g.cargo.length&&Math.hypot(g.x-f.x,g.y-f.y)<12)}
+function supplyOf(f){return S.fleets.find(g=>g!==f&&g.side===f.side&&g.follow===f.id&&!warN(g)&&cargoN(g)>0&&!g.cargo.length&&Math.hypot(g.x-f.x,g.y-f.y)<12)}
 function foodDaily(f,w0,coast){
   if(f.food==null)f.food=FL.food;
-  const conv=!warN(f)&&f.ships.trans>0&&!f.cargo.length;if(conv){f.stock=f.stock==null?f.ships.trans*FL.stock:Math.min(f.stock,f.ships.trans*FL.stock)}
-  if(f.inG||friendlyPort(f.at,f.side)){f.food=FL.food;if(conv)f.stock=f.ships.trans*FL.stock;f._refill=S.day;return}
+  const conv=!warN(f)&&cargoN(f)>0&&!f.cargo.length;if(conv){f.stock=f.stock==null?cargoN(f)*FL.stock:Math.min(f.stock,cargoN(f)*FL.stock)}
+  if(f.inG||friendlyPort(f.at,f.side)){f.food=FL.food;if(conv)f.stock=cargoN(f)*FL.stock;f._refill=S.day;return}
   if(neutralPort(f.at,f.side)){const c=Math.ceil(shipsN(f)/20);if(flG(f,()=>(S.gold[f.side]||0)>=c)&&f.food<FL.food*.8){flG(f,()=>{S.gold[f.side]-=c});f.food=FL.food;f._refill=S.day;if(f.side===ME())log(`${f.name} achète des vivres à ${N[f.at].n} (−${c} or).`)}return}
   // aiguade sur une côte tenue par l'ennemi : impossible si ses troupes sont dans les parages
   if(coast&&f.at==null&&isHuman(f.side)&&coastHostile(f)){f.water=Math.max(0,w0-1);if(f.side===ME()&&!f._aig){f._aig=1;log(`${f.name} ne peut faire aiguade : des troupes ennemies tiennent la côte.`)}}else{f._aig=0;if(coast&&f.water>=w0)f._refill=S.day}
@@ -113,7 +113,7 @@ function blockDaily(){const V=flS();V.brun=V.brun||{};V.bk0=V.bk0||{};V.bkp=V.bk
 
 /* ---- raids marins : descentes et brûlots ---- */
 function raidTargets(f){const p=nearestLand(f.x,f.y,10,.3);if(!p)return [];return villagesIn(p[0]-14,p[1]-14,p[0]+14,p[1]+14).filter(v=>!vRuined(v)&&vRel(v,f.side)==='hostile'&&Math.hypot(v.x-p[0],v.y-p[1])<14)}
-function canDescent(f){return f.at==null&&!f.legs.length&&(f.cargo.length||f.ships.quin>=5)&&!(f.rcd>S.day)&&raidTargets(f).length>0}
+function canDescent(f){return f.at==null&&!f.legs.length&&(f.cargo.length||heavyN(f)>=5)&&!(f.rcd>S.day)&&raidTargets(f).length>0}
 function descent(f){const vs=raidTargets(f).slice(0,f.cargo.length?6:3);if(!vs.length)return false;let g=0;
   const p0=nearestLand(f.x,f.y,10,.3);for(const v of vs){g+=(VK[v.k]&&VK[v.k].loot)||5;vBurn(v,f.side);flAnim({k:'burn',x:v.x,y:v.y,t:4,w:1.1})}
   if(p0){const fm=farmsNear(p0[0],p0[1],7).slice(0,f.cargo.length?4:2).map(q=>[q.x,q.y,q.a,q.k]);flAnim({k:'raid',x:f.x,y:f.y,tx:p0[0],ty:p0[1],vs:vs.map(v=>[v.x,v.y]),fm,side:f.side,big:f.cargo.length?1:0,t:3});for(const q of fm)FB[q[3]]=S.day+1.6}
@@ -124,9 +124,9 @@ function descent(f){const vs=raidTargets(f).slice(0,f.cargo.length?6:3);if(!vs.l
   if(f.side===ME())nvLog(`${f.name} fait une descente ${ZONES[zoneOf(f.x,f.y)].loc} : ${vs.length} villages pillés et brûlés, ${g} or de butin et de captifs.${extra}`);
   else if(o===ME())nvLog(`Des pirates du large ? Non : ${sideName(f.side)} débarque ${ZONES[zoneOf(f.x,f.y)].loc} et brûle ${vs.length} de vos villages.`,true);
   return true}
-function fireTarget(f){if(f.ships.trans<2||f.fcd>S.day||f.legs.length)return null;
+function fireTarget(f){if(cargoN(f)<2||f.fcd>S.day||f.legs.length)return null;
   return N.find(n=>n.port&&n.anch&&cityHostile(n.i,f.side)&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20&&S.fleets.some(g=>g.side===ownerN(n.i)&&g.at===n.i&&shipsN(g)>0))||null}
-function fireShips(f){const n=fireTarget(f);if(!n)return false;f.ships.trans-=2;f.fcd=S.day+FL.fireCd;flAnim({k:'fireships',x:f.x,y:f.y,tx:n.anch[0],ty:n.anch[1],t:1.5});
+function fireShips(f){const n=fireTarget(f);if(!n)return false;f.ships[SHIP_CHG]-=2;f.fcd=S.day+FL.fireCd;flAnim({k:'fireships',x:f.x,y:f.y,tx:n.anch[0],ty:n.anch[1],t:1.5});
   const ok=nvR()<(admTr(f)==='aud'?.8:.68);let lost=0;
   if(ok)for(const g of S.fleets.filter(g=>g.side===ownerN(n.i)&&g.at===n.i)){lost+=sink(g,g.inG?.35:.2);cleanFleet(g)}
   if(ok)flAnim({k:'burn',x:n.anch[0],y:n.anch[1],t:3,big:1});
@@ -135,7 +135,7 @@ function fireShips(f){const n=fireTarget(f);if(!n)return false;f.ships.trans-=2;
   cleanFleet(f);return true}
 function aiRaidsDaily(){const mpr=s=>typeof MPRH==='function'&&MPRH(s);
   for(const f of S.fleets.slice()){if(isHuman(f.side)||mpr(f.side)||!S.fleets.includes(f))continue;
-    if(f.task&&f.task.k==='raid'&&!f.legs.length&&Math.floor(S.day)%5===f.id%5&&f.ships.quin>=5&&canDescent(f))descent(f);
+    if(f.task&&f.task.k==='raid'&&!f.legs.length&&Math.floor(S.day)%5===f.id%5&&heavyN(f)>=5&&canDescent(f))descent(f);
     if(fireTarget(f)&&nvR()<.03)fireShips(f)}}
 
 /* ---- marchandises ---- */
@@ -173,16 +173,16 @@ openTrade=function(){const r=_openTradeF.apply(this,arguments);try{goodsFix();co
 /* ---- panneau de flotte ---- */
 const _fleetPanelF=fleetPanel;
 fleetPanel=function(f){let h=_fleetPanelF.apply(this,arguments);if(f.side!==ME()||!S.nav)return h;admOf(f);if(f.food==null)f.food=FL.food;
-  const T=NTRAITS[f.adm.tr],sup=supplyOf(f),conv=!warN(f)&&f.ships.trans>0&&!f.cargo.length,ft=fireTarget(f),led=conv&&f.follow!=null?S.fleets.find(g=>g.id===f.follow):null;
+  const T=NTRAITS[f.adm.tr],sup=supplyOf(f),conv=!warN(f)&&cargoN(f)>0&&!f.cargo.length,ft=fireTarget(f),led=conv&&f.follow!=null?S.fleets.find(g=>g.id===f.follow):null;
   let x=`<h3>Commandement</h3><p>${f.vig?'Triérarque':'Amiral'} : <b>${esc(f.adm.n)}</b>${f.vig?'':`, ${T.n}`} <span class="sub">(${f.vig?'vigie : voit à '+FL.vigR+' km, se dérobe facilement':T.d})</span><br>
     Équipages ${xpRank(f.xp)} <span class="sub">(${Math.round(f.xp)}/100, force ×${xpMul(f).toFixed(2)})</span></p>
     <p class="sub">${windTxt(f)} Vivres : <b>${Math.round(f.food)} j</b>${sup?` · ravitaillée par ${esc(sup.name)} (${Math.round(sup.stock)} rations)`:''}${conv?` · rations à bord : ${Math.round(f.stock||0)}${led?` pour ${esc(led.name)}`:' (faites suivre une flotte pour la ravitailler)'}`:''}</p>`;
   if(f.vig)x+=`<div class="row"><button id="flLine" type="button" class="${f._vlp||f.task&&f.task.k==='vline'?'on':''}" title="Puis clic droit sur la mer : la vigie fera la navette entre ici et ce point">${f.task&&f.task.k==='vline'?'Ligne de patrouille (en cours)':f._vlp?'Clic droit : l\'autre bout de la ligne':'Ligne de patrouille'}</button></div>`;
-  else if(f.ships.tri>=1)x+=`<div class="row"><select id="flVn">${[1,2,3].filter(n=>n<=f.ships.tri).map(n=>`<option value="${n}">${n} trière${n>1?'s':''}</option>`).join('')}</select><button id="flVig" type="button" title="Des trières rapides partent en éclaireurs : elles voient loin et signalent toute voile">Détacher une vigie</button></div>`;
+  else if(f.ships[SHIP_FAST]>=1)x+=`<div class="row"><select id="flVn">${[1,2,3].filter(n=>n<=f.ships[SHIP_FAST]).map(n=>`<option value="${n}">${n} ${n>1?SHIP[SHIP_FAST].n.toLowerCase():SHIP[SHIP_FAST].one}</option>`).join('')}</select><button id="flVig" type="button" title="Des ${SHIP[SHIP_FAST].n.toLowerCase()} rapides partent en éclaireurs : elles voient loin et signalent toute voile">Détacher une vigie</button></div>`;
   const tg=raidTargets(f);
   if(!f.vig&&(tg.length||ft))x+=`<h3>Raids</h3><div class="row">${tg.length?`<button id="flDesc" type="button" ${canDescent(f)?'':'disabled'} title="Débarquer marins et troupes, piller et brûler les villages de la côte, puis rembarquer">${f.rcd>S.day?'Descente (prête dans '+Math.ceil(f.rcd-S.day)+' j)':`Descente sur la côte (${Math.min(tg.length,f.cargo.length?6:3)} villages)`}</button>`:''}
-    ${ft?`<button class="warn" id="flFire" type="button" title="Sacrifier 2 transports remplis de poix, lancés en flammes dans le port ennemi">Brûlots sur ${esc(ft.n)}</button>`:''}</div>
-    ${tg.length&&!f.cargo.length&&f.ships.quin<5?'<p class="sub">Une descente demande 5 quinquérèmes ou des troupes à bord.</p>':''}`;
+    ${ft?`<button class="warn" id="flFire" type="button" title="Sacrifier 2 ${MONDE?'flûtes remplies':'transports remplis'} de poix, lancés en flammes dans le port ennemi">Brûlots sur ${esc(ft.n)}</button>`:''}</div>
+    ${tg.length&&!f.cargo.length&&heavyN(f)<5?`<p class="sub">Une descente demande 5 ${MONDE?'vaisseaux ou galions':'quinquérèmes'} ou des troupes à bord.</p>`:''}`;
   return h+x};
 const _bindFleetF=bindFleet;
 bindFleet=function(f){_bindFleetF.apply(this,arguments);if(f.side!==ME()||!S.nav)return;const R=()=>renderAll();

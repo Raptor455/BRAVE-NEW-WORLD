@@ -1,0 +1,11 @@
+/* ================= NATIONS AMÉRINDIENNES : GUERRIERS EN BATAILLE ================= */
+/* Les régiments des nations sont les types guerriers et tireurs (bloc 002 / 092 ; dans bataille.html ils portent forest:1 et
+   frappent plus fort sous les arbres). Dans la résolution automatique, un camp fait de guerriers amérindiens compte jusqu'à 35 %
+   de plus en forêt et 15 % dans les marais ; à découvert, rien ne change. UT[t].forest est posé ici pour que la résolution
+   automatique générale (fil « Batailles ») puisse aussi le lire. Une mission donne au missionnaire un contact permanent avec la nation. */
+for(const t of ['guerriers','tireurs'])if(UT[t])UT[t].forest=1;
+function indForestShare(ids){let a=0,t=0;for(const id of ids){const A=S.armies.find(x=>x.id===id);if(!A)continue;for(const u of A.units){t+=u.men;if(UT[u.t]&&UT[u.t].forest)a+=u.men}}return t?a/t:0}
+{const _od=odds;odds=function(b){const p=_od.apply(this,arguments);try{if(!b||b.assault!=null||!(p>0&&p<1))return p;const ter=terrainAt(b.x,b.y),k=ter==='foret'?.35:ter==='marais'?.15:0;if(!k)return p;
+  const ma=1+k*indForestShare(b.att),md=1+k*indForestShare(b.def);if(ma===md)return p;const r=Math.sqrt(p/(1-p))*ma/md;return r*r/(1+r*r)}catch(e){return p}}}
+{const _ct=contact;contact=function(side,f){if(S&&S.ind&&S.ind.mis&&S.ind.mis[f]&&S.ind.mis[f].p===side)return true;return _ct.apply(this,arguments)}}
+/* ================= FIN NATIONS AMÉRINDIENNES : GUERRIERS EN BATAILLE ================= */

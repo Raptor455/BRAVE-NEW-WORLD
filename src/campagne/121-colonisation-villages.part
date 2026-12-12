@@ -1,0 +1,118 @@
+/* ================= COLONISATION : FONDATION ET CROISSANCE DES VILLAGES ================= */
+/* Des colons (200 hommes) fondent une ferme là où ils se tiennent : sur la terre ferme, hors des marais et de la haute
+   montagne, à plus de 15 km de tout autre lieu, sur des terres qui ne sont pas à une autre puissance européenne.
+   Le village dépend de la ville la plus proche de la même puissance (il la suit si elle change de maître, comme les villages
+   du bloc 012). Croissance : ferme (moins de 400 habitants) → village (400) → bourg (1 000) → ville (2 000, bloc 122).
+   Sites favorables (fil « Lieux de 1607 ») : un village fondé à moins de 12 km prend le nom du site et grandit plus vite. */
+const CO_MIN=15,CO_PROMO=2000,CO_KPOP=[['ferme',0],['village',400],['bourg',1000]];
+const coKOf=pop=>{let k='ferme';for(const [kk,p] of CO_KPOP)if(pop>=p)k=kk;return k};
+// sites favorables provisoires (lieux fondés après 1607) : [id, nom, longitude, latitude]. Le fil « Lieux de 1607 » fournit
+// la liste complète dans SITES_1607 (bloc 110 : [id, nom, lon, lat, fondateur, taille, 'p', année, genre, pres]) : elle remplace
+// celle-ci dès qu'elle existe. pres = lieu existant à moins de 15 km (Plymouth sur Patuxet) : la règle des 15 km ne compte pas ce lieu-là
+// pour un village fondé sur le site (il faut tout de même 5 km).
+const COLO_SITES=[['montreal_s','Ville-Marie',-73.55,45.50],['troisriv_s','Trois-Rivières',-72.54,46.35],['hartford','Hartford',-72.68,41.76],['providence','Providence',-71.41,41.82],
+  ['newhaven','New Haven',-72.93,41.31],['salem','Salem',-70.90,42.52],['charleston','Charles Town',-79.93,32.78],['philadelphie','Philadelphie',-75.16,39.95],
+  ['albany_s','Beverwijck',-73.75,42.65],['annapolis','Annapolis',-76.49,38.98],['detroit','Fort Pontchartrain du Détroit',-83.05,42.33],['kingston','Cataraqui',-76.48,44.23],
+  ['louisbourg','Louisbourg',-59.99,45.92],['plaisance','Plaisance',-53.97,47.24],['biloxi','Biloxi',-88.89,30.40],['mobile','Mobile',-88.04,30.69],
+  ['nouvorleans','La Nouvelle-Orléans',-90.07,29.95],['kaskaskia','Kaskaskia',-89.91,37.92],['michilimackinac','Michillimakinac',-84.73,45.78],['pensacola','Pensacola',-87.22,30.42],
+  ['santafe','Santa Fe',-105.94,35.69],['saopaulo','São Paulo',-46.63,-23.55],['belem','Belém',-48.50,-1.46],['saoluis','São Luís',-44.30,-2.53],
+  ['coloniasac','Colonia del Sacramento',-57.84,-34.47],['buenosaires','Buenos Aires',-58.38,-34.60],['cayenne','Cayenne',-52.33,4.94],['nieuwamstel','Nieuw-Amstel',-75.56,39.66]];
+const coSites=()=>(typeof SITES_1607!=='undefined'&&Array.isArray(SITES_1607)&&SITES_1607.length?SITES_1607:COLO_SITES);
+let CO_SITEXY=null;
+function coSiteXY(){const L=coSites();if(CO_SITEXY&&CO_SITEXY.src===L)return CO_SITEXY.p;CO_SITEXY={src:L,p:L.map(s=>{const [x,y]=prj(s[2],s[3]);return {id:s[0],n:s[1],x,y,pres:s[9]||null}})};return CO_SITEXY.p}
+const coSiteFree=s=>!coState().v.some(v=>v.site===s.id)&&!N.some(n=>!n.col&&n.id!==s.pres&&Math.abs(n.x-s.x)<8&&Math.abs(n.y-s.y)<8&&Math.hypot(n.x-s.x,n.y-s.y)<8);
+// point fondable le plus proche d'un site (le point exact peut tomber dans l'eau ou à 14 km d'un lieu) : {x,y,ck} ou {why}
+function coSitePoint(s,side){let ck=coCheck(s.x,s.y,side);if(ck.ok)return {x:s.x,y:s.y,ck};const why=ck.why;
+  for(const R of [2,4,6])for(let q=0;q<12;q++){const x=s.x+Math.cos(q/12*6.2832)*R,y=s.y+Math.sin(q/12*6.2832)*R;ck=coCheck(x,y,side,1);if(ck.ok)return {x,y,ck}}return {why}}
+function coSiteAt(x,y,r){let b=null,bd=r||12;for(const s of coSiteXY()){const d=Math.hypot(s.x-x,s.y-y);if(d<bd&&coSiteFree(s)){bd=d;b=s}}return b}
+// noms de villages par puissance (premier libre de la liste, sinon un nom tiré de la ville dont il dépend)
+const CO_NOMS={fra:['Beauport','Charlesbourg','Sillery','Lachine','Boucherville','Sorel','Chambly','Repentigny','Batiscan','Champlain','Lévis','Beaupré','Saint-Ours','Verchères','Contrecœur','Lotbinière','Kamouraska','Bécancour','Nicolet','Longueuil','Saint-Sulpice','Lavaltrie','Berthier','Maskinongé','Yamachiche','Portneuf','Deschambault','Saint-Augustin','Sainte-Anne','Saint-Joachim'],
+  ang:['Hampton','Dorchester','Windsor','Wethersfield','Newport','Ipswich','Concord','Springfield','Stamford','Greenwich','Henrico','Charles City','Elizabeth City','Warwick','Exeter','Dover','Newbury','Andover','Medford','Cambridge','Duxbury','Marshfield','Barnstable','Yarmouth','Roxbury','Watertown','Sudbury','Dedham','Lynn','Hingham'],
+  hol:['Breuckelen','Haarlem','Vlissingen','Wiltwijck','Schenectade','Bergen','Midwout','Amersfoort','Rensselaerswijck','Pavonia','Swaanendael','Esopus','Nieuw-Utrecht','Boswijck','Hoboken'],
+  esp:['San Mateo','Santa Elena','San Miguel','Santa Lucía','San Juan','Santo Tomás','San Felipe','Santa Rosa','San Luis','Santa Bárbara','San José','La Concepción','San Marcos','Santa Catalina','San Pedro'],
+  por:['São Vicente','Santos','Olinda','Ilhéus','Porto Seguro','Vitória','Cabo Frio','Paraíba','Natal','Itamaracá','Santa Cruz','Cananéia','Iguape','Paranaguá','Igaraçu'],
+  sue:['Nya Göteborg','Upland','Finlandia','Nya Vasa','Mölndal','Nya Stockholm','Kristinehamn'],dan:['Christianshavn','Ny Bergen','Nyborg','Frederiksberg','Ny Aalborg']};
+function coName(side,t){const used=new Set([...N.map(n=>n.n),...coState().v.map(v=>v.n)]),L=CO_NOMS[coPow(side)]||[];for(const n of L)if(!used.has(n))return n;
+  const b=N[t]?N[t].n:'Colonie';for(const p of ['Nouveau-','Petit-','Haut-','Bas-','Port-'])if(!used.has(p+b))return p+b;return b+' '+(coState().v.length+1)}
+// ville de rattachement : la plus proche de la même puissance (pas un col)
+function coHome(x,y,side){let b=null,bd=1e9;for(const n of N){if(n.col||ownerN(n.i)!==side)continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;b=n}}return b}
+// peut-on fonder ici ? {ok, why, t (ville de rattachement), site, own (maître des terres)}
+function coCheck(x,y,side,marge){const MIN=CO_MIN+(marge||0);
+  if(!MONDE)return {ok:false,why:"seulement sur la carte du monde"};
+  const st=coSiteAt(x,y),pres=st&&st.pres;
+  for(const n of N){if(n.col)continue;const d=Math.hypot(n.x-x,n.y-y);if(n.id===pres&&d>=5)continue;if(d<MIN)return {ok:false,why:d<2?`dans ${n.n} : éloignez-vous de 15 km au moins`:`à ${Math.round(d)} km ${deN(n.n)} (15 km au moins)`}}
+  if(!landFast(x,y)||!isLand(x,y))return {ok:false,why:'sur l\'eau'};
+  const ter=terrainAt(x,y);if(ter==='marais')return {ok:false,why:'dans un marais'};
+  if(demH(x,y)>1500)return {ok:false,why:'en haute montagne'};
+  for(const v of villagesIn(x-MIN,y-MIN,x+MIN,y+MIN)){const d=Math.hypot(v.x-x,v.y-y);if(d<MIN)return {ok:false,why:`à ${Math.round(d)} km ${deN(v.n)} (15 km au moins)`}}
+  const tw=townAt(x,y),own=tw?ownerN(tw.i):null;
+  if(own&&own!==side&&isMajor(own))return {ok:false,why:`sur les terres ${deN(sideName(own))}`};
+  // fil « Diplomatie amérindienne » : terres d'une nation, cédées ou non, et lignes de frontière d'un traité
+  let ind=null;if(typeof indCanSettle==='function'){try{ind=indCanSettle(side,x,y)}catch(e){console.error(e)}if(ind&&ind.ok===false)return {ok:false,why:ind.why||'au-delà de la ligne fixée par traité'}}
+  const t=coHome(x,y,side);if(!t)return {ok:false,why:'aucune ville de votre puissance'};
+  if(Math.hypot(t.x-x,t.y-y)>900)return {ok:false,why:`trop loin de vos villes (${deN(t.n)} : ${Math.round(Math.hypot(t.x-x,t.y-y))} km)`};
+  return {ok:true,t:t.i,site:st,own,ter,ind}}
+// entrée de VIL pour un village fondé (r : enregistrement de S.colo.v)
+function coVilAdd(r){const t=NI[r.t];const v={id:VIL.length,x:r.x,y:r.y,k:r.k==='ville'?'bourg':r.k,t:t!=null?t:0,cul:r.cul||'gau',seed:r.seed||1,n:r.n,cid:r.id,rec:r,colo:1};VIL.push(v);
+  if(r.k==='ville')return v; // devenu ville du réseau : gardé pour les numéros, ni dessiné ni relié
+  const key=vBucket(v.x,v.y);if(!VB.has(key))VB.set(key,[]);VB.get(key).push(v);coChemin(v);return v}
+// chemin de terre jusqu'à la route la plus proche ou un village relié (comme buildChemins, pour un seul village)
+function coChemin(v){const r=nearestRoad(v.x,v.y,30);let tgt=null,best=r?r.d:1e9;
+  for(const u of villagesIn(v.x-14,v.y-14,v.x+14,v.y+14)){if(u===v||!u.ch)continue;const d=Math.hypot(u.x-v.x,u.y-v.y);if(d<best*.7&&d<14){best=d;tgt=u}}
+  if(r&&r.d<.12&&!tgt){v.up={road:r};v.ch=[[v.x,v.y],[r.x,r.y]]}
+  else if(tgt){v.up={v:tgt.id};v.ch=dryLine(shapeRoad([v.x,v.y],[tgt.x,tgt.y],'chemin'))}
+  else if(r){v.up={road:r};v.ch=dryLine(shapeRoad([v.x,v.y],[r.x,r.y],'chemin'))}
+  else return;
+  if(lineCrossesRiv(v.ch)||wetRuns(v.ch,.15).length){v.up=null;v.ch=null;return}
+  v.chL=0;for(let q=1;q<v.ch.length;q++)v.chL+=Math.hypot(v.ch[q][0]-v.ch[q-1][0],v.ch[q][1]-v.ch[q-1][1]);
+  let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of v.ch){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}v.chB=[a,b,c,d];
+  const key=vBucket(v.x,v.y);if(!CHB.has(key))CHB.set(key,[]);CHB.get(key).push(v)}
+const coColons=a=>a&&!a.dead?a.units.filter(u=>u.t==='colons'):[];
+// fonder : un régiment de colons de l'armée a est consommé
+function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=y!=null?y:a.y;const C=coState();
+  const u=coColons(a)[0];if(!u||a.legs.length||a.ship)return null;let ck=coCheck(x,y,a.side);
+  // arrivés un peu à côté du site choisi : on cherche à moins de 4 km (les colons font les derniers pas)
+  if(!ck.ok&&a.coT!==undefined)for(const R of [1.5,3,4]){for(let q=0;q<12&&!ck.ok;q++){const px=x+Math.cos(q/12*6.2832)*R,py=y+Math.sin(q/12*6.2832)*R,c=coCheck(px,py,a.side);if(c.ok){ck=c;x=px;y=py}}if(ck.ok)break}
+  if(!ck.ok)return null;
+  const t=N[ck.t],pop=Math.round(u.men),id='cv'+(C.vN=(C.vN||0)+1),site=ck.site;
+  const r={id,x,y,k:coKOf(pop+(site?150:0)),t:t.id,side:a.side,n:site?site.n:coName(a.side,t.i),pop:pop+(site?150:0),d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
+  C.v.push(r);coVilAdd(r);a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
+  if(typeof indOnFound==='function')try{indOnFound(a.side,x,y)}catch(e){console.error(e)}
+  // sur les terres d'une nation amérindienne : elle s'en souvient (sauf si le fil Diplomatie s'en charge ou si la terre est cédée)
+  else if(ck.own&&FAC[ck.own]&&FAC[ck.own].a&&S.fac[ck.own]){S.fac[ck.own][a.side]=(S.fac[ck.own][a.side]||0)-6;if(a.side===ME())log(`Les ${FAC[ck.own].n} voient d'un mauvais œil des colons s'installer sur leurs terres.`)}
+  coIncDirty=true;TGEN++;
+  if(a.side===ME()||visAt(x,y)>=1)log(`${a.side===ME()?'Vos colons fondent':sideName(a.side)+' fonde'} ${r.n}${site?' (site favorable)':''}, près ${deN(t.n)} : ${pop} habitants.`);
+  return r}
+// des colons rejoignent un village fondé de leur puissance (à moins de 3 km)
+function coJoinable(a){if(!coColons(a).length||a.legs.length)return null;const v=nearestVillage(a.x,a.y,3);return v&&v.colo&&v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===a.side?v:null}
+function coJoin(a){const v=coJoinable(a);if(!v)return null;const u=coColons(a)[0];v.rec.pop+=Math.round(u.men);a.units.splice(a.units.indexOf(u),1);
+  if(!a.units.length)coDrop(a)
+  if(a.side===ME())log(`${Math.round(u.men)} colons s'installent à ${v.n} (${Math.round(v.rec.pop)} habitants).`);coGrowK(v);return v}
+// ---- croissance ----
+// taux annuel : terrain, climat, site, voisins, côte ; menace ennemie : rien ne pousse
+function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y),lat=Math.abs(latOf(r.x,r.y));
+  let k=.06+({plaine:.04,foret:.015,montagne:-.02,desert:-.03,marais:-.02}[ter]||0);
+  k+=lat>=25&&lat<=48?.02:lat>52?-.03:lat<15?-.01:0;
+  if(r.site)k+=.05;
+  if(r.cst==null)r.cst=nearestWater(r.x,r.y,6,.5)?1:0;if(r.cst)k+=.02;
+  let nb=0;for(const u of coState().v)if(u!==r&&u.k!=='ville'&&Math.hypot(u.x-r.x,u.y-r.y)<40)nb++;k+=Math.min(.04,nb*.01);
+  return k}
+const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
+function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
+    const o=ownerN(v.t);if(o===ME())log(`${v.n} ${up?'grandit : c\'est maintenant un '+VK[k].n.toLowerCase():'décline : ce n\'est plus qu\'un '+VK[k].n.toLowerCase()} (${Math.round(r.pop)} habitants).`)}
+  if(r.k==='bourg'&&r.pop>=CO_PROMO&&typeof coPromote==='function')coPromote(r)}
+function coGrowth(){const C=coState();
+  for(let i=0;i<C.v.length;i++){const r=C.v[i],v=VIL[CO_BASE.vil+i];if(!v||r.k==='ville')continue;const o=ownerN(v.t);
+    if(!o||!isMajor(o)){continue}
+    if(vRuined(v)){r.pop=Math.max(50,r.pop*(1-.002));coGrowK(v);continue}
+    const foe=S.armies.some(a=>!a.dead&&!a.ship&&!ncArmy(a)&&hostileSides(a.side,o)&&Math.abs(a.x-r.x)<15&&Math.abs(a.y-r.y)<15&&Math.hypot(a.x-r.x,a.y-r.y)<15);
+    if(foe){r.pop*=1-.0008;r.thr=Math.floor(S.day);coGrowK(v);continue}
+    r.pop+=r.pop*coRate(r)/360+12/360;coGrowK(v)}}
+// revenu : un village fondé rapporte à sa ville comme les villages du pays (VK.inc par mois)
+let coIncDirty=true,CO_INC=new Map();
+function coIncome(i){if(!MONDE||!S||!S.colo)return 0;if(coIncDirty){CO_INC=new Map();coIncDirty=false;if(CO_BASE)for(let k=CO_BASE.vil;k<VIL.length;k++){const v=VIL[k];if(!v.rec||v.rec.k==='ville')continue;CO_INC.set(v.t,(CO_INC.get(v.t)||0)+VK[v.k].inc)}}
+  return CO_INC.get(i)||0} // les villages pillés sont déjà retirés par ruinLoss (bloc 012)
+{const _ti=townIncome;townIncome=function(n){const r=_ti.apply(this,arguments);try{return r+Math.round(coIncome(n.i)*10)/10}catch(e){return r}}}
+// les villages fondés montrent leur population
+{const _vb=villageBlock;villageBlock=function(v,a,main){let h=_vb.apply(this,arguments);try{if(v.colo&&v.rec){const r=v.rec,rt=coRate(r);
+  h=h.replace('</p>',`</p><p class="sub">Colonie fondée en ${cal(r.d).year}${r.site?', sur un site favorable':''} : <b>${Math.round(r.pop).toLocaleString('fr-FR')}</b> habitants, croissance ${Math.round(rt*1000)/10} % par an${r.k==='bourg'?` (ville à ${CO_PROMO.toLocaleString('fr-FR')})`:''}${r.thr&&S.day-r.thr<3?' · <b style="color:var(--bad)">menacée : rien ne pousse</b>':''}.</p>`)}}catch(e){console.error(e)}return h}}

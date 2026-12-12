@@ -9,8 +9,8 @@ shipSq=function(x,y,q,sq,c,dark,ang,tile){const f=FLCUR;
     if(moving){// écume d'étrave et sillage qui ondule
       ctx.strokeStyle='rgba(240,248,252,.55)';ctx.lineWidth=Math.max(1,q*.06);ctx.lineCap='round';
       for(const sg of [-1,1]){ctx.beginPath();ctx.moveTo(x+ux*L,y+uy*L);ctx.quadraticCurveTo(x+ux*L*.6-uy*sg*q*.32,y+uy*L*.6+ux*sg*q*.32,x-ux*L*.2-uy*sg*q*(.45+.05*Math.sin(ph*2)),y-uy*L*.2+ux*sg*q*(.45+.05*Math.sin(ph*2)));ctx.stroke()}
-      // rames qui battent
-      if(sq.k!=='trans'){ctx.strokeStyle='rgba(70,48,28,.85)';ctx.lineWidth=Math.max(.6,q*.035);const n=tile?(sq.k==='quin'?4:3):(sq.k==='quin'?7:5);
+      // rames qui battent (galères antiques ; sur la carte du monde, des voiliers : pas de rames)
+      if(!MONDE&&shipRole(sq.k)!=='charge'){ctx.strokeStyle='rgba(70,48,28,.85)';ctx.lineWidth=Math.max(.6,q*.035);const hv=shipRole(sq.k)==='lourd',n=tile?(hv?4:3):(hv?7:5);
         for(const sg of [-1,1])for(let i=0;i<n;i++){const a=(i/(n-1)-.5)*L*1.3,sw=Math.sin(ph+i*.25)*q*.13,bx=x+ux*a-uy*sg*sd,by=y+uy*a+ux*sg*sd;
           ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx-uy*sg*ol+ux*sw,by+ux*sg*ol+uy*sw);ctx.stroke();
           if(i%2&&Math.sin(ph+i*.25)>.9){ctx.fillStyle='rgba(240,248,252,.45)';ctx.beginPath();ctx.arc(bx-uy*sg*(ol+q*.02)+ux*sw,by+ux*sg*(ol+q*.02)+uy*sw,q*.02+.4,0,7);ctx.fill()}}}

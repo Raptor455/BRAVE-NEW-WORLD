@@ -1,0 +1,91 @@
+/* ================= COLONISATION : EXPLORATION ================= */
+/* Chaque puissance a sa grille des zones vues (cases de 20 km), gardée dans la sauvegarde en RLE (S.colo.ex).
+   En 1607 on connaît l'Ancien Monde, les mers et les côtes de l'Atlantique, et les abords de ses propres établissements ;
+   l'Espagne et le Portugal connaissent aussi les côtes de leurs Indes. Le reste est sous un voile sombre (« terra incognita »).
+   Armées, flottes, villes, villages et forts découvrent autour d'eux ; les explorateurs (unité du bloc 120) voient trois fois
+   plus loin et peuvent partir seuls vers l'inconnu. Les grands lieux (lacs, fleuves, chutes, montagnes) sont des découvertes
+   nommées : la première puissance qui les voit en a le mérite (or, journal), et leur nom s'inscrit sur sa carte. */
+const EX_G=20;let CO_EX={},CO_VEIL=null,EX_LL=null,EX_DCI=null;
+const exW=()=>Math.ceil(MW/EX_G),exH=()=>Math.ceil(MH/EX_G);
+const CO_DECOUV=[['champlain','Lac Champlain',-73.3,44.5,"Un long lac entre deux chaînes de montagnes, chemin de guerre des Iroquois vers le Saint-Laurent."],
+  ['ontario','Lac Ontario',-77.8,43.6,"Une mer d'eau douce à l'ouest du Saint-Laurent."],['erie','Lac Érié',-81.2,42.2,"Un grand lac peu profond, bordé de forêts."],
+  ['huron','Lac Huron',-82.4,44.8,"La mer douce des Hurons."],['michigan','Lac Michigan',-87.0,44.0,"Un lac immense qui s'enfonce vers le sud, vers les prairies."],
+  ['superieur','Lac Supérieur',-87.5,47.7,"Le plus grand des lacs, au cœur du pays des fourrures."],['niagara','Chutes du Niagara',-79.07,43.08,"Une chute d'eau prodigieuse entre deux lacs : il faut porter les canots."],
+  ['nipissing','Lac Nipissing',-79.9,46.3,"La halte des canots sur la route des Outaouais vers les Grands Lacs."],['saintjean','Lac Saint-Jean',-72.0,48.6,"Un grand lac au bout du Saguenay, en pays innu."],
+  ['winnipeg','Lac Winnipeg',-97.6,52.5,"Un lac sans fin aux portes des plaines du Nord-Ouest."],['hudson','Baie d\'Hudson',-85.0,59.0,"Une mer intérieure glacée : le passage vers la Chine ?"],
+  ['fhudson','Fleuve Hudson',-73.95,42.0,"Un fleuve large et profond, remonté par les navires jusqu'au pays des Mohawks."],
+  ['mississippi','Fleuve Mississippi',-91.1,33.0,"Le Père des eaux, qui coule vers le golfe du Mexique."],['ohio','Rivière Ohio',-84.5,39.1,"La Belle Rivière, entre les Appalaches et le Mississippi."],
+  ['missouri','Rivière Missouri',-100.4,44.4,"Une rivière boueuse qui monte vers l'ouest inconnu."],['stantoine','Chutes Saint-Antoine',-93.26,44.98,"Les chutes du haut Mississippi, au pays des Sioux."],
+  ['appalaches','Monts Appalaches',-80.5,37.5,"De longues crêtes boisées qui ferment la côte vers l'ouest."],['rocheuses','Montagnes Rocheuses',-105.7,40.3,"Des montagnes enneigées qui barrent le continent."],
+  ['canyon','Grand Canyon',-112.1,36.1,"Une gorge vertigineuse creusée par le Colorado."],['plaines','Grandes Plaines',-100.0,41.0,"Une mer d'herbe parcourue par les bisons."],
+  ['amazone','Fleuve Amazone',-60.0,-3.1,"Le plus grand fleuve du monde, dans une forêt sans fin."],['orenoque','Fleuve Orénoque',-66.0,7.6,"Le fleuve de l'Eldorado."],
+  ['titicaca','Lac Titicaca',-69.4,-15.9,"Un lac à près de 4 000 mètres, berceau des Incas."],['potosi','Cerro Rico de Potosí',-65.75,-19.62,"La montagne d'argent qui finance l'Espagne."],
+  ['iguacu','Chutes d\'Iguaçu',-54.44,-25.69,"Des centaines de cascades dans la forêt guarani."],['pantanal','Pantanal',-56.9,-17.6,"Une immense plaine inondée au cœur du continent."],
+  ['aconcagua','Aconcagua',-70.0,-32.65,"Le plus haut sommet des Andes."]];
+function exLL(){if(EX_LL)return EX_LL;const w=exW(),h=exH();EX_LL=new Float32Array(w*h*2);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const [lo,la]=unprj((i+.5)*EX_G,(j+.5)*EX_G),o=(j*w+i)*2;EX_LL[o]=lo;EX_LL[o+1]=la}return EX_LL}
+function exDCI(){if(EX_DCI)return EX_DCI;EX_DCI=new Map();const w=exW(),h=exH();for(const d of CO_DECOUV){const [x,y]=prj(d[2],d[3]),i=Math.floor(x/EX_G),j=Math.floor(y/EX_G);if(i<0||j<0||i>=w||j>=h)continue;d.x=x;d.y=y;d.c=j*w+i;
+  const k=j*w+i;if(!EX_DCI.has(k))EX_DCI.set(k,[]);EX_DCI.get(k).push(d)}return EX_DCI}
+// état de 1607
+let EX_LAND=null,EX_COAST=null,EX_OCEAN=null;
+// terre, océan (eau reliée au bord de la carte : les Grands Lacs n'en sont pas) et côtes de l'océan, sur la grille de 20 km
+function exGeo(){if(EX_LAND)return;const w=exW(),h=exH(),n=w*h;EX_LAND=new Uint8Array(n);EX_COAST=new Uint8Array(n);EX_OCEAN=new Uint8Array(n);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++)EX_LAND[j*w+i]=landFast((i+.5)*EX_G,(j+.5)*EX_G)?1:0;
+  const q=[];for(let i=0;i<w;i++)for(const j of [0,h-1]){const k=j*w+i;if(!EX_LAND[k]&&!EX_OCEAN[k]){EX_OCEAN[k]=1;q.push(k)}}
+  for(let j=0;j<h;j++)for(const i of [0,w-1]){const k=j*w+i;if(!EX_LAND[k]&&!EX_OCEAN[k]){EX_OCEAN[k]=1;q.push(k)}}
+  while(q.length){const k=q.pop(),i=k%w,j=(k/w)|0;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const I=i+di,J=j+dj;if(I<0||J<0||I>=w||J>=h)continue;const m=J*w+I;if(!EX_LAND[m]&&!EX_OCEAN[m]){EX_OCEAN[m]=1;q.push(m)}}}
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!EX_LAND[k])continue;let c=0;for(let dj=-2;dj<=2&&!c;dj++)for(let di=-2;di<=2;di++){const I=i+di,J=j+dj;if(I<0||J<0||I>=w||J>=h)continue;if(EX_OCEAN[J*w+I]){c=1;break}}EX_COAST[k]=c}}
+function exInitial(side,g){const w=exW(),h=exH(),LL=exLL(),ib=coPow(side)==='esp'||coPow(side)==='por';exGeo();
+  for(let k=0;k<w*h;k++){const lo=LL[2*k],la=LL[2*k+1];
+    if(lo>-30){g[k]=1;continue}
+    if(EX_OCEAN[k]&&((la<50&&lo>-100)||(lo>-65&&la<62))){g[k]=1;continue}
+    if(EX_COAST[k]&&((lo>-98&&la<56&&la>-40)||(ib&&la<40)))g[k]=1}
+  for(const n of N)if(!n.col&&ownerN(n.i)===side)exDisk(g,n.x,n.y,150);
+  exDCI();for(const d of CO_DECOUV){if(d.c!=null&&g[d.c]){const C=coState();if(!C.dc[d[0]])C.dc[d[0]]={s:null,d:0}}}}
+function exDisk(g,x,y,r){const w=exW(),h=exH(),i0=Math.max(0,Math.floor((x-r)/EX_G)),i1=Math.min(w-1,Math.floor((x+r)/EX_G)),j0=Math.max(0,Math.floor((y-r)/EX_G)),j1=Math.min(h-1,Math.floor((y+r)/EX_G));let n=0;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*w+i;if(g[k])continue;const cx=(i+.5)*EX_G,cy=(j+.5)*EX_G;if(Math.hypot(cx-x,cy-y)>r+EX_G*.5)continue;g[k]=1;n++;if(g.onNew)g.onNew(k)}return n}
+function exPack(g){const out=[];let v=0,run=0;for(let k=0;k<g.length;k++){if(g[k]===v)run++;else{out.push(run.toString(36));v=g[k];run=1}}out.push(run.toString(36));return out.join('.')}
+function exUnpack(s,g){let k=0,v=0;for(const t of s.split('.')){const n=parseInt(t,36)||0;if(v)g.fill(1,k,Math.min(g.length,k+n));k+=n;v^=1}}
+function exGet(side){const C=coState();let E=CO_EX[side];
+  if(E&&C.ex[side]&&C.ex[side]!==E.src&&!E.dirty)E=null; // partie reprise ou reçue de l'hôte : on relit
+  if(E)return E.g;const g=new Uint8Array(exW()*exH());
+  if(C.ex[side])exUnpack(C.ex[side],g);else{exInitial(side,g);C.ex[side]=exPack(g)}
+  CO_EX[side]={g,src:C.ex[side],dirty:false};CO_VEIL=null;return g}
+function coExPack(){if(!S.colo)return;for(const s in CO_EX){const E=CO_EX[s];if(!E.dirty)continue;E.src=S.colo.ex[s]=exPack(E.g);E.dirty=false}}
+function exKnown(side,x,y){if(!COLO_ON())return true;const g=exGet(side),i=Math.floor(x/EX_G),j=Math.floor(y/EX_G),w=exW();if(i<0||j<0||i>=w||j>=exH())return true;return !!g[j*w+i]}
+// découvrir autour d'un point ; who : l'armée qui découvre (pour le journal)
+function exMark(side,x,y,r,who){const g=exGet(side),D=exDCI(),found=[];g.onNew=k=>{const L=D.get(k);if(L)found.push(...L)};const n=exDisk(g,x,y,r);g.onNew=null;
+  if(n){CO_EX[side].dirty=true;if(side===ME())CO_VEIL=null}
+  for(const d of found)exFound(side,d,who);return n}
+function exFound(side,d,who){const C=coState(),first=!C.dc[d[0]];
+  if(first){C.dc[d[0]]={s:side,d:Math.floor(S.day),by:who?who.name:null};S.gold[side]=(S.gold[side]||0)+25;
+    if(side===ME())log(`Découverte : ${d[1]}${who?' ('+who.name+')':''}. ${d[4]} (+25 or)`);
+    else if(isMajor(side))log(`On apprend que ${sideName(side)} a découvert ${d[1]}.`)}
+  else if(side===ME()){const o=C.dc[d[0]];log(`${who?who.name+' atteint':'Vous atteignez'} ${d[1]}${o.s&&o.s!==side?', déjà découvert par '+sideName(o.s):''}.`)}}
+// chaque jour : ce que voient les armées, flottes, villes, villages et forts de chaque grande puissance
+const EX_R={army:25,explo:60,fleet:35,town:60,vil:25,fort:30};
+function exDaily(){const d=Math.floor(S.day);
+  for(const side of sidesList()){if(!isMajor(side))continue;
+    for(const a of S.armies)if(a.side===side&&!a.dead&&!a.inG&&!(a.g&&!a.legs.length))exMark(side,a.x,a.y,a.units.some(u=>u.t==='explo')?EX_R.explo:EX_R.army,a);
+    for(const f of S.fleets||[])if(f.side===side&&!f.inG)exMark(side,f.x,f.y,EX_R.fleet,f);
+    if(d%10===0){for(const n of N)if(!n.col&&ownerN(n.i)===side&&n.lon<-25)exMark(side,n.x,n.y,EX_R.town+10*n.size);
+      if(CO_BASE)for(let k=CO_BASE.vil;k<VIL.length;k++){const v=VIL[k];if(v.rec&&v.rec.k!=='ville'&&ownerN(v.t)===side)exMark(side,v.x,v.y,EX_R.vil)}
+      for(const f of coForts())if(f.side===side)exMark(side,f.x,f.y,EX_R.fort)}}}
+// explorateurs en mission : vers l'inconnu le plus proche, par étapes de 60 à 200 km
+function exAutoStep(a){if(!a.exAuto||a.dead||a.legs.length||a.ship||a.inG)return;const side=a.side,g=exGet(side),w=exW(),h=exH();
+  const cand=[];for(const R of [60,110,170,230])for(let q=0;q<24;q++){const an=(q+hash(a.id,Math.floor(S.day))*.9)/24*6.2832,x=a.x+Math.cos(an)*R,y=a.y+Math.sin(an)*R,i=Math.floor(x/EX_G),j=Math.floor(y/EX_G);
+    if(i<0||j<0||i>=w||j>=h||g[j*w+i]||!landFast(x,y))continue;cand.push([x,y,R])}
+  cand.sort((p,q)=>p[2]-q[2]);
+  for(const [x,y] of cand.slice(0,12)){const back=[a.x+(x-a.x)*.6,a.y+(y-a.y)*.6];if(order(a,x,y)||order(a,back[0],back[1])){a.exT=Math.floor(S.day);return true}}
+  a.exAuto=false;if(side===ME())log(`${a.name} ne trouve plus de chemin vers l'inconnu : ils attendent vos ordres.`);return false}
+// ---- voile sur l'inconnu (carte de la puissance de l'écran) ----
+function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if(CO_VEIL&&CO_VEIL.side===me&&CO_VEIL.src===CO_EX[me])return CO_VEIL.c;
+  const w=exW(),h=exH(),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data;
+  for(let k=0;k<w*h;k++){if(g[k])continue;const o=k*4,i=k%w,j=(k/w)|0,n=hash(i*3+1,j*5+2);D[o]=30+n*10;D[o+1]=26+n*8;D[o+2]=21+n*6;D[o+3]=222+n*22}
+  x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
+function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(c,0,0,c.width*EX_G,c.height*EX_G);
+  // découvertes nommées : sur la carte de qui les a vues
+  if(s>.08&&s<6){const me=ME(),g=exGet(me),[x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h);exDCI();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.font='italic 600 12px Georgia, serif';
+    for(const d of CO_DECOUV){if(d.c==null||!g[d.c]||d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;const X=view.ox+d.x*s,Y=view.oy+d.y*s;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,30,40,.6)';ctx.strokeText(d[1],X,Y);ctx.fillStyle='rgba(220,236,246,.95)';ctx.fillText(d[1],X,Y)}}
+  ctx.restore()}
+{const _dd=drawDynamic;drawDynamic=function(w,h,s,z,inV){const r=_dd.apply(this,arguments);try{exDraw(w,h,s)}catch(e){console.error('[EXPLORATION]',e)}return r}}

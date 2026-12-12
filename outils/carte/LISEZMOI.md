@@ -28,6 +28,7 @@ Depuis la racine du dépôt :
     python3 outils/carte/telecharger.py
     python3 outils/carte/fabriquer.py -j 4
     python3 outils/carte/verifier.py
+    python3 outils/carte/alleger.py      (copies WebP légères chargées par le jeu)
 
 `telecharger.py` saute les fichiers déjà présents et continue si une source échoue, puis dit
 lesquelles manquent. On peut le relancer autant de fois qu'il faut, ou ne prendre que

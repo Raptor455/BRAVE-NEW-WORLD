@@ -1,0 +1,38 @@
+/* ================= NATIONS AMÉRINDIENNES : RÉPUTATION COMMUNE ET DÉSIRS ================= */
+/* Les nations se parlent : un traité rompu avec l'une fâche toutes les autres (S.ind.rep[puissance], 0-100, départ 50).
+   Pour le joueur, la réputation générale S.dv.rep (bloc 077) baisse déjà ; ici s'ajoute la défiance de chaque nation. */
+function indRepHit(p,k,why,from){if(!S||!S.ind)return;const I=S.ind;I.rep[p]=dvClamp((I.rep[p]==null?50:I.rep[p])-k*1.5,0,100);
+  for(const g of indList()){if(g===from)continue;const G=S.fac[g],v=Math.round(k*(dvP(g).a.includes(from)?1.5:dvP(g).r.includes(from)?.5:1));G[p]=(G[p]||0)-v;
+    if(p===ME()){G.why=G.why||{};G.why[why]=(G.why[why]||0)-v}}}
+function indRepGain(p,k){if(S&&S.ind)S.ind.rep[p]=dvClamp((S.ind.rep[p]==null?50:S.ind.rep[p])+k,0,100)}
+const indRep=p=>S&&S.ind&&S.ind.rep[p]!=null?S.ind.rep[p]:50;
+const indRepTxt=r=>r>=70?'parole respectée':r>=55?'on vous écoute':r>=45?'on attend de voir':r>=30?'on se méfie':r>=15?'langue fourchue':'parjure chez toutes les nations';
+{const _tb=trBreak;trBreak=function(T,why){const hit=T&&S.tr&&S.tr.includes(T)&&indIs(T.f);if(hit)T.rompu=1;const r=_tb.apply(this,arguments);
+  if(hit){indRepHit(ME(),6,`traité rompu avec ${dvLes(T.f)}`,T.f);indLog('rupture',T.f,null,ME(),`Les nations apprennent que ${indLe(ME())} a rompu sa parole envers ${dvLes(T.f)} (${why}) : toutes s'en méfient.`)}return r}}
+{const _td=trDenounce;trDenounce=function(id){const T=(S.tr||[]).find(x=>x.id===id);if(T)T.rompu=1;const r=_td.apply(this,arguments);
+  if(T&&indIs(T.f)){indRepHit(ME(),3,`traité dénoncé avec ${dvLes(T.f)}`,T.f);indLog('rupture',T.f,null,ME(),`${dvC(indLe(ME()))} dénonce son traité avec ${dvLes(T.f)}.`,false)}return r}}
+{const _db=dvBreak;dvBreak=function(p,why){const hit=p&&!p.st&&indIs(p.f);const r=_db.apply(this,arguments);if(hit)indRepHit(ME(),5,`parole trahie envers ${dvLes(p.f)}`,p.f);return r}}
+{const _te=trEnd;trEnd=function(T,why){const r=_te.apply(this,arguments);try{if(why==='terme'&&T&&indIs(T.f))indRepGain(ME(),3)}catch(e){}return r}}
+// déclarer la guerre à une nation sans motif : les autres s'en souviennent ; ses amis davantage
+{const _dw=declareWar;declareWar=function(side,f){const was=S&&S.fac&&S.fac[f]&&S.fac[f].st,cb=!!(S&&S.cb&&S.cb[f]>S.day);const r=_dw.apply(this,arguments);
+  try{if(S.ind&&indIs(f)&&was!=='guerre_'+side){if(!cb)indRepHit(side,3,`guerre portée chez ${dvLes(f)}`,f);indLog('guerre',f,null,side,`${dvC(dvLes(f))} et ${indLe(side)} sont en guerre.`,false);S.ind.wd=S.ind.wd||{};S.ind.wd[indKey(f,side)]=indJour()}}catch(e){console.error(e)}return r}}
+/* ---- les désirs propres aux nations : garder leurs terres, recevoir des cadeaux, obtenir des armes à feu ---- */
+{const _dw=dvWants;dvWants=function(f){const L=_dw.apply(this,arguments);if(!indIs(f))return L;const P=dvP(f),me=ME();
+  for(const w of P.w){const k=w[0];
+    if(k==='terres'){const pr=indPress(f,me),fr=indFront(f,me),ced=indCeded(f,me);
+      L.push(ced?{k,t:'Garder leurs terres',st:'part',v:-3,how:'Ils vous ont cédé des terres ; ils surveillent vos colons.'}:fr?{k,t:'Garder leurs terres',st:'ok',v:8,how:'Une ligne de frontière les rassure.'}
+        :pr?{k,t:'Garder leurs terres',st:'bad',v:-Math.min(18,4*pr),how:`${pr} établissement${pr>1?'s':''} de vos colons sur leurs terres. Une ligne de frontière ou une cession négociée apaiserait.`}
+        :{k,t:'Garder leurs terres',st:'open',v:0,how:'Vos colons ne les pressent pas encore.'})}
+    else if(k==='cadeaux'){const has=trHas(f,'cadeaux'),g=(S.fac[f].dvg||0);L.push({k,t:'Des cadeaux, selon l’usage',st:has?'ok':g>60?'part':'open',v:has?10:Math.min(6,g/20),how:has?'Vos cadeaux du printemps scellent l’alliance.':'Promettez des cadeaux chaque printemps dans un traité.'})}
+    else if(k==='mission'){const M=S.ind&&S.ind.mis[f];L.push({k,t:'Des robes noires chez eux',st:M&&M.p===me?'ok':M?'bad':'open',v:M&&M.p===me?6:M?-3:0,how:M&&M.p===me?'Votre mission est chez eux.':M?`Une ${indMisName(M.p)} ${indDe(M.p)} est déjà chez eux.`:'Une mission autorisée par traité les satisferait.'})}
+    else if(k==='armes'){const has=trHas(f,'commerce')||trHas(f,'monopole'),o=sidesList().find(p=>p!==me&&indPtrOf(f,p).some(t=>t.k==='commerce'));
+      L.push({k,t:'Des fusils et de la poudre',st:has?'ok':'open',v:has?8:o?-4:0,how:has?'Vos marchands leur vendent des armes.':o?`${dvC(indLe(o))} leur en vend déjà.`:'Un traité de commerce les leur ouvrirait.'})}}
+  return L}}
+// la disposition d'une nation : sa réputation commune et ses traités avec les autres puissances
+{const _dd=dvDisp;dvDisp=function(f){const D=_dd.apply(this,arguments);if(!indIs(f)||!S.ind)return D;const add=(t,v)=>{if(Math.abs(v)<.5)return;D.L.push([t,v]);D.v+=v};
+  add('Votre réputation auprès des nations',(indRep(ME())-50)*.25);
+  const al=S.ind.al[f];if(al&&al.p!==ME()&&atWar(ME(),al.p))add(`Alliés ${indDe(al.p)}, votre ennemi`,-15);
+  const o=[...new Set(indPtrOf(f).filter(t=>t.p!==ME()).map(t=>t.p))];if(o.length)add(`Liés par traité à ${o.map(sideName).join(', ')}`,-3*o.length);
+  for(const w of indWarsOf(f)){const e=w.a===f?w.b:w.a,E=S.fac[e];if(E&&dvOk(E.st))add(`Vous êtes l’ami ${dvDes(e)}, leurs ennemis`,-10);else if(E&&E.st==='guerre_'+ME())add(`Vous combattez ${dvLes(e)}, leurs ennemis`,8)}
+  return D}}
+/* ================= FIN NATIONS AMÉRINDIENNES : RÉPUTATION COMMUNE ET DÉSIRS ================= */
