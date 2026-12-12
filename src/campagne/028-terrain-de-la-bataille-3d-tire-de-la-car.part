@@ -79,7 +79,8 @@ function openHelp(){
   $('mClose').onclick=closeModal;
 }
 function openMenu(){
-  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button id="mAbout" type="button">À propos</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  $("mAbout").onclick=ouvrirDiagnostic;
   $('mNew').onclick=()=>{newGame();afterLoad();closeModal()};$('mClose').onclick=closeModal;
 }
 function openHelpIntro(){

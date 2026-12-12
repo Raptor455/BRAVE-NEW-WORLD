@@ -200,6 +200,13 @@ kbd{font-family:var(--ui);border:1px solid var(--line);border-radius:3px;padding
 @media (max-width:700px){.chgB-vs{grid-template-columns:1fr}.chgB-c.e{flex-direction:row;text-align:left}.chgB-x{text-align:center}.chgB-h{top:4vh}.chg-tt{top:5vh}}
 @media (max-height:640px){.chgB-d,.chgB-p .chg-fait{display:none}}
 #chgMenu button{background:linear-gradient(90deg,#132229ec,#102127a6);border:1px solid #e5c89555;border-left:3px solid #bda77b;padding:12px 18px}
+#bnwAbout{background:#102127;color:#eee1c8;border:1px solid #bd9964;padding:24px;width:min(440px,86vw);max-height:88vh;overflow:auto;box-shadow:0 20px 80px #0009}
+#bnwAbout::backdrop{background:#071014ba}
+#bnwAbout h2{font:26px Marcellus,Georgia,serif;color:#efd19b;margin:0}
+#bnwAbout .versions{white-space:pre-line;line-height:1.6;border-top:1px solid #bda77b66;padding-top:12px}
+#bnwAbout summary{cursor:pointer;color:#eacb95;margin:14px 0}
+#bnwAbout textarea{width:100%;background:#08161b;color:#eee1c8;user-select:text}
+#bnwAbout .row{justify-content:space-between;margin-top:18px}
 #chgMenu button small{color:#ded3bd}
 #chgMenu button.go{background:linear-gradient(90deg,#714324f7,#60341ade);border-color:#dcad6e}
 #chg .chg-ver{color:#efddbc}
@@ -2266,7 +2273,8 @@ function drawVillagesDyn(s,z,x0,y0,x1,y1){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';const boxes=[];
   for(const v of L){if(v.k==='bourg'?s<2.5:v.k==='village'?s<6:s<14)continue;const X=view.ox+v.x*s,Y=view.oy+v.y*s+(s>=5?(v.k==='bourg'?.6:.4)*s+10:9);
     const b=[X-40,Y-9,X+40,Y+3];if(boxes.some(o=>o[0]<b[2]&&b[0]<o[2]&&o[1]<b[3]&&b[1]<o[3]))continue;boxes.push(b);
-    const ru=vRuined(v);ctx.font=(v.k==='bourg'?'600 11px':'italic 10px')+' Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.6)';ctx.strokeText(v.n,X,Y);ctx.fillStyle=ru?'rgba(220,170,150,.95)':sel&&sel.v===v.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(v.n,X,Y)}
+    ctx.save();nordDroit(X,view.oy+v.y*s);
+    const ru=vRuined(v);ctx.font=(v.k==='bourg'?'600 11px':'italic 10px')+' Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.6)';ctx.strokeText(v.n,X,Y);ctx.fillStyle=ru?'rgba(220,170,150,.95)':sel&&sel.v===v.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(v.n,X,Y);ctx.restore()}
   if(sel&&sel.v!=null){const v=VIL[sel.v],X=view.ox+v.x*s,Y=view.oy+v.y*s;ctx.strokeStyle='rgba(255,233,168,.95)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X,Y,Math.max(9,(v.k==='bourg'?.6:.35)*s),0,7);ctx.stroke()}
   ctx.restore()}
 function pickVillage(mx,my){const s=view.s;if(s<1.2)return null;const [wx,wy]=toWorld(mx,my),r=Math.max(10/s,.5);let best=null,bd=1e9;
@@ -3972,6 +3980,13 @@ function drawStatic(w,h,T){
   ctx.imageSmoothingEnabled=true;
   {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);
     if(MONDE)ctx.drawImage(relief.c,0,0,MW,MH);
+    // Deux glacis côté mer, recouverts côté terre par le masque suivant.
+    if(MONDE&&s>.35){
+      ctx.save();ctx.lineJoin='round';
+      ctx.strokeStyle='rgba(63,153,154,.22)';ctx.lineWidth=Math.min(13,20*z);coast();
+      ctx.strokeStyle='rgba(145,207,190,.32)';ctx.lineWidth=Math.min(5,8*z);coast();
+      ctx.restore()
+    }
     ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();
     ctx.save();ctx.clip(landSmooth);ctx.drawImage(relief.land,0,0,MW,MH);ctx.restore();paintRelief(w,h)}
   // texture de détail, fixée au monde
@@ -4683,10 +4698,12 @@ function drawTowns(s,z,inV,lo){
   if(!lo)return;
   ctx.textAlign='center';ctx.textBaseline='top';
   for(const [n,fs,wt,off] of labels){
-    const size=fs*z,ty=n.y+(off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
+    // Garder le nom sous le symbole de ville et la garnison, même à mi-zoom.
+    const taille=MONDE?fs+2:fs;
+    const size=taille*z,ty=n.y+(MONDE?Math.max(off||0,(n.size>=2?16:11)*z):off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
     const tw=ctx.measureText(n.n).width,box=[n.x-tw/2,ty,n.x+tw/2,ty+size];
     if(boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))continue;boxes.push(box);
-    ctx.save();nordDroit(n.x,n.y,true);ctx.lineWidth=3*z;ctx.strokeStyle='rgba(245,236,214,.85)';ctx.strokeText(n.n,n.x,ty);ctx.fillStyle='#2b2115';ctx.fillText(n.n,n.x,ty);ctx.restore();
+    ctx.save();nordDroit(n.x,n.y,true);ctx.lineJoin='round';ctx.lineWidth=(MONDE?4:3)*z;ctx.strokeStyle='rgba(245,236,214,.92)';ctx.strokeText(n.n,n.x,ty);ctx.fillStyle='#2b2115';ctx.fillText(n.n,n.x,ty);ctx.restore();
   }
 }
 /* ---- armées sur la carte : colonnes de carrés d'unités ---- */
@@ -5025,7 +5042,8 @@ function openHelp(){
   $('mClose').onclick=closeModal;
 }
 function openMenu(){
-  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  modal(`<h2>Partie</h2><p>La campagne est sauvegardée automatiquement dans ce navigateur.</p><div class="row"><button id="mNew" class="warn" type="button">Nouvelle campagne</button><button id="mAbout" type="button">À propos</button><button class="go" id="mClose" type="button">Reprendre</button></div>`);
+  $("mAbout").onclick=ouvrirDiagnostic;
   $('mNew').onclick=()=>{newGame();afterLoad();closeModal()};$('mClose').onclick=closeModal;
 }
 function openHelpIntro(){
@@ -10997,22 +11015,26 @@ function perfReliefPx(P){
     if(MONDE&&hc>=0){
       const biome=mdT15(Math.floor(x/MD_R),Math.floor(y/MD_R))&31;
       const n=vnoise(.19*x+11,.19*y),grain=hash(Math.floor(x/pk),Math.floor(y/pk))-.5;
-      const proche=1-ss(.35,2.4,pk),vallon=1-ss(.05,.23,sl);
-      const couvert=biome===4&&x>7950?ss(.62,.77,vnoise(x*.03+7,y*.03)+.2*(n-.5)+grain*.08):
+      const proche=1-ss(.55,3.5,pk),vallon=1-ss(.05,.23,sl);
+      const couvert=biome===4&&x>7950?ss(.57,.76,vnoise(x*.03+7,y*.03)+.38*(n-.5)+grain*.14):
         (biome>0&&biome<=6||biome===14)?.8:0;
       const bois=couvert*(1-ss(1250,2150,hc));
       const mouche=(n-.5)*19+grain*(7+proche*13+bois*24);
       r+=(55-r)*bois*.79+mouche;gg+=(89-gg)*bois*.77+mouche;bb+=(65-bb)*bois*.72+mouche*.7;
       // Lanières de cultures suggérées dans les bassins européens, pas un cadastre.
       if(x>7950&&y<4700&&proche&&vallon&&(biome===4||biome===8||biome===12)){
-        const u=x+.38*y+.46*n,v=y-.38*x+.45*vnoise(y*.27,x*.23);
-        const sens=hash(Math.floor(u/4),Math.floor(v/4))>.5;
-        const a=(sens?u:v)*2.8,b=(sens?v:u)*.8,lot=hash(Math.floor(a),Math.floor(b));
-        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.34,.6,n);
-        const paille=lot>.6,haie=a%1<.075||b%1<.04;
-        r+=culture*((haie?61:paille?210:117)+lot*18-r)*.62;
-        gg+=culture*((haie?83:paille?167:136)+lot*15-gg)*.62;
-        bb+=culture*((haie?52:paille?89:71)+lot*12-bb)*.56;
+        // Groupes de champs pour les zooms intermédiaires, lanières de près.
+        // Mélange progressif de deux échelles fixes pour éviter une grille qui glisse.
+        const u=x+.38*y+.75*n,v=y-.38*x+.8*vnoise(y*.27,x*.23);
+        const sens=hash(Math.floor(u/9),Math.floor(v/9))>.5;
+        const a=sens?u:v,b=sens?v:u,fin=1-ss(.09,.55,pk);
+        const groupe=hash(Math.floor(a*.72),Math.floor(b*.28));
+        const lot=fin?hash(Math.floor(a*2.8),Math.floor(b*.8)):groupe;
+        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.18,.57,n);
+        const paille=groupe*.7+lot*.3,haie=fin&&((a*2.8)%1<.075||(b*.8)%1<.04)?fin:0;
+        r+=culture*(110+105*paille-55*haie-r)*.68;
+        gg+=culture*(128+53*paille-48*haie-gg)*.66;
+        bb+=culture*(66+34*paille-20*haie-bb)*.58;
       }
     }
     const t1=ss(500,1600,hc)*.35,t2=Math.max(ss(1700,2500,hc),ss(.55,1.1,sl)*ss(300,900,hc))*.75,nz=vnoise(x*1.3,y*1.3)*500-250,t3=ss(SNV-300,SNV+300,hc+nz*.6-sl*600)*.9;
@@ -15486,10 +15508,12 @@ function chgAccueil(){const R=chgE('chg');if(!R)return;CHG.mode='accueil';R.clas
   chgE('chgMenu').innerHTML=(canGo?`<button type="button" class="go" id="chgCont"><b>Continuer la campagne</b><small>${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</small></button>`:'')+
     `<button type="button" id="chgNew" class="${canGo?'':'go'}"><b>Nouvelle campagne</b><small>Choisir une puissance et la difficulté</small></button>`+
     ($('mpTag')?`<button type="button" id="chgMp"><b>Jouer à plusieurs</b><small>Héberger ou rejoindre des amis</small></button>`:'')+
-    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`;
+    `<button type="button" id="chgHelp"><b>Comment jouer</b><small>Commandes et règles</small></button>`+
+    `<button type="button" id="chgAbout"><b>À propos</b><small>Version et diagnostic</small></button>`;
   if(chgE('chgCont'))chgE('chgCont').onclick=()=>{chgFin();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
   chgE('chgNew').onclick=()=>{CHG.keep=false;_chgOpenStart()};
   if(chgE('chgMp'))chgE('chgMp').onclick=()=>{$('mpTag').click()};
+  chgE("chgAbout").onclick=ouvrirDiagnostic;
   chgE('chgHelp').onclick=()=>{CHG.keep=true;openHelp()}}
 function chgFin(){const R=chgE('chg');if(!R||CHG.mode==='fin')return;CHG.mode='fin';R.classList.add('part');clearInterval(CHG.fi);setTimeout(()=>R.remove(),900)}
 CHG.fi=chgE('chgFait')?chgFaits(chgE('chgFait')):0;
@@ -20144,6 +20168,50 @@ function atlAlertes(add){
     const b=communityBudget(site);
     if(b.shortage>0)add(1,'!',site.name+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>communityOpen(site))
   }
+}
+// Le navigateur ordinaire ne dépend ni du protocole Electron ni de GitHub.
+async function ouvrirDiagnostic(){
+  const d=document.createElement('dialog');
+  d.id='bnwAbout';
+  d.setAttribute('aria-labelledby','bnwTitre');
+  d.innerHTML=`<h2 id="bnwTitre">Brave New World</h2>
+    <p role="status">Lecture des versions…</p><div class="versions"></div>
+    <details><summary>Diagnostic technique</summary>
+    <textarea aria-label="Diagnostic à copier" readonly rows="8"></textarea></details>
+    <div class="row"><button type="button" disabled>Copier le diagnostic</button>
+    <button type="button" class="go" autofocus>Fermer</button></div>`;
+  const status=d.querySelector('p'),info=d.querySelector('.versions'),raw=d.querySelector('textarea');
+  const [copy,close]=d.querySelectorAll('button');
+  close.onclick=()=>d.close();
+  d.onclose=()=>d.remove();
+  d.onkeydown=e=>e.stopPropagation();
+  document.body.appendChild(d);
+  d.showModal();
+  let lines=[];
+  if(!window.BELLUM_APP){
+    status.textContent='Édition navigateur';
+    info.textContent='Le numéro de l’application Windows est disponible dans le jeu installé.';
+  }else try{
+    const r=await fetch('/__diagnostic',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const b=await r.json();
+    status.textContent=b.issues.length?b.issues.join(' · '):'Les trois pages correspondent au paquet.';
+    if(b.issues.length)status.style.color='#ffb28c';
+    info.textContent=['Lanceur   '+(b.launcher||'inconnu'),'Contenu   '+(b.version||'inconnu'),
+      'Révision   '+(b.revision?.slice(0,10)||'inconnue'),'Canal   '+(b.canal||'inconnu')].join('\n');
+    lines=['Révision complète '+(b.revision||'inconnue'),'SHA-256'];
+    for(const f of b.files)lines.push(f.name+' · '+(f.loaded?'dernière réponse servie':'fichier du paquet'),
+      'Attendu '+(f.expected||'inconnu'),'Lu '+(f.actual||'indisponible'));
+  }catch{
+    status.textContent='Diagnostic Windows indisponible';
+    info.textContent='Utilisez F10 pour vérifier les mises à jour.';
+  }
+  raw.value=['Brave New World',info.textContent,status.textContent,...lines].join('\n');
+  copy.disabled=false;
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(raw.value);copy.textContent='Diagnostic copié'}
+    catch{d.querySelector('details').open=true;raw.focus();raw.select();copy.textContent='Utilisez Ctrl + C'}
+  };
 }
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{

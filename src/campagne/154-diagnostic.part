@@ -1,0 +1,44 @@
+// Le navigateur ordinaire ne dépend ni du protocole Electron ni de GitHub.
+async function ouvrirDiagnostic(){
+  const d=document.createElement('dialog');
+  d.id='bnwAbout';
+  d.setAttribute('aria-labelledby','bnwTitre');
+  d.innerHTML=`<h2 id="bnwTitre">Brave New World</h2>
+    <p role="status">Lecture des versions…</p><div class="versions"></div>
+    <details><summary>Diagnostic technique</summary>
+    <textarea aria-label="Diagnostic à copier" readonly rows="8"></textarea></details>
+    <div class="row"><button type="button" disabled>Copier le diagnostic</button>
+    <button type="button" class="go" autofocus>Fermer</button></div>`;
+  const status=d.querySelector('p'),info=d.querySelector('.versions'),raw=d.querySelector('textarea');
+  const [copy,close]=d.querySelectorAll('button');
+  close.onclick=()=>d.close();
+  d.onclose=()=>d.remove();
+  d.onkeydown=e=>e.stopPropagation();
+  document.body.appendChild(d);
+  d.showModal();
+  let lines=[];
+  if(!window.BELLUM_APP){
+    status.textContent='Édition navigateur';
+    info.textContent='Le numéro de l’application Windows est disponible dans le jeu installé.';
+  }else try{
+    const r=await fetch('/__diagnostic',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const b=await r.json();
+    status.textContent=b.issues.length?b.issues.join(' · '):'Les trois pages correspondent au paquet.';
+    if(b.issues.length)status.style.color='#ffb28c';
+    info.textContent=['Lanceur   '+(b.launcher||'inconnu'),'Contenu   '+(b.version||'inconnu'),
+      'Révision   '+(b.revision?.slice(0,10)||'inconnue'),'Canal   '+(b.canal||'inconnu')].join('\n');
+    lines=['Révision complète '+(b.revision||'inconnue'),'SHA-256'];
+    for(const f of b.files)lines.push(f.name+' · '+(f.loaded?'dernière réponse servie':'fichier du paquet'),
+      'Attendu '+(f.expected||'inconnu'),'Lu '+(f.actual||'indisponible'));
+  }catch{
+    status.textContent='Diagnostic Windows indisponible';
+    info.textContent='Utilisez F10 pour vérifier les mises à jour.';
+  }
+  raw.value=['Brave New World',info.textContent,status.textContent,...lines].join('\n');
+  copy.disabled=false;
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(raw.value);copy.textContent='Diagnostic copié'}
+    catch{d.querySelector('details').open=true;raw.focus();raw.select();copy.textContent='Utilisez Ctrl + C'}
+  };
+}

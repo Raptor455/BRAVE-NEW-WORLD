@@ -31,22 +31,26 @@ function perfReliefPx(P){
     if(MONDE&&hc>=0){
       const biome=mdT15(Math.floor(x/MD_R),Math.floor(y/MD_R))&31;
       const n=vnoise(.19*x+11,.19*y),grain=hash(Math.floor(x/pk),Math.floor(y/pk))-.5;
-      const proche=1-ss(.35,2.4,pk),vallon=1-ss(.05,.23,sl);
-      const couvert=biome===4&&x>7950?ss(.62,.77,vnoise(x*.03+7,y*.03)+.2*(n-.5)+grain*.08):
+      const proche=1-ss(.55,3.5,pk),vallon=1-ss(.05,.23,sl);
+      const couvert=biome===4&&x>7950?ss(.57,.76,vnoise(x*.03+7,y*.03)+.38*(n-.5)+grain*.14):
         (biome>0&&biome<=6||biome===14)?.8:0;
       const bois=couvert*(1-ss(1250,2150,hc));
       const mouche=(n-.5)*19+grain*(7+proche*13+bois*24);
       r+=(55-r)*bois*.79+mouche;gg+=(89-gg)*bois*.77+mouche;bb+=(65-bb)*bois*.72+mouche*.7;
       // Lanières de cultures suggérées dans les bassins européens, pas un cadastre.
       if(x>7950&&y<4700&&proche&&vallon&&(biome===4||biome===8||biome===12)){
-        const u=x+.38*y+.46*n,v=y-.38*x+.45*vnoise(y*.27,x*.23);
-        const sens=hash(Math.floor(u/4),Math.floor(v/4))>.5;
-        const a=(sens?u:v)*2.8,b=(sens?v:u)*.8,lot=hash(Math.floor(a),Math.floor(b));
-        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.34,.6,n);
-        const paille=lot>.6,haie=a%1<.075||b%1<.04;
-        r+=culture*((haie?61:paille?210:117)+lot*18-r)*.62;
-        gg+=culture*((haie?83:paille?167:136)+lot*15-gg)*.62;
-        bb+=culture*((haie?52:paille?89:71)+lot*12-bb)*.56;
+        // Groupes de champs pour les zooms intermédiaires, lanières de près.
+        // Mélange progressif de deux échelles fixes pour éviter une grille qui glisse.
+        const u=x+.38*y+.75*n,v=y-.38*x+.8*vnoise(y*.27,x*.23);
+        const sens=hash(Math.floor(u/9),Math.floor(v/9))>.5;
+        const a=sens?u:v,b=sens?v:u,fin=1-ss(.09,.55,pk);
+        const groupe=hash(Math.floor(a*.72),Math.floor(b*.28));
+        const lot=fin?hash(Math.floor(a*2.8),Math.floor(b*.8)):groupe;
+        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.18,.57,n);
+        const paille=groupe*.7+lot*.3,haie=fin&&((a*2.8)%1<.075||(b*.8)%1<.04)?fin:0;
+        r+=culture*(110+105*paille-55*haie-r)*.68;
+        gg+=culture*(128+53*paille-48*haie-gg)*.66;
+        bb+=culture*(66+34*paille-20*haie-bb)*.58;
       }
     }
     const t1=ss(500,1600,hc)*.35,t2=Math.max(ss(1700,2500,hc),ss(.55,1.1,sl)*ss(300,900,hc))*.75,nz=vnoise(x*1.3,y*1.3)*500-250,t3=ss(SNV-300,SNV+300,hc+nz*.6-sl*600)*.9;

@@ -200,6 +200,13 @@ kbd{font-family:var(--ui);border:1px solid var(--line);border-radius:3px;padding
 @media (max-width:700px){.chgB-vs{grid-template-columns:1fr}.chgB-c.e{flex-direction:row;text-align:left}.chgB-x{text-align:center}.chgB-h{top:4vh}.chg-tt{top:5vh}}
 @media (max-height:640px){.chgB-d,.chgB-p .chg-fait{display:none}}
 #chgMenu button{background:linear-gradient(90deg,#132229ec,#102127a6);border:1px solid #e5c89555;border-left:3px solid #bda77b;padding:12px 18px}
+#bnwAbout{background:#102127;color:#eee1c8;border:1px solid #bd9964;padding:24px;width:min(440px,86vw);max-height:88vh;overflow:auto;box-shadow:0 20px 80px #0009}
+#bnwAbout::backdrop{background:#071014ba}
+#bnwAbout h2{font:26px Marcellus,Georgia,serif;color:#efd19b;margin:0}
+#bnwAbout .versions{white-space:pre-line;line-height:1.6;border-top:1px solid #bda77b66;padding-top:12px}
+#bnwAbout summary{cursor:pointer;color:#eacb95;margin:14px 0}
+#bnwAbout textarea{width:100%;background:#08161b;color:#eee1c8;user-select:text}
+#bnwAbout .row{justify-content:space-between;margin-top:18px}
 #chgMenu button small{color:#ded3bd}
 #chgMenu button.go{background:linear-gradient(90deg,#714324f7,#60341ade);border-color:#dcad6e}
 #chg .chg-ver{color:#efddbc}

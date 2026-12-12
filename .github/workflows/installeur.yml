@@ -66,6 +66,7 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: "1"
+          BNW_VERSION: ${{ steps.v.outputs.ver }}
         run: python installeur/preparer_jeu.py . installeur/vendor installeur/jeu
 
       - name: Fabriquer l'installeur

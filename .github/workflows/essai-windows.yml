@@ -1,0 +1,80 @@
+name: Essai Windows sans publication
+on:
+  pull_request:
+    paths: ['installeur/**', 'outils/controle/windows.js', '.github/workflows/essai-windows.yml']
+permissions:
+  contents: read
+jobs:
+  installation:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parcours: [propre, reprise]
+    env:
+      BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+      BNW_VERSION: '999.0.0'
+      BNW_CANAL: essai
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construire le candidat sur la machine jetable
+        shell: bash
+        run: |
+          set -euo pipefail
+          python outils/assembler.py --verifier
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          (
+            mkdir -p installeur/vendor && cd installeur/vendor
+            for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
+              f=$(npm pack -q "$p")
+              d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
+            done
+          )
+          python installeur/preparer_jeu.py . installeur/vendor installeur/jeu
+          cd installeur
+          npm ci --no-audit --no-fund
+          npm pkg set version="$BNW_VERSION"
+          npx electron-builder --win nsis --x64 --publish never
+      - name: Installer et vérifier la cible du raccourci
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Install-Game($file) {
+            $proc = Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "NSIS $($proc.ExitCode)" }
+          }
+          function Test-Game($mode) {
+            $link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Brave New World.lnk'
+            if (!(Test-Path -LiteralPath $link)) { throw 'Raccourci absent' }
+            $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+            $asar = Join-Path (Split-Path $exe) 'resources/app.asar'
+            $hash = (Get-FileHash -LiteralPath $asar).Hash
+            if ($mode -in 'ancien','coupure','retour') {
+              $expected = '4b784523ecff7c8f276b953d57b9fc2919677c8857ca4cfd989ba52b0f876faf'
+            } else {
+              $expected = (Get-FileHash 'installeur/sortie/win-unpacked/resources/app.asar').Hash
+            }
+            if ($hash -ne $expected) { throw 'ASAR inattendu' }
+            node outils/controle/windows.js "$exe" $mode
+            if ($LASTEXITCODE -ne 0) { throw "Essai $mode en échec" }
+          }
+          if ('${{ matrix.parcours }}' -eq 'reprise') {
+            $old = Join-Path $env:RUNNER_TEMP 'ancien.exe'
+            Invoke-WebRequest 'https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/download/v233.0.5/Brave-New-World-installation-233.0.5.exe' -OutFile $old
+            if ((Get-FileHash $old).Hash -ne 'a4a86512574935f4d50aeb3b5f0c2e66e8ffba0404633d4096ae4dbf7b22ff8f') { throw 'Installateur inattendu' }
+            Install-Game $old
+            Test-Game ancien
+            Test-Game coupure
+            Test-Game retour
+          }
+          Install-Game (Resolve-Path "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe").Path
+          Test-Game ${{ matrix.parcours }}
+          Test-Game reprise
