@@ -34,7 +34,7 @@ const TR_C={
   ville:{s:'o',n:'Céder une ville',d:p=>`${N[NI[p]]?N[NI[p]].n:'La ville'} passe sous leur autorité.`,par:f=>dvTownsFor(f).map(x=>x.n.id),parT:(f,p)=>N[NI[p]].n+(dvTownsFor(f).some(x=>x.n.id===p&&x.want)?' ★':''),ok:f=>dvTownsFor(f).length>0,aff:[-.6,-.2,.2],rat:()=>true,
     v:(f,F,p)=>{const n=N[NI[p]],w=dvTownsFor(f).find(x=>x.n.id===p);return n?(10+n.size*8)*(w&&w.want?2:1)*dvTr(f).town:0},now:(f,F,p)=>dvGiveTown(p,f)?N[NI[p]].n:''},
   otages:{s:'o',n:'Livrer des otages',d:()=>'Des fils de grande famille partent chez eux, gage de votre parole.',ok:(f,F)=>!F.ot,v:()=>12,now:(f,F)=>{F.ot=1;return 'des otages'}},
-  mariage:{s:'o',n:'Un mariage royal',d:()=>'Une fille de grande famille épouse leur roi.',ok:f=>['num','mae'].includes(f)&&!S.mar,v:f=>trWants(f,'mariage')?28:18,now:(f,F)=>{S.mar=f;F[DVE()]-=10;return 'un mariage royal'}},
+  mariage:{s:'o',n:'Un mariage royal',d:()=>'Une fille de grande famille épouse leur roi.',ok:f=>['num','mae'].includes(f)&&!S.mar,v:f=>trWants(f,'mariage')?28:18,now:(f,F)=>{S.mar=f;if(DVE())F[DVE()]=dvOpposition(F)-10;return 'un mariage royal'}},
   garantie:{s:'o',dur:1,n:'Garantie de défense',d:()=>'S’ils sont attaqués, une de vos armées doit venir dans les 45 jours.',ok:f=>!dvActive(f).some(p=>p.k==='def'),
     v:(f,F,p,o)=>(trThreat(f)?18:8)*(trWants(f,'protect')?1.3:1)*S.dv.rep/60*dvTr(f).prom,now:(f,F,p,T,o)=>{dvPromise({f,k:'def',until:Math.floor(S.day)+o.dur});return 'votre garantie'}},
   frapper:{s:'o',n:'Frapper leurs rivaux',d:p=>`Vous promettez de prendre une ville ${FAC[p]?dvDes(p):''} d'ici un an.`,par:f=>dvRivalsFor(f),parT:(f,p)=>dvC(dvLes(p)),ok:f=>dvRivalsFor(f).length>0&&!dvActive(f).some(p=>p.k==='riv'),
@@ -46,7 +46,7 @@ const TR_C={
   butin:{s:'o',dur:1,n:'Une part du butin',d:()=>'À chaque ville que vous prenez, 30 or leur reviennent.',ok:()=>true,v:(f,F,p,o)=>(trWants(f,'butin')?12:6)*dvTr(f).vic*S.dv.rep/60},
 
   nonag:{s:'m',dur:1,n:'Pacte de non-agression',d:()=>`Ni vous ni eux ne prenez les armes l'un contre l'autre ; ils ne s'allient pas à ${dvEnemy()}.`,ok:(f,F)=>F.st==='neutre'&&!trHas(f,'nonag'),
-    v:(f,F)=>{const K=dvFear(f).v,t=dvP(f).t;return (K>10||t==='prudent'?6:2)-(t==='belliqueux'&&F[ME()]<0?5:0)-Math.max(0,F[DVE()])*.12},now:(f,F,p,T,o)=>{F.neu=Math.max(F.neu||0,Math.floor(S.day)+o.dur);return 'un pacte de non-agression'},
+    v:(f,F)=>{const K=dvFear(f).v,t=dvP(f).t;return (K>10||t==='prudent'?6:2)-(t==='belliqueux'&&F[ME()]<0?5:0)-Math.max(0,dvOpposition(F))*.12},now:(f,F,p,T,o)=>{F.neu=Math.max(F.neu||0,Math.floor(S.day)+o.dur);return 'un pacte de non-agression'},
     mon:(f,F)=>{F[ME()]=Math.min(100,F[ME()]+.5)}},
   commerce:{s:'m',dur:1,n:'Traité de commerce',d:f=>`Vos marchands et les leurs circulent librement : environ ${trComm(f)} or par mois pour vous.`,ok:(f,F)=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&!trHas(f,'commerce'),aff:[0,.6,.1],
     v:f=>(trWants(f,'commerce')?14:6)*dvTr(f).gold,now:()=>'un traité de commerce',mon:(f,F)=>{S.gold[ME()]+=trComm(f);F[ME()]=Math.min(100,F[ME()]+.5)}},
@@ -54,7 +54,7 @@ const TR_C={
     v:(f,F)=>(trThreat(f)?15:-8)+(F[ME()]<20?-15:0)+(trWants(f,'protect')?6:0),now:(f,F,p,T,o)=>{const u=Math.floor(S.day)+o.dur;if(!dvActive(f).some(x=>x.k==='def'))dvPromise({f,k:'def',until:u});F.neu=Math.max(F.neu||0,u);return 'une alliance défensive'}},
 
   pass:{s:'d',dur:1,n:'Droit de passage',d:()=>'Vos armées et vos convois traversent leurs terres.',ok:(f,F)=>F.st==='neutre'&&!F.pass,v:f=>-(8+(trThreat(f)?10:0)),now:(f,F)=>{F.pass=1;return 'le droit de passage'},end:(f,F)=>{if(F.st==='neutre')F.pass=0}},
-  portes:{s:'d',dur:1,n:`Fermer leurs portes à l'ennemi`,d:()=>`Ils renvoient les émissaires de ${dvEnemy()} sans les entendre.`,ok:(f,F)=>F.st==='neutre'&&!(F.noR>S.day),v:(f,F)=>-(10+Math.max(0,F[DVE()])*.3),now:(f,F,p,T,o)=>{F.noR=Math.floor(S.day)+o.dur;return 'leurs portes fermées à l’ennemi'}},
+  portes:{s:'d',dur:1,n:`Fermer leurs portes à l'ennemi`,d:()=>`Ils renvoient les émissaires de ${dvEnemy()} sans les entendre.`,ok:(f,F)=>!!DVE()&&F.st==='neutre'&&!(F.noR>S.day),v:(f,F)=>-(10+Math.max(0,dvOpposition(F))*.3),now:(f,F,p,T,o)=>{F.noR=Math.floor(S.day)+o.dur;return 'leurs portes fermées à l’ennemi'}},
   vivres:{s:'d',dur:1,n:'Fournitures de vivres',d:()=>'Chaque mois, vos armées à moins de 300 km de leurs villes reçoivent dix jours de vivres.',ok:(f,F)=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&!trHas(f,'vivres'),v:()=>-8,now:()=>'des vivres',
     mon:f=>{const T=dvTowns(f);for(const a of S.armies)if(a.side===ME()&&!a.dead&&!a.g&&!a.ship&&T.some(n=>Math.hypot(a.x-n.x,a.y-n.y)<300))a.food=(a.food||0)+10}},
   mercs:{s:'d',dur:1,n:'Droit de lever des mercenaires',d:()=>'Tous les trois mois, vous pouvez enrôler chez eux deux régiments pour 90 or (depuis leur fiche).',ok:(f,F)=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&!trHas(f,'mercs'),v:f=>dvP(f).t==='cupide'?3:-6,now:()=>'le droit de lever des mercenaires'},
@@ -63,12 +63,12 @@ const TR_C={
   annuel:{s:'d',dur:1,n:'Un contingent chaque printemps',d:()=>'Deux régiments de leur peuple vous rejoignent à chaque printemps du traité.',ok:(f,F)=>(F.st==='pacte_'+ME()||F.st==='tribut_'+ME())&&!trHas(f,'annuel'),v:(f,F,p,o)=>-10*trYears(o)/trDurK(o),now:()=>'un contingent annuel'},
   otagesD:{s:'d',n:'Des otages',d:()=>`Leurs fils de chefs chez vous : ils ne pourront plus s'allier à ${dvEnemy()}.`,ok:(f,F)=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&!F.otD,v:()=>-18,now:(f,F)=>{F.otD=1;return 'des otages'}},
   orD:{s:'d',n:'Un versement d’or',d:p=>`Ils vous versent ${p} or à la signature.`,par:()=>[50,100,200],ok:(f,F)=>F.st!=='guerre_'+ME(),v:(f,F,p)=>-p/6*dvTr(f).gold,now:(f,F,p)=>{S.gold[ME()]+=p;return p+' or'}},
-  amitie:{s:'d',n:'Traité d’amitié',d:()=>'Ils gardent leurs villes, ouvrent leurs routes et peuvent vous prêter des troupes. Sans limite de durée.',ok:(f,F)=>F.st==='neutre',v:(f,F)=>-(25+Math.max(0,F[DVE()])*.15),now:(f,F)=>{F.st='pacte_'+ME();F.pass=1;territoryDirty=true;return 'un traité d’amitié'}},
+  amitie:{s:'d',n:'Traité d’amitié',d:()=>'Ils gardent leurs villes, ouvrent leurs routes et peuvent vous prêter des troupes. Sans limite de durée.',ok:(f,F)=>F.st==='neutre',v:(f,F)=>-(25+Math.max(0,dvOpposition(F))*.15),now:(f,F)=>{F.st='pacte_'+ME();F.pass=1;territoryDirty=true;return 'un traité d’amitié'}},
   tribut:{s:'d',n:'Tribut',d:()=>'Ils deviennent vos tributaires et paient la moitié du revenu de leurs villes. Seule la crainte les y décide.',ok:(f,F)=>F.st==='neutre',v:f=>-45-(dvFear(f).v<15?25:0),now:(f,F)=>{F.st='tribut_'+ME();F.fid=55;F.pass=1;territoryDirty=true;return 'un tribut'}},
   ville_d:{s:'d',n:'Qu’ils vous cèdent une ville',d:p=>`${N[NI[p]]?N[NI[p]].n:'La ville'} passe sous votre autorité.`,par:f=>{const c=trCapN(f);return dvTowns(f).filter(n=>n!==c).map(n=>n.id)},parT:(f,p)=>N[NI[p]].n,ok:f=>dvTowns(f).length>1,
     v:(f,F,p)=>{const n=N[NI[p]];return -((30+(n?n.size:1)*15)*dvTr(f).town+(dvFear(f).v<20?20:0))},now:(f,F,p)=>trTakeTown(p,f)?N[NI[p]].n:''},
   alliance:{s:'d',n:'Alliance de guerre',d:()=>'Ils rejoignent votre camp avec leurs villes et leurs troupes, jusqu’à la fin de la guerre.',ok:(f,F)=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st),aff:[.8,.3,-.6],rat:()=>true,
-    v:(f,F)=>-(F.st==='tribut_'+ME()?35:55+Math.max(0,F[DVE()])*.3),now:f=>{joinAlliance(f,ME());return 'leur alliance'}},
+    v:(f,F)=>-(F.st==='tribut_'+ME()?35:55+Math.max(0,dvOpposition(F))*.3),now:f=>{joinAlliance(f,ME());return 'leur alliance'}},
   paix:{s:'d',n:'La paix',d:()=>'Fin de la guerre : ils redeviennent neutres.',ok:(f,F)=>F.st==='guerre_'+ME(),aff:[-.5,.4,.8],rat:()=>true,v:()=>-20,now:(f,F)=>{F.st='neutre';F[ME()]=Math.max(F[ME()],-20);territoryDirty=true;return 'la paix'}},
   indemn:{s:'d',n:'Une indemnité de guerre',d:p=>`Ils paient ${p} or pour prix de la paix.`,par:()=>[100,200,300],ok:(f,F)=>F.st==='guerre_'+ME(),v:(f,F,p)=>-p/5*dvTr(f).gold-(dvFear(f).v<15?15:0),now:(f,F,p)=>{S.gold[ME()]+=p;return p+' or d’indemnité'}}
 };
@@ -78,6 +78,12 @@ function trAvail(f,s){trInit();const F=S.fac[f];return Object.keys(TR_C).filter(
 function trVal(f,k,p,o){const C=TR_C[k],F=S.fac[f];let v=C.v(f,F,p,o);if(C.dur&&k!=='sub'&&k!=='annuel')v*=trDurK(o);return v}
 function trEval(f,o){trInit();const D=dvDisp(f),G=[],M=[],F=S.fac[f];
   for(const k in o.cl){const C=TR_C[k];if(!C||!C.ok(f,F))continue;const v=trVal(f,k,o.cl[k],o),lab=C.n+(C.par?' · '+(C.lab?C.lab(o.cl[k]):C.parT?C.parT(f,o.cl[k]):o.cl[k]+' or'):'');(v>=0?G:M).push([lab,v,k])}
+  if(S.bnw&&S.ind&&indIs(f)){
+    const press=indPress(f,ME());
+    if(press&&o.cl.terres)M.push(['Pression des nouvelles implantations',-Math.min(15,press*3)]);
+    if(o.cl.commerce&&o.cl.frontiere)G.push(['Échanges assortis de garanties territoriales',4]);
+    if(o.cl.monopole&&indPress(f,ME()))M.push(['Exclusivité sur des terres contestées',-6]);
+  }
   if(o.cl.alliance&&o.cl.amitie)M.push(['Demander à la fois amitié et alliance n’a pas de sens',-5]);
   if(o.ult){const K=dvFear(f).v,T=dvTr(f);G.push(['Ultimatum : la peur parle',Math.max(0,K)*T.fear*1.2-(T.ins?10:0)-4])}
   const gv=G.reduce((s,x)=>s+x[1],0),mv=M.reduce((s,x)=>s+x[1],0),pure=!Object.keys(o.cl).some(k=>TR_C[k]&&TR_C[k].s!=='o');
@@ -112,13 +118,16 @@ function trSend(f){trInit();const F=S.fac[f],o=DVS.offer;if(!o||!o.tr||F.cd>0)re
   S.env.push({kind:'n',key:'neg',f,x:og[0],y:og[1],tx:t.x,ty:t.y,tn:t.n,cost,o:JSON.parse(JSON.stringify(o)),dm:dvDm()});
   log(`Ambassade partie vers ${t.n} (${FAC[f].n}) avec votre projet de traité${o.ult?' — un ultimatum':''} : ≈ ${days} jour${days>1?'s':''}.`);
   DVS.view='fiche';DVS.offer=null;renderAll();openDip(f)}
-function trClean(f,o){const F=S.fac[f];for(const k in o.cl){const C=TR_C[k];if(!C||!C.ok(f,F)){delete o.cl[k];continue}if(C.par&&!C.par(f).includes(o.cl[k])&&k!=='or')delete o.cl[k]}return o}
+function trClean(f,o){
+  // Les deux clauses de 1607 portent sur les mêmes terres, sans découpage parcellaire.
+  if(o.cl.frontiere&&o.cl.terres)delete o.cl.terres;
+  const F=S.fac[f];for(const k in o.cl){const C=TR_C[k];if(!C||!C.ok(f,F)){delete o.cl[k];continue}if(C.par&&!C.par(f).includes(o.cl[k])&&k!=='or')delete o.cl[k]}return o}
 let trArrive=function(e){trInit();const f=e.f,F=S.fac[f];if(!F)return;F.cd=1;const o=trClean(f,e.o);
   const refund=()=>{if(e.cost)dvWith(e.dm,()=>{S.gold[ME()]+=e.cost})};
   if(!Object.keys(o.cl).length){refund();log(`Votre projet de traité avec ${dvLes(f)} n'a plus d'objet.`);return}
   const ev=trEval(f,o),T=dvTr(f),jit=o.ult?0:(Math.random()-.5)*8,ok=ev.pure?ev.gv>0:ev.score+jit>=0;
   if(ok){if(o.ult){F[ME()]-=8;F.why=F.why||{};F.why['votre ultimatum']=(F.why['votre ultimatum']||0)-8}return trSign(f,o,e.cost,e.dm)}
-  if(o.ult){refund();F[ME()]-=20;F[DVE()]=Math.min(100,F[DVE()]+12);F.why=F.why||{};F.why['votre ultimatum']=(F.why['votre ultimatum']||0)-20;
+  if(o.ult){refund();F[ME()]-=20;if(DVE())F[DVE()]=Math.min(100,dvOpposition(F)+12);F.why=F.why||{};F.why['votre ultimatum']=(F.why['votre ultimatum']||0)-20;
     const t=`${dvC(dvLes(f))} rejettent votre ultimatum (confiance −20) et se tournent vers ${dvEnemy()}.`;log(t);dvCard(`Réponse ${dvDes(f)}`,t,true);return}
   const c=trCounter(f,o,ev);
   if(c){S.trc={f,o:c.o,cost:e.cost,dm:e.dm,until:Math.floor(S.day)+20,ch:c.ch};const t=`${dvC(dvLes(f))} ne signent pas tel quel, mais font une contre-proposition : ${c.ch.join(', ')}.`;log(t+' (20 jours pour répondre)');
@@ -292,10 +301,10 @@ function trTable(f){trInit();const F=S.fac[f],o=DVS.offer&&DVS.offer.tr?DVS.offe
      ${col('d','Vous demandez','Ajouter une demande')}</div>`);
   const M=$('mcard');M.classList.remove('dv-win');M.classList.add('wide','tr-win');
   const re=()=>{if(o.from){delete o.from}dvRender()};
-  M.querySelectorAll('[data-tra]').forEach(s=>s.onchange=()=>{const k=s.value;if(!k)return;const C=TR_C[k];o.cl[k]=C.par?C.par(f)[0]:1;if(o.ctr)return dvRender();re()});
+  M.querySelectorAll('[data-tra]').forEach(s=>s.onchange=()=>{const k=s.value;if(!k)return;const C=TR_C[k];if(k==='terres')delete o.cl.frontiere;o.cl[k]=C.par?C.par(f)[0]:1;if(o.ctr)return dvRender();re()});
   M.querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{delete o.cl[b.dataset.trx];if(o.ctr){delete o.ctr}re()});
   M.querySelectorAll('[data-trp]').forEach(s=>s.onchange=()=>{const k=s.dataset.trp,v=s.value;o.cl[k]=isNaN(+v)||v===''?v:+v;if(o.ctr){delete o.ctr}re()});
-  M.querySelectorAll('[data-trm]').forEach(i=>i.onchange=()=>{if(i.checked)o.cl[i.dataset.trm]=1;else delete o.cl[i.dataset.trm];if(o.ctr){delete o.ctr}re()});
+  M.querySelectorAll('[data-trm]').forEach(i=>i.onchange=()=>{if(i.checked){if(i.dataset.trm==='frontiere')delete o.cl.terres;o.cl[i.dataset.trm]=1;}else delete o.cl[i.dataset.trm];if(o.ctr){delete o.ctr}re()});
   if($('trDur'))$('trDur').onchange=()=>{o.dur=+$('trDur').value;if(o.ctr){delete o.ctr}re()};
   const back=()=>{M.classList.remove('tr-win');DVS.view='fiche';DVS.offer=null;dvRender()};
   $('trFiche').onclick=back;$('mClose').onclick=()=>{M.classList.remove('tr-win');DVS.view='fiche';DVS.offer=null;closeModal()};

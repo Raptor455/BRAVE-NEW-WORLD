@@ -1319,7 +1319,7 @@ function dipOpenFac(f,g){closeModal();openDip();
     const tr=[...C.querySelectorAll('tr')].find(t=>{const b=t.querySelector('td b');return b&&b.textContent===name});if(!tr)return;
     const pane=tr.closest('.ui-pane');if(pane&&pane.hidden){const panes=[...C.querySelectorAll('.ui-pane')],k=panes.indexOf(pane),bar=C.querySelector('.ui-tabs');if(bar&&bar.children[k])bar.children[k].click()}
     tr.style.outline='2px solid var(--bzL,#d2ae6c)';tr.style.background='rgba(210,174,108,.12)';tr.scrollIntoView({block:'center'})}catch(e){console.error(e)}},60)}
-function rgcShow(mx,my){if(!S)return;const wx=(mx-view.ox)/view.s,wy=(my-view.oy)/view.s;
+function rgcShow(mx,my){if(!S)return;const [wx,wy]=toWorld(mx,my);
   if(!isLand(wx,wy)){rgcClose();return}const t=townAt(wx,wy);if(!t){rgcClose();return}const r=regOf(t)||'';
   // le territoire de la ville la plus proche (sa cellule), la région en sous-titre
   RGC={i:t.i,r,wx,wy};const o=ownerN(t.i)||'?',me=ME();

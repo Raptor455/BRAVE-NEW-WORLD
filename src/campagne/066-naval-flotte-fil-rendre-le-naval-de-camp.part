@@ -174,7 +174,7 @@ openTrade=function(){const r=_openTradeF.apply(this,arguments);try{goodsFix();co
 const _fleetPanelF=fleetPanel;
 fleetPanel=function(f){let h=_fleetPanelF.apply(this,arguments);if(f.side!==ME()||!S.nav)return h;admOf(f);if(f.food==null)f.food=FL.food;
   const T=NTRAITS[f.adm.tr],sup=supplyOf(f),conv=!warN(f)&&cargoN(f)>0&&!f.cargo.length,ft=fireTarget(f),led=conv&&f.follow!=null?S.fleets.find(g=>g.id===f.follow):null;
-  let x=`<h3>Commandement</h3><p>${f.vig?'Triérarque':'Amiral'} : <b>${esc(f.adm.n)}</b>${f.vig?'':`, ${T.n}`} <span class="sub">(${f.vig?'vigie : voit à '+FL.vigR+' km, se dérobe facilement':T.d})</span><br>
+  let x=`<h3>Commandement</h3><p>${f.vig?(MONDE?'Capitaine':'Triérarque'):'Amiral'} : <b>${esc(f.adm.n)}</b>${f.vig?'':`, ${T.n}`} <span class="sub">(${f.vig?'vigie : voit à '+FL.vigR+' km, se dérobe facilement':T.d})</span><br>
     Équipages ${xpRank(f.xp)} <span class="sub">(${Math.round(f.xp)}/100, force ×${xpMul(f).toFixed(2)})</span></p>
     <p class="sub">${windTxt(f)} Vivres : <b>${Math.round(f.food)} j</b>${sup?` · ravitaillée par ${esc(sup.name)} (${Math.round(sup.stock)} rations)`:''}${conv?` · rations à bord : ${Math.round(f.stock||0)}${led?` pour ${esc(led.name)}`:' (faites suivre une flotte pour la ravitailler)'}`:''}</p>`;
   if(f.vig)x+=`<div class="row"><button id="flLine" type="button" class="${f._vlp||f.task&&f.task.k==='vline'?'on':''}" title="Puis clic droit sur la mer : la vigie fera la navette entre ici et ce point">${f.task&&f.task.k==='vline'?'Ligne de patrouille (en cours)':f._vlp?'Clic droit : l\'autre bout de la ligne':'Ligne de patrouille'}</button></div>`;

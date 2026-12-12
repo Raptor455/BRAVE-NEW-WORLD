@@ -7,7 +7,7 @@
     const t=String(txt||'').trim().slice(0,60);if(t)m.txt=t;const by=myNick();if(by)m.by=by;L.push(m);seenMk.add(mkKey(m));pingT.set(m.id,performance.now());
     try{const W=window.__son;if(W&&W.ok())W.bell(W.now()+.02,880,.1)}catch(e){}save();renderAll()}
   function delMark(id){S.marks=marks().filter(m=>m.id!==id);save();renderAll()}
-  const hitMark=(sx,sy)=>{const s=view.s;for(const m of marks().slice().reverse()){if(m.side!==ME())continue;const X=m.x*s+view.ox,Y=m.y*s+view.oy;if(Math.hypot(sx-X,sy-(Y-16))<14)return m}return null};
+  const hitMark=(sx,sy)=>{const s=view.s;for(const m of marks().slice().reverse()){if(m.side!==ME())continue;const [X,Y]=toScreen(m.x,m.y);if(Math.hypot(sx-X,sy-(Y-16))<14)return m}return null};
   // fenêtre pour poser un repère
   function askMark(sx,sy){const [x,y]=toWorld(sx,sy);const old=document.getElementById('mkPop');if(old)old.remove();
     const pop=document.createElement('div');pop.id='mkPop';const r=cv.getBoundingClientRect();

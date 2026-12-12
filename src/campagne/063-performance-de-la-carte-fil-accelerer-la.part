@@ -19,13 +19,36 @@ function perfReliefPx(P){
   const G=new Float32Array((W+2)*(H+2));
   for(let j=0;j<H+2;j++){const y=wy0+(j-.5)*pk;for(let i=0;i<W+2;i++)G[j*(W+2)+i]=relH(wx0+(i-.5)*pk,y,minL,lvl)}
   const D=new Uint8ClampedArray(W*H*4),LD=LANDD;
-  const ve=Math.max(1.8,Math.min(10,3.2*Math.pow(pk,.36))),inv=1/(2*pk*1000),lx=-.6,ly=-.6,lz=.53,flat=lz;
+  const ve=Math.max(1.8,Math.min(10,(MONDE?4.6:3.2)*Math.pow(pk,.36))),inv=1/(2*pk*1000),lx=-.6,ly=-.6,lz=.53,flat=lz;
   for(let j=0;j<H;j++){const y=wy0+(j+.5)*pk;for(let i=0;i<W;i++){const x=wx0+(i+.5)*pk,o=(j+1)*(W+2)+i+1,hc=G[o];
     const dx=(G[o+1]-G[o-1])*inv,dy=(G[o+W+2]-G[o-W-2])*inv,sl=Math.hypot(dx,dy);
     const nx=-dx*ve,ny=-dy*ve,nl=1/Math.hypot(nx,ny,1),sh=(nx*lx+ny*ly+lz)*nl/flat;
     let u=Math.max(0,Math.min(LD.w-1.001,x*LD.R-.5)),v=Math.max(0,Math.min(LD.h-1.001,y*LD.R-.5)),ii=u|0,jj=v|0,fx=u-ii,fy=v-jj,b=(jj*LD.w+ii)*4,b2=b+LD.w*4;
     const L=c=>(LD.d[b+c]*(1-fx)+LD.d[b+4+c]*fx)*(1-fy)+(LD.d[b2+c]*(1-fx)+LD.d[b2+4+c]*fx)*fy;
     let r=L(0),gg=L(1),bb=L(2);
+    // Couverture végétale et parcellaire, en coordonnées du monde. Le worker et le
+    // rendu de secours utilisent les mêmes fonctions pures, sans état de campagne.
+    if(MONDE&&hc>=0){
+      const biome=mdT15(Math.floor(x/MD_R),Math.floor(y/MD_R))&31;
+      const n=vnoise(.19*x+11,.19*y),grain=hash(Math.floor(x/pk),Math.floor(y/pk))-.5;
+      const proche=1-ss(.35,2.4,pk),vallon=1-ss(.05,.23,sl);
+      const couvert=biome===4&&x>7950?ss(.62,.77,vnoise(x*.03+7,y*.03)+.2*(n-.5)+grain*.08):
+        (biome>0&&biome<=6||biome===14)?.8:0;
+      const bois=couvert*(1-ss(1250,2150,hc));
+      const mouche=(n-.5)*19+grain*(7+proche*13+bois*24);
+      r+=(55-r)*bois*.79+mouche;gg+=(89-gg)*bois*.77+mouche;bb+=(65-bb)*bois*.72+mouche*.7;
+      // Lanières de cultures suggérées dans les bassins européens, pas un cadastre.
+      if(x>7950&&y<4700&&proche&&vallon&&(biome===4||biome===8||biome===12)){
+        const u=x+.38*y+.46*n,v=y-.38*x+.45*vnoise(y*.27,x*.23);
+        const sens=hash(Math.floor(u/4),Math.floor(v/4))>.5;
+        const a=(sens?u:v)*2.8,b=(sens?v:u)*.8,lot=hash(Math.floor(a),Math.floor(b));
+        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.34,.6,n);
+        const paille=lot>.6,haie=a%1<.075||b%1<.04;
+        r+=culture*((haie?61:paille?210:117)+lot*18-r)*.62;
+        gg+=culture*((haie?83:paille?167:136)+lot*15-gg)*.62;
+        bb+=culture*((haie?52:paille?89:71)+lot*12-bb)*.56;
+      }
+    }
     const t1=ss(500,1600,hc)*.35,t2=Math.max(ss(1700,2500,hc),ss(.55,1.1,sl)*ss(300,900,hc))*.75,nz=vnoise(x*1.3,y*1.3)*500-250,t3=ss(SNV-300,SNV+300,hc+nz*.6-sl*600)*.9;
     if(t1){r+=(150-r)*t1;gg+=(140-gg)*t1;bb+=(98-bb)*t1}
     if(t2){r+=(150-r)*t2;gg+=(142-gg)*t2;bb+=(130-bb)*t2}
@@ -52,7 +75,7 @@ function perfStartWorkers(){
   if(MONDE){perfStartWorkersMonde();return} // carte du monde : les workers reçoivent la couche d'ensemble puis chaque tuile de détail chargée
   try{
     const fns=[hash,vnoise,demS,demC,relH,perfReliefPx].map(f=>f.toString()).join('\n');
-    const src=`'use strict';${fns}
+    const src=`'use strict';const MONDE=false;${fns}
 const ss=${ss.toString()};const demH=${demH.toString()};const demRug=${demRug.toString()};const ROT=${JSON.stringify(ROT)};
 let DEM=null,LANDD=null,MK=null;const landFast=(x,y)=>{const X=Math.round(x*MK.R),Y=Math.round(y*MK.R);return X>=0&&Y>=0&&X<MK.w&&Y<MK.h&&MK.m[Y*MK.w+X]===1};
 onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MK=d.MK;postMessage({ready:1});return}
@@ -82,7 +105,7 @@ function perfFrais(job){if(job.ep===PERF.ep)return true;const P=job.P,x0=P.wx0,y
   if(PERF.dr.length&&PERF.dr[0][0]>job.ep+1)return false;for(const [e,a,b,c,d] of PERF.dr)if(e>job.ep&&a<x1&&c>x0&&b<y1&&d>y0)return false;return true}
 function perfStartWorkersMonde(){
   try{
-    const fns=[hash,vnoise,demS,demC,relH,perfReliefPx,mdG,mdGC,mdGc,mdH15,mdRug15,mdH,mdRugAt,mdHC,mdLand].map(f=>f.toString()).join('\n');
+    const fns=[hash,vnoise,demS,demC,relH,perfReliefPx,mdT15,mdG,mdGC,mdGc,mdH15,mdRug15,mdH,mdRugAt,mdHC,mdLand].map(f=>f.toString()).join('\n');
     const src=`'use strict';const MONDE=true,MD_N=${MD_N},MD_M=${MD_M},MD_R=${MD_R};${fns}
 const ss=${ss.toString()};const ROT=${JSON.stringify(ROT)};
 const mdTile=(ti,tj)=>ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.T[tj*MD.tw+ti]:undefined;
@@ -96,7 +119,7 @@ onmessage=e=>{const d=e.data;if(d.init){DEM=d.DEM;LANDD=d.LANDD;MD=d.MD;MD.T=[];
     // deux workers au plus : chacun garde ~45 Mo de couche d'ensemble
     const n=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||4)-1)),LD=perfLandD(),g=DEM.lv[1];
     const init={init:1,DEM:{lv:[{a:null,w:DEM.lv[0].w,h:DEM.lv[0].h,r:DEM.lv[0].r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:g.a,w:g.w,h:g.h,r:g.r},{a:DEM.lv[3].a,w:DEM.lv[3].w,h:DEM.lv[3].h,r:DEM.lv[3].r}],w:DEM.w,h:DEM.h,r:DEM.r},
-      LANDD:{d:LD.d,w:LD.w,h:LD.h,R:LD.R},MD:{g:MD.g,ts:MD.ts,tw:MD.tw,th:MD.th,gw:MD.gw,gh:MD.gh,cls:MD.cls,H:MD.H,RUG:MD.RUG,LF:MD.LF,TB:MD.TB}};
+      LANDD:{d:LD.d,w:LD.w,h:LD.h,R:LD.R},MD:{g:MD.g,ts:MD.ts,tw:MD.tw,th:MD.th,gw:MD.gw,gh:MD.gh,cls:MD.cls,H:MD.H,RUG:MD.RUG,LF:MD.LF,TB:MD.TB,est:MD.est}};
     for(let k=0;k<n;k++){const wk=new Worker(url),W={wk,busy:null,ready:false};
       wk.onmessage=e=>{const d=e.data;if(d.ready){W.ready=true;PERF.ok=true;perfPump();return}
         const job=W.busy;W.busy=null;PERF.pend.delete(d.key);

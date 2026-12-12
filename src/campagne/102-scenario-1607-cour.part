@@ -35,25 +35,19 @@ if(MONDE&&typeof PEO_EMB_D!=='undefined')Object.assign(PEO_EMB_D,{
   sue:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#3c78be"/><rect x="36" y="22" width="11" height="56" style="fill:#f3d27a"/><rect x="18" y="44" width="64" height="11" style="fill:#f3d27a"/>`,
   // Danemark : Dannebrog
   dan:`<rect x="18" y="22" width="64" height="56" rx="3" style="fill:#c8102e"/><rect x="36" y="22" width="10" height="56" style="fill:#f6ecd0"/><rect x="18" y="45" width="64" height="10" style="fill:#f6ecd0"/>`});
-// écran de chargement : anecdotes et étapes de l'époque
+// Guide propre à la campagne atlantique. Conserver les événements et les identifiants de l’interface.
 if(MONDE){
-  CHG_FAITS.length=0;CHG_FAITS.push(
-    "Le 14 mai 1607, les cent quatre colons de la Compagnie de Virginie débarquent à Jamestown ; à l'hiver, il en reste trente-huit.",
-    "Le 25 avril 1607, Jacob van Heemskerck attaque la flotte espagnole dans la baie de Gibraltar et la détruit ; il y meurt d'un boulet.",
-    "Le 3 juillet 1608, Champlain fonde Québec au pied du cap Diamant, là où le Saint-Laurent se resserre.",
-    "En 1609, l'Espagne et les Provinces-Unies signent à Anvers une trêve de douze ans.",
-    "Les flottes des Indes partent de Séville et se rassemblent à La Havane : l'argent du Potosí traverse l'Atlantique deux fois par an.",
-    "Un tercio espagnol aligne des piquiers au centre et des manches de mousquetaires aux angles ; Maurice de Nassau lui oppose des bataillons plus minces qui tirent par rangs.",
-    "En 1628, Piet Hein capture toute la flotte de l'argent dans la baie de Matanzas, à Cuba.",
-    "La Haudenosaunee, la ligue des Cinq-Nations, réunit Mohawks, Onneiouts, Onontagués, Goyogouins et Tsonnontouans autour d'un même feu.",
-    "En 1630, Gustave-Adolphe débarque en Poméranie avec une armée de mousquetaires, de cavaliers qui chargent à l'épée et de canons de régiment légers.",
-    "Le traité d'Utrecht, en 1713, donne l'Acadie, Terre-Neuve et la baie d'Hudson à la Grande-Bretagne.",
-    "Les flûtes hollandaises, à fond plat et à faible équipage, portent deux fois plus de marchandises que les navires de leurs rivaux.",
-    "En 1654, les Portugais du Brésil reprennent Recife aux Hollandais après dix ans de guerre.");
-  CHG_ETAPES.length=0;CHG_ETAPES.push('Tracé des côtes de l’Europe et des Amériques','Relief, fleuves et grands lacs','Villes, ports et forts','Levée des régiments','Courriers et ambassades');
-  try{const el=chgE('chgFait');if(el&&CHG.mode==='charge'){clearInterval(CHG.fi);CHG.fi=chgFaits(el)}}catch(e){}
-  // la frise de l'écran d'accueil : la fresque antique cède la place aux médaillons des puissances
-  try{const v=document.querySelector('#chg .chg-ver');if(v)v.textContent='Brave New World'}catch(e){}
+  openHelp=function(){
+    modal(`<h2>La campagne de 1607</h2>
+    <p><b>Prendre ses repères.</b> Utilisez la molette pour zoomer et les flèches pour déplacer la carte. Ouvrez l’atlas avec « N ↑ » pour retrouver une ville. La touche <kbd>Espace</kbd> suspend ou relance la campagne.</p>
+    <p><b>Donner un ordre.</b> Sélectionnez une armée avec le clic gauche. Un clic droit désigne sa destination. Faites glisser le bouton gauche pour sélectionner plusieurs armées. Surveillez les vivres et la fatigue pendant la marche.</p>
+    <p><b>Préparer une traversée.</b> Rassemblez une armée et une flotte dans un même port, puis choisissez « Embarquer ». Une fois en mer, un clic droit sur un port fixe la destination de votre flotte.</p>
+    <p><b>Rencontrer les peuples d’Amérique.</b> À terre, arrêtez une armée à au moins 35 km d’une implantation pour reconnaître un site. Consultez la diplomatie locale avant de fonder un établissement. Une fondation sans cession peut dégrader vos relations.</p>
+    <p><b>Gouverner.</b> Ouvrez une ville pour consulter ses revenus et sa garnison. Le menu Diplomatie présente les relations entre puissances. Sur vos terres, les régiments peuvent reprendre des forces.</p>
+    <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Compris</button></div>`);
+    $('mClose').onclick=closeModal;
+  };
+  $('bHelp').onclick=openHelp;
 }
 // pirates de l'époque à la place des Illyriens, Ligures et Baléares (repaires : longitude, latitude, nom)
 if(MONDE){for(const k in PIRD)delete PIRD[k];Object.assign(PIRD,{

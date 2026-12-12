@@ -108,8 +108,12 @@
   const NET=!window.__villes&&!!document.createElement('canvas').getContext;
   const SOL=(()=>{
     if(!NET)return null;
+    const site=CT.site?.v===1?CT.site:null;
+    const temperate=site&&Math.abs(site.lat)>=28;
+    const autumn=temperate&&site.season==='Automne', winter=temperate&&site.season==='Hiver';
+    const spring=temperate&&site.season==='Printemps';
     const hs=(a,b)=>hash(a|0,b|0),SEEDX=Math.round((CT.f?CT.f.cx:0)*7)%9973,SEEDY=Math.round((CT.f?CT.f.cy:0)*7)%9973;
-    const hx=(a,b,k)=>hs(a*3+SEEDX+k*101,b*3+SEEDY-k*57);
+    const hx=(a,b,k)=>hs(a*3+SEEDX+k*101+(site?.seed||0)%8191,b*3+SEEDY-k*57);
     const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
     const MX0=GX0,MY0=GY0,MX1=GX0+(GNX-1)*GS,MY1=GY0+(GNY-1)*GS,DRY=CT.dry||0;
     // bois : seaux de 300 m
@@ -121,15 +125,26 @@
     /* couleur de fond : une image douce (8 m par point) : teinte du pays, sécheresse, ombrage du relief, vert près de l'eau */
     let BASE=null;
     function buildBase(){const c=document.createElement('canvas');c.width=GNX;c.height=GNY;const g=c.getContext('2d'),im=g.createImageData(GNX,GNY),d=im.data;
-      const A=[118,128,70],B=[158,150,88],DR=[196,172,118],GRN=[96,122,60],MT=[136,126,100],FL=[84,104,58],WET=[92,124,70];
+      const A=winter?[128,128,106]:autumn?[130,125,77]:[102,124,76],
+        B=spring?[139,158,92]:winter?[162,153,128]:[170,156,100],
+        DR=[191,161,111],GRN=[74,110,72],MT=[136,129,110],FL=[48,78,53],WET=[71,112,86];
       for(let j=0;j<GNY;j++)for(let i=0;i<GNX;i++){const x=GX0+i*GS,y=GY0+j*GS,n1=fbm(x*.0021+SEEDX,y*.0021),n2=fbm(x*.006+40,y*.006+SEEDY),n3=vnoise(x*.03,y*.03);
         let c=mix(A,B,n1);if(n2>.55)c=mix(c,DR,Math.min(1,(n2-.55)*2.4)*.7);if(n2<.42)c=mix(c,GRN,Math.min(1,(.42-n2)*3)*.75);
         if(DRY)c=mix(c,DR,DRY*.6);const mt=mtn(x,y);if(mt>0)c=mix(c,MT,mt*.55);
         const fo=inFo(x,y);if(fo>0)c=mix(c,FL,Math.min(1,fo*3)*.7);
         const rd=rivD(x,y);if(rd<140)c=mix(c,WET,(1-Math.max(0,rd)/140)*.55);
         const o=j*GNX+i,i0=Math.max(1,Math.min(GNX-2,i)),j0=Math.max(1,Math.min(GNY-2,j)),q=j0*GNX+i0,sx=(HG[q+1]-HG[q-1])/(2*GS),sy=(HG[q+GNX]-HG[q-GNX])/(2*GS);
-        let sh=(1+(-sx*.62+sy*.5)*2.2)*(.96+n3*.08);sh=Math.max(.62,Math.min(1.3,sh));
-        if(seaAt(x,y)){c=[112,150,160];sh=1}
+        // Pente locale et ombre à 40 m, lumière du nord-ouest. Les normales ne modifient pas les collisions.
+        const far=i>5&&i<GNX-5&&j>5&&j<GNY-5?
+          Math.max(0,(HG[o-5*GNX-5]-HG[o])/(7*GS)):0;
+        const slope=Math.hypot(sx,sy);
+        let sh=(1+(sx*.55+sy*.47)*1.9)/(1+slope*.45)-Math.min(.18,far*.6);
+        sh=Math.max(.53,Math.min(1.34,sh))*(.83+n3*.22+hx(i,j,85)*.12);
+        if(site&&Number.isFinite(site.snow)){
+          const snow=Math.max(0,Math.min(1,(RG.dem.h.length?hAt0(x,y)-site.snow:0)/140+n2-.35));
+          if(snow)c=mix(c,[217,222,218],snow*.92);
+        }
+        if(seaAt(x,y)){c=mix([49,89,103],[112,163,152],Math.exp((x-riverX(y)-30)/125));sh=.92+n3*.13}
         d[o*4]=Math.min(255,c[0]*sh);d[o*4+1]=Math.min(255,c[1]*sh);d[o*4+2]=Math.min(255,c[2]*sh);d[o*4+3]=255}
       g.putImageData(im,0,0);BASE=c}
     /* parcelles : les grands champs de la carte découpés en lanières, plus un petit terroir autour de chaque ferme */
@@ -182,11 +197,19 @@
     const TS=512,LV=[.0625,.125,.25,.5,1,2,4,8],CACHE=new Map();let tick=0,ready=false;
     function tree(g,x,y,r,S,tone,kind){
       if(S>=.5){g.fillStyle='rgba(18,26,10,.34)';g.beginPath();g.ellipse(x+r*.38,y+r*.5,r*1.02,r*.92,0,0,6.283);g.fill()}
-      const base=kind==='olive'?[122,136,96]:kind==='pin'?[52,84,48]:[66,100,44],c=mix(base,kind==='olive'?[150,160,118]:[104,128,58],tone);
-      g.fillStyle=rgb(c);g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
-      if(S>=1){g.fillStyle=rgb(mix(c,[190,200,120],.3));g.beginPath();g.arc(x-r*.28,y-r*.3,r*.52,0,6.283);g.fill();
-        if(S>=2){g.strokeStyle='rgba(22,34,12,.55)';g.lineWidth=.35;g.beginPath();g.arc(x,y,r,0,6.283);g.stroke();
-          g.fillStyle=rgb(mix(c,[30,50,20],.35));g.beginPath();g.arc(x+r*.3,y+r*.32,r*.32,0,6.283);g.fill()}}}
+      const deciduous=kind==='f';
+      const base=kind==='olive'?[113,126,89]:kind==='pin'?[37,68,54]:[51,76,42];
+      const light=deciduous&&autumn?[177,100,40]:deciduous&&winter?[126,114,90]:[112,136,74];
+      const c=mix(base,light,tone);
+      g.fillStyle=rgb(mix(c,[22,40,27],.38));g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
+      if(S<.5)return;
+      // Cimes irrégulières étagées, stables entre les tuiles.
+      for(let i=0;i<5;i++){
+        const a=i*2.4+tone*6,dx=Math.cos(a),dy=Math.sin(a);
+        g.fillStyle=rgb(mix(c,[206,197,119],(.2-.097*(dx+dy))*(kind==='pin'?.55:1)));
+        g.beginPath();g.arc(x+r*(dx*.44-.1),y+r*(dy*.44-.14),r*(.45+tone*.13),0,6.283);g.fill();
+      }
+    }
     function house(g,x,y,w,h,a,S,roof){g.save();g.translate(x,y);g.rotate(a);
       g.fillStyle='rgba(20,14,8,.36)';g.fillRect(-w/2+1.6,-h/2+2,w,h);
       g.fillStyle=roof?'#a8603f':'#b9a27a';g.fillRect(-w/2,-h/2,w,h);g.fillStyle=roof?'#8f4c30':'#a48e68';g.fillRect(-w/2,0,w,h/2);
@@ -205,7 +228,8 @@
           else{g.strokeStyle=h<.46?'rgba(70,92,40,.55)':'rgba(190,178,110,.5)';g.lineWidth=.22;g.beginPath();for(let k=0;k<4;k++){const ux=x+(hx(i,j,30+k)-.5)*5,uy=y+(hx(i,j,40+k)-.5)*5;g.moveTo(ux-.5,uy);g.lineTo(ux-.2,uy-1.1);g.moveTo(ux+.1,uy);g.lineTo(ux+.2,uy-1.3);g.moveTo(ux+.6,uy);g.lineTo(ux+.9,uy-1)}g.stroke()}}}
       // parcelles
       for(const o of parsIn(x0-6,y0-6,x1+6,y1+6)){const P=o.P;g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let k=1;k<4;k++)g.lineTo(P[k][0],P[k][1]);g.closePath();
-        if(typeof o.kind==='number'){const C=CROPS[o.kind],t=(o.seed%100)/100,col=mix(C[0],C[1],t);g.fillStyle=rgb(DRY?mix(col,[200,178,124],DRY*.3):col);g.globalAlpha=.93;g.fill();g.globalAlpha=1;
+        if(typeof o.kind==='number'){const C=CROPS[o.kind],t=(o.seed%100)/100,col=mix(C[0],C[1],t);const harvest=winter?[146,135,111]:autumn?[155,128,81]:spring?[107,143,80]:[183,160,101];
+          g.fillStyle=rgb(mix(col,harvest,o.kind>=4?.15:winter?.78:.37));g.globalAlpha=.79;g.fill();g.globalAlpha=1;
           if(S>=1){g.save();g.clip();const ca=Math.cos(o.ang),sa=Math.sin(o.ang),cx=(o.b[0]+o.b[2])/2,cy=(o.b[1]+o.b[3])/2,R=Math.hypot(o.b[2]-o.b[0],o.b[3]-o.b[1])/2+2,st=o.kind===4?1.6:2.4;
             g.strokeStyle=o.kind===4?'rgba(70,48,26,.3)':'rgba(84,70,30,.24)';g.lineWidth=S>=2?.45:.7;g.beginPath();for(let v=-R;v<=R;v+=st){g.moveTo(cx+ca*-R-sa*v,cy+sa*-R+ca*v);g.lineTo(cx+ca*R-sa*v,cy+sa*R+ca*v)}g.stroke();
             if(S>=2&&o.kind<2){g.strokeStyle='rgba(240,225,150,.2)';g.lineWidth=.3;g.beginPath();for(let v=-R+st/2;v<=R;v+=st){g.moveTo(cx+ca*-R-sa*v,cy+sa*-R+ca*v);g.lineTo(cx+ca*R-sa*v,cy+sa*R+ca*v)}g.stroke()}
@@ -218,6 +242,9 @@
         if(o.edge===0&&S>=.5){g.strokeStyle='rgba(58,84,36,.95)';g.lineWidth=2.2;g.setLineDash([2.2,1]);g.stroke();g.setLineDash([]);if(S>=2){g.strokeStyle='rgba(120,150,70,.6)';g.lineWidth=.8;g.setLineDash([1,2.2]);g.stroke();g.setLineDash([])}}
         else if(o.edge===1&&S>=.5){g.strokeStyle='rgba(70,60,44,.8)';g.lineWidth=1.3;g.stroke();g.strokeStyle='rgba(200,192,170,.9)';g.lineWidth=.7;g.setLineDash([1.6,.5]);g.stroke();g.setLineDash([])}
         else{g.strokeStyle='rgba(80,62,34,.5)';g.lineWidth=S>=1?.6:1/S;g.stroke()}}
+      // Laisser les ombres du relief et le grain traverser les parcelles.
+      g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=.39;
+      g.drawImage(BASE,MX0-GS/2,MY0-GS/2,GNX*GS,GNY*GS);g.restore();
       // routes et chemins
       for(const P of ROADS){if(P.length<2)continue;let hit=false;for(const [x,y] of P)if(x>x0-400&&x<x1+400&&y>y0-400&&y<y1+400){hit=true;break}if(!hit&&P.length<40){let a=1e9,b=1e9,c2=-1e9,d=-1e9;for(const [x,y] of P){a=Math.min(a,x);b=Math.min(b,y);c2=Math.max(c2,x);d=Math.max(d,y)}if(a>x1||c2<x0||b>y1||d<y0)continue}
         const ri=ROADS.indexOf(P),kd=CT.roads[ri]?CT.roads[ri].k:'route',w=kd==='via'?6.5:kd==='route'?5:kd==='piste'?3.6:2.8;
@@ -325,7 +352,9 @@
     if(s2>.15){g.strokeStyle='rgba(38,58,46,.75)';g.lineWidth=px*.9;const z=px*5;g.beginPath();for(const [x,y] of REEDS){g.moveTo(x-z,y);g.lineTo(x+z,y);g.moveTo(x,y);g.lineTo(x-z*.5,y-z);g.moveTo(x,y);g.lineTo(x,y-z*1.2);g.moveTo(x,y);g.lineTo(x+z*.5,y-z)}g.stroke()}
     // fleuves : berge sombre, eau, reflet au milieu
     RIVS.forEach((R,i)=>{const P=RIVP[i];g.strokeStyle='rgba(190,180,138,.8)';g.lineWidth=R.hw*2+7*K;g.stroke(P);
-      g.strokeStyle=INKC;g.lineWidth=R.hw*2+px*3;g.stroke(P);g.strokeStyle=WATER;g.lineWidth=R.hw*2;g.stroke(P);
+      g.strokeStyle=INKC;g.lineWidth=R.hw*2+px*3;g.stroke(P);g.strokeStyle='#83a89a';g.lineWidth=R.hw*2;g.stroke(P);
+      g.strokeStyle='#507e80';g.lineWidth=R.hw*1.72;g.stroke(P);
+      g.strokeStyle='rgba(36,76,90,.58)';g.lineWidth=R.hw*1.12;g.stroke(P);
       g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(px,R.hw*.25);g.setLineDash([px*14,px*18]);g.stroke(P);g.setLineDash([])});
     // gués et ponts
     for(const c of CROSS){g.save();g.translate(c.x,c.y);g.rotate(c.a);const L=c.hw+7*K,w=c.w;
