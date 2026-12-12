@@ -81,6 +81,7 @@ function vAux(v,a){const st=vMut(v),t=(AUX[a.side]||AUX.car)[v.cul]||'sling';if(
   a.units.push({t,men:Math.round(UT[t].men*.6)});a.food=(a.food||0)+10;return t}
 // vivres au jour le jour : refaits sur ses terres et en garnison, mangés ailleurs ; fourrage automatique en chemin
 function armyFoodDaily(a,home,sup){
+  if(!home&&!sup&&communitySupply(a))sup=true;
   const max=armyFoodMax(a);aFood(a);
   if(home||a.inG)a.food=Math.min(max,a.food+a.units.length*4);
   else if(sup)a.food=Math.min(max,a.food+a.units.length*1.5);

@@ -77,7 +77,36 @@ function comSide(){if(!comOn()||!S.com||!sel||sel.n==null)return;const n=N[sel.n
 {const _rsC=renderSide;renderSide=function(){const r=_rsC.apply(this,arguments);try{comSide()}catch(e){console.error(e)}return r}}
 
 /* ---- sur la carte : convois, flotte de l'argent, comptoirs ---- */
+// Quartier des artisans, sous les maisons. Le temps simulé respecte la pause.
+function communityMill(g,c){
+  if(c.pop<300)return;
+  const t=S.day*DAY_S+c.x,war=communityWar(c);
+  g.save();
+  g.translate(-16,-5);
+  g.fillStyle='#efd6a0';
+  g.beginPath();g.moveTo(-5,4);g.lineTo(-3,-10);g.lineTo(3,-10);g.lineTo(5,4);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#85422b';
+  g.beginPath();g.moveTo(-5,-10);g.lineTo(0,-15);g.lineTo(5,-10);g.closePath();g.fill();g.stroke();
+  g.translate(0,-10);g.rotate(war?.55:t*.72);
+  for(let j=0;j<4;j++){
+    g.rotate(Math.PI/2);
+    g.fillStyle='#fff2c4';g.fillRect(2,-2,7,2);g.strokeRect(2,-2,7,2);
+  }
+  g.fillStyle='#50351e';g.beginPath();g.arc(0,0,1.5,0,7);g.fill();
+  g.restore();
+  if(c.pop<450)return;
+  // Atelier à cheminée, foyer éteint en temps de guerre.
+  g.save();g.translate(5,-13);
+  g.fillStyle='#88452e';g.fillRect(-2,-9,4,10);g.strokeRect(-2,-9,4,10);
+  if(!war)for(let j=0;j<4;j++){
+    const f=((t*.35+j/4)%1+1)%1;
+    g.globalAlpha=.75*(1-f);g.fillStyle='#f5ecdd';
+    g.beginPath();g.arc(5*f+Math.sin(f*5),-10-12*f,1.3+2*f,0,7);g.fill();
+  }
+  g.restore();
+}
 function drawCom(s){if(!comOn()||!S.com)return;const C=S.com,me=ME(),now=performance.now()/1000;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  communityDraw(s);
   if(s>.25)for(const id in C.cpt){const n=comNode(id);if(!n)continue;const X=n.x*s+view.ox,Y=n.y*s+view.oy;
     ctx.fillStyle=comRgb(C.cpt[id].side);ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+9,Y-4);ctx.stroke();
     ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+16,Y-11.5);ctx.lineTo(X+9,Y-9);ctx.closePath();ctx.fill();ctx.stroke();

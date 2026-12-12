@@ -1,0 +1,92 @@
+/* ================= ATLAS DE CAMPAGNE ================= */
+// Planche à parallèles droits. Seul l'affichage change, les ordres restent en km.
+const atlasXY=(x,y)=>{const [lon,lat]=laeaI(x,y);return [(lon+132)*6,(76-lat)*5]};
+const atlasKm=(u,v)=>laeaF(u/6-132,76-v/5);
+const atlasInside=([x,y])=>x>=0&&x<MW&&y>=0&&y<MH;
+let atlasBase;
+function atlasTerrain(){
+  if(atlasBase)return atlasBase;
+  const c=document.createElement('canvas');c.width=960;c.height=680;
+  const g=c.getContext('2d'),im=g.createImageData(c.width,c.height);
+  const mask=new Uint8Array(c.width*c.height);
+  for(let v=0;v<c.height;v++)for(let u=0;u<c.width;u++){
+    const p=atlasKm(u+.5,v+.5),[x,y]=p,i=4*(v*c.width+u);
+    let rgb=[22,37,43];
+    if(atlasInside(p)){
+      const h=mdG(MD.H,x,y),coast=mdG(MD.LF,x,y);
+      mask[i/4]=coast<128?1:2;
+      if(coast<128){
+        const t=Math.exp(Math.min(0,h)/1150);
+        rgb=[20+41*t,54+74*t,77+65*t];
+      }else{
+        // Éclairage du nord-ouest géographique sur la planche redressée.
+        const slope=mdG(MD.H,...atlasKm(u+1,v+1))-mdG(MD.H,...atlasKm(u,v));
+        const light=48*Math.tanh(slope/620);
+        const base=h>3000?[221,216,192]:h>1200?[175,143,101]:h>500?[168,161,105]:[120,149,99];
+        rgb=base.map(k=>k+light);
+      }
+    }
+    im.data.set([...rgb,255],i);
+  }
+  // Un liseré côté mer préserve les îlots et ignore les bords hors carte.
+  const w=c.width;
+  for(let i=w;i<mask.length-w;i++)if(mask[i]===1&&
+    (mask[i-w]===2||mask[i+w]===2||(i%w&&mask[i-1]===2)||(i%w<w-1&&mask[i+1]===2))){
+    const j=i*4;im.data[j]=142;im.data[j+1]=198;im.data[j+2]=185;
+  }
+  g.putImageData(im,0,0);
+  g.strokeStyle='rgba(246,228,176,.17)';g.beginPath();
+  for(let x=72;x<960;x+=120){g.moveTo(x,0);g.lineTo(x,680)}
+  for(let y=80;y<680;y+=100){g.moveTo(0,y);g.lineTo(960,y)}
+  g.stroke();g.font='italic 16px Georgia';g.fillStyle='#c0d5d9';
+  g.fillText('Atlantique',493,240);g.fillText('Pacifique',60,368);
+  g.font='bold 15px Georgia';g.fillStyle='#fff2cc';
+  g.fillText('↑ N',12,23);
+  for(let x=72;x<960;x+=120)g.fillText(Math.abs(x/6-132)+'°'+(x===792?'':x<792?'O':'E'),x+3,22);
+  for(let y=80;y<680;y+=100)g.fillText(Math.abs(76-y/5)+'°'+(y===380?'':y<380?'N':'S'),6,y-4);
+  return atlasBase=c;
+}
+function atlasOpen(){
+  if(!S||!MD.ok||!$('modal').hidden)return;
+  modal(`<div class="row"><h2 style="flex:1">Atlas de campagne</h2><select id="atlasCity" aria-label="Rejoindre une ville" style="max-width:38%"><option value="">Mes villes…</option></select><button id="atlasClose">Fermer</button></div>
+    <canvas id="atlasMap" width="960" height="680" style="width:100%;display:block;cursor:crosshair" aria-label="Carte du monde, nord en haut"></canvas>
+    <p class="sub">◆ Vos villes · ■ Vos communautés · ⊕ Centre actuel · Cliquez pour rejoindre la carte détaillée.</p>
+    <div id="atlasCoord" class="sub">Survolez la carte pour lire les coordonnées et le relief.</div>
+    <div id="atlasSites"></div>`);
+  $('mcard').classList.add('wide');$('atlasClose').onclick=closeModal;
+  const c=$('atlasMap'),g=c.getContext('2d');g.drawImage(atlasTerrain(),0,0);
+  const me=ME(),box=$('atlasSites');
+  const cities=$('atlasCity'),targets=[];
+  cities.onchange=()=>{
+    const n=targets[cities.selectedIndex-1];
+    if(n){closeModal();centerOn(n.x,n.y,Math.max(1,view.s))}
+  };
+  g.strokeStyle='#221c14';g.lineWidth=1.6;
+  for(const n of N)if(!n.col&&ownerN(n.i)===me){
+    targets.push(n);cities.add(new Option(n.n));
+    const [x,y]=atlasXY(n.x,n.y);g.save();g.translate(x,y);g.rotate(Math.PI/4);
+    g.fillStyle='#ffdb83';g.fillRect(-3,-3,6,6);g.strokeRect(-3,-3,6,6);g.restore();
+  }
+  for(const site of S.communautes||[])if(site.side===me){
+    const [x,y]=atlasXY(site.x,site.y);g.fillStyle='#95fff0';g.fillRect(x-4,y-4,8,8);g.strokeRect(x-4,y-4,8,8);
+    const b=document.createElement('button');b.textContent=site.name+' · '+site.pop+' hab.';
+    b.onclick=()=>{closeModal();centerOn(site.x,site.y,2);communityOpen(site)};box.appendChild(b);
+  }
+  const [x,y]=atlasXY(...toWorld(cv.clientWidth/2,cv.clientHeight/2));
+  g.strokeStyle='#fff5d2';g.beginPath();g.arc(x,y,10,0,7);g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke();
+  const locate=e=>{const r=c.getBoundingClientRect();return atlasKm((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*680/r.height)};
+  c.onpointermove=e=>{
+    const p=locate(e),label=$('atlasCoord');
+    if(!atlasInside(p)){label.textContent='Hors de la zone de campagne';return}
+    const [lon,lat]=laeaI(...p),land=mdG(MD.LF,...p)>=128;
+    const h=Math.round(mdG(MD.H,...p));
+    label.textContent=Math.abs(lat).toFixed(1)+'° '+(lat<0?'S':'N')+' · '+Math.abs(lon).toFixed(1)+'° '+(lon<0?'O':'E')+
+      ' · '+(land?'Altitude ≈ '+Math.max(0,h):'Profondeur ≈ '+Math.max(0,-h))+' m';
+  };
+  c.onclick=e=>{const p=locate(e);
+    if(atlasInside(p)){closeModal();centerOn(...p,Math.max(.5,view.s))}};
+}
+if(MONDE){
+  const b=document.createElement('button');b.id='atlasBtn';b.type='button';b.textContent='N ↑';
+  b.title='Atlas de campagne · nord en haut';b.onclick=atlasOpen;$('zoom').prepend(b);
+}

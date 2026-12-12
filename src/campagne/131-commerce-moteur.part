@@ -64,6 +64,7 @@ function comTick(dd){if(!S.com)return;for(const c of S.com.cv){if(c.t>=c.km)cont
 
 /* ---- chaque mois ---- */
 function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
+  communityMonth();
   // le marché d'Europe se remet peu à peu ; son humeur varie un peu
   for(const g of MCK){C.G[g]=Math.round(C.G[g]*.85*10)/10;C.dr[g]=Math.max(.8,Math.min(1.2,C.dr[g]+(Math.random()-.5)*.08+(1-C.dr[g])*.1))}
   // entrepôts d'Europe : les villes de la métropole fabriquent les produits d'Europe

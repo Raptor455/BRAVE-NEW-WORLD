@@ -1,0 +1,140 @@
+/* ================= COMMUNAUTÉS D'AMÉRIQUE ================= */
+// Les sites autonomes ne changent jamais l'ordre des villes N des sauvegardes.
+function communityReason(a){
+  if(MP.role||S.mpP)return 'Fondation disponible en solo.';
+  if(!a||!S.armies.includes(a)||a.side!==ME()||a.dead||a.g||a.ship||a.inG||!a.units.length)return 'Sélectionnez une armée de campagne à terre.';
+  if(a.legs.length)return 'Arrêtez la marche pour reconnaître le site.';
+  if(lonOf(a.x,a.y)>=AMER_LON||!isLand(a.x,a.y))return 'Rejoignez les terres américaines.';
+  const near=t=>Math.hypot(a.x-t.x,a.y-t.y)<35;
+  if(N.some(n=>!n.col&&near(n))||(S.communautes||[]).some(near))return 'Éloignez-vous de 35 km des autres implantations.';
+  const rule=indCanSettle(ME(),a.x,a.y);
+  if(!rule.ok)return rule.why;
+  if(rule.f&&indWarPw(rule.f)===ME())return 'La guerre empêche toute fondation.';
+  if(!(S.gold[ME()]>=120))return 'Il faut 120 or.';
+  return '';
+}
+function communityFound(a){
+  if(communityReason(a))return false;
+  const side=ME(),{x,y}=a,{f}=indCanSettle(side,x,y);
+  const list=S.communautes||(S.communautes=[]);
+  let number=list.length+1;
+  while(list.some(t=>t.name==='Établissement '+number))number++;
+  const c={side,x,y,f,name:'Établissement '+number,pop:60,fort:false,day:Math.floor(S.day)};
+  S.gold[side]-=120;list.push(c);IND_SD=-1;indOnFound(side,x,y);
+  log(c.name+' fondé par '+sideName(side)+'.');return c;
+}
+function communityWar(c){return !!c.f&&indWarPw(c.f)===c.side}
+// Les cessions sont consultées chaque mois : un traité peut évoluer après la fondation.
+function communityGrowth(c){
+  if(communityWar(c))return 0;
+  return 6+(c.f&&comNatRel(c.f,c.side)>.6?6:0)+(c.f&&S.ind&&indCeded(c.f,c.side)?2:0);
+}
+function communityRefuge(c){
+  let best=null,dist=Infinity;
+  for(const t of S.communautes||[]){
+    if(!t.fort||t.side!==c.side||t.pop>=600||t===c)continue;
+    const d=Math.hypot(t.x-c.x,t.y-c.y);
+    if(d<=45&&d<dist){best=t;dist=d}
+  }
+  return best;
+}
+function communityMonth(){
+  if(MP.role||S.mpP)return;
+  for(const c of S.communautes||[]){
+    if(communityWar(c)){
+      if(!c.fort){
+        const displaced=Math.min(c.pop,12),fort=communityRefuge(c);
+        c.pop-=displaced;
+        if(fort){
+          const n=Math.min(displaced,600-fort.pop);
+          fort.pop+=n;
+          log(c.name+' · '+n+' personnes trouvent refuge à '+fort.name+'.');
+        }
+      }
+      if(!c.pop)log(c.name+' abandonné pendant la guerre.');
+    }else{
+      const before=c.pop;
+      c.pop=Math.min(600,c.pop+communityGrowth(c));
+      if(before<200&&c.pop>=200&&!c.fort)log(c.name+' devient un bourg.');
+      S.gold[c.side]+=Math.floor(c.pop/50);
+    }
+  }
+  if(S.communautes?.some(c=>!c.pop)){S.communautes=S.communautes.filter(c=>c.pop);IND_SD=-1}
+}
+function communitySupply(a){
+  return !!(MONDE&&!MP.role&&!S.mpP&&S.communautes?.some(c=>c.side===a.side&&c.fort&&Math.hypot(c.x-a.x,c.y-a.y)<=45));
+}
+function communityInvest(c,fort){
+  const cost=fort?180:80;
+  if(MP.role||S.mpP||!S.communautes?.includes(c)||c.side!==ME()||communityWar(c)||!(S.gold[c.side]>=cost))return false;
+  if(fort?c.fort||c.pop<100:c.pop>560)return false;
+  S.gold[c.side]-=cost;if(fort)c.fort=true;else c.pop+=40;return true;
+}
+function communityOpen(c){
+  if(!c||!S.communautes?.includes(c)||c.side!==ME())return;
+  const war=communityWar(c),refuge=war&&!c.fort&&communityRefuge(c);
+  modal(`<h2>${c.name}</h2><p>${c.pop} habitants · ${c.fort?'Fort stratégique':c.pop>=200?'Bourg':'Hameau'} · Fondation au jour ${c.day}</p>
+    <p>${war?(c.fort?'Guerre · La garnison protège les habitants.':'Guerre · Départ de 12 habitants par mois.'):'Croissance mensuelle de '+communityGrowth(c)+' habitants, jusqu’à 600. Revenu mensuel de 1 or par tranche de 50 habitants.'}</p>
+    ${refuge?'<p>Refuge le plus proche · '+esc(refuge.name)+' ('+(600-refuge.pop)+' places).</p>':''}
+    ${!war&&c.f?'<p>Relations avec '+esc(sideName(c.f))+' · '+(comNatRel(c.f,c.side)>.6?'Échanges favorables (+6 par mois)':'Échanges limités')+' · '+(indCeded(c.f,c.side)?'Cession (+2 par mois)':'Sans cession')+'.</p>':''}
+    <p class="sub">Le fort accueille les déplacés, protège les habitants en guerre et ravitaille les armées amies dans un rayon de 45 km.</p>
+    <div class="row"><button id="coGrow" ${war||c.pop>560||S.gold[c.side]<80?'disabled':''}>Accueillir 40 habitants · 80 or</button>
+    ${c.fort?'':'<button id="coFort" '+(war||c.pop<100||S.gold[c.side]<180?'disabled':'')+'>Fort · 100 habitants requis · 180 or</button>'}
+    ${c.f?'<button id="coTalk">'+esc(sideName(c.f))+'</button>':''}<button id="coClose">Fermer</button></div>`);
+  $('coClose').onclick=closeModal;
+  if(c.f)$('coTalk').onclick=()=>openDip(c.f);
+  for(const id of ['coGrow','coFort'])if($(id))$(id).onclick=()=>{communityInvest(c,id==='coFort');renderAll();communityOpen(c)};
+}
+function communityScout(){
+  if(!S||!S.ind||!$('modal').hidden)return;
+  const a=sel?.a,own=a&&a.side===ME()&&!a.dead&&!a.ship&&lonOf(a.x,a.y)<AMER_LON;
+  const rule=own?indCanSettle(ME(),a.x,a.y):{},why=communityReason(a);
+  modal(`<h2>Expédition en Amérique</h2>
+    <p>${own?esc(a.name):'Sélectionnez une armée en Amérique pour reconnaître le terrain.'}</p>
+    ${rule.f?'<p>Terres de '+esc(sideName(rule.f))+' · '+(rule.ceded?'Cession obtenue':esc(rule.why)+(rule.ok?' (−6 de relations)':''))+'</p><button id="coTalk">Diplomatie</button>':''}
+    <p>${esc(why)||'La fondation accueille 60 habitants. Retrouvez ensuite la communauté dans l’atlas N ↑.'}</p>
+    <div class="row"><button id="coFound" ${why?'disabled':''}>Fonder · 120 or</button><button id="coClose">Fermer</button></div>`);
+  $('coClose').onclick=closeModal;
+  if(rule.f)$('coTalk').onclick=()=>openDip(rule.f);
+  $('coFound').onclick=()=>{const c=communityFound(a);if(c){renderAll();communityOpen(c)}};
+}
+function communityDraw(s){
+  for(const c of S.communautes||[]){
+    if(c.side!==ME())continue;
+    const x=c.x*s+view.ox,y=c.y*s+view.oy;
+    ctx.save();ctx.translate(x,y);ctx.lineWidth=2;ctx.strokeStyle='#271c12';
+    ctx.fillStyle=communityWar(c)?'#ff8660':'#fae0a1';
+    if(s>.4)communityTown(ctx,c,s);else{ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);
+    if(c.fort)for(const dx of [-8,4])for(const dy of [-8,4])ctx.fillRect(dx,dy,4,4);}
+    if(s>.4){ctx.textAlign='center';ctx.font='bold 13px Georgia';ctx.strokeText(c.name,0,31);ctx.fillText(c.name,0,31)}
+    ctx.restore();
+  }
+}
+if(MONDE){
+  const b=document.createElement('button');b.type='button';b.id='coScout';b.title='Reconnaître un site et fonder une communauté en Amérique';
+  b.textContent='⚑';b.onclick=communityScout;$('zoom').prepend(b);
+}
+// Maisons à pignon, palissade et fanion. Aucun tirage aléatoire dans le rendu.
+function communityTown(g,c,s){
+  const k=Math.min(1.25,.65+s*.2);
+  g.save();g.scale(k,k);g.lineJoin='round';g.lineWidth=1.2;g.strokeStyle='#32251c';
+  g.fillStyle='rgba(27,21,13,.38)';g.beginPath();g.ellipse(2,5,23,10,0,0,7);g.fill();
+  const wall=(x,y,u,v)=>{
+    g.fillStyle='#89613c';g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.lineTo(u,v-6);g.lineTo(x,y-6);g.closePath();g.fill();g.stroke();
+    g.strokeStyle='#dfba7a';g.beginPath();g.moveTo(x,y-5);g.lineTo(u,v-5);g.stroke();g.strokeStyle='#32251c';
+  };
+  if(c.fort){wall(-22,2,0,-9);wall(0,-9,22,2)}
+  communityMill(g,c);
+  const house=(x,y,h)=>{
+    g.save();g.translate(x,y);g.fillStyle='#eed19a';g.fillRect(-5,-h,10,h);g.strokeRect(-5,-h,10,h);
+    g.fillStyle='#a16645';g.fillRect(1,1-h,3,h-2);g.fillStyle='#482e21';g.fillRect(-3,-4,2,4);
+    g.fillStyle='#a34026';g.beginPath();g.moveTo(-7,-h);g.lineTo(-2,-h-5);g.lineTo(3,-h-5);g.lineTo(7,-h);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#f2bc72';g.fillRect(-4,-h-2,5,1);g.restore();
+  };
+  if(c.pop>=200){house(-10,-3,7);house(10,-3,8)}
+  house(0,0,c.pop>=200?13:9);house(-8,6,6);if(c.pop>=100)house(7,7,7);
+  if(c.fort){wall(-22,2,-3,12);wall(3,12,22,2)}
+  g.beginPath();g.moveTo(13,2);g.lineTo(13,-22);g.stroke();
+  const flutter=Math.sin(performance.now()*.004+c.x)*1.6;
+  g.fillStyle=communityWar(c)?'#ff6847':'#ffd778';g.beginPath();g.moveTo(13,-22);g.lineTo(25,-20+flutter);g.lineTo(13,-16);g.closePath();g.fill();g.stroke();g.restore();
+}

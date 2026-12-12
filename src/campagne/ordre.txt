@@ -111,4 +111,7 @@
 144-nations-amerindiennes-missions-epidemies.part
 145-nations-amerindiennes-batailles.part
 146-nations-amerindiennes-fenetre.part
+147-atlas.part
+148-communautes.part
+149-galion.part
 091-boucle.part

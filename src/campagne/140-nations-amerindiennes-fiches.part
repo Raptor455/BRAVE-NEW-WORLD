@@ -77,7 +77,7 @@ function indLandAt(x,y){for(const f of indList())if(indLandHas(f,x,y))return f;r
 // établissements d'une puissance sur les terres d'une nation : ses lieux, plus les villages fondés en cours de partie (VIL après IND_VIL0)
 let IND_VIL0=null,IND_SC={},IND_SD=-1;
 function indSettled(f,p){const d=Math.floor(S.day),key=f+'|'+p;if(d!==IND_SD){IND_SC={};IND_SD=d}if(IND_SC[key]!=null)return IND_SC[key];return IND_SC[key]=indSettled0(f,p)}
-function indSettled0(f,p){let k=0;for(const n of N)if(!n.col&&ownerN(n.i)===p&&indLandHas(f,n.x,n.y))k++;
+function indSettled0(f,p){let k=(S.communautes||[]).filter(c=>c.side===p&&c.f===f).length;for(const n of N)if(!n.col&&ownerN(n.i)===p&&indLandHas(f,n.x,n.y))k++;
   try{if(IND_VIL0==null)IND_VIL0=VIL.length;for(let i=IND_VIL0;i<VIL.length;i++){const v=VIL[i];if(v&&ownerN(v.t)===p&&indLandHas(f,v.x,v.y))k++}}catch(e){}return k}
 const indCeded=(f,p)=>!!(S.ind&&S.ind.ces[indKey(f,p)]);
 const indPress=(f,p)=>indCeded(f,p)?0:Math.max(0,indSettled(f,p)-((S.ind&&S.ind.base[indKey(f,p)])||0));

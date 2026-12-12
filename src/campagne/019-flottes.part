@@ -420,6 +420,7 @@ function shipyardBlock(n){
   if(!n.port||ownerN(n.i)!==ME())return '';
   const yard=isYard(n),blocked=S.block[n.id]&&S.block[n.id].side!==ME(),q=S.fq[n.id];
   let h=`<h3>Chantier naval ${yard?'':`(${SHIP[SHIP_CHG].n.toLowerCase()} seulement)`}</h3>`;
+  if(MONDE)h+='<button type="button" data-galion>Galion 3D</button>';
   if(blocked)return h+'<p class="sub">Le port est bloqué : aucun navire ne peut être lancé.</p>';
   if(q)return h+`<p>${q.n} ${SHIP[q.t].n.toLowerCase()} en construction : ${q.d} jours.</p>`;
   return h+Object.keys(SHIP).filter(k=>yard||shipRole(k)==='charge').map(k=>`<div class="rec"><span>${BATCH} ${SHIP[k].n.toLowerCase()} <span class="sub">· ${SHIP[k].d} j · entretien ${+(SHIP[k].up*BATCH).toFixed(2)}/mois</span></span><button data-ship="${k}" data-n="${n.i}" type="button" ${S.gold[ME()]<SHIP[k].cost*BATCH?'disabled':''}>${SHIP[k].cost*BATCH}</button></div>`).join('')}
