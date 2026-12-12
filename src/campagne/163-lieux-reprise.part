@@ -1,0 +1,54 @@
+/* ================= LIEUX : REPRISE DES SAUVEGARDES APRÈS AJOUT DE LIEUX (ticket 20) =================
+   Les lots de lieux ajoutés après coup (outils/lieux/europe-lot2.json…) sont écrits à la FIN de LIEUX_1607 : les numéros
+   des anciens lieux ne changent pas. Deux choses changent quand même pour une partie sauvegardée avant l'ajout :
+     - les villes fondées en cours de partie (S.colo.nd, bloc 120) viennent après les lieux de départ : leurs numéros
+       sont décalés du nombre de lieux ajoutés ;
+     - les routes (EDGES) sont recalculées : les numéros d'arêtes notés dans les trajets en cours ne valent plus rien.
+   S.lieux note le nombre de lieux de départ connu de la partie. À la reprise d'une partie plus ancienne :
+     1. les numéros des villes fondées sont décalés dans les armées, flottes, convois, caravanes, patrouilles et agents ;
+     2. les trajets en cours gardent leurs étapes et leur destination, sans numéro d'arête (pas de contrôle de neige ou de pont
+        jusqu'à l'arrivée) ;
+     3. les nouveaux lieux reçoivent leur maître de 1607 et la garnison d'un début de partie.
+   Limite connue : une partie à plusieurs se reprend avec la même version chez tous les joueurs (comme avant). */
+const LIEUX_BASE0=312; // lieux de départ avant le lot 2 : une partie sans S.lieux date de là
+const LIEUX_CLES=['at','gate','target','garGo','dest','aiT','from','hub','node','up','go'];
+function lieuxReprise(){
+  if(!MONDE||!S||!S.monde||typeof LIEUX_1607==='undefined')return null;
+  const now=LIEUX_1607.length,old=S.lieux||LIEUX_BASE0;
+  if(old>=now){S.lieux=now;return null}
+  const K=now-old,nd=S.colo&&S.colo.nd?S.colo.nd.length:0,r={ajout:K,decales:0,trajets:0,garnisons:0};
+  // 1. numéros des villes fondées
+  const dec=v=>Number.isInteger(v)&&v>=old&&v<old+nd;
+  const marche=(o,cleN)=>{if(!o||typeof o!=='object')return;
+    if(Array.isArray(o)){for(const v of o)marche(v,cleN);return}
+    for(const k in o){const v=o[k];if(typeof v==='object')marche(v,cleN);else if(dec(v)&&(LIEUX_CLES.includes(k)||(cleN&&k==='n'))){o[k]=v+K;r.decales++}}};
+  if(nd){for(const k of ['armies','fleets','conv','cara','ag','siege'])marche(S[k],false);marche(S.tpat,true)}
+  // 2. trajets en cours : étapes gardées, numéros d'arête oubliés (et numéro de ville d'étape décalé)
+  for(const k of ['armies','conv','cara'])for(const a of Object.values(S[k]||{})){if(!a||!Array.isArray(a.legs))continue;let t=0;
+    for(const L of a.legs){if(L.e!=null){L.e=null;t=1}if(nd&&dec(L.n)){L.n+=K;r.decales++}}
+    if(a._e!=null)a._e=null;r.trajets+=t}
+  return r}
+function lieuxNouveaux(r){
+  // 3. après la remise en place des villes fondées : maître et garnison des lieux ajoutés
+  const old=LIEUX_1607.length-r.ajout;
+  for(let i=old;i<LIEUX_1607.length;i++){const n=N[i];if(!n||n.id!==LIEUX_1607[i][0]){console.error('[REPRISE] lieu '+i+' inattendu');continue}
+    if(n.id in S.own)continue;const o=n.o0;if(!o)continue;S.own[n.id]=o;
+    if(S.bnw&&!n.col&&n.size>=1&&FAC[o])try{const k=n.size>=3?4:n.size===2?2:1;
+      const a=scenArmy(o,n.id,psSpec(FAC[o].a?'ind':o,k),'Garnison '+deN(n.n),{g:true});if(a){if(a.food==null&&typeof armyFoodMax==='function')a.food=armyFoodMax(a);r.garnisons++}}catch(e){console.error('[REPRISE] garnison',n.id,e)}}
+  S.lieux=LIEUX_1607.length;territoryDirty=true;
+  try{log(`Carte mise à jour : ${r.ajout} villes d'Europe ajoutées à votre partie${r.trajets?' ; les marches en cours continuent':''}.`)}catch(e){}
+  console.info('[REPRISE] lieux',JSON.stringify(r))}
+{const _fo=fixOldSave;fixOldSave=function(){let r=null;try{r=lieuxReprise()}catch(e){console.error('[REPRISE]',e)}
+  const out=_fo.apply(this,arguments);if(r)try{lieuxNouveaux(r)}catch(e){console.error('[REPRISE]',e)}return out}}
+{const _ng=newGame;newGame=function(){const r=_ng.apply(this,arguments);try{if(MONDE&&S&&typeof LIEUX_1607!=='undefined')S.lieux=LIEUX_1607.length}catch(e){}return r}}
+/* ---- États d'Europe : pas de ralliement en bloc ----
+   Le ralliement hérité de la campagne antique (bloc 021, joinAlliance) donne d'un coup toutes les villes d'un peuple mineur à une puissance.
+   Avec les villes du lot 2, le Saint-Empire en compte 38 : au banc d'équilibrage, les Provinces-Unies l'avalaient en neuf mois (9 → 47 villes).
+   En attendant la diplomatie européenne (traités, alliances sans annexion), un État neutre d'Europe qui compte au moins 3 villes en 1607
+   reste neutre : son attitude continue de monter, ses villes ne changent de maître que par les armes ou par traité. */
+const LIEUX_ETATS=(()=>{const c={};if(typeof LIEUX_1607!=='undefined')for(const r of LIEUX_1607)if(LIEUX_NEUTRES[r[4]])c[r[4]]=(c[r[4]]||0)+1;
+  return new Set(Object.keys(c).filter(k=>c[k]>=3))})();
+{const _ja=joinAlliance;joinAlliance=function(f,side){
+  if(MONDE&&LIEUX_ETATS.has(f)){
+    if(side===ME())log(`${FAC[f].n} : un État souverain ne se rallie pas en bloc. Il reste neutre et bien disposé.`);return}
+  return _ja.apply(this,arguments)}}

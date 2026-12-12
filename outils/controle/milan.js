@@ -50,7 +50,10 @@ module.exports = async function milan(p, dir) {
   }
   const save=await p.evaluate(()=>localStorage.getItem('bnw.monde.v1'));
   const reference=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','milan-1607.json'),'utf8'));
-  const summary=s=>[s.bnw,s.peo,s.day,s.gold.esp,s.armies.length,s.armies.filter(a=>a.side==='esp').map(a=>[a.at,a.food,a.units.map(u=>[u.t,u.men])])];
+  // La référence date des 312 premiers lieux. Les garnisons des lieux ajoutés ensuite (ticket #20, numéros 312 et plus) ne sont pas comparées ;
+  // la reprise complète de cette sauvegarde est vérifiée par lieux-reprise.js.
+  const anciennes=s=>s.armies.filter(a=>!(a.g&&a.at>=312));
+  const summary=s=>[s.bnw,s.peo,s.day,s.gold.esp,anciennes(s).length,anciennes(s).filter(a=>a.side==='esp').map(a=>[a.at,a.food,a.units.map(u=>[u.t,u.men])])];
   assert.deepEqual(summary(JSON.parse(save)),summary(reference));
   // Repasser par le chargeur de campagne et la migration des anciennes sauvegardes.
   await p.evaluate(json=>localStorage.setItem('bnw.monde.v1',json),JSON.stringify(reference));
