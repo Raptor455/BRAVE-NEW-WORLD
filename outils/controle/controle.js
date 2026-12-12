@@ -19,7 +19,8 @@
 //      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle ;
 //   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur ;
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
-//      et qu'une configuration venue de la campagne (anciens types quin/tri/trans) rend ses pertes sous les mêmes clés ;
+//      qu'une configuration venue de la campagne (anciens types quin/tri/trans, puis nouveaux types galion/fregate/flute/sloop/vaisseau)
+//      rend ses pertes sous les mêmes clés, et qu'une configuration avec de vraies côtes (land) se livre sans erreur ni navire à terre ;
 //  11. que la carte du monde (?carte=monde, si carte/monde/ est là) se charge et qu'une armée y marche ;
 //  11 bis. que le scénario 1607 (carte du monde, carte par défaut) démarre pour chaque puissance jouable et tienne 60 jours ;
 //  11 ter. que les lieux de 1607 et les nations amérindiennes (?carte=monde&lieux=1607) soient cohérents et jouables 30 jours ;
@@ -504,7 +505,8 @@ async function main() {
     try {
       p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
       const joue = async (hash) => {
-        await p.goto(base + 'naval.html?' + Date.now() + hash); // une nouvelle adresse : sinon le seul changement de # ne recharge pas la page await p.waitForFunction(() => window.__naval && window.__naval.S, null, { timeout: 60000 });
+        await p.goto(base + 'naval.html?' + Date.now() + hash); // une nouvelle adresse : sinon le seul changement de # ne recharge pas la page
+        await p.waitForFunction(() => window.__naval && window.__naval.S, null, { timeout: 60000 });
         return p.evaluate(() => { const N = window.__naval; N.aiBoth(true); N.begin(); let err = null;
           try { for (let i = 0; i < 48000 && !N.S.ended; i++) N.step(1); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
           const c = N.S.cnt; return { t: Math.round(N.S.time), fin: N.S.ended, w: N.S.winner, bordees: c.fire, coups: c.hit, enfilades: c.rake, res: N.results(), err }; });
@@ -529,6 +531,26 @@ async function main() {
       const pertes3 = r3.res.sides.reduce((a, s) => a + pertes(s), 0);
       const ok3 = !r3.err && !p.errs.length && r3.fin && [...cles3].every(k => NK.includes(k)) && r3.res.sides[0].start.vaisseau === 3 && r3.res.sides[1].start.sloop === 3 && pertes3 > 0;
       note('Bataille navale venue de la carte du monde : clés vaisseau/galion/fregate/flute/sloop', ok3, `${r3.t} s, clés ${[...cles3].join(',')}, ${pertes3} navires perdus` + (r3.err ? ' · ' + r3.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      // nouveaux types de la campagne (vague 1) : mêmes clés en retour
+      const b64 = c => '#n=' + Buffer.from(JSON.stringify(c)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const NOUV = ['galion', 'fregate', 'flute', 'sloop', 'vaisseau', 'brigantin'];
+      const cfgT = { place: 'Essai', year: '1650', sides: [{ nat: 'ang', name: 'A', sq: [{ n: 'V', t: 'vaisseau', k: 2 }, { n: 'G', t: 'galion', k: 2 }, { n: 'F', t: 'fregate', k: 3 }, { n: 'S', t: 'sloop', k: 2 }, { n: 'Fl', t: 'flute', k: 3, troops: 60 }] },
+        { nat: 'esp', name: 'B', sq: [{ n: 'G', t: 'galion', k: 4 }, { n: 'F', t: 'fregate', k: 3 }, { n: 'Br', t: 'brigantin', k: 2 }, { n: 'Fl', t: 'flute', k: 4, troops: 40 }] }], land: null };
+      const rT = await joue(b64(cfgT));
+      const clesT = new Set(rT.res.sides.flatMap(s => ['start', 'sunk', 'capt', 'prize', 'ground'].flatMap(k => Object.keys(s[k]))));
+      const okT = !rT.err && !p.errs.length && rT.fin && [...clesT].every(k => NOUV.includes(k)) && rT.res.sides[0].start.vaisseau === 2 && rT.res.sides[0].start.flute === 3 && rT.res.sides[1].start.brigantin === 2;
+      note('Bataille navale, nouveaux types (galion, fregate, flute, sloop, vaisseau) : mêmes clés', okT, `${rT.t} s, clés ${[...clesT].join(',')}` + (rT.err ? ' · ' + rT.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      // vraies côtes (polygones en mètres, comme les envoie la campagne sur la carte du monde) : se livre, aucun navire à terre au départ
+      const fCote = path.join(DEPOT, 'outils', 'naval', 'cotes', 'carthagene.json');
+      const land = fs.existsSync(fCote) ? JSON.parse(fs.readFileSync(fCote, 'utf8')).land : [[[-4600, -4600], [1800, -4600], [1500, 1500], [2400, 4200], [1200, 8600], [-4600, 8600]]];
+      const r4 = await joue(b64({ ...cfgT, place: 'Essai côte', land }));
+      const t4 = await p.evaluate(() => { const N = window.__naval; N.setup(); return { terre: N.LAND.length, min: Math.round(Math.min(...N.ships.map(s => N.sdist(s.x, s.y)))) }; });
+      // une terre en croix en plein sur la zone de déploiement : les escadres doivent être repoussées en mer
+      await p.goto(base + 'naval.html?' + Date.now() + b64({ ...cfgT, place: 'Essai croix', land: [[[2700, -4600], [3300, -4600], [3300, 8600], [2700, 8600]], [[-4600, 2400], [10600, 2400], [10600, 2600], [-4600, 2600]]] }));
+      await p.waitForFunction(() => window.__naval && window.__naval.S, null, { timeout: 60000 });
+      const t5 = await p.evaluate(() => { const N = window.__naval; return Math.round(Math.min(...N.ships.map(s => N.sdist(s.x, s.y)))); });
+      const ok4 = !r4.err && !p.errs.length && r4.fin && t4.terre > 0 && t4.min > 0 && t5 > 0;
+      note('Bataille navale près d\'une vraie côte', ok4, `${r4.t} s, ${t4.terre} terre(s), navire le plus près de la côte au départ à ${t4.min} m (terre en croix sur le déploiement : ${t5} m)` + (r4.err ? ' · ' + r4.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Bataille navale', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-naval.png') }).catch(() => {}); }
     if (p) await p.close();
   }
