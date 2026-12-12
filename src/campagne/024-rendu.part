@@ -206,6 +206,13 @@ function drawStatic(w,h,T){
   ctx.imageSmoothingEnabled=true;
   {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);
     if(MONDE)ctx.drawImage(relief.c,0,0,MW,MH);
+    // Deux glacis côté mer, recouverts côté terre par le masque suivant.
+    if(MONDE&&s>.35){
+      ctx.save();ctx.lineJoin='round';
+      ctx.strokeStyle='rgba(63,153,154,.22)';ctx.lineWidth=Math.min(13,20*z);coast();
+      ctx.strokeStyle='rgba(145,207,190,.32)';ctx.lineWidth=Math.min(5,8*z);coast();
+      ctx.restore()
+    }
     ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();
     ctx.save();ctx.clip(landSmooth);ctx.drawImage(relief.land,0,0,MW,MH);ctx.restore();paintRelief(w,h)}
   // texture de détail, fixée au monde

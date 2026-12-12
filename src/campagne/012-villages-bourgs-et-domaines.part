@@ -134,7 +134,8 @@ function drawVillagesDyn(s,z,x0,y0,x1,y1){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';const boxes=[];
   for(const v of L){if(v.k==='bourg'?s<2.5:v.k==='village'?s<6:s<14)continue;const X=view.ox+v.x*s,Y=view.oy+v.y*s+(s>=5?(v.k==='bourg'?.6:.4)*s+10:9);
     const b=[X-40,Y-9,X+40,Y+3];if(boxes.some(o=>o[0]<b[2]&&b[0]<o[2]&&o[1]<b[3]&&b[1]<o[3]))continue;boxes.push(b);
-    const ru=vRuined(v);ctx.font=(v.k==='bourg'?'600 11px':'italic 10px')+' Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.6)';ctx.strokeText(v.n,X,Y);ctx.fillStyle=ru?'rgba(220,170,150,.95)':sel&&sel.v===v.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(v.n,X,Y)}
+    ctx.save();nordDroit(X,view.oy+v.y*s);
+    const ru=vRuined(v);ctx.font=(v.k==='bourg'?'600 11px':'italic 10px')+' Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,22,14,.6)';ctx.strokeText(v.n,X,Y);ctx.fillStyle=ru?'rgba(220,170,150,.95)':sel&&sel.v===v.id?'#ffe9a8':'rgba(244,236,214,.95)';ctx.fillText(v.n,X,Y);ctx.restore()}
   if(sel&&sel.v!=null){const v=VIL[sel.v],X=view.ox+v.x*s,Y=view.oy+v.y*s;ctx.strokeStyle='rgba(255,233,168,.95)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X,Y,Math.max(9,(v.k==='bourg'?.6:.35)*s),0,7);ctx.stroke()}
   ctx.restore()}
 function pickVillage(mx,my){const s=view.s;if(s<1.2)return null;const [wx,wy]=toWorld(mx,my),r=Math.max(10/s,.5);let best=null,bd=1e9;
