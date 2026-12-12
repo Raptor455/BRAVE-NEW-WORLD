@@ -1,14 +1,23 @@
 /* ================= CAMP FORTIFIÉ : enceinte, tentes, feux, régiments ================= */
 function campLayout(a){const n=Math.max(1,a.units.length),sp=UNIT_KM*2.1,cols=Math.max(4,Math.ceil(Math.sqrt((n+2)*1.4)));let rows,cells;
-  // le centre du camp reste libre pour le prétoire du général
+  // le centre du camp reste libre pour le quartier du général
   const off=(v,m)=>(v-(m-1)/2)*sp+(v>=m/2?sp*.25:-sp*.25);
   for(rows=Math.max(3,Math.ceil((n+1)/cols));;rows++){cells=[];for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const x=off(k,cols),y=off(r,rows);if(Math.abs(x)<sp*.7||Math.abs(y)<sp*.7)continue;cells.push([x,y])}if(cells.length>=n)break}
   cells.sort((p,r)=>(p[1]-r[1])||(p[0]-r[0]));
   return {n,cols,rows,sp,cells,W:cols*sp+UNIT_KM*3.4,H:rows*sp+UNIT_KM*3.6}}
-function tent(x,y,w,c,big){const h=w*.7;ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(x-w/2+w*.12,y-h/2+h*.2,w,h);
-  ctx.fillStyle=big?`rgb(${Math.round(c[0]*.6+90)},${Math.round(c[1]*.6+90)},${Math.round(c[2]*.6+90)})`:'#ece2c6';ctx.fillRect(x-w/2,y-h/2,w,h);
-  ctx.fillStyle='rgba(120,100,70,.35)';ctx.fillRect(x-w/2,y,w,h/2);ctx.strokeStyle='rgba(70,55,35,.85)';ctx.lineWidth=Math.max(.6,w*.06);ctx.strokeRect(x-w/2,y-h/2,w,h);
-  ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.lineTo(x+w/2,y);ctx.stroke()}
+function tent(x,y,w,c,big){
+  campTent(x,y+w*.36,w,big?'rgb('+c.join(',')+')':'#ecdebb','#47331f')
+}
+function factionnaire1607(x,y,size,c,step){
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  const swing=Math.sin(step)*.13;
+  ctx.strokeStyle='#271f19';ctx.lineWidth=.14;ctx.beginPath();ctx.moveTo(-.08,0);ctx.lineTo(-.12+swing,.4);ctx.moveTo(.08,0);ctx.lineTo(.12-swing,.4);ctx.stroke();
+  ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(-.21,-.32,.42,.55);ctx.fillStyle='#242326';
+  ctx.fillRect(-.19,-.52,.38,.23);ctx.fillRect(-.3,-.4,.6,.09);ctx.fillStyle='#f2dcad';ctx.fillRect(-.16,-.34,.32,.09);
+  ctx.strokeStyle='#33241d';ctx.lineWidth=.086;ctx.beginPath();ctx.moveTo(.18,.31);ctx.lineTo(.33+swing*.5,-1);ctx.stroke();
+  ctx.fillStyle='#d2cbb6';ctx.fillRect(.27+swing*.5,-1.09,.11,.17);
+  ctx.restore()
+}
 function fire(x,y,r,T,seed){const fl=.75+.25*Math.sin(T*9+seed*3)+.1*Math.sin(T*23+seed);ctx.fillStyle='rgba(255,200,90,.25)';ctx.beginPath();ctx.arc(x,y,r*2.2*fl,0,7);ctx.fill();
   ctx.fillStyle=`rgba(255,${130+Math.floor(70*fl)},40,.95)`;ctx.beginPath();ctx.arc(x,y,r*fl,0,7);ctx.fill();
   for(let k=0;k<3;k++){const ph=(T*.35+k/3+seed*.13)%1;ctx.fillStyle=`rgba(90,85,80,${.35*(1-ph)})`;ctx.beginPath();ctx.arc(x+ph*r*2,y-r-ph*r*7,r*(.8+ph*1.6),0,7);ctx.fill()}}
@@ -52,7 +61,7 @@ function campFormation(a,s){
   // sol battu, fossé
   ctx.fillStyle='rgba(150,122,82,.38)';ctx.fillRect(x0,y0,W,H);
   ctx.strokeStyle='rgba(60,45,25,.55)';ctx.lineWidth=Math.max(2,.09*s);ctx.strokeRect(x0-q*.35,y0-q*.35,W+q*.7,H+q*.7);
-  // rues : via principalis et via praetoria
+  // rues : axes de circulation du camp
   ctx.strokeStyle='rgba(205,185,140,.7)';ctx.lineWidth=Math.max(1.5,q*.35);ctx.beginPath();ctx.moveTo(x0,cy);ctx.lineTo(x0+W,cy);ctx.moveTo(cx,y0);ctx.lineTo(cx,y0+H);ctx.stroke();
   // palissade, construite au fil de la journée ; portes au milieu de chaque côté
   const gap=q*.9,lw=Math.max(1.5,.05*s),sides=[[x0,y0,x0+W,y0],[x0+W,y0,x0+W,y0+H],[x0+W,y0+H,x0,y0+H],[x0,y0+H,x0,y0]];
@@ -65,6 +74,18 @@ function campFormation(a,s){
     if(left>=mid+gap/2){const gx=ax+ux*mid,gy=ay+uy*mid,tw=Math.max(3,q*.32);ctx.fillStyle='#6b4a2a';ctx.strokeStyle=dark;ctx.lineWidth=1;
       for(const sg of [-1,1]){ctx.fillRect(gx+ux*sg*gap/2-tw/2,gy+uy*sg*gap/2-tw/2,tw,tw);ctx.strokeRect(gx+ux*sg*gap/2-tw/2,gy+uy*sg*gap/2-tw/2,tw,tw)}}
     left-=len}
+  // Saillants de terre aux quatre angles. Le tracé reste hors des portes et de la zone cliquable.
+  if(q>=10&&prog>=1){
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      ctx.save();ctx.translate(cx+sx*W/2,cy+sy*H/2);ctx.scale(sx*q,sy*q);
+      ctx.beginPath();ctx.moveTo(-.82,0);ctx.lineTo(-.62,.44);ctx.lineTo(.65,.65);ctx.lineTo(.44,-.62);ctx.lineTo(0,-.82);
+      ctx.fillStyle='#a9895c';ctx.fill();ctx.lineJoin='round';
+      for(const [color,width] of [['#4d3927',.23],['#94723f',.165],['#d2ae6d',.063]]){
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
   // ouvriers sur la palissade inachevée
   if(prog<1){let d=per*prog;for(const [ax,ay,bx,by] of sides){const len=Math.hypot(bx-ax,by-ay);if(d<=len){const ux=(bx-ax)/len,uy=(by-ay)/len;
       for(let k=0;k<6;k++){const o=d-(k*q*.35)+Math.sin(T*4+k)*q*.1;ctx.fillStyle=k%2?'#3a2a1a':'#c9a36a';ctx.beginPath();ctx.arc(ax+ux*o-uy*q*.2,ay+uy*o+ux*q*.2,Math.max(1.2,q*.07),0,7);ctx.fill()}break}d-=len}}
@@ -78,7 +99,7 @@ function campFormation(a,s){
     if(fo<.35)fire(x+q*.95,y-q*.2,Math.max(1.6,q*.1)*(1-fo*2),T,i)});
   if(sel&&sel.a===a){ctx.fillStyle='rgba(255,243,196,.35)';pts.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,q*.9,0,7);ctx.fill()})}
   U.forEach((u,i)=>unitSq(pts[i][0],pts[i][1],q,u,c,dark));
-  // prétoire au carrefour : pavillon du général
+  // quartier au carrefour : pavillon du général
   if(fo<.7)pavilion(cx,cy,q,c,T,a);else if(fo<1){const R=Math.max(8,q);ctx.fillStyle='#8a6038';ctx.strokeStyle='rgba(26,18,10,.9)';ctx.lineWidth=.8;ctx.fillRect(cx-R*.6,cy-R*.25,R*1.2,R*.5);ctx.strokeRect(cx-R*.6,cy-R*.25,R*1.2,R*.5);ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fillRect(cx-R*.45,cy-R*.18,R*.9,R*.36)}
   // sentinelles qui font le tour de l'enceinte
   if(a.camp.ok&&q>=6)for(let k=0;k<4;k++){let d=((T*.04*per/4)+k*per/4)%per;for(const [ax,ay,bx,by] of sides){const len=Math.hypot(bx-ax,by-ay);if(d<=len){const ux=(bx-ax)/len,uy=(by-ay)/len;ctx.fillStyle='#2b1c0e';ctx.beginPath();ctx.arc(ax+ux*d-uy*q*.18,ay+uy*d+ux*q*.18,Math.max(1.3,q*.07),0,7);ctx.fill();break}d-=len}}

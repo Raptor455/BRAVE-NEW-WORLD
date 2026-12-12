@@ -30,6 +30,7 @@ drawDynamic=function(w,h,s,z,inV){try{drawRegionLabels(s)}catch(e){}return _draw
 
 // ---- départ de 218 ----
 function mecaStart(){
+  if(MONDE){S.meca=1;S.otages=false;S.t0=0;return}
   for(const f in FAC)if(FAC[f].trib&&S.fac[f]){S.fac[f].st='tribut_car';S.fac[f].fid=62;S.fac[f].car=Math.max(S.fac[f].car,45)}
   S.otages=true;S.meca=1;S.t0=N.filter(n=>!n.col&&S.own[n.id]==='car').length;
   const U=(t,n)=>Array.from({length:n},()=>({t,men:UT[t].men}));
@@ -54,7 +55,7 @@ afterLoad=function(){
   // anciennes sauvegardes : nouveaux lieux et nouveaux peuples
   for(const n of N)if(n.o0&&!(n.id in S.own)&&!n.col&&!S.meca)S.own[n.id]=n.o0;
   for(const f in FAC)if(FAC[f].a&&!S.fac[f])S.fac[f]={car:FAC[f].a[0],rom:FAC[f].a[1],st:FAC[f].trib?'tribut_car':'neutre',cd:0,fid:55};
-  if(S.otages==null)S.otages=ownerN(NI.saguntum)==='car';
+  if(S.otages==null)S.otages=!MONDE&&ownerN(NI.saguntum)==='car';
   S.meca=1;territoryDirty=true;if(typeof socInit==='function')socInit();
   return _afterLoadM.apply(this,arguments);
 };

@@ -7,13 +7,13 @@ function cmdMove(e){const d=drag;if(e.pointerId!==d.id)return true;
   if(!e.buttons&&e.pointerType==='mouse'){drag=null;return false}           // bouton relâché sans pointerup : on lâche la carte
   if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>(d.btn===2?8:d.pan?5:10))d.moved=true;
   if(d.btn===0&&!d.touch&&d.moved){d.box=true;d.bx=e.clientX;d.by=e.clientY}
-  if(d.pan&&d.moved){view.ox+=e.clientX-d.lx;view.oy+=e.clientY-d.ly;clampView()}
+  if(d.pan&&d.moved){panCarte(e.clientX-d.lx,e.clientY-d.ly)}
   d.lx=e.clientX;d.ly=e.clientY;return d.pan&&d.moved}
 
 /* ---- cadre de sélection au clic gauche + groupe d'armées (ordre de marche donné à tout le groupe) ---- */
 let GRP=[],GRPlead=null;                                   // armées sélectionnées en plus de sel.a
 const grpOk=a=>a&&!a.dead&&isMine(a)&&!a.ship&&S.armies.includes(a);
-const grpScr=a=>[view.ox+a._p[0]*view.s+(a.inG?16:0),view.oy+a._p[1]*view.s-(a.inG?10:a.g?0:18)];
+const grpScr=a=>{const [x,y]=toScreen(...a._p);return [x+(a.inG?16:0),y-(a.inG?10:a.g?0:18)]};
 function grpSync(){if(!sel||!sel.a||sel.a!==GRPlead){GRP=[];GRPlead=null;return}GRP=GRP.filter(a=>grpOk(a)&&a!==sel.a)}
 function grpSet(list){list=list.filter(grpOk);if(!list.length)return false;sel={a:list[0]};GRPlead=list[0];GRP=list.slice(1);preview=null;renderAll();return true}
 function cmdBox(d,e){const rc=cv.getBoundingClientRect(),x0=Math.min(d.x,e.clientX)-rc.left,x1=Math.max(d.x,e.clientX)-rc.left,y0=Math.min(d.y,e.clientY)-rc.top,y1=Math.max(d.y,e.clientY)-rc.top;
@@ -51,7 +51,7 @@ function cmdShift(e){const rc=cv.getBoundingClientRect(),a=pickArmy(e.clientX-rc
   let last=performance.now();
   (function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     if(held.size&&$('modal').hidden){const bf=$('battle3d');if(!bf){let x=0,y=0;for(const c of held){x+=K[c][0];y+=K[c][1]}
-      const n=Math.hypot(x,y);if(n){const sp=(held.shift?2.5:1)*Math.max(500,Math.min(cv.clientWidth,cv.clientHeight)*.9);view.ox+=x/n*sp*dt;view.oy+=y/n*sp*dt;clampView()}}}
+      const n=Math.hypot(x,y);if(n){const sp=(held.shift?2.5:1)*Math.max(500,Math.min(cv.clientWidth,cv.clientHeight)*.9);panCarte(x/n*sp*dt,y/n*sp*dt)}}}
     requestAnimationFrame(loop)})(last);
   window.addEventListener('keydown',e=>{if(e.key==='Shift')held.shift=true});window.addEventListener('keyup',e=>{if(e.key==='Shift')held.shift=false});
 })();

@@ -58,8 +58,9 @@ const dvClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dvR=v=>Math.round(v);
 const dvSg=v=>(v>=0?'+':'−')+Math.abs(Math.round(v));
 // puissances : DVE() = l'ennemi principal du joueur de cet écran (Rome tant qu'il y est), DVF() = tous ses ennemis, dvFoeAl(st) = allié d'un de ses ennemis
-const DVE=()=>mainFoe(ME()),DVF=()=>foesOf(ME()),dvFoeAl=st=>!!st&&st.startsWith('allie_')&&atWar(ME(),st.slice(6));
-const dvEnemy=()=>sideName(DVE()),dvMe=()=>sideName(ME()); // en mode Rome (miroir), FAC.car est Rome ; en Macédoine, FAC.car est la Macédoine
+const dvOpposition=F=>Number(F[DVE()])||0;
+const DVE=()=>S?.bnw?(foesOf(ME())[0]||null):mainFoe(ME()),DVF=()=>foesOf(ME()),dvFoeAl=st=>!!st&&st.startsWith('allie_')&&atWar(ME(),st.slice(6));
+const dvEnemy=()=>DVE()?sideName(DVE()):'vos adversaires',dvMe=()=>sideName(ME()); // en mode Rome (miroir), FAC.car est Rome ; en Macédoine, FAC.car est la Macédoine
 const DV_SG={cyr:'Cyrène',mas:'Massalia',syr:'Syracuse',mac:'la Macédoine',ach:'la Ligue achéenne',ath:'Athènes',per:'Pergame',les:'Lesbos',byz:'Byzance',bit:'la Bithynie',sel:'l’Empire séleucide',rho:'Rhodes'};
 const dvC=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const dvLes=f=>DV_SG[f]||'les '+FAC[f].n;
@@ -93,7 +94,7 @@ function dvWants(f){const F=S.fac[f],P=dvP(f),T=dvTr(f),L=[];
     else if(k==='protect'){const rn=dvNear(f,DVF(),220),cn=dvNear(f,ME(),220,3),pr=dvActive(f).some(p=>p.k==='def');
       if(!rn)L.push({k,t:`Être protégés de ${dvEnemy()}`,st:pr?'part':'open',v:pr?4*S.dv.rep/60:0,how:'Aucune menace pour l’instant.'});
       else if(cn>=rn*.6)L.push({k,t:`Être protégés de ${dvEnemy()}`,st:'ok',v:10,how:'Vos armées couvrent leurs terres.'});
-      else L.push({k,t:`Être protégés de ${dvEnemy()}`,st:'bad',v:pr?0:-6,how:pr?'Les légions approchent ; vous avez promis de les défendre.':'Les légions approchent et vous êtes loin. Une armée proche ou une promesse de défense les rassurerait.'})}
+      else L.push({k,t:`Être protégés de ${dvEnemy()}`,st:'bad',v:pr?0:-6,how:pr?'Les troupes approchent ; vous avez promis de les défendre.':'Les troupes approchent et vous êtes loin. Une armée proche ou une promesse de défense les rassurerait.'})}
     else if(k==='mariage'){if(!['num','mae'].includes(f))continue;
       L.push(S.mar===f?{k,t:'Une alliance de sang',st:'ok',v:12,how:'Une fille de grande famille carthaginoise est reine chez eux.'}:S.mar?{k,t:'Une alliance de sang',st:'bad',v:-8,how:`Vous avez marié leur rival (${FAC[S.mar].n}).`}:{k,t:'Une alliance de sang',st:'open',v:0,how:'Offrez un mariage royal dans une négociation.'})}
     else if(k==='ville'){const id=w[1];if(NI[id]==null)continue;const o=ownerN(NI[id]);
@@ -125,12 +126,12 @@ function dvDisp(f){const F=S.fac[f],T=dvTr(f),C=dvTrust(f),I=dvInterest(f),K=dvF
 /* ---- négociation ---- */
 const DV_DEM={
   pass:{n:'Droit de passage',d:'Vos armées traversent leurs terres sans les fâcher.',ok:F=>F.st==='neutre'&&!F.pass,v:(f,F)=>8+(dvNear(f,DVF(),220)?10:0)},
-  neut:{n:'Neutralité (2 ans)',d:`Ils s'engagent à ne pas s'allier à ${dvEnemy()} pendant deux ans.`,ok:F=>F.st==='neutre'&&!(F.neu>S.day),v:(f,F)=>10+Math.max(0,F[DVE()])*.2},
-  pact:{n:"Traité d'amitié",d:'Ils gardent leurs villes, ouvrent leurs routes et peuvent vous prêter des troupes.',ok:F=>F.st==='neutre',v:(f,F)=>25+Math.max(0,F[DVE()])*.15},
+  neut:{n:'Neutralité (2 ans)',d:`Ils s'engagent à ne pas s'allier à ${dvEnemy()} pendant deux ans.`,ok:F=>F.st==='neutre'&&!(F.neu>S.day),v:(f,F)=>10+Math.max(0,dvOpposition(F))*.2},
+  pact:{n:"Traité d'amitié",d:'Ils gardent leurs villes, ouvrent leurs routes et peuvent vous prêter des troupes.',ok:F=>F.st==='neutre',v:(f,F)=>25+Math.max(0,dvOpposition(F))*.15},
   troops:{n:'Des troupes',d:'2 ou 3 régiments de leur peuple rejoignent vos armées.',ok:F=>F.st==='pacte_'+ME()||F.st==='tribut_'+ME(),v:()=>15},
   hostD:{n:'Des otages',d:`Leurs fils de chefs chez vous : ils ne pourront plus s'allier à ${dvEnemy()}.`,ok:F=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&!F.otD,v:()=>18},
   trib:{n:'Tribut',d:'Ils deviennent vos tributaires et paient la moitié du revenu de leurs villes. Seule la crainte les y décide.',ok:F=>F.st==='neutre',v:(f,F)=>45},
-  ally:{n:'Alliance',d:'Ils rejoignent votre camp avec leurs villes et leurs troupes.',ok:F=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st),v:(f,F)=>F.st==='tribut_'+ME()?35:55+Math.max(0,F[DVE()])*.3},
+  ally:{n:'Alliance',d:'Ils rejoignent votre camp avec leurs villes et leurs troupes.',ok:F=>['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st),v:(f,F)=>F.st==='tribut_'+ME()?35:55+Math.max(0,dvOpposition(F))*.3},
   peace:{n:'La paix',d:'Fin de la guerre : ils redeviennent neutres.',ok:F=>F.st==='guerre_'+ME(),v:(f,F)=>20}
 };
 function dvTownsFor(f){const T=dvTowns(f);const want=new Set();for(const w of dvP(f).w){if(w[0]==='chasse')w[1].forEach(id=>want.add(id));if(w[0]==='ville')want.add(w[1])}
@@ -190,7 +191,7 @@ function dvArrive(e){dvInit();const f=e.f,F=S.fac[f];if(!F)return;F.cd=1;const o
   if(o.gold>0){F.dvg=(F.dvg||0)+o.gold;gave.push(o.gold+' or')}
   if(o.town&&dvGiveTown(o.town,f))gave.push(N[NI[o.town]].n);
   if(o.host&&!F.ot){F.ot=1;gave.push('des otages')}
-  if(o.marr&&!S.mar&&['num','mae'].includes(f)){S.mar=f;F[DVE()]-=10;gave.push('un mariage royal')}
+  if(o.marr&&!S.mar&&['num','mae'].includes(f)){S.mar=f;if(DVE())F[DVE()]=dvOpposition(F)-10;gave.push('un mariage royal')}
   const P=[];
   if(o.sub>0)P.push(dvPromise({f,k:'pay',amt:o.sub,left:12,dm:e.dm}));
   if(o.def)P.push(dvPromise({f,k:'def',until:Math.floor(S.day)+720}));
@@ -274,14 +275,14 @@ const DV_REQ={
     t:(f,r)=>`Leurs récoltes ont brûlé. ${dvAsk(f)} ${r.amt} or pour acheter du blé.`,yes:r=>`Envoyer ${r.amt} or`,cost:r=>r.amt,
     acc:(f,r)=>{const F=S.fac[f],v=8+Math.round(r.amt/12);F[ME()]=Math.min(100,F[ME()]+v);F.dvg=(F.dvg||0)+r.amt;return `confiance +${v}`},ref:f=>{S.fac[f][ME()]-=5;return 'confiance −5'}},
   aide:{ok:f=>dvNear(f,DVF(),250)>0&&!dvActive(f).some(p=>p.k==='def'),mk:()=>({}),
-    t:(f)=>`Les légions approchent de leurs terres. ${dvAsk(f)} votre parole : défendre leurs villes pendant un an.`,yes:()=>'Promettre',cost:()=>0,
+    t:(f)=>`Les troupes approchent de leurs terres. ${dvAsk(f)} votre parole : défendre leurs villes pendant un an.`,yes:()=>'Promettre',cost:()=>0,
     acc:(f)=>{dvPromise({f,k:'def',until:Math.floor(S.day)+360});S.fac[f][ME()]=Math.min(100,S.fac[f][ME()]+6);return 'confiance +6, promesse de défense'},ref:f=>{S.fac[f][ME()]-=4;S.fac[f][DVE()]=Math.min(100,S.fac[f][DVE()]+6);return `confiance −4, ils se tournent vers ${dvEnemy()}`}},
   riv:{ok:f=>dvRivalsFor(f).length>0&&!dvActive(f).some(p=>p.k==='riv'),mk:f=>({r:dvRivalsFor(f)[0]}),
     t:(f,r)=>`${dvAsk(f)} de porter la guerre chez ${dvLes(r.r)}, leurs ennemis : promettez-vous de prendre une de leurs villes d'ici un an ?`,yes:()=>'Promettre',cost:()=>0,
     acc:(f,r)=>{dvPromise({f,k:'riv',r:r.r,until:Math.floor(S.day)+360});S.fac[f][ME()]=Math.min(100,S.fac[f][ME()]+6);return 'confiance +6, promesse de guerre'},ref:f=>{S.fac[f][ME()]-=3;return 'confiance −3'}},
   rompass:{ok:f=>S.fac[f].st==='neutre'&&dvNear(f,DVF(),300)>0,mk:()=>({amt:60}),
-    t:(f,r)=>`${dvEnemy()} exige le passage de ses légions par leurs terres. Pour oser refuser, ils vous demandent ${r.amt} or.`,yes:r=>`Payer ${r.amt} or`,cost:r=>r.amt,
-    acc:(f)=>{const F=S.fac[f];F[DVE()]-=10;F.noR=Math.floor(S.day)+180;F[ME()]=Math.min(100,F[ME()]+4);return `confiance +4, ils ferment leur porte aux émissaires de ${dvEnemy()} pour six mois`},ref:f=>{S.fac[f][DVE()]=Math.min(100,S.fac[f][DVE()]+8);return `ils cèdent à ${dvEnemy()}`}}
+    t:(f,r)=>`${dvEnemy()} exige le passage de ses troupes par leurs terres. Pour oser refuser, ils vous demandent ${r.amt} or.`,yes:r=>`Payer ${r.amt} or`,cost:r=>r.amt,
+    acc:(f)=>{const F=S.fac[f];if(DVE())F[DVE()]=dvOpposition(F)-10;F.noR=Math.floor(S.day)+180;F[ME()]=Math.min(100,F[ME()]+4);return `confiance +4, ils ferment leur porte aux émissaires de ${dvEnemy()} pour six mois`},ref:f=>{if(DVE())S.fac[f][DVE()]=Math.min(100,dvOpposition(S.fac[f])+8);return `ils cèdent à ${dvEnemy()}`}}
 };
 function dvReqMonthly(){const D=Math.floor(S.day);if(S.dv.req.filter(r=>!r.st).length>=2)return;
   const cand=Object.keys(S.fac).filter(f=>{const F=S.fac[f];return DV_P[f]&&['neutre','pacte_'+ME(),'tribut_'+ME()].includes(F.st)&&F[ME()]>-10&&contact(ME(),f)&&!S.dv.req.some(r=>r.f===f&&!r.st)});
@@ -436,7 +437,7 @@ function dvFiche(f){const F=S.fac[f],P=dvP(f),T=dvTr(f),D=dvDisp(f),c=contact(ME
     <div class="dv-g"><div class="t"><span>Intérêt</span><span>${dvSg(D.I.v)}</span></div>${dvBar(D.I.v,-50,50,'var(--gold,#d8b25a)')}${dvLi(D.I.L)}</div>
     <div class="dv-g"><div class="t"><span>Crainte</span><span>${dvSg(D.K.v)}</span></div>${dvBar(D.K.v,-50,50,'#b0703a')}${dvLi(D.K.L)}</div>
    </div>
-   <div class="sub" style="margin-top:6px">Leur confiance en ${dvEnemy()} : <b>${dvR(F[DVE()])}</b>${renv?` · <span class="dv-neg">${renv} ambassade${renv>1?'s':''} de ${dvEnemy()} en route vers eux</span>`:''} · Disposition d'ensemble envers vous : <b>${dvSg(D.v)}</b></div>
+   <div class="sub" style="margin-top:6px">${DVE()?`Leur confiance en ${dvEnemy()} · <b>${dvR(dvOpposition(F))}</b>`:'Aucune puissance ennemie'}${renv?` · <span class="dv-neg">${renv} ambassade${renv>1?'s':''} de ${dvEnemy()} en route vers eux</span>`:''} · Disposition d'ensemble envers vous : <b>${dvSg(D.v)}</b></div>
    <div class="dv-sec"><b>Ce qu'ils veulent</b><ul class="dv-w">${W||'<li><span></span><span class="sub">Rien de particulier.</span></li>'}</ul>${rel?`<div class="sub" style="margin-top:4px">${rel}</div>`:''}</div>
    ${prom?`<div class="dv-sec"><b>Votre parole envers eux</b><ul class="dv-w">${prom}</ul></div>`:''}
    <div class="row" style="margin-top:12px">${canNeg?`<button type="button" class="go" id="dvNeg" ${why?'disabled':''}>Négocier…</button>`:''}${why?`<span class="sub">${why}</span>`:''}</div>`}
@@ -477,6 +478,7 @@ function dvRender(){dvInit();const keys=Object.keys(S.fac);if(!keys.length){moda
   const keepList=$('mcard')&&$('mcard').querySelector('.dv-list'),st=keepList?keepList.scrollTop:0;
   modal(html);const M=$('mcard');M.classList.add('wide','dv-win');
   const L=M.querySelector('.dv-list');if(L){L.scrollTop=st;const on=L.querySelector('.dv-row.on');if(on&&(on.offsetTop<L.scrollTop||on.offsetTop+on.offsetHeight>L.scrollTop+L.clientHeight))L.scrollTop=on.offsetTop-L.clientHeight/2}
+  if(MONDE)indexDiplomatique(M,st);
   M.querySelectorAll('[data-dvf]').forEach(r=>r.onclick=()=>{DVS.f=r.dataset.dvf;DVS.view='fiche';DVS.offer=null;dvRender()});
   M.querySelectorAll('[data-dvy]').forEach(b=>b.onclick=()=>{dvAnswer(+b.dataset.dvy,true);dvRender()});
   M.querySelectorAll('[data-dvn]').forEach(b=>b.onclick=()=>{dvAnswer(+b.dataset.dvn,false);dvRender()});
@@ -519,7 +521,7 @@ function dvIta(prev){DVS.tab='ita';prev();const M=$('mcard');if(!M)return;M.clas
   $('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};
   try{if(typeof mirFix==='function')mirFix(M)}catch(e){}}
 {const _odDV=openDip;openDip=function(a){if(typeof NO_DIP!=='undefined'&&NO_DIP)return;if(!S||!S.fac)return _odDV.apply(this,arguments);
-  if(typeof a==='string'&&S.fac[a]){DVS.f=a;DVS.tab='peu';if(DVS.view==='neg'&&DVS.offer&&DVS._f!==a)DVS.view='fiche'}
+  if(typeof a==='string'&&S.fac[a]){DVS.recherche='';DVS.filtre='all';DVS.f=a;DVS.tab='peu';if(DVS.view==='neg'&&DVS.offer&&DVS._f!==a)DVS.view='fiche'}
   else if(a&&typeof a==='object'&&a.type&&typeof sel!=='undefined'&&sel&&sel.n!=null){const o=ownerN(sel.n);if(o&&S.fac[o]){DVS.f=o;DVS.tab='peu';DVS.view='fiche'}}
   DVS._f=DVS.f;if(DVS.tab==='pw'&&a==null&&pwActive())return dvPwRender();if(DVS.tab==='ita'&&typeof SOCII!=='undefined'&&!(typeof isMac==='function'&&isMac())&&!S.bnw)return dvIta(()=>_odDV.call(this));DVS.tab='peu';return dvRender()}}
 // clic sur une région (fil des mécaniques) : la fiche du peuple, ou l'onglet des alliés italiens

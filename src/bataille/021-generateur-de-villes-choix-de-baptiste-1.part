@@ -10,6 +10,9 @@ function genRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 function clipHalf(poly,nx,ny,c){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=nx*a[0]+ny*a[1]-c,db=nx*b[0]+ny*b[1]-c;if(da<=0)out.push(a);if((da<0)!==(db<0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out}
 // styles par culture : citadelle, place, quartiers, toits, temples, théâtre, part des villes perchées, cultures des champs
 const GSTY={
+ bnw:{cit:'la citadelle',pl:'marché',bw:[28,38],bh:[45,66],jit:.24,dens:.88,split:2,
+   roof:['#996246','#a77355','#854e38','#886d57','#976954','#635956'],tmp:[0,0],hill:.34,
+   mix:{ble:.34,orge:.23,jachere:.12,vigne:.04,olive:0,pre:.27}},
  gre:{cit:"l'acropole",pl:'agora',bw:[28,34],bh:[56,80],jit:.08,dens:.96,split:2,roof:['#f2ead4','#ebe0c4','#e8d6b0','#f4eedc','#dccaa4','#e2c9a0'],tmp:[1,3],th:1,hill:.4,mix:{ble:.22,orge:.12,jachere:.12,vigne:.2,olive:.28,pre:.06}},
  pun:{cit:'la citadelle',pl:'place',bw:[26,32],bh:[50,70],jit:.1,dens:.97,split:2,roof:null,tmp:[1,3],hill:.3,mix:{ble:.3,orge:.14,jachere:.08,vigne:.14,olive:.26,pre:.08}},
  ita:{cit:"l'arx",pl:'forum',bw:[30,38],bh:[60,90],jit:.12,dens:.93,split:2,roof:['#d9a07a','#cf9068','#e2b48e','#c98660','#e8c4a0','#d49a74','#efe5cc'],tmp:[1,3],hill:.5,mix:{ble:.32,orge:.14,jachere:.1,vigne:.18,olive:.18,pre:.08}},
@@ -81,7 +84,7 @@ function genBuild(k,e){const [cu,sz,port,seaS,rv,name]=e,S=GSTY[cu]||GSTY.ita,r=
       if(A.length>2)dist.push(Object.assign({},base,{p:A,ang:ang0}));if(B.length>2)dist.push(Object.assign({},base,{p:B,ang:ang0+rr(.25,.6)*(r()<.5?-1:1)}))}
     else dist.push(Object.assign({},base,{p:inside,ang:ang0}))}
   const xs=inside.map(q=>q[0]),ys=inside.map(q=>q[1]),X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
-  const temples=[],nT=Math.round(rr(S.tmp[0],S.tmp[1]+.99))+sz-1;for(let t=0;t<400&&temples.length<nT;t++){const x=rr(X0,X1),y=rr(Y0,Y1);if(!insideS(x,y,60)||Math.hypot(x,y)<rc*1.25/1.5*1.5+40||plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<90)||temples.some(q=>Math.hypot(q[0]-x,q[1]-y)<110))continue;
+  const temples=[],nT=cu==='bnw'?0:Math.round(rr(S.tmp[0],S.tmp[1]+.99))+sz-1;for(let t=0;t<400&&temples.length<nT;t++){const x=rr(X0,X1),y=rr(Y0,Y1);if(!insideS(x,y,60)||Math.hypot(x,y)<rc*1.25/1.5*1.5+40||plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<90)||temples.some(q=>Math.hypot(q[0]-x,q[1]-y)<110))continue;
     temples.push(cu==='cel'?[Math.round(x),Math.round(y),18,15,ang0]:[Math.round(x),Math.round(y),Math.round(rr(22,32)),Math.round(rr(13,19)),ang0])}
   const blds=[];if(S.th&&sz>=2){for(let t=0;t<60;t++){const a=rr(0,TAU),d=rc*1.25/1.5+rr(50,90),x=Math.cos(a)*d,y=Math.sin(a)*d;if(insideS(x,y,50)&&!plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<80)){blds.push([Math.round(x),Math.round(y),46,46,a+Math.PI/2,'theatre']);break}}}
   if(port&&(cu==='pun'||cu==='gre')){const sw=walls.filter(w=>w.c===10).sort((a,b)=>pathLen(b.p)-pathLen(a.p))[0];if(sw&&pathLen(sw.p)>140){const L=pathLen(sw.p),q0=along(sw.p,.45),q1=along(sw.p,.55),a=Math.atan2(q1[1]-q0[1],q1[0]-q0[0]),m=along(sw.p,.5);let nx=-Math.sin(a),ny=Math.cos(a);if(!inPoly(m[0]+nx*30,m[1]+ny*30,inside)){nx=-nx;ny=-ny}
@@ -103,7 +106,7 @@ function genBuild(k,e){const [cu,sz,port,seaS,rv,name]=e,S=GSTY[cu]||GSTY.ita,r=
     water.push({k:'fleuve',n:'',p:L1.concat(L2.reverse()),holes:bridges,bridges})}
   // relief et campagne
   const hills=[{x:0,y:0,rx:rc*1.25/1.5*1.9,ry:rc*1.25/1.5*1.7,n:'',p:citP.map(([x,y])=>[Math.round(x*1.25/1.5*1.9),Math.round(y*1.25/1.5*1.9)])}];
-  const country={ang:ang0+rr(-.4,.4),tombs:300+sz*120,farms:.14,mix:S.mix};
+  const country={ang:ang0+rr(-.4,.4),tombs:cu==='bnw'?0:300+sz*120,farms:.14,mix:S.mix};
   if(hill){const rel=inside.map(([x,y])=>[Math.round(cen[0]+(x-cen[0])*1.45),Math.round(cen[1]+(y-cen[1])*1.45)]);const H={x:cen[0],y:cen[1],rx:(X1-X0)*.72,ry:(Y1-Y0)*.72,n:'',p:rel};country.relief=[H];country.wild=[rel]}
   const front=walls[0].p,fxs=front.map(q=>q[0]);
   const labels=[[name.toUpperCase(),Math.round(cen[0]*.6+hub[0]*.4),Math.round(cen[1]*.6+hub[1]*.4+30),20],[S.cit.replace(/^l'|^la /,'').toUpperCase(),0,Math.round(-rc*1.25/1.5-26),11]];
@@ -133,7 +136,58 @@ function scalePlan(P0){const s=v=>v*SC,pt=p=>[p[0]*SC,p[1]*SC],poly=p=>p.map(pt)
   if(P.country){const C0=P.country;if(C0.wild)C0.wild=C0.wild.map(poly);if(C0.beds)C0.beds=C0.beds.map(poly);if(C0.relief)for(const h of C0.relief){h.x=s(h.x);h.y=s(h.y);h.rx=s(h.rx);h.ry=s(h.ry);if(h.p)h.p=poly(h.p)}if(C0.tombs)C0.tombs*=SC}
   for(const l of P.labels){l[1]=s(l[1]);l[2]=s(l[2])}
   return P}
-const pickPlan=n=>{if(!n)return null;let k=String(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');k={carthago:'carthage',cnova:'novacarthago',saguntum:'sagonte',tarentum:'tarente',athenae:'athenes',roma:'rome',syracusae:'syracuse',siracusa:'syracuse',syrakousai:'syracuse',athenai:'athenes',athens:'athenes',athene:'athenes',athen:'athenes',taras:'tarente',tarentum:'tarente',taranto:'tarente',saguntum:'sagonte',sagunto:'sagonte',arse:'sagonte',carthagene:'novacarthago',carthagonova:'novacarthago',cartagena:'novacarthago',qarthadasht:'novacarthago'}[k]||k;if(PLANS[k])return Object.assign({key:k},scalePlan(PLANS[k]));const gp=genPlan(k);return gp?Object.assign({key:k},scalePlan(gp)):null};
+// Étude originale de la première enceinte de Palma. Dimensions et quartiers de jeu,
+// et non relevé du site en 1607. Pas de couronnes postérieures (voir docs/SIEGES-1607.md).
+function palma(){
+  const delta=2*Math.PI/9, inside=[],gates=[],roads=[],ditch=[],breaches=[],dist=[];
+  const point=(a,r)=>[r*Math.cos(a),r*Math.sin(a)];
+  const spoke=(a,r,h)=>[r*Math.cos(a)-h*Math.sin(a),r*Math.sin(a)+h*Math.cos(a)];
+  // Neuf fronts, chacun entre deux saillants. Les deux flancs encadrent la courtine.
+  for(let i=0;i<9;i++){
+    const a=Math.PI/2+i*delta, at=(r,h)=>spoke(a,r,h);
+    inside.push(point(a-delta/2,478),at(403,-87),at(360,-87),at(360,87),at(403,87));
+    if(i%3===0){
+      const [x,y]=at(360,0);
+      gates.push({w:0,x,y,n:['Porta Aquileia','Porta Udine','Porta Cividale'][i/3]});
+      roads.push([at(1750,0),[x,y],[0,0]]);
+    }else roads.push([at(320,0),[0,0]]);
+    if(i===0||i===1||i===8)breaches.push([0,...at(360,i===0?-54:0)]);
+    const sector=[at(65,-21),at(309,-105),at(309,105),at(65,21)];
+    dist.push({k:'grid',ang:a,p:sector,bw:[25,36],bh:[32,50],dens:.89,jit:.10});
+  }
+  // Le fossé sec suit le contour. Les accès sont laissés libres jusqu’aux trois portes.
+  for(let i=0;i<inside.length;i++){
+    const p=inside[i],q=inside[(i+1)%inside.length];
+    const xy=(f,s)=>p.map((v,j)=>(v+(q[j]-v)*f)*s);
+    for(const [a,b] of i%15===2?[[0,.42],[.58,1]]:[[0,1]]){
+      ditch.push([xy(a,1.036),xy(b,1.036),xy(b,1.11),xy(a,1.11)]);
+    }
+  }
+  return {key:'palmanova',n:'Palmanova',star:true,gen:'bnw',inside,gates,roads,ditch,breaches,dist,
+    walls:[{k:'mur',wb:27,c:15,t:0,closed:1,p:inside}],water:[],hills:[],fields:[],
+    pt:{x:0,y:0,r:65,n:'la place d’armes'},ext:[-860,-860,860,1260],fx:0,defx:[-315,315],
+    roof:GSTY.bnw.roof,country:{ang:.17,clear:90,mix:GSTY.bnw.mix},plaza:[[0,0,90,90,'',0]],
+    labels:[['PALMANOVA',0,-72,17],...gates.map(g=>[g.n,g.x*1.18,g.y*1.18,12,1])],
+    txt:'Palmanova, étude de la première enceinte vénitienne (1593–1620). Les fossés freinent la marche hors des accès. Tenez la place d’armes une minute.'};
+}
+const planCache=new Map();
+function pickPlan(n){
+  if(!n)return null;
+  const k=String(n).trim().toLowerCase();
+  if(planCache.has(k))return planCache.get(k);
+  const site=CT?.site?.v===1?CT.site:null;
+  let plan;
+  if(k==='palmanova')plan=palma();
+  else if(site&&(CAMP?.b?.walls||CT?.town?.size>=1)){
+    const sz=Math.max(1,Math.min(3,site.size??CT.town?.size??1));
+    plan=genBuild('bnw-'+k,['bnw',sz,site.port,site.coast,null,n]);
+    plan.key=k;
+    plan.txt='Plan de jeu de '+n+'. Franchissez l’enceinte, puis tenez la citadelle une minute.';
+  }else return null;
+  const scaled=scalePlan(plan);
+  planCache.set(k,scaled);
+  return scaled;
+}
 let P=null,MODE=null,DEFS=1,FLIP=false;
 // mode et ville
 {const hm=/^#ville-([a-z]+)((?:-(?:murs|def|machines))*)$/.exec(location.hash||'');if(hm){QS.set('ville',hm[1]);const f=hm[2]||'';if(/-murs/.test(f))QS.set('mode','murs');if(/-def/.test(f))QS.set('camp','def');if(/-machines/.test(f))QS.set('machines','rams,tow,lad,cat')}
@@ -183,7 +237,7 @@ P.walls.forEach((w,wi)=>{const p=w.closed?w.p.concat([w.p[0]]):w.p;let acc=0;con
   // tours d'angle
   if(WB){const SG=SEG.filter(s=>s.wi===wi);for(let i=0;i<p.length-(w.closed?1:0);i++){const s0=SG[Math.min(i,SG.length-1)],s1=SG[(i-1+SG.length)%SG.length];
     const a0=Math.atan2(s0.by-s0.ay,s0.bx-s0.ax),a1=Math.atan2(s1.by-s1.ay,s1.bx-s1.ax);let d=Math.abs(a0-a1);if(d>Math.PI)d=2*Math.PI-d;
-    if(w.closed||i===0||i===p.length-1||d>.42)TOWERS.push({x:p[i][0],y:p[i][1],inx:s0.inx,iny:s0.iny,WB,cd:Math.random()*3,wi,corner:1})}}});
+    if(P.star?i%5===0:(w.closed||i===0||i===p.length-1||d>.42))TOWERS.push({x:p[i][0],y:p[i][1],inx:s0.inx,iny:s0.iny,WB,cd:Math.random()*3,wi,corner:1})}}});
 function addGap(wi,x,y,half,g){let best=null,bd=1e9;for(const s of SEG){if(s.wi!==wi)continue;const vx=s.bx-s.ax,vy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*vx+(y-s.ay)*vy)/(s.L*s.L))),d=Math.hypot(s.ax+vx*t-x,s.ay+vy*t-y);if(d<bd){bd=d;best=[s,t]}}
   if(!best)return;const [s,t]=best,h=half/s.L;g.s=s;g.t0=t-h;g.t1=t+h;g.x=s.ax+(s.bx-s.ax)*t;g.y=s.ay+(s.by-s.ay)*t;g.nx=s.inx;g.ny=s.iny;g.half=half;s.gaps.push(g);GAPS.push(g);
   for(let i=TOWERS.length-1;i>=0;i--){const q=TOWERS[i];if(q.wi===wi&&!q.corner&&Math.hypot(q.x-g.x,q.y-g.y)<half+30)TOWERS.splice(i,1)}}
@@ -199,7 +253,9 @@ function blockOf(ax,ay,bx,by,side,ai){let best=null;const x0=Math.min(ax,bx),x1=
   for(const s of SEG){if(x1<s.x0||x0>s.x1||y1<s.y0||y0>s.y1)continue;const c=cross(ax,ay,bx,by,s);if(!c)continue;
     const gp=s.gaps.find(g=>c.u>=g.t0&&c.u<=g.t1);if(gp&&gapOpen(gp,side,ai))continue;if(!best||c.t<best.t)best={t:c.t,s,gate:gp||null}}
   return best}
-const ditchAt=(x,y)=>P.ditch&&P.ditch.some(p=>inPoly(x,y,p));
+const ditchZones=(P.ditch||[]).map(p=>{const X=p.map(q=>q[0]),Y=p.map(q=>q[1]);
+  return {p,x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)}});
+const ditchAt=(x,y)=>!isMurs&&ditchZones.some(z=>x>=z.x0&&x<=z.x1&&y>=z.y0&&y<=z.y1&&inPoly(x,y,z.p));
 const segD=(s,x,y)=>{const vx=s.bx-s.ax,vy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*vx+(y-s.ay)*vy)/(s.L*s.L)));return Math.hypot(s.ax+vx*t-x,s.ay+vy*t-y)};
 const nearWall=(x,y,d)=>SEG.some(s=>segD(s,x,y)<d+(s.WB||0));
 // sur le rempart : entre la face extérieure et le bord intérieur
@@ -272,9 +328,9 @@ let DRAWN=false,OFF=false;
   for(const u of units){if(u.dead||u.pend)continue;const pv=prev.get(u);if(!pv)continue;
     const [ax,ay]=W2P(pv[0],pv[1]);let [bx,by]=W2P(u.x,u.y);if(ax===bx&&ay===by)continue;
     // rues, fossé : on avance moins vite (et pas de charge en ville)
-    const city=inTown(bx,by),slow=ditchAt(bx,by)?.4:city&&!u.routing?(u.T.kind==='cav'||u.T.kind==='lcav'||u.T.kind==='eleph'?.5:.75):1;
+    const ditch=ditchAt(bx,by),city=inTown(bx,by),slow=ditch?.4:city&&!u.routing?(u.T.kind==='cav'||u.T.kind==='lcav'||u.T.kind==='eleph'?.5:.75):1;
     if(slow<1){bx=ax+(bx-ax)*slow;by=ay+(by-ay)*slow;const [fx,fy]=P2F(bx,by);u.x=fx*G;u.y=fy*G}
-    if(city&&u.chargeT>0&&!u.contacts.length)u.chargeT=0;
+    if((city||ditch)&&u.chargeT>0&&!u.contacts.length)u.chargeT=0;
     if(inWater(bx,by)&&!inWater(ax,ay)){u.x=pv[0];u.y=pv[1];u.v=0;continue}
     const b=blockOf(ax,ay,bx,by,u.side,isAI(u));if(!b){u._cl=0;continue}
     const s=b.s,canClimb=MODE==='assaut'&&u.side===ATTS&&!u.routing&&(u.T.kind==='inf'||u.T.kind==='skirm');
@@ -311,7 +367,7 @@ function buildSiege(){SIEGE.length=0;STONES.length=0;if(MODE!=='assaut'||!(ENGS.
   const fw=P.walls.findIndex(w=>w.k==='mur'&&Math.max(...w.p.map(q=>q[1]))===FY),FS=SEG.filter(s=>s.wi===fw);if(!FS.length)return;
   const A=units.filter(u=>u.side===ATTS&&!u.dead&&!u.pend).map(u=>W2P(u.x,u.y)),x0=A.length?Math.min(...A.map(q=>q[0])):-600,x1=A.length?Math.max(...A.map(q=>q[0])):600;
   // points du front : sur la face du mur, loin des portes et des brèches
-  const pts=[];for(const s of FS)for(let d=40;d<s.L-40;d+=20){const t=d/s.L,x=s.ax+(s.bx-s.ax)*t,y=s.ay+(s.by-s.ay)*t;if(!s.gaps.some(g=>Math.hypot(g.x-x,g.y-y)<g.half+70))pts.push({s,x,y})}
+  const pts=[];for(const s of FS)for(let d=40;d<s.L-40;d+=20){const t=d/s.L,x=s.ax+(s.bx-s.ax)*t,y=s.ay+(s.by-s.ay)*t;if((!P.star||y>FY-130)&&!s.gaps.some(g=>Math.hypot(g.x-x,g.y-y)<g.half+70))pts.push({s,x,y})}
   for(let i=pts.length-1;i>=0;i--){const q=pts[i];if(inWater(q.x-q.s.inx*440,q.y-q.s.iny*440)||inWater(q.x-q.s.inx*200,q.y-q.s.iny*200))pts.splice(i,1)} // pas d'engin qui partirait de la mer
   const near=xx=>pts.reduce((b,q)=>!b||Math.abs(q.x-xx)<Math.abs(b.x-xx)?q:b,null);
   const mk=(k,q,off,dock,hp)=>{const s=q.s,ix=s.inx,iy=s.iny,e={k,s,ix,iy,fx:q.x,fy:q.y,tx:q.x-ix*dock,ty:q.y-iy*dock,x:q.x-ix*off,y:q.y-iy*off,hp,hp0:hp,st:k==='cat'?'dock':'move',dk:1,cd:2+Math.random()*3,said:0,id:SIEGE.length};SIEGE.push(e);return e};
@@ -427,15 +483,36 @@ function towers(dt){for(const q of TOWERS){q.cd-=dt;if(q.cd>0)continue;q.cd=2.6+
   for(let i=ARW.length-1;i>=0;i--){const a=ARW[i];a.t+=dt;if(a.t>=a.dur){ARW.splice(i,1);if(!a.e.dead){hurt(a.e,a.dmg);a.e.underFire=1.5;a.e.morale-=.3;if(a.e.morale<=0&&!a.e.routing)rout(a.e)}}}}
 /* ---- citadelle à tenir ---- */
 let CAP=0,TAKEN=false;const CAPT=60;
-function capture(dt){if(TAKEN)return;const pt=P.pt;let a=0,d=0;
+// Une troupe entrée dans la ville peut ouvrir une porte depuis le poste intérieur.
+// On ne change pas les sauvegardes. L’état est recalculé à chaque assaut.
+const POSTS=GAPS.filter(g=>g.kind==='porte'&&g.s.k==='mur').map(g=>({
+  g,x:g.x+g.nx*(g.s.WB+22),y:g.y+g.ny*(g.s.WB+22),held:0
+})).filter(p=>inCity(p.x,p.y)&&!inWater(p.x,p.y));
+function capture(dt){if(TAKEN)return;
+  for(const post of POSTS){
+    if(post.g.broken)continue;
+    let occupied=false,contested=false;
+    for(const u of units){
+      if(u.dead||u.pend||u.routing||u.fled)continue;
+      const [x,y]=W2P(u.x,u.y);
+      if(Math.abs(x-post.x)>32||Math.abs(y-post.y)>32||Math.hypot(x-post.x,y-post.y)>32||!inCity(x,y))continue;
+      if(u.side===ATTS)occupied=true;else contested=true;
+    }
+    post.held=Math.max(0,Math.min(12,post.held+dt*(contested?-1:occupied?1:-.5)));
+    if(post.held>=12){
+      post.g.broken=true;post.g.hp=0;
+      say(post.g.n+' • accès ouvert depuis la ville');
+    }
+  }
+  const pt=P.pt;let a=0,d=0;
   for(const u of units){if(u.dead||u.pend||u.routing)continue;const [x,y]=W2P(u.x,u.y);if(Math.hypot(x-pt.x,y-pt.y)<pt.r){if(u.side===ATTS)a++;else d++}}
   if(a&&!d)CAP+=dt;else if(d&&!a)CAP=Math.max(0,CAP-dt*.5);
   if(CAP>=CAPT){TAKEN=true;say((pt.n.charAt(0).toUpperCase()+pt.n.slice(1))+' est prise !',ATTS===0?'#cbb1ee':'#f1a097');
     for(const u of units)if(u.side===DEFS&&!u.dead&&!u.routing)rout(u)}}
-window.__villes={P,MODE,DEFS,ENGS,SIEGE,SSEL,engOrder,scr:(x,y)=>{const q=toScreen(x,y,0),r=host.getBoundingClientRect();return [q.x+r.left,q.y+r.top]},SEG,GAPS,TOWERS,W2P,P2F,G,get time(){return time},get cap(){return CAP/CAPT},inCity,inTown,onRampart,blockOf,dbgPt:(x,y)=>({town:inTown(x,y),water:inWater(x,y),cit:inCit(x,y),plaza:onPlaza(x,y),wall:nearWall(x,y,8),road:nearRoad(x,y,9),free:free(x,y)})};
-{const _su=setup;setup=function(){CAP=0;TAKEN=false;ARW.length=0;STONES.length=0;for(const g of GAPS)if(g.kind==='porte'){g.hp=28;g.broken=false}const r=_su.apply(this,arguments);try{place()}catch(e){console.warn('villes',e)}return r}}
+window.__villes={P,POSTS,ditchAt,MODE,DEFS,ENGS,SIEGE,SSEL,engOrder,scr:(x,y)=>{const q=toScreen(x,y,0),r=host.getBoundingClientRect();return [q.x+r.left,q.y+r.top]},SEG,GAPS,TOWERS,W2P,P2F,G,get time(){return time},get cap(){return CAP/CAPT},inCity,inTown,onRampart,blockOf,dbgPt:(x,y)=>({town:inTown(x,y),water:inWater(x,y),cit:inCit(x,y),plaza:onPlaza(x,y),wall:nearWall(x,y,8),road:nearRoad(x,y,9),free:free(x,y)})};
+{const _su=setup;setup=function(){CAP=0;TAKEN=false;for(const p of POSTS)p.held=0;ARW.length=0;STONES.length=0;for(const g of GAPS)if(g.kind==='porte'){g.hp=28;g.broken=false}const r=_su.apply(this,arguments);try{place()}catch(e){console.warn('villes',e)}return r}}
 // carte de départ
 try{const card=document.querySelector('#start .card'),ps=card&&card.querySelectorAll('p');if(ps&&ps[0]){const p=document.createElement('p');p.className='ville-p';p.style.cssText='margin:6px 0;font-size:13px;line-height:1.45';
   const eng=Object.keys(ENGS).filter(k=>ENGS[k]).map(k=>ENGN[k]);const engTxt=eng.length?` Machines de siège ${DEFS===0?'de l\'ennemi':'à votre disposition'} : ${eng.join(', ')}.`:'';
-  p.textContent=(MODE==='assaut'?(DEFS===0?`Vous défendez ${P.n}. Vos premières lignes tiennent le rempart. Si l'ennemi tient ${P.pt.n} une minute, la ville tombe.`:P.txt+(NBR?` ${NBR>1?NBR+' brèches sont ouvertes':'Une brèche est ouverte'} par le siège.`:'')):`Les murs de ${P.n} bordent le champ de bataille : portes fermées, on ne passe pas.`)+(MODE==='assaut'?engTxt:'');ps[0].after(p)}}catch(e){}
+  p.textContent=(MODE==='assaut'?(DEFS===0?`Vous défendez ${P.n}. Vos premières lignes tiennent le rempart. Si l'ennemi tient ${P.pt.n} une minute, la ville tombe.`:P.txt+(NBR?` ${NBR>1?NBR+' brèches sont ouvertes':'Une brèche est ouverte'} par le siège.`:'')):`Les murs de ${P.n} bordent le champ de bataille : portes fermées, on ne passe pas.`)+(MODE==='assaut'?' Un poste de porte tenu 12 s sans opposition ouvre le passage depuis l’intérieur.'+engTxt:'');ps[0].after(p)}}catch(e){}
 

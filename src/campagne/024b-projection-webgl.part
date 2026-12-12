@@ -1,0 +1,104 @@
+/* Projection expérimentale. Les tuiles, le voile, les unités et les événements
+   de souris restent dans le même repère que pour le compositeur Canvas. */
+const nordGL=(()=>{
+  const param=new URLSearchParams(location.search).get('rendu');
+  let actif=NORD&&param==='webgl',surface=null,gpu=null,erreur='';
+  function masquer(){if(surface&&!surface.hidden)surface.hidden=true}
+  function choix(on){
+    actif=NORD&&on;erreur='';
+    if(!actif)masquer();
+    nordGrille.cache=null;
+    if($('modeProjection'))interfaceMode($('modeProjection'))
+  }
+  function repli(message){
+    actif=false;erreur=message;masquer();nordGrille.cache=null;
+    if($('modeProjection'))interfaceMode($('modeProjection'))
+  }
+  function interfaceMode(d){
+    d.innerHTML='<h3>Projection de la carte</h3><div class="chips"></div><p class="sub" role="status"></p>';
+    for(const [gl,texte] of [[false,'Canvas'],[true,'WebGL 2 · essai']]){
+      const b=document.createElement('button');
+      b.type='button';b.textContent=texte;b.dataset.projection=gl?'webgl':'canvas';
+      b.setAttribute('aria-pressed',String(actif===gl));
+      b.classList.toggle('on',actif===gl);
+      b.onclick=()=>{choix(gl);d.querySelector('.on').focus()};
+      d.querySelector('.chips').appendChild(b)
+    }
+    d.querySelector('p').textContent=erreur||'Réglage limité à cette session. Comparez la fluidité à résolution égale. En cas de problème, revenez à Canvas.'
+  }
+  function menu(parent){
+    if(!NORD)return;
+    const d=document.createElement('div');d.id='modeProjection';parent.appendChild(d);interfaceMode(d)
+  }
+  function creer(){
+    if(!surface){
+      surface=document.createElement('canvas');surface.id='projectionGL';
+      surface.setAttribute('aria-hidden','true');surface.hidden=true;
+      surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      cv.after(surface);
+      surface.addEventListener('webglcontextlost',e=>{
+        e.preventDefault();gpu=null;
+        if(actif)repli('Contexte graphique perdu. Canvas a pris le relais.')
+      });
+    }
+    const gl=surface.getContext('webgl2',{alpha:false,depth:false,stencil:false,antialias:false});
+    if(!gl||gl.isContextLost())throw Error('WebGL 2 indisponible');
+    const program=gl.createProgram();
+    function shader(type,code){
+      const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(program,sh);gl.deleteShader(sh)
+    }
+    shader(gl.VERTEX_SHADER,`#version 300 es
+      layout(location=0) in vec4 point;
+      uniform vec2 scale;
+      out vec2 uv;
+      void main(){
+        gl_Position=vec4(point.xy,0.,1.);
+        uv=point.zw*scale;
+      }`);
+    shader(gl.FRAGMENT_SHADER,`#version 300 es
+      precision highp float;
+      uniform sampler2D carte;
+      in vec2 uv;
+      out vec4 couleur;
+      void main(){
+        if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) discard;
+        couleur=texture(carte,uv);
+      }`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+    gl.clearColor(25/255,44/255,50/255,1);
+    return {gl,max:gl.getParameter(gl.MAX_TEXTURE_SIZE),scale:gl.getUniformLocation(program,'scale')}
+  }
+  function projeter(c,r,points){
+    if(!actif)return false;
+    try{
+      const p=gpu||(gpu=creer()),gl=p.gl;
+      if(Math.max(c.width,c.height,cv.width,cv.height)>p.max)throw Error('texture trop grande');
+      if(surface.width!==cv.width)surface.width=cv.width;
+      if(surface.height!==cv.height)surface.height=cv.height;
+      const changement=p.points!==points;
+      if(changement){
+        gl.viewport(0,0,cv.width,cv.height);
+        gl.bufferData(gl.ARRAY_BUFFER,points,gl.DYNAMIC_DRAW);
+        gl.uniform2f(p.scale,r/c.width,r/c.height);p.points=points
+      }
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES,0,points.length/4);
+      if(changement&&gl.getError()!==gl.NO_ERROR)throw Error('dessin indisponible');
+      if(surface.hidden)surface.hidden=false;
+      return true
+    }catch(e){
+      console.warn('Projection WebGL',e);repli('WebGL 2 indisponible. La carte utilise Canvas.');return false
+    }
+  }
+  return {menu,choix,projeter,masquer,get actif(){return actif}}
+})();

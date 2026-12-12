@@ -442,7 +442,7 @@ const _orderFleetN=orderFleet;
 orderFleet=function(f,mx,my){if(S.nav&&f.side===ME()){
     const b=pickBand(mx,my);if(b&&visAt(b.x,b.y)>=1){setChase(f,{k:'p',id:b.id});f.task=f.task&&f.task.k==='hunt'?f.task:null;nvLog(`${f.name} donne la chasse aux ${PIRD[b.k].n}.`);return true}
     const o=pickFleet(mx,my,14);if(o&&o.side!==ME()&&hostileSides(ME(),o.side)&&visAt(o.x,o.y)>=1&&o.at==null&&!o.inG){setChase(f,{k:'f',id:o.id});f.task=null;return true}
-    const m=merchants().find(m=>m.r.side!==ME()&&hostileSides(ME(),m.r.side)&&visAt(m.x,m.y)===2&&Math.hypot(view.ox+m.x*view.s-mx,view.oy+m.y*view.s-my)<12);if(m){setChase(f,{k:'m',r:m.r.id,i:m.i});f.task=null;return true}}
+    const m=merchants().find(m=>m.r.side!==ME()&&hostileSides(ME(),m.r.side)&&visAt(m.x,m.y)===2&&Math.hypot(...toScreen(m.x,m.y).map((v,i)=>v-(i?my:mx)))<12);if(m){setChase(f,{k:'m',r:m.r.id,i:m.i});f.task=null;return true}}
   if(f)f.chase=null;return _orderFleetN.apply(this,arguments)};
 const _renderSideN=renderSide;
 renderSide=function(){if(S&&S.nav&&sel&&(sel.p!=null||sel.L!=null)){const el=$('side');

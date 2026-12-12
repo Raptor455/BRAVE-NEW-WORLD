@@ -1,0 +1,175 @@
+/* ================= JURIDICTIONS VERS 1607 ================= */
+// Croquis originaux en longitude et latitude. Les points en mer sont recoupés par la côte.
+// Sources, conventions et lacunes : docs/JURIDICTIONS-1607.md. Ne pas convertir en S.own.
+function juridictions1607(){
+  const liste=[];
+  function zone(id,nom,teinte,ville,x,y,trace,notice='',lieu=null){
+    liste.push({id,nom,teinte,ville,x,y,poly:trace.split(' ').map(p=>p.split(',').map(Number)),notice,lieu});
+  }
+  // Italie. Les sommets des limites communes sont répétés dans le même ordre ou à rebours.
+  zone('mil','Duché de Milan','#dc985c','Milan',9.19,45.46,
+    '8.42,46.25 8.74,46 9,45.83 9.5,46.15 9.52,45.8 9.48,45.47 9.82,45.2 10.44,45.15 10.45,44.94 9.66,45.06 9.27,45 9.28,44.74 8.74,44.67 8.64,45.07 8.44,45.28 8.42,45.8',
+    'La couronne d’Espagne contrôle le duché.','milan');
+  zone('sav','États de Savoie','#9cacdc','Turin',7.69,45.07,
+    '5.8,46.05 6.35,46.35 6.92,46.28 7.1,45.91 7.87,45.92 8.42,45.8 8.44,45.28 8.28,45.1 8.08,44.8 8.13,44.24 7.66,44.12 7.52,43.56 6.9,43.62 7,44.28 6.85,44.62 7.21,44.93 6.68,45.13 6.26,45.46 5.67,45.62',
+    'Le traité de Lyon de 1601 laisse Saluces au duc et cède la Bresse et le Bugey à la France.','nice');
+  zone('gen','République de Gênes','#a2c797','Gênes',8.93,44.41,
+    '7.52,43.56 7.66,44.12 8.13,44.24 8.46,44.48 8.74,44.67 9.28,44.74 9.54,44.43 9.98,44.17 9.94,43.9 8.94,44.16 8.2,43.62',
+    'Les petits fiefs de la Riviera sont simplifiés.');
+  zone('cor','Corse génoise','#a2c797','Bastia',9.45,42.7,
+    '8.2,43.2 9.7,43.2 9.9,41.4 9,41.31 8.3,41.55','Île sous autorité génoise.');
+  zone('sar','Royaume de Sardaigne','#d5ae6d','Cagliari',9.12,39.22,
+    '8.3,41.55 9,41.31 9.9,41.4 10,38.7 7.9,38.65 7.8,41','Monarchie hispanique.');
+  zone('ven','République de Venise','#66bdbe','Venise',12.34,45.44,
+    '9.5,46.15 10.52,45.98 10.82,45.82 11.4,45.84 11.92,46.21 12.45,46.62 13.2,46.55 13.52,46.1 13.32,45.63 12.5,44.9 11.38,44.98 11.19,45.26 10.63,45.38 10.44,45.15 9.82,45.2 9.48,45.47 9.52,45.8',
+    'La Terre ferme vénitienne s’étend jusqu’à Bergame. Les possessions d’outre-mer ne sont pas figurées.','venise');
+  zone('man','Duché de Mantoue','#e58e87','Mantoue',10.79,45.16,
+    '10.44,45.15 10.63,45.38 11.19,45.26 11.38,44.98 11.12,44.93 10.62,44.96 10.45,44.94','Maison de Gonzague.');
+  zone('par','Duché de Parme et Plaisance','#a5a6d7','Parme',10.33,44.8,
+    '9.27,45 9.66,45.06 10.45,44.94 10.62,44.96 10.42,44.73 10.18,44.4 9.54,44.43 9.28,44.74','Maison Farnèse.');
+  zone('mod','Duché de Modène et Reggio','#cc9883','Modène',10.93,44.65,
+    '10.62,44.96 11.12,44.93 11.25,44.61 11,44.16 10.66,44.15 10.18,44.4 10.42,44.73',
+    'La cour des Este quitte Ferrare pour Modène en 1598.');
+  zone('luc','République de Lucques','#9cbed0','Lucques',10.5,43.84,
+    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77');
+  zone('tos','Grand-duché de Toscane','#b7c477','Florence',11.25,43.77,
+    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77 10.13,43 10.85,42.4 11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.13,43.81 11.56,44.04 11,44.16 10.66,44.15 10.18,44.4',
+    'Les Médicis gouvernent depuis Florence. Les présides espagnols de la côte ne sont pas détaillés.');
+  zone('urb','Duché d’Urbin','#c999cd','Urbin',12.64,43.73,
+    '12.13,43.81 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 12.73,44.01 12.56,43.91 12.38,43.96',
+    'Le duché des Della Rovere ne sera incorporé aux États pontificaux qu’en 1631.');
+  zone('pap-ferrare','États pontificaux · Ferrare','#edcf85','Ferrare',11.62,44.84,
+    '11.12,44.93 11.38,44.98 12.5,44.9 12.73,44.01 12.56,43.91 12.38,43.96 12.13,43.81 11.56,44.04 11,44.16 11.25,44.61',
+    'Ferrare revient à la papauté en 1598.');
+  zone('pap-centre','États pontificaux','#edcf85','Rome',12.5,41.9,
+    '11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08',
+    'Les souverainetés enclavées sont simplifiées.');
+  zone('nap','Royaume de Naples','#dd886c','Naples',14.25,40.84,
+    '14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08 15.62,38.28 15.6,38.12 15.42,37.72 16.27,37.6 18.9,39.7 18.58,41.43 16,42.6',
+    'Royaume gouverné par un vice-roi de la monarchie espagnole.','naples');
+  zone('sic','Royaume de Sicile','#d3b65f','Palerme',13.36,38.12,
+    '11.9,38.5 14.3,38.53 15.62,38.28 15.6,38.12 15.42,37.72 15.4,36.46 12.72,36.38 11.87,37.31',
+    'Le détroit de Messine sépare deux royaumes de la monarchie espagnole.','palerme');
+  // Saint-Empire : noyaux territoriaux, sans extrapoler à toute l'aire germanophone.
+  zone('bra','Électorat de Brandebourg','#c68469','Berlin',13.4,52.52,
+    '10.91,52.91 11.61,53.05 11.88,53.33 12.57,53.3 13.06,53.18 13.73,53.52 14.27,53.26 14.17,52.99 15.1,53.22 15.93,53.01 15.31,52.51 14.72,52.33 14.59,52.06 13.56,52.04 12.54,52.16 12.24,52.42 11.34,52.4',
+    'La Marche ne forme pas encore une union personnelle avec la Prusse.');
+  zone('sax','Électorat de Saxe','#b5bb76','Dresde',13.74,51.05,
+    '12.14,51.78 12.54,52.16 13.56,52.04 13.41,51.68 13.94,51.35 14.08,50.91 13.54,50.7 12.61,50.39 12.22,50.24 11.98,50.49 12.55,50.8 12.37,51.2 12.11,51.44 12.81,51.64',
+    'Le tracé laisse les Lusaces en dehors de l’électorat.');
+  zone('bav','Duché de Bavière','#83b4dc','Munich',11.58,48.14,
+    '10.98,47.42 11.66,47.54 12.23,47.62 12.99,47.74 13.03,48.03 13.7,48.37 13.31,48.54 13.71,48.86 13.21,49.12 12.71,49.29 12.21,48.96 11.83,49.05 11.58,48.82 11.03,48.72 10.92,48.35 10.9,47.87',
+    'Maximilien est encore duc. La dignité électorale ne lui sera conférée qu’en 1623.');
+  zone('wur','Duché de Wurtemberg','#cb987b','Stuttgart',9.18,48.78,
+    '8.34,48.53 8.85,48.96 9.23,49.09 9.47,48.91 9.8,48.7 9.49,48.42 9.47,48.23 8.98,48.4 8.7,48.24',
+    'Le cœur du duché est représenté sans les possessions éloignées.');
+  zone('mec','Duché de Mecklembourg','#a3b976','Schwerin',11.41,53.63,
+    '10.91,53.94 11.52,54.12 12.25,54.29 12.76,54.03 13.31,53.77 13.73,53.52 13.06,53.18 12.57,53.3 11.88,53.33 11.39,53.18 10.9,53.37');
+  zone('lub','Ville libre de Lübeck','#dba763','Lübeck',10.69,53.87,
+    '10.54,53.92 10.83,54.01 10.91,53.94 10.81,53.79 10.66,53.76 10.55,53.8',
+    'Cité hanséatique. Seul le noyau urbain est indiqué.','lubeck');
+  zone('ham','Ville de Hambourg','#df9090','Hambourg',9.99,53.55,
+    '9.83,53.58 10,53.68 10.25,53.55 10.24,53.43 9.95,53.48',
+    'Port de l’Elbe. Seul le noyau urbain est indiqué.','hambourg');
+  zone('bre','Ville de Brême','#a0b9d0','Brême',8.8,53.08,
+    '8.59,53.19 8.8,53.19 9,53.04 8.86,52.98 8.7,53',
+    'Port de la Weser. Seul le noyau urbain est indiqué.','breme');
+  // Couronnes britanniques distinctes en 1607.
+  zone('sco','Royaume d’Écosse','#82bbcb','Édimbourg',-3.19,55.95,
+    '-8.8,57 -6.1,55.22 -5.3,54.53 -3.5,54.88 -3.07,55 -2.68,55.18 -2.57,55.34 -2.23,55.49 -2.36,55.66 -2.04,55.79 -1.72,55.89 0,60 -1.6,61 -8.8,59',
+    'Jacques VI règne aussi sur l’Angleterre depuis 1603. Les deux royaumes restent distincts.','edimbourg');
+  zone('eng','Royaume d’Angleterre','#dd8878','Londres',-.09,51.51,
+    '-3.5,54.88 -3.07,55 -2.68,55.18 -2.57,55.34 -2.23,55.49 -2.36,55.66 -2.04,55.79 -1.72,55.89 2.24,53.63 1.72,51.12 .63,50.5 -5.9,49.47 -5.62,51.85 -4.95,53.48 -3.5,54.3',
+    'Le royaume comprend le pays de Galles. Il partage son souverain avec l’Écosse depuis 1603.','londres');
+  return liste;
+}
+
+const HIST1607={actif:false,zones:null};
+function secteurs1607(){
+  if(HIST1607.zones)return HIST1607.zones;
+  const zones=juridictions1607();
+  for(const [k,n] of Object.entries(NATIONS_1607)){
+    const r=L1607_IDX.get(n.cap);
+    if(r)zones.push({id:'nation-'+k,nom:n.n,teinte:rgb(n.c,1),poly:n.terr,ville:r[1],x:r[2],y:r[3],lieu:n.cap,partage:true});
+  }
+  for(const a of zones){
+    a.path=new Path2D();
+    // Subdivision à 0,1° pour rapprocher le tracé projeté du test de survol géographique.
+    const points=[];
+    a.poly.forEach(([x,y],i)=>{
+      const [u,v]=a.poly[(i+1)%a.poly.length],n=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)*10));
+      for(let k=0;k<n;k++)points.push(laeaF(x+(u-x)*k/n,y+(v-y)*k/n));
+    });
+    points.forEach(([x,y],i)=>i?a.path.lineTo(x,y):a.path.moveTo(x,y));a.path.closePath();
+    a.centre=laeaF(a.x,a.y);
+    const X=points.map(p=>p[0]),Y=points.map(p=>p[1]);
+    a.b=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];
+  }
+  return HIST1607.zones=zones;
+}
+function peindreJuridictions(x0,y0,x1,y1,z){
+  ctx.save();ctx.lineJoin='round';
+  for(const a of secteurs1607()){
+    const b=a.b;if(b[0]>x1+z||b[1]>y1+z||b[2]<x0-z||b[3]<y0-z)continue;
+    ctx.fillStyle=a.teinte;ctx.globalAlpha=a.partage?.26:.49;ctx.fill(a.path);
+    ctx.setLineDash(a.partage?[1*z,5*z]:[4*z,2*z]);
+    ctx.globalAlpha=a.partage?.7:.82;ctx.strokeStyle='#332618';ctx.lineWidth=1.3*z;ctx.stroke(a.path);
+  }
+  ctx.restore();
+}
+// Repères documentaires. Aucun ajout de ville dans les tableaux indexés des parties.
+function reperes1607(w,h,s){
+  const occ=[];
+  const ancre=HIST1607.cible;
+  ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='bold 13px Georgia, serif';
+  ctx.lineJoin='round';ctx.lineWidth=3;
+  for(const a of ancre?[ancre,...secteurs1607().filter(z=>z!==ancre)]:secteurs1607()){
+    const [u,v]=a.centre,x=view.ox+s*u,y=view.oy+s*v;
+    if(x<0||y<0||x>w||y>h||u>=MW||v>=MH)continue;
+    if(a.lieu&&s>=.75)continue; // les noms des villes jouables sont déjà sur la carte
+    const label=a.ville,l=ctx.measureText(label).width+17;
+    // En projection nord, mesurer les collisions dans les axes de sortie.
+    const i=nordRendu?a.x*NORD_X*s:x,j=nordRendu?a.y*NORD_Y*s:y;
+    if(occ.some(([X,Y,L])=>Math.abs(j-Y)<18&&i<X+L&&X<i+l))continue;
+    occ.push([i,j,l]);ctx.save();nordDroit(x,y);ctx.strokeStyle='#241d16';ctx.fillStyle='#fbe7b6';
+    ctx.beginPath();ctx.arc(x,y,2.4,0,2*Math.PI);ctx.stroke();ctx.fill();
+    ctx.strokeText(label,x+7,y);ctx.fillText(label,x+7,y);ctx.restore();
+  }
+  ctx.restore();
+}
+if(MONDE){
+  const b=document.createElement('button'),box=document.createElement('section');
+  b.id='juridictionsBtn';b.type='button';b.textContent='1607';b.style.fontSize='11px';
+  b.title='Juridictions historiques et aires d’influence vers 1607';b.setAttribute('aria-label',b.title);
+  b.setAttribute('aria-pressed','false');$('zoom').appendChild(b);
+  box.hidden=true;box.id='juridictions';
+  box.style.cssText='position:absolute;right:58px;bottom:14px;width:min(278px,65%);box-sizing:border-box;padding:11px 14px;background:rgba(24,22,19,.94);border:1px solid #ad8852;color:#f4e6c5;line-height:1.35;font:14px/1.35 Georgia,serif;pointer-events:none';
+  box.innerHTML='<strong style="color:#dfbc7f;letter-spacing:.09em">JURIDICTIONS · 1607</strong><select aria-label="Rejoindre un lieu historique" style="display:block;width:100%;margin:7px 0;pointer-events:auto"><option value="">Rejoindre un lieu…</option></select><div></div><small style="display:block;color:#d4bf98;margin-top:6px">Limites approximatives, couverture partielle. Cliquez sur 1607 pour retrouver le contrôle militaire.</small>';
+  $('mapw').appendChild(box);
+  const selLieu=box.querySelector('select'),detail=box.querySelector('div');
+  function montrer(zones){
+    const t=zones.length?zones.map(a=>a.nom+(a.partage?' · aire d’influence, usages partagés possibles':a.notice?' — '+a.notice:'')).join(' / '):'Survolez une zone teintée pour lire sa notice.';
+    if(detail.textContent!==t)detail.textContent=t;
+  }
+  b.onclick=()=>{
+    HIST1607.actif=!HIST1607.actif;box.hidden=!HIST1607.actif;
+    b.setAttribute('aria-pressed',String(HIST1607.actif));b.style.color=HIST1607.actif?'#ffd282':'';
+    if(HIST1607.actif&&selLieu.options.length===1){
+      for(const a of secteurs1607().slice().sort((a,b)=>a.ville.localeCompare(b.ville,'fr'))){
+        if(a.centre[0]>=0&&a.centre[0]<MW&&a.centre[1]>=0&&a.centre[1]<MH)selLieu.add(new Option(a.ville+' · '+a.nom,a.id));
+      }
+    }
+    HIST1607.cible=null;montrer([]);TGEN++;TILES.clear();draw._init=false;
+  };
+  selLieu.onchange=()=>{
+    const a=secteurs1607().find(a=>a.id===selLieu.value);selLieu.selectedIndex=0;
+    if(a){HIST1607.cible=a;centerOn(...a.centre,a.partage?.42:.92);montrer([a])}
+  };
+  cv.addEventListener('pointermove',e=>{
+    if(!HIST1607.actif||!MD.ok)return;
+    const rect=cv.getBoundingClientRect(),[x,y]=toWorld(e.clientX-rect.left,e.clientY-rect.top);
+    if(!(x>=0&&x<MW&&y>=0&&y<MH&&mdLand(x,y)))return montrer([]);
+    const [lon,lat]=laeaI(x,y);
+    montrer(secteurs1607().filter(a=>l1607In(a.poly,lon,lat)));
+  });
+}

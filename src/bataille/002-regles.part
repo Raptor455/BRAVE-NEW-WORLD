@@ -293,7 +293,7 @@ function checkEnd(){
   ended=true;paused=true;updatePauseBtn();
   const win=p&&!r;
   $('endT').textContent=win?'Victoire':'Défaite';
-  $('endP').textContent=win?"L'armée romaine est en déroute. Carthage tient le champ de bataille de l'Aufide.":"Votre armée a cédé. Rome reste maîtresse du terrain.";
+  $('endP').textContent=win?"L’armée adverse se retire. Vous tenez le terrain.":"Vos troupes se retirent et abandonnent le terrain.";
   const st=s=>{const us=units.filter(u=>u.side===s&&u.T.kind!=='eleph');return [Math.round(us.reduce((a,u)=>a+(u.fled?0:u.T.men-u.men),0)),units.filter(u=>u.side===s&&(u.routing||u.fled)).length]};
   const a=st(0),b=st(1);
   $('endS').innerHTML=`<span class="h">Armée</span><span class="h">Pertes</span><span class="h">Unités en fuite</span>

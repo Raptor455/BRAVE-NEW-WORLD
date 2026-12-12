@@ -3,7 +3,7 @@
 // Sinon la carte de la Méditerranée d'origine, inchangée.
 // Projection azimutale équivalente de Lambert centrée sur l'Atlantique (40° O, 20° N) : distances justes à ± 13 % de Londres à Mexico.
 // Couche d'ensemble (6 km) toujours en mémoire ; tuiles de 192 km (relief 1,5 km, terre et mer 500 m) chargées autour de la vue et des armées.
-const LAEA={R:6371,l0:-40,p0:20,X0:-6700,Y0:6600,W:11300,H:14700};
+const LAEA={R:6371,l0:-40,p0:20,X0:-6700,Y0:6600,W:11400,H:14700};
 {const r=Math.PI/180;LAEA.sp0=Math.sin(LAEA.p0*r);LAEA.cp0=Math.cos(LAEA.p0*r)}
 function laeaF(lon,lat){const r=Math.PI/180,l=(lon-LAEA.l0)*r,p=lat*r,sp=Math.sin(p),cp=Math.cos(p),cl=Math.cos(l);
   const k=Math.sqrt(2/(1+LAEA.sp0*sp+LAEA.cp0*cp*cl)),X=LAEA.R*k*cp*Math.sin(l),Y=LAEA.R*k*(LAEA.cp0*sp-LAEA.sp0*cp*cl);
@@ -22,7 +22,7 @@ const mdAlt=(d,o)=>d[o]*256+d[o+1]-11000;
 const mdImg6=n=>mdImg(MD.url+n+'.webp').catch(()=>mdImg(MD.url+n+'.png'));
 let MD_PRE_J=null,MD_PRE=null;
 if(MONDE){MD_PRE_J=fetch(MD.url+'monde.json').then(r=>r.json());
-  MD_PRE=Promise.all([mdImg6('relief6'),mdImg6('climat6'),fetch(MD.url+'cotes.json').then(r=>r.json()),fetch(MD.url+'fleuves.json').then(r=>r.json())]);
+  MD_PRE=Promise.all([mdImg6('relief6'),mdImg6('climat6'),fetch(MD.url+'cotes.json').then(r=>r.json()),fetch(MD.url+'fleuves.json').then(r=>r.json()),mdImg(MD.url+'est6.png'),mdImg(MD.url+'est1.png')]);
   MD_PRE.catch(()=>{});MD_PRE_J.catch(()=>{})}
 // dénivelé local (max - min) sur ± K cases, pour distinguer la montagne du haut plateau
 function mdRug(a,w,h,K){const mx=new Float32Array(w*h),mn=new Float32Array(w*h),rug=new Float32Array(w*h);
@@ -32,9 +32,28 @@ function mdRug(a,w,h,K){const mx=new Float32Array(w*h),mn=new Float32Array(w*h),
 async function loadMonde(){
   const J=await MD_PRE_J;
   MD.g=J.g;MD.ts=J.tuile;MD.tw=J.tw;MD.th=J.th;MD.cls=new Uint8Array(J.tw*J.th);for(let k=0;k<MD.cls.length;k++)MD.cls[k]=J.tuiles.charCodeAt(k)-48;
-  const [R6,C6,CO,FL]=await MD_PRE;
-  const w=R6.width,h=R6.height,n=w*h;MD.gw=w;MD.gh=h;MD.H=new Float32Array(n);MD.TB=new Uint8Array(n);MD.KG=new Uint8Array(n);MD.LF=new Uint8Array(n);
-  for(let i=0;i<n;i++){MD.H[i]=mdAlt(R6.data,i*4);MD.TB[i]=R6.data[i*4+2];MD.KG[i]=C6.data[i*4];MD.LF[i]=C6.data[i*4+1]}
+  const [R6,C6,CO,FL,EST,MAS]=await MD_PRE;
+  // Le découpage historique des tuiles fines reste intact. Ajouter la bande seulement
+  // à la grille globale et utiliser le masque à 1 km au-delà de l'ancien bord.
+  if(MAS.width!==100||MAS.height!==MH||R6.width+EST.width!==MW/6||EST.height!==R6.height)throw Error('Dimensions de la marge est');
+  MD.est=new Uint8Array(100*MH);
+  for(let i=0;i<MD.est.length;i++)MD.est[i]=MAS.data[4*i]>127?1:0;
+  const w=R6.width+EST.width,h=R6.height,n=w*h;MD.gw=w;MD.gh=h;MD.H=new Float32Array(n);MD.TB=new Uint8Array(n);MD.KG=new Uint8Array(n);MD.LF=new Uint8Array(n);
+  for(let y=0;y<h;y++){
+    for(let x=0;x<R6.width;x++){
+      const i=y*w+x,k=4*(y*R6.width+x);
+      MD.H[i]=mdAlt(R6.data,k);MD.TB[i]=R6.data[k+2];MD.KG[i]=C6.data[k];MD.LF[i]=C6.data[k+1]
+    }
+    for(let x=0;x<EST.width;x++){
+      const i=y*w+R6.width+x,k=4*(y*EST.width+x);
+      let terre=0;
+      for(let v=0;v<6;v++)for(let u=0;u<6;u++)terre+=MD.est[(y*6+v)*100+4+x*6+u];
+      MD.LF[i]=Math.round(terre*255/36);
+      MD.H[i]=terre>=18?Math.max(2,mdAlt(EST.data,k)):Math.min(-1,mdAlt(EST.data,k));
+      MD.TB[i]=terre?(MD.TB[i-1]&31||12):0;
+      MD.KG[i]=MD.KG[i-1]
+    }
+  }
   MD.RUG=mdRug(MD.H,w,h,1);
   const dec=p=>{const P=[];let x=p[0]/10,y=p[1]/10;P.push([x,y]);for(let i=2;i<p.length;i+=2){x+=p[i]/10;y+=p[i+1]/10;P.push([x,y])}return P};
   for(const p of CO.terre)LAND.push(dec(p));
@@ -44,7 +63,7 @@ async function loadMonde(){
 const MD_LAKES=[],RIVO=[];
 // ---- échantillonnage ----
 const mdTile=(ti,tj)=>ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.T[tj*MD.tw+ti]:undefined;
-const mdCls=(x,y)=>{const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);return ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.cls[tj*MD.tw+ti]:0};
+const mdCls=(x,y)=>{if(x>=11300)return 2;const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);return ti>=0&&tj>=0&&ti<MD.tw&&tj<MD.th?MD.cls[tj*MD.tw+ti]:0};
 // couche d'ensemble, bilinéaire
 function mdG(arr,x,y){const g=MD.g,u=Math.max(0,Math.min(MD.gw-1.001,x/g-.5)),v=Math.max(0,Math.min(MD.gh-1.001,y/g-.5)),i=u|0,j=v|0,fx=u-i,fy=v-j,o=j*MD.gw+i;
   return (arr[o]*(1-fx)+arr[o+1]*fx)*(1-fy)+(arr[o+MD.gw]*(1-fx)+arr[o+MD.gw+1]*fx)*fy}
@@ -53,11 +72,11 @@ function mdGC(arr,x,y){const g=MD.g,W=MD.gw,u=Math.max(1,Math.min(W-2.001,x/g-.5
   const cr=(p0,p1,p2,p3,t)=>p1+.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));
   const row=k=>{const o=(j+k)*W+i;return cr(arr[o-1],arr[o],arr[o+1],arr[o+2],fx)};
   return cr(row(-1),row(0),row(1),row(2),fy)}
-const mdGc=(arr,x,y)=>{const i=Math.max(0,Math.min(MD.gw-1,Math.floor(x/MD.g))),j=Math.max(0,Math.min(MD.gh-1,Math.floor(y/MD.g)));return arr[j*MD.gw+i]};
+function mdGc(arr,x,y){const i=Math.max(0,Math.min(MD.gw-1,Math.floor(x/MD.g))),j=Math.max(0,Math.min(MD.gh-1,Math.floor(y/MD.g)));return arr[j*MD.gw+i]};
 // altitude d'une case de 1,5 km (i, j sur toute la carte) : la tuile si elle est là, sinon la couche d'ensemble
-function mdH15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.h[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGC(MD.H,(i+.5)*MD_R,(j+.5)*MD_R)}
-function mdRug15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.rug[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.RUG,(i+.5)*MD_R,(j+.5)*MD_R)}
-function mdT15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=mdTile(ti,tj);if(T)return T.t[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGc(MD.TB,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdH15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=i*MD_R<11300&&mdTile(ti,tj);if(T)return T.h[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGC(MD.H,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdRug15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=i*MD_R<11300&&mdTile(ti,tj);if(T)return T.rug[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdG(MD.RUG,(i+.5)*MD_R,(j+.5)*MD_R)}
+function mdT15(i,j){const ti=Math.floor(i/MD_N),tj=Math.floor(j/MD_N),T=i*MD_R<11300&&mdTile(ti,tj);if(T)return T.t[(j-tj*MD_N)*MD_N+i-ti*MD_N];return mdGc(MD.TB,(i+.5)*MD_R,(j+.5)*MD_R)}
 function mdH(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
   return (mdH15(i,j)*(1-fx)+mdH15(i+1,j)*fx)*(1-fy)+(mdH15(i,j+1)*(1-fx)+mdH15(i+1,j+1)*fx)*fy}
 function mdRugAt(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
@@ -69,7 +88,7 @@ function mdHC(x,y){const u=x/MD_R-.5,v=y/MD_R-.5,i=Math.floor(u),j=Math.floor(v)
   return cr(row(-1),row(0),row(1),row(2),fy)}
 const mdTerr=(x,y)=>mdT15(Math.floor(x/MD_R),Math.floor(y/MD_R));
 // terre ou eau : tuile pleine ou mer d'après l'index, masque de 500 m sur les côtes (part de terre de la couche d'ensemble en attendant)
-function mdLand(x,y){const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);if(ti<0||tj<0||ti>=MD.tw||tj>=MD.th)return false;const c=MD.cls[tj*MD.tw+ti];
+function mdLand(x,y){if(x>=11300)return x<11400&&y>=0&&y<14700&&MD.est[Math.floor(y)*100+Math.floor(x-11300)]===1;const ti=Math.floor(x/MD.ts),tj=Math.floor(y/MD.ts);if(ti<0||tj<0||ti>=MD.tw||tj>=MD.th)return false;const c=MD.cls[tj*MD.tw+ti];
   if(c<2)return c===1;
   const T=MD.T[tj*MD.tw+ti];if(T&&T.m){const X=Math.min(MD_M-1,Math.floor((x-ti*MD.ts)*2)),Y=Math.min(MD_M-1,Math.floor((y-tj*MD.ts)*2));return T.m[Y*MD_M+X]===1}
   return mdG(MD.LF,x,y)>127}
@@ -89,7 +108,7 @@ async function mdFetch(k){const ti=k%MD.tw,tj=(k/MD.tw)|0,c=MD.cls[k];MD.load.ad
 let MD_DIRTY=[];function mdLoaded(x0,y0,x1,y1){MD_DIRTY.push([x0-4,y0-4,x1+4,y1+4])}
 function mdPump(){if(!MD.ok)return;MD.n++;
   // autour de la vue quand on est assez près pour voir le détail, et autour de chaque armée et flotte
-  if(typeof view!=='undefined'&&typeof cv!=='undefined'&&view.s>.35){const x0=-view.ox/view.s,y0=-view.oy/view.s,x1=x0+cv.clientWidth/view.s,y1=y0+cv.clientHeight/view.s;if(x1-x0<2600)mdWant(x0-60,y0-60,x1+60,y1+60)}
+  if(typeof view!=='undefined'&&typeof cv!=='undefined'&&view.s>.35){const x0=-view.ox/view.s,y0=-view.oy/view.s,x1=x0+ctx.canvas.width/dpr/view.s,y1=y0+ctx.canvas.height/dpr/view.s;if(x1-x0<2600)mdWant(x0-60,y0-60,x1+60,y1+60)}
   if(typeof S!=='undefined'&&S){for(const a of S.armies||[])if(!a.dead)mdWant(a.x-150,a.y-150,a.x+150,a.y+150)}
   for(const k of MD.want){if(MD.load.size>=6)break;MD.want.delete(k);if(MD.T[k]===undefined&&!MD.load.has(k))mdFetch(k)}
   if(MD.want.size>400)MD.want.clear();

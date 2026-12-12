@@ -62,6 +62,12 @@ function foldGb(b,a){S.gb=S.gb.filter(x=>x!==b);gbGrid();a.mat=Math.min(matCap(a
 // ---- machines de siège en matériel (joueur) ; l'ordinateur paie toujours en or ----
 {const K0=['rams','tow','cat'].map(k=>[k,ENG[k]]);for(const [k] of K0)delete ENG[k];
   ENG.lad={n:'Échelles',d:2,c:10,w:.94,t:"Des dizaines d'échelles pour l'escalade : à l'assaut, les murs comptent 6 % de moins."};for(const [k,v] of K0)ENG[k]=v}
+// Libellés de la campagne moderne. Les codes réseau et anciens ordres restent inchangés.
+if(MONDE){
+  Object.assign(ENG.rams,{n:'Gabions',t:'Les abris de terre protègent les troupes. À l’assaut, les murs comptent 12 % de moins.'});
+  Object.assign(ENG.tow,{n:'Travaux d’approche',t:'Les tranchées rapprochent les troupes du rempart. À l’assaut, les murs comptent 20 % de moins. Indisponible contre les bourgades.'});
+  Object.assign(ENG.cat,{n:'Batteries de siège',t:'La garnison subit des pertes quotidiennes. Le siège avance 15 % plus vite.'})
+}
 const ENG_M={lad:6,rams:12,tow:30,cat:20};
 {const _ew=engW;engW=function(i){let m=_ew(i);const sg=S.siege[N[i].id];if(engOk(sg,'lad'))m*=ENG.lad.w;return m}}
 {const _be=buildEng;buildEng=function(a,i,k){if(!GEN_HUM(a.side))return _be.apply(this,arguments);
@@ -176,11 +182,13 @@ function gbDeck(L,W,k,prog){// tablier de -L à -L+2L*prog
   if(engOk(sg,'lad'))for(let j=0;j<Math.min(cand.length,3+n.size);j++){const r=R[cand[Math.floor((j+.3)*cand.length/(3+n.size))]],p0=at(r,.32),p1=at(r,-.03),x0=SX(p0[0]),y0=SY(p0[1]),x1=SX(p1[0]),y1=SY(p1[1]),nx=-(y1-y0),ny=x1-x0,l=Math.hypot(nx,ny)||1,o=Math.max(1.5,.03*s);
     const ox=nx/l*o,oy=ny/l*o;ctx.strokeStyle='#8a6438';ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(x0+ox,y0+oy);ctx.lineTo(x1+ox,y1+oy);ctx.moveTo(x0-ox,y0-oy);ctx.lineTo(x1-ox,y1-oy);
     for(let q=1;q<6;q++){const t=q/6,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;ctx.moveTo(x+ox,y+oy);ctx.lineTo(x-ox,y-oy)}ctx.stroke()}
-  // béliers sous leur tortue, qui frappent le mur face au camp
-  if(engOk(sg,'rams')){const r=R[cand[Math.floor(cand.length/2)]],hit=Math.max(0,Math.sin(T*5)),p=at(r,.12+.05*hit),x=SX(p[0]),y=SY(p[1]),w=Math.max(8,.2*s);
-    ctx.save();ctx.translate(x,y);ctx.rotate(r.ang+Math.PI);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(-w*.5+2,-w*.32+2,w,w*.64);ctx.fillStyle='#7a5632';ctx.strokeStyle=dark;ctx.lineWidth=Math.max(1,w*.08);ctx.fillRect(-w*.5,-w*.32,w,w*.64);ctx.strokeRect(-w*.5,-w*.32,w,w*.64);
-    ctx.strokeStyle='rgba(43,28,14,.7)';for(let q=1;q<4;q++){ctx.beginPath();ctx.moveTo(-w*.5+q*w/4,-w*.32);ctx.lineTo(-w*.5+q*w/4,w*.32);ctx.stroke()}
-    ctx.fillStyle='#4a3218';ctx.fillRect(w*.5,-w*.07,w*.25,w*.14);ctx.restore()}
+  if(engOk(sg,'rams')){
+    const r=R[cand[Math.floor(cand.length/2)]];
+    for(let i=-1;i<=1;i++){
+      const p=at(r,.28),w=.21*s;
+      gabions1607(SX(p[0])-Math.sin(r.ang)*i*w,SY(p[1])+Math.cos(r.ang)*i*w,w,r.ang)
+    }
+  }
   // chantiers des machines : échafaudage qui monte
   if(sg.eng)Object.keys(sg.eng).forEach((k,j)=>{const e=sg.eng[k];if(S.day>=e.t)return;const t0=e.t0!=null?e.t0:e.t-ENG[k].d,pr=Math.max(.1,Math.min(1,(S.day-t0)/Math.max(1,e.t-t0)));
     const r=R[cand[Math.floor((j+.65)*cand.length/4)%cand.length]],p=at(r,.95),x=SX(p[0]),y=SY(p[1]),w=Math.max(10,.22*s),h=w*1.6*pr;
@@ -456,10 +464,21 @@ function towerIcon(x,y,side,n,selected,field){const c=FAC[side]?FAC[side].c:[120
 let CAMP_ON=false;
 {const _cp=cardPiece;cardPiece=function(){if(CAMP_ON)return;return _cp.apply(this,arguments)}}
 function campStill(a){return a&&!a.dead&&!a.g&&!a.inG&&!a.ship&&!(a.legs&&a.legs.length)&&a.units&&a.units.length}
-function campTent(x,y,w,fill,line){const h=w*.78;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x+w*.12,y+1,w*.62,w*.16,0,0,7);ctx.fill();
-  ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.lineTo(x,y-h);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=Math.max(.7,w*.07);ctx.strokeStyle=line;ctx.stroke();
-  ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+w/2,y);ctx.lineTo(x+w*.1,y);ctx.closePath();ctx.fillStyle='rgba(0,0,0,.16)';ctx.fill();
-  ctx.beginPath();ctx.moveTo(x-w*.11,y);ctx.lineTo(x,y-h*.45);ctx.lineTo(x+w*.11,y);ctx.fillStyle='rgba(40,28,14,.75)';ctx.fill()}
+// Toile à faîtière, pan sous le vent, laisser les haubans au gros plan.
+function campTent(x,y,w,fill,line){
+  ctx.save();ctx.translate(x,y);ctx.scale(w,w);
+  const pan=(shade,...p)=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)ctx.lineTo(p[j],p[j+1]);ctx.closePath();ctx.fillStyle=shade;ctx.fill()};
+  pan('rgba(35,22,9,.4)',-.46,0,.1,.12,.68,-.05,.22,-.35);
+  pan(fill,-.5,0,-.2,-.62,.19,-.7,.5,-.13,.09,0);
+  pan('rgba(58,30,12,.32)',-.2,-.62,.19,-.7,.5,-.13,.09,0);
+  pan('rgba(255,247,205,.4)',-.5,0,-.2,-.62,-.26,-.04);
+  pan('#49321f',-.34,0,-.2,-.44,-.1,0);
+  ctx.strokeStyle=line;ctx.lineWidth=Math.max(.022,.64/w);ctx.beginPath();ctx.moveTo(-.5,0);ctx.lineTo(-.2,-.62);ctx.lineTo(.19,-.7);ctx.lineTo(.5,-.13);ctx.lineTo(.09,0);ctx.closePath();ctx.moveTo(-.2,-.62);ctx.lineTo(.09,0);ctx.stroke();
+  if(w>13){
+    ctx.lineWidth=.018;ctx.strokeStyle='#e5d9b1';ctx.beginPath();ctx.moveTo(-.63,.06);ctx.lineTo(-.2,-.62);ctx.lineTo(.19,-.7);ctx.lineTo(.59,-.11);ctx.moveTo(0,-.66);ctx.lineTo(.3,-.06);ctx.stroke()
+  }
+  ctx.restore()
+}
 function campDraw(a,pts,q,k){if(!pts.length)return;const c=FAC[a.side].c,col=`rgb(${c[0]},${c[1]},${c[2]})`,n=a.units.length;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const [x,y] of pts){x0=Math.min(x0,x-q/2);x1=Math.max(x1,x+q/2);y0=Math.min(y0,y-q/2);y1=Math.max(y1,y+q/2)}
   const W=Math.max(x1-x0,q*3.2),H=Math.min(Math.max(y1-y0,q*1.7),q*1.15*Math.ceil(Math.min(15,a.units.length)/5)+q*.3)+3*k,cx=(x0+x1)/2;x0=cx-W/2;x1=cx+W/2;y1=y0+H;
@@ -497,6 +516,79 @@ function campDraw(a,pts,q,k){if(!pts.length)return;const c=FAC[a.side].c,col=`rg
    pavillon se montent à mesure (a._ce, a._cp avancement calé sur la palissade, u._ci rang, a._fold repris du démontage).
    Levée du camp (a.decamp) : sortie en file par la porte du côté du départ, puis rangs de quatre dehors (a._dx, u._di) avant la colonne.
    Une garnison ou une armée de capitaine en marche porte le même écu sur hampe qu'une armée (plus le petit bouclier seul). */
+// Vignettes originales de campagne. Quatre poses par silhouette, uniquement au zoom rapproché.
+// Cache borné hors de S pour ne toucher ni à la sauvegarde, ni à la synchronisation.
+const FIG1607=new Map();
+function figure1607(x,y,q,u,c,moving){
+  const def=UT[u.t],k=def.k,horse=k==='cav'||k==='lcav',art=k==='art';
+  const native=u.t==='guerriers'||u.t==='tireurs',pike=u.t==='piquiers'||u.t==='tercio';
+  const pose=moving?Math.floor(S.day*DAY_S*7+(u.id||0))%4:0;
+  const key=[u.t,...c,pose].join('/');
+  let image=FIG1607.get(key);
+  if(!image){
+    image=document.createElement('canvas');image.width=image.height=80;
+    const g=image.getContext('2d'),ink='#211916',light='#faeac1',cloth='rgb('+c.join(',')+')';
+    g.scale(2,2);g.lineCap='round';g.lineJoin='round';
+    const path=(color,P,w)=>{g.beginPath();g.moveTo(P[0],P[1]);for(let i=2;i<P.length;i+=2)g.lineTo(P[i],P[i+1]);
+      if(w){g.strokeStyle=color;g.lineWidth=w;g.stroke()}else{g.fillStyle=color;g.fill()}};
+    const oval=(col,x,y,w,h)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.fill()};
+    const rect=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+    const stride=[0,1,0,-1][pose],bob=pose%2;
+    const grad=g.createLinearGradient(0,0,0,40);
+    grad.addColorStop(0,cloth);grad.addColorStop(1,'#332820');
+    rect(ink,0,0,40,40);rect(grad,1.5,1.5,37,37);
+    path('rgba(255,242,207,.48)',[2,37,2,2,37,2],1.2);
+    path('rgba(255,245,215,.38)',[2,24,2,2,38,2,38,13]);
+    oval('#28221e',20,33,16,2);
+    function doublet(x,y,armor,hat){
+      path(ink,[x-5,y+9,x-4,y+1,x,y-1,x+4,y+1,x+5,y+9]);
+      path(armor?'#848989':cloth,[x-4,y+8,x-3,y,x+3,y,x+3,y+8]);
+      path(light,[x-3,y+1,x+2,y+7],1.4);
+      oval('#d49762',x+.6,y-2,2.8,3.5);
+      oval(ink,x,y-4,3.3,2.5);
+      if(!native){
+        if(hat){rect(ink,x-3,y-8,6,4);path(ink,[x-5,y-3,x+5,y-4],1.8);path('#e1b563',[x-2,y-5,x+2,y-5],1)}
+        else{oval('#647077',x,y-5,3.2,2.2);path('#f5e3c1',[x-3,y-6,x,y-8,x+1,y-5],1.3);path(ink,[x-4,y-4,x+4,y-4],1.6)}
+      }else path('#c76039',[x-3,y-4,x+3,y-4],1.3)
+    }
+    if(art){
+      // Profil de batterie en bronze et bois, roues cerclées.
+      const d=u.t==='canlourd'?1:0;
+      path('#94603b',[4,30,15,19,26,19,26,23,6,33]);
+      path(ink,[13,19,34,13],6+d);path('#ba8d46',[13,18,34,12],3+d);
+      path('#f2cf78',[14,16,34,10],1);path(ink,[34,9,36,16],2);
+      oval(ink,18,25,9,9);oval('#c48c4e',18,25,7,7);oval('#48301d',18,25,6,6);
+      for(let i=0;i<4;i++){const a=(i+pose*.25)*Math.PI/4,dx=6*Math.cos(a),dy=6*Math.sin(a);path('#d09b56',[18-dx,25-dy,18+dx,25+dy],1.3)}
+      oval(light,18,25,2,2)
+    }else if(horse){
+      for(const x of [12,25])for(const e of [-1,1])path(ink,[x,24,x+e*2,29,x+e*(4+stride*2),33-bob],2);
+      path(ink,[3,28,6,20,23,18,28,12,31,9,31,14,37,18,35,21,31,20,27,27,10,27,8,22]);
+      path('#95532c',[7,22,10,20,24,20,29,14,35,18,34,19,29,18,26,25,11,25]);
+      doublet(18,12-bob,k==='cav',k==='lcav');path(ink,[15,19,21,21,22,26],2.5);
+      path('#e2b66c',[10,21,12,24,20,24],1);oval(light,31,16,.8,.8)
+    }else{
+      for(const x of (k==='skirm'?[11,26]:[9,19,28])){
+        const y=(x===19?19:17)-bob,shaft=pike&&(u.t!=='tercio'||x===19);
+        for(const e of [-1,1])path(ink,[x+e*2,y+7,x+e*(2+stride*1.6),y+14],2.4);
+        doublet(x,y,shaft,!shaft);
+        if(native&&u.t==='guerriers'){path('#e6bc7c',[x+3,12,x+7,19,x+3,28],1.6)}
+        else{
+          const a=shaft?[x+4,31,x+5+stride,5]:[x-4,y+8,x+8,y-9];
+          path(ink,a,shaft?1.9:2.6);
+          if(shaft)path(light,[a[2]-1,8,a[2],3,a[2]+1,8]);
+          else path('#b4b9b2',[x+3,y-3,x+8,y-9],1)
+        }
+      }
+    }
+    if(FIG1607.size>=192)FIG1607.delete(FIG1607.keys().next().value);
+    FIG1607.set(key,image)
+  }
+  const h=q/2,f=Math.max(0,Math.min(1,u.men/def.men));
+  ctx.fillStyle='rgba(20,14,8,.36)';ctx.fillRect(x-h+q*.07,y-h+q*.1,q,q);
+  ctx.drawImage(image,x-h,y-h,q,q);
+  if(f<.98){ctx.fillStyle='rgba(20,14,8,.55)';ctx.fillRect(x-h,y-h+q*f,q,q*(1-f))}
+  ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(x-h+1,y+h-q*.1-1,(q-2)*f,q*.1)
+}
 let BIV_A=null,BIV_S=1,BIV_NOW=0;const BIV_MS=900,CAMP_RUN=.3,DEC_RUN=.4,CAMP_RUN_GAP=n=>(1-CAMP_RUN)/Math.max(1,n-1);
 // point à la fraction tt (adoucie) d'un chemin brisé
 function bivPath(P,tt){const D=[];let L=0;for(let k=1;k<P.length;k++){const d=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);D.push(d);L+=d}
@@ -514,7 +606,9 @@ function bivPath(P,tt){const D=[];let L=0;for(let k=1;k<P.length;k++){const d=Ma
     const st=X.d[0]?[u._f0[0],X.c[1]]:[X.c[0],u._f0[1]];
     const w=bivPath([u._f0,st,X.g,[X.g[0]+X.d[0]*UNIT_KM*1.2,X.g[1]+X.d[1]*UNIT_KM*1.2],sl],tt);wx=w[0];wy=w[1];x=view.ox+wx*BIV_S;y=view.oy+wy*BIV_S}
   else if(t<1&&u._f0){const dx=wx-u._f0[0],dy=wy-u._f0[1];if(dx*dx+dy*dy<64){const e=t<=0?0:t*t*(3-2*t);wx=u._f0[0]+dx*e;wy=u._f0[1]+dy*e;x=view.ox+wx*BIV_S;y=view.oy+wy*BIV_S}}
-  u._fw=[wx,wy];u._ff=BIV_NOW;return _us.call(this,x,y,q,u,c,dark)}}
+  u._fw=[wx,wy];u._ff=BIV_NOW;
+  if(MONDE&&q>=19&&UT[u.t])return figure1607(x,y,q,u,c,a._bk==='m'||a._bk==='d');
+  return _us.call(this,x,y,q,u,c,dark)}}
 function bivKey(a){const sg=a.at!=null&&!a.legs.length&&N[a.at]&&!N[a.at].col&&S.siege&&S.siege[N[a.at].id];
   return a.decamp?'d':a.legs.length?(a.camp?'c':'m'):sg&&sg.a===a.id&&!a.inG?'s':a.camp?'c':'b'+(a.at==null?'':a.at)}
 function bivStill(a,key){return key[0]==='b'&&!a.ship&&a.units&&a.units.length&&!(typeof lgLand==='function'&&lgLand(a))}

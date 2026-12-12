@@ -1,0 +1,148 @@
+/* ================= CONSEIL ET REGISTRES DE CAMPAGNE ================= */
+// Un seul point d'entrée pour les deux systèmes de peuplement. Les villages relèvent
+// de leur ville, les communautés de leur fondateur. Ne pas fusionner leurs identités.
+function registreColonial(){
+  const me=ME(),rows=[];
+  for(const c of S.communautes||[])if(c.side===me){
+    const war=communityWar(c),b=war?null:communityBudget(c);
+    rows.push({nom:c.name,pop:c.pop,x:c.x,y:c.y,urgence:war||b.shortage>0,
+      info:war?(c.fort?'Refuge fortifié':'Départs en cours'):
+        (b.shortage?'Pénurie':b.cold?'Hiver':'Grenier')+' · '+b.stock+' unités · '+(b.arrivals>=0?'+':'')+b.arrivals+' hab./mois',
+      f:c.f,c})
+  }
+  for(const r of S.colo?.v||[]){
+    const v=coVilOf(r);
+    if(!v||r.k==='ville'||ownerN(v.t)!==me)continue;
+    const dr=vRuined(v)||r.thr!=null&&S.day-r.thr<3;
+    const seuil=r.k==='bourg'?CO_PROMO:r.k==='village'?1000:400;
+    rows.push({nom:r.n,pop:Math.round(r.pop),x:r.x,y:r.y,urgence:dr,
+      info:dr?'Territoire menacé':VK[r.k].n+' · '+(coRate(r)*100).toFixed(1)+' %/an · prochain seuil '+seuil,
+      f:S.ind?indLandAt(r.x,r.y):null})
+  }
+  rows.sort((a,b)=>Number(b.urgence)-Number(a.urgence)||b.pop-a.pop);
+  const depart=S.armies.filter(a=>a.side===me&&!a.dead&&!a.ship&&coColons(a).length);
+  const total=rows.reduce((n,r)=>n+r.pop,0);
+  modal(`<h2>Établissements</h2><div class="ad-metrics"><div><b>${rows.length}</b>implantations</div><div><b>${total.toLocaleString('fr-FR')}</b>habitants</div><div><b>${rows.filter(r=>r.urgence).length}</b>à surveiller</div></div>
+    <p class="sub">Villages et communautés autonomes, hors villes constituées. Une cession préserve les relations. Une frontière négociée interdit la fondation sur les terres concernées.</p>
+    ${rows.map((r,i)=>`<div class="ad-line"><div><b>${esc(r.nom)} · ${r.pop} hab.</b><small class="${r.urgence?'ad-warn':''}">${esc(r.info)}</small></div>
+    ${r.f?'<button data-contact="'+i+'">'+esc(sideName(r.f))+'</button>':''}
+    ${r.c?'<button data-site="'+i+'">Gérer</button>':''}<button data-carte="${i}">Centrer</button></div>`).join('')||'<p>Pour créer un village, conduisez un régiment de colons sur un site libre. Une armée à terre peut aussi reconnaître un site pour y fonder une communauté en solo.</p>'}
+    ${depart.length?'<h3>Colons en campagne</h3>':''}
+    ${depart.map((a,i)=>`<button data-colon="${i}">${esc(a.name)} · ${coColons(a).length} rég.</button>`).join('')}
+    <div class="row"><button id="adReco">Reconnaître le site sélectionné</button><button id="adDip">Diplomatie</button><button class="go" id="mClose">Fermer</button></div>`);
+  const m=$('mcard');m.classList.add('wide');
+  for(const b of m.querySelectorAll('[data-site]'))b.onclick=()=>communityOpen(rows[b.dataset.site].c);
+  for(const b of m.querySelectorAll('[data-carte]'))b.onclick=()=>{const r=rows[b.dataset.carte];closeModal();centerOn(r.x,r.y,8)};
+  for(const b of m.querySelectorAll('[data-contact]'))b.onclick=()=>openDip(rows[b.dataset.contact].f);
+  for(const b of m.querySelectorAll('[data-colon]'))b.onclick=()=>{closeModal();nvSelArmy(depart[b.dataset.colon])};
+  $('adReco').onclick=()=>{closeModal();communityScout()};
+  $('adDip').onclick=()=>openDip();$('mClose').onclick=closeModal
+}
+function indexDiplomatique(m,st){
+  const l=m.querySelector('.dv-list');if(!l)return;
+  const input=document.createElement('input');
+  input.type='search';input.placeholder='Nom ou dirigeant…';input.setAttribute('aria-label','Chercher un interlocuteur');
+  const box=document.createElement('div');box.className='ad-search';
+  box.innerHTML='<select aria-label="Filtrer les délégations"><option value="all">Tous les peuples</option><option value="urgence">Réponse attendue</option><option value="atteint">À portée</option><option value="traite">Traités actifs</option><option value="nation">Nations américaines</option></select><small aria-live="polite"></small>';
+  box.prepend(input);l.prepend(box);
+  const filter=box.querySelector('select');
+  const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const rows=[...l.querySelectorAll('[data-dvf]')];
+  function update(){
+    const q=norm(input.value.trim()),k=filter.value;let n=0;
+    for(const el of rows){
+      const f=el.dataset.dvf;
+      const ok=norm(el.textContent).includes(q)&&(k==='all'||k==='atteint'&&contact(ME(),f)||
+        k==='urgence'&&(S.dv.req.some(r=>r.f===f&&!r.st)||S.trq?.f===f||S.trc?.f===f||S.dv.prom.some(r=>r.f===f&&!r.st&&(r.due||r.trig)))||
+        k==='traite'&&trOf(f).length||k==='nation'&&indIs(f));
+      el.hidden=!ok;if(ok)n++
+    }
+    for(const g of l.querySelectorAll('.dv-grp')){
+      let e=g.nextElementSibling;
+      while(e&&e.hidden&&!e.classList.contains('dv-grp'))e=e.nextElementSibling;
+      g.hidden=!e||e.classList.contains('dv-grp')
+    }
+    box.lastElementChild.textContent=n?n+' / '+rows.length:'Aucun résultat';
+    DVS.recherche=input.value;DVS.filtre=k;
+  }
+  input.value=DVS.recherche||'';filter.value=DVS.filtre||'all';
+  input.oninput=filter.onchange=()=>{update();l.scrollTop=0};update();l.scrollTop=st;
+  input.onkeydown=e=>{if(e.key==='Enter')rows.find(x=>!x.hidden)?.click()};
+  for(const r of rows){r.tabIndex=0;r.setAttribute('role','button');r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();r.click()}}}
+  const f=DVS.f,fiche=m.querySelector('.dv-fiche');
+  if(!f||!fiche||DVS.view==='neg')return;
+  const neg=$('dvNeg'),p=document.createElement('div');p.className='ad-ledger';
+  const a=dvWants(f).filter(w=>w.st!=='ok').slice(0,2).map(w=>esc(w.t));
+  const liens=trOf(f).flatMap(t=>Object.keys(t.cl).map(k=>TR_C[k]?.n)).filter(Boolean);
+  p.innerHTML=`<small>Intérêts exprimés</small><b>${a.join(' · ')||'Aucune demande prioritaire'}</b>
+    <p>${liens.length?'En vigueur · '+esc(liens.join(' · ')):'Aucun traité à durée déterminée'}</p>`;
+  if(indIs(f)&&S.ind){
+    const mention=document.createElement('small');
+    mention.textContent=indCeded(f,ME())?'Terres cédées · pas de pénalité de fondation':indFront(f,ME())?'Frontière reconnue · aucun nouvel établissement':
+       'Sans cession · −6 de relations par fondation · pression actuelle '+indPress(f,ME());
+    p.append(mention)
+  }
+  if(neg&&!neg.disabled){
+    const actions=document.createElement('div');actions.className='row';
+    const draft=(label,cl)=>{
+      const b=document.createElement('button');b.textContent=label;b.type='button';
+      b.onclick=()=>{DVS.view='neg';DVS.offer=trNewOffer();Object.assign(DVS.offer.cl,cl);dvRender()};actions.append(b)
+    };
+    draft('Négocier',{});const dispo=new Set([...trAvail(f,'m'),...trAvail(f,'d')]);
+    for(const [k,t] of [['commerce','Commerce'],['frontiere','Frontière'],['terres','Cession'],['nonag','Non-agression']]){
+      if(!dispo.has(k))continue;
+      const cl={[k]:1};
+      if(k==='terres'&&trAvail(f,'o').includes('cadeaux')&&S.gold[ME()]>=30)cl.cadeaux=30;
+      draft(t,cl)
+    }
+    p.append(actions);const hint=document.createElement('small');hint.textContent='Ouvre un projet modifiable. Rien ne part avant votre confirmation.';p.append(hint)
+  }else if(!contact(ME(),f))p.insertAdjacentHTML('beforeend','<small>Hors de portée de vos émissaires.</small>');
+  fiche.querySelector('.dv-h')?.after(p)
+}
+if(MONDE){
+  // Garder le même ordre de raccourcis 1–5. Les écrans ne changent aucune clé de sauvegarde.
+  const bureau=(id,nom,desc,fn,svg)=>{
+    const b=document.createElement('button');b.id=id;b.type='button';b.title=nom;
+    b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">'+svg+'</svg>';
+    b.onclick=fn;$('bDip').parentElement.appendChild(b);NV_I[id]=[nom,desc,nom]
+  };
+  bureau('bColonies','Établissements','Villages, récoltes, approvisionnement et relations locales.',registreColonial,'<path d="M2 11 12 3 22 11M5 9v12h14V9M10 21v-7h4v7"/>');
+  bureau('bAmiral','Amirauté','Flottes, escorte, vivres et traversées.',()=>registreMarine(),'<path d="M12 2v14H3l4 5h11l3-5h-9M10 4 4 13h6zM14 6v7h6z"/>');
+  NV_G[0].ids=NV_G[0].ids.filter(id=>id!=='bSea');
+  NV_G[0].n='Conseil';NV_G[0].d='Villes, finances et gouvernement';
+  NV_G.push({k:'mer',n:'Marine',d:'Escadres, ports et commerce',ids:['bAmiral','bSea']},
+    {k:'col',n:'Outre-mer',d:'Registre des établissements',ids:['bColonies']});
+  NV_I.bPol[1]='Appui du gouvernement, renforts et paix.';
+  const st=document.createElement('style');st.textContent=`
+  :root{--bz:#8e7851;--bzL:#e2c58c;--bzD:#101e22;--pan2:linear-gradient(#192f32,#0d1e23);--tx:#f6edd8;--mu2:#bbc5bc;--gold:#e4c388;--punic:#639f99;--line:#655e49}
+  #top,#nvDrop,#mcard,#side,#nvTodo,#zoom button,#juridictions{background:linear-gradient(125deg,#1c3436,#102327 68%,#112329)!important;border-color:#9b8255!important;color:var(--tx);box-shadow:0 6px 24px #020d1266}
+  #top{padding:4px 12px;min-height:54px}#top:after{height:3px;background:linear-gradient(#483b28,#caac72,#584424)}
+  #nvBar{gap:2px}#nvBar .nvB{min-width:68px;padding:5px 8px;color:#e9dbbb;letter-spacing:.015em}
+  #nvBar .nvB svg{color:#dfc28b}#nvBar .nvB kbd{opacity:.68}#nvBar .nvB:hover,#nvBar .nvB.on{background:#345456}
+  #nvDrop{width:330px;padding:10px;max-height:calc(100vh - 90px);overflow:auto}
+  #nvDrop button{min-height:54px;padding:9px;border-bottom:1px solid #e9cc8e22}
+  #nvDrop button b{font:16px Georgia,serif;color:#f4dba9}#nvDrop button small{font-size:13px;color:#c0cbc6}
+  #mcard{border:1px solid #a58c60;outline:1px solid #aa905c60;outline-offset:-5px;border-radius:4px;padding:clamp(15px,2vw,30px);line-height:1.38;scrollbar-color:#90764f #142328}
+  #mcard h2,#mcard h3,#side h2{font-family:Marcellus,Georgia,serif;letter-spacing:.015em;color:#f2d69c}
+  #mcard h2{font-size:clamp(21px,2vw,30px);margin:0 0 12px}#mcard .sub,#side .sub{color:#becbc6}
+  #mcard button,#side button,#mcard select,#mcard input:not([type=checkbox],[type=radio],[type=range]){background:#203b3f;color:#f4e8cb;border:1px solid #6e8277;border-radius:3px;min-height:30px}
+  #mcard button.go,#mcard button.on,#side button.go,#side button.on{background:#e1bf80;color:#182323;border-color:#ffe4aa;text-shadow:none}
+  #mcard button:not(:disabled):hover,#side button:not(:disabled):hover{background:#42635e;color:white;border-color:#edd198}
+  #app :focus-visible,#mcard :focus-visible,#nvDrop :focus-visible{outline:2px solid #ffe598;outline-offset:2px}
+  #mcard .nvTabs,#side .ua-tabs{background:#0b1a1e;border-color:#816c49}
+  #mcard .dv-list [hidden]{display:none!important}
+  .ad-search{position:sticky;top:0;background:#102327;z-index:2;display:grid;grid-template-columns:1fr auto;gap:5px;padding:5px 4px 9px}
+  .ad-search input{grid-column:1/-1;min-width:0;padding:7px}.ad-search select{min-width:0}
+  .ad-search small,.ad-ledger small,.ad-line small{display:block;color:#bdd0c6;font-size:13px;align-self:center}
+  .ad-ledger{background:#081a1e77;border-left:3px solid #cca76c;padding:11px 15px;margin:12px 0}
+  .ad-ledger p{margin:5px 0}.ad-ledger .row{margin:9px 0}
+  .ad-line,.ad-metrics{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid #d9c5983d;padding:12px 0}
+  .ad-line>div:first-child{flex:1;min-width:160px}.ad-metrics>div{flex:1;color:#b4c6c1}
+  .ad-metrics b{display:block;font:24px Georgia;color:#edce92}.ad-line small.ad-warn,.ad-warn{color:#ffb38b}
+  #mcard .dv-row.on{background:#385652;border-color:#dfbe81}#mcard .tr-frise{display:none}
+  @media(max-width:1350px){#nvBar .nvB{min-width:48px;padding:3px 6px}#nvBar .nvB kbd{display:none}}
+  @media(max-width:1180px){#nvBar .nvB{min-width:32px}#nvBar .nvB>span{display:block;font-size:11px}}
+  @media(max-width:930px){#nvBar .nvB>span{display:none}#nvBar .nvB{min-width:25px;padding:3px}#top{gap:4px}}
+  @media(max-width:740px){#top{flex-wrap:wrap}#nvBar{width:100%;justify-content:space-between}#nvBar .nvB>span{display:block;font-size:10px}#nvBar .nvB{min-height:33px}#nvBar .nvB svg{height:14px}}
+  `;document.head.appendChild(st)
+}

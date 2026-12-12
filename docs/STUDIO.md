@@ -17,6 +17,10 @@ Priorité : une campagne 1607 lisible, vivante et historiquement crédible, avec
 
 Les branches sont des espaces de travail, pas des agents actifs. Chaque lot doit être lancé en tant que tâche Codex distincte, en indiquant explicitement la branche et le ticket correspondant. Ne pas supposer que Codex a démarré parce qu'une branche ou un ticket existe.
 
+## Priorité de refonte 1607
+
+La [refonte graphique et historique](REFONTE-1607.md) est désormais la priorité de production : carte #14, provinces #20 et identité #24, puis bataille #16, animations #17, sièges #21, chargements #22 et atelier #23. Conserver les tickets qualité #18 et Windows #19 comme contrôles transversaux. Les missions précédentes de colonisation restent ouvertes, sans bloquer les prototypes indépendants.
+
 ## Feuille de route active
 
 Les tickets GitHub sont la référence pour l'état des tâches. Un ticket ouvert ne signifie pas qu'un agent travaille dessus.

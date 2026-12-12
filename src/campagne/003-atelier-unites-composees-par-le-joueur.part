@@ -43,7 +43,7 @@ const BDEF={legion:{helm:'bronze',crest:'plumes',armor:'pect',jamb:'une',shield:
 // couleurs par défaut des peuples qui recrutent les corps de Carthage
 const PEO_LOOK={num:{tenue:'blanc',teinte:'ocre'},mae:{tenue:'ocre',teinte:'ocre'},ins:{tenue:'vert',teinte:'vert'},per:{tenue:'bleu',teinte:'bleu'}};
 // corps que le peuple joué peut lever quelque part
-function wsPool(){const p=new Set();for(const v of Object.values(POOL_CAR))for(const t of v)if(CORPS[t])p.add(t);return [...p]}
+function wsPool(){if(S&&S.bnw===1607)return psPool(ME());const p=new Set();for(const v of Object.values(POOL_CAR))for(const t of v)if(CORPS[t])p.add(t);return [...p]}
 // « tunique, tête nue, sans bouclier » par catégorie (mêmes grandeurs que la bataille 3D ; spd en m/s, cost en or)
 const DBASE={inf:{atk:8,def:.62,mor:88,chg:1.1,spd:14,cost:34},skirm:{atk:2.6,def:.5,mor:66,chg:1,spd:20,cost:18},
   cav:{atk:8.4,def:.68,mor:88,chg:1.9,spd:36,cost:46},lcav:{atk:5.6,def:.6,mor:80,chg:1.5,spd:48,cost:40}};
@@ -156,7 +156,7 @@ function dAutoName(d){
   return w+(adj&&k!=='lcav'?' '+adj:k==='lcav'?' numides':'');
 }
 const desOf=id=>id==null||!S.designs?null:S.designs.find(x=>x.id===id);
-const uName=u=>{const d=desOf(u.d!=null?u.d:u.ds);return d?d.name:UT[u.t].n};
+const uName=u=>{const d=desOf(u.ds!=null?u.ds:u.d);return d?d.name:UT[u.t].n};
 const uCost=u=>{const d=desOf(u.d);return d?dStats(d).cost:UT[u.t].cost};
 const uKm=u=>{const d=desOf(u.d);return d?dStats(d).km:KSPEED[UT[u.t].k]};
 // statistiques envoyées à la bataille 3D (remplacent celles du type de base)
@@ -225,4 +225,40 @@ function embSVG(m,cx,cy,r,col){
   if(m==='gorgone')return `<g ${sc}><path d="M0 -5 a5 5 0 1 0 0.01 0Z M-2.9 -1.4 a1 1 0 1 0 2 0 a1 1 0 1 0 -2 0Z M0.9 -1.4 a1 1 0 1 0 2 0 a1 1 0 1 0 -2 0Z M-2 2.2 Q0 3.8 2 2.2 L1.5 3.2 Q0 4.2 -1.5 3.2Z" fill="${col}" fill-rule="evenodd"/><g fill="none" stroke="${col}" stroke-width="1.1" stroke-linecap="round">${[...Array(9)].map((_,i)=>`<path d="M0 -5.6 q1.4 -1.4 0 -2.4 q-1.4 -1 0 -2.2" transform="rotate(${-120+i*30})"/>`).join('')}</g></g>`;
   if(m==='bandes')return `<g ${sc} fill="none" stroke="${col}" stroke-width="1.6"><path d="M-9 -4 L9 4 M-9 2 L5 9 M-5 -9 L9 -2"/></g>`;
   return '';
+}
+// Modèles de campagne BNW. Le type natif du moteur reste maître des propriétés
+// tactiques, notamment du tercio mixte, des dragons et des batteries.
+const WS1607={
+  piquiers:['Pique','Corselet','Infanterie de ligne',100],
+  mousquet:['Mousquet','Pourpoint','Infanterie de ligne',90],
+  arquebuse:['Arquebuse','Pourpoint','Infanterie de ligne',85],
+  tercio:['Piques et mousquets','Corselets et pourpoints','Formation mixte',115],
+  enfants:['Mousquet','Pourpoint','Tirailleurs',80],
+  cuirass:['Pistolets et épée','Cuirasse','Cavalerie lourde',105],
+  reitres:['Pistolets','Demi-armure','Cavalerie',95],
+  chevleg:['Épée','Buffle','Cavalerie légère',100],
+  dragons:['Mousquet','Buffle','Infanterie montée',90],
+  canleg:['4 pièces légères','Train léger','Batterie de campagne',85],
+  canlourd:['3 pièces lourdes','Train lourd','Batterie lourde',90],
+  guerriers:['Arc','Tenue locale','Compagnie forestière',95],
+  tireurs:['Fusil de traite','Tenue locale','Compagnie forestière',90]
+};
+const wsPS=t=>Object.hasOwn(WS1607,t);
+const WS_DRILL={
+  levee:['Levée',.8,.75,-10],reg:['Réguliers',1,1,0],vet:['Vétérans',1.35,1.5,10]
+};
+const WS_CLOTH={azur:['Azur','#305581'],garance:['Garance','#a53532'],or:['Or','#c89644'],vert:['Vert','#356353'],noir:['Sable','#393c41']};
+function wsPSDesign(base,properties={}){
+  const {name='',id=null,train='reg',cloth='azur',pattern='croix',side=ME()}=properties;
+  return {base,id,name,side,train:Object.hasOwn(WS_DRILL,train)?train:'reg',
+    cloth:Object.hasOwn(WS_CLOTH,cloth)?cloth:'azur',pattern:pattern==='sautoir'?'sautoir':'croix'};
+}
+function wsPSStats(d){
+  const t=UT[d.base],a=WS_DRILL[d.train]||WS_DRILL.reg;
+  return {men:t.men,cost:Math.round(t.cost*a[1]),days:Math.ceil(TRAIN[t.k]*a[2]),km:KSPEED[t.k],
+    end:75,mor:WS1607[d.base][3]+a[3],bonus:a[3]};
+}
+function wsPSGear(d){
+  const [arm,armor]=WS1607[d.base];
+  return [['Dotation',arm],[UT[d.base].k==='art'?'Attelage':'Tenue',armor],['Instruction',WS_DRILL[d.train][0]],['Enseigne',WS_CLOTH[d.cloth][0]]];
 }

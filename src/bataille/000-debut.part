@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Bataille de l'Aufide 3D</title>
+<title>Brave New World · Bataille</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Marcellus&display=swap">
 <style>
@@ -81,11 +81,11 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
   <div id="loading">Préparation du champ de bataille…</div>
 
   <div id="top" class="hud">
-    <div class="brand"><h1>Bataille de l'Aufide</h1><span>Prototype 3D · Carthage contre Rome</span></div>
+    <div class="brand"><h1>Brave New World</h1><span>Exercice · France et Espagne</span></div>
     <div id="forces">
-      <span class="cp" id="fP">Carthage</span>
+      <span class="cp" id="fP">France</span>
       <div class="bar"><i id="fBar" style="width:50%"></i></div>
-      <span class="cr" id="fR">Rome</span>
+      <span class="cr" id="fR">Espagne</span>
     </div>
     <div class="ctrl">
       <span id="clock">00:00</span>
@@ -109,7 +109,7 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
 
   <div id="sel" class="hud">
     <div class="k">Sélection</div>
-    <div id="selBody"><p style="margin:0;color:var(--muted)">Aucune unité. Cliquez sur un de vos régiments violets.</p></div>
+    <div id="selBody"><p style="margin:0;color:var(--muted)">Aucune unité. Cliquez sur un de vos régiments bleus.</p></div>
     <div class="btns">
       <button id="bAll" type="button" title="Ctrl+A">Toute l'armée</button>
       <button id="bHalt" type="button" title="Halte (Retour arrière)">Halte</button>
@@ -133,17 +133,15 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
 
   <div id="start" class="overlay">
     <div class="card">
-      <h2>Aufide, 216 av. J.-C.</h2>
-      <p>Vous commandez Carthage, en violet : douze régiments d'infanterie, huit de cavalerie, des frondeurs et deux troupes d'éléphants. Rome aligne seize légions, huit cohortes de vélites et huit régiments de cavalerie.</p>
-      <p>Placez vos troupes pendant que le temps est arrêté, puis lancez la bataille. Les mêlées sont longues : c'est la charge, les flancs et le moral qui décident. Tenez le centre, écrasez les cavaleries adverses et prenez les légions à revers.</p>
+      <h2>Exercice de campagne · 1607</h2>
+      <p>Vous commandez les régiments français en bleu et blanc. En face, les tercios espagnols arborent le rouge et l’or. Cette rencontre est fictive.</p>
+      <p>Placez vos régiments pendant la pause, puis lancez la bataille. La vue tactique permet de surveiller toute la ligne.</p>
       <p style="font-size:13px">Commandes au clic droit comme dans Total War : clic pour marcher, double clic pour courir, glisser pour tracer la ligne de front. Le bouton « ? » en haut à droite détaille tout.</p>
       <div id="taille" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px">
       </div>
       <button class="go" id="bGo" type="button">Lancer la bataille</button>
       <button id="bPrep" type="button" style="align-self:flex-start">Préparer le déploiement d'abord</button>
       <button id="bCamp" type="button" style="align-self:flex-start">Mode campagne</button>
-      <button id="bRevue" type="button" style="align-self:flex-start">Revue des troupes (toutes les unités et équipements)</button>
-      <button id="bPeuples" type="button" style="align-self:flex-start">Revue des peuples (Rome, Macédoine, Sparte, Athènes)</button>
     </div>
   </div>
 
@@ -165,7 +163,7 @@ const SIZES=[1,2,3,4,6,8];
 let SIZE=1,SHADOWS=true,FIG='bellum';
 try{SIZE=+localStorage.getItem('bellum.taille')||1;SHADOWS=localStorage.getItem('bellum.ombres')!=='0';FIG=localStorage.getItem('bellum.figurines')||'bellum'}catch(e){}
 {const q=new URLSearchParams(location.search).get('taille');if(q)SIZE=+q||1}try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.pvp&&c.pvp.size)SIZE=+c.pvp.size||1}}catch(e){}/*PVP*/
-const REVUE=new URLSearchParams(location.search).has('revue'),REVUE_P=new URLSearchParams(location.search).get('revue')==='peuples'; // revue des troupes : toutes les unités et variantes d'équipement en ligne
+const REVUE=false,REVUE_P=false; // Compatibilité des contrôles de déploiement.
 if(!SIZES.includes(SIZE))SIZE=1;
 const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'||k==='art'?1:SQ;
 /* Échelle du monde : la carte grandit avec la taille des unités (×√taille en largeur et en longueur). W0/H0/RIVER0 = carte d'origine, W/H/RIVER = monde de jeu. */

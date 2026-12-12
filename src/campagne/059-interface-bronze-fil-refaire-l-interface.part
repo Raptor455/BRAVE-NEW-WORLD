@@ -236,7 +236,7 @@ const st=document.createElement('style');st.id='ui-bronze';st.textContent=css;do
 (function buildTop(){
   const top=$('top');if(!top)return;
   const br=top.querySelector('.brand');
-  if(br){br.outerHTML=`<div class="ui-fac" title="Roma Delenda Est, campagne de la 2e guerre punique"><div class="ui-med">${ico('tanit',26)}</div><div><b>Carthage</b><small>Famille Barca</small></div></div>`}
+  if(br){br.outerHTML=`<div class="ui-fac" title="Brave New World · 1607"><div class="ui-med">${ico('tanit',26)}</div><div><b>Brave New World</b><small>1607</small></div></div>`}
   const clock=document.createElement('div');clock.className='ui-clock';
   const d=$('date'),sp=$('speeds');if(d&&sp){d.before(clock);clock.append(d,sp)}
   if($('gold'))clock.before($('gold'));

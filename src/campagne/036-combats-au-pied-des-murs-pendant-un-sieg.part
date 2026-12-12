@@ -1,5 +1,5 @@
 /* ================= COMBATS AU PIED DES MURS (pendant un siège) ================= */
-// petits carrés d'assaillants contre les défenseurs sur le rempart : chocs, éclats, flèches ; plus nombreux quand le siège avance
+// petits carrés d'assaillants contre les défenseurs sur le rempart : chocs, éclats, fumées ; plus nombreux quand le siège avance
 const _siegeFormation=siegeFormation;
 siegeFormation=function(a,s,sg){
   _siegeFormation(a,s,sg);
@@ -19,9 +19,8 @@ siegeFormation=function(a,s,sg){
     // éclats du choc
     const mx=(ax+dx2)/2,my=(ay+dy2)/2;for(let m=0;m<3;m++){const ph=(T*2.2+m/3+j*.37)%1;if(ph>.5)continue;const an=hsh(m+j*7+Math.floor(T*2.2))*6.283,rd=q*(.3+ph*1.2);
       ctx.strokeStyle=`rgba(255,235,170,${1-ph*2})`;ctx.lineWidth=Math.max(1,q*.1);ctx.beginPath();ctx.moveTo(mx+Math.cos(an)*rd*.4,my+Math.sin(an)*rd*.4);ctx.lineTo(mx+Math.cos(an)*rd,my+Math.sin(an)*rd);ctx.stroke()}
-    // volée de flèches depuis le rempart
-    const ph=(T*.9+j*.29)%1;if(ph<.4){const t=ph/.4,fx=dx2+(ax-dx2)*1.6*t,fy=dy2+(ay-dy2)*1.6*t-Math.sin(t*Math.PI)*q;ctx.strokeStyle='rgba(30,20,10,.85)';ctx.lineWidth=1;
-      for(let m=-1;m<=1;m++){const ox=-(ay-dy2)/(Math.hypot(ax-dx2,ay-dy2)||1)*q*.5*m,oy=(ax-dx2)/(Math.hypot(ax-dx2,ay-dy2)||1)*q*.5*m;ctx.beginPath();ctx.moveTo(fx+ox,fy+oy);ctx.lineTo(fx+ox+(ax-dx2)*.15,fy+oy+(ay-dy2)*.15);ctx.stroke()}}
+    const ph=(T*.45+j*.29)%1;
+    if(ph<.5)fumee1607(dx2,dy2,q*.5,ph*2)
   }
   ctx.restore();
 };

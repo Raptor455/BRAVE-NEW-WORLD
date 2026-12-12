@@ -7,7 +7,7 @@ campFormation=function(a,s){
   const cx=view.ox+a.camp.x*s,cy=view.oy+a.camp.y*s,W=L.W*s,H=L.H*s,x0=cx-W/2,y0=cy-H/2,dot=Math.max(1.6,q*.08);
   const sm=(a0,b0,x)=>{const t=Math.max(0,Math.min(1,(x-a0)/(b0-a0)));return t*t*(3-2*t)};
   const pt=(k,r)=>{const vx=Math.cos(k),vy=Math.sin(k);return [cx+vx*r,cy+vy*r]};
-  const man=(x,y)=>{ctx.fillStyle=rgb(c);ctx.beginPath();ctx.arc(x,y,dot,0,6.283);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.7;ctx.stroke()};
+  const man=(x,y)=>{if(q>=19)return factionnaire1607(x,y,q*.34,c,T*7);ctx.fillStyle=rgb(c);ctx.beginPath();ctx.arc(x,y,dot,0,6.283);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.7;ctx.stroke()};
   ctx.save();
   // rondes extérieures : deux files de 4 hommes qui font le tour du fossé en sens contraires
   const m=q*1.1,X0=x0-m,Y0=y0-m,PW=W+2*m,PH=H+2*m,per=2*(PW+PH);
@@ -43,7 +43,7 @@ campFormation=function(a,s){
    // cibles et volées d'entraînement
    const tx=fx0+fw+q*.45;[0,1].forEach(k=>{const ty=fy0+fh*(.3+.4*k);ctx.fillStyle='#f0e6cc';ctx.beginPath();ctx.arc(tx,ty,q*.16,0,6.283);ctx.fill();ctx.strokeStyle='#8a2a1a';ctx.lineWidth=1;ctx.stroke();ctx.beginPath();ctx.arc(tx,ty,q*.07,0,6.283);ctx.stroke();
      const t=(T*.8+k*.5)%1;if(t<.5){const u=t/.5,x=fx0+fw*.85+(tx-fx0-fw*.85)*u,y=ty-Math.sin(u*Math.PI)*q*.3;ctx.strokeStyle='rgba(25,18,10,.9)';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-q*.18,y+(u-.5)*q*.1);ctx.stroke()}})}
-  // vie dans les rues : corvées (petits carrés) qui vont d'une porte au prétoire, relève de la garde, estafette à cheval
+  // vie dans les rues : corvées (petits carrés) qui vont d'une porte au quartier, relève de la garde, estafette à cheval
   {const G=[[cx,y0+q*.4],[x0+W-q*.4,cy],[cx,y0+H-q*.4],[x0+q*.4,cy]],P2=q*1.25,E=[[cx,cy-P2],[cx+P2,cy],[cx,cy+P2],[cx-P2,cy]],ms=Math.max(3.2,q*.36);
    const msq=(x,y,col,mark)=>{ctx.fillStyle=col;ctx.fillRect(x-ms/2,y-ms/2,ms,ms);ctx.strokeStyle=INK;ctx.lineWidth=.8;ctx.strokeRect(x-ms/2,y-ms/2,ms,ms);if(mark){ctx.fillStyle='#e0b84f';ctx.fillRect(x-ms*.12,y-ms*.62,ms*.24,ms*.2)}};
    const leg=(A,B,t)=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
@@ -54,7 +54,7 @@ campFormation=function(a,s){
    // relève de la garde : un carré à plumet doré fait le tour des quatre portes
    {const per=44,t=(T/per)%1,seg=Math.floor(t*8),f=(t*8)%1,gi=Math.floor(seg/2),go=seg%2===0,A=go?E[gi]:G[gi],B=go?G[gi]:E[(gi+1)%4];
     const [x,y]=leg(A,B,sm(0,.8,f));msq(x,y,`rgb(${c[0]},${c[1]},${c[2]})`,true)}
-   // estafette : cavalier qui sort du prétoire, file vers une porte et quitte le camp, puis revient
+   // estafette : cavalier qui sort du quartier, file vers une porte et quitte le camp, puis revient
    {const per=26,t=(T/per)%1,gi=Math.floor(T/per)%4,out=[G[gi][0]+(G[gi][0]-cx)*.0+(gi===1?q*3:gi===3?-q*3:0),G[gi][1]+(gi===0?-q*3:gi===2?q*3:0)];
     let x,y;if(t<.45){[x,y]=leg(E[gi],G[gi],sm(0,.25,t));if(t>.25)[x,y]=leg(G[gi],out,sm(.25,.45,t))}else if(t<.55){x=out[0];y=out[1]}else{[x,y]=t<.75?leg(out,G[gi],sm(.55,.75,t)):leg(G[gi],E[gi],sm(.75,.95,t))}
     if(t<.45||t>.55){const mv=t<.95;if(mv){ctx.fillStyle='rgba(190,170,130,.3)';for(let d=1;d<3;d++){ctx.beginPath();ctx.arc(x-(gi===1?d*ms*.6:gi===3?-d*ms*.6:0)*(t<.5?1:-1),y-(gi===2?d*ms*.6:gi===0?-d*ms*.6:0)*(t<.5?1:-1),ms*.35*d,0,6.283);ctx.fill()}}

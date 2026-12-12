@@ -39,6 +39,7 @@ function coHome(x,y,side){let b=null,bd=1e9;for(const n of N){if(n.col||ownerN(n
 // peut-on fonder ici ? {ok, why, t (ville de rattachement), site, own (maître des terres)}
 function coCheck(x,y,side,marge){const MIN=CO_MIN+(marge||0);
   if(!MONDE)return {ok:false,why:"seulement sur la carte du monde"};
+  if((S.communautes||[]).some(c=>Math.hypot(c.x-x,c.y-y)<35))return {ok:false,why:'à moins de 35 km d’une communauté'};
   const st=coSiteAt(x,y),pres=st&&st.pres;
   for(const n of N){if(n.col)continue;const d=Math.hypot(n.x-x,n.y-y);if(n.id===pres&&d>=5)continue;if(d<MIN)return {ok:false,why:d<2?`dans ${n.n} : éloignez-vous de 15 km au moins`:`à ${Math.round(d)} km ${deN(n.n)} (15 km au moins)`}}
   if(!landFast(x,y)||!isLand(x,y))return {ok:false,why:'sur l\'eau'};
@@ -96,6 +97,16 @@ function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y
   if(r.site)k+=.05;
   if(r.cst==null)r.cst=nearestWater(r.x,r.y,6,.5)?1:0;if(r.cst)k+=.02;
   let nb=0;for(const u of coState().v)if(u!==r&&u.k!=='ville'&&Math.hypot(u.x-r.x,u.y-r.y)<40)nb++;k+=Math.min(.04,nb*.01);
+  if(S.ind&&coAmer(r.x,r.y)){
+    const f=r.nation===undefined?(r.nation=indLandAt(r.x,r.y)):r.nation;
+    const o=ownerN(v.t);
+    if(f&&S.fac[f]&&o){
+      if(indWarPw(f)===o)return Math.min(k,-.06);
+      if(indCeded(f,o))k+=.015;
+      if(o===ME()&&trHas(f,'commerce')||o!==ME()&&indPtrOf(f).some(t=>t.p===o&&t.k==='commerce'))k+=.025;
+      if(!indCeded(f,o))k-=Math.min(.06,.012*indPress(f,o));
+    }
+  }
   return k}
 const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
 function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
@@ -107,7 +118,8 @@ function coGrowth(){const C=coState();
     if(vRuined(v)){r.pop=Math.max(50,r.pop*(1-.002));coGrowK(v);continue}
     const foe=S.armies.some(a=>!a.dead&&!a.ship&&!ncArmy(a)&&hostileSides(a.side,o)&&Math.abs(a.x-r.x)<15&&Math.abs(a.y-r.y)<15&&Math.hypot(a.x-r.x,a.y-r.y)<15);
     if(foe){r.pop*=1-.0008;r.thr=Math.floor(S.day);coGrowK(v);continue}
-    r.pop+=r.pop*coRate(r)/360+12/360;coGrowK(v)}}
+    const taux=coRate(r);
+    r.pop=Math.max(50,r.pop+(r.pop*taux+(taux>0?12:0))/360);coGrowK(v)}}
 // revenu : un village fondé rapporte à sa ville comme les villages du pays (VK.inc par mois)
 let coIncDirty=true,CO_INC=new Map();
 function coIncome(i){if(!MONDE||!S||!S.colo)return 0;if(coIncDirty){CO_INC=new Map();coIncDirty=false;if(CO_BASE)for(let k=CO_BASE.vil;k<VIL.length;k++){const v=VIL[k];if(!v.rec||v.rec.k==='ville')continue;CO_INC.set(v.t,(CO_INC.get(v.t)||0)+VK[v.k].inc)}}

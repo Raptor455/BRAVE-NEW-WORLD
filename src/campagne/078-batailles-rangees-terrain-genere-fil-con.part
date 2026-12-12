@@ -13,6 +13,25 @@
     const keep=RIV.slice();RIV.length=0;let t;
     try{t=_bt(b,attMine)}finally{RIV.push(...keep)}
     try{t.rg=rgBuild(t)}catch(e){console.warn('rangées',e)}
+    // Contrat facultatif v1. Le relief et le réseau restent dans rg, les bois et routes dans t.
+    // Le client reçoit le même échantillon que l’hôte, sans relire son calendrier local.
+    if(MONDE){
+      const {cx,cy}=t.f, n=b.assault==null?null:N[b.assault];
+      t.site={v:1,season:seasonAt(cx,cy),lat:Math.round(latOf(cx,cy)*100)/100,
+        seed:Math.floor(h1(Math.round(cx*100),Math.round(cy*100))*2147483647),
+        snow:snowAt(cx,cy),size:n?n.size:null,port:!!n?.port};
+      if(n){
+        // Eau dans seize directions autour de la place. Le générateur oriente le front côté terre.
+        let coast='';
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          let j=0;
+          while(j<4&&landFast(n.x+(.4+j*.6)*Math.cos(a),n.y+(.4+j*.6)*Math.sin(a)))j++;
+          coast+=4-j;
+        }
+        t.site.coast=coast;
+      }
+    }
     return t};
   // image du sol envoyée à la bataille : sans les fleuves de la carte, la bataille dessine leur vrai tracé
   const _bg=battleGround;

@@ -12,7 +12,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function unitLines(a,checks){return a.units.map((u,k)=>{const f=u.men/UT[u.t].men;return `<label class="unit">${checks?`<input type="checkbox" data-k="${k}">`:'<span></span>'}<span>${sqSVG(UT[u.t].k,f)} ${esc(uName(u))}</span><span class="sub">${Math.round(u.men).toLocaleString('fr-FR')}</span><span class="bar"><i style="width:${Math.round(f*100)}%"></i></span></label>`}).join('')}
 const SIZE=['Village','Bourg','Ville','Capitale'];
 // régiments levés par une puissance dans une de ses villes : Carthage (et ses éléphants), Rome (légions en Italie), sinon troupes du pays
-function recPool(side,n){if(side==='rom'&&FAC.rom&&!FAC.rom.a)return [...(POOL_ROM[n.cul==='ita'?'ita':'other'])];const p=[...(POOL_CAR[n.cul]||['iber'])];if(side==='car'&&n.id==='carthago')p.push('eleph');return p}
+function recPool(side,n){if(S&&S.bnw===1607)return psPool(side);if(side==='rom'&&FAC.rom&&!FAC.rom.a)return [...(POOL_ROM[n.cul==='ita'?'ita':'other'])];const p=[...(POOL_CAR[n.cul]||['iber'])];if(side==='car'&&n.id==='carthago')p.push('eleph');return p}
 const canGar=a=>!a.g&&!a.ship&&!a.inG&&!a.legs.length&&a.at!=null&&!N[a.at].col&&ownerN(a.at)===a.side;
 function where(a){if(a.at!=null&&!a.legs.length)return N[a.at].n;const t=townAt(a.x,a.y);return 'près '+deN(t.n)}
 function renderSide(){
@@ -80,8 +80,8 @@ function townBlock(i,main){
     const q=S.q[n.id];
     if(q)h+=`<p>${esc(uName(q))} en formation : ${q.d} jours.</p>`;
     else{h+=pool.map(t=>`<div class="rec">${sqSVG(UT[t].k)}<span>${UT[t].n} <span class="sub">· ${TRAIN[UT[t].k]} j</span></span><button data-rec="${t}" data-n="${i}" type="button" ${(S.gold[me]||0)<UT[t].cost?'disabled':''}>${UT[t].cost}</button></div>`).join('');
-      const ds=(S.designs||[]).filter(x=>!x.del&&pool.includes(x.base));
-      if(ds.length)h+=`<p class="sub" style="margin-top:8px">Vos unités</p>`+ds.map(x=>{const st=dStats(x);return `<div class="rec">${dollSVG(x,1)}<span><b>${esc(x.name)}</b> ${sqSVG(CORPS[x.base].k)} <span class="sub">· ${st.days} j</span></span><button data-recd="${x.id}" data-n="${i}" type="button" ${(S.gold[me]||0)<st.cost?'disabled':''}>${st.cost}</button></div>`}).join('');
+      const ds=(S.designs||[]).filter(x=>!x.del&&pool.includes(x.base)&&(!wsPS(x.base)||x.side===me));
+      if(ds.length)h+=`<p class="sub" style="margin-top:8px">Vos unités</p>`+ds.map(x=>{const st=dStats(x);return `<div class="rec">${dollSVG(x,1)}<span><b>${esc(x.name)}</b> ${sqSVG(UT[x.base].k)} <span class="sub">· ${st.days} j</span></span><button data-recd="${x.id}" data-n="${i}" type="button" ${(S.gold[me]||0)<st.cost?'disabled':''}>${st.cost}</button></div>`}).join('');
       h+=`<div class="row"><button type="button" data-work="1">Créer une unité…</button></div>`}
   }
   if(o===me&&main)h+=patrolBlock(i);

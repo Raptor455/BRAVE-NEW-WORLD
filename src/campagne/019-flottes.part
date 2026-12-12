@@ -350,7 +350,7 @@ function fleetCard(f,s){
   const U=squadrons(f),per=5,q=Math.round(12*k),g=Math.max(2,Math.round(2.5*k)),rows=Math.ceil(U.length/per)||1;
   const A=f.cargo.map(id=>S.armies.find(a=>a.id===id)).filter(Boolean).flatMap(a=>a.units).sort((p,r)=>MARCH[UT[p.t].k]-MARCH[UT[r.t].k]),qa=Math.round(7*k),pa=10,ra=Math.ceil(A.length/pa);
   const gridW=Math.min(per,U.length||1)*(q+g)-g,gridH=rows*(q+g)-g,cargoH=ra?ra*(qa+2)+3*k:0,cargoW=Math.min(pa,A.length)*(qa+2)-2;
-  ctx.save();ctx.font=`600 ${Math.round(11*k)}px Marcellus, Georgia, serif`;const name=f.name.toUpperCase(),tw=ctx.measureText(name).width;
+  ctx.save();const corriger=nordDroit(X,Y);ctx.font=`600 ${Math.round(11*k)}px Marcellus, Georgia, serif`;const name=f.name.toUpperCase(),tw=ctx.measureText(name).width;
   const pw=Math.max(tw+14*k,gridW+8*k,cargoW+8*k),ph=Math.round(18*k),mr=Math.round(16*k);
   const gy=Y-8*k,ctop=gy-cargoH,top=ctop-gridH,py=top-3*k-ph,my=py-mr*.55;
   ctx.strokeStyle='rgba(30,20,10,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X,gy);ctx.lineTo(X,Y);ctx.stroke();
@@ -371,16 +371,16 @@ function fleetCard(f,s){
   // troupes à bord : petits carrés sous les navires
   A.forEach((u,i)=>{const r=Math.floor(i/pa),n=Math.min(pa,A.length-r*pa),x=X-(n*(qa+2)-2)/2+(i%pa)*(qa+2)+qa/2,y=ctop+3*k+r*(qa+2)+qa/2;unitSq(x,y,qa,u,c,dark)});
   ctx.restore();
-  f._sq=[...pts,[X,py+ph/2],[X,my]];
+  f._sq=[...pts,[X,py+ph/2],[X,my]];if(corriger)f._sq=f._sq.map(corriger);
 }
-function pickFleet(mx,my,bd=18){let best=null;for(const f of S.fleets){if(!f._p)continue;let d=Math.hypot(view.ox+f._p[0]*view.s-mx,view.oy+f._p[1]*view.s-my);if(f._sq)for(const [x,y] of f._sq)d=Math.min(d,Math.hypot(x-mx,y-my)+4);if(d<bd){bd=d;best=f}}return best}
+function pickFleet(mx,my,bd=18){let best=null;for(const f of S.fleets){if(!f._p)continue;const [X,Y]=toScreen(...f._p);let d=Math.hypot(X-mx,Y-my);if(f._sq)for(const [x,y] of f._sq)d=Math.min(d,Math.hypot(x-mx,y-my)+4);if(d<bd){bd=d;best=f}}return best}
 
 // ---- ordres du joueur ----
 function fleetTarget(mx,my){const n=pickTown(mx,my),[wx,wy]=toWorld(mx,my);
   if(n&&n.port&&n.anch)return {x:n.anch[0],y:n.anch[1],n:n.i};
   if(!landFine(wx,wy)&&seaCell(wx,wy,20)>=0)return {x:wx,y:wy,n:null};
   const W=nearestWater(wx,wy,4,.3);if(W)return {x:W[0],y:W[1],n:null};const q=seaCell(wx,wy,20);if(q>=0){const [x,y]=sgXY(q);return {x,y,n:null}}return null}
-function orderFleet(f,mx,my){const t=fleetTarget(mx,my);if(!t)return false;if(f.inG)leavePort(f);const L=fleetLegsTo(f,t.x,t.y);if(!L)return false;f.legs=L;f.at=null;f.dest=t.n;if(f.task&&f.task.k!=='patrol')f.task=null;else f.task=null;return true}
+function orderFleet(f,mx,my){const t=fleetTarget(mx,my);if(!t)return false;const L=fleetLegsTo(f,t.x,t.y);if(!L)return false;if(f.inG)leavePort(f);f.legs=L;f.at=null;f.dest=t.n;if(f.task&&f.task.k!=='patrol')f.task=null;else f.task=null;return true}
 function fleetPanel(f){
   const v=f.side===ME()?2:visAt(f.x,f.y);
   if(f.side!==ME())return `<h2>${esc(v===2?f.name:'Flotte inconnue')}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${sideName(f.side)}</span></p>`+(v===2?`<p>${shipsTxt(f.ships,', ',true)}${f.cargo.length?' · une armée à bord':''}.</p>`:'<p>Des voiles au loin. Approchez-vous pour les compter.</p>');
