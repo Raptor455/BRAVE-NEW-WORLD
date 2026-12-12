@@ -3,18 +3,67 @@ const { _electron } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const http = require('node:http');
+const {once} = require('node:events');
+
+// Dans la VM jetable, alimenter le vrai lanceur .5 avec le début du candidat.
+// Aucune réponse ne peut contenir l'installeur complet.
+async function couper(executablePath) {
+  const config = path.join(path.dirname(executablePath),'resources','app-update.yml');
+  const original = fs.readFileSync(config);
+  const dir = path.resolve('installeur/sortie');
+  const file = 'Brave-New-World-installation-'+process.env.BNW_VERSION+'.exe';
+  const installer = path.join(dir,file);
+  const size = fs.statSync(installer).size;
+  const limit = 2*1024*1024;
+  assert.ok(size>limit);
+  let sent=0, app;
+  const server = http.createServer((req,res)=>{
+    const url = new URL(req.url,'http://127.0.0.1');
+    if(url.pathname==='/latest.yml') return res.end(fs.readFileSync(path.join(dir,'latest.yml')));
+    if(url.pathname!=='/'+file) return res.writeHead(404).end();
+    res.writeHead(200,{'Content-Length':size,'Content-Type':'application/octet-stream'});
+    const stream=fs.createReadStream(installer,{end:limit-1});
+    stream.on('data',chunk=>{sent+=chunk.length});
+    stream.pipe(res,{end:false});
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  try {
+    const url='http://127.0.0.1:'+server.address().port+'/';
+    fs.writeFileSync(config,JSON.stringify({provider:'generic',url,updaterCacheDirName:'brave-new-world-updater'}));
+    app=await _electron.launch({executablePath,timeout:90000});
+    const p=await app.firstWindow({timeout:90000});
+    await p.waitForSelector('#chgCont',{timeout:90000});
+    assert.equal(await app.evaluate(({app})=>app.getVersion()),'233.0.5');
+    const title=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getTitle());
+    assert.ok(title.includes('Téléchargement') && title.includes(process.env.BNW_VERSION),title);
+    assert.equal(sent,limit);
+    server.closeAllConnections();
+    console.log('Transfert interrompu',sent,'sur',size);
+    await p.waitForSelector('#chgNew');
+    // La reprise de la partie est contrôlée au redémarrage suivant (mode retour).
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    fs.writeFileSync(config,original);
+    if(app) await app.close();
+  }
+}
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
   const [executablePath, mode] = process.argv.slice(2);
+  if(mode==='coupure') return couper(executablePath);
+  const old=mode==='ancien'||mode==='retour';
   const backup = path.join(process.env.RUNNER_TEMP, 'campagne.json');
   const app = await _electron.launch({executablePath, timeout: 90000});
   try {
     const p = await app.firstWindow({timeout: 90000});
     p.setDefaultTimeout(90000);
     await p.waitForSelector('#chgNew');
-    assert.equal(await app.evaluate(({app}) => app.getVersion()), mode==='ancien'?'233.0.5':process.env.BNW_VERSION);
-    if (mode!=='ancien') {
+    assert.equal(await app.evaluate(({app}) => app.getVersion()), old?'233.0.5':process.env.BNW_VERSION);
+    if (!old) {
       await p.click('#chgAbout');
       await p.waitForSelector('#bnwAbout button:first-child:enabled');
       const text = await p.inputValue('#bnwAbout textarea');
@@ -23,7 +72,7 @@ async function main() {
       await p.keyboard.press('Escape');
     }
     const lire = () => p.evaluate(()=>JSON.parse(localStorage.getItem('bnw.monde.v1')));
-    if (mode==='reprise') {
+    if (mode==='reprise'||mode==='retour') {
       const prev = JSON.parse(fs.readFileSync(backup,'utf8'));
       const now = await lire();
       for(const key of ['day','gold','peo','started']) assert.deepEqual(now[key],prev[key],key);

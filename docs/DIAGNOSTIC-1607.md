@@ -61,3 +61,9 @@ La PR #25 et les rapports REFONTE-1607 et RENDU-1607 décrivent des étapes ant�
 | 4 · régression | Assemblage, tests ciblés et reprise | Suite complète et CI Windows | Réseau distant et interruption réelle |
 
 La prochaine décision de scénario dépend de la présence vérifiable des accès et de l’eau sur la carte. La position d’un libellé politique ne suffit pas à choisir le terrain.
+
+### Résultats Windows du 12 décembre 2026
+
+Sur le candidat 759e152, [les deux parcours Windows ont réussi](https://github.com/Raptor455/BRAVE-NEW-WORLD/actions/runs/48985480707). Le test propre vérifie deux lancements et celui de reprise vérifie la .5 puis deux lancements du candidat. Le jour, le trésor, le camp et l’état de démarrage enregistrés sont comparés avant de continuer. La simulation peut progresser après reprise. Les tests utilisent la cible résolue du raccourci et un compte de test hébergé.
+
+Le contrôle supplémentaire de coupure sert à l’ancienne installation uniquement les deux premiers Mio du véritable candidat, au moyen d’un serveur local temporaire. Il coupe la connexion, restaure la configuration initiale, puis vérifie que la .5 peut être relancée et retrouver sa partie avant de poursuivre l’installation NSIS. Le résultat de cette étape se lit dans le passage correspondant au dernier commit de la PR. Ce passage ne mesure pas la disponibilité du réseau GitHub du joueur.

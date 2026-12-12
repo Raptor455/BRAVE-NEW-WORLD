@@ -57,7 +57,7 @@ jobs:
             $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
             $asar = Join-Path (Split-Path $exe) 'resources/app.asar'
             $hash = (Get-FileHash -LiteralPath $asar).Hash
-            if ($mode -eq 'ancien') {
+            if ($mode -in 'ancien','coupure','retour') {
               $expected = '4b784523ecff7c8f276b953d57b9fc2919677c8857ca4cfd989ba52b0f876faf'
             } else {
               $expected = (Get-FileHash 'installeur/sortie/win-unpacked/resources/app.asar').Hash
@@ -72,6 +72,8 @@ jobs:
             if ((Get-FileHash $old).Hash -ne 'a4a86512574935f4d50aeb3b5f0c2e66e8ffba0404633d4096ae4dbf7b22ff8f') { throw 'Installateur inattendu' }
             Install-Game $old
             Test-Game ancien
+            Test-Game coupure
+            Test-Game retour
           }
           Install-Game (Resolve-Path "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe").Path
           Test-Game ${{ matrix.parcours }}
