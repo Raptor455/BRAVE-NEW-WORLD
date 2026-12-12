@@ -1,7 +1,7 @@
 # Organisation du studio BRAVE NEW WORLD
 
 ## État de départ vérifié — 12 décembre 2026
-La branche main affiche v233. V233-EXPERIMENTALE.md décrit une planche nord, des communautés, un galion projeté sur Canvas et une simplification du rendu des formations. Ces éléments doivent être vérifiés dans le jeu avant de conclure qu'ils fonctionnent. Une PR #12 sur les batailles existe déjà ; ne pas l'écraser. Les branches codex/nuit-v233 et codex/atlas-1607 existent également : leur existence ne confirme pas qu'une tâche est en cours.
+La branche main affiche v233. [V233-EXPERIMENTALE.md](V233-EXPERIMENTALE.md) décrit une planche nord, des communautés, un galion projeté sur Canvas et une simplification du rendu des formations. Ces éléments doivent être vérifiés dans le jeu avant de conclure qu'ils fonctionnent. Une PR #12 sur les batailles existe déjà ; ne pas l'écraser. Les branches codex/nuit-v233 et codex/atlas-1607 existent également : leur existence ne confirme pas qu'une tâche est en cours.
 
 ## Direction
 Priorité : une campagne 1607 lisible, vivante et historiquement crédible, avec une carte droite (nord en haut, proportions visuelles éventuellement adaptées), une colonisation progressive et des batailles tactiques en formations carrées.
