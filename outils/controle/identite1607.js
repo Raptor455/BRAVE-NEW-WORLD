@@ -5,11 +5,13 @@
 //
 // Le contrôle sert le dépôt sur un serveur local, lance une campagne de 1607 et relève tout ce qu'un joueur peut lire :
 //   1. l'écran de titre et l'écran de départ (textes et infobulles) ;
-//   2. chaque fenêtre ouverte par un bouton de l'interface (textes, infobulles, libellés) ;
+//   2. chaque fenêtre ouverte par un bouton de l'interface, les panneaux d'une ville, d'une armée, d'une flotte et d'une
+//      garnison neutre, et les fenêtres ouvertes par leur fonction (commerce de mer, partie test, à plusieurs…) ;
 //   3. les tables de libellés (motions et crises du Conseil, formations, missions des agents, difficulté, bâtiments) ;
-//   4. le journal et les fenêtres surgies pendant N jours de jeu, la puissance étant mise en guerre contre deux voisines.
+//   4. le journal et les fenêtres surgies pendant N jours de jeu, la puissance étant mise en guerre contre deux voisines ;
+//   5. les types de régiments de toutes les armées, les noms d'armées et de flottes, l'escadre votée par le Conseil.
 // Chaque ligne qui contient un mot de la liste ANTIQUE est un échec. « Rome » (la ville du pape) et Carthagène ne comptent pas.
-// Limite : il ne voit que ce qui s'affiche pendant ce parcours ; les fenêtres profondes (siège, bataille, flotte) restent à couvrir.
+// Limite : il ne voit que ce qui s'affiche pendant ce parcours ; le siège, le déploiement et la bataille restent à couvrir.
 // Hors ligne : CONTROLE_LIB comme pour controle.js. Autonome : il n'est pas appelé par controle.js.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -54,6 +56,17 @@ const TEXTE = `(()=>{const o=[];const w=document.createTreeWalker(document.body,
   for (const [i, nom] of B) { await p.evaluate(i => { const b = document.querySelector(`[data-id1607="${i}"]`); if (b) b.click(); }, i); await p.waitForTimeout(600);
     note('bouton ' + nom, await p.evaluate(TEXTE)); await ev(`(()=>{try{closeModal()}catch(e){}})()`); await p.keyboard.press('Escape'); await p.waitForTimeout(150); }
   await ev(`(()=>{try{closeModal()}catch(e){}})()`);
+  // 2 bis. panneaux d'une ville, d'une armée et d'une flotte du joueur (onglets cachés compris), puis fenêtres ouvertes par leur fonction
+  const TOUT = `(()=>{const o=[];for(const id of ['side','mcard']){const r=document.getElementById(id);if(!r)continue;const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(t)o.push(t)}
+    r.querySelectorAll('[title],[data-tt],[aria-label]').forEach(e=>{for(const a of ['title','data-tt','aria-label']){const v=e.getAttribute(a);if(v)o.push('['+a+'] '+v)}})}return o})()`;
+  const panneau = async (nom, code) => { const r = await ev(`(()=>{try{${code};renderAll();return 1}catch(e){return String(e&&e.message||e)}})()`); await p.waitForTimeout(400); note(nom + (r === 1 ? '' : ' (non ouvert : ' + r + ')'), await p.evaluate(TOUT)); };
+  await panneau('panneau de ville', `const me=ME(),n=N[capOf(me)]||N.find(n=>ownerN(n.i)===me);sel={n:n.i}`);
+  await panneau('panneau d’armée', `const a=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);sel={a}`);
+  await panneau('panneau de flotte', `const f=S.fleets.find(f=>f.side===ME());sel={f}`);
+  await panneau('panneau de garnison neutre', `const a=S.armies.find(a=>a.g&&!a.dead&&S.fac&&S.fac[a.side]);sel={a}`);
+  for (const fn of ['openTrade', 'openMP', 'openChron', 'openGens', 'openEco', 'openDip', 'openAgents', 'openJournal', 'openScen', 'openMenu'])
+    { await panneau('fenêtre ' + fn, `sel=null;if(typeof ${fn}!=='function')throw new Error('absente');${fn}()`); await ev(`(()=>{try{closeModal()}catch(e){}})()`); }
+  await ev(`(()=>{sel=null;try{closeModal()}catch(e){};renderAll()})()`);
   // 3. tables de libellés, lues comme le jeu les affiche (bnwTxt)
   note('tables de libellés', await ev(`(()=>{const o=[],f=v=>{try{return bnwTxt(String(typeof v==='function'?v({nm:'X'}):v))}catch(e){return ''}};
     try{for(const m of senList()){o.push(f(m.n));o.push(f(m.d))}}catch(e){}
@@ -75,10 +88,19 @@ const TEXTE = `(()=>{const o=[];const w=document.createTreeWalker(document.body,
       const md=document.getElementById('modal');if(md&&!md.hidden){try{closeModal()}catch(e){}}if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}
       return JSON.stringify({jour:Math.round(S.day),fin:S.over||0,err:[...new Set(err)].slice(0,3)})})()`).then(JSON.parse);
   note('journal et fenêtres en ' + JOURS + ' jours', await ev(`[...new Set(__id1607)]`));
+  // 5. régiments, armées et flottes : plus aucun type de régiment antique, plus de nom « du Sénat » ; la motion « Armer une escadre »
+  //    donne des navires de 1607 sous un nom de 1607
+  const reg = await ev(`(()=>{const ANT=['lib','iber','gaul','sling','hcav','ncav','eleph','legion','velites','rcav','acav','phalange','hypasp','peltaste','cretois','compagnons','thessal','athoplites','thureo','athpelt','hippeis','scythes'];
+    let esc='';try{if(senPortI()>=0){SEN_M.flotte.run();const f=S.fleets[S.fleets.length-1];esc=f.name+' : '+Object.keys(f.ships).filter(k=>f.ships[k]).join('+')}}catch(e){esc='erreur '+e.message}
+    return JSON.stringify({ant:S.armies.filter(a=>!a.dead).flatMap(a=>a.units.filter(u=>ANT.includes(u.t)).map(u=>a.name+' : '+u.t)).slice(0,8),
+      noms:S.armies.map(a=>a.name).concat(S.fleets.map(f=>f.name)).filter(n=>/Sénat|Carthage|Hannibal/.test(n)).slice(0,8),esc})})()`).then(JSON.parse);
+  note('régiments antiques', reg.ant.map(x => 'régiment antique · ' + x + ' (éléphant, légion ou autre type de la Méditerranée)'));
+  note('noms d’armées et de flottes', reg.noms.map(x => 'nom antique · ' + x));
+  if (/quin|tri\b|trans|Sénat|erreur/.test(reg.esc)) note('motion Armer une escadre', ['galère ou Sénat dans l’escadre votée · ' + reg.esc]);
   await p.waitForTimeout(300); note('interface en fin de parcours', await p.evaluate(TEXTE));
   await br.close(); srv.close();
   const restes = [...releve].filter(([l]) => ANTIQUE.test(l));
-  console.log(`Identité 1607 · ${PK} · ${releve.size} lignes lues, ${JOURS} jours joués (jour ${fin.jour})`);
+  console.log(`Identité 1607 · ${PK} · ${releve.size} lignes lues, ${JOURS} jours joués (jour ${fin.jour}) · escadre votée : ${reg.esc || 'aucun port'}`);
   for (const [l, ou] of restes) console.log(`RESTE  [${ou}] ${l.slice(0, 300)}`);
   if (errs.length || (fin.err || []).length) console.log('ERREURS de la page : ' + JSON.stringify(errs.slice(0, 3).concat(fin.err || [])));
   const ok = !restes.length && !errs.length && !(fin.err || []).length;
