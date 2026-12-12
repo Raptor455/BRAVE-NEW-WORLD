@@ -66,12 +66,17 @@ jobs:
         run: node outils/controle/controle.js
 
       # Essais en jeu hors du passage complet (controle.js les garde derrière seul=…).
-      - name: Milan et Compagnie de l'Atlantique en jeu
+      # Liste « étape:fichier » : l'étape n'est jouée que si outils/controle/<fichier>.js existe.
+      # fin1713 (seul=fin) arrive avec les buts et la fin de partie.
+      - name: Essais en jeu à la demande (Milan, Compagnie de l'Atlantique, fin de partie)
         env:
           NODE_PATH: outils/controle/node_modules
+          ETAPES: milan:milan atlantique:atlantique-jeu fin:fin1713
         run: |
           echec=0
-          for k in milan atlantique; do
+          for e in $ETAPES; do
+            k="${e%%:*}"; f="outils/controle/${e##*:}.js"
+            [ -f "$f" ] || { echo "::warning title=Contrôle $k::$f absent, seul=$k sauté"; continue; }
             echo "::group::seul=$k"
             node outils/controle/controle.js "seul=$k" || { echec=1; echo "::error title=Contrôle $k::node outils/controle/controle.js seul=$k a échoué"; }
             echo "::endgroup::"
