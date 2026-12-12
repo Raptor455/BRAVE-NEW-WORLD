@@ -1,0 +1,132 @@
+/* ================= IA DES PUISSANCES : OBJECTIFS, GUERRES LIMITÉES ET PAIX (1607) ================= */
+/* Avant ce bloc, une puissance de l'ordinateur déclarait la guerre au hasard (3 % par mois dès qu'elle était deux fois plus forte,
+   bloc 021), la menait sans but et ne faisait jamais la paix en gagnant : l'Espagne rayait la Hollande ou la France en trois ans.
+   Ici, dans une partie de 1607 seulement :
+   1. OBJECTIF. Chaque puissance de l'ordinateur poursuit une revendication à la fois (S.ia.obj[p]) : quelques villes nommées d'un
+      voisin. Les revendications historiques (IA_REV : guerre de Kalmar, Flandre, Franche-Comté…) s'ouvrent à leur date ; faute de
+      mieux, une puissance nettement plus forte finit par réclamer une ou deux villes frontière (revendication de circonstance).
+      L'objectif reste tant que les villes ne sont pas prises : la puissance y revient après la trêve.
+   2. GUERRE. Elle n'est déclarée que pour un objectif, au moins trois mois après l'avoir annoncé, quand les armées en campagne
+      suffisent, jamais contre une puissance déjà attaquée ni pendant une trêve. Contre le joueur, pas avant un délai qui dépend de
+      la difficulté. Chaque guerre a ses buts (S.ia.g[paire]) : ceux de l'attaquant (au plus un quart des villes de l'attaqué,
+      un cinquième et quatre villes au plus contre le joueur en difficulté normale, jamais la capitale) et ceux du défenseur
+      (deux villes au plus). Les armées de l'ordinateur n'assiègent que ces villes et celles qu'on leur a prises.
+   3. PAIX. Buts atteints, ou guerre enlisée depuis un an, ou cinq ans de guerre : la paix est signée entre ordinateurs, proposée
+      au joueur (fenêtre Diplomatie) sinon. Chacun garde ce qu'il tient. Cinq ans de trêve suivent.
+   Les autres règles (alliances, paix demandée par le vaincu, bloc 021) restent. Les scénarios antiques ne sont pas touchés.
+   Sauvegardes : S.ia est créé à la demande ; une guerre en cours dans une ancienne sauvegarde reçoit des buts à la première lecture. */
+const IA_REV={
+  dan:[{f:'sue',c:['alvsborg','kalmar'],an:1609,n:'Kalmar et Älvsborg'}],
+  sue:[{f:'dan',c:['christianopel','helsingborg','malmo'],an:1612,n:'la Scanie'}],
+  hol:[{f:'esp',c:['anvers','ostende','dunkerque'],an:1609,n:"les bouches de l'Escaut et la côte de Flandre"}],
+  fra:[{f:'esp',c:['besancon','lille','dunkerque'],an:1610,n:'la Franche-Comté et la Flandre'}],
+  esp:[{f:'hol',c:['flessingue','middelbourg','rotterdam'],an:1621,n:'la Zélande, à la fin de la trêve'},{f:'fra',c:['calais','amiens','metz'],an:1615,n:'les places de Picardie et les Trois-Évêchés'}]};
+// contre le joueur : délai avant toute guerre (jours), part de ses villes et nombre de villes qu'une guerre peut viser
+const IA_DIF={facile:{g:1440,q:.1,m:2},normal:{g:720,q:.2,m:4},difficile:{g:360,q:.3,m:6}};
+const IA_TREVE=1800,IA_AVIS=90;
+let IA_CTX=null,IA_MUET=false;
+const iaOn=()=>typeof bnwOn==='function'&&bnwOn();
+function iaState(){if(!S.ia||typeof S.ia!=='object')S.ia={};const I=S.ia;I.obj=I.obj||{};I.g=I.g||{};I.tr=I.tr||{};I.j=I.j||[];return I}
+const iaJour=()=>Math.floor(S.day);
+const iaAn=()=>1607+Math.floor(S.day/360);
+const iaVilles=s=>N.filter(n=>!n.col&&ownerN(n.i)===s);
+const iaTient=(s,id)=>NI[id]!=null&&ownerN(NI[id])===s;
+const iaNoms=L=>{const T=L.map(id=>NI[id]!=null?N[NI[id]].n:id);return T.length<2?T.join(''):T.slice(0,-1).join(', ')+' et '+T[T.length-1]};
+const iaCamp=a=>!a.dead&&!a.g&&!a.ship&&!(typeof ncArmy==='function'&&ncArmy(a));
+// les k villes de o (hors capitale) les plus proches des terres de s, à moins de km
+function iaFrontiere(s,o,k,km){const M=iaVilles(s),cap=capOf(o),L=[];if(!M.length||k<1)return [];
+  for(const n of iaVilles(o)){if(n.i===cap)continue;let d=1e9;for(const m of M){const q=Math.hypot(m.x-n.x,m.y-n.y);if(q<d)d=q}if(d<=km)L.push([d-n.size*15,n.id])}
+  return L.sort((p,q)=>p[0]-q[0]).slice(0,k).map(x=>x[1])}
+// combien de villes une guerre de s contre o peut viser
+function iaNb(s,o){const n=iaVilles(o).length,D=isHuman(o)?(IA_DIF[S.diff]||IA_DIF.normal):{q:.25,m:4};return Math.max(1,Math.min(D.m,Math.round(n*D.q)))}
+// buts de s dans une guerre contre o : son objectif s'il vise o, sinon les villes frontière
+function iaButs(s,o,max){const O=iaState().obj[s],k=Math.min(max||9,iaNb(s,o));let L=O&&O.f===o?O.c.filter(id=>iaTient(o,id)):[];
+  if(!L.length)L=iaFrontiere(s,o,Math.min(k,2),600);return L.slice(0,k)}
+function iaGuerre(a,b){const I=iaState(),k=relKey(a,b);if(I.g[k])return I.g[k];
+  const W={a,b,d0:iaJour(),ba:iaButs(a,b),bb:iaButs(b,a,2),pr:{},dp:iaJour(),off:0};I.g[k]=W;
+  if(W.ba.length&&!isHuman(a))log(`${sideName(a)} veut ${iaNoms(W.ba)}${b===ME()?' : elle ne vise pas plus loin dans cette guerre':''}.`);
+  return W}
+const iaRec=(a,b)=>S.ia&&S.ia.g&&S.ia.g[relKey(a,b)];
+// une armée de l'ordinateur peut-elle s'en prendre à cette ville ? (ville d'une puissance en guerre avec lui)
+function iaCible(side,i){const o=ownerN(i);if(!o||!isMajor(o)||!isMajor(side)||!atWar(side,o))return true;const W=iaRec(side,o);if(!W)return true;
+  const id=N[i].id;return (side===W.a?W.ba:W.bb).includes(id)||W.pr[id]===side}
+{const _ch=cityHostile;cityHostile=function(i,side){const r=_ch.apply(this,arguments);if(r&&IA_CTX&&side===IA_CTX&&iaOn()){try{return iaCible(side,i)}catch(e){console.error('[IA]',e)}}return r}}
+// l'IA générale tourne avec ses buts de guerre ; en guerre, les petites levées rejoignent une armée de campagne (aiMuster, bloc 022)
+{const _as=aiSide;aiSide=function(side){if(!iaOn()||!isMajor(side))return _as.apply(this,arguments);
+  IA_CTX=side;try{
+    if(iaJour()%10===0&&foesOf(side).some(isMajor)){const hid=S.armies.filter(a=>!iaCamp(a)&&!a.g||a.fch);S.armies=S.armies.filter(a=>!hid.includes(a));
+      try{aiMuster(side)}catch(e){console.error('[IA] rassemblement',e)}finally{for(const a of hid)if(!a.dead&&!S.armies.includes(a))S.armies.push(a)}}
+    return _as.apply(this,arguments)}finally{IA_CTX=null}}}
+// toute guerre entre puissances reçoit ses buts ; les guerres au hasard du bloc 021 sont retenues
+{const _ps=pwSet;pwSet=function(a,b,v){if(iaOn()&&IA_MUET&&v==='guerre')return;const was=relOf(a,b),r=_ps.apply(this,arguments);
+  try{if(iaOn()&&isMajor(a)&&isMajor(b)&&was!==v){const I=iaState(),k=relKey(a,b);
+    if(v==='guerre')iaGuerre(a,b);else if(I.g[k]){delete I.g[k];if(was==='guerre')I.tr[k]=iaJour()+IA_TREVE}}}catch(e){console.error('[IA]',e)}return r}}
+// suivi des villes qui changent de main entre puissances (tous les cinq jours) : S.ia.j = [jour, ville, de, à]
+function iaSuivi(){const I=iaState(),o0=I.o;const o={};for(const n of N){if(n.col)continue;const w=ownerN(n.i);if(w)o[n.id]=w}I.o=o;if(!o0)return;
+  for(const id in o){const x=o0[id],y=o[id];if(!x||x===y||!isMajor(x)||!isMajor(y))continue;I.j.push([iaJour(),id,x,y]);if(I.j.length>300)I.j.shift();
+    const W=I.g[relKey(x,y)];if(W){if(W.pr[id]===y)delete W.pr[id];else if(!W.pr[id])W.pr[id]=x;W.dp=iaJour()}}}
+// force des armées de campagne de s à moins de km d'un point
+function iaForce(s,x,y,km){let v=0;for(const a of S.armies)if(a.side===s&&iaCamp(a)&&Math.hypot(a.x-x,a.y-y)<km)v+=strength(a);return v}
+// comment s peut atteindre son objectif : par terre, par mer (flotte de transport prête dans un port à portée), ou pas encore
+// (chantier : un port où lancer des flûtes). Le réseau de routes a des trous (îles danoises, Scanie) : sans accès, pas de guerre.
+function iaAcces(s,O){const T=O.c.filter(id=>iaTient(O.f,id)).map(id=>N[NI[id]]);if(!T.length)return null;
+  const A=S.armies.filter(a=>a.side===s&&iaCamp(a)&&a.units.length>=6).sort((p,q)=>strength(q)-strength(p)).slice(0,3),DD=[];
+  for(const a of A){let D=null;try{D=dijkstra(a,startsOf(a))}catch(e){}DD.push(D);if(D&&T.some(n=>D.dist[n.i]<1e9))return {k:'terre',a}}
+  if(!T.some(n=>n.port&&n.anch))return null;
+  for(let i=0;i<A.length;i++){const D=DD[i];if(!D)continue;
+    if(S.fleets.some(f=>f.side===s&&f.at!=null&&!f.legs.length&&!f.cargo.length&&fCap(f)>=armyPlaces(A[i])&&D.dist[f.at]<=12))return {k:'mer',a:A[i]}}
+  for(let i=0;i<A.length;i++){const D=DD[i];if(!D)continue;
+    const y=N.filter(n=>isYard(n)&&ownerN(n.i)===s&&!S.block[n.id]&&D.dist[n.i]<=12).sort((p,q)=>D.dist[p.i]-D.dist[q.i])[0];if(y)return {k:'chantier',a:A[i],y}}
+  return null}
+// pas de flotte pour passer la mer : la puissance lance des flûtes au port de son armée (cinq à la fois)
+function iaChantier(s,acc){const y=acc.y,c=SHIP.flute?SHIP.flute.cost*BATCH:1e9;if(S.fq[y.id]||(S.gold[s]||0)<c+60)return;
+  S.gold[s]-=c;S.fq[y.id]={t:'flute',d:SHIP.flute.d,n:BATCH,side:s}}
+// les armées de s suffisent-elles pour son objectif ? (la ville la moins gardée, plus les armées de campagne de l'adversaire à portée)
+function iaPret(s,O,acc){const T=O.c.filter(id=>iaTient(O.f,id)).map(id=>N[NI[id]]);if(!T.length||!acc||acc.k==='chantier')return false;let best=1e9;
+  for(const n of T){if(acc.k==='mer'&&!(n.port&&n.anch))continue;const g=S.armies.filter(a=>a.side===O.f&&!a.dead&&Math.hypot(a.x-n.x,a.y-n.y)<6).reduce((t,a)=>t+strength(a),0);if(g<best)best=g}
+  const n=T[0],camp=iaForce(O.f,n.x,n.y,500),top=strength(acc.a);
+  let mine=0;for(const a of S.armies)if(a.side===s&&iaCamp(a)&&Math.hypot(a.x-n.x,a.y-n.y)<1500)mine+=strength(a);
+  return top>=best*1.25&&Math.max(mine,top)>=(best+camp*.5)*1.1}
+const iaPaixPossible=(s,o)=>relOf(s,o)==='paix'&&!((iaState().tr[relKey(s,o)]||0)>iaJour())&&relSince(s,o)>=360;
+const iaDelai=o=>isHuman(o)?(IA_DIF[S.diff]||IA_DIF.normal).g:360;
+// l'objectif de s : garder le sien, sinon une revendication historique ouverte, sinon (rarement) une revendication de circonstance
+function iaObjectif(s){const I=iaState(),D=iaJour();let O=I.obj[s];
+  if(O){const reste=O.c.filter(id=>iaTient(O.f,id));
+    if(!reste.length||!sidesList().includes(O.f)||(O.k==='circ'&&(D-O.d>1800||O.na>=24)&&!atWar(s,O.f))){if(O.c.every(id=>iaTient(s,id)))log(`${sideName(s)} a obtenu ce qu'elle réclamait : ${O.n||iaNoms(O.c)}.`);delete I.obj[s];O=null}}
+  if(O)return O;
+  for(const R of IA_REV[s]||[]){if(iaAn()<R.an||!sidesList().includes(R.f)||relOf(s,R.f)==='allie')continue;const c=R.c.filter(id=>iaTient(R.f,id));if(!c.length)continue;
+    O=I.obj[s]={f:R.f,c,d:D,k:'hist',n:R.n};break}
+  if(!O&&D>=360&&Math.random()<.04){const fs=pwForce(s),L=[];
+    for(const o of pwOthers(s)){if(!iaPaixPossible(s,o)||D<iaDelai(o)||fs<pwForce(o)*1.4)continue;const c=iaFrontiere(s,o,Math.min(2,iaNb(s,o)),350);if(c.length)L.push({f:o,c,d:D,k:'circ'})}
+    if(L.length)O=I.obj[s]=L[Math.floor(Math.random()*L.length)]}
+  if(O)log(`${sideName(s)} réclame ${iaNoms(O.c)} à ${sideName(O.f)}${O.f===ME()?' : la guerre peut suivre dans quelques mois si rien ne change':''}.`);
+  return O}
+// fin d'une guerre entre ordinateurs, ou proposition au joueur
+function iaTermes(W){const pa=Object.keys(W.pr).filter(id=>W.pr[id]===W.b&&iaTient(W.a,id)),pb=Object.keys(W.pr).filter(id=>W.pr[id]===W.a&&iaTient(W.b,id));
+  return [pa.length?`${sideName(W.a)} garde ${iaNoms(pa)}`:'',pb.length?`${sideName(W.b)} garde ${iaNoms(pb)}`:''].filter(Boolean).join(' ; ')||'chacun retrouve ses frontières'}
+function iaRevue(W){const D=iaJour(),a=W.a,b=W.b,k=relKey(a,b),I=iaState();
+  if(!atWar(a,b)){delete I.g[k];I.tr[k]=D+IA_TREVE;return}
+  const dur=D-W.d0,calme=D-(W.dp||W.d0),tenuA=W.ba.length>0&&W.ba.every(id=>!iaTient(b,id)),perduA=Object.keys(W.pr).some(id=>W.pr[id]===a&&iaTient(b,id));
+  const fin=(tenuA&&!perduA&&dur>=60&&calme>=30)||(dur>=720&&calme>=360)||dur>=1800||(!W.ba.length&&dur>=360&&calme>=180);
+  if(!fin)return;const ha=isHuman(a),hb=isHuman(b);if(ha&&hb)return;
+  if(!ha&&!hb){const t=iaTermes(W);pwSet(a,b,'paix');log(`Termes de la paix : ${t}.`);return}
+  const ia=ha?b:a,hu=ha?a:b;if(D<(W.off||0))return;W.off=D+120;S.pwOff=(S.pwOff||[]).filter(x=>!(x.from===ia&&x.to===hu));S.pwOff.push({from:ia,to:hu,k:'paix',until:D+30});
+  if(hu===ME())log(`${sideName(ia)} vous propose la paix : ${iaTermes(W)} (fenêtre Diplomatie, 30 jours pour répondre).`)}
+// une puissance de l'ordinateur accepte la paix du joueur quand la guerre s'enlise ou qu'elle a ce qu'elle voulait
+{const _pa=pwAccepts;pwAccepts=function(s,from,k){const r=_pa.apply(this,arguments);if(r||k!=='paix'||!iaOn())return r;
+  try{const W=iaRec(s,from);if(!W)return r;const D=iaJour(),B=s===W.a?W.ba:W.bb;
+    return (B.length>0&&B.every(id=>!iaTient(from,id)))||(D-W.d0>=360&&D-(W.dp||W.d0)>=180)}catch(e){return r}}}
+// chaque mois, après la diplomatie du bloc 021 (dont les guerres au hasard sont retenues)
+function iaMois(){const I=iaState(),D=iaJour(),M=sidesList().filter(isMajor);
+  for(let i=0;i<M.length;i++)for(let j=i+1;j<M.length;j++){const a=M[i],b=M[j];if(atWar(a,b)&&!I.g[relKey(a,b)]){const fa=pwForce(a)>=pwForce(b);iaGuerre(fa?a:b,fa?b:a)}}
+  for(const k of Object.keys(I.g))try{iaRevue(I.g[k])}catch(e){console.error('[IA] paix',e)}
+  for(const s of aiSides()){if(!isMajor(s)||!iaVilles(s).length)continue;const O=iaObjectif(s);if(!O)continue;const o=O.f;
+    const acc=iaAcces(s,O);if(acc&&acc.k==='chantier')iaChantier(s,acc);O.na=acc&&acc.k!=='chantier'?0:(O.na||0)+1;
+    if(foesOf(s).some(isMajor)||!iaPaixPossible(s,o)||D-O.d<IA_AVIS||D<iaDelai(o))continue;
+    if(M.some(x=>x!==s&&atWar(x,o)))continue; // pas de curée : une puissance déjà en guerre n'est pas attaquée
+    if(!iaPret(s,O,acc)||Math.random()>.2)continue;
+    pwSet(s,o,'guerre')}}
+{const _ap=aiPowers;aiPowers=function(){if(!iaOn())return _ap.apply(this,arguments);let r;IA_MUET=true;try{r=_ap.apply(this,arguments)}finally{IA_MUET=false}
+  try{iaMois()}catch(e){console.error('[IA]',e)}return r}}
+{const _dI=daily;daily=function(d){const r=_dI.apply(this,arguments);if(iaOn()&&!S.over&&Math.floor(d)%5===0)try{iaSuivi()}catch(e){console.error('[IA] suivi',e)}return r}}
+window.__ia={IA_REV,IA_DIF,iaState,iaGuerre,iaButs,iaCible,iaMois,iaRevue,iaSuivi,iaObjectif,iaPret,iaAcces,iaFrontiere};
