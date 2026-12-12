@@ -1,4 +1,4 @@
-# Contrôle automatique du jeu : à chaque envoi qui touche les pages ou les blocs de src/.
+# Contrôle automatique du jeu : à chaque pull request, et à chaque envoi sur main qui touche le jeu.
 # Vérifie que src/ et les pages concordent, puis joue le jeu dans un navigateur
 # (neuf peuples, un an de campagne, une bataille, sauvegarde, partie à deux).
 # S'y ajoutent les contrôles de règles sans navigateur (communautés, convois, juridictions, exploration,
@@ -12,8 +12,9 @@ on:
   push:
     branches: [main]
     paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
+  # Sans filtre de chemins : le passage « controle » est exigé par la protection de main, il doit donc
+  # exister sur chaque PR, même si elle ne touche que la documentation.
   pull_request:
-    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   workflow_dispatch:
 
 concurrency:
