@@ -2036,9 +2036,25 @@ function buildGeo(){
    towns.forEach((n,t)=>{const x=Math.min(gw-1,Math.max(0,Math.floor(n.x/G))),y=Math.min(gh-1,Math.max(0,Math.floor(n.y/G))),p=y*gw+x;if(dist[p]>0){dist[p]=0;push(0,p,t);fix[p]=1;near[p]=near[p]||1}});
    const nb=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
    const fac=new Float32Array(NP);for(let p=0;p<NP;p++)if(near[p]){const x=(p%gw+.5)*G,y=((p/gw)|0)*G+G/2;fac[p]=near[p]===1?.7+.6*vnoise(x*.025,y*.025):3}
+   // juridictions de 1607 (bloc 150) : là où un croquis existe, la province d'une ville s'arrête à la limite de sa juridiction.
+   // Franchir une limite coûte ZPEN km de détour : une ville ne déborde que sur une terre qu'aucune ville légitime n'atteint.
+   // Le bord est ondulé par un bruit (quelques km) pour ne pas tracer les segments droits du croquis. Les noyaux urbains (Hambourg…) ne comptent pas.
+   let zc=null;const ZPEN=150;
+   if(MONDE&&typeof juridictions1607==='function')try{
+     const Z=juridictions1607().map(z=>{const X=z.poly.map(q=>q[0]),Y=z.poly.map(q=>q[1]);return {q:z.poly,b:[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}}).filter(z=>z.b[2]-z.b[0]>.8&&z.b[3]-z.b[1]>.5);
+     const zin=(lon,lat)=>{for(let k=0;k<Z.length;k++){const b=Z[k].b;if(lon<b[0]||lon>b[2]||lat<b[1]||lat>b[3])continue;if(pip(Z[k].q,lon,lat))return k}return -1};
+     zc=new Int8Array(NP).fill(-1);
+     for(const z of Z){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const b=z.b;
+       for(let i=0;i<=8;i++)for(const [lo,la] of [[b[0]+(b[2]-b[0])*i/8,b[1]],[b[0]+(b[2]-b[0])*i/8,b[3]],[b[0],b[1]+(b[3]-b[1])*i/8],[b[2],b[1]+(b[3]-b[1])*i/8]]){const [x,y]=prj(lo,la);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+       const X0=Math.max(0,Math.floor(x0/G)-3),X1=Math.min(gw-1,Math.ceil(x1/G)+3),Y0=Math.max(0,Math.floor(y0/G)-3),Y1=Math.min(gh-1,Math.ceil(y1/G)+3);
+       for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){const p=Y*gw+X;if(!near[p]||zc[p]>=0)continue;const x=(X+.5)*G,y=(Y+.5)*G;
+         zc[p]=zin(lonOf(x,y)+(vnoise(x*.035,y*.035)-.5)*.16,latOf(x,y)+(vnoise(x*.035+31,y*.035-17)-.5)*.11)}}
+     // la case d'une ville porte la juridiction réelle de la ville
+     towns.forEach(n=>{const x=Math.min(gw-1,Math.max(0,Math.floor(n.x/G))),y=Math.min(gh-1,Math.max(0,Math.floor(n.y/G)));zc[y*gw+x]=zin(n.lon,n.lat)});
+   }catch(e){console.warn('juridictions ignorées pour les provinces : '+e.message);zc=null}
    while(hn){const [d,p,l]=pop();if(lab[p]>=0)continue;lab[p]=l;const x=p%gw,y=(p/gw)|0;
      for(const [dx,dy,w] of nb){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=gw||Y>=gh)continue;const k=Y*gw+X;if(!near[k]||lab[k]>=0)continue;
-       const nd=d+G*w*(fac[p]+fac[k])/2;if(nd>=dist[k])continue;
+       const nd=d+G*w*(fac[p]+fac[k])/2+(zc&&zc[p]!==zc[k]?ZPEN:0);if(nd>=dist[k])continue;
        if(MONDE){if(nd>260)continue}else if(land[k]&&nd>110){const la=LAT1-(Y+.5)*G/KY-34.4+(vnoise(X*.04,Y*.04)-.5)*1.1;if(la<0||nd>110+la*380)continue} // désert : pas de territoire loin des villes, lisière irrégulière
        dist[k]=nd;push(nd,k,l)}}
    // adoucir : filtre de majorité (coins et pointes émoussés)
@@ -16606,7 +16622,7 @@ function ppStartCard(){const c=$('mcard');if(!c||c.querySelector('#ppFirst'))ret
      pres (id du lieu existant à moins de 15 km, sinon null : il faut alors l'accord de son maître ou le prendre).
    LIEUX_NOTES : une phrase par lieu ou site (id → texte), pour les infobulles et le journal.
    Les points tombés en mer sur la carte du monde (côtes à 500 m) ont été poussés à terre de quelques km. */
-const LIEUX_NEUTRES={"emp":{"n":"Saint-Empire"},"pol":{"n":"Pologne-Lituanie"},"sav":{"n":"Savoie"},"vni":{"n":"Venise"},"sui":{"n":"Cantons suisses"},"mar":{"n":"Maroc saadien"}};
+const LIEUX_NEUTRES={"emp":{"n":"Saint-Empire"},"pol":{"n":"Pologne-Lituanie"},"sav":{"n":"Savoie"},"vni":{"n":"Venise"},"sui":{"n":"Cantons suisses"},"mar":{"n":"Maroc saadien"},"pap":{"n":"États pontificaux"},"tos":{"n":"Toscane"},"gen":{"n":"Gênes"},"man":{"n":"Mantoue"},"par":{"n":"Parme"},"mod":{"n":"Modène"},"luc":{"n":"Lucques"},"urb":{"n":"Urbin"},"lor":{"n":"Lorraine"}};
 const LIEUX_1607=[
  // Espagne
  ["lima","Lima",-77.03,-12.05,"esp",3,"",1535,"v"],
@@ -16965,7 +16981,107 @@ const LIEUX_1607=[
  ["waskaganish","Waskaganish",-78.76,51.49,"cri",0,"",null,"n"],
  // Dakotas
  ["mdewakan","Mde Wakan (Izatys)",-93.66,46.18,"dak",1,"",null,"n"],
- ["bdote","Bdote",-93.2,44.88,"dak",0,"",null,"n"]
+ ["bdote","Bdote",-93.2,44.88,"dak",0,"",null,"n"],
+ // ======== lot 2 : ajouts en fin de table, les numéros des lieux précédents ne changent pas ========
+ // Espagne
+ ["cremone","Crémone",10.02,45.13,"esp",2,"",-218,"v"],
+ ["messine","Messine",15.55,38.19,"esp",2,"p",-730,"v"],
+ ["alexandrie","Alexandrie",8.61,44.91,"esp",1,"",1168,"v"],
+ ["bari","Bari",16.87,41.12,"esp",1,"p",-300,"v"],
+ ["cagliari","Cagliari",9.12,39.22,"esp",1,"p",-700,"v"],
+ ["come","Côme",9.08,45.81,"esp",1,"",-196,"v"],
+ ["dole","Dole",5.49,47.09,"esp",1,"",1100,"v"],
+ ["luxembourg","Luxembourg",6.13,49.61,"esp",1,"",963,"v"],
+ ["pavie","Pavie",9.16,45.19,"esp",1,"",-220,"v"],
+ // Saint-Empire
+ ["prague","Prague",14.42,50.08,"emp",3,"",870,"v"],
+ ["augsbourg","Augsbourg",10.9,48.37,"emp",2,"",-15,"v"],
+ ["breslau","Breslau",17.03,51.11,"emp",2,"",1000,"v"],
+ ["cologne","Cologne",6.96,50.94,"emp",2,"",-38,"v"],
+ ["dresde","Dresde",13.74,51.05,"emp",2,"",1206,"v"],
+ ["francfort","Francfort",8.68,50.11,"emp",2,"",794,"v"],
+ ["magdebourg","Magdebourg",11.63,52.13,"emp",2,"",805,"v"],
+ ["munich","Munich",11.58,48.14,"emp",2,"",1158,"v"],
+ ["nuremberg","Nuremberg",11.08,49.45,"emp",2,"",1050,"v"],
+ ["strasbourg","Strasbourg",7.75,48.58,"emp",2,"",-12,"v"],
+ ["vienne","Vienne",16.37,48.21,"emp",2,"",-15,"v"],
+ ["aixlachapelle","Aix-la-Chapelle",6.08,50.78,"emp",1,"",-100,"v"],
+ ["berlin","Berlin",13.4,52.52,"emp",1,"",1237,"v"],
+ ["brunswick","Brunswick",10.52,52.27,"emp",1,"",1031,"v"],
+ ["cassel","Cassel",9.5,51.32,"emp",1,"",913,"v"],
+ ["emden","Emden",7.21,53.37,"emp",1,"p",800,"v"],
+ ["erfurt","Erfurt",11.03,50.98,"emp",1,"",742,"v"],
+ ["graz","Graz",15.44,47.07,"emp",1,"",1128,"v"],
+ ["heidelberg","Heidelberg",8.71,49.41,"emp",1,"",1196,"v"],
+ ["innsbruck","Innsbruck",11.39,47.27,"emp",1,"",1180,"v"],
+ ["leipzig","Leipzig",12.37,51.34,"emp",1,"",1165,"v"],
+ ["liege","Liège",5.57,50.63,"emp",1,"",705,"v"],
+ ["mayence","Mayence",8.27,50,"emp",1,"",-13,"v"],
+ ["munster","Münster",7.63,51.96,"emp",1,"",793,"v"],
+ ["ratisbonne","Ratisbonne",12.1,49.02,"emp",1,"",179,"v"],
+ ["rostock","Rostock",12.13,54.09,"emp",1,"p",1218,"v"],
+ ["salzbourg","Salzbourg",13.05,47.8,"emp",1,"",696,"v"],
+ ["schwerin","Schwerin",11.41,53.63,"emp",1,"",1160,"v"],
+ ["stettin","Stettin",14.55,53.43,"emp",1,"p",1243,"v"],
+ ["stuttgart","Stuttgart",9.18,48.78,"emp",1,"",950,"v"],
+ ["trente","Trente",11.12,46.07,"emp",1,"",-50,"v"],
+ ["trieste","Trieste",13.78,45.65,"emp",1,"p",-50,"v"],
+ ["treves","Trèves",6.64,49.76,"emp",1,"",-16,"v"],
+ ["ulm","Ulm",9.99,48.4,"emp",1,"",854,"v"],
+ ["wurtzbourg","Wurtzbourg",9.93,49.79,"emp",1,"",704,"v"],
+ // Savoie
+ ["turin","Turin",7.69,45.07,"sav",2,"",-28,"v"],
+ ["asti","Asti",8.21,44.9,"sav",1,"",-124,"v"],
+ ["chambery","Chambéry",5.92,45.57,"sav",1,"",1057,"v"],
+ ["coni","Coni",7.55,44.39,"sav",1,"",1198,"v"],
+ ["verceil","Verceil",8.42,45.32,"sav",1,"",-100,"v"],
+ // Venise
+ ["brescia","Brescia",10.22,45.54,"vni",2,"",-89,"v"],
+ ["padoue","Padoue",11.88,45.41,"vni",2,"",-180,"v"],
+ ["verone","Vérone",10.99,45.44,"vni",2,"",-89,"v"],
+ ["bergame","Bergame",9.67,45.7,"vni",1,"",-49,"v"],
+ ["trevise","Trévise",12.24,45.67,"vni",1,"",-89,"v"],
+ ["udine","Udine",13.24,46.06,"vni",1,"",983,"v"],
+ ["vicence","Vicence",11.55,45.55,"vni",1,"",-157,"v"],
+ // Cantons suisses
+ ["bellinzone","Bellinzone",9.02,46.19,"sui",1,"",590,"v"],
+ ["berne","Berne",7.45,46.95,"sui",1,"",1191,"v"],
+ ["bale","Bâle",7.59,47.56,"sui",1,"",-44,"v"],
+ ["coire","Coire",9.53,46.85,"sui",1,"",-15,"v"],
+ ["lucerne","Lucerne",8.31,47.05,"sui",1,"",750,"v"],
+ ["zurich","Zurich",8.54,47.37,"sui",1,"",-15,"v"],
+ // États pontificaux
+ ["rome","Rome",12.5,41.9,"pap",3,"",-753,"v"],
+ ["bologne","Bologne",11.34,44.49,"pap",2,"",-189,"v"],
+ ["ferrare","Ferrare",11.62,44.84,"pap",2,"",753,"v"],
+ ["ancone","Ancône",13.51,43.62,"pap",1,"p",-387,"v"],
+ ["civitavecchia","Civitavecchia",11.8,42.09,"pap",1,"p",106,"v"],
+ ["perouse","Pérouse",12.39,43.11,"pap",1,"",-300,"v"],
+ ["ravenne","Ravenne",12.2,44.42,"pap",1,"",-100,"v"],
+ // Toscane
+ ["florence","Florence",11.25,43.77,"tos",2,"",-59,"v"],
+ ["livourne","Livourne",10.31,43.55,"tos",1,"p",1577,"v"],
+ ["pise","Pise",10.4,43.72,"tos",1,"",-180,"v"],
+ ["sienne","Sienne",11.33,43.32,"tos",1,"",-30,"v"],
+ // Gênes
+ ["genes","Gênes",8.93,44.41,"gen",2,"p",-500,"v"],
+ ["bastia","Bastia",9.45,42.7,"gen",1,"p",1378,"v"],
+ ["savone","Savone",8.48,44.31,"gen",1,"p",-200,"v"],
+ // Mantoue
+ ["mantoue","Mantoue",10.79,45.16,"man",2,"",-500,"v"],
+ // Parme
+ ["parme","Parme",10.33,44.8,"par",2,"",-183,"v"],
+ ["plaisanceit","Plaisance",9.7,45.05,"par",1,"",-218,"v"],
+ // Modène
+ ["modene","Modène",10.93,44.65,"mod",2,"",-183,"v"],
+ ["reggio","Reggio",10.63,44.7,"mod",1,"",-175,"v"],
+ // Lucques
+ ["lucques","Lucques",10.5,43.84,"luc",2,"",-180,"v"],
+ // Urbin
+ ["pesaro","Pesaro",12.91,43.91,"urb",1,"p",-184,"v"],
+ ["urbin","Urbin",12.64,43.73,"urb",1,"",-200,"v"],
+ // Lorraine
+ ["nancy","Nancy",6.18,48.69,"lor",1,"",1050,"v"]
 ];
 const SITES_1607=[
  ["quebec","Québec",-71.21,46.81,"fra",2,"p",1608,"v",null],
@@ -17360,6 +17476,91 @@ const LIEUX_NOTES={"lima":"capitale de la vice-royauté du Pérou, audience",
  "waskaganish":"embouchure de la Rupert, premier poste de la Compagnie de la baie d'Hudson (1668)",
  "mdewakan":"villages du lac Mille Lacs, visités par Du Lhut (1679) et Hennepin (1680)",
  "bdote":"confluent sacré du Mississippi et de la Minnesota",
+ "cremone":"duché de Milan ; grande ville drapière sur le Pô",
+ "messine":"royaume de Sicile ; port du détroit, rivale de Palerme",
+ "alexandrie":"duché de Milan ; place forte du Tanaro, étape du chemin des Espagnols",
+ "bari":"royaume de Naples ; port des Pouilles",
+ "cagliari":"royaume de Sardaigne ; siège du vice-roi",
+ "come":"duché de Milan ; porte des cols des Grisons",
+ "dole":"capitale de la Franche-Comté espagnole : parlement et université",
+ "luxembourg":"duché de Luxembourg, Pays-Bas espagnols ; forteresse",
+ "pavie":"duché de Milan ; université, pont sur le Tessin",
+ "prague":"résidence de l'empereur Rodolphe II",
+ "augsbourg":"ville libre d'Empire ; banquiers et futaines",
+ "breslau":"capitale de la Silésie, couronne de Bohême",
+ "cologne":"ville libre d'Empire, la plus peuplée d'Allemagne",
+ "dresde":"résidence de l'électeur de Saxe",
+ "francfort":"ville libre d'Empire ; foires et élection des empereurs",
+ "magdebourg":"archevêché luthérien ; grande ville de l'Elbe",
+ "munich":"résidence du duc Maximilien de Bavière",
+ "nuremberg":"ville libre d'Empire ; métaux, armes, banque",
+ "strasbourg":"ville libre d'Empire luthérienne ; pont du Rhin",
+ "vienne":"archiduché d'Autriche ; l'archiduc Matthias y tient tête à son frère",
+ "aixlachapelle":"ville libre d'Empire, ville du sacre",
+ "berlin":"Berlin-Cölln, résidence de l'électeur de Brandebourg",
+ "brunswick":"ville hanséatique en lutte contre son duc",
+ "cassel":"résidence du landgrave Maurice de Hesse-Cassel",
+ "emden":"Frise orientale ; port calviniste, refuge des Néerlandais",
+ "erfurt":"ville de Thuringe sous l'électeur de Mayence",
+ "graz":"Autriche intérieure, cour de l'archiduc Ferdinand de Styrie",
+ "heidelberg":"résidence de l'électeur palatin, chef des calvinistes d'Empire",
+ "innsbruck":"comté de Tyrol ; route du Brenner",
+ "leipzig":"électorat de Saxe ; foires",
+ "liege":"principauté épiscopale ; armuriers",
+ "mayence":"électorat de Mayence, archichancelier d'Empire",
+ "munster":"principauté épiscopale de Münster",
+ "ratisbonne":"ville libre d'Empire ; siège habituel des diètes",
+ "rostock":"ville hanséatique du Mecklembourg ; université",
+ "salzbourg":"archevêché souverain ; sel",
+ "schwerin":"résidence des ducs de Mecklembourg",
+ "stettin":"résidence des ducs de Poméranie",
+ "stuttgart":"résidence du duc de Wurtemberg",
+ "trente":"principauté épiscopale ; vallée de l'Adige",
+ "trieste":"port des Habsbourg sur l'Adriatique, rival de Venise",
+ "treves":"électorat ecclésiastique de Trèves",
+ "ulm":"ville libre d'Empire sur le Danube",
+ "wurtzbourg":"prince-évêque Julius Echter, fer de lance de la Contre-Réforme",
+ "turin":"capitale des ducs de Savoie depuis 1563",
+ "asti":"Piémont ; ville du Tanaro",
+ "chambery":"ancienne capitale de la Savoie, Sénat",
+ "coni":"Piémont ; place forte au pied du col de Tende",
+ "verceil":"Piémont ; place frontière face au Milanais",
+ "brescia":"Terre ferme vénitienne ; armes et armures",
+ "padoue":"Terre ferme vénitienne ; université",
+ "verone":"Terre ferme vénitienne ; forteresse de l'Adige",
+ "bergame":"Terre ferme vénitienne ; place la plus occidentale, enceinte de 1561-1588",
+ "trevise":"Terre ferme vénitienne",
+ "udine":"capitale du Frioul vénitien",
+ "vicence":"Terre ferme vénitienne ; soieries",
+ "bellinzone":"bailliage d'Uri, Schwytz et Nidwald ; châteaux qui ferment la route du Gothard",
+ "berne":"le plus vaste des cantons, maître du pays de Vaud depuis 1536",
+ "bale":"canton depuis 1501 ; pont sur le Rhin, imprimeurs",
+ "coire":"Trois Ligues grisonnes, alliées des cantons ; clef des cols vers la Valteline",
+ "lucerne":"tête des cantons catholiques, route du Gothard",
+ "zurich":"canton directeur réformé",
+ "rome":"siège du pape Paul V (Borghèse)",
+ "bologne":"seconde ville des États pontificaux, légation et université",
+ "ferrare":"dévolue au pape en 1598 ; forteresse commencée en 1608",
+ "ancone":"port pontifical de l'Adriatique",
+ "civitavecchia":"port et galères du pape",
+ "perouse":"Ombrie pontificale, Rocca Paolina",
+ "ravenne":"légation de Romagne",
+ "florence":"capitale des Médicis, grands-ducs de Toscane",
+ "livourne":"port franc des Médicis, élevé au rang de ville en 1606",
+ "pise":"université ; siège de l'ordre de Saint-Étienne",
+ "sienne":"ancienne république, aux Médicis depuis 1557",
+ "genes":"république de Gênes ; banquiers de la monarchie espagnole",
+ "bastia":"siège du gouverneur génois de la Corse",
+ "savone":"Riviera du Ponant, port soumis à Gênes en 1528",
+ "mantoue":"cour des Gonzague ; ville entourée de lacs",
+ "parme":"cour des Farnèse",
+ "plaisanceit":"duché de Parme et Plaisance ; passage du Pô",
+ "modene":"cour des Este depuis 1598",
+ "reggio":"duché de Modène et Reggio",
+ "lucques":"république marchande, soieries ; enceinte bastionnée en chantier",
+ "pesaro":"résidence et port du duc d'Urbin",
+ "urbin":"cour des Della Rovere",
+ "nancy":"capitale du duc Charles III de Lorraine ; ville neuve fortifiée depuis 1588",
  "quebec":"Champlain, capitale de la Nouvelle-France",
  "sanignacio":"première réduction jésuite guaranie",
  "larache":"ville marocaine cédée à l'Espagne en 1610",
@@ -19533,38 +19734,38 @@ function juridictions1607(){
     'La couronne d’Espagne contrôle le duché.','milan');
   zone('sav','États de Savoie','#9cacdc','Turin',7.69,45.07,
     '5.8,46.05 6.35,46.35 6.92,46.28 7.1,45.91 7.87,45.92 8.42,45.8 8.44,45.28 8.28,45.1 8.08,44.8 8.13,44.24 7.66,44.12 7.52,43.56 6.9,43.62 7,44.28 6.85,44.62 7.21,44.93 6.68,45.13 6.26,45.46 5.67,45.62',
-    'Le traité de Lyon de 1601 laisse Saluces au duc et cède la Bresse et le Bugey à la France.','nice');
+    'Le traité de Lyon de 1601 laisse Saluces au duc et cède la Bresse et le Bugey à la France.','turin');
   zone('gen','République de Gênes','#a2c797','Gênes',8.93,44.41,
     '7.52,43.56 7.66,44.12 8.13,44.24 8.46,44.48 8.74,44.67 9.28,44.74 9.54,44.43 9.98,44.17 9.94,43.9 8.94,44.16 8.2,43.62',
-    'Les petits fiefs de la Riviera sont simplifiés.');
+    'Les petits fiefs de la Riviera sont simplifiés.','genes');
   zone('cor','Corse génoise','#a2c797','Bastia',9.45,42.7,
-    '8.2,43.2 9.7,43.2 9.9,41.4 9,41.31 8.3,41.55','Île sous autorité génoise.');
+    '8.2,43.2 9.7,43.2 9.9,41.4 9,41.31 8.3,41.55','Île sous autorité génoise.','bastia');
   zone('sar','Royaume de Sardaigne','#d5ae6d','Cagliari',9.12,39.22,
-    '8.3,41.55 9,41.31 9.9,41.4 10,38.7 7.9,38.65 7.8,41','Monarchie hispanique.');
+    '8.3,41.55 9,41.31 9.9,41.4 10,38.7 7.9,38.65 7.8,41','Monarchie hispanique.','cagliari');
   zone('ven','République de Venise','#66bdbe','Venise',12.34,45.44,
     '9.5,46.15 10.52,45.98 10.82,45.82 11.4,45.84 11.92,46.21 12.45,46.62 13.2,46.55 13.52,46.1 13.32,45.63 12.5,44.9 11.38,44.98 11.19,45.26 10.63,45.38 10.44,45.15 9.82,45.2 9.48,45.47 9.52,45.8',
     'La Terre ferme vénitienne s’étend jusqu’à Bergame. Les possessions d’outre-mer ne sont pas figurées.','venise');
   zone('man','Duché de Mantoue','#e58e87','Mantoue',10.79,45.16,
-    '10.44,45.15 10.63,45.38 11.19,45.26 11.38,44.98 11.12,44.93 10.62,44.96 10.45,44.94','Maison de Gonzague.');
+    '10.44,45.15 10.63,45.38 11.19,45.26 11.38,44.98 11.12,44.93 10.62,44.96 10.45,44.94','Maison de Gonzague.','mantoue');
   zone('par','Duché de Parme et Plaisance','#a5a6d7','Parme',10.33,44.8,
-    '9.27,45 9.66,45.06 10.45,44.94 10.62,44.96 10.42,44.73 10.18,44.4 9.54,44.43 9.28,44.74','Maison Farnèse.');
+    '9.27,45 9.66,45.06 10.45,44.94 10.62,44.96 10.42,44.73 10.18,44.4 9.54,44.43 9.28,44.74','Maison Farnèse.','parme');
   zone('mod','Duché de Modène et Reggio','#cc9883','Modène',10.93,44.65,
     '10.62,44.96 11.12,44.93 11.25,44.61 11,44.16 10.66,44.15 10.18,44.4 10.42,44.73',
-    'La cour des Este quitte Ferrare pour Modène en 1598.');
+    'La cour des Este quitte Ferrare pour Modène en 1598.','modene');
   zone('luc','République de Lucques','#9cbed0','Lucques',10.5,43.84,
-    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77');
+    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77','','lucques');
   zone('tos','Grand-duché de Toscane','#b7c477','Florence',11.25,43.77,
     '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77 10.13,43 10.85,42.4 11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.13,43.81 11.56,44.04 11,44.16 10.66,44.15 10.18,44.4',
-    'Les Médicis gouvernent depuis Florence. Les présides espagnols de la côte ne sont pas détaillés.');
+    'Les Médicis gouvernent depuis Florence. Les présides espagnols de la côte ne sont pas détaillés.','florence');
   zone('urb','Duché d’Urbin','#c999cd','Urbin',12.64,43.73,
     '12.13,43.81 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 12.73,44.01 12.56,43.91 12.38,43.96',
-    'Le duché des Della Rovere ne sera incorporé aux États pontificaux qu’en 1631.');
+    'Le duché des Della Rovere ne sera incorporé aux États pontificaux qu’en 1631.','urbin');
   zone('pap-ferrare','États pontificaux · Ferrare','#edcf85','Ferrare',11.62,44.84,
     '11.12,44.93 11.38,44.98 12.5,44.9 12.73,44.01 12.56,43.91 12.38,43.96 12.13,43.81 11.56,44.04 11,44.16 11.25,44.61',
-    'Ferrare revient à la papauté en 1598.');
+    'Ferrare revient à la papauté en 1598.','ferrare');
   zone('pap-centre','États pontificaux','#edcf85','Rome',12.5,41.9,
     '11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08',
-    'Les souverainetés enclavées sont simplifiées.');
+    'Les souverainetés enclavées sont simplifiées.','rome');
   zone('nap','Royaume de Naples','#dd886c','Naples',14.25,40.84,
     '14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08 15.62,38.28 15.6,38.12 15.42,37.72 16.27,37.6 18.9,39.7 18.58,41.43 16,42.6',
     'Royaume gouverné par un vice-roi de la monarchie espagnole.','naples');
@@ -19574,18 +19775,18 @@ function juridictions1607(){
   // Saint-Empire : noyaux territoriaux, sans extrapoler à toute l'aire germanophone.
   zone('bra','Électorat de Brandebourg','#c68469','Berlin',13.4,52.52,
     '10.91,52.91 11.61,53.05 11.88,53.33 12.57,53.3 13.06,53.18 13.73,53.52 14.27,53.26 14.17,52.99 15.1,53.22 15.93,53.01 15.31,52.51 14.72,52.33 14.59,52.06 13.56,52.04 12.54,52.16 12.24,52.42 11.34,52.4',
-    'La Marche ne forme pas encore une union personnelle avec la Prusse.');
+    'La Marche ne forme pas encore une union personnelle avec la Prusse.','berlin');
   zone('sax','Électorat de Saxe','#b5bb76','Dresde',13.74,51.05,
     '12.14,51.78 12.54,52.16 13.56,52.04 13.41,51.68 13.94,51.35 14.08,50.91 13.54,50.7 12.61,50.39 12.22,50.24 11.98,50.49 12.55,50.8 12.37,51.2 12.11,51.44 12.81,51.64',
-    'Le tracé laisse les Lusaces en dehors de l’électorat.');
+    'Le tracé laisse les Lusaces en dehors de l’électorat.','dresde');
   zone('bav','Duché de Bavière','#83b4dc','Munich',11.58,48.14,
     '10.98,47.42 11.66,47.54 12.23,47.62 12.99,47.74 13.03,48.03 13.7,48.37 13.31,48.54 13.71,48.86 13.21,49.12 12.71,49.29 12.21,48.96 11.83,49.05 11.58,48.82 11.03,48.72 10.92,48.35 10.9,47.87',
-    'Maximilien est encore duc. La dignité électorale ne lui sera conférée qu’en 1623.');
+    'Maximilien est encore duc. La dignité électorale ne lui sera conférée qu’en 1623.','munich');
   zone('wur','Duché de Wurtemberg','#cb987b','Stuttgart',9.18,48.78,
     '8.34,48.53 8.85,48.96 9.23,49.09 9.47,48.91 9.8,48.7 9.49,48.42 9.47,48.23 8.98,48.4 8.7,48.24',
-    'Le cœur du duché est représenté sans les possessions éloignées.');
+    'Le cœur du duché est représenté sans les possessions éloignées.','stuttgart');
   zone('mec','Duché de Mecklembourg','#a3b976','Schwerin',11.41,53.63,
-    '10.91,53.94 11.52,54.12 12.25,54.29 12.76,54.03 13.31,53.77 13.73,53.52 13.06,53.18 12.57,53.3 11.88,53.33 11.39,53.18 10.9,53.37');
+    '10.91,53.94 11.52,54.12 12.25,54.29 12.76,54.03 13.31,53.77 13.73,53.52 13.06,53.18 12.57,53.3 11.88,53.33 11.39,53.18 10.9,53.37','','schwerin');
   zone('lub','Ville libre de Lübeck','#dba763','Lübeck',10.69,53.87,
     '10.54,53.92 10.83,54.01 10.91,53.94 10.81,53.79 10.66,53.76 10.55,53.8',
     'Cité hanséatique. Seul le noyau urbain est indiqué.','lubeck');
@@ -19638,7 +19839,7 @@ function peindreJuridictions(x0,y0,x1,y1,z){
   }
   ctx.restore();
 }
-// Repères documentaires. Aucun ajout de ville dans les tableaux indexés des parties.
+// Repères documentaires : nom de la capitale d'une juridiction quand elle n'est pas (encore) un lieu jouable (champ lieu absent).
 function reperes1607(w,h,s){
   const occ=[];
   const ancre=HIST1607.cible;
@@ -20348,6 +20549,70 @@ function iaMois(){const I=iaState(),D=iaJour(),M=sidesList().filter(isMajor);
   try{iaMois()}catch(e){console.error('[IA]',e)}return r}}
 {const _dI=daily;daily=function(d){const r=_dI.apply(this,arguments);if(iaOn()&&!S.over&&Math.floor(d)%5===0)try{iaSuivi()}catch(e){console.error('[IA] suivi',e)}return r}}
 window.__ia={IA_REV,IA_DIF,iaState,iaGuerre,iaButs,iaCible,iaMois,iaRevue,iaSuivi,iaObjectif,iaPret,iaAcces,iaFrontiere};
+/* ================= LIEUX : REPRISE DES SAUVEGARDES APRÈS AJOUT DE LIEUX (ticket 20) =================
+   Les lots de lieux ajoutés après coup (outils/lieux/europe-lot2.json…) sont écrits à la FIN de LIEUX_1607 : les numéros
+   des anciens lieux ne changent pas. Deux choses changent quand même pour une partie sauvegardée avant l'ajout :
+     - les villes fondées en cours de partie (S.colo.nd, bloc 120) viennent après les lieux de départ : leurs numéros
+       sont décalés du nombre de lieux ajoutés ;
+     - les routes (EDGES) sont recalculées : les numéros d'arêtes notés dans les trajets en cours ne valent plus rien.
+   S.lieux note le nombre de lieux de départ connu de la partie. À la reprise d'une partie plus ancienne :
+     1. les numéros des villes fondées sont décalés dans les armées, flottes, convois, caravanes, patrouilles et agents ;
+     2. les trajets en cours gardent leurs étapes et leur destination, sans numéro d'arête (pas de contrôle de neige ou de pont
+        jusqu'à l'arrivée) ;
+     3. les nouveaux lieux reçoivent leur maître de 1607 et la garnison d'un début de partie.
+   Limite connue : une partie à plusieurs se reprend avec la même version chez tous les joueurs (comme avant). */
+const LIEUX_BASE0=312; // lieux de départ avant le lot 2 : une partie sans S.lieux date de là
+const LIEUX_CLES=['at','gate','target','garGo','dest','aiT','from','hub','node','up','go'];
+function lieuxReprise(){
+  if(!MONDE||!S||!S.monde||typeof LIEUX_1607==='undefined')return null;
+  const now=LIEUX_1607.length,old=S.lieux||LIEUX_BASE0;
+  if(old>=now){S.lieux=now;return null}
+  const K=now-old,nd=S.colo&&S.colo.nd?S.colo.nd.length:0,r={ajout:K,decales:0,trajets:0,garnisons:0};
+  // 1. numéros des villes fondées
+  const dec=v=>Number.isInteger(v)&&v>=old&&v<old+nd;
+  const marche=(o,cleN)=>{if(!o||typeof o!=='object')return;
+    if(Array.isArray(o)){for(const v of o)marche(v,cleN);return}
+    for(const k in o){const v=o[k];if(typeof v==='object')marche(v,cleN);else if(dec(v)&&(LIEUX_CLES.includes(k)||(cleN&&k==='n'))){o[k]=v+K;r.decales++}}};
+  if(nd){for(const k of ['armies','fleets','conv','cara','ag','siege'])marche(S[k],false);marche(S.tpat,true)}
+  // 2. trajets en cours : étapes gardées, numéros d'arête oubliés (et numéro de ville d'étape décalé)
+  for(const k of ['armies','conv','cara'])for(const a of Object.values(S[k]||{})){if(!a||!Array.isArray(a.legs))continue;let t=0;
+    for(const L of a.legs){if(L.e!=null){L.e=null;t=1}if(nd&&dec(L.n)){L.n+=K;r.decales++}}
+    if(a._e!=null)a._e=null;r.trajets+=t}
+  return r}
+function lieuxNouveaux(r){
+  // 3. après la remise en place des villes fondées : maître et garnison des lieux ajoutés
+  const old=LIEUX_1607.length-r.ajout;
+  for(let i=old;i<LIEUX_1607.length;i++){const n=N[i];if(!n||n.id!==LIEUX_1607[i][0]){console.error('[REPRISE] lieu '+i+' inattendu');continue}
+    if(n.id in S.own)continue;const o=n.o0;if(!o)continue;S.own[n.id]=o;
+    if(S.bnw&&!n.col&&n.size>=1&&FAC[o])try{const k=n.size>=3?4:n.size===2?2:1;
+      const a=scenArmy(o,n.id,psSpec(FAC[o].a?'ind':o,k),'Garnison '+deN(n.n),{g:true});if(a){if(a.food==null&&typeof armyFoodMax==='function')a.food=armyFoodMax(a);r.garnisons++}}catch(e){console.error('[REPRISE] garnison',n.id,e)}}
+  S.lieux=LIEUX_1607.length;territoryDirty=true;
+  try{log(`Carte mise à jour : ${r.ajout} villes d'Europe ajoutées à votre partie${r.trajets?' ; les marches en cours continuent':''}.`)}catch(e){}
+  console.info('[REPRISE] lieux',JSON.stringify(r))}
+{const _fo=fixOldSave;fixOldSave=function(){let r=null;try{r=lieuxReprise()}catch(e){console.error('[REPRISE]',e)}
+  const out=_fo.apply(this,arguments);if(r)try{lieuxNouveaux(r)}catch(e){console.error('[REPRISE]',e)}return out}}
+{const _ng=newGame;newGame=function(){const r=_ng.apply(this,arguments);try{if(MONDE&&S&&typeof LIEUX_1607!=='undefined')S.lieux=LIEUX_1607.length}catch(e){}return r}}
+/* ---- États d'Europe : pas de ralliement en bloc ----
+   Le ralliement hérité de la campagne antique (bloc 021, joinAlliance) donne d'un coup toutes les villes d'un peuple mineur à une puissance.
+   Avec les villes du lot 2, le Saint-Empire en compte 38 : au banc d'équilibrage, les Provinces-Unies l'avalaient en neuf mois (9 → 47 villes).
+   En attendant la diplomatie européenne (traités, alliances sans annexion), un État neutre d'Europe qui compte au moins 3 villes en 1607
+   reste neutre : son attitude continue de monter, ses villes ne changent de maître que par les armes ou par traité. */
+const LIEUX_ETATS=(()=>{const c={};if(typeof LIEUX_1607!=='undefined')for(const r of LIEUX_1607)if(LIEUX_NEUTRES[r[4]])c[r[4]]=(c[r[4]]||0)+1;
+  return new Set(Object.keys(c).filter(k=>c[k]>=3))})();
+{const _ja=joinAlliance;joinAlliance=function(f,side){
+  if(MONDE&&LIEUX_ETATS.has(f)){
+    if(side===ME())log(`${FAC[f].n} : un État souverain ne se rallie pas en bloc. Il reste neutre et bien disposé.`);return}
+  return _ja.apply(this,arguments)}}
+/* ---- liaisons d'Europe que la triangulation ne trouve pas (îles, lagune, détroits) ----
+   Constat du banc (fil IA) : Malmö n'avait aucune route, Copenhague aucune liaison par terre ; Venise, Cadix, Åbo, Naples-Palerme étaient
+   coupées aussi. Ajoutées ici, avant buildGeo : piste (terre), détroit, mer. Une liaison dont un bout manque est ignorée. */
+if(MONDE&&typeof L1607_IDX!=='undefined'){
+  const ok=(a,b)=>L1607_IDX.has(a)&&L1607_IDX.has(b);
+  for(const [a,b] of [['copenhague','helsingor'],['malmo','helsingborg'],['alvsborg','oslo'],['kalmar','stockholm']])if(ok(a,b))VALLEYS.push([a,b]);
+  // Venise (lagune) et Cadix (île de León) : un bras d'eau à passer, donc un détroit
+  for(const [a,b] of [['copenhague','malmo'],['venise','padoue'],['cadix','sanlucar']])if(ok(a,b))STRAIT.push([a,b]);
+  for(const [a,b] of [['stockholm','abo'],['naples','palerme'],['naples','messine'],['genes','bastia'],['livourne','bastia'],['naples','cagliari'],['palerme','cagliari'],['genes','naples']])if(ok(a,b))SEA.push([a,b]);
+}
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();
