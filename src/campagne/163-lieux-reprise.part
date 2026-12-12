@@ -52,3 +52,13 @@ const LIEUX_ETATS=(()=>{const c={};if(typeof LIEUX_1607!=='undefined')for(const 
   if(MONDE&&LIEUX_ETATS.has(f)){
     if(side===ME())log(`${FAC[f].n} : un État souverain ne se rallie pas en bloc. Il reste neutre et bien disposé.`);return}
   return _ja.apply(this,arguments)}}
+/* ---- liaisons d'Europe que la triangulation ne trouve pas (îles, lagune, détroits) ----
+   Constat du banc (fil IA) : Malmö n'avait aucune route, Copenhague aucune liaison par terre ; Venise, Cadix, Åbo, Naples-Palerme étaient
+   coupées aussi. Ajoutées ici, avant buildGeo : piste (terre), détroit, mer. Une liaison dont un bout manque est ignorée. */
+if(MONDE&&typeof L1607_IDX!=='undefined'){
+  const ok=(a,b)=>L1607_IDX.has(a)&&L1607_IDX.has(b);
+  for(const [a,b] of [['copenhague','helsingor'],['malmo','helsingborg'],['alvsborg','oslo'],['kalmar','stockholm']])if(ok(a,b))VALLEYS.push([a,b]);
+  // Venise (lagune) et Cadix (île de León) : un bras d'eau à passer, donc un détroit
+  for(const [a,b] of [['copenhague','malmo'],['venise','padoue'],['cadix','sanlucar']])if(ok(a,b))STRAIT.push([a,b]);
+  for(const [a,b] of [['stockholm','abo'],['naples','palerme'],['naples','messine'],['genes','bastia'],['livourne','bastia'],['naples','cagliari'],['palerme','cagliari'],['genes','naples']])if(ok(a,b))SEA.push([a,b]);
+}
