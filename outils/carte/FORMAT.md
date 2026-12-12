@@ -102,3 +102,34 @@ la forêt tempérée de feuillus est en grande partie défrichée).
 | Biomes | Ecoregions 2017 (RESOLVE) | CC-BY 4.0 |
 | Marais | GLWD niveau 3 (WWF) | libre pour usage non commercial |
 | Climat | Köppen-Geiger 1991-2020, 1 km (Beck et al. 2023) | CC-BY 4.0 |
+
+## Marge orientale de la campagne 1607
+
+Le fond d'origine reste large de 11 300 km. Le client lit en plus 100 km à l'est, sans déplacer l'origine. Relancer `python3 outils/carte/marge_est.py` depuis la racine après avoir produit les côtes (NumPy, Pillow, curl, accès Internet).
+
+- `est1.png` (100 × 14 700) rasterise les anneaux de terre de cotes.json à 1 km.
+- `est6.png` (16 × 2 450) complète les 1 884 colonnes de relief, centres de 11 307 à 11 397 km. Altitude en mètres = 256 R + V − 11 000. Source [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Terrarium niveau 5, échantillonné sans fraction de mètre.
+- Les biomes et climats de cette bande sont extrapolés. Pas de tuiles fines supplémentaires. Le voile d'exploration des sauvegardes à 565 colonnes est relu ligne par ligne à 570 colonnes.
+
+[Crédits des fournisseurs de relief](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+
+```
+* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and
+  funded under National Science Foundation awards 1043681, 1559691, and 1542736;
+* Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;
+* Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM)
+  Österreich;
+* Canada terrain data contains information licensed under the Open Government
+  Licence – Canada;
+* Europe terrain data produced using Copernicus data and information funded by the
+  European Union - EU-DEM layers;
+* Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+* Mexico terrain data source: INEGI, Continental relief, 2016;
+* New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New
+  Zealand and the New Zealand Government (All rights reserved);
+* Norway terrain data © Kartverket;
+* United Kingdom terrain data © Environment Agency copyright and/or database right
+  2015. All rights reserved;
+* United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
+  courtesy of the U.S. Geological Survey.
+```

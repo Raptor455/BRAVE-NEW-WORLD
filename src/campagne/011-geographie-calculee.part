@@ -168,7 +168,20 @@ function buildRelief(){
   const mask=new Uint8Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const o=(y*w+x)*4;if(d[o]<200||d[o+2]>190)continue;mask[y*w+x]=1;
     const col=landColor(x/R,y/R);d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2]}
-  g.putImageData(img,0,0);tintTerrain(g,R);
+  // Deuxième usage du tampon existant : bathymétrie ETOPO, après extraction du masque.
+  // La côte vectorielle et le terrain fin recouvrent les cases à cheval sur la terre.
+  if(MONDE){
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const o=4*(y*w+x),k=y*MD.gw+x,prof=Math.max(0,-MD.H[k]);
+      const banc=1-ss(0,160,prof),fosse=ss(120,5000,prof);
+      const face=(MD.H[k+1]||0)-(MD.H[k-1]||0)+(MD.H[k+MD.gw]||0)-(MD.H[k-MD.gw]||0);
+      const lum=Math.max(-9,Math.min(9,face*.006))+(hash(x,y)-.5)*3;
+      d[o]=42+35*banc-16*fosse+lum;
+      d[o+1]=98+39*banc-43*fosse+lum;
+      d[o+2]=113+24*banc-36*fosse+lum;
+    }
+  }
+  g.putImageData(img,0,0);if(!MONDE)tintTerrain(g,R);
   // couleur des terres sans masque, pour peindre sous les côtes lissées en vue rapprochée
   const R2=MONDE?1/6:.25,w2=Math.round(MW*R2),h2=Math.round(MH*R2),c2=document.createElement('canvas');c2.width=w2;c2.height=h2;const g2=c2.getContext('2d'),im2=g2.createImageData(w2,h2);
   for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){const o=(y*w2+x)*4,col=landColor(x/R2,y/R2);im2.data[o]=col[0];im2.data[o+1]=col[1];im2.data[o+2]=col[2];im2.data[o+3]=255}

@@ -74,6 +74,13 @@ button:disabled{opacity:.4;cursor:default}
 #toasts{position:absolute;left:50%;transform:translateX(-50%);top:84px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 #toasts div{background:rgba(20,18,14,.8);border:1px solid var(--line);border-radius:4px;padding:3px 10px;font-size:13px;transition:opacity .6s}
 #toasts .bad{color:#f1a097}#toasts .good{color:#c9e6a8}
+body .hud,body .card{background:linear-gradient(130deg,#1b3639f5,#0e2025f5);border:1px solid #aa905c;box-shadow:0 6px 24px #04111366}
+.card h2,#sel h2{font-family:Marcellus,Georgia,serif;color:#efd29a}
+.hud button,.card button{background:#203c3f;border:1px solid #778878;color:#f4e8cf}
+.hud button.on,.card button.go{background:#e3c284;color:#172626;text-shadow:none}
+#sel{max-height:calc(100vh - 100px);overflow:auto}
+#sel .sonde{border-left:2px solid #ceaa6c;padding:5px 8px;color:#d1ded8;margin:6px 0;background:#0b1f23}
+#end .card{max-height:90vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -136,7 +143,7 @@ button:disabled{opacity:.4;cursor:default}
 
   <div id="start" class="overlay">
     <div class="card">
-      <h2 id="startT">Au large de Lilybée</h2>
+      <h2 id="startT">Bataille navale</h2>
       <p id="startP"></p>
       <p style="font-size:13px">Commandes comme sur terre : clic droit pour faire route, clic droit glissé pour tracer la ligne de bataille. Regardez d'où vient le vent. Le bouton « ? » détaille tout.</p>
       <button class="go" id="bGo" type="button">Lancer la bataille</button>
@@ -191,8 +198,8 @@ addNat('sue',{name:'Suède',adj:'suédoise',css:'#3f86c6',light:'#bcd9f0'});
 addNat('dan',{name:'Danemark',adj:'danoise',css:'#8a1c2c',light:'#e0a0a8'});
 addNat('pir',{name:'Pirates',adj:'pirate',adjM:'pirate',css:'#3a332c',light:'#e6dccb',sail:1.05,reload:1.1,gun:.9,mar:1.2,bq:1.25,mode:'abordage'});
 // anciennes clés de la campagne (tant qu'elle n'a pas son registre des puissances)
-addNat('car',{name:'Carthage',adj:'carthaginoise',css:'#7d4fb8',light:'#cbb1ee'});
-addNat('rom',{name:'Rome',adj:'romaine',css:'#bf3b31',light:'#f1a097',mar:1.2,bq:1.1,mode:'abordage'});
+addNat('car',{name:'Escadre violette',adj:'violette',css:'#7d4fb8',light:'#cbb1ee'});
+addNat('rom',{name:'Escadre rouge',adj:'rouge',css:'#bf3b31',light:'#f1a097',mar:1.2,bq:1.1,mode:'abordage'});
 
 // L,B,D,K : longueur, largeur, hauteur du pont, tirant d'eau (m) ; masts, rig, decks, ports, castle, stern : forme (voir shipGeo)
 // hp = coque, gr = gréement ; sp = vitesse au largue par bon vent (m/s) ; turn = virage (rad/s) ;
@@ -1425,6 +1432,15 @@ function updateTags(){
   }
 }
 const mine=()=>[...selected].filter(q=>q.side===0&&!q.dead&&!q.routing);
+// L’ordre sur la carte et le conseil de navigation partagent le même échantillonnage.
+function sondage(q){
+  const o=q.order;if(!o||o.type!=='move'||o.x==null)return null;
+  const dx=o.x-q.anc.x,dy=o.y-q.anc.y,d=Math.hypot(dx,dy);
+  if(d<12)return null;
+  const n=Math.ceil(d/14);let bord=Infinity;
+  for(let i=1;i<=n;i++)bord=Math.min(bord,sdist(q.anc.x+dx*i/n,q.anc.y+dy*i/n));
+  return {d,bord,lofer:Math.abs(angDiff(Math.atan2(dy,dx),WIND.from))<q.T.close}
+}
 function renderSel(){
   const arr=[...selected].filter(q=>!q.dead),body=$('selBody');
   $('selBtns').hidden=!arr.length;
@@ -1436,7 +1452,9 @@ function renderSel(){
   const title=arr.length===1?arr[0].name:arr.length+' escadres';
   const sub=arr.length===1?`${arr[0].ships.length} ${arr[0].ships.length>1?arr[0].T.pl:arr[0].T.name.toLowerCase()} · ${portsOf(arr[0].T).length} canons${arr[0].troops?' · '+arr[0].troops+' soldats par navire':''}${arr[0].routing?' · en déroute':''}`:[...new Set(arr.map(q=>q.T.pl))].join(', ');
   const m=(v,c)=>`<div class="meter"><i style="width:${v*100}%;background:${c||'var(--gold)'}"></i></div>`;
-  body.innerHTML=`<h2>${title}</h2><div style="color:var(--muted);font-size:13px">${sub}</div>
+  const sondes=arr.map(sondage).filter(Boolean);
+  const avis=sondes.some(r=>r.bord<0)?'Terre sur la route directe':sondes.some(r=>r.bord<30)?'Littoral proche':sondes.some(r=>r.lofer)?'Vent contraire · louvoyage':'Route directe dégagée';
+  body.innerHTML=`<h2>${title}</h2>${sondes.length?'<div class="sonde">'+avis+' · '+Math.round(Math.max(...sondes.map(r=>r.d)))+' m</div>':''}<div style="color:var(--muted);font-size:13px">${sub}</div>
     <div class="row"><span>Navires en état</span><span>${act.length} / ${all.length}${lost(s=>s.state==='sink'||s.state==='gone')?' · '+lost(s=>s.state==='sink'||s.state==='gone')+' coulés':''}${lost(s=>s.state==='capt')?' · '+lost(s=>s.state==='capt')+' pris':''}</span></div>
     <div class="row"><span>Coques</span><span>${Math.round(hull*100)} %</span></div>${m(hull,'#e6dcc3')}
     <div class="row"><span>Gréement</span><span>${Math.round(rig*100)} %</span></div>${m(rig,rig>.5?'#8fbf7a':'#e0883c')}
@@ -1610,6 +1628,13 @@ const mmBg=(()=>{const c=document.createElement('canvas');c.width=mm.width;c.hei
   g.putImageData(im,0,0);g.strokeStyle='rgba(255,255,255,.25)';g.strokeRect((0-MMX0)/MMW*c.width,(0-MMY0)/MMH*c.height,W/MMW*c.width,H/MMH*c.height);return c})();
 function drawMini(){
   mg.drawImage(mmBg,0,0);const sx=mm.width/MMW,sy=mm.height/MMH;
+  mg.save();mg.setLineDash([4,3]);mg.lineWidth=1.6;
+  for(const q of mine()){
+    const r=sondage(q);if(!r)continue;
+    mg.strokeStyle=r.bord<30?'#ff9169':'#ffe29c';mg.beginPath();
+    mg.moveTo((q.anc.x-MMX0)*sx,(q.anc.y-MMY0)*sy);mg.lineTo((q.order.x-MMX0)*sx,(q.order.y-MMY0)*sy);mg.stroke()
+  }
+  mg.restore();
   for(const s of ships){if(!(isAlive(s)||s.state==='capt'))continue;const x=(s.x-MMX0)*sx,y=(s.y-MMY0)*sy;
     mg.strokeStyle=s.state==='capt'?'#999':selected.has(s.sq)?'#f3dc9a':s.nat.light;mg.lineWidth=2.4;mg.beginPath();mg.moveTo(x-Math.cos(s.h)*3,y-Math.sin(s.h)*3);mg.lineTo(x+Math.cos(s.h)*3,y+Math.sin(s.h)*3);mg.stroke()}
   mg.strokeStyle='rgba(255,255,255,.8)';mg.lineWidth=1.5;const w=cam.dist*.9*sx;mg.strokeRect((cam.tx-MMX0)*sx-w/2,(cam.ty-MMY0)*sy-w/3,w,w*.66);
@@ -1628,6 +1653,10 @@ function showEnd(){
   const row=(lab,f)=>`<span>${lab}</span><span>${f(r.sides[0])}</span><span>${f(r.sides[1])}</span>`;
   $('endS').innerHTML=`<span class="h"></span><span class="h">${n[0].name}</span><span class="h">${n[1].name}</span>`+
     row('Navires engagés',s=>tot(s.start))+row('Coulés',s=>tot(s.sunk))+row('Pris par l\'ennemi',s=>tot(s.capt))+row('Échoués',s=>tot(s.ground))+row('Navires capturés',s=>tot(s.prize))+row('Hommes perdus',s=>s.marLost.toLocaleString('fr-FR'));
+  for(const k of new Set(r.sides.flatMap(a=>Object.keys(a.start)))){
+    const pertes=a=>(a.sunk[k]||0)+(a.capt[k]||0)+(a.ground[k]||0);
+    if(TYP[k]&&r.sides.some(pertes))$('endS').insertAdjacentHTML('beforeend',row('Pertes · '+TYP[k].pl,pertes))
+  }
   $('bBack').hidden=!FROM_CAMP;$('end').hidden=false;
   if(window.parent!==window)try{window.parent.postMessage({bellum:'retour-naval',res:r},'*')}catch(e){}
 }

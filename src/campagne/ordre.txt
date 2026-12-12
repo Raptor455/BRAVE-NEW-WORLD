@@ -28,6 +28,7 @@
 022-ia-romaine.part
 023-batailles.part
 024-rendu.part
+024b-projection-webgl.part
 025-villes-style-par-peuple-terrain-grandes.part
 026-interface.part
 027-fenetres.part
@@ -121,4 +122,7 @@
 147-atlas.part
 148-communautes.part
 149-galion.part
+150-juridictions.part
+151-conseil.part
+152-amiraute.part
 091-boucle.part

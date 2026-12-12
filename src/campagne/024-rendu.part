@@ -4,13 +4,129 @@ let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerP
 function fit(){const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 const minS=()=>Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
 function clampView(){const w=cv.clientWidth,h=cv.clientHeight;view.s=Math.max(minS(),Math.min(MAXS,view.s));
+  if(NORD&&!nordRendu){
+    view.ox=Math.min(w/2,Math.max(w/2-MW*view.s,view.ox));
+    view.oy=Math.min(h/2,Math.max(h/2-MH*view.s,view.oy));return
+  }
   const mw=MW*view.s,mh=MH*view.s;view.ox=mw<w?(w-mw)/2:Math.min(0,Math.max(w-mw,view.ox));view.oy=mh<h?(h-mh)/2:Math.min(0,Math.max(h-mh,view.oy))}
-const toWorld=(x,y)=>[(x-view.ox)/view.s,(y-view.oy)/view.s];
+// La caméra publique reste centrée en km LAEA (sauvegardes, transition vers la bataille).
+// Seules les différences de longitudes et latitudes déterminent l'affichage de campagne.
+// ?projection=laea conserve la vue native pour la comparaison et les machines lentes.
+const NORD=MONDE&&new URLSearchParams(location.search).get('projection')!=='laea';
+const NORD_X=90,NORD_Y=111.195;
+let nordRendu=null;
+const nordCentre=()=>laeaI((cv.clientWidth/2-view.ox)/view.s,(cv.clientHeight/2-view.oy)/view.s);
+function nordAncre(mx,my,lon,lat){
+  const [x,y]=laeaF(Math.max(-155,Math.min(59,lon-(mx-cv.clientWidth/2)/(NORD_X*view.s))),
+                   Math.max(-62,Math.min(83,lat+(my-cv.clientHeight/2)/(NORD_Y*view.s))));
+  view.ox=cv.clientWidth/2-x*view.s;view.oy=cv.clientHeight/2-y*view.s;
+}
+function panCarte(dx,dy){
+  if(NORD)nordAncre(cv.clientWidth/2+dx,cv.clientHeight/2+dy,...nordCentre());
+  else{view.ox+=dx;view.oy+=dy}
+  clampView()
+}
+function toScreen(x,y){
+  if(!NORD)return [view.ox+x*view.s,view.oy+y*view.s];
+  const [l,p]=laeaI(x,y),[l0,p0]=nordCentre();
+  return [cv.clientWidth/2+(l-l0)*NORD_X*view.s,cv.clientHeight/2-(p-p0)*NORD_Y*view.s]
+}
+function toWorld(x,y){
+  if(!NORD||nordRendu||ctx.canvas!==cv)return [(x-view.ox)/view.s,(y-view.oy)/view.s];
+  const [l,p]=nordCentre();
+  return laeaF(l+(x-cv.clientWidth/2)/(view.s*NORD_X),p-(y-cv.clientHeight/2)/(view.s*NORD_Y))
+}
+// Compense la rotation et l'étirement des cartouches sans passer au-dessus du brouillard.
+// Le jacobien de LAEA est calculé en kilomètres à la position du symbole.
+function nordDroit(x,y,km=false){
+  if(!nordRendu)return null;
+  const X=km?x:(x-view.ox)/view.s,Y=km?y:(y-view.oy)/view.s,[l,p]=laeaI(X,Y);
+  const [u,v]=laeaF(l+1/NORD_X,p),[r,t]=laeaF(l,p-1/NORD_Y);
+  const a=u-X,b=v-Y,c=r-X,d=t-Y;
+  ctx.transform(a,b,c,d,x-a*x-c*y,y-b*x-d*y);
+  return ([i,j])=>[x+a*(i-x)+c*(j-y),y+b*(i-x)+d*(j-y)]
+}
+// Maillage inverse du cadre écran. Cache d'une vue, et un seul tampon de rendu.
+// Le cœur dessine ses couches LAEA dans ce tampon, y compris routes, masques et unités.
+// Les sommets de la grille sont partagés, les bords se recouvrent d'un pixel.
+function nordGrille(w,h){
+  const s=view.s,[l,p]=nordCentre(),cle=[w,h,l,p,s,dpr].join('|');
+  if(nordGrille.cache?.cle===cle)return nordGrille.cache;
+  const pas=Math.min(700,Math.max(20,Math.sqrt(s*8600)));
+  const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
+  let xmin=MW,ymin=MH,xmax=0,ymax=0;
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    const lon=l+(dx*i-w/2)/(NORD_X*s),lat=p-(dy*j-h/2)/(NORD_Y*s);
+    const [x,y]=laeaF(Math.max(-156,Math.min(60,lon)),Math.max(-63,Math.min(84,lat)));
+    xmin=Math.min(xmin,x);ymin=Math.min(ymin,y);xmax=Math.max(xmax,x);ymax=Math.max(ymax,y);
+    pts.push({x,y,i:i*dx,j:j*dy,ok:lon>=-156&&lon<=60&&lat<=84&&lat>=-63})
+  }
+  xmin=Math.max(0,xmin-6/s);ymin=Math.max(0,ymin-6/s);
+  xmax=Math.min(MW,xmax+6/s);ymax=Math.min(MH,ymax+6/s);
+  const W=Math.ceil((xmax-xmin)*s),H=Math.ceil((ymax-ymin)*s);
+  const faces=[],points=nordGL.actif?[]:null;
+  function face(A,B,C){
+    if(!A.ok||!B.ok||!C.ok)return;
+    const U=(B.x-A.x)*s,V=(B.y-A.y)*s,R=(C.x-A.x)*s,T=(C.y-A.y)*s,D=U*T-V*R;
+    if(Math.abs(D)<1e-7)return;
+    if(points){
+      for(const q of [A,B,C])points.push(2*q.i/w-1,1-2*q.j/h,(q.x-xmin)*s,(q.y-ymin)*s);
+      return
+    }
+    const a=((B.i-A.i)*T-(C.i-A.i)*V)/D,b=((B.j-A.j)*T-(C.j-A.j)*V)/D;
+    const c=((C.i-A.i)*U-(B.i-A.i)*R)/D,d=((C.j-A.j)*U-(B.j-A.j)*R)/D;
+    const X=(A.x-xmin)*s,Y=(A.y-ymin)*s;
+    const path=new Path2D(),cx=(A.i+B.i+C.i)/3,cy=(A.j+B.j+C.j)/3;
+    const k=1+3.5/Math.min(dx,dy);
+    for(const q of [A,B,C])path.lineTo(cx+(q.i-cx)*k,cy+(q.j-cy)*k);
+    path.closePath();
+    faces.push({path,a,b,c,d,e:A.i-a*X-c*Y,f:A.j-b*X-d*Y})
+  }
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
+    face(A,B,C);face(D,C,B)
+  }
+  return nordGrille.cache={cle,W,H,faces,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
+}
+function draw(){
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(!w||!h)return;
+  if(!NORD)return drawLAEA(w,h);
+  const {src,W,H,faces,points}=nordGrille(w,h),g=ctx,v=view,res=dpr;
+  if(W<=0||H<=0||!(points||faces).length){
+    nordGL.masquer();
+    g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
+  }
+  const c=drawLAEA.buffer||(drawLAEA.buffer=document.createElement('canvas'));
+  const r=Math.min(res,4096/Math.max(W,H),Math.sqrt(8500000/(W*H)));
+  const rw=Math.ceil(W*r),rh=Math.ceil(H*r);
+  if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;
+  const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
+  if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
+  try{
+    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;
+    drawLAEA(W,H)
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null}
+  // Les centres des carrés servent également aux clics et à la sélection groupée.
+  const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
+  for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
+  if(S.nav){
+    for(const b of S.nav.bands||[])if(b._p)b._p=ecran(b._p);
+    for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
+  }
+  if(points&&nordGL.projeter(c,r,points))return;
+  g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);
+  for(const F of points?nordGrille(w,h).faces:faces){
+    g.save();g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f);
+    g.drawImage(c,0,0,rw/r,rh/r);g.restore()
+  }
+}
+
 let ZT=null,NOTERR=false,COLLECT=null;
 function zoomSmooth(mx,my,f){const base=ZT?ZT.s:view.s;ZT={s:Math.max(minS(),view.s/3,Math.min(MAXS,view.s*3,base*f)),mx,my,n:0}}/*CMD*/
 function stepZoom(dt){if(!ZT)return;const k=1-Math.exp(-dt*16),ls=Math.log(view.s),lt=Math.log(ZT.s);let ns=Math.exp(ls+(lt-ls)*k);
   if(Math.abs(lt-Math.log(ns))<.004||++ZT.n>90)ns=ZT.s;const mx=ZT.mx,my=ZT.my;if(ns===ZT.s)ZT=null;zoomAt(mx,my,ns/view.s)}
-function zoomAt(mx,my,f){const [wx,wy]=toWorld(mx,my);view.s*=f;clampView();view.ox=mx-wx*view.s;view.oy=my-wy*view.s;clampView()}
+function zoomAt(mx,my,f){const [wx,wy]=toWorld(mx,my);view.s*=f;clampView();if(NORD&&!nordRendu){nordAncre(mx,my,...laeaI(wx,wy));clampView();return}view.ox=mx-wx*view.s;view.oy=my-wy*view.s;clampView()}
 function centerOn(x,y,s){ZT=null;/*CMD*/if(s)view.s=s;const w=cv.clientWidth,h=cv.clientHeight;view.ox=w/2-x*view.s;view.oy=h/2-y*view.s;clampView()}
 function rgb(c,a){return `rgba(${c[0]},${c[1]},${c[2]},${a})`}
 // teinte claire d'une puissance (textes, barres de siège) : violet de Carthage, rouge de Rome, sinon tirée de sa couleur
@@ -55,16 +171,16 @@ function drawLevel(L,w,h){const sL=2**L,k=view.s/sL,sz=TS*k,[i0,i1,j0,j1]=tileRa
     ctx.drawImage(T.bmp||T.c/*PERF*/,x0,y0,x1-x0,y1-y0)}
   return missing}
 let lastV='',lastVT=0;
-function draw(){
+function drawLAEA(w,h){
   if(MONDE)mdFrame();
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
-  const w=cv.clientWidth,h=cv.clientHeight,s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
+  const s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
   const vk=s+'|'+view.ox+'|'+view.oy;if(vk!==lastV){lastV=vk;lastVT=now}
   // le niveau le plus large, toujours prêt (toute la carte en quelques tuiles)
   {const keep=view;view={s:2**LMIN,ox:0,oy:0};const [a0,a1,b0,b1]=[0,Math.ceil(MW*2**LMIN/TS),0,Math.ceil(MH*2**LMIN/TS)];view=keep;
     for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++){const T=TILES.get(LMIN+'/'+i+'/'+j);if(!tileOK(T)&&(!T||!draw._init))renderTileAt(LMIN,i,j)}draw._init=true}
-  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,cv.width,cv.height);ctx.imageSmoothingEnabled=true;
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.imageSmoothingEnabled=true;
   // repli : niveaux plus grossiers puis plus fin, puis le bon niveau par-dessus
   const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))m++;return m})();
   if(miss0){const absent=l=>{let m=0;const [i0,i1,j0,j1]=tileRange(l,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!TILES.has(l+'/'+i+'/'+j))m++;return m};
@@ -88,13 +204,16 @@ function drawStatic(w,h,T){
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   const x0=vx0,y0=vy0,x1=vx1,y1=vy1,inV=(x,y,m)=>x>x0-m&&x<x1+m&&y>y0-m&&y<y1+m;
   ctx.imageSmoothingEnabled=true;
-  {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();
+  {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);
+    if(MONDE)ctx.drawImage(relief.c,0,0,MW,MH);
+    ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();
     ctx.save();ctx.clip(landSmooth);ctx.drawImage(relief.land,0,0,MW,MH);ctx.restore();paintRelief(w,h)}
   // texture de détail, fixée au monde
   if(texPat&&s>=5){ctx.save();ctx.clip(landSmooth);const m=new DOMMatrix().scale(.08);texPat.setTransform(m);ctx.fillStyle=texPat;ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
   // territoires
-  ctx.save();ctx.clip(landSmooth);if(!NOTERR){
-  /*TERR-LISIBLE*/const tA=s>4?.55:s>2.5?.7:s>1?.85:1;for(const o in ownerPaths){if(o==='_'||(MPTERR&&MPTERR[o]&&mpTerrFill(o,tA))/*MP*/)continue;const c=FAC[o].c,neutral=!!FAC[o].a;ctx.fillStyle=rgb(c,(neutral?.36:.5)*tA);ctx.fill(ownerPaths[o])}
+  ctx.save();ctx.clip(landSmooth);if(!NOTERR&&HIST1607.actif)peindreJuridictions(x0,y0,x1,y1,z);
+  else if(!NOTERR){
+  /*TERR-LISIBLE*/const tA=MONDE?.29+.43/(1+s):s>4?.55:s>2.5?.7:s>1?.85:1;for(const o in ownerPaths){if(o==='_'||(MPTERR&&MPTERR[o]&&mpTerrFill(o,tA))/*MP*/)continue;const c=FAC[o].c,neutral=!!FAC[o].a;ctx.fillStyle=rgb(c,(neutral?.36:.5)*tA);ctx.fill(ownerPaths[o])}
   // frontières : entre maîtres différents, plus discrètes entre villes d'un même maître quand on zoome
   for(const B of BORDER){if(!B.bb){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of B.pts){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}B.bb=[a,b,c,d]}if(B.bb[2]<vx0||B.bb[0]>vx1||B.bb[3]<vy0||B.bb[1]>vy1)continue;const oa=ownerN(B.a),ob=ownerN(B.b);
     if(oa===ob){if(s<1.4)continue;ctx.strokeStyle='rgba(70,50,30,.22)';ctx.lineWidth=1*z;ctx.setLineDash([4*z,4*z])}
@@ -169,13 +288,14 @@ function drawDynamic(w,h,s,z,inV){
   for(const a of S.armies){if(!a._p)continue;const v=visOfArmy(a);if(a.inG){a._sq=null;garToken(view.ox+a._p[0]*s,view.oy+a._p[1]*s,a.side,String(a.units.length),sel&&sel.a===a,false);continue}if((!a.g||a.legs.length)&&v===2&&s<CARD_S)continue;token(view.ox+a._p[0]*s,view.oy+a._p[1]*s-(a.g?0:18),a.side,v===2?String(a.units.length):'~',sel&&sel.a===a,a)}
   drawFleets(s,z,inV);drawPatrols(s,inV);
   // brouillard
-  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle='rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
+  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?'rgba(14,29,35,.31)':'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;f.drawImage(vsMask(v),X-R,Y-R,2*R,2*R)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
   // noms des peuples, vue lointaine
-  if(s<.75){ctx.textAlign='center';ctx.textBaseline='middle';const fb=[],SL=sidesList();for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){if(L.n<2&&!SL.includes(L.o))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;const fs=SL.includes(L.o)?17:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
-    const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width,bx=[X-tw/2-10,Y-fs/2-6,X+tw/2+10,Y+fs/2+6];if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);ctx.lineWidth=3;ctx.strokeStyle='rgba(240,230,205,.6)';ctx.strokeText(t,X,Y);ctx.fillStyle=rgb(FAC[L.o].c.map(v=>v*.55),.9);ctx.fillText(t,X,Y)}}
+  if(HIST1607.actif)reperes1607(w,h,s);
+  else if(s<.75){ctx.textAlign='center';ctx.textBaseline='middle';const fb=[],SL=sidesList();for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){if(L.n<2&&!SL.includes(L.o))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;const fs=SL.includes(L.o)?17:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
+    const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width,bx=[X-tw/2-10,Y-fs/2-6,X+tw/2+10,Y+fs/2+6];if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);ctx.save();nordDroit(X,Y);ctx.lineWidth=3;ctx.strokeStyle='rgba(240,230,205,.6)';ctx.strokeText(t,X,Y);ctx.fillStyle=rgb(FAC[L.o].c.map(v=>v*.55),.9);ctx.fillText(t,X,Y);ctx.restore()}}
 }
 // point d'une courbe de route au paramètre t (0 = départ "from")
 function curveAt(e,from,t){const P=e.cv;if(!P)return null;const u=Math.max(0,Math.min(1,from===e.a?t:1-t))*(P.length-1),k=Math.min(P.length-2,Math.floor(u)),f=u-k;return [P[k][0]+(P[k+1][0]-P[k][0])*f,P[k][1]+(P[k+1][1]-P[k][1])*f]}

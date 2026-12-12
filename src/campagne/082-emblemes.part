@@ -184,9 +184,9 @@ function nvBuild(){const menu=document.querySelector('.ui-menu');if(!menu||!menu
   if(bar&&bar.dataset.sig===sig&&bar.previousElementSibling===menu)return;
   if(!bar){bar=document.createElement('div');bar.id='nvBar';bar.setAttribute('role','menubar')}
   menu.classList.add('nvHid');menu.parentNode.insertBefore(bar,menu.nextSibling);bar.dataset.sig=sig;
-  bar.innerHTML=G.map((g,i)=>`<button type="button" class="nvB" data-g="${g.k}" aria-haspopup="${g.ids.length>1}" data-tt-nv="${esc(g.d)}">${nvIco(g.ids[0],20)}<span>${esc(g.n)}</span><kbd>${i+1}</kbd></button>`).join('');
+  bar.innerHTML=G.map((g,i)=>`<button type="button" class="nvB" data-g="${g.k}" aria-label="${esc(g.n)}" aria-haspopup="${g.ids.length>1}" data-tt-nv="${esc(g.d)}">${nvIco(g.ids[0],20)}<span>${esc(g.n)}</span><kbd>${i+1}</kbd></button>`).join('');
   bar.querySelectorAll('.nvB').forEach(b=>{b.onclick=e=>{e.stopPropagation();nvShow(b.dataset.g)};
-    b.onmouseenter=()=>{if(nvOpen&&nvOpen!==b.dataset.g)nvShow(b.dataset.g)}})}
+    b.onmouseenter=()=>{if(nvOpen&&nvOpen!==b.dataset.g&&b.getAttribute('aria-haspopup')==='true')nvShow(b.dataset.g)}})}
 document.addEventListener('click',e=>{if(nvOpen&&!e.target.closest('#nvDrop'))nvClose()});
 window.addEventListener('keydown',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
   if(e.key==='Escape'&&nvOpen){nvClose();return}

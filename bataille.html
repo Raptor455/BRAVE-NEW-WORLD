@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Bataille de l'Aufide 3D</title>
+<title>Brave New World · Bataille</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Marcellus&display=swap">
 <style>
@@ -81,11 +81,11 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
   <div id="loading">Préparation du champ de bataille…</div>
 
   <div id="top" class="hud">
-    <div class="brand"><h1>Bataille de l'Aufide</h1><span>Prototype 3D · Carthage contre Rome</span></div>
+    <div class="brand"><h1>Brave New World</h1><span>Exercice · France et Espagne</span></div>
     <div id="forces">
-      <span class="cp" id="fP">Carthage</span>
+      <span class="cp" id="fP">France</span>
       <div class="bar"><i id="fBar" style="width:50%"></i></div>
-      <span class="cr" id="fR">Rome</span>
+      <span class="cr" id="fR">Espagne</span>
     </div>
     <div class="ctrl">
       <span id="clock">00:00</span>
@@ -109,7 +109,7 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
 
   <div id="sel" class="hud">
     <div class="k">Sélection</div>
-    <div id="selBody"><p style="margin:0;color:var(--muted)">Aucune unité. Cliquez sur un de vos régiments violets.</p></div>
+    <div id="selBody"><p style="margin:0;color:var(--muted)">Aucune unité. Cliquez sur un de vos régiments bleus.</p></div>
     <div class="btns">
       <button id="bAll" type="button" title="Ctrl+A">Toute l'armée</button>
       <button id="bHalt" type="button" title="Halte (Retour arrière)">Halte</button>
@@ -133,17 +133,15 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
 
   <div id="start" class="overlay">
     <div class="card">
-      <h2>Aufide, 216 av. J.-C.</h2>
-      <p>Vous commandez Carthage, en violet : douze régiments d'infanterie, huit de cavalerie, des frondeurs et deux troupes d'éléphants. Rome aligne seize légions, huit cohortes de vélites et huit régiments de cavalerie.</p>
-      <p>Placez vos troupes pendant que le temps est arrêté, puis lancez la bataille. Les mêlées sont longues : c'est la charge, les flancs et le moral qui décident. Tenez le centre, écrasez les cavaleries adverses et prenez les légions à revers.</p>
+      <h2>Exercice de campagne · 1607</h2>
+      <p>Vous commandez les régiments français en bleu et blanc. En face, les tercios espagnols arborent le rouge et l’or. Cette rencontre est fictive.</p>
+      <p>Placez vos régiments pendant la pause, puis lancez la bataille. La vue tactique permet de surveiller toute la ligne.</p>
       <p style="font-size:13px">Commandes au clic droit comme dans Total War : clic pour marcher, double clic pour courir, glisser pour tracer la ligne de front. Le bouton « ? » en haut à droite détaille tout.</p>
       <div id="taille" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px">
       </div>
       <button class="go" id="bGo" type="button">Lancer la bataille</button>
       <button id="bPrep" type="button" style="align-self:flex-start">Préparer le déploiement d'abord</button>
       <button id="bCamp" type="button" style="align-self:flex-start">Mode campagne</button>
-      <button id="bRevue" type="button" style="align-self:flex-start">Revue des troupes (toutes les unités et équipements)</button>
-      <button id="bPeuples" type="button" style="align-self:flex-start">Revue des peuples (Rome, Macédoine, Sparte, Athènes)</button>
     </div>
   </div>
 
@@ -165,7 +163,7 @@ const SIZES=[1,2,3,4,6,8];
 let SIZE=1,SHADOWS=true,FIG='bellum';
 try{SIZE=+localStorage.getItem('bellum.taille')||1;SHADOWS=localStorage.getItem('bellum.ombres')!=='0';FIG=localStorage.getItem('bellum.figurines')||'bellum'}catch(e){}
 {const q=new URLSearchParams(location.search).get('taille');if(q)SIZE=+q||1}try{if(location.hash.startsWith('#c=')){const c=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(c&&c.pvp&&c.pvp.size)SIZE=+c.pvp.size||1}}catch(e){}/*PVP*/
-const REVUE=new URLSearchParams(location.search).has('revue'),REVUE_P=new URLSearchParams(location.search).get('revue')==='peuples'; // revue des troupes : toutes les unités et variantes d'équipement en ligne
+const REVUE=false,REVUE_P=false; // Compatibilité des contrôles de déploiement.
 if(!SIZES.includes(SIZE))SIZE=1;
 const SQ=Math.sqrt(SIZE),SK=k=>k==='eleph'||k==='art'?1:SQ;
 /* Échelle du monde : la carte grandit avec la taille des unités (×√taille en largeur et en longueur). W0/H0/RIVER0 = carte d'origine, W/H/RIVER = monde de jeu. */
@@ -191,7 +189,7 @@ try{if(location.hash.startsWith('#c=')){CAMP=JSON.parse(decodeURIComponent(locat
   sue:{flag:'#1d5a9a',blk:'#2468ac',str:'#f0cc30',stk:'#0a2038',foot:0x2e78c0,mini:'#4a9ae8',plume:0xf0cc30,css:'#2e78c0',lt:'#a8d0f4',pl:'bleu et jaune',n:'Suède',adj:'bleu et jaune',emb:'sun'},
   dan:{flag:'#a01e2a',blk:'#b02634',str:'#f6f0e4',stk:'#38060c',foot:0xc02c3c,mini:'#e8505e',plume:0xf6f0e4,css:'#c02c3c',lt:'#f4b0b8',pl:'rouge et blanc',n:'Danemark',adj:'rouge et blanc',emb:'sun'},
   ind:{flag:'#6e4420',blk:'#80502a',str:'#e8d4a8',stk:'#261606',foot:0xa0662e,mini:'#c88a48',plume:0x1a1410,css:'#a0662e',lt:'#e8c090',pl:'ocre',n:'Nations amérindiennes',adj:'ocre',emb:'sun'}};
-const PK=(CAMP&&CAMP.b&&Array.isArray(CAMP.b.pk))?CAMP.b.pk:['car','rom'],PAL=PK.map((k,i)=>PALS[k]||palX(CAMP&&CAMP.b&&CAMP.b.pkx&&CAMP.b.pkx[i])||PALS[i?'rom':'car']);/*PALX*/
+const PK=(CAMP&&CAMP.b&&Array.isArray(CAMP.b.pk))?CAMP.b.pk:['fra','esp'],PAL=PK.map((k,i)=>PALS[k]||palX(CAMP&&CAMP.b&&CAMP.b.pkx&&CAMP.b.pkx[i])||PALS[i?'rom':'car']);/*PALX*/
 function palX(o){if(!o||!Array.isArray(o.c))return null;const [r,g,b]=o.c,h=v=>v.toString(16).padStart(2,'0'),hx=(f,a)=>'#'+[r,g,b].map(v=>h(Math.max(0,Math.min(255,Math.round(a?v+(255-v)*f:v*f))))).join(''),num=f=>parseInt(hx(f).slice(1),16);
   const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let adj='gris';if(mx-mn>30){const H=(mx===r?((g-b)/(mx-mn)+6)%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4)*60;adj=H<20||H>=330?'rouge':H<45?(mx<150?'brun':'orange'):H<70?'jaune':H<160?'vert':H<200?'turquoise':H<255?'bleu':H<290?'violet':'pourpre'}
   return {flag:hx(.75),blk:hx(.85),str:'#e8dcb0',stk:hx(.3),foot:num(1),mini:hx(.35,1),plume:0xe8e0cc,css:hx(1),lt:hx(.6,1),pl:adj,n:o.n||'Ennemi',adj,emb:'sun'}}
@@ -205,11 +203,6 @@ if(CAMP){
   ps[1].textContent="Placez vos troupes pendant que le temps est arrêté, puis lancez la bataille. Quand une armée est en déroute, le résultat et les pertes repartent dans la campagne.";
   $('bCamp').hidden=true;$('bAgain').textContent='Retour à la campagne';
 }else $('bCamp').onclick=()=>{location.href=CAMP_URL};
-$('bPeuples').onclick=()=>{const u=new URL(location.href);u.searchParams.set('revue','peuples');location.href=u.href};
-$('bRevue').onclick=()=>{const u=new URL(location.href);u.searchParams.set('revue','1');location.href=u.href};
-if(REVUE_P){const h=document.querySelector('#start h2');if(h)h.textContent='Revue des peuples';const ps=document.querySelectorAll('#start .card > p');if(ps[0])ps[0].textContent='Quatre armées à venir, une ligne chacune, de l\'arrière vers l\'avant : Rome (hastats, princes, triaires, vélites, alliés, cavaleries), la Macédoine (phalange, hypaspistes, peltastes, Crétois, Compagnons, Thessaliens), Sparte (Spartiates, périèques, Skirites, hilotes, cavalerie) et Athènes (hoplites, thuréophores, archers scythes, peltastes, cavaliers). Carthage leur fait face.';if(ps[1])ps[1].remove()}
-else if(REVUE){const h=document.querySelector('#start h2');if(h)h.textContent='Revue des troupes';const ps=document.querySelectorAll('#start .card > p');if(ps[0])ps[0].textContent='Carthage aligne ses sept unités classiques, puis dix-sept unités d\'atelier qui montrent chaque casque, cimier, armure, bouclier, arme et arme de jet. Rome attend en face. Approchez la caméra pour voir les figurines, puis lancez la bataille si vous voulez les voir se battre.';if(ps[1])ps[1].remove()}
-
 /* ================= RÈGLES ================= */
 const T={
   lib:{name:"Infanterie libyenne",kind:"inf",men:600,w:84,d:26,speed:13,turn:.7,atk:8.5,def:1.1,morale:105,tough:1,charge:1.15},
@@ -505,7 +498,7 @@ function checkEnd(){
   ended=true;paused=true;updatePauseBtn();
   const win=p&&!r;
   $('endT').textContent=win?'Victoire':'Défaite';
-  $('endP').textContent=win?"L'armée romaine est en déroute. Carthage tient le champ de bataille de l'Aufide.":"Votre armée a cédé. Rome reste maîtresse du terrain.";
+  $('endP').textContent=win?"L’armée adverse se retire. Vous tenez le terrain.":"Vos troupes se retirent et abandonnent le terrain.";
   const st=s=>{const us=units.filter(u=>u.side===s&&u.T.kind!=='eleph');return [Math.round(us.reduce((a,u)=>a+(u.fled?0:u.T.men-u.men),0)),units.filter(u=>u.side===s&&(u.routing||u.fled)).length]};
   const a=st(0),b=st(1);
   $('endS').innerHTML=`<span class="h">Armée</span><span class="h">Pertes</span><span class="h">Unités en fuite</span>
@@ -2023,7 +2016,11 @@ function deployCamp(){
     L.forEach((c,ci)=>{if(!T[c.t])return;const k=T[c.t].kind;(k==='inf'?g.inf:k==='skirm'?g.skirm:k==='eleph'?g.eleph:k==='art'?g.art:g.cav).push([c,ci])});
     const cx=1700,add=(c,ci,x,y)=>{const u=mk(side,c.t,x,y,c.label);
       // unité créée dans l'atelier de la campagne : ses statistiques remplacent celles du type de base (vitesse et portée à l'échelle G)
-      if(c.x){const X=c.x,o=Object.assign({},u.T,{name:X.name,atk:X.atk,def:X.def,morale:X.morale,charge:X.charge,speed:X.speed*Math.sqrt(G),ranged:X.ranged?{range:X.ranged.range*G,dmg:X.ranged.dmg,cd:X.ranged.cd}:null});u.T=o;u.morale=o.morale;if(X.gear)u.gear=X.gear}
+      if(c.x&&c.x.ps===1){
+        // Garder le contrat Pike & Shot de T, déjà mis à l’échelle par le moteur.
+        const delta=[-10,0,10].includes(c.x.moraleDelta)?c.x.moraleDelta:0;
+        u.T={...u.T,name:c.x.name,morale:u.T.morale+delta};u.morale=u.T.morale;u.gear=c.x.gear;
+      }else if(c.x){const X=c.x,o=Object.assign({},u.T,{name:X.name,atk:X.atk,def:X.def,morale:X.morale,charge:X.charge,speed:X.speed*Math.sqrt(G),ranged:X.ranged?{range:X.ranged.range*G,dmg:X.ranged.dmg,cd:X.ranged.cd}:null});u.T=o;u.morale=o.morale;if(X.gear)u.gear=X.gear}
       u.men=Math.max(1,Math.min(u.T.men,c.men));u.ci=ci;units.push(u)};
     const perRow=12,nf=Math.min(perRow,g.inf.length),half=Math.max(2,nf)*95/2;
     g.inf.forEach(([c,ci],i)=>{const row=Math.floor(i/perRow),col=i%perRow,n=Math.min(perRow,g.inf.length-row*perRow);add(c,ci,cx+(col-(n-1)/2)*95,y0-fw*row*75)});
@@ -2033,45 +2030,6 @@ function deployCamp(){
     // artillerie (Pike & Shot) : en batterie devant le centre de l'infanterie
     g.art.forEach(([c,ci],i)=>{const n=g.art.length;add(c,ci,cx+(i-(n-1)/2)*Math.min(130,2*half/Math.max(1,n)),y0+fw*48)});
   });
-}
-// Revue des troupes : Carthage aligne ses unités classiques puis douze unités d'atelier qui montrent chaque pièce d'équipement ; Rome en face
-function deployRevue(){
-  const P=(t,x,y,l,gear)=>{const u=mk(0,t,x,y,l);if(gear){u.gear=gear;u.T=Object.assign({},u.T,{name:l})}units.push(u)};
-  const R=(t,x,y,l)=>units.push(mk(1,t,x,y,l));
-  [['hcav','Cavalerie ibère'],['lib','Infanterie libyenne'],['iber','Infanterie ibère'],['gaul','Infanterie gauloise'],['sling','Frondeurs baléares'],['ncav','Cavalerie numide'],['eleph','Éléphants de guerre']]
-    .forEach(([t,l],i)=>P(t,1180+i*125,1440,l));
-  const V=[
-    ['lib','Phalangites cuirassés',{helm:'fer',crest:'crin',armor:'bronze',shield:'pelte',arm:'sarisse',jet:'aucune'}],
-    ['lib','Hoplites libyens',{helm:'bronze',crest:'crin',armor:'lin',shield:'rond',arm:'lance',jet:'aucune'}],
-    ['iber','Scutaires ibères',{helm:'cuir',crest:'rien',armor:'pect',shield:'scutum',arm:'epee',jet:'javelots'}],
-    ['gaul','Nobles gaulois',{helm:'fer',crest:'plumes',armor:'maille',shield:'ovale',arm:'longue',jet:'aucune'}],
-    ['gaul','Gésates',{helm:'nu',crest:'rien',armor:'tunique',shield:'ovale',arm:'lance',jet:'javelots'}],
-    ['sling','Archers',{helm:'nu',crest:'rien',armor:'tunique',shield:'aucun',arm:'dague',jet:'arc'}],
-    ['sling','Javeliniers',{helm:'cuir',crest:'rien',armor:'lin',shield:'pelte',arm:'dague',jet:'javelots'}],
-    ['iber','Épéistes en mailles',{helm:'bronze',crest:'plumes',armor:'maille',shield:'rond',arm:'epee',jet:'aucune'}],
-    ['hcav','Cavalerie cuirassée',{helm:'bronze',crest:'plumes',armor:'bronze',shield:'rond',arm:'lance',jet:'aucune'}],
-    ['hcav','Cavaliers à l\'épée',{helm:'fer',crest:'crin',armor:'maille',shield:'ovale',arm:'longue',jet:'aucune'}],
-    ['ncav','Numides en lin',{helm:'cuir',crest:'rien',armor:'lin',shield:'rond',arm:'epee',jet:'javelots'}],
-    ['ncav','Numides légers',{helm:'nu',crest:'rien',armor:'tunique',shield:'pelte',arm:'lance',jet:'javelots'}],
-    ['iber','Guerriers au pilos',{helm:'pilos',crest:'aigrette',armor:'ecailles',shield:'rond',arm:'hache',jet:'soliferrum',teinte:'rouge'}],
-    ['lib','Hoplites attiques',{helm:'attique',crest:'crete',armor:'cuir',shield:'rond',arm:'lance',jet:'aucune',teinte:'blanc'}],
-    ['gaul','Chefs gaulois',{helm:'fer',crest:'cornes',armor:'maille',shield:'peau',arm:'hache',jet:'aucune'}],
-    ['hcav','Cavaliers thraces',{helm:'thrace',crest:'roue',armor:'ecailles',shield:'rond',arm:'lance',jet:'aucune',teinte:'bleu'}],
-    ['lib','Garde sacrée',{helm:'thrace',crest:'noire',armor:'bronze',shield:'rond',arm:'longue',jet:'aucune',teinte:'noir'}]
-  ];
-  V.forEach(([t,l,g],i)=>P(t,1180+(i%6)*125+62,1560+Math.floor(i/6)*110,l,g));
-  // casque, cimier, armure, bouclier, arme ou arme de jet inconnus : gearOf garde la valeur, partsOf retombe sur une pièce proche
-  [['rcav','Cavalerie romaine I'],['legion','Légionnaires I'],['velites','Vélites I'],['legion','Légionnaires II'],['velites','Vélites II'],['legion','Légionnaires III'],['acav','Cavalerie alliée I']]
-    .forEach(([t,l],i)=>R(t,1180+i*125,720,l));
-  Object.assign(cam,{tx:1560*G,ty:1560*G,yaw:Math.PI,dist:560*Math.sqrt(G),pitch:.62}); // caméra devant les lignes carthaginoises
-}
-function deployPeuples(){
-  let row=0;
-  for(const key of ['rome','mac','spa','ath']){const p=PEUPLES[key];let i=0;
-    for(const t in p.armee){units.push(mk(0,t,1000+i*120,1350+row*125,p.n+' : '+T[t].name));i++}row++}
-  [['hcav','Cavalerie ibère'],['lib','Infanterie libyenne'],['iber','Infanterie ibère'],['gaul','Infanterie gauloise'],['sling','Frondeurs baléares'],['eleph','Éléphants de guerre'],['ncav','Cavalerie numide']]
-    .forEach(([t,l],i)=>units.push(mk(1,t,1100+i*130,720,l)));
-  Object.assign(cam,{tx:1420*G,ty:1500*G,yaw:Math.PI,dist:640*Math.sqrt(G),pitch:.62});
 }
 // vue verticale qui recouvre exactement la carte de la campagne (même échelle, nord en haut)
 function topPose(){const f=CT.f;return {tx:1700*G,ty:1000*G,yaw:Math.atan2(f.ex[1],f.ey[1]),dist:INTRO.h*1000/INTRO.s/(2*Math.tan(21*Math.PI/180))*G,pitch:1.45}}
@@ -2096,20 +2054,26 @@ function campReturn(win){
 }
 function setup(){
   uid=1;units=[];projs=[];parts=[];time=0;paused=true;started=false;selected=new Set();ended=false;aiClock=0;hover=null;
-  const P=(t,x,y,l)=>units.push(mk(0,t,x,y,l)),R=(t,x,y,l)=>units.push(mk(1,t,x,y,l));
-  if(REVUE_P)deployPeuples();else if(REVUE)deployRevue();else if(CAMP)deployCamp();else{
-  // Carthage : cavalerie lourde à gauche contre le fleuve, croissant d'infanterie, Numides à droite
-  for(let i=0;i<4;i++)P('hcav',380+i*76,1500,'Cavalerie ibère '+ROMAN[i]);
-  const line=['lib','lib','iber','iber','gaul','gaul','gaul','gaul','iber','iber','lib','lib'],cnt={lib:0,iber:0,gaul:0},nm={lib:'Libyens',iber:'Ibères',gaul:'Gaulois'};
-  line.forEach((t,i)=>{P(t,1078+i*95,1470+Math.abs(i-5.5)*14,nm[t]+' '+ROMAN[cnt[t]++])});
-  [1150,1450,1750,2050].forEach((x,i)=>P('sling',x,1390,'Frondeurs '+ROMAN[i]));
-  P('eleph',1350,1400,'Éléphants I');P('eleph',1850,1400,'Éléphants II');
-  for(let i=0;i<4;i++)P('ncav',2600+i*76,1500,'Numides '+ROMAN[i]);
-  // Rome : seize légions en ligne, vélites devant, cavalerie aux ailes
-  for(let i=0;i<4;i++)R('rcav',380+i*76,560,'Cavalerie romaine '+ROMAN[i]);
-  for(let i=0;i<16;i++)R('legion',900+i*92,560,'Légionnaires '+ROMAN[i]);
-  for(let i=0;i<8;i++)R('velites',950+i*185,640,'Vélites '+ROMAN[i]);
-  for(let i=0;i<4;i++)R('acav',2600+i*76,560,'Cavalerie alliée '+ROMAN[i]);
+  if(CAMP)deployCamp();
+  else{
+    // Exercice sans état de campagne. Les types passent par les mêmes modèles que les régiments du jeu.
+    const lignes=[
+      ['mousquet','piquiers','mousquet','piquiers','mousquet','piquiers','mousquet'],
+      ['arquebuse','tercio','mousquet','tercio','arquebuse']
+    ];
+    lignes.forEach((ligne,side)=>{
+      const y=side?560:1470,avant=side?1:-1,compte={};
+      const poser=(t,x,dy=0)=>{
+        compte[t]=(compte[t]||0)+1;
+        units.push(mk(side,t,1700+x,y+dy*avant,T[t].name+' '+compte[t]));
+      };
+      ligne.forEach((t,i)=>poser(t,(i-(ligne.length-1)/2)*(side?155:115)));
+      for(const aile of [-1,1]){
+        poser('cuirass',aile*550);
+        poser(side?'reitres':'chevleg',aile*660);
+        poser('canleg',aile*430,90);
+      }
+    });
   }
   while(FX.children.length){const c=FX.children.pop();c.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   units.forEach(makeFx);buildUnitMeshes();buildTags();
@@ -4507,6 +4471,9 @@ function genRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 function clipHalf(poly,nx,ny,c){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=nx*a[0]+ny*a[1]-c,db=nx*b[0]+ny*b[1]-c;if(da<=0)out.push(a);if((da<0)!==(db<0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out}
 // styles par culture : citadelle, place, quartiers, toits, temples, théâtre, part des villes perchées, cultures des champs
 const GSTY={
+ bnw:{cit:'la citadelle',pl:'marché',bw:[28,38],bh:[45,66],jit:.24,dens:.88,split:2,
+   roof:['#996246','#a77355','#854e38','#886d57','#976954','#635956'],tmp:[0,0],hill:.34,
+   mix:{ble:.34,orge:.23,jachere:.12,vigne:.04,olive:0,pre:.27}},
  gre:{cit:"l'acropole",pl:'agora',bw:[28,34],bh:[56,80],jit:.08,dens:.96,split:2,roof:['#f2ead4','#ebe0c4','#e8d6b0','#f4eedc','#dccaa4','#e2c9a0'],tmp:[1,3],th:1,hill:.4,mix:{ble:.22,orge:.12,jachere:.12,vigne:.2,olive:.28,pre:.06}},
  pun:{cit:'la citadelle',pl:'place',bw:[26,32],bh:[50,70],jit:.1,dens:.97,split:2,roof:null,tmp:[1,3],hill:.3,mix:{ble:.3,orge:.14,jachere:.08,vigne:.14,olive:.26,pre:.08}},
  ita:{cit:"l'arx",pl:'forum',bw:[30,38],bh:[60,90],jit:.12,dens:.93,split:2,roof:['#d9a07a','#cf9068','#e2b48e','#c98660','#e8c4a0','#d49a74','#efe5cc'],tmp:[1,3],hill:.5,mix:{ble:.32,orge:.14,jachere:.1,vigne:.18,olive:.18,pre:.08}},
@@ -4578,7 +4545,7 @@ function genBuild(k,e){const [cu,sz,port,seaS,rv,name]=e,S=GSTY[cu]||GSTY.ita,r=
       if(A.length>2)dist.push(Object.assign({},base,{p:A,ang:ang0}));if(B.length>2)dist.push(Object.assign({},base,{p:B,ang:ang0+rr(.25,.6)*(r()<.5?-1:1)}))}
     else dist.push(Object.assign({},base,{p:inside,ang:ang0}))}
   const xs=inside.map(q=>q[0]),ys=inside.map(q=>q[1]),X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
-  const temples=[],nT=Math.round(rr(S.tmp[0],S.tmp[1]+.99))+sz-1;for(let t=0;t<400&&temples.length<nT;t++){const x=rr(X0,X1),y=rr(Y0,Y1);if(!insideS(x,y,60)||Math.hypot(x,y)<rc*1.25/1.5*1.5+40||plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<90)||temples.some(q=>Math.hypot(q[0]-x,q[1]-y)<110))continue;
+  const temples=[],nT=cu==='bnw'?0:Math.round(rr(S.tmp[0],S.tmp[1]+.99))+sz-1;for(let t=0;t<400&&temples.length<nT;t++){const x=rr(X0,X1),y=rr(Y0,Y1);if(!insideS(x,y,60)||Math.hypot(x,y)<rc*1.25/1.5*1.5+40||plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<90)||temples.some(q=>Math.hypot(q[0]-x,q[1]-y)<110))continue;
     temples.push(cu==='cel'?[Math.round(x),Math.round(y),18,15,ang0]:[Math.round(x),Math.round(y),Math.round(rr(22,32)),Math.round(rr(13,19)),ang0])}
   const blds=[];if(S.th&&sz>=2){for(let t=0;t<60;t++){const a=rr(0,TAU),d=rc*1.25/1.5+rr(50,90),x=Math.cos(a)*d,y=Math.sin(a)*d;if(insideS(x,y,50)&&!plaza.some(p=>Math.hypot(p[0]-x,p[1]-y)<80)){blds.push([Math.round(x),Math.round(y),46,46,a+Math.PI/2,'theatre']);break}}}
   if(port&&(cu==='pun'||cu==='gre')){const sw=walls.filter(w=>w.c===10).sort((a,b)=>pathLen(b.p)-pathLen(a.p))[0];if(sw&&pathLen(sw.p)>140){const L=pathLen(sw.p),q0=along(sw.p,.45),q1=along(sw.p,.55),a=Math.atan2(q1[1]-q0[1],q1[0]-q0[0]),m=along(sw.p,.5);let nx=-Math.sin(a),ny=Math.cos(a);if(!inPoly(m[0]+nx*30,m[1]+ny*30,inside)){nx=-nx;ny=-ny}
@@ -4600,7 +4567,7 @@ function genBuild(k,e){const [cu,sz,port,seaS,rv,name]=e,S=GSTY[cu]||GSTY.ita,r=
     water.push({k:'fleuve',n:'',p:L1.concat(L2.reverse()),holes:bridges,bridges})}
   // relief et campagne
   const hills=[{x:0,y:0,rx:rc*1.25/1.5*1.9,ry:rc*1.25/1.5*1.7,n:'',p:citP.map(([x,y])=>[Math.round(x*1.25/1.5*1.9),Math.round(y*1.25/1.5*1.9)])}];
-  const country={ang:ang0+rr(-.4,.4),tombs:300+sz*120,farms:.14,mix:S.mix};
+  const country={ang:ang0+rr(-.4,.4),tombs:cu==='bnw'?0:300+sz*120,farms:.14,mix:S.mix};
   if(hill){const rel=inside.map(([x,y])=>[Math.round(cen[0]+(x-cen[0])*1.45),Math.round(cen[1]+(y-cen[1])*1.45)]);const H={x:cen[0],y:cen[1],rx:(X1-X0)*.72,ry:(Y1-Y0)*.72,n:'',p:rel};country.relief=[H];country.wild=[rel]}
   const front=walls[0].p,fxs=front.map(q=>q[0]);
   const labels=[[name.toUpperCase(),Math.round(cen[0]*.6+hub[0]*.4),Math.round(cen[1]*.6+hub[1]*.4+30),20],[S.cit.replace(/^l'|^la /,'').toUpperCase(),0,Math.round(-rc*1.25/1.5-26),11]];
@@ -4630,7 +4597,58 @@ function scalePlan(P0){const s=v=>v*SC,pt=p=>[p[0]*SC,p[1]*SC],poly=p=>p.map(pt)
   if(P.country){const C0=P.country;if(C0.wild)C0.wild=C0.wild.map(poly);if(C0.beds)C0.beds=C0.beds.map(poly);if(C0.relief)for(const h of C0.relief){h.x=s(h.x);h.y=s(h.y);h.rx=s(h.rx);h.ry=s(h.ry);if(h.p)h.p=poly(h.p)}if(C0.tombs)C0.tombs*=SC}
   for(const l of P.labels){l[1]=s(l[1]);l[2]=s(l[2])}
   return P}
-const pickPlan=n=>{if(!n)return null;let k=String(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');k={carthago:'carthage',cnova:'novacarthago',saguntum:'sagonte',tarentum:'tarente',athenae:'athenes',roma:'rome',syracusae:'syracuse',siracusa:'syracuse',syrakousai:'syracuse',athenai:'athenes',athens:'athenes',athene:'athenes',athen:'athenes',taras:'tarente',tarentum:'tarente',taranto:'tarente',saguntum:'sagonte',sagunto:'sagonte',arse:'sagonte',carthagene:'novacarthago',carthagonova:'novacarthago',cartagena:'novacarthago',qarthadasht:'novacarthago'}[k]||k;if(PLANS[k])return Object.assign({key:k},scalePlan(PLANS[k]));const gp=genPlan(k);return gp?Object.assign({key:k},scalePlan(gp)):null};
+// Étude originale de la première enceinte de Palma. Dimensions et quartiers de jeu,
+// et non relevé du site en 1607. Pas de couronnes postérieures (voir docs/SIEGES-1607.md).
+function palma(){
+  const delta=2*Math.PI/9, inside=[],gates=[],roads=[],ditch=[],breaches=[],dist=[];
+  const point=(a,r)=>[r*Math.cos(a),r*Math.sin(a)];
+  const spoke=(a,r,h)=>[r*Math.cos(a)-h*Math.sin(a),r*Math.sin(a)+h*Math.cos(a)];
+  // Neuf fronts, chacun entre deux saillants. Les deux flancs encadrent la courtine.
+  for(let i=0;i<9;i++){
+    const a=Math.PI/2+i*delta, at=(r,h)=>spoke(a,r,h);
+    inside.push(point(a-delta/2,478),at(403,-87),at(360,-87),at(360,87),at(403,87));
+    if(i%3===0){
+      const [x,y]=at(360,0);
+      gates.push({w:0,x,y,n:['Porta Aquileia','Porta Udine','Porta Cividale'][i/3]});
+      roads.push([at(1750,0),[x,y],[0,0]]);
+    }else roads.push([at(320,0),[0,0]]);
+    if(i===0||i===1||i===8)breaches.push([0,...at(360,i===0?-54:0)]);
+    const sector=[at(65,-21),at(309,-105),at(309,105),at(65,21)];
+    dist.push({k:'grid',ang:a,p:sector,bw:[25,36],bh:[32,50],dens:.89,jit:.10});
+  }
+  // Le fossé sec suit le contour. Les accès sont laissés libres jusqu’aux trois portes.
+  for(let i=0;i<inside.length;i++){
+    const p=inside[i],q=inside[(i+1)%inside.length];
+    const xy=(f,s)=>p.map((v,j)=>(v+(q[j]-v)*f)*s);
+    for(const [a,b] of i%15===2?[[0,.42],[.58,1]]:[[0,1]]){
+      ditch.push([xy(a,1.036),xy(b,1.036),xy(b,1.11),xy(a,1.11)]);
+    }
+  }
+  return {key:'palmanova',n:'Palmanova',star:true,gen:'bnw',inside,gates,roads,ditch,breaches,dist,
+    walls:[{k:'mur',wb:27,c:15,t:0,closed:1,p:inside}],water:[],hills:[],fields:[],
+    pt:{x:0,y:0,r:65,n:'la place d’armes'},ext:[-860,-860,860,1260],fx:0,defx:[-315,315],
+    roof:GSTY.bnw.roof,country:{ang:.17,clear:90,mix:GSTY.bnw.mix},plaza:[[0,0,90,90,'',0]],
+    labels:[['PALMANOVA',0,-72,17],...gates.map(g=>[g.n,g.x*1.18,g.y*1.18,12,1])],
+    txt:'Palmanova, étude de la première enceinte vénitienne (1593–1620). Les fossés freinent la marche hors des accès. Tenez la place d’armes une minute.'};
+}
+const planCache=new Map();
+function pickPlan(n){
+  if(!n)return null;
+  const k=String(n).trim().toLowerCase();
+  if(planCache.has(k))return planCache.get(k);
+  const site=CT?.site?.v===1?CT.site:null;
+  let plan;
+  if(k==='palmanova')plan=palma();
+  else if(site&&(CAMP?.b?.walls||CT?.town?.size>=1)){
+    const sz=Math.max(1,Math.min(3,site.size??CT.town?.size??1));
+    plan=genBuild('bnw-'+k,['bnw',sz,site.port,site.coast,null,n]);
+    plan.key=k;
+    plan.txt='Plan de jeu de '+n+'. Franchissez l’enceinte, puis tenez la citadelle une minute.';
+  }else return null;
+  const scaled=scalePlan(plan);
+  planCache.set(k,scaled);
+  return scaled;
+}
 let P=null,MODE=null,DEFS=1,FLIP=false;
 // mode et ville
 {const hm=/^#ville-([a-z]+)((?:-(?:murs|def|machines))*)$/.exec(location.hash||'');if(hm){QS.set('ville',hm[1]);const f=hm[2]||'';if(/-murs/.test(f))QS.set('mode','murs');if(/-def/.test(f))QS.set('camp','def');if(/-machines/.test(f))QS.set('machines','rams,tow,lad,cat')}
@@ -4680,7 +4698,7 @@ P.walls.forEach((w,wi)=>{const p=w.closed?w.p.concat([w.p[0]]):w.p;let acc=0;con
   // tours d'angle
   if(WB){const SG=SEG.filter(s=>s.wi===wi);for(let i=0;i<p.length-(w.closed?1:0);i++){const s0=SG[Math.min(i,SG.length-1)],s1=SG[(i-1+SG.length)%SG.length];
     const a0=Math.atan2(s0.by-s0.ay,s0.bx-s0.ax),a1=Math.atan2(s1.by-s1.ay,s1.bx-s1.ax);let d=Math.abs(a0-a1);if(d>Math.PI)d=2*Math.PI-d;
-    if(w.closed||i===0||i===p.length-1||d>.42)TOWERS.push({x:p[i][0],y:p[i][1],inx:s0.inx,iny:s0.iny,WB,cd:Math.random()*3,wi,corner:1})}}});
+    if(P.star?i%5===0:(w.closed||i===0||i===p.length-1||d>.42))TOWERS.push({x:p[i][0],y:p[i][1],inx:s0.inx,iny:s0.iny,WB,cd:Math.random()*3,wi,corner:1})}}});
 function addGap(wi,x,y,half,g){let best=null,bd=1e9;for(const s of SEG){if(s.wi!==wi)continue;const vx=s.bx-s.ax,vy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*vx+(y-s.ay)*vy)/(s.L*s.L))),d=Math.hypot(s.ax+vx*t-x,s.ay+vy*t-y);if(d<bd){bd=d;best=[s,t]}}
   if(!best)return;const [s,t]=best,h=half/s.L;g.s=s;g.t0=t-h;g.t1=t+h;g.x=s.ax+(s.bx-s.ax)*t;g.y=s.ay+(s.by-s.ay)*t;g.nx=s.inx;g.ny=s.iny;g.half=half;s.gaps.push(g);GAPS.push(g);
   for(let i=TOWERS.length-1;i>=0;i--){const q=TOWERS[i];if(q.wi===wi&&!q.corner&&Math.hypot(q.x-g.x,q.y-g.y)<half+30)TOWERS.splice(i,1)}}
@@ -4696,7 +4714,9 @@ function blockOf(ax,ay,bx,by,side,ai){let best=null;const x0=Math.min(ax,bx),x1=
   for(const s of SEG){if(x1<s.x0||x0>s.x1||y1<s.y0||y0>s.y1)continue;const c=cross(ax,ay,bx,by,s);if(!c)continue;
     const gp=s.gaps.find(g=>c.u>=g.t0&&c.u<=g.t1);if(gp&&gapOpen(gp,side,ai))continue;if(!best||c.t<best.t)best={t:c.t,s,gate:gp||null}}
   return best}
-const ditchAt=(x,y)=>P.ditch&&P.ditch.some(p=>inPoly(x,y,p));
+const ditchZones=(P.ditch||[]).map(p=>{const X=p.map(q=>q[0]),Y=p.map(q=>q[1]);
+  return {p,x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)}});
+const ditchAt=(x,y)=>!isMurs&&ditchZones.some(z=>x>=z.x0&&x<=z.x1&&y>=z.y0&&y<=z.y1&&inPoly(x,y,z.p));
 const segD=(s,x,y)=>{const vx=s.bx-s.ax,vy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*vx+(y-s.ay)*vy)/(s.L*s.L)));return Math.hypot(s.ax+vx*t-x,s.ay+vy*t-y)};
 const nearWall=(x,y,d)=>SEG.some(s=>segD(s,x,y)<d+(s.WB||0));
 // sur le rempart : entre la face extérieure et le bord intérieur
@@ -4769,9 +4789,9 @@ let DRAWN=false,OFF=false;
   for(const u of units){if(u.dead||u.pend)continue;const pv=prev.get(u);if(!pv)continue;
     const [ax,ay]=W2P(pv[0],pv[1]);let [bx,by]=W2P(u.x,u.y);if(ax===bx&&ay===by)continue;
     // rues, fossé : on avance moins vite (et pas de charge en ville)
-    const city=inTown(bx,by),slow=ditchAt(bx,by)?.4:city&&!u.routing?(u.T.kind==='cav'||u.T.kind==='lcav'||u.T.kind==='eleph'?.5:.75):1;
+    const ditch=ditchAt(bx,by),city=inTown(bx,by),slow=ditch?.4:city&&!u.routing?(u.T.kind==='cav'||u.T.kind==='lcav'||u.T.kind==='eleph'?.5:.75):1;
     if(slow<1){bx=ax+(bx-ax)*slow;by=ay+(by-ay)*slow;const [fx,fy]=P2F(bx,by);u.x=fx*G;u.y=fy*G}
-    if(city&&u.chargeT>0&&!u.contacts.length)u.chargeT=0;
+    if((city||ditch)&&u.chargeT>0&&!u.contacts.length)u.chargeT=0;
     if(inWater(bx,by)&&!inWater(ax,ay)){u.x=pv[0];u.y=pv[1];u.v=0;continue}
     const b=blockOf(ax,ay,bx,by,u.side,isAI(u));if(!b){u._cl=0;continue}
     const s=b.s,canClimb=MODE==='assaut'&&u.side===ATTS&&!u.routing&&(u.T.kind==='inf'||u.T.kind==='skirm');
@@ -4808,7 +4828,7 @@ function buildSiege(){SIEGE.length=0;STONES.length=0;if(MODE!=='assaut'||!(ENGS.
   const fw=P.walls.findIndex(w=>w.k==='mur'&&Math.max(...w.p.map(q=>q[1]))===FY),FS=SEG.filter(s=>s.wi===fw);if(!FS.length)return;
   const A=units.filter(u=>u.side===ATTS&&!u.dead&&!u.pend).map(u=>W2P(u.x,u.y)),x0=A.length?Math.min(...A.map(q=>q[0])):-600,x1=A.length?Math.max(...A.map(q=>q[0])):600;
   // points du front : sur la face du mur, loin des portes et des brèches
-  const pts=[];for(const s of FS)for(let d=40;d<s.L-40;d+=20){const t=d/s.L,x=s.ax+(s.bx-s.ax)*t,y=s.ay+(s.by-s.ay)*t;if(!s.gaps.some(g=>Math.hypot(g.x-x,g.y-y)<g.half+70))pts.push({s,x,y})}
+  const pts=[];for(const s of FS)for(let d=40;d<s.L-40;d+=20){const t=d/s.L,x=s.ax+(s.bx-s.ax)*t,y=s.ay+(s.by-s.ay)*t;if((!P.star||y>FY-130)&&!s.gaps.some(g=>Math.hypot(g.x-x,g.y-y)<g.half+70))pts.push({s,x,y})}
   for(let i=pts.length-1;i>=0;i--){const q=pts[i];if(inWater(q.x-q.s.inx*440,q.y-q.s.iny*440)||inWater(q.x-q.s.inx*200,q.y-q.s.iny*200))pts.splice(i,1)} // pas d'engin qui partirait de la mer
   const near=xx=>pts.reduce((b,q)=>!b||Math.abs(q.x-xx)<Math.abs(b.x-xx)?q:b,null);
   const mk=(k,q,off,dock,hp)=>{const s=q.s,ix=s.inx,iy=s.iny,e={k,s,ix,iy,fx:q.x,fy:q.y,tx:q.x-ix*dock,ty:q.y-iy*dock,x:q.x-ix*off,y:q.y-iy*off,hp,hp0:hp,st:k==='cat'?'dock':'move',dk:1,cd:2+Math.random()*3,said:0,id:SIEGE.length};SIEGE.push(e);return e};
@@ -4924,20 +4944,41 @@ function towers(dt){for(const q of TOWERS){q.cd-=dt;if(q.cd>0)continue;q.cd=2.6+
   for(let i=ARW.length-1;i>=0;i--){const a=ARW[i];a.t+=dt;if(a.t>=a.dur){ARW.splice(i,1);if(!a.e.dead){hurt(a.e,a.dmg);a.e.underFire=1.5;a.e.morale-=.3;if(a.e.morale<=0&&!a.e.routing)rout(a.e)}}}}
 /* ---- citadelle à tenir ---- */
 let CAP=0,TAKEN=false;const CAPT=60;
-function capture(dt){if(TAKEN)return;const pt=P.pt;let a=0,d=0;
+// Une troupe entrée dans la ville peut ouvrir une porte depuis le poste intérieur.
+// On ne change pas les sauvegardes. L’état est recalculé à chaque assaut.
+const POSTS=GAPS.filter(g=>g.kind==='porte'&&g.s.k==='mur').map(g=>({
+  g,x:g.x+g.nx*(g.s.WB+22),y:g.y+g.ny*(g.s.WB+22),held:0
+})).filter(p=>inCity(p.x,p.y)&&!inWater(p.x,p.y));
+function capture(dt){if(TAKEN)return;
+  for(const post of POSTS){
+    if(post.g.broken)continue;
+    let occupied=false,contested=false;
+    for(const u of units){
+      if(u.dead||u.pend||u.routing||u.fled)continue;
+      const [x,y]=W2P(u.x,u.y);
+      if(Math.abs(x-post.x)>32||Math.abs(y-post.y)>32||Math.hypot(x-post.x,y-post.y)>32||!inCity(x,y))continue;
+      if(u.side===ATTS)occupied=true;else contested=true;
+    }
+    post.held=Math.max(0,Math.min(12,post.held+dt*(contested?-1:occupied?1:-.5)));
+    if(post.held>=12){
+      post.g.broken=true;post.g.hp=0;
+      say(post.g.n+' • accès ouvert depuis la ville');
+    }
+  }
+  const pt=P.pt;let a=0,d=0;
   for(const u of units){if(u.dead||u.pend||u.routing)continue;const [x,y]=W2P(u.x,u.y);if(Math.hypot(x-pt.x,y-pt.y)<pt.r){if(u.side===ATTS)a++;else d++}}
   if(a&&!d)CAP+=dt;else if(d&&!a)CAP=Math.max(0,CAP-dt*.5);
   if(CAP>=CAPT){TAKEN=true;say((pt.n.charAt(0).toUpperCase()+pt.n.slice(1))+' est prise !',ATTS===0?'#cbb1ee':'#f1a097');
     for(const u of units)if(u.side===DEFS&&!u.dead&&!u.routing)rout(u)}}
-window.__villes={P,MODE,DEFS,ENGS,SIEGE,SSEL,engOrder,scr:(x,y)=>{const q=toScreen(x,y,0),r=host.getBoundingClientRect();return [q.x+r.left,q.y+r.top]},SEG,GAPS,TOWERS,W2P,P2F,G,get time(){return time},get cap(){return CAP/CAPT},inCity,inTown,onRampart,blockOf,dbgPt:(x,y)=>({town:inTown(x,y),water:inWater(x,y),cit:inCit(x,y),plaza:onPlaza(x,y),wall:nearWall(x,y,8),road:nearRoad(x,y,9),free:free(x,y)})};
-{const _su=setup;setup=function(){CAP=0;TAKEN=false;ARW.length=0;STONES.length=0;for(const g of GAPS)if(g.kind==='porte'){g.hp=28;g.broken=false}const r=_su.apply(this,arguments);try{place()}catch(e){console.warn('villes',e)}return r}}
+window.__villes={P,POSTS,ditchAt,MODE,DEFS,ENGS,SIEGE,SSEL,engOrder,scr:(x,y)=>{const q=toScreen(x,y,0),r=host.getBoundingClientRect();return [q.x+r.left,q.y+r.top]},SEG,GAPS,TOWERS,W2P,P2F,G,get time(){return time},get cap(){return CAP/CAPT},inCity,inTown,onRampart,blockOf,dbgPt:(x,y)=>({town:inTown(x,y),water:inWater(x,y),cit:inCit(x,y),plaza:onPlaza(x,y),wall:nearWall(x,y,8),road:nearRoad(x,y,9),free:free(x,y)})};
+{const _su=setup;setup=function(){CAP=0;TAKEN=false;for(const p of POSTS)p.held=0;ARW.length=0;STONES.length=0;for(const g of GAPS)if(g.kind==='porte'){g.hp=28;g.broken=false}const r=_su.apply(this,arguments);try{place()}catch(e){console.warn('villes',e)}return r}}
 // carte de départ
 try{const card=document.querySelector('#start .card'),ps=card&&card.querySelectorAll('p');if(ps&&ps[0]){const p=document.createElement('p');p.className='ville-p';p.style.cssText='margin:6px 0;font-size:13px;line-height:1.45';
   const eng=Object.keys(ENGS).filter(k=>ENGS[k]).map(k=>ENGN[k]);const engTxt=eng.length?` Machines de siège ${DEFS===0?'de l\'ennemi':'à votre disposition'} : ${eng.join(', ')}.`:'';
-  p.textContent=(MODE==='assaut'?(DEFS===0?`Vous défendez ${P.n}. Vos premières lignes tiennent le rempart. Si l'ennemi tient ${P.pt.n} une minute, la ville tombe.`:P.txt+(NBR?` ${NBR>1?NBR+' brèches sont ouvertes':'Une brèche est ouverte'} par le siège.`:'')):`Les murs de ${P.n} bordent le champ de bataille : portes fermées, on ne passe pas.`)+(MODE==='assaut'?engTxt:'');ps[0].after(p)}}catch(e){}
+  p.textContent=(MODE==='assaut'?(DEFS===0?`Vous défendez ${P.n}. Vos premières lignes tiennent le rempart. Si l'ennemi tient ${P.pt.n} une minute, la ville tombe.`:P.txt+(NBR?` ${NBR>1?NBR+' brèches sont ouvertes':'Une brèche est ouverte'} par le siège.`:'')):`Les murs de ${P.n} bordent le champ de bataille : portes fermées, on ne passe pas.`)+(MODE==='assaut'?' Un poste de porte tenu 12 s sans opposition ouvre le passage depuis l’intérieur.'+engTxt:'');ps[0].after(p)}}catch(e){}
 
 /* ================= DESSIN ================= */
-const C={land:'#cdc398',sea:'#8fa9ac',ink:'#2a2016',wall:'#3a2c1c',f1:'#c9b46a',f2:'#a7a75d',f3:'#b9a35a',stone:'#e2d3ab',ramp:'#c3b18c',street:'#d6c7a0'};
+const C={land:'#8e9469',sea:'#547d83',ink:'#2a2016',wall:'#3a2c1c',f1:'#c9b46a',f2:'#a7a75d',f3:'#b9a35a',stone:'#e2d3ab',ramp:'#a79675',street:'#bcaa85'};
 // toits et murs enduits des maisons puniques : blanc cassé, ocre, terre cuite
 const ROOF=['#f4eedc','#efe7d0','#ebe2c8','#f2e9d3','#e6dcc0','#f6f0e0','#e9dfc6','#ded2b4','#efe5cc','#d8c9a6'];
 let R=Math.random;function seed(s){let x=s%2147483647||7;R=()=>(x=(x*16807)%2147483647)/2147483647}
@@ -4955,6 +4996,19 @@ function buildBG(){
     if(!P.country)P.country={tombs:600};country(g);
     for(const r of (P.roads||[]))road(g,r,0);
     if(P.ditch)for(const p of P.ditch){g.fillStyle='rgba(95,75,45,.5)';path(g,p,true);g.fill();g.strokeStyle='rgba(60,42,22,.6)';g.lineWidth=3;g.stroke()}
+    // Ombres douces et texture à plusieurs échelles, une fois dans le fond mis en cache.
+    g.save();g.setTransform(1,0,0,1,0,0);
+    for(const period of [92,27,7,2]){
+      const layer=document.createElement('canvas');
+      layer.width=Math.ceil(w/period);layer.height=Math.ceil(h/period);
+      const cg=layer.getContext('2d'),buf=cg.createImageData(layer.width,layer.height);
+      for(let j=0;j<buf.data.length;j+=4){
+        const v=R();buf.data[j]=v<.5?34:255;buf.data[j+1]=v<.5?47:232;buf.data[j+2]=v<.5?32:165;
+        buf.data[j+3]=Math.abs(v-.5)*64;
+      }
+      cg.putImageData(buf,0,0);g.drawImage(layer,0,0,w,h);
+    }
+    g.restore();
     for(const wt of WATER)if(wt.k!=='port')water(g,wt,x0,y0,x1,y1);
     BGO={c,x0,y0,w:w*RESO,h:h*RESO}}
   // ville (haute résolution) : seulement la partie que l'on peut voir
@@ -4969,13 +5023,19 @@ function buildBG(){
     if(isMurs)for(const r of (P.roads||[]))road(g,r,1);else for(const r of (P.roads||[]))road(g,r,1);
     for(const [px,py,pw,ph,,pa] of (P.plaza||[])){g.save();g.translate(px,py);g.rotate(pa||0);g.fillStyle='rgba(236,226,198,.95)';g.strokeStyle='rgba(60,42,22,.5)';g.lineWidth=2;g.fillRect(-pw/2,-ph/2,pw,ph);g.strokeRect(-pw/2,-ph/2,pw,ph);
       g.fillStyle='rgba(60,42,22,.55)';for(let i=-pw/2+6;i<pw/2;i+=9){g.fillRect(i-1.2,-ph/2+4,2.4,2.4);g.fillRect(i-1.2,ph/2-6,2.4,2.4)}g.restore()}
+    if(P.star){
+      path(g,Array.from({length:6},(_,i)=>[Math.cos(i*Math.PI/3)*93,Math.sin(i*Math.PI/3)*93]),true);
+      g.fillStyle='#ddcca1';g.fill();g.strokeStyle='#796442';g.lineWidth=3;g.stroke();
+    }
     if(P.circus)circus(g,...P.circus);
     for(const b of (P.blds||[]))bld(g,...b);
     for(const d of P.dist)district(g,d);
     for(const t of (P.temples||[]))temple(g,...t);
     // citadelle : dallage et temple d'Eshmoun
     if(CITW){g.fillStyle='rgba(232,222,192,.95)';path(g,CITW.p,true);g.fill();g.fillStyle='rgba(60,42,22,.12)';for(let i=0;i<220;i++){const x=P.pt.x+(R()-.5)*360,y=P.pt.y+(R()-.5)*300;if(inCit(x,y))g.fillRect(x,y,6,3)}
-      for(const t of citTemples())temple(g,...t)}
+      if(P.gen==='bnw'){
+        for(const i of [-1,1])house(g,[[i*16,-17],[i*35,-17],[i*35,17],[i*16,17]],646);
+      }else for(const t of citTemples())temple(g,...t)}
     for(const wt of WATER)if(wt.k==='port')water(g,wt,x0,y0,x1,y1);
     g.setTransform(1,0,0,1,0,0);for(let i=0;i<w*h/45;i++){g.fillStyle=R()<.5?'rgba(40,30,15,.05)':'rgba(255,250,235,.06)';g.fillRect(R()*w,R()*h,1.3,1.3)}
     BGC={c,x0,y0,w:w*RESC,h:h*RESC}}
@@ -5112,6 +5172,11 @@ function shrink(p,d){const [cx,cy]=cenOf(p);return p.map(([x,y])=>{const dx=x-cx
 function house(g,p,A){const RF=P.roof||ROOF,col=RF[(R()*RF.length)|0];
   g.fillStyle='rgba(70,50,25,.42)';g.beginPath();g.moveTo(p[0][0]+2.4,p[0][1]+3);for(const [x,y] of p.slice(1))g.lineTo(x+2.4,y+3);g.closePath();g.fill();
   path(g,p,true);g.fillStyle=col;g.fill();g.strokeStyle='rgba(90,70,40,.5)';g.lineWidth=.6;g.stroke();
+  if(P.gen==='bnw'){
+    const mid=(a,b)=>a.map((v,j)=>(v+b[j])/2);
+    path(g,[mid(p[0],p[3]),mid(p[1],p[2]),p[2],p[3]],true);
+    g.fillStyle='rgba(40,27,19,.35)';g.fill();return;
+  }
   if(A>95&&R()<.7){const [cx,cy]=cenOf(p),s=Math.sqrt(A)*.3;const c=shrink(p,Math.sqrt(A)*.33);path(g,c,true);g.fillStyle='rgba(150,125,85,.75)';g.fill();
     g.fillStyle='rgba(70,50,25,.35)';g.beginPath();g.moveTo(c[0][0],c[0][1]);g.lineTo(c[1][0],c[1][1]);g.lineTo(c[1][0]-1,c[1][1]+1.2);g.lineTo(c[0][0]-1,c[0][1]+1.2);g.closePath();g.fill();
     if(R()<.12)tree(g,cx,cy,Math.min(2.2,s*.5))}}
@@ -5191,7 +5256,7 @@ window.__sol2d=function(g2,M,DPR,s2){try{
       if(!s.WB){g2.lineCap='butt';g2.beginPath();g2.moveTo(ax,ay);g2.lineTo(bx,by);g2.strokeStyle='#5a4128';g2.lineWidth=Math.max(5,2*px);g2.stroke();g2.setLineDash([6,4]);g2.strokeStyle='#8a6a42';g2.lineWidth=Math.max(3,1.2*px);g2.stroke();g2.setLineDash([]);continue}
       const W=s.WB,ix=s.inx,iy=s.iny;
       g2.fillStyle='rgba(30,20,10,.32)';g2.beginPath();g2.moveTo(ax,ay);g2.lineTo(bx,by);g2.lineTo(bx-ix*9,by-iy*9);g2.lineTo(ax-ix*9,ay-iy*9);g2.closePath();g2.fill();
-      g2.fillStyle=C.ramp;g2.beginPath();g2.moveTo(ax,ay);g2.lineTo(bx,by);g2.lineTo(bx+ix*W,by+iy*W);g2.lineTo(ax+ix*W,ay+iy*W);g2.closePath();g2.fill();
+      g2.fillStyle=P.star?'#919059':C.ramp;g2.beginPath();g2.moveTo(ax,ay);g2.lineTo(bx,by);g2.lineTo(bx+ix*W,by+iy*W);g2.lineTo(ax+ix*W,ay+iy*W);g2.closePath();g2.fill();
       // chemin de ronde dallé
       g2.strokeStyle='rgba(90,70,45,.35)';g2.lineWidth=Math.max(.8,.4*px);const L=Math.hypot(bx-ax,by-ay);
       for(let t=0;t<L;t+=7){g2.beginPath();g2.moveTo(ax+dx*t+ix*7,ay+dy*t+iy*7);g2.lineTo(ax+dx*t+ix*(W-3),ay+dy*t+iy*(W-3));g2.stroke()}
@@ -5232,6 +5297,19 @@ window.__sol2d=function(g2,M,DPR,s2){try{
   // flèches des tours
   g2.strokeStyle='rgba(40,28,15,.85)';g2.lineWidth=Math.max(1.4,.6*px);
   for(const a of ARW){const f=a.t/a.dur,x=a.x0+(a.tx[0]-a.x0)*f,y=a.y0+(a.tx[1]-a.y0)*f,dx=a.tx[0]-a.x0,dy=a.tx[1]-a.y0,L=Math.hypot(dx,dy)||1,l=Math.max(8,5*px);g2.beginPath();g2.moveTo(x,y);g2.lineTo(x-dx/L*l,y-dy/L*l);g2.stroke()}
+  // Poste intérieur, horloge de contrôle. Les portes ouvertes n’ont plus de marqueur.
+  if(MODE==='assaut')for(const post of POSTS){
+    if(post.g.broken)continue;
+    const r=Math.max(10*px,12);
+    g2.beginPath();g2.arc(post.x,post.y,r,0,2*Math.PI);
+    g2.fillStyle='rgba(44,38,28,.88)';g2.fill();g2.strokeStyle='#e9d6a7';g2.lineWidth=1.4*px;g2.stroke();
+    g2.fillStyle='#f0dbad';g2.fillRect(post.x-r*.35,post.y-r*.32,r*.7,r*.76);
+    g2.fillStyle='#443726';g2.fillRect(post.x-r*.14,post.y-r*.06,r*.28,r*.53);
+    if(post.held){
+      g2.beginPath();g2.arc(post.x,post.y,r+3*px,-Math.PI/2,-Math.PI/2+2*Math.PI*post.held/12);
+      g2.strokeStyle='#f9c759';g2.lineWidth=4*px;g2.stroke();
+    }
+  }
   // citadelle à prendre
   if(MODE==='assaut'){const pt=P.pt,f=CAP/CAPT;g2.setLineDash([12,10]);g2.strokeStyle=f>0?(ATTS===0?'rgba(139,92,201,.9)':'rgba(201,71,60,.9)'):'rgba(240,226,190,.8)';g2.lineWidth=Math.max(3,1.4*px);g2.beginPath();g2.arc(pt.x,pt.y,pt.r,0,6.283);g2.stroke();g2.setLineDash([]);
     if(f>0){g2.lineWidth=Math.max(6,2.6*px);g2.beginPath();g2.arc(pt.x,pt.y,pt.r,-Math.PI/2,-Math.PI/2+f*6.283);g2.stroke()}}
@@ -5359,8 +5437,12 @@ window.__sol2d=function(g2,M,DPR,s2){try{
   const NET=!window.__villes&&!!document.createElement('canvas').getContext;
   const SOL=(()=>{
     if(!NET)return null;
+    const site=CT.site?.v===1?CT.site:null;
+    const temperate=site&&Math.abs(site.lat)>=28;
+    const autumn=temperate&&site.season==='Automne', winter=temperate&&site.season==='Hiver';
+    const spring=temperate&&site.season==='Printemps';
     const hs=(a,b)=>hash(a|0,b|0),SEEDX=Math.round((CT.f?CT.f.cx:0)*7)%9973,SEEDY=Math.round((CT.f?CT.f.cy:0)*7)%9973;
-    const hx=(a,b,k)=>hs(a*3+SEEDX+k*101,b*3+SEEDY-k*57);
+    const hx=(a,b,k)=>hs(a*3+SEEDX+k*101+(site?.seed||0)%8191,b*3+SEEDY-k*57);
     const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
     const MX0=GX0,MY0=GY0,MX1=GX0+(GNX-1)*GS,MY1=GY0+(GNY-1)*GS,DRY=CT.dry||0;
     // bois : seaux de 300 m
@@ -5372,15 +5454,26 @@ window.__sol2d=function(g2,M,DPR,s2){try{
     /* couleur de fond : une image douce (8 m par point) : teinte du pays, sécheresse, ombrage du relief, vert près de l'eau */
     let BASE=null;
     function buildBase(){const c=document.createElement('canvas');c.width=GNX;c.height=GNY;const g=c.getContext('2d'),im=g.createImageData(GNX,GNY),d=im.data;
-      const A=[118,128,70],B=[158,150,88],DR=[196,172,118],GRN=[96,122,60],MT=[136,126,100],FL=[84,104,58],WET=[92,124,70];
+      const A=winter?[128,128,106]:autumn?[130,125,77]:[102,124,76],
+        B=spring?[139,158,92]:winter?[162,153,128]:[170,156,100],
+        DR=[191,161,111],GRN=[74,110,72],MT=[136,129,110],FL=[48,78,53],WET=[71,112,86];
       for(let j=0;j<GNY;j++)for(let i=0;i<GNX;i++){const x=GX0+i*GS,y=GY0+j*GS,n1=fbm(x*.0021+SEEDX,y*.0021),n2=fbm(x*.006+40,y*.006+SEEDY),n3=vnoise(x*.03,y*.03);
         let c=mix(A,B,n1);if(n2>.55)c=mix(c,DR,Math.min(1,(n2-.55)*2.4)*.7);if(n2<.42)c=mix(c,GRN,Math.min(1,(.42-n2)*3)*.75);
         if(DRY)c=mix(c,DR,DRY*.6);const mt=mtn(x,y);if(mt>0)c=mix(c,MT,mt*.55);
         const fo=inFo(x,y);if(fo>0)c=mix(c,FL,Math.min(1,fo*3)*.7);
         const rd=rivD(x,y);if(rd<140)c=mix(c,WET,(1-Math.max(0,rd)/140)*.55);
         const o=j*GNX+i,i0=Math.max(1,Math.min(GNX-2,i)),j0=Math.max(1,Math.min(GNY-2,j)),q=j0*GNX+i0,sx=(HG[q+1]-HG[q-1])/(2*GS),sy=(HG[q+GNX]-HG[q-GNX])/(2*GS);
-        let sh=(1+(-sx*.62+sy*.5)*2.2)*(.96+n3*.08);sh=Math.max(.62,Math.min(1.3,sh));
-        if(seaAt(x,y)){c=[112,150,160];sh=1}
+        // Pente locale et ombre à 40 m, lumière du nord-ouest. Les normales ne modifient pas les collisions.
+        const far=i>5&&i<GNX-5&&j>5&&j<GNY-5?
+          Math.max(0,(HG[o-5*GNX-5]-HG[o])/(7*GS)):0;
+        const slope=Math.hypot(sx,sy);
+        let sh=(1+(sx*.55+sy*.47)*1.9)/(1+slope*.45)-Math.min(.18,far*.6);
+        sh=Math.max(.53,Math.min(1.34,sh))*(.83+n3*.22+hx(i,j,85)*.12);
+        if(site&&Number.isFinite(site.snow)){
+          const snow=Math.max(0,Math.min(1,(RG.dem.h.length?hAt0(x,y)-site.snow:0)/140+n2-.35));
+          if(snow)c=mix(c,[217,222,218],snow*.92);
+        }
+        if(seaAt(x,y)){c=mix([49,89,103],[112,163,152],Math.exp((x-riverX(y)-30)/125));sh=.92+n3*.13}
         d[o*4]=Math.min(255,c[0]*sh);d[o*4+1]=Math.min(255,c[1]*sh);d[o*4+2]=Math.min(255,c[2]*sh);d[o*4+3]=255}
       g.putImageData(im,0,0);BASE=c}
     /* parcelles : les grands champs de la carte découpés en lanières, plus un petit terroir autour de chaque ferme */
@@ -5433,11 +5526,19 @@ window.__sol2d=function(g2,M,DPR,s2){try{
     const TS=512,LV=[.0625,.125,.25,.5,1,2,4,8],CACHE=new Map();let tick=0,ready=false;
     function tree(g,x,y,r,S,tone,kind){
       if(S>=.5){g.fillStyle='rgba(18,26,10,.34)';g.beginPath();g.ellipse(x+r*.38,y+r*.5,r*1.02,r*.92,0,0,6.283);g.fill()}
-      const base=kind==='olive'?[122,136,96]:kind==='pin'?[52,84,48]:[66,100,44],c=mix(base,kind==='olive'?[150,160,118]:[104,128,58],tone);
-      g.fillStyle=rgb(c);g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
-      if(S>=1){g.fillStyle=rgb(mix(c,[190,200,120],.3));g.beginPath();g.arc(x-r*.28,y-r*.3,r*.52,0,6.283);g.fill();
-        if(S>=2){g.strokeStyle='rgba(22,34,12,.55)';g.lineWidth=.35;g.beginPath();g.arc(x,y,r,0,6.283);g.stroke();
-          g.fillStyle=rgb(mix(c,[30,50,20],.35));g.beginPath();g.arc(x+r*.3,y+r*.32,r*.32,0,6.283);g.fill()}}}
+      const deciduous=kind==='f';
+      const base=kind==='olive'?[113,126,89]:kind==='pin'?[37,68,54]:[51,76,42];
+      const light=deciduous&&autumn?[177,100,40]:deciduous&&winter?[126,114,90]:[112,136,74];
+      const c=mix(base,light,tone);
+      g.fillStyle=rgb(mix(c,[22,40,27],.38));g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
+      if(S<.5)return;
+      // Cimes irrégulières étagées, stables entre les tuiles.
+      for(let i=0;i<5;i++){
+        const a=i*2.4+tone*6,dx=Math.cos(a),dy=Math.sin(a);
+        g.fillStyle=rgb(mix(c,[206,197,119],(.2-.097*(dx+dy))*(kind==='pin'?.55:1)));
+        g.beginPath();g.arc(x+r*(dx*.44-.1),y+r*(dy*.44-.14),r*(.45+tone*.13),0,6.283);g.fill();
+      }
+    }
     function house(g,x,y,w,h,a,S,roof){g.save();g.translate(x,y);g.rotate(a);
       g.fillStyle='rgba(20,14,8,.36)';g.fillRect(-w/2+1.6,-h/2+2,w,h);
       g.fillStyle=roof?'#a8603f':'#b9a27a';g.fillRect(-w/2,-h/2,w,h);g.fillStyle=roof?'#8f4c30':'#a48e68';g.fillRect(-w/2,0,w,h/2);
@@ -5456,7 +5557,8 @@ window.__sol2d=function(g2,M,DPR,s2){try{
           else{g.strokeStyle=h<.46?'rgba(70,92,40,.55)':'rgba(190,178,110,.5)';g.lineWidth=.22;g.beginPath();for(let k=0;k<4;k++){const ux=x+(hx(i,j,30+k)-.5)*5,uy=y+(hx(i,j,40+k)-.5)*5;g.moveTo(ux-.5,uy);g.lineTo(ux-.2,uy-1.1);g.moveTo(ux+.1,uy);g.lineTo(ux+.2,uy-1.3);g.moveTo(ux+.6,uy);g.lineTo(ux+.9,uy-1)}g.stroke()}}}
       // parcelles
       for(const o of parsIn(x0-6,y0-6,x1+6,y1+6)){const P=o.P;g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let k=1;k<4;k++)g.lineTo(P[k][0],P[k][1]);g.closePath();
-        if(typeof o.kind==='number'){const C=CROPS[o.kind],t=(o.seed%100)/100,col=mix(C[0],C[1],t);g.fillStyle=rgb(DRY?mix(col,[200,178,124],DRY*.3):col);g.globalAlpha=.93;g.fill();g.globalAlpha=1;
+        if(typeof o.kind==='number'){const C=CROPS[o.kind],t=(o.seed%100)/100,col=mix(C[0],C[1],t);const harvest=winter?[146,135,111]:autumn?[155,128,81]:spring?[107,143,80]:[183,160,101];
+          g.fillStyle=rgb(mix(col,harvest,o.kind>=4?.15:winter?.78:.37));g.globalAlpha=.79;g.fill();g.globalAlpha=1;
           if(S>=1){g.save();g.clip();const ca=Math.cos(o.ang),sa=Math.sin(o.ang),cx=(o.b[0]+o.b[2])/2,cy=(o.b[1]+o.b[3])/2,R=Math.hypot(o.b[2]-o.b[0],o.b[3]-o.b[1])/2+2,st=o.kind===4?1.6:2.4;
             g.strokeStyle=o.kind===4?'rgba(70,48,26,.3)':'rgba(84,70,30,.24)';g.lineWidth=S>=2?.45:.7;g.beginPath();for(let v=-R;v<=R;v+=st){g.moveTo(cx+ca*-R-sa*v,cy+sa*-R+ca*v);g.lineTo(cx+ca*R-sa*v,cy+sa*R+ca*v)}g.stroke();
             if(S>=2&&o.kind<2){g.strokeStyle='rgba(240,225,150,.2)';g.lineWidth=.3;g.beginPath();for(let v=-R+st/2;v<=R;v+=st){g.moveTo(cx+ca*-R-sa*v,cy+sa*-R+ca*v);g.lineTo(cx+ca*R-sa*v,cy+sa*R+ca*v)}g.stroke()}
@@ -5469,6 +5571,9 @@ window.__sol2d=function(g2,M,DPR,s2){try{
         if(o.edge===0&&S>=.5){g.strokeStyle='rgba(58,84,36,.95)';g.lineWidth=2.2;g.setLineDash([2.2,1]);g.stroke();g.setLineDash([]);if(S>=2){g.strokeStyle='rgba(120,150,70,.6)';g.lineWidth=.8;g.setLineDash([1,2.2]);g.stroke();g.setLineDash([])}}
         else if(o.edge===1&&S>=.5){g.strokeStyle='rgba(70,60,44,.8)';g.lineWidth=1.3;g.stroke();g.strokeStyle='rgba(200,192,170,.9)';g.lineWidth=.7;g.setLineDash([1.6,.5]);g.stroke();g.setLineDash([])}
         else{g.strokeStyle='rgba(80,62,34,.5)';g.lineWidth=S>=1?.6:1/S;g.stroke()}}
+      // Laisser les ombres du relief et le grain traverser les parcelles.
+      g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=.39;
+      g.drawImage(BASE,MX0-GS/2,MY0-GS/2,GNX*GS,GNY*GS);g.restore();
       // routes et chemins
       for(const P of ROADS){if(P.length<2)continue;let hit=false;for(const [x,y] of P)if(x>x0-400&&x<x1+400&&y>y0-400&&y<y1+400){hit=true;break}if(!hit&&P.length<40){let a=1e9,b=1e9,c2=-1e9,d=-1e9;for(const [x,y] of P){a=Math.min(a,x);b=Math.min(b,y);c2=Math.max(c2,x);d=Math.max(d,y)}if(a>x1||c2<x0||b>y1||d<y0)continue}
         const ri=ROADS.indexOf(P),kd=CT.roads[ri]?CT.roads[ri].k:'route',w=kd==='via'?6.5:kd==='route'?5:kd==='piste'?3.6:2.8;
@@ -5576,7 +5681,9 @@ window.__sol2d=function(g2,M,DPR,s2){try{
     if(s2>.15){g.strokeStyle='rgba(38,58,46,.75)';g.lineWidth=px*.9;const z=px*5;g.beginPath();for(const [x,y] of REEDS){g.moveTo(x-z,y);g.lineTo(x+z,y);g.moveTo(x,y);g.lineTo(x-z*.5,y-z);g.moveTo(x,y);g.lineTo(x,y-z*1.2);g.moveTo(x,y);g.lineTo(x+z*.5,y-z)}g.stroke()}
     // fleuves : berge sombre, eau, reflet au milieu
     RIVS.forEach((R,i)=>{const P=RIVP[i];g.strokeStyle='rgba(190,180,138,.8)';g.lineWidth=R.hw*2+7*K;g.stroke(P);
-      g.strokeStyle=INKC;g.lineWidth=R.hw*2+px*3;g.stroke(P);g.strokeStyle=WATER;g.lineWidth=R.hw*2;g.stroke(P);
+      g.strokeStyle=INKC;g.lineWidth=R.hw*2+px*3;g.stroke(P);g.strokeStyle='#83a89a';g.lineWidth=R.hw*2;g.stroke(P);
+      g.strokeStyle='#507e80';g.lineWidth=R.hw*1.72;g.stroke(P);
+      g.strokeStyle='rgba(36,76,90,.58)';g.lineWidth=R.hw*1.12;g.stroke(P);
       g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(px,R.hw*.25);g.setLineDash([px*14,px*18]);g.stroke(P);g.setLineDash([])});
     // gués et ponts
     for(const c of CROSS){g.save();g.translate(c.x,c.y);g.rotate(c.a);const L=c.hw+7*K,w=c.w;

@@ -15,7 +15,7 @@ try{if(location.hash.startsWith('#c=')){CAMP=JSON.parse(decodeURIComponent(locat
   sue:{flag:'#1d5a9a',blk:'#2468ac',str:'#f0cc30',stk:'#0a2038',foot:0x2e78c0,mini:'#4a9ae8',plume:0xf0cc30,css:'#2e78c0',lt:'#a8d0f4',pl:'bleu et jaune',n:'Suède',adj:'bleu et jaune',emb:'sun'},
   dan:{flag:'#a01e2a',blk:'#b02634',str:'#f6f0e4',stk:'#38060c',foot:0xc02c3c,mini:'#e8505e',plume:0xf6f0e4,css:'#c02c3c',lt:'#f4b0b8',pl:'rouge et blanc',n:'Danemark',adj:'rouge et blanc',emb:'sun'},
   ind:{flag:'#6e4420',blk:'#80502a',str:'#e8d4a8',stk:'#261606',foot:0xa0662e,mini:'#c88a48',plume:0x1a1410,css:'#a0662e',lt:'#e8c090',pl:'ocre',n:'Nations amérindiennes',adj:'ocre',emb:'sun'}};
-const PK=(CAMP&&CAMP.b&&Array.isArray(CAMP.b.pk))?CAMP.b.pk:['car','rom'],PAL=PK.map((k,i)=>PALS[k]||palX(CAMP&&CAMP.b&&CAMP.b.pkx&&CAMP.b.pkx[i])||PALS[i?'rom':'car']);/*PALX*/
+const PK=(CAMP&&CAMP.b&&Array.isArray(CAMP.b.pk))?CAMP.b.pk:['fra','esp'],PAL=PK.map((k,i)=>PALS[k]||palX(CAMP&&CAMP.b&&CAMP.b.pkx&&CAMP.b.pkx[i])||PALS[i?'rom':'car']);/*PALX*/
 function palX(o){if(!o||!Array.isArray(o.c))return null;const [r,g,b]=o.c,h=v=>v.toString(16).padStart(2,'0'),hx=(f,a)=>'#'+[r,g,b].map(v=>h(Math.max(0,Math.min(255,Math.round(a?v+(255-v)*f:v*f))))).join(''),num=f=>parseInt(hx(f).slice(1),16);
   const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let adj='gris';if(mx-mn>30){const H=(mx===r?((g-b)/(mx-mn)+6)%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4)*60;adj=H<20||H>=330?'rouge':H<45?(mx<150?'brun':'orange'):H<70?'jaune':H<160?'vert':H<200?'turquoise':H<255?'bleu':H<290?'violet':'pourpre'}
   return {flag:hx(.75),blk:hx(.85),str:'#e8dcb0',stk:hx(.3),foot:num(1),mini:hx(.35,1),plume:0xe8e0cc,css:hx(1),lt:hx(.6,1),pl:adj,n:o.n||'Ennemi',adj,emb:'sun'}}
@@ -29,8 +29,3 @@ if(CAMP){
   ps[1].textContent="Placez vos troupes pendant que le temps est arrêté, puis lancez la bataille. Quand une armée est en déroute, le résultat et les pertes repartent dans la campagne.";
   $('bCamp').hidden=true;$('bAgain').textContent='Retour à la campagne';
 }else $('bCamp').onclick=()=>{location.href=CAMP_URL};
-$('bPeuples').onclick=()=>{const u=new URL(location.href);u.searchParams.set('revue','peuples');location.href=u.href};
-$('bRevue').onclick=()=>{const u=new URL(location.href);u.searchParams.set('revue','1');location.href=u.href};
-if(REVUE_P){const h=document.querySelector('#start h2');if(h)h.textContent='Revue des peuples';const ps=document.querySelectorAll('#start .card > p');if(ps[0])ps[0].textContent='Quatre armées à venir, une ligne chacune, de l\'arrière vers l\'avant : Rome (hastats, princes, triaires, vélites, alliés, cavaleries), la Macédoine (phalange, hypaspistes, peltastes, Crétois, Compagnons, Thessaliens), Sparte (Spartiates, périèques, Skirites, hilotes, cavalerie) et Athènes (hoplites, thuréophores, archers scythes, peltastes, cavaliers). Carthage leur fait face.';if(ps[1])ps[1].remove()}
-else if(REVUE){const h=document.querySelector('#start h2');if(h)h.textContent='Revue des troupes';const ps=document.querySelectorAll('#start .card > p');if(ps[0])ps[0].textContent='Carthage aligne ses sept unités classiques, puis dix-sept unités d\'atelier qui montrent chaque casque, cimier, armure, bouclier, arme et arme de jet. Rome attend en face. Approchez la caméra pour voir les figurines, puis lancez la bataille si vous voulez les voir se battre.';if(ps[1])ps[1].remove()}
-

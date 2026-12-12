@@ -1,6 +1,6 @@
 /* ================= ENTRÉES ================= */
-function pickArmy(mx,my){let best=null,bd=16;for(const a of S.armies){if(!a._p)continue;const X=view.ox+a._p[0]*view.s+(a.inG?16:0),Y=view.oy+a._p[1]*view.s-(a.inG?10:a.g?0:18);let d=Math.hypot(X-mx,Y-my);if(a._sq)for(const [x,y] of a._sq)d=Math.min(d,Math.hypot(x-mx,y-my)+6);if(d<bd){bd=d;best=a}}return best}
-function pickTown(mx,my){let best=null,bd=14;for(const n of N){const X=view.ox+n.x*view.s,Y=view.oy+n.y*view.s,r=Math.max(10,(.55+n.size*.55)*view.s),d=Math.hypot(X-mx,Y-my);if(d<Math.max(bd,r)&&d<(best?best[1]:1e9)){best=[n,d]}}return best&&best[0]}
+function pickArmy(mx,my){let best=null,bd=16;for(const a of S.armies){if(!a._p)continue;const [X,Y]=grpScr(a);let d=Math.hypot(X-mx,Y-my);if(a._sq)for(const [x,y] of a._sq)d=Math.min(d,Math.hypot(x-mx,y-my)+6);if(d<bd){bd=d;best=a}}return best}
+function pickTown(mx,my){let best=null,bd=14;for(const n of N){const [X,Y]=toScreen(n.x,n.y),r=Math.max(10,(.55+n.size*.55)*view.s),d=Math.hypot(X-mx,Y-my);if(d<Math.max(bd,r)&&d<(best?best[1]:1e9)){best=[n,d]}}return best&&best[0]}
 function tryOrder(mx,my){
   const a=sel.a;const n=pickTown(mx,my),vv=!n&&pickVillage(mx,my);let [wx,wy]=toWorld(mx,my);if(vv){wx=vv.x;wy=vv.y}
   if(!n&&!vv&&!isLand(wx,wy))return;

@@ -1,0 +1,84 @@
+/* ================= AMIRAUTÉ ================= */
+// Projection, sans donner d'ordre. Le calcul n'avance ni le temps, ni le générateur aléatoire.
+function journalRoute(f,legs,depart){
+  let x=f.x,y=f.y,t=depart,km=0,large=0,mauvais=0;
+  const allure=NAVH.v*navRatio(f);
+  for(const p of legs){
+    const dx=p.x-x,dy=p.y-y,len=Math.hypot(dx,dy);
+    if(!len)continue;
+    const n=Math.ceil(len/18),pas=len/n;
+    for(let i=0;i<n;i++){
+      const u=x+dx*(i+.5)/n,v=y+dy*(i+.5)/n,m=navMois(t);
+      const cote=onCoast(u,v),[lo,la]=unprj(u,v);
+      const k=navM(u,v,dx/len,dy/len,m)*navSaisonMul(t)*(cote&&f.mode==='cote'?.85:1);
+      const dt=pas/Math.max(1,allure*k);t+=dt;
+      if(!cote)large+=dt;
+      if(navOuragan(lo,la,m)||navTempete(lo,la,m))mauvais+=dt
+    }
+    km+=len;x=p.x;y=p.y
+  }
+  return {km:Math.round(km),jours:Math.ceil(t-depart),large:Math.ceil(large),risque:Math.ceil(mauvais)}
+}
+function marineEtat(f){
+  const soute=f.soute??NAVH.soute,vent=ventAt(f.x,f.y,S.day);
+  const route=f.legs.length?journalRoute(f,f.legs,S.day):null;
+  const avis=[];
+  if(route&&route.large>soute)avis.push('Escale conseillée avant épuisement de la cale');
+  if(soute<=10&&f.at==null)avis.push('Réserve de traversée faible');
+  if(route?.risque)avis.push(route.risque+' j en zone de tempête possible');
+  if(cargoN(f)>4*warN(f))avis.push('Escorte insuffisante');
+  if(fUsed(f)>fCap(f))avis.push('Capacité de transport dépassée');
+  return {soute,route,avis,vent}
+}
+function registreMarine(){
+  const flottes=S.fleets.filter(f=>f.side===ME()),etats=flottes.map(marineEtat);
+  const ports=N.filter(n=>!n.col&&n.port&&n.anch&&ownerN(n.i)===ME());
+  modal(`<h2>Amirauté</h2><div class="ad-metrics"><div><b>${flottes.length}</b>escadres</div>
+    <div><b>${flottes.reduce((a,f)=>a+shipsN(f),0)}</b>navires</div><div><b>${ports.length}</b>ports</div>
+    <div><b>${etats.filter(e=>e.avis.length).length}</b>à surveiller</div></div>
+    ${flottes.map((f,i)=>{
+      const {route,soute,avis,vent}=etats[i];
+      const lieu=f.at!=null?N[f.at].n:f.dest!=null?'Vers '+N[f.dest].n:zoneOf(f.x,f.y)>=0?ZONES[zoneOf(f.x,f.y)].n:'En mer';
+      return `<div class="ad-line"><div><b>${esc(f.name)} · ${esc(lieu||'En mer')}</b>
+      <small>${shipsN(f)} navires · ${warN(f)} de guerre · ${fUsed(f)}/${fCap(f)} places occupées</small>
+      <small>Vent · ${esc(vent.de)} · Cale · ${soute} j ${route?' · '+route.km+' km · arrivée estimée dans '+route.jours+' j':''}</small>
+      ${avis.length?'<small class="ad-warn">'+avis.join(' · ')+'</small>':''}</div>
+      <button data-fl="${i}">Voir</button><button data-plan="${i}" ${ports.length?'':'disabled'}>Préparer une route</button></div>`
+    }).join('')||'<p>Construisez vos premiers navires dans un port depuis son onglet Marine.</p>'}
+    <div id="adVoyage"></div><h3>Ports sous votre contrôle</h3>
+    <div class="row">${ports.map(n=>`<button data-port="${n.i}">${esc(n.n)}${S.block?.[n.id]?' · blocus':''}</button>`).join('')}</div>
+    <div class="row"><button class="go" id="mClose">Fermer</button></div>`);
+  const m=$('mcard');m.classList.add('wide');$('mClose').onclick=closeModal;
+  for(const b of m.querySelectorAll('[data-port]'))b.onclick=()=>{closeModal();nvSelTown(+b.dataset.port)};
+  for(const b of m.querySelectorAll('[data-fl]'))b.onclick=()=>{const f=flottes[b.dataset.fl];closeModal();sel={f};centerOn(f.x,f.y,2);renderAll()};
+  for(const b of m.querySelectorAll('[data-plan]'))b.onclick=()=>preparerRoute(flottes[b.dataset.plan],ports)
+}
+function preparerRoute(f,ports){
+  const zone=$('adVoyage'),dest=ports.filter(n=>n.i!==f.at).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y));
+  zone.className='ad-ledger';
+  zone.innerHTML=`<b>${esc(f.name)} · Traversée</b>
+    ${dest.length?`<div class="row"><select id="adPort" aria-label="Port d’arrivée">${dest.map(n=>`<option value="${n.i}">${esc(n.n)}</option>`).join('')}</select>
+      <select id="adMode" aria-label="Navigation"><option value="large">Haute mer</option><option value="cote">Privilégier les côtes</option></select></div>
+      <p id="adPrevision" aria-live="polite"></p><button id="adPartir" disabled>Confirmer le départ</button>`:'<p>Aucun autre port sous votre contrôle.</p>'}`;
+  zone.scrollIntoView({block:'nearest'});if(!dest.length)return;
+  const depart=$('adPartir'),select=$('adPort'),mode=$('adMode'),msg=$('adPrevision');
+  const calcul=()=>{
+    const n=N[+select.value],large=mode.value==='large';
+    const test={...f,mode:mode.value};
+    depart.disabled=true;
+    const legs=fleetLegsTo(test,...n.anch);if(!legs?.length){msg.textContent='Aucune route praticable.';return}
+    const j=journalRoute(test,legs,S.day),s=f.soute??NAVH.soute;
+    const alertes=[j.large>s?'Réserve insuffisante pour le large.':'',j.risque?'Mauvais temps possible pendant '+j.risque+' j.':'',
+      !large&&j.large?'La route quitte le littoral.':'',S.block?.[n.id]?'Port sous blocus.':'',f.legs.length||f.task?'Remplace la mission en cours.':''].filter(Boolean);
+    msg.textContent=j.km+' km · environ '+j.jours+' j dont '+j.large+' au large · réserve '+s+' j. '+alertes.join(' ');
+    if(MP.role||S.mpP||f.follow!=null||f.vig||f.chase){msg.textContent+=' Donnez vos ordres depuis la carte.';return}
+    depart.disabled=false;
+    depart.onclick=()=>{
+      if(!S.fleets.includes(f)||f.side!==ME()||ownerN(n.i)!==f.side||MP.role||S.mpP)return;
+      if(f.inG)leavePort(f);
+      f.mode=mode.value;f.legs=legs;f.dest=n.i;f.at=null;f.task=null;
+      closeModal();sel={f};centerOn(f.x,f.y,Math.min(view.s,1));renderAll()
+    }
+  };
+  select.onchange=mode.onchange=calcul;calcul()
+}

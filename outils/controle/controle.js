@@ -116,6 +116,20 @@ async function main() {
     const m=document.getElementById('modal');if(m&&getComputedStyle(m).display!=='none'){try{closeM()}catch(e){m.style.display='none'}}
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
+  // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
+  if (['projection','godot','plaine'].includes(SEUL)) {
+    const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
+    try {
+      if (SEUL === 'projection') await require('./projection.js')(p, RAPPORT);
+      else if (SEUL === 'plaine') await require('./plaine.js')(p, base, DEPOT, RAPPORT);
+      else await require('./passerelle-godot.js')(p, DEPOT);
+      note(SEUL, true);
+    } catch (e) { note(SEUL, false, e.stack); }
+    finally { await p.close(); }
+    await br.close(); srv.close();
+    process.exit(resultats.some(r => !r.ok) ? 1 : 0);
+  }
+
   // 2. neuf peuples, 60 jours
   for (const peuple of veut('peuples') ? PEUPLES : []) {
     let p;
