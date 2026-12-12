@@ -23,7 +23,7 @@ concurrency:
 jobs:
   controle:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -40,10 +40,15 @@ jobs:
           node --test outils/controle/maj.test.js outils/controle/diagnostic.test.js
 
       # Règles isolées dans node, sans navigateur : quelques secondes. Tous sont lancés même si l'un échoue.
+      # Pour brancher un nouveau test : ajouter son nom (sans .js) à la liste. Un fichier de la liste absent
+      # du dépôt est signalé par un avertissement et sauté, pour que l'ordre de fusion des PR soit indifférent.
       - name: Règles sans navigateur
+        env:
+          TESTS: communautes atlantique juridictions exploration atelier1607 couleurs1607
         run: |
           echec=0
-          for t in communautes atlantique juridictions exploration atelier1607 couleurs1607; do
+          for t in $TESTS; do
+            [ -f "outils/controle/$t.js" ] || { echo "::warning title=Contrôle $t::outils/controle/$t.js absent, sauté"; continue; }
             echo "::group::$t"
             node "outils/controle/$t.js" || { echec=1; echo "::error title=Contrôle $t::node outils/controle/$t.js a échoué"; }
             echo "::endgroup::"
@@ -73,10 +78,21 @@ jobs:
           done
           exit $echec
 
-      - name: Convois après sauvegarde et reprise
+      # Contrôles autonomes dans un navigateur (chacun lance le sien). Même règle : compléter la liste ;
+      # un fichier absent est signalé et sauté. etablissements.js arrive avec le système unique d'établissements.
+      - name: Reprises de sauvegarde en jeu (convois, établissements)
         env:
           NODE_PATH: outils/controle/node_modules
-        run: node outils/controle/atlantique-reprise.js
+          TESTS: atlantique-reprise etablissements
+        run: |
+          echec=0
+          for t in $TESTS; do
+            [ -f "outils/controle/$t.js" ] || { echo "::warning title=Contrôle $t::outils/controle/$t.js absent, sauté"; continue; }
+            echo "::group::$t"
+            node "outils/controle/$t.js" || { echec=1; echo "::error title=Contrôle $t::node outils/controle/$t.js a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
 
       - name: Rapport
         if: always()

@@ -49,7 +49,9 @@ hors ligne, `CONTROLE_LIB=<dossier>` comme l'explique l'en-tête de `controle.js
 - `node outils/controle/controle.js` : le passage complet. `seul=<étape>` n'en joue qu'une
   (peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, commerce, nations, colonie).
 - `node outils/controle/controle.js seul=milan` et `seul=atlantique` : essais en jeu, hors du passage complet.
-- `node outils/controle/atlantique-reprise.js` : un convoi sauvegardé en mer puis repris, page rechargée (2 à 3 minutes).
+- `node outils/controle/atlantique-reprise.js` : un convoi sauvegardé en mer puis repris, page rechargée (3 minutes).
+
+Pour brancher un nouveau test dans la CI, ajouter son nom à la liste `TESTS` de l'étape voulue de `controle.yml`.
 
 À la demande seulement, hors CI : `seul=projection` (WebGL 2, mesure de rendu), `seul=plaine` et
 `seul=godot` (prototype Godot, binaire dans `GODOT`), `outils/controle/windows.js` (joué par
