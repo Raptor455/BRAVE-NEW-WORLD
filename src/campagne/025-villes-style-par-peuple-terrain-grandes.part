@@ -425,10 +425,12 @@ function drawTowns(s,z,inV,lo){
   if(!lo)return;
   ctx.textAlign='center';ctx.textBaseline='top';
   for(const [n,fs,wt,off] of labels){
-    const size=fs*z,ty=n.y+(off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
+    // Garder le nom sous le symbole de ville et la garnison, même à mi-zoom.
+    const taille=MONDE?fs+2:fs;
+    const size=taille*z,ty=n.y+(MONDE?Math.max(off||0,(n.size>=2?16:11)*z):off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
     const tw=ctx.measureText(n.n).width,box=[n.x-tw/2,ty,n.x+tw/2,ty+size];
     if(boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))continue;boxes.push(box);
-    ctx.save();nordDroit(n.x,n.y,true);ctx.lineWidth=3*z;ctx.strokeStyle='rgba(245,236,214,.85)';ctx.strokeText(n.n,n.x,ty);ctx.fillStyle='#2b2115';ctx.fillText(n.n,n.x,ty);ctx.restore();
+    ctx.save();nordDroit(n.x,n.y,true);ctx.lineJoin='round';ctx.lineWidth=(MONDE?4:3)*z;ctx.strokeStyle='rgba(245,236,214,.92)';ctx.strokeText(n.n,n.x,ty);ctx.fillStyle='#2b2115';ctx.fillText(n.n,n.x,ty);ctx.restore();
   }
 }
 /* ---- armées sur la carte : colonnes de carrés d'unités ---- */
