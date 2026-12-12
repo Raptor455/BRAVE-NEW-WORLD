@@ -43,7 +43,7 @@ function indexDiplomatique(m,st){
   const input=document.createElement('input');
   input.type='search';input.placeholder='Nom ou dirigeant…';input.setAttribute('aria-label','Chercher un interlocuteur');
   const box=document.createElement('div');box.className='ad-search';
-  box.innerHTML='<select aria-label="Filtrer les délégations"><option value="all">Tous les peuples</option><option value="urgence">Réponse attendue</option><option value="atteint">À portée</option><option value="traite">Traités actifs</option><option value="nation">Nations américaines</option></select><small aria-live="polite"></small>';
+  box.innerHTML='<select aria-label="Filtrer les délégations"><option value="all">Tous les peuples</option><option value="urgence">Réponse attendue</option><option value="atteint">À portée</option><option value="traite">Traités actifs</option><option value="expiration">Échéance sous 90 j</option><option value="guerre">En guerre</option><option value="commerce">Commerce en vigueur</option><option value="nation">Nations américaines</option></select><small aria-live="polite"></small>';
   box.prepend(input);l.prepend(box);
   const filter=box.querySelector('select');
   const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -54,7 +54,9 @@ function indexDiplomatique(m,st){
       const f=el.dataset.dvf;
       const ok=norm(el.textContent).includes(q)&&(k==='all'||k==='atteint'&&contact(ME(),f)||
         k==='urgence'&&(S.dv.req.some(r=>r.f===f&&!r.st)||S.trq?.f===f||S.trc?.f===f||S.dv.prom.some(r=>r.f===f&&!r.st&&(r.due||r.trig)))||
-        k==='traite'&&trOf(f).length||k==='nation'&&indIs(f));
+        k==='guerre'&&S.fac[f]?.st==='guerre_'+ME()||
+        k==='expiration'&&trOf(f).some(t=>t.until>S.day&&t.until<=S.day+90)||
+        k==='commerce'&&trHas(f,'commerce')||k==='traite'&&trOf(f).length||k==='nation'&&indIs(f));
       el.hidden=!ok;if(ok)n++
     }
     for(const g of l.querySelectorAll('.dv-grp')){
@@ -76,6 +78,13 @@ function indexDiplomatique(m,st){
   const liens=trOf(f).flatMap(t=>Object.keys(t.cl).map(k=>TR_C[k]?.n)).filter(Boolean);
   p.innerHTML=`<small>Intérêts exprimés</small><b>${a.join(' · ')||'Aucune demande prioritaire'}</b>
     <p>${liens.length?'En vigueur · '+esc(liens.join(' · ')):'Aucun traité à durée déterminée'}</p>`;
+  const durees=trOf(f).filter(t=>t.until>S.day).sort((a,b)=>a.until-b.until);
+  for(const t of durees){
+    const reste=Math.ceil(t.until-S.day),ligne=document.createElement('small');
+    ligne.textContent='Dans '+reste+' j · fin de '+Object.keys(t.cl).map(k=>TR_C[k]?.n||k).join(', ');
+    if(reste<=90)ligne.className='ad-warn';
+    p.appendChild(ligne)
+  }
   if(indIs(f)&&S.ind){
     const mention=document.createElement('small');
     mention.textContent=indCeded(f,ME())?'Terres cédées · pas de pénalité de fondation':indFront(f,ME())?'Frontière reconnue · aucun nouvel établissement':
@@ -108,12 +117,22 @@ if(MONDE){
   };
   bureau('bColonies','Établissements','Villages, récoltes, approvisionnement et relations locales.',registreColonial,'<path d="M2 11 12 3 22 11M5 9v12h14V9M10 21v-7h4v7"/>');
   bureau('bAmiral','Amirauté','Flottes, escorte, vivres et traversées.',()=>registreMarine(),'<path d="M12 2v14H3l4 5h11l3-5h-9M10 4 4 13h6zM14 6v7h6z"/>');
+  bureau('bAtlantique','Compagnie de l’Atlantique','Convois de secours, ateliers et foires en solo.',()=>atlConseil(),'<circle cx="12" cy="12" r="9"/><path d="M15 6 9 10 7 18 14 13Z"/>');
   NV_G[0].ids=NV_G[0].ids.filter(id=>id!=='bSea');
   NV_G[0].n='Conseil';NV_G[0].d='Villes, finances et gouvernement';
-  NV_G.push({k:'mer',n:'Marine',d:'Escadres, ports et commerce',ids:['bAmiral','bSea']},
-    {k:'col',n:'Outre-mer',d:'Registre des établissements',ids:['bColonies']});
+  NV_G.push({k:'mer',n:'Marine',d:'Escadres, ports et commerce',ids:['bAmiral','bAtlantique','bSea']},
+    {k:'col',n:'Outre-mer',d:'Registre des établissements',ids:['bColonies','bAtlantique']});
   NV_I.bPol[1]='Appui du gouvernement, renforts et paix.';
   const st=document.createElement('style');st.textContent=`
+  .atl-grid,.atl-ports,.atl-choix{display:grid;gap:12px;grid-template-columns:1.2fr 1fr;margin:12px 0}
+  .atl-ports{grid-template-columns:1fr 1fr;margin-top:0}.atl-choix{grid-template-columns:repeat(3,1fr);gap:4px}
+  .atl-grid>div,.atl-ports label{min-width:0}.atl-grid>div+div{padding:0 16px;background:#081b1e85;border-top:2px solid #ba9756}
+  .atl-grid select,.atl canvas,.atl progress,#atlGo{width:100%}.atl canvas{border:1px solid #937f55;box-sizing:border-box}
+  .atl progress{height:6px;accent-color:#dbb979}.atl select{display:block;padding:6px;margin:4px 0}
+  .atl-kicker{letter-spacing:.17em;color:#d5b16d}.atl small{display:block;font-size:13px;color:#b9ccc5}
+  #atlPrix,.atl-esc{display:block;border-top:1px solid #d9bb8244;padding-top:12px;margin:12px 0}
+  #atlPrix strong{font:24px Georgia;color:#eccb88}#atlGo{margin-bottom:14px}
+  @media(max-width:800px){.atl-grid{grid-template-columns:1fr}.atl canvas{max-height:155px;object-fit:contain}}
   :root{--bz:#8e7851;--bzL:#e2c58c;--bzD:#101e22;--pan2:linear-gradient(#192f32,#0d1e23);--tx:#f6edd8;--mu2:#bbc5bc;--gold:#e4c388;--punic:#639f99;--line:#655e49}
   #top,#nvDrop,#mcard,#side,#nvTodo,#zoom button,#juridictions{background:linear-gradient(125deg,#1c3436,#102327 68%,#112329)!important;border-color:#9b8255!important;color:var(--tx);box-shadow:0 6px 24px #020d1266}
   #top{padding:4px 12px;min-height:54px}#top:after{height:3px;background:linear-gradient(#483b28,#caac72,#584424)}

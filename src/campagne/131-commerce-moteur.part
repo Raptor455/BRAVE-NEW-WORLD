@@ -50,7 +50,7 @@ function comPortOf(n,side){if(n.port)return n;let b=null,bd=900;for(const m of N
 function comAnch(n){if(n.anch)return n.anch;if(n._can!==undefined)return n._can;let W=null;try{for(const r of [15,40,90]){const w=nearestWater(n.x,n.y,r,.5);if(w&&seaCell(w[0],w[1])>=0){W=w;break}}}catch(e){}n._can=W;return W}
 function comPath(A,B,sea){if(sea){const a=comAnch(A),b=comAnch(B);try{const P=routePts({x:A.x,y:A.y,anch:a},{x:B.x,y:B.y,anch:b});if(P&&P.length>2)return P}catch(e){}}return [[Math.round(A.x),Math.round(A.y)],[Math.round(B.x),Math.round(B.y)]]}
 function comLen(P){let s=0;for(let k=1;k<P.length;k++)s+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);return s}
-function comMk(side,k,A,B,cargo,o){const C=comV(),sea=k==='mer'||k==='flota',P=comPath(A,B,sea),km=Math.max(1,comLen(P));
+function comMk(side,k,A,B,cargo,o,trajet){const C=comV(),sea=k==='mer'||k==='flota',P=trajet||comPath(A,B,sea),km=Math.max(1,comLen(P));
   const c={id:C.uid++,side,k,a:A.id||null,b:B.id||null,an:A.n,bn:B.n,P,km:Math.round(km),t:0,x:P[0][0],y:P[0][1],ang:0,cargo,d0:Math.floor(S.day),...(o||{})};C.cv.push(c);return c}
 // le Saint-Laurent et les ports du Nord sont pris par les glaces l'hiver : aucun départ
 const comIce=n=>n.lat>=45&&comAmer(n)&&(typeof seasonAt==='function'?seasonAt(n.x,n.y):season())==='Hiver';
@@ -144,7 +144,7 @@ function comDaily(d){const C=comV();if(!C.cv.length)return;
     if(c.t>=c.km){comArrive(c);continue}
     if(c.k==='mer'||c.k==='flota')comSea(c);else comLand(c)}}
 const comDrop=c=>{const C=comV();C.cv=C.cv.filter(x=>x!==c)};
-function comArrive(c){const C=comV(),B=comNode(c.b),s=c.side;comDrop(c);
+function comArrive(c){if(c.charte)return atlLivrer(c);const C=comV(),B=comNode(c.b),s=c.side;comDrop(c);
   if(c.k==='canot'||c.k==='caravane'){if(B&&ownerN(B.i)===s){const st=comSt(B.id);for(const g in c.cargo)comAdd(st,g,c.cargo[g])}return}
   if(c.ret){if(!B||ownerN(B.i)!==s)return;const q=c.cargo.manuf||0;comAdd(comSt(B.id),'manuf',q);
     // les colons achètent étoffes et outils : la marge revient au trésor
@@ -181,7 +181,7 @@ function comLand(c){
     if(F&&F.st==='guerre_'+c.side&&Math.random()<.06){comTaken(c,f,`des guerriers ${deN(sideName(f))}`,0);return}}}
 function comTaken(c,who,by,frac,band){const C=comV(),v=comVal(c.cargo);comDrop(c);C.lost[c.side]=(C.lost[c.side]||0)+1;let g=0;
   if(who&&comPow(who))g=comCredit(who,'prises',v*frac);else if(band&&frac)band.loot=(band.loot||0)+Math.round(v*frac);
-  const what=c.k==='flota'?'la flotte de l\'argent':c.ret?'un navire de retour':COM_KN[c.k];
+  const what=c.charte?'un navire affrété':c.k==='flota'?'la flotte de l\'argent':c.ret?'un navire de retour':COM_KN[c.k];
   if(c.k==='flota'){C.fl.lost++;comJ(`${by.charAt(0).toUpperCase()+by.slice(1)} ${who&&comPow(who)?'('+sideName(who)+') ':''}enlève${/^les /.test(by)?'nt':''} la flotte de l'argent : ${Math.round(v)} or de cargaison${g?', '+Math.round(g)+' or de prises':''} !`,true);
     if((c.side===ME()||who===ME())&&typeof evCard==='function')evCard('La flotte de l\'argent',c.side===ME()?`La flotte de l'argent est perdue : ${Math.round(v)} or de barres et de piastres. Le crédit de la Couronne en tremble.`:`Vos navires ont pris la flotte de l'argent : ${Math.round(g)} or de prises !`,true);return}
   if(c.side===ME())comJ(`${by.charAt(0).toUpperCase()+by.slice(1)} ${/^les |^des /.test(by)?'ont':'a'} pris ${what} (${c.an} → ${c.bn}) : ${Math.round(v)} or perdus. Une escorte de deux navires de guerre ou plus les protège.`,true);

@@ -1,0 +1,227 @@
+/* Conseil de l'Atlantique. Les affrètements empruntent la simulation des marchands.
+   Choix et valeurs de jeu, en solo. Les anciennes sauvegardes n'ont aucun mandat. */
+const ATL_MISSIONS={
+  secours:{n:'Greniers',cout:26,texte:'Échanger les balles contre des vivres. Servir les greniers les plus fragiles en premier.'},
+  atelier:{n:'Ateliers',cout:38,texte:'Fournir des outils aux villages voisins. Leur croissance annuelle gagne 12 points pendant 120 jours à pleine charge.'},
+  foire:{n:'Foire',cout:32,texte:'Tenir un marché avec une nation voisine liée par traité. Jusqu’à 2 points de réputation commune.'}
+};
+const atlSolo=()=>MONDE&&S.bnw&&!MP.role&&!S.mpP;
+const atlBloque=n=>!!(S.siege?.[n.id]||S.block?.[n.id]&&S.block[n.id].side!==ME());
+function atlProches(n){
+  const proche=c=>Math.hypot(c.x-n.x,c.y-n.y)<=180;
+  const sites=(S.communautes||[]).filter(c=>c.side===ME()&&proche(c)&&!communityWar(c));
+  const villages=(S.colo?.v||[]).filter(r=>{
+    if(r.k==='ville'||!proche(r))return false;
+    const v=coVilOf(r);return v&&ownerN(v.t)===ME()&&!vRuined(v)
+  });
+  const nations=S.ind?indList().filter(f=>indLandHas(f,n.x,n.y)||indTowns(f).some(t=>Math.hypot(n.x-t.x,n.y-t.y)<=COM_R)):[];
+  return {sites,villages,nations}
+}
+const atlAccord=f=>trHas(f,'commerce')&&indWarPw(f)!==ME()&&comBonus(f,ME())>0;
+function atlTrajet(a,b){
+  const A=comAnch(a),B=comAnch(b);
+  if(!A||!B)return null;
+  const pts=seaPath(...A,...B,'large');
+  return pts?.length?[A,...pts.map(p=>[p.x,p.y])]:null
+}
+function atlDevis(a,b,k,escorte,partenaire){
+  const m=ATL_MISSIONS[k],s=ME(),C=S.com;
+  if(!atlSolo()||!C||!m||!a?.port||!b?.port||comAmer(a)||!comAmer(b)||[a,b].some(n=>ownerN(n.i)!==s||N[n.i]!==n))return {erreur:'Expédition indisponible.'};
+  const stock=Math.min(12,Math.floor(C.eu[s]?.manuf||0)),or=m.cout+(12-stock)*2+(escorte?18:0);
+  let erreur='';
+  if(atlBloque(a)||atlBloque(b))erreur='Port assiégé ou sous blocus.';
+  else if(comIce(b))erreur='Le port est fermé par les glaces.';
+  else if(C.cv.some(c=>c.charte&&c.side===s&&c.b===b.id))erreur='Une expédition est déjà en route.';
+  else if(S.day<(C.chartes?.[s]?.[b.id]??0))erreur='Nouvel affrètement possible dans '+Math.ceil(C.chartes[s][b.id]-S.day)+' j.';
+  else if(k==='foire'&&(!atlProches(b).nations.includes(partenaire)||!atlAccord(partenaire)))erreur='Un traité de commerce local en vigueur est nécessaire.';
+  else if(!(S.gold[s]>=or))erreur='Trésor insuffisant.';
+  return {or,stock,erreur}
+}
+function atlEnvoyer(a,b,k,escorte,f,prix){
+  const d=atlDevis(a,b,k,escorte,f);
+  if(d.erreur||d.or!==prix)return false;
+  const P=atlTrajet(a,b);if(!P)return false;
+  const s=ME(),C=S.com;
+  const c=comMk(s,'mer',a,b,{manuf:12},{ret:1,esc:escorte?3:0,charte:{k,f:k==='foire'?f:null}},P);
+  if(d.stock)comAdd(C.eu[s],'manuf',-d.stock);
+  S.gold[s]-=d.or;
+  C.chartes??={};C.chartes[s]??={};C.chartes[s][b.id]=Math.floor(S.day)+90;
+  comJ(ATL_MISSIONS[k].n+' · '+a.n+' → '+b.n+' · 12 balles embarquées pour '+d.or+' or.',true);
+  return c
+}
+function atlLivrer(c){
+  const C=comV(),b=comNode(c.b),s=c.side;
+  if(!C.cv.includes(c))return;
+  if(!b||ownerN(b.i)!==s){
+    comDrop(c);C.lost[s]=(C.lost[s]||0)+1;
+    comJ('Port perdu à '+c.bn+'. La mission est annulée et sa cargaison perdue.',s===ME());return
+  }
+  if(atlBloque(b)||comIce(b)){
+    if(c.attente==null){c.attente=Math.floor(S.day);comJ('Au large de '+b.n+' · débarquement suspendu.',s===ME())}
+    if(S.day-c.attente<30){comSea(c);return}
+    comDrop(c);C.lost[s]=(C.lost[s]||0)+1;
+    comJ('Après 30 jours d’attente, la cargaison de '+b.n+' est perdue.',s===ME());return
+  }
+  comDrop(c);
+  const {k,f}=c.charte,q=c.cargo.manuf||0;
+  let reste=q,bilan='';
+  if(s===ME()&&atlSolo()){
+    const {sites,villages,nations}=atlProches(b);
+    if(k==='secours'){
+      let vivres=Math.floor(q*4),livres=0;
+      const besoins=sites.map(c=>({c,b:communityBudget(c)})).sort((a,b)=>a.b.stock/a.b.demand-b.b.stock/b.b.demand);
+      for(const {c,b:besoin} of besoins){
+        const part=Math.min(vivres,Math.max(0,5*besoin.demand-besoin.stock));
+        if(!part)continue;
+        c.grain=besoin.stock+part;vivres-=part;livres+=part
+      }
+      reste-=livres/4;
+      if(livres)bilan=livres+' unités de vivres distribuées. '
+    }else if(k==='atelier'&&villages.length){
+      const duree=Math.floor(q*10);
+      for(const r of villages){r.atelier={side:s,fin:Math.max(r.atelier?.side===s?r.atelier.fin:0,S.day+duree)}}
+      reste=0;bilan=villages.length+' village(s) outillés pour '+duree+' j. '
+    }else if(k==='foire'&&nations.includes(f)&&atlAccord(f)&&q>=6){
+      const gain=Math.floor(q/6);indRepGain(s,gain);reste-=gain*6;
+      bilan='Marché avec '+sideName(f)+' · réputation '+Math.round(indRep(s))+'/100. '
+    }
+  }
+  if(reste>0){comAdd(comSt(b.id),'manuf',reste);bilan+=Number(reste.toFixed(2))+' balles mises en magasin.'}
+  comJ(b.n+' · '+bilan.trim(),s===ME())
+}
+
+// Carte de situation nord en haut. Fond calculé une fois par ouverture.
+function atlCarte(canvas,P,a,b){
+  const g=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const ecran=([x,y])=>{const [l,p]=unprj(x,y);return [(l+125)*W/157,(74-p)*H/142]};
+  if(!canvas.fond){
+    const m=document.createElement('canvas');m.width=460;m.height=200;
+    const t=m.getContext('2d');
+    t.fillStyle='#123943';t.fillRect(0,0,m.width,m.height);
+    for(let j=0;j<m.height;j++)for(let i=0;i<m.width;i++){
+      const [x,y]=prj(i*157/m.width-125,74-j*142/m.height);
+      if(x<0||x>=MW||y<0||y>=MH||!isLand(x,y))continue;
+      t.fillStyle='#577062';t.fillRect(i,j,1,1)
+    }
+    canvas.fond=m
+  }
+  g.drawImage(canvas.fond,0,0,W,H);
+  g.strokeStyle='#f4daa122';g.lineWidth=1;g.beginPath();
+  for(let i=0;i<=W;i+=90){g.moveTo(i,0);g.lineTo(i,H)}
+  for(let j=0;j<=H;j+=55){g.moveTo(0,j);g.lineTo(W,j)}
+  g.stroke();
+  g.fillStyle='#b0d2c8a8';g.font='italic 24px Georgia';g.fillText('Atlantique',W*.5,H*.58);
+  if(P){
+    g.beginPath();for(const p of P)g.lineTo(...ecran(p));
+    g.strokeStyle='#ffda86';g.lineWidth=3;g.setLineDash([10,6]);g.stroke();g.setLineDash([])
+  }
+  for(const n of [a,b]){
+    const [x,y]=ecran([n.x,n.y]);g.fillStyle=n===b?'#ffcf6f':'#f5f3dc';
+    g.beginPath();g.arc(x,y,7,0,2*Math.PI);g.fill();
+    g.font='bold 22px Georgia';g.textAlign=x>W/2?'right':'left';
+    g.strokeStyle='#102727';g.lineWidth=5;
+    const yy=y<48?y+32:y-15;g.strokeText(n.n,x,yy);g.fillText(n.n,x,yy)
+  }
+  g.textAlign='left'
+}
+function atlConseil(choix){
+  if(!atlSolo()){
+    modal('<h2>Compagnie de l’Atlantique</h2><p>Les affrètements sont disponibles en campagne solo. Le commerce ordinaire reste accessible depuis la Marine.</p><button id="mClose">Fermer</button>');
+    $('mClose').onclick=closeModal;return
+  }
+  const s=ME(),C=comInit(),ports=N.filter(n=>n.port&&!n.col&&ownerN(n.i)===s);
+  const europe=ports.filter(n=>!comAmer(n)),amerique=ports.filter(comAmer);
+  const enMer=C.cv.filter(c=>c.charte&&c.side===s);
+  const options=L=>L.map(n=>`<option value="${n.i}">${esc(n.n)}</option>`).join('');
+  const possible=europe.length&&amerique.length;
+  modal(`<div class="atl"><small class="atl-kicker">CONSEIL DE LA MARINE　 /　 ${Math.floor(S.gold[s])} OR</small>
+    <h2>Compagnie de l’Atlantique</h2>
+    ${enMer.map(c=>`<div class="ad-line"><div><b>${esc(c.an)} → ${esc(c.bn)} · ${ATL_MISSIONS[c.charte.k].n}</b>
+      <small>${c.cargo.manuf} balles · ${c.esc?'escorte affrétée':'sans escorte affrétée'} · ${c.attente!=null?'en attente au large':'encore ≈ '+Math.ceil((c.km-c.t)/comSpd(c))+' j'}</small>
+      <progress value="${c.t}" max="${c.km}"></progress></div><button data-suivre="${c.id}">Localiser</button></div>`).join('')}
+    ${possible?`<div class="atl-grid">
+      <div><div class="atl-ports"><label>Départ<select id="atlA">${options(europe)}</select></label>
+      <label>Destination<select id="atlB">${options(amerique)}</select></label></div>
+      <canvas id="atlCarte" width="920" height="400" aria-label="Itinéraire maritime"></canvas>
+      <div id="atlDist"></div><div id="atlLocal" class="ad-ledger"></div></div>
+      <div><div class="atl-choix">${Object.entries(ATL_MISSIONS).map(([k,m])=>`<button data-atl="${k}">${m.n}</button>`).join('')}</div>
+      <p id="atlEffet"></p><div id="atlPart"></div>
+      <label class="atl-esc"><input id="atlEsc" type="checkbox"> Affréter 3 navires d’escorte · 18 or</label>
+      <div id="atlPrix" aria-live="polite"></div><button class="go" id="atlGo" disabled>Affréter le convoi</button></div>
+    </div><small>Un départ par destination tous les 90 jours. Les tempêtes et les prises peuvent réduire ou faire perdre la cargaison. Les balles inutilisées rejoignent le magasin du port.</small>`:
+    '<p>Le conseil a besoin d’un port en Europe et d’un port en Amérique sous votre contrôle.</p>'}
+    <div class="row"><button id="atlMarine">Amirauté</button><button id="atlReg">Établissements</button><button id="mClose">Fermer</button></div></div>`);
+  $('mcard').classList.add('wide');$('mClose').onclick=closeModal;
+  $('atlMarine').onclick=registreMarine;$('atlReg').onclick=registreColonial;
+  for(const el of $('mcard').querySelectorAll('[data-suivre]'))el.onclick=()=>{
+    const c=enMer.find(c=>c.id===+el.dataset.suivre);if(c){closeModal();centerOn(c.x,c.y,1.7)}
+  };
+  if(!possible)return;
+  const A=$('atlA'),B=$('atlB'),go=$('atlGo'),escort=$('atlEsc'),part=$('atlPart');
+  if(choix!=null&&amerique.some(n=>n.i===choix))B.value=choix;
+  let k='secours',P,loc;
+  const prix=()=>{
+    const a=N[+A.value],b=N[+B.value],f=$('atlNation')?.value;
+    const d=atlDevis(a,b,k,escort.checked,f);
+    const erreur=!P?'Aucune route maritime praticable.':d.erreur;
+    const terme=f&&trOf(f).filter(t=>t.cl.commerce!=null).reduce((d,t)=>Math.max(d,t.until),0);
+    const avertissement=terme&&P&&terme-S.day<=Math.ceil(comLen(P)/(COM_SPD.mer*.8))?
+      'Le traité peut expirer avant l’arrivée. Sans accord à destination, les balles resteront en magasin.':
+      k==='atelier'&&!loc.villages.length?'Aucun village à équiper pour le moment. Les balles resteront au port si la situation ne change pas.':
+      k==='secours'&&!loc.sites.length?'Sans communauté à l’arrivée, les balles iront au magasin du port.':'';
+    $('atlPrix').innerHTML=`<small>12 balles · ${d.stock} en réserve · ${12-d.stock} achetées à 2 or</small>
+      <strong>${d.or} or</strong> · reste ${Math.floor(S.gold[s]-d.or)} or
+      ${avertissement?`<small>${esc(avertissement)}</small>`:''}
+      ${erreur?`<p class="ad-warn">${esc(erreur)}</p>`:''}`;
+    go.disabled=!!erreur;
+    go.onclick=()=>{
+      if(!atlEnvoyer(a,b,k,escort.checked,f,d.or)){prix();return}
+      save();renderTop();atlConseil(b.i)
+    }
+  };
+  const mission=()=>{
+    for(const el of $('mcard').querySelectorAll('[data-atl]')){
+      el.classList.toggle('on',el.dataset.atl===k);el.setAttribute('aria-pressed',String(el.dataset.atl===k));
+      el.onclick=()=>{k=el.dataset.atl;mission()}
+    }
+    $('atlEffet').textContent=ATL_MISSIONS[k].texte+(k==='secours'?' Jusqu’à 48 unités de vivres.':'');
+    part.innerHTML='';
+    if(k==='foire'){
+      const L=loc.nations.slice().sort((a,b)=>Number(atlAccord(b))-Number(atlAccord(a)));
+      part.innerHTML=L.length?`<select aria-label="Nation partenaire" id="atlNation">${L.map(f=>`<option value="${esc(f)}">${esc(sideName(f))}${atlAccord(f)?' · accord':''}</option>`).join('')}</select><button id="atlNeg">Ouvrir la diplomatie</button>`:'<small>Aucune nation voisine identifiée.</small>';
+      if(L.length){$('atlNation').onchange=prix;$('atlNeg').onclick=()=>openDip($('atlNation').value)}
+    }
+    prix()
+  };
+  function route(){
+    const a=N[+A.value],b=N[+B.value];P=atlTrajet(a,b);loc=atlProches(b);
+    atlCarte($('atlCarte'),P,a,b);
+    const km=P?Math.round(comLen(P)):0;
+    $('atlDist').textContent=P?km.toLocaleString('fr-FR')+' km · '+Math.ceil(km/COM_SPD.mer)+' à '+Math.ceil(km/(COM_SPD.mer*.8))+' jours selon la saison':'Liaison indisponible';
+    const besoin=loc.sites.reduce((t,c)=>{const d=communityBudget(c);return t+Math.max(0,5*d.demand-d.stock)},0);
+    $('atlLocal').innerHTML=`<b>${esc(b.n)} · rayon de 180 km</b><small>${loc.sites.length} communautés · ${loc.villages.length} villages · place pour ${besoin} vivres</small>
+      <small>${loc.villages.filter(r=>r.atelier?.side===s&&r.atelier.fin>S.day).length} ateliers actifs · ${Number(C.st[b.id]?.manuf||0).toFixed(1)} balles en magasin</small>`;
+    mission()
+  }
+  A.onchange=B.onchange=route;escort.onchange=prix;route()
+}
+
+// La liste de campagne n'interrompt pas la partie. Chaque alerte rejoint son écran.
+function atlAlertes(add){
+  if(!MONDE||!S.bnw)return;
+  const me=ME();
+  for(const t of S.tr||[]){
+    if(!S.fac[t.f]||t.until<=S.day||t.until>S.day+30)continue;
+    add(2,'✉','Traité avec '+sideName(t.f),'Échéance dans '+Math.ceil(t.until-S.day)+' j · revoir les clauses',()=>openDip(t.f))
+  }
+  if(!atlSolo())return;
+  for(const c of S.com?.cv||[]){
+    if(!c.charte||c.side!==me||c.attente==null)continue;
+    add(1,'!','Débarquement suspendu à '+c.bn,Math.max(0,30-Math.floor(S.day-c.attente))+' j avant la perte du chargement',()=>atlConseil(comNode(c.b)?.i))
+  }
+  for(const site of S.communautes||[]){
+    if(site.side!==me||communityWar(site))continue;
+    const b=communityBudget(site);
+    if(b.shortage>0)add(1,'!',site.name+' · disette','Déficit de '+b.shortage+' vivres au prochain bilan',()=>communityOpen(site))
+  }
+}

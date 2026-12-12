@@ -262,6 +262,7 @@ function nvTodoList(){const L=[],add=(lv,ic,t,s,go,ok)=>L.push({lv,ic,t,s,go,ok}
       if(S.dv&&typeof dvDisp==='function'){for(const r of (S.dv.req||[])){if(!r.st&&S.fac[r.f])nvDipCache.L.push([2,'✉',`Une demande ${dvDes(r.f)}`,'Ils attendent votre réponse',r.f])}
         for(const f in S.fac){const F=S.fac[f];if(!F||F.st!=='neutre'||!contact(me,f))continue;if(dvDisp(f).v>=25)nvDipCache.L.push([3,'✉',`${dvC(dvLes(f))} sont prêts à traiter`,'Le moment de conclure une alliance',f])}}}
     for(const x of nvDipCache.L)add(x[0],x[1],x[2],x[3],()=>dipOpenFac(x[4]))}catch(e){}
+  atlAlertes(add);
   return L.sort((a,b)=>a.lv-b.lv)}
 function nvTodo(){try{if(!S||!document.querySelector('.ui-menu'))return;
   let el=document.getElementById('nvTodo');if(!el){el=document.createElement('div');el.id='nvTodo';document.body.appendChild(el)}

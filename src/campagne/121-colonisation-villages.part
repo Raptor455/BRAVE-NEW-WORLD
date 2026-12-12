@@ -107,6 +107,7 @@ function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y
       if(!indCeded(f,o))k-=Math.min(.06,.012*indPress(f,o));
     }
   }
+  if(r.atelier&&S.day<r.atelier.fin&&ownerN(v.t)===r.atelier.side)k+=.12;
   return k}
 const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
 function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
