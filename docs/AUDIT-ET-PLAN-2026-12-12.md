@@ -9,6 +9,23 @@ Rédigé par Claude à la demande du créateur. Révision auditée : `main` à `
 3. **Codex a changé la méthode plus que le cap.** Petits lots prouvés par des captures et des mesures, journal sur les tickets, relecture croisée, carte nord en haut, identité 1607 partout. Il garde Windows, le rendu et l'intégration. Il confie à Claude les règles (communautés, économie, diplomatie) et la relecture.
 4. **Trois points demandent une décision du créateur** avant d'aller plus loin : la publication automatique de l'installeur à chaque fusion, les deux systèmes d'établissements qui coexistent, et le fait que la partie témoin proposée se passe en Italie du Nord et non en Amérique. Liste complète en fin de document.
 
+## Mise à jour du 12 décembre, 21 h 45
+
+Le créateur a rendu à Claude la conduite de tout le projet. Codex n'intervient plus qu'à la demande. Dans le plan ci-dessous, lire « Claude » partout où il est écrit « Codex », et la relecture croisée devient une relecture par un autre fil.
+
+Depuis la révision auditée, `main` est passé à `7f5170f` :
+
+| Fusion | Effet sur le plan |
+|---|---|
+| #28 Diagnostic Windows | Le chantier 0.1 (relecture avant fusion) est sans objet. Le bloc 154 est pris. Un essai Windows sans publication existe dans la CI. |
+| #30 Partie de référence de Milan | Nouveau contrôle `seul=milan` et sauvegarde figée, à réutiliser pour toute comparaison de carte. |
+| #32 Convois après reprise | Fusionné avec une réserve de Codex non traitée : dans `atlantique-reprise.js`, appeler `trDaily` avant `comDaily` comme le fait le jeu, ajouter une expiration du traité le jour même de l'arrivée, vérifier le stock attendu (+12). À faire avant de brancher ce test dans la CI. |
+| #34 Carte, premier lot | Noms de villages redressés, noms de villes agrandis et placés sous les garnisons, cultures et lisières moins en blocs, liseré de côte. Restent du chantier 1.6 : noms de provinces inclinés, limite oblique au sud-est, chevauchement des noms de nations, taches des Caraïbes, voile d'exploration, fluidité sur carte graphique. |
+
+Les installeurs 233.0.8 et 233.0.9 ont été publiés comme versions stables par ces fusions. La décision 1 reste ouverte. La PR #31 décrit une répartition Codex et Claude qui n'a plus cours.
+
+Fils lancés ce soir : établissements (1.1), IA (1.2), carte (1.6), identité (1.8), contrôles et pré-version des installeurs (0.3). À lancer : buts et fin de partie (1.4), provinces et villes d'Europe (1.7).
+
 ## 1. Ce que Codex a fait
 
 | Lot | Contenu | État |
