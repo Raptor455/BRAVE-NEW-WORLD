@@ -20,3 +20,7 @@ Jeu de stratégie historique jouable dans le navigateur. La campagne 1607 est la
 - Noter les commandes, résultats et limites ; ne jamais déclarer un test passé s'il n'a pas été exécuté.
 - Pour une modification visuelle, joindre des captures réelles en jeu, avec scénario, zoom et comparaison avant/après. Fournir les mesures de performance dans les mêmes conditions si possible.
 - En fin de tâche : résumé, fichiers modifiés, tests, risques, captures et prochaine étape. Pas d'engagement de travail ultérieur non exécuté.
+
+## Travail avec Claude
+
+Consulter [la coordination du studio](docs/COORDINATION.md) avant de réserver des fichiers ou de relire une PR.
