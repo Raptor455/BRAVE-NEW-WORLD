@@ -1,15 +1,16 @@
-# Roma Delenda Est
+# BRAVE NEW WORLD
 
-Campagne de la deuxième guerre punique, en temps réel, jouable à plusieurs dans le navigateur.
+Jeu de stratégie historique en temps réel : campagne de 1607, exploration, colonisation, diplomatie, commerce et batailles Pike & Shot.
 
-**Jouer : https://raptor455.github.io/roma-delanda-est/**
+## Jouer
 
-## À plusieurs
-1. L'hôte ouvre le lien, clique sur « À plusieurs », écrit son nom, puis « Héberger ». Il donne le code de 4 lettres.
-2. Chaque ami ouvre le même lien, clique sur « À plusieurs », écrit le code, puis « Rejoindre Carthage » ou « Rejoindre Rome ».
-3. Jusqu'à 6 joueurs. La connexion passe directement d'un navigateur à l'autre (WebRTC). Certains réseaux d'école ou d'entreprise la bloquent : essayez alors depuis un autre réseau.
+Télécharger l'installeur Windows depuis les [Releases du dépôt](https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/latest). Le jeu est également conçu pour fonctionner dans le navigateur.
 
-Les sauvegardes restent dans le navigateur de l'hôte. Utilisez Chrome, Edge ou Firefox.
+Les parties multijoueurs utilisent une connexion WebRTC ; certains réseaux peuvent la bloquer. Les sauvegardes sont conservées localement. La compatibilité des mises à jour doit être vérifiée avant publication.
 
-Fichiers : `index.html` (campagne), `bataille.html` (batailles 3D), `naval.html` (batailles navales).
-Les figurines et navires de packs achetés ne sont pas inclus : cette version utilise les figurines dessinées en code.
+## Développement
+
+- `index.html` : campagne ; `bataille.html` : batailles terrestres ; `naval.html` : batailles navales.
+- [Sources et assemblage](src/LISEZMOI.md).
+- [Organisation du studio](docs/STUDIO.md) et [refonte 1607](docs/REFONTE-1607.md).
+- Aucun pack propriétaire de figurines ou de navires n'est fourni.
