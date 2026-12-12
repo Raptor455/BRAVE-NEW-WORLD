@@ -1,0 +1,23 @@
+{
+  "v": 2, "st": {"day": 15, "bnw": 1607},
+  "b": {
+    "title": "Plaine du Pô", "pk": ["fra","esp"], "terrain": "plaine",
+    "p": [
+      {"t":"chevleg","men":800,"label":"Chevau-légers"},
+      {"t":"mousquet","men":1200,"label":"Picardie"},
+      {"t":"piquiers","men":1500,"label":"Gardes"},
+      {"t":"mousquet","men":1200,"label":"Navarre"},
+      {"t":"cuirass","men":800,"label":"Cuirassiers"},
+      {"t":"enfants","men":650,"label":"Volontaires"},
+      {"t":"dragons","men":780,"label":"Dragons"}
+    ],
+    "e": [
+      {"t":"reitres","men":640,"label":"Reîtres"},
+      {"t":"arquebuse","men":900,"label":"Lombardie"},
+      {"t":"tercio","men":1900,"label":"Naples"},
+      {"t":"tercio","men":1700,"label":"Milan"},
+      {"t":"cuirass","men":850,"label":"Cuirassiers"},
+      {"t":"canleg","men":45,"label":"Batterie"}
+    ]
+  }
+}

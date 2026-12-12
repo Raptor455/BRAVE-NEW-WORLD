@@ -64,11 +64,15 @@ function nordGrille(w,h){
   xmin=Math.max(0,xmin-6/s);ymin=Math.max(0,ymin-6/s);
   xmax=Math.min(MW,xmax+6/s);ymax=Math.min(MH,ymax+6/s);
   const W=Math.ceil((xmax-xmin)*s),H=Math.ceil((ymax-ymin)*s);
-  const faces=[];
+  const faces=[],points=nordGL.actif?[]:null;
   function face(A,B,C){
     if(!A.ok||!B.ok||!C.ok)return;
     const U=(B.x-A.x)*s,V=(B.y-A.y)*s,R=(C.x-A.x)*s,T=(C.y-A.y)*s,D=U*T-V*R;
     if(Math.abs(D)<1e-7)return;
+    if(points){
+      for(const q of [A,B,C])points.push(2*q.i/w-1,1-2*q.j/h,(q.x-xmin)*s,(q.y-ymin)*s);
+      return
+    }
     const a=((B.i-A.i)*T-(C.i-A.i)*V)/D,b=((B.j-A.j)*T-(C.j-A.j)*V)/D;
     const c=((C.i-A.i)*U-(B.i-A.i)*R)/D,d=((C.j-A.j)*U-(B.j-A.j)*R)/D;
     const X=(A.x-xmin)*s,Y=(A.y-ymin)*s;
@@ -82,14 +86,15 @@ function nordGrille(w,h){
     const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
     face(A,B,C);face(D,C,B)
   }
-  return nordGrille.cache={cle,W,H,faces,src:{s,ox:-xmin*s,oy:-ymin*s}}
+  return nordGrille.cache={cle,W,H,faces,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
 }
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
   if(!NORD)return drawLAEA(w,h);
-  const {src,W,H,faces}=nordGrille(w,h),g=ctx,v=view,res=dpr;
-  if(W<=0||H<=0||!faces.length){
+  const {src,W,H,faces,points}=nordGrille(w,h),g=ctx,v=view,res=dpr;
+  if(W<=0||H<=0||!(points||faces).length){
+    nordGL.masquer();
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
   }
   const c=drawLAEA.buffer||(drawLAEA.buffer=document.createElement('canvas'));
@@ -109,8 +114,9 @@ function draw(){
     for(const b of S.nav.bands||[])if(b._p)b._p=ecran(b._p);
     for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
   }
+  if(points&&nordGL.projeter(c,r,points))return;
   g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);
-  for(const F of faces){
+  for(const F of points?nordGrille(w,h).faces:faces){
     g.save();g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f);
     g.drawImage(c,0,0,rw/r,rh/r);g.restore()
   }
