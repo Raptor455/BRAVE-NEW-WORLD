@@ -84,11 +84,11 @@ jobs:
           exit $echec
 
       # Contrôles autonomes dans un navigateur (chacun lance le sien). Même règle : compléter la liste ;
-      # un fichier absent est signalé et sauté. etablissements.js arrive avec le système unique d'établissements.
-      - name: Reprises de sauvegarde en jeu (convois, établissements)
+      # un fichier absent est signalé et sauté. etablissements.js et lieux-reprise.js arrivent avec leurs PR.
+      - name: Reprises de sauvegarde et partie à deux en jeu
         env:
           NODE_PATH: outils/controle/node_modules
-          TESTS: atlantique-reprise etablissements
+          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise
         run: |
           echec=0
           for t in $TESTS; do
