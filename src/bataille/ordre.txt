@@ -11,6 +11,9 @@
 010-armees-campagne-general-moral-fatigue-ca.part
 011-deploiement.part
 012-echelle-renforts-lignes-et-chaine-de-com.part
+../commun/figurines-1607.part
+../commun/terroirs-1607.part
+012-decors-1607.part
 013-bataille-2d.part
 014-brume-et-embuscades-fil-ajouter-sons-emb.part
 015-renforts-en-carres-champ-de-bataille-fil.part

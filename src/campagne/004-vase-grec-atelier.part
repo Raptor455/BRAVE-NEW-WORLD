@@ -540,6 +540,7 @@ function openWorkshop(id){
   if(!S.designs)S.designs=[];
   const src=id!=null&&desOf(id);
   if(S.bnw===1607){
+    wsOnglet='modele';wsParade=false;wsPays='';
     const pool=wsPool();
     if(!pool.length)return;
     wsD=src&&!src.del&&src.side===ME()&&pool.includes(src.base)?wsPSDesign(src.base,src):newDesign();
@@ -612,80 +613,162 @@ function renderWorkshop(){
 
 
 // Enseigne de compagnie imaginaire, en aplats avec plis indépendants du blason national.
-function wsFlag(d,small){
-  const c=WS_CLOTH[d.cloth][1],id='wsEt'+(++dollN);
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="doll${small?' mini':''}" viewBox="0 0 220 146" role="img" aria-label="Enseigne ${WS_CLOTH[d.cloth][0]}">
-  <defs><linearGradient id="${id}"><stop stop-color="#170e04" stop-opacity=".38"/><stop offset=".25" stop-color="#fff4c9" stop-opacity=".2"/><stop offset=".61" stop-color="#100800" stop-opacity=".53"/><stop offset=".86" stop-color="#fff4c9" stop-opacity=".17"/><stop offset="1" stop-color="#1c130b" stop-opacity=".1"/></linearGradient>
-  <path id="${id}f" d="M40 24 C97 -5 124 49 188 23 L188 115 C127 139 102 89 40 116Z"/></defs>
-  <g stroke="#e9cc89" stroke-width="1"><path d="M35 20L38 4 42 20 39 25 40 140H36L37 25Z" fill="#a57839"/><circle cx="38" cy="23" r="3" fill="#e6c476"/>
-  <path fill="none" d="M37 26Q4 52 25 80M38 25Q21 32 19 67"/><path fill="#ab8544" d="M18 63l-6 15 8 2zM24 78l1 15 7-3z"/></g>
-  <use href="#${id}f" fill="${c}" stroke="#daba79" stroke-width="2"/>
-  <path fill="#f9eacc" d="${d.pattern==='sautoir'?'M41 25L54 21 114 60 172 30 187 25 187 35 127 72 187 106 187 114 175 117 113 81 56 109 41 114 41 104 101 70 41 35Z':'M41 61Q66 51 105 60L105 22 123 27 123 64Q161 74 187 61L187 77 Q161 87 123 80L123 117 105 112 105 76Q68 66 41 78Z'}"/>
-  <circle cx="114" cy="70" r="14" fill="${c}" stroke="#daba79" stroke-width="2"/><path fill="#f7dfa4" d="M114 58L117 67 126 70 117 73 114 82 111 73 102 70 111 67Z"/>
-  <use href="#${id}f" fill="url(#${id})"/></svg>`;
+function wsFlag(source,small){
+  const d=wsPSDesign(source.base,source),id='wsEt'+(++dollN);
+  const marques=d.embleme==='aucun'?'':sceaux1607(d).map(([x,y,w])=>`<g transform="translate(${x} ${y}) scale(${w/100}) translate(-50 -50)">
+    <circle cx="50" cy="50" r="49" stroke="${d.metal}" stroke-width="3" fill="#202333"/>
+    ${d.embleme==='lettres'?`<text x="50" y="67" font-size="${d.initiales.length>2?34:49}" font-weight="bold" font-family="Georgia,serif" text-anchor="middle" fill="${d.metal}">${d.initiales||'?'}</text>`:`<path fill="${d.metal}" d="${armes1607[d.embleme]}"/>`}</g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="doll${small?' mini':''}" viewBox="-12 -8 220 122" role="img" aria-label="Enseigne · ${WS_ARMES[d.embleme]}">
+    <defs><linearGradient id="${id}"><stop stop-color="#000" stop-opacity=".27"/><stop offset=".25" stop-color="#fff1c3" stop-opacity=".16"/><stop offset=".61" stop-color="#100800" stop-opacity=".23"/><stop offset=".86" stop-color="#fff4c9" stop-opacity=".11"/><stop offset="1" stop-color="#1c130b" stop-opacity=".22"/></linearGradient></defs>
+    <path stroke="#d5b270" stroke-width="3" d="M-3 -4V112"/><circle cx="-3" cy="-4" r="3" fill="#ffdf94"/>
+    <rect width="200" height="100" fill="${d.fond}"/><path d="${motifs1607[d.pattern]}" fill="${d.motif}"/>${marques}
+    <rect width="200" height="100" stroke="${d.metal}" stroke-width="3" fill="url(#${id})"/></svg>`
+}
+let wsOnglet='modele',wsParade=false,wsPays='';
+function wsRevue(canvas,d,complet,t){
+  const g=canvas.getContext('2d'),W=canvas.width,H=canvas.height,k=UT[d.base].k;
+  const cav=k==='cav'||k==='lcav',art=k==='art',pieds=!cav&&!art;
+  const fond=g.createLinearGradient(0,0,0,H);
+  fond.addColorStop(0,'#13272b');fond.addColorStop(.65,'#344846');fond.addColorStop(1,'#15292c');
+  g.fillStyle=fond;g.fillRect(0,0,W,H);
+  const n=complet?(art?(d.base==='canleg'?4:3):wsPSStats(d).men):art?1:cav?3:5;
+  // Répartir l'effectif en quatre compagnies, avec une allée médiane.
+  const blocs=complet&&!art?4:1;
+  const colonnes=complet&&!art?Math.min(n,Math.ceil(Math.sqrt(n*(cav?1.6:2.75))/blocs)*blocs):n;
+  const lignes=Math.ceil(n/colonnes),intervalle=blocs===1?0:36;
+  const pas=(W-56-intervalle*(blocs-1))/colonnes;
+  const dy=(H-130)/Math.max(1,lignes);
+  const taille=complet?Math.min(cav?220:art?390:156,pas*(cav?1.33:art?1.6:3.15),dy*4.5):cav?W*.40:art?W*.66:W*.45;
+  const groupe=['officier','enseigne','tambour','fifre'];
+  let porteur=null;
+  for(let i=0;i<n;i++){
+    const r=Math.floor(i/colonnes),j=i%colonnes,dernier=r===lignes-1;
+    const largeur=Math.min(colonnes,n-r*colonnes);
+    const indice=j-Math.floor((largeur-4)/2);
+    const poste=art?'':cav?(dernier&&j===Math.floor(largeur/2)?'officier':''):dernier&&indice>=0&&indice<4?groupe[indice]:'rang';
+    const allee=Math.floor(j*blocs/largeur)-(blocs-1)/2;
+    const x=W/2+(j-(largeur-1)/2)*pas+allee*intervalle;
+    const y=complet?95+dy*(r+.55)+(r>=lignes/2?25:0):H*.87;
+    const phase=Math.floor(t*(poste==='tambour'?13:poste==='fifre'?6:3))%8;
+    const im=miniature1607(d.base,d.veste,k,cav?-1:0,(i*7+1)%(cav?4:6),0,poste,false,phase,d);
+    g.drawImage(im,x-taille*.5,y-taille*.9,taille,taille);
+    if(poste==='enseigne')porteur=[x+taille*.075,y-taille*.29]
+  }
+  if(porteur||complet){
+    const [x,y]=complet?[W/2,100]:porteur,h=complet?62:52;
+    g.save();g.translate(x,16);g.strokeStyle='#e5c47a';g.lineWidth=complet?2:3;
+    g.beginPath();g.moveTo(0,-3);g.lineTo(0,y-16);g.stroke();
+    drap1607(g,d,h*1.75,h,t*3);g.restore()
+  }
 }
 function renderPSWorkshop(){
-  const d=wsD,pool=wsPool(),stats=wsPSStats(d),u=UT[d.base],gear=wsPSGear(d);
+  const d=wsD=wsPSDesign(wsD.base,wsD),pool=wsPool(),stats=wsPSStats(d),u=UT[d.base];
   const mine=S.designs.filter(x=>!x.del&&x.side===ME()&&pool.includes(x.base));
   const controls=(field,title,choices)=>`<div class="slot"><h4>${title}</h4><div class="chips">${Object.entries(choices).map(([key,label])=>`<button type="button" aria-pressed="${d[field]===key}" class="${d[field]===key?'on':''}" data-choice="${field}" data-opt="${key}" ${field==='base'?'data-base="'+key+'"':''}>${label}</button>`).join('')}</div></div>`;
   const table=Object.fromEntries(pool.map(t=>[t,UT[t].n]));
   const labels=obj=>Object.fromEntries(Object.entries(obj).map(([k,a])=>[k,a[0]]));
   const name=()=>d.train==='reg'?u.n:u.n+' · '+WS_DRILL[d.train][0];
   const need=resTxt(resCost(d.base)),city=popBigOnly(d.base,d.id)||d.train==='vet';
+  const cav=['lcav','cav'].includes(u.k),civil=['guerriers','tireurs'].includes(d.base),art=u.k==='art',habille=!civil&&!art;
+  const fils=items=>'<div class="fils">'+Object.entries(items).map(([k,v])=>`<label><input type="color" data-fil="${k}" value="${d[k]}">${v}</label>`).join('')+'</div>';
+  const pages={
+    modele:controls('base','Corps de troupe',table)+controls('train','Instruction',labels(WS_DRILL))+
+    `<p class="sub">${stats.bonus===0?'Moral et frais ordinaires.':stats.bonus<0?'Formation accélérée, moral réduit de 10.':'Moral renforcé de 10, formation plus longue.'} ${city?'Recrutement en ville uniquement.':'Recrutement dans les bourgs et les villes.'}${need?' Ressources requises · '+esc(need)+'.':''}</p>`,
+    drapeau:controls('pattern','Champ',WS_MOTIFS)+fils({fond:'Fond',motif:'Motif'})+
+      controls('embleme','Emblème',WS_ARMES)+(d.embleme==='lettres'?`<label>Initiales <input id="wMono" size="4" maxlength="3" value="${d.initiales}" placeholder="BN"></label>`:'')+
+      (d.embleme==='aucun'?'':controls('place','Disposition',{centre:'Au centre',canton:'Au canton',trio:'Deux et un'}))+fils({metal:'Emblème et liseré'})
+  };
+  if(habille){
+    pages.tenue=(cav?'':controls('coupe','Pourpoint',{sobre:'Uni',galon:'Galonné',raye:'À rayures'}))+
+      fils(cav?{veste:'Livrée',passement:'Galon'}:{veste:'Veste',bas:'Haut-de-chausses',passement:'Galon'})+
+      controls('coiffe','Coiffure',WS_CHEFS)+controls('bottes','Bottes',WS_BOTTES)+controls('plume','Plumes',WS_PLUMES)+fils({plumage:'Plumes'});
+    pages.officier=fils({habit:'Habit',echarpe:'Écharpe',plumeChef:'Plumes'})+controls('chef','Coiffure',WS_CHEFS)+
+      controls('bottesChef','Bottes',WS_BOTTES)+controls('panache','Plumes',WS_PLUMES)
+  }
+  if(cav)pages.chevaux=controls('robe','Robe',{mix:'Variée',bai:'Bai',noir:'Noir',gris:'Gris',alezan:'Alezan'})+
+    controls('selle','Tapis de selle',{simple:'Simple',brode:'Brodé',frange:'À franges'})+fils({tapis:'Tapis',bride:'Bride',passement:'Galon'});
+  const pays=WS_SERIES[wsPays]?wsPays:WS_SERIES[ME()]?ME():'fra';
+  pages.collection=`<h4>Inspirations du XVIIᵉ siècle</h4><select id="wNation" aria-label="Nation">${Object.keys(WS_SERIES).map(k=>`<option value="${k}" ${k===pays?'selected':''}>${PS_ARMEE[k].n}</option>`).join('')}</select>
+  ${WS_SERIES[pays].map((_,i)=>{const m=wsSerie(pays,i);return `<button class="patron" data-patron="${i}">${wsFlag(m,true)}<span>${m.name}<small>${pool.includes(m.base)?UT[m.base].n:'Adapter à '+u.n}</small></span></button>`}).join('')}
+  <p class="sub">Interprétations historiques aux couleurs libres. Choisir un modèle remplace le brouillon et conserve les modèles enregistrés. Seuls les corps recrutables par votre nation sont disponibles.</p>`;
+  const nav={modele:'Régiment',tenue:'Uniforme',officier:'Officier',chevaux:'Chevaux',drapeau:'Héraldique',collection:'Bibliothèque'};
+  if(!pages[wsOnglet])wsOnglet='modele';
   modal(`<style>
-    #mcard:has(.ws1607)>h2{background:none;padding:0;margin-bottom:6px}
-    .ws1607 .wsM{background:radial-gradient(ellipse at 50% 5%,#344744,#182526 75%);padding:16px;box-shadow:inset 0 0 0 4px #1e2929,inset 0 0 0 5px #917854}
-    .ws1607 .wsM .doll{width:100%;height:155px;max-width:none;background:none}
-    .ws1607 .wsL{max-height:55vh;overflow:auto}
-    .ws1607 .wsL span{overflow-wrap:anywhere}
-    .ws1607 .wsM h3{text-align:center;margin:0;font-size:19px;color:#f1d395}
-    .ws1607 .wsM p{margin:4px 0 12px;text-align:center;color:#d9cbb4}
-    .ws1607 .wsStat{display:flex;justify-content:space-between;gap:4px;line-height:1.7;border-top:1px solid #dcc08335;font-size:14px}
-    .ws1607 .wsStat b{color:#f3dfb4;font-weight:normal}
-    .ws1607 .chips button.on{background:#d4b276;color:#211a10;border-color:#d4b276}
-    .ws1607 .wsR .slot{margin:14px 0}
-    .ws1607 h4{color:#d6b87d}
-    .ws1607 .wsM,.ws1607 .wsR{min-width:0}
-    @media(max-width:900px){.ws1607 .wsL{max-height:120px}}
+  #mcard:has(.ws1607){max-width:1170px;width:96vw;background:linear-gradient(120deg,#342329,#182027);border:1px solid #c4a369}
+  #mcard:has(.ws1607)>h2{background:none;padding:0;margin:0 0 6px}
+  .ws.ws1607{grid-template-columns:170px minmax(310px,1.08fr) minmax(330px,1fr);gap:18px;align-items:start}
+  .ws1607 .wsL{max-height:56vh;overflow:auto}
+  .ws1607 h4{color:#e4bd7b;margin:12px 0 7px}
+  .ws1607 .wsL span,.ws1607 h3{overflow-wrap:anywhere}
+  .ws1607 .revue{background:#14282b;border:1px solid #9a815b;padding:10px;text-align:center;min-width:0}
+  .ws1607 .revue h3{margin:3px auto;color:#ffe3a5;font-size:21px}
+  .ws1607 #wEtendard .doll{width:100%;max-width:none;height:126px;background:none;display:block}
+  .ws1607 canvas{display:block;width:100%;margin:7px 0}
+  .ws1607 .chips,.ws1607 .fils,.ws1607 nav{display:flex;gap:5px;flex-wrap:wrap}
+  .ws1607 .fils{margin:10px 0}
+  .ws1607 .fils label,.ws1607 .patron{display:flex;align-items:center;gap:7px;border:1px solid #b5996066;background:#15252a;padding:4px 8px;color:#f8e9c7;font-size:14px;cursor:pointer}
+  .ws1607 .fils input{padding:0;width:30px;height:28px;cursor:pointer;border:none;background:none}
+  .ws1607 button.on,.ws1607 .chips button.on{background:#e0bc79;color:#261b13}
+  .ws1607 .patron{text-align:left;width:100%;margin:10px 0;font-size:17px}
+  .ws1607 small{display:block;color:inherit;opacity:.8}
+  .ws1607 .doll.mini{width:52px;height:36px;flex:none;background:none}
+  .ws1607 .patron .doll{width:85px;height:57px}
+  .ws1607 .wsR{min-width:0}.ws1607 nav{margin:12px 0;border-block:1px solid #ba9d7044;padding:10px 0}
+  .ws1607 .chiffres{font-size:14px;color:#ebd4a8;margin-top:9px}
+  .ws1607 select,.ws1607 #wMono{background:#162e32;color:#f2dba7;border:1px solid #af9669;padding:7px}
+  .ws1607.parade .revue{grid-column:2/-1}
+  .ws1607.parade .wsR,.ws1607.parade #wEtendard{display:none}
+  @media(max-width:990px){.ws1607.parade .revue{grid-column:1/-1}}
+  @media(max-width:990px){.ws.ws1607{grid-template-columns:1fr 1fr}.ws1607 .wsL{grid-column:1/-1;display:flex;flex-direction:row;flex-wrap:wrap;max-height:90px}}
+  @media(max-width:690px){.ws.ws1607{grid-template-columns:1fr}}
   </style><h2>Atelier des régiments</h2>
   <p class="sub">${esc(sideName(ME()))} · Enregistrez un modèle, puis recrutez-le dans une de vos villes.</p>
-  <div class="ws ws1607">
-    <div class="wsL"><h4>Vos modèles</h4>
-      <button type="button" id="wNew">+ Nouveau modèle</button>
-      ${mine.map(x=>`<button type="button" class="${x.id===d.id?'on':''}" data-wd="${x.id}">${wsFlag(x,true)}<span>${esc(x.name)}<small>${wsPSStats(x).cost} or</small></span></button>`).join('')}
+  <div class="ws ws1607${wsParade&&!civil?' parade':''}">
+    <div class="wsL"><h4>Vos modèles</h4><button id="wNew">+ Nouveau modèle</button>
+    ${mine.map(x=>`<button class="${x.id===d.id?'on':''}" data-wd="${x.id}">${wsFlag(x,true)}<span>${esc(x.name)}<small>${wsPSStats(x).cost} or</small></span></button>`).join('')}</div>
+    <div class="revue"><h3 id="wTitre">${esc(d.name||name())}</h3><small>${u.n} · ${stats.men} hommes</small>
+      <div id="wEtendard">${wsFlag(d,false)}</div>
+      ${civil?'':`<canvas id="wTroupe" width="${wsParade?1580:920}" height="${wsParade?808:386}" aria-label="Aperçu du régiment"></canvas><button id="wVue">${wsParade?'Voir les détails':'Voir le régiment entier'}</button>`}
+      <div class="chiffres">${stats.cost} or · ${stats.days} jours · Moral ${stats.mor} · ${stats.km} km/jour</div>
     </div>
-    <div class="wsM">${wsFlag(d,false)}<h3>${u.n}</h3><p class="sub">${WS1607[d.base][2]}</p>
-      ${[...gear.slice(0,2),['Effectif',stats.men+' hommes'],['Moral',stats.mor],['Marche',stats.km+' km/jour'],['Formation',stats.days+' jours'],['Recrutement',stats.cost+' or']].map(([k,v])=>`<div class="wsStat"><span>${k}</span><b>${v}</b></div>`).join('')}
-    </div>
-    <div class="wsR">
-      <label class="nm"><span>Nom du régiment</span><input id="wName" maxlength="32" value="${esc(d.name)}" placeholder="${esc(name())}" autocomplete="off"></label>
-      ${controls('base','Corps de troupe',table)}
-      ${controls('train','Instruction',labels(WS_DRILL))}
-      <p class="sub">${stats.bonus===0?'Moral et frais ordinaires.':stats.bonus<0?'Formation accélérée, moral réduit de 10.':'Moral renforcé de 10, formation plus longue.'} ${city?'Recrutement en ville uniquement.':'Recrutement dans les bourgs et les villes.'}${need?' Ressources requises · '+esc(need)+'.':''}</p>
-      ${controls('cloth','Couleur de l’enseigne',labels(WS_CLOTH))}
-      ${controls('pattern','Motif',{croix:'Croix',sautoir:'Sautoir'})}
-    </div>
+    <div class="wsR"><label class="nm"><span>Nom du régiment</span><input id="wName" maxlength="32" value="${esc(d.name)}" placeholder="${esc(name())}"></label>
+    <nav>${Object.keys(nav).filter(k=>pages[k]).map(k=>`<button data-page="${k}" class="${wsOnglet===k?'on':''}">${nav[k]}</button>`).join('')}</nav>${pages[wsOnglet]}</div>
   </div>
   <p role="status" class="sub" id="wMsg"></p>
   <div class="row" style="justify-content:flex-end">
-    ${d.id!=null?'<button type="button" class="warn" id="wDel">Supprimer le modèle</button>':''}
-    <button type="button" id="wClose">Fermer</button>
-    <button type="button" id="wSave" class="go">Enregistrer le modèle</button>
+    ${d.id!=null?'<button type="button" class="warn" id="wDel">Supprimer le modèle</button><button id="wCopie">Dupliquer</button>':''}
+    <button type="button" id="wClose">Fermer</button><button type="button" id="wSave" class="go">Enregistrer le modèle</button>
   </div>`);
-  const card=$('mcard');card.classList.add('wide');
-  $('wName').oninput=e=>{d.name=e.target.value};
-  card.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
-    const scroll=card.scrollTop;
-    d[b.dataset.choice]=b.dataset.opt;renderWorkshop();card.scrollTop=scroll;
+  const card=$('mcard'),toile=$('wTroupe');card.classList.add('wide');
+  const refaire=()=>{const y=card.scrollTop;renderWorkshop();card.scrollTop=y};
+  const tracer=()=>{if(toile)wsRevue(toile,d,wsParade,performance.now()/1000)};
+  const maj=()=>{pavillons1607.delete(d);$('wEtendard').innerHTML=wsFlag(d,false);tracer()};
+  tracer();
+  if(toile&&!wsParade&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const boucle=()=>{if(!toile.isConnected||$('modal').hidden)return;tracer();setTimeout(boucle,90)};
+    setTimeout(boucle,90)
+  }
+  if($('wVue'))$('wVue').onclick=()=>{wsParade=!wsParade;refaire()};
+  if($('wCopie'))$('wCopie').onclick=()=>{wsParade=false;wsD={...d,id:null,name:d.name.slice(0,24)+' · copie'};refaire()};
+  if($('wMono'))$('wMono').oninput=e=>{d.initiales=e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);maj()};
+  if($('wNation'))$('wNation').onchange=e=>{wsPays=e.target.value;refaire()};
+  card.querySelectorAll('[data-patron]').forEach(b=>b.onclick=()=>{
+    wsD=wsSerie(pays,+b.dataset.patron);
+    if(!pool.includes(wsD.base))wsD.base=d.base;
+    wsOnglet='modele';refaire()
   });
+  card.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{wsOnglet=b.dataset.page;refaire()});
+  card.querySelectorAll('[data-fil]').forEach(b=>b.oninput=()=>{d[b.dataset.fil]=b.value;maj()});
+  $('wName').oninput=e=>{d.name=e.target.value;$('wTitre').textContent=d.name||name()};
+  card.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{d[b.dataset.choice]=b.dataset.opt;refaire()});
   card.querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>openWorkshop(+b.dataset.wd));
-  $('wNew').onclick=()=>{wsD=newDesign(d.base);renderWorkshop()};
+  $('wNew').onclick=()=>{wsD=newDesign(d.base);wsParade=false;wsOnglet='modele';refaire()};
   $('wClose').onclick=closeModal;
   $('wSave').onclick=()=>{
     const n=d.name.trim().slice(0,32)||name();
     if(mine.some(x=>x.id!==d.id&&x.name.toLowerCase()===n.toLowerCase())){$('wMsg').textContent='Un autre modèle porte déjà ce nom.';return}
     const old=desOf(d.id),inUse=old&&dInUse(d.id),record={...d,name:n};
-    if(old&&!inUse)Object.assign(old,record);
+    if(old&&!inUse){Object.assign(old,record);tenuesCarte1607.delete(old)}
     else{
       if(old)old.del=true;
       record.id=S.duid=Math.max(S.duid||0,...S.designs.map(x=>x.id||0))+1;

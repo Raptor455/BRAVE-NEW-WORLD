@@ -52,6 +52,9 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
 #help{right:max(12px,env(safe-area-inset-right,0px));bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 176px);padding:10px 12px;max-width:300px;font-size:13px;line-height:1.45;color:var(--muted)}
 #help b{color:var(--ink);font-weight:600}
 #camBtns{right:max(12px,env(safe-area-inset-right,0px));top:96px;padding:6px;display:flex;flex-direction:column;gap:4px}
+#camBtns #cRelief[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #dbb873;color:#ffdf89}
+#angleVue{position:absolute;right:calc(100% + 5px);bottom:39px;background:#132731ed;color:#ffe3aa;border:1px solid #ad9460;padding:7px 10px;border-radius:4px;font:12px Georgia,serif;white-space:nowrap}
+#angleVue input{display:block;margin:5px 0 0;width:106px;accent-color:#d7af61;cursor:pointer}
 #camBtns button{width:36px;padding:4px 0}
 @media (max-width:760px){#help{display:none}.brand span{display:none}#mm{width:160px;height:100px}#camBtns{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 124px)}}
 [hidden]{display:none!important}
@@ -104,6 +107,12 @@ button.on{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
     <button id="cZout" type="button" title="Dézoomer">−</button>
     <button id="cRl" type="button" title="Tourner la caméra">⟲</button>
     <button id="cRr" type="button" title="Tourner la caméra">⟳</button>
+    <button type="button" id="cMeteo" value="clair" aria-label="Météo visuelle : temps clair" title="Temps clair · passer à la pluie">☀</button>
+    <button type="button" id="cHeure" value="0" aria-label="Lumière · cycle" title="Cycle de lumière · passer au matin">◷</button>
+    <button type="button" id="cRelief" aria-pressed="false" title="Activer ou désactiver la vue oblique" style="font-size:11px">2,5D</button>
+    <label id="angleVue" hidden>Inclinaison <output id="valAngle">44°</output>
+      <input id="cAngle" type="range" aria-label="Inclinaison en vue rapprochée" min="30" max="70" step="1" value="44">
+    </label>
     <button id="cTac" type="button" title="Vue tactique (V)">▦</button>
   </div>
 

@@ -37,6 +37,21 @@ function perfReliefPx(P){
       const bois=couvert*(1-ss(1250,2150,hc));
       const mouche=(n-.5)*19+grain*(7+proche*13+bois*24);
       r+=(55-r)*bois*.79+mouche;gg+=(89-gg)*bois*.77+mouche;bb+=(65-bb)*bois*.72+mouche*.7;
+      // Glacis saisonnier dans les bassins tempérés. Le relief, les
+      // altitudes, la limite des neiges et les règles de route restent intacts.
+      if(x>7950&&x<13200&&y>1000&&y<4650&&proche){
+        const tempere=ss(7950,8270,x)*(1-ss(12500,13200,x))*ss(1000,1350,y)*(1-ss(3970,4650,y))*proche;
+        if(P.se==='Hiver'){
+          const gel=tempere*(.56+.24*n+.06*grain);
+          r+=(198-r)*gel;gg+=(202-gg)*gel;bb+=(194-bb)*gel
+        }else if(P.se==='Automne'){
+          r+=tempere*(24+7*n);gg-=tempere*9;bb-=tempere*4
+        }else if(P.se==='Été'){
+          r+=tempere*(14+10*n);gg+=tempere*3;bb-=tempere*6
+        }else{
+          r-=tempere*6;gg+=tempere*6;bb+=tempere*3
+        }
+      }
       // Lanières de cultures suggérées dans les bassins européens, pas un cadastre.
       if(x>7950&&y<4700&&proche&&vallon&&(biome===4||biome===8||biome===12)){
         // Groupes de champs pour les zooms intermédiaires, lanières de près.
@@ -46,7 +61,7 @@ function perfReliefPx(P){
         const a=sens?u:v,b=sens?v:u,fin=1-ss(.09,.55,pk);
         const groupe=hash(Math.floor(a*.72),Math.floor(b*.28));
         const lot=fin?hash(Math.floor(a*2.8),Math.floor(b*.8)):groupe;
-        const culture=proche*vallon*(1-bois)*(1-ss(550,1050,hc))*ss(.18,.57,n);
+        const culture=proche*vallon*(.54+.46*ss(.06,.39,pk))*(1-bois)*(1-ss(550,1050,hc))*ss(.18,.57,n);
         const paille=groupe*.7+lot*.3,haie=fin&&((a*2.8)%1<.075||(b*.8)%1<.04)?fin:0;
         const saison=P.se==='Été'?1:P.se==='Automne'?.65:WIN?-.6:0;
         r+=culture*saison*27;gg-=culture*Math.abs(saison)*13;bb+=culture*(WIN?35:-saison*8);
@@ -74,7 +89,7 @@ paintRelief=function(w,h){
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
-  ctx.save();if(!MONDE)ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
+  ctx.save();if(!MONDE||view.s>=2)ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;

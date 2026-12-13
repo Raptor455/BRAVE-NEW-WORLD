@@ -27,6 +27,13 @@ module.exports=async function plaine(p,base,root,rapport){
   console.log('Bataille navigateur 1440 × 900',stats);
   await p.screenshot({path:path.join(rapport,'plaine-js.jpg'),quality:92});
   assert.equal(stats.pause,false);
-  assert.deepEqual(stats.totaux,['p','e'].map(k=>charge.b[k].reduce((s,u)=>s+u.men,0)));
+  // L'exercice Godot est antérieur aux plafonds de 1607. Vérifier les
+  // effectifs déployés sans infléchir le scénario ni lire les maxima du jeu.
+  const maxima={mousquet:1200,piquiers:1200,arquebuse:1200,tercio:1500,enfants:600,
+    cuirass:500,reitres:500,chevleg:600,dragons:600,canleg:48};
+  assert.deepEqual(stats.totaux,['p','e'].map(k=>charge.b[k].reduce((s,u)=>{
+    assert.ok(maxima[u.t], 'Référence manquante pour '+u.t);
+    return s+Math.min(maxima[u.t],u.men)
+  },0)));
   assert.deepEqual(erreurs,[])
 };

@@ -243,15 +243,18 @@ function drawStatic(w,h,T){
   ctx.imageSmoothingEnabled=true;
   {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);
     if(MONDE)ctx.drawImage(relief.c,0,0,MW,MH);
-    // Deux glacis côté mer, recouverts côté terre par le masque suivant.
+    // Les fonds sont recouverts côté terre par le masque suivant.
+    if(MONDE&&s>=8)littoral19.mer(ctx,coast,x0,y0,x1,y1,s);
+    else{
     if(MONDE&&s>.35){
       ctx.save();ctx.lineJoin='round';
       ctx.strokeStyle='rgba(63,153,154,.22)';ctx.lineWidth=Math.min(13,20*z);coast();
       ctx.strokeStyle='rgba(145,207,190,.32)';ctx.lineWidth=Math.min(5,8*z);coast();
       ctx.restore()
     }
-    ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();
+    ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();}
     ctx.save();ctx.clip(landSmooth);ctx.drawImage(relief.land,0,0,MW,MH);ctx.restore();paintRelief(w,h)}
+  if(MONDE&&s>=3)paysage1607.cultures(x0,y0,x1,y1,s);
   // texture de détail, fixée au monde
   if(texPat&&s>=5){ctx.save();ctx.clip(landSmooth);const m=new DOMMatrix().scale(.08);texPat.setTransform(m);ctx.fillStyle=texPat;ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
   // territoires
@@ -261,25 +264,32 @@ function drawStatic(w,h,T){
   // frontières : entre maîtres différents, plus discrètes entre villes d'un même maître quand on zoome
   for(const B of BORDER){if(!B.bb){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of B.pts){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}B.bb=[a,b,c,d]}if(B.bb[2]<vx0||B.bb[0]>vx1||B.bb[3]<vy0||B.bb[1]>vy1)continue;const oa=ownerN(B.a),ob=ownerN(B.b);
     if(oa===ob){if(s<1.4)continue;ctx.strokeStyle='rgba(70,50,30,.22)';ctx.lineWidth=1*z;ctx.setLineDash([4*z,4*z])}
-    else{ctx.setLineDash([]);ctx.strokeStyle='rgba(40,28,16,.75)';ctx.lineWidth=Math.max(1.4*z,.35)}
+    else{ctx.setLineDash([]);ctx.strokeStyle='rgba(40,28,16,.75)';ctx.lineWidth=MONDE?Math.max(1.4*z,Math.min(3.1*z,.35)):Math.max(1.4*z,.35);ctx.lineJoin='round'}
     ctx.beginPath();B.pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
     
   }
   }ctx.setLineDash([]);
   ctx.restore();
   // côtes
-  if(s>3){ctx.strokeStyle='rgba(222,202,146,.95)';ctx.lineWidth=.16;coast();ctx.strokeStyle='rgba(235,248,248,.5)';ctx.lineWidth=.03;ctx.save();ctx.translate(.07,.07);coast();ctx.restore()}
-  ctx.strokeStyle='rgba(60,45,28,.85)';ctx.lineWidth=Math.max(1.1*z,.012);coast();
+  if(MONDE&&s>=8)littoral19.rive(ctx,coast,x0,y0,x1,y1,s);
+  else if(s>3){ctx.strokeStyle='rgba(222,202,146,.95)';ctx.lineWidth=.16;coast();ctx.strokeStyle='rgba(235,248,248,.5)';ctx.lineWidth=.03;ctx.save();ctx.translate(.07,.07);coast();ctx.restore()}
+  if(!MONDE||s<8){ctx.strokeStyle='rgba(60,45,28,.85)';ctx.lineWidth=Math.max(1.1*z,.012);coast();}
   // lacs et fleuves
   ctx.fillStyle='#5b8996';for(const [lo,la,rx,ry] of LAKES){const [x,y]=prj(lo,la);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill()}
   ctx.strokeStyle='#5b8996';ctx.lineCap='round';ctx.lineJoin='round';
-  const rivPath=r=>{ctx.beginPath();ctx.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2;ctx.quadraticCurveTo(r[k][0],r[k][1],mx,my)}ctx.lineTo(r[r.length-1][0],r[r.length-1][1])};
+  const rivPath=(r,fin)=>{ctx.beginPath();ctx.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2;ctx.quadraticCurveTo(r[k][0],r[k][1],mx,my)}if(fin)ctx.lineTo(fin.x,fin.y);else ctx.lineTo(r[r.length-1][0],r[r.length-1][1])};
   const rw=Math.max(1.4*z,.25);
   // carte du monde : seulement les fleuves de la tuile, et de loin les plus grands ; largeur selon la taille du fleuve
   if(MONDE){const omax=s<.15?1:s<.4?2:s<1?3:s<2.5?4:5;for(const L of MD_LAKES){if(!L.b){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of L.P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}L.b=[a,b,c,d]}
       if(L.b[2]<vx0||L.b[0]>vx1||L.b[3]<vy0||L.b[1]>vy1)continue;ctx.beginPath();L.P.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
-    for(let k=0;k<RIV.length;k++){const o=RIVO[k],b=RIVD[k].b;if(o>omax||b[2]<vx0-2||b[0]>vx1+2||b[3]<vy0-2||b[1]>vy1+2)continue;const r=RIV[k],w=rw*[0,2.2,1.6,1.2,.9,.7][o];
-      rivPath(r);ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=w+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=w;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=w*.3;ctx.stroke()}}
+    for(let k=0;k<RIV.length;k++){const o=RIVO[k],b=RIVD[k].b;if(o>omax||b[2]<vx0-4||b[0]>vx1+4||b[3]<vy0-4||b[1]>vy1+4)continue;const r=RIV[k],w=rw*[0,2.2,1.6,1.2,.9,.7][o];
+      const fin=s>=12?littoral19.embouchure(k):null;
+      rivPath(r,fin);if(s>=12){
+        campagne17.riviere(ctx,w,z);
+        if(fin&&inV(fin.X,fin.Y,3))littoral19.estuaire(ctx,fin);
+        continue
+      }
+      ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=w+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=w;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=w*.3;ctx.stroke()}}
   else for(const r of RIV){rivPath(r);ctx.strokeStyle='rgba(52,62,44,.55)';ctx.lineWidth=rw+Math.max(1.2*z,.12);ctx.stroke();ctx.strokeStyle='#4f8fa3';ctx.lineWidth=rw;ctx.stroke();ctx.strokeStyle='rgba(200,235,240,.55)';ctx.lineWidth=rw*.3;ctx.stroke()}
   // relief et forêts
   // sommets : trois densités selon le zoom, dessinés d'un seul tenant ; de très près, place aux rochers et éboulis (fineDetail)
@@ -287,7 +297,7 @@ function drawStatic(w,h,T){
   // de près : fermes, hameaux et bosquets semés autour des routes
   if(false){const cell=7,cx0=Math.floor(x0/cell),cy0=Math.floor(y0/cell),cx1=Math.ceil(x1/cell),cy1=Math.ceil(y1/cell);
     for(let i=cx0;i<=cx1;i++)for(let j=cy0;j<=cy1;j++){const h=hash(i+31,j-17);if(h>.22)continue;const x=(i+hash(j,i+5))*cell,y=(j+hash(i+9,j))*cell;if(!landFast(x,y))continue;const t=terrainAt(x,y);if(t!=='plaine'&&t!=='collines')continue;parcel(x,y,3.4,2.2,h*11,h<.1,z)}}
-  if(s>=3){const cell=2.5,cx0=Math.floor(x0/cell),cy0=Math.floor(y0/cell),cx1=Math.ceil(x1/cell),cy1=Math.ceil(y1/cell),PP={},P=k=>PP[k]||(PP[k]=new Path2D());
+  if(!MONDE&&s>=3){const cell=2.5,cx0=Math.floor(x0/cell),cy0=Math.floor(y0/cell),cx1=Math.ceil(x1/cell),cy1=Math.ceil(y1/cell),PP={},P=k=>PP[k]||(PP[k]=new Path2D());
     // fermes à taille réelle, tracées par lots (un seul remplissage par style)
     const quad=(q,cx,cy,co,si,a,b,c,d)=>{const pt=(u,v)=>[cx+u*co-v*si,cy+u*si+v*co];q.moveTo(...pt(a,b));q.lineTo(...pt(c,b));q.lineTo(...pt(c,d));q.lineTo(...pt(a,d));q.closePath()};
     for(let i=cx0;i<=cx1;i++)for(let j=cy0;j<=cy1;j++){const h=hash(i,j);if(h>.32)continue;const x=(i+hash(j,i))*cell,y=(j+hash(i+7,j))*cell;if(!landFast(x,y))continue;
@@ -302,7 +312,10 @@ function drawStatic(w,h,T){
     F('bm','rgba(80,96,60,.45)');F('bf','rgba(62,92,50,.55)');F('fr','rgba(206,188,112,.6)');F('fg','rgba(132,160,84,.55)');
     St('lr','rgba(150,126,60,.55)',Math.max(.6*z,.9*.025));St('lg','rgba(84,112,52,.55)',Math.max(.6*z,.9*.025));St('fo','rgba(90,70,40,.35)',Math.max(.5*z,.9*.015));
     F('hs','rgba(70,48,30,.8)');F('hw','#efe6d2');F('hr','#b9653f');F('hw2','rgba(150,135,110,.6)');F('hr2','rgba(110,50,30,.55)')}
-  if(s>=20)fineDetail(x0,y0,x1,y1,s,z);
+  if(s>=20){
+    ctx.save();if(MONDE)ctx.clip(landSmooth);
+    fineDetail(x0,y0,x1,y1,s,z);ctx.restore()
+  }
   drawChemins(x0,y0,x1,y1,s,z);
   drawVillagesStatic(x0,y0,x1,y1,s,z);
   // routes
@@ -310,6 +323,7 @@ function drawStatic(w,h,T){
   drawTowns(s,z,inV,false);
 }
 function drawDynamic(w,h,s,z,inV){
+  if(MONDE&&s>=16)littoral19.houle(ctx,w,h,s);
   drawTowns(s,z,inV,true);
   {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
   // itinéraires
@@ -379,10 +393,11 @@ function drawRoads(s,z,inV){
     if(e.type==='mer')continue;
     if(e.type==='detroit'){if(s<.35)continue;ctx.setLineDash([3*z,5*z]);ctx.strokeStyle='rgba(225,240,240,.55)';ctx.lineWidth=1.2*z;ctx.beginPath();if(e.sv)e.sv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y));else{ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}ctx.stroke();continue}
     if(edgeSnow(e,se))shut.push(e);
+    if(MONDE&&e.type!=='col'&&s>=7){campagne17.route(e,s,z);continue}
     if(MONDE&&e.type!=='col'){
-      const w=Math.max((e.type==='via'?2.6:e.type==='route'?2.2:1.85)*z,.028);
+      const w=Math.max((e.type==='via'?2.6:e.type==='route'?2.2:1.85)*z,.057);
       ctx.setLineDash([]);
-      for(const [largeur,couleur] of [[2.8,'#55331c46'],[1.65,'#785332cb'],[1,'#e0bc80']]){
+      for(const [largeur,couleur] of [[4.1,'#65421d28'],[2.63,'#54381d35'],[1.66,'#795034b8'],[1.13,'#d8ad74'],[.52,'#efd5a284']]){
         ctx.lineWidth=w*largeur;ctx.strokeStyle=couleur;stroke(e)
       }
       continue
@@ -445,7 +460,15 @@ function fineDetail(x0,y0,x1,y1,s,z){
       if(h>.9)trees.push([x+c*.45,y+(hash(j,i)-.5)*c,c*.1,false])}
     else{if(h<.12)trees.push([x+(hash(j,i)-.5)*c,y+(hash(i,j+9)-.5)*c,c*(.1+h*.6),h<.06]);else if(h<.2)dot('bush',x,y,c*.05)}
   }
-  if(COLLECT)for(const q of trees)COLLECT.push(q);else if(!NOTERR)for(const [x,y,r,d] of trees)tree(x,y,r,d);
+  if(COLLECT)for(const q of trees)COLLECT.push(q);else if(!NOTERR){
+    if(MONDE){
+      // Les données collectées pour le moteur de bataille restent identiques.
+      // Ne changer que le dessin des arbres, ordonnés de l'arrière vers l'avant.
+      const [lon,lat]=unprj((x0+x1)/2,(y0+y1)/2);
+      const region=terroirs1607.region(lon,lat),saison=seasonAt((x0+x1)/2,(y0+y1)/2).toLowerCase();
+      campagne17.bosquets(ctx,trees,region,saison)
+    }else for(const [x,y,r,d] of trees)tree(x,y,r,d)
+  }
   const F=(k,col)=>{if(L[k]){ctx.fillStyle=col;ctx.fill(L[k])}},St=(k,col,wd,dash)=>{if(L[k]){ctx.strokeStyle=col;ctx.lineWidth=wd;if(dash)ctx.setLineDash(dash);ctx.stroke(L[k]);if(dash)ctx.setLineDash([])}};
   ctx.lineCap='butt';const lw=Math.max(z*.8,c*.012);
   // sillons, rangs de vigne et d'oliviers : motifs répétés (un seul remplissage par culture)

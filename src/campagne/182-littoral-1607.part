@@ -1,0 +1,453 @@
+/* ================= CAMPAGNE 1607 · MER ET LITTORAL ================= */
+// Uniquement du dessin. Les cases, les positions et le temps appartiennent
+// au moteur. Les motifs locaux ne consomment pas le hasard de la partie.
+const littoral19=(()=>{
+  const {trait,pol,rond}=formesMiniatures;
+  const {hasard,toile}=terroirs1607;
+  const {sin,cos,hypot,ceil,floor,min,max,abs}=Math;
+  const tau=2*Math.PI,cache=new Map(),maille=12;
+  let index=null;
+  // Même courbe quadratique que landSmooth. L'ordre des points détermine
+  // le côté mer, même sur les îles dont l'anneau est parcouru en sens inverse.
+  function indexer(){
+    index=new Map();
+    for(const P of LAND){
+      let aire=0;
+      for(let a=P[P.length-1],i=0;i<P.length;a=P[i++])aire+=a[0]*P[i][1]-a[1]*P[i][0];
+      const sens=aire>0?1:-1;
+      for(let i=0;i<P.length;i++){
+        const [u,v]=P[i],[a,b]=P[(i+P.length-1)%P.length],[c,d]=P[(i+1)%P.length];
+        const x=(a+u)/2,y=(b+v)/2,X=(c+u)/2,Y=(d+v)/2;
+        const seg={x,y,u,v,X,Y,sens};
+        for(let j=floor(min(y,Y,v)/maille);j<=floor(max(y,Y,v)/maille);j++)
+          for(let k=floor(min(x,X,u)/maille);k<=floor(max(x,X,u)/maille);k++){
+            const cle=j*65536+k;
+            if(!index.has(cle))index.set(cle,[]);
+            index.get(cle).push(seg)
+          }
+      }
+    }
+  }
+  function echantillons(i,j){
+    if(!index)indexer();
+    const cle=j*65536+i,troncons=index.get(cle);
+    if(!troncons)return [];
+    if(cache.has(cle))return cache.get(cle);
+    const liste=[];
+    for(const {x,y,u,v,X,Y,sens} of troncons){
+      const n=ceil((hypot(x-u,y-v)+hypot(X-u,Y-v))/.105);
+      for(let l=0;l<n;l++){
+        const t=(l+.5)/n,q=1-t,px=x*q*q+2*q*t*u+X*t*t,py=y*q*q+2*q*t*v+Y*t*t;
+        if(floor(px/maille)!==i||floor(py/maille)!==j)continue;
+        const dx=(u-x)*q+(X-u)*t,dy=(v-y)*q+(Y-v)*t,D=hypot(dx,dy);
+        if(!D)continue;
+        const nx=sens*dy/D,ny=-sens*dx/D;
+        const h=max(demH(px-nx*1.6,py-ny*1.6,1),.63*demH(px-nx*3.2,py-ny*3.2,1));
+        const bruit=vnoise(.52*px,.52*py),relief=ss(42,158,h+63*bruit-33)
+          *ss(.19,.72,vnoise(.86*px,.86*py)+.24*vnoise(4.7*px,4.7*py));
+        liste.push({x:px,y:py,nx,ny,pas:2*D/n,bruit,relief,graine:hash(px*913,py*631)})
+      }
+    }
+    if(cache.size>=160)cache.delete(cache.keys().next().value);
+    cache.set(cle,liste);return liste
+  }
+  function bord(a,b,c,d){
+    const P=[];
+    for(let j=floor(b/maille);j<=floor(d/maille);j++)
+      for(let i=floor(a/maille);i<=floor(c/maille);i++)
+        for(const pt of echantillons(i,j))if(pt.x>=a&&pt.x<c&&pt.y>=b&&pt.y<d)P.push(pt);
+    return P
+  }
+  // Texture périodique en coordonnées monde, étirée dans le sens du vent.
+  // Deux plans dissocient les fonds du grain visible en surface.
+  let fond,rides,lavis,bain;
+  function aquarelle(){
+    const N=768,R=hasard(823795);
+    fond=toile(N,N);rides=toile(N,N);
+    const g=fond.getContext('2d'),r=rides.getContext('2d');
+    g.fillStyle='#225668';g.fillRect(0,0,N,N);
+    for(const [w,h,a] of [[4,6,.58],[9,13,.34],[21,37,.22],[41,128,.17],[84,298,.14],[251,624,.13]]){
+      const im=toile(w+2,h+2),q=im.getContext('2d'),p=q.createImageData(w+2,h+2);
+      const gris=Array.from({length:w*h},()=>R());
+      for(let i=0;i<p.data.length;i+=4){
+        const v=gris[floor(i/4/(w+2))%h*w+i/4%(w+2)%w];
+        p.data[i]=11+72*v;p.data[i+1]=64+117*v;p.data[i+2]=87+93*v;p.data[i+3]=255
+      }
+      q.putImageData(p,0,0);g.globalAlpha=a;g.drawImage(im,1,1,w,h,0,0,N,N)
+    }
+    r.lineCap='round';
+    for(let i=0;i<9300;i++){
+      const x=N*R(),y=N*R(),l=1+R()**4*29,dy=R()*3-1.25,v=R();
+      r.strokeStyle=v<.53?'#0c40432b':v<.91?'#b6e4d231':v<.986?'#dcffe851':'#fff7ca8c';
+      r.lineWidth=v<.53?1+2.4*R():.56+1.1*R();
+      for(const u of x+l+3>N?[x,x-N]:[x])for(const b of y<5?[y,y+N]:y>N-5?[y,y-N]:[y]){
+        r.beginPath();r.moveTo(u,b);r.bezierCurveTo(u+l*.32,b+dy+1,u+l*.51,b-1,u+l,b+dy);r.stroke()
+      }
+    }
+    lavis=['#53b19a','#95d7ad','#1b524e','#dcd693'].map(t=>{
+      const c=toile(128,128),q=c.getContext('2d'),v=q.createRadialGradient(64,64,0,64,64,64);
+      for(const [k,o] of [[0,'ff'],[.4,'b8'],[.75,'3b'],[1,'00']])v.addColorStop(k,t+o);
+      q.fillStyle=v;q.fillRect(0,0,128,128);return c
+    })
+  }
+  function motif(g,im,p,a,b,c,d){
+    const pat=g.createPattern(im,'repeat');
+    pat.setTransform(new DOMMatrix().scale(p));g.fillStyle=pat;
+    g.fillRect(a,b,c-a,d-b)
+  }
+  function mer(g,coast,a,b,c,d,s){
+    if(!fond)aquarelle();
+    g.save();g.lineCap=g.lineJoin='round';
+    g.globalAlpha=.91;motif(g,fond,.017,a,b,c,d);
+    // Les dégradés de plusieurs kilomètres ne nécessitent pas de calcul
+    // au pixel près. Marge de deux pixels pour interpoler entre les tuiles.
+    const P=bord(a-3.2,b-3.2,c+3.2,d+3.2);
+    if(P.length){
+      const e=min(s,24),w=Math.round((c-a)*e),h=Math.round((d-b)*e);
+      if(!bain||bain.width!==w+4||bain.height!==h+4)bain=toile(w+4,h+4);
+      const m=bain.getContext('2d');
+      m.resetTransform();m.clearRect(0,0,w+4,h+4);
+      m.setTransform(e,0,0,e,2-a*e,2-b*e);
+      for(const {x,y,pas,relief:f,bruit:v} of P){
+        const L=1.26+1.62*v-.73*f;
+        m.globalAlpha=min(1,pas*1.27/L);m.drawImage(lavis[0],x-L,y-L,2*L,2*L)
+      }
+      for(const {x,y,nx,ny,pas,relief:f,bruit:v,graine:k} of P){
+        const L=.34+.58*v-.21*f+.19*vnoise(x*3,y*3);
+        m.globalAlpha=min(1,pas*1.88/L);m.drawImage(lavis[1],x-L,y-L,2*L,2*L);
+        if(k<.36){
+          const D=.29+vnoise(3*x,3*y)*1.51,l=.14+v*.45;
+          m.globalAlpha=.17+f*.2;m.drawImage(lavis[2],x+nx*D-l,y+ny*D-l*.74,l*2,l*1.48)
+        }
+        const r=.18+.27*v+.078*k;
+        m.globalAlpha=min(1,pas*1.57/r);m.drawImage(lavis[3],x-r,y-r,r*2,r*2)
+      }
+      g.globalAlpha=1;
+      g.drawImage(bain,a-2/e,b-2/e,(w+4)/e,(h+4)/e)
+    }
+    g.globalAlpha=.29+.57*ss(8,88,s);motif(g,rides,.011,a,b,c,d);g.restore()
+  }
+  // Blocs facettés, talus et plages. La hauteur est visuelle uniquement.
+  function pierre(g,x,y,w,h,R,haute){
+    const a=.17+.28*R(),b=.05+R()*.25,t=R();
+    g.save();g.translate(x,y);g.transform(w,0,(t-.5)*.85*w,h,0,0);
+    rond(g,'#132d2c55',.25,.04,1.35,.28);
+    pol(g,'#393832',-1,0,-.79,-.76,-a,-1.12,.57,-1,.89,-.62,1,-.13,.54,.18,-.54,.13);
+    pol(g,t<.45?'#85715a':'#978067',-1,0,-.79,-.76,-a,-1.12,.18,-.6,-b,.06);
+    pol(g,t<.6?'#5c4e41':'#70604b',-b,.06,.18,-.65,.57,-1,.89,-.62,.54,.18);
+    pol(g,t<.6?'#c6ac82':'#dfc89c',-.92,-.43,-.79,-.76,-a,-1.12,.57,-1,.25,-.71,-.38,-.59);
+    if(haute){
+      for(let k=0;k<7;k++){
+        const u=R()*1.61-.86,v=.41+R()*.31;
+        trait(g,k%2?'#e7ce925f':'#281d208c',.037+R()*.04,u,-v,u-.093,-v*.56,u-.072,-R()*.21)
+      }
+      trait(g,'#efd39c72',.035,-.9,-.16,-.41,-.18,.24,-.28,.67,-.32);
+      pol(g,t>.44?'#807839':'#6b6d38',-.8,-.8,-.37,-1.12,.15,-1.19,.57,-.98,.28,-.89,-.32,-.78);
+      trait(g,'#cdbb6c',.056,-.75,-.84,-.33,-1.1,.13,-1.14)
+    }
+    g.restore()
+  }
+  function rive(g,coast,a,b,c,d,s){
+    const P=bord(a-1.4,b-1.4,c+1.4,d+1.4);
+    if(!P.length)return;
+    g.save();g.lineCap=g.lineJoin='round';
+    for(const [l,t] of [[.33,'#58431e57'],[.21,'#b99f6a'],[.12,'#e3ce96']]){
+      g.lineWidth=l;g.strokeStyle=t;coast()
+    }
+    const pics=[];
+    for(const {x,y,nx,ny,bruit:v,relief:f,graine:k,pas} of P){
+      const R=hasard(1+floor(k*2147483646)),tx=ny,ty=-nx;
+      const plage=.037+(.04+.117*v+.091*vnoise(x*3.6,y*3.6))*(1-f);
+      const sable=(u,w,l,t)=>{
+        const i=x+nx*u,j=y+ny*u;
+        trait(g,t,w,i-l*tx,j-l*ty,i+l*tx,j+l*ty)
+      };
+      sable(-.035,.122+plage,pas*.75,'#c5aa7548');
+      sable(.012,.051+plage,pas*.69,'#edda9d62');
+      if(s<16)continue;
+      for(let l=0;l<8;l++)sable((R()-.43)*plage,.004+R()*.015,pas*R()*.71,l%2?'#99723e5a':'#fff2c198');
+      sable(.04+plage*.32,.015+R()*.019,pas*.64,'#fff5caac');
+      const rocs=ss(.44,.81,vnoise(x*1.37,y*1.37)+f*.31);
+      if(R()<rocs*.29){
+        const D=.135+R()**2*.53,W=(.017+R()*.077)*(.73+.69*f);
+        const u=x+nx*D,j=y+ny*D;
+        rond(g,'#23504c66',u,j,W*1.65,W*.89);
+        trait(g,'#fffee3ab',.021,u-1.29*W,j+.12*W,u-.65*W,j+.38*W,u+W,j+.21*W);
+        pierre(g,u,j,W,W*(.43+.5*R()),R,false);
+        for(let n=0;n<3;n++){
+          const z=W*(.14+.49*R());
+          pierre(g,u+(R()-.5)*W*3.8,j+W*.74*R(),z,z*.58,R,false)
+        }
+      }
+      for(let l=0;l<rocs*4+f*2;l++){
+        const w=.012+R()**3*.052,u=.24*R()-.078,j=pas*(R()-.5);
+        pierre(g,x+nx*u+tx*j,y+ny*u+ty*j,w,w*(.53+.21*R()),R,false)
+      }
+      if(f>.18&&k>.25-f*.12){
+        const h=(.041+f*(.11+.27*v))*(.49+R()*.99),u=-.003+R()*.127;
+        pics.push([x-nx*u,y-ny*u,.047+f*(.046+R()*.115),h,R])
+      }
+    }
+    pics.sort((a,b)=>a[1]-b[1]);
+    for(const pic of pics)pierre(g,...pic,true);
+    g.restore()
+  }
+  // Les dernières coordonnées des rivières sont parfois décalées par
+  // rapport au rivage lissé. On ne raccorde que les extrémités libres.
+  const deltas=new Map();
+  let jonctions,masqueMer;
+  const exutoires=new Map();
+  function debouches(a,b,c,d){
+    const res=[];
+    for(let i=floor(a/maille);i<=floor(c/maille);i++)for(let j=floor(b/maille);j<=floor(d/maille);j++){
+      const K=j*65536+i;
+      if(!exutoires.has(K)){
+        const groupe=[];
+        for(let k=0;k<RIVD.length;k++){
+          const P=RIVD[k].P,[x,y]=P[P.length-1];
+          if(floor(x/maille)!==i||floor(y/maille)!==j)continue;
+          const e=embouchure(k);if(e)groupe.push(e)
+        }
+        exutoires.set(K,groupe)
+      }
+      res.push(...exutoires.get(K))
+    }
+    return res
+  }
+  function embouchure(k){
+    if(deltas.has(k))return deltas.get(k);
+    deltas.set(k,null);
+    if(!jonctions)jonctions=new Set(RIV.map(r=>r[0].join(',')));
+    const P=RIVD[k].P,[x,y]=P[P.length-1],[a,b]=P[P.length-2];
+    if(jonctions.has(x+','+y))return null;
+    const L=hypot(x-a,y-b);
+    if(L<.01)return null;
+    const ux=(x-a)/L,uy=(y-b)/L,w=.25*[0,2.2,1.6,1.2,.9,.7][RIVO[k]];
+    let D=1.48,m=null;
+    for(const p of bord(x-1.5,y-1.5,x+1.5,y+1.5)){
+      const d=hypot(p.x-x,p.y-y);
+      if(d<D){m=p;D=d}
+    }
+    if(!m)return null;
+    let {x:X,y:Y,nx,ny}=m;
+    const eau=(x-X)*nx+(y-Y)*ny>0;
+    if(eau){
+      // Tronquer le tout dernier segment au croisement, sans toucher à RIV.
+      if(!landCtx.isPointInPath(landSmooth,a,b))return null;
+      let bas=0,haut=1;
+      for(let j=0;j<13;j++){
+        const t=(bas+haut)/2;
+        if(landCtx.isPointInPath(landSmooth,a+(x-a)*t,b+(y-b)*t))bas=t;else haut=t
+      }
+      X=a+(x-a)*bas;Y=b+(y-b)*bas;
+      if(hypot(X-x,Y-y)>1.62)return null;
+      let d=1;
+      for(const p of bord(X-.35,Y-.35,X+.35,Y+.35)){
+        const l=hypot(p.x-X,p.y-Y);
+        if(l<d){d=l;nx=p.nx;ny=p.ny}
+      }
+    }
+    const traversant=!eau&&(X-x)*ux+(Y-y)*uy<-.45*D&&D>.38;
+    if(traversant&&landCtx.isPointInPath(landSmooth,(x+a)/2,(y+b)/2))return null;
+    if(traversant||landCtx.isPointInPath(landSmooth,X+nx*.49,Y+ny*.49)){
+      // Le bras le plus proche peut être un cordon littoral très étroit.
+      // Retenir alors la sortie ouverte sur la mer, en remontant le chenal.
+      let cout=Infinity;
+      for(const p of bord(x-2,y-2,x+2,y+2)){
+        const l=hypot(p.x-x,p.y-y);
+        if(l>1.92||p.nx*ux+p.ny*uy<(traversant?.25:-.12))continue;
+        const score=l+.63*abs((p.x-x)*uy-(p.y-y)*ux)-.36*(p.nx*ux+p.ny*uy);
+        if(score>=cout||landCtx.isPointInPath(landSmooth,p.x+p.nx*.84,p.y+p.ny*.84))continue;
+        X=p.x;Y=p.y;nx=p.nx;ny=p.ny;cout=score
+      }
+      if(!Number.isFinite(cout))return null
+    }
+    const amont=max(0,(x-X)*ux+(y-Y)*uy);
+    const rec=min(.72+amont*.68,L-amont-.025);
+    if(rec<=0)return null;
+    const q={x:x-ux*(rec+amont),y:y-uy*(rec+amont),ux,uy,X,Y,nx,ny,w,rec,traversant};
+    deltas.set(k,q);return q
+  }
+  function estuaire(g,{x,y,ux,uy,X,Y,nx,ny,w,rec}){
+    const L=hypot(X-x,Y-y),R=hasard(floor(X*743+Y*167)),large=.12+w*.84;
+    g.save();g.lineJoin=g.lineCap='round';
+    // La forme s'élargit entre les deux rives jusqu'au banc de sable.
+    const P=[];
+    for(let j=0;j<=22;j++){
+      const t=j/22,q=1-t,a=x+ux*rec*.82,b=y+uy*rec*.82,c=X-nx*L*.36,d=Y-ny*L*.36;
+      const U=q*q*q*x+3*t*q*q*a+3*t*t*q*c+t*t*t*X,V=q*q*q*y+3*t*q*q*b+3*t*t*q*d+t*t*t*Y;
+      const dx=q*q*(a-x)+2*q*t*(c-a)+t*t*(X-c),dy=q*q*(b-y)+2*q*t*(d-b)+t*t*(Y-d);
+      const h=hypot(dx,dy)||1;
+      P.push([U,V,dy/h,-dx/h,w*.5+large*t*t*.56])
+    }
+    for(const [l,c] of [[.106,'#5c5b35a0'],[.061,'#aa985f'],[.029,'#dec18b'],[.013,'#3c584b'],[0,'#407777'],[-.019,'#548a88']]){
+      g.beginPath();
+      for(const e of [1,-1])for(let j=0;j<P.length;j++){
+        const [u,v,i,h,r]=P[e>0?j:P.length-1-j],z=(r+l)*e;
+        g.lineTo(u+z*i,v+z*h)
+      }
+      g.closePath();g.fillStyle=c;g.fill()
+    }
+    for(const [u,v,i,h,r] of P)for(const e of [1,-1]){
+      const z=e*(r+R()*.078+.026),a=u+z*i,b=v+z*h;
+      rond(g,'#6c6a36c4',a,b,.036,.021);
+      for(let j=0;j<3;j++)trait(g,j?'#51572c':'#bfad5a',.011,a,b,a+.038*R()-.019,b-R()*.071);
+      const l=e*r*(.43+.4*R());
+      trait(g,'#b6dbc38d',.009,u+l*i,v+l*h,u+l*i-.072*h,v+l*h+.072*i)
+    }
+    // L'eau chargée de sédiments ne doit jamais recouvrir la rive
+    // opposée d'un estuaire étroit ou un îlot à proximité de la sortie.
+    if(!masqueMer){
+      masqueMer=new Path2D(landSmooth);
+      masqueMer.rect(0,0,MW,MH)
+    }
+    g.clip(masqueMer,'evenodd');
+    g.translate(X,Y);g.rotate(Math.atan2(ny,nx));
+    const distance=.89+1.63*w,B=w*.5+large*.56;
+    const plume=g.createLinearGradient(-.07,0,distance,0);
+    for(const [v,c] of [[0,'#548a88'],[.22,'#529b8fec'],[.52,'#67ad96a6'],[1,'#82c4aa00']])plume.addColorStop(v,c);
+    g.beginPath();g.moveTo(-.035,-B);g.bezierCurveTo(.39,-B*1.1,.55,-B*2.18,distance,-B*1.68);
+    g.lineTo(distance,B*1.46);g.bezierCurveTo(.61,B*1.83,.17,B*1.1,-.035,B);g.closePath();g.fillStyle=plume;g.fill();
+    for(const e of [1,-1]){
+      g.beginPath();g.moveTo(-.03,B*e);g.quadraticCurveTo(.28,B*1.08*e,.49,B*1.58*e);
+      g.quadraticCurveTo(.15,B*1.19*e,-.065,(B+.079)*e);g.fillStyle='#dbc28bcf';g.fill()
+    }
+    for(let j=0;j<52;j++){
+      const u=R()*distance*.85,v=(R()-.5)*B*(1.36+u),l=.028+.19*R();
+      trait(g,j%2?'#beecd053':'#2a625c59',.006+.016*R(),u,v,u+l,v+v*l*.39)
+    }
+    g.restore()
+  }
+  // Un petit masque par secteur permet de tester les reflets du large
+  // sans relire le grand canevas ni refaire le contour du monde par image.
+  const masques=new Map();
+  function auLarge(x,y){
+    const i=floor(x/maille),j=floor(y/maille),cle=j*65536+i;
+    if(!masques.has(cle)){
+      const q=toile(96,96).getContext('2d',{willReadFrequently:true});
+      q.setTransform(8,0,0,8,-i*96,-j*96);
+      q.fill(landSmooth);q.lineWidth=1.05;q.stroke(landSmooth);
+      if(masques.size>=64)masques.delete(masques.keys().next().value);
+      masques.set(cle,q.getImageData(0,0,96,96).data)
+    }
+    return !masques.get(cle)[4*(floor(y*8-j*96)*96+floor(x*8-i*96))+3]
+  }
+  function houle(g,w,h,s){
+    const [a,b]=toWorld(0,0),[c,d]=toWorld(w,h),t=S.day*DAY_S;
+    g.save();g.lineCap='round';
+    if(s>=32){
+      const pas=s<61?1.45:.74;
+      for(let i=floor(a/pas);i<=c/pas;i++)for(let j=floor(b/pas);j<=d/pas;j++){
+        const r=hash(i,j),x=(i+r)*pas,y=(j+hash(j+76,i))*pas;
+        if(!auLarge(x,y))continue;
+        const f=sin(t*(1.16+.47*r)+x*1.77+y*6.23);
+        if(f<-.21)continue;
+        const u=x+.047*sin(t+4*y),v=y+.091*sin(t*.7+3*x+y),l=(.06+.25*r*r)*(1+.29*f);
+        g.globalAlpha=(f+.21)*.39;
+        trait(g,'#103f4da0',.035,u-l,v+.029,u,v+.045,u+l*.31,v+.02);
+        trait(g,'#faefc9cd',.013,u-l,v,u-.2*l,v+.014,u+l*.38,v);
+        trait(g,'#c6e2d3a6',.009,u+l*.54,v,u+l,v-.016)
+      }
+    }
+    const sorties=debouches(a-4.7,b-4.7,c+4.7,d+4.7);
+    for(const {x,y,nx,ny,bruit:v,graine:k,pas} of bord(a-.9,b-.9,c+.9,d+.9)){
+      if(sorties.some(e=>hypot(x-e.X,y-e.Y)<e.w*1.46+.09||
+          e.traversant&&hypot(x-e.x,y-e.y)<1.67))continue;
+      const phase=t*.21+x*.097+y*.115+v*.6+vnoise(x*2,y*2)*.14;
+      for(let j=0;j<2;j++){
+        const f=(phase+j*.5)%1;
+        if(f<.27)continue;
+        const D=.043+(.86-f*.81)*(.56+v*.27)+k*.034;
+        const u=x+nx*D,z=y+ny*D,l=pas*(.41+k*.81);
+        g.globalAlpha=ss(.28,.79,f)*(1-ss(.89,1,f))*(.23+k*.58);
+        trait(g,'#eef4d096',.044,u-ny*l,z+nx*l,u,z,u+ny*l,z-nx*l);
+        trait(g,'#fffde7',.01+k*.013,u-ny*l,z+nx*l,u+nx*.017,z+ny*.017,u+ny*l*.59,z-nx*l*.59);
+        if(s>=47)rond(g,'#fff9da',u-nx*k*.081,z-ny*k*.081,.011,.009)
+      }
+    }
+    g.restore()
+  }
+  // Sillage calculé le long de la route déjà parcourue. Aucun historique
+  // ajouté aux convois et aucune projection sur la portion encore à venir.
+  function sillage(g,position,t,largeur,s,temps){
+    const d=min(t,largeur*2.42/s);
+    if(d<=0)return;
+    const [x,y]=position(t);
+    const L=d*s/largeur;
+    g.save();g.translate(x*s+view.ox,y*s+view.oy);g.lineCap='round';
+    let p;
+    for(let i=0;i<=32;i++){
+      const f=i/32,[u,v]=position(t-d*f),X=(u-x)*s,Y=(v-y)*s;
+      if(p){
+        const dx=X-p[0],dy=Y-p[1],h=hypot(dx,dy)||1;
+        const r=largeur*(.048+L*f*.166+.012*sin(temps*2+i*.73));
+        const alpha=ss(0,.39,L*f)*(1-ss(.26,1,f));
+        g.globalAlpha=alpha;
+        trait(g,'#9ce1d046',largeur*(.12+.11*f),p[0],p[1],X,Y);
+        for(const e of [-1,1]){
+          const a=X+dy*r/h*e,b=Y-dx*r/h*e,q=p[e+3];
+          if(!q)continue;
+          trait(g,'#c3eddb62',largeur*.066,q[0],q[1],a,b);
+          g.globalAlpha=alpha*(.71+.27*sin(i*2.1+e+2.51*temps));
+          trait(g,'#ffffdc',max(1,largeur*.023),q[0],q[1],a,b);
+          const m=.62+.32*sin(5*i+e);
+          trait(g,'#def7debb',max(.8,largeur*.013),X+(a-X)*m,Y+(b-Y)*m,X+(a-X)*m+dx*.6,Y+(b-Y)*m+dy*.6);
+          g.globalAlpha=alpha
+        }
+        p=[X,Y,[X-dy*r/h,Y+dx*r/h],null,[X+dy*r/h,Y-dx*r/h]]
+      }else p=[X,Y]
+    }
+    g.restore()
+  }
+  function commerce(g,c,s,X,Y){
+    if(X< -620||Y< -620||X>g.canvas.width/dpr+620||Y>g.canvas.height/dpr+620)return;
+    const temps=S.day*DAY_S,flotte=c.k==='flota';
+    const taille=min(97,18+.72*s),navires=[];
+    const groupe=flotte?[[0,0,1], [1.34,-.72,.79],[1.88,.75,.68],[3.02,-.05,.61]]:[[0,0,.82]];
+    for(const [rang,decalage,k] of groupe){
+      const e=taille/s,t=c.t-rang*e;
+      if(t<0)continue;
+      function position(t){
+        const [x,y,a]=comPos({P:c.P,t:max(0,t)});
+        if(!decalage)return [x,y,a];
+        // Une normale adoucie évite les sauts des suiveurs dans les courbes.
+        const [u,v]=comPos({P:c.P,t:max(0,t-e*.88)});
+        const [r,j]=comPos({P:c.P,t:min(c.t,t+e*.88)});
+        const b=Math.atan2(j-v,r-u);
+        return [x-sin(b)*decalage*e,y+cos(b)*decalage*e,b]
+      }
+      const [x,y,a]=position(t);
+      if(rang&&(!auLarge(x,y)||c.side!==ME()&&visAt(x,y)<1))continue;
+      const w=taille*k;
+      sillage(g,position,t,w,s,temps+rang);
+      const [lon,lat]=unprj(x,y),[l,p]=unprj(x+cos(a)*.1,y+sin(a)*.1);
+      const cap=nordRendu?Math.atan2((lat-p)*NORD_Y,(l-lon)*NORD_X):a;
+      navires.push({x:x*s+view.ox,y:y*s+view.oy,cap,w,rang})
+    }
+    for(const n of navires.sort((a,b)=>a.y-b.y)){
+      const {x,y,cap,w,rang}=n,f=temps*1.71+rang*6+c.id;
+      const toile=campagne17.bateau(rang>1.5&&rang<2?'felouque':'marchand');
+      const sens=cos(cap)>=0?1:-1;
+      g.save();nordDroit(x,y);g.translate(x,y);g.scale(w/21,w/21);
+      g.transform(sens*(.46+.54*abs(cos(cap))),sin(cap)*.49,0,1,0,0);
+      rond(g,'#113b3eb0',0,.49,10.86,1.36);
+      g.save();g.scale(1,-.35);g.globalAlpha=.23;g.drawImage(toile,-15,-21,32,24);g.restore();
+      for(let j=0;j<14;j++){
+        const h=1.07+j%6*.52+.18*sin(f+j),u=-11+j*1.38;
+        trait(g,j%2?'#edf0cca9':'#174e55a1',.21,u,h,u+2+sin(f+j),h+.08)
+      }
+      g.translate(0,.24*sin(f));g.rotate(.021*sin(f*.67));
+      g.drawImage(toile,-15,-21,32,24);
+      if(rang!==1.88){
+        const h=.41*sin(f*2);
+        pol(g,comRgb(c.side),-1,-18.91,-3.3,-18.8,-6.7,-19+h,-4.8,-18.39+h,-6.17,-17.73+h,-1,-18.06);
+        trait(g,'#f8d887',.12,-1,-18.92,-3.3,-18.87,-6.35,-19+h)
+      }
+      g.restore()
+    }
+    if(flotte){
+      g.save();nordDroit(X,Y);nvLabel(X+taille*.62,Y-12,"Flotte de l’argent",'rgba(53,40,22,.9)','#f3e2a8');g.restore()
+    }
+  }
+  return {mer,rive,houle,embouchure,estuaire,commerce}
+})();

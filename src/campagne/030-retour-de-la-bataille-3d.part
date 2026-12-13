@@ -18,6 +18,9 @@ function dive(payload){
   fr.src=BATTLE_URL+'#c='+encodeURIComponent(JSON.stringify(payload));document.body.appendChild(fr);
   DIVE={fr,t,ground:null,zoomed:false,ready:false,s0,c0:[c0x,c0y],sT,start:performance.now()};
   const D=DIVE,cw=cv.clientWidth,ch=cv.clientHeight,vAt=k=>{const e=ease(k),s=Math.exp(Math.log(s0)+(Math.log(sT)-Math.log(s0))*e),x=c0x+(f.cx-c0x)*e,y=c0y+(f.cy-c0y)*e;return {s,ox:W/2-r.left-x*s,oy:H/2-r.top-y*s}};
+  if(MONDE&&t.site?.v===1&&!payload.pvp&&!MP?.role){
+    campagne17.preparer(D);return
+  }
   // avant de plonger : tuiles de la carte le long du trajet (un niveau sur deux, le dernier en entier) et image du sol pour la 3D
   const todo=[],seen=new Set(),Lt=lvlOf(sT),keep=view;
   for(let k=0;k<=1.001;k+=.05){const v=vAt(Math.min(1,k));view=v;const L=lvlOf(v.s);if((Lt-L)%2)continue;const [i0,i1,j0,j1]=tileRange(L,cw,ch,0);view=keep;
@@ -33,14 +36,14 @@ function dive(payload){
 }
 function sendGround(){const D=DIVE;if(!D||!D.ground||!D.ready||D.sent)return;D.sent=true;const g=D.ground;
   createImageBitmap(g.c).then(bmp=>D.fr.contentWindow.postMessage({bellum:'sol',bmp,box:g.box},'*',[bmp])).catch(()=>D.fr.contentWindow.postMessage({bellum:'sol',url:g.c.toDataURL('image/jpeg',.9),box:g.box},'*'))}
-function reveal(){const D=DIVE;if(!D||!D.zoomed||!D.shown)return;D.fr.style.transition='opacity .7s';D.fr.style.opacity='1';D.fr.style.pointerEvents='auto';setTimeout(()=>{if(DIVE===D)D.fr.contentWindow.postMessage({bellum:'go'},'*')},720)}
+function reveal(){const D=DIVE;if(!D||!D.zoomed||!D.shown)return;if(D.ouvrir){D.ouvrir();return}D.fr.style.transition='opacity .7s';D.fr.style.opacity='1';D.fr.style.pointerEvents='auto';setTimeout(()=>{if(DIVE===D)D.fr.contentWindow.postMessage({bellum:'go'},'*')},720)}
 window.addEventListener('message',ev=>{const d=ev.data,D=DIVE;if(!d||!D||ev.source!==D.fr.contentWindow)return;
   if(d.bellum==='pret'){D.ready=true;sendGround()}
   else if(d.bellum==='vue'){D.shown=true;reveal()}});
 window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.bellum!=='retour'||!S.cur)return;const f=$('battle3d');if(!f||ev.source!==f.contentWindow)return;
   const b=S.cur,attMine=b.attMine,P=d.res.p,E=d.res.e;S.cur=null;
   // la caméra 3D est remontée à la verticale : on refait apparaître la carte, puis on dézoome doucement
-  f.style.transition='opacity .6s';f.style.opacity='0';f.style.pointerEvents='none';const D=DIVE;DIVE=null;setTimeout(()=>f.remove(),650);
+  f.style.transition='opacity .6s';f.style.opacity='0';f.style.pointerEvents='none';const D=DIVE;D?.retirer?.();DIVE=null;setTimeout(()=>f.remove(),650);
   if(D){const T0=performance.now(),W=innerWidth,H=innerHeight,r=cv.getBoundingClientRect(),s1=view.s,s2=Math.max(minS(),Math.min(MAXS,D.s0*1.4)),f0=D.t.f;
     (function step(now){const k=ease(Math.min(1,(now-T0-500)/1400));if(k<=0){requestAnimationFrame(step);return}const s=Math.exp(Math.log(s1)+(Math.log(s2)-Math.log(s1))*k);view.s=s;view.ox=W/2-r.left-f0.cx*s;view.oy=H/2-r.top-f0.cy*s;if(k<1)requestAnimationFrame(step);else clampView()})(T0)}
   applyResult(b,{attWin:attMine?d.res.win:!d.res.win,A:attMine?P:E,D:attMine?E:P});log(d.res.win?'La bataille est gagnée sur le terrain.':'La bataille est perdue.');refreshAfterBattle()});

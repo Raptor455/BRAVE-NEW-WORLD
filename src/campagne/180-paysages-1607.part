@@ -2,19 +2,7 @@
 // Dessins originaux en coordonnées locales. Aucun tirage dans le générateur de la partie.
 const paysage1607=(()=>{
   const cache=new Map();
-  function pol(g,color,...p){
-    g.fillStyle=color;g.beginPath();g.moveTo(p[0],p[1]);
-    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
-    g.closePath();g.fill()
-  }
-  function trait(g,color,w,...p){
-    g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);
-    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
-    g.stroke()
-  }
-  function rond(g,color,x,y,r,h=r){
-    g.fillStyle=color;g.beginPath();g.ellipse(x,y,r,h,0,0,7);g.fill()
-  }
+  const {pol,trait,rond}=formesMiniatures;
   function maison(g,x,y,w,h,toit){
     g.save();g.translate(x,y);g.scale(w,h);
     pol(g,'#33241285',-.5,0,.5,0,.91,.3,-.21,.3);
@@ -39,8 +27,129 @@ const paysage1607=(()=>{
     return {b,d:Math.max(0,Math.min(5,Math.floor(taux*5))),col}
   }
   function rayon(n,s,d,b){
-    return Math.min(123,Math.max((4+n.size*3)*Math.min(1,s*1.5),(.62+n.size*.58)*s,
-      (6+n.size*5.2)*Math.sqrt(s)*(.81+d*.055+(b.mar||0)*.045)))
+    const normal=Math.min(123,Math.max((4+n.size*3)*Math.min(1,s*1.5),(.62+n.size*.58)*s,
+      (6+n.size*5.2)*Math.sqrt(s)*(.81+d*.055+(b.mar||0)*.045)));
+    if(!MONDE||!ouestEurope(n.lon,n.lat)||s<=5)return normal;
+    const pres=ss(7,110,s);
+    return Math.min(242,normal*(1+pres*(.44+n.size*.162)+.14*ss(6,22,s)))
+  }
+  // Une famille de petits volumes par région, partagée entre les tuiles.
+  // La taille est celle du plan, pas celle de la toile transparente.
+  const modeles=new Map(),houppiers=new Map();
+  const ouestEurope=(lon,lat)=>lon>-11&&lon<30&&lat>=35&&lat<59;
+  function logis(g,x,y,w,style,region,id){
+    const variante=id%6,cle=region+'/'+style+'/'+variante;
+    let m=modeles.get(cle);
+    if(!m){
+      const a=[.31,-.45,.85,-1.04,.52,-.24][variante];
+      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true},0,.60,
+        {x:-.59,y:.38,direction:-1,ambiance:'jour'});
+      modeles.set(cle,m)
+    }
+    const k=w/10;
+    rond(g,'#24170687',x-w*.23,y+w*.11,w*.64,w*.27);
+    g.drawImage(m.im,x-k*m.w*.5,y-k*m.base,k*m.w,k*m.h)
+  }
+  function arbre(g,x,y,r,region,id,saison='vert'){
+    const genre=region==='midi'&&id%3===0?'olive':region==='midi'&&id%3===1?'pin':'f';
+    const variation=id%4,cle=genre+saison+variation;
+    let im=houppiers.get(cle);
+    if(!im){
+      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison});
+      const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
+      im=terroirs1607.toile(42,54);const gg=im.getContext('2d');
+      gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
+    }
+    const w=genre==='pin'?r*1.46:r*2.3,h=genre==='pin'?4.1*r:2.92*r;
+    rond(g,'#231d1156',x-r*.51,y-r*.025,r*1.14,r*.45);
+    g.drawImage(im,x-w*.5,y-h*.956,w,h)
+  }
+  function bourg(g,n,b,d,region,r){
+    const grand=n.size>=2,mur=b.mur||0,enceinte=grand||mur;
+    const nb=n.size>=3?9:n.port?7:8,phase=.43*r(501);
+    const cours=[],tours=[],path=new Path2D();
+    // Glacis fondu dans le sol, ombre des courtines et chemins d'accès.
+    const teinte=g.createRadialGradient(0,0,24,0,0,64);
+    teinte.addColorStop(0,'#896545ee');teinte.addColorStop(.6,'#ad865db5');teinte.addColorStop(1,'#a8835600');
+    g.save();g.scale(1,.76);rond(g,teinte,0,0,65,65);g.restore();
+    for(let i=0;i<nb*4;i++){
+      const a=i*Math.PI/(2*nb)+phase,L=(i%4===0?48:i%2===0?39:41)*(1+.08*(r(i+800)-.5));
+      const x=L*Math.cos(a),y=L*(.70+.13*r(401))*Math.sin(a)*(n.port?1-.13*Math.max(0,Math.sin(a)):1);
+      path.lineTo(x,y);cours.push([x,y]);
+      if(i%4===0)tours.push([x,y])
+    }
+    for(let i=0;i<57;i++){
+      const a=i*2.399,l=45+r(i)*14;
+      if(Math.cos(6*a+phase)>.57||n.port&&Math.sin(a)>.41)continue;
+      arbre(g,l*Math.cos(a),l*Math.sin(a)*.79,1.65+r(i+18)*2.2,region,i)
+    }
+    path.closePath();g.fillStyle='#b69266';g.fill(path);
+    if(enceinte){
+      g.save();g.lineJoin='round';
+      for(const [x,y,largeur,t] of [[-2,6,8,'#211b17a8'],[0,4,5,'#5a4533'],[0,2,5,'#937351'],[0,0,5,'#453328'],[0,0,3.6,'#cbaf82'],[0,-.86,.74,'#f5deae']]){
+        g.save();g.translate(x,y);g.strokeStyle=t;g.lineWidth=largeur+mur*.35;g.stroke(path);g.restore()
+      }
+      g.restore()
+    }
+    for(let i=0;i<nb;i++){
+      const [x,y]=cours[i*4+2];trait(g,'#e5c190',1.6,0,0,x,y)
+    }
+    function bastion(x,y){
+      const t=4.3+mur*.44;
+      for(const [v,c] of [[3,'#392d24'],[1,'#8a6c50'],[-1,'#b6936d'],[-3,'#f0d2a1'],[-3.4,'#91653c']]){
+        const w=v===-3.4?t*.74:t;
+        pol(g,c,x-w,y+v,x,y+v-w*.65,x+w,y+v,x,y+v+w*.65)
+      }
+      trait(g,'#fff4ca',.67,x-t,y-3,x,y-3+t*.65,x+t,y-3)
+    }
+    if(enceinte)for(const [x,y] of tours)if(y<0)bastion(x,y);
+    const maisons=[],styles=['maison','logis','colombage','brique','maison','grange'];
+    for(let i=0;i<110;i++){
+      const a=i*2.39996+phase,l=Math.sqrt((i+1)/110)*36;
+      const x=l*Math.cos(a),y=l*.75*Math.sin(a);
+      if(r(i+292)>.49+.056*n.size+.061*d+.024*(b.mar||0)||Math.abs(x)<3||Math.abs(y)<2)continue;
+      maisons.push([x,y,5.71+r(i)*3.6,styles[Math.floor(r(i+17)*5.99)],i])
+    }
+    if(b.gre)maisons.push([-23,12,14,'grange',3]);
+    if(b.cas)maisons.push([20,-5,14,'logis',4]);
+    if(b.mar)for(let i=0;i<b.mar+1;i++)maisons.push([-15+i*9,18,9,'halle',3]);
+    if(n.port)for(let i=0;i<2+(b.port||0);i++)maisons.push([-14+i*10,28,9,'grange',5]);
+    maisons.sort((a,b)=>a[1]-b[1]);
+    for(const m of maisons)if(m[1]<9)logis(g,...m.slice(0,4),region,m[4]);
+    // Le clocher garde la silhouette propre à la ville même à petit zoom.
+    const italie=n.lon>=7&&n.lon<18&&n.lat<=46.5&&n.lat>37;
+    logis(g,0,3,grand?18:14,'chapelle',region,0);
+    if(n.id==='milan'||n.id==='paris'){
+      const paris=n.id==='paris',t=paris?'#645647':'#967455';
+      pol(g,t,-11,4,-11,-13,-2,-21,10,-12,10,3);
+      pol(g,'#e8cfa1',-10,4,-10,-12,-2,-20,8,-12,8,4);
+      for(let i=-2;i<=2;i++){
+        const x=i*4.3-1.2,h=15+(2-Math.abs(i))*3.5;
+        trait(g,'#533f30',2.84,x,3,x,-6);
+        trait(g,'#f8e3ba',1.27,x+1.75,3,x+1.75,-h);
+        if(!paris){
+          for(const e of [-1,1])pol(g,'#edd5ac',x+e*1.6-1,-h+3,x+e*1.6,-h-6,x+e*1.6+1,-h+3);
+          pol(g,'#fff1bc',x-1.62,-h,x,-h-9-(i===0?4:0),x+1.62,-h)
+        }
+      }
+      for(const [z,c] of [[4.5,'#ceb181'],[3.6,'#47322b'],[2.6,'#687178']])rond(g,c,-1.4,-10,z,z);
+      for(let j=0;j<8;j++)trait(g,'#e9cc98',.37,-1.4,-10,-1.4+3.7*Math.cos(j*.785),-10+3.7*Math.sin(j*.785));
+      if(paris)for(const x of [-9,6]){
+        g.fillStyle='#eacf99';g.fillRect(x-3.6,-25,7.2,26);
+        for(const k of [-2,1]){g.fillStyle='#493b33';g.fillRect(x+k,-23,1.6,7.3)}
+        trait(g,'#8d785e',1,x-4,-25,x+4,-25)
+      }
+    }else if(grand&&italie){
+      g.fillStyle='#e7c895';g.fillRect(-7,-19,14,9);
+      rond(g,'#85412b',0,-19,8,8);rond(g,'#c65f32',1,-20,6.5,7);
+      for(const e of [-1,0,1])trait(g,'#ffd99b',.63,e*6,-16,e*5,-22,0,-28);
+      trait(g,'#e2c692',1,0,-27,0,-33);rond(g,'#fff1b8',0,-33,1.25)
+    }else if(grand){
+      logis(g,-9,5,12,'logis',region,2);
+      logis(g,9,5,12+(b.tem||0),'chapelle',region,1)
+    }
+    for(const m of maisons)if(m[1]>=9)logis(g,...m.slice(0,4),region,m[4]);
+    if(enceinte)for(const [x,y] of tours)if(y>=0)bastion(x,y)
   }
   function ville(n,d,b){
     const key=[n.id,n.size,n.cul,n.port,d,b.mur,b.mar,b.cas,b.tem,b.gre,b.port].join('/');
@@ -48,54 +157,83 @@ const paysage1607=(()=>{
     const c=document.createElement('canvas');c.width=c.height=320;
     const g=c.getContext('2d');g.translate(160,160);g.scale(2,2);
     const r=i=>hash(n.i*41+i,19+i*17),nord=n.lat>48,grand=n.size>=2;
-    const toits=nord?['#655656','#885038','#69534c']:['#ae4928','#cd6737','#8c3822'];
-    const mur=b.mur||0;
-    // Les villes fluviales et les comptoirs ont des contours moins réguliers.
-    const faces=n.size>=3?9:n.port?7:8;
-    const ombre=g.createRadialGradient(0,3,20,0,3,61);
-    ombre.addColorStop(0,'#392511d9');ombre.addColorStop(1,'#49331a00');
-    rond(g,ombre,0,3,62,50);
-    for(let i=0;i<55;i++){
-      const a=i*2.4,l=42+r(i)*12,x=l*Math.cos(a),y=l*Math.sin(a)*.72;
-      rond(g,'#43361675',x+2,y+1,3,2);rond(g,i%3?'#46512b':'#69703a',x,y,2,2+r(i+17)*3)
-    }
-    const path=new Path2D();
-    for(let i=0;i<4*faces;i++){
-      const a=i*Math.PI/(2*faces)+r(501)*.45,l=(i%4===0?50:i%2===0?38:42)*(1+.09*(r(i+800)-.5));
-      path.lineTo(l*Math.cos(a),l*.73*Math.sin(a))
-    }
-    path.closePath();g.fillStyle='#b48c61';g.fill(path);
-    const enceinte=grand||mur;
-    if(enceinte){
-      g.save();g.translate(1,5);g.strokeStyle='#493525';g.lineWidth=6+mur;g.stroke(path);g.restore();
-      g.strokeStyle='#755335';g.lineWidth=6+mur;g.stroke(path);
-      g.strokeStyle='#ebcf99';g.lineWidth=2+mur;g.stroke(path)
-    }
-    // Grand-rue et places, sous les maisons.
-    for(let i=0;i<faces;i++){
-      const a=i*Math.PI*2/faces;
-      trait(g,'#ebc890',2,0,0,Math.cos(a)*42,Math.sin(a)*30)
-    }
-    const total=24+n.size*12+d*8+(b.mar||0)*5;
-    for(let i=0;i<total;i++){
-      const a=i*2.4,l=Math.sqrt(r(i+90))*35,x=l*Math.cos(a),y=l*Math.sin(a)*.72;
-      if(Math.abs(x)<3||Math.abs(y)<2)continue;
-      maison(g,x,y,5+r(i)*5,5+r(i+8)*4,toits[i%3])
-    }
-    if(b.gre)maison(g,-23,12,15,10,'#ad7c42');
-    if(b.cas)maison(g,20,-5,16,11,'#534139');
-    if(b.mar)for(let i=0;i<b.mar+1;i++)maison(g,-12+i*8,17,7,5,'#e3bd63');
-    if(n.port)for(let i=0;i<2+(b.port||0);i++)maison(g,-14+i*10,29,10,8,'#754630');
-    if(n.lon<-25&&!n.colo&&n.size<2){
-      maison(g,0,0,21,10,'#865633')
+    if(ouestEurope(n.lon,n.lat)){
+      bourg(g,n,b,d,terroirs1607.region(n.lon,n.lat),r);
     }else{
-    const h=grand?25:15;
-    maison(g,0,5,21,h*.8,'#733d2c');
-    for(const x of grand?[-7,7]:[0]){
-      g.fillStyle='#f4dcb1';g.fillRect(x-3,-h,6,h+4);g.fillStyle='#977052';g.fillRect(x,-h,3,h+4);
-      pol(g,nord?'#3e4951':'#7b4432',x-4,-h,x,-h-12-(b.tem||0)*4,x+4,-h);
-      g.fillStyle='#433329';g.fillRect(x-1.6,3-h,2,5)
-    }
+      const toits=nord?['#655656','#885038','#69534c']:['#ae4928','#cd6737','#8c3822'];
+      const mur=b.mur||0;
+      // Les villes fluviales et les comptoirs ont des contours moins réguliers.
+      const faces=n.size>=3?9:n.port?7:8;
+      const ombre=g.createRadialGradient(0,3,20,0,3,61);
+      ombre.addColorStop(0,'#392511d9');ombre.addColorStop(1,'#49331a00');
+      rond(g,ombre,0,3,62,50);
+      // Bosquets discontinus, lumière commune aux toits et au relief.
+      const foret=nord?'#34452e':'#495327';
+      for(let i=0;i<78;i++){
+        const a=i*2.4,l=42+r(i)*12,x=l*Math.cos(a),y=l*Math.sin(a)*.72;
+        if(Math.sin(a*5+r(23)*6)>.6)continue;
+        const h=2+r(i+17)*3;
+        rond(g,'#322d1ea8',x+2,y+1,3,2);
+        rond(g,foret,x,y,2.3,h);
+        rond(g,i%3?'#748042':'#919352',x-.7,y-h*.38,1.6,h*.66);
+        rond(g,'#e2d17f80',x-1,y-h*.68,.8,h*.28)
+      }
+      const path=new Path2D();
+      for(let i=0;i<4*faces;i++){
+        const a=i*Math.PI/(2*faces)+r(501)*.45,l=(i%4===0?50:i%2===0?38:42)*(1+.09*(r(i+800)-.5));
+        // La silhouette s'allonge au bord de l'eau et varie d'une cité à l'autre.
+        const rive=n.port?1-.21*Math.max(0,Math.sin(a)):1;
+        path.lineTo(l*Math.cos(a),l*(.68+.15*r(401))*Math.sin(a)*rive)
+      }
+      path.closePath();g.fillStyle='#b48c61';g.fill(path);
+      const enceinte=grand||mur;
+      if(enceinte){
+        g.save();g.translate(1,5);g.strokeStyle='#493525';g.lineWidth=6+mur;g.stroke(path);g.restore();
+        g.strokeStyle='#755335';g.lineWidth=6+mur;g.stroke(path);
+        g.strokeStyle='#ebcf99';g.lineWidth=2+mur;g.stroke(path)
+      }
+      // Grand-rue et places, sous les maisons.
+      for(let i=0;i<faces;i++){
+        const a=i*Math.PI*2/faces;
+        trait(g,'#ebc890',2,0,0,Math.cos(a)*42,Math.sin(a)*30)
+      }
+      const total=24+n.size*12+d*8+(b.mar||0)*5;
+      for(let i=0;i<total;i++){
+        const a=i*2.4,l=Math.sqrt(r(i+90))*35,x=l*Math.cos(a),y=l*Math.sin(a)*.72;
+        if(Math.abs(x)<3||Math.abs(y)<2)continue;
+        maison(g,x,y,5+r(i)*5,5+r(i+8)*4,toits[i%3])
+      }
+      if(b.gre)maison(g,-23,12,15,10,'#ad7c42');
+      if(b.cas)maison(g,20,-5,16,11,'#534139');
+      if(b.mar)for(let i=0;i<b.mar+1;i++)maison(g,-12+i*8,17,7,5,'#e3bd63');
+      if(n.port)for(let i=0;i<2+(b.port||0);i++)maison(g,-14+i*10,29,10,8,'#754630');
+      if(n.lon<-25&&!n.colo&&n.size<2){
+        maison(g,0,0,21,10,'#865633')
+      }else{
+        const h=grand?24+4*r(422):15;
+        const italie=n.lon>=7&&n.lon<18&&n.lat<=46.5&&n.lat>37;
+        const dome=italie&&grand&&n.id!=='milan';
+        if(dome){
+          maison(g,0,2,25,21,'#984826');
+          g.fillStyle='#e2bd8d';g.fillRect(-8,-19,16,12);
+          rond(g,'#86452b',0,-19,9,9);rond(g,'#d27d45',-2,-20,6,8);
+          trait(g,'#f2c692',1,0,-19,0,-30);
+          rond(g,'#fff1b8',0,-30,1.3)
+        }else{
+          maison(g,0,5,21,h*.8,'#733d2c');
+          for(const x of grand?[-7,7]:[0]){
+            g.fillStyle='#f4dcb1';g.fillRect(x-3,-h,6,h+4);g.fillStyle='#977052';g.fillRect(x,-h,3,h+4);
+            if(n.id==='paris'){
+              g.fillStyle='#645044';g.fillRect(x-3,-h-2,6,2);
+              for(const j of [-2,0,2])g.fillRect(x+j-.5,-h-4,1,3)
+            }else{
+              pol(g,nord?'#3e4951':'#7b4432',x-4,-h,x,-h-12-(b.tem||0)*4,x+4,-h);
+              if(n.id==='milan')for(const j of [-4,4])pol(g,'#f1d9ad',x+j-1,-h+8,x+j,-h-7,x+j+1,-h+8)
+            }
+            g.fillStyle='#433329';g.fillRect(x-1.6,3-h,2,5)
+          }
+        }
+      }
     }
     if(cache.size>=96)cache.delete(cache.keys().next().value);
     cache.set(key,c);return c
@@ -103,6 +241,10 @@ const paysage1607=(()=>{
   function cite(n,s){
     const {b,d}=etat(n),R=rayon(n,s,d,b);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
+    if(s>=5&&ouestEurope(n.lon,n.lat)){
+      campagne17.plan(n,s,b,d,R);
+      ctx.restore();return R*(n.port?1.24:1.07)
+    }
     ctx.drawImage(ville(n,d,b),-80,-80,160,160);
     if(n.port){
       const a=n.anch;
@@ -118,35 +260,170 @@ const paysage1607=(()=>{
     }
     ctx.restore();return R
   }
+  // Cultures en kilomètres, avant les cours d'eau et le grain de la carte.
+  // Les parcelles voisines partagent une même courbe de bordure.
+  function cultures(x0,y0,x1,y1,s){
+    if(!VIL.length)return;
+    ctx.save();ctx.clip(landSmooth);
+    if(s>=5)campagnes(x0,y0,x1,y1,s);
+    for(const v of villagesIn(x0-8,y0-8,x1+8,y1+8))parcelles(v,s);
+    ctx.restore()
+  }
+  function parcelles(v,s){
+    const ecarte=v.k==='ecart',densite=ss(2.8,8,s)*(ecarte?.81:1);
+    const k=v.seed??v.id,aleat=i=>hash(k+137,i+53);
+    const saison=seasonAt(v.x,v.y),sud=Math.abs(latOf(v.x,v.y))<45;
+    const ble=saison==='Été'?'#d9b563':saison==='Automne'?'#b28a57':saison==='Hiver'?'#bcb594':'#aaa263';
+    // Les grands prés et les bandes étroites alternent par terroir.
+    // Un groupe de fermes suit la même pente, avec des limites inégales.
+    const pres=vnoise(v.x*.22+76,v.y*.22+38);
+    const verger=pres<.39;
+    const q=(ecarte?.59+.32*aleat(7):v.k==='ferme'?.74:v.k==='bourg'?1.24:1)*(.93+.22*aleat(3));
+    ctx.save();ctx.translate(v.x,v.y);ctx.scale(q,q);
+    const angle=vnoise(v.x*.078,v.y*.078)*3.46+.29*aleat(4);
+    const grad=ctx.createRadialGradient(0,0,.22,0,0,3.56);
+    grad.addColorStop(0,'#a78b55ab');grad.addColorStop(.5,'#adb15b5e');grad.addColorStop(1,'#a59a4600');
+    ctx.globalAlpha=densite;ctx.fillStyle=grad;ctx.fillRect(-3.6,-3.6,7.2,7.2);
+    ctx.rotate(angle);
+    const ca=Math.cos(angle)*q,sa=Math.sin(angle)*q;
+    const terre=(a,b)=>landFast(v.x+a*ca-b*sa,v.y+a*sa+b*ca);
+    for(const cote of [-1,1]){
+      if(aleat(9+cote)<(ecarte?.26:.13))continue;
+      ctx.save();ctx.scale(cote,cote);
+      const courbe=(aleat(6+cote)-.5)*.96;
+      let y=-1.6+aleat(11+cote),x=.34+aleat(19+cote)*.6;
+      const base=.92+aleat(29+cote)*1.88;
+      const amplitude=.69+.78*pres+.3*aleat(305+cote),limite=.74+aleat(310+cote)*1.53;
+      if(s>=12){
+        ctx.globalAlpha=densite*.64;
+        trait(ctx,'#724f2b99',.072,0,0,x*.7,y*.46,x+.12,y,x+base*.76,y+base*courbe*.46);
+        trait(ctx,'#d9bd84',.039,0,0,x*.7,y*.46,x+.12,y,x+base*.76,y+base*courbe*.46)
+      }
+      for(let i=0;i<6&&y<limite;i++){
+        const j=50+cote*40+i*9;
+        const h=(.33+.82*aleat(j))*amplitude,u=Math.max(.14,x+(aleat(j+1)-.5)*.57);
+        const l=base*(.68+.43*aleat(j+2)),p=aleat(j+3);
+        const fin=y+h,penche=courbe*l,creux=(aleat(j+4)-.5)*.26;
+        if(!terre(cote*(x+l),cote*(y+penche))||!terre(cote*(x+l+creux),cote*(fin+penche))||
+            !terre(cote*x,cote*y)||!terre(cote*u,cote*fin)){y=fin;x=u;continue}
+        const bord=f=>ctx.quadraticCurveTo(x+l*.55,y+h*f+penche*.17,x+l+creux*f,y+h*f+penche);
+        ctx.globalAlpha=(.37+.19*p)*densite;
+        ctx.fillStyle=p<.32?'#465f37':p<.61?'#93825b':ble;
+        ctx.beginPath();ctx.moveTo(x,y);bord(0);
+        ctx.lineTo(x+l+creux,fin+penche);ctx.quadraticCurveTo(x+l*.55,fin+penche*.17,u,fin);
+        ctx.closePath();ctx.fill();
+        if(s>=10){
+          // Même grain que sur le champ de bataille, orienté suivant le labour.
+          const type=p<.17?3:p<.32?2:p<.49?4:p<.61?(sud?5:1):p<.81?0:1;
+          const image=terroirs1607.textureCulture(type,saison);
+          ctx.save();ctx.clip();
+          ctx.globalAlpha=.72*densite;
+          ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
+          ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore();
+          ctx.lineJoin='round';ctx.lineWidth=.104;ctx.strokeStyle='#b4a256';ctx.globalAlpha=.31*densite;ctx.stroke();
+          ctx.lineWidth=.046;ctx.strokeStyle='#615531';ctx.globalAlpha=.43*densite;ctx.stroke();
+          ctx.strokeStyle=sud&&p<.32?'#354a2a':'#564d31';ctx.lineWidth=.018;ctx.globalAlpha=.21*densite;
+          ctx.beginPath();
+          for(let m=1;m<5;m++){ctx.moveTo(x+(u-x)*m/5,y+h*m/5);bord(m/5)}
+          ctx.stroke()
+        }
+        const haie=aleat(j+5)<(verger?.49:ecarte?.20:.32);
+        if(s>=16&&haie){
+          campagne17.talus(ctx,x,y,l,penche,aleat,j,densite*(.46+.54*ss(15,66,s)),saison.toLowerCase())
+        }else if(haie){
+          ctx.globalAlpha=densite*.88;
+          for(let m=0;m<12;m++){
+            const t=m/12;
+            if(aleat(900+j*13+m)<.25)continue;
+            const a=x+l*t,b=y+penche*t*(.34+.66*t)+.08*(aleat(1200+j*13+m)-.5);
+            const r=.049+aleat(1500+j*13+m)*.094;
+            rond(ctx,'#332e1d88',a+.06,b+.05,r*1.4,r);
+            rond(ctx,saison==='Hiver'?'#716647':'#405333',a,b,r);
+            rond(ctx,'#acb46899',a-r*.3,b-r*.3,r*.58)
+          }
+        }
+        y=fin;x=u
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+  }
   function village(v,s){
-    const nord=latOf(v.x,v.y)>48,ouest=lonOf(v.x,v.y)<-25,bourg=v.k==='bourg',ferme=v.k==='ferme';
-    const t=seasonAt(v.x,v.y),hiver=t==='Hiver',k=v.seed||0;
+    const [lon,lat]=unprj(v.x,v.y);
+    if(s<2.8||!ouestEurope(lon,lat))return villageSimple(v,s);
+    const region=terroirs1607.region(lon,lat),bourg=v.k==='bourg',ferme=v.k==='ferme';
+    const k=v.seed||0,R=i=>hash(k+371,i+21);
+    const q=Math.min(4.15,.27*s+.16)*(bourg?1:ferme?.76:.86);
+    const saison=seasonAt(v.x,v.y).toLowerCase();
+    ctx.save();nordDroit(v.x,v.y,true);ctx.translate(v.x,v.y);ctx.scale(q/s,q/s);
+    const f=ferme?7:bourg?18:13;
+    const halo=ctx.createRadialGradient(0,0,1,0,0,f);
+    halo.addColorStop(0,'#b59263ed');halo.addColorStop(.56,'#b696659f');halo.addColorStop(1,'#a7985600');
+    rond(ctx,halo,0,0,f,f*.8);
+    const a=(R(31)-.5)*1.4,c=Math.cos(a),u=Math.sin(a);
+    const pt=(x,y)=>[x*c-y*u,(x*u+y*c)*.79];
+    for(const [t,l] of [['#51371b72',1.45],['#dfb980',.88]]){
+      trait(ctx,t,l,...pt(-f,1.5),0,0,...pt(f,-.5));trait(ctx,t,l*.76,0,0,...pt(-2,-f*.72))
+    }
+    const liste=[];
+    for(let i=0;i<(ferme?5:11);i++){
+      const b=i*2.399+R(15)*6,r=f*(.59+.33*R(i+21));
+      liste.push([...pt(Math.cos(b)*r,Math.sin(b)*r),null,1.24+R(i+99)*1.12,i])
+    }
+    const n=bourg?4:ferme?1:2;
+    for(let j=0;j<n;j++)for(const e of [-1,1]){
+      const i=j*2+(e>0?1:0);
+      if(!ferme&&i===0&&R(47)<.26)continue;
+      const t=bourg&&i===2?'chapelle':ferme?e===1?'grange':'ferme':['maison','brique','logis','colombage','grange'][i%5];
+      liste.push([...pt((j-(n-1)*.5)*6.44+R(i)-.5,e*(3.85+1.3*R(i+41))),t,t==='chapelle'?7.6:4.71+R(i+11)*1.33,i])
+    }
+    liste.sort((a,b)=>a[1]-b[1]);
+    for(const [x,y,t,w,i] of liste){
+      if(t)logis(ctx,x,y,w,t,region,i+(k&7));
+      else arbre(ctx,x,y,w,region,i,saison)
+    }
+    ctx.restore()
+  }
+  // Les métairies dispersées sont décoratives. Pas de point cliquable,
+  // de nom ni d'occupation supplémentaire. Les cases ne servent qu'au tirage.
+  function campagnes(x0,y0,x1,y1,s){
+    const pas=3.39,marge=4;
+    for(let i=Math.floor((x0-marge)/pas);i<=(x1+marge)/pas;i++)for(let j=Math.floor((y0-marge)/pas);j<=(y1+marge)/pas;j++){
+      const R=n=>hash(19*i+n*71,7*j+n*19);
+      if(R(1)>.73)continue;
+      const x=(i+.2+R(2)*.6)*pas,y=(j+.2+R(3)*.6)*pas;
+      if(!landFast(x,y))continue;
+      const t=terrFast(x,y);
+      if(t==='desert'||t==='montagne'||t==='marais')continue;
+      const [lon,lat]=unprj(x,y);
+      if(Math.abs(lat)>62)continue;
+      const region=terroirs1607.region(lon,lat);
+      if(t==='foret'){
+        if(s<8||s>=20)continue;
+        for(let k=0;k<9;k++){
+          const a=x+(R(k+21)-.5)*1.42,b=y+(R(k+37)-.5)*.97;
+          if(landFast(a,b))arbre(ctx,a,b,.11+.13*R(51+k),region,k)
+        }
+        continue
+      }
+      if(nearestVillage(x,y,2.5))continue;
+      parcelles({x,y,seed:Math.floor(R(12)*131071),k:'ecart'},s);
+      if(s<11||R(4)<.51||!ouestEurope(lon,lat))continue;
+      ctx.save();nordDroit(x,y,true);ctx.translate(x,y);
+      const f=.14+.09*R(85);
+      rond(ctx,'#ae91658a',0,0,f*2.3,f*1.55);
+      arbre(ctx,-f*.78,-f*.53,f*.51,region,2);
+      logis(ctx,0,0,f*1.55,'ferme',region,(i+j)&3);
+      logis(ctx,f*1.42,f*.44,f*1.23,'grange',region,i&3);
+      arbre(ctx,-f*1.29,f*.49,f*.46,region,3);
+      ctx.restore()
+    }
+  }
+  function villageSimple(v,s){
+    const nord=latOf(v.x,v.y)>48,ouest=lonOf(v.x,v.y)<-25,bourg=v.k==='bourg',ferme=v.k==='ferme',k=v.seed||0;
     ctx.save();ctx.translate(v.x,v.y);ctx.scale(1/s,1/s);
     const q=Math.max(.52,Math.min(5,s*.25))*(bourg?1:.74);
     ctx.scale(q,q);
-    // Parcelles orientées par hameau et haies, stables entre deux tuiles.
-    const orientation=hash(k,1)*3;
-    ctx.save();ctx.rotate(orientation);
-    for(let i=0;i<(ferme?4:12);i++){
-      const x=(i%4-2)*9,y=(Math.floor(i/4)-1.5)*10;
-      const p=hash(k,i+31),w=7+p*2,h=9;
-      ctx.fillStyle=hiver?'#c8c0a853':p<.4?'#475d2e70':t==='Été'?'#eab859a8':t==='Automne'?'#bc753d85':'#bcb65b82';
-      ctx.fillRect(x,y,w,h);
-      for(let j=0;j<4;j++){
-        const u=x+j*2,v=y+hash(k+j,i+83);
-        rond(ctx,'#24220f62',u+1,v+.6,1.5,.8);
-        rond(ctx,hiver?'#706449':'#384e24',u,v,1,1.5);
-        rond(ctx,'#b4ac5a92',u-.3,v-.6,.7)
-      }
-    }
-    ctx.restore();
-    for(let i=0;i<(ferme?2:5);i++){
-      ctx.save();ctx.rotate(i*1.25+hash(k,8));ctx.translate(10,0);
-      ctx.fillStyle=hiver?'#b5ae8e85':t==='Été'?'#ddac54a6':t==='Automne'?'#a96e38aa':'#91a45495';
-      ctx.fillRect(-3,-4,8,8);
-      if(i%2===0&&!nord&&!ouest)for(let j=0;j<4;j++)trait(ctx,'#4c5527b5',.7,-2+j*2,-4,-2+j*2,4);
-      ctx.restore()
-    }
     for(let i=0;i<(ferme?1:bourg?8:4);i++){
       const x=(hash(k,i)-.5)*14,y=(hash(i,k+2)-.5)*9;
       const ardoise=nord||v.cul==='gau';
@@ -155,21 +432,22 @@ const paysage1607=(()=>{
     if(bourg&&!ouest)maison(ctx,0,1,5,11,nord?'#384446':'#914128');
     ctx.restore()
   }
-  return {cite,village,rayon,maison,trait,pol,rond,navire,etat}
+  return {cite,village,cultures,logis,arbre,rayon,maison,trait,pol,rond,navire,etat}
 })();
 
 // Animations décoratives avant le brouillard. Temps du jeu, donc pause et reprise cohérentes.
 function vie1607(s,z,inV,x0,y0,x1,y1){
   if(s<1.35)return;
-  const {trait,pol,rond,maison}=paysage1607;
+  const {trait,rond,maison}=paysage1607;
   ctx.save();ctx.lineCap='round';
   const se=season();
   for(const e of EDGES){
     const p=e.cv;
-    if(!p||p.length<2||e.type==='mer'||e.type==='detroit'||edgeSnow(e,se)||edgeBroken(e))continue;
+    if(!p||p.length<2||e.type==='mer'||e.type==='detroit'||!perfEdgeIn(e))continue;
+    if(edgeSnow(e,se)||edgeBroken(e))continue;
     const a=N[e.a],b=N[e.b];
     if(S.siege[a.id]||S.siege[b.id])continue;
-    if(!perfEdgeIn(e))continue;
+    if(s>=6&&e.cl?.length===p.length){campagne17.convoi(e,s,z,inV);continue}
     const phase=(hash(e.a,e.b)+S.day*16/Math.max(20,e.km))%2;
     const f=1-Math.abs(phase-1);
     let t=f*(p.length-1),i=Math.min(p.length-2,Math.floor(t));
@@ -194,7 +472,8 @@ function vie1607(s,z,inV,x0,y0,x1,y1){
     trait(ctx,'#782e20',2,-12,-3,-12,0);rond(ctx,'#edbf8d',-12,-5,1.5);trait(ctx,'#382416',1,-14,-6,-10,-6);
     ctx.restore()
   }
-  if(s>=3)for(const v of villagesIn(x0,y0,x1,y1)){
+  if(s>=8)campagne17.hameaux(s,z,x0,y0,x1,y1);
+  else if(s>=3)for(const v of villagesIn(x0,y0,x1,y1)){
     if(v.k!=='bourg'||vRuined(v)||lonOf(v.x,v.y)<-25||hash(v.seed,4)>.55)continue;
     ctx.save();nordDroit(v.x,v.y,true);ctx.translate(v.x,v.y);
     ctx.scale(z,z);ctx.translate(-11,-3);maison(ctx,0,0,6,10,'#70422b');
@@ -202,6 +481,12 @@ function vie1607(s,z,inV,x0,y0,x1,y1){
     for(let j=0;j<4;j++){ctx.rotate(Math.PI/2);trait(ctx,'#543d26',1,0,0,0,7);ctx.fillStyle='#ebdcba';ctx.fillRect(0,2,1.7,5)}
     ctx.restore()
   }
+  ctx.restore()
+}
+
+function siegesCarte1607(s,z,inV){
+  const {rond,pol}=paysage1607;
+  ctx.save();
   for(const id in S.siege){
     const n=N[NI[id]],sg=S.siege[id];
     if(!n||!inV(n.x,n.y,40)||(sg.side!==ME()&&visAt(n.x,n.y)<1))continue;
@@ -327,10 +612,14 @@ if(MONDE){
   }
 }
 
+const rangAbri1607=new WeakMap();
 function decalage1607(a){
   const taille=N[a.at]?.size||1;
   const r=Math.min(118,(6+taille*5.2)*Math.sqrt(view.s));
-  return [r*.74+10,-r*.54-6]
+  if(a.inG)return [-r-14-30*(rangAbri1607.get(a)||0),-r*.35];
+  const n=N[a.at];
+  const [dx,dy]=MONDE&&view.s>=5&&n?.port?campagne17.centrePort(n,view.s):[0,0];
+  return [dx+r*.74+10,dy-r*.54-6]
 }
 function fanion1607(x,y,a,txt,selected){
   const [dx,dy]=decalage1607(a),{trait}=paysage1607;
@@ -344,4 +633,85 @@ function fanion1607(x,y,a,txt,selected){
   ctx.fillRect(-10,-6,23,14);ctx.strokeRect(-10,-6,23,14);
   ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff1c9';
   ctx.fillText(/^\d+$/.test(txt)?txt:'?',1,1);ctx.restore()
+}
+
+const tenuesCarte1607=new WeakMap();
+function tenueCarte1607(d){
+  if(!tenuesCarte1607.has(d))tenuesCarte1607.set(d,wsPSDesign(d.base,d));
+  return tenuesCarte1607.get(d)
+}
+function colonne1607(a,s){
+  const X=view.ox+a._p[0]*s,Y=view.oy+a._p[1]*s,move=a.legs.length>0;
+  const t=S.day*DAY_S,scale=Math.min(1.28,.24+s*.013),pts=[],pieces=[];
+  const U=a.units.slice().sort((u,v)=>MARCH[UT[u.t].k]-MARCH[UT[v.t].k]);
+  let enseigne=null;
+  const selected=sel&&(sel.a===a||GRP.includes(a)),fac=rgb(FAC[a.side].c,1);
+  const [ax,ay]=nordAxes(X,Y),path=[[0,0]];
+  if(move){
+    const trace=TRAIL[a.id]||[];
+    for(let j=trace.length-1;j>=0;j--){
+      const [x,y]=nordAxes(view.ox+trace[j][0]*s,view.oy+trace[j][1]*s);
+      if(Math.hypot(x-ax-path.at(-1)[0],y-ay-path.at(-1)[1])>.05)path.push([x-ax,y-ay])
+    }
+  }
+  ctx.save();const fix=nordDroit(X,Y);ctx.translate(X,Y);
+  const cols=Math.ceil(Math.sqrt(U.length)),files=Math.ceil(U.length/12);
+  let seg=0,acc=0,face=1;
+  for(let i=0;i<U.length;i++){
+    const u=U[i],k=UT[u.t].k,foot=k==='inf'||k==='skirm',row=Math.floor(i/files);
+    let x=0,y=0;
+    if(move){
+      const d=row*32*scale;
+      while(seg+1<path.length){
+        const [p,q]=path[seg],[r,b]=path[seg+1],len=Math.hypot(r-p,b-q);
+        if(acc+len>=d){x=p+(r-p)*(d-acc)/len;y=q+(b-q)*(d-acc)/len;face=r>p?-1:1;break}
+        acc+=len;seg++
+      }
+      if(seg+1>=path.length&&row)break;
+      x+=(i%files-(files-1)/2)*89*scale
+    }else{
+      x=(i%cols-(cols-1)/2)*89*scale;y=(Math.floor(i/cols)-(Math.ceil(U.length/cols)-1)/2)*28*scale;
+      if(a.at!=null)x+=Math.min(118,22*Math.sqrt(s))+cols*44.5*scale+15
+    }
+    const modele=desOf(u.d),livree=modele&&modele.base===u.t&&wsPS(u.t)?tenueCarte1607(modele):null;
+    if(livree&&!enseigne)enseigne=livree;
+    const monte=k==='cav'||k==='lcav',count=foot?3:monte?2:1;
+    for(let j=0;j<count;j++){
+      const xx=x+(j-(count-1)/2)*(foot?17:44)*scale,yy=y+(j%2)*(monte?11:5)*scale;
+      const robe=monte?(a.id+i*3+j)%4:0;
+      const phase=monte?(move?Math.floor(t*18+i*4+j*5)%16:-1):(move?Math.floor(t*11+i*.7+j*.33)%8:0);
+      pieces.push({x:xx,y:yy,u,face,phase,robe,livree,foot});
+      if(monte)pts.push([X+xx,Y+yy-43*scale],[X+xx+face*24*scale,Y+yy-32*scale]);
+      pts.push([X+xx,Y+yy-12*scale],[X+xx,Y+yy-26*scale])
+    }
+  }
+  const {rond,trait,pol}=paysage1607;
+  pieces.sort((p,q)=>p.y-q.y);
+  for(const p of pieces){
+    if(selected)rond(ctx,'#ffdf8299',p.x,p.y,16*scale,6*scale);
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale*p.face,scale);
+    ctx.drawImage(miniature1607(p.u.t,fac,UT[p.u.t].k,p.phase,p.robe,0,p.livree&&p.foot?"rang":"",false,p.phase,p.livree),-40,-72,80,80);ctx.restore()
+  }
+  // Hampe et étoffe ondulante, également sélectionnables dans la vue nord.
+  const bx=pts.length?pts[0][0]-X:0,by=pts.length?pts[0][1]-Y:0;
+  ctx.translate(bx,by);ctx.scale(scale,scale);
+  trait(ctx,'#302013',3,0,4,0,-83);trait(ctx,'#ecc179',1,-1,4,-1,-83);
+  rond(ctx,'#ffdc86',0,-84,3);
+  const wave=i=>-80+Math.sin(i*.18-t*5)*3*i/38+i*.09;
+  if(enseigne){ctx.save();ctx.translate(0,-80);drap1607(ctx,enseigne,38,25,t*5);ctx.restore()}
+  else for(let i=0;i<38;i++){
+    const y=wave(i),z=wave(i+1);
+    const strip=(color,h,H)=>pol(ctx,color,i,y+h,i+1.6,z+h,i+1.6,z+H,i,y+H);
+    strip(a.side==='esp'?'#f7e9d2':fac,0,25);
+    if(a.side==='fra'){strip('#fff5db',10,15);if(i>=13&&i<18)strip('#fff5db',0,25)}
+    if(a.side==='esp')for(const h of [i*.59,22-i*.59])strip('#ae2925',h,h+3);
+    strip('rgba(25,12,9,'+(.15+.15*Math.sin(i*.23-t*5))+')',0,25);
+    strip('#dbb569',0,1);strip('#dbb569',24,25)
+  }
+  for(let i=0;i<39;i+=10)pts.push([X+bx+i*scale,Y+by-67*scale]);
+  if(a.name){
+    ctx.font="bold 14px Georgia, serif";ctx.textAlign="left";ctx.lineWidth=3;ctx.strokeStyle="#1b1716";ctx.fillStyle=selected?"#ffdd78":"#fff2cf";
+    ctx.strokeText(a.name,46,-61);ctx.fillText(a.name,46,-61)
+  }
+  ctx.restore();a._sq=fix?pts.map(fix):pts
 }

@@ -1,6 +1,8 @@
 000-debut.part
 001-ecrans-de-chargement-peinture.part
 002-regiments.part
+../commun/figurines-1607.part
+../commun/terroirs-1607.part
 003-atelier-unites-composees-par-le-joueur.part
 004-vase-grec-atelier.part
 005-peuples.part
@@ -138,4 +140,6 @@
 166-diplomatie-europeenne.part
 168-effectifs-1607.part
 180-paysages-1607.part
+181-territoires-1607.part
+182-littoral-1607.part
 091-boucle.part

@@ -248,10 +248,48 @@ const WS_DRILL={
   levee:['Levée',.8,.75,-10],reg:['Réguliers',1,1,0],vet:['Vétérans',1.35,1.5,10]
 };
 const WS_CLOTH={azur:['Azur','#305581'],garance:['Garance','#a53532'],or:['Or','#c89644'],vert:['Vert','#356353'],noir:['Sable','#393c41']};
+const WS_MOTIFS={croix:'Croix',sautoir:'Sautoir',parti:'Parti',bandes:'Bandes',losange:'Losange',uni:'Uni'};
+const WS_ARMES={lys:'Fleur de lys',lion:'Lion',aigle:'Aigle',couronne:'Couronne',lettres:'Monogramme',aucun:'Aucun'};
+const WS_CHEFS={feutre:'Feutre',large:'Bord large',morion:'Morion',cabasset:'Cabasset'};
+const WS_PLUMES={aucune:'Sans plume',simple:'Simple',double:'Panache'};
+const WS_BOTTES={brun:'Cuir brun',noir:'Cuir noir',revers:'À revers'};
 function wsPSDesign(base,properties={}){
-  const {name='',id=null,train='reg',cloth='azur',pattern='croix',side=ME()}=properties;
-  return {base,id,name,side,train:Object.hasOwn(WS_DRILL,train)?train:'reg',
-    cloth:Object.hasOwn(WS_CLOTH,cloth)?cloth:'azur',pattern:pattern==='sautoir'?'sautoir':'croix'};
+  const {name='',id=null,side=ME()}=properties;
+  const opt=(k,table,fallback)=>typeof properties[k]==='string'&&Object.hasOwn(table,properties[k])?properties[k]:fallback;
+  const color=(k,c)=>typeof properties[k]==='string'&&/^#[0-9a-f]{6}$/i.test(properties[k])?properties[k]:c;
+  const cloth=opt('cloth',WS_CLOTH,'azur'),c=WS_CLOTH[cloth][1],veste=color('veste',c);
+  const metal=['cuirass','tercio','piquiers','reitres'].includes(base);
+  return {base,id,name,side,cloth,train:opt('train',WS_DRILL,'reg'),
+    veste,bas:color('bas','#69442f'),passement:color('passement','#edd08a'),
+    coupe:opt('coupe',{sobre:1,galon:1,raye:1},'galon'),
+    coiffe:opt('coiffe',WS_CHEFS,metal?'morion':'feutre'),bottes:opt('bottes',WS_BOTTES,'brun'),
+    plume:opt('plume',WS_PLUMES,'simple'),plumage:color('plumage','#f7ecd4'),
+    habit:color('habit',veste),echarpe:color('echarpe','#edac48'),chef:opt('chef',WS_CHEFS,'large'),
+    panache:opt('panache',WS_PLUMES,'double'),plumeChef:color('plumeChef','#c34430'),bottesChef:opt('bottesChef',WS_BOTTES,'revers'),
+    robe:opt('robe',{mix:1,bai:1,noir:1,gris:1,alezan:1},'mix'),
+    selle:opt('selle',{simple:1,brode:1,frange:1},'brode'),tapis:color('tapis',veste),bride:color('bride','#673e2c'),
+    fond:color('fond',c),motif:color('motif','#fff0cd'),metal:color('metal','#ffd477'),
+    pattern:opt('pattern',WS_MOTIFS,'croix'),embleme:opt('embleme',WS_ARMES,'aucun'),
+    place:opt('place',{centre:1,canton:1,trio:1},'centre'),
+    initiales:String(properties.initiales??'BN').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3)};
+}
+// Interprétations graphiques, sans attribution d'un uniforme réglementaire en 1607.
+// Repères visuels du Rijksmuseum : Moreelse, quartier III (1616), pavillon bourguignon (1570–1630).
+const WS_SERIES={
+  fra:[['Gardes françaises','mousquet','263d73','ac3433','croix','lys'],['Chevau-légers du roi','chevleg','782b36','213761','losange','couronne']],
+  esp:[['Tercio de Flandre','tercio','8a302b','e5d6b6','sautoir','lion'],['Cavalerie de Castille','cuirass','62232e','c49a53','parti','aigle']],
+  ang:[['Milice de Londres','piquiers','972e35','353844','croix','lion'],['Garde à cheval','cuirass','69293c','284354','bandes','couronne']],
+  por:[['Compagnie de Lisbonne','mousquet','225548','b1443b','croix','couronne'],['Cavaliers de Porto','chevleg','233f65','c8ab73','parti','lettres']],
+  hol:[['Milice d’Amsterdam','mousquet','b3622a','244a68','bandes','lion'],['Cavaliers de Nassau','reitres','234660','c57130','sautoir','lettres']],
+  sue:[['Infanterie du Svealand','piquiers','26527c','c69532','croix','couronne'],['Cavalerie du Götaland','chevleg','2b5278','a97635','uni','lion']],
+  dan:[['Compagnie de Copenhague','mousquet','932d34','333841','croix','couronne'],['Cavalerie du Jutland','reitres','592737','485763','parti','lion']]
+};
+function wsSerie(nation,i){
+  const [name,base,a,b,pattern,embleme]=WS_SERIES[nation][i];
+  const esp=nation==='esp',clair=esp||nation==='ang';
+  return wsPSDesign(base,{name,pattern,embleme,veste:'#'+a,bas:'#'+b,fond:clair?'#f4e8cc':'#'+a,
+    motif:clair?'#a22d32':nation==='sue'?'#f9cc54':'#fff1d4',initiales:nation.slice(0,2),
+    habit:'#'+b,plumeChef:'#'+a,robe:i?'gris':'mix',selle:i?'frange':'brode',place:nation==='sue'?'trio':'centre'})
 }
 function wsPSStats(d){
   const t=UT[d.base],a=WS_DRILL[d.train]||WS_DRILL.reg;
@@ -260,5 +298,5 @@ function wsPSStats(d){
 }
 function wsPSGear(d){
   const [arm,armor]=WS1607[d.base];
-  return [['Dotation',arm],[UT[d.base].k==='art'?'Attelage':'Tenue',armor],['Instruction',WS_DRILL[d.train][0]],['Enseigne',WS_CLOTH[d.cloth][0]]];
+  return [['Dotation',arm],[UT[d.base].k==='art'?'Attelage':'Tenue',armor],['Instruction',WS_DRILL[d.train][0]],['Enseigne',WS_MOTIFS[d.pattern]+' · '+WS_ARMES[d.embleme]]];
 }

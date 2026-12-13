@@ -1,0 +1,577 @@
+// Dessins originaux communs à l'atelier et aux deux cartes. Repère carré de 100 unités.
+const motifs1607={
+  croix:'M0 40H90V0H110V40H200V60H110V100H90V60H0Z',
+  sautoir:'M0 0H20L100 40 180 0H200V10L120 50 200 90V100H180L100 60 20 100H0V90L80 50 0 10Z',
+  parti:'M100 0H200V100H100Z',bandes:'M0 18H200V36H0ZM0 64H200V82H0Z',
+  losange:'M0 50L100 0 200 50 100 100Z',uni:''
+};
+const armes1607={
+  lys:'M50 3Q26 30 46 57C23 7 -8 47 21 60Q16 39 38 57H32V65H42Q40 76 29 77Q42 84 46 72L50 94 54 72Q58 84 71 77Q60 76 58 65H68V57H62Q84 39 79 60C108 47 77 7 54 57Q74 30 50 3Z',
+  couronne:'M9 23L30 48 34 24 45 43 50 12 55 43 66 24 70 48 91 23 81 69H19ZM19 74H81V83H19Z',
+  aigle:'M47 31L41 18 32 20 36 12 53 12 59 34 72 23 91 8 88 29 74 39 94 31 90 45 71 50 89 52 82 64 60 55 57 65 79 77 65 77 71 88 51 72 59 94H41L49 72 29 88 35 77 21 77 43 65 40 55 18 64 11 52 29 50 10 45 6 31 26 39 12 29 9 8 28 23Z',
+  lion:'M42 11L54 17 62 12 60 24 67 31 58 32 59 43 50 39 59 57Q85 65 76 39Q65 16 90 12L86 25 80 21Q74 23 83 38Q98 69 63 66L70 81 58 94H46L50 87 57 86 49 73 39 72 29 94H11L16 86 23 85 31 62 41 56 37 45 23 55 12 49 9 38 20 44 31 34 18 35 9 20 19 21 24 28 34 24 26 20 27 13Z'
+};
+function sceaux1607(d){
+  return d.place==='trio'?[[54,28,41],[146,28,41],[100,73,41]]:d.place==='canton'?[[32,28,48]]:[[100,50,82]]
+}
+const pavillons1607=new WeakMap();
+function pavillon1607(d){
+  if(pavillons1607.has(d))return pavillons1607.get(d);
+  const c=document.createElement('canvas');c.width=400;c.height=200;
+  const g=c.getContext('2d');g.scale(2,2);g.fillStyle=d.fond;g.fillRect(0,0,200,100);
+  g.fillStyle=d.motif;g.fill(new Path2D(motifs1607[d.pattern]||''));
+  if(d.embleme!=='aucun')for(const [x,y,w] of sceaux1607(d)){
+    g.save();g.translate(x,y);g.scale(w/100,w/100);g.translate(-50,-50);
+    g.beginPath();g.arc(50,50,49,0,Math.PI*2);g.fillStyle='#202333';g.fill();g.strokeStyle=d.metal;g.lineWidth=3;g.stroke();
+    g.fillStyle=d.metal;
+    if(d.embleme==='lettres'){g.font='bold 51px Georgia,serif';g.textAlign='center';g.fillText(d.initiales||'?',50,67,82)}
+    else g.fill(new Path2D(armes1607[d.embleme]||''));
+    g.restore()
+  }
+  g.strokeStyle=d.metal;g.lineWidth=4;g.strokeRect(0,0,200,100);
+  pavillons1607.set(d,c);return c
+}
+function drap1607(g,d,w,h,t,force=1){
+  const c=pavillon1607(d),n=20;
+  for(let i=0;i<n;i++){
+    const f=i/n,y=h*f*(.24-.15*force+.12*force*Math.sin(f*6-t)),x=i*w/n;
+    g.drawImage(c,i*20,0,20,200,x,y,w/n+.78,h);
+    g.fillStyle='rgba(19,10,6,'+(.1+.1*Math.cos(f*6-t))+')';g.fillRect(x,y,w/n+.2,h)
+  }
+}
+function chapeau1607(g,d,off,metal,x,y,inclinaison=0,taillePlume=1){
+  const forme=off?d.chef:d.coiffe,plume=off?d.panache:d.plume,c=off?d.plumeChef:d.plumage;
+  const {trait,rond,pol}=formesMiniatures;
+  g.save();g.translate(x,y);
+  const noir='#211c21',or=off?d.echarpe:d.passement;
+  if(forme==='morion'||forme==='cabasset'){
+    rond(g,noir,0,-1,5.9,5);rond(g,metal,0,-1,5.2,4.6);
+    if(forme==='morion'){
+      pol(g,metal,-6,0,-4,-5,1,-9,4,-4,5,0);
+      trait(g,'#ffefc2',1,-3,-4,1,-8,2,-4);
+      trait(g,noir,2,-8,-2,-4,1,2,1,8,-2)
+    }else trait(g,noir,2,-6,0,6,0);
+    trait(g,'#dbdcce',.85,-5,0,0,.5,6,-1)
+  }else{
+    const b=forme==='large'?10:7;
+    pol(g,noir,-6,0,-4,-7,4,-7,5,0);trait(g,or,1.4,-4,-2,4,-3);
+    trait(g,noir,3,-b,0,3,0,b,-2);trait(g,'#ae8760',.8,-b,-1,3,-1,b,-3)
+  }
+  if(plume!=='aucune'){
+    const plumePeinte=(couleur,dy)=>{
+      g.save();g.translate(-3,-3);g.rotate(dy+inclinaison);g.scale((1+inclinaison*.54)*taillePlume,taillePlume);
+      const p=new Path2D('M0 0 Q-8 -15 -18 -3 L-14 -4 L-15 -2 Q-8 -7 0 0Z');
+      g.fillStyle=couleur;g.strokeStyle='#342620';g.lineWidth=1.4;g.stroke(p);g.fill(p);
+      g.strokeStyle='#fff6d5b3';g.lineWidth=.6;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-9,-10,-16,-4);g.stroke();g.restore()
+    };
+    if(plume==='double')plumePeinte('#f2e3c3',.45);
+    plumePeinte(c,0)
+  }
+  g.restore()
+}
+/* ================= FIGURINES 1607 ================= */
+const formesMiniatures=(()=>{
+  function pol(g,color,...p){
+    g.fillStyle=color;g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.closePath();g.fill()
+  }
+  function trait(g,color,w,...p){
+    g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.stroke()
+  }
+  function rond(g,color,x,y,r,h=r){
+    g.fillStyle=color;g.beginPath();g.ellipse(x,y,r,h,0,0,7);g.fill()
+  }
+  return {pol,trait,rond}
+})();
+// Figurines de campagne et de bataille. Les poses partagées restent hors des sauvegardes.
+// Réserver le suréchantillonnage aux gros plans de bataille.
+const figurinesCampagne1607=new Map(),portraits1607=new Map();
+// Profil original en unités locales. Deux diagonales alternent au trot.
+// La phase -1 pose les quatre pieds à l'arrêt, sans décaler la simulation.
+// Appui à vitesse constante, retour accéléré puis ralenti avant le posé.
+// Le cycle est normalisé pour partager la même horloge entre les allures.
+function appui1607(cycle,duree){
+  const t=cycle-Math.floor(cycle);
+  if(t<duree)return {x:1-2*t/duree,leve:0};
+  const u=(t-duree)/(1-duree);
+  return {x:2*u*u*(3-2*u)-1,leve:Math.sin(Math.PI*u)**2}
+}
+function sabot1607(phase,avant,proche){
+  // Pas à quatre temps, trot par diagonaux, galop avec suspension.
+  const pas=phase>=32,galop=!pas&&phase>=16;
+  const retard=galop?(avant?.38:0)+(proche?.16:0):
+    pas?(avant?.25:0)+(proche?.5:0):avant===proche?.5:0;
+  return appui1607(phase/16-retard,pas?.64:galop?.28:.46)
+}
+function contactPied1607(g,x,levee){
+  if(levee>=3)return;
+  const appuis=g.canvas.appuis||(g.canvas.appuis=[]);
+  appuis.push({x:x/80,force:1-Math.max(0,levee)/3})
+}
+function monture1607(g,type,livree,phase,robe,d=null,chef=false){
+  const {trait,rond,pol}=formesMiniatures;
+  const line=(...a)=>trait(g,...a),dot=(...a)=>rond(g,...a),poly=(...a)=>pol(g,...a);
+  const encre='#2a1d1b',or='#efc579',ivoire='#fff0ca';
+  const [ombre,base,jour,crin]=[
+    ['#411f1a','#97502c','#eeac65','#251914'],
+    ['#221b1c','#4a3430','#ac7b56','#181518'],
+    ['#514946','#b3a899','#fff3d6','#4e4441'],
+    ['#512519','#b46032','#ffc078','#6c341e']
+  ][robe];
+  // Les chevaux lourds ont un poitrail plus profond et une croupe plus ronde.
+  const puissant=type==='cuirass'||type==='reitres';
+  const mobile=phase>=0,a=mobile?(phase%16)*Math.PI/8:0;
+  const pas=phase>=32,galop=phase>=16&&!pas;
+  const balancement=pas||galop?a:2*a;
+  // Sept poses de cabré. Les postérieurs restent au sol.
+  const cabre=Math.max(0,(-phase-1)/7);
+  const haut=!mobile?0:galop?-1.85*Math.cos(a+.44):(pas?.56:1.13)*Math.cos(a*2+.24);
+  const balancier=(mobile?(pas?.067:galop?.12:.089)*Math.sin(balancement-.65):0)+cabre*.22;
+  function forme(c,d,bord=0){
+    const p=new Path2D(d);g.fillStyle=c;g.fill(p);
+    if(bord){g.strokeStyle=encre;g.lineWidth=bord;g.stroke(p)}
+  }
+  function volume(x,y,r){
+    const v=g.createRadialGradient(x,y,0,x,y,r);
+    v.addColorStop(0,jour);v.addColorStop(.47,base);v.addColorStop(1,ombre);return v
+  }
+  dot('#21190d2d',2,0,23,2.9);dot('#20160e40',0,0,16,1.85);
+  // Du grasset au jarret et du coude au carpe, les membres opposés se relaient.
+  function jambe(avant,proche){
+    const cycle=mobile?sabot1607(phase,avant,proche):null;
+    const s=cycle?cycle.x*(pas?.65:galop?1.17:.96):0;
+    const leve=cycle?cycle.leve*(pas?.56:1):0;
+    const x=avant?12:-13,dl=proche?1:-1,h=-22+haut;
+    const flex=avant?cabre:0;
+    const pied=x+(10*s+dl*2)*(1-flex)-flex*(4-dl*2);
+    const bas=-2-7.8*leve-(18+dl*1.65)*flex;
+    contactPied1607(g,pied+.4,-2-bas);
+    const pli=x+4.7*s+(avant?5.3*leve+9*flex:-4-3*leve);
+    const genou=-11.4-3.7*leve-13*flex+(mobile?.52*Math.sin(2*a):0);
+    const coude=avant?x-2+3*s+4*flex:x+4+3*s;
+    const boulet=pied-1.25,cheville=bas-2.3;
+    g.save();
+    const couleur=proche?volume(coude-2,h+3,10):ombre;
+    line(encre,2.85,pli,genou,boulet,cheville,pied,bas);
+    line(proche?ombre:crin,1.85,pli,genou,boulet,cheville,pied,bas);
+    dot(ombre,boulet,cheville,1.65,1.45);
+    if(proche){
+      line('#ffe2ad99',.5,pli+.5,genou,boulet+.7,cheville);
+      if(robe!==1&&avant)line(ivoire,1.75,boulet,cheville,pied,bas)
+    }
+    poly(encre,pied-1.7,bas-.6,pied+1.25,bas-.8,pied+3.1,bas+1.8,pied-1.85,bas+1.8);
+    line('#c4a37b',.5,pied-1.25,bas,pied+1.4,bas-.25);
+    const articulation=h+5-3*flex;
+    line(encre,4.1,coude,articulation,pli,genou);
+    line(couleur,3.2,coude,articulation,pli,genou);
+    dot(couleur,pli,genou,1.8,1.9);
+    poly(couleur,x-4,h-1,x+3,h-2,coude+2.3,articulation,coude+1,articulation+2,coude-2,articulation+1);
+    if(proche)line('#fff0cd88',.62,coude-1.2,articulation,pli-.8,genou);
+    if(!proche)line('#1d101956',3,x,h,coude,articulation,pli,genou);
+    g.restore()
+  }
+  jambe(false,false);
+  function relever(){
+    g.translate(-13,-22);g.rotate(-.61*cabre);g.translate(13,22)
+  }
+  g.save();relever();jambe(true,false);
+  g.save();g.translate(0,haut);
+  g.save();g.translate(-18,-27);g.rotate(.19*Math.sin(a+.7)-.08*cabre);
+  forme(crin,'M1 0 C-9 -1 -7 14 -17 17 Q-10 16 -7 12 L-12 18 Q-3 15 -2 5 L0 9 Z');
+  for(let i=0;i<7;i++){
+    const b=-2-i*.55;
+    g.strokeStyle=i%2?'#fdd99b55':'#2214169c';g.lineWidth=.52;
+    g.beginPath();g.moveTo(-1,1);g.bezierCurveTo(b-3,3,b+1,13,-9-i+1.4*Math.sin(a+i),16+i*.45);g.stroke()
+  }
+  g.restore();
+  forme(volume(-5,-30,17),puissant?
+    'M-21 -19 C-25 -29 -18 -35 -10 -32 Q1 -29 11 -34 C23 -33 22 -19 14 -15 Q6 -10 -10 -15 Q-20 -12 -21 -19Z':
+    'M-20 -20 C-23 -27 -19 -34 -10 -31 Q-1 -28 11 -33 Q23 -31 17 -19 C13 -13 2 -11 -9 -16 Q-19 -12 -20 -20Z',.78);
+  g.restore();
+  g.restore();jambe(false,true);g.save();relever();jambe(true,true);
+  g.save();g.translate(0,haut);
+  forme(volume(-15,-28,14),'M-19 -19 C-25 -30 -15 -35 -8 -29 Q-5 -26 -8 -21 Q-13 -20 -12 -15 Q-17 -14 -19 -19Z');
+  // La saillie de la cuisse suit le retrait du postérieur visible.
+  const tension=mobile?sabot1607(phase,false,true).x:0;
+  forme('#36152166',`M-19 -26 Q-15 -23 ${-14+tension} -17 Q-15 -23 -19 -26Z`);
+  forme('#ffe6b854',`M-18 -26 Q-12 -27 ${-12+tension} -20 Q-14 -25 -18 -26Z`);
+  forme('#33191459','M-18 -24 Q-17 -18 -10 -21 Q-14 -19 -13 -15 Q-18 -16 -18 -24Z');
+  forme('#ffedb84a','M-19 -26 Q-18 -32 -11 -30 Q-16 -30 -19 -26Z');
+  forme('#27151a6c','M-9 -19 Q1 -13 14 -20 C9 -12 -2 -12 -9 -19Z');
+  forme(volume(10,-27,14),'M7 -18 Q4 -30 14 -32 Q23 -24 14 -15 Q10 -14 7 -18Z');
+  if(puissant)forme(volume(13,-26,13),'M10 -31 C21 -34 22 -16 14 -14 Q9 -13 9 -20Z');
+  forme('#2b151d65','M9 -30 Q8 -23 14 -17 Q9 -19 8 -24Z');
+  forme('#ffefca61','M13 -29 Q20 -25 15 -19 Q17 -24 13 -29Z');
+  forme('#fff3c959','M8 -24 Q10 -31 14 -30 Q11 -28 8 -24Z');
+  forme('#22182160','M11 -16 Q15 -18 17 -24 Q15 -15 11 -16Z');
+  if(robe===2)for(let j=0;j<19;j++)dot('#44354130',-15+3.6*Math.cos(j*2.1),-24+3.4*Math.sin(j*4.6),.48+j%3*.18);
+  // L'encolure pivote autour du garrot. La bride rejoint la main du cavalier.
+  g.save();g.translate(9,-28);g.rotate(balancier);
+  forme(crin,'M-7 0 Q3 -4 5 -12 Q10 -20 18 -16 L8 -3 L4 -4 L5 -2 Z');
+  forme(volume(9,-10,16),'M-4 1 C5 -1 5 -19 17 -15 L19 -12 Q12 -12 10 4 Q8 10 5 11 Z',.7);
+  forme('#3b182055','M2 3 Q10 -13 15 -12 Q10 -9 7 1 Q6 4 2 3Z');
+  forme('#fff7cf62','M1 -1 Q4 -11 12 -13 Q6 -10 1 -1Z');
+  forme(crin,'M-5 1 Q3 -5 5 -12 Q10 -19 16 -16 Q10 -15 8 -9 L5 -6 L6 -9 L1 -1 Z');
+  forme('#2d192343','M4 2 Q10 -10 13 -11 Q9 -6 9 2 Q7 8 6 9Z');
+  forme('#fff2cd67','M3 -3 Q7 -14 13 -14 Q9 -13 3 -3Z');
+  for(let j=0;j<8;j++){
+    g.strokeStyle=j%2?'#fff0cc64':crin;g.lineWidth=.68;
+    g.beginPath();g.moveTo(13-j,-16+j*.96);
+    g.quadraticCurveTo(6-j,-15+j*1.2,4-j-.9*Math.sin(a+j),-10+j*1.29);g.stroke()
+  }
+  forme(volume(16,-13,12),'M13 -12 L12 -20 L16 -16 L20 -20 L19 -15 Q21 -14 24 -7 L27 -3 Q27 1 23 1 L16 -5 Q10 -5 13 -12Z',.76);
+  forme('#26101988','M14 -18 L16 -16 L14 -14 Z M18 -16 L19 -19 L19 -16Z');
+  forme('#40232788','M20 -6 Q25 -6 26 -2 Q25 2 21 -2Z');
+  line('#ffe8b580',.62,19,-12,22,-7,24,-6);
+  line(crin,1.4,15,-15,21,-14,22,-12);
+  line(d?.bride||'#593728',1.7,14,-15,18,-7,24,-2);line(or,.85,20,-4,24,-7);
+  forme('#fce6bc6a','M17 -13 L19 -14 23 -6Z');
+  forme('#24141a73','M13 -9 Q16 -5 18 -8 Q17 -4 13 -7Z');
+  line(ombre,1.16,16,-12,18,-12.5,19,-12);dot(encre,18,-11,1.05);dot(ivoire,18.4,-11.4,.54);dot(encre,24,-3,1);
+  if(robe===0)line(ivoire,1.45,20,-12,23,-7,25,-5);
+  dot(or,22,-2,1.2);g.restore();
+  // Les rênes suivent la tête, le garrot et la main quand la monture se relève.
+  const rx=9+22*Math.cos(balancier)+2*Math.sin(balancier),ry=-28+22*Math.sin(balancier)-2*Math.cos(balancier);
+  const assiette=(mobile?(galop?.26:pas?.055:.13)+.055*Math.sin(balancement):0)-.055*cabre;
+  const rebond=mobile?Math.sin(balancement-.24)*(pas?.27:galop?1.1:.8):0;
+  const bras=.72*cabre+assiette;
+  const mainX=-2+10.34*Math.cos(bras)+3*Math.sin(bras),mainY=-31+rebond+10.34*Math.sin(bras)-3*Math.cos(bras);
+  g.beginPath();g.moveTo(rx,ry);g.quadraticCurveTo(22,-23-2*cabre,mainX,mainY);g.strokeStyle=encre;g.lineWidth=1.35;g.stroke();
+  g.strokeStyle=d?.bride||'#98754d';g.lineWidth=.74;g.stroke();
+  // Tapis à galon et étrier du côté visible.
+  forme(d?.tapis||livree,'M-11 -31 L6 -31 L8 -20 L-9 -18 Z',1.4);
+  if(d?.selle!=='simple'){
+    line(d?.passement||or,1.25,-10,-29,-8,-19,7,-21);dot(or,-6,-22,1);
+    if(d?.selle==='frange')for(let j=0;j<8;j++)line(d.passement,1,-8+j*2,-19-j*.25,-8+j*2,-15-j*.25)
+  }
+  if(d)dot(d.passement,rx,ry,1.15)
+  line(encre,4,-8,-31,-3,-30,5,-32);
+  const acier=type==='cuirass';
+  g.translate(-2,-31+rebond);g.rotate(.72*cabre);
+  g.scale(.94,1);
+  // Le pied reste près de l'étrier tandis que le tronc accompagne l'allure.
+  line(encre,6,0,-2,7,3,4,12,8,12);line('#965d34',3,0,-2,7,3);
+  const botte=chef?d?.bottesChef:d?.bottes;
+  line(botte==='noir'?'#171519':'#4b3121',3.5,7,4,4,11);
+  if(botte==='revers')line('#d39755',3,5,4,9,5);line(or,1,4,13,9,13);
+  const cuir=g.createLinearGradient(-6,0,6,0);
+  ['#28303b','#a8b6bf','#56616c','#d8d7c8','#33363a'].forEach((c,i)=>cuir.addColorStop(i/4,c));
+  g.rotate(assiette);
+  forme(acier?cuir:livree,'M-6 0 L-5 -12 Q-1 -17 5 -13 L6 -4 L4 0Z',1.2);
+  forme('#19151c66','M-6 -11 L-2 -12 -1 -4 5 -4 4 0 -5 0Z');
+  line('#fff5c99c',.7,-5,-11,-2,-13,2,-12);
+  line(chef?d.echarpe:or,1.5,-5,-12,4,-3);line(encre,2,-6,-3,5,-3);
+  g.save();g.translate(0,-13);g.scale(.74,.76);g.translate(0,13);
+  dot(encre,1,-18,4.4,5.5);
+  const carnation=g.createLinearGradient(0,-18,6,-18);
+  carnation.addColorStop(0,'#723e2d');carnation.addColorStop(.7,'#d79360');carnation.addColorStop(1,'#ffdaa5');
+  poly(carnation,0,-21,5,-21,5.6,-18,6.7,-16.8,5.4,-16.4,5,-14,2,-14,0,-16);
+  dot('#aa6447',.7,-17.3,1.1,1.4);line('#ffdcaa',.52,1,-18,1.3,-17);
+  line('#ffc893',.6,3,-16.9,4.3,-16.7);
+  line(ivoire,2,-4,-14,2,-12,5,-14);
+  if(d)chapeau1607(g,d,chef,cuir,1,-20);
+  else if(acier){
+    dot(cuir,1,-21,5,4);line(encre,1.6,-5,-20,7,-20);line(ivoire,1,0,-25,2,-21)
+  }else{
+    poly(encre,-4,-21,-3,-26,5,-26,6,-21);line(or,1.3,-4,-22,5,-22);
+    line(encre,3,-7,-21,8,-20);forme(ivoire,'M-3 -22 Q-7 -31 -17 -26 Q-9 -27 -3 -22')
+  }
+  line('#603725',.75,3,-18,5,-18);dot(encre,4.6,-17.5,.6);
+  poly(chef?'#522f24':'#693c27',1,-16,4,-15,5.6,-15,4.8,-13,3,-12.8);
+  line('#48251d',.78,3,-15.5,4.7,-16,5.9,-15.5);
+  g.restore();
+  line(encre,4.8,-3,-11,-2,-5,10,-3);line(livree,3.7,-3,-11,-2,-5,10,-3);
+  line('#fff2c377',.67,-4,-11,-3,-6,2,-5);
+  line('#2c162875',.9,-3,-4,4,-3);line(or,.6,-4,-12,-1,-13);
+  line('#fff1d075',.7,-5,0,4,.1);
+  line(or,1.6,7,-5,7,-2);mainGantee1607(g,11,-3,'#edbc8b');
+  // Point d'attache du fanion, dans les coordonnées de l'image mise en cache.
+  attache1607(g,-5,-4,chef?d.echarpe:livree);
+  const m=g.getTransform();
+  g.canvas.main1607={x:(m.a*11-m.c*3+m.e)/g.canvas.width-.5,y:(m.b*11-m.d*3+m.f)/g.canvas.height-.9};
+  g.restore();g.restore()
+}
+function attache1607(g,x,y,couleur){
+  const m=g.getTransform();
+  g.canvas.ruban={x:(m.a*x+m.c*y+m.e)/g.canvas.width-.5,y:(m.b*x+m.d*y+m.f)/g.canvas.height-.9,couleur}
+}
+// Paume, pouce et jointures dans le repère du bras.
+function mainGantee1607(g,x,y,ton){
+  const {pol,trait}=formesMiniatures;
+  pol(g,'#402322',x-1.7,y-1,x+.4,y-1.7,x+2.1,y-.7,x+1.5,y+1.3,x-.9,y+1.5);
+  pol(g,ton,x-1.4,y-.8,x+.5,y-1.25,x+1.7,y-.55,x+1.1,y+1,x-.7,y+1);
+  trait(g,'#ffe4b899',.63,x-1,y-.45,x+.4,y-1.15,x+1,y-.61);
+  trait(g,'#683929a8',.48,x+.2,y+.16,x+1.5,y+.28)
+}
+function miniature1607(type,coat,k,phase,robe=0,pose=0,emploi="",regard=false,rythme=phase,d=null,humeur=0,intensite=1,portrait=false){
+  // Les poses de buste partagent la même foulée neutre dans le cache.
+  if(k==='art'||k==='cav'||k==='lcav')pose=0;
+  if(pose)phase=0;
+  const humain=!!emploi;
+  const musique=emploi==='tambour'||emploi==='fifre';
+  const officier=emploi==='officier',anime=musique||officier||emploi==='enseigne';
+  let style='';
+  if(d){
+    coat=officier?d.habit:d.veste;
+    if(k==='cav'||k==='lcav')robe=({bai:0,noir:1,gris:2,alezan:3})[d.robe]??robe;
+    style=[d.bas,d.coupe,d.passement,d.coiffe,d.plume,d.plumage,d.bottes,d.chef,d.panache,d.plumeChef,d.echarpe,d.bottesChef,d.selle,d.tapis,d.bride].join('/')
+  }
+  const key=humeur+'@'+intensite+'|'+style+(anime?rythme:'')+emploi+(regard?'R':'')+type+'/'+coat+'/'+k+'/'+phase+'/'+robe+'/'+pose,cache=portrait?portraits1607:figurinesCampagne1607;
+  if(cache.has(key))return cache.get(key);
+  const pixels=portrait?3:2;
+  const im=document.createElement('canvas');im.width=im.height=pixels*80;
+  const g=im.getContext('2d'),{trait,pol,rond}=formesMiniatures;
+  g.scale(pixels,pixels);g.translate(40,72);g.lineCap='round';g.lineJoin='round';
+  const line=(...a)=>trait(g,...a),dot=(...a)=>rond(g,...a),shape=(...a)=>pol(g,...a);
+  const ink='#302324',gold='#e1b364',white='#fff1cf';
+  const battement=anime?Math.sin(rythme*Math.PI/4):0;
+  // 17 à 32 en bataille, 0 au repos. Les phases 0 à 7 restent disponibles en campagne.
+  const marche=k==='inf'&&phase>=17;
+  const angle=marche?(phase-17)*Math.PI/8:phase*Math.PI/4;
+  const step=Math.sin(angle),lift=marche?Math.cos(angle*2):Math.abs(step);
+  const horse=k==='lcav'||k==='cav',pike=type==='piquiers'||type==='tercio';
+  if(!horse&&emploi!=='blesse')dot('#281c1455',1,0,8.5,1.95);
+  if(horse)monture1607(g,type,coat,phase,robe,d,officier);
+  else if(k==='art'){
+    line(ink,6,-19,-3,7,-9,20,-14);line('#c59555',3,-19,-4,7,-10,20,-15);
+    dot(ink,0,-9,10,10);dot('#cf9959',0,-9,8,8);dot('#513727',0,-9,6.5,6.5);
+    for(let i=0;i<8;i++)line(gold,1,0,-9,7*Math.cos(angle+i*.7854),-9+7*Math.sin(angle+i*.7854));
+    dot(ink,0,-9,2);
+  }else{
+    // Les deux genoux passent alternativement devant le bassin.
+    const variante=robe%3, peau=humain?['#e7b283','#cb8654','#b4714d','#e0a072','#eec496','#a86444'][robe]:['#e1a06d','#c98554','#d59665'][variante];
+    const cheveux=['#482819','#b0753e','#271c17','#7c3920','#746257','#261c1a'][robe];
+    const troupe=!humain||emploi==='rang',off=emploi==='officier';
+    const galon=d?(off?d.echarpe:d.passement):off?'#ffca60':white;
+    if(humain){
+      // Le teint et la coupe du pourpoint restent associés au même homme.
+      const teinte=[.04,-.13,.15,-.04,.09,-.18][robe];
+      coat='#'+coat.slice(1).replace(/../g,v=>Math.round(parseInt(v,16)*(1-Math.abs(teinte))+255*Math.max(0,teinte)).toString(16).padStart(2,'0'))
+    }
+    const metal=g.createLinearGradient(-6,0,6,0);
+    ['#282a32','#74828b','#e7dfca','#849198','#384453','#62747c','#c5bfa8','#454146','#212433'].forEach((c,i)=>metal.addColorStop(i/8,c));
+    const laine=g.createLinearGradient(-7,0,6,0);
+    laine.addColorStop(0,'#221e20');laine.addColorStop(.22,coat);
+    laine.addColorStop(.62, !d&&variante===2?(humain?'#927055':'#bb8b55'):coat);laine.addColorStop(1,'#28232a');
+    // L'appui et la jambe libre alternent. Le bassin descend au passage du pied.
+    const cuir=variante===1?'#855132':'#513628',botte=off?d?.bottesChef:d?.bottes;
+    const attitude=humain?(robe-2.5)/2.5:0;
+    const transfert=marche?1.24*Math.sin(angle-.28):0;
+    const hanche=-19.35+.78*lift+Math.abs(attitude)*.5+(humeur===2?1.5*intensite:0);
+    g.scale(.94,1);
+    if(emploi!=='blesse')for(const e of [-1,1]){
+      const pied=marche?appui1607((phase-17)/16+(e<0?.5:0),.61):null;
+      const x=pied?e*1.65+pied.x*5.7:e*(2.83+attitude*.86+step*5.2);
+      const portee=pied?pied.leve:Math.max(0,e*Math.cos(angle))*lift,axe=e*2.35+transfert;
+      const y=-1.05-portee*4.95,genou=(x+axe)*.5+portee*4.3+1.3,rotule=(hanche+y)*.5-.38;
+      contactPied1607(g,(x+1)*.94,portee*4.95);
+      const jambe=botte==='noir'?'#332c2d':cuir;
+      g.save();g.translate(genou,rotule);g.rotate(-Math.atan2(x-genou,y-rotule));
+      const longueur=Math.hypot(x-genou,y-rotule);
+      const peauCuir=g.createLinearGradient(-2,0,2,0);
+      peauCuir.addColorStop(0,'#291e1c');peauCuir.addColorStop(.61,jambe);peauCuir.addColorStop(1,'#302020');
+      shape(ink,-2.2,-.7,2.2,-.7,1.35,longueur+1,-1.6,longueur+1);
+      shape(peauCuir,-1.85,0,1.8,0,1.15,longueur,-1.2,longueur);
+      line('#ffd89873',.52,-.9,1,-.6,longueur-1);
+      for(let j=0;j<3;j++)line(j===1?'#ffcf8555':'#24131785',.55,-1.4,longueur-3-j,1.2,longueur-3.45-j);
+      line('#241913',.9,-1.5,longueur-2,1,longueur-2.4);
+      if(botte==='revers'){
+        shape('#b97945',-2.65,0,2.65,-.3,2,2.7,-2,2.1);
+        line('#f5cd8c',.6,-2.4,0,2.4,-.2)
+      }
+      g.restore();
+      shape(ink,x-1.5,y-1.2,x+1,y-1.25,x+3.8,y,x+3.9,y+1,x-1.6,y+1);
+      line('#c7925e',.55,x+.4,y-1,x+2.6,y-.3);
+      g.save();g.translate(axe,hanche);
+      g.rotate(-Math.atan2(genou-axe,rotule-hanche));
+      const l=Math.hypot(genou-axe,rotule-hanche);
+      const pantalon=g.createLinearGradient(-3.6,0,3.6,0);
+      pantalon.addColorStop(0,'#302327');pantalon.addColorStop(.36,d?.bas||coat);pantalon.addColorStop(.72,d?.bas||coat);pantalon.addColorStop(1,'#241d21');
+      g.beginPath();g.moveTo(-2.6,0);g.bezierCurveTo(-4.1,3,-3.7,l-1,-1.6,l);
+      g.lineTo(1.8,l);g.quadraticCurveTo(4.3,l*.42,2.4,0);g.closePath();
+      g.strokeStyle=ink;g.lineWidth=1.2;g.stroke();g.fillStyle=pantalon;g.fill();
+      line('#fff2ca75',.8,-1.6,1,-2,l*.6,-1.2,l-1);
+      line('#150f1955',.8,.6,1,1.3,l*.75,.5,l-1);
+      line(galon,.55,-1.7,l-.75,1.7,l-.8);
+      g.restore()
+    }
+    g.translate(transfert,hanche+14);
+    if(humain&&emploi!=='blesse'){
+      g.translate(0,-14);
+      g.rotate(attitude*.092-step*.054+(marche?.07:0)*(1-(humeur?intensite:0))+intensite*(humeur===1?.19:humeur===2?-.16:humeur===3?.28:0));
+      g.translate(0,14)
+    }
+    if(pose){
+      // Pivot autour des hanches, les pieds gardent leurs appuis.
+      g.translate(0,-14+(pose<0?3:1));g.rotate(pose*.135);g.translate(0,14)
+    }
+    g.translate(0,-14);g.scale(.84+.065*attitude,1.115);g.translate(0,14);
+    const balancement=marche?Math.sin(angle-.55):0;
+    line(ink,4,5,-24,8+balancement,-20,6,-17);
+    dot(peau,6,-17,1.6);
+    // Les pans restent solidaires de la taille et se soulèvent au passage du genou.
+    if(humain&&emploi!=='blesse'){
+      const pan=-8.6-.95*step-.55*lift,ourlet=-9.2+.85*step;
+      g.beginPath();g.moveTo(-5.7,-17);
+      g.quadraticCurveTo(-6.7,-12,-8.2-1.65*balancement,pan);
+      g.quadraticCurveTo(-4,pan+1.2,-.7,pan-.2);g.lineTo(.2,-14);
+      g.lineTo(1.6,ourlet);g.quadraticCurveTo(4.2,ourlet+.6,7,ourlet-1);
+      g.lineTo(4.7,-17);g.closePath();g.strokeStyle=ink;g.lineWidth=1.25;g.stroke();
+      g.fillStyle=laine;g.fill();
+      line('#190e1e78',1.4,-3,-14,-4.7,pan-.4);
+      line('#fff2cc70',.68,-4,-14,-6.2,pan-.3);
+      line(galon,.68,-7.7-1.45*balancement,pan-.6,-4,pan,-1.4,pan-.6);
+      line(galon,.68,2,ourlet-.67,5.8,ourlet-1.3)
+    }
+    shape(ink,-6.6,-11,-5.2,-17,-6,-24,-2,-27,4,-26,6,-22,5,-16,7,-12);
+    shape(laine,-6,-12,-5,-24,4,-25,5,-16,6,-13);
+    if(humain){
+      // Étoffe et plis cousus dans la miniature, sans tirage au fil des images.
+      shape('#130f1d54',-5,-24,-2,-21,-1,-17,-5,-18);
+      shape('#fff0c638',-4,-24,2,-25,4,-23,-1,-22);
+      for(let j=-4;j<=4;j+=2)line('#fff2c832',.55,j,-23,j-.6,-16);
+      for(let j=0;j<7;j++){
+        const y=-23.6+j*1.28;
+        line(j%2?'#1a0e235c':'#ffe8ae42',.45,-4.6,y,-2,y+.47,.5,y-.35,4,y+.23)
+      }
+      if(d?.coupe==='raye')for(let j=-4;j<=4;j+=4)line(galon,1.25,j,-24,j+1,-13);
+      if(d?.coupe==='galon')for(let j=0;j<3;j++)line(galon,1,-4,-23+j*3,4,-23+j*3);
+      line(d?.passement||'#c8aa76',1.2,-5,-12,5,-13)
+    }
+    shape('#170d2273',-5,-23,-2,-17,5,-16,4,-13,-5,-13);
+    line('#fff5cb91',.58,-5,-23,-3,-24,2,-24);
+    if(pike&&troupe)shape(metal,-5,-24,4,-25,6,-19,3,-15,-4,-16);
+    if(pike&&troupe){
+      line('#fffbd699',.62,-4,-23,-1,-21,4,-23);
+      line('#192536a6',.75,-3,-17,2,-16,5,-19);
+      for(let j=0;j<4;j++)dot('#edd7a1',-3+j*2,-23+.4*(j%2),.4)
+    }
+    line('#f9e7be70',1,-4,-24,-4,-16);
+    line(ink,3,-5,-24,5,-15);line('#d4a063',1.6,-5,-24,5,-15);
+    if(humain&&emploi!=='blesse')attache1607(g,-5,-15,off?galon:coat);
+    line(ink,2.3,-6,-15,6,-15);line('#98623d',1,-5,-15.4,5,-15.4);
+    dot(gold,2,-15,1.1);
+    if(humain){
+      shape('#39271e',-6,-15,-2,-15,-2,-11,-6,-11);
+      shape('#855134',-5.9,-14.9,-2.2,-14.9,-2.7,-13.2,-5.2,-13.1);
+      line('#d89958',.5,-5.8,-14,-4,-13.4,-2.4,-14);dot(gold,-4,-13,.55);
+      line('#e3c28a',.48,0,-16,4,-16)
+    }
+    line(ink,1.7,-5,-15,-6,-10,-3,-9);
+    if(!troupe){
+      line(ink,4,4,-24,-5,-15);
+      line(off?galon:white,2.7,4,-24,-5,-15);
+      line(galon,1.3,-6,-13,5,-13)
+    }
+    g.save();if(regard)g.scale(-1,1);
+    g.translate(0,-25.7);g.scale(.67+.049*attitude,.765-.046*attitude);g.translate(0,25.7);
+    g.translate(0,-26);g.rotate(intensite*(humeur===1?.21:humeur===2?.18:humeur===3?-.14:0)-pose*.09+.095*battement-.087*attitude-.022*step);g.translate(0,26);
+    const teint=g.createLinearGradient(-2,-29,5,-30);
+    teint.addColorStop(0,'#70412e');teint.addColorStop(.67,peau);teint.addColorStop(1,'#f5bd82');
+    const menton=3.28+.88*attitude,nez=5.26+.22*variante;
+    dot(ink,.15,-31,4.22,4.8);
+    shape(teint,-2,-33,3.6,-33.5,4.5,-31,4.2,-30,nez,-28.8,4.45,-28.65,menton+.6,-26,menton-1.4,-25.7,-1.6,-28);
+    shape('#65312985',-1,-29,1,-29.2,menton,-26,1,-26.1);
+    shape('#421e2277',.1,-32.2,4.5,-32.5,4.1,-31,2.4,-30.2);
+    shape('#ffdc996e',.3,-30,2.1,-30.1,3.4,-29.35,1.7,-28.6);
+    line('#ffdfad',.54,4,-30.3,nez-.22,-28.9);
+    line('#683827',.5,nez,-28.7,4,-28.5);
+    line(ink,.76,2.1,-30.7,3.95,-30.65);dot(ink,3.4,-30.5,.55);
+    if(humain){
+      const longueur=[2,5,1,4,3,5][robe];
+      line(ink,4.3,-3,-32,-4,-30+longueur);
+      line(cheveux,3,-3,-32,-4,-30+longueur);
+      line('#ffffff45',.8,-4,-31,-5,-30+longueur);
+      dot('#ffddab99',1.3,-29,1.35,.73);line('#8f503d',.7,3,-28,4.8,-28.2);
+      dot('#ffeece',3.65,-30.8,.27);
+      dot(peau,-1.2,-29.5,1.15,1.45);
+      line('#552d20',.85,2,-31.7,4,-31.6);
+      if(robe!==1&&robe!==5)line(cheveux,1.4,1,-27,3,-28,5,-27.5);
+      if(robe===2||robe===4||off)shape(cheveux,-1,-29,1,-27,5,-27,3,-23,-1,-26);
+      if(robe===3)dot(cheveux,3,-25.5,1.4,1.9)
+    }else shape('#462919',-1,-29,1,-27,5,-28,4,-25,1,-24,-1,-26);
+    line('#472e25',2.1,-5,-26,1,-24,5,-25);
+    line(white,1.45,-5,-26,1,-24,5,-25);
+    if(off)shape('#f9e9bf',-3,-25,1,-20,4,-25,0,-24);
+    if(humain&&robe%2===1)line('#f6ce86',.68,-1,-29,-1,-27.3);
+    if(humain)line('#3b201ca1',.52,1,-32,4,-31.85);
+    if(d)chapeau1607(g,d,off,metal,0,-32,attitude*.23+step*.08);
+    else if(pike&&troupe){
+      dot(ink,0,-33,5.4,4.6);dot(metal,0,-33,4.7,4.1);
+      line(ink,2,-7,-32,1,-31,7,-33);
+      line(white,.9,-6,-32,1,-31.6,6,-33);
+      line('#dedbc4',1,-2,-34,0,-38,1,-33)
+    }else{
+      if(humain&&robe%2)dot(ink,0,-33,5,4.5);
+      else shape(ink,-5,-32,-4,-38,3,-38,5,-32);
+      line(humain&&robe===4?'#b0472f':gold,1,-4,-34,4,-34);line(ink,2.8,-8,-31,8,-33);
+      line('#b79268',.8,-8,-32,8,-34);
+      if(off){
+        line(gold,1.6,-7,-32,7,-34);
+        line(ink,5,-4,-35,-9,-42,-15,-43,-19,-39);
+        line('#ba3924',3.5,-4,-35,-9,-42,-15,-43,-19,-39);
+        line(white,1.7,-3,-35,-7,-44,-14,-47,-19,-45)
+      }else if(variante!==2){
+        const h=-38+step;
+        g.fillStyle=variante===1?'#d5b372':white;g.beginPath();g.moveTo(-3,-34);
+        g.quadraticCurveTo(-9,h-6,-14,h+2);g.quadraticCurveTo(-8,h-1,-3,-34);g.fill()
+      }
+    }
+    g.restore();
+    if(emploi==='blesse'){
+      line(ink,4.2,-5,-23,-7,-17,1,-19);line(coat,3.1,-5,-23,-7,-17,1,-19);
+      dot(peau,1,-19,1.48);line(white,1.15,-3,-29,3,-30)
+    }else if(troupe){
+      const x=pike?7+step:12,y=pike?-63:-42;
+      line(ink,pike?1.35:2.25,pike?7:-6,-8,x,y);line('#c19057',1,pike?7:-6,-8,x,y);
+      if(pike)shape('#d7dfdc',x-1.7,y+3,x,y-6,x+1.7,y+3);
+      else line('#aeb3b1',1,7,-33,12,-42)
+      // Épaule fixe, coude en opposition avec la marche, poignet stabilisé.
+      g.save();g.translate(-5,-23);g.rotate(-.092*balancement);g.translate(5,23);
+      line(ink,4.55,-5,-23,-6,-17,3,-19);line(coat,3.5,-5,-23,-6,-17,3,-19);
+      line('#fff1c579',.72,-6,-22,-7,-18,-3,-18.5);
+      line('#251c284d',.8,-7,-19,-5,-20,-4,-19.8);
+      line('#fff3ce91',.52,-7,-20.4,-5,-21);
+      if(robe%2===0)line(galon,.9,-7.3,-22,-4.1,-22.7);
+      line('#2b131c85',.65,-6,-16,-2,-17,1,-17.8);
+      line(d?galon:'#edc998',1.5,0,-20,1,-17);
+      if(d?.coupe==='raye')line(galon,1.2,-6,-22,-7,-18,-2,-19);
+      if(d?.coupe==='galon')line(galon,1.8,-6,-23,-4,-24);
+      mainGantee1607(g,3,-19,peau);
+      g.restore()
+    }else{
+      const bras=(x,y,b)=>{
+        line(ink,5,-5,-23,-7,b,x,y);line(coat,3.5,-5,-23,-7,b,x,y);
+        line(galon,2,x-2,y-1,x-2,y+1);mainGantee1607(g,x,y,peau)
+      };
+      if(emploi==='tambour'){
+        shape(ink,-2,-20,13,-20,12,-7,-3,-7);
+        const fut=g.createLinearGradient(-2,0,12,0);
+        fut.addColorStop(0,'#552319');fut.addColorStop(.37,'#d96637');fut.addColorStop(1,'#712a20');
+        shape(fut,-1,-19,12,-19,11,-8,-2,-8);
+        for(let j=0;j<3;j++)line(white,1,-1+4*j,-18,4*j+1,-9,3+4*j,-18);
+        dot(ink,5,-19,8,2.4);dot(white,5,-19,7,1.4);
+        line(gold,1.7,-2,-8,11,-8);
+        line(ink,1.6,8,-22,4,-23-battement*3);
+        bras(-2,-22+battement*2,-18);
+        line('#edbf77',1.6,-3,-21+battement*2,6,-23+battement*3)
+      }else if(emploi==='fifre'){
+        bras(5,-25,-19+battement);
+        line(ink,2.6,4,-27,18,-24);line('#f4d694',1.25,4,-27,18,-24);
+        dot(peau,8,-26,1.5);dot(peau,13,-25-1.25*Math.max(0,battement),1.4)
+      }else if(off){
+        bras(-3,-15,-18);line(ink,4,4,-23,13,-24+battement*5);line(coat,2.7,4,-23,13,-24+battement*5);
+        line(peau,2,13,-24+battement*5,17,-25+battement*6);
+        line(gold,2,-7,-24,-4,-25)
+      }else{
+        line(ink,2.5,6,-39,6,-4);line(gold,1,6,-39,6,-4);
+        bras(6,-21+1.5*battement,-17+battement);dot(peau,6,-25,1.7)
+      }
+    }
+  }
+  if(cache.size>=(portrait?160:384))cache.delete(cache.keys().next().value);
+  cache.set(key,im);return im
+}

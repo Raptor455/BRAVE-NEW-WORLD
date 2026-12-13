@@ -85,6 +85,7 @@ function drawCom(s){if(!comOn()||!S.com)return;const C=S.com,me=ME(),now=perform
   for(const c of C.cv){const own=c.side===me;if(!own&&c.k!=='flota'&&visAt(c.x,c.y)<1)continue;const X=c.x*s+view.ox,Y=c.y*s+view.oy;
     if(own&&s>.3&&c.k!=='flota'){ctx.setLineDash([3,6]);ctx.lineWidth=1;ctx.strokeStyle='rgba(232,200,112,.35)';ctx.beginPath();ctx.moveTo(X,Y);
       let t=0,started=false;for(let k=1;k<c.P.length;k++){t+=Math.hypot(c.P[k][0]-c.P[k-1][0],c.P[k][1]-c.P[k-1][1]);if(t<c.t)continue;ctx.lineTo(c.P[k][0]*s+view.ox,c.P[k][1]*s+view.oy);started=true}if(started)ctx.stroke();ctx.setLineDash([])}
+    if(MONDE&&s>=8&&(c.k==='mer'||c.k==='flota')){littoral19.commerce(ctx,c,s,X,Y);continue}
     if(c.k==='mer'){if(typeof nvShip==='function')nvShip(X,Y,7,c.ang,'#6b4a2a',comRgb(c.side))}
     else if(c.k==='flota'){const q=9;for(const [dx,dy] of [[0,0],[-11,-6],[-11,6],[-20,0]]){const ca=Math.cos(c.ang),sa=Math.sin(c.ang);if(typeof nvShip==='function')nvShip(X+dx*ca-dy*sa,Y+dx*sa+dy*ca,q,c.ang,'#5a3a1e','#e8c870')}
       if(typeof nvLabel==='function')nvLabel(X+14,Y-12,'Flotte de l\'argent','rgba(60,44,14,.9)','#f3e2a8')}

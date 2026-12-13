@@ -86,7 +86,7 @@ function chgBFin(now){const R=chgE('chgB');if(CHG.b)clearTimeout(CHG.b.safe);CHG
     const pp=frqMoi(),ep=frqPeo(b.enemy);
     chgBataille({k:'bataille',pp,ep,sur:b.walls?'Assaut':'Bataille',titre:b.title||'Bataille',lieu:(TERR[b.terrain]||TERR.plaine).n,desc:b.desc,
       pn:startCamp()||'Vos troupes',pg:b.cmd?chgTxt(b.cmd.p):'',pl:chgCount(P),en:b.enemy||'L’ennemi',eg:b.cmd?chgTxt(b.cmd.e):'',el:chgCount(E),pc,ec,
-      })}}catch(e){console.warn(e)}
+      });campagne17.habiller(DIVE,chgE('chgB'))}}catch(e){console.warn(e)}
   return r}}
 {const _rv=reveal;reveal=function(){const D=DIVE;if(!D||!D.zoomed||!D.shown)return;if(CHG.b&&!CHG.b.go){chgBPret(()=>_rv.apply(this,arguments));return}return _rv.apply(this,arguments)}}
 // la bataille annulée ou terminée avant d'avoir commencé : l'écran s'en va aussi

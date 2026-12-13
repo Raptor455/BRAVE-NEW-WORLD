@@ -119,6 +119,7 @@ function drawChemins(x0,y0,x1,y1,s,z){if(s<2.2)return;const P=new Path2D();let a
   for(let i=Math.floor((x0-15)/VBK);i<=Math.floor((x1+15)/VBK);i++)for(let j=Math.floor((y0-15)/VBK);j<=Math.floor((y1+15)/VBK);j++){const L=CHB.get(i+','+j);if(!L)continue;
     for(const v of L){const b=v.chB;if(b[2]<x0||b[0]>x1||b[3]<y0||b[1]>y1)continue;P.moveTo(v.ch[0][0],v.ch[0][1]);for(let q=1;q<v.ch.length;q++)P.lineTo(v.ch[q][0],v.ch[q][1]);any=true}}
   if(!any)return;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
+  if(MONDE&&s>=9){campagne17.terre(ctx,P,Math.max(1.36*z,.034),true);return}
   ctx.strokeStyle='rgba(74,52,28,.45)';ctx.lineWidth=Math.max(2*z,.02);ctx.stroke(P);
   ctx.strokeStyle='rgba(200,172,124,.95)';ctx.lineWidth=Math.max(.9*z,.012);if(!MONDE&&s<FINE_S)ctx.setLineDash([3*z,2*z]);ctx.stroke(P);ctx.setLineDash([])}
 

@@ -97,7 +97,7 @@ function aiForage(a){if(isHuman(a.side)||a.g||a.ship||a.inG||FAC[a.side].a)retur
 // ---- dessin ----
 // fixe, dans les tuiles : maisons à taille réelle, champs autour ; repère discret de loin
 function drawVillagesStatic(x0,y0,x1,y1,s,z){
-  if(s<1.2||!VIL.length)return;const pad=MONDE?Math.max(3,22/s):2,L=villagesIn(x0-pad,y0-pad,x1+pad,y1+pad);if(!L.length)return;
+  if(s<1.2||!VIL.length)return;const pad=MONDE?Math.max(3,Math.min(8,106/s)):2,L=villagesIn(x0-pad,y0-pad,x1+pad,y1+pad);if(!L.length)return;
   for(const v of L){const C=CSTY[v.cul]||CSTY.ita,sd=v.seed,R=(j)=>hash(sd+j*13,sd*3+j);
     if(MONDE){if(v.k!=='ferme'||s>=2.5)paysage1607.village(v,s);continue}
     if(s<5){if(v.k==='ferme'&&s<2.5)continue;const q=(v.k==='bourg'?3.2:v.k==='village'?2.2:1.6)*z;
