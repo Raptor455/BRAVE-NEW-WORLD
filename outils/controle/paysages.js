@@ -122,5 +122,47 @@ module.exports = async function paysages(p, dir) {
     }finally{Math.random=aleatoire;S.day=t;view=v;ctx=g}
   })()`);
   assert.deepEqual(mer,[true,true,true,true]);
+  // Heure locale, commandes d'éclairage et rendu de la pluie sur un
+  // canevas hors écran. Ces réglages doivent respecter le calendrier.
+  const horloge=await p.ev('S.day');
+  await p.click('#soleil20');
+  await p.waitForSelector('#lumiere20');
+  for(const [mode,h] of [['6.55',6.55],['12',12],['18.1',18.1],['22',22]]){
+    await p.selectOption('#lumiere20',mode);
+    const v=await p.ev('horizon20.ciel(11021,3339,110).heure');
+    assert.equal(v,h)
+  }
+  await p.selectOption('#lumiere20','auto');
+  await p.click('#soleil20');
+  assert.equal(await p.ev('S.day'),horloge);
+  const controleCiel=await p.ev(`(()=>{
+    const ancien=ctx,vue=view,t=S.day,temps=S.nav.storms,aleatoire=Math.random;
+    const meteo=JSON.stringify([S.com,S.nav.storms,S.speed,S.paused]);
+    const n=N[NI.naples],s=108;
+    try{
+      Math.random=()=>{throw Error('Tirage de simulation pendant le rendu')};
+      ctx=terroirs1607.toile(740,500).getContext('2d',{willReadFrequently:true});
+      view={s,ox:370-n.x*s,oy:250-(n.y+1.6)*s};
+      const photo=(heure,orage=false)=>{
+        S.nav.storms=orage?[{x:n.x,y:n.y,r:45}]:[];
+        horizon20.choisir(heure);
+        ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#528683';ctx.fillRect(0,0,740,500);
+        horizon20.preparer(740,500,s);
+        horizon20.fin(ctx,740,500,s);
+        return ctx.canvas.toDataURL()
+      };
+      const jour=photo(12),aube=photo(6.55),nuit=photo(22),orage=photo(12,true);
+      const stable=orage===photo(12,true);
+      S.day=t+.003;
+      const anime=orage!==photo(12,true);
+      S.nav.storms=temps;
+      return [new Set([jour,aube,nuit,orage]).size,stable,anime,
+        meteo===JSON.stringify([S.com,S.nav.storms,S.speed,S.paused])]
+    }finally{
+      Math.random=aleatoire;ctx=ancien;view=vue;S.day=t;
+      S.nav.storms=temps;horizon20.choisir(null)
+    }
+  })()`);
+  assert.deepEqual(controleCiel,[4,true,true,true]);
   assert.deepEqual(p.errs,[]);
 };

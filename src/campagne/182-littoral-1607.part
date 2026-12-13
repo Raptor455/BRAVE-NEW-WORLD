@@ -154,6 +154,11 @@ const littoral19=(()=>{
     for(const [l,t] of [[.33,'#58431e57'],[.21,'#b99f6a'],[.12,'#e3ce96']]){
       g.lineWidth=l;g.strokeStyle=t;coast()
     }
+    if(s>=16){
+      g.save();g.clip(landSmooth);
+      for(const p of P)horizon20.dune(g,p,s);
+      g.restore()
+    }
     const pics=[];
     for(const {x,y,nx,ny,bruit:v,relief:f,graine:k,pas} of P){
       const R=hasard(1+floor(k*2147483646)),tx=ny,ty=-nx;
@@ -189,6 +194,7 @@ const littoral19=(()=>{
       }
     }
     pics.sort((a,b)=>a[1]-b[1]);
+    for(const p of P)horizon20.anse(g,p,s);
     for(const pic of pics)pierre(g,...pic,true);
     g.restore()
   }
@@ -333,6 +339,7 @@ const littoral19=(()=>{
     return !masques.get(cle)[4*(floor(y*8-j*96)*96+floor(x*8-i*96))+3]
   }
   function houle(g,w,h,s){
+    const {vent,grain}=horizon20.ciel(...toWorld(w*.5,h*.5),s);
     const [a,b]=toWorld(0,0),[c,d]=toWorld(w,h),t=S.day*DAY_S;
     g.save();g.lineCap='round';
     if(s>=32){
@@ -340,7 +347,7 @@ const littoral19=(()=>{
       for(let i=floor(a/pas);i<=c/pas;i++)for(let j=floor(b/pas);j<=d/pas;j++){
         const r=hash(i,j),x=(i+r)*pas,y=(j+hash(j+76,i))*pas;
         if(!auLarge(x,y))continue;
-        const f=sin(t*(1.16+.47*r)+x*1.77+y*6.23);
+        const f=sin(t*(1.02+.36*vent+.47*r)+x*1.77+y*6.23);
         if(f<-.21)continue;
         const u=x+.047*sin(t+4*y),v=y+.091*sin(t*.7+3*x+y),l=(.06+.25*r*r)*(1+.29*f);
         g.globalAlpha=(f+.21)*.39;
@@ -353,13 +360,13 @@ const littoral19=(()=>{
     for(const {x,y,nx,ny,bruit:v,graine:k,pas} of bord(a-.9,b-.9,c+.9,d+.9)){
       if(sorties.some(e=>hypot(x-e.X,y-e.Y)<e.w*1.46+.09||
           e.traversant&&hypot(x-e.x,y-e.y)<1.67))continue;
-      const phase=t*.21+x*.097+y*.115+v*.6+vnoise(x*2,y*2)*.14;
+      const phase=t*(.14+.09*vent+.043*grain)+x*.097+y*.115+v*.6+vnoise(x*2,y*2)*.14;
       for(let j=0;j<2;j++){
         const f=(phase+j*.5)%1;
         if(f<.27)continue;
-        const D=.043+(.86-f*.81)*(.56+v*.27)+k*.034;
+        const D=.043+(.86-f*.81)*(.45+v*.27+.18*vent+.17*grain)+k*.034;
         const u=x+nx*D,z=y+ny*D,l=pas*(.41+k*.81);
-        g.globalAlpha=ss(.28,.79,f)*(1-ss(.89,1,f))*(.23+k*.58);
+        g.globalAlpha=ss(.28,.79,f)*(1-ss(.89,1,f))*(.14+k*.49+.2*vent+.16*grain);
         trait(g,'#eef4d096',.044,u-ny*l,z+nx*l,u,z,u+ny*l,z-nx*l);
         trait(g,'#fffde7',.01+k*.013,u-ny*l,z+nx*l,u+nx*.017,z+ny*.017,u+ny*l*.59,z-nx*l*.59);
         if(s>=47)rond(g,'#fff9da',u-nx*k*.081,z-ny*k*.081,.011,.009)
@@ -426,7 +433,8 @@ const littoral19=(()=>{
     }
     for(const n of navires.sort((a,b)=>a.y-b.y)){
       const {x,y,cap,w,rang}=n,f=temps*1.71+rang*6+c.id;
-      const toile=campagne17.bateau(rang>1.5&&rang<2?'felouque':'marchand');
+      const type=rang===1.88?'felouque':rang===3.02||c.side==='hol'||c.side==='ang'?'flute':'marchand';
+      const toile=campagne17.bateau(type);
       const sens=cos(cap)>=0?1:-1;
       g.save();nordDroit(x,y);g.translate(x,y);g.scale(w/21,w/21);
       g.transform(sens*(.46+.54*abs(cos(cap))),sin(cap)*.49,0,1,0,0);
@@ -438,11 +446,7 @@ const littoral19=(()=>{
       }
       g.translate(0,.24*sin(f));g.rotate(.021*sin(f*.67));
       g.drawImage(toile,-15,-21,32,24);
-      if(rang!==1.88){
-        const h=.41*sin(f*2);
-        pol(g,comRgb(c.side),-1,-18.91,-3.3,-18.8,-6.7,-19+h,-4.8,-18.39+h,-6.17,-17.73+h,-1,-18.06);
-        trait(g,'#f8d887',.12,-1,-18.92,-3.3,-18.87,-6.35,-19+h)
-      }
+      horizon20.pavillon(g,type,c.side,f);
       g.restore()
     }
     if(flotte){

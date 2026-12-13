@@ -373,13 +373,14 @@ function skull(X,Y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(X,Y-r*.15,r*.55,
 function drawNav(s,w,h){if(!S||!S.nav)return;const V=nvV(),now=performance.now()/1000;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   const inS=(x,y,m)=>{const X=view.ox+x*s,Y=view.oy+y*s;return X>-m&&Y>-m&&X<w+m&&Y<h+m};
   // tempêtes
-  for(const st of V.storms){if(!inS(st.x,st.y,st.r*s+40))continue;const X=view.ox+st.x*s,Y=view.oy+st.y*s,R=Math.max(14,st.r*s);
+  if(!MONDE||s<8)for(const st of V.storms){if(!inS(st.x,st.y,st.r*s+40))continue;const X=view.ox+st.x*s,Y=view.oy+st.y*s,R=Math.max(14,st.r*s);
     const g=ctx.createRadialGradient(X,Y,R*.1,X,Y,R);g.addColorStop(0,'rgba(40,46,56,.55)');g.addColorStop(.7,'rgba(50,58,70,.35)');g.addColorStop(1,'rgba(60,70,80,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(X,Y,R,0,7);ctx.fill();
     ctx.strokeStyle='rgba(220,230,240,.35)';ctx.lineWidth=Math.max(1,R*.03);for(let k=0;k<4;k++){const a0=st.a+now*.4+k*1.57;ctx.beginPath();ctx.arc(X,Y,R*(.35+k*.12),a0,a0+1.6);ctx.stroke()}
     if(Math.sin(now*7+st.id)>.97){ctx.strokeStyle='rgba(255,250,200,.9)';ctx.lineWidth=1.5;const lx=X+(Math.sin(st.id*3+Math.floor(now))*R*.4);ctx.beginPath();ctx.moveTo(lx,Y-R*.3);ctx.lineTo(lx+4,Y-R*.1);ctx.lineTo(lx-3,Y);ctx.lineTo(lx+3,Y+R*.2);ctx.stroke()}
     if(R>40){ctx.font='italic 12px Marcellus, Georgia, serif';ctx.textAlign='center';ctx.fillStyle='rgba(230,236,240,.85)';ctx.fillText('Tempête',X,Y+4)}}
   // routes : marchands
   if(s>=.35)for(const m of merchants()){const mine=m.r.side===ME();if(!inS(m.x,m.y,20))continue;if(!mine&&visAt(m.x,m.y)<2)continue;const c=FAC[m.r.side]?FAC[m.r.side].c:[200,200,200];
+    if(MONDE&&s>=12){horizon20.cabotage(ctx,m,s);continue}
     nvShip(view.ox+m.x*s,view.oy+m.y*s,Math.max(5,Math.min(10,s*1.4)),m.ang,'#8a6a44',`rgb(${c.map(v=>Math.round(v+(255-v)*.55)).join(',')})`)}
   // repaires connus
   for(const L of Object.values(V.lairs)){if(!L.known||!inS(L.x,L.y,30))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;

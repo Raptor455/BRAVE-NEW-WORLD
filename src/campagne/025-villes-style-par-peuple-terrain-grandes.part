@@ -403,7 +403,7 @@ function drawSieges(s,z,inV){
     const planR=(.55+n.size*.55)*s,f=sg.d/sg.need,bw=30*z,by=n.y+Math.max(planR*z,(s>1.6?12:8)*z)+(s<1?16:20)*z;ctx.fillStyle='rgba(20,15,10,.75)';ctx.fillRect(n.x-bw/2,by,bw,4*z);ctx.fillStyle=sideHue(sg.side);ctx.fillRect(n.x-bw/2,by,bw*f,4*z)}
 }
 function drawTowns(s,z,inV,lo){
-  const labels=[],boxes=[];
+  const labels=[];
   const order=N.slice().sort((a,b)=>b.size-a.size);
   for(const n of order){
     if(!inV(n.x,n.y,40))continue;
@@ -425,7 +425,11 @@ function drawTowns(s,z,inV,lo){
     }}
     if(s>=.3&&(n.size>=2||s>.75||(n.size===0&&s>2.2)))labels.push([n,n.size>=3?14:n.size===2?12.5:11,n.size>=3?'600 ':'',miniature?hauteur*z:planR>16?planR*z:0]);
   }
-  if(!lo)return;
+  return labels
+}
+// Garder le contraste des noms même quand les bâtiments sont dans l'ombre.
+function dessinerNomsVilles(labels,z){
+  const boxes=[];
   ctx.textAlign='center';ctx.textBaseline='top';
   for(const [n,fs,wt,off] of labels){
     // Garder le nom sous le symbole de ville et la garnison, même à mi-zoom.

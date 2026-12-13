@@ -317,7 +317,8 @@ const campagne17=(()=>{
         trait(g,'#80533659',.083,x,Y-.28,x+.53,Y+H*.42,x+.19,Y+H-.85)
       }
     }
-    if(type==='canot'){
+    if(type==='flute'||type==='peche')horizon20.greement(g,type,voile);
+    else if(type==='canot'){
       pol(g,'#38251a',-9,-.5,-7,-2.53,5,-2.8,10,-1,6,.31,-5,1);
       pol(g,'#bc8a4e',-8,-.66,-6,-2.13,5,-2.44,9,-1.25,5,-.24,-5,.05);
       for(let i=-5;i<7;i+=2.77)trait(g,'#65402b',.68,i,-2.3,i+.38,.05);
@@ -545,6 +546,10 @@ const campagne17=(()=>{
     g.save();g.translate(l*cos(mer),l*sin(mer));g.scale(taille,taille);
     g.lineCap='round';g.lineJoin='round';
     g.drawImage(im,-56,-56,112,112);
+    if(n.size>=2){
+      const tx=e*(large-1.4),[ux,uy]=M(tx,bord(tx)+.84);
+      horizon20.allumer(g,ux,uy-9.21,6,1.24)
+    }
     const [x,y]=M(ancre-e*2,bord(ancre)-1.6);
     g.save();g.translate(x,y);
     const m=e>0?-1:1;
@@ -554,7 +559,12 @@ const campagne17=(()=>{
     trait(g,'#38261b',.13,m*5.4,-3.8,m*5.4,h);
     pol(g,'#a96938',m*5.4-.67,h,m*5.4+.68,h,m*5.4+.68,h+1.27,m*5.4-.67,h+1.27);
     g.restore();
-    const positions=[];
+    const positions=[],anime=s>=28&&visAt(n.x,n.y)===2;
+    const mer20=horizon20.ventLocal(),abri=mer20.grain>.8;
+    if(anime){
+      horizon20.ouvriers(g,n,M,bord,e,ancre,t,large);
+      horizon20.merVivante(g,n,M,bord,surTerre,l/taille,t,s)
+    }
     function poser(x,y,w,type,miroir,phase){
       const [u,v]=M(x,y);
       if(surTerre(x,y+l/taille)||surTerre(x-6*w,y+l/taille)||surTerre(x+6*w,y+l/taille))return;
@@ -566,19 +576,21 @@ const campagne17=(()=>{
     // à des distances différentes. Leurs mâts gardent la verticale.
     const sens=n.id==='naples'?1:hash(n.i,57)>.5?1:-1;
     poser(-e*9+course*3,33+.74*sin(t*.28),grand?1.15:.83,
-      n.id==='barcelone'||!grand?'felouque':'marchand',sens,0);
+      n.lat>=43||region==='flandres'?'flute':n.id==='barcelone'||!grand?'felouque':'marchand',sens,0);
     poser(e*24+3.5*sin(t*.096),30+2*cos(.12*t),.63,
       n.id==='barcelone'?'marchand':'felouque',-sens,1);
     poser(-e*18,bord(-e*18)+7.5,.59,'nef',-e,3);
     if(s>17){
       poser(e*10,bord(e*10)+6,.34,'canot',e,4);
-      poser(-e*32,14+2.32*sin(t*.15),.34,'canot',-e,7);
+      if(anime&&!abri)poser(-e*(31+5*sin(t*.23)),17+3.22*sin(t*.19),.49,'peche',-e,7);
+      else poser(-e*32,14+2.32*sin(t*.15),.34,'canot',-e,7);
+      if(anime&&!abri)poser(e*(41+3.32*sin(t*.22)),19+1.55*sin(t*.32),.35,'peche',e,8);
       poser(e*5,18+1.31*cos(t*.38),.21,'canot',-e,2)
     }
     positions.sort((a,b)=>a[1]-b[1]);
     for(const [u,v,w,type,flip,i] of positions){
       const k=t*(1.32+i*.05)+i*1.73;
-      g.save();g.translate(u+.31*sin(k*.61),v+.24*sin(k));g.scale(w*flip,w);
+      g.save();g.translate(u+.31*sin(k*.61),v+(.14+.17*mer20.vent+.22*mer20.grain)*sin(k));g.scale(w*flip,w);
       const toile=bateau(type);
       rond(g,'#22373591',-.48,.67,10.64,1.2);
       g.save();g.scale(1,-.41);g.globalAlpha=.22;
@@ -587,7 +599,10 @@ const campagne17=(()=>{
         const d=sin(k+j*1.7),z=1.08+.41*(j%5);
         trait(g,j%2?'#cde2c5a2':'#2746458a',.17,-11+j*1.64+d,z,-8.19+j*1.64+d,z+.15*d)
       }
-      g.rotate(.023*sin(k*.72));g.drawImage(toile,-15,-21,32,24);g.restore()
+      g.rotate((.014+.018*mer20.vent+.052*mer20.grain)*sin(k*.72));
+      g.drawImage(toile,-15,-21,32,24);
+      if(anime)horizon20.pavillon(g,type,ownerN(n.i),k);
+      g.restore()
     }
     if(s>34)for(let j=0;j<6;j++){
       const k=t*.51+j*1.3,xx=large*.76*sin(.18*k+j*.6);
@@ -624,7 +639,10 @@ const campagne17=(()=>{
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
     if(n.port)decalages.set(n,{s,x:-r*cos(A.mer)*R/50,y:-r*sin(A.mer)*R/50});
-    if(visAt(n.x,n.y)===2)animer(ctx,im.lot,n,s,saison);
+    if(visAt(n.x,n.y)===2){
+      animer(ctx,im.lot,n,s,saison);
+      horizon20.fenetres(ctx,im.lot,s)
+    }
     ctx.restore();
     if(n.port&&A.rive&&A.rive.km*s*50/R<=79)port(ctx,n,A,b,s,R,region)
   }

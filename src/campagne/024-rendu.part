@@ -316,6 +316,7 @@ function drawStatic(w,h,T){
     ctx.save();if(MONDE)ctx.clip(landSmooth);
     fineDetail(x0,y0,x1,y1,s,z);ctx.restore()
   }
+  if(MONDE&&s>=16)horizon20.salines(ctx,x0,y0,x1,y1,s);
   drawChemins(x0,y0,x1,y1,s,z);
   drawVillagesStatic(x0,y0,x1,y1,s,z);
   // routes
@@ -324,8 +325,11 @@ function drawStatic(w,h,T){
 }
 function drawDynamic(w,h,s,z,inV){
   if(MONDE&&s>=16)littoral19.houle(ctx,w,h,s);
-  drawTowns(s,z,inV,true);
+  if(MONDE&&s>=8)horizon20.preparer(w,h,s);
+  const noms=drawTowns(s,z,inV,true);
   {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
+  if(MONDE&&s>=8)horizon20.fin(ctx,w,h,s);
+  dessinerNomsVilles(noms,z);
   // itinéraires
   const line=(pts,color,wd,dash)=>{ctx.setLineDash(dash?dash.map(v=>v*z):[]);ctx.strokeStyle=color;ctx.lineWidth=wd*z;ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([])};
   const routePts=(a,legs)=>{const st=dispPos(a),out=[st];let px=a.x,py=a.y;for(const L of legs){out.push(...legDrawPts(px,py,L));px=L.x;py=L.y}return out};
