@@ -11,7 +11,7 @@ if(MONDE){
   const tx=(f)=>{try{f()}catch(e){console.error('[identité 1607]',e)}};
   /* ---- 1. tables ---- */
   // boutons du haut
-  tx(()=>{TT.bDip[1]='Puissances, nations amérindiennes, traités et alliances.';TT.bPol[1]='Votre Conseil : partis, motions, exigences et lois.'});
+  // (les infobulles Diplomatie et Politique de la barre du haut sont corrigées dans le bloc 059 : sa table TT est enfermée dans sa fonction)
   tx(()=>{const b=$('bPol');if(b)b.title='Votre Conseil : partis, motions et lois'});
   // difficulté : le Conseil de la puissance, plus le Sénat
   tx(()=>{for(const k in DIFF)if(DIFF[k].d)DIFF[k].d=DIFF[k].d.replace('le Sénat pardonne plus vite','votre Conseil pardonne plus vite').replace('le Sénat vous passe moins de choses','votre Conseil vous passe moins de choses')});
@@ -89,8 +89,8 @@ if(MONDE){
   const BNW_ANT=new Set(['lib','iber','gaul','sling','hcav','ncav','eleph','legion','velites','rcav','acav','phalange','hypasp','peltaste','cretois','compagnons','thessal','athoplites','thureo','athpelt','hippeis','scythes']);
   const BNW_ARME={inf:['piquiers','mousquet'],skirm:['enfants'],cav:['chevleg'],lcav:['dragons'],eleph:['canleg']};
   const bnwRegiments=function(){if(!bnwOn()||!S.armies)return 0;let k=0;
-    for(const a of S.armies){if(a.dead||!a.units)continue;if(typeof indIs==='function'&&indIs(a.side))continue;
-      a.units.forEach((u,i)=>{if(!BNW_ANT.has(u.t)||!UT[u.t])return;const L=BNW_ARME[UT[u.t].k]||BNW_ARME.inf,t=L[i%L.length];if(!UT[t])return;
+    for(const a of S.armies){if(a.dead||!a.units)continue;const nat=typeof indIs==='function'&&indIs(a.side)&&UT.guerriers&&UT.tireurs; // nation amérindienne : guerriers et tireurs, comme le bloc 140
+      a.units.forEach((u,i)=>{if(!BNW_ANT.has(u.t)||!UT[u.t])return;const kk=UT[u.t].k,L=BNW_ARME[kk]||BNW_ARME.inf,t=nat?(kk==='skirm'||i%3===2?'tireurs':'guerriers'):L[i%L.length];if(!UT[t])return;
         u.men=Math.max(1,Math.round(u.men*UT[t].men/UT[u.t].men));u.t=t;k++})}
     return k};
   window.__bnwRegiments=bnwRegiments;
