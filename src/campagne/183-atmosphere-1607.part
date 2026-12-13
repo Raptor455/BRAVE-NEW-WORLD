@@ -34,7 +34,8 @@ const horizon20=(()=>{
   function preparer(w,h,s){
     courant=ciel(...toWorld(w*.5,h*.5),s);feux.length=0;
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-    trainée(ctx,w,h,s,courant);ctx.restore()
+    trainée(ctx,w,h,s,courant);ctx.restore();
+    terres21.sol(ctx,w,h,s,courant)
   }
   function halo(g,x,y,a,b,ton,alpha){
     if(alpha<.004)return;
@@ -158,6 +159,7 @@ const horizon20=(()=>{
   function fin(g,w,h,s){
     const C=courant;
     if(!C)return;
+    terres21.air(g,w,h,s,C);
     lumiere(g,w,h,s);
     const {t,nuit,brume,grain,vent,or,u,v}=C;
     g.save();g.setTransform(dpr,0,0,dpr,0,0);

@@ -238,7 +238,7 @@ const campagne17=(()=>{
     patine(g,A.saison);
     const foyers=lots.filter(([x,y,w,style])=>style&&style!=='clocher'&&style!=='marche'&&w<7.4)
       .sort((a,b)=>hash(a[4],113)-hash(b[4],113));
-    return {voies:rues,apl,foyers}
+    return {voies:rues,apl,foyers,ombres:[...fondations,...lots,...avant]}
   }
   function etal(g,x,y,i){
     const toile=terroirs1607.etal(i%2?.2:.7);
@@ -638,6 +638,7 @@ const campagne17=(()=>{
     }
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
+    if(s>=12)terres21.ville(ctx,im.lot.ombres);
     if(n.port)decalages.set(n,{s,x:-r*cos(A.mer)*R/50,y:-r*sin(A.mer)*R/50});
     if(visAt(n.x,n.y)===2){
       animer(ctx,im.lot,n,s,saison);
@@ -649,6 +650,7 @@ const campagne17=(()=>{
   // Les ornières suivent le dessin original du chemin. Les couches
   // concentriques évitent toute cassure dans les virages et aux coutures.
   function terre(g,path,w,piste=false){
+    terres21.chemin(g,path,w,piste);
     const couches=piste?[[2.4,'#8e692332'],[1.4,'#6f542d77'],[1,'#cba36d'],[.47,'#e0bf85']]:
       [[3.35,'#69502326'],[2.36,'#ab8e5342'],[1.64,'#7056347a'],[1.32,'#ad804f'],
        [1.14,'#c9a269'],[.91,'#ddba85'],[.68,'#886137bc'],[.48,'#e4bf83'],[.22,'#b08d56']];
@@ -772,7 +774,8 @@ const campagne17=(()=>{
       }
     }
     touffes.sort((a,b)=>a[1]-b[1]);
-    for(const [x,y,r,j] of touffes)arbre(g,x,y,r,region,j,saison)
+    const repere=g.getTransform();
+    for(const [x,y,r,j] of touffes)arbre(g,x,y,r,region,j,saison,repere)
   }
   // Les haies ferment le haut de chaque bande. La largeur du sillon,
   // l'ombre des buissons et le raccord herbeux suivent sa courbure.
@@ -1004,7 +1007,13 @@ const campagne17=(()=>{
         const n=grand?4:v.k==='ferme'?1:2;
         if(grand||R(88)<.47){
           const [x,y]=pt((n-1)*3.22+R(2*n-1)-.5,3.85+1.3*R(2*n+40));
-          fumee(ctx,x+.88,y-4.1,.83,t+v.seed,hiver)
+          trait(ctx,'#54352b',.63,x+.88,y-2.7,x+.88,y-4.22);
+          trait(ctx,'#d29d72',.19,x+.72,y-2.9,x+.72,y-4.32);
+          fumee(ctx,x+.88,y-4.3,.83,t+v.seed,hiver);
+          if(grand&&(hiver||horizon20.ventLocal().nuit>.38)){
+            const [u,vv]=pt(-3.22+R(3)-.5,3.85+1.3*R(44));
+            fumee(ctx,u,vv-3.8,.71,t+v.seed+5,hiver)
+          }
         }
         for(let i=0;i<(grand?5:2);i++){
           const f=t*(.28+i*.012)+i*2.43+v.seed;

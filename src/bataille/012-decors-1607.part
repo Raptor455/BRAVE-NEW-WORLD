@@ -169,7 +169,7 @@ const decor1607=(()=>{
       const x=(M[0]*o.x+M[2]*o.y)*G+M[4],y=(M[1]*o.x+M[3]*o.y)*G+M[5];
       const maisonnee=o.genre==='maison',r=maisonnee?Math.hypot(o.w,o.h)*.6:o.r*1.25;
       if(x< -r*k||x>W+r*k||y< -r*k||y>H+(maisonnee?24:r*3.8)*k)continue;
-      let im,w,h,base,brise=0;
+      let im,w,h,base,feux,brise=0;
       if(o.genre==='puits'){
         im=puits(p);w=3.8*k;h=w*1.21;base=h*.76
       }else if(o.genre==='etal'){
@@ -181,7 +181,7 @@ const decor1607=(()=>{
         o.usure=degat.n;
         if(o.usure)debris(g,o,x,y,k,p,DPR,degat,travers);
         const b=maison(o,angle,p,lumiere);
-        im=b.im;w=b.w*k;h=b.h*k;base=b.base*k
+        im=b.im;w=b.w*k;h=b.h*k;base=b.base*k;feux=b.feux
       }else{
         const haut=o.genre==='foin'?2.3:o.genre==='haie'?1.44:o.genre==='olive'?2.45:o.genre==='pin'?4.4:3.3;
         im=o.genre==='foin'?meule():feuillage(o);
@@ -196,7 +196,7 @@ const decor1607=(()=>{
       }
       if(y-base>H||y+h-base<0||x+w*.5<0||x-w*.5>W)continue;
       const sens=!maisonnee&&o.genre!=='muret'&&o.genre!=='cloture'&&lumiere.x>.02?-1:1;
-      visibles.push({x,y,im,w,h,base,sens,maisonnee,brise});
+      visibles.push({x,y,im,w,h,base,sens,maisonnee,brise,feux});
       if(w<8||o.genre==='muret'||o.genre==='cloture')continue;
       g.globalAlpha=lumiere.opacite*(maisonnee?1.04:.8);
       if(maisonnee){
@@ -234,11 +234,42 @@ const decor1607=(()=>{
       for(let j=Math.max(0,Math.floor((o.x-r)/16));j<largeur&&j<=(o.x+r)/16;j++){
         if(colonnes[j]>=o.y-o.base*.84){masque=true;break}
       }
+      if(masque)o.feux=null;
       g.globalAlpha=(o.alpha??1)*(masque?(o.maisonnee?.38:.34):1);
       g.setTransform(rapport*o.sens,0,-rapport*(o.brise||0),rapport,rapport*o.x,rapport*o.y);
       g.drawImage(o.im,-o.w/2,-o.base,o.w,o.h)
     }
     if(q&&suivant<visibles.length)colonnes[Math.min(largeur-1,Math.max(0,Math.floor(q.x/16)))]=q.y
   }
-  return {lots,preparer,intercaler,peupler,alerter,impact,reset}
+  const lueur=toile(48,48);
+  {
+    const g=lueur.getContext('2d'),v=g.createRadialGradient(24,24,0,24,24,24);
+    v.addColorStop(0,'#fff5bb');v.addColorStop(.12,'#ffc05ee6');v.addColorStop(.36,'#ff851d76');
+    v.addColorStop(1,'#f6740000');g.fillStyle=v;g.fillRect(0,0,48,48)
+  }
+  function eclairer(g,nuit){
+    if(nuit<=.48)return;
+    g.save();g.globalCompositeOperation='screen';
+    for(let i=0;i<visibles.length;i++){
+      const o=visibles[i];
+      if(!o.feux?.length||o.w<21)continue;
+      const r=Math.min(21,o.w*.088);
+      for(const [u,v] of o.feux){
+        const x=o.x+(u-.5)*o.w,y=o.y+v*o.h-o.base;
+        // Les volumes au premier plan peuvent cacher une baie, surtout
+        // quand la caméra rase les toitures.
+        let cache=false;
+        for(let j=i+1;j<visibles.length;j++){
+          const q=visibles[j];
+          if(y>q.y||y<q.y-q.base*.9||Math.abs(x-q.x)>q.w*.29)continue;
+          cache=true;break
+        }
+        if(cache)continue;
+        g.globalAlpha=(nuit-.48)*1.81*(.88+.09*Math.sin(4*time+u*17));
+        g.drawImage(lueur,x-r,y-r,2*r,2*r)
+      }
+    }
+    g.restore()
+  }
+  return {lots,preparer,intercaler,peupler,alerter,impact,reset,eclairer}
 })();

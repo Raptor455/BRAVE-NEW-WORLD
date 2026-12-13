@@ -1,0 +1,197 @@
+// V21 • La météo locale est un effet de rendu. Remonter le calendrier ou
+// recharger une sauvegarde doit redonner les mêmes ornières et la même brume.
+const terres21=(()=>{
+  const {max,min,abs,hypot}=Math;
+  function creux(x,y){
+    const h=demH(x,y,1),r=2.8;
+    const ouest=demH(x-r,y,1),est=demH(x+r,y,1),nord=demH(x,y-r,1),sud=demH(x,y+r,1);
+    const cuvette=(ouest+est+nord+sud)*.25-h;
+    const talweg=max(min(ouest,est),min(nord,sud))-h;
+    return ss(-19,103,max(cuvette,talweg))*(1-ss(980,2600,h))
+  }
+  function couvert(x,y,j){
+    return vnoise(x/64-j*1.82,y/58+j*.37)*.72+vnoise(x/27-j*3.46,y/26+j*.84)*.28
+  }
+  function meteo(x,y,C){
+    const nuages=couvert(x,y,S.day),terre=landFast(x,y);
+    const k=terre?1-ss(1550,3200,demH(x,y,1)):0;
+    const averse=n=>ss(.68,.85,n)*k;
+    const grain=max(C.grain,averse(nuages)*.86);
+    let humid=max(C.grain,averse(nuages));
+    // Le sol sèche pendant douze heures. Échantillonner aussi le front
+    // en amont pour les dépressions maritimes qui viennent de passer.
+    if(terre)for(let i=1;i<6;i++){
+      const d=i/12,sechage=1-d*2;
+      humid=max(humid,averse(couvert(x,y,S.day-d))*sechage);
+      for(const o of S.nav?.storms||[]){
+        const r=hypot(x-o.x+(o.vx||0)*d,y-o.y+(o.vy||0)*d)/max(1,o.r);
+        humid=max(humid,(1-ss(.57,1.36,r))*sechage)
+      }
+    }
+    return {heure:C.heure,nuit:C.nuit,grain,nuages,humid,creux:terre?creux(x,y):0}
+  }
+  function passage(x,y){return meteo(x,y,horizon20.ciel(x,y,64))}
+
+  // Les attaches appartiennent à la tuile du pied, même pour les arbres
+  // qui débordent. Une éviction ou un changement de saison les libère.
+  let tuile=null,numero=0;
+  function ouvrir(T){
+    tuile=T.sol=MONDE&&view.s>=8?{id:++numero,x:-view.ox/view.s,y:-view.oy/view.s,
+      objets:[],foyers:[],voies:[]}:null
+  }
+  function fermer(){tuile=null}
+  function objet(g,x,y,w,style,village,repere){
+    if(!tuile||g!==ctx)return;
+    const m=repere||g.getTransform(),a=(m.a*x+m.c*y+m.e)/dpr,b=(m.b*x+m.d*y+m.f)/dpr;
+    if(a<0||b<0||a>=TS||b>=TS)return;
+    const r=w*hypot(m.a,m.b)/(dpr*view.s);
+    const pied=[(a-view.ox)/view.s,(b-view.oy)/view.s,r,style,village];
+    tuile.objets.push(pied);
+    if(style&&style!=='grange')tuile.foyers.push(pied)
+  }
+  function chemin(g,path,w,piste){
+    if(tuile&&g===ctx&&path)tuile.voies.push([path,w,piste])
+  }
+  function boue(g,voies,k){
+    g.lineCap=g.lineJoin='round';
+    for(const [path,w,piste] of voies){
+      // Deux bandes de terre plus foncée et des flaques discontinues
+      // dans le fond des ornières. Les ponts seront dessinés par-dessus.
+      g.globalAlpha=k*(piste?.66:.86);
+      g.setLineDash([]);
+      g.strokeStyle='#35252160';g.lineWidth=2.2*w;g.stroke(path);
+      g.strokeStyle='#553928';g.lineWidth=1.26*w;g.stroke(path);
+      g.strokeStyle='#966f4e';g.lineWidth=.7*w;g.stroke(path);
+      g.strokeStyle='#46382f';g.lineWidth=.42*w;g.setLineDash([.27,.1,.18,.39,.076,.24]);g.stroke(path);
+      g.strokeStyle='#a4b8b3';g.lineWidth=.29*w;g.setLineDash([.19,.24,.07,.71,.31,.18]);g.stroke(path);
+      g.strokeStyle='#e0e8d6';g.lineWidth=.09*w;g.setLineDash([.079,.28,.12,.46]);g.stroke(path)
+    }
+  }
+  let dx=0,dy=0,densite=0;
+  function projeter(g,lot,force){
+    if(force<.012||!lot.length)return;
+    g.save();g.fillStyle='#241e2d';g.globalAlpha=force;g.beginPath();
+    for(const [x,y,w,t] of lot){
+      if(t==='marche')continue;
+      const r=t==='clocher'?w*5.5:t?w*.48:w;
+      const h=t==='clocher'?20*w:t==='chapelle'?1.6*w:t?.95*w:r*2.64;
+      const u=h*dx,v=h*dy,X=x+u,Y=y+v;
+      if(t){
+        const k=.71*r;
+        g.moveTo(x-r,y);g.lineTo(X-r,Y);g.lineTo(X,Y-k*.65);
+        g.lineTo(X+r,Y);g.lineTo(x+r,y);g.closePath()
+      }else{
+        g.moveTo(x-r*.15,y);g.lineTo(x+.61*u-r*.33,y+.61*v);
+        g.lineTo(x+.61*u+r*.33,y+.61*v);g.lineTo(x+r*.15,y);g.closePath();
+        g.moveTo(X+r,Y);g.ellipse(X,Y,r,.69*r,0,0,2*Math.PI);
+        g.moveTo(X-u*.28+r*.81,Y-v*.28);g.ellipse(X-u*.28,Y-v*.28,r*.81,r*.56,0,0,2*Math.PI)
+      }
+    }
+    g.fill();g.restore()
+  }
+  function ville(g,lot){if(horizon20.ventLocal().heure!=null)projeter(g,lot,densite*.66)}
+  // Deux calques bornés à la taille de la vue. Leur opacité varie sans
+  // repeindre les ornières ni recalculer les houppiers à chaque image.
+  const ombres={},pluie={};
+  function calque(cache,cle,w,h,s,tracer){
+    if(cache.cle!==cle){
+      const f=min(1,Math.sqrt(2350000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
+      const q=cache.im.getContext('2d');
+      q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
+      q.setTransform(s*W/w,0,0,s*H/h,view.ox*W/w,view.oy*H/h);
+      tracer(q);cache.cle=cle
+    }
+    return cache.im
+  }
+  function foret(g,tuiles,s){
+    // Empreinte commune aux arbres. Les couronnes qui se chevauchent
+    // ne cumulent pas leur opacité. Les bâtiments gardent leurs volumes.
+    const r=8,im=terroirs1607.toile(112,112),q=im.getContext('2d');
+    q.translate(56,56);q.scale(r,r);
+    projeter(q,[[0,0,1,null]],1);
+    const bati=[];
+    for(const {objets} of tuiles)for(const objet of objets){
+      const [x,y,a,t]=objet;
+      if(t)bati.push(objet);
+      else if(a*s>=.72)g.drawImage(im,x-7*a,y-7*a,14*a,14*a)
+    }
+    projeter(g,bati,1)
+  }
+  function sol(g,w,h,s,C){
+    if(!w||!h)return;
+    const [x,y]=toWorld(w*.5,h*.5),M=meteo(x,y,C);
+    C.grain=M.grain;C.humid=M.humid;
+    const longueur=.33+1.44*(1-ss(.01,.91,C.soleil));
+    dx=Math.round(-longueur*C.est*32)/32;
+    dy=Math.round(-longueur*(.32+.42*(1-abs(C.est)))*32)/32;
+    densite=ss(9,27,s)*(.23+.17*C.or)*(1-C.nuit)*(1-C.grain*.85)*(1-M.nuages*.42);
+    const k=ss(9,34,s)*M.humid;
+    const L=lvlOf(s),[a,b,c,d]=tileRange(L,w,h,1),pas=TS/2**L,tuiles=[];
+    for(let j=c;j<=d;j++)for(let i=a;i<=b;i++){
+      const T=TILES.get(L+'/'+i+'/'+j);
+      if(!tileOK(T)||!T.sol)continue;
+      tuiles.push(T.sol);
+      if((C.nuit+C.or>.08)&&s>=19)for(const [a,b,r,t,village] of T.sol.foyers){
+        if((village&&vRuined(village))||visAt(a,b)!==2)continue;
+        const seed=hash(a*670,b*674);
+        if(seed<.18)continue;
+        horizon20.allumer(g,a-r*.17,b-r*.23,r*.6,.78+.22*seed);
+        if(seed>.64)horizon20.allumer(g,a+r*.16,b-r*.23,r*.37,.86)
+      }
+    }
+    const cle=[w,h,s,view.ox,view.oy,TGEN,...tuiles.map(t=>t.id)].join('/');
+    g.save();g.setTransform(dpr,0,0,dpr,0,0);
+    if(k>.03&&tuiles.some(t=>t.voies.length)){
+      g.globalAlpha=k;
+      g.drawImage(calque(pluie,cle,w,h,s,q=>{
+        for(const {voies,x,y} of tuiles)if(voies.length){
+          q.save();q.beginPath();q.rect(x,y,pas,pas);q.clip();boue(q,voies,1);q.restore()
+        }
+      }),0,0,w,h)
+    }
+    if(densite>.012){
+      g.globalAlpha=densite;
+      g.drawImage(calque(ombres,cle+'/'+dx+'/'+dy,w,h,s,q=>foret(q,tuiles,s)),0,0,w,h)
+    }
+    g.restore()
+  }
+  // Carte basse définition en coordonnées de terrain, en deux passes.
+  // Le relief est indépendant de l'heure et reste en cache à caméra fixe.
+  let masque,pixels,bas,vue='',instant='';
+  function air(g,w,h,s,C){
+    const W=min(148,Math.ceil(w/14)),H=min(104,Math.ceil(h/14));
+    if(!W||!H)return;
+    const cle=[w,h,view.ox,view.oy,s].join('/');
+    const frame=[cle,C.t,C.heure,C.grain,C.force].join('/');
+    if(frame!==instant){
+      if(!masque||masque.width!==W||masque.height!==H){
+        masque=terroirs1607.toile(W,H);pixels=masque.getContext('2d').createImageData(W,H);
+        bas=new Float32Array(W*H)
+      }
+      const [x0,y0]=toWorld(0,0),l=w/s/W,r=h/s/H;
+      const aube=(1-ss(.6,3.2,abs(C.heure-6.5)))*(.69+C.brume*.31);
+      const u=S.day*48,v=S.day*13;
+      const D=pixels.data;
+      for(let j=0,n=0;j<H;j++)for(let i=0;i<W;i++,n++){
+        const x=x0+(i+.5)*l,y=y0+(j+.5)*r;
+        if(vue!==cle)bas[n]=landFast(x,y)?creux(x,y):-1;
+        const k=n*4;
+        if(bas[n]<0){D[k+3]=0;continue}
+        const large=vnoise((x-u)/9,(y+v)/6),fin=vnoise((x-u*.58)/3.3,(y+v*.82)/1.9);
+        const ombre=ss(.34,.74,large*.7+fin*.3);
+        const vapeur=ss(.17,.84,fin*.67+vnoise((x-u*.12)/1.8,y/.79)*.33);
+        const brume=aube*(.09+.77*bas[n])*(.21+vapeur*.76);
+        const sombre=(.23*ombre+.16*C.humid)*(1-.7*C.nuit)*(1-brume);
+        const alpha=brume+sombre,part=brume/max(.001,alpha);
+        D[k]=19+217*part;D[k+1]=33+202*part;D[k+2]=58+167*part;D[k+3]=255*alpha
+      }
+      masque.getContext('2d').putImageData(pixels,0,0);
+      instant=frame;vue=cle
+    }
+    g.save();g.setTransform(dpr,0,0,dpr,0,0);
+    g.globalAlpha=ss(8,24,s);g.imageSmoothingEnabled=true;
+    g.drawImage(masque,0,0,w,h);g.restore()
+  }
+  return {ouvrir,fermer,objet,chemin,sol,ville,air,passage}
+})();

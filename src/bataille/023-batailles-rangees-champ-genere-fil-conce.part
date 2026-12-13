@@ -517,6 +517,13 @@
     }
     // Reprendre l'axe courbe de la voie pour dessiner les ornières.
     function ornieres(g,P,w){
+      const humide=CT.site?.ciel?.humid;
+      if(Number.isFinite(humide)&&humide>.04){
+        g.save();g.globalAlpha*=Math.min(1,humide);
+        const trace=new Path2D();smooth(P,trace);
+        g.lineWidth=w;g.strokeStyle='#512f22a1';g.stroke(trace);
+        g.restore()
+      }
       g.save();
       for(const sens of [-1,1]){
         const points=P.map(([x,y],i)=>{
@@ -527,6 +534,13 @@
         const trace=new Path2D();smooth(points,trace);
         g.strokeStyle='#70533967';g.lineWidth=.32;g.stroke(trace);
         g.strokeStyle='#52301d56';g.lineWidth=.25;g.setLineDash([2.6,.77,5.23,1.74]);g.stroke(trace);
+        if(Number.isFinite(humide)&&humide>.04){
+          g.save();g.globalAlpha*=Math.min(1,humide);
+          g.setLineDash([1.8,.9,.71,3.62,2.69,1.51]);
+          g.lineWidth=.52;g.strokeStyle='#3d2f27';g.stroke(trace);
+          g.lineWidth=.29;g.strokeStyle='#b3c0c2';g.stroke(trace);
+          g.restore()
+        }
         g.setLineDash([]);g.save();g.translate(0,-.26);g.strokeStyle='#fce7b889';g.lineWidth=.14;g.stroke(trace);g.restore()
       }
       g.restore()

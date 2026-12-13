@@ -150,6 +150,12 @@ const terroirs1607=(()=>{
       trait(g,pierre,.15,[x-r-.2,a],[x-r+.1,a]);
       trait(g,pierre,.15,[x+r-.1,a],[x+r+.2,a])
     }
+    // Coordonnées normalisées dans la texture après projection de chaque pan.
+    const feux=[];
+    function lanterne(x,y){
+      const M=g.getTransform();
+      feux.push([(M.a*x+M.c*y+M.e)/im.width,(M.b*x+M.d*y+M.f)/im.height])
+    }
     function facade(pignon,k){
       const m=pignon?l:b,L=2*m,F=(u,t)=>pignon?P(k*b,u,t):P(u,k*l,t);
       const incidence=k*(pignon?c*dx+s*dy:c*dy-s*dx);
@@ -205,7 +211,8 @@ const terroirs1607=(()=>{
           }else for(let j=0;j<3;j++){
             const x=(j+.5)*L/3;
             arcade(x,h-2,.62,3.26,'#ac8e69','#352c25');
-            rect('#53636a',x-.43,h-4.46,.86,2.22);
+            if(soleil.ambiance==='nuit'&&!o.usure)lanterne(x,h-3.35);
+            rect(soleil.ambiance==='nuit'?'#ffcb6d':'#53636a',x-.43,h-4.46,.86,2.22);
             rect('#ccab7c',x-.06,h-4.92,.12,2.9);rect('#c5a47b',x-.49,h-3.44,.98,.12);
             rect('#c8ad83',x-L/6-.18,.2,.42,h-.2)
           }
@@ -253,8 +260,11 @@ const terroirs1607=(()=>{
             rect('#a68e67',x-r-.18,y-.13,2*r+.36,.13);continue
           }
           rect('#8f775c',x-.62,y-2.29,1.24,1.52);
-          rect('#2b2621',x-.48,y-2.18,.96,1.33);
-          rect('#62706b',x-.4,y-1.88,.35,.47);
+          const feu=soleil.ambiance==='nuit'&&!o.usure&&(o.graine+i+2*j)%5<3;
+          rect(feu?'#ffac43':'#2b2621',x-.48,y-2.18,.96,1.33);
+          if(feu)lanterne(x,y-1.54);
+          if(feu)ellipse(g,'#ffa43245',x,y-1.52,1.16,1.18);
+          rect(feu?'#fff3ac':'#62706b',x-.4,y-1.88,.35,.47);
           rect('#c9ae82',x-.04,y-2.16,.08,1.29);rect('#baa17d',x-.46,y-1.68,.92,.09);
           rect('#f1d7a2',x-.7,y-.86,1.4,.13);
           if(!pignon&&R()>.18)for(const e of [-1,1]){
@@ -430,7 +440,7 @@ const terroirs1607=(()=>{
         pol('#37261f',P(x-.27,-.27,k+.25),P(x+.27,-.27,k+.25),P(x+.27,.27,k+.25),P(x-.27,.27,k+.25))
       }
     }
-    return o.image={cle,im,w:im.width/f,h:im.height/f,base:z}
+    return o.image={cle,im,w:im.width/f,h:im.height/f,base:z,feux}
   }
   function puits(p){
     const cle='puits'+Math.round(p*40);
@@ -528,8 +538,8 @@ const terroirs1607=(()=>{
     const g=c.getContext('2d'),im=g.createImageData(n,n),d=im.data;
     const foin=type===1,labour=type===4,feuilles=type===3,vigne=type===5;
     let teinte=[[209,167,67],[178,144,79],[141,156,64],[105,130,60],[143,99,65],[143,129,71]][type];
-    if(winter)teinte=mix(teinte,[147,132,105],.72);
-    else if(spring&&!labour)teinte=mix(teinte,[104,147,66],.52);
+    if(winter)teinte=mix(teinte,[183,177,154],.76);
+    else if(spring&&!labour)teinte=mix(teinte,[86,142,58],.72);
     else if(autumn)teinte=mix(teinte,[163,114,57],.38);
     const N=[34,19,43,32,50,20][type],tau=2*Math.PI;
     let graine=7472+type*127;
@@ -555,7 +565,17 @@ const terroirs1607=(()=>{
       // Des bandes de terre entre les passes restent visibles par endroits.
       const bande=((ligne+N)%N)%(N%2?7:Math.max(2,Math.floor(N/4)));
       if(!labour&&!vigne&&bande<.36)v-=17+ton*21;
-      const cep=vigne&&sillon>.48;
+      // Les semis laissent voir le lit de terre. L'été les rangs
+      // se ferment puis des andains de paille remplacent les épis.
+      if(!labour&&!vigne){
+        if(winter)v+=Math.max(0,plage+.21*vent)*72+9*sillon;
+        else if(spring)v+=sillon*14+Math.min(0,sillon+.25)*19;
+        else if(autumn&&type<2){
+          const andain=Math.cos(ligne*(tau*(foin?4:8)/N));
+          v+=Math.max(0,andain-.48)*62+Math.min(0,andain)*14
+        }else if(type<2)v+=14+9*ton+8*Math.sin(ligne*tau*6/N)
+      }
+      const cep=vigne&&sillon>.48&&!winter;
       d[i]=(cep?77:teinte[0])+v;
       d[i+1]=(cep?94:teinte[1])+v*.91;
       d[i+2]=(cep?39:teinte[2])+v*.66;d[i+3]=255
@@ -571,6 +591,20 @@ const terroirs1607=(()=>{
         g.moveTo(x,y);g.lineTo(u,v);
         if(u>=n){g.moveTo(x-n,y);g.lineTo(u-n,v)}
         if(v<0){g.moveTo(x,y+n);g.lineTo(u,v+n)}
+      }
+      g.stroke()
+    }
+    if(type<4){
+      const paille=autumn&&type<2,epis=!spring&&!autumn&&!winter&&type<2;
+      g.lineWidth=epis?1.8:1.25;
+      g.strokeStyle=winter?'#f6f5e9bf':spring?'#c8df81b3':epis?'#ffec94de':'#f1ce7aa8';
+      g.beginPath();
+      for(let i=0;i<(paille?820:2130);i++){
+        const x=R()*n,y=R()*n,d=1.2+R()*3.5;
+        const dx=paille?d*1.62:d*.46,dy=paille?-.25:-d;
+        g.moveTo(x,y);g.lineTo(x+dx,y+dy);
+        if(x+dx>=n){g.moveTo(x-n,y);g.lineTo(x+dx-n,y+dy)}
+        if(y+dy<0){g.moveTo(x,y+n);g.lineTo(x+dx,y+dy+n)}
       }
       g.stroke()
     }

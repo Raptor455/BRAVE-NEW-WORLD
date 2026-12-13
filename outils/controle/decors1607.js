@@ -135,6 +135,25 @@ async function verifier(){
     assert.deepEqual(vie.regions,['flandres','manche','midi','centre']);
     assert.ok(vie.identique&&vie.saisons);assert.deepEqual(erreurs,[]);
     console.log('OK · V16, trois familles et repli neutre, textures saisonnières, vent, pause,',vie.debut.gens,'habitants, mise à couvert, trois niveaux de dégâts et remise à zéro');
+    // Une bataille autonome conserve ses réglages. Avec un ciel hérité,
+    // contrôler aussi le retour au cycle de campagne et les fenêtres.
+    charge.t.site={v:1,season:'Été',seed:0,lat:50.85,lon:4.35,
+      ciel:{heure:22,nuit:1,humid:.72,creux:.6,nuages:.82,grain:.7}};
+    await p.goto('http://localhost/bataille.html?banc=1&essai=pluie#c='+encodeURIComponent(JSON.stringify(charge)));
+    await p.waitForFunction(()=>window.__bellum?.units.length&&window.__tuiles?.VIL);
+    await ev("begin();paused=true;cam.tx=-68;cam.ty=1354;cam.dist=124;cam.yaw=-.4;updateCamera();renderer.render(scene,camera);true");
+    await p.waitForFunction(()=>!window.__tuiles.pending,null,{timeout:60000});
+    const avant=await ev(troupes);
+    assert.equal(await ev("$('cMeteo').value"),'pluie');
+    const feux=()=>ev("renderer.render(scene,camera);decor1607.lots.flat().reduce((n,o)=>n+(o.image?.feux?.length||0),0)");
+    const nuit=await feux();assert.ok(nuit>0);
+    for(const k of [1,2,3,0]){
+      assert.equal(await ev("$('cHeure').click();+$('cHeure').value"),k);
+      assert.equal(await feux(),k?0:nuit)
+    }
+    assert.deepEqual(await ev(troupes),avant);
+    assert.deepEqual(erreurs,[]);
+    console.log('OK · V21, pluie, nuit, retour au ciel de campagne et stabilité des unités');
   }finally{await b.close()}
 }
 verifier().catch(e=>{console.error(e);process.exitCode=1})

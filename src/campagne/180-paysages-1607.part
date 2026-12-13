@@ -37,7 +37,8 @@ const paysage1607=(()=>{
   // La taille est celle du plan, pas celle de la toile transparente.
   const modeles=new Map(),houppiers=new Map();
   const ouestEurope=(lon,lat)=>lon>-11&&lon<30&&lat>=35&&lat<59;
-  function logis(g,x,y,w,style,region,id){
+  function logis(g,x,y,w,style,region,id,village){
+    terres21.objet(g,x,y,w,style,village);
     const variante=id%6,cle=region+'/'+style+'/'+variante;
     let m=modeles.get(cle);
     if(!m){
@@ -50,7 +51,8 @@ const paysage1607=(()=>{
     rond(g,'#24170687',x-w*.23,y+w*.11,w*.64,w*.27);
     g.drawImage(m.im,x-k*m.w*.5,y-k*m.base,k*m.w,k*m.h)
   }
-  function arbre(g,x,y,r,region,id,saison='vert'){
+  function arbre(g,x,y,r,region,id,saison='vert',repere){
+    terres21.objet(g,x,y,r,null,null,repere);
     const genre=region==='midi'&&id%3===0?'olive':region==='midi'&&id%3===1?'pin':'f';
     const variation=id%4,cle=genre+saison+variation;
     let im=houppiers.get(cle);
@@ -317,9 +319,21 @@ const paysage1607=(()=>{
           const type=p<.17?3:p<.32?2:p<.49?4:p<.61?(sud?5:1):p<.81?0:1;
           const image=terroirs1607.textureCulture(type,saison);
           ctx.save();ctx.clip();
-          ctx.globalAlpha=.72*densite;
+          ctx.globalAlpha=.84*densite;
           ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
           ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore();
+          // Gerbes rassemblées après la coupe, à l'intérieur de la parcelle.
+          if(s>=32&&type<=1&&saison==='Automne'&&aleat(j+432)<.68){
+            const meule=terroirs1607.meule();
+            ctx.save();ctx.clip();ctx.globalAlpha=.92*densite;
+            for(let m=0;m<3;m++){
+              const a=.26+.21*m+.056*aleat(j+441+m);
+              const X=x+l*a,Y=y+h*(.58+.16*aleat(j+457+m))+penche*a*(.34+.66*a);
+              rond(ctx,'#392b1694',X-.037,Y,.097,.044);
+              ctx.drawImage(meule,X-.088,Y-.144,.176,.17)
+            }
+            ctx.restore()
+          }
           ctx.lineJoin='round';ctx.lineWidth=.104;ctx.strokeStyle='#b4a256';ctx.globalAlpha=.31*densite;ctx.stroke();
           ctx.lineWidth=.046;ctx.strokeStyle='#615531';ctx.globalAlpha=.43*densite;ctx.stroke();
           ctx.strokeStyle=sud&&p<.32?'#354a2a':'#564d31';ctx.lineWidth=.018;ctx.globalAlpha=.21*densite;
@@ -379,7 +393,7 @@ const paysage1607=(()=>{
     }
     liste.sort((a,b)=>a[1]-b[1]);
     for(const [x,y,t,w,i] of liste){
-      if(t)logis(ctx,x,y,w,t,region,i+(k&7));
+      if(t)logis(ctx,x,y,w,t,region,i+(k&7),v);
       else arbre(ctx,x,y,w,region,i,saison)
     }
     ctx.restore()

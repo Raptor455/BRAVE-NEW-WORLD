@@ -245,11 +245,24 @@ if(!V3D){
   const empreintes=[],chutes=[];
   let dernierChamp=null,dernierInstant=-1;
   const meteo=$('cMeteo');
-  // Heure visuelle indépendante du calendrier. Le soleil suit le terrain quand la caméra tourne.
+  // En campagne solo la position du soleil et l'humidité viennent du lieu
+  // de départ. Les trois heures manuelles restent disponibles à tout moment.
+  const origine=CT?.site?.ciel;
+  const borne=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
+  const local=origine&&Number.isFinite(origine.heure)?{
+    heure:Math.max(0,Math.min(24,origine.heure)),nuit:borne(origine.nuit),
+    grain:borne(origine.grain),humid:borne(origine.humid),
+    creux:borne(origine.creux),nuages:borne(origine.nuages)
+  }:null;
   const horloge=$('cHeure'),heures=['Cycle','Matin','Midi','Soir'];
+  if(local){
+    heures[0]='Campagne';
+    horloge.title='Campagne · '+Math.floor(local.heure)+' h · passer au matin';
+    horloge.setAttribute('aria-label','Lumière de la campagne')
+  }
   horloge.onclick=()=>{
     const i=(Number(horloge.value)+1)%4;
-    horloge.value=String(i);horloge.textContent=['◷','7 h','12 h','18 h'][i];
+    horloge.value=String(i);horloge.textContent=[local?'☼':'◷','7 h','12 h','18 h'][i];
     horloge.title=heures[i]+' · passer à '+heures[(i+1)%4].toLowerCase();
     horloge.setAttribute('aria-label','Lumière · '+heures[i])
   };
@@ -261,14 +274,19 @@ if(!V3D){
   const lumiereChamp=teinteChamp.getContext('2d');
   function lumiere1607(){
     nombreFigures=0;
-    const p=[.1+.8*Math.min(1,time/1800),0,.5,1][+horloge.value];
+    const suivre=local&&+horloge.value===0;
+    const heure=suivre?(local.heure+time/3600)%24:0;
+    const p=suivre?borne((heure-6)/12):[.1+.8*Math.min(1,time/1800),0,.5,1][+horloge.value];
+    soleil.nuit=suivre?local.nuit:0;
+    soleil.aube=suivre?borne(1-Math.abs(heure-6.5)/3.5):0;
     const bas=Math.abs(2*p-1),brume=meteo.value!=='clair';
     const est=Math.cos(p*Math.PI),sud=.54+.46*Math.sin(p*Math.PI);
     const longueur=(.37+.83*bas)/Math.hypot(est,sud);
     soleil.x=-(M[0]*est+M[2]*sud)*longueur/s2;
     soleil.y=-(M[1]*est+M[3]*sud)*longueur/s2;
     soleil.opacite=brume?(meteo.value==='pluie'?.075:.095):.27+.07*bas;
-    soleil.ambiance=brume?'brume':bas<.35?'midi':p<.5?'matin':'soir';
+    if(local)soleil.opacite*=1-.81*soleil.nuit-.12*local.nuages;
+    soleil.ambiance=soleil.nuit>.48?'nuit':brume?'brume':bas<.35?'midi':p<.5?'matin':'soir';
     soleil.direction=Math.round(soleil.x*5);
     const g=lumiereChamp,dx=soleil.x*SW*.56,dy=soleil.y*SH*.56;
     g.setTransform(teinteChamp.width/SW,0,0,teinteChamp.height/SH,0,0);
@@ -287,7 +305,8 @@ if(!V3D){
       voile.addColorStop(0,'#26304a32');voile.addColorStop(1,'#26304a00');
       g.fillStyle=voile;g.fillRect(cx-rayon,cy-rayon,2*rayon,2*rayon)
     }
-    g.restore()
+    g.restore();
+    if(local)climat1607(g,bas,suivre)
   }
   function ombre1607(im){
     let c=ombres.get(im);
@@ -574,6 +593,43 @@ if(!V3D){
     }
     return im
   })();
+  // Le voile épouse le relief en coordonnées du champ, y compris en tournant
+  // la caméra. Les repères tactiques sont dessinés au-dessus du voile.
+  function climat1607(g,bas,suivre){
+    const nuit=soleil.nuit,aube=soleil.aube;
+    g.save();
+    g.fillStyle='#061735';g.globalAlpha=.78*nuit+.17*local.humid*(1-nuit);
+    g.fillRect(0,0,SW,SH);
+    if(suivre&&bas>.38&&nuit<1){
+      const dx=soleil.x*SW*.48,dy=soleil.y*SH*.48;
+      const l=g.createLinearGradient(SW*.5-dx,SH*.5-dy,SW*.5+dx,SH*.5+dy);
+      l.addColorStop(0,'#ffb33f');l.addColorStop(.47,'#ff8f3740');l.addColorStop(1,'#232958');
+      g.globalAlpha=.4*bas*(1-nuit)*(1-local.grain*.75);g.fillStyle=l;g.fillRect(0,0,SW,SH)
+    }
+    if(aube>.03||local.nuages>.26){
+      const {x,y}=unscr(SW*.5,SH*.5);
+      const sol=heightM(x/G,y/G);
+      const largeur=Math.max(SW*.57,Math.min(180*s2,SW*1.08));
+      for(let i=0;i<16;i++){
+        const u=unscr(SW*((i%4)-.5)/3,SH*((i>>2)+.35)/4);
+        const X=18*Math.sin(.06*time+.013*u.y);
+        const niveau=heightM(u.x/G,u.y/G);
+        const fond=borne(.22+local.creux*.66+(sol-niveau)*.026);
+        const [a,b]=scr(u.x,u.y);
+        const f=Math.sin(u.x*.011+u.y*.015-time*.026);
+        const r=largeur*(.87+.18*f);
+        g.globalAlpha=.11*local.nuages*(.55+.45*f)*(1-nuit);
+        const v=g.createRadialGradient(a,b,0,a,b,r*.55);
+        v.addColorStop(0,'#192342');v.addColorStop(1,'#19234200');g.fillStyle=v;
+        g.fillRect(a-r*.55,b-r*.55,r*1.1,r*1.1);
+        if(aube>.03){
+          g.globalAlpha=aube*fond*(.35+.18*f)*(1-nuit);
+          g.drawImage(nappe1607,a-r*.5+X,b-SH*.14,r,SH*.27)
+        }
+      }
+    }
+    g.restore()
+  }
   function ciel1607(){
     const mode=meteo.value;if(mode==='clair')return;
     const g=g2,vent=window.__ps?.WIND;
@@ -616,6 +672,7 @@ if(!V3D){
     meteo.value=mode;meteo.textContent=icone;meteo.title=nom+' · passer '+suivant;
     meteo.setAttribute('aria-label','Météo visuelle : '+nom)
   };
+  if(local&&local.grain>.35)meteo.click();
   const reactions1607=new WeakMap();
   function etatVisuel1607(u){
     let r=reactions1607.get(u);
@@ -1449,13 +1506,14 @@ if(!V3D){
       fx('dust',q.x,q.y,{life:1.2,r:u.w*.5,a:.28})}
     drawFx(true);if(H2.under)try{H2.under()}catch(e){}CLASH=[];SMEAR=[];etendards.clear();figuresVisibles.clear();for(const u of order)drawUnit(u);peindreFigures1607();drawSmears();if(H2.clash)drawClashes();
     blesses1607(true);
-    if(s2>3){g2.save();g2.globalAlpha=.30;g2.drawImage(teinteChamp,0,0,SW,SH);g2.restore()}
+    if(local||s2>3){g2.save();g2.globalAlpha=local?.78:.30;g2.drawImage(teinteChamp,0,0,SW,SH);g2.restore()}
     if(profondeurSol<1){
       const air=g2.createLinearGradient(0,0,0,SH*.66);
-      air.addColorStop(0,'rgba(198,204,190,'+((1-profondeurSol)*.84)+')');
+      air.addColorStop(0,'rgba(198,204,190,'+((1-profondeurSol)*.84*(1-soleil.nuit*.88))+')');
       air.addColorStop(1,'rgba(198,204,190,0)');
       g2.fillStyle=air;g2.fillRect(0,0,SW,SH*.66)
     }
+    decor1607.eclairer(g2,soleil.nuit);
     drawFx(false);
     drawProjs();if(H2.over)try{H2.over()}catch(e){}ciel1607();drapeaux1607();drawBanners();
     g2.restore();

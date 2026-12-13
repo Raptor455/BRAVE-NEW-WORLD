@@ -199,7 +199,8 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
   TILES.delete(key);TILES.set(key,T);
   const keepCtx=ctx,keepView=view;ctx=T.g;view={s:2**L,ox:-i*TS,oy:-j*TS};
-  try{drawStatic(TS,TS)}finally{ctx=keepCtx;view=keepView}
+  terres21.ouvrir(T);
+  try{drawStatic(TS,TS)}finally{terres21.fermer();ctx=keepCtx;view=keepView}
   T.gen=TGEN;T.dpr=dpr;
   if(TILES.size>TMAX)for(const [k2,T2] of TILES){if(TILES.size<=TMAX)break;if(T2.L===LMIN||k2===key)continue;TILES.delete(k2)}}
 function drawLevel(L,w,h){const sL=2**L,k=view.s/sL,sz=TS*k,[i0,i1,j0,j1]=tileRange(L,w,h,0);let missing=0;
@@ -327,8 +328,10 @@ function drawDynamic(w,h,s,z,inV){
   if(MONDE&&s>=16)littoral19.houle(ctx,w,h,s);
   if(MONDE&&s>=8)horizon20.preparer(w,h,s);
   const noms=drawTowns(s,z,inV,true);
-  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
+  let villages;
+  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);villages=drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
   if(MONDE&&s>=8)horizon20.fin(ctx,w,h,s);
+  nomsVillages(s,z,villages);
   dessinerNomsVilles(noms,z);
   // itinéraires
   const line=(pts,color,wd,dash)=>{ctx.setLineDash(dash?dash.map(v=>v*z):[]);ctx.strokeStyle=color;ctx.lineWidth=wd*z;ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([])};

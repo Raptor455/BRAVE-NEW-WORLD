@@ -164,5 +164,23 @@ module.exports = async function paysages(p, dir) {
     }
   })()`);
   assert.deepEqual(controleCiel,[4,true,true,true]);
+  const campagne=await p.ev(`(()=>{
+    const jour=S.day,storms=S.nav.storms,alea=Math.random;
+    try{
+      Math.random=()=>{throw Error('Tirage de simulation dans la météo locale')};
+      horizon20.choisir(11.7);S.nav.storms=[];
+      const b=BR.find(q=>q.id==='cremone-milan-0');
+      const sol=j=>{S.day=j;return terres21.passage(b.x,b.y)};
+      const a=sol(38.87),boue=sol(39.22),sec=sol(39.87);
+      const retour=JSON.stringify(sol(39.22))===JSON.stringify(boue);
+      const [plaine,vallee]=['milan','bilbao'].map(k=>{
+        const n=N[NI[k]];return terres21.passage(n.x,n.y).creux
+      });
+      const champs=['Printemps','Été','Automne','Hiver'].map(k=>terroirs1607.textureCulture(0,k).toDataURL());
+      return [a.grain>.7,boue.grain===0,boue.humid>.5,sec.humid<.1,retour,
+        vallee>plaine, new Set(champs).size, boue.heure]
+    }finally{S.day=jour;S.nav.storms=storms;Math.random=alea;horizon20.choisir(null)}
+  })()`);
+  assert.deepEqual(campagne,[true,true,true,true,true,true,4,11.7]);
   assert.deepEqual(p.errs,[]);
 };

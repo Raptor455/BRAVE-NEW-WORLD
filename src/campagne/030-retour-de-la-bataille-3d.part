@@ -15,7 +15,11 @@ function dive(payload){
   const s0=view.s,[c0x,c0y]=toWorld(W/2-r.left,H/2-r.top);
   payload.t.intro={s:sT,w:W,h:H};
   const fr=document.createElement('iframe');fr.id='battle3d';fr.title='Bataille';fr.style.opacity='0';fr.style.pointerEvents='none';
-  fr.src=BATTLE_URL+'#c='+encodeURIComponent(JSON.stringify(payload));document.body.appendChild(fr);
+  // Le ciel est local au joueur. Transmettre une copie à la vue de bataille
+  // sans l'inclure dans les sauvegardes ou les échanges entre joueurs.
+  const message=MONDE&&t.site?.v===1&&!payload.pvp&&!MP?.role?
+    {...payload,t:{...t,site:{...t.site,ciel:terres21.passage(f.cx,f.cy)}}}:payload;
+  fr.src=BATTLE_URL+'#c='+encodeURIComponent(JSON.stringify(message));document.body.appendChild(fr);
   DIVE={fr,t,ground:null,zoomed:false,ready:false,s0,c0:[c0x,c0y],sT,start:performance.now()};
   const D=DIVE,cw=cv.clientWidth,ch=cv.clientHeight,vAt=k=>{const e=ease(k),s=Math.exp(Math.log(s0)+(Math.log(sT)-Math.log(s0))*e),x=c0x+(f.cx-c0x)*e,y=c0y+(f.cy-c0y)*e;return {s,ox:W/2-r.left-x*s,oy:H/2-r.top-y*s}};
   if(MONDE&&t.site?.v===1&&!payload.pvp&&!MP?.role){

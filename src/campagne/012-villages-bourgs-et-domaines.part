@@ -130,6 +130,10 @@ function drawVillagesDyn(s,z,x0,y0,x1,y1){
     if(age<25){const n=v.k==='bourg'?5:3,k0=Math.max(8*z,.12);for(let k=0;k<n;k++){for(let p=0;p<4;p++){const ph=(t*.25+p/4+k*.37)%1,px=v.x+(hash(v.id,k)-.5)*R*.7+ph*R*.5,py=v.y+(hash(k,v.id)-.5)*R*.6-ph*R*.9,rr=k0*(1+ph*2.2);
       ctx.fillStyle=`rgba(70,64,60,${(.6*(1-ph)).toFixed(3)})`;ctx.beginPath();ctx.arc(px,py,rr,0,7);ctx.fill()}
       ctx.fillStyle='rgba(255,140,40,.8)';ctx.beginPath();ctx.arc(v.x+(hash(v.id,k)-.5)*R*.7,v.y+(hash(k,v.id)-.5)*R*.6,Math.max(1.6*z,.03),0,7);ctx.fill()}}}
+  return L
+}
+function nomsVillages(s,z,L){
+  if(!L)return;
   // noms : bourgs dès 2,5 px/km, villages dès 6, domaines dès 14
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';const boxes=[];
   for(const v of L){if(v.k==='bourg'?s<2.5:v.k==='village'?s<6:s<14)continue;const X=view.ox+v.x*s,Y=view.oy+v.y*s+(s>=5?(v.k==='bourg'?.6:.4)*s+10:9);
