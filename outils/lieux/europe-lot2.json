@@ -1,0 +1,1470 @@
+{
+ "titre": "Lot 2 (ticket 20) : villes d'Italie, de Suisse et du Saint-Empire au printemps 1607",
+ "regle": "Ces lieux sont écrits après tous les autres dans LIEUX_1607 : les numéros des anciens lieux ne changent pas (sauvegardes).",
+ "sources": {
+  "B": "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+  "M": "Malanima, Italian Urban Population 1300-1861 (2005)",
+  "V": "De Vries, European Urbanization 1500-1800 (1984)",
+  "W": "Wilson, Europe's Tragedy (2009), chap. 1-2",
+  "K": "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+ },
+ "lieux": [
+  {
+   "id": "pavie",
+   "nom": "Pavie",
+   "lon": 9.16,
+   "lat": 45.19,
+   "maitre": "esp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -220,
+   "pop1600": 18,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Milan ; université, pont sur le Tessin"
+  },
+  {
+   "id": "cremone",
+   "nom": "Crémone",
+   "lon": 10.02,
+   "lat": 45.13,
+   "maitre": "esp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -218,
+   "pop1600": 37,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Milan ; grande ville drapière sur le Pô"
+  },
+  {
+   "id": "come",
+   "nom": "Côme",
+   "lon": 9.08,
+   "lat": 45.81,
+   "maitre": "esp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -196,
+   "pop1600": 11,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Milan ; porte des cols des Grisons"
+  },
+  {
+   "id": "alexandrie",
+   "nom": "Alexandrie",
+   "lon": 8.61,
+   "lat": 44.91,
+   "maitre": "esp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1168,
+   "pop1600": 12,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Milan ; place forte du Tanaro, étape du chemin des Espagnols"
+  },
+  {
+   "id": "bari",
+   "nom": "Bari",
+   "lon": 16.87,
+   "lat": 41.12,
+   "maitre": "esp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -300,
+   "pop1600": 15,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "royaume de Naples ; port des Pouilles"
+  },
+  {
+   "id": "messine",
+   "nom": "Messine",
+   "lon": 15.55,
+   "lat": 38.19,
+   "maitre": "esp",
+   "taille": 2,
+   "port": true,
+   "type": "port",
+   "fondation": -730,
+   "pop1600": 60,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "royaume de Sicile ; port du détroit, rivale de Palerme"
+  },
+  {
+   "id": "cagliari",
+   "nom": "Cagliari",
+   "lon": 9.12,
+   "lat": 39.22,
+   "maitre": "esp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -700,
+   "pop1600": 12,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "royaume de Sardaigne ; siège du vice-roi"
+  },
+  {
+   "id": "luxembourg",
+   "nom": "Luxembourg",
+   "lon": 6.13,
+   "lat": 49.61,
+   "maitre": "esp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 963,
+   "pop1600": 5,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "duché de Luxembourg, Pays-Bas espagnols ; forteresse"
+  },
+  {
+   "id": "dole",
+   "nom": "Dole",
+   "lon": 5.49,
+   "lat": 47.09,
+   "maitre": "esp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1100,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "capitale de la Franche-Comté espagnole : parlement et université"
+  },
+  {
+   "id": "turin",
+   "nom": "Turin",
+   "lon": 7.69,
+   "lat": 45.07,
+   "maitre": "sav",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -28,
+   "pop1600": 20,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "capitale des ducs de Savoie depuis 1563"
+  },
+  {
+   "id": "chambery",
+   "nom": "Chambéry",
+   "lon": 5.92,
+   "lat": 45.57,
+   "maitre": "sav",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1057,
+   "pop1600": 8,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "ancienne capitale de la Savoie, Sénat"
+  },
+  {
+   "id": "asti",
+   "nom": "Asti",
+   "lon": 8.21,
+   "lat": 44.9,
+   "maitre": "sav",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -124,
+   "pop1600": 9,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Piémont ; ville du Tanaro"
+  },
+  {
+   "id": "coni",
+   "nom": "Coni",
+   "lon": 7.55,
+   "lat": 44.39,
+   "maitre": "sav",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1198,
+   "pop1600": 7,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Piémont ; place forte au pied du col de Tende"
+  },
+  {
+   "id": "verceil",
+   "nom": "Verceil",
+   "lon": 8.42,
+   "lat": 45.32,
+   "maitre": "sav",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -100,
+   "pop1600": 9,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Piémont ; place frontière face au Milanais"
+  },
+  {
+   "id": "genes",
+   "nom": "Gênes",
+   "lon": 8.93,
+   "lat": 44.41,
+   "maitre": "gen",
+   "taille": 2,
+   "port": true,
+   "type": "port",
+   "fondation": -500,
+   "pop1600": 63,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "république de Gênes ; banquiers de la monarchie espagnole"
+  },
+  {
+   "id": "savone",
+   "nom": "Savone",
+   "lon": 8.48,
+   "lat": 44.31,
+   "maitre": "gen",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -200,
+   "pop1600": 10,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Riviera du Ponant, port soumis à Gênes en 1528"
+  },
+  {
+   "id": "bastia",
+   "nom": "Bastia",
+   "lon": 9.45,
+   "lat": 42.7,
+   "maitre": "gen",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 1378,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "siège du gouverneur génois de la Corse"
+  },
+  {
+   "id": "verone",
+   "nom": "Vérone",
+   "lon": 10.99,
+   "lat": 45.44,
+   "maitre": "vni",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -89,
+   "pop1600": 45,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne ; forteresse de l'Adige"
+  },
+  {
+   "id": "padoue",
+   "nom": "Padoue",
+   "lon": 11.88,
+   "lat": 45.41,
+   "maitre": "vni",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -180,
+   "pop1600": 36,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne ; université"
+  },
+  {
+   "id": "brescia",
+   "nom": "Brescia",
+   "lon": 10.22,
+   "lat": 45.54,
+   "maitre": "vni",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -89,
+   "pop1600": 36,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne ; armes et armures"
+  },
+  {
+   "id": "bergame",
+   "nom": "Bergame",
+   "lon": 9.67,
+   "lat": 45.7,
+   "maitre": "vni",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -49,
+   "pop1600": 24,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne ; place la plus occidentale, enceinte de 1561-1588"
+  },
+  {
+   "id": "vicence",
+   "nom": "Vicence",
+   "lon": 11.55,
+   "lat": 45.55,
+   "maitre": "vni",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -157,
+   "pop1600": 30,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne ; soieries"
+  },
+  {
+   "id": "trevise",
+   "nom": "Trévise",
+   "lon": 12.24,
+   "lat": 45.67,
+   "maitre": "vni",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -89,
+   "pop1600": 12,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Terre ferme vénitienne"
+  },
+  {
+   "id": "udine",
+   "nom": "Udine",
+   "lon": 13.24,
+   "lat": 46.06,
+   "maitre": "vni",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 983,
+   "pop1600": 14,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "capitale du Frioul vénitien"
+  },
+  {
+   "id": "mantoue",
+   "nom": "Mantoue",
+   "lon": 10.79,
+   "lat": 45.16,
+   "maitre": "man",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -500,
+   "pop1600": 31,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "cour des Gonzague ; ville entourée de lacs"
+  },
+  {
+   "id": "parme",
+   "nom": "Parme",
+   "lon": 10.33,
+   "lat": 44.8,
+   "maitre": "par",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -183,
+   "pop1600": 33,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "cour des Farnèse"
+  },
+  {
+   "id": "plaisanceit",
+   "nom": "Plaisance",
+   "lon": 9.7,
+   "lat": 45.05,
+   "maitre": "par",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -218,
+   "pop1600": 33,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Parme et Plaisance ; passage du Pô"
+  },
+  {
+   "id": "modene",
+   "nom": "Modène",
+   "lon": 10.93,
+   "lat": 44.65,
+   "maitre": "mod",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -183,
+   "pop1600": 17,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "cour des Este depuis 1598"
+  },
+  {
+   "id": "reggio",
+   "nom": "Reggio",
+   "lon": 10.63,
+   "lat": 44.7,
+   "maitre": "mod",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -175,
+   "pop1600": 14,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "duché de Modène et Reggio"
+  },
+  {
+   "id": "florence",
+   "nom": "Florence",
+   "lon": 11.25,
+   "lat": 43.77,
+   "maitre": "tos",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -59,
+   "pop1600": 70,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "capitale des Médicis, grands-ducs de Toscane"
+  },
+  {
+   "id": "sienne",
+   "nom": "Sienne",
+   "lon": 11.33,
+   "lat": 43.32,
+   "maitre": "tos",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -30,
+   "pop1600": 19,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "ancienne république, aux Médicis depuis 1557"
+  },
+  {
+   "id": "pise",
+   "nom": "Pise",
+   "lon": 10.4,
+   "lat": 43.72,
+   "maitre": "tos",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -180,
+   "pop1600": 11,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "université ; siège de l'ordre de Saint-Étienne"
+  },
+  {
+   "id": "livourne",
+   "nom": "Livourne",
+   "lon": 10.31,
+   "lat": 43.55,
+   "maitre": "tos",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 1577,
+   "pop1600": 5,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "port franc des Médicis, élevé au rang de ville en 1606"
+  },
+  {
+   "id": "lucques",
+   "nom": "Lucques",
+   "lon": 10.5,
+   "lat": 43.84,
+   "maitre": "luc",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -180,
+   "pop1600": 24,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "république marchande, soieries ; enceinte bastionnée en chantier"
+  },
+  {
+   "id": "urbin",
+   "nom": "Urbin",
+   "lon": 12.64,
+   "lat": 43.73,
+   "maitre": "urb",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -200,
+   "pop1600": 5,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "cour des Della Rovere"
+  },
+  {
+   "id": "pesaro",
+   "nom": "Pesaro",
+   "lon": 12.91,
+   "lat": 43.91,
+   "maitre": "urb",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -184,
+   "pop1600": 8,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "résidence et port du duc d'Urbin"
+  },
+  {
+   "id": "rome",
+   "nom": "Rome",
+   "lon": 12.5,
+   "lat": 41.9,
+   "maitre": "pap",
+   "taille": 3,
+   "port": false,
+   "type": "ville",
+   "fondation": -753,
+   "pop1600": 100,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "siège du pape Paul V (Borghèse)"
+  },
+  {
+   "id": "bologne",
+   "nom": "Bologne",
+   "lon": 11.34,
+   "lat": 44.49,
+   "maitre": "pap",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -189,
+   "pop1600": 63,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "seconde ville des États pontificaux, légation et université"
+  },
+  {
+   "id": "ferrare",
+   "nom": "Ferrare",
+   "lon": 11.62,
+   "lat": 44.84,
+   "maitre": "pap",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 753,
+   "pop1600": 33,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "dévolue au pape en 1598 ; forteresse commencée en 1608"
+  },
+  {
+   "id": "ancone",
+   "nom": "Ancône",
+   "lon": 13.51,
+   "lat": 43.62,
+   "maitre": "pap",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -387,
+   "pop1600": 17,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "port pontifical de l'Adriatique"
+  },
+  {
+   "id": "perouse",
+   "nom": "Pérouse",
+   "lon": 12.39,
+   "lat": 43.11,
+   "maitre": "pap",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -300,
+   "pop1600": 20,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "Ombrie pontificale, Rocca Paolina"
+  },
+  {
+   "id": "ravenne",
+   "nom": "Ravenne",
+   "lon": 12.2,
+   "lat": 44.42,
+   "maitre": "pap",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -100,
+   "pop1600": 11,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "légation de Romagne"
+  },
+  {
+   "id": "civitavecchia",
+   "nom": "Civitavecchia",
+   "lon": 11.8,
+   "lat": 42.09,
+   "maitre": "pap",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 106,
+   "pop1600": 3,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)"
+   ],
+   "note": "port et galères du pape"
+  },
+  {
+   "id": "zurich",
+   "nom": "Zurich",
+   "lon": 8.54,
+   "lat": 47.37,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -15,
+   "pop1600": 8,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "canton directeur réformé"
+  },
+  {
+   "id": "berne",
+   "nom": "Berne",
+   "lon": 7.45,
+   "lat": 46.95,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1191,
+   "pop1600": 5,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "le plus vaste des cantons, maître du pays de Vaud depuis 1536"
+  },
+  {
+   "id": "bale",
+   "nom": "Bâle",
+   "lon": 7.59,
+   "lat": 47.56,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -44,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "canton depuis 1501 ; pont sur le Rhin, imprimeurs"
+  },
+  {
+   "id": "lucerne",
+   "nom": "Lucerne",
+   "lon": 8.31,
+   "lat": 47.05,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 750,
+   "pop1600": 4,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "tête des cantons catholiques, route du Gothard"
+  },
+  {
+   "id": "coire",
+   "nom": "Coire",
+   "lon": 9.53,
+   "lat": 46.85,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -15,
+   "pop1600": 3,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "Trois Ligues grisonnes, alliées des cantons ; clef des cols vers la Valteline"
+  },
+  {
+   "id": "bellinzone",
+   "nom": "Bellinzone",
+   "lon": 9.02,
+   "lat": 46.19,
+   "maitre": "sui",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 590,
+   "pop1600": 2,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "bailliage d'Uri, Schwytz et Nidwald ; châteaux qui ferment la route du Gothard"
+  },
+  {
+   "id": "cologne",
+   "nom": "Cologne",
+   "lon": 6.96,
+   "lat": 50.94,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -38,
+   "pop1600": 40,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire, la plus peuplée d'Allemagne"
+  },
+  {
+   "id": "aixlachapelle",
+   "nom": "Aix-la-Chapelle",
+   "lon": 6.08,
+   "lat": 50.78,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -100,
+   "pop1600": 14,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire, ville du sacre"
+  },
+  {
+   "id": "liege",
+   "nom": "Liège",
+   "lon": 5.57,
+   "lat": 50.63,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 705,
+   "pop1600": 25,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)"
+   ],
+   "note": "principauté épiscopale ; armuriers"
+  },
+  {
+   "id": "treves",
+   "nom": "Trèves",
+   "lon": 6.64,
+   "lat": 49.76,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -16,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "électorat ecclésiastique de Trèves"
+  },
+  {
+   "id": "mayence",
+   "nom": "Mayence",
+   "lon": 8.27,
+   "lat": 50,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -13,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "électorat de Mayence, archichancelier d'Empire"
+  },
+  {
+   "id": "francfort",
+   "nom": "Francfort",
+   "lon": 8.68,
+   "lat": 50.11,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 794,
+   "pop1600": 18,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire ; foires et élection des empereurs"
+  },
+  {
+   "id": "heidelberg",
+   "nom": "Heidelberg",
+   "lon": 8.71,
+   "lat": 49.41,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1196,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence de l'électeur palatin, chef des calvinistes d'Empire"
+  },
+  {
+   "id": "strasbourg",
+   "nom": "Strasbourg",
+   "lon": 7.75,
+   "lat": 48.58,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -12,
+   "pop1600": 25,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire luthérienne ; pont du Rhin"
+  },
+  {
+   "id": "nancy",
+   "nom": "Nancy",
+   "lon": 6.18,
+   "lat": 48.69,
+   "maitre": "lor",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1050,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "capitale du duc Charles III de Lorraine ; ville neuve fortifiée depuis 1588"
+  },
+  {
+   "id": "munster",
+   "nom": "Münster",
+   "lon": 7.63,
+   "lat": 51.96,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 793,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "principauté épiscopale de Münster"
+  },
+  {
+   "id": "emden",
+   "nom": "Emden",
+   "lon": 7.21,
+   "lat": 53.37,
+   "maitre": "emp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 800,
+   "pop1600": 12,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)"
+   ],
+   "note": "Frise orientale ; port calviniste, refuge des Néerlandais"
+  },
+  {
+   "id": "brunswick",
+   "nom": "Brunswick",
+   "lon": 10.52,
+   "lat": 52.27,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1031,
+   "pop1600": 16,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville hanséatique en lutte contre son duc"
+  },
+  {
+   "id": "magdebourg",
+   "nom": "Magdebourg",
+   "lon": 11.63,
+   "lat": 52.13,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 805,
+   "pop1600": 25,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "archevêché luthérien ; grande ville de l'Elbe"
+  },
+  {
+   "id": "cassel",
+   "nom": "Cassel",
+   "lon": 9.5,
+   "lat": 51.32,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 913,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence du landgrave Maurice de Hesse-Cassel"
+  },
+  {
+   "id": "erfurt",
+   "nom": "Erfurt",
+   "lon": 11.03,
+   "lat": 50.98,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 742,
+   "pop1600": 18,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville de Thuringe sous l'électeur de Mayence"
+  },
+  {
+   "id": "leipzig",
+   "nom": "Leipzig",
+   "lon": 12.37,
+   "lat": 51.34,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1165,
+   "pop1600": 14,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "électorat de Saxe ; foires"
+  },
+  {
+   "id": "dresde",
+   "nom": "Dresde",
+   "lon": 13.74,
+   "lat": 51.05,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 1206,
+   "pop1600": 15,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence de l'électeur de Saxe"
+  },
+  {
+   "id": "berlin",
+   "nom": "Berlin",
+   "lon": 13.4,
+   "lat": 52.52,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1237,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "Berlin-Cölln, résidence de l'électeur de Brandebourg"
+  },
+  {
+   "id": "schwerin",
+   "nom": "Schwerin",
+   "lon": 11.41,
+   "lat": 53.63,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1160,
+   "pop1600": 3,
+   "sources": [
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence des ducs de Mecklembourg"
+  },
+  {
+   "id": "rostock",
+   "nom": "Rostock",
+   "lon": 12.13,
+   "lat": 54.09,
+   "maitre": "emp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 1218,
+   "pop1600": 14,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville hanséatique du Mecklembourg ; université"
+  },
+  {
+   "id": "stettin",
+   "nom": "Stettin",
+   "lon": 14.55,
+   "lat": 53.43,
+   "maitre": "emp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": 1243,
+   "pop1600": 12,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence des ducs de Poméranie"
+  },
+  {
+   "id": "breslau",
+   "nom": "Breslau",
+   "lon": 17.03,
+   "lat": 51.11,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 1000,
+   "pop1600": 30,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)"
+   ],
+   "note": "capitale de la Silésie, couronne de Bohême"
+  },
+  {
+   "id": "nuremberg",
+   "nom": "Nuremberg",
+   "lon": 11.08,
+   "lat": 49.45,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 1050,
+   "pop1600": 40,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire ; métaux, armes, banque"
+  },
+  {
+   "id": "wurtzbourg",
+   "nom": "Wurtzbourg",
+   "lon": 9.93,
+   "lat": 49.79,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 704,
+   "pop1600": 9,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "prince-évêque Julius Echter, fer de lance de la Contre-Réforme"
+  },
+  {
+   "id": "ratisbonne",
+   "nom": "Ratisbonne",
+   "lon": 12.1,
+   "lat": 49.02,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 179,
+   "pop1600": 10,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire ; siège habituel des diètes"
+  },
+  {
+   "id": "augsbourg",
+   "nom": "Augsbourg",
+   "lon": 10.9,
+   "lat": 48.37,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -15,
+   "pop1600": 45,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire ; banquiers et futaines"
+  },
+  {
+   "id": "ulm",
+   "nom": "Ulm",
+   "lon": 9.99,
+   "lat": 48.4,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 854,
+   "pop1600": 20,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "ville libre d'Empire sur le Danube"
+  },
+  {
+   "id": "stuttgart",
+   "nom": "Stuttgart",
+   "lon": 9.18,
+   "lat": 48.78,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 950,
+   "pop1600": 9,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence du duc de Wurtemberg"
+  },
+  {
+   "id": "munich",
+   "nom": "Munich",
+   "lon": 11.58,
+   "lat": 48.14,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": 1158,
+   "pop1600": 20,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "résidence du duc Maximilien de Bavière"
+  },
+  {
+   "id": "prague",
+   "nom": "Prague",
+   "lon": 14.42,
+   "lat": 50.08,
+   "maitre": "emp",
+   "taille": 3,
+   "port": false,
+   "type": "ville",
+   "fondation": 870,
+   "pop1600": 60,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "résidence de l'empereur Rodolphe II"
+  },
+  {
+   "id": "vienne",
+   "nom": "Vienne",
+   "lon": 16.37,
+   "lat": 48.21,
+   "maitre": "emp",
+   "taille": 2,
+   "port": false,
+   "type": "ville",
+   "fondation": -15,
+   "pop1600": 50,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "De Vries, European Urbanization 1500-1800 (1984)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "archiduché d'Autriche ; l'archiduc Matthias y tient tête à son frère"
+  },
+  {
+   "id": "salzbourg",
+   "nom": "Salzbourg",
+   "lon": 13.05,
+   "lat": 47.8,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 696,
+   "pop1600": 8,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "archevêché souverain ; sel"
+  },
+  {
+   "id": "innsbruck",
+   "nom": "Innsbruck",
+   "lon": 11.39,
+   "lat": 47.27,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1180,
+   "pop1600": 6,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "comté de Tyrol ; route du Brenner"
+  },
+  {
+   "id": "trente",
+   "nom": "Trente",
+   "lon": 11.12,
+   "lat": 46.07,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": -50,
+   "pop1600": 7,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Köbler, Historisches Lexikon der deutschen Länder (7e éd., 2007)"
+   ],
+   "note": "principauté épiscopale ; vallée de l'Adige"
+  },
+  {
+   "id": "graz",
+   "nom": "Graz",
+   "lon": 15.44,
+   "lat": 47.07,
+   "maitre": "emp",
+   "taille": 1,
+   "port": false,
+   "type": "ville",
+   "fondation": 1128,
+   "pop1600": 8,
+   "sources": [
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)",
+    "Wilson, Europe's Tragedy (2009), chap. 1-2"
+   ],
+   "note": "Autriche intérieure, cour de l'archiduc Ferdinand de Styrie"
+  },
+  {
+   "id": "trieste",
+   "nom": "Trieste",
+   "lon": 13.78,
+   "lat": 45.65,
+   "maitre": "emp",
+   "taille": 1,
+   "port": true,
+   "type": "port",
+   "fondation": -50,
+   "pop1600": 5,
+   "sources": [
+    "Malanima, Italian Urban Population 1300-1861 (2005)",
+    "Bairoch, Batou, Chèvre, La population des villes européennes de 800 à 1850 (1988)"
+   ],
+   "note": "port des Habsbourg sur l'Adriatique, rival de Venise"
+  }
+ ],
+ "doutes": [
+  "Aucune base en ligne n'a pu être interrogée (Wikidata hors du réseau autorisé) : coordonnées et populations écrites de mémoire d'après les ouvrages cités, à 0,01° et à quelques milliers d'habitants près ; pop1600 est un ordre de grandeur, pas une donnée utilisée par les règles.",
+  "Dates de fondation des villes antiques et médiévales approximatives (première mention ou colonie romaine).",
+  "Saint-Empire : toutes les villes ont le maître 'emp' (un seul neutre), qu'elles soient villes libres, électorats, évêchés ou pays des Habsbourg. Les distinguer est un sujet de diplomatie, pas de ce lot.",
+  "Trente et Trieste sont rattachées à 'emp' (prince-évêché, Habsbourg). Liège, principauté d'Empire, aussi.",
+  "Coire (Trois Ligues) et Bellinzone (bailliage de trois cantons) ont le maître 'sui' par commodité, comme Genève.",
+  "Casale (Montferrat des Gonzague), les présides de Toscane, Lodi, Novare, Tarente, Lecce, Catane, Syracuse, L'Aquila, Reggio de Calabre ne sont pas dans ce lot.",
+  "Lorraine : duché souverain en droit d'Empire, neutre 'lor' ; Nancy seulement.",
+  "Corse : Bastia (gouverneur génois) seulement. Sardaigne : Cagliari seulement.",
+  "Tailles : 2 au-dessus d'environ 25 000 habitants ou pour une capitale d'État ; Rome et Prague (résidence impériale) en 3 ; Florence et Gênes restent en 2 comme Naples dans le premier lot."
+ ]
+}

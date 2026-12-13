@@ -39,7 +39,6 @@ function coHome(x,y,side){let b=null,bd=1e9;for(const n of N){if(n.col||ownerN(n
 // peut-on fonder ici ? {ok, why, t (ville de rattachement), site, own (maître des terres)}
 function coCheck(x,y,side,marge){const MIN=CO_MIN+(marge||0);
   if(!MONDE)return {ok:false,why:"seulement sur la carte du monde"};
-  if((S.communautes||[]).some(c=>Math.hypot(c.x-x,c.y-y)<35))return {ok:false,why:'à moins de 35 km d’une communauté'};
   const st=coSiteAt(x,y),pres=st&&st.pres;
   for(const n of N){if(n.col)continue;const d=Math.hypot(n.x-x,n.y-y);if(n.id===pres&&d>=5)continue;if(d<MIN)return {ok:false,why:d<2?`dans ${n.n} : éloignez-vous de 15 km au moins`:`à ${Math.round(d)} km ${deN(n.n)} (15 km au moins)`}}
   if(!landFast(x,y)||!isLand(x,y))return {ok:false,why:'sur l\'eau'};
@@ -68,6 +67,10 @@ function coChemin(v){const r=nearestRoad(v.x,v.y,30);let tgt=null,best=r?r.d:1e9
   v.chL=0;for(let q=1;q<v.ch.length;q++)v.chL+=Math.hypot(v.ch[q][0]-v.ch[q-1][0],v.ch[q][1]-v.ch[q-1][1]);
   let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of v.ch){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}v.chB=[a,b,c,d];
   const key=vBucket(v.x,v.y);if(!CHB.has(key))CHB.set(key,[]);CHB.get(key).push(v)}
+// enregistrement d'un village fondé (colons du bloc 121, armée ou ancienne communauté du bloc 160) : une seule fabrique
+function coCreate(side,x,y,ck,pop,nom){coSync();const C=coState(),t=N[ck.t],site=ck.site||null;
+  const r={id:'cv'+(C.vN=(C.vN||0)+1),x,y,k:coKOf(pop),t:t.id,side,n:nom||(site?site.n:coName(side,t.i)),pop,d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
+  C.v.push(r);coVilAdd(r);return r}
 const coColons=a=>a&&!a.dead?a.units.filter(u=>u.t==='colons'):[];
 // fonder : un régiment de colons de l'armée a est consommé
 function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=y!=null?y:a.y;const C=coState();
@@ -75,9 +78,8 @@ function coFound(a,x,y){if(!COLO_ON()||!a||a.dead)return null;x=x!=null?x:a.x;y=
   // arrivés un peu à côté du site choisi : on cherche à moins de 4 km (les colons font les derniers pas)
   if(!ck.ok&&a.coT!==undefined)for(const R of [1.5,3,4]){for(let q=0;q<12&&!ck.ok;q++){const px=x+Math.cos(q/12*6.2832)*R,py=y+Math.sin(q/12*6.2832)*R,c=coCheck(px,py,a.side);if(c.ok){ck=c;x=px;y=py}}if(ck.ok)break}
   if(!ck.ok)return null;
-  const t=N[ck.t],pop=Math.round(u.men),id='cv'+(C.vN=(C.vN||0)+1),site=ck.site;
-  const r={id,x,y,k:coKOf(pop+(site?150:0)),t:t.id,side:a.side,n:site?site.n:coName(a.side,t.i),pop:pop+(site?150:0),d:Math.floor(S.day),site:site?site.id:null,cul:cityStyle(t),seed:1+Math.floor(hash(x*7,y*3)*1e6)};
-  C.v.push(r);coVilAdd(r);a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
+  const t=N[ck.t],pop=Math.round(u.men),site=ck.site,r=coCreate(a.side,x,y,ck,pop+(site?150:0));
+  a.units.splice(a.units.indexOf(u),1);if(!a.units.length)coDrop(a)
   if(typeof indOnFound==='function')try{indOnFound(a.side,x,y)}catch(e){console.error(e)}
   // sur les terres d'une nation amérindienne : elle s'en souvient (sauf si le fil Diplomatie s'en charge ou si la terre est cédée)
   else if(ck.own&&FAC[ck.own]&&FAC[ck.own].a&&S.fac[ck.own]){S.fac[ck.own][a.side]=(S.fac[ck.own][a.side]||0)-6;if(a.side===ME())log(`Les ${FAC[ck.own].n} voient d'un mauvais œil des colons s'installer sur leurs terres.`)}
@@ -101,19 +103,20 @@ function coRate(r){const v=coVilOf(r);if(!v)return 0;const ter=terrainAt(r.x,r.y
     const f=r.nation===undefined?(r.nation=indLandAt(r.x,r.y)):r.nation;
     const o=ownerN(v.t);
     if(f&&S.fac[f]&&o){
-      if(indWarPw(f)===o)return Math.min(k,-.06);
+      if(indWarPw(f)===o)return etFort(r)?Math.min(k,0):Math.min(k,-.06); // à l'abri d'un fort, on tient (bloc 160)
       if(indCeded(f,o))k+=.015;
       if(o===ME()&&trHas(f,'commerce')||o!==ME()&&indPtrOf(f).some(t=>t.p===o&&t.k==='commerce'))k+=.025;
       if(!indCeded(f,o))k-=Math.min(.06,.012*indPress(f,o));
     }
   }
   if(r.atelier&&S.day<r.atelier.fin&&ownerN(v.t)===r.atelier.side)k+=.12;
+  if(r.famine)k=Math.min(k,0); // grenier vide (bloc 160) : plus personne ne vient
   return k}
-const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);return k>=0?VIL[CO_BASE.vil+k]:null};
+const coVilOf=r=>{if(!CO_BASE)return null;const C=coState(),k=C.v.indexOf(r);if(k<0)return null;let v=VIL[CO_BASE.vil+k];if(!v||v.cid!==r.id){coSync();v=VIL[CO_BASE.vil+k]}return v&&v.cid===r.id?v:null};
 function coGrowK(v){const r=v.rec;if(!r||r.k==='ville')return;const k=coKOf(r.pop);if(k!==r.k){const up=CO_KPOP.findIndex(e=>e[0]===k)>CO_KPOP.findIndex(e=>e[0]===r.k);r.k=k;v.k=k;TGEN++;coIncDirty=true;
     const o=ownerN(v.t);if(o===ME())log(`${v.n} ${up?'grandit : c\'est maintenant un '+VK[k].n.toLowerCase():'décline : ce n\'est plus qu\'un '+VK[k].n.toLowerCase()} (${Math.round(r.pop)} habitants).`)}
   if(r.k==='bourg'&&r.pop>=CO_PROMO&&typeof coPromote==='function')coPromote(r)}
-function coGrowth(){const C=coState();
+function coGrowth(){coSync();const C=coState();
   for(let i=0;i<C.v.length;i++){const r=C.v[i],v=VIL[CO_BASE.vil+i];if(!v||r.k==='ville')continue;const o=ownerN(v.t);
     if(!o||!isMajor(o)){continue}
     if(vRuined(v)){r.pop=Math.max(50,r.pop*(1-.002));coGrowK(v);continue}

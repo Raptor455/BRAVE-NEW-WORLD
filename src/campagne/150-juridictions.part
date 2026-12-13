@@ -12,38 +12,38 @@ function juridictions1607(){
     'La couronne d’Espagne contrôle le duché.','milan');
   zone('sav','États de Savoie','#9cacdc','Turin',7.69,45.07,
     '5.8,46.05 6.35,46.35 6.92,46.28 7.1,45.91 7.87,45.92 8.42,45.8 8.44,45.28 8.28,45.1 8.08,44.8 8.13,44.24 7.66,44.12 7.52,43.56 6.9,43.62 7,44.28 6.85,44.62 7.21,44.93 6.68,45.13 6.26,45.46 5.67,45.62',
-    'Le traité de Lyon de 1601 laisse Saluces au duc et cède la Bresse et le Bugey à la France.','nice');
+    'Le traité de Lyon de 1601 laisse Saluces au duc et cède la Bresse et le Bugey à la France.','turin');
   zone('gen','République de Gênes','#a2c797','Gênes',8.93,44.41,
     '7.52,43.56 7.66,44.12 8.13,44.24 8.46,44.48 8.74,44.67 9.28,44.74 9.54,44.43 9.98,44.17 9.94,43.9 8.94,44.16 8.2,43.62',
-    'Les petits fiefs de la Riviera sont simplifiés.');
+    'Les petits fiefs de la Riviera sont simplifiés.','genes');
   zone('cor','Corse génoise','#a2c797','Bastia',9.45,42.7,
-    '8.2,43.2 9.7,43.2 9.9,41.4 9,41.31 8.3,41.55','Île sous autorité génoise.');
+    '8.2,43.2 9.7,43.2 9.9,41.4 9,41.31 8.3,41.55','Île sous autorité génoise.','bastia');
   zone('sar','Royaume de Sardaigne','#d5ae6d','Cagliari',9.12,39.22,
-    '8.3,41.55 9,41.31 9.9,41.4 10,38.7 7.9,38.65 7.8,41','Monarchie hispanique.');
+    '8.3,41.55 9,41.31 9.9,41.4 10,38.7 7.9,38.65 7.8,41','Monarchie hispanique.','cagliari');
   zone('ven','République de Venise','#66bdbe','Venise',12.34,45.44,
     '9.5,46.15 10.52,45.98 10.82,45.82 11.4,45.84 11.92,46.21 12.45,46.62 13.2,46.55 13.52,46.1 13.32,45.63 12.5,44.9 11.38,44.98 11.19,45.26 10.63,45.38 10.44,45.15 9.82,45.2 9.48,45.47 9.52,45.8',
     'La Terre ferme vénitienne s’étend jusqu’à Bergame. Les possessions d’outre-mer ne sont pas figurées.','venise');
   zone('man','Duché de Mantoue','#e58e87','Mantoue',10.79,45.16,
-    '10.44,45.15 10.63,45.38 11.19,45.26 11.38,44.98 11.12,44.93 10.62,44.96 10.45,44.94','Maison de Gonzague.');
+    '10.44,45.15 10.63,45.38 11.19,45.26 11.38,44.98 11.12,44.93 10.62,44.96 10.45,44.94','Maison de Gonzague.','mantoue');
   zone('par','Duché de Parme et Plaisance','#a5a6d7','Parme',10.33,44.8,
-    '9.27,45 9.66,45.06 10.45,44.94 10.62,44.96 10.42,44.73 10.18,44.4 9.54,44.43 9.28,44.74','Maison Farnèse.');
+    '9.27,45 9.66,45.06 10.45,44.94 10.62,44.96 10.42,44.73 10.18,44.4 9.54,44.43 9.28,44.74','Maison Farnèse.','parme');
   zone('mod','Duché de Modène et Reggio','#cc9883','Modène',10.93,44.65,
     '10.62,44.96 11.12,44.93 11.25,44.61 11,44.16 10.66,44.15 10.18,44.4 10.42,44.73',
-    'La cour des Este quitte Ferrare pour Modène en 1598.');
+    'La cour des Este quitte Ferrare pour Modène en 1598.','modene');
   zone('luc','République de Lucques','#9cbed0','Lucques',10.5,43.84,
-    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77');
+    '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77','','lucques');
   zone('tos','Grand-duché de Toscane','#b7c477','Florence',11.25,43.77,
     '10.13,43.84 10.48,44.05 10.66,43.94 10.6,43.76 10.26,43.77 10.13,43 10.85,42.4 11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.13,43.81 11.56,44.04 11,44.16 10.66,44.15 10.18,44.4',
-    'Les Médicis gouvernent depuis Florence. Les présides espagnols de la côte ne sont pas détaillés.');
+    'Les Médicis gouvernent depuis Florence. Les présides espagnols de la côte ne sont pas détaillés.','florence');
   zone('urb','Duché d’Urbin','#c999cd','Urbin',12.64,43.73,
     '12.13,43.81 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 12.73,44.01 12.56,43.91 12.38,43.96',
-    'Le duché des Della Rovere ne sera incorporé aux États pontificaux qu’en 1631.');
+    'Le duché des Della Rovere ne sera incorporé aux États pontificaux qu’en 1631.','urbin');
   zone('pap-ferrare','États pontificaux · Ferrare','#edcf85','Ferrare',11.62,44.84,
     '11.12,44.93 11.38,44.98 12.5,44.9 12.73,44.01 12.56,43.91 12.38,43.96 12.13,43.81 11.56,44.04 11,44.16 11.25,44.61',
-    'Ferrare revient à la papauté en 1598.');
+    'Ferrare revient à la papauté en 1598.','ferrare');
   zone('pap-centre','États pontificaux','#edcf85','Rome',12.5,41.9,
     '11.35,42.38 11.62,42.82 11.94,43.2 12.23,43.54 12.63,43.4 13.03,43.68 13.23,43.83 14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08',
-    'Les souverainetés enclavées sont simplifiées.');
+    'Les souverainetés enclavées sont simplifiées.','rome');
   zone('nap','Royaume de Naples','#dd886c','Naples',14.25,40.84,
     '14.1,42.9 13.5,42.86 13.13,42.61 12.96,42.41 13.15,41.98 13.62,41.69 13.33,41.28 12.92,41.08 15.62,38.28 15.6,38.12 15.42,37.72 16.27,37.6 18.9,39.7 18.58,41.43 16,42.6',
     'Royaume gouverné par un vice-roi de la monarchie espagnole.','naples');
@@ -53,18 +53,18 @@ function juridictions1607(){
   // Saint-Empire : noyaux territoriaux, sans extrapoler à toute l'aire germanophone.
   zone('bra','Électorat de Brandebourg','#c68469','Berlin',13.4,52.52,
     '10.91,52.91 11.61,53.05 11.88,53.33 12.57,53.3 13.06,53.18 13.73,53.52 14.27,53.26 14.17,52.99 15.1,53.22 15.93,53.01 15.31,52.51 14.72,52.33 14.59,52.06 13.56,52.04 12.54,52.16 12.24,52.42 11.34,52.4',
-    'La Marche ne forme pas encore une union personnelle avec la Prusse.');
+    'La Marche ne forme pas encore une union personnelle avec la Prusse.','berlin');
   zone('sax','Électorat de Saxe','#b5bb76','Dresde',13.74,51.05,
     '12.14,51.78 12.54,52.16 13.56,52.04 13.41,51.68 13.94,51.35 14.08,50.91 13.54,50.7 12.61,50.39 12.22,50.24 11.98,50.49 12.55,50.8 12.37,51.2 12.11,51.44 12.81,51.64',
-    'Le tracé laisse les Lusaces en dehors de l’électorat.');
+    'Le tracé laisse les Lusaces en dehors de l’électorat.','dresde');
   zone('bav','Duché de Bavière','#83b4dc','Munich',11.58,48.14,
     '10.98,47.42 11.66,47.54 12.23,47.62 12.99,47.74 13.03,48.03 13.7,48.37 13.31,48.54 13.71,48.86 13.21,49.12 12.71,49.29 12.21,48.96 11.83,49.05 11.58,48.82 11.03,48.72 10.92,48.35 10.9,47.87',
-    'Maximilien est encore duc. La dignité électorale ne lui sera conférée qu’en 1623.');
+    'Maximilien est encore duc. La dignité électorale ne lui sera conférée qu’en 1623.','munich');
   zone('wur','Duché de Wurtemberg','#cb987b','Stuttgart',9.18,48.78,
     '8.34,48.53 8.85,48.96 9.23,49.09 9.47,48.91 9.8,48.7 9.49,48.42 9.47,48.23 8.98,48.4 8.7,48.24',
-    'Le cœur du duché est représenté sans les possessions éloignées.');
+    'Le cœur du duché est représenté sans les possessions éloignées.','stuttgart');
   zone('mec','Duché de Mecklembourg','#a3b976','Schwerin',11.41,53.63,
-    '10.91,53.94 11.52,54.12 12.25,54.29 12.76,54.03 13.31,53.77 13.73,53.52 13.06,53.18 12.57,53.3 11.88,53.33 11.39,53.18 10.9,53.37');
+    '10.91,53.94 11.52,54.12 12.25,54.29 12.76,54.03 13.31,53.77 13.73,53.52 13.06,53.18 12.57,53.3 11.88,53.33 11.39,53.18 10.9,53.37','','schwerin');
   zone('lub','Ville libre de Lübeck','#dba763','Lübeck',10.69,53.87,
     '10.54,53.92 10.83,54.01 10.91,53.94 10.81,53.79 10.66,53.76 10.55,53.8',
     'Cité hanséatique. Seul le noyau urbain est indiqué.','lubeck');
@@ -117,7 +117,7 @@ function peindreJuridictions(x0,y0,x1,y1,z){
   }
   ctx.restore();
 }
-// Repères documentaires. Aucun ajout de ville dans les tableaux indexés des parties.
+// Repères documentaires : nom de la capitale d'une juridiction quand elle n'est pas (encore) un lieu jouable (champ lieu absent).
 function reperes1607(w,h,s){
   const occ=[];
   const ancre=HIST1607.cible;

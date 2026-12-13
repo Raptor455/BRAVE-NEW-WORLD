@@ -1,41 +1,34 @@
 /* ================= CONSEIL ET REGISTRES DE CAMPAGNE ================= */
-// Un seul point d'entrée pour les deux systèmes de peuplement. Les villages relèvent
-// de leur ville, les communautés de leur fondateur. Ne pas fusionner leurs identités.
+// Une seule liste d'établissements : les villages fondés (S.colo.v), anciennes communautés comprises (bloc 160).
 function registreColonial(){
   const me=ME(),rows=[];
-  for(const c of S.communautes||[])if(c.side===me){
-    const war=communityWar(c),b=war?null:communityBudget(c);
-    rows.push({nom:c.name,pop:c.pop,x:c.x,y:c.y,urgence:war||b.shortage>0,
-      info:war?(c.fort?'Refuge fortifié':'Départs en cours'):
-        (b.shortage?'Pénurie':b.cold?'Hiver':'Grenier')+' · '+b.stock+' unités · '+(b.arrivals>=0?'+':'')+b.arrivals+' hab./mois',
-      f:c.f,c})
-  }
   for(const r of S.colo?.v||[]){
     const v=coVilOf(r);
     if(!v||r.k==='ville'||ownerN(v.t)!==me)continue;
-    const dr=vRuined(v)||r.thr!=null&&S.day-r.thr<3;
+    const dr=vRuined(v)||r.thr!=null&&S.day-r.thr<3,war=etWar(r,me),fort=etFort(r,me),b=war?null:etBudget(r);
     const seuil=r.k==='bourg'?CO_PROMO:r.k==='village'?1000:400;
-    rows.push({nom:r.n,pop:Math.round(r.pop),x:r.x,y:r.y,urgence:dr,
-      info:dr?'Territoire menacé':VK[r.k].n+' · '+(coRate(r)*100).toFixed(1)+' %/an · prochain seuil '+seuil,
-      f:S.ind?indLandAt(r.x,r.y):null})
+    rows.push({nom:r.n,pop:Math.round(r.pop),x:r.x,y:r.y,urgence:dr||war&&!fort||!!r.famine||!!b&&b.shortage>0,
+      info:(war?(fort?'Guerre · gardé par '+fort.n:'Guerre · les habitants partent'):dr?'Territoire menacé':VK[r.k].n+' · '+(coRate(r)*100).toFixed(1)+' %/an · prochain seuil '+seuil)+
+        (b?' · '+(b.shortage||r.famine?'Disette · grenier':b.cold?'Hiver · grenier':'Grenier')+' '+Math.round(b.stock)+' / '+b.cap:'')+(fort&&!war?' · '+fort.n:''),
+      f:etNation(r),c:r})
   }
   rows.sort((a,b)=>Number(b.urgence)-Number(a.urgence)||b.pop-a.pop);
   const depart=S.armies.filter(a=>a.side===me&&!a.dead&&!a.ship&&coColons(a).length);
   const total=rows.reduce((n,r)=>n+r.pop,0);
   modal(`<h2>Établissements</h2><div class="ad-metrics"><div><b>${rows.length}</b>implantations</div><div><b>${total.toLocaleString('fr-FR')}</b>habitants</div><div><b>${rows.filter(r=>r.urgence).length}</b>à surveiller</div></div>
-    <p class="sub">Villages et communautés autonomes, hors villes constituées. Une cession préserve les relations. Une frontière négociée interdit la fondation sur les terres concernées.</p>
+    <p class="sub">Villages fondés par vos colons et vos armées, hors villes constituées. Chaque village a son grenier ; un fort le garde en temps de guerre. Une cession préserve les relations. Une frontière négociée interdit la fondation sur les terres concernées.</p>
     ${rows.map((r,i)=>`<div class="ad-line"><div><b>${esc(r.nom)} · ${r.pop} hab.</b><small class="${r.urgence?'ad-warn':''}">${esc(r.info)}</small></div>
     ${r.f?'<button data-contact="'+i+'">'+esc(sideName(r.f))+'</button>':''}
-    ${r.c?'<button data-site="'+i+'">Gérer</button>':''}<button data-carte="${i}">Centrer</button></div>`).join('')||'<p>Pour créer un village, conduisez un régiment de colons sur un site libre. Une armée à terre peut aussi reconnaître un site pour y fonder une communauté en solo.</p>'}
+    ${r.c?'<button data-site="'+i+'">Gérer</button>':''}<button data-carte="${i}">Centrer</button></div>`).join('')||'<p>Pour créer un village, conduisez un régiment de colons sur un site libre. Une armée à terre peut aussi reconnaître un site et y laisser un poste.</p>'}
     ${depart.length?'<h3>Colons en campagne</h3>':''}
     ${depart.map((a,i)=>`<button data-colon="${i}">${esc(a.name)} · ${coColons(a).length} rég.</button>`).join('')}
     <div class="row"><button id="adReco">Reconnaître le site sélectionné</button><button id="adDip">Diplomatie</button><button class="go" id="mClose">Fermer</button></div>`);
   const m=$('mcard');m.classList.add('wide');
-  for(const b of m.querySelectorAll('[data-site]'))b.onclick=()=>communityOpen(rows[b.dataset.site].c);
+  for(const b of m.querySelectorAll('[data-site]'))b.onclick=()=>etOpen(rows[b.dataset.site].c);
   for(const b of m.querySelectorAll('[data-carte]'))b.onclick=()=>{const r=rows[b.dataset.carte];closeModal();centerOn(r.x,r.y,8)};
   for(const b of m.querySelectorAll('[data-contact]'))b.onclick=()=>openDip(rows[b.dataset.contact].f);
   for(const b of m.querySelectorAll('[data-colon]'))b.onclick=()=>{closeModal();nvSelArmy(depart[b.dataset.colon])};
-  $('adReco').onclick=()=>{closeModal();communityScout()};
+  $('adReco').onclick=()=>{closeModal();etScout()};
   $('adDip').onclick=()=>openDip();$('mClose').onclick=closeModal
 }
 function indexDiplomatique(m,st){
