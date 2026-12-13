@@ -1,4 +1,7 @@
-/* ================= IA ROMAINE ================= */
+/* ================= IA DE ROME ANTIQUE (scénarios de 218 av. J.-C.) ET RASSEMBLEMENT DES ARMÉES ================= */
+/* aiTurn ne sert qu'aux scénarios antiques, où Rome est en jeu : dans une partie de 1607 elle n'est jamais appelée (blocs 020 et 125).
+   Les puissances de 1607 sont menées par l'IA générale (aiSide, bloc 058), leurs objectifs, leurs guerres et leurs paix par le bloc 161.
+   Deux outils d'ici servent à toutes les puissances : abriteMurs et aiMuster (rassemblement des petites armées). */
 function aiTurn(){
   const mine=S.armies.filter(a=>a.side==='rom'),foes=romKnown(),roma=NI.roma;
   const foeCaps=new Set(foesOf('rom').map(capOf)); // capitales ennemies (Carthage avec les deux camps d'origine)

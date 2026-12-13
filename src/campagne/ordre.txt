@@ -25,7 +25,7 @@
 019b-navigation-hauturiere.part
 020-simulation.part
 021-diplomatie.part
-022-ia-romaine.part
+022-ia-rome-antique.part
 023-batailles.part
 024-rendu.part
 024b-projection-webgl.part
@@ -129,6 +129,7 @@
 153-conseil-atlantique.part
 154-diagnostic.part
 160-etablissements.part
+161-ia-puissances.part
 162-buts-et-fin.part
 163-lieux-reprise.part
 164-identite-1607.part
