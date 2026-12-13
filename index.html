@@ -3579,6 +3579,7 @@ function capture(i,side){
   if(prev&&FAC[prev].a&&!N.some(x=>ownerN(x.i)===prev))S.fac[prev].st='soumis';
   // fin de partie du scénario romain (joueur carthaginois) ; une autre puissance perd si sa capitale tombe aux mains d'un ennemi
   if(ME()==='car'){if(n.id==='roma'&&side==='car')S.over='win';if(n.id==='carthago'&&side==='rom')S.over='lose'}
+  else if(typeof butsCapitale==='function'&&typeof bnwOn==='function'&&bnwOn())butsCapitale(i,side); // partie 1607 : un an pour reprendre la capitale (bloc 162)
   else if(i===capOf(ME())&&side!==ME()&&isMajor(side)&&atWar(side,ME()))S.over='lose';
   territoryDirty=true;if(S.over)endGame();
 }
@@ -5090,6 +5091,7 @@ function battleTerrain(b,attMine){
 }
 function endGame(){
   S.paused=true;save();
+  if(typeof butsEcran==='function'&&typeof bnwOn==='function'&&bnwOn()){butsEcran();return} // partie 1607 : bilan et verdict (bloc 162)
   modal(S.over==='win'?`<h2>Roma delenda est</h2><p>Rome est tombée. Carthage domine la Méditerranée occidentale.</p><div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button></div>`
     :`<h2>Carthage est tombée</h2><p>Les légions sont entrées dans Carthage. La guerre est perdue.</p><div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button></div>`);
   $('mNew').onclick=()=>{newGame();afterLoad();closeModal()};
@@ -20322,6 +20324,189 @@ async function ouvrirDiagnostic(){
     catch{d.querySelector('details').open=true;raw.focus();raw.select();copy.textContent='Utilisez Ctrl + C'}
   };
 }
+/* BUTS ET FIN DE PARTIE (Brave New World, fil « Ajouter buts et fin de partie », bloc 162)
+   Chaque puissance jouable a cinq buts historiques, de 20 points chacun : le score va de 0 à 100 et se lit à tout moment
+   (bouton « Buts » du Conseil, rappel à côté du trésor). La partie s'arrête à la paix d'Utrecht, le 11 avril 1713 :
+   triomphe à 85 points, victoire à 70, paix honorable à 45, défaite en dessous. Atteindre les cinq buts avant 1713 permet de
+   conclure tout de suite. Capitale prise : un an pour la reprendre, sinon la partie est perdue (avant : défaite immédiate).
+   État sauvegardé : S.buts = {v, ok:{puissance:{but:jour}}, h:[{y, s:{puissance:score}}], cap:{puissance:jour de la chute},
+   off, libre, fin:{d, raison, s:{puissance:{score, v}}}}. Absent des anciennes sauvegardes : créé au premier jour joué.
+   Rien n'est actif hors d'une partie 1607 (bnwOn). À plusieurs : la fin de 1713 vaut pour tous, chacun lit son propre verdict ;
+   la chute d'une capitale n'arrête pas la partie des autres. */
+const BUTS_FIN=38200,BUTS_AN=360,BUTS_SEUILS=[[85,'triomphe'],[70,'victoire'],[45,'paix'],[0,'defaite']];
+// zones : [longitude ouest, longitude est, latitude sud, latitude nord]
+const BZ={
+  nfrance:[[-80,-59,43.5,52]],antilles:[[-86,-59,10,27]],louisiane:[[-98,-84,28,43]],
+  cote:[[-84,-66.5,31,45]],nord:[[-60,-52,46,52],[-96,-76,50.5,60]],
+  amerique:[[-170,-30,-60,75]],marches:[[-115,-75,26.5,40]],europe:[[-30,45,34,72]],
+  nneerlande:[[-76.5,-71.5,38.5,43.2]],bresil:[[-60,-34,-34,2]],sud:[[-75,-34,-35,5]],plata:[[-59,-53,-36,-32.5]]};
+const BUTS={
+  fra:{fin:'Louis XIV a mis son petit-fils sur le trône d’Espagne ; la France sort de la guerre épuisée mais entière.',
+    o:[{id:'nfrance',n:'La Nouvelle-France',d:'Six établissements du Saint-Laurent à l’Acadie (Québec 1608, Ville-Marie 1642).',k:'etab',z:'nfrance',q:6},
+      {id:'iles',n:'Les îles à sucre',d:'Trois établissements aux Antilles (Martinique et Guadeloupe 1635, Saint-Domingue 1697).',k:'etab',z:'antilles',q:3},
+      {id:'precarre',n:'Le pré carré',d:'Tenir Lille, Dunkerque et Besançon, prises à l’Espagne entre 1662 et 1678.',k:'lieux',ids:['lille','dunkerque','besancon']},
+      {id:'paix',n:'La Grande Paix',d:'Cinq nations amérindiennes liées par traité (Montréal, 1701).',k:'traites',q:5},
+      {id:'louisiane',n:'La Louisiane',d:'Deux établissements du pays des Illinois au golfe du Mexique (1682-1699).',k:'etab',z:'louisiane',q:2}]},
+  ang:{fin:'L’Angleterre et l’Écosse ne font plus qu’un royaume ; Utrecht lui donne Gibraltar, l’Acadie et Terre-Neuve.',
+    o:[{id:'colonies',n:'Les colonies d’Amérique',d:'Douze établissements sur la côte atlantique, de la Caroline à la Nouvelle-Angleterre.',k:'etab',z:'cote',q:12},
+      {id:'iles',n:'Les Antilles anglaises',d:'Trois établissements aux Antilles (Barbade 1627, Jamaïque 1655).',k:'etab',z:'antilles',q:3},
+      {id:'nord',n:'Terre-Neuve et la baie d’Hudson',d:'Trois établissements à Terre-Neuve ou sur la baie d’Hudson (Compagnie de 1670).',k:'etab',z:'nord',q:3},
+      {id:'mers',n:'Maîtresse des mers',d:'Trente vaisseaux, galions et frégates à flot.',k:'flotte',q:30},
+      {id:'negoce',n:'Le commerce des colonies',d:'Mille d’or de commerce par an (tabac, sucre, fourrures, morue).',k:'commerce',q:1000}]},
+  esp:{fin:'Un Bourbon règne à Madrid ; Utrecht retire à l’Espagne les Pays-Bas et l’Italie, et lui laisse les Indes.',
+    o:[{id:'indes',n:'Les Indes de Castille',d:'Garder neuf sur dix de ses villes et villages d’Amérique.',k:'garder',z:'amerique',pct:.9},
+      {id:'couronnes',n:'Les couronnes d’Europe',d:'Tenir Anvers, Bruxelles, Lille, Milan, Naples et Palerme.',k:'lieux',ids:['anvers','bruxelles','lille','milan','naples','palerme']},
+      {id:'argent',n:'La flotte de l’argent',d:'Six mille d’or par an tirés du commerce et de l’argent des Indes.',k:'commerce',q:6000},
+      {id:'marches',n:'Les marches du Nord',d:'Six établissements de la Floride au Nouveau-Mexique (Santa Fe 1610, missions du Texas).',k:'etab',z:'marches',q:6},
+      {id:'missions',n:'Les missions',d:'Six nations amérindiennes liées par traité (Floride, Nouveau-Mexique, réductions du Paraguay).',k:'traites',q:6}]},
+  hol:{fin:'La République, reconnue depuis Münster, garde ses comptoirs et sa barrière de places contre la France.',
+    o:[{id:'republique',n:'La République reconnue',d:'Garder toutes ses villes des Provinces-Unies.',k:'garder',z:'europe',pct:1},
+      {id:'nneerlande',n:'La Nouvelle-Néerlande',d:'Trois établissements entre l’Hudson et la Delaware (Fort Orange 1624, Nouvelle-Amsterdam 1625).',k:'etab',z:'nneerlande',q:3},
+      {id:'bresil',n:'Le Brésil hollandais',d:'Tenir Recife et Olinda (1630).',k:'lieux',ids:['recife','olinda']},
+      {id:'rouliers',n:'Les rouliers des mers',d:'Le premier revenu de commerce de toutes les puissances, hors l’argent des Indes.',k:'premier'},
+      {id:'comptoirs',n:'Curaçao et la Côte de l’Or',d:'Tenir Curaçao (1634) et Elmina (1637).',k:'lieux',ids:['curacao','elmina']}]},
+  por:{fin:'Les Bragance règnent depuis 1640 ; le Brésil est rendu tout entier et l’or des Mines commence à couler.',
+    o:[{id:'bresil',n:'Le Brésil',d:'Garder neuf sur dix de ses villes et villages du Brésil.',k:'garder',z:'bresil',pct:.9},
+      {id:'bandeirantes',n:'Les bandeirantes',d:'Huit établissements nouveaux en Amérique du Sud.',k:'etab',z:'sud',q:8,neuf:1},
+      {id:'afrique',n:'Les comptoirs d’Afrique',d:'Tenir cinq des six places : Ceuta, Tanger, Mazagan, Arguin, Cacheu, Elmina.',k:'lieux',ids:['ceuta','tanger','mazagan','arguin','cacheu','elmina'],q:5},
+      {id:'sucre',n:'Le sucre du Brésil',d:'Mille d’or de commerce par an.',k:'commerce',q:1000},
+      {id:'sacramento',n:'Colonia do Sacramento',d:'Un établissement sur le Río de la Plata (1680).',k:'etab',z:'plata',q:1}]}};
+const BUTS_V={triomphe:['Triomphe','La paix se signe à vos conditions.'],victoire:['Victoire','Votre couronne sort grandie du siècle.'],
+  paix:['Paix honorable','Ni vainqueur ni vaincu : vous avez tenu votre rang.'],defaite:['Défaite','Le siècle s’est fait sans vous.']};
+const BUTS_DE={fra:'de la France',ang:'de l’Angleterre',esp:'de l’Espagne',hol:'des Provinces-Unies',por:'du Portugal',sue:'de la Suède',dan:'du Danemark'};
+const BUTS_LE={fra:'la France',ang:'l’Angleterre',esp:'l’Espagne',hol:'les Provinces-Unies',por:'le Portugal',sue:'la Suède',dan:'le Danemark'};
+const butsDe=k=>BUTS_DE[k]||'de '+esc(sideName(k)),butsLe=k=>BUTS_LE[k]||esc(sideName(k)),butsMaj=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const butsEst=k=>k==='hol'?'sont':'est',butsA=k=>k==='hol'?'ont':'a';
+const butsOn=()=>typeof bnwOn==='function'&&bnwOn();
+const butsPlusieurs=()=>!!(MP.role||S.mpP);
+function butsInit(){if(!S.buts)S.buts={v:1,ok:{},h:[],cap:{}};const B=S.buts;B.ok=B.ok||{};B.h=B.h||[];B.cap=B.cap||{};return B}
+const butsZone=(z,lon,lat)=>BZ[z].some(b=>lon>=b[0]&&lon<=b[1]&&lat>=b[2]&&lat<=b[3]);
+const butsLL=o=>o.lon!=null&&o.lat!=null?[o.lon,o.lat]:unprj(o.x,o.y);
+// établissements d'une puissance dans une zone : lieux de la carte, villages fondés (pas encore devenus bourgs) et communautés
+function butsEtab(side,z,neuf){let k=0;
+  for(const n of N){if(ownerN(n.i)!==side||neuf&&n.o0===side)continue;const p=butsLL(n);if(butsZone(z,p[0],p[1]))k++}
+  for(const r of (S.colo&&S.colo.v)||[]){if(NI['co_'+r.id]!=null)continue;const m=NI[r.t]!=null?ownerN(NI[r.t]):r.side;if(m!==side)continue;const p=unprj(r.x,r.y);if(butsZone(z,p[0],p[1]))k++}
+  for(const c of S.communautes||[]){if(c.side!==side||!(c.pop>0))continue;const p=unprj(c.x,c.y);if(butsZone(z,p[0],p[1]))k++}
+  return k}
+// or de commerce des douze derniers mois (bloc 131 : S.com.hist garde douze relevés mensuels)
+function butsCommerce(side,sansArgent){const C=S.com;if(!C)return 0;let s=0;const add=r=>{for(const k in r||{})if(!sansArgent||k!=='argent')s+=+r[k]||0};
+  for(const h of (C.hist&&C.hist[side])||[])add(h.r);return Math.round(s)}
+function butsNavires(side){let k=0;for(const f of S.fleets||[]){if(f.side!==side||f.dead||!f.ships)continue;k+=(f.ships.vaisseau||0)+(f.ships.galion||0)+(f.ships.fregate||0)}return k}
+function butsTraites(side){const L=new Set();if(typeof indIs!=='function')return 0;
+  if(side===(S.peo||humanSides()[0]))for(const T of S.tr||[])if(indIs(T.f))L.add(T.f);
+  for(const T of (S.ind&&S.ind.ptr)||[])if(T.p===side)L.add(T.f);return L.size}
+// un but : part accomplie (0 à 1) et où l'on en est, en clair
+function butsEval(side,o){let a=0,q=1,t='';
+  if(o.k==='etab'){a=butsEtab(side,o.z,o.neuf);q=o.q;t=`${Math.min(a,q)} sur ${q}`}
+  else if(o.k==='lieux'){const L=o.ids.filter(id=>NI[id]!=null);a=L.filter(id=>ownerN(NI[id])===side).length;q=Math.min(o.q||L.length,L.length)||1;t=`${Math.min(a,q)} sur ${q}`}
+  else if(o.k==='garder'){const L=N.filter(n=>{if(n.o0!==side)return false;const p=butsLL(n);return butsZone(o.z,p[0],p[1])});a=L.filter(n=>ownerN(n.i)===side).length;q=Math.max(1,Math.ceil(L.length*o.pct));t=`${a} sur ${L.length} (il en faut ${q})`}
+  else if(o.k==='commerce'){a=butsCommerce(side);q=o.q;t=`${a} sur ${q} d’or par an`}
+  else if(o.k==='premier'){a=butsCommerce(side,1);q=Math.max(1,...BNW_K.filter(k=>k!==side&&sidesList().includes(k)).map(k=>butsCommerce(k,1)));t=a>q?`premier, ${a} d’or par an`:`${a} d’or par an, le premier en tire ${q}`;if(a>q)q=a;else if(a===q)a=q*.95}
+  else if(o.k==='traites'){a=butsTraites(side);q=o.q;t=`${Math.min(a,q)} sur ${q}`}
+  else if(o.k==='flotte'){a=butsNavires(side);q=o.q;t=`${a} sur ${q}`}
+  return {p:Math.max(0,Math.min(1,a/q)),t}}
+let BUTS_C=null;
+function butsEtat(side){const d=Math.floor(S.day);if(!BUTS_C||BUTS_C.d!==d||BUTS_C.S!==S)BUTS_C={d,S,s:{}};if(BUTS_C.s[side])return BUTS_C.s[side];
+  const X=BUTS[side];if(!X)return null;const o=X.o.map(o=>Object.assign({o},butsEval(side,o)));
+  return BUTS_C.s[side]={o,score:Math.round(o.reduce((s,e)=>s+20*e.p,0)),faits:o.filter(e=>e.p>=1).length}}
+const butsScore=side=>{const E=butsEtat(side);return E?E.score:0};
+const butsVerdict=sc=>BUTS_SEUILS.find(s=>sc>=s[0])[1];
+const butsPuissances=()=>BNW_J.filter(k=>sidesList().includes(k)&&BUTS[k]);
+function butsRang(){return butsPuissances().map(k=>({k,score:butsScore(k)})).sort((a,b)=>b.score-a.score)}
+const butsReste=()=>{const j=Math.max(0,BUTS_FIN-Math.floor(S.day)),a=Math.floor(j/BUTS_AN);return a>=1?`${a} an${a>1?'s':''}`:`${Math.ceil(j/30)} mois`};
+
+/* ---- la capitale : un an pour la reprendre (appelé par capture, bloc 020) ---- */
+function butsCapitale(i,side){if(!butsOn()||S.over)return;const B=butsInit(),d=Math.floor(S.day);
+  for(const h of humanSides()){if(i!==capOf(h))continue;
+    if(side===h){if(B.cap[h]!=null){delete B.cap[h];log(`${N[i].n} est reprise : ${butsLe(h)} retrouve${h==='hol'?'nt':''} ${h==='hol'?'leur':'sa'} capitale.`)}}
+    else if(B.cap[h]==null&&isMajor(side)&&atWar(side,h)){B.cap[h]=d;const t=`${N[i].n} est aux mains ${butsDe(side)}. La cour s’est repliée : si la capitale n’est pas reprise dans l’année, il faudra signer la paix du vainqueur.`;
+      if(h===ME()&&typeof evCard==='function')evCard('La capitale est tombée',t,true);else log(`La capitale est tombée : ${t}`)}}}
+function butsCapMensuel(d){const B=butsInit();
+  for(const h of humanSides()){if(!BUTS[h]||(B.out&&B.out[h])||capOf(h)==null)continue;const c=capOf(h),m=ownerN(c);
+    if(m===h){delete B.cap[h]}else if(B.cap[h]==null&&m&&isMajor(m)&&atWar(m,h))B.cap[h]=d;
+    const plus=!N.some(n=>ownerN(n.i)===h&&n.size>=1);
+    if(plus||B.cap[h]!=null&&d-B.cap[h]>=BUTS_AN){butsPerdu(h,plus?'plus':'capitale',m);if(S.over)return}}}
+function butsPerdu(h,raison,par){const B=butsInit(),d=Math.floor(S.day);
+  if(butsPlusieurs()){B.out=B.out||{};B.out[h]={d,raison,par:par||null};log(`${butsMaj(butsLe(h))} ${butsEst(h)} hors de combat : ${raison==='plus'?'plus aucune place forte':'capitale restée un an à l’ennemi'}.`);return}
+  butsFinir(raison,par)}
+
+/* ---- fin de partie ---- */
+function butsFinir(raison,par){const B=butsInit(),s={};
+  for(const k of butsPuissances()){const sc=butsScore(k);s[k]={score:sc,v:butsVerdict(sc)}}
+  for(const h of humanSides())if(s[h]&&(raison==='capitale'||raison==='plus'))s[h].v='defaite';
+  B.fin={d:Math.floor(S.day),raison,par:par||null,s};butsAnnee(true);
+  const v=s[ME()]?s[ME()].v:'paix';S.over=butsPlusieurs()?'fin':v==='defaite'?'lose':v==='paix'?'fin':'win';
+  try{S.chron=S.chron||[];S.chron.push({d:B.fin.d,t:`${butsTitre(B.fin,ME())} : ${butsLe(ME())} finit avec ${s[ME()]?s[ME()].score:0} points sur 100.`})}catch(e){}
+  endGame()}
+function butsTitre(F,me){const v=F.s[me]?F.s[me].v:'paix';
+  return F.raison==='capitale'?'La paix du vainqueur':F.raison==='plus'?'Le royaume est perdu':F.raison==='triomphe'?'Triomphe avant l’heure':`Paix d’Utrecht · ${BUTS_V[v][0]}`}
+function butsAnnee(force){const B=butsInit(),y=cal(Math.floor(S.day)).year,s={};for(const k of butsPuissances())s[k]=butsScore(k);
+  const L=B.h[B.h.length-1];if(L&&L.y===y){if(force)L.s=s;return}B.h.push({y,s});if(B.h.length>120)B.h.shift()}
+function butsMensuel(d){const B=butsInit();
+  // buts atteints : on le dit une fois au joueur, et on garde la date
+  for(const h of humanSides()){const E=butsEtat(h);if(!E)continue;const K=B.ok[h]=B.ok[h]||{};
+    for(const e of E.o)if(e.p>=1&&K[e.o.id]==null){K[e.o.id]=d;if(d>0&&h===ME())log(`But atteint : ${e.o.n}. Score ${E.score} sur 100.`)}}
+  butsCapMensuel(d);if(S.over)return;
+  if(d>0&&d%BUTS_AN===0)butsAnnee();
+  if(d>=BUTS_FIN&&!B.libre){butsFinir('1713');return}
+  // les cinq buts tenus avant 1713 : on peut conclure tout de suite (en solo)
+  const E=butsEtat(ME());if(E&&E.faits===5&&!B.off&&!B.libre&&!butsPlusieurs()&&!S.auto&&$('modal').hidden&&!S.cur){B.off=d;S.paused=true;
+    modal(`<h2>Vos cinq buts sont atteints</h2><div class="buts-i">${butsMaj(butsLe(ME()))} tien${ME()==='hol'?'nen':''}t tout ce que le siècle pouvait offrir. Vous pouvez conclure la partie sur ce triomphe, ou continuer jusqu’à la paix d’Utrecht en 1713 : il faudra alors tenir encore ${butsReste()}.</div><div class="row"><button class="go" id="bFin" type="button">Conclure sur un triomphe</button><button id="bSuite" type="button">Continuer jusqu’en 1713</button></div>`);
+    $('bFin').onclick=()=>{closeModal();butsFinir('triomphe')};$('bSuite').onclick=()=>{closeModal();log('Vous continuez jusqu’à la paix de 1713.')}}}
+{const _dB=daily;daily=function(d){const r=_dB.apply(this,arguments);try{if(butsOn()&&!S.over&&!S.cur&&(d%30===0||d>=BUTS_FIN&&!butsInit().libre))butsMensuel(d)}catch(e){console.error(e)}return r}}
+
+/* ---- affichage : liste des buts, classement, écran de fin ---- */
+function butsListe(side,fin){const E=butsEtat(side),K=(S.buts&&S.buts.ok&&S.buts.ok[side])||{};
+  return `<table class="buts-t"><tbody>${E.o.map(e=>{const ok=e.p>=1,pts=Math.round(20*e.p);
+    return `<tr class="${ok?'ok':''}"><td class="buts-m">${ok?'✓':fin?'✗':'○'}</td><td><b>${esc(e.o.n)}</b><br><span class="sub">${esc(e.o.d)}</span></td><td class="buts-p"><div class="buts-j"><i style="width:${Math.round(e.p*100)}%"></i></div><span class="sub">${esc(e.t)}${ok&&K[e.o.id]>0?` · depuis ${cal(K[e.o.id]).year}`:''}</span></td><td class="buts-n"><b>${pts}</b><span class="sub"> / 20</span></td></tr>`}).join('')}</tbody></table>`}
+function butsClassement(me,fin){return `<table class="buts-t buts-c"><thead><tr><th></th><th>Puissance</th><th>Buts</th><th>Score</th><th>${fin?'Verdict':'Si la paix se signait'}</th></tr></thead><tbody>${butsRang().map((r,i)=>{const E=butsEtat(r.k);
+    return `<tr class="${r.k===me?'moi':''}"><td>${i+1}</td><td><i class="buts-pt" style="background:${BNW_P[r.k].css}"></i>${esc(sideName(r.k))}</td><td>${E.faits} sur 5</td><td><b>${r.score}</b></td><td>${BUTS_V[fin&&S.buts.fin&&S.buts.fin.s[r.k]?S.buts.fin.s[r.k].v:butsVerdict(r.score)][0]}</td></tr>`}).join('')}</tbody></table>`}
+function butsCourbe(){const H=(S.buts&&S.buts.h)||[];if(H.length<2)return '';const K=butsPuissances(),W=560,Ht=120,y0=H[0].y,y1=H[H.length-1].y,X=y=>30+(W-40)*(y-y0)/Math.max(1,y1-y0),Y=s=>Ht-18-(Ht-28)*s/100;
+  return `<svg class="buts-g" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Score des puissances année par année">${[0,45,70,85,100].map(s=>`<line x1="30" x2="${W-10}" y1="${Y(s)}" y2="${Y(s)}"/><text x="26" y="${Y(s)+3}" text-anchor="end">${s}</text>`).join('')}<text x="30" y="${Ht-4}">${y0}</text><text x="${W-10}" y="${Ht-4}" text-anchor="end">${y1}</text>${K.map(k=>`<polyline stroke="${BNW_P[k].css}" points="${H.map(h=>`${X(h.y).toFixed(1)},${Y(h.s[k]||0).toFixed(1)}`).join(' ')}"/>`).join('')}</svg>`}
+function butsBilan(side){const lieux=N.filter(n=>ownerN(n.i)===side).length,l0=N.filter(n=>n.o0===side).length,am=butsEtab(side,'amerique');
+  return `<p class="sub">${lieux} lieux tenus (${l0} au printemps 1607), dont ${am} en Amérique · trésor ${Math.round(S.gold[side]||0)} · commerce ${butsCommerce(side)} d’or par an · ${butsNavires(side)} navires de guerre · ${butsTraites(side)} nations liées par traité</p>`}
+function butsStyle(){if($('butsCss'))return;const s=document.createElement('style');s.id='butsCss';
+  s.textContent=`.buts-t{width:100%;border-collapse:collapse;margin:8px 0}.buts-t td,.buts-t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.buts-t th{color:var(--muted);font-weight:500;font-size:13px}
+.buts-m{width:22px;font-size:18px;color:var(--muted)}.buts-t tr.ok .buts-m{color:var(--good)}.buts-p{width:230px}.buts-n{width:64px;text-align:right!important;white-space:nowrap}
+.buts-j{height:7px;background:rgba(214,184,120,.16);border-radius:4px;overflow:hidden;margin-bottom:3px}.buts-j i{display:block;height:100%;background:var(--gold)}.buts-t tr.ok .buts-j i{background:var(--good)}
+.buts-c tr.moi td{background:rgba(214,184,120,.1)}.buts-pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.buts-s{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0}.buts-s b{font:400 38px var(--display);color:var(--gold)}
+.buts-g{width:100%;max-width:560px;display:block;margin:6px 0}.buts-g line{stroke:var(--line);stroke-width:1}.buts-g text{fill:var(--muted);font-size:10px}.buts-g polyline{fill:none;stroke-width:2}
+#butsTag{margin-left:10px;padding:1px 8px;font-size:13px}.buts-i{margin:6px 0 10px;line-height:1.45}`;document.head.appendChild(s)}
+function butsEcran(){butsStyle();const B=butsInit(),me=ME(),F=B.fin;if(!F||!BUTS[me]){modal(`<h2>La partie est finie</h2><p>${S.over==='win'?'La guerre est gagnée.':'La capitale est tombée. La guerre est perdue.'}</p><div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button></div>`);$('mNew').onclick=()=>{closeModal();openStart()};return}
+  const R=F.s[me]||{score:butsScore(me),v:'paix'},V=BUTS_V[R.v],c=cal(F.d),rang=butsRang().findIndex(r=>r.k===me)+1,ans=c.year-1607;
+  const intro=F.raison==='capitale'?`${esc(N[capOf(me)].n)} est restée un an aux mains ${F.par?butsDe(F.par):'de l’ennemi'}. ${butsMaj(butsLe(me))} signe${me==='hol'?'nt':''} la paix qu’on ${me==='hol'?'leur':'lui'} dicte.`
+    :F.raison==='plus'?`${butsMaj(butsLe(me))} ne tien${me==='hol'?'nen':''}t plus une seule place forte. Il n’y a plus rien à défendre.`
+    :F.raison==='triomphe'?`En ${c.year}, après ${ans} an${ans>1?'s':''}, ${butsLe(me)} ${butsA(me)} atteint ${me==='hol'?'leurs':'ses'} cinq buts. ${V[1]}`
+    :`11 avril 1713 : la paix est signée à Utrecht, après cent six ans. ${esc(BUTS[me].fin)} ${V[1]}`;
+  modal(`<h2>${esc(butsTitre(F,me))}</h2><div class="buts-i">${intro}</div>
+<div class="buts-s"><b>${R.score}</b><span>points sur 100 · ${V[0]} · ${rang}<sup>${rang===1?'re':'e'}</sup> des ${butsPuissances().length} puissances</span></div>
+${butsListe(me,true)}${butsBilan(me)}<h3>Les puissances en ${c.year}</h3>${butsClassement(me,true)}${butsCourbe()}
+<div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button><button id="mClose" type="button">Regarder la carte</button>${(F.raison==='1713'||F.raison==='triomphe')&&!MP.role?'<button id="bLibre" type="button">Continuer sans limite de date</button>':''}</div>`);
+  $('mcard').classList.add('wide');$('mNew').onclick=()=>{closeModal();openStart()};$('mClose').onclick=closeModal;
+  const bl=$('bLibre');if(bl)bl.onclick=()=>{B.libre=F.d;B.finLibre=F;delete B.fin;S.over=null;closeModal();log('La partie continue au-delà de la paix : le score reste affiché, sans nouvelle échéance.');save();renderAll()}}
+function butsOuvrir(){if(!butsOn()||!BUTS[ME()])return;butsStyle();const B=butsInit(),me=ME();if(S.over&&B.fin){butsEcran();return}
+  const E=butsEtat(me),V=BUTS_V[butsVerdict(E.score)],cap=B.cap[me];
+  modal(`<h2>Buts ${BUTS_DE[me]}</h2>
+<div class="buts-s"><b>${E.score}</b><span>points sur 100 · ${E.faits} but${E.faits>1?'s':''} sur 5 · si la paix se signait aujourd’hui : ${V[0]}</span></div>
+<p class="sub">${B.libre?'Partie continuée au-delà de la paix : plus d’échéance.':`La partie se juge à la paix d’Utrecht, le 11 avril 1713, dans ${butsReste()}.`} Chaque but vaut 20 points, comptés au prorata. Triomphe à 85, victoire à 70, paix honorable à 45.</p>
+${cap!=null?`<p style="color:var(--bad)">Votre capitale est aux mains de l’ennemi : il reste ${Math.max(0,Math.ceil((BUTS_AN-(Math.floor(S.day)-cap))/30))} mois pour la reprendre.</p>`:''}
+${butsListe(me,false)}${butsBilan(me)}<h3>Les puissances</h3>${butsClassement(me)}${butsCourbe()}
+<div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
+  $('mcard').classList.add('wide');$('mClose').onclick=closeModal}
+if(MONDE){
+  const b=document.createElement('button');b.id='bButs';b.type='button';b.title='Buts';
+  b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 14v4M8 21h8M9 18h6"/></svg>';
+  b.onclick=butsOuvrir;try{$('bDip').parentElement.appendChild(b);NV_I.bButs=['Buts','Vos cinq buts, le score et le classement des puissances.','Buts'];if(NV_G[0]&&!NV_G[0].ids.includes('bButs'))NV_G[0].ids.push('bButs')}catch(e){}
+  // rappel du score à côté du trésor, et avis au joueur mis hors de combat dans une partie à plusieurs
+  const _rt=renderTop;let avis=false;renderTop=function(){const r=_rt.apply(this,arguments);try{if(butsOn()&&BUTS[ME()]){butsStyle();
+    let t=$('butsTag');if(!t){t=document.createElement('button');t.id='butsTag';t.type='button';t.title='Vos buts et le classement des puissances';t.onclick=butsOuvrir;$('gold').parentElement.insertBefore(t,$('gold').nextSibling)}
+    t.hidden=false;const tx=`Buts ${butsScore(ME())} / 100`;if(t.textContent!==tx)t.textContent=tx;
+    const o=S.buts&&S.buts.out&&S.buts.out[ME()];if(o&&!avis&&$('modal').hidden&&!S.cur){avis=true;
+      modal(`<h2>${o.raison==='plus'?'Le royaume est perdu':'La paix du vainqueur'}</h2><p>${butsMaj(butsLe(ME()))} ${butsEst(ME())} hors de combat. La partie continue pour les autres joueurs jusqu’en 1713 ; vous pouvez la suivre sur la carte.</p><div class="row"><button class="go" id="mClose" type="button">Regarder la carte</button></div>`);$('mClose').onclick=closeModal}
+  }else if($('butsTag'))$('butsTag').hidden=true}catch(e){}return r}}
+window.__buts={BUTS,BZ,BUTS_FIN,butsEtat,butsScore,butsRang,butsVerdict,butsFinir,butsOuvrir,butsEcran,butsMensuel,butsCapitale,butsEtab,butsCommerce,butsNavires,butsTraites};
+
 /* ================= IDENTITÉ 1607 : LES DERNIERS MOTS DE L'ANTIQUITÉ (Brave New World, ticket 24) =================
    Seulement sur la carte du monde (MONDE). Parties 1 à 4 : textes et boutons, aucune règle ne change. Partie 5 : les types de
    régiments hérités de la Méditerranée sont convertis (voir plus bas). Aucune clé de sauvegarde ne change.

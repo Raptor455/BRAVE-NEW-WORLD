@@ -97,6 +97,7 @@ function capture(i,side){
   if(prev&&FAC[prev].a&&!N.some(x=>ownerN(x.i)===prev))S.fac[prev].st='soumis';
   // fin de partie du scénario romain (joueur carthaginois) ; une autre puissance perd si sa capitale tombe aux mains d'un ennemi
   if(ME()==='car'){if(n.id==='roma'&&side==='car')S.over='win';if(n.id==='carthago'&&side==='rom')S.over='lose'}
+  else if(typeof butsCapitale==='function'&&typeof bnwOn==='function'&&bnwOn())butsCapitale(i,side); // partie 1607 : un an pour reprendre la capitale (bloc 162)
   else if(i===capOf(ME())&&side!==ME()&&isMajor(side)&&atWar(side,ME()))S.over='lose';
   territoryDirty=true;if(S.over)endGame();
 }

@@ -118,13 +118,14 @@ async function main() {
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
   // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
-  if (['paysages','milan','projection','godot','plaine','atlantique'].includes(SEUL)) {
+  if (['paysages','milan','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
       if (SEUL === 'paysages') await require('./paysages.js')(p, RAPPORT);
       else if (SEUL === 'milan') await require('./milan.js')(p, RAPPORT);
       else if (SEUL === 'projection') await require('./projection.js')(p, RAPPORT);
       else if (SEUL === 'atlantique') await require('./atlantique-jeu.js')(p, RAPPORT);
+      else if (SEUL === 'fin') await require('./fin1713.js')(p, RAPPORT);
       else if (SEUL === 'plaine') await require('./plaine.js')(p, base, DEPOT, RAPPORT);
       else await require('./passerelle-godot.js')(p, DEPOT);
       note(SEUL, true);
