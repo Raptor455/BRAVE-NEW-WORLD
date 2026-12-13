@@ -311,7 +311,7 @@ function drawStatic(w,h,T){
 }
 function drawDynamic(w,h,s,z,inV){
   drawTowns(s,z,inV,true);
-  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1)}
+  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
   // itinéraires
   const line=(pts,color,wd,dash)=>{ctx.setLineDash(dash?dash.map(v=>v*z):[]);ctx.strokeStyle=color;ctx.lineWidth=wd*z;ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([])};
   const routePts=(a,legs)=>{const st=dispPos(a),out=[st];let px=a.x,py=a.y;for(const L of legs){out.push(...legDrawPts(px,py,L));px=L.x;py=L.y}return out};
@@ -379,6 +379,14 @@ function drawRoads(s,z,inV){
     if(e.type==='mer')continue;
     if(e.type==='detroit'){if(s<.35)continue;ctx.setLineDash([3*z,5*z]);ctx.strokeStyle='rgba(225,240,240,.55)';ctx.lineWidth=1.2*z;ctx.beginPath();if(e.sv)e.sv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y));else{ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}ctx.stroke();continue}
     if(edgeSnow(e,se))shut.push(e);
+    if(MONDE&&e.type!=='col'){
+      const w=Math.max((e.type==='via'?2.6:e.type==='route'?2.2:1.85)*z,.028);
+      ctx.setLineDash([]);
+      for(const [largeur,couleur] of [[2.8,'#55331c46'],[1.65,'#785332cb'],[1,'#e0bc80']]){
+        ctx.lineWidth=w*largeur;ctx.strokeStyle=couleur;stroke(e)
+      }
+      continue
+    }
     if(e.type==='via'){ctx.setLineDash([]);ctx.strokeStyle='rgba(70,50,30,.85)';ctx.lineWidth=Math.max(3.4*z,.05);stroke(e);ctx.strokeStyle='rgba(236,222,186,.95)';ctx.lineWidth=Math.max(1.7*z,.034);stroke(e);if(s>FINE_S){ctx.strokeStyle='rgba(150,140,124,.7)';ctx.lineWidth=.026;ctx.setLineDash([.009,.004]);stroke(e);ctx.setLineDash([])}}
     else if(e.type==='route'){ctx.setLineDash([]);ctx.strokeStyle='rgba(84,62,36,.45)';ctx.lineWidth=Math.max(3*z,.045);stroke(e);ctx.strokeStyle='rgba(158,118,72,.95)';ctx.lineWidth=Math.max(1.9*z,.03);stroke(e);if(s>FINE_S){ctx.strokeStyle='rgba(110,80,48,.5)';ctx.lineWidth=.005;ctx.setLineDash([.03,.02]);stroke(e);ctx.setLineDash([])}}
     else if(e.type==='col'){ctx.setLineDash([5*z,3*z]);ctx.strokeStyle='rgba(140,60,40,.85)';ctx.lineWidth=Math.max(1.8*z,.02);stroke(e)}
