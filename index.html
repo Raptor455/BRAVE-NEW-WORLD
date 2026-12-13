@@ -20233,9 +20233,14 @@ async function ouvrirDiagnostic(){
    elles suivent donc l'échelle des effectifs et des revenus sans rien avoir à recaler.
    1. Entretien de l'empire : au-delà de EQE_FRANC villes, chaque ville coûte EQE_PAR des recettes en administration
       (vice-rois, audiences, courriers, intendants), jusqu'à EQE_MAX. Un petit royaume ne paie rien, un empire paie cher.
+   2. Flotte de l'argent : voir le bloc 131 (comFlota, comFlotaP). Les charges ci-dessous mettent le budget ordinaire de l'Espagne
+      en déficit ; la flotte le comble. La perdre ou la laisser bloquer vide le trésor.
+   3. Garnisons lointaines : la milice d'une ville à plus de EQG_KM km de la capitale (outre-mer, Flandres, Italie pour l'Espagne)
+      est une troupe soldée, payée EQG_LOIN de la solde au lieu de MIL_PAYE (bloc 058) pour la milice bourgeoise du royaume.
    L'IA compte sur son commerce : pour juger de ses moyens (aiAfford, aiTrim), elle ajoute à ses recettes la moyenne mensuelle
    de ses ventes des douze derniers mois, et l'Espagne ce qu'elle attend de la flotte de l'argent. */
 const EQE_FRANC=15,EQE_PAR=.0025,EQE_MAX=.3;
+const EQG_KM=800,EQG_LOIN=.4;
 const eqeOn=()=>typeof bnwOn==='function'&&bnwOn();
 let EQE_C={d:-1,n:{}};
 // villes d'une puissance (comptées une fois par jour)
@@ -20246,10 +20251,20 @@ const eqeTaux=side=>Math.min(EQE_MAX,Math.max(0,eqeVilles(side)-EQE_FRANC)*EQE_P
 // ce que l'IA attend de son commerce, par mois
 function eqeCommerce(side){try{if(typeof comYear!=='function'||!S.com)return 0;const Y=comYear(side);let v=0;for(const g in Y)v+=Y[g];
   const mois=Math.max(1,Math.min(12,(S.com.hist[side]||[]).length+1));return Math.round(v/mois)}catch(e){return 0}}
+// solde de référence d'une unité : effSolde du bloc 168 (effectifs historiques) s'il est là, son coût sinon
+const eqgSolde=u=>typeof effSolde==='function'?effSolde(u):uCost(u);
+// supplément de solde des garnisons lointaines d'une puissance (ou d'un seul commandement, à plusieurs sur une même puissance)
+function eqgLoin(side){let x=0,k=0;const ci=capOf(side),C=ci!=null?N[ci]:null;if(!C)return {x:0,k:0};
+  let dom=null;try{if(typeof mpdOn==='function'&&mpdOn(side))dom=mpdView(side)}catch(e){}
+  for(const a of S.armies){if(a.side!==side||a.dead||Math.hypot(a.x-C.x,a.y-C.y)<=EQG_KM)continue;if(dom&&mpdArmy(a)!==dom)continue;
+    let m=0;for(const u of a.units)if(u.gm)m+=eqgSolde(u)/12*(a.inG?.5:1)*(EQG_LOIN-MIL_PAYE);if(m){x+=m;k++}}
+  try{if(realSide(side)==='rom')x*=ROM_ALLY}catch(e){}
+  return {x:Math.round(x),k}}
 let EQE_IA=0;
 {const _inc=income;income=function(side){const r=_inc.apply(this,arguments);try{if(!eqeOn()||!r||typeof r.up!=='number'||!sidesList().includes(side))return r;
   const adm=Math.round((r.inc||0)*eqeTaux(side));
-  const o=Object.assign({},r,{up:r.up+adm,adm});
+  const gar=eqgLoin(side).x;
+  const o=Object.assign({},r,{up:r.up+adm+gar,adm,gar});
   if(EQE_IA)o.inc=(o.inc||0)+eqeCommerce(side);
   return o}catch(e){console.error(e)}return r}}
 {const _af=aiAfford;aiAfford=function(){EQE_IA++;try{return _af.apply(this,arguments)}finally{EQE_IA--}}}
@@ -20257,10 +20272,11 @@ let EQE_IA=0;
 // fenêtre Économie : le détail des charges d'empire
 function eqeDetail(side){const r=income(side),n=eqeVilles(side),L=[];
   if(r.adm)L.push(`administration de l'empire <b>${r.adm}</b> (${n} villes : ${Math.round(eqeTaux(side)*1000)/10} % des recettes)`);
+  if(r.gar)L.push(`garnisons lointaines <b>${r.gar}</b> (${eqgLoin(side).k} places à plus de ${EQG_KM} km de ${N[capOf(side)].n})`);
   return L}
 {const _oe=openEco;openEco=function(){const r=_oe.apply(this,arguments);try{if(eqeOn()){const L=eqeDetail(ME()),p=document.querySelector('#mcard p');
-  if(p&&L.length)p.insertAdjacentHTML('afterend',`<p>Dont ${L.join(', ')}. <span class="sub">Au-delà de ${EQE_FRANC} villes, chaque ville coûte ${String(EQE_PAR*100).replace('.',',')} % des recettes, jusqu'à ${EQE_MAX*100} %.</span></p>`)}}catch(e){console.error(e)}return r}}
-window.__equilibre={EQE_FRANC,EQE_PAR,EQE_MAX,eqeVilles,eqeTaux,eqeCommerce,eqeDetail};
+  if(p&&L.length)p.insertAdjacentHTML('afterend',`<p>Dont ${L.join(', ')}. <span class="sub">Au-delà de ${EQE_FRANC} villes, chaque ville coûte ${String(EQE_PAR*100).replace('.',',')} % des recettes, jusqu'à ${EQE_MAX*100} %. Une garnison à plus de ${EQG_KM} km de la capitale touche ${EQG_LOIN*100} % de la solde, contre ${MIL_PAYE*100} % dans le royaume.</span></p>`)}}catch(e){console.error(e)}return r}}
+window.__equilibre={EQE_FRANC,EQE_PAR,EQE_MAX,eqeVilles,eqeTaux,eqeCommerce,eqeDetail,eqgLoin,EQG_KM,EQG_LOIN};
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
   await loadDEM();buildGeo();TOWNS=N.filter(n=>!n.col);makeTexture();buildSeaGrid();seaCurves();buildVillages();buildChemins();
