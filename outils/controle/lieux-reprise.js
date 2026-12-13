@@ -60,7 +60,8 @@ async function essai(ctx, base, fichier) {
   const R0 = resume(S0, nom0);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
+  // erreurs de console : seulement celles de la reprise et de la colonisation (les autres blocs ont leurs propres contrôles)
+  p.on('console', m => { if (m.type() === 'error' && /\[REPRISE\]|\[COLONIES\]/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.addInitScript(v => { if (!sessionStorage.getItem('__mis')) { sessionStorage.setItem('__mis', '1'); localStorage.setItem('bnw.monde.v1', v); } }, texte);
   await p.goto(base + 'index.html?carte=monde');
   await p.waitForFunction(() => { try { return window.__ev('!!(S&&S.lieux&&N.length&&CELL.length)'); } catch (e) { return false; } }, null, { timeout: 180000, polling: 1000 });
