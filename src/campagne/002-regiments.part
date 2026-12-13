@@ -27,10 +27,15 @@ const UT={
   canleg:{n:'Canons légers',men:12,cost:90,k:'art'},
   canlourd:{n:'Canons lourds',men:16,cost:140,k:'art'},
   guerriers:{n:'Guerriers amérindiens',men:300,cost:35,k:'skirm'},
-  tireurs:{n:'Tireurs amérindiens',men:300,cost:45,k:'skirm'}
+  tireurs:{n:'Tireurs amérindiens',men:300,cost:45,k:'skirm'},
+  // Effectifs historiques (bloc 168) : la compagnie, unité des places et des postes d'outre-mer. gar : ne quitte pas ses murs.
+  cgarn:{n:'Compagnie de garnison',men:120,cost:54,k:'inf',gar:1},
+  cpresidio:{n:'Compagnie de presidio',men:120,cost:76,k:'inf',gar:1},
+  milice:{n:'Milice bourgeoise',men:60,cost:26,k:'inf',gar:1},
+  cfranche:{n:'Compagnie franche',men:60,cost:12,k:'inf'}
 };
 const SHORT={lib:'Libyens',iber:'Ibères',gaul:'Gaulois',sling:'Frondeurs',hcav:'Cavaliers',ncav:'Numides',eleph:'Éléphants',legion:'Légionnaires',velites:'Vélites',rcav:'Equites',acav:'Alae',
-  piquiers:'Piquiers',mousquet:'Mousquetaires',arquebuse:'Arquebusiers',tercio:'Tercio',enfants:'Enfants perdus',cuirass:'Cuirassiers',reitres:'Reîtres',chevleg:'Chevau-légers',dragons:'Dragons',canleg:'Canons légers',canlourd:'Canons lourds',guerriers:'Guerriers',tireurs:'Tireurs'};
+  piquiers:'Piquiers',mousquet:'Mousquetaires',arquebuse:'Arquebusiers',tercio:'Tercio',enfants:'Enfants perdus',cuirass:'Cuirassiers',reitres:'Reîtres',chevleg:'Chevau-légers',dragons:'Dragons',canleg:'Canons légers',canlourd:'Canons lourds',guerriers:'Guerriers',tireurs:'Tireurs',cgarn:'Garnison',cpresidio:'Presidio',milice:'Milice',cfranche:'Compagnie franche'};
 const KSPEED={inf:20,skirm:22,cav:32,lcav:38,eleph:15,art:12}; // km par jour sur une piste de plaine (art : trains d'artillerie, attelages lents)
 const TRAIN={inf:20,skirm:15,cav:25,lcav:20,eleph:40,art:45}; // jours de levée (art : fonte des pièces, attelages, canonniers)
 // Quatre classes de routes, plus les cols et la marche hors route. m = vitesse relative ; mud = boue par saison ; snow = marge au-dessus de la limite des neiges avant fermeture ; food = vivres mangés

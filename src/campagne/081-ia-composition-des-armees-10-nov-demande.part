@@ -62,8 +62,24 @@ const IAC_FAC={cel:{mix:[.55,.15,.3,0]},lus:{mix:[.4,.4,.2,0]},lig:{mix:[.6,.35,
   per:{add:{inf:[['gaul',1,'Galates',{helm:'bronze',crest:'roue',shield:'ovale',arm:'longue',motif:'triskel'}]]}},
   rho:{add:{skirm:[['sling',2,'Frondeurs %',{helm:'nu',armor:'tunique',shield:'aucun',arm:'dague',jet:'fronde'}]]}},
   syr:{add:{skirm:[['athpelt',1,'Peltastes siciliotes',null]]}}};
+/* ---- 1607 (Brave New World) : de vrais régiments Pike & Shot, sans conversion après coup. Les États neutres d'Europe lèvent
+   piquiers, mousquetaires, arquebusiers, reîtres et canons ; les nations amérindiennes, guerriers et tireurs. Les puissances
+   suivent leur armée type (PS_ARMEE, bloc 092). Rôle « eleph » = artillerie (iacRole). ---- */
+const IAC_1607={
+  eur:{mix:[.62,.06,.24,.08],inf:[['mousquet',3,null,null],['piquiers',2,null,null],['arquebuse',1,null,null]],skirm:[['enfants',1,null,null]],
+    cav:[['reitres',2,null,null],['cuirass',1,null,null],['chevleg',1,null,null]],eleph:[['canleg',2,null,null],['canlourd',1,null,null]]},
+  ame:{mix:[0,1,0,0],inf:[],skirm:[['guerriers',2,null,null],['tireurs',1,null,null]],cav:[],eleph:[]}};
+// États à part : les Suisses en carrés de piques, la Pologne à cheval, le Maroc saadien en arquebusiers et cavaliers légers, Venise et ses canons
+const IAC_1607F={sui:{mix:[.9,.05,.05,0],inf:[['piquiers',4,null,null],['arquebuse',1,null,null]]},
+  pol:{mix:[.38,.04,.52,.06],cav:[['chevleg',3,null,null],['cuirass',2,null,null],['dragons',1,null,null]]},
+  mar:{mix:[.5,.08,.4,.02],inf:[['arquebuse',3,null,null],['piquiers',1,null,null]],cav:[['chevleg',3,null,null],['dragons',1,null,null]]},
+  vni:{mix:[.64,.06,.18,.12]},sav:{mix:[.6,.08,.26,.06]}};
+const iacBnw=()=>{try{return bnwOn()}catch(e){return false}};
+function iacRos1607(f){const B=IAC_1607[effNat(f)?'ame':'eur'],X=(!effNat(f)&&IAC_1607F[f])||{},R={mix:(X.mix||B.mix).slice()};
+  for(const r of IAC_R)R[r]=(X[r]||B[r]||[]).filter(e=>UT[e[0]]);
+  for(let j=0;j<4;j++)if(!R[IAC_R[j]].length)R.mix=R.mix.map((v,i)=>i===j?0:v);return R}
 const IAC_CUL={num:'num',ibe:'ibe',bal:'bal',gau:'gau',ita:'ita',gre:'gre',mac:'mac',thr:'thr',ill:'ill',cre:'cre',afr:'num'};
-function iacRos(f){const F=FAC[f]||{},X=IAC_FAC[f]||{},base=IAC_ROS[X.ros||IAC_CUL[F.cul]||'gre']||IAC_ROS.gre,R={mix:X.mix||base.mix};
+function iacRos(f){if(iacBnw())return iacRos1607(f);const F=FAC[f]||{},X=IAC_FAC[f]||{},base=IAC_ROS[X.ros||IAC_CUL[F.cul]||'gre']||IAC_ROS.gre,R={mix:X.mix||base.mix};
   for(const r of IAC_R){R[r]=(base[r]||[]).concat((X.add&&X.add[r])||[]).filter(e=>UT[e[0]])}
   for(let j=0;j<4;j++)if(!R[IAC_R[j]].length)R.mix=R.mix.map((v,i)=>i===j?0:v);return R}
 // couleur du bouclier la plus proche de celle du peuple
@@ -90,7 +106,8 @@ function iacUnits(f,k,units,gar){const R=iacRos(f);let mix=R.mix.slice();if(gar)
 // armées de secours et levées des peuples : on complète l'ensemble de leurs armées de campagne
 peuUnits=function(f,k){try{const have=peuField(f).flatMap(a=>a.units);return iacUnits(f,k,have,false)}catch(e){console.error(e);return Array.from({length:k},()=>({t:'iber',men:UT.iber.men}))}};
 // garnisons et armées des peuples créées avant ce module (départ, révoltes, scénarios, vieilles sauvegardes) : refaites une fois
-function iacFix(a){a._iac=1;const f=a.side;if(!FAC[f]||!FAC[f].a||f==='car'||f==='rom'||f==='pun'||!a.units.length||a.units.some(u=>u.d!=null))return;
+function iacFix(a){a._iac=1;const f=a.side;if(iacBnw()&&a.units.every(u=>psIs(u.t)))return; // 1607 : déjà en régiments de l'époque, rien à refaire
+  if(!FAC[f]||!FAC[f].a||f==='car'||f==='rom'||f==='pun'||!a.units.length||a.units.some(u=>u.d!=null))return;
   const keep=a.units.map(u=>Math.max(.05,Math.min(1,u.men/((UT[u.t]&&UT[u.t].men)||1)))),NU=iacUnits(f,a.units.length,null,!!a.g);
   NU.forEach((u,j)=>{u.men=Math.round(u.men*(keep[j]==null?1:keep[j]))});a.units=NU;if(a.food!=null&&typeof armyFoodMax==='function')a.food=Math.min(a.food,armyFoodMax(a))}
 function iacSweep(){if(!S||!S.armies)return;for(const a of S.armies)if(!a._iac&&!a.dead&&!a.ship&&(a.g||a.peu))try{iacFix(a)}catch(e){console.error(e)}}
@@ -99,7 +116,12 @@ function iacSweep(){if(!S||!S.armies)return;for(const a of S.armies)if(!a._iac&&
 // ---- Rome et Carthage sous l'IA : recruter ce qui manque ----
 const IAC_MIXS={rom:[.55,.22,.23,0],car:[.5,.2,.25,.05]};
 const iacAI=side=>{try{return aiCtl(side)}catch(e){return side==='rom'}};
-{const _ap=aiPick;aiPick=function(side,n){try{const r=realSide(side);if(r!=='rom'&&r!=='car'&&side!=='pun')return _ap.apply(this,arguments);
+{const _ap=aiPick;aiPick=function(side,n){try{
+  if(iacBnw()){ // 1607 : la puissance complète l'armée qui recevra la recrue selon son armée type ; un État neutre, selon ses proportions
+    const a=S.armies.find(x=>x.side===side&&!x.g&&!x.dead&&x.at===n.i&&!x.legs.length&&x.units.length<MAXU),
+      L=a?a.units:S.armies.filter(x=>x.side===side&&!x.g&&!x.dead&&!x.ship).flatMap(x=>x.units);
+    const t=PS_ARMEE[side]?psManque(side,L):(iacUnits(side,1,L,false)[0]||{}).t;if(t&&UT[t])return t}
+  const r=realSide(side);if(r!=='rom'&&r!=='car'&&side!=='pun')return _ap.apply(this,arguments);
   const a=S.armies.find(x=>x.side===side&&!x.g&&!x.dead&&x.at===n.i&&!x.legs.length&&x.units.length<MAXU),
     L=a?a.units:S.armies.filter(x=>x.side===side&&!x.g&&!x.dead&&!x.ship).flatMap(x=>x.units);
   let opts;if(r==='rom')opts=n.cul==='ita'?{inf:['legion'],skirm:['velites'],cav:['rcav','acav']}:{skirm:['velites'],cav:['acav']};
@@ -111,5 +133,7 @@ const IAC_SOCII=['legion',1,'Fantassins alliés',{helm:'attique',crest:'crete',a
 function iacQueue(){if(!S||!S.q)return;for(const id in S.q){const q=S.q[id];if(!q||q._ia||q.ds!=null)continue;q._ia=1;
   if(q.t==='legion'&&id!=='roma'&&realSide(q.side)==='rom'&&iacAI(q.side)&&Math.random()<.5){const d=iacDesign(q.side,IAC_SOCII);if(d)q.ds=d.id}}}
 {const _dI=daily;daily=function(d){try{iacQueue()}catch(e){console.error(e)}const r=_dI.apply(this,arguments);try{iacQueue();iacSweep()}catch(e){console.error(e)}return r}}
-window.__iac={iacUnits,iacRos,iacPlan,iacFix,iacSweep,iacDesign,iacQueue,get S(){return S},get N(){return N},get NI(){return NI},FAC,UT,uName:u=>uName(u),aiPick:(s,n)=>aiPick(s,n),newGame:()=>newGame(),peuInit:()=>peuInit(),peuDaily:()=>peuDaily(),daily:d=>daily(d),realSide:s=>realSide(s)};
+// 1607 : ce que lève une puissance ou un État (liste pour aiPoolOf : garnisons, alliés, secours)
+{const _apo=aiPoolOf;aiPoolOf=function(side,n){try{if(iacBnw()){const P=PS_ARMEE[side]?psPool(side):IAC_R.flatMap(r=>iacRos1607(side)[r]).map(e=>e[0]);if(P.length)return P}}catch(e){console.error(e)}return _apo.apply(this,arguments)}}
+window.__iac={IAC_1607,iacRos1607,iacUnits,iacRos,iacPlan,iacFix,iacSweep,iacDesign,iacQueue,get S(){return S},get N(){return N},get NI(){return NI},FAC,UT,uName:u=>uName(u),aiPick:(s,n)=>aiPick(s,n),newGame:()=>newGame(),peuInit:()=>peuInit(),peuDaily:()=>peuDaily(),daily:d=>daily(d),realSide:s=>realSide(s)};
 /* ================= FIN IA COMPOSITION ================= */

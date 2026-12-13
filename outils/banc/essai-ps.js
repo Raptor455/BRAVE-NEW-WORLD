@@ -49,6 +49,17 @@ const ESSAIS = [
     const m=H.reg(0,0),p=H.reg(1,0);H.place(m,H.cx,H.cy+50,-Math.PI/2);H.place(p,H.cx,H.cy-50,Math.PI/2);
     H.ps.setFire(m,'roul');const n0=H.men(p);let minM=1;H.run(30,()=>{for(const v of p)minM=Math.min(minM,v.morale/v.T.morale)});return {pertesCible:1-H.men(p)/n0,moralCible:H.mor(p),moralMinCarre:minM,deroute:H.rout(p)}`,
     ok: r => r.pertesCible > .04 },
+  // effectifs historiques : une compagnie de garnison = 240 hommes en dix carrés, milice 120, compagnie franche 120 en trois carrés ;
+  // sous le même feu, la compagnie de garnison perd la même part de ses hommes qu'un régiment (à un tiers près)
+  { nom: 'compagnies-de-garnison', p: ['mousquet', 'mousquet'], e: ['cgarn', 'mousquet', 'milice', 'cfranche'], run: `
+    const a=H.reg(0,0),b=H.reg(0,1),g=H.reg(1,0),t=H.reg(1,1),mi=H.reg(1,2),cf=H.reg(1,3);
+    const tailles=[g,mi,cf,t].map(r=>[r.length,Math.round(H.men0(r))]);
+    H.place(a,H.cx-300,H.cy+50,-Math.PI/2);H.place(g,H.cx-300,H.cy-50,Math.PI/2);H.place(b,H.cx+300,H.cy+50,-Math.PI/2);H.place(t,H.cx+300,H.cy-50,Math.PI/2);
+    H.place(mi,H.cx-900,H.cy-400,Math.PI/2);H.place(cf,H.cx+900,H.cy-400,Math.PI/2);
+    for(const r of [g,t])H.ps.setFire(r,'hold');H.ps.setFire(a,'roul');H.ps.setFire(b,'roul');
+    const ng=H.men(g),nt=H.men(t);H.run(30);
+    return {tailles,pertesCompagnie:1-H.men(g)/ng,pertesRegiment:1-H.men(t)/nt,debout:g.filter(v=>!v.dead).length}`,
+    ok: r => JSON.stringify(r.tailles) === '[[10,240],[10,120],[3,120],[10,1200]]' && r.pertesCompagnie > r.pertesRegiment * .67 && r.pertesCompagnie < r.pertesRegiment * 1.5 },
   { nom: 'hold-ne-tire-pas', p: ['mousquet'], e: ['piquiers'], run: `
     const m=H.reg(0,0),p=H.reg(1,0);H.place(m,H.cx,H.cy+50,-Math.PI/2);H.place(p,H.cx,H.cy-50,Math.PI/2);
     H.ps.setFire(m,'hold');const n0=H.men(p);H.run(15);return {pertesCible:1-H.men(p)/n0,charge:m[0].load}`,
