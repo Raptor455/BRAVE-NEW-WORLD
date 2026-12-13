@@ -1,0 +1,346 @@
+/* V22 • Marchés de la campagne de 1607. Un lot est compté en dixièmes
+   entiers dans le registre. Les prix sont en centièmes d'or par lot.
+   Le calcul d'un mois lit la carte et rend un nouveau registre, sans
+   débit ni tirage aléatoire. On peut ainsi chiffrer un édit avant de le signer. */
+const marches22=(()=>{
+  const biens=['Grains','Bois','Draps'],base=[200,150,340];
+  const travaux=['Moulins','Scierie','Tissages'],prixTravaux=[60,55,75];
+  const edits={
+    libre:{nom:'Libre circulation',texte:'Les villes échangent leurs excédents et conservent un mois de grains.'},
+    reserve:{nom:'Réserves royales',texte:'Les villes visent deux mois de grains. La Couronne paie une partie des achats de grains et suspend les ventes de blé à l’étranger.'},
+    foire:{nom:'Foires franches',texte:'Les négociants peuvent vendre dès un demi-mois de réserve. Les droits de sortie diminuent et les produits sont proposés en priorité aux voisins.'}
+  };
+  const {min,max,round,hypot}=Math;
+  const borne=(v,a,b)=>max(a,min(b,v)),zero=()=>[0,0,0];
+  const actif=()=>bnwOn()&&!!S.gold;
+  const moisSuivant=()=>30*(1+Math.floor(S.day/30));
+  function present(){return S.marches22||{v:1,jour:-1,villes:{},pays:{},liens:[],choix:{},chantiers:{}}}
+  const choix=(R,f)=>R.choix[f]||{edit:'libre',priorite:null};
+  function lieu(n){return n&&!n.col&&!comAmer(n)&&n.lon<=36&&n.lat>=0}
+  function foyer(n){
+    const i=borne(n.size|0,0,3);
+    return [[20,32,50,78][i],[9,14,21,33][i]+(n.port?5:0),[8,13,21,34][i]]
+  }
+  // Les spécialisations sont attachées au lieu et restent après une conquête.
+  function profil(n){
+    const f=n.o0,k=borne(n.size|0,0,3),foret=n.terr==='foret';
+    const nord=n.lat>54,sec=n.lat<37,relief=n.terr==='montagne';
+    const ble=[1.74,1.39,1.06,.59][k]*(foret?.73:relief?.64:1)*
+      (nord?.78:sec?.72:1)*(f==='fra'?1.29:f==='hol'?.65:f==='dan'?1.26:1);
+    const bois=(foret?1.97:relief?1.35:.95)*(nord?1.52:sec?.69:1)*
+      (f==='sue'?1.48:f==='hol'?.70:n.port?.9:1);
+    const drap=[.64,.87,1.16,1.34][k]*(['ang','hol'].includes(f)||['anvers','bruxelles','lille','dunkerque','ostende'].includes(n.id)?1.52:
+      f==='por'?.91:nord?.83:1);
+    return [ble,bois,drap]
+  }
+  function ouverture(n){
+    const besoin=foyer(n),type=profil(n);
+    return besoin.map((v,i)=>round(v*borne(.41+type[i]*.9,.8,2.35)))
+  }
+  function prix(i,stock,besoin,defaut=0){
+    const couverture=stock/max(1,besoin);
+    return round(base[i]*borne(1.68/(.57+couverture)+defaut/max(1,besoin),.52,2.65))
+  }
+  function fabrication(n,d,R){
+    const profilLocal=profil(n),besoin=foyer(n),saison=cal(d).season;
+    const hiver=saison==='Hiver',sousSiege=!!S.siege?.[n.id];
+    const blocus=!!S.block?.[n.id]&&S.block[n.id].side!==ownerN(n.i);
+    const saisonBle=({Printemps:.76,'Été':1.20,Automne:1.55,Hiver:.49})[saison]||1;
+    // Même aléa agricole pour les terroirs voisins pendant trois clôtures.
+    // Sa graine ne consomme aucun tirage de la simulation.
+    const trimestre=Math.floor((d-1)/90);
+    const meteo=vnoise(n.lon/6+trimestre*47,n.lat/5-trimestre*11);
+    const rendement=meteo<.31?.55+.45*meteo/.31:meteo>.71?1+.23*(meteo-.71)/.29:1;
+    const chantier=R.chantiers[n.id];
+    const prod=besoin.map((v,i)=>{
+      const saisonnier=i===0?saisonBle*rendement:i===1&&hiver?1.17:1;
+      const atelier=chantier?.g===i&&chantier.fin<=d?1.55:1;
+      const marche=i===2?1+bl(n.id,'mar')*.09:1;
+      return round(v*profilLocal[i]*saisonnier*atelier*marche*(sousSiege?.18:blocus?.80:1))
+    });
+    if(hiver)besoin[1]=round(besoin[1]*1.27);
+    return {besoin,prod,sousSiege,blocus,rendement:round(rendement*100)}
+  }
+  function preparer(n,side,d,R){
+    const id=n.id,{besoin,prod,sousSiege,blocus,rendement}=fabrication(n,d,R);
+    const avant=R.villes[id],depart=avant?.stock.slice()||ouverture(n);
+    const stock=depart.map((v,i)=>v+prod[i]);
+    const {edit,priorite}=choix(R,side);
+    const cible=besoin.map((v,i)=>round(v*((edit==='reserve'&&i===0?2:
+      edit==='foire'?.5:i===0?1:.82)+(priorite===id?.8:0))));
+    const capacite=besoin.map(q=>round(q*(.46+.16*bl(id,'mar')+(n.port&&!blocus?.1+.14*bl(id,'port'):0)+
+      (priorite===id?.32:0)+(edit==='foire'?.18:0))));
+    return {id,side,depart,prod,besoin,stock,cible,sousSiege,blocus,rendement,capacite,
+      recu:zero(),vendu:zero(),perdu:zero(),manque:zero(),prix:zero(),ordre:0,perte:0}
+  }
+  // Les routes continentales relient les villes par le réseau existant.
+  // Deux ports ouverts peuvent aussi commercer par cabotage. Le coût
+  // compare la distance terrestre et maritime, sans modifier les itinéraires.
+  function reseau(villes,d){
+    const idx=new Map(),ports=[];
+    const V=villes.map((v,i)=>{
+      const n=comNode(v.id);
+      idx.set(n.i,i);
+      if(n.port&&!v.blocus&&!v.sousSiege)ports.push(i);
+      return n
+    });
+    const m=V.length,dist=new Float64Array(m*m).fill(Infinity),mer=new Uint8Array(m*m);
+    for(let i=0;i<m;i++)dist[i*m+i]=0;
+    const ouvert=(a,b)=>a===b||!atWar(a,b);
+    function relier(i,j,km,eau){
+      if(km>=dist[i*m+j]||villes[i].sousSiege||villes[j].sousSiege||
+         !ouvert(villes[i].side,villes[j].side))return;
+      dist[i*m+j]=dist[j*m+i]=km;mer[i*m+j]=mer[j*m+i]=eau
+    }
+    for(const e of EDGES){
+      const a=idx.get(e.a),b=idx.get(e.b);
+      if(a==null||b==null||e.type==='mer'||e.type==='detroit'||edgeClosed(e,cal(d).season))continue;
+      relier(a,b,e.km*(e.type==='piste'?1.4:1),0)
+    }
+    for(let k=0;k<ports.length;k++)for(let l=0;l<k;l++){
+      const i=ports[k],j=ports[l],a=V[i],b=V[j];
+      relier(i,j,110+.57*hypot(a.x-b.x,a.y-b.y),1)
+    }
+    // Transit seulement par des villes du vendeur ou de l'acheteur.
+    // Les trajets nationaux sont résolus avant les échanges frontaliers.
+    const nat=dist.slice(),eau=mer.slice();
+    const groupes=new Map();
+    for(let i=0;i<m;i++){
+      const f=villes[i].side;
+      if(!groupes.has(f))groupes.set(f,[]);
+      groupes.get(f).push(i)
+    }
+    for(const liste of groupes.values())for(const k of liste)for(const i of liste){
+      const a=nat[i*m+k];if(!Number.isFinite(a))continue;
+      for(const j of liste){
+        const b=a+nat[k*m+j];
+        if(b<nat[i*m+j]){nat[i*m+j]=b;eau[i*m+j]=eau[i*m+k]|eau[k*m+j]}
+      }
+    }
+    const D=nat.slice(),M=eau.slice();
+    for(let a=0;a<m;a++)for(let b=0;b<a;b++){
+      if(villes[a].side===villes[b].side||!Number.isFinite(dist[a*m+b]))continue;
+      for(const i of groupes.get(villes[a].side)){
+        const l=nat[i*m+a]+dist[a*m+b];if(!Number.isFinite(l))continue;
+        for(const j of groupes.get(villes[b].side)){
+          const d=l+nat[b*m+j];
+          if(d<D[i*m+j]){
+            D[i*m+j]=D[j*m+i]=d;
+            M[i*m+j]=M[j*m+i]=eau[i*m+a]|mer[a*m+b]|eau[b*m+j]
+          }
+        }
+      }
+    }
+    return {D,M,m}
+  }
+  function bilan(){return {droits:0,redevances:0,aide:0,entretien:0,entree:zero(),sortie:zero(),besoin:zero(),stock:zero(),
+    manque:zero(),prod:zero(),cours:zero(),historique:[],crises:0}}
+  function repartir(R,V,{D,M,m},g){
+    const cible=v=>v.besoin[g]+v.cible[g];
+    const vendeurs=[],clients=[];
+    for(let i=0;i<m;i++){
+      const v=V[i];if(v.sousSiege)continue;
+      if(v.stock[g]>cible(v))vendeurs.push(i);
+      else if(v.stock[g]<cible(v))clients.push(i)
+    }
+    // Les besoins du mois passent avant la reconstitution des réserves.
+    // À urgence égale, le mandat royal départage les acheteurs.
+    const rang=i=>{
+      const v=V[i];return v.stock[g]/v.besoin[g]-(choix(R,v.side).priorite===v.id?.6:0)
+    };
+    clients.sort((a,b)=>rang(a)-rang(b)||a-b);
+    for(const vital of [true,false])for(const i of clients){
+      const v=V[i],c=choix(R,v.side);
+      let reste=min(v.capacite[g]-v.recu[g],(vital?v.besoin[g]:cible(v))-v.stock[g]);
+      if(reste<=0)continue;
+      const options=[];
+      for(const j of vendeurs){
+        const u=V[j],d=D[i*m+j],externe=u.side!==v.side;
+        if(u.stock[g]<=cible(u)||!Number.isFinite(d))continue;
+        const mode=choix(R,u.side).edit;
+        if(externe&&!g&&mode==='reserve')continue;
+        const cout=prix(g,u.stock[g]-u.besoin[g],u.besoin[g]);
+        const frais=1+min(.6,d/3000)+(externe?(relOf(u.side,v.side)==='allie'?.04:.14):0);
+        const offre=round(cout*frais);
+        if(!vital&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
+        options.push({j,offre,note:offre*(externe&&mode==='foire'?.83:1)})
+      }
+      options.sort((a,b)=>a.note-b.note||a.j-b.j);
+      for(const {j,offre} of options){
+        const u=V[j],q=min(reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+        v.stock[g]+=q;v.recu[g]+=q;u.stock[g]-=q;u.vendu[g]+=q;reste-=q;
+        const montant=q*offre/1000;
+        if(u.side!==v.side){
+          const a=R.pays[u.side],b=R.pays[v.side];
+          a.sortie[g]+=q;b.entree[g]+=q;
+          a.droits+=montant*(choix(R,u.side).edit==='foire'?.10:.16);
+          b.droits+=montant*.04
+        }
+        if(!g&&c.edit==='reserve')R.pays[v.side].aide+=montant*.32;
+        R.liens.push([u.id,v.id,g,q,offre,M[i*m+j]]);
+        if(!reste)break
+      }
+    }
+  }
+  function calcul(d,A=present()){
+    const R={v:1,jour:d,villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
+    const puissances=sidesList();
+    for(const s of puissances)R.pays[s]=bilan();
+    for(const n of N){
+      if(!lieu(n))continue;
+      const f=ownerN(n.i);if(!puissances.includes(f))continue;
+      R.villes[n.id]=preparer(n,f,d,A)
+    }
+    const V=Object.values(R.villes),routes=reseau(V,d);
+    for(let i=0;i<3;i++)repartir(R,V,routes,i);
+    for(const v of V){
+      const b=R.pays[v.side],id=v.id;
+      if(R.chantiers[id]?.fin<=d)b.entretien++;
+      for(let i=0;i<3;i++){
+        const manque=max(0,v.besoin[i]-v.stock[i]);
+        const capacite=v.besoin[i]*(i===0&&bl(id,'gre')?6:4);
+        const solde=max(0,v.stock[i]-v.besoin[i]);
+        v.perdu[i]=max(0,solde-capacite);
+        v.stock[i]=min(capacite,solde);
+        v.manque[i]=manque;
+        v.prix[i]=prix(i,v.stock[i],v.besoin[i],manque);
+        b.cours[i]+=v.prix[i]*v.besoin[i];
+        for(const cle of ['besoin','manque','prod','stock'])b[cle][i]+=v[cle][i]
+      }
+      const taux=v.manque.map((q,i)=>q/v.besoin[i]);
+      v.ordre=round(12*taux[0]+4*taux[1]+2*taux[2]);
+      v.perte=round(22*taux[0]+9*taux[1]+7*taux[2]);
+      if(v.manque[0])b.crises++;
+      // Une exploitation qui a pu nourrir ses ouvriers verse sa redevance.
+      if(R.chantiers[id]?.fin<=d&&!v.manque[0]&&!v.sousSiege)b.redevances+=2
+    }
+    for(const s of puissances){
+      const b=R.pays[s];
+      b.droits=round(b.droits);b.aide=round(b.aide);
+      b.cours=b.cours.map((x,i)=>b.besoin[i]?round(x/b.besoin[i]):base[i]);
+      b.historique=[...(A.pays[s]?.historique||[]).slice(-11),b.cours];
+      const p=choix(R,s);
+      if(p.priorite&&R.villes[p.priorite]?.side!==s)R.choix[s]={...p,priorite:null}
+    }
+    return R
+  }
+  function clore(d){
+    if(!actif()||d<=0||d%30||present().jour>=d)return;
+    const ancien=present(),R=calcul(d,ancien);
+    S.marches22=R;
+    const me=ME(),b=R.pays[me];
+    if(b?.crises&&b.crises!==ancien.pays[me]?.crises){
+      const v=Object.values(R.villes).filter(v=>v.side===me&&v.manque[0]).sort((a,b)=>b.manque[0]-a.manque[0])[0];
+      log('Disette · '+b.crises+' marché'+(b.crises>1?'s':'')+' en manque de grains. Priorité suggérée à '+comNode(v.id).n+'.')
+    }else if(b&&!b.crises&&ancien.pays[me]?.crises)log('Les marchés sont de nouveau approvisionnés en grains.')
+  }
+  // Les marchandises débarquées et mises en réserve ne sont jamais vendues.
+  // Deux quintaux de morue remplacent un lot de grains pour la subsistance.
+  function retirer(v,cargo){
+    const detail=[],prise=zero();
+    for(const [g,i,k] of [['morue',0,2],['bois',1,1]]){
+      const q=min(max(0,2*v.besoin[i]-v.stock[i]),Math.floor((cargo[g]||0)*10/k+1e-6));
+      if(q<=0)continue;
+      prise[i]=q;v.stock[i]+=q;comAdd(cargo,g,-q*k/10);
+      detail.push((q*k/10).toLocaleString('fr-FR')+' '+MCH[g].u+' de '+g)
+    }
+    return {detail,prise}
+  }
+  function debarquer(side,n,cargo){
+    if(!actif()||!lieu(n)||ownerN(n.i)!==side||choix(present(),side).edit!=='reserve')return '';
+    if(S.siege?.[n.id]||S.block?.[n.id])return '';
+    const A=present(),id=n.id;
+    // Une arrivée peut précéder le premier règlement d’une ancienne partie.
+    const v=A.villes[id]||{id,side,besoin:foyer(n),stock:ouverture(n)};
+    const {detail,prise}=retirer(v,cargo);
+    if(!detail.length)return '';
+    A.villes[id]=v;
+    v.debarque=v.debarque||zero();
+    for(let i=0;i<2;i++){
+      v.debarque[i]+=prise[i];
+      if(v.side===side&&A.pays[side])A.pays[side].stock[i]+=prise[i]
+    }
+    return detail.join(', ')
+  }
+  function ateliers(side){
+    if(!actif())return 1;
+    const b=present().pays[side];
+    return b?.besoin[2]?1-.55*b.manque[2]/b.besoin[2]:1
+  }
+  function decider(side,c){
+    if(!actif()||!sidesList().includes(side)||!c||S.over||S.cur)return false;
+    const R=present(),a=choix(R,side);
+    if(c.action==='edit'&&typeof c.valeur==='string'&&Object.hasOwn(edits,c.valeur)){
+      R.choix[side]={...a,edit:c.valeur}
+    }else{
+      if(typeof c.id!=='string')return false;
+      const n=comNode(c.id);
+      if(!lieu(n)||n.id!==c.id||ownerN(n.i)!==side)return false;
+      if(c.action==='priorite')R.choix[side]={...a,priorite:c.id===a.priorite?null:c.id};
+      else if(c.action==='batir'&&Number.isInteger(c.g)&&c.g>=0&&c.g<3){
+        const cout=prixTravaux[c.g];
+        if(R.chantiers[c.id]||S.siege?.[c.id]||!(S.gold[side]>=cout))return false;
+        S.gold[side]-=cout;
+        R.chantiers[c.id]={g:c.g,fin:moisSuivant()}
+      }else return false
+    }
+    S.marches22=R;
+    return true
+  }
+  // Prévision du prochain règlement. Les mêmes fonctions calculent le
+  // détail des charges impériales, des taxes et de la solde des deux vues.
+  let projection=null;
+  function budget(f,R){
+    const avant=projection;projection=R;
+    try{return income(f)}finally{projection=avant}
+  }
+  const revenus=townIncome,ordre=ordParts,caisse=income;
+  townIncome=function(n){
+    const v=revenus.apply(this,arguments);
+    const l=actif()&&(projection||S.marches22)?.villes[n.id];
+    return l?.perte&&l.side===ownerN(n.i)?max(0,round(v*(1-l.perte/100))):v
+  };
+  ordParts=function(n){
+    const p=ordre.apply(this,arguments);
+    const v=actif()&&S.marches22?.villes[n.id];
+    if(v?.ordre&&v.side===ownerN(n.i))p.push(['pénuries',-v.ordre]);
+    return p
+  };
+  income=function(f){
+    const I=caisse.apply(this,arguments);
+    const b=actif()&&(projection||S.marches22)?.pays[f];
+    if(!b||!I||mpdOn(f))return I;
+    return {...I,inc:I.inc+b.droits+b.redevances,up:I.up+b.entretien+b.aide,droits:b.droits,
+      aides:b.aide,entretienAteliers:b.entretien}
+  };
+  function compte(side,R){
+    const I=budget(side,R),solde=I.inc-I.up,or=S.gold[side]||0;
+    const convois=[],C=S.com,magasins=new Map();
+    let arrivees=0;
+    const eta=c=>Math.ceil(max(0,c.km-c.t)/max(1,comSpd(c)));
+    const navires=(C?.cv||[]).filter(c=>c.side===side&&!c.ret&&!c.charte&&['mer','flota'].includes(c.k));
+    for(const c of navires.sort((a,b)=>eta(a)-eta(b))){
+      const jours=eta(c),n=comNode(c.b),cargo={...c.cargo};
+      const risque=!n||ownerN(n.i)!==side||!!S.block?.[c.b]||!!S.siege?.[c.b];
+      // Ne pas remplir deux fois les mêmes magasins dans la prévision.
+      if(!risque&&R.villes[c.b]&&choix(R,side).edit==='reserve'){
+        const avant=S.day+jours<R.jour,cle=c.b+(avant?'_avant':'_apres');
+        if(!magasins.has(cle)){
+          const v=(avant?present():R).villes[c.b];
+          magasins.set(cle,{besoin:v?.besoin||foyer(n),stock:v?.stock.slice()||ouverture(n)})
+        }
+        retirer(magasins.get(cle),cargo)
+      }
+      let valeur=0;
+      for(const [g,q] of Object.entries(cargo))if(MCH[g]&&q>0)valeur+=q*comPrice(g,q);
+      if(!risque&&jours<=90)arrivees+=valeur;
+      convois.push({id:c.id,k:c.k,an:c.an,bn:c.bn,jours,valeur:round(valeur),risque})
+    }
+    const blocage=side===comFlotaSide()&&C?.fl?.ret?.argent||0;
+    return {I,or,solde,convois,
+      plancher:round(or+3*solde),probable:round(or+3*solde+arrivees),blocage,
+      mois:solde<0?or/-solde:Infinity}
+  }
+  return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,ouverture,present,prix,calcul,
+    moisSuivant,clore,debarquer,ateliers,decider,compte}
+})();

@@ -139,6 +139,8 @@
 165-equilibre-empire.part
 166-diplomatie-europeenne.part
 168-effectifs-1607.part
+169-marches-1607.part
+170-bourse-1607.part
 180-paysages-1607.part
 181-territoires-1607.part
 182-littoral-1607.part

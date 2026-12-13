@@ -4890,6 +4890,7 @@ function daily(d){
   fleetsDaily(d);villagesDaily();
   for(const id in S.q){const q=S.q[id];q.d--;if(q.d<=0){const i=NI[id];if(ownerN(i)===q.side)addRecruit(i,q.side,q.t,q.ds);delete S.q[id]}}
   if(d%30===0){
+    marches22.clore(d);
     for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
@@ -11873,6 +11874,7 @@ function mpGet(o,k){if(o==null)return undefined;if(typeof k==='string'&&k[0]==='
 function mpApply(root,ops,host){
   for(const op0 of ops){try{
     const im=host&&MP.gs[host]?MP.gs[host].idmap:{},op=op0,p=op.p.map(k=>typeof k==='string'&&k[0]==='#'&&im[k.slice(1)]!=null?'#'+im[k.slice(1)]:k);
+    if(host&&p[0]==='marches22')continue;
     if(op.add){const arr=p.reduce((o,k)=>mpGet(o,k),root);if(!Array.isArray(arr))continue;const v=JSON.parse(JSON.stringify(op.add));
       if(host&&v.id!=null){const im=MP.gs[host].idmap,nid=S.uid++;im[v.id]=nid;v.id=nid;if(arr===S.armies&&!v.g)v.cmd=host}arr.push(v);continue}
     let par=root;for(let i=0;i<p.length-1;i++){par=mpGet(par,p[i]);if(par==null)break}if(par==null||typeof par!=='object')continue;
@@ -11931,7 +11933,7 @@ function mpOnHost(d,m){
   if(!g.on){g.on=true;if(S.mpP&&S.mpP[d.f])S.mpP[d.f].on=1;log(`${esc(mpName(d.f))} est de retour.`);mpStatus();mpKfSoon(0)}
   if(d.t==='d')mpChunk(d,o=>{if(o.s!==g.ack+1)return;g.ack=o.s;MP.cur=d.f;
     try{mpdWith(S.mpD?mpdFor(d.f,g.side):null,()=>mpApply(S,g.side==='rom'?o.ops.map(mpSwapOp):o.ops,d.f))}finally{MP.cur=null}
-    if(o.cmd){if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
+    if(o.cmd){if(o.cmd.k==='marches22')marches22.decider(g.side,o.cmd);else if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
   else if(d.t==='ch'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp[sd]===0&&!b.mp.state&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){b.mp[sd]=d.c;mpResolve()}}
   else if(d.t==='bres'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp.state==='3d:'+sd&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){const r=d.res;S.cur=null;closeModal();
       log(`${battleTitle(b)} : ${esc(mpName(d.f))} a livré la bataille sur le terrain.`);applyResult(b,{attWin:r.attWin,A:r.A,D:r.D});refreshAfterBattle();mpKfSoon(0)}}
@@ -20263,7 +20265,7 @@ function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
   // le marché d'Europe se remet peu à peu ; son humeur varie un peu
   for(const g of MCK){C.G[g]=Math.round(C.G[g]*.85*10)/10;C.dr[g]=Math.max(.8,Math.min(1.2,C.dr[g]+(Math.random()-.5)*.08+(1-C.dr[g])*.1))}
   // entrepôts d'Europe : les villes de la métropole fabriquent les produits d'Europe
-  for(const s of SL){const E=C.eu[s]=C.eu[s]||{manuf:0};let q=0;for(const n of N)if(!n.col&&!comAmer(n)&&ownerN(n.i)===s)q+=[.5,1,2,4][n.size]||0;E.manuf=Math.min(600,Math.round((E.manuf+q)*10)/10)}
+  for(const s of SL){const E=C.eu[s]=C.eu[s]||{manuf:0};let q=0;for(const n of N)if(!n.col&&!comAmer(n)&&ownerN(n.i)===s)q+=[.5,1,2,4][n.size]||0;E.manuf=Math.min(600,Math.round((E.manuf+q*marches22.ateliers(s))*10)/10)}
   // colonies : production, consommation des produits d'Europe
   for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
     let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
@@ -20360,9 +20362,11 @@ function comArrive(c){if(c.charte)return atlLivrer(c);const C=comV(),B=comNode(c
     const v=comCredit(s,'manuf',q*MCH.manuf.p*.35);if(s===ME()&&q)comJ(`${B.n} reçoit ${Math.round(q)} balles de produits d'Europe (+${Math.round(v)} or de marge).`,false);return}
   // en Europe : vente au marché
   if(!B||ownerN(B.i)!==s){const H=comHome(s,B||{x:c.x,y:c.y});if(!H){C.lost[s]=(C.lost[s]||0)+1;return}c.b=H.id;c.bn=H.n}
+  const reserve=marches22.debarquer(s,comNode(c.b),c.cargo);
+  if(reserve)comJ('Réserves de '+c.bn+' · '+reserve+' retirés de la vente.',s===ME());
   let v=0;for(const g in c.cargo)v+=comSell(s,g,c.cargo[g]);C.arr[s]=(C.arr[s]||0)+1;
   if(c.k==='flota'){C.fl.n++;comJ(`La flotte de l'argent est entrée à ${c.bn} : ${comCargoTxt(c.cargo)}, ${Math.round(v)} or pour ${sideName(s)}.`,true);return}
-  if(s===ME())comJ(`Arrivé à ${c.bn} depuis ${c.an} : ${comCargoTxt(c.cargo)} vendus ${Math.round(v)} or.`,true);
+  if(s===ME()&&(!reserve||v>0))comJ(`Arrivé à ${c.bn} depuis ${c.an} : ${comCargoTxt(c.cargo)} vendus ${Math.round(v)} or.`,true);
   // retour vers la colonie avec des produits d'Europe
   const H=comNode(c.home),E=C.eu[s];if(!H||ownerN(H.i)!==s||!E)return;const q=Math.min(E.manuf||0,Math.round(8*(H.size+1)));if(q<1)return;
   E.manuf=Math.round((E.manuf-q)*10)/10;const r=comMk(s,'mer',comNode(c.b),H,{manuf:q},{ret:1});r.an=c.bn}
@@ -22961,6 +22965,640 @@ function effBilan(){const o={};for(const a of S.armies||[]){if(a.dead)continue;c
   for(const u of a.units){const T=UT[u.t];if(!T)continue;if(T.gar||u.t==='cfranche')e.cie++;else e.reg++;const m=Math.round(u.men);if(a.g)e.garnison+=m;else e.campagne+=m;e.total+=m}}return o}
 window.__eff={effRentre,EFF_PLAFOND,effPlafond,effRegs,effSolde,EFF_1607,EFF_POP,effNat,effMigre,effBilan,effScale};
 // ---------------- FIN EFFECTIFS HISTORIQUES DE 1607 ----------------
+/* V22 • Marchés de la campagne de 1607. Un lot est compté en dixièmes
+   entiers dans le registre. Les prix sont en centièmes d'or par lot.
+   Le calcul d'un mois lit la carte et rend un nouveau registre, sans
+   débit ni tirage aléatoire. On peut ainsi chiffrer un édit avant de le signer. */
+const marches22=(()=>{
+  const biens=['Grains','Bois','Draps'],base=[200,150,340];
+  const travaux=['Moulins','Scierie','Tissages'],prixTravaux=[60,55,75];
+  const edits={
+    libre:{nom:'Libre circulation',texte:'Les villes échangent leurs excédents et conservent un mois de grains.'},
+    reserve:{nom:'Réserves royales',texte:'Les villes visent deux mois de grains. La Couronne paie une partie des achats de grains et suspend les ventes de blé à l’étranger.'},
+    foire:{nom:'Foires franches',texte:'Les négociants peuvent vendre dès un demi-mois de réserve. Les droits de sortie diminuent et les produits sont proposés en priorité aux voisins.'}
+  };
+  const {min,max,round,hypot}=Math;
+  const borne=(v,a,b)=>max(a,min(b,v)),zero=()=>[0,0,0];
+  const actif=()=>bnwOn()&&!!S.gold;
+  const moisSuivant=()=>30*(1+Math.floor(S.day/30));
+  function present(){return S.marches22||{v:1,jour:-1,villes:{},pays:{},liens:[],choix:{},chantiers:{}}}
+  const choix=(R,f)=>R.choix[f]||{edit:'libre',priorite:null};
+  function lieu(n){return n&&!n.col&&!comAmer(n)&&n.lon<=36&&n.lat>=0}
+  function foyer(n){
+    const i=borne(n.size|0,0,3);
+    return [[20,32,50,78][i],[9,14,21,33][i]+(n.port?5:0),[8,13,21,34][i]]
+  }
+  // Les spécialisations sont attachées au lieu et restent après une conquête.
+  function profil(n){
+    const f=n.o0,k=borne(n.size|0,0,3),foret=n.terr==='foret';
+    const nord=n.lat>54,sec=n.lat<37,relief=n.terr==='montagne';
+    const ble=[1.74,1.39,1.06,.59][k]*(foret?.73:relief?.64:1)*
+      (nord?.78:sec?.72:1)*(f==='fra'?1.29:f==='hol'?.65:f==='dan'?1.26:1);
+    const bois=(foret?1.97:relief?1.35:.95)*(nord?1.52:sec?.69:1)*
+      (f==='sue'?1.48:f==='hol'?.70:n.port?.9:1);
+    const drap=[.64,.87,1.16,1.34][k]*(['ang','hol'].includes(f)||['anvers','bruxelles','lille','dunkerque','ostende'].includes(n.id)?1.52:
+      f==='por'?.91:nord?.83:1);
+    return [ble,bois,drap]
+  }
+  function ouverture(n){
+    const besoin=foyer(n),type=profil(n);
+    return besoin.map((v,i)=>round(v*borne(.41+type[i]*.9,.8,2.35)))
+  }
+  function prix(i,stock,besoin,defaut=0){
+    const couverture=stock/max(1,besoin);
+    return round(base[i]*borne(1.68/(.57+couverture)+defaut/max(1,besoin),.52,2.65))
+  }
+  function fabrication(n,d,R){
+    const profilLocal=profil(n),besoin=foyer(n),saison=cal(d).season;
+    const hiver=saison==='Hiver',sousSiege=!!S.siege?.[n.id];
+    const blocus=!!S.block?.[n.id]&&S.block[n.id].side!==ownerN(n.i);
+    const saisonBle=({Printemps:.76,'Été':1.20,Automne:1.55,Hiver:.49})[saison]||1;
+    // Même aléa agricole pour les terroirs voisins pendant trois clôtures.
+    // Sa graine ne consomme aucun tirage de la simulation.
+    const trimestre=Math.floor((d-1)/90);
+    const meteo=vnoise(n.lon/6+trimestre*47,n.lat/5-trimestre*11);
+    const rendement=meteo<.31?.55+.45*meteo/.31:meteo>.71?1+.23*(meteo-.71)/.29:1;
+    const chantier=R.chantiers[n.id];
+    const prod=besoin.map((v,i)=>{
+      const saisonnier=i===0?saisonBle*rendement:i===1&&hiver?1.17:1;
+      const atelier=chantier?.g===i&&chantier.fin<=d?1.55:1;
+      const marche=i===2?1+bl(n.id,'mar')*.09:1;
+      return round(v*profilLocal[i]*saisonnier*atelier*marche*(sousSiege?.18:blocus?.80:1))
+    });
+    if(hiver)besoin[1]=round(besoin[1]*1.27);
+    return {besoin,prod,sousSiege,blocus,rendement:round(rendement*100)}
+  }
+  function preparer(n,side,d,R){
+    const id=n.id,{besoin,prod,sousSiege,blocus,rendement}=fabrication(n,d,R);
+    const avant=R.villes[id],depart=avant?.stock.slice()||ouverture(n);
+    const stock=depart.map((v,i)=>v+prod[i]);
+    const {edit,priorite}=choix(R,side);
+    const cible=besoin.map((v,i)=>round(v*((edit==='reserve'&&i===0?2:
+      edit==='foire'?.5:i===0?1:.82)+(priorite===id?.8:0))));
+    const capacite=besoin.map(q=>round(q*(.46+.16*bl(id,'mar')+(n.port&&!blocus?.1+.14*bl(id,'port'):0)+
+      (priorite===id?.32:0)+(edit==='foire'?.18:0))));
+    return {id,side,depart,prod,besoin,stock,cible,sousSiege,blocus,rendement,capacite,
+      recu:zero(),vendu:zero(),perdu:zero(),manque:zero(),prix:zero(),ordre:0,perte:0}
+  }
+  // Les routes continentales relient les villes par le réseau existant.
+  // Deux ports ouverts peuvent aussi commercer par cabotage. Le coût
+  // compare la distance terrestre et maritime, sans modifier les itinéraires.
+  function reseau(villes,d){
+    const idx=new Map(),ports=[];
+    const V=villes.map((v,i)=>{
+      const n=comNode(v.id);
+      idx.set(n.i,i);
+      if(n.port&&!v.blocus&&!v.sousSiege)ports.push(i);
+      return n
+    });
+    const m=V.length,dist=new Float64Array(m*m).fill(Infinity),mer=new Uint8Array(m*m);
+    for(let i=0;i<m;i++)dist[i*m+i]=0;
+    const ouvert=(a,b)=>a===b||!atWar(a,b);
+    function relier(i,j,km,eau){
+      if(km>=dist[i*m+j]||villes[i].sousSiege||villes[j].sousSiege||
+         !ouvert(villes[i].side,villes[j].side))return;
+      dist[i*m+j]=dist[j*m+i]=km;mer[i*m+j]=mer[j*m+i]=eau
+    }
+    for(const e of EDGES){
+      const a=idx.get(e.a),b=idx.get(e.b);
+      if(a==null||b==null||e.type==='mer'||e.type==='detroit'||edgeClosed(e,cal(d).season))continue;
+      relier(a,b,e.km*(e.type==='piste'?1.4:1),0)
+    }
+    for(let k=0;k<ports.length;k++)for(let l=0;l<k;l++){
+      const i=ports[k],j=ports[l],a=V[i],b=V[j];
+      relier(i,j,110+.57*hypot(a.x-b.x,a.y-b.y),1)
+    }
+    // Transit seulement par des villes du vendeur ou de l'acheteur.
+    // Les trajets nationaux sont résolus avant les échanges frontaliers.
+    const nat=dist.slice(),eau=mer.slice();
+    const groupes=new Map();
+    for(let i=0;i<m;i++){
+      const f=villes[i].side;
+      if(!groupes.has(f))groupes.set(f,[]);
+      groupes.get(f).push(i)
+    }
+    for(const liste of groupes.values())for(const k of liste)for(const i of liste){
+      const a=nat[i*m+k];if(!Number.isFinite(a))continue;
+      for(const j of liste){
+        const b=a+nat[k*m+j];
+        if(b<nat[i*m+j]){nat[i*m+j]=b;eau[i*m+j]=eau[i*m+k]|eau[k*m+j]}
+      }
+    }
+    const D=nat.slice(),M=eau.slice();
+    for(let a=0;a<m;a++)for(let b=0;b<a;b++){
+      if(villes[a].side===villes[b].side||!Number.isFinite(dist[a*m+b]))continue;
+      for(const i of groupes.get(villes[a].side)){
+        const l=nat[i*m+a]+dist[a*m+b];if(!Number.isFinite(l))continue;
+        for(const j of groupes.get(villes[b].side)){
+          const d=l+nat[b*m+j];
+          if(d<D[i*m+j]){
+            D[i*m+j]=D[j*m+i]=d;
+            M[i*m+j]=M[j*m+i]=eau[i*m+a]|mer[a*m+b]|eau[b*m+j]
+          }
+        }
+      }
+    }
+    return {D,M,m}
+  }
+  function bilan(){return {droits:0,redevances:0,aide:0,entretien:0,entree:zero(),sortie:zero(),besoin:zero(),stock:zero(),
+    manque:zero(),prod:zero(),cours:zero(),historique:[],crises:0}}
+  function repartir(R,V,{D,M,m},g){
+    const cible=v=>v.besoin[g]+v.cible[g];
+    const vendeurs=[],clients=[];
+    for(let i=0;i<m;i++){
+      const v=V[i];if(v.sousSiege)continue;
+      if(v.stock[g]>cible(v))vendeurs.push(i);
+      else if(v.stock[g]<cible(v))clients.push(i)
+    }
+    // Les besoins du mois passent avant la reconstitution des réserves.
+    // À urgence égale, le mandat royal départage les acheteurs.
+    const rang=i=>{
+      const v=V[i];return v.stock[g]/v.besoin[g]-(choix(R,v.side).priorite===v.id?.6:0)
+    };
+    clients.sort((a,b)=>rang(a)-rang(b)||a-b);
+    for(const vital of [true,false])for(const i of clients){
+      const v=V[i],c=choix(R,v.side);
+      let reste=min(v.capacite[g]-v.recu[g],(vital?v.besoin[g]:cible(v))-v.stock[g]);
+      if(reste<=0)continue;
+      const options=[];
+      for(const j of vendeurs){
+        const u=V[j],d=D[i*m+j],externe=u.side!==v.side;
+        if(u.stock[g]<=cible(u)||!Number.isFinite(d))continue;
+        const mode=choix(R,u.side).edit;
+        if(externe&&!g&&mode==='reserve')continue;
+        const cout=prix(g,u.stock[g]-u.besoin[g],u.besoin[g]);
+        const frais=1+min(.6,d/3000)+(externe?(relOf(u.side,v.side)==='allie'?.04:.14):0);
+        const offre=round(cout*frais);
+        if(!vital&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
+        options.push({j,offre,note:offre*(externe&&mode==='foire'?.83:1)})
+      }
+      options.sort((a,b)=>a.note-b.note||a.j-b.j);
+      for(const {j,offre} of options){
+        const u=V[j],q=min(reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+        v.stock[g]+=q;v.recu[g]+=q;u.stock[g]-=q;u.vendu[g]+=q;reste-=q;
+        const montant=q*offre/1000;
+        if(u.side!==v.side){
+          const a=R.pays[u.side],b=R.pays[v.side];
+          a.sortie[g]+=q;b.entree[g]+=q;
+          a.droits+=montant*(choix(R,u.side).edit==='foire'?.10:.16);
+          b.droits+=montant*.04
+        }
+        if(!g&&c.edit==='reserve')R.pays[v.side].aide+=montant*.32;
+        R.liens.push([u.id,v.id,g,q,offre,M[i*m+j]]);
+        if(!reste)break
+      }
+    }
+  }
+  function calcul(d,A=present()){
+    const R={v:1,jour:d,villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
+    const puissances=sidesList();
+    for(const s of puissances)R.pays[s]=bilan();
+    for(const n of N){
+      if(!lieu(n))continue;
+      const f=ownerN(n.i);if(!puissances.includes(f))continue;
+      R.villes[n.id]=preparer(n,f,d,A)
+    }
+    const V=Object.values(R.villes),routes=reseau(V,d);
+    for(let i=0;i<3;i++)repartir(R,V,routes,i);
+    for(const v of V){
+      const b=R.pays[v.side],id=v.id;
+      if(R.chantiers[id]?.fin<=d)b.entretien++;
+      for(let i=0;i<3;i++){
+        const manque=max(0,v.besoin[i]-v.stock[i]);
+        const capacite=v.besoin[i]*(i===0&&bl(id,'gre')?6:4);
+        const solde=max(0,v.stock[i]-v.besoin[i]);
+        v.perdu[i]=max(0,solde-capacite);
+        v.stock[i]=min(capacite,solde);
+        v.manque[i]=manque;
+        v.prix[i]=prix(i,v.stock[i],v.besoin[i],manque);
+        b.cours[i]+=v.prix[i]*v.besoin[i];
+        for(const cle of ['besoin','manque','prod','stock'])b[cle][i]+=v[cle][i]
+      }
+      const taux=v.manque.map((q,i)=>q/v.besoin[i]);
+      v.ordre=round(12*taux[0]+4*taux[1]+2*taux[2]);
+      v.perte=round(22*taux[0]+9*taux[1]+7*taux[2]);
+      if(v.manque[0])b.crises++;
+      // Une exploitation qui a pu nourrir ses ouvriers verse sa redevance.
+      if(R.chantiers[id]?.fin<=d&&!v.manque[0]&&!v.sousSiege)b.redevances+=2
+    }
+    for(const s of puissances){
+      const b=R.pays[s];
+      b.droits=round(b.droits);b.aide=round(b.aide);
+      b.cours=b.cours.map((x,i)=>b.besoin[i]?round(x/b.besoin[i]):base[i]);
+      b.historique=[...(A.pays[s]?.historique||[]).slice(-11),b.cours];
+      const p=choix(R,s);
+      if(p.priorite&&R.villes[p.priorite]?.side!==s)R.choix[s]={...p,priorite:null}
+    }
+    return R
+  }
+  function clore(d){
+    if(!actif()||d<=0||d%30||present().jour>=d)return;
+    const ancien=present(),R=calcul(d,ancien);
+    S.marches22=R;
+    const me=ME(),b=R.pays[me];
+    if(b?.crises&&b.crises!==ancien.pays[me]?.crises){
+      const v=Object.values(R.villes).filter(v=>v.side===me&&v.manque[0]).sort((a,b)=>b.manque[0]-a.manque[0])[0];
+      log('Disette · '+b.crises+' marché'+(b.crises>1?'s':'')+' en manque de grains. Priorité suggérée à '+comNode(v.id).n+'.')
+    }else if(b&&!b.crises&&ancien.pays[me]?.crises)log('Les marchés sont de nouveau approvisionnés en grains.')
+  }
+  // Les marchandises débarquées et mises en réserve ne sont jamais vendues.
+  // Deux quintaux de morue remplacent un lot de grains pour la subsistance.
+  function retirer(v,cargo){
+    const detail=[],prise=zero();
+    for(const [g,i,k] of [['morue',0,2],['bois',1,1]]){
+      const q=min(max(0,2*v.besoin[i]-v.stock[i]),Math.floor((cargo[g]||0)*10/k+1e-6));
+      if(q<=0)continue;
+      prise[i]=q;v.stock[i]+=q;comAdd(cargo,g,-q*k/10);
+      detail.push((q*k/10).toLocaleString('fr-FR')+' '+MCH[g].u+' de '+g)
+    }
+    return {detail,prise}
+  }
+  function debarquer(side,n,cargo){
+    if(!actif()||!lieu(n)||ownerN(n.i)!==side||choix(present(),side).edit!=='reserve')return '';
+    if(S.siege?.[n.id]||S.block?.[n.id])return '';
+    const A=present(),id=n.id;
+    // Une arrivée peut précéder le premier règlement d’une ancienne partie.
+    const v=A.villes[id]||{id,side,besoin:foyer(n),stock:ouverture(n)};
+    const {detail,prise}=retirer(v,cargo);
+    if(!detail.length)return '';
+    A.villes[id]=v;
+    v.debarque=v.debarque||zero();
+    for(let i=0;i<2;i++){
+      v.debarque[i]+=prise[i];
+      if(v.side===side&&A.pays[side])A.pays[side].stock[i]+=prise[i]
+    }
+    return detail.join(', ')
+  }
+  function ateliers(side){
+    if(!actif())return 1;
+    const b=present().pays[side];
+    return b?.besoin[2]?1-.55*b.manque[2]/b.besoin[2]:1
+  }
+  function decider(side,c){
+    if(!actif()||!sidesList().includes(side)||!c||S.over||S.cur)return false;
+    const R=present(),a=choix(R,side);
+    if(c.action==='edit'&&typeof c.valeur==='string'&&Object.hasOwn(edits,c.valeur)){
+      R.choix[side]={...a,edit:c.valeur}
+    }else{
+      if(typeof c.id!=='string')return false;
+      const n=comNode(c.id);
+      if(!lieu(n)||n.id!==c.id||ownerN(n.i)!==side)return false;
+      if(c.action==='priorite')R.choix[side]={...a,priorite:c.id===a.priorite?null:c.id};
+      else if(c.action==='batir'&&Number.isInteger(c.g)&&c.g>=0&&c.g<3){
+        const cout=prixTravaux[c.g];
+        if(R.chantiers[c.id]||S.siege?.[c.id]||!(S.gold[side]>=cout))return false;
+        S.gold[side]-=cout;
+        R.chantiers[c.id]={g:c.g,fin:moisSuivant()}
+      }else return false
+    }
+    S.marches22=R;
+    return true
+  }
+  // Prévision du prochain règlement. Les mêmes fonctions calculent le
+  // détail des charges impériales, des taxes et de la solde des deux vues.
+  let projection=null;
+  function budget(f,R){
+    const avant=projection;projection=R;
+    try{return income(f)}finally{projection=avant}
+  }
+  const revenus=townIncome,ordre=ordParts,caisse=income;
+  townIncome=function(n){
+    const v=revenus.apply(this,arguments);
+    const l=actif()&&(projection||S.marches22)?.villes[n.id];
+    return l?.perte&&l.side===ownerN(n.i)?max(0,round(v*(1-l.perte/100))):v
+  };
+  ordParts=function(n){
+    const p=ordre.apply(this,arguments);
+    const v=actif()&&S.marches22?.villes[n.id];
+    if(v?.ordre&&v.side===ownerN(n.i))p.push(['pénuries',-v.ordre]);
+    return p
+  };
+  income=function(f){
+    const I=caisse.apply(this,arguments);
+    const b=actif()&&(projection||S.marches22)?.pays[f];
+    if(!b||!I||mpdOn(f))return I;
+    return {...I,inc:I.inc+b.droits+b.redevances,up:I.up+b.entretien+b.aide,droits:b.droits,
+      aides:b.aide,entretienAteliers:b.entretien}
+  };
+  function compte(side,R){
+    const I=budget(side,R),solde=I.inc-I.up,or=S.gold[side]||0;
+    const convois=[],C=S.com,magasins=new Map();
+    let arrivees=0;
+    const eta=c=>Math.ceil(max(0,c.km-c.t)/max(1,comSpd(c)));
+    const navires=(C?.cv||[]).filter(c=>c.side===side&&!c.ret&&!c.charte&&['mer','flota'].includes(c.k));
+    for(const c of navires.sort((a,b)=>eta(a)-eta(b))){
+      const jours=eta(c),n=comNode(c.b),cargo={...c.cargo};
+      const risque=!n||ownerN(n.i)!==side||!!S.block?.[c.b]||!!S.siege?.[c.b];
+      // Ne pas remplir deux fois les mêmes magasins dans la prévision.
+      if(!risque&&R.villes[c.b]&&choix(R,side).edit==='reserve'){
+        const avant=S.day+jours<R.jour,cle=c.b+(avant?'_avant':'_apres');
+        if(!magasins.has(cle)){
+          const v=(avant?present():R).villes[c.b];
+          magasins.set(cle,{besoin:v?.besoin||foyer(n),stock:v?.stock.slice()||ouverture(n)})
+        }
+        retirer(magasins.get(cle),cargo)
+      }
+      let valeur=0;
+      for(const [g,q] of Object.entries(cargo))if(MCH[g]&&q>0)valeur+=q*comPrice(g,q);
+      if(!risque&&jours<=90)arrivees+=valeur;
+      convois.push({id:c.id,k:c.k,an:c.an,bn:c.bn,jours,valeur:round(valeur),risque})
+    }
+    const blocage=side===comFlotaSide()&&C?.fl?.ret?.argent||0;
+    return {I,or,solde,convois,
+      plancher:round(or+3*solde),probable:round(or+3*solde+arrivees),blocage,
+      mois:solde<0?or/-solde:Infinity}
+  }
+  return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,ouverture,present,prix,calcul,
+    moisSuivant,clore,debarquer,ateliers,decider,compte}
+})();
+// Le Conseil compare les édits sans engager de dépense.
+if(MONDE){
+  const M=marches22;
+  const num=(x,d=0)=>x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const signe=x=>!x?'0':x>0?'+'+num(x):num(x);
+  const lots=q=>num(q/10,q%10?1:0);
+  const ton=x=>x<0?'neg':x>0?'pos':'';
+  const date=d=>{const t=cal(Math.floor(d));return (t.dm===1?'1er':t.dm)+' '+MONTHS[t.mo].toLowerCase()+' '+t.year};
+  const icones=[
+    'M12 22V6M12 8Q7 4 12 1Q17 4 12 8ZM12 13Q4 12 4 6Q10 6 12 13ZM12 13Q20 12 20 6Q14 6 12 13ZM12 20Q4 19 4 13Q10 13 12 20ZM12 20Q20 19 20 13Q14 13 12 20Z',
+    'M12 2 6 10H9L4 16H10V22H14V16H20L15 10H18Z',
+    'M5 4H19Q23 5 20 10H7L4 19H17L20 10M4 19Q1 18 3 12L5 4M8 10 6 17M13 10 11 17M17 10 15 17',
+    'M12 2V21M5 21H19M3 6H21M6 6 2 14H10L6 6M18 6 14 14H22L18 6M2 14Q6 20 10 14M14 14Q18 20 22 14'
+  ];
+  const symbole=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="${icones[i]}"/></svg>`;
+  const bouton=(action,texte,extra='')=>`<button type="button" data-act="${action}" ${extra}>${texte}</button>`;
+  const on=b=>`aria-pressed="${!!b}"`;
+  const ville=id=>esc(comNode(id)?.n||'—');
+  function courbe(b,g){
+    const q=b.historique.map(t=>t[g]);
+    if(q.length===1)return '<span class="mu">Premier cours</span>';
+    const hi=Math.max(...q),lo=Math.min(...q);
+    const points=q.map((v,i)=>`${2+96*i/(q.length-1)},${hi===lo?15:27-24*(v-lo)/(hi-lo)}`);
+    return `<svg viewBox="0 0 100 30" class="cours" aria-label="${q.length} cours mensuels"><title>${q.map(x=>num(x/100,2)).join(' · ')}</title><path stroke="currentColor" opacity=".25" d="M2 27H98"/><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points.join(' ')}"/></svg>`
+  }
+  function horizon(t){
+    const valeurs=[0,1,2,3].map(i=>Math.round(t.or+t.solde*i));
+    const livrees=valeurs.map((v,i)=>v+t.convois.reduce((a,c)=>a+(!c.risque&&c.jours<=i*30?c.valeur:0),0));
+    const hi=Math.max(...livrees,1),lo=Math.min(...valeurs,0),y=v=>88-72*(v-lo)/(hi-lo);
+    const pts=arr=>arr.map((v,i)=>`${25+100*i},${y(v)}`).join(' ');
+    const trace=pts(valeurs);
+    return `<svg class="horizon" viewBox="0 0 350 115" role="img" aria-label="Trésor estimé à 30, 60 et 90 jours sans arrivée de convoi">
+      <defs><linearGradient id="ambre22" x2="0" y2="1"><stop stop-color="#daa65e" stop-opacity=".38"/><stop offset="1" stop-color="#daa65e" stop-opacity=".02"/></linearGradient></defs>
+      <path stroke="#cfbe9570" stroke-dasharray="3 4" d="M25 ${y(0)}H325"/>
+      <polygon fill="url(#ambre22)" points="25,88 ${trace} 325,88"/>
+      <polyline stroke="#edc17e" stroke-width="2.3" fill="none" points="${trace}"/>
+      ${t.probable>t.plancher?`<polyline stroke="#8ed9c1" stroke-width="2" stroke-dasharray="4 3" fill="none" points="${pts(livrees)}"/>`:''}
+      ${valeurs.map((v,i)=>`<g transform="translate(${25+i*100},0)" text-anchor="middle" fill="#f2dfbe" font-size="12">
+        <circle r="3" cy="${y(v)}" fill="#ffda91"/><text y="${y(v)-6}">${num(v)}</text>
+        <text y="106" fill="#c6c5b4">${i?'J + '+i*30:'Actuel'}</text></g>`).join('')}</svg>`
+  }
+  function situation(t,b){
+    return `<div class="chiffres">
+      <div>Trésor<b>${num(Math.round(t.or))} <small>or</small></b></div>
+      <div>Solde mensuel prévu<b class="${ton(t.solde)}">${signe(t.solde)} <small>or</small></b></div>
+      <div>Autonomie hors convois<b>${t.mois===Infinity?(t.solde?'Excédent':'Équilibre'):num(t.mois,1)+' <small>mois</small>'}</b></div>
+      <div>Grains en réserve<b>${b.besoin[0]?num(b.stock[0]/b.besoin[0],1):'—'} <small>mois</small></b></div>
+    </div>`
+  }
+  function tresor(t,b){
+    return `<section><h3>Trésor à 90 jours</h3>${horizon(t)}
+      <div class="paire">Sans arrivée marchande<b class="${ton(t.plancher)}">${num(t.plancher)} or</b></div>
+      ${t.probable!==t.plancher?`<div class="paire">Avec arrivées estimées<b class="pos">${num(t.probable)} or</b></div>`:''}
+      <small>Solde constant, hors achats et événements. Un montant négatif indique le financement manquant.</small>
+      <div class="paire">Droits de commerce<b>+${b.droits} or</b></div>
+      <div class="paire">Aides aux grains<b>${signe(-b.aide)} or</b></div>
+      <div class="paire">Ateliers, entretien déduit<b>${signe(b.redevances-b.entretien)} or</b></div>
+      <div class="paire">Recettes / charges<b>${num(t.I.inc)} / ${num(t.I.up)} or</b></div>
+      ${t.blocage?`<div class="alerte">${lots(t.blocage*10)} barres d’argent retenues au port</div>`:''}
+      ${t.convois.length?t.convois.slice(0,3).map(c=>`<div class="paire"><span>${esc(c.bn||'Port européen')} · ${c.k==='flota'?'Argent':'Commerce'}<small>${c.risque?'Destination compromise':'Dans '+c.jours+' j environ'}</small></span><b>${c.risque?'En attente':'≈ '+c.valeur+' or'}</b></div>`).join(''):'<div class="note">Aucun convoi de vente en mer.</div>'}
+      ${bouton('commerce','Voir le commerce maritime →')}</section>`
+  }
+  function denrees(b){
+    return `<section><h3>Cours du royaume</h3>
+      <div class="denree leg"><span>Denrée</span><span>Prix / lot</span><span>Évolution</span><span>Production</span><span>Besoins</span><span>Réserve</span></div>
+      ${M.biens.map((nom,i)=>`<button type="button" class="denree" data-act="bien" data-g="${i}">
+        <span>${symbole(i)}${nom}</span><b>${num(b.cours[i]/100,2)}</b>${courbe(b,i)}
+        <span>${lots(b.prod[i])}</span><span>${lots(b.besoin[i])}</span>
+        <span class="${b.manque[i]?'neg':'pos'}">${lots(b.stock[i])}</span></button>`).join('')}
+      <small>Prix moyens en or, pondérés par les besoins. Choisis une denrée pour comparer les villes.</small></section>`
+  }
+  function politiques(a,simulations){
+    return `<section><h3>Politique commerciale</h3>
+      <div class="politiques">${Object.entries(M.edits).map(([k,p])=>{
+        const b=simulations[k],m=b.besoin[0]?num(b.stock[0]/b.besoin[0],1):'—';
+        return bouton('edit',`<b>${p.nom}</b><span>${m} mois de grains</span><span>${signe(b.solde)} or / mois</span>`,on(a.edit===k)+` data-valeur="${k}"`)
+      }).join('')}</div><div class="note">${M.edits[a.edit].texte} ${a.edit==='reserve'?'La morue et le bois débarqués complètent les réserves du port avant la vente.':''}</div>
+      <small>Les chiffres comparent les trois édits au prochain règlement. Un clic change l’édit sans frais.</small></section>`
+  }
+  function alerte(V){
+    const v=V[0];if(!v)return '';
+    return `<div class="alerte">${bouton('ville','Examiner →',`data-id="${esc(v.id)}"`)}
+       <b>${ville(v.id)}</b> · ${v.manque.some(Boolean)?'Manque prévu de '+v.manque.map((q,i)=>q?lots(q)+' lots de '+M.biens[i].toLowerCase():'').filter(Boolean).join(', '):
+       'Réserve de grains la plus faible, '+num(v.stock[0]/v.besoin[0],1)+' mois'}</div>`
+  }
+  function registre(V,v,A,a,g,projet){
+    if(!v)return '<p>Aucun marché sous votre contrôle.</p>';
+    const id=v.id,n=comNode(id),atelier=A.chantiers[id],actif=a.priorite===id;
+    const lignes=[
+      ['En magasin',v.depart],['Production',v.prod],['Achats',v.recu],['Ventes',v.vendu],
+      ['Besoins',v.besoin],['Non couverts',v.manque],['Excédent perdu',v.perdu],['Stock final',v.stock]
+    ];
+    return `<div class="colonnes local">
+      <section><div class="paire"><h3>${V.length} marchés</h3>
+      <select aria-label="Comparer les villes par denrée" id="tri22">${M.biens.map((nom,i)=>`<option value="${i}" ${g===i?'selected':''}>${nom}</option>`).join('')}</select></div>
+      <div class="rang leg"><span>Ville</span><span>Or / lot</span><span>Stock</span><span>Manque</span></div>
+      <div class="liste">${V.map(q=>`<button type="button" data-act="ville" data-id="${esc(q.id)}" class="rang" ${on(q.id===id)}>
+        <span>${a.priorite===q.id?'★ ':''}${ville(q.id)}<small>${esc(regOf(comNode(q.id))||'')}${q.sousSiege?' · Siège':q.blocus?' · Blocus':''}</small></span>
+        <span>${num(q.prix[g]/100,2)}</span><span>${lots(q.stock[g])}</span><span class="${q.manque[g]?'neg':'mu'}">${lots(q.manque[g])}</span></button>`).join('')}</div>
+      <small>Stocks et manque prévus en lots. Les marchés les moins approvisionnés figurent en tête.</small></section>
+      <section><div class="paire"><h3>${ville(id)}</h3>${bouton('carte','Localiser')}</div>
+      <small>${v.sousSiege?'Siège · Échanges suspendus':v.blocus?'Blocus · Quai fermé':n.port?'Port ouvert':'Marché intérieur'} · Rendement agricole ${v.rendement} % de la normale</small>
+      <div class="rang leg"><span>Lots</span>${M.biens.map(t=>'<span>'+t+'</span>').join('')}</div>
+      ${lignes.map(([l,T])=>`<div class="rang ${l==='Non couverts'&&T.some(Boolean)?'neg':''}"><span>${l}</span>${T.map(q=>'<b>'+lots(q)+'</b>').join('')}</div>`).join('')}
+      <div class="note">${v.manque.some(Boolean)?`Pénuries · revenus ${signe(-v.perte)} % · objectif d’ordre public ${signe(-v.ordre)}`:'Besoins couverts · aucun malus de pénurie'}</div>
+      ${bouton('priorite',actif?'★ Retirer la priorité':'☆ Donner la priorité',on(actif))}
+      <small>Une seule ville prioritaire. Capacité de transport et réserves visées augmentées.${a.priorite&&!actif?' Actuellement '+ville(a.priorite)+'.':''}</small>
+      ${atelier?`<div class="note">${M.travaux[atelier.g]} · ${atelier.fin>S.day?'En service le '+date(atelier.fin):'En service'} · production +55 %</div>`:
+       `<div class="invest">${M.travaux.map((t,i)=>bouton('projet',t+' · '+M.prixTravaux[i]+' or',on(projet===i)+` data-g="${i}"`)).join('')}</div>
+       ${projet!=null?`<div class="note">${M.travaux[projet]} · ${M.biens[projet].toLowerCase()} +55 % dès le prochain règlement. Un seul atelier par ville. Entretien de 1 or par mois, redevance de 2 or si la ville est nourrie et libre de siège.</div>
+       ${bouton('batir',v.sousSiege?'Ville assiégée':S.gold[ME()]<M.prixTravaux[projet]?'Trésor insuffisant':'Financer · '+M.prixTravaux[projet]+' or',
+       v.sousSiege||S.gold[ME()]<M.prixTravaux[projet]?'disabled':'class="financer"')}`:'<small>Choisis un projet pour en examiner le coût.</small>'}`}
+      </section></div>`
+  }
+  function echanges(R,filtre,me){
+    const b=R.pays[me],liens=R.liens.filter(([a,z])=>{
+      const sort=R.villes[a].side===me,entre=R.villes[z].side===me;
+      return filtre==='tous'?sort||entre:filtre==='interne'?sort&&entre:filtre==='achats'?entre&&!sort:sort&&!entre
+    }).sort((a,b)=>b[3]*b[4]-a[3]*a[4]);
+    return `<section><div class="paire"><h3>${liens.length} échanges · ${date(R.jour)}</h3><select id="filtre22" aria-label="Type d’échange">
+       ${Object.entries({tous:'Tous les échanges',interne:'Marché intérieur',achats:'Importations',ventes:'Exportations'}).map(([k,t])=>`<option value="${k}" ${k===filtre?'selected':''}>${t}</option>`).join('')}</select></div>
+       <div class="politiques">${M.biens.map((t,i)=>`<div><b>${t}</b> · ${lots(b.entree[i])} lots importés · ${lots(b.sortie[i])} exportés</div>`).join('')}</div>
+       <div class="trajet leg"><span>Origine → destination</span><span>Transport</span><span>Denrée</span><span>Lots</span><span>Or / lot</span><span>Total</span></div>
+       <div class="liste">${liens.map(([a,z,g,q,p,mer])=>`<button type="button" class="trajet" data-act="ville" data-id="${esc(R.villes[z].side===me?z:a)}">
+       <span>${ville(a)} → ${ville(z)}<small>${esc(sideName(R.villes[a].side))} → ${esc(sideName(R.villes[z].side))}</small></span>
+       <span>${mer?(comNode(a).port&&comNode(z).port?'Cabotage':'Terre et mer'):'Terre'}</span><span>${M.biens[g]}</span><span>${lots(q)}</span><span>${num(p/100,2)}</span><b>${num(p*q/1000,1)}</b></button>`).join('')||'<p>Aucun échange pour cette sélection.</p>'}</div>
+       <small>Les négociants paient les cargaisons. Seuls les droits, les aides et les recettes des ateliers entrent directement dans le budget royal.</small></section>`
+  }
+  function ouvrir(){
+    if(!M.actif())return openEco();
+    const me=ME();
+    let page='synthese',tri=0,id=null,projet=null,filtre='tous',message='';
+    function afficher(){
+      if(!M.actif()||ME()!==me)return closeModal();
+      const A=M.present(),a=M.choix(A,me),d=M.moisSuivant(),R=M.calcul(d,A);
+      const b=R.pays[me],t=M.compte(me,R),simulations={};
+      const V=Object.values(R.villes).filter(v=>v.side===me);
+      V.sort((u,v)=>v.manque[tri]-u.manque[tri]||u.stock[tri]/u.besoin[tri]-v.stock[tri]/v.besoin[tri]||v.perte-u.perte);
+      const v=V.find(q=>q.id===id)||V[0];
+      if(id!==v?.id){projet=null;id=v?.id}
+      if(page==='synthese')for(const edit of Object.keys(M.edits)){
+        const essai=edit===a.edit?R:M.calcul(d,{...A,choix:{...A.choix,[me]:{...a,edit}}});
+        simulations[edit]={...essai.pays[me],solde:essai===R?t.solde:M.compte(me,essai).solde}
+      }
+      const tabs={synthese:'Vue générale',villes:'Villes et ateliers',routes:'Échanges prévus'};
+      if(A.jour>0&&A.pays[me])tabs.journal='Dernier règlement';
+      const mc=$('mcard'),precedent=$('bourse22'),memePage=precedent?.dataset.page===page;
+      const top=memePage?mc.scrollTop:0,liste=memePage?precedent.querySelector('.liste')?.scrollTop||0:0;
+      const contenu=page==='synthese'?`<div class="colonnes"><div>${denrees(b)}${alerte([...V].sort((u,v)=>v.perte-u.perte||u.stock[0]/u.besoin[0]-v.stock[0]/v.besoin[0]))}${politiques(a,simulations)}</div>${tresor(t,b)}</div>`:
+        page==='villes'?registre(V,v,A,a,tri,projet):echanges(page==='journal'?A:R,filtre,me);
+      modal(`<h2>Marchés et échanges</h2><div class="nvWhy"></div><div id="bourse22" data-page="${page}">
+        <div class="paire entete"><span>${esc(sideName(me))} · ${date(S.day)}</span><span>${page==='journal'?'Règlement du '+date(A.jour):'Prévision du '+date(d)+' · '+cal(d).season}</span></div>
+        ${page==='synthese'?situation(t,b):''}
+        <nav>${Object.entries(tabs).map(([k,t])=>bouton('page',t,on(k===page)+` data-valeur="${k}"`)).join('')}${bouton('actualiser','↻','aria-label="Recalculer les prévisions"')}</nav>
+        ${message?`<div role="status">${esc(message)}</div>`:''}
+        ${contenu}
+        <footer>${bouton('eco','Impôts et villes')}${bouton('fermer','Fermer','id="mClose"')}</footer></div>`);
+      mc.classList.add('wide');
+      const corps=$('bourse22');
+      if($('tri22'))$('tri22').onchange=e=>{tri=+e.target.value;id=null;projet=null;afficher()};
+      if($('filtre22'))$('filtre22').onchange=e=>{filtre=e.target.value;afficher()};
+      if(corps.querySelector('.liste'))corps.querySelector('.liste').scrollTop=liste;
+      mc.scrollTop=top;
+      corps.onclick=e=>{
+        const el=e.target.closest('[data-act]');if(!el)return;
+        const {act,valeur,g}=el.dataset;message='';
+        if(act==='fermer')return closeModal();
+        if(act==='eco')return openEco();
+        if(act==='commerce')return openTrade();
+        if(act==='carte'&&id){
+          const n=comNode(id);if(!n)return;
+          closeModal();sel={n:n.i};centerOn(n.x,n.y,Math.max(19,view.s));renderAll();return
+        }
+        if(act==='page'){page=valeur;filtre='tous'}
+        if(act==='bien'){page='villes';tri=+g;id=null;projet=null}
+        if(act==='ville'){page='villes';id=el.dataset.id;projet=null}
+        if(act==='projet')projet=+g;
+        if(['batir','priorite','edit'].includes(act)){
+          const cmd={k:'marches22',action:act,id,valeur,g:projet};
+          if(MP.role==='guest'){
+            mpGuestDiff(cmd);message='Demande transmise à l’hôte. Actualise après confirmation.'
+          }else if(M.decider(me,cmd)){
+            message=act==='batir'?M.travaux[projet]+' · '+M.prixTravaux[projet]+' or engagés.':
+              act==='priorite'?'Ordre de priorité mis à jour.':M.edits[valeur].nom+' · Édit en vigueur.';
+            renderAll();if(MP.role==='host')mpKfSoon(0)
+          }else message='Décision impossible. Vérifie le trésor et la situation de la ville.';
+          projet=null
+        }
+        afficher()
+      }
+    }
+    afficher()
+  }
+  const acces=document.createElement('button');
+  acces.id='bMarches22';acces.type='button';acces.title='Marchés et échanges';
+  acces.innerHTML=symbole(3);acces.onclick=ouvrir;
+  $('bDip').parentElement.appendChild(acces);
+  NV_I.bMarches22=['Marchés','Prix locaux, échanges, ateliers et réserves.','Marchés et échanges'];
+  NV_G[0].ids.splice(1,0,acces.id);
+  const eco=openEco,commerce=comWindow;
+  function lien(){
+    if(!M.actif()||!$('mcard').querySelector('h2'))return;
+    const b=document.createElement('button');b.type='button';b.className='lien22';
+    b.textContent='Marchés · Prévoir le prochain mois →';b.onclick=ouvrir;
+    $('mcard').querySelector('h2').after(b)
+  }
+  openEco=function(){const r=eco.apply(this,arguments);lien();return r};
+  comWindow=function(){const r=commerce.apply(this,arguments);lien();return r};
+  const style=document.createElement('style');
+  style.textContent=`
+  #modal:has(#bourse22){z-index:40}
+  #mcard:has(#bourse22){width:min(1150px,96vw)!important;max-width:1150px!important;max-height:96vh;border:1px solid #af8751;background:radial-gradient(ellipse at 10% 0,#3b3028,transparent 60%),linear-gradient(110deg,#16282a,#0f1e23)!important;color:#f1e5cd;padding:15px 22px;box-shadow:0 20px 80px #080808a0,inset 0 0 0 4px #132328,inset 0 0 0 5px #83644477}
+  #mcard:has(#bourse22)>h2{background:none;color:#f7d595;padding:0;margin:10px 0 0;font:normal 29px Georgia,serif}
+  #mcard:has(#bourse22) .nvTabs{background:#102123}
+  #mcard:has(#bourse22) .nvWhy{display:none}
+  #mcard #bourse22{font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;--trait:#c0ad8136;--or:#f4cc83;--pale:#bec8bf;color:#f3ecdc}
+  #mcard #bourse22 .pos{color:#92d5b2}#mcard #bourse22 .neg{color:#ffae8a}
+  #mcard #bourse22 .mu,#mcard #bourse22 small{color:var(--pale);font:12px/1.35 system-ui,sans-serif}
+  #mcard #bourse22 small{display:block;margin:4px 0}
+  #mcard #bourse22 button,#mcard #bourse22 select,#mcard .lien22{font:14px/1.26 system-ui,sans-serif;text-transform:none;letter-spacing:normal;padding:8px 11px;background:#14272b;border:1px solid #9f855c;border-radius:3px;color:#f4dfb7;box-shadow:none;white-space:normal;cursor:pointer}
+  #mcard #bourse22 button:hover,#mcard #bourse22 select:hover,#mcard .lien22:hover{background:#36453e;border-color:#e6c478}
+  #mcard #bourse22 button:focus-visible,#mcard #bourse22 select:focus-visible{outline:2px solid #f7d69a;outline-offset:2px}
+  #mcard #bourse22 button[aria-pressed="true"],#mcard #bourse22 .financer{background:#715130;border-color:#f2ce86;color:#fff3d5;box-shadow:inset 0 2px #ffcf7a}
+  #mcard #bourse22 button:disabled{opacity:.6;cursor:default}
+  #mcard #bourse22 .chiffres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:9px 0 12px;padding:12px 0;background:#08191781;border-block:1px solid #a28759}
+  #mcard #bourse22 .chiffres div{padding:0 16px;font-size:12px;letter-spacing:.055em;color:var(--pale);border-right:1px solid var(--trait)}
+  #mcard #bourse22 .chiffres b{display:block;font:normal 27px/1.2 Georgia,serif;letter-spacing:0;margin-top:3px}
+  #mcard #bourse22 .chiffres small{display:inline;color:inherit;font-size:15px}
+  #mcard #bourse22 .chiffres b:not(.neg,.pos){color:var(--or)}
+  #mcard #bourse22 nav,#mcard #bourse22 footer,#mcard #bourse22 .invest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+  #mcard #bourse22 nav button:last-child,#mcard #bourse22 footer button:last-child{margin-left:auto}
+  #mcard #bourse22 .colonnes{display:grid;grid-template-columns:minmax(0,1.73fr) minmax(0,1fr);gap:12px}
+  #mcard #bourse22 .local{grid-template-columns:1fr 1.2fr}
+  #mcard #bourse22 section{min-width:0;padding:13px 16px;background:linear-gradient(110deg,#21343699,#0a171b80);border:1px solid #99835a90}
+  #mcard #bourse22 h3{color:#f6d49c;font:normal 21px/1.2 Georgia,serif;margin:0 0 8px;text-transform:none;letter-spacing:0}
+  #mcard #bourse22 .paire{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--trait)}
+  #mcard #bourse22 .entete{border:0;color:#e3c693;letter-spacing:.04em;font-size:13px;padding-bottom:0}
+  #mcard #bourse22 .denree,#mcard #bourse22 .rang,#mcard #bourse22 .trajet{display:grid;grid-template-columns:1.32fr .78fr 1fr 1.1fr .86fr .83fr;align-items:center;gap:4px;width:100%;padding:8px 3px;text-align:right;border:0;border-bottom:1px solid var(--trait);background:transparent;color:inherit}
+  #mcard #bourse22 .denree>span:first-child,#mcard #bourse22 .rang>span:first-child,#mcard #bourse22 .trajet>span:first-child{text-align:left}
+  #mcard #bourse22 .denree>span:first-child{display:flex;align-items:center;gap:8px}
+  #mcard #bourse22 .denree svg{color:#e7bf77}
+  #mcard #bourse22 .cours{width:100%;height:28px}
+  #mcard #bourse22 .horizon{display:block;width:100%;height:132px;margin:4px 0 2px}
+  #mcard #bourse22 .rang{grid-template-columns:1.64fr repeat(3,1fr);padding:5px 6px}
+  #mcard #bourse22 .trajet{grid-template-columns:2fr 1fr 1fr .66fr .74fr .75fr;padding:6px}
+  #mcard #bourse22 .leg{font-size:11px;letter-spacing:.015em;color:#c4cabd}
+  #mcard #bourse22 .liste{max-height:51vh;overflow:auto;scrollbar-color:#ae8f58 #0f1e22}
+  #mcard #bourse22 .politiques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+  #mcard #bourse22 .politiques button{padding:10px;text-align:left}
+  #mcard #bourse22 .politiques span{display:block;font-size:13px;line-height:1.45}
+  #mcard #bourse22 .politiques b{display:block;font:16px Georgia,serif;margin-bottom:4px}
+  #mcard #bourse22 .note,#mcard #bourse22 .alerte,#mcard #bourse22 [role=status]{background:#bc9d6020;padding:9px 12px;margin:9px 0;border-left:2px solid #b69258}
+  #mcard #bourse22 .alerte{display:flow-root;line-height:30px}
+  #mcard #bourse22 .alerte button{float:right;margin-left:5px;padding:5px 10px}
+  #mcard #bourse22 [role=status]{color:#b4e6bb;padding:5px 9px}
+  @media(max-width:960px){
+    #mcard #bourse22 .colonnes{grid-template-columns:1fr}
+    #mcard #bourse22 .liste{max-height:34vh}
+    #mcard #bourse22 .chiffres{grid-template-columns:1fr 1fr;row-gap:10px}
+  }
+  @media(max-width:620px){
+    #modal:has(#bourse22){padding:4px}
+    #mcard:has(#bourse22){padding:12px;max-width:98vw!important;min-width:0!important}
+    #mcard #bourse22 section{padding:8px}
+    #mcard #bourse22 .politiques{grid-template-columns:1fr}
+    #mcard #bourse22 .denree{grid-template-columns:1.22fr .83fr .8fr .78fr}
+    #mcard #bourse22 .denree>:nth-child(3),#mcard #bourse22 .denree>:nth-child(4),#mcard #bourse22 .trajet>:nth-child(2),#mcard #bourse22 .trajet>:nth-child(5){display:none}
+    #mcard #bourse22 .trajet{grid-template-columns:1.5fr .85fr .53fr .62fr}
+    #mcard #bourse22 .chiffres div{padding:0 7px}
+    #mcard #bourse22 .chiffres b{font-size:21px}
+    #mcard #bourse22 button,#mcard #bourse22 select{font-size:12px}
+  }
+
+  #mcard #bourse22 .politiques button[aria-pressed=true] b:before{content:"✓ ";color:#ffda8e}
+  #mcard #bourse22 .rang[aria-pressed=true]{border-left:3px solid #f8ce80}
+  #mcard #bourse22 .horizon{background:linear-gradient(0deg,#0b1d21a8,transparent)}
+  #mcard #bourse22 .invest button{flex:1;white-space:normal}
+  #mcard #bourse22 .local .note{padding:6px 8px}
+  #mcard #bourse22 .local .paire{padding:3px 0}
+  #mcard #bourse22 .local h3{margin:0}
+  #mcard #bourse22 .local .invest{margin-bottom:6px}
+  #mcard #bourse22 .financer{width:100%}
+  @media(max-width:620px){
+    #mcard #bourse22 .local .paire{gap:3px}
+  }
+  `;
+  document.head.appendChild(style)
+}
 /* ================= PAYSAGES ET INTERFACE 1607 ================= */
 // Dessins originaux en coordonnées locales. Aucun tirage dans le générateur de la partie.
 const paysage1607=(()=>{

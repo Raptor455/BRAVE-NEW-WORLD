@@ -6,7 +6,7 @@
 //
 // L'hôte commence la campagne de 1607 avec la France et ouvre un salon (?mplocal : liaison locale,
 // sans serveur). L'invité rejoint et tient l'Angleterre. Vérifie :
-//   1. que l'invité est prêt, sur la carte du monde, à la date de l'hôte après 20 jours de jeu ;
+//   1. que l'invité est prêt, sur la carte du monde, à la date de l'hôte après 32 jours de jeu ;
 //   2. qu'un ordre de marche donné par l'invité à une armée anglaise arrive chez l'hôte ;
 //   3. que l'Angleterre n'est plus jouée par l'IA chez l'hôte ;
 //   4. qu'aucune erreur JavaScript n'est levée dans l'une ou l'autre page.
@@ -69,10 +69,21 @@ async function main() {
     await B.ev(`(MP.nick='Anglais',mpJoin('${code}','ang'),1)`);
     await B.waitForFunction(() => window.__ev('!!MP.ready'), null, { timeout: 120000 });
 
+    // La décision invitée passe par l’hôte, qui déduit le pays de la
+    // connexion. Le numéro de puissance envoyé par le client est ignoré.
+    await B.ev("mpGuestDiff({k:'marches22',action:'edit',valeur:'reserve',side:'fra'});true");
+    await A.waitForFunction(()=>window.__ev("S.marches22?.choix.ang?.edit==='reserve'"),null,{timeout:30000});
+    assert.equal(await A.ev("S.marches22.choix.fra?.edit||'libre'"),'libre');
+    await B.waitForFunction(()=>window.__ev("S.marches22?.choix.ang?.edit==='reserve'"),null,{timeout:30000});
+
     const d0 = await A.ev('try{closeM()}catch(e){};S.paused=false;S.speed=10;S.day'); await A.bringToFront();
-    await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 20, d0, { timeout: 240000, polling: 1000 });
+    await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 32, d0, { timeout: 240000, polling: 1000 });
     await A.ev('S.paused=true;true'); await A.waitForTimeout(3500);
 
+    const marche=P=>P.ev('JSON.stringify(S.marches22)');
+    const registre=await marche(A);
+    assert.ok(JSON.parse(registre).jour>=30,'première clôture des marchés');
+    assert.deepEqual(JSON.parse(await marche(B)),JSON.parse(registre),'mêmes stocks chez les deux joueurs');
     const ordre = JSON.parse(await B.ev(`(()=>{const a=S.armies.find(x=>x.side==='ang'&&!x.g&&!x.dead&&!x.ship);if(!a)return 'null';
       const n=N.filter(n=>!n.col&&n.i!==a.at).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
       order(a,n.x,n.y,n.i);return JSON.stringify({id:a.id,vers:n.n})})()`));
@@ -85,7 +96,7 @@ async function main() {
     console.log(JSON.stringify(bilan, null, 1));
     await B.screenshot({ path: path.join(RAPPORT, 'deux-monde-invite.jpg'), quality: 85 });
 
-    assert.ok(ha.jour >= d0 + 20, 'vingt jours joués chez l\'hôte');
+    assert.ok(ha.jour >= d0 + 32, 'trente-deux jours joués chez l\'hôte');
     assert.ok(hb.pret && hb.role === 'guest', 'invité prêt');
     assert.ok(Math.abs(ha.jour - hb.jour) < 0.5, `même date des deux côtés (${ha.jour} / ${hb.jour})`);
     assert.equal(hb.villes, ha.villes, 'même carte des deux côtés');
@@ -95,7 +106,7 @@ async function main() {
     assert.ok(ordre, 'une armée anglaise à terre à commander');
     assert.ok(recu, 'l\'ordre de l\'invité arrive chez l\'hôte');
     assert.deepEqual([...A.errs, ...B.errs], [], 'aucune erreur JavaScript');
-    console.log('OK · partie à deux sur la carte du monde en 1607 : invité anglais prêt, 20 jours synchronisés, ordre reçu par l\'hôte');
+    console.log('OK · partie à deux sur la carte du monde en 1607 : invité anglais prêt, 32 jours synchronisés, ordre reçu par l\'hôte');
   } finally {
     for (const p of [A, B]) if (p) await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }).catch(() => {});
     await br.close(); srv.close();

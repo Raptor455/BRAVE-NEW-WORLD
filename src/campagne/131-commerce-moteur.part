@@ -67,7 +67,7 @@ function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
   // le marché d'Europe se remet peu à peu ; son humeur varie un peu
   for(const g of MCK){C.G[g]=Math.round(C.G[g]*.85*10)/10;C.dr[g]=Math.max(.8,Math.min(1.2,C.dr[g]+(Math.random()-.5)*.08+(1-C.dr[g])*.1))}
   // entrepôts d'Europe : les villes de la métropole fabriquent les produits d'Europe
-  for(const s of SL){const E=C.eu[s]=C.eu[s]||{manuf:0};let q=0;for(const n of N)if(!n.col&&!comAmer(n)&&ownerN(n.i)===s)q+=[.5,1,2,4][n.size]||0;E.manuf=Math.min(600,Math.round((E.manuf+q)*10)/10)}
+  for(const s of SL){const E=C.eu[s]=C.eu[s]||{manuf:0};let q=0;for(const n of N)if(!n.col&&!comAmer(n)&&ownerN(n.i)===s)q+=[.5,1,2,4][n.size]||0;E.manuf=Math.min(600,Math.round((E.manuf+q*marches22.ateliers(s))*10)/10)}
   // colonies : production, consommation des produits d'Europe
   for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
     let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
@@ -164,9 +164,11 @@ function comArrive(c){if(c.charte)return atlLivrer(c);const C=comV(),B=comNode(c
     const v=comCredit(s,'manuf',q*MCH.manuf.p*.35);if(s===ME()&&q)comJ(`${B.n} reçoit ${Math.round(q)} balles de produits d'Europe (+${Math.round(v)} or de marge).`,false);return}
   // en Europe : vente au marché
   if(!B||ownerN(B.i)!==s){const H=comHome(s,B||{x:c.x,y:c.y});if(!H){C.lost[s]=(C.lost[s]||0)+1;return}c.b=H.id;c.bn=H.n}
+  const reserve=marches22.debarquer(s,comNode(c.b),c.cargo);
+  if(reserve)comJ('Réserves de '+c.bn+' · '+reserve+' retirés de la vente.',s===ME());
   let v=0;for(const g in c.cargo)v+=comSell(s,g,c.cargo[g]);C.arr[s]=(C.arr[s]||0)+1;
   if(c.k==='flota'){C.fl.n++;comJ(`La flotte de l'argent est entrée à ${c.bn} : ${comCargoTxt(c.cargo)}, ${Math.round(v)} or pour ${sideName(s)}.`,true);return}
-  if(s===ME())comJ(`Arrivé à ${c.bn} depuis ${c.an} : ${comCargoTxt(c.cargo)} vendus ${Math.round(v)} or.`,true);
+  if(s===ME()&&(!reserve||v>0))comJ(`Arrivé à ${c.bn} depuis ${c.an} : ${comCargoTxt(c.cargo)} vendus ${Math.round(v)} or.`,true);
   // retour vers la colonie avec des produits d'Europe
   const H=comNode(c.home),E=C.eu[s];if(!H||ownerN(H.i)!==s||!E)return;const q=Math.min(E.manuf||0,Math.round(8*(H.size+1)));if(q<1)return;
   E.manuf=Math.round((E.manuf-q)*10)/10;const r=comMk(s,'mer',comNode(c.b),H,{manuf:q},{ret:1});r.an=c.bn}
