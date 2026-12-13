@@ -51,11 +51,22 @@ module.exports = async function milan(p, dir) {
   const save=await p.evaluate(()=>localStorage.getItem('bnw.monde.v1'));
   const reference=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','milan-1607.json'),'utf8'));
   const summary=s=>[s.bnw,s.peo,s.day,s.gold.esp,s.armies.length,s.armies.filter(a=>a.side==='esp').map(a=>[a.at,a.food,a.units.map(u=>[u.t,u.men])])];
-  assert.deepEqual(summary(JSON.parse(save)),summary(reference));
+  // MILAN_MAJ=1 : le départ a changé exprès (armées, effectifs) ; on réécrit la partie de référence au lieu de la comparer
+  if(process.env.MILAN_MAJ){fs.writeFileSync(path.join(__dirname,'fixtures','milan-1607.json'),save);console.log('      référence milan-1607.json réécrite')}
+  else assert.deepEqual(summary(JSON.parse(save)),summary(reference));
   // Repasser par le chargeur de campagne et la migration des anciennes sauvegardes.
   await p.evaluate(json=>localStorage.setItem('bnw.monde.v1',json),JSON.stringify(reference));
   const restored=await p.ev('(()=>{S=load();fixOldSave();afterLoad();return JSON.stringify(S)})()');
-  assert.deepEqual(summary(JSON.parse(restored)),summary(reference));
+  if(!process.env.MILAN_MAJ)assert.deepEqual(summary(JSON.parse(restored)),summary(reference));
+  // Une partie d'avant les effectifs historiques (régiments de 2 400, garnisons en régiments) : convertie par le chargeur (bloc 168).
+  const avant=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','milan-1607-avant-effectifs.json'),'utf8'));
+  await p.evaluate(json=>localStorage.setItem('bnw.monde.v1',json),JSON.stringify(avant));
+  const conv=JSON.parse(await p.ev('(()=>{S=load();fixOldSave();afterLoad();return JSON.stringify(S)})()'));
+  const spi=a=>a.find(x=>x.name==='Ambrogio Spinola').units.map(u=>[u.t,u.men]),plein={tercio:[3000,1500],mousquet:[2400,1200],arquebuse:[2400,1200],enfants:[1200,600],cuirass:[1000,500],chevleg:[1200,600],dragons:[1200,600],canleg:[48,48],canlourd:[64,64]};
+  assert.equal(conv.eff17,1);
+  assert.deepEqual(spi(conv.armies),spi(avant.armies).map(([t,m])=>[t,m*plein[t][1]/plein[t][0]]));
+  assert.ok(conv.armies.filter(a=>a.g&&a.side==='esp').every(a=>a.units.every(u=>u.t==='cpresidio'||u.t==='milice')));
+  await p.evaluate(json=>localStorage.setItem('bnw.monde.v1',json),save);await p.ev('(()=>{S=load();fixOldSave();afterLoad();return true})()');
   fs.writeFileSync(path.join(dir,'milan-depart.json'),save);
   fs.writeFileSync(path.join(dir,'milan-terrain.json'),JSON.stringify(report,null,2));
   assert.deepEqual(p.errs,[]);

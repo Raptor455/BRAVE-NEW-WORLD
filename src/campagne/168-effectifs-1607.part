@@ -1,0 +1,80 @@
+// ---------------- EFFECTIFS HISTORIQUES DE 1607 (bloc 168, décembre 2026, choix de Baptiste : « restons historiques ») ----------------
+// Avant : un régiment de ligne comptait 2 400 hommes, chaque bourg gardait 5 régiments, l'Espagne alignait 780 000 hommes.
+// Maintenant, pour les troupes de 1607 seulement (les scénarios antiques gardent leur échelle) :
+//   - le régiment de ligne compte 1 200 hommes (dix compagnies de 120), le tercio 1 500, la cavalerie 500 à 600,
+//     les tirailleurs et les partis de guerre amérindiens 600 ; une batterie garde ses 48 ou 64 servants ;
+//   - les places sont gardées par des compagnies : la compagnie de garnison (240 hommes, soldée ; « de presidio » pour
+//     l'Espagne, des vétérans mieux payés) et la milice bourgeoise (120 hommes, levée par la ville). Elles ne quittent pas
+//     leurs murs. Une compagnie derrière un rempart pèse autant qu'un régiment d'avant dans la résolution des sièges :
+//     le nombre d'unités par ville, leur force et leur solde sont calés sur la mesure d'avant (main 7f5170f : unité soldée
+//     52 à 57 or, 76 pour l'Espagne ; milice moitié moins forte, payée un cinquième), donc ni l'économie ni l'équilibre
+//     des guerres ne bougent ;
+//   - outre-mer, les détachements de départ sont des compagnies franches de 120 hommes ;
+//   - les hommes mobilisables d'une ville (bloc 058) sont divisés par deux, comme les régiments qu'ils remplissent.
+// Tout le reste du jeu compte par régiment (coût, solde, vivres, places à bord, force) et ne bouge pas.
+// La bataille applique la même table (src/bataille/024). Les anciennes parties de 1607 sont converties une fois (S.eff17).
+const EFF_1607={piquiers:2,mousquet:2,arquebuse:2,tercio:2,enfants:2,cuirass:2,reitres:2,chevleg:2,dragons:2,guerriers:2,tireurs:2,cgarn:2,cpresidio:2,milice:2,cfranche:2};
+const EFF_POP=.5;
+function effScale(){for(const k in EFF_1607){const t=UT[k];if(!t)continue;if(t.m0==null)t.m0=t.men;t.men=t.m0*EFF_1607[k]}}
+effScale();
+const effOn=()=>{try{return bnwOn()}catch(e){return false}};
+// nation amérindienne (ses guerriers gardent ses villages) ou État d'Europe (compagnies et milice)
+// compagnie soldée d'une place selon son maître
+const effGar=o=>o==='esp'&&UT.cpresidio?'cpresidio':'cgarn';
+function effNat(f){try{return !!(FAC[f]&&FAC[f].a&&typeof NATIONS_1607!=='undefined'&&NATIONS_1607[f])}catch(e){return false}}
+// une ancienne partie de 1607 : régiments ramenés à la nouvelle échelle, garnisons changées en compagnies, réserves d'hommes divisées
+function effMigre(){if(!S||!S.bnw||S.eff17)return 0;S.eff17=1;let n=0;
+  for(const a of S.armies||[]){const gar=a.g&&!effNat(a.side);
+    for(const u of a.units||[]){const T=UT[u.t];if(!T)continue;
+      if(gar&&!T.gar){const plein=(T.m0!=null?T.m0*MEN_K:T.men)*(u.gm?EQ_MIL_K:1),f=Math.max(.1,Math.min(1,u.men/Math.max(1,plein))),t=u.gm?'milice':effGar(a.side);
+        u.t=t;u.men=Math.round(UT[t].men*f);delete u.d;delete u.ds;delete u._mil;n++}
+      else if(EFF_1607[u.t]&&T.m0!=null&&!T.gar&&u.t!=='cfranche'){u.men=u.men*EFF_1607[u.t]/MEN_K;n++}}}
+  if(S.pop)for(const id in S.pop)S.pop[id]*=EFF_POP;
+  if(S.popRes)for(const id in S.popRes)S.popRes[id]*=EFF_POP;
+  return n}
+{const _ng=newGame;newGame=function(){effScale();const r=_ng.apply(this,arguments);try{if(S&&S.bnw)S.eff17=1}catch(e){}return r}}
+{const _al=afterLoad;afterLoad=function(){try{effScale();effMigre()}catch(e){console.error(e)}return _al.apply(this,arguments)}}
+// la milice que lève une ville de 1607 : milice bourgeoise (les nations amérindiennes gardent leurs guerriers)
+{const _gt=garTypes;garTypes=function(o,a){if(effOn()&&!effNat(o))return ['milice'];return _gt.apply(this,arguments)}}
+// la milice bourgeoise est déjà à son effectif : ni demi-effectif ni modèle d'atelier (bloc 084)
+{const _em=eqMilUnit;eqMilUnit=function(u,side){if(u&&UT[u.t]&&UT[u.t].gar)return;return _em.apply(this,arguments)}}
+// la milice coûte moitié moins qu'une compagnie soldée (sa force) mais la ville paie la même part qu'avant : deux cinquièmes
+// de sa solde au lieu d'un cinquième (bloc 058, MIL_PAYE)
+{const _inc=income;income=function(side){const r=_inc.apply(this,arguments);try{if(effOn()&&r&&typeof r.up==='number'){let x=0;
+  for(const a of S.armies)if(a.side===side&&!a.dead)for(const u of a.units)if(u.gm&&u.t==='milice')x+=uCost(u)/12*(a.inG?.5:1)*MIL_PAYE;
+  if(x)return Object.assign({},r,{up:Math.round(r.up+x)})}}catch(e){}return r}}
+// une compagnie de garnison ou de milice ne passe pas dans une armée de campagne
+{const _mu=moveUnit;moveUnit=function(from,to,u){if(u&&UT[u.t]&&UT[u.t].gar&&to&&!to.g)return false;return _mu.apply(this,arguments)}}
+// les boutons « Fusionner » et « Détacher » (bloc 026) déplacent les unités sans passer par moveUnit : une compagnie de garnison
+// retrouvée dans une armée de campagne rentre dans la garnison de sa ville (ou de la ville amie la plus proche)
+function effRentre(){if(!effOn()||!S||!S.armies)return 0;let k=0;
+  for(const a of S.armies.slice()){if(a.g||a.dead||!a.units||!a.units.some(u=>UT[u.t]&&UT[u.t].gar))continue;
+    const L=a.units.filter(u=>UT[u.t]&&UT[u.t].gar);let n=a.at!=null&&N[a.at]&&!N[a.at].col&&ownerN(a.at)===a.side?N[a.at]:null;
+    if(!n)try{n=nearestNode(a.x,a.y,m=>!m.col&&m.size>=1&&ownerN(m.i)===a.side)}catch(e){}
+    a.units=a.units.filter(u=>!L.includes(u));k+=L.length;
+    if(n){let g=garArmy(n,a.side);if(!g){g={id:S.uid++,side:a.side,name:'Garnison '+deN(n.n),x:n.x,y:n.y,at:n.i,legs:[],units:[],scout:0,cool:0,g:true,mor:65};S.armies.push(g)}g.units.push(...L)}
+    if(!a.units.length){a.dead=true;S.armies=S.armies.filter(x=>x!==a);try{if(sel&&sel.a===a)sel=null}catch(e){}}}
+  if(k)try{syncGens()}catch(e){}return k}
+{const _ra=renderAll;renderAll=function(){try{effRentre()}catch(e){console.error(e)}return _ra.apply(this,arguments)}}
+{const _dE=daily;daily=function(d){try{effRentre()}catch(e){console.error(e)}return _dE.apply(this,arguments)}}
+// hommes mobilisables : à l'échelle des régiments
+{const _pm=popMax;popMax=function(n){const m=_pm.apply(this,arguments);return effOn()?Math.round(m*EFF_POP):m}}
+// contingents d'alliés et de tributaires (blocs 057, 077, 087) : de l'infanterie de 1607
+{const _po=poolOf;poolOf=function(f){if(effOn()&&!effNat(f))return Math.random()<.6?'mousquet':'piquiers';return _po.apply(this,arguments)}}
+// plafond des armées de campagne de l'ordinateur, en régiments : ce qu'une couronne de 1607 pouvait solder en temps de paix
+// (moitié en plus quand elle est en guerre contre une autre puissance). Sans lui, le Portugal passait de 4 à 39 régiments en
+// deux ans. Au-delà, l'ordinateur garde son or (trésor de guerre) ; le joueur n'a pas de plafond, sa bourse en tient lieu.
+const EFF_PLAFOND={esp:60,fra:30,hol:36,ang:18,por:10,sue:18,dan:16},EFF_GUERRE=1.5;
+function effPlafond(side){const p=EFF_PLAFOND[side];if(!p)return Infinity;let g=false;try{g=sidesList().some(o=>o!==side&&atWar(side,o))}catch(e){}return Math.round(p*(g?EFF_GUERRE:1))}
+const effRegs=side=>S.armies.reduce((s,a)=>s+(a.side===side&&!a.dead&&!a.g?a.units.filter(u=>UT[u.t]&&!UT[u.t].gar&&u.t!=='cfranche'&&!UT[u.t].nc).length:0),0);
+const effFile=side=>{let k=0;for(const id in S.q||{}){const q=S.q[id];if(q&&q.side===side&&UT[q.t]&&!UT[q.t].nc)k++}return k}; // recrues en cours de levée
+const effPlein=side=>{try{return effOn()&&effRegs(side)+effFile(side)>=effPlafond(side)}catch(e){return false}};
+{const _ar=aiRecruit;aiRecruit=function(side){if(effPlein(side))return;return _ar.apply(this,arguments)}}
+{const _am=aiRecruitMany;aiRecruitMany=function(side){if(effPlein(side))return;return _am.apply(this,arguments)}}
+// base de solde d'une unité : la milice bourgeoise est comptée au tarif d'une compagnie soldée (pour les règles d'entretien, bloc 165)
+const effSolde=u=>uCost(u)*(u&&u.t==='milice'?2:1);
+// bilan des effectifs par camp : {camp:{reg, cie, campagne, garnison, total}} (contrôle outils/controle/effectifs1607.js)
+function effBilan(){const o={};for(const a of S.armies||[]){if(a.dead)continue;const e=o[a.side]=o[a.side]||{reg:0,cie:0,campagne:0,garnison:0,total:0};
+  for(const u of a.units){const T=UT[u.t];if(!T)continue;if(T.gar||u.t==='cfranche')e.cie++;else e.reg++;const m=Math.round(u.men);if(a.g)e.garnison+=m;else e.campagne+=m;e.total+=m}}return o}
+window.__eff={effRentre,EFF_PLAFOND,effPlafond,effRegs,effSolde,EFF_1607,EFF_POP,effNat,effMigre,effBilan,effScale};
+// ---------------- FIN EFFECTIFS HISTORIQUES DE 1607 ----------------

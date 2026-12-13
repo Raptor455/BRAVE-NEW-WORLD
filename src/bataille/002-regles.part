@@ -52,7 +52,15 @@ const T={
   canleg:{name:"Canons légers",kind:"art",men:12,w:40,d:24,speed:7,turn:.6,atk:2,def:.7,morale:85,tough:3,charge:1,nspl:4,ranged:{range:600,dmg:14,cd:12,gun:'canon',ball:1,can:{range:190,dmg:22}}},
   canlourd:{name:"Canons lourds",kind:"art",men:16,w:44,d:28,speed:3.5,turn:.35,atk:2,def:.8,morale:90,tough:4,charge:1,nspl:3,ranged:{range:900,dmg:22,cd:20,gun:'canon',ball:1,can:{range:220,dmg:30}}},
   guerriers:{name:"Guerriers amérindiens",kind:"skirm",men:300,w:62,d:12,speed:22,turn:1.8,atk:7.5,def:.85,morale:95,tough:1,charge:1.4,forest:1,ranged:{range:140,dmg:5,cd:2.6}},
-  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}}
+  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}},
+  /* ---- Effectifs historiques (campagne, bloc 168) : les compagnies des places et des postes d'outre-mer.
+     Une compagnie de garnison (240 hommes) ou de presidio tient sa place comme un régiment : dix petits carrés, mêmes pertes
+     en proportion (facteur d'effectif 0,4 dans le bloc 024). La milice bourgeoise (120 hommes) vaut moitié moins.
+     La compagnie franche (120 hommes) aligne trois carrés. ---- */
+  cgarn:{name:"Compagnie de garnison",kind:"inf",men:600,w:84,d:24,speed:13,turn:.75,atk:4.5,def:.9,morale:95,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  cpresidio:{name:"Compagnie de presidio",kind:"inf",men:600,w:84,d:24,speed:12,turn:.7,atk:5.5,def:1.05,morale:110,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  milice:{name:"Milice bourgeoise",kind:"inf",men:300,w:84,d:24,speed:13,turn:.75,atk:4,def:.8,morale:70,tough:1,charge:1,ranged:{range:120,dmg:7,cd:6.5,gun:'arquebuse',rk:5}},
+  cfranche:{name:"Compagnie franche",kind:"inf",men:180,w:48,d:24,speed:14,turn:.8,atk:5,def:.9,morale:95,tough:1,charge:1,nspl:3,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}}
 };
 // Peuples jouables à venir : composition de chaque armée (type de régiment → nombre) et couleur de camp
 const PEUPLES={
