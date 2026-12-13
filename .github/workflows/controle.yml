@@ -89,7 +89,7 @@ jobs:
       - name: Reprises de sauvegarde et partie à deux en jeu
         env:
           NODE_PATH: outils/controle/node_modules
-          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise effectifs1607
+          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise effectifs1607 equilibre-empire
         run: |
           echec=0
           for t in $TESTS; do
