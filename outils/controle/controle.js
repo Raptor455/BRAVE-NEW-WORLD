@@ -31,6 +31,9 @@
 //  14. qu'une colonie y fonde 2 villages et 1 fort en un an, qu'un bourg de 2 000 habitants y devienne ville, et que la reprise
 //      d'une sauvegarde redonne les mêmes villages, villes et zones explorées (étape « colonie »).
 //
+//  Parties témoins, à la demande : seul=milan (Italie du Nord, milan.js) et seul=quebec (Québec 1608, quebec.js), chacune avec
+//      sa sauvegarde figée dans outils/controle/fixtures/.
+//
 //   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, commerce, nations, colonie)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
@@ -118,10 +121,11 @@ async function main() {
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
   // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
-  if (['milan','projection','godot','plaine','atlantique'].includes(SEUL)) {
+  if (['milan','quebec','projection','godot','plaine','atlantique'].includes(SEUL)) {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
       if (SEUL === 'milan') await require('./milan.js')(p, RAPPORT);
+      else if (SEUL === 'quebec') await require('./quebec.js')(p, RAPPORT);
       else if (SEUL === 'projection') await require('./projection.js')(p, RAPPORT);
       else if (SEUL === 'atlantique') await require('./atlantique-jeu.js')(p, RAPPORT);
       else if (SEUL === 'plaine') await require('./plaine.js')(p, base, DEPOT, RAPPORT);
