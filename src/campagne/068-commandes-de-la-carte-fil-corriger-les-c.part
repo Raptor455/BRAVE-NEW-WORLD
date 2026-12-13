@@ -14,7 +14,7 @@ function cmdMove(e){const d=drag;if(e.pointerId!==d.id)return true;
 let GRP=[],GRPlead=null;                                   // armées sélectionnées en plus de sel.a
 const grpOk=a=>a&&!a.dead&&isMine(a)&&!a.ship&&S.armies.includes(a);
 const grpScr=a=>{const [x,y]=toScreen(...a._p);
-  if(MONDE&&view.s>=.55&&a.g&&!a.inG&&!a.legs.length){const [dx,dy]=decalage1607(a);return [x+dx,y+dy]}
+  if(MONDE&&view.s>=.55&&((a.inG&&a.at!=null)||(!a.inG&&a.g&&!a.legs.length))){const [dx,dy]=decalage1607(a);return [x+dx,y+dy]}
   return [x+(a.inG?16:0),y-(a.inG?10:a.g?0:18)]};
 function grpSync(){if(!sel||!sel.a||sel.a!==GRPlead){GRP=[];GRPlead=null;return}GRP=GRP.filter(a=>grpOk(a)&&a!==sel.a)}
 function grpSet(list){list=list.filter(grpOk);if(!list.length)return false;sel={a:list[0]};GRPlead=list[0];GRP=list.slice(1);preview=null;renderAll();return true}

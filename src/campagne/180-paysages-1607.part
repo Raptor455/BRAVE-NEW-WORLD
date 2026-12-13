@@ -55,14 +55,23 @@ const paysage1607=(()=>{
     const ombre=g.createRadialGradient(0,3,20,0,3,61);
     ombre.addColorStop(0,'#392511d9');ombre.addColorStop(1,'#49331a00');
     rond(g,ombre,0,3,62,50);
-    for(let i=0;i<55;i++){
+    // Bosquets discontinus, lumière commune aux toits et au relief.
+    const foret=nord?'#34452e':'#495327';
+    for(let i=0;i<78;i++){
       const a=i*2.4,l=42+r(i)*12,x=l*Math.cos(a),y=l*Math.sin(a)*.72;
-      rond(g,'#43361675',x+2,y+1,3,2);rond(g,i%3?'#46512b':'#69703a',x,y,2,2+r(i+17)*3)
+      if(Math.sin(a*5+r(23)*6)>.6)continue;
+      const h=2+r(i+17)*3;
+      rond(g,'#322d1ea8',x+2,y+1,3,2);
+      rond(g,foret,x,y,2.3,h);
+      rond(g,i%3?'#748042':'#919352',x-.7,y-h*.38,1.6,h*.66);
+      rond(g,'#e2d17f80',x-1,y-h*.68,.8,h*.28)
     }
     const path=new Path2D();
     for(let i=0;i<4*faces;i++){
       const a=i*Math.PI/(2*faces)+r(501)*.45,l=(i%4===0?50:i%2===0?38:42)*(1+.09*(r(i+800)-.5));
-      path.lineTo(l*Math.cos(a),l*.73*Math.sin(a))
+      // La silhouette s'allonge au bord de l'eau et varie d'une cité à l'autre.
+      const rive=n.port?1-.21*Math.max(0,Math.sin(a)):1;
+      path.lineTo(l*Math.cos(a),l*(.68+.15*r(401))*Math.sin(a)*rive)
     }
     path.closePath();g.fillStyle='#b48c61';g.fill(path);
     const enceinte=grand||mur;
@@ -89,13 +98,29 @@ const paysage1607=(()=>{
     if(n.lon<-25&&!n.colo&&n.size<2){
       maison(g,0,0,21,10,'#865633')
     }else{
-    const h=grand?25:15;
-    maison(g,0,5,21,h*.8,'#733d2c');
-    for(const x of grand?[-7,7]:[0]){
-      g.fillStyle='#f4dcb1';g.fillRect(x-3,-h,6,h+4);g.fillStyle='#977052';g.fillRect(x,-h,3,h+4);
-      pol(g,nord?'#3e4951':'#7b4432',x-4,-h,x,-h-12-(b.tem||0)*4,x+4,-h);
-      g.fillStyle='#433329';g.fillRect(x-1.6,3-h,2,5)
-    }
+      const h=grand?24+4*r(422):15;
+      const italie=n.lon>=7&&n.lon<18&&n.lat<=46.5&&n.lat>37;
+      const dome=italie&&grand&&n.id!=='milan';
+      if(dome){
+        maison(g,0,2,25,21,'#984826');
+        g.fillStyle='#e2bd8d';g.fillRect(-8,-19,16,12);
+        rond(g,'#86452b',0,-19,9,9);rond(g,'#d27d45',-2,-20,6,8);
+        trait(g,'#f2c692',1,0,-19,0,-30);
+        rond(g,'#fff1b8',0,-30,1.3)
+      }else{
+        maison(g,0,5,21,h*.8,'#733d2c');
+        for(const x of grand?[-7,7]:[0]){
+          g.fillStyle='#f4dcb1';g.fillRect(x-3,-h,6,h+4);g.fillStyle='#977052';g.fillRect(x,-h,3,h+4);
+          if(n.id==='paris'){
+            g.fillStyle='#645044';g.fillRect(x-3,-h-2,6,2);
+            for(const j of [-2,0,2])g.fillRect(x+j-.5,-h-4,1,3)
+          }else{
+            pol(g,nord?'#3e4951':'#7b4432',x-4,-h,x,-h-12-(b.tem||0)*4,x+4,-h);
+            if(n.id==='milan')for(const j of [-4,4])pol(g,'#f1d9ad',x+j-1,-h+8,x+j,-h-7,x+j+1,-h+8)
+          }
+          g.fillStyle='#433329';g.fillRect(x-1.6,3-h,2,5)
+        }
+      }
     }
     if(cache.size>=96)cache.delete(cache.keys().next().value);
     cache.set(key,c);return c
@@ -118,35 +143,70 @@ const paysage1607=(()=>{
     }
     ctx.restore();return R
   }
+  // Cultures en kilomètres, avant les cours d'eau et le grain de la carte.
+  // Les parcelles voisines partagent une même courbe de bordure.
+  function cultures(x0,y0,x1,y1,s){
+    if(!VIL.length)return;
+    const densite=ss(1,6,s);
+    for(const v of villagesIn(x0-6,y0-6,x1+6,y1+6)){
+      const k=v.seed??v.id,aleat=i=>hash(k+137,i+53);
+      const saison=seasonAt(v.x,v.y),sud=latOf(v.x,v.y)<45;
+      const ble=saison==='Été'?'#d9b563':saison==='Automne'?'#b28a57':saison==='Hiver'?'#bcb594':'#aaa263';
+      const q=(v.k==='ferme'?.74:v.k==='bourg'?1.24:1)*(.93+.22*aleat(3));
+      ctx.save();ctx.translate(v.x,v.y);ctx.scale(q,q);
+      const angle=vnoise(v.x*.08,v.y*.08)*3+.45*aleat(4);
+      ctx.rotate(angle);
+      const ca=Math.cos(angle)*q,sa=Math.sin(angle)*q;
+      const terre=(a,b)=>landFast(v.x+a*ca-b*sa,v.y+a*sa+b*ca);
+      for(const cote of [-1,1]){
+        if(aleat(9+cote)<.15)continue;
+        ctx.save();ctx.scale(cote,cote);
+        const courbe=(aleat(6+cote)-.5)*1.2;
+        let y=-1.6+aleat(11+cote),x=.34+aleat(19+cote)*.6;
+        const base=1.1+aleat(29+cote)*1.4;
+        for(let i=0;i<6&&y<1.8;i++){
+          const j=50+cote*40+i*9;
+          const h=.29+.54*aleat(j),u=x+(aleat(j+1)-.5)*.44;
+          const l=base*(.54+.57*aleat(j+2)),p=aleat(j+3);
+          const fin=y+h,penche=courbe*l,creux=(aleat(j+4)-.5)*.28;
+          if(!terre(cote*(x+l),cote*(y+penche))||!terre(cote*(x+l+creux),cote*(fin+penche))||
+              !terre(cote*x,cote*y)||!terre(cote*u,cote*fin)){y=fin;x=u;continue}
+          const bord=f=>ctx.quadraticCurveTo(x+l*.55,y+h*f+penche*.17,x+l+creux*f,y+h*f+penche);
+          ctx.globalAlpha=(.22+.18*p)*densite;
+          ctx.fillStyle=p<.32?'#465f37':p<.61?'#93825b':ble;
+          ctx.beginPath();ctx.moveTo(x,y);bord(0);
+          ctx.lineTo(x+l+creux,fin+penche);ctx.quadraticCurveTo(x+l*.55,fin+penche*.17,u,fin);
+          ctx.closePath();ctx.fill();
+          if(s>=8){
+            ctx.strokeStyle=sud&&p<.32?'#354a2a':'#564d31';ctx.lineWidth=.038;ctx.globalAlpha=.17;
+            ctx.beginPath();
+            for(let m=1;m<5;m++){ctx.moveTo(x+(u-x)*m/5,y+h*m/5);bord(m/5)}
+            ctx.stroke()
+          }
+          if(aleat(j+5)<.31){
+            ctx.globalAlpha=densite*.63;
+            for(let m=0;m<12;m++){
+              const t=m/12;
+              if(aleat(900+j*13+m)<.25)continue;
+              const a=x+l*t,b=y+penche*t*(.34+.66*t)+.08*(aleat(1200+j*13+m)-.5);
+              const r=.045+aleat(1500+j*13+m)*.085;
+              rond(ctx,'#332e1d88',a+.06,b+.05,r*1.4,r);
+              rond(ctx,saison==='Hiver'?'#716647':'#405333',a,b,r);
+              rond(ctx,'#acb46899',a-r*.3,b-r*.3,r*.58)
+            }
+          }
+          y=fin;x=u
+        }
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+  }
   function village(v,s){
-    const nord=latOf(v.x,v.y)>48,ouest=lonOf(v.x,v.y)<-25,bourg=v.k==='bourg',ferme=v.k==='ferme';
-    const t=seasonAt(v.x,v.y),hiver=t==='Hiver',k=v.seed||0;
+    const nord=latOf(v.x,v.y)>48,ouest=lonOf(v.x,v.y)<-25,bourg=v.k==='bourg',ferme=v.k==='ferme',k=v.seed||0;
     ctx.save();ctx.translate(v.x,v.y);ctx.scale(1/s,1/s);
     const q=Math.max(.52,Math.min(5,s*.25))*(bourg?1:.74);
     ctx.scale(q,q);
-    // Parcelles orientées par hameau et haies, stables entre deux tuiles.
-    const orientation=hash(k,1)*3;
-    ctx.save();ctx.rotate(orientation);
-    for(let i=0;i<(ferme?4:12);i++){
-      const x=(i%4-2)*9,y=(Math.floor(i/4)-1.5)*10;
-      const p=hash(k,i+31),w=7+p*2,h=9;
-      ctx.fillStyle=hiver?'#c8c0a853':p<.4?'#475d2e70':t==='Été'?'#eab859a8':t==='Automne'?'#bc753d85':'#bcb65b82';
-      ctx.fillRect(x,y,w,h);
-      for(let j=0;j<4;j++){
-        const u=x+j*2,v=y+hash(k+j,i+83);
-        rond(ctx,'#24220f62',u+1,v+.6,1.5,.8);
-        rond(ctx,hiver?'#706449':'#384e24',u,v,1,1.5);
-        rond(ctx,'#b4ac5a92',u-.3,v-.6,.7)
-      }
-    }
-    ctx.restore();
-    for(let i=0;i<(ferme?2:5);i++){
-      ctx.save();ctx.rotate(i*1.25+hash(k,8));ctx.translate(10,0);
-      ctx.fillStyle=hiver?'#b5ae8e85':t==='Été'?'#ddac54a6':t==='Automne'?'#a96e38aa':'#91a45495';
-      ctx.fillRect(-3,-4,8,8);
-      if(i%2===0&&!nord&&!ouest)for(let j=0;j<4;j++)trait(ctx,'#4c5527b5',.7,-2+j*2,-4,-2+j*2,4);
-      ctx.restore()
-    }
     for(let i=0;i<(ferme?1:bourg?8:4);i++){
       const x=(hash(k,i)-.5)*14,y=(hash(i,k+2)-.5)*9;
       const ardoise=nord||v.cul==='gau';
@@ -155,21 +215,21 @@ const paysage1607=(()=>{
     if(bourg&&!ouest)maison(ctx,0,1,5,11,nord?'#384446':'#914128');
     ctx.restore()
   }
-  return {cite,village,rayon,maison,trait,pol,rond,navire,etat}
+  return {cite,village,cultures,rayon,maison,trait,pol,rond,navire,etat}
 })();
 
 // Animations décoratives avant le brouillard. Temps du jeu, donc pause et reprise cohérentes.
 function vie1607(s,z,inV,x0,y0,x1,y1){
   if(s<1.35)return;
-  const {trait,pol,rond,maison}=paysage1607;
+  const {trait,rond,maison}=paysage1607;
   ctx.save();ctx.lineCap='round';
   const se=season();
   for(const e of EDGES){
     const p=e.cv;
-    if(!p||p.length<2||e.type==='mer'||e.type==='detroit'||edgeSnow(e,se)||edgeBroken(e))continue;
+    if(!p||p.length<2||e.type==='mer'||e.type==='detroit'||!perfEdgeIn(e))continue;
+    if(edgeSnow(e,se)||edgeBroken(e))continue;
     const a=N[e.a],b=N[e.b];
     if(S.siege[a.id]||S.siege[b.id])continue;
-    if(!perfEdgeIn(e))continue;
     const phase=(hash(e.a,e.b)+S.day*16/Math.max(20,e.km))%2;
     const f=1-Math.abs(phase-1);
     let t=f*(p.length-1),i=Math.min(p.length-2,Math.floor(t));
@@ -202,6 +262,12 @@ function vie1607(s,z,inV,x0,y0,x1,y1){
     for(let j=0;j<4;j++){ctx.rotate(Math.PI/2);trait(ctx,'#543d26',1,0,0,0,7);ctx.fillStyle='#ebdcba';ctx.fillRect(0,2,1.7,5)}
     ctx.restore()
   }
+  ctx.restore()
+}
+
+function siegesCarte1607(s,z,inV){
+  const {rond,pol}=paysage1607;
+  ctx.save();
   for(const id in S.siege){
     const n=N[NI[id]],sg=S.siege[id];
     if(!n||!inV(n.x,n.y,40)||(sg.side!==ME()&&visAt(n.x,n.y)<1))continue;
@@ -327,9 +393,11 @@ if(MONDE){
   }
 }
 
+const rangAbri1607=new WeakMap();
 function decalage1607(a){
   const taille=N[a.at]?.size||1;
   const r=Math.min(118,(6+taille*5.2)*Math.sqrt(view.s));
+  if(a.inG)return [-r-14-30*(rangAbri1607.get(a)||0),-r*.35];
   return [r*.74+10,-r*.54-6]
 }
 function fanion1607(x,y,a,txt,selected){

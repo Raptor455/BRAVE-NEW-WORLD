@@ -111,8 +111,9 @@ function bindBridge(b,a){const B=(id,f)=>{const e=$(id);if(e)e.onclick=f};
   B('bCut',()=>{cutBridge(b,a.side);log(`${a.name} coupe ${bridgeName(b)}.`);renderAll()});
   B('bFix',()=>{if(startRebuild(b,a))log(`${a.name} commence à rebâtir ${bridgeName(b)}.`);renderAll()})}
 // ---- dessin (calque animé : l'état change sans redessiner les tuiles) ----
-function drawBridges(s,z,x0,y0,x1,y1){
+function drawBridges(s,z,x0,y0,x1,y1,detruits=null){
   for(const b of BR){if(b.x<x0-2||b.x>x1+2||b.y<y0-2||b.y>y1+2)continue;const down=brDown(b);
+    if(detruits!==null&&down!==detruits)continue;
     if(s<1.4){if(down){const r=Math.max(4*z,.12);ctx.strokeStyle='rgba(150,30,20,.95)';ctx.lineWidth=Math.max(2*z,.03);ctx.beginPath();ctx.moveTo(b.x-r,b.y-r);ctx.lineTo(b.x+r,b.y+r);ctx.moveTo(b.x+r,b.y-r);ctx.lineTo(b.x-r,b.y+r);ctx.stroke()}continue}
     const stone=b.road==='via'||b.road==='route',rw=Math.max(1.4*z,.25),L=Math.max(b.len/2+.08,rw*.9+.08,9*z),W=Math.max((stone?5:4.4)*z,stone?.1:.08),c=0,sn=0;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.ang);
