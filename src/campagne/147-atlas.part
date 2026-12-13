@@ -11,22 +11,23 @@ function atlasTerrain(){
   const mask=new Uint8Array(c.width*c.height);
   for(let v=0;v<c.height;v++)for(let u=0;u<c.width;u++){
     const p=atlasKm(u+.5,v+.5),[x,y]=p,i=4*(v*c.width+u);
-    let rgb=[22,37,43];
+    let rgb=[184,154,108];
     if(atlasInside(p)){
       const h=mdG(MD.H,x,y),coast=mdG(MD.LF,x,y);
       mask[i/4]=coast<128?1:2;
       if(coast<128){
         const t=Math.exp(Math.min(0,h)/1150);
-        rgb=[20+41*t,54+74*t,77+65*t];
+        rgb=[92+52*t,144+39*t,150+26*t];
       }else{
         // Éclairage du nord-ouest géographique sur la planche redressée.
         const slope=mdG(MD.H,...atlasKm(u+1,v+1))-mdG(MD.H,...atlasKm(u,v));
         const light=48*Math.tanh(slope/620);
-        const base=h>3000?[221,216,192]:h>1200?[175,143,101]:h>500?[168,161,105]:[120,149,99];
-        rgb=base.map(k=>k+light);
+        const base=h>3000?[221,216,192]:h>1200?[175,143,101]:h>500?[168,161,105]:[185,178,119];
+        const gravure=(u+v)%5===0?Math.min(32,Math.abs(slope)*.09):0;
+        rgb=base.map(k=>k+light-gravure);
       }
     }
-    im.data.set([...rgb,255],i);
+    const grain=12*(hash(u,v)-.5);im.data.set([...rgb.map(k=>k+grain),255],i);
   }
   // Un liseré côté mer préserve les îlots et ignore les bords hors carte.
   const w=c.width;
@@ -38,13 +39,19 @@ function atlasTerrain(){
   g.strokeStyle='rgba(246,228,176,.17)';g.beginPath();
   for(let x=72;x<960;x+=120){g.moveTo(x,0);g.lineTo(x,680)}
   for(let y=80;y<680;y+=100){g.moveTo(0,y);g.lineTo(960,y)}
-  g.stroke();g.font='italic 16px Georgia';g.fillStyle='#c0d5d9';
+  g.stroke();g.font='italic 16px Georgia';g.fillStyle='#1b3b41';
   g.fillText('Atlantique',493,240);g.fillText('Pacifique',60,368);
-  g.font='bold 15px Georgia';g.fillStyle='#fff2cc';
+  g.font='bold 15px Georgia';g.fillStyle='#402914';
   g.fillText('↑ N',12,23);
   for(let x=72;x<960;x+=120)g.fillText(Math.abs(x/6-132)+'°'+(x===792?'':x<792?'O':'E'),x+3,22);
   for(let y=80;y<680;y+=100)g.fillText(Math.abs(76-y/5)+'°'+(y===380?'':y<380?'N':'S'),6,y-4);
-  return atlasBase=c;
+  g.save();g.translate(888,590);
+  for(let i=0;i<16;i++){
+    g.rotate(Math.PI/8);const l=i%4===0?38:i%2?15:24;
+    paysage1607.pol(g,'#562e21',-5,0,0,-l,0,0);
+    paysage1607.pol(g,'#f0d39a',5,0,0,-l,0,0)
+  }
+  g.restore();return atlasBase=c;
 }
 function atlasOpen(){
   if(!S||!MD.ok||!$('modal').hidden)return;

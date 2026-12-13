@@ -120,5 +120,5 @@ function drawChemins(x0,y0,x1,y1,s,z){if(s<2.2)return;const P=new Path2D();let a
     for(const v of L){const b=v.chB;if(b[2]<x0||b[0]>x1||b[3]<y0||b[1]>y1)continue;P.moveTo(v.ch[0][0],v.ch[0][1]);for(let q=1;q<v.ch.length;q++)P.lineTo(v.ch[q][0],v.ch[q][1]);any=true}}
   if(!any)return;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
   ctx.strokeStyle='rgba(74,52,28,.45)';ctx.lineWidth=Math.max(2*z,.02);ctx.stroke(P);
-  ctx.strokeStyle='rgba(200,172,124,.95)';ctx.lineWidth=Math.max(.9*z,.012);if(s<FINE_S)ctx.setLineDash([3*z,2*z]);ctx.stroke(P);ctx.setLineDash([])}
+  ctx.strokeStyle='rgba(200,172,124,.95)';ctx.lineWidth=Math.max(.9*z,.012);if(!MONDE&&s<FINE_S)ctx.setLineDash([3*z,2*z]);ctx.stroke(P);ctx.setLineDash([])}
 
