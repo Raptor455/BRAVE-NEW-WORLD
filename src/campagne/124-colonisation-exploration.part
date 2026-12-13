@@ -40,7 +40,18 @@ function exInitial(side,g){const w=exW(),h=exH(),LL=exLL(),ib=coPow(side)==='esp
     if(EX_OCEAN[k]&&((la<50&&lo>-100)||(lo>-65&&la<62))){g[k]=1;continue}
     if(EX_COAST[k]&&((lo>-98&&la<56&&la>-40)||(ib&&la<40)))g[k]=1}
   for(const n of N)if(!n.col&&ownerN(n.i)===side)exDisk(g,n.x,n.y,150);
+  exAcquis(side,g);
   exDCI();for(const d of CO_DECOUV){if(d.c!=null&&g[d.c]){const C=coState();if(!C.dc[d[0]])C.dc[d[0]]={s:null,d:0}}}}
+// Savoir commun de 1607, appliqué aux nouvelles parties comme aux sauvegardes plus anciennes (sans effet si déjà vu) :
+// les Grandes Antilles, espagnoles depuis un siècle, sont connues de tous jusqu'au cœur des îles ;
+// la France connaît le Saint-Laurent jusqu'à Hochelaga (Cartier 1535, Champlain 1603).
+const EX_FLEUVE_FRA=[[-69.7,48.15],[-70.5,47.45],[-71.2,46.82],[-71.9,46.6],[-72.55,46.35],[-73.1,46.0],[-73.55,45.52]];
+function exAcquis(side,g){const w=exW(),h=exH(),LL=exLL();let n=0;
+  const [ax,ay]=prj(-85.5,24),[bx,by]=prj(-64.5,17),[cx,cy]=prj(-85.5,17),[dx,dy]=prj(-64.5,24);
+  const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx,dx)/EX_G)),i1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx,dx)/EX_G)),j0=Math.max(0,Math.floor(Math.min(ay,by,cy,dy)/EX_G)),j1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy,dy)/EX_G));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*w+i;if(g[k])continue;const lo=LL[2*k],la=LL[2*k+1];if(lo>-85.5&&lo<-64.5&&la>17.3&&la<23.6){g[k]=1;n++}}
+  if(coPow(side)==='fra')for(const [lo,la] of EX_FLEUVE_FRA){const [x,y]=prj(lo,la);n+=exDisk(g,x,y,45)}
+  return n}
 function exDisk(g,x,y,r){const w=exW(),h=exH(),i0=Math.max(0,Math.floor((x-r)/EX_G)),i1=Math.min(w-1,Math.floor((x+r)/EX_G)),j0=Math.max(0,Math.floor((y-r)/EX_G)),j1=Math.min(h-1,Math.floor((y+r)/EX_G));let n=0;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*w+i;if(g[k])continue;const cx=(i+.5)*EX_G,cy=(j+.5)*EX_G;if(Math.hypot(cx-x,cy-y)>r+EX_G*.5)continue;g[k]=1;n++;if(g.onNew)g.onNew(k)}return n}
 function exPack(g){const out=[];let v=0,run=0;for(let k=0;k<g.length;k++){if(g[k]===v)run++;else{out.push(run.toString(36));v=g[k];run=1}}out.push(run.toString(36));return out.join('.')}
@@ -59,7 +70,7 @@ function exUnpack(s,g){let k=0,v=0;for(const t of s.split('.')){const n=parseInt
 function exGet(side){const C=coState();let E=CO_EX[side];
   if(E&&C.ex[side]&&C.ex[side]!==E.src&&!E.dirty)E=null; // partie reprise ou reçue de l'hôte : on relit
   if(E)return E.g;const g=new Uint8Array(exW()*exH());
-  if(C.ex[side]){if(exUnpack(C.ex[side],g))C.ex[side]=exPack(g)}else{exInitial(side,g);C.ex[side]=exPack(g)}
+  if(C.ex[side]){if(exUnpack(C.ex[side],g)|exAcquis(side,g))C.ex[side]=exPack(g)}else{exInitial(side,g);C.ex[side]=exPack(g)}
   CO_EX[side]={g,src:C.ex[side],dirty:false};CO_VEIL=null;return g}
 function coExPack(){if(!S.colo)return;for(const s in CO_EX){const E=CO_EX[s];if(!E.dirty)continue;E.src=S.colo.ex[s]=exPack(E.g);E.dirty=false}}
 function exKnown(side,x,y){if(!COLO_ON())return true;const g=exGet(side),i=Math.floor(x/EX_G),j=Math.floor(y/EX_G),w=exW();if(i<0||j<0||i>=w||j>=exH())return true;return !!g[j*w+i]}
@@ -89,9 +100,15 @@ function exAutoStep(a){if(!a.exAuto||a.dead||a.legs.length||a.ship||a.inG)return
   for(const [x,y] of cand.slice(0,12)){const back=[a.x+(x-a.x)*.6,a.y+(y-a.y)*.6];if(order(a,x,y)||order(a,back[0],back[1])){a.exT=Math.floor(S.day);return true}}
   a.exAuto=false;if(side===ME())log(`${a.name} ne trouve plus de chemin vers l'inconnu : ils attendent vos ordres.`);return false}
 // ---- voile sur l'inconnu (carte de la puissance de l'écran) ----
+// Le voile est une brume sépia qui s'épaissit sur trois cases (60 km) à partir du connu : pas de bord net ni de tache noire.
 function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if(CO_VEIL&&CO_VEIL.side===me&&CO_VEIL.src===CO_EX[me])return CO_VEIL.c;
-  const w=exW(),h=exH(),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data;
-  for(let k=0;k<w*h;k++){if(g[k])continue;const o=k*4,i=k%w,j=(k/w)|0,n=hash(i*3+1,j*5+2);D[o]=30+n*10;D[o+1]=26+n*8;D[o+2]=21+n*6;D[o+3]=222+n*22}
+  const w=exW(),h=exH(),n=w*h,P=3,d=new Uint8Array(n);
+  // distance au connu, en cases, plafonnée à P (deux balayages)
+  for(let k=0;k<n;k++)d[k]=g[k]?0:P;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;let v=d[k];if(!v)continue;if(i&&d[k-1]+1<v)v=d[k-1]+1;if(j&&d[k-w]+1<v)v=d[k-w]+1;d[k]=v}
+  for(let j=h-1;j>=0;j--)for(let i=w-1;i>=0;i--){const k=j*w+i;let v=d[k];if(!v)continue;if(i<w-1&&d[k+1]+1<v)v=d[k+1]+1;if(j<h-1&&d[k+w]+1<v)v=d[k+w]+1;d[k]=v}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data,A=[0,.36,.66,.86];
+  for(let k=0;k<n;k++){const v=d[k];if(!v)continue;const o=k*4,i=k%w,j=(k/w)|0,q=hash(i*3+1,j*5+2);D[o]=52+q*8;D[o+1]=45+q*6;D[o+2]=36+q*5;D[o+3]=255*Math.min(.9,A[v]+q*.05)}
   x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
 function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
   ctx.drawImage(c,0,0,c.width*EX_G,c.height*EX_G);

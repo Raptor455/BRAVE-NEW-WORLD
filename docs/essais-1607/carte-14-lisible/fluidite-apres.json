@@ -1,0 +1,82 @@
+{
+ "monde": {
+  "fixe": [
+   83.3,
+   116.6
+  ],
+  "panoramique": [
+   83.4,
+   133.3
+  ]
+ },
+ "atlantique-nord": {
+  "fixe": [
+   83.4,
+   133.3
+  ],
+  "panoramique": [
+   99.9,
+   116.6
+  ]
+ },
+ "depart-france": {
+  "fixe": [
+   50.1,
+   100
+  ],
+  "panoramique": [
+   66.7,
+   100
+  ]
+ },
+ "paris-zoom3": {
+  "fixe": [
+   50,
+   83.4
+  ],
+  "panoramique": [
+   66.6,
+   83.3
+  ]
+ },
+ "alpes-italie": {
+  "fixe": [
+   66.7,
+   133.3
+  ],
+  "panoramique": [
+   66.7,
+   83.4
+  ]
+ },
+ "caraibes": {
+  "fixe": [
+   50,
+   83.3
+  ],
+  "panoramique": [
+   50,
+   66.7
+  ]
+ },
+ "quebec": {
+  "fixe": [
+   50,
+   116.7
+  ],
+  "panoramique": [
+   50,
+   66.6
+  ]
+ },
+ "nations-nord-est": {
+  "fixe": [
+   66.7,
+   100
+  ],
+  "panoramique": [
+   66.7,
+   100
+  ]
+ }
+}
