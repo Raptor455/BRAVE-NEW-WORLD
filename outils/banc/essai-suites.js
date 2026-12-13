@@ -3,7 +3,7 @@
 //   node outils/banc/essai-suites.js            (hors ligne : CONTROLE_LIB comme pour outils/controle)
 const { lancer } = require('../mesure/partie.js');
 (async () => {
-  const P = await lancer('Carthage'); let ok = true;
+  const P = await lancer('fra'); let ok = true;
   const r = JSON.parse(await P.ev(`JSON.stringify((()=>{const out={};
     const A=S.armies.find(a=>a.side===ME()&&!a.dead&&!a.ship),E=S.armies.find(a=>a.side!==ME()&&!a.dead&&!a.ship);
     A.units=psSpec('ang',12).flatMap(([t,k])=>Array.from({length:k},()=>({t,men:UT[t].men})));

@@ -28,7 +28,7 @@ const VUES = [['monde', 'centerOn(MW/2,MH/2,minS())'], ['europe', 'centerOn(...p
 
 module.exports = { AJOUT };
 if (require.main === module) (async () => {
-  const P = await lancer('Carthage', '?carte=monde'), { p, ev, errs } = P;
+  const P = await lancer('fra'), { p, ev, errs } = P;
   const R = { extra: EXTRA, debut: JSON.parse(await ev(`JSON.stringify({villes:N.filter(n=>!n.col).length,villages:VIL.length,etats:Object.keys(S.vil||{}).length})`)) };
   console.log('départ', JSON.stringify(R.debut));
   if (EXTRA > 0) { R.ajout = JSON.parse(await ev(AJOUT(EXTRA))); console.log('ajout', JSON.stringify(R.ajout)) }

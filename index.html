@@ -842,7 +842,7 @@ function vaseSVG(d,small){
   // médaillon : fond d'argile, frise de méandres (grecque) dans un anneau noir
   const N=28,ring=small?`<circle cx="100" cy="100" r="96" fill="none" stroke="${B}" stroke-width="7"/>`:
     `<circle cx="100" cy="100" r="95" fill="none" stroke="${B}" stroke-width="11"/>`+[...Array(N)].map((_,i)=>`<path d="M-9 3.4 h15 v-6.2 h-9.6 v3.2 h5.2" stroke="${C}" stroke-width="1.15" fill="none" transform="rotate(${i*360/N} 100 100) translate(100 5)"/>`).join('');
-  return `<svg viewBox="0 0 200 200" ${sz} role="img" aria-label="${esc(d.name||dAutoName(d))}"><defs><radialGradient id="${id}g" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="${VZ.clayL}"/><stop offset=".7" stop-color="${C}"/><stop offset="1" stop-color="${VZ.clayD}"/></radialGradient><clipPath id="${id}c"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+  return `<svg viewBox="0 0 200 200" ${sz} role="img" aria-label="${esc(dAria(d))}"><defs><radialGradient id="${id}g" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="${VZ.clayL}"/><stop offset=".7" stop-color="${C}"/><stop offset="1" stop-color="${VZ.clayD}"/></radialGradient><clipPath id="${id}c"><circle cx="100" cy="100" r="90"/></clipPath></defs>
     <circle cx="100" cy="100" r="98" fill="url(#${id}g)"/><g clip-path="url(#${id}c)">${fig}</g>${ring}</svg>`;
 }
 /* ---- ATELIER : poids de l'équipement, stats détaillées, auxiliaires (9 nov.) ----
@@ -1139,7 +1139,7 @@ function dollSVG(d,small){if(wsPS(d.base))return wsFlag(d,small);if(!window.__fl
     <radialGradient id="${id}g" cx="50%" cy="78%" r="60%"><stop offset="0" stop-color="#d6b878" stop-opacity=".22"/><stop offset="1" stop-color="#d6b878" stop-opacity="0"/></radialGradient></defs>`;
   const man=back+legs+body+armL+head+front+shield;
   const sz=small?'class="doll mini"':'class="doll"';
-  if(!mounted)return `<svg viewBox="0 -24 160 186" ${sz} role="img" aria-label="${esc(d.name||dAutoName(d))}">${defs}<ellipse cx="80" cy="157" rx="40" ry="5" fill="#000" opacity=".25"/>${man}</svg>`;
+  if(!mounted)return `<svg viewBox="0 -24 160 186" ${sz} role="img" aria-label="${esc(dAria(d))}">${defs}<ellipse cx="80" cy="157" rx="40" ry="5" fill="#000" opacity=".25"/>${man}</svg>`;
   // ---- monture : cheval de profil (tapis de selle pour les cavaliers, monté à cru avec une simple corde pour les Numides)
   const nu=k==='lcav',coat=nu?'#a87444':'#5a3a24',coatS=nu?'#7e5530':'#3c2616',coatH=nu?'#c89462':'#7a5236',mane=nu?'#3a2414':'#1c120b';
   // jambe : épaule/cuisse, genou ou jarret, canon fin, sabot ; dx décale le pied (pas)
@@ -1167,7 +1167,7 @@ function dollSVG(d,small){if(wsPS(d.base))return wsFlag(d,small);if(!window.__fl
     ${d.jamb==='cnemides'||d.jamb==='une'?`<path d="M92.5 107 Q97 104 101.6 105 L98.4 126 L91.4 126Z" fill="${BRZ}" ${S}/><path d="M96 109 L94.4 124" stroke="${BRZh}" stroke-width="1.2"/>`:d.jamb==='bandes'?[110,115,120].map(y=>`<path d="M91.6 ${y} l9 2" stroke="#6a4426" stroke-width="2.2"/>`).join(''):''}
     <path d="M90 127 h9 q5 1 6 4 h-15z" fill="${lev?L.skin:'#5a3b22'}" ${S}/>${lev?'':`<path d="M91 122 l7 2 M91 125 l7 -2" stroke="#5a3b22" stroke-width="1.2"/>`}`;
   const rider=`<g transform="translate(22.5 6) scale(.74)">${back+body+armL+head+front+shield}</g>`;
-  return `<svg viewBox="0 -24 162 186" ${sz} role="img" aria-label="${esc(d.name||dAutoName(d))}">${defs}${horse}${rlegs}${rider}</svg>`;
+  return `<svg viewBox="0 -24 162 186" ${sz} role="img" aria-label="${esc(dAria(d))}">${defs}${horse}${rlegs}${rider}</svg>`;
 }
 
 /* ---- régiment en 5 petits carrés, comme sur le champ de bataille (pertes : carrés fissurés puis brisés) ---- */
@@ -1191,6 +1191,8 @@ function sqSVG(k,f,big){
 
 /* ---- fenêtre de l'atelier ---- */
 let wsD=null;
+// libellé d'une figure pour les lecteurs d'écran : en 1607, une figure de style antique sans nom (table des traités) n'est plus nommée « hoplites »
+function dAria(d){return d.name||(MONDE&&!(typeof wsPS==='function'&&wsPS(d.base))?'Figure':dAutoName(d))}
 function newDesign(base){const P=wsPool();if(S.bnw===1607&&(!base||wsPS(base)))return wsPSDesign(P.includes(base)?base:P[0]);if(!base||!CORPS[base]||P.length&&!P.includes(base))base=P[0]||'lib';
   return dFix(Object.assign({id:null,base,name:'',helm:'bronze',crest:'rien',armor:'lin',jamb:'aucune',shield:'rond',motif:'peuple',teinte:'pourpre',tenue:'peuple',manteau:'aucun',arm:'lance',jet:'aucune',train:'reg'},
     (typeof S!=='undefined'&&S&&PEO_LOOK[S.peo])||{},BDEF[base]||{}))}
@@ -1545,8 +1547,10 @@ Object.assign(REG_FIX,{abydos:'Troade',adramyttium:'Éolide',elaia:'Éolide',cym
    En attendant le registre des puissances, la France tient le rôle du joueur ('car') et l'Angleterre celui de l'adversaire ('rom').
    Même format que PL : id, nom, longitude, latitude, maître, taille (0 village, 1 bourg, 2 ville, 3 capitale), options (p = port). */
 // carte choisie (voir le bloc CARTE DU MONDE)
-// la carte du monde (1607) est la carte par défaut ; ?carte=med rouvre la Méditerranée de 218 av. J.-C. (contrôles automatiques)
-const MONDE=!/[?&]carte=med(&|$)/.test(location.search);
+// la carte du monde (1607) est la seule carte : les scénarios de la Méditerranée antique (?carte=med) ne s'ouvrent plus.
+// Leur dernière version jouable est le commit a50fc4c de main. Les branches « !MONDE » du code ne sont plus atteintes ;
+// elles seront retirées bloc par bloc.
+const MONDE=true;
 const PL_MONDE=[
  // France
  ['paris','Paris',2.35,48.86,'car',3],['rouen','Rouen',1.10,49.44,'car',2,'p'],['lehavre','Le Havre',0.11,49.49,'car',1,'p'],['dieppe','Dieppe',1.08,49.92,'car',1,'p'],
