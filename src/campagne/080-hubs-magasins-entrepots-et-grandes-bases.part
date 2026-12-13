@@ -246,6 +246,8 @@ function hubToggle(v){HUBV=v==null?!HUBV:v;const b=$('bHub');if(b)b.classList.to
 // si ce hub est relié au réseau ; les hubs reliés partagent une même réserve S.res[camp] = {ch,fe,bo,el}.
 // Tributaires et alliés livrent la moitié. Recruter, lancer des navires : payé en ressources, depuis une ville reliée au réseau.
 const RES_K=['ch','fe','bo','el'],RES_N={ch:'chevaux',fe:'fer',bo:'bois',el:'éléphants'},RES_C={ch:'#c98a4a',fe:'#9fb0c0',bo:'#6f9a5a',el:'#b9a7d6',bl:'#e8c860'},RES_L={ch:'Ch',fe:'Fe',bo:'Bo',el:'Él'},RES_PRICE={ch:12,fe:10,bo:8,el:90};
+// ressources montrées au joueur : pas d'éléphants sur la carte du monde de 1607 (la réserve S.res garde la clé, toujours à zéro)
+const RES_KV=MONDE?RES_K.filter(k=>k!=='el'):RES_K;
 const RES_REG={
   ch:{'Numidie massyle':3,'Masaesylie':3,'Celtibérie':2,'Carpétanie':1,'Lusitanie':1,'Turdétanie':1,'Apulie':2,'Calabre':1,'Campanie':1,'Sicile orientale':1,'Gaule cisalpine':2,'Vénétie':2,'Thessalie':3,'Macédoine':1,'Thrace':2,'Lydie':2,'Phrygie':1},
   fe:{'Celtibérie':3,'Étrurie':3,'Astures et Cantabres':2,'Orétanie':1,'Bastétanie':1,'Callécie':1,'Sardaigne':1,'Latium':1,'Zeugitane':1,'Éduens':1,'Arvernes':1,'Grèce centrale':2,'Péloponnèse':1,'Macédoine':1,'Dalmatie':1,'Illyrie':1,'Lydie':1,'Bithynie':1},
@@ -301,7 +303,7 @@ function resBuy(k){resInit();const n=k==='el'?1:5,c=RES_PRICE[k]*n;if((S.gold[ME
   try{if(typeof mpdWith==='function')return mpdWith(null,fn)}catch(e){}return fn()}
 function resSeaOk(side){const info=hubNet(side).info;for(const k in info){const n=N[k];if(info[k].lk&&n.port&&!hubBlocked(n)&&hubLvl(n)===3)return true}return false}
 // ---- interface ----
-function resLine(side){resInit();const R=S.res[side],I=resIncome(side);return RES_K.map(k=>`<span style="white-space:nowrap"><b style="color:${RES_C[k]}">${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')}
+function resLine(side){resInit();const R=S.res[side],I=resIncome(side);return RES_KV.map(k=>`<span style="white-space:nowrap"><b style="color:${RES_C[k]}">${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')}
 {const _tbR=townBlock;townBlock=function(i,main){let h=_tbR.apply(this,arguments);try{const n=N[i];if(!S||!S.gens||n.col)return h;const p=resOf(n),bl=resBle(n);if(!p&&bl===1)return h;
   const parts=[];if(p)for(const k in p)parts.push(`<b style="color:${RES_C[k]}">${RES_N[k]}</b> +${p[k]} par mois`);if(bl!==1)parts.push(bl>1?`<b style="color:${RES_C.bl}">terre à blé</b> (vivres des hubs ×${String(bl).replace('.',',')})`:`terre pauvre en blé (vivres des hubs ×${String(bl).replace('.',',')})`);
   let t=`<p class="sub">Ressources de ${esc(regOf(n)||'la région')} : ${parts.join(' · ')}`;
@@ -324,11 +326,11 @@ function resDraw(s,inV){if(s<.35)return;ctx.save();ctx.textAlign='center';ctx.te
 {const _hdR=hubDraw;hubDraw=function(s,inV){_hdR.apply(this,arguments);try{resDraw(s,inV)}catch(e){console.error(e)}}}
 // panneau : réserves et achats
 {const _hpR=hubPanel;hubPanel=function(){_hpR.apply(this,arguments);try{const el=$('hubLeg'),det=el&&$('hubDet');if(!el||!det)return;resInit();const I=resIncome(ME()),sea=resSeaOk(ME());
-  const lost=RES_K.filter(k=>I.lost[k]>0).map(k=>`${I.lost[k]} ${RES_N[k]}`);
+  const lost=RES_KV.filter(k=>I.lost[k]>0).map(k=>`${I.lost[k]} ${RES_N[k]}`);
   let h=`<div id="hubRes" style="margin:0 0 6px;padding:6px 0;border-top:1px solid var(--line,#8a6a3a);border-bottom:1px solid var(--line,#8a6a3a)"><div style="line-height:1.5">${resLine(ME())}</div>`;
   if(lost.length)h+=`<div style="color:var(--bad,#e0553a)">Production perdue chaque mois, faute de hub relié : ${lost.join(', ')}.</div>`;
-  h+=`<div class="sub" id="hubResLeg" style="margin-top:3px">Pastilles sur la carte : Ch chevaux, Fe fer, Bo bois, Él éléphants (cerclées de rouge si la production se perd).</div>`;
-  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_K.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold[ME()]<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
+  h+=`<div class="sub" id="hubResLeg" style="margin-top:3px">Pastilles sur la carte : Ch chevaux, Fe fer, Bo bois${MONDE?'':', Él éléphants'} (cerclées de rouge si la production se perd).</div>`;
+  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_KV.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold[ME()]<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
   det.insertAdjacentHTML('beforebegin',h);el.querySelectorAll('[data-resbuy]').forEach(b=>b.onclick=()=>{resBuy(b.dataset.resbuy);renderAll();hubPanel()})}catch(e){console.error(e)}}}
 // ================= DESSINS DES RESSOURCES (à la place des lettres) =================
 function resIcon(c,k,X,Y,r){c.save();c.translate(X,Y);c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=RES_C[k];c.fill();c.lineWidth=Math.max(1,r*.14);c.strokeStyle='rgba(25,18,8,.9)';c.stroke();
@@ -346,7 +348,7 @@ resDraw=function(s,inV){if(s<.35)return;const r=Math.max(7,Math.min(11,6+s*2));
   for(const n of N){const p=resOf(n),bl=resBle(n)>1.2;if((!p&&!bl)||!inV(n.x,n.y,40))continue;const ks=p?Object.keys(p):[];if(bl)ks.push('bl');
     const sd=resSide(n.i),mine=sd&&sd[0]===ME(),lost=mine&&!resLinked(n.i,ME());let X=view.ox+n.x*s-(ks.length-1)*(r+1),Y=view.oy+n.y*s+r+11;
     ctx.globalAlpha=mine?1:.6;for(const k of ks){resIcon(ctx,k,X,Y,r);if(lost&&k!=='bl'){ctx.beginPath();ctx.arc(X,Y,r+1.5,0,7);ctx.lineWidth=2;ctx.strokeStyle='#e0553a';ctx.stroke()}X+=2*r+2}ctx.globalAlpha=1}};
-resLine=function(side){resInit();const R=S.res[side],I=resIncome(side);return RES_K.map(k=>`<span style="white-space:nowrap">${resCan(k)} <b>${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')};
+resLine=function(side){resInit();const R=S.res[side],I=resIncome(side);return RES_KV.map(k=>`<span style="white-space:nowrap">${resCan(k)} <b>${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')};
 // ================= RÔLE DES LIEUX (étape 3) : villages, bourgs, villes moyennes, capitales =================
 // - Villages : la production d'un lieu suit la part de ses villages, bourgs et domaines encore intacts ; relais d'étape (fatigue).
 // - Bourgs : péage aux carrefours et au pied des cols.
@@ -393,7 +395,7 @@ function hinterLoss(n){if(n.size<3)return 0;const o=ownerN(n.i);if(!o)return 0;l
   if(x){const p1=h.indexOf('<h3');h=p1<0?h+x:h.slice(0,p1)+x+h.slice(p1)}}catch(e2){console.error(e2)}return h}}
 {const _btL=bindTown;bindTown=function(){const r=_btL.apply(this,arguments);try{resIcons()}catch(e){}return r}}
 {const _hpI=hubPanel;hubPanel=function(){_hpI.apply(this,arguments);try{const el=$('hubLeg');if(!el)return;const sub=el.querySelector('#hubResLeg');
-  if(sub&&!sub.dataset.ic){sub.dataset.ic=1;sub.innerHTML=`Sur la carte : ${resCan('ch',16)} chevaux, ${resCan('fe',16)} fer, ${resCan('bo',16)} bois, ${resCan('el',16)} éléphants, ${resCan('bl',16)} terre à blé. Cerclé de rouge : la production se perd.`}resIcons(el)}catch(e){console.error(e)}}}
+  if(sub&&!sub.dataset.ic){sub.dataset.ic=1;sub.innerHTML=`Sur la carte : ${resCan('ch',16)} chevaux, ${resCan('fe',16)} fer, ${resCan('bo',16)} bois, ${MONDE?'':resCan('el',16)+' éléphants, '}${resCan('bl',16)} terre à blé. Cerclé de rouge : la production se perd.`}resIcons(el)}catch(e){console.error(e)}}}
 {const _lhL=logiHtml;logiHtml=function(a){let h=_lhL.apply(this,arguments);try{const v=relaisOf(a);if(v)h+=`<div class="sub">Relais d'étape à ${esc(v.n)} : l'armée s'y repose mieux (fatigue −3 par jour).</div>`}catch(e){}return h}}
 // ================= CARAVANES (étape 4) : les ressources voyagent sur les routes =================
 // Chaque mois, un lieu qui n'a pas de hub sur place envoie sa production par caravane (S.cara) vers son hub. Une armée ennemie
