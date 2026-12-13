@@ -14616,6 +14616,8 @@ function hubToggle(v){HUBV=v==null?!HUBV:v;const b=$('bHub');if(b)b.classList.to
 // si ce hub est relié au réseau ; les hubs reliés partagent une même réserve S.res[camp] = {ch,fe,bo,el}.
 // Tributaires et alliés livrent la moitié. Recruter, lancer des navires : payé en ressources, depuis une ville reliée au réseau.
 const RES_K=['ch','fe','bo','el'],RES_N={ch:'chevaux',fe:'fer',bo:'bois',el:'éléphants'},RES_C={ch:'#c98a4a',fe:'#9fb0c0',bo:'#6f9a5a',el:'#b9a7d6',bl:'#e8c860'},RES_L={ch:'Ch',fe:'Fe',bo:'Bo',el:'Él'},RES_PRICE={ch:12,fe:10,bo:8,el:90};
+// ressources montrées au joueur : pas d'éléphants sur la carte du monde de 1607 (la réserve S.res garde la clé, toujours à zéro)
+const RES_KV=MONDE?RES_K.filter(k=>k!=='el'):RES_K;
 const RES_REG={
   ch:{'Numidie massyle':3,'Masaesylie':3,'Celtibérie':2,'Carpétanie':1,'Lusitanie':1,'Turdétanie':1,'Apulie':2,'Calabre':1,'Campanie':1,'Sicile orientale':1,'Gaule cisalpine':2,'Vénétie':2,'Thessalie':3,'Macédoine':1,'Thrace':2,'Lydie':2,'Phrygie':1},
   fe:{'Celtibérie':3,'Étrurie':3,'Astures et Cantabres':2,'Orétanie':1,'Bastétanie':1,'Callécie':1,'Sardaigne':1,'Latium':1,'Zeugitane':1,'Éduens':1,'Arvernes':1,'Grèce centrale':2,'Péloponnèse':1,'Macédoine':1,'Dalmatie':1,'Illyrie':1,'Lydie':1,'Bithynie':1},
@@ -14671,7 +14673,7 @@ function resBuy(k){resInit();const n=k==='el'?1:5,c=RES_PRICE[k]*n;if((S.gold[ME
   try{if(typeof mpdWith==='function')return mpdWith(null,fn)}catch(e){}return fn()}
 function resSeaOk(side){const info=hubNet(side).info;for(const k in info){const n=N[k];if(info[k].lk&&n.port&&!hubBlocked(n)&&hubLvl(n)===3)return true}return false}
 // ---- interface ----
-function resLine(side){resInit();const R=S.res[side],I=resIncome(side);return RES_K.map(k=>`<span style="white-space:nowrap"><b style="color:${RES_C[k]}">${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')}
+function resLine(side){resInit();const R=S.res[side],I=resIncome(side);return RES_KV.map(k=>`<span style="white-space:nowrap"><b style="color:${RES_C[k]}">${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')}
 {const _tbR=townBlock;townBlock=function(i,main){let h=_tbR.apply(this,arguments);try{const n=N[i];if(!S||!S.gens||n.col)return h;const p=resOf(n),bl=resBle(n);if(!p&&bl===1)return h;
   const parts=[];if(p)for(const k in p)parts.push(`<b style="color:${RES_C[k]}">${RES_N[k]}</b> +${p[k]} par mois`);if(bl!==1)parts.push(bl>1?`<b style="color:${RES_C.bl}">terre à blé</b> (vivres des hubs ×${String(bl).replace('.',',')})`:`terre pauvre en blé (vivres des hubs ×${String(bl).replace('.',',')})`);
   let t=`<p class="sub">Ressources de ${esc(regOf(n)||'la région')} : ${parts.join(' · ')}`;
@@ -14694,11 +14696,11 @@ function resDraw(s,inV){if(s<.35)return;ctx.save();ctx.textAlign='center';ctx.te
 {const _hdR=hubDraw;hubDraw=function(s,inV){_hdR.apply(this,arguments);try{resDraw(s,inV)}catch(e){console.error(e)}}}
 // panneau : réserves et achats
 {const _hpR=hubPanel;hubPanel=function(){_hpR.apply(this,arguments);try{const el=$('hubLeg'),det=el&&$('hubDet');if(!el||!det)return;resInit();const I=resIncome(ME()),sea=resSeaOk(ME());
-  const lost=RES_K.filter(k=>I.lost[k]>0).map(k=>`${I.lost[k]} ${RES_N[k]}`);
+  const lost=RES_KV.filter(k=>I.lost[k]>0).map(k=>`${I.lost[k]} ${RES_N[k]}`);
   let h=`<div id="hubRes" style="margin:0 0 6px;padding:6px 0;border-top:1px solid var(--line,#8a6a3a);border-bottom:1px solid var(--line,#8a6a3a)"><div style="line-height:1.5">${resLine(ME())}</div>`;
   if(lost.length)h+=`<div style="color:var(--bad,#e0553a)">Production perdue chaque mois, faute de hub relié : ${lost.join(', ')}.</div>`;
-  h+=`<div class="sub" id="hubResLeg" style="margin-top:3px">Pastilles sur la carte : Ch chevaux, Fe fer, Bo bois, Él éléphants (cerclées de rouge si la production se perd).</div>`;
-  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_K.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold[ME()]<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
+  h+=`<div class="sub" id="hubResLeg" style="margin-top:3px">Pastilles sur la carte : Ch chevaux, Fe fer, Bo bois${MONDE?'':', Él éléphants'} (cerclées de rouge si la production se perd).</div>`;
+  h+=`<div class="row" style="margin:5px 0 0;flex-wrap:wrap;gap:4px">${RES_KV.map(k=>`<button data-resbuy="${k}" type="button" ${!sea||S.gold[ME()]<RES_PRICE[k]*(k==='el'?1:5)?'disabled':''} title="${sea?'Acheté à des marchands, livré par mer à vos ports':'Il faut une grande base portuaire libre'}">${k==='el'?'1 éléphant':'5 '+RES_N[k]} (${RES_PRICE[k]*(k==='el'?1:5)})</button>`).join('')}</div></div>`;
   det.insertAdjacentHTML('beforebegin',h);el.querySelectorAll('[data-resbuy]').forEach(b=>b.onclick=()=>{resBuy(b.dataset.resbuy);renderAll();hubPanel()})}catch(e){console.error(e)}}}
 // ================= DESSINS DES RESSOURCES (à la place des lettres) =================
 function resIcon(c,k,X,Y,r){c.save();c.translate(X,Y);c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=RES_C[k];c.fill();c.lineWidth=Math.max(1,r*.14);c.strokeStyle='rgba(25,18,8,.9)';c.stroke();
@@ -14716,7 +14718,7 @@ resDraw=function(s,inV){if(s<.35)return;const r=Math.max(7,Math.min(11,6+s*2));
   for(const n of N){const p=resOf(n),bl=resBle(n)>1.2;if((!p&&!bl)||!inV(n.x,n.y,40))continue;const ks=p?Object.keys(p):[];if(bl)ks.push('bl');
     const sd=resSide(n.i),mine=sd&&sd[0]===ME(),lost=mine&&!resLinked(n.i,ME());let X=view.ox+n.x*s-(ks.length-1)*(r+1),Y=view.oy+n.y*s+r+11;
     ctx.globalAlpha=mine?1:.6;for(const k of ks){resIcon(ctx,k,X,Y,r);if(lost&&k!=='bl'){ctx.beginPath();ctx.arc(X,Y,r+1.5,0,7);ctx.lineWidth=2;ctx.strokeStyle='#e0553a';ctx.stroke()}X+=2*r+2}ctx.globalAlpha=1}};
-resLine=function(side){resInit();const R=S.res[side],I=resIncome(side);return RES_K.map(k=>`<span style="white-space:nowrap">${resCan(k)} <b>${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')};
+resLine=function(side){resInit();const R=S.res[side],I=resIncome(side);return RES_KV.map(k=>`<span style="white-space:nowrap">${resCan(k)} <b>${RES_N[k].charAt(0).toUpperCase()+RES_N[k].slice(1)}</b> ${Math.floor(R[k])} <span class="sub">(+${I.tot[k]}/mois)</span></span>`).join(' · ')};
 // ================= RÔLE DES LIEUX (étape 3) : villages, bourgs, villes moyennes, capitales =================
 // - Villages : la production d'un lieu suit la part de ses villages, bourgs et domaines encore intacts ; relais d'étape (fatigue).
 // - Bourgs : péage aux carrefours et au pied des cols.
@@ -14763,7 +14765,7 @@ function hinterLoss(n){if(n.size<3)return 0;const o=ownerN(n.i);if(!o)return 0;l
   if(x){const p1=h.indexOf('<h3');h=p1<0?h+x:h.slice(0,p1)+x+h.slice(p1)}}catch(e2){console.error(e2)}return h}}
 {const _btL=bindTown;bindTown=function(){const r=_btL.apply(this,arguments);try{resIcons()}catch(e){}return r}}
 {const _hpI=hubPanel;hubPanel=function(){_hpI.apply(this,arguments);try{const el=$('hubLeg');if(!el)return;const sub=el.querySelector('#hubResLeg');
-  if(sub&&!sub.dataset.ic){sub.dataset.ic=1;sub.innerHTML=`Sur la carte : ${resCan('ch',16)} chevaux, ${resCan('fe',16)} fer, ${resCan('bo',16)} bois, ${resCan('el',16)} éléphants, ${resCan('bl',16)} terre à blé. Cerclé de rouge : la production se perd.`}resIcons(el)}catch(e){console.error(e)}}}
+  if(sub&&!sub.dataset.ic){sub.dataset.ic=1;sub.innerHTML=`Sur la carte : ${resCan('ch',16)} chevaux, ${resCan('fe',16)} fer, ${resCan('bo',16)} bois, ${MONDE?'':resCan('el',16)+' éléphants, '}${resCan('bl',16)} terre à blé. Cerclé de rouge : la production se perd.`}resIcons(el)}catch(e){console.error(e)}}}
 {const _lhL=logiHtml;logiHtml=function(a){let h=_lhL.apply(this,arguments);try{const v=relaisOf(a);if(v)h+=`<div class="sub">Relais d'étape à ${esc(v.n)} : l'armée s'y repose mieux (fatigue −3 par jour).</div>`}catch(e){}return h}}
 // ================= CARAVANES (étape 4) : les ressources voyagent sur les routes =================
 // Chaque mois, un lieu qui n'a pas de hub sur place envoie sa production par caravane (S.cara) vers son hub. Une armée ennemie
@@ -20212,6 +20214,110 @@ async function ouvrirDiagnostic(){
     try{await navigator.clipboard.writeText(raw.value);copy.textContent='Diagnostic copié'}
     catch{d.querySelector('details').open=true;raw.focus();raw.select();copy.textContent='Utilisez Ctrl + C'}
   };
+}
+/* ================= IDENTITÉ 1607 : LES DERNIERS MOTS DE L'ANTIQUITÉ (Brave New World, ticket 24) =================
+   Seulement sur la carte du monde (MONDE). Parties 1 à 4 : textes et boutons, aucune règle ne change. Partie 5 : les types de
+   régiments hérités de la Méditerranée sont convertis (voir plus bas). Aucune clé de sauvegarde ne change.
+   Les scénarios de la Méditerranée (?carte=med) gardent leurs mots d'origine.
+   1. tables de libellés : infobulles du haut, difficulté, motions et crises du Conseil, formations, missions des agents, bâtiments ;
+   2. bnwTxt (bloc 102) reçoit d'autres tournures écrites en dur dans les blocs anciens (journal, fenêtres, panneaux) ;
+   3. bnwFix passe aussi sur les infobulles (title, data-tt, aria-label) des panneaux qu'il surveille ;
+   4. les parcours antiques encore offerts sur la carte du monde mènent à 1607 (nouvelle campagne à plusieurs, partie test) ;
+   5. les régiments antiques encore créés par les tables de la Méditerranée deviennent leurs équivalents de 1607. */
+if(MONDE){
+  const tx=(f)=>{try{f()}catch(e){console.error('[identité 1607]',e)}};
+  /* ---- 1. tables ---- */
+  // boutons du haut
+  tx(()=>{TT.bDip[1]='Puissances, nations amérindiennes, traités et alliances.';TT.bPol[1]='Votre Conseil : partis, motions, exigences et lois.'});
+  tx(()=>{const b=$('bPol');if(b)b.title='Votre Conseil : partis, motions et lois'});
+  // difficulté : le Conseil de la puissance, plus le Sénat
+  tx(()=>{for(const k in DIFF)if(DIFF[k].d)DIFF[k].d=DIFF[k].d.replace('le Sénat pardonne plus vite','votre Conseil pardonne plus vite').replace('le Sénat vous passe moins de choses','votre Conseil vous passe moins de choses')});
+  // motions du Conseil (bloc 086) : libellés et descriptions, les effets ne changent pas
+  tx(()=>{const M=SEN_M;
+    M.levee.n='Lever une armée nouvelle';M.levee.d=()=>`Une nouvelle armée de sept régiments, avec son général, à ${N[senCapI()].n}. Les levées pèsent sur le pays : appui −6.`;
+    M.jeux.n='Donner des fêtes publiques';M.jeux.d=()=>'120 or. Appui +6, ordre public +5 partout, tous les partis vous regardent d’un meilleur œil.';
+    M.pouvoirs.n='Nommer un lieutenant général';M.pouvoirs.d=()=>'Le général choisi reçoit une commission de lieutenant général (expérience +3, moral de son armée +10). Les autres partis jalousent.';
+    M.mercs.d=()=>'220 or. Quatre régiments rejoignent tout de suite l’armée choisie, où qu’elle soit. Aucune levée dans le pays : les marchands approuvent.';
+    M.triomphe.n='Célébrer la victoire';
+    M.l_ble.n='Loi : secours en blé';
+    M.ambassade.d=()=>'60 or. La nation choisie reçoit une ambassade officielle : confiance +10.';M.ambassade.ok=(o=>()=>{const r=o();return r==='Aucun peuple à portée.'?'Aucune nation à portée.':r})(M.ambassade.ok)});
+  tx(()=>{const c=SEN_CAT.find(x=>x[0]==='c');if(c)c[1]='Intérieur'});
+  // l'armée et l'escadre votées par le Conseil ne portent plus le nom du Sénat (le nom reste écrit sur la carte et dans la sauvegarde)
+  tx(()=>{const nom=()=>{try{const me=ME(),cap=N[senCapI()],ou=cap?deN(cap.n):'';for(const a of S.armies)if(a.side===me&&a.name==='Renforts du Sénat')a.name='Renforts '+ou;
+      for(const f of S.fleets)if(f.side===me&&f.name==='Escadre du Sénat')f.name='Escadre '+(N[f.at]?deN(N[f.at].n):ou)}catch(e){console.error(e)}};
+    for(const k of ['renf','flotte']){const _r=SEN_M[k].run;SEN_M[k].run=function(){const r=_r.apply(this,arguments);nom();return r}}});
+  // crises du Conseil
+  tx(()=>{const C=SEN_C.acclame;C.t=()=>'Le pays acclame vos victoires';C.d=()=>'On veut frapper une médaille à votre effigie et vous fêter en place publique. Certains y voient trop d’ambition.';C.o[2][0]='Offrir l’argent aux églises'});
+  // formations avant la bataille (bloc 051) et avis des lieutenants (bloc 056)
+  tx(()=>{FORM.cannes.d="Le centre recule exprès, l'infanterie des ailes et la cavalerie referment la nasse. +16 % si votre cavalerie vaut au moins celle de l'ennemi (+7 % contre une réserve), sinon le centre cède (−10 %).";
+    FORM.prof.d="Trois lignes de bataillons en échiquier et une réserve. +5 %, +10 % contre un centre creux (la réserve fait face à l'enveloppement).";
+    FORM.tir.n='Enfants perdus en avant';FORM.tir.d="Des mousquetaires détachés devant la ligne : +5 % s'ils sont nombreux (15 %).";
+    QUOTE.tir="Que nos enfants perdus ouvrent le feu et usent leurs rangs."});
+  // agents (bloc 057) : les deux missions propres à la guerre d'Hannibal (alliés italiens, discorde à Rome) ne sont plus proposées ;
+  // elles restent lisibles pour un agent d'une ancienne sauvegarde qui serait déjà en route
+  tx(()=>{for(const k of ['rev','disc'])Object.defineProperty(MISS,k,{value:MISS[k],enumerable:false,writable:true,configurable:true});
+    MISS.corr.txt="la ville vous ouvre ses portes (jamais une capitale)";
+    MISS.ass.txt="le général de l'armée ennemie la plus proche meurt ; l'armée perd 20 de moral";
+    MISS.garde.txt="reste dans une de vos villes et déjoue les agents ennemis à 150 km";
+    AG_NAMES.splice(0,AG_NAMES.length,'le Gascon','le Flamand','le Génois','le Basque','l’Écossais','le Vénitien','le Lorrain','le Maltais','le Savoyard','le Wallon','le Lisboète','le Zélandais')});
+  // bâtiments
+  tx(()=>{BLD.tem.n='Église'});
+  /* ---- 2. tournures écrites en dur : elles passent par bnwTxt (journal, fenêtres, panneaux) ---- */
+  const BNW_MOTS=[
+    [/armée citoyenne/g,'armée de levée'],[/reçoit les pleins pouvoirs/g,'est fait lieutenant général'],
+    [/Jeux et sacrifices : la ville est en fête/g,'Fêtes et actions de grâces : la ville est en liesse'],
+    [/La statue est dressée/g,'La médaille est frappée'],[/Les prêtres bénissent votre nom/g,'Le clergé bénit votre nom'],
+    [/Un magistrat d'un parti/g,"Un grand officier d'un parti"],[/Élection chaque printemps/g,'Nominations chaque printemps'],
+    [/\bun tribun\b/g,'un mestre de camp'],
+    [/Couronne, statue et banquet/g,'Titre, pension et fête publique'],[/comme les consignerait un annaliste/g,'comme les consignerait un chroniqueur'],
+    [/\bun temple\b/g,'une église'],[/\btemple\b/g,'église'],
+    [/, ni éléphants, ni vétérans/g,', ni vétérans'],[/La cavalerie, les éléphants et les vétérans/g,'La cavalerie et les vétérans'],[/les troupes légères et les éléphants/g,'les troupes légères'],
+    [/galères ennemies/g,'navires ennemis'],[/une galère de guerre/g,'un navire de guerre'],[/\bune galère\b/g,'un navire'],[/\bgalères\b/g,'navires'],
+    [/avec des trières/g,'avec des frégates'],
+    [/L'ordinateur joue Carthage et Rome/g,"L'ordinateur joue toutes les puissances"],
+    [/dans le camp de Carthage, de Rome ou d'une autre puissance de la partie/g,'chacun à la tête d’une puissance, ou à plusieurs dans le même camp']];
+  const BNW_MOTS_RX=/[Ss]énat|[Rr]omain|rameurs|cols des montagnes|Rome a aussi|citoyenne|pleins pouvoirs|Jeux et sacrifices|statue|prêtres|magistrat d'un|Élection chaque|tribun|annaliste|temple|éléphants|gal[èe]re|trières|Carthage/;
+  // à remplacer avant le passage du bloc 102 (qui changerait « Sénat » en « Cour » dans une phrase sur Carthage)
+  const BNW_AVANT=[[/Sénat, appui des Barcides au Sénat de Carthage/g,'Appui de votre Conseil à la guerre']];
+  {const _bt=bnwTxt;bnwTxt=function(t){if(typeof t==='string'&&bnwOn()&&/Barcides/.test(t))for(const [a,b] of BNW_AVANT)t=t.replace(a,b);t=_bt(t);if(typeof t!=='string'||!bnwOn()||!BNW_MOTS_RX.test(t))return t;for(const [a,b] of BNW_MOTS)t=t.replace(a,b);return t}}
+  /* ---- 3. bnwFix : le texte, puis les infobulles ---- */
+  const BNW_ATTR=['title','data-tt','aria-label'];
+  bnwFix=function(root){if(!root||!bnwOn())return;
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),L=[];while(w.nextNode())L.push(w.currentNode);
+    for(const t of L){const v=t.nodeValue;if(!BNW_MOTS_RX.test(v))continue;const nv=bnwTxt(v);if(nv!==v)t.nodeValue=nv}
+    for(const e of root.querySelectorAll('[title],[data-tt],[aria-label]'))for(const a of BNW_ATTR){const v=e.getAttribute(a);if(v&&BNW_MOTS_RX.test(v)){const nv=bnwTxt(v);if(nv!==v)e.setAttribute(a,nv)}}};
+
+  /* ---- 4. parcours antiques encore offerts sur la carte du monde ---- */
+  // « Nouvelle campagne » et « Héberger une nouvelle campagne » ouvraient le choix des scénarios de la guerre d'Hannibal :
+  // sur la carte du monde, c'est l'écran de départ de 1607 ; l'hôte héberge ensuite comme après un scénario (mpAfterStart, bloc 060)
+  tx(()=>{openScen=function(){return openStart.apply(this,arguments)}});
+  tx(()=>{const _s=start1607;start1607=function(){const r=_s.apply(this,arguments);try{if(typeof mpAfterStart==='function')mpAfterStart()}catch(e){console.error(e)}return r}});
+  // fenêtre « Jouer à plusieurs » : on rejoint en choisissant sa puissance, plus « Carthage » ni « Rome »
+  tx(()=>{const _o=openMP;openMP=function(){const r=_o.apply(this,arguments);try{for(const id of ['mpJC','mpJR']){const b=$(id);if(b)b.remove()}
+    const b=$('mpJP');if(b){b.textContent='Rejoindre et choisir sa puissance…';b.classList.add('go')}const h=$('mpHN');if(h)h.textContent='Héberger une nouvelle campagne (puissance, difficulté)'}catch(e){}return r}});
+  // menu : la « partie test » fait jouer Carthage contre Rome, elle n'a pas de sens en 1607
+  tx(()=>{const _o=openMenu;openMenu=function(){const r=_o.apply(this,arguments);try{const b=$('mTest');if(b)b.remove()}catch(e){}return r}});
+  // emblèmes d'armée : le signe de Tanit et l'éléphant ne sont plus proposés (une armée qui les porte déjà les garde)
+  tx(()=>{for(const k of ['tanit','elephant'])Object.defineProperty(ARMY_EMB,k,{value:ARMY_EMB[k],enumerable:false,writable:true,configurable:true});ARMY_EMB.loup='Loup'});
+  /* ---- 5. régiments : plus de Gaulois, de frondeurs ni de cavaliers numides dans une partie de 1607 ----
+     Les garnisons des États neutres d'Europe, les mercenaires engagés en route, les auxiliaires des villages et les contingents
+     des alliés sortaient encore des tables de la Méditerranée. Chaque régiment antique devient son équivalent de 1607, de même
+     arme et au même taux d'effectif (comme le bloc 140 le fait pour les nations amérindiennes). */
+  const BNW_ANT=new Set(['lib','iber','gaul','sling','hcav','ncav','eleph','legion','velites','rcav','acav','phalange','hypasp','peltaste','cretois','compagnons','thessal','athoplites','thureo','athpelt','hippeis','scythes']);
+  const BNW_ARME={inf:['piquiers','mousquet'],skirm:['enfants'],cav:['chevleg'],lcav:['dragons'],eleph:['canleg']};
+  const bnwRegiments=function(){if(!bnwOn()||!S.armies)return 0;let k=0;
+    for(const a of S.armies){if(a.dead||!a.units)continue;if(typeof indIs==='function'&&indIs(a.side))continue;
+      a.units.forEach((u,i)=>{if(!BNW_ANT.has(u.t)||!UT[u.t])return;const L=BNW_ARME[UT[u.t].k]||BNW_ARME.inf,t=L[i%L.length];if(!UT[t])return;
+        u.men=Math.max(1,Math.round(u.men*UT[t].men/UT[u.t].men));u.t=t;k++})}
+    return k};
+  window.__bnwRegiments=bnwRegiments;
+  tx(()=>{const _d=daily;daily=function(){const r=_d.apply(this,arguments);try{bnwRegiments()}catch(e){console.error(e)}return r}});
+  tx(()=>{const _a=afterLoad;afterLoad=function(){const r=_a.apply(this,arguments);try{bnwRegiments()}catch(e){console.error(e)}return r}});
+  tx(()=>{const _s=start1607;start1607=function(){const r=_s.apply(this,arguments);try{bnwRegiments()}catch(e){console.error(e)}return r}});
+  // à la source : mercenaires engagés en route (bloc 049), auxiliaires des villages (bloc 012), contingents des alliés (bloc 057)
+  tx(()=>{MERC_T.gau=['piquiers'];MERC_T.ibe=['piquiers','piquiers','arquebuse'];MERC_T.bal=['arquebuse']});
+  tx(()=>{for(const c in AUX.car)AUX.car[c]='enfants';const _v=vAux;vAux=function(v,a){const t=_v.apply(this,arguments);if(!t)return t;try{bnwRegiments();return a.units[a.units.length-1].t}catch(e){return t}}});
+  tx(()=>{for(const c in POOL_CAR)POOL_CAR[c]=['piquiers','chevleg']});
 }
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
