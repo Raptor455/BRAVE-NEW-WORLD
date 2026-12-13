@@ -325,7 +325,7 @@ function uiPieces(){const a=sel&&sel.a;if(!a||!a.units)return;const side=documen
    médaillon/portrait 27 px de rayon au lieu de 18, régiments dessinés comme les pièces de bataille (cadre sombre, plaque bombée,
    symbole gravé), coin arraché puis plaque assombrie selon les pertes. ---- */
 const CP_G={};
-function cardPiece(x,y,q,u,c){const T=UT[u.t];if(!T)return;const k=T.k==='skirm'?'skirm':T.k,fr=Math.max(0,Math.min(1,u.men/(T.men||1))),x0=x-q/2,y0=y-q/2,b=Math.max(1.3,q*.13),pz=q-2*b;
+function cardPiece(x,y,q,u,c){if(MONDE&&q>=10&&UT[u.t])return rangs1607(x,y,q,u,c,"#261e18");const T=UT[u.t];if(!T)return;const k=T.k==='skirm'?'skirm':T.k,fr=Math.max(0,Math.min(1,u.men/(T.men||1))),x0=x-q/2,y0=y-q/2,b=Math.max(1.3,q*.13),pz=q-2*b;
   const sh=(m)=>`rgb(${c.map(v=>Math.max(0,Math.min(255,Math.round(v*m)))).join(',')})`;
   ctx.save();ctx.fillStyle='rgba(12,8,3,.42)';ctx.fillRect(x0+q*.1,y0+q*.13,q,q);
   ctx.beginPath();if(fr<.6){const cut=q*(fr<.3?.5:.32);ctx.moveTo(x0,y0);ctx.lineTo(x0+q,y0);ctx.lineTo(x0+q,y0+q-cut);ctx.lineTo(x0+q-cut*.45,y0+q-cut*.4);ctx.lineTo(x0+q-cut,y0+q);ctx.lineTo(x0,y0+q);ctx.closePath()}else ctx.rect(x0,y0,q,q);
@@ -454,7 +454,7 @@ function towerIcon(x,y,side,n,selected,field){const c=FAC[side]?FAC[side].c:[120
   if(n!=null){ctx.font='700 10px Barlow Semi Condensed, Arial Narrow, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';const t=String(n),tw=ctx.measureText(t).width+6;
     ctx.fillStyle=dk;ctx.beginPath();ctx.roundRect?ctx.roundRect(-tw/2,h*.5-1,tw,11,3):ctx.rect(-tw/2,h*.5-1,tw,11);ctx.fill();ctx.strokeStyle='#e9dcc0';ctx.lineWidth=.8;ctx.stroke();ctx.fillStyle='#fff6e0';ctx.fillText(t,0,h*.5+4.6)}
   ctx.restore()}
-{const _tk=token;token=function(x,y,side,txt,selected,a){if(a&&a.g&&!(a.legs&&a.legs.length)&&!a.dead){try{towerIcon(x+13,y-4,side,/^\d+$/.test(txt||'')?txt:null,selected,false);return}catch(e){}}return _tk.apply(this,arguments)}}
+{const _tk=token;token=function(x,y,side,txt,selected,a){if(a&&a.g&&!(a.legs&&a.legs.length)&&!a.dead){try{if(MONDE&&view.s>=.55){fanion1607(x,y,a,txt,selected);return}towerIcon(x+13,y-4,side,/^\d+$/.test(txt||'')?txt:null,selected,false);return}catch(e){}}return _tk.apply(this,arguments)}}
 {const _gt=garToken;garToken=function(x,y,side,txt,selected,ship){if(ship)return _gt.apply(this,arguments);try{towerIcon(x+16,y-6,side,txt,selected,true)}catch(e){return _gt.apply(this,arguments)}}}
 
 /* ---- ARMÉE AU CAMP (11 nov., choix de Baptiste « Camp de tentes ») ----

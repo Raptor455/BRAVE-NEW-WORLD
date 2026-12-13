@@ -6,7 +6,7 @@ let nation=true,proprietaire=s,rep=50,ice=false;
 const magasin={},journal=[];
 const g=vm.createContext({S,MP,N,MONDE:true,ME:()=>s,comAmer:n=>n.lon<-25,ownerN:i=>i?proprietaire:s,
   comIce:()=>ice,comBonus:()=>1,trHas:()=>nation,indWarPw:()=>null,indList:()=>['mik'],indLandHas:()=>true,
-  communityWar:()=>false,communityBudget:c=>({demand:8,stock:c.grain}),comJ:m=>journal.push(m),
+  etWar:()=>false,etBudget:c=>({demand:8,stock:c.grain,shortage:0}),comJ:m=>journal.push(m),
   comV:()=>S.com,comNode:id=>N.find(n=>n.id===id),comDrop:c=>{S.com.cv=S.com.cv.filter(o=>o!==c)},
   comAdd:(o,k,q)=>o[k]=Math.round(((o[k]||0)+q)*100)/100,comAnch:n=>[n.x,n.y],seaPath:()=>[{x:b.x,y:b.y}],
   comMk:(side,k,A,B,cargo,opt,P)=>{const c={side,k,a:A.id,b:B.id,an:A.n,bn:B.n,cargo,P,...opt};S.com.cv.push(c);return c},
@@ -20,11 +20,11 @@ ice=true;assert.equal(envoyer(),false);ice=false;
 assert.equal(g.atlEnvoyer(a,b,'secours',true,null,1),false);
 const c=envoyer();assert.equal(c.esc,3);assert.equal(S.gold.fra,142);assert.equal(S.com.eu.fra.manuf,0);
 assert.equal(envoyer(),false);assert.equal(S.com.cv.length,1);
-S.communautes=[{side:s,x:705,y:0,grain:30},{side:s,x:720,y:0,grain:0},{side:s,x:200,y:0,grain:0}];
+S.colo.v=[{k:'ferme',x:705,y:0,grain:30},{k:'ferme',x:720,y:0,grain:0},{k:'ferme',x:200,y:0,grain:0}];
 c.cargo.manuf=7.8;
 S.com=JSON.parse(JSON.stringify(S.com));
 const reprise=S.com.cv[0];g.atlLivrer(reprise);g.atlLivrer(reprise);
-assert.deepEqual(S.communautes.map(t=>t.grain),[30,31,0]);assert.equal(S.com.cv.length,0);
+assert.deepEqual(S.colo.v.map(t=>t.grain),[30,31,0]);S.colo.v=[];assert.equal(S.com.cv.length,0);
 assert.equal(magasin.manuf,.05);assert.equal(envoyer(),false);
 S.day=90;S.gold.fra=700;nation=false;assert.equal(envoyer('foire','mik'),false);
 nation=true;const foire=envoyer('foire','mik');nation=false;g.atlLivrer(foire);assert.equal(rep,50);assert.equal(magasin.manuf,12.05);

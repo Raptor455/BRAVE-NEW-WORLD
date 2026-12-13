@@ -2,7 +2,9 @@
 const cv=$('map');let ctx=cv.getContext('2d');
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
 function fit(){const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
-const minS=()=>Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
+// Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
+// au lieu de montrer toute la silhouette de la projection au milieu d'un fond vide.
+const minS=()=>typeof NORD!=='undefined'&&NORD&&!nordRendu?Math.max(cv.clientWidth/(170*NORD_X),cv.clientHeight/(118*NORD_Y)):Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
 function clampView(){const w=cv.clientWidth,h=cv.clientHeight;view.s=Math.max(minS(),Math.min(MAXS,view.s));
   if(NORD&&!nordRendu){
     view.ox=Math.min(w/2,Math.max(w/2-MW*view.s,view.ox));
@@ -45,6 +47,41 @@ function nordDroit(x,y,km=false){
   const a=u-X,b=v-Y,c=r-X,d=t-Y;
   ctx.transform(a,b,c,d,x-a*x-c*y,y-b*x-d*y);
   return ([i,j])=>[x+a*(i-x)+c*(j-y),y+b*(i-x)+d*(j-y)]
+}
+// Position d'un point du tampon dans les axes de l'écran (à une translation près) : sert aux collisions d'étiquettes.
+function nordAxes(X,Y){
+  if(!nordRendu)return [X,Y];
+  const [lo,la]=laeaI((X-view.ox)/view.s,(Y-view.oy)/view.s);
+  return [lo*NORD_X*view.s,-la*NORD_Y*view.s]
+}
+// Textes posés en pixels du tampon sans transformation (noms de régions, de découvertes, repères, délais...) :
+// redressés d'office autour de leur point d'ancrage. Les dessins qui appellent déjà nordDroit ne sont pas touchés.
+function nordTextes(g){
+  if(g._nordTextes)return;g._nordTextes=true;
+  for(const k of ['fillText','strokeText']){
+    const f=g[k];
+    g[k]=function(t,x,y,...r){
+      if(nordRendu&&ctx===this){
+        const M=this.getTransform();
+        if(!M.b&&!M.c&&!M.e&&!M.f&&Math.abs(M.a-dpr)<1e-6&&Math.abs(M.d-dpr)<1e-6){
+          this.save();nordDroit(x,y);f.call(this,t,x,y,...r);this.restore();return
+        }
+      }
+      return f.call(this,t,x,y,...r)
+    }
+  }
+}
+// Fondu des bords de la carte vers le fond, en kilomètres : plus d'arête nette à l'est ni au sud.
+function nordBords(){
+  const s=view.s,m=Math.min(420,Math.max(160,60/s)),g=ctx;
+  g.save();g.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
+  for(const [x0,y0,x1,y1,rx,ry,rw,rh] of [[0,0,m,0,-m,-m,2*m,MH+2*m],[MW,0,MW-m,0,MW-m,-m,2*m,MH+2*m],[0,0,0,m,-m,-m,MW+2*m,2*m],[0,MH,0,MH-m,-m,MH-m,MW+2*m,2*m]]){
+    if((rx+rw)*s+view.ox<0||(ry+rh)*s+view.oy<0||rx*s+view.ox>g.canvas.width/dpr||ry*s+view.oy>g.canvas.height/dpr)continue;
+    const d=g.createLinearGradient(x0,y0,x1,y1);
+    d.addColorStop(0,'rgba(25,44,50,1)');d.addColorStop(.35,'rgba(25,44,50,.72)');d.addColorStop(1,'rgba(25,44,50,0)');
+    g.fillStyle=d;g.fillRect(rx,ry,rw,rh)
+  }
+  g.restore()
 }
 // Maillage inverse du cadre écran. Cache d'une vue, et un seul tampon de rendu.
 // Le cœur dessine ses couches LAEA dans ce tampon, y compris routes, masques et unités.
@@ -104,8 +141,8 @@ function draw(){
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;
-    drawLAEA(W,H)
+    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    drawLAEA(W,H);nordBords()
   }finally{view=v;ctx=g;dpr=res;nordRendu=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
@@ -192,7 +229,7 @@ function drawLAEA(w,h){
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   const [x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h),inV=(x,y,m)=>x>x0-m&&x<x1+m&&y>y0-m&&y<y1+m;
   if(sel&&sel.n!=null&&CELL[sel.n]){ctx.save();ctx.clip(s<5?landPath:landSmooth);ctx.fillStyle='rgba(255,245,210,.22)';ctx.fill(CELL[sel.n].path);ctx.restore()}
-  if(!PERF.skip.dyn){const _p=performance.now();drawSieges(s,z,inV);drawDynamic(w,h,s,z,inV);PERF.t.dyn+=performance.now()-_p}/*PERF*/
+  if(!PERF.skip.dyn){const _p=performance.now();drawSieges(s,z,inV);drawDynamic(w,h,s,z,inV);nomsLointains(w,h,s);PERF.t.dyn+=performance.now()-_p}/*PERF*/
 }
 // sommets rangés par cases de 40 km, pour ne parcourir que ceux de la tuile
 let GBK=null;function glyphsIn(a,b,c,d){const K=40;if(!GBK){GBK=new Map();for(const g of GLYPH.close){const k=Math.floor(g[0]/K)+','+Math.floor(g[1]/K);if(!GBK.has(k))GBK.set(k,[]);GBK.get(k).push(g)}}
@@ -274,7 +311,7 @@ function drawStatic(w,h,T){
 }
 function drawDynamic(w,h,s,z,inV){
   drawTowns(s,z,inV,true);
-  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1)}
+  {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
   // itinéraires
   const line=(pts,color,wd,dash)=>{ctx.setLineDash(dash?dash.map(v=>v*z):[]);ctx.strokeStyle=color;ctx.lineWidth=wd*z;ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([])};
   const routePts=(a,legs)=>{const st=dispPos(a),out=[st];let px=a.x,py=a.y;for(const L of legs){out.push(...legDrawPts(px,py,L));px=L.x;py=L.y}return out};
@@ -292,17 +329,40 @@ function drawDynamic(w,h,s,z,inV){
   for(const a of S.armies){if(!a._p||(a.g&&!a.legs.length)||a.inG)continue;if(visOfArmy(a)===2&&s>=CARD_S)formation(a,s)}/*CAPT-VIS*/
   // vue dézoomée : cartouche du général (médaillon, nom, grille d'unités), les plus au sud devant
   for(const a of S.armies.filter(a=>a._p&&(!a.g||a.legs.length)&&!a.inG&&visOfArmy(a)===2&&s<CARD_S).sort((p,q)=>p._p[1]-q._p[1]))genCard(a,s);
-  for(const a of S.armies){if(!a._p)continue;const v=visOfArmy(a);if(a.inG){a._sq=null;garToken(view.ox+a._p[0]*s,view.oy+a._p[1]*s,a.side,String(a.units.length),sel&&sel.a===a,false);continue}if((!a.g||a.legs.length)&&v===2&&s<CARD_S)continue;token(view.ox+a._p[0]*s,view.oy+a._p[1]*s-(a.g?0:18),a.side,v===2?String(a.units.length):'~',sel&&sel.a===a,a)}
+  for(const a of S.armies){if(!a._p)continue;const v=visOfArmy(a);if(MONDE&&s<.3&&(a.inG||a.g&&!a.legs.length)&&!(sel&&sel.a===a)){if(a.inG)a._sq=null;continue} // de très loin, les garnisons ne recouvrent plus le pays
+    if(a.inG){a._sq=null;garToken(view.ox+a._p[0]*s,view.oy+a._p[1]*s,a.side,String(a.units.length),sel&&sel.a===a,false);continue}if((!a.g||a.legs.length)&&v===2&&s<CARD_S)continue;token(view.ox+a._p[0]*s,view.oy+a._p[1]*s-(a.g?0:18),a.side,v===2?String(a.units.length):'~',sel&&sel.a===a,a)}
   drawFleets(s,z,inV);drawPatrols(s,inV);
   // brouillard
   if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?'rgba(14,29,35,.31)':'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;f.drawImage(vsMask(v),X-R,Y-R,2*R,2*R)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
-  // noms des peuples, vue lointaine
+}
+// Noms des peuples en vue lointaine. Dessinés en dernier, au-dessus du voile d'exploration : un nom est entier ou absent.
+// Les collisions se mesurent dans les axes de l'écran (longitude, latitude) quand la vue est nord en haut.
+function nomsLointains(w,h,s){
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   if(HIST1607.actif)reperes1607(w,h,s);
-  else if(s<.75){ctx.textAlign='center';ctx.textBaseline='middle';const fb=[],SL=sidesList();for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){if(L.n<2&&!SL.includes(L.o))continue;const X=view.ox+L.x*s,Y=view.oy+L.y*s;const fs=SL.includes(L.o)?17:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
-    const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width,bx=[X-tw/2-10,Y-fs/2-6,X+tw/2+10,Y+fs/2+6];if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);ctx.save();nordDroit(X,Y);ctx.lineWidth=3;ctx.strokeStyle='rgba(240,230,205,.6)';ctx.strokeText(t,X,Y);ctx.fillStyle=rgb(FAC[L.o].c.map(v=>v*.55),.9);ctx.fillText(t,X,Y);ctx.restore()}}
+  else if(s<.75){
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    const fb=[],SL=sidesList(),me=ME(),connu=typeof exKnown==='function'&&isMajor(me)?(x,y)=>exKnown(me,x,y):()=>true;
+    for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){
+      const grand=SL.includes(L.o);
+      if(L.n<2&&!grand)continue;
+      if(!grand&&MONDE&&s<.16)continue; // de très loin, seulement les grandes puissances
+      if(!connu(L.x,L.y))continue;
+      const X=view.ox+L.x*s,Y=view.oy+L.y*s;
+      if(X<-200||Y<-40||X>w+200||Y>h+40)continue;
+      const fs=grand?17:MONDE?13:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
+      const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width;
+      let cx=X,cy=Y;if(nordRendu){const [lo,la]=laeaI(L.x,L.y);cx=lo*NORD_X*s;cy=-la*NORD_Y*s}
+      const bx=[cx-tw/2-12,cy-fs/2-7,cx+tw/2+12,cy+fs/2+7];
+      if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);
+      ctx.save();nordDroit(X,Y);ctx.lineWidth=grand?3.5:3;ctx.strokeStyle=grand?'rgba(240,230,205,.7)':'rgba(240,230,205,.6)';ctx.strokeText(t,X,Y);
+      ctx.fillStyle=rgb(FAC[L.o].c.map(v=>v*.55),grand?.95:.9);ctx.fillText(t,X,Y);ctx.restore()
+    }
+  }
+  ctx.restore()
 }
 // point d'une courbe de route au paramètre t (0 = départ "from")
 function curveAt(e,from,t){const P=e.cv;if(!P)return null;const u=Math.max(0,Math.min(1,from===e.a?t:1-t))*(P.length-1),k=Math.min(P.length-2,Math.floor(u)),f=u-k;return [P[k][0]+(P[k+1][0]-P[k][0])*f,P[k][1]+(P[k+1][1]-P[k][1])*f]}
@@ -319,6 +379,14 @@ function drawRoads(s,z,inV){
     if(e.type==='mer')continue;
     if(e.type==='detroit'){if(s<.35)continue;ctx.setLineDash([3*z,5*z]);ctx.strokeStyle='rgba(225,240,240,.55)';ctx.lineWidth=1.2*z;ctx.beginPath();if(e.sv)e.sv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y));else{ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}ctx.stroke();continue}
     if(edgeSnow(e,se))shut.push(e);
+    if(MONDE&&e.type!=='col'){
+      const w=Math.max((e.type==='via'?2.6:e.type==='route'?2.2:1.85)*z,.028);
+      ctx.setLineDash([]);
+      for(const [largeur,couleur] of [[2.8,'#55331c46'],[1.65,'#785332cb'],[1,'#e0bc80']]){
+        ctx.lineWidth=w*largeur;ctx.strokeStyle=couleur;stroke(e)
+      }
+      continue
+    }
     if(e.type==='via'){ctx.setLineDash([]);ctx.strokeStyle='rgba(70,50,30,.85)';ctx.lineWidth=Math.max(3.4*z,.05);stroke(e);ctx.strokeStyle='rgba(236,222,186,.95)';ctx.lineWidth=Math.max(1.7*z,.034);stroke(e);if(s>FINE_S){ctx.strokeStyle='rgba(150,140,124,.7)';ctx.lineWidth=.026;ctx.setLineDash([.009,.004]);stroke(e);ctx.setLineDash([])}}
     else if(e.type==='route'){ctx.setLineDash([]);ctx.strokeStyle='rgba(84,62,36,.45)';ctx.lineWidth=Math.max(3*z,.045);stroke(e);ctx.strokeStyle='rgba(158,118,72,.95)';ctx.lineWidth=Math.max(1.9*z,.03);stroke(e);if(s>FINE_S){ctx.strokeStyle='rgba(110,80,48,.5)';ctx.lineWidth=.005;ctx.setLineDash([.03,.02]);stroke(e);ctx.setLineDash([])}}
     else if(e.type==='col'){ctx.setLineDash([5*z,3*z]);ctx.strokeStyle='rgba(140,60,40,.85)';ctx.lineWidth=Math.max(1.8*z,.02);stroke(e)}

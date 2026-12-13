@@ -20,9 +20,16 @@ function drawRegionLabels(s){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
   const fs=Math.round(11+Math.min(5,s*2.5));ctx.font=`italic ${fs}px Marcellus, Georgia, serif`;ctx.lineJoin='round';
   const w=cv.clientWidth,h=cv.clientHeight;
+  // Le nom se cale au-dessus ou au-dessous des villes et des autres noms, dans les axes de l'écran ; sans place, il s'efface.
+  const villes=[],pris=[];
+  for(const n of N){const X=n.x*s+view.ox,Y=n.y*s+view.oy;if(X<-260||Y<-120||X>w+260||Y>h+120)continue;const [i,j]=nordAxes(X,Y);villes.push([i-52,j-34,i+52,j+30])}
+  const libre=b=>!villes.some(v=>v[0]<b[2]&&v[2]>b[0]&&v[1]<b[3]&&v[3]>b[1])&&!pris.some(v=>v[0]<b[2]&&v[2]>b[0]&&v[1]<b[3]&&v[3]>b[1]);
   for(const r of REGN){if(!r.towns.length)continue;const X=r.lx*s+view.ox,Y=r.ly*s+view.oy;if(X<-200||Y<-40||X>w+200||Y>h+40)continue;
-    const t=r.n.toUpperCase().split('').join(' ');
-    ctx.lineWidth=3;ctx.strokeStyle=`rgba(244,234,208,${.45*a})`;ctx.strokeText(t,X,Y);ctx.fillStyle=`rgba(58,38,20,${.62*a})`;ctx.fillText(t,X,Y)}
+    const t=r.n.toUpperCase().split('').join(' '),tw=ctx.measureText(t).width,[i,j]=nordAxes(X,Y);
+    let dy=null;for(const d of [0,-36,40,-62,66,-90,94]){const b=[i-tw/2-6,j+d-fs/2-3,i+tw/2+6,j+d+fs/2+3];if(libre(b)){dy=d;pris.push(b);break}}
+    if(dy===null)continue;
+    ctx.save();nordDroit(X,Y);
+    ctx.lineWidth=3;ctx.strokeStyle=`rgba(244,234,208,${.45*a})`;ctx.strokeText(t,X,Y+dy);ctx.fillStyle=`rgba(58,38,20,${.62*a})`;ctx.fillText(t,X,Y+dy);ctx.restore()}
   ctx.restore();
 }
 const _drawDynamicM=drawDynamic;

@@ -398,6 +398,7 @@ function royalTomb(g,s,a,d){const rr=g.r*rayK(g,a)+d,x=g.cx+Math.cos(a)*rr,y=g.c
   if(.16*s>14){ctx.fillStyle='rgba(150,124,84,.9)';for(let k=0;k<24;k++){const b=k/24*6.283;ctx.beginPath();ctx.arc(x+Math.cos(b)*.16,y+Math.sin(b)*.16,LW(.006,.7,s),0,7);ctx.fill()}}}
 
 function drawSieges(s,z,inV){
+  if(MONDE&&s>=1.35)return; // La barre redressée est dessinée avec les tentes après la ville.
   for(const id in S.siege){const n=N[NI[id]];if(!n||!inV(n.x,n.y,40))continue;const sg=S.siege[id];if(!(sg.side===ME()||visAt(n.x,n.y)>=1))continue;
     const planR=(.55+n.size*.55)*s,f=sg.d/sg.need,bw=30*z,by=n.y+Math.max(planR*z,(s>1.6?12:8)*z)+(s<1?16:20)*z;ctx.fillStyle='rgba(20,15,10,.75)';ctx.fillRect(n.x-bw/2,by,bw,4*z);ctx.fillStyle=sideHue(sg.side);ctx.fillRect(n.x-bw/2,by,bw*f,4*z)}
 }
@@ -411,7 +412,9 @@ function drawTowns(s,z,inV,lo){
       continue}
     if(s<.45&&n.size<2)continue;if(s<.3&&n.size<3)continue;
     const planR=(.55+n.size*.55)*s;
-    if(!lo){if(planR>16)cityPlan(n,s);
+    const miniature=MONDE&&s>=.55;
+    const hauteur=lo&&miniature?paysage1607.cite(n,s):0;
+    if((MONDE?lo:!lo)&&!miniature){if(planR>16)cityPlan(n,s);
     else if(s>1.6){townIcon(n,Math.max([4,6,8.5,11][n.size]*z,planR*z*.9),z)}
     else{
       const r=[2.4,3.3,4.6,6][n.size]*z*(s>1.5?1.15:1);
@@ -420,7 +423,7 @@ function drawTowns(s,z,inV,lo){
       if(n.size===3){ctx.strokeStyle=rgb(c,1);ctx.lineWidth=1.2*z;ctx.strokeRect(n.x-r-2.5*z,n.y-r-2.5*z,2*r+5*z,2*r+5*z)}
       if(n.port&&s>.9){ctx.strokeStyle='rgba(40,60,80,.9)';ctx.lineWidth=1.1*z;const ax=n.x+r+4*z,ay=n.y-r;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax,ay+5*z);ctx.moveTo(ax-2*z,ay+3.5*z);ctx.quadraticCurveTo(ax,ay+6*z,ax+2*z,ay+3.5*z);ctx.stroke()}
     }}
-    if(s>=.3&&(n.size>=2||s>.75||(n.size===0&&s>2.2)))labels.push([n,n.size>=3?14:n.size===2?12.5:11,n.size>=3?'600 ':'',planR>16?planR*z:0]);
+    if(s>=.3&&(n.size>=2||s>.75||(n.size===0&&s>2.2)))labels.push([n,n.size>=3?14:n.size===2?12.5:11,n.size>=3?'600 ':'',miniature?hauteur*z:planR>16?planR*z:0]);
   }
   if(!lo)return;
   ctx.textAlign='center';ctx.textBaseline='top';
@@ -438,7 +441,7 @@ const TRAIL={};
 function updTrail(a,dp,pre=''){const id=pre+a.id;if(!a.legs.length){delete TRAIL[id];return}const T=TRAIL[id]=TRAIL[id]||[];const l=T[T.length-1];
   if(!l||Math.hypot(l[0]-dp[0],l[1]-dp[1])>.08){T.push([dp[0],dp[1]]);let len=0;for(let k=T.length-1;k>0;k--){len+=Math.hypot(T[k][0]-T[k-1][0],T[k][1]-T[k-1][1]);if(len>400){T.splice(0,k-1);break}}}}
 const MARCH={lcav:0,skirm:1,inf:2,eleph:3,art:3,cav:4}; // art : le train d'artillerie marche derrière l'infanterie
-function unitSq(x,y,q,u,c,dark){const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/UT[u.t].men));
+function unitSq(x,y,q,u,c,dark){if(MONDE&&q>=10)return rangs1607(x,y,q,u,c,dark);const k=UT[u.t].k,f=Math.max(0,Math.min(1,u.men/UT[u.t].men));
   if(k==='skirm'){for(const [dx,dy] of [[-.32,.22],[.32,.22],[0,-.3]]){ctx.beginPath();ctx.arc(x+dx*q,y+dy*q,q*.24,0,7);ctx.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fill();ctx.lineWidth=Math.max(1,q/12);ctx.strokeStyle=dark;ctx.stroke()}return}
   const h=q/2;ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(x-h+Math.max(1,q*.08),y-h+Math.max(1.5,q*.12),q,q);
   ctx.fillStyle=k==='lcav'?`rgb(${c.map(v=>Math.round(v+(255-v)*.45)).join(',')})`:`rgb(${c[0]},${c[1]},${c[2]})`;ctx.fillRect(x-h,y-h,q,q);

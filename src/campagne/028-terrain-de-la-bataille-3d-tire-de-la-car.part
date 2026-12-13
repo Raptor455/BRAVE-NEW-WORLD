@@ -55,6 +55,7 @@ function battleTerrain(b,attMine){
 }
 function endGame(){
   S.paused=true;save();
+  if(typeof butsEcran==='function'&&typeof bnwOn==='function'&&bnwOn()){butsEcran();return} // partie 1607 : bilan et verdict (bloc 162)
   modal(S.over==='win'?`<h2>Roma delenda est</h2><p>Rome est tombée. Carthage domine la Méditerranée occidentale.</p><div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button></div>`
     :`<h2>Carthage est tombée</h2><p>Les légions sont entrées dans Carthage. La guerre est perdue.</p><div class="row"><button class="go" id="mNew" type="button">Nouvelle campagne</button></div>`);
   $('mNew').onclick=()=>{newGame();afterLoad();closeModal()};
