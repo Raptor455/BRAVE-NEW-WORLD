@@ -20797,7 +20797,7 @@ function deTermesOffre(x){if(x.t)return deTexte(x.from,x.to,x.t);const W=iaRec(x
   if(k==='paix'&&!isHuman(o)){deProposer(o,{c:{},or:0});return}
   if(k==='guerre'&&relOf(me,o)!=='guerre'){const C=deCout(me,o);try{dvInit()}catch(e){}const rep0=S.dv?S.dv.rep:null;
     S.relD=S.relD||{};const d0=S.relD[key];S.relD[key]=deJour()-400; // la sanction d'une paix récente (bloc 021) est remplacée par celle des trêves
-    DE_CTX.motif=C.m?C.m.t:C.rep>=25?C.t:null;let r;try{r=_pa.apply(this,arguments)}finally{DE_CTX.motif=null}
+    DE_CTX.motif=C.m?C.m.t:C.rep>=30?"attaque d'un allié":C.rep>=25?'rupture de la '+deNomTreve(me,o):null;let r;try{r=_pa.apply(this,arguments)}finally{DE_CTX.motif=null}
     if(!atWar(me,o)){S.relD[key]=d0;return r}
     if(S.dv&&rep0!=null)S.dv.rep=Math.max(0,rep0-C.rep);if(C.mef)D.mef[me]=Math.max(D.mef[me]||0,deJour()+C.mef);
     log(`Guerre contre ${deLe(o)} : ${C.t}${C.rep?` (réputation −${C.rep}${C.mef?', les cours se méfient de vous':''})`:''}.`);renderAll();return r}
@@ -20825,6 +20825,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
     const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser rompt l'alliance (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
     return `<div class="dv-req"><b>${esc(deMaj(deLe(x.from)))}</b> ${quoi} <span class="sub">(${Math.max(0,x.until-j)} jours pour répondre)</span><div class="row"><button type="button" class="go" data-pwy="${i}">Accepter</button><button type="button" data-pwn="${i}">Refuser</button></div></div>`}).join('');
   const mes=[];for(const o of pwOthers(me))for(const R of deRev(me,o))mes.push(`${esc(R.n)} (${esc(deA(o))})`);
+  for(const R of IA_REV[me]||[])if(iaAn()<R.an&&sidesList().includes(R.f)&&R.c.some(id=>iaTient(R.f,id)))mes.push(`${esc(R.n)} (${esc(deA(R.f))}, à partir de ${R.an})`);
   const tete=`<div class="dv-req" style="border-color:rgba(210,174,108,.4)"><b>Vos revendications</b> : ${mes.length?mes.join(' ; '):'aucune pour l\'instant'}. <span class="sub">Une guerre déclarée sur un motif reconnu ne coûte rien à votre réputation ; sur un simple litige de frontière, −5 ; sans motif, −15 ; en rompant une trêve, −25.${(D.mef[me]||0)>j?` Les cours se méfient de vous jusqu'${deQuand(D.mef[me])} : aucune alliance possible.`:''}</span></div>`;
   const rows=pwOthers(me).map(o=>{const r=relOf(me,o),fo=pwForce(o),k=relKey(me,o),wait=(cd[k]||0)>S.day,U=D.un[k];
     const foes=foesOf(o).filter(x=>x!==me&&isMajor(x)).map(deLe),al=alliesOf(o).filter(x=>x!==me&&isMajor(x)).map(deLe);
