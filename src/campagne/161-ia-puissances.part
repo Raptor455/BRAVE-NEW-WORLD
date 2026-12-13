@@ -63,7 +63,8 @@ function iaCible(side,i){const o=ownerN(i);if(!o||!isMajor(o)||!isMajor(side)||!
     if(v==='guerre')iaGuerre(a,b);else if(I.g[k]){delete I.g[k];if(was==='guerre')I.tr[k]=iaJour()+IA_TREVE}}}catch(e){console.error('[IA]',e)}return r}}
 // suivi des villes qui changent de main entre puissances (tous les cinq jours) : S.ia.j = [jour, ville, de, à]
 function iaSuivi(){const I=iaState(),o0=I.o;const o={};for(const n of N){if(n.col)continue;const w=ownerN(n.i);if(w)o[n.id]=w}I.o=o;if(!o0)return;
-  for(const id in o){const x=o0[id],y=o[id];if(!x||x===y||!isMajor(x)||!isMajor(y))continue;I.j.push([iaJour(),id,x,y]);if(I.j.length>300)I.j.shift();
+  for(const id in o){const x=o0[id],y=o[id];if(!x||x===y||!isMajor(x)||!isMajor(y))continue;I.j.push([iaJour(),id,x,y]);
+    cours23.souvenir(x,y,'Perte de '+N[NI[id]].n,-20,-7,7200);if(I.j.length>300)I.j.shift();
     const W=I.g[relKey(x,y)];if(W){if(W.pr[id]===y)delete W.pr[id];else if(!W.pr[id])W.pr[id]=x;W.dp=iaJour()}}}
 // force des armées de campagne de s à moins de km d'un point
 function iaForce(s,x,y,km){let v=0;for(const a of S.armies)if(a.side===s&&iaCamp(a)&&Math.hypot(a.x-x,a.y-y)<km)v+=strength(a);return v}
@@ -107,7 +108,7 @@ function iaTermes(W){const pa=Object.keys(W.pr).filter(id=>W.pr[id]===W.b&&iaTie
 function iaRevue(W){const D=iaJour(),a=W.a,b=W.b,k=relKey(a,b),I=iaState();
   if(!atWar(a,b)){delete I.g[k];I.tr[k]=D+IA_TREVE;return}
   const dur=D-W.d0,calme=D-(W.dp||W.d0),tenuA=W.ba.length>0&&W.ba.every(id=>!iaTient(b,id)),perduA=Object.keys(W.pr).some(id=>W.pr[id]===a&&iaTient(b,id));
-  const fin=(tenuA&&!perduA&&dur>=60&&calme>=30)||(dur>=720&&calme>=360)||dur>=1800||(!W.ba.length&&dur>=360&&calme>=180);
+  const fin=(dur>=360&&[a,b].some(x=>!isHuman(x)&&S.gold[x]<30&&S.marches22?.pays[x]?.crises))||(tenuA&&!perduA&&dur>=60&&calme>=30)||(dur>=720&&calme>=360)||dur>=1800||(!W.ba.length&&dur>=360&&calme>=180);
   if(!fin)return;const ha=isHuman(a),hb=isHuman(b);if(ha&&hb)return;
   if(!ha&&!hb){const t=iaTermes(W);pwSet(a,b,'paix');log(`Termes de la paix : ${t}.`);return}
   const ia=ha?b:a,hu=ha?a:b;if(D<(W.off||0))return;W.off=D+120;S.pwOff=(S.pwOff||[]).filter(x=>!(x.from===ia&&x.to===hu));S.pwOff.push({from:ia,to:hu,k:'paix',until:D+30});
@@ -124,7 +125,7 @@ function iaMois(){const I=iaState(),D=iaJour(),M=sidesList().filter(isMajor);
     const acc=iaAcces(s,O);if(acc&&acc.k==='chantier')iaChantier(s,acc);O.na=acc&&acc.k!=='chantier'?0:(O.na||0)+1;
     if(foesOf(s).some(isMajor)||!iaPaixPossible(s,o)||D-O.d<IA_AVIS||D<iaDelai(o))continue;
     if(M.some(x=>x!==s&&atWar(x,o)))continue; // pas de curée : une puissance déjà en guerre n'est pas attaquée
-    if(!iaPret(s,O,acc)||Math.random()>.2)continue;
+    if(cours23.prudent(s,o)||!iaPret(s,O,acc)||Math.random()>cours23.chance(s,o))continue;
     pwSet(s,o,'guerre')}}
 {const _ap=aiPowers;aiPowers=function(){if(!iaOn())return _ap.apply(this,arguments);let r;IA_MUET=true;try{r=_ap.apply(this,arguments)}finally{IA_MUET=false}
   try{iaMois()}catch(e){console.error('[IA]',e)}return r}}

@@ -72,6 +72,7 @@ function daily(d){
   if(d%30===0){
     marches22.clore(d);
     for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
+    if(bnwOn())cours23.mois(d);
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();

@@ -86,7 +86,7 @@ const marches22=(()=>{
     });
     const m=V.length,dist=new Float64Array(m*m).fill(Infinity),mer=new Uint8Array(m*m);
     for(let i=0;i<m;i++)dist[i*m+i]=0;
-    const ouvert=(a,b)=>a===b||!atWar(a,b);
+    const ouvert=(a,b)=>a===b||!atWar(a,b)&&!cours23.ferme(a,b);
     function relier(i,j,km,eau){
       if(km>=dist[i*m+j]||villes[i].sousSiege||villes[j].sousSiege||
          !ouvert(villes[i].side,villes[j].side))return;
@@ -149,7 +149,10 @@ const marches22=(()=>{
       const v=V[i];return v.stock[g]/v.besoin[g]-(choix(R,v.side).priorite===v.id?.6:0)
     };
     clients.sort((a,b)=>rang(a)-rang(b)||a-b);
-    for(const vital of [true,false])for(const i of clients){
+    // Après les besoins vitaux, servir les contrats avant les réserves ordinaires.
+    const contrats=Object.values(S.cours23?.traites||{}).some(t=>t.bien===g&&t.fin>=R.jour);
+    for(const phase of contrats?[0,1,2]:[0,2])for(const i of clients){
+      const vital=phase===0;
       const v=V[i],c=choix(R,v.side);
       let reste=min(v.capacite[g]-v.recu[g],(vital?v.besoin[g]:cible(v))-v.stock[g]);
       if(reste<=0)continue;
@@ -160,21 +163,26 @@ const marches22=(()=>{
         const mode=choix(R,u.side).edit;
         if(externe&&!g&&mode==='reserve')continue;
         const cout=prix(g,u.stock[g]-u.besoin[g],u.besoin[g]);
-        const frais=1+min(.6,d/3000)+(externe?(relOf(u.side,v.side)==='allie'?.04:.14):0);
+        const t=externe&&cours23.traite(u.side,v.side,R.jour);
+        const contrat=phase===1&&t&&t.bien===g&&t.a===v.side;
+        if(phase===1&&!contrat)continue;
+        const frais=1+min(.6,d/3000)+(externe?(t?.commerce?.02:relOf(u.side,v.side)==='allie'?.04:.14):0);
         const offre=round(cout*frais);
-        if(!vital&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
-        options.push({j,offre,note:offre*(externe&&mode==='foire'?.83:1)})
+        if(!vital&&!contrat&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
+        options.push({j,offre,t,contrat,note:offre*(t?.commerce?.9:1)*(externe&&mode==='foire'?.83:1)})
       }
       options.sort((a,b)=>a.note-b.note||a.j-b.j);
-      for(const {j,offre} of options){
-        const u=V[j],q=min(reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+      for(const {j,offre,t,contrat} of options){
+        const u=V[j],k=relKey(u.side,v.side),quota=contrat?t.lots-(R.contrats[k]||0):Infinity;
+        const q=min(quota,reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+        if(contrat)R.contrats[k]=(R.contrats[k]||0)+q;
         v.stock[g]+=q;v.recu[g]+=q;u.stock[g]-=q;u.vendu[g]+=q;reste-=q;
         const montant=q*offre/1000;
         if(u.side!==v.side){
           const a=R.pays[u.side],b=R.pays[v.side];
           a.sortie[g]+=q;b.entree[g]+=q;
-          a.droits+=montant*(choix(R,u.side).edit==='foire'?.10:.16);
-          b.droits+=montant*.04
+          a.droits+=montant*(t?.commerce?.5:1)*(choix(R,u.side).edit==='foire'?.10:.16);
+          b.droits+=montant*(t?.commerce?.02:.04)
         }
         if(!g&&c.edit==='reserve')R.pays[v.side].aide+=montant*.32;
         R.liens.push([u.id,v.id,g,q,offre,M[i*m+j]]);
@@ -183,7 +191,7 @@ const marches22=(()=>{
     }
   }
   function calcul(d,A=present()){
-    const R={v:1,jour:d,villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
+    const R={v:1,jour:d,contrats:{},villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
     const puissances=sidesList();
     for(const s of puissances)R.pays[s]=bilan();
     for(const n of N){
@@ -314,7 +322,9 @@ const marches22=(()=>{
       aides:b.aide,entretienAteliers:b.entretien}
   };
   function compte(side,R){
-    const I=budget(side,R),solde=I.inc-I.up,or=S.gold[side]||0;
+    const I=budget(side,R),or=S.gold[side]||0;
+    const engagements=[0,1,2,3].map(n=>cours23.echeancier(side,n));
+    const solde=I.inc-I.up+engagements[1];
     const convois=[],C=S.com,magasins=new Map();
     let arrivees=0;
     const eta=c=>Math.ceil(max(0,c.km-c.t)/max(1,comSpd(c)));
@@ -337,8 +347,9 @@ const marches22=(()=>{
       convois.push({id:c.id,k:c.k,an:c.an,bn:c.bn,jours,valeur:round(valeur),risque})
     }
     const blocage=side===comFlotaSide()&&C?.fl?.ret?.argent||0;
-    return {I,or,solde,convois,
-      plancher:round(or+3*solde),probable:round(or+3*solde+arrivees),blocage,
+    const plancher=round(or+3*(I.inc-I.up)+engagements[3]);
+    return {I,or,solde,convois,engagements,
+      plancher,probable:round(plancher+arrivees),blocage,
       mois:solde<0?or/-solde:Infinity}
   }
   return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,ouverture,present,prix,calcul,
