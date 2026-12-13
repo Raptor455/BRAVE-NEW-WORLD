@@ -1,0 +1,257 @@
+/* ================= DIPLOMATIE EUROPÉENNE : MOTIFS DE GUERRE, TRÊVES, UNION DES COURONNES, PAIX NÉGOCIÉES (1607) =================
+   Chantier 1.5 du plan. Par-dessus la diplomatie entre puissances (bloc 021) et l'IA des puissances (bloc 161), dans une partie
+   de 1607 seulement. État : S.de, créé à la demande (une ancienne sauvegarde le reçoit à la première lecture).
+   1. MOTIFS DE GUERRE (deMotifs). Motifs reconnus : une revendication ouverte (IA_REV, objectif de l'IA), des villes perdues à
+      reprendre, un allié à secourir, une puissance qui réclame vos villes, un motif daté (S.de.cb). Motif faible : un litige de
+      frontière (villes à moins de 350 km). Le joueur peut toujours déclarer la guerre, mais il le paie (deCout) : réputation −5
+      sur un simple litige, −15 sans motif ni frontière, −25 s'il rompt une trêve, −30 contre un allié ; sans motif ou en
+      rompant une trêve, les cours se méfient (S.de.mef : plus d'alliance possible pendant 3 ou 5 ans).
+      L'ordinateur ne déclare la guerre que pour un objectif (bloc 161) ou pour un allié : le motif de chaque guerre est noté (S.de.m).
+   2. TRÊVE DE DOUZE ANS. Espagne et Provinces-Unies sont liées jusqu'au printemps 1621 (S.ia.tr, nom dans S.de.tn). Simplification :
+      l'armistice de 1607 et la trêve de 1609 ne font qu'un. Toute paix signée ouvre de même une trêve de cinq ans (bloc 161).
+   3. UNION IBÉRIQUE. Espagne et Portugal ont le même roi (S.de.un) : ni guerre ni rupture entre eux, guerres et paix communes.
+      À l'hiver 1640, la Restauration : le Portugal de l'ordinateur reprend son indépendance, l'Espagne reçoit un motif pour le
+      soumettre ; un Portugal joué décide lui-même du moment (bouton de la fenêtre Diplomatie).
+   4. ALLIÉS. Quand une puissance est attaquée, ses alliés de l'ordinateur entrent en guerre contre l'agresseur (sauf trêve,
+      alliance avec les deux camps ou guerre déjà en cours) ; un allié joué reçoit un appel (30 jours), le refuser rompt l'alliance.
+      Un allié de l'agresseur ne le suit que s'il réclame lui-même des villes à l'attaqué. Ces guerres sont liées à la première
+      (S.de.lie) : quand elle finit, la paix est générale entre ordinateurs.
+   5. PAIX NÉGOCIÉE. Le joueur propose des termes (deProposer) : qui garde les villes prises ou réclamées, une indemnité en or.
+      L'ordinateur juge (deJuge) : valeur des villes et de l'or, lassitude, rapport des forces, autres ennemis, buts atteints.
+      Les termes sont appliqués à la signature (deSigner) et notés (S.de.h). Les propositions de l'ordinateur affichent leurs termes.
+   6. FENÊTRE DIPLOMATIE, onglet Puissances (dePwRender, appelé par dvPwRender du bloc 077) : trêves, union, revendications de
+      chacun, vos motifs, buts et prises de chaque guerre, table des termes de paix, derniers traités.
+   Enveloppe sans les réécrire : pwSet, pwAct, pwAnswer, pwAccepts, aiPowers. Les scénarios antiques ne sont pas touchés. */
+const DE_T12=5040,DE_UNION_FIN=12150,DE_SAIS=['au printemps','à l\'été','à l\'automne','à l\'hiver'];
+const DE_NOM={esp:["l'Espagne","à l'Espagne","de l'Espagne"],fra:['la France','à la France','de la France'],ang:["l'Angleterre","à l'Angleterre","de l'Angleterre"],
+  hol:['les Provinces-Unies','aux Provinces-Unies','des Provinces-Unies'],por:['le Portugal','au Portugal','du Portugal'],sue:['la Suède','à la Suède','de la Suède'],dan:['le Danemark','au Danemark','du Danemark']};
+const DE_CTX={lie:0,motif:null},DES={o:null,T:null};
+const deOn=()=>iaOn();
+const deJour=()=>Math.floor(S.day);
+const deLe=s=>DE_NOM[s]?DE_NOM[s][0]:sideName(s),deA=s=>DE_NOM[s]?DE_NOM[s][1]:'à '+sideName(s),deDe=s=>DE_NOM[s]?DE_NOM[s][2]:deN(sideName(s));
+const deMaj=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const deQuand=j=>`${DE_SAIS[Math.floor((((j%360)+360)%360)/90)]} ${1607+Math.floor(j/360)}`;
+function deState(){if(!S.de||typeof S.de!=='object')S.de={};const D=S.de;D.tn=D.tn||{};D.un=D.un||{};D.m=D.m||{};D.lie=D.lie||{};D.mef=D.mef||{};D.cb=D.cb||[];D.h=D.h||[];
+  if(!D.i){D.i=1;const L=sidesList(),j=deJour();
+    if(L.includes('esp')&&L.includes('hol')&&relOf('esp','hol')==='paix'&&j<DE_T12){const I=iaState(),k=relKey('esp','hol');I.tr[k]=Math.max(I.tr[k]||0,DE_T12);D.tn[k]='trêve de Douze Ans'}
+    if(L.includes('esp')&&L.includes('por')&&relOf('esp','por')==='allie'&&j<DE_UNION_FIN)D.un[relKey('esp','por')]={fin:DE_UNION_FIN,n:'Union ibérique',chef:'esp'}}
+  return D}
+// trêve en cours entre a et b : son échéance (jour), 0 sinon
+function deTreve(a,b){deState();const t=iaState().tr[relKey(a,b)]||0;return t>deJour()&&relOf(a,b)!=='guerre'?t:0}
+const deNomTreve=(a,b)=>deState().tn[relKey(a,b)]||'trêve';
+const deUnion=(a,b)=>a!==b&&!!deState().un[relKey(a,b)];
+function dePart(s){const U=deState().un;for(const k in U){const [x,y]=k.split('|');if(x===s)return y;if(y===s)return x}return null}
+/* ---- motifs de guerre ---- */
+// revendications ouvertes de s sur o : [{c: villes encore tenues par o, n}]
+function deRev(s,o){const L=[],O=S.ia&&S.ia.obj&&S.ia.obj[s];
+  if(O&&O.f===o&&!isHuman(s)){const c=O.c.filter(id=>iaTient(o,id));if(c.length)L.push({c,n:O.n||iaNoms(c)})}
+  for(const R of IA_REV[s]||[]){if(R.f!==o||iaAn()<R.an)continue;const c=R.c.filter(id=>iaTient(o,id));if(c.length&&!L.some(x=>x.n===R.n))L.push({c,n:R.n})}
+  return L}
+const dePerdues=(s,o)=>N.filter(n=>!n.col&&n.o0===s&&ownerN(n.i)===o).map(n=>n.id);
+const deVoisins=(s,o)=>iaFrontiere(s,o,1,350).length>0||iaFrontiere(o,s,1,350).length>0;
+function deMotifs(s,o){const D=deState(),L=[],j=deJour();
+  for(const R of deRev(s,o))L.push({k:'rev',f:1,t:'revendication sur '+R.n});
+  const P=dePerdues(s,o);if(P.length)L.push({k:'reprise',f:1,t:'reprendre '+iaNoms(P.slice(0,3))+(P.length>3?' et d\'autres villes':'')});
+  const al=alliesOf(s).filter(x=>x!==o&&isMajor(x)&&atWar(x,o));if(al.length)L.push({k:'allie',f:1,t:'secourir '+al.map(deLe).join(' et ')});
+  const O=S.ia&&S.ia.obj&&S.ia.obj[o];if(O&&O.f===s&&!isHuman(o))L.push({k:'menace',f:1,t:`${deLe(o)} réclame ${iaNoms(O.c)}`});
+  for(const c of D.cb)if(c.s===s&&c.o===o&&c.until>j)L.push({k:'cb',f:1,t:c.t});
+  if(deVoisins(s,o))L.push({k:'front',f:0,t:'litige de frontière'});
+  return L}
+// ce que coûte au joueur s une déclaration de guerre à o
+function deCout(s,o){const t=deTreve(s,o),M=deMotifs(s,o),fort=M.find(m=>m.f);
+  if(relOf(s,o)==='allie')return {rep:30,mef:1800,t:'vous attaquez un allié'};
+  if(t)return {rep:25,mef:1800,t:`vous rompez la ${deNomTreve(s,o)}, jurée jusqu'${deQuand(t)}`};
+  if(fort)return {rep:0,mef:0,t:'motif reconnu, '+fort.t,m:fort};
+  if(M.length)return {rep:5,mef:0,t:'motif faible, '+M[0].t,m:M[0]};
+  return {rep:15,mef:1080,t:'aucun motif ni frontière commune'}}
+// qui entrerait en guerre aux côtés de o si s l'attaquait (ordinateurs seulement ; les joueurs décident)
+function deRenforts(s,o){const p=dePart(o),L=p&&p!==s?[p]:[];
+  for(const x of alliesOf(o)){if(x===s||x===p||!isMajor(x)||isHuman(x)||atWar(x,s)||relOf(x,s)==='allie'||deTreve(x,s)||foesOf(x).some(isMajor))continue;L.push(x)}
+  return L}
+/* ---- guerres liées : union des couronnes et alliés ---- */
+function deLier(x,y,motif,k){if(x===y||atWar(x,y)||!isMajor(x)||!isMajor(y))return false;DE_CTX.motif=motif;try{pwSet(x,y,'guerre')}finally{DE_CTX.motif=null}
+  if(!atWar(x,y))return false;deState().lie[relKey(x,y)]=k;return true}
+function deSuivre(a,b){const k=relKey(a,b),j=deJour(),pa=dePart(a),pb=dePart(b);
+  if(pb&&pb!==a&&deLier(a,pb,`${deLe(pb)} partage la couronne ${deDe(b)}`,k))log(`${deMaj(deLe(pb))} suit ${deLe(b)} dans la guerre : les deux couronnes n'ont qu'un roi.`);
+  if(pa&&pa!==b){if(deLier(pa,b,`${deLe(pa)} partage la couronne ${deDe(a)}`,k))log(`${deMaj(deLe(pa))} suit ${deLe(a)} dans la guerre : les deux couronnes n'ont qu'un roi.`);if(pb&&pb!==pa)deLier(pa,pb,'union des couronnes',k)}
+  for(const x of alliesOf(b)){if(x===a||x===pa||x===pb||!isMajor(x)||atWar(x,a))continue;
+    if(relOf(x,a)==='allie'){log(`${deMaj(deLe(x))} reste à l'écart : son alliance tient avec les deux camps.`);continue}
+    if(isHuman(x)){S.pwOff=(S.pwOff||[]).filter(q=>!(q.k==='appel'&&q.to===x&&q.vs===a));S.pwOff.push({from:b,to:x,k:'appel',vs:a,until:j+30});
+      if(x===ME()){log(`${deMaj(deLe(b))}, votre alliée, est attaquée par ${deLe(a)} et vous appelle à l'aide (fenêtre Diplomatie, 30 jours pour répondre).`);S.paused=true}continue}
+    if(deTreve(x,a)){log(`${deMaj(deLe(x))} n'entre pas en guerre : une trêve la lie à ${deLe(a)}.`);continue}
+    if(foesOf(x).some(isMajor)){log(`${deMaj(deLe(x))}, déjà en guerre, ne peut secourir ${deLe(b)}.`);continue}
+    if(deLier(x,a,'secourir '+deLe(b),k))log(`${deMaj(deLe(x))} honore son alliance avec ${deLe(b)} et entre en guerre contre ${deLe(a)}.`)}
+  for(const x of alliesOf(a)){if(x===b||x===pa||x===pb||!isMajor(x)||isHuman(x)||atWar(x,b)||relOf(x,b)==='allie'||deTreve(x,b)||foesOf(x).some(isMajor))continue;
+    const O=iaState().obj[x];if(O&&O.f===b&&deLier(x,b,'aux côtés '+deDe(a),k))log(`${deMaj(deLe(x))} saisit l'occasion et entre en guerre aux côtés ${deDe(a)}.`)}}
+// la guerre a–b finit : les guerres qui lui étaient liées finissent aussi (un joueur engagé pour un allié traite lui-même)
+function dePaixLiee(a,b){const D=deState(),k=relKey(a,b);delete D.m[k];delete D.lie[k];
+  for(const q of Object.keys(D.lie)){if(D.lie[q]!==k)continue;delete D.lie[q];const [x,y]=q.split('|');if(!atWar(x,y))continue;
+    const uni=[x,y].some(z=>{const p=dePart(z);return p&&(p===a||p===b)});
+    if((isHuman(x)||isHuman(y))&&!uni){if(x===ME()||y===ME())log(`${deMaj(deLe(a))} et ${deLe(b)} ont fait la paix sans vous : vous restez en guerre contre ${deLe(x===ME()?y:x)}, à vous de traiter.`);continue}
+    pwSet(x,y,'paix');log(`Paix générale : ${deLe(x)} et ${deLe(y)} déposent aussi les armes.`)}}
+{const _ps=pwSet;pwSet=function(a,b,v){if(!deOn()||!isMajor(a)||!isMajor(b)||a===b)return _ps.apply(this,arguments);
+  const D=deState(),k=relKey(a,b),was=relOf(a,b);if(was===v)return;
+  if(deUnion(a,b)&&v!=='allie')return; // même roi : ni guerre ni rupture tant que l'union tient
+  let mot=null;if(v==='guerre')try{mot=DE_CTX.motif||(deMotifs(a,b)[0]||{t:'sans motif reconnu'}).t}catch(e){console.error('[DIPLO]',e)}
+  const r=_ps.apply(this,arguments);if(relOf(a,b)!==v)return r;
+  try{if(v==='guerre')D.m[k]={by:a,t:mot||'sans motif reconnu',d:deJour()};
+    if(!DE_CTX.lie){DE_CTX.lie=1;try{if(v==='guerre')deSuivre(a,b);else if(was==='guerre')dePaixLiee(a,b)}finally{DE_CTX.lie=0}}
+    else if(was==='guerre'){delete D.m[k];delete D.lie[k]}}catch(e){console.error('[DIPLO]',e)}
+  return r}}
+/* ---- la Restauration : fin de l'union ---- */
+function deRestauration(k){const D=deState(),U=D.un[k];if(!U)return false;const [x,y]=k.split('|'),chef=U.chef,cadet=x===chef?y:x,j=deJour();delete D.un[k];
+  DE_CTX.lie=1;try{if(relOf(x,y)==='allie')pwSet(x,y,'paix')}finally{DE_CTX.lie=0}
+  log(`Restauration : ${deLe(cadet)} acclame son propre roi et rompt l'union avec ${deLe(chef)}.`);
+  D.cb.push({s:chef,o:cadet,t:`ramener ${deLe(cadet)} sous la couronne`,until:j+3600});
+  D.h.unshift([j,`Fin de l'${U.n} : ${deLe(cadet)} reprend son indépendance`]);
+  // les guerres où le cadet n'avait fait que suivre finissent entre ordinateurs
+  for(const q of Object.keys(D.lie)){const [p,r]=q.split('|');if((p!==cadet&&r!==cadet)||p===chef||r===chef||!atWar(p,r)||isHuman(p)||isHuman(r))continue;
+    DE_CTX.lie=1;try{pwSet(p,r,'paix')}finally{DE_CTX.lie=0}log(`${deMaj(deLe(cadet))}, libre de l'union, fait la paix avec ${deLe(p===cadet?r:p)}.`)}
+  if(!isHuman(chef)){const I=iaState(),O=I.obj[chef];
+    if(!O||!atWar(chef,O.f)){const c=iaFrontiere(chef,cadet,3,400);if(c.length)I.obj[chef]={f:cadet,c,d:j,k:'hist',n:`les places ${deDe(cadet)} révolté`}}}
+  if(chef===ME()||cadet===ME())S.paused=true;territoryDirty=true;return true}
+function deMois(){const D=deState(),j=deJour(),I=iaState();
+  for(const k of Object.keys(D.tn)){if((I.tr[k]||0)>j)continue;const [a,b]=k.split('|'),n=D.tn[k];delete D.tn[k];
+    if(relOf(a,b)==='paix'){log(`La ${n} entre ${deLe(a)} et ${deLe(b)} expire : la guerre peut reprendre.`);D.h.unshift([j,`Fin de la ${n}`])}}
+  for(const k of Object.keys(D.un)){const U=D.un[k];if(j<U.fin)continue;const [x,y]=k.split('|'),cadet=x===U.chef?y:x;
+    if(isHuman(cadet)){if(!U.libre){U.libre=1;if(cadet===ME())log(`${deMaj(deLe(cadet))} gronde contre ${deLe(U.chef)} : vous pouvez proclamer la Restauration (fenêtre Diplomatie) et reprendre votre indépendance.`)}continue}
+    deRestauration(k)}
+  D.cb=D.cb.filter(c=>c.until>j);for(const s in D.mef)if(D.mef[s]<=j)delete D.mef[s];if(D.h.length>12)D.h.length=12}
+{const _ap=aiPowers;aiPowers=function(){const r=_ap.apply(this,arguments);if(deOn())try{deMois()}catch(e){console.error('[DIPLO]',e)}return r}}
+// les cours se méfient d'une puissance qui a fait la guerre sans motif ou rompu une trêve : pas d'alliance avec elle
+{const _pa=pwAccepts;pwAccepts=function(s,from,k){if(deOn()&&k==='allie'&&(deState().mef[from]||0)>deJour())return false;return _pa.apply(this,arguments)}}
+/* ---- paix négociée ---- */
+// villes dont le sort se discute entre a et b : prises pendant la guerre, revendiquées ou visées (jamais une capitale)
+function deVilles(a,b){const W=iaRec(a,b),L=new Map();
+  const add=(id,why)=>{const i=NI[id];if(i==null||L.has(id))return;const h=ownerN(i);if((h!==a&&h!==b)||i===capOf(h))return;L.set(id,{id,h,why})};
+  if(W)for(const id in W.pr)if(iaTient(W.pr[id]===a?b:a,id))add(id,'prise');
+  for(const [s,o] of [[a,b],[b,a]]){for(const R of deRev(s,o))for(const id of R.c)add(id,'rev');
+    if(W)for(const id of (s===W.a?W.ba:W.bb))if(iaTient(o,id))add(id,'but')}
+  return [...L.values()]}
+const deVal=id=>10+8*N[NI[id]].size;
+// termes T = {c:{ville:puissance qui la reçoit}, or: ce que « from » verse (négatif : ce qu'il reçoit)}. Jugement de l'ordinateur s.
+function deJuge(s,from,T){T=T||{};const W=iaRec(s,from),j=deJour(),L=[];
+  for(const id in T.c||{}){const i=NI[id];if(i==null)continue;const to=T.c[id],h=ownerN(i);if(to===h)continue;const n=N[i],v=deVal(id)*(n.o0===s?1.5:1);
+    if(to===s)L.push([`${n.n} leur revient`,v]);else if(h===s)L.push([`Ils cèdent ${n.n}`,-v*1.2])}
+  const or=T.or||0;if(or)L.push([or>0?`${or} or que vous leur versez`:`${-or} or qu'ils vous versent`,or/15]);
+  const dur=W?j-W.d0:relSince(s,from);L.push(['Lassitude de la guerre',Math.min(30,dur/360*8)]);
+  const ratio=pwForce(s)/Math.max(1,pwForce(from));L.push(ratio<1?['Vos forces dépassent les leurs',(1-ratio)*45]:['Ils se croient les plus forts',-Math.min(30,(ratio-1)*20)]);
+  const autres=foesOf(s).filter(x=>x!==from&&isMajor(x)&&dePart(from)!==x).length;if(autres)L.push(["Ils ont d'autres ennemis",autres*10]);
+  const B=W?(s===W.a?W.ba:W.bb):[],reste=B.filter(id=>iaTient(from,id)&&!(T.c&&T.c[id]===s));
+  if(B.length&&!reste.length)L.push(["Ils obtiennent ce qu'ils voulaient",15]);else if(reste.length)L.push([`Ils veulent encore ${iaNoms(reste)}`,-8*reste.length]);
+  L.push(['On ne traite pas sans raison',-12]);
+  const score=L.reduce((t,x)=>t+x[1],0);return {ok:score>=0,score,L}}
+function deCeder(id,to){const i=NI[id],n=N[i],h=ownerN(i);S.own[id]=to;delete S.siege[id];if(S.q)delete S.q[id];
+  for(const a of S.armies)if(a.side===h&&a.g&&a.at===i&&!a.dead){a.side=to;a.name='Garnison '+deN(n.n)}
+  territoryDirty=true;try{if(typeof garFill==='function')garFill(n)}catch(e){}}
+function deTexte(a,b,T){T=T||{};const out=[];
+  for(const id in T.c||{}){const i=NI[id];if(i==null)continue;const to=T.c[id],h=ownerN(i);if(to===h||(to!==a&&to!==b)||(h!==a&&h!==b)||i===capOf(h))continue;out.push(`${N[i].n} passe ${deA(to)}`)}
+  const or=T.or||0;if(or)out.push(`${deLe(or>0?a:b)} verse ${Math.abs(or)} or ${deA(or>0?b:a)}`);
+  return out.join(' ; ')||"chacun garde ce qu'il tient"}
+// signature : a est l'auteur des termes (T.or > 0 : a verse à b)
+function deSigner(a,b,T){T=T||{};if(!atWar(a,b))return null;const C={},D=deState();
+  for(const id in T.c||{}){const i=NI[id];if(i==null)continue;const to=T.c[id],h=ownerN(i);if(to===h||(to!==a&&to!==b)||(h!==a&&h!==b)||i===capOf(h))continue;C[id]=to}
+  let or=T.or||0;const p=or>0?a:b,q=or>0?b:a,m=Math.max(0,Math.min(Math.abs(or),Math.floor(S.gold[p]||0)));or=or>0?m:-m;
+  const txt=deTexte(a,b,{c:C,or});
+  for(const id in C)deCeder(id,C[id]);if(m){S.gold[p]-=m;S.gold[q]=(S.gold[q]||0)+m}
+  pwSet(a,b,'paix');log(`Termes de la paix : ${txt}.`);D.h.unshift([deJour(),`Paix entre ${deLe(a)} et ${deLe(b)} : ${txt}`]);return txt}
+// le joueur de cet écran propose des termes à o
+function deProposer(o,T){const me=ME();if(!isMajor(o)||!atWar(me,o))return false;const key=relKey(me,o),j=deJour();S.pwCd=S.pwCd||{};if((S.pwCd[key]||0)>S.day)return false;S.pwCd[key]=j+30;
+  T={c:Object.assign({},T&&T.c),or:Math.round(T&&T.or||0)};const ok=new Set(deVilles(me,o).map(x=>x.id));for(const id in T.c)if(!ok.has(id)||(T.c[id]!==me&&T.c[id]!==o))delete T.c[id];
+  if(T.or>0)T.or=Math.min(T.or,Math.floor(S.gold[me]||0));
+  if(isHuman(o)){S.pwOff=(S.pwOff||[]).filter(x=>!(x.from===me&&x.to===o));S.pwOff.push({from:me,to:o,k:'paix',t:T,until:j+30});log(`Vous proposez la paix ${deA(o)} : ${deTexte(me,o,T)}.`);renderAll();return true}
+  const J=deJuge(o,me,T);
+  if(J.ok){deSigner(me,o,T);renderAll();return true}
+  const why=J.L.filter(x=>x[1]<-3).sort((p,q)=>p[1]-q[1]).slice(0,2).map(x=>x[0].charAt(0).toLowerCase()+x[0].slice(1));
+  log(`${deMaj(deLe(o))} repousse vos conditions de paix${why.length?' ('+why.join(' ; ')+')':''}.`);renderAll();return false}
+// termes d'une proposition reçue : ceux qu'elle porte, sinon « chacun garde ce qu'il tient » détaillé par la guerre en cours
+function deTermesOffre(x){if(x.t)return deTexte(x.from,x.to,x.t);const W=iaRec(x.from,x.to);try{return W?iaTermes(W):"chacun garde ce qu'il tient"}catch(e){return "chacun garde ce qu'il tient"}}
+{const _an=pwAnswer;pwAnswer=function(i,yes){if(!deOn())return _an.apply(this,arguments);const L=S.pwOff||[],x=L[i],me=ME();if(!x||x.to!==me)return;
+  if(x.k==='appel'){L.splice(i,1);
+    if(yes){if(relOf(me,x.from)==='allie'&&atWar(x.from,x.vs)&&!atWar(me,x.vs)&&!deUnion(me,x.vs)){const k=relKey(x.from,x.vs);
+        if(deLier(me,x.vs,'secourir '+deLe(x.from),k))log(`Vous honorez votre alliance avec ${deLe(x.from)}.`)}}
+    else{if(relOf(me,x.from)==='allie')pwSet(me,x.from,'paix');try{dvInit();S.dv.rep=Math.max(0,S.dv.rep-5)}catch(e){}
+      log(`Vous refusez de secourir ${deLe(x.from)} : l'alliance est rompue (réputation −5).`)}
+    renderAll();return}
+  if(x.k==='paix'&&x.t&&yes){L.splice(i,1);if(atWar(x.from,x.to))deSigner(x.from,x.to,x.t);renderAll();return}
+  return _an.apply(this,arguments)}}
+{const _pa=pwAct;pwAct=function(o,k){if(!deOn())return _pa.apply(this,arguments);const me=ME();if(!isMajor(o)||o===me)return;const key=relKey(me,o),D=deState();
+  if(k==='restauration'){const U=D.un[key];if(U&&U.libre&&U.chef!==me){deRestauration(key);renderAll()}return}
+  if(deUnion(me,o)&&(k==='guerre'||k==='rompre')){log(`${D.un[key].n} : ${deLe(me)} et ${deLe(o)} ont le même roi. Ni guerre ni rupture tant que l'union tient.`);renderAll();return}
+  if(k==='paix'&&!isHuman(o)){deProposer(o,{c:{},or:0});return}
+  if(k==='guerre'&&relOf(me,o)!=='guerre'){const C=deCout(me,o);try{dvInit()}catch(e){}const rep0=S.dv?S.dv.rep:null;
+    S.relD=S.relD||{};const d0=S.relD[key];S.relD[key]=deJour()-400; // la sanction d'une paix récente (bloc 021) est remplacée par celle des trêves
+    DE_CTX.motif=C.m?C.m.t:C.rep>=25?C.t:null;let r;try{r=_pa.apply(this,arguments)}finally{DE_CTX.motif=null}
+    if(!atWar(me,o)){S.relD[key]=d0;return r}
+    if(S.dv&&rep0!=null)S.dv.rep=Math.max(0,rep0-C.rep);if(C.mef)D.mef[me]=Math.max(D.mef[me]||0,deJour()+C.mef);
+    log(`Guerre contre ${deLe(o)} : ${C.t}${C.rep?` (réputation −${C.rep}${C.mef?', les cours se méfient de vous':''})`:''}.`);renderAll();return r}
+  return _pa.apply(this,arguments)}}
+/* ---- fenêtre Diplomatie, onglet Puissances ---- */
+const dePastille=o=>{const c=(FAC[o]&&FAC[o].c)||[150,150,150];return `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgb(${c});margin-right:6px"></i>`};
+function dePwLignes(o){const me=ME(),r=relOf(me,o),D=deState(),k=relKey(me,o),L=[];
+  if(deUnion(me,o)){const U=D.un[k];L.push(`<b>${esc(U.n)}</b> : même roi, guerres et paix communes${U.libre?'':`, jusqu'${deQuand(U.fin)} au moins`}.`)}
+  const p=dePart(o);if(p&&p!==me)L.push(`Même roi que ${esc(deLe(p))} : lui faire la guerre, c'est la faire aux deux.`);
+  const t=deTreve(me,o);if(t)L.push(`<b>${esc(deMaj(deNomTreve(me,o)))}</b> jusqu'${deQuand(t)} : la rompre vous coûterait cher.`);
+  for(const x of pwOthers(o)){if(x===me)continue;const tx=deTreve(o,x);if(tx&&D.tn[relKey(o,x)])L.push(`${esc(deMaj(D.tn[relKey(o,x)]))} avec ${esc(deLe(x))} jusqu'${deQuand(tx)}.`)}
+  const O=S.ia&&S.ia.obj&&S.ia.obj[o];
+  if(O&&!isHuman(o))L.push(O.f===me?`<span style="color:var(--bad,#e66)">Réclame <b>${esc(iaNoms(O.c.filter(id=>iaTient(me,id))))}</b>, que vous tenez.</span>`:`Réclame ${esc(O.n||iaNoms(O.c))} ${esc(deA(O.f))}.`);
+  if(r==='guerre'){const W=iaRec(me,o),M=D.m[k];
+    if(M)L.push(`Guerre déclarée par ${esc(deLe(M.by))} ${deQuand(M.d)} : ${esc(M.t)}.`);
+    if(W){const mb=me===W.a?W.ba:W.bb,ob=me===W.a?W.bb:W.ba,but=(B,h)=>B.map(id=>NI[id]==null?'':`${esc(N[NI[id]].n)}${iaTient(h,id)?'':' ✔'}`).filter(Boolean).join(', ');
+      if(ob.length)L.push(`Leurs buts de guerre : ${but(ob,me)}.`);if(mb.length)L.push(`Vos buts de guerre : ${but(mb,o)}.`);
+      const pm=Object.keys(W.pr).filter(id=>W.pr[id]===o&&iaTient(me,id)),po=Object.keys(W.pr).filter(id=>W.pr[id]===me&&iaTient(o,id));
+      if(pm.length)L.push(`Vous leur avez pris ${esc(iaNoms(pm))}.`);if(po.length)L.push(`<span style="color:var(--bad,#e66)">Ils vous ont pris ${esc(iaNoms(po))}.</span>`)}}
+  else{const M=deMotifs(me,o);L.push(M.length?`Vos motifs de guerre : ${M.map(m=>esc(m.t)+(m.f?'':' (faible)')).join(' ; ')}.`:'Vous n\'avez aucun motif de guerre contre eux.');
+    const R=deRenforts(me,o);if(R.length)L.push(`Si vous l'attaquez, ${esc(R.map(deLe).join(' et '))} ${R.length>1?'entreront':'entrera'} en guerre contre vous.`)}
+  return L}
+function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=deState();
+  const off=(S.pwOff||[]).map((x,i)=>[x,i]).filter(([x])=>x.to===me).map(([x,i])=>{
+    const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser rompt l'alliance (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
+    return `<div class="dv-req"><b>${esc(deMaj(deLe(x.from)))}</b> ${quoi} <span class="sub">(${Math.max(0,x.until-j)} jours pour répondre)</span><div class="row"><button type="button" class="go" data-pwy="${i}">Accepter</button><button type="button" data-pwn="${i}">Refuser</button></div></div>`}).join('');
+  const mes=[];for(const o of pwOthers(me))for(const R of deRev(me,o))mes.push(`${esc(R.n)} (${esc(deA(o))})`);
+  const tete=`<div class="dv-req" style="border-color:rgba(210,174,108,.4)"><b>Vos revendications</b> : ${mes.length?mes.join(' ; '):'aucune pour l\'instant'}. <span class="sub">Une guerre déclarée sur un motif reconnu ne coûte rien à votre réputation ; sur un simple litige de frontière, −5 ; sans motif, −15 ; en rompant une trêve, −25.${(D.mef[me]||0)>j?` Les cours se méfient de vous jusqu'${deQuand(D.mef[me])} : aucune alliance possible.`:''}</span></div>`;
+  const rows=pwOthers(me).map(o=>{const r=relOf(me,o),fo=pwForce(o),k=relKey(me,o),wait=(cd[k]||0)>S.day,U=D.un[k];
+    const foes=foesOf(o).filter(x=>x!==me&&isMajor(x)).map(deLe),al=alliesOf(o).filter(x=>x!==me&&isMajor(x)).map(deLe);
+    const B=(id,t,dis,tt)=>`<button type="button" data-pw="${id}:${o}" ${dis?'disabled':''} ${tt?`title="${esc(tt)}"`:''}>${t}</button>`;
+    let act;
+    if(U)act=U.libre&&U.chef!==me?B('restauration','Proclamer la Restauration',false,"Rompre l'union et reprendre votre indépendance"):'<span class="sub">union des couronnes : ni guerre ni rupture</span>';
+    else if(r==='guerre')act=`<button type="button" data-neg="${o}" ${wait?'disabled title="Une démarche par mois"':''}>Négocier la paix</button>`;
+    else{const C=deCout(me,o),g=B('guerre',`Déclarer la guerre${C.rep?` (réputation −${C.rep})`:''}`,false,deMaj(C.t));
+      act=r==='paix'?B('allie','Proposer une alliance',wait||(D.mef[me]||0)>j,(D.mef[me]||0)>j?'Les cours se méfient de vous':'Une démarche par mois')+g:B('rompre',"Rompre l'alliance")+g}
+    return `<div class="dv-row" style="cursor:default"><b>${dePastille(o)}${esc(sideName(o))}${isHuman(o)?' <span class="sub">(joueur)</span>':''}</b><span class="dv-pill" style="color:${r==='guerre'?'var(--bad,#e66)':r==='allie'?'var(--good,#7c6)':'var(--gold,#d8b25a)'}">${U?'union':PW_REL[r]||r}</span>
+      <small style="grid-column:1/-1">Force : ${Math.round(fo)} (vous ${Math.round(fm)})${foes.length?' · en guerre contre '+esc(foes.join(', ')):''}${al.length?' · alliés : '+esc(al.join(', ')):''}</small>
+      ${dePwLignes(o).map(t=>`<small style="grid-column:1/-1">${t}</small>`).join('')}<div class="row" style="grid-column:1/-1;margin:4px 0 6px">${act}</div></div>`}).join('');
+  const hist=D.h.length?`<h3>Derniers traités</h3><div class="sub">${D.h.slice(0,6).map(h=>`${deMaj(deQuand(h[0]))} · ${esc(h[1])}.`).join('<br>')}</div>`:'';
+  modal(`<h2>Diplomatie</h2><div class="dv-top"><span class="sub">Les couronnes d'Europe : motifs de guerre, trêves, alliances et traités de paix.</span>
+    <div class="dv-nav"><button type="button" id="dvPeu">Peuples</button><button type="button" class="on">Puissances${dvPwN()?` (${dvPwN()})`:''}</button><button type="button" id="dvMap2">Carte diplomatique</button></div></div>
+    ${off}${tete}<div class="dv-list" style="max-height:52vh">${rows||'<p class="sub">Aucune autre puissance.</p>'}</div>${hist}
+    <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
+  const M=$('mcard');M.classList.add('wide','dv-win');
+  M.querySelectorAll('[data-pw]').forEach(b=>b.onclick=()=>{const [k,o]=b.dataset.pw.split(':');pwAct(o,k);dePwRender()});
+  M.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{DES.o=b.dataset.neg;DES.T={c:{},or:0};dePwNeg()});
+  M.querySelectorAll('[data-pwy]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwy,true);dePwRender()});
+  M.querySelectorAll('[data-pwn]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwn,false);dePwRender()});
+  $('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};$('mClose').onclick=closeModal}
+// la table des termes de paix
+function dePwNeg(){const me=ME(),o=DES.o,T=DES.T;if(!o||!T||!atWar(me,o))return dePwRender();const V=deVilles(me,o),ia=!isHuman(o);
+  const POURQUOI={prise:'prise pendant cette guerre',rev:'revendiquée',but:'but de guerre'};
+  const lignes=V.map(v=>{const n=N[NI[v.id]],to=T.c[v.id]||v.h;
+    return `<div class="dv-row" style="cursor:default"><b>${esc(n.n)}</b><select data-vil="${v.id}"><option value="${v.h}" ${to===v.h?'selected':''}>reste ${esc(deA(v.h))}</option><option value="${v.h===me?o:me}" ${to!==v.h?'selected':''}>passe ${esc(deA(v.h===me?o:me))}</option></select>
+      <small style="grid-column:1/-1">Tenue par ${esc(deLe(v.h))} · ${POURQUOI[v.why]}${n.o0&&n.o0!==v.h&&isMajor(n.o0)?' · '+esc(deA(n.o0))+' en 1607':''}</small></div>`}).join('');
+  const maxMoi=Math.floor((S.gold[me]||0)/100)*100,maxEux=Math.floor((S.gold[o]||0)/100)*100,ors=[];
+  for(let v=Math.min(1000,maxEux);v>=100;v-=100)ors.push(-v);ors.push(0);for(let v=100;v<=Math.min(1000,maxMoi);v+=100)ors.push(v);
+  const selOr=`<select id="deOr">${ors.map(v=>`<option value="${v}" ${v===(T.or||0)?'selected':''}>${v<0?`Ils vous versent ${-v} or`:v>0?`Vous leur versez ${v} or`:'Aucune indemnité'}</option>`).join('')}</select>`;
+  let avis='';
+  if(ia){const J=deJuge(o,me,T);avis=`<div class="dv-req"><b style="color:${J.ok?'var(--good,#7c6)':'var(--bad,#e66)'}">${J.ok?'Ils accepteraient ces termes.':'Ils refuseraient ces termes.'}</b>
+    <div class="sub">${J.L.filter(x=>Math.abs(x[1])>=.5).map(x=>`${esc(x[0])} : ${x[1]>=0?'+':'−'}${Math.abs(Math.round(x[1]))}`).join(' · ')} · total ${J.score>=0?'+':'−'}${Math.abs(Math.round(J.score))}</div></div>`}
+  else avis='<p class="sub">Un joueur vous répondra dans les 30 jours.</p>';
+  modal(`<h2>Traité de paix avec ${esc(deLe(o))}</h2><p class="sub">Réglez le sort des villes prises ou réclamées et l'indemnité. Une trêve de cinq ans suit toute paix signée. Une capitale ne se cède pas.</p>
+    <div class="dv-list" style="max-height:40vh">${lignes||'<p class="sub">Aucune ville n\'est en jeu : la paix laisserait chacun chez soi.</p>'}</div>
+    <div class="row" style="margin:8px 0"><span>Indemnité</span>${selOr}</div>
+    <p><b>Termes</b> : ${esc(deTexte(me,o,T))}.</p>${avis}
+    <div class="row" style="justify-content:flex-end"><button id="deRet" type="button">Retour</button><button class="go" id="deEnv" type="button">Proposer ces termes</button></div>`);
+  const M=$('mcard');M.classList.add('wide','dv-win');
+  M.querySelectorAll('[data-vil]').forEach(s=>s.onchange=()=>{const v=V.find(x=>x.id===s.dataset.vil);if(!v)return;if(s.value===v.h)delete T.c[v.id];else T.c[v.id]=s.value;dePwNeg()});
+  $('deOr').onchange=()=>{T.or=+$('deOr').value||0;dePwNeg()};
+  $('deRet').onclick=()=>dePwRender();$('deEnv').onclick=()=>{deProposer(o,T);DES.o=null;DES.T=null;dePwRender()}}
+window.__de={deState,deTreve,deUnion,dePart,deRev,deMotifs,deCout,deRenforts,deSuivre,deRestauration,deMois,deVilles,deJuge,deSigner,deProposer,deTexte,dePwRender,dePwNeg,DES,DE_T12,DE_UNION_FIN};
