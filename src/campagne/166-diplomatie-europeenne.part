@@ -66,22 +66,27 @@ function deCout(s,o){const t=deTreve(s,o),M=deMotifs(s,o),fort=M.find(m=>m.f);
   return {rep:15,mef:1080,t:'aucun motif ni frontière commune'}}
 // qui entrerait en guerre aux côtés de o si s l'attaquait (ordinateurs seulement ; les joueurs décident)
 function deRenforts(s,o){const p=dePart(o),L=p&&p!==s?[p]:[];
-  for(const x of alliesOf(o)){if(x===s||x===p||!isMajor(x)||isHuman(x)||atWar(x,s)||relOf(x,s)==='allie'||deTreve(x,s)||foesOf(x).some(isMajor))continue;L.push(x)}
-  return L}
+  for(const x of alliesOf(o)){if(cours23.neutre(s,x)||x===s||x===p||!isMajor(x)||isHuman(x)||atWar(x,s)||relOf(x,s)==='allie'||deTreve(x,s)||foesOf(x).some(isMajor))continue;L.push(x)}
+  return [...new Set([...L,...cours23.defendre(s,o).filter(x=>!isHuman(x))])]}
 /* ---- guerres liées : union des couronnes et alliés ---- */
 function deLier(x,y,motif,k){if(x===y||atWar(x,y)||!isMajor(x)||!isMajor(y))return false;DE_CTX.motif=motif;try{pwSet(x,y,'guerre')}finally{DE_CTX.motif=null}
   if(!atWar(x,y))return false;deState().lie[relKey(x,y)]=k;return true}
 function deSuivre(a,b){const k=relKey(a,b),j=deJour(),pa=dePart(a),pb=dePart(b);
   if(pb&&pb!==a&&deLier(a,pb,`${deLe(pb)} partage la couronne ${deDe(b)}`,k))log(`${deMaj(deLe(pb))} suit ${deLe(b)} dans la guerre : les deux couronnes n'ont qu'un roi.`);
   if(pa&&pa!==b){if(deLier(pa,b,`${deLe(pa)} partage la couronne ${deDe(a)}`,k))log(`${deMaj(deLe(pa))} suit ${deLe(a)} dans la guerre : les deux couronnes n'ont qu'un roi.`);if(pb&&pb!==pa)deLier(pa,pb,'union des couronnes',k)}
-  for(const x of alliesOf(b)){if(x===a||x===pa||x===pb||!isMajor(x)||atWar(x,a))continue;
+  const ligue=cours23.defendre(a,b);
+  for(const x of new Set([...alliesOf(b),...ligue])){
+    const pacte=ligue.includes(x)&&relOf(x,b)!=='allie';
+    if(cours23.neutre(x,a))continue;
+    if(x===a||x===pa||x===pb||!isMajor(x)||atWar(x,a))continue;
     if(relOf(x,a)==='allie'){log(`${deMaj(deLe(x))} reste à l'écart : son alliance tient avec les deux camps.`);continue}
-    if(isHuman(x)){S.pwOff=(S.pwOff||[]).filter(q=>!(q.k==='appel'&&q.to===x&&q.vs===a));S.pwOff.push({from:b,to:x,k:'appel',vs:a,until:j+30});
+    if(isHuman(x)){S.pwOff=(S.pwOff||[]).filter(q=>!(q.k==='appel'&&q.to===x&&q.vs===a));S.pwOff.push({from:b,to:x,k:'appel',vs:a,ligue:pacte,until:j+30});
       if(x===ME()){log(`${deMaj(deLe(b))}, votre alliée, est attaquée par ${deLe(a)} et vous appelle à l'aide (fenêtre Diplomatie, 30 jours pour répondre).`);S.paused=true}continue}
     if(deTreve(x,a)){log(`${deMaj(deLe(x))} n'entre pas en guerre : une trêve la lie à ${deLe(a)}.`);continue}
     if(foesOf(x).some(isMajor)){log(`${deMaj(deLe(x))}, déjà en guerre, ne peut secourir ${deLe(b)}.`);continue}
-    if(deLier(x,a,'secourir '+deLe(b),k))log(`${deMaj(deLe(x))} honore son alliance avec ${deLe(b)} et entre en guerre contre ${deLe(a)}.`)}
-  for(const x of alliesOf(a)){if(x===b||x===pa||x===pb||!isMajor(x)||isHuman(x)||atWar(x,b)||relOf(x,b)==='allie'||deTreve(x,b)||foesOf(x).some(isMajor))continue;
+    if(deLier(x,a,'secourir '+deLe(b),k)){cours23.souvenir(b,x,'Secours reçu',20,20,3600);log(`${deMaj(deLe(x))} honore son alliance avec ${deLe(b)} et entre en guerre contre ${deLe(a)}.`)}
+  }
+  for(const x of alliesOf(a)){if(cours23.neutre(x,b)||x===b||x===pa||x===pb||!isMajor(x)||isHuman(x)||atWar(x,b)||relOf(x,b)==='allie'||deTreve(x,b)||foesOf(x).some(isMajor))continue;
     const O=iaState().obj[x];if(O&&O.f===b&&deLier(x,b,'aux côtés '+deDe(a),k))log(`${deMaj(deLe(x))} saisit l'occasion et entre en guerre aux côtés ${deDe(a)}.`)}}
 // la guerre a–b finit : les guerres qui lui étaient liées finissent aussi (un joueur engagé pour un allié traite lui-même)
 function dePaixLiee(a,b){const D=deState(),k=relKey(a,b);delete D.m[k];delete D.lie[k];
@@ -91,9 +96,11 @@ function dePaixLiee(a,b){const D=deState(),k=relKey(a,b);delete D.m[k];delete D.
     pwSet(x,y,'paix');log(`Paix générale : ${deLe(x)} et ${deLe(y)} déposent aussi les armes.`)}}
 {const _ps=pwSet;pwSet=function(a,b,v){if(!deOn()||!isMajor(a)||!isMajor(b)||a===b)return _ps.apply(this,arguments);
   const D=deState(),k=relKey(a,b),was=relOf(a,b);if(was===v)return;
+  if((v==='guerre'||v==='allie')&&cours23.neutre(a,b)&&!(DE_CTX.lie&&(dePart(a)||dePart(b))))return;
   if(deUnion(a,b)&&v!=='allie')return; // même roi : ni guerre ni rupture tant que l'union tient
   let mot=null;if(v==='guerre')try{mot=DE_CTX.motif||(deMotifs(a,b)[0]||{t:'sans motif reconnu'}).t}catch(e){console.error('[DIPLO]',e)}
   const r=_ps.apply(this,arguments);if(relOf(a,b)!==v)return r;
+  cours23.changement(a,b,v,was,DE_CTX.lie);
   try{if(v==='guerre')D.m[k]={by:a,t:mot||'sans motif reconnu',d:deJour()};
     if(!DE_CTX.lie){DE_CTX.lie=1;try{if(v==='guerre')deSuivre(a,b);else if(was==='guerre')dePaixLiee(a,b)}finally{DE_CTX.lie=0}}
     else if(was==='guerre'){delete D.m[k];delete D.lie[k]}}catch(e){console.error('[DIPLO]',e)}
@@ -119,7 +126,12 @@ function deMois(){const D=deState(),j=deJour(),I=iaState();
   D.cb=D.cb.filter(c=>c.until>j);for(const s in D.mef)if(D.mef[s]<=j)delete D.mef[s];if(D.h.length>12)D.h.length=12}
 {const _ap=aiPowers;aiPowers=function(){const r=_ap.apply(this,arguments);if(deOn())try{deMois()}catch(e){console.error('[DIPLO]',e)}return r}}
 // les cours se méfient d'une puissance qui a fait la guerre sans motif ou rompu une trêve : pas d'alliance avec elle
-{const _pa=pwAccepts;pwAccepts=function(s,from,k){if(deOn()&&k==='allie'&&(deState().mef[from]||0)>deJour())return false;return _pa.apply(this,arguments)}}
+{const _pa=pwAccepts;pwAccepts=function(s,from,k){if(deOn()&&k==='allie'){
+    if((deState().mef[from]||0)>deJour()||cours23.neutre(s,from)||cours23.ferme(s,from))return false;
+    const v=cours23.relation(s,from);
+    if(v.confiance<30||v.danger>=75)return false;
+    if(v.opinion>=22&&v.confiance>=56&&relSince(s,from)>=90)return true
+  }return _pa.apply(this,arguments)}}
 /* ---- paix négociée ---- */
 // villes dont le sort se discute entre a et b : prises pendant la guerre, revendiquées ou visées (jamais une capitale)
 function deVilles(a,b){const W=iaRec(a,b),L=new Map();
@@ -168,14 +180,18 @@ function deProposer(o,T){const me=ME();if(!isMajor(o)||!atWar(me,o))return false
 function deTermesOffre(x){if(x.t)return deTexte(x.from,x.to,x.t);const W=iaRec(x.from,x.to);try{return W?iaTermes(W):"chacun garde ce qu'il tient"}catch(e){return "chacun garde ce qu'il tient"}}
 {const _an=pwAnswer;pwAnswer=function(i,yes){if(!deOn())return _an.apply(this,arguments);const L=S.pwOff||[],x=L[i],me=ME();if(!x||x.to!==me)return;
   if(x.k==='appel'){L.splice(i,1);
-    if(yes){if(relOf(me,x.from)==='allie'&&atWar(x.from,x.vs)&&!atWar(me,x.vs)&&!deUnion(me,x.vs)){const k=relKey(x.from,x.vs);
-        if(deLier(me,x.vs,'secourir '+deLe(x.from),k))log(`Vous honorez votre alliance avec ${deLe(x.from)}.`)}}
-    else{if(relOf(me,x.from)==='allie')pwSet(me,x.from,'paix');try{dvInit();S.dv.rep=Math.max(0,S.dv.rep-5)}catch(e){}
+    if(yes){if((relOf(me,x.from)==='allie'||x.ligue&&cours23.defendre(x.vs,x.from).includes(me))&&!cours23.neutre(me,x.vs)&&atWar(x.from,x.vs)&&!atWar(me,x.vs)&&!deUnion(me,x.vs)){const k=relKey(x.from,x.vs);
+        if(deLier(me,x.vs,'secourir '+deLe(x.from),k)){cours23.souvenir(x.from,me,'Secours reçu',20,20,3600);log(`Vous honorez votre alliance avec ${deLe(x.from)}.`)}}
+    }
+    else{if(x.ligue)cours23.decision(me,{action:'quitter',b:x.vs});
+      cours23.souvenir(x.from,me,'Secours refusé',-22,-30,3600);
+      if(relOf(me,x.from)==='allie')pwSet(me,x.from,'paix');try{dvInit();S.dv.rep=Math.max(0,S.dv.rep-5)}catch(e){}
       log(`Vous refusez de secourir ${deLe(x.from)} : l'alliance est rompue (réputation −5).`)}
     renderAll();return}
   if(x.k==='paix'&&x.t&&yes){L.splice(i,1);if(atWar(x.from,x.to))deSigner(x.from,x.to,x.t);renderAll();return}
   return _an.apply(this,arguments)}}
 {const _pa=pwAct;pwAct=function(o,k){if(!deOn())return _pa.apply(this,arguments);const me=ME();if(!isMajor(o)||o===me)return;const key=relKey(me,o),D=deState();
+  if((k==='guerre'||k==='allie')&&cours23.neutre(me,o)){log('Neutralité en vigueur. Dénoncez le traité dans les Cours d’Europe avant cette démarche.');return}
   if(k==='restauration'){const U=D.un[key];if(U&&U.libre&&U.chef!==me){deRestauration(key);renderAll()}return}
   if(deUnion(me,o)&&(k==='guerre'||k==='rompre')){log(`${D.un[key].n} : ${deLe(me)} et ${deLe(o)} ont le même roi. Ni guerre ni rupture tant que l'union tient.`);renderAll();return}
   if(k==='paix'&&!isHuman(o)){deProposer(o,{c:{},or:0});return}
@@ -206,7 +222,7 @@ function dePwLignes(o){const me=ME(),r=relOf(me,o),D=deState(),k=relKey(me,o),L=
   return L}
 function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=deState();
   const off=(S.pwOff||[]).map((x,i)=>[x,i]).filter(([x])=>x.to===me).map(([x,i])=>{
-    const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser rompt l'alliance (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
+    const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser ${x.ligue?'vous fait quitter la ligue':"rompt l'alliance"} (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
     return `<div class="dv-req"><b>${esc(deMaj(deLe(x.from)))}</b> ${quoi} <span class="sub">(${Math.max(0,x.until-j)} jours pour répondre)</span><div class="row"><button type="button" class="go" data-pwy="${i}">Accepter</button><button type="button" data-pwn="${i}">Refuser</button></div></div>`}).join('');
   const mes=[];for(const o of pwOthers(me))for(const R of deRev(me,o))mes.push(`${esc(R.n)} (${esc(deA(o))})`);
   for(const R of IA_REV[me]||[])if(iaAn()<R.an&&sidesList().includes(R.f)&&R.c.some(id=>iaTient(R.f,id)))mes.push(`${esc(R.n)} (${esc(deA(R.f))}, à partir de ${R.an})`);
@@ -216,6 +232,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
     const B=(id,t,dis,tt)=>`<button type="button" data-pw="${id}:${o}" ${dis?'disabled':''} ${tt?`title="${esc(tt)}"`:''}>${t}</button>`;
     let act;
     if(U)act=U.libre&&U.chef!==me?B('restauration','Proclamer la Restauration',false,"Rompre l'union et reprendre votre indépendance"):'<span class="sub">union des couronnes : ni guerre ni rupture</span>';
+    else if(cours23.neutre(me,o))act='<span>Neutralité en vigueur · voir les Cours d’Europe</span>';
     else if(r==='guerre')act=`<button type="button" data-neg="${o}" ${wait?'disabled title="Une démarche par mois"':''}>Négocier la paix</button>`;
     else{const C=deCout(me,o),g=B('guerre',`Déclarer la guerre${C.rep?` (réputation −${C.rep})`:''}`,false,deMaj(C.t));
       act=r==='paix'?B('allie','Proposer une alliance',wait||(D.mef[me]||0)>j,(D.mef[me]||0)>j?'Les cours se méfient de vous':'Une démarche par mois')+g:B('rompre',"Rompre l'alliance")+g}
@@ -224,7 +241,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
       ${dePwLignes(o).map(t=>`<small style="grid-column:1/-1">${t}</small>`).join('')}<div class="row" style="grid-column:1/-1;margin:4px 0 6px">${act}</div></div>`}).join('');
   const hist=D.h.length?`<h3>Derniers traités</h3><div class="sub">${D.h.slice(0,6).map(h=>`${deMaj(deQuand(h[0]))} · ${esc(h[1])}.`).join('<br>')}</div>`:'';
   modal(`<h2>Diplomatie</h2><div class="dv-top"><span class="sub">Les couronnes d'Europe : motifs de guerre, trêves, alliances et traités de paix.</span>
-    <div class="dv-nav"><button type="button" id="dvPeu">Peuples</button><button type="button" class="on">Puissances${dvPwN()?` (${dvPwN()})`:''}</button><button type="button" id="dvMap2">Carte diplomatique</button></div></div>
+    <div class="dv-nav"><button type="button" id="coursAcces">Cours d’Europe</button><button type="button" id="dvPeu">Peuples</button><button type="button" class="on">Puissances${dvPwN()?` (${dvPwN()})`:''}</button><button type="button" id="dvMap2">Carte diplomatique</button></div></div>
     ${off}${tete}<div class="dv-list" style="max-height:52vh">${rows||'<p class="sub">Aucune autre puissance.</p>'}</div>${hist}
     <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
   const M=$('mcard');M.classList.add('wide','dv-win');
@@ -232,7 +249,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
   M.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{DES.o=b.dataset.neg;DES.T={c:{},or:0};dePwNeg()});
   M.querySelectorAll('[data-pwy]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwy,true);dePwRender()});
   M.querySelectorAll('[data-pwn]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwn,false);dePwRender()});
-  $('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};$('mClose').onclick=closeModal}
+  $('coursAcces').onclick=()=>chancellerie23();$('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};$('mClose').onclick=closeModal}
 // la table des termes de paix
 function dePwNeg(){const me=ME(),o=DES.o,T=DES.T;if(!o||!T||!atWar(me,o))return dePwRender();const V=deVilles(me,o),ia=!isHuman(o);
   const POURQUOI={prise:'prise pendant cette guerre',rev:'revendiquée',but:'but de guerre'};

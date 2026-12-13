@@ -195,13 +195,13 @@ const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a?atWar(a,b):(FAC[a].a?S.fa
 const visSide=(sd,x,y)=>sd===ME()?visAt(x,y):sd==='rom'?visAtR(x,y):2;
 // ravitaillement par mer : un port ami libre à moins de 60 km, ou un convoi ami tout près
 function seaSupplied(a){
-  if(N.some(n=>n.port&&ownerN(n.i)===a.side&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
+  if(N.some(n=>n.port&&(ownerN(n.i)===a.side||cours23.ports(a.side,ownerN(n.i)))&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
   return S.fleets.some(f=>f.side===a.side&&cargoN(f)>=5&&Math.hypot(f.x-a.x,f.y-a.y)<25)}
 function fleetUpkeep(side){let u=0;for(const f of S.fleets||[])if(f.side===side)for(const k in SHIP)u+=f.ships[k]*SHIP[k].up*(f.inG?.5:1);return u}
 function townIncome(n){let v=n.inc;if(S.block&&S.block[n.id])v=Math.round((v-2)*.5);if(S.raid&&S.raid[n.id])v=Math.round(v*.6);if(S.vil)v-=Math.round(ruinLoss(n));return Math.max(0,v)}
 
 // ---- IA romaine en mer ----
-function homePort(f){let b=null,bd=1e9;for(const n of N){if(!n.port||!n.anch||ownerN(n.i)!==f.side||S.block[n.id])continue;const d=Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y);if(d<bd){bd=d;b=n}}return b}
+function homePort(f){let b=null,bd=1e9;for(const n of N){if(!n.port||!n.anch||(ownerN(n.i)!==f.side&&!cours23.ports(f.side,ownerN(n.i)))||S.block[n.id])continue;const d=Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y);if(d<bd){bd=d;b=n}}return b}
 function goHome(f){const n=homePort(f);if(!n)return false;const L=fleetLegsTo(f,n.anch[0],n.anch[1]);if(!L)return false;f.legs=L;f.at=null;f.dest=n.i;f.task=null;return true}
 function aiLand(f){const t=f.ai.land;f.ai=null;const ids=f.cargo.slice();if(!unload(f))return;
   for(const id of ids){const a=S.armies.find(x=>x.id===id);if(a){a.ai=null;order(a,0,0,t)}}

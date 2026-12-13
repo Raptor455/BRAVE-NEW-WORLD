@@ -4396,13 +4396,13 @@ const hostileSides=(a,b)=>a!==b&&(!FAC[a].a&&!FAC[b].a?atWar(a,b):(FAC[a].a?S.fa
 const visSide=(sd,x,y)=>sd===ME()?visAt(x,y):sd==='rom'?visAtR(x,y):2;
 // ravitaillement par mer : un port ami libre à moins de 60 km, ou un convoi ami tout près
 function seaSupplied(a){
-  if(N.some(n=>n.port&&ownerN(n.i)===a.side&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
+  if(N.some(n=>n.port&&(ownerN(n.i)===a.side||cours23.ports(a.side,ownerN(n.i)))&&!(S.block[n.id]&&S.block[n.id].side!==a.side)&&Math.hypot(n.x-a.x,n.y-a.y)<60))return true;
   return S.fleets.some(f=>f.side===a.side&&cargoN(f)>=5&&Math.hypot(f.x-a.x,f.y-a.y)<25)}
 function fleetUpkeep(side){let u=0;for(const f of S.fleets||[])if(f.side===side)for(const k in SHIP)u+=f.ships[k]*SHIP[k].up*(f.inG?.5:1);return u}
 function townIncome(n){let v=n.inc;if(S.block&&S.block[n.id])v=Math.round((v-2)*.5);if(S.raid&&S.raid[n.id])v=Math.round(v*.6);if(S.vil)v-=Math.round(ruinLoss(n));return Math.max(0,v)}
 
 // ---- IA romaine en mer ----
-function homePort(f){let b=null,bd=1e9;for(const n of N){if(!n.port||!n.anch||ownerN(n.i)!==f.side||S.block[n.id])continue;const d=Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y);if(d<bd){bd=d;b=n}}return b}
+function homePort(f){let b=null,bd=1e9;for(const n of N){if(!n.port||!n.anch||(ownerN(n.i)!==f.side&&!cours23.ports(f.side,ownerN(n.i)))||S.block[n.id])continue;const d=Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y);if(d<bd){bd=d;b=n}}return b}
 function goHome(f){const n=homePort(f);if(!n)return false;const L=fleetLegsTo(f,n.anch[0],n.anch[1]);if(!L)return false;f.legs=L;f.at=null;f.dest=n.i;f.task=null;return true}
 function aiLand(f){const t=f.ai.land;f.ai=null;const ids=f.cargo.slice();if(!unload(f))return;
   for(const id of ids){const a=S.armies.find(x=>x.id===id);if(a){a.ai=null;order(a,0,0,t)}}
@@ -4892,6 +4892,7 @@ function daily(d){
   if(d%30===0){
     marches22.clore(d);
     for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
+    if(bnwOn())cours23.mois(d);
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
@@ -11874,7 +11875,7 @@ function mpGet(o,k){if(o==null)return undefined;if(typeof k==='string'&&k[0]==='
 function mpApply(root,ops,host){
   for(const op0 of ops){try{
     const im=host&&MP.gs[host]?MP.gs[host].idmap:{},op=op0,p=op.p.map(k=>typeof k==='string'&&k[0]==='#'&&im[k.slice(1)]!=null?'#'+im[k.slice(1)]:k);
-    if(host&&p[0]==='marches22')continue;
+    if(host&&(p[0]==='marches22'||p[0]==='cours23'))continue;
     if(op.add){const arr=p.reduce((o,k)=>mpGet(o,k),root);if(!Array.isArray(arr))continue;const v=JSON.parse(JSON.stringify(op.add));
       if(host&&v.id!=null){const im=MP.gs[host].idmap,nid=S.uid++;im[v.id]=nid;v.id=nid;if(arr===S.armies&&!v.g)v.cmd=host}arr.push(v);continue}
     let par=root;for(let i=0;i<p.length-1;i++){par=mpGet(par,p[i]);if(par==null)break}if(par==null||typeof par!=='object')continue;
@@ -11933,7 +11934,7 @@ function mpOnHost(d,m){
   if(!g.on){g.on=true;if(S.mpP&&S.mpP[d.f])S.mpP[d.f].on=1;log(`${esc(mpName(d.f))} est de retour.`);mpStatus();mpKfSoon(0)}
   if(d.t==='d')mpChunk(d,o=>{if(o.s!==g.ack+1)return;g.ack=o.s;MP.cur=d.f;
     try{mpdWith(S.mpD?mpdFor(d.f,g.side):null,()=>mpApply(S,g.side==='rom'?o.ops.map(mpSwapOp):o.ops,d.f))}finally{MP.cur=null}
-    if(o.cmd){if(o.cmd.k==='marches22')marches22.decider(g.side,o.cmd);else if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
+    if(o.cmd){if(o.cmd.k==='cours23')cours23.decision(g.side,o.cmd);else if(o.cmd.k==='marches22')marches22.decider(g.side,o.cmd);else if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
   else if(d.t==='ch'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp[sd]===0&&!b.mp.state&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){b.mp[sd]=d.c;mpResolve()}}
   else if(d.t==='bres'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp.state==='3d:'+sd&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){const r=d.res;S.cur=null;closeModal();
       log(`${battleTitle(b)} : ${esc(mpName(d.f))} a livré la bataille sur le terrain.`);applyResult(b,{attWin:r.attWin,A:r.A,D:r.D});refreshAfterBattle();mpKfSoon(0)}}
@@ -22159,7 +22160,8 @@ function iaCible(side,i){const o=ownerN(i);if(!o||!isMajor(o)||!isMajor(side)||!
     if(v==='guerre')iaGuerre(a,b);else if(I.g[k]){delete I.g[k];if(was==='guerre')I.tr[k]=iaJour()+IA_TREVE}}}catch(e){console.error('[IA]',e)}return r}}
 // suivi des villes qui changent de main entre puissances (tous les cinq jours) : S.ia.j = [jour, ville, de, à]
 function iaSuivi(){const I=iaState(),o0=I.o;const o={};for(const n of N){if(n.col)continue;const w=ownerN(n.i);if(w)o[n.id]=w}I.o=o;if(!o0)return;
-  for(const id in o){const x=o0[id],y=o[id];if(!x||x===y||!isMajor(x)||!isMajor(y))continue;I.j.push([iaJour(),id,x,y]);if(I.j.length>300)I.j.shift();
+  for(const id in o){const x=o0[id],y=o[id];if(!x||x===y||!isMajor(x)||!isMajor(y))continue;I.j.push([iaJour(),id,x,y]);
+    cours23.souvenir(x,y,'Perte de '+N[NI[id]].n,-20,-7,7200);if(I.j.length>300)I.j.shift();
     const W=I.g[relKey(x,y)];if(W){if(W.pr[id]===y)delete W.pr[id];else if(!W.pr[id])W.pr[id]=x;W.dp=iaJour()}}}
 // force des armées de campagne de s à moins de km d'un point
 function iaForce(s,x,y,km){let v=0;for(const a of S.armies)if(a.side===s&&iaCamp(a)&&Math.hypot(a.x-x,a.y-y)<km)v+=strength(a);return v}
@@ -22203,7 +22205,7 @@ function iaTermes(W){const pa=Object.keys(W.pr).filter(id=>W.pr[id]===W.b&&iaTie
 function iaRevue(W){const D=iaJour(),a=W.a,b=W.b,k=relKey(a,b),I=iaState();
   if(!atWar(a,b)){delete I.g[k];I.tr[k]=D+IA_TREVE;return}
   const dur=D-W.d0,calme=D-(W.dp||W.d0),tenuA=W.ba.length>0&&W.ba.every(id=>!iaTient(b,id)),perduA=Object.keys(W.pr).some(id=>W.pr[id]===a&&iaTient(b,id));
-  const fin=(tenuA&&!perduA&&dur>=60&&calme>=30)||(dur>=720&&calme>=360)||dur>=1800||(!W.ba.length&&dur>=360&&calme>=180);
+  const fin=(dur>=360&&[a,b].some(x=>!isHuman(x)&&S.gold[x]<30&&S.marches22?.pays[x]?.crises))||(tenuA&&!perduA&&dur>=60&&calme>=30)||(dur>=720&&calme>=360)||dur>=1800||(!W.ba.length&&dur>=360&&calme>=180);
   if(!fin)return;const ha=isHuman(a),hb=isHuman(b);if(ha&&hb)return;
   if(!ha&&!hb){const t=iaTermes(W);pwSet(a,b,'paix');log(`Termes de la paix : ${t}.`);return}
   const ia=ha?b:a,hu=ha?a:b;if(D<(W.off||0))return;W.off=D+120;S.pwOff=(S.pwOff||[]).filter(x=>!(x.from===ia&&x.to===hu));S.pwOff.push({from:ia,to:hu,k:'paix',until:D+30});
@@ -22220,7 +22222,7 @@ function iaMois(){const I=iaState(),D=iaJour(),M=sidesList().filter(isMajor);
     const acc=iaAcces(s,O);if(acc&&acc.k==='chantier')iaChantier(s,acc);O.na=acc&&acc.k!=='chantier'?0:(O.na||0)+1;
     if(foesOf(s).some(isMajor)||!iaPaixPossible(s,o)||D-O.d<IA_AVIS||D<iaDelai(o))continue;
     if(M.some(x=>x!==s&&atWar(x,o)))continue; // pas de curée : une puissance déjà en guerre n'est pas attaquée
-    if(!iaPret(s,O,acc)||Math.random()>.2)continue;
+    if(cours23.prudent(s,o)||!iaPret(s,O,acc)||Math.random()>cours23.chance(s,o))continue;
     pwSet(s,o,'guerre')}}
 {const _ap=aiPowers;aiPowers=function(){if(!iaOn())return _ap.apply(this,arguments);let r;IA_MUET=true;try{r=_ap.apply(this,arguments)}finally{IA_MUET=false}
   try{iaMois()}catch(e){console.error('[IA]',e)}return r}}
@@ -22695,22 +22697,27 @@ function deCout(s,o){const t=deTreve(s,o),M=deMotifs(s,o),fort=M.find(m=>m.f);
   return {rep:15,mef:1080,t:'aucun motif ni frontière commune'}}
 // qui entrerait en guerre aux côtés de o si s l'attaquait (ordinateurs seulement ; les joueurs décident)
 function deRenforts(s,o){const p=dePart(o),L=p&&p!==s?[p]:[];
-  for(const x of alliesOf(o)){if(x===s||x===p||!isMajor(x)||isHuman(x)||atWar(x,s)||relOf(x,s)==='allie'||deTreve(x,s)||foesOf(x).some(isMajor))continue;L.push(x)}
-  return L}
+  for(const x of alliesOf(o)){if(cours23.neutre(s,x)||x===s||x===p||!isMajor(x)||isHuman(x)||atWar(x,s)||relOf(x,s)==='allie'||deTreve(x,s)||foesOf(x).some(isMajor))continue;L.push(x)}
+  return [...new Set([...L,...cours23.defendre(s,o).filter(x=>!isHuman(x))])]}
 /* ---- guerres liées : union des couronnes et alliés ---- */
 function deLier(x,y,motif,k){if(x===y||atWar(x,y)||!isMajor(x)||!isMajor(y))return false;DE_CTX.motif=motif;try{pwSet(x,y,'guerre')}finally{DE_CTX.motif=null}
   if(!atWar(x,y))return false;deState().lie[relKey(x,y)]=k;return true}
 function deSuivre(a,b){const k=relKey(a,b),j=deJour(),pa=dePart(a),pb=dePart(b);
   if(pb&&pb!==a&&deLier(a,pb,`${deLe(pb)} partage la couronne ${deDe(b)}`,k))log(`${deMaj(deLe(pb))} suit ${deLe(b)} dans la guerre : les deux couronnes n'ont qu'un roi.`);
   if(pa&&pa!==b){if(deLier(pa,b,`${deLe(pa)} partage la couronne ${deDe(a)}`,k))log(`${deMaj(deLe(pa))} suit ${deLe(a)} dans la guerre : les deux couronnes n'ont qu'un roi.`);if(pb&&pb!==pa)deLier(pa,pb,'union des couronnes',k)}
-  for(const x of alliesOf(b)){if(x===a||x===pa||x===pb||!isMajor(x)||atWar(x,a))continue;
+  const ligue=cours23.defendre(a,b);
+  for(const x of new Set([...alliesOf(b),...ligue])){
+    const pacte=ligue.includes(x)&&relOf(x,b)!=='allie';
+    if(cours23.neutre(x,a))continue;
+    if(x===a||x===pa||x===pb||!isMajor(x)||atWar(x,a))continue;
     if(relOf(x,a)==='allie'){log(`${deMaj(deLe(x))} reste à l'écart : son alliance tient avec les deux camps.`);continue}
-    if(isHuman(x)){S.pwOff=(S.pwOff||[]).filter(q=>!(q.k==='appel'&&q.to===x&&q.vs===a));S.pwOff.push({from:b,to:x,k:'appel',vs:a,until:j+30});
+    if(isHuman(x)){S.pwOff=(S.pwOff||[]).filter(q=>!(q.k==='appel'&&q.to===x&&q.vs===a));S.pwOff.push({from:b,to:x,k:'appel',vs:a,ligue:pacte,until:j+30});
       if(x===ME()){log(`${deMaj(deLe(b))}, votre alliée, est attaquée par ${deLe(a)} et vous appelle à l'aide (fenêtre Diplomatie, 30 jours pour répondre).`);S.paused=true}continue}
     if(deTreve(x,a)){log(`${deMaj(deLe(x))} n'entre pas en guerre : une trêve la lie à ${deLe(a)}.`);continue}
     if(foesOf(x).some(isMajor)){log(`${deMaj(deLe(x))}, déjà en guerre, ne peut secourir ${deLe(b)}.`);continue}
-    if(deLier(x,a,'secourir '+deLe(b),k))log(`${deMaj(deLe(x))} honore son alliance avec ${deLe(b)} et entre en guerre contre ${deLe(a)}.`)}
-  for(const x of alliesOf(a)){if(x===b||x===pa||x===pb||!isMajor(x)||isHuman(x)||atWar(x,b)||relOf(x,b)==='allie'||deTreve(x,b)||foesOf(x).some(isMajor))continue;
+    if(deLier(x,a,'secourir '+deLe(b),k)){cours23.souvenir(b,x,'Secours reçu',20,20,3600);log(`${deMaj(deLe(x))} honore son alliance avec ${deLe(b)} et entre en guerre contre ${deLe(a)}.`)}
+  }
+  for(const x of alliesOf(a)){if(cours23.neutre(x,b)||x===b||x===pa||x===pb||!isMajor(x)||isHuman(x)||atWar(x,b)||relOf(x,b)==='allie'||deTreve(x,b)||foesOf(x).some(isMajor))continue;
     const O=iaState().obj[x];if(O&&O.f===b&&deLier(x,b,'aux côtés '+deDe(a),k))log(`${deMaj(deLe(x))} saisit l'occasion et entre en guerre aux côtés ${deDe(a)}.`)}}
 // la guerre a–b finit : les guerres qui lui étaient liées finissent aussi (un joueur engagé pour un allié traite lui-même)
 function dePaixLiee(a,b){const D=deState(),k=relKey(a,b);delete D.m[k];delete D.lie[k];
@@ -22720,9 +22727,11 @@ function dePaixLiee(a,b){const D=deState(),k=relKey(a,b);delete D.m[k];delete D.
     pwSet(x,y,'paix');log(`Paix générale : ${deLe(x)} et ${deLe(y)} déposent aussi les armes.`)}}
 {const _ps=pwSet;pwSet=function(a,b,v){if(!deOn()||!isMajor(a)||!isMajor(b)||a===b)return _ps.apply(this,arguments);
   const D=deState(),k=relKey(a,b),was=relOf(a,b);if(was===v)return;
+  if((v==='guerre'||v==='allie')&&cours23.neutre(a,b)&&!(DE_CTX.lie&&(dePart(a)||dePart(b))))return;
   if(deUnion(a,b)&&v!=='allie')return; // même roi : ni guerre ni rupture tant que l'union tient
   let mot=null;if(v==='guerre')try{mot=DE_CTX.motif||(deMotifs(a,b)[0]||{t:'sans motif reconnu'}).t}catch(e){console.error('[DIPLO]',e)}
   const r=_ps.apply(this,arguments);if(relOf(a,b)!==v)return r;
+  cours23.changement(a,b,v,was,DE_CTX.lie);
   try{if(v==='guerre')D.m[k]={by:a,t:mot||'sans motif reconnu',d:deJour()};
     if(!DE_CTX.lie){DE_CTX.lie=1;try{if(v==='guerre')deSuivre(a,b);else if(was==='guerre')dePaixLiee(a,b)}finally{DE_CTX.lie=0}}
     else if(was==='guerre'){delete D.m[k];delete D.lie[k]}}catch(e){console.error('[DIPLO]',e)}
@@ -22748,7 +22757,12 @@ function deMois(){const D=deState(),j=deJour(),I=iaState();
   D.cb=D.cb.filter(c=>c.until>j);for(const s in D.mef)if(D.mef[s]<=j)delete D.mef[s];if(D.h.length>12)D.h.length=12}
 {const _ap=aiPowers;aiPowers=function(){const r=_ap.apply(this,arguments);if(deOn())try{deMois()}catch(e){console.error('[DIPLO]',e)}return r}}
 // les cours se méfient d'une puissance qui a fait la guerre sans motif ou rompu une trêve : pas d'alliance avec elle
-{const _pa=pwAccepts;pwAccepts=function(s,from,k){if(deOn()&&k==='allie'&&(deState().mef[from]||0)>deJour())return false;return _pa.apply(this,arguments)}}
+{const _pa=pwAccepts;pwAccepts=function(s,from,k){if(deOn()&&k==='allie'){
+    if((deState().mef[from]||0)>deJour()||cours23.neutre(s,from)||cours23.ferme(s,from))return false;
+    const v=cours23.relation(s,from);
+    if(v.confiance<30||v.danger>=75)return false;
+    if(v.opinion>=22&&v.confiance>=56&&relSince(s,from)>=90)return true
+  }return _pa.apply(this,arguments)}}
 /* ---- paix négociée ---- */
 // villes dont le sort se discute entre a et b : prises pendant la guerre, revendiquées ou visées (jamais une capitale)
 function deVilles(a,b){const W=iaRec(a,b),L=new Map();
@@ -22797,14 +22811,18 @@ function deProposer(o,T){const me=ME();if(!isMajor(o)||!atWar(me,o))return false
 function deTermesOffre(x){if(x.t)return deTexte(x.from,x.to,x.t);const W=iaRec(x.from,x.to);try{return W?iaTermes(W):"chacun garde ce qu'il tient"}catch(e){return "chacun garde ce qu'il tient"}}
 {const _an=pwAnswer;pwAnswer=function(i,yes){if(!deOn())return _an.apply(this,arguments);const L=S.pwOff||[],x=L[i],me=ME();if(!x||x.to!==me)return;
   if(x.k==='appel'){L.splice(i,1);
-    if(yes){if(relOf(me,x.from)==='allie'&&atWar(x.from,x.vs)&&!atWar(me,x.vs)&&!deUnion(me,x.vs)){const k=relKey(x.from,x.vs);
-        if(deLier(me,x.vs,'secourir '+deLe(x.from),k))log(`Vous honorez votre alliance avec ${deLe(x.from)}.`)}}
-    else{if(relOf(me,x.from)==='allie')pwSet(me,x.from,'paix');try{dvInit();S.dv.rep=Math.max(0,S.dv.rep-5)}catch(e){}
+    if(yes){if((relOf(me,x.from)==='allie'||x.ligue&&cours23.defendre(x.vs,x.from).includes(me))&&!cours23.neutre(me,x.vs)&&atWar(x.from,x.vs)&&!atWar(me,x.vs)&&!deUnion(me,x.vs)){const k=relKey(x.from,x.vs);
+        if(deLier(me,x.vs,'secourir '+deLe(x.from),k)){cours23.souvenir(x.from,me,'Secours reçu',20,20,3600);log(`Vous honorez votre alliance avec ${deLe(x.from)}.`)}}
+    }
+    else{if(x.ligue)cours23.decision(me,{action:'quitter',b:x.vs});
+      cours23.souvenir(x.from,me,'Secours refusé',-22,-30,3600);
+      if(relOf(me,x.from)==='allie')pwSet(me,x.from,'paix');try{dvInit();S.dv.rep=Math.max(0,S.dv.rep-5)}catch(e){}
       log(`Vous refusez de secourir ${deLe(x.from)} : l'alliance est rompue (réputation −5).`)}
     renderAll();return}
   if(x.k==='paix'&&x.t&&yes){L.splice(i,1);if(atWar(x.from,x.to))deSigner(x.from,x.to,x.t);renderAll();return}
   return _an.apply(this,arguments)}}
 {const _pa=pwAct;pwAct=function(o,k){if(!deOn())return _pa.apply(this,arguments);const me=ME();if(!isMajor(o)||o===me)return;const key=relKey(me,o),D=deState();
+  if((k==='guerre'||k==='allie')&&cours23.neutre(me,o)){log('Neutralité en vigueur. Dénoncez le traité dans les Cours d’Europe avant cette démarche.');return}
   if(k==='restauration'){const U=D.un[key];if(U&&U.libre&&U.chef!==me){deRestauration(key);renderAll()}return}
   if(deUnion(me,o)&&(k==='guerre'||k==='rompre')){log(`${D.un[key].n} : ${deLe(me)} et ${deLe(o)} ont le même roi. Ni guerre ni rupture tant que l'union tient.`);renderAll();return}
   if(k==='paix'&&!isHuman(o)){deProposer(o,{c:{},or:0});return}
@@ -22835,7 +22853,7 @@ function dePwLignes(o){const me=ME(),r=relOf(me,o),D=deState(),k=relKey(me,o),L=
   return L}
 function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=deState();
   const off=(S.pwOff||[]).map((x,i)=>[x,i]).filter(([x])=>x.to===me).map(([x,i])=>{
-    const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser rompt l'alliance (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
+    const quoi=x.k==='appel'?`vous appelle à l'aide contre <b>${esc(deLe(x.vs))}</b>. Refuser ${x.ligue?'vous fait quitter la ligue':"rompt l'alliance"} (réputation −5).`:x.k==='paix'?`vous propose la paix. Termes : <b>${esc(deTermesOffre(x))}</b>. Une trêve de cinq ans suivra.`:'vous propose une alliance.';
     return `<div class="dv-req"><b>${esc(deMaj(deLe(x.from)))}</b> ${quoi} <span class="sub">(${Math.max(0,x.until-j)} jours pour répondre)</span><div class="row"><button type="button" class="go" data-pwy="${i}">Accepter</button><button type="button" data-pwn="${i}">Refuser</button></div></div>`}).join('');
   const mes=[];for(const o of pwOthers(me))for(const R of deRev(me,o))mes.push(`${esc(R.n)} (${esc(deA(o))})`);
   for(const R of IA_REV[me]||[])if(iaAn()<R.an&&sidesList().includes(R.f)&&R.c.some(id=>iaTient(R.f,id)))mes.push(`${esc(R.n)} (${esc(deA(R.f))}, à partir de ${R.an})`);
@@ -22845,6 +22863,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
     const B=(id,t,dis,tt)=>`<button type="button" data-pw="${id}:${o}" ${dis?'disabled':''} ${tt?`title="${esc(tt)}"`:''}>${t}</button>`;
     let act;
     if(U)act=U.libre&&U.chef!==me?B('restauration','Proclamer la Restauration',false,"Rompre l'union et reprendre votre indépendance"):'<span class="sub">union des couronnes : ni guerre ni rupture</span>';
+    else if(cours23.neutre(me,o))act='<span>Neutralité en vigueur · voir les Cours d’Europe</span>';
     else if(r==='guerre')act=`<button type="button" data-neg="${o}" ${wait?'disabled title="Une démarche par mois"':''}>Négocier la paix</button>`;
     else{const C=deCout(me,o),g=B('guerre',`Déclarer la guerre${C.rep?` (réputation −${C.rep})`:''}`,false,deMaj(C.t));
       act=r==='paix'?B('allie','Proposer une alliance',wait||(D.mef[me]||0)>j,(D.mef[me]||0)>j?'Les cours se méfient de vous':'Une démarche par mois')+g:B('rompre',"Rompre l'alliance")+g}
@@ -22853,7 +22872,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
       ${dePwLignes(o).map(t=>`<small style="grid-column:1/-1">${t}</small>`).join('')}<div class="row" style="grid-column:1/-1;margin:4px 0 6px">${act}</div></div>`}).join('');
   const hist=D.h.length?`<h3>Derniers traités</h3><div class="sub">${D.h.slice(0,6).map(h=>`${deMaj(deQuand(h[0]))} · ${esc(h[1])}.`).join('<br>')}</div>`:'';
   modal(`<h2>Diplomatie</h2><div class="dv-top"><span class="sub">Les couronnes d'Europe : motifs de guerre, trêves, alliances et traités de paix.</span>
-    <div class="dv-nav"><button type="button" id="dvPeu">Peuples</button><button type="button" class="on">Puissances${dvPwN()?` (${dvPwN()})`:''}</button><button type="button" id="dvMap2">Carte diplomatique</button></div></div>
+    <div class="dv-nav"><button type="button" id="coursAcces">Cours d’Europe</button><button type="button" id="dvPeu">Peuples</button><button type="button" class="on">Puissances${dvPwN()?` (${dvPwN()})`:''}</button><button type="button" id="dvMap2">Carte diplomatique</button></div></div>
     ${off}${tete}<div class="dv-list" style="max-height:52vh">${rows||'<p class="sub">Aucune autre puissance.</p>'}</div>${hist}
     <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Fermer</button></div>`);
   const M=$('mcard');M.classList.add('wide','dv-win');
@@ -22861,7 +22880,7 @@ function dePwRender(){const me=ME(),fm=pwForce(me),j=deJour(),cd=S.pwCd||{},D=de
   M.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{DES.o=b.dataset.neg;DES.T={c:{},or:0};dePwNeg()});
   M.querySelectorAll('[data-pwy]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwy,true);dePwRender()});
   M.querySelectorAll('[data-pwn]').forEach(b=>b.onclick=()=>{pwAnswer(+b.dataset.pwn,false);dePwRender()});
-  $('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};$('mClose').onclick=closeModal}
+  $('coursAcces').onclick=()=>chancellerie23();$('dvPeu').onclick=()=>{DVS.tab='peu';openDip()};$('dvMap2').onclick=()=>{closeModal();dvMapToggle(true)};$('mClose').onclick=closeModal}
 // la table des termes de paix
 function dePwNeg(){const me=ME(),o=DES.o,T=DES.T;if(!o||!T||!atWar(me,o))return dePwRender();const V=deVilles(me,o),ia=!isHuman(o);
   const POURQUOI={prise:'prise pendant cette guerre',rev:'revendiquée',but:'but de guerre'};
@@ -23053,7 +23072,7 @@ const marches22=(()=>{
     });
     const m=V.length,dist=new Float64Array(m*m).fill(Infinity),mer=new Uint8Array(m*m);
     for(let i=0;i<m;i++)dist[i*m+i]=0;
-    const ouvert=(a,b)=>a===b||!atWar(a,b);
+    const ouvert=(a,b)=>a===b||!atWar(a,b)&&!cours23.ferme(a,b);
     function relier(i,j,km,eau){
       if(km>=dist[i*m+j]||villes[i].sousSiege||villes[j].sousSiege||
          !ouvert(villes[i].side,villes[j].side))return;
@@ -23116,7 +23135,10 @@ const marches22=(()=>{
       const v=V[i];return v.stock[g]/v.besoin[g]-(choix(R,v.side).priorite===v.id?.6:0)
     };
     clients.sort((a,b)=>rang(a)-rang(b)||a-b);
-    for(const vital of [true,false])for(const i of clients){
+    // Après les besoins vitaux, servir les contrats avant les réserves ordinaires.
+    const contrats=Object.values(S.cours23?.traites||{}).some(t=>t.bien===g&&t.fin>=R.jour);
+    for(const phase of contrats?[0,1,2]:[0,2])for(const i of clients){
+      const vital=phase===0;
       const v=V[i],c=choix(R,v.side);
       let reste=min(v.capacite[g]-v.recu[g],(vital?v.besoin[g]:cible(v))-v.stock[g]);
       if(reste<=0)continue;
@@ -23127,21 +23149,26 @@ const marches22=(()=>{
         const mode=choix(R,u.side).edit;
         if(externe&&!g&&mode==='reserve')continue;
         const cout=prix(g,u.stock[g]-u.besoin[g],u.besoin[g]);
-        const frais=1+min(.6,d/3000)+(externe?(relOf(u.side,v.side)==='allie'?.04:.14):0);
+        const t=externe&&cours23.traite(u.side,v.side,R.jour);
+        const contrat=phase===1&&t&&t.bien===g&&t.a===v.side;
+        if(phase===1&&!contrat)continue;
+        const frais=1+min(.6,d/3000)+(externe?(t?.commerce?.02:relOf(u.side,v.side)==='allie'?.04:.14):0);
         const offre=round(cout*frais);
-        if(!vital&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
-        options.push({j,offre,note:offre*(externe&&mode==='foire'?.83:1)})
+        if(!vital&&!contrat&&offre>prix(g,v.stock[g]-v.besoin[g],v.besoin[g])*(c.edit==='reserve'&&!g?1.38:1))continue;
+        options.push({j,offre,t,contrat,note:offre*(t?.commerce?.9:1)*(externe&&mode==='foire'?.83:1)})
       }
       options.sort((a,b)=>a.note-b.note||a.j-b.j);
-      for(const {j,offre} of options){
-        const u=V[j],q=min(reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+      for(const {j,offre,t,contrat} of options){
+        const u=V[j],k=relKey(u.side,v.side),quota=contrat?t.lots-(R.contrats[k]||0):Infinity;
+        const q=min(quota,reste,u.stock[g]-cible(u),u.capacite[g]-u.vendu[g]);if(q<=0)continue;
+        if(contrat)R.contrats[k]=(R.contrats[k]||0)+q;
         v.stock[g]+=q;v.recu[g]+=q;u.stock[g]-=q;u.vendu[g]+=q;reste-=q;
         const montant=q*offre/1000;
         if(u.side!==v.side){
           const a=R.pays[u.side],b=R.pays[v.side];
           a.sortie[g]+=q;b.entree[g]+=q;
-          a.droits+=montant*(choix(R,u.side).edit==='foire'?.10:.16);
-          b.droits+=montant*.04
+          a.droits+=montant*(t?.commerce?.5:1)*(choix(R,u.side).edit==='foire'?.10:.16);
+          b.droits+=montant*(t?.commerce?.02:.04)
         }
         if(!g&&c.edit==='reserve')R.pays[v.side].aide+=montant*.32;
         R.liens.push([u.id,v.id,g,q,offre,M[i*m+j]]);
@@ -23150,7 +23177,7 @@ const marches22=(()=>{
     }
   }
   function calcul(d,A=present()){
-    const R={v:1,jour:d,villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
+    const R={v:1,jour:d,contrats:{},villes:{},pays:{},liens:[],choix:{...A.choix},chantiers:{...A.chantiers}};
     const puissances=sidesList();
     for(const s of puissances)R.pays[s]=bilan();
     for(const n of N){
@@ -23281,7 +23308,9 @@ const marches22=(()=>{
       aides:b.aide,entretienAteliers:b.entretien}
   };
   function compte(side,R){
-    const I=budget(side,R),solde=I.inc-I.up,or=S.gold[side]||0;
+    const I=budget(side,R),or=S.gold[side]||0;
+    const engagements=[0,1,2,3].map(n=>cours23.echeancier(side,n));
+    const solde=I.inc-I.up+engagements[1];
     const convois=[],C=S.com,magasins=new Map();
     let arrivees=0;
     const eta=c=>Math.ceil(max(0,c.km-c.t)/max(1,comSpd(c)));
@@ -23304,8 +23333,9 @@ const marches22=(()=>{
       convois.push({id:c.id,k:c.k,an:c.an,bn:c.bn,jours,valeur:round(valeur),risque})
     }
     const blocage=side===comFlotaSide()&&C?.fl?.ret?.argent||0;
-    return {I,or,solde,convois,
-      plancher:round(or+3*solde),probable:round(or+3*solde+arrivees),blocage,
+    const plancher=round(or+3*(I.inc-I.up)+engagements[3]);
+    return {I,or,solde,convois,engagements,
+      plancher,probable:round(plancher+arrivees),blocage,
       mois:solde<0?or/-solde:Infinity}
   }
   return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,ouverture,present,prix,calcul,
@@ -23337,7 +23367,7 @@ if(MONDE){
     return `<svg viewBox="0 0 100 30" class="cours" aria-label="${q.length} cours mensuels"><title>${q.map(x=>num(x/100,2)).join(' · ')}</title><path stroke="currentColor" opacity=".25" d="M2 27H98"/><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points.join(' ')}"/></svg>`
   }
   function horizon(t){
-    const valeurs=[0,1,2,3].map(i=>Math.round(t.or+t.solde*i));
+    const valeurs=[0,1,2,3].map(i=>Math.round(t.or+(t.I.inc-t.I.up)*i+t.engagements[i]));
     const livrees=valeurs.map((v,i)=>v+t.convois.reduce((a,c)=>a+(!c.risque&&c.jours<=i*30?c.valeur:0),0));
     const hi=Math.max(...livrees,1),lo=Math.min(...valeurs,0),y=v=>88-72*(v-lo)/(hi-lo);
     const pts=arr=>arr.map((v,i)=>`${25+100*i},${y(v)}`).join(' ');
@@ -23365,6 +23395,7 @@ if(MONDE){
       <div class="paire">Sans arrivée marchande<b class="${ton(t.plancher)}">${num(t.plancher)} or</b></div>
       ${t.probable!==t.plancher?`<div class="paire">Avec arrivées estimées<b class="pos">${num(t.probable)} or</b></div>`:''}
       <small>Solde constant, hors achats et événements. Un montant négatif indique le financement manquant.</small>
+      ${t.engagements.some(Boolean)?'<div class="paire">Traités · prochain mois<b>'+signe(t.engagements[1])+' or</b></div><small>Subsides et remboursements inclus, sous réserve des paiements.</small>':''}
       <div class="paire">Droits de commerce<b>+${b.droits} or</b></div>
       <div class="paire">Aides aux grains<b>${signe(-b.aide)} or</b></div>
       <div class="paire">Ateliers, entretien déduit<b>${signe(b.redevances-b.entretien)} or</b></div>
@@ -23596,6 +23627,608 @@ if(MONDE){
   @media(max-width:620px){
     #mcard #bourse22 .local .paire{gap:3px}
   }
+  `;
+  document.head.appendChild(style)
+}
+/* V23 · Les cours d'Europe. Les décisions sont prises par l'hôte.
+   Une consultation et une prévision n'ouvrent aucun registre de traités. */
+const cours23=(()=>{
+  const profils={
+    esp:['Impériale','Préserver les liaisons de l’empire et ses réserves','fra',0,14],
+    fra:['Continentale','Contenir la puissance espagnole en Flandre','esp',2,19],
+    ang:['Maritime','Garder les ports ouverts et diversifier les fournisseurs','esp',1,7],
+    hol:['Marchande','Défendre les débouchés de l’Escaut','esp',2,4],
+    por:['Coloniale','Assurer les échanges avec les possessions atlantiques','hol',2,3],
+    sue:['Expansionniste','Prendre l’avantage en Baltique','dan',1,21],
+    dan:['Défensive','Surveiller les détroits et contenir la Suède','sue',0,12]
+  };
+  const profil=s=>profils[s]||['Prudente','Défendre ses frontières','',0,10];
+  const jour=()=>Math.floor(S.day), cle=relKey, borne=(v,min=0)=>Math.max(min,Math.min(100,Math.round(v)));
+  const pays=()=>sidesList().filter(s=>isMajor(s)&&iaVilles(s).length);
+  const vide=()=>({dernier:-1,numero:0,traites:{},embargos:{},memoire:{},ligues:{},offres:[],delais:{},politique:{},flux:{},temperament:{},defauts:{}});
+  const lire=()=>S.cours23||vide(), etat=()=>S.cours23||(S.cours23=vide());
+  const traite=(a,b,d=jour())=>{
+    const t=S.cours23?.traites[cle(a,b)];
+    return t&&d<=t.fin?t:null
+  };
+  const embargo=(a,b)=>!!S.cours23?.embargos[a+'>'+b];
+  const ferme=(a,b)=>embargo(a,b)||embargo(b,a);
+  const ports=(a,b)=>!!(S?.cours23&&a&&b&&a!==b&&traite(a,b)?.ports&&!atWar(a,b)&&!ferme(a,b));
+  const neutre=(a,b)=>!!traite(a,b)?.neutre;
+  const liste=(a,b)=>lire().memoire[a+'>'+b]||[];
+  function souvenir(a,b,nom,op,foi,duree=1800){
+    const m=etat().memoire,k=a+'>'+b;
+    m[k]=[{nom,op,foi,jour:jour(),duree},...(m[k]||[])].slice(0,12)
+  }
+  function poids(e){return Math.max(0,1-(jour()-e.jour)/e.duree)}
+  function expansion(b){
+    let x=0;
+    for(const [d,id,,dest] of S.ia?.j||[]){
+      if(dest===b&&jour()-d<1800&&NI[id]!=null&&N[NI[id]].o0!==b&&iaTient(b,id))
+        x+=Math.max(0,1-(jour()-d)/1800)
+    }
+    return x
+  }
+  // Les flux sont des dixièmes de lots cumulés par pays, lissés sur les derniers mois.
+  function relation(a,b){
+    const r=lire(),t=traite(a,b),allie=relOf(a,b)==='allie',guerre=atWar(a,b);
+    const objectifs=S.ia?.obj||{},revendique=objectifs[b]?.f===a,cible=objectifs[a]?.f===b;
+    const rival=profil(a)[2]===b||cible,part=r.flux[a]?.[b]||0;
+    const total=Object.values(r.flux[a]||{}).reduce((x,y)=>x+y,0);
+    const dep=total?borne(100*part/total):0;
+    // Une unique petite cargaison ne doit pas dicter toute une politique extérieure.
+    const besoins=S.marches22?.pays[a]?.besoin.reduce((x,y)=>x+y,0)||1;
+    const exposition=Math.min(dep,borne(400*part/besoins));
+    const pression=Math.min(30,12*pwForce(b)/Math.max(1,pwForce(a)));
+    const danger=borne(pression+expansion(b)*17+(rival?14:0)+(revendique?22:0)+(guerre?36:0)-(allie?25:0)-(t?.neutre?22:0));
+    let op=(allie?45:guerre?-55:4)-(rival?23:0)-(revendique?13:0)-danger*.35+Math.min(15,exposition*.4)+(t?12:0)-(ferme(a,b)?22:0);
+    let foi=52+(allie?20:0)-(guerre?22:0)-(rival?8:0)-(ferme(a,b)?9:0);
+    for(const e of liste(a,b)){op+=poids(e)*e.op;foi+=poids(e)*e.foi}
+    const confiance=borne(foi),opinion=borne(op,-100);
+    const attitude=guerre?'En guerre':allie?'Alliée':danger>=65?'Alarmée':opinion<-25?'Hostile':opinion>=22?'Favorable':opinion<0?'Méfiante':'Ouverte';
+    return {opinion,confiance,danger,dep,exposition,rival,attitude}
+  }
+  function variations(R){
+    const r=etat();
+    for(const a in r.flux)for(const b in r.flux[a]){
+      r.flux[a][b]*=.67;if(r.flux[a][b]<.05)delete r.flux[a][b]
+    }
+    for(const [x,y,g,q] of R.liens){
+      const a=R.villes[y].side,b=R.villes[x].side;if(a===b)continue;
+      const f=r.flux[a]||(r.flux[a]={});f[b]=(f[b]||0)+q
+    }
+  }
+  const base=()=>({mois:12,emprunt:false,commerce:true,ports:false,neutre:false,bien:-1,lots:0,don:0,aide:0,pret:0});
+  function clauses(c){
+    if(!c||![6,12,24,60].includes(c.mois)||!['commerce','ports','neutre','emprunt'].every(k=>typeof c[k]==='boolean'))return null;
+    for(const [k,max] of Object.entries({don:1000,aide:30,pret:500,lots:20,bien:2}))
+      if(!Number.isInteger(c[k])||c[k]<(k==='bien'?-1:0)||c[k]>max)return null;
+    if((c.bien<0)!==(c.lots===0)||(!c.commerce&&!c.ports&&!c.neutre&&!c.lots&&!c.don&&!c.aide&&!c.pret))return null;
+    return Object.fromEntries(Object.keys(base()).map(k=>[k,c[k]]))
+  }
+  const cout=c=>c.don+(c.emprunt?0:c.pret);
+  const debiteur=t=>t.emprunt?t.a:t.b;
+  const preteur=t=>t.emprunt?t.b:t.a;
+  const dette=c=>Math.ceil(c.pret*11/10);
+  function impossible(a,b,c){
+    if(!c)return 'Vérifiez les clauses et les montants.';
+    if(atWar(a,b))return 'Une paix doit précéder tout accord.';
+    if(ferme(a,b))return 'Un embargo est encore en vigueur.';
+    if(traite(a,b))return 'Un engagement court déjà entre ces couronnes.';
+    if(!(S.gold[a]>=cout(c)))return 'Trésor insuffisant pour la signature.';
+    if(c.neutre&&(deUnion(a,b)||relOf(a,b)==='allie'))return 'Neutralité incompatible avec une alliance.';
+    if(c.aide&&S.gold[a]-cout(c)<c.aide*3)return 'Prévoyez au moins trois mois de subsides en caisse.';
+    if(c.emprunt&&c.pret>S.gold[b])return 'Le prêteur ne dispose pas du capital.';
+    if(c.pret&&Object.values(lire().traites).some(t=>debiteur(t)===(c.emprunt?a:b)&&t.reste))return 'Un emprunt est déjà en cours.';
+    if(c.pret&&lire().defauts[c.emprunt?a:b]>jour())return 'Crédit suspendu après un défaut de paiement.';
+    return ''
+  }
+  // a propose à b : a verse le don et les subsides. b livre à a. Un prêt peut circuler dans les deux sens.
+  function evaluer(a,b,c){
+    const erreur=impossible(a,b,c);if(erreur)return {erreur};
+    const v=relation(b,a),p=profil(b),r=lire(),m=marches22.present().pays[b];
+    const raisons=[
+      ['Relations et confiance',Math.round(v.opinion*.34+(v.confiance-50)*.5)],
+      ['Intérêt commercial',c.commerce?(p[3]===2?18:12)+Math.round(v.exposition*.2):0],
+      ['Accès réciproque aux ports',c.ports?(p[3]===1?4:-6):0],
+      ['Liberté diplomatique',c.neutre?-Math.round((v.rival?24:12)+c.mois*.27):0],
+      ['Priorité aux livraisons',c.lots?-Math.round(c.lots*(m&&m.stock[c.bien]<m.besoin[c.bien]?4:2)):0],
+      ['Don et subsides',Math.floor(c.don/5)+Math.min(24,c.aide*2)],
+      [c.emprunt?'Risque du crédit':'Charge de la dette',c.pret?-Math.ceil(c.pret/(c.emprunt?16:22)):0],
+      ['Disposition de la cour',r.temperament[b]||0]
+    ].filter(x=>x[1]);
+    const score=raisons.reduce((v,x)=>v+x[1],0);
+    if(c.pret&&c.emprunt&&(S.gold[b]-c.pret<150||v.confiance<45||c.pret>S.gold[b]*.4))
+      return {erreur:'Crédit refusé. Le prêteur exige 45 de confiance, 150 or de réserve et limite le prêt à 40 % de sa caisse.',raisons};
+    if(c.pret&&!c.emprunt&&c.pret>S.gold[b]*.6)
+      return {erreur:'La cour refuse un endettement aussi risqué.',raisons};
+    if(c.neutre&&v.confiance<24)return {erreur:'La cour ne croit plus à vos promesses de neutralité.',raisons};
+    const plus=score<0?-score*5:0;
+    return {score,raisons,ok:score>=0,plus:plus<=350&&plus+c.don<=1000?plus:0}
+  }
+  function transfert(a,b,val){
+    const q=Math.min(Math.floor(Math.max(0,S.gold[a]||0)),val);
+    S.gold[a]-=q;S.gold[b]+=q;return q
+  }
+  function signer(a,b,c){
+    const r=etat(),k=cle(a,b);
+    if(impossible(a,b,c))return false;
+    transfert(a,b,cout(c));
+    if(c.emprunt)transfert(b,a,c.pret);
+    const t=r.traites[k]={...c,a,b,fin:Math.floor(jour()/30)*30+c.mois*30,reste:dette(c),retards:0,livre:0};
+    r.offres=r.offres.filter(x=>cle(x.a,x.b)!==k);
+    if(c.neutre){retirer(a,b);retirer(b,a)}
+    souvenir(b,a,c.don?'Don et traité ratifié':'Traité ratifié',4+Math.min(14,c.don/10),4);
+    if([a,b].includes(ME()))log('Traité signé entre '+deLe(a)+' et '+deLe(b)+' pour '+t.mois+' mois.');
+    return true
+  }
+  function rompre(a,b,motif,faute=true){
+    const r=etat(),k=cle(a,b),t=r.traites[k];if(!t)return;
+    delete r.traites[k];
+    if(faute){
+      if(t.reste&&a===debiteur(t))t.reste-=transfert(a,b,t.reste);
+      souvenir(b,a,motif,-30,-36,3600);
+      if(t.reste&&a===debiteur(t))r.defauts[a]=jour()+1800
+    }
+    if([a,b].includes(ME()))log(motif+' · '+sideName(a)+' et '+sideName(b)+'.')
+  }
+  // Solde contractuel cumulé à horizon de n règlements, hors défauts futurs.
+  function echeancier(s,n){
+    let net=0;
+    for(const t of Object.values(S.cours23?.traites||{})){
+      if(t.a!==s&&t.b!==s)continue;
+      const mois=Math.max(0,Math.min(n,Math.floor(t.fin/30)-Math.floor(jour()/30)));
+      const rembourse=Math.min(t.reste,mois*Math.ceil(dette(t)/t.mois));
+      net+=(t.a===s?1:-1)*((t.emprunt?-rembourse:rembourse)-t.aide*mois)
+    }
+    return net
+  }
+  function reglements(d,R){
+    const r=etat();
+    for(const [k,t] of Object.entries(r.traites)){
+      const {a,b}=t;
+      if(d>t.fin||atWar(a,b)){rompre(a,b,'Accord terminé',false);continue}
+      t.livre=R.contrats?.[k]||0;
+      const du=Math.min(t.reste,Math.ceil(dette(t)/t.mois));
+      const sub=transfert(a,b,t.aide),pay=transfert(debiteur(t),preteur(t),du);
+      t.reste-=pay;
+      if(sub<t.aide){rompre(a,b,'Subsides impayés');continue}
+      if(pay<du)t.retards++;
+      if(t.retards>=3||(d===t.fin&&t.reste)){rompre(debiteur(t),preteur(t),'Défaut de paiement',true);continue}
+      if(d===t.fin){
+        for(const [x,y] of [[a,b],[b,a]])souvenir(x,y,'Accord mené à terme',9,10,3600);
+        rompre(a,b,'Échéance du traité',false)
+      }
+    }
+  }
+  function proposer(a,b,c){
+    const r=etat(),k=cle(a,b);
+    if(impossible(a,b,c)||r.delais[k]>jour()||r.offres.some(x=>cle(x.a,x.b)===k))return false;
+    if(!isHuman(b)){
+      if(!evaluer(a,b,c).ok)return false;
+      return signer(a,b,c)
+    }
+    r.offres.push({id:++r.numero,a,b,c,fin:jour()+30});
+    if(b===ME())log(sideName(a)+' propose un traité · Diplomatie, Cours d’Europe, 30 jours pour répondre.');
+    return true
+  }
+  function retirer(a,b){
+    const l=etat().ligues[b];if(!l)return;
+    l.membres=l.membres.filter(x=>x!==a);
+    if(!l.membres.length)delete etat().ligues[b]
+  }
+  function eligible(a,b){
+    return a!==b&&!atWar(a,b)&&relOf(a,b)!=='allie'&&!neutre(a,b)&&!deUnion(a,b)&&!deTreve(a,b)
+  }
+  function rejoindre(a,b){
+    if(!eligible(a,b)||relation(a,b).danger<45)return false;
+    const r=etat(),l=r.ligues[b]||(r.ligues[b]={membres:[]});
+    if(l.membres.includes(a))return false;
+    l.membres.push(a);
+    if(l.membres.length===2)log('Ligue défensive contre '+deLe(b)+' · '+l.membres.map(sideName).join(', ')+'.');
+    return true
+  }
+  function defendre(a,b){
+    const l=lire().ligues[a];if(!l?.membres.includes(b))return [];
+    return l.membres.filter(x=>x!==b&&eligible(x,a)&&!atWar(x,b)&&!foesOf(x).some(isMajor))
+  }
+  function decision(a,c){
+    if(!deOn()||!c||S.over||S.cur||!pays().includes(a))return false;
+    const b=c.b;if(a===b||!pays().includes(b))return false;
+    const r=etat(),k=cle(a,b);
+    if(c.action==='proposer')return proposer(a,b,clauses(c.conditions));
+    if(c.action==='accepter'||c.action==='refuser'||c.action==='retirer'){
+      const x=r.offres.find(x=>x.id===c.id&&x.fin>jour()&&(c.action==='retirer'?x.a===a&&x.b===b:x.b===a&&x.a===b));
+      if(!x)return false;
+      if(c.action==='accepter')return signer(b,a,x.c);
+      r.offres.splice(r.offres.indexOf(x),1);r.delais[k]=jour()+30;return true
+    }
+    if(c.action==='ligue')return rejoindre(a,b);
+    if(c.action==='quitter'){retirer(a,b);return true}
+    if(c.action==='rompre'&&traite(a,b)){
+      const t=traite(a,b);
+      if(t.reste&&a===debiteur(t)){
+        if(S.gold[a]<t.reste)return false;
+        transfert(a,b,t.reste);t.reste=0
+      }
+      rompre(a,b,'Traité dénoncé');r.delais[k]=jour()+90;return true
+    }
+    if(c.action==='embargo'&&!atWar(a,b)&&!deUnion(a,b)&&!traite(a,b)&&!embargo(a,b)){
+      r.embargos[a+'>'+b]=jour()+1; souvenir(b,a,'Embargo commercial',-14,-9);
+      r.offres=r.offres.filter(x=>cle(x.a,x.b)!==k);return true
+    }
+    if(c.action==='lever'&&embargo(a,b)){delete r.embargos[a+'>'+b];return true}
+    return false
+  }
+
+  function gerer(a,R,d){
+    const m=marches22,b=R.pays[a],r=etat(),p=profil(a);
+    if(!b?.besoin[0])return;
+    const budget=S.gold[a],guerre=foesOf(a).some(isMajor);
+    const stocks=b.stock[0]/b.besoin[0],hiver=cal(d+60).season==='Hiver',tension=guerre||S.ia?.obj[a];
+    const risque=b.crises||stocks<.75||stocks<1.45&&(hiver||tension);
+    const edit=risque&&budget>90?'reserve':stocks>1.15&&!tension&&(p[3]===2||budget<140)?'foire':'libre';
+    const choix=m.choix(R,a);
+    if(edit!==choix.edit)m.decider(a,{action:'edit',valeur:edit});
+    const villes=Object.values(R.villes).filter(v=>v.side===a&&!v.sousSiege);
+    const priorite=villes.filter(v=>v.manque[0]).sort((x,y)=>y.manque[0]-x.manque[0])[0]?.id||null;
+    if(choix.priorite!==priorite)m.decider(a,{action:'priorite',id:priorite||choix.priorite});
+    const I=income(a),reserve=(tension?220:120)+Math.max(0,I.up-I.inc)*2;
+    const axe=risque?'Sécuriser les grains':budget<reserve?'Rétablir le trésor':guerre?'Soutenir la guerre':p[1];
+    r.politique[a]={axe,edit,projet:r.politique[a]?.projet};
+    if(budget<reserve+75||d%90!==0)return;
+    let score=0,projet;
+    for(const v of villes){
+      if(R.chantiers[v.id])continue;
+      for(let g=0;g<3;g++){
+        const utilite=(1-b.prod[g]/Math.max(1,b.besoin[g]))+(g===p[3]?.24:0)+(g===0&&risque?.8:0);
+        const gain=utilite*v.prod[g]+2*v.manque[g]+.35*v.recu[g];
+        if(gain>score){score=gain;projet={id:v.id,g,d}}
+      }
+    }
+    if(projet&&score>3&&m.decider(a,{action:'batir',...projet}))r.politique[a].projet=projet
+  }
+  function strategie(a,P,d){
+    const r=etat(),autres=P.filter(b=>b!==a),cotes=autres.map(b=>[b,relation(a,b)]);
+    for(const [b,v] of cotes){
+      if(v.danger>=55&&v.confiance<70&&eligible(a,b))rejoindre(a,b);
+      if(!atWar(a,b)&&(v.danger<35||!eligible(a,b)))retirer(a,b);
+      if(!traite(a,b)&&!atWar(a,b)&&v.danger>70&&v.opinion<-30&&v.exposition<20&&!embargo(a,b))
+        decision(a,{action:'embargo',b});
+      if(embargo(a,b)&&v.danger<45)decision(a,{action:'lever',b})
+    }
+    if(d%90!==0)return;
+    const res=R=>R?R.stock[0]/Math.max(1,R.besoin[0]):0;
+    const M=marches22.present().pays,prio=profil(a)[3],rival=profil(a)[2];
+    const g=res(M[a])<1?0:prio;
+    // Réserver les audiences trimestrielles à quelques intérêts prioritaires.
+    const charge=s=>Object.values(r.traites).filter(t=>t.a===s||t.b===s).length;
+    const plafond=s=>profil(s)[3]===2?3:2;
+    if(charge(a)>=plafond(a))return;
+    const candidats=[];
+    for(const [b,v] of cotes){
+      if(!isHuman(b)&&charge(b)>=plafond(b))continue;
+      if(traite(a,b)||atWar(a,b)||ferme(a,b)||v.opinion<-22||!M[b]||r.delais[cle(a,b)]>d)continue;
+      if(isHuman(b)&&(r.offres.some(x=>x.b===b)||r.delais['cour'+b]>d))continue;
+      const secours=P.includes(rival)&&b!==rival&&atWar(b,rival)&&!atWar(a,rival)&&S.gold[a]>500;
+      const dispo=M[b].stock[g]/Math.max(1,M[b].besoin[g]);
+      const penurie=M[a].manque[g]||M[a].stock[g]<M[a].besoin[g]*.8;
+      const c=base();
+      if(secours)c.aide=4;
+      if(penurie&&dispo>1){c.bien=g;c.lots=2}
+      if(prio===1&&v.confiance>48)c.ports=true;
+      if(!secours&&!c.lots&&v.dep<12&&!c.ports)continue;
+      if(!secours&&!penurie)c.mois=24;
+      if(!secours&&!c.lots&&v.exposition<2&&v.opinion<5)continue;
+      const note=v.opinion+(secours?75:0)+(c.lots?35:0)+Math.min(25,v.exposition)+(c.lots&&!v.dep?20:0);
+      candidats.push({note,b,c})
+    }
+    for(const {b,c} of candidats.sort((x,y)=>y.note-x.note)){
+      if(proposer(a,b,c)){if(isHuman(b))r.delais['cour'+b]=d+180;break}
+    }
+  }
+  function mois(d){
+    if(!deOn()||d<=0||d%30||lire().dernier>=d)return;
+    const r=etat(),R=marches22.present(),P=pays();
+    r.dernier=d;
+    r.offres=r.offres.filter(x=>x.fin>d&&!atWar(x.a,x.b)&&P.includes(x.a)&&P.includes(x.b));
+    for(const k in r.memoire)r.memoire[k]=r.memoire[k].filter(e=>poids(e)>0);
+    for(const k in r.ligues){
+      const l=r.ligues[k];l.membres=l.membres.filter(s=>P.includes(s)&&!neutre(s,k)&&relOf(s,k)!=='allie');
+      if(!P.includes(k)||!l.membres.length)delete r.ligues[k]
+    }
+    variations(R);reglements(d,R);
+    for(const a of P){
+      if(r.temperament[a]==null)r.temperament[a]=Math.floor(Math.random()*11)-5;
+      if(!isHuman(a))gerer(a,R,d)
+    }
+    for(const a of P)if(!isHuman(a))strategie(a,P,d)
+  }
+  function prudent(a,b){
+    if(!deOn())return false;
+    const v=relation(a,b),m=marches22.present().pays[a];
+    return neutre(a,b)||S.gold[a]<50||!!m?.crises||
+      (v.exposition>55&&v.confiance>55)||defendre(a,b).length>=2&&pwForce(a)<pwForce(b)*1.6
+  }
+  function chance(a,b){
+    const v=relation(a,b);
+    return Math.max(.04,(profil(a)[4]+(lire().temperament[a]||0)+
+      (v.rival?7:0)-v.exposition*.12-(traite(a,b)?10:0))/100)
+  }
+  function changement(a,b,v,avant,lie){
+    const r=etat();
+    if(v==='guerre'){
+      r.offres=r.offres.filter(x=>cle(x.a,x.b)!==cle(a,b));
+      rompre(a,b,'Accord rompu par la guerre',!lie);
+      souvenir(b,a,lie?'Intervention dans la guerre':'Déclaration de guerre',-22,-15,3600);
+      if(!lie)for(const x of pays())if(x!==a&&x!==b&&!atWar(x,b))souvenir(x,a,'Offensive contre '+deLe(b),-6,-5);
+    }else if(v==='allie'){
+      retirer(a,b);retirer(b,a);
+      for(const [x,y] of [[a,b],[b,a]])souvenir(x,y,'Alliance conclue',7,8)
+    }else if(avant==='allie')souvenir(b,a,'Alliance rompue',-22,-20,3600);
+    else if(avant==='guerre')for(const [x,y] of [[a,b],[b,a]])souvenir(x,y,'Paix signée',5,3)
+  }
+  return {lire,profil,relation,traite,embargo,ferme,ports,neutre,liste,base,dette,impossible,evaluer,decision,mois,echeancier,
+    defendre,prudent,chance,changement,souvenir,eligible,expansion}
+})();
+/* V23 · Chancellerie. Carte secondaire du réseau des cours, nord en haut.
+   L'échelle de cette carte ne sert ni aux trajets ni aux calculs de marché. */
+function chancellerie23(choisi){
+  if(!deOn())return;
+  const D=cours23,me=ME(),autres=pwOthers(me).filter(x=>iaVilles(x).length);
+  if(!autres.length)return dePwRender();
+  const nom=s=>esc(sideName(s)),signe=n=>(n>0?'+':'')+n;
+  const date=d=>{const t=cal(Math.floor(d));return (t.dm===1?'1er':t.dm)+' '+MONTHS[t.mo].toLowerCase()+' '+t.year};
+  const lot=n=>(n/10).toLocaleString('fr-FR'),denree=g=>marches22.biens[g].toLowerCase();
+  const bouton=(a,t,attr='')=>`<button type="button" data-choix="${a}" ${attr}>${t}</button>`;
+  const envoi=(a,t,attr='')=>bouton(a,t,'class="sceau" '+attr);
+  const attente=()=>D.lire().offres.filter(x=>x.b===me&&x.fin>S.day);
+  let b=autres.includes(choisi)?choisi:attente()[0]?.a||autres[0],page=attente().some(x=>x.a===b)?'traites':'cour',message='',confirmer='',c=D.base();
+  const texte=(a,b,t)=>[
+    t.commerce&&'Droits réduits de moitié',t.neutre&&'Neutralité mutuelle',t.ports&&'Accès portuaire réciproque',
+    t.lots&&nom(b)+' → '+nom(a)+' · priorité sur '+lot(t.lots)+' lot de '+denree(t.bien)+' par mois',
+    t.don&&nom(a)+' verse '+t.don+' or à la signature',t.aide&&nom(a)+' verse '+t.aide+' or par mois',
+    t.pret&&nom(t.emprunt?b:a)+' prête '+t.pret+' or · '+nom(t.emprunt?a:b)+' doit rembourser '+D.dette(t)+' or'
+  ].filter(Boolean).join(' · ');
+  function chiffres(s,o){
+    const v=D.relation(s,o);
+    const jauge=(titre,n,val,couleur)=>`<div>${titre}<strong style="color:${couleur}">${val}</strong><i><i style="width:${n}%;background:${couleur}"></i></i></div>`;
+    return `<div class="mesures">${jauge('Opinion',(v.opinion+100)/2,signe(v.opinion),v.opinion<0?'#efac8d':'#97daba')}
+      ${jauge('Confiance',v.confiance,v.confiance,'#a5dcca')}${jauge('Menace perçue',v.danger,v.danger,'#f7bb85')}
+      ${jauge('Part des importations',v.dep,v.dep+' %','#a5c8ee')}</div>`
+  }
+  function diplomatie(){
+    const r=D.lire(),p=D.profil(b),v=D.relation(b,me),l=r.ligues[b]?.membres||[],q=r.politique[b];
+    const mem=D.liste(b,me).slice(0,4),rappels=dePwLignes(b),partenaires=alliesOf(b).filter(isMajor);
+    const front=r.ligues[me]?.membres||[];
+    return `<div class="courTitre">${PEO_EMB(b,56)}<div><small>${isHuman(b)?'COUR JOUEUSE':p[0].toUpperCase()+' · '+v.attitude.toUpperCase()}</small><h3>${nom(b)}</h3></div>
+      ${envoi('traites',D.traite(me,b)?'Voir le traité':'Négocier un traité','style="margin-left:auto"')}</div>
+      <p class="but">${esc(isHuman(b)?'Intentions de la cour inconnues':q?.axe||p[1])}</p>
+      <small>REGARD SUR VOTRE COUR · ${nom(b)} → ${nom(me)}</small>${chiffres(b,me)}
+      <div class="double"><section><h4>Équilibre européen</h4>
+      <p>Alliés · ${partenaires.map(nom).join(', ')||'aucun'}</p>
+      <p>${v.rival?'Rivalité directe avec votre cour.':'Rival principal · '+nom(p[2])}</p>
+      ${rappels.map(t=>'<p>'+t+'</p>').join('')}
+      <p>${front.length?'Ligue contre vous · '+front.map(nom).join(', '):'Aucune ligue contre vous.'}</p>
+      ${bouton('puissances','Alliances, guerre et paix →')}</section>
+      <section><h4>Économie et mémoire</h4><p>${marches22.edits[marches22.choix(marches22.present(),b).edit].nom}${q?.projet?' · '+marches22.travaux[q.projet.g]+' à '+esc(comNode(q.projet.id).n):''}</p>
+      <p>Votre part d’achats auprès de cette cour · ${D.relation(me,b).dep} % des lots importés.</p>
+      ${mem.map(e=>`<p>${esc(e.nom)} <small>· ${date(e.jour)}</small></p>`).join('')||'<p>Aucun incident récent.</p>'}
+      <p>${l.length?'Ligue contre cette cour · '+l.map(nom).join(', '):'Menace pour vous · '+D.relation(me,b).danger+'/100. Seuil de la ligue · 45, hors trêve et alliance.'}</p>
+      ${l.includes(me)?bouton('quitter','Quitter la ligue'):bouton('ligue',l.length?'Rejoindre la ligue':'Former une ligue',D.eligible(me,b)&&D.relation(me,b).danger>=45?'':'disabled')}</section></div>`
+  }
+  function audience(){
+    const t=D.traite(me,b),r=D.lire(),x=r.offres.find(x=>x.fin>S.day&&relKey(x.a,x.b)===relKey(me,b));
+    if(atWar(me,b))return '<h3>En guerre</h3><p>Signez une paix avant de reprendre les négociations.</p>'+bouton('puissances','Négocier la paix');
+    if(x)return `<h3>${x.a===me?'Offre transmise':'Dépêche de '+nom(b)}</h3>
+      <p>${texte(x.a,x.b,x.c)}</p><p>Durée · ${x.c.mois} mois. Répondre avant le ${date(x.fin)}.</p>
+      ${x.a===me?bouton('retirer','Retirer mon offre'):envoi('accepter','Accepter')+bouton('refuser','Refuser')}`;
+    if(t)return `<h3>Traité en vigueur · ${nom(b)}</h3><p class="but">Jusqu’au ${date(t.fin)} inclus</p>
+      <p>${texte(t.a,t.b,t)}</p>${t.lots?'<p>Dernière livraison prioritaire · '+lot(t.livre)+' / '+lot(t.lots)+' lot. Les achats ordinaires s’ajoutent à ce volume.</p>':''}
+      ${t.pret?'<p>Dette restante · '+t.reste+' or. Échéances impayées · '+t.retards+' / 3.</p>':''}
+      <p>Une rupture entame la confiance. Un emprunteur doit d’abord solder sa dette. Un prêteur qui rompt renonce au solde.</p>${bouton('rompre','Dénoncer le traité')}`;
+    if(D.ferme(me,b))return `<h3>Embargo commercial</h3><p>Les échanges de grains, de bois et de draps sont suspendus entre les deux pays.</p>
+      ${D.embargo(b,me)?'<p>La cour étrangère maintient son embargo.</p>':''}${D.embargo(me,b)?envoi('lever','Lever mon embargo'):''}`;
+    const coche=(k,label,info)=>`<label class="case"><input type="checkbox" id="c23${k}" ${c[k]?'checked':''}><span>${label}<small>${info}</small></span></label>`;
+    const valeur=(k,label,max)=>`<label>${label}<input type="number" id="c23${k}" min="0" max="${max}" value="${c[k]}"></label>`;
+    return `<div class="double"><section><h4>Vos conditions · ${nom(b)}</h4>
+      ${coche('commerce','Accord commercial','Droits divisés par deux et priorité aux partenaires.')}
+      ${coche('ports','Accès aux ports','Retour des flottes et ravitaillement côtier réciproques.')}
+      ${coche('neutre','Neutralité mutuelle','Aucune intervention directe, sauf union des couronnes.')}
+      <div class="ligne"><label>Livraisons vers vous<select id="c23bien">${['Aucune',...marches22.biens].map((n,i)=>`<option value="${i-1}" ${i-1===c.bien?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label>Lots / mois<select id="c23lots" ${c.bien<0?'disabled':''}>${[1,2,5,10,15,20].map(q=>`<option value="${q}" ${q===c.lots?'selected':''}>${lot(q)}</option>`).join('')}</select></label>
+      <label>Durée<select id="c23mois">${[6,12,24,60].map(m=>`<option ${m===c.mois?'selected':''} value="${m}">${m} mois</option>`).join('')}</select></label></div>
+      <small>Priorité après les besoins vitaux, selon les routes et les stocks disponibles. Les marchands paient le prix du marché.</small>
+      <div class="ligne">${valeur('don','Don en or',1000)}${valeur('aide','Or / mois',30)}${valeur('pret','Crédit à 10 %',500)}</div>
+      ${coche('emprunt','Emprunter au lieu de prêter','Par défaut, vous fournissez le capital. Intérêt total fixe.')}
+      </section><section><h4>Réponse de la cour</h4><div id="avis23"></div></section></div>
+      ${deUnion(me,b)?'':bouton('embargo','Décréter un embargo')}`
+  }
+  function reponse(){
+    const e=$('avis23');if(!e)return;
+    const j=D.evaluer(me,b,c),hum=isHuman(b),delai=D.lire().delais[relKey(me,b)]||0;
+    const erreur=delai>S.day?'Nouvelle audience le '+date(delai):hum?D.impossible(me,b,c):j.erreur;
+    const etat=erreur?'Offre impossible':hum?'Décision du joueur':j.ok?'Accord possible':j.plus?'Contre-proposition':'Refus';
+    e.innerHTML=`<p class="but">${etat}</p>
+      ${erreur?'<p>'+esc(erreur)+'</p>':hum?'<p>La cour disposera de 30 jours pour répondre.</p>':
+        j.raisons.map(([k,v])=>`<div class="motif">${k}<b class="${v<0?'moins':'plus'}">${signe(v)}</b></div>`).join('')}
+      <p>Trésor · ${Math.floor(S.gold[me])} or<br>Signature · ${signe((c.emprunt?c.pret:-c.pret)-c.don)} or · Subsides · ${c.aide*c.mois} or au total</p>
+      ${c.pret?'<small>Remboursement de '+D.dette(c)+' or sur '+c.mois+' mois. Trois impayés ou un solde à terme entraînent un défaut.</small>':''}
+      ${erreur?'':hum||j.ok?envoi('proposer',hum?'Envoyer l’offre':'Signer le traité'):j.plus?
+        '<p>La cour demande '+j.plus+' or supplémentaires à la signature.</p>'+envoi('contre','Reprendre ces conditions'):''}`
+  }
+  function registre(){
+    const r=D.lire();
+    const traites=Object.values(r.traites).filter(t=>[t.a,t.b].includes(me));
+    return `<h3>Registre de ${nom(me)}</h3><h4>Correspondance</h4>${r.offres.filter(x=>[x.a,x.b].includes(me)&&x.fin>S.day).map(x=>
+      bouton('ouvrir',nom(x.a)+' → '+nom(x.b)+' · avant le '+date(x.fin),'data-pays="'+(x.a===me?x.b:x.a)+'"')).join('')||'<p>Aucune réponse en attente.</p>'}
+      <h4>Engagements en cours</h4>${traites.map(t=>`<p>${bouton('ouvrir',nom(t.a===me?t.b:t.a),'data-pays="'+(t.a===me?t.b:t.a)+'"')} · ${date(t.fin)}<br>${texte(t.a,t.b,t)}</p>`).join('')||'<p>Aucun traité en vigueur.</p>'}
+      <h4>Ligues et sanctions</h4>${Object.entries(r.ligues).map(([s,l])=>'<p>Contre '+nom(s)+' · '+l.membres.map(nom).join(', ')+'</p>').join('')||'<p>Aucune ligue.</p>'}
+      ${Object.keys(r.embargos).map(k=>'<p>Embargo · '+k.split('>').map(nom).join(' → ')+'</p>').join('')||'<p>Aucun embargo.</p>'}`
+  }
+  function afficher(){
+    const vue=page==='carte',r=D.lire(),depeches=attente();
+    const onglets={cour:'Audience',traites:'Traité',carte:'Carte des relations',registre:'Registre'+(depeches.length?' · '+depeches.length:'')};
+    const contenu=vue?`<canvas id="atlas23" width="1420" height="760"></canvas>
+      <div class="legende">${['Cour choisie','Allié','Partenaire','Rival','Guerre','Neutre'].map((t,i)=>`<span style="color:${teintes[i]}">● ${t}</span>`).join('')}</div>
+      <small>Relations vues depuis la cour · ${nom(b)} · Choisissez une autre cour à gauche. Les lignes relient les capitales.</small>`:
+      page==='cour'?diplomatie():page==='traites'?audience():registre();
+    modal(`<h2>Cours d’Europe</h2><div id="ch23"><header><span>${nom(me)} &nbsp; / &nbsp; ${date(S.day)}</span>
+      <nav>${Object.entries(onglets).map(([id,t])=>bouton(id,t,'aria-pressed="'+(id===page)+'"')).join('')}</nav></header>
+      <div class="bureau"><aside>${(vue?[me,...autres]:autres).map(o=>{
+        const v=D.relation(o,me),sym=depeches.some(x=>x.a===o)?'✉ ':D.traite(me,o)?'◆ ':'';
+        return bouton('pays',PEO_EMB(o,33)+`<span>${sym}${nom(o)}<small>${o===me?'Votre cour':D.ferme(me,o)?'Embargo':v.attitude}</small></span>`,
+          'aria-pressed="'+(b===o)+'" data-pays="'+o+'"')
+      }).join('')}</aside><article>${contenu}</article></div>
+      ${confirmer?`<div role="alert">${confirmer==='rompre'?'La rupture dégradera la confiance.':'Les échanges seront suspendus.'} ${envoi('oui','Confirmer')} ${bouton('non','Annuler')}</div>`:message?'<div role="status">'+esc(message)+'</div>':''}
+      <footer>${bouton('puissances','Puissances et paix')}${bouton('marches','Marchés')}${bouton('actualiser','Actualiser')}${bouton('fermer','Fermer','id="mClose"')}</footer></div>`);
+    $('mcard').classList.add('wide');
+    if(vue)atlas();reponse();
+    const h=$('ch23');
+    h.oninput=()=>{
+      if(!$('avis23'))return;
+      for(const k of Object.keys(c)){
+        const el=$('c23'+k);c[k]=el.type==='checkbox'?el.checked:+el.value
+      }
+      $('c23lots').disabled=c.bien<0;if(c.bien<0)c.lots=0;reponse()
+    };
+    h.onclick=e=>{
+      const el=e.target.closest('[data-choix]');if(!el)return;
+      let a=el.dataset.choix;message='';
+      if(a==='fermer')return closeModal();
+      if(a==='marches')return $('bMarches22').click();
+      if(a==='puissances'){DVS.tab='pw';return dePwRender()}
+      if(a==='oui'){if(!confirmer)return;a=confirmer}
+      else if(['rompre','embargo'].includes(a)){confirmer=a;return afficher()}
+      confirmer='';
+      if(a==='pays'||a==='ouvrir'){
+        b=el.dataset.pays;c=D.base();
+        if(page!=='carte')page=a==='ouvrir'||depeches.some(x=>x.a===b)?'traites':'cour'
+      }else if(Object.hasOwn(onglets,a)){page=a;if(b===me&&page!=='carte')b=autres[0]}
+      else if(a==='contre'){const j=D.evaluer(me,b,c);c.don+=j.plus||0;message='Don ajusté. Vérifiez les montants avant de signer.'}
+      else if(!['actualiser','non'].includes(a)){
+        const x=r.offres.find(x=>relKey(x.a,x.b)===relKey(me,b));
+        const cmd={k:'cours23',action:a,b,conditions:{...c},id:x?.id};
+        if(MP.role==='guest'){mpGuestDiff(cmd);message='Demande transmise à l’hôte. Actualisez après confirmation.'}
+        else{
+          message=D.decision(me,cmd)?'Décision enregistrée.':'Décision impossible. Vérifiez les conditions et le trésor.';
+          renderAll();if(MP.role==='host')mpKfSoon(0)
+        }
+      }
+      afficher()
+    }
+  }
+
+  const teintes=['#ffda8d','#7be1b1','#8aceff','#ffaf6e','#ff726c','#c8cfcc'];
+  function atlas(){
+    const ctx=$('atlas23').getContext('2d');ctx.scale(2,2);
+    const point=(lon,lat)=>[325+lon*15.8,392-(lat-35)*14.2];
+    ctx.fillStyle='#102532';ctx.fillRect(0,0,710,380);
+    ctx.fillStyle='#374c47';ctx.strokeStyle='#8f9275';ctx.lineWidth=.65;
+    for(const poly of LAND){
+      if(!poly.length)continue;
+      ctx.beginPath();
+      for(let i=0;i<poly.length;i++){
+        const [x,y]=point(...unprj(...poly[i]));
+        if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y)
+      }
+      ctx.closePath();ctx.fill();ctx.stroke()
+    }
+    ctx.strokeStyle='#cecfb21a';ctx.lineWidth=.7;ctx.beginPath();
+    for(let x=-20;x<32;x+=5){const [u]=point(x,0);ctx.moveTo(u,0);ctx.lineTo(u,380)}
+    for(let y=35;y<63;y+=5){const [,v]=point(0,y);ctx.moveTo(0,v);ctx.lineTo(710,v)}
+    ctx.stroke();
+    const villes=[me,...autres].map(o=>{
+      const n=N[capOf(o)],v=D.relation(b,o),[x,y]=point(n.lon,n.lat);
+      const i=o===b?0:atWar(b,o)?4:relOf(b,o)==='allie'?1:D.traite(b,o)?.commerce?2:v.rival||v.danger>55||D.ferme(b,o)?3:5;
+      return {x,y,o,i}
+    });
+    const cible=villes.find(z=>z.o===b);
+    for(const {x,y,i} of villes){
+      ctx.setLineDash(i===5?[3,5]:[]);ctx.lineWidth=i===5?1:2;ctx.strokeStyle=teintes[i];
+      ctx.beginPath();ctx.moveTo(cible.x,cible.y);ctx.lineTo(x,y);ctx.stroke()
+    }
+    ctx.setLineDash([]);ctx.font='15px Georgia';
+    for(const {x,y,o,i} of villes){
+      ctx.beginPath();ctx.arc(x,y,i?4.5:7,0,Math.PI*2);ctx.fillStyle=teintes[i];ctx.fill();
+      ctx.strokeStyle='#14232c';ctx.lineWidth=2;ctx.stroke();
+      ctx.textAlign=['ang','por','dan'].includes(o)?'right':'left';
+      const u=x+(ctx.textAlign==='right'?-11:11),v=y+4;
+      ctx.lineWidth=4;ctx.strokeText(sideName(o),u,v);ctx.fillText(sideName(o),u,v)
+    }
+    // Cartouche sur le bord sud-est des données côtières du scénario.
+    ctx.fillStyle='#102532';ctx.fillRect(510,247,200,133);
+    ctx.strokeStyle='#b89761';ctx.lineWidth=1;ctx.strokeRect(518,255,184,117);
+    ctx.textAlign='left';ctx.fillStyle=teintes[0];ctx.fillText(sideName(b),532,279);
+    ctx.fillStyle='#d7dacd';ctx.font='13px system-ui';
+    for(const [i,t] of [[1,'Alliés'],[2,'Partenaires'],[4,'Ennemis']].entries()){
+      ctx.fillText(t[1]+'   '+villes.filter(z=>z.i===t[0]).length,532,305+22*i)
+    }
+    ctx.textAlign='center';ctx.fillStyle=teintes[0];ctx.fillText('N',38,28);
+    ctx.beginPath();ctx.moveTo(38,34);ctx.lineTo(31,65);ctx.lineTo(38,57);ctx.lineTo(45,65);ctx.closePath();ctx.fill()
+  }
+  afficher()
+}
+if(MONDE){
+  const avant23=nvTodoList;
+  nvTodoList=function(){
+    const L=avant23.apply(this,arguments);
+    if(deOn())for(const x of S.cours23?.offres||[]){
+      if(x.b===ME()&&x.fin>S.day)L.unshift({lv:1,ic:'✉',t:'Traité proposé · '+sideName(x.a),
+        s:'Répondre sous '+Math.ceil(x.fin-S.day)+' jours',go:()=>chancellerie23(x.a)})
+    }
+    return L
+  };
+  const bouton=document.createElement('button');
+  bouton.id='bCours23';bouton.type='button';bouton.title='Cours d’Europe';
+  bouton.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5l5 6 4-8 4 8 5-6-2 12H5ZM5 20H19"/></svg>';
+  bouton.onclick=()=>chancellerie23();
+  $('bDip').parentElement.appendChild(bouton);
+  NV_I.bCours23=['Cours d’Europe','Traités, coalitions et commerce','Cours d’Europe'];
+  NV_G.find(g=>g.k==='dip').ids.splice(1,0,bouton.id);
+  const style=document.createElement('style');
+  style.textContent=`
+  #modal:has(#ch23){z-index:40}
+  #mcard:has(#ch23){width:min(1140px,96vw)!important;max-width:1140px!important;max-height:96vh;padding:16px 23px;color:#f5e8cc;border:1px solid #c19c61;background:radial-gradient(ellipse at left top,#433529,transparent 55%),linear-gradient(130deg,#172b31,#102125)!important;box-shadow:0 15px 90px #080808b8,inset 0 0 0 5px #132328,inset 0 0 0 6px #ac875270}
+  #mcard:has(#ch23)>h2{padding:0;margin:12px 0 3px;background:none;color:#f4d295;font:30px Georgia,serif}
+  #mcard:has(#ch23) .nvWhy{display:none}
+  #mcard:has(#ch23) .nvTabs{background:#102026}
+  #mcard #ch23{font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;--ligne:#c8ae743f;--clair:#f9d392;--pale:#c3cfca;color:#f3ecdb}
+  #ch23 header,#ch23 nav,#ch23 footer,#ch23 .courTitre,#ch23 .legende,#ch23 .motif{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #ch23 header,#ch23 .motif{justify-content:space-between}
+  #ch23 header{color:var(--pale);margin:0 0 13px}
+  #ch23 footer{padding-top:12px}
+  #ch23 footer button:last-child{margin-left:auto}
+  #mcard #ch23 :is(button,input,select){font:inherit;color:#f5e8ca;border:1px solid #927d53;background:#213435;border-radius:4px;box-shadow:none;padding:8px 12px;min-height:34px;cursor:pointer}
+  #mcard #ch23 button:is(:hover,:focus-visible){border-color:#ffe0a5;background:#394739}
+  #mcard #ch23 button[aria-pressed=true],#mcard #ch23 .sceau{background:#654829;color:#fff1cc;border-color:#eec279;box-shadow:inset 0 2px #eec279}
+  #mcard #ch23 :disabled{opacity:.53;cursor:default}
+  #ch23 .bureau{display:grid;grid-template-columns:215px minmax(0,1fr);border-block:1px solid #ad8e5e;background:#071a204a}
+  #ch23 article{padding:14px 18px;min-width:0}
+  #ch23 aside{background:#0d191e77;border-right:1px solid var(--ligne)}
+  #mcard #ch23 aside button{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:none;border-bottom:1px solid var(--ligne);border-radius:0;background:transparent;font:17px Georgia,serif;padding:11px 12px}
+  #mcard #ch23 aside button[aria-pressed=true]{background:linear-gradient(90deg,#714d29,#443729);box-shadow:inset 3px 0 #efc778}
+  #ch23 small{display:block;color:var(--pale);font:12px/1.45 system-ui,sans-serif}
+  #ch23 h3,#ch23 h4{background:none;color:var(--clair);font:26px Georgia,serif;margin:2px 0;padding:0;border:none}
+  #ch23 h4{font-size:19px;margin:5px 0 12px}
+  #ch23 p{margin:9px 0}
+  #ch23 .but{font:italic 18px/1.3 Georgia,serif;color:var(--clair);margin:10px 0 16px}
+  #ch23 .double,#ch23 .mesures,#ch23 .ligne{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  #ch23 .double section+section{border-left:1px solid var(--ligne);padding-left:18px}
+  #ch23 .mesures{grid-template-columns:repeat(4,minmax(0,1fr));padding:10px 0 16px;margin-bottom:10px;border-bottom:1px solid var(--ligne);color:var(--pale)}
+  #ch23 strong{display:block;font:25px Georgia,serif;margin:3px 0 6px}
+  #ch23 .mesures i{display:block;background:#58706b66;height:4px;border-radius:2px}
+  #ch23 .ligne{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+  #ch23 label{display:block;font-size:13px;color:#f2dfb7}
+  #mcard #ch23 .ligne :is(select,input){width:100%;min-width:0;background:#152329;padding:6px;margin-top:4px}
+  #ch23 label.case{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--ligne);font-size:15px;cursor:pointer}
+  #mcard #ch23 input[type=checkbox]{accent-color:#e3b66e;min-height:0;width:17px;height:17px;flex:none}
+  #ch23 .motif{padding:6px 0;border-bottom:1px solid var(--ligne)}
+  #ch23 .moins{color:#ffab91}#ch23 .plus{color:#99dfbf}
+  #ch23 [role]{padding:8px 0;color:var(--clair)}
+  #atlas23{width:100%;height:auto;display:block;position:static;max-height:48vh;object-fit:contain}
+  #ch23 .legende{justify-content:space-between;margin:8px 0}
+  @media(max-width:850px){#ch23 .bureau,#ch23 .double{grid-template-columns:1fr}#ch23 aside{display:grid;grid-template-columns:repeat(2,1fr)}#ch23 .double section+section{border:none;padding:0}#ch23 .mesures{grid-template-columns:repeat(2,1fr)}}
   `;
   document.head.appendChild(style)
 }

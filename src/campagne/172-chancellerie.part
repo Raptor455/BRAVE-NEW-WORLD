@@ -1,0 +1,261 @@
+/* V23 · Chancellerie. Carte secondaire du réseau des cours, nord en haut.
+   L'échelle de cette carte ne sert ni aux trajets ni aux calculs de marché. */
+function chancellerie23(choisi){
+  if(!deOn())return;
+  const D=cours23,me=ME(),autres=pwOthers(me).filter(x=>iaVilles(x).length);
+  if(!autres.length)return dePwRender();
+  const nom=s=>esc(sideName(s)),signe=n=>(n>0?'+':'')+n;
+  const date=d=>{const t=cal(Math.floor(d));return (t.dm===1?'1er':t.dm)+' '+MONTHS[t.mo].toLowerCase()+' '+t.year};
+  const lot=n=>(n/10).toLocaleString('fr-FR'),denree=g=>marches22.biens[g].toLowerCase();
+  const bouton=(a,t,attr='')=>`<button type="button" data-choix="${a}" ${attr}>${t}</button>`;
+  const envoi=(a,t,attr='')=>bouton(a,t,'class="sceau" '+attr);
+  const attente=()=>D.lire().offres.filter(x=>x.b===me&&x.fin>S.day);
+  let b=autres.includes(choisi)?choisi:attente()[0]?.a||autres[0],page=attente().some(x=>x.a===b)?'traites':'cour',message='',confirmer='',c=D.base();
+  const texte=(a,b,t)=>[
+    t.commerce&&'Droits réduits de moitié',t.neutre&&'Neutralité mutuelle',t.ports&&'Accès portuaire réciproque',
+    t.lots&&nom(b)+' → '+nom(a)+' · priorité sur '+lot(t.lots)+' lot de '+denree(t.bien)+' par mois',
+    t.don&&nom(a)+' verse '+t.don+' or à la signature',t.aide&&nom(a)+' verse '+t.aide+' or par mois',
+    t.pret&&nom(t.emprunt?b:a)+' prête '+t.pret+' or · '+nom(t.emprunt?a:b)+' doit rembourser '+D.dette(t)+' or'
+  ].filter(Boolean).join(' · ');
+  function chiffres(s,o){
+    const v=D.relation(s,o);
+    const jauge=(titre,n,val,couleur)=>`<div>${titre}<strong style="color:${couleur}">${val}</strong><i><i style="width:${n}%;background:${couleur}"></i></i></div>`;
+    return `<div class="mesures">${jauge('Opinion',(v.opinion+100)/2,signe(v.opinion),v.opinion<0?'#efac8d':'#97daba')}
+      ${jauge('Confiance',v.confiance,v.confiance,'#a5dcca')}${jauge('Menace perçue',v.danger,v.danger,'#f7bb85')}
+      ${jauge('Part des importations',v.dep,v.dep+' %','#a5c8ee')}</div>`
+  }
+  function diplomatie(){
+    const r=D.lire(),p=D.profil(b),v=D.relation(b,me),l=r.ligues[b]?.membres||[],q=r.politique[b];
+    const mem=D.liste(b,me).slice(0,4),rappels=dePwLignes(b),partenaires=alliesOf(b).filter(isMajor);
+    const front=r.ligues[me]?.membres||[];
+    return `<div class="courTitre">${PEO_EMB(b,56)}<div><small>${isHuman(b)?'COUR JOUEUSE':p[0].toUpperCase()+' · '+v.attitude.toUpperCase()}</small><h3>${nom(b)}</h3></div>
+      ${envoi('traites',D.traite(me,b)?'Voir le traité':'Négocier un traité','style="margin-left:auto"')}</div>
+      <p class="but">${esc(isHuman(b)?'Intentions de la cour inconnues':q?.axe||p[1])}</p>
+      <small>REGARD SUR VOTRE COUR · ${nom(b)} → ${nom(me)}</small>${chiffres(b,me)}
+      <div class="double"><section><h4>Équilibre européen</h4>
+      <p>Alliés · ${partenaires.map(nom).join(', ')||'aucun'}</p>
+      <p>${v.rival?'Rivalité directe avec votre cour.':'Rival principal · '+nom(p[2])}</p>
+      ${rappels.map(t=>'<p>'+t+'</p>').join('')}
+      <p>${front.length?'Ligue contre vous · '+front.map(nom).join(', '):'Aucune ligue contre vous.'}</p>
+      ${bouton('puissances','Alliances, guerre et paix →')}</section>
+      <section><h4>Économie et mémoire</h4><p>${marches22.edits[marches22.choix(marches22.present(),b).edit].nom}${q?.projet?' · '+marches22.travaux[q.projet.g]+' à '+esc(comNode(q.projet.id).n):''}</p>
+      <p>Votre part d’achats auprès de cette cour · ${D.relation(me,b).dep} % des lots importés.</p>
+      ${mem.map(e=>`<p>${esc(e.nom)} <small>· ${date(e.jour)}</small></p>`).join('')||'<p>Aucun incident récent.</p>'}
+      <p>${l.length?'Ligue contre cette cour · '+l.map(nom).join(', '):'Menace pour vous · '+D.relation(me,b).danger+'/100. Seuil de la ligue · 45, hors trêve et alliance.'}</p>
+      ${l.includes(me)?bouton('quitter','Quitter la ligue'):bouton('ligue',l.length?'Rejoindre la ligue':'Former une ligue',D.eligible(me,b)&&D.relation(me,b).danger>=45?'':'disabled')}</section></div>`
+  }
+  function audience(){
+    const t=D.traite(me,b),r=D.lire(),x=r.offres.find(x=>x.fin>S.day&&relKey(x.a,x.b)===relKey(me,b));
+    if(atWar(me,b))return '<h3>En guerre</h3><p>Signez une paix avant de reprendre les négociations.</p>'+bouton('puissances','Négocier la paix');
+    if(x)return `<h3>${x.a===me?'Offre transmise':'Dépêche de '+nom(b)}</h3>
+      <p>${texte(x.a,x.b,x.c)}</p><p>Durée · ${x.c.mois} mois. Répondre avant le ${date(x.fin)}.</p>
+      ${x.a===me?bouton('retirer','Retirer mon offre'):envoi('accepter','Accepter')+bouton('refuser','Refuser')}`;
+    if(t)return `<h3>Traité en vigueur · ${nom(b)}</h3><p class="but">Jusqu’au ${date(t.fin)} inclus</p>
+      <p>${texte(t.a,t.b,t)}</p>${t.lots?'<p>Dernière livraison prioritaire · '+lot(t.livre)+' / '+lot(t.lots)+' lot. Les achats ordinaires s’ajoutent à ce volume.</p>':''}
+      ${t.pret?'<p>Dette restante · '+t.reste+' or. Échéances impayées · '+t.retards+' / 3.</p>':''}
+      <p>Une rupture entame la confiance. Un emprunteur doit d’abord solder sa dette. Un prêteur qui rompt renonce au solde.</p>${bouton('rompre','Dénoncer le traité')}`;
+    if(D.ferme(me,b))return `<h3>Embargo commercial</h3><p>Les échanges de grains, de bois et de draps sont suspendus entre les deux pays.</p>
+      ${D.embargo(b,me)?'<p>La cour étrangère maintient son embargo.</p>':''}${D.embargo(me,b)?envoi('lever','Lever mon embargo'):''}`;
+    const coche=(k,label,info)=>`<label class="case"><input type="checkbox" id="c23${k}" ${c[k]?'checked':''}><span>${label}<small>${info}</small></span></label>`;
+    const valeur=(k,label,max)=>`<label>${label}<input type="number" id="c23${k}" min="0" max="${max}" value="${c[k]}"></label>`;
+    return `<div class="double"><section><h4>Vos conditions · ${nom(b)}</h4>
+      ${coche('commerce','Accord commercial','Droits divisés par deux et priorité aux partenaires.')}
+      ${coche('ports','Accès aux ports','Retour des flottes et ravitaillement côtier réciproques.')}
+      ${coche('neutre','Neutralité mutuelle','Aucune intervention directe, sauf union des couronnes.')}
+      <div class="ligne"><label>Livraisons vers vous<select id="c23bien">${['Aucune',...marches22.biens].map((n,i)=>`<option value="${i-1}" ${i-1===c.bien?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label>Lots / mois<select id="c23lots" ${c.bien<0?'disabled':''}>${[1,2,5,10,15,20].map(q=>`<option value="${q}" ${q===c.lots?'selected':''}>${lot(q)}</option>`).join('')}</select></label>
+      <label>Durée<select id="c23mois">${[6,12,24,60].map(m=>`<option ${m===c.mois?'selected':''} value="${m}">${m} mois</option>`).join('')}</select></label></div>
+      <small>Priorité après les besoins vitaux, selon les routes et les stocks disponibles. Les marchands paient le prix du marché.</small>
+      <div class="ligne">${valeur('don','Don en or',1000)}${valeur('aide','Or / mois',30)}${valeur('pret','Crédit à 10 %',500)}</div>
+      ${coche('emprunt','Emprunter au lieu de prêter','Par défaut, vous fournissez le capital. Intérêt total fixe.')}
+      </section><section><h4>Réponse de la cour</h4><div id="avis23"></div></section></div>
+      ${deUnion(me,b)?'':bouton('embargo','Décréter un embargo')}`
+  }
+  function reponse(){
+    const e=$('avis23');if(!e)return;
+    const j=D.evaluer(me,b,c),hum=isHuman(b),delai=D.lire().delais[relKey(me,b)]||0;
+    const erreur=delai>S.day?'Nouvelle audience le '+date(delai):hum?D.impossible(me,b,c):j.erreur;
+    const etat=erreur?'Offre impossible':hum?'Décision du joueur':j.ok?'Accord possible':j.plus?'Contre-proposition':'Refus';
+    e.innerHTML=`<p class="but">${etat}</p>
+      ${erreur?'<p>'+esc(erreur)+'</p>':hum?'<p>La cour disposera de 30 jours pour répondre.</p>':
+        j.raisons.map(([k,v])=>`<div class="motif">${k}<b class="${v<0?'moins':'plus'}">${signe(v)}</b></div>`).join('')}
+      <p>Trésor · ${Math.floor(S.gold[me])} or<br>Signature · ${signe((c.emprunt?c.pret:-c.pret)-c.don)} or · Subsides · ${c.aide*c.mois} or au total</p>
+      ${c.pret?'<small>Remboursement de '+D.dette(c)+' or sur '+c.mois+' mois. Trois impayés ou un solde à terme entraînent un défaut.</small>':''}
+      ${erreur?'':hum||j.ok?envoi('proposer',hum?'Envoyer l’offre':'Signer le traité'):j.plus?
+        '<p>La cour demande '+j.plus+' or supplémentaires à la signature.</p>'+envoi('contre','Reprendre ces conditions'):''}`
+  }
+  function registre(){
+    const r=D.lire();
+    const traites=Object.values(r.traites).filter(t=>[t.a,t.b].includes(me));
+    return `<h3>Registre de ${nom(me)}</h3><h4>Correspondance</h4>${r.offres.filter(x=>[x.a,x.b].includes(me)&&x.fin>S.day).map(x=>
+      bouton('ouvrir',nom(x.a)+' → '+nom(x.b)+' · avant le '+date(x.fin),'data-pays="'+(x.a===me?x.b:x.a)+'"')).join('')||'<p>Aucune réponse en attente.</p>'}
+      <h4>Engagements en cours</h4>${traites.map(t=>`<p>${bouton('ouvrir',nom(t.a===me?t.b:t.a),'data-pays="'+(t.a===me?t.b:t.a)+'"')} · ${date(t.fin)}<br>${texte(t.a,t.b,t)}</p>`).join('')||'<p>Aucun traité en vigueur.</p>'}
+      <h4>Ligues et sanctions</h4>${Object.entries(r.ligues).map(([s,l])=>'<p>Contre '+nom(s)+' · '+l.membres.map(nom).join(', ')+'</p>').join('')||'<p>Aucune ligue.</p>'}
+      ${Object.keys(r.embargos).map(k=>'<p>Embargo · '+k.split('>').map(nom).join(' → ')+'</p>').join('')||'<p>Aucun embargo.</p>'}`
+  }
+  function afficher(){
+    const vue=page==='carte',r=D.lire(),depeches=attente();
+    const onglets={cour:'Audience',traites:'Traité',carte:'Carte des relations',registre:'Registre'+(depeches.length?' · '+depeches.length:'')};
+    const contenu=vue?`<canvas id="atlas23" width="1420" height="760"></canvas>
+      <div class="legende">${['Cour choisie','Allié','Partenaire','Rival','Guerre','Neutre'].map((t,i)=>`<span style="color:${teintes[i]}">● ${t}</span>`).join('')}</div>
+      <small>Relations vues depuis la cour · ${nom(b)} · Choisissez une autre cour à gauche. Les lignes relient les capitales.</small>`:
+      page==='cour'?diplomatie():page==='traites'?audience():registre();
+    modal(`<h2>Cours d’Europe</h2><div id="ch23"><header><span>${nom(me)} &nbsp; / &nbsp; ${date(S.day)}</span>
+      <nav>${Object.entries(onglets).map(([id,t])=>bouton(id,t,'aria-pressed="'+(id===page)+'"')).join('')}</nav></header>
+      <div class="bureau"><aside>${(vue?[me,...autres]:autres).map(o=>{
+        const v=D.relation(o,me),sym=depeches.some(x=>x.a===o)?'✉ ':D.traite(me,o)?'◆ ':'';
+        return bouton('pays',PEO_EMB(o,33)+`<span>${sym}${nom(o)}<small>${o===me?'Votre cour':D.ferme(me,o)?'Embargo':v.attitude}</small></span>`,
+          'aria-pressed="'+(b===o)+'" data-pays="'+o+'"')
+      }).join('')}</aside><article>${contenu}</article></div>
+      ${confirmer?`<div role="alert">${confirmer==='rompre'?'La rupture dégradera la confiance.':'Les échanges seront suspendus.'} ${envoi('oui','Confirmer')} ${bouton('non','Annuler')}</div>`:message?'<div role="status">'+esc(message)+'</div>':''}
+      <footer>${bouton('puissances','Puissances et paix')}${bouton('marches','Marchés')}${bouton('actualiser','Actualiser')}${bouton('fermer','Fermer','id="mClose"')}</footer></div>`);
+    $('mcard').classList.add('wide');
+    if(vue)atlas();reponse();
+    const h=$('ch23');
+    h.oninput=()=>{
+      if(!$('avis23'))return;
+      for(const k of Object.keys(c)){
+        const el=$('c23'+k);c[k]=el.type==='checkbox'?el.checked:+el.value
+      }
+      $('c23lots').disabled=c.bien<0;if(c.bien<0)c.lots=0;reponse()
+    };
+    h.onclick=e=>{
+      const el=e.target.closest('[data-choix]');if(!el)return;
+      let a=el.dataset.choix;message='';
+      if(a==='fermer')return closeModal();
+      if(a==='marches')return $('bMarches22').click();
+      if(a==='puissances'){DVS.tab='pw';return dePwRender()}
+      if(a==='oui'){if(!confirmer)return;a=confirmer}
+      else if(['rompre','embargo'].includes(a)){confirmer=a;return afficher()}
+      confirmer='';
+      if(a==='pays'||a==='ouvrir'){
+        b=el.dataset.pays;c=D.base();
+        if(page!=='carte')page=a==='ouvrir'||depeches.some(x=>x.a===b)?'traites':'cour'
+      }else if(Object.hasOwn(onglets,a)){page=a;if(b===me&&page!=='carte')b=autres[0]}
+      else if(a==='contre'){const j=D.evaluer(me,b,c);c.don+=j.plus||0;message='Don ajusté. Vérifiez les montants avant de signer.'}
+      else if(!['actualiser','non'].includes(a)){
+        const x=r.offres.find(x=>relKey(x.a,x.b)===relKey(me,b));
+        const cmd={k:'cours23',action:a,b,conditions:{...c},id:x?.id};
+        if(MP.role==='guest'){mpGuestDiff(cmd);message='Demande transmise à l’hôte. Actualisez après confirmation.'}
+        else{
+          message=D.decision(me,cmd)?'Décision enregistrée.':'Décision impossible. Vérifiez les conditions et le trésor.';
+          renderAll();if(MP.role==='host')mpKfSoon(0)
+        }
+      }
+      afficher()
+    }
+  }
+
+  const teintes=['#ffda8d','#7be1b1','#8aceff','#ffaf6e','#ff726c','#c8cfcc'];
+  function atlas(){
+    const ctx=$('atlas23').getContext('2d');ctx.scale(2,2);
+    const point=(lon,lat)=>[325+lon*15.8,392-(lat-35)*14.2];
+    ctx.fillStyle='#102532';ctx.fillRect(0,0,710,380);
+    ctx.fillStyle='#374c47';ctx.strokeStyle='#8f9275';ctx.lineWidth=.65;
+    for(const poly of LAND){
+      if(!poly.length)continue;
+      ctx.beginPath();
+      for(let i=0;i<poly.length;i++){
+        const [x,y]=point(...unprj(...poly[i]));
+        if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y)
+      }
+      ctx.closePath();ctx.fill();ctx.stroke()
+    }
+    ctx.strokeStyle='#cecfb21a';ctx.lineWidth=.7;ctx.beginPath();
+    for(let x=-20;x<32;x+=5){const [u]=point(x,0);ctx.moveTo(u,0);ctx.lineTo(u,380)}
+    for(let y=35;y<63;y+=5){const [,v]=point(0,y);ctx.moveTo(0,v);ctx.lineTo(710,v)}
+    ctx.stroke();
+    const villes=[me,...autres].map(o=>{
+      const n=N[capOf(o)],v=D.relation(b,o),[x,y]=point(n.lon,n.lat);
+      const i=o===b?0:atWar(b,o)?4:relOf(b,o)==='allie'?1:D.traite(b,o)?.commerce?2:v.rival||v.danger>55||D.ferme(b,o)?3:5;
+      return {x,y,o,i}
+    });
+    const cible=villes.find(z=>z.o===b);
+    for(const {x,y,i} of villes){
+      ctx.setLineDash(i===5?[3,5]:[]);ctx.lineWidth=i===5?1:2;ctx.strokeStyle=teintes[i];
+      ctx.beginPath();ctx.moveTo(cible.x,cible.y);ctx.lineTo(x,y);ctx.stroke()
+    }
+    ctx.setLineDash([]);ctx.font='15px Georgia';
+    for(const {x,y,o,i} of villes){
+      ctx.beginPath();ctx.arc(x,y,i?4.5:7,0,Math.PI*2);ctx.fillStyle=teintes[i];ctx.fill();
+      ctx.strokeStyle='#14232c';ctx.lineWidth=2;ctx.stroke();
+      ctx.textAlign=['ang','por','dan'].includes(o)?'right':'left';
+      const u=x+(ctx.textAlign==='right'?-11:11),v=y+4;
+      ctx.lineWidth=4;ctx.strokeText(sideName(o),u,v);ctx.fillText(sideName(o),u,v)
+    }
+    // Cartouche sur le bord sud-est des données côtières du scénario.
+    ctx.fillStyle='#102532';ctx.fillRect(510,247,200,133);
+    ctx.strokeStyle='#b89761';ctx.lineWidth=1;ctx.strokeRect(518,255,184,117);
+    ctx.textAlign='left';ctx.fillStyle=teintes[0];ctx.fillText(sideName(b),532,279);
+    ctx.fillStyle='#d7dacd';ctx.font='13px system-ui';
+    for(const [i,t] of [[1,'Alliés'],[2,'Partenaires'],[4,'Ennemis']].entries()){
+      ctx.fillText(t[1]+'   '+villes.filter(z=>z.i===t[0]).length,532,305+22*i)
+    }
+    ctx.textAlign='center';ctx.fillStyle=teintes[0];ctx.fillText('N',38,28);
+    ctx.beginPath();ctx.moveTo(38,34);ctx.lineTo(31,65);ctx.lineTo(38,57);ctx.lineTo(45,65);ctx.closePath();ctx.fill()
+  }
+  afficher()
+}
+if(MONDE){
+  const avant23=nvTodoList;
+  nvTodoList=function(){
+    const L=avant23.apply(this,arguments);
+    if(deOn())for(const x of S.cours23?.offres||[]){
+      if(x.b===ME()&&x.fin>S.day)L.unshift({lv:1,ic:'✉',t:'Traité proposé · '+sideName(x.a),
+        s:'Répondre sous '+Math.ceil(x.fin-S.day)+' jours',go:()=>chancellerie23(x.a)})
+    }
+    return L
+  };
+  const bouton=document.createElement('button');
+  bouton.id='bCours23';bouton.type='button';bouton.title='Cours d’Europe';
+  bouton.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5l5 6 4-8 4 8 5-6-2 12H5ZM5 20H19"/></svg>';
+  bouton.onclick=()=>chancellerie23();
+  $('bDip').parentElement.appendChild(bouton);
+  NV_I.bCours23=['Cours d’Europe','Traités, coalitions et commerce','Cours d’Europe'];
+  NV_G.find(g=>g.k==='dip').ids.splice(1,0,bouton.id);
+  const style=document.createElement('style');
+  style.textContent=`
+  #modal:has(#ch23){z-index:40}
+  #mcard:has(#ch23){width:min(1140px,96vw)!important;max-width:1140px!important;max-height:96vh;padding:16px 23px;color:#f5e8cc;border:1px solid #c19c61;background:radial-gradient(ellipse at left top,#433529,transparent 55%),linear-gradient(130deg,#172b31,#102125)!important;box-shadow:0 15px 90px #080808b8,inset 0 0 0 5px #132328,inset 0 0 0 6px #ac875270}
+  #mcard:has(#ch23)>h2{padding:0;margin:12px 0 3px;background:none;color:#f4d295;font:30px Georgia,serif}
+  #mcard:has(#ch23) .nvWhy{display:none}
+  #mcard:has(#ch23) .nvTabs{background:#102026}
+  #mcard #ch23{font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;--ligne:#c8ae743f;--clair:#f9d392;--pale:#c3cfca;color:#f3ecdb}
+  #ch23 header,#ch23 nav,#ch23 footer,#ch23 .courTitre,#ch23 .legende,#ch23 .motif{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #ch23 header,#ch23 .motif{justify-content:space-between}
+  #ch23 header{color:var(--pale);margin:0 0 13px}
+  #ch23 footer{padding-top:12px}
+  #ch23 footer button:last-child{margin-left:auto}
+  #mcard #ch23 :is(button,input,select){font:inherit;color:#f5e8ca;border:1px solid #927d53;background:#213435;border-radius:4px;box-shadow:none;padding:8px 12px;min-height:34px;cursor:pointer}
+  #mcard #ch23 button:is(:hover,:focus-visible){border-color:#ffe0a5;background:#394739}
+  #mcard #ch23 button[aria-pressed=true],#mcard #ch23 .sceau{background:#654829;color:#fff1cc;border-color:#eec279;box-shadow:inset 0 2px #eec279}
+  #mcard #ch23 :disabled{opacity:.53;cursor:default}
+  #ch23 .bureau{display:grid;grid-template-columns:215px minmax(0,1fr);border-block:1px solid #ad8e5e;background:#071a204a}
+  #ch23 article{padding:14px 18px;min-width:0}
+  #ch23 aside{background:#0d191e77;border-right:1px solid var(--ligne)}
+  #mcard #ch23 aside button{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:none;border-bottom:1px solid var(--ligne);border-radius:0;background:transparent;font:17px Georgia,serif;padding:11px 12px}
+  #mcard #ch23 aside button[aria-pressed=true]{background:linear-gradient(90deg,#714d29,#443729);box-shadow:inset 3px 0 #efc778}
+  #ch23 small{display:block;color:var(--pale);font:12px/1.45 system-ui,sans-serif}
+  #ch23 h3,#ch23 h4{background:none;color:var(--clair);font:26px Georgia,serif;margin:2px 0;padding:0;border:none}
+  #ch23 h4{font-size:19px;margin:5px 0 12px}
+  #ch23 p{margin:9px 0}
+  #ch23 .but{font:italic 18px/1.3 Georgia,serif;color:var(--clair);margin:10px 0 16px}
+  #ch23 .double,#ch23 .mesures,#ch23 .ligne{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  #ch23 .double section+section{border-left:1px solid var(--ligne);padding-left:18px}
+  #ch23 .mesures{grid-template-columns:repeat(4,minmax(0,1fr));padding:10px 0 16px;margin-bottom:10px;border-bottom:1px solid var(--ligne);color:var(--pale)}
+  #ch23 strong{display:block;font:25px Georgia,serif;margin:3px 0 6px}
+  #ch23 .mesures i{display:block;background:#58706b66;height:4px;border-radius:2px}
+  #ch23 .ligne{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+  #ch23 label{display:block;font-size:13px;color:#f2dfb7}
+  #mcard #ch23 .ligne :is(select,input){width:100%;min-width:0;background:#152329;padding:6px;margin-top:4px}
+  #ch23 label.case{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--ligne);font-size:15px;cursor:pointer}
+  #mcard #ch23 input[type=checkbox]{accent-color:#e3b66e;min-height:0;width:17px;height:17px;flex:none}
+  #ch23 .motif{padding:6px 0;border-bottom:1px solid var(--ligne)}
+  #ch23 .moins{color:#ffab91}#ch23 .plus{color:#99dfbf}
+  #ch23 [role]{padding:8px 0;color:var(--clair)}
+  #atlas23{width:100%;height:auto;display:block;position:static;max-height:48vh;object-fit:contain}
+  #ch23 .legende{justify-content:space-between;margin:8px 0}
+  @media(max-width:850px){#ch23 .bureau,#ch23 .double{grid-template-columns:1fr}#ch23 aside{display:grid;grid-template-columns:repeat(2,1fr)}#ch23 .double section+section{border:none;padding:0}#ch23 .mesures{grid-template-columns:repeat(2,1fr)}}
+  `;
+  document.head.appendChild(style)
+}

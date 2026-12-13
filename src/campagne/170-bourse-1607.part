@@ -24,7 +24,7 @@ if(MONDE){
     return `<svg viewBox="0 0 100 30" class="cours" aria-label="${q.length} cours mensuels"><title>${q.map(x=>num(x/100,2)).join(' · ')}</title><path stroke="currentColor" opacity=".25" d="M2 27H98"/><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points.join(' ')}"/></svg>`
   }
   function horizon(t){
-    const valeurs=[0,1,2,3].map(i=>Math.round(t.or+t.solde*i));
+    const valeurs=[0,1,2,3].map(i=>Math.round(t.or+(t.I.inc-t.I.up)*i+t.engagements[i]));
     const livrees=valeurs.map((v,i)=>v+t.convois.reduce((a,c)=>a+(!c.risque&&c.jours<=i*30?c.valeur:0),0));
     const hi=Math.max(...livrees,1),lo=Math.min(...valeurs,0),y=v=>88-72*(v-lo)/(hi-lo);
     const pts=arr=>arr.map((v,i)=>`${25+100*i},${y(v)}`).join(' ');
@@ -52,6 +52,7 @@ if(MONDE){
       <div class="paire">Sans arrivée marchande<b class="${ton(t.plancher)}">${num(t.plancher)} or</b></div>
       ${t.probable!==t.plancher?`<div class="paire">Avec arrivées estimées<b class="pos">${num(t.probable)} or</b></div>`:''}
       <small>Solde constant, hors achats et événements. Un montant négatif indique le financement manquant.</small>
+      ${t.engagements.some(Boolean)?'<div class="paire">Traités · prochain mois<b>'+signe(t.engagements[1])+' or</b></div><small>Subsides et remboursements inclus, sous réserve des paiements.</small>':''}
       <div class="paire">Droits de commerce<b>+${b.droits} or</b></div>
       <div class="paire">Aides aux grains<b>${signe(-b.aide)} or</b></div>
       <div class="paire">Ateliers, entretien déduit<b>${signe(b.redevances-b.entretien)} or</b></div>

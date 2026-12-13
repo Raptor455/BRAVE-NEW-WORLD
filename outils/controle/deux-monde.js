@@ -76,10 +76,22 @@ async function main() {
     assert.equal(await A.ev("S.marches22.choix.fra?.edit||'libre'"),'libre');
     await B.waitForFunction(()=>window.__ev("S.marches22?.choix.ang?.edit==='reserve'"),null,{timeout:30000});
 
+    // L'invité propose un don. Seule la signature de l'hôte déplace l'or.
+    const solde=await A.ev('S.gold.fra');
+    await B.ev("mpGuestDiff({k:'cours23',action:'proposer',b:'fra',side:'esp',conditions:{...cours23.base(),don:7}});true");
+    await A.waitForFunction(()=>window.__ev("S.cours23?.offres.some(x=>x.a==='ang'&&x.b==='fra')"),null,{timeout:30000});
+    assert.equal(await A.ev('S.gold.fra'),solde);
+    assert.ok(await A.ev("cours23.decision('fra',{action:'accepter',b:'ang',id:S.cours23.offres[0].id})"));
+    assert.equal(await A.ev('S.gold.fra'),solde+7);
+    await A.ev("mpKfSoon(0);true");
+    await B.waitForFunction(()=>window.__ev("cours23.traite('fra','ang')?.don===7"),null,{timeout:30000});
+
     const d0 = await A.ev('try{closeM()}catch(e){};S.paused=false;S.speed=10;S.day'); await A.bringToFront();
     await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 32, d0, { timeout: 240000, polling: 1000 });
     await A.ev('S.paused=true;true'); await A.waitForTimeout(3500);
 
+    const cours=P=>P.ev('JSON.stringify(S.cours23)').then(JSON.parse);
+    assert.deepEqual(await cours(B),await cours(A),'mêmes traités et politiques économiques');
     const marche=P=>P.ev('JSON.stringify(S.marches22)');
     const registre=await marche(A);
     assert.ok(JSON.parse(registre).jour>=30,'première clôture des marchés');
