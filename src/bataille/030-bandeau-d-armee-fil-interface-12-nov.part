@@ -9,7 +9,7 @@
 try{(function(){
 const bar=document.getElementById('uiCards');if(!bar)return;
 const COL=['#e8c77e','#7fc4d8','#e59a86','#9fd18c','#c9a6ef','#d8b25e','#8fa8e8','#d88ac0','#a8c070','#e0a0a0'];
-const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants',art:'Artillerie'};
+const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Troupes légères',eleph:'Éléphants',art:'Artillerie'};
 const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
 const escB=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const PARW=()=>{try{return window.parent&&window.parent!==window?window.parent:null}catch(e){return null}};

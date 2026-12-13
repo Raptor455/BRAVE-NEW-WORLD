@@ -4,7 +4,7 @@
 //   node outils/controle/identite1607.js esp 120    (Espagne, 120 jours de jeu ; puissances : fra ang esp hol por)
 //
 // Le contrôle sert le dépôt sur un serveur local, lance une campagne de 1607 et relève tout ce qu'un joueur peut lire :
-//   1. l'écran de titre et l'écran de départ (textes et infobulles) ;
+//   1. l'écran de titre et l'écran de départ (textes et infobulles) ; les infobulles de la barre du haut, bouton par bouton ;
 //   2. chaque fenêtre ouverte par un bouton de l'interface, les panneaux d'une ville, d'une armée, d'une flotte et d'une
 //      garnison neutre, et les fenêtres ouvertes par leur fonction (commerce de mer, partie test, à plusieurs…) ;
 //   3. les tables de libellés (motions et crises du Conseil, formations, missions des agents, difficulté, bâtiments) ;
@@ -12,12 +12,13 @@
 //   5. les types de régiments de toutes les armées, les noms d'armées et de flottes, l'escadre votée par le Conseil.
 // Chaque ligne qui contient un mot de la liste ANTIQUE est un échec. « Rome » (la ville du pape) et Carthagène ne comptent pas.
 // Limite : il ne voit que ce qui s'affiche pendant ce parcours ; le siège, le déploiement et la bataille restent à couvrir.
+// Reproductible : Math.random est remplacé par un générateur à graine fixe (1607 ; IDENTITE_GRAINE=n pour une autre partie).
 // Hors ligne : CONTROLE_LIB comme pour controle.js. Autonome : il n'est pas appelé par controle.js.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DEPOT = path.resolve(__dirname, '..', '..'), BOUCLE = '/* ================= BOUCLE', LIB = process.env.CONTROLE_LIB;
-const PK = (process.argv[2] || 'fra'), JOURS = +(process.argv[3] || 90);
-const ANTIQUE = /Carthag(?!ène)|Hannibal|Scipion|Barcide|\bBarca\b|[Ss]énat|[Cc]onsul(?!t)|[Ll]égion|[Éé]léphant|[Rr]omaine?s?\b|[Pp]unique|av\. J\.-C\.|citoyenne|[Cc]itoyens?\b|pleins pouvoirs|colonie latine|allié italien|[Gg]alères?\b|[Tt]rières?\b|[Qq]uinquérème|[Vv]élite|[Hh]oplite|[Pp]halang|[Tt]ribuns?\b|[Dd]ictateur|[Hh]astat|[Tt]riaire|[Ff]rondeur|[Jj]avelot|[Ss]arisse|\b[Gg]laive|[Pp]ilum|Roma [Dd]elenda|\b[Bb]ellum\b|[Mm]acédo|Syracuse|[Nn]umid|[Gg]aulois/;
+const PK = (process.argv[2] || 'fra'), JOURS = +(process.argv[3] || 90), GRAINE = +(process.env.IDENTITE_GRAINE || 1607);
+const ANTIQUE = /Carthag(?!ène)|Alliés de Rome|Hannibal|Scipion|Barcide|\bBarca\b|[Ss]énat|[Cc]onsul(?!t)|[Ll]égion|[Éé]léphant|[Rr]omaine?s?\b|[Pp]unique|av\. J\.-C\.|citoyenne|[Cc]itoyens?\b|pleins pouvoirs|colonie latine|allié italien|[Gg]alères?\b|[Tt]rières?\b|[Qq]uinquérème|[Vv]élite|[Hh]oplite|[Pp]halang|[Tt]ribuns?\b|[Dd]ictateur|[Hh]astat|[Tt]riaire|[Ff]rondeur|[Jj]avelot|[Ss]arisse|\b[Gg]laive|[Pp]ilum|Roma [Dd]elenda|\b[Bb]ellum\b|[Mm]acédo|Syracuse|[Nn]umid|[Gg]aulois/;
 function libFile(u) { if (!LIB) return null; const dirs = fs.readdirSync(LIB);
   const find = (pkg, rel) => { const d = dirs.find(x => x.startsWith(pkg) && fs.statSync(path.join(LIB, x)).isDirectory()); return d && path.join(LIB, d, 'package', rel); };
   const T = [[/d3-delaunay/, find('d3-delaunay', 'dist/d3-delaunay.min.js')], [/three\.min\.js/, find('three', 'build/three.min.js')], [/GLTFLoader/, find('three', 'examples/js/loaders/GLTFLoader.js')],
@@ -39,7 +40,11 @@ const TEXTE = `(()=>{const o=[];const w=document.createTreeWalker(document.body,
   const srv = await serveur(), br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1600, height: 900 } });
   if (LIB) await ctx.route(/^https?:\/\/(?!localhost)/, rt => { const u = rt.request().url(), f = libFile(u);
     if (f) return rt.fulfill({ body: fs.readFileSync(f), contentType: 'application/javascript' }); if (/fonts/.test(u)) return rt.fulfill({ body: '', contentType: 'text/css' }); return rt.abort(); });
+  // hasard fixé : la même graine donne la même partie (nations, levées, événements), donc le même relevé d'une fois sur l'autre
+  await ctx.addInitScript(g => { let a = g >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, GRAINE);
   const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
+  // une correction du bloc 164 qui échoue s'écrit dans la console (« [identité 1607] … ») sans arrêter le jeu : c'est un échec du contrôle
+  p.on('console', m => { if (m.type() === 'error' && m.text().includes('[identité 1607]')) errs.push('console · ' + m.text().slice(0, 300)); });
   const releve = new Map(); // ligne -> où elle a été lue
   const note = (ou, L) => { for (const l of L) if (l && !releve.has(l)) releve.set(l, ou); };
   const ev = c => p.evaluate(c => window.__ev(c), c);
@@ -56,6 +61,10 @@ const TEXTE = `(()=>{const o=[];const w=document.createTreeWalker(document.body,
   for (const [i, nom] of B) { await p.evaluate(i => { const b = document.querySelector(`[data-id1607="${i}"]`); if (b) b.click(); }, i); await p.waitForTimeout(600);
     note('bouton ' + nom, await p.evaluate(TEXTE)); await ev(`(()=>{try{closeModal()}catch(e){}})()`); await p.keyboard.press('Escape'); await p.waitForTimeout(150); }
   await ev(`(()=>{try{closeModal()}catch(e){}})()`);
+  // infobulles de la barre du haut (bloc 059) : elles ne s'affichent qu'au survol, on survole donc chaque bouton, menus repliés compris
+  note('infobulle de la barre du haut', await p.evaluate(() => { const o = []; for (const e of document.querySelectorAll('#top button, #top [data-tt], #top [title]')) {
+    e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); const t = document.querySelector('.ui-tt.on'); if (t) o.push('[infobulle] ' + t.textContent.trim());
+    e.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); } return o; }));
   // 2 bis. panneaux d'une ville, d'une armée et d'une flotte du joueur (onglets cachés compris), puis fenêtres ouvertes par leur fonction
   const TOUT = `(()=>{const o=[];for(const id of ['side','mcard']){const r=document.getElementById(id);if(!r)continue;const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(t)o.push(t)}
     r.querySelectorAll('[title],[data-tt],[aria-label]').forEach(e=>{for(const a of ['title','data-tt','aria-label']){const v=e.getAttribute(a);if(v)o.push('['+a+'] '+v)}})}return o})()`;
@@ -100,7 +109,8 @@ const TEXTE = `(()=>{const o=[];const w=document.createTreeWalker(document.body,
   await p.waitForTimeout(300); note('interface en fin de parcours', await p.evaluate(TEXTE));
   await br.close(); srv.close();
   const restes = [...releve].filter(([l]) => ANTIQUE.test(l));
-  console.log(`Identité 1607 · ${PK} · ${releve.size} lignes lues, ${JOURS} jours joués (jour ${fin.jour}) · escadre votée : ${reg.esc || 'aucun port'}`);
+  console.log(`Identité 1607 · ${PK} · graine ${GRAINE} · ${releve.size} lignes lues, ${JOURS} jours joués (jour ${fin.jour}) · escadre votée : ${reg.esc || 'aucun port'}`);
+  if (process.env.IDENTITE_LISTE) for (const [l, ou] of releve) if (ou.includes(process.env.IDENTITE_LISTE)) console.log(`LU     [${ou}] ${l.slice(0, 200)}`);
   for (const [l, ou] of restes) console.log(`RESTE  [${ou}] ${l.slice(0, 300)}`);
   if (errs.length || (fin.err || []).length) console.log('ERREURS de la page : ' + JSON.stringify(errs.slice(0, 3).concat(fin.err || [])));
   const ok = !restes.length && !errs.length && !(fin.err || []).length;

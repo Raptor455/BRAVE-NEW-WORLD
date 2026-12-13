@@ -10212,7 +10212,7 @@ if(window.ResizeObserver){let lw=0,lh=0;new ResizeObserver(()=>{const w=cv.clien
   if(Math.round(cv.height/dpr)===h&&Math.round(cv.width/dpr)===w)return;const c=toWorld(w/2,h/2);fit();centerOn(c[0],c[1])}).observe(cv)}
 /* ---------- infobulles des boutons du haut ---------- */
 const TT={bWork:['Atelier','Créer, équiper et nommer vos propres unités.'],bEco:['Économie','Villes, bâtiments, impôts et revenu du mois.'],
- bDip:['Diplomatie','Alliés de Rome, peuples, tributaires, traités et otages.'],bPol:['Politique','Sénat de Carthage, appui des Barcides, consuls de Rome.'],
+ bDip:['Diplomatie',MONDE?'Puissances, nations amérindiennes, traités et alliances.':'Alliés de Rome, peuples, tributaires, traités et otages.'],bPol:['Politique',MONDE?'Votre Conseil : partis, motions, exigences et lois.':'Sénat de Carthage, appui des Barcides, consuls de Rome.'],
  bAg:['Agents','Espions et agents en mission.'],bChr:['Chroniques','Le récit de votre campagne, jour après jour.'],
  bHelp:['Aide','Commandes, règles et légende de la carte.'],bMenu:['Partie','Nouvelle partie, sauvegarde et options.'],mpTag:['À plusieurs','Héberger ou rejoindre une partie avec des amis.'],
  bPause:['Pause','Arrête ou relance le temps (Espace).']};
@@ -12752,7 +12752,11 @@ const LEGE={exp:null,expK:{}};
 {
   const LG_PTS=5,LG_VIC=2;
   const kindOf=u=>{const k=UT[u.t]&&UT[u.t].k;return k||'inf'};
-  const NOUNS={inf:['Lions','Loups','Taureaux','Inébranlables','Boucliers d’airain','Invaincus','Sangliers','Fils de la foudre'],
+  // surnoms de 1607 sur la carte du monde (ticket 24) ; ceux de la Méditerranée ensuite
+  const NOUNS=MONDE?{inf:['Vieilles Bandes','Invaincus','Inébranlables','Lions','Loups','Bandes noires','Sangliers','Enfants de la guerre'],
+    cav:['Cuirasses','Éperons d’or','Faucons','Foudres','Cornettes blanches','Aigles'],lcav:['Coureurs','Faucons','Batteurs d’estrade','Loups','Argoulets'],
+    skirm:['Frelons','Guêpes','Éperviers','Enfants perdus','Chasseurs'],art:['Tonnerres','Bouches à feu','Foudres','Maîtres canonniers']}
+   :{inf:['Lions','Loups','Taureaux','Inébranlables','Boucliers d’airain','Invaincus','Sangliers','Fils de la foudre'],
     cav:['Faucons','Centaures','Foudres','Éperons d’or','Aigles','Cavaliers du vent'],lcav:['Vents','Faucons','Scorpions','Chacals','Fils du désert'],
     skirm:['Frelons','Guêpes','Éperviers','Grêle de pierres','Archers du soleil'],eleph:['Colosses','Tours vivantes','Géants','Montagnes qui marchent']};
   const COLS=[['#8b1e1e','#e8c46a'],['#1f3b6b','#e8e1cc'],['#2d5a2d','#e8c46a'],['#5a1f5a','#e8c46a'],['#6b4a1f','#f3e4b8'],['#1a1a1a','#c9302c'],['#a8761c','#2a1a0a'],['#e8e1cc','#8b1e1e']];
@@ -12784,7 +12788,7 @@ const LEGE={exp:null,expK:{}};
     for(let i=0;i<20;i++){const nm=L[Math.floor(rndB(b,j*7+i)*L.length)],n=place?`Les ${nm} ${deN(place)}`:`Les ${nm}`;if(!used.has(n))return n}
     return `Les ${L[0]} ${ROMAN[(used.size+1)%20]||''}`.trim()}
   function hfTxt(b,win,k){const c=cal(Math.floor(S.day));return `${win?'Victoire':'Défaite'} ${battleTitle(b).replace(/^Bataille /,'')} (${anJC(c.year)})${k>=1?` : ${Math.round(k).toLocaleString('fr-FR')} ennemis tués`:''}`}
-  function promote(u,a,b,j){j=j||0;const g=u.lg;g.leg={n:makeName(u,b,j),c:Math.floor(rndB(b,j*7+31)*COLS.length),em:Math.floor(rndB(b,j*7+53)*EMB.length),d:Math.floor(S.day)};
+  function promote(u,a,b,j){j=j||0;const g=u.lg;g.leg={n:makeName(u,b,j),c:Math.floor(rndB(b,j*7+31)*COLS.length),em:MONDE?1+Math.floor(rndB(b,j*7+53)*(EMB.length-1)):Math.floor(rndB(b,j*7+53)*EMB.length),d:Math.floor(S.day)};
     const seen=a.side===ME()||visOfArmyL(a)>=1;
     if(seen)log(`${a.side===ME()?'Gloire !':'L’ennemi a ses héros :'} le régiment ${esc(uName(u))} de ${esc(a.name||'l’armée')} devient légendaire : <b>${esc(g.leg.n)}</b>. Il reçoit son étendard (+8 % au combat, moral +20 % sur le terrain).`);
     if(a.side===ME())try{const W=window.__son;if(W&&W.ok()){const t=W.now()+.4;W.horn(t,[[262,.3],[330,.3],[392,.3],[523,1.4]],.2,'e',0);W.crowd(t+.6,.18,0,6)}}catch(e){}}
@@ -12853,7 +12857,7 @@ const LEGE={exp:null,expK:{}};
   function renameLeg(a,i){const u=a.units[i];if(!isLeg(u))return;const L=u.lg.leg;let c=L.c,em=L.em;
     const draw=()=>{$('lgPrev').innerHTML=banner({n:$('lgN').value||L.n,c,em},44);
       $('lgCols').innerHTML=COLS.map((p,k)=>`<button type="button" data-c="${k}" title="Couleurs" style="width:24px;height:24px;padding:0;border-radius:4px;background:${p[0]};border:2px solid ${k===c?'#fff':p[1]}"></button>`).join(' ');
-      $('lgEms').innerHTML=EMB.map((n,k)=>`<button type="button" data-e="${k}" title="${n}" class="${k===em?'on':''}" style="padding:2px;line-height:0"><svg width="20" height="20" viewBox="0 0 20 20">${emblem(k,'currentColor')}</svg></button>`).join(' ');
+      $('lgEms').innerHTML=EMB.map((n,k)=>MONDE&&k===0&&em!==0?'':`<button type="button" data-e="${k}" title="${n}" class="${k===em?'on':''}" style="padding:2px;line-height:0"><svg width="20" height="20" viewBox="0 0 20 20">${emblem(k,'currentColor')}</svg></button>`).join(' ');
       $('lgCols').querySelectorAll('button').forEach(b=>b.onclick=()=>{c=+b.dataset.c;draw()});$('lgEms').querySelectorAll('button').forEach(b=>b.onclick=()=>{em=+b.dataset.e;draw()})};
     modal(`<h2>Étendard du régiment</h2><div style="display:flex;gap:14px;align-items:center"><div id="lgPrev"></div><div style="flex:1"><label class="sub">Surnom<br><input id="lgN" maxlength="40" value="${esc(L.n)}" style="width:100%"></label></div></div>
       <p class="sub" style="margin:10px 0 4px">Couleurs</p><div id="lgCols"></div><p class="sub" style="margin:10px 0 4px">Emblème</p><div id="lgEms"></div>
@@ -21102,7 +21106,7 @@ if(MONDE){
   const tx=(f)=>{try{f()}catch(e){console.error('[identité 1607]',e)}};
   /* ---- 1. tables ---- */
   // boutons du haut
-  tx(()=>{TT.bDip[1]='Puissances, nations amérindiennes, traités et alliances.';TT.bPol[1]='Votre Conseil : partis, motions, exigences et lois.'});
+  // (les infobulles Diplomatie et Politique de la barre du haut sont corrigées dans le bloc 059 : sa table TT est enfermée dans sa fonction)
   tx(()=>{const b=$('bPol');if(b)b.title='Votre Conseil : partis, motions et lois'});
   // difficulté : le Conseil de la puissance, plus le Sénat
   tx(()=>{for(const k in DIFF)if(DIFF[k].d)DIFF[k].d=DIFF[k].d.replace('le Sénat pardonne plus vite','votre Conseil pardonne plus vite').replace('le Sénat vous passe moins de choses','votre Conseil vous passe moins de choses')});
@@ -21180,8 +21184,8 @@ if(MONDE){
   const BNW_ANT=new Set(['lib','iber','gaul','sling','hcav','ncav','eleph','legion','velites','rcav','acav','phalange','hypasp','peltaste','cretois','compagnons','thessal','athoplites','thureo','athpelt','hippeis','scythes']);
   const BNW_ARME={inf:['piquiers','mousquet'],skirm:['enfants'],cav:['chevleg'],lcav:['dragons'],eleph:['canleg']};
   const bnwRegiments=function(){if(!bnwOn()||!S.armies)return 0;let k=0;
-    for(const a of S.armies){if(a.dead||!a.units)continue;if(typeof indIs==='function'&&indIs(a.side))continue;
-      a.units.forEach((u,i)=>{if(!BNW_ANT.has(u.t)||!UT[u.t])return;const L=BNW_ARME[UT[u.t].k]||BNW_ARME.inf,t=L[i%L.length];if(!UT[t])return;
+    for(const a of S.armies){if(a.dead||!a.units)continue;const nat=typeof indIs==='function'&&indIs(a.side)&&UT.guerriers&&UT.tireurs; // nation amérindienne : guerriers et tireurs, comme le bloc 140
+      a.units.forEach((u,i)=>{if(!BNW_ANT.has(u.t)||!UT[u.t])return;const kk=UT[u.t].k,L=BNW_ARME[kk]||BNW_ARME.inf,t=nat?(kk==='skirm'||i%3===2?'tireurs':'guerriers'):L[i%L.length];if(!UT[t])return;
         u.men=Math.max(1,Math.round(u.men*UT[t].men/UT[u.t].men));u.t=t;k++})}
     return k};
   window.__bnwRegiments=bnwRegiments;

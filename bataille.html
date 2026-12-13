@@ -2881,7 +2881,7 @@ if(!V3D){
       g2.restore()}};
   /* -- fiche d'unité : un clic gauche sur un carré, ami ou ennemi, montre le régiment : aperçu de l'atelier, équipement, statistiques -- */
   const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const KIND={inf:'Infanterie',skirm:'Tirailleurs',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants',art:'Artillerie'};
+  const KIND={inf:'Infanterie',skirm:'Troupes légères',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants',art:'Artillerie'};
   let FU=null;
   function ficheBox(){let b=document.getElementById('fiche');if(b)return b;b=document.createElement('div');b.id='fiche';b.className='hud';b.hidden=true;
     (document.getElementById('app')||document.body).appendChild(b);
@@ -3263,7 +3263,7 @@ if(!V3D){
     else if(box.parentNode!==card){if(h)h.after(box);else card.prepend(box)}
     // les remarques des autres modules sur la bataille (murs voisins, brume…) suivent dans le volet
     const notes=DIRECT()?[...card.querySelectorAll(':scope > p')].filter(p=>p.style.display!=='none'&&p.textContent.trim()).map(p=>`<p class="ap">${esc(p.textContent.trim())}</p>`).join(''):'';
-    const KN=[['inf','Infanterie'],['skirm','Tirailleurs'],['cav','Cavalerie'],['eleph','Éléphants'],['art','Artillerie']],kOf=k=>k==='lcav'?'cav':k;
+    const KN=[['inf','Infanterie'],['skirm','Troupes légères'],['cav','Cavalerie'],['eleph','Éléphants'],['art','Artillerie']],kOf=k=>k==='lcav'?'cav':k;
     const col=s=>{const U=units.filter(u=>u.side===s&&!u.dead&&!u.pend),regs=new Map();for(const u of U){const id=rkey(u);if(!regs.has(id))regs.set(id,kOf(u.T.kind))}
       const men=Math.round(U.reduce((a,u)=>a+u.men*(u._ms||1),0)),cnt={};for(const k of regs.values())cnt[k]=(cnt[k]||0)+1;const cmd=String((b.cmd&&b.cmd[s?'e':'p'])||'');
       return `<div class="ac"><div class="an"><i style="background:${PAL[s].blk}"></i>${esc(PAL[s].n||(s?b.enemy:'Vous'))}</div><div class="ag">${esc(cmd||(s?'Commandement inconnu':''))}</div><div class="at"><b>${men.toLocaleString('fr-FR')}</b> hommes · ${regs.size} régiment${regs.size>1?'s':''}</div><div class="ak">${KN.filter(k=>cnt[k[0]]).map(k=>`<span>${k[1]} ${cnt[k[0]]}</span>`).join('')}</div></div>`};
@@ -7142,7 +7142,7 @@ hudTick=function(){_hudTick();try{updCards()}catch(e){}};
 try{(function(){
 const bar=document.getElementById('uiCards');if(!bar)return;
 const COL=['#e8c77e','#7fc4d8','#e59a86','#9fd18c','#c9a6ef','#d8b25e','#8fa8e8','#d88ac0','#a8c070','#e0a0a0'];
-const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants',art:'Artillerie'};
+const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Troupes légères',eleph:'Éléphants',art:'Artillerie'};
 const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
 const escB=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const PARW=()=>{try{return window.parent&&window.parent!==window?window.parent:null}catch(e){return null}};
