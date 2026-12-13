@@ -72,7 +72,7 @@ jobs:
       - name: Essais en jeu à la demande (Milan, Compagnie de l'Atlantique, fin de partie)
         env:
           NODE_PATH: outils/controle/node_modules
-          ETAPES: milan:milan atlantique:atlantique-jeu fin:fin1713
+          ETAPES: milan:milan atlantique:atlantique-jeu fin:fin1713 quebec:quebec
         run: |
           echec=0
           for e in $ETAPES; do
@@ -89,7 +89,7 @@ jobs:
       - name: Reprises de sauvegarde et partie à deux en jeu
         env:
           NODE_PATH: outils/controle/node_modules
-          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise effectifs1607 equilibre-empire
+          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise effectifs1607 equilibre-empire diplomatie1607 identite1607
         run: |
           echec=0
           for t in $TESTS; do
