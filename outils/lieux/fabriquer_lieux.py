@@ -23,7 +23,10 @@ from terre import proj, land, near  # noqa: E402
 
 SRC = os.path.join(ICI, '..', '..', 'src', 'campagne')
 PUISSANCES = ['esp', 'por', 'fra', 'ang', 'hol', 'sue', 'dan']
-NEUTRES = {'emp': 'Saint-Empire', 'pol': 'Pologne-Lituanie', 'sav': 'Savoie', 'vni': 'Venise', 'sui': 'Cantons suisses', 'mar': 'Maroc saadien'}
+NEUTRES = {'emp': 'Saint-Empire', 'pol': 'Pologne-Lituanie', 'sav': 'Savoie', 'vni': 'Venise', 'sui': 'Cantons suisses', 'mar': 'Maroc saadien',
+           # lot 2 (europe-lot2.json)
+           'pap': 'États pontificaux', 'tos': 'Toscane', 'gen': 'Gênes', 'man': 'Mantoue', 'par': 'Parme', 'mod': 'Modène', 'luc': 'Lucques',
+           'urb': 'Urbin', 'lor': 'Lorraine'}
 
 # ---------------------------------------------------------------- corrections du tri à la main
 RENOMME = {('ameriques', 'valladolid'): 'valladolidmx', ('ameriques', 'carthagene'): 'carthageneind', ('ameriques', 'santacruz'): 'santacruzsi'}
@@ -56,6 +59,9 @@ def charger():
     A = json.load(open(os.path.join(ICI, 'ameriques.json')))
     N = json.load(open(os.path.join(ICI, 'nations.json')))
     lieux, sites = [], []
+    # lot 2 : lieux ajoutés après coup ; ils sont écrits à la fin de LIEUX_1607 pour ne pas décaler les numéros des anciens lieux
+    for x in json.load(open(os.path.join(ICI, 'europe-lot2.json')))['lieux']:
+        x['z'] = 'europe'; x['lot'] = 2; lieux.append(x)
     for nom, D in (('europe', E), ('ameriques', A)):
         for x in D['lieux']:
             x['id'] = RENOMME.get((nom, x['id']), x['id'])
@@ -154,11 +160,13 @@ def fabriquer():
          'const LIEUX_NEUTRES=' + js({k: {'n': v} for k, v in NEUTRES.items()}) + ';',
          'const LIEUX_1607=[']
     ordre = {p: i for i, p in enumerate(PUISSANCES + list(NEUTRES) + list(nat))}
-    lieux.sort(key=lambda x: (ordre[x['maitre']], -x['taille'], x['nom']))
+    lieux.sort(key=lambda x: (x.get('lot', 1), ordre[x['maitre']], -x['taille'], x['nom']))
     cur = None
     for x in lieux:
-        if x['maitre'] != cur:
-            cur = x['maitre']; L.append(' // ' + ({'esp': 'Espagne', 'por': 'Portugal', 'fra': 'France', 'ang': 'Angleterre, Écosse, Irlande', 'hol': 'Provinces-Unies', 'sue': 'Suède', 'dan': 'Danemark-Norvège'}.get(cur) or NEUTRES.get(cur) or nat[cur]['n']))
+        if (x.get('lot', 1), x['maitre']) != cur:
+            if x.get('lot', 1) > 1 and (cur is None or cur[0] != x['lot']):
+                L.append(' // ======== lot %d : ajouts en fin de table, les numéros des lieux précédents ne changent pas ========' % x['lot'])
+            cur = (x.get('lot', 1), x['maitre']); L.append(' // ' + ({'esp': 'Espagne', 'por': 'Portugal', 'fra': 'France', 'ang': 'Angleterre, Écosse, Irlande', 'hol': 'Provinces-Unies', 'sue': 'Suède', 'dan': 'Danemark-Norvège'}.get(cur[1]) or NEUTRES.get(cur[1]) or nat[cur[1]]['n']))
         fond = x.get('fondation')
         L.append(' ' + js([x['id'], x['nom'], r2(x['lon']), r2(x['lat']), x['maitre'], x['taille'], 'p' if x.get('port') else '', fond, TYPES.get(x['type'], 'v')]) + ',')
     L[-1] = L[-1].rstrip(',')

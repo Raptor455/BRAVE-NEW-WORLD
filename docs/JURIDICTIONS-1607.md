@@ -20,3 +20,10 @@ Aucun fond d’atlas ou vecteur externe n’est incorporé. Les références ser
 ## Vérification
 
 `node outils/controle/juridictions.js` contrôle les identifiants, les repères intérieurs, la relation avec les villes jouables et les croisements de segments des croquis européens. Ce contrôle géométrique ne valide pas la fidélité historique des contours.
+
+## Provinces de la carte (ticket 20, lot 2)
+
+Depuis le lot 2 des lieux d'Europe, les provinces affichées autour des villes s'arrêtent aux limites de ces croquis là où ils existent
+(bloc 011, section TERR-RASTER) : une ville ne déborde de sa juridiction que sur une terre qu'aucune ville légitime n'atteint. Les croquis
+réduits à un noyau urbain (Hambourg, Lübeck, Brême) ne contraignent pas les provinces. Le champ `lieu` d'une zone désigne maintenant sa
+capitale quand elle est un lieu jouable (Turin, Gênes, Florence, Rome, Berlin, Munich…). Les croquis ne sont toujours pas convertis en `S.own`.
