@@ -1,7 +1,7 @@
 # Organisation du studio BRAVE NEW WORLD
 
 ## État de départ vérifié — 12 décembre 2026
-La branche main affiche v233. V233-EXPERIMENTALE.md décrit une planche nord, des communautés, un galion projeté sur Canvas et une simplification du rendu des formations. Ces éléments doivent être vérifiés dans le jeu avant de conclure qu'ils fonctionnent. Une PR #12 sur les batailles existe déjà ; ne pas l'écraser. Les branches codex/nuit-v233 et codex/atlas-1607 existent également : leur existence ne confirme pas qu'une tâche est en cours.
+La branche main affiche v233. [V233-EXPERIMENTALE.md](V233-EXPERIMENTALE.md) décrit une planche nord, des communautés, un galion projeté sur Canvas et une simplification du rendu des formations. Ces éléments doivent être vérifiés dans le jeu avant de conclure qu'ils fonctionnent. Une PR #12 sur les batailles existe déjà ; ne pas l'écraser. Les branches codex/nuit-v233 et codex/atlas-1607 existent également : leur existence ne confirme pas qu'une tâche est en cours.
 
 ## Direction
 Priorité : une campagne 1607 lisible, vivante et historiquement crédible, avec une carte droite (nord en haut, proportions visuelles éventuellement adaptées), une colonisation progressive et des batailles tactiques en formations carrées.
@@ -40,7 +40,7 @@ Architecture et IA : responsabilités transversales au départ ; créer des lots
 Dans un environnement Codex autorisé sur ce dépôt, lancer une tâche séparée par ticket. Instruction type : « Lire AGENTS.md et docs/STUDIO.md, prendre le ticket #NUMERO et la branche indiquée. Synchroniser avec main sans écraser les changements existants. Réaliser un premier incrément testable, exécuter les contrôles pertinents et ouvrir une PR en brouillon. Ne pas fusionner ni publier. » Commencer par #18 ; les audits de #14, #15 et #19 peuvent se dérouler en parallèle si les périmètres ne se chevauchent pas. Les branches ne sont pas des processus actifs.
 
 ## Publication Windows
-Depuis #26, .github/workflows/installeur.yml publie après le contrôle réussi d’un push interne sur main ou un déclenchement manuel sur main. Une fusion peut donc publier sans changement de VERSION.txt. Voir [le contrôle de distribution](DIAGNOSTIC-1607.md). Ne modifier VERSION.txt qu'après validation des contrôles du jeu et décision de publication. La configuration Electron prévoit une mise à jour automatique ; #19 doit la vérifier sur Windows. Ne pas confondre la présence d'un installeur en Release et un essai réussi sur une machine Windows.
+Depuis la PR #35, .github/workflows/installeur.yml publie une pré-version d'essai après le contrôle réussi d’un push interne sur main : elle n'est pas « Latest » et n'est pas proposée en mise à jour automatique. La version stable ne sort que sur déclenchement manuel (Actions → « Installeur Windows » → Run workflow sur main, case « Version stable »). Voir [le contrôle de distribution](DIAGNOSTIC-1607.md). Ne modifier VERSION.txt qu'après validation des contrôles du jeu et décision de publication. La configuration Electron prévoit une mise à jour automatique ; #19 doit la vérifier sur Windows. Ne pas confondre la présence d'un installeur en Release et un essai réussi sur une machine Windows.
 
 ## Coordination
 1. Examiner les travaux existants et définir les fichiers à toucher avant d'écrire. Les agents signalent les chevauchements ; carte/colonisation/graphismes partagent parfois le rendu ou l'état de campagne.
