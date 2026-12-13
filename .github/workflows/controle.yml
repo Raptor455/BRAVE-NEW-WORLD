@@ -1,6 +1,10 @@
-# Contrôle automatique du jeu : à chaque envoi qui touche les pages ou les blocs de src/.
+# Contrôle automatique du jeu : à chaque pull request, et à chaque envoi sur main qui touche le jeu.
 # Vérifie que src/ et les pages concordent, puis joue le jeu dans un navigateur
 # (neuf peuples, un an de campagne, une bataille, sauvegarde, partie à deux).
+# S'y ajoutent les contrôles de règles sans navigateur (communautés, convois, juridictions, exploration,
+# atelier, couleurs), puis les essais en jeu de Milan, de la Compagnie de l'Atlantique et de la reprise
+# d'un convoi en mer. Un second passage, « Mesures », joue un an de 1607 sans joueur, joint son relevé,
+# puis rejoue les essais chiffrés Pike & Shot : il informe et ne bloque jamais (ni la PR, ni la suite).
 # Le rapport et les captures sont joints au passage (onglet Actions → « controle-rapport »).
 name: Contrôle du jeu
 
@@ -8,8 +12,9 @@ on:
   push:
     branches: [main]
     paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
+  # Sans filtre de chemins : le passage « controle » est exigé par la protection de main, il doit donc
+  # exister sur chaque PR, même si elle ne touche que la documentation.
   pull_request:
-    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   workflow_dispatch:
 
 concurrency:
@@ -19,7 +24,7 @@ concurrency:
 jobs:
   controle:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +40,22 @@ jobs:
           node --check installeur/main.js
           node --test outils/controle/maj.test.js outils/controle/diagnostic.test.js
 
+      # Règles isolées dans node, sans navigateur : quelques secondes. Tous sont lancés même si l'un échoue.
+      # Pour brancher un nouveau test : ajouter son nom (sans .js) à la liste. Un fichier de la liste absent
+      # du dépôt est signalé par un avertissement et sauté, pour que l'ordre de fusion des PR soit indifférent.
+      - name: Règles sans navigateur
+        env:
+          TESTS: communautes atlantique juridictions exploration atelier1607 couleurs1607
+        run: |
+          echec=0
+          for t in $TESTS; do
+            [ -f "outils/controle/$t.js" ] || { echo "::warning title=Contrôle $t::outils/controle/$t.js absent, sauté"; continue; }
+            echo "::group::$t"
+            node "outils/controle/$t.js" || { echec=1; echo "::error title=Contrôle $t::node outils/controle/$t.js a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
+
       - name: Navigateur de test
         run: |
           npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
@@ -45,10 +66,110 @@ jobs:
           NODE_PATH: outils/controle/node_modules
         run: node outils/controle/controle.js
 
+      # Essais en jeu hors du passage complet (controle.js les garde derrière seul=…).
+      # Liste « étape:fichier » : l'étape n'est jouée que si outils/controle/<fichier>.js existe.
+      # fin1713 (seul=fin) arrive avec les buts et la fin de partie.
+      - name: Essais en jeu à la demande (Milan, Compagnie de l'Atlantique, fin de partie)
+        env:
+          NODE_PATH: outils/controle/node_modules
+          ETAPES: milan:milan atlantique:atlantique-jeu fin:fin1713
+        run: |
+          echec=0
+          for e in $ETAPES; do
+            k="${e%%:*}"; f="outils/controle/${e##*:}.js"
+            [ -f "$f" ] || { echo "::warning title=Contrôle $k::$f absent, seul=$k sauté"; continue; }
+            echo "::group::seul=$k"
+            node outils/controle/controle.js "seul=$k" || { echec=1; echo "::error title=Contrôle $k::node outils/controle/controle.js seul=$k a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
+
+      # Contrôles autonomes dans un navigateur (chacun lance le sien). Même règle : compléter la liste ;
+      # un fichier absent est signalé et sauté. etablissements.js, lieux-reprise.js et effectifs1607.js arrivent avec leurs PR.
+      - name: Reprises de sauvegarde et partie à deux en jeu
+        env:
+          NODE_PATH: outils/controle/node_modules
+          TESTS: atlantique-reprise deux-monde etablissements lieux-reprise effectifs1607
+        run: |
+          echec=0
+          for t in $TESTS; do
+            [ -f "outils/controle/$t.js" ] || { echo "::warning title=Contrôle $t::outils/controle/$t.js absent, sauté"; continue; }
+            echo "::group::$t"
+            node "outils/controle/$t.js" || { echec=1; echo "::error title=Contrôle $t::node outils/controle/$t.js a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
+
       - name: Rapport
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: controle-rapport
           path: outils/controle/rapport/
+          if-no-files-found: ignore
+
+  # Mesure, pas contrôle : un an du scénario 1607, la France ne fait rien, les IA jouent.
+  # Le relevé par trimestre est affiché dans le résumé du passage et joint (« equilibre-1607 »).
+  # continue-on-error : un échec ici s'affiche en orange sans faire échouer le passage,
+  # donc sans bloquer une PR ni la fabrication de l'installeur.
+  equilibre:
+    name: Mesures (non bloquantes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Navigateur de test
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
+
+      - name: Un an de 1607, France passive
+        env:
+          NODE_PATH: outils/controle/node_modules
+        run: |
+          set -o pipefail
+          mkdir -p outils/mesure/rapport
+          node outils/mesure/equilibre-1607.js fra 1 | tee outils/mesure/rapport/equilibre-1607.txt
+
+      # Essais chiffrés des batailles Pike & Shot et de leurs suites en campagne (tirages aléatoires :
+      # gardés ici, hors du contrôle bloquant, tant que leur stabilité n'est pas établie sur la CI).
+      - name: Essais Pike & Shot
+        if: always()
+        env:
+          NODE_PATH: outils/controle/node_modules
+        run: |
+          echec=0
+          for t in essai-suites essai-ps; do
+            echo "::group::$t"
+            node "outils/banc/$t.js" || { echec=1; echo "::warning title=Essai $t::node outils/banc/$t.js a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
+
+      - name: Résumé
+        if: always()
+        run: |
+          {
+            echo "### Mesure d'équilibrage · 1607, France passive, un an"
+            echo
+            echo "Par puissance : or / villes / armées en campagne / milliers d'hommes / flottes / villages / forts."
+            echo "Mesure indicative, non bloquante. Quatre ans : \`node outils/mesure/equilibre-1607.js fra 4\`."
+            echo
+            echo '```'
+            cat outils/mesure/rapport/equilibre-1607.txt 2>/dev/null || echo "Aucun relevé : la mesure n'a pas démarré."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Relevé
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: equilibre-1607
+          path: outils/mesure/rapport/equilibre-1607.txt
           if-no-files-found: ignore

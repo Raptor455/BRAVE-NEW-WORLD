@@ -1,5 +1,10 @@
 # Fabrique l'installeur Windows de Brave New World et le publie dans les Releases du dépôt.
-# Automatique après contrôle réussi d'un push interne sur main. Les PR ne publient jamais.
+# - Après chaque contrôle réussi d'un push interne sur main : PRÉ-VERSION d'essai. Elle n'est pas
+#   « Latest », la page de téléchargement ne la propose pas et les jeux installés ne la reçoivent pas
+#   en mise à jour automatique (electron-updater ignore les pré-versions).
+# - Version STABLE : seulement à la main, onglet Actions → « Installeur Windows » → Run workflow
+#   sur main, case « Version stable » cochée. C'est elle que les joueurs reçoivent.
+# Les PR ne publient jamais.
 name: Installeur Windows
 
 on:
@@ -8,6 +13,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      stable:
+        description: "Version stable (reçue par les joueurs en mise à jour automatique). Décocher pour une pré-version."
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -28,6 +38,7 @@ jobs:
     runs-on: windows-latest
     env:
       BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.stable }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,13 +105,19 @@ jobs:
             exit 0
           fi
           tag=v${{ steps.v.outputs.ver }}
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [ "$latest" = "$tag" ] || [ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" != "$tag" ]; then
+          # Comparer à toutes les versions publiées, pré-versions comprises.
+          haut=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | sort -V | tail -1)
+          if [ "$haut" = "$tag" ] || [ "$(printf '%s\n' "$haut" "$tag" | sort -V | tail -1)" != "$tag" ]; then
             echo "::notice::Une version identique ou supérieure existe déjà."
             exit 0
           fi
           test -s latest.yml
           grep -F "version: ${{ steps.v.outputs.ver }}" latest.yml
           fichiers="$(ls *.exe *.exe.blockmap) latest.yml"
-          gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
-              --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
+          if [ "$STABLE" = "true" ]; then
+            gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
+                --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
+          else
+            gh release create "$tag" $fichiers --prerelease --latest=false --target "$BUILD_SHA" --title "Brave New World $tag (pré-version)" \
+                --notes "Pré-version d'essai fabriquée après une fusion sur main. Elle n'est pas proposée en mise à jour automatique aux jeux installés. Pour jouer, préférez la dernière version stable."
+          fi
