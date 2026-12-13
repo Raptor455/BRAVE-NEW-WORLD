@@ -27,5 +27,12 @@ function psSpec(pk,n){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return [];const L=O
   const out=L.map(([t,w])=>{const x=n*w/W;return [t,Math.floor(x),x-Math.floor(x)]});let left=n-out.reduce((s,e)=>s+e[1],0);
   out.slice().sort((a,b)=>b[2]-a[2]).forEach(e=>{if(left>0){e[1]++;left--}});
   return out.filter(e=>e[1]>0).map(([t,k])=>[t,k])}
-window.__ps_campagne={PS_ARMEE,psSpec,psPool};
+// types de 1607 : ceux des armées types, plus les compagnies (garnison, milice, franches : bloc 168) et les colons du bloc 120
+const PS_TYPES=new Set(['piquiers','mousquet','arquebuse','tercio','enfants','cuirass','reitres','chevleg','dragons','canleg','canlourd','guerriers','tireurs','cgarn','cpresidio','milice','cfranche']);
+const psIs=t=>PS_TYPES.has(t)||!!(UT[t]&&UT[t].nc);
+// le type qui manque le plus à « units » pour suivre l'armée type de la puissance (recrutement de l'ordinateur, bloc 081)
+function psManque(pk,units){const A=(PS_ARMEE[pk]||{}).armee;if(!A)return null;const L=Object.entries(A).filter(([t])=>UT[t]),W=L.reduce((s,[,w])=>s+w,0)||1,have={};
+  let n=1;for(const u of units||[])if(A[u.t]){have[u.t]=(have[u.t]||0)+1;n++}
+  let best=null,bv=-1e9;for(const [t,w] of L){const v=w/W*n-(have[t]||0)+Math.random()*.3;if(v>bv){bv=v;best=t}}return best}
+window.__ps_campagne={PS_ARMEE,psSpec,psPool,psIs,psManque,PS_TYPES};
 /* ================= FIN PIKE & SHOT : LIEN CAMPAGNE ================= */

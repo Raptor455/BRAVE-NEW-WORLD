@@ -1,0 +1,113 @@
+
+/* ================= PARTIE TÉMOIN : QUÉBEC 1608 (chantier 2.3 du plan, déc. 2026) ================= */
+/* Le pendant américain de la partie témoin de Milan : un quart d'heure qui montre le cœur colonial du jeu.
+   3 juillet 1608 : Champlain débarque au pied du cap aux Diamants avec 28 compagnons et bâtit l'Habitation de Québec.
+   Cinq pas guidés, en tête de la liste « À faire » : choisir Champlain, fonder le premier village sur la côte de Beaupré,
+   affréter le premier convoi avant les glaces, sceller l'alliance avec les Innus de Tadoussac, passer l'hiver.
+   Ce bloc n'ajoute aucune règle : il se sert des établissements (160), de l'exploration (124), des traités (087, 141)
+   et de la Compagnie de l'Atlantique (153) tels qu'ils sont. Il n'apporte que la mise en place et trois faits de l'hiver
+   1608-1609 (les glaces, le mal de terre, les Innus affamés), joués seulement dans cette partie (S.temoin).
+   Mise en place : la campagne française de 1607, datée du 3 juillet 1608. Québec devient un lieu du réseau (S.colo.nd,
+   comme une ville promue du bloc 122), avec son port. Le reste du monde garde son état du printemps 1607.
+   État : S.temoin={k:'quebec',d0,p (pas en cours),sel,cv,liv,gl,sc,h,inn,fin}. Contrôle : node outils/controle/controle.js seul=quebec. */
+const QC_D0=482,QC_PRINTEMPS=720,QC_GLACES=630,QC_MAL=675,QC_FAIM=705,QC_HOMMES=28;
+// Échelle provisoire : le jeu retire tout régiment tombé sous le dixième de son effectif (cleanArmy, bloc 020), soit 240 hommes
+// pour des mousquetaires. Les 28 compagnons sont donc portés par 840 hommes de jeu (30 pour 1) : les 8 survivants de l'hiver
+// le plus dur en font encore 240. Les textes comptent en compagnons. À reprendre avec l'échelle des effectifs (chantier 2.6).
+const QC_ECHELLE=30;
+const QC_LL=[-71.21,46.81],QC_BEAUPRE=[-70.85,47.05],QC_NATIONS=['inn','alg','hur'];
+const qcOn=()=>!!(MONDE&&S&&S.temoin&&S.temoin.k==='quebec');
+const qcChamplain=()=>S.armies.find(a=>a.side==='fra'&&a.name==='Champlain'&&!a.dead);
+const qcVillages=()=>etList().filter(r=>etOwner(r)==='fra'&&r.d>=QC_D0&&Math.hypot(r.x-N[NI.quebec].x,r.y-N[NI.quebec].y)<180);
+const qcTraite=()=>QC_NATIONS.find(f=>S.fac[f]&&trOf(f).length);
+const qcHommes=a=>a?Math.round(a.units.reduce((s,u)=>s+u.men,0)/QC_ECHELLE):0;
+// ---- mise en place, sur une campagne française de 1607 toute neuve ----
+function qcSetup(){
+  const [x,y]=prj(...QC_LL);S.day=QC_D0;
+  if(NI.quebec==null){const rec={id:'quebec',n:'Québec',x,y,side:'fra',d:QC_D0,port:true};coState().nd.push(rec);coAddNode(rec,false)}
+  const n=N[NI.quebec];let a=qcChamplain();
+  if(!a)a=scenArmy('fra','quebec',[['mousquet',1]],'Champlain');
+  Object.assign(a,{x:n.x,y:n.y,at:n.i,legs:[]});a.units=[{t:'mousquet',men:QC_HOMMES*QC_ECHELLE}];a.food=armyFoodMax(a);
+  try{if(n.port)newFleet('fra',n.i,{flute:1},'Le Don-de-Dieu')}catch(e){console.error('[QUÉBEC]',e)}
+  // le fleuve reconnu de Tadoussac à Québec (voyages de 1603 et de 1608)
+  try{for(const [lo,la,r] of [[...QC_LL,90],[-70.6,47.2,70],[-70.1,47.7,70],[-69.72,48.14,80]])exMark('fra',...prj(lo,la),r)}catch(e){console.error('[QUÉBEC]',e)}
+  S.temoin={k:'quebec',d0:QC_D0};S.simple=1;coIncDirty=true;territoryDirty=true;
+  log("3 juillet 1608 : Champlain débarque à la pointe de Québec avec vingt-huit compagnons. L'Habitation s'élève au pied du cap.")}
+function qcStart(df){start1607('fra',df||'facile');
+  try{qcSetup()}catch(e){console.error('[QUÉBEC] mise en place',e)}
+  // afterLoad avant save : ce que le chargeur ajoute à cette date (armées des nations) est dans la sauvegarde, pas tiré deux fois
+  S.started=false;S.paused=true;afterLoad();save();closeModal();
+  modal(`<div style="display:flex;gap:14px;align-items:center">${PEO_EMB('fra',64)}<div><h2 style="margin:0">Québec, été 1608</h2><p class="sub" style="margin:2px 0 0">Partie témoin · un quart d'heure en Nouvelle-France</p></div></div>
+    <p>3 juillet 1608. Samuel de Champlain a remonté le Saint-Laurent depuis Tadoussac et débarque là où le fleuve se resserre. Vingt-huit compagnons bâtissent l'Habitation. Le navire repartira avant les glaces ; l'hiver sera long.</p>
+    <p>Suivez <b>« À faire »</b>, en haut à gauche : fonder un premier village, affréter un convoi de France, sceller l'alliance avec les Innus, puis passer l'hiver. Les règles sont celles de la campagne ; le temps ne s'arrête que pour vos armées et vos villes.</p>
+    <div class="row"><button class="go" id="mGo" type="button">Commencer</button><button id="mHelp" type="button">Comment jouer</button></div>`);
+  $('mGo').onclick=()=>{closeModal();const n=N[NI.quebec];if(n)centerOn(n.x,n.y,3)};$('mHelp').onclick=openHelp}
+// ---- les cinq pas ----
+const QC_STEPS=[
+  {t:'Choisissez Champlain',s:'Cliquez sur son étendard, à Québec. Sa fiche s’ouvre : ses hommes, ses vivres.',
+    go:()=>{const a=qcChamplain();if(a)nvSelArmy(a)},ok:T=>!!T.sel},
+  {t:'Fondez le premier village',s:'Champlain choisi, clic droit sur la côte de Beaupré, à deux jours en aval. Arrivé, bouton ⚑ : « Fonder un poste » (120 or).',
+    go:()=>{const [x,y]=prj(...QC_BEAUPRE);centerOn(x,y,Math.max(view.s,3))},ok:()=>qcVillages().length>0},
+  {t:'Affrétez le premier convoi',s:'Marine, Compagnie de l’Atlantique : de Honfleur à Québec, mission Greniers. Il doit arriver avant les glaces de décembre.',
+    go:()=>{try{atlConseil()}catch(e){}},ok:T=>!!T.cv},
+  {t:'Scellez l’alliance avec les Innus',s:'Depuis la côte de Beaupré, les Innus de Tadoussac sont à portée. Ouvrez la Diplomatie et proposez un traité : des cadeaux chaque printemps suffisent.',
+    go:()=>{try{openDip('inn')}catch(e){}},ok:()=>!!qcTraite()},
+  {t:'Passez l’hiver',s:'Tenez jusqu’au 1er mars 1609 sans disette. Le grenier du village se lit sur sa fiche ; livrez des vivres s’il se vide.',
+    go:()=>{const r=qcVillages()[0];if(r)etOpen(r)},ok:()=>S.day>=QC_PRINTEMPS&&!!qcChamplain()&&!qcVillages().some(r=>r.famine)}];
+function qcTick(){const T=S.temoin;if(!T||T.fin)return;
+  if(!T.sel&&sel&&sel.a&&sel.a.name==='Champlain')T.sel=1;
+  if(!T.cv&&S.com&&S.com.cv.some(c=>c.charte&&c.side==='fra'&&c.b==='quebec'))T.cv=Math.floor(S.day);
+  T.p=QC_STEPS.findIndex(st=>!st.ok(T));
+  if(T.p<0){T.p=QC_STEPS.length;T.fin=Math.floor(S.day);qcBilan()}}
+function qcBilan(){const T=S.temoin,V=qcVillages(),f=qcTraite(),a=qcChamplain();
+  const hab=V.reduce((s,r)=>s+Math.round(r.pop),0),grain=V.reduce((s,r)=>s+Math.round(r.grain||0),0);
+  const L=[`${V.length>1?V.length+' villages':'Un village'} : ${V.map(r=>esc(r.n)).join(', ')}, ${hab} habitants, ${grain} unités au grenier.`,
+    f?`Un traité avec ${esc(dvLes(f))}.`:'',
+    T.liv?'Le convoi de Honfleur a débarqué ses vivres avant les glaces.':'Le convoi de Honfleur n’a pas atteint Québec avant l’hiver.',
+    `${qcHommes(a)} des ${QC_HOMMES} compagnons de Champlain ont vu le printemps.`].filter(Boolean);
+  log('Printemps 1609 : la Nouvelle-France a passé son premier hiver.');
+  if(!$('modal').hidden||S.cur||S.over)return;S.paused=true;
+  modal(`<h2>Printemps 1609</h2><p>Les glaces s'en vont. La Nouvelle-France a passé son premier hiver.</p><ul>${L.map(l=>'<li>'+l+'</li>').join('')}</ul>
+    <p class="sub">La partie continue : c'est une campagne française entière, jusqu'en 1713.</p>
+    <div class="row" style="justify-content:flex-end"><button class="go" id="mClose" type="button">Continuer</button></div>`);
+  $('mClose').onclick=closeModal}
+{const _tl=nvTodoList;nvTodoList=function(){const L=_tl.apply(this,arguments);try{
+  if(qcOn()&&!S.temoin.fin){qcTick();const T=S.temoin;if(!T.fin){const st=QC_STEPS[T.p];L.unshift({lv:-1,ic:'★',t:`Québec 1608 · ${T.p+1}/${QC_STEPS.length} · ${st.t}`,s:st.s,go:st.go})}}}catch(e){console.error('[QUÉBEC]',e)}return L}}
+// ---- le convoi : livré quand il sort de la liste sans être compté perdu ----
+{const _al=atlLivrer;atlLivrer=function(c){const on=qcOn()&&c&&c.charte&&c.side==='fra'&&c.b==='quebec'&&S.com.cv.includes(c),p0=on?(S.com.lost.fra||0):0;
+  const r=_al.apply(this,arguments);try{if(on&&!S.com.cv.includes(c)&&(S.com.lost.fra||0)===p0)S.temoin.liv=Math.floor(S.day)}catch(e){}return r}}
+// ---- l'hiver 1608-1609 ----
+// Aucun renfort avant le printemps : tant que la partie témoin court, la compagnie ne se refait pas sur la population de Québec
+// (remplissage du bloc 058). T.h = compagnons en vie.
+function qcRangs(a){const T=S.temoin,max=(T.h||QC_HOMMES)*QC_ECHELLE/a.units.length;a._popE=S.day+90;
+  for(const u of a.units)if(u.men>max)u.men=max}
+// Le mal de terre (scorbut) : vingt des vingt-huit hommes sont morts cet hiver-là. Des vivres frais venus de France en sauvent la moitié.
+function qcMal(){const T=S.temoin,a=qcChamplain();T.sc=1;if(!a)return;T.h=QC_HOMMES-(T.liv?10:20);qcRangs(a);
+  log(`Février 1609 : le mal de terre frappe l'Habitation. ${T.liv?'Les vivres du convoi limitent le mal : ':'Sans vivres frais, '}il reste ${qcHommes(a)} compagnons à Champlain.`)}
+// Les Innus affamés passent le fleuve sur les glaces (février 1609) : Champlain partagea ses vivres.
+// T.inn : 1 question posée, 2 vivres partagés, 3 refus ou rien à partager
+function qcFaim(donner){const T=S.temoin,F=S.fac.inn,r=qcVillages().filter(r=>(r.grain||0)>=3).sort((a,b)=>b.grain-a.grain)[0];if(T.inn>1)return;T.inn=3;if(!F)return;
+  if(donner&&r){r.grain-=3;F.fra=Math.min(100,(F.fra||0)+12);T.inn=2;log(`${r.n} partage son grenier avec les Innus affamés : ils s'en souviendront.`)}
+  else{F.fra=Math.max(-100,(F.fra||0)-8);log(r?'Les Innus affamés repartent les mains vides.':'Des Innus affamés passent le fleuve sur les glaces : vous n\'avez rien à partager.')}}
+function qcFaimAsk(){const r=qcVillages().some(r=>(r.grain||0)>=3);
+  if(!r||!S.fac.inn){qcFaim(false);return}
+  if(!$('modal').hidden||S.cur)return; // une autre fenêtre est ouverte : demain
+  S.paused=true;S.temoin.inn=1;
+  modal(`<h2>Les Innus affamés</h2><p>Février 1609. La chasse a manqué. Des familles innues traversent le fleuve entre les glaces et demandent des vivres à vos gens.</p>
+    <div class="row"><button class="go" id="qcDon" type="button">Partager le grenier (3 unités)</button><button id="qcNon" type="button">Garder les vivres</button></div>`);
+  $('qcDon').onclick=()=>{closeModal();qcFaim(true);renderAll()};$('qcNon').onclick=()=>{closeModal();qcFaim(false);renderAll()}}
+{const _dQ=daily;daily=function(d){const r=_dQ.apply(this,arguments);try{
+  if(qcOn()&&!S.temoin.fin&&!S.cur&&!S.over){const T=S.temoin,D=Math.floor(S.day);
+    {const a=qcChamplain();if(a)qcRangs(a)}
+    if(D>=QC_GLACES&&!T.gl){T.gl=1;log(T.cv&&!T.liv?'Décembre 1608 : les glaces ferment le Saint-Laurent, et le convoi n\'est pas arrivé.':'Décembre 1608 : les glaces ferment le Saint-Laurent. Plus aucun navire avant le printemps.')}
+    if(D>=QC_MAL&&!T.sc)qcMal();
+    if(D>=QC_FAIM&&!T.inn)qcFaimAsk();
+    qcTick()}}catch(e){console.error('[QUÉBEC] hiver',e)}return r}}
+// ---- écran de départ : la partie témoin en tête (à la place de Cannes, qui n'a pas de sens sur la carte du monde) ----
+function qcStartCard(){const c=$('mcard');if(!c||c.querySelector('#qcFirst'))return;const old=c.querySelector('#ppFirst'),sub=c.querySelector('p.sub');
+  const d=document.createElement('div');d.id='qcFirst';d.className='rec';d.style.cssText='border:1px solid var(--gold,#d6b878);border-radius:6px;padding:10px 12px;margin:12px 0;background:rgba(214,184,120,.12)';
+  d.innerHTML=`<span><b>Partie témoin : Québec 1608, guidée</b><br><span class="sub">Champlain et vingt-huit compagnons au pied du cap. Un premier village, un convoi de France, l'alliance des Innus et un hiver à passer : le cœur colonial du jeu en un quart d'heure.</span></span><button class="go" id="qcGo" type="button">Jouer</button>`;
+  if(old)old.replaceWith(d);else if(sub&&sub.nextSibling)sub.parentNode.insertBefore(d,sub.nextSibling);else c.prepend(d);
+  $('qcGo').onclick=()=>scenGo(()=>qcStart('facile'),null,'fra','facile')}
+if(MONDE){const _mo=modal;modal=function(html){const r=_mo.apply(this,arguments);try{if(typeof html==='string'&&html.includes('id="stPeo"'))qcStartCard()}catch(e){console.error('[QUÉBEC]',e)}return r}}
+/* ================= FIN PARTIE TÉMOIN : QUÉBEC 1608 ================= */

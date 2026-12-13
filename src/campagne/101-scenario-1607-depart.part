@@ -19,13 +19,18 @@ const BNW_REL=[['esp','hol','paix'],['esp','por','allie'],['fra','hol','allie']]
 // attitude des nations amérindiennes envers chaque puissance (−100 à 100)
 const BNW_ATT={hur:{fra:40},inn:{fra:35},abe:{fra:25,ang:-10},iro:{fra:-30,hol:10,ang:0},pow:{ang:-10},wam:{ang:5,fra:5}};
 // départ : [puissance, lieu, régiments, nom, extra] ; flottes : [puissance, port, navires, nom]
+// Effectifs historiques (bloc 168) : un régiment de ligne compte 1 200 hommes, un tercio 1 500. L'armée de Flandre de Spinola
+// et de Velasco aligne environ 25 000 hommes en campagne, Fuentes tient le Milanais, Maurice de Nassau et Frédéric-Henri
+// l'armée des États. Outre-mer, il n'y a que des compagnies franches de 120 hommes (extra.spec : composition imposée) :
+// une à Port-Royal et à Jamestown, deux à Saint-Augustin, trois ou quatre dans les capitales des Indes.
 const BNW_ARMEES=[
-  ['fra','paris',8,'Sully'],['fra','lyon',5,'Lesdiguières'],['fra','portroyal',1,'Champlain'],
-  ['ang','londres',6,'Horace Vere'],['ang','dublin',3,'Chichester'],['ang','jamestown',1,'John Smith'],
-  ['esp','bruxelles',12,'Ambrogio Spinola',{mor:78}],['esp','anvers',5,'Luis de Velasco'],['esp','madrid',4,'Pedro de Toledo'],
-  ['esp','lahavane',2,'Pedro Valdés'],['esp','saintaugustin',1,'Pedro de Ibarra'],['esp','mexico',3,'Juan de Mendoza'],
-  ['hol','lahaye',10,'Maurice de Nassau',{mor:80}],['hol','middelbourg',5,'Ernest-Casimir de Nassau'],
-  ['por','lisbonne',4,'Cristóvão de Moura'],['por','salvador',2,'Diogo Botelho'],['por','olinda',1,'Jerónimo de Albuquerque'],
+  ['fra','paris',8,'Sully'],['fra','lyon',5,'Lesdiguières'],['fra','portroyal',1,'Champlain',{spec:[['cfranche',1]]}],
+  ['ang','londres',6,'Horace Vere'],['ang','dublin',3,'Chichester'],['ang','jamestown',1,'John Smith',{spec:[['cfranche',1]]}],
+  ['esp','bruxelles',16,'Ambrogio Spinola',{mor:78}],['esp','anvers',6,'Luis de Velasco'],['esp','madrid',4,'Pedro de Toledo'],
+  ['esp','milan',8,'Comte de Fuentes'],['esp','naples',3,'Comte de Benavente'],
+  ['esp','lahavane',3,'Pedro Valdés',{spec:[['cfranche',3]]}],['esp','saintaugustin',2,'Pedro de Ibarra',{spec:[['cfranche',2]]}],['esp','mexico',4,'Juan de Mendoza',{spec:[['cfranche',4]]}],
+  ['hol','lahaye',14,'Maurice de Nassau',{mor:80}],['hol','middelbourg',6,'Ernest-Casimir de Nassau'],['hol','leyde',6,'Frédéric-Henri'],
+  ['por','lisbonne',4,'Cristóvão de Moura'],['por','salvador',3,'Diogo Botelho',{spec:[['cfranche',3]]}],['por','olinda',1,'Jerónimo de Albuquerque',{spec:[['cfranche',1]]}],
   ['sue','stockholm',6,'Jacob De la Gardie'],['sue','kalmar',3,'Evert Horn'],
   ['dan','copenhague',6,'Christian IV'],['dan','malmo',3,'Gert Rantzau']];
 const BNW_FLOTTES=[
@@ -59,9 +64,12 @@ newGameMonde=function(army,U){const me=BNW_J.includes(BNW_NEXT)?BNW_NEXT:'fra';
   S.hum=[me];MY=me;
   for(const [a,b,v] of BNW_REL)if(sidesList().includes(a)&&sidesList().includes(b))setRel(a,b,v);
   // armées de campagne, puis une garnison dans chaque bourg et chaque ville (les villages restent sans garnison)
-  for(const [s,at,n,name,ex] of BNW_ARMEES){if(!sidesList().includes(s)||NI[at]==null)continue;const a=scenArmy(s,at,psSpec(s,n),name,ex);if(a&&GEN[s].includes(name))S.gi[s]=Math.max(S.gi[s]||0,GEN[s].indexOf(name)+1)}
+  for(const [s,at,n,name,ex] of BNW_ARMEES){if(!sidesList().includes(s)||NI[at]==null)continue;const x=Object.assign({},ex||{}),sp=x.spec||psSpec(s,n);delete x.spec;
+    const a=scenArmy(s,at,sp,name,x);if(a&&GEN[s].includes(name))S.gi[s]=Math.max(S.gi[s]||0,GEN[s].indexOf(name)+1)}
+  // garnisons : des compagnies soldées (4 dans une grande ville, 2 dans une ville, 1 dans un bourg), que la milice bourgeoise
+  // complète ensuite (garFill, bloc 058) ; les nations amérindiennes gardent leurs guerriers dans leurs villages
   N.forEach(n=>{const o=n.o0;if(!o||n.col||n.size<1||!FAC[o])return;const k=n.size>=3?4:n.size===2?2:1;
-    scenArmy(o,n.id,psSpec(FAC[o].a?'ind':o,k),'Garnison '+deN(n.n),{g:true})});
+    scenArmy(o,n.id,effNat(o)?psSpec('ind',k):[[effGar(o),k]],'Garnison '+deN(n.n),{g:true})});
   log(`Printemps 1607 : ${BNW_TXT[me]?BNW_TXT[me].t:'la partie commence.'}`)};
 // flottes de départ : initFleets (appelé par newGame juste après) remet S.fleets à zéro, on les crée donc après lui
 {const _if=initFleets;initFleets=function(){const r=_if.apply(this,arguments);if(MONDE&&S&&S.bnw)

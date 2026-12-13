@@ -3,7 +3,14 @@
    éléphants 20. Plus aucune conversion entre carte et bataille. Les pertes sont multipliées d'autant (×4, ×1,25 pour les
    éléphants), si bien que la durée et l'issue des combats ne changent pas. Source : /mnt/project-files/armees/effectifs/. */
 var EFF_K=4,EFF_ELE=20;
-for(const k in T){const t=T[k];if(!t||t._eff)continue;t._eff=1;t.m0=t.men;t.men=t.kind==='eleph'?EFF_ELE:t.men*EFF_K}
-function effK(e){const t=e&&e.T;return t&&t.kind==='eleph'?EFF_ELE/16:EFF_K}
+/* Effectifs historiques (décembre 2026, choix de Baptiste « restons historiques ») : les régiments Pike & Shot comptent
+   deux fois leur effectif de calcul au lieu de quatre. Ligne 1 200 hommes, tercio 1 500, cavalerie 500 à 600, tirailleurs 600 ;
+   un carré (un dixième du régiment) = une compagnie d'environ 120 hommes. L'artillerie garde ses servants (48 et 64).
+   Les types antiques ne changent pas. Même table que EFF_1607 dans la campagne (src/campagne/168). */
+var EFF_PS=2,EFF_PS_T={piquiers:2,mousquet:2,arquebuse:2,tercio:2,enfants:2,cuirass:2,reitres:2,chevleg:2,dragons:2,guerriers:2,tireurs:2,
+  cgarn:.4,cpresidio:.4,milice:.4,cfranche:2/3}; // compagnies : 240, 240, 120 et 120 hommes (voir 002)
+for(const k in EFF_PS_T)if(T[k])T[k]._k=EFF_PS_T[k];
+for(const k in T){const t=T[k];if(!t||t._eff)continue;t._eff=1;t.m0=t.men;t.men=t.kind==='eleph'?EFF_ELE:Math.round(t.men*(t._k||EFF_K))}
+function effK(e){const t=e&&e.T;if(!t)return EFF_K;const b=t.mixOf||t;return t.kind==='eleph'?EFF_ELE/16:(b._k||t._k||EFF_K)}
 {const _h=hurt;hurt=function(e,cas){return _h.call(this,e,cas*effK(e))}}
 /* ================= FIN EFFECTIFS RÉELS ================= */

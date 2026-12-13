@@ -336,7 +336,7 @@ if(window.ResizeObserver){let lw=0,lh=0;new ResizeObserver(()=>{const w=cv.clien
   if(Math.round(cv.height/dpr)===h&&Math.round(cv.width/dpr)===w)return;const c=toWorld(w/2,h/2);fit();centerOn(c[0],c[1])}).observe(cv)}
 /* ---------- infobulles des boutons du haut ---------- */
 const TT={bWork:['Atelier','Créer, équiper et nommer vos propres unités.'],bEco:['Économie','Villes, bâtiments, impôts et revenu du mois.'],
- bDip:['Diplomatie','Alliés de Rome, peuples, tributaires, traités et otages.'],bPol:['Politique','Sénat de Carthage, appui des Barcides, consuls de Rome.'],
+ bDip:['Diplomatie',MONDE?'Puissances, nations amérindiennes, traités et alliances.':'Alliés de Rome, peuples, tributaires, traités et otages.'],bPol:['Politique',MONDE?'Votre Conseil : partis, motions, exigences et lois.':'Sénat de Carthage, appui des Barcides, consuls de Rome.'],
  bAg:['Agents','Espions et agents en mission.'],bChr:['Chroniques','Le récit de votre campagne, jour après jour.'],
  bHelp:['Aide','Commandes, règles et légende de la carte.'],bMenu:['Partie','Nouvelle partie, sauvegarde et options.'],mpTag:['À plusieurs','Héberger ou rejoindre une partie avec des amis.'],
  bPause:['Pause','Arrête ou relance le temps (Espace).']};

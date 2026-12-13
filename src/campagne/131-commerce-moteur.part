@@ -119,10 +119,17 @@ function comFound(id,side){const C=comInit(),n=comNode(id);side=side||ME();if(!n
   S.gold[side]-=COM_CPT;C.cpt[id]={side,d:Math.floor(S.day)};const nb=comNeighbours(n,side),nf=[...new Set(nb.map(x=>x.f))].map(f=>sideName(f));
   comJ(`${sideName(side)} ouvre un comptoir à ${n.n}${nf.length?' : traite avec '+nf.join(', '):''}.`,side===ME());return true}
 
-/* ---- flotte de l'argent : deux fois par an (mars et août), de La Havane à Séville ---- */
+/* ---- flotte de l'argent : deux fois par an (mars et août), de La Havane à Séville ----
+   Point faible de l'Espagne (chantier 1.3, règle 2) : ses charges d'empire (bloc 165) dépassent ses recettes ordinaires, la flotte comble l'écart.
+   Une escadre ennemie postée sur sa route la prend selon le rapport des forces (comFlotaP) ; un blocus de son port de départ ou
+   d'arrivée la retient (C.fl.ret : la cargaison attend le départ suivant) ; celle du printemps 1607 est déjà en mer au début de la partie. */
+// chance qu'une escadre de w vaisseaux enlève la flotte un jour où elle la croise (esc : galions et escadres amies autour d'elle)
+const comFlotaP=(w,esc)=>{const r=w/Math.max(1,esc);return r>=1.5?.6:r>=1?.35:r>=.5?.12:.03};
+const COM_FLR=50;
 const FL_HAV=[-82.4,23.35],FL_SEV=[-5.98,37.39];
 const comFlotaSide=()=>sidesList().find(s=>s==='esp'||(FAC[s]&&/^Espagne/.test(FAC[s].n)))||null;
-function comFlota(){const s=comFlotaSide();if(!s)return;const mo=cal(Math.floor(S.day)).mo;if(mo!==2&&mo!==7)return;const C=comV();
+function comFlota(){const s=comFlotaSide();if(!s)return;const mo=cal(Math.floor(S.day)).mo,C=comV();
+  const prem=!C.fl.last&&!C.fl.n&&!C.fl.lost&&!C.fl.ret&&S.day<45;if(mo!==2&&mo!==7&&!prem)return;
   if(C.cv.some(c=>c.k==='flota'))return;
   const hv=prj(FL_HAV[0],FL_HAV[1]),sv=prj(FL_SEV[0],FL_SEV[1]);
   let A=null,ad=1500;for(const n of N)if(n.port&&comAmer(n)&&ownerN(n.i)===s){const d=Math.hypot(n.x-hv[0],n.y-hv[1]);if(d<ad){ad=d;A=n}}
@@ -134,7 +141,14 @@ function comFlota(){const s=comFlotaSide();if(!s)return;const mo=cal(Math.floor(
     if(n.lat<30)for(const g of ['sucre','tabac'])if(st[g]>0){comAdd(cargo,g,st[g]);st[g]=0}}
   // les mines du Mexique et du Pérou, tant que la carte ne les porte pas
   if(!mines)comAdd(cargo,'argent',45+Math.round(Math.random()*30));
-  const c=comMk(s,'flota',A,B,cargo,{esc:8});C.fl.last={d:Math.floor(S.day),v:Math.round(comVal(cargo)),id:c.id};
+  // la flotte du printemps 1607 porte l'argent amassé pendant l'hiver (les magasins des colonies sont encore vides)
+  if(prem)comAdd(cargo,'argent',220);
+  // ce qu'un blocus a retenu part avec elle
+  if(C.fl.ret){for(const g in C.fl.ret)comAdd(cargo,g,C.fl.ret[g]);C.fl.ret=null}
+  const blq=n=>!!(n&&n.id&&S.block&&S.block[n.id]&&S.block[n.id].side!==s);
+  if(blq(A)||blq(B)){C.fl.ret=cargo;C.fl.held=(C.fl.held||0)+1;
+    comJ(`La flotte de l'argent ne peut pas appareiller : ${blq(A)?A.n:B.n} est sous blocus. ${comCargoTxt(cargo)} attendent le prochain départ.`,s===ME()||S.block[(blq(A)?A:B).id].side===ME());return}
+  const c=comMk(s,'flota',A,B,cargo,{esc:8});if(prem){c.t=Math.round(c.km*.55);const q=comPos(c);c.x=q[0];c.y=q[1];c.ang=q[2]}C.fl.last={d:Math.floor(S.day),v:Math.round(comVal(cargo)),id:c.id};
   comJ(`La flotte de l'argent appareille de ${A.n} pour ${B.n} : ${comCargoTxt(cargo)}, ${c.esc} galions d'escorte.`,s===ME()||visAt(A.x,A.y)>=1)}
 
 /* ---- chaque jour : arrivées, prises ---- */
@@ -160,8 +174,8 @@ const comEsc=c=>S.fleets.filter(f=>f.side===c.side&&f.at==null&&!f.dead&&comWar(
 const comWar=f=>{try{return warN(f)}catch(e){return 0}};
 function comSea(c){const flota=c.k==='flota',esc=comEsc(c)+(c.esc||0);
   // escadres ennemies en mer (guerre de course)
-  for(const f of S.fleets){if(f.at!=null||f.dead||!hostileSides(f.side,c.side)||Math.hypot(f.x-c.x,f.y-c.y)>35)continue;const w=comWar(f);if(w<(flota?6:2))continue;
-    const p=flota?(w>=esc*1.5?.5:w>=esc?.2:.04):(esc>=w?.06:.35);if(Math.random()<p){comTaken(c,f.side,f.name,flota?.7:.6);return}}
+  for(const f of S.fleets){if(f.at!=null||f.dead||!hostileSides(f.side,c.side)||Math.hypot(f.x-c.x,f.y-c.y)>(flota?COM_FLR:35))continue;const w=comWar(f);if(w<(flota?6:2))continue;
+    const p=flota?comFlotaP(w,esc):(esc>=w?.06:.35);if(Math.random()<p){comTaken(c,f.side,f.name,flota?.7:.6);return}}
   // pirates (bloc 064)
   if(S.nav&&S.nav.bands)for(const b of S.nav.bands){if(!(b.n>=3)||Math.hypot(b.x-c.x,b.y-c.y)>30)continue;if(flota&&b.n<12)continue;
     const p=flota?.04:esc>=b.n/2?.05:.3;if(Math.random()<p){comTaken(c,null,`les ${PIRD[b.k]?PIRD[b.k].n:'pirates'} ${deN(b.chef||'?')}`,.5,b);return}}
@@ -199,5 +213,5 @@ if(MONDE&&typeof mondeGarde==='function')aiTurn=mondeGarde(aiTurn,'aiTurn');
 {const _alC=afterLoad;afterLoad=function(){const r=_alC.apply(this,arguments);try{if(comOn()){comInit();
   // pirates d'une ancienne sauvegarde (Méditerranée antique) : retirés de la carte du monde
   if(S.nav){for(const k in S.nav.lairs||{})if(!PIRD[k])delete S.nav.lairs[k];if(S.nav.bands)S.nav.bands=S.nav.bands.filter(b=>PIRD[b.k])}}}catch(e){console.error(e)}return r}}
-window.__commerce={comBonus,comInit,comMonthly,comDaily,comTick,comSell,comPrice,comProd,comApt,comClim,comFound,comFlota,comYear,comNeighbours,comHome,get C(){return S&&S.com}};
+window.__commerce={comBonus,comInit,comMonthly,comDaily,comTick,comSell,comPrice,comProd,comApt,comClim,comFound,comFlota,comFlotaP,comSea,comYear,comNeighbours,comHome,get C(){return S&&S.com}};
 /* ================= FIN COMMERCE ET COMPTOIRS : MOTEUR ================= */

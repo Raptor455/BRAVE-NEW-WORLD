@@ -496,7 +496,8 @@ function dvRender(){dvInit();const keys=Object.keys(S.fac);if(!keys.length){moda
   try{if(typeof mirFix==='function')mirFix(M)}catch(e){}}
 /* ---- les puissances (visible seulement s'il y en a d'autres que Carthage et Rome) : guerre, paix, alliance par setRel ---- */
 const dvPwN=()=>(S.pwOff||[]).filter(x=>x.to===ME()).length;
-function dvPwRender(){const me=ME(),fm=pwForce(me),D=Math.floor(S.day),cd=S.pwCd||{};
+function dvPwRender(){if(typeof dePwRender==='function'&&deOn())return dePwRender(); // 1607 : motifs, trêves, termes de paix (bloc 166)
+  const me=ME(),fm=pwForce(me),D=Math.floor(S.day),cd=S.pwCd||{};
   const off=(S.pwOff||[]).map((x,i)=>[x,i]).filter(([x])=>x.to===me).map(([x,i])=>`<div class="dv-req"><b>${esc(sideName(x.from))}</b> vous propose ${x.k==='paix'?'la paix':'une alliance'} <span class="sub">(${Math.max(0,x.until-D)} jours pour répondre)</span><div class="row"><button type="button" class="go" data-pwy="${i}">Accepter</button><button type="button" data-pwn="${i}">Refuser</button></div></div>`).join('');
   const rows=pwOthers(me).map(o=>{const r=relOf(me,o),c=(FAC[o]&&FAC[o].c)||[150,150,150],fo=pwForce(o),k=relKey(me,o),wait=(cd[k]||0)>S.day,lock=pwLocked(me,o);
     const foes=foesOf(o).filter(x=>x!==me).map(sideName),al=alliesOf(o).filter(x=>x!==me).map(sideName);

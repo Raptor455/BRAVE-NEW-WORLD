@@ -257,7 +257,15 @@ const T={
   canleg:{name:"Canons légers",kind:"art",men:12,w:40,d:24,speed:7,turn:.6,atk:2,def:.7,morale:85,tough:3,charge:1,nspl:4,ranged:{range:600,dmg:14,cd:12,gun:'canon',ball:1,can:{range:190,dmg:22}}},
   canlourd:{name:"Canons lourds",kind:"art",men:16,w:44,d:28,speed:3.5,turn:.35,atk:2,def:.8,morale:90,tough:4,charge:1,nspl:3,ranged:{range:900,dmg:22,cd:20,gun:'canon',ball:1,can:{range:220,dmg:30}}},
   guerriers:{name:"Guerriers amérindiens",kind:"skirm",men:300,w:62,d:12,speed:22,turn:1.8,atk:7.5,def:.85,morale:95,tough:1,charge:1.4,forest:1,ranged:{range:140,dmg:5,cd:2.6}},
-  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}}
+  tireurs:{name:"Tireurs amérindiens",kind:"skirm",men:300,w:62,d:12,speed:21,turn:1.8,atk:6,def:.8,morale:90,tough:1,charge:1.2,forest:1,ranged:{range:160,dmg:7,cd:7,gun:'fusil',rk:1}},
+  /* ---- Effectifs historiques (campagne, bloc 168) : les compagnies des places et des postes d'outre-mer.
+     Une compagnie de garnison (240 hommes) ou de presidio tient sa place comme un régiment : dix petits carrés, mêmes pertes
+     en proportion (facteur d'effectif 0,4 dans le bloc 024). La milice bourgeoise (120 hommes) vaut moitié moins.
+     La compagnie franche (120 hommes) aligne trois carrés. ---- */
+  cgarn:{name:"Compagnie de garnison",kind:"inf",men:600,w:84,d:24,speed:13,turn:.75,atk:4.5,def:.9,morale:95,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  cpresidio:{name:"Compagnie de presidio",kind:"inf",men:600,w:84,d:24,speed:12,turn:.7,atk:5.5,def:1.05,morale:110,tough:1,charge:1,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}},
+  milice:{name:"Milice bourgeoise",kind:"inf",men:300,w:84,d:24,speed:13,turn:.75,atk:4,def:.8,morale:70,tough:1,charge:1,ranged:{range:120,dmg:7,cd:6.5,gun:'arquebuse',rk:5}},
+  cfranche:{name:"Compagnie franche",kind:"inf",men:180,w:48,d:24,speed:14,turn:.8,atk:5,def:.9,morale:95,tough:1,charge:1,nspl:3,ranged:{range:170,dmg:9,cd:9,gun:'mousquet',rk:6}}
 };
 // Peuples jouables à venir : composition de chaque armée (type de régiment → nombre) et couleur de camp
 const PEUPLES={
@@ -2873,7 +2881,7 @@ if(!V3D){
       g2.restore()}};
   /* -- fiche d'unité : un clic gauche sur un carré, ami ou ennemi, montre le régiment : aperçu de l'atelier, équipement, statistiques -- */
   const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const KIND={inf:'Infanterie',skirm:'Tirailleurs',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants',art:'Artillerie'};
+  const KIND={inf:'Infanterie',skirm:'Troupes légères',cav:'Cavalerie',lcav:'Cavalerie légère',eleph:'Éléphants',art:'Artillerie'};
   let FU=null;
   function ficheBox(){let b=document.getElementById('fiche');if(b)return b;b=document.createElement('div');b.id='fiche';b.className='hud';b.hidden=true;
     (document.getElementById('app')||document.body).appendChild(b);
@@ -3255,7 +3263,7 @@ if(!V3D){
     else if(box.parentNode!==card){if(h)h.after(box);else card.prepend(box)}
     // les remarques des autres modules sur la bataille (murs voisins, brume…) suivent dans le volet
     const notes=DIRECT()?[...card.querySelectorAll(':scope > p')].filter(p=>p.style.display!=='none'&&p.textContent.trim()).map(p=>`<p class="ap">${esc(p.textContent.trim())}</p>`).join(''):'';
-    const KN=[['inf','Infanterie'],['skirm','Tirailleurs'],['cav','Cavalerie'],['eleph','Éléphants'],['art','Artillerie']],kOf=k=>k==='lcav'?'cav':k;
+    const KN=[['inf','Infanterie'],['skirm','Troupes légères'],['cav','Cavalerie'],['eleph','Éléphants'],['art','Artillerie']],kOf=k=>k==='lcav'?'cav':k;
     const col=s=>{const U=units.filter(u=>u.side===s&&!u.dead&&!u.pend),regs=new Map();for(const u of U){const id=rkey(u);if(!regs.has(id))regs.set(id,kOf(u.T.kind))}
       const men=Math.round(U.reduce((a,u)=>a+u.men*(u._ms||1),0)),cnt={};for(const k of regs.values())cnt[k]=(cnt[k]||0)+1;const cmd=String((b.cmd&&b.cmd[s?'e':'p'])||'');
       return `<div class="ac"><div class="an"><i style="background:${PAL[s].blk}"></i>${esc(PAL[s].n||(s?b.enemy:'Vous'))}</div><div class="ag">${esc(cmd||(s?'Commandement inconnu':''))}</div><div class="at"><b>${men.toLocaleString('fr-FR')}</b> hommes · ${regs.size} régiment${regs.size>1?'s':''}</div><div class="ak">${KN.filter(k=>cnt[k[0]]).map(k=>`<span>${k[1]} ${cnt[k[0]]}</span>`).join('')}</div></div>`};
@@ -5714,8 +5722,15 @@ window.__sol2d=function(g2,M,DPR,s2){try{
    éléphants 20. Plus aucune conversion entre carte et bataille. Les pertes sont multipliées d'autant (×4, ×1,25 pour les
    éléphants), si bien que la durée et l'issue des combats ne changent pas. Source : /mnt/project-files/armees/effectifs/. */
 var EFF_K=4,EFF_ELE=20;
-for(const k in T){const t=T[k];if(!t||t._eff)continue;t._eff=1;t.m0=t.men;t.men=t.kind==='eleph'?EFF_ELE:t.men*EFF_K}
-function effK(e){const t=e&&e.T;return t&&t.kind==='eleph'?EFF_ELE/16:EFF_K}
+/* Effectifs historiques (décembre 2026, choix de Baptiste « restons historiques ») : les régiments Pike & Shot comptent
+   deux fois leur effectif de calcul au lieu de quatre. Ligne 1 200 hommes, tercio 1 500, cavalerie 500 à 600, tirailleurs 600 ;
+   un carré (un dixième du régiment) = une compagnie d'environ 120 hommes. L'artillerie garde ses servants (48 et 64).
+   Les types antiques ne changent pas. Même table que EFF_1607 dans la campagne (src/campagne/168). */
+var EFF_PS=2,EFF_PS_T={piquiers:2,mousquet:2,arquebuse:2,tercio:2,enfants:2,cuirass:2,reitres:2,chevleg:2,dragons:2,guerriers:2,tireurs:2,
+  cgarn:.4,cpresidio:.4,milice:.4,cfranche:2/3}; // compagnies : 240, 240, 120 et 120 hommes (voir 002)
+for(const k in EFF_PS_T)if(T[k])T[k]._k=EFF_PS_T[k];
+for(const k in T){const t=T[k];if(!t||t._eff)continue;t._eff=1;t.m0=t.men;t.men=t.kind==='eleph'?EFF_ELE:Math.round(t.men*(t._k||EFF_K))}
+function effK(e){const t=e&&e.T;if(!t)return EFF_K;const b=t.mixOf||t;return t.kind==='eleph'?EFF_ELE/16:(b._k||t._k||EFF_K)}
 {const _h=hurt;hurt=function(e,cas){return _h.call(this,e,cas*effK(e))}}
 /* ================= FIN EFFECTIFS RÉELS ================= */
 /* ================= ÉQUILIBRAGE BATAILLE (fil Équilibrage, 10 nov.) : les forces des peuples =================
@@ -7127,7 +7142,7 @@ hudTick=function(){_hudTick();try{updCards()}catch(e){}};
 try{(function(){
 const bar=document.getElementById('uiCards');if(!bar)return;
 const COL=['#e8c77e','#7fc4d8','#e59a86','#9fd18c','#c9a6ef','#d8b25e','#8fa8e8','#d88ac0','#a8c070','#e0a0a0'];
-const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Tirailleurs',eleph:'Éléphants',art:'Artillerie'};
+const KG={cav:'cav',lcav:'cav',inf:'inf',skirm:'skirm',eleph:'eleph',art:'art'},KGN={cav:'Cavalerie',inf:'Infanterie',skirm:'Troupes légères',eleph:'Éléphants',art:'Artillerie'};
 const regOf=u=>{try{return (window.__carres&&window.__carres.regOf(u))||[u]}catch(e){return [u]}};
 const escB=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const PARW=()=>{try{return window.parent&&window.parent!==window?window.parent:null}catch(e){return null}};

@@ -72,6 +72,13 @@ en contremarche), `ranged.ball`, `ranged.can:{range,dmg}`, `mix:{pike,shot,corne
 
 ## Lien avec la campagne, couleurs, replis
 
+- Effectifs historiques (décembre 2026) : `024` multiplie l'effectif de calcul par 2 pour les types de 1607 (`T[k]._k`, table
+  `EFF_PS_T`) et par 4 pour les types antiques et l'artillerie. Ligne 1 200 hommes, tercio 1 500, cavalerie 500 à 600, tirailleurs
+  et guerriers 600, batteries 48 et 64 ; un carré = une compagnie d'environ 120 hommes. `effK(e)` rend le facteur d'un carré
+  (pertes). Même table côté campagne : `EFF_1607` dans `src/campagne/168-effectifs-1607.part`. Les deux doivent changer ensemble.
+- Compagnies (campagne : garnisons et postes d'outre-mer) : `cgarn`, `cpresidio` (240 hommes, dix carrés, facteur 0,4 : elles
+  tiennent comme un régiment, comme dans la résolution automatique où elles en ont le coût), `milice` (120 hommes, moitié moins
+  solide), `cfranche` (120 hommes, trois carrés).
 - Campagne : mêmes clés dans `UT` et `SHORT` (`src/campagne/002-regiments.part`), kind `art` dans `KSPEED`/`TRAIN` et les tables par kind.
   Armée type par puissance : `PS_ARMEE`, `psSpec(pk,n)` (format de `scenArmy`), `psPool(pk)` dans `src/campagne/092-pike-shot-campagne.part`.
 - Puissances (clés de `PALS` dans 001, de `PEUPLES` dans 002, de `pk` envoyé par la campagne) : `esp` Espagne, `por` Portugal, `fra` France,
