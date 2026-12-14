@@ -4,6 +4,12 @@ const echelles1607=(function creerEchelles(){
   // Une même tuile n'est jamais utilisée pour deux styles de fond.
   const politique=.7071067811865476,detail=11.313708498984761;
   const niveau=s=>s<politique?0:s<detail?1:2;
+  // En reculant, préparer un cadre assez large pour atteindre la
+  // prochaine limite sans changer de symboles avant de la franchir.
+  function marge(s,cible){
+    const limite=s>=detail?detail:s>=politique?politique:0;
+    return Math.min(s,Math.max(limite*(1+Number.EPSILON),s/1.35,cible))
+  }
   let cache,indicateur;
   function afficher(s){
     const n=niveau(s);
@@ -424,5 +430,5 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,terrain,mobile}
+  return {places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
 })();

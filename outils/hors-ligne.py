@@ -92,7 +92,7 @@ for p in vendor.glob('*/package'):
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy(file,target)
 
-(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.5
+(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.6
 Extraire tout le ZIP dans un nouveau dossier, puis ouvrir index.html dans Chrome ou Edge.
 Dans la campagne, placez la souris sur Paris et actionnez la molette dans les deux sens.
 Le repère près des boutons + et − indique la vue active (Politique, Stratégie ou Terrain).
