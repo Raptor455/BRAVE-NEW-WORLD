@@ -68,14 +68,14 @@ const terres21=(()=>{
     }
   }
   let dx=0,dy=0,densite=0;
-  function projeter(g,lot,force){
+  function projeter(g,lot,force,versX=dx,versY=dy){
     if(force<.012||!lot.length)return;
     g.save();g.fillStyle='#241e2d';g.globalAlpha=force;g.beginPath();
     for(const [x,y,w,t] of lot){
       if(t==='marche')continue;
       const r=t==='clocher'?w*5.5:t?w*.48:w;
       const h=t==='clocher'?20*w:t==='chapelle'?1.6*w:t?.95*w:r*2.64;
-      const u=h*dx,v=h*dy,X=x+u,Y=y+v;
+      const u=h*versX,v=h*versY,X=x+u,Y=y+v;
       if(t){
         const k=.71*r;
         g.moveTo(x-r,y);g.lineTo(X-r,Y);g.lineTo(X,Y-k*.65);
@@ -102,31 +102,67 @@ const terres21=(()=>{
     boue(q,t.voies,1);
     return t.boue=c
   }
-  function calque(cache,cle,w,h,s,tracer){
-    if(cache.cle!==cle){
-      const f=min(1,Math.sqrt(540000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
-      if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
-      const q=cache.im.getContext('2d',{willReadFrequently:true});
-      q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
-      q.setTransform(s*W/w,0,0,s*H/h,view.ox*W/w,view.oy*H/h);
-      tracer(q);cache.cle=cle
-    }
-    return cache.im
-  }
-  function foret(g,tuiles,s){
-    // Tracer directement les silhouettes visibles en petits lots. Éviter
-    // les milliers de copies d'une image surdimensionnée autour de Paris.
-    const M=g.getTransform(),w=g.canvas.width/M.a*s,h=g.canvas.height/M.d*s;
-    const lot=[];
-    for(const {objets} of tuiles)for(const objet of objets){
-      const [x,y,a,t]=objet;
-      if(!t&&a*s<1.25)continue;
+  // N'envoyer que les dimensions et les coordonnées des silhouettes.
+  // Les villages et les autres objets du jeu restent sur le fil principal.
+  function silhouettes(w,h,s,tuiles){
+    const aires=tuiles.reduce((n,t)=>n+t.objets.length,0);
+    const points=new Float64Array(4*aires);
+    let i=0;
+    for(const {objets} of tuiles)for(const [x,y,a,t] of objets){
+      if(t==='marche'||!t&&a*s<1.25)continue;
       const u=x*s+view.ox,v=y*s+view.oy,m=(t?22:7)*a*s;
       if(u< -m||v< -m||u>w+m||v>h+m)continue;
-      lot.push(objet);
-      if(lot.length===128){projeter(g,lot,1);lot.length=0}
+      points[i++]=x;points[i++]=y;points[i++]=a;
+      points[i++]=!t?0:t==='clocher'?2:t==='chapelle'?3:1
     }
-    projeter(g,lot,1)
+    return points.subarray(0,i)
+  }
+  // Exécuté aussi dans le worker du terrain. Les deux chemins emploient
+  // la même géométrie et les mêmes lots de 128 silhouettes.
+  function peindreOmbres(c,{points,W,H,sx,sy,ox,oy,dx,dy}){
+    const q=c.getContext('2d',{willReadFrequently:true}),lot=[];
+    q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
+    q.setTransform(sx,0,0,sy,ox,oy);
+    for(let i=0;i<points.length;i+=4){
+      const t=points[i+3];
+      lot.push([points[i],points[i+1],points[i+2],t===2?'clocher':t===3?'chapelle':t]);
+      if(lot.length===128){projeter(q,lot,1,dx,dy);lot.length=0}
+    }
+    projeter(q,lot,1,dx,dy)
+  }
+  function recevoirOmbres(im){
+    const attente=ombres.attente;
+    ombres.attente=null;
+    if(!attente||attente.partie!==S||attente.generation!==TGEN){
+      im?.close()
+    }else if(im){
+      ombres.im?.close?.();
+      ombres.im=im;ombres.cle=attente.cle;ombres.cadre=attente.cadre;
+      ombres.recues=(ombres.recues||0)+1
+    }else ombres.local=true;
+    if(drawLAEA.fond)drawLAEA.fond.cle=null;
+    reveillerCarte()
+  }
+  function calqueForet(cadre,w,h,s,tuiles){
+    const cle=cadre+'/'+dx+'/'+dy;
+    if(ombres.cle===cle)return ombres.im;
+    // Une seule tâche en vol, jamais de file d'anciennes vues. Pendant
+    // une variation de lumière, conserver uniquement les ombres du même sol.
+    const ouvrier=echelles1607.cultures.actif&&!ombres.local;
+    if(!ouvrier||!ombres.attente){
+      const f=min(1,Math.sqrt(540000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      const p={W,H,sx:s*W/w,sy:s*H/h,ox:view.ox*W/w,oy:view.oy*H/h,dx,dy,
+        points:silhouettes(w,h,s,tuiles)};
+      if(ouvrier&&echelles1607.cultures.ombres(p)){
+        ombres.attente={cle,cadre,partie:S,generation:TGEN}
+      }else{
+        ombres.im?.close?.();
+        const im=ombres.im?.getContext&&ombres.im.width===W&&ombres.im.height===H?
+          ombres.im:terroirs1607.toile(W,H);
+        peindreOmbres(im,p);Object.assign(ombres,{im,cle,cadre,attente:null})
+      }
+    }
+    return ombres.cadre===cadre?ombres.im:null
   }
   function sol(g,w,h,s,C){
     if(!w||!h)return;
@@ -164,7 +200,8 @@ const terres21=(()=>{
     }
     if(densite>.012&&!cameraCarte.incomplete){
       g.globalAlpha=densite;
-      g.drawImage(calque(ombres,cle+'/'+dx+'/'+dy,w,h,s,q=>foret(q,tuiles,s)),0,0,w,h)
+      const im=calqueForet(cle,w,h,s,tuiles);
+      if(im)g.drawImage(im,0,0,w,h)
     }
     g.restore()
   }
@@ -205,5 +242,6 @@ const terres21=(()=>{
     g.globalAlpha=ss(8,24,s);g.imageSmoothingEnabled=true;
     g.drawImage(masque,0,0,w,h);g.restore()
   }
-  return {ouvrir,fermer,objet,chemin,sol,ville,air,passage}
+  return {ouvrir,fermer,objet,chemin,sol,ville,air,passage,projeter,peindreOmbres,recevoirOmbres,
+    get ombresRecues(){return ombres.recues||0}}
 })();

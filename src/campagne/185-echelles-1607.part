@@ -295,8 +295,19 @@ const echelles1607=(function creerEchelles(){
             const arbres=new Map();
             ${['textureCulture','toile','hasard','ellipse','trait','feuillage','maison'].map(k=>terroirs1607[k].toString()).join('\n')}
             ${paysage1607.miniatureLogis.toString()}
+            ${terres21.projeter.toString()}
+            ${terres21.peindreOmbres.toString()}
             let premiere=true;
             onmessage=({data:saison})=>{
+              if(saison.ombres){
+                try{
+                  const p=saison.ombres,c=new OffscreenCanvas(p.W,p.H);
+                  peindreOmbres(c,p);
+                  const im=c.transferToImageBitmap();
+                  postMessage({ombres:im},[im])
+                }catch(e){postMessage({ombres:null})}
+                return
+              }
               if(saison.region){
                 const {region}=saison;
                 // Envoyer par familles pour que fermes et granges
@@ -331,7 +342,8 @@ const echelles1607=(function creerEchelles(){
           const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
           try{travail=new Worker(url)}finally{URL.revokeObjectURL(url)}
           travail.onerror=e=>{e.preventDefault();arreter()};
-          travail.onmessage=({data:{saison,images,cimes,region,lot:maisons,fin}})=>{
+          travail.onmessage=({data:{saison,images,cimes,region,lot:maisons,fin,ombres}})=>{
+            if(ombres!==undefined){terres21.recevoirOmbres(ombres);return}
             if(maisons){
               paysage1607.recevoirLogis(maisons);
               if(fin)pretes.add(region);
@@ -372,7 +384,12 @@ const echelles1607=(function creerEchelles(){
       const teinte=o.genre==='olive'||o.genre==='pin'?'vert':o.saison;
       return feuilles.get(o.genre+teinte+Math.floor(o.ton*9))||terroirs1607.feuillage(o)
     }
-    return {pret,motif,feuillage,logisPrets:region=>pretes.has(region),get actif(){return !!travail}}
+    function ombres(p){
+      if(!travail)return false;
+      try{travail.postMessage({ombres:p},[p.points.buffer]);return true}
+      catch(e){return false}
+    }
+    return {pret,motif,feuillage,ombres,logisPrets:region=>pretes.has(region),get actif(){return !!travail}}
   }
   const cultures=preparerCultures();
   function places(noms,s){

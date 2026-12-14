@@ -123,13 +123,16 @@ module.exports=async function paris(p,dir){
         pic=Math.max(pic,now-dernier);dernier=now;
         if(complet===null&&!cameraCarte.rapide&&!cameraCarte.incomplete)complet=Math.round(now-debut);
         if(now-debut<duree||complet===null&&now-debut<6200)return requestAnimationFrame(suite);
-        resolve({pic:Math.round(pic),complet,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
+        resolve({pic:Math.round(pic),complet,ombres:terres21.ombresRecues,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
           sol:Math.round(bancParis.series['terres21.sol']?.pic||0)})
       }
       requestAnimationFrame(suite)
     })`);
     console.log('POSE',z,JSON.stringify(pose));
-    if(z===120&&!mouvement)await capture('Paris');
+    if(z===120&&!mouvement){
+      if(pose.ombres!=null&&pose.complet!=null&&pose.complet<5000)assert.ok(pose.ombres>0,'Le relief de Paris reçoit ses ombres du worker');
+      await capture('Paris')
+    }
     if(z===55)await capture('Seine');
     const suite=await p.ev(`({zoom:view.s,erreurs:bancParis.erreurs.slice(-3),jours:S.day,images:bancParis.images,tuiles:TILES.size,reglages:[dpr,cv.width,cv.height]})`);
     console.log('REPOS',JSON.stringify(suite));
