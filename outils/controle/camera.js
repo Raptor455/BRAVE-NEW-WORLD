@@ -1,4 +1,4 @@
-// V30.4 · Campagne de France, souris réelle Playwright, profil isolé.
+// V30.5 · Campagne de France, souris réelle Playwright, profil isolé.
 function preparerCamera(){
   const ville=N[NI.paris],but=N[NI.rouen];
   const a=S.armies.find(a=>a.side===ME()&&!a.g&&!a.ship&&a.at===ville.i);
@@ -119,7 +119,7 @@ module.exports=async function camera(p,dir){
   async function photo(nom){
     await p.waitForFunction(n=>!!window.suivi.prises[n],nom,{timeout:5000});
     const {r,jpeg}=await p.ev(`suivi.prises['${nom}']`);
-    fs.writeFileSync(path.join(dir,'V304-'+nom+(avant?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
+    fs.writeFileSync(path.join(dir,'V305-'+nom+(process.env.REFERENCE_V304==='1'||avant?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
     console.log('VUE-CAMERA',nom,JSON.stringify(r));
     return r
   }
