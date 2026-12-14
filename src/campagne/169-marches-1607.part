@@ -59,6 +59,14 @@ const marches22=(()=>{
       return round(v*profilLocal[i]*saisonnier*atelier*marche*(sousSiege?.18:blocus?.80:1))
     });
     if(hiver)besoin[1]=round(besoin[1]*1.27);
+    const civils=S.conseil30&&conseil30.facteurs(n,d);
+    if(civils){
+      for(let i=0;i<3;i++){
+        besoin[i]=max(1,round(besoin[i]*civils.besoin));
+        prod[i]=round(prod[i]*civils.production)
+      }
+      if(civils.aide&&!sousSiege)prod[0]+=Math.ceil(besoin[0]/2)
+    }
     return {besoin,prod,sousSiege,blocus,rendement:round(rendement*100)}
   }
   function preparer(n,side,d,R){
@@ -304,12 +312,15 @@ const marches22=(()=>{
   }
   const revenus=townIncome,ordre=ordParts,caisse=income;
   townIncome=function(n){
+    if(S.conseil30&&conseil30.lire(ownerN(n.i))?.guerre?.villes.includes(n.id))return 0;
     const v=revenus.apply(this,arguments);
     const l=actif()&&(projection||S.marches22)?.villes[n.id];
     return l?.perte&&l.side===ownerN(n.i)?max(0,round(v*(1-l.perte/100))):v
   };
   ordParts=function(n){
     const p=ordre.apply(this,arguments);
+    const interieur=S.conseil30&&conseil30.ordre(n);
+    if(interieur)p.push(['gouvernement',interieur]);
     const v=actif()&&S.marches22?.villes[n.id];
     if(v?.ordre&&v.side===ownerN(n.i))p.push(['pénuries',-v.ordre]);
     return p
@@ -317,9 +328,13 @@ const marches22=(()=>{
   income=function(f){
     const I=caisse.apply(this,arguments);
     const b=actif()&&(projection||S.marches22)?.pays[f];
-    if(!b||!I||mpdOn(f))return I;
-    return {...I,inc:I.inc+b.droits+b.redevances,up:I.up+b.entretien+b.aide,droits:b.droits,
-      aides:b.aide,entretienAteliers:b.entretien}
+    if(!I||mpdOn(f))return I;
+    const x=actif()&&S.conseil30&&conseil30.lire(f);
+    const g=x?conseil30.budget(f,x,projection?.jour??S.day).net:0;
+    if(!b&&!g)return I;
+    return {...I,inc:I.inc+(b?.droits||0)+(b?.redevances||0)+max(0,g),
+      up:I.up+(b?.entretien||0)+(b?.aide||0)+max(0,-g),gouvernement:g,
+      droits:b?.droits||0,aides:b?.aide||0,entretienAteliers:b?.entretien||0}
   };
   function compte(side,R){
     const I=budget(side,R),or=S.gold[side]||0;

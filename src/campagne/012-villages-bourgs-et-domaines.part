@@ -84,7 +84,7 @@ function armyFoodDaily(a,home,sup){
   const max=armyFoodMax(a);aFood(a);
   if(home||a.inG)a.food=Math.min(max,a.food+a.units.length*4);
   else if(sup)a.food=Math.min(max,a.food+a.units.length*1.5);
-  else{const lt=a.legs.length?a.legs[0].type:null;a.food-=a.units.length*((ROAD[lt]&&ROAD[lt].food)||1);
+  else{const lt=a.legs.length?a.legs[0].type:null;a.food-=a.units.length*((ROAD[lt]&&ROAD[lt].food)||1)*(S.conseil30?conseil30.ration(a):1);
     // fourrage en passant : le village le plus proche donne un peu (les neutres grognent)
     if(a.food<max*.7){const v=nearestVillage(a.x,a.y,5);if(v&&!vRuined(v)){const rel=vRel(v,a.side);if(rel!=='own'){const got=vTake(v,a,a.units.length*(lt==='chemin'?3:1.5));if(got>0&&rel==='neutre'&&!FAC[a.side].a){const o=ownerN(v.t);S.fac[o][a.side]=(S.fac[o][a.side]||0)-.15}}}}}
   if(a.food<=0){a.food=0;if(!a._starve){a._starve=1;if(a.side===ME())log(`${a.name} n'a plus de vivres : l'armée fond. Fourragez, pillez ou rentrez sur vos terres.`)}}else a._starve=0;

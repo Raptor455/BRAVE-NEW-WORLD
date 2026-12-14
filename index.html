@@ -3556,7 +3556,7 @@ function armyFoodDaily(a,home,sup){
   const max=armyFoodMax(a);aFood(a);
   if(home||a.inG)a.food=Math.min(max,a.food+a.units.length*4);
   else if(sup)a.food=Math.min(max,a.food+a.units.length*1.5);
-  else{const lt=a.legs.length?a.legs[0].type:null;a.food-=a.units.length*((ROAD[lt]&&ROAD[lt].food)||1);
+  else{const lt=a.legs.length?a.legs[0].type:null;a.food-=a.units.length*((ROAD[lt]&&ROAD[lt].food)||1)*(S.conseil30?conseil30.ration(a):1);
     // fourrage en passant : le village le plus proche donne un peu (les neutres grognent)
     if(a.food<max*.7){const v=nearestVillage(a.x,a.y,5);if(v&&!vRuined(v)){const rel=vRel(v,a.side);if(rel!=='own'){const got=vTake(v,a,a.units.length*(lt==='chemin'?3:1.5));if(got>0&&rel==='neutre'&&!FAC[a.side].a){const o=ownerN(v.t);S.fac[o][a.side]=(S.fac[o][a.side]||0)-.15}}}}}
   if(a.food<=0){a.food=0;if(!a._starve){a._starve=1;if(a.side===ME())log(`${a.name} n'a plus de vivres : l'armée fond. Fourragez, pillez ou rentrez sur vos terres.`)}}else a._starve=0;
@@ -4892,7 +4892,7 @@ function daily(d){
   if(d%30===0){
     marches22.clore(d);
     for(const side of sidesList()){const {inc,up}=income(side);S.gold[side]=Math.max(0,(S.gold[side]||0)+inc-up);if(side===ME()&&S.gold[side]===0&&up>inc)log("Le trésor est vide : vos mercenaires grognent.")}
-    if(bnwOn())cours23.mois(d);
+    if(bnwOn()){cours23.mois(d);conseil30.clore(d)}
     for(const a of S.armies)if(FAC[a.side].a)a.units.forEach(u=>u.men=Math.min(UT[u.t].men,u.men+UT[u.t].men*.05));
     for(const f in S.fac)if(S.fac[f].cd>0)S.fac[f].cd--;
     aiDiplomacy();
@@ -11875,7 +11875,7 @@ function mpGet(o,k){if(o==null)return undefined;if(typeof k==='string'&&k[0]==='
 function mpApply(root,ops,host){
   for(const op0 of ops){try{
     const im=host&&MP.gs[host]?MP.gs[host].idmap:{},op=op0,p=op.p.map(k=>typeof k==='string'&&k[0]==='#'&&im[k.slice(1)]!=null?'#'+im[k.slice(1)]:k);
-    if(host&&(p[0]==='marches22'||p[0]==='cours23'))continue;
+    if(host&&(p[0]==='marches22'||p[0]==='cours23'||p[0]==='conseil30'))continue;
     if(op.add){const arr=p.reduce((o,k)=>mpGet(o,k),root);if(!Array.isArray(arr))continue;const v=JSON.parse(JSON.stringify(op.add));
       if(host&&v.id!=null){const im=MP.gs[host].idmap,nid=S.uid++;im[v.id]=nid;v.id=nid;if(arr===S.armies&&!v.g)v.cmd=host}arr.push(v);continue}
     let par=root;for(let i=0;i<p.length-1;i++){par=mpGet(par,p[i]);if(par==null)break}if(par==null||typeof par!=='object')continue;
@@ -11934,7 +11934,7 @@ function mpOnHost(d,m){
   if(!g.on){g.on=true;if(S.mpP&&S.mpP[d.f])S.mpP[d.f].on=1;log(`${esc(mpName(d.f))} est de retour.`);mpStatus();mpKfSoon(0)}
   if(d.t==='d')mpChunk(d,o=>{if(o.s!==g.ack+1)return;g.ack=o.s;MP.cur=d.f;
     try{mpdWith(S.mpD?mpdFor(d.f,g.side):null,()=>mpApply(S,g.side==='rom'?o.ops.map(mpSwapOp):o.ops,d.f))}finally{MP.cur=null}
-    if(o.cmd){if(o.cmd.k==='cours23')cours23.decision(g.side,o.cmd);else if(o.cmd.k==='marches22')marches22.decider(g.side,o.cmd);else if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
+    if(o.cmd){if(o.cmd.k==='conseil30')conseil30.decider(g.side,o.cmd);else if(o.cmd.k==='cours23')cours23.decision(g.side,o.cmd);else if(o.cmd.k==='marches22')marches22.decider(g.side,o.cmd);else if(o.cmd.k==='dom'){mpdDo(d.f,g.side==='rom'?mpSwap(o.cmd.c):o.cmd.c);mpdSync()}else mpHostCmd(o.cmd)}mpTerrCheck();computeVis();renderAll();mpKfSoon()});
   else if(d.t==='ch'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp[sd]===0&&!b.mp.state&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){b.mp[sd]=d.c;mpResolve()}}
   else if(d.t==='bres'){const b=S.cur,sd=g.side;if(b&&b.mp&&b.mp.state==='3d:'+sd&&b.mp.o&&b.mp.o[sd]===d.f&&mpBKey(b)===d.k){const r=d.res;S.cur=null;closeModal();
       log(`${battleTitle(b)} : ${esc(mpName(d.f))} a livré la bataille sur le terrain.`);applyResult(b,{attWin:r.attWin,A:r.A,D:r.D});refreshAfterBattle();mpKfSoon(0)}}
@@ -20284,6 +20284,7 @@ function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
   // colonies : production, consommation des produits d'Europe
   for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
     let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
+    if(S.conseil30)k*=conseil30.part(n,o);
     for(const g in P)comAdd(st,g,P[g]*k);
     const need=Math.round(.3*(n.size+1)*10)/10;if((st.manuf||0)>=need){comAdd(st,'manuf',-need);C.sup[n.id]=Math.floor(S.day)}}
   // comptoirs : traite avec les nations voisines (fourrures au nord, tabac au sud), payée en produits d'Europe ou en or
@@ -23059,6 +23060,14 @@ const marches22=(()=>{
       return round(v*profilLocal[i]*saisonnier*atelier*marche*(sousSiege?.18:blocus?.80:1))
     });
     if(hiver)besoin[1]=round(besoin[1]*1.27);
+    const civils=S.conseil30&&conseil30.facteurs(n,d);
+    if(civils){
+      for(let i=0;i<3;i++){
+        besoin[i]=max(1,round(besoin[i]*civils.besoin));
+        prod[i]=round(prod[i]*civils.production)
+      }
+      if(civils.aide&&!sousSiege)prod[0]+=Math.ceil(besoin[0]/2)
+    }
     return {besoin,prod,sousSiege,blocus,rendement:round(rendement*100)}
   }
   function preparer(n,side,d,R){
@@ -23304,12 +23313,15 @@ const marches22=(()=>{
   }
   const revenus=townIncome,ordre=ordParts,caisse=income;
   townIncome=function(n){
+    if(S.conseil30&&conseil30.lire(ownerN(n.i))?.guerre?.villes.includes(n.id))return 0;
     const v=revenus.apply(this,arguments);
     const l=actif()&&(projection||S.marches22)?.villes[n.id];
     return l?.perte&&l.side===ownerN(n.i)?max(0,round(v*(1-l.perte/100))):v
   };
   ordParts=function(n){
     const p=ordre.apply(this,arguments);
+    const interieur=S.conseil30&&conseil30.ordre(n);
+    if(interieur)p.push(['gouvernement',interieur]);
     const v=actif()&&S.marches22?.villes[n.id];
     if(v?.ordre&&v.side===ownerN(n.i))p.push(['pénuries',-v.ordre]);
     return p
@@ -23317,9 +23329,13 @@ const marches22=(()=>{
   income=function(f){
     const I=caisse.apply(this,arguments);
     const b=actif()&&(projection||S.marches22)?.pays[f];
-    if(!b||!I||mpdOn(f))return I;
-    return {...I,inc:I.inc+b.droits+b.redevances,up:I.up+b.entretien+b.aide,droits:b.droits,
-      aides:b.aide,entretienAteliers:b.entretien}
+    if(!I||mpdOn(f))return I;
+    const x=actif()&&S.conseil30&&conseil30.lire(f);
+    const g=x?conseil30.budget(f,x,projection?.jour??S.day).net:0;
+    if(!b&&!g)return I;
+    return {...I,inc:I.inc+(b?.droits||0)+(b?.redevances||0)+max(0,g),
+      up:I.up+(b?.entretien||0)+(b?.aide||0)+max(0,-g),gouvernement:g,
+      droits:b?.droits||0,aides:b?.aide||0,entretienAteliers:b?.entretien||0}
   };
   function compte(side,R){
     const I=budget(side,R),or=S.gold[side]||0;
@@ -24244,6 +24260,651 @@ if(MONDE){
   #ch23 .legende{justify-content:space-between;margin:8px 0}
   @media(max-width:850px){#ch23 .bureau,#ch23 .double{grid-template-columns:1fr}#ch23 aside{display:grid;grid-template-columns:repeat(2,1fr)}#ch23 .double section+section{border:none;padding:0}#ch23 .mesures{grid-template-columns:repeat(2,1fr)}}
   `;
+  document.head.appendChild(style)
+}
+/* V24 · Le gouvernement des puissances de 1607.
+   Toutes les échéances sont des numéros de mois (mars 1607 = 0).
+   Une consultation construit une vue provisoire, sans écrire dans S.
+   Seul l'hôte exécute les décisions et les clôtures. */
+const conseil30=(()=>{
+  const limite=(v,a=0,b=100)=>Math.max(a,Math.min(b,Math.round(v)));
+  const mois=()=>Math.floor(S.day/30);
+  const noms=['Noblesse','Clergé','Bourgeoisie'];
+  const lois=['Offices héréditaires','Dîme des hospices','Charte des métiers'];
+  const effets=['Réduit de moitié les frais de campagne.','Divise par deux le prix des secours et des lazarets.','Rapporte 3 or par mois aux douanes.'];
+  const royaumes={
+    fra:['Bourbon',54,51,47,62],ang:['Stuart',47,54,58,58],esp:['Habsbourg',56,63,40,66],
+    por:['Habsbourg',46,57,56,50],hol:['Orange-Nassau',42,51,70,46],
+    sue:['Vasa',53,52,47,57],dan:['Oldenbourg',54,49,53,60]
+  };
+  const actif=f=>bnwOn()&&Object.hasOwn(royaumes,f)&&sidesList().includes(f)&&!mpdOn(f);
+  const lire=f=>S?.conseil30?.pays[f];
+  function creer(f,m){
+    const [maison,a,b,c,pouvoir]=royaumes[f];
+    return {ordres:[a,b,c],pouvoir,paix:62,lois:[false,false,false],revision:[0,0,0],
+      actes:{},journal:[],accueil:'',flux:0,pertes:0,malades:0,disettes:0,
+      marche:'normal',train:null,maison,mandat:1,releve:m+(f==='hol'?48:96),
+      candidat:'',alliance:'',dot:0,crise:0,legitimite:55,
+      complot:0,meneur:0,enquete:null,guerre:null,treve:0,histoire:[]}
+  }
+  const etat=f=>lire(f)||creer(f,mois());
+  const village=id=>S?.conseil30?.villes[id];
+  const peuples=n=>[1200,3600,9800,24000][n.size]||1200;
+  function local(n,f){
+    const z=village(n.id);
+    if(z?.maitre===f)return z;
+    return {maitre:f,pop:z?.pop??peuples(n),faim:z?.faim||0,fievre:z?.fievre||0,
+      secours:0,lazaret:0,entrees:0,sorties:0,deces:0,statut:'direct',liberte:20,rupture:0,foire:0}
+  }
+  function note(f,x,texte,grave=false){
+    x.journal.unshift({d:Math.floor(S.day),texte});x.journal.length=Math.min(x.journal.length,18);
+    if(grave&&f===ME())log('Conseil · '+texte)
+  }
+  function mouvements(x){
+    const n=x.lois.filter(Boolean).length;
+    const cible=limite(55+Math.floor((x.pouvoir-50)/4)+Math.round((Math.min(...x.ordres)-45)/2)
+      +Math.round((x.legitimite-45)/5)-Math.min(16,x.disettes*2+x.malades)-(x.crise?17:0)-(x.guerre?20:0));
+    return {n,cible}
+  }
+  function etats(f,x,m){
+    const {n,cible}=mouvements(x);
+    if(m%3===0){
+      const r=royaumes[f];
+      for(let i=0;i<3;i++){
+        const but=r[i+1]+(x.lois[i]?18:0)-3*(n-Number(x.lois[i]))-(S.gold[f]<1?10:0);
+        x.ordres[i]=limite(x.ordres[i]+Math.sign(but-x.ordres[i]))
+      }
+      x.pouvoir=limite(x.pouvoir+Math.sign(r[4]-10*n-x.pouvoir))
+    }
+    x.paix=limite(x.paix+limite(cible-x.paix,-3,2)-(S.gold[f]<1?1:0))
+  }
+  function ordre(n){
+    const f=ownerN(n.i),x=lire(f);
+    if(!x)return 0;
+    const z=village(n.id);
+    const local=z?.maitre===f?(z.faim>1?5:0)+(z.fievre?4:0)+(z.rupture?15:0):0;
+    return limite((x.paix-60)/5,-10,7)-local-(x.guerre?.villes.includes(n.id)?20:0)
+  }
+  // V25 · Le registre civil est distinct de S.pop, le réservoir de recrues.
+  // Une perte ou une arrivée de dix habitants au moins agit aussi sur ce dernier.
+  function population(n,z,q){
+    const avant=z.pop;
+    z.pop=limite(avant+q,Math.ceil(peuples(n)*.25),peuples(n)*2);
+    const delta=z.pop-avant, soldats=Math.trunc(delta/10);
+    if(soldats){
+      S.pop=S.pop||{};
+      const max=popMax(n),p=S.pop[n.id]??max*.8;
+      S.pop[n.id]=Math.max(0,Math.min(max,p+soldats))
+    }
+    return delta
+  }
+  function interieur(n,z,m){
+    const v=S.marches22?.villes[n.id];
+    const manque=!!(S.siege?.[n.id]||v?.side===z.maitre&&v.manque[0]>0);
+    const aide=z.secours>=m,soin=z.lazaret>=m;
+    z.faim=limite(z.faim+(manque&&!aide?1:-2),0,6);
+    // Un foyer peut naître dans un port ou dans une ville qui a faim.
+    // Pas de tirage sur le générateur des batailles.
+    if(z.fievre)z.fievre=Math.max(0,z.fievre-(soin?3:1));
+    else if(!soin&&(n.port||z.faim>1)&&((n.i*31+m*13)%(z.faim>1?19:241)===0))z.fievre=3;
+    const mortalite=(z.fievre?.003:0)+(z.faim>1?.0025:0);
+    z.deces=mortalite?-population(n,z,-Math.ceil(z.pop*mortalite)):0;
+    if(!manque&&!z.fievre&&!z.faim&&m%3===0)population(n,z,Math.ceil(z.pop*.002));
+    return z.faim||z.fievre||manque&&!aide
+  }
+  function habitants(f,x,villes,R,m){
+    x.flux=x.pertes=x.malades=x.disettes=0;
+    let refuge=null;const departs=[];
+    for(const n of villes){
+      const z=R.villes[n.id]=local(n,f);
+      z.entrees=z.sorties=z.deces=0;
+      if(comAmer(n))continue;
+      if(interieur(n,z,m)){
+        if(z.fievre)x.malades++;
+        if(z.faim)x.disettes++;
+        x.pertes+=z.deces;
+        departs.push(n)
+      }else if(!S.siege?.[n.id]&&(!refuge||n.id===x.accueil||
+        refuge.id!==x.accueil&&peuples(n)>peuples(refuge)))refuge=n
+    }
+    if(x.accueil&&!villes.some(n=>n.id===x.accueil&&!comAmer(n)))x.accueil='';
+    if(!refuge)return;
+    // Les familles quittent la ville seulement si elles peuvent entrer ailleurs.
+    const cible=R.villes[refuge.id];
+    let places=Math.min(peuples(refuge)*2-cible.pop,refuge.id===x.accueil?240:60);
+    for(const n of departs){
+      const z=R.villes[n.id];
+      const q=Math.min(places,Math.ceil(z.pop*(z.faim>1?.008:.003)));
+      if(q<=0)break;
+      z.sorties=-population(n,z,-q);
+      cible.entrees+=population(refuge,cible,z.sorties);places-=z.sorties;x.flux+=z.sorties
+    }
+    if(x.flux)note(f,x,refuge.n+' accueille '+x.flux+' habitants déplacés.')
+  }
+  // L'effectif civil modifie la demande et la main-d’œuvre sans réécrire
+  // les stocks ni les résultats du marché précédent.
+  function facteurs(n,d){
+    const z=village(n.id);
+    if(!z||z.maitre!==ownerN(n.i))return null;
+    const ratio=Math.max(.8,Math.min(1.2,z.pop/peuples(n)));
+    return {besoin:ratio,production:(.5+.5*ratio)*(z.fievre?.82:1)*(z.lazaret>=d/30?.9:1),
+      aide:z.secours>=d/30}
+  }
+  // V26 · Le statut concerne les villes d’Amérique. Les villages de colons
+  // conservent leurs propres greniers et leur population jusqu'à la promotion.
+  const chartes={direct:'Gouverneur',assemblee:'Assemblée locale',compagnie:'Compagnie à privilège'};
+  function part(n,f){
+    const z=village(n.id);
+    if(!z||z.maitre!==f)return 1;
+    if(z.rupture)return 0;
+    return (z.statut==='assemblee'?.8:z.statut==='compagnie'?1.2:1)*(z.foire>=mois()?1.15:1)
+  }
+  function secession(f,x,n,R){
+    // Comme lors d’une révolte sans ancien souverain, la place devient
+    // indépendante. Aucun nouveau joueur ni alliance implicite.
+    S.own[n.id]=null;territoryDirty=true;
+    for(const r of [S.ord,S.bq,S.q,S.conq,S.popRes,S.com?.cpt,S.com?.sup])if(r)delete r[n.id];
+    for(const a of S.armies)if(a.g&&a.side===f&&a.at===n.i)a.dead=true;
+    S.armies=S.armies.filter(a=>!a.dead);
+    R.villes[n.id].maitre=null;x.paix=limite(x.paix-6);
+    note(f,x,n.n+' proclame son indépendance. Le trésor et la garnison perdent la place.',true)
+  }
+  function outremer(f,x,villes,R,m){
+    for(const n of villes){
+      if(!comAmer(n))continue;
+      const z=R.villes[n.id],date=S.com?.sup?.[n.id];
+      const fourni=date!=null&&S.day-date<45,foire=z.foire>=m;
+      const changement=z.statut==='compagnie'?5:z.statut==='assemblee'?-4:0;
+      const tensions=changement+(fourni?-2:1)+(x.paix<40?2:0)+(S.siege?.[n.id]?4:0)-(foire?4:0);
+      if(m%3===0)population(n,z,Math.round(z.pop*((fourni?.004:0)+(z.statut==='assemblee'?.004:0)-(z.rupture?.01:0))));
+      z.liberte=limite(z.liberte+tensions,0,100);
+      if(z.rupture&&z.liberte<70){
+        z.rupture=0;note(f,x,n.n+' reprend ses expéditions.',true)
+      }else if(!z.rupture&&z.liberte>=85){
+        z.rupture=m+3;note(f,x,'Soulèvement à '+n.n+' ! Trois mois pour négocier avant la sécession.',true)
+      }else if(z.rupture&&m>=z.rupture&&!S.siege?.[n.id]&&capOf(f)!==n.i)secession(f,x,n,R)
+    }
+  }
+  // V27 · Les fronts actifs emploient les mêmes rations que les convois.
+  const campagnes={normal:'Train ordinaire',rapide:'Alléger le train',reserve:'Magasins mobiles'};
+  const valides=(a,f)=>a.side===f&&!a.dead&&!a.ship&&!a.g&&a.units.length>0;
+  function hiver(a,d){return seasonAt(a.x,a.y,cal(d).season)==='Hiver'}
+  function dehors(a){return !a.inG&&(a.legs.length>0||a.at==null||ownerN(a.at)!==a.side)}
+  function service(f,x,d){
+    let effectif=0,froid=0;
+    for(const a of S.armies){
+      if(!valides(a,f)||!dehors(a))continue;
+      effectif+=a.units.length;if(hiver(a,d))froid+=a.units.length
+    }
+    const brut=Math.ceil((effectif+froid*2)/5);
+    return Math.ceil(brut*(x.marche==='rapide'?0:x.marche==='reserve'?2:1)*(x.lois[0]?.5:1))
+  }
+  function consommation(a,x,d){
+    if(!x)return 1;
+    return (hiver(a,d)?1.45:1)*(x.marche==='rapide'?1.25:x.marche==='reserve'?.72:1)
+  }
+  function ration(a){return consommation(a,lire(a.side),S.day)}
+  function budget(f,x,d){
+    const fisc=(x.lois[2]?3:0)-x.lois.filter(Boolean).length+
+      (x.pouvoir>=74?2:x.pouvoir<40?-2:0)+(x.paix>=72?2:x.paix<40?-3:0);
+    const frais=service(f,x,d),crise=(x.crise?4:0)+(x.guerre?8:0);
+    return {fisc,frais,crise,net:fisc-frais-crise}
+  }
+  function ravitailler(f,x,m){
+    if(!x.train||x.train.m>m)return;
+    const a=S.armies.find(a=>a.id===x.train.id&&valides(a,f));
+    if(a&&!S.siege?.[N[a.at]?.id]){
+      const q=Math.min(armyFoodMax(a)-aFood(a),a.units.length*10);
+      if(q>0)a.food+=q;
+      note(f,x,a.name+' reçoit '+Math.max(0,Math.floor(q))+' rations de la réserve.')
+    }else note(f,x,'Livraison perdue. L’armée est indisponible ou assiégée.',true);
+    x.train=null
+  }
+  // V28 · Périodes de gouvernement simulées, sans dates de décès imposées.
+  const union=(f,b)=>!!b&&b!==f&&Object.hasOwn(royaumes,b)&&actif(b)&&!atWar(f,b)&&
+    iaVilles(b).length>0&&(relOf(f,b)==='allie'||!!cours23.traite(f,b));
+  function succession(f,x,m){
+    if(x.alliance&&!union(f,x.alliance)){
+      note(f,x,'Rupture avec '+sideName(x.alliance)+' · la dot reste à la cour partenaire.',true);
+      x.alliance='';x.dot=0;x.legitimite=limite(x.legitimite-15)
+    }
+    if(x.crise&&m>=x.crise){
+      x.crise=0;x.legitimite=45;note(f,x,'La régence a imposé un compromis.',true)
+    }
+    if(m===x.releve-12)note(f,x,'Une année pour préparer la relève du pouvoir.',true);
+    if(m<x.releve)return;
+    const soutien=x.candidat==='cadet'?x.ordres[2]:x.ordres[0];
+    const accord=!!x.candidat&&x.legitimite+soutien+(x.alliance?12:0)>=105;
+    if(accord){
+      S.gold[f]+=x.dot;x.paix=limite(x.paix+6);x.pouvoir=limite(x.pouvoir+(x.candidat==='cadet'?-6:6));
+      if(x.alliance)cours23.souvenir(x.alliance,f,'Succession garantie',8,10,3600);
+      note(f,x,'Relève reconnue · '+(x.candidat==='cadet'?'branche cadette':'ligne directe')+
+        (x.dot?' · héritage de '+x.dot+' or':'')+'.',true)
+    }else{
+      x.paix=limite(x.paix-20);x.complot=limite(x.complot+32);x.crise=m+12;
+      note(f,x,'Succession contestée · un an de régence, sauf accord des États.',true)
+    }
+    x.legitimite=accord?58:30;x.mandat++;x.releve=m+(f==='hol'?48:180);
+    x.candidat='';x.alliance='';x.dot=0
+  }
+  // V29 · Les rapports anciens restent datés. Ils ne donnent pas accès au
+  // niveau de menace actuel tant qu'une nouvelle enquête n'est pas engagée.
+  const faible=x=>x.ordres.indexOf(Math.min(...x.ordres));
+  function indices(x,m){
+    if(x.enquete&&m-x.enquete.m<3)return {source:'Enquête du mois '+(x.enquete.m+1),
+      texte:noms[x.enquete.ordre]+' · '+x.enquete.valeur+'/100',fiable:true};
+    const bruit=((m*7+x.mandat*11)%29)-14;
+    const niveau=limite(Math.floor((x.complot+bruit)/20)*20,0,80);
+    return {source:'Rumeurs · estimation',texte:niveau+' à '+(niveau+20)+'/100',fiable:false}
+  }
+  function mobilisation(n,f){
+    return S.armies.some(a=>valides(a,f)&&a.at===n.i&&!a.legs.length)
+  }
+  function solder(f,x,m){
+    x.guerre=null;x.treve=m+12;x.complot=12;x.paix=limite(x.paix+12);
+    note(f,x,'Le conflit intérieur prend fin. Douze mois de trêve.',true)
+  }
+  function intrigues(f,x,villes,m){
+    const i=faible(x);
+    x.meneur=i;
+    if(x.guerre){
+      const g=x.guerre;
+      g.villes=g.villes.filter(id=>ownerN(NI[id])===f);
+      const tenues=g.villes.filter(id=>mobilisation(N[NI[id]],f)).length;
+      g.force=limite(g.force-12*tenues-(x.paix>=50?6:0)+(!tenues&&x.paix<40?4:0));
+      if(!g.force||!g.villes.length)return solder(f,x,m);
+      if(m>=g.fin){
+        const n=N[NI[g.villes.find(id=>!mobilisation(N[NI[id]],f))]];
+        if(n&&!S.siege?.[n.id])secession(f,x,n,S.conseil30);
+        x.pouvoir=limite(x.pouvoir-14);return solder(f,x,m)
+      }
+      return
+    }
+    const hausse=(x.paix<40?5:0)+(x.ordres[i]<35?6:0)+(x.crise?6:0)+
+      (x.disettes>=3?2:0)+(x.pouvoir>75?3:0);
+    x.complot=limite(x.complot+(hausse||-3));
+    if(x.complot>=60&&x.complot-hausse<60)note(f,x,'Des assemblées clandestines se réunissent. Consultez les renseignements.',true);
+    if(m<x.treve||x.complot<90)return;
+    const lieux=villes.filter(n=>!comAmer(n)&&n.i!==capOf(f)&&!S.siege?.[n.id])
+      .sort((a,b)=>Number(mobilisation(a,f))-Number(mobilisation(b,f))||b.size-a.size||a.i-b.i).slice(0,3);
+    if(!lieux.length)return;
+    x.guerre={ordre:i,villes:lieux.map(n=>n.id),force:72,fin:m+6};
+    x.paix=limite(x.paix-12);
+    note(f,x,'Guerre civile · '+lieux.map(n=>n.n).join(', ')+' refusent l’impôt. Six mois pour rétablir la paix.',true)
+  }
+  // V30 · Le texte, les coûts et les conditions des actes proviennent de la
+  // même liste chez le joueur et chez l'hôte. Aucun prix transmis n'est lu.
+  const rubriques={etats:'États',province:'Provinces',colonie:'Outre-mer',armee:'Campagne',maison:'Succession',agents:'Renseignements'};
+  const armes=f=>S.armies.filter(a=>valides(a,f));
+  const partenaires=f=>Object.keys(royaumes).filter(b=>union(f,b));
+  function choix(f,x,page,id,m){
+    const actes=[];
+    function ajouter(k,nom,cout,effet,faire,bloc=''){
+      const raison=bloc||(x.actes[page]===m?'Un acte déjà signé ce mois dans cette rubrique.':
+        !(S.gold[f]>=cout)?'Trésor insuffisant.':'');
+      actes.push({k,nom,cout,effet,faire,raison})
+    }
+    if(page==='etats'){
+      for(let i=0;i<3;i++){
+        const retire=x.lois[i];
+        ajouter('loi'+i,(retire?'Révoquer · ':'Accorder · ')+lois[i],retire?12:0,
+          retire?'Autorité +8 · appui −22 · stabilité −5. Perte du privilège.':
+            'Appui +18 · autorité −8 · stabilité +3 · 1 or par mois. '+effets[i],()=>{
+          x.lois[i]=!retire;x.ordres[i]=limite(x.ordres[i]+(retire?-22:18));
+          x.pouvoir=limite(x.pouvoir+(retire?8:-8));x.paix=limite(x.paix+(retire?-5:3));x.revision[i]=m+6
+        },x.revision[i]>m?'Révision dans '+(x.revision[i]-m)+' mois.':!retire&&x.pouvoir<8?'Autorité insuffisante.':'')
+      }
+      ajouter('lever','Lever une contribution',0,'+55 or · appui des trois ordres −12 · stabilité −8 · autorité +4.',()=>{
+        S.gold[f]+=55;x.ordres=x.ordres.map(v=>limite(v-12));x.paix=limite(x.paix-8);x.pouvoir=limite(x.pouvoir+4);
+        x.taxe=m+4
+      },(x.taxe||0)>m?'Nouvelle levée dans '+(x.taxe-m)+' mois.':Math.min(...x.ordres)<12?'Un ordre refuse la levée.':'')
+      ajouter('convoquer','Réunir les États',30,'Appui de chaque ordre +6 · stabilité +5 · autorité −3.',()=>{
+        x.ordres=x.ordres.map(v=>limite(v+6));x.paix=limite(x.paix+5);x.pouvoir=limite(x.pouvoir-3)
+      },x.pouvoir<3?'Autorité insuffisante.':'')
+    }
+    if(page==='province'||page==='colonie'){
+      const n=typeof id==='string'&&Object.hasOwn(NI,id)&&N[NI[id]];
+      if(!n||n.col||ownerN(n.i)!==f||!!comAmer(n)!==(page==='colonie'))return actes;
+      const z=local(n,f),lieu=n.n+' · ';
+      const lieuActe=(k,t,c,e,fn,bloc)=>ajouter(k,lieu+t,c,e,()=>{fn();S.conseil30.villes[n.id]=z},bloc);
+      if(page==='province'){
+        lieuActe('accueil','Ouvrir un refuge',12,'Jusqu’à 240 arrivées par mois au lieu de 60. Repli automatique si la ville est menacée.',()=>{x.accueil=id},
+          x.accueil===id?'Refuge désigné.':S.siege?.[id]?'Ville assiégée.':'');
+        lieuActe('ble','Financer les soupes',x.lois[1]?9:18,'Trois mois de grains pour la moitié des besoins. Réduit la faim.',()=>{z.secours=m+3},
+          z.secours>m?'Secours en cours.':S.siege?.[id]?'Le siège empêche la livraison.':'');
+        lieuActe('soins','Ouvrir un lazaret',x.lois[1]?12:24,'Trois mois de protection. Le foyer se résorbe à la clôture. Production −10 %.',()=>{z.lazaret=m+3},
+          z.lazaret>m?'Lazaret en service.':'')
+      }else{
+        for(const [k,t] of Object.entries(chartes)){
+          lieuActe(k,t,k==='assemblee'?24:10,k==='assemblee'?'Contestation −22 puis −4 par mois · envois −20 % · croissance accrue.':
+            k==='compagnie'?'Envois +20 % · contestation +5 par mois.':'Rétablit le prélèvement ordinaire.',()=>{
+              z.statut=k;if(k==='assemblee')z.liberte=limite(z.liberte-22)
+            },z.statut===k?'Institution actuelle.':'')
+        }
+        lieuActe('foire','Foire franche',25,'Contestation −12 puis −4 par mois, production exportable +15 % pendant trois mois.',()=>{
+          z.liberte=limite(z.liberte-12);z.foire=m+3
+        },z.foire>m?'Foire en cours.':'');
+        lieuActe('amnistie','Signer l’amnistie',45,'Arrête immédiatement la révolte et installe une assemblée. Autorité −5.',()=>{
+          z.statut='assemblee';z.rupture=0;z.liberte=40;x.pouvoir=limite(x.pouvoir-5)
+        },z.rupture?'':'Aucun soulèvement.')
+      }
+    }
+    if(page==='armee'){
+      for(const [k,t] of Object.entries(campagnes)){
+        const dep=service(f,{...x,marche:k},(m+1)*30);
+        ajouter(k,t,0,(k==='rapide'?'Consommation isolée +25 %.':k==='reserve'?'Consommation isolée −28 %.':'Consommation ordinaire.')+
+          ' Prochaine clôture estimée à '+dep+' or.',()=>{x.marche=k},x.marche===k?'Train actuel.':'')
+      }
+      const a=armes(f).find(a=>String(a.id)===id);
+      if(a)ajouter('train','Préparer un ravitaillement · '+a.name,8+2*a.units.length,
+        'Jusqu’à dix jours de vivres à la prochaine clôture. Perte si siège, embarquement ou dissolution.',()=>{
+          x.train={id:a.id,m:m+1}
+        },x.train?'Livraison en cours.':'')
+    }
+    if(page==='maison'){
+      const rep=f==='hol';
+      for(const k of ['direct','cadet']){
+        const aine=k==='direct';
+        ajouter(k,rep?(aine?'Candidat de la maison':'Candidat des villes'):(aine?'Investir la ligne directe':'Investir la branche cadette'),25,
+          (aine?'Appui de la noblesse · autorité +6':'Appui de la bourgeoisie · autorité −6')+' si la relève réussit. Légitimité +8.',()=>{
+            x.candidat=k;x.legitimite=limite(x.legitimite+8)
+          },x.candidat===k?'Candidature déclarée.':'')
+      }
+      if(id&&union(f,id))ajouter('noces',(rep?'Pacte de famille · ':'Mariage · ')+sideName(id),60,
+        'Garantie +12 et héritage de 75 or si l’accord tient jusqu’à la relève. Une rupture coûte 15 de légitimité.',()=>{
+          x.alliance=id;x.dot=75;cours23.souvenir(id,f,'Lien de famille',6,4,1800)
+        },x.alliance?'Famille déjà liée.':'');
+      ajouter('serment','Recueillir les serments',20,'Légitimité +12 · autorité −2.',()=>{
+        x.legitimite=limite(x.legitimite+12);x.pouvoir=limite(x.pouvoir-2)
+      },x.legitimite>=100||x.pouvoir<2?'Serments indisponibles.':'');
+      if(x.crise)ajouter('regence','Négocier la fin de la régence',50,'Rétablit le gouvernement · stabilité +12 · autorité −8.',()=>{
+        x.crise=0;x.paix=limite(x.paix+12);x.pouvoir=limite(x.pouvoir-8);x.legitimite=55
+      })
+    }
+    if(page==='agents'){
+      ajouter('espion','Recouper les dépêches',10,'Identifie l’ordre le plus hostile et donne une mesure datée pour trois mois.',()=>{
+        x.enquete={m,ordre:faible(x),valeur:x.complot}
+      });
+      const i=['0','1','2'].indexOf(id);
+      if(i>=0)ajouter('parler','Parlementer · '+noms[i],18,'Appui +10. Si le meneur est le bon, complot −30 et force rebelle −24.',()=>{
+        const bon=i===(x.guerre?.ordre??faible(x));x.ordres[i]=limite(x.ordres[i]+10);
+        if(bon){
+          x.complot=limite(x.complot-30);
+          if(x.guerre){x.guerre.force=limite(x.guerre.force-24);if(!x.guerre.force)solder(f,x,m)}
+        }else note(f,x,'La délégation reçue ne menait pas la fronde.')
+      });
+      if(i>=0)ajouter('forcer','Écarter les chefs · '+noms[i],8,'Appui −12. Complot −45 si la cible est juste, sinon +25 et stabilité −10.',()=>{
+        const bon=i===faible(x);x.ordres[i]=limite(x.ordres[i]-12);
+        x.complot=limite(x.complot+(bon?-45:25));if(!bon)x.paix=limite(x.paix-10)
+      },x.guerre?'Le conflit exige un règlement.':'');
+      if(x.guerre)ajouter('paix','Accorder une paix générale',80,'Fin du conflit · autorité −12 · douze mois de trêve.',()=>{
+        x.pouvoir=limite(x.pouvoir-12);solder(f,x,m)
+      })
+    }
+    return actes
+  }
+  function registre(){return S.conseil30||(S.conseil30={v:1,dernier:-1,pays:{},villes:{}})}
+  function decider(f,c){
+    if(!actif(f)||S.over||!c||!Object.hasOwn(rubriques,c.page)||typeof c.page!=='string'||
+      typeof c.id!=='string'||typeof c.action!=='string'||c.m!==mois()||MP.role==='guest')return false;
+    const x=etat(f),a=choix(f,x,c.page,c.id,c.m).find(a=>a.k===c.action);
+    if(!a||a.raison)return false;
+    registre().pays[f]=x;S.gold[f]-=a.cout;x.actes[c.page]=c.m;a.faire();
+    note(f,x,a.nom+(a.cout?' (−'+a.cout+' or)':''));
+    return true
+  }
+  function ia(f,x,villes,m){
+    const ordre=(page,action,id='')=>decider(f,{page,action,id,m});
+    if(x.guerre&&S.gold[f]>140)ordre('agents','paix');
+    else if(x.complot>42&&S.gold[f]>50)ordre('agents','parler',String(faible(x)));
+    if(x.crise&&S.gold[f]>120)ordre('maison','regence');
+    else if(!x.candidat&&x.releve-m<=12&&S.gold[f]>50)ordre('maison',x.ordres[0]>=x.ordres[2]?'direct':'cadet');
+    else if(x.candidat&&x.releve-m<=6&&x.legitimite<70&&S.gold[f]>65)ordre('maison','serment');
+    if(S.gold[f]<30&&x.paix>=55&&Math.min(...x.ordres)>=35)ordre('etats','lever');
+    else if(m%6===0){
+      const i=faible(x);
+      if(x.ordres[i]<48&&!x.lois[i]&&x.pouvoir>40)ordre('etats','loi'+i);
+      else if(x.paix<40&&S.gold[f]>100)ordre('etats','convoquer')
+    }
+    if(S.gold[f]>60){
+      const n=villes.find(n=>village(n.id)?.faim>=2);
+      if(n)ordre('province','ble',n.id);
+      const c=villes.find(n=>comAmer(n)&&village(n.id)?.liberte>68);
+      if(c)ordre('colonie',village(c.id).rupture?'amnistie':'assemblee',c.id)
+    }
+    const hiverProchain=cal((m+1)*30).season==='Hiver';
+    ordre('armee',S.gold[f]<65?'rapide':hiverProchain&&S.gold[f]>250?'reserve':'normal')
+  }
+  function clore(d){
+    if(!bnwOn()||d<=0||d%30||S.conseil30?.dernier>=d||MP.role==='guest')return;
+    const R=registre(),m=d/30,groupes=new Map();
+    for(const f of sidesList())if(actif(f))groupes.set(f,[]);
+    for(const n of N)if(!n.col)groupes.get(ownerN(n.i))?.push(n);
+    for(const [f,villes] of groupes){
+      if(!villes.length)continue;
+      const x=R.pays[f]||(R.pays[f]=creer(f,m-1));
+      habitants(f,x,villes,R,m);outremer(f,x,villes,R,m);
+      ravitailler(f,x,m);succession(f,x,m);etats(f,x,m);intrigues(f,x,villes,m);
+      if(!isHuman(f))ia(f,x,villes,m);
+      x.histoire.push([m,Math.floor(S.gold[f]),x.paix,x.pouvoir,x.flux]);
+      if(x.histoire.length>24)x.histoire.shift()
+    }
+    R.dernier=d
+  }
+  return {actif,mois,etat,lire,local,noms,lois,effets,mouvements,ordre,facteurs,part,ration,
+    consommation,hiver,dehors,budget,campagnes,chartes,indices,armes,partenaires,choix,rubriques,decider,clore}
+})();
+/* ================= GOUVERNEMENT 1607 · CONSEIL ================= */
+function gouvernement1607(){
+  const C=conseil30,f=ME();
+  if(!C.actif(f))return;
+  const titres={bilan:'Conseil du royaume',...C.rubriques};
+  const nombres=q=>Math.round(q).toLocaleString('fr-FR');
+  const signe=q=>(q>0?'+':'')+nombres(q);
+  const date=d=>{const a=cal(Math.floor(d));return (a.dm===1?'1er':a.dm)+' '+MONTHS[a.mo].toLowerCase()+' '+a.year};
+  const ids={},or=v=>`<b class="or30">${v}</b>`;
+  const ligne=(nom,v)=>`<div class="ligne30"><span>${nom}</span><b>${v}</b></div>`;
+  const barre=(label,v,texte='',danger=false)=>`<div class="barre30">${ligne(label,v+' / 100')}<div class="piste30"><i style="width:${v}%;background:${danger?'#e19a74':'#8cc9b6'}"></i></div><small>${texte}</small></div>`;
+  const titre=(v,s)=>`<h3>${v}</h3><p>${s}</p>`;
+  let page='bilan',avis='';
+  function dessiner(){
+    if(!C.actif(f)||ME()!==f)return closeModal();
+    const x=C.etat(f),m=C.mois(),villes=iaVilles(f),z=n=>C.local(n,f);
+    const eu=villes.filter(n=>!comAmer(n)),ouest=villes.filter(n=>comAmer(n));
+    const g=C.budget(f,x,30*(m+1)),prochain=date(30*(m+1)),aide=C.indices(x,m);
+    const temoins=eu.filter(n=>z(n).faim||z(n).fievre);
+    const revoltes=ouest.filter(n=>z(n).rupture);
+    const defaut=(p,id)=>ids[p]??id;
+    let detail='',suite='',sansActes=false;
+    function choisir(liste,actuel,nom){
+      ids[page]=liste.some(([v])=>v===actuel)?actuel:liste[0]?.[0]||'';
+      return liste.length?`<label class="select30">${nom}<select id="lieu30">${liste.map(([id,t])=>`<option value="${esc(id)}" ${id===ids[page]?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''
+    }
+    function aller(p,nom,note,grave=false){
+      return `<button class="avis30 ${grave?'grave30':''}" data-page30="${p}"><strong>${nom} <span>›</span></strong><small>${note}</small></button>`
+    }
+    const chiffre=(v,t)=>`<div><small>${t}</small>${or(v)}</div>`;
+    if(page==='bilan'){
+      const points=x.histoire.map(h=>h[2]);
+      const trait=points.length>1?`<svg class="courbe30" role="img" aria-label="Stabilité au fil des mois" viewBox="0 0 360 60">
+        <path d="M0 36H360" stroke="#b59258" stroke-dasharray="4 6"/>
+        <polyline fill="none" stroke="#96d6b9" stroke-width="2.5" points="${points.map((v,i)=>`${2+356*i/(points.length-1)},${58-v*.56}`).join(' ')}"/></svg>`:'';
+      detail=titre('Prochaine clôture',prochain+' · estimation à positions constantes')+
+        ligne('États et administration',signe(g.fisc)+' or')+ligne('Train de campagne','−'+g.frais+' or')+
+        ligne('Régence et conflit intérieur','−'+g.crise+' or')+ligne('Effet sur le budget ordinaire',or(signe(g.net)+' or'))+
+        `<p>Ce montant figure déjà dans le budget des Marchés après la première décision ou clôture.</p>`+
+        barre('Stabilité',x.paix,'Tendance vers '+C.mouvements(x).cible+' selon l’appui, les crises et les pénuries.',x.paix<45)+trait+
+        (points.length>1?`<small>${points.length} clôtures · le trait marque le seuil de 40.</small>`:'')+
+        `<h4>Dernières décisions</h4><div class="notes30">${x.journal.map(j=>`<p><small>${date(j.d)}</small>${esc(j.texte)}</p>`).join('')||'<p>Les décisions et les alertes apparaîtront ici.</p>'}</div>`;
+      suite=titre('À l’ordre du jour','Chaque rubrique permet un acte par mois. Les dépenses sont immédiates.')+
+        aller('etats','Soutien des États',C.noms[x.ordres.indexOf(Math.min(...x.ordres))]+' en retrait · '+Math.min(...x.ordres)+'/100',Math.min(...x.ordres)<35)+
+        aller('province','Provinces et secours',temoins.length+' villes en difficulté · '+x.flux+' personnes accueillies',!!temoins.length)+
+        aller('colonie','Gouvernements d’outre-mer',ouest.length+' villes · '+revoltes.length+' en révolte',!!revoltes.length)+
+        aller('armee','Ravitaillement',C.campagnes[x.marche]+' · '+g.frais+' or prévus')+
+        aller('maison',x.crise?'Régence contestée':'Relève du pouvoir',date(x.releve*30)+' · '+(x.candidat?'candidature déclarée':'choix en attente'),!!x.crise||!x.candidat&&x.releve-m<=12)+
+        aller('agents',x.guerre?'Guerre civile':'Renseignements',x.guerre?'Échéance '+date(x.guerre.fin*30):aide.source+' · '+aide.texte,!!x.guerre)
+    }else if(page==='etats'){
+      detail=titre('Les trois ordres','Six mois entre deux révisions du même privilège. Les ordres exclus perdent peu à peu de leur influence.')+
+        C.noms.map((nom,i)=>barre(nom,x.ordres[i],(x.lois[i]?'◆ '+C.lois[i]+' · '+C.effets[i]:'Aucun privilège')+
+          (x.revision[i]>m?' · révision le '+date(x.revision[i]*30):''),x.ordres[i]<35)).join('')+
+        barre('Autorité',x.pouvoir,'Sous 40, le fisc perd 2 or par mois. À partir de 74, il en gagne 2. Au-delà de 75, la fronde progresse.',x.pouvoir<40||x.pouvoir>75)+
+        ligne('Solde des institutions',signe(g.fisc)+' or / mois')
+    }else if(page==='province'||page==='colonie'){
+      const col=page==='colonie';
+      const liste=col?ouest:eu;
+      function risque(n){const v=z(n);return col?v.liberte+100*!!v.rupture:v.faim*2+v.fievre+Number(!!S.siege?.[n.id])}
+      liste.sort((a,b)=>risque(b)-risque(a)||z(b).pop-z(a).pop||a.i-b.i);
+      const lieux=liste.map(n=>[n.id,(risque(n)?'◆ ':'')+n.n+' · '+(regOf(n)||'')]);
+      const ville=choisir(lieux,defaut(page,''),col?'Ville d’Amérique':'Ville et région');
+      const n=liste.find(n=>n.id===ids[page]);
+      if(!n){
+        sansActes=true;
+        detail=titre('Aucune ville disponible',col?'Fondez un établissement dans les Amériques et faites-le prospérer jusqu’au rang de ville. Ses greniers restent accessibles dans Établissements.':'Vous ne contrôlez plus de ville sur ce territoire.')
+      }else{
+        const v=z(n),region=regOf(n),voisins=liste.filter(t=>regOf(t)===region);
+        const total=voisins.reduce((s,u)=>s+z(u).pop,0);
+        detail=ville+titre(esc(region||n.n),nombres(total)+' habitants modélisés dans '+voisins.length+' villes sous votre autorité.')+
+          ligne(esc(n.n),nombres(v.pop)+' habitants');
+        if(col){
+          const dateSup=S.com?.sup?.[n.id];
+          detail+=ligne('Institution',C.chartes[v.statut])+ligne('Production exportable',Math.round(C.part(n,f)*100)+' %')+
+            ligne('Marchandises européennes',dateSup!=null&&S.day-dateSup<45?'Reçues':'En attente')+
+            barre('Contestation',v.liberte,'À 85, les envois cessent. Trois mois pour redescendre sous 70 ou accorder l’amnistie.',v.liberte>=65)+
+            (v.rupture?`<p class="grave30">Sécession prévue le ${date(v.rupture*30)}. La ville perdra sa garnison et quittera votre territoire.</p>`:'')+
+            '<p>Sans arrivage européen, la contestation monte de 1 par mois. Un approvisionnement récent la fait baisser de 2.</p>'
+        }else{
+          detail+=ligne('Vivres',v.faim?'Disette · niveau '+v.faim+'/6':'Pas de disette')+
+            ligne('Santé',v.fievre?'Épidémie · '+v.fievre+' mois':'Pas de foyer')+
+            ligne('Arrivées / départs / décès',v.entrees+' / '+v.sorties+' / '+v.deces)+
+            ligne('Refuge prioritaire',esc(N[NI[x.accueil]]?.n||'Automatique'))+
+            ligne('Secours / lazaret',Math.max(0,v.secours-m)+' / '+Math.max(0,v.lazaret-m)+' mois')+
+            '<p>Les départs dépendent des places au refuge. La faim et les épidémies réduisent aussi la réserve de recrutement.</p>'
+        }
+        detail+=`<h4>Autres villes de la région</h4><div class="voisins30">${voisins.filter(u=>u!==n).map(u=>ligne(esc(u.n),nombres(z(u).pop))).join('')||'<small>Aucune autre ville sous votre autorité.</small>'}</div>`
+      }
+    }else if(page==='armee'){
+      const A=C.armes(f);
+      const sel=choisir(A.map(a=>[String(a.id),a.name]),defaut(page,''),'Armée à terre');
+      const a=A.find(a=>String(a.id)===ids[page]);
+      detail=titre('Le train de campagne','Les frais dépendent des régiments en marche ou hors de leurs villes. Le froid suit la saison de chaque hémisphère.')+
+        ligne('Politique',C.campagnes[x.marche])+ligne('À la prochaine clôture',g.frais+' or')+sel;
+      if(a){
+        const food=a.food??armyFoodMax(a),prix=d=>C.consommation(a,x,d);
+        detail+=barre('Vivres en réserve',Math.max(0,Math.min(100,Math.round(food/armyFoodMax(a)*100))),Math.floor(food)+' rations pour '+a.units.length+' régiments.')+
+          ligne('Saison locale',C.hiver(a,S.day)?'Hiver':'Hors hiver')+
+          ligne('Autonomie en cas d’isolement',Math.floor(food/a.units.length/prix(S.day))+' jours')+
+          ligne('Sur terrain ordinaire le '+prochain,Math.floor(food/a.units.length/prix(30*(m+1)))+' jours')+
+          '<p>Estimation sans fourrage, route spéciale ni convoi. En hiver, la consommation isolée augmente de 45 %.</p>'
+      }else detail+='<p>Aucune armée de campagne à terre.</p>';
+      if(x.train)detail+='<p>Livraison attendue le '+date(30*x.train.m)+'.</p>'
+    }else if(page==='maison'){
+      const hol=f==='hol',pts=x.legitimite+x.ordres[x.candidat==='cadet'?2:0]+(x.alliance?12:0);
+      detail=titre((hol?'Stathoudérat · ':'Maison de ')+x.maison,'Mandat '+x.mandat+' · prochaine relève le '+date(x.releve*30))+
+        barre('Légitimité',x.legitimite,'Chaque candidature s’appuie sur un ordre. Un lien familial ajoute 12 points.')+
+        ligne('Soutien requis',x.candidat?pts+' / 105':'Aucun candidat')+
+        ligne('Ligne directe · noblesse',x.ordres[0])+ligne('Branche cadette · bourgeoisie',x.ordres[2])+
+        ligne('Garantie familiale',x.alliance?esc(sideName(x.alliance)):'Aucune')+
+        (x.crise?`<p class="grave30">Régence jusqu’au ${date(x.crise*30)} · 4 or par mois et risque de fronde.</p>`:'')+
+        '<p>Sans candidat ou sous 105 points, une régence s’installe. La stabilité perd 20 points et le complot progresse de 32.</p>';
+      const opts=C.partenaires(f).map(b=>[b,sideName(b)]);
+      detail+=choisir(opts,defaut(page,''),'Cour alliée ou liée par traité')||'<p>Pour obtenir une garantie, concluez un traité ou une alliance avec une autre cour.</p>'
+    }else if(page==='agents'){
+      const guerre=x.guerre;
+      detail=titre(aide.source,aide.texte)+choisir(C.noms.map((v,i)=>[String(i),v+' · appui '+x.ordres[i]]),defaut(page,'0'),'Ordre visé')+
+        '<p>La fronde grandit si un ordre tombe sous 35, si la stabilité tombe sous 40, pendant une régence ou en cas de disette étendue. À 90, les villes peuvent se soulever.</p>';
+      if(guerre){
+        detail+=barre('Force de la rébellion',guerre.force,'Meneur · '+C.noms[guerre.ordre],true)+
+          titre('Avant le '+date(guerre.fin*30),guerre.villes.map(id=>esc(N[NI[id]]?.n||id)).join(' · '))+
+          '<p>Revenus suspendus. Immobilisez une armée dans chaque ville soulevée pour réduire la force de 12 par mois. À terme, une ville délaissée peut faire sécession.</p>'
+      }else if(x.treve>m)detail+='<p>Trêve intérieure jusqu’au '+date(x.treve*30)+'.</p>'
+    }
+    if(page!=='bilan'){
+      const actes=C.choix(f,x,page,ids[page]||'',m);
+      suite=titre('Actes du Conseil',x.actes[page]===m?'Nouvel acte possible le '+prochain+'.':'Choisissez un acte pour ce mois.')+
+        (sansActes?'<p>Les actes apparaîtront avec votre première ville.</p>':actes.map(a=>`<button class="avis30" data-acte30="${a.k}" ${a.raison?'disabled':''}>
+          <strong>${esc(a.nom)}<span>${a.cout?a.cout+' or':'—'}</span></strong><small>${esc(a.effet)}</small>${a.raison?'<small class="or30">'+esc(a.raison)+'</small>':''}</button>`).join(''))
+    }
+    modal(`<div id="interieur30"><header>${PEO_EMB(f,50)}<div><small>${esc(sideName(f))} &nbsp; · &nbsp; ${date(S.day)}</small>
+      <h2>Gouvernement</h2></div><div class="chiffres30">${chiffre(nombres(S.gold[f])+' or','Trésor')}${chiffre(x.paix,'Stabilité')}${chiffre(x.pouvoir,'Autorité')}</div></header>
+      <nav>${Object.entries(titres).map(([k,t])=>`<button data-page30="${k}" aria-pressed="${page===k}">${k==='bilan'?'Vue générale':t}</button>`).join('')}</nav>
+      ${avis?`<div role="status">${esc(avis)}</div>`:''}<div class="colonnes30"><section>${detail}</section><section>${suite}</section></div>
+      <footer><button id="mar30">Marchés</button><button id="dip30">Cours d’Europe</button><button id="raf30">Actualiser</button><button id="mClose">Fermer</button></footer></div>`);
+    $('mcard').classList.add('wide');
+    const h=$('interieur30');
+    h.onclick=e=>{
+      const b=e.target.closest('button');if(!b||b.disabled)return;
+      if(b.id==='mClose')return closeModal();
+      if(b.id==='mar30')return $('bMarches22').click();
+      if(b.id==='dip30')return chancellerie23();
+      avis='';
+      if(b.dataset.page30)page=b.dataset.page30;
+      if(b.dataset.acte30){
+        const cmd={k:'conseil30',m,page,id:ids[page]||'',action:b.dataset.acte30};
+        if(MP.role==='guest'){
+          mpGuestDiff(cmd);avis='Acte transmis à l’hôte. Actualisez pour vérifier son adoption.'
+        }else{
+          const ok=C.decider(f,cmd);
+          avis=ok?C.lire(f).journal[0].texte+' · acte signé.':'Acte refusé. Vérifiez la date, la ville et les fonds.';
+          if(ok){renderAll();if(MP.role==='host')mpKfSoon(0);else save()}
+        }
+      }
+      dessiner()
+    };
+    if($('lieu30'))$('lieu30').onchange=e=>{ids[page]=e.target.value;avis='';dessiner()}
+  }
+  dessiner()
+}
+if(MONDE){
+  const b=document.createElement('button');
+  b.type='button';b.id='bConseil30';b.onclick=gouvernement1607;b.title='Gouvernement';
+  b.innerHTML='<svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10L16 3 29 10ZM4 26H28M2 29H30M7 12V24M13 12V24M19 12V24M25 12V24"/></svg>';
+  $('bDip').parentElement.appendChild(b);
+  NV_I.bConseil30=['Gouvernement','États, secours, outre-mer, campagne, succession et renseignements.','Gouvernement'];
+  NV_G[0].ids.splice(1,0,b.id);
+  const style=document.createElement('style');
+  style.textContent=`
+  #modal:has(#interieur30){z-index:40}
+  #mcard:has(#interieur30){width:min(1100px,96vw)!important;max-width:1100px!important;max-height:94vh;padding:18px 24px;box-sizing:border-box;overflow:auto;background:radial-gradient(ellipse at 5% 0,#35352c,transparent 55%),linear-gradient(110deg,#152c2e,#102127)!important;border:1px solid #c8a76c;box-shadow:0 24px 72px #040f10ab,inset 0 0 0 5px #112627,inset 0 0 0 6px #95806077}
+  #mcard #interieur30{--or30:#f2cf8c;--mu30:#bdd0c9;--filet30:#b9975d55;font:14px/1.4 system-ui,sans-serif;color:#f9efda;font-variant-numeric:tabular-nums}
+  #interieur30 *{box-sizing:border-box}
+  #interieur30 :is(header,nav,footer,.chiffres30,.ligne30,.avis30 strong){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #mcard #interieur30 :is(h2,h3,h4){background:none;margin:0;padding:0;border:0;letter-spacing:0;text-align:left;color:var(--or30);font:normal 24px/1.2 Georgia,serif;text-transform:none}
+  #mcard #interieur30 h2{font-size:30px}
+  #mcard #interieur30 h4{margin:14px 0 6px;font-size:19px}
+  #interieur30 :is(.or30,.avis30 strong span){color:var(--or30)}
+  #interieur30 .chiffres30{margin-left:auto;gap:25px}
+  #interieur30 .chiffres30 b{font:24px Georgia,serif}
+  #interieur30 nav{gap:4px;margin:14px 0;border-block:1px solid var(--filet30);padding:7px 0}
+  #interieur30 nav button{flex:auto;padding:8px 6px;font:600 13px system-ui,sans-serif;background:none;border:1px solid transparent;color:#e7e5ce;white-space:normal}
+  #interieur30 nav button:is([aria-pressed=true],:hover){background:#dfc18b;color:#132728;text-shadow:none}
+  #interieur30 .colonnes30{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:26px}
+  #interieur30 section+section{border-left:1px solid var(--filet30);padding-left:24px}
+  #interieur30 .ligne30,#interieur30 .avis30 strong{justify-content:space-between}
+  #interieur30 .ligne30{padding:6px 0;border-bottom:1px solid #e5d6a218}
+  #interieur30 .barre30{margin:9px 0}
+  #interieur30 .piste30{height:5px;background:#0e1918;margin:0 0 5px}
+  #interieur30 .piste30 i{display:block;height:100%}
+  #interieur30 .courbe30{display:block;width:100%;height:56px}
+  #interieur30 p{font:14px/1.42 system-ui,sans-serif;color:#d0d9d2;margin:5px 0 10px}
+  #interieur30 small,#interieur30 .select30{display:block;font:13px/1.35 system-ui,sans-serif;color:var(--mu30)}
+  #interieur30 .select30{margin:12px 0}
+  #interieur30 select{width:100%;margin-top:5px;background:#0c2023;color:#fff1d1;font-size:15px;padding:8px;border:1px solid #a5905b}
+  #interieur30 .avis30{display:block;text-align:left;width:100%;padding:9px 12px;margin:6px 0;border:1px solid var(--filet30);border-left:3px solid #a98b58;background:#ffffff06;color:#f7ead4;white-space:normal;letter-spacing:0;text-transform:none}
+  #interieur30 .avis30 strong{font:600 15px/1.35 system-ui,sans-serif;margin-bottom:2px}
+  #interieur30 .avis30:enabled:hover{background:#b4935020;border-color:#dfc18b}
+  #interieur30 .avis30:disabled{opacity:.79;cursor:default;border-left-color:#597379}
+  #interieur30 .grave30,#interieur30 .grave30 strong{color:#ffb490;border-left-color:#e48b6e}
+  #interieur30 .notes30,#interieur30 .voisins30{max-height:126px;overflow:auto}
+  #interieur30 [role=status]{color:#a8debf;margin:7px 0}
+  #interieur30 footer{border-top:1px solid var(--filet30);margin:12px 0 0;padding-top:10px}
+  #interieur30 #mClose{margin-left:auto}
+  @media(max-width:790px){
+    #interieur30 .colonnes30{grid-template-columns:100%;gap:12px}
+    #interieur30 section+section{padding:12px 0 0;border-left:none;border-top:1px solid var(--filet30)}
+    #interieur30 .chiffres30{margin:0;gap:16px}
+    #interieur30 .chiffres30 b{font-size:19px}
+    #mcard:has(#interieur30){padding:14px}
+  }`;
   document.head.appendChild(style)
 }
 /* ================= PAYSAGES ET INTERFACE 1607 ================= */

@@ -71,6 +71,7 @@ function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
   // colonies : production, consommation des produits d'Europe
   for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
     let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
+    if(S.conseil30)k*=conseil30.part(n,o);
     for(const g in P)comAdd(st,g,P[g]*k);
     const need=Math.round(.3*(n.size+1)*10)/10;if((st.manuf||0)>=need){comAdd(st,'manuf',-need);C.sup[n.id]=Math.floor(S.day)}}
   // comptoirs : traite avec les nations voisines (fourrures au nord, tabac au sud), payée en produits d'Europe ou en or

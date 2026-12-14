@@ -22,6 +22,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gouvernement:
+    name: Gouvernement de 1607
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reconstruire les pages depuis les blocs et contrôler le dépôt
+        run: |
+          python3 outils/assembler.py
+          python3 outils/assembler.py --verifier
+          git diff --exit-code --stat -- index.html bataille.html
+      - name: Navigateur de test
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
+      - name: Espagne, gouvernement et crises de 1607 à 1713
+        run: node outils/controle/controle.js seul=gouvernement
+      - name: Captures du gouvernement
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gouvernement-1607
+          path: outils/controle/rapport/V*.jpg
+          if-no-files-found: warn
+
+      - name: Planches du bilan de campagne pour la revue
+        if: github.head_ref == 'codex/royaumes-1607-v24-v30' && success()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib
+          for image in sorted(pathlib.Path('outils/controle/rapport').glob('V*.jpg')):
+              data = base64.b64encode(image.read_bytes()).decode('ascii')
+              for i in range(0, len(data), 4096):
+                  print(f"VUE30 {image.stem} {i} {len(data)} {data[i:i+4096]}")
+          PY
+
   controle:
     runs-on: ubuntu-latest
     timeout-minutes: 40
