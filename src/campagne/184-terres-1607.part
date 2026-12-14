@@ -104,9 +104,9 @@ const terres21=(()=>{
   }
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
-      const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      const f=min(1,Math.sqrt(540000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
       if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
-      const q=cache.im.getContext('2d');
+      const q=cache.im.getContext('2d',{willReadFrequently:true});
       q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
       q.setTransform(s*W/w,0,0,s*H/h,view.ox*W/w,view.oy*H/h);
       tracer(q);cache.cle=cle
@@ -114,18 +114,19 @@ const terres21=(()=>{
     return cache.im
   }
   function foret(g,tuiles,s){
-    // Empreinte commune aux arbres. Les couronnes qui se chevauchent
-    // ne cumulent pas leur opacité. Les bâtiments gardent leurs volumes.
-    const r=8,im=terroirs1607.toile(112,112),q=im.getContext('2d');
-    q.translate(56,56);q.scale(r,r);
-    projeter(q,[[0,0,1,null]],1);
-    const bati=[];
+    // Tracer directement les silhouettes visibles en petits lots. Éviter
+    // les milliers de copies d'une image surdimensionnée autour de Paris.
+    const M=g.getTransform(),w=g.canvas.width/M.a*s,h=g.canvas.height/M.d*s;
+    const lot=[];
     for(const {objets} of tuiles)for(const objet of objets){
       const [x,y,a,t]=objet;
-      if(t)bati.push(objet);
-      else if(a*s>=.72)g.drawImage(im,x-7*a,y-7*a,14*a,14*a)
+      if(!t&&a*s<1.25)continue;
+      const u=x*s+view.ox,v=y*s+view.oy,m=(t?22:7)*a*s;
+      if(u< -m||v< -m||u>w+m||v>h+m)continue;
+      lot.push(objet);
+      if(lot.length===128){projeter(g,lot,1);lot.length=0}
     }
-    projeter(g,bati,1)
+    projeter(g,lot,1)
   }
   function sol(g,w,h,s,C){
     if(!w||!h)return;
@@ -158,7 +159,7 @@ const terres21=(()=>{
         if(x<w&&y<h&&x+l>0&&y+l>0)g.drawImage(ornieres(t,pas),x,y,l,l)
       }
     }
-    if(densite>.012){
+    if(densite>.012&&!cameraCarte.incomplete){
       g.globalAlpha=densite;
       g.drawImage(calque(ombres,cle+'/'+dx+'/'+dy,w,h,s,q=>foret(q,tuiles,s)),0,0,w,h)
     }

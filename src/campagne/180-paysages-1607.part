@@ -54,7 +54,7 @@ const paysage1607=(()=>{
     const variation=id%4,cle=genre+saison+variation;
     let im=houppiers.get(cle);
     if(!im){
-      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
+      const base=echelles1607.cultures.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
       const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
       im=terroirs1607.toile(42,54);const gg=im.getContext('2d',{willReadFrequently:true});
       gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
@@ -272,8 +272,8 @@ const paysage1607=(()=>{
       rond(ctx,'#342413',n.x,n.y,3.1/s);rond(ctx,'#f9dfaa',n.x,n.y,1.95/s);ctx.restore();
       return R
     }
-    if(R<12||cameraCarte.rapide){
-      if(R>=12&&campagne17.apercu(n,s,R))return R;
+    if(R<12||cameraCarte.rapide||echelles1607.niveau(s)<2){
+      if(R>=12&&echelles1607.niveau(s)===2&&campagne17.apercu(n,s,R))return R;
       silhouette(n,s,R);return R
     }
     const {b,d}=etat(n);
@@ -368,11 +368,13 @@ const paysage1607=(()=>{
         if(s>=10){
           // Même grain que sur le champ de bataille, orienté suivant le labour.
           const type=p<.17?3:p<.32?2:p<.49?4:p<.61?(sud?5:1):p<.81?0:1;
-          const image=terroirs1607.textureCulture(type,saison);
-          ctx.save();ctx.clip();
-          ctx.globalAlpha=.84*densite;
-          ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
-          ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore();
+          const image=echelles1607.cultures.motif(type,saison);
+          if(image){
+            ctx.save();ctx.clip();
+            ctx.globalAlpha=.84*densite;
+            ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
+            ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore()
+          }
           // Gerbes rassemblées après la coupe, à l'intérieur de la parcelle.
           if(s>=32&&type<=1&&saison==='Automne'&&aleat(j+432)<.68){
             const meule=terroirs1607.meule();

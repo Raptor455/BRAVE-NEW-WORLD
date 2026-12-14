@@ -39,6 +39,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
           npx --prefix outils/controle playwright install --with-deps chromium
+      - name: Trois échelles et inversions de molette en pause et en marche
+        run: node outils/controle/controle.js seul=echelles
       - name: Zoom depuis la France jusqu’à Paris et retour à la carte régionale
         run: node outils/controle/controle.js seul=paris
       - name: Mesurer et jouer la campagne
@@ -87,7 +89,7 @@ jobs:
           node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
-          name: Brave-New-World-V30.2-Hors-ligne
+          name: Brave-New-World-V30.3-Hors-ligne
           path: portable/
           if-no-files-found: error
           retention-days: 30
