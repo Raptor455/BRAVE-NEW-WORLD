@@ -22,63 +22,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  comparaison:
-    name: Comparaison de la carte V30.8 et V30.9
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Installer le navigateur isolé
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: a68915469195c85ac82749120554f00bd332a4e7
-          path: reference38
-      - name: Cadrages et mesures sur la version stable
-        run: |
-          cp outils/controle/{controle,rythme,arrivee,passages,paris}.js reference38/outils/controle/
-          export NODE_PATH="$PWD/outils/controle/node_modules"
-          cd reference38
-          REFERENCE_V308=1 node outils/controle/controle.js seul=rythme
-          REFERENCE_V308=1 node outils/controle/controle.js seul=arrivee
-          REFERENCE_V308=1 node outils/controle/controle.js seul=passages
-          node outils/controle/controle.js seul=paris
-      - name: Cadrages et mesures sur la proposition
-        if: always()
-        run: |
-          node outils/controle/controle.js seul=rythme
-          node outils/controle/controle.js seul=arrivee
-          node outils/controle/controle.js seul=passages
-          node outils/controle/controle.js seul=paris
-      - name: Contrôler la texture WebGL et sa reprise
-        continue-on-error: true
-        run: node outils/controle/controle.js seul=projection
-      - name: Examiner les captures du profil de test de la PR
-        if: github.head_ref == 'codex/composition-carte-v309' && always()
-        run: |
-          python3 - <<'PY'
-          import base64, pathlib
-          for scene in ('Europe', 'France', 'Paris', 'Marche', 'Passage'):
-              for version, source in (('Avant', 'reference38'), ('Apres', '.')):
-                  nom = 'V309-' + scene + version
-                  image = pathlib.Path(source, 'outils/controle/rapport', nom + '.jpg')
-                  if image.is_symlink() or not image.is_file():
-                      continue
-                  data = base64.b64encode(image.read_bytes()).decode('ascii')
-                  for i in range(0, len(data), 4096):
-                      print(f"VUE30 {nom} {i} {len(data)} {data[i:i+4096]}")
-          PY
-
   fluidite:
     name: Carte, marche et atelier
     runs-on: ubuntu-latest
