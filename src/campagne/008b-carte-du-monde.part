@@ -125,13 +125,13 @@ function mdFrame(){
   // au départ de ce niveau. La simulation reçoit les données aussitôt.
   const region=NORD&&lvlOf(view.s)===0;
   if(!region&&MD.report){
-    for(const T of TILES.values())if(T.report){T.gen=-1;T.report=false}
+    for(const T of TILES.values())if(T.report){if(T.gen===TGEN)T.relais=TGEN;T.gen=-1;T.report=false}
     MD.report=false
   }
   if(!MD_DIRTY.length)return;
   for(const [x0,y0,x1,y1] of MD_DIRTY)for(const [k,T] of TILES){const q=k.split('/'),sz=TS/2**+q[0],i=+q[1],j=+q[2];if(i*sz<x1&&(i+1)*sz>x0&&j*sz<y1&&(j+1)*sz>y0){
       if(region&&T.L===0&&T.gen===TGEN){T.report=true;MD.report=true}
-      else T.gen=-1
+      else{if(T.gen===TGEN)T.relais=TGEN;T.gen=-1}
     }
   }
   for(const r of MD_DIRTY)perfDirty(...r);MD_DIRTY=[]}

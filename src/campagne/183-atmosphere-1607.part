@@ -122,13 +122,16 @@ const horizon20=(()=>{
     // molette, tout en conservant le ciel, le vent et la pluie.
     const f=cameraCarte.rapide?.09:cameraCarte.lot?.12:.17;
     const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
-    const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force].join('/');
+    const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force,C.humid,C.brume].join('/');
     if(signature===cleVoile){
       ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
     }
     cleVoile=signature;
     if(!voile||voile.width!==W||voile.height!==H)voile=toile(W,H);
     g=voile.getContext('2d',{willReadFrequently:true});g.save();g.setTransform(W/w,0,0,H/h,0,0);g.clearRect(0,0,w,h);
+    // Les brumes sont plus diffuses que les nuages. Les composer
+    // ensemble évite un deuxième agrandissement en plein écran.
+    terres21.air(g,w,h,s,C,W/w,H/h);
     // Une pente de couleur du côté du soleil, des ombres froides à l'opposé.
     const gradient=g.createLinearGradient(est>0?0:w,h*.31,est>0?w:0,h*.69);
     gradient.addColorStop(0,'#150e40');gradient.addColorStop(.44,'#32192d');
@@ -171,7 +174,6 @@ const horizon20=(()=>{
   function fin(g,w,h,s){
     const C=courant;
     if(!C)return;
-    terres21.air(g,w,h,s,C);
     lumiere(g,w,h,s);
     const {t,nuit,brume,grain,vent,or,u,v}=C;
     g.save();g.setTransform(dpr,0,0,dpr,0,0);

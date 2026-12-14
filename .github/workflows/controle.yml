@@ -50,7 +50,7 @@ jobs:
           export NODE_PATH="$PWD/outils/controle/node_modules"
           cd reference38
           REFERENCE_V308=1 node outils/controle/controle.js seul=rythme
-          node outils/controle/controle.js seul=arrivee
+          REFERENCE_V308=1 node outils/controle/controle.js seul=arrivee
           REFERENCE_V308=1 node outils/controle/controle.js seul=passages
           node outils/controle/controle.js seul=paris
       - name: Cadrages et mesures sur la proposition

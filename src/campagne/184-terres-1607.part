@@ -208,7 +208,7 @@ const terres21=(()=>{
   // Carte basse définition en coordonnées de terrain, en deux passes.
   // Le relief est indépendant de l'heure et reste en cache à caméra fixe.
   let masque,pixels,bas,vue='',instant='';
-  function air(g,w,h,s,C){
+  function air(g,w,h,s,C,rx=dpr,ry=dpr){
     const W=min(cameraCarte.rapide?42:86,Math.ceil(w/20)),H=min(cameraCarte.rapide?32:64,Math.ceil(h/20));
     if(!W||!H)return;
     const cle=[W,H,w,h,view.ox,view.oy,s].join('/');
@@ -238,7 +238,7 @@ const terres21=(()=>{
       masque.getContext('2d').putImageData(pixels,0,0);
       instant=frame;vue=cle
     }
-    g.save();g.setTransform(dpr,0,0,dpr,0,0);
+    g.save();g.setTransform(rx,0,0,ry,0,0);
     g.globalAlpha=ss(8,24,s);g.imageSmoothingEnabled=true;
     g.drawImage(masque,0,0,w,h);g.restore()
   }

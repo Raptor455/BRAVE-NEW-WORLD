@@ -76,7 +76,18 @@ function legsBlocked(x,y,legs){if(!S||!S.pont||!Object.keys(S.pont).length)retur
 const bridgeName=b=>b.sea?`le pont du bras de mer près ${deN(N[EDGES[b.k].a].n)}`:`le pont sur ${b.riv}`;
 const brWork=b=>b.sea?14:b.road==='via'||b.road==='route'?10:5;
 const BR_COST=20;
-function nearestBridge(x,y,maxd){let best=null,bd=maxd;for(const b of BR){const d=Math.hypot(b.x-x,b.y-y);if(d<bd){bd=d;best=b}}return best}
+function nearestBridge(x,y,maxd){
+  let best=null,bd=maxd;
+  for(const b of BR){
+    const dx=b.x-x;
+    if(Math.abs(dx)>=bd)continue;
+    const dy=b.y-y;
+    if(Math.abs(dy)>=bd)continue;
+    const d=Math.hypot(dx,dy);
+    if(d<bd){bd=d;best=b}
+  }
+  return best
+}
 const armyBridge=a=>a.legs.length||a.ship||a.inG?null:nearestBridge(a.x,a.y,2);
 // côté du territoire : le maître de la ville la plus proche du pont
 const brOwner=b=>{const e=EDGES[b.k],A=N[e.a],B=N[e.b];return Math.hypot(A.x-b.x,A.y-b.y)<Math.hypot(B.x-b.x,B.y-b.y)?ownerN(A.i):ownerN(B.i)};
@@ -92,7 +103,8 @@ function bridgesDaily(){if(!S.pont)S.pont={};
     const o=brOwner(b);if(S.day-p.day>120&&!S.armies.some(x=>!x.dead&&o&&x.side!==o&&Math.hypot(x.x-b.x,x.y-b.y)<25)){delete S.pont[id];TGEN++;if(visAt(b.x,b.y)>=1)log(`Les gens du pays ont rebâti ${bridgeName(b)}.`)}}
   // IA : une armée romaine arrêtée près d'un pont coupé sur ses terres le rebâtit
   const AI=aiSides(),SL=sidesList();
-  for(const a of S.armies){if(!AI.includes(a.side)||a.dead||a.legs.length||a.ship)continue;const b=nearestBridge(a.x,a.y,2),F=foesOf(a.side);if(b&&brDown(b)&&!S.pont[b.id].rb&&brOwner(b)===a.side&&!S.armies.some(x=>F.includes(x.side)&&!x.dead&&Math.hypot(x.x-b.x,x.y-b.y)<20))startRebuild(b,a)}
+  // Éviter de parcourir les ponts pour chaque armée quand tout est intact.
+  if(Object.keys(S.pont).length)for(const a of S.armies){if(!AI.includes(a.side)||a.dead||a.legs.length||a.ship)continue;const b=nearestBridge(a.x,a.y,2),F=foesOf(a.side);if(b&&brDown(b)&&!S.pont[b.id].rb&&brOwner(b)===a.side&&!S.armies.some(x=>F.includes(x.side)&&!x.dead&&Math.hypot(x.x-b.x,x.y-b.y)<20))startRebuild(b,a)}
   // IA : dans une ville romaine voisine, on coupe le pont quand une armée carthaginoise s'apprête à le franchir
   for(const a of S.armies){if(!SL.includes(a.side)||a.dead||a.ship||!a.legs.length)continue;let px=a.x,py=a.y,km=0;
     for(const L of a.legs){km+=Math.hypot(L.x-px,L.y-py);if(km>60)break;for(const bi of (L.e!=null?EDGES[L.e].br:[])){const b=BR[bi],o=brOwner(b);if(brDown(b)||!AI.includes(o)||!atWar(o,a.side))continue;

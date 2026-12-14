@@ -19,12 +19,10 @@ function mesurer(ids,vitesse){
   const armees=ids.map(id=>S.armies.find(a=>a.id===id)),positions=armees.map(a=>[a.x,a.y]);
   const origine=S.day,intervalles=[],totaux={},pics={},nombres={};
   const garder=[tick,computeVis,imageCarte,dessinerProjection,drawLAEA,drawDynamic,decorsCarte,renderTop,daily,save,draw];
-  const stats=typeof projectionFond==='undefined'?{}:projectionFond.stats;
-  const initial={...stats},livraisons=[];
-  let derniereImage,derniersRetours=stats.retours||0,pret=false;
+  const livraisons=[];let derniereImage,pret=false;
   const chrono=(fn,nom)=>new Proxy(fn,{apply(f,o,args){
     const t=performance.now(),r=Reflect.apply(f,o,args),dt=performance.now()-t;
-    if(nom==='dessin'&&!cameraCarte.differe)pret=true;
+    if(nom==='dessin')pret=true;
     totaux[nom]=(totaux[nom]||0)+dt;
     pics[nom]=Math.max(pics[nom]||0,dt);nombres[nom]=(nombres[nom]||0)+1;
     return r
@@ -42,9 +40,9 @@ function mesurer(ids,vitesse){
       }
       // Une image n'est comptée qu'une fois par rafraîchissement,
       // même si deux résultats ont été reçus dans le même intervalle.
-      if(pret||(stats.retours||0)!==derniersRetours){
+      if(pret){
         livraisons.push(t-derniereImage);
-        derniereImage=t;derniersRetours=stats.retours||0;pret=false
+        derniereImage=t;pret=false
       }
       intervalles.push(t-dernier);dernier=t;
       if(t-debut<2200&&!S.paused&&!cameraCarte.erreurs)return requestAnimationFrame(frame);
@@ -58,10 +56,9 @@ function mesurer(ids,vitesse){
       const cout={};
       for(const k of Object.keys(totaux))cout[k]=[nombres[k],+(totaux[k]/nombres[k]).toFixed(2),+pics[k].toFixed(2)];
       livraisons.sort((a,b)=>a-b);
-      const service=Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,v-(initial[k]||0)]));
       const presentes=[livraisons.length,livraisons.filter(t=>t>33.4).length,
         ...[.5,.95,1].map(p=>+(livraisons[Math.floor((livraisons.length-1)*p)]||0).toFixed(1))];
-      resolve({presentes,service,zoom:view.s,vitesse,jour:S.day-origine,duree:Math.round(duree),n,lents:intervalles.filter(v=>v>33.4).length,
+      resolve({presentes,zoom:view.s,vitesse,jour:S.day-origine,duree:Math.round(duree),n,lents:intervalles.filter(v=>v>33.4).length,
         p50:q(.5),p95:q(.95),pic:q(1),distance,cout,faces:faces.length,panneaux:panneaux.length,
         erreur:Math.max(0,...panneaux.map(f=>f.erreur)),meteo:S.nav.storms.some(o=>o.id===1607&&Number.isFinite(o.x+o.y+o.a)),
         secours:!!cameraCarte.secours,erreurs:cameraCarte.erreurs||0})
@@ -130,7 +127,7 @@ module.exports=async function rythme(p,dir){
     const r=await p.ev(`(${mesurer})(${JSON.stringify(ids)},${v})`);
     console.log('RYTHME',JSON.stringify(r));
     assert.ok(r.meteo&&r.jour>0&&r.distance.every(d=>d>0)&&r.n>=5&&!r.erreurs&&!r.secours);
-    assert.ok(r.cout.mobiles[0]>=r.n-1&&r.cout.tick[0]>=r.n-1&&r.presentes[0]>4);
+    assert.ok(r.cout.mobiles[0]>=r.n-1&&r.cout.tick[0]>=r.n-1&&r.presentes[0]===r.n);
     if(!avant){
       assert.ok(r.erreur<=.85);
       if(s===4)assert.ok(r.panneaux>0)

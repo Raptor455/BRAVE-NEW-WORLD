@@ -238,7 +238,9 @@ const echelles1607=(function creerEchelles(){
     ctx.setTransform(1,0,0,1,0,0);
     if(PERF.skip.tiles){ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,W,H);return}
     for(const t of TILES.values()){
-      if(t.L<0||t.gen!==TGEN||t.i==null)continue;
+      // L'arrivée d'un relief local invalide le calcul, sans effacer
+      // la dernière image du même terrain entre deux rafraîchissements.
+      if(t.L<0||t.gen!==TGEN&&t.relais!==TGEN||t.i==null)continue;
       if(c.lot&&t.L===L&&t.debut>=c.lot.debut)continue;
       const taille=TS*s/2**t.L;
       const x=view.ox+t.i*taille,y=view.oy+t.j*taille;

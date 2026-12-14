@@ -40,22 +40,38 @@ function hubNet(side){
   const key=Math.floor(S.day/2)+':'+ids.join(',')+':'+Object.keys(S.siege||{}).length,c=HNET[side];if(c&&c.S===S&&c.key===key)return c;
   const info={},linked=new Set();for(const i of ids)info[i]={lk:false,up:null,sea:false,eds:[]};
   for(const i of ids)if(hubLvl(N[i])===3&&!hubSieged(i,side)){info[i].lk=true;linked.add(i)}
+  if(!linked.size||linked.size===ids.length)return HNET[side]={S,key,info};
   const foes=S.armies.filter(o=>!o.dead&&!o.ship&&hostile(o,{side})),nn=N.length,blk=new Int8Array(nn).fill(-1);
   const blocked=u=>{if(blk[u]<0)blk[u]=cityHostile(u,side)||foes.some(o=>Math.hypot(o.x-N[u].x,o.y-N[u].y)<8)?1:0;return blk[u]===1};
   // par la route d'abord : de proche en proche, 250 km au plus entre deux hubs
   const road=()=>{let any=false;for(let pass=0;pass<8;pass++){
     const dist=new Float64Array(nn).fill(1e9),pe=new Int32Array(nn).fill(-1),prev=new Int32Array(nn).fill(-1),done=new Uint8Array(nn);
-    for(const i of linked)dist[i]=0;
-    for(;;){let u=-1,bd=HUB_LINK;for(let i=0;i<nn;i++)if(!done[i]&&dist[i]<=bd){bd=dist[i];u=i}
-      if(u<0)break;done[u]=1;
+    // Dijkstra borné. Examiner uniquement les villes atteintes à
+    // 250 km ou moins. En cas d'égalité, l'indice le plus grand
+    // est toujours choisi en premier comme dans le parcours complet.
+    const ouverts=Array.from(linked);
+    for(const i of ouverts)dist[i]=0;
+    while(ouverts.length){
+      let pos=0,u=ouverts[0];
+      for(let j=1;j<ouverts.length;j++){
+        const i=ouverts[j];
+        if(dist[i]<dist[u]||dist[i]===dist[u]&&i>u){u=i;pos=j}
+      }
+      ouverts[pos]=ouverts[ouverts.length-1];ouverts.pop();done[u]=1;
       for(const k of ADJ[u]){const e=EDGES[k],v=e.a===u?e.b:e.a;if(e.type==='mer'||edgeClosed(e)||done[v]||blocked(v))continue;
-        const c2=dist[u]+e.km;if(c2<dist[v]){dist[v]=c2;prev[v]=u;pe[v]=k}}}
+        const c2=dist[u]+e.km;
+        if(c2<=HUB_LINK&&c2<dist[v]){
+          if(dist[v]>HUB_LINK)ouverts.push(v);
+          dist[v]=c2;prev[v]=u;pe[v]=k
+        }
+      }
+    }
     let added=false;
     for(const i of ids){if(linked.has(i)||hubSieged(i,side)||dist[i]>HUB_LINK)continue;
       const eds=[];let u=i;while(prev[u]>=0){eds.push(pe[u]);u=prev[u]}
       info[i]={lk:true,up:u,sea:false,eds,km:Math.round(dist[i])};added=true}
     for(const i of ids)if(info[i].lk)linked.add(i);
-    if(!added)break;any=true}return any};
+    if(!added)break;any=true;if(linked.size===ids.length)break}return any};
   // puis par mer, pour les ports que la route n'atteint pas : chaque port libre se rattache au port relié le plus proche
   const freePort=i=>N[i].port&&!hubBlocked(N[i])&&!hubSieged(i,side);
   const sea=()=>{let any=false;for(;;){let bi=-1,bj=-1,bd=1e9;
