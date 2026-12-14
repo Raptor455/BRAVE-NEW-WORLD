@@ -165,6 +165,7 @@ function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h
 // remplace la boucle « tuiles à dessiner » de draw()
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
+  if(MONDE&&cameraCarte.rapide)return;
   const moving=!!ZT||now-lastVT<140;
   // vue visée par le zoom en cours
   let tv=view,TL=L;if(ZT){const keep=view;view={s:view.s,ox:view.ox,oy:view.oy};try{zoomAt(ZT.mx,ZT.my,ZT.s/view.s);tv=view}finally{view=keep}TL=lvlOf(ZT.s)}
@@ -179,12 +180,12 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
-  const budget=moving?4:11,t0=performance.now();let n=0;
+  const budget=moving?4:MONDE?6:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){
     const ready=!PERF.ok||PERF.cache.has(perfTileP(L,i,j).key);
     if(!ready)continue;
     const cached=PERF.cache.has(perfTileP(L,i,j).key),est=(cached?PERF.est[L]:PERF.estF[L])||(cached?5:25),el=performance.now()-t0;
-    if(n&&el+est>budget)break;
+    if(n&&(MONDE&&L>=4||el+est>budget))break;
     if(!n&&moving&&est>budget&&(ZT||!PERF.fail&&PERF.ok))break;   // pendant un zoom : on étire les tuiles existantes
     const t=performance.now();renderTileAt(L,i,j);const dt=performance.now()-t;n++;PERF.stats.tiles++;
     const tab=cached?PERF.est:PERF.estF;tab[L]=tab[L]?tab[L]*.7+dt*.3:dt}

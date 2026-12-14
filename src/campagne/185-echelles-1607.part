@@ -1,0 +1,175 @@
+/* Campagne 1607 · trois échelles de lecture, un seul espace de simulation. */
+const echelles1607=(function creerEchelles(){
+  // Les seuils correspondent aux demi-paliers du cache de terrain.
+  // Une même tuile n'est jamais utilisée pour deux styles de fond.
+  const politique=.7071067811865476,detail=11.313708498984761;
+  const niveau=s=>s<politique?0:s<detail?1:2;
+  let cache,indicateur;
+  function afficher(s){
+    const n=niveau(s);
+    if(indicateur&&cameraCarte.niveau===n)return;
+    cameraCarte.niveau=n;
+    if(!indicateur){
+      indicateur=document.createElement('span');
+      indicateur.style.cssText='position:absolute;right:calc(100% + 9px);bottom:1px;padding:6px 11px;color:#efdab0;background:#102327eb;border:1px solid #9b8255;border-radius:3px;font:small-caps 14px Georgia,serif;letter-spacing:1px;white-space:nowrap;pointer-events:none';
+      $('zoom').append(indicateur)
+    }
+    indicateur.textContent=['Politique','Stratégie','Terrain'][n]
+  }
+  function couleur(o){
+    const c=FAC[o].c;
+    return rgb(c.map((v,i)=>Math.round(v*.69+[241,220,177][i]*.31)),1)
+  }
+  // Atlas basse résolution, en coordonnées de simulation. Il n'est lié ni
+  // au centre de la caméra, ni à la date, ni à la densité de l'écran.
+  function atlas(){
+    if(cache&&cache.partie===S&&cache.proprietaires===ownerPaths&&cache.hist===HIST1607.actif&&cache.nu===NOTERR)return cache.im;
+    const im=cache?.im||document.createElement('canvas');
+    const r=1/6;
+    im.width=Math.round(MW*r);im.height=Math.round(MH*r);
+    const g=im.getContext('2d');
+    g.drawImage(relief.c,0,0,im.width,im.height);
+    g.scale(r,r);g.lineJoin='round';
+    g.lineWidth=21;g.strokeStyle='#90b8b26b';g.stroke(landPath);
+    g.save();g.clip(landPath);g.fillStyle='#c9b993';g.fillRect(0,0,MW,MH);
+    if(!NOTERR&&!HIST1607.actif){
+      for(const [o,p] of Object.entries(ownerPaths)){
+        if(o==='_'||!FAC[o])continue;
+        g.fillStyle=couleur(o);g.fill(p);
+        const villes=MPTERR?.[o];
+        if(villes)for(const k in villes)if(k!=='_'){
+          g.fillStyle=rgb(mpShadeOf(o,k),.72);g.fill(villes[k])
+        }
+      }
+      const prises=new Path2D();
+      let occupe=false;
+      for(const n of N){
+        const initial=L1607_IDX.get(n.id)?.[4],actuel=ownerN(n.i);
+        if(!n.col&&initial&&FAC[initial]&&actuel&&initial!==actuel&&CELL[n.i]){
+          prises.addPath(CELL[n.i].path);occupe=true
+        }
+      }
+      if(occupe){
+        g.save();g.clip(prises);g.beginPath();
+        for(let x=-MH;x<MW;x+=56){g.moveTo(x,0);g.lineTo(x+MH,MH)}
+        g.strokeStyle='#ffedbc91';g.lineWidth=11;g.stroke();g.restore()
+      }
+    }
+    g.restore();g.strokeStyle='#203e46b0';g.lineWidth=5;g.stroke(landPath);
+    cache={partie:S,proprietaires:ownerPaths,hist:HIST1607.actif,nu:NOTERR,im};
+    return im
+  }
+  function fond(w,h,im){
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#304e5c';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    extraitCarte(ctx,im,view.ox*dpr,view.oy*dpr,MW*view.s*dpr,MH*view.s*dpr,0,0,w*dpr,h*dpr)
+  }
+  function frontieres(w,h,s){
+    if(NOTERR)return;
+    const z=1/s,x0=-view.ox*z,y0=-view.oy*z,x1=x0+w*z,y1=y0+h*z;
+    ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
+    if(HIST1607.actif){
+      ctx.clip(landPath);peindreJuridictions(x0,y0,x1,y1,z)
+    }else{
+      ctx.lineJoin='round';ctx.beginPath();
+      for(const b of BORDER){
+        if(ownerN(b.a)===ownerN(b.b))continue;
+        if(b.bb&&(b.bb[2]<x0||b.bb[0]>x1||b.bb[3]<y0||b.bb[1]>y1))continue;
+        b.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y))
+      }
+      ctx.lineWidth=3.1*z;ctx.strokeStyle='#ffe6ac7a';ctx.stroke();
+      ctx.lineWidth=1.45*z;ctx.strokeStyle='#342c24';ctx.stroke()
+    }
+    ctx.restore()
+  }
+  function capitales(w,h,s){
+    if(HIST1607.actif)return;
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineJoin='round';ctx.textAlign='center';ctx.font='bold 12px Georgia,serif';
+    for(const o of sidesList()){
+      const n=N[capOf(o)];
+      if(!n||!exKnown(ME(),n.x,n.y))continue;
+      const x=view.ox+n.x*s,y=view.oy+n.y*s;
+      if(x<-30||x>w+30||y<-30||y>h+30)continue;
+      ctx.save();nordDroit(x,y);ctx.translate(x,y);
+      ctx.fillStyle='#182930';ctx.strokeStyle='#ffe4a2';ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.arc(0,0,6.1,0,7);ctx.fill();ctx.stroke();
+      ctx.beginPath();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5,r=i%2?2.2:4.9;
+        ctx.lineTo(r*Math.sin(a),-r*Math.cos(a))
+      }
+      ctx.fillStyle='#ffdc81';ctx.fill();
+      if(s>.27||o===ME()){
+        ctx.strokeStyle='#18272b';ctx.lineWidth=3;ctx.strokeText(n.n,0,20);
+        ctx.fillStyle='#fff0cf';ctx.fillText(n.n,0,20)
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  function fanion(a,x,y,v){
+    const choisi=sel?.a===a||sel?.f===a;
+    ctx.save();nordDroit(x,y);ctx.translate(x,y);
+    ctx.lineWidth=2;ctx.strokeStyle='#251d15';ctx.beginPath();ctx.moveTo(-9,-11);ctx.lineTo(-9,16);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(12,-9);ctx.lineTo(9,-1);ctx.lineTo(12,6);ctx.lineTo(-9,6);ctx.closePath();
+    ctx.fillStyle=v===2?rgb(FAC[a.side].c,1):'#535750';ctx.fill();ctx.stroke();
+    ctx.lineWidth=choisi?2.4:1;ctx.strokeStyle=choisi?'#fff':'#f1d59c';ctx.stroke();
+    ctx.font='bold 11px Georgia,serif';ctx.textAlign='center';ctx.lineWidth=2;ctx.strokeStyle='#302318';ctx.fillStyle='#fff0ca';
+    const t=v!==2?'?':a.units?String(a.units.length):'⚓';
+    ctx.strokeText(t,0,2);ctx.fillText(t,0,2);ctx.restore()
+  }
+  function armees(){
+    for(const a of S.armies){
+      if(!a._p)continue;
+      if((a.inG||a.g&&!a.legs.length)&&sel?.a!==a){a._p=null;continue}
+      fanion(a,view.ox+a._p[0]*view.s,view.oy+a._p[1]*view.s-18,visOfArmy(a))
+    }
+  }
+  // Pendant le geste, n'utiliser que le fond existant et les tuiles
+  // déjà disponibles. Aucune génération de quartier ni de texture.
+  function transit(w,h,s){
+    const n=niveau(s);
+    fond(w,h,!n&&cache?.proprietaires===ownerPaths&&cache?.partie===S&&cache.hist===HIST1607.actif&&cache.nu===NOTERR?cache.im:relief.c);
+    if(n){
+      const L=lvlOf(s);
+      for(let k=Math.max(0,L-6);k<=L;k++)drawLevel(k,w,h);
+      if(L<LMAX)drawLevel(L+1,w,h);
+      ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
+      const x0=(-view.ox-90)/s,y0=(-view.oy-90)/s,x1=(w-view.ox+90)/s,y1=(h-view.oy+90)/s;
+      const noms=[];
+      for(const v of N){
+        if(v.col||v.x<x0||v.y<y0||v.x>x1||v.y>y1||!exKnown(ME(),v.x,v.y))continue;
+        const R=paysage1607.rayon(v,s);
+        if(n===2)paysage1607.cite(v,s);
+        else{
+          ctx.fillStyle='#fde6bc';ctx.strokeStyle='#372a21';ctx.lineWidth=1.5/s;
+          ctx.beginPath();ctx.arc(v.x,v.y,Math.max(2.4,R)/s,0,7);ctx.fill();ctx.stroke()
+        }
+        if(v.size>=2||s>4)noms.push([v,Math.max(5,R)])
+      }
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.lineWidth=3;
+      ctx.fillStyle='#fff2d0';ctx.strokeStyle='#251e19';ctx.font='bold 13px Georgia,serif';
+      for(const [v,r] of noms){
+        const x=v.x*s+view.ox,y=v.y*s+view.oy;
+        ctx.save();nordDroit(x,y);ctx.strokeText(v.n,x,y+r+14);ctx.fillText(v.n,x,y+r+14);ctx.restore()
+      }
+    }else capitales(w,h,s);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    for(const a of [...S.armies,...S.fleets]){
+      a._p=a._sq=null;
+      if(a.ship||a.inG&&a.side!==ME())continue;
+      const v=a.side===ME()?2:visAt(a.x,a.y);
+      if(!v||!n&&(a.inG||a.g&&!a.legs?.length)&&sel?.a!==a)continue;
+      const p=a.units?dispPos(a):[a.x,a.y],x=view.ox+p[0]*s,y=view.oy+p[1]*s;
+      if(x< -40||x>w+40||y< -40||y>h+40)continue;
+      a._p=p;
+      const Y=a.units?y-18:y;
+      a._sq=[[x,Y]];fanion(a,x,Y,v)
+    }
+    for(const b of S.nav?.bands||[])b._p=null;
+    const voile=COLO_ON()&&exVeil();
+    if(voile)extraitCarte(ctx,voile,view.ox,view.oy,voile.width*EX_G*s,voile.height*EX_G*s,0,0,w,h);
+    if(!n)nomsLointains(w,h,s)
+  }
+  return {niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
+})();

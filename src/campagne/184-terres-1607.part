@@ -119,11 +119,13 @@ const terres21=(()=>{
     const r=8,im=terroirs1607.toile(112,112),q=im.getContext('2d');
     q.translate(56,56);q.scale(r,r);
     projeter(q,[[0,0,1,null]],1);
+    const M=g.getTransform(),w=g.canvas.width/M.a*s,h=g.canvas.height/M.d*s;
     const bati=[];
     for(const {objets} of tuiles)for(const objet of objets){
       const [x,y,a,t]=objet;
       if(t)bati.push(objet);
-      else if(a*s>=.72)g.drawImage(im,x-7*a,y-7*a,14*a,14*a)
+      else if(a*s>=1.25&&x*s+view.ox>=-7*a*s&&y*s+view.oy>=-7*a*s&&
+          x*s+view.ox<w+7*a*s&&y*s+view.oy<h+7*a*s)g.drawImage(im,x-7*a,y-7*a,14*a,14*a)
     }
     projeter(g,bati,1)
   }
@@ -158,7 +160,7 @@ const terres21=(()=>{
         if(x<w&&y<h&&x+l>0&&y+l>0)g.drawImage(ornieres(t,pas),x,y,l,l)
       }
     }
-    if(densite>.012){
+    if(densite>.012&&!cameraCarte.incomplete){
       g.globalAlpha=densite;
       g.drawImage(calque(ombres,cle+'/'+dx+'/'+dy,w,h,s,q=>foret(q,tuiles,s)),0,0,w,h)
     }

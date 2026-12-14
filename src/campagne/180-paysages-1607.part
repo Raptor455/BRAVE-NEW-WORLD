@@ -272,8 +272,8 @@ const paysage1607=(()=>{
       rond(ctx,'#342413',n.x,n.y,3.1/s);rond(ctx,'#f9dfaa',n.x,n.y,1.95/s);ctx.restore();
       return R
     }
-    if(R<12||cameraCarte.rapide){
-      if(R>=12&&campagne17.apercu(n,s,R))return R;
+    if(R<12||cameraCarte.rapide||echelles1607.niveau(s)<2){
+      if(R>=12&&echelles1607.niveau(s)===2&&campagne17.apercu(n,s,R))return R;
       silhouette(n,s,R);return R
     }
     const {b,d}=etat(n);
