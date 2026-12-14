@@ -121,10 +121,11 @@ async function main() {
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
   // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
-  if (['passages','camera','echelles','paris','fluidite','gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
+  if (['arrivee','passages','camera','echelles','paris','fluidite','gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
-      if (SEUL === 'passages') await require('./passages.js')(p, RAPPORT);
+      if (SEUL === 'arrivee') await require('./arrivee.js')(p, RAPPORT);
+      else if (SEUL === 'passages') await require('./passages.js')(p, RAPPORT);
       else if (SEUL === 'camera') await require('./camera.js')(p, RAPPORT);
       else if (SEUL === 'echelles') await require('./echelles.js')(p, RAPPORT);
       else if (SEUL === 'paris') await require('./paris.js')(p, RAPPORT);

@@ -170,7 +170,7 @@ const terres21=(()=>{
     C.grain=M.grain;C.humid=M.humid;
     // Le ciel reste vivant en mouvement. Ne pas recalculer les ombres
     // de chaque arbre, ni les ornières, avant l'arrêt de la caméra.
-    if(cameraCarte.rapide)return;
+    if(cameraCarte.rapide||cameraCarte.lot)return;
     const longueur=.33+1.44*(1-ss(.01,.91,C.soleil));
     dx=Math.round(-longueur*C.est*32)/32;
     dy=Math.round(-longueur*(.32+.42*(1-abs(C.est)))*32)/32;
@@ -211,7 +211,7 @@ const terres21=(()=>{
   function air(g,w,h,s,C){
     const W=min(cameraCarte.rapide?42:86,Math.ceil(w/20)),H=min(cameraCarte.rapide?32:64,Math.ceil(h/20));
     if(!W||!H)return;
-    const cle=[w,h,view.ox,view.oy,s].join('/');
+    const cle=[W,H,w,h,view.ox,view.oy,s].join('/');
     const frame=[cle,C.t,C.heure,C.grain,C.force].join('/');
     if(frame!==instant){
       if(!masque||masque.width!==W||masque.height!==H){

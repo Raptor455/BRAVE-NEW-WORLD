@@ -81,11 +81,30 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
+  const p=cameraCarte.panorama;
+  if(c&&p?.P.key===key&&p.partie===S&&p.generation===TGEN){
+    p.im=c;
+    if(cameraCarte.lot){
+      if(drawLAEA.fond)drawLAEA.fond.cle=null;
+      reveillerCarte()
+    }
+  }
   PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
 paintRelief=function(w,h){
-  if(!DEM)return;const P=perfRP(view.s,view.ox,view.oy,w,h);let E=PERF.cache.get(P.key);
+  if(!DEM)return;
+  if(cameraCarte.bloc){
+    const taille=TS/view.s;
+    ctx.save();if(view.s>=2)ctx.clip(landSmooth);
+    ctx.imageSmoothingEnabled=true;
+    for(const {P,E} of cameraCarte.bloc){
+      const n=taille/P.pk;
+      if(E.c)ctx.drawImage(E.c,0,0,n,n,P.wx0,P.wy0,taille,taille)
+    }
+    ctx.restore();return
+  }
+  const P=perfRP(view.s,view.ox,view.oy,w,h);let E=PERF.cache.get(P.key);
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
@@ -162,9 +181,64 @@ function perfPump(){if(!PERF.ok)return;for(const W of PERF.W){if(!W.ready||W.bus
 // le nombre de pixels et le niveau de relief soient strictement identiques.
 const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS,cameraCarte.resTuiles||dpr);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
-function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
+function perfWant(list,ensemble){
+  PERF.queue=[];
+  if(ensemble&&!PERF.cache.has(ensemble.key)&&!PERF.pend.has(ensemble.key))
+    PERF.queue.push({P:ensemble});
+  const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
 function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h,pad);view=keep;const [i0,i1,j0,j1]=r,cx=(i0+i1)/2,cy=(j0+j1)/2,out=[];
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&(v!==keep||tuileUtile(i,j,L)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
+// Sur la carte régionale, les masques de côte et les tracés des pays
+// coûtent bien plus que les pixels d'une tuile. Dessiner une petite grappe
+// puis ranger chaque carré dans le cache habituel, sans changer son échelle.
+// Chaque relief a sa propre saison et reste calculé par les ouvriers.
+function perfRegion(L,todo){
+  const pretes=[];
+  for(const [,i,j] of todo){
+    const P=perfTileP(L,i,j),E=PERF.cache.get(P.key);
+    if(E)pretes.push({i,j,P,E})
+  }
+  if(!pretes.length)return;
+  if(pretes.length<4&&todo.length>pretes.length)return;
+  const {i:x,j:y}=pretes[0];
+  // Deux colonnes et deux lignes au plus pour ne pas reporter le coût
+  // d'une région entière sur une seule image.
+  const voisins=pretes.filter(t=>Math.abs(x-t.i)<=1&&Math.abs(y-t.j)<=1);
+  const dx=voisins.some(t=>t.i>x)?1:-1,dy=voisins.some(t=>t.j>y)?1:-1;
+  const lot=voisins.filter(t=>(t.i-x)*dx>=0&&(t.j-y)*dy>=0);
+  const a=Math.min(...lot.map(t=>t.i)),b=Math.min(...lot.map(t=>t.j));
+  const W=TS*(1+Math.max(...lot.map(t=>t.i))-a);
+  const H=TS*(1+Math.max(...lot.map(t=>t.j))-b);
+  const r=cameraCarte.resTuiles||dpr,pixels=Math.round(TS*r);
+  const im=perfRegion.im||(perfRegion.im=document.createElement('canvas'));
+  if(im.width!==pixels*2)im.width=im.height=pixels*2;
+  const ancien=view,g=ctx,d=dpr;
+  try{
+    ctx=im.getContext('2d',{willReadFrequently:true});
+    ctx.save();
+    view={s:2**L,ox:-a*TS,oy:-b*TS};dpr=r;cameraCarte.bloc=lot;
+    drawStatic(W,H)
+  }finally{
+    if(ctx&&ctx!==g)ctx.restore();
+    ctx=g;view=ancien;dpr=d;cameraCarte.bloc=null
+  }
+  const debut=performance.now();
+  for(const {i,j} of lot){
+    const key=L+'/'+i+'/'+j;
+    const c=document.createElement('canvas');c.width=c.height=pixels;
+    const g=c.getContext('2d');
+    g.drawImage(im,(i-a)*pixels,(j-b)*pixels,pixels,pixels,0,0,pixels,pixels);
+    TILES.get(key)?.bmp?.close();TILES.delete(key);
+    TILES.set(key,{i,j,L,gen:TGEN,dpr:r,debut,c,g});
+    PERF.stats.tiles++
+  }
+  cameraCarte.finTuiles=debut+210;
+  for(const [k,t] of TILES){
+    if(TILES.size<=TMAX)break;
+    if(t.L===LMIN)continue;
+    t.bmp?.close();TILES.delete(k)
+  }
+}
 // remplace la boucle « tuiles à dessiner » de draw()
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
@@ -182,20 +256,24 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   if(PERF.ok){const want=[];if(TL!==L||tv!==view)for(const [,i,j] of perfTilesOf(TL,tv,w,h,0))want.push([TL,i,j]);
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
-    perfWant(want)}
+    const p=cameraCarte.lot&&cameraCarte.panorama;
+    perfWant(want,p&&!p.im?p.P:null)}
   // Une fois l'écran couvert, les workers peuvent anticiper le relief.
   // Ne pas bloquer une marche pour peindre la couronne invisible ou la
   // vue du continent à des kilomètres de la caméra.
   if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
   if(MONDE&&L>=4&&!echelles1607.cultures.pret(...toWorld(w*.5,h*.5)))return;
+  if(MONDE&&PERF.ok&&cameraCarte.lot&&L<=1&&L>=0&&miss0&&dpr===1){
+    perfRegion(L,todo);return
+  }
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:MONDE?6:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){
     const ready=!PERF.ok||PERF.cache.has(perfTileP(L,i,j).key);
     if(!ready)continue;
     const cached=PERF.cache.has(perfTileP(L,i,j).key),est=(cached?PERF.est[L]:PERF.estF[L])||(cached?5:25),el=performance.now()-t0;
-    if(n&&(MONDE&&L>=4||el+est>budget))break;
+    if(n&&(MONDE&&(L>=4||cameraCarte.lot)||el+est>budget))break;
     if(!n&&moving&&est>budget&&(ZT||!PERF.fail&&PERF.ok))break;   // pendant un zoom : on étire les tuiles existantes
     const t=performance.now();renderTileAt(L,i,j);const dt=performance.now()-t;n++;PERF.stats.tiles++;
     const tab=cached?PERF.est:PERF.estF;tab[L]=tab[L]?tab[L]*.7+dt*.3:dt}

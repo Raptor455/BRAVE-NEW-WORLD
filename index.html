@@ -3255,8 +3255,23 @@ function mdPump(){if(!MD.ok)return;MD.n++;
 // charge tout de suite (en attendant) les tuiles d'un rectangle : pour un calcul qui doit être exact (début de partie, contrôle)
 async function mdEnsure(x0,y0,x1,y1){mdWant(x0,y0,x1,y1);const L=[...MD.want];MD.want.clear();await Promise.all(L.map(k=>MD.T[k]===undefined&&!MD.load.has(k)?mdFetch(k):null))}
 // à chaque image : demandes de tuiles de temps en temps ; les tuiles de fond touchées par une tuile arrivée sont à redessiner
-function mdFrame(){if(++MD.fr%15===0)mdPump();if(!MD_DIRTY.length)return;
-  for(const [x0,y0,x1,y1] of MD_DIRTY)for(const [k,T] of TILES){const q=k.split('/'),sz=TS/2**+q[0],i=+q[1],j=+q[2];if(i*sz<x1&&(i+1)*sz>x0&&j*sz<y1&&(j+1)*sz>y0)T.gen=-1}
+function mdFrame(){
+  if(++MD.fr%15===0)mdPump();
+  // Dans la vue régionale la plus large, une tuile couvre 256 km.
+  // L'arrivée de données locales ne doit pas refaire successivement
+  // les mêmes carrés. Reporter leur seul rafraîchissement graphique
+  // au départ de ce niveau. La simulation reçoit les données aussitôt.
+  const region=NORD&&lvlOf(view.s)===0;
+  if(!region&&MD.report){
+    for(const T of TILES.values())if(T.report){T.gen=-1;T.report=false}
+    MD.report=false
+  }
+  if(!MD_DIRTY.length)return;
+  for(const [x0,y0,x1,y1] of MD_DIRTY)for(const [k,T] of TILES){const q=k.split('/'),sz=TS/2**+q[0],i=+q[1],j=+q[2];if(i*sz<x1&&(i+1)*sz>x0&&j*sz<y1&&(j+1)*sz>y0){
+      if(region&&T.L===0&&T.gen===TGEN){T.report=true;MD.report=true}
+      else T.gen=-1
+    }
+  }
   for(const r of MD_DIRTY)perfDirty(...r);MD_DIRTY=[]}
 /* ================= PROJECTION (km) ================= */
 const LON0=-10.5,LAT1=47.5,KX=111.32*Math.cos(38*Math.PI/180),KY=111.32,MW=MONDE?LAEA.W:42*KX,MH=MONDE?LAEA.H:18.5*KY;
@@ -5339,7 +5354,7 @@ function messageCarte(texte){
 function relancerCarte(secours=false){
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
-  c.passage=null;c.reserve=null;c.prevision=null;
+  c.passage=null;c.reserve=null;c.prevision=null;c.panorama=null;c.lot=null;c.raccord=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
   c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.franchit=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
@@ -5375,6 +5390,42 @@ cv.addEventListener('contextrestored',()=>{
 function reveillerCarte(){cameraCarte.reveil=true}
 for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
+// À l'arrêt, préparer les détails entre les images. Chaque créneau
+// libre accepte une tuile ou un groupe de petites tuiles. Le garde-fou rend la main au chemin
+// habituel en cas de navigateur sans créneaux ou de données trop lentes.
+function lotValide(q){
+  return q&&q.partie===S&&q.generation===TGEN&&!territoryDirty&&
+    q.s===view.s&&q.x===view.ox&&q.y===view.oy&&q.w===cv.width&&q.h===cv.height&&q.r===dpr
+}
+function avancerTerrain(q){
+  const c=cameraCarte;
+  if(q.attente||q.fini)return;
+  q.attente=true;
+  // Une campagne en marche peut ne laisser aucun créneau d'inactivité.
+  // Dans ce cas, rendre la main aux commandes après chaque petite tâche.
+  const avancer=delai=>{
+    q.attente=false;
+    if(c.lot!==q||c.rapide||ZT||drag||c.perdu||c.secours||!lotValide(q)||!PERF.ok||
+       nordGrille.cache!==q.g||delai&&!delai.didTimeout&&delai.timeRemaining()<3)return;
+    const {src,W,H}=q.g,depart=performance.now(),ancien=view;
+    try{
+      view=nordRendu=src;
+      const avant=PERF.stats.tiles;
+      perfTiles(q.L,W,H,1,depart,depart-180);
+      if(PERF.stats.tiles>avant)q.progression=performance.now();
+      if(!perfTilesOf(q.L,view,W,H,0).length){q.fini=true;reveillerCarte()}
+    }catch(e){
+      // Revenir au dessin ordinaire qui sait gérer et signaler une panne.
+      console.warn('Préparation du terrain',e);c.lot=null;reveillerCarte()
+    }finally{
+      view=ancien;nordRendu=null;
+      PERF.t.draw+=performance.now()-depart
+    }
+    if(!q.fini&&c.lot===q&&!S.paused)avancerTerrain(q)
+  };
+  if(S.paused)requestIdleCallback(avancer,{timeout:32});
+  else setTimeout(avancer,5)
+}
 function imageCarte(now,avance){
   const c=cameraCarte;
   const precedent=c.niveau;
@@ -5390,11 +5441,18 @@ function imageCarte(now,avance){
     if(MONDE&&echelles1607.niveau(ZT.s)!==c.niveau)c.franchit=true;
     if(Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true
   }
+  if(c.lot){
+    if(rapide||!lotValide(c.lot)||!PERF.ok||nordGL.actif||c.secours||
+       c.lot.g!==nordGrille.cache||now-c.lot.debut>9000||now-(c.lot.progression||c.lot.debut)>2200){
+      c.lot=null;c.reveil=true
+    }else avancerTerrain(c.lot)
+  }
+  if(rapide||c.secours||c.raccord&&!lotValide(c.raccord))c.raccord=null;
   if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
-  const fondu=MONDE&&c.fondu>0&&!c.incomplete;
+  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord);
   // À la fin du lissage en pause, attendre le retour de la vue nette
   // sans agrandir à nouveau le même dessin à chaque rafraîchissement.
   const identique=rapide&&c.rapide&&S.paused&&!ZT&&!c.passage&&cle===c.vue&&
@@ -5403,7 +5461,7 @@ function imageCarte(now,avance){
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
   if(!actif){
-    if(!c.incomplete&&attente<480)return;
+    if(c.lot||!c.incomplete&&attente<480)return;
     if(c.incomplete&&NORD&&attente<155){
       // En pause les tuiles peuvent avancer entre deux présentations.
       // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
@@ -5462,8 +5520,32 @@ function prevoirRelief(){
   const cle=[L,nombre,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
+  if(cible.s>=12&&ecart<=.25)campagne17.anticiper(cible);
   const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
-  perfWant(liste.map(([,i,j])=>[L,i,j]))
+  // D'abord un aperçu continu de l'emprise visible. Il utilise le même
+  // relief géographique que les tuiles, dans les deux ouvriers existants.
+  // Le pas est choisi pour limiter le calcul à environ 36 000 pixels.
+  let P;
+  if(liste.length&&cible.s>=.71&&ecart<=.25){
+    const repere=[cible.s,cle.split('/').slice(2).join('/')].join('/');
+    if(c.panorama?.repere===repere&&c.panorama.partie===S)P=c.panorama.P;
+    else{
+      const [a,b]=laeaI((w/2-cible.ox)/cible.s,(h/2-cible.oy)/cible.s);
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(const i of [-.55,0,.55])for(const j of [-.55,0,.55]){
+        const [x,y]=laeaF(Math.max(-156,Math.min(60,a+i*w/(NORD_X*cible.s))),
+          Math.max(-63,Math.min(84,b+j*h/(NORD_Y*cible.s))));
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+      }
+      const W=(x1-x0)*cible.s,H=(y1-y0)*cible.s;
+      if(W>0&&H>0){
+        P=perfRP(cible.s,-x0*cible.s,-y0*cible.s,W,H,Math.min(1,1.5*Math.sqrt(36000/(W*H))));
+        P.key='fond/'+P.key;
+        c.panorama={P,repere,partie:S,generation:TGEN}
+      }
+    }
+  }
+  perfWant(liste.map(([,i,j])=>[L,i,j]),P)
 }
 // L'ancienne projection n'est jamais une source de clics. Elle se
 // superpose brièvement à la nouvelle en coordonnées géographiques.
@@ -5490,6 +5572,12 @@ function estomperBords(im,part,[gauche,droite,haut,bas]=[0,0,0,0]){
   }
   g.restore()
 }
+function positionCadre(b,x,y){
+  const k=view.s/b.s,w=cv.clientWidth,h=cv.clientHeight;
+  const ox=w*(1-k)/2+(b.x-x)*NORD_X*view.s;
+  const oy=h*(1-k)/2+(y-b.y)*NORD_Y*view.s;
+  return {k,ox,oy,plein:ox<=.01&&oy<=.01&&ox+w*k>=w-.01&&oy+h*k>=h-.01}
+}
 function fondrePassage(){
   const c=cameraCarte,p=c.passage,{b}=p;
   const maintenant=performance.now();
@@ -5497,9 +5585,7 @@ function fondrePassage(){
   const distance=Math.abs(Math.log(view.s/p.s));
   const temps=Math.max((maintenant-p.debut)/120,distance/.23);
   if(temps>=.90||!cadreValide(b)){c.passage=null;return}
-  const [x,y]=nordCentre(),k=view.s/b.s;
-  const ox=cv.clientWidth*(1-k)/2+(b.x-x)*NORD_X*view.s;
-  const oy=cv.clientHeight*(1-k)/2+(y-b.y)*NORD_Y*view.s;
+  const {k,ox,oy}=positionCadre(b,...nordCentre());
   const f=k*dpr/b.r;
   if(k<1&&!p.bords){
     // Le dézoom dévoile du terrain au-delà des bords précédents.
@@ -5507,7 +5593,7 @@ function fondrePassage(){
     estomperBords(b.image,.12);p.bords=true
   }
   ctx.save();ctx.setTransform(f,0,0,f,ox*dpr,oy*dpr);
-  ctx.globalAlpha=(c.rafale?.53:.80)*(1-ss(0,1,temps));
+  ctx.globalAlpha=(p.plein?1:c.rafale?.53:.80)*(1-ss(0,1,temps));
   ctx.drawImage(b.image,0,0);ctx.restore()
 }
 function memoriserCadre(b){
@@ -5566,15 +5652,20 @@ function recadrageCarte(identique=false){
 function appliquerCadre(){
   const c=cameraCarte,base=c.cadre;
   const [x,y]=nordCentre();
-  const k=view.s/base.s;
+  const {k,ox,oy,plein}=positionCadre(base,x,y);
   if(k>=1-1e-9&&k<=1.36){
-    const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
-    const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
-    if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
+    if(plein){
       memoriserCadre(base);
       const im=base.image;
       const facteur=k*dpr/base.r;
-      ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
+      // À l'entrée d'une vue, garder un tour de plus le cadre précédent
+      // s'il couvre tout l'écran. Le nouveau est déjà calculé, mais son
+      // premier agrandissement ne se cumule pas avec sa projection.
+      const p=c.passage;
+      if(p&&p.debut===null&&!c.rafale&&cadreValide(p.b)&&positionCadre(p.b,x,y).plein)p.plein=true;
+      else{
+        ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore()
+      }
       const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
       for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
       if(S.nav){
@@ -5615,12 +5706,12 @@ function nordGrille(w,h){
   if(nordGrille.cache?.cle===cle)return nordGrille.cache;
   // À l'échelle régionale, agrandir les mailles seulement quand
   // la courbure à l'écran diminue. Conserver le maillage du monde.
-  const mouvement=Math.max(146,Math.sqrt(w*h/60),Math.min(460,Math.sqrt(s*28000)),Math.sqrt(s*13200));
+  const mouvement=Math.max(158,Math.sqrt(w*h/54),Math.min(490,Math.sqrt(s*30500)),Math.sqrt(s*14400));
   // Aux latitudes tempérées la déformation varie plus lentement.
   // Resserrer les mailles vers les pôles et en vue du monde.
   const latitude=Math.min(1,Math.max(0,(Math.abs(p)+h/(2*NORD_Y*s)-60)/18));
-  const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(16500-7900*latitude)));
-  const pas=Math.min(700,transit?mouvement:stable);
+  const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(23100-14500*latitude)));
+  const pas=Math.min(700,transit?Math.max(mouvement,stable):stable);
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
@@ -5636,7 +5727,7 @@ function nordGrille(w,h){
   // coins invisibles. Borner la projection de tous les sommets sur deux
   // axes obliques englobe aussi chaque triangle et ses coutures.
   let demande=null;
-  if(s>=3){
+  if(s>=.71){
     const axes=[pts[nx],pts[ny*(nx+1)]].map(b=>{
       const x=b.x-pts[0].x,y=b.y-pts[0].y;
       let lo=Infinity,hi=-Infinity;
@@ -5737,13 +5828,18 @@ function dessinerProjection(){
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
   }
   // Conserver le tampon net entre deux rafales de molette.
-  const nom=cameraCarte.rapide?'mouvement':'buffer';
+  // Tant que la mosaïque manque, conserver le tampon intermédiaire.
+  // Le tampon net est réservé à la restitution complète du paysage.
+  const attente=cameraCarte.auto&&!cameraCarte.rapide&&NORD&&!nordGL.actif&&
+    !cameraCarte.secours&&PERF.ok&&cameraCarte.niveau>0&&
+    (cameraCarte.lot&&!cameraCarte.lot.fini||cameraCarte.arrivee&&cameraCarte.incomplete);
+  const nom=cameraCarte.rapide||attente?'mouvement':'buffer';
   const c=drawLAEA[nom]||(drawLAEA[nom]=document.createElement('canvas'));
   // La rotation des axes peut tripler la surface hors écran. En mode
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
+  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):attente?1030000:cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
@@ -5884,7 +5980,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
-    if(MONDE&&L>=3){
+    if(MONDE&&L>=0){
       const p=2**L,x=i*TS/p,y=j*TS/p,a=x+TS/p,b=y+TS/p;
       cameraCarte.interieur=terreFerme(x-4,y-4,a+4,b+4)
     }
@@ -5894,7 +5990,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     cameraCarte.tuile=null;cameraCarte.interieur=false;
     try{terres21.fermer()}finally{ctx=keepCtx;view=keepView}
   }
-  T.gen=TGEN;T.dpr=dpr;
+  T.gen=TGEN;T.dpr=dpr;T.report=false;
   if(MONDE){
     T.i=i;T.j=j;T.debut=performance.now();
     cameraCarte.finTuiles=T.debut+210
@@ -5947,10 +6043,37 @@ function drawLAEA(w,h){
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
   if(!cameraCarte.rapide){
+    // Le premier cadre reste visible jusqu'à la couverture de la vue.
+    // Un changement de caméra invalide immédiatement les tâches en vol.
+    const c=cameraCarte,g=nordGrille.cache;
+    if(c.arrivee&&miss0&&NORD&&nordRendu&&g?.src===view&&!nordGL.actif&&PERF.ok&&
+       !PERFHUD?.test&&typeof requestIdleCallback==='function'&&miss0<TMAX*.75){
+      const v=c.vueEcran;
+      c.lot={g,L,debut:now,partie:S,generation:TGEN,s:v.s,x:v.ox,y:v.oy,
+        w:cv.width,h:cv.height,r:c.resTuiles};
+      // Les données locales ont pu invalider le premier aperçu juste
+      // avant l'arrêt. Redemander le cadre exact en priorité si nécessaire.
+      const p=c.panorama;
+      if(!p||p.partie!==S||p.generation!==TGEN||!p.im&&!PERF.cache.get(p.P.key)?.c||
+         p.P.wx0*s+view.ox>0||p.P.wy0*s+view.oy>0||
+         (p.P.wx0+p.P.pk*p.P.W)*s+view.ox<w||(p.P.wy0+p.P.pk*p.P.H)*s+view.oy<h){
+        const P=perfRP(s,view.ox+8,view.oy+8,w+16,h+16,Math.min(1,1.5*Math.sqrt(36000/(w*h))));
+        P.key='fond/'+P.key;c.panorama={P,partie:S,generation:TGEN}
+      }
+      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]),c.panorama.P)
+    }
+    if(c.lot){
+      if(!miss0){
+        c.raccord={...c.lot,debut:null};c.lot=null;c.finTuiles=0
+      }else{
+        c.lot.fini=false;
+        avancerTerrain(c.lot)
+      }
+    }
     // Ne pas cumuler sur la même image le calcul d'une nouvelle tuile
     // et la présentation d'un lot achevé en pause.
-    if(!NORD||!cameraCarte.arrivee&&(!S.paused||now-cameraCarte.relief>160))perfTiles(L,w,h,miss0,now,lastVT)
-    else if(cameraCarte.arrivee&&PERF.ok&&miss0)perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
+    if(!c.lot&&!c.raccord&&(!NORD||!c.arrivee&&(!S.paused||now-c.relief>160)))perfTiles(L,w,h,miss0,now,lastVT)
+    else if(!c.lot&&c.arrivee&&PERF.ok&&miss0)perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
   }
   else if(PERF.ok&&ZT&&(!NORD||nordGL.actif)){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.
@@ -5964,8 +6087,11 @@ function drawLAEA(w,h){
   // Le sol, les effets de lumière et les quartiers ont une fréquence
   // propre. La brume de guerre et tous les mobiles restent au premier plan.
   const fond=drawLAEA.fond||(drawLAEA.fond={});
-  const garder=MONDE&&s>=1&&!cameraCarte.rapide&&!S.paused&&!PERFHUD?.test&&!PERF.skip.dyn;
-  const cle=[vk,w,h,dpr,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
+  const c=cameraCarte;
+  const garder=MONDE&&!c.rapide&&(c.lot||c.raccord||s>=.71&&!S.paused)&&
+    !PERFHUD?.test&&!PERF.skip.dyn;
+  const signature=[vk,w,h,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
+  const cle=signature+'/'+dpr;
   const peindre=()=>{
     if(MONDE)echelles1607.terrain(w,h,s,now);
     else{
@@ -5987,7 +6113,18 @@ function drawLAEA(w,h){
     }
   };
   if(garder){
-    if(fond.cle!==cle||fond.partie!==S||now-fond.t>210||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
+    // Le fondu ne contient ni l'armée, ni la brume de guerre, ni les
+    // trajets. Ces informations restent calculées au premier plan.
+    const r=c.raccord;
+    if(r&&(fond.signature!==signature||fond.partie!==S||r.pause!==undefined&&r.pause!==S.paused||
+       S.day<fond.jour||S.day-fond.jour>.12||miss0))c.raccord=null;
+    if(c.raccord&&r.debut===null){
+      r.debut=now;r.pause=S.paused;
+      const precedent=fond.im;fond.im=fond.reserve;fond.reserve=precedent;
+      r.resolution=fond.resolution;
+      fond.cle=null
+    }
+    if(fond.cle!==cle||fond.partie!==S||!S.paused&&now-fond.t>210||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
       const destination=ctx,c=fond.im||(fond.im=document.createElement('canvas'));
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;
@@ -5995,10 +6132,19 @@ function drawLAEA(w,h){
         ctx=c.getContext('2d');if(nordRendu)nordTextes(ctx);
         peindre()
       }finally{ctx=destination}
-      Object.assign(fond,{cle,t:now,jour:S.day,partie:S,manque:!!miss0})
+      Object.assign(fond,{cle,signature,resolution:dpr,t:now,jour:S.day,partie:S,manque:!!miss0})
     }
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0)
-  }else{fond.cle=null;fond.partie=null;peindre()}
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0);
+    if(c.raccord){
+      const k=ss(0,165,now-r.debut);
+      if(k>=1)c.raccord=null;
+      else{
+        ctx.save();ctx.globalAlpha=1-k;
+        ctx.drawImage(fond.reserve,0,0,w*r.resolution,h*r.resolution,0,0,w*dpr,h*dpr);
+        ctx.restore()
+      }
+    }
+  }else{fond.cle=null;fond.partie=null;c.raccord=null;peindre()}
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   if(!PERF.skip.dyn){const _p=performance.now();drawDynamic(w,h,s,z,inV);nomsLointains(w,h,s);PERF.t.dyn+=performance.now()-_p}
 }
@@ -13313,11 +13459,30 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
+  const p=cameraCarte.panorama;
+  if(c&&p?.P.key===key&&p.partie===S&&p.generation===TGEN){
+    p.im=c;
+    if(cameraCarte.lot){
+      if(drawLAEA.fond)drawLAEA.fond.cle=null;
+      reveillerCarte()
+    }
+  }
   PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
 paintRelief=function(w,h){
-  if(!DEM)return;const P=perfRP(view.s,view.ox,view.oy,w,h);let E=PERF.cache.get(P.key);
+  if(!DEM)return;
+  if(cameraCarte.bloc){
+    const taille=TS/view.s;
+    ctx.save();if(view.s>=2)ctx.clip(landSmooth);
+    ctx.imageSmoothingEnabled=true;
+    for(const {P,E} of cameraCarte.bloc){
+      const n=taille/P.pk;
+      if(E.c)ctx.drawImage(E.c,0,0,n,n,P.wx0,P.wy0,taille,taille)
+    }
+    ctx.restore();return
+  }
+  const P=perfRP(view.s,view.ox,view.oy,w,h);let E=PERF.cache.get(P.key);
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
@@ -13394,9 +13559,64 @@ function perfPump(){if(!PERF.ok)return;for(const W of PERF.W){if(!W.ready||W.bus
 // le nombre de pixels et le niveau de relief soient strictement identiques.
 const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS,cameraCarte.resTuiles||dpr);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
-function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
+function perfWant(list,ensemble){
+  PERF.queue=[];
+  if(ensemble&&!PERF.cache.has(ensemble.key)&&!PERF.pend.has(ensemble.key))
+    PERF.queue.push({P:ensemble});
+  const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
 function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h,pad);view=keep;const [i0,i1,j0,j1]=r,cx=(i0+i1)/2,cy=(j0+j1)/2,out=[];
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&(v!==keep||tuileUtile(i,j,L)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
+// Sur la carte régionale, les masques de côte et les tracés des pays
+// coûtent bien plus que les pixels d'une tuile. Dessiner une petite grappe
+// puis ranger chaque carré dans le cache habituel, sans changer son échelle.
+// Chaque relief a sa propre saison et reste calculé par les ouvriers.
+function perfRegion(L,todo){
+  const pretes=[];
+  for(const [,i,j] of todo){
+    const P=perfTileP(L,i,j),E=PERF.cache.get(P.key);
+    if(E)pretes.push({i,j,P,E})
+  }
+  if(!pretes.length)return;
+  if(pretes.length<4&&todo.length>pretes.length)return;
+  const {i:x,j:y}=pretes[0];
+  // Deux colonnes et deux lignes au plus pour ne pas reporter le coût
+  // d'une région entière sur une seule image.
+  const voisins=pretes.filter(t=>Math.abs(x-t.i)<=1&&Math.abs(y-t.j)<=1);
+  const dx=voisins.some(t=>t.i>x)?1:-1,dy=voisins.some(t=>t.j>y)?1:-1;
+  const lot=voisins.filter(t=>(t.i-x)*dx>=0&&(t.j-y)*dy>=0);
+  const a=Math.min(...lot.map(t=>t.i)),b=Math.min(...lot.map(t=>t.j));
+  const W=TS*(1+Math.max(...lot.map(t=>t.i))-a);
+  const H=TS*(1+Math.max(...lot.map(t=>t.j))-b);
+  const r=cameraCarte.resTuiles||dpr,pixels=Math.round(TS*r);
+  const im=perfRegion.im||(perfRegion.im=document.createElement('canvas'));
+  if(im.width!==pixels*2)im.width=im.height=pixels*2;
+  const ancien=view,g=ctx,d=dpr;
+  try{
+    ctx=im.getContext('2d',{willReadFrequently:true});
+    ctx.save();
+    view={s:2**L,ox:-a*TS,oy:-b*TS};dpr=r;cameraCarte.bloc=lot;
+    drawStatic(W,H)
+  }finally{
+    if(ctx&&ctx!==g)ctx.restore();
+    ctx=g;view=ancien;dpr=d;cameraCarte.bloc=null
+  }
+  const debut=performance.now();
+  for(const {i,j} of lot){
+    const key=L+'/'+i+'/'+j;
+    const c=document.createElement('canvas');c.width=c.height=pixels;
+    const g=c.getContext('2d');
+    g.drawImage(im,(i-a)*pixels,(j-b)*pixels,pixels,pixels,0,0,pixels,pixels);
+    TILES.get(key)?.bmp?.close();TILES.delete(key);
+    TILES.set(key,{i,j,L,gen:TGEN,dpr:r,debut,c,g});
+    PERF.stats.tiles++
+  }
+  cameraCarte.finTuiles=debut+210;
+  for(const [k,t] of TILES){
+    if(TILES.size<=TMAX)break;
+    if(t.L===LMIN)continue;
+    t.bmp?.close();TILES.delete(k)
+  }
+}
 // remplace la boucle « tuiles à dessiner » de draw()
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
@@ -13414,20 +13634,24 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   if(PERF.ok){const want=[];if(TL!==L||tv!==view)for(const [,i,j] of perfTilesOf(TL,tv,w,h,0))want.push([TL,i,j]);
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
-    perfWant(want)}
+    const p=cameraCarte.lot&&cameraCarte.panorama;
+    perfWant(want,p&&!p.im?p.P:null)}
   // Une fois l'écran couvert, les workers peuvent anticiper le relief.
   // Ne pas bloquer une marche pour peindre la couronne invisible ou la
   // vue du continent à des kilomètres de la caméra.
   if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
   if(MONDE&&L>=4&&!echelles1607.cultures.pret(...toWorld(w*.5,h*.5)))return;
+  if(MONDE&&PERF.ok&&cameraCarte.lot&&L<=1&&L>=0&&miss0&&dpr===1){
+    perfRegion(L,todo);return
+  }
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:MONDE?6:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){
     const ready=!PERF.ok||PERF.cache.has(perfTileP(L,i,j).key);
     if(!ready)continue;
     const cached=PERF.cache.has(perfTileP(L,i,j).key),est=(cached?PERF.est[L]:PERF.estF[L])||(cached?5:25),el=performance.now()-t0;
-    if(n&&(MONDE&&L>=4||el+est>budget))break;
+    if(n&&(MONDE&&(L>=4||cameraCarte.lot)||el+est>budget))break;
     if(!n&&moving&&est>budget&&(ZT||!PERF.fail&&PERF.ok))break;   // pendant un zoom : on étire les tuiles existantes
     const t=performance.now();renderTileAt(L,i,j);const dt=performance.now()-t;n++;PERF.stats.tiles++;
     const tab=cached?PERF.est:PERF.estF;tab[L]=tab[L]?tab[L]*.7+dt*.3:dt}
@@ -26616,8 +26840,8 @@ const campagne17=(()=>{
     const [l,p]=unprj(x,y),[l0,p0]=unprj(n.x,n.y);
     return angle((l-l0)*NORD_X,(p0-p)*NORD_Y)
   }
-  function voies(n){
-    const adj=ADJ[n.i]||[],cle=adj.length+':'+!!nordRendu;
+  function voies(n,nord=!!nordRendu){
+    const adj=ADJ[n.i]||[],cle=adj.length+':'+nord;
     const ancien=axes.get(n);
     if(ancien&&ancien.cle===cle&&ancien.adj===adj)return ancien;
     const mer=n.port&&n.anch?cap(n,...n.anch):Math.PI/2;
@@ -26630,7 +26854,7 @@ const campagne17=(()=>{
       for(let i=0;i<chemin.length;i++){
         const [x,y]=chemin[e.a===n.i?i:chemin.length-1-i];
         const [l,p]=unprj(x,y);
-        pts.push(nordRendu?[(l-lon)*NORD_X,(lat-p)*NORD_Y]:[x-n.x,y-n.y]);
+        pts.push(nord?[(l-lon)*NORD_X,(lat-p)*NORD_Y]:[x-n.x,y-n.y]);
         if(Math.hypot(x-n.x,y-n.y)>14)break
       }
       traces.push(pts);
@@ -27213,10 +27437,37 @@ const campagne17=(()=>{
   // étapes. Seul un plan fini peut remplacer l'aperçu. La file est bornée
   // et les tâches hors champ sont abandonnées au prochain déplacement.
   const chantiers=new Map();
-  function avancerPlans(){
-    const fin=performance.now()+5;
+  // Anticiper uniquement le plan de la ville visée. Les ports doivent
+  // attendre le calcul précis de leur rive dans la projection d'arrivée.
+  let attente;
+  function anticiper(v){
+    if(typeof requestIdleCallback!=='function')return;
+    const [lon,lat]=laeaI((cv.clientWidth*.5-v.ox)/v.s,(cv.clientHeight*.5-v.oy)/v.s);
+    let distance=Infinity,site=null;
+    for(const n of N){
+      if(n.col||n.port||n.lon<=-11||n.lon>=30||n.lat<35||n.lat>=59)continue;
+      const x=(n.lon-lon)*NORD_X*v.s,y=(lat-n.lat)*NORD_Y*v.s;
+      if(Math.abs(x)>cv.clientWidth*.5||Math.abs(y)>cv.clientHeight*.5)continue;
+      const d=x*x+y*y;
+      if(d<distance&&paysage1607.rayon(n,v.s)>=12){site=n;distance=d}
+    }
+    if(!site)return;
+    const {b,d}=paysage1607.etat(site);
+    const pret=plan(site,v.s,b,d,paysage1607.rayon(site,v.s),true,v);
+    if(pret!==false)return;
+    const t=attente={v,partie:S};
+    function suite(delai){
+      if(attente!==t||S!==t.partie||!cameraCarte.rapide||drag||cameraCarte.secours||
+          (ZT?ZT.s!==v.s:Math.abs(view.s-v.s)>.0001))return;
+      if(delai.timeRemaining()>3)avancerPlans(v,2);
+      if(chantiers.size)requestIdleCallback(suite)
+    }
+    requestIdleCallback(suite)
+  }
+  function avancerPlans(cible=view,budget=5){
+    const fin=performance.now()+budget;
     for(const [cle,t] of chantiers){
-      if(t.partie!==S||t.zoom!==view.s||t.ox!==view.ox||t.oy!==view.oy){
+      if(t.partie!==S||Math.abs(t.zoom-cible.s)>.0001||Math.abs(t.ox-cible.ox)>.1||Math.abs(t.oy-cible.oy)>.1){
         chantiers.delete(cle);continue
       }
       do{
@@ -27248,11 +27499,11 @@ const campagne17=(()=>{
   }
   // Un rendu ponctuel attend un plan complet dans la toile de l'appelant.
   // Seule la carte animée peut consommer les étapes sur plusieurs images.
-  function plan(n,s,b,d,R,progressif=false){
+  function plan(n,s,b,d,R,progressif=false,cible=null){
     const m=ctx.getTransform();
     const marge=(n.port?140:93)*Math.max(Math.hypot(m.a,m.c),Math.hypot(m.b,m.d));
-    if(m.e < -marge||m.f < -marge||m.e>ctx.canvas.width+marge||m.f>ctx.canvas.height+marge)return;
-    const A=voies(n),region=terroirs1607.region(n.lon,n.lat);
+    if(!cible&&(m.e < -marge||m.f < -marge||m.e>ctx.canvas.width+marge||m.f>ctx.canvas.height+marge))return;
+    const A=voies(n,!!cible||!!nordRendu),region=terroirs1607.region(n.lon,n.lat);
     if(n.port&&A.rive===undefined)A.rive=rivage(n,A.mer);
     if(A.rive)A.mer=A.rive.axe;
     const f=s>=46?4:s>=14?2.5:1.44;
@@ -27269,7 +27520,7 @@ const campagne17=(()=>{
         g.translate(dessin.width*.5,dessin.height*.5);g.scale(f,f);
         const generateur=quartier(g,n,{...b},d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
         if(progressif){
-          const v=cameraCarte.vueEcran||view;
+          const v=cible||cameraCarte.vueEcran||view;
           chantiers.set(cle,{dessin,generateur,site:n,partie:S,zoom:v.s,ox:v.ox,oy:v.oy})
         }else{
           let resultat;
@@ -27280,6 +27531,7 @@ const campagne17=(()=>{
       }
       if(!im)return false
     }
+    if(cible)return true;
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
     if(!cameraCarte.rapide&&s>=12)terres21.ville(ctx,im.lot.ombres);
@@ -27807,7 +28059,7 @@ const campagne17=(()=>{
       charroi(ctx,t+j*2,j%2===0,(e.b+j)%6);ctx.restore()
     }
   }
-  return {plan,apercu,avancerPlans,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
+  return {plan,apercu,anticiper,avancerPlans,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
 })();
 /* ================= CAMPAGNE 1607 · MER ET LITTORAL ================= */
 // Uniquement du dessin. Les cases, les positions et le temps appartiennent
@@ -28386,8 +28638,11 @@ const horizon20=(()=>{
   let voile;
   function lumiere(g,w,h,s){
     const C=courant,{t,nuit,or,grain,est,force,u,v}=C;
-    const W=Math.ceil(w*.17),H=Math.ceil(h*.17),ecran=g;
-    const signature=[view.ox,view.oy,s,w,h,t,C.heure,grain,force].join('/');
+    // Les couches de nuages sont diffuses. Limiter leur coût pendant la
+    // molette, tout en conservant le ciel, le vent et la pluie.
+    const f=cameraCarte.rapide?.09:cameraCarte.lot?.12:.17;
+    const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
+    const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force].join('/');
     if(signature===cleVoile){
       ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
     }
@@ -28457,7 +28712,7 @@ const horizon20=(()=>{
       }
     }
     if(grain>.015){
-      const R=hasard(599036),n=min(3100,w*h*.00079);
+      const R=hasard(599036),n=min(cameraCarte.rapide?1050:3100,w*h*.00079);
       for(let j=0;j<3;j++){
         g.beginPath();g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.strokeStyle='#e5f4fa';
         for(let i=j;i<n;i+=3){
@@ -28942,7 +29197,7 @@ const terres21=(()=>{
     C.grain=M.grain;C.humid=M.humid;
     // Le ciel reste vivant en mouvement. Ne pas recalculer les ombres
     // de chaque arbre, ni les ornières, avant l'arrêt de la caméra.
-    if(cameraCarte.rapide)return;
+    if(cameraCarte.rapide||cameraCarte.lot)return;
     const longueur=.33+1.44*(1-ss(.01,.91,C.soleil));
     dx=Math.round(-longueur*C.est*32)/32;
     dy=Math.round(-longueur*(.32+.42*(1-abs(C.est)))*32)/32;
@@ -28983,7 +29238,7 @@ const terres21=(()=>{
   function air(g,w,h,s,C){
     const W=min(cameraCarte.rapide?42:86,Math.ceil(w/20)),H=min(cameraCarte.rapide?32:64,Math.ceil(h/20));
     if(!W||!H)return;
-    const cle=[w,h,view.ox,view.oy,s].join('/');
+    const cle=[W,H,w,h,view.ox,view.oy,s].join('/');
     const frame=[cle,C.t,C.heure,C.grain,C.force].join('/');
     if(frame!==instant){
       if(!masque||masque.width!==W||masque.height!==H){
@@ -29204,6 +29459,48 @@ const echelles1607=(function creerEchelles(){
     estomperBords(g.canvas,.24,b);
     return g.canvas
   }
+  // À froid, les ponts et les colonnes ne doivent pas flotter sur un
+  // aplat. Réutiliser les mêmes tracés que la carte, sans parcelles ni
+  // animation et sans construire les textures sur le fil des commandes.
+  const traces=new WeakMap();
+  function axes(w,h,s){
+    const x0=-view.ox/s,y0=-view.oy/s,x1=x0+w/s,y1=y0+h/s;
+    const z=1/s,maxi=s<1?3:s<2.5?4:5;
+    ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,view.ox*dpr,view.oy*dpr);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.strokeStyle='#477f98';
+    for(let i=0;i<RIV.length;i++){
+      const o=RIVO[i],{b}=RIVD[i];
+      if(o>maxi||b[0]>x1+4||b[1]>y1+4||b[2]<x0-4||b[3]<y0-4)continue;
+      const r=RIV[i];
+      let p=traces.get(r);
+      if(!p){
+        p=new Path2D();p.moveTo(r[0][0],r[0][1]);
+        for(let k=1;k<r.length-1;k++){
+          const [x,y]=r[k],[a,b]=r[k+1];p.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2)
+        }
+        p.lineTo(...r.at(-1));traces.set(r,p)
+      }
+      ctx.lineWidth=Math.max(1.65*z,.25)*[0,2.2,1.6,1.2,.9,.7][o];
+      ctx.stroke(p)
+    }
+    const saison=season();
+    ctx.lineWidth=Math.max(1.55*z,.062);
+    for(const e of EDGES){
+      if(e.type==='mer'||e.type==='detroit'||!perfEdgeIn(e))continue;
+      let p=traces.get(e);
+      if(!p){
+        p=new Path2D();
+        const a=N[e.a],b=N[e.b];
+        if(e.cv)e.cv.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+        else{p.moveTo(a.x,a.y);p.lineTo(b.x,b.y)}
+        traces.set(e,p)
+      }
+      ctx.strokeStyle=edgeSnow(e,saison)?'#e8eff1':'#d6b07e';
+      ctx.stroke(p)
+    }
+    ctx.restore()
+  }
   function terrain(w,h,s,now){
     // La même mosaïque sert pendant le geste et après. Ne jamais revenir
     // au fond du monde à cause du seul franchissement d'un palier de zoom.
@@ -29216,6 +29513,7 @@ const echelles1607=(function creerEchelles(){
     if(PERF.skip.tiles){ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,W,H);return}
     for(const t of TILES.values()){
       if(t.L<0||t.gen!==TGEN||t.i==null)continue;
+      if(c.lot&&t.L===L&&t.debut>=c.lot.debut)continue;
       const taille=TS*s/2**t.L;
       const x=view.ox+t.i*taille,y=view.oy+t.j*taille;
       if(x>=w||y>=h||x+taille<=0||y+taille<=0)continue;
@@ -29227,6 +29525,22 @@ const echelles1607=(function creerEchelles(){
       drawLevel(L,w,h);return
     }
     fond(w,h,relief.c);
+    // Le travail de l'ouvrier sert immédiatement, sous les routes et les
+    // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
+    const panorama=c.panorama;
+    let couvert=false;
+    if(panorama?.partie===S&&panorama.generation===TGEN){
+      const {P}=panorama,im=panorama.im||PERF.cache.get(P.key)?.c;
+      if(im&&s>=.71){
+        const k=s*dpr,x=(view.ox+P.wx0*s)*dpr,y=(view.oy+P.wy0*s)*dpr;
+        const a=P.W*P.pk*k,b=P.H*P.pk*k;
+        if(x<=1&&y<=1&&x+a>=W-1&&y+b>=H-1){
+          ctx.save();ctx.globalAlpha=.87;
+          extraitCarte(ctx,im,x,y,a,b,0,0,W,H);
+          ctx.restore();panorama.affiche=couvert=true
+        }
+      }
+    }
     // Quand on quitte la carte politique, garder les frontières en
     // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
     if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
@@ -29235,6 +29549,7 @@ const echelles1607=(function creerEchelles(){
       extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
       ctx.restore()
     }
+    if(c.incomplete&&(c.lot||c.rapide&&!ZT)&&s>=.71)axes(w,h,s);
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));
@@ -29244,12 +29559,15 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.save();
     for(const k of ordre){
+      // Un fragment de ville vu seize fois trop petit fait une tache au
+      // milieu du plan régional. Préférer alors le relief continu.
+      if(couvert&&Math.abs(k-L)>=3)continue;
       const taille=TS*s/2**k;
       for(const t of couches.get(k)){
         const x=Math.floor((view.ox+t.i*taille)*dpr),y=Math.floor((view.oy+t.j*taille)*dpr);
         const u=Math.floor((view.ox+(t.i+1)*taille)*dpr),v=Math.floor((view.oy+(t.j+1)*taille)*dpr);
         if(x>=u||y>=v)continue;
-        let opacite=ss(0,210,now-t.debut);
+        let opacite=c.raccord&&k===L?1:ss(0,210,now-t.debut);
         if(opacite<1)c.fondu=Math.max(c.fondu,t.debut+210);
         if(k===haut&&couches.has(bas)){
           const parent=TILES.get(bas+'/'+Math.floor(t.i/2)+'/'+Math.floor(t.j/2));
