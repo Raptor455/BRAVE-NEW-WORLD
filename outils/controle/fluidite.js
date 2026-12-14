@@ -109,7 +109,12 @@ module.exports=async function fluidite(p,dir){
         Math.abs(paysage1607.echelleVillage(v,s)/s-paysage1607.echelleVillage(v,1))<1e-8
     })`));
   }
-  await p.ev('openWorkshop();true');
+  if(avant)await p.ev('openWorkshop();true');
+  else{
+    await p.ev('S.simple=1;nvBuild();true');
+    await p.click('#nvBar [data-g="arm"]');
+    await p.click('#nvDrop [data-nv="bWork"]');
+  }
   await p.waitForTimeout(600);
   if(!avant){
     await p.click('[data-page=collection]');

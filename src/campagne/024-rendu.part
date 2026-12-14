@@ -97,7 +97,24 @@ function imageCarte(now,avance){
   const actif=avance||rapide||c.rapide||c.reveil||cle!==c.vue||c.selection!==sel||
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
-  if(!actif&&attente<(c.incomplete?35:320))return;
+  if(!actif){
+    if(!c.incomplete&&attente<480)return;
+    if(c.incomplete&&NORD&&attente<155){
+      // En pause les tuiles peuvent avancer entre deux présentations.
+      // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
+      const g=nordGrille.cache;
+      if(g&&now-lastVT>140&&now-c.relief>24&&g.W>0&&g.H>0){
+        const debut=performance.now(),ancien=view;c.relief=now;
+        try{
+          view=nordRendu=g.src;
+          perfTiles(lvlOf(view.s),g.W,g.H,1,debut,lastVT)
+        }finally{view=ancien;nordRendu=null}
+        PERF.t.draw+=performance.now()-debut
+      }
+      return
+    }
+    if(attente<35)return
+  }
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
   if(!recadrageCarte(avance))draw();
@@ -333,7 +350,11 @@ function drawLAEA(w,h){
   const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&tuileUtile(i,j,L))m++;return m})();
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
-  if(!cameraCarte.rapide)perfTiles(L,w,h,miss0,now,lastVT);
+  if(!cameraCarte.rapide){
+    // Ne pas cumuler sur la même image le calcul d'une nouvelle tuile
+    // et la présentation d'un lot achevé en pause.
+    if(!NORD||!S.paused||now-cameraCarte.relief>160)perfTiles(L,w,h,miss0,now,lastVT)
+  }
   else if(PERF.ok&&ZT){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.
     const TL=lvlOf(ZT.s),vc=Object.assign({},view),k=ZT.s/s;

@@ -5323,7 +5323,24 @@ function imageCarte(now,avance){
   const actif=avance||rapide||c.rapide||c.reveil||cle!==c.vue||c.selection!==sel||
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
-  if(!actif&&attente<(c.incomplete?35:320))return;
+  if(!actif){
+    if(!c.incomplete&&attente<480)return;
+    if(c.incomplete&&NORD&&attente<155){
+      // En pause les tuiles peuvent avancer entre deux présentations.
+      // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
+      const g=nordGrille.cache;
+      if(g&&now-lastVT>140&&now-c.relief>24&&g.W>0&&g.H>0){
+        const debut=performance.now(),ancien=view;c.relief=now;
+        try{
+          view=nordRendu=g.src;
+          perfTiles(lvlOf(view.s),g.W,g.H,1,debut,lastVT)
+        }finally{view=ancien;nordRendu=null}
+        PERF.t.draw+=performance.now()-debut
+      }
+      return
+    }
+    if(attente<35)return
+  }
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
   if(!recadrageCarte(avance))draw();
@@ -5559,7 +5576,11 @@ function drawLAEA(w,h){
   const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&tuileUtile(i,j,L))m++;return m})();
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
-  if(!cameraCarte.rapide)perfTiles(L,w,h,miss0,now,lastVT);
+  if(!cameraCarte.rapide){
+    // Ne pas cumuler sur la même image le calcul d'une nouvelle tuile
+    // et la présentation d'un lot achevé en pause.
+    if(!NORD||!S.paused||now-cameraCarte.relief>160)perfTiles(L,w,h,miss0,now,lastVT)
+  }
   else if(PERF.ok&&ZT){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.
     const TL=lvlOf(ZT.s),vc=Object.assign({},view),k=ZT.s/s;
@@ -12947,7 +12968,7 @@ function perfDpr(){const d=Math.min(2,window.devicePixelRatio||1),r=perfResGet()
   return Math.max(Math.min(1,d),Math.min(d,Math.sqrt(2e6/(w*h))))}
 function perfResSet(v){try{localStorage.setItem(PERF_RES_K,v)}catch(e){}window.dispatchEvent(new Event('resize'));perfResRow(true)}
 function perfResRow(again){const c=$('mcard');if(!c)return;let d=$('perfRes');if(d&&!again)return;if(!d){d=document.createElement('div');d.id='perfRes';c.appendChild(d)}
-  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Plus bas, la carte est un peu moins nette mais plus fluide, surtout en plein écran ou avec l'affichage Windows réglé à 125-150 %.</p>`;
+  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Auto limite les pixels calculés hors écran. Pendant le zoom, les détails fins reviennent dès que la vue se stabilise. Pour gagner en fluidité sur un grand écran, essayez 75 %.</p>`;
   nordGL.menu(d);
   d.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>perfResSet(b.dataset.res))}
 {const _om=openMenu;openMenu=function(){const r=_om.apply(this,arguments);try{perfResRow()}catch(e){}return r}}
@@ -12962,11 +12983,11 @@ function perfHud(on){
   el.style.cssText='position:fixed;left:10px;top:90px;z-index:60;background:rgba(22,19,14,.94);border:1px solid rgba(214,184,120,.4);border-radius:6px;padding:8px 10px;font:13px/1.35 var(--ui,sans-serif);color:#efe6d2;min-width:250px;pointer-events:auto';
   document.body.appendChild(el);const H=PERFHUD={el,fr:[],last:performance.now(),raf:0,res:null,test:null};
   (function f(t){H.fr.push(t-H.last);H.last=t;H.raf=requestAnimationFrame(f)})(H.last);
-  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,T.n);const sm=fr.reduce((a,b)=>a+b,0),r={ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
+  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,fr.length);const sm=fr.reduce((a,b)=>a+b,0),r={cartes:sm?Math.round(T.n*1000/sm):0,ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
   const row=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#b5a98f">${k}</span><b style="font-weight:500">${v}</b></div>`;
   const render=r=>{const autre=Math.max(0,r.ms-r.sim-r.draw);
     el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b style="font-family:var(--display,serif);font-weight:400;font-size:15px">Performances</b><span><button type="button" data-p="test" style="min-height:24px;padding:1px 8px;font-size:12px">Test 12 s</button> <button type="button" data-p="x" style="min-height:24px;padding:1px 8px;font-size:12px">×</button></span></div>`+
-      row('Images par seconde',r.ips)+row('Temps par image',r.ms.toFixed(1)+' ms')+row('Images de plus de 50 ms',r.lent)+
+      row('Cadence du navigateur',r.ips+' Hz')+row('Dessins de carte par seconde',r.cartes)+row('Intervalle moyen',r.ms.toFixed(1)+' ms')+row('Intervalles de plus de 50 ms',r.lent)+
       row('· simulation',r.sim.toFixed(1)+' ms')+row('· dessin (calcul)',r.draw.toFixed(1)+' ms')+row('&nbsp;&nbsp;dont armées et animations',r.dyn.toFixed(1)+' ms')+row('· navigateur et carte graphique',autre.toFixed(1)+' ms')+
       row('Résolution',`${Math.round(dpr*100)} % · ${cv.width}×${cv.height}`)+row('Calcul du relief',PERF.ok?'en arrière-plan':PERF.fail?'direct (repli)':'…')+
       (H.test&&H.test.k<PERF_TESTS.length?`<p style="margin:6px 0 0;color:#d6b878">Test : ${PERF_TESTS[H.test.k][1]}… ne touchez à rien</p>`:'')+
@@ -18355,7 +18376,7 @@ details.garFold{margin:4px 0}details.garFold summary{cursor:pointer;padding:4px 
 //     guidés en tête de la liste « À faire » (choisir Hannibal, lancer le temps, marcher sur les consuls, livrer bataille, assiéger).
 //  2. Règles simples (case de l'écran de départ, gardée d'une partie à l'autre ; toujours mises pour la première partie) :
 //     le temps ne s'arrête plus que pour ce qui touche vos armées et vos villes (sièges, batailles, ennemis en vue, vivres,
-//     révoltes) ; les messages restent au journal. Les fenêtres avancées (atelier, commerce, logistique, agents, repères)
+//     révoltes) ; les messages restent au journal. Les fenêtres avancées (atelier hors de 1607, commerce, logistique, agents, repères)
 //     sont rangées, et la liste « À faire » ne propose plus les alliances possibles.
 //  3. Scénario 216 : les consuls Varron et Paul Émile marchent ensemble sur Hannibal, comme le dit le scénario (avant, ils
 //     partaient séparément assiéger Mediolanum et la première bataille venait au bout de deux mois).
@@ -18408,7 +18429,7 @@ function ppGuideTick(){const G=S&&S.guide;if(!G||G.fin)return;if(S.cur&&!G.bat)G
       if(!nouv.some(l=>PP_IMPORTANT.test(String(l&&(l.t||l.m)||l))))S.paused=false}}catch(e){}
   return r}}
 // règles simples : fenêtres avancées rangées
-{const _g=nvGroups;nvGroups=function(){const G=_g.apply(this,arguments);if(!ppSimple())return G;return G.map(g=>Object.assign({},g,{ids:g.ids.filter(id=>!PP_AVANCE.has(id))})).filter(g=>g.ids.length)}}
+{const _g=nvGroups;nvGroups=function(){const G=_g.apply(this,arguments);if(!ppSimple())return G;return G.map(g=>Object.assign({},g,{ids:g.ids.filter(id=>!PP_AVANCE.has(id)||(S.bnw===1607&&id==='bWork'))})).filter(g=>g.ids.length)}}
 // écran de départ : la première partie en tête, la case « règles simples » au-dessus de « Commencer »
 function ppStartCard(){const c=$('mcard');if(!c||c.querySelector('#ppFirst'))return;const sub=c.querySelector('p.sub');
   const d=document.createElement('div');d.id='ppFirst';d.className='rec';d.style.cssText='border:1px solid var(--gold,#d6b878);border-radius:6px;padding:10px 12px;margin:12px 0;background:rgba(214,184,120,.12)';
@@ -18416,7 +18437,7 @@ function ppStartCard(){const c=$('mcard');if(!c||c.querySelector('#ppFirst'))ret
   if(sub&&sub.nextSibling)sub.parentNode.insertBefore(d,sub.nextSibling);else c.prepend(d);
   $('ppGo').onclick=()=>{try{sessionStorage.setItem(PP_GUIDE,'1')}catch(e){}scenGo(()=>startScen('216','car','facile'),'216','car','facile')};
   const go=$('stGo'),row=go&&go.closest('.row');if(row&&!$('ppSimple')){const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:14px;cursor:pointer';
-    l.innerHTML=`<input type="checkbox" id="ppSimple" ${ppSimplePref?'checked':''} style="margin-top:3px"><span><b>Règles simples</b><br><span class="sub">Le temps ne s'arrête que pour vos armées et vos villes ; l'atelier, le commerce, la logistique, les agents et les repères sont rangés.</span></span>`;
+    l.innerHTML=`<input type="checkbox" id="ppSimple" ${ppSimplePref?'checked':''} style="margin-top:3px"><span><b>Règles simples</b><br><span class="sub">Seuls les événements de vos armées et de vos villes arrêtent le temps. Les menus avancés sont masqués. En 1607, l’atelier reste accessible dans Armées.</span></span>`;
     row.parentNode.insertBefore(l,row);$('ppSimple').onchange=e=>{ppSimplePref=e.target.checked;try{localStorage.setItem(PP_PREF,ppSimplePref?'1':'0')}catch(err){}}}}
 {const _mo=modal;modal=function(html){const r=_mo.apply(this,arguments);try{if(typeof html==='string'&&html.includes('id="stPeo"'))ppStartCard()}catch(e){console.error(e)}return r}}
 // menu Partie : passer d'un mode à l'autre en cours de partie

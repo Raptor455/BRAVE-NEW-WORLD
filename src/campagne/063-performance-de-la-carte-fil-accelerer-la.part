@@ -202,7 +202,7 @@ function perfDpr(){const d=Math.min(2,window.devicePixelRatio||1),r=perfResGet()
   return Math.max(Math.min(1,d),Math.min(d,Math.sqrt(2e6/(w*h))))}
 function perfResSet(v){try{localStorage.setItem(PERF_RES_K,v)}catch(e){}window.dispatchEvent(new Event('resize'));perfResRow(true)}
 function perfResRow(again){const c=$('mcard');if(!c)return;let d=$('perfRes');if(d&&!again)return;if(!d){d=document.createElement('div');d.id='perfRes';c.appendChild(d)}
-  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Plus bas, la carte est un peu moins nette mais plus fluide, surtout en plein écran ou avec l'affichage Windows réglé à 125-150 %.</p>`;
+  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Auto limite les pixels calculés hors écran. Pendant le zoom, les détails fins reviennent dès que la vue se stabilise. Pour gagner en fluidité sur un grand écran, essayez 75 %.</p>`;
   nordGL.menu(d);
   d.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>perfResSet(b.dataset.res))}
 {const _om=openMenu;openMenu=function(){const r=_om.apply(this,arguments);try{perfResRow()}catch(e){}return r}}
@@ -217,11 +217,11 @@ function perfHud(on){
   el.style.cssText='position:fixed;left:10px;top:90px;z-index:60;background:rgba(22,19,14,.94);border:1px solid rgba(214,184,120,.4);border-radius:6px;padding:8px 10px;font:13px/1.35 var(--ui,sans-serif);color:#efe6d2;min-width:250px;pointer-events:auto';
   document.body.appendChild(el);const H=PERFHUD={el,fr:[],last:performance.now(),raf:0,res:null,test:null};
   (function f(t){H.fr.push(t-H.last);H.last=t;H.raf=requestAnimationFrame(f)})(H.last);
-  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,T.n);const sm=fr.reduce((a,b)=>a+b,0),r={ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
+  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,fr.length);const sm=fr.reduce((a,b)=>a+b,0),r={cartes:sm?Math.round(T.n*1000/sm):0,ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
   const row=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#b5a98f">${k}</span><b style="font-weight:500">${v}</b></div>`;
   const render=r=>{const autre=Math.max(0,r.ms-r.sim-r.draw);
     el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b style="font-family:var(--display,serif);font-weight:400;font-size:15px">Performances</b><span><button type="button" data-p="test" style="min-height:24px;padding:1px 8px;font-size:12px">Test 12 s</button> <button type="button" data-p="x" style="min-height:24px;padding:1px 8px;font-size:12px">×</button></span></div>`+
-      row('Images par seconde',r.ips)+row('Temps par image',r.ms.toFixed(1)+' ms')+row('Images de plus de 50 ms',r.lent)+
+      row('Cadence du navigateur',r.ips+' Hz')+row('Dessins de carte par seconde',r.cartes)+row('Intervalle moyen',r.ms.toFixed(1)+' ms')+row('Intervalles de plus de 50 ms',r.lent)+
       row('· simulation',r.sim.toFixed(1)+' ms')+row('· dessin (calcul)',r.draw.toFixed(1)+' ms')+row('&nbsp;&nbsp;dont armées et animations',r.dyn.toFixed(1)+' ms')+row('· navigateur et carte graphique',autre.toFixed(1)+' ms')+
       row('Résolution',`${Math.round(dpr*100)} % · ${cv.width}×${cv.height}`)+row('Calcul du relief',PERF.ok?'en arrière-plan':PERF.fail?'direct (repli)':'…')+
       (H.test&&H.test.k<PERF_TESTS.length?`<p style="margin:6px 0 0;color:#d6b878">Test : ${PERF_TESTS[H.test.k][1]}… ne touchez à rien</p>`:'')+
