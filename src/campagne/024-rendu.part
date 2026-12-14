@@ -150,10 +150,12 @@ function avancerTerrain(q){
   const c=cameraCarte;
   if(q.attente||q.fini)return;
   q.attente=true;
-  requestIdleCallback(delai=>{
+  // Une campagne en marche peut ne laisser aucun créneau d'inactivité.
+  // Dans ce cas, rendre la main aux commandes après chaque petite tâche.
+  const avancer=delai=>{
     q.attente=false;
     if(c.lot!==q||c.rapide||ZT||drag||c.perdu||c.secours||!lotValide(q)||!PERF.ok||
-       nordGrille.cache!==q.g||!delai.didTimeout&&delai.timeRemaining()<3)return;
+       nordGrille.cache!==q.g||delai&&!delai.didTimeout&&delai.timeRemaining()<3)return;
     const {src,W,H}=q.g,depart=performance.now(),ancien=view;
     try{
       view=nordRendu=src;
@@ -168,7 +170,10 @@ function avancerTerrain(q){
       view=ancien;nordRendu=null;
       PERF.t.draw+=performance.now()-depart
     }
-  },{timeout:26})
+    if(!q.fini&&c.lot===q&&!S.paused)avancerTerrain(q)
+  };
+  if(S.paused)requestIdleCallback(avancer,{timeout:32});
+  else setTimeout(avancer,5)
 }
 function imageCarte(now,avance){
   const c=cameraCarte;
@@ -264,6 +269,7 @@ function prevoirRelief(){
   const cle=[L,nombre,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
+  if(cible.s>=12&&ecart<=.25)campagne17.anticiper(cible);
   const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
   // D'abord un aperçu continu de l'emprise visible. Il utilise le même
   // relief géographique que les tuiles, dans les deux ouvriers existants.

@@ -254,6 +254,7 @@ const echelles1607=(function creerEchelles(){
     // Le travail de l'ouvrier sert immédiatement, sous les routes et les
     // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
     const panorama=c.panorama;
+    let couvert=false;
     if(panorama?.partie===S&&panorama.generation===TGEN){
       const {P}=panorama,im=panorama.im||PERF.cache.get(P.key)?.c;
       if(im&&s>=.71){
@@ -262,7 +263,7 @@ const echelles1607=(function creerEchelles(){
         if(x<=1&&y<=1&&x+a>=W-1&&y+b>=H-1){
           ctx.save();ctx.globalAlpha=.87;
           extraitCarte(ctx,im,x,y,a,b,0,0,W,H);
-          ctx.restore();panorama.affiche=true
+          ctx.restore();panorama.affiche=couvert=true
         }
       }
     }
@@ -284,6 +285,9 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.save();
     for(const k of ordre){
+      // Un fragment de ville vu seize fois trop petit fait une tache au
+      // milieu du plan régional. Préférer alors le relief continu.
+      if(couvert&&Math.abs(k-L)>=3)continue;
       const taille=TS*s/2**k;
       for(const t of couches.get(k)){
         const x=Math.floor((view.ox+t.i*taille)*dpr),y=Math.floor((view.oy+t.j*taille)*dpr);

@@ -8,10 +8,11 @@ function installer(){
   centerOn(a.x,a.y,.38);
   return {pays:ME(),date:cal(S.day),armee:troupe.name,destination:b.id}
 }
-function suivre(cible,captures,marche){
+function suivre(cible,captures,marche,limite){
   const depart=performance.now(),a=N[NI.paris],jour=S.day;
   const m={depart:view.s,cible,marche,tuiles:0,pendant:0,ensemble:0,poses:0,
     lots:0,creux:0,fondu:0,apercu:false,ecart:0,pivot:0};
+  m.tuileMs=0;m.picTuile=0;m.dessinMs=0;m.picDessin=0;
   let dernier=depart,fin=0,stable=0,n=0,dessine=false,dernierLot;
   const originaux=[imageCarte,renderTileAt,draw],images=[],delais=[];
   S.paused=!marche;
@@ -24,12 +25,16 @@ function suivre(cible,captures,marche){
     if(cameraCarte.rapide)m.pendant++;
     if(cameraCarte.lot&&!dessine)m.creux++;
     m.tuiles++;
-    return originaux[1].apply(this,arguments)
+    const t=performance.now(),r=originaux[1].apply(this,arguments);
+    const dt=performance.now()-t;
+    m.tuileMs+=dt;m.picTuile=Math.max(dt,m.picTuile);return r
   };
   imageCarte=function(){
-    const avant=m.tuiles;
+    const avant=m.tuiles,demarrage=performance.now();
     const r=originaux[0].apply(this,arguments);
     if(dessine&&!cameraCarte.rapide){
+      const dt=performance.now()-demarrage;
+      m.dessinMs+=dt;m.picDessin=Math.max(dt,m.picDessin);
       m.poses++;
       if(m.tuiles>avant)m.ensemble++
     }
@@ -49,7 +54,7 @@ function suivre(cible,captures,marche){
     function frame(){
       const c=cameraCarte,t=performance.now(),[x,y]=toScreen(a.x,a.y);
       m.pivot=Math.max(m.pivot,Math.hypot(x-800,y-450));
-      if(t-depart>13500||c.erreurs||c.secours)return terminer(Error('Arrivée incomplète '+JSON.stringify(m)));
+      if(t-depart>limite||c.erreurs||c.secours)return terminer(Error('Arrivée incomplète '+JSON.stringify(m)));
       const delta=Math.log((ZT?.s||view.s)/cible);
       if(Math.abs(delta)>.0001&&n%2===0){
         cv.dispatchEvent(new WheelEvent('wheel',{clientX:800,clientY:450,
@@ -92,7 +97,7 @@ module.exports=async function arrivee(p,dir){
   console.log('DEPART',JSON.stringify(await p.ev(`(${installer})()`)));
   await p.waitForTimeout(1400);
   for(const [s,nom,marche] of [[64,'Paris',false],[4,'Retour',false],[115,null,false],[1.3,null,false],[22,null,true],[.92,null,true]]){
-    const {images,r}=await p.ev(`(${suivre})(${s},${JSON.stringify(nom)},${marche})`);
+    const {images,r}=await p.ev(`(${suivre})(${s},${JSON.stringify(nom)},${marche},${avant?30000:13500})`);
     console.log('ARRIVEE',JSON.stringify(r));
     for(const {nom,jpeg,...info} of images){
       console.log('PRISE',nom,JSON.stringify(info));

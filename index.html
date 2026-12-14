@@ -5386,10 +5386,12 @@ function avancerTerrain(q){
   const c=cameraCarte;
   if(q.attente||q.fini)return;
   q.attente=true;
-  requestIdleCallback(delai=>{
+  // Une campagne en marche peut ne laisser aucun créneau d'inactivité.
+  // Dans ce cas, rendre la main aux commandes après chaque petite tâche.
+  const avancer=delai=>{
     q.attente=false;
     if(c.lot!==q||c.rapide||ZT||drag||c.perdu||c.secours||!lotValide(q)||!PERF.ok||
-       nordGrille.cache!==q.g||!delai.didTimeout&&delai.timeRemaining()<3)return;
+       nordGrille.cache!==q.g||delai&&!delai.didTimeout&&delai.timeRemaining()<3)return;
     const {src,W,H}=q.g,depart=performance.now(),ancien=view;
     try{
       view=nordRendu=src;
@@ -5404,7 +5406,10 @@ function avancerTerrain(q){
       view=ancien;nordRendu=null;
       PERF.t.draw+=performance.now()-depart
     }
-  },{timeout:26})
+    if(!q.fini&&c.lot===q&&!S.paused)avancerTerrain(q)
+  };
+  if(S.paused)requestIdleCallback(avancer,{timeout:32});
+  else setTimeout(avancer,5)
 }
 function imageCarte(now,avance){
   const c=cameraCarte;
@@ -5500,6 +5505,7 @@ function prevoirRelief(){
   const cle=[L,nombre,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
+  if(cible.s>=12&&ecart<=.25)campagne17.anticiper(cible);
   const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
   // D'abord un aperçu continu de l'emprise visible. Il utilise le même
   // relief géographique que les tuiles, dans les deux ouvriers existants.
@@ -26736,8 +26742,8 @@ const campagne17=(()=>{
     const [l,p]=unprj(x,y),[l0,p0]=unprj(n.x,n.y);
     return angle((l-l0)*NORD_X,(p0-p)*NORD_Y)
   }
-  function voies(n){
-    const adj=ADJ[n.i]||[],cle=adj.length+':'+!!nordRendu;
+  function voies(n,nord=!!nordRendu){
+    const adj=ADJ[n.i]||[],cle=adj.length+':'+nord;
     const ancien=axes.get(n);
     if(ancien&&ancien.cle===cle&&ancien.adj===adj)return ancien;
     const mer=n.port&&n.anch?cap(n,...n.anch):Math.PI/2;
@@ -26750,7 +26756,7 @@ const campagne17=(()=>{
       for(let i=0;i<chemin.length;i++){
         const [x,y]=chemin[e.a===n.i?i:chemin.length-1-i];
         const [l,p]=unprj(x,y);
-        pts.push(nordRendu?[(l-lon)*NORD_X,(lat-p)*NORD_Y]:[x-n.x,y-n.y]);
+        pts.push(nord?[(l-lon)*NORD_X,(lat-p)*NORD_Y]:[x-n.x,y-n.y]);
         if(Math.hypot(x-n.x,y-n.y)>14)break
       }
       traces.push(pts);
@@ -27333,10 +27339,37 @@ const campagne17=(()=>{
   // étapes. Seul un plan fini peut remplacer l'aperçu. La file est bornée
   // et les tâches hors champ sont abandonnées au prochain déplacement.
   const chantiers=new Map();
-  function avancerPlans(){
-    const fin=performance.now()+5;
+  // Anticiper uniquement le plan de la ville visée. Les ports doivent
+  // attendre le calcul précis de leur rive dans la projection d'arrivée.
+  let attente;
+  function anticiper(v){
+    if(typeof requestIdleCallback!=='function')return;
+    const [lon,lat]=laeaI((cv.clientWidth*.5-v.ox)/v.s,(cv.clientHeight*.5-v.oy)/v.s);
+    let distance=Infinity,site=null;
+    for(const n of N){
+      if(n.col||n.port||n.lon<=-11||n.lon>=30||n.lat<35||n.lat>=59)continue;
+      const x=(n.lon-lon)*NORD_X*v.s,y=(lat-n.lat)*NORD_Y*v.s;
+      if(Math.abs(x)>cv.clientWidth*.5||Math.abs(y)>cv.clientHeight*.5)continue;
+      const d=x*x+y*y;
+      if(d<distance&&paysage1607.rayon(n,v.s)>=12){site=n;distance=d}
+    }
+    if(!site)return;
+    const {b,d}=paysage1607.etat(site);
+    const pret=plan(site,v.s,b,d,paysage1607.rayon(site,v.s),true,v);
+    if(pret!==false)return;
+    const t=attente={v,partie:S};
+    function suite(delai){
+      if(attente!==t||S!==t.partie||!cameraCarte.rapide||drag||cameraCarte.secours||
+          (ZT?ZT.s!==v.s:Math.abs(view.s-v.s)>.0001))return;
+      if(delai.timeRemaining()>3)avancerPlans(v,2);
+      if(chantiers.size)requestIdleCallback(suite)
+    }
+    requestIdleCallback(suite)
+  }
+  function avancerPlans(cible=view,budget=5){
+    const fin=performance.now()+budget;
     for(const [cle,t] of chantiers){
-      if(t.partie!==S||t.zoom!==view.s||t.ox!==view.ox||t.oy!==view.oy){
+      if(t.partie!==S||Math.abs(t.zoom-cible.s)>.0001||Math.abs(t.ox-cible.ox)>.1||Math.abs(t.oy-cible.oy)>.1){
         chantiers.delete(cle);continue
       }
       do{
@@ -27368,11 +27401,11 @@ const campagne17=(()=>{
   }
   // Un rendu ponctuel attend un plan complet dans la toile de l'appelant.
   // Seule la carte animée peut consommer les étapes sur plusieurs images.
-  function plan(n,s,b,d,R,progressif=false){
+  function plan(n,s,b,d,R,progressif=false,cible=null){
     const m=ctx.getTransform();
     const marge=(n.port?140:93)*Math.max(Math.hypot(m.a,m.c),Math.hypot(m.b,m.d));
-    if(m.e < -marge||m.f < -marge||m.e>ctx.canvas.width+marge||m.f>ctx.canvas.height+marge)return;
-    const A=voies(n),region=terroirs1607.region(n.lon,n.lat);
+    if(!cible&&(m.e < -marge||m.f < -marge||m.e>ctx.canvas.width+marge||m.f>ctx.canvas.height+marge))return;
+    const A=voies(n,!!cible||!!nordRendu),region=terroirs1607.region(n.lon,n.lat);
     if(n.port&&A.rive===undefined)A.rive=rivage(n,A.mer);
     if(A.rive)A.mer=A.rive.axe;
     const f=s>=46?4:s>=14?2.5:1.44;
@@ -27389,7 +27422,7 @@ const campagne17=(()=>{
         g.translate(dessin.width*.5,dessin.height*.5);g.scale(f,f);
         const generateur=quartier(g,n,{...b},d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
         if(progressif){
-          const v=cameraCarte.vueEcran||view;
+          const v=cible||cameraCarte.vueEcran||view;
           chantiers.set(cle,{dessin,generateur,site:n,partie:S,zoom:v.s,ox:v.ox,oy:v.oy})
         }else{
           let resultat;
@@ -27400,6 +27433,7 @@ const campagne17=(()=>{
       }
       if(!im)return false
     }
+    if(cible)return true;
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
     if(!cameraCarte.rapide&&s>=12)terres21.ville(ctx,im.lot.ombres);
@@ -27927,7 +27961,7 @@ const campagne17=(()=>{
       charroi(ctx,t+j*2,j%2===0,(e.b+j)%6);ctx.restore()
     }
   }
-  return {plan,apercu,avancerPlans,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
+  return {plan,apercu,anticiper,avancerPlans,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
 })();
 /* ================= CAMPAGNE 1607 · MER ET LITTORAL ================= */
 // Uniquement du dessin. Les cases, les positions et le temps appartiennent
@@ -29396,6 +29430,7 @@ const echelles1607=(function creerEchelles(){
     // Le travail de l'ouvrier sert immédiatement, sous les routes et les
     // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
     const panorama=c.panorama;
+    let couvert=false;
     if(panorama?.partie===S&&panorama.generation===TGEN){
       const {P}=panorama,im=panorama.im||PERF.cache.get(P.key)?.c;
       if(im&&s>=.71){
@@ -29404,7 +29439,7 @@ const echelles1607=(function creerEchelles(){
         if(x<=1&&y<=1&&x+a>=W-1&&y+b>=H-1){
           ctx.save();ctx.globalAlpha=.87;
           extraitCarte(ctx,im,x,y,a,b,0,0,W,H);
-          ctx.restore();panorama.affiche=true
+          ctx.restore();panorama.affiche=couvert=true
         }
       }
     }
@@ -29426,6 +29461,9 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.save();
     for(const k of ordre){
+      // Un fragment de ville vu seize fois trop petit fait une tache au
+      // milieu du plan régional. Préférer alors le relief continu.
+      if(couvert&&Math.abs(k-L)>=3)continue;
       const taille=TS*s/2**k;
       for(const t of couches.get(k)){
         const x=Math.floor((view.ox+t.i*taille)*dpr),y=Math.floor((view.oy+t.j*taille)*dpr);
