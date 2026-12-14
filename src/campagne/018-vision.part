@@ -98,15 +98,23 @@ function visDaily(d){
   S.tpat=S.tpat||[];S.msg=S.msg||[];S.rep=S.rep||{};
   for(const p of S.tpat.slice()){const n=N[p.n];
     if(ownerN(p.n)!==p.side){S.tpat=S.tpat.filter(x=>x!==p);continue}
-    const e=S.armies.find(e=>!e.dead&&!e.ship&&!e.g&&!e.inG&&hostileSides(e.side,p.side)&&Math.hypot(e.x-p.x,e.y-p.y)<2.5);
+    const e=S.armies.find(e=>!e.dead&&!e.ship&&!e.g&&!e.inG&&
+      Math.abs(e.x-p.x)<2.5&&Math.abs(e.y-p.y)<2.5&&
+      hostileSides(e.side,p.side)&&Math.hypot(e.x-p.x,e.y-p.y)<2.5);
     if(e){S.tpat=S.tpat.filter(x=>x!==p);
       if(p.side===ME()){log(`La patrouille de ${n.n} a été taillée en pièces par ${visOfArmy(e)?armyLabel(e):'une armée ennemie'}.`);intelOf(p.side)[e.id]={x:e.x,y:e.y,d:Math.floor(S.day)}}
       else{intelOf(p.side)[e.id]={x:e.x,y:e.y,d:Math.floor(S.day)};if(e.side===ME())log(`${e.name} surprend et taille en pièces une patrouille ${p.side==='rom'?'romaine':'ennemie'} près ${deN(n.n)}.`)}}}
   if(d%30===0){const mine=S.tpat.filter(p=>isHuman(p.side));for(const p of mine){if((S.gold[p.side]||0)>=VIS.patCost)S.gold[p.side]-=VIS.patCost;else{S.tpat=S.tpat.filter(x=>x!==p);if(p.side===ME())log(`Faute de solde, la patrouille de ${N[p.n].n} se disperse.`)}}}
   if(d%10===0&&!MPRH()/*MP*/){const AI=aiSides();for(const n of N){const o=ownerN(n.i);if(n.col||!AI.includes(o)||n.size<2)continue;const k=patsAt(n.i).length;if(k<n.size-1)raisePatrol(n.i,o)}}
   // messagers : une ville prévient quand l'ennemi entre sur ses terres
-  const SL=sidesList();for(const n of N){const o=ownerN(n.i);if(n.col||!SL.includes(o))continue;
-    for(const e of S.armies){if(e.dead||e.ship||e.g||!hostileSides(e.side,o)||Math.hypot(e.x-n.x,e.y-n.y)>VIS.msgR)continue;const rk=n.i+':'+e.id;if(S.rep[rk]>d-8)continue;S.rep[rk]=d;
+  // Les villes ne signalent que les colonnes proches. Exclure une
+  // seule fois les garnisons et garder l'ordre des messages.
+  const SL=sidesList(),colonnes=S.armies.filter(e=>!e.dead&&!e.ship&&!e.g);
+  for(const n of N){const o=ownerN(n.i);if(n.col||!SL.includes(o))continue;
+    for(const e of colonnes){
+      if(Math.abs(e.x-n.x)>VIS.msgR||Math.abs(e.y-n.y)>VIS.msgR||
+         !hostileSides(e.side,o)||Math.hypot(e.x-n.x,e.y-n.y)>VIS.msgR)continue;
+      const rk=n.i+':'+e.id;if(S.rep[rk]>d-8)continue;S.rep[rk]=d;
       const H=S.armies.filter(a=>a.side===o&&!a.dead&&!a.g&&!a.ship).map(a=>Math.hypot(a.x-n.x,a.y-n.y)),cap=N[capOf(o)];
       const dist=Math.min(cap?Math.hypot(cap.x-n.x,cap.y-n.y):300,...H);S.msg.push({t:d+Math.max(1,Math.round(1+dist/60)),side:o,id:e.id,x:e.x,y:e.y,d,n:n.i})}}
   for(const m of S.msg.filter(m=>m.t<=d)){const e=S.armies.find(x=>x.id===m.id);if(e&&!e.dead){const I=intelOf(m.side);const old=I[m.id];

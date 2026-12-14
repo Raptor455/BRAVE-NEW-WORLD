@@ -97,7 +97,7 @@ jobs:
           node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
-          name: Brave-New-World-V30.8-Hors-ligne
+          name: Brave-New-World-V30.9-Hors-ligne
           path: portable/
           if-no-files-found: error
           retention-days: 30

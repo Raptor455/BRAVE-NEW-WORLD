@@ -84,13 +84,18 @@ const nordGL=(()=>{
       if(Math.max(c.width,c.height,cv.width,cv.height)>p.max)throw Error('texture trop grande');
       if(surface.width!==cv.width)surface.width=cv.width;
       if(surface.height!==cv.height)surface.height=cv.height;
-      const changement=p.points!==points;
+      const taille=p.w!==c.width||p.h!==c.height;
+      const changement=taille||p.points!==points||p.r!==r;
       if(changement){
         gl.viewport(0,0,cv.width,cv.height);
         gl.bufferData(gl.ARRAY_BUFFER,points,gl.DYNAMIC_DRAW);
-        gl.uniform2f(p.scale,r/c.width,r/c.height);p.points=points
+        gl.uniform2f(p.scale,r/c.width,r/c.height);p.points=points;p.r=r
       }
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+      // À caméra fixe, la texture oblique a déjà la bonne taille.
+      if(taille){
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+        p.w=c.width;p.h=c.height
+      }else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,points.length/4);
       if(changement&&gl.getError()!==gl.NO_ERROR)throw Error('dessin indisponible');

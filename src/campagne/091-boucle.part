@@ -11,11 +11,17 @@ setTimeout(async()=>{
     requestAnimationFrame(frame);
     const raw=Math.min(.1,(now-last)/1000);last=now;
     const avance=!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH());
+    cameraCarte.pasLourd=false;
     try{
       if(avance){
-        {const _p=performance.now();tick(raw/DAY_S*S.speed);computeVis();PERF.t.sim+=performance.now()-_p}/*PERF*/
+        const debutPas=performance.now();
+        tick(raw/DAY_S*S.speed);computeVis();
+        const coutPas=performance.now()-debutPas;
+        PERF.t.sim+=coutPas;cameraCarte.pasLourd=coutPas>8;
         {const me=ME(),I=intelOf(me);for(const a of S.armies)if(a.side!==me&&visOfArmy(a)>0)I[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)}}
-        uiT-=raw;if(uiT<=0){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
+        // Décaler au plus brièvement le rafraîchissement périodique
+        // des panneaux quand le traitement de la journée prend du temps.
+        uiT-=raw;if(uiT<=0&&(!cameraCarte.pasLourd||uiT<=-.1)){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
       }
       if(sel&&sel.a&&sel.a.dead){sel=null;renderSide()}
     }catch(e){

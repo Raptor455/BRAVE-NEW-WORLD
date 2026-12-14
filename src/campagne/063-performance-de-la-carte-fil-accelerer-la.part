@@ -228,8 +228,9 @@ function perfRegion(L,todo){
     const c=document.createElement('canvas');c.width=c.height=pixels;
     const g=c.getContext('2d');
     g.drawImage(im,(i-a)*pixels,(j-b)*pixels,pixels,pixels,0,0,pixels,pixels);
-    TILES.get(key)?.bmp?.close();TILES.delete(key);
-    TILES.set(key,{i,j,L,gen:TGEN,dpr:r,debut,c,g});
+    const ancien=TILES.get(key);
+    ancien?.bmp?.close();TILES.delete(key);
+    TILES.set(key,{i,j,L,gen:TGEN,dpr:r,debut:ancien?.relais===TGEN?debut-210:debut,c,g});
     PERF.stats.tiles++
   }
   cameraCarte.finTuiles=debut+210;

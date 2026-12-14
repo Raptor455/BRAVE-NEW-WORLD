@@ -139,7 +139,11 @@ module.exports=async function arrivee(p,dir){
       mdFrame();
       const conserve=tileOK(t)&&t.report;
       centerOn(x,y,3.1);mdFrame();
-      return conserve&&!tileOK(t)&&!t.report
+      const differe=conserve&&!tileOK(t)&&!t.report;
+      // La dernière image reste disponible uniquement pour la génération
+      // qui l'a produite. L'ancienne version sert de témoin comparatif.
+      if(!('relais' in t))return differe&&${process.env.REFERENCE_V308==='1'};
+      return differe&&t.relais===TGEN
     })()`);
     assert.ok(etat)
   }
