@@ -193,13 +193,19 @@ module.exports=async function camera(p,dir){
       masque.push(exCadreConnu(g,-1,0,30,30));
       nom=!!etiquettesVilles.obtenir(N[NI.paris],16)
     }
-    return {x,y,s:view.s,masque,nom,centre:pickTown(x,y)===N[NI.paris],
+    const ville=N[NI.paris],region=terroirs1607.region(ville.lon,ville.lat);
+    const logis=echelles1607.cultures.logisPrets?.(region)??null;
+    return {x,y,s:view.s,masque,nom,logis,centre:pickTown(x,y)===N[NI.paris],
       defaut:!!cameraCarte.erreurs||!!cameraCarte.secours,jpeg:cv.toDataURL('image/jpeg',.92)}
   })()`);
   const {jpeg,...etat}=region;
   console.log('REGION',JSON.stringify(etat));
   fs.writeFileSync(path.join(dir,'V305-Region'+(process.env.REFERENCE_V304==='1'?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
   assert.ok(region.centre&&!region.defaut&&Math.abs(region.s-1.1)<1e-5);
-  if(!avant&&process.env.REFERENCE_V304!=='1')assert.deepEqual(region.masque,[true,false,false,false]);
+  if(!avant&&process.env.REFERENCE_V304!=='1'){
+    assert.deepEqual(region.masque,[true,false,false,false]);
+    assert.ok(region.logis,'Maisons de la région de Paris préparées hors écran');
+    assert.ok(region.nom,'Libellé de Paris disponible')
+  }
   assert.deepEqual(p.errs,[])
 };

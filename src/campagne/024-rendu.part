@@ -163,13 +163,16 @@ function imageCarte(now,avance){
       // En pause les tuiles peuvent avancer entre deux présentations.
       // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
       const g=nordGrille.cache;
-      if(g&&now-lastVT>140&&now-c.relief>24&&g.W>0&&g.H>0){
+      if(g&&now-lastVT>140&&now-c.relief>12&&g.W>0&&g.H>0){
         const debut=performance.now(),ancien=view;c.relief=now;
         try{
           view=nordRendu=g.src;
           perfTiles(lvlOf(view.s),g.W,g.H,1,debut,lastVT)
         }finally{view=ancien;nordRendu=null}
-        PERF.t.draw+=performance.now()-debut
+        const travail=performance.now()-debut;
+        PERF.t.draw+=travail;
+        // Si une tuile a consommé une image, laisser un tour aux commandes.
+        if(travail>12)c.relief=performance.now()+5
       }
       return
     }
@@ -583,7 +586,7 @@ function drawLAEA(w,h){
     // Démarrer les calculs de relief dès la première vue stable. La
     // première tuile rapprochée ne doit pas lancer les deux workers.
     if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
-    if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
+    echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
   }
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}

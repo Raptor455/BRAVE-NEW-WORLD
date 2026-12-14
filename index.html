@@ -5393,13 +5393,16 @@ function imageCarte(now,avance){
       // En pause les tuiles peuvent avancer entre deux présentations.
       // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
       const g=nordGrille.cache;
-      if(g&&now-lastVT>140&&now-c.relief>24&&g.W>0&&g.H>0){
+      if(g&&now-lastVT>140&&now-c.relief>12&&g.W>0&&g.H>0){
         const debut=performance.now(),ancien=view;c.relief=now;
         try{
           view=nordRendu=g.src;
           perfTiles(lvlOf(view.s),g.W,g.H,1,debut,lastVT)
         }finally{view=ancien;nordRendu=null}
-        PERF.t.draw+=performance.now()-debut
+        const travail=performance.now()-debut;
+        PERF.t.draw+=travail;
+        // Si une tuile a consommé une image, laisser un tour aux commandes.
+        if(travail>12)c.relief=performance.now()+5
       }
       return
     }
@@ -5813,7 +5816,7 @@ function drawLAEA(w,h){
     // Démarrer les calculs de relief dès la première vue stable. La
     // première tuile rapprochée ne doit pas lancer les deux workers.
     if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
-    if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
+    echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
   }
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
@@ -25675,14 +25678,24 @@ const paysage1607=(()=>{
   // La taille est celle du plan, pas celle de la toile transparente.
   const modeles=new Map(),houppiers=new Map();
   const ouestEurope=(lon,lat)=>lon>-11&&lon<30&&lat>=35&&lat<59;
+  // Recette commune au précalcul hors écran et au rendu de secours.
+  function miniatureLogis(creer,region,style,variante){
+    const a=[.31,-.45,.85,-1.04,.52,-.24][variante];
+    return creer({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true,carte:true},0,.60,
+      {x:-.59,y:.38,direction:-1,ambiance:'jour'})
+  }
+  function recevoirLogis(lot){
+    for(const [cle,m] of lot){
+      if(modeles.has(cle))m.im.close();
+      else modeles.set(cle,m)
+    }
+  }
   function logis(g,x,y,w,style,region,id,village){
     terres21.objet(g,x,y,w,style,village);
     const variante=id%6,cle=region+'/'+style+'/'+variante;
     let m=modeles.get(cle);
     if(!m){
-      const a=[.31,-.45,.85,-1.04,.52,-.24][variante];
-      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true,carte:true},0,.60,
-        {x:-.59,y:.38,direction:-1,ambiance:'jour'});
+      m=miniatureLogis(terroirs1607.maison,region,style,variante);
       modeles.set(cle,m)
     }
     const k=w/10;
@@ -26140,7 +26153,7 @@ const paysage1607=(()=>{
     if(bourg&&!ouest)maison(ctx,0,1,5,11,nord?'#384446':'#914128');
     ctx.restore()
   }
-  return {cite,village,echelleVillage,cultures,logis,arbre,rayon,maison,trait,pol,rond,navire,etat}
+  return {cite,village,echelleVillage,cultures,miniatureLogis,recevoirLogis,logis,arbre,rayon,maison,trait,pol,rond,navire,etat}
 })();
 
 // Animations décoratives avant le brouillard. Temps du jeu, donc pause et reprise cohérentes.
@@ -29137,7 +29150,7 @@ const echelles1607=(function creerEchelles(){
     // Le code partagé de dessin des cultures reste inchangé pour les
     // batailles. En campagne, un seul ouvrier calcule les six motifs d'une
     // saison. Un navigateur sans toile hors écran garde la teinte du champ.
-    const saisons=new Map(),feuilles=new Map();
+    const saisons=new Map(),feuilles=new Map(),regions=new Set(),pretes=new Set();
     let travail=null,indisponible=false;
     function arreter(){
       indisponible=true;travail?.terminate();travail=null;
@@ -29152,9 +29165,24 @@ const echelles1607=(function creerEchelles(){
           const source=`'use strict';
             const matieres=new Map(),document={createElement:()=>new OffscreenCanvas(1,1)};
             const arbres=new Map();
-            ${['textureCulture','toile','hasard','ellipse','trait','feuillage'].map(k=>terroirs1607[k].toString()).join('\n')}
+            ${['textureCulture','toile','hasard','ellipse','trait','feuillage','maison'].map(k=>terroirs1607[k].toString()).join('\n')}
+            ${paysage1607.miniatureLogis.toString()}
             let premiere=true;
             onmessage=({data:saison})=>{
+              if(saison.region){
+                const {region}=saison;
+                // Envoyer par familles pour que fermes et granges
+                // soient utilisables dès la première tuile de campagne.
+                for(const style of ['ferme','grange','maison','brique','logis','colombage','chapelle']){
+                  const lot=[];
+                  for(let i=0;i<6;i++){
+                    const {im,w,h,base}=miniatureLogis(maison,region,style,i);
+                    lot.push([region+'/'+style+'/'+i,{im:im.transferToImageBitmap(),w,h,base}])
+                  }
+                  postMessage({region,lot,fin:style==='chapelle'},lot.map(p=>p[1].im))
+                }
+                return
+              }
               const images=Array.from({length:6},(_,k)=>textureCulture(k,saison).transferToImageBitmap());
               matieres.clear();
               const cimes=[];
@@ -29175,7 +29203,12 @@ const echelles1607=(function creerEchelles(){
           const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
           try{travail=new Worker(url)}finally{URL.revokeObjectURL(url)}
           travail.onerror=e=>{e.preventDefault();arreter()};
-          travail.onmessage=({data:{saison,images,cimes}})=>{
+          travail.onmessage=({data:{saison,images,cimes,region,lot:maisons,fin}})=>{
+            if(maisons){
+              paysage1607.recevoirLogis(maisons);
+              if(fin)pretes.add(region);
+              return
+            }
             for(const [cle,im] of cimes)feuilles.set(cle,im);
             const lot=saisons.get(saison);
             clearTimeout(lot.expiration);lot.images=images;
@@ -29192,6 +29225,12 @@ const echelles1607=(function creerEchelles(){
     function pret(x,y){
       const saison=seasonAt(x,y);
       demander(saison);
+      if(travail){
+        const [lon,lat]=unprj(x,y),region=terroirs1607.region(lon,lat);
+        if(lon>-11&&lon<30&&lat>=35&&lat<59&&!regions.has(region)){
+          regions.add(region);travail.postMessage({region})
+        }
+      }
       return indisponible||!!saisons.get(saison)?.images
     }
     function motif(type,saison){
@@ -29205,7 +29244,7 @@ const echelles1607=(function creerEchelles(){
       const teinte=o.genre==='olive'||o.genre==='pin'?'vert':o.saison;
       return feuilles.get(o.genre+teinte+Math.floor(o.ton*9))||terroirs1607.feuillage(o)
     }
-    return {pret,motif,feuillage,get actif(){return !!travail}}
+    return {pret,motif,feuillage,logisPrets:region=>pretes.has(region),get actif(){return !!travail}}
   }
   const cultures=preparerCultures();
   function places(noms,s){

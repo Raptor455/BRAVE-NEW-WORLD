@@ -122,7 +122,7 @@ module.exports=async function paris(p,dir){
         const now=performance.now();
         pic=Math.max(pic,now-dernier);dernier=now;
         if(complet===null&&!cameraCarte.rapide&&!cameraCarte.incomplete)complet=Math.round(now-debut);
-        if(now-debut<duree)return requestAnimationFrame(suite);
+        if(now-debut<duree||complet===null&&now-debut<6200)return requestAnimationFrame(suite);
         resolve({pic:Math.round(pic),complet,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
           sol:Math.round(bancParis.series['terres21.sol']?.pic||0)})
       }
