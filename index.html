@@ -4253,12 +4253,41 @@ const vsOf=s=>s.v||(s.v=viewshed(s[0],s[1],s[2],s[3]||10));
 function visIn(L,x,y){let m=0;for(const s of L){const dx=x-s[0],dy=y-s[1];if(Math.abs(dx)>s[2]*VIS.band||Math.abs(dy)>s[2]*VIS.band)continue;
   const d=Math.hypot(dx,dy);if(d<1.5)return 2;const v=vsOf(s);if(d>=v.R1)continue;
   const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr,q=Math.min(v.ns-1,Math.floor(d/v.st)),o=v.a[k*v.ns+q];if(o===2)return 2;if(o>m)m=o}return m}
-// masque du brouillard d'une source (128 px pour tout le disque)
-function vsMask(v){if(v.c)return v.c;const N2=160,c=document.createElement('canvas');c.width=c.height=N2;const g=c.getContext('2d'),im=g.createImageData(N2,N2),D=im.data;
-  for(let j=0;j<N2;j++)for(let i=0;i<N2;i++){const dx=((i+.5)/N2*2-1)*v.R1,dy=((j+.5)/N2*2-1)*v.R1,d=Math.hypot(dx,dy);if(d>=v.R1)continue;
-    let o;if(d<1.5)o=2;else{const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr,q=Math.min(v.ns-1,Math.floor(d/v.st));o=v.a[k*v.ns+q]}
-    // vu : clair ; caché par le relief mais à portée : le terrain se devine (voile léger), seules les troupes y échappent
-    const fade=d<=v.rr?1:1-(d-v.rr)/(v.R1-v.rr),e=o===2?255:o===1?Math.round(190*fade+40):Math.round(150*fade);D[(j*N2+i)*4+3]=e}
+// Chaque disque utilise le même passage des pixels aux rayons pour
+// une portée donnée. Seule la géométrie est commune, jamais la vision
+// de deux sources. Garder au plus 16 gabarits de 100 Kio.
+const formesVoile=new Map();
+function formeVoile(v,n){
+  const cle=[n,v.R1,v.rr,v.nr,v.ns,v.st].join('/');
+  if(formesVoile.has(cle))return formesVoile.get(cle);
+  const rayon=new Int16Array(n*n),leger=new Uint8Array(n*n),dense=new Uint8Array(n*n);
+  rayon.fill(-1);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const dx=((i+.5)/n*2-1)*v.R1,dy=((j+.5)/n*2-1)*v.R1,d=Math.hypot(dx,dy);
+    if(d>=v.R1)continue;
+    const p=j*n+i;
+    if(d<1.5){rayon[p]=-2;continue}
+    const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr;
+    const q=Math.min(v.ns-1,Math.floor(d/v.st));
+    rayon[p]=k*v.ns+q;
+    const fade=d<=v.rr?1:1-(d-v.rr)/(v.R1-v.rr);
+    leger[p]=Math.round(190*fade+40);dense[p]=Math.round(150*fade)
+  }
+  const forme={rayon,leger,dense};
+  if(formesVoile.size>=16)formesVoile.delete(formesVoile.keys().next().value);
+  formesVoile.set(cle,forme);
+  return forme
+}
+function vsMask(v){
+  if(v.c)return v.c;
+  const N2=160,c=document.createElement('canvas');c.width=c.height=N2;
+  const g=c.getContext('2d'),im=g.createImageData(N2,N2),D=im.data;
+  const {rayon,leger,dense}=formeVoile(v,N2);
+  for(let p=0;p<rayon.length;p++){
+    const k=rayon[p];if(k===-1)continue;
+    const o=k===-2?2:v.a[k];
+    D[p*4+3]=o===2?255:o===1?leger[p]:dense[p]
+  }
   g.putImageData(im,0,0);const c2=document.createElement('canvas');c2.width=c2.height=N2;const g2=c2.getContext('2d');g2.filter='blur(1.2px)';g2.drawImage(c,0,0);v.c=c2;return c2}
 function sourcesOf(side){const L=[];
   for(const a of S.armies){if(a.side!==side||a.dead)continue;if(a.g){continue}const cav=a.units.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav').length;
@@ -5453,10 +5482,11 @@ function imageCarte(now,avance){
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
   const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord);
-  // À la fin du lissage en pause, attendre le retour de la vue nette
-  // sans agrandir à nouveau le même dessin à chaque rafraîchissement.
-  const identique=rapide&&c.rapide&&S.paused&&!ZT&&!c.passage&&cle===c.vue&&
-    !c.reveil&&!avance&&!MD_DIRTY.length;
+  // Au dernier cran, inutile de réagrandir à l'identique un cadre
+  // encore valide. Le temps et les limites de fraîcheur restent actifs.
+  const identique=rapide&&c.rapide&&!ZT&&!c.passage&&c.fixe&&
+    view.s===c.fixe.s&&view.ox===c.fixe.ox&&view.oy===c.fixe.oy&&
+    !c.reveil&&!MD_DIRTY.length;
   const actif=avance||rapide||c.rapide||fondu||c.reveil||cle!==c.vue||c.selection!==sel||
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
@@ -5490,7 +5520,8 @@ function imageCarte(now,avance){
       if(precedent!==c.niveau)commencerPassage(precedent)
     }else{c.prevision=null;c.passage=null}
     if(!recadrageCarte(identique))dessinerAvecMarge();
-    if(c.passage)fondrePassage()
+    if(c.passage)fondrePassage();
+    c.fixe=rapide&&!ZT&&!c.passage&&!drag?{...view}:null
   }
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
 }
@@ -5711,7 +5742,11 @@ function nordGrille(w,h){
   // Resserrer les mailles vers les pôles et en vue du monde.
   const latitude=Math.min(1,Math.max(0,(Math.abs(p)+h/(2*NORD_Y*s)-60)/18));
   const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(23100-14500*latitude)));
-  const pas=Math.min(700,transit?Math.max(mouvement,stable):stable);
+  // Pour Canvas, éviter les grandes mailles qui imposeraient deux
+  // découpes obliques. Garder la densité historique du mode WebGL.
+  const normal=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(17400-9000*latitude)));
+  const mobile=Math.max(104,Math.sqrt(w*h/140),Math.sqrt(s*26800));
+  const pas=Math.min(700,nordGL.actif?stable:transit?Math.min(mouvement,mobile):normal);
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
@@ -5746,6 +5781,45 @@ function nordGrille(w,h){
   const faces=[],points=nordGL.actif?[]:null;
   const local=!points&&s>6&&projectionLocale(pts,nx,ny,w,h,s,xmin,ymin);
   if(local)return nordGrille.cache={cle,W,H,faces,demande,local,src:{s,ox:-xmin*s,oy:-ymin*s}};
+  // Sur une petite maille, le changement d'axes est presque affine.
+  // Ajuster une seule transformation, la contrôler aux quatre coins,
+  // au centre et au milieu des côtés. En cas de forte courbure, les
+  // triangles restent disponibles, notamment près des bords du monde.
+  const seuil=transit?1.55:.85;
+  function panneau(A,B,C,D){
+    if(!A.ok||!B.ok||!C.ok||!D.ok)return false;
+    const u=(B.x-A.x+D.x-C.x)*s/2,v=(B.y-A.y+D.y-C.y)*s/2;
+    const r=(C.x-A.x+D.x-B.x)*s/2,t=(C.y-A.y+D.y-B.y)*s/2;
+    const det=u*t-v*r;
+    if(Math.abs(det)<1e-5)return false;
+    const a=dx*t/det,b=-dy*v/det,c=-dx*r/det,d=dy*u/det;
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    const noter=(x,y,i,j)=>{
+      const X=(x-xmin)*s,Y=(y-ymin)*s,I=i-a*X-c*Y,J=j-b*X-d*Y;
+      x0=Math.min(x0,I);x1=Math.max(x1,I);y0=Math.min(y0,J);y1=Math.max(y1,J)
+    };
+    for(const q of [A,B,C,D])noter(q.x,q.y,q.i,q.j);
+    if(x1-x0>2*seuil||y1-y0>2*seuil)return false;
+    const centre=(i,j)=>{
+      const [x,y]=laeaF(l+(i-w/2)/(NORD_X*s),p-(j-h/2)/(NORD_Y*s));
+      noter(x,y,i,j)
+    };
+    const i=(A.i+D.i)/2,j=(A.j+D.j)/2;
+    centre(i,j);centre(i,A.j);centre(i,C.j);centre(A.i,j);centre(B.i,j);
+    const erreur=Math.hypot(x1-x0,y1-y0)/2;
+    if(!(erreur<=seuil))return false;
+    // Les deux voisins utilisent exactement la même limite physique.
+    // Un rectangle entier évite le double filtrage des diagonales.
+    const gauche=Math.round(A.i*dpr),haut=Math.round(A.j*dpr);
+    const droite=B.i>=w-1e-6?Math.ceil(w*dpr):Math.round(B.i*dpr);
+    const bas=C.j>=h-1e-6?Math.ceil(h*dpr):Math.round(C.j*dpr);
+    const xx=Math.floor((Math.min(A.x,B.x,C.x,D.x)-xmin)*s)-10;
+    const yy=Math.floor((Math.min(A.y,B.y,C.y,D.y)-ymin)*s)-10;
+    const sw=Math.ceil((Math.max(A.x,B.x,C.x,D.x)-xmin)*s)+10-xx;
+    const sh=Math.ceil((Math.max(A.y,B.y,C.y,D.y)-ymin)*s)+10-yy;
+    faces.push({gauche,haut,droite,bas,erreur,a,b,c,d,e:(x0+x1)/2,f:(y0+y1)/2,xx,yy,sw,sh});
+    return true
+  }
   function face(A,B,C){
     if(!A.ok||!B.ok||!C.ok)return;
     const U=(B.x-A.x)*s,V=(B.y-A.y)*s,R=(C.x-A.x)*s,T=(C.y-A.y)*s,D=U*T-V*R;
@@ -5767,6 +5841,7 @@ function nordGrille(w,h){
   }
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
     const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
+    if(!points&&panneau(A,B,C,D))continue;
     face(A,B,C);face(D,C,B)
   }
   return nordGrille.cache={cle,W,H,faces,demande,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
@@ -5879,7 +5954,13 @@ function dessinerProjection(){
     g.save();g.transform(...direct);g.drawImage(c,0,0,rw,rh,0,0,rw/r,rh/r);g.restore();return
   }
   for(const F of points?nordGrille(w,h).faces:faces){
-    g.save();g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f);
+    g.save();
+    if(F.path){g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f)}
+    else{
+      g.resetTransform();g.beginPath();
+      g.rect(F.gauche,F.haut,F.droite-F.gauche,F.bas-F.haut);g.clip();
+      g.setTransform(res*F.a,res*F.b,res*F.c,res*F.d,res*F.e,res*F.f)
+    }
     const {xx,yy,sw,sh}=F;
     g.drawImage(c,xx*r,yy*r,sw*r,sh*r,xx,yy,sw,sh);g.restore()
   }
@@ -16129,7 +16210,15 @@ function encCol(px,py,b){const T=ENC_T.get(b.id);if(!T||T.length<1)return 1e9;le
   for(let k=T.length-1;k>=0;k--){const bx=T[k][0],by=T[k][1],dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));
     best=Math.min(best,Math.hypot(px-(ax+dx*t),py-(ay+dy*t)));ax=bx;ay=by}return best}
 let ENC_ATT=null;
-function encNear(a,b){ENC_ATT=null;const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>=40)return false;
+function encNear(a,b){
+  ENC_ATT=null;
+  // Rejeter les paires éloignées avant le calcul de distance. Le cercle
+  // des 40 km et l'ordre de priorité des rencontres restent inchangés.
+  const dx=a.x-b.x;
+  if(Math.abs(dx)>=40)return false;
+  const dy=a.y-b.y;
+  if(Math.abs(dy)>=40)return false;
+  const d=Math.hypot(dx,dy);if(d>=40)return false;
   if(d<encR(a)+encR(b)){ENC_ATT=(a.legs.length>0)>=(b.legs.length>0)?a:b;return true}
   if(encCol(a.x,a.y,b)<encR(a)+.6){ENC_ATT=a;return true}
   if(encCol(b.x,b.y,a)<encR(b)+.6){ENC_ATT=b;return true}
@@ -29022,6 +29111,11 @@ const horizon20=(()=>{
     p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){afficher(false);b.focus()}});
     $('zoom').append(b,p)
   }
+  // Préparer une seule fois les motifs pendant le chargement. La
+  // première entrée en vue de terrain ne doit pas payer ce coût.
+  if(MONDE&&typeof requestIdleCallback==='function')requestIdleCallback(()=>{
+    if(!nuages&&!ZT&&!cameraCarte.rapide)vapeurs()
+  });
   commande();
   return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();

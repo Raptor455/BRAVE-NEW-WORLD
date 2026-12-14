@@ -502,6 +502,11 @@ const horizon20=(()=>{
     p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){afficher(false);b.focus()}});
     $('zoom').append(b,p)
   }
+  // Préparer une seule fois les motifs pendant le chargement. La
+  // première entrée en vue de terrain ne doit pas payer ce coût.
+  if(MONDE&&typeof requestIdleCallback==='function')requestIdleCallback(()=>{
+    if(!nuages&&!ZT&&!cameraCarte.rapide)vapeurs()
+  });
   commande();
   return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();
