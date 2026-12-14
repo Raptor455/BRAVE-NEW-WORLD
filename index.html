@@ -5392,9 +5392,29 @@ function nordGrille(w,h){
   xmin=Math.max(0,xmin-6/s);ymin=Math.max(0,ymin-6/s);
   xmax=Math.min(MW,xmax+6/s);ymax=Math.min(MH,ymax+6/s);
   const W=Math.ceil((xmax-xmin)*s),H=Math.ceil((ymax-ymin)*s);
+  // Le rectangle LAEA qui contient la vue nord a souvent quatre grands
+  // coins invisibles. Borner la projection de tous les sommets sur deux
+  // axes obliques englobe aussi chaque triangle et ses coutures.
+  let demande=null;
+  if(s>=3){
+    const axes=[pts[nx],pts[ny*(nx+1)]].map(b=>{
+      const x=b.x-pts[0].x,y=b.y-pts[0].y;
+      let lo=Infinity,hi=-Infinity;
+      for(const p of pts){const q=x*p.y-y*p.x;lo=Math.min(lo,q);hi=Math.max(hi,q)}
+      return {x,y,lo,hi}
+    });
+    demande=(i,j,L)=>{
+      const t=TS/2**L,X=(i+.5)*t,Y=(j+.5)*t;
+      for(const {x,y,lo,hi} of axes){
+        const m=(Math.abs(x)+Math.abs(y))*(t*.5+12/s),d=x*Y-y*X;
+        if(d+m<lo||d-m>hi)return false
+      }
+      return true
+    }
+  }
   const faces=[],points=nordGL.actif?[]:null;
   const local=!points&&s>6&&projectionLocale(pts,nx,ny,w,h,s,xmin,ymin);
-  if(local)return nordGrille.cache={cle,W,H,faces,local,src:{s,ox:-xmin*s,oy:-ymin*s}};
+  if(local)return nordGrille.cache={cle,W,H,faces,demande,local,src:{s,ox:-xmin*s,oy:-ymin*s}};
   function face(A,B,C){
     if(!A.ok||!B.ok||!C.ok)return;
     const U=(B.x-A.x)*s,V=(B.y-A.y)*s,R=(C.x-A.x)*s,T=(C.y-A.y)*s,D=U*T-V*R;
@@ -5418,7 +5438,7 @@ function nordGrille(w,h){
     const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
     face(A,B,C);face(D,C,B)
   }
-  return nordGrille.cache={cle,W,H,faces,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
+  return nordGrille.cache={cle,W,H,faces,demande,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
 }
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight;
@@ -5499,6 +5519,10 @@ function makeTexture(){
 const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
+function tuileUtile(i,j,L){
+  const filtre=nordRendu&&nordGrille.cache?.demande;
+  return !filtre||filtre(i,j,L)
+}
 function tileOK(T){return T&&T.gen===TGEN&&T.dpr===(cameraCarte.resTuiles||dpr)}
 function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
@@ -5532,7 +5556,7 @@ function drawLAEA(w,h){
   // le niveau le plus large, toujours prêt (toute la carte en quelques tuiles)
   {const keep=view;view={s:2**LMIN,ox:0,oy:0};const [a0,a1,b0,b1]=[0,Math.ceil(MW*2**LMIN/TS),0,Math.ceil(MH*2**LMIN/TS)];view=keep;
     for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++){const T=TILES.get(LMIN+'/'+i+'/'+j);if(!tileOK(T)&&(!T||!draw._init))renderTileAt(LMIN,i,j)}draw._init=true}
-  const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))m++;return m})();
+  const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&tuileUtile(i,j,L))m++;return m})();
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
   if(!cameraCarte.rapide)perfTiles(L,w,h,miss0,now,lastVT);
@@ -6388,7 +6412,23 @@ function dessinerNomsVilles(labels,z){
   ctx.textAlign='center';ctx.textBaseline='top';
   for(const [n,fs,wt,off] of labels){
     // Garder le nom sous le symbole de ville et la garnison, même à mi-zoom.
-    const taille=MONDE?fs+2:fs;
+    if(MONDE){
+      // La fenêtre de projection ne doit jamais demander au navigateur
+      // une fonte d'une fraction de pixel au-dessus des grandes villes.
+      const X=view.ox+n.x*view.s,Y=view.oy+n.y*view.s;
+      const [ax,ay]=nordAxes(X,Y);
+      const [dx,dy]=n.port?campagne17.centrePort(n,view.s):[0,0];
+      const fsPx=fs+2,ecart=Math.max((off||0)*view.s,n.size>=2?16:11)+2;
+      ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);nordDroit(X,Y);
+      ctx.font=wt+fsPx+'px "Barlow Semi Condensed",Arial,sans-serif';
+      const t=ctx.measureText(n.n).width/2,box=[ax+dx-t,ay+dy+ecart,ax+dx+t,ay+dy+ecart+fsPx];
+      if(!boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1])){
+        boxes.push(box);ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#ffefce';
+        ctx.strokeText(n.n,X+dx,Y+dy+ecart);ctx.fillStyle='#281c13';ctx.fillText(n.n,X+dx,Y+dy+ecart)
+      }
+      ctx.restore();continue
+    }
+    const taille=fs;
     const size=taille*z,ty=n.y+(MONDE?Math.max(off||0,(n.size>=2?16:11)*z):off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
     const tw=ctx.measureText(n.n).width,box=[n.x-tw/2,ty,n.x+tw/2,ty+size];
     if(boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))continue;boxes.push(box);
@@ -12866,7 +12906,7 @@ const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
 function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
 function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h,pad);view=keep;const [i0,i1,j0,j1]=r,cx=(i0+i1)/2,cy=(j0+j1)/2,out=[];
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&(v!==keep||tuileUtile(i,j,L)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
 // remplace la boucle « tuiles à dessiner » de draw()
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
@@ -25478,6 +25518,19 @@ const paysage1607=(()=>{
     ctx.rotate(angle);
     const ca=Math.cos(angle)*q,sa=Math.sin(angle)*q;
     const terre=(a,b)=>landFast(v.x+a*ca-b*sa,v.y+a*sa+b*ca);
+    // À fort grossissement une ferme recouvre plusieurs tuiles. Rejeter
+    // chaque champ hors cadre avant de tracer les haies et le labour.
+    const X=(view.ox+v.x*s)/s,Y=(view.oy+v.y*s)/s;
+    const W=ctx.canvas.width/dpr/s,H=ctx.canvas.height/dpr/s;
+    const visible=(cote,x,y,u,fin,l,penche,creux)=>{
+      const gauche=Math.min(x,u),droite=x+l+Math.max(0,creux);
+      const haut=y+Math.min(0,penche),bas=fin+Math.max(0,penche);
+      const a=(gauche+droite)*.5*cote,b=(haut+bas)*.5*cote;
+      const cx=X+a*ca-b*sa,cy=Y+a*sa+b*ca;
+      const dx=(Math.abs(ca)*(droite-gauche)+Math.abs(sa)*(bas-haut))*.5+.6;
+      const dy=(Math.abs(sa)*(droite-gauche)+Math.abs(ca)*(bas-haut))*.5+.6;
+      return cx+dx>0&&cy+dy>0&&cx-dx<W&&cy-dy<H
+    };
     for(const cote of [-1,1]){
       if(aleat(9+cote)<(ecarte?.26:.13))continue;
       ctx.save();ctx.scale(cote,cote);
@@ -25495,6 +25548,7 @@ const paysage1607=(()=>{
         const h=(.33+.82*aleat(j))*amplitude,u=Math.max(.14,x+(aleat(j+1)-.5)*.57);
         const l=base*(.68+.43*aleat(j+2)),p=aleat(j+3);
         const fin=y+h,penche=courbe*l,creux=(aleat(j+4)-.5)*.26;
+        if(s>=16&&!visible(cote,x,y,u,fin,l,penche,creux)){y=fin;x=u;continue}
         if(!terre(cote*(x+l),cote*(y+penche))||!terre(cote*(x+l+creux),cote*(fin+penche))||
             !terre(cote*x,cote*y)||!terre(cote*u,cote*fin)){y=fin;x=u;continue}
         const bord=f=>ctx.quadraticCurveTo(x+l*.55,y+h*f+penche*.17,x+l+creux*f,y+h*f+penche);
@@ -25845,15 +25899,28 @@ function tenueCarte1607(d){
 function colonne1607(a,s){
   const X=view.ox+a._p[0]*s,Y=view.oy+a._p[1]*s;
   const t=S.day*DAY_S,scale=Math.min(1.12,.39+s*.007),pts=[],pieces=[];
-  const U=a.units.slice().sort((u,v)=>MARCH[UT[u.t].k]-MARCH[UT[v.t].k]);
+  let U=a.units.slice().sort((u,v)=>MARCH[UT[u.t].k]-MARCH[UT[v.t].k]);
+  const corps=corpsOf(a).filter(c=>c.u.length),chefs=new Map();
+  if(corps.length>1){
+    const ordre=[];
+    for(const k of colOrder(a)){
+      const c=corps.find(c=>c.k===k);
+      if(!c)continue;
+      chefs.set(ordre.length,c);
+      for(const j of c.u)if(a.units[j])ordre.push(a.units[j])
+    }
+    if(ordre.length===U.length)U=ordre;else chefs.clear()
+  }
   const selected=sel&&(sel.a===a||GRP.includes(a)),fac=rgb(FAC[a.side].c,1);
   // Les positions sont lues en remontant la route déjà parcourue.
   // Les rangs sortent progressivement de la ville, même si la trace
   // provient d'un seul grand pas de simulation à vitesse accélérée.
   const [ax,ay]=nordAxes(X,Y),path=[[0,0]],trace=TRAIL[a.id]||[];
   const limite=s<1?1:s<5?3:s<14?6:U.length;
+  const bagages=s>=20?Math.min(6,Math.ceil(U.length/4)+(a.bag?1:0)):0;
+  const materiel=bagages&&matOf(a)>=5?1:0,total=limite+bagages+materiel;
   let longueur=0;
-  for(let j=trace.length-1;j>=0&&longueur<limite*50*scale;j--){
+  for(let j=trace.length-1;j>=0&&longueur<total*84*scale;j--){
     const [x,y]=nordAxes(view.ox+trace[j][0]*s,view.oy+trace[j][1]*s);
     const dl=Math.hypot(x-ax-path.at(-1)[0],y-ay-path.at(-1)[1]);
     if(dl>.05){path.push([x-ax,y-ay]);longueur+=dl}
@@ -25866,8 +25933,8 @@ function colonne1607(a,s){
   };
   const enseigne=U.map(tenue).find(Boolean);
   ctx.save();const fix=nordDroit(X,Y);ctx.translate(X,Y);
-  for(let i=0;i<limite;i++){
-    const u=U[i],k=UT[u.t].k,foot=k==='inf'||k==='skirm',monte=k==='cav'||k==='lcav';
+  const noms=[];
+  for(let i=0;i<total;i++){
     let x=0,y=0;
     while(seg+1<path.length){
       const [p,q]=path[seg],[r,b]=path[seg+1],len=Math.hypot(r-p,b-q);
@@ -25878,19 +25945,40 @@ function colonne1607(a,s){
       acc+=len;seg++
     }
     if(seg+1>=path.length&&i)break;
+    if(i>=limite){
+      const fin=i>=limite+bagages,mules=!fin&&U.length<=3&&!a.bag;
+      const largeur=28*scale;
+      wagon(x,y,Math.cos(dir),Math.sin(dir),largeur,mules?'mule':'char',
+        fin?0:Math.max(0,Math.min(1,foodDays(a)/20)));
+      if(fin){
+        ctx.save();ctx.translate(x,y);ctx.rotate(dir);ctx.scale(largeur,largeur);
+        for(const h of [-.14,0,.14]){
+          ctx.fillStyle='#5c371f';ctx.fillRect(-.72,h-.07,1.38,.13);
+          ctx.fillStyle='#deab6c';ctx.fillRect(-.7,h-.045,1.34,.06)
+        }
+        ctx.restore()
+      }
+      pts.push([X+x,Y+y]);avance+=largeur*(mules?2.2:2);continue
+    }
+    const u=U[i],k=UT[u.t].k,foot=k==='inf'||k==='skirm',monte=k==='cav'||k==='lcav';
+    const commandant=chefs.get(i);
+    if(commandant&&s>=16)noms.push({x,y,c:commandant});
     const face=Math.cos(dir)<0?-1:1,livree=tenue(u);
     const count=foot?(s<1?2:3):monte&&s>=5?2:1;
     for(let j=0;j<count;j++){
-      const lat=(j-(count-1)/2)*(foot?18:32)*scale;
-      const xx=x-Math.sin(dir)*lat+Math.cos(dir)*lat*.38;
-      const yy=y+Math.cos(dir)*lat*.78+Math.sin(dir)*lat*.3;
+      // Décaler les files à l'écran pour garder les silhouettes lisibles
+      // même quand la route est presque horizontale.
+      const lat=(j-(count-1)/2)*(foot?18:36)*scale;
+      const xx=x-lat*(.66+.38*Math.abs(Math.sin(dir)))*face;
+      const yy=y+lat*(.72*Math.abs(Math.cos(dir))+.12);
       const robe=monte?(a.id+i*3+j)%4:0;
       const phase=monte?Math.floor(t*18+i*4+j*5)%16:Math.floor(t*12+i*.7+j*.65)%8;
       pieces.push({x:xx,y:yy,u,face,phase,robe,livree,foot});
       if(monte)pts.push([X+xx,Y+yy-43*scale],[X+xx+face*24*scale,Y+yy-32*scale]);
       pts.push([X+xx,Y+yy-12*scale],[X+xx,Y+yy-26*scale])
     }
-    avance+=(monte?49:foot?30:39)*scale
+    avance+=(monte?67:foot?48:43)*scale;
+    if(i===limite-1)avance+=23*scale
   }
   const {rond,trait,pol}=paysage1607;
   pieces.sort((p,q)=>p.y-q.y);
@@ -25898,6 +25986,13 @@ function colonne1607(a,s){
     if(selected)rond(ctx,'#ffdf8299',p.x,p.y,16*scale,6*scale);
     ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale*p.face,scale);
     ctx.drawImage(miniature1607(p.u.t,fac,UT[p.u.t].k,p.phase,p.robe,0,p.livree&&p.foot?"rang":"",false,p.phase,p.livree),-40,-72,80,80);ctx.restore()
+  }
+  for(const {x,y,c} of noms){
+    const avant=colOk(a)&&c.k===a.col.av,arriere=colOk(a)&&c.k===a.col.ar;
+    const titre=(avant?'Avant-garde · ':arriere?'Arrière-garde · ':'')+(c.g?.name||'Corps '+(c.k+1));
+    ctx.font='bold 12px Georgia';ctx.textAlign='center';ctx.lineWidth=3;
+    ctx.fillStyle=avant||arriere?'#ffdf83':'#fff5dc';ctx.strokeStyle='#2b2115';
+    ctx.strokeText(titre,x,y-79*scale);ctx.fillText(titre,x,y-79*scale)
   }
   // Hampe et étoffe ondulante, également sélectionnables dans la vue nord.
   const bx=pts.length?pts[0][0]-X:0,by=pts.length?pts[0][1]-Y:0;

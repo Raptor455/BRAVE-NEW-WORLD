@@ -166,9 +166,29 @@ function nordGrille(w,h){
   xmin=Math.max(0,xmin-6/s);ymin=Math.max(0,ymin-6/s);
   xmax=Math.min(MW,xmax+6/s);ymax=Math.min(MH,ymax+6/s);
   const W=Math.ceil((xmax-xmin)*s),H=Math.ceil((ymax-ymin)*s);
+  // Le rectangle LAEA qui contient la vue nord a souvent quatre grands
+  // coins invisibles. Borner la projection de tous les sommets sur deux
+  // axes obliques englobe aussi chaque triangle et ses coutures.
+  let demande=null;
+  if(s>=3){
+    const axes=[pts[nx],pts[ny*(nx+1)]].map(b=>{
+      const x=b.x-pts[0].x,y=b.y-pts[0].y;
+      let lo=Infinity,hi=-Infinity;
+      for(const p of pts){const q=x*p.y-y*p.x;lo=Math.min(lo,q);hi=Math.max(hi,q)}
+      return {x,y,lo,hi}
+    });
+    demande=(i,j,L)=>{
+      const t=TS/2**L,X=(i+.5)*t,Y=(j+.5)*t;
+      for(const {x,y,lo,hi} of axes){
+        const m=(Math.abs(x)+Math.abs(y))*(t*.5+12/s),d=x*Y-y*X;
+        if(d+m<lo||d-m>hi)return false
+      }
+      return true
+    }
+  }
   const faces=[],points=nordGL.actif?[]:null;
   const local=!points&&s>6&&projectionLocale(pts,nx,ny,w,h,s,xmin,ymin);
-  if(local)return nordGrille.cache={cle,W,H,faces,local,src:{s,ox:-xmin*s,oy:-ymin*s}};
+  if(local)return nordGrille.cache={cle,W,H,faces,demande,local,src:{s,ox:-xmin*s,oy:-ymin*s}};
   function face(A,B,C){
     if(!A.ok||!B.ok||!C.ok)return;
     const U=(B.x-A.x)*s,V=(B.y-A.y)*s,R=(C.x-A.x)*s,T=(C.y-A.y)*s,D=U*T-V*R;
@@ -192,7 +212,7 @@ function nordGrille(w,h){
     const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
     face(A,B,C);face(D,C,B)
   }
-  return nordGrille.cache={cle,W,H,faces,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
+  return nordGrille.cache={cle,W,H,faces,demande,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
 }
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight;
@@ -273,6 +293,10 @@ function makeTexture(){
 const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
+function tuileUtile(i,j,L){
+  const filtre=nordRendu&&nordGrille.cache?.demande;
+  return !filtre||filtre(i,j,L)
+}
 function tileOK(T){return T&&T.gen===TGEN&&T.dpr===(cameraCarte.resTuiles||dpr)}
 function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
@@ -306,7 +330,7 @@ function drawLAEA(w,h){
   // le niveau le plus large, toujours prêt (toute la carte en quelques tuiles)
   {const keep=view;view={s:2**LMIN,ox:0,oy:0};const [a0,a1,b0,b1]=[0,Math.ceil(MW*2**LMIN/TS),0,Math.ceil(MH*2**LMIN/TS)];view=keep;
     for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++){const T=TILES.get(LMIN+'/'+i+'/'+j);if(!tileOK(T)&&(!T||!draw._init))renderTileAt(LMIN,i,j)}draw._init=true}
-  const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))m++;return m})();
+  const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&tuileUtile(i,j,L))m++;return m})();
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
   if(!cameraCarte.rapide)perfTiles(L,w,h,miss0,now,lastVT);

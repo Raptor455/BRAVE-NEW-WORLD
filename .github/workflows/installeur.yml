@@ -1,9 +1,8 @@
 # Fabrique l'installeur Windows de Brave New World et le publie dans les Releases du dépôt.
-# - Après chaque contrôle réussi d'un push interne sur main : PRÉ-VERSION d'essai. Elle n'est pas
-#   « Latest », la page de téléchargement ne la propose pas et les jeux installés ne la reçoivent pas
-#   en mise à jour automatique (electron-updater ignore les pré-versions).
-# - Version STABLE : seulement à la main, onglet Actions → « Installeur Windows » → Run workflow
-#   sur main, case « Version stable » cochée. C'est elle que les joueurs reçoivent.
+# - Après le contrôle réussi de main, une livraison du jeu explicitement
+#   marquée [F10] en tête du titre est publiée sur le canal stable.
+#   Les autres changements de main restent des préversions.
+# - Le bouton manuel garde son choix de canal, indépendamment du titre.
 # Les PR ne publient jamais.
 name: Installeur Windows
 
@@ -92,6 +91,7 @@ jobs:
       # Publication en une fois (installeur + latest.yml + blockmap) : la publication
       # parallèle d'electron-builder créait la Release deux fois et perdait latest.yml.
       - name: Publier dans les Releases
+        id: publication
         working-directory: installeur/sortie
         shell: bash
         env:
@@ -113,11 +113,48 @@ jobs:
           fi
           test -s latest.yml
           grep -F "version: ${{ steps.v.outputs.ver }}" latest.yml
-          fichiers="$(ls *.exe *.exe.blockmap) latest.yml"
+          # Uniquement après le contrôle du push interne sur main. Lire le titre
+          # du commit vérifié comme donnée, sans le substituer dans un script.
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [[ "$(git log -1 --format=%s)" == "[F10] "* ]]; then
+            STABLE=true
+          fi
+          version="${tag#v}"
+          paquet="Brave-New-World-installation-$version.exe"
+          test -s "$paquet" && test -s "$paquet.blockmap" || exit 1
+          sed 's/\r$//' latest.yml | grep -Fx "path: $paquet"
+          attendu=$(awk '/^sha512: / {print $2}' latest.yml | tr -d '\r')
+          test -n "$attendu"
+          test "$attendu" = "$(openssl dgst -sha512 -binary "$paquet" | openssl base64 -A)"
+          fichiers="$paquet $paquet.blockmap latest.yml"
           if [ "$STABLE" = "true" ]; then
             gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
-                --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Téléchargez le fichier .exe ; le jeu installé se met ensuite à jour tout seul."
+                --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Appuyez sur F10 dans le jeu installé pour rechercher cette version."
+            echo "stable=$tag" >> "$GITHUB_OUTPUT"
           else
             gh release create "$tag" $fichiers --prerelease --latest=false --target "$BUILD_SHA" --title "Brave New World $tag (pré-version)" \
                 --notes "Pré-version d'essai fabriquée après une fusion sur main. Elle n'est pas proposée en mise à jour automatique aux jeux installés. Pour jouer, préférez la dernière version stable."
           fi
+
+      - name: Vérifier la mise à jour stable proposée à F10
+        if: steps.publication.outputs.stable != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.publication.outputs.stable }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          attendu="$TAG $BUILD_SHA false false"
+          for essai in {1..10}; do
+            info=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '[.tag_name,.target_commitish,.prerelease,.draft] | join(" ")')
+            if [ "$info" = "$attendu" ]; then break; fi
+            sleep 6
+          done
+          test "$info" = "$attendu"
+          version="${TAG#v}"
+          paquet="Brave-New-World-installation-$version.exe"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          for fichier in latest.yml "$paquet" "$paquet.blockmap"; do
+            curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL "$url/$fichier" -o "$RUNNER_TEMP/$fichier"
+            cmp "installeur/sortie/$fichier" "$RUNNER_TEMP/$fichier"
+          done
+          echo "F10 · diffusion publique vérifiée · $TAG · manifeste, EXE et blockmap"

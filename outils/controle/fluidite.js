@@ -65,7 +65,8 @@ module.exports=async function fluidite(p,dir){
     else assert.equal(r.jours,0);
     return r;
   };
-  await test('pause');
+  const repos=await test('pause');
+  if(!avant)assert.ok((repos.profil.draw?.[0]||0)<repos.dt[0],'La pause laisse respirer le navigateur');
   await shot('Milan120');
   await p.ev('centerOn(N[NI.milan].x,N[NI.milan].y,40);true');
   await p.waitForTimeout(4800);
@@ -136,8 +137,19 @@ module.exports=async function fluidite(p,dir){
     await shot('Heraldique');
     await p.click('#wClose');
     await p.ev('centerOn(N[NI.milan].x,N[NI.milan].y,2);true');
-    await p.waitForTimeout(3200);
+    await p.waitForTimeout(7500);
     await shot('Lombardie');
+    // Zoom et dézoom à temps actif, puis choix de la ville au pointeur.
+    await p.ev('S.paused=false;centerOn(N[NI.milan].x,N[NI.milan].y,60);true');
+    const r=await p.ev(`(${mesurer})('zoom')`);
+    console.log('CAMERA EN MARCHE',JSON.stringify(r));
+    assert.ok(r.jours>0&&r.ecart<1);
+    await p.ev('S.paused=true;centerOn(N[NI.milan].x,N[NI.milan].y,120);true');
+    await p.waitForTimeout(500);
+    assert.ok(await p.ev('pickTown(...toScreen(N[NI.milan].x,N[NI.milan].y))===N[NI.milan]'));
+    await p.setViewportSize({width:1024,height:720});
+    await p.waitForTimeout(650);
+    assert.ok(await p.ev('cv.width>0&&cv.clientWidth===1024'));
   }else await shot('Atelier');
   assert.deepEqual(p.errs,[]);
 };
