@@ -45,13 +45,13 @@ module.exports=async function gouvernement(p,rapport){
   await ouvrir();await vue('V30-Avril');
   await p.click('#interieur30 #mClose');
   console.log('REGLES30',JSON.stringify(await jouer(controles30)));
+  console.log('DUREE30',JSON.stringify(await jouer(projections30)));
   const ids=await jouer(miseEnScene30);
   await ouvrir();await tab('province');await p.selectOption('#lieu30',ids[0]);await vue('V25-Secours');
   await tab('colonie');await p.selectOption('#lieu30',ids[1]);await vue('V26-Revolte');
   await tab('agents');await vue('V29-Guerre');
   await p.setViewportSize({width:720,height:900});await vue('V30-Etroit');
   await p.click('#interieur30 #mClose');
-  console.log('DUREE30',JSON.stringify(await jouer(projections30)));
   assert.deepEqual(p.errs,[])
 };
 function miseEnScene30(){
@@ -82,7 +82,7 @@ function controles30(){
     assert(!acte('etats','lever')&&x.ordres[1]===81&&x.pouvoir===58,'acte en double');
     assert(acte('province','accueil',b.id),'refuge');
     assert(acte('colonie','compagnie',col.id),'charte');
-    assert(C.part(col,f)===1.2,'production');
+    assert(Math.abs(C.part(col,f)-1.2)<1e-10,'production');
     const arm=C.armes(f)[0];arm.food=0;
     assert(acte('armee','train',String(arm.id)),'ravitaillement');
     const avant=S.gold.esp;
@@ -102,6 +102,9 @@ function controles30(){
     assert(JSON.stringify(r)===prev,'double règlement ou prévision avec effet');
     const soldes=S.gold.esp;S.gold.esp=0;
     assert(!acte('maison','direct')&&!x.candidat,'acte à découvert');S.gold.esp=soldes;
+    const copie=JSON.stringify(r);
+    assert(!acte('colonie','assemblee','paris')&&!acte('agents','forcer','aucun')&&!acte('colonie','foire','__proto__'),'paramètres invalides');
+    assert(JSON.stringify(r)===copie,'refus sans effet');
     const hiver=C.consommation(arm,x,270),ete=C.consommation(arm,x,90);
     assert(hiver!==ete,'saisons');
     assert(acte('armee','reserve')&&C.consommation(arm,x,270)<hiver,'magasins mobiles');
@@ -133,8 +136,8 @@ function projections30(){
   const scenarios=[];
   try{
     for(const voie of ['ordinaire','privileges','contribution']){
-      S=JSON.parse(JSON.stringify(origine));S.day=0;delete S.conseil30;
-      const t=performance.now();let conflits=0,regences=0;
+      S=JSON.parse(JSON.stringify(origine));S.day=0;S.gold.esp=900;delete S.conseil30;delete S.marches22;
+      const t=performance.now();let conflits=0,regences=0,profil;
       const agir=(page,action)=>C.decider('esp',{page,action,id:'',m:C.mois()});
       // Frontières de départ, sans mouvements ni revenus ordinaires.
       for(let m=0;m<1272;m++){
@@ -146,11 +149,12 @@ function projections30(){
         S.gold.esp=Math.max(0,S.gold.esp+g.net);
         S.day=(m+1)*30;C.clore(S.day);
         const p=C.lire('esp');
+        if(m===119)profil=[Math.round(S.gold.esp),p.paix,p.pouvoir,iaVilles('esp').length];
         if(p.guerre)conflits++;if(p.crise)regences++;
         if(p.journal.length>18||p.histoire.length>24||!(p.paix>=0&&p.paix<=100)||!Number.isFinite(S.gold.esp))throw Error('registre invalide en '+m);
       }
       const x=C.lire('esp');
-      scenarios.push({voie,stabilite:x.paix,autorite:x.pouvoir,conflits,regences,or:Math.floor(S.gold.esp),ms:Math.round(performance.now()-t),octets:new TextEncoder().encode(JSON.stringify(S.conseil30)).length})
+      scenarios.push({voie,profil,villes:iaVilles('esp').length,stabilite:x.paix,autorite:x.pouvoir,conflits,regences,or:Math.floor(S.gold.esp),ms:Math.round(performance.now()-t),octets:new TextEncoder().encode(JSON.stringify(S.conseil30)).length})
     }
     return scenarios
   }finally{S=origine;territoryDirty=true}

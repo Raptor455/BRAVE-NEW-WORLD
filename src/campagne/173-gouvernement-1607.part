@@ -38,7 +38,7 @@ const conseil30=(()=>{
   }
   function mouvements(x){
     const n=x.lois.filter(Boolean).length;
-    const cible=limite(55+Math.floor((x.pouvoir-50)/4)+Math.round((Math.min(...x.ordres)-45)/2)
+    const cible=limite(58+Math.floor((x.pouvoir-50)/4)+Math.round((Math.min(...x.ordres)-45)/2)
       +Math.round((x.legitimite-45)/5)-Math.min(16,x.disettes*2+x.malades)-(x.crise?17:0)-(x.guerre?20:0));
     return {n,cible}
   }
@@ -133,16 +133,15 @@ const conseil30=(()=>{
     const z=village(n.id);
     if(!z||z.maitre!==f)return 1;
     if(z.rupture)return 0;
-    return (z.statut==='assemblee'?.8:z.statut==='compagnie'?1.2:1)*(z.foire>=mois()?1.15:1)
+    return (z.statut==='assemblee'?.8:z.statut==='compagnie'?1.2:1)*(z.foire&&z.foire>=mois()?1.15:1)
   }
   function secession(f,x,n,R){
     // Comme lors d’une révolte sans ancien souverain, la place devient
     // indépendante. Aucun nouveau joueur ni alliance implicite.
     S.own[n.id]=null;territoryDirty=true;
     for(const r of [S.ord,S.bq,S.q,S.conq,S.popRes,S.com?.cpt,S.com?.sup])if(r)delete r[n.id];
-    for(const a of S.armies)if(a.g&&a.side===f&&a.at===n.i)a.dead=true;
-    S.armies=S.armies.filter(a=>!a.dead);
-    R.villes[n.id].maitre=null;x.paix=limite(x.paix-6);
+    S.armies=S.armies.filter(a=>!(a.g&&a.side===f&&a.at===n.i));
+    R.villes[n.id].maitre=null;x.paix=limite(x.paix-4);
     note(f,x,n.n+' proclame son indépendance. Le trésor et la garnison perdent la place.',true)
   }
   function outremer(f,x,villes,R,m){
@@ -151,7 +150,10 @@ const conseil30=(()=>{
       const z=R.villes[n.id],date=S.com?.sup?.[n.id];
       const fourni=date!=null&&S.day-date<45,foire=z.foire>=m;
       const changement=z.statut==='compagnie'?5:z.statut==='assemblee'?-4:0;
-      const tensions=changement+(fourni?-2:1)+(x.paix<40?2:0)+(S.siege?.[n.id]?4:0)-(foire?4:0);
+      // Une place isolée se plaint, mais la seule absence d'arrivages ne suffit
+      // pas à déclencher la sécession de toute l'Amérique la même année.
+      const isolement=fourni?-2:z.liberte<50+n.i%11?1:0;
+      const tensions=changement+isolement+(x.paix<40?2:0)+(S.siege?.[n.id]?4:0)-(foire?4:0);
       if(m%3===0)population(n,z,Math.round(z.pop*((fourni?.004:0)+(z.statut==='assemblee'?.004:0)-(z.rupture?.01:0))));
       z.liberte=limite(z.liberte+tensions,0,100);
       if(z.rupture&&z.liberte<70){
@@ -245,7 +247,7 @@ const conseil30=(()=>{
     x.meneur=i;
     if(x.guerre){
       const g=x.guerre;
-      g.villes=g.villes.filter(id=>ownerN(NI[id])===f);
+      g.villes=g.villes.filter(id=>NI[id]!=null&&NI[id]!==capOf(f)&&ownerN(NI[id])===f);
       const tenues=g.villes.filter(id=>mobilisation(N[NI[id]],f)).length;
       g.force=limite(g.force-12*tenues-(x.paix>=50?6:0)+(!tenues&&x.paix<40?4:0));
       if(!g.force||!g.villes.length)return solder(f,x,m);
@@ -381,7 +383,7 @@ const conseil30=(()=>{
   }
   function registre(){return S.conseil30||(S.conseil30={v:1,dernier:-1,pays:{},villes:{}})}
   function decider(f,c){
-    if(!actif(f)||S.over||!c||!Object.hasOwn(rubriques,c.page)||typeof c.page!=='string'||
+    if(!actif(f)||S.over||!c||typeof c.page!=='string'||!Object.hasOwn(rubriques,c.page)||
       typeof c.id!=='string'||typeof c.action!=='string'||c.m!==mois()||MP.role==='guest')return false;
     const x=etat(f),a=choix(f,x,c.page,c.id,c.m).find(a=>a.k===c.action);
     if(!a||a.raison)return false;

@@ -75,7 +75,7 @@ function gouvernement1607(){
             ligne('Marchandises européennes',dateSup!=null&&S.day-dateSup<45?'Reçues':'En attente')+
             barre('Contestation',v.liberte,'À 85, les envois cessent. Trois mois pour redescendre sous 70 ou accorder l’amnistie.',v.liberte>=65)+
             (v.rupture?`<p class="grave30">Sécession prévue le ${date(v.rupture*30)}. La ville perdra sa garnison et quittera votre territoire.</p>`:'')+
-            '<p>Sans arrivage européen, la contestation monte de 1 par mois. Un approvisionnement récent la fait baisser de 2.</p>'
+            '<p>Sans arrivage européen, la contestation monte de 1 par mois jusqu’à '+(50+n.i%11)+'. Un approvisionnement récent la fait baisser de 2.</p>'
         }else{
           detail+=ligne('Vivres',v.faim?'Disette · niveau '+v.faim+'/6':'Pas de disette')+
             ligne('Santé',v.fievre?'Épidémie · '+v.fievre+' mois':'Pas de foyer')+
