@@ -94,7 +94,9 @@ for p in vendor.glob('*/package'):
 
 (out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.3
 Extraire tout le ZIP dans un nouveau dossier, puis ouvrir index.html dans Chrome ou Edge.
-Dans la campagne, rapprochez-vous de Paris à la molette. Le terrain et les quartiers se précisent après le zoom.
+Dans la campagne, placez la souris sur Paris et actionnez la molette dans les deux sens.
+Le repère près des boutons + et − indique la vue active (Politique, Stratégie ou Terrain).
+Les quartiers, champs et ombres se précisent après l’arrêt de la molette.
 En cas de blocage du dessin, choisissez Partie puis Relancer la carte.
 L'Atelier des régiments propose les onglets Livrées et Bibliothèque.
 Conserver le dossier, le profil du navigateur et le chemin pour retrouver la sauvegarde.

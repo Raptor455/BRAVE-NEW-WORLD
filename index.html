@@ -5519,6 +5519,7 @@ function nordGrille(w,h){
 function fondSecours(w,h){
   const s=view.s;
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#294856';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  if(MONDE)echelles1607.fond(w,h,relief.c);
   for(let l=LMIN;l<=lvlOf(s);l++)drawLevel(l,w,h);
   cameraCarte.incomplete=false
 }
@@ -5549,7 +5550,10 @@ function reperesSecours(){
   for(const b of Object.values(S.nav?.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
   g.restore()
 }
-function draw(){dessinerProjection()}
+function draw(){
+  dessinerProjection();
+  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
+}
 function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
@@ -5928,7 +5932,7 @@ function drawDynamic(w,h,s,z,inV){
   }
   drawFleets(s,z,inV);drawPatrols(s,inV);
   // brouillard
-  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?'rgba(14,29,35,.31)':'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
+  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?(!echelles1607.niveau(s)?'rgba(14,29,35,.105)':'rgba(14,29,35,.31)'):'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;extraitCarte(f,vsMask(v),X-R,Y-R,2*R,2*R,0,0,w,h)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
@@ -5938,7 +5942,10 @@ function drawDynamic(w,h,s,z,inV){
 function nomsLointains(w,h,s){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   if(HIST1607.actif)reperes1607(w,h,s);
-  else if(MONDE?!echelles1607.niveau(s):s<.75){
+  else if(MONDE){
+    if((!NORD||nordGL.actif)&&!echelles1607.niveau(s))echelles1607.noms(w,h,s)
+  }
+  else if(s<.75){
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     const fb=[],SL=sidesList(),me=ME(),connu=typeof exKnown==='function'&&isMajor(me)?(x,y)=>exKnown(me,x,y):()=>true;
     for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){
@@ -5946,10 +5953,10 @@ function nomsLointains(w,h,s){
       if(L.n<2&&!grand)continue;
       if(!grand&&MONDE&&s<.16)continue; // de très loin, seulement les grandes puissances
       if(!connu(L.x,L.y))continue;
-      const X=view.ox+L.x*s,Y=view.oy+L.y*s+(MONDE&&grand?24:0);
+      const X=view.ox+L.x*s,Y=view.oy+L.y*s;
       if(X<-200||Y<-40||X>w+200||Y>h+40)continue;
-      const fs=grand?Math.round(Math.min(26,14+20*s)):MONDE?13:12;ctx.font=`600 ${fs}px Marcellus, Georgia, serif`;
-      const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(grand?8201:8202)),tw=ctx.measureText(t).width;
+      const fs=grand?17:MONDE?13:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
+      const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width;
       let cx=X,cy=Y;if(nordRendu){const [lo,la]=laeaI(L.x,L.y);cx=lo*NORD_X*s;cy=-la*NORD_Y*s}
       const bx=[cx-tw/2-12,cy-fs/2-7,cx+tw/2+12,cy+fs/2+7];
       if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);
@@ -28661,7 +28668,11 @@ const echelles1607=(function creerEchelles(){
     indicateur.textContent=['Politique','Stratégie','Terrain'][n]
   }
   function couleur(o){
-    const c=FAC[o].c;
+    const f=FAC[o],c=f.c;
+    if(f.a){
+      let t=0;for(const l of o)t=t*31+l.charCodeAt(0);
+      return ['#c89b79','#82b2a7','#b69eaf','#9eae76','#d4b689','#8f9fbc','#b7ae90'][Math.abs(t)%7]
+    }
     return rgb(c.map((v,i)=>Math.round(v*.69+[241,220,177][i]*.31)),1)
   }
   // Atlas basse résolution, en coordonnées de simulation. Il n'est lié ni
@@ -28714,14 +28725,15 @@ const echelles1607=(function creerEchelles(){
     if(HIST1607.actif){
       ctx.clip(landPath);peindreJuridictions(x0,y0,x1,y1,z)
     }else{
-      ctx.lineJoin='round';ctx.beginPath();
+      ctx.clip(landPath);ctx.lineJoin='round';ctx.beginPath();
       for(const b of BORDER){
         if(ownerN(b.a)===ownerN(b.b))continue;
         if(b.bb&&(b.bb[2]<x0||b.bb[0]>x1||b.bb[3]<y0||b.bb[1]>y1))continue;
         b.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y))
       }
       ctx.lineWidth=3.1*z;ctx.strokeStyle='#ffe6ac7a';ctx.stroke();
-      ctx.lineWidth=1.45*z;ctx.strokeStyle='#342c24';ctx.stroke()
+      ctx.lineWidth=1.45*z;ctx.strokeStyle='#342c24';ctx.stroke();
+      ctx.lineWidth=1.85*z;ctx.strokeStyle='#192e32';ctx.stroke(landSmooth)
     }
     ctx.restore()
   }
@@ -28751,9 +28763,9 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  function fanion(a,x,y,v){
+  function fanion(a,x,y,v,dx=0,dy=0){
     const choisi=sel?.a===a||sel?.f===a;
-    ctx.save();nordDroit(x,y);ctx.translate(x,y);
+    ctx.save();nordDroit(x,y);ctx.translate(x+dx,y+dy);
     ctx.lineWidth=2;ctx.strokeStyle='#251d15';ctx.beginPath();ctx.moveTo(-9,-11);ctx.lineTo(-9,16);ctx.stroke();
     ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(12,-9);ctx.lineTo(9,-1);ctx.lineTo(12,6);ctx.lineTo(-9,6);ctx.closePath();
     ctx.fillStyle=v===2?rgb(FAC[a.side].c,1):'#535750';ctx.fill();ctx.stroke();
@@ -28765,15 +28777,21 @@ const echelles1607=(function creerEchelles(){
   function armees(){
     for(const a of S.armies){
       if(!a._p)continue;
-      if((a.inG||a.g&&!a.legs.length)&&sel?.a!==a){a._p=null;continue}
-      fanion(a,view.ox+a._p[0]*view.s,view.oy+a._p[1]*view.s-18,visOfArmy(a))
+      if(a.g&&!a.legs.length&&sel?.a!==a){a._p=null;continue}
+      fanion(a,view.ox+a._p[0]*view.s,view.oy+a._p[1]*view.s,visOfArmy(a),a.inG?16:0,a.inG?-10:a.g?0:-18)
     }
   }
   // Pendant le geste, n'utiliser que le fond existant et les tuiles
   // déjà disponibles. Aucune génération de quartier ni de texture.
   function transit(w,h,s){
     const n=niveau(s);
-    fond(w,h,!n&&cache?.proprietaires===ownerPaths&&cache?.partie===S&&cache.hist===HIST1607.actif&&cache.nu===NOTERR?cache.im:relief.c);
+    const atlasPret=cache&&cache.proprietaires===ownerPaths&&cache.partie===S&&cache.hist===HIST1607.actif&&cache.nu===NOTERR;
+    fond(w,h,relief.c);
+    if(atlasPret&&s<.95){
+      ctx.save();ctx.globalAlpha=Math.min(1,(.95-s)/.42);
+      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,w*dpr,h*dpr);
+      ctx.restore()
+    }
     if(n){
       const L=lvlOf(s);
       for(let k=Math.max(0,L-6);k<=L;k++)drawLevel(k,w,h);
@@ -28803,19 +28821,70 @@ const echelles1607=(function creerEchelles(){
       a._p=a._sq=null;
       if(a.ship||a.inG&&a.side!==ME())continue;
       const v=a.side===ME()?2:visAt(a.x,a.y);
-      if(!v||!n&&(a.inG||a.g&&!a.legs?.length)&&sel?.a!==a)continue;
+      if(!v||a.g&&!a.legs?.length&&sel?.a!==a)continue;
       const p=a.units?dispPos(a):[a.x,a.y],x=view.ox+p[0]*s,y=view.oy+p[1]*s;
       if(x< -40||x>w+40||y< -40||y>h+40)continue;
       a._p=p;
-      const Y=a.units?y-18:y;
-      a._sq=[[x,Y]];fanion(a,x,Y,v)
+      const dx=a.units&&a.inG?16:0,dy=a.units?(a.inG?-10:a.g?0:-18):0;
+      fanion(a,x,y,v,dx,dy)
     }
     for(const b of S.nav?.bands||[])b._p=null;
     const voile=COLO_ON()&&exVeil();
     if(voile)extraitCarte(ctx,voile,view.ox,view.oy,voile.width*EX_G*s,voile.height*EX_G*s,0,0,w,h);
     if(!n)nomsLointains(w,h,s)
   }
-  return {niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
+  function noms(w,h,s){
+    // Textes redressés et posés en pixels d'écran. Les grandes puissances
+    // passent avant les petits États. Réserver la place des capitales.
+    const obstacles=[],principaux=sidesList(),me=ME();
+    const position=(x,y)=>nordRendu?[view.ox+x*s,view.oy+y*s]:toScreen(x,y);
+    const axes=(x,y)=>nordRendu?nordAxes(x,y):[x,y];
+    const place=(x,y,l,h)=>[x-l,y-h,x+l,y+h];
+    for(const o of principaux){
+      const n=N[capOf(o)];
+      if(!n||!exKnown(me,n.x,n.y))continue;
+      const [x,y]=axes(...position(n.x,n.y));
+      obstacles.push(place(x,y+8,32,17))
+    }
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    const score=L=>(L.o===me?500:0)+(principaux.includes(L.o)?100:0)+L.n;
+    for(const L of FACLAB.slice().sort((a,b)=>score(b)-score(a))){
+      const o=L.o,grand=principaux.includes(o),F=FAC[o];
+      if(!F||!grand&&(L.n<2||s<.16))continue;
+      let X=L.x,Y=L.y;
+      if(grand){
+        const n=N[capOf(o)];
+        if(n&&ownerN(n.i)===o){X=n.x;Y=n.y}
+        // L'ancre ne vaut que tant qu'elle se trouve dans le pays.
+        const d={fra:[1.25,46.65],ang:[-2.23,53.23],esp:[-3.7,41.75],por:[-8.08,40.42],dan:[9.44,56.32]}[o];
+        if(d&&TLAB){
+          const [u,v]=laeaF(...d),k=TLAB.lab[Math.floor(v/TLAB.G)*TLAB.gw+Math.floor(u/TLAB.G)];
+          if(TOWNS[k]&&ownerN(TOWNS[k].i)===o){X=u;Y=v}
+        }
+      }
+      if(!exKnown(me,X,Y))continue;
+      const [x,y]=position(X,Y);
+      if(x< -70||x>w+70||y< -28||y>h+28)continue;
+      const grandTitre=grand&&o!=='hol'&&o!=='por';
+      const taille=grandTitre?Math.round(Math.min(30,14+29*s)):grand?15:13;
+      ctx.font=`600 ${taille}px Georgia,serif`;
+      const t=F.n.toUpperCase().split('').join(grandTitre?'\u2009':'\u200a'),l=ctx.measureText(t).width/2;
+      const [a,b]=axes(x,y);
+      for(const dy of [0,-34,35,-56,55]){
+        const rect=place(a,b+dy,l+7,taille*.58+4);
+        if(obstacles.some(z=>z[0]<rect[2]&&z[2]>rect[0]&&z[1]<rect[3]&&z[3]>rect[1]))continue;
+        if(!nordRendu&&(y+dy<taille||y+dy>h-taille||x-l<0||x+l>w))continue;
+        obstacles.push(rect);
+        ctx.save();nordDroit(x,y);ctx.translate(x,y);
+        ctx.strokeStyle='rgba(38,32,26,.65)';ctx.lineWidth=grandTitre?3.4:2.6;
+        ctx.fillStyle=grand?'#fff1d5':'#ffebcf';
+        ctx.strokeText(t,0,dy);ctx.fillText(t,0,dy);ctx.restore();break
+      }
+    }
+    ctx.restore()
+  }
+  return {noms,niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
 })();
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{

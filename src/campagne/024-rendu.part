@@ -291,6 +291,7 @@ function nordGrille(w,h){
 function fondSecours(w,h){
   const s=view.s;
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#294856';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  if(MONDE)echelles1607.fond(w,h,relief.c);
   for(let l=LMIN;l<=lvlOf(s);l++)drawLevel(l,w,h);
   cameraCarte.incomplete=false
 }
@@ -321,7 +322,10 @@ function reperesSecours(){
   for(const b of Object.values(S.nav?.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
   g.restore()
 }
-function draw(){dessinerProjection()}
+function draw(){
+  dessinerProjection();
+  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
+}
 function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
@@ -700,7 +704,7 @@ function drawDynamic(w,h,s,z,inV){
   }
   drawFleets(s,z,inV);drawPatrols(s,inV);
   // brouillard
-  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?'rgba(14,29,35,.31)':'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
+  if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?(!echelles1607.niveau(s)?'rgba(14,29,35,.105)':'rgba(14,29,35,.31)'):'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;extraitCarte(f,vsMask(v),X-R,Y-R,2*R,2*R,0,0,w,h)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
@@ -710,7 +714,10 @@ function drawDynamic(w,h,s,z,inV){
 function nomsLointains(w,h,s){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   if(HIST1607.actif)reperes1607(w,h,s);
-  else if(MONDE?!echelles1607.niveau(s):s<.75){
+  else if(MONDE){
+    if((!NORD||nordGL.actif)&&!echelles1607.niveau(s))echelles1607.noms(w,h,s)
+  }
+  else if(s<.75){
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     const fb=[],SL=sidesList(),me=ME(),connu=typeof exKnown==='function'&&isMajor(me)?(x,y)=>exKnown(me,x,y):()=>true;
     for(const L of FACLAB.slice().sort((a,b)=>(SL.includes(b.o)-SL.includes(a.o))||b.n-a.n)){
@@ -718,10 +725,10 @@ function nomsLointains(w,h,s){
       if(L.n<2&&!grand)continue;
       if(!grand&&MONDE&&s<.16)continue; // de très loin, seulement les grandes puissances
       if(!connu(L.x,L.y))continue;
-      const X=view.ox+L.x*s,Y=view.oy+L.y*s+(MONDE&&grand?24:0);
+      const X=view.ox+L.x*s,Y=view.oy+L.y*s;
       if(X<-200||Y<-40||X>w+200||Y>h+40)continue;
-      const fs=grand?Math.round(Math.min(26,14+20*s)):MONDE?13:12;ctx.font=`600 ${fs}px Marcellus, Georgia, serif`;
-      const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(grand?8201:8202)),tw=ctx.measureText(t).width;
+      const fs=grand?17:MONDE?13:12;ctx.font=`${fs}px Marcellus, Georgia, serif`;
+      const t=FAC[L.o].n.toUpperCase().split('').join(String.fromCharCode(8202)),tw=ctx.measureText(t).width;
       let cx=X,cy=Y;if(nordRendu){const [lo,la]=laeaI(L.x,L.y);cx=lo*NORD_X*s;cy=-la*NORD_Y*s}
       const bx=[cx-tw/2-12,cy-fs/2-7,cx+tw/2+12,cy+fs/2+7];
       if(fb.some(b=>b[0]<bx[2]&&b[2]>bx[0]&&b[1]<bx[3]&&b[3]>bx[1]))continue;fb.push(bx);
