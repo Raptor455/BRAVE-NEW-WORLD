@@ -140,7 +140,7 @@ function reveillerCarte(){cameraCarte.reveil=true}
 for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
 // À l'arrêt, préparer les détails entre les images. Chaque créneau
-// libre accepte au plus une tuile. Le garde-fou rend la main au chemin
+// libre accepte une tuile ou un groupe de petites tuiles. Le garde-fou rend la main au chemin
 // habituel en cas de navigateur sans créneaux ou de données trop lentes.
 function lotValide(q){
   return q&&q.partie===S&&q.generation===TGEN&&!territoryDirty&&
@@ -161,7 +161,7 @@ function avancerTerrain(q){
       view=nordRendu=src;
       const avant=PERF.stats.tiles;
       perfTiles(q.L,W,H,1,depart,depart-180);
-      q.nombre+=PERF.stats.tiles-avant;
+      if(PERF.stats.tiles>avant)q.progression=performance.now();
       if(!perfTilesOf(q.L,view,W,H,0).length){q.fini=true;reveillerCarte()}
     }catch(e){
       // Revenir au dessin ordinaire qui sait gérer et signaler une panne.
@@ -192,7 +192,7 @@ function imageCarte(now,avance){
   }
   if(c.lot){
     if(rapide||!lotValide(c.lot)||!PERF.ok||nordGL.actif||c.secours||
-       c.lot.g!==nordGrille.cache||now-c.lot.debut>4500){
+       c.lot.g!==nordGrille.cache||now-c.lot.debut>9000||now-(c.lot.progression||c.lot.debut)>2200){
       c.lot=null;c.reveil=true
     }else avancerTerrain(c.lot)
   }
@@ -785,7 +785,7 @@ function drawLAEA(w,h){
        !PERFHUD?.test&&typeof requestIdleCallback==='function'&&miss0<TMAX*.75){
       const v=c.vueEcran;
       c.lot={g,L,debut:now,partie:S,generation:TGEN,s:v.s,x:v.ox,y:v.oy,
-        w:cv.width,h:cv.height,r:c.resTuiles,nombre:0};
+        w:cv.width,h:cv.height,r:c.resTuiles};
       // Les données locales ont pu invalider le premier aperçu juste
       // avant l'arrêt. Redemander le cadre exact en priorité si nécessaire.
       const p=c.panorama;

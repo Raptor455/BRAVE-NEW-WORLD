@@ -15,6 +15,20 @@ function suivre(cible,captures,marche,limite){
   m.tuileMs=0;m.picTuile=0;m.dessinMs=0;m.picDessin=0;
   let dernier=depart,fin=0,stable=0,n=0,dessine=false,dernierLot;
   const originaux=[imageCarte,renderTileAt,draw],images=[],delais=[];
+  const region=typeof perfRegion==='function'?perfRegion:null;
+  m.groupes=0;
+  if(region)perfRegion=new Proxy(region,{apply(fn,objet,args){
+    const avant=PERF.stats.tiles,t=performance.now();
+    const r=Reflect.apply(fn,objet,args),n=PERF.stats.tiles-avant;
+    if(n){
+      const dt=performance.now()-t;
+      m.tuileMs+=dt;m.picTuile=Math.max(dt,m.picTuile);
+      m.tuiles+=n;m.groupes++;
+      if(cameraCarte.rapide)m.pendant+=n;
+      if(cameraCarte.lot&&!dessine)m.creux+=n
+    }
+    return r
+  }});
   S.paused=!marche;
   const photo=nom=>{
     const [x,y]=toScreen(a.x,a.y);
@@ -44,6 +58,7 @@ function suivre(cible,captures,marche,limite){
   return new Promise((resolve,reject)=>{
     function terminer(err){
       [imageCarte,renderTileAt,draw]=originaux;
+      if(region)perfRegion=region;
       S.paused=true;
       if(err)return reject(err);
       delais.sort((x,y)=>x-y);
@@ -107,6 +122,7 @@ module.exports=async function arrivee(p,dir){
     assert.ok(Math.abs(r.s-s)<.001&&r.pivot<1&&r.selection);
     assert.ok(marche?r.jour>0:r.jour===0);
     assert.equal(r.pendant,0);
+    if(!avant&&s===1.3)assert.ok(r.groupes>0&&r.groupes<r.tuiles);
     if(!avant&&s===64){
       assert.ok(r.lots&&r.creux&&r.fondu);
       assert.ok(r.apercu)
