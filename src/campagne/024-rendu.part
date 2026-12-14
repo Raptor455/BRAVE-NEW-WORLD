@@ -568,13 +568,18 @@ function dessinerProjection(){
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
   }
   // Conserver le tampon net entre deux rafales de molette.
-  const nom=cameraCarte.rapide?'mouvement':'buffer';
+  // Tant que la mosaïque manque, conserver le tampon intermédiaire.
+  // Le tampon net est réservé à la restitution complète du paysage.
+  const attente=cameraCarte.auto&&!cameraCarte.rapide&&NORD&&!nordGL.actif&&
+    !cameraCarte.secours&&PERF.ok&&cameraCarte.niveau>0&&
+    (cameraCarte.lot&&!cameraCarte.lot.fini||cameraCarte.arrivee&&cameraCarte.incomplete);
+  const nom=cameraCarte.rapide||attente?'mouvement':'buffer';
   const c=drawLAEA[nom]||(drawLAEA[nom]=document.createElement('canvas'));
   // La rotation des axes peut tripler la surface hors écran. En mode
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
+  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):attente?1030000:cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
@@ -725,7 +730,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     cameraCarte.tuile=null;cameraCarte.interieur=false;
     try{terres21.fermer()}finally{ctx=keepCtx;view=keepView}
   }
-  T.gen=TGEN;T.dpr=dpr;
+  T.gen=TGEN;T.dpr=dpr;T.report=false;
   if(MONDE){
     T.i=i;T.j=j;T.debut=performance.now();
     cameraCarte.finTuiles=T.debut+210
@@ -825,7 +830,8 @@ function drawLAEA(w,h){
   const c=cameraCarte;
   const garder=MONDE&&!c.rapide&&(c.lot||c.raccord||s>=.71&&!S.paused)&&
     !PERFHUD?.test&&!PERF.skip.dyn;
-  const cle=[vk,w,h,dpr,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
+  const signature=[vk,w,h,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
+  const cle=signature+'/'+dpr;
   const peindre=()=>{
     if(MONDE)echelles1607.terrain(w,h,s,now);
     else{
@@ -850,11 +856,12 @@ function drawLAEA(w,h){
     // Le fondu ne contient ni l'armée, ni la brume de guerre, ni les
     // trajets. Ces informations restent calculées au premier plan.
     const r=c.raccord;
-    if(r&&(fond.signature!==cle||fond.partie!==S||r.pause!==undefined&&r.pause!==S.paused||
+    if(r&&(fond.signature!==signature||fond.partie!==S||r.pause!==undefined&&r.pause!==S.paused||
        S.day<fond.jour||S.day-fond.jour>.12||miss0))c.raccord=null;
     if(c.raccord&&r.debut===null){
       r.debut=now;r.pause=S.paused;
       const precedent=fond.im;fond.im=fond.reserve;fond.reserve=precedent;
+      r.resolution=fond.resolution;
       fond.cle=null
     }
     if(fond.cle!==cle||fond.partie!==S||!S.paused&&now-fond.t>210||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
@@ -865,14 +872,16 @@ function drawLAEA(w,h){
         ctx=c.getContext('2d');if(nordRendu)nordTextes(ctx);
         peindre()
       }finally{ctx=destination}
-      Object.assign(fond,{cle,signature:cle,t:now,jour:S.day,partie:S,manque:!!miss0})
+      Object.assign(fond,{cle,signature,resolution:dpr,t:now,jour:S.day,partie:S,manque:!!miss0})
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0);
     if(c.raccord){
       const k=ss(0,165,now-r.debut);
       if(k>=1)c.raccord=null;
       else{
-        ctx.save();ctx.globalAlpha=1-k;ctx.drawImage(fond.reserve,0,0);ctx.restore()
+        ctx.save();ctx.globalAlpha=1-k;
+        ctx.drawImage(fond.reserve,0,0,w*r.resolution,h*r.resolution,0,0,w*dpr,h*dpr);
+        ctx.restore()
       }
     }
   }else{fond.cle=null;fond.partie=null;c.raccord=null;peindre()}

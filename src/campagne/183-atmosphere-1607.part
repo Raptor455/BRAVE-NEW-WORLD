@@ -120,7 +120,7 @@ const horizon20=(()=>{
     const C=courant,{t,nuit,or,grain,est,force,u,v}=C;
     // Les couches de nuages sont diffuses. Limiter leur coût pendant la
     // molette, tout en conservant le ciel, le vent et la pluie.
-    const f=cameraCarte.rapide?.09:.17;
+    const f=cameraCarte.rapide?.09:cameraCarte.lot?.12:.17;
     const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
     const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force].join('/');
     if(signature===cleVoile){

@@ -128,5 +128,20 @@ module.exports=async function arrivee(p,dir){
       assert.ok(r.apercu)
     }
   }
+  if(!avant){
+    // Simuler une arrivée de relief local sur une image régionale prête.
+    // Vérifier le report visuel, puis la reprise à une autre échelle.
+    const etat=await p.ev(`(()=>{
+      const {x,y}=N[NI.paris],k='0/'+Math.floor(x/TS)+'/'+Math.floor(y/TS);
+      const t=TILES.get(k);
+      if(!tileOK(t))return false;
+      mdLoaded(x-1,y-1,x+1,y+1);
+      mdFrame();
+      const conserve=tileOK(t)&&t.report;
+      centerOn(x,y,3.1);mdFrame();
+      return conserve&&!tileOK(t)&&!t.report
+    })()`);
+    assert.ok(etat)
+  }
   assert.deepEqual(p.errs,[])
 };
