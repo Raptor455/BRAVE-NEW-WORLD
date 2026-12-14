@@ -104,7 +104,7 @@ function relancerCarte(secours=false){
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
-  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.resTuiles=null;
+  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
   drawLAEA.buffer=null;drawLAEA.fond=null;PERF.fogKey='';
   // Conserver le fond mondial prêt. Les tuiles inachevées seront refaites.
@@ -147,8 +147,9 @@ function imageCarte(now,avance){
   c.arrivee=c.rapide&&!rapide;
   // Garder le même tampon pour toute une rafale. Un cran isolé,
   // un glissement et la vue au repos conservent leur définition.
-  if(!ZT||drag)c.rafale=false;
-  else if(Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true;
+  if(!rapide||drag)c.rafale=false;
+  else if(ZT&&Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true;
+  if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
@@ -193,11 +194,11 @@ function cadreCarte(){
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
 function dessinerAvecMarge(){
   const c=cameraCarte;
-  if(ZT&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
+  if((ZT||c.rafale)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
     // Projeter une seule fois dans le tampon qui servira aux images
     // suivantes. Pas d'aller-retour de la grande toile vers une copie.
     const actuelle=view,destination=ctx,res=dpr,im=c.marge||(c.marge=document.createElement('canvas'));
-    const cible=Math.max(view.s/1.3,Math.min(view.s,ZT.s));
+    const cible=Math.max(view.s/1.3,Math.min(view.s,ZT?.s??view.s));
     const r=Math.min(res,Math.sqrt((c.rafale?680000:980000)/(cv.clientWidth*cv.clientHeight)));
     const W=Math.ceil(cv.clientWidth*r),H=Math.ceil(cv.clientHeight*r);
     if(im.width!==W)im.width=W;
@@ -384,6 +385,13 @@ function dessinerProjection(){
   if(!w||!h)return;
   if(!NORD)return cameraCarte.secours?fondSecours(w,h):drawLAEA(w,h);
   const {src,W,H,faces,points,local}=nordGrille(w,h),g=ctx,v=view,res=dpr;
+  const [lon,lat]=nordCentre();
+  // Les coins du tampon oblique sont hors écran. Ne rien éliminer
+  // dans la marge nécessaire aux plans, aux ports et aux longs noms.
+  const marge=Math.max(180,12*v.s);
+  const cadre=n=>{const [x,y]=laeaI(n.x,n.y);
+    return Math.abs(x-lon)*NORD_X*v.s<w/2+marge&&Math.abs(y-lat)*NORD_Y*v.s<h/2+marge
+  };
   if(W<=0||H<=0||!local&&!(points||faces).length){
     nordGL.masquer();
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
@@ -406,7 +414,7 @@ function dessinerProjection(){
   // Le voile est déjà diffus. Adapter son échantillonnage au tampon
   // du zoom sans changer les sources de visibilité ni les règles de contact.
   const fk=PERF.fk,voile=fogC;
-  if(ZT&&!drag){
+  if((ZT||cameraCarte.rafale)&&!drag){
     // Ne pas réallouer le grand voile de visibilité au retour au repos.
     fogC=cameraCarte.voileZoom||(cameraCarte.voileZoom=document.createElement('canvas'));
     PERF.fk=Math.min(fk,.23)
@@ -414,11 +422,11 @@ function dessinerProjection(){
   const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
-  }finally{view=v;ctx=g;dpr=res;PERF.fk=fk;fogC=voile;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
+  }finally{view=v;ctx=g;dpr=res;PERF.fk=fk;fogC=voile;cameraCarte.villeVisible=null;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);

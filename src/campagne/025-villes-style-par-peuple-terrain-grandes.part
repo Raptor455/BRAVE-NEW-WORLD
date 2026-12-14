@@ -406,7 +406,7 @@ function drawTowns(s,z,inV,lo){
   const labels=[];
   const order=N.slice().sort((a,b)=>b.size-a.size);
   for(const n of order){
-    if(!inV(n.x,n.y,40))continue;
+    if(!inV(n.x,n.y,40)||lo&&cameraCarte.villeVisible&&!cameraCarte.villeVisible(n))continue;
     const own=ownerN(n.i),c=own?FAC[own].c:[150,140,120];
     if(n.col){if(s<.45)continue;if(!lo){const S2=Math.min(14,Math.max(7,9*s))*z;ctx.fillStyle='rgba(140,60,40,.95)';ctx.beginPath();ctx.moveTo(n.x-S2,n.y+S2*.6);ctx.lineTo(n.x,n.y-S2*.6);ctx.lineTo(n.x+S2,n.y+S2*.6);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff6';ctx.lineWidth=z;ctx.stroke()}if(s>.9)labels.push([n,10,'italic '])
       continue}
@@ -427,6 +427,58 @@ function drawTowns(s,z,inV,lo){
   }
   return labels
 }
+// Le contour de chaque nom coûtait deux tracés de texte par projection.
+// Préparer les libellés des villes dans les temps libres, sans retenir
+// les positions ni les données d'une partie. Un seul atlas de 6 Mio maximum.
+const etiquettesVilles=(()=>{
+  const R=1.25,largeur=1536,hauteur=1024,entrees=new Map();
+  let enCours=false,source=null,atlas;
+  const police=(fs,wt)=>wt+fs+'px "Barlow Semi Condensed",Arial,sans-serif';
+  function preparer(){
+    if(enCours||source===N||!window.requestIdleCallback||document.fonts?.status==='loading')return;
+    enCours=true;
+    const villes=N,ordre=villes.slice().sort((a,b)=>b.size-a.size);
+    let i=0,x=0,y=0,ligne=0;
+    function lot(temps){
+      if(villes!==N){enCours=false;return}
+      if(cameraCarte.rapide||ZT){requestIdleCallback(lot);return}
+      const fin=performance.now()+2;
+      if(!atlas){
+        atlas=document.createElement('canvas');atlas.width=largeur;atlas.height=hauteur;
+        document.fonts?.addEventListener?.('loadingdone',()=>{source=null;entrees.clear()})
+      }
+      const g=atlas.getContext('2d',{willReadFrequently:true});
+      if(!i){entrees.clear();g.resetTransform();g.clearRect(0,0,largeur,hauteur)}
+      g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.lineWidth=3.5;
+      g.strokeStyle='#ffefce';g.fillStyle='#281c13';
+      do{
+        const n=ordre[i++];
+        if(!n||n.col)continue;
+        const fs=n.size>=3?16:n.size===2?14.5:13;
+        g.font=police(fs,n.size>=3?'600 ':'');
+        const t=g.measureText(n.n).width/2,W=Math.ceil((t*2+10)*R),H=Math.ceil((fs+12)*R);
+        if(W>largeur)continue;
+        if(x+W>largeur){x=0;y+=ligne;ligne=0}
+        if(y+H>hauteur){i=ordre.length;break}
+        g.setTransform(R,0,0,R,x+W/2,y+5*R);
+        g.strokeText(n.n,0,0);g.fillText(n.n,0,0);
+        entrees.set(n,{x,y,W,H,t,texte:n.n,fs});
+        ligne=Math.max(ligne,H);x+=W
+      }while(i<ordre.length&&temps.timeRemaining()>1&&performance.now()<fin);
+      if(i<ordre.length)requestIdleCallback(lot);
+      else{enCours=false;source=villes}
+    }
+    requestIdleCallback(lot)
+  }
+  function obtenir(n,fs){
+    const e=entrees.get(n);
+    return e&&e.fs===fs&&e.texte===n.n?e:null
+  }
+  function poser(g,{x,y,W,H},X,Y){
+    g.drawImage(atlas,x,y,W,H,X-W/(2*R),Y-5,W/R,H/R)
+  }
+  return {preparer,obtenir,poser,police}
+})();
 // Garder le contraste des noms même quand les bâtiments sont dans l'ombre.
 function dessinerNomsVilles(labels,z){
   const boxes=[];
@@ -440,11 +492,17 @@ function dessinerNomsVilles(labels,z){
       const [ax,ay]=nordAxes(X,Y);
       const [dx,dy]=n.port?campagne17.centrePort(n,view.s):[0,0];
       const fsPx=fs+2,ecart=Math.max((off||0)*view.s,n.size>=2?16:11)+2;
+      const e=dpr<=1&&etiquettesVilles.obtenir(n,fsPx);
+      const police=etiquettesVilles.police(fsPx,wt);
+      if(!e){ctx.save();ctx.font=police}
+      const t=e?e.t:ctx.measureText(n.n).width/2,box=[ax+dx-t,ay+dy+ecart,ax+dx+t,ay+dy+ecart+fsPx];
+      if(!e)ctx.restore();
+      if(boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))continue;
+      boxes.push(box);
       ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);nordDroit(X,Y);
-      ctx.font=wt+fsPx+'px "Barlow Semi Condensed",Arial,sans-serif';
-      const t=ctx.measureText(n.n).width/2,box=[ax+dx-t,ay+dy+ecart,ax+dx+t,ay+dy+ecart+fsPx];
-      if(!boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1])){
-        boxes.push(box);ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#ffefce';
+      if(e)etiquettesVilles.poser(ctx,e,X+dx,Y+dy+ecart);
+      else{
+        ctx.font=police;ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#ffefce';
         ctx.strokeText(n.n,X+dx,Y+dy+ecart);ctx.fillStyle='#281c13';ctx.fillText(n.n,X+dx,Y+dy+ecart)
       }
       ctx.restore();continue

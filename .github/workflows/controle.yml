@@ -61,7 +61,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import base64, pathlib
-          for scene in ('Repos', 'Glissement', 'Zoom'):
+          for scene in ('Region', 'Glissement', 'Zoom'):
               for version, source in (('Avant', 'reference34'), ('Apres', '.')):
                   nom = 'V305-' + scene + version
                   image = pathlib.Path(source, 'outils/controle/rapport', nom + '.jpg')
