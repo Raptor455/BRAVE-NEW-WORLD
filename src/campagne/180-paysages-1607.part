@@ -40,7 +40,7 @@ const paysage1607=(()=>{
     let m=modeles.get(cle);
     if(!m){
       const a=[.31,-.45,.85,-1.04,.52,-.24][variante];
-      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true},0,.60,
+      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true,carte:true},0,.60,
         {x:-.59,y:.38,direction:-1,ambiance:'jour'});
       modeles.set(cle,m)
     }
@@ -54,7 +54,7 @@ const paysage1607=(()=>{
     const variation=id%4,cle=genre+saison+variation;
     let im=houppiers.get(cle);
     if(!im){
-      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison});
+      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
       const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
       im=terroirs1607.toile(42,54);const gg=im.getContext('2d',{willReadFrequently:true});
       gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
@@ -279,8 +279,10 @@ const paysage1607=(()=>{
     const {b,d}=etat(n);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
     if(R>=6&&ouestEurope(n.lon,n.lat)){
-      campagne17.plan(n,s,b,d,R);
-      ctx.restore();return R*(n.port?1.24:1.07)
+      const pret=campagne17.plan(n,s,b,d,R);
+      ctx.restore();
+      if(pret===false&&!campagne17.apercu(n,s,R))silhouette(n,s,R);
+      return R*(n.port?1.24:1.07)
     }
     ctx.drawImage(ville(n,d,b),-80,-80,160,160);
     if(n.port){

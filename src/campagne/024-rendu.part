@@ -140,6 +140,7 @@ for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
 function imageCarte(now,avance){
   const c=cameraCarte,rapide=!!ZT||now<c.pan;
+  if(MONDE&&!rapide&&!c.secours)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
   const actif=avance||rapide||c.rapide||c.reveil||cle!==c.vue||c.selection!==sel||
@@ -338,11 +339,11 @@ function dessinerProjection(){
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.resTuiles=null}
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);

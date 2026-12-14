@@ -1034,7 +1034,9 @@ const terroirs1607=(()=>{
     let im=arbres.get(cle);if(im)return im;
     const R=hasard(7399*variation+149),bas=haie?136:286;
     im=toile(236,bas+4);
-    const g=im.getContext('2d');g.translate(118,bas);g.lineCap='round';
+    // Les miniatures de campagne sont lues par les toiles du terrain.
+    // Éviter un aller-retour GPU par arbre lors du premier gros plan.
+    const g=im.getContext('2d',o.carte?{willReadFrequently:true}:undefined);g.translate(118,bas);g.lineCap='round';
     let couleurs=pin?['#152720','#213b2b','#335133','#516939','#758247','#a9a962']:
       olive?['#283a27','#374c34','#536948','#7e8958','#a2a871','#c4c892']:
       saison==='automne'?['#432d1e','#61391c','#825124','#a86627','#c18c37','#e3b961']:
@@ -1121,7 +1123,7 @@ const terroirs1607=(()=>{
     const h=(chapelle?6.65:halle?4.7:grange?4.3:etage?6.05:3.27)+R()*.46;
     const toit=l*(sud?(chapelle?.62:.45):marchand?1.03:ouest&&!halle?1.08:chapelle?.96:chaume?1.06:ardoise?.9:halle?.54:grange?.76:.69),sommet=h+toit;
     const rayon=Math.hypot(b+.56,l+.55)+.65,z=rayon*p+(sommet+(chapelle?10.7:2.26))*v;
-    const f=o.mini?7:18,im=toile(2*rayon*f,(z+rayon*p+.4)*f),g=im.getContext('2d');
+    const f=o.mini?7:18,im=toile(2*rayon*f,(z+rayon*p+.4)*f),g=im.getContext('2d',o.carte?{willReadFrequently:true}:undefined);
     g.scale(f,f);g.translate(rayon,z);g.lineJoin='round';g.lineCap='round';
     const P=(x,y,k)=>[x*c-y*s,(x*s+y*c)*p-k*v];
     function pol(t,...A){
@@ -5366,6 +5368,7 @@ for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
 function imageCarte(now,avance){
   const c=cameraCarte,rapide=!!ZT||now<c.pan;
+  if(MONDE&&!rapide&&!c.secours)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
   const actif=avance||rapide||c.rapide||c.reveil||cle!==c.vue||c.selection!==sel||
@@ -5564,11 +5567,11 @@ function dessinerProjection(){
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.resTuiles=null}
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
@@ -25437,7 +25440,7 @@ const paysage1607=(()=>{
     let m=modeles.get(cle);
     if(!m){
       const a=[.31,-.45,.85,-1.04,.52,-.24][variante];
-      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true},0,.60,
+      m=terroirs1607.maison({region,style,a,w:10,h:6.7,graine:821+variante*83,mini:true,carte:true},0,.60,
         {x:-.59,y:.38,direction:-1,ambiance:'jour'});
       modeles.set(cle,m)
     }
@@ -25451,7 +25454,7 @@ const paysage1607=(()=>{
     const variation=id%4,cle=genre+saison+variation;
     let im=houppiers.get(cle);
     if(!im){
-      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison});
+      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
       const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
       im=terroirs1607.toile(42,54);const gg=im.getContext('2d',{willReadFrequently:true});
       gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
@@ -25676,8 +25679,10 @@ const paysage1607=(()=>{
     const {b,d}=etat(n);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
     if(R>=6&&ouestEurope(n.lon,n.lat)){
-      campagne17.plan(n,s,b,d,R);
-      ctx.restore();return R*(n.port?1.24:1.07)
+      const pret=campagne17.plan(n,s,b,d,R);
+      ctx.restore();
+      if(pret===false&&!campagne17.apercu(n,s,R))silhouette(n,s,R);
+      return R*(n.port?1.24:1.07)
     }
     ctx.drawImage(ville(n,d,b),-80,-80,160,160);
     if(n.port){
@@ -26269,7 +26274,7 @@ const campagne17=(()=>{
   }
   // Le tracé des rues est défini dans le même repère que les portes.
   // Le petit rayon de chaque îlot réserve un espace pour les venelles.
-  function quartier(g,n,b,d,region,A){
+  function* quartier(g,n,b,d,region,A){
     const R=terroirs1607.hasard(16107+191*n.i),nord=region==='flandres',sud=region==='midi';
     const fond=nord?'#a88e69':sud?'#c7a278':'#bda078';
     const teinte=nord?'#914832':sud?'#af8b63':'#968165';
@@ -26344,16 +26349,17 @@ const campagne17=(()=>{
         (y>0?avant:fondations).push([x,y,1.13+R()*2.51,null,i+j])
       }
     }
-    function peindre(lot){
+    function* peindre(lot){
       lot.sort((a,b)=>a[1]-b[1]);
       for(const [x,y,w,t,k] of lot){
         if(!t)arbre(g,x,y,w,region,k,A.saison);
         else if(t==='clocher')monument(g,n,region,w);
         else if(t==='marche')etal(g,x,y,k);
-        else logis(g,x,y,w,t,region,k)
+        else logis(g,x,y,w,t,region,k);
+        yield
       }
     }
-    peindre(fondations);
+    yield* peindre(fondations);
     const points=[],saillies=[];
     for(let i=0;i<nb;i++){
       const a=phase+i*TAU/nb,largeur=TAU/nb;
@@ -26421,7 +26427,7 @@ const campagne17=(()=>{
         g.fillStyle='#392219';g.fillRect(x-.97,y-.6,1.94,1.72)
       }
     }
-    murs(false);
+    yield; murs(false); yield;
     // Îlots de maisons rangés de part et d'autre des voies principales.
     const lots=[],rues=[...portes];
     if(n.port)rues.push(cote);
@@ -26457,7 +26463,7 @@ const campagne17=(()=>{
     if(grand)lots.push([20.5,4,b.cas?11:8.2,'logis',2]);
     if(b.gre)lots.push([-20,9,9,'grange',0]);
     for(let j=0;j<3+Math.min(2,b.mar||0);j++)lots.push([-7+j*4,7.3,3,'marche',j]);
-    peindre(lots);murs(true);peindre(avant);
+    yield* peindre(lots);murs(true);yield* peindre(avant);
     patine(g,A.saison);
     const foyers=lots.filter(([x,y,w,style])=>style&&style!=='clocher'&&style!=='marche'&&w<7.4)
       .sort((a,b)=>hash(a[4],113)-hash(b[4],113));
@@ -26838,6 +26844,30 @@ const campagne17=(()=>{
     const p=decalages.get(n);
     return p&&p.s===s?[p.x,p.y]:[0,0]
   }
+  // Les plans détaillés sont construits sur une toile privée, par petites
+  // étapes. Seul un plan fini peut remplacer l'aperçu. La file est bornée
+  // et les tâches hors champ sont abandonnées au prochain déplacement.
+  const chantiers=new Map();
+  function avancerPlans(){
+    const fin=performance.now()+5;
+    for(const [cle,t] of chantiers){
+      if(t.partie!==S||t.zoom!==view.s||t.ox!==view.ox||t.oy!==view.oy){
+        chantiers.delete(cle);continue
+      }
+      do{
+        let resultat;
+        try{resultat=t.generateur.next()}catch(e){chantiers.delete(cle);throw e}
+        if(resultat.done){
+          chantiers.delete(cle);
+          villes.set(cle,{dessin:t.dessin,lot:resultat.value,site:t.site});
+          if(villes.size>60)villes.delete(villes.keys().next().value);
+          if(drawLAEA.fond)drawLAEA.fond.cle=null;
+          reveillerCarte();break
+        }
+      }while(performance.now()<fin);
+      if(performance.now()>=fin)return
+    }
+  }
   function apercu(n,s,R){
     for(const {dessin,site} of villes.values())if(site===n){
       const r=R*1.66/s;
@@ -26861,11 +26891,15 @@ const campagne17=(()=>{
     const cle=[saison,n.id,n.size,b.mur,b.port,b.tem,b.cas,b.mar,b.gre,d,f,A.cle,pas,recul].join('/');
     let im=villes.get(cle);
     if(!im){
-      im=terroirs1607.toile(166*f,166*f);
-      const g=im.getContext('2d',{willReadFrequently:true});g.translate(im.width*.5,im.height*.5);g.scale(f,f);
-      const lot=quartier(g,n,b,d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
-      im={dessin:im,lot,site:n};villes.set(cle,im);
-      if(villes.size>60)villes.delete(villes.keys().next().value)
+      if(!chantiers.has(cle)&&chantiers.size<16){
+        const dessin=terroirs1607.toile(166*f,166*f);
+        const g=dessin.getContext('2d',{willReadFrequently:true});
+        g.translate(dessin.width*.5,dessin.height*.5);g.scale(f,f);
+        const generateur=quartier(g,n,{...b},d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
+        const v=cameraCarte.vueEcran||view;
+        chantiers.set(cle,{dessin,generateur,site:n,partie:S,zoom:v.s,ox:v.ox,oy:v.oy})
+      }
+      return false
     }
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
@@ -26895,7 +26929,19 @@ const campagne17=(()=>{
     const w=Math.max((piste?1.92:2.48)*z,piste?.063:.094);
     ctx.save();ctx.setLineDash([]);
     const points=e.cv||[[N[e.a].x,N[e.a].y],[N[e.b].x,N[e.b].y]];
-    const path=new Path2D();for(const [x,y] of points)path.lineTo(x,y);
+    // Seuls les tronçons qui traversent la tuile ou sa marge servent
+    // au dessin. Le chemin suivi par les unités reste entier.
+    const path=new Path2D(),marge=4*w+.4;
+    const x0=-view.ox/s-marge,y0=-view.oy/s-marge;
+    const x1=x0+ctx.canvas.width/dpr/s+2*marge,y1=y0+ctx.canvas.height/dpr/s+2*marge;
+    let ouvert=false,present=false;
+    for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1],[u,v]=points[i];
+      if(Math.max(x,u)<x0||Math.min(x,u)>x1||Math.max(y,v)<y0||Math.min(y,v)>y1){ouvert=false;continue}
+      if(!ouvert)path.moveTo(x,y);
+      path.lineTo(u,v);ouvert=present=true
+    }
+    if(!present)return;
     terre(ctx,path,w);
     if(s>=16&&!NOTERR){
       const a=-view.ox/s-.38,b=-view.oy/s-.38,c=a+ctx.canvas.width/dpr/s+.76,d=b+ctx.canvas.height/dpr/s+.76;
@@ -27024,7 +27070,7 @@ const campagne17=(()=>{
       const r=.035+p*.088;
       rond(g,'#423b1c82',u+.017,v+.031,r*1.38,r*.86);
       g.globalAlpha=densite*(.84+.16*p);
-      const img=terroirs1607.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison});
+      const img=terroirs1607.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison,carte:true});
       g.drawImage(img,u-r*1.37,v-r*1.93,r*2.75,r*2.45)
     }
     g.restore()
@@ -27260,7 +27306,7 @@ const campagne17=(()=>{
   function essence(saison,variation,source){
     const cle=saison+variation;
     if(essences.has(cle))return essences.get(cle);
-    const im=terroirs1607.toile(84,108),g=im.getContext('2d');
+    const im=terroirs1607.toile(84,108),g=im.getContext('2d',{willReadFrequently:true});
     const R=terroirs1607.hasard(371+variation*117);
     if(saison==='hiver'){
       g.translate(42,104);g.lineCap='round';
@@ -27382,7 +27428,7 @@ const campagne17=(()=>{
       charroi(ctx,t+j*2,j%2===0,(e.b+j)%6);ctx.restore()
     }
   }
-  return {plan,apercu,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
+  return {plan,apercu,avancerPlans,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
 })();
 /* ================= CAMPAGNE 1607 · MER ET LITTORAL ================= */
 // Uniquement du dessin. Les cases, les positions et le temps appartiennent
@@ -28437,9 +28483,18 @@ const terres21=(()=>{
     g.fill();g.restore()
   }
   function ville(g,lot){if(horizon20.ventLocal().heure!=null)projeter(g,lot,densite*.66)}
-  // Deux calques bornés à la taille de la vue. Leur opacité varie sans
-  // repeindre les ornières ni recalculer les houppiers à chaque image.
-  const ombres={},pluie={};
+  // Un calque d'ombres borné à la taille de la vue.
+  const ombres={};
+  // Une route figurait dans plusieurs tuiles. À chaque nouvelle tuile on
+  // retraçait toutes les ornières de la vue. Le masque est maintenant
+  // attaché à la tuile, et libéré avec elle. Seule son opacité varie.
+  function ornieres(t,pas){
+    if(t.boue)return t.boue;
+    const taille=160,c=terroirs1607.toile(taille,taille),q=c.getContext('2d',{willReadFrequently:true});
+    q.scale(taille/pas,taille/pas);q.translate(-t.x,-t.y);
+    boue(q,t.voies,1);
+    return t.boue=c
+  }
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
       const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
@@ -28489,13 +28544,12 @@ const terres21=(()=>{
     }
     const cle=[w,h,s,view.ox,view.oy,TGEN,...tuiles.map(t=>t.id)].join('/');
     g.save();g.setTransform(dpr,0,0,dpr,0,0);
-    if(k>.03&&tuiles.some(t=>t.voies.length)){
+    if(k>.03){
       g.globalAlpha=k;
-      g.drawImage(calque(pluie,cle,w,h,s,q=>{
-        for(const {voies,x,y} of tuiles)if(voies.length){
-          q.save();q.beginPath();q.rect(x,y,pas,pas);q.clip();boue(q,voies,1);q.restore()
-        }
-      }),0,0,w,h)
+      for(const t of tuiles)if(t.voies.length){
+        const x=t.x*s+view.ox,y=t.y*s+view.oy,l=pas*s;
+        if(x<w&&y<h&&x+l>0&&y+l>0)g.drawImage(ornieres(t,pas),x,y,l,l)
+      }
     }
     if(densite>.012){
       g.globalAlpha=densite;
@@ -28556,12 +28610,12 @@ setTimeout(async()=>{
     const raw=Math.min(.1,(now-last)/1000);last=now;
     const avance=!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH());
     try{
-    if(avance){
-      {const _p=performance.now();tick(raw/DAY_S*S.speed);computeVis();PERF.t.sim+=performance.now()-_p}/*PERF*/
-      {const me=ME(),I=intelOf(me);for(const a of S.armies)if(a.side!==me&&visOfArmy(a)>0)I[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)}}
-      uiT-=raw;if(uiT<=0){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
-    }
-    if(sel&&sel.a&&sel.a.dead){sel=null;renderSide()}
+      if(avance){
+        {const _p=performance.now();tick(raw/DAY_S*S.speed);computeVis();PERF.t.sim+=performance.now()-_p}/*PERF*/
+        {const me=ME(),I=intelOf(me);for(const a of S.armies)if(a.side!==me&&visOfArmy(a)>0)I[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)}}
+        uiT-=raw;if(uiT<=0){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
+      }
+      if(sel&&sel.a&&sel.a.dead){sel=null;renderSide()}
     }catch(e){
       // Ne pas rejouer un pas partiellement exécuté.
       S.paused=true;console.error('Campagne suspendue',e);

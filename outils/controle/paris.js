@@ -106,7 +106,13 @@ module.exports=async function paris(p,dir){
     if(z===55)await capture('Seine');
     const suite=await p.ev(`({zoom:view.s,erreurs:bancParis.erreurs.slice(-3),jours:S.day,images:bancParis.images,tuiles:TILES.size,reglages:[dpr,cv.width,cv.height]})`);
     console.log('REPOS',JSON.stringify(suite));
-    if(!avant)assert.ok(await p.ev('!cameraCarte.erreurs&&!cameraCarte.secours'));
+    if(!avant){
+      assert.ok(await p.ev('!cameraCarte.erreurs&&!cameraCarte.secours'));
+      if(z===120){
+        assert.ok(await p.ev('(()=>{const {x,y}=N[NI.paris];return terreFerme(x-20,y-20,x+20,y+20)})()'));
+        assert.ok(!suite.erreurs.length);
+      }
+    }
     assert.deepEqual(suite.erreurs,[]);
   }
   assert.deepEqual(p.errs,[]);
