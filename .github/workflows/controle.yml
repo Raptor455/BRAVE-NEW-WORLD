@@ -41,6 +41,8 @@ jobs:
           npx --prefix outils/controle playwright install --with-deps chromium
       - name: Colonnes et météo pendant le déplacement au bouton central
         run: node outils/controle/controle.js seul=camera
+      - name: Passages entre les trois vues dans les deux sens
+        run: node outils/controle/controle.js seul=passages
       - name: Trois échelles et inversions de molette en pause et en marche
         run: node outils/controle/controle.js seul=echelles
       - name: Zoom depuis la France jusqu’à Paris et retour à la carte régionale
@@ -91,7 +93,7 @@ jobs:
           node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
-          name: Brave-New-World-V30.5-Hors-ligne
+          name: Brave-New-World-V30.6-Hors-ligne
           path: portable/
           if-no-files-found: error
           retention-days: 30

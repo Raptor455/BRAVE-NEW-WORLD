@@ -202,6 +202,12 @@ function buildRelief(){
   const R2=MONDE?1/6:.25,w2=Math.round(MW*R2),h2=Math.round(MH*R2),c2=document.createElement('canvas');c2.width=w2;c2.height=h2;const g2=c2.getContext('2d'),im2=g2.createImageData(w2,h2);
   for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){const o=(y*w2+x)*4,col=landColor(x/R2,y/R2);im2.data[o]=col[0];im2.data[o+1]=col[1];im2.data[o+2]=col[2];im2.data[o+3]=255}
   g2.putImageData(im2,0,0);tintTerrain(g2,R2);if(MONDE){g2.filter='blur(1.2px)';g2.drawImage(c2,0,0);g2.filter='none'}
+  // La bathymétrie remplit aussi l'intérieur des continents. Reporter
+  // une seule fois le fond terrestre à travers la côte lissée pour que
+  // les zones encore sans tuile restent lisibles à toutes les échelles.
+  if(MONDE){
+    g.save();g.scale(R,R);g.clip(landSmooth);g.drawImage(c2,0,0,MW,MH);g.restore()
+  }
   relief={c,R,w,h,mask,land:c2};
 }
 

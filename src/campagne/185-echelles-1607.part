@@ -4,6 +4,12 @@ const echelles1607=(function creerEchelles(){
   // Une même tuile n'est jamais utilisée pour deux styles de fond.
   const politique=.7071067811865476,detail=11.313708498984761;
   const niveau=s=>s<politique?0:s<detail?1:2;
+  // En reculant, préparer un cadre assez large pour atteindre la
+  // prochaine limite sans changer de symboles avant de la franchir.
+  function marge(s,cible){
+    const limite=s>=detail?detail:s>=politique?politique:0;
+    return Math.min(s,Math.max(limite*(1+Number.EPSILON),s/1.35,cible))
+  }
   let cache,indicateur;
   function afficher(s){
     const n=niveau(s);
@@ -158,6 +164,27 @@ const echelles1607=(function creerEchelles(){
       fanion(a,view.ox+a._p[0]*view.s,view.oy+a._p[1]*view.s,visOfArmy(a),a.inG?16:0,a.inG?-10:a.g?0:-18)
     }
   }
+  // Adoucir la limite des tuiles de repli quand le dézoom révèle
+  // de nouvelles zones. Un seul petit tampon préserve les originaux.
+  function lisiere(t,im,x,y,u,v,W,H,now){
+    const cote=(i,j)=>{
+      const voisin=TILES.get(t.L+'/'+i+'/'+j);
+      return voisin?.gen===TGEN?ss(0,210,now-voisin.debut):0
+    };
+    const {i,j}=t;
+    const b=[x>0?cote(i-1,j):1,u<W?cote(i+1,j):1,
+             y>0?cote(i,j-1):1,v<H?cote(i,j+1):1];
+    if(b.every(a=>a===1))return im;
+    if(!lisiere.masque){
+      const c=document.createElement('canvas');
+      c.width=c.height=TS;
+      lisiere.masque=c.getContext('2d')
+    }
+    const g=lisiere.masque;
+    g.clearRect(0,0,TS,TS);g.drawImage(im,0,0,TS,TS);
+    estomperBords(g.canvas,.24,b);
+    return g.canvas
+  }
   function terrain(w,h,s,now){
     // La même mosaïque sert pendant le geste et après. Ne jamais revenir
     // au fond du monde à cause du seul franchissement d'un palier de zoom.
@@ -181,6 +208,14 @@ const echelles1607=(function creerEchelles(){
       drawLevel(L,w,h);return
     }
     fond(w,h,relief.c);
+    // Quand on quitte la carte politique, garder les frontières en
+    // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
+    if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
+       cache.hist===HIST1607.actif&&cache.nu===NOTERR){
+      ctx.save();ctx.globalAlpha=.34*(1-ss(.71,1.8,s));
+      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
+      ctx.restore()
+    }
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));
@@ -203,7 +238,9 @@ const echelles1607=(function creerEchelles(){
         }
         if(opacite<=0)continue;
         ctx.globalAlpha=opacite;
-        extraitCarte(ctx,t.bmp||t.c,x,y,u-x,v-y,0,0,W,H)
+        const im=t.bmp||t.c;
+        const bord=c.incomplete&&!c.rafale&&k>=2&&k>=L&&k<=L+2;
+        extraitCarte(ctx,bord?lisiere(t,im,x,y,u,v,W,H,now):im,x,y,u-x,v-y,0,0,W,H)
       }
     }
     ctx.restore()
@@ -424,5 +461,5 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,terrain,mobile}
+  return {places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
 })();
