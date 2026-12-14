@@ -39,39 +39,15 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
           npx --prefix outils/controle playwright install --with-deps chromium
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          path: reference30
-          ref: e2055c504ab06f9c23d3f6714f8d0907edb6d34f
-      - name: Mesurer la V30 sur le même hôte
-        run: |
-          cp outils/controle/{controle,fluidite}.js reference30/outils/controle/
-          export NODE_PATH="$PWD/outils/controle/node_modules"
-          (cd reference30 && REFERENCE_V30=1 node outils/controle/controle.js seul=fluidite)
       - name: Mesurer et jouer la campagne
         env:
           NODE_PATH: outils/controle/node_modules
           REFERENCE_V30: '0'
         run: node outils/controle/controle.js seul=fluidite
-      - name: Réunir les vues au même cadrage
-        if: always()
-        run: cp reference30/outils/controle/rapport/V301*.jpg outils/controle/rapport/
-      - name: Examiner les captures du profil de test de la PR
-        if: github.head_ref == 'codex/carte-fluide-1607' && always()
-        run: |
-          python3 - <<'PY'
-          import base64, pathlib
-          for scene in ('Milan120', 'Milan40', 'Route', 'Atelier', 'Bibliotheque', 'Heraldique', 'Lombardie'):
-              for version in ('Avant', 'Apres'):
-                  nom = 'V301-' + scene + version
-                  image = pathlib.Path('outils/controle/rapport', nom + '.jpg')
-                  if image.is_symlink() or not image.is_file():
-                      continue
-                  data = base64.b64encode(image.read_bytes()).decode('ascii')
-                  for i in range(0, len(data), 4096):
-                      print(f"VUE30 {nom} {i} {len(data)} {data[i:i+4096]}")
-          PY
+      - name: Vérifier les paysages, les garnisons, le littoral et les ponts
+        env:
+          NODE_PATH: outils/controle/node_modules
+        run: node outils/controle/controle.js seul=paysages
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -290,20 +266,21 @@ jobs:
   # évite qu'une partie à deux plus lente supprime les essais suivants.
   controle:
     if: always()
-    needs: [campagnes, references, reprises, gouvernement, navigateur]
+    needs: [campagnes, references, reprises, gouvernement, navigateur, fluidite]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {}
     steps:
-      - name: Exiger la réussite de chacun des cinq lots
+      - name: Exiger la réussite de chacun des six lots
         env:
           CAMPAGNES: ${{ needs.campagnes.result }}
           REFERENCES: ${{ needs.references.result }}
           REPRISES: ${{ needs.reprises.result }}
           GOUVERNEMENT: ${{ needs.gouvernement.result }}
           NAVIGATEUR: ${{ needs.navigateur.result }}
+          FLUIDITE: ${{ needs.fluidite.result }}
         run: |
-          for lot in CAMPAGNES REFERENCES REPRISES GOUVERNEMENT NAVIGATEUR; do
+          for lot in CAMPAGNES REFERENCES REPRISES GOUVERNEMENT NAVIGATEUR FLUIDITE; do
             echo "$lot = ${!lot}"
             test "${!lot}" = success || exit 1
           done
