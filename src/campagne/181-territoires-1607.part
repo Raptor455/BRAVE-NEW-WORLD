@@ -856,7 +856,7 @@ const campagne17=(()=>{
       const r=.035+p*.088;
       rond(g,'#423b1c82',u+.017,v+.031,r*1.38,r*.86);
       g.globalAlpha=densite*(.84+.16*p);
-      const img=terroirs1607.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison,carte:true});
+      const img=echelles1607.cultures.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison,carte:true});
       g.drawImage(img,u-r*1.37,v-r*1.93,r*2.75,r*2.45)
     }
     g.restore()

@@ -445,6 +445,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   TILES.delete(key);TILES.set(key,T);
   const keepCtx=ctx,keepView=view;ctx=T.g;view={s:2**L,ox:-i*TS,oy:-j*TS};
   try{
+    cameraCarte.tuile=T;
     terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
@@ -455,7 +456,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     drawStatic(TS,TS)
   }catch(e){TILES.delete(key);throw e}
   finally{
-    cameraCarte.interieur=false;
+    cameraCarte.tuile=null;cameraCarte.interieur=false;
     try{terres21.fermer()}finally{ctx=keepCtx;view=keepView}
   }
   T.gen=TGEN;T.dpr=dpr;
@@ -484,7 +485,10 @@ function drawLAEA(w,h){
     cameraCarte.incomplete=false;
     echelles1607.transit(w,h,view.s);return
   }
-  if(MONDE)mdFrame();
+  if(MONDE){
+    mdFrame();
+    if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
+  }
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
   const s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
@@ -602,7 +606,7 @@ function drawStatic(w,h,T){
   ctx.fillStyle='#5b8996';for(const [lo,la,rx,ry] of LAKES){const [x,y]=prj(lo,la);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill()}
   ctx.strokeStyle='#5b8996';ctx.lineCap='round';ctx.lineJoin='round';
   const rivPath=(r,fin)=>{ctx.beginPath();ctx.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2;ctx.quadraticCurveTo(r[k][0],r[k][1],mx,my)}if(fin)ctx.lineTo(fin.x,fin.y);else ctx.lineTo(r[r.length-1][0],r[r.length-1][1])};
-  const rw=Math.max(1.4*z,.25);
+  const rw=Math.max((MONDE&&s<16?1.95:1.4)*z,.25);
   // carte du monde : seulement les fleuves de la tuile, et de loin les plus grands ; largeur selon la taille du fleuve
   if(MONDE){const omax=s<.15?1:s<.4?2:s<1?3:s<2.5?4:5;for(const L of MD_LAKES){if(!L.b){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of L.P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}L.b=[a,b,c,d]}
       if(L.b[2]<vx0||L.b[0]>vx1||L.b[3]<vy0||L.b[1]>vy1)continue;ctx.beginPath();L.P.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
@@ -654,6 +658,7 @@ function decorsCarte(w,h,s,z,inV){
   if(MONDE&&echelles1607.niveau(s)===1){
     const noms=drawTowns(s,z,inV,true);
     drawBridges(s,z,...toWorld(0,0),...toWorld(w,h));
+    echelles1607.places(noms,s);
     dessinerNomsVilles(noms,z);return
   }
   // À l'intérieur du continent, ne jamais rasteriser les masques de
@@ -750,7 +755,14 @@ function drawRoads(s,z,inV){
   const stroke=e=>{ctx.beginPath();if(e.cv){e.cv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y))}else{ctx.moveTo(N[e.a].x,N[e.a].y);ctx.lineTo(N[e.b].x,N[e.b].y)}ctx.stroke()};
   const shut=[];
   for(const e of EDGES){const A=N[e.a],B=N[e.b];if(!inV(A.x,A.y,300)&&!inV(B.x,B.y,300))continue;if(!perfEdgeIn(e))continue;/*PERF*/
-    if(e.type==='mer'||MONDE&&s<4&&e.type!=='via'&&e.type!=='route'&&e.type!=='col'&&e.type!=='detroit')continue;
+    if(e.type==='mer')continue;
+    if(MONDE&&s<4&&e.type!=='via'&&e.type!=='route'&&e.type!=='col'&&e.type!=='detroit'){
+      // Un trait fin garde les franchissements rattachés à leur route.
+      ctx.setLineDash([]);ctx.strokeStyle='#442c1d9c';ctx.lineWidth=2.25*z;stroke(e);
+      ctx.strokeStyle='#f0d290d4';ctx.lineWidth=1.1*z;stroke(e);
+      if(edgeSnow(e,se))shut.push(e);
+      continue
+    }
     if(e.type==='detroit'){if(s<.35)continue;ctx.setLineDash([3*z,5*z]);ctx.strokeStyle='rgba(225,240,240,.55)';ctx.lineWidth=1.2*z;ctx.beginPath();if(e.sv)e.sv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y));else{ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}ctx.stroke();continue}
     if(edgeSnow(e,se))shut.push(e);
     if(MONDE&&e.type!=='col'&&s>=7){campagne17.route(e,s,z);continue}

@@ -3894,7 +3894,9 @@ function bindBridge(b,a){const B=(id,f)=>{const e=$(id);if(e)e.onclick=f};
 function drawBridges(s,z,x0,y0,x1,y1){
   for(const b of BR){if(b.x<x0-2||b.x>x1+2||b.y<y0-2||b.y>y1+2)continue;const down=brDown(b);
     if(s<1.4){if(down){const r=Math.max(4*z,.12);ctx.strokeStyle='rgba(150,30,20,.95)';ctx.lineWidth=Math.max(2*z,.03);ctx.beginPath();ctx.moveTo(b.x-r,b.y-r);ctx.lineTo(b.x+r,b.y+r);ctx.moveTo(b.x+r,b.y-r);ctx.lineTo(b.x-r,b.y+r);ctx.stroke()}continue}
-    const stone=b.road==='via'||b.road==='route',rw=Math.max(1.4*z,.25),L=Math.max(b.len/2+.08,rw*.9+.08,9*z),W=Math.max((stone?5:4.4)*z,stone?.1:.08),c=0,sn=0;
+    const stone=b.road==='via'||b.road==='route',rw=Math.max(1.4*z,.25);
+    const petit=MONDE&&echelles1607.niveau(s)===1&&!down;
+    const L=Math.max(b.len/2+.08,rw*.9+.08,(petit?stone?5:3:9)*z),W=Math.max((petit?stone?3.3:2.2:stone?5:4.4)*z,stone?.1:.08),c=0,sn=0;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.ang);
     const deck=(a0,a1)=>{ctx.fillStyle='rgba(30,22,14,.45)';ctx.fillRect(a0+W*.15,-W/2+W*.2,a1-a0,W);ctx.fillStyle=stone?'#d8ccad':'#8d6a43';ctx.fillRect(a0,-W/2,a1-a0,W);
       ctx.strokeStyle=stone?'rgba(90,76,56,.9)':'rgba(60,40,22,.9)';ctx.lineWidth=W*.18;ctx.beginPath();ctx.moveTo(a0,-W/2);ctx.lineTo(a1,-W/2);ctx.moveTo(a0,W/2);ctx.lineTo(a1,W/2);ctx.stroke();
@@ -5673,6 +5675,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   TILES.delete(key);TILES.set(key,T);
   const keepCtx=ctx,keepView=view;ctx=T.g;view={s:2**L,ox:-i*TS,oy:-j*TS};
   try{
+    cameraCarte.tuile=T;
     terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
@@ -5683,7 +5686,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     drawStatic(TS,TS)
   }catch(e){TILES.delete(key);throw e}
   finally{
-    cameraCarte.interieur=false;
+    cameraCarte.tuile=null;cameraCarte.interieur=false;
     try{terres21.fermer()}finally{ctx=keepCtx;view=keepView}
   }
   T.gen=TGEN;T.dpr=dpr;
@@ -5712,7 +5715,10 @@ function drawLAEA(w,h){
     cameraCarte.incomplete=false;
     echelles1607.transit(w,h,view.s);return
   }
-  if(MONDE)mdFrame();
+  if(MONDE){
+    mdFrame();
+    if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
+  }
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
   const s=view.s,z=1/s,now=performance.now(),L=lvlOf(s);
@@ -5830,7 +5836,7 @@ function drawStatic(w,h,T){
   ctx.fillStyle='#5b8996';for(const [lo,la,rx,ry] of LAKES){const [x,y]=prj(lo,la);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill()}
   ctx.strokeStyle='#5b8996';ctx.lineCap='round';ctx.lineJoin='round';
   const rivPath=(r,fin)=>{ctx.beginPath();ctx.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length-1;k++){const mx=(r[k][0]+r[k+1][0])/2,my=(r[k][1]+r[k+1][1])/2;ctx.quadraticCurveTo(r[k][0],r[k][1],mx,my)}if(fin)ctx.lineTo(fin.x,fin.y);else ctx.lineTo(r[r.length-1][0],r[r.length-1][1])};
-  const rw=Math.max(1.4*z,.25);
+  const rw=Math.max((MONDE&&s<16?1.95:1.4)*z,.25);
   // carte du monde : seulement les fleuves de la tuile, et de loin les plus grands ; largeur selon la taille du fleuve
   if(MONDE){const omax=s<.15?1:s<.4?2:s<1?3:s<2.5?4:5;for(const L of MD_LAKES){if(!L.b){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of L.P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}L.b=[a,b,c,d]}
       if(L.b[2]<vx0||L.b[0]>vx1||L.b[3]<vy0||L.b[1]>vy1)continue;ctx.beginPath();L.P.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
@@ -5882,6 +5888,7 @@ function decorsCarte(w,h,s,z,inV){
   if(MONDE&&echelles1607.niveau(s)===1){
     const noms=drawTowns(s,z,inV,true);
     drawBridges(s,z,...toWorld(0,0),...toWorld(w,h));
+    echelles1607.places(noms,s);
     dessinerNomsVilles(noms,z);return
   }
   // À l'intérieur du continent, ne jamais rasteriser les masques de
@@ -5978,7 +5985,14 @@ function drawRoads(s,z,inV){
   const stroke=e=>{ctx.beginPath();if(e.cv){e.cv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y))}else{ctx.moveTo(N[e.a].x,N[e.a].y);ctx.lineTo(N[e.b].x,N[e.b].y)}ctx.stroke()};
   const shut=[];
   for(const e of EDGES){const A=N[e.a],B=N[e.b];if(!inV(A.x,A.y,300)&&!inV(B.x,B.y,300))continue;if(!perfEdgeIn(e))continue;/*PERF*/
-    if(e.type==='mer'||MONDE&&s<4&&e.type!=='via'&&e.type!=='route'&&e.type!=='col'&&e.type!=='detroit')continue;
+    if(e.type==='mer')continue;
+    if(MONDE&&s<4&&e.type!=='via'&&e.type!=='route'&&e.type!=='col'&&e.type!=='detroit'){
+      // Un trait fin garde les franchissements rattachés à leur route.
+      ctx.setLineDash([]);ctx.strokeStyle='#442c1d9c';ctx.lineWidth=2.25*z;stroke(e);
+      ctx.strokeStyle='#f0d290d4';ctx.lineWidth=1.1*z;stroke(e);
+      if(edgeSnow(e,se))shut.push(e);
+      continue
+    }
     if(e.type==='detroit'){if(s<.35)continue;ctx.setLineDash([3*z,5*z]);ctx.strokeStyle='rgba(225,240,240,.55)';ctx.lineWidth=1.2*z;ctx.beginPath();if(e.sv)e.sv.forEach(([x,y],q)=>q?ctx.lineTo(x,y):ctx.moveTo(x,y));else{ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}ctx.stroke();continue}
     if(edgeSnow(e,se))shut.push(e);
     if(MONDE&&e.type!=='col'&&s>=7){campagne17.route(e,s,z);continue}
@@ -13123,6 +13137,7 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   // vue du continent à des kilomètres de la caméra.
   if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
+  if(MONDE&&L>=4&&!echelles1607.cultures.pret(...toWorld(w*.5,h*.5)))return;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:MONDE?6:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){
@@ -25491,7 +25506,7 @@ const paysage1607=(()=>{
     const variation=id%4,cle=genre+saison+variation;
     let im=houppiers.get(cle);
     if(!im){
-      const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
+      const base=echelles1607.cultures.feuillage({genre,ton:(variation+.3)/5,saison,carte:true});
       const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
       im=terroirs1607.toile(42,54);const gg=im.getContext('2d',{willReadFrequently:true});
       gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
@@ -25805,11 +25820,13 @@ const paysage1607=(()=>{
         if(s>=10){
           // Même grain que sur le champ de bataille, orienté suivant le labour.
           const type=p<.17?3:p<.32?2:p<.49?4:p<.61?(sud?5:1):p<.81?0:1;
-          const image=terroirs1607.textureCulture(type,saison);
-          ctx.save();ctx.clip();
-          ctx.globalAlpha=.84*densite;
-          ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
-          ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore();
+          const image=echelles1607.cultures.motif(type,saison);
+          if(image){
+            ctx.save();ctx.clip();
+            ctx.globalAlpha=.84*densite;
+            ctx.translate(x,y);ctx.transform(1,courbe,0,1,0,0);
+            ctx.drawImage(image,-.55,-.6,l+1.1,h+1.2);ctx.restore()
+          }
           // Gerbes rassemblées après la coupe, à l'intérieur de la parcelle.
           if(s>=32&&type<=1&&saison==='Automne'&&aleat(j+432)<.68){
             const meule=terroirs1607.meule();
@@ -27121,7 +27138,7 @@ const campagne17=(()=>{
       const r=.035+p*.088;
       rond(g,'#423b1c82',u+.017,v+.031,r*1.38,r*.86);
       g.globalAlpha=densite*(.84+.16*p);
-      const img=terroirs1607.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison,carte:true});
+      const img=echelles1607.cultures.feuillage({genre:p>.88?'f':'haie',ton:.18+.64*aleat(k+7029),saison,carte:true});
       g.drawImage(img,u-r*1.37,v-r*1.93,r*2.75,r*2.45)
     }
     g.restore()
@@ -28548,9 +28565,9 @@ const terres21=(()=>{
   }
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
-      const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      const f=min(1,Math.sqrt(540000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
       if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
-      const q=cache.im.getContext('2d');
+      const q=cache.im.getContext('2d',{willReadFrequently:true});
       q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
       q.setTransform(s*W/w,0,0,s*H/h,view.ox*W/w,view.oy*H/h);
       tracer(q);cache.cle=cle
@@ -28558,20 +28575,19 @@ const terres21=(()=>{
     return cache.im
   }
   function foret(g,tuiles,s){
-    // Empreinte commune aux arbres. Les couronnes qui se chevauchent
-    // ne cumulent pas leur opacité. Les bâtiments gardent leurs volumes.
-    const r=8,im=terroirs1607.toile(112,112),q=im.getContext('2d');
-    q.translate(56,56);q.scale(r,r);
-    projeter(q,[[0,0,1,null]],1);
+    // Tracer directement les silhouettes visibles en petits lots. Éviter
+    // les milliers de copies d'une image surdimensionnée autour de Paris.
     const M=g.getTransform(),w=g.canvas.width/M.a*s,h=g.canvas.height/M.d*s;
-    const bati=[];
+    const lot=[];
     for(const {objets} of tuiles)for(const objet of objets){
       const [x,y,a,t]=objet;
-      if(t)bati.push(objet);
-      else if(a*s>=1.25&&x*s+view.ox>=-7*a*s&&y*s+view.oy>=-7*a*s&&
-          x*s+view.ox<w+7*a*s&&y*s+view.oy<h+7*a*s)g.drawImage(im,x-7*a,y-7*a,14*a,14*a)
+      if(!t&&a*s<1.25)continue;
+      const u=x*s+view.ox,v=y*s+view.oy,m=(t?22:7)*a*s;
+      if(u< -m||v< -m||u>w+m||v>h+m)continue;
+      lot.push(objet);
+      if(lot.length===128){projeter(g,lot,1);lot.length=0}
     }
-    projeter(g,bati,1)
+    projeter(g,lot,1)
   }
   function sol(g,w,h,s,C){
     if(!w||!h)return;
@@ -28884,7 +28900,114 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {noms,niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
+  function preparerCultures(){
+    // Le code partagé de dessin des cultures reste inchangé pour les
+    // batailles. En campagne, un seul ouvrier calcule les six motifs d'une
+    // saison. Un navigateur sans toile hors écran garde la teinte du champ.
+    const saisons=new Map(),feuilles=new Map();
+    let travail=null,indisponible=false;
+    function arreter(){
+      indisponible=true;travail?.terminate();travail=null;
+      for(const lot of saisons.values())clearTimeout(lot.expiration);
+      reveillerCarte()
+    }
+    function demander(saison){
+      if(indisponible||saisons.has(saison))return;
+      try{
+        if(!travail){
+          if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')return arreter();
+          const source=`'use strict';
+            const matieres=new Map(),document={createElement:()=>new OffscreenCanvas(1,1)};
+            const arbres=new Map();
+            ${['textureCulture','toile','hasard','ellipse','trait','feuillage'].map(k=>terroirs1607[k].toString()).join('\n')}
+            let premiere=true;
+            onmessage=({data:saison})=>{
+              const images=Array.from({length:6},(_,k)=>textureCulture(k,saison).transferToImageBitmap());
+              matieres.clear();
+              const cimes=[];
+              function serie(genre,teinte,indices){
+                for(const i of indices){
+                  const c=feuillage({genre,saison:teinte,ton:(i+.5)/9,carte:true});
+                  cimes.push([genre+teinte+i,c.transferToImageBitmap()])
+                }
+              }
+              if(premiere){
+                for(const genre of ['f','pin','olive'])serie(genre,'vert',[0,2,4,5]);
+                premiere=false
+              }
+              for(const genre of ['f','haie'])serie(genre,saison.toLowerCase(),[0,1,2,3,4,5,6,7]);
+              arbres.clear();
+              postMessage({saison,images,cimes},images.concat(cimes.map(p=>p[1])))
+            }`;
+          const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+          try{travail=new Worker(url)}finally{URL.revokeObjectURL(url)}
+          travail.onerror=e=>{e.preventDefault();arreter()};
+          travail.onmessage=({data:{saison,images,cimes}})=>{
+            for(const [cle,im] of cimes)feuilles.set(cle,im);
+            const lot=saisons.get(saison);
+            clearTimeout(lot.expiration);lot.images=images;
+            // Aux abords de l'équateur, une deuxième saison peut finir
+            // après l'affichage de la tuile. Ne refaire que celle-ci.
+            for(const t of lot.attente)t.gen=-1;
+            lot.attente.clear();reveillerCarte()
+          }
+        }
+        saisons.set(saison,{attente:new Set(),expiration:setTimeout(arreter,3500)});
+        travail.postMessage(saison)
+      }catch{arreter()}
+    }
+    function pret(x,y){
+      const saison=seasonAt(x,y);
+      demander(saison);
+      return indisponible||!!saisons.get(saison)?.images
+    }
+    function motif(type,saison){
+      demander(saison);
+      const lot=saisons.get(saison);
+      if(lot?.images)return lot.images[type];
+      if(lot&&!indisponible&&cameraCarte.tuile)lot.attente.add(cameraCarte.tuile);
+      return null
+    }
+    function feuillage(o){
+      const teinte=o.genre==='olive'||o.genre==='pin'?'vert':o.saison;
+      return feuilles.get(o.genre+teinte+Math.floor(o.ton*9))||terroirs1607.feuillage(o)
+    }
+    return {pret,motif,feuillage,get actif(){return !!travail}}
+  }
+  const cultures=preparerCultures();
+  function places(noms,s){
+    // Les symboles restent lisibles indépendamment du rayon au sol.
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineJoin='round';
+    for(const [n] of noms){
+      if(n.col)continue;
+      const mur=(ownerN(n.i)===ME()||visAt(n.x,n.y)===2)&&S.bld?.[n.id]?.mur;
+      if(!mur&&!n.port&&n.size<2)continue;
+      const x=view.ox+n.x*s,y=view.oy+n.y*s,r=paysage1607.rayon(n,s);
+      ctx.save();nordDroit(x,y);ctx.translate(x,y);
+      if(r<7||mur){
+        const R=Math.max(mur?6:4,r+1);
+        ctx.beginPath();
+        if(mur)for(let i=0;i<12;i++){
+          const a=i*Math.PI/6,q=i%2?R*.77:R;
+          ctx.lineTo(q*Math.cos(a),q*Math.sin(a))
+        }
+        else ctx.arc(0,0,R,0,7);
+        ctx.closePath();ctx.strokeStyle='#34251b';ctx.lineWidth=3.6;ctx.stroke();
+        ctx.strokeStyle='#ffe8b2';ctx.lineWidth=1.7;ctx.stroke()
+      }
+      if(n.port){
+        ctx.translate(-Math.max(13,r+6),-7);
+        ctx.fillStyle='#123840';ctx.strokeStyle='#f3da9a';ctx.lineWidth=1.3;
+        ctx.beginPath();ctx.arc(0,0,7,0,7);ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.arc(0,-3,1.1,0,7);ctx.moveTo(0,-2);ctx.lineTo(0,4);
+        ctx.moveTo(-2,-1);ctx.lineTo(2,-1);ctx.moveTo(-4,1);
+        ctx.quadraticCurveTo(0,7,4,1);ctx.stroke()
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  return {places,cultures,noms,niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
 })();
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{

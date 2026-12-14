@@ -179,6 +179,7 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   // vue du continent à des kilomètres de la caméra.
   if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
+  if(MONDE&&L>=4&&!echelles1607.cultures.pret(...toWorld(w*.5,h*.5)))return;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:MONDE?6:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){

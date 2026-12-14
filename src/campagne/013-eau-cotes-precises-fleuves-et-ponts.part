@@ -114,7 +114,9 @@ function bindBridge(b,a){const B=(id,f)=>{const e=$(id);if(e)e.onclick=f};
 function drawBridges(s,z,x0,y0,x1,y1){
   for(const b of BR){if(b.x<x0-2||b.x>x1+2||b.y<y0-2||b.y>y1+2)continue;const down=brDown(b);
     if(s<1.4){if(down){const r=Math.max(4*z,.12);ctx.strokeStyle='rgba(150,30,20,.95)';ctx.lineWidth=Math.max(2*z,.03);ctx.beginPath();ctx.moveTo(b.x-r,b.y-r);ctx.lineTo(b.x+r,b.y+r);ctx.moveTo(b.x+r,b.y-r);ctx.lineTo(b.x-r,b.y+r);ctx.stroke()}continue}
-    const stone=b.road==='via'||b.road==='route',rw=Math.max(1.4*z,.25),L=Math.max(b.len/2+.08,rw*.9+.08,9*z),W=Math.max((stone?5:4.4)*z,stone?.1:.08),c=0,sn=0;
+    const stone=b.road==='via'||b.road==='route',rw=Math.max(1.4*z,.25);
+    const petit=MONDE&&echelles1607.niveau(s)===1&&!down;
+    const L=Math.max(b.len/2+.08,rw*.9+.08,(petit?stone?5:3:9)*z),W=Math.max((petit?stone?3.3:2.2:stone?5:4.4)*z,stone?.1:.08),c=0,sn=0;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.ang);
     const deck=(a0,a1)=>{ctx.fillStyle='rgba(30,22,14,.45)';ctx.fillRect(a0+W*.15,-W/2+W*.2,a1-a0,W);ctx.fillStyle=stone?'#d8ccad':'#8d6a43';ctx.fillRect(a0,-W/2,a1-a0,W);
       ctx.strokeStyle=stone?'rgba(90,76,56,.9)':'rgba(60,40,22,.9)';ctx.lineWidth=W*.18;ctx.beginPath();ctx.moveTo(a0,-W/2);ctx.lineTo(a1,-W/2);ctx.moveTo(a0,W/2);ctx.lineTo(a1,W/2);ctx.stroke();

@@ -2,7 +2,7 @@
 function sonderParis(){
   const mesures=window.bancParis={lentes:[],images:0,erreurs:[],tuiles:0,series:{}};
   addEventListener('error',e=>mesures.erreurs.push((e.error?.stack||e.message).slice(0,700)));
-  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
+  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','fineDetail','campagne17.bosquets','campagne17.route','campagne17.talus','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
     const fn=eval(nom);
     const sonde=new Proxy(fn,{apply(f,receveur,args){
       const t=performance.now(),s=view.s;
@@ -101,7 +101,20 @@ module.exports=async function paris(p,dir){
     assert.deepEqual(p.errs,[]);
     assert.ok(r.pivot<1&&r.pas>0&&Math.abs(r.vue-z)<.01);
     if(mouvement)assert.ok(r.jour>0);
-    await p.waitForTimeout(z===120?5600:1400);
+    const pose=await p.ev(`new Promise(resolve=>{
+      const duree=${z===120?5600:1400},debut=performance.now();
+      let dernier=debut,pic=0,complet=null;
+      function suite(){
+        const now=performance.now();
+        pic=Math.max(pic,now-dernier);dernier=now;
+        if(complet===null&&!cameraCarte.rapide&&!cameraCarte.incomplete)complet=Math.round(now-debut);
+        if(now-debut<duree)return requestAnimationFrame(suite);
+        resolve({pic:Math.round(pic),complet,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
+          sol:Math.round(bancParis.series['terres21.sol']?.pic||0)})
+      }
+      requestAnimationFrame(suite)
+    })`);
+    console.log('POSE',z,JSON.stringify(pose));
     if(z===120&&!mouvement)await capture('Paris');
     if(z===55)await capture('Seine');
     const suite=await p.ev(`({zoom:view.s,erreurs:bancParis.erreurs.slice(-3),jours:S.day,images:bancParis.images,tuiles:TILES.size,reglages:[dpr,cv.width,cv.height]})`);

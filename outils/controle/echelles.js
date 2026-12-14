@@ -54,6 +54,10 @@ module.exports=async function echelles(p,dir){
     if(!avant){
       assert.equal(r.niveau,niveau);
       if(!niveau)assert.ok(r.drapeaux>0);
+      if(niveau===2){
+        assert.ok(r.pret,'Le gros plan doit se terminer');
+        assert.ok(await p.ev('echelles1607.cultures.actif&&!!echelles1607.cultures.motif(1,season())'));
+      }
     }
   }
   for(const [s,marche] of [[.62,false],[9,true],[51,false]]){
