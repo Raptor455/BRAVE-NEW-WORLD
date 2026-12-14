@@ -102,6 +102,17 @@ module.exports=async function camera(p,dir){
   }
   await p.ev("suivi.commande='Repos';reveillerCarte();true");
   const repos=await photo('Repos');
+  // Simuler une projection réduite sur un écran à haute densité.
+  if(!avant)assert.ok(await p.ev(`(()=>{
+    const r=dpr,ancien=cameraCarte.resTuiles;
+    try{
+      dpr=.61;cameraCarte.resTuiles=1.5;
+      const prepare=perfTileP(6,2429,711);
+      dpr=cameraCarte.resTuiles;
+      const demande=perfRP(64,-2429*TS,-711*TS,TS,TS);
+      return prepare.key===demande.key&&prepare.W===demande.W&&prepare.pk===demande.pk
+    }finally{dpr=r;cameraCarte.resTuiles=ancien}
+  })()`));
   await p.mouse.move(560,365);await p.mouse.down({button:'middle'});
   await p.ev("suivi.actif=true;suivi.commande='Glissement';true");
   try{
