@@ -26,13 +26,10 @@ const paysage1607=(()=>{
     const taux=col?col.pop/3500:connu?(S.pop?.[n.id]??popMax(n)*.8)/Math.max(1,popMax(n)):.8;
     return {b,d:Math.max(0,Math.min(5,Math.floor(taux*5))),col}
   }
-  function rayon(n,s,d,b){
-    const normal=Math.min(123,Math.max((4+n.size*3)*Math.min(1,s*1.5),(.62+n.size*.58)*s,
-      (6+n.size*5.2)*Math.sqrt(s)*(.81+d*.055+(b.mar||0)*.045)));
-    if(!MONDE||!ouestEurope(n.lon,n.lat)||s<=5)return normal;
-    const pres=ss(7,110,s);
-    return Math.min(242,normal*(1+pres*(.44+n.size*.162)+.14*ss(6,22,s)))
-  }
+  // Unités de carte par rang. La densité, le bâti et la résolution de la
+  // texture peuvent varier, le périmètre reste inscrit dans le même terrain.
+  const rayon=(n,s)=>(.55+n.size*.55)*s;
+  const echelleVillage=(v,s)=>s*.036*(v.k==='bourg'?1:v.k==='ferme'?.76:.86);
   // Une famille de petits volumes par région, partagée entre les tuiles.
   // La taille est celle du plan, pas celle de la toile transparente.
   const modeles=new Map(),houppiers=new Map();
@@ -241,9 +238,16 @@ const paysage1607=(()=>{
     cache.set(key,c);return c
   }
   function cite(n,s){
-    const {b,d}=etat(n),R=rayon(n,s,d,b);
+    const R=rayon(n,s);
+    // Repère ponctuel lorsque le plan est plus petit qu'une lettre.
+    if(R<3){
+      ctx.save();nordDroit(n.x,n.y,true);
+      rond(ctx,'#342413',n.x,n.y,3.1/s);rond(ctx,'#f9dfaa',n.x,n.y,1.95/s);ctx.restore();
+      return R
+    }
+    const {b,d}=etat(n);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
-    if(s>=5&&ouestEurope(n.lon,n.lat)){
+    if(R>=6&&ouestEurope(n.lon,n.lat)){
       campagne17.plan(n,s,b,d,R);
       ctx.restore();return R*(n.port?1.24:1.07)
     }
@@ -266,7 +270,7 @@ const paysage1607=(()=>{
   // Les parcelles voisines partagent une même courbe de bordure.
   function cultures(x0,y0,x1,y1,s){
     if(!VIL.length)return;
-    ctx.save();ctx.clip(landSmooth);
+    ctx.save();if(!cameraCarte.interieur)ctx.clip(landSmooth);
     if(s>=5)campagnes(x0,y0,x1,y1,s);
     for(const v of villagesIn(x0-8,y0-8,x1+8,y1+8))parcelles(v,s);
     ctx.restore()
@@ -367,7 +371,7 @@ const paysage1607=(()=>{
     if(s<2.8||!ouestEurope(lon,lat))return villageSimple(v,s);
     const region=terroirs1607.region(lon,lat),bourg=v.k==='bourg',ferme=v.k==='ferme';
     const k=v.seed||0,R=i=>hash(k+371,i+21);
-    const q=Math.min(4.15,.27*s+.16)*(bourg?1:ferme?.76:.86);
+    const q=echelleVillage(v,s);
     const saison=seasonAt(v.x,v.y).toLowerCase();
     ctx.save();nordDroit(v.x,v.y,true);ctx.translate(v.x,v.y);ctx.scale(q/s,q/s);
     const f=ferme?7:bourg?18:13;
@@ -436,7 +440,7 @@ const paysage1607=(()=>{
   function villageSimple(v,s){
     const nord=latOf(v.x,v.y)>48,ouest=lonOf(v.x,v.y)<-25,bourg=v.k==='bourg',ferme=v.k==='ferme',k=v.seed||0;
     ctx.save();ctx.translate(v.x,v.y);ctx.scale(1/s,1/s);
-    const q=Math.max(.52,Math.min(5,s*.25))*(bourg?1:.74);
+    const q=echelleVillage(v,s);
     ctx.scale(q,q);
     for(let i=0;i<(ferme?1:bourg?8:4);i++){
       const x=(hash(k,i)-.5)*14,y=(hash(i,k+2)-.5)*9;
@@ -446,7 +450,7 @@ const paysage1607=(()=>{
     if(bourg&&!ouest)maison(ctx,0,1,5,11,nord?'#384446':'#914128');
     ctx.restore()
   }
-  return {cite,village,cultures,logis,arbre,rayon,maison,trait,pol,rond,navire,etat}
+  return {cite,village,echelleVillage,cultures,logis,arbre,rayon,maison,trait,pol,rond,navire,etat}
 })();
 
 // Animations décoratives avant le brouillard. Temps du jeu, donc pause et reprise cohérentes.
@@ -628,8 +632,7 @@ if(MONDE){
 
 const rangAbri1607=new WeakMap();
 function decalage1607(a){
-  const taille=N[a.at]?.size||1;
-  const r=Math.min(118,(6+taille*5.2)*Math.sqrt(view.s));
+  const r=Math.max(11,paysage1607.rayon(N[a.at]||{size:1},view.s));
   if(a.inG)return [-r-14-30*(rangAbri1607.get(a)||0),-r*.35];
   const n=N[a.at];
   const [dx,dy]=MONDE&&view.s>=5&&n?.port?campagne17.centrePort(n,view.s):[0,0];
@@ -655,49 +658,54 @@ function tenueCarte1607(d){
   return tenuesCarte1607.get(d)
 }
 function colonne1607(a,s){
-  const X=view.ox+a._p[0]*s,Y=view.oy+a._p[1]*s,move=a.legs.length>0;
-  const t=S.day*DAY_S,scale=Math.min(1.28,.24+s*.013),pts=[],pieces=[];
+  const X=view.ox+a._p[0]*s,Y=view.oy+a._p[1]*s;
+  const t=S.day*DAY_S,scale=Math.min(1.12,.39+s*.007),pts=[],pieces=[];
   const U=a.units.slice().sort((u,v)=>MARCH[UT[u.t].k]-MARCH[UT[v.t].k]);
-  let enseigne=null;
   const selected=sel&&(sel.a===a||GRP.includes(a)),fac=rgb(FAC[a.side].c,1);
-  const [ax,ay]=nordAxes(X,Y),path=[[0,0]];
-  if(move){
-    const trace=TRAIL[a.id]||[];
-    for(let j=trace.length-1;j>=0;j--){
-      const [x,y]=nordAxes(view.ox+trace[j][0]*s,view.oy+trace[j][1]*s);
-      if(Math.hypot(x-ax-path.at(-1)[0],y-ay-path.at(-1)[1])>.05)path.push([x-ax,y-ay])
-    }
+  // Les positions sont lues en remontant la route déjà parcourue.
+  // Les rangs sortent progressivement de la ville, même si la trace
+  // provient d'un seul grand pas de simulation à vitesse accélérée.
+  const [ax,ay]=nordAxes(X,Y),path=[[0,0]],trace=TRAIL[a.id]||[];
+  const limite=s<1?1:s<5?3:s<14?6:U.length;
+  let longueur=0;
+  for(let j=trace.length-1;j>=0&&longueur<limite*50*scale;j--){
+    const [x,y]=nordAxes(view.ox+trace[j][0]*s,view.oy+trace[j][1]*s);
+    const dl=Math.hypot(x-ax-path.at(-1)[0],y-ay-path.at(-1)[1]);
+    if(dl>.05){path.push([x-ax,y-ay]);longueur+=dl}
   }
+  const leg=a.legs[0],but=nordAxes(view.ox+leg.x*s,view.oy+leg.y*s);
+  let dir=Math.atan2(but[1]-ay,but[0]-ax),avance=0,seg=0,acc=0;
+  const tenue=u=>{
+    const d=desOf(u.d);
+    return d&&d.base===u.t&&wsPS(u.t)?tenueCarte1607(d):null
+  };
+  const enseigne=U.map(tenue).find(Boolean);
   ctx.save();const fix=nordDroit(X,Y);ctx.translate(X,Y);
-  const cols=Math.ceil(Math.sqrt(U.length)),files=Math.ceil(U.length/12);
-  let seg=0,acc=0,face=1;
-  for(let i=0;i<U.length;i++){
-    const u=U[i],k=UT[u.t].k,foot=k==='inf'||k==='skirm',row=Math.floor(i/files);
+  for(let i=0;i<limite;i++){
+    const u=U[i],k=UT[u.t].k,foot=k==='inf'||k==='skirm',monte=k==='cav'||k==='lcav';
     let x=0,y=0;
-    if(move){
-      const d=row*32*scale;
-      while(seg+1<path.length){
-        const [p,q]=path[seg],[r,b]=path[seg+1],len=Math.hypot(r-p,b-q);
-        if(acc+len>=d){x=p+(r-p)*(d-acc)/len;y=q+(b-q)*(d-acc)/len;face=r>p?-1:1;break}
-        acc+=len;seg++
+    while(seg+1<path.length){
+      const [p,q]=path[seg],[r,b]=path[seg+1],len=Math.hypot(r-p,b-q);
+      if(acc+len>=avance){
+        x=p+(r-p)*(avance-acc)/len;y=q+(b-q)*(avance-acc)/len;
+        dir=Math.atan2(q-b,p-r);break
       }
-      if(seg+1>=path.length&&row)break;
-      x+=(i%files-(files-1)/2)*89*scale
-    }else{
-      x=(i%cols-(cols-1)/2)*89*scale;y=(Math.floor(i/cols)-(Math.ceil(U.length/cols)-1)/2)*28*scale;
-      if(a.at!=null)x+=Math.min(118,22*Math.sqrt(s))+cols*44.5*scale+15
+      acc+=len;seg++
     }
-    const modele=desOf(u.d),livree=modele&&modele.base===u.t&&wsPS(u.t)?tenueCarte1607(modele):null;
-    if(livree&&!enseigne)enseigne=livree;
-    const monte=k==='cav'||k==='lcav',count=foot?3:monte?2:1;
+    if(seg+1>=path.length&&i)break;
+    const face=Math.cos(dir)<0?-1:1,livree=tenue(u);
+    const count=foot?(s<1?2:3):monte&&s>=5?2:1;
     for(let j=0;j<count;j++){
-      const xx=x+(j-(count-1)/2)*(foot?17:44)*scale,yy=y+(j%2)*(monte?11:5)*scale;
+      const lat=(j-(count-1)/2)*(foot?18:32)*scale;
+      const xx=x-Math.sin(dir)*lat+Math.cos(dir)*lat*.38;
+      const yy=y+Math.cos(dir)*lat*.78+Math.sin(dir)*lat*.3;
       const robe=monte?(a.id+i*3+j)%4:0;
-      const phase=monte?(move?Math.floor(t*18+i*4+j*5)%16:-1):(move?Math.floor(t*11+i*.7+j*.33)%8:0);
+      const phase=monte?Math.floor(t*18+i*4+j*5)%16:Math.floor(t*12+i*.7+j*.65)%8;
       pieces.push({x:xx,y:yy,u,face,phase,robe,livree,foot});
       if(monte)pts.push([X+xx,Y+yy-43*scale],[X+xx+face*24*scale,Y+yy-32*scale]);
       pts.push([X+xx,Y+yy-12*scale],[X+xx,Y+yy-26*scale])
     }
+    avance+=(monte?49:foot?30:39)*scale
   }
   const {rond,trait,pol}=paysage1607;
   pieces.sort((p,q)=>p.y-q.y);
@@ -723,9 +731,10 @@ function colonne1607(a,s){
     strip('#dbb569',0,1);strip('#dbb569',24,25)
   }
   for(let i=0;i<39;i+=10)pts.push([X+bx+i*scale,Y+by-67*scale]);
-  if(a.name){
-    ctx.font="bold 14px Georgia, serif";ctx.textAlign="left";ctx.lineWidth=3;ctx.strokeStyle="#1b1716";ctx.fillStyle=selected?"#ffdd78":"#fff2cf";
-    ctx.strokeText(a.name,46,-61);ctx.fillText(a.name,46,-61)
+  if(a.name||a.units.length){
+    const label=(a.name&&(s>=4||selected)?a.name+' · ':'')+a.units.length;
+    ctx.font="bold "+Math.min(28,Math.max(14,11/scale))+"px Georgia, serif";ctx.textAlign="left";ctx.lineWidth=3;ctx.strokeStyle="#1b1716";ctx.fillStyle=selected?"#ffdd78":"#fff2cf";
+    ctx.strokeText(label,46,-61);ctx.fillText(label,46,-61)
   }
   ctx.restore();a._sq=fix?pts.map(fix):pts
 }

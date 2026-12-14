@@ -86,16 +86,27 @@ module.exports=async function fluidite(p,dir){
   assert.ok(depart);
   await p.waitForTimeout(4400);
   await p.ev('S.speed=1;S.paused=false;true');
-  await test('marche');
+  const marche=await test('marche');
   const position=await p.ev(`(()=>{
-    S.paused=true;
     const a=window.colonneTest;
+    // Point de comparaison après exactement une demi-journée de marche.
+    while(S.day<.5-1e-8){tick(Math.min(.01,.5-S.day));updTrail(a,dispPos(a))}
+    S.paused=true;computeVis();renderTop();
     centerOn(...dispPos(a),MAXS);
     return [a.x,a.y,S.day,cal(Math.floor(S.day)),a.legs.length];
   })()`);
   console.log('MARCHE',JSON.stringify(position));
   await p.waitForTimeout(3500);
   await shot('Route');
+  if(!avant){
+    assert.ok(marche.profil.colonne1607?.[0]>0);
+    assert.ok(await p.ev('window.colonneTest._sq?.some(q=>pickArmy(...q)===window.colonneTest)'));
+    assert.ok(await p.ev(`[.55,1,4,9,21,40,64,120].every(s=>{
+      const n=N[NI.milan],v={k:'bourg'};
+      return Math.abs(paysage1607.rayon(n,s)/s-paysage1607.rayon(n,1))<1e-8&&
+        Math.abs(paysage1607.echelleVillage(v,s)/s-paysage1607.echelleVillage(v,1))<1e-8
+    })`));
+  }
   await p.ev('openWorkshop();true');
   await p.waitForTimeout(600);
   await shot('Atelier');

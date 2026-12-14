@@ -89,7 +89,7 @@ paintRelief=function(w,h){
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
-  ctx.save();if(!MONDE||view.s>=2)ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
+  ctx.save();if(!cameraCarte.interieur&&(!MONDE||view.s>=2))ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;
@@ -173,7 +173,8 @@ function perfTiles(L,w,h,miss0,now,lastVT){
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
     perfWant(want)}
-  if(!miss0&&now-lastVT<=150)return;
+  if(!miss0&&(now-lastVT<=150||!S.paused&&now-cameraCarte.relief<320))return;
+  if(!miss0)cameraCarte.relief=now;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){

@@ -156,6 +156,15 @@ const horizon20=(()=>{
     }
     allumer(g,0,-4.2,4.3)
   }
+  // Pendant le geste, conserver la teinte de l'heure sans recalculer
+  // les hauteurs du masque de brume ni les ombres de chaque arbre.
+  function apercu(g,w,h,s){
+    const C=ciel(...toWorld(w*.5,h*.5),s);
+    g.save();g.setTransform(dpr,0,0,dpr,0,0);
+    g.fillStyle='#091d3b';g.globalAlpha=.64*C.nuit+.31*C.grain*(1-C.nuit)+.06*C.force;g.fillRect(0,0,w,h);
+    if(C.or>.01){g.fillStyle='#d9662a';g.globalAlpha=.15*C.or;g.fillRect(0,0,w,h)}
+    g.restore()
+  }
   function fin(g,w,h,s){
     const C=courant;
     if(!C)return;
@@ -491,5 +500,5 @@ const horizon20=(()=>{
     $('zoom').append(b,p)
   }
   commande();
-  return {ciel,preparer,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
+  return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();
