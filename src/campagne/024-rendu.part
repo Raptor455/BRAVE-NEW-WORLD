@@ -321,6 +321,12 @@ function estomperBords(im,part,[gauche,droite,haut,bas]=[0,0,0,0]){
   }
   g.restore()
 }
+function positionCadre(b,x,y){
+  const k=view.s/b.s,w=cv.clientWidth,h=cv.clientHeight;
+  const ox=w*(1-k)/2+(b.x-x)*NORD_X*view.s;
+  const oy=h*(1-k)/2+(y-b.y)*NORD_Y*view.s;
+  return {k,ox,oy,plein:ox<=.01&&oy<=.01&&ox+w*k>=w-.01&&oy+h*k>=h-.01}
+}
 function fondrePassage(){
   const c=cameraCarte,p=c.passage,{b}=p;
   const maintenant=performance.now();
@@ -328,9 +334,7 @@ function fondrePassage(){
   const distance=Math.abs(Math.log(view.s/p.s));
   const temps=Math.max((maintenant-p.debut)/120,distance/.23);
   if(temps>=.90||!cadreValide(b)){c.passage=null;return}
-  const [x,y]=nordCentre(),k=view.s/b.s;
-  const ox=cv.clientWidth*(1-k)/2+(b.x-x)*NORD_X*view.s;
-  const oy=cv.clientHeight*(1-k)/2+(y-b.y)*NORD_Y*view.s;
+  const {k,ox,oy}=positionCadre(b,...nordCentre());
   const f=k*dpr/b.r;
   if(k<1&&!p.bords){
     // Le dézoom dévoile du terrain au-delà des bords précédents.
@@ -338,7 +342,7 @@ function fondrePassage(){
     estomperBords(b.image,.12);p.bords=true
   }
   ctx.save();ctx.setTransform(f,0,0,f,ox*dpr,oy*dpr);
-  ctx.globalAlpha=(c.rafale?.53:.80)*(1-ss(0,1,temps));
+  ctx.globalAlpha=(p.plein?1:c.rafale?.53:.80)*(1-ss(0,1,temps));
   ctx.drawImage(b.image,0,0);ctx.restore()
 }
 function memoriserCadre(b){
@@ -397,15 +401,20 @@ function recadrageCarte(identique=false){
 function appliquerCadre(){
   const c=cameraCarte,base=c.cadre;
   const [x,y]=nordCentre();
-  const k=view.s/base.s;
+  const {k,ox,oy,plein}=positionCadre(base,x,y);
   if(k>=1-1e-9&&k<=1.36){
-    const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
-    const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
-    if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
+    if(plein){
       memoriserCadre(base);
       const im=base.image;
       const facteur=k*dpr/base.r;
-      ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
+      // À l'entrée d'une vue, garder un tour de plus le cadre précédent
+      // s'il couvre tout l'écran. Le nouveau est déjà calculé, mais son
+      // premier agrandissement ne se cumule pas avec sa projection.
+      const p=c.passage;
+      if(p&&p.debut===null&&!c.rafale&&cadreValide(p.b)&&positionCadre(p.b,x,y).plein)p.plein=true;
+      else{
+        ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore()
+      }
       const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
       for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
       if(S.nav){
@@ -446,12 +455,12 @@ function nordGrille(w,h){
   if(nordGrille.cache?.cle===cle)return nordGrille.cache;
   // À l'échelle régionale, agrandir les mailles seulement quand
   // la courbure à l'écran diminue. Conserver le maillage du monde.
-  const mouvement=Math.max(146,Math.sqrt(w*h/60),Math.min(460,Math.sqrt(s*28000)),Math.sqrt(s*13200));
+  const mouvement=Math.max(158,Math.sqrt(w*h/54),Math.min(490,Math.sqrt(s*30500)),Math.sqrt(s*14400));
   // Aux latitudes tempérées la déformation varie plus lentement.
   // Resserrer les mailles vers les pôles et en vue du monde.
   const latitude=Math.min(1,Math.max(0,(Math.abs(p)+h/(2*NORD_Y*s)-60)/18));
-  const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(16500-7900*latitude)));
-  const pas=Math.min(700,transit?mouvement:stable);
+  const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(23100-14500*latitude)));
+  const pas=Math.min(700,transit?Math.max(mouvement,stable):stable);
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){

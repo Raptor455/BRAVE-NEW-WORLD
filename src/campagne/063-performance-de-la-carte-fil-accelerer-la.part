@@ -201,13 +201,17 @@ function perfRegion(L,todo){
   if(!pretes.length)return;
   if(pretes.length<4&&todo.length>pretes.length)return;
   const {i:x,j:y}=pretes[0];
-  const lot=pretes.filter(t=>Math.abs(x-t.i)<=1&&Math.abs(y-t.j)<=1);
+  // Deux colonnes et deux lignes au plus pour ne pas reporter le coût
+  // d'une région entière sur une seule image.
+  const voisins=pretes.filter(t=>Math.abs(x-t.i)<=1&&Math.abs(y-t.j)<=1);
+  const dx=voisins.some(t=>t.i>x)?1:-1,dy=voisins.some(t=>t.j>y)?1:-1;
+  const lot=voisins.filter(t=>(t.i-x)*dx>=0&&(t.j-y)*dy>=0);
   const a=Math.min(...lot.map(t=>t.i)),b=Math.min(...lot.map(t=>t.j));
   const W=TS*(1+Math.max(...lot.map(t=>t.i))-a);
   const H=TS*(1+Math.max(...lot.map(t=>t.j))-b);
   const r=cameraCarte.resTuiles||dpr,pixels=Math.round(TS*r);
   const im=perfRegion.im||(perfRegion.im=document.createElement('canvas'));
-  if(im.width!==pixels*3)im.width=im.height=pixels*3;
+  if(im.width!==pixels*2)im.width=im.height=pixels*2;
   const ancien=view,g=ctx,d=dpr;
   try{
     ctx=im.getContext('2d',{willReadFrequently:true});
