@@ -118,8 +118,11 @@ const horizon20=(()=>{
   let voile;
   function lumiere(g,w,h,s){
     const C=courant,{t,nuit,or,grain,est,force,u,v}=C;
-    const W=Math.ceil(w*.17),H=Math.ceil(h*.17),ecran=g;
-    const signature=[view.ox,view.oy,s,w,h,t,C.heure,grain,force].join('/');
+    // Les couches de nuages sont diffuses. Limiter leur coût pendant la
+    // molette, tout en conservant le ciel, le vent et la pluie.
+    const f=cameraCarte.rapide?.09:.17;
+    const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
+    const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force].join('/');
     if(signature===cleVoile){
       ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
     }
@@ -189,7 +192,7 @@ const horizon20=(()=>{
       }
     }
     if(grain>.015){
-      const R=hasard(599036),n=min(3100,w*h*.00079);
+      const R=hasard(599036),n=min(cameraCarte.rapide?1050:3100,w*h*.00079);
       for(let j=0;j<3;j++){
         g.beginPath();g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.strokeStyle='#e5f4fa';
         for(let i=j;i<n;i+=3){

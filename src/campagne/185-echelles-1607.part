@@ -197,6 +197,7 @@ const echelles1607=(function creerEchelles(){
     if(PERF.skip.tiles){ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,W,H);return}
     for(const t of TILES.values()){
       if(t.L<0||t.gen!==TGEN||t.i==null)continue;
+      if(c.lot&&t.L===L&&t.debut>=c.lot.debut)continue;
       const taille=TS*s/2**t.L;
       const x=view.ox+t.i*taille,y=view.oy+t.j*taille;
       if(x>=w||y>=h||x+taille<=0||y+taille<=0)continue;
@@ -208,6 +209,21 @@ const echelles1607=(function creerEchelles(){
       drawLevel(L,w,h);return
     }
     fond(w,h,relief.c);
+    // Le travail de l'ouvrier sert immédiatement, sous les routes et les
+    // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
+    const panorama=c.panorama;
+    if(panorama?.partie===S&&panorama.generation===TGEN){
+      const {P}=panorama,im=PERF.cache.get(P.key)?.c;
+      if(im&&s>=.71){
+        const k=s*dpr,x=(view.ox+P.wx0*s)*dpr,y=(view.oy+P.wy0*s)*dpr;
+        const a=P.W*P.pk*k,b=P.H*P.pk*k;
+        if(x<=1&&y<=1&&x+a>=W-1&&y+b>=H-1){
+          ctx.save();ctx.globalAlpha=.87;
+          extraitCarte(ctx,im,x,y,a,b,0,0,W,H);
+          ctx.restore();panorama.affiche=true
+        }
+      }
+    }
     // Quand on quitte la carte politique, garder les frontières en
     // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
     if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
@@ -230,7 +246,7 @@ const echelles1607=(function creerEchelles(){
         const x=Math.floor((view.ox+t.i*taille)*dpr),y=Math.floor((view.oy+t.j*taille)*dpr);
         const u=Math.floor((view.ox+(t.i+1)*taille)*dpr),v=Math.floor((view.oy+(t.j+1)*taille)*dpr);
         if(x>=u||y>=v)continue;
-        let opacite=ss(0,210,now-t.debut);
+        let opacite=c.raccord&&k===L?1:ss(0,210,now-t.debut);
         if(opacite<1)c.fondu=Math.max(c.fondu,t.debut+210);
         if(k===haut&&couches.has(bas)){
           const parent=TILES.get(bas+'/'+Math.floor(t.i/2)+'/'+Math.floor(t.j/2));

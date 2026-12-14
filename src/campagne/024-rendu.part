@@ -103,7 +103,7 @@ function messageCarte(texte){
 function relancerCarte(secours=false){
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
-  c.passage=null;c.reserve=null;c.prevision=null;
+  c.passage=null;c.reserve=null;c.prevision=null;c.panorama=null;c.lot=null;c.raccord=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
   c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.franchit=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
@@ -139,6 +139,37 @@ cv.addEventListener('contextrestored',()=>{
 function reveillerCarte(){cameraCarte.reveil=true}
 for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
+// À l'arrêt, préparer les détails entre les images. Chaque créneau
+// libre accepte au plus une tuile. Le garde-fou rend la main au chemin
+// habituel en cas de navigateur sans créneaux ou de données trop lentes.
+function lotValide(q){
+  return q&&q.partie===S&&q.generation===TGEN&&!territoryDirty&&
+    q.s===view.s&&q.x===view.ox&&q.y===view.oy&&q.w===cv.width&&q.h===cv.height&&q.r===dpr
+}
+function avancerTerrain(q){
+  const c=cameraCarte;
+  if(q.attente||q.fini)return;
+  q.attente=true;
+  requestIdleCallback(delai=>{
+    q.attente=false;
+    if(c.lot!==q||c.rapide||ZT||drag||c.perdu||c.secours||!lotValide(q)||!PERF.ok||
+       nordGrille.cache!==q.g||!delai.didTimeout&&delai.timeRemaining()<3)return;
+    const {src,W,H}=q.g,depart=performance.now(),ancien=view;
+    try{
+      view=nordRendu=src;
+      const avant=PERF.stats.tiles;
+      perfTiles(q.L,W,H,1,depart,depart-180);
+      q.nombre+=PERF.stats.tiles-avant;
+      if(!perfTilesOf(q.L,view,W,H,0).length){q.fini=true;reveillerCarte()}
+    }catch(e){
+      // Revenir au dessin ordinaire qui sait gérer et signaler une panne.
+      console.warn('Préparation du terrain',e);c.lot=null;reveillerCarte()
+    }finally{
+      view=ancien;nordRendu=null;
+      PERF.t.draw+=performance.now()-depart
+    }
+  },{timeout:66})
+}
 function imageCarte(now,avance){
   const c=cameraCarte;
   const precedent=c.niveau;
@@ -154,11 +185,18 @@ function imageCarte(now,avance){
     if(MONDE&&echelles1607.niveau(ZT.s)!==c.niveau)c.franchit=true;
     if(Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true
   }
+  if(c.lot){
+    if(rapide||!lotValide(c.lot)||!PERF.ok||nordGL.actif||c.secours||
+       c.lot.g!==nordGrille.cache||now-c.lot.debut>4200){
+      c.lot=null;c.reveil=true
+    }else avancerTerrain(c.lot)
+  }
+  if(rapide||c.secours||c.raccord&&!lotValide(c.raccord))c.raccord=null;
   if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
-  const fondu=MONDE&&c.fondu>0&&!c.incomplete;
+  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord);
   // À la fin du lissage en pause, attendre le retour de la vue nette
   // sans agrandir à nouveau le même dessin à chaque rafraîchissement.
   const identique=rapide&&c.rapide&&S.paused&&!ZT&&!c.passage&&cle===c.vue&&
@@ -167,7 +205,7 @@ function imageCarte(now,avance){
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
   if(!actif){
-    if(!c.incomplete&&attente<480)return;
+    if(c.lot||!c.incomplete&&attente<480)return;
     if(c.incomplete&&NORD&&attente<155){
       // En pause les tuiles peuvent avancer entre deux présentations.
       // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
@@ -227,7 +265,30 @@ function prevoirRelief(){
   if(c.prevision===cle)return;
   c.prevision=cle;
   const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
-  perfWant(liste.map(([,i,j])=>[L,i,j]))
+  // D'abord un aperçu continu de l'emprise visible. Il utilise le même
+  // relief géographique que les tuiles, dans les deux ouvriers existants.
+  // Le pas est choisi pour limiter le calcul à environ 36 000 pixels.
+  let P;
+  if(liste.length&&cible.s>=.71&&ecart<=.25){
+    const repere=[cible.s,cle.split('/').slice(2).join('/')].join('/');
+    if(c.panorama?.repere===repere&&c.panorama.partie===S)P=c.panorama.P;
+    else{
+      const [a,b]=laeaI((w/2-cible.ox)/cible.s,(h/2-cible.oy)/cible.s);
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(const i of [-.55,0,.55])for(const j of [-.55,0,.55]){
+        const [x,y]=laeaF(Math.max(-156,Math.min(60,a+i*w/(NORD_X*cible.s))),
+          Math.max(-63,Math.min(84,b+j*h/(NORD_Y*cible.s))));
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+      }
+      const W=(x1-x0)*cible.s,H=(y1-y0)*cible.s;
+      if(W>0&&H>0){
+        P=perfRP(cible.s,-x0*cible.s,-y0*cible.s,W,H,Math.min(1,1.5*Math.sqrt(36000/(W*H))));
+        P.key='fond/'+P.key;
+        c.panorama={P,repere,partie:S,generation:TGEN}
+      }
+    }
+  }
+  perfWant(liste.map(([,i,j])=>[L,i,j]),P)
 }
 // L'ancienne projection n'est jamais une source de clics. Elle se
 // superpose brièvement à la nouvelle en coordonnées géographiques.
@@ -711,10 +772,28 @@ function drawLAEA(w,h){
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
   cameraCarte.incomplete=!!miss0;
   if(!cameraCarte.rapide){
+    // Le premier cadre reste visible jusqu'à la couverture de la vue.
+    // Un changement de caméra invalide immédiatement les tâches en vol.
+    const c=cameraCarte,g=nordGrille.cache;
+    if(c.arrivee&&miss0&&NORD&&nordRendu&&g?.src===view&&!nordGL.actif&&PERF.ok&&
+       !PERFHUD?.test&&typeof requestIdleCallback==='function'&&miss0<TMAX*.75){
+      const v=c.vueEcran;
+      c.lot={g,L,debut:now,partie:S,generation:TGEN,s:v.s,x:v.ox,y:v.oy,
+        w:cv.width,h:cv.height,r:c.resTuiles,nombre:0};
+      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
+    }
+    if(c.lot){
+      if(!miss0){
+        c.raccord={...c.lot,debut:null};c.lot=null;c.finTuiles=0
+      }else{
+        c.lot.fini=false;
+        avancerTerrain(c.lot)
+      }
+    }
     // Ne pas cumuler sur la même image le calcul d'une nouvelle tuile
     // et la présentation d'un lot achevé en pause.
-    if(!NORD||!cameraCarte.arrivee&&(!S.paused||now-cameraCarte.relief>160))perfTiles(L,w,h,miss0,now,lastVT)
-    else if(cameraCarte.arrivee&&PERF.ok&&miss0)perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
+    if(!c.lot&&!c.raccord&&(!NORD||!c.arrivee&&(!S.paused||now-c.relief>160)))perfTiles(L,w,h,miss0,now,lastVT)
+    else if(!c.lot&&c.arrivee&&PERF.ok&&miss0)perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
   }
   else if(PERF.ok&&ZT&&(!NORD||nordGL.actif)){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.
@@ -728,7 +807,9 @@ function drawLAEA(w,h){
   // Le sol, les effets de lumière et les quartiers ont une fréquence
   // propre. La brume de guerre et tous les mobiles restent au premier plan.
   const fond=drawLAEA.fond||(drawLAEA.fond={});
-  const garder=MONDE&&s>=1&&!cameraCarte.rapide&&!S.paused&&!PERFHUD?.test&&!PERF.skip.dyn;
+  const c=cameraCarte;
+  const garder=MONDE&&!c.rapide&&(c.lot||c.raccord||s>=.71&&!S.paused)&&
+    !PERFHUD?.test&&!PERF.skip.dyn;
   const cle=[vk,w,h,dpr,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
   const peindre=()=>{
     if(MONDE)echelles1607.terrain(w,h,s,now);
@@ -751,7 +832,17 @@ function drawLAEA(w,h){
     }
   };
   if(garder){
-    if(fond.cle!==cle||fond.partie!==S||now-fond.t>210||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
+    // Le fondu ne contient ni l'armée, ni la brume de guerre, ni les
+    // trajets. Ces informations restent calculées au premier plan.
+    const r=c.raccord;
+    if(r&&(fond.signature!==cle||fond.partie!==S||r.pause!==undefined&&r.pause!==S.paused||
+       S.day<fond.jour||S.day-fond.jour>.12||miss0))c.raccord=null;
+    if(c.raccord&&r.debut===null){
+      r.debut=now;r.pause=S.paused;
+      const precedent=fond.im;fond.im=fond.reserve;fond.reserve=precedent;
+      fond.cle=null
+    }
+    if(fond.cle!==cle||fond.partie!==S||!S.paused&&now-fond.t>210||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
       const destination=ctx,c=fond.im||(fond.im=document.createElement('canvas'));
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;
@@ -759,10 +850,17 @@ function drawLAEA(w,h){
         ctx=c.getContext('2d');if(nordRendu)nordTextes(ctx);
         peindre()
       }finally{ctx=destination}
-      Object.assign(fond,{cle,t:now,jour:S.day,partie:S,manque:!!miss0})
+      Object.assign(fond,{cle,signature:cle,t:now,jour:S.day,partie:S,manque:!!miss0})
     }
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0)
-  }else{fond.cle=null;fond.partie=null;peindre()}
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0);
+    if(c.raccord){
+      const k=ss(0,165,now-r.debut);
+      if(k>=1)c.raccord=null;
+      else{
+        ctx.save();ctx.globalAlpha=1-k;ctx.drawImage(fond.reserve,0,0);ctx.restore()
+      }
+    }
+  }else{fond.cle=null;fond.partie=null;c.raccord=null;peindre()}
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   if(!PERF.skip.dyn){const _p=performance.now();drawDynamic(w,h,s,z,inV);nomsLointains(w,h,s);PERF.t.dyn+=performance.now()-_p}
 }

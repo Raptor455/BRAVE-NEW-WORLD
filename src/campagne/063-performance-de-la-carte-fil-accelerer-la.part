@@ -162,7 +162,11 @@ function perfPump(){if(!PERF.ok)return;for(const W of PERF.W){if(!W.ready||W.bus
 // le nombre de pixels et le niveau de relief soient strictement identiques.
 const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS,cameraCarte.resTuiles||dpr);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
-function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
+function perfWant(list,ensemble){
+  PERF.queue=[];
+  if(ensemble&&!PERF.cache.has(ensemble.key)&&!PERF.pend.has(ensemble.key))
+    PERF.queue.push({P:ensemble});
+  const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
 function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h,pad);view=keep;const [i0,i1,j0,j1]=r,cx=(i0+i1)/2,cy=(j0+j1)/2,out=[];
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&(v!==keep||tuileUtile(i,j,L)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
 // remplace la boucle « tuiles à dessiner » de draw()
@@ -195,7 +199,7 @@ function perfTiles(L,w,h,miss0,now,lastVT){
     const ready=!PERF.ok||PERF.cache.has(perfTileP(L,i,j).key);
     if(!ready)continue;
     const cached=PERF.cache.has(perfTileP(L,i,j).key),est=(cached?PERF.est[L]:PERF.estF[L])||(cached?5:25),el=performance.now()-t0;
-    if(n&&(MONDE&&L>=4||el+est>budget))break;
+    if(n&&(MONDE&&(L>=4||cameraCarte.lot)||el+est>budget))break;
     if(!n&&moving&&est>budget&&(ZT||!PERF.fail&&PERF.ok))break;   // pendant un zoom : on étire les tuiles existantes
     const t=performance.now();renderTileAt(L,i,j);const dt=performance.now()-t;n++;PERF.stats.tiles++;
     const tab=cached?PERF.est:PERF.estF;tab[L]=tab[L]?tab[L]*.7+dt*.3:dt}
