@@ -73,6 +73,36 @@ function courbeCamera(){
     return {sens,erreur,retour:Math.abs(view.s-original.s)}
   }finally{ZT=precedent;view=original}
 }
+// Une série courte sans capture JPEG dans la boucle de mesure.
+function cransParis(){
+  suivi.actif=false;
+  const centre=N[NI.paris],origine=toScreen(centre.x,centre.y);
+  const cible=[-120,120,-120,120,-120,120],dt=[],traces=[];
+  return new Promise((resolve,reject)=>{
+    let dernier=0,indice=0,erreur=0;
+    function suite(t){
+      if(dernier){
+        dt.push(t-dernier);
+        const xy=toScreen(centre.x,centre.y);
+        erreur=Math.max(erreur,Math.hypot(xy[0]-origine[0],xy[1]-origine[1]));
+        if(dt.length>500)return reject(Error('Molette toujours active'))
+      }
+      if(!ZT){
+        traces.push(view.s);
+        if(indice===cible.length){
+          dt.sort((a,b)=>a-b);
+          resolve({images:dt.length,mediane:dt[Math.floor(dt.length*.5)],p95:dt[Math.floor(dt.length*.95)],
+            pic:dt.at(-1),erreur,depart:traces[0],retour:traces.at(-1)});
+          return
+        }
+        cv.dispatchEvent(new WheelEvent('wheel',{clientX:origine[0],clientY:origine[1],deltaY:cible[indice++],cancelable:true}))
+      }
+      dernier=t;
+      requestAnimationFrame(suite)
+    }
+    requestAnimationFrame(suite)
+  })
+}
 module.exports=async function camera(p,dir){
   const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
   const avant=process.env.REFERENCE_V303==='1';
@@ -145,5 +175,8 @@ module.exports=async function camera(p,dir){
     assert.equal(r.tuiles,0);
     assert.ok(zoom.selection&&await p.ev('suivi.prises.Glissement.r.selection'))
   }
+  const crans=await p.ev(`(${cransParis})()`);
+  console.log('CRANS',JSON.stringify(crans));
+  assert.ok(crans.images>6&&crans.erreur<1&&Math.abs(crans.depart-crans.retour)<.01);
   assert.deepEqual(p.errs,[])
 };

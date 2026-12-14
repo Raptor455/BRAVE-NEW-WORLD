@@ -103,7 +103,7 @@ function messageCarte(texte){
 function relancerCarte(secours=false){
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
-  c.cadre=null;c.photo=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
+  c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
   c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
   drawLAEA.buffer=null;drawLAEA.fond=null;PERF.fogKey='';
@@ -188,23 +188,30 @@ function cadreCarte(){
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
 function dessinerAvecMarge(){
   const c=cameraCarte;
-  if(ZT&&ZT.s<view.s*.99&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
-    const cible=Math.max(view.s/1.25,ZT.s);
-    if(echelles1607.niveau(cible)===c.niveau){
-      const actuelle=view;
-      try{
-        view={...actuelle};zoomAt(ZT.mx,ZT.my,cible/view.s);
-        draw();c.cadre=cadreCarte()
-      }finally{view=actuelle}
-      // En bordure du monde, le recentrage peut avoir déplacé le pivot.
-      if(appliquerCadre())return
-    }
+  if(ZT&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
+    // Projeter une seule fois dans le tampon qui servira aux images
+    // suivantes. Pas d'aller-retour de la grande toile vers une copie.
+    const actuelle=view,destination=ctx,res=dpr,im=c.marge||(c.marge=document.createElement('canvas'));
+    const cible=Math.max(view.s/1.3,Math.min(view.s,ZT.s));
+    const r=Math.min(res,Math.sqrt(980000/(cv.clientWidth*cv.clientHeight)));
+    const W=Math.ceil(cv.clientWidth*r),H=Math.ceil(cv.clientHeight*r);
+    if(im.width!==W)im.width=W;
+    if(im.height!==H)im.height=H;
+    try{
+      if(cible<view.s*.99&&echelles1607.niveau(cible)===c.niveau){
+        view={...actuelle};zoomAt(ZT.mx,ZT.my,cible/view.s)
+      }
+      c.resEcran=res;ctx=im.getContext('2d');dpr=r;
+      draw();c.cadre=cadreCarte();c.cadre.image=im;c.cadre.r=r
+    }finally{view=actuelle;ctx=destination;dpr=res;c.resEcran=null}
+    // En bordure du monde, le recentrage peut avoir déplacé le pivot.
+    if(appliquerCadre())return
   }
   draw();c.cadre=cadreCarte()
 }
 function recadrageCarte(){
   const base=cameraCarte.cadre;
-  if(!ZT||drag||!NORD||nordGL.actif||!base||base.niveau!==cameraCarte.niveau||
+  if(!cameraCarte.rapide||drag||!NORD||nordGL.actif||!base||base.niveau!==cameraCarte.niveau||
     territoryDirty||base.generation!==TGEN||base.choix!==sel||base.ordre!==preview||
     base.partie!==S||base.pause!==S.paused||base.w!==cv.width||base.h!==cv.height||PERFHUD?.test)return false;
   // La simulation continue. Borner l'âge du dessin quand les unités avancent.
@@ -219,12 +226,13 @@ function appliquerCadre(){
     const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
     const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
     if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
-      const im=c.photo||(c.photo=document.createElement('canvas'));
-      if(!base.copie){
+      const im=base.image||c.photo||(c.photo=document.createElement('canvas'));
+      if(!base.image){
         if(im.width!==cv.width)im.width=cv.width;if(im.height!==cv.height)im.height=cv.height;
-        im.getContext('2d').drawImage(cv,0,0);base.copie=true
+        im.getContext('2d').drawImage(cv,0,0);base.image=im;base.r=dpr
       }
-      ctx.save();ctx.setTransform(k,0,0,k,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
+      const facteur=k*dpr/base.r;
+      ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
       const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
       for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
       if(S.nav){
@@ -372,16 +380,20 @@ function dessinerProjection(){
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(drag?1420000:740000):cameraCarte.auto?1920000:8500000;
+  const budget=cameraCarte.rapide?(ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
-  cameraCarte.resTuiles=Math.min(res,2);
+  cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
   const rw=Math.ceil(W*r),rh=Math.ceil(H*r);
   // Un déplacement de quelques kilomètres ne doit pas réallouer deux
   // grands tampons à chaque image. Ne projeter que le rectangle utile.
   const taille=(actuel,n)=>actuel>=n&&actuel-n<192?actuel:Math.ceil(n/64)*64;
   if(taille(c.width,rw)!==c.width)c.width=taille(c.width,rw);
   if(taille(c.height,rh)!==c.height)c.height=taille(c.height,rh);
+  // Le voile est déjà diffus. Adapter son échantillonnage au tampon
+  // du zoom sans changer les sources de visibilité ni les règles de contact.
+  const fk=PERF.fk;
+  if(ZT&&!drag)PERF.fk=Math.min(fk,.23);
   const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
@@ -389,7 +401,7 @@ function dessinerProjection(){
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
+  }finally{view=v;ctx=g;dpr=res;PERF.fk=fk;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
