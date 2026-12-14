@@ -89,6 +89,8 @@ module.exports=async function fluidite(p,dir){
   await p.waitForTimeout(4400);
   await p.ev('S.speed=1;S.paused=false;true');
   const marche=await test('marche');
+  console.log('PROJECTION',JSON.stringify(await p.ev(`({tampon:[drawLAEA.buffer.width,drawLAEA.buffer.height],
+    local:!!nordGrille.cache?.local,inachevee:typeof cameraCarte==='undefined'?null:cameraCarte.incomplete})`)));
   const position=await p.ev(`(()=>{
     const a=window.colonneTest;
     // Point de comparaison après exactement une demi-journée de marche.

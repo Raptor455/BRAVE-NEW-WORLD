@@ -12939,7 +12939,10 @@ function perfTiles(L,w,h,miss0,now,lastVT){
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
     perfWant(want)}
-  if(!miss0&&(now-lastVT<=150||!S.paused&&now-cameraCarte.relief<320))return;
+  // Une fois l'écran couvert, les workers peuvent anticiper le relief.
+  // Ne pas bloquer une marche pour peindre la couronne invisible ou la
+  // vue du continent à des kilomètres de la caméra.
+  if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
   if(!miss0)cameraCarte.relief=now;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:11,t0=performance.now();let n=0;
