@@ -39,6 +39,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
           npx --prefix outils/controle playwright install --with-deps chromium
+      - name: Zoom depuis la France jusqu’à Paris et retour à la carte régionale
+        run: node outils/controle/controle.js seul=paris
       - name: Mesurer et jouer la campagne
         env:
           NODE_PATH: outils/controle/node_modules
