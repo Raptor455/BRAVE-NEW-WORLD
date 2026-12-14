@@ -5705,12 +5705,15 @@ function memoriserCadre(b){
 }
 function cadreValide(b){
   if(!b||b.partie!==S||b.generation!==TGEN||territoryDirty||b.choix!==sel||b.ordre!==preview||
-     b.pause!==S.paused||b.w!==cv.width||b.h!==cv.height)return false;
+     b.pause!==S.paused||b.vitesse!==S.speed||b.w!==cv.width||b.h!==cv.height)return false;
   if(S.paused)return b.jour===S.day;
   // En vue lointaine, à vitesse accélérée, un pas de simulation peut
   // déjà dépasser 0,01 jour. Tenir compte du déplacement à l'écran
   // pour une marche de 55 km/j, sans jamais franchir le jour suivant.
-  const seuil=Math.max(.01,Math.min(.055,1/(55*Math.max(b.s,view.s))));
+  // À ×10 une armée parcourt 2,5 px en 95 ms à l'échelle 0,86.
+  // Borner à la fois ce déplacement et la durée entre deux projections.
+  const pixels=Math.max(1,Math.min(2.5,S.speed/4));
+  const seuil=Math.max(.01,Math.min(.055,pixels/(55*Math.max(b.s,view.s))));
   return S.day>=b.jour&&S.day-b.jour<=seuil&&Math.floor(b.jour)===Math.floor(S.day)
 }
 // Le nord est linéaire en longitude et latitude. À la molette, une vue
@@ -5720,7 +5723,7 @@ function cadreCarte(){
   if(!NORD||nordGL.actif)return null;
   const [x,y]=nordCentre();
   return {x,y,niveau:cameraCarte.niveau,generation:TGEN,choix:sel,ordre:preview,s:view.s,
-    w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0,t:performance.now(),pause:S.paused}
+    w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0,t:performance.now(),pause:S.paused,vitesse:S.speed}
 }
 // Au dézoom on réserve une marge vers le prochain cran autour du curseur.
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
