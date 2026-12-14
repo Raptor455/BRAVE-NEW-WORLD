@@ -676,10 +676,10 @@ function renderPSWorkshop(){
     `<p class="sub">${stats.bonus===0?'Moral et frais ordinaires.':stats.bonus<0?'Formation accélérée, moral réduit de 10.':'Moral renforcé de 10, formation plus longue.'} ${city?'Recrutement en ville uniquement.':'Recrutement dans les bourgs et les villes.'}${need?' Ressources requises · '+esc(need)+'.':''}</p>`,
     drapeau:controls('pattern','Champ',WS_MOTIFS)+fils({fond:'Fond',motif:'Motif'})+
       controls('embleme','Emblème',WS_ARMES)+(d.embleme==='lettres'?`<label>Initiales <input id="wMono" size="4" maxlength="3" value="${d.initiales}" placeholder="BN"></label>`:'')+
-      (d.embleme==='aucun'?'':controls('place','Disposition',{centre:'Au centre',canton:'Au canton',trio:'Deux et un'}))+fils({metal:'Emblème et liseré'})
+      (d.embleme==='aucun'?'':controls('place','Disposition',{centre:'Au centre',canton:'Au canton',trio:'Deux et un',paire:'En paire',quatre:'Aux quatre coins'}))+fils({metal:'Emblème et liseré'})
   };
   if(habille){
-    pages.tenue=(cav?'':controls('coupe','Pourpoint',{sobre:'Uni',galon:'Galonné',raye:'À rayures'}))+
+    pages.tenue=(cav?'':controls('coupe','Pourpoint',WS_COUPE))+
       fils(cav?{veste:'Livrée',passement:'Galon'}:{veste:'Veste',bas:'Haut-de-chausses',passement:'Galon'})+
       controls('coiffe','Coiffure',WS_CHEFS)+controls('bottes','Bottes',WS_BOTTES)+controls('plume','Plumes',WS_PLUMES)+fils({plumage:'Plumes'});
     pages.officier=fils({habit:'Habit',echarpe:'Écharpe',plumeChef:'Plumes'})+controls('chef','Coiffure',WS_CHEFS)+
@@ -687,11 +687,19 @@ function renderPSWorkshop(){
   }
   if(cav)pages.chevaux=controls('robe','Robe',{mix:'Variée',bai:'Bai',noir:'Noir',gris:'Gris',alezan:'Alezan'})+
     controls('selle','Tapis de selle',{simple:'Simple',brode:'Brodé',frange:'À franges'})+fils({tapis:'Tapis',bride:'Bride',passement:'Galon'});
+  const teintes=WS_LIVREES.map(([titre,...teintes],i)=>{
+    const active=Object.entries(wsLivree(i)).every(([k,v])=>v===d[k]);
+    return `<button type="button" class="teinte" data-livree="${i}" aria-pressed="${active}">
+      <span aria-hidden="true">${teintes.map(c=>`<i style="background:#${c}"></i>`).join('')}</span>${titre}</button>`
+  }).join('');
+  pages.livrees=`<div class="enteteLivree"><h4>Étoffes et couleurs</h4><button type="button" id="wVarier">Autre composition</button></div>
+    <p class="sub">Choisissez une palette ou composez une variante. Le nom, le corps et l’instruction sont conservés.</p>
+    <div class="nuancier">${teintes}</div>`;
   const pays=WS_SERIES[wsPays]?wsPays:WS_SERIES[ME()]?ME():'fra';
-  pages.collection=`<h4>Inspirations du XVIIᵉ siècle</h4><select id="wNation" aria-label="Nation">${Object.keys(WS_SERIES).map(k=>`<option value="${k}" ${k===pays?'selected':''}>${PS_ARMEE[k].n}</option>`).join('')}</select>
-  ${WS_SERIES[pays].map((_,i)=>{const m=wsSerie(pays,i);return `<button class="patron" data-patron="${i}">${wsFlag(m,true)}<span>${m.name}<small>${pool.includes(m.base)?UT[m.base].n:'Adapter à '+u.n}</small></span></button>`}).join('')}
-  <p class="sub">Interprétations historiques aux couleurs libres. Choisir un modèle remplace le brouillon et conserve les modèles enregistrés. Seuls les corps recrutables par votre nation sont disponibles.</p>`;
-  const nav={modele:'Régiment',tenue:'Uniforme',officier:'Officier',chevaux:'Chevaux',drapeau:'Héraldique',collection:'Bibliothèque'};
+  pages.collection=`<div class="enteteLivree"><h4>56 modèles · XVIIᵉ siècle</h4><select id="wNation" aria-label="Nation">${Object.keys(WS_SERIES).map(k=>`<option value="${k}" ${k===pays?'selected':''}>${PS_ARMEE[k].n}</option>`).join('')}</select></div>
+  <div class="catalogue">${WS_SERIES[pays].map((_,i)=>{const m=wsSerie(pays,i);return `<button class="patron" data-patron="${i}">${wsFlag(m,true)}<span>${m.name}<small>${pool.includes(m.base)?UT[m.base].n:'Adapter à '+u.n}</small></span></button>`}).join('')}
+  </div><p class="sub">Créations libres inspirées du XVIIᵉ siècle. Choisir un modèle remplace le brouillon et conserve les modèles enregistrés. Seuls les corps recrutables par votre nation sont disponibles.</p>`;
+  const nav={modele:'Régiment',livrees:'Livrées',tenue:'Uniforme',officier:'Officier',chevaux:'Chevaux',drapeau:'Héraldique',collection:'Bibliothèque'};
   if(!pages[wsOnglet])wsOnglet='modele';
   modal(`<style>
   #mcard:has(.ws1607){max-width:1170px;width:96vw;background:linear-gradient(120deg,#342329,#182027);border:1px solid #c4a369}
@@ -716,6 +724,16 @@ function renderPSWorkshop(){
   .ws1607 .wsR{min-width:0}.ws1607 nav{margin:12px 0;border-block:1px solid #ba9d7044;padding:10px 0}
   .ws1607 .chiffres{font-size:14px;color:#ebd4a8;margin-top:9px}
   .ws1607 select,.ws1607 #wMono{background:#162e32;color:#f2dba7;border:1px solid #af9669;padding:7px}
+  .ws1607 .enteteLivree{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .ws1607 .enteteLivree h4{margin:0;font-size:17px}
+  .ws1607 .nuancier,.ws1607 .catalogue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .ws1607 .teinte,.ws1607 .catalogue .patron{display:flex;align-items:center;text-align:left;gap:9px;min-width:0;margin:0;padding:7px;font-size:15px;line-height:1.08;background:#18262a;color:#f5e6c7;border:1px solid #b597635e;white-space:normal}
+  .ws1607 .teinte span{display:flex;height:25px;width:50px;flex:none;border:1px solid #b5976377}
+  .ws1607 .teinte i{flex:1}.ws1607 .teinte i:first-child{flex:1.7}
+  .ws1607 .catalogue .patron .doll{width:62px;height:37px}
+  .ws1607 .catalogue small{margin-top:3px;font-size:12px;color:#e6bf83}
+  .ws1607 .teinte[aria-pressed=true],.ws1607 .teinte:hover,.ws1607 .catalogue .patron:hover{border-color:#efcc7a;background:#423428}
+  @media(max-width:1080px){.ws1607 .nuancier,.ws1607 .catalogue{grid-template-columns:1fr}}
   .ws1607.parade .revue{grid-column:2/-1}
   .ws1607.parade .wsR,.ws1607.parade #wEtendard{display:none}
   @media(max-width:990px){.ws1607.parade .revue{grid-column:1/-1}}
@@ -751,6 +769,20 @@ function renderPSWorkshop(){
   if($('wVue'))$('wVue').onclick=()=>{wsParade=!wsParade;refaire()};
   if($('wCopie'))$('wCopie').onclick=()=>{wsParade=false;wsD={...d,id:null,name:d.name.slice(0,24)+' · copie'};refaire()};
   if($('wMono'))$('wMono').oninput=e=>{d.initiales=e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);maj()};
+  card.querySelectorAll('[data-livree]').forEach(b=>b.onclick=()=>{
+    Object.assign(d,wsLivree(+b.dataset.livree));refaire()
+  });
+  if($('wVarier'))$('wVarier').onclick=()=>{
+    // Le tirage esthétique ne consomme aucun nombre de la simulation.
+    const nombres=crypto.getRandomValues(new Uint16Array(11));
+    const choix=(o,i)=>Object.keys(o)[nombres[i]%Object.keys(o).length];
+    Object.assign(d,wsLivree(nombres[0]%WS_LIVREES.length),{
+      coupe:choix(WS_COUPE,1),coiffe:choix(WS_CHEFS,2),chef:choix(WS_CHEFS,3),
+      plume:choix(WS_PLUMES,4),panache:choix(WS_PLUMES,5),pattern:choix(WS_MOTIFS,6),
+      embleme:choix(WS_ARMES,7),place:['centre','canton','trio','paire','quatre'][nombres[8]%5],
+      robe:['gris','bai','noir','alezan','mix'][nombres[9]%5],selle:['simple','brode','frange'][nombres[10]%3]});
+    refaire()
+  };
   if($('wNation'))$('wNation').onchange=e=>{wsPays=e.target.value;refaire()};
   card.querySelectorAll('[data-patron]').forEach(b=>b.onclick=()=>{
     wsD=wsSerie(pays,+b.dataset.patron);

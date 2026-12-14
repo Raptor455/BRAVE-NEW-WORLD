@@ -118,7 +118,7 @@ const horizon20=(()=>{
   let voile;
   function lumiere(g,w,h,s){
     const C=courant,{t,nuit,or,grain,est,force,u,v}=C;
-    const W=Math.ceil(w*.21),H=Math.ceil(h*.21),ecran=g;
+    const W=Math.ceil(w*.17),H=Math.ceil(h*.17),ecran=g;
     const signature=[view.ox,view.oy,s,w,h,t,C.heure,grain,force].join('/');
     if(signature===cleVoile){
       ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return

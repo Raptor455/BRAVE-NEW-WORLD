@@ -394,18 +394,32 @@ const SEA_KMD=55,MAXU=40/*MAXU-40*/,DAY_S=18;/*JOUR-18*/ // secondes réelles pa
 
 // Dessins originaux communs à l'atelier et aux deux cartes. Repère carré de 100 unités.
 const motifs1607={
+  ecartele:'M0 0H100V50H0ZM100 50H200V100H100Z',
+  pal:'M18 0H42V100H18ZM88 0H112V100H88ZM158 0H182V100H158Z',
+  chevron:'M0 74L100 15 200 74V99L100 40 0 99Z',
+  damier:Array.from({length:32},(_,i)=>i%2===((i>>3)%2)?'M'+(i%8*25)+' '+((i>>3)*25)+'h25v25h-25Z':'').join(''),
+  flamme:'M0 0Q41 36 96 22T200 2L200 36Q157 14 116 46T0 100Z',
+  pointe:'M0 0L150 50 0 100ZM200 0L155 50 200 100Z',
   croix:'M0 40H90V0H110V40H200V60H110V100H90V60H0Z',
   sautoir:'M0 0H20L100 40 180 0H200V10L120 50 200 90V100H180L100 60 20 100H0V90L80 50 0 10Z',
   parti:'M100 0H200V100H100Z',bandes:'M0 18H200V36H0ZM0 64H200V82H0Z',
   losange:'M0 50L100 0 200 50 100 100Z',uni:''
 };
 const armes1607={
+  tour:'M24 83L29 45H22V21H34V30H44V21H56V30H66V21H78V45H71L76 83H60V69Q50 56 40 69V83ZM46 48V56H54V48Z',
+  etoile:'M50 5L59 35 92 35 65 55 75 86 50 67 25 86 35 55 8 35 41 35Z',
+  soleil:'M50 5L56 27 72 11 68 33 89 28 73 44 95 50 73 56 89 72 68 67 72 89 56 73 50 95 44 73 28 89 32 67 11 72 27 56 5 50 27 44 11 28 32 33 28 11 44 27Z',
+  lune:'M69 15A39 39 0 1 0 69 85A37 37 0 0 1 69 15ZM74 34L78 45 90 45 81 52 84 63 74 56 64 63 67 52 58 45 70 45Z',
+  ancre:'M46 34A13 13 0 1 1 54 34V41H72V49H54V77Q67 75 75 64L67 62 85 52 85 74 80 70Q69 84 50 89Q31 84 20 70L15 74V52L33 62 25 64Q33 75 46 77V49H28V41H46ZM50 16A6 6 0 1 0 50 28A6 6 0 1 0 50 16Z',
+  coeur:'M50 86C44 78 10 56 12 36Q15 8 40 20L50 30 60 20Q85 8 88 36C90 56 56 78 50 86Z',
   lys:'M50 3Q26 30 46 57C23 7 -8 47 21 60Q16 39 38 57H32V65H42Q40 76 29 77Q42 84 46 72L50 94 54 72Q58 84 71 77Q60 76 58 65H68V57H62Q84 39 79 60C108 47 77 7 54 57Q74 30 50 3Z',
   couronne:'M9 23L30 48 34 24 45 43 50 12 55 43 66 24 70 48 91 23 81 69H19ZM19 74H81V83H19Z',
   aigle:'M47 31L41 18 32 20 36 12 53 12 59 34 72 23 91 8 88 29 74 39 94 31 90 45 71 50 89 52 82 64 60 55 57 65 79 77 65 77 71 88 51 72 59 94H41L49 72 29 88 35 77 21 77 43 65 40 55 18 64 11 52 29 50 10 45 6 31 26 39 12 29 9 8 28 23Z',
   lion:'M42 11L54 17 62 12 60 24 67 31 58 32 59 43 50 39 59 57Q85 65 76 39Q65 16 90 12L86 25 80 21Q74 23 83 38Q98 69 63 66L70 81 58 94H46L50 87 57 86 49 73 39 72 29 94H11L16 86 23 85 31 62 41 56 37 45 23 55 12 49 9 38 20 44 31 34 18 35 9 20 19 21 24 28 34 24 26 20 27 13Z'
 };
 function sceaux1607(d){
+  if(d.place==='paire')return [[49,50,68],[151,50,68]];
+  if(d.place==='quatre')return [[47,26,43],[153,26,43],[47,74,43],[153,74,43]];
   return d.place==='trio'?[[54,28,41],[146,28,41],[100,73,41]]:d.place==='canton'?[[32,28,48]]:[[100,50,82]]
 }
 const pavillons1607=new WeakMap();
@@ -438,7 +452,17 @@ function chapeau1607(g,d,off,metal,x,y,inclinaison=0,taillePlume=1){
   const {trait,rond,pol}=formesMiniatures;
   g.save();g.translate(x,y);
   const noir='#211c21',or=off?d.echarpe:d.passement;
-  if(forme==='morion'||forme==='cabasset'){
+  if(forme==='bonnet'){
+    rond(g,noir,-1,-3,7,4.4);rond(g,off?d.habit:d.veste,-2,-3.8,6.3,3.3);
+    trait(g,or,1.55,-5,-.5,2,-1,5,-2);rond(g,or,-1,-7,1)
+  }else if(forme==='haut'){
+    pol(g,noir,-5,0,-4,-10,3,-11,5,0);
+    trait(g,or,2,-4,-3,4,-4);trait(g,noir,2.4,-8,1,7,-1);
+    trait(g,'#f0d59e',.65,-4,-10,3,-11)
+  }else if(forme==='releve'){
+    pol(g,noir,-6,0,-4,-6,3,-7,5,-2,9,-6,6,1,-9,1,-11,-5);
+    trait(g,or,1.2,-10,-4,-7,-1,4,-2,9,-6);rond(g,or,4,-2,1.35)
+  }else if(forme==='morion'||forme==='cabasset'){
     rond(g,noir,0,-1,5.9,5);rond(g,metal,0,-1,5.2,4.6);
     if(forme==='morion'){
       pol(g,metal,-6,0,-4,-5,1,-9,4,-4,5,0);
@@ -831,6 +855,9 @@ function miniature1607(type,coat,k,phase,robe=0,pose=0,emploi="",regard=false,ry
         const y=-23.6+j*1.28;
         line(j%2?'#1a0e235c':'#ffe8ae42',.45,-4.6,y,-2,y+.47,.5,y-.35,4,y+.23)
       }
+      if(d?.coupe==='mi')shape(d.bas,-.5,-25,4,-25,5,-16,6,-13,0,-13);
+      if(d?.coupe==='sautoir'){line(galon,1.8,-5,-24,5,-14);line(galon,1.8,5,-24,-5,-14)}
+      if(d?.coupe==='chevrons')for(let j=0;j<3;j++)line(galon,1.45,-5,-21+j*3,0,-24+j*3,5,-21+j*3);
       if(d?.coupe==='raye')for(let j=-4;j<=4;j+=4)line(galon,1.25,j,-24,j+1,-13);
       if(d?.coupe==='galon')for(let j=0;j<3;j++)line(galon,1,-4,-23+j*3,4,-23+j*3);
       line(d?.passement||'#c8aa76',1.2,-5,-12,5,-13)
@@ -932,6 +959,9 @@ function miniature1607(type,coat,k,phase,robe=0,pose=0,emploi="",regard=false,ry
       if(robe%2===0)line(galon,.9,-7.3,-22,-4.1,-22.7);
       line('#2b131c85',.65,-6,-16,-2,-17,1,-17.8);
       line(d?galon:'#edc998',1.5,0,-20,1,-17);
+      if(d?.coupe==='mi')line(d.bas,2.8,-5,-23,-6,-17,-3,-18);
+      if(d?.coupe==='chevrons')line(galon,1.4,-8,-20,-6,-22,-4,-21);
+      if(d?.coupe==='sautoir')line(galon,2,-7,-21,-4,-19);
       if(d?.coupe==='raye')line(galon,1.2,-6,-22,-7,-18,-2,-19);
       if(d?.coupe==='galon')line(galon,1.8,-6,-23,-4,-24);
       mainGantee1607(g,3,-19,peau);
@@ -1833,9 +1863,9 @@ const WS_DRILL={
   levee:['Levée',.8,.75,-10],reg:['Réguliers',1,1,0],vet:['Vétérans',1.35,1.5,10]
 };
 const WS_CLOTH={azur:['Azur','#305581'],garance:['Garance','#a53532'],or:['Or','#c89644'],vert:['Vert','#356353'],noir:['Sable','#393c41']};
-const WS_MOTIFS={croix:'Croix',sautoir:'Sautoir',parti:'Parti',bandes:'Bandes',losange:'Losange',uni:'Uni'};
-const WS_ARMES={lys:'Fleur de lys',lion:'Lion',aigle:'Aigle',couronne:'Couronne',lettres:'Monogramme',aucun:'Aucun'};
-const WS_CHEFS={feutre:'Feutre',large:'Bord large',morion:'Morion',cabasset:'Cabasset'};
+const WS_MOTIFS={croix:'Croix',sautoir:'Sautoir',parti:'Parti',bandes:'Bandes',losange:'Losange',uni:'Uni',ecartele:'Écartelé',pal:'Pals',chevron:'Chevron',damier:'Damier',flamme:'Flamme',pointe:'Pointes'};
+const WS_ARMES={lys:'Fleur de lys',lion:'Lion',aigle:'Aigle',couronne:'Couronne',lettres:'Monogramme',aucun:'Aucun',tour:'Tour',etoile:'Étoile',ancre:'Ancre',coeur:'Cœur',soleil:'Soleil',lune:'Lune'};
+const WS_CHEFS={feutre:'Feutre',large:'Bord large',morion:'Morion',cabasset:'Cabasset',bonnet:'Bonnet',haut:'Feutre haut',releve:'Bord relevé'};
 const WS_PLUMES={aucune:'Sans plume',simple:'Simple',double:'Panache'};
 const WS_BOTTES={brun:'Cuir brun',noir:'Cuir noir',revers:'À revers'};
 function wsPSDesign(base,properties={}){
@@ -1846,7 +1876,7 @@ function wsPSDesign(base,properties={}){
   const metal=['cuirass','tercio','piquiers','reitres'].includes(base);
   return {base,id,name,side,cloth,train:opt('train',WS_DRILL,'reg'),
     veste,bas:color('bas','#69442f'),passement:color('passement','#edd08a'),
-    coupe:opt('coupe',{sobre:1,galon:1,raye:1},'galon'),
+    coupe:opt('coupe',WS_COUPE,'galon'),
     coiffe:opt('coiffe',WS_CHEFS,metal?'morion':'feutre'),bottes:opt('bottes',WS_BOTTES,'brun'),
     plume:opt('plume',WS_PLUMES,'simple'),plumage:color('plumage','#f7ecd4'),
     habit:color('habit',veste),echarpe:color('echarpe','#edac48'),chef:opt('chef',WS_CHEFS,'large'),
@@ -1855,7 +1885,7 @@ function wsPSDesign(base,properties={}){
     selle:opt('selle',{simple:1,brode:1,frange:1},'brode'),tapis:color('tapis',veste),bride:color('bride','#673e2c'),
     fond:color('fond',c),motif:color('motif','#fff0cd'),metal:color('metal','#ffd477'),
     pattern:opt('pattern',WS_MOTIFS,'croix'),embleme:opt('embleme',WS_ARMES,'aucun'),
-    place:opt('place',{centre:1,canton:1,trio:1},'centre'),
+    place:opt('place',{centre:1,canton:1,trio:1,paire:1,quatre:1},'centre'),
     initiales:String(properties.initiales??'BN').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3)};
 }
 // Interprétations graphiques, sans attribution d'un uniforme réglementaire en 1607.
@@ -1869,12 +1899,57 @@ const WS_SERIES={
   sue:[['Infanterie du Svealand','piquiers','26527c','c69532','croix','couronne'],['Cavalerie du Götaland','chevleg','2b5278','a97635','uni','lion']],
   dan:[['Compagnie de Copenhague','mousquet','932d34','333841','croix','couronne'],['Cavalerie du Jutland','reitres','592737','485763','parti','lion']]
 };
+// Les palettes associent étoffe, chausses, galon et doublure.
+// Chaque patron est une création libre, compatible avec le recrutement du pays.
+const WS_LIVREES=[
+  ['Grenat et ivoire','902840','e9d6ab','ffc978','372839'],
+  ['Bleu de nuit','21396c','9ab8c8','ffdf91','853529'],
+  ['Vert de pin','235a48','573c31','f4be59','eee4c8'],
+  ['Safran','df962e','373143','fff3cb','963f30'],
+  ['Prune','67376a','d29479','eac878','2b2441'],
+  ['Gris perle','c9c4b5','373f49','ecac65','a23436'],
+  ['Rouille','a34224','623428','f5e4c3','293b57'],
+  ['Paon','126172','212e44','f3bd59','ecdbc3'],
+  ['Cendre et or','302b33','6b6460','fdca54','b53b34'],
+  ['Rose ancien','ac5662','423340','ffe1b1','24465b'],
+  ['Bleu de Delft','38689c','f3e5c9','eff3dc','d5782c'],
+  ['Mousse','65703c','d2ae7c','fff0c7','542835']
+];
+function wsLivree(i){
+  const [,a,b,c,d]=WS_LIVREES[i],veste='#'+a,bas='#'+b,passement='#'+c,habit='#'+d;
+  return {veste,bas,passement,habit,plumage:passement,plumeChef:veste,echarpe:passement,
+    tapis:habit,bride:bas,fond:veste,motif:bas,metal:passement}
+}
+const WS_COUPE={sobre:'Uni',galon:'Galonné',raye:'À rayures',mi:'Mi-parti',sautoir:'En sautoir',chevrons:'À chevrons'};
+const WS_PATRONS={
+  fra:[['La maison de Touraine','piquiers',1],['Les manteaux de Bourgogne','mousquet',0],['Les guides de Provence','dragons',2],['Les gris de Picardie','cuirass',5],['Les cloches de Lyon','canleg',8],['Les berges de Loire','chevleg',7]],
+  esp:[['La garde de Milan','tercio',0],['Les compagnies de Tolède','arquebuse',8],['Les sentiers des Asturies','enfants',11],['Les dragons de Grenade','dragons',2],['Les roues de Séville','canleg',3],['Les cavaliers de Valence','chevleg',7]],
+  ang:[['La rose du Yorkshire','mousquet',9],['Les remparts de Chester','piquiers',6],['Les dragons du Kent','dragons',2],['Les manteaux de Bristol','cuirass',4],['Les quais de Portsmouth','canlourd',1],['Les gardes de la Tamise','mousquet',5]],
+  por:[['Les tours de Braga','piquiers',5],['Les sentiers du Douro','enfants',11],['Les cavaliers de Beja','chevleg',3],['Les dragons de Coimbra','dragons',7],['Les roues de Setúbal','canleg',0],['Les voiles de Faro','mousquet',10]],
+  hol:[['Le lion de Delft','piquiers',10],['Les digues de Groningue','enfants',2],['Les reîtres de Leyde','reitres',5],['Les cuirasses de Bréda','cuirass',8],['Le port de Rotterdam','canleg',7],['Les écharpes de Zélande','mousquet',3]],
+  sue:[['Les couleurs de Stockholm','mousquet',10],['Le rempart des lacs','piquiers',7],['Les dragons de Finlande','dragons',2],['Les manteaux du Nord','chevleg',1],['Les forges de Dalécarlie','canleg',8],['Les bouleaux de Kalmar','mousquet',5]],
+  dan:[['Les tours du Sund','piquiers',0],['Les gardes de Fionie','mousquet',11],['Les reîtres de Ribe','reitres',5],['Les cavaliers de Scanie','cuirass',6],['Les feux de Helsingør','canlourd',4],['La garde de Roskilde','mousquet',1]]
+};
+for(const [nation,L] of Object.entries(WS_PATRONS)){
+  for(const [j,[name,base,palette]] of L.entries()){
+    const p=wsLivree(palette);
+    const aspect={...p,coupe:['mi','chevrons','raye','sautoir','galon','sobre'][j],
+      coiffe:['morion','haut','bonnet','releve','cabasset','large'][j],
+      chef:['haut','releve','large','morion','feutre','cabasset'][j],
+      plume:j===2?'aucune':j===3?'double':'simple',bottes:j%2?'revers':'noir',
+      robe:['mix','gris','bai','noir','alezan','gris'][j],selle:j%2?'frange':'brode',
+      place:['paire','centre','trio','canton','centre','quatre'][j]};
+    WS_SERIES[nation].push([name,base,p.veste.slice(1),p.bas.slice(1),
+      ['ecartele','chevron','flamme','pointe','pal','damier'][j],
+      ['tour','soleil','lune','etoile','ancre','coeur'][j],aspect])
+  }
+}
 function wsSerie(nation,i){
-  const [name,base,a,b,pattern,embleme]=WS_SERIES[nation][i];
+  const [name,base,a,b,pattern,embleme,aspect]=WS_SERIES[nation][i];
   const esp=nation==='esp',clair=esp||nation==='ang';
   return wsPSDesign(base,{name,pattern,embleme,veste:'#'+a,bas:'#'+b,fond:clair?'#f4e8cc':'#'+a,
     motif:clair?'#a22d32':nation==='sue'?'#f9cc54':'#fff1d4',initiales:nation.slice(0,2),
-    habit:'#'+b,plumeChef:'#'+a,robe:i?'gris':'mix',selle:i?'frange':'brode',place:nation==='sue'?'trio':'centre'})
+    habit:'#'+b,plumeChef:'#'+a,robe:i?'gris':'mix',selle:i?'frange':'brode',place:nation==='sue'?'trio':'centre',...aspect})
 }
 function wsPSStats(d){
   const t=UT[d.base],a=WS_DRILL[d.train]||WS_DRILL.reg;
@@ -2563,10 +2638,10 @@ function renderPSWorkshop(){
     `<p class="sub">${stats.bonus===0?'Moral et frais ordinaires.':stats.bonus<0?'Formation accélérée, moral réduit de 10.':'Moral renforcé de 10, formation plus longue.'} ${city?'Recrutement en ville uniquement.':'Recrutement dans les bourgs et les villes.'}${need?' Ressources requises · '+esc(need)+'.':''}</p>`,
     drapeau:controls('pattern','Champ',WS_MOTIFS)+fils({fond:'Fond',motif:'Motif'})+
       controls('embleme','Emblème',WS_ARMES)+(d.embleme==='lettres'?`<label>Initiales <input id="wMono" size="4" maxlength="3" value="${d.initiales}" placeholder="BN"></label>`:'')+
-      (d.embleme==='aucun'?'':controls('place','Disposition',{centre:'Au centre',canton:'Au canton',trio:'Deux et un'}))+fils({metal:'Emblème et liseré'})
+      (d.embleme==='aucun'?'':controls('place','Disposition',{centre:'Au centre',canton:'Au canton',trio:'Deux et un',paire:'En paire',quatre:'Aux quatre coins'}))+fils({metal:'Emblème et liseré'})
   };
   if(habille){
-    pages.tenue=(cav?'':controls('coupe','Pourpoint',{sobre:'Uni',galon:'Galonné',raye:'À rayures'}))+
+    pages.tenue=(cav?'':controls('coupe','Pourpoint',WS_COUPE))+
       fils(cav?{veste:'Livrée',passement:'Galon'}:{veste:'Veste',bas:'Haut-de-chausses',passement:'Galon'})+
       controls('coiffe','Coiffure',WS_CHEFS)+controls('bottes','Bottes',WS_BOTTES)+controls('plume','Plumes',WS_PLUMES)+fils({plumage:'Plumes'});
     pages.officier=fils({habit:'Habit',echarpe:'Écharpe',plumeChef:'Plumes'})+controls('chef','Coiffure',WS_CHEFS)+
@@ -2574,11 +2649,19 @@ function renderPSWorkshop(){
   }
   if(cav)pages.chevaux=controls('robe','Robe',{mix:'Variée',bai:'Bai',noir:'Noir',gris:'Gris',alezan:'Alezan'})+
     controls('selle','Tapis de selle',{simple:'Simple',brode:'Brodé',frange:'À franges'})+fils({tapis:'Tapis',bride:'Bride',passement:'Galon'});
+  const teintes=WS_LIVREES.map(([titre,...teintes],i)=>{
+    const active=Object.entries(wsLivree(i)).every(([k,v])=>v===d[k]);
+    return `<button type="button" class="teinte" data-livree="${i}" aria-pressed="${active}">
+      <span aria-hidden="true">${teintes.map(c=>`<i style="background:#${c}"></i>`).join('')}</span>${titre}</button>`
+  }).join('');
+  pages.livrees=`<div class="enteteLivree"><h4>Étoffes et couleurs</h4><button type="button" id="wVarier">Autre composition</button></div>
+    <p class="sub">Choisissez une palette ou composez une variante. Le nom, le corps et l’instruction sont conservés.</p>
+    <div class="nuancier">${teintes}</div>`;
   const pays=WS_SERIES[wsPays]?wsPays:WS_SERIES[ME()]?ME():'fra';
-  pages.collection=`<h4>Inspirations du XVIIᵉ siècle</h4><select id="wNation" aria-label="Nation">${Object.keys(WS_SERIES).map(k=>`<option value="${k}" ${k===pays?'selected':''}>${PS_ARMEE[k].n}</option>`).join('')}</select>
-  ${WS_SERIES[pays].map((_,i)=>{const m=wsSerie(pays,i);return `<button class="patron" data-patron="${i}">${wsFlag(m,true)}<span>${m.name}<small>${pool.includes(m.base)?UT[m.base].n:'Adapter à '+u.n}</small></span></button>`}).join('')}
-  <p class="sub">Interprétations historiques aux couleurs libres. Choisir un modèle remplace le brouillon et conserve les modèles enregistrés. Seuls les corps recrutables par votre nation sont disponibles.</p>`;
-  const nav={modele:'Régiment',tenue:'Uniforme',officier:'Officier',chevaux:'Chevaux',drapeau:'Héraldique',collection:'Bibliothèque'};
+  pages.collection=`<div class="enteteLivree"><h4>56 modèles · XVIIᵉ siècle</h4><select id="wNation" aria-label="Nation">${Object.keys(WS_SERIES).map(k=>`<option value="${k}" ${k===pays?'selected':''}>${PS_ARMEE[k].n}</option>`).join('')}</select></div>
+  <div class="catalogue">${WS_SERIES[pays].map((_,i)=>{const m=wsSerie(pays,i);return `<button class="patron" data-patron="${i}">${wsFlag(m,true)}<span>${m.name}<small>${pool.includes(m.base)?UT[m.base].n:'Adapter à '+u.n}</small></span></button>`}).join('')}
+  </div><p class="sub">Créations libres inspirées du XVIIᵉ siècle. Choisir un modèle remplace le brouillon et conserve les modèles enregistrés. Seuls les corps recrutables par votre nation sont disponibles.</p>`;
+  const nav={modele:'Régiment',livrees:'Livrées',tenue:'Uniforme',officier:'Officier',chevaux:'Chevaux',drapeau:'Héraldique',collection:'Bibliothèque'};
   if(!pages[wsOnglet])wsOnglet='modele';
   modal(`<style>
   #mcard:has(.ws1607){max-width:1170px;width:96vw;background:linear-gradient(120deg,#342329,#182027);border:1px solid #c4a369}
@@ -2603,6 +2686,16 @@ function renderPSWorkshop(){
   .ws1607 .wsR{min-width:0}.ws1607 nav{margin:12px 0;border-block:1px solid #ba9d7044;padding:10px 0}
   .ws1607 .chiffres{font-size:14px;color:#ebd4a8;margin-top:9px}
   .ws1607 select,.ws1607 #wMono{background:#162e32;color:#f2dba7;border:1px solid #af9669;padding:7px}
+  .ws1607 .enteteLivree{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .ws1607 .enteteLivree h4{margin:0;font-size:17px}
+  .ws1607 .nuancier,.ws1607 .catalogue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .ws1607 .teinte,.ws1607 .catalogue .patron{display:flex;align-items:center;text-align:left;gap:9px;min-width:0;margin:0;padding:7px;font-size:15px;line-height:1.08;background:#18262a;color:#f5e6c7;border:1px solid #b597635e;white-space:normal}
+  .ws1607 .teinte span{display:flex;height:25px;width:50px;flex:none;border:1px solid #b5976377}
+  .ws1607 .teinte i{flex:1}.ws1607 .teinte i:first-child{flex:1.7}
+  .ws1607 .catalogue .patron .doll{width:62px;height:37px}
+  .ws1607 .catalogue small{margin-top:3px;font-size:12px;color:#e6bf83}
+  .ws1607 .teinte[aria-pressed=true],.ws1607 .teinte:hover,.ws1607 .catalogue .patron:hover{border-color:#efcc7a;background:#423428}
+  @media(max-width:1080px){.ws1607 .nuancier,.ws1607 .catalogue{grid-template-columns:1fr}}
   .ws1607.parade .revue{grid-column:2/-1}
   .ws1607.parade .wsR,.ws1607.parade #wEtendard{display:none}
   @media(max-width:990px){.ws1607.parade .revue{grid-column:1/-1}}
@@ -2638,6 +2731,20 @@ function renderPSWorkshop(){
   if($('wVue'))$('wVue').onclick=()=>{wsParade=!wsParade;refaire()};
   if($('wCopie'))$('wCopie').onclick=()=>{wsParade=false;wsD={...d,id:null,name:d.name.slice(0,24)+' · copie'};refaire()};
   if($('wMono'))$('wMono').oninput=e=>{d.initiales=e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);maj()};
+  card.querySelectorAll('[data-livree]').forEach(b=>b.onclick=()=>{
+    Object.assign(d,wsLivree(+b.dataset.livree));refaire()
+  });
+  if($('wVarier'))$('wVarier').onclick=()=>{
+    // Le tirage esthétique ne consomme aucun nombre de la simulation.
+    const nombres=crypto.getRandomValues(new Uint16Array(11));
+    const choix=(o,i)=>Object.keys(o)[nombres[i]%Object.keys(o).length];
+    Object.assign(d,wsLivree(nombres[0]%WS_LIVREES.length),{
+      coupe:choix(WS_COUPE,1),coiffe:choix(WS_CHEFS,2),chef:choix(WS_CHEFS,3),
+      plume:choix(WS_PLUMES,4),panache:choix(WS_PLUMES,5),pattern:choix(WS_MOTIFS,6),
+      embleme:choix(WS_ARMES,7),place:['centre','canton','trio','paire','quatre'][nombres[8]%5],
+      robe:['gris','bai','noir','alezan','mix'][nombres[9]%5],selle:['simple','brode','frange'][nombres[10]%3]});
+    refaire()
+  };
   if($('wNation'))$('wNation').onchange=e=>{wsPays=e.target.value;refaire()};
   card.querySelectorAll('[data-patron]').forEach(b=>b.onclick=()=>{
     wsD=wsSerie(pays,+b.dataset.patron);
@@ -5120,7 +5227,7 @@ function retreat(a){
 /* ================= RENDU ================= */
 const cv=$('map');let ctx=cv.getContext('2d');
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
-function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
+function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 // Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
 // au lieu de montrer toute la silhouette de la projection au milieu d'un fond vide.
 const minS=()=>typeof NORD!=='undefined'&&NORD&&!nordRendu?Math.max(cv.clientWidth/(170*NORD_X),cv.clientHeight/(118*NORD_Y)):Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
@@ -5219,8 +5326,39 @@ function imageCarte(now,avance){
   if(!actif&&attente<(c.incomplete?35:320))return;
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
-  draw();
+  if(!recadrageCarte(avance))draw();
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
+}
+// Le nord est linéaire en longitude et latitude. À la molette, une vue
+// contenue dans la précédente se recadre sans refabriquer la géographie.
+// Les points cliquables sont transformés du même facteur que les pixels.
+function recadrageCarte(avance){
+  const c=cameraCarte,base=c.cadre;
+  const [x,y]=NORD?nordCentre():[0,0];
+  const k=base?view.s/base.s:0;
+  if(ZT&&!avance&&NORD&&!nordGL.actif&&base&&base.partie===S&&base.jour===S.day&&
+    base.w===cv.width&&base.h===cv.height&&k>=1&&k<=1.65&&!PERFHUD?.test){
+    const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
+    const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
+    if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
+      const im=c.photo||(c.photo=document.createElement('canvas'));
+      if(!base.copie){
+        if(im.width!==cv.width)im.width=cv.width;if(im.height!==cv.height)im.height=cv.height;
+        im.getContext('2d').drawImage(cv,0,0);base.copie=true
+      }
+      ctx.save();ctx.setTransform(k,0,0,k,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
+      const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
+      for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
+      if(S.nav){
+        for(const b of S.nav.bands||[])if(b._p)b._p=pt(b._p);
+        for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y)
+      }
+      base.k=k;base.ox=ox;base.oy=oy;
+      return true
+    }
+  }
+  c.cadre=NORD&&!avance&&!nordGL.actif?{x,y,s:view.s,w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0}:null;
+  return false
 }
 // Pour une vue rapprochée, tester la projection affine aux sommets du
 // maillage. Repli sur les triangles si l'écart dépasse 0,8 pixel CSS.
@@ -5292,7 +5430,12 @@ function draw(){
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
   }
   const c=drawLAEA.buffer||(drawLAEA.buffer=document.createElement('canvas'));
-  const r=Math.min(res,4096/Math.max(W,H),Math.sqrt((cameraCarte.rapide?940000:8500000)/(W*H)));
+  // La rotation des axes peut tripler la surface hors écran. En mode
+  // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
+  const budget=cameraCarte.rapide?590000:cameraCarte.auto?1920000:8500000;
+  const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
+  const r=Math.min(res,Math.max(.125,Math.floor(plafond*16)/16));
+  cameraCarte.resTuiles=Math.min(res,2);
   const rw=Math.ceil(W*r),rh=Math.ceil(H*r);
   if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
@@ -5300,7 +5443,7 @@ function draw(){
   try{
     nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     drawLAEA(W,H);nordBords()
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null}
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
@@ -5356,7 +5499,7 @@ function makeTexture(){
 const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
-function tileOK(T){return T&&T.gen===TGEN&&T.dpr===dpr}
+function tileOK(T){return T&&T.gen===TGEN&&T.dpr===(cameraCarte.resTuiles||dpr)}
 function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
   TILES.delete(key);TILES.set(key,T);
@@ -5422,7 +5565,7 @@ function drawLAEA(w,h){
     }
   };
   if(garder){
-    if(fond.cle!==cle||fond.partie!==S||now-fond.t>120||S.day<fond.jour||S.day-fond.jour>.031){
+    if(fond.cle!==cle||fond.partie!==S||now-fond.t>175||S.day<fond.jour||S.day-fond.jour>.05){
       const destination=ctx,c=fond.im||(fond.im=document.createElement('canvas'));
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;
@@ -12797,13 +12940,19 @@ function perfTest(){const H=PERFHUD;if(!H||H.test)return;H.res=null;PERF.skip={}
 // ---- tuiles en ImageBitmap : une tuile finie part une fois pour toutes dans la carte graphique ----
 // (mesure de Baptiste, v111 : sans fond 4 ms par image, avec 17 ms — chaque tuile, simple canevas en mémoire,
 //  était renvoyée à la carte graphique à chaque image). Le canevas de travail est ensuite réduit à 1 px pour la mémoire.
-{const _rt=renderTileAt;renderTileAt=function(L,i,j){const key=L+'/'+i+'/'+j,T0=TILES.get(key);
+{const _rt=renderTileAt;renderTileAt=function(L,i,j){
+  const resolution=dpr;
+  try{
+  dpr=cameraCarte.resTuiles||dpr;
+  const key=L+'/'+i+'/'+j,T0=TILES.get(key);
   if(T0&&T0.dpr===dpr&&T0.c.width<4){T0.c.width=T0.c.height=Math.round(TS*dpr);T0.g=T0.c.getContext('2d')}
   if(T0&&T0.bmp){try{T0.bmp.close()}catch(e){}T0.bmp=null}
   const r=_rt.apply(this,arguments);const T=TILES.get(key);
   if(T&&!PERF.nobmp&&window.createImageBitmap){const g=T.gen,d=T.dpr;
     createImageBitmap(T.c).then(b=>{if(TILES.get(key)!==T||T.gen!==g||T.dpr!==d||T.bmp){b.close();return}T.bmp=b;T.c.width=T.c.height=1}).catch(()=>{PERF.nobmp=true})}
-  return r}}
+  return r
+  }finally{dpr=resolution}
+}}
 /* Brouillard : calculé à demi-résolution (le masque est déjà flou) et seulement quand la vue ou les sources de vision changent */
 PERF.fk=.5;PERF.fogKey='';PERF.vid=0;
 function perfFogDirty(w,h,s){let k=w+'|'+h+'|'+s+'|'+view.ox+'|'+view.oy+'|'+PERF.fk;
@@ -27506,7 +27655,7 @@ const horizon20=(()=>{
   let voile;
   function lumiere(g,w,h,s){
     const C=courant,{t,nuit,or,grain,est,force,u,v}=C;
-    const W=Math.ceil(w*.21),H=Math.ceil(h*.21),ecran=g;
+    const W=Math.ceil(w*.17),H=Math.ceil(h*.17),ecran=g;
     const signature=[view.ox,view.oy,s,w,h,t,C.heure,grain,force].join('/');
     if(signature===cleVoile){
       ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
@@ -27987,7 +28136,7 @@ const terres21=(()=>{
   const ombres={},pluie={};
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
-      const f=min(1,Math.sqrt(2350000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
       if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
       const q=cache.im.getContext('2d');
       q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
@@ -28052,7 +28201,7 @@ const terres21=(()=>{
   // Le relief est indépendant de l'heure et reste en cache à caméra fixe.
   let masque,pixels,bas,vue='',instant='';
   function air(g,w,h,s,C){
-    const W=min(148,Math.ceil(w/14)),H=min(104,Math.ceil(h/14));
+    const W=min(86,Math.ceil(w/20)),H=min(64,Math.ceil(h/20));
     if(!W||!H)return;
     const cle=[w,h,view.ox,view.oy,s].join('/');
     const frame=[cle,C.t,C.heure,C.grain,C.force].join('/');

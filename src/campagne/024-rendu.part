@@ -1,7 +1,7 @@
 /* ================= RENDU ================= */
 const cv=$('map');let ctx=cv.getContext('2d');
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
-function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
+function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 // Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
 // au lieu de montrer toute la silhouette de la projection au milieu d'un fond vide.
 const minS=()=>typeof NORD!=='undefined'&&NORD&&!nordRendu?Math.max(cv.clientWidth/(170*NORD_X),cv.clientHeight/(118*NORD_Y)):Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
@@ -100,8 +100,39 @@ function imageCarte(now,avance){
   if(!actif&&attente<(c.incomplete?35:320))return;
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
-  draw();
+  if(!recadrageCarte(avance))draw();
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
+}
+// Le nord est linéaire en longitude et latitude. À la molette, une vue
+// contenue dans la précédente se recadre sans refabriquer la géographie.
+// Les points cliquables sont transformés du même facteur que les pixels.
+function recadrageCarte(avance){
+  const c=cameraCarte,base=c.cadre;
+  const [x,y]=NORD?nordCentre():[0,0];
+  const k=base?view.s/base.s:0;
+  if(ZT&&!avance&&NORD&&!nordGL.actif&&base&&base.partie===S&&base.jour===S.day&&
+    base.w===cv.width&&base.h===cv.height&&k>=1&&k<=1.65&&!PERFHUD?.test){
+    const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
+    const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
+    if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
+      const im=c.photo||(c.photo=document.createElement('canvas'));
+      if(!base.copie){
+        if(im.width!==cv.width)im.width=cv.width;if(im.height!==cv.height)im.height=cv.height;
+        im.getContext('2d').drawImage(cv,0,0);base.copie=true
+      }
+      ctx.save();ctx.setTransform(k,0,0,k,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore();
+      const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
+      for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
+      if(S.nav){
+        for(const b of S.nav.bands||[])if(b._p)b._p=pt(b._p);
+        for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y)
+      }
+      base.k=k;base.ox=ox;base.oy=oy;
+      return true
+    }
+  }
+  c.cadre=NORD&&!avance&&!nordGL.actif?{x,y,s:view.s,w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0}:null;
+  return false
 }
 // Pour une vue rapprochée, tester la projection affine aux sommets du
 // maillage. Repli sur les triangles si l'écart dépasse 0,8 pixel CSS.
@@ -173,7 +204,12 @@ function draw(){
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
   }
   const c=drawLAEA.buffer||(drawLAEA.buffer=document.createElement('canvas'));
-  const r=Math.min(res,4096/Math.max(W,H),Math.sqrt((cameraCarte.rapide?940000:8500000)/(W*H)));
+  // La rotation des axes peut tripler la surface hors écran. En mode
+  // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
+  const budget=cameraCarte.rapide?590000:cameraCarte.auto?1920000:8500000;
+  const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
+  const r=Math.min(res,Math.max(.125,Math.floor(plafond*16)/16));
+  cameraCarte.resTuiles=Math.min(res,2);
   const rw=Math.ceil(W*r),rh=Math.ceil(H*r);
   if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
@@ -181,7 +217,7 @@ function draw(){
   try{
     nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     drawLAEA(W,H);nordBords()
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null}
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
@@ -237,7 +273,7 @@ function makeTexture(){
 const TS=256,TILES=new Map(),TMAX=260,LMIN=MONDE?-4:-2,LMAX=9;let TGEN=0;
 const lvlOf=s=>Math.max(LMIN,Math.min(LMAX,Math.round(Math.log2(s))));
 function tileRange(L,w,h,pad){const sL=2**L,k=view.s/sL,sz=TS*k;return [Math.floor(-view.ox/sz)-pad,Math.floor((w-view.ox)/sz)+pad,Math.floor(-view.oy/sz)-pad,Math.floor((h-view.oy)/sz)+pad]}
-function tileOK(T){return T&&T.gen===TGEN&&T.dpr===dpr}
+function tileOK(T){return T&&T.gen===TGEN&&T.dpr===(cameraCarte.resTuiles||dpr)}
 function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
   if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
   TILES.delete(key);TILES.set(key,T);
@@ -303,7 +339,7 @@ function drawLAEA(w,h){
     }
   };
   if(garder){
-    if(fond.cle!==cle||fond.partie!==S||now-fond.t>120||S.day<fond.jour||S.day-fond.jour>.031){
+    if(fond.cle!==cle||fond.partie!==S||now-fond.t>175||S.day<fond.jour||S.day-fond.jour>.05){
       const destination=ctx,c=fond.im||(fond.im=document.createElement('canvas'));
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;

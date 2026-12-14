@@ -235,13 +235,19 @@ function perfTest(){const H=PERFHUD;if(!H||H.test)return;H.res=null;PERF.skip={}
 // ---- tuiles en ImageBitmap : une tuile finie part une fois pour toutes dans la carte graphique ----
 // (mesure de Baptiste, v111 : sans fond 4 ms par image, avec 17 ms — chaque tuile, simple canevas en mémoire,
 //  était renvoyée à la carte graphique à chaque image). Le canevas de travail est ensuite réduit à 1 px pour la mémoire.
-{const _rt=renderTileAt;renderTileAt=function(L,i,j){const key=L+'/'+i+'/'+j,T0=TILES.get(key);
+{const _rt=renderTileAt;renderTileAt=function(L,i,j){
+  const resolution=dpr;
+  try{
+  dpr=cameraCarte.resTuiles||dpr;
+  const key=L+'/'+i+'/'+j,T0=TILES.get(key);
   if(T0&&T0.dpr===dpr&&T0.c.width<4){T0.c.width=T0.c.height=Math.round(TS*dpr);T0.g=T0.c.getContext('2d')}
   if(T0&&T0.bmp){try{T0.bmp.close()}catch(e){}T0.bmp=null}
   const r=_rt.apply(this,arguments);const T=TILES.get(key);
   if(T&&!PERF.nobmp&&window.createImageBitmap){const g=T.gen,d=T.dpr;
     createImageBitmap(T.c).then(b=>{if(TILES.get(key)!==T||T.gen!==g||T.dpr!==d||T.bmp){b.close();return}T.bmp=b;T.c.width=T.c.height=1}).catch(()=>{PERF.nobmp=true})}
-  return r}}
+  return r
+  }finally{dpr=resolution}
+}}
 /* Brouillard : calculé à demi-résolution (le masque est déjà flou) et seulement quand la vue ou les sources de vision changent */
 PERF.fk=.5;PERF.fogKey='';PERF.vid=0;
 function perfFogDirty(w,h,s){let k=w+'|'+h+'|'+s+'|'+view.ox+'|'+view.oy+'|'+PERF.fk;

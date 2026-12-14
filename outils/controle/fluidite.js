@@ -71,6 +71,7 @@ module.exports=async function fluidite(p,dir){
   await p.waitForTimeout(4800);
   await shot('Milan40');
   await test('zoom');
+  console.log('VUE',JSON.stringify(await p.ev(`({vue:[cv.width,cv.height],tampon:[drawLAEA.buffer?.width,drawLAEA.buffer?.height],faces:nordGrille.cache?.faces?.length})`)));
   const depart=await p.ev(`(()=>{
     const n=N[NI.milan],destination=N[NI.cremone];
     const a=S.armies.filter(a=>a.side===ME()&&!a.g&&!a.ship&&a.units.length)
@@ -109,6 +110,34 @@ module.exports=async function fluidite(p,dir){
   }
   await p.ev('openWorkshop();true');
   await p.waitForTimeout(600);
-  await shot('Atelier');
+  if(!avant){
+    await p.click('[data-page=collection]');
+    assert.equal(await p.locator('[data-patron]').count(),8);
+    await shot('Bibliotheque');
+    await p.click('[data-patron="3"]');
+    await p.click('[data-page=livrees]');
+    await p.click('#wVarier');
+    assert.equal(await p.ev('wsD.base'),'arquebuse');
+    await p.click('[data-page=collection]');
+    await p.click('[data-patron="3"]');
+    await p.click('[data-page=livrees]');
+    await p.click('[data-livree="7"]');
+    await p.waitForTimeout(250);
+    await shot('Atelier');
+    await p.click('#wSave');
+    const id=await p.ev('wsD.id');
+    assert.ok(id);
+    await p.click('#wClose');
+    await p.ev('openWorkshop('+id+');true');
+    assert.deepEqual(await p.ev('[wsD.base,wsD.pattern,wsD.veste,wsD.coiffe]'),['arquebuse','chevron','#126172','haut']);
+    await p.click('[data-page=drapeau]');
+    await p.click('[data-opt=quatre]');
+    await p.click('[data-opt=ancre]');
+    await shot('Heraldique');
+    await p.click('#wClose');
+    await p.ev('centerOn(N[NI.milan].x,N[NI.milan].y,2);true');
+    await p.waitForTimeout(3200);
+    await shot('Lombardie');
+  }else await shot('Atelier');
   assert.deepEqual(p.errs,[]);
 };

@@ -95,7 +95,7 @@ const terres21=(()=>{
   const ombres={},pluie={};
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
-      const f=min(1,Math.sqrt(2350000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
+      const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
       if(!cache.im||cache.im.width!==W||cache.im.height!==H)cache.im=terroirs1607.toile(W,H);
       const q=cache.im.getContext('2d');
       q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);
@@ -160,7 +160,7 @@ const terres21=(()=>{
   // Le relief est indépendant de l'heure et reste en cache à caméra fixe.
   let masque,pixels,bas,vue='',instant='';
   function air(g,w,h,s,C){
-    const W=min(148,Math.ceil(w/14)),H=min(104,Math.ceil(h/14));
+    const W=min(86,Math.ceil(w/20)),H=min(64,Math.ceil(h/20));
     if(!W||!H)return;
     const cle=[w,h,view.ox,view.oy,s].join('/');
     const frame=[cle,C.t,C.heure,C.grain,C.force].join('/');
