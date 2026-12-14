@@ -121,10 +121,11 @@ async function main() {
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
   // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
-  if (['gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
+  if (['fluidite','gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
-      if (SEUL === 'paysages') await require('./paysages.js')(p, RAPPORT);
+      if (SEUL === 'fluidite') await require('./fluidite.js')(p, RAPPORT);
+      else if (SEUL === 'paysages') await require('./paysages.js')(p, RAPPORT);
       else if (SEUL === 'gouvernement') await require('./gouvernement30.js')(p, RAPPORT);
       else if (SEUL === 'cours') await require('./cours23.js')(p, RAPPORT);
       else if (SEUL === 'marches') await require('./marches1607.js')(p, RAPPORT);
