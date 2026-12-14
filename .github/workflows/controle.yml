@@ -94,17 +94,6 @@ jobs:
           path: outils/controle/rapport/V*.jpg
           if-no-files-found: warn
 
-      - name: Planches du bilan de campagne pour la revue
-        if: github.head_ref == 'codex/royaumes-1607-v24-v30' && success()
-        run: |
-          python3 - <<'PY'
-          import base64, pathlib
-          for image in sorted(pathlib.Path('outils/controle/rapport').glob('V*.jpg')):
-              data = base64.b64encode(image.read_bytes()).decode('ascii')
-              for i in range(0, len(data), 4096):
-                  print(f"VUE30 {image.stem} {i} {len(data)} {data[i:i+4096]}")
-          PY
-
   controle:
     runs-on: ubuntu-latest
     timeout-minutes: 40

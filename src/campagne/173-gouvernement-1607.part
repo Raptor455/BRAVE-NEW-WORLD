@@ -397,6 +397,7 @@ const conseil30=(()=>{
     const x=etat(f),a=choix(f,x,c.page,c.id,c.m).find(a=>a.k===c.action);
     if(!a||a.raison)return false;
     registre().pays[f]=x;S.gold[f]-=a.cout;x.actes[c.page]=c.m;a.faire();
+    if(isHuman(f))S.started=true;
     note(f,x,a.nom+(a.cout?' (−'+a.cout+' or)':''));
     return true
   }
