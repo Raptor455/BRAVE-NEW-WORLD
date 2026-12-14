@@ -433,7 +433,23 @@ function dessinerNomsVilles(labels,z){
   ctx.textAlign='center';ctx.textBaseline='top';
   for(const [n,fs,wt,off] of labels){
     // Garder le nom sous le symbole de ville et la garnison, même à mi-zoom.
-    const taille=MONDE?fs+2:fs;
+    if(MONDE){
+      // La fenêtre de projection ne doit jamais demander au navigateur
+      // une fonte d'une fraction de pixel au-dessus des grandes villes.
+      const X=view.ox+n.x*view.s,Y=view.oy+n.y*view.s;
+      const [ax,ay]=nordAxes(X,Y);
+      const [dx,dy]=n.port?campagne17.centrePort(n,view.s):[0,0];
+      const fsPx=fs+2,ecart=Math.max((off||0)*view.s,n.size>=2?16:11)+2;
+      ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);nordDroit(X,Y);
+      ctx.font=wt+fsPx+'px "Barlow Semi Condensed",Arial,sans-serif';
+      const t=ctx.measureText(n.n).width/2,box=[ax+dx-t,ay+dy+ecart,ax+dx+t,ay+dy+ecart+fsPx];
+      if(!boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1])){
+        boxes.push(box);ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#ffefce';
+        ctx.strokeText(n.n,X+dx,Y+dy+ecart);ctx.fillStyle='#281c13';ctx.fillText(n.n,X+dx,Y+dy+ecart)
+      }
+      ctx.restore();continue
+    }
+    const taille=fs;
     const size=taille*z,ty=n.y+(MONDE?Math.max(off||0,(n.size>=2?16:11)*z):off||7*z)+2*z;ctx.font=`${wt}${size}px Barlow Semi Condensed, Arial Narrow, sans-serif`;
     const tw=ctx.measureText(n.n).width,box=[n.x-tw/2,ty,n.x+tw/2,ty+size];
     if(boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))continue;boxes.push(box);

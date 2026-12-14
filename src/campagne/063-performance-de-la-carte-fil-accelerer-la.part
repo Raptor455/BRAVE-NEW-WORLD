@@ -89,7 +89,7 @@ paintRelief=function(w,h){
   if(!E){perfLandD();const t=performance.now();perfStore(P.key,P,perfReliefPx(P));E=PERF.cache.get(P.key);PERF.stats.ms+=performance.now()-t}
   else{PERF.cache.delete(P.key);PERF.cache.set(P.key,E)}
   if(!E.c)return;
-  ctx.save();if(!MONDE||view.s>=2)ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
+  ctx.save();if(!cameraCarte.interieur&&(!MONDE||view.s>=2))ctx.clip(landSmooth);ctx.imageSmoothingEnabled=true;ctx.drawImage(E.c,0,0,E.W,E.H,P.wx0,P.wy0,E.W*P.pk,E.H*P.pk);ctx.restore()};
 // ---- workers ----
 function perfStartWorkers(){
   if(PERF.ok||PERF.fail||!DEM||!relief)return;
@@ -161,7 +161,7 @@ const perfTileP=(L,i,j)=>perfRP(2**L,-i*TS,-j*TS,TS,TS);
 // file d'attente refaite à chaque image : on ne garde que ce qui sert à la vue actuelle et à la vue visée
 function perfWant(list){PERF.queue=[];const seen=new Set();for(const [L,i,j] of list){const P=perfTileP(L,i,j);if(seen.has(P.key)||PERF.cache.has(P.key)||PERF.pend.has(P.key))continue;seen.add(P.key);PERF.queue.push({P});if(PERF.queue.length>=48)break}perfPump()}
 function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h,pad);view=keep;const [i0,i1,j0,j1]=r,cx=(i0+i1)/2,cy=(j0+j1)/2,out=[];
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&(v!==keep||tuileUtile(i,j,L)))out.push([Math.hypot(i-cx,j-cy),i,j]);out.sort((p,q)=>p[0]-q[0]);return out}
 // remplace la boucle « tuiles à dessiner » de draw()
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
@@ -173,7 +173,11 @@ function perfTiles(L,w,h,miss0,now,lastVT){
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
     perfWant(want)}
-  if(!miss0&&now-lastVT<=150)return;
+  // Une fois l'écran couvert, les workers peuvent anticiper le relief.
+  // Ne pas bloquer une marche pour peindre la couronne invisible ou la
+  // vue du continent à des kilomètres de la caméra.
+  if(!miss0&&(now-lastVT<=150||MONDE&&L>LMIN&&(!S.paused||L>=3)))return;
+  if(!miss0)cameraCarte.relief=now;
   // budget : quelques ms pendant un mouvement, davantage quand la vue est posée ; une tuile au moins si rien d'autre n'avance
   const budget=moving?4:11,t0=performance.now();let n=0;
   for(const [,i,j] of todo){
@@ -201,7 +205,7 @@ function perfDpr(){const d=Math.min(2,window.devicePixelRatio||1),r=perfResGet()
   return Math.max(Math.min(1,d),Math.min(d,Math.sqrt(2e6/(w*h))))}
 function perfResSet(v){try{localStorage.setItem(PERF_RES_K,v)}catch(e){}window.dispatchEvent(new Event('resize'));perfResRow(true)}
 function perfResRow(again){const c=$('mcard');if(!c)return;let d=$('perfRes');if(d&&!again)return;if(!d){d=document.createElement('div');d.id='perfRes';c.appendChild(d)}
-  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Plus bas, la carte est un peu moins nette mais plus fluide, surtout en plein écran ou avec l'affichage Windows réglé à 125-150 %.</p>`;
+  const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Auto limite les pixels calculés hors écran. Pendant le zoom, les détails fins reviennent dès que la vue se stabilise. Pour gagner en fluidité sur un grand écran, essayez 75 %.</p>`;
   nordGL.menu(d);
   d.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>perfResSet(b.dataset.res))}
 {const _om=openMenu;openMenu=function(){const r=_om.apply(this,arguments);try{perfResRow()}catch(e){}return r}}
@@ -216,11 +220,11 @@ function perfHud(on){
   el.style.cssText='position:fixed;left:10px;top:90px;z-index:60;background:rgba(22,19,14,.94);border:1px solid rgba(214,184,120,.4);border-radius:6px;padding:8px 10px;font:13px/1.35 var(--ui,sans-serif);color:#efe6d2;min-width:250px;pointer-events:auto';
   document.body.appendChild(el);const H=PERFHUD={el,fr:[],last:performance.now(),raf:0,res:null,test:null};
   (function f(t){H.fr.push(t-H.last);H.last=t;H.raf=requestAnimationFrame(f)})(H.last);
-  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,T.n);const sm=fr.reduce((a,b)=>a+b,0),r={ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
+  const snap=()=>{const fr=H.fr.splice(0);const T=PERF.t,n=Math.max(1,fr.length);const sm=fr.reduce((a,b)=>a+b,0),r={cartes:sm?Math.round(T.n*1000/sm):0,ips:sm?Math.round(fr.length*1000/sm):0,ms:fr.length?fr.reduce((a,b)=>a+b,0)/fr.length:0,lent:fr.filter(x=>x>50).length,sim:T.sim/n,draw:T.draw/n,dyn:T.dyn/n};PERF.t={sim:0,draw:0,dyn:0,n:0};return r};
   const row=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#b5a98f">${k}</span><b style="font-weight:500">${v}</b></div>`;
   const render=r=>{const autre=Math.max(0,r.ms-r.sim-r.draw);
     el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b style="font-family:var(--display,serif);font-weight:400;font-size:15px">Performances</b><span><button type="button" data-p="test" style="min-height:24px;padding:1px 8px;font-size:12px">Test 12 s</button> <button type="button" data-p="x" style="min-height:24px;padding:1px 8px;font-size:12px">×</button></span></div>`+
-      row('Images par seconde',r.ips)+row('Temps par image',r.ms.toFixed(1)+' ms')+row('Images de plus de 50 ms',r.lent)+
+      row('Cadence du navigateur',r.ips+' Hz')+row('Dessins de carte par seconde',r.cartes)+row('Intervalle moyen',r.ms.toFixed(1)+' ms')+row('Intervalles de plus de 50 ms',r.lent)+
       row('· simulation',r.sim.toFixed(1)+' ms')+row('· dessin (calcul)',r.draw.toFixed(1)+' ms')+row('&nbsp;&nbsp;dont armées et animations',r.dyn.toFixed(1)+' ms')+row('· navigateur et carte graphique',autre.toFixed(1)+' ms')+
       row('Résolution',`${Math.round(dpr*100)} % · ${cv.width}×${cv.height}`)+row('Calcul du relief',PERF.ok?'en arrière-plan':PERF.fail?'direct (repli)':'…')+
       (H.test&&H.test.k<PERF_TESTS.length?`<p style="margin:6px 0 0;color:#d6b878">Test : ${PERF_TESTS[H.test.k][1]}… ne touchez à rien</p>`:'')+
@@ -234,13 +238,19 @@ function perfTest(){const H=PERFHUD;if(!H||H.test)return;H.res=null;PERF.skip={}
 // ---- tuiles en ImageBitmap : une tuile finie part une fois pour toutes dans la carte graphique ----
 // (mesure de Baptiste, v111 : sans fond 4 ms par image, avec 17 ms — chaque tuile, simple canevas en mémoire,
 //  était renvoyée à la carte graphique à chaque image). Le canevas de travail est ensuite réduit à 1 px pour la mémoire.
-{const _rt=renderTileAt;renderTileAt=function(L,i,j){const key=L+'/'+i+'/'+j,T0=TILES.get(key);
+{const _rt=renderTileAt;renderTileAt=function(L,i,j){
+  const resolution=dpr;
+  try{
+  dpr=cameraCarte.resTuiles||dpr;
+  const key=L+'/'+i+'/'+j,T0=TILES.get(key);
   if(T0&&T0.dpr===dpr&&T0.c.width<4){T0.c.width=T0.c.height=Math.round(TS*dpr);T0.g=T0.c.getContext('2d')}
   if(T0&&T0.bmp){try{T0.bmp.close()}catch(e){}T0.bmp=null}
   const r=_rt.apply(this,arguments);const T=TILES.get(key);
   if(T&&!PERF.nobmp&&window.createImageBitmap){const g=T.gen,d=T.dpr;
     createImageBitmap(T.c).then(b=>{if(TILES.get(key)!==T||T.gen!==g||T.dpr!==d||T.bmp){b.close();return}T.bmp=b;T.c.width=T.c.height=1}).catch(()=>{PERF.nobmp=true})}
-  return r}}
+  return r
+  }finally{dpr=resolution}
+}}
 /* Brouillard : calculé à demi-résolution (le masque est déjà flou) et seulement quand la vue ou les sources de vision changent */
 PERF.fk=.5;PERF.fogKey='';PERF.vid=0;
 function perfFogDirty(w,h,s){let k=w+'|'+h+'|'+s+'|'+view.ox+'|'+view.oy+'|'+PERF.fk;

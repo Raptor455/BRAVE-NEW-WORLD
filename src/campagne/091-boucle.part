@@ -8,13 +8,14 @@ setTimeout(async()=>{
   let last=performance.now(),uiT=0;
   function frame(now){
     const raw=Math.min(.1,(now-last)/1000);last=now;
-    if(!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH())/*MP*/){
+    const avance=!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH());
+    if(avance){
       {const _p=performance.now();tick(raw/DAY_S*S.speed);computeVis();PERF.t.sim+=performance.now()-_p}/*PERF*/
       {const me=ME(),I=intelOf(me);for(const a of S.armies)if(a.side!==me&&visOfArmy(a)>0)I[a.id]={x:a.x,y:a.y,d:Math.floor(S.day)}}
       uiT-=raw;if(uiT<=0){uiT=.5;renderTop();if(sel&&!$('side').matches(':hover'))gaSide()/*PERF-GA*/}
     }
     if(sel&&sel.a&&sel.a.dead){sel=null;renderSide()}
-    {const bf=$('battle3d');if(!bf||bf.style.opacity!=='1'){stepZoom(raw||.016);const _p=performance.now();draw();PERF.t.draw+=performance.now()-_p;PERF.t.n++}/*PERF*/}requestAnimationFrame(frame);
+    {const bf=$('battle3d');if(!bf||bf.style.opacity!=='1'){stepZoom(raw||.016);imageCarte(now,avance)}/*PERF*/}requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 },20);

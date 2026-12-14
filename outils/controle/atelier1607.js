@@ -41,14 +41,27 @@ for(const side of Object.keys(PS_ARMEE)){
     }
   }
 }
+assert.equal(Object.keys(WS_SERIES).length,7);
+assert.equal(WS_LIVREES.length,12);
+assert.equal(Object.keys(WS_MOTIFS).length,12);
+assert.equal(Object.keys(WS_ARMES).length,12);
 for(const nation of Object.keys(WS_SERIES)){
+  assert.equal(WS_SERIES[nation].length,8);
   S.peo=nation;
   WS_SERIES[nation].forEach((_,i)=>{
     const patron=wsSerie(nation,i);
     assert.ok(wsPool().includes(patron.base));
-    assert.ok(dollSVG(patron,true).includes(patron.metal));
+    const svg=dollSVG(patron,true);
+    assert.ok(svg.includes(patron.metal)&&!svg.includes('undefined'));
+    assert.deepEqual(wsPSDesign(patron.base,JSON.parse(JSON.stringify(patron))),patron);
+    const id=S.designs.length+1;
+    S.designs.push({...patron,id});
+    const x=u3D({t:patron.base,d:id});
+    for(const k of ['coupe','coiffe','plume','robe','pattern','embleme','place','veste'])
+      assert.equal(x.gear[k],patron[k]);
   })
 }
+console.log('OK · 56 patrons et 12 livrées, modèles transmis à la bataille');
 const ancien=wsPSDesign('mousquet',{cloth:'garance',pattern:'sautoir'});
 assert.equal(ancien.veste,WS_CLOTH.garance[1]);
 assert.equal(ancien.pattern,'sautoir');

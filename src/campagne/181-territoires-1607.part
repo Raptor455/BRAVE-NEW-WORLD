@@ -638,9 +638,9 @@ const campagne17=(()=>{
     }
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);
-    if(s>=12)terres21.ville(ctx,im.lot.ombres);
+    if(!cameraCarte.rapide&&s>=12)terres21.ville(ctx,im.lot.ombres);
     if(n.port)decalages.set(n,{s,x:-r*cos(A.mer)*R/50,y:-r*sin(A.mer)*R/50});
-    if(visAt(n.x,n.y)===2){
+    if(!cameraCarte.rapide&&visAt(n.x,n.y)===2){
       animer(ctx,im.lot,n,s,saison);
       horizon20.fenetres(ctx,im.lot,s)
     }
@@ -990,7 +990,7 @@ const campagne17=(()=>{
       if(lon<=-11||lon>=30||lat<35||lat>=59)continue;
       const grand=v.k==='bourg',R=i=>hash(v.seed+371,i+21);
       const hiver=seasonAt(v.x,v.y)==='Hiver',a=(R(31)-.5)*1.4;
-      const q=Math.min(4.15,.27*s+.16)*(grand?1:v.k==='ferme'?.76:.86);
+      const q=paysage1607.echelleVillage(v,s);
       const U=cos(a),V=sin(a),pt=(x,y)=>[x*U-y*V,(x*V+y*U)*.79];
       ctx.save();nordDroit(v.x,v.y,true);ctx.translate(v.x,v.y);ctx.scale(q*z,q*z);
       ctx.lineCap=ctx.lineJoin='round';
