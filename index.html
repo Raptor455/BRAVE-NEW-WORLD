@@ -3576,6 +3576,12 @@ function buildRelief(){
   const R2=MONDE?1/6:.25,w2=Math.round(MW*R2),h2=Math.round(MH*R2),c2=document.createElement('canvas');c2.width=w2;c2.height=h2;const g2=c2.getContext('2d'),im2=g2.createImageData(w2,h2);
   for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){const o=(y*w2+x)*4,col=landColor(x/R2,y/R2);im2.data[o]=col[0];im2.data[o+1]=col[1];im2.data[o+2]=col[2];im2.data[o+3]=255}
   g2.putImageData(im2,0,0);tintTerrain(g2,R2);if(MONDE){g2.filter='blur(1.2px)';g2.drawImage(c2,0,0);g2.filter='none'}
+  // La bathymétrie remplit aussi l'intérieur des continents. Reporter
+  // une seule fois le fond terrestre à travers la côte lissée pour que
+  // les zones encore sans tuile restent lisibles à toutes les échelles.
+  if(MONDE){
+    g.save();g.scale(R,R);g.clip(landSmooth);g.drawImage(c2,0,0,MW,MH);g.restore()
+  }
   relief={c,R,w,h,mask,land:c2};
 }
 
@@ -5335,7 +5341,7 @@ function relancerCarte(secours=false){
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.passage=null;c.reserve=null;c.prevision=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
-  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.resTuiles=null;
+  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.franchit=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
   drawLAEA.buffer=null;drawLAEA.mouvement=null;drawLAEA.fond=null;PERF.fogKey='';
   // Conserver le fond mondial prêt. Les tuiles inachevées seront refaites.
@@ -5379,8 +5385,11 @@ function imageCarte(now,avance){
   c.arrivee=c.rapide&&!rapide;
   // Garder le même tampon pour toute une rafale. Un cran isolé,
   // un glissement et la vue au repos conservent leur définition.
-  if(!rapide||drag)c.rafale=false;
-  else if(ZT&&Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true;
+  if(!rapide||drag){c.rafale=false;c.franchit=false}
+  else if(ZT){
+    if(MONDE&&echelles1607.niveau(ZT.s)!==c.niveau)c.franchit=true;
+    if(Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true
+  }
   if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
@@ -5433,6 +5442,11 @@ function prevoirRelief(){
     if(c.prevision!==-1){PERF.queue=[];c.prevision=-1}
     return
   }
+  // Ne pas lancer de travaux successifs sur les paliers intermédiaires
+  // d'une longue rafale. Deux tuiles centrales suffisent au premier cran.
+  const ecart=Math.abs(Math.log(ZT.s/view.s));
+  if(c.rafale&&ecart>.25)return;
+  const nombre=ecart>.10?2:24;
   const source=view,w=cv.clientWidth,h=cv.clientHeight;
   let cible;
   try{
@@ -5441,10 +5455,10 @@ function prevoirRelief(){
     cible=view
   }finally{view=source}
   const pas=TS*cible.s/2**L;
-  const cle=[L,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
+  const cle=[L,nombre,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
-  const liste=perfTilesOf(L,cible,w,h,0).slice(0,32);
+  const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
   perfWant(liste.map(([,i,j])=>[L,i,j]))
 }
 // L'ancienne projection n'est jamais une source de clics. Elle se
@@ -5465,7 +5479,7 @@ function fondrePassage(){
   const maintenant=performance.now();
   if(p.debut===null)p.debut=maintenant;
   const distance=Math.abs(Math.log(view.s/p.s));
-  const temps=Math.max((maintenant-p.debut)/145,distance/.31);
+  const temps=Math.max((maintenant-p.debut)/120,distance/.23);
   if(temps>=1||!cadreValide(b)){c.passage=null;return}
   const [x,y]=nordCentre(),k=view.s/b.s;
   const ox=cv.clientWidth*(1-k)/2+(b.x-x)*NORD_X*view.s;
@@ -5484,7 +5498,8 @@ function fondrePassage(){
     g.restore();p.bords=true
   }
   ctx.save();ctx.setTransform(f,0,0,f,ox*dpr,oy*dpr);
-  ctx.globalAlpha=.83*(1-ss(0,1,temps));ctx.drawImage(b.image,0,0);ctx.restore()
+  ctx.globalAlpha=(c.rafale?.53:.80)*(1-ss(0,1,temps));
+  ctx.drawImage(b.image,0,0);ctx.restore()
 }
 function memoriserCadre(b){
   if(b.image)return;
@@ -5511,17 +5526,17 @@ function cadreCarte(){
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
 function dessinerAvecMarge(){
   const c=cameraCarte;
-  if((ZT||c.rafale||c.passage)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
+  if((ZT||c.rafale||c.franchit||c.passage)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
     // Projeter une seule fois dans le tampon qui servira aux images
     // suivantes. Pas d'aller-retour de la grande toile vers une copie.
     const actuelle=view,destination=ctx,res=dpr,im=c.marge||(c.marge=document.createElement('canvas'));
     const cible=echelles1607.marge(view.s,ZT?.s??view.s);
-    const r=Math.min(res,Math.sqrt((c.rafale?680000:980000)/(cv.clientWidth*cv.clientHeight)));
+    const r=Math.min(res,Math.sqrt((c.rafale?680000:c.franchit?780000:980000)/(cv.clientWidth*cv.clientHeight)));
     const W=Math.ceil(cv.clientWidth*r),H=Math.ceil(cv.clientHeight*r);
     if(im.width!==W)im.width=W;
     if(im.height!==H)im.height=H;
     try{
-      if(cible<view.s*.99&&echelles1607.niveau(cible)===c.niveau){
+      if(cible<view.s&&echelles1607.niveau(cible)===c.niveau){
         view={...actuelle};zoomAt(ZT.mx,ZT.my,cible/view.s)
       }
       c.resEcran=res;ctx=im.getContext('2d');dpr=r;
@@ -5536,14 +5551,14 @@ function recadrageCarte(){
   const base=cameraCarte.cadre;
   if(!cameraCarte.rapide||drag||!NORD||nordGL.actif||!cadreValide(base)||
     base.niveau!==cameraCarte.niveau||PERFHUD?.test)return false;
-  if(!S.paused&&performance.now()-base.t>90)return false;
+  if(!S.paused&&performance.now()-base.t>105)return false;
   return appliquerCadre()
 }
 function appliquerCadre(){
   const c=cameraCarte,base=c.cadre;
   const [x,y]=nordCentre();
   const k=view.s/base.s;
-  if(k>=1&&k<=1.36){
+  if(k>=1-1e-9&&k<=1.36){
     const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
     const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
     if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
@@ -5715,7 +5730,7 @@ function dessinerProjection(){
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
+  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
@@ -5728,7 +5743,7 @@ function dessinerProjection(){
   // Le voile est déjà diffus. Adapter son échantillonnage au tampon
   // du zoom sans changer les sources de visibilité ni les règles de contact.
   const fk=PERF.fk,voile=fogC;
-  if((ZT||cameraCarte.rafale)&&!drag){
+  if((ZT||cameraCarte.rafale||cameraCarte.franchit)&&!drag){
     // Ne pas réallouer le grand voile de visibilité au retour au repos.
     fogC=cameraCarte.voileZoom||(cameraCarte.voileZoom=document.createElement('canvas'));
     PERF.fk=Math.min(fk,.23)
@@ -29178,6 +29193,14 @@ const echelles1607=(function creerEchelles(){
       drawLevel(L,w,h);return
     }
     fond(w,h,relief.c);
+    // Quand on quitte la carte politique, garder les frontières en
+    // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
+    if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
+       cache.hist===HIST1607.actif&&cache.nu===NOTERR){
+      ctx.save();ctx.globalAlpha=.34*(1-ss(.71,1.8,s));
+      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
+      ctx.restore()
+    }
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));

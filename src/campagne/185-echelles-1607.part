@@ -187,6 +187,14 @@ const echelles1607=(function creerEchelles(){
       drawLevel(L,w,h);return
     }
     fond(w,h,relief.c);
+    // Quand on quitte la carte politique, garder les frontières en
+    // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
+    if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
+       cache.hist===HIST1607.actif&&cache.nu===NOTERR){
+      ctx.save();ctx.globalAlpha=.34*(1-ss(.71,1.8,s));
+      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
+      ctx.restore()
+    }
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));

@@ -101,6 +101,23 @@ module.exports=async function passages(p,dir){
     await p.waitForFunction(()=>!window.traverse.cliche);
     await p.waitForTimeout(800)
   }
+  // Échantillonner le fond seul, sans villes ni tuiles. L'intérieur
+  // de la France ne doit pas reprendre les couleurs de la Manche.
+  const fond=await p.ev(`(()=>{
+    const tampon=document.createElement('canvas');tampon.width=5;tampon.height=1;
+    const g=tampon.getContext('2d');
+    [[2.35,48.86],[2.1,47.65],[3.8,47.55],[.7,47.6],[-2,50]].forEach(([lon,lat],i)=>{
+      const [x,y]=laeaF(lon,lat);
+      g.drawImage(relief.c,Math.floor(x*relief.R)-2,Math.floor(y*relief.R)-2,5,5,i,0,1,1)
+    });
+    const d=g.getImageData(0,0,5,1).data;
+    return Array.from({length:5},(_,i)=>Array.from(d.slice(4*i,4*i+3)))
+  })()`);
+  console.log('FOND',JSON.stringify(fond));
+  if(!avant){
+    assert.ok(fond.slice(0,4).every(([r,g,b])=>g>b));
+    assert.ok(fond[4][2]>fond[4][0])
+  }
   await placer(64);
   photo('Paris',await p.ev(`({s:view.s,jour:S.day,jpeg:cv.toDataURL('image/jpeg',.92)})`));
   for(const facteur of [1,16]){
