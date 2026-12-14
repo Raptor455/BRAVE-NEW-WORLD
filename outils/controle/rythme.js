@@ -69,6 +69,33 @@ function mesurer(ids,vitesse){
     requestAnimationFrame(frame)
   })
 }
+// Les changements de jour sont plus rares que les images de la marche.
+// Les mesurer à part, sur trois jours, sans modifier la vitesse du jeu.
+function calendrier(){
+  const cles=['daily','save','visDaily','intelDaily','seaSupplied','popSnap','popSettle','bridgesDaily','cleanArmy','villagesDaily','fleetsDaily','depotsDaily','convoysDaily','raidsDaily','agDaily','qhDaily','navDaily','vigDaily','exhDaily','blockDaily','aiRaidsDaily','ecoDaily','peuDaily','comDaily','caraDaily','depSweep','eqStaffAll','exDaily','coExPack','capSync','iacQueue','iacSweep','trDaily','goodsDaily','ftDaily','coGrowth','indInit','dvReqDaily','dvPromDaily','renderAll','renderTop','renderSide'];
+  const anciens={},bilan=[];
+  let cumuls={};
+  try{
+    for(const k of cles){
+      const fn=eval(k);anciens[k]=fn;
+      const sonde=new Proxy(fn,{apply(f,o,args){
+        const t=performance.now();
+        try{return Reflect.apply(f,o,args)}
+        finally{cumuls[k]=(cumuls[k]||0)+performance.now()-t}
+      }});
+      eval(k+'=sonde')
+    }
+    for(let i=0;i<3;i++){
+      cumuls={};
+      const d=Math.floor(S.day);
+      for(let j=0;j<5&&Math.floor(S.day)===d&&!S.cur;j++)tick(.25);
+      bilan.push(Object.fromEntries(Object.entries(cumuls).filter(([k,v])=>v>=.3).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,+v.toFixed(2)])))
+    }
+    return {bilan,jour:S.day}
+  }finally{
+    for(const k in anciens)eval(k+'=anciens[k]')
+  }
+}
 module.exports=async function rythme(p,dir){
   const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
   const avant=process.env.REFERENCE_V308==='1';
@@ -109,5 +136,6 @@ module.exports=async function rythme(p,dir){
       if(s===4)assert.ok(r.panneaux>0)
     }
   }
+  console.log('CALENDRIER',JSON.stringify(await p.ev(`(${calendrier})()`)));
   assert.deepEqual(p.errs,[])
 };

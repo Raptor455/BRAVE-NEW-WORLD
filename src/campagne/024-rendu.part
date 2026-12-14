@@ -717,6 +717,7 @@ function projeterToile(g,c,{res,w,h,r,rw,rh,direct,faces}){
 // projection peut être en vol et toute caméra nouvelle reprend la main.
 function atelierProjection(){
   let plan,sortie;
+  postMessage('pret');
   onmessage=({data:{im,grille}})=>{
     try{
       if(grille){
@@ -737,7 +738,7 @@ function atelierProjection(){
   }
 }
 const projectionFond=(()=>{
-  let worker,actuel,grille,perimetre,indisponible=false;
+  let worker,actuel,grille,perimetre,indisponible=false,pret=false;
   const stats={envois:0,retours:0,occupations:0,annulations:0,replis:0};
   function invalider(){
     if(actuel&&!actuel.annule){actuel.annule=true;stats.annulations++}
@@ -749,6 +750,7 @@ const projectionFond=(()=>{
     stats.replis++;reveillerCarte()
   }
   function recevoir(e){
+    if(e.data==='pret'){pret=true;return}
     const t=actuel,im=e.data;
     try{
       if(!t||t.annule||cameraCarte.perdu||cameraCarte.secours||cameraCarte.rapide||
@@ -774,13 +776,15 @@ const projectionFond=(()=>{
        !c.cadre||c.cadre.s!==view.s||S.speed>4||typeof OffscreenCanvas==='undefined'||
        typeof createImageBitmap!=='function')return false;
     if(actuel){
-      if(actuel.annule)return false;
-      if(performance.now()-actuel.b.t>65){repli();return false}
+      const age=performance.now()-actuel.b.t;
+      if(age>320){repli();return false}
+      if(actuel.annule||age>36)return false;
       if(actuel.g!==g||!cadreValide(actuel.b))return false;
       stats.occupations++;return true
     }
     try{
       if(!worker)creer();
+      if(!pret)return false;
       const t=actuel={...view,g,b:cadreCarte()};
       const cle=[plan.r,plan.res,plan.rw,plan.rh,cv.width,cv.height].join('/');
       let nouveau;
@@ -796,6 +800,9 @@ const projectionFond=(()=>{
       },repli);
       return true
     }catch{repli();return false}
+  }
+  if(NORD&&typeof requestIdleCallback==='function'&&typeof OffscreenCanvas!=='undefined'){
+    requestIdleCallback(()=>{if(!worker&&!indisponible)try{creer()}catch{repli()}})
   }
   return {lancer,invalider,stats}
 })();
