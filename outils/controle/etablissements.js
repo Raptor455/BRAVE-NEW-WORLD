@@ -190,7 +190,18 @@ async function main() {
   // l'hôte secourt un village et joue 35 jours : le bilan du mois passe chez l'invité
   assert.equal(await A.ev(`etRelief(S.colo.v.find(r=>r.n==='Établissement 3'))`), true);
   const d0 = await A.ev('try{closeModal()}catch(e){};S.paused=false;S.speed=10;S.day'); await A.bringToFront();
-  await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 35, d0, { timeout: 200000, polling: 1000 });
+  // La cadence réelle varie selon le rendu logiciel des deux fenêtres.
+  // Conserver les 35 jours de simulation et contrôler séparément une immobilisation.
+  const depart=Date.now();
+  for (let cible=5; cible<=35; cible+=5) {
+    try {
+      await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d, d0+cible, { timeout: 120000, polling: 1000 });
+    } catch (e) {
+      console.error('Étape non atteinte',cible,'jours',await vue(A),await vue(B),A.errs,B.errs);
+      throw e
+    }
+    console.log('Établissements en réseau · jour',cible,'en',Math.round((Date.now()-depart)/1000),'s')
+  }
   await A.ev('S.paused=true'); await A.waitForTimeout(4000);
   const hote2 = await vue(A), invite2 = await vue(B);
   assert.deepEqual(invite2, hote2, 'hôte et invité ont les mêmes villages, les mêmes maîtres, les mêmes habitants et les mêmes greniers');

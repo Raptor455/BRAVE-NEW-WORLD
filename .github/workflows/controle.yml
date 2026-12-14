@@ -94,7 +94,7 @@ jobs:
           path: outils/controle/rapport/V*.jpg
           if-no-files-found: warn
 
-  controle:
+  campagnes:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -138,6 +138,31 @@ jobs:
           NODE_PATH: outils/controle/node_modules
         run: node outils/controle/controle.js
 
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controle-rapport
+          path: outils/controle/rapport/
+          if-no-files-found: ignore
+
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Navigateur de test
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
+
       # Essais en jeu hors du passage complet (controle.js les garde derrière seul=…).
       # Liste « étape:fichier » : l'étape n'est jouée que si outils/controle/<fichier>.js existe.
       # fin1713 (seul=fin) arrive avec les buts et la fin de partie.
@@ -155,6 +180,31 @@ jobs:
             echo "::endgroup::"
           done
           exit $echec
+
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: references-rapport
+          path: outils/controle/rapport/
+          if-no-files-found: ignore
+
+  reprises:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Navigateur de test
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
 
       # Contrôles autonomes dans un navigateur (chacun lance le sien). Même règle : compléter la liste ;
       # un fichier absent est signalé et sauté. etablissements.js, lieux-reprise.js et effectifs1607.js arrivent avec leurs PR.
@@ -176,9 +226,31 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: controle-rapport
+          name: reprises-rapport
           path: outils/controle/rapport/
           if-no-files-found: ignore
+
+  # Tous les contrôles restent nécessaires. Lancer les lots indépendamment
+  # évite qu'une partie à deux plus lente supprime les essais suivants.
+  controle:
+    if: always()
+    needs: [campagnes, references, reprises, gouvernement, navigateur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Exiger la réussite de chacun des cinq lots
+        env:
+          CAMPAGNES: ${{ needs.campagnes.result }}
+          REFERENCES: ${{ needs.references.result }}
+          REPRISES: ${{ needs.reprises.result }}
+          GOUVERNEMENT: ${{ needs.gouvernement.result }}
+          NAVIGATEUR: ${{ needs.navigateur.result }}
+        run: |
+          for lot in CAMPAGNES REFERENCES REPRISES GOUVERNEMENT NAVIGATEUR; do
+            echo "$lot = ${!lot}"
+            test "${!lot}" = success || exit 1
+          done
 
   # Mesure, pas contrôle : un an du scénario 1607, la France ne fait rien, les IA jouent.
   # Le relevé par trimestre est affiché dans le résumé du passage et joint (« equilibre-1607 »).
@@ -245,3 +317,4 @@ jobs:
           name: equilibre-1607
           path: outils/mesure/rapport/equilibre-1607.txt
           if-no-files-found: ignore
+
