@@ -5404,7 +5404,7 @@ function avancerTerrain(q){
       view=ancien;nordRendu=null;
       PERF.t.draw+=performance.now()-depart
     }
-  },{timeout:66})
+  },{timeout:26})
 }
 function imageCarte(now,avance){
   const c=cameraCarte;
@@ -5423,7 +5423,7 @@ function imageCarte(now,avance){
   }
   if(c.lot){
     if(rapide||!lotValide(c.lot)||!PERF.ok||nordGL.actif||c.secours||
-       c.lot.g!==nordGrille.cache||now-c.lot.debut>4200){
+       c.lot.g!==nordGrille.cache||now-c.lot.debut>4500){
       c.lot=null;c.reveil=true
     }else avancerTerrain(c.lot)
   }
@@ -5697,7 +5697,7 @@ function nordGrille(w,h){
   // coins invisibles. Borner la projection de tous les sommets sur deux
   // axes obliques englobe aussi chaque triangle et ses coutures.
   let demande=null;
-  if(s>=3){
+  if(s>=.71){
     const axes=[pts[nx],pts[ny*(nx+1)]].map(b=>{
       const x=b.x-pts[0].x,y=b.y-pts[0].y;
       let lo=Infinity,hi=-Infinity;
@@ -5945,7 +5945,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
-    if(MONDE&&L>=3){
+    if(MONDE&&L>=0){
       const p=2**L,x=i*TS/p,y=j*TS/p,a=x+TS/p,b=y+TS/p;
       cameraCarte.interieur=terreFerme(x-4,y-4,a+4,b+4)
     }
@@ -6016,7 +6016,16 @@ function drawLAEA(w,h){
       const v=c.vueEcran;
       c.lot={g,L,debut:now,partie:S,generation:TGEN,s:v.s,x:v.ox,y:v.oy,
         w:cv.width,h:cv.height,r:c.resTuiles,nombre:0};
-      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
+      // Les données locales ont pu invalider le premier aperçu juste
+      // avant l'arrêt. Redemander le cadre exact en priorité si nécessaire.
+      const p=c.panorama;
+      if(!p||p.partie!==S||p.generation!==TGEN||!p.im&&!PERF.cache.get(p.P.key)?.c||
+         p.P.wx0*s+view.ox>0||p.P.wy0*s+view.oy>0||
+         (p.P.wx0+p.P.pk*p.P.W)*s+view.ox<w||(p.P.wy0+p.P.pk*p.P.H)*s+view.oy<h){
+        const P=perfRP(s,view.ox+8,view.oy+8,w+16,h+16,Math.min(1,1.5*Math.sqrt(36000/(w*h))));
+        P.key='fond/'+P.key;c.panorama={P,partie:S,generation:TGEN}
+      }
+      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]),c.panorama.P)
     }
     if(c.lot){
       if(!miss0){
@@ -13411,6 +13420,14 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
+  const p=cameraCarte.panorama;
+  if(c&&p?.P.key===key&&p.partie===S&&p.generation===TGEN){
+    p.im=c;
+    if(cameraCarte.lot){
+      if(drawLAEA.fond)drawLAEA.fond.cle=null;
+      reveillerCarte()
+    }
+  }
   PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
@@ -13516,7 +13533,8 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   if(PERF.ok){const want=[];if(TL!==L||tv!==view)for(const [,i,j] of perfTilesOf(TL,tv,w,h,0))want.push([TL,i,j]);
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
-    perfWant(want)}
+    const p=cameraCarte.lot&&cameraCarte.panorama;
+    perfWant(want,p&&!p.im?p.P:null)}
   // Une fois l'écran couvert, les workers peuvent anticiper le relief.
   // Ne pas bloquer une marche pour peindre la couronne invisible ou la
   // vue du continent à des kilomètres de la caméra.
@@ -29309,6 +29327,48 @@ const echelles1607=(function creerEchelles(){
     estomperBords(g.canvas,.24,b);
     return g.canvas
   }
+  // À froid, les ponts et les colonnes ne doivent pas flotter sur un
+  // aplat. Réutiliser les mêmes tracés que la carte, sans parcelles ni
+  // animation et sans construire les textures sur le fil des commandes.
+  const traces=new WeakMap();
+  function axes(w,h,s){
+    const x0=-view.ox/s,y0=-view.oy/s,x1=x0+w/s,y1=y0+h/s;
+    const z=1/s,maxi=s<1?3:s<2.5?4:5;
+    ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,view.ox*dpr,view.oy*dpr);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.strokeStyle='#477f98';
+    for(let i=0;i<RIV.length;i++){
+      const o=RIVO[i],{b}=RIVD[i];
+      if(o>maxi||b[0]>x1+4||b[1]>y1+4||b[2]<x0-4||b[3]<y0-4)continue;
+      const r=RIV[i];
+      let p=traces.get(r);
+      if(!p){
+        p=new Path2D();p.moveTo(r[0][0],r[0][1]);
+        for(let k=1;k<r.length-1;k++){
+          const [x,y]=r[k],[a,b]=r[k+1];p.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2)
+        }
+        p.lineTo(...r.at(-1));traces.set(r,p)
+      }
+      ctx.lineWidth=Math.max(1.65*z,.25)*[0,2.2,1.6,1.2,.9,.7][o];
+      ctx.stroke(p)
+    }
+    const saison=season();
+    ctx.lineWidth=Math.max(1.55*z,.062);
+    for(const e of EDGES){
+      if(e.type==='mer'||e.type==='detroit'||!perfEdgeIn(e))continue;
+      let p=traces.get(e);
+      if(!p){
+        p=new Path2D();
+        const a=N[e.a],b=N[e.b];
+        if(e.cv)e.cv.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+        else{p.moveTo(a.x,a.y);p.lineTo(b.x,b.y)}
+        traces.set(e,p)
+      }
+      ctx.strokeStyle=edgeSnow(e,saison)?'#e8eff1':'#d6b07e';
+      ctx.stroke(p)
+    }
+    ctx.restore()
+  }
   function terrain(w,h,s,now){
     // La même mosaïque sert pendant le geste et après. Ne jamais revenir
     // au fond du monde à cause du seul franchissement d'un palier de zoom.
@@ -29337,7 +29397,7 @@ const echelles1607=(function creerEchelles(){
     // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
     const panorama=c.panorama;
     if(panorama?.partie===S&&panorama.generation===TGEN){
-      const {P}=panorama,im=PERF.cache.get(P.key)?.c;
+      const {P}=panorama,im=panorama.im||PERF.cache.get(P.key)?.c;
       if(im&&s>=.71){
         const k=s*dpr,x=(view.ox+P.wx0*s)*dpr,y=(view.oy+P.wy0*s)*dpr;
         const a=P.W*P.pk*k,b=P.H*P.pk*k;
@@ -29356,6 +29416,7 @@ const echelles1607=(function creerEchelles(){
       extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
       ctx.restore()
     }
+    if(c.incomplete&&(c.lot||c.rapide&&!ZT)&&s>=.71)axes(w,h,s);
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));

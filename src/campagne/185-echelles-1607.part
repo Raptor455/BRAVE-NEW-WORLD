@@ -185,6 +185,48 @@ const echelles1607=(function creerEchelles(){
     estomperBords(g.canvas,.24,b);
     return g.canvas
   }
+  // À froid, les ponts et les colonnes ne doivent pas flotter sur un
+  // aplat. Réutiliser les mêmes tracés que la carte, sans parcelles ni
+  // animation et sans construire les textures sur le fil des commandes.
+  const traces=new WeakMap();
+  function axes(w,h,s){
+    const x0=-view.ox/s,y0=-view.oy/s,x1=x0+w/s,y1=y0+h/s;
+    const z=1/s,maxi=s<1?3:s<2.5?4:5;
+    ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,view.ox*dpr,view.oy*dpr);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.strokeStyle='#477f98';
+    for(let i=0;i<RIV.length;i++){
+      const o=RIVO[i],{b}=RIVD[i];
+      if(o>maxi||b[0]>x1+4||b[1]>y1+4||b[2]<x0-4||b[3]<y0-4)continue;
+      const r=RIV[i];
+      let p=traces.get(r);
+      if(!p){
+        p=new Path2D();p.moveTo(r[0][0],r[0][1]);
+        for(let k=1;k<r.length-1;k++){
+          const [x,y]=r[k],[a,b]=r[k+1];p.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2)
+        }
+        p.lineTo(...r.at(-1));traces.set(r,p)
+      }
+      ctx.lineWidth=Math.max(1.65*z,.25)*[0,2.2,1.6,1.2,.9,.7][o];
+      ctx.stroke(p)
+    }
+    const saison=season();
+    ctx.lineWidth=Math.max(1.55*z,.062);
+    for(const e of EDGES){
+      if(e.type==='mer'||e.type==='detroit'||!perfEdgeIn(e))continue;
+      let p=traces.get(e);
+      if(!p){
+        p=new Path2D();
+        const a=N[e.a],b=N[e.b];
+        if(e.cv)e.cv.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+        else{p.moveTo(a.x,a.y);p.lineTo(b.x,b.y)}
+        traces.set(e,p)
+      }
+      ctx.strokeStyle=edgeSnow(e,saison)?'#e8eff1':'#d6b07e';
+      ctx.stroke(p)
+    }
+    ctx.restore()
+  }
   function terrain(w,h,s,now){
     // La même mosaïque sert pendant le geste et après. Ne jamais revenir
     // au fond du monde à cause du seul franchissement d'un palier de zoom.
@@ -213,7 +255,7 @@ const echelles1607=(function creerEchelles(){
     // tuiles disponibles. Une ancienne partie ne prête jamais son relief.
     const panorama=c.panorama;
     if(panorama?.partie===S&&panorama.generation===TGEN){
-      const {P}=panorama,im=PERF.cache.get(P.key)?.c;
+      const {P}=panorama,im=panorama.im||PERF.cache.get(P.key)?.c;
       if(im&&s>=.71){
         const k=s*dpr,x=(view.ox+P.wx0*s)*dpr,y=(view.oy+P.wy0*s)*dpr;
         const a=P.W*P.pk*k,b=P.H*P.pk*k;
@@ -232,6 +274,7 @@ const echelles1607=(function creerEchelles(){
       extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
       ctx.restore()
     }
+    if(c.incomplete&&(c.lot||c.rapide&&!ZT)&&s>=.71)axes(w,h,s);
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
     const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));

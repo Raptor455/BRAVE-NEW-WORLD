@@ -125,7 +125,7 @@ async function main() {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
       if (SEUL === 'arrivee') await require('./arrivee.js')(p, RAPPORT);
-      if (SEUL === 'passages') await require('./passages.js')(p, RAPPORT);
+      else if (SEUL === 'passages') await require('./passages.js')(p, RAPPORT);
       else if (SEUL === 'camera') await require('./camera.js')(p, RAPPORT);
       else if (SEUL === 'echelles') await require('./echelles.js')(p, RAPPORT);
       else if (SEUL === 'paris') await require('./paris.js')(p, RAPPORT);

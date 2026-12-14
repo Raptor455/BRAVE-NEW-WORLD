@@ -81,6 +81,14 @@ function perfReliefPx(P){
 function perfLandD(){if(!LANDD){const c=relief.land;LANDD={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,R:c.width/MW}}return LANDD}
 function perfStore(key,P,D){let c=0;
   if(D){c=document.createElement('canvas');c.width=P.W;c.height=P.H;c.getContext('2d').putImageData(new ImageData(D,P.W,P.H),0,0)}
+  const p=cameraCarte.panorama;
+  if(c&&p?.P.key===key&&p.partie===S&&p.generation===TGEN){
+    p.im=c;
+    if(cameraCarte.lot){
+      if(drawLAEA.fond)drawLAEA.fond.cle=null;
+      reveillerCarte()
+    }
+  }
   PERF.cache.delete(key);PERF.cache.set(key,{c,W:P.W,H:P.H,b:[P.wx0,P.wy0,P.wx0+P.W*P.pk,P.wy0+P.H*P.pk]});
   if(PERF.cache.size>PERF.CMAX)for(const k of PERF.cache.keys()){PERF.cache.delete(k);if(PERF.cache.size<=PERF.CMAX)break}}
 // remplace paintRelief : même image, mais tirée du cache (ou calculée puis rangée)
@@ -186,7 +194,8 @@ function perfTiles(L,w,h,miss0,now,lastVT){
   if(PERF.ok){const want=[];if(TL!==L||tv!==view)for(const [,i,j] of perfTilesOf(TL,tv,w,h,0))want.push([TL,i,j]);
     for(const [,i,j] of todo)want.push([L,i,j]);
     if(!moving&&!todo.length)for(const [,i,j] of perfTilesOf(L,view,w,h,1))want.push([L,i,j]);
-    perfWant(want)}
+    const p=cameraCarte.lot&&cameraCarte.panorama;
+    perfWant(want,p&&!p.im?p.P:null)}
   // Une fois l'écran couvert, les workers peuvent anticiper le relief.
   // Ne pas bloquer une marche pour peindre la couronne invisible ou la
   // vue du continent à des kilomètres de la caméra.

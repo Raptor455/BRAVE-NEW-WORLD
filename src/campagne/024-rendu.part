@@ -168,7 +168,7 @@ function avancerTerrain(q){
       view=ancien;nordRendu=null;
       PERF.t.draw+=performance.now()-depart
     }
-  },{timeout:66})
+  },{timeout:26})
 }
 function imageCarte(now,avance){
   const c=cameraCarte;
@@ -187,7 +187,7 @@ function imageCarte(now,avance){
   }
   if(c.lot){
     if(rapide||!lotValide(c.lot)||!PERF.ok||nordGL.actif||c.secours||
-       c.lot.g!==nordGrille.cache||now-c.lot.debut>4200){
+       c.lot.g!==nordGrille.cache||now-c.lot.debut>4500){
       c.lot=null;c.reveil=true
     }else avancerTerrain(c.lot)
   }
@@ -461,7 +461,7 @@ function nordGrille(w,h){
   // coins invisibles. Borner la projection de tous les sommets sur deux
   // axes obliques englobe aussi chaque triangle et ses coutures.
   let demande=null;
-  if(s>=3){
+  if(s>=.71){
     const axes=[pts[nx],pts[ny*(nx+1)]].map(b=>{
       const x=b.x-pts[0].x,y=b.y-pts[0].y;
       let lo=Infinity,hi=-Infinity;
@@ -709,7 +709,7 @@ function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
     terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
-    if(MONDE&&L>=3){
+    if(MONDE&&L>=0){
       const p=2**L,x=i*TS/p,y=j*TS/p,a=x+TS/p,b=y+TS/p;
       cameraCarte.interieur=terreFerme(x-4,y-4,a+4,b+4)
     }
@@ -780,7 +780,16 @@ function drawLAEA(w,h){
       const v=c.vueEcran;
       c.lot={g,L,debut:now,partie:S,generation:TGEN,s:v.s,x:v.ox,y:v.oy,
         w:cv.width,h:cv.height,r:c.resTuiles,nombre:0};
-      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
+      // Les données locales ont pu invalider le premier aperçu juste
+      // avant l'arrêt. Redemander le cadre exact en priorité si nécessaire.
+      const p=c.panorama;
+      if(!p||p.partie!==S||p.generation!==TGEN||!p.im&&!PERF.cache.get(p.P.key)?.c||
+         p.P.wx0*s+view.ox>0||p.P.wy0*s+view.oy>0||
+         (p.P.wx0+p.P.pk*p.P.W)*s+view.ox<w||(p.P.wy0+p.P.pk*p.P.H)*s+view.oy<h){
+        const P=perfRP(s,view.ox+8,view.oy+8,w+16,h+16,Math.min(1,1.5*Math.sqrt(36000/(w*h))));
+        P.key='fond/'+P.key;c.panorama={P,partie:S,generation:TGEN}
+      }
+      perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]),c.panorama.P)
     }
     if(c.lot){
       if(!miss0){
