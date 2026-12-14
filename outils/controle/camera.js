@@ -8,7 +8,18 @@ function preparerCamera(){
   S.nav.storms=[{x:ville.x,y:ville.y,r:60}];
   horizon20.choisir(9);centerOn(ville.x,ville.y,64);
   const m=window.suivi={commande:null,prises:{},poses:[],actif:false};
-  let compte;
+  let compte,source;
+  // Un zoom en pause peut reprendre des pixels du dernier dessin complet.
+  // Dans ce cas vérifier son contenu et les sélections du cadre actuel.
+  const recadrer=recadrageCarte;
+  recadrageCarte=function(...args){
+    const repris=recadrer.apply(this,args);
+    if(compte&&repris){
+      compte.repris=true;
+      if(source)for(const k of ['mobiles','colonne','meteo'])compte[k]=source[k]
+    }
+    return repris
+  };
   function sonde(nom,fn){
     return function(...args){
       if(compte)compte[nom]++;
@@ -23,6 +34,7 @@ function preparerCamera(){
   imageCarte=function(...args){
     compte={mobiles:0,meteo:0,colonne:0,tuiles:0};
     const resultat=initial.apply(this,args);
+    if(!compte.repris&&compte.mobiles)source=compte;
     const [x,y]=toScreen(ville.x,ville.y),mvt=cameraCarte.rapide;
     const r={...compte,mvt,x,y,s:view.s,jour:S.day,panne:cameraCarte.erreurs||0,
       selection:!!a._sq?.some(p=>pickArmy(...p)===a),
@@ -37,6 +49,29 @@ function preparerCamera(){
     compte=null;return resultat
   };
   return {armee:a.name,id:a.id,jour:S.day,pays:ME(),date:cal(S.day),ordre:but.id}
+}
+function courbeCamera(){
+  const original=view,precedent=ZT;
+  try{
+    view={...view};ZT=null;
+    const x=570,y=320,origine=toWorld(x,y);
+    const sens=[];
+    let erreur=0;
+    for(const deltaY of [-120,120]){
+      const signe=-Math.sign(deltaY),debut=view.s;
+      const chemin=[];
+      zoomSmooth(x,y,Math.exp(-deltaY*.0018));
+      for(let i=0;i<75&&ZT;i++){
+        const s=view.s;
+        stepZoom(1/60);
+        const [a,b]=toScreen(...origine);
+        erreur=Math.max(erreur,Math.hypot(a-x,b-y));
+        chemin.push(signe*Math.log(view.s/s))
+      }
+      sens.push({debut,fin:view.s,premier:chemin[0],pic:Math.max(...chemin),minimum:Math.min(...chemin),images:chemin.length})
+    }
+    return {sens,erreur,retour:Math.abs(view.s-original.s)}
+  }finally{ZT=precedent;view=original}
 }
 module.exports=async function camera(p,dir){
   const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -59,6 +94,12 @@ module.exports=async function camera(p,dir){
     return r
   }
   await p.waitForTimeout(5200);
+  const courbe=await p.ev(`(${courbeCamera})()`);
+  console.log('COURBE',JSON.stringify(courbe));
+  assert.ok(courbe.erreur<1&&courbe.retour<1e-6);
+  if(!avant)for(const s of courbe.sens){
+    assert.ok(s.premier<s.pic&&s.pic<.04&&s.minimum>=0&&s.images<40)
+  }
   await p.ev("suivi.commande='Repos';reveillerCarte();true");
   const repos=await photo('Repos');
   await p.mouse.move(560,365);await p.mouse.down({button:'middle'});
@@ -78,7 +119,7 @@ module.exports=async function camera(p,dir){
   await p.waitForTimeout(1300);
   const r=await p.ev(`(()=>{
     const f=suivi.poses,manque=k=>f.filter(p=>!p[k]).length;
-    return {images:f.length,sansArmee:manque('mobiles'),sansColonne:manque('colonne'),
+    return {images:f.length,repris:f.filter(p=>p.repris).length,sansArmee:manque('mobiles'),sansColonne:manque('colonne'),
       sansMeteo:manque('meteo'),sansGarde:manque('garde'),tuiles:f.reduce((n,p)=>n+p.tuiles,0),
       pivot:toScreen(N[NI.paris].x,N[NI.paris].y),s:view.s,jour:S.day,
       incident:!!cameraCarte.erreurs||cameraCarte.secours||false}
@@ -89,6 +130,7 @@ module.exports=async function camera(p,dir){
   assert.ok(Math.hypot(r.pivot[0]-repos.x,r.pivot[1]-repos.y)<1);
   if(!avant){
     assert.equal(r.sansArmee+r.sansMeteo+r.sansColonne+r.sansGarde,0);
+    assert.ok(await p.ev("suivi.poses.filter(r=>r.souris).every(r=>!r.repris&&r.meteo&&r.colonne)"));
     assert.equal(r.tuiles,0);
     assert.ok(zoom.selection&&await p.ev('suivi.prises.Glissement.r.selection'))
   }

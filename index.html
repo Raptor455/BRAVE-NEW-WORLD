@@ -5402,9 +5402,7 @@ function imageCarte(now,avance){
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
   if(c.secours){dessinerProjection();reperesSecours()}
-  // Le recadrage d'une image complète figeait les unités avec le sol.
-  // En campagne, seule la géographie est réutilisée entre deux images.
-  else if(MONDE||!recadrageCarte(avance))draw();
+  else if(!recadrageCarte(avance))draw();
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
 }
 // Le nord est linéaire en longitude et latitude. À la molette, une vue
@@ -5414,8 +5412,9 @@ function recadrageCarte(avance){
   const c=cameraCarte,base=c.cadre;
   const [x,y]=NORD?nordCentre():[0,0];
   const k=base?view.s/base.s:0;
-  if(ZT&&!avance&&NORD&&!nordGL.actif&&base&&(!MONDE||base.niveau===c.niveau)&&base.partie===S&&base.jour===S.day&&
-    base.w===cv.width&&base.h===cv.height&&k>=1&&k<=1.65&&!PERFHUD?.test){
+  if(ZT&&!avance&&S.paused&&!drag&&NORD&&!nordGL.actif&&base&&base.niveau===c.niveau&&
+    !territoryDirty&&base.generation===TGEN&&base.choix===sel&&base.ordre===preview&&base.partie===S&&base.jour===S.day&&
+    base.w===cv.width&&base.h===cv.height&&k>=1&&k<=1.32&&!PERFHUD?.test){
     const ox=cv.clientWidth*(1-k)/2+(base.x-x)*NORD_X*view.s;
     const oy=cv.clientHeight*(1-k)/2+(y-base.y)*NORD_Y*view.s;
     if(ox<=.01&&oy<=.01&&ox+cv.clientWidth*k>=cv.clientWidth-.01&&oy+cv.clientHeight*k>=cv.clientHeight-.01){
@@ -5435,7 +5434,7 @@ function recadrageCarte(avance){
       return true
     }
   }
-  c.cadre=NORD&&!avance&&!nordGL.actif?{x,y,niveau:c.niveau,s:view.s,w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0}:null;
+  c.cadre=NORD&&!avance&&!nordGL.actif?{x,y,niveau:c.niveau,generation:TGEN,choix:sel,ordre:preview,s:view.s,w:cv.width,h:cv.height,partie:S,jour:S.day,k:1,ox:0,oy:0}:null;
   return false
 }
 // Pour une vue rapprochée, tester la projection affine aux sommets du
@@ -5571,13 +5570,19 @@ function dessinerProjection(){
   const c=drawLAEA.buffer||(drawLAEA.buffer=document.createElement('canvas'));
   // La rotation des axes peut tripler la surface hors écran. En mode
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
-  const budget=cameraCarte.auto?1920000:8500000;
+  // Les textes et le ciel suivent le même dessin. Réduire seulement le
+  // nombre de pixels projetés au cours des grands changements de cadre.
+  const budget=cameraCarte.rapide?830000:cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
-  const r=Math.min(res,Math.max(.125,Math.floor(plafond*16)/16));
+  const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(res,2);
   const rw=Math.ceil(W*r),rh=Math.ceil(H*r);
-  if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;
-  const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
+  // Un déplacement de quelques kilomètres ne doit pas réallouer deux
+  // grands tampons à chaque image. Ne projeter que le rectangle utile.
+  const taille=(actuel,n)=>actuel>=n&&actuel-n<192?actuel:Math.ceil(n/64)*64;
+  if(taille(c.width,rw)!==c.width)c.width=taille(c.width,rw);
+  if(taille(c.height,rh)!==c.height)c.height=taille(c.height,rh);
+  const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
     cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
@@ -5596,7 +5601,7 @@ function dessinerProjection(){
   g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);
   const direct=points?nordGrille(w,h).local:local;
   if(direct){
-    g.save();g.transform(...direct);g.drawImage(c,0,0,rw/r,rh/r);g.restore();return
+    g.save();g.transform(...direct);g.drawImage(c,0,0,rw,rh,0,0,rw/r,rh/r);g.restore();return
   }
   for(const F of points?nordGrille(w,h).faces:faces){
     g.save();g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f);
@@ -5606,9 +5611,27 @@ function dessinerProjection(){
 }
 
 let ZT=null,NOTERR=false,COLLECT=null;
-function zoomSmooth(mx,my,f){const base=ZT?ZT.s:view.s;ZT={s:Math.max(minS(),view.s/3,Math.min(MAXS,view.s*3,base*f)),mx,my,n:0}}/*CMD*/
-function stepZoom(dt){if(!ZT)return;const k=1-Math.exp(-Math.min(dt,.034)*18),ls=Math.log(view.s),lt=Math.log(ZT.s);let ns=Math.exp(ls+(lt-ls)*k);
-  if(Math.abs(lt-Math.log(ns))<.001||++ZT.n>90)ns=ZT.s;const mx=ZT.mx,my=ZT.my;if(ns===ZT.s)ZT=null;zoomAt(mx,my,ns/view.s)}
+function zoomSmooth(mx,my,f){
+  const base=ZT?ZT.s:view.s;
+  const s=Math.max(minS(),view.s/3,Math.min(MAXS,view.s*3,base*f));
+  // Les crans successifs prolongent le mouvement en cours. Un changement
+  // de sens repart immédiatement vers la nouvelle cible sans la dépasser.
+  const v=ZT?.v||0;
+  ZT={s,mx,my,n:0,v:v*(s-view.s)>0?v:0}
+}
+function stepZoom(dt){
+  if(!ZT)return;
+  const {mx,my,v=0,s}=ZT,e=Math.log(view.s/s);
+  // Amortissement critique dans l'espace logarithmique. Solution exacte
+  // à pas variable, avec un plafond après une image exceptionnellement lente.
+  const t=Math.min(dt,.024),w=27,b=v+w*e,k=Math.exp(-w*t);
+  const d=(e+b*t)*k;
+  ZT.v=(v-w*b*t)*k;
+  const fini=Math.abs(d)<.0004||e*d<=0||++ZT.n>90;
+  const cible=fini?s:s*Math.exp(d);
+  if(fini)ZT=null;
+  zoomAt(mx,my,cible/view.s)
+}
 function zoomAt(mx,my,f){const [wx,wy]=toWorld(mx,my);view.s*=f;clampView();if(NORD&&!nordRendu){nordAncre(mx,my,...laeaI(wx,wy));clampView();return}view.ox=mx-wx*view.s;view.oy=my-wy*view.s;clampView()}
 function centerOn(x,y,s){ZT=null;/*CMD*/if(s)view.s=s;const w=cv.clientWidth,h=cv.clientHeight;view.ox=w/2-x*view.s;view.oy=h/2-y*view.s;clampView()}
 function rgb(c,a){return `rgba(${c[0]},${c[1]},${c[2]},${a})`}
@@ -5749,11 +5772,12 @@ function drawLAEA(w,h){
     // et la présentation d'un lot achevé en pause.
     if(!NORD||!S.paused||now-cameraCarte.relief>160)perfTiles(L,w,h,miss0,now,lastVT)
   }
-  else if(PERF.ok&&ZT&&!MONDE){
+  else if(PERF.ok&&ZT){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.
     const TL=lvlOf(ZT.s),vc=Object.assign({},view),k=ZT.s/s;
     vc.ox=ZT.mx+(vc.ox-ZT.mx)*k;vc.oy=ZT.my+(vc.oy-ZT.my)*k;vc.s=ZT.s;
-    perfWant(perfTilesOf(TL,vc,w,h,0).map(([,i,j])=>[TL,i,j]))
+    if(!MONDE||TL>=0&&Math.abs(Math.log(k))<.16)
+      perfWant(perfTilesOf(TL,vc,w,h,0).map(([,i,j])=>[TL,i,j]))
   }
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   const [x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h),inV=(x,y,m)=>x>x0-m&&x<x1+m&&y>y0-m&&y<y1+m;
@@ -5954,7 +5978,7 @@ function drawDynamic(w,h,s,z,inV){
   if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?(!echelles1607.niveau(s)?'rgba(14,29,35,.105)':'rgba(14,29,35,.31)'):'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
   f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;extraitCarte(f,vsMask(v),X-R,Y-R,2*R,2*R,0,0,w,h)}}/*PERF*/
-  if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
+  if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w*PERF.fk,h*PERF.fk,0,0,w,h);/*PERF*/
 }
 // Noms des peuples en vue lointaine. Dessinés en dernier, au-dessus du voile d'exploration : un nom est entier ou absent.
 // Les collisions se mesurent dans les axes de l'écran (longitude, latitude) quand la vue est nord en haut.
@@ -20581,7 +20605,8 @@ function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if
   for(let k=0;k<n;k++){const v=d[k];if(!v)continue;const o=k*4,i=k%w,j=(k/w)|0,q=hash(i*3+1,j*5+2);D[o]=52+q*8;D[o+1]=45+q*6;D[o+2]=36+q*5;D[o+3]=255*Math.min(.9,A[v]+q*.05)}
   x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
 function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(c,0,0,c.width*EX_G,c.height*EX_G);
+  const gauche=-view.ox/s,haut=-view.oy/s;
+  extraitCarte(ctx,c,0,0,c.width*EX_G,c.height*EX_G,gauche,haut,gauche+w/s,haut+h/s);
   // découvertes nommées : sur la carte de qui les a vues
   if(s>.08&&s<6){const me=ME(),g=exGet(me),[x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h);exDCI();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.font='italic 600 12px Georgia, serif';
     for(const d of CO_DECOUV){if(d.c==null||!g[d.c]||d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;const X=view.ox+d.x*s,Y=view.oy+d.y*s;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,30,40,.6)';ctx.strokeText(d[1],X,Y);ctx.fillStyle='rgba(220,236,246,.95)';ctx.fillText(d[1],X,Y)}}
