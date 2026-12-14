@@ -38,8 +38,7 @@ function mesurer(ids,vitesse){
         S.speed=vitesse;S.paused=false;
         return requestAnimationFrame(frame)
       }
-      // Une image n'est comptée qu'une fois par rafraîchissement,
-      // même si deux résultats ont été reçus dans le même intervalle.
+      // Un rafraîchissement doit correspondre à un nouveau dessin.
       if(pret){
         livraisons.push(t-derniereImage);
         derniereImage=t;pret=false

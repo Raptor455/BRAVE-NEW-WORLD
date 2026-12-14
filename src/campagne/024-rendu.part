@@ -1,5 +1,5 @@
 /* ================= RENDU ================= */
-const cv=$('map');let ctx=cv.getContext('2d');
+const cv=$('map');let ctx=cv.getContext('2d',{alpha:false});
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
 function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 // Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
@@ -378,9 +378,14 @@ function memoriserCadre(b){
   im.getContext('2d').drawImage(cv,0,0);b.image=im;b.r=dpr
 }
 function cadreValide(b){
-  return b&&b.partie===S&&b.generation===TGEN&&!territoryDirty&&b.choix===sel&&b.ordre===preview&&
-    b.pause===S.paused&&b.w===cv.width&&b.h===cv.height&&
-    (S.paused?b.jour===S.day:Math.abs(b.jour-S.day)<=.01)
+  if(!b||b.partie!==S||b.generation!==TGEN||territoryDirty||b.choix!==sel||b.ordre!==preview||
+     b.pause!==S.paused||b.w!==cv.width||b.h!==cv.height)return false;
+  if(S.paused)return b.jour===S.day;
+  // En vue lointaine, à vitesse accélérée, un pas de simulation peut
+  // déjà dépasser 0,01 jour. Tenir compte du déplacement à l'écran
+  // pour une marche de 55 km/j, sans jamais franchir le jour suivant.
+  const seuil=Math.max(.01,Math.min(.055,1/(55*Math.max(b.s,view.s))));
+  return S.day>=b.jour&&S.day-b.jour<=seuil&&Math.floor(b.jour)===Math.floor(S.day)
 }
 // Le nord est linéaire en longitude et latitude. À la molette, une vue
 // contenue dans la précédente se recadre sans refabriquer la géographie.
@@ -672,7 +677,7 @@ function dessinerProjection(){
   const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d',{alpha:false});dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
@@ -962,7 +967,7 @@ function drawLAEA(w,h){
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;
       try{
-        ctx=c.getContext('2d');if(nordRendu)nordTextes(ctx);
+        ctx=c.getContext('2d',{alpha:false});if(nordRendu)nordTextes(ctx);
         peindre()
       }finally{ctx=destination}
       Object.assign(fond,{cle,signature,resolution:dpr,t:now,jour:S.day,partie:S,manque:!!miss0})

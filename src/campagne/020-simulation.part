@@ -1,4 +1,20 @@
 /* ================= SIMULATION ================= */
+// Bandes de 40 km, soit la distance maximale examinée par encNear.
+// L'insertion dans les deux bandes voisines conserve l'ordre initial
+// des paires, même si plusieurs rencontres ont lieu au même instant.
+function bandesMarche(armees){
+  const bandes=new Map();
+  for(let j=0;j<armees.length;j++){
+    const x=Math.floor(armees[j].x/40);
+    for(let k=-1;k<=1;k++){
+      const colonne=x+k;
+      let liste=bandes.get(colonne);
+      if(!liste){liste=[];bandes.set(colonne,liste)}
+      liste.push(j)
+    }
+  }
+  return bandes
+}
 function tick(dd){
   if(S.over)return;
   const before=Math.floor(S.day);S.day+=dd;const now=Math.floor(S.day),nd=now-before;
@@ -17,11 +33,21 @@ function tick(dd){
     if(S.cur)return;
   }
   tickFleets(dd);patrolsMove(dd);
-  // rencontres : deux armées hostiles à moins de 6 km
-  for(let i=0;i<S.armies.length;i++)for(let j=i+1;j<S.armies.length;j++){
-    const a=S.armies[i],b=S.armies[j];if(a.dead||b.dead||a.ship||b.ship||a.cool>0||b.cool>0||(typeof encNear==='function'?!encNear(a,b):Math.hypot(a.x-b.x,a.y-b.y)>=6)/*PERF-GA*//*ENC-COL*/||!hostile(a,b))continue;
-    {const att=typeof encAtt==='function'?encAtt(a,b):((a.legs.length>0)>=(b.legs.length>0)?a:b),def=att===a?b:a;
-      const defs=S.armies.filter(o=>o.side===def.side&&!o.dead&&Math.hypot(o.x-def.x,o.y-def.y)<6);startBattle(att,defs);if(S.cur)return}
+  let bandes=S.armies.length>48?bandesMarche(S.armies):null;
+  for(let i=0;i<S.armies.length;i++){
+    let liste=bandes?.get(Math.floor(S.armies[i].x/40));
+    for(let k=liste?0:i+1;k<(liste?liste.length:S.armies.length);k++){
+      const j=liste?liste[k]:k;
+      if(j<=i)continue;
+      const a=S.armies[i],b=S.armies[j];
+      if(a.dead||b.dead||a.ship||b.ship||a.cool>0||b.cool>0||
+         (typeof encNear==='function'?!encNear(a,b):Math.hypot(a.x-b.x,a.y-b.y)>=6)||!hostile(a,b))continue;
+      const att=typeof encAtt==='function'?encAtt(a,b):((a.legs.length>0)>=(b.legs.length>0)?a:b),def=att===a?b:a;
+      const defs=S.armies.filter(o=>o.side===def.side&&!o.dead&&Math.hypot(o.x-def.x,o.y-def.y)<6);
+      startBattle(att,defs);if(S.cur)return;
+      // Une résolution immédiate peut changer les indices en plein pas.
+      bandes=liste=null;k=j
+    }
   }
   for(let k=0;k<nd;k++){daily(before+k+1);if(S.cur||S.over)return}
 }

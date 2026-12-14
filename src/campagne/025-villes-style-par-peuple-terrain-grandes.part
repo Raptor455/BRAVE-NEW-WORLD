@@ -404,9 +404,11 @@ function drawSieges(s,z,inV){
 }
 function drawTowns(s,z,inV,lo){
   const labels=[];
-  const order=N.slice().sort((a,b)=>b.size-a.size);
+  // Préserver la priorité des étiquettes en triant uniquement les
+  // localités qui peuvent apparaître à cette échelle.
+  const order=N.filter(n=>inV(n.x,n.y,40)&&(!lo||!cameraCarte.villeVisible||cameraCarte.villeVisible(n)));
+  order.sort((a,b)=>b.size-a.size);
   for(const n of order){
-    if(!inV(n.x,n.y,40)||lo&&cameraCarte.villeVisible&&!cameraCarte.villeVisible(n))continue;
     const own=ownerN(n.i),c=own?FAC[own].c:[150,140,120];
     if(n.col){if(s<.45)continue;if(!lo){const S2=Math.min(14,Math.max(7,9*s))*z;ctx.fillStyle='rgba(140,60,40,.95)';ctx.beginPath();ctx.moveTo(n.x-S2,n.y+S2*.6);ctx.lineTo(n.x,n.y-S2*.6);ctx.lineTo(n.x+S2,n.y+S2*.6);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff6';ctx.lineWidth=z;ctx.stroke()}if(s>.9)labels.push([n,10,'italic '])
       continue}

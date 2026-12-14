@@ -166,5 +166,16 @@ module.exports=async function passages(p,dir){
       }
     }
   }
+  // Sur plusieurs changements de jour, vérifier les deux sens à ×10.
+  await placer(.61);
+  await p.ev('S.speed=10;true');
+  let duree=0;
+  for(const cible of [.86,.61,.86,.61,.86,.61]){
+    const r=await p.ev(`(${franchir})(${cible},true)`);
+    console.log('ACCELERE',JSON.stringify(r));
+    duree+=r.jours;
+    assert.ok(r.fini&&r.changements===1&&r.tuiles===0&&r.erreur<1&&r.jours>0);
+  }
+  assert.ok(duree>1);
   assert.deepEqual(p.errs,[])
 };

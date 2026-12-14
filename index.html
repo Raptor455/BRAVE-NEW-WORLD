@@ -5000,6 +5000,22 @@ function ventAt(x,y,jour){if(!MONDE)return null;const m=navMois(jour!=null?jour:
 {const _fo=foodDaily;foodDaily=function(f){const r=_fo.apply(this,arguments);if(MONDE&&f._hau&&f.soute>0)f.food=FL.food;return r}}
 window.__navh={NAVH,ventAt,traversee,traverseeJours,navGrille,navWG,navCouche,navM,navRatio,navVentGeo};
 /* ================= SIMULATION ================= */
+// Bandes de 40 km, soit la distance maximale examinée par encNear.
+// L'insertion dans les deux bandes voisines conserve l'ordre initial
+// des paires, même si plusieurs rencontres ont lieu au même instant.
+function bandesMarche(armees){
+  const bandes=new Map();
+  for(let j=0;j<armees.length;j++){
+    const x=Math.floor(armees[j].x/40);
+    for(let k=-1;k<=1;k++){
+      const colonne=x+k;
+      let liste=bandes.get(colonne);
+      if(!liste){liste=[];bandes.set(colonne,liste)}
+      liste.push(j)
+    }
+  }
+  return bandes
+}
 function tick(dd){
   if(S.over)return;
   const before=Math.floor(S.day);S.day+=dd;const now=Math.floor(S.day),nd=now-before;
@@ -5018,11 +5034,21 @@ function tick(dd){
     if(S.cur)return;
   }
   tickFleets(dd);patrolsMove(dd);
-  // rencontres : deux armées hostiles à moins de 6 km
-  for(let i=0;i<S.armies.length;i++)for(let j=i+1;j<S.armies.length;j++){
-    const a=S.armies[i],b=S.armies[j];if(a.dead||b.dead||a.ship||b.ship||a.cool>0||b.cool>0||(typeof encNear==='function'?!encNear(a,b):Math.hypot(a.x-b.x,a.y-b.y)>=6)/*PERF-GA*//*ENC-COL*/||!hostile(a,b))continue;
-    {const att=typeof encAtt==='function'?encAtt(a,b):((a.legs.length>0)>=(b.legs.length>0)?a:b),def=att===a?b:a;
-      const defs=S.armies.filter(o=>o.side===def.side&&!o.dead&&Math.hypot(o.x-def.x,o.y-def.y)<6);startBattle(att,defs);if(S.cur)return}
+  let bandes=S.armies.length>48?bandesMarche(S.armies):null;
+  for(let i=0;i<S.armies.length;i++){
+    let liste=bandes?.get(Math.floor(S.armies[i].x/40));
+    for(let k=liste?0:i+1;k<(liste?liste.length:S.armies.length);k++){
+      const j=liste?liste[k]:k;
+      if(j<=i)continue;
+      const a=S.armies[i],b=S.armies[j];
+      if(a.dead||b.dead||a.ship||b.ship||a.cool>0||b.cool>0||
+         (typeof encNear==='function'?!encNear(a,b):Math.hypot(a.x-b.x,a.y-b.y)>=6)||!hostile(a,b))continue;
+      const att=typeof encAtt==='function'?encAtt(a,b):((a.legs.length>0)>=(b.legs.length>0)?a:b),def=att===a?b:a;
+      const defs=S.armies.filter(o=>o.side===def.side&&!o.dead&&Math.hypot(o.x-def.x,o.y-def.y)<6);
+      startBattle(att,defs);if(S.cur)return;
+      // Une résolution immédiate peut changer les indices en plein pas.
+      bandes=liste=null;k=j
+    }
   }
   for(let k=0;k<nd;k++){daily(before+k+1);if(S.cur||S.over)return}
 }
@@ -5299,7 +5325,7 @@ function retreat(a){
 }
 
 /* ================= RENDU ================= */
-const cv=$('map');let ctx=cv.getContext('2d');
+const cv=$('map');let ctx=cv.getContext('2d',{alpha:false});
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
 function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 // Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
@@ -5678,9 +5704,14 @@ function memoriserCadre(b){
   im.getContext('2d').drawImage(cv,0,0);b.image=im;b.r=dpr
 }
 function cadreValide(b){
-  return b&&b.partie===S&&b.generation===TGEN&&!territoryDirty&&b.choix===sel&&b.ordre===preview&&
-    b.pause===S.paused&&b.w===cv.width&&b.h===cv.height&&
-    (S.paused?b.jour===S.day:Math.abs(b.jour-S.day)<=.01)
+  if(!b||b.partie!==S||b.generation!==TGEN||territoryDirty||b.choix!==sel||b.ordre!==preview||
+     b.pause!==S.paused||b.w!==cv.width||b.h!==cv.height)return false;
+  if(S.paused)return b.jour===S.day;
+  // En vue lointaine, à vitesse accélérée, un pas de simulation peut
+  // déjà dépasser 0,01 jour. Tenir compte du déplacement à l'écran
+  // pour une marche de 55 km/j, sans jamais franchir le jour suivant.
+  const seuil=Math.max(.01,Math.min(.055,1/(55*Math.max(b.s,view.s))));
+  return S.day>=b.jour&&S.day-b.jour<=seuil&&Math.floor(b.jour)===Math.floor(S.day)
 }
 // Le nord est linéaire en longitude et latitude. À la molette, une vue
 // contenue dans la précédente se recadre sans refabriquer la géographie.
@@ -5972,7 +6003,7 @@ function dessinerProjection(){
   const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d',{alpha:false});dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
@@ -6262,7 +6293,7 @@ function drawLAEA(w,h){
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;
       if(c.height!==ctx.canvas.height)c.height=ctx.canvas.height;
       try{
-        ctx=c.getContext('2d');if(nordRendu)nordTextes(ctx);
+        ctx=c.getContext('2d',{alpha:false});if(nordRendu)nordTextes(ctx);
         peindre()
       }finally{ctx=destination}
       Object.assign(fond,{cle,signature,resolution:dpr,t:now,jour:S.day,partie:S,manque:!!miss0})
@@ -7096,9 +7127,11 @@ function drawSieges(s,z,inV){
 }
 function drawTowns(s,z,inV,lo){
   const labels=[];
-  const order=N.slice().sort((a,b)=>b.size-a.size);
+  // Préserver la priorité des étiquettes en triant uniquement les
+  // localités qui peuvent apparaître à cette échelle.
+  const order=N.filter(n=>inV(n.x,n.y,40)&&(!lo||!cameraCarte.villeVisible||cameraCarte.villeVisible(n)));
+  order.sort((a,b)=>b.size-a.size);
   for(const n of order){
-    if(!inV(n.x,n.y,40)||lo&&cameraCarte.villeVisible&&!cameraCarte.villeVisible(n))continue;
     const own=ownerN(n.i),c=own?FAC[own].c:[150,140,120];
     if(n.col){if(s<.45)continue;if(!lo){const S2=Math.min(14,Math.max(7,9*s))*z;ctx.fillStyle='rgba(140,60,40,.95)';ctx.beginPath();ctx.moveTo(n.x-S2,n.y+S2*.6);ctx.lineTo(n.x,n.y-S2*.6);ctx.lineTo(n.x+S2,n.y+S2*.6);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff6';ctx.lineWidth=z;ctx.stroke()}if(s>.9)labels.push([n,10,'italic '])
       continue}
