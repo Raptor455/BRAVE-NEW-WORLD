@@ -5397,8 +5397,8 @@ function imageCarte(now,avance){
   const fondu=MONDE&&c.fondu>0&&!c.incomplete;
   // À la fin du lissage en pause, attendre le retour de la vue nette
   // sans agrandir à nouveau le même dessin à chaque rafraîchissement.
-  if(rapide&&c.rapide&&S.paused&&!ZT&&!drag&&!c.passage&&cle===c.vue&&
-     !c.reveil&&!avance&&!PERFHUD?.test&&!MD_DIRTY.length&&cadreValide(c.cadre))return;
+  const identique=rapide&&c.rapide&&S.paused&&!ZT&&!c.passage&&cle===c.vue&&
+    !c.reveil&&!avance&&!MD_DIRTY.length;
   const actif=avance||rapide||c.rapide||fondu||c.reveil||cle!==c.vue||c.selection!==sel||
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
@@ -5431,7 +5431,7 @@ function imageCarte(now,avance){
       prevoirRelief();
       if(precedent!==c.niveau)commencerPassage(precedent)
     }else{c.prevision=null;c.passage=null}
-    if(!recadrageCarte())dessinerAvecMarge();
+    if(!recadrageCarte(identique))dessinerAvecMarge();
     if(c.passage)fondrePassage()
   }
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
@@ -5480,12 +5480,12 @@ function commencerPassage(precedent){
 }
 function estomperBords(im,part,[gauche,droite,haut,bas]=[0,0,0,0]){
   const g=im.getContext('2d'),w=im.width,h=im.height,e=Math.min(w,h)*part;
-  g.save();g.resetTransform();g.globalCompositeOperation='destination-in';
+  g.save();g.resetTransform();g.globalCompositeOperation='destination-out';
   for(const [a,i,j,u,v,r,l] of [[gauche,0,0,e,0,e,h],[droite,w,0,w-e,0,-e,h],
                                [haut,0,0,0,e,w,e],[bas,0,h,0,h-e,w,-e]]){
     if(a===1)continue;
     const masque=g.createLinearGradient(i,j,u,v);
-    masque.addColorStop(0,'rgba(0,0,0,'+a+')');masque.addColorStop(1,'#000');
+    masque.addColorStop(0,'rgba(0,0,0,'+(1-a)+')');masque.addColorStop(1,'transparent');
     g.fillStyle=masque;g.fillRect(i,j,r,l)
   }
   g.restore()
@@ -5556,12 +5556,12 @@ function dessinerAvecMarge(){
   }
   draw();c.cadre=cadreCarte()
 }
-function recadrageCarte(){
+function recadrageCarte(identique=false){
   const base=cameraCarte.cadre;
   if(!cameraCarte.rapide||drag||!NORD||nordGL.actif||!cadreValide(base)||
     base.niveau!==cameraCarte.niveau||PERFHUD?.test)return false;
   if(!S.paused&&performance.now()-base.t>132)return false;
-  return appliquerCadre()
+  return identique||appliquerCadre()
 }
 function appliquerCadre(){
   const c=cameraCarte,base=c.cadre;
@@ -29258,7 +29258,7 @@ const echelles1607=(function creerEchelles(){
         if(opacite<=0)continue;
         ctx.globalAlpha=opacite;
         const im=t.bmp||t.c;
-        const bord=c.incomplete&&k>L&&k<=L+2;
+        const bord=c.incomplete&&!c.rafale&&k>=2&&k>=L&&k<=L+2;
         extraitCarte(ctx,bord?lisiere(t,im,x,y,u,v,W,H,now):im,x,y,u-x,v-y,0,0,W,H)
       }
     }

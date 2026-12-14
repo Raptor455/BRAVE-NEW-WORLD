@@ -239,7 +239,7 @@ const echelles1607=(function creerEchelles(){
         if(opacite<=0)continue;
         ctx.globalAlpha=opacite;
         const im=t.bmp||t.c;
-        const bord=c.incomplete&&k>L&&k<=L+2;
+        const bord=c.incomplete&&!c.rafale&&k>=2&&k>=L&&k<=L+2;
         extraitCarte(ctx,bord?lisiere(t,im,x,y,u,v,W,H,now):im,x,y,u-x,v-y,0,0,W,H)
       }
     }

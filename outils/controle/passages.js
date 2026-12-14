@@ -87,7 +87,7 @@ module.exports=async function passages(p,dir){
   async function placer(s){
     await p.ev(`S.paused=true;centerOn(N[NI.paris].x,N[NI.paris].y,${s});true`);
     await p.waitForTimeout(1100);
-    for(let i=0;i<18&&await p.ev('cameraCarte.incomplete');i++)await p.waitForTimeout(200)
+    for(let i=0;i<45&&await p.ev('cameraCarte.incomplete||performance.now()<cameraCarte.finTuiles');i++)await p.waitForTimeout(200)
   }
   function photo(nom,{jpeg,...r}){
     console.log('PLAN',nom,JSON.stringify(r));
@@ -126,7 +126,17 @@ module.exports=async function passages(p,dir){
   console.log('FOND',JSON.stringify(fond));
   if(!avant){
     assert.ok(fond.slice(0,4).every(([r,g,b])=>g>b));
-    assert.ok(fond[4][2]>fond[4][0])
+    assert.ok(fond[4][2]>fond[4][0]);
+    // Seuls les bords doivent disparaître au recul. Vérifier que
+    // l'opération de composition conserve le centre et les côtés voisins.
+    const masque=await p.ev(`(()=>{
+      const c=document.createElement('canvas');c.width=c.height=100;
+      const g=c.getContext('2d');g.fillRect(0,0,100,100);
+      estomperBords(c,.2,[0,1,0,1]);
+      const a=(x,y)=>g.getImageData(x,y,1,1).data[3];
+      return [a(50,50),a(0,50),a(10,50),a(50,0),a(99,99)]
+    })()`);
+    assert.ok(masque[0]===255&&masque[1]<15&&masque[2]>100&&masque[2]<160&&masque[3]<15&&masque[4]===255)
   }
   await placer(64);
   photo('Paris',await p.ev(`({s:view.s,jour:S.day,jpeg:cv.toDataURL('image/jpeg',.92)})`));
