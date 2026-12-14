@@ -122,7 +122,10 @@ module.exports=async function paris(p,dir){
         const now=performance.now();
         pic=Math.max(pic,now-dernier);dernier=now;
         if(complet===null&&!cameraCarte.rapide&&!cameraCarte.incomplete)complet=Math.round(now-debut);
-        if(now-debut<duree||complet===null&&now-debut<6200)return requestAnimationFrame(suite);
+        // Continuer au-delà de la première couverture complète pour inclure
+        // le fondu des dernières tuiles et le retour du calcul des ombres.
+        if(now-debut<duree||now-debut<6200&&(complet===null||now-debut<complet+500))
+          return requestAnimationFrame(suite);
         resolve({pic:Math.round(pic),complet,ombres:terres21.ombresRecues,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
           sol:Math.round(bancParis.series['terres21.sol']?.pic||0)})
       }
