@@ -631,8 +631,7 @@ const campagne17=(()=>{
         try{resultat=t.generateur.next()}catch(e){chantiers.delete(cle);throw e}
         if(resultat.done){
           chantiers.delete(cle);
-          villes.set(cle,{dessin:t.dessin,lot:resultat.value,site:t.site});
-          if(villes.size>60)villes.delete(villes.keys().next().value);
+          publierPlan(cle,t,resultat.value);
           if(drawLAEA.fond)drawLAEA.fond.cle=null;
           reveillerCarte();break
         }
@@ -648,7 +647,15 @@ const campagne17=(()=>{
     }
     return false
   }
-  function plan(n,s,b,d,R){
+  function publierPlan(cle,t,lot){
+    const im={dessin:t.dessin,lot,site:t.site};
+    villes.set(cle,im);
+    if(villes.size>60)villes.delete(villes.keys().next().value);
+    return im
+  }
+  // Un rendu ponctuel attend un plan complet dans la toile de l'appelant.
+  // Seule la carte animée peut consommer les étapes sur plusieurs images.
+  function plan(n,s,b,d,R,progressif=false){
     const m=ctx.getTransform();
     const marge=(n.port?140:93)*Math.max(Math.hypot(m.a,m.c),Math.hypot(m.b,m.d));
     if(m.e < -marge||m.f < -marge||m.e>ctx.canvas.width+marge||m.f>ctx.canvas.height+marge)return;
@@ -663,15 +670,22 @@ const campagne17=(()=>{
     const cle=[saison,n.id,n.size,b.mur,b.port,b.tem,b.cas,b.mar,b.gre,d,f,A.cle,pas,recul].join('/');
     let im=villes.get(cle);
     if(!im){
-      if(!chantiers.has(cle)&&chantiers.size<16){
+      if(!progressif||!chantiers.has(cle)&&chantiers.size<16){
         const dessin=terroirs1607.toile(166*f,166*f);
         const g=dessin.getContext('2d',{willReadFrequently:true});
         g.translate(dessin.width*.5,dessin.height*.5);g.scale(f,f);
         const generateur=quartier(g,n,{...b},d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
-        const v=cameraCarte.vueEcran||view;
-        chantiers.set(cle,{dessin,generateur,site:n,partie:S,zoom:v.s,ox:v.ox,oy:v.oy})
+        if(progressif){
+          const v=cameraCarte.vueEcran||view;
+          chantiers.set(cle,{dessin,generateur,site:n,partie:S,zoom:v.s,ox:v.ox,oy:v.oy})
+        }else{
+          let resultat;
+          do{resultat=generateur.next()}while(!resultat.done);
+          chantiers.delete(cle);
+          im=publierPlan(cle,{dessin,site:n},resultat.value)
+        }
       }
-      return false
+      if(!im)return false
     }
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
     ctx.drawImage(im.dessin,-83,-83,166,166);

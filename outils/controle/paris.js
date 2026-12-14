@@ -140,5 +140,10 @@ module.exports=async function paris(p,dir){
   const retour=await p.ev(`(${parcoursParis})(120,true)`);
   assert.ok(retour.jour>0&&retour.vue>119.99&&retour.pas>0);
   assert.ok(await p.ev('cameraCarte.erreurs===2&&!cameraCarte.secours&&bancParis.erreurs.length===0'));
+  await p.ev("S.paused=false;cv.dispatchEvent(new Event('contextlost'));true");
+  assert.ok(await p.ev('S.paused&&cameraCarte.perdu'));
+  await p.ev("cv.dispatchEvent(new Event('contextrestored'));true");
+  await p.waitForTimeout(450);
+  assert.ok(await p.ev('!cameraCarte.perdu&&S.paused&&cameraCarte.erreurs===2&&pickTown(cv.clientWidth/2,cv.clientHeight/2)===N[NI.paris]'));
   assert.deepEqual(p.errs,[]);
 };

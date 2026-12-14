@@ -279,7 +279,7 @@ const paysage1607=(()=>{
     const {b,d}=etat(n);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
     if(R>=6&&ouestEurope(n.lon,n.lat)){
-      const pret=campagne17.plan(n,s,b,d,R);
+      const pret=campagne17.plan(n,s,b,d,R,true);
       ctx.restore();
       if(pret===false&&!campagne17.apercu(n,s,R))silhouette(n,s,R);
       return R*(n.port?1.24:1.07)
