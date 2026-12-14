@@ -1,4 +1,4 @@
-// V30.8 · Deux marches simultanées, avec et sans mouvement de caméra.
+// V30.8 · Deux marches simultanées à caméra fixe.
 // Mesurer de vrais intervalles entre rappels du navigateur, sans capture.
 function departs(){
   S.paused=true;S.speed=1;
@@ -10,7 +10,7 @@ function departs(){
     ordres.push({id:u.id,nom:u.name,de,vers})
   }
   const a=N[NI.paris];
-  horizon20.choisir(9);S.nav.storms=[{x:a.x,y:a.y,r:60}];
+  horizon20.choisir(9);S.nav.storms=[{x:a.x,y:a.y,id:1607,r:60,vx:0,vy:0,a:0,t:3}];
   // Même instant de campagne pour toutes les vues de comparaison.
   tick(.12);computeVis();
   return {pays:ME(),date:cal(S.day),ordres,effectif:S.armies.length}
@@ -25,7 +25,7 @@ function mesurer(ids,vitesse){
     pics[nom]=Math.max(pics[nom]||0,dt);nombres[nom]=(nombres[nom]||0)+1;
     return r
   }});
-  return new Promise((resolve,reject)=>{
+  return new Promise(resolve=>{
     let dernier,debut;
     function frame(){
       const t=performance.now();
@@ -49,7 +49,8 @@ function mesurer(ids,vitesse){
       for(const k of Object.keys(totaux))cout[k]=[nombres[k],+(totaux[k]/nombres[k]).toFixed(2),+pics[k].toFixed(2)];
       resolve({zoom:view.s,vitesse,jour:S.day-origine,duree:Math.round(duree),n,lents:intervalles.filter(v=>v>33.4).length,
         p50:q(.5),p95:q(.95),pic:q(1),distance,cout,faces:faces.length,panneaux:panneaux.length,
-        erreur:Math.max(0,...panneaux.map(f=>f.erreur)),secours:!!cameraCarte.secours,erreurs:cameraCarte.erreurs||0})
+        erreur:Math.max(0,...panneaux.map(f=>f.erreur)),meteo:S.nav.storms.some(o=>o.id===1607&&Number.isFinite(o.x+o.y+o.a)),
+        secours:!!cameraCarte.secours,erreurs:cameraCarte.erreurs||0})
     }
     requestAnimationFrame(frame)
   })
@@ -87,7 +88,7 @@ module.exports=async function rythme(p,dir){
     await placer(s);
     const r=await p.ev(`(${mesurer})(${JSON.stringify(ids)},${v})`);
     console.log('RYTHME',JSON.stringify(r));
-    assert.ok(r.jour>0&&r.distance.every(d=>d>0)&&r.n>=5&&!r.erreurs&&!r.secours);
+    assert.ok(r.meteo&&r.jour>0&&r.distance.every(d=>d>0)&&r.n>=5&&!r.erreurs&&!r.secours);
     assert.ok(r.cout.mobiles[0]>=r.n-1&&r.cout.tick[0]>=r.n-1);
     if(!avant){
       assert.ok(r.erreur<=.85);

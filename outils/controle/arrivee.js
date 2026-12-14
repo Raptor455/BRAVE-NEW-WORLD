@@ -4,7 +4,7 @@ function installer(){
   const a=N[NI.paris],b=N[NI.rouen],troupe=S.armies.find(u=>u.side===ME()&&!u.g&&!u.ship&&u.at===a.i);
   S.paused=true;S.speed=1;
   if(!troupe||!order(troupe,b.x,b.y,b.i))throw Error('Ordre impossible');
-  horizon20.choisir(9);S.nav.storms=[{x:a.x,y:a.y,r:60}];
+  horizon20.choisir(9);S.nav.storms=[{x:a.x,y:a.y,id:1607,r:60,vx:0,vy:0,a:0,t:3}];
   centerOn(a.x,a.y,.38);
   return {pays:ME(),date:cal(S.day),armee:troupe.name,destination:b.id}
 }

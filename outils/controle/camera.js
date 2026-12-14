@@ -5,7 +5,7 @@ function preparerCamera(){
   S.paused=true;
   if(!a||!but||!order(a,but.x,but.y,but.i))return false;
   // Conditions reproductibles dans ce profil de test uniquement.
-  S.nav.storms=[{x:ville.x,y:ville.y,r:60}];
+  S.nav.storms=[{x:ville.x,y:ville.y,id:1607,r:60,vx:0,vy:0,a:0,t:3}];
   horizon20.choisir(9);centerOn(ville.x,ville.y,64);
   const m=window.suivi={commande:null,prises:{},poses:[],actif:false};
   let compte,source;

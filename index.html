@@ -4253,12 +4253,41 @@ const vsOf=s=>s.v||(s.v=viewshed(s[0],s[1],s[2],s[3]||10));
 function visIn(L,x,y){let m=0;for(const s of L){const dx=x-s[0],dy=y-s[1];if(Math.abs(dx)>s[2]*VIS.band||Math.abs(dy)>s[2]*VIS.band)continue;
   const d=Math.hypot(dx,dy);if(d<1.5)return 2;const v=vsOf(s);if(d>=v.R1)continue;
   const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr,q=Math.min(v.ns-1,Math.floor(d/v.st)),o=v.a[k*v.ns+q];if(o===2)return 2;if(o>m)m=o}return m}
-// masque du brouillard d'une source (128 px pour tout le disque)
-function vsMask(v){if(v.c)return v.c;const N2=160,c=document.createElement('canvas');c.width=c.height=N2;const g=c.getContext('2d'),im=g.createImageData(N2,N2),D=im.data;
-  for(let j=0;j<N2;j++)for(let i=0;i<N2;i++){const dx=((i+.5)/N2*2-1)*v.R1,dy=((j+.5)/N2*2-1)*v.R1,d=Math.hypot(dx,dy);if(d>=v.R1)continue;
-    let o;if(d<1.5)o=2;else{const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr,q=Math.min(v.ns-1,Math.floor(d/v.st));o=v.a[k*v.ns+q]}
-    // vu : clair ; caché par le relief mais à portée : le terrain se devine (voile léger), seules les troupes y échappent
-    const fade=d<=v.rr?1:1-(d-v.rr)/(v.R1-v.rr),e=o===2?255:o===1?Math.round(190*fade+40):Math.round(150*fade);D[(j*N2+i)*4+3]=e}
+// Chaque disque utilise le même passage des pixels aux rayons pour
+// une portée donnée. Seule la géométrie est commune, jamais la vision
+// de deux sources. Garder au plus 16 gabarits de 100 Kio.
+const formesVoile=new Map();
+function formeVoile(v,n){
+  const cle=[n,v.R1,v.rr,v.nr,v.ns,v.st].join('/');
+  if(formesVoile.has(cle))return formesVoile.get(cle);
+  const rayon=new Int16Array(n*n),leger=new Uint8Array(n*n),dense=new Uint8Array(n*n);
+  rayon.fill(-1);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const dx=((i+.5)/n*2-1)*v.R1,dy=((j+.5)/n*2-1)*v.R1,d=Math.hypot(dx,dy);
+    if(d>=v.R1)continue;
+    const p=j*n+i;
+    if(d<1.5){rayon[p]=-2;continue}
+    const k=Math.round(Math.atan2(dy,dx)/(2*Math.PI)*v.nr+v.nr)%v.nr;
+    const q=Math.min(v.ns-1,Math.floor(d/v.st));
+    rayon[p]=k*v.ns+q;
+    const fade=d<=v.rr?1:1-(d-v.rr)/(v.R1-v.rr);
+    leger[p]=Math.round(190*fade+40);dense[p]=Math.round(150*fade)
+  }
+  const forme={rayon,leger,dense};
+  if(formesVoile.size>=16)formesVoile.delete(formesVoile.keys().next().value);
+  formesVoile.set(cle,forme);
+  return forme
+}
+function vsMask(v){
+  if(v.c)return v.c;
+  const N2=160,c=document.createElement('canvas');c.width=c.height=N2;
+  const g=c.getContext('2d'),im=g.createImageData(N2,N2),D=im.data;
+  const {rayon,leger,dense}=formeVoile(v,N2);
+  for(let p=0;p<rayon.length;p++){
+    const k=rayon[p];if(k===-1)continue;
+    const o=k===-2?2:v.a[k];
+    D[p*4+3]=o===2?255:o===1?leger[p]:dense[p]
+  }
   g.putImageData(im,0,0);const c2=document.createElement('canvas');c2.width=c2.height=N2;const g2=c2.getContext('2d');g2.filter='blur(1.2px)';g2.drawImage(c,0,0);v.c=c2;return c2}
 function sourcesOf(side){const L=[];
   for(const a of S.armies){if(a.side!==side||a.dead)continue;if(a.g){continue}const cav=a.units.filter(u=>UT[u.t].k==='cav'||UT[u.t].k==='lcav').length;
@@ -29082,6 +29111,11 @@ const horizon20=(()=>{
     p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){afficher(false);b.focus()}});
     $('zoom').append(b,p)
   }
+  // Préparer une seule fois les motifs pendant le chargement. La
+  // première entrée en vue de terrain ne doit pas payer ce coût.
+  if(MONDE&&typeof requestIdleCallback==='function')requestIdleCallback(()=>{
+    if(!nuages&&!ZT&&!cameraCarte.rapide)vapeurs()
+  });
   commande();
   return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();
