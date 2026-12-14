@@ -1,8 +1,8 @@
 // Campagne de France, profil Chromium isolé. Contrôler le retour de la caméra à chaque échelle.
 function sonderParis(){
-  const mesures=window.bancParis={lentes:[],images:0,erreurs:[],tuiles:0,series:{}};
+  const mesures=window.bancParis={lentes:[],images:0,erreurs:[],tuiles:0,series:{},detail:{},travaux:[]};
   addEventListener('error',e=>mesures.erreurs.push((e.error?.stack||e.message).slice(0,700)));
-  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','fineDetail','littoral19.embouchure','campagne17.riviere','paintRelief','campagne17.bosquets','campagne17.route','campagne17.talus','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
+  for(const nom of ['draw','imageCarte','dessinerProjection','appliquerCadre','dessinerAvecMarge','echelles1607.terrain','echelles1607.mobile','echelles1607.pays','echelles1607.noms','drawLAEA','drawDynamic','vsMask','exDraw','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','fineDetail','littoral19.embouchure','campagne17.riviere','paintRelief','campagne17.bosquets','campagne17.route','campagne17.talus','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
     const fn=eval(nom);
     const sonde=new Proxy(fn,{apply(f,receveur,args){
       const t=performance.now(),s=view.s;
@@ -11,6 +11,11 @@ function sonderParis(){
       try{return Reflect.apply(f,receveur,args)}
       finally{
         const dt=performance.now()-t;
+        if(cameraCarte.rapide&&dt>=.1)mesures.detail[nom]=Math.round(dt*10)/10;
+        if(nom==='imageCarte'){
+          if(cameraCarte.rapide)mesures.travaux.push({s:+s.toFixed(2),...mesures.detail});
+          mesures.detail={}
+        }
         const a=mesures.series[nom]??={n:0,ms:0,pic:0};
         a.n++;a.ms+=dt;a.pic=Math.max(a.pic,dt);
         if(dt>55&&mesures.lentes.length<150)mesures.lentes.push([nom,Math.round(dt),+s.toFixed(3),nom==='renderTileAt'?args.join('/'):!!ZT]);
@@ -27,7 +32,7 @@ function parcoursParis(zoom,marche){
     const calculs=PERF.stats.ms,transferts=PERF.stats.wk;
     const t=performance.now(),depart=m.images,jour=S.day,dt=[],origine=toWorld(cv.clientWidth/2,cv.clientHeight/2);
     let dernier=t,roue=0,err=0,fin=0,gestes=[];
-    m.series={};m.lentes=[];m.tuiles=0;
+    m.series={};m.lentes=[];m.tuiles=0;m.travaux=[];
     const frame=()=>{
       const now=performance.now();
       if(ZT||roue&&!fin)gestes.push(now-dernier);dt.push(now-dernier);dernier=now;
@@ -43,12 +48,19 @@ function parcoursParis(zoom,marche){
       if(!m.erreurs.length&&fin<12&&dt.length<320&&now-t<30000)return requestAnimationFrame(frame);
       S.paused=true;
       const sorted=dt.slice().sort((a,b)=>a-b),quant=f=>Math.round(sorted[Math.floor((dt.length-1)*f)]*10)/10;
+      const rang=(l,q)=>l.length?+l[Math.floor((l.length-1)*q)].toFixed(1):null;
+      const arret=dt.slice(dt.length-fin).sort((a,b)=>a-b);
+      gestes.sort((a,b)=>a-b);
+      const phases={geste:[gestes.length,rang(gestes,.5),rang(gestes,.95),rang(gestes,1)],
+        arrivee:[arret.length,rang(arret,.5),rang(arret,.95),rang(arret,1)],
+        longues:gestes.filter(ms=>ms>33.4).length};
+      const couteuses=m.travaux.sort((a,b)=>(b.imageCarte||0)-(a.imageCarte||0)).slice(0,3);
       const bilan=Object.entries(m.series).filter(([k,a])=>a.pic>8).map(([k,a])=>[k,a.n,Math.round(a.ms),Math.round(a.pic)]);
       const lentes=m.lentes.sort((a,b)=>b[1]-a[1]).slice(0,12);
       resolve({zoom,marche,roue,vue:view.s,pas:m.images-depart,jour:S.day-jour,pivot:err,
         duree:Math.round(now-t),geste:Math.round(Math.max(...gestes,0)),dt:[dt.length,quant(.5),quant(.95),quant(1)],tuiles:m.tuiles,
         reliefSync:Math.round(PERF.stats.ms-calculs),reliefWorker:PERF.stats.wk-transferts,
-        bilan,lentes,erreurs:m.erreurs.slice(0,3)});
+        bilan,lentes,phases,couteuses,erreurs:m.erreurs.slice(0,3)});
     };
     requestAnimationFrame(frame)
   })
@@ -110,14 +122,20 @@ module.exports=async function paris(p,dir){
         const now=performance.now();
         pic=Math.max(pic,now-dernier);dernier=now;
         if(complet===null&&!cameraCarte.rapide&&!cameraCarte.incomplete)complet=Math.round(now-debut);
-        if(now-debut<duree)return requestAnimationFrame(suite);
-        resolve({pic:Math.round(pic),complet,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
+        // Continuer au-delà de la première couverture complète pour inclure
+        // le fondu des dernières tuiles et le retour du calcul des ombres.
+        if(now-debut<duree||now-debut<6200&&(complet===null||now-debut<complet+500))
+          return requestAnimationFrame(suite);
+        resolve({pic:Math.round(pic),complet,ombres:terres21.ombresRecues,tuile:Math.round(bancParis.series.renderTileAt?.pic||0),
           sol:Math.round(bancParis.series['terres21.sol']?.pic||0)})
       }
       requestAnimationFrame(suite)
     })`);
     console.log('POSE',z,JSON.stringify(pose));
-    if(z===120&&!mouvement)await capture('Paris');
+    if(z===120&&!mouvement){
+      if(pose.ombres!=null&&pose.complet!=null&&pose.complet<5000)assert.ok(pose.ombres>0,'Le relief de Paris reçoit ses ombres du worker');
+      await capture('Paris')
+    }
     if(z===55)await capture('Seine');
     const suite=await p.ev(`({zoom:view.s,erreurs:bancParis.erreurs.slice(-3),jours:S.day,images:bancParis.images,tuiles:TILES.size,reglages:[dpr,cv.width,cv.height]})`);
     console.log('REPOS',JSON.stringify(suite));

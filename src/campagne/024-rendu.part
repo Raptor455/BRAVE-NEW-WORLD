@@ -104,7 +104,7 @@ function relancerCarte(secours=false){
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
-  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.resTuiles=null;
+  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
   drawLAEA.buffer=null;drawLAEA.fond=null;PERF.fogKey='';
   // Conserver le fond mondial prêt. Les tuiles inachevées seront refaites.
@@ -144,6 +144,12 @@ function imageCarte(now,avance){
   // Absorber aussi les intervalles entre deux crans et la dernière image.
   if(MONDE&&ZT)c.pan=Math.max(c.pan,now+105);
   const rapide=!!ZT||now<c.pan;
+  c.arrivee=c.rapide&&!rapide;
+  // Garder le même tampon pour toute une rafale. Un cran isolé,
+  // un glissement et la vue au repos conservent leur définition.
+  if(!rapide||drag)c.rafale=false;
+  else if(ZT&&Math.abs(Math.log(ZT.s/view.s))>.46)c.rafale=true;
+  if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
@@ -157,13 +163,16 @@ function imageCarte(now,avance){
       // En pause les tuiles peuvent avancer entre deux présentations.
       // Ne pas recalculer toutes les ombres pour une tuile supplémentaire.
       const g=nordGrille.cache;
-      if(g&&now-lastVT>140&&now-c.relief>24&&g.W>0&&g.H>0){
+      if(g&&now-lastVT>140&&now-c.relief>12&&g.W>0&&g.H>0){
         const debut=performance.now(),ancien=view;c.relief=now;
         try{
           view=nordRendu=g.src;
           perfTiles(lvlOf(view.s),g.W,g.H,1,debut,lastVT)
         }finally{view=ancien;nordRendu=null}
-        PERF.t.draw+=performance.now()-debut
+        const travail=performance.now()-debut;
+        PERF.t.draw+=travail;
+        // Si une tuile a consommé une image, laisser un tour aux commandes.
+        if(travail>12)c.relief=performance.now()+5
       }
       return
     }
@@ -188,12 +197,12 @@ function cadreCarte(){
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
 function dessinerAvecMarge(){
   const c=cameraCarte;
-  if(ZT&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
+  if((ZT||c.rafale)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
     // Projeter une seule fois dans le tampon qui servira aux images
     // suivantes. Pas d'aller-retour de la grande toile vers une copie.
     const actuelle=view,destination=ctx,res=dpr,im=c.marge||(c.marge=document.createElement('canvas'));
-    const cible=Math.max(view.s/1.3,Math.min(view.s,ZT.s));
-    const r=Math.min(res,Math.sqrt(980000/(cv.clientWidth*cv.clientHeight)));
+    const cible=Math.max(view.s/1.3,Math.min(view.s,ZT?.s??view.s));
+    const r=Math.min(res,Math.sqrt((c.rafale?680000:980000)/(cv.clientWidth*cv.clientHeight)));
     const W=Math.ceil(cv.clientWidth*r),H=Math.ceil(cv.clientHeight*r);
     if(im.width!==W)im.width=W;
     if(im.height!==H)im.height=H;
@@ -245,28 +254,36 @@ function appliquerCadre(){
   }
   return false
 }
-// Pour une vue rapprochée, tester la projection affine aux sommets du
-// maillage. Repli sur les triangles si l'écart dépasse 0,8 pixel CSS.
+// Ajuster les axes sur les quatre coins. À l'ancrage en haut à gauche,
+// les erreurs de courbure s'additionnaient au coin opposé. Centrer les
+// résidus puis vérifier tous les sommets avant de quitter les triangles.
 function projectionLocale(pts,nx,ny,w,h,s,xmin,ymin){
-  const a=pts[0],b=pts[nx],c=pts[ny*(nx+1)];
-  const u=(b.x-a.x)*s,v=(b.y-a.y)*s,r=(c.x-a.x)*s,t=(c.y-a.y)*s,D=u*t-v*r;
+  const a=pts[0],b=pts[nx],c=pts[ny*(nx+1)],d=pts.at(-1);
+  const u=(b.x-a.x+d.x-c.x)*s/2,v=(b.y-a.y+d.y-c.y)*s/2;
+  const r=(c.x-a.x+d.x-b.x)*s/2,t=(c.y-a.y+d.y-b.y)*s/2,D=u*t-v*r;
   if(Math.abs(D)<1e-5)return;
   const A=w*t/D,B=-h*v/D,C=-w*r/D,E=h*u/D;
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   for(const p of pts){
-    const x=(p.x-a.x)*s,y=(p.y-a.y)*s;
-    if(!p.ok||Math.hypot(A*x+C*y-p.i,B*x+E*y-p.j)>.8)return
+    if(!p.ok)return;
+    const x=(p.x-xmin)*s,y=(p.y-ymin)*s;
+    const i=p.i-A*x-C*y,j=p.j-B*x-E*y;
+    x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,j);y1=Math.max(y1,j)
   }
-  const x=(a.x-xmin)*s,y=(a.y-ymin)*s;
-  return [A,B,C,E,-A*x-C*y,-B*x-E*y]
+  if(Math.hypot(x1-x0,y1-y0)>(cameraCarte.rapide?3:1.6))return;
+  return [A,B,C,E,(x0+x1)/2,(y0+y1)/2]
 }
 // Maillage inverse du cadre écran. Cache d'une vue, et un seul tampon de rendu.
 // Le cœur dessine ses couches LAEA dans ce tampon, y compris routes, masques et unités.
 // Les sommets de la grille sont partagés, les bords se recouvrent d'un pixel.
 function nordGrille(w,h){
   const s=view.s,[l,p]=nordCentre(),transit=cameraCarte.rapide&&!nordGL.actif;
-  const cle=[w,h,l,p,s,dpr,transit].join('|');
+  const cle=[w,h,l,p,s,dpr,transit,cameraCarte.rafale].join('|');
   if(nordGrille.cache?.cle===cle)return nordGrille.cache;
-  const pas=Math.min(700,Math.max(transit?Math.max(146,Math.sqrt(w*h/60)):Math.max(55,Math.sqrt(w*h/450)),Math.sqrt(s*8600)));
+  // À l'échelle régionale, agrandir les mailles seulement quand
+  // la courbure à l'écran diminue. Conserver le maillage du monde.
+  const mouvement=Math.max(146,Math.sqrt(w*h/60),Math.min(410,Math.sqrt(s*24500)),Math.sqrt(s*8600));
+  const pas=Math.min(700,transit?mouvement:Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*8600)));
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
@@ -371,6 +388,13 @@ function dessinerProjection(){
   if(!w||!h)return;
   if(!NORD)return cameraCarte.secours?fondSecours(w,h):drawLAEA(w,h);
   const {src,W,H,faces,points,local}=nordGrille(w,h),g=ctx,v=view,res=dpr;
+  const [lon,lat]=nordCentre();
+  // Les coins du tampon oblique sont hors écran. Ne rien éliminer
+  // dans la marge nécessaire aux plans, aux ports et aux longs noms.
+  const marge=Math.max(180,12*v.s);
+  const cadre=n=>{const [x,y]=laeaI(n.x,n.y);
+    return Math.abs(x-lon)*NORD_X*v.s<w/2+marge&&Math.abs(y-lat)*NORD_Y*v.s<h/2+marge
+  };
   if(W<=0||H<=0||!local&&!(points||faces).length){
     nordGL.masquer();
     g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);return
@@ -380,7 +404,7 @@ function dessinerProjection(){
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
+  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:ZT&&!drag?590000:1420000):cameraCarte.auto?1920000:8500000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
@@ -392,16 +416,20 @@ function dessinerProjection(){
   if(taille(c.height,rh)!==c.height)c.height=taille(c.height,rh);
   // Le voile est déjà diffus. Adapter son échantillonnage au tampon
   // du zoom sans changer les sources de visibilité ni les règles de contact.
-  const fk=PERF.fk;
-  if(ZT&&!drag)PERF.fk=Math.min(fk,.23);
+  const fk=PERF.fk,voile=fogC;
+  if((ZT||cameraCarte.rafale)&&!drag){
+    // Ne pas réallouer le grand voile de visibilité au retour au repos.
+    fogC=cameraCarte.voileZoom||(cameraCarte.voileZoom=document.createElement('canvas'));
+    PERF.fk=Math.min(fk,.23)
+  }
   const fw=taille(fogC.width,W*PERF.fk),fh=taille(fogC.height,H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    cameraCarte.villeVisible=cadre;cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
     if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
     if(cameraCarte.secours)fondSecours(W,H);
     else{drawLAEA(W,H);nordBords()}
-  }finally{view=v;ctx=g;dpr=res;PERF.fk=fk;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
+  }finally{view=v;ctx=g;dpr=res;PERF.fk=fk;fogC=voile;cameraCarte.villeVisible=null;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
   if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
@@ -558,7 +586,7 @@ function drawLAEA(w,h){
     // Démarrer les calculs de relief dès la première vue stable. La
     // première tuile rapprochée ne doit pas lancer les deux workers.
     if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
-    if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
+    echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
   }
   if(territoryDirty){buildOwnerPaths();TGEN++}
   {const se=season();if(se!==draw._se){if(draw._se)TGEN++;draw._se=se}}
@@ -582,7 +610,8 @@ function drawLAEA(w,h){
   if(!cameraCarte.rapide){
     // Ne pas cumuler sur la même image le calcul d'une nouvelle tuile
     // et la présentation d'un lot achevé en pause.
-    if(!NORD||!S.paused||now-cameraCarte.relief>160)perfTiles(L,w,h,miss0,now,lastVT)
+    if(!NORD||!cameraCarte.arrivee&&(!S.paused||now-cameraCarte.relief>160))perfTiles(L,w,h,miss0,now,lastVT)
+    else if(cameraCarte.arrivee&&PERF.ok&&miss0)perfWant(perfTilesOf(L,view,w,h,0).map(([,i,j])=>[L,i,j]))
   }
   else if(PERF.ok&&ZT){
     // Préparer uniquement le relief d'arrivée sans construire les niveaux intermédiaires.

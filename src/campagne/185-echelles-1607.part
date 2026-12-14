@@ -278,7 +278,7 @@ const echelles1607=(function creerEchelles(){
     // Le code partagé de dessin des cultures reste inchangé pour les
     // batailles. En campagne, un seul ouvrier calcule les six motifs d'une
     // saison. Un navigateur sans toile hors écran garde la teinte du champ.
-    const saisons=new Map(),feuilles=new Map();
+    const saisons=new Map(),feuilles=new Map(),regions=new Set(),pretes=new Set();
     let travail=null,indisponible=false;
     function arreter(){
       indisponible=true;travail?.terminate();travail=null;
@@ -293,9 +293,35 @@ const echelles1607=(function creerEchelles(){
           const source=`'use strict';
             const matieres=new Map(),document={createElement:()=>new OffscreenCanvas(1,1)};
             const arbres=new Map();
-            ${['textureCulture','toile','hasard','ellipse','trait','feuillage'].map(k=>terroirs1607[k].toString()).join('\n')}
+            ${['textureCulture','toile','hasard','ellipse','trait','feuillage','maison'].map(k=>terroirs1607[k].toString()).join('\n')}
+            ${paysage1607.miniatureLogis.toString()}
+            ${terres21.projeter.toString()}
+            ${terres21.peindreOmbres.toString()}
             let premiere=true;
             onmessage=({data:saison})=>{
+              if(saison.ombres){
+                try{
+                  const p=saison.ombres,c=new OffscreenCanvas(p.W,p.H);
+                  peindreOmbres(c,p);
+                  const im=c.transferToImageBitmap();
+                  postMessage({ombres:im},[im])
+                }catch(e){postMessage({ombres:null})}
+                return
+              }
+              if(saison.region){
+                const {region}=saison;
+                // Envoyer par familles pour que fermes et granges
+                // soient utilisables dès la première tuile de campagne.
+                for(const style of ['ferme','grange','maison','brique','logis','colombage','chapelle']){
+                  const lot=[];
+                  for(let i=0;i<6;i++){
+                    const {im,w,h,base}=miniatureLogis(maison,region,style,i);
+                    lot.push([region+'/'+style+'/'+i,{im:im.transferToImageBitmap(),w,h,base}])
+                  }
+                  postMessage({region,lot,fin:style==='chapelle'},lot.map(p=>p[1].im))
+                }
+                return
+              }
               const images=Array.from({length:6},(_,k)=>textureCulture(k,saison).transferToImageBitmap());
               matieres.clear();
               const cimes=[];
@@ -316,7 +342,13 @@ const echelles1607=(function creerEchelles(){
           const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
           try{travail=new Worker(url)}finally{URL.revokeObjectURL(url)}
           travail.onerror=e=>{e.preventDefault();arreter()};
-          travail.onmessage=({data:{saison,images,cimes}})=>{
+          travail.onmessage=({data:{saison,images,cimes,region,lot:maisons,fin,ombres}})=>{
+            if(ombres!==undefined){terres21.recevoirOmbres(ombres);return}
+            if(maisons){
+              paysage1607.recevoirLogis(maisons);
+              if(fin)pretes.add(region);
+              return
+            }
             for(const [cle,im] of cimes)feuilles.set(cle,im);
             const lot=saisons.get(saison);
             clearTimeout(lot.expiration);lot.images=images;
@@ -333,6 +365,12 @@ const echelles1607=(function creerEchelles(){
     function pret(x,y){
       const saison=seasonAt(x,y);
       demander(saison);
+      if(travail){
+        const [lon,lat]=unprj(x,y),region=terroirs1607.region(lon,lat);
+        if(lon>-11&&lon<30&&lat>=35&&lat<59&&!regions.has(region)){
+          regions.add(region);travail.postMessage({region})
+        }
+      }
       return indisponible||!!saisons.get(saison)?.images
     }
     function motif(type,saison){
@@ -346,7 +384,12 @@ const echelles1607=(function creerEchelles(){
       const teinte=o.genre==='olive'||o.genre==='pin'?'vert':o.saison;
       return feuilles.get(o.genre+teinte+Math.floor(o.ton*9))||terroirs1607.feuillage(o)
     }
-    return {pret,motif,feuillage,get actif(){return !!travail}}
+    function ombres(p){
+      if(!travail)return false;
+      try{travail.postMessage({ombres:p},[p.points.buffer]);return true}
+      catch(e){return false}
+    }
+    return {pret,motif,feuillage,ombres,logisPrets:region=>pretes.has(region),get actif(){return !!travail}}
   }
   const cultures=preparerCultures();
   function places(noms,s){

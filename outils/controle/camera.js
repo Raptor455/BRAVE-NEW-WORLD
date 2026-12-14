@@ -1,4 +1,4 @@
-// V30.4 · Campagne de France, souris réelle Playwright, profil isolé.
+// V30.5 · Campagne de France, souris réelle Playwright, profil isolé.
 function preparerCamera(){
   const ville=N[NI.paris],but=N[NI.rouen];
   const a=S.armies.find(a=>a.side===ME()&&!a.g&&!a.ship&&a.at===ville.i);
@@ -119,7 +119,7 @@ module.exports=async function camera(p,dir){
   async function photo(nom){
     await p.waitForFunction(n=>!!window.suivi.prises[n],nom,{timeout:5000});
     const {r,jpeg}=await p.ev(`suivi.prises['${nom}']`);
-    fs.writeFileSync(path.join(dir,'V304-'+nom+(avant?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
+    fs.writeFileSync(path.join(dir,'V305-'+nom+(process.env.REFERENCE_V304==='1'||avant?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
     console.log('VUE-CAMERA',nom,JSON.stringify(r));
     return r
   }
@@ -178,5 +178,34 @@ module.exports=async function camera(p,dir){
   const crans=await p.ev(`(${cransParis})()`);
   console.log('CRANS',JSON.stringify(crans));
   assert.ok(crans.images>6&&crans.erreur<1&&Math.abs(crans.depart-crans.retour)<.01);
+  // Comparer les mêmes villes de part et d'autre du fleuve à échelle fixe.
+  await p.ev('S.paused=true;centerOn(N[NI.paris].x,N[NI.paris].y,1.1);true');
+  await p.waitForTimeout(3500);
+  const region=await p.ev(`(()=>{
+    const [x,y]=toScreen(N[NI.paris].x,N[NI.paris].y);
+    const verif=typeof exCadreConnu==='function';
+    let masque=null,nom=false;
+    if(verif){
+      const g=new Uint8Array(exW()*exH()).fill(1);
+      const vue=()=>exCadreConnu(g,10*EX_G,10*EX_G,15*EX_G,15*EX_G);
+      masque=[vue()];g[13*exW()+12]=0;masque.push(vue());g[13*exW()+12]=1;
+      g[8*exW()+10]=0;masque.push(vue());
+      masque.push(exCadreConnu(g,-1,0,30,30));
+      nom=!!etiquettesVilles.obtenir(N[NI.paris],16)
+    }
+    const ville=N[NI.paris],region=terroirs1607.region(ville.lon,ville.lat);
+    const logis=echelles1607.cultures.logisPrets?.(region)??null;
+    return {x,y,s:view.s,masque,nom,logis,centre:pickTown(x,y)===N[NI.paris],
+      defaut:!!cameraCarte.erreurs||!!cameraCarte.secours,jpeg:cv.toDataURL('image/jpeg',.92)}
+  })()`);
+  const {jpeg,...etat}=region;
+  console.log('REGION',JSON.stringify(etat));
+  fs.writeFileSync(path.join(dir,'V305-Region'+(process.env.REFERENCE_V304==='1'?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
+  assert.ok(region.centre&&!region.defaut&&Math.abs(region.s-1.1)<1e-5);
+  if(!avant&&process.env.REFERENCE_V304!=='1'){
+    assert.deepEqual(region.masque,[true,false,false,false]);
+    assert.ok(region.logis,'Maisons de la région de Paris préparées hors écran');
+    assert.ok(region.nom,'Libellé de Paris disponible')
+  }
   assert.deepEqual(p.errs,[])
 };

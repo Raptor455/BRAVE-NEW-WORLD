@@ -110,9 +110,26 @@ function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data,A=[0,.36,.66,.86];
   for(let k=0;k<n;k++){const v=d[k];if(!v)continue;const o=k*4,i=k%w,j=(k/w)|0,q=hash(i*3+1,j*5+2);D[o]=52+q*8;D[o+1]=45+q*6;D[o+2]=36+q*5;D[o+3]=255*Math.min(.9,A[v]+q*.05)}
   x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
-function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
+// Le voile est transparent sur les cases découvertes. En gros plan
+// vérifier le rectangle source, avec deux cases de garde pour les bords
+// interpolés. Le brouillard tactique reste géré par drawDynamic.
+function exCadreConnu(g,x,y,u,v){
+  const w=exW(),h=exH(),a=Math.floor(x/EX_G)-2,b=Math.floor(y/EX_G)-2;
+  const c=Math.ceil(u/EX_G)+2,d=Math.ceil(v/EX_G)+2;
+  if(a<0||b<0||c>w||d>h||(c-a)*(d-b)>16384)return false;
+  for(let j=b;j<d;j++)for(let i=a;i<c;i++)if(!g[j*w+i])return false;
+  return true
+}
+function exDraw(w,h,s){
+  if(!COLO_ON()||!isMajor(ME()))return;
   const gauche=-view.ox/s,haut=-view.oy/s;
-  extraitCarte(ctx,c,0,0,c.width*EX_G,c.height*EX_G,gauche,haut,gauche+w/s,haut+h/s);
+  const connu=exCadreConnu(exGet(ME()),gauche,haut,gauche+w/s,haut+h/s);
+  if(connu&&s>=6)return;
+  ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
+  if(!connu){
+    const c=exVeil();
+    extraitCarte(ctx,c,0,0,c.width*EX_G,c.height*EX_G,gauche,haut,gauche+w/s,haut+h/s)
+  }
   // découvertes nommées : sur la carte de qui les a vues
   if(s>.08&&s<6){const me=ME(),g=exGet(me),[x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h);exDCI();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.font='italic 600 12px Georgia, serif';
     for(const d of CO_DECOUV){if(d.c==null||!g[d.c]||d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;const X=view.ox+d.x*s,Y=view.oy+d.y*s;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,30,40,.6)';ctx.strokeText(d[1],X,Y);ctx.fillStyle='rgba(220,236,246,.95)';ctx.fillText(d[1],X,Y)}}
