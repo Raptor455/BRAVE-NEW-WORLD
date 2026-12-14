@@ -56,7 +56,7 @@ const paysage1607=(()=>{
     if(!im){
       const base=terroirs1607.feuillage({genre,ton:(variation+.3)/5,saison});
       const src=genre==='f'&&saison!=='vert'?campagne17.essence(saison,variation,base):base;
-      im=terroirs1607.toile(42,54);const gg=im.getContext('2d');
+      im=terroirs1607.toile(42,54);const gg=im.getContext('2d',{willReadFrequently:true});
       gg.imageSmoothingQuality='high';gg.drawImage(src,0,0,42,54);houppiers.set(cle,im)
     }
     const w=genre==='pin'?r*1.46:r*2.3,h=genre==='pin'?4.1*r:2.92*r;
@@ -237,6 +237,33 @@ const paysage1607=(()=>{
     if(cache.size>=96)cache.delete(cache.keys().next().value);
     cache.set(key,c);return c
   }
+  // À l'échelle régionale, un plan détaillé de 320 px pouvait être
+  // fabriqué pour chacun de dizaines de bourgs de trois pixels.
+  // Un petit dessin partagé par rang et palette conserve le rayon au sol.
+  const silhouettes=new Map();
+  function silhouette(n,s,R){
+    const nord=n.lat>46,cle=n.size*2+Number(nord);
+    let im=silhouettes.get(cle);
+    if(!im){
+      im=document.createElement('canvas');im.width=im.height=96;
+      const g=im.getContext('2d');g.translate(48,48);
+      const toit=nord?'#534744':'#a45132';
+      rond(g,'#372818aa',2,3,42,34);
+      rond(g,'#68533b',0,0,42,33);
+      rond(g,'#e2ca9b',0,-2,39,30);
+      rond(g,'#a7825e',0,-2,34,26);
+      for(const [x,y] of [[-16,-8],[15,-9],[-23,7],[22,9],[-8,17],[10,19]])maison(g,x,y,14,13,toit);
+      maison(g,0,3,21,22,'#853f2d');
+      if(n.size>=2){
+        g.fillStyle='#f4deb0';g.fillRect(-6,-25,11,19);
+        pol(g,toit,-9,-23,-1,-42,8,-23);
+        g.fillStyle='#392b22';g.fillRect(-3,-19,5,7)
+      }
+      silhouettes.set(cle,im)
+    }
+    const r=R/s*48/42;
+    ctx.save();nordDroit(n.x,n.y,true);ctx.drawImage(im,n.x-r,n.y-r,2*r,2*r);ctx.restore()
+  }
   function cite(n,s){
     const R=rayon(n,s);
     // Repère ponctuel lorsque le plan est plus petit qu'une lettre.
@@ -244,6 +271,10 @@ const paysage1607=(()=>{
       ctx.save();nordDroit(n.x,n.y,true);
       rond(ctx,'#342413',n.x,n.y,3.1/s);rond(ctx,'#f9dfaa',n.x,n.y,1.95/s);ctx.restore();
       return R
+    }
+    if(R<12||cameraCarte.rapide){
+      if(R>=12&&campagne17.apercu(n,s,R))return R;
+      silhouette(n,s,R);return R
     }
     const {b,d}=etat(n);
     ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));

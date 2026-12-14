@@ -92,7 +92,7 @@ for p in vendor.glob('*/package'):
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy(file,target)
 
-(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.1
+(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.2
 Extraire tout le ZIP dans un nouveau dossier, puis ouvrir index.html dans Chrome ou Edge.
 Dans la campagne, rapprochez-vous de Milan à la molette et donnez un ordre de marche.
 L'Atelier des régiments propose les onglets Livrées et Bibliothèque.

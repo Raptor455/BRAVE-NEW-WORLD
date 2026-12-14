@@ -31,10 +31,10 @@ const horizon20=(()=>{
   }
   let courant;
   const feux=[];
-  function preparer(w,h,s){
+  function preparer(w,h,s,mer=true){
     courant=ciel(...toWorld(w*.5,h*.5),s);feux.length=0;
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-    trainée(ctx,w,h,s,courant);ctx.restore();
+    if(mer)trainée(ctx,w,h,s,courant);ctx.restore();
     terres21.sol(ctx,w,h,s,courant)
   }
   function halo(g,x,y,a,b,ton,alpha){
@@ -49,9 +49,9 @@ const horizon20=(()=>{
   let nuages;
   function vapeurs(){
     if(nuages)return nuages;
-    const N=512,R=hasard(58018),c=toile(N,N),g=c.getContext('2d');
+    const N=256,R=hasard(58018),c=toile(N,N),g=c.getContext('2d',{willReadFrequently:true});
     for(const [n,op] of [[4,1],[8,.36],[16,.23],[32,.17],[64,.11],[128,.1],[256,.06]]){
-      const a=toile(n+2,n+2),q=a.getContext('2d'),v=q.createImageData(n+2,n+2);
+      const a=toile(n+2,n+2),q=a.getContext('2d',{willReadFrequently:true}),v=q.createImageData(n+2,n+2);
       const z=Array.from({length:n*n},()=>R()*255);
       for(let i=0;i<v.data.length;i+=4){
         v.data[i]=z[(floor(i/4/(n+2))%n)*n+(i/4%(n+2))%n];v.data[i+3]=255
@@ -60,9 +60,9 @@ const horizon20=(()=>{
     }
     const base=g.getImageData(0,0,N,N);
     nuages=[[236,236,215],[26,43,62],[255,187,100],[166,190,196]].map(rgb=>{
-      const i=toile(N,N),q=i.getContext('2d'),v=q.createImageData(N,N);
+      const i=toile(N,N),q=i.getContext('2d',{willReadFrequently:true}),v=q.createImageData(N,N);
       for(let j=0;j<v.data.length;j+=4){
-        v.data.set(rgb,j);v.data[j+3]=255*ss(82,190,base.data[j])
+        v.data[j]=rgb[0];v.data[j+1]=rgb[1];v.data[j+2]=rgb[2];v.data[j+3]=255*ss(82,190,base.data[j])
       }
       q.putImageData(v,0,0);return i
     });
@@ -71,7 +71,7 @@ const horizon20=(()=>{
   function nappe(g,w,h,s,im,alpha,facteur,dx,dy){
     if(alpha<.007)return;
     const m=g.createPattern(vapeurs()[im],'repeat');
-    const k=max(1.3,min(6,s*.041))*facteur;
+    const k=2*max(1.3,min(6,s*.041))*facteur;
     m.setTransform(new DOMMatrix([k,-.13*k,.31*k,.53*k,(view.ox+dx),(view.oy+dy)]));
     g.globalAlpha=alpha;g.fillStyle=m;g.fillRect(0,0,w,h)
   }
@@ -125,7 +125,7 @@ const horizon20=(()=>{
     }
     cleVoile=signature;
     if(!voile||voile.width!==W||voile.height!==H)voile=toile(W,H);
-    g=voile.getContext('2d');g.save();g.setTransform(W/w,0,0,H/h,0,0);g.clearRect(0,0,w,h);
+    g=voile.getContext('2d',{willReadFrequently:true});g.save();g.setTransform(W/w,0,0,H/h,0,0);g.clearRect(0,0,w,h);
     // Une pente de couleur du côté du soleil, des ombres froides à l'opposé.
     const gradient=g.createLinearGradient(est>0?0:w,h*.31,est>0?w:0,h*.69);
     gradient.addColorStop(0,'#150e40');gradient.addColorStop(.44,'#32192d');

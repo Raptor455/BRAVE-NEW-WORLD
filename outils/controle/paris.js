@@ -1,8 +1,8 @@
 // Campagne de France, profil Chromium isolé. Contrôler le retour de la caméra à chaque échelle.
 function sonderParis(){
-  const mesures=window.bancParis={durees:[],lentes:[],images:0,erreurs:[],tuiles:0,series:{}};
+  const mesures=window.bancParis={lentes:[],images:0,erreurs:[],tuiles:0,series:{}};
   addEventListener('error',e=>mesures.erreurs.push((e.error?.stack||e.message).slice(0,700)));
-  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte']){
+  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
     const fn=eval(nom);
     const sonde=new Proxy(fn,{apply(f,receveur,args){
       const t=performance.now(),s=view.s;
@@ -22,14 +22,14 @@ function sonderParis(){
 }
 function parcoursParis(zoom,marche){
   return new Promise(resolve=>{
-    const m=window.bancParis,n=N[NI.paris];
+    const m=window.bancParis;
     S.paused=!marche;S.speed=1;
     const t=performance.now(),depart=m.images,jour=S.day,dt=[],origine=toWorld(cv.clientWidth/2,cv.clientHeight/2);
-    let dernier=t,roue=0,err=0,fin=0;
+    let dernier=t,roue=0,err=0,fin=0,gestes=[];
     m.series={};m.lentes=[];m.tuiles=0;
     const frame=()=>{
       const now=performance.now();
-      dt.push(now-dernier);dernier=now;
+      if(ZT||roue&&!fin)gestes.push(now-dernier);dt.push(now-dernier);dernier=now;
       const [x,y]=toScreen(...origine);
       err=Math.max(err,Math.hypot(x-cv.clientWidth/2,y-cv.clientHeight/2));
       const cible=ZT?.s||view.s;
@@ -45,15 +45,39 @@ function parcoursParis(zoom,marche){
       const bilan=Object.entries(m.series).filter(([k,a])=>a.pic>8).map(([k,a])=>[k,a.n,Math.round(a.ms),Math.round(a.pic)]);
       const lentes=m.lentes.sort((a,b)=>b[1]-a[1]).slice(0,12);
       resolve({zoom,marche,roue,vue:view.s,pas:m.images-depart,jour:S.day-jour,pivot:err,
-        duree:Math.round(now-t),dt:[dt.length,quant(.5),quant(.95),quant(1)],tuiles:m.tuiles,
+        duree:Math.round(now-t),geste:Math.round(Math.max(...gestes,0)),dt:[dt.length,quant(.5),quant(.95),quant(1)],tuiles:m.tuiles,
         bilan,lentes,erreurs:m.erreurs.slice(0,3)});
     };
     requestAnimationFrame(frame)
   })
 }
+function panneParis(){
+  return new Promise(resolve=>{
+    const origine=S,jour=S.day,cible=55,copie=localStorage.getItem(SAVE);
+    const actif=drawLAEA,depart=bancParis.images;
+    let pannes=0,dessins=0;
+    const panne=new Proxy(actif,{apply(f,obj,args){
+      if(pannes++<2)throw Error('Panne de dessin simulée à Paris');
+      dessins++;return Reflect.apply(f,obj,args)
+    }});
+    drawLAEA=panne;reveillerCarte();
+    let tours=0;
+    function suite(){
+      if(++tours<12)return requestAnimationFrame(suite);
+      drawLAEA=actif;
+      const r={tours,essais:pannes,dessins,images:bancParis.images-depart,
+        secours:!!cameraCarte.secours,code:cameraCarte.erreurs||0,jour:S.day,
+        partie:S===origine&&S.day===jour&&Math.abs(view.s-cible)<.01,
+        sauvegarde:localStorage.getItem(SAVE)===copie,selection:pickTown(cv.clientWidth/2,cv.clientHeight/2)===N[NI.paris]};
+      resolve(r)
+    }
+    requestAnimationFrame(suite)
+  })
+}
 module.exports=async function paris(p,dir){
   const path=require('node:path'),assert=require('node:assert/strict');
-  const capture=nom=>p.screenshot({path:path.join(dir,'V302-'+nom+'.jpg'),quality:90});
+  const avant=process.env.REFERENCE_V31==='1';
+  const capture=nom=>p.screenshot({path:path.join(dir,'V302-'+nom+(avant?'Avant':'Apres')+'.jpg'),quality:90});
   await p.setViewportSize({width:1920,height:1080});
   await p.click('#chgNew');await p.click('#stPeo [data-peo=fra]');
   await p.ev(`(()=>{
@@ -70,7 +94,7 @@ module.exports=async function paris(p,dir){
     const r=await p.ev(`(${parcoursParis})(${z},${mouvement})`);
     console.log('PARIS',JSON.stringify(r));
     if(r.erreurs.length||p.errs.length||Math.abs(r.vue-z)>.01){
-      await capture('incident');
+      await capture('Incident');
       console.log('INCIDENT PARIS',JSON.stringify(p.errs));
     }
     assert.deepEqual(r.erreurs,[]);
@@ -81,7 +105,34 @@ module.exports=async function paris(p,dir){
     if(z===120&&!mouvement)await capture('Paris');
     if(z===55)await capture('Seine');
     const suite=await p.ev(`({zoom:view.s,erreurs:bancParis.erreurs.slice(-3),jours:S.day,images:bancParis.images,tuiles:TILES.size,reglages:[dpr,cv.width,cv.height]})`);
-    console.log('REPOS',JSON.stringify(suite));assert.deepEqual(suite.erreurs,[]);
+    console.log('REPOS',JSON.stringify(suite));
+    if(!avant)assert.ok(await p.ev('!cameraCarte.erreurs&&!cameraCarte.secours'));
+    assert.deepEqual(suite.erreurs,[]);
   }
+  assert.deepEqual(p.errs,[]);
+  const panne=await p.ev(`(${panneParis})()`);
+  console.log('PANNES',JSON.stringify(panne));
+  assert.ok(panne.partie&&panne.sauvegarde);
+  await p.ev('openMenu();true');
+  assert.ok(await p.locator('#mcard').isVisible());
+  if(avant){
+    assert.ok(panne.images===1&&p.errs.some(e=>e.includes('Panne de dessin simulée')));
+    return
+  }
+  assert.deepEqual(p.errs,[]);
+  assert.ok(panne.secours&&panne.images>=10&&panne.essais===2&&panne.code===2&&panne.selection);
+  await p.waitForTimeout(250);
+  await capture('Menu');
+  await p.click('#relancerCarte');
+  await p.waitForTimeout(600);
+  const relance=await p.ev(`({normal:!cameraCarte.secours&&!cameraCarte.perdu&&!cameraCarte.attendre,
+    menu:$('modal').hidden,erreurs:cameraCarte.erreurs,jour:S.day,zoom:view.s,
+    selection:pickTown(cv.clientWidth/2,cv.clientHeight/2)===N[NI.paris]})`);
+  console.log('COMMANDES',JSON.stringify(relance));
+  assert.ok(relance.normal&&relance.menu&&relance.selection&&relance.jour===panne.jour&&
+    relance.erreurs===2&&Math.abs(relance.zoom-55)<.01);
+  const retour=await p.ev(`(${parcoursParis})(120,true)`);
+  assert.ok(retour.jour>0&&retour.vue>119.99&&retour.pas>0);
+  assert.ok(await p.ev('cameraCarte.erreurs===2&&!cameraCarte.secours&&bancParis.erreurs.length===0'));
   assert.deepEqual(p.errs,[]);
 };

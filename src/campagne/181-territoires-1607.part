@@ -299,7 +299,7 @@ const campagne17=(()=>{
   // est plus basse sur l'eau et le caboteur porte une seule voile latine.
   function bateau(type){
     if(coques.has(type))return coques.get(type);
-    const im=terroirs1607.toile(384,288),g=im.getContext('2d');
+    const im=terroirs1607.toile(384,288),g=im.getContext('2d',{willReadFrequently:true});
     g.scale(12,12);g.translate(15,21);
     g.lineCap=g.lineJoin='round';
     const bois='#402519',corde='#382416e6',or='#efc67d';
@@ -615,6 +615,14 @@ const campagne17=(()=>{
     const p=decalages.get(n);
     return p&&p.s===s?[p.x,p.y]:[0,0]
   }
+  function apercu(n,s,R){
+    for(const {dessin,site} of villes.values())if(site===n){
+      const r=R*1.66/s;
+      ctx.save();nordDroit(n.x,n.y,true);ctx.drawImage(dessin,n.x-r,n.y-r,2*r,2*r);ctx.restore();
+      return true
+    }
+    return false
+  }
   function plan(n,s,b,d,R){
     const m=ctx.getTransform();
     const marge=(n.port?140:93)*Math.max(Math.hypot(m.a,m.c),Math.hypot(m.b,m.d));
@@ -631,9 +639,9 @@ const campagne17=(()=>{
     let im=villes.get(cle);
     if(!im){
       im=terroirs1607.toile(166*f,166*f);
-      const g=im.getContext('2d');g.translate(im.width*.5,im.height*.5);g.scale(f,f);
+      const g=im.getContext('2d',{willReadFrequently:true});g.translate(im.width*.5,im.height*.5);g.scale(f,f);
       const lot=quartier(g,n,b,d,region,{...A,saison,retrait:recul*4,echelle:Math.exp(pas/7)});
-      im={dessin:im,lot};villes.set(cle,im);
+      im={dessin:im,lot,site:n};villes.set(cle,im);
       if(villes.size>60)villes.delete(villes.keys().next().value)
     }
     ctx.save();ctx.translate(-r*cos(A.mer),-r*sin(A.mer));
@@ -1151,5 +1159,5 @@ const campagne17=(()=>{
       charroi(ctx,t+j*2,j%2===0,(e.b+j)%6);ctx.restore()
     }
   }
-  return {plan,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
+  return {plan,apercu,centrePort,essence,hameaux,convoi,route,terre,pont,riviere,bosquets,talus,bateau,preparer,habiller}
 })();

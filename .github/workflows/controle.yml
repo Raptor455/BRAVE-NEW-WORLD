@@ -39,8 +39,36 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
           npx --prefix outils/controle playwright install --with-deps chromium
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: reference31
+          ref: 94c4854248e7126fa1bbb19a37b82057c423fb1d
+      - name: Mesurer la V30.1 sur le même hôte
+        run: |
+          cp outils/controle/{controle,paris}.js reference31/outils/controle/
+          export NODE_PATH="$PWD/outils/controle/node_modules"
+          (cd reference31 && REFERENCE_V31=1 node outils/controle/controle.js seul=paris)
       - name: Zoom depuis la France jusqu’à Paris et retour à la carte régionale
         run: node outils/controle/controle.js seul=paris
+      - name: Réunir les vues au même cadrage
+        if: always()
+        run: cp reference31/outils/controle/rapport/V302*.jpg outils/controle/rapport/
+      - name: Examiner les captures du profil de test de la PR
+        if: github.head_ref == 'codex/anti-gel-v302' && always()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib
+          for scene in ('Paris', 'Seine', 'Incident', 'Menu'):
+              for version in ('Avant', 'Apres'):
+                  nom = 'V302-' + scene + version
+                  image = pathlib.Path('outils/controle/rapport', nom + '.jpg')
+                  if image.is_symlink() or not image.is_file():
+                      continue
+                  data = base64.b64encode(image.read_bytes()).decode('ascii')
+                  for i in range(0, len(data), 4096):
+                      print(f"VUE30 {nom} {i} {len(data)} {data[i:i+4096]}")
+          PY
       - name: Mesurer et jouer la campagne
         env:
           NODE_PATH: outils/controle/node_modules
@@ -87,7 +115,7 @@ jobs:
           node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
-          name: Brave-New-World-V30.1-Hors-ligne
+          name: Brave-New-World-V30.2-Hors-ligne
           path: portable/
           if-no-files-found: error
           retention-days: 30
