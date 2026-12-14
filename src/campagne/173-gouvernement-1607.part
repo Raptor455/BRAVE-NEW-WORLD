@@ -141,7 +141,8 @@ const conseil30=(()=>{
     S.own[n.id]=null;territoryDirty=true;
     for(const r of [S.ord,S.bq,S.q,S.conq,S.popRes,S.com?.cpt,S.com?.sup])if(r)delete r[n.id];
     S.armies=S.armies.filter(a=>!(a.g&&a.side===f&&a.at===n.i));
-    R.villes[n.id].maitre=null;x.paix=limite(x.paix-4);
+    R.villes[n.id].maitre=null;
+    if((x.choc||0)<=mois()){x.paix=limite(x.paix-4);x.choc=mois()+3}
     note(f,x,n.n+' proclame son indépendance. Le trésor et la garnison perdent la place.',true)
   }
   function outremer(f,x,villes,R,m){
@@ -153,7 +154,11 @@ const conseil30=(()=>{
       // Une place isolée se plaint, mais la seule absence d'arrivages ne suffit
       // pas à déclencher la sécession de toute l'Amérique la même année.
       const isolement=fourni?-2:z.liberte<50+n.i%11?1:0;
-      const tensions=changement+isolement+(x.paix<40?2:0)+(S.siege?.[n.id]?4:0)-(foire?4:0);
+      // Les plaintes isolées s'apaisent entre les crises. Une régence ou
+      // une guerre divise le gouvernement, avec un décalage entre les places.
+      const crise=x.paix<40&&(x.crise||x.guerre)&&(m+n.i)%3===0;
+      const retour=z.statut==='direct'&&z.liberte>=61&&!x.guerre&&!x.crise&&x.paix>=40?1:0;
+      const tensions=changement+isolement+(crise?2:0)+(S.siege?.[n.id]?4:0)-(foire?4:0)-retour;
       if(m%3===0)population(n,z,Math.round(z.pop*((fourni?.004:0)+(z.statut==='assemblee'?.004:0)-(z.rupture?.01:0))));
       z.liberte=limite(z.liberte+tensions,0,100);
       if(z.rupture&&z.liberte<70){
@@ -183,10 +188,13 @@ const conseil30=(()=>{
   }
   function ration(a){return consommation(a,lire(a.side),S.day)}
   function budget(f,x,d){
-    const fisc=(x.lois[2]?3:0)-x.lois.filter(Boolean).length+
+    // Accord fiscal des trois ordres. Le bonus disparaît dès que l'un
+    // des bénéficiaires refuse le compromis.
+    const accord=x.lois.every(Boolean)&&Math.min(...x.ordres)>=50?2:0;
+    const fisc=accord+(x.lois[2]?3:0)-x.lois.filter(Boolean).length+
       (x.pouvoir>=74?2:x.pouvoir<40?-2:0)+(x.paix>=72?2:x.paix<40?-3:0);
     const frais=service(f,x,d),crise=(x.crise?4:0)+(x.guerre?8:0);
-    return {fisc,frais,crise,net:fisc-frais-crise}
+    return {fisc,accord,frais,crise,net:fisc-frais-crise}
   }
   function ravitailler(f,x,m){
     if(!x.train||x.train.m>m)return;
@@ -229,8 +237,9 @@ const conseil30=(()=>{
   // niveau de menace actuel tant qu'une nouvelle enquête n'est pas engagée.
   const faible=x=>x.ordres.indexOf(Math.min(...x.ordres));
   function indices(x,m){
-    if(x.enquete&&m-x.enquete.m<3)return {source:'Enquête du mois '+(x.enquete.m+1),
+    if(x.enquete&&m-x.enquete.m<3&&!x.guerre)return {source:'Enquête · '+MONTHS[cal(x.enquete.m*30).mo].toLowerCase()+' '+cal(x.enquete.m*30).year,
       texte:noms[x.enquete.ordre]+' · '+x.enquete.valeur+'/100',fiable:true};
+    if(x.guerre)return {source:'Guerre civile',texte:'Soulèvement déclaré · '+noms[x.guerre.ordre],fiable:true};
     const bruit=((m*7+x.mandat*11)%29)-14;
     const niveau=limite(Math.floor((x.complot+bruit)/20)*20,0,80);
     return {source:'Rumeurs · estimation',texte:niveau+' à '+(niveau+20)+'/100',fiable:false}

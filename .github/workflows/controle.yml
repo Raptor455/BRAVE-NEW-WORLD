@@ -22,6 +22,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  navigateur:
+    name: Édition portable hors ligne
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assembler et préparer les mêmes dépendances que le lanceur
+        run: |
+          python3 outils/assembler.py --verifier
+          mkdir -p vendor
+          cd vendor
+          for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
+            f=$(npm pack --ignore-scripts -q "$p")
+            d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
+          done
+          cd ..
+          python3 outils/hors-ligne.py vendor portable
+      - name: Ouvrir index.html sans serveur et reprendre la partie
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
+          node outils/controle/hors-ligne.js portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Brave-New-World-V30-Hors-ligne
+          path: portable/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reprise-navigateur
+          path: reprise-navigateur.jpg
+
   gouvernement:
     name: Gouvernement de 1607
     runs-on: ubuntu-latest

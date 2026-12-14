@@ -34,8 +34,8 @@ function gouvernement1607(){
         <path d="M0 36H360" stroke="#b59258" stroke-dasharray="4 6"/>
         <polyline fill="none" stroke="#96d6b9" stroke-width="2.5" points="${points.map((v,i)=>`${2+356*i/(points.length-1)},${58-v*.56}`).join(' ')}"/></svg>`:'';
       detail=titre('Prochaine clôture',prochain+' · estimation à positions constantes')+
-        ligne('États et administration',signe(g.fisc)+' or')+ligne('Train de campagne','−'+g.frais+' or')+
-        ligne('Régence et conflit intérieur','−'+g.crise+' or')+ligne('Effet sur le budget ordinaire',or(signe(g.net)+' or'))+
+        ligne('États et administration',signe(g.fisc)+' or')+ligne('Train de campagne',signe(-g.frais||0)+' or')+
+        ligne('Régence et conflit intérieur',signe(-g.crise||0)+' or')+ligne('Effet sur le budget ordinaire',or(signe(g.net)+' or'))+
         `<p>Ce montant figure déjà dans le budget des Marchés après la première décision ou clôture.</p>`+
         barre('Stabilité',x.paix,'Tendance vers '+C.mouvements(x).cible+' selon l’appui, les crises et les pénuries.',x.paix<45)+trait+
         (points.length>1?`<small>${points.length} clôtures · le trait marque le seuil de 40.</small>`:'')+
@@ -52,7 +52,7 @@ function gouvernement1607(){
         C.noms.map((nom,i)=>barre(nom,x.ordres[i],(x.lois[i]?'◆ '+C.lois[i]+' · '+C.effets[i]:'Aucun privilège')+
           (x.revision[i]>m?' · révision le '+date(x.revision[i]*30):''),x.ordres[i]<35)).join('')+
         barre('Autorité',x.pouvoir,'Sous 40, le fisc perd 2 or par mois. À partir de 74, il en gagne 2. Au-delà de 75, la fronde progresse.',x.pouvoir<40||x.pouvoir>75)+
-        ligne('Solde des institutions',signe(g.fisc)+' or / mois')
+        ligne('Solde des institutions',signe(g.fisc)+' or / mois')+`<p>${g.accord?'Accord actif. ':''}Les trois privilèges réunis rapportent 2 or supplémentaires par mois si chaque ordre soutient le pouvoir à 50 ou plus.</p>`
     }else if(page==='province'||page==='colonie'){
       const col=page==='colonie';
       const liste=col?ouest:eu;
@@ -114,7 +114,7 @@ function gouvernement1607(){
       detail+=choisir(opts,defaut(page,''),'Cour alliée ou liée par traité')||'<p>Pour obtenir une garantie, concluez un traité ou une alliance avec une autre cour.</p>'
     }else if(page==='agents'){
       const guerre=x.guerre;
-      detail=titre(aide.source,aide.texte)+choisir(C.noms.map((v,i)=>[String(i),v+' · appui '+x.ordres[i]]),defaut(page,'0'),'Ordre visé')+
+      detail=titre(aide.source,aide.texte)+choisir(C.noms.map((v,i)=>[String(i),v+' · appui '+x.ordres[i]]),defaut(page,guerre?String(guerre.ordre):'0'),'Ordre visé')+
         '<p>La fronde grandit si un ordre tombe sous 35, si la stabilité tombe sous 40, pendant une régence ou en cas de disette étendue. À 90, les villes peuvent se soulever.</p>';
       if(guerre){
         detail+=barre('Force de la rébellion',guerre.force,'Meneur · '+C.noms[guerre.ordre],true)+
@@ -126,7 +126,7 @@ function gouvernement1607(){
       const actes=C.choix(f,x,page,ids[page]||'',m);
       suite=titre('Actes du Conseil',x.actes[page]===m?'Nouvel acte possible le '+prochain+'.':'Choisissez un acte pour ce mois.')+
         (sansActes?'<p>Les actes apparaîtront avec votre première ville.</p>':actes.map(a=>`<button class="avis30" data-acte30="${a.k}" ${a.raison?'disabled':''}>
-          <strong>${esc(a.nom)}<span>${a.cout?a.cout+' or':'—'}</span></strong><small>${esc(a.effet)}</small>${a.raison?'<small class="or30">'+esc(a.raison)+'</small>':''}</button>`).join(''))
+          <strong>${esc(a.nom)}<span>${a.cout?a.cout+' or':'—'}</span></strong><small>${esc(a.effet)}</small>${a.raison&&!(x.actes[page]===m&&a.raison.startsWith('Un acte'))?'<small class="or30">'+esc(a.raison)+'</small>':''}</button>`).join(''))
     }
     modal(`<div id="interieur30"><header>${PEO_EMB(f,50)}<div><small>${esc(sideName(f))} &nbsp; · &nbsp; ${date(S.day)}</small>
       <h2>Gouvernement</h2></div><div class="chiffres30">${chiffre(nombres(S.gold[f])+' or','Trésor')}${chiffre(x.paix,'Stabilité')}${chiffre(x.pouvoir,'Autorité')}</div></header>
@@ -202,6 +202,15 @@ if(MONDE){
   #interieur30 [role=status]{color:#a8debf;margin:7px 0}
   #interieur30 footer{border-top:1px solid var(--filet30);margin:12px 0 0;padding-top:10px}
   #interieur30 #mClose{margin-left:auto}
+  #mcard #interieur30 nav button{background:#102529!important;border-color:#a5845944!important;color:#dfdfd0!important}
+  #mcard #interieur30 nav button:is([aria-pressed=true],:hover){background:#e4c389!important;color:#152e30!important;text-shadow:none!important}
+  #mcard #interieur30 .avis30{background:linear-gradient(105deg,#244043,#1a3438)!important;border-color:#8d815a66!important;border-left:3px solid #9eb4a4!important}
+  #mcard #interieur30 .avis30:disabled{background:#10262a!important}
+  #mcard #interieur30 .avis30.grave30{background:linear-gradient(105deg,#522c24,#312523)!important;border-left-color:#e19a74!important}
+  #mcard #interieur30 .avis30:enabled:hover{background:#345154!important;border-color:#ebc783!important}
+  #mcard #interieur30 .notes30 p{display:flex;flex-wrap:wrap;gap:7px}
+  #mcard #interieur30 .notes30 small{min-width:96px;color:var(--or30)}
+  #mcard #interieur30 .chiffres30{column-gap:24px!important}
   @media(max-width:790px){
     #interieur30 .colonnes30{grid-template-columns:100%;gap:12px}
     #interieur30 section+section{padding:12px 0 0;border-left:none;border-top:1px solid var(--filet30)}
