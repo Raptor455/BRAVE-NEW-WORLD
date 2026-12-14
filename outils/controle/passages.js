@@ -30,6 +30,11 @@ function instrumenter(){
         passage:!!cameraCarte.passage,jpeg:cv.toDataURL('image/jpeg',.92)};
       suivi.cliche=false
     }
+    if(suivi.fin&&!ZT&&cameraCarte.rapide&&cameraCarte.niveau===1){
+      const [x,y]=toScreen(a.x,a.y);
+      suivi.fond={x,y,s:view.s,passage:!!cameraCarte.passage,jpeg:cv.toDataURL('image/jpeg',.92)};
+      suivi.fin=false
+    }
     return r
   };
   return {pays:ME(),date:cal(S.day),armee:troupe.name,ordre:b.id}
@@ -92,13 +97,18 @@ module.exports=async function passages(p,dir){
   for(const [nom,s,sens] of [['Strategie',.655,-120],['Terrain',10.48,-120],['Recul',12.72,120]]){
     await placer(s);
     await p.mouse.move(800,450);
-    await p.ev('traverse.photo=null;traverse.cliche=true;true');
+    await p.ev(`traverse.photo=null;traverse.cliche=true;traverse.fin=${nom==='Strategie'};true`);
     await p.mouse.wheel(0,sens);
     await p.waitForFunction(()=>!!window.traverse.photo,null,{timeout:4500});
     const r=await p.ev('traverse.photo');photo(nom,r);
     assert.ok(Math.hypot(r.x-800,r.y-450)<1);
     if(!avant)assert.ok(r.passage);
-    await p.waitForFunction(()=>!window.traverse.cliche);
+    await p.waitForFunction(()=>!window.traverse.cliche&&!window.traverse.fin);
+    if(nom==='Strategie'){
+      const fond=await p.ev('traverse.fond');
+      assert.ok(!fond.passage&&Math.hypot(fond.x-800,fond.y-450)<1);
+      photo('Fond',fond)
+    }
     await p.waitForTimeout(800)
   }
   // Échantillonner le fond seul, sans villes ni tuiles. L'intérieur

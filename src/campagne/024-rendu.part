@@ -159,6 +159,10 @@ function imageCarte(now,avance){
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
   const fondu=MONDE&&c.fondu>0&&!c.incomplete;
+  // À la fin du lissage en pause, attendre le retour de la vue nette
+  // sans agrandir à nouveau le même dessin à chaque rafraîchissement.
+  if(rapide&&c.rapide&&S.paused&&!ZT&&!drag&&!c.passage&&cle===c.vue&&
+     !c.reveil&&!avance&&!PERFHUD?.test&&!MD_DIRTY.length&&cadreValide(c.cadre))return;
   const actif=avance||rapide||c.rapide||fondu||c.reveil||cle!==c.vue||c.selection!==sel||
     c.preview!==preview||territoryDirty||PERFHUD?.test||!!MD_DIRTY.length;
   c.rapide=rapide;
@@ -238,13 +242,25 @@ function commencerPassage(precedent){
   }
   c.passage={b,debut:null,s:view.s}
 }
+function estomperBords(im,part,[gauche,droite,haut,bas]=[0,0,0,0]){
+  const g=im.getContext('2d'),w=im.width,h=im.height,e=Math.min(w,h)*part;
+  g.save();g.resetTransform();g.globalCompositeOperation='destination-in';
+  for(const [a,i,j,u,v,r,l] of [[gauche,0,0,e,0,e,h],[droite,w,0,w-e,0,-e,h],
+                               [haut,0,0,0,e,w,e],[bas,0,h,0,h-e,w,-e]]){
+    if(a===1)continue;
+    const masque=g.createLinearGradient(i,j,u,v);
+    masque.addColorStop(0,'rgba(0,0,0,'+a+')');masque.addColorStop(1,'#000');
+    g.fillStyle=masque;g.fillRect(i,j,r,l)
+  }
+  g.restore()
+}
 function fondrePassage(){
   const c=cameraCarte,p=c.passage,{b}=p;
   const maintenant=performance.now();
   if(p.debut===null)p.debut=maintenant;
   const distance=Math.abs(Math.log(view.s/p.s));
   const temps=Math.max((maintenant-p.debut)/120,distance/.23);
-  if(temps>=1||!cadreValide(b)){c.passage=null;return}
+  if(temps>=.90||!cadreValide(b)){c.passage=null;return}
   const [x,y]=nordCentre(),k=view.s/b.s;
   const ox=cv.clientWidth*(1-k)/2+(b.x-x)*NORD_X*view.s;
   const oy=cv.clientHeight*(1-k)/2+(y-b.y)*NORD_Y*view.s;
@@ -252,14 +268,7 @@ function fondrePassage(){
   if(k<1&&!p.bords){
     // Le dézoom dévoile du terrain au-delà des bords précédents.
     // Estomper une fois la bordure du tampon désormais retiré.
-    const im=b.image,g=im.getContext('2d'),w=im.width,h=im.height,e=Math.min(w,h)*.12;
-    g.save();g.resetTransform();g.globalCompositeOperation='destination-in';
-    for(const [i,j,u,v,a,l] of [[0,0,e,0,e,h],[w,0,w-e,0,-e,h],[0,0,0,e,w,e],[0,h,0,h-e,w,-e]]){
-      const masque=g.createLinearGradient(i,j,u,v);
-      masque.addColorStop(0,'transparent');masque.addColorStop(1,'#000');
-      g.fillStyle=masque;g.fillRect(i,j,a,l)
-    }
-    g.restore();p.bords=true
+    estomperBords(b.image,.12);p.bords=true
   }
   ctx.save();ctx.setTransform(f,0,0,f,ox*dpr,oy*dpr);
   ctx.globalAlpha=(c.rafale?.53:.80)*(1-ss(0,1,temps));
@@ -315,7 +324,7 @@ function recadrageCarte(){
   const base=cameraCarte.cadre;
   if(!cameraCarte.rapide||drag||!NORD||nordGL.actif||!cadreValide(base)||
     base.niveau!==cameraCarte.niveau||PERFHUD?.test)return false;
-  if(!S.paused&&performance.now()-base.t>105)return false;
+  if(!S.paused&&performance.now()-base.t>132)return false;
   return appliquerCadre()
 }
 function appliquerCadre(){
@@ -370,8 +379,12 @@ function nordGrille(w,h){
   if(nordGrille.cache?.cle===cle)return nordGrille.cache;
   // À l'échelle régionale, agrandir les mailles seulement quand
   // la courbure à l'écran diminue. Conserver le maillage du monde.
-  const mouvement=Math.max(146,Math.sqrt(w*h/60),Math.min(410,Math.sqrt(s*24500)),Math.sqrt(s*8600));
-  const pas=Math.min(700,transit?mouvement:Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*8600)));
+  const mouvement=Math.max(146,Math.sqrt(w*h/60),Math.min(460,Math.sqrt(s*28000)),Math.sqrt(s*13200));
+  // Aux latitudes tempérées la déformation varie plus lentement.
+  // Resserrer les mailles vers les pôles et en vue du monde.
+  const latitude=Math.min(1,Math.max(0,(Math.abs(p)+h/(2*NORD_Y*s)-60)/18));
+  const stable=Math.max(55,Math.sqrt(w*h/450),Math.sqrt(s*(16500-7900*latitude)));
+  const pas=Math.min(700,transit?mouvement:stable);
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
