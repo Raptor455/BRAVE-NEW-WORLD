@@ -82,9 +82,25 @@ const echelles1607=(function creerEchelles(){
       }
       ctx.lineWidth=3.1*z;ctx.strokeStyle='#ffe6ac7a';ctx.stroke();
       ctx.lineWidth=1.45*z;ctx.strokeStyle='#342c24';ctx.stroke();
-      ctx.lineWidth=1.85*z;ctx.strokeStyle='#192e32';ctx.stroke(landSmooth)
+      ctx.lineWidth=1.85*z;ctx.strokeStyle='#192e32';
+      for(const {p,b} of COAST)if(b[0]<=x1&&b[2]>=x0&&b[1]<=y1&&b[3]>=y0)ctx.stroke(p)
     }
     ctx.restore()
+  }
+  function pays(w,h,s){
+    const im=atlas(),destination=ctx;
+    const cle=[s,view.ox,view.oy,w,h,dpr].join('/');
+    const c=cache.cadre||(cache.cadre=document.createElement('canvas'));
+    if(cache.cle!==cle){
+      c.width=ctx.canvas.width;c.height=ctx.canvas.height;
+      try{
+        ctx=c.getContext('2d');
+        fond(w,h,im);
+        frontieres(w,h,s);
+        cache.cle=cle
+      }finally{ctx=destination}
+    }
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0)
   }
   function capitales(w,h,s){
     if(HIST1607.actif)return;
@@ -340,5 +356,5 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
+  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,transit}
 })();

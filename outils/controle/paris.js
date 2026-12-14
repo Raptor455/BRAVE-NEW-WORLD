@@ -2,7 +2,7 @@
 function sonderParis(){
   const mesures=window.bancParis={lentes:[],images:0,erreurs:[],tuiles:0,series:{}};
   addEventListener('error',e=>mesures.erreurs.push((e.error?.stack||e.message).slice(0,700)));
-  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','fineDetail','campagne17.bosquets','campagne17.route','campagne17.talus','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
+  for(const nom of ['draw','imageCarte','drawLAEA','drawDynamic','drawTowns','drawStatic','drawVillagesDyn','drawVillagesStatic','fineDetail','littoral19.embouchure','campagne17.riviere','paintRelief','campagne17.bosquets','campagne17.route','campagne17.talus','drawChemins','drawRoads','vie1607','perfTiles','renderTileAt','computeVis','tick','nordGrille','drawSieges','decorsCarte','nomsLointains','drawFleets','flDraw','drawNav','formation','colonne1607','genCard','drawLevel','stepZoom','recadrageCarte','littoral19.houle','horizon20.preparer','horizon20.fin','terres21.air','terres21.sol','campagne17.plan','paysage1607.cite','paysage1607.cultures']){
     const fn=eval(nom);
     const sonde=new Proxy(fn,{apply(f,receveur,args){
       const t=performance.now(),s=view.s;

@@ -166,6 +166,12 @@ function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
   if(MONDE&&cameraCarte.rapide)return;
+  // Un worker lancé peut encore être en train de charger son relief.
+  // Ne pas refaire le même travail sur le fil des commandes.
+  if(MONDE&&!PERF.ok&&!PERF.fail&&PERF.W.length){
+    if(!PERF.attente)PERF.attente=performance.now();
+    if(performance.now()-PERF.attente<1500)return
+  }
   const moving=!!ZT||now-lastVT<140;
   // vue visée par le zoom en cours
   let tv=view,TL=L;if(ZT){const keep=view;view={s:view.s,ox:view.ox,oy:view.oy};try{zoomAt(ZT.mx,ZT.my,ZT.s/view.s);tv=view}finally{view=keep}TL=lvlOf(ZT.s)}

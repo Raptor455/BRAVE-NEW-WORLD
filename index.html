@@ -5717,6 +5717,9 @@ function drawLAEA(w,h){
   }
   if(MONDE){
     mdFrame();
+    // Démarrer les calculs de relief dès la première vue stable. La
+    // première tuile rapprochée ne doit pas lancer les deux workers.
+    if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
     if(view.s>=.71)echelles1607.cultures.pret(...toWorld(w*.5,h*.5))
   }
   if(territoryDirty){buildOwnerPaths();TGEN++}
@@ -5725,8 +5728,7 @@ function drawLAEA(w,h){
   const vk=s+'|'+view.ox+'|'+view.oy;if(vk!==lastV){lastV=vk;lastVT=now}
   if(MONDE&&echelles1607.niveau(s)===0){
     cameraCarte.incomplete=false;
-    echelles1607.fond(w,h,echelles1607.atlas());
-    echelles1607.frontieres(w,h,s);
+    echelles1607.pays(w,h,s);
     echelles1607.capitales(w,h,s);
     const inV=(x,y,m)=>x*s+view.ox>-m*s&&x*s+view.ox<w+m*s&&y*s+view.oy>-m*s&&y*s+view.oy<h+m*s;
     ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
@@ -5734,8 +5736,7 @@ function drawLAEA(w,h){
     return
   }
   // Le monde a déjà un fond continu dans relief.c.
-  if(!MONDE)
-  {const keep=view;view={s:2**LMIN,ox:0,oy:0};const [a0,a1,b0,b1]=[0,Math.ceil(MW*2**LMIN/TS),0,Math.ceil(MH*2**LMIN/TS)];view=keep;
+  if(!MONDE){const keep=view;view={s:2**LMIN,ox:0,oy:0};const [a0,a1,b0,b1]=[0,Math.ceil(MW*2**LMIN/TS),0,Math.ceil(MH*2**LMIN/TS)];view=keep;
     for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++){const T=TILES.get(LMIN+'/'+i+'/'+j);if(!tileOK(T)&&(!T||!draw._init))renderTileAt(LMIN,i,j)}draw._init=true}
   const miss0=(()=>{let m=0;const [i0,i1,j0,j1]=tileRange(L,w,h,0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!tileOK(TILES.get(L+'/'+i+'/'+j))&&tuileUtile(i,j,L))m++;return m})();
   // tuiles à dessiner : celles qui manquent à l'écran (du centre vers les bords), puis une couronne autour
@@ -5841,7 +5842,10 @@ function drawStatic(w,h,T){
   if(MONDE){const omax=s<.15?1:s<.4?2:s<1?3:s<2.5?4:5;for(const L of MD_LAKES){if(!L.b){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of L.P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}L.b=[a,b,c,d]}
       if(L.b[2]<vx0||L.b[0]>vx1||L.b[3]<vy0||L.b[1]>vy1)continue;ctx.beginPath();L.P.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
     for(let k=0;k<RIV.length;k++){const o=RIVO[k],b=RIVD[k].b;if(o>omax||b[2]<vx0-4||b[0]>vx1+4||b[3]<vy0-4||b[1]>vy1+4)continue;const r=RIV[k],w=rw*[0,2.2,1.6,1.2,.9,.7][o];
-      const fin=s>=12?littoral19.embouchure(k):null;
+      // Un grand fleuve peut traverser toute la région. L'embouchure
+      // ne modifie que la fin de son ultime segment, à proximité du rivage.
+      const bout=r[r.length-1];
+      const fin=s>=12&&!cameraCarte.interieur&&inV(bout[0],bout[1],6)?littoral19.embouchure(k):null;
       rivPath(r,fin);if(s>=12){
         campagne17.riviere(ctx,w,z);
         if(fin&&inV(fin.X,fin.Y,3))littoral19.estuaire(ctx,fin);
@@ -13124,6 +13128,12 @@ function perfTilesOf(L,v,w,h,pad){const keep=view;view=v;const r=tileRange(L,w,h
 function perfTiles(L,w,h,miss0,now,lastVT){
   if(!PERF.ok&&!PERF.fail&&!PERF.W.length)perfStartWorkers();
   if(MONDE&&cameraCarte.rapide)return;
+  // Un worker lancé peut encore être en train de charger son relief.
+  // Ne pas refaire le même travail sur le fil des commandes.
+  if(MONDE&&!PERF.ok&&!PERF.fail&&PERF.W.length){
+    if(!PERF.attente)PERF.attente=performance.now();
+    if(performance.now()-PERF.attente<1500)return
+  }
   const moving=!!ZT||now-lastVT<140;
   // vue visée par le zoom en cours
   let tv=view,TL=L;if(ZT){const keep=view;view={s:view.s,ox:view.ox,oy:view.oy};try{zoomAt(ZT.mx,ZT.my,ZT.s/view.s);tv=view}finally{view=keep}TL=lvlOf(ZT.s)}
@@ -28749,9 +28759,25 @@ const echelles1607=(function creerEchelles(){
       }
       ctx.lineWidth=3.1*z;ctx.strokeStyle='#ffe6ac7a';ctx.stroke();
       ctx.lineWidth=1.45*z;ctx.strokeStyle='#342c24';ctx.stroke();
-      ctx.lineWidth=1.85*z;ctx.strokeStyle='#192e32';ctx.stroke(landSmooth)
+      ctx.lineWidth=1.85*z;ctx.strokeStyle='#192e32';
+      for(const {p,b} of COAST)if(b[0]<=x1&&b[2]>=x0&&b[1]<=y1&&b[3]>=y0)ctx.stroke(p)
     }
     ctx.restore()
+  }
+  function pays(w,h,s){
+    const im=atlas(),destination=ctx;
+    const cle=[s,view.ox,view.oy,w,h,dpr].join('/');
+    const c=cache.cadre||(cache.cadre=document.createElement('canvas'));
+    if(cache.cle!==cle){
+      c.width=ctx.canvas.width;c.height=ctx.canvas.height;
+      try{
+        ctx=c.getContext('2d');
+        fond(w,h,im);
+        frontieres(w,h,s);
+        cache.cle=cle
+      }finally{ctx=destination}
+    }
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0)
   }
   function capitales(w,h,s){
     if(HIST1607.actif)return;
@@ -29007,7 +29033,7 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,afficher,atlas,fond,frontieres,capitales,armees,transit}
+  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,transit}
 })();
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{
