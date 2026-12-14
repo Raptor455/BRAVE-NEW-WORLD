@@ -71,6 +71,7 @@ function comMonthly(){const C=comInit(),SL=sidesList();COM_PC.clear();
   // colonies : production, consommation des produits d'Europe
   for(const n of N){if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=comSt(n.id),P=comProdC(n);
     let k=S.siege&&S.siege[n.id]?0:S.block&&S.block[n.id]&&S.block[n.id].side!==o?.5:1;
+    if(S.conseil30)k*=conseil30.part(n,o);
     for(const g in P)comAdd(st,g,P[g]*k);
     const need=Math.round(.3*(n.size+1)*10)/10;if((st.manuf||0)>=need){comAdd(st,'manuf',-need);C.sup[n.id]=Math.floor(S.day)}}
   // comptoirs : traite avec les nations voisines (fourrures au nord, tabac au sud), payée en produits d'Europe ou en or
@@ -99,6 +100,7 @@ function comTrade(){const C=comV(),cnt=new Map(),L=[];
 // expéditions : l'intérieur vers le port le plus proche (canots au nord, caravanes au sud), puis le port vers l'Europe
 function comDispatch(only){const C=comV();
   for(const n of N){if(only&&n.id!==only)continue;if(n.col||!comAmer(n))continue;const o=ownerN(n.i);if(!comPow(o))continue;const st=C.st[n.id];if(!st)continue;
+    if(S.conseil30&&!conseil30.part(n,o))continue;
     const exp={};let v=0;for(const g of MCK){if(g==='argent'&&comFlotaSide()===o)continue;if((st[g]||0)>=.5){exp[g]=Math.floor(st[g]*10)/10;v+=exp[g]*comPrice(g)}}
     if(!v||comBusy(n.id,o))continue;
     if(!n.port){if(v<(only?.5:4))continue;const p=comPortOf(n,o);if(!p)continue;for(const g in exp)comAdd(st,g,-exp[g]);
@@ -136,7 +138,7 @@ function comFlota(){const s=comFlotaSide();if(!s)return;const mo=cal(Math.floor(
   if(!A)A={id:null,n:'La Havane',x:hv[0],y:hv[1],anch:hv};
   let B=null,bd=1e9;for(const n of N)if(n.port&&!comAmer(n)&&ownerN(n.i)===s){const d=Math.hypot(n.x-sv[0],n.y-sv[1]);if(d<bd){bd=d;B=n}}if(!B)return;
   // l'argent de toutes les colonies espagnoles, le sucre et le tabac des îles, rassemblés à La Havane
-  const cargo={};let mines=false;for(const n of N){if(!comAmer(n)||ownerN(n.i)!==s)continue;const st=C.st[n.id];if((comProdC(n).argent||0)>0)mines=true;if(!st)continue;
+  const cargo={};let mines=false;for(const n of N){if(!comAmer(n)||ownerN(n.i)!==s||S.conseil30&&!conseil30.part(n,s))continue;const st=C.st[n.id];if((comProdC(n).argent||0)>0)mines=true;if(!st)continue;
     if(st.argent>0){comAdd(cargo,'argent',st.argent);st.argent=0}
     if(n.lat<30)for(const g of ['sucre','tabac'])if(st[g]>0){comAdd(cargo,g,st[g]);st[g]=0}}
   // les mines du Mexique et du Pérou, tant que la carte ne les porte pas

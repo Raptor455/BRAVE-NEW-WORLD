@@ -1,0 +1,222 @@
+/* ================= GOUVERNEMENT 1607 · CONSEIL ================= */
+function gouvernement1607(){
+  const C=conseil30,f=ME();
+  if(!C.actif(f))return;
+  const titres={bilan:'Conseil du royaume',...C.rubriques};
+  const nombres=q=>Math.round(q).toLocaleString('fr-FR');
+  const signe=q=>(q>0?'+':'')+nombres(q);
+  const date=d=>{const a=cal(Math.floor(d));return (a.dm===1?'1er':a.dm)+' '+MONTHS[a.mo].toLowerCase()+' '+a.year};
+  const ids={},or=v=>`<b class="or30">${v}</b>`;
+  const ligne=(nom,v)=>`<div class="ligne30"><span>${nom}</span><b>${v}</b></div>`;
+  const barre=(label,v,texte='',danger=false)=>`<div class="barre30">${ligne(label,v+' / 100')}<div class="piste30"><i style="width:${v}%;background:${danger?'#e19a74':'#8cc9b6'}"></i></div><small>${texte}</small></div>`;
+  const titre=(v,s)=>`<h3>${v}</h3><p>${s}</p>`;
+  let page='bilan',avis='';
+  function dessiner(){
+    if(!C.actif(f)||ME()!==f)return closeModal();
+    const x=C.etat(f),m=C.mois(),villes=iaVilles(f),z=n=>C.local(n,f);
+    const eu=villes.filter(n=>!comAmer(n)),ouest=villes.filter(n=>comAmer(n));
+    const g=C.budget(f,x,30*(m+1)),prochain=date(30*(m+1)),aide=C.indices(x,m);
+    const temoins=eu.filter(n=>z(n).faim||z(n).fievre);
+    const revoltes=ouest.filter(n=>z(n).rupture);
+    const defaut=(p,id)=>ids[p]??id;
+    let detail='',suite='',sansActes=false;
+    function choisir(liste,actuel,nom){
+      ids[page]=liste.some(([v])=>v===actuel)?actuel:liste[0]?.[0]||'';
+      return liste.length?`<label class="select30">${nom}<select id="lieu30">${liste.map(([id,t])=>`<option value="${esc(id)}" ${id===ids[page]?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''
+    }
+    function aller(p,nom,note,grave=false){
+      return `<button class="avis30 ${grave?'grave30':''}" data-page30="${p}"><strong>${nom} <span>›</span></strong><small>${note}</small></button>`
+    }
+    const chiffre=(v,t)=>`<div><small>${t}</small>${or(v)}</div>`;
+    if(page==='bilan'){
+      const points=x.histoire.map(h=>h[2]);
+      const trait=points.length>1?`<svg class="courbe30" role="img" aria-label="Stabilité au fil des mois" viewBox="0 0 360 60">
+        <path d="M0 36H360" stroke="#b59258" stroke-dasharray="4 6"/>
+        <polyline fill="none" stroke="#96d6b9" stroke-width="2.5" points="${points.map((v,i)=>`${2+356*i/(points.length-1)},${58-v*.56}`).join(' ')}"/></svg>`:'';
+      detail=titre('Prochaine clôture',prochain+' · estimation à positions constantes')+
+        ligne('États et administration',signe(g.fisc)+' or')+ligne('Train de campagne',signe(-g.frais||0)+' or')+
+        ligne('Régence et conflit intérieur',signe(-g.crise||0)+' or')+ligne('Effet sur le budget ordinaire',or(signe(g.net)+' or'))+
+        `<p>Ce montant figure déjà dans le budget des Marchés après la première décision ou clôture.</p>`+
+        barre('Stabilité',x.paix,'Tendance vers '+C.mouvements(x).cible+' selon l’appui, les crises et les pénuries.',x.paix<45)+trait+
+        (points.length>1?`<small>${points.length} clôtures · le trait marque le seuil de 40.</small>`:'')+
+        `<h4>Dernières décisions</h4><div class="notes30">${x.journal.map(j=>`<p><small>${date(j.d)}</small>${esc(j.texte)}</p>`).join('')||'<p>Les décisions et les alertes apparaîtront ici.</p>'}</div>`;
+      suite=titre('À l’ordre du jour','Chaque rubrique permet un acte par mois. Les dépenses sont immédiates.')+
+        aller('etats','Soutien des États',C.noms[x.ordres.indexOf(Math.min(...x.ordres))]+' en retrait · '+Math.min(...x.ordres)+'/100',Math.min(...x.ordres)<35)+
+        aller('province','Provinces et secours',temoins.length+' villes en difficulté · '+x.flux+' personnes accueillies',!!temoins.length)+
+        aller('colonie','Gouvernements d’outre-mer',ouest.length+' villes · '+revoltes.length+' en révolte',!!revoltes.length)+
+        aller('armee','Ravitaillement',C.campagnes[x.marche]+' · '+g.frais+' or prévus')+
+        aller('maison',x.crise?'Régence contestée':'Relève du pouvoir',date(x.releve*30)+' · '+(x.candidat?'candidature déclarée':'choix en attente'),!!x.crise||!x.candidat&&x.releve-m<=12)+
+        aller('agents',x.guerre?'Guerre civile':'Renseignements',x.guerre?'Échéance '+date(x.guerre.fin*30):aide.source+' · '+aide.texte,!!x.guerre)
+    }else if(page==='etats'){
+      detail=titre('Les trois ordres','Six mois entre deux révisions du même privilège. Les ordres exclus perdent peu à peu de leur influence.')+
+        C.noms.map((nom,i)=>barre(nom,x.ordres[i],(x.lois[i]?'◆ '+C.lois[i]+' · '+C.effets[i]:'Aucun privilège')+
+          (x.revision[i]>m?' · révision le '+date(x.revision[i]*30):''),x.ordres[i]<35)).join('')+
+        barre('Autorité',x.pouvoir,'Sous 40, le fisc perd 2 or par mois. À partir de 74, il en gagne 2. Au-delà de 75, la fronde progresse.',x.pouvoir<40||x.pouvoir>75)+
+        ligne('Solde des institutions',signe(g.fisc)+' or / mois')+`<p>${g.accord?'Accord actif. ':''}Les trois privilèges réunis rapportent 2 or supplémentaires par mois si chaque ordre soutient le pouvoir à 50 ou plus.</p>`
+    }else if(page==='province'||page==='colonie'){
+      const col=page==='colonie';
+      const liste=col?ouest:eu;
+      function risque(n){const v=z(n);return col?v.liberte+100*!!v.rupture:v.faim*2+v.fievre+Number(!!S.siege?.[n.id])}
+      liste.sort((a,b)=>risque(b)-risque(a)||z(b).pop-z(a).pop||a.i-b.i);
+      const lieux=liste.map(n=>[n.id,(risque(n)?'◆ ':'')+n.n+' · '+(regOf(n)||'')]);
+      const ville=choisir(lieux,defaut(page,''),col?'Ville d’Amérique':'Ville et région');
+      const n=liste.find(n=>n.id===ids[page]);
+      if(!n){
+        sansActes=true;
+        detail=titre('Aucune ville disponible',col?'Fondez un établissement dans les Amériques et faites-le prospérer jusqu’au rang de ville. Ses greniers restent accessibles dans Établissements.':'Vous ne contrôlez plus de ville sur ce territoire.')
+      }else{
+        const v=z(n),region=regOf(n),voisins=liste.filter(t=>regOf(t)===region);
+        const total=voisins.reduce((s,u)=>s+z(u).pop,0);
+        detail=ville+titre(esc(region||n.n),nombres(total)+' habitants modélisés dans '+voisins.length+' villes sous votre autorité.')+
+          ligne(esc(n.n),nombres(v.pop)+' habitants');
+        if(col){
+          const dateSup=S.com?.sup?.[n.id];
+          detail+=ligne('Institution',C.chartes[v.statut])+ligne('Production exportable',Math.round(C.part(n,f)*100)+' %')+
+            ligne('Marchandises européennes',dateSup!=null&&S.day-dateSup<45?'Reçues':'En attente')+
+            barre('Contestation',v.liberte,'À 85, les envois cessent. Trois mois pour redescendre sous 70 ou accorder l’amnistie.',v.liberte>=65)+
+            (v.rupture?`<p class="grave30">Sécession prévue le ${date(v.rupture*30)}. La ville perdra sa garnison et quittera votre territoire.</p>`:'')+
+            '<p>Sans arrivage européen, la contestation monte de 1 par mois jusqu’à '+(50+n.i%11)+'. Un approvisionnement récent la fait baisser de 2.</p>'
+        }else{
+          detail+=ligne('Vivres',v.faim?'Disette · niveau '+v.faim+'/6':'Pas de disette')+
+            ligne('Santé',v.fievre?'Épidémie · '+v.fievre+' mois':'Pas de foyer')+
+            ligne('Arrivées / départs / décès',v.entrees+' / '+v.sorties+' / '+v.deces)+
+            ligne('Refuge prioritaire',esc(N[NI[x.accueil]]?.n||'Automatique'))+
+            ligne('Secours / lazaret',Math.max(0,v.secours-m)+' / '+Math.max(0,v.lazaret-m)+' mois')+
+            '<p>Les départs dépendent des places au refuge. La faim et les épidémies réduisent aussi la réserve de recrutement.</p>'
+        }
+        detail+=`<h4>Autres villes de la région</h4><div class="voisins30">${voisins.filter(u=>u!==n).map(u=>ligne(esc(u.n),nombres(z(u).pop))).join('')||'<small>Aucune autre ville sous votre autorité.</small>'}</div>`
+      }
+    }else if(page==='armee'){
+      const A=C.armes(f);
+      const sel=choisir(A.map(a=>[String(a.id),a.name]),defaut(page,''),'Armée à terre');
+      const a=A.find(a=>String(a.id)===ids[page]);
+      detail=titre('Le train de campagne','Les frais dépendent des régiments en marche ou hors de leurs villes. Le froid suit la saison de chaque hémisphère.')+
+        ligne('Politique',C.campagnes[x.marche])+ligne('À la prochaine clôture',g.frais+' or')+sel;
+      if(a){
+        const food=a.food??armyFoodMax(a),prix=d=>C.consommation(a,x,d);
+        detail+=barre('Vivres en réserve',Math.max(0,Math.min(100,Math.round(food/armyFoodMax(a)*100))),Math.floor(food)+' rations pour '+a.units.length+' régiments.')+
+          ligne('Saison locale',C.hiver(a,S.day)?'Hiver':'Hors hiver')+
+          ligne('Autonomie en cas d’isolement',Math.floor(food/a.units.length/prix(S.day))+' jours')+
+          ligne('Sur terrain ordinaire le '+prochain,Math.floor(food/a.units.length/prix(30*(m+1)))+' jours')+
+          '<p>Estimation sans fourrage, route spéciale ni convoi. En hiver, la consommation isolée augmente de 45 %.</p>'
+      }else detail+='<p>Aucune armée de campagne à terre.</p>';
+      if(x.train)detail+='<p>Livraison attendue le '+date(30*x.train.m)+'.</p>'
+    }else if(page==='maison'){
+      const hol=f==='hol',pts=x.legitimite+x.ordres[x.candidat==='cadet'?2:0]+(x.alliance?12:0);
+      detail=titre((hol?'Stathoudérat · ':'Maison de ')+x.maison,'Mandat '+x.mandat+' · prochaine relève le '+date(x.releve*30))+
+        barre('Légitimité',x.legitimite,'Chaque candidature s’appuie sur un ordre. Un lien familial ajoute 12 points.')+
+        ligne('Soutien requis',x.candidat?pts+' / 105':'Aucun candidat')+
+        ligne('Ligne directe · noblesse',x.ordres[0])+ligne('Branche cadette · bourgeoisie',x.ordres[2])+
+        ligne('Garantie familiale',x.alliance?esc(sideName(x.alliance)):'Aucune')+
+        (x.crise?`<p class="grave30">Régence jusqu’au ${date(x.crise*30)} · 4 or par mois et risque de fronde.</p>`:'')+
+        '<p>Sans candidat ou sous 105 points, une régence s’installe. La stabilité perd 20 points et le complot progresse de 32.</p>';
+      const opts=C.partenaires(f).map(b=>[b,sideName(b)]);
+      detail+=choisir(opts,defaut(page,''),'Cour alliée ou liée par traité')||'<p>Pour obtenir une garantie, concluez un traité ou une alliance avec une autre cour.</p>'
+    }else if(page==='agents'){
+      const guerre=x.guerre;
+      detail=titre(aide.source,aide.texte)+choisir(C.noms.map((v,i)=>[String(i),v+' · appui '+x.ordres[i]]),defaut(page,guerre?String(guerre.ordre):'0'),'Ordre visé')+
+        '<p>La fronde grandit si un ordre tombe sous 35, si la stabilité tombe sous 40, pendant une régence ou en cas de disette étendue. À 90, les villes peuvent se soulever.</p>';
+      if(guerre){
+        detail+=barre('Force de la rébellion',guerre.force,'Meneur · '+C.noms[guerre.ordre],true)+
+          titre('Avant le '+date(guerre.fin*30),guerre.villes.map(id=>esc(N[NI[id]]?.n||id)).join(' · '))+
+          '<p>Revenus suspendus. Immobilisez une armée dans chaque ville soulevée pour réduire la force de 12 par mois. À terme, une ville délaissée peut faire sécession.</p>'
+      }else if(x.treve>m)detail+='<p>Trêve intérieure jusqu’au '+date(x.treve*30)+'.</p>'
+    }
+    if(page!=='bilan'){
+      const actes=C.choix(f,x,page,ids[page]||'',m);
+      suite=titre('Actes du Conseil',x.actes[page]===m?'Nouvel acte possible le '+prochain+'.':'Choisissez un acte pour ce mois.')+
+        (sansActes?'<p>Les actes apparaîtront avec votre première ville.</p>':actes.map(a=>`<button class="avis30" data-acte30="${a.k}" ${a.raison?'disabled':''}>
+          <strong>${esc(a.nom)}<span>${a.cout?a.cout+' or':'—'}</span></strong><small>${esc(a.effet)}</small>${a.raison&&!(x.actes[page]===m&&a.raison.startsWith('Un acte'))?'<small class="or30">'+esc(a.raison)+'</small>':''}</button>`).join(''))
+    }
+    modal(`<div id="interieur30"><header>${PEO_EMB(f,50)}<div><small>${esc(sideName(f))} &nbsp; · &nbsp; ${date(S.day)}</small>
+      <h2>Gouvernement</h2></div><div class="chiffres30">${chiffre(nombres(S.gold[f])+' or','Trésor')}${chiffre(x.paix,'Stabilité')}${chiffre(x.pouvoir,'Autorité')}</div></header>
+      <nav>${Object.entries(titres).map(([k,t])=>`<button data-page30="${k}" aria-pressed="${page===k}">${k==='bilan'?'Vue générale':t}</button>`).join('')}</nav>
+      ${avis?`<div role="status">${esc(avis)}</div>`:''}<div class="colonnes30"><section>${detail}</section><section>${suite}</section></div>
+      <footer><button id="mar30">Marchés</button><button id="dip30">Cours d’Europe</button><button id="raf30">Actualiser</button><button id="mClose">Fermer</button></footer></div>`);
+    $('mcard').classList.add('wide');
+    const h=$('interieur30');
+    h.onclick=e=>{
+      const b=e.target.closest('button');if(!b||b.disabled)return;
+      if(b.id==='mClose')return closeModal();
+      if(b.id==='mar30')return $('bMarches22').click();
+      if(b.id==='dip30')return chancellerie23();
+      avis='';
+      if(b.dataset.page30)page=b.dataset.page30;
+      if(b.dataset.acte30){
+        const cmd={k:'conseil30',m,page,id:ids[page]||'',action:b.dataset.acte30};
+        if(MP.role==='guest'){
+          mpGuestDiff(cmd);avis='Acte transmis à l’hôte. Actualisez pour vérifier son adoption.'
+        }else{
+          const ok=C.decider(f,cmd);
+          avis=ok?C.lire(f).journal[0].texte+' · acte signé.':'Acte refusé. Vérifiez la date, la ville et les fonds.';
+          if(ok){renderAll();if(MP.role==='host')mpKfSoon(0);else save()}
+        }
+      }
+      dessiner()
+    };
+    if($('lieu30'))$('lieu30').onchange=e=>{ids[page]=e.target.value;avis='';dessiner()}
+  }
+  dessiner()
+}
+if(MONDE){
+  const b=document.createElement('button');
+  b.type='button';b.id='bConseil30';b.onclick=gouvernement1607;b.title='Gouvernement';
+  b.innerHTML='<svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10L16 3 29 10ZM4 26H28M2 29H30M7 12V24M13 12V24M19 12V24M25 12V24"/></svg>';
+  $('bDip').parentElement.appendChild(b);
+  NV_I.bConseil30=['Gouvernement','États, secours, outre-mer, campagne, succession et renseignements.','Gouvernement'];
+  NV_G[0].ids.splice(1,0,b.id);
+  const style=document.createElement('style');
+  style.textContent=`
+  #modal:has(#interieur30){z-index:40}
+  #mcard:has(#interieur30){width:min(1100px,96vw)!important;max-width:1100px!important;max-height:94vh;padding:18px 24px;box-sizing:border-box;overflow:auto;background:radial-gradient(ellipse at 5% 0,#35352c,transparent 55%),linear-gradient(110deg,#152c2e,#102127)!important;border:1px solid #c8a76c;box-shadow:0 24px 72px #040f10ab,inset 0 0 0 5px #112627,inset 0 0 0 6px #95806077}
+  #mcard #interieur30{--or30:#f2cf8c;--mu30:#bdd0c9;--filet30:#b9975d55;font:14px/1.4 system-ui,sans-serif;color:#f9efda;font-variant-numeric:tabular-nums}
+  #interieur30 *{box-sizing:border-box}
+  #interieur30 :is(header,nav,footer,.chiffres30,.ligne30,.avis30 strong){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #mcard #interieur30 :is(h2,h3,h4){background:none;margin:0;padding:0;border:0;letter-spacing:0;text-align:left;color:var(--or30);font:normal 24px/1.2 Georgia,serif;text-transform:none}
+  #mcard #interieur30 h2{font-size:30px}
+  #mcard #interieur30 h4{margin:14px 0 6px;font-size:19px}
+  #interieur30 :is(.or30,.avis30 strong span){color:var(--or30)}
+  #interieur30 .chiffres30{margin-left:auto;gap:25px}
+  #interieur30 .chiffres30 b{font:24px Georgia,serif}
+  #interieur30 nav{gap:4px;margin:14px 0;border-block:1px solid var(--filet30);padding:7px 0}
+  #interieur30 nav button{flex:auto;padding:8px 6px;font:600 13px system-ui,sans-serif;background:none;border:1px solid transparent;color:#e7e5ce;white-space:normal}
+  #interieur30 nav button:is([aria-pressed=true],:hover){background:#dfc18b;color:#132728;text-shadow:none}
+  #interieur30 .colonnes30{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:26px}
+  #interieur30 section+section{border-left:1px solid var(--filet30);padding-left:24px}
+  #interieur30 .ligne30,#interieur30 .avis30 strong{justify-content:space-between}
+  #interieur30 .ligne30{padding:6px 0;border-bottom:1px solid #e5d6a218}
+  #interieur30 .barre30{margin:9px 0}
+  #interieur30 .piste30{height:5px;background:#0e1918;margin:0 0 5px}
+  #interieur30 .piste30 i{display:block;height:100%}
+  #interieur30 .courbe30{display:block;width:100%;height:56px}
+  #interieur30 p{font:14px/1.42 system-ui,sans-serif;color:#d0d9d2;margin:5px 0 10px}
+  #interieur30 small,#interieur30 .select30{display:block;font:13px/1.35 system-ui,sans-serif;color:var(--mu30)}
+  #interieur30 .select30{margin:12px 0}
+  #interieur30 select{width:100%;margin-top:5px;background:#0c2023;color:#fff1d1;font-size:15px;padding:8px;border:1px solid #a5905b}
+  #interieur30 .avis30{display:block;text-align:left;width:100%;padding:9px 12px;margin:6px 0;border:1px solid var(--filet30);border-left:3px solid #a98b58;background:#ffffff06;color:#f7ead4;white-space:normal;letter-spacing:0;text-transform:none}
+  #interieur30 .avis30 strong{font:600 15px/1.35 system-ui,sans-serif;margin-bottom:2px}
+  #interieur30 .avis30:enabled:hover{background:#b4935020;border-color:#dfc18b}
+  #interieur30 .avis30:disabled{opacity:.79;cursor:default;border-left-color:#597379}
+  #interieur30 .grave30,#interieur30 .grave30 strong{color:#ffb490;border-left-color:#e48b6e}
+  #interieur30 .notes30,#interieur30 .voisins30{max-height:126px;overflow:auto}
+  #interieur30 [role=status]{color:#a8debf;margin:7px 0}
+  #interieur30 footer{border-top:1px solid var(--filet30);margin:12px 0 0;padding-top:10px}
+  #interieur30 #mClose{margin-left:auto}
+  #mcard #interieur30 nav button{background:#102529!important;border-color:#a5845944!important;color:#dfdfd0!important}
+  #mcard #interieur30 nav button:is([aria-pressed=true],:hover){background:#e4c389!important;color:#152e30!important;text-shadow:none!important}
+  #mcard #interieur30 .avis30{background:linear-gradient(105deg,#244043,#1a3438)!important;border-color:#8d815a66!important;border-left:3px solid #9eb4a4!important}
+  #mcard #interieur30 .avis30:disabled{background:#10262a!important}
+  #mcard #interieur30 .avis30.grave30{background:linear-gradient(105deg,#522c24,#312523)!important;border-left-color:#e19a74!important}
+  #mcard #interieur30 .avis30:enabled:hover{background:#345154!important;border-color:#ebc783!important}
+  #mcard #interieur30 .notes30 p{display:flex;flex-wrap:wrap;gap:7px}
+  #mcard #interieur30 .notes30 small{min-width:96px;color:var(--or30)}
+  #mcard #interieur30 .chiffres30{column-gap:24px!important}
+  @media(max-width:790px){
+    #interieur30 .colonnes30{grid-template-columns:100%;gap:12px}
+    #interieur30 section+section{padding:12px 0 0;border-left:none;border-top:1px solid var(--filet30)}
+    #interieur30 .chiffres30{margin:0;gap:16px}
+    #interieur30 .chiffres30 b{font-size:19px}
+    #mcard:has(#interieur30){padding:14px}
+  }`;
+  document.head.appendChild(style)
+}

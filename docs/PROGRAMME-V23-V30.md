@@ -13,4 +13,4 @@ Les versions désignent ici des chantiers de jeu. Le numéro de l'installeur Win
 | V29 | À quelles informations se fier quand une faction menace de rompre ? | Espionnage, intrigues, révoltes et guerres civiles |
 | V30 | Les grandes stratégies restent-elles viables tout au long de la campagne ? | Révision d'ensemble, équilibrage, ergonomie et performances |
 
-Les versions V24 à V30 sont approuvées au stade de la feuille de route. Pour chaque livraison, inclure une campagne reproductible, les effets observés sur les décisions, des captures réelles et les limites des essais. Préserver les scénarios antiques, les sauvegardes et le multijoueur.
+Les V24 à V30 sont réunies dans [Gouvernement des puissances](GOUVERNEMENT-1607.md). Le dossier contient le parcours en Espagne, les captures, les effets des décisions et les limites des essais. Les [propositions pour la suite](APRES-V30.md) restent à discuter.

@@ -76,6 +76,12 @@ async function main() {
     assert.equal(await A.ev("S.marches22.choix.fra?.edit||'libre'"),'libre');
     await B.waitForFunction(()=>window.__ev("S.marches22?.choix.ang?.edit==='reserve'"),null,{timeout:30000});
 
+    // Acte intérieur d'un invité. Le pays déclaré n'a aucune autorité.
+    await B.ev("mpGuestDiff({k:'conseil30',m:conseil30.mois(),page:'etats',action:'loi0',id:'',side:'fra'});true");
+    await A.waitForFunction(()=>window.__ev("!!S.conseil30?.pays.ang?.lois[0]"),null,{timeout:30000});
+    assert.equal(await A.ev("!!S.conseil30?.pays.fra?.lois[0]"),false);
+    await B.waitForFunction(()=>window.__ev("!!S.conseil30?.pays.ang?.lois[0]"),null,{timeout:30000});
+
     // L'invité propose un don. Seule la signature de l'hôte déplace l'or.
     const solde=await A.ev('S.gold.fra');
     await B.ev("mpGuestDiff({k:'cours23',action:'proposer',b:'fra',side:'esp',conditions:{...cours23.base(),don:7}});true");
@@ -90,6 +96,8 @@ async function main() {
     await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 32, d0, { timeout: 240000, polling: 1000 });
     await A.ev('S.paused=true;true'); await A.waitForTimeout(3500);
 
+    const conseil=P=>P.ev('JSON.stringify(S.conseil30)').then(JSON.parse);
+    assert.deepEqual(await conseil(B),await conseil(A),'mêmes actes, provinces et clôture chez les deux joueurs');
     const cours=P=>P.ev('JSON.stringify(S.cours23)').then(JSON.parse);
     assert.deepEqual(await cours(B),await cours(A),'mêmes traités et politiques économiques');
     const marche=P=>P.ev('JSON.stringify(S.marches22)');
