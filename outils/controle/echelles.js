@@ -41,13 +41,17 @@ module.exports=async function echelles(p,dir){
   await p.click('#mGo');await p.mouse.move(10,10);
   for(const [nom,s,niveau] of [['Europe',.38,0],['France',1.8,1],['Paris',120,2]]){
     await p.ev(`S.paused=true;centerOn(N[NI.paris].x,N[NI.paris].y,${s});true`);
+    // Deux lectures consécutives sur un cadre complet. La géographie
+    // peut arriver entre deux appels et relancer le dessin de la zone.
+    let r,stable=0;
     for(let i=0;i<32;i++){
       await p.waitForTimeout(300);
-      if(i>=5&&await p.ev('!cameraCarte.incomplete'))break;
-    }
-    const r=await p.ev(`({jour:S.day,pays:ME(),s:view.s,centre:pickTown(cv.clientWidth/2,cv.clientHeight/2)===N[NI.paris],
+      r=await p.ev(`({jour:S.day,pays:ME(),s:view.s,centre:pickTown(cv.clientWidth/2,cv.clientHeight/2)===N[NI.paris],
       erreurs:cameraCarte.erreurs||0,pret:!cameraCarte.incomplete,niveau:cameraCarte.niveau,
       drapeaux:S.armies.filter(a=>a._p&&a.side===ME()&&pickArmy(...grpScr(a))===a).length})`);
+      stable=r.pret?stable+1:0;
+      if(i>=5&&stable>=2)break
+    }
     console.log('CADRAGE',nom,JSON.stringify(r));
     await p.screenshot({path:path.join(dir,'V303-'+nom+(avant?'Avant':'Apres')+'.jpg'),quality:91});
     assert.ok(r.centre&&Math.abs(r.s-s)<.001&&!r.erreurs);
@@ -55,7 +59,7 @@ module.exports=async function echelles(p,dir){
       assert.equal(r.niveau,niveau);
       if(!niveau)assert.ok(r.drapeaux>0);
       if(niveau===2){
-        assert.ok(r.pret,'Le gros plan doit se terminer');
+        assert.ok(r.pret&&stable>=2,'Le gros plan doit se stabiliser');
         assert.ok(await p.ev('echelles1607.cultures.actif&&!!echelles1607.cultures.motif(1,season())'));
       }
     }

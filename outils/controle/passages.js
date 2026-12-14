@@ -20,19 +20,20 @@ function instrumenter(){
     return vise.apply(this,arguments)
   };
   const pas=stepZoom,dessiner=imageCarte;
-  stepZoom=function(dt){return pas(suivi.cliche?1/60:dt)};
+  stepZoom=function(dt){if(suivi.fige)return;return pas(suivi.cliche?1/60:dt)};
   imageCarte=function(...args){
+    if(suivi.fige)return;
     const avant=cameraCarte.niveau;
     const r=dessiner.apply(this,args);
     if(suivi.cliche&&cameraCarte.rapide&&avant!==cameraCarte.niveau){
       const [x,y]=toScreen(a.x,a.y);
       suivi.photo={x,y,s:view.s,avant,apres:cameraCarte.niveau,
-        passage:!!cameraCarte.passage,jpeg:cv.toDataURL('image/jpeg',.92)};
-      suivi.cliche=false
+        passage:!!cameraCarte.passage,jpeg:capturerCarte()};
+      suivi.cliche=false;suivi.fige=true
     }
     if(suivi.fin&&!ZT&&cameraCarte.rapide&&cameraCarte.niveau===1){
       const [x,y]=toScreen(a.x,a.y);
-      suivi.fond={x,y,s:view.s,passage:!!cameraCarte.passage,jpeg:cv.toDataURL('image/jpeg',.92)};
+      suivi.fond={x,y,s:view.s,passage:!!cameraCarte.passage,jpeg:capturerCarte()};
       suivi.fin=false
     }
     return r
@@ -101,6 +102,16 @@ module.exports=async function passages(p,dir){
     await p.mouse.wheel(0,sens);
     await p.waitForFunction(()=>!!window.traverse.photo,null,{timeout:4500});
     const r=await p.ev('traverse.photo');photo(nom,r);
+    if(nom==='Terrain'){
+      // Capture de la composition réelle dans la fenêtre de jeu.
+      const avant308=process.env.REFERENCE_V308==='1';
+      await p.screenshot({path:path.join(dir,'V309-Passage'+(avant308?'Avant':'Apres')+'.jpg'),quality:92});
+      if(!avant308){
+        const couches=await p.ev(`[cameraCarte.visible,cameraCarte.precedente].every(c=>c?.isConnected&&getComputedStyle(c).pointerEvents==='none')`);
+        assert.ok(couches)
+      }
+    }
+    await p.ev('traverse.fige=false;true');
     assert.ok(Math.hypot(r.x-800,r.y-450)<1);
     if(!avant)assert.ok(r.passage);
     await p.waitForFunction(()=>!window.traverse.cliche&&!window.traverse.fin);
@@ -109,7 +120,8 @@ module.exports=async function passages(p,dir){
       assert.ok(!fond.passage&&Math.hypot(fond.x-800,fond.y-450)<1);
       photo('Fond',fond)
     }
-    await p.waitForTimeout(800)
+    await p.waitForTimeout(800);
+    assert.ok(await p.ev('!cameraCarte.visible&&!cameraCarte.precedente'))
   }
   // Échantillonner le fond seul, sans villes ni tuiles. L'intérieur
   // de la France ne doit pas reprendre les couleurs de la Manche.
@@ -139,7 +151,7 @@ module.exports=async function passages(p,dir){
     assert.ok(masque[0]===255&&masque[1]<15&&masque[2]>100&&masque[2]<160&&masque[3]<15&&masque[4]===255)
   }
   await placer(64);
-  photo('Paris',await p.ev(`({s:view.s,jour:S.day,jpeg:cv.toDataURL('image/jpeg',.92)})`));
+  photo('Paris',await p.ev(`({s:view.s,jour:S.day,jpeg:capturerCarte()})`));
   for(const facteur of [1,16]){
     const a=facteur*.61,b=facteur*.86;
     await placer(a);

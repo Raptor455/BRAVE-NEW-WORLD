@@ -71,7 +71,21 @@ function libFile(re) {
 }
 
 // ---------- serveur local : pages du dépôt + accès de test injecté en mémoire
-function avecAcces(texte) { const i = texte.lastIndexOf(BOUCLE); return i < 0 ? texte : texte.slice(0, i) + 'window.__ev=c=>eval(c);\n' + texte.slice(i); }
+// Lors d'un recadrage le navigateur compose les toiles visibles.
+// Reproduire leur matrice et leur opacité pour les sondes instantanées.
+function capturerCarte(){
+  const im=document.createElement('canvas');
+  im.width=cv.width;im.height=cv.height;
+  const g=im.getContext('2d');
+  g.drawImage(cv,0,0);
+  for(const c of [cameraCarte.visible,cameraCarte.precedente])if(c?.isConnected){
+    const t=new DOMMatrix(c.style.transform);
+    g.setTransform(dpr,0,0,dpr,0,0);g.transform(t.a,t.b,t.c,t.d,t.e,t.f);
+    g.globalAlpha=Number(c.style.opacity);g.drawImage(c,0,0)
+  }
+  return im.toDataURL('image/jpeg',.92)
+}
+function avecAcces(texte) { const i = texte.lastIndexOf(BOUCLE); return i < 0 ? texte : texte.slice(0, i) + capturerCarte.toString() + '\nwindow.__ev=c=>eval(c);\n' + texte.slice(i); }
 function serveur() {
   const srv = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split('?')[0].split('#')[0]); if (p === '/') p = '/index.html';

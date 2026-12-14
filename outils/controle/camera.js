@@ -43,7 +43,7 @@ function preparerCamera(){
     if(m.actif&&mvt)m.poses.push(r);
     if(m.commande==='Repos'&&!mvt||m.commande==='Glissement'&&mvt&&r.souris&&Math.abs(x-cv.clientWidth/2-108)<1||
        m.commande==='Zoom'&&mvt&&view.s>69){
-      m.prises[m.commande]={r,jpeg:cv.toDataURL('image/jpeg',.92)};
+      m.prises[m.commande]={r,jpeg:capturerCarte()};
       m.commande=null
     }
     compte=null;return resultat
@@ -196,7 +196,7 @@ module.exports=async function camera(p,dir){
     const ville=N[NI.paris],region=terroirs1607.region(ville.lon,ville.lat);
     const logis=echelles1607.cultures.logisPrets?.(region)??null;
     return {x,y,s:view.s,masque,nom,logis,centre:pickTown(x,y)===N[NI.paris],
-      defaut:!!cameraCarte.erreurs||!!cameraCarte.secours,jpeg:cv.toDataURL('image/jpeg',.92)}
+      defaut:!!cameraCarte.erreurs||!!cameraCarte.secours,jpeg:capturerCarte()}
   })()`);
   const {jpeg,...etat}=region;
   console.log('REGION',JSON.stringify(etat));

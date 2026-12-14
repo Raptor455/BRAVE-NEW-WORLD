@@ -5381,6 +5381,7 @@ function messageCarte(texte){
   messageCarte.minuterie=setTimeout(()=>{d.hidden=true},8500)
 }
 function relancerCarte(secours=false){
+  projectionFond.invalider();retirerCadres();
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.passage=null;c.reserve=null;c.prevision=null;c.panorama=null;c.lot=null;c.raccord=null;
@@ -5408,7 +5409,7 @@ function incidentCarte(e){
   if(!MP.role)renderTop()
 }
 cv.addEventListener('contextlost',()=>{
-  cameraCarte.perdu=true;
+  projectionFond.invalider();retirerCadres();cameraCarte.perdu=true;
   if(S&&!MP.role){S.paused=true;renderTop()}
   messageCarte('Affichage interrompu. Restauration de la carte en cours…')
 });
@@ -5463,6 +5464,7 @@ function imageCarte(now,avance){
   if(MONDE&&ZT)c.pan=Math.max(c.pan,now+105);
   const rapide=!!ZT||now<c.pan;
   c.arrivee=c.rapide&&!rapide;
+  if(rapide||!avance||c.reveil||c.secours||nordGL.actif)projectionFond.invalider();
   // Garder le même tampon pour toute une rafale. Un cran isolé,
   // un glissement et la vue au repos conservent leur définition.
   if(!rapide||drag){c.rafale=false;c.franchit=false}
@@ -5521,6 +5523,7 @@ function imageCarte(now,avance){
     }else{c.prevision=null;c.passage=null}
     if(!recadrageCarte(identique))dessinerAvecMarge();
     if(c.passage)fondrePassage();
+    if(!c.passage&&c.precedente){c.precedente.remove();c.precedente=null}
     c.fixe=rapide&&!ZT&&!c.passage&&!drag?{...view}:null
   }
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
@@ -5583,6 +5586,7 @@ function prevoirRelief(){
 function commencerPassage(precedent){
   const c=cameraCarte,b=c.cadre;
   c.passage=null;
+  retirerCadres();
   if(!b||b.niveau!==precedent||Math.abs(precedent-c.niveau)!==1||
      !cadreValide(b)||Math.abs(Math.log(view.s/b.s))>.47)return;
   memoriserCadre(b);
@@ -5609,6 +5613,29 @@ function positionCadre(b,x,y){
   const oy=h*(1-k)/2+(y-b.y)*NORD_Y*view.s;
   return {k,ox,oy,plein:ox<=.01&&oy<=.01&&ox+w*k>=w-.01&&oy+h*k>=h-.01}
 }
+// Les tampons de molette sont déjà des images projetées. Laisser le
+// compositeur les déplacer, sans modifier la surface qui reçoit les clics.
+// Les deux seules couches possibles sont le cadre et son prédécesseur.
+function afficherCadre(b,k,ox,oy,alpha=1,ancien=false){
+  const im=b.image,c=cameraCarte;
+  const role=ancien?'precedente':'visible';
+  if(c[role]!==im){
+    if(c[role]&&c[role]!==c[ancien?'visible':'precedente'])c[role].remove();
+    c[role]=im;
+    im.setAttribute('aria-hidden','true');
+    im.style.cssText='position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;will-change:transform,opacity';
+    (ancien&&c.visible||cv).after(im)
+  }
+  const f=k/b.r;
+  im.style.transform='matrix('+[f,0,0,f,ox,oy].join(',')+')';
+  im.style.opacity=String(alpha)
+}
+function retirerCadres(){
+  const c=cameraCarte;
+  if(c.visible)c.visible.remove();
+  if(c.precedente)c.precedente.remove();
+  c.visible=c.precedente=null
+}
 function fondrePassage(){
   const c=cameraCarte,p=c.passage,{b}=p;
   const maintenant=performance.now();
@@ -5617,15 +5644,12 @@ function fondrePassage(){
   const temps=Math.max((maintenant-p.debut)/120,distance/.23);
   if(temps>=.90||!cadreValide(b)){c.passage=null;return}
   const {k,ox,oy}=positionCadre(b,...nordCentre());
-  const f=k*dpr/b.r;
   if(k<1&&!p.bords){
     // Le dézoom dévoile du terrain au-delà des bords précédents.
     // Estomper une fois la bordure du tampon désormais retiré.
     estomperBords(b.image,.12);p.bords=true
   }
-  ctx.save();ctx.setTransform(f,0,0,f,ox*dpr,oy*dpr);
-  ctx.globalAlpha=(p.plein?1:c.rafale?.53:.80)*(1-ss(0,1,temps));
-  ctx.drawImage(b.image,0,0);ctx.restore()
+  afficherCadre(b,k,ox,oy,(p.plein?1:c.rafale?.53:.80)*(1-ss(0,1,temps)),true)
 }
 function memoriserCadre(b){
   if(b.image)return;
@@ -5671,7 +5695,7 @@ function dessinerAvecMarge(){
     // En bordure du monde, le recentrage peut avoir déplacé le pivot.
     if(appliquerCadre())return
   }
-  draw();c.cadre=cadreCarte()
+  retirerCadres();draw();if(!c.differe)c.cadre=cadreCarte()
 }
 function recadrageCarte(identique=false){
   const base=cameraCarte.cadre;
@@ -5687,16 +5711,10 @@ function appliquerCadre(){
   if(k>=1-1e-9&&k<=1.36){
     if(plein){
       memoriserCadre(base);
-      const im=base.image;
-      const facteur=k*dpr/base.r;
-      // À l'entrée d'une vue, garder un tour de plus le cadre précédent
-      // s'il couvre tout l'écran. Le nouveau est déjà calculé, mais son
-      // premier agrandissement ne se cumule pas avec sa projection.
+      // Le fondu et les sélections partagent le même pivot géographique.
       const p=c.passage;
       if(p&&p.debut===null&&!c.rafale&&cadreValide(p.b)&&positionCadre(p.b,x,y).plein)p.plein=true;
-      else{
-        ctx.save();ctx.setTransform(facteur,0,0,facteur,ox*dpr,oy*dpr);ctx.drawImage(im,0,0);ctx.restore()
-      }
+      afficherCadre(base,k,ox,oy);
       const pt=([i,j])=>[(i-base.ox)*k/base.k+ox,(j-base.oy)*k/base.k+oy];
       for(const a of [...S.armies,...S.fleets])if(a._p&&a._sq)a._sq=a._sq.map(pt);
       if(S.nav){
@@ -5833,11 +5851,15 @@ function nordGrille(w,h){
     const X=(A.x-xmin)*s,Y=(A.y-ymin)*s;
     const path=new Path2D(),cx=(A.i+B.i+C.i)/3,cy=(A.j+B.j+C.j)/3;
     const k=1+3.5/Math.min(dx,dy);
-    for(const q of [A,B,C])path.lineTo(cx+(q.i-cx)*k,cy+(q.j-cy)*k);
+    const contour=[];
+    for(const q of [A,B,C]){
+      const x=cx+(q.i-cx)*k,y=cy+(q.j-cy)*k;
+      contour.push(x,y);path.lineTo(x,y)
+    }
     path.closePath();
     const marge=10,xx=Math.floor(X+Math.min(0,U,R))-marge,yy=Math.floor(Y+Math.min(0,V,T))-marge;
     const sw=Math.ceil(X+Math.max(0,U,R))+marge-xx,sh=Math.ceil(Y+Math.max(0,V,T))+marge-yy;
-    faces.push({path,a,b,c,d,e:A.i-a*X-c*Y,f:A.j-b*X-d*Y,xx,yy,sw,sh})
+    faces.push({path,contour,a,b,c,d,e:A.i-a*X-c*Y,f:A.j-b*X-d*Y,xx,yy,sw,sh})
   }
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
     const n=j*(nx+1)+i,A=pts[n],B=pts[n+1],C=pts[n+nx+1],D=pts[n+nx+2];
@@ -5883,14 +5905,14 @@ function reperesSecours(){
   g.restore()
 }
 function draw(){
-  dessinerProjection();
-  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
+  cameraCarte.differe=false;dessinerProjection();
+  if(!cameraCarte.differe&&MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
 }
 function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
   if(!NORD)return cameraCarte.secours?fondSecours(w,h):drawLAEA(w,h);
-  const {src,W,H,faces,points,local}=nordGrille(w,h),g=ctx,v=view,res=dpr;
+  const cible=nordGrille(w,h),{src,W,H,faces,points,local}=cible,g=ctx,v=view,res=dpr;
   const [lon,lat]=nordCentre();
   // Les coins du tampon oblique sont hors écran. Ne rien éliminer
   // dans la marge nécessaire aux plans, aux ports et aux longs noms.
@@ -5948,12 +5970,18 @@ function dessinerProjection(){
     for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
   }
   if(points&&nordGL.projeter(c,r,points))return;
+  const maille=points?nordGrille(w,h):cible;
+  const plan={res,w,h,r,rw,rh,direct:maille.local,faces:maille.faces};
+  if(!points&&projectionFond.lancer(c,maille,plan)){cameraCarte.differe=true;return}
+  projectionFond.invalider();
+  projeterToile(g,c,plan)
+}
+function projeterToile(g,c,{res,w,h,r,rw,rh,direct,faces}){
   g.setTransform(res,0,0,res,0,0);g.fillStyle='#192c32';g.fillRect(0,0,w,h);
-  const direct=points?nordGrille(w,h).local:local;
   if(direct){
     g.save();g.transform(...direct);g.drawImage(c,0,0,rw,rh,0,0,rw/r,rh/r);g.restore();return
   }
-  for(const F of points?nordGrille(w,h).faces:faces){
+  for(const F of faces){
     g.save();
     if(F.path){g.clip(F.path);g.transform(F.a,F.b,F.c,F.d,F.e,F.f)}
     else{
@@ -5965,6 +5993,93 @@ function dessinerProjection(){
     g.drawImage(c,xx*r,yy*r,sw*r,sh*r,xx,yy,sw,sh);g.restore()
   }
 }
+// La simulation et les commandes restent sur le fil du jeu. Une seule
+// projection peut être en vol et toute caméra nouvelle reprend la main.
+function atelierProjection(){
+  let plan,sortie;
+  onmessage=({data:{im,grille}})=>{
+    try{
+      if(grille){
+        plan=grille;
+        if(!sortie||sortie.width!==plan.px||sortie.height!==plan.py)
+          sortie=new OffscreenCanvas(plan.px,plan.py);
+        for(const f of plan.faces)if(f.contour){
+          const p=f.path=new Path2D(),v=f.contour;
+          p.moveTo(v[0],v[1]);p.lineTo(v[2],v[3]);p.lineTo(v[4],v[5]);p.closePath()
+        }
+      }
+      const g=sortie.getContext('2d',{alpha:false});
+      if(!g||g.isContextLost?.())throw Error('Projection indisponible');
+      projeterToile(g,im,plan);
+      const image=sortie.transferToImageBitmap();
+      postMessage(image,[image])
+    }finally{im.close()}
+  }
+}
+const projectionFond=(()=>{
+  let worker,actuel,grille,perimetre,indisponible=false;
+  const stats={envois:0,retours:0,occupations:0,annulations:0,replis:0};
+  function invalider(){
+    if(actuel&&!actuel.annule){actuel.annule=true;stats.annulations++}
+  }
+  function repli(){
+    invalider();
+    if(worker)worker.terminate();
+    worker=actuel=grille=perimetre=null;indisponible=true;
+    stats.replis++;reveillerCarte()
+  }
+  function recevoir(e){
+    const t=actuel,im=e.data;
+    try{
+      if(!t||t.annule||cameraCarte.perdu||cameraCarte.secours||cameraCarte.rapide||
+         ZT||drag||nordGL.actif||S.paused||!cadreValide(t.b)||view.s!==t.s||
+         view.ox!==t.ox||view.oy!==t.oy||ctx.canvas!==cv||t.g!==nordGrille.cache)return;
+      ctx.save();ctx.resetTransform();
+      try{ctx.drawImage(im,0,0)}finally{ctx.restore()}
+      if(!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s);
+      cameraCarte.cadre=t.b;stats.retours++
+    }catch{repli()}finally{actuel=null;im.close()}
+  }
+  function creer(){
+    const script=projeterToile.toString()+'\n('+atelierProjection.toString()+')()';
+    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+    try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    worker.onmessage=recevoir;
+    worker.onmessageerror=worker.onerror=repli
+  }
+  function lancer(im,g,plan){
+    const c=cameraCarte;
+    if(indisponible||!c.auto||S.paused||c.rapide||c.arrivee||c.incomplete||c.fondu||c.raccord||c.lot||
+       c.secours||c.perdu||ZT||drag||MP.role||nordGL.actif||PERFHUD?.test||ctx.canvas!==cv||
+       !c.cadre||c.cadre.s!==view.s||S.speed>4||typeof OffscreenCanvas==='undefined'||
+       typeof createImageBitmap!=='function')return false;
+    if(actuel){
+      if(actuel.annule)return false;
+      if(performance.now()-actuel.b.t>65){repli();return false}
+      if(actuel.g!==g||!cadreValide(actuel.b))return false;
+      stats.occupations++;return true
+    }
+    try{
+      if(!worker)creer();
+      const t=actuel={...view,g,b:cadreCarte()};
+      const cle=[plan.r,plan.res,plan.rw,plan.rh,cv.width,cv.height].join('/');
+      let nouveau;
+      if(grille!==g||perimetre!==cle){
+        nouveau={...plan,px:cv.width,py:cv.height,faces:plan.faces.map(({path,...f})=>f)};
+      }
+      createImageBitmap(im).then(bitmap=>{
+        if(actuel!==t||t.annule){bitmap.close();if(actuel===t)actuel=null;return}
+        try{
+          worker.postMessage({im:bitmap,grille:nouveau},[bitmap]);
+          grille=g;perimetre=cle;stats.envois++
+        }catch{bitmap.close();repli()}
+      },repli);
+      return true
+    }catch{repli();return false}
+  }
+  return {lancer,invalider,stats}
+})();
+
 
 let ZT=null,NOTERR=false,COLLECT=null;
 function zoomSmooth(mx,my,f){
@@ -6615,13 +6730,18 @@ const nordGL=(()=>{
       if(Math.max(c.width,c.height,cv.width,cv.height)>p.max)throw Error('texture trop grande');
       if(surface.width!==cv.width)surface.width=cv.width;
       if(surface.height!==cv.height)surface.height=cv.height;
-      const changement=p.points!==points;
+      const taille=p.w!==c.width||p.h!==c.height;
+      const changement=taille||p.points!==points||p.r!==r;
       if(changement){
         gl.viewport(0,0,cv.width,cv.height);
         gl.bufferData(gl.ARRAY_BUFFER,points,gl.DYNAMIC_DRAW);
-        gl.uniform2f(p.scale,r/c.width,r/c.height);p.points=points
+        gl.uniform2f(p.scale,r/c.width,r/c.height);p.points=points;p.r=r
       }
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+      // À caméra fixe, la texture oblique a déjà la bonne taille.
+      if(taille){
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+        p.w=c.width;p.h=c.height
+      }else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,points.length/4);
       if(changement&&gl.getError()!==gl.NO_ERROR)throw Error('dessin indisponible');
