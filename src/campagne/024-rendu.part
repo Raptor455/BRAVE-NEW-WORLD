@@ -87,11 +87,60 @@ function nordBords(){
 // En pause, les événements réveillent immédiatement le rendu. L'horloge
 // et les commandes continuent à être traitées à chaque frame du navigateur.
 const cameraCarte={pan:0,rapide:false,reveil:true,incomplete:true,vue:'',dernier:0,relief:0};
+// Un incident de dessin ne doit ni arrêter la boucle des commandes, ni
+// toucher à la sauvegarde. Le mode de secours utilise la vue de transit.
+function messageCarte(texte){
+  let d=$('etatCarte');
+  if(!d){
+    d=document.createElement('div');d.id='etatCarte';d.setAttribute('role','status');
+    d.style.cssText='position:fixed;left:50%;bottom:14%;transform:translateX(-50%);padding:10px 16px;background:#201e19ed;color:#ffeac1;border:1px solid #ae8956;border-radius:6px;pointer-events:none;z-index:300;text-align:center';
+    document.body.appendChild(d)
+  }
+  d.hidden=false;d.textContent=texte;
+  clearTimeout(messageCarte.minuterie);
+  messageCarte.minuterie=setTimeout(()=>{d.hidden=true},8500)
+}
+function relancerCarte(secours=false){
+  const c=cameraCarte;
+  ZT=null;nordRendu=null;nordGrille.cache=null;
+  c.cadre=null;c.photo=null;c.pan=0;c.vue='';c.reveil=true;c.incomplete=true;
+  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.resTuiles=null;
+  if(nordGL.actif)nordGL.choix(false);
+  drawLAEA.buffer=null;drawLAEA.fond=null;PERF.fogKey='';
+  // Conserver le fond mondial prêt. Les tuiles inachevées seront refaites.
+  for(const [k,t] of TILES)if(t.gen===undefined||t.bmp&&!t.bmp.width)TILES.delete(k);
+  fit();ctx=cv.getContext('2d');
+}
+function incidentCarte(e){
+  const c=cameraCarte,now=performance.now();
+  console.warn('Carte de campagne',view.s,e);
+  const repetition=c.incident!=null&&now-c.incident<5000;
+  c.incident=now;c.erreurs=(c.erreurs||0)+1;
+  if(!MP.role)S.paused=true;
+  if(c.secours){
+    c.attendre=now+3000;
+    messageCarte('Dessin indisponible. Dans Partie, sélectionnez « Relancer la carte ».')
+  }else{
+    relancerCarte(repetition);
+    messageCarte(repetition?'Carte simplifiée. Retrouvez les détails avec « Relancer la carte » dans Partie.':'La carte a été relancée. Votre partie est toujours ouverte.')
+  }
+  if(!MP.role)renderTop()
+}
+cv.addEventListener('contextlost',()=>{
+  cameraCarte.perdu=true;
+  if(S&&!MP.role){S.paused=true;renderTop()}
+  messageCarte('Affichage interrompu. Restauration de la carte en cours…')
+});
+cv.addEventListener('contextrestored',()=>{
+  cameraCarte.perdu=false;relancerCarte();
+  messageCarte('Carte restaurée.')
+});
 function reveillerCarte(){cameraCarte.reveil=true}
 for(const k of ['pointerup','keydown','resize','change','click','focus'])
   window.addEventListener(k,reveillerCarte,true);
 function imageCarte(now,avance){
   const c=cameraCarte,rapide=!!ZT||now<c.pan;
+  if(MONDE&&!rapide&&!c.secours)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
   const actif=avance||rapide||c.rapide||c.reveil||cle!==c.vue||c.selection!==sel||
@@ -117,7 +166,8 @@ function imageCarte(now,avance){
   }
   c.reveil=false;c.dernier=now;c.vue=cle;c.selection=sel;c.preview=preview;
   const debut=performance.now();
-  if(!recadrageCarte(avance))draw();
+  if(c.secours){dessinerProjection();reperesSecours()}
+  else if(!recadrageCarte(avance))draw();
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
 }
 // Le nord est linéaire en longitude et latitude. À la molette, une vue
@@ -169,9 +219,10 @@ function projectionLocale(pts,nx,ny,w,h,s,xmin,ymin){
 // Le cœur dessine ses couches LAEA dans ce tampon, y compris routes, masques et unités.
 // Les sommets de la grille sont partagés, les bords se recouvrent d'un pixel.
 function nordGrille(w,h){
-  const s=view.s,[l,p]=nordCentre(),cle=[w,h,l,p,s,dpr].join('|');
+  const s=view.s,[l,p]=nordCentre(),transit=cameraCarte.rapide&&!nordGL.actif;
+  const cle=[w,h,l,p,s,dpr,transit].join('|');
   if(nordGrille.cache?.cle===cle)return nordGrille.cache;
-  const pas=Math.min(700,Math.max(20,Math.sqrt(s*8600)));
+  const pas=Math.min(700,Math.max(transit?Math.max(132,Math.sqrt(w*h/96)):20,Math.sqrt(s*8600)));
   const nx=Math.ceil(w/pas),ny=Math.ceil(h/pas),dx=w/nx,dy=h/ny,pts=[];
   let xmin=MW,ymin=MH,xmax=0,ymax=0;
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
@@ -231,10 +282,46 @@ function nordGrille(w,h){
   }
   return nordGrille.cache={cle,W,H,faces,demande,points:points&&new Float32Array(points),src:{s,ox:-xmin*s,oy:-ymin*s}}
 }
-function draw(){
+// Vue d'urgence sans tuiles en construction, masques ni décors.
+// Conserver les coordonnées de sélection, sans exposer de contact masqué.
+function fondSecours(w,h){
+  const s=view.s;
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#294856';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  for(let l=LMIN;l<=lvlOf(s);l++)drawLevel(l,w,h);
+  cameraCarte.incomplete=false
+}
+function reperesSecours(){
+  const g=ctx,w=cv.clientWidth,h=cv.clientHeight,me=ME();
+  g.save();g.setTransform(dpr,0,0,dpr,0,0);
+  g.font='bold 13px Georgia';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#211d19';
+  for(const n of N){
+    if(n.col||view.s<1&&n.size<2)continue;
+    const [x,y]=toScreen(n.x,n.y);
+    if(x<0||y<0||x>w||y>h)continue;
+    g.fillStyle='#f6e6bd';g.beginPath();g.arc(x,y,3+n.size,0,7);g.stroke();g.fill();
+    if(view.s>=2||n.size>=3){
+      g.strokeText(n.n,x,y+22);g.fillText(n.n,x,y+22)
+    }
+  }
+  function contact(a,flotte){
+    a._p=a._sq=null;
+    if(a.ship||a.side!==me&&(a.inG||visAt(a.x,a.y)!==2))return;
+    a._p=[a.x,a.y];
+    const [x,y]=flotte?toScreen(a.x,a.y):grpScr(a);
+    g.fillStyle=a.side===me?'#87d5ff':'#e59378';
+    g.beginPath();g.arc(x,y,8,0,7);g.stroke();g.fill()
+  }
+  for(const a of S.armies)contact(a,false);
+  for(const f of S.fleets)contact(f,true);
+  for(const b of S.nav?.bands||[])b._p=null;
+  for(const b of Object.values(S.nav?.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
+  g.restore()
+}
+function draw(){dessinerProjection()}
+function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
-  if(!NORD)return drawLAEA(w,h);
+  if(!NORD)return cameraCarte.secours?fondSecours(w,h):drawLAEA(w,h);
   const {src,W,H,faces,points,local}=nordGrille(w,h),g=ctx,v=view,res=dpr;
   if(W<=0||H<=0||!local&&!(points||faces).length){
     nordGL.masquer();
@@ -252,13 +339,15 @@ function draw(){
   const fw=Math.ceil(W*PERF.fk),fh=Math.ceil(H*PERF.fk);
   if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh;PERF.fogKey=''}
   try{
-    nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
-    drawLAEA(W,H);nordBords()
-  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.resTuiles=null}
+    cameraCarte.vueEcran=v;nordRendu=src;view=src;ctx=c.getContext('2d');dpr=r;nordTextes(ctx);
+    if(!ctx||ctx.isContextLost?.())throw Error('Tampon de projection indisponible');
+    if(cameraCarte.secours)fondSecours(W,H);
+    else{drawLAEA(W,H);nordBords()}
+  }finally{view=v;ctx=g;dpr=res;nordRendu=null;cameraCarte.vueEcran=null;cameraCarte.resTuiles=null}
   // Les centres des carrés servent également aux clics et à la sélection groupée.
   const ecran=([x,y])=>toScreen((x-src.ox)/src.s,(y-src.oy)/src.s);
-  for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
-  if(S.nav){
+  if(!cameraCarte.secours)for(const o of [...S.armies,...S.fleets])if(o._p&&o._sq)o._sq=o._sq.map(ecran);
+  if(!cameraCarte.secours&&S.nav){
     for(const b of S.nav.bands||[])if(b._p)b._p=ecran(b._p);
     for(const b of Object.values(S.nav.lairs||{}))if(b.known)b._p=toScreen(b.x,b.y);
   }
@@ -315,27 +404,71 @@ function tuileUtile(i,j,L){
   return !filtre||filtre(i,j,L)
 }
 function tileOK(T){return T&&T.gen===TGEN&&T.dpr===(cameraCarte.resTuiles||dpr)}
+// Subdivision de de Casteljau. Les segments qui ferment la projection
+// au bord du monde ont parfois plus de 2 000 km. Le rectangle de leurs
+// points de contrôle peut englober Paris très loin de la courbe réelle.
+function coteDans(x,y,u,v,ax,ay,bx,by,cx,cy,n){
+  if(Math.max(ax,bx,cx)<x||Math.min(ax,bx,cx)>u||
+     Math.max(ay,by,cy)<y||Math.min(ay,by,cy)>v)return false;
+  if(!n||ax>=x&&ax<=u&&ay>=y&&ay<=v||cx>=x&&cx<=u&&cy>=y&&cy<=v)return true;
+  const dx=(ax+bx)/2,dy=(ay+by)/2,ex=(bx+cx)/2,ey=(by+cy)/2;
+  const mx=(dx+ex)/2,my=(dy+ey)/2;
+  return coteDans(x,y,u,v,ax,ay,dx,dy,mx,my,n-1)||
+    coteDans(x,y,u,v,mx,my,ex,ey,cx,cy,n-1)
+}
+function terreFerme(x,y,u,v){
+  // Une boîte de 120 points peut englober une grande partie du pays.
+  // Affiner les rares boîtes candidates avec les sommets du polygone de
+  // contrôle de chaque courbe. Les points milieux en sont les extrémités.
+  for(const {b,poly,st} of COAST){
+    if(b[0]>u||b[2]<x||b[1]>v||b[3]<y)continue;
+    if(!poly)return false;
+    const n=poly.length;
+    for(let i=st;i<Math.min(st+120,n);i++){
+      const a=poly[(i+n-1)%n],p=poly[i],q=poly[(i+1)%n];
+      if(coteDans(x,y,u,v,(a[0]+p[0])/2,(a[1]+p[1])/2,p[0],p[1],
+          (p[0]+q[0])/2,(p[1]+q[1])/2,10))return false
+    }
+  }
+  return landCtx.isPointInPath(landSmooth,(x+u)/2,(y+v)/2)
+}
 function renderTileAt(L,i,j){const key=L+'/'+i+'/'+j;let T=TILES.get(key);
-  if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d'),L}}
+  if(!T||T.dpr!==dpr){const c=document.createElement('canvas');c.width=c.height=Math.round(TS*dpr);T={c,g:c.getContext('2d',{willReadFrequently:MONDE&&L>=2}),L}}
   TILES.delete(key);TILES.set(key,T);
   const keepCtx=ctx,keepView=view;ctx=T.g;view={s:2**L,ox:-i*TS,oy:-j*TS};
-  terres21.ouvrir(T);
   try{
+    terres21.ouvrir(T);
     // Les boîtes de COAST englobent les points de contrôle des mêmes
     // courbes que landSmooth. Sans bord dans la tuile, un seul test suffit.
     if(MONDE&&L>=3){
       const p=2**L,x=i*TS/p,y=j*TS/p,a=x+TS/p,b=y+TS/p;
-      cameraCarte.interieur=!COAST.some(({b:r})=>r[0]<a+4&&r[2]>x-4&&r[1]<b+4&&r[3]>y-4)
-        &&landCtx.isPointInPath(landSmooth,(a+x)/2,(b+y)/2)
+      cameraCarte.interieur=terreFerme(x-4,y-4,a+4,b+4)
     }
     drawStatic(TS,TS)
-  }finally{cameraCarte.interieur=false;terres21.fermer();ctx=keepCtx;view=keepView}
+  }catch(e){TILES.delete(key);throw e}
+  finally{
+    cameraCarte.interieur=false;
+    try{terres21.fermer()}finally{ctx=keepCtx;view=keepView}
+  }
   T.gen=TGEN;T.dpr=dpr;
-  if(TILES.size>TMAX)for(const [k2,T2] of TILES){if(TILES.size<=TMAX)break;if(T2.L===LMIN||k2===key)continue;TILES.delete(k2)}}
+  if(TILES.size>TMAX)for(const [k2,T2] of TILES){if(TILES.size<=TMAX)break;if(T2.L===LMIN||k2===key)continue;T2.bmp?.close();TILES.delete(k2)}}
+// Lors d'un saut continent → quartier, le rectangle d'une seule tuile
+// de repli peut dépasser 490 000 pixels. Restreindre le travail à la
+// fenêtre utile, en gardant une marge pour l'interpolation bilinéaire.
+function extraitCarte(g,im,x,y,w,h,gauche,haut,droite,bas){
+  if(x>=droite||y>=bas||x+w<=gauche||y+h<=haut||!im.width||!im.height)return;
+  if(w<=2*(droite-gauche)&&h<=2*(bas-haut)){
+    g.drawImage(im,x,y,w,h);return
+  }
+  const u=im.width/w,v=im.height/h;
+  const i=Math.max(0,Math.floor((gauche-x)*u)-1),j=Math.max(0,Math.floor((haut-y)*v)-1);
+  const a=Math.min(im.width,Math.ceil((droite-x)*u)+1),b=Math.min(im.height,Math.ceil((bas-y)*v)+1);
+  g.drawImage(im,i,j,a-i,b-j,x+i/u,y+j/v,(a-i)/u,(b-j)/v)
+}
 function drawLevel(L,w,h){const sL=2**L,k=view.s/sL,sz=TS*k,[i0,i1,j0,j1]=tileRange(L,w,h,0);let missing=0;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const T=TILES.get(L+'/'+i+'/'+j);if(!T){missing++;continue}if(!tileOK(T))missing++;
     const x0=Math.floor(dpr*(view.ox+i*sz)),x1=Math.floor(dpr*(view.ox+(i+1)*sz)),y0=Math.floor(dpr*(view.oy+j*sz)),y1=Math.floor(dpr*(view.oy+(j+1)*sz));
-    ctx.drawImage(T.bmp||T.c/*PERF*/,x0,y0,x1-x0,y1-y0)}
+    extraitCarte(ctx,T.bmp||T.c,x0,y0,x1-x0,y1-y0,0,0,ctx.canvas.width,ctx.canvas.height)}
   return missing}
 let lastV='',lastVT=0;
 function drawLAEA(w,h){
@@ -410,7 +543,7 @@ function drawStatic(w,h,T){
   const x0=vx0,y0=vy0,x1=vx1,y1=vy1,inV=(x,y,m)=>x>x0-m&&x<x1+m&&y>y0-m&&y<y1+m;
   ctx.imageSmoothingEnabled=true;
   {ctx.fillStyle='#3a6070';ctx.fillRect(x0,y0,x1-x0,y1-y0);
-    if(MONDE)ctx.drawImage(relief.c,0,0,MW,MH);
+    if(MONDE)extraitCarte(ctx,relief.c,0,0,MW,MH,x0,y0,x1,y1);
     // Les fonds sont recouverts côté terre par le masque suivant.
     if(MONDE&&s>=8){if(!cameraCarte.interieur)littoral19.mer(ctx,coast,x0,y0,x1,y1,s)}
     else{
@@ -421,7 +554,7 @@ function drawStatic(w,h,T){
       ctx.restore()
     }
     ctx.strokeStyle='rgba(120,170,175,.35)';ctx.lineWidth=1.4;coast();ctx.strokeStyle='rgba(150,195,195,.45)';ctx.lineWidth=.5;coast();}
-    ctx.save();if(!cameraCarte.interieur)ctx.clip(landSmooth);ctx.drawImage(relief.land,0,0,MW,MH);ctx.restore();paintRelief(w,h)}
+    ctx.save();if(!cameraCarte.interieur)ctx.clip(landSmooth);extraitCarte(ctx,relief.land,0,0,MW,MH,x0,y0,x1,y1);ctx.restore();paintRelief(w,h)}
   if(MONDE&&s>=3)paysage1607.cultures(x0,y0,x1,y1,s);
   // texture de détail, fixée au monde
   if(texPat&&s>=5){ctx.save();if(!cameraCarte.interieur)ctx.clip(landSmooth);const m=new DOMMatrix().scale(.08);texPat.setTransform(m);ctx.fillStyle=texPat;ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
@@ -493,8 +626,15 @@ function drawStatic(w,h,T){
 }
 function decorsCarte(w,h,s,z,inV){
   const rapide=cameraCarte.rapide;
-  if(!rapide&&MONDE&&s>=16)littoral19.houle(ctx,w,h,s);
-  if(!rapide&&MONDE&&s>=8)horizon20.preparer(w,h,s);
+  // À l'intérieur du continent, ne jamais rasteriser les masques de
+  // haute mer ou le reflet solaire. Garder une marge autour des côtes.
+  let mer=true;
+  if(!rapide&&MONDE&&s>=14){
+    const [x,y]=toWorld(0,0),[u,v]=toWorld(w,h);
+    mer=!terreFerme(x-6,y-6,u+6,v+6)
+  }
+  if(!rapide&&MONDE&&s>=16&&mer)littoral19.houle(ctx,w,h,s);
+  if(!rapide&&MONDE&&s>=8)horizon20.preparer(w,h,s,mer);
   const noms=drawTowns(s,z,inV,true);
   let villages;
   {const [a0,b0]=toWorld(0,0),[a1,b1]=toWorld(w,h);villages=drawVillagesDyn(s,z,a0,b0,a1,b1);drawBridges(s,z,a0,b0,a1,b1);if(!rapide&&MONDE)vie1607(s,z,inV,a0,b0,a1,b1)}
@@ -533,7 +673,7 @@ function drawDynamic(w,h,s,z,inV){
   // brouillard
   if(perfFogDirty(w,h,s)){/*PERF*/const f=fogC.getContext('2d');f.setTransform(PERF.fk,0,0,PERF.fk,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,w,h);f.fillStyle=MONDE?'rgba(14,29,35,.31)':'rgba(16,20,26,.52)';f.fillRect(0,0,w,h);
   f.globalCompositeOperation='destination-out';
-  f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;f.drawImage(vsMask(v),X-R,Y-R,2*R,2*R)}}/*PERF*/
+  f.imageSmoothingEnabled=true;for(const q of SRC){const X=view.ox+q[0]*s,Y=view.oy+q[1]*s,R0=q[2]*VIS.band*s;if(X<-R0||Y<-R0||X>w+R0||Y>h+R0)continue;const v=vsOf(q),R=v.R1*s;extraitCarte(f,vsMask(v),X-R,Y-R,2*R,2*R,0,0,w,h)}}/*PERF*/
   if(!PERF.skip.fog)ctx.drawImage(fogC,0,0,w,h);/*PERF*/
 }
 // Noms des peuples en vue lointaine. Dessinés en dernier, au-dessus du voile d'exploration : un nom est entier ou absent.

@@ -90,9 +90,18 @@ const terres21=(()=>{
     g.fill();g.restore()
   }
   function ville(g,lot){if(horizon20.ventLocal().heure!=null)projeter(g,lot,densite*.66)}
-  // Deux calques bornés à la taille de la vue. Leur opacité varie sans
-  // repeindre les ornières ni recalculer les houppiers à chaque image.
-  const ombres={},pluie={};
+  // Un calque d'ombres borné à la taille de la vue.
+  const ombres={};
+  // Une route figurait dans plusieurs tuiles. À chaque nouvelle tuile on
+  // retraçait toutes les ornières de la vue. Le masque est maintenant
+  // attaché à la tuile, et libéré avec elle. Seule son opacité varie.
+  function ornieres(t,pas){
+    if(t.boue)return t.boue;
+    const taille=160,c=terroirs1607.toile(taille,taille),q=c.getContext('2d',{willReadFrequently:true});
+    q.scale(taille/pas,taille/pas);q.translate(-t.x,-t.y);
+    boue(q,t.voies,1);
+    return t.boue=c
+  }
   function calque(cache,cle,w,h,s,tracer){
     if(cache.cle!==cle){
       const f=min(1,Math.sqrt(1180000/(w*h))),W=Math.ceil(w*f),H=Math.ceil(h*f);
@@ -142,13 +151,12 @@ const terres21=(()=>{
     }
     const cle=[w,h,s,view.ox,view.oy,TGEN,...tuiles.map(t=>t.id)].join('/');
     g.save();g.setTransform(dpr,0,0,dpr,0,0);
-    if(k>.03&&tuiles.some(t=>t.voies.length)){
+    if(k>.03){
       g.globalAlpha=k;
-      g.drawImage(calque(pluie,cle,w,h,s,q=>{
-        for(const {voies,x,y} of tuiles)if(voies.length){
-          q.save();q.beginPath();q.rect(x,y,pas,pas);q.clip();boue(q,voies,1);q.restore()
-        }
-      }),0,0,w,h)
+      for(const t of tuiles)if(t.voies.length){
+        const x=t.x*s+view.ox,y=t.y*s+view.oy,l=pas*s;
+        if(x<w&&y<h&&x+l>0&&y+l>0)g.drawImage(ornieres(t,pas),x,y,l,l)
+      }
     }
     if(densite>.012){
       g.globalAlpha=densite;

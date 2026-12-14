@@ -207,6 +207,13 @@ function perfResSet(v){try{localStorage.setItem(PERF_RES_K,v)}catch(e){}window.d
 function perfResRow(again){const c=$('mcard');if(!c)return;let d=$('perfRes');if(d&&!again)return;if(!d){d=document.createElement('div');d.id='perfRes';c.appendChild(d)}
   const r=perfResGet();d.innerHTML=`<h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:500">Résolution de la carte</h3><div class="chips">${PERF_RES.map(([k,n])=>`<button type="button" data-res="${k}" class="${k===r?'on':''}">${n}</button>`).join('')}</div><p class="sub">Actuellement ${Math.round(dpr*100)} % (${Math.round(cv.width)} × ${Math.round(cv.height)} pixels). Auto limite les pixels calculés hors écran. Pendant le zoom, les détails fins reviennent dès que la vue se stabilise. Pour gagner en fluidité sur un grand écran, essayez 75 %.</p>`;
   nordGL.menu(d);
+  const relance=document.createElement('button');relance.type='button';relance.id='relancerCarte';
+  relance.textContent='Relancer la carte';relance.style.marginTop='8px';
+  relance.onclick=()=>{
+    cameraCarte.incident=null;relancerCarte();closeModal();
+    messageCarte('Carte relancée au même endroit.')
+  };
+  d.appendChild(relance);
   d.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>perfResSet(b.dataset.res))}
 {const _om=openMenu;openMenu=function(){const r=_om.apply(this,arguments);try{perfResRow()}catch(e){}return r}}
 // ---- compteur de performances (menu Partie) : mesure sur la vraie machine, carte graphique comprise ----
@@ -246,7 +253,9 @@ function perfTest(){const H=PERFHUD;if(!H||H.test)return;H.res=null;PERF.skip={}
   if(T0&&T0.dpr===dpr&&T0.c.width<4){T0.c.width=T0.c.height=Math.round(TS*dpr);T0.g=T0.c.getContext('2d')}
   if(T0&&T0.bmp){try{T0.bmp.close()}catch(e){}T0.bmp=null}
   const r=_rt.apply(this,arguments);const T=TILES.get(key);
-  if(T&&!PERF.nobmp&&window.createImageBitmap){const g=T.gen,d=T.dpr;
+  // La copie de chaque toile vers un bitmap force certaines cartes
+  // graphiques à attendre la fin de toutes les commandes de dessin.
+  if(T&&(!MONDE||L<3)&&!PERF.nobmp&&window.createImageBitmap){const g=T.gen,d=T.dpr;
     createImageBitmap(T.c).then(b=>{if(TILES.get(key)!==T||T.gen!==g||T.dpr!==d||T.bmp){b.close();return}T.bmp=b;T.c.width=T.c.height=1}).catch(()=>{PERF.nobmp=true})}
   return r
   }finally{dpr=resolution}

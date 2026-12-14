@@ -32,7 +32,7 @@ function buildGeo(){
   for(const poly of LAND){const n=poly.length,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
     for(let st=0;st<n;st+=120){const P=new Path2D(),m=mid(poly[(st-1+n)%n],poly[st]);P.moveTo(m[0],m[1]);let bx0=m[0],by0=m[1],bx1=m[0],by1=m[1];
       for(let i=st;i<Math.min(n,st+120);i++){const p=poly[i],q=poly[(i+1)%n],mm=mid(p,q);P.quadraticCurveTo(p[0],p[1],mm[0],mm[1]);bx0=Math.min(bx0,p[0],mm[0]);by0=Math.min(by0,p[1],mm[1]);bx1=Math.max(bx1,p[0],mm[0]);by1=Math.max(by1,p[1],mm[1])}
-      COAST.push({p:P,b:[bx0,by0,bx1,by1]})}}
+      COAST.push({p:P,b:[bx0,by0,bx1,by1],poly,st})}}
   const c=document.createElement('canvas');c.width=c.height=4;landCtx=c.getContext('2d');buildLandFine();
   // lieux
   N=PL.map((p,i)=>{const [x,y]=prj(p[2],p[3]);const o=p[6]||'';return {i,id:p[0],n:p[1],lon:p[2],lat:p[3],x,y,o0:p[4],size:p[5],port:o.includes('p'),col:o.includes('c'),terr:null}});

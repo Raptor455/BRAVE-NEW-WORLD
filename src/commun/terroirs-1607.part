@@ -33,7 +33,9 @@ const terroirs1607=(()=>{
     let im=arbres.get(cle);if(im)return im;
     const R=hasard(7399*variation+149),bas=haie?136:286;
     im=toile(236,bas+4);
-    const g=im.getContext('2d');g.translate(118,bas);g.lineCap='round';
+    // Les miniatures de campagne sont lues par les toiles du terrain.
+    // Éviter un aller-retour GPU par arbre lors du premier gros plan.
+    const g=im.getContext('2d',o.carte?{willReadFrequently:true}:undefined);g.translate(118,bas);g.lineCap='round';
     let couleurs=pin?['#152720','#213b2b','#335133','#516939','#758247','#a9a962']:
       olive?['#283a27','#374c34','#536948','#7e8958','#a2a871','#c4c892']:
       saison==='automne'?['#432d1e','#61391c','#825124','#a86627','#c18c37','#e3b961']:
@@ -120,7 +122,7 @@ const terroirs1607=(()=>{
     const h=(chapelle?6.65:halle?4.7:grange?4.3:etage?6.05:3.27)+R()*.46;
     const toit=l*(sud?(chapelle?.62:.45):marchand?1.03:ouest&&!halle?1.08:chapelle?.96:chaume?1.06:ardoise?.9:halle?.54:grange?.76:.69),sommet=h+toit;
     const rayon=Math.hypot(b+.56,l+.55)+.65,z=rayon*p+(sommet+(chapelle?10.7:2.26))*v;
-    const f=o.mini?7:18,im=toile(2*rayon*f,(z+rayon*p+.4)*f),g=im.getContext('2d');
+    const f=o.mini?7:18,im=toile(2*rayon*f,(z+rayon*p+.4)*f),g=im.getContext('2d',o.carte?{willReadFrequently:true}:undefined);
     g.scale(f,f);g.translate(rayon,z);g.lineJoin='round';g.lineCap='round';
     const P=(x,y,k)=>[x*c-y*s,(x*s+y*c)*p-k*v];
     function pol(t,...A){
