@@ -24,6 +24,7 @@ function parcoursParis(zoom,marche){
   return new Promise(resolve=>{
     const m=window.bancParis;
     S.paused=!marche;S.speed=1;
+    const calculs=PERF.stats.ms,transferts=PERF.stats.wk;
     const t=performance.now(),depart=m.images,jour=S.day,dt=[],origine=toWorld(cv.clientWidth/2,cv.clientHeight/2);
     let dernier=t,roue=0,err=0,fin=0,gestes=[];
     m.series={};m.lentes=[];m.tuiles=0;
@@ -46,6 +47,7 @@ function parcoursParis(zoom,marche){
       const lentes=m.lentes.sort((a,b)=>b[1]-a[1]).slice(0,12);
       resolve({zoom,marche,roue,vue:view.s,pas:m.images-depart,jour:S.day-jour,pivot:err,
         duree:Math.round(now-t),geste:Math.round(Math.max(...gestes,0)),dt:[dt.length,quant(.5),quant(.95),quant(1)],tuiles:m.tuiles,
+        reliefSync:Math.round(PERF.stats.ms-calculs),reliefWorker:PERF.stats.wk-transferts,
         bilan,lentes,erreurs:m.erreurs.slice(0,3)});
     };
     requestAnimationFrame(frame)

@@ -111,7 +111,8 @@ function exVeil(){const me=ME();if(!isMajor(me))return null;const g=exGet(me);if
   for(let k=0;k<n;k++){const v=d[k];if(!v)continue;const o=k*4,i=k%w,j=(k/w)|0,q=hash(i*3+1,j*5+2);D[o]=52+q*8;D[o+1]=45+q*6;D[o+2]=36+q*5;D[o+3]=255*Math.min(.9,A[v]+q*.05)}
   x.putImageData(im,0,0);CO_VEIL={side:me,src:CO_EX[me],c};return c}
 function exDraw(w,h,s){if(!COLO_ON())return;const c=exVeil();if(!c)return;ctx.save();ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(c,0,0,c.width*EX_G,c.height*EX_G);
+  const gauche=-view.ox/s,haut=-view.oy/s;
+  extraitCarte(ctx,c,0,0,c.width*EX_G,c.height*EX_G,gauche,haut,gauche+w/s,haut+h/s);
   // découvertes nommées : sur la carte de qui les a vues
   if(s>.08&&s<6){const me=ME(),g=exGet(me),[x0,y0]=toWorld(0,0),[x1,y1]=toWorld(w,h);exDCI();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.font='italic 600 12px Georgia, serif';
     for(const d of CO_DECOUV){if(d.c==null||!g[d.c]||d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;const X=view.ox+d.x*s,Y=view.oy+d.y*s;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,30,40,.6)';ctx.strokeText(d[1],X,Y);ctx.fillStyle='rgba(220,236,246,.95)';ctx.fillText(d[1],X,Y)}}

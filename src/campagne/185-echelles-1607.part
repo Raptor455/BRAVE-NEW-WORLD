@@ -45,6 +45,13 @@ const echelles1607=(function creerEchelles(){
           g.fillStyle=rgb(mpShadeOf(o,k),.72);g.fill(villes[k])
         }
       }
+      // L'atlas de déplacement emporte les frontières, même hors du
+      // dernier cadre. Le trait fin est précisé quand la vue est stable.
+      g.beginPath();
+      for(const b of BORDER)if(ownerN(b.a)!==ownerN(b.b)){
+        b.pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y))
+      }
+      g.lineWidth=3.6;g.strokeStyle='#342c2480';g.stroke();
       const prises=new Path2D();
       let occupe=false;
       for(const n of N){
@@ -89,6 +96,11 @@ const echelles1607=(function creerEchelles(){
   }
   function pays(w,h,s){
     const im=atlas(),destination=ctx;
+    if(cameraCarte.rapide){
+      fond(w,h,im);
+      if(HIST1607.actif)frontieres(w,h,s);
+      return
+    }
     const cle=[s,view.ox,view.oy,w,h,dpr].join('/');
     const c=cache.cadre||(cache.cadre=document.createElement('canvas'));
     if(cache.cle!==cle){
@@ -146,57 +158,70 @@ const echelles1607=(function creerEchelles(){
       fanion(a,view.ox+a._p[0]*view.s,view.oy+a._p[1]*view.s,visOfArmy(a),a.inG?16:0,a.inG?-10:a.g?0:-18)
     }
   }
-  // Pendant le geste, n'utiliser que le fond existant et les tuiles
-  // déjà disponibles. Aucune génération de quartier ni de texture.
-  function transit(w,h,s){
-    const n=niveau(s);
-    const atlasPret=cache&&cache.proprietaires===ownerPaths&&cache.partie===S&&cache.hist===HIST1607.actif&&cache.nu===NOTERR;
+  function terrain(w,h,s,now){
+    // La même mosaïque sert pendant le geste et après. Ne jamais revenir
+    // au fond du monde à cause du seul franchissement d'un palier de zoom.
+    const c=cameraCarte,l=Math.log2(s),L=lvlOf(s);
+    const bas=Math.floor(l),haut=bas+1,p=ss(.25,.75,l-bas);
+    const couches=new Map();
+    const W=Math.ceil(w*dpr),H=Math.ceil(h*dpr);
+    c.fondu=0;
+    ctx.setTransform(1,0,0,1,0,0);
+    if(PERF.skip.tiles){ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,W,H);return}
+    for(const t of TILES.values()){
+      if(t.L<0||t.gen!==TGEN||t.i==null)continue;
+      const taille=TS*s/2**t.L;
+      const x=view.ox+t.i*taille,y=view.oy+t.j*taille;
+      if(x>=w||y>=h||x+taille<=0||y+taille<=0)continue;
+      if(!couches.has(t.L))couches.set(t.L,[]);
+      couches.get(t.L).push(t)
+    }
+    const melange=couches.has(bas)&&couches.has(haut)&&p>0&&p<1;
+    if(!c.incomplete&&!melange&&now>=(c.finTuiles||0)){
+      drawLevel(L,w,h);return
+    }
     fond(w,h,relief.c);
-    if(atlasPret&&s<.95){
-      ctx.save();ctx.globalAlpha=Math.min(1,(.95-s)/.42);
-      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,w*dpr,h*dpr);
-      ctx.restore()
+    // Les niveaux lointains comblent d'abord les trous. Les deux paliers
+    // adjacents se mélangent uniquement si le parent est bien présent.
+    const ordre=[...couches.keys()].sort((a,b)=>Math.abs(b-l)-Math.abs(a-l));
+    if(couches.has(bas)&&couches.has(haut)){
+      ordre.splice(ordre.indexOf(bas),1);ordre.splice(ordre.indexOf(haut),1);
+      ordre.push(bas,haut)
     }
-    if(n){
-      const L=lvlOf(s);
-      for(let k=Math.max(0,L-6);k<=L;k++)drawLevel(k,w,h);
-      if(L<LMAX)drawLevel(L+1,w,h);
-      ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
-      const x0=(-view.ox-90)/s,y0=(-view.oy-90)/s,x1=(w-view.ox+90)/s,y1=(h-view.oy+90)/s;
-      const noms=[];
-      for(const v of N){
-        if(v.col||v.x<x0||v.y<y0||v.x>x1||v.y>y1||!exKnown(ME(),v.x,v.y))continue;
-        const R=paysage1607.rayon(v,s);
-        if(n===2)paysage1607.cite(v,s);
-        else{
-          ctx.fillStyle='#fde6bc';ctx.strokeStyle='#372a21';ctx.lineWidth=1.5/s;
-          ctx.beginPath();ctx.arc(v.x,v.y,Math.max(2.4,R)/s,0,7);ctx.fill();ctx.stroke()
+    ctx.save();
+    for(const k of ordre){
+      const taille=TS*s/2**k;
+      for(const t of couches.get(k)){
+        const x=Math.floor((view.ox+t.i*taille)*dpr),y=Math.floor((view.oy+t.j*taille)*dpr);
+        const u=Math.floor((view.ox+(t.i+1)*taille)*dpr),v=Math.floor((view.oy+(t.j+1)*taille)*dpr);
+        if(x>=u||y>=v)continue;
+        let opacite=ss(0,210,now-t.debut);
+        if(opacite<1)c.fondu=Math.max(c.fondu,t.debut+210);
+        if(k===haut&&couches.has(bas)){
+          const parent=TILES.get(bas+'/'+Math.floor(t.i/2)+'/'+Math.floor(t.j/2));
+          if(parent?.gen===TGEN)opacite*=1-(1-p)*ss(0,210,now-parent.debut)
         }
-        if(v.size>=2||s>4)noms.push([v,Math.max(5,R)])
+        if(opacite<=0)continue;
+        ctx.globalAlpha=opacite;
+        extraitCarte(ctx,t.bmp||t.c,x,y,u-x,v-y,0,0,W,H)
       }
-      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.lineWidth=3;
-      ctx.fillStyle='#fff2d0';ctx.strokeStyle='#251e19';ctx.font='bold 13px Georgia,serif';
-      for(const [v,r] of noms){
-        const x=v.x*s+view.ox,y=v.y*s+view.oy;
-        ctx.save();nordDroit(x,y);ctx.strokeText(v.n,x,y+r+14);ctx.fillText(v.n,x,y+r+14);ctx.restore()
-      }
-    }else capitales(w,h,s);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    for(const a of [...S.armies,...S.fleets]){
-      a._p=a._sq=null;
-      if(a.ship||a.inG&&a.side!==ME())continue;
-      const v=a.side===ME()?2:visAt(a.x,a.y);
-      if(!v||a.g&&!a.legs?.length&&sel?.a!==a)continue;
-      const p=a.units?dispPos(a):[a.x,a.y],x=view.ox+p[0]*s,y=view.oy+p[1]*s;
-      if(x< -40||x>w+40||y< -40||y>h+40)continue;
-      a._p=p;
-      const dx=a.units&&a.inG?16:0,dy=a.units?(a.inG?-10:a.g?0:-18):0;
-      fanion(a,x,y,v,dx,dy)
     }
-    for(const b of S.nav?.bands||[])b._p=null;
-    const voile=COLO_ON()&&exVeil();
-    if(voile)extraitCarte(ctx,voile,view.ox,view.oy,voile.width*EX_G*s,voile.height*EX_G*s,0,0,w,h);
-    if(!n)nomsLointains(w,h,s)
+    ctx.restore()
+  }
+  function mobile(w,h,s,z,inV){
+    // Ne construire ni texture ni nouveau quartier ici. Les positions
+    // des unités, les ordres et le brouillard passent par drawDynamic.
+    const proche=niveau(s)===2;
+    if(proche)horizon20.preparer(w,h,s,false);
+    const noms=drawTowns(s,z,inV,true);
+    const [a,b]=toWorld(0,0),[u,v]=toWorld(w,h);
+    const villages=proche?drawVillagesDyn(s,z,a,b,u,v):null;
+    drawBridges(s,z,a,b,u,v);
+    if(proche){
+      horizon20.fin(ctx,w,h,s);
+      nomsVillages(s,z,villages)
+    }else places(noms,s);
+    dessinerNomsVilles(noms,z)
   }
   function noms(w,h,s){
     // Textes redressés et posés en pixels d'écran. Les grandes puissances
@@ -356,5 +381,5 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,transit}
+  return {places,cultures,noms,niveau,afficher,pays,fond,capitales,armees,terrain,mobile}
 })();
