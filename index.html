@@ -5985,7 +5985,13 @@ function dessinerProjection(){
   // Auto, borner ce coût sans toucher aux tuiles ni à l'interface.
   // Les textes et le ciel suivent le même dessin. Réduire seulement le
   // nombre de pixels projetés au cours des grands changements de cadre.
-  const budget=cameraCarte.rapide?(cameraCarte.rafale?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):attente?1030000:cameraCarte.auto?1920000:8500000;
+  // En Auto, plafonner le tampon oblique pendant la marche. Garder
+  // une résolution stable d'une image à l'autre, y compris à minuit.
+  // Ni la définition des tuiles ni celle des menus ne changent.
+  const enMarche=MONDE&&!S.paused&&cameraCarte.niveau>0&&!nordGL.actif;
+  const transit=cameraCarte.rafale||cameraCarte.auto&&enMarche&&S.speed>=10&&cameraCarte.franchit;
+  const budget=cameraCarte.rapide?(transit?440000:cameraCarte.franchit?510000:ZT&&!drag?590000:1420000):
+    attente?1030000:!cameraCarte.auto?8500000:enMarche?1320000:1920000;
   const plafond=Math.min(4096/Math.max(W,H),Math.sqrt(budget/(W*H)));
   const r=Math.min(res,Math.max(.125,plafond));
   cameraCarte.resTuiles=Math.min(cameraCarte.resEcran||res,2);
@@ -6290,7 +6296,12 @@ function drawLAEA(w,h){
     // Les unités, le voile et les ordres avancent à chaque image.
     // Après une journée coûteuse, décaler uniquement la mise à jour
     // périodique du décor. Une nouvelle vue reste prioritaire.
-    const animation=!S.paused&&now-fond.t>210&&(!c.pasLourd||now-fond.t>275);
+    // À l'échelle stratégique, les villes et les routes sont fixes.
+    // Une arrivée de terrain ou un changement de jour reste prioritaire.
+    const region=c.niveau===1&&!miss0&&!c.lot&&!c.raccord&&!c.fondu&&now>=(c.finTuiles||0);
+    const periode=region?620:210;
+    const animation=!S.paused&&(now-fond.t>periode&&(!c.pasLourd||now-fond.t>periode+65)||
+      Math.floor(S.day)!==Math.floor(fond.jour));
     if(fond.cle!==cle||fond.partie!==S||animation||S.day<fond.jour||S.day-fond.jour>.12||fond.manque!==!!miss0){
       const destination=ctx,c=fond.im||(fond.im=document.createElement('canvas'));
       if(c.width!==ctx.canvas.width)c.width=ctx.canvas.width;

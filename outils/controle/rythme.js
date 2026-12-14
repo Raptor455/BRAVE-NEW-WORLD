@@ -118,6 +118,16 @@ module.exports=async function rythme(p,dir){
       return {x,y,s:view.s,jour:S.day,jpeg:cv.toDataURL('image/jpeg',.92)}
     })()`);
     console.log('VUE',nom,JSON.stringify(r));
+    if(nom==='Paris'){
+      // Rendu de marche au même instant pour contrôler la définition
+      // du tampon Auto. Hors mesures et sans avancer le calendrier.
+      const marche=await p.ev(`(()=>{
+        S.paused=false;
+        try{imageCarte(performance.now(),true);return cv.toDataURL('image/jpeg',.92)}
+        finally{S.paused=true;reveillerCarte()}
+      })()`);
+      fs.writeFileSync(path.join(dir,'V309-Marche'+(avant?'Avant':'Apres')+'.jpg'),Buffer.from(marche.split(',')[1],'base64'))
+    }
     assert.ok(Math.hypot(r.x-800,r.y-450)<1&&Math.abs(r.s-s)<.001);
     fs.writeFileSync(path.join(dir,'V309-'+nom+(avant?'Avant':'Apres')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'))
   }
