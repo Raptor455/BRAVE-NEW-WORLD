@@ -22,6 +22,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  comparaison:
+    name: Comparaison V30.9 et V30.10
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer le navigateur isolé
+        run: |
+          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
+          npx --prefix outils/controle playwright install --with-deps chromium
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 453a69ac9ce2b9412ab466c0776141d216322b45
+          path: reference39
+      - name: Caméra et marche V30.9
+        run: |
+          cp outils/controle/{controle,continuite,rythme,arrivee,passages}.js reference39/outils/controle/
+          export NODE_PATH="$PWD/outils/controle/node_modules"
+          cd reference39
+          export REFERENCE_V309=1
+          for k in continuite passages arrivee rythme; do node outils/controle/controle.js "seul=$k"; done
+      - name: Caméra et marche V30.10
+        if: always()
+        run: |
+          for k in continuite passages arrivee rythme; do node outils/controle/controle.js "seul=$k"; done
+      - name: Images du profil de test pour le rapport
+        if: github.head_ref == 'codex/transition-continue-v3010' && always()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib
+          for scene in ('Europe', 'Region', 'Ville', 'Arret', 'Paris'):
+              for version, source in (('Avant', 'reference39'), ('Apres', '.')):
+                  nom = 'V3010-' + scene + version
+                  image = pathlib.Path(source, 'outils/controle/rapport', nom + '.jpg')
+                  if image.is_symlink() or not image.is_file():
+                      continue
+                  data = base64.b64encode(image.read_bytes()).decode('ascii')
+                  for i in range(0, len(data), 4096):
+                      print(f"VUE31 {nom} {i} {len(data)} {data[i:i+4096]}")
+          PY
+
   fluidite:
     name: Carte, marche et atelier
     runs-on: ubuntu-latest
@@ -41,6 +90,8 @@ jobs:
           npx --prefix outils/controle playwright install --with-deps chromium
       - name: Colonnes et météo pendant le déplacement au bouton central
         run: node outils/controle/controle.js seul=camera
+      - name: Continuité du dernier cran et inversions pendant la transition
+        run: node outils/controle/controle.js seul=continuite
       - name: Deux armées en marche à six échelles et deux vitesses
         run: node outils/controle/controle.js seul=rythme
       - name: Retour des détails après les rafales de molette
@@ -97,7 +148,7 @@ jobs:
           node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
-          name: Brave-New-World-V30.9-Hors-ligne
+          name: Brave-New-World-V30.10-Hors-ligne
           path: portable/
           if-no-files-found: error
           retention-days: 30

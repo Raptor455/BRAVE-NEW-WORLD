@@ -5327,7 +5327,7 @@ function retreat(a){
 /* ================= RENDU ================= */
 const cv=$('map');let ctx=cv.getContext('2d',{alpha:false});
 let view={s:.3,ox:0,oy:0},dpr=1,sel=null,preview=null,territoryDirty=true,ownerPaths=null,fogC=document.createElement('canvas'),texPat=null;
-function fit(){reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
+function fit(){finTransition();reveillerCarte();const w=cv.clientWidth,h=cv.clientHeight;dpr=perfDpr();cameraCarte.auto=perfResGet()==='auto';/*PERF*/cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fogC.width=Math.ceil(w*PERF.fk);fogC.height=Math.ceil(h*PERF.fk);PERF.fogKey=''/*PERF*/}
 // Vue nord en haut : le zoom minimal garde l'écran rempli (170° de longitude ou 118° de latitude au plus),
 // au lieu de montrer toute la silhouette de la projection au milieu d'un fond vide.
 const minS=()=>typeof NORD!=='undefined'&&NORD&&!nordRendu?Math.max(cv.clientWidth/(170*NORD_X),cv.clientHeight/(118*NORD_Y)):Math.min(cv.clientWidth/MW,cv.clientHeight/MH)*.95,MAXS=120;
@@ -5427,7 +5427,7 @@ function messageCarte(texte){
   messageCarte.minuterie=setTimeout(()=>{d.hidden=true},8500)
 }
 function relancerCarte(secours=false){
-  retirerCadres();
+  finTransition();retirerCadres();
   const c=cameraCarte;
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.passage=null;c.reserve=null;c.prevision=null;c.panorama=null;c.lot=null;c.raccord=null;
@@ -5455,7 +5455,7 @@ function incidentCarte(e){
   if(!MP.role)renderTop()
 }
 cv.addEventListener('contextlost',()=>{
-  retirerCadres();cameraCarte.perdu=true;
+  finTransition();retirerCadres();cameraCarte.perdu=true;
   if(S&&!MP.role){S.paused=true;renderTop()}
   messageCarte('Affichage interrompu. Restauration de la carte en cours…')
 });
@@ -5506,10 +5506,21 @@ function imageCarte(now,avance){
   const c=cameraCarte;
   const precedent=c.niveau;
   if(MONDE)echelles1607.afficher(view.s);
-  // Absorber aussi les intervalles entre deux crans et la dernière image.
-  if(MONDE&&ZT)c.pan=Math.max(c.pan,now+105);
-  const rapide=!!ZT||now<c.pan;
+  // Une seule dernière présentation à l'échelle exacte, puis passer
+  // directement à la finition. La temporisation du glissement est indépendante.
+  const molette=MONDE&&NORD&&!nordGL.actif&&!drag&&!c.secours&&!PERFHUD?.test;
+  const dernier=molette&&c.roue&&!ZT&&!c.finRoue;
+  const rapide=!!ZT||dernier||now<c.pan;
   c.arrivee=c.rapide&&!rapide;
+  c.finRoue=dernier;
+  if(!molette)c.roue=false;
+  if(molette&&ZT)c.roue=true;
+  if(c.voileFin)avancerTransition(now,rapide);
+  if(rapide||c.niveau===0||!molette)c.reprise=null;
+  if(c.arrivee&&c.roue){
+    c.roue=false;
+    preparerTransition(now)
+  }
   // Garder le même tampon pour toute une rafale. Un cran isolé,
   // un glissement et la vue au repos conservent leur définition.
   if(!rapide||drag){c.rafale=false;c.franchit=false}
@@ -5528,7 +5539,7 @@ function imageCarte(now,avance){
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
-  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord);
+  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord||!!c.reprise);
   // Au dernier cran, inutile de réagrandir à l'identique un cadre
   // encore valide. Le temps et les limites de fraîcheur restent actifs.
   const identique=rapide&&c.rapide&&!ZT&&!c.passage&&c.fixe&&
@@ -5573,6 +5584,70 @@ function imageCarte(now,avance){
   }
   PERF.t.draw+=performance.now()-debut;PERF.t.n++
 }
+// Deux chemins pour la dernière image. En pause, le compositeur conserve
+// la surface réellement affichée. En marche, seul le sol peut persister.
+// Les ordres, le brouillard et les positions restent au premier plan.
+function finTransition(){
+  const c=cameraCarte;
+  c.voileFin?.im.remove();
+  c.voileFin=c.reprise=c.solRoue=null;
+  c.roue=c.finRoue=false
+}
+function destinationCarte(){
+  return {partie:S,generation:TGEN,s:view.s,x:view.ox,y:view.oy,
+    w:cv.width,h:cv.height,r:dpr,choix:sel,ordre:preview,vitesse:S.speed,jour:S.day}
+}
+function transitionValide(v){
+  return lotValide(v)&&v.choix===sel&&v.ordre===preview&&v.vitesse===S.speed&&
+    NORD&&!nordGL.actif&&!drag&&!PERFHUD?.test&&!cameraCarte.secours
+}
+function preparerTransition(now){
+  const c=cameraCarte,im=c.visible,b=c.cadre;
+  if(!b||b.niveau!==c.niveau||!im||im!==b.image)return;
+  if(S.paused&&cadreValide(b)){
+    // La toile à l'écran ne reçoit jamais les clics. On ne la réécrit
+    // pas avant la fin du fondu ou une nouvelle entrée du joueur.
+    c.voileFin={...destinationCarte(),im,attente:now,debut:null};
+    c.visible=null
+  }else if(!S.paused&&c.solRoue?.cadre===b&&transitionValide(c.solRoue.origine)&&
+           Math.floor(S.day)===Math.floor(b.jour)&&performance.now()-b.t<=150){
+    c.reprise={...destinationCarte(),sol:c.solRoue,debut:null}
+  }
+  c.solRoue=null
+}
+function avancerTransition(now,rapide){
+  const c=cameraCarte,v=c.voileFin;
+  if(!rapide&&S.paused&&transitionValide(v)&&v.jour===S.day){
+    // Attendre un premier aperçu cohérent si le fond n'est pas en cache.
+    if(v.debut===null){
+      if(c.lot&&!c.panorama?.affiche&&now-v.attente<220)return;
+      v.debut=now
+    }
+    const t=(now-v.debut)/180;
+    if(t<1){v.im.style.opacity=String(1-ss(0,1,t));return}
+  }
+  v.im.remove();c.voileFin=null
+}
+// Replacer le décor précédent en coordonnées géographiques sur le
+// nouveau rectangle LAEA. La caméra nord et la simulation sont inchangées.
+function fondreSol(w,h,s,now){
+  const c=cameraCarte,v=c.reprise;
+  if(!v)return;
+  const a=v.sol;
+  if(S.paused||v.partie!==S||v.generation!==TGEN||v.choix!==sel||v.ordre!==preview||
+     v.vitesse!==S.speed||S.day<v.jour||Math.floor(S.day)!==Math.floor(v.jour)||
+     v.w!==cv.width||v.h!==cv.height||v.s!==s||!c.vueEcran||
+     v.x!==c.vueEcran.ox||v.y!==c.vueEcran.oy||c.raccord||c.secours||nordGL.actif){
+    c.reprise=null;return
+  }
+  if(v.debut===null)v.debut=now;
+  const t=(now-v.debut)/165;
+  if(t>=1){c.reprise=null;return}
+  const k=s/a.s;
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1-ss(0,1,t);
+  ctx.drawImage(a.im,0,0,a.w*a.r,a.h*a.r,view.ox-a.ox*k,view.oy-a.oy*k,a.w*k,a.h*k);
+  ctx.restore()
+}
 // Préparer la destination même lorsqu'une image est seulement recadrée.
 // Les ouvriers reçoivent d'abord les tuiles proches du centre d'arrivée,
 // jamais les niveaux traversés. Ne pas toucher à la grille affichée.
@@ -5586,8 +5661,8 @@ function prevoirRelief(){
   // Ne pas lancer de travaux successifs sur les paliers intermédiaires
   // d'une longue rafale. Deux tuiles centrales suffisent au premier cran.
   const ecart=Math.abs(Math.log(ZT.s/view.s));
-  if(c.rafale&&ecart>.25)return;
-  const nombre=ecart>.10?2:24;
+  if(c.rafale&&ecart>.42)return;
+  const nombre=ecart>.25?3:ecart>.13?10:36;
   const source=view,w=cv.clientWidth,h=cv.clientHeight;
   let cible;
   try{
@@ -5596,32 +5671,34 @@ function prevoirRelief(){
     cible=view
   }finally{view=source}
   const pas=TS*cible.s/2**L;
-  const cle=[L,nombre,Math.floor((w/2-cible.ox)/pas),Math.floor((h/2-cible.oy)/pas),TGEN,dpr].join('/');
+  const cle=[L,nombre,cible.s,Math.floor(4*(w/2-cible.ox)/pas),Math.floor(4*(h/2-cible.oy)/pas),w,h,TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
-  if(cible.s>=12&&ecart<=.25)campagne17.anticiper(cible);
-  const liste=perfTilesOf(L,cible,w,h,0).slice(0,nombre);
+  if(cible.s>=11.31&&ecart<=.42)campagne17.anticiper(cible);
+  // Les coins nord ne coïncident pas avec le rectangle des tuiles.
+  // Utiliser la même emprise géographique pour les ouvriers et l'aperçu.
+  const [a,b]=laeaI((w/2-cible.ox)/cible.s,(h/2-cible.oy)/cible.s);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const i of [-.54,-.27,0,.27,.54])for(const j of [-.54,-.27,0,.27,.54]){
+    const [x,y]=laeaF(Math.max(-156,Math.min(60,a+i*w/(NORD_X*cible.s))),
+      Math.max(-63,Math.min(84,b+j*h/(NORD_Y*cible.s))));
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+  }
+  const W=(x1-x0)*cible.s,H=(y1-y0)*cible.s;
+  if(!(W>0&&H>0))return;
+  const empreinte={s:cible.s,ox:-x0*cible.s,oy:-y0*cible.s};
+  const liste=perfTilesOf(L,empreinte,W,H,0).slice(0,nombre);
   // D'abord un aperçu continu de l'emprise visible. Il utilise le même
   // relief géographique que les tuiles, dans les deux ouvriers existants.
   // Le pas est choisi pour limiter le calcul à environ 36 000 pixels.
   let P;
-  if(liste.length&&cible.s>=.71&&ecart<=.25){
+  if(liste.length&&cible.s>=.707&&ecart<=.42){
     const repere=[cible.s,cle.split('/').slice(2).join('/')].join('/');
     if(c.panorama?.repere===repere&&c.panorama.partie===S)P=c.panorama.P;
     else{
-      const [a,b]=laeaI((w/2-cible.ox)/cible.s,(h/2-cible.oy)/cible.s);
-      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-      for(const i of [-.55,0,.55])for(const j of [-.55,0,.55]){
-        const [x,y]=laeaF(Math.max(-156,Math.min(60,a+i*w/(NORD_X*cible.s))),
-          Math.max(-63,Math.min(84,b+j*h/(NORD_Y*cible.s))));
-        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
-      }
-      const W=(x1-x0)*cible.s,H=(y1-y0)*cible.s;
-      if(W>0&&H>0){
-        P=perfRP(cible.s,-x0*cible.s,-y0*cible.s,W,H,Math.min(1,1.5*Math.sqrt(36000/(W*H))));
-        P.key='fond/'+P.key;
-        c.panorama={P,repere,partie:S,generation:TGEN}
-      }
+      P=perfRP(cible.s,empreinte.ox,empreinte.oy,W,H,Math.min(1,1.5*Math.sqrt(36000/(W*H))));
+      P.key='fond/'+P.key;
+      c.panorama={P,repere,partie:S,generation:TGEN}
     }
   }
   perfWant(liste.map(([,i,j])=>[L,i,j]),P)
@@ -5729,7 +5806,7 @@ function cadreCarte(){
 // Toujours partir du dessin d'origine, jamais d'une copie déjà agrandie.
 function dessinerAvecMarge(){
   const c=cameraCarte;
-  if((ZT||c.rafale||c.franchit||c.passage)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
+  if((ZT||c.finRoue||c.rafale||c.franchit||c.passage)&&!drag&&NORD&&!nordGL.actif&&!PERFHUD?.test){
     // Projeter une seule fois dans le tampon qui servira aux images
     // suivantes. Pas d'aller-retour de la grande toile vers une copie.
     const actuelle=view,destination=ctx,res=dpr,im=c.marge||(c.marge=document.createElement('canvas'));
@@ -5743,7 +5820,8 @@ function dessinerAvecMarge(){
         view={...actuelle};zoomAt(ZT.mx,ZT.my,cible/view.s)
       }
       c.resEcran=res;ctx=im.getContext('2d');dpr=r;
-      draw();c.cadre=cadreCarte();c.cadre.image=im;c.cadre.r=r
+      c.solRoue=null;draw();c.cadre=cadreCarte();c.cadre.image=im;c.cadre.r=r
+      if(c.solRoue){c.solRoue.cadre=c.cadre;c.solRoue.origine=destinationCarte();c.solRoue.origine.r=res}
     }finally{view=actuelle;ctx=destination;dpr=res;c.resEcran=null}
     // En bordure du monde, le recentrage peut avoir déplacé le pivot.
     if(appliquerCadre())return
@@ -5955,7 +6033,7 @@ function reperesSecours(){
 }
 function draw(){
   dessinerProjection();
-  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&!echelles1607.niveau(view.s))echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
+  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&view.s<.84)echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
 }
 function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
@@ -6190,6 +6268,7 @@ function drawLAEA(w,h){
   if(MONDE&&echelles1607.niveau(s)===0){
     cameraCarte.incomplete=false;cameraCarte.fondu=0;
     echelles1607.pays(w,h,s);
+    echelles1607.lier(w,h,s,true);
     echelles1607.capitales(w,h,s);
     const inV=(x,y,m)=>x*s+view.ox>-m*s&&x*s+view.ox<w+m*s&&y*s+view.oy>-m*s&&y*s+view.oy<h+m*s;
     ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
@@ -6262,7 +6341,7 @@ function drawLAEA(w,h){
   const signature=[vk,w,h,TGEN,ME(),sel?.n,sel?.v,S.speed].join('/');
   const cle=signature+'/'+dpr;
   const peindre=()=>{
-    if(MONDE)echelles1607.terrain(w,h,s,now);
+    if(MONDE){echelles1607.terrain(w,h,s,now);echelles1607.lier(w,h,s,false)}
     else{
       ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#2b4d5d';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.imageSmoothingEnabled=true;
       if(miss0){
@@ -6277,11 +6356,28 @@ function drawLAEA(w,h){
     if(sel&&sel.n!=null&&CELL[sel.n]){ctx.save();if(!MONDE||!cameraCarte.rapide)ctx.clip(s<5?landPath:landSmooth);ctx.fillStyle='rgba(255,245,210,.22)';ctx.fill(CELL[sel.n].path);ctx.restore()}
     if(!PERF.skip.dyn){
       drawSieges(s,z,inV);
+      const proche=MONDE&&s<1;
+      if(proche){ctx.save();ctx.globalAlpha*=ss(.62,.97,s)}
       if(MONDE&&cameraCarte.rapide)echelles1607.mobile(w,h,s,z,inV);
-      else decorsCarte(w,h,s,z,inV)
+      else decorsCarte(w,h,s,z,inV);
+      if(proche)ctx.restore()
     }
   };
-  if(garder){
+  // Pendant la marche, garder uniquement le dernier décor de la molette,
+  // avant de dessiner les unités. Le même tampon sert à tous les crans.
+  const conserver=c.rapide&&c.roue&&!S.paused&&!drag&&NORD&&!nordGL.actif&&
+    (!ZT||Math.abs(Math.log(ZT.s/s))<.28)&&!PERF.skip.dyn;
+  if(conserver){
+    const destination=ctx,im=fond.transit||(fond.transit=document.createElement('canvas'));
+    if(im.width!==ctx.canvas.width)im.width=ctx.canvas.width;
+    if(im.height!==ctx.canvas.height)im.height=ctx.canvas.height;
+    try{
+      ctx=im.getContext('2d',{alpha:false});nordTextes(ctx);
+      peindre()
+    }finally{ctx=destination}
+    c.solRoue={im,s,ox:view.ox,oy:view.oy,w,h,r:dpr};
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(im,0,0)
+  }else if(garder){
     // Le fondu ne contient ni l'armée, ni la brume de guerre, ni les
     // trajets. Ces informations restent calculées au premier plan.
     const r=c.raccord;
@@ -6323,6 +6419,8 @@ function drawLAEA(w,h){
       }
     }
   }else{fond.cle=null;fond.partie=null;c.raccord=null;peindre()}
+  if(c.reprise)fondreSol(w,h,s,now);
+  if(MONDE&&s>=9&&!PERF.skip.dyn)horizon20.pluie(ctx,w,h,s);
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   if(!PERF.skip.dyn){const _p=performance.now();drawDynamic(w,h,s,z,inV);nomsLointains(w,h,s);PERF.t.dyn+=performance.now()-_p}
 }
@@ -26491,16 +26589,36 @@ const paysage1607=(()=>{
       rond(ctx,'#342413',n.x,n.y,3.1/s);rond(ctx,'#f9dfaa',n.x,n.y,1.95/s);ctx.restore();
       return R
     }
+    // Les deux représentations ont la même emprise en kilomètres.
+    // Un plan déjà disponible peut émerger avant le changement de vue.
+    const detail=ss(9.4,14.2,s)*ss(9,15,R);
     if(R<12||cameraCarte.rapide||echelles1607.niveau(s)<2){
-      if(R>=12&&echelles1607.niveau(s)===2&&campagne17.apercu(n,s,R))return R;
-      silhouette(n,s,R);return R
+      let pret=false;
+      if(detail>0){
+        ctx.save();ctx.globalAlpha*=detail;
+        pret=campagne17.apercu(n,s,R);
+        ctx.restore()
+      }
+      if(!pret||detail<1){
+        ctx.save();if(pret)ctx.globalAlpha*=1-detail;
+        silhouette(n,s,R);ctx.restore()
+      }
+      return R
     }
     const {b,d}=etat(n);
-    ctx.save();nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
+    if(detail<1){
+      ctx.save();ctx.globalAlpha*=1-detail;silhouette(n,s,R);ctx.restore()
+    }
+    ctx.save();ctx.globalAlpha*=detail;
+    nordDroit(n.x,n.y,true);ctx.translate(n.x,n.y);ctx.scale(R/(50*s),R/(50*s));
     if(R>=6&&ouestEurope(n.lon,n.lat)){
       const pret=campagne17.plan(n,s,b,d,R,true);
       ctx.restore();
-      if(pret===false&&!campagne17.apercu(n,s,R))silhouette(n,s,R);
+      if(pret===false){
+        ctx.save();ctx.globalAlpha*=detail;
+        if(!campagne17.apercu(n,s,R))silhouette(n,s,R);
+        ctx.restore()
+      }
       return R*(n.port?1.24:1.07)
     }
     ctx.drawImage(ville(n,d,b),-80,-80,160,160);
@@ -28875,8 +28993,9 @@ const horizon20=(()=>{
     const f=cameraCarte.rapide?.09:cameraCarte.lot?.12:.17;
     const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
     const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force,C.humid,C.brume].join('/');
+    const opacite=ss(9,14.3,s);
     if(signature===cleVoile){
-      ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
+      ecran.save();ecran.globalAlpha*=opacite;ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
     }
     cleVoile=signature;
     if(!voile||voile.width!==W||voile.height!==H)voile=toile(W,H);
@@ -28898,7 +29017,7 @@ const horizon20=(()=>{
     nappe(g,w,h,s,3,.16*C.brume,.56,1.4*drift*u+628,-1.4*drift*v+52);
     if(grain>.015)nappe(g,w,h,s,3,grain*.32,.82,drift*u*2,-drift*v*2);
     g.restore();
-    ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);
+    ecran.save();ecran.globalAlpha*=opacite;ecran.setTransform(dpr,0,0,dpr,0,0);
     ecran.drawImage(voile,0,0,w,h);ecran.restore()
   }
   function allumer(g,x,y,r,f=1){
@@ -28945,20 +29064,40 @@ const horizon20=(()=>{
         }
       }
     }
-    if(grain>.015){
-      const R=hasard(599036),n=min(cameraCarte.rapide?1050:3100,w*h*.00079);
-      for(let j=0;j<3;j++){
-        g.beginPath();g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.strokeStyle='#e5f4fa';
-        for(let i=j;i<n;i+=3){
-          const x=(R()*(w+70)+t*(109+70*j))%(w+70)-35;
-          const y=(R()*(h+80)+t*(310+171*j))%(h+80)-40;
-          const l=(8+j*5)*(.6+R());
-          g.moveTo(x,y);g.lineTo(x+l*.43,y+l)
-        }
-        g.stroke()
-      }
-    }
     g.restore();courant=null
+  }
+  // La pluie n'est pas imprimée sur le fond qui se dissout. Son mouvement
+  // suit la campagne sur une couche propre, au-dessus des deux décors.
+  // Réutiliser les trois tracés tant que le champ visible reste couvert.
+  let averses;
+  function pluie(g,w,h,s){
+    if(!S.nav?.storms?.length)return;
+    const C=ciel(...toWorld(w*.5,h*.5),s),grain=C.grain*ss(9,14,s);
+    if(grain<=.015)return;
+    const t=C.t,lot=floor(t*.5);
+    const W=Math.ceil(w/128)*128,H=Math.ceil(h/128)*128;
+    if(!averses||averses.w!==W||averses.h!==H||averses.lot!==lot){
+      const R=hasard(599036),traits=[];
+      for(let j=0;j<3;j++){
+        const p=new Path2D(),vx=109+70*j,vy=310+171*j;
+        const n=min(1600,(W+vx*2+70)*(H+vy*2+80)*.00026);
+        for(let i=0;i<n;i++){
+          const x=(R()*(W+vx*2+70)+lot*2*vx)%(W+vx*2+70)-35-vx*2;
+          const y=(R()*(H+vy*2+80)+lot*2*vy)%(H+vy*2+80)-40-vy*2;
+          const l=(8+j*5)*(.6+R());
+          p.moveTo(x,y);p.lineTo(x+l*.43,y+l)
+        }
+        traits.push({p,vx,vy})
+      }
+      averses={lot,w:W,h:H,traits}
+    }
+    g.save();g.strokeStyle='#e5f4fa';
+    const dt=t-lot*2;
+    for(const [j,{p,vx,vy}] of averses.traits.entries()){
+      g.setTransform(dpr,0,0,dpr,dpr*vx*dt,dpr*vy*dt);
+      g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.stroke(p)
+    }
+    g.restore()
   }
   function dune(g,p,s){
     if(p.relief>.31||s<16)return;
@@ -29262,7 +29401,7 @@ const horizon20=(()=>{
     if(!nuages&&!ZT&&!cameraCarte.rapide)vapeurs()
   });
   commande();
-  return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
+  return {ciel,preparer,apercu,fin,pluie,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();
 // V21 • La météo locale est un effet de rendu. Remonter le calendrier ou
 // recharger une sauvegarde doit redonner les mêmes ornières et la même brume.
@@ -29633,9 +29772,22 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0)
   }
+  // Les teintes suivent le logarithme de l'échelle dans les deux sens.
+  // Le seuil de sélection reste discret. La couleur du sol le traverse.
+  function partRegion(s){return ss(-.39,.61,Math.log2(s/politique))}
+  function lier(w,h,s,monde){
+    if(HIST1607.actif||NOTERR||s<.53||s>1.09)return;
+    const p=partRegion(s),alpha=monde?p:1-p;
+    if(alpha<=.001)return;
+    const im=monde?relief.c:atlas();
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;
+    extraitCarte(ctx,im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,w*dpr,h*dpr);
+    ctx.restore()
+  }
   function capitales(w,h,s){
     if(HIST1607.actif)return;
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.globalAlpha*=1-.60*ss(.56,politique,s);
     ctx.lineJoin='round';ctx.textAlign='center';ctx.font='bold 12px Georgia,serif';
     for(const o of sidesList()){
       const n=N[capOf(o)];
@@ -29782,14 +29934,7 @@ const echelles1607=(function creerEchelles(){
         }
       }
     }
-    // Quand on quitte la carte politique, garder les frontières en
-    // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
-    if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
-       cache.hist===HIST1607.actif&&cache.nu===NOTERR){
-      ctx.save();ctx.globalAlpha=.34*(1-ss(.71,1.8,s));
-      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
-      ctx.restore()
-    }
+    // Garder les axes pendant la préparation des premières tuiles.
     if(c.incomplete&&(c.lot||c.rapide&&!ZT)&&s>=.71)axes(w,h,s);
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
@@ -29852,6 +29997,7 @@ const echelles1607=(function creerEchelles(){
       obstacles.push(place(x,y+8,32,17))
     }
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.globalAlpha*=1-ss(.57,.84,s);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     const score=L=>(L.o===me?500:0)+(principaux.includes(L.o)?100:0)+L.n;
     for(const L of FACLAB.slice().sort((a,b)=>score(b)-score(a))){
@@ -30039,7 +30185,7 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
+  return {lier,partRegion,places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
 })();
 /* ================= BOUCLE ================= */
 setTimeout(async()=>{

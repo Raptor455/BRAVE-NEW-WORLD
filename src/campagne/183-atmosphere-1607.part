@@ -123,8 +123,9 @@ const horizon20=(()=>{
     const f=cameraCarte.rapide?.09:cameraCarte.lot?.12:.17;
     const W=Math.ceil(w*f),H=Math.ceil(h*f),ecran=g;
     const signature=[view.ox,view.oy,s,w,h,W,H,t,C.heure,grain,force,C.humid,C.brume].join('/');
+    const opacite=ss(9,14.3,s);
     if(signature===cleVoile){
-      ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
+      ecran.save();ecran.globalAlpha*=opacite;ecran.setTransform(dpr,0,0,dpr,0,0);ecran.drawImage(voile,0,0,w,h);ecran.restore();return
     }
     cleVoile=signature;
     if(!voile||voile.width!==W||voile.height!==H)voile=toile(W,H);
@@ -146,7 +147,7 @@ const horizon20=(()=>{
     nappe(g,w,h,s,3,.16*C.brume,.56,1.4*drift*u+628,-1.4*drift*v+52);
     if(grain>.015)nappe(g,w,h,s,3,grain*.32,.82,drift*u*2,-drift*v*2);
     g.restore();
-    ecran.save();ecran.setTransform(dpr,0,0,dpr,0,0);
+    ecran.save();ecran.globalAlpha*=opacite;ecran.setTransform(dpr,0,0,dpr,0,0);
     ecran.drawImage(voile,0,0,w,h);ecran.restore()
   }
   function allumer(g,x,y,r,f=1){
@@ -193,20 +194,40 @@ const horizon20=(()=>{
         }
       }
     }
-    if(grain>.015){
-      const R=hasard(599036),n=min(cameraCarte.rapide?1050:3100,w*h*.00079);
-      for(let j=0;j<3;j++){
-        g.beginPath();g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.strokeStyle='#e5f4fa';
-        for(let i=j;i<n;i+=3){
-          const x=(R()*(w+70)+t*(109+70*j))%(w+70)-35;
-          const y=(R()*(h+80)+t*(310+171*j))%(h+80)-40;
-          const l=(8+j*5)*(.6+R());
-          g.moveTo(x,y);g.lineTo(x+l*.43,y+l)
-        }
-        g.stroke()
-      }
-    }
     g.restore();courant=null
+  }
+  // La pluie n'est pas imprimée sur le fond qui se dissout. Son mouvement
+  // suit la campagne sur une couche propre, au-dessus des deux décors.
+  // Réutiliser les trois tracés tant que le champ visible reste couvert.
+  let averses;
+  function pluie(g,w,h,s){
+    if(!S.nav?.storms?.length)return;
+    const C=ciel(...toWorld(w*.5,h*.5),s),grain=C.grain*ss(9,14,s);
+    if(grain<=.015)return;
+    const t=C.t,lot=floor(t*.5);
+    const W=Math.ceil(w/128)*128,H=Math.ceil(h/128)*128;
+    if(!averses||averses.w!==W||averses.h!==H||averses.lot!==lot){
+      const R=hasard(599036),traits=[];
+      for(let j=0;j<3;j++){
+        const p=new Path2D(),vx=109+70*j,vy=310+171*j;
+        const n=min(1600,(W+vx*2+70)*(H+vy*2+80)*.00026);
+        for(let i=0;i<n;i++){
+          const x=(R()*(W+vx*2+70)+lot*2*vx)%(W+vx*2+70)-35-vx*2;
+          const y=(R()*(H+vy*2+80)+lot*2*vy)%(H+vy*2+80)-40-vy*2;
+          const l=(8+j*5)*(.6+R());
+          p.moveTo(x,y);p.lineTo(x+l*.43,y+l)
+        }
+        traits.push({p,vx,vy})
+      }
+      averses={lot,w:W,h:H,traits}
+    }
+    g.save();g.strokeStyle='#e5f4fa';
+    const dt=t-lot*2;
+    for(const [j,{p,vx,vy}] of averses.traits.entries()){
+      g.setTransform(dpr,0,0,dpr,dpr*vx*dt,dpr*vy*dt);
+      g.lineWidth=.63+j*.29;g.globalAlpha=grain*(.16+j*.085);g.stroke(p)
+    }
+    g.restore()
   }
   function dune(g,p,s){
     if(p.relief>.31||s<16)return;
@@ -510,5 +531,5 @@ const horizon20=(()=>{
     if(!nuages&&!ZT&&!cameraCarte.rapide)vapeurs()
   });
   commande();
-  return {ciel,preparer,apercu,fin,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
+  return {ciel,preparer,apercu,fin,pluie,fenetres,allumer,anse,dune,salines,pavillon,greement,ouvriers,merVivante,ventLocal,cabotage,choisir}
 })();

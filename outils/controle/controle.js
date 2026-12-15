@@ -73,16 +73,17 @@ function libFile(re) {
 // ---------- serveur local : pages du dépôt + accès de test injecté en mémoire
 // Lors d'un recadrage le navigateur compose les toiles visibles.
 // Reproduire leur matrice et leur opacité pour les sondes instantanées.
-function capturerCarte(){
+function capturerCarte(echantillon=false){
   const im=document.createElement('canvas');
-  im.width=cv.width;im.height=cv.height;
-  const g=im.getContext('2d');
-  g.drawImage(cv,0,0);
-  for(const c of [cameraCarte.visible,cameraCarte.precedente])if(c?.isConnected){
+  im.width=echantillon?240:cv.width;im.height=echantillon?135:cv.height;
+  const g=im.getContext('2d',{willReadFrequently:echantillon});
+  g.drawImage(cv,0,0,im.width,im.height);
+  for(const c of [cameraCarte.visible,cameraCarte.precedente,cameraCarte.voileFin?.im])if(c?.isConnected){
     const t=new DOMMatrix(c.style.transform);
-    g.setTransform(dpr,0,0,dpr,0,0);g.transform(t.a,t.b,t.c,t.d,t.e,t.f);
+    g.setTransform(dpr*im.width/cv.width,0,0,dpr*im.height/cv.height,0,0);g.transform(t.a,t.b,t.c,t.d,t.e,t.f);
     g.globalAlpha=Number(c.style.opacity);g.drawImage(c,0,0)
   }
+  if(echantillon)return g.getImageData(0,0,im.width,im.height).data;
   return im.toDataURL('image/jpeg',.92)
 }
 function avecAcces(texte) { const i = texte.lastIndexOf(BOUCLE); return i < 0 ? texte : texte.slice(0, i) + capturerCarte.toString() + '\nwindow.__ev=c=>eval(c);\n' + texte.slice(i); }
@@ -135,10 +136,11 @@ async function main() {
     if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day),over:!!S.over})})()`).then(JSON.parse);
 
   // Essais de rendu sur demande, sans ajouter de dépendance à la CI standard.
-  if (['rythme','arrivee','passages','camera','echelles','paris','fluidite','gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
+  if (['continuite','rythme','arrivee','passages','camera','echelles','paris','fluidite','gouvernement','cours','marches','paysages','milan','quebec','projection','godot','plaine','atlantique','fin'].includes(SEUL)) {
     const p = SEUL === 'plaine' ? await ctx.newPage() : await page('?carte=monde');
     try {
-      if (SEUL === 'rythme') await require('./rythme.js')(p, RAPPORT);
+      if (SEUL === 'continuite') await require('./continuite.js')(p, RAPPORT);
+      else if (SEUL === 'rythme') await require('./rythme.js')(p, RAPPORT);
       else if (SEUL === 'arrivee') await require('./arrivee.js')(p, RAPPORT);
       else if (SEUL === 'passages') await require('./passages.js')(p, RAPPORT);
       else if (SEUL === 'camera') await require('./camera.js')(p, RAPPORT);
