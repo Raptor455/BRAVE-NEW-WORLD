@@ -1,48 +1,64 @@
 *{box-sizing:border-box}
-:root{--or:#ebc789;--ligne:#b39560;--creme:#fff1cf;--cote:5.2vw}
-body{margin:0;height:100vh;display:grid;grid-template-rows:minmax(0,1fr) 130px 53px;
- background:#101f27;color:var(--creme);font:18px 'Barlow Semi Condensed',sans-serif;user-select:none}
-header{position:relative;display:flex;align-items:center;padding-left:var(--cote);
- background:linear-gradient(90deg,#091720f5,#0e1d29c9 30%,#0f1e2920 64%,transparent 82%),
- linear-gradient(0deg,#07162187,transparent 30%),url(../jeu/carte/art/port-1607.jpg) center 45%/cover}
-.titre{position:relative;text-shadow:0 3px 12px #0008}
-.date{display:flex;align-items:center;gap:15px;font:24px Marcellus,Georgia,serif;color:var(--or);letter-spacing:.24em}
-.date i{height:1px;background:var(--ligne);width:42px;position:relative}
+:root{color-scheme:dark;--or:#ebc789;--ligne:#ac8f60;--creme:#fff1d6;--cote:4.9vw}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;display:grid;grid-template-rows:minmax(0,1fr) clamp(209px,38vh,269px) 49px;
+ background:#0d1e26;color:var(--creme);font:18px 'Barlow Semi Condensed',sans-serif;user-select:none}
+header{position:relative;display:flex;justify-content:center;flex-direction:column;align-items:flex-start;padding-left:var(--cote);
+ background:linear-gradient(90deg,#08151eed,#0e1d29bd 30%,#0f1e2914 64%,transparent 82%),
+ linear-gradient(0deg,#0716218c,transparent 34%),url(../jeu/carte/art/port-1607.jpg) center 44%/cover}
+.date{display:flex;align-items:center;gap:14px;font:21px Marcellus,Georgia,serif;color:var(--or);letter-spacing:.24em}
+.date i{height:1px;background:var(--ligne);width:35px;position:relative}
 .date i:last-child{margin-left:-5px}
-.date i:before,.bord i{content:'';position:absolute;top:-2px;width:5px;height:5px;transform:rotate(45deg);background:var(--or)}
+.date i:before,main:after{content:'';position:absolute;top:-2px;width:5px;height:5px;transform:rotate(45deg);background:var(--or)}
 .date i:last-child:before{right:0}
-h1{font:400 clamp(42px,min(7.2vw,12.4vh),105px)/1.05 Marcellus,Georgia,serif;text-transform:uppercase;letter-spacing:.017em;margin:17px 0 23px}
-.sous-titre{font-size:16px;font-weight:500;letter-spacing:.28em;color:var(--or);text-transform:uppercase}
-main,footer{display:flex;align-items:center;justify-content:space-between;padding:0 var(--cote);gap:25px}
-main{position:relative;background:linear-gradient(115deg,#1a3038,#10212b 65%,#162b34)}
-.bord{position:absolute;top:0;left:0;right:0;background:linear-gradient(90deg,#987747,#ffdfa2,#987747);height:2px}
-.bord i{width:12px;height:12px;left:calc(50% - 6px);top:-5px;box-shadow:0 0 0 3px #132630,0 0 0 4px #d3b577}
-section{flex:1}
-.ligne{display:flex;align-items:center;gap:14px}
-.ligne svg,footer svg{width:29px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:2;color:var(--or)}
-[data-mode=pret] .ligne svg{color:#91d4ad}
-[data-mode=attente] .ligne svg{animation:tour 3s linear infinite}
-@keyframes tour{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){[data-mode=attente] .ligne svg{animation:none}}
-h2{font:400 clamp(20px,2.7vw,29px) Marcellus,Georgia,serif;margin:0}
-#message{margin:7px 0 0 43px;font-weight:400;color:#c4d2d2;line-height:1.25}
-progress{margin:11px 0 0 43px;height:5px;width:calc(100% - 64px);appearance:none;border:0}
+h1{font:400 clamp(38px,min(7vw,10.8vh),110px)/1.03 Marcellus,Georgia,serif;text-transform:uppercase;letter-spacing:.017em;margin:14px 0 19px;text-shadow:0 3px 12px #0008}
+.sous-titre{font-size:15px;font-weight:500;letter-spacing:.27em;color:var(--or);text-transform:uppercase}
+main{position:relative;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(115deg,#1a343b,#10232c 62%,#132831)}
+main:before,main:after{content:'';position:absolute;top:0;left:0;right:0;background:linear-gradient(90deg,#91734a,#ffdfa2,#91734a);height:2px}
+main:after{width:10px;height:10px;left:calc(50% - 5px);top:-4px;box-shadow:0 0 0 3px #132630,0 0 0 4px #d3b577}
+section{padding:0 var(--cote);min-width:0;display:flex;flex-direction:column;justify-content:center;position:relative}
+section+section:before{position:absolute;content:'';left:0;width:1px;top:0;bottom:0;background:linear-gradient(#d9b47688,#b19f7460,#d9b47626)}
+.titre,.actions,.info,button,footer{display:flex;align-items:center}
+.titre{gap:12px}
+h2{font:400 clamp(26px,3.45vw,38px) Marcellus,Georgia,serif;margin:0}
+h3{font-size:20px;color:var(--or);margin:18px 0 0}
+.edition{padding:3px 8px;letter-spacing:.045em;border:1px solid #99bdac73;border-radius:3px;color:#afdfca;font-size:15px;font-weight:500}
+section:first-child .edition{color:#f4cf8d;border-color:#dcb4686e}
+p{margin:5px 0 18px;color:#cfddde;line-height:1.28}
+.actions{gap:10px}
+svg{width:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex-shrink:0}
+.embleme{width:40px;color:var(--or);stroke-width:1.5}
+.plein{fill:currentColor;stroke:none}.contre{fill:#1d3033;stroke:none}.rond{fill:#0e202a}
+button{cursor:pointer;justify-content:center;gap:9px;border:1px solid #c6a877ab;color:var(--creme);border-radius:4px;
+ padding:0 16px;height:46px;background:#19323b;font:500 18px 'Barlow Semi Condensed',sans-serif;white-space:nowrap}
+.actions button{flex:1}
+#coop,#obtenir{flex:none;min-width:30%}
+button:disabled{cursor:default;opacity:.54}
+button:focus-visible{outline:2px solid #fff4d9;outline-offset:4px}
+button:enabled:hover{background-color:#274651;border-color:var(--or);color:#fff}
+button:enabled:active{transform:translateY(1px)}
+.actions svg{width:12px}
+#jouer,.principal{font-size:19px;letter-spacing:.07em;text-transform:uppercase}
+#jouer{box-shadow:inset 0 0 0 3px #18313b,inset 0 0 0 4px #d2b17855;border-color:var(--or);color:#ffdfa5}
+.principal{font-weight:600;color:#281b0f;box-shadow:inset 0 0 0 3px #efcb8a,inset 0 0 0 4px #94633090,0 4px 15px #0004;
+ border-color:#ffe4a9;background:linear-gradient(#f8dda4,#d9ab64)}
+.principal:enabled:hover{color:#241b12;filter:brightness(1.1)}
+.info{font-size:16px;color:#b1c9cd;min-height:36px;margin-top:6px;line-height:1.1;justify-content:space-between;gap:6px}
+.info span:before{content:'';display:inline-block;border-radius:50%;background:currentColor;width:6px;height:6px;vertical-align:middle;margin:-2px 8px 0 0}
+.info span[data-ton="ok"]:before{background:#9bd7af}
+.info span[data-ton="attention"]{color:#f5c581}
+progress{position:absolute;bottom:6px;height:4px;width:calc(100% - 2 * var(--cote));appearance:none;border:0}
 progress::-webkit-progress-bar{background:#07141c}
 progress::-webkit-progress-value{background:var(--or)}
-button{cursor:pointer;display:flex;align-items:center;justify-content:center;border:0;gap:10px}
-button:disabled{cursor:default}
-button:focus-visible{outline:2px solid #fff4d9;outline-offset:4px}
-#jouer{height:60px;min-width:clamp(182px,24vw,286px);border:1px solid #ffe4a9;padding:0 22px;
- color:#261a10;box-shadow:inset 0 0 0 3px #efcb8a,inset 0 0 0 4px #94633090,0 4px 15px #0004;
- background:linear-gradient(#f8dda4,#d9ab64);text-transform:uppercase;letter-spacing:.1em;
- font:600 21px 'Barlow Semi Condensed',sans-serif}
-#jouer svg{width:12px;fill:currentColor;margin-left:6px}
-#jouer:enabled:hover{filter:brightness(1.12)}
-#jouer:enabled:active{transform:translateY(1px)}
-#jouer:disabled{filter:grayscale(.55);opacity:.5}
-footer{background:#0c1921;border-top:1px solid #c7ae7e33;color:#b4c2c5;font-size:16px;letter-spacing:.045em}
-footer svg{width:18px;stroke-width:1.7}
-#verifier{font:500 16px 'Barlow Semi Condensed',sans-serif;background:none;color:var(--or);padding:6px 0}
-#verifier:enabled:hover{color:white;text-decoration:underline}
-#verifier:disabled{opacity:.45}
-@media(max-height:500px){body{grid-template-rows:minmax(0,1fr) 118px 45px}h1{margin:10px 0 15px}}
+footer{padding:0 var(--cote);justify-content:space-between;background:#0b1921;border-top:1px solid #c7ae7e33;color:#b4c2c5;font-size:16px;letter-spacing:.045em}
+.lien{font:500 16px 'Barlow Semi Condensed',sans-serif;background:none;color:var(--or);padding:3px 0;border:none;height:auto}
+.lien:enabled:hover{color:white;text-decoration:underline;background:none}
+kbd{font:500 14px 'Barlow Semi Condensed',sans-serif;border:1px solid #d7c3947d;padding:1px 6px;border-radius:4px}
+#options{position:absolute;right:3vw;top:20px;height:35px;font-size:16px;background:#0b1e29ed;box-shadow:0 2px 8px #0004}
+#options:enabled:hover{background:#23404a}
+dialog{background:#102630;color:var(--creme);border:1px solid var(--ligne);border-radius:8px;width:min(625px,91vw);padding:24px 32px;max-height:94vh}
+dialog::backdrop{background:#030c12c9}
+dialog h2{font-size:26px;margin-right:30px}dialog p{font-size:17px;margin:5px 0 9px}dialog .actions{margin-top:14px}
+#fermer{position:absolute;top:18px;right:20px;width:32px;height:32px;padding:0;font-size:25px}
+@media(max-width:850px){:root{--cote:3.6vw}.embleme{width:34px}.titre{gap:9px}p{font-size:17px}.actions button{padding:0 12px}}
+@media(max-height:530px){dialog{padding:18px 26px}h3{margin-top:12px}dialog p{font-size:16px}h1{margin:10px 0 15px}}

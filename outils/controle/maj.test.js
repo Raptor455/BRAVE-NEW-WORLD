@@ -114,3 +114,73 @@ test('revenir au dernier contenu intact puis au jeu fourni en cas de corruption 
   const local=b.demarrer({enLigne:false});await local.rechercher(true);
   assert.deepEqual(await local.jouer(),base);
 });
+
+// Paquet optionnel du lanceur V41. Ces contrôles ne lancent aucun binaire.
+const natif=require('../../installeur/godot');
+function stableGodot(){
+  const fiche=release();
+  fiche.assets.push({name:natif.edition.nom+'.zip',state:'uploaded',size:natif.edition.taille,
+    digest:'sha256:'+natif.edition.sha,browser_download_url:'https://example.invalid/fichier'});
+  return fiche;
+}
+test('le paquet Godot validé et le contenu classique coexistent sur la même publication',()=>{
+  const fiche=stableGodot();
+  assert.equal(publication(fiche,base.version).version,'233.0.10');
+  const cible=natif.publication(fiche);
+  assert.equal(cible.url,'https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/download/v233.0.10/BNW-V40-Godot.zip');
+  assert.equal(cible.taille,natif.edition.taille);
+});
+test('Godot refuse les préversions, les archives ambiguës et toute autre empreinte',()=>{
+  for(const changer of [
+    r=>r.draft=true, r=>r.prerelease=true, r=>r.tag_name='v1.2.3/ailleurs',
+    r=>r.assets.pop(),r=>r.assets.push(r.assets[1]),r=>r.assets[1].size++,
+    r=>r.assets[1].state='new',r=>r.assets[1].digest='sha256:'+'1'.repeat(64)
+  ]){
+    const r=stableGodot();changer(r);assert.throws(()=>natif.publication(r));
+  }
+});
+test('Godot lance directement les exécutables prévus et isole les commandes du duo',()=>{
+  const racine=path.resolve('répertoire de test & espaces');
+  const profil=path.join(racine,'parties');
+  const solo=natif.commande(racine,false,profil), duo=natif.commande(racine,true,profil);
+  assert.equal(solo.options.shell,false);
+  assert.equal(solo.options.env.BNW_ARCHIVES_TEST,profil);
+  assert.equal(solo.options.env.NODE_OPTIONS,undefined);
+  assert.equal(solo.options.env.BNW_COOP,undefined);
+  assert.equal(solo.binaire,path.join(racine,'Campagne','moteur','godot.exe'));
+  assert.deepEqual(solo.args,['--path',path.join(racine,'Campagne')]);
+  assert.equal(duo.binaire,path.join(racine,'Campagne','moteur','node.exe'));
+  assert.deepEqual(duo.args,[path.join(racine,'Campagne','outils','synchro.cjs'),'--duo',solo.binaire,solo.options.cwd]);
+});
+test('un ZIP tronqué ou une annulation laisse les profils, la version active et les archives intacts',async t=>{
+  const {dossier}=await banc(t);
+  const signal=new AbortController().signal;
+  const stock=path.join(dossier,'godot-v1');
+  await fs.mkdir(stock);
+  const index=path.join(stock,'actif.json');
+  await fs.writeFile(index,'index témoin');
+  const moteur=natif.godot({profil:dossier,ressources:dossier,fetcher:async url=>
+    url.endsWith('/latest')?Response.json(stableGodot()):new Response(octets)});
+  const sauvegarde=path.join(await moteur.dossier(),'Importer.json');
+  await fs.writeFile(sauvegarde,'copie témoin');
+  const etat=()=>{};
+  await assert.rejects(moteur.installer({source:sauvegarde,signal,etat}),{raison:'invalide'});
+  await assert.rejects(moteur.installer({signal,etat}),{raison:'invalide'});
+  const ctrl=new AbortController();
+  await assert.rejects(moteur.installer({signal:ctrl.signal,etat:phase=>{
+    if(phase==='recherche')ctrl.abort();
+  }}),{name:'AbortError'});
+  assert.equal(await fs.readFile(sauvegarde,'utf8'),'copie témoin');
+  assert.equal(await fs.readFile(index,'utf8'),'index témoin');
+  assert.deepEqual(await fs.readdir(stock),['actif.json']);
+});
+test('un manifeste remplacé bloque le lancement, même si le dossier existe',async t=>{
+  const {dossier}=await banc(t);
+  const moteur=natif.godot({profil:dossier,ressources:dossier});
+  const signal=new AbortController().signal;
+  await assert.rejects(moteur.preparer(false,signal,()=>{}),{raison:'absent'});
+  const copie=path.join(dossier,natif.edition.nom);
+  await fs.mkdir(copie);
+  await fs.writeFile(path.join(copie,'empreintes.json'),'{}');
+  await assert.rejects(moteur.preparer(true,signal,()=>{}),{raison:'invalide'});
+});

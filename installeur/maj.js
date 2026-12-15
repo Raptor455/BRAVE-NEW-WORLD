@@ -1,6 +1,6 @@
 'use strict';
 
-// Le lanceur ne lance aucun fichier téléchargé. Seul le contenu servi sur jeu://app change.
+// Les mises à jour classiques changent uniquement le contenu servi sur jeu://app.
 // original-fs traite les ASAR comme des fichiers pour les transferts et les empreintes.
 const raw = process.versions.electron ? require('original-fs') : require('node:fs');
 const fs = raw.promises;
@@ -190,4 +190,4 @@ function lanceur({dossier,base,afficher,fetcher=globalThis.fetch,verifier=valide
       return actif;
     }};
 }
-module.exports={lanceur,publication,comparer,valider,ancienPaquet};
+module.exports={lanceur,publication,comparer,valider,ancienPaquet,requete,telecharger};

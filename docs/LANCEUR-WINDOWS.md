@@ -1,6 +1,60 @@
 # Lanceur Windows de Brave New World
 
-Ouvrir le raccourci **Brave New World**. Le lanceur consulte la [dernière version stable](https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/latest) et applique les mises à jour du jeu avant de proposer **Jouer**. La campagne ne s’ouvre que sur demande. Il n’y a plus de redémarrage programmé pendant la partie ou d’installation à la fermeture.
+## Lanceur V41 · deux jeux au choix
+
+La V41 est la version du lanceur. La campagne d’essai Godot reste en V40.
+L’édition portable de référence conserve Classique 233.0.36 et son mécanisme
+de recherche des mises à jour stables. Le numéro de Classique peut changer
+indépendamment des deux autres numéros.
+
+- **Godot** ouvre la France du 1er mars 1607. Choisir le solo ou la
+  coopération à deux fenêtres sur un PC. La fermeture de Godot réaffiche
+  le lanceur. Un échec de vérification laisse Classique accessible.
+- **Classique** ouvre la campagne habituelle, avec ses scénarios, ses
+  sauvegardes et le multijoueur. Une installation précédente du lanceur
+  reçoit du contenu classique par F10. Elle doit être remplacée séparément
+  pour proposer les nouveaux boutons.
+- **Sauvegardes et installation** ouvre le dossier des copies Godot et
+  permet d’installer le module depuis son ZIP. Le lanceur conserve le profil
+  Godot de la V40 pour F5 et F9. Le répertoire des exports du lanceur
+  est `Archives Godot` dans le profil Brave New World. Les exports d’une
+  édition autonome restent dans son répertoire Archives. Pour transférer
+  une partie compatible, utiliser une copie de confiance nommée
+  `Importer.json`, puis F2 dans Godot. France solo 1607 hors bataille
+  et avant la fin de campagne. Aucun transfert automatique entre moteurs.
+
+### Préparer et contrôler une édition
+
+Le paquet Windows peut rester léger. En l’absence de module il propose
+Classique, la sélection d’un ZIP local et le téléchargement facultatif.
+Pour distribuer une édition complète hors ligne, placer le répertoire
+`BNW-V40-Godot` extrait de l’archive de référence sous `resources`,
+à côté de `app.asar` dans une copie du lanceur V41. Ne pas copier les
+parties d’un joueur. Le fichier `empreintes.json` doit être à la racine
+de ce répertoire. Après compilation Windows, vérifier cette copie depuis
+son propre répertoire avec `"Brave New World.exe" --verifier-lanceur`.
+Ce contrôle hors écran crée un profil temporaire et vérifie les boutons,
+les pages de Classique et le paquet Godot livré. Le code de sortie vaut 0
+en cas de succès, 1 si le lot est incomplet et 2 en cas de délai dépassé.
+
+Le bouton Télécharger recherche uniquement `BNW-V40-Godot.zip` parmi les
+fichiers de la dernière publication stable. Le fichier doit y être joint
+séparément. Le workflow habituel ne le publie pas. Sans ce fichier, utiliser
+le ZIP local ou l’édition complète. Une reconstruction du ZIP peut changer
+son empreinte, même si les sources sont identiques.
+
+Le module `installeur/godot.js` fixe la taille et le SHA-256 de l’archive
+ainsi que le SHA-256 du manifeste de cette édition. L’extraction par tar.exe
+de Windows suit le contrôle de la copie privée du ZIP. Le lanceur contrôle
+ensuite les 3 721 fichiers avant d’activer le module et à chaque lancement.
+Le menu ne choisit ni les chemins exécutables ni les arguments. Une
+interruption avant activation laisse la version précédente en place.
+Le répertoire intégré sert de secours si le lot du profil est illisible.
+Prévoir environ 1,1 Go libres pour importer le ZIP. Pour changer d’édition,
+il faut mettre à jour les empreintes de référence dans le lanceur.
+
+Les captures ci-dessous documentent le lanceur précédent et ses vérifications.
+
 
 ![Lanceur sur la version stable 233.0.36](lanceur/accueil.jpg)
 

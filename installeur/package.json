@@ -16,6 +16,7 @@
     "files": [
       "main.js",
       "maj.js",
+      "godot.js",
       "lanceur/**/*",
       "diagnostic.js",
       "icone.png",
