@@ -37,11 +37,15 @@ function client(){
 
 // Les images de visibilité et les figurines n'arrivent qu'une fois du moteur.
 // Chaque poste doit avoir reçu son propre exemplaire avant les seuls deltas.
-async function campagne(api){
+async function campagne(api,partie){
   const executer=await require('./simulation.cjs').connecter(api);
   await api.ev('passerEnGodot(true);S.paused=true;true');
-  const depart=await executer({type:'init'});
-  if(depart.chefs?.length<2)throw Error('Deux généraux requis');
+  // Charger avant de distribuer les postes. Le moteur reclasse les chefs en
+  // service dans la partie restaurée. Le fichier et ses métadonnées restent ici.
+  const depart=await executer(partie?{type:'charger',partie}:{type:'init'});
+  if(depart.refus||depart.pays!=='fra'||!Array.isArray(depart.chefs)||depart.chefs.length<2||
+      !depart.chefs.slice(0,2).every(id=>depart.unites.some(u=>u.id===id&&u.commandable)))
+    throw Object.assign(Error('Deux généraux requis'),{raison:'pointSalon'});
   const invite=depart.chefs[1];
   const masques=new Map(),figurines=new Map();
   let image,revision=0,occupe=false,proprietaires,voile,lieux;
@@ -148,11 +152,13 @@ async function campagne(api){
 // Deux pays humains dans le même registre. Les vues possèdent des caches de
 // lieux, d'unités et de visibilité indépendants. La file du coordinateur
 // sérialise les changements de point de vue et chaque pas du calendrier.
-async function couronnes(api){
+async function couronnes(api,pays=['fra','ang']){
+  if(!Array.isArray(pays)||pays.length!==2||pays[0]===pays[1]||
+      !pays.every(k=>['fra','ang','esp','por','hol'].includes(k)))throw Error('Couronnes indisponibles.');
   const {connecter}=require('./simulation.cjs');
-  const joueurs={hote:{pays:'fra'},invite:{pays:'ang'}};
+  const joueurs={hote:{pays:pays[0],poste:'hote'},invite:{pays:pays[1],poste:'invite'}};
   let actif='',revision=0,occupe=false;
-  await api.ev("S.hum=['fra','ang'];S.paused=true;window.__registres79={};true");
+  await api.ev("S.hum="+JSON.stringify(pays)+";S.paused=true;window.__registres79={};true");
   for(const p of Object.values(joueurs)){
     await api.ev("MY='"+p.pays+"';computeVis();true");
     p.commander=await connecter(api);
@@ -189,7 +195,7 @@ async function couronnes(api){
     for(const v of r.vision)if(p.masques.has(v.cle))delete v.png;
     p.masques=new Set(r.vision.map(v=>v.cle));
     p.version=revision;
-    const coop={poste:p.pays==='fra'?'hote':'invite',pays:p.pays,nom:p.nom,couronnes:true,connecte:!fin,occupe,fin};
+    const coop={poste:p.poste,pays:p.pays,nom:p.nom,couronnes:true,connecte:!fin,occupe,fin};
     p.image={...instantane(r),coop};
     return {...r,coop};
   }
@@ -208,9 +214,9 @@ async function couronnes(api){
       await selectionner(p);
       const r=await p.commander({type:'sauver'});
       if(!r.partie)return r;
-      // Reprise locale en solo. L'Angleterre reprend son autonomie.
+      // Reprise locale en solo. La deuxième couronne revient à l’IA.
       const s=JSON.parse(r.partie);
-      s.hum=['fra'];
+      s.hum=[joueurs.hote.pays];
       return {schema:1,partie:JSON.stringify(s)};
     }
     if(fin||occupe&&!hote){
@@ -305,15 +311,18 @@ async function coordonner(ouvrirPostes,options={}){
   });
   serveur.listen(adresse(canal));
   await once(serveur,'listening');
-  const timer=setTimeout(suspendre,90000);
+  let timer;
   presence.promise.then(()=>clearTimeout(timer));
   const {ouvrir}=require('./campagne.cjs');
   let erreur;
   const simulation=ouvrir(async api=>{
-    pret.resolve(await (options.couronnes?couronnes(api):campagne(api)));
+    pret.resolve(await (options.couronnes?couronnes(api,options.pays):campagne(api,options.partie)));
     await arret.promise;
   },{godot:true}).catch(e=>{erreur=e;pret.resolve(null);suspendre()});
   try{
+    // Le code de reprise ne doit pas être créé si la simulation refuse le point.
+    if(options.partie&&!await pret.promise)throw erreur;
+    timer=setTimeout(suspendre,options.partie?210000:90000);
     const resultat=await ouvrirPostes(environnements,suspendre);
     if(erreur)throw erreur;
     return resultat;

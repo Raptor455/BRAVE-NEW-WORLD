@@ -29,6 +29,8 @@ Pour la première génération, suivre [le guide de la campagne](../prototypes/c
 
 ## Choisir la vérification
 
+Sous Windows, si le chargement hors ligne expire alors que les processus de test reçoivent très peu de temps processeur, attendre la fin des autres lots et relancer avec `$env:BNW_STUDIO_PRIORITE='normale'` pour ce terminal. Les fenêtres restent hors écran et les profils isolés. Par défaut Studio garde une priorité inférieure à la normale.
+
 `test` sélectionne les chemins modifiés depuis l’ancêtre commun avec origin/main ou main, y compris les modifications locales et les nouveaux fichiers non ignorés. Sans référence disponible, seuls les changements locaux sont détectés. Sur main déjà synchronisée, indiquer la base antérieure avec `--base`. Pour isoler un essai, `--fichiers` remplace la détection automatique. Vérifier le plan, compléter manuellement les dépendances indirectes.
 
 | Moment | Commande | Portée |

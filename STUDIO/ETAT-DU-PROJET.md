@@ -4,6 +4,10 @@ Référence stable vérifiée le 15 décembre 2026 — campagne 1607 **Godot V11
 
 ## Reprise
 
+La [V130 en développement](../prototypes/campagne31/BILAN-V130.md) poursuit la V120 à partir de `99b8481`. Le conseil F8 propose les marchés, l’intendance par armée et les mandats fiscaux. Conserver les commandes détaillées, les sauvegardes et le mode capitaine. La refonte des compagnies jouables reste un chantier distinct. Tester le lot ciblé sur `prototypes/campagne31/outils/strategie130.cjs`.
+
+En développement sur la branche du cycle V111–120, [Le poids des Couronnes](../prototypes/campagne31/BILAN-V120.md) ajoute le conseil F8 et les [salons privés](../prototypes/campagne31/bilan-v119.md). Vérifier la PR et le canal avant d’annoncer une disponibilité sur le lanceur. Les changements du lanceur exigent une installation commune.
+
 Exécuter `.\bnw.cmd etat` depuis le dépôt pour identifier la révision de développement, les modifications et les réservations. Lire la fiche du chantier dans `STUDIO/passations/` puis vérifier le code de la branche. Les résultats locaux dans `.bnw-studio/rapports/` ne suivent pas un clone. Une fiche signale les preuves conservées et les contrôles à refaire. Actualiser la référence stable après vérification d’une diffusion effective.
 
 - [Protocole et commandes](PROTOCOLE.md) · [Architecture](ARCHITECTURE.md) · [Publication](PUBLICATION.md)

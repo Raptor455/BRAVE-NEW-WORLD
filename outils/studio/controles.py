@@ -19,6 +19,11 @@ NIVEAUX = ("rapide", "lot", "complet")
 # Ne prévoir ici que des parcours autonomes, sans installation ni témoin
 # externe. Le nom d'un fichier reçu de Git ne désigne jamais un test à lancer.
 LOTS = (
+    ("strategie130|essai_130|couronnes\\.gd", "", "strategie130", "130"),
+    ("intendance113|couronnes120", "", "intendance113", "120"),
+    ("expeditions116|couronnes120", "", "expeditions116", "120"),
+    ("couronnes120|couronnes\\.gd|essai_120", "", "couronnes120", "120"),
+    ("salon119|passerelle|synchro", "", "salon119", ""),
     ("archive|sauvegarde|reprise|session|bibliotheque", "1607", "archives", "bibliotheque61"),
     ("depart|peuples|identite|capitaine", "1607", "depart79", "depart79"),
     ("quebec|hiver|guide", "quebec", "guide79", "hiver100"),
@@ -139,6 +144,7 @@ def plan(fichiers: list[str], niveau: str) -> list[list[str]]:
         ajouter(sys.executable, "-B", "-m", "unittest", "discover", "-s", "outils/studio")
     if installeur:
         ajouter("node", "--test", WEB + "maj.test.js", WEB + "diagnostic.test.js")
+        ajouter("node", "--test", "installeur/salon.test.js")
 
     def touche(motif, sujets):
         return complet or any(re.search(motif, nom) for nom in sujets)

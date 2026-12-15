@@ -31,7 +31,8 @@ class Selection(unittest.TestCase):
     def test_installeur(self):
         controles = plan(["installeur/maj.js", "installeur/main.js", "VERSION.txt"], "lot")
         self.assertIn(["node", "--check", "installeur/main.js"], controles)
-        self.assertEqual(sum("--test" in c for c in controles), 1)
+        self.assertIn(["node", "--test", "installeur/salon.test.js"], controles)
+        self.assertIn(["node", "--test", WEB + "maj.test.js", WEB + "diagnostic.test.js"], controles)
         self.assertFalse(any(c[0] == "godot-test" for c in controles))
 
     def test_chemins_windows_et_suppression(self):
@@ -63,6 +64,12 @@ class Selection(unittest.TestCase):
             self.assertEqual(controles, plan(chemins[::-1] + chemins, niveau))
             self.assertEqual(len(controles), len(set(map(tuple, controles))))
             self.assertEqual(controles[0], ["studio-check"])
+
+    def test_conseil_et_salon(self):
+        lot = plan([OUTILS+"couronnes120.cjs",OUTILS+"passerelle.cjs"], "lot")
+        for module in ("intendance113","expeditions116","couronnes120","salon119"):
+            self.assertIn(["node",OUTILS+"valider-"+module+".cjs"],lot)
+        self.assertEqual(lot.count(["godot-test","essai_120"]),1)
 
     def test_catalogue_complet(self):
         complet = plan([], "complet")
