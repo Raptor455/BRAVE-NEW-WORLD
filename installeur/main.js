@@ -35,9 +35,10 @@ function ouvrirLanceur(){
   const livraison=app.isPackaged ? require('./lanceur/edition.json') : {canal:'local'};
   const enLigne=!verification && ['stable','portable'].includes(livraison.canal);
   const moteur=godot({profil:app.getPath('userData'),ressources:process.resourcesPath,incluse:livraison.godot});
+  const portable=livraison.canal==='portable';
   let operation,etat={phase:'initial',present:false};
   function rendre(){
-    if(!menu.isDestroyed())menu.webContents.send('bnw:etat',{...etat,enLigne});
+    if(!menu.isDestroyed())menu.webContents.send('bnw:etat',{...etat,enLigne,portable});
   }
   function indiquer(phase,pct,cible){
     etat={...etat,phase,pct,cible};
@@ -57,6 +58,20 @@ function ouvrirLanceur(){
     const ctrl=operation=new AbortController();
     const signal=ctrl.signal;
     try{
+      if(action==='raccourci' && portable){
+        // Le chemin et la cible viennent de Windows, jamais du contenu affiché.
+        const fichier=path.join(app.getPath('desktop'),'Brave New World - Godot.lnk');
+        const existe=require('node:fs').lstatSync(fichier,{throwIfNoEntry:false});
+        if(existe){
+          if(existe.isFile() && shell.readShortcutLink(fichier).target===process.execPath){
+            return await actualiser('raccourci');
+          }
+          return await actualiser('erreur','conflit');
+        }
+        const ok=shell.writeShortcutLink(fichier,'create',{target:process.execPath,
+          cwd:path.dirname(process.execPath),description:'Brave New World · Godot'});
+        return await actualiser(ok?'raccourci':'erreur',ok?undefined:'disque');
+      }
       if(action==='archives'){
         const erreur=await shell.openPath(await moteur.dossier());
         if(erreur)throw Object.assign(Error('Dossier'),{raison:'disque'});
@@ -95,7 +110,7 @@ function ouvrirLanceur(){
       if(code!==0)throw Object.assign(new Error('Godot'),{raison:'demarrage'});
       await actualiser('retour');
     }catch(e){
-      const raison=e.raison || (['EACCES','EPERM','ENOSPC','EROFS'].includes(e.code)?'disque':
+      const raison=e.raison || (action==='raccourci'?'disque':['EACCES','EPERM','ENOSPC','EROFS'].includes(e.code)?'disque':
         ['verifier','telecharger'].includes(action)?'reseau':action==='importer'?'invalide':'demarrage');
       const phase=signal.aborted?'annule':action==='verifier' && raison==='absent'?'local':'erreur';
       await actualiser(phase,raison);
@@ -110,7 +125,7 @@ function ouvrirLanceur(){
     if(action==='arreter' && operation && !['jeu','ouverture'].includes(etat.phase))return operation.abort();
     if(operation || etat.phase==='initial')return;
     if(['verifier','telecharger'].includes(action) && !enLigne)return;
-    if(['godot','coop','importer','telecharger','archives','retour','verifier'].includes(action))void agir(action);
+    if(['godot','coop','importer','telecharger','archives','retour','verifier','raccourci'].includes(action))void agir(action);
   }
   ipcMain.on('bnw:commande',commande);
   menu.on('closed',()=>{

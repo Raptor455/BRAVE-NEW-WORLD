@@ -69,17 +69,17 @@ async function verifierGodot(executablePath,mode){
     assert.equal(await p.locator('#jouer').count(),0);
     assert.equal(await p.locator('#coop').isEnabled(),true);
     assert.equal(await app.evaluate(({app})=>app.getVersion()),process.env.BNW_VERSION);
-    const lot=await app.evaluate(async({app})=>{
-      const fs=require('node:fs'),path=require('node:path');
-      const racine=app.getAppPath();
-      if(fs.existsSync(path.join(racine,'jeu/index.html')))throw Error('Ancienne campagne dans le lanceur');
-      const {godot}=require(path.join(racine,'godot.js'));
-      const {godot:incluse,canal}=require(path.join(racine,'lanceur/edition.json'));
-      const g=godot({profil:app.getPath('userData'),ressources:process.resourcesPath,incluse});
-      await g.preparer(true,AbortSignal.timeout(120000),()=>{});
-      return {canal,numero:incluse.numero};
-    });
+    // Examiner l'artefact installé depuis Node, hors de la page et du contexte Playwright.
+    const {createRequire}=require('node:module');
+    const depuisInstallateur=createRequire(path.resolve('installeur/package.json'));
+    const asar=depuisInstallateur('@electron/asar');
+    const racine=await app.evaluate(({app})=>app.getAppPath());
+    const fichiers=asar.listPackage(racine).map(n=>n.replaceAll('\\','/'));
+    assert(!fichiers.some(n=>n.endsWith('/jeu/index.html') || n.endsWith('/maj.js')));
+    const lot=JSON.parse(asar.extractFile(racine,'lanceur/edition.json'));
     assert.equal(lot.canal,'essai');
+    const {verifier}=require('../../installeur/godot');
+    await verifier(path.join(path.dirname(racine),'BNW-Godot'),AbortSignal.timeout(120000),()=>{},lot.godot);
     await p.click('#options');
     assert.equal(await p.locator('dialog').isVisible(),true);
     if(mode==='reprise'){
@@ -95,7 +95,7 @@ async function verifierGodot(executablePath,mode){
       });
       for(const key of ['day','gold','peo','started'])assert.deepEqual(now[key],prev[key],key);
     }
-    console.log('Godot vérifié hors ligne',lot.numero,mode);
+    console.log('Godot vérifié hors ligne',lot.godot.numero,mode);
   }finally{await app.close();}
 }
 

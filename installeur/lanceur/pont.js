@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('bnw',{
   importer:()=>ipcRenderer.send('bnw:commande','importer'),
   telecharger:()=>ipcRenderer.send('bnw:commande','telecharger'),
   retour:()=>ipcRenderer.send('bnw:commande','retour'),
+  raccourci:()=>ipcRenderer.send('bnw:commande','raccourci'),
   archives:()=>ipcRenderer.send('bnw:commande','archives'),
   arreter:()=>ipcRenderer.send('bnw:commande','arreter')
 });

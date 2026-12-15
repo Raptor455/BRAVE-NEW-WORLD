@@ -57,12 +57,7 @@
         "releaseType": "release"
       }
     ],
-    "extraResources": [
-      {
-        "from": "godot-inclus",
-        "to": "BNW-Godot"
-      }
-    ]
+    "afterPack": "./ajouter-godot.cjs"
   },
   "dependencies": {
     "electron-updater": "6.8.10"

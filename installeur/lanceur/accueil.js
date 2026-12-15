@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const erreurs={
+  conflit:'Un autre raccourci porte déjà ce nom. Il a été conservé.',
   absent:'Aucun paquet sur le canal stable. Choisis le ZIP V40.',
   ancienne:'La version proposée est plus ancienne. Ta copie est conservée.',
   limite:'Limite de requêtes atteinte. Réessaie plus tard.',
@@ -13,7 +14,7 @@ const erreurs={
 const modale=document.querySelector('dialog');
 $('options').onclick=()=>modale.showModal();
 $('fermer').onclick=()=>modale.close();
-for(const id of ['godot','coop','arreter','archives','importer','telecharger','retour','verifier']){
+for(const id of ['godot','coop','arreter','archives','importer','telecharger','retour','verifier','raccourci']){
   $(id).onclick=()=>{
     if(modale.open)modale.close();
     bnw[id]();
@@ -33,9 +34,10 @@ bnw.ecouter(g=>{
   $('campagne').hidden=!g.present && g.phase!=='initial';
   $('installer').hidden=!$('campagne').hidden;
   $('edition').textContent=g.present?'Godot '+version(g.numero):'Godot';
-  for(const id of ['godot','coop','zip','obtenir','options','archives','importer','telecharger','retour','verifier']){
+  for(const id of ['godot','coop','zip','obtenir','options','archives','importer','telecharger','retour','verifier','raccourci']){
     $(id).disabled=occupe;
   }
+  $('raccourci').hidden=!g.portable;
   $('arreter').hidden=!['copie','recherche','transfert','extraction','controle'].includes(g.phase);
   $('verifier').hidden=!g.enLigne || !g.present;
   $('verifier').querySelector('span').textContent=g.pause?'Mises à jour en pause':'Vérifier les mises à jour';
@@ -55,6 +57,7 @@ bnw.ecouter(g=>{
     pause:'Version précédente restaurée · Mises à jour en pause',
     pret:'Campagne à jour · Coopération à deux sur ce PC',
     annule:g.present?'Opération annulée · Copie locale disponible':'Installation annulée',
+    raccourci:'Raccourci prêt sur le bureau · Brave New World - Godot',
     choix:'Sélection du ZIP…',
     copie:'Vérification du ZIP…',
     recherche:'Recherche des mises à jour de Godot…',
