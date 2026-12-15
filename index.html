@@ -5509,7 +5509,7 @@ function imageCarte(now,avance){
   // Une seule dernière présentation à l'échelle exacte, puis passer
   // directement à la finition. La temporisation du glissement est indépendante.
   const molette=MONDE&&NORD&&!nordGL.actif&&!drag&&!c.secours&&!PERFHUD?.test;
-  const dernier=molette&&c.roue&&!ZT&&!c.finRoue;
+  const dernier=molette&&c.roue&&!ZT&&(!c.finRoue||!!c.passage);
   const rapide=!!ZT||dernier||now<c.pan;
   c.arrivee=c.rapide&&!rapide;
   c.finRoue=dernier;
@@ -5536,11 +5536,21 @@ function imageCarte(now,avance){
     }else avancerTerrain(c.lot)
   }
   if(rapide||c.secours||c.raccord&&!lotValide(c.raccord))c.raccord=null;
+  // Le lot est prêt. En pause, conserver le dernier aperçu déjà projeté
+  // et ne projeter le paysage complet qu'une fois pendant son apparition.
+  if(c.lot?.fini&&S.paused&&!c.voileFin&&molette&&!c.visible&&
+     c.cadre&&!c.cadre.image&&cadreValide(c.cadre)&&c.cadre.s===view.s){
+    const b=c.cadre;
+    memoriserCadre(b);afficherCadre(b,1,0,0);
+    c.voileFin={...destinationCarte(),im:b.image,attente:now,debut:null,
+      k:1/b.r,x0:0,y0:0,detail:true};
+    c.visible=null
+  }
   if(MONDE&&!rapide)etiquettesVilles.preparer();
   if(MONDE&&!rapide&&!c.secours&&c.niveau===2)campagne17.avancerPlans();
   const cle=[view.s,view.ox,view.oy,cv.width,cv.height,rapide,S.day,nordGL.actif].join('/');
   const attente=now-c.dernier;
-  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||!!c.raccord||!!c.reprise);
+  const fondu=MONDE&&(c.fondu>0&&!c.incomplete||c.raccord&&!c.raccord.ecran||!!c.reprise);
   // Au dernier cran, inutile de réagrandir à l'identique un cadre
   // encore valide. Le temps et les limites de fraîcheur restent actifs.
   const identique=rapide&&c.rapide&&!ZT&&!c.passage&&c.fixe&&
@@ -5612,7 +5622,8 @@ function progressionCarte(v,now,duree){
 }
 function preparerTransition(now){
   const c=cameraCarte,im=c.visible,b=c.cadre;
-  if(!b||b.niveau!==c.niveau||!im||im!==b.image)return;
+  if(!b||b.niveau!==c.niveau||!im||im!==b.image||!c.fixe||
+     c.fixe.s!==view.s||c.fixe.ox!==view.ox||c.fixe.oy!==view.oy)return;
   if(S.paused&&cadreValide(b)){
     // La toile à l'écran ne reçoit jamais les clics. On ne la réécrit
     // pas avant la fin du fondu ou une nouvelle entrée du joueur.
@@ -5631,9 +5642,7 @@ function avancerTransition(now,rapide){
   const valide=S.paused&&memePartie(v)&&v.jour===S.day;
   if(!rapide&&valide&&lotValide(v)){
     // Attendre un premier aperçu cohérent si le fond n'est pas en cache.
-    if(v.debut===null){
-      if(c.lot&&!c.panorama?.affiche&&now-v.attente<220)return;
-    }
+    if(v.debut===null&&c.lot&&!c.panorama?.affiche&&now-v.attente<220)return;
     const t=progressionCarte(v,now,180);
     if(t<1){v.im.style.opacity=String(1-ss(0,1,t));return}
   }
@@ -5644,6 +5653,7 @@ function avancerTransition(now,rapide){
     ctx.save();ctx.setTransform(dpr*v.k,0,0,dpr*v.k,dpr*v.x0,dpr*v.y0);
     ctx.globalAlpha=Number(v.im.style.opacity);ctx.drawImage(v.im,0,0);ctx.restore()
   }
+  if(c.raccord?.ecran)c.raccord=null;
   v.im.remove();c.voileFin=null
 }
 // Capture d'un seul fond, sans inscription des mobiles ni du voile de
@@ -5652,7 +5662,7 @@ function avancerTransition(now,rapide){
 function retenirSol(w,h,s){
   const c=cameraCarte;
   if(!c.rapide||!c.roue||S.paused||drag||!NORD||nordGL.actif||PERF.skip.dyn||
-     ZT&&Math.abs(Math.log(ZT.s/s))>.30)return;
+     ZT&&Math.abs(Math.log(ZT.s/c.vueEcran.s))>.12)return;
   const im=c.transit||(c.transit=document.createElement('canvas'));
   if(im.width!==ctx.canvas.width)im.width=ctx.canvas.width;
   if(im.height!==ctx.canvas.height)im.height=ctx.canvas.height;
@@ -5701,7 +5711,7 @@ function prevoirRelief(){
     cible=view
   }finally{view=source}
   const pas=TS*cible.s/2**L;
-  const cle=[L,nombre,cible.s,Math.floor(4*(w/2-cible.ox)/pas),Math.floor(4*(h/2-cible.oy)/pas),w,h,TGEN,dpr].join('/');
+  const cle=[L,nombre,ZT.s.toFixed(7),Math.floor(4*(w/2-cible.ox)/pas),Math.floor(4*(h/2-cible.oy)/pas),w,h,TGEN,dpr].join('/');
   if(c.prevision===cle)return;
   c.prevision=cle;
   if(cible.s>=11.31&&ecart<=.42)campagne17.anticiper(cible);
@@ -6343,7 +6353,7 @@ function drawLAEA(w,h){
     }
     if(c.lot){
       if(!miss0){
-        c.raccord={...c.lot,debut:null};c.lot=null;c.finTuiles=0
+        c.raccord={...c.lot,debut:null,ecran:!!c.voileFin?.detail};c.lot=null;c.finTuiles=0
       }else{
         c.lot.fini=false;
         avancerTerrain(c.lot)
@@ -6426,7 +6436,7 @@ function drawLAEA(w,h){
       Object.assign(fond,{cle,signature,resolution:dpr,t:now,jour:S.day,partie:S,manque:!!miss0})
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fond.im,0,0);
-    if(c.raccord){
+    if(c.raccord&&!r.ecran){
       const k=ss(0,165,now-r.debut);
       if(k>=1)c.raccord=null;
       else{

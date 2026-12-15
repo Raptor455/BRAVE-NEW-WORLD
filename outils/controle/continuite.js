@@ -23,10 +23,10 @@ function preparer(){
 function tester(cible,vitesse,retour){
   const a=N[NI.paris],c=cameraCarte,jour=S.day;
   const r={depart:view.s,cible,vitesse,retour,pic:0,somme:0,brut:0,voile:0,sol:0,
-    variations:0,erreur:0,attente:0,tuiles:0,final:0,ecarts:[]};
+    variations:0,erreur:0,attente:0,tuiles:0,final:0,details:0,ecarts:[]};
   const sol=renderTileAt;
   renderTileAt=function(){if(c.rapide)r.tuiles++;return sol.apply(this,arguments)};
-  let debut,precedent,arrivee,stable,dernier,alpha=1,entrees=0,ecarts=[];
+  let debut,precedent,arrivee,stable,dernier,calque,alpha=1,entrees=0,ecarts=[];
   const ecran=(s)=>cv.dispatchEvent(new WheelEvent('wheel',{clientX:800,clientY:450,
     deltaY:Math.log((ZT?.s||view.s)/s)/.0018,cancelable:true}));
   return new Promise((resolve,reject)=>{
@@ -68,6 +68,8 @@ function tester(cible,vitesse,retour){
         }
         if(c.voileFin){
           const im=c.voileFin.im;
+          if(calque!==c.voileFin){calque=c.voileFin;alpha=1}
+          if(c.voileFin.detail)r.details++;
           if(!im.isConnected||getComputedStyle(im).pointerEvents!=='none'||+im.style.opacity>alpha+.001)
             return fin('Calque interactif ou non monotone');
           alpha=+im.style.opacity;r.voile++
@@ -89,6 +91,31 @@ function tester(cible,vitesse,retour){
       requestAnimationFrame(image)
     }
     requestAnimationFrame(image)
+  })
+}
+function interrompre(action){
+  const c=cameraCarte;
+  const point=toWorld(683,422),ancienne=sel;
+  const t=performance.now();
+  cv.dispatchEvent(new WheelEvent('wheel',{clientX:683,clientY:422,deltaY:-120,cancelable:true}));
+  return new Promise(resolve=>{
+    let im;
+    function frame(){
+      if(performance.now()-t>5000||c.erreurs)return resolve(false);
+      if(!im){
+        if(!c.voileFin)return requestAnimationFrame(frame);
+        const [u,v]=toScreen(...point);
+        if(Math.hypot(u-683,v-422)>1)return resolve(false);
+        im=c.voileFin.im;
+        if(action==='selection')sel={n:NI.paris};
+        if(action==='centrage')centerOn(N[NI.rouen].x,N[NI.rouen].y,4);
+        if(action==='reprise')S.paused=false;
+        return requestAnimationFrame(frame)
+      }
+      sel=ancienne;S.paused=true;reveillerCarte();
+      resolve(!c.voileFin&&!im.isConnected&&(!c.reprise||!S.paused))
+    }
+    requestAnimationFrame(frame)
   })
 }
 module.exports=async function continuite(p,dir){
@@ -128,6 +155,15 @@ module.exports=async function continuite(p,dir){
     if(!avant&&!v)assert.ok(r.voile&&r.brut<.05,'Le premier rendu fixe doit conserver le cadre affiché');
     if(v&&r.sol)actifs++
   }
-  if(!avant)assert.ok(actifs>0,'Les mobiles avancent sur le décor en transition');
+  if(!avant){
+    assert.ok(actifs>=2,'Les mobiles avancent sur le décor en transition');
+    // Interrompre au premier rendu fixe et vérifier le retrait immédiat
+    // de l'image précédente pour un ordre ou un déplacement de caméra.
+    for(const action of ['selection','centrage','reprise']){
+      await placer(4);
+      const ok=await p.ev('('+interrompre+')('+JSON.stringify(action)+')');
+      console.log('INTERRUPTION',action,ok);assert.ok(ok)
+    }
+  }
   assert.deepEqual(p.errs,[])
 };
