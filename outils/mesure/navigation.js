@@ -3,7 +3,7 @@
 //   CONTROLE_LIB=/tmp/lib node outils/mesure/navigation.js      (depuis la racine du dépôt ; ~40 s)
 const { lancer } = require('./partie.js');
 (async () => {
-  const P = await lancer('Carthage', '?carte=monde');
+  const P = await lancer('fra');
   console.log(await P.ev(`(()=>{const H=window.__navh,NV=H.NAVH,o={},S0=S,froid=()=>{NV.G=null;NV.WG=null;NV.L=[];NV.cache.clear()};
     S=null;froid();let t=performance.now();seaCurves();o.seaCurvesFroid=Math.round(performance.now()-t);NV.cache.clear();t=performance.now();seaCurves();o.seaCurvesGrillesFaites=Math.round(performance.now()-t);
     const P=N.filter(n=>n.port&&n.anch),eu=P.filter(n=>unprj(n.x,n.y)[0]>-20),am=P.filter(n=>unprj(n.x,n.y)[0]<-20);let nul=0;NV.cache.clear();t=performance.now();

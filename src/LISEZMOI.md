@@ -68,8 +68,4 @@ Pour brancher un nouveau test dans la CI, ajouter son nom à la liste `TESTS` de
 - `node outils/banc/essai-ps.js` et `essai-suites.js` : essais chiffrés des batailles Pike & Shot et de leurs suites
   en campagne. Rejoués par la CI avec la mesure, sans bloquer.
 - `node outils/banc/banc.js` : batailles types jouées en accéléré, comparées à la résolution automatique.
-- `node outils/mesure/pression.js [jours]` : une campagne de Carthage où le joueur ne fait rien,
-  relevée mois par mois (or, villes perdues, sièges, armées romaines). `MESURE_AUTO=1` fait jouer
-  Carthage par l'IA, pour comparer avec un joueur actif. Critère de l'étape 4 du plan de reprise :
-  le joueur passif perd des villes dans l'année et son or reste sous 1 000.
-- `outils/mesure/partie.js` lance une partie de test réutilisable dans d'autres mesures.
+- `outils/mesure/partie.js` lance une partie de 1607 (`lancer('fra')`) réutilisable dans d'autres mesures.

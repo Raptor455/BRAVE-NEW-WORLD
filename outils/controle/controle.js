@@ -1,23 +1,17 @@
-// Contrôle automatique de Roma Delenda Est : à lancer avant chaque version.
+// Contrôle automatique de BRAVE NEW WORLD : à lancer avant chaque version.
 //
 //   node outils/controle/controle.js            (depuis la racine du dépôt)
-//   node outils/controle/controle.js rapide     (sans la campagne d'un an ni la partie à deux)
+//   node outils/controle/controle.js rapide     (sans l'année de commerce)
 //
 // Il sert les pages du dépôt sur un petit serveur local, ajoute en mémoire seulement un accès
 // de test (window.__ev, juste avant le bloc BOUCLE), et vérifie :
 //   1. que src/ et les pages concordent (outils/assembler.py --verifier) ;
-//   2. que les neuf peuples démarrent et tiennent 60 jours ;
-//   3. qu'un an de campagne de Carthage passe sans erreur (une défaite en règle compte comme une fin normale) ;
-//   4. qu'une bataille Hannibal contre Scipion s'ouvre, se déploie et se joue 3 minutes ;
-//   4 bis. qu'une bataille Pike & Shot (Espagne contre France, les treize types de régiment) s'ouvre directement
+//   2. qu'une bataille de campagne de 1607 (France contre Espagne) s'ouvre depuis la carte, se déploie et se joue ;
+//   2 bis. qu'une bataille Pike & Shot (Espagne contre France, les treize types de régiment) s'ouvre directement
 //      dans bataille.html (#c=… comme outils/banc), se déploie et se joue 3 minutes avec des pertes des deux côtés ;
-//   5. qu'une sauvegarde se reprend au bon jour (à mi-année) ;
-//   6. qu'une partie à deux (deux onglets) reste synchronisée ;
-//   6 bis. qu'une partie à trois (hôte Carthage, un invité Rome, un invité sur une puissance ajoutée) reste synchronisée ;
-//   7. que la première partie guidée (Cannes) amène une bataille en moins de 15 jours de jeu ;
-//   8. qu'une partie à plusieurs puissances (Rome + trois puissances ajoutées, toutes à l'IA, guerres et paix mêlées)
-//      tient 60 jours : chaque puissance IA agit (ordres, levées), aucune ne se bat contre une puissance en paix avec elle ;
-//   9. que le joueur de l'écran peut tenir une puissance ajoutée (MY='mac') : 30 jours, carte, panneaux et fenêtres sans erreur ;
+//   (les scénarios de la Méditerranée antique sont retirés du jeu : leurs étapes peuples, an, guide, puissances, joueur, deux
+//    et trois aussi. La partie à deux se contrôle par deux-monde.js, la reprise d'une sauvegarde par l'étape colonie,
+//    lieux-reprise.js et atlantique-reprise.js, les puissances à l'IA par l'étape 1607 et diplomatie1607.js.)
 //  10. qu'une bataille navale à bordées (naval.html, les deux camps à l'IA) se livre jusqu'au bout,
 //      qu'une configuration venue de la campagne (anciens types quin/tri/trans, puis nouveaux types galion/fregate/flute/sloop/vaisseau)
 //      rend ses pertes sous les mêmes clés, et qu'une configuration avec de vraies côtes (land) se livre sans erreur ni navire à terre ;
@@ -34,7 +28,7 @@
 //  Parties témoins, à la demande : seul=milan (Italie du Nord, milan.js) et seul=quebec (Québec 1608, quebec.js), chacune avec
 //      sa sauvegarde figée dans outils/controle/fixtures/.
 //
-//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : peuples, an, bataille, guide, deux, trois, puissances, joueur, naval, monde, 1607, lieux, commerce, nations, colonie)
+//   node outils/controle/controle.js seul=puissances   (ne lance qu'une étape : bataille, naval, monde, 1607, lieux, commerce, nations, colonie)
 // Toute erreur JavaScript de la page fait échouer le contrôle. Le rapport et les captures
 // vont dans outils/controle/rapport/.
 //
@@ -48,7 +42,6 @@ const DEPOT = path.resolve(__dirname, '..', '..');
 const RAPPORT = path.join(__dirname, 'rapport');
 const RAPIDE = process.argv.includes('rapide');
 const SEUL = (process.argv.find(a => a.startsWith('seul=')) || '').slice(5), veut = k => !SEUL || SEUL === k;
-const PEUPLES = ['Carthage', 'Rome', 'Macédoine', 'Syracuse', 'Athènes', 'Numidie', 'Gaulois', 'Pergame', 'Massalia'];
 const BOUCLE = '/* ================= BOUCLE';
 const sideName0 = k => ({ fra: 'France', ang: 'Angleterre', esp: 'Espagne', hol: 'Provinces-Unies', por: 'Portugal' })[k] || k;
 
@@ -116,7 +109,7 @@ async function main() {
   const page = async (q = '') => {
     const p = await ctx.newPage(); p.errs = [];
     p.on('pageerror', e => p.errs.push(String(e.message).slice(0, 300)));
-    await p.goto(base + 'index.html' + (/carte=/.test(q) ? q : q ? q + '&carte=med' : '?carte=med')); // la Méditerranée de 218 pour les contrôles d'origine (la carte du monde est la carte par défaut)
+    await p.goto(base + 'index.html' + q);
     await p.waitForSelector('#chgNew', { state: 'visible', timeout: 120000 });
     await p.waitForTimeout(1500);
     p.ev = c => p.evaluate(c => window.__ev(c), c);
@@ -165,44 +158,16 @@ async function main() {
     process.exit(resultats.some(r => !r.ok) ? 1 : 0);
   }
 
-  // 2. neuf peuples, 60 jours
-  for (const peuple of veut('peuples') ? PEUPLES : []) {
-    let p;
-    try {
-      p = await page(); await commencer(p, peuple);
-      const r = await jours(p, 60);
-      const ok = !r.err.length && !p.errs.length && r.day >= 60;
-      note(`${peuple} : démarrage et 60 jours`, ok, ok ? '' : JSON.stringify({ tick: r.err, page: p.errs.slice(0, 3), jour: r.day }));
-    } catch (e) { note(`${peuple} : démarrage et 60 jours`, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, `echec-${peuple}.png`) }).catch(() => {}); }
-    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
-  }
-
-  // 3. un an de campagne + 5. sauvegarde et reprise
-  if (!RAPIDE && veut('an')) {
-    let p;
-    try {
-      p = await page(); await commencer(p, 'Carthage');
-      // sauvegarde et reprise à mi-année (un joueur qui ne fait rien peut perdre la partie avant la fin de l'année)
-      const r1 = await jours(p, 180);
-      const avant = await p.ev('S.paused=true;save();JSON.stringify({day:+S.day.toFixed(2),or:Math.round(S.gold.car),n:S.armies.length})').then(JSON.parse);
-      await p.reload(); await p.waitForSelector('#chgCont', { state: 'visible', timeout: 120000 }); await p.click('#chgCont'); await p.waitForTimeout(2500);
-      const apres = await p.evaluate(() => window.__ev('JSON.stringify({day:+S.day.toFixed(2),or:Math.round(S.gold.car),n:S.armies.length})')).then(JSON.parse);
-      note('Sauvegarde et reprise', Math.abs(avant.day - apres.day) < 1 && avant.or === apres.or && avant.n === apres.n, `avant ${JSON.stringify(avant)} · après ${JSON.stringify(apres)}`);
-      // le reste de l'année, après la reprise ; une défaite en règle (Sénat, Carthage prise) est une fin normale, pas une erreur
-      const r2 = await jours(p, 365 - Math.floor(apres.day));
-      const fin = await p.ev('JSON.stringify(S.over?{over:S.over,titre:S.overMsg&&S.overMsg.title}:null)').then(JSON.parse);
-      const err = [...r1.err, ...r2.err];
-      note('Carthage : un an de campagne', !err.length && !p.errs.length && (r2.day >= 365 || !!fin), (err.length || p.errs.length) ? JSON.stringify({ tick: err, page: p.errs.slice(0, 3) }) : fin ? `partie finie au jour ${r2.day} (${fin.titre || fin.over})` : `jour ${r2.day}`);
-    } catch (e) { note('Carthage : un an de campagne / sauvegarde', false, String(e.message || e).slice(0, 300)); }
-    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
-  }
-
-  // 4. bataille Hannibal contre Scipion, en plaine
+  // 4. bataille de campagne de 1607 : une armée de France contre une armée d'Espagne, en plaine, de la carte jusqu'à bataille.html
   if (veut('bataille')) {
     let p;
     try {
-      p = await page(); await commencer(p, 'Carthage');
-      await p.ev(`(()=>{const r=S.armies.filter(a=>a.side==='rom'&&!a.g).sort((a,b)=>b.units.length-a.units.length)[0];const H=S.armies.find(a=>a.name==='Hannibal');
+      p = await page(); await p.click('#chgNew'); await p.waitForTimeout(600);
+      await p.evaluate(() => document.querySelector('#stPeo [data-peo="fra"]').click()); await p.waitForTimeout(200);
+      await p.evaluate(() => document.getElementById('stGo').click());
+      await p.waitForFunction(() => typeof window.__ev === 'function' && !(document.querySelector('#chgNew') || {}).offsetParent, null, { timeout: 90000 });
+      await p.waitForTimeout(4000); await p.evaluate(() => { const b = document.getElementById('mGo'); if (b) b.click(); }); await p.waitForTimeout(800);
+      await p.ev(`(()=>{const gros=s=>S.armies.filter(a=>a.side===s&&!a.g&&!a.dead&&!a.ship).sort((a,b)=>b.units.length-a.units.length)[0];const r=gros('esp'),H=gros(ME());try{setRel(ME(),'esp','war')}catch(e){}
         let best=null;for(let dx=-200;dx<=200;dx+=10)for(let dy=-200;dy<=200;dy+=10){const x=r.x+dx,y=r.y+dy;if(terrainAt(x,y)==='plaine'&&terrainAt(x+3,y+3)==='plaine'&&isLand(x,y)){const nn=nearestNode(x,y,n=>true);if(Math.hypot(nn.x-x,nn.y-y)>15){const d=Math.hypot(dx,dy);if(!best||d<best.d)best={x,y,d}}}}
         r.x=best.x;r.y=best.y;r.at=null;H.inG=false;H.at=null;H.x=r.x+3;H.y=r.y+3;S.cur={att:[H.id],def:[r.id],x:r.x+1.5,y:r.y+1.5,node:nearestNode(r.x,r.y,n=>true).i};S.paused=true;openBattle()})()`);
       await p.waitForTimeout(800); await p.click('#b3d');
@@ -218,7 +183,7 @@ async function main() {
           const E=B.units.filter(u=>u.side===1&&!u.dead&&!u.fled&&!u.routing&&!u.pend);for(const u of B.units){if(u.side!==0||u.dead||u.fled||u.routing||u.pend||u.order||u._wait||u._ex||!E.length)continue;let t=null,d=1e9;for(const e of E){const q=Math.hypot(e.x-u.x,e.y-u.y);if(q<d){d=q;t=e}}u.order={type:'attack',target:t}}}}}catch(e){err=String(e&&e.message||e).slice(0,200)}return JSON.stringify({a,b:tot(),n:B.units.length,err})})()`)).then(JSON.parse);
       await p.screenshot({ path: path.join(RAPPORT, 'bataille.png') });
       const ok = !r.err && !p.errs.length && r.n > 0 && r.b[0] < r.a[0] && r.b[1] < r.a[1];
-      note('Bataille : ouverture, déploiement direct, 8 minutes de combat', ok, `Carthage ${r.a[0]} → ${r.b[0]}, Rome ${r.a[1]} → ${r.b[1]}` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
+      note('Bataille : ouverture, déploiement direct, 8 minutes de combat', ok, `France ${r.a[0]} → ${r.b[0]}, Espagne ${r.a[1]} → ${r.b[1]}` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note('Bataille : ouverture, déploiement direct, 8 minutes de combat', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-bataille.png') }).catch(() => {}); }
     if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
   }
@@ -251,131 +216,6 @@ async function main() {
       note(nom, ok, `Espagne ${r.a[0]} → ${r.b[0]}, France ${r.a[1]} → ${r.b[1]}, ${r.types} types` + (r.err ? ' · ' + r.err : '') + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
     } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-bataille-pike-shot.png') }).catch(() => {}); }
     if (p) await p.close();
-  }
-
-  // 7. première partie guidée (Cannes) : règles simples, guide, et les consuls viennent livrer bataille
-  if (veut('guide')) {
-    let p;
-    try {
-      p = await page(); await p.click('#chgNew'); await p.waitForTimeout(600);
-      await p.click('#ppGo');
-      await p.waitForFunction(() => typeof window.__ev === 'function' && document.getElementById('mGo') && /Première partie/.test(document.getElementById('mcard').innerText), null, { timeout: 90000 });
-      await p.click('#mGo'); await p.waitForTimeout(800);
-      const r = await p.ev(`(()=>{const d0=S.day,todo=nvTodoList().map(x=>x.t).join(' | ');for(let i=0;i<4*15&&!S.cur;i++){S.paused=false;tick(.25)}
-        return JSON.stringify({jours:+(S.day-d0).toFixed(1),bataille:!!S.cur,simple:S.simple,guide:/Premiers pas 1/.test(todo)})})()`).then(JSON.parse);
-      note('Première partie guidée : bataille en moins de 15 jours', r.bataille && r.simple === 1 && r.guide && !p.errs.length, JSON.stringify(r) + (p.errs.length ? ' · ' + p.errs.slice(0, 3).join(' | ') : ''));
-    } catch (e) { note('Première partie guidée : bataille en moins de 15 jours', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-premiere.png') }).catch(() => {}); }
-    if (p) { await p.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} }); await p.close(); }
-  }
-
-  // 8. plusieurs puissances à l'IA pendant 60 jours
-  if (veut('puissances')) {
-    let p;
-    try {
-      p = await page(); await commencer(p, 'Carthage');
-      // Carthage reste au joueur (qui ne fait rien) ; Rome + Macédoine, Syracuse, Gaulois en puissances IA
-      const prep = await p.ev(`(()=>{addPower('mac',{cap:'pella',gold:500,rel:{rom:'guerre',car:'paix'}});addPower('syr',{cap:'syracusae',gold:400,rel:{rom:'paix',car:'paix',mac:'allie'}});
-        addPower('gau',{cap:'tolosa',gold:400,rel:{rom:'guerre',car:'guerre',mac:'paix',syr:'guerre'}});
-        scenArmy('mac','pella',[['lib',4],['hcav',2],['sling',1]],'Philippe');scenArmy('syr','syracusae',[['lib',3],['sling',2],['hcav',1]],'Épicyde');scenArmy('gau','tolosa',[['gaul',5],['hcav',2]],'Brennos');
-        window.__pw0={own:JSON.stringify(S.own),pos:Object.fromEntries(S.armies.map(a=>[a.id,a.x+','+a.y]))};
-        // toute bataille entre puissances en paix est une faute
-        window.__pwBad=[];const _sb=startBattle;startBattle=function(att,defs){if(isMajor(att.side)&&isMajor(defs[0].side)&&!atWar(att.side,defs[0].side))window.__pwBad.push(att.side+'/'+defs[0].side);return _sb.apply(this,arguments)};
-        return JSON.stringify({ai:aiSides(),sides:sidesList()})})()`).then(JSON.parse);
-      const r = await jours(p, 60);
-      const bilan = await p.ev(`(()=>{const o=JSON.parse(__pw0.own),R={};for(const s of ['rom','mac','syr','gau']){
-          const moved=S.armies.filter(a=>a.side===s&&__pw0.pos[a.id]&&__pw0.pos[a.id]!==a.x+','+a.y).length,born=S.armies.filter(a=>a.side===s&&!__pw0.pos[a.id]).length;
-          R[s]={armees:S.armies.filter(a=>a.side===s).length,bouge:moved,neuves:born,or:Math.round(S.gold[s]||0),villes:N.filter(n=>ownerN(n.i)===s).length}}
-        // aucune ville passée d'une puissance à une autre en paix avec elle
-        const paix=[];for(const id in S.own){const a=o[id],b=S.own[id];if(a&&b&&a!==b&&isMajor(a)&&isMajor(b)&&!atWar(a,b))paix.push(id)}
-        return JSON.stringify({R,paix,bad:__pwBad.slice(0,5)})})()`).then(JSON.parse);
-      const agit = ['mac', 'syr', 'gau'].every(s => bilan.R[s].bouge + bilan.R[s].neuves > 0);
-      const ok = prep.ai.length >= 4 && !r.err.length && !p.errs.length && r.day >= 60 && agit && !bilan.paix.length && !bilan.bad.length;
-      note('Plusieurs puissances : 4 IA pendant 60 jours', ok, JSON.stringify({ ia: prep.ai, ...bilan, jour: r.day, tick: r.err, page: p.errs.slice(0, 3) }));
-    } catch (e) { note('Plusieurs puissances : 4 IA pendant 60 jours', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-puissances.png') }).catch(() => {}); }
-    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
-  }
-
-  // 9. le joueur de cet écran sur une puissance ajoutée (Macédoine) : vision, rendu, panneaux et fenêtres sans erreur pendant 30 jours
-  if (veut('joueur')) {
-    let p;
-    try {
-      p = await page(); await commencer(p, 'Carthage');
-      const prep = await p.ev(`(()=>{addPower('mac',{cap:'pella',human:true,rel:{rom:'guerre',car:'paix'}});MY='mac';
-        scenArmy('mac','pella',[['lib',4],['hcav',2],['sling',1]],'Philippe');computeVis();renderAll();
-        return JSON.stringify({me:ME(),hum:humanSides(),ai:aiSides(),villes:N.filter(n=>ownerN(n.i)==='mac').length,armees:S.armies.filter(a=>a.side==='mac').length})})()`).then(JSON.parse);
-      // 30 jours, avec le dessin de la carte et les panneaux à chaque demi-journée
-      const r = await p.ev(`(()=>{const err=[];for(let i=0;i<60;i++){if(S.over)break;try{S.paused=false;tick(.5);computeVis();draw();renderTop();renderSide()}catch(e){err.push(String(e&&e.message||e).slice(0,200))}
-        const m=document.getElementById('modal');if(m&&!m.hidden){try{closeModal()}catch(e){}}if(S.cur){try{applyResult(S.cur,autoResolve(S.cur))}catch(e){}S.cur=null}}
-        return JSON.stringify({err:[...new Set(err)].slice(0,3),day:Math.round(S.day)})})()`).then(JSON.parse);
-      // sélections : son armée, sa capitale, une armée et une ville étrangères ; fenêtres : diplomatie, bataille, menu du haut
-      const f = await p.ev(`(()=>{const err=[],T=(k,f)=>{try{f();draw();renderAll()}catch(e){err.push(k+': '+String(e&&e.message||e).slice(0,160))}try{closeModal()}catch(e){}};
-        const A=S.armies.find(a=>a.side==='mac'&&!a.dead&&!a.g),E=S.armies.find(a=>a.side==='rom'&&!a.dead&&!a.g);
-        T('armée',()=>{sel={a:A}});T('capitale',()=>{sel={n:capOf('mac')}});T('armée romaine',()=>{sel={a:E}});T('Rome',()=>{sel={n:NI.roma}});T('rien',()=>{sel=null});
-        T('diplomatie',()=>openDip());
-        T('bataille',()=>{S.cur={att:[A.id],def:[E.id],x:A.x,y:A.y,node:nearestNode(A.x,A.y,n=>true).i};openBattle()});S.cur=null;
-        for(const b of [...document.querySelectorAll('.ui-menu button, #bDip, #bMenu')].filter(b=>b.offsetParent))T('menu '+(b.id||b.textContent.trim()),()=>b.click());
-        T('à faire',()=>nvTodoList());
-        return JSON.stringify({err,me:ME()})})()`).then(JSON.parse);
-      const ok = prep.me === 'mac' && prep.armees > 0 && !r.err.length && !f.err.length && !p.errs.length && r.day >= 30;
-      note('Joueur sur une puissance ajoutée (Macédoine) : 30 jours et fenêtres', ok, JSON.stringify({ ...prep, jour: r.day, tick: r.err, fen: f.err.slice(0, 4), page: p.errs.slice(0, 3) }));
-    } catch (e) { note('Joueur sur une puissance ajoutée (Macédoine) : 30 jours et fenêtres', false, String(e.message || e).slice(0, 300)); if (p) await p.screenshot({ path: path.join(RAPPORT, 'echec-joueur.png') }).catch(() => {}); }
-    if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }); await p.close(); }
-  }
-
-  // 6. partie à deux entre deux onglets (connexion locale ?mplocal)
-  if (!RAPIDE && veut('deux')) {
-    let A, B;
-    try {
-      A = await page('?mplocal'); B = await page('?mplocal');
-      await A.click('#chgMp'); await A.waitForTimeout(600); await A.fill('#mpN', 'Hôte');
-      await A.click('#mpH'); await A.waitForTimeout(2500);
-      const code = await A.ev('MP.code');
-      await B.click('#chgMp'); await B.waitForTimeout(600); await B.fill('#mpN', 'Invité');
-      await B.evaluate(() => [...document.querySelectorAll('#mcard button')].find(b => b.innerText.trim() === 'Rejoindre').click()); await B.waitForTimeout(400);
-      await B.fill('#mpC', code); await B.click('#mpJR'); await B.waitForTimeout(8000);
-      await A.evaluate(() => { const b = [...document.querySelectorAll('button')].filter(b => b.offsetParent).find(b => b.innerText.trim() === 'Commencer'); if (b) b.click(); });
-      await A.ev("try{closeM()}catch(e){};S.paused=false;S.speed=10"); await A.bringToFront(); await A.waitForTimeout(15000);
-      await A.ev('S.paused=true'); await A.waitForTimeout(3000);
-      const da = await A.ev('S.day'), db = await B.evaluate(() => window.__ev('S.day')), role = await B.evaluate(() => window.__ev('MP.role'));
-      const ok = role === 'guest' && da > 2 && Math.abs(da - db) < 0.5 && !A.errs.length && !B.errs.length;
-      note('Partie à deux : rejoindre et rester synchronisés', ok, `hôte jour ${da.toFixed(2)}, invité jour ${Number(db).toFixed(2)} (${role})` + (A.errs.length + B.errs.length ? ' · ' + [...A.errs, ...B.errs].slice(0, 3).join(' | ') : ''));
-    } catch (e) { note('Partie à deux : rejoindre et rester synchronisés', false, String(e.message || e).slice(0, 300)); }
-    for (const p of [A, B]) if (p) await p.close();
-  }
-
-  // 6 bis. partie à trois : hôte (Carthage) + invité Rome (miroir) + invité sur une puissance ajoutée avant l'ouverture du salon
-  if (!RAPIDE && veut('trois')) {
-    let A, B, C;
-    const nom = 'Partie à trois : puissance ajoutée, rejoindre et rester synchronisés 20 jours';
-    try {
-      A = await page('?mplocal'); await commencer(A, 'Carthage');
-      await A.ev(`(()=>{addPower('mac',{cap:'pella',gold:500,rel:{rom:'guerre',car:'paix'}});scenArmy('mac','pella',[['lib',4],['hcav',2],['sling',1]],'Philippe');try{closeM()}catch(e){}})()`);
-      await A.ev('mpHost(false)'); await A.waitForTimeout(2500);
-      const code = await A.ev('MP.code');
-      B = await page('?mplocal'); C = await page('?mplocal');
-      await B.ev(`(MP.nick='Romain',mpJoin('${code}','rom'),1)`);
-      await C.ev(`(MP.nick='Philippe',mpJoin('${code}','?'),1)`);
-      // le troisième joueur reçoit la liste des puissances de l'hôte et choisit la Macédoine
-      await C.waitForSelector('[data-mpside="mac"]', { state: 'attached', timeout: 20000 }); await C.evaluate(() => document.querySelector('[data-mpside="mac"]').click());
-      await B.waitForFunction(() => window.__ev('MP.ready'), null, { timeout: 30000 }); await C.waitForFunction(() => window.__ev('MP.ready'), null, { timeout: 30000 });
-      const d0 = await A.ev("try{closeM()}catch(e){};S.paused=false;S.speed=10;S.day"); await A.bringToFront();
-      await A.waitForFunction(d => window.__ev('S.paused=false;S.day') >= d + 20, d0, { timeout: 150000, polling: 1000 }).catch(() => {});
-      await A.ev('S.paused=true'); await A.waitForTimeout(3500);
-      // l'invité macédonien donne un ordre à son armée : l'hôte le reçoit ; sa vision est celle de la Macédoine
-      const ordre = await C.evaluate(() => JSON.parse(window.__ev(`(()=>{const a=S.armies.find(x=>x.side==='mac'&&!x.g&&!x.dead);if(!a)return 'null';const n=N.filter(n=>!n.col&&n.i!==a.at).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
-        order(a,n.x,n.y,n.i);return JSON.stringify({id:a.id,vis:SRC.length===sourcesOf('mac').length&&SRC.length>0})})()`)));
-      await A.waitForTimeout(3000);
-      const recu = ordre ? await A.ev(`(()=>{const a=S.armies.find(x=>x.id===${ordre.id});return !!a&&!!((a.legs&&a.legs.length)||a.wp)})()`) : false;
-      const ha = await A.ev(`JSON.stringify({day:S.day,hum:humanSides(),ai:aiSides(),me:ME(),rh:MPRH(),mh:MPRH('mac'),gold:Math.round(S.gold.mac),n:Object.keys(S.mpP||{}).length})`).then(JSON.parse);
-      const gv = async (P) => P.evaluate(() => JSON.parse(window.__ev(`JSON.stringify({day:S.day,role:MP.role,ready:!!MP.ready,me:ME(),side:MP.side,mirror:!!S.mirror,gold:Math.round(S.gold[ME()]||0)})`)));
-      const hb = await gv(B), hc = await gv(C);
-      const ok = ha.day >= d0 + 20 && hb.ready && hc.ready && Math.abs(ha.day - hb.day) < 0.5 && Math.abs(ha.day - hc.day) < 0.5
-        && recu && ordre.vis && hb.me === 'car' && hb.side === 'rom' && hc.me === 'mac' && hc.side === 'mac' && !hc.mirror
-        && ha.hum.includes('rom') && ha.hum.includes('mac') && !ha.ai.includes('mac') && ha.rh && ha.mh && ha.n === 3
-        && !A.errs.length && !B.errs.length && !C.errs.length;
-      note(nom, ok, JSON.stringify({ d0, ordre, recu, hote: ha, rome: hb, mac: hc }) + (A.errs.length + B.errs.length + C.errs.length ? ' · ' + [...A.errs, ...B.errs, ...C.errs].slice(0, 3).join(' | ') : ''));
-    } catch (e) { note(nom, false, String(e.message || e).slice(0, 300)); if (C) await C.screenshot({ path: path.join(RAPPORT, 'echec-trois.png') }).catch(() => {}); }
-    for (const p of [A, B, C]) if (p) { await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} }).catch(() => {}); await p.close(); }
   }
 
   // 8. carte du monde (?carte=monde) : chargement, projection, saisons du sud, puis une armée marche au Nord-Est américain et une en Europe de l'Ouest
