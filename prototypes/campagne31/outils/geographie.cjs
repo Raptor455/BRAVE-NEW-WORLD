@@ -119,6 +119,8 @@ ouvrir(async({ev})=>{
   fs.mkdirSync(path.join(cible,'villes'),{recursive:true});
   fs.writeFileSync(path.join(cible,'.gdignore'),'');
   const grille=await ev('('+grilleProvinces+')()');
+  grille.reseau=await ev('window.__export55');
+  if(!grille.reseau)throw Error('Réseau non calculé');
   const somme=sha(JSON.stringify(grille));
   fichier('provinces55.json',{source:signature(process.env.BNW_MONDE),somme,grille});
   console.log('Provinces',grille.gw,grille.gh,grille.villes.length,somme);
@@ -136,4 +138,4 @@ ouvrir(async({ev})=>{
     if(n.id==='paris')console.log('Paris',n);
   }
   console.log('Plans terminés');
-}).catch(e=>{console.error(e);process.exitCode=1});
+},{exporter:true}).catch(e=>{console.error(e);process.exitCode=1});

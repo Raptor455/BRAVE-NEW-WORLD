@@ -14,6 +14,7 @@ const ecrire = (nom, obj) => {
 const sha = data => require('node:crypto').createHash('sha256').update(data).digest('hex');
 const signature = root => sha(['index.html','carte/lecteur.js','empreintes.json']
   .map(n=>sha(fs.readFileSync(path.join(root,n)))).join(''));
+const initialiser='buildRelief();buildTGrid();routeEdges();';
 function preparerProvinces(html,root){
   const fichier=path.join(__dirname,'../donnees/provinces55.json');
   if(!fs.existsSync(fichier))return html;
@@ -35,8 +36,27 @@ function preparerProvinces(html,root){
     if(a<0||b<a||a!==html.lastIndexOf(debut)||b!==html.lastIndexOf(fin))return html;
     const suite=a+debut.length;
     const donnees=JSON.stringify(grille).replaceAll('<','\\u003c');
-    // Conserver contours, routes et règles d'origine. Seul le remplissage
-    // de la grille est évité quand chaque ville est encore à sa place.
+    // Les voies sont celles d’avant le calcul des courbes de navigation.
+    // La simulation garde la construction du relief et les événements qui
+    // affectent ultérieurement les ponts ou la circulation.
+    if(typeof grille.reseau==='string'&&html.indexOf(initialiser)>b&&
+       html.indexOf(initialiser)===html.lastIndexOf(initialiser)){
+      html=html.replace(initialiser,`buildRelief();buildTGrid();
+        {
+          const r=window.__reseau55&&JSON.parse(window.__reseau55);
+          delete window.__reseau55;
+          if(r&&JSON.stringify(N.map(n=>[n.id,n.x,n.y]))===JSON.stringify(r.lieux)){
+            EDGES.length=0;
+            for(const e of r.voies)EDGES.push(e);
+            ADJ=r.voisins;
+            BR=r.ponts;
+            BR.forEach((pont,i)=>{BRI[pont.id]=i});
+            window.__routes55=true;
+          }else routeEdges();
+        }`);
+    }
+    // La grille et les routes sont réutilisables uniquement si les villes
+    // ont les mêmes coordonnées dans le même ordre.
     return html.slice(0,suite)+`
       const grille55=${donnees};
       const lab=(()=>{
@@ -45,6 +65,7 @@ function preparerProvinces(html,root){
           const a=new Int16Array(NP),r=grille55.series;
           for(let i=0,p=0;i<r.length;i+=2){a.fill(r[i],p,p+r[i+1]);p+=r[i+1]}
           window.__provinces55=true;
+          window.__reseau55=grille55.reseau;
           return a;
         }
         ${html.slice(suite,b)}
@@ -56,13 +77,21 @@ function preparerProvinces(html,root){
     return html;
   }
 }
-async function ouvrir(action,{terroirs=false,godot=false,navigateur=null}={}) {
+async function ouvrir(action,{terroirs=false,godot=false,navigateur=null,exporter=false}={}) {
   const root = process.env.BNW_MONDE;
   if (!root || !fs.existsSync(path.join(root, 'carte/lecteur.js'))) throw Error('BNW_MONDE hors ligne requis');
   const fichier = path.resolve(root, 'index.html');
   let html = fs.readFileSync(fichier, 'utf8')
     .replace('return {cite,village,echelleVillage,cultures,',s=>terroirs?s+'parcelles,':s)
     .replace('function dive(payload){','function dive(payload){if(window.__dive38)return window.__dive38(payload);');
+  if(exporter){
+    if(!html.includes(initialiser)||html.indexOf(initialiser)!==html.lastIndexOf(initialiser))
+      throw Error('Initialisation du réseau introuvable');
+    html=html.replace(initialiser,initialiser+`
+      window.__export55=JSON.stringify({
+        lieux:N.map(n=>[n.id,n.x,n.y]),voies:EDGES,voisins:ADJ,ponts:BR
+      });`);
+  }
   let direct=false;
   if(godot){
     html=preparerProvinces(html,root);

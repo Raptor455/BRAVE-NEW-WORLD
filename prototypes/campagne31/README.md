@@ -21,8 +21,9 @@ solo avant de remplacer le point de reprise. Les comptes sont des prévisions.
 | V55 | Le scénario Godot ignore les animations du menu invisible. L’inspection d’une archive solo emploie un contexte jetable dans le navigateur déjà ouvert. Le calcul initial des provinces est préparé avec la carte. Node et Chromium restent nécessaires et sont fournis hors ligne. |
 
 `geographie.cjs` produit aussi `donnees/provinces55.json`. Pour le régénérer
-seul, ajouter `--provinces`. Il contient les séries de cases, la liste ordonnée
-des villes et les empreintes de l’édition hors ligne. Si le fichier manque, si
+seul, ajouter `--provinces`. Il contient les séries de cases, les voies et les ponts
+avant la création des courbes de navigation, la liste ordonnée des villes
+et les empreintes de l’édition hors ligne. Si le fichier manque, si
 l’une des signatures diffère ou si les coordonnées changent, le jeu refait
 le calcul normal. Le format du monde et les pages assemblées sont inchangés.
 
@@ -37,7 +38,7 @@ pour les chronométrages. Les intervalles mesurent les fins de rendu.
 - `--headless --script res://outils/essai_carte52.gd` mesure les chargements de la carte et vérifie ses données.
 - `--headless -- --v55` compare trois itinéraires avec et sans le calcul de marche natif, puis éprouve le repli et la halte.
 - `--script res://outils/essai_conseil54.gd` contrôle les prévisions et les décisions du Conseil.
-- `node prototypes/campagne31/outils/essai_provinces55.cjs` compare grille, contours, frontières, routes et lieux des deux démarrages avec le même `BNW_MONDE`.
+- `node prototypes/campagne31/outils/essai_provinces55.cjs` compare grille, contours, frontières, routes, lieux, voisinages et ponts des deux démarrages avec le même `BNW_MONDE`.
 - `--headless -- --annee` vérifie douze clôtures, le Conseil, F5 et F9 sur une campagne lancée en mars 1607.
 
 ## V42 à V50
