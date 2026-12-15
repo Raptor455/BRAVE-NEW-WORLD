@@ -7,6 +7,7 @@ var page := 0
 var selection := 0
 var cible := -1.0
 var lignes := []
+var depeches := preload("res://depeches.gd").new()
 var agenda := preload("res://agenda.gd").new()
 
 func reinitialiser():
@@ -25,6 +26,7 @@ func ouvrir(j):
 	j.cartes.effacer()
 	j.survol=""
 	selection=0
+	depeches.actif=false
 	ouvert=true
 	agenda.ouvrir(j)
 	actualiser(j)
@@ -41,7 +43,7 @@ func actualiser(j):
 			lignes.append([i,id])
 
 func action(j,cle: String):
-	if agenda.navigation(cle):
+	if agenda.navigation(cle) or depeches.commande(j,cle):
 		return
 	if cle.begins_with("general/"):
 		var id := cle.trim_prefix("general/").to_int()
@@ -98,6 +100,7 @@ func entree(j,event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE,KEY_U: ouvert=false
+			KEY_Y: action(j,"depeches")
 			KEY_RIGHT: action(j,"suite")
 			KEY_LEFT: action(j,"avant")
 			KEY_UP: agenda.choisir(agenda.choix-1)
@@ -112,15 +115,19 @@ func dessiner(v):
 	v.ecrin(Rect2(133,59,1334,782))
 	v.draw_texture_rect(v.gravure.ecu(),Rect2(168,78,60,68),false)
 	v.mot(Vector2(245,103),"FRANCE    /    "+j.campagne.date.to_upper(),14,v.OR,v.gras)
-	v.mot(Vector2(244,142),"Journal des marches",32,v.IVOIRE,v.titre)
+	v.mot(Vector2(244,142),"Dépêches du royaume" if depeches.actif else "Journal des marches",32,v.IVOIRE,v.titre)
 	v.mot(Vector2(1029,124),"Calendrier du royaume",25,v.IVOIRE,v.titre)
 	v.bouton(Rect2(1387,91,44,42),"registre/sortir","×",false,22)
 	v.filet(Vector2(165,161),1269)
 	v.draw_line(Vector2(991,184),Vector2(991,802),v.TRAIT)
 	agenda.calendrier(v)
-	v.bouton(Rect2(170,185,175,40),"registre/toutes","Toutes les armées",selection==0)
+	v.bouton(Rect2(170,185,175,40),"registre/toutes","Toutes les armées",selection==0 and not depeches.actif)
 	if j.troupes.has(j.choix):
-		v.bouton(Rect2(353,185,210,40),"registre/choix",j.armees.court(v,j.troupes[j.choix].nom,183,15,v.gras),selection!=0)
+		v.bouton(Rect2(353,185,210,40),"registre/choix",j.armees.court(v,j.troupes[j.choix].nom,183,15,v.gras),selection!=0 and not depeches.actif)
+	v.bouton(Rect2(571,185,197,40),"registre/depeches","Dépêches · Y",depeches.actif)
+	if depeches.actif:
+		depeches.dessiner(v)
+		return
 	var pages := maxi(1,ceili(lignes.size()/float(PAR_PAGE)))
 	if pages>1:
 		v.bouton(Rect2(795,185,40,40),"registre/avant","‹",false,19)

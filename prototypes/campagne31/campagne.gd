@@ -121,7 +121,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		terrain.paysage.camera(true)
 	if r.has("partie"):
 		var etape := {"schema":1,"partie":r.partie,"centre":[terrain.centre.x,terrain.centre.y],
-			"zoom":terrain.zoom,"choix":choix,"journal":journal}
+			"zoom":terrain.zoom,"choix":choix,"journal":journal,"depeches":registre.depeches.billets}
 		var f := FileAccess.open(POINT+".tmp",FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(etape,"",true,true))
@@ -156,6 +156,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		suivi = false
 		journal.clear()
 		registre.reinitialiser()
+		registre.depeches.restaurer(cmd.get("etape",{}))
 		if cmd.type == "charger":
 			terrain.situer(cmd.etape.centre,cmd.etape.zoom)
 			choix=int(cmd.etape.choix)
@@ -167,6 +168,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			terrain.situer([0,0],3)
 			annoncer("Retour au 1er mars 1607")
 	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
+	if cmd.type=="pas" and delta_jour>0 and not r.has("lieux"):
+		registre.depeches.relever(self,r)
 	campagne.merge(r,true)
 	if r.has("proprietaires"):
 		for n in villes.values():
@@ -474,6 +477,11 @@ func _input(event):
 			KEY_E: action("etapes")
 			KEY_J: action("atlas")
 			KEY_U: action("journal")
+			KEY_Y:
+				action("journal")
+				if registre.ouvert:
+					registre.depeches.actif=true
+					registre.depeches.page=0
 			KEY_K: action("courbes")
 			KEY_I: action("fiche")
 			KEY_H:
@@ -589,6 +597,8 @@ func _process(dt):
 		compteur += minf(dt,0.1)*vitesse*64.0/campagne.secondesParJour
 		if compteur>=1 and pont.libre():
 			var n := mini(4,int(compteur))
+			if registre.depeches.pauses.has(true):
+				n=mini(n,ceili((floorf(campagne.jour)+1.-campagne.jour)*Calendrier.PAS))
 			if registre.cible>=0:
 				n=mini(n,ceili((registre.cible-campagne.jour)*Calendrier.PAS))
 			compteur -= n

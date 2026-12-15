@@ -33,6 +33,9 @@ func relever(j):
 	for l in j.campagne.get("levees",[]):
 		var nom: String=j.villes.get(l.ville,{}).get("nom",l.ville)
 		noter(debut+ceili(l.jours),nom+"   ·   "+l.nom,LEVEE)
+	for l in j.campagne.get("chantiers",[]):
+		var port: String=j.villes.get(l.ville,{}).get("nom",l.ville)
+		noter(debut+ceili(l.jours),port+"   ·   "+l.nom,LEVEE)
 	# Une seule prévision par général, celle du dernier ordre encore actif.
 	# Les archives de simulation qui n'ont pas de journal gardent le calendrier.
 	var vus := {}
@@ -183,7 +186,7 @@ func calendrier(v):
 	v.losange(Vector2(1034,512),MARCHE,4)
 	v.mot(Vector2(1048,517),"Arrivée prévue au départ",14,v.PALE)
 	v.losange(Vector2(1262,512),LEVEE,4)
-	v.mot(Vector2(1276,517),"Fin de levée prévue",14,v.PALE)
+	v.mot(Vector2(1276,517),"Levée ou chantier",14,v.PALE)
 	v.filet(Vector2(1029,536),402)
 	var attendues: Array=evenements.get(choix,[])
 	var lignes: Array=attendues if not attendues.is_empty() else echeances
