@@ -1,56 +1,110 @@
 name: Essai Windows sans publication
 on:
   pull_request:
-    paths: ['installeur/**', 'outils/controle/windows.js', '.github/workflows/essai-windows.yml']
+    paths: ['installeur/**', 'prototypes/campagne31/outils/portable.py', 'outils/controle/windows.js', '.github/workflows/essai-windows.yml']
 permissions:
   contents: read
+concurrency:
+  group: essai-windows-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+  BNW_VERSION: '999.0.0'
+  BNW_CANAL: essai
+  PYTHONUTF8: '1'
 jobs:
-  installation:
+  candidat:
     runs-on: windows-latest
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        parcours: [propre, reprise]
-    env:
-      BUILD_SHA: ${{ github.event.pull_request.head.sha }}
-      BNW_VERSION: '999.0.0'
-      BNW_CANAL: essai
-      PYTHONUTF8: '1'
+    outputs:
+      archive: ${{ steps.empreintes.outputs.archive }}
+      exe: ${{ steps.empreintes.outputs.exe }}
+      asar: ${{ steps.empreintes.outputs.asar }}
+      latest: ${{ steps.empreintes.outputs.latest }}
     steps:
-      - uses: actions/checkout@v4
+      - &sources
+        uses: actions/checkout@v4
         with:
           ref: ${{ env.BUILD_SHA }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - &node22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: installeur/package-lock.json
       - name: Construire le candidat sur la machine jetable
         shell: bash
         run: |
           set -euo pipefail
           python outils/assembler.py --verifier
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
           (
             mkdir -p installeur/vendor && cd installeur/vendor
             for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
-              f=$(npm pack -q "$p")
+              f=$(npm pack --ignore-scripts --prefer-offline -q "$p")
               d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
             done
           )
           python installeur/preparer_jeu.py . installeur/vendor installeur/jeu
           python installeur/fabriquer-godot.py
           cd installeur
-          npm ci --no-audit --no-fund
+          npm ci --prefer-offline --no-audit --no-fund
           npm pkg set version="$BNW_VERSION"
           npx electron-builder --win nsis --x64 --publish never
-      - name: Installer et vérifier la cible du raccourci
+      - name: Identifier le candidat unique des deux parcours
+        id: empreintes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $exe = "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe"
+          "archive=candidat-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+          "exe=$((Get-FileHash -LiteralPath $exe).Hash)" >> $env:GITHUB_OUTPUT
+          "asar=$((Get-FileHash 'installeur/sortie/win-unpacked/resources/app.asar').Hash)" >> $env:GITHUB_OUTPUT
+          "latest=$((Get-FileHash 'installeur/sortie/latest.yml').Hash)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.empreintes.outputs.archive }}
+          path: |
+            installeur/sortie/Brave-New-World-installation-${{ env.BNW_VERSION }}.exe
+            installeur/sortie/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  installation:
+    needs: candidat
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        parcours: [propre, reprise]
+    steps:
+      - *sources
+      - *node22
+      - name: Préparer Playwright et la lecture des archives ASAR
+        shell: bash
+        run: |
+          npm install --prefer-offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --prefix outils/controle playwright@1.63.0
+          npm ci --prefix installeur --ignore-scripts --prefer-offline --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.candidat.outputs.archive }}
+          path: installeur/sortie
+      - name: Installer et vérifier la cible du raccourci
+        env:
+          EXPECTED_EXE: ${{ needs.candidat.outputs.exe }}
+          EXPECTED_ASAR: ${{ needs.candidat.outputs.asar }}
+          EXPECTED_LATEST: ${{ needs.candidat.outputs.latest }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidate = "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe"
+          if ((Get-FileHash -LiteralPath $candidate).Hash -ne $env:EXPECTED_EXE) { throw 'Candidat inattendu' }
+          if ((Get-FileHash 'installeur/sortie/latest.yml').Hash -ne $env:EXPECTED_LATEST) { throw 'Manifeste inattendu' }
           function Install-Game($file) {
             $proc = Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru
             if ($proc.ExitCode -ne 0) { throw "NSIS $($proc.ExitCode)" }
@@ -64,7 +118,7 @@ jobs:
             if ($mode -in 'ancien','coupure','retour') {
               $expected = '4b784523ecff7c8f276b953d57b9fc2919677c8857ca4cfd989ba52b0f876faf'
             } else {
-              $expected = (Get-FileHash 'installeur/sortie/win-unpacked/resources/app.asar').Hash
+              $expected = $env:EXPECTED_ASAR
             }
             if ($hash -ne $expected) { throw 'ASAR inattendu' }
             node outils/controle/windows.js "$exe" $mode
@@ -79,6 +133,7 @@ jobs:
             Test-Game coupure
             Test-Game retour
           }
-          Install-Game (Resolve-Path "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe").Path
+          Install-Game (Resolve-Path -LiteralPath $candidate).Path
+          # Premier démarrage puis redémarrage avec le même profil.
           Test-Game ${{ matrix.parcours }}
           Test-Game ${{ matrix.parcours }}

@@ -1,6 +1,14 @@
 # BRAVE NEW WORLD — consignes communes aux agents
 
-Jeu de stratégie historique jouable dans le navigateur. La campagne 1607 est la priorité de développement. Le directeur du jeu valide les choix majeurs.
+Jeu de stratégie historique. La campagne 1607 sous Godot est la base jouable. Les sources web alimentent encore la simulation. Le directeur du jeu valide les choix majeurs.
+
+## Studio BNW 1.0
+
+- À chaque reprise, lancer `.\bnw.cmd etat` sous Windows ou `python3 -B outils/studio/bnw.py etat`. Lire [l’état](STUDIO/ETAT-DU-PROJET.md), le [protocole](STUDIO/PROTOCOLE.md) et les passations utiles. La compétence [.agents/skills/bnw-studio](.agents/skills/bnw-studio/SKILL.md) reprend ce parcours.
+- Avant les modifications, vérifier la branche, les travaux locaux et les réservations. Utiliser une copie Git liée distincte par chantier parallèle et réserver les chemins concernés. Clore avec `fin` et inclure la fiche dans la PR. Pour une simple consultation, aucune réservation nécessaire.
+- Utiliser `test rapide` puis `test lot` en fonction du périmètre. Consulter le plan avant une campagne complète. Les contrôles de livraison ci-dessous restent applicables aux domaines concernés.
+- Essais en arrière-plan, profil isolé. Laisser au joueur l’ouverture de son installation. Pour tout lien de jeu local, fournir une édition hors ligne vérifiée par ouverture directe avec dépendances et carte.
+- Pour chaque mise à jour jouable, bilan détaillé en français, pays, scénario, date, effets sur les choix du joueur, essai reproductible, tests et limites. Intégrer les captures réelles, à cadrage identique si comparaison pertinente, ou signaler leur indisponibilité. Distinguer les propositions et les maquettes du jeu livré.
 
 ## Principes
 - Préserver la version jouable sur main, les sauvegardes et le multijoueur. Ne jamais pousser directement sur main ni fusionner sans validation.

@@ -4,4 +4,5 @@ outils/mesure/rapport/
 outils/carte/sources/
 outils/carte/sources_demo/
 __pycache__/
+/.bnw-studio/
 outils/mesure/captures/

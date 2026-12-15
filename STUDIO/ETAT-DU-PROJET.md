@@ -1,0 +1,15 @@
+# BRAVE NEW WORLD · Studio BNW 1.0
+
+Référence stable vérifiée le 15 décembre 2026 — campagne 1607 **Godot V110** (110.0.0), lanceur **233.0.45**, intégration [#75](https://github.com/Raptor455/BRAVE-NEW-WORLD/pull/75) à `46bafff`. Le Studio équipe les développeurs. Il ne change ni la campagne ni la version distribuée.
+
+## Reprise
+
+Exécuter `.\bnw.cmd etat` depuis le dépôt pour identifier la révision de développement, les modifications et les réservations. Lire la fiche du chantier dans `STUDIO/passations/` puis vérifier le code de la branche. Les résultats locaux dans `.bnw-studio/rapports/` ne suivent pas un clone. Une fiche signale les preuves conservées et les contrôles à refaire. Actualiser la référence stable après vérification d’une diffusion effective.
+
+- [Protocole et commandes](PROTOCOLE.md) · [Architecture](ARCHITECTURE.md) · [Publication](PUBLICATION.md)
+- [Mécaniques](MECANIQUES.md) · [Direction artistique](DIRECTION-ARTISTIQUE.md) · [Limites](BUGS-CONNUS.md)
+- [Historique](HISTORIQUE.md) · [Feuille de route proposée](FEUILLE-DE-ROUTE.md)
+
+## Décisions
+
+Conserver Godot comme point d’entrée. Les comptes, la chancellerie et la carte constituent la dernière livraison de référence. Les propositions suivantes restent à arbitrer. Préserver la reprise des parties et les parcours multijoueurs. Mesurer les temps par scénario dans les rapports avant d’annoncer un gain de vitesse.
