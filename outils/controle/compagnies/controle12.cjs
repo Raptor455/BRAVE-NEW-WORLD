@@ -17,10 +17,10 @@ try{
  console.log("Chargement",process.argv[2],process.env.JEU);await p.goto(require('url').pathToFileURL(path.resolve(process.env.JEU||'portable/index.html')).href,{timeout:300000});
  console.log('Page chargée',await p.title());await p.waitForSelector('#chgNew',{timeout:300000});await pause(1100);
  console.log('Menu de départ');await click('#chgNew');await pause(450);
- const cas=process.argv.slice(2);if(!cas.length)cas.push('colonie','delegation','nationalisation','conciliation','retrait','inspection','tutelle');let erreurs=[];
+ const cas=process.argv.slice(2);if(!cas.length)cas.push('colonie','delegation','nationalisation','conciliation','retrait','inspection','tutelle','nation');let erreurs=[];
  for(const [i,scenario] of cas.entries()){
   console.log("Début",scenario);
-  if(i){if(await p.isVisible('#cfClose'))await click('#cfClose');await click('#cfMenu');await click('#mNew');await pause(700)}
+  if(i){if(await p.isVisible('#cfClose'))await click('#cfClose');await click(await p.isVisible('#cfMenu')?'#cfMenu':'#bMenu');await click('#mNew');await pause(700)}
   try{
    await require('./parcours12.cjs')({p,pause,snap,click,assert,scenario});console.log('Parcours terminé',scenario)
   }catch(e){console.error(scenario,e);await snap('saison12/erreur-'+scenario);erreurs.push(scenario)}

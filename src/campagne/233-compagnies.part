@@ -59,6 +59,7 @@ const cf1607=(()=>{
   };
  }
  function prendre(nom,id,existante=null,patron,ans,options){
+  if(!S.libres)libres.demarrer();
   // Identité indépendante pour la vue, les ordres et les batailles. Pas de capitale
   // ni de siège au conseil des puissances. Les sept souverains gardent leur IA.
   S.pw[LIB]={n:'Compagnie libre',c:[183,52,42]};powStatic();FAC[LIB].n=S.pw[LIB].n;

@@ -4,6 +4,8 @@
 
 Dans la campagne **Monde 1607** en solo, choisissez **Nouvelle campagne → Capitaine d’une compagnie libre**. La compagnie reste une armée de la carte. La partie utilise la sauvegarde habituelle de Monde. Commencer une nouvelle campagne remplace cette sauvegarde. Les anciens dossiers autonomes des Compagnies conservent leur stockage distinct.
 
+Avec une puissance, le bouton **Compagnies → Ouvrir le marché** installe les compagnies libres dans le monde une fois pour toute la partie. Avant ce choix, chaque scénario conserve ses armées de départ. Avec un capitaine, le marché et les autres compagnies sont actifs dès le début.
+
 ### De Lisbonne à Olinda
 
 1. **Nouvelle campagne → Capitaine d’une compagnie libre → Lisbonne**, Portugal, 1er mars 1607. Pour reproduire le départ des essais, choisir une famille marchande avec descendants et un capitaine de 49 ans. Dans **Maison**, apporter deux fois 10 or, puis accepter dans **Direction** les 50 or des marchands du port contre 20 % du capital.
@@ -513,4 +515,4 @@ La copie de travail contient les sources dans src, les contrôles dans essais et
 
 Le portrait de capitaine dans `carte/art/capitaine.png` est une illustration originale du prototype Compagnies libres I réalisée avec ImageGen. Les deux captures ci-dessus proviennent de la campagne en solo à 1 600 × 960 et à 100 % de zoom. Les lieux, les routes, les unités et les dates utilisent les données et le moteur de la campagne. Les montants et conditions constituent des règles de jeu.
 
-Depuis la racine du dépôt, lancer `node outils/controle/compagnies/economie12.cjs` pour vérifier les décisions et leurs conséquences. Les autres scripts economie3 à economie11 couvrent les versions antérieures. Après génération du dossier portable avec `outils/hors-ligne.py`, utiliser `node outils/controle/compagnies/controle12.cjs` avec Playwright, Chromium et NODE_PATH comme dans le contrôle du jeu. JEU permet de choisir un autre index.html hors ligne et CHROME un exécutable du navigateur. Les parcours individuels sont colonie, delegation, nationalisation, conciliation, retrait, inspection et tutelle.
+Depuis la racine du dépôt, lancer `node outils/controle/compagnies/economie12.cjs` pour vérifier les décisions et leurs conséquences. Les autres scripts economie3 à economie11 couvrent les versions antérieures. Après génération du dossier portable avec `outils/hors-ligne.py`, utiliser `node outils/controle/compagnies/controle12.cjs` avec Playwright, Chromium et NODE_PATH comme dans le contrôle du jeu. JEU permet de choisir un autre index.html hors ligne et CHROME un exécutable du navigateur. Les parcours individuels sont colonie, delegation, nationalisation, conciliation, retrait, inspection, tutelle et nation.

@@ -160,17 +160,15 @@ const libres=(()=>{
   const n=N[NI[id]]||nearestNode(a.x,a.y,t=>!t.col&&t!==ville&&ownerN(t.i)===ownerN(NI[base]));
   if(n&&n!==ville)order(a,n.x,n.y,n.i);x.halte=d+5;
  }
- const depart=start1607;start1607=function(){
-  const r=depart.apply(this,arguments);demarrer();bouton();if(monde())save();return r;
- };
+ // Une nation garde l’ordre de bataille du scénario jusqu’à l’ouverture
+ // du marché. Le capitaine, lui, rencontre les maisons dès sa création.
  const charge=afterLoad;afterLoad=function(){
-  const r=charge.apply(this,arguments);if(monde()&&S.started)demarrer();return r;
+  const r=charge.apply(this,arguments);if(monde()&&S.started&&(registre()||actif()))demarrer();return r;
  };
  const arrivee=arrive;arrive=function(a){if(!a.bande)return arrivee.apply(this,arguments);a.bande.halte=jour()+3};
  const quotidien=daily;daily=function(d){
   const r=quotidien.apply(this,arguments);
-  if(!monde()||S.cur||S.over)return r;
-  if(!registre())demarrer();
+  if(!monde()||!registre()||S.cur||S.over)return r;
   const R=registre();if(R.dernier>=d)return r;R.dernier=d;
   for(const j of R.marches.slice())serviceJour(j,d);
   for(const a of bandes())itineraire(a,d);
@@ -196,9 +194,13 @@ const libres=(()=>{
  `;document.head.appendChild(css);
  const open=document.createElement('button');open.id='lbOpen';open.type='button';document.body.appendChild(open);
  function bouton(){
-  const on=monde()&&!!registre()&&!S.cur&&!S.over;
+  const on=monde()&&!S.cur&&!S.over;
   document.body.classList.toggle('lbOn',!!on);
   if(on){
+   if(!registre()){
+    if(open.dataset.nb!=='off'){open.dataset.nb='off';open.innerHTML='⚑ &nbsp; Compagnies<small>Ouvrir le marché</small>'}
+    return;
+   }
    const n=bandes().filter(a=>!emploi(a)).length;
    const etat=n+'/'+bandes().length;if(open.dataset.nb!==etat){open.dataset.nb=etat;open.innerHTML='⚑ &nbsp; Compagnies<small>'+n+' libres sur '+bandes().length+'</small>'}
   }
@@ -229,7 +231,9 @@ const libres=(()=>{
  }
  function marche(k='bandes',id=null,general=null){
   if(!monde()||S.cur)return;
+  const premier=!registre();
   demarrer();
+  if(premier){bouton();computeVis();save()}
   const a=actif()?armee():unite(id),j=actif()?emploi(a):registre().marches.find(x=>x.pays===ME());
   if(k==='places'&&actif()&&S.compagnie.maison?.etat)return table4.ouvrir('etat');
   if(k==='places'&&j)return service(j);
@@ -312,7 +316,7 @@ const libres=(()=>{
   const recrute=$('side').querySelector('[data-lbrecrute]');if(recrute)recrute.onclick=()=>marche('places',a.id);
   const suivi=$('side').querySelector('[data-lbsuivi]');if(suivi)suivi.onclick=()=>service(emploi(a));return r;
  };
- return {signer,generaux,prix,libre,lien,service,ruban,fin,rapports,maison,emploi,monde,manuel};
+ return {demarrer,signer,generaux,prix,libre,lien,service,ruban,fin,rapports,maison,emploi,monde,manuel};
 })();
 
 // Sur le terrain, l'employeur détermine la coalition. Les identifiants

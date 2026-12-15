@@ -251,7 +251,7 @@ const conseil5=(()=>{
  let regroupe=false,modifie=false;
  save=function(){if(regroupe){modifie=true;return}return enregistrer.apply(this,arguments)};
  daily=function(d){
-  if(!libres.monde()||regroupe)return calcul.apply(this,arguments);
+  if(!libres.monde()||!S.libres||regroupe)return calcul.apply(this,arguments);
   regroupe=true;modifie=false;
   try{const r=calcul.apply(this,arguments);if(modifie)enregistrer();return r}
   finally{regroupe=false;modifie=false}

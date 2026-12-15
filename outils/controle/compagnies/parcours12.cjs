@@ -104,4 +104,12 @@ if(scenario==='colonie'){
  assert.ok(z.bilan.brut>z.bilan.contrats);assert.ok(Math.abs(z.bilan.verse-z.bilan.brut*.6)<.011);assert.equal(z.chef,3);
  await photo('rentes');await ck('tous');await ong('gouverneurs');await photo('gouverneur');assert.equal((await etat()).postes[0].service.gestion,2);
 }
+if(scenario==='nation'){
+ await rapide('#stPeo [data-peo="esp"]');await rapide('#stGo');await rapide('#mGo');await pause(1200);
+ const libre=()=>p.evaluate(()=>{const S=window.__camp.S;return {side:S.hum[0],unites:S.armies.filter(a=>!(a.g&&a.at>=312)).length,maisons:S.libres?.chronique.maisons.length||0,bandes:S.armies.filter(a=>a.bande).length}});
+ const initial=await libre();console.log('Espagne',initial);assert.equal(initial.side,'esp');assert.equal(initial.unites,227);assert.equal(initial.maisons,0);
+ await jours(2);const b=await libre();assert.equal(b.bandes,0);await photo('nation-avant');
+ await p.click('#lbOpen');await photo('nation-apres');const a=await libre();console.log('Ouverture',a);assert.equal(a.bandes,20);assert.equal(a.maisons,20);
+ await ferme();await reprise();const charge=await libre();assert.deepEqual(charge,a);await p.click('#lbOpen');assert.deepEqual(await libre(),a);
+}
 };
