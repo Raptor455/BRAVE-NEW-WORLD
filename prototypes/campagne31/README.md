@@ -6,7 +6,53 @@ Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## Édition candidate V56 · Atlas du royaume
+## Édition candidate V63 · Le livre de campagne
+
+La série V57 à V63 reprend la V56 (`5826405d`) et garde les données du
+scénario France 1607, l’échelle de campagne et le nord en haut. Les nouvelles
+illustrations sont dessinées dans Godot avec les régiments de la partie,
+les gravures originales de la carte et les nouvelles planches de navires
+de `voiles.gd`. Aucun service de polices ni d’images en ligne.
+
+- **V57**. I passe en revue le général sélectionné. Les effectifs sont
+  arrondis par cumul pour retrouver le total, y compris après usure.
+- **V58**. U permet de choisir la date de la prochaine pause. Les premières
+  90 journées prévues au départ sont conservées pour le dernier itinéraire.
+  La position et la fatigue restent des estimations, sensibles aux événements.
+- **V59**. X compare les marchés français sur la carte. Les réserves et la
+  simulation des projets viennent du Conseil. La signature y reste obligatoire.
+- **V60**. N puis E compare cabotage et haute mer pour les ports connus du
+  royaume dans le secteur. Les trajets utilisent les fonctions de navigation
+  de la campagne. La marge d’eau exclut les renouvellements. L’illustration
+  montre au plus cinq navires. Le détail numérique couvre toute l’escadre.
+- **V61**. F2 propose une bibliothèque des exports et des copies automatiques
+  créées avant un import. Le moteur vérifie le contenu choisi dans une session
+  isolée, puis son empreinte à la confirmation. L’interface ne
+  transmet aucun chemin. F5 reste partagé entre les éditions du même profil.
+- **V62**. Y règle quatre pauses facultatives pour la session. Les 60 derniers
+  avis suivent la reprise F5. Les exports de campagne restent compatibles avec
+  le format existant et ne contiennent pas le journal de l’interface Godot.
+- **V63**. F1 ouvre cinq chapitres illustrés. Les boutons rejoignent l’écran
+  du jeu sans ordre automatique. Tab affiche la liste des commandes.
+
+### Vérifier les nouveaux parcours
+
+Dans un profil isolé, renseigner `BNW_PROFIL_ISOLE=oui`, `BNW_MESURES` et
+`BNW_ARCHIVES_TEST`. Utiliser un répertoire neuf pour chaque parcours.
+Avec le monde et les dépendances de test, exécuter la commande suivante
+en remplaçant le nom du script pour chaque essai.
+
+```
+godot --path prototypes/campagne31 --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy --script res://outils/essai_campagne60.gd
+```
+
+Les contrôles dédiés sont `essai_campagne60.gd` (revue, date et marchés),
+`essai_escales60.gd`, `essai_bibliotheque61.gd`, `essai_depeches62.gd`
+et `essai_livre63.gd`. Le contrôle Node
+`node prototypes/campagne31/outils/valider-archives.cjs` vérifie en plus
+les copies modifiées, les pages du catalogue et la lecture dans le moteur web.
+
+## V56 · Atlas du royaume
 
 Cette branche part de la V55 (`7208d47d`). La carte, les vignettes des villes
 et le panneau des armées reprennent les couleurs des figurines. Les soldats

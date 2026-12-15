@@ -234,5 +234,5 @@ func dessiner(v):
 	else:
 		var infos := "Le point F5 est commun aux éditions du même profil. Les archives restent dans le dossier de cette édition." if simple else "L’hôte peut reprendre la campagne en solo."
 		v.mot(Vector2(800,684),j.armees.court(v,message if message else infos,1010,16,v.texte),16,v.OR,v.texte,true)
-		v.bouton(Rect2(463,711,313,54),"session:aide","Commandes   ·   F1",false,17)
+		v.bouton(Rect2(463,711,313,54),"session:aide","Livre de campagne   ·   F1",false,17)
 		v.bouton(Rect2(794,711,340,54),"session:retour","Retour à la carte   ·   Échap",true,17)

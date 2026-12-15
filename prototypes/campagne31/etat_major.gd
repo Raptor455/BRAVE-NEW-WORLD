@@ -164,7 +164,10 @@ func _draw():
 	jeu.marine.panneau(self)
 	jeu.cartes.dessiner(self)
 	if jeu.aide:
-		guide()
+		if jeu.livre.touches:
+			guide()
+		else:
+			jeu.livre.dessiner(self)
 	jeu.armees.dessiner(self)
 	jeu.session.dessiner(self)
 	if jeu.fiche and jeu.troupes.has(jeu.choix):
@@ -599,8 +602,9 @@ func navigation():
 func guide():
 	draw_rect(Rect2(0,0,1600,900),Color("041017a6"))
 	zone(Rect2(0,0,1600,900),"fond")
-	boite(Rect2(214,94,1172,709),NUIT,OR,9,true)
-	mot(Vector2(800,145),"Prendre le commandement",31,IVOIRE,titre,true)
+	ecrin(Rect2(214,94,1172,709))
+	draw_texture_rect(gravure.ecu(),Rect2(246,113,70,80),false)
+	mot(Vector2(800,145),"Commandes de campagne",31,IVOIRE,titre,true)
 	mot(Vector2(800,176),"France   ·   Campagne de 1607   ·   Nord en haut",16,PALE,texte,true)
 	var gauche := [
 		["Molette","Zoomer sur le point visé"],
@@ -619,15 +623,15 @@ func guide():
 		["Clic droit","Préparer un trajet sur la carte"],
 		["Tab  /  Q","Changer d’itinéraire  /  Comparer les allures"],
 		["Entrée, Échap","Confirmer ou renoncer à l’ordre"],
-		["I  /  H","État et allure de l’armée  /  Halte"],
+		["I  /  H","Revue des troupes  /  Halte"],
 		["G  /  X","Conseil du royaume  /  Carte des vivres"],
 		["T","Dessiner et lever un régiment"],
 		["C","Engager une compagnie libre"],
 		["N","Commander la marine et les chantiers"],
 		["B","Jouer un siège ou un exercice"],
-		["F2","Gérer la partie et les copies JSON"],
+		["F2","Partie, archives et reprises"],
 		["F5  /  F9","Enregistrer  /  Charger après confirmation"],
-		["E","Comparer les distances depuis le général"]]
+		["E  /  Y","Étapes ou escales  /  Dépêches"]]
 	for col in 2:
 		var x := 260+col*570
 		var liste: Array = droite if col else gauche
@@ -641,4 +645,5 @@ func guide():
 	if not jeu.coop.is_empty():
 		note="En coopération, l’hôte gère le temps et la Couronne. Chacun commande son général pendant la pause."
 	mot(Vector2(800,670),note,16,PALE,texte,true)
-	bouton(Rect2(602,705,396,51),"aide","Revenir à la carte  ·  Échap",true)
+	bouton(Rect2(397,705,394,51),"livre:touches","Livre de campagne  ·  Tab",false)
+	bouton(Rect2(807,705,396,51),"aide","Revenir à la carte  ·  Échap",true)

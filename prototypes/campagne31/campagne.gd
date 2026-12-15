@@ -31,6 +31,7 @@ var avertissement := false
 var suivi := false
 var survol := ""
 var glisse := false
+var livre := preload("res://livre.gd").new()
 var aide := false
 var fiche := false
 var revue := preload("res://revue.gd").new()
@@ -384,6 +385,8 @@ func action(cle: String):
 		"aide":
 			vitesse = 0
 			aide = not aide
+			livre.touches=false
+			glisse=false
 		"reprise":
 			vitesse = 0
 			aide = false
@@ -466,7 +469,12 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if aide:
-			if event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
+			if event.keycode==KEY_TAB:
+				livre.agir(self,"touches")
+			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
+				var i := posmod(livre.chapitre+(1 if event.keycode==KEY_RIGHT else -1),livre.TITRES.size())
+				livre.agir(self,"chapitre/"+str(i))
+			elif event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
 				action("aide")
 			return
 		match event.keycode:
@@ -526,7 +534,9 @@ func _input(event):
 		var pos: Vector2 = event.position
 		var cle: String = vue.cible(pos)
 		if aide:
-			if cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
+			if cle.begins_with("livre:") and event.button_index==MOUSE_BUTTON_LEFT and not event.double_click:
+				livre.agir(self,cle.trim_prefix("livre:"))
+			elif cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
 				action("aide")
 			return
 		if cle!="":
