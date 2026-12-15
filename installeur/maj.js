@@ -8,8 +8,7 @@ const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
-const {pipeline} = require('node:stream/promises');
-const {Transform} = require('node:stream');
+const {comparer,requete,telecharger}=require('./transfert');
 const depot = 'Raptor455/BRAVE-NEW-WORLD';
 const derniere = 'https://api.github.com/repos/'+depot+'/releases/latest';
 const paquet = 'BNW-jeu-v1.asar';
@@ -19,11 +18,6 @@ const MiB = 1024*1024;
 
 function exiger(ok, code='invalide') {
   if (!ok) throw Object.assign(new Error(code), {raison:code});
-}
-function comparer(a,b) {
-  exiger(numero.test(a) && numero.test(b));
-  const [x,y,z]=a.split('.').map(Number), [i,j,k]=b.split('.').map(Number);
-  return x-i || y-j || z-k;
 }
 function publication(r, actuel) {
   exiger(r?.prerelease===false && r.draft===false && /^v/.test(r.tag_name)
@@ -45,27 +39,6 @@ async function hash(fichier) {
   for await (const bloc of raw.createReadStream(fichier)) h.update(bloc);
   return h.digest('hex');
 }
-async function requete(fetcher, url, signal) {
-  const r=await fetcher(url, {signal, headers:{'User-Agent':'Brave-New-World-Launcher','Cache-Control':'no-cache'}});
-  exiger(r.ok && r.body, r.status===403 || r.status===429 ? 'limite' : 'reseau');
-  return r;
-}
-async function telecharger(fetcher, cible, fichier, signal, progres) {
-  const r=await requete(fetcher,cible.url,signal);
-  const h=createHash('sha256');
-  let taille=0, precedent=-1;
-  const mesure=new Transform({transform(bloc, enc, cb) {
-    taille+=bloc.length;
-    if (taille>cible.taille) return cb(Object.assign(new Error('taille'),{raison:'invalide'}));
-    h.update(bloc);
-    const pct=Math.floor(100*taille/cible.taille);
-    if (pct!==precedent) { precedent=pct; progres(pct); }
-    cb(null,bloc);
-  }});
-  await pipeline(r.body,mesure,raw.createWriteStream(fichier,{flags:'wx'}),{signal});
-  exiger(taille===cible.taille && h.digest('hex')===cible.sha);
-}
-
 // Lecture des anciennes archives NSIS sur les PC équipés de 7-Zip.
 // -so écrit uniquement le membre demandé dans un fichier dont nous choisissons le nom.
 function septZip() {
@@ -190,4 +163,4 @@ function lanceur({dossier,base,afficher,fetcher=globalThis.fetch,verifier=valide
       return actif;
     }};
 }
-module.exports={lanceur,publication,comparer,valider,ancienPaquet,requete,telecharger};
+module.exports={lanceur,publication,comparer,valider,ancienPaquet};

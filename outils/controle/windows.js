@@ -35,7 +35,7 @@ async function ancien(executablePath,mode) {
   try {
     const url='http://127.0.0.1:'+server.address().port+'/';
     fs.writeFileSync(config,JSON.stringify({provider:'generic',url,updaterCacheDirName:'brave-new-world-updater'}));
-    if(mode!=='coupure') return await jouer(executablePath,mode,true);
+    if(mode!=='coupure') return await jouerAncien(executablePath,mode);
     app=await _electron.launch({executablePath,timeout:90000});
     const p=await app.firstWindow({timeout:90000});
     await p.waitForSelector('#chgCont',{timeout:90000});
@@ -59,37 +59,59 @@ async function main() {
   assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
   const [executablePath, mode] = process.argv.slice(2);
   if(['ancien','coupure','retour'].includes(mode)) return ancien(executablePath,mode);
-  return jouer(executablePath,mode,false);
+  return verifierGodot(executablePath,mode);
 }
-async function jouer(executablePath,mode,old) {
+async function verifierGodot(executablePath,mode){
+  const app=await _electron.launch({executablePath,timeout:90000});
+  try{
+    const p=await app.firstWindow({timeout:90000});
+    await p.waitForSelector('#godot:enabled');
+    assert.equal(await p.locator('#jouer').count(),0);
+    assert.equal(await p.locator('#coop').isEnabled(),true);
+    assert.equal(await app.evaluate(({app})=>app.getVersion()),process.env.BNW_VERSION);
+    const lot=await app.evaluate(async({app})=>{
+      const fs=require('node:fs'),path=require('node:path');
+      const racine=app.getAppPath();
+      if(fs.existsSync(path.join(racine,'jeu/index.html')))throw Error('Ancienne campagne dans le lanceur');
+      const {godot}=require(path.join(racine,'godot.js'));
+      const {godot:incluse,canal}=require(path.join(racine,'lanceur/edition.json'));
+      const g=godot({profil:app.getPath('userData'),ressources:process.resourcesPath,incluse});
+      await g.preparer(true,AbortSignal.timeout(120000),()=>{});
+      return {canal,numero:incluse.numero};
+    });
+    assert.equal(lot.canal,'essai');
+    await p.click('#options');
+    assert.equal(await p.locator('dialog').isVisible(),true);
+    if(mode==='reprise'){
+      // Lecture du profil hérité sur une page vide de la VM, sans inclure le jeu historique.
+      const prev=JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'campagne.json'),'utf8'));
+      const now=await app.evaluate(async({BrowserWindow,protocol})=>{
+        protocol.handle('jeu',()=>new Response('<!doctype html>',{headers:{'Content-Type':'text/html'}}));
+        const w=new BrowserWindow({show:false,webPreferences:{sandbox:true}});
+        try{
+          await w.loadURL('jeu://app/verification');
+          return await w.webContents.executeJavaScript("JSON.parse(localStorage.getItem('bnw.monde.v1'))");
+        }finally{w.destroy();protocol.unhandle('jeu');}
+      });
+      for(const key of ['day','gold','peo','started'])assert.deepEqual(now[key],prev[key],key);
+    }
+    console.log('Godot vérifié hors ligne',lot.numero,mode);
+  }finally{await app.close();}
+}
+
+async function jouerAncien(executablePath,mode) {
   const backup = path.join(process.env.RUNNER_TEMP, 'campagne.json');
   const app = await _electron.launch({executablePath, timeout: 90000});
   try {
     let p = await app.firstWindow({timeout: 90000});
-    if (!old) {
-      await p.waitForSelector('#jouer:enabled');
-      const jeu = app.waitForEvent('window', {timeout:90000});
-      await p.click('#jouer');
-      p = await jeu;
-    }
     p.setDefaultTimeout(90000);
     await p.waitForSelector('#chgNew');
-    assert.equal(await app.evaluate(({app}) => app.getVersion()), old?'233.0.5':process.env.BNW_VERSION);
-    if (!old) {
-      await p.click('#chgAbout');
-      await p.waitForSelector('#bnwAbout button:first-child:enabled');
-      const text = await p.inputValue('#bnwAbout textarea');
-      assert.ok(text.includes(process.env.BUILD_SHA) && text.includes('correspondent') && text.includes('dernière réponse servie'));
-      assert.match(text,/Canal +essai/);
-      await p.keyboard.press('Escape');
-    }
+    assert.equal(await app.evaluate(({app}) => app.getVersion()), '233.0.5');
     const lire = () => p.evaluate(()=>JSON.parse(localStorage.getItem('bnw.monde.v1')));
     if (mode==='reprise'||mode==='retour') {
       const prev = JSON.parse(fs.readFileSync(backup,'utf8'));
       const now = await lire();
       for(const key of ['day','gold','peo','started']) assert.deepEqual(now[key],prev[key],key);
-      if (!old) assert.ok(await p.evaluate(jour=>window.__camp.S.day>=jour,prev.day),
-        'La première image ne doit pas reculer le calendrier de la sauvegarde');
       await p.click('#chgCont');
     } else {
       await p.click('#chgNew');

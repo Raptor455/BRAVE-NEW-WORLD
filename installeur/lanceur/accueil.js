@@ -1,21 +1,19 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const erreurs={
-  absent:'Paquet absent de la publication stable. Utilise le ZIP V40.',
-  limite:'Trop de demandes. Réessaie plus tard.',
-  invalide:'Fichiers non conformes. Choisis le ZIP V40 d’origine.',
-  format:'Nouveau lanceur ou 7-Zip requis.',
-  disque:'Vérifie les droits et l’espace disque.',
+  absent:'Aucun paquet sur le canal stable. Choisis le ZIP V40.',
+  ancienne:'La version proposée est plus ancienne. Ta copie est conservée.',
+  limite:'Limite de requêtes atteinte. Réessaie plus tard.',
+  invalide:'Fichiers non conformes. Vérifie le paquet ou réinstalle Godot.',
+  disque:'Vérifie les droits et l’espace disque disponible.',
   extraction:'Extraction impossible. Vérifie tar.exe et l’espace libre.',
   demarrage:'Démarrage impossible. Vérifie les fichiers de Godot.',
-  reseau:'Connexion indisponible. La copie locale est conservée.'
+  reseau:'Connexion indisponible. Réessaie plus tard.'
 };
 const modale=document.querySelector('dialog');
 $('options').onclick=()=>modale.showModal();
 $('fermer').onclick=()=>modale.close();
-let annulation=false;
-$('verifier').onclick=()=>annulation?bnw.annuler():bnw.verifier();
-for(const id of ['jouer','godot','coop','arreter','archives','importer','telecharger']){
+for(const id of ['godot','coop','arreter','archives','importer','telecharger','retour','verifier']){
   $(id).onclick=()=>{
     if(modale.open)modale.close();
     bnw[id]();
@@ -24,67 +22,53 @@ for(const id of ['jouer','godot','coop','arreter','archives','importer','telecha
 $('zip').onclick=()=>bnw.importer();
 $('obtenir').onclick=()=>bnw.telecharger();
 document.addEventListener('keydown',e=>{
-  if(e.key==='F10' && !e.repeat && !modale.open && !annulation && !$('verifier').hidden){
+  if(e.key==='F10' && !e.repeat && !modale.open && !$('verifier').hidden){
     e.preventDefault();
     $('verifier').click();
   }
 });
-function afficher(id,texte,ton){
-  const cible=$(id);
-  if(cible.textContent!==texte)cible.textContent=texte;
-  cible.dataset.ton=ton;
-}
-function progression(id,pct){
-  $(id).hidden=!Number.isFinite(pct);
-  if(!$(id).hidden)$(id).value=pct;
-}
-bnw.ecouter(({phase,version,raison,cible,pct,stable,portable,godot:g})=>{
-  const attente=['recherche','transfert','controle','ouverture'].includes(phase);
-  const local=['local','secours','erreur'].includes(phase);
-  const actif=!['local','retour','installe','erreur','initial'].includes(g.phase);
-  const bloque=actif || phase==='ouverture';
-  const classique={
-    recherche:'Recherche des mises à jour…',
-    transfert:'Téléchargement de la version '+cible+' · '+pct+' %',
-    controle:'Vérification de la version '+cible+'…',
-    pret:portable?'Édition portable · Aucun correctif disponible':'Version stable à jour',
-    installe:'Mise à jour terminée',
-    erreur:raison==='reseau'?'Hors ligne · Copie locale disponible':raison==='invalide'?'Mise à jour refusée · Copie locale préservée':erreurs[raison]||'Mise à jour indisponible',
-    secours:'Version de secours disponible',
-    local:'Version locale · Prête à jouer',
-    ouverture:'Chargement de la carte du monde…'
-  };
-  afficher('etat',classique[phase],phase==='erreur'?'attention':attente?'attente':'ok');
-  $('version').textContent=portable?'v'+version.split('.')[0]+' · main':'v'+version;
-  progression('avance-classique',phase==='transfert'?pct:null);
-  $('jouer').disabled=attente||bloque;
-  $('jouer').querySelector('span').textContent=local?'Jouer hors ligne':'Jouer';
-  annulation=attente && phase!=='ouverture';
-  $('verifier').hidden=phase==='secours'||!stable;
-  $('verifier').disabled=bloque;
-  $('verifier').querySelector('span').textContent=annulation?'Annuler la mise à jour classique':'Mises à jour classiques';
-  $('verifier').querySelector('kbd').hidden=annulation;
-  const natif={
-    initial:'Détection de Godot…',
-    local:g.present?'Disponible hors ligne · À deux sur ce PC':'Installer la V40 · ZIP de 365 Mo',
-    choix:'Sélection du ZIP…',
-    copie:'Vérification du ZIP…',
-    recherche:'Recherche de Godot V40…',
-    transfert:'Téléchargement de Godot · '+g.pct+' %',
-    extraction:'Extraction de la campagne…',
-    controle:'Vérification du jeu · '+g.pct+' %',
-    installe:'Godot est prêt à jouer',
-    ouverture:'Ouverture de la campagne…',
-    jeu:'Partie en cours',
-    retour:'Partie fermée · F9 pour reprendre en solo',
-    erreur:erreurs[g.raison]||'Godot indisponible. Vérifie le ZIP V40.'
-  };
-  afficher('natif',natif[g.phase],g.phase==='erreur'?'attention':g.present&&!actif?'ok':'attente');
-  progression('avance',g.pct);
+const version=n=>n?'V'+n.replace(/\.0\.0$/,''):'';
+bnw.ecouter(g=>{
+  const occupe=['initial','choix','copie','recherche','transfert','extraction','controle','ouverture','jeu'].includes(g.phase);
   $('campagne').hidden=!g.present && g.phase!=='initial';
   $('installer').hidden=!$('campagne').hidden;
-  for(const id of ['godot','coop','zip','obtenir','options','archives','importer','telecharger']){
-    $(id).disabled=bloque||g.phase==='initial';
+  $('edition').textContent=g.present?'Godot '+version(g.numero):'Godot';
+  for(const id of ['godot','coop','zip','obtenir','options','archives','importer','telecharger','retour','verifier']){
+    $(id).disabled=occupe;
   }
   $('arreter').hidden=!['copie','recherche','transfert','extraction','controle'].includes(g.phase);
+  $('verifier').hidden=!g.enLigne || !g.present;
+  $('verifier').querySelector('span').textContent=g.pause?'Mises à jour en pause':'Vérifier les mises à jour';
+  $('verifier').onclick=g.pause?()=>$('options').click():()=>bnw.verifier();
+  $('obtenir').hidden=$('telecharger').hidden=!g.enLigne;
+  $('retour').hidden=!g.precedent;
+  $('retour').textContent='Revenir à '+version(g.precedent)+' et suspendre les mises à jour';
+  $('importer').hidden=g.present && g.numero!=='40.0.0';
+  $('telecharger').textContent=g.pause?'Reprendre les mises à jour':g.present?'Réinstaller en ligne':'Télécharger';
+  $('auto').textContent=g.pause?'Tu utilises une version de secours. Les mises à jour sont suspendues jusqu’à leur reprise ci-dessous.':
+    'La version stable est vérifiée au démarrage et avec F10. Les mises à jour laissent tes sauvegardes en place.';
+  $('conseil').textContent=$('importer').hidden?'Une réinstallation télécharge le paquet stable complet. Prévois 1,5 Go libres.':
+    'Choisis BNW-V40-Godot.zip ou télécharge la campagne stable. Prévois 1,5 Go libres.';
+  const textes={
+    initial:'Détection de Godot…',
+    local:g.present?'Disponible hors ligne · Coopération à deux sur ce PC':'Installe la campagne pour commencer.',
+    pause:'Version précédente restaurée · Mises à jour en pause',
+    pret:'Campagne à jour · Coopération à deux sur ce PC',
+    annule:g.present?'Opération annulée · Copie locale disponible':'Installation annulée',
+    choix:'Sélection du ZIP…',
+    copie:'Vérification du ZIP…',
+    recherche:'Recherche des mises à jour de Godot…',
+    transfert:'Téléchargement de Godot '+version(g.cible)+' · '+g.pct+' %',
+    extraction:'Extraction de la campagne…',
+    controle:'Vérification des fichiers · '+g.pct+' %',
+    installe:'Godot '+version(g.numero)+' est prêt à jouer',
+    ouverture:'Ouverture de la campagne…',
+    jeu:'Partie en cours',
+    retour:g.pause?'Version de secours · Mises à jour en pause':'Partie fermée · F9 pour reprendre en solo',
+    erreur:g.raison==='reseau' && g.present?'Hors ligne · Ta campagne reste disponible':erreurs[g.raison]||'Opération impossible.'
+  };
+  $('natif').textContent=textes[g.phase];
+  $('natif').dataset.ton=g.phase==='erreur'||g.pause?'attention':g.present&&!occupe?'ok':'attente';
+  $('avance').hidden=!Number.isFinite(g.pct);
+  if(!$('avance').hidden)$('avance').value=g.pct;
 });

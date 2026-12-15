@@ -2,7 +2,7 @@
   "name": "brave-new-world",
   "productName": "Brave New World",
   "version": "132.0.0",
-  "description": "Brave New World : la colonisation des Amériques, batailles Pike & Shot",
+  "description": "Brave New World · Campagne Godot, France 1607",
   "author": "Baptiste",
   "main": "main.js",
   "private": true,
@@ -15,12 +15,13 @@
     "productName": "Brave New World",
     "files": [
       "main.js",
-      "maj.js",
+      "transfert.js",
       "godot.js",
       "lanceur/**/*",
-      "diagnostic.js",
       "icone.png",
-      "jeu/**/*"
+      "jeu/lib/polices.css",
+      "jeu/lib/polices/**/*",
+      "jeu/carte/art/port-1607.jpg"
     ],
     "asar": true,
     "directories": {
@@ -54,6 +55,12 @@
         "owner": "Raptor455",
         "repo": "BRAVE-NEW-WORLD",
         "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "godot-inclus",
+        "to": "BNW-Godot"
       }
     ]
   },

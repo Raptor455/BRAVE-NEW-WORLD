@@ -1,17 +1,17 @@
 'use strict';
 
 // Seul le processus principal décide quel binaire lancer. Le dépôt fournit une
-// archive versionnée, dont les deux empreintes sont figées à la construction.
+// archive de référence et, sur le canal stable, des lots versionnés pour F10.
 const raw=process.versions.electron ? require('original-fs') : require('node:fs');
 const fs=raw.promises;
 const path=require('node:path');
 const {createHash, randomUUID}=require('node:crypto');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
-const {requete,telecharger}=require('./maj');
+const {requete,telecharger,comparer}=require('./transfert');
 
 const edition=Object.freeze({
-  version:'V40', nom:'BNW-V40-Godot', taille:365160172,
+  version:'V40', numero:'40.0.0', nom:'BNW-V40-Godot', taille:365160172,
   sha:'1165c53a8dc2057684b89eff0bf00b1533fff3f0d6bad54ac47b9c0eeaebd71c',
   manifeste:'2613545b255bc798cf8714c1744c9971a40a4d459b0493547ae4b373cf445630',
   fichiers:3721
@@ -21,16 +21,32 @@ const marque='Campagne/moteur/chromium/chromium_headless_shell-1243/DEPENDENCIES
 function exiger(ok,raison='invalide'){
   if(!ok)throw Object.assign(new Error(raison),{raison});
 }
+const numero=/^(?:[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/;
+const sha256=/^[0-9a-f]{64}$/;
+const dossierValide=/^v-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const socle={numero:edition.numero,empreinte:edition.manifeste};
+// Le nom fait partie de la publication GitHub, jamais d'une URL fournie par le jeu.
+// La version de campagne avance indépendamment de la numérotation de Classique.
 function publication(r){
   exiger(r && r.draft===false && r.prerelease===false && /^v\d+\.\d+\.\d+$/.test(r.tag_name)
     && Array.isArray(r.assets),'absent');
+  const lots=r.assets.filter(a=>typeof a?.name==='string' && a.name.startsWith('BNW-Godot-v1-'));
+  if(lots.length){
+    const a=lots[0],m=/^BNW-Godot-v1-([\d.]+)-([a-f0-9]{64})\.zip$/.exec(a.name);
+    exiger(lots.length===1 && m && numero.test(m[1]) && comparer(m[1],edition.numero)>=0 &&
+      /^[a-f0-9]{40}$/.test(r.target_commitish) && a.state==='uploaded' &&
+      Number.isSafeInteger(a.size) && a.size>0 && a.size<=1024**3 &&
+      /^sha256:[0-9a-f]{64}$/.test(a.digest));
+    return {numero:m[1],empreinte:m[2],taille:a.size,sha:a.digest.slice(7),
+      url:'https://github.com/'+depot+'/releases/download/'+r.tag_name+'/'+a.name};
+  }
   const nom=edition.nom+'.zip';
   const actifs=r.assets.filter(a=>a.name===nom);
   exiger(actifs.length,'absent');
   const a=actifs[0];
   exiger(actifs.length===1 && a.state==='uploaded' && a.size===edition.taille &&
     a.digest==='sha256:'+edition.sha);
-  return {taille:edition.taille,sha:edition.sha,
+  return {...socle,taille:edition.taille,sha:edition.sha,
     url:'https://github.com/'+depot+'/releases/download/'+r.tag_name+'/'+nom};
 }
 async function somme(f,signal){
@@ -42,16 +58,27 @@ async function repertoire(d){
   const st=await fs.lstat(d);
   exiger(st.isDirectory() && !st.isSymbolicLink());
 }
-async function verifier(racine,signal,progres=()=>{}){
+async function verifier(racine,signal,progres=()=>{},attendu=socle){
   signal.throwIfAborted();
   await repertoire(racine);
   const fichier=path.join(racine,'empreintes.json');
   const info=await fs.lstat(fichier);
   exiger(info.isFile() && info.size<1024*1024);
   const source=await fs.readFile(fichier);
-  exiger(createHash('sha256').update(source).digest('hex')===edition.manifeste);
+  exiger(createHash('sha256').update(source).digest('hex')===attendu.empreinte);
   const liste=JSON.parse(source);
-  exiger(Object.keys(liste).length===edition.fichiers);
+  const total=Object.keys(liste).length;
+  if(attendu.empreinte===edition.manifeste)exiger(total===edition.fichiers);
+  else{
+    exiger(total>0 && total<=12000);
+    for(const nom of ['project.godot','campagne.tscn','campagne.gd','outils/synchro.cjs',
+      'moteur/monde/index.html','donnees/monde.json','moteur/godot.exe','moteur/node.exe']){
+      exiger(sha256.test(liste['Campagne/'+nom]));
+    }
+    // Ce format n'autorise pas le remplacement des deux moteurs natifs.
+    exiger(liste['Campagne/moteur/godot.exe']==='ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424' &&
+      liste['Campagne/moteur/node.exe']==='f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825');
+  }
   // Ne suivre aucune jonction. Refuser aussi une bibliothèque ou un réglage
   // supplémentaire qui changerait le comportement du moteur vérifié.
   const travail=[];
@@ -70,7 +97,7 @@ async function verifier(racine,signal,progres=()=>{}){
     }
   }
   await parcourir(racine,'');
-  exiger(travail.length===edition.fichiers);
+  exiger(travail.length===total);
   let suivant=0, fait=0, dernier=-1, erreur;
   async function lire(){
     while(!erreur && suivant<travail.length){
@@ -121,89 +148,159 @@ function commande(racine,duo,archives){
     options:{cwd:projet,env,windowsHide:duo,shell:false,stdio:'ignore'}
   };
 }
-function godot({profil,ressources,fetcher=globalThis.fetch}){
+function godot({profil,ressources,fetcher=globalThis.fetch,incluse}){
   const stock=path.join(profil,'godot-v1'), index=path.join(stock,'actif.json');
-  const inclus=path.join(ressources,edition.nom);
-  const archives=path.join(profil,'Archives Godot');
-  const actif=async()=>{
+  const inclus=path.join(ressources,incluse?'BNW-Godot':edition.nom), archives=path.join(profil,'Archives Godot');
+  const racine=f=>f.nom ? path.join(stock,f.nom) : inclus;
+  function lireFiche(f){
+    if(!f || !dossierValide.test(f.nom) || !sha256.test(f.empreinte))return null;
+    // Index V41 antérieur au versionnage indépendant de Godot.
+    const num=f.numero ?? (f.empreinte===edition.manifeste ? edition.numero : null);
+    if(!numero.test(num) || comparer(num,edition.numero)<0)return null;
+    return {numero:num,nom:f.nom,empreinte:f.empreinte};
+  }
+  async function etatLocal(){
+    let liste=[],pause=false;
     try{
       await repertoire(stock);
       const st=await fs.lstat(index);
-      exiger(st.isFile() && st.size<512);
+      exiger(st.isFile() && st.size<=2048);
       const info=JSON.parse(await fs.readFile(index,'utf8'));
-      exiger(info.empreinte===edition.manifeste && /^v-[a-f0-9-]{36}$/.test(info.nom));
-      return path.join(stock,info.nom);
-    }catch{return null;}
-  };
-  async function candidats(){
-    const chemins=[await actif(),inclus].filter(Boolean);
-    return chemins.filter(p=>raw.existsSync(path.join(p,'empreintes.json')));
+      liste=[lireFiche(info),lireFiche(info.precedent)].filter(Boolean);
+      pause=info.pause===true;
+    }catch{ /* Première ouverture ou index illisible. */ }
+    const integree=incluse || socle;
+    if(raw.existsSync(path.join(inclus,'empreintes.json'))){
+      liste=liste.filter(f=>comparer(f.numero,integree.numero)>=0);
+      liste.push(integree);
+    }
+    const presents=liste.filter(f=>raw.existsSync(path.join(racine(f),'empreintes.json')));
+    return {liste:presents,pause};
+  }
+  async function statut(){
+    const {liste,pause}=await etatLocal();
+    const [actif,precedent]=liste;
+    return {present:!!actif,numero:actif?.numero,
+      precedent:precedent && actif.numero!==precedent.numero ? precedent.numero : undefined,pause};
   }
   async function dossier(){
     await fs.mkdir(archives,{recursive:true});
     await repertoire(archives);
     return archives;
   }
-  async function installer({source,signal,etat}){
+  async function activer(actif,precedent,pause,signal){
+    await fs.mkdir(stock,{recursive:true});
+    await repertoire(stock);
+    const tmp=path.join(stock,'index-'+randomUUID()+'.tmp');
+    try{
+      await fs.writeFile(tmp,JSON.stringify({...actif,precedent:precedent?.nom?precedent:undefined,pause}),{flag:'wx'});
+      signal.throwIfAborted();
+      await fs.rename(tmp,index);
+    }finally{await fs.unlink(tmp).catch(()=>{});}
+  }
+  // Ne retirer que des lots créés ici, explicitement écartés après validation.
+  // Les exports et les sauvegardes résident en dehors de godot-v1.
+  async function oublier(fiche,gardes){
+    if(!fiche?.nom || !dossierValide.test(fiche.nom) || gardes.some(g=>g?.nom===fiche.nom))return;
+    const dir=racine(fiche);
+    try{
+      await repertoire(dir);
+      if(await somme(path.join(dir,'empreintes.json'))!==fiche.empreinte)return;
+      await fs.rm(dir,{recursive:true,force:true,maxRetries:2});
+    }catch{ /* Un fichier utilisé ne doit pas annuler la mise à jour. */ }
+  }
+  async function retour(signal,etat){
+    const {liste}=await etatLocal();
+    const [,precedent,suite]=liste;
+    exiger(precedent,'absent');
+    await verifier(racine(precedent),signal,pct=>etat('controle',pct),precedent);
+    await activer(precedent,suite,true,signal);
+    await oublier(liste[0],[precedent,suite]);
+  }
+  async function installer({source,signal,etat,publicationStable,automatique=false}){
     signal.throwIfAborted();
+    const {liste,pause}=await etatLocal();
+    const [actif,precedent]=liste;
+    if(automatique && (!actif || pause))return pause?'pause':'absent';
+    let cible={...socle,taille:edition.taille,sha:edition.sha};
+    if(source){
+      const info=await fs.lstat(source);
+      exiger(info.isFile() && info.size===edition.taille);
+    }else{
+      etat('recherche');
+      let r=publicationStable;
+      if(!r){
+        const reponse=await requete(fetcher,'https://api.github.com/repos/'+depot+'/releases/latest',
+          AbortSignal.any([signal,AbortSignal.timeout(12000)]));
+        r=await reponse.json();
+      }
+      signal.throwIfAborted();
+      cible=publication(r);
+    }
+    if(actif){
+      const ordre=comparer(cible.numero,actif.numero);
+      if(ordre<0){
+        if(automatique)return 'local';
+        exiger(false,'ancienne');
+      }
+      if(!ordre && automatique)return 'pret';
+    }
+    const cibleInfo={numero:cible.numero,empreinte:cible.empreinte};
     await fs.mkdir(stock,{recursive:true});
     await repertoire(stock);
     const tmp=await fs.mkdtemp(path.join(stock,'lot-'));
     try{
       const zip=path.join(tmp,'source.zip');
       if(source){
-        const info=await fs.lstat(source);
-        exiger(info.isFile() && info.size===edition.taille);
         etat('copie');
         await fs.copyFile(source,zip,raw.constants.COPYFILE_EXCL);
-        exiger(await somme(zip,signal)===edition.sha);
+        exiger(await somme(zip,signal)===cible.sha);
       }else{
-        etat('recherche');
-        const r=await requete(fetcher,'https://api.github.com/repos/'+depot+'/releases/latest',
-          AbortSignal.any([signal,AbortSignal.timeout(12000)]));
-        const cible=publication(await r.json());
-        signal.throwIfAborted();
-        await telecharger(fetcher,cible,zip,AbortSignal.any([signal,AbortSignal.timeout(15*60*1000)]),
-          pct=>etat('transfert',pct));
+        etat('transfert',0,cible.numero);
+        await telecharger(fetcher,cible,zip,AbortSignal.any([signal,AbortSignal.timeout(20*60*1000)]),
+          pct=>etat('transfert',pct,cible.numero));
       }
       signal.throwIfAborted();
-      const precedent=await actif();
-      if(precedent){
+      if(actif?.empreinte===cible.empreinte && actif.numero===cible.numero){
         try{
-          await verifier(precedent,signal,pct=>etat('controle',pct));
-          return;
+          await verifier(racine(actif),signal,pct=>etat('controle',pct),actif);
+          await activer(actif,precedent,false,signal);
+          return 'installe';
         }catch{signal.throwIfAborted();}
       }
       etat('extraction');
       await decompresser(zip,tmp,signal);
-      const lot=path.join(tmp,edition.nom);
+      const lot=path.join(tmp,cible.sha===edition.sha ? edition.nom : 'BNW-Godot');
       etat('controle',0);
-      await verifier(lot,signal,pct=>etat('controle',pct));
-      const nom='v-'+randomUUID();
-      const pointeur=path.join(tmp,'actif.json');
-      await fs.writeFile(pointeur,JSON.stringify({nom,empreinte:edition.manifeste}),{flag:'wx'});
+      await verifier(lot,signal,pct=>etat('controle',pct),cibleInfo);
+      const fiche={...cibleInfo,nom:'v-'+randomUUID()};
       signal.throwIfAborted();
-      // Point de validation, aucune modification de la copie précédente.
-      await fs.rename(lot,path.join(stock,nom));
-      await fs.rename(pointeur,index);
+      await fs.rename(lot,racine(fiche));
+      // Deux versions dans le profil, puis le socle intégré comme ultime recours.
+      const dernier=actif && actif.numero!==fiche.numero ? actif : precedent;
+      try{await activer(fiche,dernier,false,signal);}
+      catch(e){await oublier(fiche,[]);throw e;}
+      for(const f of liste)await oublier(f,[fiche,dernier]);
+      return 'installe';
     }finally{
       await fs.rm(tmp,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
     }
   }
   async function preparer(duo,signal,etat){
-    const chemins=await candidats();
-    exiger(chemins.length,'absent');
-    for(const racine of chemins){
+    const {liste}=await etatLocal();
+    exiger(liste.length,'absent');
+    for(const [i,fiche] of liste.entries()){
       try{
-        await verifier(racine,signal,pct=>etat('controle',pct));
+        await verifier(racine(fiche),signal,pct=>etat('controle',pct),fiche);
       }catch{
         signal.throwIfAborted();
         continue;
       }
-      return commande(racine,duo,await dossier());
+      if(i>0)await activer(fiche,liste[i+1],true,signal);
+      return commande(racine(fiche),duo,await dossier());
     }
     exiger(false);
   }
-  return {present:async()=>!!(await candidats()).length,installer,preparer,dossier};
+  return {present:async()=>(await statut()).present,statut,installer,preparer,dossier,retour};
 }
 module.exports={godot,edition,verifier,publication,commande};

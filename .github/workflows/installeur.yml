@@ -44,6 +44,9 @@ jobs:
           ref: ${{ env.BUILD_SHA }}
           persist-credentials: false
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,12 +75,16 @@ jobs:
           done
           ls
 
-      - name: Copier le jeu (pages + carte du monde) dans l'application
+      - name: Préparer les ressources graphiques du lanceur
         shell: bash
         env:
           PYTHONUTF8: "1"
           BNW_VERSION: ${{ steps.v.outputs.ver }}
         run: python installeur/preparer_jeu.py . installeur/vendor installeur/jeu
+
+      - name: Construire la campagne Godot avec ses moteurs et sa carte
+        shell: bash
+        run: python installeur/fabriquer-godot.py
 
       - name: Fabriquer l'installeur
         working-directory: installeur
@@ -86,8 +93,6 @@ jobs:
           npm ci --no-audit --no-fund
           npm pkg set version=${{ steps.v.outputs.ver }}
           npx electron-builder --win nsis --x64 --publish never
-          # Le lanceur sert les fichiers de cette archive sans exécuter l'installeur.
-          npx --no-install asar pack jeu sortie/BNW-jeu-v1.asar
           ls sortie
 
       # Publication en une fois (installeur + latest.yml + blockmap) : la publication
@@ -127,8 +132,10 @@ jobs:
           attendu=$(awk '/^sha512: / {print $2}' latest.yml | tr -d '\r')
           test -n "$attendu"
           test "$attendu" = "$(openssl dgst -sha512 -binary "$paquet" | openssl base64 -A)"
-          test -s BNW-jeu-v1.asar
-          fichiers="$paquet $paquet.blockmap latest.yml BNW-jeu-v1.asar"
+          test -s BNW-jeu-godot-v1.json
+          lots=(BNW-Godot-v1-*.zip)
+          test "${#lots[@]}" -eq 1 && test -s "${lots[0]}" || exit 1
+          fichiers="$paquet $paquet.blockmap latest.yml BNW-jeu-godot-v1.json ${lots[0]}"
           if [ "$STABLE" = "true" ]; then
             gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
                 --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Le lanceur vérifie les mises à jour avant de jouer. Sur les anciennes versions, utilisez F10."
@@ -156,11 +163,15 @@ jobs:
           version="${TAG#v}"
           paquet="Brave-New-World-installation-$version.exe"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          for fichier in latest.yml "$paquet" "$paquet.blockmap" BNW-jeu-v1.asar; do
+          lot=$(basename installeur/sortie/BNW-Godot-v1-*.zip)
+          for fichier in latest.yml "$paquet" "$paquet.blockmap" BNW-jeu-godot-v1.json "$lot"; do
             curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL "$url/$fichier" -o "$RUNNER_TEMP/$fichier"
             cmp "installeur/sortie/$fichier" "$RUNNER_TEMP/$fichier"
           done
-          attendu="sha256:$(sha256sum installeur/sortie/BNW-jeu-v1.asar | cut -d' ' -f1)"
-          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[] | select(.name == "BNW-jeu-v1.asar").digest')
+          attendu="sha256:$(sha256sum installeur/sortie/BNW-jeu-godot-v1.json | cut -d' ' -f1)"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[] | select(.name == "BNW-jeu-godot-v1.json").digest')
           test "$digest" = "$attendu"
-          echo "Diffusion stable vérifiée · $TAG · manifeste, EXE, blockmap et contenu"
+          attendu="sha256:$(sha256sum "installeur/sortie/$lot" | cut -d' ' -f1)"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[] | select(.name | startswith("BNW-Godot-v1-")).digest')
+          test "$digest" = "$attendu"
+          echo "Diffusion stable vérifiée · $TAG · manifeste, EXE, blockmap et campagne Godot"
