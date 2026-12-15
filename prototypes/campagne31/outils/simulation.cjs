@@ -20,7 +20,8 @@ function installer() {
   const origineEtat=JSON.stringify(S);
   let masques=new Set();
   // La simulation ne fabrique plus d'images de terrain à la demande.
-  window.passerEnGodot=()=>{imageCarte=()=>{};drawDynamic=()=>{}};
+  let godot=false;
+  window.passerEnGodot=(natif=false)=>{godot=natif;imageCarte=()=>{};drawDynamic=()=>{}};
   const trajet=legs=>legs.map(pos);
   const date=j=>{const c=cal(Math.floor(j));return (c.dm===1?'1er':c.dm)+' '+MONTHS[c.mo]+' '+c.year};
   const orage=()=>({x:origine.x,y:origine.y,id:1607,r:60,vx:0,vy:0,a:0,t:3});
@@ -53,7 +54,7 @@ function installer() {
       return m;
     });
     masques=presents;
-    const r={schema:1,chefs,jour:S.day,date:date(S.day),or:S.gold[ME()],unites,vision,
+    const r={schema:1,chefs,jour:S.day,date:godot?undefined:date(S.day),or:S.gold[ME()],unites,vision,
       meteo:S.nav.storms.filter(o=>terrain(pos(o))).map(o=>({p:pos(o),r:o.r})),
       commission:S.libres?.marches.find(j=>j.pays===ME())||null,
       pontsCoupes:Object.keys(S.pont||{}),combat:!!(S.cur||NAVQ.length),arret:!!(S.cur||S.over||NAVQ.length)};
@@ -104,7 +105,7 @@ function installer() {
     if(['atelier','modele','lever','marche','signer','rompre'].includes(req.type))
       return window.armees35(req,etat,chefs,proj);
     if(['ordre','apercu','halte','allure','camp'].includes(req.type))
-      return {...window.itineraire36(req,{chefs,villes,proj,date,etat,lon,lat,terrain}),ms:performance.now()-debut};
+      return {...window.itineraire36(req,{chefs,villes,proj,date,etat,lon,lat,terrain,godot}),ms:performance.now()-debut};
     if(req.type==='pluie'){
       S.nav.storms=S.nav.storms.filter(o=>o.id!==1607);
       if(req.active)S.nav.storms.push(orage());

@@ -1,4 +1,4 @@
-extends "res://etat_major.gd"
+extends "res://registre_batailles.gd"
 
 # Les positions, formations et effectifs sont ceux des moteurs de bataille.
 # Le repère tactique tourne à l'écran pour garder le nord en haut. Les ordres
@@ -128,6 +128,8 @@ func ouvrir():
 	queue_redraw()
 
 func terminer():
+	registre.clear()
+	feuillet = -1
 	cadence = 0
 	attente = ""
 	jeu.survol = ""
@@ -164,11 +166,13 @@ func recevoir(cmd: Dictionary, r: Dictionary) -> bool:
 	show()
 	attente = ""
 	if b.phase=="choix":
+		ouvrir_registre()
 		cadence = 0
 		etat = b
 		eau.hide()
 		confirmation = false
 	elif b.has("depart"):
+		feuillet = -1
 		etat = b
 		naval = b.mode=="mer"
 		eau.visible = naval
@@ -217,7 +221,10 @@ func recevoir(cmd: Dictionary, r: Dictionary) -> bool:
 				precedent[int(p[0])] = position_piece(p)
 		duree_transition = clampf((b.temps-etat.temps)/maxi(1,cadence),0,.22)
 		transition = secondes
+		var premier_rapport := b.has("rapport") and not etat.has("rapport")
 		etat.merge(b,true)
+		if premier_rapport:
+			enregistrer_rapport(etat)
 		if b.has("rapport"):
 			cadence = 0
 			confirmation = false
@@ -343,6 +350,8 @@ func action_tactique(cle: String):
 	if not attente.is_empty():
 		return
 	match cle:
+		"registre","precedent","suivant","refermer":
+			feuilleter(cle)
 		"terre","mer":
 			attente = "Préparation du champ de bataille" if cle=="terre" else "Rassemblement des escadres"
 			envoyer("ouvrir",{"mode":cle})
@@ -413,6 +422,12 @@ func gerer(event: InputEvent) -> bool:
 		return true
 	var partie: bool = etat.phase=="jeu" and not etat.has("rapport") and not confirmation
 	if touche:
+		if feuillet>=0:
+			match event.keycode:
+				KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER: feuilleter("refermer")
+				KEY_LEFT: feuilleter("precedent")
+				KEY_RIGHT: feuilleter("suivant")
+			return true
 		if not partie:
 			if confirmation and event.keycode==KEY_ESCAPE:
 				action_tactique("rester")
@@ -534,13 +549,17 @@ func _draw():
 		panneau()
 		commandes()
 		if etat.has("rapport"):
-			resultats()
+			draw_rect(ECRAN,Color("06151cac"))
+			afficher_rapport(releve(etat),false)
 		elif confirmation:
 			question()
 	else:
 		draw_rect(ECRAN,Color("041016ae"))
 		if etat.phase=="choix":
-			conseil()
+			if feuillet>=0:
+				afficher_rapport(registre[feuillet],true)
+			else:
+				conseil_combat(etat,confirmation)
 	if not attente.is_empty():
 		zones.clear()
 		draw_rect(ECRAN,Color("03101ac8"))
@@ -1007,107 +1026,6 @@ func commandes():
 		mot(Vector2(600,875),t+"   ·   Poste de porte tenu 12 s pour ouvrir l’accès.   ·   Cercle vert pour un passage.",15,PALE,texte)
 	else:
 		mot(Vector2(413,875),"Clic ou cadre pour choisir    ·    Maj pour ajouter    ·    Clic droit pour ordonner    ·    Molette pour zoomer    ·    Clic central pour déplacer",16,PALE,texte)
-
-func conseil():
-	var exercice: bool = etat.mode=="exercice"
-	var siege: bool = exercice and etat.get("siege")!=null
-	var intervention: bool = siege and not etat.get("voir_exercices",false)
-	var titre_choix: String = "Manœuvres militaires" if exercice else etat.titre
-	if intervention:
-		titre_choix = "Siège de "+etat.siege.ville
-	boite(Rect2(351,205,898,491),NUIT,CUIVRE,8,true)
-	mot(Vector2(800,251),"É T A T - M A J O R     /     "+etat.date.to_upper(),16,OR,gras,true)
-	mot(Vector2(800,304),titre_choix,38,IVOIRE,titre,true)
-	if intervention:
-		conseil_siege(etat.siege)
-	elif exercice:
-		mot(Vector2(800,349),"Exercices sur une copie de vos forces. La campagne reste en pause et ne subit aucune perte.",17,PALE,texte,true)
-		for i in 2:
-			var mode := "terre" if i==0 else "mer"
-			var x := 397+i*411
-			var r := Rect2(x,386,394,181)
-			var nom := "Sur terre" if i==0 else "En mer"
-			var dispo: bool = etat[mode]!=null
-			boite(r,MER if jeu.survol==mode else ARDOISE,OR if jeu.survol==mode else TRAIT,6)
-			mot(Vector2(x+197,430),nom,26,OR,titre,true)
-			if dispo:
-				var f: Array = etat[mode]
-				var force := effectif(f[1],i==1)
-				mot(Vector2(x+197,474),court(f[0],24)+"   ·   "+force,17,IVOIRE,gras,true)
-				mot(Vector2(x+197,506),"contre "+court(f[2],36),16,PALE,texte,true)
-				mot(Vector2(x+197,544),"Commencer   ›",17,OR,gras,true)
-				zone(r,mode)
-			else:
-				mot(Vector2(x+197,491),"Forces indisponibles",16,PALE,texte,true)
-		if siege:
-			bouton(Rect2(527,612,252,45),"exercices","Revenir au siège")
-			bouton(Rect2(815,612,252,45),"fermer","Retour à la campagne")
-		else:
-			bouton(Rect2(674,612,252,45),"fermer","Retour à la campagne")
-	else:
-		mot(Vector2(800,351),"Les pertes, les prises et le repli seront enregistrés dans la campagne.",18,PALE,texte,true)
-		for i in 2:
-			var x := 598+i*404
-			mot(Vector2(x,421),court(etat.ami if i==0 else etat.ennemi,31),22,BLEU_CLAIR if i==0 else ROSE,titre,true)
-			mot(Vector2(x,465),effectif(etat.depart[i],etat.mode=="mer"),23,IVOIRE,gras,true)
-		bouton(Rect2(463,527,322,55),etat.mode,"Prendre le commandement",true,18)
-		bouton(Rect2(814,527,322,55),"deleguer","Résolution automatique",false,18)
-	if etat.has("erreur"):
-		mot(Vector2(800,596),etat.erreur,15,ROSE,gras,true)
-
-func conseil_siege(s: Dictionary):
-	var duree := str(int(s.duree))+" jour"+("s" if s.duree>1 else "")
-	var delai := "Reddition attendue dans "+duree+" si le siège se poursuit à ce rythme."
-	if s.get("ration",false):
-		delai = "La garnison rationne ses vivres. Reddition estimée dans "+duree+"."
-	if s.gele:
-		delai = "Le siège piétine."
-	mot(Vector2(800,345),delai,18,PALE,texte,true)
-	for i in 2:
-		var x := 598+i*404
-		var nom := str(s.chef) if i==0 else ("Assiégeants" if s.sortie else "Garnison")
-		mot(Vector2(x,400),court(nom,30),22,BLEU_CLAIR if i==0 else ROSE,titre,true)
-		mot(Vector2(x,444),effectif(s.forces[i],false),22,IVOIRE,gras,true)
-	var consequence := "Une victoire lève le siège. Si la sortie échoue, les survivants rentrent en ville." if s.sortie else "La victoire livre la ville et sa garnison. Si l’assaut échoue, votre armée recule."
-	var ordre := "Tenter une sortie" if s.sortie else "Donner l’assaut"
-	if confirmation:
-		ordre = "Confirmer la sortie" if s.sortie else "Confirmer l’assaut"
-		consequence = "Les pertes seront définitives. Voulez-vous engager vos troupes ?"
-	mot(Vector2(800,492),consequence,18,OR if confirmation else PALE,texte,true)
-	bouton(Rect2(463,527,322,55),"siege",ordre,true,18)
-	bouton(Rect2(814,527,322,55),"rester" if confirmation else "fermer","Annuler" if confirmation else "Attendre sur la carte",false,18)
-	if not confirmation:
-		bouton(Rect2(647,611,306,45),"exercices","Accéder aux exercices")
-
-func resultats():
-	zones.clear()
-	draw_rect(ECRAN,Color("06151cac"))
-	boite(Rect2(355,193,890,512),NUIT,CUIVRE,8,true)
-	var bilan: Dictionary = etat.rapport
-	var victoire := "Victoire" if bilan.win==0 else ("Défaite" if bilan.win==1 else "Séparation")
-	mot(Vector2(800,242),etat.date.to_upper()+"     /     "+etat.titre.to_upper(),15,OR,gras,true)
-	mot(Vector2(800,300),victoire+(" en exercice" if etat.exercice else ""),39,IVOIRE,titre,true)
-	for i in 2:
-		mot(Vector2(873+221*i,359),court(etat.pays[i],19),22,BLEU_CLAIR if i==0 else ROSE,gras,true)
-	var lignes := [["Navires engagés" if naval else "Hommes engagés",etat.depart],["À la fin du combat",bilan.reste]]
-	if naval:
-		lignes.append(["Navires pris à l’adversaire",bilan.prises])
-	if bilan.has("campagne"):
-		lignes.append(["Retour en campagne",bilan.campagne.apres])
-	for i in lignes.size():
-		var y := 397+i*43
-		draw_line(Vector2(405,y-24),Vector2(1195,y-24),TRAIT)
-		mot(Vector2(414,y),lignes[i][0],18,IVOIRE,texte)
-		for j in 2:
-			mot(Vector2(873+221*j,y),entier(lignes[i][1][j]),18,OR,gras,true)
-	var note := "Exercice terminé. Les effectifs de campagne restent intacts."
-	if not etat.exercice:
-		note = "Les prises rejoignent la flotte victorieuse." if naval else "Les pertes du repli sont comprises dans le retour en campagne."
-		if etat.has("place"):
-			var prise: bool = (bilan.win==0)!=etat.place.defense
-			note = "La ville est prise. La garnison survivante est capturée." if prise else "L’assaut est repoussé. La garnison garde la place."
-	mot(Vector2(800,579),note,17,PALE,texte,true)
-	bouton(Rect2(639,613,322,53),"fermer","Retour à la campagne",true,18)
 
 func question():
 	zones.clear()

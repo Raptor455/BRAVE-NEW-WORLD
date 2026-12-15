@@ -16,7 +16,7 @@ process.stdout.on('error',()=>process.exit(1));
 ouvrir(async api=>{
   const commander=require('./archives.cjs').brancher(await connecter(api));
   // Le rendu est désormais effectué par Godot. Aucun tick autonome.
-  await api.ev('passerEnGodot();S.paused=true;true');
+  await api.ev('passerEnGodot(true);S.paused=true;true');
   for await(const ligne of lignes){
     const req=JSON.parse(ligne);
     if(req.type==='fermer')break;
@@ -34,4 +34,4 @@ ouvrir(async api=>{
     }
     publier(await commander(req));
   }
-}).catch(e=>{publier({fatal:e.message.slice(0,240)});process.exitCode=1});
+},{godot:true}).catch(e=>{publier({fatal:e.message.slice(0,240)});process.exitCode=1});

@@ -10,6 +10,7 @@ var debut := 0
 var tampon := PackedByteArray()
 var pret := false
 var mesures := []
+var verification := 0
 
 func ouvrir(point: String):
 	var node := ProjectSettings.globalize_path("res://moteur/node.exe")
@@ -33,7 +34,7 @@ func ajouter(cmd: Dictionary):
 func libre() -> bool:
 	return pret and requete.is_empty() and attente.is_empty()
 
-func lire():
+func envoyer():
 	if processus.is_empty():
 		return
 	var canal: FileAccess = processus.stdio
@@ -47,13 +48,28 @@ func lire():
 		message.erase("etape")
 		canal.store_line(JSON.stringify(message))
 		canal.flush()
+
+func lire():
+	if processus.is_empty():
+		return
+	var maintenant := Time.get_ticks_msec()
+	if maintenant>=verification:
+		verification=maintenant+500
+		if not OS.is_process_running(processus.pid):
+			echec("Simulation interrompue")
+			return
+	envoyer()
 	if requete.is_empty():
 		return
+	var canal: FileAccess = processus.stdio
 	for i in 100:
 		var bloc := canal.get_buffer(65536)
 		if bloc.is_empty():
 			break
 		tampon.append_array(bloc)
+		if tampon.size()>67108864:
+			echec("Réponse de campagne trop volumineuse")
+			return
 		if tampon[-1] == 10:
 			var reponse = JSON.parse_string(tampon.get_string_from_utf8())
 			tampon.clear()
@@ -71,8 +87,8 @@ func lire():
 			mesures.append([cmd.type, duree, reponse.get("ms",0)])
 			arrivee.emit(cmd,reponse,duree)
 			return
-	if Time.get_ticks_usec()-debut > 120000000 or not OS.is_process_running(processus.pid):
-		echec("Simulation interrompue • Relancer l’essai")
+	if Time.get_ticks_usec()-debut > 120000000:
+		echec("La simulation ne répond plus")
 
 func echec(texte: String):
 	var erreur: FileAccess = processus.stderr
@@ -88,4 +104,7 @@ func fermer():
 			canal.flush()
 		canal.close()
 		processus.clear()
+	attente.clear()
+	requete = {}
+	tampon.clear()
 	pret = false
