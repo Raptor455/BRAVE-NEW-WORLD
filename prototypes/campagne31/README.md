@@ -6,7 +6,41 @@ Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## Édition candidate V50
+## Édition candidate V55
+
+La branche part de la V50 intégrée à main (`44aa4a47`). Les sauvegardes F5
+gardent le schéma 1 et le même emplacement. F2 exporte une copie de la campagne
+solo avant de remplacer le point de reprise. Les comptes sont des prévisions.
+
+| Étape | Effet et périmètre |
+| --- | --- |
+| V51 | Le relief reste en mémoire à caméra fixe. Déplacement, zoom, secteur, souveraineté ou touche K renouvellent le fond. Les unités et le brouillard restent indépendants. |
+| V52 | L’atlas charge les données par blocs et conserve les quatre derniers secteurs détaillés. Les coordonnées projetées et les distances de campagne restent inchangées. |
+| V53 | En solo, Godot propose les positions des chefs du joueur au pas de 1/64 de jour. Le moteur vérifie étape, direction, vitesse et distance. Il prend le relais sur données périmées, passage de frontière de tronçon, paquet trop long, arrêt ou changement de conditions. Coopération et IA gardent le calcul historique. |
+| V54 | G puis V ouvre les vivres. Choisir une ville pour comparer les ateliers, ou une armée pour comparer les trains. Signer engage la dépense. Les prévisions de stock, prix, charges, échéances et autonomie sont calculées en GDScript. Les échanges effectifs, les revenus de carte et la validation des décisions restent dans la simulation. |
+| V55 | Le scénario Godot ignore les animations du menu invisible. L’inspection d’une archive solo emploie un contexte jetable dans le navigateur déjà ouvert. Le calcul initial des provinces est préparé avec la carte. Node et Chromium restent nécessaires et sont fournis hors ligne. |
+
+`geographie.cjs` produit aussi `donnees/provinces55.json`. Pour le régénérer
+seul, ajouter `--provinces`. Il contient les séries de cases, la liste ordonnée
+des villes et les empreintes de l’édition hors ligne. Si le fichier manque, si
+l’une des signatures diffère ou si les coordonnées changent, le jeu refait
+le calcul normal. Le format du monde et les pages assemblées sont inchangés.
+
+### Contrôles V51 à V55
+
+Sur une copie de test avec profil et `BNW_MESURES` distincts, utiliser les
+options Godot ci-dessous. Mesurer le rendu hors écran en 1600 × 900 avec
+le pilote graphique, jamais en mode headless. Éviter les essais concurrents
+pour les chronométrages. Les intervalles mesurent les fins de rendu.
+
+- `--script res://outils/chronometre51.gd` produit quatre séries de douze secondes.
+- `--headless --script res://outils/essai_carte52.gd` mesure les chargements de la carte et vérifie ses données.
+- `--headless -- --v55` compare trois itinéraires avec et sans le calcul de marche natif, puis éprouve le repli et la halte.
+- `--script res://outils/essai_conseil54.gd` contrôle les prévisions et les décisions du Conseil.
+- `node prototypes/campagne31/outils/essai_provinces55.cjs` compare grille, contours, frontières, routes et lieux des deux démarrages avec le même `BNW_MONDE`.
+- `--headless -- --annee` vérifie douze clôtures, le Conseil, F5 et F9 sur une campagne lancée en mars 1607.
+
+## V42 à V50
 
 La V41 concernait le lanceur. Les étapes suivantes portent sur la campagne.
 Le format F5/F9 reste le schéma 1. Le journal local fait partie du point F5

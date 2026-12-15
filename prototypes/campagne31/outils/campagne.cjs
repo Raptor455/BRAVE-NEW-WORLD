@@ -9,18 +9,81 @@ const ecrire = (nom, obj) => {
   fs.mkdirSync(sortie, {recursive:true});
   fs.writeFileSync(path.join(sortie, nom), JSON.stringify(obj));
 };
-async function ouvrir(action,{terroirs=false,godot=false}={}) {
+// Même édition et même carte que lors de l'export. Une copie ancienne ou
+// abîmée doit simplement reprendre le calcul complet au démarrage.
+const sha = data => require('node:crypto').createHash('sha256').update(data).digest('hex');
+const signature = root => sha(['index.html','carte/lecteur.js','empreintes.json']
+  .map(n=>sha(fs.readFileSync(path.join(root,n)))).join(''));
+function preparerProvinces(html,root){
+  const fichier=path.join(__dirname,'../donnees/provinces55.json');
+  if(!fs.existsSync(fichier))return html;
+  try{
+    const {source,somme,grille}=JSON.parse(fs.readFileSync(fichier,'utf8'));
+    if(source!==signature(root)||somme!==sha(JSON.stringify(grille)))return html;
+    const {G,gw,gh,villes,series}=grille;
+    if(![G,gw,gh].every(n=>Number.isSafeInteger(n)&&n>0)||
+      !Array.isArray(villes)||!Array.isArray(series)||series.length%2)return html;
+    let total=0;
+    for(let i=0;i<series.length;i+=2){
+      const v=series[i],n=series[i+1];
+      if(!Number.isSafeInteger(v)||v< -1||v>=villes.length||!Number.isSafeInteger(n)||n<1)return html;
+      total+=n;
+    }
+    if(total!==gw*gh)return html;
+    const debut='NP=gw*gh,nT=towns.length;',fin='TLAB={lab,G,gw,gh};';
+    const a=html.indexOf(debut),b=html.indexOf(fin);
+    if(a<0||b<a||a!==html.lastIndexOf(debut)||b!==html.lastIndexOf(fin))return html;
+    const suite=a+debut.length;
+    const donnees=JSON.stringify(grille).replaceAll('<','\\u003c');
+    // Conserver contours, routes et règles d'origine. Seul le remplissage
+    // de la grille est évité quand chaque ville est encore à sa place.
+    return html.slice(0,suite)+`
+      const grille55=${donnees};
+      const lab=(()=>{
+        if(MONDE&&G===grille55.G&&gw===grille55.gw&&gh===grille55.gh&&
+          JSON.stringify(towns.map(n=>[n.id,n.x,n.y]))===JSON.stringify(grille55.villes)){
+          const a=new Int16Array(NP),r=grille55.series;
+          for(let i=0,p=0;i<r.length;i+=2){a.fill(r[i],p,p+r[i+1]);p+=r[i+1]}
+          window.__provinces55=true;
+          return a;
+        }
+        ${html.slice(suite,b)}
+        return lab;
+      })();
+    `+html.slice(b);
+  }catch(e){
+    console.warn('Recalcul des provinces',e.message.slice(0,140));
+    return html;
+  }
+}
+async function ouvrir(action,{terroirs=false,godot=false,navigateur=null}={}) {
   const root = process.env.BNW_MONDE;
   if (!root || !fs.existsSync(path.join(root, 'carte/lecteur.js'))) throw Error('BNW_MONDE hors ligne requis');
   const fichier = path.resolve(root, 'index.html');
-  const html = fs.readFileSync(fichier, 'utf8')
+  let html = fs.readFileSync(fichier, 'utf8')
     .replace('return {cite,village,echelleVillage,cultures,',s=>terroirs?s+'parcelles,':s)
     .replace('function dive(payload){','function dive(payload){if(window.__dive38)return window.__dive38(payload);');
+  let direct=false;
+  if(godot){
+    html=preparerProvinces(html,root);
+    // Le scénario passe par les mêmes boutons, sans animer le menu invisible.
+    const fin=/requestAnimationFrame\(frame\);\s*\},20\);/;
+    const accueil='setTimeout(chgAccueil,wait+450)',depart='setTimeout(chgFin,1300)';
+    direct=fin.test(html)&&html.includes(accueil)&&html.includes(depart);
+    if(direct)html=html.replace(accueil,'chgAccueil()').replace(depart,'chgFin()')
+      .replace(fin,'window.__prete55=true;},20);');
+    // Point d'intégration de la marche dans la copie en mémoire uniquement.
+    // Les franchissements et l'ancienne formule demeurent disponibles.
+    const pas='a.x+=(L.x-a.x)*budget/need;a.y+=(L.y-a.y)*budget/need;';
+    if(html.indexOf(pas)>=0&&html.indexOf(pas)===html.lastIndexOf(pas))
+      html=html.replace(pas,'if(!window.__deplacer53?.(a,L,sp,budget)){'+pas+'}');
+  }
   const i = html.lastIndexOf('/* ================= BOUCLE');
   if (i < 0) throw Error('Boucle de campagne introuvable');
-  const br = await chromium.launch({headless:true});
+  const br = navigateur || await chromium.launch({headless:true});
+  let page;
   try {
-    const page = await br.newPage({viewport:{width:1600,height:900}, offline:true});
+    page = await br.newPage({viewport:{width:1600,height:900}, offline:true});
     const erreurs = [];
     page.on('pageerror', e => {erreurs.push(e.message); console.error(e.message.slice(0,220))});
     const url = pathToFileURL(fichier).href;
@@ -31,19 +94,32 @@ async function ouvrir(action,{terroirs=false,godot=false}={}) {
       body:html.slice(0,i) + rendu + '\nwindow.__essai31 = code => eval(code);\n' + html.slice(i)}));
     await page.goto(url, {timeout:90000});
     const ev = code => page.evaluate(c => window.__essai31(c), code);
-    await page.click('#chgNew',{timeout:90000});
-    await page.click('#stPeo [data-peo=fra]');
+    if(direct){
+      await page.waitForFunction(()=>window.__prete55&&!!document.querySelector('#chgNew'),null,{timeout:90000,polling:50});
+      await ev(`$('chgNew').click();document.querySelector('#stPeo [data-peo=fra]').click();true`);
+    }else{
+      await page.click('#chgNew',{timeout:90000});
+      await page.click('#stPeo [data-peo=fra]');
+    }
     await ev(`(()=>{const rng=Math.random;let seed=16070301;
       Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
       try{$('stGo').click()}finally{Math.random=rng}
     })()`);
-    await page.click('#mGo',{timeout:90000});
-    await page.mouse.move(2,2);
+    if(direct){
+      await page.waitForFunction(()=>!!document.getElementById('mGo'),null,{timeout:90000,polling:50});
+      await ev(`$('mGo').click();if(ME()!=='fra'||S.bnw!==1607||S.day!==0)throw Error('Départ de campagne invalide');true`);
+    }else{
+      await page.click('#mGo',{timeout:90000});
+      await page.mouse.move(2,2);
+    }
     await ev(`S.paused=true;S.speed=1;horizon20.choisir(9);computeVis();
       centerOn(N[NI.paris].x,N[NI.paris].y,.38);true`);
     const res = await action({page,ev,erreurs,version:br.version()});
     if(erreurs.length)throw Error(erreurs.join(', '));
     return res;
-  } finally { await br.close(); }
+  } finally {
+    if(navigateur)await page?.context().close();
+    else await br.close();
+  }
 }
-module.exports = {ouvrir, sortie, ecrire};
+module.exports = {ouvrir, sortie, ecrire, signature, sha};

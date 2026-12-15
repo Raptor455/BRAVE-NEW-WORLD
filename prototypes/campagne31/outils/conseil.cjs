@@ -2,7 +2,8 @@
 
 // Sérialisé dans la fermeture de la campagne par connecter(). La fenêtre Godot
 // ne reçoit que des chiffres accessibles au joueur et des numéros d'actes.
-// Les tarifs, conditions, montants et références restent du côté du jeu.
+// Les débits et la validation restent du côté du jeu. La référence web
+// emploie encore les comptes et tarifs précalculés ici.
 function installer() {
   // Comme dans les fenêtres d'origine, la demande d'un invité est transmise
   // à l'hôte. Seul l'hôte applique l'acte et déduit le pays de la connexion.
@@ -52,15 +53,32 @@ function installer() {
     return {nom,effet,cout,raison,numero,...(cle?{confirmation:{...confirmation,cle}}:{})};
   }
 
+  // Les échanges et les revenus de la carte sont calculés par le moteur.
+  // Godot reçoit les flux avant consommation, le calendrier des contrats
+  // du seul joueur et les données physiques de ses propres armées.
+  const natif=()=>window.bnwNatif55===true;
+  const compteBrut=({I})=>({recettes:I.inc,charges:I.up});
+  const flux=v=>({id:v.id,besoin:v.besoin,prod:v.prod,depart:v.depart,recu:v.recu,vendu:v.vendu,
+    grenier:!!bl(v.id,'gre'),siege:v.sousSiege,rendement:v.rendement});
+  function intendance(f,x,T) {
+    const traites=Object.values(S.cours23?.traites||{}).filter(t=>t.a===f||t.b===f)
+      .map(t=>({propose:t.a===f,fin:t.fin,mois:t.mois,aide:t.aide,pret:t.pret,reste:t.reste,emprunt:!!t.emprunt}));
+    return {jour:S.day,traites,tarifs:M.prixTravaux,prix:M.base,biens:M.biens,vivres:FOOD_DAYS,
+      lois:x.lois,ordres:x.ordres,marche:x.marche,modes:C.campagnes,acte:x.actes.armee??-1,
+      livraison:x.train?{id:String(x.train.id),mois:x.train.m}:null,
+      convois:T.convois.map(({jours,valeur,risque})=>({jours,valeur,risque}))};
+  }
   function finances(f,A,choix,d,R,T) {
     const b=R.pays[f];
     const edits=Object.entries(M.edits).map(([edit,e])=>{
       const actuel=edit===choix.edit;
       const essai=actuel?R:M.calcul(d,{...A,choix:{...A.choix,[f]:{...choix,edit}}});
-      const q=essai.pays[f], solde=actuel?T.solde:M.compte(f,essai).solde;
-      return {...acte(e.nom,e.texte,0,actuel?'Édit en vigueur':'',()=>M.decider(f,{action:'edit',valeur:edit})),
-        edit,solde,reserve:q.besoin[0]?q.stock[0]/q.besoin[0]:null,actuel};
+      const q=essai.pays[f], compte=actuel?T:M.compte(f,essai);
+      const a=acte(e.nom,e.texte,0,actuel?'Édit en vigueur':'',()=>M.decider(f,{action:'edit',valeur:edit}));
+      if(natif())return {...a,edit,actuel,...compteBrut(compte),grains:q.stock[0],besoin:q.besoin[0]};
+      return {...a,edit,solde:compte.solde,reserve:q.besoin[0]?q.stock[0]/q.besoin[0]:null,actuel};
     });
+    if(natif())return {edits,...compteBrut(T),droits:b.droits,aides:b.aide,gouvernement:T.I.gouvernement||0};
     // Le graphique suit le trésor disponible en pièces entières. Les fractions restent dans la simulation.
     const horizon=T.engagements.map((q,i)=>Math.trunc(T.or+i*(T.I.inc-T.I.up)+q));
     const probable=horizon.map((q,i)=>q+T.convois.reduce((v,c)=>v+(!c.risque&&c.jours<=30*i?c.valeur:0),0));
@@ -72,12 +90,12 @@ function installer() {
 
   function marches(f,A,choix,d,R) {
     const V=Object.values(R.villes).filter(v=>v.side===f);
-    V.sort((u,v)=>v.manque[0]-u.manque[0]||u.stock[0]/u.besoin[0]-v.stock[0]/v.besoin[0]||v.perte-u.perte);
+    if(!natif())V.sort((u,v)=>v.manque[0]-u.manque[0]||u.stock[0]/u.besoin[0]-v.stock[0]/v.besoin[0]||v.perte-u.perte);
     return V.map(v=>{
       const id=v.id,nom=ville(id), n=comNode(id), priorite=choix.priorite===id;
       const chantier=A.chantiers[id];
       const etat=v.sousSiege?'Siège':v.blocus?'Blocus':n.port?'Port ouvert':'Marché intérieur';
-      const nomChantier=chantier?M.travaux[chantier.g]+(chantier.fin>S.day?' dès le '+date(chantier.fin):' en service'):'';
+      const nomChantier=!natif()&&chantier?M.travaux[chantier.g]+(chantier.fin>S.day?' dès le '+date(chantier.fin):' en service'):'';
       // Le calcul se fait seulement à la demande sur le registre du mois,
       // avec le même moteur d'échanges que la clôture et sans débit.
       function prevoir(g) {
@@ -85,6 +103,7 @@ function installer() {
           {...A,choix:{...A.choix,[f]:{...choix,priorite:priorite?null:id}}}:
           {...A,chantiers:{...A.chantiers,[id]:{g,fin:d}}};
         const essai=M.calcul(d,test);
+        if(natif())return {ville:flux(essai.villes[id]),...compteBrut(M.compte(f,essai))};
         return {ville:essai.villes[id],solde:M.compte(f,essai).solde};
       }
       const actes=[acte(priorite?'Retirer la priorité':'Donner la priorité',
@@ -94,9 +113,11 @@ function installer() {
       if(!chantier)M.travaux.forEach((nom,g)=>{
         const prix=M.prixTravaux[g];
         actes.push(acte(nom,M.biens[g]+' +55 % dès la clôture. Entretien de 1 or par mois, redevance de 2 or si les besoins en grains sont couverts et la ville hors siège.',
-          prix,v.sousSiege?'Ville assiégée.':S.gold[f]<prix?'Trésor insuffisant.':'',
+          natif()?undefined:prix,natif()?'':v.sousSiege?'Ville assiégée.':S.gold[f]<prix?'Trésor insuffisant.':'',
           ()=>M.decider(f,{action:'batir',id,g}),()=>prevoir(g)));
       });
+      if(natif())return {...flux(v),nom,region:regOf(n)||'',etat,priorite,actes,
+        travaux:chantier?{nom:M.travaux[chantier.g],fin:chantier.fin}:null};
       return {id,nom,region:regOf(n)||'',etat,priorite,chantier:nomChantier,actes,perte:v.perte,
         ordre:v.ordre,rendement:v.rendement,stock:v.stock,prix:v.prix,besoin:v.besoin,manque:v.manque,
         prod:v.prod,depart:v.depart,recu:v.recu,vendu:v.vendu,perdu:v.perdu};
@@ -354,7 +375,7 @@ function installer() {
   }
 
   function gouvernement(f,x,m) {
-    const villes=iaVilles(f), d=(m+1)*30, g=C.budget(f,x,d);
+    const villes=iaVilles(f), d=(m+1)*30, g=natif()?null:C.budget(f,x,d);
     const actes=(page,id='')=>C.choix(f,x,page,id,m).map(a=>{
       const nom=['province','colonie'].includes(page)?a.nom.slice(ville(id).length+3):
         a.k==='train'?'Préparer un ravitaillement':a.nom;
@@ -366,7 +387,7 @@ function installer() {
         ...C.noms.map((nom,i)=>barre(nom,x.ordres[i],x.ordres[i]<35)),
         barre('Autorité',x.pouvoir,x.pouvoir<40||x.pouvoir>75),
         barre('Stabilité',x.paix,x.paix<40),
-        ligne('Recettes des institutions',signe(g.fisc)+' or / mois',g.fisc<0),
+        ...(g?[ligne('Recettes des institutions',signe(g.fisc)+' or / mois',g.fisc<0)]:[]),
         ligne('Tendance de stabilité',C.mouvements(x).cible+' / 100')
       ],
       note:'Les trois privilèges réunis rapportent 2 or de plus par mois si chaque ordre soutient le pouvoir à 50 ou plus.',
@@ -394,6 +415,17 @@ function installer() {
         actes:actes(col?'colonie':'province',n.id)};
     }).sort((a,b)=>Number(b.alerte)-Number(a.alerte)||b.pop-a.pop);
     const armee=C.armes(f).map(a=>{
+      if(natif()){
+        const id=String(a.id);
+        // Les numéros ne sont valables que pour ce catalogue. À la signature
+        // C.decider reconstitue C.choix et refuse tout acte indisponible.
+        const numeros=[...Object.keys(C.campagnes),'train'].map(action=>{
+          const nom=action==='train'?'Préparer un ravitaillement':C.campagnes[action];
+          return catalogue.push({nom,executer:()=>C.decider(f,{page:'armee',id,m,action})})-1;
+        });
+        return {id,nom:a.name,effectif:a.units.length,vivres:a.food??null,bagages:!!a.bag,
+          dehors:C.dehors(a),hiver:C.hiver(a,S.day),prochain:C.hiver(a,d),numeros};
+      }
       const food=a.food??armyFoodMax(a), reserve=Math.round(100*food/armyFoodMax(a));
       const autonomie=t=>Math.floor(food/a.units.length/C.consommation(a,x,t));
       return {id:String(a.id),nom:a.name,titre:C.campagnes[x.marche],sous:a.units.length+' régiments · '+
@@ -444,7 +476,7 @@ function installer() {
     const A=M.present(),choix=M.choix(A,f),d=M.moisSuivant(),R=M.calcul(d,A),T=M.compte(f,R);
     const x=C.etat(f),m=C.mois();
     const etat={...retour,generation:++generation,date:date(S.day),pays:sideName(f),cloture:date(d),
-      or:S.gold[f],solde:T.solde,paix:x.paix,pouvoir:x.pouvoir,
+      or:S.gold[f],...(natif()?{intendance:intendance(f,x,T)}:{solde:T.solde}),paix:x.paix,pouvoir:x.pouvoir,
       finances:finances(f,A,choix,d,R,T),marches:marches(f,A,choix,d,R),
       echanges:echanges(f,R),dernier:A.jour>0?{date:date(A.jour),echanges:echanges(f,A)}:null,
       ...gouvernement(f,x,m),cours:projection(()=>couronnes(f)),

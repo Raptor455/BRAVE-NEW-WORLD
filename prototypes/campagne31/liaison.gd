@@ -10,6 +10,7 @@ var debut := 0
 var tampon := PackedByteArray()
 var pret := false
 var mesures := []
+var marche := preload("res://deplacement.gd").new()
 var verification := 0
 
 func ouvrir(point: String):
@@ -46,7 +47,13 @@ func envoyer():
 		# Le moteur lit le fichier de test convenu au lancement pour F9.
 		var message := requete.duplicate()
 		message.erase("etape")
-		canal.store_line(JSON.stringify(message))
+		marche.preparer(message)
+		var ligne := JSON.stringify(message,"",true,true)
+		# Ne jamais saturer le tube non bloquant, même sur un ordre groupé.
+		if message.has("deplacements53") and ligne.to_utf8_buffer().size()>3800:
+			message.erase("deplacements53")
+			ligne=JSON.stringify(message,"",true,true)
+		canal.store_line(ligne)
 		canal.flush()
 
 func lire():
@@ -85,6 +92,7 @@ func lire():
 			if mesures.size()>=8192:
 				mesures=mesures.slice(4096)
 			mesures.append([cmd.type, duree, reponse.get("ms",0)])
+			marche.relever(reponse)
 			arrivee.emit(cmd,reponse,duree)
 			return
 	if Time.get_ticks_usec()-debut > 120000000:
@@ -104,6 +112,7 @@ func fermer():
 			canal.flush()
 		canal.close()
 		processus.clear()
+	marche.segments=[]
 	attente.clear()
 	requete = {}
 	tampon.clear()

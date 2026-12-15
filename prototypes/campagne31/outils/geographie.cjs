@@ -1,7 +1,7 @@
 'use strict';
 // Compiler les données de carte de la campagne initiale. Aucun cliché de la vue.
 // Les plans des bourgs sont les dessins transparents du jeu à leur taille au sol.
-const {ouvrir}=require('./campagne.cjs');
+const {ouvrir,signature,sha}=require('./campagne.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const cible=path.resolve(__dirname,'../donnees');
 const carte=path.resolve(__dirname,'../../../carte/monde');
@@ -103,9 +103,26 @@ function extraire(){
   return {chemins,villages,cites,pays,noms,proprietaires:N.map(n=>ownerN(n.i)),
     images:{foret:png(foret),provinces:png(carte),exploration:png(connuCarte),arbres:png(arbres)}};
 }
+// Grille complète, mer et enclaves comprises. Les séries conservent aussi
+// les cases sans ville (-1) que la carte d'affichage ne représente pas.
+function grilleProvinces(){
+  const {G,gw,gh,lab}=TLAB,series=[];
+  for(let i=0;i<lab.length;){
+    let fin=i+1;
+    while(fin<lab.length&&lab[fin]===lab[i])fin++;
+    series.push(lab[i],fin-i);
+    i=fin;
+  }
+  return {G,gw,gh,villes:N.filter(n=>!n.col).map(n=>[n.id,n.x,n.y]),series};
+}
 ouvrir(async({ev})=>{
   fs.mkdirSync(path.join(cible,'villes'),{recursive:true});
   fs.writeFileSync(path.join(cible,'.gdignore'),'');
+  const grille=await ev('('+grilleProvinces+')()');
+  const somme=sha(JSON.stringify(grille));
+  fichier('provinces55.json',{source:signature(process.env.BNW_MONDE),somme,grille});
+  console.log('Provinces',grille.gw,grille.gh,grille.villes.length,somme);
+  if(process.argv.includes('--provinces'))return;
   const {images,chemins,...index}=await ev('('+extraire+')()');
   for(const [nom,base] of Object.entries(images))ecrire(nom+'.png',Buffer.from(base,'base64'));
   fichier('monde.json',JSON.parse(fs.readFileSync(path.join(carte,'monde.json'),'utf8')));

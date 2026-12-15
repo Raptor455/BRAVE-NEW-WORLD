@@ -72,7 +72,7 @@ func _ready():
 	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
 	if pont.processus.is_empty():
 		incident_simulation("Simulation indisponible")
-	var banc := ["--v50","--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
+	var banc := ["--v55","--v50","--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison","--annee"]
 	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
 		essai = load("res://controle.gd").new()
 		add_child(essai)
@@ -114,6 +114,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		terrain.paysage.coupes=r.pontsCoupes
 		terrain.paysage.queue_redraw()
 	if r.has("proprietaires"):
+		if terrain.geo.proprietaires!=r.proprietaires:
+			terrain.invalider_relief()
 		terrain.geo.frontieres(r.proprietaires)
 		terrain.paysage.camera(true)
 	if r.has("partie"):
@@ -319,6 +321,7 @@ func action(cle: String):
 		"courbes":
 			courbes=not courbes
 			terrain.geo.mat.set_shader_parameter("courbes",courbes)
+			terrain.invalider_relief()
 		"atlas":
 			if pont.pret and not campagne.arret:
 				atlas.ouvrir()

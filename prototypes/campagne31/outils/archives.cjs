@@ -122,9 +122,9 @@ function ecrire(copie,prefixe){
   return nom;
 }
 
-// Le premier chargement et le pas d'essai ont lieu sur un deuxième moteur
-// hors ligne. Même une erreur profonde du moteur ne touche pas la campagne.
-async function examiner(copie){
+// Un contexte éphémère indépendant isole les sauvegardes et l'état de
+// l'essai sans démarrer un deuxième navigateur pendant la partie.
+async function examiner(copie,navigateur){
   const {ouvrir}=require('./campagne.cjs'),{connecter}=require('./simulation.cjs');
   return ouvrir(async api=>{
     const jouer=await connecter(api);
@@ -140,10 +140,10 @@ async function examiner(copie){
     const pas=await jouer({type:'pas',n:1});
     exiger(pas.jour>r.jour||!!pas.bataille,'Impossible de poursuivre cette campagne.');
     return r.date;
-  });
+  },{godot:true,navigateur});
 }
 
-function brancher(commander){
+function brancher(commander,navigateur=null){
   let apercu=null;
   return async req=>{
     if(!['inspecter','importer','exporter'].includes(req.type))return commander(req);
@@ -155,7 +155,7 @@ function brancher(commander){
       if(req.type==='inspecter'){
         apercu=null;
         const copie=lire();
-        const date=await examiner(copie);
+        const date=await examiner(copie,navigateur);
         apercu={...copie.archive,date};
         return {schema:1,archive:apercu};
       }

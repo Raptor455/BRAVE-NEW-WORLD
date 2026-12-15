@@ -3,6 +3,8 @@ extends Node2D
 # Les tracés de la campagne sont projetés une seule fois à l'export, puis
 # redessinés en coordonnées locales. Le déplacement transforme le nœud entier.
 const PAS = 128.0
+const SEUILS = [0.,.72,.89,1.15,2.1,3.4,1.15,1.94,0.,7.]
+const DOSSIER = "res://donnees/"
 const VOIES = [0.,.42,.29,.195,.135,.087,.094,.063,.0,.041]
 var carte
 var geo
@@ -21,18 +23,28 @@ var parcelles := []
 var gravures := {}
 var franchissements := []
 var coupes := []
+var derniere_position := Vector2.INF
+var dernieres_routes := true
+var derniere_revision := -1
+var fenetre := Rect2i()
+var cellules := []
+var candidats := {}
+var cites := []
 
 func _ready():
 	carte=get_parent()
 	geo=carte.geo
 	if not geo.disponibles:
 		return
-	var entrees: Array = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/traces.json"))
+	# Les gravures sont décodées pendant la préparation géométrique.
+	# Créer les textures sur le fil de la scène une fois les images prêtes.
+	var lecture := Thread.new()
+	var terroirs := FileAccess.file_exists(DOSSIER+"terroirs.json")
+	var parallele := terroirs and lecture.start(decoder_gravures)==OK
+	var entrees: Array = JSON.parse_string(FileAccess.get_file_as_string(DOSSIER+"traces.json"))
 	for v in entrees:
-		var pts := PackedVector2Array()
-		pts.resize(v[3].size()/2)
-		for k in pts.size():
-			pts[k]=Vector2(v[3][2*k],v[3][2*k+1])
+		# Le fichier contient des couples x,y avec la même précision que Vector2.
+		var pts := PackedFloat32Array(v[3]).to_byte_array().to_vector2_array()
 		if v[0]<=5:
 			# Adoucir la courbe des fleuves dans les limites du tracé relevé.
 			var r := PackedVector2Array([pts[0]])
@@ -54,20 +66,31 @@ func _ready():
 		var b := Vector2i((rectangle.end/PAS).floor())
 		for i in range(a.x,b.x+1):
 			for j in range(a.y,b.y+1):
-				case_de(Vector2i(i,j)).l.append(id)
+				case_de(Vector2i(i,j)).l[int(v[0])].append(id)
+	for n in geo.references.cites:
+		cites.append([Vector2(n.p[0],n.p[1]),n.rayon*166./50.,int(n.i)])
 	for v in geo.references.villages:
 		var p := Vector2(v[0][0],v[0][1])
 		case_de(Vector2i((p/PAS).floor())).v.append([p,v[1],v[2],int(v[3])])
-	preparer_terroirs()
+	if terroirs:
+		preparer_terroirs()
+		var images: Dictionary = lecture.wait_to_finish() if parallele else decoder_gravures()
+		for cle in images:
+			gravures[cle]=ImageTexture.create_from_image(images[cle])
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(false)
 
+static func decoder_gravures() -> Dictionary:
+	var images := {}
+	for cle in ["pieces","villages","passages"]:
+		var im := Image.load_from_file(DOSSIER+cle+".png")
+		im.generate_mipmaps()
+		images[cle]=im
+	return images
+
 func preparer_terroirs():
-	var dossier := "res://donnees/"
-	if not FileAccess.file_exists(dossier+"terroirs.json"):
-		return
-	var donnees: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(dossier+"terroirs.json"))
-	ecarts=FileAccess.get_file_as_bytes(dossier+"fermes.dat").to_vector2_array()
+	var donnees: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(DOSSIER+"terroirs.json"))
+	ecarts=FileAccess.get_file_as_bytes(DOSSIER+"fermes.dat").to_vector2_array()
 	for lot in donnees.index:
 		var cas: Dictionary=case_de(Vector2i(int(lot[0]),int(lot[1])))
 		cas.f=[int(lot[2]),int(lot[3])]
@@ -78,10 +101,6 @@ func preparer_terroirs():
 	for b in donnees.ponts:
 		var p: Vector2=carte.vec(b[1])
 		case_de(Vector2i((p/PAS).floor())).b.append([p,carte.vec(b[2]),b[3],b[0]])
-	for cle in ["pieces","villages","passages"]:
-		var im := Image.load_from_file(dossier+cle+".png")
-		im.generate_mipmaps()
-		gravures[cle]=ImageTexture.create_from_image(im)
 
 func recenser(cellule: Dictionary):
 	for b in cellule.b:
@@ -97,17 +116,19 @@ func recenser(cellule: Dictionary):
 func labours():
 	if gravures.is_empty():
 		return
+	var teinte := Color(1,1,1,.91*smoothstep(7.,18.,niveau))
 	for f in parcelles:
 		var axes: Transform2D=f[2]
 		axes.origin=f[0]
 		draw_set_transform_matrix(axes)
 		var cadre := Rect2(Vector2(f[1]%8,floori(f[1]/8.))*384,Vector2(384,384))
-		draw_texture_rect_region(gravures.pieces,Rect2(-3,-3,6,6),cadre,Color(1,1,1,.91*smoothstep(7.,18.,niveau)))
+		draw_texture_rect_region(gravures.pieces,Rect2(-3,-3,6,6),cadre,teinte)
 	draw_set_transform(Vector2.ZERO)
 
 func ouvrages():
 	if gravures.is_empty():
 		return
+	var teinte := Color(1,1,1,smoothstep(8.,16.,niveau))
 	for b in franchissements:
 		var p: Vector2=b[0]
 		var axe: Vector2=b[1]
@@ -118,13 +139,47 @@ func ouvrages():
 			draw_line(Vector2(-.1,.1),Vector2(.1,-.1),Color("ffdfad"),.06,true)
 		else:
 			var cadre := Rect2(192 if b[2] else 0,0,192,192)
-			draw_texture_rect_region(gravures.passages,Rect2(-.76,-.76,1.52,1.52),cadre,Color(1,1,1,smoothstep(8.,16.,niveau)))
+			draw_texture_rect_region(gravures.passages,Rect2(-.76,-.76,1.52,1.52),cadre,teinte)
 	draw_set_transform(Vector2.ZERO)
 
 func case_de(c: Vector2i) -> Dictionary:
 	if not cases.has(c):
-		cases[c]={"l":[],"v":[],"b":[]}
+		cases[c]={"l":[[],[],[],[],[],[],[],[],[],[]],"v":[],"b":[]}
 	return cases[c]
+
+func cadrer():
+	# Deux niveaux de zoom successifs couvrent souvent les mêmes cellules.
+	# Retenir une seule fenêtre et garder l'ordre de première rencontre des tracés.
+	var a := Vector2i((zone.position/PAS).floor())
+	var b := Vector2i((zone.end/PAS).floor())
+	var cadre := Rect2i(a,b-a+Vector2i.ONE)
+	if cadre==fenetre:
+		return
+	fenetre=cadre
+	cellules.clear()
+	candidats.clear()
+	for i in range(a.x,b.x+1):
+		for j in range(a.y,b.y+1):
+			var c: Dictionary = cases.get(Vector2i(i,j),{})
+			if c.is_empty():
+				continue
+			cellules.append(c)
+
+func traces(k: int) -> Array:
+	# Les petites routes sont nombreuses. Ne les parcourir qu'à l'échelle
+	# où elles deviennent visibles, même sur la première vue d'une région.
+	if not candidats.has(k):
+		var vus := PackedByteArray()
+		vus.resize(lignes.size())
+		vus.fill(0)
+		var choix := []
+		for c in cellules:
+			for id in c.l[k]:
+				if not vus[id]:
+					vus[id]=1
+					choix.append(lignes[id])
+		candidats[k]=choix
+	return candidats[k]
 
 func camera(force:=false):
 	if not geo or not geo.disponibles:
@@ -135,41 +190,38 @@ func camera(force:=false):
 	var vue: Rect2 = Rect2(carte.centre-carte.MILIEU/z,carte.TAILLE/z)
 	if not force and derniere_vue.encloses(vue) and absf(log(z/niveau))<.083 and absf(geo.poids-poids)<.05:
 		return
+	# Une notification du moteur peut renvoyer une liste de propriétaires
+	# identique. Les ponts coupés ont leur propre invalidation de dessin.
+	if force and z==niveau and geo.poids==poids and derniere_position==carte.centre \
+			and dernieres_routes==routes and derniere_revision==geo.revision_frontieres:
+		return
+	derniere_position=carte.centre
+	dernieres_routes=routes
+	derniere_revision=geo.revision_frontieres
 	niveau=z
 	poids=geo.poids
 	derniere_vue=vue.grow(155./z)
 	zone=derniere_vue.grow(7)
-	var a := Vector2i((zone.position/PAS).floor())
-	var b := Vector2i((zone.end/PAS).floor())
-	var indices := {}
+	cadrer()
 	visibles.clear()
 	franchissements.clear()
 	parcelles.clear()
-	for i in range(a.x,b.x+1):
-		for j in range(a.y,b.y+1):
-			var c: Dictionary = cases.get(Vector2i(i,j),{})
-			if c.is_empty():
-				continue
-			for id in c.l:
-				indices[id]=true
-			if niveau>6:
-				recenser(c)
-				for v in c.v:
-					if zone.has_point(v[0]):
-						visibles.append(v)
+	if niveau>6:
+		for c in cellules:
+			recenser(c)
+			for v in c.v:
+				if zone.has_point(v[0]):
+					visibles.append(v)
 	var lots := [[],[],[],[],[],[],[],[],[],[]]
-	for id in indices:
-		var m: Array = lignes[id]
-		var k: int = m[0]
-		if k==8:
-			if m[3]>=geo.proprietaires.size() or m[4]>=geo.proprietaires.size() or geo.proprietaires[m[3]]==geo.proprietaires[m[4]]:
-				continue
-		elif k<6:
-			if poids>.9 or z<[0.,.72,.89,1.15,2.1,3.4][k]:
-				continue
-		elif not routes or z<[0,0,0,0,0,0,1.15,1.94,0,7][k]:
+	var pays: Array = geo.proprietaires
+	for k in SEUILS.size():
+		if z<SEUILS[k] or (k<6 and poids>.9) or (k>=6 and k!=8 and not routes):
 			continue
-		if zone.intersects(m[1]):
+		for m in traces(k):
+			if not zone.intersects(m[1]):
+				continue
+			if k==8 and (m[3]>=pays.size() or m[4]>=pays.size() or pays[m[3]]==pays[m[4]]):
+				continue
 			lots[k].append(m[2])
 	groupes=lots
 	queue_redraw()
@@ -196,7 +248,7 @@ func _draw():
 	for k in range(1,6):
 		var l := maxf((2.2-k*.245)/z,VOIES[k])*rapport
 		for points in groupes[k]:
-			var p: PackedVector2Array=vers_pixel*points
+			var p: PackedVector2Array=points if rapport==1. else vers_pixel*points
 			if z>2.3:
 				if z>=16:
 					draw_polyline(p,Color("363e2e38"),l*2.5,true)
@@ -221,24 +273,27 @@ func _draw():
 	for v in visibles:
 		village(v)
 	if niveau>=3.4:
-		for n in geo.references.cites:
-			var p := Vector2(n.p[0],n.p[1])
-			if not zone.has_point(p):
+		for n in cites:
+			var p: Vector2 = n[0]
+			var w: float = n[1]
+			if not zone.has_point(p) or w*z<9:
 				continue
-			var w: float = n.rayon*166./50.
-			if w*z<9:
-				continue
-			var id := int(n.i)
-			if not plans.has(id):
-				var im := Image.load_from_file("res://donnees/villes/%d.png"%id)
+			var id: int = n[2]
+			var plan: ImageTexture = plans.get(id)
+			if plan:
+				# Conserver en priorité les plans encore visibles.
+				plans.erase(id)
+			else:
+				var im := Image.load_from_file(DOSSIER+"villes/%d.png"%id)
 				if not im:
 					continue
 				im.generate_mipmaps()
-				plans[id]=ImageTexture.create_from_image(im)
+				plan=ImageTexture.create_from_image(im)
 				villes_chargees+=1
-				if plans.size()>32:
-					plans.erase(plans.keys()[0])
-			draw_texture_rect(plans[id],Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),false,Color(1,1,1,smoothstep(8,19,w*z)))
+				if plans.size()>=32:
+					plans.erase(plans.keys().front())
+			plans[id]=plan
+			draw_texture_rect(plan,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),false,Color(1,1,1,smoothstep(8,19,w*z)))
 
 func cultures(v: Array):
 	var p: Vector2 = v[0]
