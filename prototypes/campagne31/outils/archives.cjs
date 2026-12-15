@@ -93,8 +93,10 @@ function repertoire(creer=false){
   return d;
 }
 
-function lire(){
-  const fichier=path.join(repertoire(),SOURCE);
+const NOM=/^(?:France|Avant-import)-1607-J\d{1,10}-[0-9a-f]{8}\.json$/;
+function lire(nom=SOURCE){
+  exiger(nom===SOURCE||NOM.test(nom));
+  const fichier=path.join(repertoire(),nom);
   const info=fs.lstatSync(fichier,{throwIfNoEntry:false});
   exiger(info?.isFile()&&!info.isSymbolicLink(),'Déposez une copie dans Archives/Importer.json.');
   exiger(info.size>0&&info.size<=MAX,'Taille de copie invalide.');
@@ -108,6 +110,23 @@ function lire(){
   }finally{fs.closeSync(fd)}
 }
 
+// La fenêtre de quatre entrées conserve les empreintes, jamais un chemin
+// transmis par l'interface. Les fichiers suspects restent intacts sur disque.
+function bibliotheque(page){
+  if(!fs.existsSync(dossier()))return {page:0,total:0,volumes:[]};
+  const d=repertoire();
+  const fichiers=fs.readdirSync(d).filter(n=>NOM.test(n)).flatMap(n=>{
+    const info=fs.lstatSync(path.join(d,n),{throwIfNoEntry:false});
+    return info?.isFile()&&!info.isSymbolicLink()?[{n,t:info.mtimeMs}]:[];
+  }).sort((a,b)=>b.t-a.t||a.n.localeCompare(b.n));
+  const total=fichiers.length;
+  page=Number.isSafeInteger(page)?Math.max(0,Math.min(page,Math.ceil(total/4)-1)):0;
+  const volumes=fichiers.slice(page*4,page*4+4).map(({n,t})=>{
+    const fiche={fichier:n,secours:n.startsWith('Avant-import'),heure:new Date(t).toTimeString().slice(0,8)};
+    try{return {...lire(n).archive,...fiche}}catch{return {...fiche,invalide:true}}
+  });
+  return {page,total,volumes};
+}
 async function produire(commander){
   const r=await commander({type:'sauver'});
   exiger(typeof r.partie==='string'&&!r.refus,'Export indisponible en cours de bataille.');
@@ -144,25 +163,41 @@ async function examiner(copie,navigateur){
 }
 
 function brancher(commander,navigateur=null){
-  let apercu=null;
+  let apercu=null,volumes=[];
   return async req=>{
-    if(!['inspecter','importer','exporter'].includes(req.type))return commander(req);
+    if(!['inspecter','importer','exporter','bibliotheque'].includes(req.type))return commander(req);
     try{
+      if(req.type==='bibliotheque'){
+        apercu=null;
+        volumes=[];
+        const rayon=bibliotheque(req.page);
+        volumes=rayon.volumes;
+        return {schema:1,rayon};
+      }
       if(req.type==='exporter'){
         const copie=await produire(commander);
         return {schema:1,archive:{...copie.archive,fichier:ecrire(copie,'France')}};
       }
       if(req.type==='inspecter'){
         apercu=null;
-        const copie=lire();
+        let fichier=SOURCE;
+        const local=Object.hasOwn(req,'rang');
+        let choix;
+        if(local){
+          choix=Number.isInteger(req.rang)?volumes[req.rang]:null;
+          exiger(choix&&!choix.invalide&&req.empreinte===choix.empreinte,'Rouvrez la liste des archives.');
+          fichier=choix.fichier;
+        }
+        const copie=lire(fichier);
+        if(local)exiger(copie.archive.empreinte===choix.empreinte,'La copie a changé. Rouvrez la liste.');
         const date=await examiner(copie,navigateur);
-        apercu={...copie.archive,date};
+        apercu={...copie.archive,date,fichier};
         return {schema:1,archive:apercu};
       }
       const vu=apercu;
       apercu=null;
       exiger(vu&&req.empreinte===vu.empreinte,'Vérifiez la copie avant de confirmer.');
-      const copie=lire();
+      const copie=lire(vu.fichier);
       exiger(copie.archive.empreinte===vu.empreinte,'La copie a changé. Vérifiez-la de nouveau.');
       const precedente=await produire(commander);
       const avant=ecrire(precedente,'Avant-import');

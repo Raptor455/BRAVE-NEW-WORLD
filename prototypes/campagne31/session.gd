@@ -6,6 +6,7 @@ var attente := ""
 var message := ""
 var copie := {}
 var confirmer := ""
+var rayon := {}
 
 func ouvrir(j):
 	j.vitesse=0
@@ -14,24 +15,30 @@ func ouvrir(j):
 	j.annuler()
 	j.survol=""
 	ouverte=true
+	rayon={}
 	confirmer=""
 	message=""
 	copie={}
 
 func fermer():
 	ouverte=false
+	rayon={}
 	confirmer=""
 	copie={}
 
 func recevoir(j,cmd: Dictionary,r: Dictionary) -> bool:
-	if not cmd.type in ["inspecter","importer","exporter"]:
+	if not cmd.type in ["inspecter","importer","exporter","bibliotheque"]:
 		return false
 	attente=""
 	if r.has("refus"):
 		copie={}
 		message=r.refus
 		return true
+	if cmd.type=="bibliotheque":
+		rayon=r.rayon
+		return true
 	if cmd.type=="exporter":
+		rayon={}
 		message="Copie créée dans Archives/"+r.archive.fichier
 		return true
 	if cmd.type=="inspecter":
@@ -49,6 +56,7 @@ func action(j,cle: String):
 		fermer()
 		return
 	if cle=="non":
+		message=""
 		confirmer=""
 		copie={}
 		return
@@ -61,7 +69,24 @@ func action(j,cle: String):
 	if not j.pont.pret or not j.pont.libre():
 		message="La campagne finit de se préparer."
 		return
+	message=""
+	if cle.begins_with("choix/") and rayon and j.coop.is_empty():
+		var i := cle.get_slice("/",1).to_int()
+		if i>=0 and i<rayon.volumes.size() and rayon.volumes[i].has("empreinte"):
+			copie={}
+			attente="inspecter"
+			j.pont.ajouter({"type":"inspecter","rang":i,"empreinte":rayon.volumes[i].empreinte})
+		return
 	match cle:
+		"menu":
+			rayon={}
+			copie={}
+		"bibliotheque","precedente","suivante":
+			if j.coop.is_empty():
+				copie={}
+				var num := 0 if cle=="bibliotheque" else int(rayon.get("page",0))+(1 if cle=="suivante" else -1)
+				attente="bibliotheque"
+				j.pont.ajouter({"type":attente,"page":num})
 		"inspecter","exporter":
 			copie={}
 			attente=cle
@@ -82,64 +107,132 @@ func action(j,cle: String):
 func entree(j,e):
 	if e is InputEventMouseMotion:
 		j.survol=j.vue.cible(e.position)
-	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not e.double_click:
 		var cle: String=j.vue.cible(e.position)
 		if cle.begins_with("session:"):
 			action(j,cle.trim_prefix("session:"))
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F2,KEY_ESCAPE]:
 		action(j,"retour")
 
+func frontispice(v):
+	var j=v.jeu
+	j.revue.horizon(v)
+	v.draw_texture_rect(j.revue.paysage,Rect2(284,214,380,146),false)
+	v.draw_texture_rect(v.gravure.ville(j.villes.paris),Rect2(491,222,163,111),false)
+	var u: Dictionary=j.troupes.get(j.choix,{})
+	var clefs: Array=u.get("rangs",[])
+	var drapeau=v.gravure.enseigne()
+	if not clefs.is_empty():
+		var plan: Dictionary=j.armees.planches.get(clefs[0],{})
+		if plan:
+			if plan.drapeau:
+				drapeau=plan.drapeau
+			for k in 2:
+				j.armees.silhouette(v,plan,0,2*k,Vector2(409+k*87,341+k*6),118.)
+	v.draw_line(Vector2(313,225),Vector2(313,345),Color("533325"),3.,true)
+	v.draw_circle(Vector2(313,225),4,Color("855e38"),true,-1,true)
+	j.armees.pavillon(v,drapeau,Vector2(313,229),84.,0)
+	v.boite(Rect2(283,213,382,148),Color.TRANSPARENT,v.CUIVRE,2)
+
+func menu(v):
+	var j=v.jeu
+	var simple: bool=j.coop.is_empty()
+	v.mot(Vector2(731,174),"Archives de la Couronne" if simple else "Coopération locale",27,v.IVOIRE,v.titre)
+	if not simple:
+		for k in 5:
+			var ligne: String=["Chaque poste choisit ses propres marches.","L’hôte fait avancer le temps pour les deux.","Préparez vos ordres pendant la pause.","Quitter un poste suspend la session.","Le point de l’hôte reste jouable en solo."][k]
+			v.mot(Vector2(732,258+k*46),ligne,17,v.PALE)
+		return
+	if not copie.is_empty():
+		confirmation(v)
+		return
+	v.mot(Vector2(732,207),"Chaque export conserve une nouvelle version de la campagne.",16,v.PALE)
+	v.bouton(Rect2(732,242,562,54),"session:exporter","Créer une archive datée",true,17)
+	v.bouton(Rect2(732,308,562,54),"session:bibliotheque","Feuilleter mes archives",false,17)
+	v.draw_line(Vector2(732,398),Vector2(1294,398),v.TRAIT)
+	v.mot(Vector2(732,444),"Importer depuis une autre édition",22,v.IVOIRE,v.titre)
+	v.mot(Vector2(732,484),"Placez la copie d’une campagne de France en solo, hors bataille,",16,v.PALE)
+	v.mot(Vector2(732,513),"dans Archives/Importer.json, puis lancez la vérification.",16,v.PALE)
+	v.bouton(Rect2(732,550,562,48),"session:inspecter","Vérifier la copie à importer",false,16)
+
+func confirmation(v):
+	v.mot(Vector2(732,214),copie.fichier,15,v.PALE,v.gras)
+	v.boite(Rect2(732,242,562,128),v.NUIT,v.CUIVRE,4)
+	v.mot(Vector2(753,289),copie.date,24,v.IVOIRE,v.titre)
+	v.mot(Vector2(753,338),"%s hommes    ·    %d navires    ·    %d or"%[v.entier(copie.hommes),copie.navires,copie.or],17,v.PALE)
+	v.mot(Vector2(732,412),"Copie vérifiée en session isolée.",17,Color("9ce3bf"),v.gras)
+	v.mot(Vector2(732,455),"Votre partie actuelle sera conservée automatiquement.",16,v.IVOIRE)
+	v.mot(Vector2(732,481),"Vous la retrouverez sous « Avant import » dans vos archives.",16,v.PALE)
+	v.bouton(Rect2(732,530,362,56),"session:importer","Charger cette copie",true,17)
+	v.bouton(Rect2(1106,530,188,56),"session:non","Annuler",false,16)
+
+func bibliotheque(v):
+	var nb := int(rayon.total)
+	v.mot(Vector2(731,171),"Mes archives",27,v.IVOIRE,v.titre)
+	v.bouton(Rect2(1095,139,199,43),"session:menu","Retour au menu",false,15)
+	v.mot(Vector2(732,207),"Les plus récentes d’abord    ·    %d "%nb+("copie" if nb==1 else "copies"),15,v.PALE)
+	for i in rayon.volumes.size():
+		var a: Dictionary=rayon.volumes[i]
+		var ligne := Rect2(731,226+88*i,564,79)
+		v.boite(ligne,Color("142f39"),v.TRAIT,5)
+		var p := ligne.position+Vector2(16,29)
+		if a.get("invalide",false):
+			v.mot(p,"Copie illisible",16,Color("ff9e78"),v.gras)
+			v.mot(p+Vector2(0,29),a.fichier,14,v.PALE)
+			continue
+		var nature := "Avant import" if a.secours else "Export"
+		v.mot(p,preload("res://calendrier.gd").date(a.jour),19,v.IVOIRE,v.titre)
+		v.mot(p+Vector2(174,0),nature+"   ·   "+a.heure,14,v.OR,v.gras)
+		v.mot(p+Vector2(0,30),"%s hommes   ·   %d navires   ·   %s or"%[v.entier(a.hommes),a.navires,v.entier(a.or)],15,v.PALE)
+		v.bouton(Rect2(ligne.position+Vector2(425,16),Vector2(124,47)),"session:choix/"+str(i),"Vérifier",false,16)
+	if nb==0:
+		v.mot(Vector2(1012,371),"Aucune archive dans cette édition",21,v.IVOIRE,v.titre,true)
+		v.bouton(Rect2(813,417,394,48),"session:exporter","Créer la première archive",true,16)
+	if nb>4:
+		v.mot(Vector2(1012,614),"Page %d / %d"%[rayon.page+1,ceili(nb/4.)],15,v.PALE,v.gras,true)
+		if rayon.page>0:
+			v.bouton(Rect2(731,585,172,43),"session:precedente","‹   Précédente",false,15)
+		if (rayon.page+1)*4<nb:
+			v.bouton(Rect2(1123,585,172,43),"session:suivante","Suivante   ›",false,15)
+
 func dessiner(v):
 	if not ouverte:
 		return
 	var j=v.jeu
 	var simple: bool=j.coop.is_empty()
-	v.draw_rect(Rect2(0,0,1600,900),Color("041017ac"))
+	v.draw_rect(Rect2(0,0,1600,900),Color("041017b6"))
 	v.zone(Rect2(0,0,1600,900),"fond")
-	v.boite(Rect2(363,122,874,652),v.NUIT,v.OR,11,true)
-	v.mot(Vector2(800,170),"B R A V E   N E W   W O R L D",15,v.OR,v.titre,true)
-	v.mot(Vector2(800,211),"Campagne de France",31,v.IVOIRE,v.titre,true)
-	v.mot(Vector2(800,241),j.campagne.date+"    ·    "+v.entier(j.campagne.or)+" or    ·    "+("Solo" if simple else "Coopération locale"),17,v.PALE,v.texte,true)
-	v.draw_line(Vector2(402,267),Vector2(1198,267),v.TRAIT)
-	v.mot(Vector2(405,304),"POINT DE REPRISE",15,v.OR,v.gras)
+	v.ecrin(Rect2(244,97,1112,706))
+	v.draw_texture_rect(v.gravure.ecu(),Rect2(277,122,67,76),false)
+	v.mot(Vector2(361,151),"B R A V E   N E W   W O R L D",14,v.OR,v.gras)
+	v.mot(Vector2(361,185),"Campagne de France",26,v.IVOIRE,v.titre)
+	frontispice(v)
+	v.mot(Vector2(474,396),j.campagne.date+"    ·    "+v.entier(j.campagne.or)+" or",20,v.IVOIRE,v.titre,true)
+	v.draw_line(Vector2(284,419),Vector2(664,419),v.TRAIT)
+	v.draw_line(Vector2(699,138),Vector2(699,631),v.TRAIT)
+	v.mot(Vector2(285,455),"POINT DE REPRISE RAPIDE",14,v.OR,v.gras)
 	if j.partenaire:
-		v.mot(Vector2(405,357),"L’hôte peut conserver la partie.",16,v.PALE)
+		v.mot(Vector2(285,510),"L’hôte peut conserver la partie.",16,v.PALE)
 	else:
-		v.bouton(Rect2(404,322,328,47),"session:sauver","Enregistrer   ·   F5",true,17)
+		v.bouton(Rect2(284,473,380,43),"session:sauver","Enregistrer   ·   F5",false,16)
 	if simple:
 		var present := FileAccess.file_exists(j.POINT)
-		v.bouton(Rect2(404,380,328,47),"session:charger" if present else "fond","Charger   ·   F9" if present else "Aucun point enregistré",false,16)
-		v.bouton(Rect2(404,438,328,47),"session:reprise","Recommencer le 1er mars",false,16)
-		v.mot(Vector2(404,526),"F5 remplace le point de cette édition.",15,v.PALE)
-		v.mot(Vector2(404,551),"Un export crée une copie supplémentaire.",15,v.PALE)
-		v.mot(Vector2(785,304),"COPIES DE CAMPAGNE",15,v.OR,v.gras)
-		if copie.is_empty():
-			v.bouton(Rect2(785,322,409,47),"session:exporter","Exporter la campagne en JSON",false,16)
-			v.bouton(Rect2(785,380,409,47),"session:inspecter","Vérifier une copie à importer",false,16)
-			v.mot(Vector2(785,467),"Placez une copie de votre partie solo dans",16,v.PALE)
-			v.mot(Vector2(785,494),"Archives/Importer.json",17,v.IVOIRE,v.gras)
-			v.mot(Vector2(785,526),"France en 1607, hors bataille. La vérification",15,v.PALE)
-			v.mot(Vector2(785,551),"se déroule dans une deuxième session isolée.",15,v.PALE)
-		else:
-			v.mot(Vector2(785,346),copie.format+"   ·   "+copie.date,20,v.IVOIRE,v.titre)
-			v.mot(Vector2(785,381),"%s hommes    ·    %d navires    ·    %d or"%[v.entier(copie.hommes),copie.navires,copie.or],16,v.PALE)
-			v.mot(Vector2(785,423),"La partie en cours sera conservée dans Archives.",15,v.OR)
-			v.bouton(Rect2(785,452,409,48),"session:importer","Charger cette copie",true,16)
-			v.bouton(Rect2(785,510,409,43),"session:non","Annuler")
+		v.bouton(Rect2(284,526,380,43),"session:charger" if present else "fond","Charger   ·   F9" if present else "Aucun point enregistré",false,16)
+		v.bouton(Rect2(284,579,380,43),"session:reprise","Recommencer le 1er mars",false,16)
+	if rayon and not copie:
+		bibliotheque(v)
 	else:
-		v.mot(Vector2(780,305),"DEUX GÉNÉRAUX, UNE CAMPAGNE",15,v.OR,v.gras)
-		for k in 5:
-			var ligne: String=["Chaque poste choisit ses propres marches.","L’hôte fait avancer le temps pour les deux.","Préparez vos ordres pendant la pause.","Quitter un poste suspend la session.","Le point de l’hôte reste jouable en solo."][k]
-			v.mot(Vector2(780,346+k*32),ligne,16,v.PALE)
-	v.draw_line(Vector2(402,583),Vector2(1198,583),v.TRAIT)
+		menu(v)
+	v.draw_line(Vector2(284,646),Vector2(1316,646),v.TRAIT)
 	if not confirmer.is_empty():
-		v.mot(Vector2(800,622),"Remplacer la partie en cours ? Toute progression non enregistrée sera perdue.",17,v.OR,v.gras,true)
-		v.bouton(Rect2(463,659,313,55),"session:non","Annuler",true,17)
-		v.bouton(Rect2(794,659,340,55),"session:oui","Recommencer" if confirmer=="reprise" else "Charger la sauvegarde",false,17)
+		v.mot(Vector2(800,684),"Remplacer la partie en cours ? Toute progression non enregistrée sera perdue.",17,v.OR,v.gras,true)
+		v.bouton(Rect2(463,711,313,54),"session:non","Annuler",true,17)
+		v.bouton(Rect2(794,711,340,54),"session:oui","Recommencer" if confirmer=="reprise" else "Charger la sauvegarde",false,17)
 	elif not attente.is_empty():
-		v.mot(Vector2(800,651),"Vérification dans une session distincte…" if attente=="inspecter" else "Traitement de la copie…",21,v.OR,v.titre,true)
-		v.mot(Vector2(800,690),"La campagne reste en pause.",16,v.PALE,v.texte,true)
+		v.mot(Vector2(800,704),"Vérification dans une session distincte…" if attente=="inspecter" else "Traitement des archives…",21,v.OR,v.titre,true)
+		v.mot(Vector2(800,743),"La campagne reste en pause.",16,v.PALE,v.texte,true)
 	else:
-		v.mot(Vector2(800,622),message if message else "V40    ·    Godot 4    ·    Édition d’essai hors ligne    ·    Profil séparé",16,v.OR,v.texte,true)
-		v.bouton(Rect2(463,659,313,55),"session:aide","Commandes   ·   F1",false,17)
-		v.bouton(Rect2(794,659,340,55),"session:retour","Retour à la carte   ·   Échap",true,17)
+		var infos := "Le point F5 est commun aux éditions du même profil. Les archives restent dans le dossier de cette édition." if simple else "L’hôte peut reprendre la campagne en solo."
+		v.mot(Vector2(800,684),j.armees.court(v,message if message else infos,1010,16,v.texte),16,v.OR,v.texte,true)
+		v.bouton(Rect2(463,711,313,54),"session:aide","Commandes   ·   F1",false,17)
+		v.bouton(Rect2(794,711,340,54),"session:retour","Retour à la carte   ·   Échap",true,17)
