@@ -144,9 +144,51 @@ function installer(){
     if(modale&&$('modal').hidden&&!$('bnwListe')&&!(sel?.v!=null||sel?.fort!=null||sel?.a||sel?.n!=null))
       return fermer();
   }
+  // Les trois hypothèses utilisent les fonctions de revenu actives en 1607.
+  // Comparer ne fait pas avancer le calendrier et rétablit toujours le taux.
+  function comptes(){
+    ecoInit();
+    const villes=N.filter(n=>!n.col&&ownerN(n.i)===ME()&&exKnown(ME(),n.x,n.y));
+    const actif=S.tax,regimes={};
+    const projection=marches22.calcul(marches22.moisSuivant(),marches22.present());
+    try{
+      for(const taux of ['bas','norm','haut']){
+        S.tax=taux;
+        const bilan=marches22.compte(ME(),projection),i=bilan.I,e=bilan.engagements[1];
+        regimes[taux]={recettes:i.inc+Math.max(0,e),depenses:i.up+Math.max(0,-e),solde:bilan.solde,
+          villes:villes.map(n=>{
+            const q=S.bq[n.id];
+            return {id:n.id,nom:n.n,region:regOf(n)||'',ordre:Math.round(S.ord[n.id]??ordTarget(n)),
+              cible:Math.round(ordTarget(n)),revenu:townIncome(n),port:!!n.port,
+              travaux:q&&BLD[q.k]?BLD[q.k].n+' · '+Math.ceil(q.d)+' j':'',
+              equipement:Object.keys(BLD).filter(k=>bl(n.id,k)).map(k=>BLD[k].n+(bl(n.id,k)>1?' '+bl(n.id,k):''))};
+          })};
+      }
+    }finally{S.tax=actif}
+    return {vue:++vue,rubrique,or:S.gold[ME()],actif,regimes,commerce:window.comptes102?.(ME())||{}};
+  }
+  function fiscalite(r){
+    if(r.action==='ouvrir'){
+      if(S.compagnie||depart)return fermer('Registre réservé aux couronnes.');
+      retirer();rubrique='comptes';
+    }else{
+      if(r.vue!==vue)return {attendre:true};
+      if(r.action==='signer'&&['bas','norm','haut'].includes(r.taux)){
+        S.tax=r.taux;
+        renderAll();
+      }
+      if(r.action==='localiser'){
+        const n=N[NI[r.ville]];
+        if(n&&!n.col&&ownerN(n.i)===ME()&&exKnown(ME(),n.x,n.y))
+          return {...fermer(),situer:[n.x,n.y]};
+      }
+    }
+    return comptes();
+  }
   window.registres100=r=>{
     try{
       if(r.action==='fermer')return fermer();
+      if(r.action==='ouvrir'?r.cle==='comptes':rubrique==='comptes')return fiscalite(r);
       if(r.action==='ouvrir'){
         const fin=ouvrir(r);if(fin)return fin;
       }else{
@@ -166,7 +208,7 @@ function installer(){
 function relier(page,commander){
   return async req=>{
     const r=await commander(req);
-    if(r.registres?.vue){
+    if(r.registres?.vue&&!r.registres.regimes){
       try{
         const image=await page.screenshot({type:'png',clip:{x:258,y:76,width:1320,height:758},timeout:5500});
         r.registres.png=image.toString('base64');

@@ -14,6 +14,31 @@ var regle := 0.
 var origine := Vector2.INF
 var anneaux := []
 var reperes := []
+var points := PackedVector2Array()
+var proches := []
+var fenetre := Rect2()
+var source := []
+var largeurs := {}
+
+# Conserver une marge autour du cadre. Au panoramique on ne parcourt
+# plus toutes les villes de l'Atlantique à chaque image.
+func cadrer(carte,lieux: Array,z: float):
+	if not is_same(source,lieux):
+		source=lieux
+		fenetre=Rect2()
+		largeurs.clear()
+		points.clear()
+		for n in lieux:
+			points.append(carte.vec(n.p))
+	var demi := Vector2(840,500)/z
+	var champ := Rect2(cadre-demi,demi*2)
+	if fenetre.encloses(champ) and fenetre.size.x<champ.size.x*3:
+		return
+	fenetre=champ.grow(190./z)
+	proches.clear()
+	for i in points.size():
+		if fenetre.has_point(points[i]):
+			proches.append(source[i])
 
 func identifier(c, point: Vector2) -> String:
 	if c.centre!=cadre or c.zoom!=echelle:
@@ -125,7 +150,19 @@ func dessiner(v):
 	var souris: Vector2=v.get_local_mouse_position()
 	if jeu.survol.is_empty() and not jeu.cartes.mesurer:
 		survol=zone_choisie
-	for n in jeu.campagne.lieux:
+	cadrer(carte,jeu.campagne.lieux,z)
+	var ateliers := {}
+	var grues := {}
+	for a in jeu.campagne.get("travauxVilles",[]):
+		if jeu.campagne.jour<a.fin:
+			ateliers[a.id]="Chantier · "+a.nom
+			grues[a.id]=true
+		else:
+			ateliers[a.id]=a.nom
+	for a in jeu.campagne.get("chantiers",[]):
+		ateliers[a.ville]="Chantier naval"
+		grues[a.ville]=true
+	for n in proches:
 		if loin and not n.capitale:
 			continue
 		var p: Vector2=carte.ecran(n.p)
@@ -137,12 +174,14 @@ func dessiner(v):
 		for entree in lot:
 			var n: Dictionary=entree[0]
 			var p: Vector2=entree[1]
-			var large := (84. if n.capitale else (62. if n.taille>=2 else 44.))*smoothstep(.82,2.45,z)
+			var large := (96. if n.capitale else (76. if n.taille>=2 else 55.))*smoothstep(.82,2.45,z)
 			large*=1.-smoothstep(6.,11.,z)
 			var dessin := Rect2(p-Vector2(large*.5,large*.54),Vector2(large,large*.682))
 			var couleur: Color=carte.geo.couleurs.get(n.pays,Color("8f6356"))
 			if not politique and large>20. and possible(dessin.grow(-3),pris):
 				v.draw_texture_rect(v.gravure.ville(n),dessin,false)
+				if n.id in grues:
+					v.draw_texture_rect(v.gravure.chantier(),Rect2(dessin.position+Vector2(large*.01,0),Vector2.ONE*large*.46),false)
 				silhouettes[n.id]=dessin
 				pris.append(dessin.grow(-2))
 			elif z<8 or politique:
@@ -165,8 +204,15 @@ func dessiner(v):
 			var detail: bool=lecture and (not loin or n.capitale)
 			if detail:
 				distances[n.id]=mesure(jeu,n)
-			var largeur: float=ceilf(v.titre.get_string_size(nom,HORIZONTAL_ALIGNMENT_LEFT,-1,taille).x)+18+(20 if pictogramme else 0)
+			var cle: String=nom+str(taille)
+			if not largeurs.has(cle):
+				largeurs[cle]=ceilf(v.titre.get_string_size(nom,HORIZONTAL_ALIGNMENT_LEFT,-1,taille).x)
+			var largeur: float=largeurs[cle]+20+(20 if pictogramme else 0)
+			var activite: String=ateliers.get(n.id,"") if z>=1.35 and not detail and n.pays==jeu.campagne.pays else ""
 			var h := 28 if n.capitale else 24
+			if activite:
+				h+=19
+				largeur=maxf(largeur,v.gras.get_string_size(activite,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+18)
 			if detail:
 				h+=19
 				largeur=maxf(largeur,89.)
@@ -188,12 +234,21 @@ func dessiner(v):
 				if pointe or active:
 					sol=Color("163e4b")
 					filet=Color("ffdf8c")
-				v.boite(rect,sol,filet,4)
-				var texte := rect.position+Vector2(largeur*.5,(h-19 if detail else h)*.5+taille*.34)
+				var parchemin: bool=n.pays==jeu.campagne.pays and not politique and not (pointe or active or detail)
+				if parchemin:
+					sol=Color("f5dfab")
+					filet=Color("60401f")
+				v.boite(rect,sol,filet,3)
+				if parchemin:
+					v.draw_line(rect.position+Vector2(3,2),Vector2(rect.end.x-3,rect.position.y+2),Color("fff5cf"),1.)
+					v.draw_line(Vector2(rect.position.x+3,rect.end.y-3),rect.end-Vector2(3,3),Color("b88949"),1.)
+				var texte := rect.position+Vector2(largeur*.5,(h-19 if detail or activite else h)*.5+taille*.34)
 				if pictogramme:
-					v.icone("couronne" if n.capitale else "marine",rect.position+Vector2(14,14 if n.capitale else 12),16,v.OR)
+					v.icone("couronne" if n.capitale else "marine",rect.position+Vector2(14,14 if n.capitale else 12),16,Color("80401d") if parchemin else v.OR)
 					texte.x+=10
-				v.mot(texte,nom,taille,v.IVOIRE,v.titre,true)
+				v.mot(texte,nom,taille,Color("2a241e") if parchemin else v.IVOIRE,v.titre,true)
+				if activite:
+					v.mot(Vector2(rect.get_center().x,rect.end.y-7),activite,13,Color("73301e") if parchemin else v.OR,v.gras,true)
 				if detail:
 					v.mot(Vector2(rect.get_center().x,rect.end.y-5),("%.1f km"%distances[n.id]).replace(".",","),14,Color("aee7db"),v.gras,true)
 				break

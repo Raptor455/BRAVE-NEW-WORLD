@@ -4,7 +4,7 @@ extends RefCounted
 # Aucun exemple ne valide d'ordre ou de paiement.
 var chapitre := 0
 var touches := false
-const TITRES := ["Les armées","Les marchés","La marine","Le calendrier","Les archives"]
+const TITRES := ["Les armées","Les marchés","La marine","Le calendrier","Les archives","Les impôts"]
 const LECONS := [
 	["La route de Rouen","Une colonne avance au rythme de ses unités les plus lentes.",
 	"Une marche forcée gagne du temps au prix de la fatigue.",
@@ -22,10 +22,14 @@ const LECONS := [
 	"Décidez quels événements suspendront la campagne.",
 	["Dans les dépêches, activez une pause.","Choisissez un jour à venir dans le calendrier.","Avancez jusqu’à la date ou à la première alerte."],
 	"Une arrivée peut interrompre le temps plus tôt.","Régler les dépêches   ·   Y"],
-	["Les chemins du retour","F5 remplace le dernier point de reprise de votre profil.",
-	"Une archive datée garde une copie supplémentaire.",
+	["Les chemins du retour","F5 conserve le point précédent comme copie de secours.",
+	"F9 tente le secours si le dernier point est illisible.",
 	["Créez une archive dans le menu Partie.","Feuilletez les copies et vérifiez la date.","Chargez la partie de votre choix."],
-	"Un import préserve la campagne précédente.","Ouvrir le menu Partie   ·   F2"]
+	"Un import préserve la campagne précédente.","Ouvrir le menu Partie   ·   F2"],
+	["Le prix de l’impôt","Des impôts lourds augmentent les recettes immédiates.",
+	"Une baisse de l’ordre peut ensuite réduire le rendement.",
+	["Choisissez un taux pour simuler la clôture.","Triez par cible pour repérer les villes fragiles.","Comparez le solde à celui de l’édit en vigueur."],
+	"Seule la signature applique le nouveau taux.","Ouvrir la Chambre des comptes   ·   F7"]
 ]
 
 func disponible(j) -> bool:
@@ -36,6 +40,7 @@ func disponible(j) -> bool:
 		1: return not j.partenaire
 		2: return j.coop.is_empty() and not j.marine.escadres.is_empty()
 		4: return j.coop.is_empty()
+		5: return j.coop.is_empty() and not j.campagne.get("capitaine",false)
 	return true
 
 func agir(j,cle: String):
@@ -50,7 +55,7 @@ func agir(j,cle: String):
 		return
 	j.aide=false
 	j.glisse=false
-	if chapitre in [0,1] and j.marine.active:
+	if chapitre in [0,1,5] and j.marine.active:
 		j.action("marine")
 	match chapitre:
 		0: j.action("fiche")
@@ -66,12 +71,34 @@ func agir(j,cle: String):
 				j.registre.depeches.actif=true
 				j.registre.depeches.page=0
 		4: j.action("gestion")
+		5: j.bureaux.ouvrir("comptes")
 
 func frise(v):
 	var j=v.jeu
 	var g=v.gravure
 	var r := Rect2(195,287,641,239)
-	if chapitre==2:
+	var ville: Dictionary=j.villes.get("paris",{})
+	for n in j.villes.values():
+		if n.get("capitale",false) and n.pays==j.campagne.pays:
+			ville=n
+			break
+	if ville.is_empty() and not j.villes.is_empty():
+		ville=j.villes.values()[0]
+	if chapitre==5:
+		v.boite(r,Color("0b2028"),v.TRAIT)
+		for i in 2:
+			var x:=210+i*304
+			v.boite(Rect2(x,299,301,213),Color("ecd7a8"),Color("ad8156"),4,true)
+			v.boite(Rect2(x+8,307,284,196),Color.TRANSPARENT,Color("b69566"),3)
+			for k in 5:
+				v.draw_line(Vector2(x+23,382+23*k),Vector2(x+276,382+23*k),Color("896e4644"))
+		v.draw_texture_rect(v.blason(),Rect2(318,327,81,95),false)
+		v.mot(Vector2(358,467),"Édit du royaume",23,Color("452e23"),v.titre,true)
+		v.mot(Vector2(664,351),"Ordre visé",23,Color("452e23"),v.titre,true)
+		for k in 3:
+			v.mot(Vector2(544,393+k*34),["Allégés","Ordinaires","Lourds"][k],18,Color("432f21"),v.gras)
+			v.mot(Vector2(738,393+k*34),["+8","0","−12"][k],19,Color("793728"),v.titre,true)
+	elif chapitre==2:
 		var rade=j.marine.voiles
 		v.draw_texture_rect(rade.rade(g),r,false)
 		for pose in [[663,442,126],[272,448,112],[380,465,172],[529,499,256]]:
@@ -81,12 +108,13 @@ func frise(v):
 	else:
 		j.revue.horizon(v)
 		v.draw_texture_rect(j.revue.paysage,r,false)
-		if chapitre==1:
-			v.draw_texture_rect(g.ville(j.villes.paris),Rect2(320,310,259,176),false)
+		if chapitre==1 and not ville.is_empty():
+			v.draw_texture_rect(g.ville(ville),Rect2(320,310,259,176),false)
 			for maison in [[217,400,126],[652,380,148],[579,430,87]]:
 				v.draw_texture_rect(g.hameau(maison[2]>130),Rect2(maison[0],maison[1],maison[2],maison[2]*.73),false)
 		else:
-			v.draw_texture_rect(g.ville(j.villes.paris),Rect2(603,337,191,130),false)
+			if not ville.is_empty():
+				v.draw_texture_rect(g.ville(ville),Rect2(603,337,191,130),false)
 			var u: Dictionary=j.troupes.get(j.choix,{})
 			var rangs: Array=u.get("rangs",[])
 			var drapeau=g.enseigne()
@@ -127,12 +155,12 @@ func dessiner(v):
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.ecrin(Rect2(148,87,1304,726))
 	v.draw_texture_rect(v.blason(),Rect2(185,107,70,80),false)
-	v.mot(Vector2(275,136),"FRANCE    /    "+j.campagne.date.to_upper(),14,v.OR,v.gras)
+	v.mot(Vector2(275,136),str(j.campagne.get("nation","France")).to_upper()+"    /    "+j.campagne.date.to_upper(),14,v.OR,v.gras)
 	v.mot(Vector2(274,176),"Livre de campagne",33,v.IVOIRE,v.titre)
 	v.bouton(Rect2(1132,124,273,47),"livre:touches","Toutes les commandes   ·   Tab",false,16)
 	v.filet(Vector2(195,202),1211)
 	for i in TITRES.size():
-		v.bouton(Rect2(195+i*244,219,234,44),"livre:chapitre/"+str(i),TITRES[i],i==chapitre,16)
+		v.bouton(Rect2(195+i*203,219,195,44),"livre:chapitre/"+str(i),TITRES[i],i==chapitre,16)
 	frise(v)
 	v.mot(Vector2(195,577),cours[0],30,v.IVOIRE,v.titre)
 	v.mot(Vector2(196,617),cours[1],18,v.PALE)

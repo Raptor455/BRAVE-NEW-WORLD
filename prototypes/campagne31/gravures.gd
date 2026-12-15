@@ -77,13 +77,42 @@ static func tour(x: int,y: int,h: int,fleche: int) -> String:
 		s+='<path d="M-8 0V-5H-4V-2H4V-5H8V0Z" fill="#fae1ae"/>'
 	return s+'</g>'
 
-func enseigne() -> Texture2D:
-	if images.has("enseigne"):
-		return images.enseigne
-	var s := '<path fill="#204587" stroke="#f3c96d" stroke-width="3" d="M2 2H93L81 24 93 46H2Z"/><path fill="#fff5d4" d="M22 3H31V20H82L80 24 82 28H31V45H22V28H3V20H22Z"/>'
-	for y in [11,37]:
-		s+='<path transform="translate(55 %d)" fill="#ffdc80" d="M0 -7Q4 -2 1 2Q5 -5 8 -1L6 2Q5 -1 2 2L5 4H2L0 7 -2 4H-5L-2 2Q-5 -1 -6 2L-8 -1Q-5 -5 -1 2Q-4 -2 0 -7Z"/>'%y
-	return planche("enseigne",96,48,s)
+# Enseignes de carte inspirées des couleurs des couronnes en 1607.
+# La bannière personnelle du régiment, si présente, reste prioritaire.
+const TEINTES := {"fra":"#224989","ang":"#b82a2c","eng":"#b82a2c","esp":"#ffc757","hol":"#ef8736","pbu":"#ef8736","por":"#b62f2a"}
+
+func enseigne(pays: String="fra") -> Texture2D:
+	var cle := "enseigne_"+pays
+	if images.has(cle):
+		return images[cle]
+	var fond := "#fff3d4"
+	var dessin := ""
+	match pays:
+		"fra":
+			fond="#204587"
+			dessin='<path fill="#fff5d4" d="M22 3H31V20H82L80 24 82 28H31V45H22V28H3V20H22Z"/>'
+			for y in [11,37]:
+				dessin+='<path transform="translate(55 %d)" fill="#ffdc80" d="M0 -7Q4 -2 1 2Q5 -5 8 -1L6 2Q5 -1 2 2L5 4H2L0 7 -2 4H-5L-2 2Q-5 -1 -6 2L-8 -1Q-5 -5 -1 2Q-4 -2 0 -7Z"/>'%y
+		"ang","eng":
+			dessin='<path fill="#bd2028" d="M28 2H40V18H84L81 24 84 30H40V46H28V30H2V18H28Z"/>'
+		"esp":
+			fond="#ffda7b"
+			dessin='<path stroke="#ad1c20" stroke-width="9" d="M4 4L84 44M4 44L84 4"/><path stroke="#ad1c20" stroke-width="4" d="M24 5V22M24 26V43M63 5V22M63 26V43"/>'
+		"hol","pbu","ned":
+			dessin='<path fill="#ed752b" d="M2 2H93L85 16H2Z"/><path fill="#234682" d="M2 32H85L93 46H2Z"/>'
+		"por":
+			dessin='<path fill="#b52029" d="M18 5H57V25Q56 39 37 44Q18 39 18 25Z"/><path fill="#fff9dc" d="M25 11H50V25Q50 34 37 38Q25 34 25 25Z"/><path fill="#255186" d="M35 13H40V21H47V26H40V34H35V26H28V21H35Z"/>'
+		_:
+			fond="#6a483a"
+			dessin='<path fill="#f7d797" d="M37 5L55 24 37 43 19 24Z"/>'
+	var contour := 'd="M2 2H93L81 24 93 46H2Z"'
+	return planche(cle,96,48,'<path fill="%s" %s/>'%[fond,contour]+dessin+'<path fill="none" stroke="#6a361e" stroke-width="3" %s/><path fill="none" stroke="#f9d37f" stroke-width="1.5" %s/>'%[contour,contour])
+
+func chantier() -> Texture2D:
+	if images.has("chantier"):
+		return images.chantier
+	var s := '<g stroke="#472e21" stroke-width="2.5" stroke-linejoin="round"><path fill="#d59446" d="M8 58L17 19H24L36 58H29L20 31 15 58Z"/><path fill="#ffdc83" d="M3 24L50 4 53 10 6 31Z"/><path d="M46 12V35M28 51L10 43" fill="none"/><path fill="#a44825" d="M35 37H56V50H35Z"/><circle cx="19" cy="19" r="6" fill="#ffdf9e"/></g>'
+	return planche("chantier",60,60,s)
 
 func hameau(moulin: bool) -> Texture2D:
 	var cle := "moulin" if moulin else "clocher"
@@ -103,6 +132,8 @@ func hameau(moulin: bool) -> Texture2D:
 func ville(n: Dictionary) -> Texture2D:
 	var forme := "paris" if n.id=="paris" else ("rouen" if n.id=="rouen" else ("royale" if n.capitale else ("rade" if n.port else ("cite" if n.taille>=2 else "bourg"))))
 	var cle: String=forme+("_port" if n.port else "")+("_mur" if n.taille>=2 or n.capitale else "")
+	var teinte: String=TEINTES.get(n.pays,"#af4b32")
+	cle+=teinte
 	if images.has(cle):
 		return images[cle]
 	var s := '<ellipse cx="86" cy="99" rx="75" ry="16" fill="#332822" opacity=".34"/><g stroke="#402e28" stroke-width="1.7" stroke-linejoin="round">'
@@ -133,5 +164,5 @@ func ville(n: Dictionary) -> Texture2D:
 		s+='<path d="M75 102V92Q82 82 89 92V102Z" fill="#412c20"/>'
 	var x := 99 if n.id=="paris" else (80 if n.id=="rouen" else 120)
 	var haut := 4 if n.id in ["paris","rouen"] else 30
-	s+='<path d="M%d %dV%d" stroke-width="2"/><path transform="translate(%d %d)" d="M0 0Q12 6 25 2L19 8 24 13Q14 16 0 10Z" fill="#d65234" stroke-width="1.4"/></g>'%[x,haut,19 if haut==4 else 69,x,haut]
+	s+='<path d="M%d %dV%d" stroke-width="2"/><g transform="translate(%d %d)"><path d="M0 0Q18 6 36 2L30 11 34 20Q14 21 0 17Z" fill="%s" stroke-width="2"/><path stroke="#fff3c9" stroke-width="3" d="M9 3V16M2 9H28"/></g></g>'%[x,haut,19 if haut==4 else 69,x,haut,teinte]
 	return planche(cle,170,116,s)

@@ -313,8 +313,10 @@ function installer() {
       const nom=sideName(b),r=D.relation(b,f),t=D.traite(f,b),actes=[];
       const embargo=D.embargo(f,b), delai=D.lire().delais[relKey(f,b)]||0;
       const offre=D.lire().offres.find(o=>relKey(o.a,o.b)===relKey(f,b)&&o.fin>S.day);
-      function proposer(titre,texte,conditions) {
-        const c={...D.base(),...conditions};
+      const durees={};
+      function proposer(titre,texte,conditions,mois=12) {
+        const c={...D.base(),...conditions,mois};
+        texte=texte.replace('douze mois',mois+' mois');
         let j=D.evaluer(f,b,c);
         if(!isHuman(b)&&j.plus){
           c.don=j.plus;
@@ -322,10 +324,11 @@ function installer() {
         }
         const raison=delai>S.day?'Audience le '+date(delai)+'.':isHuman(b)?D.impossible(f,b,c):
           j.erreur||(j.ok?'':'La cour refuse ces clauses.');
-        const details=[texte];
+        const details=[texte+' Échéance le '+date(Math.floor(S.day/30)*30+mois*30)+'.'];
         if(c.don)details.push('Versement immédiat de '+num(c.don)+' or en cas d’accord.');
         if(c.neutre)details.push('Ni alliance ni guerre entre ces deux pays pendant toute la durée du traité.');
-        actes.push(acte(titre,texte+(c.don?' Don demandé à la signature.':''),c.don,raison,
+        const liste=mois===12?actes:(durees[mois]??=[]);
+        liste.push(acte(titre,texte+(c.don?' Don demandé à la signature.':''),c.don,raison,
           ()=>D.decision(f,{action:'proposer',b,conditions:c}),null,!MP.role?{details,libelle:'Signer le traité'}:null));
       }
       const lignes=[barre('Confiance',r.confiance,r.confiance<35),barre('Menace perçue',r.danger,r.danger>=55),
@@ -353,9 +356,13 @@ function installer() {
             ()=>D.decision(f,{action:'refuser',b,id:offre.id})));
         }else actes.push(acte('Retirer l’offre',termes,0,'',()=>D.decision(f,{action:'retirer',b,id:offre.id})));
       }else{
-        proposer('Accord commercial','Droits de douane réduits de moitié et priorité aux échanges sur douze mois.',{});
-        proposer('Accès réciproque aux ports','Accord commercial et accès au ravitaillement côtier sur douze mois.',{ports:true});
-        proposer('Neutralité mutuelle','Accord commercial et neutralité des deux couronnes pendant douze mois.',{neutre:true});
+        // Les durées sont celles autorisées par le bloc 171. Chaque proposition
+        // reçoit son propre numéro signé, sans montant ni durée transmis au moteur.
+        for(const mois of natif()?[12,6,24,60]:[12]){
+          proposer('Accord commercial','Droits de douane réduits de moitié et priorité aux échanges sur douze mois.',{},mois);
+          proposer('Accès réciproque aux ports','Accord commercial et accès au ravitaillement côtier sur douze mois.',{ports:true},mois);
+          proposer('Neutralité mutuelle','Accord commercial et neutralité des deux couronnes pendant douze mois.',{neutre:true},mois);
+        }
         if(embargo)actes.push(acte('Lever l’embargo','Supprimer votre interdiction des échanges.',0,'',
           ()=>D.decision(f,{action:'lever',b})));
         else if(!atWar(f,b)&&!deUnion(f,b))actes.push(acte('Décréter un embargo',
@@ -367,7 +374,9 @@ function installer() {
       const accords=t?[t.commerce&&'Commerce',t.ports&&'Accès aux ports',t.neutre&&'Neutralité',
         t.lots&&'Livraisons',t.pret&&'Crédit',t.aide&&'Subsides'].filter(Boolean).join(' · '):'';
       const pouvoir=puissances(f,b);
-      return {id:b,nom,titre:r.attitude,sous:D.profil(b)[0],lignes,actes,puissances:pouvoir,
+      return {id:b,nom,titre:r.attitude,sous:D.profil(b)[0],lignes,actes,durees,puissances:pouvoir,
+        correspondance:offre?'Réponse avant le '+date(offre.fin):t?'Traité en vigueur jusqu’au '+date(t.fin):'',
+        delai:delai>S.day?'Nouvelle audience le '+date(delai):'',
         note:pouvoir.offre!==undefined?'Réponse attendue dans l’onglet Alliances et conflits.':
           t?'Traité en cours. '+accords:offre?'Clauses du point de vue du proposant.':D.profil(b)[1]+'.',
         alerte:!!offre||atWar(f,b)||pouvoir.offre!==undefined};

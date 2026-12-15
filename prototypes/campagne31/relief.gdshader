@@ -35,11 +35,12 @@ float hauteur(vec3 couleur) {
 	return dot(couleur.rg,vec2(65280.,255.))-11000.;
 }
 float h(vec2 p,float poids) {
-	float bas=hauteur(texture(globale,p/taille).rgb);
-	if (poids<.001) return bas;
+	if (poids<.001) return hauteur(texture(globale,p/taille).rgb);
 	// Les tuiles entièrement marines ne portent pas de relief fin. Conserver
 	// leur bathymétrie de 6 km, sans inventer de marche de -11 000 m au bord.
 	vec4 fin=texture(altitude,(p-coin)/1152.);
+	if(fin.a>=.999 && poids>=.999) return hauteur(fin.rgb);
+	float bas=hauteur(texture(globale,p/taille).rgb);
 	if(fin.a<.999) return bas;
 	return mix(bas,hauteur(fin.rgb),poids);
 }
@@ -48,12 +49,19 @@ float bruit(vec2 p) {
 }
 vec3 mer(float prof,float lumiere,float ecume) {
 	float plateforme=exp(-max(0.,prof)*.0017);
-	vec3 onde=mix(vec3(.075,.214,.296),vec3(.205,.454,.530),plateforme);
+	vec3 onde=mix(vec3(.085,.224,.314),vec3(.246,.529,.544),plateforme);
+	// Hachures de l'estampe. Les isobathes suivent le relief marin global,
+	// sans accentuer les pentes où les traits seraient trop serrés.
+	float niveau=log2(1.+max(0.,prof)*.017)*1.7;
+	float pente=max(.004,fwidth(niveau));
+	float ecart=abs(fract(niveau+.5)-.5);
+	float trait=(1.-smoothstep(.3,1.2,ecart/pente))*(1.-smoothstep(.18,.46,pente));
+	onde+=vec3(.156,.146,.102)*trait*smoothstep(1.,2.,zoom)*smoothstep(.1,.3,niveau);
 	// Traits fins de l’estampe marine. Les ondulations sont arrimées au monde.
 	float houle=plan.y+bruit(plan*.0024)*8.+bruit(plan*.012)*1.8;
 	float stries=smoothstep(.83,.99,sin(houle*1.62+sin(plan.x*.55)*.5));
 	float reflet=smoothstep(.05,.33,bruit(plan*vec2(.0018,.009))+.11);
-	onde+=stries*reflet*.08*smoothstep(1.,2.6,zoom);
+	onde+=stries*reflet*.139*smoothstep(1.,2.6,zoom);
 	return onde+vec3(.08,.124,.112)*ecume+lumiere*vec3(.36,.57,.56);
 }
 vec3 hasard(vec2 p) {
@@ -165,7 +173,7 @@ void fragment() {
 	float patine=grain_fin*.131+grain_sol*.117+macro*.143+large*.143;
 	patine+=bruit(monde*.00021)*.17;
 	float sec=max(smoothstep(335.,1540.,plan.y+macro*480.),terrain.b);
-	vec3 sol=mix(vec3(.731,.735,.442),vec3(.858,.715,.464),sec);
+	vec3 sol=mix(vec3(.799,.757,.476),vec3(.891,.731,.495),sec);
 	sol=mix(sol,vec3(.259,.433,.269),smoothstep(.024,.92,bosquet));
 	sol=mix(sol,vec3(.32,.526,.455),terrain.g*.68);
 	sol=mix(sol,vec3(.392,.438,.295),smoothstep(320.,1050.,relief+macro*250.));
@@ -184,10 +192,13 @@ void fragment() {
 	if (zoom>4. && terre>.1 && politique<.8) {
 		sol=parcelles(sol,plan,bosquet+.6*roche);
 	}
-	if (zoom>7. && terre>.1 && politique<.8) {
+	if (zoom>7. && terre>.1 && politique<.8 && bosquet>.084) {
 		sol=lisiere(sol,mat2(vec2(.818,.575),vec2(-.575,.818))*plan,bosquet,sec,4.5);
 		sol=lisiere(sol,plan,bosquet,sec,0.);
 	}
+	// Tailles à l'encre sépia dans les pentes à l'ombre.
+	float rayure=sin(dot(plan,vec2(1.83,1.35))+macro*3.);
+	sol-=vec3(.122,.107,.091)*smoothstep(.35,.88,rayure)*smoothstep(.014,.19,-ombre)*smoothstep(1.4,2.6,zoom)*(1.-politique);
 	// Feuille topographique, courbes de 100 m et maîtresses de 500 m.
 	// Masquer les courbes devenues trop proches pour rester lisibles.
 	if(courbes){

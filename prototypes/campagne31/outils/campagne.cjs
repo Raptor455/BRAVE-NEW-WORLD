@@ -94,6 +94,7 @@ async function ouvrir(action,{terroirs=false,godot=false,navigateur=null,exporte
   }
   let direct=false;
   if(godot){
+    html=require('./economie102.cjs').preparer(html);
     html=preparerProvinces(html,root);
     // Le scénario passe par les mêmes boutons, sans animer le menu invisible.
     const fin=/requestAnimationFrame\(frame\);\s*\},20\);/;
