@@ -1,15 +1,16 @@
 # France 1607 · Bilan de la V40 candidate
 
 Édition contrôlée à partir de [598f222](https://github.com/Raptor455/BRAVE-NEW-WORLD/commit/598f2226f839ef567380a1c9628a997e7f6ba5f6), sur la base de main `774dfb0`.
-Les fichiers du jeu n’ont pas changé depuis cet assemblage. Le ZIP Windows
+Après les mesures de fluidité, seule la lecture du trésor au Conseil a changé
+pour afficher les pièces entières, comme sur la carte. Le ZIP Windows
 comprend les deux lanceurs, la carte, le moteur et ses licences. Aucune
 installation système, fusion ou diffusion par F10. Les captures et le carnet
 interactif sont livrés à part avec le jeu. Ils ne sont pas nécessaires pour jouer.
 
 - 3 721 fichiers vérifiés, plus le manifeste. Le moteur hors ligne de référence
-  en recense 3 011. ZIP de 365 160 128 octets.
+  en recense 3 011. ZIP de 365 160 172 octets.
 - SHA-256 du ZIP livré
-  `51190a37b7fa054e0e2e8bfa388fb9a611cb5fc26eb8b186b4b19ddfe158e29d`.
+  `1165c53a8dc2057684b89eff0bf00b1533fff3f0d6bad54ac47b9c0eeaebd71c`.
 - [Guide et raccourcis](JOUER.txt) · [Procédure de contrôle](README.md) ·
   [Mise à jour isolée et retour arrière](outils/VERSIONS.md).
 
@@ -74,6 +75,14 @@ Savoie, le trésor et les 2 562 hommes.
 - Dans l’essai de continuité avec Sully, le Conseil retrouve 784, 872 et
   956 or aux trois relevés mensuels. La reprise au 1er juin après plus
   de 90 jours restitue le trésor, les troupes, leurs positions et leurs ordres.
+- Une campagne distincte a duré une année du jeu, soit 360 jours du
+  1er mars 1607 au 1er mars 1608. Après deux ordres initiaux vers Rouen
+  et Paris, aucun nouvel ordre n’a été donné. La carte et le Conseil
+  conservent les mêmes finances aux treize relevés mensuels. Le graphique
+  indique les pièces entières disponibles, la simulation conserve les fractions.
+  Les reprises après un jour supplémentaire les 1er juin, 1er septembre,
+  1er janvier et 1er mars ont rétabli les positions, les effectifs, les ordres
+  et le trésor. [Contrôle annuel](outils/controle_annee.gd).
 
 ### Création, compagnies et mer
 
@@ -121,7 +130,8 @@ dont quatre prises. Les exercices sont isolés de la campagne.
   à 60 jours. Ces cinq pays restent distincts du seul parcours Godot français.
 
 ## Mesures de fluidité
-Banc de l’édition finale extraite de son ZIP. Windows, i9-13900HK,
+Banc de l’édition `598f222` extraite de son ZIP, avant la correction de
+l’affichage du trésor. Windows, i9-13900HK,
 RTX 4090 Laptop, OpenGL 3.3, pilote 621.40, fréquence déclarée par Windows
 240 Hz. Vue 1 600 × 900, rendu Godot 4.7.2 limité à 60 images/s et
 Chromium 153.0.8010.12 sans fenêtre. Paris, France, le 1er mars 1607.

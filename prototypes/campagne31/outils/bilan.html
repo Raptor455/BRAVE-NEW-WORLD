@@ -80,7 +80,7 @@ kbd{display:inline-block;font:600 14px "Segoe UI",sans-serif;border:1px solid #5
 <h1>De Paris aux deux mers</h1>
 <p>Commencez en pause à Paris. Choisissez une route pour Sully, financez les moulins ou le recrutement, puis suivez une armée ou une escadre jusqu’à son retour. Ce carnet rassemble des captures de plusieurs parties de test.</p>
 <small>Windows 64 bits &nbsp; · &nbsp; Godot 4.7.2 &nbsp; · &nbsp; Simulation de la campagne 1607 dans Chromium hors ligne &nbsp; · &nbsp; Jeu stable préservé</small></div>
-<aside><i>Campagne de 1607</i><div><strong>186</strong><small>villes repérées</small></div><div><strong>19 208</strong><small>points côtiers testés</small></div><div><strong>3 mois</strong><small>joués jusqu’en juin</small></div></aside>
+<aside><i>Campagne de 1607</i><div><strong>186</strong><small>villes repérées</small></div><div><strong>19 208</strong><small>points côtiers testés</small></div><div><strong>1 an</strong><small>jusqu’en mars 1608</small></div></aside>
 </header>
 <main>
 <section id="carte">
@@ -125,7 +125,7 @@ kbd{display:inline-block;font:600 14px "Segoe UI",sans-serif;border:1px solid #5
 <div class="table"><table><thead><tr><th id="legende"></th><th>Web · Chromium</th><th>Godot · V40 candidate</th></tr></thead><tbody id="chiffres"></tbody></table></div>
 <p id="detail"></p><p id="memoire"></p>
 <p>Trois passages de 60 secondes par cas et par moteur. Ordre des moteurs inversé au deuxième passage. Pause et inversions mesurées sur la boucle interne, car le Web peut ne rien dessiner à l’arrêt. Pour les marches, les intervalles séparent deux rappels après dessin côté Web et deux fins de rendu côté Godot. Le premier mouvement est le premier changement de zoom relevé après la commande programmée. Sur les deux marches, il intervient en médiane après 15,2 ms côté Web et 22,4 ms côté Godot. La régularité du rendu s’améliore, la réaction initiale reste à travailler.</p>
-<p>Les deux sondes ne mesurent ni la présentation physique de chaque image ni le délai d’une souris réelle. L’animation et les détails du décor diffèrent. Les relevés portent sur une copie vérifiée du ZIP final. Ils ne suffisent pas à établir une supériorité à détail égal.</p>
+<p>Les deux sondes ne mesurent ni la présentation physique de chaque image ni le délai d’une souris réelle. L’animation et les détails du décor diffèrent. Les relevés portent sur une copie vérifiée du ZIP avant la correction de l’affichage du trésor. Ils ne suffisent pas à établir une supériorité à détail égal.</p>
 <small>Core i9-13900HK · RTX 4090 Laptop · Pilote 621.40 · Écran à 240 Hz · Godot OpenGL 3.3, limite de 60 images/s · Chromium 153 sans fenêtre · 1 600 × 900. <a href="mesures/cadences-v40.json">Consulter le calcul</a> ou <a href="mesures/parcours-cadences.json">les séquences</a>.</small>
 </section>
 <section id="essais">
@@ -137,7 +137,7 @@ kbd{display:inline-block;font:600 14px "Segoe UI",sans-serif;border:1px solid #5
 <p><a href="Lisez-moi.txt">Lire le guide du joueur</a></p></div>
 <div><h3>Retrouver une partie</h3>
 <p><kbd>F5</kbd> enregistre un point de reprise et <kbd>F9</kbd> demande confirmation avant chargement. <kbd>F2</kbd> exporte une copie ou inspecte Archives/Importer.json. Quatre copies d’essai ont été relues. Les deux campagnes Web ont été réexportées puis reprises dans leur version d’origine. Utilisez exclusivement des copies de confiance.</p>
-<p>France solo 1607, hors bataille et avant la fin de partie. <a href="mesures/archives.json">Voir les contrôles</a>.</p></div>
+<p>France solo 1607, hors bataille et avant la fin de partie. <a href="mesures/archives.json">Voir les contrôles</a> · <a href="mesures/annee.json">Suivre les douze mois</a>.</p></div>
 <div><h3>Jouer ensemble</h3>
 <p><b>Coop.cmd</b> ouvre deux postes sur un même PC. L’hôte commande Sully et l’invité Lesdiguières. Les deux fenêtres ont retrouvé les mêmes effectifs et positions le 3 mars. L’hôte peut sauvegarder après le départ de son partenaire.</p>
 <p>Le contrôle entre deux puissances distinctes utilise le protocole local du jeu Web. Les salons Internet restent dans le jeu stable.</p></div>

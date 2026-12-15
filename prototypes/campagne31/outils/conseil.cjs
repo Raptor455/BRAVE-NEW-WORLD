@@ -61,7 +61,8 @@ function installer() {
       return {...acte(e.nom,e.texte,0,actuel?'Édit en vigueur':'',()=>M.decider(f,{action:'edit',valeur:edit})),
         edit,solde,reserve:q.besoin[0]?q.stock[0]/q.besoin[0]:null,actuel};
     });
-    const horizon=T.engagements.map((q,i)=>Math.round(T.or+i*(T.I.inc-T.I.up)+q));
+    // Le graphique suit le trésor disponible en pièces entières. Les fractions restent dans la simulation.
+    const horizon=T.engagements.map((q,i)=>Math.trunc(T.or+i*(T.I.inc-T.I.up)+q));
     const probable=horizon.map((q,i)=>q+T.convois.reduce((v,c)=>v+(!c.risque&&c.jours<=30*i?c.valeur:0),0));
     return {edits,horizon,probable,recettes:T.I.inc,charges:T.I.up,traites:T.engagements[1],
       droits:b.droits,aides:b.aide,ateliers:b.redevances-b.entretien,gouvernement:T.I.gouvernement||0,

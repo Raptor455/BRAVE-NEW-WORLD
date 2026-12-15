@@ -169,6 +169,17 @@ def creer(avant, mesures, edition, archive, sortie):
     photo("Partie", "reprise-tardive", "1er juin 1607 · Rouen", "Reprendre en juin",
           "Après trois mois, le contrôle retrouve les armées et le trésor de 956 or. Ce parcours se poursuit au-delà de la limite des 40 jours de la V31.",
           "F5 enregistre, F9 propose la reprise.")
+    annee = lire(mesures / "annee/annee.json")
+    mois = annee["mois"]
+    assert [m["jour"] for m in mois] == list(range(0, 361, 30))
+    assert annee["reprises"] == ["1er juin 1607", "1er septembre 1607", "1er janvier 1608", "1er mars 1608"]
+    assert not annee["erreurs"] and mois[-1]["date"] == annee["reprises"][-1]
+    photo("Partie", "annee/conseil-10", "1er janvier 1608 · France", "Passer le nouvel an",
+          f"Les deux marches ont été lancées dès le 1er mars. En janvier, la carte, le Conseil et le point de départ du graphique indiquent {int(mois[10]['tresor'])} pièces disponibles.",
+          "G ouvre les finances. Le moteur conserve les fractions de pièce.")
+    photo("Partie", "annee/conseil-12", "1er mars 1608 · France", "Une année de campagne",
+          "Dans cette autre partie, Sully a rejoint Rouen et Lesdiguières a gagné Paris. Quatre reprises ont restitué la date, les positions, les effectifs, les ordres et le trésor.",
+          "F5, laisser passer une journée puis F9 et confirmer.")
     for poste, nom in (("hote", "Sully"), ("invite", "Lesdiguières")):
         photo("Partie", "synchro/duo-" + poste, "3 mars 1607 · Deux postes", nom,
               "Les deux fenêtres présentent la même date et les mêmes troupes. Chaque participant garde ses propres choix de caméra et de général.",
@@ -193,7 +204,7 @@ def creer(avant, mesures, edition, archive, sortie):
                 "archive-coop/duo-invite", "archive-coop/duo-hote", "synchro/synchro-campagne",
                 "conseil/conseil-mesures", "conseil/conseil-godot", "conseil/diplomatie-liaison",
                 "conseil/diplomatie-web", "batailles/chambery", "batailles/chambery-verification",
-                "batailles/retours-batailles"):
+                "batailles/retours-batailles", "annee/annee"):
         f = mesures / (nom + ".json")
         if isinstance(lire(f), dict) and lire(f).get("erreurs"):
             raise ValueError(f"Essai en erreur {f}")

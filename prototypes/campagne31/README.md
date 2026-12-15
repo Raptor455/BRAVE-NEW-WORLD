@@ -30,7 +30,8 @@ la version stable. Une décision de diffusion demande une validation séparée.
 
 Le [bilan V40](BILAN-V40.md) distingue les essais réalisés dans le jeu de
 référence, la scène Godot et les deux lanceurs de l’édition Windows. Les
-mesures dont le nom commence par `v40` s’appliquent à cette édition.
+mesures dont le nom commence par `v40` ont précédé la correction de
+l’affichage du trésor au Conseil.
 
 ## Une seule campagne
 
@@ -106,6 +107,7 @@ viennent après le séparateur `--` de Godot. Les captures utilisent une surface
 | Détour, distance, allure et reprise | `--complet`, `node outils/valider-itineraires.cjs`, `node outils/valider-allures.cjs` |
 | Armées et marine | `valider-armees.cjs`, `valider-marine.cjs`, `essai_armees.gd`, `essai_marine.gd`, `essai_escadres.gd` |
 | Décisions | `valider-conseil.cjs`, `essai_conseil.gd` |
+| Un an en France, quatre reprises | `BNW_ANNEE_CONTROLE=oui`, `BNW_MESURES` vers le sous-dossier `annee`, `--script res://outils/controle_annee.gd` sur une copie isolée |
 | Rencontres | `valider-batailles.cjs`, `valider-siege.cjs`, `controle_batailles.gd -- --campagne`, `essai_rencontre.gd` |
 | Archives et multijoueur | `valider-archives.cjs`, `valider-synchro.cjs`, duo avec `BNW_CONTROLE_40=1` |
 | Déploiement isolé | [Scénario de retour arrière](outils/VERSIONS.md) |

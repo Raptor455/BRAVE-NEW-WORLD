@@ -381,7 +381,7 @@ func _draw():
 		bouton(Rect2(692,485,216,44),"fermer","Fermer  ·  Échap")
 		return
 	mot(220,138,etat.pays.to_upper()+"    ·    "+etat.date,16,OR,gras)
-	var valeurs := [["TRÉSOR",nombre(etat.or)+" or",OR],["SOLDE PRÉVU",nombre(etat.solde,true)+" or",ton(etat.solde)],
+	var valeurs := [["TRÉSOR",nombre(int(etat.or))+" or",OR],["SOLDE PRÉVU",nombre(etat.solde,true)+" or",ton(etat.solde)],
 		["STABILITÉ",nombre(etat.paix)+" / 100",SAUMON if etat.paix<40 else IVOIRE],
 		["AUTORITÉ",nombre(etat.pouvoir)+" / 100",SAUMON if etat.pouvoir<40 else IVOIRE]]
 	for i in 4:
