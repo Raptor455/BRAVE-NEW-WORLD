@@ -30226,7 +30226,8 @@ setTimeout(async()=>{
   function frame(now){
     // Programmer la suite avant tout appel au moteur ou au dessin.
     requestAnimationFrame(frame);
-    const raw=Math.min(.1,(now-last)/1000);last=now;
+    // Au chargement, la première image peut être horodatée avant la lecture de la sauvegarde.
+    const raw=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
     const avance=!S.paused&&!S.cur&&!S.over&&($('modal').hidden||MPH());
     cameraCarte.pasLourd=false;
     try{

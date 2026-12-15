@@ -4,7 +4,7 @@ Jeu de stratégie historique en temps réel : campagne de 1607, exploration, col
 
 ## Jouer
 
-Télécharger l'installeur Windows depuis les [Releases du dépôt](https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/latest). Le jeu est également conçu pour fonctionner dans le navigateur.
+Télécharger l'installeur Windows depuis les [Releases du dépôt](https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/latest). Une fois installé, le [lanceur](docs/LANCEUR-WINDOWS.md) vérifie les mises à jour avant la partie. Le jeu est également conçu pour fonctionner dans le navigateur.
 
 Les parties multijoueurs utilisent une connexion WebRTC ; certains réseaux peuvent la bloquer. Les sauvegardes sont conservées localement. La compatibilité des mises à jour doit être vérifiée avant publication.
 
