@@ -14,7 +14,7 @@ func essai():
 	if not jeu.pont.pret:
 		quit(2)
 		return
-	var b=jeu.vue.bourgs
+	var chef: int=jeu.choix
 	var c=jeu.terrain
 	t.touche(KEY_I)
 	await t.photo("revue")
@@ -47,6 +47,58 @@ func essai():
 	t.verifier(not jeu.fiche and jeu.armees.mode=="atelier","Atelier")
 	t.touche(KEY_ESCAPE)
 	await t.repos()
+	t.touche(KEY_U)
+	await t.photo("journal")
+	await t.cliquer("registre/suivant")
+	t.verifier(jeu.registre.agenda.choix==31,"Changement de mois")
+	await t.cliquer("registre/precedent")
+	t.verifier(jeu.registre.agenda.choix==1,"Mois de départ")
+	t.touche(KEY_ESCAPE)
+	jeu.proposer("rouen")
+	await t.repos()
+	jeu.confirmer()
+	await t.repos()
+	t.touche(KEY_U)
+	await t.photo("agenda")
+	var a=jeu.registre.agenda
+	t.verifier(a.evenements.has(10),"Arrivée prévue au journal")
+	await t.cliquer("registre/date/3")
+	t.verifier(a.choix==3 and jeu.vitesse==0 and jeu.campagne.jour==0,"Choisir sans lancer le temps")
+	t.touche(KEY_DOWN)
+	await t.photo("date")
+	t.verifier(a.choix==4,"Changer le jour")
+	var pas: Dictionary=a.marche(jeu,0)
+	if pas.is_empty():
+		print("Absence des étapes du trajet")
+		quit(1)
+		return
+	var prevu: Array=pas.ordre.etapes[pas.k]
+	await t.cliquer("registre/etape")
+	await t.photo("repere")
+	t.verifier(c.centre.distance_to(Vector2(prevu[0],prevu[1]))<.01 and jeu.campagne.jour==0,"Repère sans avance")
+	t.touche(KEY_U)
+	await t.cliquer("registre/date/4")
+	await t.cliquer("registre/date_choisie")
+	var debut=Time.get_ticks_msec()
+	while jeu.vitesse>0 and Time.get_ticks_msec()-debut<45000:
+		await process_frame
+	t.verifier(jeu.campagne.jour==4 and jeu.vitesse==0 and jeu.troupes[chef].vers=="rouen","Pause au 5 mars en route")
+	await t.photo("cinquieme")
+	var ecart: float=c.vec(jeu.troupes[chef].p).distance_to(Vector2(prevu[0],prevu[1]))
+	print("Écart prévu et réel au 5 mars ",ecart,"   fatigue ",prevu[3]," / ",jeu.troupes[chef].fatigue)
+	t.verifier(ecart<.01 and jeu.troupes[chef].fatigue==prevu[3],"Position et fatigue au jour choisi")
+	t.touche(KEY_U)
+	await t.cliquer("registre/date/15")
+	await t.cliquer("registre/date_choisie")
+	debut=Time.get_ticks_msec()
+	while jeu.vitesse>0 and Time.get_ticks_msec()-debut<65000:
+		await process_frame
+	t.verifier(jeu.campagne.jour<11 and jeu.troupes[chef].lieu=="rouen" and jeu.vitesse==0,"Arrivée avant l’échéance")
+	t.touche(KEY_U)
+	await t.photo("registre")
+	t.verifier(a.evenements.is_empty(),"Arrivée retirée du calendrier")
+	t.touche(KEY_ESCAPE)
+	await t.commander({"type":"reprise"})
 	t.sauver("suivi60",{"erreurs":t.erreurs,"jour":jeu.campagne.jour})
 	print("Fin du contrôle ",t.erreurs)
 	t.fini=true

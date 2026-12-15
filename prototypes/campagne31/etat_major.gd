@@ -152,6 +152,7 @@ func _draw():
 	for u in jeu.campagne.unites:
 		colonne(u)
 	jeu.marine.flottes(self)
+	jeu.registre.agenda.signaler(self)
 	pluie()
 	entete()
 	if not jeu.marine.active:
