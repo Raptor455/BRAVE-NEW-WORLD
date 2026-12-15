@@ -5432,7 +5432,7 @@ function relancerCarte(secours=false){
   ZT=null;nordRendu=null;nordGrille.cache=null;
   c.passage=null;c.reserve=null;c.prevision=null;c.panorama=null;c.lot=null;c.raccord=null;
   c.cadre=null;c.photo=null;c.marge=null;c.pan=0;c.fondu=0;c.finTuiles=0;c.vue='';c.reveil=true;c.incomplete=true;
-  c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.franchit=false;c.resTuiles=null;
+  c.transit=null;c.secours=secours;c.perdu=false;c.attendre=0;c.rapide=false;c.rafale=false;c.franchit=false;c.resTuiles=null;
   if(nordGL.actif)nordGL.choix(false);
   drawLAEA.buffer=null;drawLAEA.mouvement=null;drawLAEA.fond=null;PERF.fogKey='';
   // Conserver le fond mondial prêt. Les tuiles inachevées seront refaites.
@@ -5515,8 +5515,9 @@ function imageCarte(now,avance){
   c.finRoue=dernier;
   if(!molette)c.roue=false;
   if(molette&&ZT)c.roue=true;
+  const recul=molette&&!c.rapide&&ZT&&ZT.s<view.s&&S.paused;
   if(c.voileFin)avancerTransition(now,rapide);
-  if(rapide||c.niveau===0||!molette)c.reprise=null;
+  if(rapide||!molette)c.reprise=null;
   if(c.arrivee&&c.roue){
     c.roue=false;
     preparerTransition(now)
@@ -5575,7 +5576,7 @@ function imageCarte(now,avance){
   else{
     if(rapide&&NORD&&!drag&&!nordGL.actif&&!PERFHUD?.test){
       prevoirRelief();
-      if(precedent!==c.niveau)commencerPassage(precedent)
+      if(precedent!==c.niveau||recul)commencerPassage(precedent)
     }else{c.prevision=null;c.passage=null}
     if(!recadrageCarte(identique))dessinerAvecMarge();
     if(c.passage)fondrePassage();
@@ -5597,9 +5598,17 @@ function destinationCarte(){
   return {partie:S,generation:TGEN,s:view.s,x:view.ox,y:view.oy,
     w:cv.width,h:cv.height,r:dpr,choix:sel,ordre:preview,vitesse:S.speed,jour:S.day}
 }
-function transitionValide(v){
-  return lotValide(v)&&v.choix===sel&&v.ordre===preview&&v.vitesse===S.speed&&
+function memePartie(v){
+  return v.partie===S&&v.generation===TGEN&&!territoryDirty&&v.w===cv.width&&v.h===cv.height&&
+    v.choix===sel&&v.ordre===preview&&v.vitesse===S.speed&&
     NORD&&!nordGL.actif&&!drag&&!PERFHUD?.test&&!cameraCarte.secours
+}
+// Ne pas sauter directement à la dernière image après un dessin long.
+function progressionCarte(v,now,duree){
+  if(v.debut===null){v.debut=now;v.progression=0;v.precedent=now}
+  v.progression+=Math.max(0,Math.min(34,now-v.precedent))/duree;
+  v.precedent=now;
+  return v.progression
 }
 function preparerTransition(now){
   const c=cameraCarte,im=c.visible,b=c.cadre;
@@ -5607,26 +5616,48 @@ function preparerTransition(now){
   if(S.paused&&cadreValide(b)){
     // La toile à l'écran ne reçoit jamais les clics. On ne la réécrit
     // pas avant la fin du fondu ou une nouvelle entrée du joueur.
-    c.voileFin={...destinationCarte(),im,attente:now,debut:null};
+    c.voileFin={...destinationCarte(),im,attente:now,debut:null,
+      k:b.k/b.r,x0:b.ox,y0:b.oy};
     c.visible=null
-  }else if(!S.paused&&c.solRoue?.cadre===b&&transitionValide(c.solRoue.origine)&&
-           Math.floor(S.day)===Math.floor(b.jour)&&performance.now()-b.t<=150){
+  }else if(!S.paused&&c.solRoue?.cadre===b&&memePartie(b)&&
+           positionCadre(b,...nordCentre()).plein&&
+           Math.floor(S.day)===Math.floor(b.jour)&&performance.now()-b.t<=200){
     c.reprise={...destinationCarte(),sol:c.solRoue,debut:null}
   }
   c.solRoue=null
 }
 function avancerTransition(now,rapide){
   const c=cameraCarte,v=c.voileFin;
-  if(!rapide&&S.paused&&transitionValide(v)&&v.jour===S.day){
+  const valide=S.paused&&memePartie(v)&&v.jour===S.day;
+  if(!rapide&&valide&&lotValide(v)){
     // Attendre un premier aperçu cohérent si le fond n'est pas en cache.
     if(v.debut===null){
       if(c.lot&&!c.panorama?.affiche&&now-v.attente<220)return;
-      v.debut=now
     }
-    const t=(now-v.debut)/180;
+    const t=progressionCarte(v,now,180);
     if(t<1){v.im.style.opacity=String(1-ss(0,1,t));return}
   }
+  // Une inversion pendant le fondu repart de l'image composite courante.
+  // Le cadre de réception conserve son ancrage et ses points cliquables.
+  if(rapide&&valide&&ZT&&c.cadre&&!c.cadre.image&&cadreValide(c.cadre)&&
+     c.cadre.s===v.s&&v.r===dpr){
+    ctx.save();ctx.setTransform(dpr*v.k,0,0,dpr*v.k,dpr*v.x0,dpr*v.y0);
+    ctx.globalAlpha=Number(v.im.style.opacity);ctx.drawImage(v.im,0,0);ctx.restore()
+  }
   v.im.remove();c.voileFin=null
+}
+// Capture d'un seul fond, sans inscription des mobiles ni du voile de
+// visibilité. À la molette la vue d'origine peut contenir la destination
+// sans avoir exactement ses dimensions. L'ancrage est donc géographique.
+function retenirSol(w,h,s){
+  const c=cameraCarte;
+  if(!c.rapide||!c.roue||S.paused||drag||!NORD||nordGL.actif||PERF.skip.dyn||
+     ZT&&Math.abs(Math.log(ZT.s/s))>.30)return;
+  const im=c.transit||(c.transit=document.createElement('canvas'));
+  if(im.width!==ctx.canvas.width)im.width=ctx.canvas.width;
+  if(im.height!==ctx.canvas.height)im.height=ctx.canvas.height;
+  im.getContext('2d',{alpha:false}).drawImage(ctx.canvas,0,0);
+  c.solRoue={im,s,ox:view.ox,oy:view.oy,w,h,r:dpr}
 }
 // Replacer le décor précédent en coordonnées géographiques sur le
 // nouveau rectangle LAEA. La caméra nord et la simulation sont inchangées.
@@ -5640,8 +5671,7 @@ function fondreSol(w,h,s,now){
      v.x!==c.vueEcran.ox||v.y!==c.vueEcran.oy||c.raccord||c.secours||nordGL.actif){
     c.reprise=null;return
   }
-  if(v.debut===null)v.debut=now;
-  const t=(now-v.debut)/165;
+  const t=progressionCarte(v,now,165);
   if(t>=1){c.reprise=null;return}
   const k=s/a.s;
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1-ss(0,1,t);
@@ -5715,7 +5745,7 @@ function commencerPassage(precedent){
   if(b.image===c.marge){
     c.marge=c.reserve;c.reserve=b.image
   }
-  c.passage={b,debut:null,s:view.s}
+  c.passage={b,debut:null,s:view.s,plein:precedent===c.niveau}
 }
 function estomperBords(im,part,[gauche,droite,haut,bas]=[0,0,0,0]){
   const g=im.getContext('2d'),w=im.width,h=im.height,e=Math.min(w,h)*part;
@@ -5821,7 +5851,7 @@ function dessinerAvecMarge(){
       }
       c.resEcran=res;ctx=im.getContext('2d');dpr=r;
       c.solRoue=null;draw();c.cadre=cadreCarte();c.cadre.image=im;c.cadre.r=r
-      if(c.solRoue){c.solRoue.cadre=c.cadre;c.solRoue.origine=destinationCarte();c.solRoue.origine.r=res}
+      if(c.solRoue)c.solRoue.cadre=c.cadre;
     }finally{view=actuelle;ctx=destination;dpr=res;c.resEcran=null}
     // En bordure du monde, le recentrage peut avoir déplacé le pivot.
     if(appliquerCadre())return
@@ -6033,7 +6063,7 @@ function reperesSecours(){
 }
 function draw(){
   dessinerProjection();
-  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&view.s<.84)echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
+  if(MONDE&&NORD&&!nordGL.actif&&!HIST1607.actif&&view.s<.775)echelles1607.noms(cv.clientWidth,cv.clientHeight,view.s)
 }
 function dessinerProjection(){
   const w=cv.clientWidth,h=cv.clientHeight;
@@ -6268,8 +6298,9 @@ function drawLAEA(w,h){
   if(MONDE&&echelles1607.niveau(s)===0){
     cameraCarte.incomplete=false;cameraCarte.fondu=0;
     echelles1607.pays(w,h,s);
-    echelles1607.lier(w,h,s,true);
     echelles1607.capitales(w,h,s);
+    retenirSol(w,h,s);
+    if(cameraCarte.reprise)fondreSol(w,h,s,now);
     const inV=(x,y,m)=>x*s+view.ox>-m*s&&x*s+view.ox<w+m*s&&y*s+view.oy>-m*s&&y*s+view.oy<h+m*s;
     ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
     if(!PERF.skip.dyn){drawDynamic(w,h,s,z,inV);nomsLointains(w,h,s)}
@@ -6357,27 +6388,13 @@ function drawLAEA(w,h){
     if(!PERF.skip.dyn){
       drawSieges(s,z,inV);
       const proche=MONDE&&s<1;
-      if(proche){ctx.save();ctx.globalAlpha*=ss(.62,.97,s)}
+      if(proche){ctx.save();ctx.globalAlpha*=.65+.35*ss(.70,.83,s)}
       if(MONDE&&cameraCarte.rapide)echelles1607.mobile(w,h,s,z,inV);
       else decorsCarte(w,h,s,z,inV);
       if(proche)ctx.restore()
     }
   };
-  // Pendant la marche, garder uniquement le dernier décor de la molette,
-  // avant de dessiner les unités. Le même tampon sert à tous les crans.
-  const conserver=c.rapide&&c.roue&&!S.paused&&!drag&&NORD&&!nordGL.actif&&
-    (!ZT||Math.abs(Math.log(ZT.s/s))<.28)&&!PERF.skip.dyn;
-  if(conserver){
-    const destination=ctx,im=fond.transit||(fond.transit=document.createElement('canvas'));
-    if(im.width!==ctx.canvas.width)im.width=ctx.canvas.width;
-    if(im.height!==ctx.canvas.height)im.height=ctx.canvas.height;
-    try{
-      ctx=im.getContext('2d',{alpha:false});nordTextes(ctx);
-      peindre()
-    }finally{ctx=destination}
-    c.solRoue={im,s,ox:view.ox,oy:view.oy,w,h,r:dpr};
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(im,0,0)
-  }else if(garder){
+  if(garder){
     // Le fondu ne contient ni l'armée, ni la brume de guerre, ni les
     // trajets. Ces informations restent calculées au premier plan.
     const r=c.raccord;
@@ -6419,6 +6436,7 @@ function drawLAEA(w,h){
       }
     }
   }else{fond.cle=null;fond.partie=null;c.raccord=null;peindre()}
+  retenirSol(w,h,s);
   if(c.reprise)fondreSol(w,h,s,now);
   if(MONDE&&s>=9&&!PERF.skip.dyn)horizon20.pluie(ctx,w,h,s);
   ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
@@ -29755,7 +29773,7 @@ const echelles1607=(function creerEchelles(){
   function pays(w,h,s){
     const im=atlas(),destination=ctx;
     if(cameraCarte.rapide){
-      fond(w,h,im);
+      fond(w,h,im);lier(w,h,s,true);
       if(HIST1607.actif)frontieres(w,h,s);
       return
     }
@@ -29765,7 +29783,7 @@ const echelles1607=(function creerEchelles(){
       c.width=ctx.canvas.width;c.height=ctx.canvas.height;
       try{
         ctx=c.getContext('2d');
-        fond(w,h,im);
+        fond(w,h,im);lier(w,h,s,true);
         frontieres(w,h,s);
         cache.cle=cle
       }finally{ctx=destination}
@@ -29997,7 +30015,7 @@ const echelles1607=(function creerEchelles(){
       obstacles.push(place(x,y+8,32,17))
     }
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.globalAlpha*=1-ss(.57,.84,s);
+    ctx.globalAlpha*=1-ss(.59,.775,s);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     const score=L=>(L.o===me?500:0)+(principaux.includes(L.o)?100:0)+L.n;
     for(const L of FACLAB.slice().sort((a,b)=>score(b)-score(a))){
