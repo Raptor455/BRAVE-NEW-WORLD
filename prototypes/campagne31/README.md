@@ -6,7 +6,52 @@ Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## Édition candidate V63 · Le livre de campagne
+## V100 · Les deux rives de l’Atlantique
+
+Cette branche réunit les étapes V64 à V100 en une édition candidate Windows.
+La V63 sur main sert de référence. Les instructions de jeu sont dans JOUER.txt.
+L’installation et les mises à jour du canal stable restent indépendantes.
+
+| Étapes | Choix dans la campagne |
+| --- | --- |
+| 64–66 | F3, suivre les objectifs de sa couronne, comparer les scores et situer une place connue. Choisir de poursuivre après une échéance lorsque le scénario le permet. |
+| 67–70 | J, parcourir les régions révélées. N, Grand large pour comparer navigation, durée saisonnière et autonomie avant de confirmer une traversée. |
+| 71–75 | F4 puis Québec guidé. F6, conduire Champlain, fonder un établissement, préparer un convoi et négocier avec les Innus pour passer l’hiver. |
+| 76–78 | F7, choisir l’escorte et les dépenses d’affrètement, suivre les établissements et le commerce maritime. |
+| 79–80 | F4, choisir entre France, Angleterre, Espagne, Provinces-Unies et Portugal. Reprendre et archiver une partie de la puissance choisie. |
+| 81–85 | F7, inspecter généraux et armées, séparer un corps et gérer ses ressources. |
+| 86–90 | F7, agir sur villes, dépôts, impôts, partis, agents et traités. Les actions dépendent des conditions de la campagne. |
+| 91–94 | Groupes tactiques et postures, lecture des accès lors des assauts, détachement et patrouille d’une partie d’une flotte. |
+| 95–98 | F4 puis Capitaine pour fonder sa compagnie. F7 pour la maison, les contrats, la carrière et l’intendance. |
+| 99–100 | Deux postes sur un PC ou expérimentation en réseau local, partage de la France ou couronnes distinctes. Essai économique annuel sur chaque départ. |
+
+### Essais et limites
+
+Godot affiche la campagne, les batailles, les départs, les buts et la navigation.
+Les règles de la campagne historique fonctionnent hors ligne dans le processus
+Chromium embarqué. Les formulaires interactifs F7 et la création du capitaine
+utilisent son rendu dans la fenêtre Godot. La lecture des entrées et le rendu
+peuvent prendre un instant. Les terroirs détaillés restent concentrés en Europe.
+Les parties solo et les deux modes à deux n’ont pas la même liste de commandes.
+En particulier, les registres, les buts et les nouveaux départs restent en solo.
+
+Dans outils, les essais du moteur valider-buts, valider-haute-mer, valider-guide79,
+valider-depart79, valider-registres, valider-ordres91, valider-couronnes79 et
+valider-reseau utilisent la campagne locale. Les scènes essai_monde100 et
+essai_hiver100 vérifient la chaîne Godot, le changement de partie, la reprise
+et le passage au printemps 1609. Les exécuter sur un profil de test isolé
+avec les données régénérées, dont les 397 plans de l’export géographique.
+La commande de contrôle complet de l’édition portable teste aussi le passage
+de Paris à Port-Royal dans l’atlas.
+
+Les fins de partie sont vérifiées par situations préparées, sans simulation de
+106 ans en continu. Le transport réseau a été éprouvé en boucle locale entre
+deux postes sur le même PC. Il reste à le valider sur deux PC. Une année
+sans ordre par puissance est un relevé descriptif. Vérifier les finances de
+l’Espagne dirigée par l’IA et la comptabilité du commerce néerlandais avant
+de modifier les coefficients de l’économie.
+
+## Repère historique V63 · Le livre de campagne
 
 La série V57 à V63 reprend la V56 (`5826405d`) et garde les données du
 scénario France 1607, l’échelle de campagne et le nord en haut. Les nouvelles

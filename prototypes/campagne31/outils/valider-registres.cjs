@@ -1,0 +1,92 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {ouvrir,ecrire}=require('./campagne.cjs');
+const {connecter}=require('./simulation.cjs');
+// Les clics empruntent la même voie que la souris Godot. Les sélecteurs sont
+// utilisés uniquement ici pour relever le centre des boutons dans le test.
+ouvrir(async api=>{
+  const cmd=await connecter(api);
+  const {ev,page}=api;
+  await ev("passerEnGodot(true,true);true");
+  let s=await cmd({type:'init'}),vue;
+  const paris=s.chefs[0],chef=s.chefs.find(k=>s.unites.some(a=>a.nom==='Champlain'&&a.id===k));
+  assert.ok(chef&&s.lieux.find(n=>n.id==='portroyal'));
+  const rapport={lieux:s.lieux.length,chefs:s.chefs,controle:[]};
+  const ouvrir=async(cle,id=paris)=>{
+    const r=await cmd({type:'registres',action:'ouvrir',cle,ville:'paris',chef:id});
+    assert.ok(r.registres?.png,cle+' '+r.registres?.motif);
+    vue=r.registres.vue;
+    rapport.controle.push(cle);console.log(cle,r.registres.titre);
+    return r.registres;
+  };
+  async function clic(css){
+    const coords=await page.evaluate(sel=>{
+      const e=document.querySelector(sel);
+      if(!e)throw Error(sel);
+      e.scrollIntoView({block:'nearest',behavior:'instant'});
+      const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      if(!e.contains(document.elementFromPoint(x,y)))throw Error('Commande masquée '+sel);
+      return {x:x-258,y:y-76};
+    },css);
+    const r=await cmd({type:'registres',action:'clic',vue,...coords});
+    vue=r.registres.vue;
+    return r;
+  }
+  const fermer=()=>cmd({type:'registres',action:'fermer'});
+  await ouvrir('villes');await clic('#mcard [data-tax=bas]');
+  assert.equal(await ev('S.tax'),'bas');
+  await fermer();
+  await ouvrir('atlantique');
+  await clic('#atlA');
+  assert.ok(await ev("!!$('bnwListe')"));
+  await clic('#bnwListe button:first-child');
+  await clic('#atlEsc');
+  assert.equal(await ev("$('atlEsc').checked"),true);
+  const version=vue;
+  await clic('#atlGo');
+  const obsolet=await cmd({type:'registres',action:'clic',vue:version,x:690,y:338});
+  assert.ok(obsolet.registres.attendre);
+  s=await fermer();
+  assert.equal(s.or,632);
+  assert.equal(await ev('S.com.cv.filter(c=>c.charte).length'),1);
+  rapport.or=s.or;
+  const save=await cmd({type:'sauver'});
+  await cmd({type:'reprise'});
+  s=await cmd({type:'charger',partie:save.partie});
+  assert.equal(s.or,632);assert.equal(await ev('S.com.cv.filter(c=>c.charte).length'),1);
+  assert.equal(await ev('S.tax'),'bas');
+  await ouvrir('site',chef);
+  assert.ok(await ev("$('mcard').innerText.includes('Champlain')"));
+  await fermer();
+  for(const cle of ['ville','lieux','commerce','nations','diplomatie','partis','agents','generaux','chroniques','flotte','journal','armee'])await ouvrir(cle);
+  const avant=await ev('S.armies.filter(a=>!a.dead&&a.side===ME()&&!a.g).length');
+  await clic('#side .ui-tiles label');
+  await clic('#aSplit');
+  const apres=await ev('S.armies.filter(a=>!a.dead&&a.side===ME()&&!a.g).length');
+  console.log('Forces',avant,apres,await ev("$('modal').hidden?'':$('mcard').innerText.slice(0,150)"));
+  s=await fermer();
+  rapport.separation=[avant,apres];
+  assert.equal(apres,avant+1);
+  const r=await cmd({type:'depart',mode:'capitaine',pays:'por',difficulte:'normal'});
+  assert.ok(r.depart.creation);
+  await ouvrir('creation');
+  await clic('#cfName');
+  const texte=await cmd({type:'registres',action:'texte',vue,texte:'Les Deux Ports'});
+  vue=texte.registres.vue;
+  await clic('#cfBase');
+  const indice=await ev("Array.from($('cfBase').options).findIndex(o=>o.value==='lisbonne')+1");
+  await clic('#bnwListe button:nth-child('+indice+')');
+  s=await clic('#cfGo');
+  assert.ok(s.capitaine&&s.pays==='franc'&&s.or===85);
+  const a=s.unites.find(a=>a.commandable);
+  assert.equal(a.lieu,'lisbonne');
+  assert.equal(a.nom,'Les Deux Ports');
+  rapport.capitaine={or:s.or,lieu:a.lieu,nom:a.nom};
+  for(const cle of ['maison','missions','camp','armee','recit','carriere'])await ouvrir(cle,a.id);
+  await fermer();
+  const essai=await cmd({type:'sauver'});await cmd({type:'depart',mode:'couronne',pays:'ang',difficulte:'normal'});
+  s=await cmd({type:'charger',partie:essai.partie});
+  assert.equal(s.pays,'franc');
+  assert.equal(s.unites.find(a=>a.commandable).nom,a.nom);
+  ecrire('registres100.json',rapport);console.log(JSON.stringify(rapport));
+},{godot:true}).catch(e=>{console.error(e.stack);process.exitCode=1})

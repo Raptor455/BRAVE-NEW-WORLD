@@ -14,7 +14,7 @@ function extraire(){
     return [Math.round((l-lon)*NORD_X*1000)/1000,Math.round((lat-b)*NORD_Y*1000)/1000];
   };
   const connu=(x,y)=>exKnown(ME(),x,y);
-  const dans=([x,y])=>x>-2600&&x<3150&&y>-2200&&y<2050;
+  const dans=([x,y])=>x>-12350&&x<3900&&y>-3600&&y<11950;
   const ici=({x,y})=>dans(point(x,y))&&connu(x,y);
   const chemins=[];
   function tracer(lot,P,a=-1,b=-1){
@@ -39,7 +39,7 @@ function extraire(){
     if(v.ch)tracer(9,v.ch);
     return [point(v.x,v.y),v.k,v.n,v.seed||v.id];
   });
-  const cites=N.filter(n=>!n.col&&ici(n)).map(n=>({i:n.i,id:n.id,nom:n.n,p:point(n.x,n.y),
+  const cites=N.filter(n=>!n.col&&dans(point(n.x,n.y))).map(n=>({i:n.i,id:n.id,nom:n.n,p:point(n.x,n.y),
     rayon:paysage1607.rayon(n,1),region:n.reg||'',pays:ownerN(n.i),port:!!n.port,km:[n.x,n.y]}));
   const pays=Object.fromEntries(Object.entries(FAC).map(([k,f])=>[k,[f.n,...f.c]]));
   const noms=FACLAB.filter(ici).map(f=>[f.o,point(f.x,f.y),f.n]).sort((a,b)=>b[2]-a[2]);

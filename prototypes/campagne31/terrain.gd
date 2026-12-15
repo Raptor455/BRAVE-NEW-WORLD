@@ -30,7 +30,7 @@ func carte(p: Vector2) -> Vector2:
 
 func ajuster():
 	var marge := MILIEU/zoom
-	centre = centre.clamp(Vector2(-2600,-2200)+marge,Vector2(3150,2050)-marge)
+	centre = centre.clamp(Vector2(-12350,-3600)+marge,Vector2(3900,11950)-marge)
 	actualiser()
 
 func pointer(p: Vector2, facteur: float):

@@ -7,6 +7,12 @@ var message := ""
 var copie := {}
 var confirmer := ""
 var rayon := {}
+const Depart := preload("res://depart.gd")
+
+func identite(a: Dictionary) -> String:
+	if a.get("quebec",false):
+		return "Québec"
+	return Depart.NOMS.get(a.get("pays","fra"),"Campagne")
 
 func ouvrir(j):
 	j.vitesse=0
@@ -46,7 +52,7 @@ func recevoir(j,cmd: Dictionary,r: Dictionary) -> bool:
 		message=""
 		return true
 	fermer()
-	j.annoncer("Campagne du "+r.date+" chargée   ·   Partie précédente conservée dans Archives",8)
+	j.annoncer(identite(r)+"   ·   "+r.date+"   ·   Partie précédente conservée dans Archives",8)
 	return false
 
 func action(j,cle: String):
@@ -118,10 +124,13 @@ func frontispice(v):
 	var j=v.jeu
 	j.revue.horizon(v)
 	v.draw_texture_rect(j.revue.paysage,Rect2(284,214,380,146),false)
-	v.draw_texture_rect(v.gravure.ville(j.villes.paris),Rect2(491,222,163,111),false)
+	var capitale: String = "quebec" if j.campagne.get("quebec",false) else Depart.CAPITALES.get(j.campagne.get("pays","fra"),"")
+	var lieu: Dictionary = j.villes.get(capitale,{})
+	if not lieu.is_empty():
+		v.draw_texture_rect(v.gravure.ville(lieu),Rect2(491,222,163,111),false)
 	var u: Dictionary=j.troupes.get(j.choix,{})
 	var clefs: Array=u.get("rangs",[])
-	var drapeau=v.gravure.enseigne()
+	var drapeau=v.gravure.enseigne() if j.campagne.get("pays","fra")=="fra" else null
 	if not clefs.is_empty():
 		var plan: Dictionary=j.armees.planches.get(clefs[0],{})
 		if plan:
@@ -131,13 +140,16 @@ func frontispice(v):
 				j.armees.silhouette(v,plan,0,2*k,Vector2(409+k*87,341+k*6),118.)
 	v.draw_line(Vector2(313,225),Vector2(313,345),Color("533325"),3.,true)
 	v.draw_circle(Vector2(313,225),4,Color("855e38"),true,-1,true)
-	j.armees.pavillon(v,drapeau,Vector2(313,229),84.,0)
+	if drapeau:
+		j.armees.pavillon(v,drapeau,Vector2(313,229),84.,0)
+	else:
+		v.draw_texture_rect(Depart.blason(v.gravure,j.campagne.get("pays","fra")),Rect2(312,225,55,62),false)
 	v.boite(Rect2(283,213,382,148),Color.TRANSPARENT,v.CUIVRE,2)
 
 func menu(v):
 	var j=v.jeu
 	var simple: bool=j.coop.is_empty()
-	v.mot(Vector2(731,174),"Archives de la Couronne" if simple else "Coopération locale",27,v.IVOIRE,v.titre)
+	v.mot(Vector2(731,174),"Archives de campagne" if simple else "Coopération locale",27,v.IVOIRE,v.titre)
 	if not simple:
 		for k in 5:
 			var ligne: String=["Chaque poste choisit ses propres marches.","L’hôte fait avancer le temps pour les deux.","Préparez vos ordres pendant la pause.","Quitter un poste suspend la session.","Le point de l’hôte reste jouable en solo."][k]
@@ -151,14 +163,14 @@ func menu(v):
 	v.bouton(Rect2(732,308,562,54),"session:bibliotheque","Feuilleter mes archives",false,17)
 	v.draw_line(Vector2(732,398),Vector2(1294,398),v.TRAIT)
 	v.mot(Vector2(732,444),"Importer depuis une autre édition",22,v.IVOIRE,v.titre)
-	v.mot(Vector2(732,484),"Placez la copie d’une campagne de France en solo, hors bataille,",16,v.PALE)
+	v.mot(Vector2(732,484),"Placez la copie d’une campagne en solo, hors bataille,",16,v.PALE)
 	v.mot(Vector2(732,513),"dans Archives/Importer.json, puis lancez la vérification.",16,v.PALE)
 	v.bouton(Rect2(732,550,562,48),"session:inspecter","Vérifier la copie à importer",false,16)
 
 func confirmation(v):
 	v.mot(Vector2(732,214),copie.fichier,15,v.PALE,v.gras)
 	v.boite(Rect2(732,242,562,128),v.NUIT,v.CUIVRE,4)
-	v.mot(Vector2(753,289),copie.date,24,v.IVOIRE,v.titre)
+	v.mot(Vector2(753,289),identite(copie)+"    ·    "+copie.date,23,v.IVOIRE,v.titre)
 	v.mot(Vector2(753,338),"%s hommes    ·    %d navires    ·    %d or"%[v.entier(copie.hommes),copie.navires,copie.or],17,v.PALE)
 	v.mot(Vector2(732,412),"Copie vérifiée en session isolée.",17,Color("9ce3bf"),v.gras)
 	v.mot(Vector2(732,455),"Votre partie actuelle sera conservée automatiquement.",16,v.IVOIRE)
@@ -180,9 +192,9 @@ func bibliotheque(v):
 			v.mot(p,"Copie illisible",16,Color("ff9e78"),v.gras)
 			v.mot(p+Vector2(0,29),a.fichier,14,v.PALE)
 			continue
-		var nature := "Avant import" if a.secours else "Export"
+		var nature: String = "Avant import" if a.secours else a.heure
 		v.mot(p,preload("res://calendrier.gd").date(a.jour),19,v.IVOIRE,v.titre)
-		v.mot(p+Vector2(174,0),nature+"   ·   "+a.heure,14,v.OR,v.gras)
+		v.mot(p+Vector2(185,0),identite(a)+"   ·   "+nature,14,v.OR,v.gras)
 		v.mot(p+Vector2(0,30),"%s hommes   ·   %d navires   ·   %s or"%[v.entier(a.hommes),a.navires,v.entier(a.or)],15,v.PALE)
 		v.bouton(Rect2(ligne.position+Vector2(425,16),Vector2(124,47)),"session:choix/"+str(i),"Vérifier",false,16)
 	if nb==0:
@@ -203,9 +215,9 @@ func dessiner(v):
 	v.draw_rect(Rect2(0,0,1600,900),Color("041017b6"))
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.ecrin(Rect2(244,97,1112,706))
-	v.draw_texture_rect(v.gravure.ecu(),Rect2(277,122,67,76),false)
+	v.draw_texture_rect(Depart.blason(v.gravure,j.campagne.get("pays","fra")),Rect2(277,122,67,76),false)
 	v.mot(Vector2(361,151),"B R A V E   N E W   W O R L D",14,v.OR,v.gras)
-	v.mot(Vector2(361,185),"Campagne de France",26,v.IVOIRE,v.titre)
+	v.mot(Vector2(361,185),identite(j.campagne)+"   ·   "+j.campagne.get("difficulte","normal").capitalize(),23,v.IVOIRE,v.titre)
 	frontispice(v)
 	v.mot(Vector2(474,396),j.campagne.date+"    ·    "+v.entier(j.campagne.or)+" or",20,v.IVOIRE,v.titre,true)
 	v.draw_line(Vector2(284,419),Vector2(664,419),v.TRAIT)
@@ -218,7 +230,7 @@ func dessiner(v):
 	if simple:
 		var present := FileAccess.file_exists(j.POINT)
 		v.bouton(Rect2(284,526,380,43),"session:charger" if present else "fond","Charger   ·   F9" if present else "Aucun point enregistré",false,16)
-		v.bouton(Rect2(284,579,380,43),"session:reprise","Recommencer le 1er mars",false,16)
+		v.bouton(Rect2(284,579,380,43),"session:reprise","Revenir au départ de la session",false,16)
 	if rayon and not copie:
 		bibliotheque(v)
 	else:

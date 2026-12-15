@@ -27,7 +27,7 @@ function installerArmees(){
   }
   const envoye=new Set();
   window.colonnes35=(r,complet)=>{
-    if(complet)envoye.clear();
+    if(complet){envoye.clear();derniereTenue=''}
     const groupes=new Map(S.armies.map(a=>[a.id,a]));
     for(const u of r.unites){
       if(!u.commandable)continue;
@@ -76,6 +76,8 @@ function installerArmees(){
     });
   }
   function atelier(req,etat){
+    const nation=ME();
+    if(!Object.hasOwn(WS_SERIES,nation)||S.compagnie)return refus('Cet atelier est réservé aux armées d’une Couronne.');
     const pool=wsPool().filter(wsPS);
     if(S.bnw!==1607||!pool.length)return refus('Aucun corps disponible pour cette nation.');
     let d,avis='';
@@ -97,7 +99,7 @@ function installerArmees(){
       d=wsPSDesign(m.base,m);
       avis=n.n+'  ·  '+m.name+' en formation pour '+S.q[n.id].d+' jours.';
     }else{
-      const source=req.brouillon??(S.designs||[]).filter(aMoi).at(-1)??wsSerie('fra',0);
+      const source=req.brouillon??(S.designs||[]).filter(aMoi).at(-1)??wsSerie(nation,0);
       if(!pool.includes(source.base))return refus('Ce corps ne peut être levé ici.');
       if(source.id!=null&&!aMoi(desOf(source.id)))return refus('Ce modèle est indisponible.');
       const name=String(source.name??'').replace(/[\x00-\x1f<>]/g,'').slice(0,32);
@@ -116,7 +118,7 @@ function installerArmees(){
         }finally{closeModal()}
       }
     }
-    const pays=Object.hasOwn(WS_SERIES,req.pays)?req.pays:'fra';
+    const pays=Object.hasOwn(WS_SERIES,req.pays)?req.pays:nation;
     const patrons=WS_SERIES[pays].map((_,i)=>{
       const m=wsSerie(pays,i);
       const adapter=!pool.includes(m.base);

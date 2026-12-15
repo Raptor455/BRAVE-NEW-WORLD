@@ -15,7 +15,7 @@ async function transport(api){
   assert.equal(moi(init).nombre,5);
   assert.equal(moi(init).capacite,3);
   assert.ok(moi(init).abri);
-  for(const r of [{id:0,port:'stmalo'},{port:'brest'},{port:'paris'},{p:[-4e3,0]},
+  for(const r of [{id:0,port:'stmalo'},{port:'brest'},{port:'paris'},{p:[-14000,0]},
     {p:[0,'0']},{p:[0]},{cible:id},{pirate:-1}]){
     assert.ok((await m('cap',r)).refus);
   }

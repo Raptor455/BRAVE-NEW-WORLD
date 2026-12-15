@@ -95,8 +95,8 @@ func filtrer(jeu):
 		if simple(n.nom).contains(cle) or cle in n.id:
 			reponses.append(n)
 	reponses.sort_custom(func(a,b):
-		var sa: int = int(simple(a.nom).begins_with(cle))*4+int(a.pays=="fra")*2+int(a.capitale)
-		var sb: int = int(simple(b.nom).begins_with(cle))*4+int(b.pays=="fra")*2+int(b.capitale)
+		var sa: int = int(simple(a.nom).begins_with(cle))*4+int(a.pays==jeu.campagne.pays)*2+int(a.capitale)
+		var sb: int = int(simple(b.nom).begins_with(cle))*4+int(b.pays==jeu.campagne.pays)*2+int(b.capitale)
 		return sa>sb if sa!=sb else a.nom<b.nom)
 	reponses.resize(mini(8,reponses.size()))
 
@@ -255,7 +255,7 @@ func fiche(v):
 	v.draw_arc(p,16,0,TAU,48,v.IVOIRE,2,true)
 	v.draw_arc(p,13,0,TAU,48,v.NUIT,1,true)
 	var lieu: Dictionary = v.jeu.villes.get(examen.id,{})
-	var marche: bool=lieu.get("pays","")=="fra" and not v.jeu.marine.active and not v.jeu.partenaire
+	var marche: bool=lieu.get("pays","")==v.jeu.campagne.pays and not v.jeu.marine.active and not v.jeu.partenaire
 	fenetre.size.y=346 if marche else 293
 	v.ecrin(fenetre)
 	if marche:

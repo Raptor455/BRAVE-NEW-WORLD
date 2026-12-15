@@ -126,7 +126,7 @@ func dessiner(v):
 	v.draw_rect(Rect2(0,0,1600,900),Color("041017b8"))
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.ecrin(Rect2(148,87,1304,726))
-	v.draw_texture_rect(v.gravure.ecu(),Rect2(185,107,70,80),false)
+	v.draw_texture_rect(v.blason(),Rect2(185,107,70,80),false)
 	v.mot(Vector2(275,136),"FRANCE    /    "+j.campagne.date.to_upper(),14,v.OR,v.gras)
 	v.mot(Vector2(274,176),"Livre de campagne",33,v.IVOIRE,v.titre)
 	v.bouton(Rect2(1132,124,273,47),"livre:touches","Toutes les commandes   ·   Tab",false,16)

@@ -14,6 +14,15 @@ function installerMarine(){
   const cible=f=>!mienne(f)&&!f.inG&&f.at==null&&visible(f)>=1&&hostileSides(ME(),f.side);
   const acces=a=>!a.dead&&!a.g&&!a.ship&&a.side===ME()&&!lgLand(a);
   let secteur;
+  // Un détachement ne doit pas supprimer le dernier navire d'une escorte
+  // suivie ou rendre un embarquement impossible. La composition et le nombre
+  // de navires restent validés par le panneau de flotte du moteur.
+  function rapides(f,proj){
+    if(!S.nav||f.vig||f.inG||lgBusy(f)||!secteur(proj(f.x+1.5,f.y-1)))return 0;
+    const garde=f.cargo.length||S.fleets.some(o=>o.follow===f.id);
+    return Math.max(0,Math.min(3,f.ships[SHIP_FAST]||0,shipsN(f)-(garde?1:0)));
+  }
+  const enVigie=f=>!!(S.nav&&f.vig&&!f.inG&&!lgBusy(f)&&f.task?.k!=='vline');
   window.flottes40=(r,proj,terrain)=>{
     secteur=terrain;
     const p=o=>proj(o.x,o.y);
@@ -30,7 +39,10 @@ function installerMarine(){
         abri:!!f.inG,flutes:f.ships.flute||0,composition:shipsTxt(f.ships,'  ·  ',false),
         route:f.legs.map(p),mode:f.mode,jours:legsDays(f,f.legs),vitesse:fSpeed(f),
         mission:f.chase?'poursuite':f.task?.k||'',
-        eau:f.water,vivres:f.food??FL.food,zone:ZONES[zoneOf(f.x,f.y)].n,
+        vigie:!!f.vig,rapides:rapides(f,proj),portee:FL.vigR,
+        ligne:f.vig&&f.task?.k==='vline'?[proj(...f.task.a),proj(...f.task.b)]:[],
+        eau:f.water,soute:MONDE&&SG.mv?(f.soute??NAVH.soute):null,
+        vivres:f.food??FL.food,zone:ZONES[zoneOf(f.x,f.y)].n,
         capacite:fCap(f),charge:fUsed(f),heures:lgBusy(f)?Math.ceil((f.busy.t1-S.day)*24):0,
         bord:f.cargo.map(id=>S.armies.find(a=>a.id===id)?.name).filter(Boolean),
         disponibles:S.armies.filter(a=>acces(a)&&canBoard(a,f)).map(a=>({id:a.id,nom:a.name,places:armyPlaces(a)})),
@@ -143,6 +155,35 @@ function installerMarine(){
       return {...etat(false),arsenal:{port:n.id,tarifs}};
     });
   }
+  function vigie(f,req,etat,proj){
+    const n=req.nombre;
+    if(!Number.isInteger(n)||n<1||n>rapides(f,proj))
+      return refus("Nombre de navires indisponible pour cette vigie.");
+    const vig=panneau({f},el=>{
+      const b=el.querySelector('#flVig'),liste=el.querySelector('#flVn');
+      if(!b||b.disabled||!liste)return null;
+      liste.value=String(n);
+      if(+liste.value!==n)return null;
+      b.click();
+      return sel?.f;
+    });
+    if(!vig?.vig||vig===f||!mienne(vig))return refus("Aucune vigie n’a pu être détachée.");
+    computeVis();
+    return {...etat(false),vigie:vig.id,avisMer:nomFlotte(vig)+'  ·  Portée de veille de '+FL.vigR+' km.'};
+  }
+  function finLigne(f,etat){
+    // Le bouton Halte seul n'annule pas le trajet de retour du lendemain.
+    const ok=panneau({f},el=>{
+      const b=el.querySelector('#flLine'),halte=el.querySelector('#fHalt');
+      if(!b||b.disabled||f.legs.length&&(!halte||halte.disabled))return false;
+      b.click();
+      if(f.legs.length)el.querySelector('#fHalt').click();
+      return true;
+    });
+    if(!ok)return refus("Arrêt de la ligne indisponible.");
+    computeVis();
+    return {...etat(false),avisMer:"Ligne interrompue. La vigie reste sur place."};
+  }
   function accesCible(req){
     if(req.port){
       const n=N[NI[req.port]];
@@ -200,13 +241,33 @@ function installerMarine(){
       if(!t)return refus('Visez un port ou un point en mer.');
       const route=fleetLegsTo(f,t.x,t.y);
       if(!route?.length)return refus('Aucune route maritime praticable.');
+      // Les deux extrémités doivent être libres. Un clic sur un marchand
+      // ennemi déclencherait une poursuite dans la campagne classique.
+      const ligne=enVigie(f)&&!cible.n&&!cible.f&&!cible.b&&
+        !merchants().some(m=>m.r.side!==ME()&&hostileSides(ME(),m.r.side)&&visAt(m.x,m.y)===2&&
+          Math.hypot(...toScreen(m.x,m.y).map((v,i)=>v-ecran[i]))<12);
       if(req.ordre==='apercu'){
         const voyage={id:f.id,nom:cible.nom,...bilanTrajet(f,route),route:route.map(l=>proj(l.x,l.y)),
-          poursuite:!!(cible.f||cible.b)};
+          poursuite:!!(cible.f||cible.b),ligne};
+        if(f.mode==='large'&&voyage.km>=2000&&cible.n&&MONDE&&SG.mv)
+          voyage.saison=traverseeJours([f.x,f.y],[t.x,t.y],S.day,f);
         return {...etat(false),voyage};
+      }
+      if(req.ligne===true){
+        if(!ligne)return refus('Une vigie disponible et un point en mer sont nécessaires.');
+        // Activer le même bouton qu'en campagne juste avant le clic droit.
+        // Ni le survol, ni un aperçu annulé ne préparent un ordre caché.
+        const pret=panneau({f},el=>{
+          const b=el.querySelector('#flLine');
+          if(!b||b.disabled)return false;
+          b.click();return !!f._vlp;
+        });
+        if(!pret)return refus('La vigie ne peut pas établir de ligne.');
       }
       if(!orderFleet(f,...ecran))return refus('La flotte ne peut pas prendre ce cap.');
       computeVis();
+      if(req.ligne===true&&f.task?.k==='vline')
+        return {...etat(false),avisMer:'Ligne de vigie établie. La navette reprendra chaque jour après une arrivée.'};
       return {...etat(false),avisMer:nomFlotte(f)+'  ·  '+cible.nom};
     }finally{[pickTown,pickFleet,pickBand,view.s]=avant}
   }
@@ -215,6 +276,8 @@ function installerMarine(){
     if(['chantier','construire'].includes(req.ordre))return chantier(req,etat,proj);
     const f=S.fleets.find(o=>o.id===req.id&&mienne(o));
     if(!f||!secteur(proj(f.x,f.y)))return refus('Flotte indisponible.');
+    if(req.ordre==='vigie')return vigie(f,req,etat,proj);
+    if(req.ordre==='halte'&&f.vig&&f.task?.k==='vline')return finLigne(f,etat);
     if(req.ordre==='ports')return livreDesPorts(f,etat,proj);
     if(['apercu','cap'].includes(req.ordre))return trajet(f,req,etat,proj);
     if(['escadres','separer','reunir','rallier','detacher'].includes(req.ordre))return organiser(f,req,etat,proj);

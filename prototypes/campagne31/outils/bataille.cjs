@@ -15,9 +15,11 @@ function campagne() {
   const ami=id=>S.armies.find(a=>a.id===id&&isMine(a)&&vivant(a));
   const escadre=()=>S.fleets.find(a=>a.side===ME()&&shipsN(a)>0);
   const comparer=(a,b)=>Math.abs(strength(a)-strength(b));
-  const adversaire=u=>S.armies.filter(a=>a.side==='esp'&&vivant(a))
+  // Les exercices gardent l'opposition historique quand elle est possible,
+  // y compris si le joueur a choisi l'autre camp au lancement.
+  const adversaire=u=>S.armies.filter(a=>a.side===(ME()==='esp'?'fra':'esp')&&vivant(a))
     .sort((a,b)=>comparer(a,u)-comparer(b,u))[0];
-  const anglais=()=>S.fleets.find(a=>a.side==='ang'&&shipsN(a)>0);
+  const adversaireMer=()=>S.fleets.find(a=>a.side===(ME()==='ang'?'fra':'ang')&&shipsN(a)>0);
   const date=()=>{const d=cal(Math.floor(S.day));return (d.dm===1?'1er':d.dm)+' '+MONTHS[d.mo]+' '+d.year};
   // Même disponibilité que les commandes de siège de la campagne. Le joueur
   // ne peut désigner ni la ville ni la garnison depuis la fenêtre tactique.
@@ -53,7 +55,7 @@ function campagne() {
     const a=ami(id), f=escadre();
     return {mode:'exercice',date:date(),id,siege:siege(a),
       terre:a&&adversaire(a)?[a.name,somme(a.units),adversaire(a).name]:null,
-      mer:f&&anglais()?[f.name,Math.round(shipsN(f)),anglais().name]:null};
+      mer:f&&adversaireMer()?[f.name,Math.round(shipsN(f)),adversaireMer().name]:null};
   }
   function ouvrir({mode,id}){
     const info=situation(id), exercice=info.mode==='exercice';
@@ -84,7 +86,7 @@ function campagne() {
       } finally { delete window.__dive38; S=partie; save=enregistrer; closeModal=modal; }
     } else {
       if(exercice){
-        const f=escadre(), ennemi=anglais();
+        const f=escadre(), ennemi=adversaireMer();
         cfg=nv3Cfg(nvP('f',f),nvP('f',{...ennemi,x:f.x,y:f.y}));
       }else{
         const e=NAVQ[0], me=pMine(e.init)?e.init:e.other, foe=me===e.init?e.other:e.init;
@@ -142,8 +144,23 @@ function terre() {
   const visible=u=>!u.dead&&!u.pend&&!u.fled&&(!u.side||brume.seenBy(0,u));
   const choisir=ids=>{
     selected.clear();
-    for(const u of units)if(!u.side&&!u.dead&&!u.routing&&!u.pend&&ids.includes(u.id))selected.add(u);
+    const membres=new Set(Array.isArray(ids)?ids:[]);
+    for(const u of units)if(!u.side&&!u.dead&&!u.routing&&!u.pend&&!u.fled&&membres.has(u.id))selected.add(u);
   };
+  // Le moteur web reste l'unique arbitre des compatibilités, des transitions
+  // et de la portée de l'ordre (régiment ou carré choisi avec Alt).
+  const ps=window.__psIA;
+  const actionsPS=ps&&window.__capacites91?{
+    'ps:roul':[1,()=>ps.applyFire('roul')], 'ps:salve':[1,()=>ps.applyFire('salve')],
+    'ps:hold':[1,()=>ps.applyFire('hold')], 'ps:cycle':[1,window.__cycle91],
+    'ps:h':[2,ps.applyH], 'ps:dig':[4,ps.applyDig], 'ps:carac':[8,ps.applyCarac]
+  }:{};
+  function postures(u){
+    const mask=actionsPS['ps:h']&&!u.side&&!u.routing?window.__capacites91(u):0;
+    if(!mask)return null;
+    return [mask,u.fire||'roul',!!u.wantH,!!u.wantDig||!!u.fort||u.dig>0,!!u.wantCarac,
+      Math.round((u.herisson||0)*100),Math.round((u.dig||0)*100)];
+  }
   const fond=()=>{
     const c=document.createElement('canvas'),g=c.getContext('2d'),s=.4;
     c.width=2320;c.height=1840;
@@ -202,14 +219,20 @@ function terre() {
     if(action==='pas')avancer(n);
     else if(action==='auto')auto=!auto;
     else if(action==='ordre'&&!ended){
-      auto=false;pilote.alt=!!req.alt;choisir(ids);
+      pilote.alt=!!req.alt;choisir(ids);
       const but=units.find(u=>u.id===cible&&u.side&&visible(u));
-      if(cle==='attaque'&&started&&but)orderAttack(but,false);
-      else if(cle==='marche'&&Number.isFinite(x)&&Number.isFinite(y))orderMove({x,y},false);
-      else if(cle==='halte')halt();
-      else if(['hold','push','back'].includes(cle))pilote.stance(cle);
-      else if(['ligne','rangs2','rangs3','croissant','tenaille','coin','damier','orbe','colonne'].includes(cle))
-        applyForm(cle);
+      if(Object.hasOwn(actionsPS,cle)){
+        const [mask,agir]=actionsPS[cle];
+        if(typeof agir==='function'&&ps.targets(u=>window.__capacites91(u)&mask).length){
+          auto=false;agir();
+        }
+      }else if(cle==='attaque'&&started&&but){auto=false;orderAttack(but,false)}
+      else if(cle==='marche'&&Number.isFinite(x)&&Number.isFinite(y)){auto=false;orderMove({x,y},false)}
+      else if(cle==='halte'){auto=false;halt()}
+      else if(['hold','push','back'].includes(cle)){auto=false;pilote.stance(cle)}
+      else if(['ligne','rangs2','rangs3','croissant','tenaille','coin','damier','orbe','colonne'].includes(cle)){
+        auto=false;applyForm(cle);
+      }
       depTick();
     }
     brume.computeVis();
@@ -219,7 +242,7 @@ function terre() {
       disponibles:total(units.filter(u=>!u.side&&!u.dead&&!u.fled).map(u=>u.men)),
       pieces:listes.map(u=>[u.id,u.reg??u.id,u.side,Math.round(u.x),Math.round(u.y),Math.round(u.ang*1000),
         Math.round(u.men),Math.round(u.morale),u.routing?1:u.contacts.length?2:u.moving?3:0,
-        u.T.kind,u._form||'',u._st||'',destination(u)])};
+        u.T.kind,u._form||'',u._st||'',destination(u),postures(u)])};
     function destination(u){
       if(u.side)return null;
       const o=u.order||u._pendO;
@@ -315,6 +338,20 @@ async function charger(page,{cfg,exercice,date},mode) {
   if(naval)substituer('intro();updCamera();requestAnimationFrame(frame);',
     'intro();updCamera();('+mer+')();');
   else{
+    // Cette extension facultative lit les prédicats du bloc 033 en mémoire.
+    // Une ancienne édition dépourvue de ce bloc conserve ses ordres usuels.
+    const reperePS='window.__psIA={doctrine:';
+    // Un tercio est mixte. Le moteur vérifie aussi le type du carré
+    // individuel dans setFire. Les autres carrés ne doivent ni afficher ce
+    // choix avec Alt, ni remettre le cycle collectif au début après une salve.
+    if(texte.includes(reperePS))substituer(reperePS,`
+      window.__capacites91=u=>isPS(u)&&okv(u)?
+        (canFire(u)&&gunT(u.T)?1:0)|(canH(u)?2:0)|(canDig(u)?4:0)|(canCarac(u)?8:0):0;
+      window.__cycle91=()=>{
+        const tous=targets(canFire),actifs=tous.filter(u=>window.__capacites91(u)&1);
+        if(tous.length===actifs.length)return cycleFire();
+        if(actifs.length)applyFire(FIRES[(FIRES.indexOf(fireOf(actifs)||'hold')+1)%FIRES.length]);
+      };`+reperePS);
     substituer('window.__pilote={',
       'window.__manoeuvres38={depTick,applyForm,support:()=>{if(!GBG)buildGround();return GBG}};window.__pilote={');
     substituer('if(pays&&SOL){','window.__sol38=SOL;if(pays&&SOL){');

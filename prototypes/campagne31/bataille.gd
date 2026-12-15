@@ -23,6 +23,14 @@ const ESCADRE := [
 	["feu","Feu"],["abordage","Abordage"],["voile","Voilure"],["allure","Pleine voile"]
 ]
 
+# Masques calculés par les critères de la bataille 1607.
+const MANOEUVRES := [
+	["roul",1,"Feu roulant"],["salve",1,"Salve"],["hold",1,"Feu retenu"],
+	["h",2,"Hérisson   H"],["dig",4,"Retrancher   B"],["carac",8,"Caracole   C"]
+]
+const TOUCHES_ORDRES := {KEY_G:"cycle",KEY_H:"h",KEY_B:"dig",KEY_C:"carac"}
+const VITESSES := ["v:1","v:8","v:40"]
+
 var etat := {}
 var centre := Vector2.ZERO
 var zoom := 1.0
@@ -32,6 +40,10 @@ var sol: Texture2D
 var iles := []
 var selection := []
 var par_carre := false
+var raccourcis := {}
+var avis_groupe := ""
+var fin_avis_groupe := -1.0
+var repere := -1
 var page := 0
 var cadence := 0
 var reprise := 8
@@ -141,6 +153,7 @@ func terminer():
 	iles.clear()
 	precedent.clear()
 	selection.clear()
+	raccourcis.clear()
 	zones.clear()
 	hide()
 
@@ -209,6 +222,10 @@ func recevoir(cmd: Dictionary, r: Dictionary) -> bool:
 		precedent.clear()
 		derniere_marque = -5
 		selection.clear()
+		par_carre = false
+		raccourcis.clear()
+		avis_groupe = ""
+		repere = -1
 		for p in b.pieces:
 			if not p[2]:
 				choisir(p,false,false)
@@ -305,10 +322,11 @@ func choisir(p: Array, ajouter: bool, unique: bool):
 		selection.clear()
 	if p.is_empty() or p[2] or p[8]==1:
 		return
-	par_carre = unique and not naval
+	# Conserver la portée au carré dans les sélections mixtes par Maj.
+	par_carre = not naval and (unique or ajouter and par_carre and not selection.is_empty())
 	var retirer := ajouter and selection.has(identifiant(p))
 	for q in etat.pieces:
-		if q[1]!=p[1] or q[8]==1 or (par_carre and q[0]!=p[0]):
+		if q[2] or q[1]!=p[1] or q[8]==1 or (unique and not naval and q[0]!=p[0]):
 			continue
 		var id := identifiant(q)
 		if retirer:
@@ -325,6 +343,53 @@ func groupes_amis() -> Array:
 			liste.append(int(p[1]))
 	liste.sort()
 	return liste
+
+# Conserver les identifiants, jamais la copie d'une unité. Au rappel, seules
+# les unités encore commandables reviennent dans la sélection.
+func groupe_numero(n: int, affecter: bool, ajouter: bool):
+	var nom := "Groupe %d"%n
+	if affecter:
+		if selection.is_empty():
+			raccourcis.erase(n)
+			avis_groupe = nom+" libéré."
+		else:
+			raccourcis[n] = {"ids":selection.duplicate(),"isole":par_carre}
+			avis_groupe = nom+" enregistré. Appuyez sur %d pour le rappeler."%n
+	elif raccourcis.has(n):
+		var groupe: Dictionary = raccourcis[n]
+		var disponibles := []
+		for p in etat.pieces:
+			var id := identifiant(p)
+			if not p[2] and p[8]!=1 and groupe.ids.has(id) and not disponibles.has(id):
+				disponibles.append(id)
+		if disponibles.is_empty():
+			avis_groupe = nom+" indisponible. Ctrl + %d pour le remplacer."%n
+		else:
+			if not ajouter:
+				selection.clear()
+			par_carre = groupe.isole or (ajouter and par_carre and not selection.is_empty())
+			for id in disponibles:
+				if not selection.has(id):
+					selection.append(id)
+			var premier_groupe := int(elus()[0][1])
+			page = maxi(0,floori(groupes_amis().find(premier_groupe)/8.0))
+			avis_groupe = nom+(" ajouté à la sélection." if ajouter else " rappelé.")
+	else:
+		avis_groupe = nom+" libre. Ctrl + %d pour y affecter la sélection."%n
+	fin_avis_groupe = secondes+3
+	queue_redraw()
+
+func compatible(p: Array, masque: int) -> bool:
+	return not naval and not p[2] and p[8]!=1 and p.size()>13 and p[13] is Array and (int(p[13][0])&masque)!=0
+
+func posture(cle: String):
+	if naval:
+		return
+	for cmd in MANOEUVRES:
+		if cle==cmd[0] or (cle=="cycle" and cmd[0]=="roul"):
+			if elus().any(func(p): return compatible(p,cmd[1])):
+				ordre("ps:"+cle)
+			return
 
 func proche(pos: Vector2, camp: int) -> Array:
 	var meilleur := []
@@ -365,10 +430,20 @@ func action_tactique(cle: String):
 				attente = "Réunion du conseil de guerre"
 				envoyer("siege",{"confirmer":true})
 		"citadelle":
+			repere = -1
 			suivre = false
 			centre = vec(etat.place.p)
 			zoom = 1.1
 			ajuster()
+		"portes":
+			if etat.has("place"):
+				var reperes: Array = etat.place.postes + etat.place.entrees
+				if reperes:
+					repere = (repere+1)%reperes.size()
+					centre = vec(reperes[repere])
+					suivre = false
+					zoom = maxf(zoom,1.1)
+					ajuster()
 		"fermer","deleguer":
 			attente = "Retour à la campagne"
 			envoyer("retour" if cle=="fermer" else "deleguer")
@@ -401,6 +476,8 @@ func action_tactique(cle: String):
 			if cle.begins_with("v:"):
 				reprise = cle.substr(2).to_int()
 				cadence = reprise
+			elif cle.begins_with("ps:"):
+				posture(cle.substr(3))
 			elif cle.begins_with("o:"):
 				ordre(cle.substr(2))
 			elif cle.begins_with("g:"):
@@ -436,11 +513,26 @@ func gerer(event: InputEvent) -> bool:
 			elif event.keycode==KEY_ESCAPE and etat.mode=="exercice":
 				action_tactique("fermer")
 		else:
+			var code: int = event.keycode
+			var numero := code-KEY_0 if code>=KEY_1 and code<=KEY_9 else 0
+			if code>=KEY_KP_1 and code<=KEY_KP_9:
+				numero = code-KEY_KP_0
+			if not numero and event.physical_keycode>=KEY_1 and event.physical_keycode<=KEY_9:
+				numero = event.physical_keycode-KEY_0
+			if numero:
+				var affecter: bool = event.ctrl_pressed or event.meta_pressed
+				if numero<=3 and not affecter and not event.shift_pressed and (event.alt_pressed or not raccourcis.has(numero)):
+					action_tactique(VITESSES[numero-1])
+				elif not event.alt_pressed:
+					groupe_numero(numero,affecter,event.shift_pressed)
+				return true
+			if TOUCHES_ORDRES.has(code) and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
+				posture(TOUCHES_ORDRES[code])
+				return true
 			match event.keycode:
 				KEY_SPACE: action_tactique("pause")
-				KEY_1: action_tactique("v:1")
-				KEY_2: action_tactique("v:8")
-				KEY_3: action_tactique("v:40")
+				KEY_BACKSPACE: ordre("halte")
+				KEY_P: action_tactique("portes")
 				KEY_A: action_tactique("tous")
 				KEY_F: action_tactique("suivre")
 				KEY_HOME: action_tactique("ensemble")
@@ -472,16 +564,22 @@ func gerer(event: InputEvent) -> bool:
 						var cadre := Rect2(premier,souris-premier).abs()
 						if not event.shift_pressed:
 							selection.clear()
-						par_carre = event.alt_pressed and not naval
+						var un_seul: bool = event.alt_pressed and not naval
+						if not event.shift_pressed:
+							par_carre = un_seul
 						for p in etat.pieces:
 							if p[2] or p[8]==1 or selection.has(identifiant(p)):
 								continue
 							if cadre.has_point(ecran(interpolee(p))):
-								choisir(p,true,par_carre)
+								choisir(p,true,un_seul)
 				queue_redraw()
 			return true
 		if not cle.is_empty():
-			if event.button_index==MOUSE_BUTTON_LEFT:
+			if partie and cle.begins_with("num:") and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+				var n := cle.substr(4).to_int()
+				var memoriser: bool = event.ctrl_pressed or event.meta_pressed or event.button_index==MOUSE_BUTTON_RIGHT or not raccourcis.has(n)
+				groupe_numero(n,memoriser,event.shift_pressed)
+			elif event.button_index==MOUSE_BUTTON_LEFT:
 				action_tactique(cle)
 			return true
 		if not partie:
@@ -513,6 +611,9 @@ func _process(dt):
 	if not visible:
 		return
 	secondes += dt
+	if not avis_groupe.is_empty() and secondes>=fin_avis_groupe:
+		avis_groupe = ""
+		queue_redraw()
 	if not jeu.pont.pret:
 		terminer()
 		return
@@ -545,6 +646,8 @@ func _draw():
 			plaine()
 		ordres_visibles()
 		formations()
+		if repere>=0 and etat.has("place"):
+			repere_acces(etat.place)
 		legende()
 		panneau()
 		commandes()
@@ -642,6 +745,29 @@ func repere_ville(place: Dictionary):
 		draw_arc(p,4,0,TAU,24,SAUGE,2,true)
 		if zoom>.66:
 			mot(p+Vector2(0,-12),"Passage",14,IVOIRE,gras,true,4)
+
+func repere_acces(place: Dictionary):
+	var reperes: Array = place.postes + place.entrees
+	if repere>=reperes.size():
+		return
+	var point: Array = reperes[repere]
+	var pos := ecran(vec(point))
+	if not CHAMP.has_point(pos):
+		return
+	var texte_poste := "Passage ouvert"
+	var tenue := 1.0
+	if repere<place.postes.size():
+		tenue = clampf(point[2],0,1)
+		texte_poste = "Porte ouverte" if tenue>=1 else "Poste de porte   ·   %.1f / 12 s"%(12*tenue)
+	var couleur := SAUGE if tenue>=1 else OR
+	draw_arc(pos,15,0,TAU,40,NUIT,4,true)
+	draw_arc(pos,15,0,TAU,40,couleur,2,true)
+	# Les carrés se massent autour du poste. Garder le relevé sous le
+	# bandeau supérieur pour ne cacher ni le passage ni les unités.
+	boite(Rect2(483,90,318,56),NUIT,couleur,6,true)
+	mot(Vector2(642,118),texte_poste.replace(".",","),17,IVOIRE,gras,true)
+	draw_rect(Rect2(503,130,278,5),TRAIT)
+	draw_rect(Rect2(503,130,278*tenue,5),couleur)
 
 func littoral():
 	surface.set_shader_parameter("zoom",zoom)
@@ -948,8 +1074,8 @@ func panneau():
 		var cle: String = commandes_dispo[i][0]
 		var label: String = commandes_dispo[i][1]
 		var x := 1303+i%3*94
-		var y := 511+floori(i/3.0)*37
-		var r := Rect2(x,y,90,33)
+		var y := 504+floori(i/3.0)*34
+		var r := Rect2(x,y,90,30)
 		var actif := not choix.is_empty() and choix.all(func(p): return p[10]==cle or p[11]==cle)
 		if cle in ["voile","allure"]:
 			actif = not choix.is_empty() and choix.all(func(p): return p[13]==(1 if cle=="voile" else 2))
@@ -959,11 +1085,74 @@ func panneau():
 		else:
 			bouton(r,"o:"+cle,label,actif,14)
 	if naval:
-		mot(Vector2(1304,652),"Clic droit sur un navire adverse",15,PALE)
-		mot(Vector2(1304,672),"pour engager son escadre.",15,PALE)
-	else:
-		mot(Vector2(1305,679),"Alt + clic    ·    un seul carré",15,PALE)
+		mot(Vector2(1304,626),"Clic droit pour engager une escadre.",14,PALE)
+	mot(Vector2(1305,653),"GROUPES",14,OR,gras)
+	droite_texte(1579,653,"Ctrl + 1…9 pour créer",14,PALE,texte)
+	for n in range(1,10):
+		var r := Rect2(1303+(n-1)*31.5,660,26,26)
+		var cle := "num:"+str(n)
+		var lie := raccourcis.has(n)
+		var choisi: bool = lie and selection.size()==raccourcis[n].ids.size() and selection.all(func(id): return raccourcis[n].ids.has(id))
+		var fond := OR if choisi else (AZUR if lie else NUIT)
+		boite(r,fond,IVOIRE if jeu.survol==cle else (OR if lie else TRAIT),3)
+		mot(r.get_center()+Vector2(0,5),str(n),14,ENCRE if choisi else (IVOIRE if lie else PALE),gras,true)
+		zone(r,cle)
 	minicarte()
+
+func indications() -> String:
+	if jeu.survol.begins_with("num:"):
+		return "Clic pour créer ou rappeler   ·   Maj pour ajouter   ·   Clic droit pour remplacer ou vider avec une sélection vide."
+	if jeu.survol.begins_with("v:"):
+		return "Alt + 1, 2 ou 3 règle la vitesse même si ces chiffres sont affectés à un groupe."
+	if not avis_groupe.is_empty():
+		return avis_groupe
+	if etat.has("place"):
+		return ("Défendez le centre" if etat.place.defense else "Tenez le centre pendant 60 s")+"    ·    Poste tenu 12 s pour ouvrir la porte    ·    Passage ouvert en vert"
+	if naval:
+		return "Clic ou cadre pour choisir    ·    Maj pour ajouter    ·    Clic droit pour ordonner    ·    Molette pour zoomer    ·    Clic central pour déplacer"
+	return "Alt + clic pour isoler un carré    ·    Maj pour ajouter    ·    Clic droit pour ordonner    ·    G pour changer de mode de feu"
+
+func ordres_speciaux(x: int):
+	var choix := elus()
+	var aide := indications()
+	var contact := x
+	if not naval:
+		for cmd in MANOEUVRES:
+			var cibles := choix.filter(func(p): return compatible(p,cmd[1]))
+			if cibles.is_empty():
+				continue
+			var cle: String = cmd[0]
+			var etiquette: String = cmd[2]
+			var actif: bool
+			if cmd[1]==1:
+				actif = cibles.all(func(p): return p[13][1]==cle)
+			else:
+				var index: int = {"h":2,"dig":3,"carac":4}[cle]
+				actif = cibles.all(func(p): return p[13][index])
+				if actif and cle!="carac":
+					var total := 0
+					for p in cibles:
+						total += int(p[13][index+3])
+					var avance := roundi(float(total)/cibles.size())
+					if avance>0 and avance<100:
+						etiquette = ("Hérisson" if cle=="h" else "Travaux")+"   %d %%"%avance
+					elif avance==100 and cle=="dig":
+						etiquette = "Retranchés"
+			var largeur := 136 if etat.has("place") else 151
+			bouton(Rect2(contact,843,largeur,30),"ps:"+cle,etiquette,actif,14)
+			contact += largeur+6
+			if jeu.survol=="ps:"+cle:
+				var aide_cle: String = {
+					"roul":"Feu continu, rang après rang.",
+					"salve":"Les rangs agissent ensemble, puis attendent la recharge.",
+					"hold":"La troupe suspend le feu. Choisissez un autre mode pour reprendre.",
+					"h":"Le régiment s’immobilise. Renouvelez l’ordre pour lever le hérisson.",
+					"dig":"Les travaux progressent à l’arrêt et sont interrompus en mouvement.",
+					"carac":"Alternez approche et retrait. Renouvelez l’ordre pour revenir au comportement habituel."
+				}[cle]
+				aide = ("%d carrés concernés"%cibles.size() if cibles.size()>1 else "1 carré concerné")+"    ·    "+aide_cle
+	var taille := 14 if contact!=x else 16
+	mot(Vector2(x,891 if contact!=x else 875),ajuster_texte(aide,1585-x,taille,texte),taille,PALE,texte)
 
 func etat_de_mer(choix: Array):
 	var marins := 0
@@ -1021,11 +1210,15 @@ func commandes():
 	bouton(Rect2(170,850,119,36),"suivre","Suivre   F",suivre)
 	bouton(Rect2(298,850,88,36),"o:halte","Halte")
 	if etat.has("place"):
-		bouton(Rect2(398,850,184,36),"citadelle","Objectif   ·   "+str(roundi(etat.place.tenue*100))+" %")
-		var t := "Défendez le centre de la place." if etat.place.defense else "Tenez le centre de la place pendant 60 s."
-		mot(Vector2(600,875),t+"   ·   Poste de porte tenu 12 s pour ouvrir l’accès.   ·   Cercle vert pour un passage.",15,PALE,texte)
+		var lieu: Dictionary = etat.place
+		bouton(Rect2(396,850,145,36),"citadelle","Centre   ·   "+str(roundi(lieu.tenue*100))+" %",false,15)
+		var nb: int = lieu.postes.size()+lieu.entrees.size()
+		if nb:
+			var acces := "Accès   P" if repere<0 else "Accès %d/%d  P"%[repere+1,nb]
+			bouton(Rect2(547,850,145,36),"portes",acces,repere>=0,15)
+		ordres_speciaux(704)
 	else:
-		mot(Vector2(413,875),"Clic ou cadre pour choisir    ·    Maj pour ajouter    ·    Clic droit pour ordonner    ·    Molette pour zoomer    ·    Clic central pour déplacer",16,PALE,texte)
+		ordres_speciaux(402)
 
 func question():
 	zones.clear()

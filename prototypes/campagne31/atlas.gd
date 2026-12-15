@@ -11,7 +11,6 @@ var origine := Vector2.ZERO
 var niveau := 1
 var cible_ville := ""
 var supports := []
-var meridiens := PackedVector2Array()
 var vue_initiale := PackedVector2Array()
 
 func _ready():
@@ -50,7 +49,6 @@ func ouvrir():
 	jeu.cartes.effacer()
 	jeu.annuler()
 	jeu.survol=""
-	meridiens=limites(Vector2(-2600,-2200),Vector2(3150,2050))
 	var marge: Vector2=carte.MILIEU/carte.zoom
 	vue_initiale=limites(carte.centre-marge,carte.centre+marge)
 	for mat in supports:
@@ -86,7 +84,7 @@ func point_vise() -> Vector2:
 
 func accessible() -> bool:
 	var p: Vector2=carte.geo.nord(point_vise())
-	return Rect2(-2600,-2200,5750,4250).has_point(p) and carte.geo.revele(point_vise())
+	return Rect2(-12350,-3600,16250,15550).has_point(p) and carte.geo.revele(point_vise())
 
 func entree(e):
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -143,7 +141,7 @@ func _draw():
 	for r in [TOTAL,LOUPE]:
 		draw_rect(r.grow(1),CUIVRE,false,1.5)
 	mot(Vector2(62,58),"L’Atlas de la Couronne",35,IVOIRE,titre)
-	mot(Vector2(63,92),"FRANCE    /    "+jeu.campagne.date.to_upper()+"    /    ATLANTIQUE ET EUROPE",14,OR,gras)
+	mot(Vector2(63,92),jeu.campagne.get("nation","France").to_upper()+"    /    "+jeu.campagne.date.to_upper()+"    /    ATLANTIQUE ET EUROPE",14,OR,gras)
 	mot(Vector2(682,56),"Carte générale et carte de détail",25,IVOIRE,titre)
 	mot(Vector2(682,93),"Cliquez sur une carte pour déplacer la loupe. La molette règle le grossissement.",17,PALE)
 	bouton(Rect2(1350,30,188,45),"retour","Fermer   ·   Échap")
@@ -152,7 +150,6 @@ func _draw():
 	bouton(Rect2(1253,131,180,38),"ici","Revenir au cadrage")
 	bouton(Rect2(1440,131,45,38),"moins","−",false,20)
 	bouton(Rect2(1493,131,45,38),"plus","+",false,20)
-	draw_polyline(meridiens,Color("fff1caad"),1.4,true)
 	draw_polyline(vue_initiale,Color("fffae8"),2,true)
 	draw_rect(Rect2(TOTAL.position+origine/20.,LOUPE.size*PAS[niveau]/20.),OR,false,2)
 	epingle(TOTAL.position+point_vise()/20.,5)
@@ -188,8 +185,8 @@ func _draw():
 	var km: Vector2=carte.geo.km(carte.centre)
 	mot(Vector2(682,725),"À "+entier(km.distance_to(point_vise()))+" km du centre de la vue actuelle    ·    Distance sur la carte de campagne",16,PALE)
 	draw_line(Vector2(682,755),Vector2(1538,755),TRAIT)
-	mot(Vector2(682,793),"Le contour blanc délimite le secteur jouable.",16,IVOIRE)
-	mot(Vector2(682,822),"Les hachures cachent les terres et mers inconnues au départ.",15,PALE)
+	mot(Vector2(682,793),"Le contour blanc situe la caméra de campagne.",16,IVOIRE)
+	mot(Vector2(682,822),"Les hachures suivent les découvertes de votre expédition.",15,PALE)
 	if accessible():
 		bouton(Rect2(1200,777,338,62),"ouvrir","Centrer la campagne   ·   Entrée",true,17)
 	else:
