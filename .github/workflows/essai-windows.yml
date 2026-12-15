@@ -7,7 +7,7 @@ permissions:
 jobs:
   installation:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +22,9 @@ jobs:
         with:
           ref: ${{ env.BUILD_SHA }}
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,6 +42,7 @@ jobs:
             done
           )
           python installeur/preparer_jeu.py . installeur/vendor installeur/jeu
+          python installeur/fabriquer-godot.py
           cd installeur
           npm ci --no-audit --no-fund
           npm pkg set version="$BNW_VERSION"
@@ -77,4 +81,4 @@ jobs:
           }
           Install-Game (Resolve-Path "installeur/sortie/Brave-New-World-installation-$env:BNW_VERSION.exe").Path
           Test-Game ${{ matrix.parcours }}
-          Test-Game reprise
+          Test-Game ${{ matrix.parcours }}

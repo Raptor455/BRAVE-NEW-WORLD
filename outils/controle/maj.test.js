@@ -114,3 +114,142 @@ test('revenir au dernier contenu intact puis au jeu fourni en cas de corruption 
   const local=b.demarrer({enLigne:false});await local.rechercher(true);
   assert.deepEqual(await local.jouer(),base);
 });
+
+// Paquet optionnel du lanceur V41. Ces contrôles ne lancent aucun binaire.
+const natif=require('../../installeur/godot');
+function stableGodot(){
+  const fiche=release();
+  fiche.assets.push({name:natif.edition.nom+'.zip',state:'uploaded',size:natif.edition.taille,
+    digest:'sha256:'+natif.edition.sha,browser_download_url:'https://example.invalid/fichier'});
+  return fiche;
+}
+test('le paquet Godot validé et le contenu classique coexistent sur la même publication',()=>{
+  const fiche=stableGodot();
+  assert.equal(publication(fiche,base.version).version,'233.0.10');
+  const cible=natif.publication(fiche);
+  assert.equal(cible.url,'https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/download/v233.0.10/BNW-V40-Godot.zip');
+  assert.equal(cible.taille,natif.edition.taille);
+});
+test('Godot refuse les préversions, les archives ambiguës et toute autre empreinte',()=>{
+  for(const changer of [
+    r=>r.draft=true, r=>r.prerelease=true, r=>r.tag_name='v1.2.3/ailleurs',
+    r=>r.assets.pop(),r=>r.assets.push(r.assets[1]),r=>r.assets[1].size++,
+    r=>r.assets[1].state='new',r=>r.assets[1].digest='sha256:'+'1'.repeat(64)
+  ]){
+    const r=stableGodot();changer(r);assert.throws(()=>natif.publication(r));
+  }
+});
+test('Godot lance directement les exécutables prévus et isole les commandes du duo',()=>{
+  const racine=path.resolve('répertoire de test & espaces');
+  const profil=path.join(racine,'parties');
+  const solo=natif.commande(racine,false,profil), duo=natif.commande(racine,true,profil);
+  assert.equal(solo.options.shell,false);
+  assert.equal(solo.options.env.BNW_ARCHIVES_TEST,profil);
+  assert.equal(solo.options.env.NODE_OPTIONS,undefined);
+  assert.equal(solo.options.env.BNW_COOP,undefined);
+  assert.equal(solo.binaire,path.join(racine,'Campagne','moteur','godot.exe'));
+  assert.deepEqual(solo.args,['--path',path.join(racine,'Campagne')]);
+  assert.equal(duo.binaire,path.join(racine,'Campagne','moteur','node.exe'));
+  assert.deepEqual(duo.args,[path.join(racine,'Campagne','outils','synchro.cjs'),'--duo',solo.binaire,solo.options.cwd]);
+});
+test('un ZIP tronqué ou une annulation laisse les profils, la version active et les archives intacts',async t=>{
+  const {dossier}=await banc(t);
+  const signal=new AbortController().signal;
+  const stock=path.join(dossier,'godot-v1');
+  await fs.mkdir(stock);
+  const index=path.join(stock,'actif.json');
+  await fs.writeFile(index,'index témoin');
+  const moteur=natif.godot({profil:dossier,ressources:dossier,fetcher:async url=>
+    url.endsWith('/latest')?Response.json(stableGodot()):new Response(octets)});
+  const sauvegarde=path.join(await moteur.dossier(),'Importer.json');
+  await fs.writeFile(sauvegarde,'copie témoin');
+  const etat=()=>{};
+  await assert.rejects(moteur.installer({source:sauvegarde,signal,etat}),{raison:'invalide'});
+  await assert.rejects(moteur.installer({signal,etat}),{raison:'invalide'});
+  const ctrl=new AbortController();
+  await assert.rejects(moteur.installer({signal:ctrl.signal,etat:phase=>{
+    if(phase==='recherche')ctrl.abort();
+  }}),{name:'AbortError'});
+  assert.equal(await fs.readFile(sauvegarde,'utf8'),'copie témoin');
+  assert.equal(await fs.readFile(index,'utf8'),'index témoin');
+  assert.deepEqual(await fs.readdir(stock),['actif.json']);
+});
+test('un manifeste remplacé bloque le lancement, même si le dossier existe',async t=>{
+  const {dossier}=await banc(t);
+  const moteur=natif.godot({profil:dossier,ressources:dossier});
+  const signal=new AbortController().signal;
+  await assert.rejects(moteur.preparer(false,signal,()=>{}),{raison:'absent'});
+  const copie=path.join(dossier,natif.edition.nom);
+  await fs.mkdir(copie);
+  await fs.writeFile(path.join(copie,'empreintes.json'),'{}');
+  await assert.rejects(moteur.preparer(true,signal,()=>{}),{raison:'invalide'});
+});
+
+function canalGodot(version='40.0.1'){
+  const r=release(base.version);
+  r.assets.push({name:'BNW-Godot-v1-'+version+'-'+'d'.repeat(64)+'.zip',
+    state:'uploaded',size:octets.length,digest:'sha256:'+createHash('sha256').update(octets).digest('hex'),
+    browser_download_url:'https://example.invalid/fichier'});
+  return r;
+}
+test('Godot reconnaît le lot stable et ignore les URL des métadonnées',()=>{
+  const r=canalGodot();
+  const cible=natif.publication(r);
+  assert.equal(cible.numero,'40.0.1');
+  assert.equal(cible.empreinte,'d'.repeat(64));
+  assert.equal(cible.url,'https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/download/v'+base.version+'/'+r.assets[1].name);
+});
+test('Godot exige un lot stable unique, une révision, un numéro et deux empreintes valides',()=>{
+  for(const changer of [
+    r=>r.draft=true, r=>r.prerelease=true, r=>r.target_commitish='main',r=>r.assets.push(r.assets[1]),
+    r=>r.assets[1].size=2**31, r=>r.assets[1].state='new', r=>r.assets[1].digest='sha256:abc',
+    r=>r.assets[1].name=r.assets[1].name.replace('40.0.1','40.01.1'),
+    r=>r.assets[1].name=r.assets[1].name.replace('40.0.1','39.99.9'),
+    r=>r.assets[1].name=r.assets[1].name.replace('.zip','/autre.zip')
+  ]){
+    const r=canalGodot();changer(r);assert.throws(()=>natif.publication(r));
+  }
+});
+test('première ouverture sans Godot et même version ne téléchargent pas le lot complet',async t=>{
+  const {dossier}=await banc(t);
+  let demandes=0;
+  const g=natif.godot({profil:dossier,ressources:dossier,fetcher:async()=>{demandes++;throw Error();}});
+  const auto=version=>g.installer({signal:new AbortController().signal,etat:()=>{},
+    automatique:true,publicationStable:canalGodot(version)});
+  assert.equal(await auto('40.0.1'),'absent');
+  const dir=path.join(dossier,natif.edition.nom);
+  await fs.mkdir(dir);await fs.writeFile(path.join(dir,'empreintes.json'),'{}');
+  assert.equal(await auto('40.0.0'),'pret');
+  assert.equal(demandes,0);
+});
+test('après un retour, la recherche automatique respecte la pause et évite les rétrogradations',async t=>{
+  const {dossier}=await banc(t);
+  const stock=path.join(dossier,'godot-v1');
+  const nom='v-12345678-1234-1234-1234-123456789abc';
+  await fs.mkdir(path.join(stock,nom),{recursive:true});
+  await fs.writeFile(path.join(stock,nom,'empreintes.json'),'{}');
+  const g=natif.godot({profil:dossier,ressources:dossier,fetcher:async()=>{throw Error('aucun transfert attendu');}});
+  for(const pause of [true,false]){
+    await fs.writeFile(path.join(stock,'actif.json'),JSON.stringify({nom,numero:'40.0.10',empreinte:'f'.repeat(64),pause}));
+    assert.equal((await g.statut()).numero,'40.0.10');
+    const phase=await g.installer({signal:new AbortController().signal,etat:()=>{},automatique:true,
+      publicationStable:canalGodot(pause?'41.0.0':'40.0.9')});
+    assert.equal(phase,pause?'pause':'local');
+  }
+});
+test('transfert incomplet et annulation conservent la version active et les parties',async t=>{
+  const {dossier}=await banc(t);
+  const dir=path.join(dossier,natif.edition.nom);
+  await fs.mkdir(dir);await fs.writeFile(path.join(dir,'empreintes.json'),'{}');
+  const g=natif.godot({profil:dossier,ressources:dossier,fetcher:async()=>new Response(octets.subarray(0,2))});
+  const partie=path.join(await g.dossier(),'Importer.json');
+  await fs.writeFile(partie,'partie');
+  for(const annuler of [false,true]){
+    const ctrl=new AbortController();
+    await assert.rejects(g.installer({signal:ctrl.signal,automatique:true,publicationStable:canalGodot(),
+      etat:phase=>{if(annuler && phase==='transfert')ctrl.abort();}}),annuler?{name:'AbortError'}:{raison:'invalide'});
+    assert.equal(await fs.readFile(partie,'utf8'),'partie');
+    assert.equal((await g.statut()).numero,'40.0.0');
+    assert.deepEqual(await fs.readdir(path.join(dossier,'godot-v1')),[]);
+  }
+});
