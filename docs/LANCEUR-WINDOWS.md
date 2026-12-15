@@ -3,9 +3,11 @@
 ## Lanceur V41 · deux jeux au choix
 
 La V41 est la version du lanceur. La campagne d’essai Godot reste en V40.
-L’édition portable de référence conserve Classique 233.0.36 et son mécanisme
-de recherche des mises à jour stables. Le numéro de Classique peut changer
-indépendamment des deux autres numéros.
+L’édition portable utilise Classique depuis main `4087844`. Cette révision
+évite un recul de calendrier observé lors de la reprise d’une partie avec
+le contenu 233.0.36. Le lanceur 233.0.36 garde ce numéro comme seuil pour
+les mises à jour stables. Le badge « v233 · main » identifie le contenu inclus.
+Après mise à jour, le lanceur indique le numéro reçu depuis le canal stable.
 
 - **Godot** ouvre la France du 1er mars 1607. Choisir le solo ou la
   coopération à deux fenêtres sur un PC. La fermeture de Godot réaffiche
@@ -27,6 +29,12 @@ indépendamment des deux autres numéros.
 
 Le paquet Windows peut rester léger. En l’absence de module il propose
 Classique, la sélection d’un ZIP local et le téléchargement facultatif.
+Pour préparer le contenu de la copie portable, utiliser
+`installeur/preparer_jeu.py` avec `BNW_CANAL=portable`, `BUILD_SHA` égal
+à la révision des pages et `BNW_VERSION` égal au numéro du lanceur hôte.
+La publication automatique conserve son canal habituel. Le canal portable
+ne sert jamais de source pour la mise à jour d’une autre installation.
+
 Pour distribuer une édition complète hors ligne, placer le répertoire
 `BNW-V40-Godot` extrait de l’archive de référence sous `resources`,
 à côté de `app.asar` dans une copie du lanceur V41. Ne pas copier les

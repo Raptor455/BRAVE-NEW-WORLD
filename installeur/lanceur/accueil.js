@@ -38,7 +38,7 @@ function progression(id,pct){
   $(id).hidden=!Number.isFinite(pct);
   if(!$(id).hidden)$(id).value=pct;
 }
-bnw.ecouter(({phase,version,raison,cible,pct,stable,godot:g})=>{
+bnw.ecouter(({phase,version,raison,cible,pct,stable,portable,godot:g})=>{
   const attente=['recherche','transfert','controle','ouverture'].includes(phase);
   const local=['local','secours','erreur'].includes(phase);
   const actif=!['local','retour','installe','erreur','initial'].includes(g.phase);
@@ -47,7 +47,7 @@ bnw.ecouter(({phase,version,raison,cible,pct,stable,godot:g})=>{
     recherche:'Recherche des mises à jour…',
     transfert:'Téléchargement de la version '+cible+' · '+pct+' %',
     controle:'Vérification de la version '+cible+'…',
-    pret:'Version stable à jour',
+    pret:portable?'Édition portable · Aucun correctif disponible':'Version stable à jour',
     installe:'Mise à jour terminée',
     erreur:raison==='reseau'?'Hors ligne · Copie locale disponible':raison==='invalide'?'Mise à jour refusée · Copie locale préservée':erreurs[raison]||'Mise à jour indisponible',
     secours:'Version de secours disponible',
@@ -55,7 +55,7 @@ bnw.ecouter(({phase,version,raison,cible,pct,stable,godot:g})=>{
     ouverture:'Chargement de la carte du monde…'
   };
   afficher('etat',classique[phase],phase==='erreur'?'attention':attente?'attente':'ok');
-  $('version').textContent='v'+version;
+  $('version').textContent=portable?'v'+version.split('.')[0]+' · main':'v'+version;
   progression('avance-classique',phase==='transfert'?pct:null);
   $('jouer').disabled=attente||bloque;
   $('jouer').querySelector('span').textContent=local?'Jouer hors ligne':'Jouer';

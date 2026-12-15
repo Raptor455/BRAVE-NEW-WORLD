@@ -100,13 +100,15 @@ function ouvrirLanceur() {
   menu.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   menu.webContents.on('will-navigate',e=>e.preventDefault());
   const base={version:app.getVersion(),root:path.join(__dirname,'jeu')};
-  const stable=app.isPackaged && process.platform==='win32' && require('./jeu/build.json').canal==='stable';
+  const canal=app.isPackaged && process.platform==='win32' ? require('./jeu/build.json').canal : 'local';
+  const stable=canal==='stable'||canal==='portable';
   const profil=app.getPath('userData');
   const moteur=godot({profil,ressources:process.resourcesPath});
   let etat, secours=false, operation, ouverture=false;
   let natif={phase:'initial',present:false};
   const rendre=()=>{
-    if (etat && !menu.isDestroyed()) menu.webContents.send('bnw:etat',{...etat,stable,godot:natif});
+    const portable=canal==='portable' && etat?.version===base.version;
+    if (etat && !menu.isDestroyed()) menu.webContents.send('bnw:etat',{...etat,stable,portable,godot:natif});
   };
   const afficher=valeur=>{etat=valeur;rendre();};
   const maj=lanceur({base,afficher,enLigne:stable && !verification,
