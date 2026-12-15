@@ -23,6 +23,15 @@ func parcours():
 	var b=jeu.vue.bourgs
 	var chef: int=jeu.choix
 	var second: int=jeu.campagne.chefs[1]
+	# À l’échelle des royaumes, le nom de Paris passe près d’Orléans.
+	c.situer([0,0],.38)
+	await create_timer(.6).timeout
+	for id in b.etiquette:
+		var nom: Rect2=b.etiquette[id]
+		for f in [-.39,0.,.39]:
+			t.clic(nom.get_center()+Vector2(nom.size.x*f,0),MOUSE_BUTTON_LEFT)
+			t.verifier(jeu.cartes.examen.get("id","")==id,"Nom cliqué à faible zoom "+id)
+			jeu.cartes.effacer()
 	jeu.action("paris")
 	await create_timer(1.2).timeout
 	await t.photo("paris")

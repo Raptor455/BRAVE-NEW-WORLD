@@ -22,6 +22,7 @@ var styles := {}
 var gouttes := []
 var page_arm := 0
 var cartouche := SystemFont.new()
+var avis := Rect2()
 
 func _ready():
 	titre.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
@@ -132,6 +133,17 @@ func _draw():
 		return
 	carte = jeu.terrain
 	zones.clear()
+	avis=Rect2()
+	if jeu.temps<jeu.fin_avis and not jeu.marine.active:
+		var w := maxf(320,texte.get_string_size(jeu.avis,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+54)
+		var limites := bourgs.obstacles(self)
+		for x in [800.,1090.-w*.5,420.+w*.5]:
+			var r := Rect2(x-w*.5,103,w,44)
+			if bourgs.possible(r,limites):
+				avis=r
+				break
+		if avis.size.x==0:
+			avis=Rect2(800-w*.5,206,w,44)
 	if bourgs.etapes and not jeu.marine.active:
 		bourgs.graduations(self)
 	itineraires()
@@ -467,10 +479,9 @@ func commandement():
 		else:
 			mot(Vector2(800,826),"Ouverture de la campagne…",20,OR,titre,true)
 			mot(Vector2(800,854),"La carte est déjà accessible.",15,PALE,texte,true)
-	if jeu.temps < jeu.fin_avis:
-		var w := maxf(320,texte.get_string_size(jeu.avis,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+54)
-		boite(Rect2(800-w/2,103,w,44),ARDOISE,CUIVRE,20,true)
-		mot(Vector2(800,131),jeu.avis,17,IVOIRE,texte,true)
+	if avis.has_area():
+		boite(avis,ARDOISE,CUIVRE,20,true)
+		mot(avis.get_center()+Vector2(0,6),jeu.avis,17,IVOIRE,texte,true)
 
 func etat_troupe(u: Dictionary):
 	var fatigue: float=u.get("fatigue",0)

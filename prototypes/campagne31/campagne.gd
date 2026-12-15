@@ -529,19 +529,20 @@ func _input(event):
 					if figurine and troupes.has(figurine):
 						selection(figurine,false)
 						return
-				for id in troupes:
-					if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
-						selection(id,false)
-						return
-				var lieu := ""
-				var distance := INF
-				for n in villes.values():
-					var d := terrain.ecran(n.p).distance_to(pos)
-					if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
-						lieu = n.id
-						distance = d
-				if lieu=="":
-					lieu=vue.bourgs.identifier(terrain,pos)
+				# Au dézoom, une ville invisible peut être plus proche du nom
+				# cliqué que la ville affichée. Priorité au symbole dessiné.
+				var lieu: String=vue.bourgs.identifier(terrain,pos)
+				if lieu.is_empty():
+					for id in troupes:
+						if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
+							selection(id,false)
+							return
+					var distance := INF
+					for n in villes.values():
+						var d := terrain.ecran(n.p).distance_to(pos)
+						if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
+							lieu = n.id
+							distance = d
 				if lieu!="" and villes.has(lieu):
 					if event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
 						suivi=false
