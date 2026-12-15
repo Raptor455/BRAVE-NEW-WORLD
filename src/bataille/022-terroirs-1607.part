@@ -1,0 +1,80 @@
+// Cinq familles rurales du jeu. Les limites sont des transitions graphiques
+// approximatives. Le terrain de campagne reste la référence hydrologique.
+const paysages1607=(()=>{
+  const familles={
+    flandres:{nom:'Flandres',repere:'Moulin et fossés',fond:[[68,113,78],[138,158,88]],marge:.72},
+    normandie:{nom:'Normandie',repere:'Ferme du bocage',fond:[[72,110,52],[146,169,82]],marge:.84},
+    italie:{nom:'Italie du Nord',repere:'Ferme en brique',fond:[[109,140,66],[189,167,91]],marge:1.16},
+    espagne:{nom:'Espagne',repere:'Ferme ibérique',fond:[[166,114,65],[219,183,115]],marge:1.1},
+    centre:{nom:'Europe centrale',repere:'Hameau forestier',fond:[[68,99,67],[142,154,92]],marge:.91}
+  };
+  const usages={
+    riz:['Rizière',.80],vigne:['Vignoble',.88],olive:['Oliveraie',.88],
+    verger:['Verger',.88],drain:['Pré drainé',.88],sapins:['Bois de résineux',.80]
+  };
+  function identifier(site){
+    if(site?.v!==1||!Number.isFinite(site.lat)||!Number.isFinite(site.lon))return null;
+    const {lon:x,lat:y}=site;
+    if(y>=50.2&&y<=51.65&&x>=2.46&&x<=4.95)return 'flandres';
+    if(y>=48.22&&y<=50.12&&x>=-1.98&&x<=1.67)return 'normandie';
+    if(y>=44.25&&y<=46.25&&x>=7.2&&x<=13.63)return 'italie';
+    if(y>=36&&y<=43.76&&x<=3.3&&x>=(y>41.95?-9.32:y<37.31?-7.45:-6.98)&&y<=42.53+Math.max(0,-x*.56))return 'espagne';
+    if(y>=46.7&&y<=53.3&&x>=8.7&&x<=19.4)return 'centre';
+    return null
+  }
+  function usage(id,alea,pente,hiver,altitude){
+    if(id==='italie'){
+      if(!hiver&&pente<.024&&altitude<330&&alea<.56)return 'riz';
+      if(alea<.74)return 'vigne'
+    }
+    if(id==='flandres'&&pente<.038&&alea<.54)return 'drain';
+    if(id==='normandie'&&alea<.42)return 'verger';
+    if(id==='espagne'&&alea<.48)return 'olive';
+    if(id==='espagne'&&alea<.65)return 'vigne';
+    if(id==='centre'&&alea<.45)return 'sapins';
+    return [2,0,3,1,4,2,3][Math.floor(alea*7)%7]
+  }
+  // Petites exploitations entre les grands champs de campagne. La pente
+  // oriente les bandes, le chemin de desserte occupe leur intervalle central.
+  function completer(id,{hx,admis,hauteur,ajouter,fermes,hiver}){
+    const ilots=[],multiplicateur=familles[id].marge;
+    const dx=id==='espagne'?562:492,dy=id==='normandie'?385:442;
+    for(let i=-5;i<=5;i++)for(let j=-4;j<=4;j++){
+      const R=k=>hx(i+577,j+359,k),x=1700+dx*(i+.34*(j%2)+(R(1)-.5)*.79),y=1000+dy*(j+(R(2)-.5)*.76);
+      if(Math.abs(i)+Math.abs(j)>2&&R(3)<.38||!admis(x,y,45))continue;
+      const altitude=hauteur(x,y),gx=hauteur(x+70,y)-hauteur(x-70,y),gy=hauteur(x,y+70)-hauteur(x,y-70);
+      const pente=Math.hypot(gx,gy)/140;
+      if(pente>.24||altitude<0)continue;
+      const a=(pente>.015?Math.atan2(gy,gx)+Math.PI/2:(id==='flandres'?.32:id==='italie'?-.18:2.3*R(4)))+.56*(R(5)-.5)+(R(9)<.26?Math.PI/2:0);
+      const c=Math.cos(a),s=Math.sin(a),position=(u,v)=>[x+u*c-v*s,y+u*s+v*c];
+      const nouvelles=[],longueur=78*multiplicateur+R(6)*54,largeur=31+R(7)*27;
+      const hameau=(id==='centre'||id==='italie')&&R(12)<.61;
+      const limite=id==='centre'?4:5;
+      for(const cote of [-1,1])for(let k=0;k<limite;k++)for(const bout of [-1,1]){
+        const rang=k*2+(bout+1)/2+(cote+1)*10,r=n=>R(17+rang*49+n);
+        if(k>0&&(r(1)<.16||k>1+R(11+cote+2*bout)*4))continue;
+        const l=longueur*(.73+.57*r(2)),u=bout*(k===0?42:3),v=cote*(11+k*largeur);
+        if(hameau&&cote<0&&k===1&&largeur<38)continue;
+        const deform=id==='normandie'?6:id==='flandres'||id==='italie'?1.35:3.8;
+        const p=[[0,0],[l,0],[l,largeur-5],[0,largeur-5]].map(([m,n],t)=>
+          position(u+bout*(m+deform*(r(3+t)-.5)),v+cote*(n+deform*(r(8+t)-.5))));
+        const o=ajouter(p,usage(id,r(13),pente,hiver,altitude),a,Math.floor(r(14)*2147483647));
+        if(o)nouvelles.push(o)
+      }
+      if(!nouvelles.length)continue;
+      // Le tracé s'arrête avant le cours d'eau ou la route la plus proche.
+      const chemin=[position(0,27)];
+      for(const direction of [-1,1])for(let u=8;u<longueur+30+R(15+direction)*49;u+=8){
+        const point=position(direction*u,27*Math.exp(-Math.pow(u/34,4))+2.4*Math.sin(u/30)*direction);
+        if(!admis(...point,6))break;
+        if(direction<0)chemin.unshift(point);else chemin.push(point)
+      }
+      const ferme={x,y,a,i:5000+(i+6)*12+j,local:true,chemin,hameau};
+      fermes.push(ferme);
+      ilots.push({ferme,nouvelles,d:Math.hypot(x-1700,y-1000)})
+    }
+    ilots.sort((a,b)=>a.d-b.d);
+    return ilots
+  }
+  return {familles,identifier,usages,usage,completer}
+})();

@@ -1,0 +1,184 @@
+/* Volume urbain. Les pieds des façades restent dans le repère du plan.
+   La couche est réutilisée tant que la projection reste identique. */
+const villeRelief=(()=>{
+  const batiments=[];
+  let couche,cle='';
+  function face(g,p,c,bord,ep=.26){
+    path(g,p,true);g.fillStyle=c;g.fill();
+    if(bord){g.strokeStyle=bord;g.lineWidth=ep;g.stroke()}
+  }
+  function ligne(g,a,b,c,w){
+    g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()
+  }
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const plus=(a,x,y)=>[a[0]+x,a[1]+y];
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  function enregistrer(p,col){
+    const [x,y]=cenOf(p);
+    const graine=Math.abs(Math.floor(91*x+151*y));
+    const [a,b,c]=p;
+    if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0)p=[...p].reverse();
+    if(dist(p[0],p[1])<dist(p[1],p[2]))p=[p[1],p[2],p[3],p[0]];
+    batiments.push({p,x,y,col,graine,h:(P.famille==='flandres'?6.6:4.8)+graine%5*.93})
+  }
+  function logis(g,o,dx,dy,k){
+    const {p,graine:i,col,h}=o,haut=(a,z)=>plus(a,dx*z,dy*z);
+    const v=p.map(a=>haut(a,h));
+    const enduit=(P.famille==='flandres'?['#a45339','#bb7b58','#c06e48','#95482f','#dab590']:
+      ['#d4b88c','#c59267','#dbc8a0','#bf976b','#ddb181'])[i%5];
+    // Parements, portes et baies sur les deux faces tournées vers la caméra.
+    for(let j=0;j<4;j++){
+      const n=(j+1)%4,a=p[j],b=p[n],c=v[n],d=v[j];
+      if((b[0]-a[0])*dy-(b[1]-a[1])*dx<=0)continue;
+      face(g,[a,b,c,d],enduit,'#56402b');
+      face(g,[a,b,c,d],j%2?'#52332955':'#64401f22');
+      ligne(g,d,c,'#443020',.7);
+      const largeur=dist(a,b),m=Math.floor(largeur/3.3);
+      if(k>1.1&&P.famille==='manche'){
+        ligne(g,a,c,'#46332a',.47);ligne(g,d,b,'#46332a',.47);
+        ligne(g,mix(a,d,.52),mix(b,c,.52),'#49362b',.44)
+      }
+      if(k>1.1)for(let l=0;l<m;l++){
+        const t=(l+.5)/m,r=.68/largeur,porte=l===(i%m);
+        const gauche=mix(a,b,t-r),droite=mix(a,b,t+r);
+        for(let e=0;e<(h>6.5?2:1);e++){
+          const bas=e?4.1:porte?0:1.15,ep=!e&&porte?2.9:1.65;
+          const A=haut(gauche,bas),B=haut(droite,bas);
+          face(g,[A,B,haut(B,ep),haut(A,ep)],e||!porte?'#353230':'#643f2b','#f3cd90',.14);
+          if(k>2)ligne(g,A,B,'#f3d9a9',.28)
+        }
+      }
+    }
+    const hauteur=P.famille==='flandres'?4.6:P.famille==='midi'?2:2.75;
+    const l=haut(mix(v[0],v[3],.5),hauteur),r=haut(mix(v[1],v[2],.5),hauteur);
+    const retrait=i%3===1?.045:.16;
+    const a=mix(l,r,retrait),b=mix(l,r,1-retrait);
+    face(g,v,col,'#3a2c24',.62);
+    for(let j=0;j<4;j++){
+      const u=v[j],w=v[(j+1)%4],s=j===0||j===3?a:b,t=j===0||j===1?b:a;
+      const ombre=[.05,.29,.39,.15][j];
+      face(g,[u,w,t,s],'rgba(39,21,13,'+ombre+')','#45272177');
+      if(k>1.8)for(let f=.1;f<1;f+=.1)ligne(g,mix(u,w,f),mix(s,t,f),'#ffca894f',.14)
+    }
+    ligne(g,a,b,'#edb37d',.59);
+    if(k>1.1&&i%4!==2){
+      const q=mix(a,b,.34),z=haut(q,2);
+      ligne(g,q,z,'#402824',1.7);ligne(g,q,z,'#f1c897',1.1);
+      ligne(g,plus(z,-.92,0),plus(z,.92,0),'#693b2a',.69)
+    }
+  }
+  function fond(g,k){
+    if(P.gen!=='bnw')return;
+    const m=g.getTransform(),w=g.canvas.width,h=g.canvas.height;
+    const sig=[w,h,m.a,m.b,m.c,m.d,m.e,m.f].join('/');
+    if(cle!==sig){
+      couche??=document.createElement('canvas');
+      if(couche.width!==w||couche.height!==h){couche.width=w;couche.height=h}
+      const b=couche.getContext('2d');b.resetTransform();b.clearRect(0,0,w,h);b.setTransform(m);
+      const scale=Math.hypot(m.a,m.c),p=Math.hypot(m.b,m.d)/scale;
+      const v=Math.sqrt(Math.max(0,1-p*p))/Math.max(.25,p)**2,dx=-m.b/scale*v,dy=-m.d/scale*v;
+      // La trame des pavés suit le quartier même quand la vue tourne.
+      b.save();path(b,P.inside,true);b.clip();
+      if(k>.8){
+        const pave=document.createElement('canvas');pave.width=pave.height=128;
+        const a=pave.getContext('2d'),r=terroirs1607.hasard(757);
+        for(let j=0;j<16;j++)for(let i=-1;i<9;i++){
+          a.fillStyle=r()<.44?'#8f714730':'#f3d6aa33';
+          a.fillRect(i*16+8*(j%2),j*8,15,7)
+        }
+        b.fillStyle=b.createPattern(pave,'repeat');b.scale(.12,.12);b.fillRect(-12000,-12000,24000,24000)
+      }
+      b.restore();
+      for(const q of P.ditch||[]){
+        const [a,c,d,e]=q;
+        const gr=b.createLinearGradient(...mix(a,c,.5),...mix(d,e,.5));
+        for(const [t,col] of [[0,'#342817'],[.14,'#483522'],[.34,'#706042'],[.64,'#7d704e'],[.87,'#aa9869'],[1,'#d4be8f']])gr.addColorStop(t,col);
+        face(b,q,gr,'#705639',.72);
+        ligne(b,d,e,'#dac491',1.3);ligne(b,mix(a,e,.18),mix(c,d,.18),'#30281688',.9)
+      }
+      // Pavés et plantations de la place centrale de l'exercice.
+      if(P.star){
+        for(let j=0;j<5;j++){
+          const t=90-j*13;
+          face(b,Array.from({length:6},(_,i)=>[t*Math.cos(i*Math.PI/3),t*Math.sin(i*Math.PI/3)]),
+            j%2?'#ceb480':'#dbc797','#967a55',1.2)
+        }
+        for(let i=0;i<36;i++){
+          if(i%6===3)continue;
+          const x=77*Math.cos(Math.PI*i/18),y=77*Math.sin(Math.PI*i/18);
+          const gr=b.createRadialGradient(x-1,y-1,0,x,y,4);
+          gr.addColorStop(0,'#98a451');gr.addColorStop(1,'#3b4a24');
+          b.fillStyle=gr;b.beginPath();b.arc(x,y,3.7,0,6.29);b.fill()
+        }
+      }
+      const visibles=[];
+      for(const o of batiments){
+        const x=o.x*m.a+o.y*m.c+m.e,y=o.x*m.b+o.y*m.d+m.f;
+        if(x< -48*scale||x>w+48*scale||y< -48*scale||y>h+60*scale)continue;
+        visibles.push({o,y});
+        const u=o.h*.6,v=o.h*.78;
+        face(b,o.p.map(a=>plus(a,u,v)),'#35221765');
+        for(let i=0;i<4;i++){
+          const a=o.p[i],c=o.p[(i+1)%4];
+          if((c[0]-a[0])*v-(c[1]-a[1])*u>0)face(b,[a,c,plus(c,u,v),plus(a,u,v)],'#35221765')
+        }
+      }
+      visibles.sort((a,b)=>a.y-b.y);
+      for(const {o} of visibles)logis(b,o,dx,dy,k);
+      cle=sig
+    }
+    g.save();g.resetTransform();g.drawImage(couche,0,0);g.restore()
+  }
+  // La crête est exactement la ligne qui porte les défenseurs. Dessiner la
+  // façade vers le fossé pour ne pas déplacer le point de sélection.
+  function parement(g,ax,ay,bx,by,s,k){
+    const len=Math.hypot(bx-ax,by-ay),tx=(bx-ax)/len,ty=(by-ay)/len;
+    if(len<.02)return;
+    g.save();g.transform(tx,ty,-s.inx,-s.iny,ax,ay);
+    const grad=g.createLinearGradient(0,0,0,13);
+    for(const [f,c] of [[0,'#443527'],[.1,'#b37852'],[.7,'#874d35'],[1,'#4d3324']])grad.addColorStop(f,c);
+    g.fillStyle=grad;g.fillRect(0,0,len,12.2);
+    g.fillStyle='#e3bb83';g.fillRect(0,0,len,1.24);
+    g.fillStyle='#6e5437';g.fillRect(0,-2.2,len,1.95);
+    if(k>.85){
+      g.lineWidth=.23;g.strokeStyle='#47251f99';g.beginPath();
+      for(let r=1;r<=8;r++){
+        const y=r*1.41;g.moveTo(0,y);g.lineTo(len,y);
+        for(let x=2+(r%2)*2;x<len;x+=4.4){g.moveTo(x,y);g.lineTo(x,y-1.41)}
+      }
+      g.stroke()
+    }
+    for(let x=8;x<len-3;x+=21){
+      g.fillStyle='#563825';g.fillRect(x,0,2.8,12);g.fillStyle='#bf986e';g.fillRect(x+.2,.3,1.21,11)
+    }
+    g.restore()
+  }
+  function porte(g,w){
+    g.save();
+    g.fillStyle='#39251e';g.fillRect(-w,-4,2*w,13);
+    for(let j=-w+1;j<w;j+=1.9){g.fillStyle=j<0?'#905534':'#774427';g.fillRect(j,-3,1.54,11)}
+    for(const e of [-1,1]){
+      ligne(g,[e*w,8],[e*w,-5],'#e7c594',2.15);
+      ligne(g,[e*w,-1],[e*1.5,-1],'#342a21',.96);
+      ligne(g,[e*w,5],[e*1.5,5],'#342a21',.96);
+      ligne(g,[e*(w-1),6],[e*1.4,-2.4],'#453327',1.14)
+    }
+    ligne(g,[-w-2,-4],[w+2,-4],'#efcc93',1.8);g.restore()
+  }
+  function decombres(g,gp,dx,dy,W){
+    const {x,y,s,half}=gp,aleatoire=terroirs1607.hasard(Math.round(x*97+y*131));
+    g.save();g.transform(dx,dy,s.inx,s.iny,x,y);
+    const q=g.createLinearGradient(-half,0,half,0);
+    q.addColorStop(0,'#77573d');q.addColorStop(.5,'#dbc79b');q.addColorStop(1,'#77573d');
+    g.fillStyle=q;g.fillRect(-half,-12,2*half,W+12);
+    for(let i=0;i<220;i++){
+      const a=aleatoire()*2-1,b=aleatoire()*(W+14)-13,c=.45+aleatoire()*1.69*Math.abs(a);
+      g.save();g.translate(a*half,b);g.rotate(aleatoire()*3.14);
+      g.fillStyle='#493624';g.fillRect(-c,-c,2*c,1.74*c);
+      g.fillStyle=['#bb8052','#af8768','#e4bf87','#947047'][i%4];g.fillRect(-c,-c,1.9*c,1.08*c);
+      g.fillStyle='#efcb93';g.fillRect(-c,-c,1.82*c,.22*c);g.restore()
+    }
+    g.restore()
+  }
+  return {enregistrer,fond,parement,porte,decombres}
+})();

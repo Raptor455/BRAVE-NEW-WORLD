@@ -182,6 +182,25 @@ function pickPlan(n){
     const sz=Math.max(1,Math.min(3,site.size??CT.town?.size??1));
     plan=genBuild('bnw-'+k,['bnw',sz,site.port,site.coast,null,n]);
     plan.key=k;
+    // Le parcellaire urbain varie à l'intérieur des îlots autorisés.
+    // Ne pas changer le tirage du contour, des accès ou de la voirie.
+    const famille=terroirs1607.region(site.lon,site.lat);
+    const toitures={
+      manche:['#696865','#57575b','#706150','#8d674c','#674737'],
+      flandres:['#984931','#a85d42','#5e5b56','#794035','#6c534a'],
+      midi:['#b56543','#b9633b','#af794d','#935132','#a45033']
+    };
+    if(toitures[famille])plan.roof=toitures[famille];
+    plan.famille=famille;
+    const variante=genRng(k+'-quartiers-'+(site.seed??0));
+    for(const d of plan.dist){
+      if(d.k!=='grid')continue;
+      const dense=site.port||sz===3;
+      d.bw=famille==='flandres'?[23,32]:dense?[26,40]:[33,47];
+      d.bh=famille==='midi'?[36,52]:dense?[44,60]:[43,68];
+      d.fill=(dense?.89:.76)+variante()*.1;
+      d.jit=sz===1?.24:.14;
+    }
     plan.txt='Plan de jeu de '+n+'. Franchissez l’enceinte, puis tenez la citadelle une minute.';
   }else return null;
   const scaled=scalePlan(plan);

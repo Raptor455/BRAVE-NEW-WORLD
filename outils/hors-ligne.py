@@ -78,6 +78,7 @@ loader = """const BNWCarte=(()=>{
   function recu(nom,url){const a=attente.get(nom);if(a){attente.delete(nom);a.ok(url)}}
   return {image,recu,json:""" + json.dumps(fichiers,separators=(',',':')) + "}})();\n"
 (out/'carte/lecteur.js').write_text(loader,encoding='utf-8')
+shutil.copytree(ROOT/'carte/art',out/'carte/art')
 css = out/'lib/polices.css'
 texte = re.sub(r'url\(\./polices/([\w.-]+\.woff2)\)',
                lambda m:'url(data:font/woff2;base64,'+data(out/'lib/polices'/m[1])+')',
@@ -92,7 +93,25 @@ for p in vendor.glob('*/package'):
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy(file,target)
 
-(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.10
+exercice=json.loads((ROOT/'prototypes/godot1607/exercice.json').read_text(encoding='utf-8'))
+exercice['exercicePo']=True
+exercice['t']=json.loads((ROOT/'outils/banc/terrains.json').read_text(encoding='utf-8'))['Pô']['t']
+exercice['b'].update(desc='Rencontre fictive du 16 mars 1607.', enemy='Espagne', terrain=exercice['t']['ter'])
+menu=(ROOT/'outils/exercices-1607.html').read_text(encoding='utf-8')
+sites=json.loads((ROOT/'outils/banc/terroirs-1607.json').read_text(encoding='utf-8'))
+menu=unique(menu,'/* TERROIRS */null',json.dumps(sites,ensure_ascii=True,separators=(',',':')).replace('<',r'\u003c'))
+for vignette in ('plaine.jpg','palmanova.jpg','escadre.jpg'):
+    shutil.copyfile(ROOT/'outils/illustrations'/vignette,out/'lib'/vignette)
+(out/'Batailles.html').write_text(unique(menu,'/* EXERCICE_PO */null',json.dumps(exercice,ensure_ascii=True).replace('<',r'\u003c')),encoding='utf-8')
+
+(out/'LISEZ-MOI.txt').write_text("""BRAVE NEW WORLD · Campagne 1607 · V30.10 et batailles
+Ouvrir Batailles.html pour les exercices autonomes. Ils ne modifient aucune sauvegarde de campagne.
+Les cinq terrains du 16 mars 1607 s'ouvrent en pause. P affiche la reconnaissance du terrain.
+Survoler les parcelles pour lire la réduction de vitesse. Échap retrouve la vue de départ et × garde la vue actuelle.
+Dans une bataille terrestre, sélectionner un régiment puis appuyer sur J pour le suivre et de nouveau sur J pour revenir.
+Dans une bataille solo de 1607, la touche K ouvre la vue rapprochée. Les flèches gauche et droite changent de régiment.
+Depuis Batailles.html, « Voir les cuirassiers du Pô en marche » prépare un déplacement. Appuyer sur Espace pour le lancer.
+Échap rend la main au joueur. Les ordres et la vitesse de la bataille sont conservés.
 Extraire tout le ZIP dans un nouveau dossier, puis ouvrir index.html dans Chrome ou Edge.
 Dans la campagne, placez la souris sur Paris et actionnez la molette dans les deux sens.
 Le repère près des boutons + et − indique la vue active (Politique, Stratégie ou Terrain).

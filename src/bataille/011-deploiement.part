@@ -36,6 +36,7 @@ function introStart(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.parent.postMessage({bellum:'vue'},'*')));
 }
 function campReturn(win){
+  if(CAMP.exercicePo===true){location.reload();return}
   const res={win,p:CAMP.b.p.map(c=>c.men),e:CAMP.b.e.map(c=>c.men)};/*ECH*/try{if(window.__echelleGF)Object.assign(res,window.__echelleGF())}catch(e){}
   for(const u of units){if(u.ci===undefined)continue;const m=u.dead?0:Math.round(u.men*(u.fled?.7:u.routing?.85:1));(u.side===0?res.p:res.e)[u.ci]=m}
   if(INTRO){document.body.classList.add('intro');$('end').hidden=true;camAnim({tx:cam.tx,ty:cam.ty,yaw:cam.yaw,dist:cam.dist,pitch:cam.pitch},topPose(),1600,()=>window.parent.postMessage({bellum:'retour',res},'*'));return}

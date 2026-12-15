@@ -170,7 +170,10 @@ const decor1607=(()=>{
       const maisonnee=o.genre==='maison',r=maisonnee?Math.hypot(o.w,o.h)*.6:o.r*1.25;
       if(x< -r*k||x>W+r*k||y< -r*k||y>H+(maisonnee?24:r*3.8)*k)continue;
       let im,w,h,base,feux,brise=0;
-      if(o.genre==='puits'){
+      if(o.genre==='moulin'){
+        im=cultures1607.moulin(Math.floor(time*6+o.ton*24)%24);
+        w=22*k;h=28.8*k;base=h*.9375
+      }else if(o.genre==='puits'){
         im=puits(p);w=3.8*k;h=w*1.21;base=h*.76
       }else if(o.genre==='etal'){
         im=etal(o.ton);w=4.4*k;h=3.85*k;base=h*.86
@@ -183,8 +186,8 @@ const decor1607=(()=>{
         const b=maison(o,angle,p,lumiere);
         im=b.im;w=b.w*k;h=b.h*k;base=b.base*k;feux=b.feux
       }else{
-        const haut=o.genre==='foin'?2.3:o.genre==='haie'?1.44:o.genre==='olive'?2.45:o.genre==='pin'?4.4:3.3;
-        im=o.genre==='foin'?meule():feuillage(o);
+        const haut=o.genre==='foin'?2.3:o.genre==='haie'?1.44:o.genre==='olive'?2.45:o.genre==='pin'?4.4:o.genre==='cypres'?7.56:o.genre==='pommier'?2.23:3.3;
+        im=o.genre==='foin'?meule():feuillage(o.genre==='cypres'?{...o,genre:'pin'}:o);
         if(o.genre!=='foin'&&o.r*k>2){
           // Fronts de vent continus dans le repère du sol. Le pied ne bouge pas.
           const vague=1.81*time-o.x*.083-o.y*.056;
@@ -196,7 +199,7 @@ const decor1607=(()=>{
       }
       if(y-base>H||y+h-base<0||x+w*.5<0||x-w*.5>W)continue;
       const sens=!maisonnee&&o.genre!=='muret'&&o.genre!=='cloture'&&lumiere.x>.02?-1:1;
-      visibles.push({x,y,im,w,h,base,sens,maisonnee,brise,feux});
+      visibles.push({x,y,im,w,h,base,sens,maisonnee,brise,feux,haie:o.genre==='haie'});
       if(w<8||o.genre==='muret'||o.genre==='cloture')continue;
       g.globalAlpha=lumiere.opacite*(maisonnee?1.04:.8);
       if(maisonnee){
@@ -235,7 +238,7 @@ const decor1607=(()=>{
         if(colonnes[j]>=o.y-o.base*.84){masque=true;break}
       }
       if(masque)o.feux=null;
-      g.globalAlpha=(o.alpha??1)*(masque?(o.maisonnee?.38:.34):1);
+      g.globalAlpha=(o.alpha??1)*(masque?(o.haie?.08:o.maisonnee?.38:.24):1);
       g.setTransform(rapport*o.sens,0,-rapport*(o.brise||0),rapport,rapport*o.x,rapport*o.y);
       g.drawImage(o.im,-o.w/2,-o.base,o.w,o.h)
     }

@@ -1,0 +1,88 @@
+// Carte de reconnaissance. Les repères viennent exclusivement du terrain public.
+// Aucune lecture des armées, de leurs ordres ou de la visibilité adverse.
+function reconnaissance1607({SOL,profil,K,CROSS,crossAt,hAt,wet,inMarsh}){
+  const btn=$('cPays'),panneau=$('reco'),etat=$('recoEtat'),liens=$('reperes');
+  const {usages}=paysages1607;
+  let avant=null;
+  btn.hidden=false;
+  $('recoNom').textContent=profil.nom;
+  $('recoSaison').textContent='Terrain · '+(CT.site.season||'1607');
+  function fermer(retour){
+    if(retour&&avant)Object.assign(cam,avant);
+    panneau.hidden=true;avant=null;btn.setAttribute('aria-pressed','false')
+  }
+  function ouvrir(){
+    if(!panneau.hidden){fermer(false);return}
+    if(immersion1607||!$('start').hidden||ended)return;
+    avant={tx:cam.tx,ty:cam.ty,dist:cam.dist,yaw:cam.yaw};
+    panneau.style.top=($('top').offsetTop+$('top').offsetHeight+18)+'px';
+    for(const b of liens.children)b.setAttribute('aria-pressed','false');
+    panneau.hidden=false;btn.setAttribute('aria-pressed','true')
+  }
+  btn.onclick=ouvrir;$('recoFermer').onclick=()=>fermer(false);
+  window.addEventListener('keydown',e=>{
+    if(immersion1607||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target?.matches?.('input,textarea,select'))return;
+    if(e.key.toLowerCase()==='p')ouvrir();
+    else if(e.key==='Escape'&&!panneau.hidden)fermer(true);
+    else return;
+    e.preventDefault();e.stopImmediatePropagation()
+  },true);
+  function repere(nom,tx,ty,dist){
+    const b=document.createElement('button');b.type='button';b.textContent=nom;
+    b.onclick=()=>{
+      if(tx==null){fermer(true);return}
+      for(const q of liens.children)q.setAttribute('aria-pressed',String(q===b));
+      Object.assign(cam,{tx,ty,dist:dist*K,yaw:0})
+    };
+    liens.appendChild(b)
+  }
+  const proche=SOL.ilots.find(o=>o.ferme.hameau&&o.d<900&&o.nouvelles.length>=8)
+    ||SOL.ilots.find(o=>o.nouvelles.length>=9&&o.nouvelles.some(p=>usages[p.kind]))||SOL.ilots[0];
+  if(proche){
+    const f=proche.ferme;
+    repere(profil.repere,f.x*K,f.y*K,159)
+  }
+  const vus=new Set();
+  for(const ilot of SOL.ilots)for(const p of ilot.nouvelles){
+    if(!usages[p.kind]||vus.has(p.kind))continue;
+    vus.add(p.kind);
+    const x=p.P.reduce((s,q)=>s+q[0],0)/4,y=p.P.reduce((s,q)=>s+q[1],0)/4;
+    repere(usages[p.kind][0],x*K,y*K,218)
+  }
+  const distance=q=>Math.hypot(q.x-1700*K,q.y-1000*K);
+  const passage=CROSS.filter(q=>q.k!=='coupe'&&q.x>=-1100&&q.x<=4300&&q.y>=-1100&&q.y<=3100)
+    .sort((a,b)=>distance(a)-distance(b))[0];
+  if(passage)repere(passage.k==='gue'?'Gué':'Pont',passage.x,passage.y,482);
+  repere('Ensemble',1700*K,1120*K,2400);
+  repere('Retour · Échap');
+  function lire(x,y){
+    const passage=crossAt(x,y);
+    if(passage)return passage.k==='gue'?'Gué':'Pont';
+    if(wet(x,y))return 'Cours d’eau';
+    if(inMarsh(x,y))return 'Marais';
+    const sol=SOL.culture(x/K,y/K);
+    if(sol)return sol[0]+' · marche −'+Math.round((1-sol[1])*100)+' %';
+    if(roadDist(x/K,y/K)<=4)return 'Route';
+    return SOL.inFo(x/K,y/K)>.22?'Bois':SOL.inPar(x/K,y/K)?'Champ':'Hors culture'
+  }
+  return function dessiner(g,px){
+    if(panneau.hidden||immersion1607||ended)return;
+    const {unscr,SW,SH}=window.__d2;
+    const {x,y}=mouse.inside?groundAt(mouse.x,mouse.y):{x:cam.tx,y:cam.ty};
+    const texte=lire(x,y)+' · '+Math.round(hAt(x,y))+' m';
+    if(etat.textContent!==texte)etat.textContent=texte;
+    const coins=[unscr(0,0),unscr(SW,0),unscr(SW,SH),unscr(0,SH)];
+    const X=coins.map(p=>p.x/K),Y=coins.map(p=>p.y/K);
+    g.save();g.scale(K,K);
+    for(const p of SOL.parsIn(Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y))){
+      const sol=usages[p.kind];if(!sol)continue;
+      const fort=sol[1]<.85;
+      g.beginPath();for(const q of p.P)g.lineTo(...q);g.closePath();
+      g.fillStyle=fort?'#da493c82':'#f3ad3459';g.fill();
+      g.setLineDash([]);g.strokeStyle='#412810ad';g.lineWidth=3.4*px/K;g.stroke();
+      if(fort)g.setLineDash([5*px/K,3*px/K]);
+      g.strokeStyle=fort?'#ffb396':'#ffe178';g.lineWidth=1.8*px/K;g.stroke()
+    }
+    g.restore()
+  }
+}

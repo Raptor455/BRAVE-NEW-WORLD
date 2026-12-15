@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brave New World · Batailles</title>
+<link rel="stylesheet" href="lib/polices.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 53% 12%,#253b38,#101c1e 68%);color:#f4ead2;font:18px/1.43 Georgia,serif;min-height:100vh}main{width:min(1260px,93vw);margin:auto;padding:clamp(24px,7vh,90px) 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #8d7852;padding-bottom:19px}h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.18}h1{font-size:clamp(36px,5vw,65px);margin-top:8px}small,b{font:600 14px/1.3 'Barlow Semi Condensed',sans-serif;letter-spacing:2px;text-transform:uppercase;color:#ddc08b}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:36px 0}a{color:inherit;text-decoration:none}nav a{box-shadow:0 9px 26px #060e1038;border:1px solid #83714f;background:#151e1de6;display:flex;flex-direction:column;transition:transform .2s}nav a:is(:hover,:focus-visible){transform:translateY(-4px);border-color:#ebc175}img{width:100%;aspect-ratio:1.62;object-fit:cover;display:block;border-bottom:1px solid #83714f}section{padding:24px;display:flex;flex-direction:column;flex:1}h2{font-size:clamp(25px,2.6vw,34px);margin:10px 0}p{margin:.4em 0 1.6em;color:#d6cbb4;font-size:16px}span{display:block;color:#f7cf8a;margin-top:auto;border-top:1px solid #75674f;padding-top:15px}header a{padding:10px 17px;border:1px solid #aa8e5f;color:#f7cf8a}footer{font:17px/1.5 'Barlow Semi Condensed',sans-serif;color:#cabda1}kbd{font:15px Georgia;border:1px solid #ac986f;border-radius:3px;padding:2px 6px;color:#f6deb3}hr{margin:0;border:0;border-top:1px solid #b79d67}
+.rural[hidden]{display:none}#terroirs{margin:26px 0 10px;gap:10px;grid-template-columns:repeat(5,1fr)}
+#terroirs a{padding:15px 16px;border-top:3px solid var(--accent)}
+#terroirs strong{font:22px/1.25 Marcellus,Georgia,serif;margin:.4em 0 .22em}
+#terroirs em{font:16px/1.3 'Barlow Semi Condensed',sans-serif;color:#c9bfa8}
+.rural{padding:30px 0 0}.rural p{margin:4px 0 0}.rural+nav{margin-top:24px}
+@media(max-width:980px){#terroirs{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:800px){nav{grid-template-columns:1fr}main{width:min(92vw,530px)}}
+@media(max-width:500px){#terroirs{grid-template-columns:1fr}}
+</style></head>
+<body><main><header><div><small>Brave New World</small><h1>Les batailles</h1></div><a href="index.html">Ouvrir la campagne ↗</a></header>
+<section class="rural" hidden>
+<small>France face à l’Espagne · 16 mars 1607</small>
+<h2>Une même bataille, cinq terrains</h2>
+<p>Choisissez le terrain de cette rencontre fictive. En pause, appuyez sur <kbd>P</kbd> pour repérer les parcelles qui ralentissent la marche.</p>
+<nav id="terroirs" aria-label="Terrains de bataille">
+<a id="flandres" style="--accent:#75bab3"><b>Flandres</b><strong>Pays de Gand</strong><em>Moulins et prés drainés</em></a>
+<a id="normandie" style="--accent:#a1b765"><b>Normandie</b><strong>Bocage de Caen</strong><em>Chemins creux et vergers</em></a>
+<a id="italie" style="--accent:#cfb26c"><b>Italie du Nord</b><strong>Plaine de Milan</strong><em>Rizières et vignes</em></a>
+<a id="espagne" style="--accent:#d8985d"><b>Espagne</b><strong>Guadalquivir</strong><em>Oliveraies et sols secs</em></a>
+<a id="centre" style="--accent:#629974"><b>Europe centrale</b><strong>Bohême</strong><em>Résineux et prairies</em></a>
+</nav></section>
+<nav aria-label="Exercices">
+<a id="po" href="bataille.html"><img src="lib/plaine.jpg" alt="Les Gardes sur la plaine du Pô"><section><small>France · 16 mars 1607</small><h2>Plaine du Pô</h2><p>Retrouvez les Gardes entre Picardie et Navarre, face aux tercios espagnols. La bataille commence en pause.</p><span>Prendre le commandement →</span></section></a>
+<a id="palma" href="bataille.html?ville=palmanova"><img src="lib/palmanova.jpg" alt="La ville en étoile"><section><small>France · Exercice de siège</small><h2>Palmanova</h2><p>Examinez la Porta Aquileia et les quartiers autour de la place d’armes. Activez la vue 2,5D pour découvrir les façades.</p><span>Ouvrir le siège →</span></section></a>
+<a id="mer" href="naval.html"><img src="lib/escadre.jpg" alt="L’escadre anglaise en mer"><section><small>Angleterre · Juin 1708</small><h2>Carthagène des Indes</h2><p>Au large des côtes, observez la houle et les équipages. Rapprochez la caméra d’un navire avec la molette.</p><span>Rejoindre la flotte →</span></section></a>
+</nav><footer><div><a id="defile" style="color:#ffda99;border-bottom:1px solid #b59b6a;padding-bottom:3px" href="bataille.html">Voir les cuirassiers du Pô en marche →</a></div><div><kbd>K</kbd> Au cœur des rangs &nbsp; · &nbsp; <kbd>J</kbd> Suivi &nbsp; · &nbsp; <kbd>Espace</kbd> Lecture ou pause</div></footer>
+</main><script>
+const exercice=/* EXERCICE_PO */null;
+const sites=/* TERROIRS */null;
+if(sites&&exercice){
+  for(const [id,{titre,t}] of Object.entries(sites)){
+    const terrain={...exercice,exerciceRegion:id,b:{...exercice.b,title:titre,terrain:t.ter},t};
+    document.getElementById(id).href='bataille.html?banc=1#c='+encodeURIComponent(JSON.stringify(terrain))
+  }
+  document.querySelector('.rural').hidden=false
+}
+if(exercice)document.querySelector('#po').href='bataille.html?banc=1#c='+encodeURIComponent(JSON.stringify(exercice));
+if(exercice)document.querySelector('#defile').href='bataille.html?banc=1&vue=cavalerie#c='+encodeURIComponent(JSON.stringify(exercice));
+</script></body></html>

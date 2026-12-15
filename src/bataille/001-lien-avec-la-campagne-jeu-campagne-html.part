@@ -28,4 +28,9 @@ if(CAMP){
   ps[0].textContent=CAMP.b.desc+" Vous commandez "+PAL[0].n+" ("+PAL[0].adj+"), l'adversaire ("+PAL[1].n+") est en "+PAL[1].adj+".";{const a=$('fP'),b=$('fR');if(a)a.textContent=PAL[0].n;if(b)b.textContent=PAL[1].n}
   ps[1].textContent="Placez vos troupes pendant que le temps est arrêté, puis lancez la bataille. Quand une armée est en déroute, le résultat et les pertes repartent dans la campagne.";
   $('bCamp').hidden=true;$('bAgain').textContent='Retour à la campagne';
+  if(CAMP.exercicePo===true){
+    document.querySelector('.brand span').textContent='Exercice · 16 mars 1607';
+    ps[1].textContent='Sélectionnez un régiment puis appuyez sur J pour le suivre. La molette règle le zoom et le bouton 2,5D permet d’incliner la vue. Cet exercice ne modifie aucune campagne.';
+    $('bAgain').textContent=CAMP.exerciceRegion?'Rejouer ici':'Rejouer sur le Pô'
+  }
 }else $('bCamp').onclick=()=>{location.href=CAMP_URL};
