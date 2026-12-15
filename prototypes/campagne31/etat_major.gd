@@ -37,6 +37,9 @@ func _ready():
 	for i in 820:
 		gouttes.append(Vector3(brise.randf()*1630,brise.randf()*930,brise.randf_range(.6,1.15)))
 
+func blason() -> Texture2D:
+	return jeu.depart.blason(gravure,jeu.campagne.get("pays","fra"))
+
 func cible(pos: Vector2) -> String:
 	for i in range(zones.size()-1,-1,-1):
 		if zones[i][0].has_point(pos):
@@ -126,7 +129,7 @@ func figurine(u: Dictionary,x: float,y: float,largeur: float):
 			continue
 		jeu.armees.silhouette(self,plan,0,0,Vector2(x,y),largeur)
 		return
-	draw_texture_rect(gravure.ecu(),Rect2(x-17,y-41,34,38),false)
+	draw_texture_rect(blason(),Rect2(x-17,y-41,34,38),false)
 
 func _draw():
 	if not jeu or jeu.campagne.is_empty():
@@ -154,6 +157,7 @@ func _draw():
 	bourgs.dessiner(self)
 	for u in jeu.campagne.unites:
 		colonne(u)
+	expeditions()
 	jeu.marine.flottes(self)
 	jeu.registre.agenda.signaler(self)
 	pluie()
@@ -162,6 +166,8 @@ func _draw():
 		commandement()
 	navigation()
 	jeu.marine.panneau(self)
+	if jeu.marine.monde.actif:
+		return
 	jeu.cartes.dessiner(self)
 	if jeu.aide:
 		if jeu.livre.touches:
@@ -174,6 +180,27 @@ func _draw():
 		jeu.revue.dessiner(self,jeu.troupes[jeu.choix])
 	if jeu.registre.ouvert:
 		jeu.registre.dessiner(self)
+
+func expeditions():
+	for nombre in 2:
+		var mer := nombre==1
+		var liste: Array=jeu.campagne.get("affretements" if mer else "postes",[])
+		for unite in liste:
+			var pos: Vector2=carte.ecran(unite.p)
+			if not Rect2(15,90,1570,787).has_point(pos):
+				continue
+			var couleur: Color=Color("ffa078") if unite.get("alerte",false) or unite.get("attente",false) else OR
+			draw_circle(pos,14,NUIT,true,-1,true)
+			draw_circle(pos,14,couleur,false,1.5,true)
+			icone("marine" if mer else "grain",pos,17)
+			var etiquette: String=str(unite.nom)+("   ·   %d %%"%int(unite.avancement) if mer else "   ·   %d hab."%int(unite.population))
+			var largeur := ceilf(gras.get_string_size(etiquette,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+20
+			var rect := Rect2(pos.x+18,pos.y-14,largeur,28)
+			if carte.zoom>=1.3 and rect.end.x<=1590:
+				boite(rect,ARDOISE,couleur,4)
+				mot(rect.position+Vector2(10,19),etiquette,14,IVOIRE,gras)
+				zone(rect,"suivre_convoi" if mer else "suivre_poste")
+			zone(Rect2(pos-Vector2(14,14),Vector2(28,28)),"suivre_convoi" if mer else "suivre_poste")
 
 func itineraires():
 	for id in jeu.troupes:
@@ -320,7 +347,7 @@ func colonne(u: Dictionary):
 				draw_arc(p,rayon,a-.28,a+.28,15,Color("451d0dbc"),4.,true)
 				draw_arc(p,rayon,a-.28,a+.28,15,Color("ffe097"),1.9,true)
 	var sens := -1 if f.y>p.y else 1
-	var w := 108.0 if carte.zoom<.7 else maxf(159.,gras.get_string_size(u.nom+"   "+entier(u.hommes),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+62)
+	var w := 108.0 if carte.zoom<.7 else maxf(166.,titre.get_string_size(u.nom,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+gras.get_string_size(entier(u.hommes),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+84)
 	var rect := Rect2(f-Vector2(w*.5,17),Vector2(w,34))
 	var bord := OR if select else CUIVRE
 	draw_colored_polygon([f+Vector2(-9,16*sens),f+Vector2(9,16*sens),f+Vector2(0,25*sens)],bord)
@@ -337,7 +364,7 @@ func colonne(u: Dictionary):
 		draw_line(origine+Vector2(9,6),origine+Vector2(9,29),OR,1.6,true)
 		jeu.armees.pavillon(self,drapeau,origine+Vector2(10,7),32.,0.)
 	else:
-		draw_texture_rect(gravure.ecu(),Rect2(origine+Vector2(11,2),Vector2(27,30)),false)
+		draw_texture_rect(blason(),Rect2(origine+Vector2(11,2),Vector2(27,30)),false)
 	if carte.zoom>=.7:
 		mot(origine+Vector2(50,23),u.nom,17,IVOIRE,titre)
 	var nombre := entier(u.hommes)
@@ -367,17 +394,24 @@ func entete():
 	for x in [195,333,1105,1510]:
 		draw_line(Vector2(x,17),Vector2(x,61),TRAIT)
 		losange(Vector2(x,39),CUIVRE,2.7)
-	draw_texture_rect(gravure.ecu(),Rect2(21,5,63,71),false)
-	mot(Vector2(96,36),"France",26,IVOIRE,titre)
-	mot(Vector2(97,57),"ROYAUME",12,OR,gras)
+	var patrie: String=jeu.campagne.get("pays","fra")
+	var pays: String=jeu.campagne.get("nation","France")
+	var prive: bool=jeu.campagne.get("capitaine",false)
+	if patrie=="fra":
+		draw_texture_rect(blason(),Rect2(21,5,63,71),false)
+	else:
+		draw_texture_rect(jeu.depart.blason(gravure,patrie),Rect2(18,6,57,66),false)
+	var long_nom := pays.length()>8
+	mot(Vector2(86,36),"Compagnie" if prive else pays,16 if long_nom else 23,IVOIRE,titre)
+	mot(Vector2(87,57),"CAPITAINE" if prive else ("RÉPUBLIQUE" if patrie=="hol" else "ROYAUME"),12,OR,gras)
 	var cour := Rect2(202,12,125,53)
 	if jeu.survol=="conseil":
 		boite(cour,MER,TRAIT)
 	zone(cour,"conseil")
 	icone("conseil",Vector2(223,39),23)
-	mot(Vector2(244,32),"CONSEIL · G",12,PALE,gras)
+	mot(Vector2(244,32),"MAISON · G" if prive else "CONSEIL · G",12,PALE,gras)
 	mot(Vector2(244,54),entier(jeu.campagne.or)+" or",18,OR,titre)
-	outil(Rect2(343,18,155,42),"compagnies","Compagnies · C",jeu.campagne.get("commission")!=null)
+	outil(Rect2(343,18,155,42),"compagnies","Contrats · C" if prive else "Compagnies · C",jeu.campagne.get("commission")!=null)
 	outil(Rect2(505,18,126,42),"batailles","Batailles · B")
 	# Date dans un cartouche aux extrémités biseautées.
 	var plaque := PackedVector2Array([Vector2(645,6),Vector2(955,6),Vector2(940,38),Vector2(955,72),Vector2(645,72),Vector2(660,38)])
@@ -420,8 +454,8 @@ func commandement():
 	var dy := 70*(mini(5,maxi(2,n-depart))-2)
 	var r := Rect2(22,665-dy,381,214+dy)
 	ecrin(r)
-	mot(Vector2(43,699-dy),"Armées royales",21,IVOIRE,titre)
-	bouton(Rect2(228,678-dy,158,30),"atelier","+   Régiment  ·  T",false,14)
+	mot(Vector2(43,699-dy),"Ma compagnie" if jeu.campagne.get("capitaine",false) else "Armées de terre",21,IVOIRE,titre)
+	bouton(Rect2(228,678-dy,158,30),"atelier","Carrière  ·  T" if jeu.campagne.get("capitaine",false) else "+   Régiment  ·  T",false,14)
 	if n>5:
 		bouton(Rect2(23,625-dy,175,34),"liste","Autres armées   ›",false,14)
 	var i := 0
@@ -474,9 +508,15 @@ func commandement():
 			outil(Rect2(611,825,108,38),"fiche","État · I",unite.get("allure")=="force",14)
 			if campagne:
 				bouton(Rect2(743,826,107,35),"halte","Halte  ·  H")
-				bouton(Rect2(859,826,204,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
+				if jeu.partenaire:
+					mot(Vector2(961,850),"Horloge de l’hôte",16,PALE,texte,true)
+				else:
+					bouton(Rect2(859,826,204,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
 			else:
-				bouton(Rect2(731,824,369,39),"marche","Préparer la marche vers "+dest+"    ›",true,16)
+				if jeu.campagne.pays=="fra" and unite.p[0]>-2400:
+					bouton(Rect2(731,824,369,39),"marche","Préparer la marche vers "+dest+"    ›",true,16)
+				elif jeu.coop.is_empty():
+					bouton(Rect2(731,824,369,39),"bureaux","Ouvrir les registres   ·   F7",true,16)
 		elif jeu.pont.processus.is_empty():
 			if OS.get_environment("BNW_COOP").is_empty():
 				mot(Vector2(800,814),"Repartir au 1er mars, puis F9 pour charger le dernier point.",15,PALE,texte,true)
@@ -595,17 +635,26 @@ func navigation():
 		mot(Vector2(81,121),jeu.armees.court(self,"Depuis "+nom,255,17,titre),17,IVOIRE,titre)
 		mot(Vector2(81,141),"À vol d’oiseau   ·   Cercles de %d km"%int(bourgs.portee),14,OR,gras)
 		bouton(Rect2(348,110,32,32),"etapes","×",false,20)
+	elif jeu.coop.is_empty() and not jeu.marine.active:
+		ecrin(Rect2(22,99,388,55))
+		outil(Rect2(29,109,104,35),"depart","Départ · F4")
+		if jeu.campagne.get("capitaine",false):
+			outil(Rect2(135,109,108,35),"conseil","Maison · G")
+		else:
+			var s: Dictionary=jeu.campagne.get("suivi",{})
+			outil(Rect2(135,109,117,35),"buts","Buts %d · F3"%int(s.get("score",0)),s.get("alerte",false))
+		outil(Rect2(253,109,151,35),"bureaux","Registres · F7")
 	elif not jeu.coop.is_empty():
 		var poste: String = "INVITÉ" if jeu.partenaire else "HÔTE"
-		mot(Vector2(32,112),"COOPÉRATION   /   "+poste+"    ·    "+jeu.coop.nom.to_upper(),15,IVOIRE,gras,false,4)
+		mot(Vector2(32,112),("DEUX COURONNES   /   " if jeu.coop.get("couronnes",false) else "COOPÉRATION   /   ")+poste+"    ·    "+jeu.coop.nom.to_upper(),15,IVOIRE,gras,false,4)
 
 func guide():
 	draw_rect(Rect2(0,0,1600,900),Color("041017a6"))
 	zone(Rect2(0,0,1600,900),"fond")
 	ecrin(Rect2(214,94,1172,709))
-	draw_texture_rect(gravure.ecu(),Rect2(246,113,70,80),false)
+	draw_texture_rect(blason(),Rect2(246,113,70,80),false)
 	mot(Vector2(800,145),"Commandes de campagne",31,IVOIRE,titre,true)
-	mot(Vector2(800,176),"France   ·   Campagne de 1607   ·   Nord en haut",16,PALE,texte,true)
+	mot(Vector2(800,176),"F3  Buts    ·    F4  Départ    ·    F6  Québec    ·    F7  Registres",16,PALE,texte,true)
 	var gauche := [
 		["Molette","Zoomer sur le point visé"],
 		["Bouton central","Faire glisser la carte"],

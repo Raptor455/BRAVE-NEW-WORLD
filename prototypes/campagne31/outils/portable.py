@@ -37,13 +37,13 @@ def creer(args):
     fichiers(donnees, projet / "donnees")
     (projet / "outils").mkdir()
     for nom in ["campagne", "liaison", "simulation", "armees", "bataille", "conseil", "marine",
-                "archives", "itineraires", "synchro"]:
+                "archives", "itineraires", "synchro", "buts", "depart", "registres", "passerelle"]:
         shutil.copyfile(src / "outils" / (nom+".cjs"), projet / "outils" / (nom+".cjs"))
     (out / "Archives").mkdir()
     (out / "Archives" / "Lisez-moi.txt").write_text(
         "Ce dossier reçoit les exports de campagne (F2). Pour importer une partie,\n"
         "déposez ici une copie sous le nom Importer.json. Conservez l’original.\n"
-        "France, solo, 1607, hors bataille. Les autres formats restent dans le jeu stable.\n", encoding="utf8")
+        "Campagne 1607 solo, hors bataille. Conservez toujours votre original.\n", encoding="utf8")
     shutil.copyfile(src.parents[1] / "outils" / "carte" / "FORMAT.md", moteur / "Carte-sources.md")
     for nom in ["playwright", "playwright-core"]:
         fichiers(args.modules / nom, projet / "node_modules" / nom)
@@ -90,6 +90,11 @@ exit /b
 :essai
 if not defined BNW_MESURES exit /b 2
 "%NODE%" "%PROJET%\outils\synchro.cjs" --duo "%GODOT%" "%PROJET%"
+exit /b %errorlevel%
+""", encoding="ascii", newline="\r\n")
+    (out / "Couronnes.cmd").write_text((out / "Coop.cmd").read_text(encoding="ascii").replace("--duo", "--couronnes"), encoding="ascii", newline="\r\n")
+    (out / "Reseau.cmd").write_text(environnement + r"""chcp 65001 >nul
+"%NODE%" "%PROJET%\outils\passerelle.cjs"
 exit /b %errorlevel%
 """, encoding="ascii", newline="\r\n")
     shutil.copyfile(src / "JOUER.txt", out / "Lisez-moi.txt")

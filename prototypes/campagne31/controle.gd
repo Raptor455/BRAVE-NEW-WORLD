@@ -78,6 +78,8 @@ func commencer(partie):
 		verifier(parcours_termine,"Le scénario complet a été interrompu")
 	elif "--duo" in OS.get_cmdline_user_args():
 		await duo()
+	elif "--couronnes" in OS.get_cmdline_user_args():
+		await couronnes()
 	elif "--geographie" in OS.get_cmdline_user_args():
 		await geographie()
 	elif "--mesure" in OS.get_cmdline_user_args():
@@ -325,12 +327,67 @@ func geographie():
 	print("Recentrages ",departs)
 	sauver("geographie",{"mesures":pts,"villes":jeu.villes.size(),"ecart_km":ecart,"derive_px":maximum,"recentrages":departs,"erreurs":erreurs})
 
+# Chaque poste prépare son ordre en pause. Les deux tests partagent un
+# répertoire de mesures, jamais leur profil ni les données de simulation.
+func couronnes():
+	var invite: bool = jeu.partenaire
+	var poste := "invite" if invite else "hote"
+	var pays := "ang" if invite else "fra"
+	var but := "oxford" if invite else "rouen"
+	var verrou := "pret-"+OS.get_environment("BNW_COOP_CANAL")
+	var id := int(jeu.campagne.chefs[0])
+	var t := Time.get_ticks_msec()
+	verifier(jeu.coop.get("couronnes",false) and jeu.campagne.pays==pays and jeu.coop.pays==pays,poste+" couronne")
+	verifier(jeu.troupes.has(id) and jeu.choix==id,poste+" général initial")
+	verifier(jeu.campagne.or==(600 if invite else 700),poste+" trésor")
+	if invite:
+		jeu.rythme(10)
+		verifier(jeu.vitesse==0,"Horloge réservée à l’hôte")
+		while not FileAccess.file_exists(dossier.path_join(verrou+"-hote.json")) and Time.get_ticks_msec()-t<30000:
+			await get_tree().process_frame
+		await repos()
+	jeu.proposer(but)
+	await repos()
+	verifier(jeu.projet.get("vers")==but,poste+" aperçu")
+	jeu.confirmer()
+	await repos()
+	verifier(jeu.troupes[id].vers==but,poste+" ordre accepté")
+	sauver(verrou+"-"+poste,{"pret":true})
+	t=Time.get_ticks_msec()
+	if not invite:
+		while not FileAccess.file_exists(dossier.path_join(verrou+"-invite.json")) and Time.get_ticks_msec()-t<30000:
+			await get_tree().process_frame
+		for j in 4:
+			await commander({"type":"pas","n":32})
+	while jeu.campagne.jour<2 and Time.get_ticks_msec()-t<30000:
+		await get_tree().process_frame
+	verifier(jeu.campagne.jour==2,poste+" horloge commune")
+	for u in jeu.campagne.unites:
+		if u.get("pays","")!=pays:
+			verifier(not (u.has("route") or u.has("vivres") or u.get("commandable",false)),poste+" informations étrangères")
+	verifier(jeu.campagne.has("affretements") and jeu.campagne.has("postes") and not jeu.terrain.geo.connu.is_empty(),poste+" découverte")
+	var chef: Dictionary=jeu.troupes[id]
+	jeu.terrain.situer(chef.p,2.7)
+	await get_tree().create_timer(.6).timeout
+	await photo("couronnes-"+poste)
+	if not invite:
+		t=Time.get_ticks_msec()
+		while not jeu.coop.fin and Time.get_ticks_msec()-t<20000:
+			await get_tree().process_frame
+		verifier(jeu.coop.fin and jeu.vitesse==0,"Hôte suspendu après déconnexion")
+		jeu.action("sauver")
+		await repos()
+		verifier(FileAccess.file_exists(jeu.POINT),"Point de reprise de l’hôte")
+	sauver("couronnes-"+poste,{"pays":pays,"chef":chef.nom,"vers":chef.vers,"km":chef.km,
+		"or":jeu.campagne.or,"jour":jeu.campagne.jour,"date":jeu.campagne.date,"erreurs":erreurs})
+
 func duo():
 	var invite: bool=jeu.partenaire
 	var poste: String="invite" if invite else "hote"
 	var id: int = int(jeu.campagne.chefs[1 if invite else 0])
 	var autre: int = int(jeu.campagne.chefs[0 if invite else 1])
-	verifier(jeu.troupes.size()==1 and jeu.troupes.has(id) and jeu.choix==id,poste+" affectation des généraux")
+	var effectif: int = 1 if invite else jeu.campagne.chefs.size()-1
+	verifier(jeu.troupes.size()==effectif and jeu.troupes.has(id) and jeu.choix==id,poste+" affectation des généraux")
 	jeu.selection(autre,true)
 	verifier(jeu.choix==id,poste+" contrôle privé")
 	var but := "paris" if invite else "rouen"
@@ -536,15 +593,16 @@ func complet():
 	var rouen: Dictionary=jeu.villes.rouen
 	var paris: Dictionary=jeu.villes.paris
 	var g=c.geo
-	verifier(g.disponibles and g.references.cites.size()==jeu.villes.size(),"Référentiel géographique")
+	verifier(g.disponibles and g.lieux.has("paris") and jeu.villes.has("portroyal") and jeu.villes.keys().all(func(k): return g.lieux.has(k) or jeu.villes[k].get("col",false)),"Référentiel géographique")
 	touche(KEY_J)
 	var atlas=jeu.atlas
 	verifier(atlas.visible and atlas.cible_ville=="paris" and atlas.accessible(),"Atlas ouvert sur Paris")
 	await photo("atlas")
-	clic(atlas.TOTAL.position+Vector2(140,280),MOUSE_BUTTON_LEFT)
-	verifier(not atlas.accessible(),"Consultation atlantique seule")
+	atlas.viser(c.vec(jeu.villes.portroyal.km))
+	verifier(atlas.accessible(),"Acadie connue dans l’atlas")
 	touche(KEY_ENTER)
-	verifier(atlas.visible and jeu.pont.libre(),"Pas de navigation hors secteur")
+	verifier(not atlas.visible and c.centre.distance_to(c.vec(jeu.villes.portroyal.p))<.01,"Recentrage sur Port-Royal")
+	touche(KEY_J)
 	atlas.viser(c.vec(paris.km))
 	clic(atlas.LOUPE.get_center(),MOUSE_BUTTON_WHEEL_UP)
 	clic(atlas.LOUPE.get_center(),MOUSE_BUTTON_WHEEL_UP)

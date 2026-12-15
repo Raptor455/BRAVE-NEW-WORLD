@@ -78,8 +78,8 @@ func obstacles(v) -> Array:
 		pris.append(v.avis.grow(3))
 	if etapes and not jeu.marine.active:
 		pris.append_array(reperes)
-	if not jeu.coop.is_empty() or etapes:
-		pris.append(Rect2(16,88,399,64))
+	if not jeu.marine.active or not jeu.coop.is_empty() or etapes:
+		pris.append(Rect2(16,88,400,73))
 	if not jeu.cartes.examen.is_empty():
 		pris.append(jeu.cartes.fenetre.grow(6))
 	if jeu.courbes:
@@ -131,7 +131,7 @@ func dessiner(v):
 		var p: Vector2=carte.ecran(n.p)
 		if p.x< -32 or p.x>1632 or p.y<52 or p.y>920:
 			continue
-		var priorite: int=0 if n.capitale or n.id==jeu.projet.get("vers","") else (1 if n.taille>=2 else (2 if n.pays=="fra" else 3))
+		var priorite: int=0 if n.capitale or n.id==jeu.projet.get("vers","") else (1 if n.taille>=2 else (2 if n.pays==jeu.campagne.pays else 3))
 		lots[priorite].append([n,p])
 	for lot in lots:
 		for entree in lot:
@@ -159,7 +159,7 @@ func dessiner(v):
 			var p: Vector2=entree[1]
 			var active: bool=jeu.projet.get("vers","")==n.id or jeu.cartes.examen.get("id","")==n.id
 			var pointe: bool=(p.distance_to(souris)<19 or survol==n.id) and jeu.survol.is_empty()
-			var taille := 21 if n.capitale else (17 if n.taille>=2 or n.pays=="fra" else 15)
+			var taille := 21 if n.capitale else (17 if n.taille>=2 or n.pays==jeu.campagne.pays else 15)
 			var nom: String=n.nom
 			var pictogramme: bool=n.port or n.capitale
 			var detail: bool=lecture and (not loin or n.capitale)

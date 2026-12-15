@@ -6,6 +6,7 @@ const path=require('node:path');
 const {createHash,randomUUID}=require('node:crypto');
 const MAX=8*1024*1024;
 const SOURCE='Importer.json';
+const NOMS={fra:'France',ang:'Angleterre',esp:'Espagne',hol:'Provinces-Unies',por:'Portugal',franc:'Compagnie'};
 const empreinte=buf=>createHash('sha256').update(buf).digest('hex');
 const racine=path.resolve(__dirname,'..');
 const portable=fs.existsSync(path.join(racine,'moteur','monde'));
@@ -20,6 +21,9 @@ function exiger(condition,message='Copie de campagne incomplète ou invalide.'){
 
 function verifierValeurs(s){
   const pile=[[s,0]];
+  // La carrière conserve ce préfixe fixe de mise en forme dans son journal.
+  // Ne lever le contrôle HTML ni pour les autres champs ni pour la suite du texte.
+  const journal=new Set(s.compagnie?s.log:[]);
   let total=0;
   while(pile.length){
     const [v,n]=pile.pop();
@@ -30,22 +34,29 @@ function verifierValeurs(s){
     else if(v&&typeof v==='object'){
       for(const [k,x] of Object.entries(v)){
         exiger(!['__proto__','prototype','constructor'].includes(k)&&!/[<>"\u0000-\u001f]/.test(k));
-        pile.push([x,n+1]);
+        const texte=k==='t'&&journal.has(v)&&typeof x==='string'?x.replace(/^<b>Compagnie<\/b> · /,''):x;
+        pile.push([texte,n+1]);
       }
     }
   }
 }
 
 function verifierPartie(s){
-  exiger(objet(s)&&s.bnw===1607&&s.monde&&s.peo==='fra'&&Array.isArray(s.hum)&&
-    s.hum.length===1&&s.hum[0]==='fra'&&!s.mp&&!s.compagnie,
-    'Choisissez une copie de France en solo, scénario 1607.');
+  exiger(objet(s)&&s.bnw===1607&&s.monde&&Array.isArray(s.hum)&&
+    s.hum.length===1&&typeof s.hum[0]==='string'&&Object.hasOwn(NOMS,s.hum[0])&&!s.mp,
+    'Choisissez une campagne en solo sur la carte du monde de 1607.');
+  const pays=s.hum[0],capitaine=pays==='franc';
+  exiger(capitaine?objet(s.compagnie)&&Number.isSafeInteger(s.compagnie.id)&&Object.hasOwn(NOMS,s.peo)&&s.peo!=='franc':
+    s.peo===pays&&!s.compagnie,'Identité de campagne incohérente.');
+  if(s.temoin)exiger(pays==='fra'&&s.temoin.k==='quebec'&&s.day>=482&&s.colo?.nd?.some(n=>n?.id==='quebec'));
+  exiger(s.diff==null||['facile','normal','difficile'].includes(s.diff),'Difficulté inconnue.');
   exiger(!s.cur&&!s.over,'La copie doit être prise en campagne, hors bataille et avant la fin de partie.');
   exiger(nombre(s.day)&&s.day>=0&&s.day<100000&&Number.isSafeInteger(s.uid)&&s.uid>0);
-  exiger(objet(s.gold)&&nombre(s.gold.fra)&&objet(s.own)&&objet(s.q)&&objet(s.siege)&&
+  exiger(objet(s.gold)&&nombre(s.gold[pays])&&objet(s.own)&&objet(s.q)&&objet(s.siege)&&
     objet(s.fac)&&objet(s.rel)&&objet(s.nav)&&Array.isArray(s.log)&&Array.isArray(s.nav.storms));
   exiger(Array.isArray(s.armies)&&s.armies.length<=8000&&Array.isArray(s.fleets)&&s.fleets.length<=3000);
-  exiger(Array.isArray(s.sides)&&s.sides.includes('fra')&&s.armies.some(a=>a?.side==='fra'));
+  exiger(Array.isArray(s.sides)&&s.sides.includes(s.peo)&&s.armies.some(a=>a?.side===pays&&
+    (!capitaine||a.franc&&a.id===s.compagnie.id)));
   verifierValeurs(s);
   const ids=new Set(),coord=p=>objet(p)&&nombre(p.x)&&nombre(p.y)&&
     Math.abs(p.x)<=20000&&Math.abs(p.y)<=20000;
@@ -77,12 +88,14 @@ function decoder(buf){
     if(point)copie=JSON.parse(copie.partie);
   }catch{throw new Refus('La copie doit être un fichier JSON UTF-8 complet.')}
   const s=verifierPartie(copie);
-  const forces=s.armies.filter(a=>a.side==='fra'&&!a.g&&!a.dead&&!a.bande);
+  const pays=s.hum[0];
+  const forces=s.armies.filter(a=>a.side===pays&&!a.g&&!a.dead&&!a.bande);
   const hommes=Math.round(forces.reduce((n,a)=>n+a.units.reduce((m,u)=>m+u.men,0),0));
-  const navires=s.fleets.filter(a=>a.side==='fra').reduce((n,f)=>n+
+  const navires=s.fleets.filter(a=>a.side===pays).reduce((n,f)=>n+
     Object.values(f.ships).reduce((m,v)=>m+v,0),0);
   return {partie:JSON.stringify(s),archive:{format:point?'Point Godot':'Campagne web',
-    empreinte:empreinte(buf),jour:s.day,or:s.gold.fra,hommes,navires,armees:forces.length}};
+    empreinte:empreinte(buf),jour:s.day,pays,quebec:s.temoin?.k==='quebec',difficulte:s.diff||'normal',
+    or:s.gold[pays],hommes,navires,armees:forces.length}};
 }
 
 function repertoire(creer=false){
@@ -93,7 +106,7 @@ function repertoire(creer=false){
   return d;
 }
 
-const NOM=/^(?:France|Avant-import)-1607-J\d{1,10}-[0-9a-f]{8}\.json$/;
+const NOM=/^(?:France|Angleterre|Espagne|Provinces-Unies|Portugal|Compagnie|Quebec|Avant-import)-1607-J\d{1,10}-[0-9a-f]{8}\.json$/;
 function lire(nom=SOURCE){
   exiger(nom===SOURCE||NOM.test(nom));
   const fichier=path.join(repertoire(),nom);
@@ -149,7 +162,7 @@ async function examiner(copie,navigateur){
     const jouer=await connecter(api);
     await api.ev('passerEnGodot();S.paused=true;true');
     const r=await jouer({type:'charger',partie:copie.partie});
-    exiger(!r.refus&&!r.combat&&r.scenario===1607&&r.pays==='fra'&&r.jour===copie.archive.jour&&
+    exiger(!r.refus&&!r.combat&&r.scenario===1607&&r.pays===copie.archive.pays&&r.jour===copie.archive.jour&&
       r.or===copie.archive.or&&Array.isArray(r.unites));
     exiger(await api.ev(`S.armies.every(a=>(a.at==null||!!N[a.at])&&
       a.units.every(u=>Object.hasOwn(UT,u.t)))&&S.fleets.every(f=>f.at==null||!!N[f.at])`));
@@ -165,6 +178,7 @@ async function examiner(copie,navigateur){
 function brancher(commander,navigateur=null){
   let apercu=null,volumes=[];
   return async req=>{
+    if(['depart','charger','reprise'].includes(req.type)){apercu=null;volumes=[]}
     if(!['inspecter','importer','exporter','bibliotheque'].includes(req.type))return commander(req);
     try{
       if(req.type==='bibliotheque'){
@@ -176,7 +190,8 @@ function brancher(commander,navigateur=null){
       }
       if(req.type==='exporter'){
         const copie=await produire(commander);
-        return {schema:1,archive:{...copie.archive,fichier:ecrire(copie,'France')}};
+        const nom=copie.archive.quebec?'Quebec':NOMS[copie.archive.pays];
+        return {schema:1,archive:{...copie.archive,fichier:ecrire(copie,nom)}};
       }
       if(req.type==='inspecter'){
         apercu=null;
@@ -203,7 +218,7 @@ function brancher(commander,navigateur=null){
       const avant=ecrire(precedente,'Avant-import');
       try{
         const r=await commander({type:'charger',partie:copie.partie});
-        exiger(!r.refus&&r.jour===vu.jour&&r.or===vu.or&&r.pays==='fra');
+        exiger(!r.refus&&r.jour===vu.jour&&r.or===vu.or&&r.pays===vu.pays);
         return {...r,archive:{...vu,avant}};
       }catch{
         const retour=await commander({type:'charger',partie:precedente.partie});

@@ -286,7 +286,7 @@ func dessiner(v,c):
 	reperes(v,c)
 	v.draw_rect(Rect2(0,0,1600,77),Color("0b1b27"))
 	v.draw_line(Vector2(0,76),Vector2(1600,76),v.OR,2)
-	v.draw_texture_rect(v.gravure.ecu(),Rect2(24,8,52,60),false)
+	v.draw_texture_rect(v.blason(),Rect2(24,8,52,60),false)
 	v.mot(Vector2(91,32),"FRANCE    /    "+j.campagne.date.to_upper(),13,v.OR,v.gras)
 	v.mot(Vector2(90,61),"Greniers du royaume",25,v.IVOIRE,v.titre)
 	v.mot(Vector2(430,32),"PRÉVISION AU "+c.etat.cloture.to_upper(),13,v.OR,v.gras)

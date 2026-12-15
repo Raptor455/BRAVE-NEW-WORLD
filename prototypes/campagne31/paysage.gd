@@ -211,7 +211,7 @@ func camera(force:=false):
 		for c in cellules:
 			recenser(c)
 			for v in c.v:
-				if zone.has_point(v[0]):
+				if zone.has_point(v[0]) and geo.revele(geo.km(v[0])):
 					visibles.append(v)
 	var lots := [[],[],[],[],[],[],[],[],[],[]]
 	var pays: Array = geo.proprietaires
@@ -276,7 +276,7 @@ func _draw():
 		var teinte := Color(1.,1.,1.,.87*smoothstep(1.85,2.65,z)*(1.-smoothstep(5.,8.,z)))
 		for c in cellules:
 			for v in c.v:
-				if v[1]=="bourg" and zone.has_point(v[0]):
+				if v[1]=="bourg" and zone.has_point(v[0]) and geo.revele(geo.km(v[0])):
 					var dessin := Rect2(v[0]-Vector2(.5,.57)*largeur,Vector2(1.,.725)*largeur)
 					draw_texture_rect(vignettes.hameau(int(v[3])%3==0),dessin,false,teinte)
 	for v in visibles:
@@ -285,7 +285,7 @@ func _draw():
 		for n in cites:
 			var p: Vector2 = n[0]
 			var w: float = n[1]
-			if not zone.has_point(p) or w*z<9:
+			if not zone.has_point(p) or w*z<9 or not geo.revele(geo.km(p)):
 				continue
 			var id: int = n[2]
 			var plan: ImageTexture = plans.get(id)

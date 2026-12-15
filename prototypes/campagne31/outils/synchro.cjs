@@ -1,6 +1,6 @@
 'use strict';
 
-// Deux fenêtres françaises sur la même machine. Un seul moteur, un seul
+// Deux fenêtres sur la même machine. Un seul moteur, un seul
 // calendrier. Pas de serveur TCP, d'adresse publique ni de fichier d'identifiants.
 // Le lanceur distribue deux clés distinctes dans l'environnement des enfants.
 const fs=require('node:fs');
@@ -14,6 +14,13 @@ const cle=()=>randomBytes(24).toString('hex');
 const adresse=canal=>'\\\\.\\pipe\\bnw39-'+canal;
 const postes=['hote','invite'];
 const refus=refus=>({schema:1,refus});
+const champsEtat=['jour','date','or','chefs','unites','vision','meteo','commission','service','combat',
+  'arret','levees','flottes','chantiers','pontsCoupes','suivi','postes','affretements'];
+function instantane(r){
+  const image={schema:1};
+  for(const k of champsEtat)if(Object.hasOwn(r,k))image[k]=r[k];
+  return image;
+}
 
 function client(){
   const {BNW_COOP_CANAL:canal,BNW_COOP_CLE:secret}=process.env;
@@ -37,7 +44,7 @@ async function campagne(api){
   if(depart.chefs?.length<2)throw Error('Deux généraux requis');
   const invite=depart.chefs[1];
   const masques=new Map(),figurines=new Map();
-  let image,revision=0,occupe=false,proprietaires;
+  let image,revision=0,occupe=false,proprietaires,voile,lieux;
   const suivis=Object.fromEntries(postes.map((poste,i)=>[poste,{
     poste,nom:depart.unites.find(u=>u.id===depart.chefs[i]).nom,version:0,
     masques:new Set(),figurines:new Set(),proprietaires:null,initialise:false
@@ -46,6 +53,8 @@ async function campagne(api){
   function enregistrer(r){
     if(!r.unites)return;
     if(r.proprietaires)proprietaires=r.proprietaires;
+    if(r.voile)voile=r.voile;
+    if(r.lieux||r.decouvertes)lieux=r.lieux||r.decouvertes;
     const actifs=new Set();
     for(const v of r.vision){
       actifs.add(v.cle);
@@ -54,10 +63,7 @@ async function campagne(api){
     for(const k of masques.keys())if(!actifs.has(k))masques.delete(k);
     for(const [k,v] of Object.entries(r.miniatures||{}))figurines.set(k,v);
     // Écarter les résultats privés d'un ordre, d'un contrat ou du Conseil.
-    image={schema:1};
-    for(const k of ['jour','date','or','chefs','unites','vision','meteo','commission','service','combat',
-      'arret','levees','flottes','chantiers','pontsCoupes'])
-      if(Object.hasOwn(r,k))image[k]=r[k];
+    image=instantane(r);
     revision++;
   }
   enregistrer(depart);
@@ -80,6 +86,14 @@ async function campagne(api){
       p.figurines.add(k);
     }
     if(proprietaires!==p.proprietaires)r.proprietaires=p.proprietaires=proprietaires;
+    // Le partenaire peut avoir sauté plusieurs journées. Reprendre le dernier
+    // voile et les lieux découverts même si le pas suivant ne les renvoie plus.
+    if(voile!==p.voile)r.voile=p.voile=voile;
+    if(lieux!==p.lieux){
+      if(r.lieux)r.lieux=lieux;
+      else r.decouvertes=lieux;
+      p.lieux=lieux;
+    }
     if(occupe||fin)r.arret=true;
     p.version=revision;
     return r;
@@ -131,7 +145,110 @@ async function campagne(api){
   };
 }
 
-async function coordonner(ouvrirPostes){
+// Deux pays humains dans le même registre. Les vues possèdent des caches de
+// lieux, d'unités et de visibilité indépendants. La file du coordinateur
+// sérialise les changements de point de vue et chaque pas du calendrier.
+async function couronnes(api){
+  const {connecter}=require('./simulation.cjs');
+  const joueurs={hote:{pays:'fra'},invite:{pays:'ang'}};
+  let actif='',revision=0,occupe=false;
+  await api.ev("S.hum=['fra','ang'];S.paused=true;window.__registres79={};true");
+  for(const p of Object.values(joueurs)){
+    await api.ev("MY='"+p.pays+"';computeVis();true");
+    p.commander=await connecter(api);
+    await api.ev(`passerEnGodot(true);
+      window.__registres79[ME()]={commande31:window.commande31,colonnes35:window.colonnes35,
+        flottes40:window.flottes40,armees35:window.armees35,marine40:window.marine40,
+        conseil37:window.conseil37,suivi64:window.suivi64,buts64:window.buts64,
+        __front38:window.__front38,__dive38:window.__dive38};true`);
+    p.masques=new Set();
+    p.version=-1;
+    p.ids=[];
+  }
+  async function selectionner(p){
+    if(actif===p.pays)return;
+    await api.ev("MY='"+p.pays+"';Object.assign(window,window.__registres79[MY]);computeVis();true");
+    actif=p.pays;
+  }
+  function publier(p,r,fin=false){
+    if(!r.unites)return r;
+    // Le registre commun des contrats inclut les commissions étrangères.
+    // La seule commission lisible est déjà filtrée par ME() dans la simulation.
+    delete r.compagnies;
+    delete r.contrat;
+    // Aucune souveraineté derrière le voile. Garder les indices des provinces
+    // pour la texture de frontières, et publier les changements de découverte.
+    if(r.proprietaires)p.proprietaires=r.proprietaires;
+    if(r.lieux||r.decouvertes)p.connus=new Set((r.lieux||r.decouvertes).map(n=>n.i));
+    if(r.proprietaires||r.decouvertes)r.proprietaires=p.proprietaires.map((f,i)=>p.connus.has(i)?f:null);
+    const initial=!p.image;
+    if(initial)p.nom=r.unites.find(u=>u.commandable)?.nom||r.nation;
+    p.ids=r.unites.filter(u=>u.commandable).map(u=>u.id);
+    // retourCombat reconstruit les masques. Ne renvoyer que ceux dont la
+    // fenêtre n'a pas encore de copie depuis sa dernière réponse.
+    for(const v of r.vision)if(p.masques.has(v.cle))delete v.png;
+    p.masques=new Set(r.vision.map(v=>v.cle));
+    p.version=revision;
+    const coop={poste:p.pays==='fra'?'hote':'invite',pays:p.pays,nom:p.nom,couronnes:true,connecte:!fin,occupe,fin};
+    p.image={...instantane(r),coop};
+    return {...r,coop};
+  }
+  return async(poste,req,fin)=>{
+    const p=joueurs[poste],hote=poste==='hote';
+    if(!p||req.schema!==1)return refus('Commande non reconnue.');
+    if(!p.image){
+      if(req.type!=='init')return refus('Initialisation requise.');
+      await selectionner(p);
+      return publier(p,await p.commander({type:'init'}),fin);
+    }
+    if(req.type==='sauver'&&hote&&!occupe){
+      // Une sauvegarde solo contient aussi les marches et la carte de l'autre
+      // pays. Ne jamais exposer ce registre tant que l'invité joue.
+      if(!fin)return refus('Attendez la déconnexion de l’invité pour conserver cette campagne en solo.');
+      await selectionner(p);
+      const r=await p.commander({type:'sauver'});
+      if(!r.partie)return r;
+      // Reprise locale en solo. L'Angleterre reprend son autonomie.
+      const s=JSON.parse(r.partie);
+      s.hum=['fra'];
+      return {schema:1,partie:JSON.stringify(s)};
+    }
+    if(fin||occupe&&!hote){
+      p.version=revision;
+      return {...p.image,arret:true,coop:{...p.image.coop,occupe,fin,connecte:!fin}};
+    }
+    if(req.type==='actualiser'){
+      if(p.version===revision)return {schema:1,identique:true};
+      await selectionner(p);
+      return publier(p,await p.commander({type:'retourCombat'}));
+    }
+    if(['ordre','apercu','halte','allure','camp'].includes(req.type)){
+      if(occupe||!p.ids.includes(req.id))return refus('Ce chef ne relève pas de votre commandement.');
+      if(!hote&&req.type==='ordre'){
+        const identique=a=>a&&a.jour===req.jour&&a.id===req.id&&a.vers===req.vers&&
+          (a.via||'')===(req.via||'')&&JSON.stringify(a.point??null)===JSON.stringify(req.point??null);
+        if(p.version!==revision||![p.projet,p.projet?.comparaison].some(identique))
+          return refus('Attendez la pause de l’hôte puis préparez de nouveau la marche.');
+      }
+      p.projet=null;
+    }else if(!hote)return refus('Seul l’hôte dispose de cette commande.');
+    else if(req.type==='bataille'){
+      if(!occupe||req.action==='choix')return refus('Exercice indisponible en coopération.');
+    }else if(!['pas','conseil','pluie','atelier','modele','lever','marche','signer','rompre','marine'].includes(req.type))
+      return refus('Commande indisponible en coopération.');
+    await selectionner(p);
+    const r=await p.commander(req);
+    if(req.type==='apercu')p.projet=r.prevu;
+    if(r.bataille&&!occupe){
+      occupe=true;revision++;
+    }
+    if(!r.unites)return r;
+    occupe=false;revision++;
+    return publier(p,r);
+  };
+}
+
+async function coordonner(ouvrirPostes,options={}){
   const moteur=path.resolve(__dirname,'../moteur');
   if(fs.existsSync(path.join(moteur,'monde'))){
     process.env.BNW_MONDE=path.join(moteur,'monde');
@@ -193,7 +310,7 @@ async function coordonner(ouvrirPostes){
   const {ouvrir}=require('./campagne.cjs');
   let erreur;
   const simulation=ouvrir(async api=>{
-    pret.resolve(await campagne(api));
+    pret.resolve(await (options.couronnes?couronnes(api):campagne(api)));
     await arret.promise;
   },{godot:true}).catch(e=>{erreur=e;pret.resolve(null);suspendre()});
   try{
@@ -211,7 +328,7 @@ async function coordonner(ouvrirPostes){
   }
 }
 
-async function duo(executable,projet){
+async function duo(executable,projet,options={}){
   const binaire=fs.realpathSync(executable),res=fs.realpathSync(projet);
   const test=process.env.BNW_CONTROLE_40==='1',dossier=process.env.BNW_MESURES;
   if(test&&!dossier)throw Error('BNW_MESURES requis pour le contrôle du duo');
@@ -224,7 +341,7 @@ async function duo(executable,projet){
         env.APPDATA=env.LOCALAPPDATA=profil;
         args.push('--position','-30000,-30000','--resolution','1600x900',
           '--single-window','--audio-driver','Dummy','--disable-crash-handler',
-          '--log-file',path.resolve(dossier,'coop-'+poste+'.log'),'--','--duo');
+          '--log-file',path.resolve(dossier,'coop-'+poste+'.log'),'--',options.couronnes?'--couronnes':'--duo');
       }else{
         args.push('--position',i?'108,96':'42,45');
       }
@@ -236,12 +353,12 @@ async function duo(executable,projet){
     });
     const resultats=await Promise.allSettled(jeux);
     for(const r of resultats)if(r.status==='rejected')throw r.reason;
-  });
+  },options);
 }
 
-module.exports={coordonner};
+module.exports={coordonner,client};
 if(require.main===module){
-  if(process.argv[2]==='--duo')duo(process.argv[3],process.argv[4]).catch(e=>{
+  if(['--duo','--couronnes'].includes(process.argv[2]))duo(process.argv[3],process.argv[4],{couronnes:process.argv[2]==='--couronnes'}).catch(e=>{
     console.error('Coopération locale indisponible.',e.message);
     process.exitCode=1;
   });

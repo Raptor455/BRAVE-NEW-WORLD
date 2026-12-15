@@ -162,6 +162,16 @@ func _ready():
 func revele(p: Vector2) -> bool:
 	return Rect2(0,0,11400,14700).has_point(p) and connu.get_pixel(floori(p.x/20.),floori(p.y/20.)).a>.5
 
+# Le masque dépend du joueur et évolue avec les reconnaissances.
+func decouvrir(png: String):
+	var image := Image.new()
+	if image.load_png_from_buffer(Marshalls.base64_to_raw(png))!=OK or image.get_size()!=Vector2i(570,735):
+		return
+	image.convert(connu.get_format())
+	connu=image
+	revision_frontieres += 1
+	texture("exploration",connu)
+
 func frontieres(liste: Array):
 	if liste==proprietaires:
 		return

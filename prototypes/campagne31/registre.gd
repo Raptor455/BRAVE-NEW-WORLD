@@ -113,7 +113,7 @@ func dessiner(v):
 	v.draw_rect(Rect2(0,0,1600,900),Color("031016b8"))
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.ecrin(Rect2(133,59,1334,782))
-	v.draw_texture_rect(v.gravure.ecu(),Rect2(168,78,60,68),false)
+	v.draw_texture_rect(v.blason(),Rect2(168,78,60,68),false)
 	v.mot(Vector2(245,103),"FRANCE    /    "+j.campagne.date.to_upper(),14,v.OR,v.gras)
 	v.mot(Vector2(244,142),"Dépêches du royaume" if depeches.actif else "Journal des marches",32,v.IVOIRE,v.titre)
 	v.mot(Vector2(1029,124),"Calendrier du royaume",25,v.IVOIRE,v.titre)

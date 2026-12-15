@@ -8,16 +8,38 @@ function installer() {
     return [(l-lon)*NORD_X,(lat-p)*NORD_Y];
   };
   const pos=o=>proj(o.x,o.y);
-  const terrain=p=>p[0]>-2600 && p[0]<3150 && p[1]>-2200 && p[1]<2050;
-  const villes=N.filter(n=>!n.col&&terrain(pos(n))&&exKnown(ME(),n.x,n.y));
-  const lieux=villes.map(n=>({id:n.id,i:n.i,nom:n.n,region:n.reg||'',p:pos(n),km:[n.x,n.y],pays:ownerN(n.i),
-    taille:n.size,port:!!n.port,capitale:sidesList().some(f=>capOf(f)===n.i)}));
+  // La projection nord conserve les kilomètres de la campagne mondiale.
+  const terrain=p=>p[0]>-12350&&p[0]<3900&&p[1]>-3600&&p[1]<11950;
+  let villes=[],lieux=[],exploration=null,totalLieux=-1,dernierVoile=-1,precedent='';
+  function decouvrir(r,complet){
+    const jour=Math.floor(S.day);
+    if(!complet&&jour===dernierVoile&&totalLieux===N.length)return;
+    dernierVoile=jour;
+    const g=exGet(ME());
+    const change=complet||exploration!==g||CO_EX[ME()]?.dirty||precedent!==S.colo.ex[ME()];
+    if(!change&&totalLieux===N.length)return;
+    const avant=lieux.map(n=>n.id).join('/');
+    totalLieux=N.length;
+    villes=N.filter(n=>!n.col&&terrain(pos(n))&&exKnown(ME(),n.x,n.y));
+    lieux=villes.map(n=>({id:n.id,i:n.i,nom:n.n,region:n.reg||'',p:pos(n),km:[n.x,n.y],pays:ownerN(n.i),
+      taille:n.size,port:!!n.port,capitale:sidesList().some(f=>capOf(f)===n.i)}));
+    if(!complet&&avant!==lieux.map(n=>n.id).join('/'))r.decouvertes=lieux;
+    if(change){
+      const t=document.createElement('canvas');t.width=exW();t.height=exH();
+      const ctx=t.getContext('2d'),im=ctx.createImageData(t.width,t.height);
+      for(let i=0;i<g.length;i++)if(g[i])im.data[4*i+3]=255;
+      ctx.putImageData(im,0,0);
+      r.voile=t.toDataURL().split(',')[1];
+      exploration=g;
+      coExPack();precedent=S.colo.ex[ME()];
+    }
+  }
   let chefs=[];
   const reclasser=()=>chefs=S.armies.filter(a=>!a.g&&!a.dead&&!a.ship&&!a.bande&&a.side===ME()&&terrain(pos(a)))
     .map(a=>a.id).sort((a,b)=>a-b);
   reclasser();
   const force=a=>Math.round(a.units.reduce((n,u)=>n+u.men,0));
-  const origineEtat=JSON.stringify(S);
+  let origineEtat=JSON.stringify(S);
   let masques=new Set();
   // La simulation ne fabrique plus d'images de terrain à la demande.
   let godot=false,solo=false;
@@ -103,9 +125,21 @@ function installer() {
       meteo:S.nav.storms.filter(o=>terrain(pos(o))).map(o=>({p:pos(o),r:o.r})),
       commission:S.libres?.marches.find(j=>j.pays===ME())||null,
       pontsCoupes:Object.keys(S.pont||{}),combat:!!(S.cur||NAVQ.length),arret:!!(S.cur||S.over||NAVQ.length)};
-    if(complet)Object.assign(r,{pays:ME(),scenario:S.bnw,lieux,chefs,heure:9,
+    decouvrir(r,complet);
+    r.suivi=window.suivi64?.()||{};
+    if(qcOn()&&window.quebec79)r.guide=window.quebec79();
+    if(complet)Object.assign(r,{nation:sideName(ME()),difficulte:S.diff,quebec:qcOn(),capitaine:!!S.compagnie,pays:ME(),scenario:S.bnw,lieux,chefs,heure:9,
       secondesParJour:DAY_S,projection:{lon,lat,x:NORD_X,y:NORD_Y},
       compagnies:S.libres||null,contrat:S.compagnie?.contrat||null});
+    // Les hameaux et cargaisons signalés appartiennent au joueur courant.
+    // Relever aussi les décisions signées à la même date, sans attendre le tick.
+    r.postes=etList().filter(v=>etOwner(v)===ME()).map(v=>({
+      nom:v.n,p:pos(v),km:[v.x,v.y],population:Math.round(v.pop),alerte:!!(v.famine||etWar(v))
+    }));
+    r.affretements=(S.com?.cv||[]).filter(c=>c.side===ME()&&c.charte).map(c=>({
+      id:c.id,nom:c.bn,p:pos(c),km:[c.x,c.y],avancement:Math.round(100*c.t/c.km),
+      destination:c.b,escorte:!!c.esc,attente:c.attente!=null
+    }));
     if(complet||Math.floor(S.day)!==dernierJour){
       dernierJour=Math.floor(S.day);
       const liste=N.map(n=>ownerN(n.i)), cle=liste.join('/');
@@ -122,6 +156,34 @@ function installer() {
   function commande(req){
     const debut=performance.now();
     if(req.schema!==1)throw Error('Format de commande inconnu');
+    if(req.type==='depart'){
+      const depart=window.depart79(req);
+      if(depart.refus)return {schema:1,refus:depart.refus};
+      if(depart.creation)return {schema:1,depart};
+      origineEtat=JSON.stringify(S);
+      masques.clear();
+      return {...etat(true),depart};
+    }
+    if(req.type==='buts'){
+      const buts=window.buts64(req);
+      return {...etat(false),buts};
+    }
+    if(req.type==='guide'){
+      const guide=window.quebec79(req);
+      return {...etat(false),guide};
+    }
+    if(req.type==='registres'){
+      const page=window.registres100(req);
+      if(page.fin||page.nouvelle){
+        S.paused=true;computeVis();dernierJour=dernierVoile=-1;
+        if(page.nouvelle){
+          origineEtat=JSON.stringify(S);
+          masques.clear();
+        }
+        return {...etat(!!page.nouvelle),registres:page};
+      }
+      return {schema:1,registres:page};
+    }
     if(req.type==='sauver'){
       // Uniquement le stockage éphémère de cette page de test.
       save();
@@ -132,11 +194,11 @@ function installer() {
     if(['init','reprise','charger'].includes(req.type)){
       if(req.type!=='init'){
         const partie=JSON.parse(req.type==='charger'?req.partie:origineEtat);
-        if(partie?.bnw!==1607||!partie.monde||!Array.isArray(partie.hum)||!partie.hum.includes('fra')||
+        if(partie?.bnw!==1607||!partie.monde||!Array.isArray(partie.hum)||partie.hum.length!==1||!['fra','ang','esp','hol','por','franc'].includes(partie.hum[0])||
           !Array.isArray(partie.armies)||partie.cur||!Number.isFinite(partie.day)||
-          !partie.armies.some(a=>a.side==='fra'))
+          !partie.armies.some(a=>a.side===partie.hum[0])||!!partie.compagnie!==(partie.hum[0]==='franc'))
           return {schema:1,refus:'Point de reprise incompatible'};
-        S=partie;fixOldSave();afterLoad();S.paused=true;computeVis();
+        S=partie;MY=partie.hum[0];CO_EX={};CO_VEIL=null;fixOldSave();afterLoad();S.paused=true;computeVis();
       }
       masques.clear();
       return etat(true);
@@ -183,7 +245,9 @@ async function connecter({ev,page}){
   await ev('('+require('./armees.cjs').installerArmees+')()');
   await ev('('+require('./marine.cjs').installerMarine+')()');
   await ev('('+require('./conseil.cjs').installer+')()');
-  const executer=req=>page.evaluate(r=>window.commande31(r),{schema:1,...req});
+  for(const m of [require('./buts.cjs'),require('./depart.cjs'),require('./registres.cjs')])
+    await ev('('+m.installer+')()');
+  const executer=require('./registres.cjs').relier(page,req=>page.evaluate(r=>window.commande31(r),{schema:1,...req}));
   return require('./bataille.cjs').brancher({ev,page},executer);
 }
 module.exports={connecter};

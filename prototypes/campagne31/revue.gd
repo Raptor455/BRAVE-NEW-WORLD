@@ -195,7 +195,7 @@ func dessiner(v,u: Dictionary):
 	v.draw_rect(Rect2(0,0,1600,900),Color("031016bc"))
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.ecrin(Rect2(174,48,1252,804))
-	v.draw_texture_rect(v.gravure.ecu(),Rect2(207,69,62,70),false)
+	v.draw_texture_rect(v.blason(),Rect2(207,69,62,70),false)
 	var lieu: String=j.villes[u.lieu].nom if u.lieu in j.villes else "En campagne"
 	if not u.route.is_empty():
 		lieu="Vers "+j.villes[u.vers].nom if u.vers in j.villes else "En marche"
@@ -230,7 +230,7 @@ func dessiner(v,u: Dictionary):
 		v.mot(Vector2(x+5,581),"+25 % de vitesse, +50 % d’usure" if i else "Vitesse de référence",15,v.IVOIRE)
 		v.mot(Vector2(x+5,606),"+9 de fatigue par jour sur route" if i else "+4 de fatigue par jour sur route",15,v.PALE)
 	v.filet(Vector2(856,630),530)
-	var repos := "Dans une place française, les hommes récupèrent jusqu’à 20 points de fatigue par jour."
+	var repos := "Dans une place du pays, les hommes récupèrent jusqu’à 20 points de fatigue par jour."
 	if not u.route.is_empty():
 		repos="H arrête la colonne sur la carte. Elle pourra alors se reposer dès le jour suivant."
 	elif u.camp=="possible":
