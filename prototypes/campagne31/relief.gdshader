@@ -1,0 +1,154 @@
+shader_type canvas_item;
+render_mode unshaded;
+
+// Vecteurs en km dans le repère nord du jeu, UV du relief dans la LAEA.
+uniform vec2 centre;
+uniform float zoom;
+uniform vec2 coin;
+uniform float finesse;
+uniform float politique;
+uniform sampler2D globale : filter_linear, repeat_disable;
+uniform sampler2D altitude : filter_linear, repeat_disable;
+uniform sampler2D masque : filter_linear, repeat_disable;
+uniform sampler2D orient : filter_linear, repeat_disable;
+uniform sampler2D provinces : filter_nearest, repeat_disable;
+uniform sampler2D littoral : filter_linear, repeat_disable;
+uniform sampler2D proprietaires : filter_nearest, repeat_disable;
+uniform sampler2D exploration : filter_linear, repeat_disable;
+uniform sampler2D arbres : filter_linear_mipmap, repeat_disable;
+uniform sampler2D couvert : filter_linear, repeat_disable;
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+varying vec2 monde;
+varying vec2 plan;
+const vec2 taille = vec2(11400.,14700.);
+void vertex() {
+	plan = centre+VERTEX/zoom;
+	float l = radians(42.35+plan.x/90.);
+	float b = radians(48.86-plan.y/111.195);
+	float sb=sin(b), cb=cos(b), cl=cos(l);
+	float s=.342020143, c=.939692621;
+	float k=6371.*sqrt(2./(1.+s*sb+c*cb*cl));
+	monde=vec2(6700.,6600.)+k*vec2(cb*sin(l),s*cb*cl-c*sb);
+}
+float hauteur(vec3 couleur) {
+	return dot(couleur.rg,vec2(65280.,255.))-11000.;
+}
+float h(vec2 p,float poids) {
+	float bas=hauteur(texture(globale,p/taille).rgb);
+	if (poids<.001) return bas;
+	// Les tuiles entièrement marines ne portent pas de relief fin. Conserver
+	// leur bathymétrie de 6 km, sans inventer de marche de -11 000 m au bord.
+	vec4 fin=texture(altitude,(p-coin)/1152.);
+	if(fin.a<.999) return bas;
+	return mix(bas,hauteur(fin.rgb),poids);
+}
+float bruit(vec2 p) {
+	return texture(grain,p).r-.5;
+}
+vec3 mer(float prof,float lumiere,float ecume) {
+	vec3 onde=mix(vec3(.14,.28,.355),vec3(.218,.405,.475),exp(-max(0.,prof)*.0009));
+	return onde+vec3(.031,.073,.071)*ecume+lumiere*vec3(.42,.65,.68);
+}
+vec3 hasard(vec2 p) {
+	vec3 v=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+	v+=dot(v,v.yxz+33.33);
+	return fract((v.xxy+v.yxx)*v.zyx);
+}
+// Microrelief du couvert. Deux strates d'arbres aux emplacements immuables,
+// indépendantes de la fréquence de rafraîchissement et du zoom.
+vec3 lisiere(vec3 sol,vec2 p,float foret,float sud,float id) {
+	vec2 rep=p/(.263+id*.017)+id;
+	rep+=vec2(bruit(p*.009+id),bruit(p*.0071+.242+id))*.73;
+	// Inclure les trois cellules voisines de l'échantillon pour que les
+	// houppiers puissent dépasser de leur cellule sans être coupés.
+	vec2 ref=floor(rep-.5);
+	float densite=smoothstep(.085,.95,foret);
+	for (int j=0; j<2; j++) {
+		for (int i=0; i<2; i++) {
+			vec2 cellule=ref+vec2(float(i),float(j));
+			vec3 variete=hasard(cellule);
+			float part=1.-smoothstep(densite*.73,densite*.73+.068,variete.z);
+			vec2 loc=rep-cellule-.5+(variete.xy-.5)*.64;
+			vec2 xy=loc*vec2(.77,.72)*(.87+.46*variete.z)+.5;
+			if (part>.01 && min(xy.x,xy.y)>.015 && max(xy.x,xy.y)<.985) {
+				vec2 choix=vec2(floor(variete.x*4.),step(.57,sud));
+				vec4 feuille=textureLod(arbres,(choix+xy)/vec2(4.,2.),max(0.,log2(220./zoom)));
+				sol=mix(sol,feuille.rgb*(.82+variete.y*.36)+vec3(.018,.039,.067),feuille.a*part*smoothstep(7.,20.,zoom));
+			}
+		}
+	}
+	return sol;
+}
+vec3 parcelles(vec3 sol, vec2 p, float foret) {
+	vec2 lot=mat2(vec2(.894,.447),vec2(-.447,.894))*p;
+	lot+=vec2(.17*bruit(p*.004),.28*bruit(p*.003));
+	vec2 rang=lot*vec2(.425,1.32);
+	vec3 rv=hasard(floor(rang));
+	float champs=smoothstep(-.01,.36,bruit(lot*.0019)+.16*rv.z);
+	champs*=(1.-smoothstep(.095,.50,foret))*smoothstep(4.,18.,zoom);
+	vec2 coin_champ=abs(fract(rang)-.5);
+	float bord=smoothstep(.413,.47,max(coin_champ.x,coin_champ.y));
+	float raie=sin(91.*lot.y)*.034*smoothstep(22.,54.,zoom);
+	vec3 foin=mix(vec3(.423,.552,.316),vec3(.79,.695,.382),rv.y);
+	foin=mix(foin,vec3(.56,.389,.257),smoothstep(.76,.88,rv.x));
+	foin=mix(foin+raie+bruit(p*.17)*.15,sol*.82,bord);
+	return mix(sol,foin,champs*.62);
+}
+void fragment() {
+	vec2 uv=monde/taille;
+	vec2 secteur=(monde-coin)/1152.;
+	vec2 bord=min(secteur,1.-secteur);
+	float detail=finesse*smoothstep(0.,.035,min(bord.x,bord.y));
+	vec3 province=texture(provinces,uv).rgb;
+	float id=round(province.r*255.)+round(province.g*255.)*256.;
+	vec4 drapeau=texture(proprietaires,vec2((id+.5)/512.,.5));
+	float terre=texture(littoral,uv).b;
+	if(detail>.001) terre=mix(terre,texture(masque,secteur).r,detail);
+	if(monde.x>=11300.) terre=texture(orient,vec2((monde.x-11300.)*.01,uv.y)).r;
+	float relief=h(monde,detail);
+	float pas=mix(4.5,1.35,detail);
+	vec2 pente=vec2(h(monde-vec2(pas,0.),detail)-h(monde+vec2(pas,0.),detail),
+		h(monde-vec2(0.,pas),detail)-h(monde+vec2(0.,pas),detail))/pas;
+	float ombre=clamp(-dot(pente,vec2(.00088,.00122)),-.27,.26);
+	float grain_fin=bruit(monde*.37);
+	float grain_sol=bruit(monde*.035);
+	float macro=bruit(monde*.0033);
+	float large=bruit(monde*.0008);
+	vec2 foret_uv=(monde-vec2(6600.,0.)+vec2(macro*4.8+grain_sol*1.55,bruit(monde*.004)*4.8+grain_sol*1.8))/vec2(4800.,5184.);
+	vec3 terrain=texture(couvert,foret_uv).rgb;
+	vec2 marge=vec2(.0012,.0011);
+	terrain.r=terrain.r*.54+.115*(texture(couvert,foret_uv+marge).r+texture(couvert,foret_uv-marge).r+
+		texture(couvert,foret_uv+vec2(marge.x,-marge.y)).r+texture(couvert,foret_uv+vec2(-marge.x,marge.y)).r);
+	float bosquet=terrain.r*.84+.6*grain_sol+.97*macro+.38*large;
+	float clairiere=smoothstep(.26,.79,large+macro+grain_sol*.54);
+	bosquet*=1.-clairiere*.78;
+	float patine=grain_fin*.131+grain_sol*.117+macro*.143+large*.143;
+	patine+=bruit(monde*.00021)*.17;
+	float sec=max(smoothstep(335.,1540.,plan.y+macro*480.),terrain.b);
+	vec3 sol=mix(vec3(.559,.603,.420),vec3(.769,.658,.431),sec);
+	sol=mix(sol,vec3(.322,.466,.369),smoothstep(-.205,1.04,bosquet));
+	sol=mix(sol,vec3(.32,.526,.455),terrain.g*.68);
+	sol=mix(sol,vec3(.392,.438,.295),smoothstep(320.,1050.,relief+macro*250.));
+	sol=mix(sol,vec3(.578,.528,.441),smoothstep(880.,1850.,relief+grain_sol*330.));
+	sol=mix(sol,vec3(.905,.889,.822),smoothstep(1690.,2790.,relief+macro*480.+grain_sol*340.));
+	float roche=smoothstep(300.,1500.,relief);
+	sol=mix(sol,drapeau.rgb,.123*drapeau.a*clamp(3./zoom,0.,1.));
+	vec3 teinte=mix(vec3(.775,.712,.558),drapeau.rgb,drapeau.a);
+	sol=mix(sol,teinte,politique*.92);
+	sol+=ombre*mix(1.,.49,politique)+patine*(1.+.40*roche-.54*politique);
+	if (zoom>4. && terre>.1 && politique<.8) {
+		sol=parcelles(sol,plan,bosquet+.6*roche);
+	}
+	if (zoom>7. && terre>.1 && politique<.8) {
+		sol=lisiere(sol,mat2(vec2(.818,.575),vec2(-.575,.818))*plan,bosquet,sec,4.5);
+		sol=lisiere(sol,plan,bosquet,sec,0.);
+	}
+	// L'océan est un seul champ continu, y compris près des raccords.
+	float fond_marin=hauteur(texture(globale,uv).rgb);
+	vec3 ocean=mer(-fond_marin,patine*.65,terre*2.);
+	float flou=clamp(1./(zoom*mix(3.,.5,detail)),.047,.47);
+	vec3 couleur=mix(ocean,sol,smoothstep(.5-flou,.5+flou,terre));
+	couleur+=vec3(.115,.105,.064)*(1.-smoothstep(.0,.235+flou*.42,abs(terre-.49)));
+	float connu=texture(exploration,uv).a*step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
+	COLOR=vec4(mix(vec3(.123,.20,.235)+large*.036,couleur,connu),1.);
+}

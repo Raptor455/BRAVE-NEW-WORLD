@@ -1,0 +1,187 @@
+'use strict';
+// Les archives sont des copies JSON. Aucune recherche de données dans un
+// profil du navigateur ou du jeu Windows. Aucun chemin n'est reçu par IPC.
+const fs=require('node:fs');
+const path=require('node:path');
+const {createHash,randomUUID}=require('node:crypto');
+const MAX=8*1024*1024;
+const SOURCE='Importer.json';
+const empreinte=buf=>createHash('sha256').update(buf).digest('hex');
+const racine=path.resolve(__dirname,'..');
+const portable=fs.existsSync(path.join(racine,'moteur','monde'));
+const dossier=()=>path.resolve(process.env.BNW_ARCHIVES_TEST||path.join(racine,portable?'..':'.','Archives'));
+const objet=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const nombre=Number.isFinite;
+
+class Refus extends Error {}
+function exiger(condition,message='Copie de campagne incomplète ou invalide.'){
+  if(!condition)throw new Refus(message);
+}
+
+function verifierValeurs(s){
+  const pile=[[s,0]];
+  let total=0;
+  while(pile.length){
+    const [v,n]=pile.pop();
+    exiger(n<48&&++total<=500000,'Copie trop volumineuse ou trop complexe.');
+    if(typeof v==='string'){
+      exiger(!/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v),'Texte incompatible dans cette copie.');
+    }else if(typeof v==='number')exiger(nombre(v));
+    else if(v&&typeof v==='object'){
+      for(const [k,x] of Object.entries(v)){
+        exiger(!['__proto__','prototype','constructor'].includes(k)&&!/[<>"\u0000-\u001f]/.test(k));
+        pile.push([x,n+1]);
+      }
+    }
+  }
+}
+
+function verifierPartie(s){
+  exiger(objet(s)&&s.bnw===1607&&s.monde&&s.peo==='fra'&&Array.isArray(s.hum)&&
+    s.hum.length===1&&s.hum[0]==='fra'&&!s.mp&&!s.compagnie,
+    'Choisissez une copie de France en solo, scénario 1607.');
+  exiger(!s.cur&&!s.over,'La copie doit être prise en campagne, hors bataille et avant la fin de partie.');
+  exiger(nombre(s.day)&&s.day>=0&&s.day<100000&&Number.isSafeInteger(s.uid)&&s.uid>0);
+  exiger(objet(s.gold)&&nombre(s.gold.fra)&&objet(s.own)&&objet(s.q)&&objet(s.siege)&&
+    objet(s.fac)&&objet(s.rel)&&objet(s.nav)&&Array.isArray(s.log)&&Array.isArray(s.nav.storms));
+  exiger(Array.isArray(s.armies)&&s.armies.length<=8000&&Array.isArray(s.fleets)&&s.fleets.length<=3000);
+  exiger(Array.isArray(s.sides)&&s.sides.includes('fra')&&s.armies.some(a=>a?.side==='fra'));
+  verifierValeurs(s);
+  const ids=new Set(),coord=p=>objet(p)&&nombre(p.x)&&nombre(p.y)&&
+    Math.abs(p.x)<=20000&&Math.abs(p.y)<=20000;
+  function groupe(a){
+    exiger(coord(a)&&Number.isSafeInteger(a.id)&&a.id>0&&a.id<s.uid&&!ids.has(a.id));
+    ids.add(a.id);
+    exiger(typeof a.side==='string'&&typeof a.name==='string'&&Array.isArray(a.legs)&&a.legs.every(coord));
+    exiger(a.at==null||Number.isSafeInteger(a.at)&&a.at>=0);
+  }
+  for(const a of s.armies){
+    groupe(a);
+    exiger(Array.isArray(a.units)&&a.units.length<=1000&&a.units.every(u=>
+      objet(u)&&typeof u.t==='string'&&nombre(u.men)&&u.men>=0&&u.men<=1e7));
+  }
+  for(const f of s.fleets){
+    groupe(f);
+    exiger(objet(f.ships)&&Array.isArray(f.cargo)&&Object.values(f.ships)
+      .every(n=>Number.isSafeInteger(n)&&n>=0&&n<100000));
+  }
+  return s;
+}
+
+function decoder(buf){
+  exiger(buf.length>0&&buf.length<=MAX,'Taille de copie invalide.');
+  let copie,point;
+  try{
+    copie=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf));
+    point=copie?.schema===1&&typeof copie.partie==='string';
+    if(point)copie=JSON.parse(copie.partie);
+  }catch{throw new Refus('La copie doit être un fichier JSON UTF-8 complet.')}
+  const s=verifierPartie(copie);
+  const forces=s.armies.filter(a=>a.side==='fra'&&!a.g&&!a.dead&&!a.bande);
+  const hommes=Math.round(forces.reduce((n,a)=>n+a.units.reduce((m,u)=>m+u.men,0),0));
+  const navires=s.fleets.filter(a=>a.side==='fra').reduce((n,f)=>n+
+    Object.values(f.ships).reduce((m,v)=>m+v,0),0);
+  return {partie:JSON.stringify(s),archive:{format:point?'Point Godot':'Campagne web',
+    empreinte:empreinte(buf),jour:s.day,or:s.gold.fra,hommes,navires,armees:forces.length}};
+}
+
+function repertoire(creer=false){
+  const d=dossier();
+  if(creer)fs.mkdirSync(d,{recursive:true});
+  const info=fs.lstatSync(d,{throwIfNoEntry:false});
+  exiger(info?.isDirectory()&&!info.isSymbolicLink(),'Dossier Archives absent ou inaccessible.');
+  return d;
+}
+
+function lire(){
+  const fichier=path.join(repertoire(),SOURCE);
+  const info=fs.lstatSync(fichier,{throwIfNoEntry:false});
+  exiger(info?.isFile()&&!info.isSymbolicLink(),'Déposez une copie dans Archives/Importer.json.');
+  exiger(info.size>0&&info.size<=MAX,'Taille de copie invalide.');
+  const fd=fs.openSync(fichier,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
+  try{
+    const vu=fs.fstatSync(fd);
+    exiger(vu.isFile()&&vu.ino===info.ino&&vu.dev===info.dev&&vu.size===info.size);
+    const buf=Buffer.alloc(vu.size);
+    exiger(fs.readSync(fd,buf,0,buf.length,0)===buf.length);
+    return decoder(buf);
+  }finally{fs.closeSync(fd)}
+}
+
+async function produire(commander){
+  const r=await commander({type:'sauver'});
+  exiger(typeof r.partie==='string'&&!r.refus,'Export indisponible en cours de bataille.');
+  return decoder(Buffer.from(r.partie,'utf8'));
+}
+function ecrire(copie,prefixe){
+  const nom=prefixe+'-1607-J'+Math.floor(copie.archive.jour)+'-'+randomUUID().slice(0,8)+'.json';
+  const chemin=path.join(repertoire(true),nom);
+  // Création exclusive, y compris si deux sessions exportent au même instant.
+  fs.writeFileSync(chemin,copie.partie,{encoding:'utf8',flag:'wx',flush:true});
+  exiger(empreinte(fs.readFileSync(chemin))===copie.archive.empreinte,'Écriture de la copie incomplète.');
+  return nom;
+}
+
+// Le premier chargement et le pas d'essai ont lieu sur un deuxième moteur
+// hors ligne. Même une erreur profonde du moteur ne touche pas la campagne.
+async function examiner(copie){
+  const {ouvrir}=require('./campagne.cjs'),{connecter}=require('./simulation.cjs');
+  return ouvrir(async api=>{
+    const jouer=await connecter(api);
+    await api.ev('passerEnGodot();S.paused=true;true');
+    const r=await jouer({type:'charger',partie:copie.partie});
+    exiger(!r.refus&&!r.combat&&r.scenario===1607&&r.pays==='fra'&&r.jour===copie.archive.jour&&
+      r.or===copie.archive.or&&Array.isArray(r.unites));
+    exiger(await api.ev(`S.armies.every(a=>(a.at==null||!!N[a.at])&&
+      a.units.every(u=>Object.hasOwn(UT,u.t)))&&S.fleets.every(f=>f.at==null||!!N[f.at])`));
+    const e=await produire(jouer);
+    exiger(e.archive.hommes===copie.archive.hommes&&e.archive.navires===copie.archive.navires,
+      'Le chargement modifierait les effectifs de cette copie.');
+    const pas=await jouer({type:'pas',n:1});
+    exiger(pas.jour>r.jour||!!pas.bataille,'Impossible de poursuivre cette campagne.');
+    return r.date;
+  });
+}
+
+function brancher(commander){
+  let apercu=null;
+  return async req=>{
+    if(!['inspecter','importer','exporter'].includes(req.type))return commander(req);
+    try{
+      if(req.type==='exporter'){
+        const copie=await produire(commander);
+        return {schema:1,archive:{...copie.archive,fichier:ecrire(copie,'France')}};
+      }
+      if(req.type==='inspecter'){
+        apercu=null;
+        const copie=lire();
+        const date=await examiner(copie);
+        apercu={...copie.archive,date};
+        return {schema:1,archive:apercu};
+      }
+      const vu=apercu;
+      apercu=null;
+      exiger(vu&&req.empreinte===vu.empreinte,'Vérifiez la copie avant de confirmer.');
+      const copie=lire();
+      exiger(copie.archive.empreinte===vu.empreinte,'La copie a changé. Vérifiez-la de nouveau.');
+      const precedente=await produire(commander);
+      const avant=ecrire(precedente,'Avant-import');
+      try{
+        const r=await commander({type:'charger',partie:copie.partie});
+        exiger(!r.refus&&r.jour===vu.jour&&r.or===vu.or&&r.pays==='fra');
+        return {...r,archive:{...vu,avant}};
+      }catch{
+        const retour=await commander({type:'charger',partie:precedente.partie});
+        exiger(retour.jour===precedente.archive.jour,'Reprise manuelle requise depuis Archives/'+avant);
+        throw new Refus('Import interrompu. Partie précédente rétablie.');
+      }
+    }catch(e){
+      const refus=e instanceof Refus?e.message:e.code?
+        'Accès impossible au dossier Archives. Vérifiez les droits et l’espace disponible.':
+        'Cette copie ne peut pas être chargée par le moteur 1607.';
+      return {schema:1,refus};
+    }
+  };
+}
+
+module.exports={brancher};

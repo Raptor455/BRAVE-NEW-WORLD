@@ -1,12 +1,12 @@
 config_version=5
 
 [application]
-config/name="Brave New World • Val de Seine"
+config/name="Brave New World • Campagne de 1607"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://campagne.tscn"
 run/max_fps=60
 config/use_custom_user_dir=true
-config/custom_user_dir_name="BNW-Essai-Godot-31"
+config/custom_user_dir_name="BNW-Campagne-Godot-1607"
 
 [display]
 window/size/viewport_width=1600

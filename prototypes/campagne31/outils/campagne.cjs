@@ -13,7 +13,8 @@ async function ouvrir(action) {
   const root = process.env.BNW_MONDE;
   if (!root || !fs.existsSync(path.join(root, 'carte/lecteur.js'))) throw Error('BNW_MONDE hors ligne requis');
   const fichier = path.resolve(root, 'index.html');
-  const html = fs.readFileSync(fichier, 'utf8');
+  const html = fs.readFileSync(fichier, 'utf8')
+    .replace('function dive(payload){','function dive(payload){if(window.__dive38)return window.__dive38(payload);');
   const i = html.lastIndexOf('/* ================= BOUCLE');
   if (i < 0) throw Error('Boucle de campagne introuvable');
   const br = await chromium.launch({headless:true});

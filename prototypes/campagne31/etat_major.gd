@@ -18,6 +18,7 @@ var jeu
 var carte
 var styles := {}
 var gouttes := []
+var page_arm := 0
 
 func _ready():
 	titre.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
@@ -88,17 +89,22 @@ func _draw():
 	carte = jeu.terrain
 	zones.clear()
 	itineraires()
+	jeu.cartes.noms(self)
 	localites()
 	for u in jeu.campagne.unites:
 		colonne(u)
+	jeu.marine.flottes(self)
 	pluie()
 	entete()
-	commandement()
+	if not jeu.marine.active:
+		commandement()
 	navigation()
+	jeu.marine.panneau(self)
+	jeu.cartes.dessiner(self)
 	if jeu.aide:
 		guide()
-	if jeu.marche:
-		compagnies()
+	jeu.armees.dessiner(self)
+	jeu.session.dessiner(self)
 
 func localites():
 	var pris := []
@@ -114,7 +120,7 @@ func localites():
 		var approche: bool = p.distance_to(get_local_mouse_position())<33 and jeu.survol.is_empty()
 		if cible_ville or approche:
 			draw_arc(p,18,0,TAU,42,OR,2,true)
-		if carte.zoom<10:
+		if carte.zoom<6 or carte.geo.poids>.7:
 			var taille := 6.0 if n.capitale else 4.0
 			draw_circle(p,taille+1,OR,true,-1,true)
 			draw_circle(p,taille,AZUR if fr else NUIT,true,-1,true)
@@ -141,8 +147,19 @@ func itineraires():
 		var proposition: bool = id==jeu.choix and not jeu.projet.is_empty()
 		var route: Array = jeu.projet.route if proposition else u.route
 		var fil := Color("a5f6db") if proposition else OR
+		if proposition and jeu.projet.has("comparaison"):
+			var dernier := p
+			for pt in jeu.projet.comparaison.route:
+				var q: Vector2 = carte.ecran(pt)
+				if ECRAN.intersects(Rect2(dernier,q-dernier).abs().grow(2)):
+					draw_line(dernier,q,Color("0c1d24b0"),4,true)
+					draw_line(dernier,q,Color("e8c48ee4"),2,true)
+				dernier=q
 		for pt in route:
 			var q: Vector2 = carte.ecran(pt)
+			if not ECRAN.intersects(Rect2(p,q-p).abs().grow(2)):
+				p=q
+				continue
 			draw_line(p,q,Color("091b25c0"),5,true)
 			draw_dashed_line(p,q,fil,2.3,7,true,true)
 			p = q
@@ -152,13 +169,23 @@ func itineraires():
 
 func fanion(u: Dictionary) -> Vector2:
 	var p: Vector2 = jeu.terrain.ecran(jeu.position_dessinee(u))
-	if jeu.terrain.zoom<.7 and u.id==jeu.campagne.chefs[1]:
+	if jeu.terrain.zoom<.7 and jeu.campagne.chefs.size()>1 and u.id==jeu.campagne.chefs[1]:
 		return p+Vector2(0,29)
+	if not u.get("route",[]).is_empty():
+		return p+Vector2(0,-maxf(44,36+72*clampf(jeu.terrain.zoom*.017+.33,.35,1.5)))
 	return p+Vector2(0,-maxf(40,jeu.terrain.zoom*1.96+36) if u.get("lieu","")!="" else -44)
 
 func colonne(u: Dictionary):
+	if jeu.armees.colonne(self,u):
+		return
 	var p: Vector2 = carte.ecran(jeu.position_dessinee(u))
 	if not ECRAN.has_point(p):
+		return
+	if u.get("partenaire",false):
+		var f := fanion(u)
+		draw_line(p,f,Color("82dfc1"),1.8,true)
+		boite(Rect2(f-Vector2(81,14),Vector2(162,28)),MER,Color("82dfc1"),5)
+		mot(f+Vector2(0,5),u.nom+"   ·   Allié",14,IVOIRE,gras,true)
 		return
 	if not u.get("commandable",false):
 		if u.get("compagnie",false):
@@ -178,27 +205,12 @@ func colonne(u: Dictionary):
 		return
 	var select: bool = int(u.id)==jeu.choix
 	var f := fanion(u)
-	if u.route.size()>0:
-		var dir: Vector2 = (carte.ecran(u.route[0])-p).normalized()
-		var normal := dir.orthogonal()
-		var k := clampf(carte.zoom*.10,.55,1.25)
-		var phase: float = jeu.temps*11 if jeu.vitesse else 0.0
-		for i in range(24 if carte.zoom>8 else 12):
-			var base := p-(dir*(i/3)*10+normal*((i%3-1)*8))*k
-			var pas := sin(phase+i*1.62)*k
-			draw_line(base+Vector2(-3,1)*k,base+Vector2(4,1)*k,Color("0c1419a5"),3*k,true)
-			for j in [-1,1]:
-				draw_line(base-Vector2(0,5)*k,base+Vector2(j*(1.7*k+pas),0),NUIT,1.8*k,true)
-			draw_line(base-Vector2(0,4)*k,base-Vector2(0,9)*k,Color("142c56"),5*k,true)
-			draw_line(base-Vector2(2,9)*k,base+Vector2(2,-5)*k,IVOIRE,1.2*k,true)
-			draw_circle(base-Vector2(0,11)*k,2.1*k,NUIT,true,-1,true)
-			draw_line(base+Vector2(2,-5)*k,base+Vector2(4,-20)*k,Color("473429"),1.2*k,true)
 	if select:
 		draw_arc(p,maxf(12,minf(carte.zoom*2.4,31)),0,TAU,64,OR,1.8,true)
 	var sens := -1 if f.y>p.y else 1
 	draw_line(f+Vector2(0,14*sens),f+Vector2(0,26*sens),NUIT,4,true)
 	draw_line(f+Vector2(0,14*sens),f+Vector2(0,26*sens),OR,2,true)
-	var w := 108.0 if carte.zoom<.7 else 149.0
+	var w := 108.0 if carte.zoom<.7 else maxf(149.,gras.get_string_size(u.nom+"  ·  "+entier(u.hommes),HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+54)
 	boite(Rect2(f-Vector2(w/2,16),Vector2(w,32)),NUIT,OR if select else CUIVRE,4,true)
 	boite(Rect2(f-Vector2(w/2-2,14),Vector2(27,28)),AZUR,Color("516a9b"),3)
 	fleur(f-Vector2(w/2-15,0),.86)
@@ -233,16 +245,23 @@ func entete():
 	mot(Vector2(91,34),"FRANCE",23,IVOIRE,titre)
 	mot(Vector2(92,55),"CAMPAGNE   /   1607",13,OR,gras)
 	draw_line(Vector2(255,17),Vector2(255,55),TRAIT)
-	mot(Vector2(278,31),"TRÉSOR",12,PALE,gras)
+	zone(Rect2(264,9,102,55),"conseil")
+	mot(Vector2(278,31),"CONSEIL  ·  G",12,OR if jeu.survol=="conseil" else PALE,gras)
 	mot(Vector2(278,54),entier(jeu.campagne.or)+" or",18,OR,titre)
-	bouton(Rect2(374,18,155,37),"compagnies","Compagnies  ·  C",jeu.campagne.get("commission")!=null)
+	bouton(Rect2(373,18,137,37),"compagnies","Compagnies  ·  C",jeu.campagne.get("commission")!=null,14)
+	bouton(Rect2(517,18,113,37),"batailles","Batailles  ·  B",false,14)
 	mot(Vector2(800,28),"B R A V E   N E W   W O R L D",17,OR,titre,true)
 	mot(Vector2(800,56),jeu.campagne.date,22,IVOIRE,titre,true)
 	for j in [-1,1]:
 		var p := Vector2(800+j*155,36)
-		draw_line(p,p+Vector2(j*80,0),TRAIT)
+		draw_line(p,p+Vector2(j*9,0),TRAIT)
 		draw_colored_polygon([p+Vector2(-4,0),p+Vector2(0,4),p+Vector2(4,0),p+Vector2(0,-4)],OR)
-	mot(Vector2(1190,42),"En pause" if jeu.vitesse==0 else "En marche",16,OR,titre,true)
+	bouton(Rect2(984,18,123,37),"gestion","Partie  ·  F2",false,14)
+	if jeu.partenaire:
+		mot(Vector2(1319,42),"L’hôte contrôle l’horloge",18,OR,titre,true)
+		bouton(Rect2(1535,18,40,37),"aide","?",false,20)
+		return
+	mot(Vector2(1178,42),"En pause" if jeu.vitesse==0 else "En marche",16,OR,titre,true)
 	bouton(Rect2(1249,18,70,37),"v0","Pause",jeu.vitesse==0)
 	for i in 3:
 		var n: int = [1,4,10][i]
@@ -250,15 +269,22 @@ func entete():
 	bouton(Rect2(1535,18,40,37),"aide","?",false,20)
 
 func commandement():
-	var r := Rect2(24,677,373,198)
+	var n: int = jeu.troupes.size()
+	if page_arm*5>=n:
+		page_arm=0
+	var depart := page_arm*5
+	var dy := 70*(mini(5,maxi(2,n-depart))-2)
+	var r := Rect2(24,677-dy,373,198+dy)
 	boite(r,ARDOISE,CUIVRE,8,true)
 	zone(r,"fond")
-	mot(Vector2(45,706),"ARMÉES ROYALES",16,OR,titre)
-	mot(Vector2(362,706),str(jeu.troupes.size()),16,OR,titre,true)
+	mot(Vector2(45,706-dy),"ARMÉES ROYALES",16,OR,titre)
+	bouton(Rect2(223,685-dy,159,28),"atelier","Créer un régiment  ·  T",false,13)
+	if n>5:
+		bouton(Rect2(24,638-dy,175,34),"liste","Autres armées   ›",false,14)
 	var i := 0
-	for id in jeu.troupes:
+	for id in jeu.troupes.keys().slice(depart,depart+5):
 		var u: Dictionary = jeu.troupes[id]
-		var y := 720+i*70
+		var y := 720+i*70-dy
 		var rect := Rect2(36,y,349,63)
 		var actif: bool = jeu.choix==id
 		var cle := "a:"+str(id)
@@ -274,21 +300,14 @@ func commandement():
 			ou = jeu.villes[u.lieu].nom
 		if u.vers in jeu.villes and u.route.size():
 			ou = "Vers "+jeu.villes[u.vers].nom
-		mot(Vector2(55,y+49),ou+"   ·   "+str(int(u.regiments))+" régiments",14,PALE)
+		mot(Vector2(55,y+49),ou+"   ·   "+str(int(u.regiments))+(" régiments" if u.regiments>1 else " régiment"),14,PALE)
 		mot(Vector2(283,y+49),str(int(u.vivres))+" j de vivres",13,PALE)
 		i+=1
 	if not jeu.troupes.has(jeu.choix):
 		return
 	var unite: Dictionary = jeu.troupes[jeu.choix]
 	if not jeu.projet.is_empty():
-		var ordre: Dictionary = jeu.projet
-		var panneau := Rect2(512,729,576,147)
-		boite(panneau,ARDOISE,OR,8,true)
-		zone(panneau,"fond")
-		mot(Vector2(800,764),unite.nom+"   •   Marche sur "+jeu.villes[ordre.vers].nom,24,IVOIRE,titre,true)
-		mot(Vector2(800,793),("%.1f"%ordre.jours).replace(".",",")+" jours   ·   Arrivée prévue le "+ordre.arrivee,17,PALE,texte,true)
-		bouton(Rect2(546,812,182,44),"annuler","Annuler  ·  Échap")
-		bouton(Rect2(741,812,313,44),"valider","Confirmer la marche  ·  Entrée",true,17)
+		proposition(unite)
 	else:
 		var panneau := Rect2(515,787,570,89)
 		zone(panneau,"fond")
@@ -296,13 +315,15 @@ func commandement():
 		var dest := "Rouen" if jeu.choix==int(jeu.campagne.chefs[0]) and unite.lieu!="rouen" else "Paris"
 		if jeu.pont.pret:
 			var campagne: bool = unite.route.size()>0
-			var consigne := "Clic droit sur une ville française pour préparer la marche"
+			var consigne := "Clic droit sur une ville ou sur le terrain pour préparer la marche"
 			if campagne:
-				consigne = "Vers "+jeu.villes[unite.vers].nom+"   ·   Clic droit sur une ville pour changer de cap"
+				var objectif: String = jeu.villes[unite.vers].nom if jeu.villes.has(unite.vers) else "la campagne"
+				consigne = "Vers "+objectif+"   ·   Clic droit pour changer de cap"
 			mot(Vector2(800,814),consigne,16,IVOIRE,texte,true)
 			bouton(Rect2(537,826,195,35),"suivre","Suivre  ·  F",jeu.suivi)
 			if campagne:
-				bouton(Rect2(743,826,320,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
+				bouton(Rect2(743,826,107,35),"halte","Halte  ·  H")
+				bouton(Rect2(859,826,204,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
 			else:
 				bouton(Rect2(743,826,320,35),"marche","Préparer la marche vers "+dest,true)
 		else:
@@ -312,6 +333,43 @@ func commandement():
 		var w := maxf(320,texte.get_string_size(jeu.avis,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+54)
 		boite(Rect2(800-w/2,103,w,44),ARDOISE,CUIVRE,20,true)
 		mot(Vector2(800,131),jeu.avis,17,IVOIRE,texte,true)
+
+func proposition(unite: Dictionary):
+	var ordre: Dictionary = jeu.projet
+	var avec: bool = ordre.has("comparaison")
+	var etranger: bool = ordre.get("autorisation")!=null
+	var fond := Rect2(441,641,718,235)
+	boite(fond,Color("0b1c25f9"),OR,8,true)
+	zone(fond,"fond")
+	var nom: String = ordre.nom if ordre.vers!="" else "un point de campagne"
+	mot(Vector2(800,677),unite.nom+"   ·   Vers "+nom,24,IVOIRE,titre,true)
+	var en_ligne: String = ("%.1f km à vol d’oiseau"%ordre.ligne).replace(".",",")
+	mot(Vector2(800,702),en_ligne+"   ·   Vivres sans ravitaillement   ·   Durées hors fatigue future",15,PALE,texte,true)
+	for j in (2 if avec else 1):
+		var proposition: Dictionary = ordre.comparaison if j else ordre
+		var y := 713+42*j
+		var r := Rect2(463,y,674,38)
+		var cle := "variante" if j else "fond"
+		zone(r,cle)
+		boite(r,MER if not j or jeu.survol==cle else NUIT,OR if not j else TRAIT,4)
+		var via := "Trajet direct" if not proposition.via else "Via "+str(jeu.villes[proposition.via].nom)
+		var restant: float = proposition.vivres
+		var duree := ("%.1f km    ·    %.1f j"%[proposition.km,proposition.jours]).replace(".",",")
+		draw_circle(Vector2(483,y+19),6,OR if not j else PALE,not j,-1 if not j else 1.3,true)
+		mot(Vector2(501,y+25),via,16,IVOIRE if not j else PALE,gras)
+		mot(Vector2(653,y+25),duree,15,IVOIRE)
+		mot(Vector2(821,y+25),proposition.arrivee,15,PALE)
+		var reserve: String = "Vivres   %d j"%floori(restant) if restant>=0 else "Manque   %d j"%ceili(-restant)
+		mot(Vector2(995,y+25),reserve,15,Color("ace7c8") if restant>=0 else Color("ffb397"),gras)
+	if etranger:
+		var texte_ord: String = ordre.pays+"   ·   "+("Territoire ennemi. Un combat est possible." if ordre.hostile else "Risque de guerre. Une seconde confirmation est requise.")
+		mot(Vector2(800,785),texte_ord,16,Color("ffb397"),gras,true)
+	elif not avec:
+		mot(Vector2(800,785),"Les vivres indiqués supposent une marche sans ravitaillement.",15,PALE,texte,true)
+	bouton(Rect2(463,807,188,48),"annuler","Annuler  ·  Échap")
+	if avec:
+		bouton(Rect2(660,807,166,48),"variante","Permuter  ·  Tab")
+	bouton(Rect2(835 if avec else 661,807,302 if avec else 476,48),"valider","Confirmer le risque  ·  Entrée" if jeu.avertissement else "Confirmer la marche  ·  Entrée",true,16)
 
 func navigation():
 	var cadre := Rect2(1175,822,401,53)
@@ -329,70 +387,61 @@ func navigation():
 	bouton(Rect2(1361,767,35,34),"moins","−",false,20)
 	bouton(Rect2(1534,767,35,34),"plus","+",false,20)
 	mot(Vector2(1465,790),echelle+"  ×"+str(snappedf(carte.zoom,.01)).replace(".",","),15,IVOIRE,gras,true)
-	bouton(Rect2(1225,766,116,36),"pluie","Pluie à Paris",not jeu.campagne.meteo.is_empty())
+	bouton(Rect2(1175,766,100,36),"marine","Marine  ·  N",jeu.marine.active,14)
+	bouton(Rect2(1281,766,66,36),"pluie","Pluie",not jeu.campagne.meteo.is_empty(),14)
 	var nord := Vector2(1536,146)
 	draw_circle(nord,32,ARDOISE,true,-1,true)
 	draw_arc(nord,32,0,TAU,64,OR,1.2,true)
 	mot(nord+Vector2(0,-11),"N",16,OR,titre,true)
 	draw_colored_polygon([nord+Vector2(0,-7),nord+Vector2(10,22),nord+Vector2(0,15),nord+Vector2(-10,22)],OR)
 	draw_colored_polygon([nord+Vector2(0,-7),nord+Vector2(10,22),nord+Vector2(0,15)],CUIVRE)
-	mot(Vector2(32,112),"GODOT   /   V31    •    ESSAI DE CAMPAGNE",13,IVOIRE,gras,false,4)
-	if carte.zoom>carte.precision*2.2:
-		mot(Vector2(32,137),"Détails en cours…" if carte.calcul else "Fond agrandi",14,IVOIRE,texte,false,4)
+	if jeu.coop.is_empty():
+		mot(Vector2(32,112),"CAMPAGNE   /   EUROPE OCCIDENTALE",13,IVOIRE,gras,false,4)
+	else:
+		var poste: String = "INVITÉ" if jeu.partenaire else "HÔTE"
+		mot(Vector2(32,112),"COOPÉRATION   /   "+poste+"    ·    "+jeu.coop.nom.to_upper(),15,IVOIRE,gras,false,4)
 
 func guide():
-	draw_rect(Rect2(0,0,1600,900),Color("04101799"))
-	boite(Rect2(434,158,732,571),NUIT,OR,9,true)
-	mot(Vector2(800,215),"Prendre le commandement",31,IVOIRE,titre,true)
-	var lignes := [
-		["Molette","Zoom sur le point visé, de ×0,38 à ×64"],
-		["Molette maintenue","Déplacer la carte vers un autre secteur"],
-		["Clic gauche","Sélectionner une armée ou identifier une ville"],
-		["Clic droit","Préparer un ordre vers une ville française"],
-		["Entrée  /  Échap","Confirmer la marche ou renoncer"],
-		["Espace  /  1, 2, 3","Pause ou reprise  /  vitesses ×1, ×4, ×10"],
-		["F","Suivre le général sélectionné"],
+	draw_rect(Rect2(0,0,1600,900),Color("041017a6"))
+	zone(Rect2(0,0,1600,900),"fond")
+	boite(Rect2(214,94,1172,709),NUIT,OR,9,true)
+	mot(Vector2(800,145),"Prendre le commandement",31,IVOIRE,titre,true)
+	mot(Vector2(800,176),"France   ·   Campagne de 1607   ·   Nord en haut",16,PALE,texte,true)
+	var gauche := [
+		["Molette","Zoomer sur le point visé"],
+		["Bouton central","Faire glisser la carte"],
+		["Clic gauche","Sélectionner une armée ou un lieu"],
+		["Double clic","Centrer la carte sur une ville"],
+		["Ctrl + F","Rechercher une ville par son nom"],
 		["A, P, O, L","Europe, Paris, Rouen, Lyon"],
-		["C","Consulter les compagnies et leurs commissions"],
-		["F5  /  F9","Enregistrer ou reprendre le point d’essai"],
-		["R","Recommencer l’essai depuis le 1er mars"]]
-	for i in lignes.size():
-		mot(Vector2(482,260+i*32),lignes[i][0],17,OR,gras)
-		mot(Vector2(684,260+i*32),lignes[i][1],17,IVOIRE)
-	mot(Vector2(800,624),"Essai solo de 40 jours. Les parties personnelles restent séparées.",16,PALE,texte,true)
-	bouton(Rect2(602,656,396,45),"aide","Revenir à la carte  ·  Échap",true)
-
-
-func compagnies():
-	draw_rect(Rect2(0,0,1600,900),Color("04101799"))
-	boite(Rect2(375,145,850,605),NUIT,OR,9,true)
-	mot(Vector2(800,201),"Compagnies libres",32,IVOIRE,titre,true)
-	var contrat = jeu.campagne.commission
-	if contrat:
-		mot(Vector2(800,287),contrat.nom,27,OR,titre,true)
-		mot(Vector2(800,333),contrat.titre+"   ·   30 jours",22,IVOIRE,titre,true)
-		mot(Vector2(800,393),"%d or réservés   ·   %d or versés"%[contrat.prime,contrat.verse],19,PALE,texte,true)
-		mot(Vector2(800,453),"Présence cette quinzaine   ·   %d jours sur 15"%contrat.presence,19,IVOIRE,texte,true)
-		mot(Vector2(800,525),"Le général doit rester à 15 km ou moins de la compagnie",17,PALE,texte,true)
-		mot(Vector2(800,550),"au moins dix jours par quinzaine pour conserver son soutien.",17,PALE,texte,true)
-	else:
-		var offres: Array = jeu.campagne.offres
-		mot(Vector2(800,238),"Au service de "+jeu.troupes[jeu.choix].nom+"   ·   30 jours   ·   Une commission à la fois",18,PALE,texte,true)
-		mot(Vector2(800,267),"Le trésor réserve la solde. Gardez la compagnie à 15 km ou moins durant 10 jours sur 15.",15,OR,texte,true)
-		for i in range(jeu.page*5,mini(offres.size(),jeu.page*5+5)):
-			var ligne: Dictionary = offres[i]
-			var y := 291+74*(i%5)
-			boite(Rect2(409,y,782,65),ARDOISE,TRAIT,4)
-			mot(Vector2(430,y+28),ligne.nom,20,IVOIRE,titre)
-			mot(Vector2(430,y+51),"%s   ·   %d km   ·   %d hommes"%[ligne.lieu,ligne.km,ligne.hommes],15,PALE)
-			if jeu.campagne.or>=ligne.cout:
-				bouton(Rect2(922,y+11,250,43),"b:"+str(int(ligne.id)),"Engager pour %d or"%ligne.cout,false,16)
-			else:
-				mot(Vector2(1047,y+38),"Fonds insuffisants",16,PALE,texte,true)
-		if offres.is_empty():
-			mot(Vector2(800,460),"Aucune compagnie libre dans les 420 km.",19,PALE,texte,true)
-		if jeu.page>0:
-			bouton(Rect2(409,682,176,42),"avant","Précédentes")
-		if offres.size()>5*(jeu.page+1):
-			bouton(Rect2(1015,682,176,42),"apres","Suivantes")
-	bouton(Rect2(654,682,292,42),"fermer","Retour à la carte  ·  Échap",true)
+		["M  /  V","Changer de vue  /  Afficher les routes"],
+		["D","Mesurer entre deux points"],
+		["F","Suivre le général ou l’escadre"],
+		["Espace","Suspendre ou reprendre la marche"],
+		["1, 2, 3","Accélérer le temps  ×1, ×4, ×10"]]
+	var droite := [
+		["Clic droit","Préparer un trajet sur la carte"],
+		["Tab","Comparer le trajet direct et le détour"],
+		["Entrée, Échap","Confirmer ou renoncer à l’ordre"],
+		["H","Donner l’ordre de halte"],
+		["G","Réunir le Conseil du royaume"],
+		["T","Dessiner et lever un régiment"],
+		["C","Engager une compagnie libre"],
+		["N","Commander la marine et les chantiers"],
+		["B","Ouvrir un exercice sans pertes réelles"],
+		["F2","Gérer la partie et les copies JSON"],
+		["F5  /  F9","Enregistrer  /  Charger après confirmation"]]
+	for col in 2:
+		var x := 260+col*570
+		var liste: Array = droite if col else gauche
+		mot(Vector2(x,223),"ORDRES ET ROYAUME" if col else "CARTE ET CALENDRIER",15,OR,gras)
+		draw_line(Vector2(x,239),Vector2(x+510,239),TRAIT)
+		for i in liste.size():
+			mot(Vector2(x,271+i*33),liste[i][0],16,OR,gras)
+			mot(Vector2(x+147,271+i*33),liste[i][1],16,IVOIRE)
+	draw_line(Vector2(800,213),Vector2(800,620),TRAIT)
+	var note := "Les vivres projetés supposent une marche sans ravitaillement. Les distances sont celles de la carte de campagne."
+	if not jeu.coop.is_empty():
+		note="En coopération, l’hôte gère le temps et la Couronne. Chacun commande son général pendant la pause."
+	mot(Vector2(800,670),note,16,PALE,texte,true)
+	bouton(Rect2(602,705,396,51),"aide","Revenir à la carte  ·  Échap",true)

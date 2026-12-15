@@ -1,51 +1,94 @@
-BRAVE NEW WORLD    /    V31
-Campagne de France    •    1er mars 1607    •    Essai Godot 4 pour Windows
+BRAVE NEW WORLD    /    V40    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+France    •    1er mars 1607    •    Campagne hors ligne
 
-Extraire le dossier complet avant de lancer Jouer.cmd. Garder le répertoire
-Campagne à côté. Tout le nécessaire est fourni, y compris la carte et les
-dépendances de la simulation. Aucun serveur à démarrer, aucun compte requis.
-La carte s'ouvre en pause. Le calcul des ordres devient disponible à la fin du
-chargement. Le premier démarrage peut prendre plusieurs dizaines de secondes.
+Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
+Archives à côté du lanceur. La carte s’ouvre en pause à Paris. Laissez
+quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
+F1 affiche les commandes, F2 ouvre le menu Partie.
 
-DE PARIS À ROUEN
+UN PREMIER ORDRE
 
-Sully est sélectionné. Cliquer sur Europe puis Paris ou utiliser la molette.
-Garder la molette enfoncée pour déplacer la carte. Le nord reste en haut.
-Le bouton droit sur Rouen affiche le tracé et l'arrivée prévue. Échap permet
-d'y renoncer. Entrée confirme l'ordre. Choisir ×10 ou appuyer sur Espace pour
-voir le départ. F suit la colonne. La marche se met en pause à l'arrivée.
-Un nouveau clic droit pendant la marche permet de changer la destination.
-Pour lancer la seconde colonne, sélectionner Lesdiguières, revenir sur Paris,
-puis faire un clic droit sur la ville. L'ordre en attente suspend la marche.
-Le bouton Pluie à Paris sert à reproduire les conditions du test.
+Sully commande 6 548 hommes à Paris. Faites un clic droit sur Rouen.
+Comparez la route directe et le détour par Amiens avec Tab. Les dates
+sont estimées au départ. La fatigue et les événements peuvent ralentir
+la marche. L’autonomie indiquée suppose l’absence de ravitaillement.
+Entrée confirme, Échap annule. Une marche hors du royaume demande une
+seconde confirmation et peut avoir des conséquences diplomatiques.
 
-COMPAGNIES ET REPRISE
+Espace lance ou suspend la campagne. Les touches 1, 2, 3 règlent les
+vitesses ×1, ×4, ×10. F suit le général. H arrête la colonne. Vous pouvez
+préparer un nouveau trajet en cours de marche. Pour coordonner deux
+armées, donnez aussi un ordre à Lesdiguières avant de libérer l’horloge.
 
-C ouvre les compagnies disponibles pour le général sélectionné. Une commission
-de 30 jours réserve sa solde. La distance au général compte à chaque quinzaine.
-F5 remplace l'unique point de reprise propre à cet essai. F9 le recharge.
-R recommence la campagne au 1er mars sans effacer le point de reprise.
-F1 ouvre les commandes. Espace suspend ou reprend le temps. Les touches
-1, 2 et 3 règlent les vitesses ×1, ×4 et ×10. A, P, O et L recentrent la carte
-sur l'Europe, Paris, Rouen et Lyon. Fermer la fenêtre pour quitter.
+PARCOURIR LA CARTE
 
-PÉRIMÈTRE
+Molette pour zoomer autour du pointeur, bouton central maintenu pour
+faire glisser la carte. Le nord reste en haut. Cliquez sur une province
+ou une ville pour l’identifier, deux fois pour vous y rendre. Ctrl + F
+recherche une ville, avec ou sans accents. A, P, O, L ouvrent l’Europe,
+Paris, Rouen et Lyon. M change le fond, V masque les routes. D mesure
+la distance directe entre deux points de la projection de campagne.
+Le bouton Pluie déclenche une averse de démonstration autour de Paris.
 
-Cette version de développement couvre 40 jours au maximum et s'arrête avant
-une bataille. Seules les deux armées françaises de ce secteur sont commandables,
-vers des villes françaises. La carte peut rester agrandie quelques instants
-pendant la préparation des secteurs absents du cache. Le décor garde la lumière
-du matin. L'illumination dynamique, les batailles et le multijoueur dans Godot
-restent à porter. Le jeu stable et ses sauvegardes restent indépendants.
+GOUVERNER ET LEVER DES TROUPES
 
-Godot affiche la carte, les unités et les commandes. Un processus local de
-simulation utilise encore le code de la campagne dans Chromium sans fenêtre.
-Le profil de test est jetable. Le point F5 reste dans le dossier utilisateur
-BNW-Essai-Godot-31. Aucune publication F10.
+G ouvre le Conseil, avec le trésor, les marchés, les provinces, les
+crises et les cours d’Europe. Sélectionnez un acte pour lire ses effets
+avant de le signer. Essayez les moulins de Paris ou les édits du royaume.
 
-Sources et licences
+T ouvre le créateur de régiments. Choisissez le corps, la tenue et le
+drapeau, puis une ville de levée. Les recrues rejoignent le commandement
+présent ou forment une nouvelle armée. C permet de prendre une compagnie
+à son service pour 30 ou 90 jours. La proximité avec son général compte
+pour le paiement à la quinzaine.
+
+COMMANDER EN MER ET AU COMBAT
+
+N ouvre la marine. Choisissez une escadre, puis faites un clic droit sur
+la mer ou un port pour préparer le cap. Un clic gauche sur un port ouvre
+son chantier. Le cabotage, la haute mer et les transports de troupes ont
+des contraintes différentes. Entrée engage le déplacement.
+
+B ouvre les exercices de bataille. Leurs pertes restent dans l’exercice.
+Une rencontre de campagne engage les forces de la sauvegarde. Les pertes,
+la retraite et les prises sont appliquées au retour. Les petits carrés
+restent disponibles dans la vue tactique. La date et l’issue des
+rencontres spontanées varient d’une partie à l’autre.
+
+ENREGISTRER ET REPRENDRE
+
+F5 remplace le point de reprise de cette édition dans le profil utilisateur
+BNW-Campagne-Godot-1607. F9 le recharge après confirmation. R demande une
+confirmation avant de recommencer le 1er mars. Fermer la fenêtre quitte
+le jeu. Enregistrez votre partie avant de fermer.
+
+F2 permet aussi d’exporter un JSON dans Archives. Pour vérifier une ancienne
+campagne, déposez une copie de confiance sous le nom Archives/Importer.json.
+France solo en 1607, hors combat et avant la fin de partie. La vérification
+prend quelques dizaines de secondes, dans une session isolée. L’import
+confirmé enregistre la partie en cours dans un fichier Avant-import.
+Le jeu ne recherche aucune sauvegarde dans le navigateur ou le jeu installé.
+
+COOPÉRATION SUR UN SEUL PC
+
+Coop.cmd ouvre deux fenêtres, une pour Sully et une pour Lesdiguières.
+L’hôte contrôle le temps, le Conseil et le recrutement. Chacun donne ses
+ordres à son général pendant la pause. Fermer un poste suspend la partie.
+L’hôte peut alors utiliser F5 pour continuer plus tard en solo. Ce mode
+partage un seul royaume. Il ne permet pas de rejoindre un salon Internet.
+
+PÉRIMÈTRE ET CRÉDITS
+
+Cette édition de travail reste séparée du jeu stable et de son système F10.
+La France de 1607 et la carte européenne constituent le parcours jouable.
+Les autres scénarios, la carrière de capitaine et l’ensemble des fonctions
+du navigateur restent disponibles dans la version stable.
+Godot affiche les cartes, les commandes, les armées et les batailles. Le
+moteur des règles d’origine tourne en arrière-plan dans Chromium, sans réseau.
+
 BRAVE NEW WORLD, Raptor455/BRAVE-NEW-WORLD, prototypes/campagne31.
 Godot 4.7.2 et Node.js 22.24.0, licences dans Campagne/moteur.
 Playwright 1.63.0, licences et avis dans Campagne/node_modules.
 Chromium Headless Shell 153, licence dans Campagne/moteur/chromium.
-Cartographie et bibliothèques du jeu dans Campagne/moteur/monde.
+Sources cartographiques et attributions dans Campagne/moteur/Carte-sources.md.
+Les conditions des données liées aux marais limitent l’usage commercial.

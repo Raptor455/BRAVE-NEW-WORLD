@@ -38,7 +38,7 @@ function essai(gestes) {
         }
         while(prochaine<gestes.length && t>=gestes[prochaine][0]){
           const [ms,zoom,vitesse]=gestes[prochaine++];
-          if(ms===31000) {
+          if(ms===31000||gestes[prochaine-1][3]==='ordre') {
             for(const [de,vers] of [['paris','rouen'],['lyon','paris']]){
               const a=S.armies.find(u=>u.side===ME()&&!u.g&&!u.ship&&u.at===NI[de]),b=N[NI[vers]];
               if(!a||!order(a,b.x,b.y,b.i))throw Error('Ordre impossible '+de);
@@ -61,12 +61,15 @@ function essai(gestes) {
 ouvrir(async({ev,version,page})=>{
   const init=await ev('JSON.stringify(S,(k,v)=>k.startsWith("_")?undefined:v)');
   ecrire('sauvegarde-test.json',JSON.parse(init));
-  for(let n=1;n<=3;n++){
-    if(n>1)await ev('S=JSON.parse('+JSON.stringify(init)+');afterLoad();S.paused=true;computeVis();true');
+  const numero=Number(process.env.BNW_PASSAGE||0);
+  const essais=numero?Object.entries(require('../parcours-cadences.json')).map(([nom,g])=>[nom+'-',numero,g]):
+    [1,2,3].map(n=>['',n,parcours]);
+  for(const [prefixe,n,gestes] of essais){
+    if(n>1||numero)await ev('S=JSON.parse('+JSON.stringify(init)+');afterLoad();S.paused=true;computeVis();true');
     await page.waitForTimeout(1500);
-    const r=await ev('('+essai+')('+JSON.stringify(parcours)+')');
-    ecrire('web-'+n+'.json',{version,...r});
+    const r=await ev('('+essai+')('+JSON.stringify(gestes)+')');
+    ecrire('web-'+prefixe+n+'.json',{version,...r});
     console.log(n,r.ordres,r.jour,r.pivot,r.erreurs,r.secours,r.intervalles.length);
-    if(r.erreurs||r.secours||r.pivot>=1||!r.jour)throw Error('Trajet invalide');
+    if(r.erreurs||r.secours||r.pivot>=1||(!r.jour&&gestes.some(e=>e[2])))throw Error('Trajet invalide');
   }
 }).catch(e=>{console.error(e);process.exitCode=1});

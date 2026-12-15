@@ -18,7 +18,8 @@ func ouvrir(point: String):
 	if node.is_empty():
 		incident.emit("Mode atlas • Moteur de campagne absent")
 		return
-	var fichier := ProjectSettings.globalize_path("res://outils/liaison.cjs")
+	var duo := OS.get_environment("BNW_COOP") in ["hote","invite"]
+	var fichier := ProjectSettings.globalize_path("res://outils/synchro.cjs" if duo else "res://outils/liaison.cjs")
 	processus = OS.execute_with_pipe(node, [fichier,ProjectSettings.globalize_path(point)], false)
 	if processus.is_empty():
 		incident.emit("Impossible de démarrer la campagne")

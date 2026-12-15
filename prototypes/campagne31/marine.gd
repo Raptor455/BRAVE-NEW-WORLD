@@ -1,0 +1,500 @@
+extends RefCounted
+
+# Le même repère et la même horloge servent aux marches et à la navigation.
+# Les commandes envoyées au moteur ne contiennent jamais de coordonnées écran.
+const FOND := Color("0b2029f7")
+const ENCRE := Color("081821")
+const SABLE := Color("e9c184")
+const IVOIRE := Color("fff0cd")
+const PALE := Color("bed4d0")
+const TURQUOISE := Color("91e8d6")
+const TRAIT := Color("a3936a70")
+const BLEU := Color("314e80")
+const ROUGE := Color("95453b")
+const CADRE := Rect2(-105,-55,1810,1010)
+
+var active := false
+var suivi := false
+var flotte := 0
+var escadres := {}
+var contacts := []
+var mouvements := {}
+var offre := {}
+var intention := {}
+var arsenal := {}
+var generation := 0
+var numero_bord := 0
+var marques := []
+var message := ""
+var fin := 0.0
+
+func annuler():
+	generation += 1
+	offre = {}
+	intention = {}
+	arsenal = {}
+
+func signaler(j,texte: String):
+	message = texte
+	fin = j.temps+4
+
+func recevoir(j,cmd: Dictionary,r: Dictionary):
+	if r.has("lieux"):
+		annuler()
+		suivi = false
+		active = false
+		flotte = 0
+		escadres.clear()
+		mouvements.clear()
+		message = ""
+	if cmd.type=="marine" and r.has("refus"):
+		if int(cmd.get("generation",-1))==generation:
+			annuler()
+			signaler(j,r.refus)
+		return
+	if not r.has("flottes"):
+		return
+	var nouvelles := {}
+	contacts = []
+	var ecart := float(r.jour)-float(j.campagne.get("jour",r.jour))
+	for f in r.flottes:
+		if not f.moi:
+			contacts.append(f)
+			continue
+		var id := int(f.id)
+		var ancienne: Dictionary = escadres.get(id,{})
+		if ancienne and ecart>0 and j.vitesse and not f.route.is_empty():
+			mouvements[id] = {"de":position(j,ancienne),"t":j.temps,
+				"duree":minf(.3,ecart*j.campagne.secondesParJour/j.vitesse)}
+		else:
+			mouvements.erase(id)
+		if active and id==flotte and cmd.type=="pas" and ancienne:
+			if f.mission=="poursuite" and ancienne.mission!="poursuite":
+				signaler(j,f.nom+"   ·   Poursuite en cours")
+			elif not ancienne.route.is_empty() and f.route.is_empty() and not f.mission:
+				j.vitesse = 0
+				signaler(j,f.nom+"   ·   "+("Arrivée à "+j.villes[f.port].nom if j.villes.has(f.port) else "Au mouillage"))
+		nouvelles[id] = f
+	escadres = nouvelles
+	if not escadres.has(flotte) and (flotte or not escadres.is_empty()):
+		flotte = int(escadres.keys().front()) if not escadres.is_empty() else 0
+		suivi = false
+		annuler()
+	if r.get("combat",false):
+		annuler()
+		suivi = false
+	if active and cmd.type=="marine" and int(cmd.get("generation",-1))==generation:
+		if r.has("voyage") and int(r.voyage.id)==flotte and j.vitesse==0:
+			offre = r.voyage
+		if r.has("arsenal"):
+			arsenal = r.arsenal
+		if r.has("avisMer"):
+			signaler(j,r.avisMer)
+
+func position(j,f: Dictionary) -> Vector2:
+	var p := Vector2(f.p[0],f.p[1])
+	var m: Dictionary = mouvements.get(int(f.id),{})
+	if not j.vitesse or m.is_empty():
+		return p
+	return Vector2(m.de).lerp(p,clampf((j.temps-m.t)/m.duree,0,1))
+
+func avancer(j):
+	if not active:
+		return
+	if j.vitesse and (offre or arsenal or intention):
+		annuler()
+	if suivi and escadres.has(flotte) and not j.bataille.visible:
+		var p := position(j,escadres[flotte])
+		if j.terrain.centre!=p:
+			j.terrain.centre = p
+			j.terrain.ajuster()
+
+func centrer(j):
+	if escadres.has(flotte):
+		j.terrain.situer(escadres[flotte].p,clampf(j.terrain.zoom,1.8,5))
+
+func selection(j,id: int,centre: bool):
+	if not escadres.has(id):
+		return
+	annuler()
+	suivi = false
+	flotte = id
+	numero_bord = 0
+	message = ""
+	if centre:
+		centrer(j)
+
+func envoyer(j,ordre: String,complement: Dictionary={}):
+	if not j.pont.pret or j.campagne.arret:
+		return
+	j.vitesse = 0
+	message = ""
+	var cmd := {"type":"marine","ordre":ordre,"id":flotte,"generation":generation}
+	cmd.merge(complement)
+	j.pont.ajouter(cmd)
+
+func tracer(j,but: Dictionary):
+	if not flotte:
+		signaler(j,"Aucune flotte disponible dans ce secteur.")
+		return
+	annuler()
+	intention = but
+	envoyer(j,"apercu",but)
+
+func action(j,cle: String) -> bool:
+	if cle=="marine":
+		if j.pont.pret and not j.campagne.arret:
+			j.vitesse = 0
+			j.glisse = false
+			j.suivi = false
+			j.cartes.effacer()
+			j.annuler()
+			active = not active
+			suivi = false
+			message = ""
+			annuler()
+			if active:
+				centrer(j)
+		return true
+	if not active:
+		return false
+	if cle in ["paris","rouen","lyon","europe"] or cle.begins_with("lieu:"):
+		suivi = false
+	if not cle.begins_with("mer:"):
+		return false
+	var k := cle.get_slice(":",1)
+	var f: Dictionary = escadres.get(flotte,{})
+	match k:
+		"annuler":
+			annuler()
+		"confirmer":
+			if offre:
+				var but := intention
+				annuler()
+				envoyer(j,"cap",but)
+		"suivre":
+			suivi = not suivi
+			if suivi:
+				centrer(j)
+		"autre":
+			var ids := escadres.keys()
+			if ids:
+				selection(j,ids[(ids.find(flotte)+1)%ids.size()],true)
+		"chantier":
+			annuler()
+			envoyer(j,"chantier",{"port":cle.get_slice(":",2)})
+		"construire":
+			if arsenal:
+				var port: String = arsenal.port
+				annuler()
+				envoyer(j,k,{"port":port,"navire":cle.get_slice(":",2)})
+		"general":
+			numero_bord += 1
+		"embarquer":
+			if f and not f.disponibles.is_empty():
+				var a: Dictionary = f.disponibles[numero_bord%f.disponibles.size()]
+				annuler()
+				envoyer(j,k,{"general":int(a.id)})
+				numero_bord = 0
+		"large","cote":
+			var but := intention if offre else {}
+			annuler()
+			envoyer(j,k)
+			if but:
+				tracer(j,but)
+		"halte","patrouille","chasse","abri","debarquer":
+			annuler()
+			envoyer(j,k)
+	return true
+
+func entree(j,e) -> bool:
+	if j.aide or j.marche or j.bataille.visible or j.conseil.visible:
+		return false
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_N:
+		return action(j,"marine")
+	if not active:
+		return false
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_ENTER,KEY_KP_ENTER: return action(j,"mer:confirmer")
+			KEY_ESCAPE: return action(j,"mer:annuler" if offre or arsenal or intention else "marine")
+			KEY_F: return action(j,"mer:suivre")
+	if not e is InputEventMouseButton or not e.pressed:
+		return false
+	var p: Vector2 = e.position
+	if j.vue.cible(p)!="" or j.cartes.mesurer:
+		return false
+	if e.button_index in [MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+		suivi = false
+		return false
+	if not e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		return false
+	var droite: bool = e.button_index==MOUSE_BUTTON_RIGHT
+	for m in marques:
+		if not m.rect.has_point(p):
+			continue
+		var f: Dictionary = m.f
+		if f.moi and not droite:
+			selection(j,int(f.id),e.double_click)
+			return true
+		if not f.moi:
+			if droite and f.hostile:
+				tracer(j,{"pirate":f.id} if f.get("pirate",false) else {"cible":f.id})
+			else:
+				signaler(j,f.nom+("   ·   %d navires"%f.nombre if f.nombre!=null else ""))
+			return true
+	var port := ""
+	var distance := INF
+	for n in j.villes.values():
+		if not n.port:
+			continue
+		var d: float = j.terrain.ecran(n.p).distance_to(p)
+		if d<distance and d<maxf(21,j.terrain.zoom*(.55+n.taille*.55)):
+			distance = d
+			port = n.id
+	if droite:
+		var point: Vector2 = j.terrain.carte(p)
+		tracer(j,{"port":port} if port else {"p":[point.x,point.y]})
+	elif port:
+		action(j,"mer:chantier:"+port)
+	else:
+		annuler()
+	return true
+
+func navire(v,p: Vector2,taille: float,sens: int,couleur: Color,t: float):
+	# Pavillon de carte. La coque est centrée sur la position interpolée.
+	var ombre := Color("061b2488")
+	v.draw_set_transform(p,0,Vector2(taille,taille*.19))
+	v.draw_circle(Vector2.ZERO,29,ombre,true,-1,true)
+	v.draw_set_transform(p,sin(t*2)*.026,Vector2(sens*taille,taille))
+	v.draw_colored_polygon([Vector2(-27,-15),Vector2(-12,-11),Vector2(27,-11),Vector2(19,-1),Vector2(-17,-1)],
+		Color("542f24"))
+	v.draw_line(Vector2(-25,-10),Vector2(26,-12),SABLE,2,true)
+	v.draw_line(Vector2(-19,-5),Vector2(21,-6),Color("9c653b"),3,true)
+	for i in 3:
+		var x := -16+i*16
+		var y := -44 if i==1 else -33
+		v.draw_line(Vector2(x,-9),Vector2(x,y),ENCRE,1.6,true)
+		var bord := Vector2(x,y+6)
+		v.draw_colored_polygon([bord+Vector2(-7,0),bord+Vector2(6,0),Vector2(x+10,-16),
+			Vector2(x-5,-14),Vector2(x-4,-21)],IVOIRE if i==1 else Color("e6d6ad"))
+		v.draw_line(bord+Vector2(-7,0),bord+Vector2(6,0),Color("564334"),1.6,true)
+		v.draw_line(bord+Vector2(5,2),Vector2(x+7,-17),Color("b79c70"),1.7,true)
+	var fanion := Vector2(-14,-45+sin(t*5)*1.8)
+	v.draw_colored_polygon([Vector2(0,-45),fanion,fanion+Vector2(0,6),Vector2(0,-39)],couleur)
+	v.draw_set_transform(Vector2.ZERO)
+
+func trace(v,f: Dictionary,cote: Color,chemin: Array):
+	if chemin.is_empty():
+		return
+	var p: Vector2 = v.jeu.terrain.ecran(position(v.jeu,f))
+	for point in chemin:
+		var q: Vector2 = v.jeu.terrain.ecran(point)
+		if Rect2(p,q-p).abs().grow(4).intersects(CADRE):
+			v.draw_line(p,q,Color("081a27d6"),5,true)
+			v.draw_dashed_line(p,q,cote,2.4,8,true,true)
+		p=q
+	if CADRE.has_point(p):
+		v.draw_arc(p,12,0,TAU,42,cote,2.5,true)
+		v.draw_arc(p,17,0,TAU,42,Color(cote,.6),1,true)
+
+func flottes(v):
+	marques.clear()
+	if not active:
+		return
+	var j = v.jeu
+	for f in escadres.values():
+		if offre and int(f.id)==flotte:
+			trace(v,f,TURQUOISE,offre.route)
+		else:
+			trace(v,f,SABLE,f.route)
+	var reserves := []
+	var etiquettes := []
+	for u in j.troupes.values():
+		reserves.append(Rect2(v.fanion(u)-Vector2(90,18),Vector2(180,36)))
+	for f in contacts+escadres.values():
+		var p: Vector2 = j.terrain.ecran(position(j,f) if f.moi else f.p)
+		if not CADRE.has_point(p):
+			continue
+		var choisie: bool = f.moi and int(f.id)==flotte
+		var mobile: bool = f.moi and not f.route.is_empty()
+		var echelle := clampf(.55+j.terrain.zoom*.069,.54,1.6) if f.moi else .55
+		var sens := -1 if mobile and j.terrain.ecran(f.route[0]).x<p.x else 1
+		var couleur := BLEU if f.moi else (ROUGE if f.hostile else SABLE)
+		if choisie:
+			v.draw_arc(p,26*echelle,0,TAU,52,SABLE,1.6,true)
+		if mobile:
+			var dir: Vector2 = (p-j.terrain.ecran(f.route[0])).normalized()
+			for i in [-1,1]:
+				var normal: Vector2 = dir.orthogonal()*i
+				v.draw_line(p,p+echelle*(dir*65+normal*15),Color("ddf3d696"),2.2*echelle,true)
+		navire(v,p,echelle,sens,couleur,j.temps if j.vitesse else 0)
+		var r := Rect2(p-Vector2(28,46)*echelle,Vector2(56,49)*echelle)
+		reserves.append(r)
+		marques.push_front({"f":f,"rect":r})
+		var ancre := Vector2(p.x,r.position.y)
+		if choisie:
+			etiquettes.push_front([f,ancre])
+		elif j.terrain.zoom>=2.4:
+			etiquettes.append([f,ancre])
+	for paire in etiquettes:
+		etiquette(v,paire[0],paire[1],reserves)
+
+func etiquette(v,f: Dictionary,p: Vector2,reserves: Array):
+	# Seul le libellé se décale. La coque conserve sa position géographique exacte.
+	var choisie: bool = f.moi and int(f.id)==flotte
+	var texte: String = f.nom+("  ·  %d"%f.nombre if f.nombre!=null else "")
+	var w: float = v.gras.get_string_size(texte,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+25
+	var rect := Rect2(p.x-w/2,p.y-34,w,28)
+	for i in 5:
+		var libre := true
+		for r in reserves:
+			if rect.grow(3).intersects(r):
+				libre = false
+				break
+		if libre:
+			break
+		if i==4 and not choisie:
+			return
+		rect.position.y -= 34
+	if rect.end.y<p.y-10:
+		v.draw_line(p,Vector2(p.x,rect.end.y),TRAIT,1.1,true)
+	v.boite(rect,ENCRE,SABLE if choisie else TRAIT,3,true)
+	v.mot(rect.get_center()+Vector2(0,5),texte,14,IVOIRE,v.gras,true)
+	reserves.append(rect)
+	marques.push_front({"f":f,"rect":rect})
+
+func cadre(v,r: Rect2):
+	v.boite(r,FOND,SABLE,7,true)
+	v.zone(r,"fond")
+
+func court(v,s: String,largeur: float) -> String:
+	return v.jeu.armees.court(v,s,largeur,15)
+
+func panneau(v):
+	if not active:
+		return
+	var j = v.jeu
+	var f: Dictionary = escadres.get(flotte,{})
+	if f:
+		fiche(v,f)
+	if arsenal:
+		chantier(v)
+	elif offre:
+		cadre(v,Rect2(475,725,646,150))
+		v.mot(Vector2(798,760),("Poursuivre  ·  " if offre.poursuite else "Cap sur  ·  ")+offre.nom,24,IVOIRE,v.titre,true)
+		var phrase := "%.0f km   ·   %.1f jours estimés"%[offre.km,offre.jours]
+		phrase += "   ·   "+("Cabotage" if f.mode=="cote" else "Haute mer")
+		if f.heures>0:
+			phrase += "   ·   + %d h au port"%f.heures
+		v.mot(Vector2(798,793),phrase.replace(".",","),17,TURQUOISE,v.gras,true)
+		v.bouton(Rect2(494,811,196,45),"mer:annuler","Annuler  ·  Échap")
+		v.bouton(Rect2(703,811,396,45),"mer:confirmer","Confirmer le cap  ·  Entrée",true,17)
+	else:
+		cadre(v,Rect2(475,774,646,101))
+		if f:
+			v.mot(Vector2(798,806),"Clic droit pour naviguer   ·   Clic gauche sur un port pour son chantier",16,IVOIRE,v.texte,true)
+			v.bouton(Rect2(495,821,174,36),"mer:suivre","Suivre  ·  F",suivi)
+			if f.mission=="poursuite":
+				v.bouton(Rect2(677,821,152,36),"mer:halte","Cesser la poursuite",false,14)
+			elif not f.route.is_empty():
+				v.bouton(Rect2(677,821,152,36),"mer:halte","Faire halte")
+			elif f.port and j.villes.has(f.port) and j.villes[f.port].pays==j.campagne.pays:
+				v.bouton(Rect2(677,821,152,36),"mer:chantier:"+f.port,"Chantier")
+			v.bouton(Rect2(836,821,265,36),"pause","Reprendre  ·  Espace" if j.vitesse==0 else "Pause  ·  Espace",true)
+		else:
+			v.mot(Vector2(798,807),"Aucune flotte. Cliquez sur un port du royaume pour ouvrir son chantier.",16,IVOIRE,v.texte,true)
+			v.bouton(Rect2(664,820,268,37),"marine","Retour aux armées  ·  N",true)
+	var avis: String = message if j.temps<fin else ""
+	if j.temps<j.fin_avis and not avis:
+		avis = j.avis
+	if avis:
+		var s := court(v,avis,852)
+		var w: float = v.texte.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+52
+		v.boite(Rect2(800-w/2,103,w,44),FOND,SABLE,20,true)
+		v.mot(Vector2(800,131),s,15,IVOIRE,v.texte,true)
+
+func fiche(v,f: Dictionary):
+	var j = v.jeu
+	cadre(v,Rect2(24,511,432,364))
+	v.mot(Vector2(46,543),"MARINE ROYALE",16,SABLE,v.titre)
+	if escadres.size()>1:
+		v.bouton(Rect2(213,520,124,31),"mer:autre","Autre flotte  ›",false,14)
+	v.bouton(Rect2(345,520,96,31),"marine","Fermer  ·  N",false,13)
+	v.draw_line(Vector2(43,563),Vector2(438,563),TRAIT)
+	navire(v,Vector2(74,625),.97,1,BLEU,j.temps if j.vitesse else 0)
+	v.mot(Vector2(116,593),v.jeu.armees.court(v,f.nom,315,22,v.titre),22,IVOIRE,v.titre)
+	var ou: String = f.zone
+	if j.villes.has(f.port):
+		ou = ("À l’abri à " if f.abri else "Au port de ")+j.villes[f.port].nom
+	elif f.route:
+		var destination: String = j.villes[f.destination].nom if j.villes.has(f.destination) else "le point choisi"
+		ou = "Vers "+destination+("  ·  %.1f j"%f.jours).replace(".",",")
+	if f.mission:
+		ou += "  ·  "+str({"patrol":"Patrouille","hunt":"Chasse","poursuite":"Poursuite"}.get(f.mission,"En mission"))
+	v.mot(Vector2(116,618),court(v,ou,317),15,PALE)
+	v.mot(Vector2(45,654),court(v,f.composition,380),15,IVOIRE)
+	v.mot(Vector2(45,681),"%.0f km/j   ·   %d j d’eau   ·   %d j de vivres"%[f.vitesse,maxf(f.eau,0),f.vivres],16,SABLE,v.gras)
+	v.bouton(Rect2(43,698,123,36),"mer:cote","Cabotage",f.mode=="cote",14)
+	v.bouton(Rect2(173,698,123,36),"mer:large","Haute mer",f.mode=="large",14)
+	if f.refuge and f.bord.is_empty() and f.heures==0:
+		v.bouton(Rect2(303,698,135,36),"mer:abri","Réarmer" if f.abri else "Mettre à l’abri",false,14)
+	elif f.patrouille and f.route.is_empty() and (f.debarquer or f.disponibles):
+		v.bouton(Rect2(303,698,135,36),"mer:patrouille","Patrouiller",f.mission=="patrol",14)
+	var effet := "Longer la côte renouvelle la réserve d’eau."
+	if f.mode=="large":
+		effet = "Au large, surveillez l’eau et les tempêtes."
+	v.mot(Vector2(45,760),effet,15,PALE)
+	v.draw_line(Vector2(43,775),Vector2(438,775),TRAIT)
+	var bord: String = "À bord  ·  %d / %d places"%[f.charge,f.capacite] if f.capacite else "Aucune place de transport"
+	if f.bord:
+		bord += "   ·   "+", ".join(f.bord)
+	v.mot(Vector2(45,799),court(v,bord,387),15,IVOIRE)
+	if f.heures>0:
+		v.mot(Vector2(45,840),"Manœuvre en cours   ·   Encore %d h"%f.heures,16,SABLE,v.gras)
+	elif f.disponibles:
+		var a: Dictionary = f.disponibles[numero_bord%f.disponibles.size()]
+		v.bouton(Rect2(43,816,245,39),"mer:embarquer",v.jeu.armees.court(v,"Embarquer "+a.nom,230,15,v.gras),false,15)
+		if f.disponibles.size()>1:
+			v.bouton(Rect2(297,816,141,39),"mer:general","Autre armée  ›",false,14)
+		elif f.debarquer:
+			v.bouton(Rect2(297,816,141,39),"mer:debarquer","Débarquer",false,14)
+	elif f.debarquer:
+		v.bouton(Rect2(43,816,395,39),"mer:debarquer","Débarquer les troupes",true)
+	elif f.patrouille and not f.abri and f.route.is_empty():
+		v.bouton(Rect2(43,816,166,39),"mer:patrouille","Patrouiller",f.mission=="patrol")
+		v.bouton(Rect2(216,816,222,39),"mer:chasse","Chasser les pirates",f.mission=="hunt")
+	else:
+		var consigne := "Amenez une armée au même port pour embarquer."
+		if not f.capacite:
+			consigne = "Les flûtes permettent d’embarquer des troupes."
+		elif f.abri:
+			consigne = "Réarmez la flotte pour embarquer une armée."
+		elif f.bord:
+			consigne = "Approchez de la côte pour débarquer."
+		v.mot(Vector2(45,841),consigne,15,PALE)
+
+func chantier(v):
+	var j = v.jeu
+	cadre(v,Rect2(475,438,646,437))
+	v.mot(Vector2(503,481),"Chantier de "+j.villes[arsenal.port].nom,25,IVOIRE,v.titre)
+	v.bouton(Rect2(967,453,134,38),"mer:annuler","Fermer  ·  Échap",false,14)
+	v.mot(Vector2(504,517),"Trésor   ·   "+v.entier(j.campagne.or)+" or",16,SABLE,v.gras)
+	for q in j.campagne.chantiers:
+		if q.ville==arsenal.port:
+			v.mot(Vector2(798,672),"%s en construction  ·  %d j restants"%[q.nom,q.jours],21,PALE,v.titre,true)
+			return
+	if arsenal.tarifs.is_empty():
+		v.mot(Vector2(798,672),"Le chantier est indisponible.",20,PALE,v.titre,true)
+		return
+	var y := 539
+	for s in arsenal.tarifs:
+		v.boite(Rect2(498,y,600,57),ENCRE,TRAIT)
+		v.mot(Vector2(514,y+24),s.nom,17,IVOIRE,v.gras)
+		if s.refus:
+			var motif: String = "Dépôt hors de portée" if s.refus.contains("aucun hub") else s.refus
+			v.mot(Vector2(514,y+45),court(v,motif,555),15,PALE)
+		else:
+			v.mot(Vector2(514,y+45),"%d jours   ·   %s"%[s.jours,s.besoin],15,PALE)
+			v.bouton(Rect2(884,y+8,201,41),"mer:construire:"+s.id,"Commander  ·  %d or"%s.cout)
+		y+=63

@@ -4,8 +4,14 @@ const Carte = preload("res://terrain.gd")
 const Pont = preload("res://liaison.gd")
 const Vue = preload("res://etat_major.gd")
 var terrain := Carte.new()
+var session := preload("res://session.gd").new()
+var cartes := preload("res://cartographe.gd").new()
 var pont := Pont.new()
 var vue := Vue.new()
+var marine := preload("res://marine.gd").new()
+var armees := preload("res://armees.gd").new()
+var bataille := preload("res://bataille.gd").new()
+var conseil := preload("res://conseil.gd").new()
 var campagne := {}
 var villes := {}
 var troupes := {}
@@ -16,6 +22,8 @@ var reprise := 1
 var compteur := 0.0
 var temps := 0.0
 var projet := {}
+var numero := 0
+var avertissement := false
 var suivi := false
 var survol := ""
 var glisse := false
@@ -25,18 +33,26 @@ var fin_avis := 0.0
 var journal := []
 var essai
 var marche := false
-var page := 0
+var coop := {}
+var dernier_releve := 0.0
+var partenaire := false
 const POINT := "user://essai-1607-v1.json"
 
 func _ready():
 	add_child(terrain)
+	cartes.init(terrain)
 	add_child(vue)
 	vue.jeu = self
+	conseil.jeu = self
+	add_child(conseil)
+	bataille.jeu = self
+	add_child(bataille)
 	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
 	pont.incident.connect(func(msg): vitesse=0; annoncer(msg,3600))
 	pont.arrivee.connect(reception)
 	pont.ouvrir(POINT)
-	if "--controle" in OS.get_cmdline_user_args() or "--mesure" in OS.get_cmdline_user_args():
+	var banc := ["--cadences","--complet","--duo","--geographie","--controle","--mesure"]
+	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
 		essai = load("res://controle.gd").new()
 		add_child(essai)
 		essai.commencer(self)
@@ -49,9 +65,23 @@ func annoncer(msg: String, duree:=3.5):
 	fin_avis = temps+duree
 
 func reception(cmd: Dictionary, r: Dictionary, ms: float):
-	if cmd.type in ["secteur","sonde"]:
-		terrain.recevoir(r)
+	if session.recevoir(self,cmd,r):
 		return
+	if r.has("identique"):
+		return
+	if r.has("coop"):
+		coop=r.coop
+		partenaire=coop.poste=="invite"
+		if not projet.is_empty() and r.jour!=projet.jour:
+			annuler()
+			annoncer("L’horloge a avancé. Préparez le trajet en pause.")
+	if bataille.recevoir(cmd,r):
+		return
+	marine.recevoir(self,cmd,r)
+	armees.recevoir(self,cmd,r)
+	if r.has("proprietaires"):
+		terrain.geo.frontieres(r.proprietaires)
+		terrain.paysage.camera(true)
 	if r.has("partie"):
 		var etape := {"schema":1,"partie":r.partie,"centre":[terrain.centre.x,terrain.centre.y],
 			"zoom":terrain.zoom,"choix":choix,"journal":journal}
@@ -68,21 +98,22 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		annoncer(r.refus)
 		return
 	if r.has("prevu"):
-		if choix == int(r.prevu.id) and vitesse==0:
+		if choix == int(r.prevu.id) and vitesse==0 and cmd.get("numero",numero)==numero and not (aide or marche or conseil.visible):
 			projet = r.prevu
 		return
 	if r.has("lieux"):
+		cartes.effacer()
 		villes.clear()
 		for n in r.lieux:
 			villes[n.id] = n
-		choix = int(r.chefs[0])
+		choix = int(r.chefs[0]) if r.chefs.size() else 0
 		marche = false
-		terrain.calcul = false
-		terrain.delai = 0.0
-		avis = ""
+		if cmd.type!="importer":
+			avis = ""
+			fin_avis=0.0
 		troupes.clear()
 		compteur = 0
-		projet.clear()
+		annuler()
 		suivi = false
 		journal.clear()
 		if cmd.type == "charger":
@@ -90,11 +121,17 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			choix=int(cmd.etape.choix)
 			journal=cmd.etape.journal
 			annoncer("Point de reprise chargé   ·   "+r.date)
+		if cmd.type=="importer":
+			terrain.situer([0,0],3)
 		if cmd.type == "reprise":
 			terrain.situer([0,0],3)
 			annoncer("Retour au 1er mars 1607")
 	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
 	campagne.merge(r,true)
+	if r.has("proprietaires"):
+		for n in villes.values():
+			if n.has("i") and n.i<r.proprietaires.size():
+				n.pays=r.proprietaires[int(n.i)]
 	terrain.vision(r.vision)
 	var nouvelles := {}
 	for u in r.unites:
@@ -102,7 +139,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			continue
 		var id := int(u.id)
 		var ancien: Dictionary = troupes.get(id,{})
-		if not ancien.is_empty() and ancien.vers!="" and u.route.is_empty() and ancien.route.size()>0:
+		if not ancien.is_empty() and u.route.is_empty() and ancien.route.size()>0 and not r.has("halte"):
 			var lieu: String = villes[u.lieu].nom if villes.has(u.lieu) else "en chemin"
 			annoncer(u.nom + (" à " if u.lieu==ancien.vers else " arrêté · ")+lieu+"   ·   "+r.date,6)
 			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"km":u.km,"hommes":u.hommes})
@@ -114,15 +151,24 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			mouvements.erase(id)
 		nouvelles[id] = u
 	troupes = nouvelles
-	if cmd.type=="marche" or cmd.type=="signer":
-		marche = true
-		page = 0
+	if not troupes.has(choix):
+		choix = int(troupes.keys()[0]) if not troupes.is_empty() else 0
+		annuler()
+		suivi = false
+	if r.has("halte"):
+		vitesse=0
+		annoncer("Halte ordonnée   ·   "+r.date)
 	if r.has("ordre"):
 		journal.append({"jour":r.jour,"ordre":r.ordre,"ms":ms})
-		annoncer(troupes[int(r.ordre.id)].nom+" vers "+villes[r.ordre.vers].nom+"   ·   Espace pour démarrer")
+		annoncer(troupes[int(r.ordre.id)].nom+"   ·   "+r.ordre.get("nom","En campagne")+"   ·   Espace pour démarrer")
 	if r.arret:
 		vitesse=0
-		annoncer("Fin de l’essai   ·   R pour reprendre au 1er mars",3600)
+		if coop.get("fin",false):
+			annoncer("Partenaire déconnecté"+("" if partenaire else "   ·   F5 pour conserver la partie"),3600)
+		elif coop.get("occupe",false):
+			annoncer("L’hôte conduit la bataille.",5)
+		else:
+			annoncer("Campagne suspendue",5)
 	centrer_suivi()
 
 # Interpoler les deux derniers relevés connus, sans jamais dépasser le dernier.
@@ -143,39 +189,77 @@ func centrer_suivi():
 			terrain.ajuster()
 
 func rythme(n: int):
-	if not pont.pret or campagne.arret or aide or marche:
+	if not pont.pret or campagne.arret or aide or marche or conseil.visible or partenaire:
 		return
 	if n > 0:
-		projet.clear()
+		annuler()
 		reprise = n
 	vitesse = n
 
 func selection(id: int, recentrer: bool):
 	if not troupes.has(id):
 		return
-	projet.clear()
+	cartes.effacer()
+	annuler()
 	choix = id
 	suivi = false
 	if recentrer:
 		terrain.situer(troupes[id].p,maxf(3.0,terrain.zoom))
 
-func proposer(id: String):
+func proposer(id: String, point=null, via:=""):
 	if not pont.pret or campagne.arret or not troupes.has(choix):
 		return
 	rythme(0)
-	projet.clear()
-	pont.ajouter({"type":"apercu","id":choix,"vers":id})
+	cartes.effacer()
+	annuler()
+	pont.ajouter({"type":"apercu","id":choix,"vers":id,"point":point,"zoom":terrain.zoom,"via":via,"numero":numero})
+
+func annuler():
+	numero+=1
+	projet={}
+	avertissement=false
+
+func autre():
+	if not projet.has("comparaison"):
+		return
+	var proposition: Dictionary = projet.comparaison
+	projet.erase("comparaison")
+	proposition.comparaison=projet
+	projet=proposition
+	avertissement=false
 
 func confirmer():
 	if projet.is_empty() or not pont.pret:
 		return
-	pont.ajouter({"type":"ordre","id":choix,"vers":projet.vers})
-	projet = {}
+	if projet.get("autorisation")!=null and not avertissement:
+		avertissement=true
+		return
+	var ordre := {"type":"ordre","id":choix,"vers":projet.vers}
+	for cle in ["via","point","zoom","autorisation","jour"]:
+		if projet.has(cle):
+			ordre[cle]=projet[cle]
+	pont.ajouter(ordre)
+	annuler()
 
 func action(cle: String):
+	if not coop.is_empty():
+		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","pluie","pause"]):
+			annoncer("Commande indisponible sur ce poste en coopération")
+			return
+	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
+		return
 	match cle:
-		"sauver":
+		"gestion": session.ouvrir(self)
+		"batailles": bataille.ouvrir()
+		"liste": vue.page_arm += 1
+		"conseil":
 			if pont.pret and not campagne.arret:
+				vitesse = 0
+				glisse = false
+				annuler()
+				conseil.ouvrir()
+		"sauver":
+			if pont.pret and (not campagne.arret or coop.get("fin",false)):
 				vitesse=0
 				pont.ajouter({"type":"sauver"})
 		"charger":
@@ -186,20 +270,12 @@ func action(cle: String):
 			var etape = JSON.parse_string(FileAccess.get_file_as_string(POINT))
 			if (etape is Dictionary and etape.get("schema")==1 and etape.get("partie") is String
 				and etape.get("centre") is Array and etape.centre.size()==2 and etape.get("journal") is Array
-				and etape.get("choix") in campagne.chefs and etape.get("zoom",0)>=.38 and etape.zoom<=64):
+				and (etape.get("choix") is float or etape.get("choix") is int) and etape.get("zoom",0)>=.38 and etape.zoom<=64):
 				var empreinte: String = etape.partie.sha256_text()
 				etape.erase("partie")
 				pont.ajouter({"type":"charger","empreinte":empreinte,"etape":etape})
 			else:
 				annoncer("Point de reprise invalide")
-		"compagnies":
-			if pont.pret and not campagne.arret:
-				vitesse = 0
-				projet.clear()
-				pont.ajouter({"type":"marche","id":choix})
-		"fermer": marche=false
-		"avant": page-=1
-		"apres": page+=1
 		"aide":
 			vitesse = 0
 			aide = not aide
@@ -223,46 +299,75 @@ func action(cle: String):
 			pont.ajouter({"type":"pluie","active":campagne.meteo.is_empty()})
 		"pause":
 			rythme(reprise if vitesse==0 else 0)
+		"variante": autre()
+		"halte":
+			vitesse=0
+			annuler()
+			pont.ajouter({"type":"halte","id":choix})
 		"valider":
 			confirmer()
 		"annuler":
-			projet.clear()
+			annuler()
 		"marche":
 			if troupes.has(choix):
 				var unite: Dictionary = troupes[choix]
-				proposer("paris" if choix==int(campagne.chefs[1]) or unite.lieu=="rouen" else "rouen")
+				proposer("paris" if choix!=int(campagne.chefs[0]) or unite.lieu=="rouen" else "rouen")
 		_:
-			if cle.begins_with("b:") and pont.libre():
-				pont.ajouter({"type":"signer","id":choix,"bande":cle.substr(2).to_int()})
 			if cle.begins_with("v"):
 				rythme(cle.substr(1).to_int())
 			if cle.begins_with("a:"):
 				selection(cle.substr(2).to_int(),true)
 
 func _input(event):
-	if event is InputEventKey and event.pressed and not event.echo:
-		if marche:
-			if event.keycode==KEY_ESCAPE:
-				action("fermer")
+	if session.ouverte:
+		session.entree(self,event)
+		return
+	if conseil.visible:
+		conseil.entree(event)
+		return
+	if not aide and not marche and not bataille.visible and cartes.clavier(self,event):
+		return
+	if not coop.is_empty() and not (aide or marche or bataille.visible) and event is InputEventKey and event.pressed:
+		if event.keycode in [KEY_N,KEY_B] or (partenaire and event.keycode==KEY_T):
+			annoncer("Commande indisponible en coopération")
 			return
+	if not aide and not bataille.visible and armees.entree(self,event):
+		return
+	if not aide and not marche and bataille.gerer(event):
+		return
+	if coop.is_empty() and not aide and not marche and marine.entree(self,event):
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
 		if aide:
 			if event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
 				action("aide")
 			return
 		match event.keycode:
-			KEY_ESCAPE: projet.clear(); suivi=false
+			KEY_ESCAPE: annuler(); suivi=false
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
+			KEY_TAB: autre()
+			KEY_H:
+				if troupes.has(choix) and not troupes[choix].route.is_empty():
+					action("halte")
 			KEY_SPACE: action("pause")
 			KEY_A: action("europe")
 			KEY_P: action("paris")
 			KEY_L: action("lyon")
 			KEY_O: action("rouen")
 			KEY_F: action("suivre")
-			KEY_R: action("reprise")
+			KEY_R:
+				if coop.is_empty():
+					session.ouvrir(self)
+					session.action(self,"reprise")
+			KEY_F2: action("gestion")
 			KEY_F1: action("aide")
 			KEY_F5: action("sauver")
-			KEY_F9: action("charger")
+			KEY_F9:
+				if coop.is_empty():
+					session.ouvrir(self)
+					session.action(self,"charger")
 			KEY_C: action("compagnies")
+			KEY_G: action("conseil")
 			KEY_1: rythme(1)
 			KEY_2: rythme(4)
 			KEY_3: rythme(10)
@@ -281,10 +386,6 @@ func _input(event):
 			return
 		var pos: Vector2 = event.position
 		var cle: String = vue.cible(pos)
-		if marche:
-			if (cle in ["fermer","avant","apres"] or cle.begins_with("b:")) and event.button_index==MOUSE_BUTTON_LEFT:
-				action(cle)
-			return
 		if aide:
 			if cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
 				action("aide")
@@ -301,15 +402,26 @@ func _input(event):
 				suivi = false
 				terrain.pointer(pos,pow(1.25,event.factor*(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)))
 			MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT:
+				if cartes.mesurer:
+					if event.button_index==MOUSE_BUTTON_LEFT:
+						cartes.point(pos)
+					else:
+						cartes.effacer()
+					return
+				if event.button_index==MOUSE_BUTTON_LEFT:
+					var figurine := armees.cible(pos)
+					if figurine and troupes.has(figurine):
+						selection(figurine,false)
+						return
 				for id in troupes:
 					if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
 						selection(id,false)
 						return
 				var lieu := ""
-				var distance := 33.0
+				var distance := INF
 				for n in villes.values():
 					var d := terrain.ecran(n.p).distance_to(pos)
-					if d < distance:
+					if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
 						lieu = n.id
 						distance = d
 				if lieu!="":
@@ -319,22 +431,33 @@ func _input(event):
 					elif event.button_index==MOUSE_BUTTON_RIGHT:
 						proposer(lieu)
 					else:
-						annoncer(villes[lieu].nom+"   ·   Clic droit pour préparer une marche")
+						cartes.examiner(villes[lieu].p,villes[lieu])
 				else:
-					projet.clear()
+					if event.button_index==MOUSE_BUTTON_LEFT:
+						cartes.examiner(terrain.carte(pos))
+						annuler()
+					else:
+						var v := terrain.carte(pos)
+						proposer("",[v.x,v.y])
 
 func _process(dt):
 	temps += dt
 	terrain.avancer(dt)
 	pont.lire()
+	if bataille.visible:
+		return
 	if vitesse>0 and pont.pret:
 		compteur += minf(dt,0.1)*vitesse*64.0/campagne.secondesParJour
 		if compteur>=1 and pont.libre():
 			var n := mini(4,int(compteur))
 			compteur -= n
 			pont.ajouter({"type":"pas","n":n})
+	if not coop.is_empty() and not coop.fin and pont.libre() and (partenaire or vitesse==0):
+		if temps-dernier_releve>=(.2 if partenaire else .6):
+			dernier_releve=temps
+			pont.ajouter({"type":"actualiser"})
 	if not vitesse:
 		mouvements.clear()
 	centrer_suivi()
-	terrain.requetes(pont,dt,suivi)
+	marine.avancer(self)
 	vue.queue_redraw()

@@ -1,71 +1,122 @@
-# V31 · Campagne Godot 4
+# BRAVE NEW WORLD · Campagne Godot 4
 
-Branche de travail isolée pour la migration de BRAVE NEW WORLD. La campagne de référence
-est celle de main à 774dfb09fd1e63f4fbdc2c27f1a1a9657a8accd7. France, 1er mars 1607.
-Les pages de jeu, le lanceur, les clés de sauvegarde et le prototype de bataille
-de la plaine du Pô restent inchangés. Aucune publication Windows.
+Ce projet est la base de migration de la campagne de 1607. Le chemin historique
+`prototypes/campagne31` reste valable. Point de départ de la branche de travail,
+`774dfb09fd1e63f4fbdc2c27f1a1a9657a8accd7` sur main. Les scènes, les données
+et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
+et le canal de mise à jour restent indépendants.
 
-## Parcours jouable
+## Édition candidate V40
 
-Voir [JOUER.txt](JOUER.txt). Le joueur commence en pause à Paris. Il peut parcourir
-l'Europe, suivre un général, comparer des destinations avant de s'engager, détourner
-une colonne, engager une compagnie à solde fixe, enregistrer et reprendre son essai.
-Deux armées françaises, 20 villes de destination françaises au départ, 40 jours au
-maximum. Une bataille ou une fin de partie interrompt l'expérience.
+Le [guide du joueur](JOUER.txt) décrit les deux lanceurs Windows. La partie
+commence le 1er mars 1607, en France, en pause. La limite de 40 jours de
+l’essai V31 est levée. Les rencontres peuvent se jouer dans Godot. Le jeu
+n’est pas diffusé par F10. La première édition est réservée à la validation
+du parcours en France. Les autres scénarios, les salons Internet, la carrière
+de capitaine libre et l’intégralité des fenêtres de la campagne restent dans
+la version stable. Une décision de diffusion demande une validation séparée.
 
-## Partage des responsabilités
+| Étape | Code principal | Vérification reproductible |
+| --- | --- | --- |
+| V32 · Géographie | geographie.gd, relief.gdshader, outils/geographie.cjs | valider-cotes.cjs, comparaison LAEA de chaque ville |
+| V33 · Politique | cartographe.gd, terrain.gd | capitales, provinces, inversions et mesure directe |
+| V34 · Paysages | paysage.gd, relief.gdshader | plans à échelle constante, routes et couverture du terrain |
+| V35 · Commandement | armees.gd, marine.gd | levées, colonnes, compagnies, embarquement et traversée |
+| V36 · Interface | campagne.gd, etat_major.gd, outils/itineraires.cjs | ordre, étape, halte, annulation, recherche et fenêtres |
+| V37 · Conseil | conseil.gd, outils/conseil.cjs | comparaison des registres et des décisions du jeu web |
+| V38 · Batailles | bataille.gd, outils/bataille.cjs | terre et mer, exercices et retour avec pertes |
+| V39 · Continuité | session.gd, outils/archives.cjs, synchro.cjs, versions.py | import sur copie, coopération et retour arrière |
+| V40 · Conditionnement | outils/portable.py, JOUER.txt | ouverture hors ligne, empreintes et version précédente conservée |
 
-- Godot 4.7.2 standard exécute la scène 2D, le déplacement au bouton central,
-  le zoom continu de 0,38 à 64, la sélection, les couches de terrain, le voile,
-  les localités, les colonnes et les commandes. La caméra travaille en coordonnées
-  nord relatives à Paris. Les kilomètres LAEA restent du côté de la simulation.
-- Le processus enfant Node ouvre l'édition hors ligne dans un Chromium isolé
-  sans réseau. Seule cette page en mémoire reçoit l'accès de test. La liaison
-  échange du JSON version 1 sur les flux standard privés. Aucun port en écoute.
-  Les requêtes de marche ne transmettent que des identifiants. Le jeu contrôle
-  le général, la destination et le trajet, puis appelle plan, order et tick.
-  Pas de double horloge. Une journée vaut 18 s à ×1, découpée en 64 pas.
-- Les vues précalculées sont des couches du jeu de référence, exportées avec
-  atlas.cjs sans interface, troupes, pluie, noms de villes ni brouillard. Les noms
-  des pays sont intégrés au niveau politique. Les bâtiments et le relief restent
-  des images 2D. Le navigateur peut préparer d'autres secteurs à la demande.
-  Le cache additionnel garde huit cadres au plus. Il peut rester du flou aux
-  raccords ou le temps de préparer le nouveau secteur. L'éclairage est fixé à 9 h.
-- Les empreintes du champ de vision viennent de vsMask et les contacts de visOfArmy.
-  Le rendu du masque utilise une approximation affine locale. Les garnisons,
-  les flottes, la diplomatie et les batailles ne disposent pas encore de leur
-  interface native. Pas de multijoueur Godot ni d'import de sauvegardes personnelles.
-- Le marché n'est initialisé qu'à son ouverture, comme en campagne. Les engagements
-  utilisent libres.signer. Le point de reprise local de l'essai contient le JSON du
-  jeu, la caméra, le général et le journal. F5 remplace ce point. F9 le recharge.
-  Les données d'essai livrées ont été créées sur des profils vierges.
+## Une seule campagne
 
-## Reproduire depuis la racine du dépôt
+Godot 4.7.2 standard, en compatibilité OpenGL, gère les entrées, la carte,
+les fenêtres et le rendu des batailles. Le processus Node ouvre le moteur
+d’origine dans Chromium sans fenêtre, avec un contexte neuf, sur fichiers
+locaux. La liaison privée échange des lignes JSON version 1. Les seules
+commandes acceptées sont celles interprétées par les adaptateurs JavaScript.
+Les fonctions sérialisées des outils s’exécutent dans la fermeture des pages
+de test. Le portage ne réécrit pas les pages du joueur. En solo aucun serveur
+n’écoute. En coopération deux fenêtres se raccordent à un processus local
+par un tube Windows et des clés à usage unique.
 
-Installer Playwright 1.63.0 dans outils/controle et son Chromium headless shell,
-avec Node 22. Préparer le répertoire de dépendances décrit par installeur/preparer_jeu.py.
-Définir NODE_PATH vers outils/controle/node_modules, BNW_NODE vers le binaire Node,
-BNW_MONDE vers une édition **de test** hors ligne et BNW_MESURES vers un dossier neuf.
-Godot utilise le mode de compatibilité OpenGL. Pour les essais, isoler aussi APPDATA
-et LOCALAPPDATA. Les tests graphiques demandent une surface de rendu hors écran.
+La simulation conserve l’autorité sur les coûts, la visibilité, les ordres,
+les chemins, les batailles, les sauvegardes et le calendrier. Les positions
+d’une colonne sont interpolées entre les deux derniers états reçus. La pause
+et la sauvegarde emploient les coordonnées de la simulation. Une journée vaut
+18 secondes à vitesse normale. Le trajet avec étape assemble deux chemins
+légaux calculés par le même planificateur. Le moteur peut les interrompre.
+L’estimation au départ est révisable, notamment quand la fatigue dépasse 70.
+
+La caméra utilise les axes nord du jeu et les ordres les kilomètres LAEA.
+Le relief global à 6 km est complété par une fenêtre mobile de 6 × 6 secteurs
+de 192 km, décompressée en arrière-plan. Le relief fin est à 1,5 km et le
+masque côtier à 500 m. La bande orientale utilise les données spécifiques
+du jeu. Les propriétaires sont actualisés depuis la simulation. Les cours
+d’eau, les axes routiers et les frontières utilisent les tracés de la
+campagne. Les plans transparents des villes proviennent de ses fonctions de
+dessin au 1er mars et gardent leur échelle. Leur aspect initial et les motifs
+de culture ne reproduisent pas encore tous les changements de saison ou
+d’urbanisme du moteur web. Les JPG de la V31 restent dans Git pour référence
+et ne font plus partie de l’édition jouable. Sources, attributions et limites
+d’usage dans [le format de la carte](../../outils/carte/FORMAT.md).
+
+## Reproduire une copie locale
+
+À partir de la racine du dépôt, préparer les bibliothèques du jeu avec la
+procédure de [l’édition Windows](../../installeur/preparer_jeu.py). Utiliser
+Node 22, Playwright 1.63.0 et son Chromium headless shell. Définir NODE_PATH
+vers outils/controle/node_modules, PLAYWRIGHT_BROWSERS_PATH vers le cache
+des navigateurs, BNW_NODE vers le binaire Node, GODOT vers le moteur standard
+et BNW_MONDE vers une nouvelle édition hors ligne de test. Les scripts
+attendent des chemins absolus. Affecter à BNW_MESURES un répertoire de sortie
+neuf. Sur Windows, isoler APPDATA et LOCALAPPDATA pour les contrôles. Lancer
+les essais graphiques en arrière-plan avec une fenêtre masquée.
 
 ```sh
 python3 outils/assembler.py --verifier
 python3 outils/hors-ligne.py "$VENDOR" "$BNW_MONDE"
-node prototypes/campagne31/outils/reference.cjs
-# Facultatif, recrée les couches de terrain et les captures de référence
-node prototypes/campagne31/outils/atlas.cjs
-"$GODOT" --path prototypes/campagne31 --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy -- --controle
-node prototypes/campagne31/outils/valider.cjs
-"$GODOT" --path prototypes/campagne31 --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy -- --mesure
-node prototypes/campagne31/outils/bilan.cjs
+node prototypes/campagne31/outils/geographie.cjs
+python3 prototypes/campagne31/outils/portable.py --help
 ```
 
-Pour le paquet de développement Windows, utiliser outils/portable.py --help
-dans ce répertoire. Fournir le moteur Godot standard, Node avec sa licence,
-les deux paquets Playwright, le répertoire des navigateurs Playwright et les
-fichiers Godot-LICENSE.txt et Godot-Tiers.txt (licence et avis du moteur).
-La copie de travail n'embarque pas les exécutables dans Git.
+L’export génère le répertoire ignoré `donnees` à partir du moteur 1607 du
+même dépôt. Il est nécessaire avant la première ouverture depuis les sources.
+La portable inclut ces données, la carte et les dépendances. Fournir à
+portable.py Godot, Node avec son fichier LICENSE, les modules Playwright,
+le cache Chromium et le répertoire contenant Godot-LICENSE.txt et
+Godot-Tiers.txt. La destination doit être neuve. Les exécutables et les
+parties du joueur restent hors de Git.
+
+## Contrôles
+
+Exécuter depuis ce dossier les scripts de `outils`. Les arguments de jeu
+viennent après le séparateur `--` de Godot. Les captures utilisent une surface
+1600 × 900 et le pilote audio Dummy.
+
+| Vérification | Point d’entrée |
+| --- | --- |
+| Commandes de base et sauvegarde | `--controle`, puis `node outils/valider.cjs` |
+| Carte et zoom | `--geographie`, `node outils/valider-cotes.cjs` |
+| Détour, distance et reprise | `--complet`, `node outils/valider-itineraires.cjs` |
+| Armées et marine | `valider-armees.cjs`, `valider-marine.cjs`, `essai_armees.gd`, `essai_marine.gd` |
+| Décisions | `valider-conseil.cjs`, `essai_conseil.gd` |
+| Rencontres | `valider-batailles.cjs`, `controle_batailles.gd`, `essai_rencontre.gd` |
+| Archives et multijoueur | `valider-archives.cjs`, `valider-synchro.cjs`, duo avec `BNW_CONTROLE_40=1` |
+| Déploiement isolé | [Scénario de retour arrière](outils/VERSIONS.md) |
+| Comparaison graphique | `parcours-cadences.json`, `outils/cadences.ps1` sur une copie de test avec `outils/reference.cjs` |
+
+Pour le contrôle d’import, fournir BNW_ARCHIVES_TEST pointant sur un dossier
+de test vide. Le lanceur livré sépare les copies de test des fichiers réels.
+Les anciennes sauvegardes sont des copies de confiance, France solo 1607,
+hors bataille. Le serveur d’essai de deux puissances est limité à la boucle
+locale. Il vérifie le protocole du jeu d’origine. La coopération de deux postes
+Godot porte sur une seule France.
+
+Les mesures de performance correspondent au moteur et au banc testés.
+Une trame de rendu n’atteste pas de la présentation physique à l’écran.
+Le dossier `mesures` et les chiffres ci-dessous sont ceux de la **V31**
+sur une carte précalculée. Ils sont conservés comme historique.
 
 ## Première comparaison locale
 
@@ -104,7 +155,3 @@ Le test de référence à trois étend deux-monde.js à un second invité espagn
 par la liaison locale de test. Les trois pages de campagne ont la même date au
 jour 32 et l'hôte a reçu les ordres anglais et espagnol. Ce contrôle concerne
 le jeu Web. Le résultat figure dans mesures/trois-monde.json.
-
-La priorité suivante est d'importer les secteurs géographiques et les couches
-manquantes, de vérifier les raccords en mouvement puis de mesurer à détail égal.
-La stabilité du jeu complet et les sauvegardes historiques restent à qualifier.
