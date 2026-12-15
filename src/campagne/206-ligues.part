@@ -1,0 +1,80 @@
+/* VII · L'union est enregistrée dans la famille et dans la chronique de
+   la rivale. Le bénéficiaire d'un comptoir de négoce change à la relève. */
+const ligues7=(()=>{
+ const {actif,armee,lieu,jour,distance}=cf1607,F=maisons5,A=affaires6,R=rivales5,G=escadres7.registre,avis=A.consigner;
+ const refuse=r=>!r||r.insurge8||r.fin||r.etat||r.litige||r.soutien||!R.unite(r)?.bande||atWar('franc',r.side);
+ const membres=()=>G().ligue.map(A.maison).filter(r=>!refuse(r));
+ const allie=r=>!!r&&G().ligue.includes(r.id);
+ const distanceDe=r=>distance(armee(),R.unite(r));
+ const proches=()=>R.registre().maisons.filter(r=>!refuse(r)&&!allie(r)&&!crises7.sanction(r)&&!libres.emploi(R.unite(r))&&distanceDe(r)<=450).sort((x,y)=>distanceDe(x)-distanceDe(y));
+ const recruter=r=>proches().includes(r)&&membres().length<4&&r.relations>=0&&lieu(armee())&&S.gold.franc>=8&&direction5.autorise('monopole');
+ function inviter(r){
+  if(!recruter(r))return;
+  G().ligue.push(r.id);r.ligue7=true;r.relations+=20;S.gold.franc-=8;S.gold[r.side]+=8;
+  R.bulletin(r,'Adhésion à la ligue commerciale.');avis(r.nom+' rejoint la ligue. Relations +20.');
+ }
+ function congedier(r){
+  if(!allie(r))return;
+  G().ligue=G().ligue.filter(id=>id!==r.id);delete r.ligue7;r.relations-=25;
+  avis(r.nom+' quitte la ligue. Les actes de famille subsistent.');
+ }
+ const candidats=()=>F.candidats().filter(p=>!p.union);
+ const marie=(r,p)=>membres().includes(r)&&!r.union&&candidats().includes(p)&&lieu(armee())&&!F.famille().crise&&F.famille().fortune>=10;
+ function unir(r,p){
+  if(!marie(r,p))return;
+  const f=F.famille(),b=F.ajouter(f,(p.id%2?'Alexis ':'Camille ')+r.chef.split(' ').at(-1),26,null,'cour',54,'conjoint');
+  p.union=b.id;b.union=p.id;b.maison=r.id;r.union=p.id;p.prochain=jour()+300;
+  f.fortune-=10;S.gold[r.side]+=10;r.relations=Math.min(100,r.relations+35);p.loyaute=Math.min(100,p.loyaute+15);
+  avis('Mariage de '+p.nom+' et '+b.nom+'. Les deux maisons peuvent ouvrir un comptoir commun.');
+ }
+ const bail=r=>G().actes?.find(t=>t.id===r?.id);
+ function ville(r){
+  const n=lieu(armee());if(n?.port&&commerce4.ouvert(n)&&ownerN(n.i)!=='franc')return n;
+  return N.filter(v=>v.port&&commerce4.ouvert(v)&&ownerN(v.i)!=='franc'&&distance(v,armee())<=220).sort((a,b)=>distance(a,armee())-distance(b,armee()))[0];
+ }
+ const possible=r=>membres().includes(r)&&r.union&&!bail(r)&&lieu(armee())&&ville(r)&&S.gold.franc>=12&&S.gold[r.side]>=6&&direction5.autorise('monopole');
+ function ouvrir(r,legs){
+  if(!possible(r)||!['famille','allie'].includes(legs))return;
+  const n=ville(r),p=ownerN(n.i);S.gold.franc-=12;S.gold[r.side]-=6;S.gold[p]+=18;
+  (G().actes??=[]).push({port:n.id,id:r.id,nom:r.nom,generation:F.famille().generation,legs,recettes:0,revenu:0});
+  avis('Comptoir commun à '+n.n+'. Partage du bénéfice jusqu’à la relève.');
+ }
+ function transmettre(){
+  for(const t of G().actes||[]){
+   if(t.transmis||F.famille().generation<=t.generation)continue;
+   const r=A.maison(t.id);
+   t.transmis=t.legs==='allie'&&r&&!r.fin?'allie':'famille';
+   if(t.transmis==='allie'){r.relations=Math.min(100,r.relations+25);direction5.modifier(12)}
+   else if(r&&!r.fin)r.relations-=15;
+   avis(comNode(t.port).n+' · le comptoir revient à '+(t.transmis==='allie'?t.nom:F.famille().nom)+'.',true);
+  }
+ }
+ function secours(r){
+  const g=G();if(!membres().includes(r)||g.secours>jour()||S.gold[r.side]<40||r.relations<15)return;
+  const q=r.union?16:10;S.gold[r.side]-=q;S.gold.franc+=q;r.relations-=12;g.secours=jour()+90;
+  avis(r.nom+' apporte '+q+' or à la compagnie. Relations −12.');
+ }
+ function mois(){
+  const g=G();let recette=0;
+  for(const r of membres()){
+   const b=R.unite(r),n=comNode(r.depot||r.origine);
+   if(!n||!commerce4.ouvert(n)||libres.emploi(b)||atWar(r.side,ownerN(n.i))||crises7.embargo(r,n))continue;
+   const p=ownerN(n.i);if(p==='franc'||S.gold[p]<100)continue;
+   const q=2+Math.min(3,membres().length);S.gold[p]-=q*2;S.gold[r.side]+=q;S.gold.franc+=q;recette+=q;r.marches++;
+  }
+  g.fret=recette;
+  for(const t of g.actes||[]){
+   const r=A.maison(t.id),n=comNode(t.port),p=ownerN(n.i);t.revenu=0;
+   if(!r||r.fin){t.transmis='famille'}
+   if(!commerce4.ouvert(n)||p==='franc'||S.gold[p]<100||crises7.embargo(r,n)||!t.transmis&&!allie(r))continue;
+   const q=t.transmis==='famille'?8:t.transmis==='allie'?0:4;
+   S.gold[p]-=8;S.gold.franc+=q;if(q<8)S.gold[r.side]+=8-q;t.recettes+=q;t.revenu=q;
+  }
+  if(recette)avis('Ligue · '+recette+' or de commissions portuaires.');
+ }
+ function journee(){
+  transmettre();
+  for(const r of G().ligue.map(A.maison))if(r&&(refuse(r)||r.relations<0))congedier(r);
+ }
+ return {membres,proches,allie,recruter,inviter,congedier,candidats,marie,unir,bail,ville,possible,ouvrir,transmettre,secours,mois,journee};
+})();

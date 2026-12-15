@@ -1,0 +1,257 @@
+/* Les quatre commissions du conseil utilisent les ordres et les fenêtres
+   de la campagne. Les sélections non validées restent locales à la vue. */
+const salon6=(()=>{
+ const {actif,armee,lieu,jour,distance,fermer,ecran,date,hommes}=cf1607;
+ const A=affaires6,B=ambassades6,P=place6,C=carriere3,F=maisons5,M=capitaines,D=direction5,R=rivales5,T=mandats5;
+ const css=document.createElement('style');css.textContent=`
+ #cfNav #c6open{border-color:#8fbaa9;background:linear-gradient(#31564e,#16282d);color:#cbf6e6}
+ #cfNav #c6open.c6danger{border-color:#efa260;background:#7e3923}
+ .c6 .c3nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}@media(max-width:870px){.c6 .c3nav{grid-template-columns:repeat(4,1fr)}}.c6 .c3nav button:nth-child(n+5):not(.go){color:#b5e5d7;border-color:#59877d}.c6 .c3nav button:nth-child(n+9):not(.go){color:#f4ce96;border-color:#b68b5b}.c6 .c5ligne{gap:6px}.c6 .c5ligne>b{flex-shrink:0;max-width:60%}.c6 select{max-width:100%}.c6 .c5ligne button{white-space:normal}.c6 .c3nav button{min-width:0;padding:9px 1px;font-size:16px}
+ .c6 .c3box{padding:13px 16px}.c6 .c3box h3{font-size:21px}
+ .c6 .c3i{color:#99d4ca}.c6 .c3stat{border-top:1px solid #bc905d}
+ .c6 .c5row{margin-top:8px}.c6 .c5ligne{margin-top:8px;padding:8px 0 0}
+ .c6 .c5ligne>b{text-align:right}
+ .c6 .c6titre{font:23px Marcellus,Georgia,serif;color:#f8d391;display:block}
+ .c6 .c6prime{display:flex;gap:14px;align-items:center;border-bottom:1px solid #c3a87761;padding:4px 0 10px;margin-bottom:10px}
+ .c6 .c6prime>strong{display:grid;place-items:center;text-align:center;min-width:58px;height:62px;font:21px Marcellus,Georgia,serif;background:linear-gradient(120deg,#fff3,transparent),var(--sceau,#764437);color:#ffecbc;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);padding-bottom:8px}
+ .c6 .c6fiche{background:linear-gradient(120deg,#422d2a,#271e23);border-color:#bb8652}
+ .c6 .c6fiche .c3i{color:#f3c49d}
+ .c6 .c6liste{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ .c6 .c6liste button{text-align:left;font-size:15px}
+ .c6 .c6liste small{display:block;font-weight:400;opacity:.92}
+ .c6 .c6bar{background:#071a20;border:1px solid #56716b;margin:6px 0 10px}
+ .c6 .c6bar>div{height:7px;background:linear-gradient(90deg,#a97a40,#f3d296)}
+ .c6 .c6chiffres{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;background:#0b181a7a;padding:8px 10px;margin:4px 0 10px}
+ .c6 .c6chiffres b{font-size:19px;display:block}
+ .c6 .c6news{padding:8px 10px;margin:0 0 8px;font-size:15px;line-height:1.3;color:#fae7c7;background:#603a2d;border-left:3px solid #efc885}
+ .c6 .c6cours{width:100%;height:57px;background:repeating-linear-gradient(#102027,#102027 17px,#26403e 18px)}
+ .c6 .c3nav button:nth-child(n+13):not(.go){color:#f7efd7;background:linear-gradient(#294344,#142526);border-color:#a18e68}
+ .c6 .ixblason{display:flex;align-items:center;gap:18px;padding-bottom:12px;border-bottom:1px solid #9c714d}
+ .c6 .ixflag{width:126px;flex-shrink:0;box-shadow:0 5px 12px #0007;border:1px solid #e0b778}
+ .c6 .ixzone{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0 4px}
+ .c6 .ixzone button{text-align:left;padding:10px 12px}
+ .c6 .ixzone button small{display:block;color:#c2cfc0;margin:3px 0 0}
+ .c6 .ixzone button.go small,.c6 .ixzone button.go b{color:#34200f}
+ .c6 .ixplate{padding:10px;border:1px solid #ae9158;background:#0c1a1b85;margin:8px 0}
+ .c6 .ixplate small{color:#efd699}
+ .c6 .ixentete{color:#f1d296;font:20px Georgia,serif}
+ .c6 .ixrouge{color:#ffc59a}.c6 .ixvert{color:#a2e4ce}
+ .c6 .ixform label{display:block;font-size:14px;color:#c7d7d2}.c6 .ixform select,.c6 .ixform input{display:block;width:100%;margin-top:3px}
+ .c6 .ixform input{color:#ffebbc;background:#15282b;border:1px solid #7f9285;padding:6px 10px;font:17px Georgia}
+ .c6 .xnav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:5px 0 9px}
+ .c6 .xnav button{padding:7px 2px;font-size:16px}
+ .c6 .xnav button:not(.go){color:#ffdda4;border-color:#b79362;background:linear-gradient(#53362d,#30211f)}
+ .c6 .xtrajet{text-align:center;display:flex;align-items:center;justify-content:space-evenly;gap:10px;margin:10px auto;font:20px Georgia;color:#ffdc99}
+ .c6 .xtrajet b{color:#83ccc1;font-size:28px}
+ .c6 .xparti{display:grid;grid-template-columns:minmax(110px,34%) 1fr 32px;gap:14px;align-items:center;margin-bottom:10px}
+ .c6 .xparti .c6bar{margin:0}.c6 .xparti .c6bar>div{height:10px;background:linear-gradient(90deg,#318781,#9cdcc4)}
+ .c6 .xabus .c6bar>div{background:linear-gradient(90deg,#9c4828,#ef9a69)}
+ .c6 .ixzone{min-width:0}.c6 .ixzone button{min-width:0;overflow-wrap:anywhere}
+ .c6 .xnav button:nth-child(n+5):not(.go){background:linear-gradient(#214841,#112c2d);border-color:#628b75;color:#ecdfb8}
+ .c6 .xi11{padding:11px 14px;margin:9px 0;border-left:3px solid #64ae98;background:linear-gradient(105deg,#24504c91,#10272838);line-height:1.4}
+ .c6 .xi11 b{color:#ffdf9a}.c6 .xi11.danger{border-color:#e28059;background:linear-gradient(105deg,#79352888,#241d19)}
+ .c6 #c6nom11{background:#111c22;color:#ffe6bb;border:1px solid #968459;font:inherit;padding:6px;min-width:80px;flex:1}
+ @media(max-width:960px){.c6 .xnav{grid-template-columns:repeat(4,1fr)}}
+ @media(max-width:600px){.c6 .xnav{grid-template-columns:repeat(2,1fr)}}
+ .c6 .c6notes{font-size:15px;color:#d7e3da;margin-top:10px}
+ .c6 details summary{cursor:pointer;color:#ecc384}.c6 .c6notes p{border-top:1px solid #aa875c60;padding-top:6px}
+ @media(max-width:1100px){body.cfCaptain #cfNav{flex-wrap:wrap;justify-content:center;width:max-content;max-width:97vw}#cfNav button{padding:4px 7px}}
+ `;document.head.appendChild(css);
+ const box=(pre,t,h,c='')=>'<section class="c3box '+c+'"><div class="c3i">'+pre+'</div><h3>'+t+'</h3>'+h+'</section>';
+ const grid=(a,b)=>'<div class="c3grid"><div>'+a+'</div><div>'+b+'</div></div>';
+ const info=t=>'<span class="c5mut">'+t+'</span>',row=t=>'<div class="c5row">'+t+'</div>',par=t=>'<p>'+t+'</p>';
+ const ligne=(lib,val)=>'<div class="c5ligne"><span>'+lib+'</span><b>'+val+'</b></div>';
+ const stats=l=>'<div class="c6chiffres">'+l.map(([lib,v])=>'<span>'+info(lib)+'<b>'+v+'</b></span>').join('')+'</div>';
+ const sceau=(nom,texte,ch,c)=>'<div class="c6prime"><strong style="--sceau:'+c+'">'+ch+'</strong><span><span class="c6titre">'+nom+'</span>'+info(texte)+'</span></div>';
+ const bar=v=>'<div class="c6bar"><div style="width:'+Math.min(100,Math.max(0,v))+'%"></div></div>';
+ const quand=d=>date(d)+' '+cal(d).year,pays=p=>esc(sideName(p)),or=()=>Math.floor(S.gold.franc);
+ const sel6=(id,options,choix)=>'<select id="'+id+'">'+options.map(([k,v])=>'<option value="'+k+'" '+(k===choix?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+ const onze=[['registres','Régiments'],['conflits','Conflits'],['gouverneurs','Gouverneurs'],['ambitions','Ambitions']];
+ const nouveaux=[['campagnes','Campagnes'],['coalitions','Coalitions'],['partis','Cour'],['suzerain','Liens royaux'],...onze];
+ const onglets=[['intrigues','Intrigues'],['provinces','Provinces'],['cours','Ambassades'],['bourse','Bourse'],['mer','Escadres'],['etat','État'],['ligues','Ligues'],['crises','Crises'],['siege','Siège'],['lignes','Lignes'],['dissidence','Dissidence'],['empires','Maisons'],['privileges','Comptoirs'],['ordres','Capitaines'],['prets','Banque'],['constitution','Couronne']];
+ function ouvrir(k='intrigues',id=null,msg='',option=0){
+  if(!actif()||S.cur)return;
+  const a=armee();if(!a)return $('cfFind').click();
+  const n=lieu(a),d=jour(),g=A.registre(),s=D.societe(),f=F.famille(),actions=[];
+  const bouton=(code,label,fn,off=false,go=false)=>{
+   actions.push([code,fn]);return '<button type="button" id="c6'+code+'" '+(off?'disabled':'')+' class="'+(go?'go':'')+'">'+label+'</button>';
+  };
+  const retour=()=>ouvrir(k,id,'',option);
+  const faire=(fn,feedback)=>()=>{const ancien=g.journal[0];fn();renderAll();save();ouvrir(k,id,g.journal[0]!==ancien?g.journal[0].t:feedback||'',option)};
+  const confirmer=(titre,t,fn)=>()=>{ecran(titre,par(t)+row('<button id="c6oui">Confirmer</button><button class="go" id="c6non">Annuler</button>'));$('c6non').onclick=retour;$('c6oui').onclick=faire(fn)};
+  const voir=(v,z=5)=>{fermer();centerOn(v.x,v.y,z);renderAll()};
+  const vers=(code,nom,dest)=>bouton(code,nom,()=>conseil5.ouvrir(dest));
+  function intrigues(){
+   const x=g.affaire,l=C.listeOff(),p=A.rival(),r=F.elire();
+   let gauche=box('Maison '+esc(f.nom)+' · génération '+f.generation,'Le cercle du capitaine',
+    sceau(esc(M.chef().nom),r?'Relève prévue · '+esc(r.nom):'Aucun héritier familial désigné',esc(f.nom.split(' ').at(-1)[0].toUpperCase()),f.couleur)+
+    (p?ligne('Prétendant écarté',esc(p.nom))+info('Ambition '+p.ambition+' · fidélité '+p.loyaute+' / 100. Un legs peut éviter la rupture.'):'')+
+    ligne('Confiance des associés',s.confiance+' / 100')+bar(s.confiance)+
+    (s.tutelle?par('Tutelle jusqu’au '+quand(s.tutelle)+'.'):'')+
+    row(vers('maison','Organiser la succession','maison')+vers('votes','Droits de vote','direction')));
+   gauche+=box('État-major',l.length?'Fidélité des officiers':'Aucun officier',
+    l.map(o=>ligne(esc(o.nom),o.loyaute+' / 100')+bar(o.loyaute)).join('')+
+    info('Sous 75 de fidélité, un officier peut être approché par une maison voisine.')+
+    row(bouton('off','Officiers',()=>officiers.ouvrir())+bouton('chef','Gratifications',()=>table4.ouvrir('chef'))));
+   let droite='';
+   if(x?.type==='cabale'){
+    const h=F.pers(x.id);
+    droite=box('Complot familial · '+(x.fin-d)+' jours',esc(h.nom)+' réunit ses partisans',
+     par('Une partie du conseil réclame sa désignation. La maison peut réserver un legs sur sa fortune ou revoir la succession.')+
+     ligne('Maintenir la relève','10 or de la famille')+info('Fidélité du prétendant portée à 95. Le legs sera transmis avec son patrimoine.')+
+     row(bouton('legs','Conclure le pacte',faire(()=>A.trancher('part')),f.fortune<10,true))+
+     ligne('Changer d’héritier','Confiance −8')+row(bouton('ceder','Désigner '+esc(h.nom),faire(()=>A.trancher('ceder'))))+
+     par('Sans décision au '+quand(x.fin)+', le prétendant impose 60 jours de tutelle et la confiance baisse de 25. Les décisions stratégiques sont bloquées.'));
+   }else if(x){
+    const r=A.maison(x.id);
+    droite=box('Offre secrète · '+(x.fin-d)+' jours','Tentative de débauchage',
+     par('<b>'+esc(r.nom)+'</b> · '+esc(x.nom)+' a reçu une offre de 10 or. La rivale a réservé les fonds.')+
+     ligne('Contre-offre','Fidélité +20')+row(bouton('prime','Verser 8 or',faire(()=>A.trancher('prime')),or()<8,true))+
+     ligne('Confisquer la bourse','Fidélité −24')+info('Gain de 10 or. Confiance −12, relations −40.')+
+     row(bouton('saisie','Saisir les fonds',faire(()=>A.trancher('saisie'))))+
+     par('Sans intervention au '+quand(x.fin)+', l’officier part et la troupe perd 10 de moral.')+
+     row(bouton('laisser','Le laisser partir…',confirmer('Accepter le départ','L’officier et sa fonction seront perdus.',()=>A.trancher('attendre')))));
+   }else droite=box('Correspondance privée','Examiner les comptes',
+    par('Les émissaires recherchent une cabale parmi les héritiers et les paiements suspects des maisons voisines.')+
+    info(g.repit>d?'Répit jusqu’au '+quand(g.repit)+'.':g.enquete>d?'Nouvelle enquête le '+quand(g.enquete)+'.':!n?'Rejoignez une ville.':'Une enquête en ville tous les 30 jours. Sans enquête, une affaire peut surgir chaque quinzaine.')+
+    row(bouton('enquete','Enquêter · 4 or',faire(A.veiller),!n||g.repit>d||g.enquete>d||or()<4,true)));
+   droite+=box('Dépêches récentes','Les affaires de la maison',g.journal.slice(0,3).map(j=>par('<b>'+date(j.d)+'</b> · '+esc(j.t))).join('')||info('Les premières décisions du conseil seront inscrites ici.'));
+   return grid(gauche,droite);
+  }
+  function provinces(){
+   const l=C.etat().postes.filter(t=>chartes.village(t.id)),p=l.find(t=>t.id===id)||l[0];
+   const autre=row(bouton('charte','Nouveau Monde',()=>salon3.ouvrir('mer'))+vers('service','Services et concessions','chartes')+bouton('domaine','Domaines',()=>table4.ouvrir('etat')));
+   if(!p)return grid(box('Outre-mer','Établir la première concession',par('Rejoignez un port européen et signez une charte de peuplement. Au terme de la traversée, fondez un comptoir et tenez-le dix jours.')+autre),
+    box('Administration','Gouverner plusieurs comptoirs',par('Installez un service, désignez un adulte et négociez le partage des recettes avec les habitants. À 100 habitants, financez une seconde implantation sur la carte.')));
+   id=p.id;const v=chartes.village(id),z=A.province(p),h=A.gouverneur(p),ok=A.exploitable(p),sites=A.sites(p),ad=F.candidats();
+   const titres=['Direction privée','Assemblée locale','Commune autonome'],taux=['25 %','65 %','100 %'];
+   const gauche=box('Possessions · '+l.length+(l.length===1?' établissement':' établissements'),esc(v.n),
+    row(sel6('c6poste',l.map(t=>[t.id,chartes.village(t.id).n]),id)+bouton('choisir','Consulter',()=>ouvrir(k,$('c6poste').value))+bouton('vue','Localiser',()=>voir(v,8)))+
+    par(pays(p.pays)+' · '+Math.floor(v.pop)+' habitants · '+(ok?politique4.proche(p)?'Sur place':'À distance':'Exploitation suspendue'))+
+    stats([['Caisse locale',z.caisse+' or'],['Revenus cumulés',p.revenu+' or'],['Loyauté',z.loyaute+' / 100']])+bar(z.loyaute)+
+    (p.service?ligne(D.types[p.service.k],h?esc(h.nom):'Conseil local')+
+     row(sel6('c6admin',[[0,'Conseil local'],...ad.map(u=>[u.id,u.nom])],h?.id||0)+bouton('nommer','Nommer',faire(()=>D.nommer(p,+$('c6admin').value),'Gouvernement actualisé.'),!ok||s.regence))+
+     info('Le gouverneur dirige aussi le service. Une nomination le libère de son affectation précédente.') :
+     info('Installez un service dans Privilèges pour ouvrir l’administration locale.'))+autre)+
+    box('Fondation depuis '+esc(v.n),'Créer un comptoir voisin',
+     info('Sur place, hors contrat, transférez 40 habitants et payez 24 or. Il faut un service, 100 habitants et un terrain admissible.')+
+     (sites.length?row(sel6('c6site',sites.map((x,i)=>[i,'Site '+(i+1)+' · '+Math.round(x.d)+' km · '+(TERR[x.ck.ter]?.n||'terres')]))+
+     bouton('situation','Voir',()=>voir(sites[+$('c6site').value],10))+bouton('fonder','Fonder…',()=>{const i=+$('c6site').value;confirmer('Fonder un comptoir','40 habitants partiront pour le site '+(i+1)+' à '+sites[i].d+' km. La compagnie paiera 24 or.',()=>A.fonder(p,i))()},or()<24,true)):row(bouton('accueil','Accueillir 40 habitants · 80 or',faire(()=>chartes.investir(p,'accueil'),'Accueil demandé.'),!politique4.proche(p)||or()<80||!ok||!!p.domaine||!etMine(v,p.pays)||v.pop>CO_PROMO-40))));
+   const droite=box('Assemblée · '+(z.autonomie+1)+' / 3',titres[z.autonomie],
+    (!p.service?info('Administration privée. Toutes les recettes sont versées à la compagnie.'):!ok?info('Vérifiez la souveraineté, la paix et les vivres du comptoir.') :
+     (z.demande?par('Les habitants demandent plus d’autonomie avant le '+quand(z.demande)+'. Accepter augmente la loyauté de 18 et plafonne le prélèvement à '+(z.autonomie?'25':'65')+' %. Refus ou silence · −22.')+
+     row(bouton('accepter','Accorder les droits',faire(()=>A.deliberer(p,'assemblee')),false,true)+bouton('refuser','Refuser',faire(()=>A.deliberer(p,'refus')))):
+     info(z.autonomie===2?'L’assemblée gère librement sa caisse.':'Prochaine séance le '+quand(z.seance)+'.'))+
+     ligne('Part de la compagnie',taux[z.taux])+
+     row(['local','partage','fort'].map((t,i)=>bouton('taxe'+i,taux[i],faire(()=>A.deliberer(p,t)),i>2-z.autonomie||i===z.taux,i===z.taux)).join(''))+
+     info('Chaque mois, la loyauté évolue de +5, 0 ou −13 selon le taux. Une loyauté faible peut déclencher une révolte ou une réforme imposée.')+
+     (z.brut!=null?ligne('Dernière recette · '+z.brut+' or',z.dernier+' or versés'):'')+
+     ligne('Fonds des habitants',z.caisse+' or')+row(bouton('don','Subvention · 10 or',faire(()=>A.deliberer(p,'subvention')),or()<10)+bouton('ecole','École · 8 or locaux',faire(()=>A.deliberer(p,'ecole')),z.caisse<8||z.travaux>d))+
+     info('École · +12 de loyauté et 3 habitants. Une assemblée investit aussi 3 or par mois pour attirer 2 ou 3 habitants.')),'c6fiche');
+   return grid(gauche,droite);
+  }
+  function cours(){
+   const l=B.offres(),e=B.exclusif(),j=T.registre().litige,x=B.succession();
+   let gauche=box('Chancellerie · '+(n?esc(n.n):'en route'),'Enchères de service',
+    (e?ligne('Exclusivité · '+pays(e.p),quand(e.fin))+row(bouton('resilier','Résilier · 24 or…',confirmer('Rompre le traité','Perdre un appui et payer 24 or à la cour ?',B.rompre),!!S.compagnie.contrat||or()<24)):'')+
+    (l.length?info('Service de 30 jours. Restez à moins de 15 km du général au moins 10 jours par quinzaine. Les offres incluent les appuis et les guerres de la cour.')+
+    l.map((t,i)=>ligne(pays(t.p)+' · '+esc(t.b.name)+info(t.km+' km · '+C.credit(t.p)+(C.credit(t.p)===1?' appui':' appuis')+' · '+foesOf(t.p).length+(foesOf(t.p).length===1?' guerre':' guerres')),2*t.q+' or')+
+    row(bouton('hausse'+i,g.enchere?.[t.p]?.fin>d?'Offre relevée':'Surenchère · 2 or',faire(()=>B.relancer(t.p)),l.length<2||or()<2||g.enchere?.[t.p]?.fin>d||t.q>=t.plafond)+
+    bouton('signe'+i,'Signer',confirmer('Commission de 30 jours',pays(t.p)+' réserve '+(t.q*2)+' or. Les ordres de suivi sont transmis à la compagnie.',()=>B.signer(t.p,false)),false,true)+
+    (!e?bouton('ex'+i,'Exclusivité · '+(2*t.q+16)+' or',confirmer('Exclusivité de 60 jours','Pendant 60 jours, vous ne pourrez servir aucune autre cour, même si cette commission de 30 jours se termine plus tôt.',()=>B.signer(t.p,true)),S.gold[t.p]<2*t.q+16):''))).join('')+
+    info('Une surenchère par cour tous les sept jours. L’exclusivité ajoute 16 or et dure 60 jours.') :
+    par(S.compagnie.contrat?'Engagement en cours.':M.maison().etat?'Une maison souveraine ne peut plus se mettre à la solde des princes.':j?'Litige en cours.':'Faites halte dans une ville à moins de 420 km d’un général disponible.'))+
+    row(bouton('actif','Mes contrats',()=>cf1607.contrats())+vers('mandats','Mandats','mandats')));
+   let droite=box('Intervention · 45 jours au plus','Succession des douanes',
+    j?.heritage?par('Vous soutenez '+esc(A.maison(j.heritage.elu).chef)+' à '+esc(comNode(j.heritage.ville).n)+'. Une victoire vous rapporte 20 or sur la succession. La médiation laisse le titre au camp adverse.')+
+     row(bouton('ennemi','Localiser le rival',()=>voir(R.unite(A.maison(j.id))),!R.unite(A.maison(j.id)))+bouton('med','Médiation…',confirmer('Céder le titre','L’autre prétendant héritera des douanes. Frais de médiation de 8 or au plus.',()=>T.terminerLitige(A.maison(j.id),false)))) :
+    x?par('Deux maisons revendiquent les douanes de '+esc(x.n.n)+'. '+'La cour réserve 32 or. Choisissez un prétendant pour entrer en guerre privée à ses côtés.')+
+     x.pret.map((r,i)=>ligne(esc(r.chef)+info(esc(r.nom)+' · '+hommes(R.unite(r))+' hommes'),bouton('soutien'+i,'Soutenir…',confirmer('Intervenir dans la succession','Soutenir '+esc(r.chef)+' ouvre les hostilités contre '+esc(x.pret[1-i].nom)+'. La première bataille décide de la succession.',()=>B.soutenir(r.id))))).join('')+
+     info('Victoire · 20 or sur la succession. Le bénéficiaire touche les droits de douane pendant six mois, sous réserve des fonds de la cour.') :
+     info(g.prochain>d?'Nouvelle succession possible le '+quand(g.prochain)+'.':'En ville, deux rivales libres à 125 km, une cour solvable et aucun engagement sont nécessaires.'),'c6fiche');
+      const causes=B.causes(),enCours=T.enCours();
+   if(causes.length||enCours?.heritier||g.proteges?.some(t=>t.dot)){
+    const projet=causes[0];
+    const succession=enCours?.heritier?par('Prétendant soutenu · '+esc(enCours.heritier.nom))+row(vers('cible','Suivre le mandat','mandats')):!projet?'':
+     par('Deux branches se disputent le fief de '+esc(projet.v.n)+'. Chacune a le soutien d’une couronne déjà en guerre.')+
+     [projet.h,projet.o].map((p,i)=>{
+      const x=B.parti(projet,p);
+      return ligne(esc(x.nom)+info(pays(p)+' · '+(i?'conquête et garde':'défense')+' · '+x.garde+' jours'),bouton('pretendant'+i,x.montant+' or…',confirmer('Soutenir '+esc(x.nom),'Entrer en guerre contre '+esc(deLe(x.autre))+' pour ce fief ? Le commanditaire réserve la prime et six mois de rente. Vous devrez lui remettre la ville.',()=>B.intervenir(projet.id,p)),S.gold[p]<x.montant+30||atWar('franc',p)));
+     }).join('')+info('Rente de 5 or pendant six mois si le fief reste acquis. Un appui gagné à la cour choisie et un perdu à la cour adverse.');
+    droite=box('Conflit dynastique','Succession d’un fief',succession+(g.proteges||[]).filter(t=>t.dot).map(t=>ligne(esc(t.nom),t.dot+' or à percevoir')).join(''))+droite;
+   }
+   const w=B.guerres(),t=w.find(v=>relKey(v.a,v.b)===id)||w[0];
+   let paix=info('Aucun conflit entre couronnes à arbitrer en ce moment.');
+   if(t){
+    const {a:x,b:y}=t,avis=B.termes(x,y,option);
+    paix=row(sel6('c6guerre',w.map((v,i)=>[i,sideName(v.a)+' / '+sideName(v.b)]),w.indexOf(t))+bouton('choixg','Examiner',()=>{const v=w[+$('c6guerre').value];ouvrir(k,relKey(v.a,v.b))}))+
+     row([-60,0,60].map((q,i)=>bouton('terme'+i,q?pays(q>0?x:y)+' paie 60':'Sans indemnité',()=>ouvrir(k,relKey(x,y),'',q),false,option===q)).join(''))+
+     ligne(pays(x)+' / '+pays(y),avis.x+' / '+avis.y)+info(avis.motif||'Deux avis positifs ou nuls permettent de conclure. Chacun conserve ses villes.')+
+     row(bouton('paix','Proposer · 4 or…',confirmer('Médiation entre couronnes','Coût de 4 or même en cas de refus. Si les deux avis sont favorables, la paix sera signée immédiatement.',()=>B.negocier(x,y,option)),!!avis.motif));
+   }
+   droite+=box('Diplomatie internationale','Négocier une paix',paix);
+   return grid(gauche,droite);
+  }
+  function bourse(){
+   const b=P.bourse(),l=P.maisons(),r=l.find(t=>t.id===id)||l[0],ok=P.ouvert();
+   const capital=Object.values(g.titres);
+   let gauche=box('Place marchande · '+(ok?esc(n.n):'hors du port'),'Portefeuille de la compagnie',
+    stats([['Titres',P.valeur()+' or'],['Dividendes',capital.reduce((x,t)=>x+t.div,0)+' or'],['Gains réalisés',capital.reduce((x,t)=>x+t.gain,0)+' or']])+
+    (l.length?row(sel6('c6valeur',l.map(t=>[t.id,t.nom+(P.part(t)?' · '+P.part(t)*20+' %':'')]),r.id)+bouton('lire','Cotation',()=>ouvrir(k,+$('c6valeur').value)))+
+    par('Cours pour 20 % du capital · prochaine séance le '+quand(b.cotation))+
+    '<div class="c6liste">'+l.slice(0,6).map((t,i)=>bouton('titre'+i,esc(t.nom)+'<small>'+P.prix(t)+' or · '+P.part(t)*20+' % détenus</small>',()=>ouvrir(k,t.id),false,t===r)).join('')+'</div>':
+    info('Aucune maison cotée.'))+par(info('Liquidités de la place · '+b.liquidites+' or. Une commission de 1 or s’applique à chaque ordre.')));
+   let droite='';
+   if(r){
+    id=r.id;const u=P.titre(r),p=P.prix(r),c=u.h,delta=p-(c.at(-2)??p),min=Math.min(...c)-1,max=Math.max(...c)+1;
+    const points=c.map((q,i)=>(8+i*374/Math.max(1,c.length-1))+','+(54-(q-min)*50/(max-min))).join(' ');
+    const t=R.unite(r),dispo=ok&&!r.litige&&!r.soutien;
+    droite=box('Cotation · '+esc(r.profil),esc(r.nom),
+     stats([['Cours',p+' or'],['Variation',(delta>0?'+':'')+delta+' or'],['Participation',u.lots*20+' %']])+
+     (c.length>1?'<svg class="c6cours" viewBox="0 0 390 60" role="img" aria-label="Cours successifs en or · '+c.join(', ')+'"><polyline stroke="#e9ca83" stroke-width="3" fill="none" points="'+points+'"/></svg>':info('Le graphique apparaît à la deuxième cotation. Le cours dépend de la caisse, des soldats, des marchés et des concessions.'))+
+     ligne('Coût des titres en portefeuille',u.cout+' or')+ligne('Dividendes cumulés',u.div+' or')+
+     row(bouton('acheter','Acheter · '+(p+1)+' or',faire(()=>P.ordre(r.id,true)),!dispo||!D.autorise('monopole')||u.lots>=3||or()<p+1,true)+
+     bouton('vendre','Vendre · '+(p-1)+' or',faire(()=>P.ordre(r.id,false)),!dispo||!u.lots||b.liquidites<p-1))+
+     info(!ok?'Faites halte dans un port ouvert.':!dispo?'Titres suspendus pendant le conflit.':'Trois lots au maximum. Dissolution de la maison · perte des titres.')+
+     (u.lots>=3?row(bouton('extra','Dividende exceptionnel…',confirmer('Distribution exceptionnelle','Prélever jusqu’à 18 or. Moral −6 et relations −12. Une fois par trimestre.',()=>P.controle(r.id)),!ok||!A.libre(r)||r.versement>d||S.gold[r.side]<45||!D.autorise('monopole'))):'')+
+     ligne('Rachat des troupes',C.prix(t)+' or')+
+     info('Réduction de '+u.lots*20+' % sur le rachat. Rapprochez-vous à moins de 8 km.')+
+     row(bouton('local','Localiser',()=>voir(t))+bouton('rdv','Rendez-vous et rachat',()=>salon3.ouvrir('libre',r.id),!A.libre(r)||!D.autorise('monopole'))));
+   }
+   const t=s.pret;
+   gauche+=box('Crédit · '+(s.faillite>d?'redressement':s.tutelle>d?'tutelle':'banques'),t?'Échéance le '+quand(t.fin):'Financer un projet',
+    (s.faillite>d||s.tutelle>d?par('Investissements suspendus jusqu’au '+quand(Math.max(s.faillite||0,s.tutelle||0))+'.'):'')+
+    (t?ligne(P.banques[t.banque||0].nom,t.due+' or dus')+row(bouton('payer','Solder le prêt',faire(D.payer,'Dette soldée.'),or()<t.due,true))+
+     info(t.retard?'Dernier délai. Un second défaut entraîne la faillite et la liquidation de titres.':'Un retard de paiement coûte 4 or et 20 de confiance.') :
+     P.banques.map((x,i)=>ligne(x.nom+info(x.due+' or à rembourser sous '+x.jours+' jours'),bouton('banque'+i,'Lever '+x.montant+' or',faire(()=>P.credit(i)),!n||!D.autorise('emprunt')||i&&(!ok||crises7.bancaire())))).join('')+info(crises7.bancaire()?'Banque des négociants fermée. Consultez les crises.':'Le second prêteur exige un port ouvert. Un seul emprunt en cours.')),'c6fiche');
+   return grid(gauche,droite);
+  }
+  const page=({intrigues,provinces,cours,bourse})[k];
+  const douze=k==='reseau'||k==='traites';
+  const corps=page?page():(douze?chambres12:onze.some(t=>t[0]===k)?chambres11:nouveaux.some(t=>t[0]===k)?chambres10:['privileges','ordres','prets','constitution'].includes(k)?chambres9:['siege','lignes','dissidence','empires'].includes(k)?chambres8:chambres7)(k,id,{option,a,n,d,box,grid,info,row,par,ligne,stats,sceau,bar,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir,vers});
+  const nav=douze?'':onglets.map(([t,label])=>bouton('tab'+t,t==='crises'&&escadres7.registre().crises.length?label+' · '+escadres7.registre().crises.length:label,()=>ouvrir(t),false,t===k)).join('');
+  const alerte11=t=>t==='conflits'&&conflits11.actuel()?.victoire||t==='gouverneurs'&&C.etat().postes.some(p=>p.local11?.date);
+  const gx=S.compagnie.maison.actes10,nav10=douze?'':nouveaux.map(([t,label])=>bouton('tab'+t,label+(alerte11(t)||t==='partis'&&gx?.cour.crise||t==='coalitions'&&gx?.offre?' · !':t==='campagnes'&&gx?.missions.length?' · '+gx.missions.length:''),()=>ouvrir(t),false,t===k)).join('');
+  const nav12='<nav class="nav12">'+(douze?bouton('tous12','‹ Conseil',()=>ouvrir('intrigues')):'')+bouton('tabreseau','Empire commercial',()=>ouvrir('reseau'),false,k==='reseau')+bouton('tabtraites','Traités d’État'+(traites12.averti()?' · !':''),()=>ouvrir('traites'),false,k==='traites')+'</nav>';
+  const resume='<div class="c3stat"><span>Compagnie · <b>'+(douze?Number(S.gold.franc.toFixed(2)).toLocaleString('fr-FR'):or())+' or</b></span><span>Famille · '+f.fortune+' or</span><span>Renom · '+S.compagnie.renom+'</span><span>Confiance · '+s.confiance+' / 100</span><span>'+M.effectif()+' hommes</span></div>';
+  const journal='<details class="c6notes"><summary>Registre du conseil · '+g.journal.length+(g.journal.length===1?' entrée':' entrées')+'</summary>'+g.journal.map(t=>par(quand(t.d)+' · '+esc(t.t))).join('')+'</details>';
+  g.alerte=false;signal();
+  ecran('Conseil de la maison '+esc(f.nom),'<div class="c3 c5 c6"><div class="c3nav">'+nav+'</div><div class="xnav">'+nav10+'</div>'+nav12+resume+(msg?'<div role="status" class="c6news">'+esc(msg)+'</div>':'')+corps+journal+'</div>');
+  $('mcard').classList.add('wide');$('mcard').scrollTop=0;
+  for(const [q,fn] of actions)$('c6'+q).onclick=fn;
+  if(k==='constitution')institutionsVue9();
+  if(douze&&$('c6zone12'))$('c6zone12').onchange=()=>ouvrir(k,$('c6zone12').value);
+  if(k==='prets'&&$('c6pays9'))$('c6pays9').onchange=()=>ouvrir(k,$('c6pays9').value);
+  if(k==='privileges'&&$('c6quai'))$('c6quai').onchange=()=>ouvrir(k,'port-'+$('c6quai').value,'',$('c6bien').value);
+ }
+ $('c5open').insertAdjacentHTML('afterend','<button id="c6open">Conseil</button>');
+ function signal(){
+  if(!actif())return;
+  const gx=S.compagnie.maison?.actes10,g=S.compagnie.maison?.conseil6,nb=Number(!!traites12.averti())+Number(!!S.compagnie.maison?.mandats?.litige?.victoire)+(S.compagnie.car?.postes||[]).filter(p=>p.local11?.date).length+Number(!!gx?.offre)+Number(!!gx?.cour.crise)+(S.compagnie.maison?.livre9?.prets.filter(t=>t.retard).length||0)+(S.compagnie.maison?.registre8?.guerres.length||0)+(S.compagnie.maison?.pouvoir7?.crises.length||0)+Number(!!g?.affaire)+(S.compagnie.car?.postes||[]).filter(t=>t.conseil?.demande).length;
+  const b=$('c6open'),t=nb?'Conseil · '+nb:g?.alerte?'Conseil !':'Conseil';
+  if(b.textContent!==t)b.textContent=t;b.classList.toggle('c6danger',!!nb||!!g?.alerte);
+ }
+ $('c6open').onclick=()=>ouvrir(traites12.averti()?'traites':conflits11.actuel()?.victoire?'conflits':C.etat().postes.some(p=>p.local11?.date)?'gouverneurs':guerres8.actuel()?'dissidence':S.compagnie.maison?.actes10?.cour.crise?'partis':S.compagnie.maison?.actes10?.offre?'coalitions':escadres7.registre().crises.length?'crises':S.compagnie.maison?.livre9?.prets.some(t=>t.retard)?'prets':A.registre().affaire?'intrigues':C.etat().postes.some(p=>p.conseil?.demande)?'provinces':'intrigues');
+ const precedent=renderTop;renderTop=function(){const r=precedent.apply(this,arguments);signal();return r};
+ return {ouvrir};
+})();

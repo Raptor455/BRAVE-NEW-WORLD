@@ -1,0 +1,104 @@
+/* XI · L'identité suit la fiche du régiment, même lors d'un transfert.
+   Les archives ne gardent que des données, sans pointeur vers une armée. */
+const traditions11=(()=>{
+ const M=capitaines,C=carriere3,A=affaires6,{jour,armee,lieu,actif}=cf1607;
+ const G=()=>M.maison().annales11??={seq:0,regiments:[],guerres:[],affranchis:[],nouvelles:[],jour:-1};
+ const troupes=()=>[armee(),...M.troupes(),...gouvernement7.effectif()].filter(a=>a&&!a.dead);
+ const noms=['Compagnons de route','Garde de la maison','École des cadres'];
+ const effets=['Une journée de vivres par semaine pour le régiment.','Deux points de moral par semaine pour son armée.','Un point d’expérience supplémentaire par ordre accompli.'];
+ const region=n=>!n?'camp':comAmer(n)?'colonie':n.port?'port':'terre';
+ const origines={port:'Gens de mer',colonie:'Guides du pays',terre:'Garde provinciale',camp:'Gens de camp'};
+ const avantages={port:'Après une traversée, moral +5.',colonie:'Reconnaissance entretenue chaque jour.',terre:'Chaque semaine à terre, moral +1.',camp:'Chaque mois, moral +1.'};
+ function noter(x,t){x.journal.unshift({d:jour(),t});x.journal.length=Math.min(12,x.journal.length)}
+ function inscrire(a,u,n){
+  const f=C.fiche(u),g=G();
+  let x=f.matricule11&&g.regiments.find(t=>t.id===f.matricule11&&!t.disparu);
+  if(x)return x;
+  const i=++g.seq,id=n?.id||null;
+  x={id:i,nom:f.nom||'Régiment de '+(n?.n||M.chef().nom),origine:id,lieu:n?.n||'En campagne',region:region(n),
+   date:jour(),dernier:jour(),avant:Math.round(u.men),pertes:0,anciens:f.xp>=2?Math.floor(u.men/3):0,
+   services:0,victoires:0,mer:!!a.ship,journal:[],citations:[],chef:a.name};
+  f.matricule11=i;g.regiments.unshift(x);noter(x,'Inscription à '+x.lieu+' · '+x.avant+' hommes.');
+  return x;
+ }
+ function liste(){
+  const l=[],vus=new Set();
+  for(const a of troupes())for(const u of a.units){
+   const n=comNode(a.origine9||a.regulier7)||lieu(a)||comNode(S.compagnie.origine);
+   const f=C.fiche(u);
+   if(f.matricule11&&vus.has(f.matricule11)){u.cadre={...f};delete u.cadre.matricule11}
+   const x=inscrire(a,u,n);vus.add(x.id);l.push({a,u,x});
+  }
+  return l;
+ }
+ const retrouver=id=>liste().find(v=>v.x.id===id);
+ function nommer(id,nom){
+  const z=retrouver(id),t=M.nomOK(nom,'');if(!z||!t||t===z.x.nom)return;
+  noter(z.x,z.x.nom+' devient « '+t+' ».');z.x.nom=C.fiche(z.u).nom=t;A.consigner('Régiment inscrit · '+t+'.');
+ }
+ function choisir(id,i){
+  const z=retrouver(id);if(!z||!Number.isInteger(i)||!noms[i]||z.x.tradition!=null||S.gold.franc<8||z.a.ship)return;
+  S.gold.franc-=8;z.x.tradition=i;noter(z.x,'Tradition · '+noms[i]+'.');
+  A.consigner(z.x.nom+' · '+effets[i]);
+ }
+ const honneurs=['Croix du service','Étoile du large','Lauriers de victoire'];
+ function decorer(id){
+  const z=retrouver(id);if(!z||S.gold.franc<6||z.a.ship||z.x.citations.length>=z.x.exploits?.length||!z.x.exploits?.length)return;
+  const x=z.x,k=x.exploits[x.citations.length];S.gold.franc-=6;x.citations.push(k);
+  z.a.mor=Math.min(100,z.a.mor+6);S.compagnie.renom++;
+  noter(x,honneurs[k]+' · moral +6 et renom +1.');A.consigner(x.nom+' reçoit la distinction « '+honneurs[k]+' ».');
+ }
+ function pertes(x,u){
+  const q=Math.max(0,Math.round(u?.men||0)),ecart=Math.max(0,x.avant-q);
+  if(ecart){x.pertes+=ecart;x.anciens=Math.floor(x.anciens*q/Math.max(1,x.avant))}
+  x.avant=q;
+ }
+ function fait(a,libelle,k,experienceDejaPrevue=false){
+  if(!a||!troupes().includes(a))return;
+  for(const u of a.units){
+   const x=inscrire(a,u,lieu(a));pertes(x,u);
+   if(k===2)x.victoires++;else x.services++;
+   const f=C.fiche(u);f.xp+=Number(x.tradition===2&&k!==2)+Number(k!==2&&!experienceDejaPrevue);
+   x.anciens=Math.min(x.avant,x.anciens+Math.ceil((x.avant-x.anciens)/3));
+   x.exploits??=[];if(!x.exploits.includes(k))x.exploits.push(k);
+   noter(x,libelle+' · '+x.anciens+' vétérans.');
+  }
+ }
+ function journee(d){
+  const g=G(),vus=new Set();
+  for(const {u,a,x} of liste()){
+   vus.add(x.id);if(x.dernier>=d)continue;x.dernier=d;
+   pertes(x,u);
+   if(x.chef!==a.name){x.chef=a.name;noter(x,'Sous les ordres de '+x.chef+'.')}
+   if(x.mer&&!a.ship&&x.region==='port')a.mor=Math.min(100,a.mor+5);
+   x.mer=!!a.ship;
+   if(!a.ship&&x.region==='colonie')a.scout=Math.max(a.scout||0,2);
+   if((d-x.date)%7===0&&!a.ship){
+    if(x.tradition===0)a.food=Math.min(armyFoodMax(a),aFood(a)+1);
+    a.mor=Math.min(100,a.mor+Number(x.region==='terre')+(x.tradition===1?2:0));
+   }
+   if((d-x.date)%30===0){
+    if(x.region==='camp')a.mor=Math.min(100,a.mor+1);
+    x.anciens=Math.min(x.avant,x.anciens+Math.ceil(x.avant*.1));
+   }
+   if(x.anciens*2>=x.avant&&x.avant>0&&!(d%7))a.mor=Math.min(100,a.mor+2);
+  }
+  for(const x of g.regiments)if(!x.disparu&&!vus.has(x.id)){
+   x.disparu=d||.01;noter(x,'Le régiment quitte les rangs de la maison.');
+  }
+ }
+ const bataille=applyResult;applyResult=function(b,res){
+  if(!actif())return bataille.apply(this,arguments);
+  const participants=liste().filter(z=>b.att.includes(z.a.id)||b.def.includes(z.a.id));
+  const r=bataille.apply(this,arguments);
+  const gagnants=new Set();
+  for(const {a,x,u} of participants){
+   const ok=b.att.includes(a.id)===!!res.attWin;
+   pertes(x,a.dead||!a.units.includes(u)?null:u);
+   if(ok&&!a.dead)gagnants.add(a);else noter(x,'Bataille · '+x.avant+' hommes restent sous les couleurs.');
+  }
+  for(const a of gagnants)fait(a,'Victoire sur le terrain',2);
+  if(participants.length&&!S.cur)save();return r;
+ };
+ return {G,noms,effets,origines,avantages,honneurs,liste,inscrire,nommer,choisir,decorer,fait,journee};
+})();

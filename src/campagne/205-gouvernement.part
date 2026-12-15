@@ -1,0 +1,86 @@
+/* VII · Les provinces sont indexées par ville du monde. La fiscalité
+   passe par le budget ordinaire, les régiments par la réserve locale. */
+const gouvernement7=(()=>{
+ const E=escadres7,G=E.registre,M=capitaines,C=carriere3,D=direction5,A=affaires6,avis=A.consigner;
+ const {jour,armee,lieu,actif}=cf1607;
+ const etat=()=>M.maison().etat;
+ const tenue=n=>!!(etat()&&n&&N[n.i]===n&&!n.col&&n.size&&ownerN(n.i)==='franc');
+ const villes=()=>etat()?N.filter(tenue).sort((a,b)=>Number(b.id===etat().cap)-Number(a.id===etat().cap)):[];
+ const province=n=>G().provinces[n.id]??={loyaute:68,taux:1,reserve:0,levee:0};
+ const effectif=()=>S.armies.filter(a=>a.side==='franc'&&a.regulier7&&!a.dead);
+ const stable=n=>tenue(n)&&!S.siege[n.id];
+ const tarifs=['Franchise','Ordinaire','Extraordinaire'];
+ const base=townIncome;
+ const delta=(n,k)=>[Math.floor(-base(n)*.35),0,Math.ceil(base(n)*.5)][k];
+ townIncome=function(n){
+  const x=base.apply(this,arguments);
+  if(!actif()||!tenue(n))return x;
+  const z=S.compagnie.maison.pouvoir7?.provinces[n.id];
+  return !z?x:z.insurrection||S.siege[n.id]?0:x+delta(n,z.taux);
+ };
+ function capitale(n){
+  if(!stable(n)||n.id===etat().cap||S.gold.franc<20||!D.autorise('rupture'))return;
+  S.gold.franc-=20;S.cap.franc=etat().cap=S.compagnie.origine=n.id;
+  province(n).loyaute=Math.min(100,province(n).loyaute+12);computeVis();avis(n.n+' devient capitale. Loyauté +12.');
+ }
+ function taxer(n,k){
+  if(!stable(n)||!tarifs[k]||!Number.isInteger(k)||province(n).insurrection)return;
+  province(n).taux=k;avis(n.n+' · impôt '+tarifs[k].toLowerCase()+'. Recettes de la ville · '+townIncome(n)+' or par mois.');
+ }
+ const colonie=n=>{const p=C.etat().postes.find(p=>p.domaine===n.id);return p&&chartes.village(p.id)};
+ // La réserve régionale du moteur peut dépasser la population d'un comptoir récent.
+ const mobilisables=n=>{const v=colonie(n);return Math.max(0,Math.floor(v?Math.min(popGet(n),v.pop-40):popGet(n)))};
+ const disponible=n=>stable(n)&&!province(n).insurrection&&province(n).levee<=jour()&&province(n).loyaute>=40&&mobilisables(n)>=36&&S.gold.franc>=22&&D.autorise('monopole');
+ function lever(n){
+  if(!disponible(n))return;
+  const q=popTake('franc',n.i,36,false);if(q<36){if(q)popAdd(n,q);return}
+  const v=colonie(n);if(v)v.pop-=q;
+  const a=scenArmy('franc',n.id,[['cfranche',1]],'Garde de '+n.n,{regulier7:n.id,mor:76});
+  a.units[0].men=q;if(typeof traditions11!=='undefined')traditions11.inscrire(a,a.units[0],n);
+  a.food=Math.min(armyFoodMax(a),14);S.gold.franc-=22;
+  const z=province(n);z.levee=jour()+60;z.loyaute-=6;
+  syncGens();computeVis();avis('Garde de '+n.n+' · 36 hommes sur la carte. Solde au budget national.');return a;
+ }
+ // Franchise reconnue par la cour de tutelle. Les conditions du titre
+ // colonial s'appliquent aussi à la procédure groupée.
+ function motif(p){
+  if(!p||!politique4.titulaire(p)||!politique4.proche(p))return 'Rejoignez votre comptoir avec la compagnie.';
+  if(S.compagnie.maison?.actes10?.lien)return 'Rompez le lien royal avant de proclamer votre indépendance.';
+  if(etat())return 'Votre maison est souveraine.';
+  if(!A.exploitable(p)||S.compagnie.contrat||mandats5.registre().litige||ambassades6.exclusif())return 'Il faut un comptoir en paix et une compagnie libre de tout engagement.';
+  if(chartes.village(p.id).pop<100||S.compagnie.renom<5||C.credit(p.pays)<3)return 'Il faut 100 habitants, 5 de renom et 3 appuis auprès de la cour.';
+  if(!D.autorise('rupture'))return 'Il manque la majorité du conseil.';
+  if(S.gold.franc<prix(p))return 'Trésorerie insuffisante.';
+  return '';
+ }
+ const prix=p=>(p.domaine?0:10)+(politique4.titre(p.pays)?0:5);
+ function fonder(p){
+  if(p.local11?.date||motif(p))return;
+  const v=chartes.village(p.id);
+  if(!p.gouv)chartes.investir(p,'gouverner');
+  if(!p.gouv)return avis('Le gouvernement local reste indisponible.');
+  if(!politique4.titre(p.pays))politique4.anoblir(p.pays);
+  if(!p.domaine&&!politique4.domaine(p))return avis('Titre conservé. Trop près d’une ville pour ériger le domaine.');
+  politique4.proclamer(p,true,'État de '+v.n);
+  if(etat())avis(v.n+' devient capitale. Reconnaissance contre 4 or par domaine productif chaque mois.',true);
+ }
+ const rattachement=p=>etat()&&p&&p.pays===etat().origine&&politique4.proche(p)&&A.exploitable(p)&&chartes.village(p.id).pop>=100&&
+  C.credit(p.pays)>=3&&!atWar('franc',p.pays)&&D.autorise('rupture')&&S.gold.franc>=30;
+ function rattacher(p){
+  if(!rattachement(p))return;
+  const v=chartes.village(p.id),n=comNode('co_'+v.id)||coPromote(v);
+  if(!n)return avis('Un centre urbain voisin empêche la promotion du comptoir.');
+  S.gold.franc-=30;S.gold[p.pays]+=30;deCeder(n.id,'franc');p.pays=v.side='franc';v.t=p.domaine=n.id;p.terme=jour()+30;
+  const rec=S.colo.nd.find(x=>x.id===n.id);if(rec)rec.side='franc';
+  const x=coVilOf(v);if(x)x.t=n.i;coIncDirty=true;computeVis();avis(n.n+' est rattachée à votre État.');
+ }
+ function mois(){
+  for(const n of villes()){
+   const z=province(n);if(S.siege[n.id])continue;
+   const local=n.id===etat().cap?2:0;
+   z.loyaute=Math.max(0,Math.min(100,z.loyaute+local+[6,0,-12][z.taux]));
+   if(z.taux===0){popAdd(n,6);const v=colonie(n);if(v)v.pop+=6}
+  }
+ }
+ return {colonie,mobilisables,etat,villes,tenue,stable,province,effectif,tarifs,delta,base,capitale,taxer,disponible,lever,prix,motif,fonder,rattachement,rattacher,mois};
+})();

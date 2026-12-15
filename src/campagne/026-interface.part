@@ -47,7 +47,7 @@ function renderSide(){
       ${armyVillage(a)?villageBlock(armyVillage(a),a,false):''}
       ${armyBridge(a)?bridgeBlock(armyBridge(a),a):''}
       <h3>Régiments (${a.units.length}/${MAXU})</h3>${unitLines(a,true)}
-      <p class="sub" style="margin-top:10px"><b>Clic droit</b> sur la carte : marcher (sur une ville ennemie : l'assiéger). <kbd>Échap</kbd> : désélectionner.</p>`+(a.at!=null&&!a.legs.length?townBlock(a.at):'');
+      <p class="sub" style="margin-top:10px"><b>Clic droit</b> sur la carte : marcher${a.franc?' avec votre compagnie':" (sur une ville ennemie : l'assiéger)"}. <kbd>Échap</kbd> : désélectionner.</p>`+(a.at!=null&&!a.legs.length?townBlock(a.at):'');
     $('aHalt').onclick=()=>{a.legs=[];renderAll()};if(armyVillage(a))bindVillage(armyVillage(a),a);if(armyBridge(a))bindBridge(armyBridge(a),a);
     if($('aGar'))$('aGar').onclick=()=>{if(a.inG)a.inG=false;else if(canGar(a)){a.inG=true;a.x=N[a.at].x;a.y=N[a.at].y;log(`${a.name} entre en garnison à ${N[a.at].n}.`)}renderAll()};
     $('aScout').onclick=()=>{a.scout=10;computeVis();renderAll()};

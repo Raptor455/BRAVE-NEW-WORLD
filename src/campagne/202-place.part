@@ -1,0 +1,101 @@
+/* La place marchande cote les maisons existantes. Les titres et leurs
+   historiques appartiennent à la sauvegarde, les dividendes aux caisses. */
+const place6=(()=>{
+ const A=affaires6,R=rivales5,M=capitaines,C=carriere3,D=direction5,G=A.registre;
+ const {jour,armee,lieu,hommes,distance}=cf1607;
+ const banques=[{nom:'Banque du port',montant:40,due:48,jours:90},{nom:'Banque des négociants',montant:80,due:96,jours:180}];
+ const ouvert=()=>{const n=lieu(armee());return n&&n.port&&!S.siege[n.id]&&!atWar('franc',ownerN(n.i))&&commerce4.ouvert(n)};
+ const cours=r=>{
+  const a=R.unite(r);return !a||r.insurge8||r.etat||r.fin?0:Math.max(2,Math.round((Math.max(0,S.gold[r.side])+hommes(a)*.6+Math.min(40,r.marches*3)+(r.depot?18:0)+(r.ferme?24:0)+a.bande.renom*4)/5));
+ };
+ const titre=r=>G().titres[r.id]??={lots:0,cout:0,div:0,gain:0,h:[],nom:r.nom};
+ function coter(r,d){
+  const t=titre(r);if(t.d===d)return;
+  t.d=d;t.h.push(cours(r));if(t.h.length>12)t.h.shift();
+ }
+ const prix=r=>{const t=titre(r);if(!t.h.length)coter(r,jour());return t.h.at(-1)};
+ const part=r=>S.compagnie?.maison?.conseil6?.titres?.[r?.id]?.lots||0;
+ const valeur=()=>Object.values(G().titres).reduce((v,t)=>v+(t.h.at(-1)||0)*t.lots,0);
+ function maisons(){
+  return R.registre().maisons.filter(t=>!t.insurge8&&!t.fin&&!t.etat&&R.unite(t)).sort((x,y)=>part(y)-part(x)||distance(armee(),R.unite(x))-distance(armee(),R.unite(y)));
+ }
+ function bourse(){
+  const g=G();g.liquidites??=350;g.cotation??=jour()+30;
+  return g;
+ }
+ function ordre(id,achat){
+  const r=A.maison(id);
+  if(!r||!cours(r)||!ouvert()||r.litige||r.soutien)return;
+  const t=titre(r),p=prix(r),g=bourse();if(!p)return;
+  if(achat){
+   if(t.lots>=3||!D.autorise('monopole')||S.gold.franc<p+1)return;
+   t.lots++;t.cout+=p+1;S.gold.franc-=p+1;g.liquidites+=p+1;
+  }else{
+   if(!t.lots||g.liquidites<p-1)return;
+   const base=Math.round(t.cout/t.lots);t.cout-=base;t.lots--;t.gain+=p-1-base;
+   S.gold.franc+=p-1;g.liquidites-=p-1;
+  }
+  A.consigner((achat?'Achat':'Vente')+' · '+r.nom+' · 20 % pour '+(achat?p+1:p-1)+' or, commission comprise.');
+ }
+ function sortir(r,rachat=false){
+  const g=S.compagnie?.maison?.conseil6,t=g?.titres[r?.id];if(!t?.lots)return;
+  if(!rachat){t.gain-=t.cout;A.consigner(r.nom+' · dissolution, perte de '+t.cout+' or sur les titres.')}
+  else{t.absorbe=t.cout;A.consigner(r.nom+' · titres convertis lors du rachat.')}
+  t.cout=t.lots=0;t.h.push(0);
+ }
+ function controle(id){
+  const r=A.maison(id),a=r&&R.unite(r);
+  if(!a||part(r)<3||!A.libre(r)||!D.autorise('monopole')||jour()<(r.versement||0)||!ouvert())return;
+  const q=Math.max(0,Math.min(18,Math.floor((S.gold[r.side]-40)*.2)));if(!q)return;
+  S.gold[r.side]-=q;S.gold.franc+=q;titre(r).div+=q;
+  r.versement=jour()+90;r.relations-=12;a.mor=Math.max(0,a.mor-6);
+  A.consigner(r.nom+' · distribution exceptionnelle de '+q+' or. Relations −12, moral −6.');
+ }
+ function credit(i){
+  const s=D.societe(),b=banques[i];if(!b||s.pret||!D.autorise('emprunt')||!lieu(armee())||i===1&&(!ouvert()||typeof crises7!=="undefined"&&crises7.bancaire()))return;
+  s.pret={due:b.due,fin:jour()+b.jours,banque:i,retard:0};
+  S.gold.franc+=b.montant;A.consigner(b.nom+' · '+b.montant+' or reçus. Échéance dans '+b.jours+' jours.');
+ }
+ function defaut(s,d){
+  const t=s.pret;if(!t||t.fin>d)return;
+  if(S.gold.franc>=t.due){D.payer();return}
+  const q=Math.floor(Math.max(0,S.gold.franc));S.gold.franc-=q;t.due-=q;
+  t.retard=(t.retard||0)+1;D.modifier(-20);
+  if(t.retard<2){
+   t.due+=4;t.fin=d+30;A.consigner('Premier impayé. '+t.due+' or sous trente jours pour éviter la faillite.',true);return;
+  }
+  const g=bourse();let rec=0;
+  for(const z of Object.values(g.titres)){
+   while(z.lots&&t.due>0){
+    const vente=Math.min(g.liquidites,Math.floor(z.h.at(-1)*.6));if(!vente)break;
+    const base=Math.round(z.cout/z.lots);z.lots--;z.cout-=base;z.gain+=vente-base;
+    const paie=Math.min(vente,t.due);rec+=paie;t.due-=paie;g.liquidites-=vente;S.gold.franc+=vente-paie;
+   }
+  }
+  s.faillite=d+120;s.pret=null;s.charte=null;S.compagnie.renom=Math.max(0,S.compagnie.renom-5);
+  A.consigner('Faillite · '+rec+' or récupérés sur les titres, '+t.due+' or effacés. Charte révoquée, renom −5. Crédit et investissements suspendus pour 120 jours.',true);
+ }
+ function journee(d){
+  const g=bourse(),s=D.societe();
+  for(const k of ['faillite','tutelle'])if(s[k]&&s[k]<=d){delete s[k];A.consigner(k==='faillite'?'Fin du redressement financier.':'La maison retrouve ses droits au conseil.')}
+  for(const r of R.registre().maisons){
+   const t=g.titres[r.id];
+   if(r.fin){sortir(r);continue}
+   if(r.etat){
+    if(t?.lots){
+     const q=Math.min(Math.floor(Math.max(0,S.gold[r.side])),(t.h.at(-1)||0)*t.lots);
+     S.gold[r.side]-=q;S.gold.franc+=q;t.gain+=q-t.cout;t.cout=t.lots=0;
+     A.consigner('Indépendance de '+r.nom+' · titres liquidés pour '+q+' or.');
+    }
+    continue;
+   }
+   if(!t||!t.h.length)coter(r,d);
+   if(d<g.cotation)continue;
+   const z=titre(r),div=z.lots*Math.min(3,Math.max(0,Math.floor((S.gold[r.side]-45)/25)));
+   if(div){S.gold[r.side]-=div;S.gold.franc+=div;z.div+=div;A.consigner(r.nom+' · dividende de '+div+' or.')}
+   coter(r,d);
+  }
+  if(d>=g.cotation)g.cotation=d+30;
+ }
+ return {banques,ouvert,cours,titre,prix,part,valeur,maisons,bourse,ordre,sortir,controle,credit,defaut,journee};
+})();

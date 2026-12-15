@@ -1,0 +1,150 @@
+/* Vie familiale. Les dates en jours et les identifiants survivent au JSON.
+   La maison conserve ses fonds et ses titres même en minorité au conseil. */
+const maisons5=(()=>{
+ const {armee,jour,lieu,note}=cf1607,M=capitaines,C=carriere3;
+ const origines=[
+  ['Soldat de fortune','Deux points d’expérience pour le premier régiment.'],
+  ['Petite noblesse','Un appui à la cour de départ.'],
+  ['Maison marchande','20 or de patrimoine supplémentaire, sans expérience initiale.'],
+  ['Famille exilée','Deux appuis en France ou en Angleterre. Aucun appui au pays de départ.'],
+  ['Aventurier colonial','Un rang en Navigation.'],
+  ['Héritier ruiné','Titre local et dette de 30 or à échéance de 90 jours.']
+ ];
+ const ecoles={camp:'Commandement',gestion:'Commerce',cour:'Diplomatie',mer:'Navigation',province:'Administration'};
+ const noms=['Anne','Jacques','Marta','Hugues','Léonore','François','Isabel','Paulo','Jeanne','Martin','Inès','Gaston'];
+ const age=p=>Math.floor((jour()-p.ne)/360),m=M.maison;
+ function ajouter(f,nom,ans,parent,voie,ambition,role='descendant'){
+  const p={id:++f.seq,nom,ne:jour()-360*ans,parent,voie,ambition,loyaute:70,role,etude:0,trait:ambition>=75?'Ambitieux':ambition>=50?'Prudent':'Conciliant'};
+  f.ligne.push(p);return p;
+ }
+ function creer(opts){
+  const x=M.chef(),n=lieu(armee()),pays=n?ownerN(n.i):'esp';
+  const f=m().famille={nom:M.nomOK(opts?.nom,'de Vaux'),devise:M.nomOK(opts?.devise,'Tenir parole'),couleur:opts?.couleur||'#ae4c41',
+   origine:+opts?.origine||0,pays,fortune:20,seq:0,ligne:[],loi:'aine',cible:null,generation:1,rapports:[],allies:[],histoire:[],religion:opts?.foi||'Catholique'};
+  f.tete=ajouter(f,x.nom,M.age(x),null,'camp',60,'fondateur').id;
+  if(!opts)return f;
+  const rgb=f.couleur.match(/\w\w/g).map(t=>parseInt(t,16));FAC.franc.c=S.pw.franc.c=rgb;
+  if(f.origine===0)C.fiche(armee().units[0]).xp+=2;
+  if(f.origine===1)appui(pays,1);
+  if(f.origine===2)f.fortune+=20;
+  if(f.origine===3)appui(pays==='fra'?'ang':'fra',2);
+  if(f.origine===4)x.talents.mer=1;
+  if(f.origine===5){m().diplomes.push({nom:x.nom,pays,date:jour()});f.dette={q:30,fin:jour()+90}}
+  if(opts.famille){
+   const a=M.age(x);
+   ajouter(f,'Henri '+f.nom,Math.min(a-20,24),1,'camp',84);
+   ajouter(f,'Louise '+f.nom,Math.min(a-23,21),1,'gestion',65);
+   ajouter(f,'Philippe '+f.nom,Math.min(a-28,16),1,null,38);
+  }
+  return f;
+ }
+ function appui(p,k){C.etat().appuis[p]=Math.max(0,C.credit(p)+k)}
+ const famille=()=>m().famille||creer(),pers=id=>famille().ligne.find(p=>p.id===id);
+ const tete=()=>pers(famille().tete);
+ const enfants=p=>famille().ligne.filter(t=>t.parent===p.id&&!t.mort&&!t.sorti);
+ const candidats=()=>famille().ligne.filter(t=>t.role==='descendant'&&!t.mort&&!t.sorti&&!t.retraite&&age(t)>=18&&t!==tete()).sort((a,b)=>a.ne-b.ne);
+ const actif=p=>p&&!p.mort&&!p.sorti&&!p.retraite&&age(p)>=18;
+ const couple=()=>pers(tete().union);
+ const alliances=[
+  ['Isabel de Castro','por',12,'Maison marchande · dot de 22 or et un appui portugais.'],
+  ['Louis de Beaumont','fra',10,'Maison d’officiers · un appui français et 8 de moral.'],
+  ['Clara de Mendoza','esp',16,'Petite noblesse · deux appuis espagnols et un de renom.'],
+  ['Willem van Rijn','hol',8,'Armateurs · un appui néerlandais et un rang de Navigation.']
+ ];
+ function marier(i){
+  const f=famille(),h=tete(),a=armee(),offre=alliances[i];
+  if(!offre||couple()||!lieu(a)||!actif(h)||f.crise)return;
+  const [nom,s,prix]=offre;if(f.fortune<prix||atWar('franc',s)||f.allies.includes(i))return;
+  f.fortune-=prix;f.allies.push(i);appui(s,i===2?2:1);
+  const p=ajouter(f,nom,Math.max(23,Math.min(36,age(h)-2)),null,['gestion','camp','cour','mer'][i],55,'conjoint');
+  h.union=p.id;p.union=h.id;h.prochain=jour()+300;
+  if(!i)f.fortune+=22;if(i===1)a.mor=Math.min(100,a.mor+8);
+  if(i===2)S.compagnie.renom++;if(i===3)M.chef().talents.mer=Math.min(2,M.chef().talents.mer+1);
+  note('Mariage de '+h.nom+' et '+p.nom+'. Alliance avec la maison de '+sideName(s)+'.');
+ }
+ function allianceRivale(r){
+  const f=famille(),h=tete(),a=armee(),b=rivales5.unite(r);
+  if(!actif(h)||couple()||!lieu(a)||!b?.bande||r.union||!r.pacte||f.crise||f.fortune<10||cf1607.distance(a,b)>125)return;
+  const p=ajouter(f,'Camille '+r.chef.split(' ').at(-1),28,null,'cour',57,'conjoint');
+  h.union=p.id;p.union=h.id;h.prochain=jour()+300;p.maison=r.id;
+  r.union=h.id;r.relations+=35;f.fortune-=10;S.gold[r.side]+=10;
+  rivales5.bulletin(r,'Alliance matrimoniale avec '+f.nom+'.');note('Mariage avec '+p.nom+'. Le pacte familial est dispensé de redevance.');
+ }
+ function etudier(p,k){
+  const f=famille();if(!enfants(tete()).includes(p)||age(p)>=18||p.etude||!ecoles[k]||f.fortune<6)return;
+  f.fortune-=6;p.voie=k;p.etude=1;p.loyaute+=10;note(p.nom+' · formation en '+ecoles[k].toLowerCase()+'.');
+ }
+ function choix(k,id){
+  const f=famille();if(m().etat?.loi9||f.crise||!['aine','choix','partage','officiers','vote'].includes(k))return;
+  if(k==='choix'&&!candidats().some(p=>p.id===id))return;
+  if(k==='officiers'&&!M.heritier())return;
+  f.loi=k;f.cible=k==='choix'?id:null;
+  if(k!=='officiers')M.chef().heritier=null;
+ }
+ function elire(){
+  const f=famille(),liste=candidats(),direct=liste.filter(p=>p.parent===f.tete);
+  const groupe=direct.length?direct:liste;
+  if(f.loi==='officiers'&&M.heritier())return null;
+  if(f.loi==='vote')return groupe.slice().sort((a,b)=>score(b)-score(a))[0];
+  return groupe.find(p=>p.id===f.cible)||liste.find(p=>p.id===f.cible)||groupe[0];
+ }
+ function score(p){return p.loyaute+10*p.etude+((m().societe?.parts||100)<=50&&p.voie==='gestion'?45:0)}
+ function relais(){
+  const p=elire();if(!p)return M.heritier();
+  return {id5:p.id,nom:p.nom,age4:p.ne,cle:'dynastie',voie:p.voie};
+ }
+ function succession(o,mort){
+  const f=famille(),ancien=tete(),liste=candidats(),x=M.chef();
+  const elu=o?.id5?pers(o.id5):ajouter(f,x.nom,M.age(x),null,'camp',45,'officier');
+  if(mort)ancien.mort=jour()||.001;else ancien.retraite=true;
+  f.tete=elu.id;f.generation++;f.cible=null;
+  f.histoire.unshift({de:ancien.nom,a:elu.nom,d:jour(),mort});
+  const autres=liste.filter(p=>p!==elu&&p.parent===ancien.id);
+  if(f.loi==='partage'){
+   const part=Math.floor(f.fortune/(autres.length+1));
+   for(const t of autres){t.capital=(t.capital||0)+part;f.fortune-=part;t.loyaute=95}
+  }else{
+   const rival=autres.find(p=>p.ambition>=75&&p.loyaute<85);
+   if(rival){f.crise={id:rival.id,fin:jour()+30};note(rival.nom+' conteste la succession. Réglez le différend dans Maison avant trente jours.')}
+  }
+  if(elu.capital){f.fortune+=elu.capital;elu.capital=0}
+  if(elu.voie==='camp'&&armee())armee().mor=Math.min(100,armee().mor+10);
+  if(elu.voie==='province')f.fortune+=12;
+  if(elu.etude)x.points++;
+  if(f.loi==='officiers'||f.loi==='choix')f.loi='aine';
+ }
+ function arbitrer(payer){
+  const f=famille(),p=pers(f.crise?.id);if(!p)return;
+  if(payer){
+   if(f.fortune<12)return;f.fortune-=12;p.capital=(p.capital||0)+12;p.loyaute=95;
+   note(p.nom+' renonce à sa revendication contre 12 or.');
+  }else{
+   p.sorti=true;const a=armee();S.compagnie.renom=Math.max(0,S.compagnie.renom-2);
+   if(a)a.mor=Math.max(0,a.mor-10);
+   if(typeof guerres8!=='undefined'&&guerres8.lancer('famille',p,guerres8.endroit())){f.crise=null;return}
+   const b=rivales5.dissidence(p,a);
+   note(p.nom+' quitte la maison.'+(b?' Une compagnie rivale apparaît à '+lieu(a).n+'.':' La troupe perd 10 de moral.'));
+  }
+  f.crise=null;
+ }
+ function journee(d){
+  const f=famille(),h=tete();
+  if(f.crise&&d>=f.crise.fin)arbitrer(false);
+  if(f.dette&&d>=f.dette.fin){
+   const q=Math.min(f.dette.q,f.fortune);f.dette.q-=q;f.fortune-=q;
+   if(!f.dette.q){delete f.dette;note('La dette familiale est soldée.')}
+   else{f.dette.fin=d+30;S.compagnie.renom=Math.max(0,S.compagnie.renom-1);note('Dette impayée · perte de renom.')}
+  }
+  if(couple()&&!couple().mort&&d>=h.prochain&&age(h)<62&&age(couple())<48&&enfants(h).length<5){
+   const nom=noms[f.seq%noms.length]+' '+f.nom;
+   ajouter(f,nom,0,h.id,null,35+(f.seq*17)%60);h.prochain=d+720;
+   note('Naissance de '+nom+'. Vous pouvez choisir son éducation.');S.paused=true;
+  }
+  for(const p of f.ligne){
+   if(p===h||p.mort||p.sorti)continue;
+   if(d-p.ne===18*360){p.voie??='camp';note(p.nom+' atteint sa majorité.')}
+   if(age(p)>=70+p.id%14){p.mort=d;if(h.union===p.id)h.union=null;note('Décès de '+p.nom+'.')}
+  }
+ }
+ return {ajouter,origines,ecoles,alliances,age,creer,famille,tete,couple,enfants,candidats,pers,actif,marier,allianceRivale,etudier,choix,elire,relais,succession,arbitrer,journee};
+})();

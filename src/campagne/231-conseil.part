@@ -1,0 +1,135 @@
+/* XII · Les deux pages se partagent la navigation du Conseil.
+   Aucun objet cartographique ou DOM n'est conservé dans la sauvegarde. */
+(()=>{
+ const css=document.createElement('style');css.textContent=`
+ .c6 .nav12{display:flex;gap:6px;margin:2px 0 8px}
+ .c6 .nav12 button{flex:1;padding:6px 4px;font-size:16px}
+ .c6 .nav12 button:not(.go){background:linear-gradient(120deg,#244648,#122930);border-color:#8aa497;color:#f3dbaf}
+ .c6 .nav12 button:first-child:nth-last-child(3){flex:0 0 18%}
+ .c6 .liaison12{border:1px solid #ac905f9c;background:linear-gradient(110deg,#203c3d,#101e25);display:flex;gap:12px;padding:10px 14px;align-items:center;margin:10px 0;flex-wrap:wrap}
+ .c6 .liaison12 select{flex:1;min-width:145px;width:auto;color:#ffdf9d;font:18px Marcellus,serif}
+ .c6 .liaison12 strong{font:17px Marcellus,serif;color:#edd5a4}
+ .c6 .d12{border-left:3px solid #76b6ac;background:linear-gradient(115deg,#32645a61,#0d1b22a8);padding:10px 12px;margin:9px 0;line-height:1.35}
+ .c6 .d12 b{color:#ffdc9e}.c6 .d12 em{font-style:normal;color:#95d3bd}.c6 .d12.rouge{background:linear-gradient(120deg,#6e322b,#3a221e);border-color:#eb8556}
+ .c6 .d12.ambre{background:linear-gradient(120deg,#63453288,#332b23);border-color:#edc97b}
+ .c6 .flux12{display:flex;gap:4px;height:13px;margin:8px 0 5px;background:#0b151c}
+ .c6 .flux12 i:first-child{background:linear-gradient(90deg,#ae7b3e,#ffda87)}
+ .c6 .flux12 i:last-child{background:linear-gradient(90deg,#77b3a3,#387f79);flex:1}
+ .c6 .leg12{display:flex;justify-content:space-between;color:#f0cc8c;font-weight:600;gap:8px}
+ .c6 .leg12 span{color:#9accbd;text-align:right}.c6 .d12 .c5row{gap:6px}
+ .c6 .bar12{position:relative;background:linear-gradient(90deg,#3e866e 60%,#b28237 60% 85%,#b04837 85%);height:11px;margin:14px 3px 9px}
+ .c6 .bar12 i{position:absolute;background:#fff0c6;box-shadow:0 1px 4px #111;width:4px;top:-5px;height:21px}
+ .c6 .act12{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:9px}
+ .c6 .act12>*{flex:auto}.c6 .act12 select{width:38%;min-width:120px}
+ .c6 .act12 button{padding:6px 8px}.c6 .act12 button:disabled{cursor:default}
+ .c6 .act12 button.go:disabled{opacity:1}
+ .c6 .port12{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #829d9552}
+ .c6 .port12>div{flex:1}.c6 .port12 b{font-size:17px;color:#f3d9a2}
+ .c6 .port12>i{font:19px Marcellus,serif;color:#d5af6c;text-align:center;width:23px}
+ .c6 .port12 button{padding:5px 9px}.c6 .port12 small{font-size:14px;color:#abd2c7}
+ .c6 .d12 p{margin-bottom:0}
+ `;document.head.appendChild(css);
+})();
+function chambres12(k,id,u){
+ const {a,n,d,box,grid,par,ligne,info,stats,bar,sceau,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir}=u;
+ const R=administrations12,T=traites12,J=etablissements8,F=maisons5,D=direction5,g=R.G(),l=R.biens();
+ const or12=q=>Number(q.toFixed(2)).toLocaleString('fr-FR')+' or',sel=(nom,l,x)=>sel6('c6'+nom+'12',l,x),val=nom=>$('c6'+nom+'12').value;
+ const act=(i,t,f,ok=true,go=false)=>bouton(i+'12',t,faire(f),!ok,go);
+ const choix=(i,t,f,ok=true)=>bouton(i+'12',t,f,!ok);
+ const vers=(i,t,dest,z)=>choix(i,t,()=>ouvrir(dest,z));
+ const oui=(i,t,h,msg,f,ok=true)=>bouton(i+'12',t,confirmer(h,msg,f),!ok);
+ const note=(t,c='')=>'<div class="d12 '+c+'">'+t+'</div>',row=t=>'<div class="act12">'+t+'</div>';
+ const res=(a,b)=>'<div class="leg12">'+a+'<span>'+b+'</span></div>';
+ const nav=(t,m,v)=>'<div class="liaison12"><strong>'+t+'</strong>'+m+v+'</div>';
+ const carte=(b,j)=>choix('carte'+j,'Carte',()=>voir(b.poste&&!b.poste.domaine?chartes.village(b.poste.id):b.n,6));
+ const statut=b=>!b.ok?'Activité suspendue':T.protege(b.p,b.id)?'Garantie royale':'En activité';
+ const verrou=D.autorise('monopole'),nouvelles=g.historique.slice(0,5).map(x=>ligne(quand(x.d),esc(x.t))).join('');
+ const journal=nouvelles?'<details><summary>Correspondance des directions</summary>'+nouvelles+'</details>':'';
+ if(k==='reseau'){
+  const groupes=[...new Set([...l.map(b=>b.k),...Object.keys(g.regions)])];
+  const z=groupes.includes(id)?id:groupes.includes(n&&R.zone(n))?R.zone(n):groupes[0],r=R.bureau(z);
+  const s=l.filter(b=>b.k===z),x=r&&R.etat(r,l),b=x?.siege||s.find(t=>t.ok)||s[0];
+  const ajouter=n&&J.permis(n)&&!J.site(n.id)&&!T.sanction(ownerN(n.i));
+  const ici=ajouter?row(act('ouvrir','Ouvrir à '+esc(n.n)+' · 10 or',J.installer,verrou&&or()>=10,true)):'';
+  const intro=()=>box('Maison de commerce','Établir une direction',par('Ouvrez une succursale sur place ou obtenez un comptoir colonial. Une direction regroupe vos possessions de la même région.')+ici+row(vers('siege','Établissements','siege')));
+  if(!z)return grid(intro(),box('Couronnes et concessions','Étendre le réseau',par('Un partenariat ouvre les commandes de la cour et permet d’expédier des lettres pour créer des succursales dans ses autres ports.')+row(vers('diplomatie','Négocier un traité','traites'))))+journal;
+  const entete=nav('Directions',sel('zone',groupes.map(t=>[t,R.noms[t]+' · '+l.filter(b=>b.k===t).length]),z),
+   '<span>Sièges · '+R.regions().filter(t=>t.siege).length+'　Possessions · '+l.length+'</span>'+choix('atlas','Carte du réseau',()=>carte12.ouvrir(z),l.length>0)+vers('diplomatie','Traités d’État','traites',b?.p));
+  const liste=s.map((o,j)=>{
+   const siege=x?.siege===o,geree=x?.gerees.includes(o);
+   return '<div class="port12"><i>'+(siege?'♜':'◆')+'</i><div><b>'+esc(o.nom)+'</b><br><small>'+pays(o.p)+' · '+(siege?'Siège régional':o.type)+' · '+(!o.ok?'Fermé':r&&!geree?'Hors capacité':statut(o))+'</small></div>'+
+    (siege?'':act('etablir'+j,r?'Transférer · 4':'Siège · 8',()=>R.fonder(o.id),verrou&&o.ok&&or()>=(r?4:8)&&!(r?.mutation>d),!r))+carte(o,j)+'</div>';
+  }).join('');
+  const actifs=box('Titres rattachés',R.noms[z],liste+ici+
+   (r?.mutation>d&&s.length>1?par(info('Siège transférable le '+quand(r.mutation)+'.')):'')+
+   row(vers('bat','Bâtiments','siege',b?.n.id)+vers('lignes','Lignes','lignes')+vers('gouv','Comptoirs coloniaux','gouverneurs',b?.poste?.id)));
+  const attente=g.envois.map(v=>ligne(esc(comNode(v.a).n)+' → '+esc(comNode(v.b).n),d>=v.fin?'Quai fermé':quand(v.fin))).join('');
+  if(!r)return entete+grid(actifs,box('Administration régionale','Choisir un siège',
+   par('Pour 8 or, confiez à une ville les comptes de toute sa région. Vous pourrez y nommer un gouverneur général et lui déléguer les recettes.')+
+   note('<b>Régie centrale</b> · 90 % à la maison<br><b>Conseil régional</b> · 60 % à la maison<br><b>Autonomie</b> · 30 % à la maison')+
+   par(info('Chaque établissement actif coûte 2 or par mois à la direction. Les postes excédentaires conservent leurs recettes sur place.'))+attente))+journal;
+  const h=R.general(r),candidats=R.candidats(),m=R.regime(r),ok=x.siege?.ok;
+  const personnes=candidats.length?row(sel('chef',candidats.map(v=>[v.id,v.nom+' · '+(F.ecoles[v.voie]||'Maison')]),candidats[0].id)+act('nommer','Nommer · 6 or',()=>R.nommer(z,+val('chef')),ok&&or()>=6&&!D.societe().regence)):'';
+  const charge=box('Gouvernement général',h?esc(h.nom):'Administration directe',
+   (h?res(F.ecoles[h.voie]||'Maison',h.voie==='gestion'?'Capacité +1':h.voie==='province'?'Loyauté +4 / mois':'Gouverneur en fonction'):par(info('Un parent adulte disponible peut diriger la région. Un spécialiste du commerce gère un titre supplémentaire.')))+
+   personnes+(h?row(act('rappel','Rappeler le gouverneur',()=>R.nommer(z,null),ok&&!D.societe().regence&&!(r.changement>d))):'')+
+   (!h&&!candidats.length?note('Aucun parent disponible. Libérez un administrateur ou attendez la majorité d’un héritier.','ambre'):''));
+  const commandes=R.cibles(z);
+  const lettres=box('Ouverture à distance','Lettres de concession',attente+(commandes.length?
+   row(sel('destination',commandes.map(v=>[v.id,v.n+' · '+R.noms[R.zone(v)]]),commandes[0].id)+act('envoyer','Expédier · 16 or',()=>R.envoyer(z,val('destination')),or()>=16&&verrou,true))+
+   par(info('Durée selon la route maritime. Si le port reste fermé 15 jours ou si le traité cesse, la somme consignée est rendue.')):
+   par(info('Un siège portuaire ouvert et une cour partenaire disposant d’un autre port sont nécessaires.'))));
+  const delta=m.loyaute+(h?.voie==='province'?4:0)-Math.max(0,x.actives.length-R.capacite(r))*5;
+  const flux=box('Recettes nouvelles · '+(x.siege?esc(x.siege.nom):'Siège vacant'),m.nom,
+   res('Maison · '+m.part+' %','Région · '+(100-m.part)+' %')+'<div class="flux12"><i style="width:'+m.part+'%"></i><i></i></div>'+
+   row(R.politiques.map((v,i)=>act('mode'+i,['Régie · 90 %','Conseil · 60 %','Autonomie · 30 %'][i],()=>R.politique(z,i),ok&&h&&r.mode!==i&&!(r.changement>d),r.mode===i)).join(''))+
+   (r.changement>d?par(info('Révision possible le '+quand(r.changement)+'.')):'')+
+   stats([['Titres gérés',x.gerees.length+' / '+R.capacite(r)],['Loyauté',r.loyaute+' / 100'],['Évolution', (delta>0?'+':'')+delta+' / mois']])+bar(r.loyaute)+
+   (!ok||x.gerees.length<x.actives.length||r.loyaute<25?note('Hors capacité, sous 25 de loyauté ou sans siège, les recettes locales restent en région et les commandes cessent pour les titres concernés.','rouge'):'')+
+   par(info('La régie gère 1 titre, le conseil 3, l’autonomie 6. Variation hors impayés. Chaque or manquant coûte 4 de loyauté.')));
+  const prevu=x.gerees.reduce((q,v)=>q+R.commande(v,h),0);
+  const caisse=box('Clôture le '+quand(r.prochain),'Trésor régional · '+or12(r.caisse),
+   ligne('Recettes en cours · part maison',or12(r.brut/100)+' · '+or12(r.verse/100))+ligne('Commandes possibles · charges',or12(prevu)+' · '+or12(R.frais(x.actives)))+
+   (r.bilan?note('<b>Dernier mois · '+quand(r.bilan.d)+'</b><br>'+or12(r.bilan.brut)+' perçus dont '+or12(r.bilan.contrats)+' de commandes. Maison · '+or12(r.bilan.verse)+'. Charges · '+r.bilan.paye+' / '+r.bilan.cout+' or.'):'')+
+   row(act('verser','Verser 10 or',()=>R.financer(z),ok&&or()>=10)+act('travaux','Travaux · 8 or',()=>R.travaux(z),ok&&r.caisse>=8&&!(r.travaux>d))+
+    act('rapatrier','Rapatrier 8 or',()=>R.rapatrier(z),R.retrait(r)))+
+   par(info('Travaux · loyauté +16 et +6 aux comptoirs. Rapatriement · 10 or hors charges, frais inclus, loyauté ≥ 40 puis −8.'))+
+   (r.encours?ligne('8 or en transit',quand(r.encours)):''));
+  return entete+grid(actifs+charge+lettres,flux+caisse)+journal;
+ }
+ const cours=T.pays(),ici=n&&ownerN(n.i);
+ const p=cours.includes(id)?id:T.averti()?.p||(cours.includes(ici)?ici:l.find(v=>cours.includes(v.p))?.p||cours[0]);
+ if(!p)return box('Chancellerie','Aucune cour disponible','Aucun interlocuteur dans cette campagne.');
+ const x=T.cour(p),actif=T.partenaire(p),avis=x?.avis,h=T.calcul(p),loc=T.locaux(p),m=T.motif(p),gar=x?.garantie;
+ const entete=nav('Chancellerie',sel('zone',cours.map(v=>[v,sideName(v)+(T.cour(v)?.avis?' · !':T.partenaire(v)?' · partenaire':T.cour(v)?.tutelle?' · tutelle':'')]),p),
+  '<span>'+carriere3.credit(p)+' appui'+(carriere3.credit(p)===1?'':'s')+' · '+loc.length+' titre'+(loc.length===1?'':'s')+'</span>'+vers('reseau','Voir la direction','reseau',loc[0]?.k));
+ const statutCour=actif?'Partenaire stratégique':x?.tutelle?'Sous surveillance royale':T.sanction(p)?'Privilèges révoqués':atWar('franc',p)?'En guerre':'Relations ordinaires';
+ const seuil=T.sanction(p)?'Sanctions en vigueur':h.total>=85?'Risque de nationalisation':h.total>=60?'Privilèges menacés':'Relations stables';
+ const explication=actif?ligne(avis?'Décision le':'Examen le',quand(avis?.fin||x.revue))+
+  stats([['Primes de fret',or12(x.primes)],['Secours',or12(x.secours)],['Privilèges',T.droit(p).length+Number(D.societe().charte?.p===p)]])+
+  par(info('Chaque titre géré reçoit une commande mensuelle de 6 à 12 or si la cour peut payer. Vos ventes à ses établissements rapportent une prime de 15 %.')):
+  (T.sanction(p)?note('<b>'+esc(x.rupture)+'</b><br>Concessions et nouveaux traités suspendus jusqu’au '+quand(x.interdit)+'.','rouge'):
+   (x?.tutelle?note('Votre charte ou votre lien royal autorise cette cour à contrôler vos directions. '+(avis?'Décision le ':'Examen le ')+quand(avis?.fin||x.revue)+'.','ambre'):'')+
+   par('Négociez des commandes mensuelles pour vos directions, une prime de fret de 15 % et le droit d’ouvrir des succursales à distance.')+
+   (m?note(m,'ambre'):'')+row(act('signer','Signer le partenariat · 10 or',()=>T.signer(p),!m,true)+vers('ouvrir','Établissements','siege')));
+ const audience=box('Relations avec la cour',pays(p),sceau(statutCour,actif?'Accord du '+quand(x.signe):'Diplomatie de la maison',esc(sideName(p)[0]),'#446860')+explication);
+ const danger=avis?note('<b>Mise en demeure · '+quand(avis.fin)+'</b><br>'+ (avis.id?'Nationalisation annoncée '+esc(deN(avis.nom))+' si la méfiance reste à 85 ou plus. ':'')+
+   'Dès 60, la cour révoque les privilèges, la charte et tout partenariat. Sous 60, la procédure cesse.'+
+   row(act('inspection','Contrôle · 18 or',()=>T.repondre(p,'inspection'),or()>=18,true)+
+   oui('renoncer','Rendre les droits','Retrait négocié','Rendre vos privilèges et tout partenariat pour préserver les établissements ? La sanction durera 90 jours.',()=>T.repondre(p,'retrait')))+
+   par(info('Le contrôle reporte l’examen de 90 jours. Vous pouvez aussi déléguer vos pouvoirs dans Empire commercial.')),'rouge'):'';
+ const defiance=box('Méfiance · '+h.total+' / 100',seuil,
+  '<div class="bar12"><i style="left:calc('+h.total+'% - 2px)"></i></div>'+res('0','60 · Retrait　 85 · Saisie')+danger+
+  [['Possessions et éloignement',h.expansion],['Sièges régionaux',h.bureaux],['Centralisation',h.politique],['Bâtiments et privilèges',h.marches],['Armée, renom et souveraineté',h.puissance],['Appuis, service et guerre',h.confiance]].map(([s,t])=>ligne(s,(t>0?'+':'')+t)).join('')+
+  par(info('Les cours partenaires ou de tutelle examinent vos directions tous les 30 jours. Vous disposez de 15 jours pour répondre. Régie +12 par région, conseil 0, autonomie −8.')));
+ const biens=T.cibles(p);
+ const protection=box('Garantie territoriale',gar?esc(gar.nom):'Protéger une possession',
+  (gar?note('<b>Garantie jusqu’au '+quand(gar.fin)+'</b><br>Ce titre est à l’abri d’une saisie de la cour.'+(gar.aide?' Secours déjà reçus.':'')):
+   par('Pendant 120 jours, la cour épargne le titre désigné et peut verser 16 or de secours au premier siège ennemi.')+
+   (actif&&biens.length?row(sel('titre',biens.map(t=>[t.id,t.nom+' · '+t.type]),biens[0].id)+act('garantir','Garantir · 12 or',()=>T.garantir(p,val('titre')),!avis&&h.total<85&&or()>=12,true))+
+    (avis||h.total>=85?par(info('Garantie bloquée pendant un ultimatum ou à partir de 85 de méfiance.')):''):par(info('Un partenariat et un titre actif sont nécessaires.'))))+
+  loc.map(o=>ligne(esc(o.nom)+' · '+o.type,statut(o))).join('')+
+  row(vers('droits','Concessions','privileges')+vers('liens','Liens royaux','suzerain')));
+ const pertes=g.pertes.filter(t=>t.p===p),archives=pertes.length?box('Décrets royaux','Biens nationalisés',pertes.map((t,i)=>ligne(esc(t.nom)+' · '+quand(t.d),or12(t.or)+' · '+t.stock+' unités '+choix('perte'+i,'Carte',()=>voir(comNode(t.ville),6)))).join('')):'';
+ return entete+grid(audience+protection,defiance+archives)+journal;
+}

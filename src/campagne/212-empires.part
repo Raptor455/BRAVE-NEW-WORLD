@@ -1,0 +1,143 @@
+/* Maisons non jouées. Financement sur leurs caisses, navires et fret du
+   moteur commercial, fondations sur les sites reconnus dans la campagne. */
+const empires8=(()=>{
+ const R=rivales5,H=commerce4,A=affaires6,G=etablissements8.G,{jour,distance,actif}=cf1607;
+ const flotte=r=>S.fleets.find(f=>f.id===r?.reseau8?.flotte&&f.side===r.side&&!f.dead);
+ const convoi=r=>S.com?.cv.find(c=>c.rivale8===r.id);
+ const liste=()=>R.registre().maisons.filter(r=>!r.fin&&!r.insurge8&&r.reseau8);
+ const lien=r=>r?.reseau8?.union&&A.maison(r.reseau8.union);
+ const port=(r,n)=>n&&n.port&&n.anch&&!S.siege[n.id]&&!S.block?.[n.id]&&!comIce(n)&&sidesList().includes(ownerN(n.i))&&!atWar(r.side,ownerN(n.i))&&!direction5.exclu(n);
+ function inscrire(r){
+  const n=comNode(r.origine);if(!n||!n.port||!n.anch)return;
+  const strategie=({Marchande:'Négoce',Indépendante:'Colonisation',Dynastique:'Mariages',Ambitieuse:'Expansion'})[r.profil];
+  if(!strategie)return;
+  r.reseau8={strategie,base:n.id,ports:[n.id],prochain:jour()+1+(R.unite(r)?.bande?.index||0)%9,ventes:0,depenses:0,voyages:0,benefice:0};
+ }
+ function epouser(r,d){
+  const z=r.reseau8;if(z.union||r.union||r.ligue7||S.gold[r.side]<26||r.litige)return;
+  const cible=liste().filter(t=>t!==r&&!t.etat&&!t.litige&&!t.union&&!t.ligue7&&!t.reseau8.union&&S.gold[t.side]>=26&&!atWar(t.side,r.side))
+   .sort((a,b)=>distance(comNode(a.origine),comNode(r.origine))-distance(comNode(b.origine),comNode(r.origine)))[0];
+  if(!cible)return;
+  const nom=(r.chef.split(' ').at(-1)+' – '+cible.chef.split(' ').at(-1));
+  for(const [a,b] of [[r,cible],[cible,r]]){
+   const t=a.reseau8;t.union=b.id;t.famille=nom;t.noces=d;t.caisse=6;S.gold[a.side]-=6;
+  }
+  R.bulletin(r,'Mariage des maisons '+nom+' avec '+cible.nom+'. Fonds de secours commun de 12 or.');
+ }
+ function delier(r){
+  const y=lien(r);if(!y)return;
+  for(const t of [r,y]){const z=t.reseau8;S.gold[t.side]+=z.caisse||0;delete z.union;delete z.famille;z.caisse=0}
+ }
+ function secours(r){
+  const t=lien(r);if(!t||t.fin||t.etat||atWar(r.side,t.side)){if(t)delier(r);return}
+  if(S.gold[r.side]>=15)return;
+  const q=t.reseau8.caisse+r.reseau8.caisse;
+  if(q>0){t.reseau8.caisse=r.reseau8.caisse=0;S.gold[r.side]+=q;R.bulletin(r,'La famille '+t.reseau8.famille+' avance '+q+' or.')}
+ }
+ function coloniser(r,n){
+  if(r.poste||!comAmer(n)||S.gold[r.side]<48||isHuman(ownerN(n.i))||popGet(n)<100)return;
+  const p=ownerN(n.i);
+  for(let i=0;i<18;i++){
+   const x=n.x+38*Math.cos(i*Math.PI/9),y=n.y+38*Math.sin(i*Math.PI/9);
+   if(!coAmer(x,y))continue;
+   const ck=coCheck(x,y,p);if(!ck.ok||ck.ind?.f&&indWarPw(ck.ind.f)===p)continue;
+   const q=popTake(p,n.i,100,false,true);if(q<100){if(q)popAdd(n,q);return}
+   const v=coCreate(p,x,y,ck,q,'Port '+r.chef.split(' ').at(-1)+' '+R.unite(r).bande.index);
+   indOnFound(p,x,y);coIncDirty=true;TGEN++;IND_SD=-1;
+   S.gold[r.side]-=45;r.cour=p;r.poste=v.id;r.depuis=jour();
+   R.bulletin(r,'Concession de '+v.n+' obtenue après la traversée.');return;
+  }
+ }
+ function cibles(r,a){
+  const z=r.reseau8,priorite=z.strategie==='Colonisation'||z.strategie==='Expansion'&&z.voyages>=2;
+  const ports=['lisbonne','cadix','larochelle','brest','anvers','amsterdam','salvador','olinda','riodejaneiro','portroyal','lahavane'];
+  if(r.projet11?.k==='antilles')ports.push(...ambitions11.ports);
+  if(a.id!==z.base)ports.unshift(z.base);
+  return [...new Set(ports)].map(comNode).filter(b=>port(r,b)&&b!==a&&(typeof privileges9==='undefined'||!privileges9.boycott(r,b))&&!(comAmer(b)&&comAmer(a)))
+   .sort((u,v)=>{const score=b=>(typeof ambitions11==='undefined'?0:ambitions11.priorite(r,b))+(b.id===z.base?-20000:0)+(priorite&&comAmer(b)&&!r.poste?-10000:0)+distance(a,b)+(z.ports.includes(b.id)?2000:0);return score(u)-score(v)});
+ }
+ function envoyer(r,d){
+  const z=r.reseau8,f=flotte(r),s=r.side;
+  if(f&&(f.legs.length||f.at==null||f.cargo.length)||S.gold[s]<22||r.litige||crises7.sanction(r))return;
+  const a=f?N[f.at]:comNode(z.base);if(!port(r,a))return;
+  const b=cibles(r,a)[0];if(!b)return;
+  const P=atlTrajet(a,b);if(!P)return;
+  const lot=typeof ambitions11!=='undefined'?ambitions11.lot(r,a):H.source(a),stock=lot?.stock,g=lot?.g,q=lot?.q||0,prix=(lot?.cout||0)+(comLen(P)>2000?4:2);
+  const equip=f?0:12;
+  if(S.gold[s]<equip+prix+10||!q&&!f)return;
+  const nav=f||newFleet(s,a.i,{sloop:2},'Escorte · '+r.nom);
+  nav.reseau8=r.id;nav.mode='large';z.flotte=nav.id;nav.food=24;
+  const cargo={};if(q){cargo[g]=q;if(stock)comAdd(stock,g,-Math.min(q,stock[g]||0))}
+  S.gold[s]-=prix+equip;z.depenses+=prix+equip;z.benefice-=prix+equip;
+  const c=comMk(s,'mer',a,b,cargo,{rivale8:r.id,esc:1},P);
+  nav.at=null;nav.dest=null;nav.x=c.x;nav.y=c.y;z.convoi=c.id;z.destination=b.id;
+  r.activite='Fret · '+a.n+' → '+b.n;R.bulletin(r,r.activite+'.');
+ }
+ function livrer(c,pris=false){
+  const r=A.maison(c.rivale8),z=r?.reseau8;if(!z||z.convoi!==c.id)return;
+  const b=comNode(c.b),f=flotte(r);delete z.convoi;z.prochain=jour()+8;
+  if(pris){R.bulletin(r,'Fret perdu vers '+c.bn+'.');if(f){const a=comNode(c.a);f.at=a.i;[f.x,f.y]=a.anch}return}
+  comDrop(c);
+  if(f){f.at=b.i;[f.x,f.y]=b.anch;f.water=MAXW}
+  if(!port(r,b)){R.bulletin(r,'Fret saisi à quai à '+b.n+'.');return}
+  if(!z.ports.includes(b.id))z.ports.push(b.id);
+  let gain=0;z.voyages++;if(typeof ambitions11!=='undefined'&&cf1607.actif())ambitions11.livraison(r,b,c);
+  for(const [g,q] of Object.entries(c.cargo)){
+   let montant;
+   if(g==='manuf'){
+    if(comAmer(b)){comAdd(comSt(b.id),g,q);comV().sup[b.id]=jour()}
+    else comAdd(comV().eu[ownerN(b.i)]??={},g,q);
+    montant=comCredit(r.side,g,H.produit(b,g,q));
+   }else montant=comSell(r.side,g,q);
+   gain+=typeof privileges9==='undefined'?montant:privileges9.vente(c,b,g,q,montant);
+  }
+  z.ventes+=gain;z.benefice+=gain;
+  const parent=lien(r);if(gain&&parent&&!parent.fin&&S.gold[r.side]>=2){
+   S.gold[r.side]-=2;S.gold[parent.side]+=2;z.benefice-=2;parent.reseau8.benefice+=2;
+  }
+  if(z.commandite&&gain){
+   const part=Math.min(Math.floor(gain*.3),z.commandite.du);z.commandite.du-=part;
+   S.gold[r.side]-=part;S.gold.franc+=part;z.benefice-=part;
+   A.consigner(r.nom+' verse '+part+' or à la maison sur son fret à '+b.n+'.');
+   if(z.commandite.du===0)delete z.commandite;
+  }
+  R.bulletin(r,'Arrivée à '+b.n+' · '+Number(gain.toFixed(1))+' or.');
+  if(!r.etat&&R.unite(r)?.bande&&['Colonisation','Expansion'].includes(z.strategie))coloniser(r,b);
+ }
+ function investir(r){
+  if(!liste().includes(r)||!r.reseau8||r.reseau8.commandite||r.etat||r.litige||S.gold.franc<15||!direction5.autorise('monopole'))return;
+  S.gold.franc-=15;S.gold[r.side]+=15;r.relations+=6;
+  r.reseau8.commandite={du:21};A.consigner('Commandite de '+r.nom+' · 30 % des ventes à venir dans la limite de 21 or.');
+ }
+ function retirer(r){
+  if(!r.reseau8)return;
+  delier(r);const f=flotte(r),c=convoi(r);if(c)comDrop(c);
+  if(f){if(sel?.f===f)sel=null;S.fleets=S.fleets.filter(u=>u!==f)}
+  if(r.reseau8.commandite)A.consigner(r.nom+' disparaît. Solde de commandite perdu · '+r.reseau8.commandite.du+' or.');
+  delete r.reseau8.convoi;delete r.reseau8.commandite;delete r.reseau8.flotte;
+ }
+ const mouvement=comTick;comTick=function(){
+  const v=mouvement.apply(this,arguments);if(!actif())return v;
+  for(const c of S.com?.cv||[])if(c.rivale8){
+   const r=A.maison(c.rivale8),f=flotte(r);
+   if(f){f.x=c.x;f.y=c.y;f.at=null;f.water=MAXW;f.food=Math.max(4,f.food||0);f.legs=[];f.dest=null}
+  }
+  return v;
+ };
+ const arrivee=comArrive;comArrive=function(c){if(c.rivale8&&actif())return livrer(c);return arrivee.apply(this,arguments)};
+ const prise=comTaken;comTaken=function(c){if(c.rivale8&&actif())livrer(c,true);return prise.apply(this,arguments)};
+ function journee(d){
+  let depart=false;
+  for(const r of R.registre().maisons){
+   if(r.fin||r.insurge8)continue;
+   if(r.etat){if(r.reseau8&&!r.reseau8.nation){delier(r);r.reseau8.nation=true;const f=flotte(r);if(f)delete f.reseau8}continue}
+   if(typeof ambitions11!=='undefined'&&cf1607.actif())ambitions11.projet(r);
+   if(!r.reseau8)inscrire(r);const t=r.reseau8;if(!t)continue;
+   secours(r);
+   if(t.convoi&&!flotte(r)){const c=convoi(r);if(c)comTaken(c,null,'la perte de son escorte',0);else delete t.convoi}
+   if(!depart&&!t.convoi&&d>=t.prochain){t.prochain=d+10;envoyer(r,d);depart=!!t.convoi}
+   if(d%30===0)epouser(r,d);
+  }
+ }
+ return {liste,flotte,convoi,lien,investir,retirer,journee};
+})();

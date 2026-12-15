@@ -1,0 +1,107 @@
+/* IX · Le pavillon s'applique aux armées, à la flotte et à la capitale.
+   La loi fondamentale s'articule avec la succession et les provinces. */
+const institutions9=(()=>{
+ const M=capitaines,C=carriere3,F=maisons5,V=gouvernement7,A=affaires6,G=privileges9.G,D=direction5;
+ const {jour,actif}=cf1607;
+ const teintes=[['Grenat','#9c3739'],['Azur','#235688'],['Sapin','#226356'],['Pourpre','#663865'],['Ocre','#9f6128'],['Ardoise','#374456']];
+ const figures=[['La croix','M40 0H56V24H96V40H56V64H40V40H0V24H40Z'],['Le sautoir','M0 0H12L96 54V64H84L0 10ZM96 0V10L12 64H0V54L84 0Z'],['Les chevrons','M0 32L48 4L96 32V45L48 17L0 45ZM0 54L48 26L96 54V64L48 38L0 64Z'],['Le pal','M30 0H66V64H30Z']];
+ const meubles=[['Étoile','M48 16L52 27L64 27L54 35L58 47L48 40L38 47L42 35L32 27H44Z'],['Couronne','M31 23L40 30L48 19L56 30L65 23L60 41H36ZM36 43H60V46H36Z'],['Nef','M47 17V35H34ZM50 19L63 35H50ZM29 37H67L59 45H37Z']];
+ const regle=()=>V.etat()?.loi9;
+ const regiments=()=>S.compagnie?.maison?.livre9?.pavillon;
+ function svg(c,k,m){
+  const b=teintes[c][1];
+  return '<svg class="ixflag" viewBox="0 0 96 64" role="img" aria-label="Pavillon de la maison"><rect width="96" height="64" fill="'+b+'"/><path d="'+figures[k][1]+'" fill="#fce0aa"/><circle cx="48" cy="32" r="21" stroke="#f7c874" stroke-width="2" fill="'+b+'"/><path fill="#fff2c5" d="'+meubles[m][1]+'"/></svg>';
+ }
+ function identite(){
+  const f=regiments();FAC.franc.n=S.pw.franc.n;FAC.franc.c=S.pw.franc.c;if(!f)return;
+  const rgb=teintes[f.c][1].slice(1).match(/../g).map(x=>parseInt(x,16));
+  S.pw.franc.c=FAC.franc.c=rgb;F.famille().couleur=teintes[f.c][1];
+  if(V.etat())S.pw.franc.n=FAC.franc.n=V.etat().nom;
+ }
+ function pavillon(c,k,m){
+  if(!Number.isInteger(c)||!teintes[c]||!Number.isInteger(k)||!figures[k]||!Number.isInteger(m)||!meubles[m])return;
+  G().pavillon={c,k,m};identite();territoryDirty=true;
+  A.consigner('Pavillon adopté · '+teintes[c][0]+', '+figures[k][0].toLowerCase()+' et '+meubles[m][0].toLowerCase()+'.');
+ }
+ const regimes={republique:'République marchande',principaute:'Principauté héréditaire'};
+ const droits={bourgeois:'Bourgeois des villes',residents:'Tous les résidents'};
+ const capitale=()=>V.etat()&&comNode(V.etat().cap);
+ const possible=()=>!!(V.stable(capitale())&&!guerres8.actuel()&&!F.famille().crise&&D.autorise('rupture')&&!(regle()?.revision>jour()));
+ function constituer(k,statut,nom){
+  if(!possible()||!Object.hasOwn(regimes,k)||!Object.hasOwn(droits,statut)||S.gold.franc<8)return;
+  const e=V.etat(),g=G(),f=F.famille();
+  e.nom=M.nomOK(nom,e.nom);S.pw.franc.n=FAC.franc.n=e.nom;
+  e.loi9={k,statut,debut:jour(),revision:jour()+180,mois:jour()+30};
+  S.gold.franc-=8;f.loi=k==='republique'?'vote':'aine';f.cible=null;M.chef().heritier=null;
+  if(e.negocie&&!atWar('franc',e.origine))g.ambassades[e.origine]??={depuis:jour(),origine:true};
+  D.modifier(k==='republique'?6:2);if(k==='principaute')S.compagnie.renom+=2;
+  A.consigner(regimes[k]+' · '+e.nom+'. Révision possible dans 180 jours.');
+ }
+ const cout=p=>Math.max(6,16-2*Math.min(5,C.credit(p)));
+ const cours=()=>banquiers9.cours().filter(p=>!G().ambassades[p]);
+ const reconnue=p=>!!(S.compagnie?.maison?.livre9?.ambassades[p]&&!atWar('franc',p));
+ function reconnaitre(p){
+  if(!regle()||!V.stable(capitale())||!cours().includes(p)||!D.autorise('monopole')||S.gold.franc<cout(p))return;
+  const q=cout(p);S.gold.franc-=q;S.gold[p]+=q;G().ambassades[p]={depuis:jour(),cout:q};
+  C.merite(p);S.compagnie.renom++;A.consigner('Reconnaissance par la cour de '+sideName(p)+' · '+V.etat().nom+'. Appui +1, renom +1. Prime sur les livraisons bilatérales.');
+ }
+ function prime(c,vente){
+  if(!regle()||!vente||c.detour)return 0;
+  const p=[ownerN(NI[c.a]),ownerN(NI[c.b])].find(reconnue);
+  if(!p)return 0;
+  const t=G().ambassades[p],q=Math.max(0,Math.min(Math.floor(S.gold[p]),Math.floor(vente*(regle().k==='republique'?.2:.1))));
+  S.gold[p]-=q;S.gold.franc+=q;t.primes=(t.primes||0)+q;return q;
+ }
+ function journee(d){
+  const l=regle();if(!l)return;
+  for(const p of Object.keys(G().ambassades))if(atWar('franc',p)||!sidesList().includes(p)){
+   delete G().ambassades[p];A.consigner('Fin de la reconnaissance de '+sideName(p)+'.',true);
+  }
+  if(d<l.mois)return;l.mois=d+30;
+  const civils=l.statut==='residents';
+  for(const n of V.villes()){
+   const z=V.province(n);if(!V.stable(n)||z.insurrection)continue;
+   if(civils){
+    const q=Math.min(2,Math.max(0,Math.floor(S.gold.franc)));S.gold.franc-=q;
+    if(q===2){popAdd(n,4);const v=V.colonie(n);if(v)v.pop+=4}
+    z.loyaute=Math.max(0,Math.min(100,z.loyaute+(q===2?4:-3)));
+   }else{S.gold.franc+=3;z.loyaute=Math.max(0,z.loyaute-3)}
+   if(l.k==='principaute')z.loyaute=Math.min(100,z.loyaute+2);
+  }
+  if(l.k==='republique')D.modifier(D.societe().confiance>=50?2:-2);
+ }
+ return {teintes,figures,meubles,svg,regle,identite,pavillon,regimes,droits,capitale,possible,constituer,cout,cours,reconnue,reconnaitre,prime,journee};
+})();
+{
+ const chargement9=afterLoad;afterLoad=function(){
+  const r=chargement9.apply(this,arguments);
+  if(cf1607.actif()&&S.compagnie.maison)institutions9.identite();
+  return r;
+ };
+ const cartes9=drawCom;
+ let symbole9='';
+ let toile9=null;
+ drawCom=function(s){
+  const r=cartes9.apply(this,arguments);
+  if(!cf1607.actif()||s<.5)return r;
+  const f=S.compagnie.maison?.livre9?.pavillon;if(!f)return r;
+  const I=institutions9,k=[f.c,f.k,f.m].join('/');
+  if(k!==symbole9){
+   const color=I.teintes[f.c][1];
+   toile9=document.createElement('canvas');toile9.width=96;toile9.height=64;
+   const t=toile9.getContext('2d');t.fillStyle=color;t.fillRect(0,0,96,64);t.fillStyle='#fce0aa';t.fill(new Path2D(I.figures[f.k][1]));
+   t.beginPath();t.arc(48,32,21,0,2*Math.PI);t.fillStyle=color;t.fill();t.lineWidth=2;t.strokeStyle='#f7c874';t.stroke();t.fillStyle='#fff2c5';t.fill(new Path2D(I.meubles[f.m][1]));symbole9=k;
+  }
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=1.5;
+  const poses=[];
+  for(const a of [cf1607.armee(),...capitaines.troupes(),...S.fleets.filter(u=>u.side==='franc'&&!u.dead),I.capitale()]){
+   if(!a||a.ship)continue;
+   const X=Math.round(view.ox+(a._p?.[0]??a.x)*s),Y=Math.round(view.oy+(a._p?.[1]??a.y)*s);
+   const x=X+32,y=Y-(a.units?92:a.ships?81:68);
+   if(x<-40||x>innerWidth||y<-30||y>innerHeight||poses.some(p=>Math.abs(p[0]-x)<34&&Math.abs(p[1]-y)<24))continue;
+   poses.push([x,y]);ctx.save();nordDroit(X,Y);ctx.strokeStyle='#e8c184';ctx.beginPath();ctx.moveTo(x,y-2);ctx.lineTo(x,y+32);ctx.stroke();
+   ctx.strokeStyle='#271911';ctx.strokeRect(x,y,33,22);ctx.drawImage(toile9,x,y,33,22);ctx.restore();
+  }
+  ctx.restore();return r;
+ };
+}

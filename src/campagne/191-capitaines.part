@@ -1,0 +1,128 @@
+/* Compagnies IV. Le porte-enseigne conserve son identité d'armée lors d'une
+   succession. Les unités d'un lieutenant restent dans S.armies et n'y figurent qu'une fois. */
+const capitaines=(()=>{
+ const {actif,armee,jour,lieu,hommes,distance,centrer,note}=cf1607,C=carriere3;
+ const nomOK=(v,def)=>String(v||'').replace(/[^\p{L}\p{M} ’'.-]/gu,'').trim().slice(0,32)||def;
+ const age=x=>Math.max(18,Math.floor((jour()-x.naissance)/360));
+ const personne=(nom,ans)=>({nom,naissance:jour()-360*ans,debut:jour(),talents:{gestion:0,cour:0,mer:0},points:1,experience:0,heritier:null,soins:-1});
+ const maison=()=>S.compagnie.maison??={chef:personne('Gabriel de Vaux',30),anciens:[],relais:[],navires:[],magasins:[],jours:jour(),diplomes:[],retraite:[],bilan:[],idNav:0};
+ const chef=()=>maison().chef,bonus=k=>actif()?chef().talents[k]||0:0;
+ const troupes=()=>S.armies.filter(a=>a.det4&&!a.dead&&a.side==='franc');
+ const lie=cle=>troupes().find(a=>a.det4===cle);
+ const adjoint=cle=>C.listeOff().find(o=>o.cle===cle);
+ const effectif=()=>[armee(),...troupes()].filter(Boolean).reduce((n,a)=>n+hommes(a),0);
+ const solde=()=>Math.max(1,Math.ceil(effectif()/6)+C.listeOff().reduce((t,o)=>t+o.paie,0)-bonus('gestion'));
+ function creer(nom,ans){
+  const m=maison();m.chef=personne(nomOK(nom,'Gabriel de Vaux'),Math.max(18,Math.min(60,Math.floor(Number(ans)||30))));
+  reglerAge();note(m.chef.nom+' prend la tête de la compagnie à '+age(m.chef)+' ans.');
+ }
+ function reglerAge(){
+  const a=armee(),g=genOf(a);if(!g)return;
+  const x=chef();g.cap4=x.nom;g.born=yearNow()+age(x);
+ }
+ function apprendre(pts){
+  const x=chef(),avant=Math.floor(x.experience/2);x.experience+=pts;
+  const acquis=Math.floor(x.experience/2)-avant;
+  if(acquis){x.points+=acquis;note(x.nom+' · '+acquis+' point(s) de talent. Ouvrez Capitaine.')}
+ }
+ function talent(k){
+  const x=chef();if(!Object.hasOwn(x.talents,k)||x.talents[k]>=2||x.points<1)return;
+  x.points--;x.talents[k]++;save();
+ }
+ function soigner(){
+  const x=chef(),a=armee(),g=genOf(a);
+  if(!a||!lieu(a)||!woundOf(g)||x.soins===g.wound||S.gold.franc<6)return;
+  S.gold.franc-=6;g.wound=Math.max(jour(),g.wound-8);x.soins=g.wound;
+  note('Soins à '+lieu(a).n+' · convalescence restante de '+woundOf(g)+' j.');save();
+ }
+ function remercier(cle){
+  const o=adjoint(cle);if(!o||lie(cle)||!lieu(armee())||o.loyaute>=100||o.present===jour()||S.gold.franc<6)return;
+  S.gold.franc-=6;o.loyaute=Math.min(100,o.loyaute+10);o.present=jour();
+  note(o.nom+' · gratification de 6 or, fidélité '+o.loyaute+'/100.');save();
+ }
+ function designer(cle){
+  const o=adjoint(cle);if(maison().etat?.loi9||!o||lie(cle)||o.loyaute<70||!lieu(armee()))return;
+  chef().heritier=cle;maisons5.famille().loi="officiers";note(o.nom+' est désigné pour prendre la relève.');save();
+ }
+ const heritier=()=>{const o=adjoint(chef().heritier);return o&&o.loyaute>=70&&!lie(o.cle)?o:null};
+ function transmettre(mort=false){
+  const a=armee(),o=maisons5.relais(),m=maison(),x=m.chef;
+  if(!mort&&(maisons5.famille().crise||typeof guerres8!=='undefined'&&guerres8.actuel()))return;
+  if(!mort&&(!o||!lieu(a)||S.compagnie.contrat||S.cur))return;
+  const liste=C.listeOff().filter(t=>t!==o);
+  S.compagnie.officier=liste[0]||null;S.compagnie.adjoints=liste.slice(1);
+  m.anciens.unshift({nom:x.nom,age:age(x),debut:x.debut,fin:jour(),mort});
+  if(o&&!o.id5&&!m.retraite.includes(o.cle))m.retraite.push(o.cle);
+  m.chef=personne(o?.nom||('Capitaine '+(m.anciens.length+1)),o?.age4!=null?Math.floor((jour()-o.age4)/360):30);
+  if(o?.id5){if(Object.hasOwn(m.chef.talents,o.voie))m.chef.talents[o.voie]=1}
+  else if(o)m.chef.talents[({quartier:'gestion',lieutenant:'mer',secretaire:'cour'})[o.cle]]=1;
+  if(a){
+   const g=genOf(a);
+   if(g){g.name=a.name=S.compagnie.nom;g.wound=0;g.w=0;g.l=0;g.hist=[];g.xp=0;g.tr=mkGen('franc',m.chef.nom).tr}
+   reglerAge();
+  }
+  maisons5.succession(o,mort);if(typeof ligues7!=='undefined')ligues7.transmettre();
+  note(x.nom+(mort?' est mort. ':' se retire. ')+m.chef.nom+' prend le commandement. Les biens et les engagements restent à la compagnie.');
+  S.paused=true;if(!mort){renderAll();save()}
+ }
+ function detacher(cle,index){
+  const a=armee(),n=lieu(a),o=adjoint(cle),u=a?.units[index];
+  if(!n||!o||o.loyaute<50||lie(cle)||chef().heritier===cle||!u||a.units.length<2||S.compagnie.contrat||S.siege[n.id]||S.cur)return;
+  const q=aFood(a)/a.units.length;
+  a.units.splice(index,1);delete u.cp;a.food=Math.max(0,a.food-q);
+  const b=scenArmy('franc',n.id,[],o.nom,{det4:cle,mor:a.mor,bag:!!a.bag});b.units=[u];b.food=q;if(u.cadre?.metier==='guides')b.scout=2;
+  b.fat=a.fat||0;syncGens();computeVis();note(o.nom+' commande '+hommes(b)+' hommes à '+n.n+'.');
+  save();return b;
+ }
+ function fusion(b){
+  const a=armee();
+  if(!troupes().includes(b)||!a||b.ship||a.ship||b.legs.length||a.legs.length||distance(a,b)>3||a.units.length+b.units.length>MAXU||S.cur)return;
+  if(b.camp10)return;
+  if(b.charge9)commandements9.terminer(b,false,'Ralliement');
+  const vivres=aFood(a)+aFood(b);
+  const total=hommes(a)+hommes(b);
+  if(total)a.mor=(a.mor*hommes(a)+b.mor*hommes(b))/total;
+  a.units.push(...b.units);a.food=Math.min(armyFoodMax(a),vivres);b.units=[];b.dead=true;
+  const g=genOf(b);if(g){g.dead=true;g.army=null}
+  S.armies=S.armies.filter(t=>t!==b);
+  note(b.name+' a rallié la bannière.');syncGens();computeVis();sel={a};save();
+ }
+ function rappel(b){
+  const a=armee();if(!troupes().includes(b)||!a||a.ship||b.ship||S.cur||!order(b,a.x,a.y,a.at))return false;
+  closeModal();centrer(b,2.8);S.paused=false;save();return true;
+ }
+ function ravitailler(b){
+  const n=lieu(b);if(!n||!troupes().includes(b)||S.gold.franc<6||S.siege[n.id]||b.food>=armyFoodMax(b))return;
+  b.food=Math.min(armyFoodMax(b),aFood(b)+b.units.length*12);S.gold.franc-=6;note(n.n+' · provisions pour '+b.name+'.');save();
+ }
+ function quitter(cle){
+  if(chef().heritier===cle)chef().heritier=null;
+  const a=lie(cle);if(a){if(a.camp10&&!a.ship)campagnes10.fin(campagnes10.dossier(a),false,'Officier parti');if(a.charge9)commandements9.terminer(a,false,'Officier parti');a.det4='interim'+a.id;a.mor=Math.max(0,a.mor-10);a.legs=[];a.target=null;a.name='Détachement sans officier';if(genOf(a))genOf(a).name=a.name}
+ }
+ const deces=killGen;killGen=function(g){
+  const a=actif()&&S.armies.find(a=>a.gen===g?.id),pers=a?.franc&&a.id===S.compagnie.id,cle=a?.det4;
+  const r=deces.apply(this,arguments);
+  if(pers&&g.dead)transmettre(true);
+  else if(cle&&g.dead){
+   const o=adjoint(cle);
+   if(o){quitter(cle);const reste=C.listeOff().filter(t=>t!==o);S.compagnie.officier=reste[0]||null;S.compagnie.adjoints=reste.slice(1);maison().retraite.push(cle)}
+  }
+  return r;
+ };
+ const ancien=daily;daily=function(d){
+  if(actif())reglerAge();
+  const r=ancien.apply(this,arguments);
+  if(!actif()||S.cur||S.over)return r;
+  const m=maison();if(d<=m.jours)return r;m.jours=d;
+  if(chef().heritier&&!heritier())chef().heritier=null;
+  if(d%360===0){apprendre(1);note(chef().nom+' · '+age(chef())+' ans.')}
+  if(!armee()&&troupes().length){
+   const b=troupes().find(t=>!t.ship)||troupes()[0];if(b.camp10)campagnes10.relever(b);if(b.charge9)commandements9.terminer(b,false,'Reprise du commandement');delete b.det4;b.franc=1;S.compagnie.id=b.id;b.name=S.compagnie.nom;
+   if(genOf(b))genOf(b).name=b.name;reglerAge();note('Les survivants se regroupent autour du détachement.');centrer(b);
+  }
+  if(d%7===0)for(const b of troupes())if(b.det4&&!adjoint(b.det4))b.mor=Math.max(0,b.mor-1);
+  commerce4.mois(d);politique4.journee(d);
+  maisons5.journee(d);mandats5.journee(d);direction5.journee(d);affaires6.journee(d);crises7.journee(d);etablissements8.journee(d);privileges9.journee(d);couronnes10.journee(d);if(typeof ambitions11!=='undefined')ambitions11.journee(d);if(typeof administrations12!=='undefined')administrations12.journee(d);save();return r;
+ };
+ return {maison,chef,creer,age,nomOK,bonus,solde,effectif,apprendre,talent,soigner,remercier,designer,heritier,transmettre,troupes,lie,detacher,fusion,rappel,ravitailler,quitter,adjoint,reglerAge};
+})();

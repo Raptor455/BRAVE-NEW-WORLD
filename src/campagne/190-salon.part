@@ -1,0 +1,283 @@
+/* Actions attachées au capitaine, affichées dans les panneaux de la campagne. */
+const salon3=(()=>{
+ const C=carriere3,H=chartes;
+ const {actif,armee,hommes,jour,lieu,date,solde,ecran,fermer,note,distance,centrer}=cf1607;
+ const style=document.createElement('style');style.textContent=`
+ #cfCareer{background:#674427;color:#ffdfa1!important}
+ .c3{font:16px/1.35 'Barlow Semi Condensed',sans-serif;color:#f5e6cd}
+ .c3 .c3nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+ .c3nav button{flex:1;font-size:16px;padding:9px;white-space:nowrap}
+ .c3nav button span{display:block;font-size:13px;font-weight:400;margin-top:3px}
+ .c3grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+ .c3box{border:1px solid #97754e;padding:14px 16px;background:linear-gradient(135deg,#213b3c,#0d1e27 75%);box-shadow:inset 0 0 0 3px #10222aa6}
+ .c3box+.c3box{margin-top:10px}
+ .c3grid>.c3box{margin:0}
+ .c3 h3{font:20px Marcellus,Georgia,serif;color:#f8db9c;margin:0 0 9px;padding:0;border:0}
+ .c3 .c3i{font:600 13px 'Barlow Semi Condensed',sans-serif;letter-spacing:1.25px;color:#b5d0c5;text-transform:uppercase;margin:0 0 4px}
+ .c3 p{margin:5px 0 8px}.c3 b{color:#ffdc99}.c3 .row{margin:6px 0 0;gap:7px}
+ .c3 hr{height:1px;background:#9b825d70;margin:12px 0;border:0}
+ .c3 .c3avert{color:#ffbb8e}.c3 .c3info{color:#bdc9bf;font-size:14px}
+ .c3 input{padding:8px;background:#0e1d24;color:#ffe8be;border:1px solid #bc965c;max-width:100%}
+ .c3 canvas{border:1px solid #756243;width:100%;height:auto;background:#153d42;display:block;margin:6px 0}
+ .c3bar{background:#07161c;border:1px solid #907346;height:10px;overflow:hidden;margin:8px 0}
+ .c3bar>div{height:100%;background:linear-gradient(to right,#917444,#f7d58d)}
+ .c3 .c3stat{display:flex;gap:9px;flex-wrap:wrap;padding:8px 11px;border:1px solid #97754e88;background:#230f13aa;margin-bottom:9px;justify-content:space-between}
+ .c3line{padding:9px 0;border-top:1px solid #b7986152}
+ .c3line:first-of-type{border:0}
+ .c3boat{padding:16px;background:#102b35;border:1px solid #ae8b55;margin:12px;color:#e8d8b7;line-height:1.5}
+ @media(max-width:940px){.c3grid{grid-template-columns:1fr}.c3nav button{font-size:14px}.c3{font-size:15px}body.cfCaptain #cfNav{flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}}
+ `;document.head.appendChild(style);
+ const titre=(pre,nom)=>`<div class="c3i">${pre}</div><h3>${nom}</h3>`;
+ const barre=(x,y)=>`<div class="c3bar"><div style="width:${Math.min(100,x/Math.max(1,y)*100)}%"></div></div>`;
+ const bloc=s=>'<section class="c3box">'+s+'</section>',deux=(x,y)=>'<div class="c3grid"><div>'+x+'</div><div>'+y+'</div></div>';
+ const or=()=>Math.floor(S.gold.franc);
+ const p=c=>'<p>'+c+'</p>';
+ const btn=(id,t,off=false,go=false)=>`<button type="button" id="${id}" ${go?'class="go"':''} ${off?'disabled':''}>${t}</button>`;
+ const bind=(id,fn)=>{if($(id))$(id).onclick=fn};
+ function ruban(j){
+  const c=H.passage(),v=H.village(j.village),n=comNode(j.port);
+  const t=c?c.an+' → '+c.bn:j.phase==='garde'?'Défense de '+(v?.n||'votre poste'):'Reconnaissance autour de '+n.n;
+  return `<div class="cfRibbon"><small>${esc(sideName(j.pays))} · ${j.retour?'Retour en Europe':'Charte coloniale'}</small>
+   <b>${esc(t)}</b>${c?barre(c.t,c.km)+Math.round(c.t)+' / '+c.km+' km':(j.phase==='garde'?j.garde+' / 10 jours · ':'')+'avant le '+date(j.fin+1)}
+   <div class="row"><button class="go" id="cfBoard">Nouveau Monde</button><button id="cfStock">Intendance</button></div></div>`;
+ }
+ function jouer(a,z){fermer();centrer(a,z);S.paused=false;renderTop()}
+ function mer(a,n,g,choix){
+  const j=H.enCours(),c=H.passage(),actions=[],v=H.village(j?.village);
+  let carte=null,html='';
+  if(c){
+   carte={n:comNode(c.a),b:comNode(c.b),P:c.P,c};
+   html=deux(bloc(titre('Journal de bord',esc(c.an)+' → '+esc(c.bn))+'<canvas width="760" height="395" id="c3carte"></canvas>'+
+    barre(c.t,c.km)+p(Math.round(c.t)+' / '+c.km+' km · '+Math.round(c.t/c.km*100)+' % de la traversée')),
+    bloc(titre(esc(sideName(j.pays)),j.retour?'Retour en Europe':'À bord du convoi')+
+     p(hommes(a)+' hommes · '+j.peuple+' colons · vivres fournis en mer')+
+     p(j.attente!=null?'Le navire attend la réouverture du port. Rapatriement après vingt jours.':'Environ <b>'+Math.ceil((c.km-c.t)/comSpd(c))+' jours</b> avant le débarquement.')+
+     p('Solde hebdomadaire de '+solde(a)+' or. Les prises en mer peuvent interrompre le voyage.')+
+     btn('c3go','Reprendre la traversée',false,true)+' '+btn('c3voir','Voir le navire')));
+   actions.push(()=>{bind('c3go',()=>jouer(a,.5));bind('c3voir',()=>{fermer();centrer(a,.5)})});
+  }else if(j?.phase==='terre'){
+   const ck=H.valider(a.x,a.y,j),sites=H.sites(a,j);
+   const why=a.legs.length?'Arrêtez la marche pour examiner le terrain.':!ck.ok?ck.why:or()<20?'Il vous faut 20 or.':'';
+   html=deux(bloc(titre(esc(sideName(j.pays))+' · '+(j.fin-jour())+' jours','Reconnaître les terres')+
+    p('Choisissez un emplacement sur la carte ou rejoignez un terrain reconnu. La fondation doit respecter les frontières et les traités.')+
+    (sites.map((o,i)=>`<div class="c3line"><b>${esc(TERR[o.ck.ter]?.n||o.ck.ter)} · ${o.d} km</b> · ≈ ${o.jours} j
+    <div class="c3info">${esc(o.ck.ind?.why||'Aucun conflit de frontière signalé.')}</div>
+    <div class="row">${btn('site'+i,'Y conduire la compagnie',false,i===0)}</div></div>`).join('')||
+     p(a.legs.length?'Marche en cours.':'Aucun itinéraire proche. Explorez les abords du port.'))+(a.legs.length?btn('c3go','Reprendre la marche',false,true):'')),
+    bloc(titre('Position actuelle','Fonder un comptoir')+p(j.peuple+' colons attendent votre décision. Le village sera rattaché à la Couronne.')+
+     p(why?'<span class="c3avert">'+esc(why)+'</span>':'Site disponible · '+esc(TERR[ck.ter]?.n||ck.ter)+' · près '+esc(deN(N[ck.t].n)))+
+     (!why&&ck.ind?.why?p('<span class="c3avert">'+esc(ck.ind.why)+' Relations −6.</span>'):'')+
+     '<input id="c3nom" aria-label="Nom du comptoir" maxlength="28" placeholder="Nom du poste (facultatif)">'+
+     '<div class="row">'+btn('c3found','Fonder ici · 20 or',!!why,true)+'</div>'+p('Après la fondation, assurez dix jours de garde pour gagner 75 or et la direction du comptoir.')));
+   actions.push(()=>{sites.forEach((o,i)=>bind('site'+i,()=>{if(!H.marcher(a,o))alerte('Cette route est devenue impraticable.')}));
+    bind('c3go',()=>jouer(a,6));bind('c3found',()=>{if(H.fonder($('c3nom').value))ouvrir('mer');else alerte('Vérifiez le lieu et choisissez un nom encore libre.')})});
+  }else if(j?.phase==='garde'&&v){
+   const pres=distance(a,v)<=8;
+   html=bloc(titre('Charte · '+esc(sideName(j.pays)),'Garder '+esc(v.n))+p(Math.round(v.pop)+' habitants · '+j.garde+' / 10 jours de garde · échéance le '+date(j.fin))+
+    barre(j.garde,10)+p('Restez dans un rayon de 8 km. Vous recevez des vivres sur place et partagez les guerres de votre employeur.')+
+    btn('c3go',pres?'Monter la garde':'Revenir au poste',false,true));
+   actions.push(()=>bind('c3go',()=>{if(pres)jouer(a,8);else if(!H.marcher(a,v))alerte('Chemin indisponible.')}));
+  }else if(!j){
+   const pays=n&&ownerN(n.i),rev=n&&comAmer(n);
+   const L=(n?.port?(rev?[H.retour[pays]]:H.ports[pays]||[]):[]).map(comNode).filter(b=>b&&ownerN(b.i)===pays);
+   const b=L.find(x=>x.id===choix)||L[0];
+   if(!b||S.compagnie.contrat){
+    const amer=coAmer(a.x,a.y);
+    const offres=N.filter(t=>t.port&&comAmer(t)===amer&&H.ports[ownerN(t.i)]&&distance(a,t)<330&&t.anch).sort((x,y)=>distance(a,x)-distance(a,y));
+    html=bloc(titre('Ports et colonies',amer?'Organiser le retour en Europe':'Obtenir une charte')+
+     p(S.compagnie.contrat?'Terminez d’abord votre engagement.':amer?'Rejoignez un port pour affréter un navire. Votre comptoir continue de rapporter après votre départ.':'Rejoignez un port du Portugal, de France, d’Angleterre ou d’Espagne. Depuis Lisbonne, vous pouvez partir pour le Brésil. Depuis La Rochelle, cap sur Port-Royal.')+
+     (!S.compagnie.contrat?offres.slice(0,4).map((t,i)=>btn('c3port'+i,'Marcher vers '+esc(t.n)+' · '+Math.round(distance(a,t))+' km')).join(' '):''));
+    actions.push(()=>offres.slice(0,4).forEach((t,i)=>bind('c3port'+i,()=>{if(order(a,t.x,t.y,t.i))jouer(a,2);else alerte('Aucune route terrestre vers ce port.')})));
+   }else{
+    const d=H.devis(n,b);carte={n,b,P:d.P};
+    html=deux(bloc(titre('Affrètement · '+esc(sideName(pays)),esc(n.n)+' → '+esc(b.n))+
+      '<canvas width="760" height="395" id="c3carte"></canvas><div class="row">'+L.map((t,i)=>btn('c3dest'+i,esc(t.n),false,b===t)).join('')+'</div>'+
+      (d.P?p(Math.round(comLen(d.P)).toLocaleString('fr-FR')+' km · environ '+d.j+' jours en mer'):'<p class="c3avert">'+esc(d.motif)+'</p>')),
+     bloc(titre(rev?'Traversée libre':'Charte de peuplement',rev?'Regagner l’Europe':'Établir un comptoir')+
+      (rev?p('Le passage coûte 18 or. Vos comptoirs restent en activité à votre départ.'):p('La Couronne réserve <b>140 or</b> pour conduire 60 colons et établir un poste.')+
+       '<div class="c3line">Signature <b>+35 or</b> · affrètement <b>−15 or</b></div><div class="c3line">Débarquement <b>+30 or</b> · fondation <b>−20 or</b></div><div class="c3line">Dix jours de garde <b>+75 or</b> · <b>+5 de renom</b></div>')+
+      p('Vivres fournis à bord. La solde reste à votre charge. Une interception peut vous contraindre à rentrer.')+
+      (d.P?p(`<span class="${d.paies+d.cout>or()+(rev?0:35)?'c3avert':'c3info'}">Solde estimée pendant la traversée · ${d.paies} or, hors retard.</span>`):'')+
+      btn('c3sign',rev?'Embarquer · 18 or':'Signer et embarquer',!d.P,true)));
+    actions.push(()=>{L.forEach((t,i)=>bind('c3dest'+i,()=>ouvrir('mer',t.id)));bind('c3sign',()=>{if(H.signer(n,b))ouvrir('mer');else ouvrir('mer',b.id)})});
+   }
+  }
+  if(j&&j.phase!=='mer'){
+   html+='<div class="row">'+btn('c3quit','Renoncer à la charte…')+'</div>';
+   actions.push(()=>bind('c3quit',()=>{ecran('Renoncer à la charte',p('Vous perdez 2 de renom. '+j.reserve+' or retourneront au trésor. Les établissements déjà fondés resteront sur la carte.')+btn('c3confirm','Confirmer')+' '+btn('c3back','Annuler',false,true));bind('c3confirm',()=>{H.clore(false,'Charte abandonnée.');fermer()});bind('c3back',()=>ouvrir('mer'))}));
+  }
+  g.postes.forEach((r,i)=>{
+   const v=H.village(r.id);if(!v)return;
+   if(r.domaine){html+=bloc(titre('Domaine · '+esc(sideName(r.pays)),esc(v.n))+btn('c3dom'+i,'Gérer le domaine'));actions.push(()=>bind('c3dom'+i,()=>table4.ouvrir('etat')));return}
+   const sur=distance(a,v)<=8&&!a.ship,actif=etOwner(v)===r.pays&&!etWar(v,r.pays);
+   html+=bloc(titre((r.gouv?'Gouverneur':'Directeur du comptoir')+' · '+esc(sideName(r.pays)),esc(v.n))+
+    p(Math.round(v.pop)+' habitants · '+Math.round(distance(a,v))+' km · recettes cumulées <b>'+r.revenu+' or</b>')+
+    p(!actif?'Direction suspendue.':v.famine?'Famine au village.':Math.min(32,Math.floor(v.pop/(r.gouv?6:10)))+' or tous les 30 jours hors famine ou guerre. '+(r.gouv?'':'Le gouvernement demande 100 habitants et 5 de renom.'))+
+    '<div class="row">'+btn('c3view'+i,'Localiser')+
+    btn('c3fam'+i,'Accueillir 40 habitants · 80 or',!sur||!actif||or()<80||v.famine)+
+    btn('c3viv'+i,'Livrer des vivres · '+etReliefCost(v)+' or',!sur||!actif||or()<etReliefCost(v)||etBudget(v).stock>=etBudget(v).cap)+
+    (r.gouv?'':btn('c3gov'+i,'Devenir gouverneur',!sur||!actif||v.pop<100||v.famine||S.compagnie.renom<5,true))+'</div>');
+   actions.push(()=>{bind('c3view'+i,()=>{fermer();centerOn(v.x,v.y,8);renderAll()});
+    for(const [k,t] of [['fam','familles'],['viv','vivres'],['gov','gouverner']])bind('c3'+k+i,()=>{H.investir(r,t);ouvrir('mer')})});
+  });
+  return {html,init:()=>{
+   if(carte){
+    const cv=$('c3carte');atlCarte(cv,carte.P,carte.n,carte.b);
+    if(carte.c){const [l,p]=unprj(c.x,c.y),g=cv.getContext('2d');g.beginPath();g.arc((l+125)*cv.width/157,(74-p)*cv.height/142,9,0,Math.PI*2);g.fillStyle='#ff9267';g.fill();g.strokeStyle='#fff';g.stroke()}
+   }
+   actions.forEach(fn=>fn());
+  }};
+ }
+ function alerte(t){$('c3msg').textContent=t}
+ function ouvrir(k='terre',choix=null){
+  if(!actif()||S.cur)return;
+  const a=armee();if(!a)return $('cfFind').click();
+  const g=C.etat(),n=lieu(a);
+  const onglets=[['terre','Grand capitaine'],['libre','Indépendant'],['mer','Nouveau Monde']];
+  renderSide();
+  const tab=k==='mer'?mer(a,n,g,choix):k==='terre'?terre(a,n,g):libre(a,n,g,choix);
+  ecran(esc(a.name),`<div class="c3"><div class="c3nav">${onglets.map(([id,t])=>btn('car'+id,t,false,id===k)).join('')}</div>
+   <div class="c3stat"><span>Renom <b>${S.compagnie.renom}</b></span><span>${hommes(a)} hommes</span><span>${or()} or en caisse</span><span>${solde(a)} or / semaine</span><span>${g.victoires} victoire${g.victoires>1?'s':''}</span></div>
+   ${tab.html}<div class="c3avert" id="c3msg" role="status"></div></div>`);
+  $('mcard').classList.add('wide');
+  for(const [id] of onglets)bind('car'+id,()=>ouvrir(id));
+  tab.init();$('mcard').scrollTop=0;
+ }
+ $('cfCareer').onclick=()=>ouvrir(H.enCours()?'mer':'terre');
+ const rs=renderSide;renderSide=function(){
+  if(actif()&&!S.cur&&sel?.a?.franc&&sel.a.ship&&H.enCours()?.phase==='mer'){
+   const a=sel.a,el=$('side');
+   el.hidden=false;el.innerHTML='<div class="c3boat"><b>'+esc(a.name)+'</b><p>À bord d’un convoi marchand</p>'+ruban(H.enCours())+'<p>'+solde(a)+' or de solde par semaine · vivres fournis</p></div>';
+   bind('cfBoard',()=>ouvrir('mer'));bind('cfStock',cf1607.camp);return;
+  }
+  const out=rs.apply(this,arguments);
+  if(!actif()||S.cur)return out;
+  const a=armee(),el=$('side');if(!a||!el||a.ship)return out;
+  el.querySelectorAll('[data-carriere]').forEach(x=>x.remove());
+  const raccourci=(zone,label,k,id)=>{
+   if(!zone)return;
+   const b=document.createElement('button');b.textContent=label;b.dataset.carriere=k;b.onclick=()=>ouvrir(k,id);zone.appendChild(b);
+  };
+  const ligne=el.querySelector('.cfRibbon .row'),b=sel?.a;
+  if(b?.bande&&!libres.emploi(b))raccourci(el.querySelector('.lbCard .row'),'Négocier un rachat','libre',b.id);
+  if(sel?.v!=null){
+   const v=VIL[sel.v]?.rec;
+   if(v&&(H.enCours()?.village===v.id||C.etat().postes.some(t=>t.id===v.id)))raccourci(el,'Gérer le comptoir','mer');
+  }
+  if(b?.franc){
+   const n=lieu(a);
+   if(!S.compagnie.contrat&&n?.port&&H.ports[ownerN(n.i)])raccourci(ligne,comAmer(n)?'Passage retour':'Charte coloniale','mer');
+   else if(C.etat().prises&&n)raccourci(ligne,'Vendre le butin','libre');
+   else if(C.etat().postes.some(t=>H.village(t.id)&&distance(a,H.village(t.id))<=8))raccourci(ligne,'Comptoir','mer');
+   const tuiles=el.querySelectorAll('.ui-tiles .ui-tile');
+   a.units.forEach((u,k)=>{
+    const cadre=u.cadre,t=tuiles[k];if(!t||!cadre)return;
+    const nom=cadre.matricule11&&cadre.nom?cadre.nom:cadre.metier==='garde'?'Garde vétérane':cadre.metier==='guides'?'Guides':cadre.nom;
+    if(nom&&t.querySelector('.n'))t.querySelector('.n').textContent=nom;
+    t.title=(cadre.nom||UT[u.t].n)+' · '+Math.round(u.men)+' hommes · '+cadre.xp+' expérience';
+   });
+  }
+  return out;
+ };
+ const dessin=drawDynamic;drawDynamic=function(w,h,s){
+  const r=dessin.apply(this,arguments);
+  if(!actif()||!S.compagnie.car)return r;
+  const j=H.enCours(),l=[];
+  for(const v of commerce4.navires()){const c=commerce4.convoi(v);if(c)l.push([c.x,c.y,'⚓  '+v.nom+(c.escadre7!=null?' → '+c.bn+' sous escorte':'')+'  ·  '+Math.floor(c.t/c.km*100)+' %'])}
+  if(j?.phase==='mer'){const c=H.passage();if(c)l.push([c.x,c.y,'⚓  '+S.compagnie.nom+'  ·  '+Math.floor(c.t/c.km*100)+' %'])}
+  if(j?.phase==='terre'&&j.cible)l.push([j.cible.x,j.cible.y,'Site reconnu']);
+  for(const id of [...C.etat().postes.map(p=>p.id),j?.village].filter(Boolean)){
+   const v=H.village(id);if(v&&s>.5)l.push([v.x,v.y,'⚑  '+v.n+'  ·  '+Math.round(v.pop)+' hab.']);
+  }
+  if(!l.length)return r;
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.font='600 15px "Barlow Semi Condensed",serif';ctx.textAlign='center';
+  const placees=[];
+  for(const [x,y,t] of l){
+   const X=x*s+view.ox,Y=y*s+view.oy,q=ctx.measureText(t).width+24;
+   if(X<-q||Y<-10||X>ctx.canvas.width/dpr+q||Y>ctx.canvas.height/dpr+160)continue;
+   ctx.save();nordDroit(X,Y);ctx.textBaseline='middle';
+   ctx.strokeStyle='#f1ce87';ctx.fillStyle='#102934';ctx.beginPath();ctx.arc(X,Y,10,0,7);ctx.stroke();
+   let yEtiq=Y-(j?.phase==='mer'?44:113);
+   const collision=()=>placees.some(b=>Math.abs(X-b.x)<(q+b.q)/2+6&&Math.abs(yEtiq-b.y)<31);
+   for(let i=0;i<placees.length&&collision();i++)yEtiq-=33;
+   placees.push({x:X,y:yEtiq,q});
+   ctx.beginPath();ctx.moveTo(X,Y-12);ctx.lineTo(X,yEtiq+13);ctx.strokeStyle='#d1b98199';ctx.stroke();
+   ctx.fillRect(X-q/2,yEtiq-13,q,26);ctx.strokeStyle='#f1ce87';ctx.strokeRect(X-q/2,yEtiq-13,q,26);
+   ctx.fillStyle='#ffdd9d';ctx.fillText(t,X,yEtiq);ctx.restore();
+  }
+  ctx.restore();return r;
+ };
+ function nego(a,b,d,base,v){
+  const options=[['fixe','Solde fixe'],['avance','Avance'],['victoire','À la victoire']];
+  return `<div class="c3"><div class="c3nav">${options.map(([k,n])=>{
+   const t=C.termes(a,b,d,base,k);
+   return '<button data-prime="'+k+'" class="'+(v.choix===k?'go':'')+'">'+n+'<span>'+t.quinzaine+' or / 15 j'+(t.avance?' · +'+t.avance+' à signer':t.bonus?' · +'+t.bonus+' si victoire':'')+'</span></button>'
+  }).join('')}</div>${v.prestige?p('<b>Contrat de prestige</b> · votre influence vous rapporte 4 or de plus par quinzaine.') :''}
+  ${p(v.bonus?'Une première victoire avec votre compagnie pendant le contrat rapporte '+v.bonus+' or. Sinon, la prime retourne au trésor.':v.avance?'Vous touchez '+v.avance+' or immédiatement. Le revenu total est moindre. Une rupture ferme cette cour pendant 30 jours.':'Aucune avance. Vous touchez la somme convenue à chaque quinzaine validée.')}</div>`
+ }
+ function terre(a,n,g){
+  const off=C.listeOff(),r=S.compagnie.renom;
+  const groupes=a.units.map((u,i)=>{
+   const f=C.fiche(u),titre=f.nom||UT[u.t].n,nom=f.pays?sideName(f.pays):'Compagnie libre';
+   return `<div class="c3line"><div class="c3i">${esc(nom)} · ${Math.round(u.men)} hommes · ${f.xp} expérience</div>
+    <b>${esc(titre)}</b>${f.metier?' · '+(f.metier==='garde'?'Garde vétérane':'Guides de campagne'):f.xp>=2?' · Vétérans':' · Recrues'}
+    ${barre(f.xp,2)}
+    ${f.metier?p(f.metier==='garde'?'Réduit les pertes de ce régiment de 20 %.':'Éclaireurs permanents pour toute la compagnie.') :
+    '<div class="row">'+btn('garde'+i,'Garde · 8 or',!n||f.xp<2||or()<8)+btn('guides'+i,'Guides · 8 or',!n||f.xp<2||or()<8)+'</div>'}</div>`
+  }).join('');
+  const ville=n&&sidesList().includes(ownerN(n.i))&&!S.siege[n.id];
+  const soutien=Object.entries(g.appuis).map(([p,x])=>`<div class="c3line"><b>${esc(sideName(p))}</b> · ${x} influence${x>=2?' · Contrat de prestige':' / 2'}</div>`).join('');
+  return {html:deux(bloc(titre('Grand capitaine · '+a.units.length+' / '+MAXU,'Les régiments')+groupes+
+    p('À 2 points d’expérience, spécialisez chaque régiment en ville. La garde réduit ses pertes de 20 %. Les guides assurent la reconnaissance.')+
+    '<p class="c3info">Mission réussie ou bataille livrée +1 · victoire +2. La spécialisation est définitive.</p>')+
+    bloc(titre(ville?esc(n.n)+' · '+Math.floor(popGet(n))+' mobilisables':'Halte en ville requise','Recruter des vétérans')+
+     p('Un nouveau régiment de 18 vétérans locaux. La solde augmente de 3 or par semaine et les vivres sont partagés.')+
+     btn('c3vet','Engager · 30 or',!ville||popGet(n)<18||or()<30||a.units.length>=MAXU,true)),
+    bloc(titre('État-major · '+off.length+' / '+C.postes(),'La table du capitaine')+
+     (off.map(o=>p('<b>'+esc(o.nom)+'</b> · fidélité '+o.loyaute+' / 100')).join('')||p('Recrutez un officier dans une ville.'))+
+     p(r<8?'Prochain poste à '+(r<4?4:8)+' de renom.':'Vos trois postes sont ouverts.')+
+     btn('c3off','Rencontrer les officiers',false,true))+
+    bloc(titre('Relations avec les puissances','Influence à la cour')+soutien+
+     p('À 2 points d’influence auprès d’une puissance, vos contrats de 90 jours rapportent 4 or de plus par quinzaine.')+
+     p('Servez un général ou accomplissez des missions publiques pour gagner sa confiance.')+
+     btn('c3mission','Voir les contrats'))),
+   init(){
+    bind('c3vet',()=>{C.lever();ouvrir('terre')});bind('c3off',officiers.ouvrir);bind('c3mission',()=>cf1607.contrats());
+    a.units.forEach((u,i)=>{for(const t of ['garde','guides'])bind(t+i,()=>{C.specialiser(i,t);ouvrir('terre')})});
+   }};
+ }
+ function libre(a,n,g,choix){
+  const L=C.rivales().sort((x,y)=>distance(x,a)-distance(y,a)),b=L.find(t=>t.id===choix)||L[0],lie=!!S.compagnie.contrat;
+  const vente=Math.round(C.valeur(n)*g.prises);
+  const budget=bloc(titre('Caisse privée','Vendre le butin')+
+   p('<b>'+g.prises+' or</b> de marchandises · '+Math.round(g.prises*1.4)+' or dans un port.')+
+   p('La moitié du butin reçu en or après une bataille est placée dans les bagages. Un port offre 40 % de plus qu’une ville intérieure.')+
+   btn('c3sell',n?'Vendre à '+esc(n.n)+' · '+vente+' or':'Rejoindre une ville',!n||!vente||S.siege[n.id],true));
+  const liste=bloc(titre('Compagnies sans engagement','Unir les bannières')+
+    (L.map((t,i)=>`<div class="c3line"><div class="row"><b>${esc(t.name)}</b>${btn('rival'+i,Math.round(distance(t,a))+' km · '+C.prix(t)+' or',false,b===t)}</div>
+    <span class="c3info">${hommes(t)} hommes · ${esc(where(t))}${t.bande.rdv>=jour()?' · attend le rendez-vous':''}</span></div>`).join('')||p('Toutes les compagnies sont engagées.')));
+  let marche='';
+  if(b){
+   const d=distance(a,b),sur=d<=8&&!a.legs.length&&!a.ship;
+   const cout=C.prix(b),fort=hommes(a)+hommes(b),s=Math.ceil(fort/6)+C.listeOff().reduce((x,o)=>x+o.paie,0);
+   marche=bloc(titre('Proposition de rachat',esc(b.name))+p('Après le rachat, <b>'+fort+' hommes</b> sous vos ordres et <b>'+s+' or</b> de solde par semaine.')+
+    p('Le capitaine se retire avec sa caisse. Sa troupe et ses vivres rejoignent votre armée définitivement.')+
+    p(lie?'Achevez votre mission avant de négocier.':sur?'Les deux troupes sont à portée. Il restera '+(or()-cout)+' or en caisse.':d>125?'Approchez à moins de 125 km pour envoyer un messager.':'Le messager fixe rendez-vous pour huit jours. Rejoignez la troupe à moins de 8 km et faites halte.')+
+    '<div class="c3avert">'+(or()-cout<s&&sur?'La caisse ne couvrira pas la prochaine solde.':'')+'</div><div class="row">'+btn('c3find','Localiser')+(sur?btn('c3buy','Racheter · '+cout+' or',lie||or()<cout||a.units.length+b.units.length>MAXU,true):
+    btn('c3rdv','Rejoindre · 4 or',lie||a.ship||d>125||or()<4||b.bande.rdv>=jour(),true))+'</div>');
+  }
+  return {html:deux(liste,marche+budget+(g.achats.length?bloc(titre('Votre armée','Compagnies réunies')+g.achats.map(x=>p(esc(x.nom)+' · '+x.n+' hommes')).join('')):'')),init(){
+   bind('c3sell',()=>{C.vendre();ouvrir('libre',choix)});
+   L.forEach((t,i)=>bind('rival'+i,()=>ouvrir('libre',t.id)));
+   bind('c3find',()=>{fermer();centrer(b,4)});
+   bind('c3rdv',()=>{if(!C.rendezvous(b))alerte('Pas de passage terrestre. Essayez une autre compagnie.')});
+   bind('c3buy',()=>{
+    ecran('Unir les bannières',p(esc(b.name)+' rejoint votre compagnie. Vous versez '+C.prix(b)+' or et prenez la responsabilité de '+hommes(b)+' hommes. Cette décision est définitive.')+
+     btn('c3confirm','Confirmer le rachat',false,true)+' '+btn('c3back','Annuler'));
+    bind('c3confirm',()=>{C.racheter(b);ouvrir('libre')});bind('c3back',()=>ouvrir('libre',b.id));
+   });
+  }};
+ }
+ return {ouvrir,ruban,nego};
+})();

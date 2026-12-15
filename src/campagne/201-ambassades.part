@@ -1,0 +1,159 @@
+/* Offres des généraux réels, arbitrage et règlement d'une succession
+   contestée entre deux bannières. Les mêmes trésors financent le service. */
+const ambassades6=(()=>{
+ const {jour,lieu,armee,distance}=cf1607,A=affaires6,G=A.registre,M=capitaines,C=carriere3,T=mandats5,R=rivales5;
+ const exclusif=()=>{const e=S.compagnie?.maison?.conseil6?.exclusif;return e&&e.fin>jour()?e:null};
+ const interdit=p=>!!(exclusif()&&exclusif().p!==p||S.compagnie?.maison?.actes10?.lien&&p!=='franc'&&p!==S.compagnie.maison.actes10.lien.p);
+ function offres(){
+  const a=armee(),l=[],g=G();
+  if(!a||a.ship||!T.disponible()||!lieu(a))return l;
+  for(const b of libres.generaux(a)){
+   const p=b.side;if(p==='franc'||interdit(p)||!libres.libre(p)||l.some(t=>t.p===p)||S.compagnie.delais?.[p]>jour()||atWar('franc',p))continue;
+   const base=libres.prix(a,30),q=base+Math.min(5,C.credit(p))+Math.min(4,foesOf(p).length*2);
+   if(S.gold[p]<q*2)continue;
+   l.push({p,b,base,q,km:Math.round(distance(a,b))});
+  }
+  for(const t of l){
+   t.plafond=Math.min(Math.floor(S.gold[t.p]/2),t.q+3+Math.min(5,C.credit(t.p)+M.bonus('cour')));
+   const h=g.enchere?.[t.p];
+   if(h&&h.fin>jour())t.q=Math.min(t.plafond,Math.max(t.q,h.q));
+  }
+  return l.sort((x,y)=>y.q-x.q||x.km-y.km);
+ }
+ function relancer(p){
+  const g=G(),l=offres(),t=l.find(x=>x.p===p);
+  if(!t||l.length<2||g.enchere?.[p]?.fin>jour()||t.q>=t.plafond||S.gold.franc<2)return;
+  const q=Math.min(t.plafond,Math.max(t.q,l.find(x=>x!==t).q)+2);
+  S.gold.franc-=2;(g.enchere??={})[p]={q,fin:jour()+7};
+  A.consigner('Nouvelle offre · '+sideName(p)+' · '+(2*q)+' or pendant 7 jours, sous réserve des fonds et de la disponibilité du général.');
+ }
+ function signer(p,ex){
+  const t=offres().find(x=>x.p===p);if(!t||ex&&exclusif())return;
+  const q=t.q+(ex?8:0);
+  if(!libres.signer(armee(),t.b,30,'fixe',q-t.base))return;
+  const g=G();delete g.enchere;
+  if(ex){g.exclusif={p,fin:jour()+60};A.consigner('Exclusivité militaire pour '+deLe(p)+' · 60 jours, dont 30 jours de commission.')}
+  libres.emploi(armee()).enchere=true;
+ }
+ function rompre(){
+  const e=exclusif();if(!e||S.compagnie.contrat||S.gold.franc<24)return;
+  S.gold.franc-=24;S.gold[e.p]+=24;delete G().exclusif;
+  C.etat().appuis[e.p]=Math.max(0,C.credit(e.p)-1);A.consigner('Exclusivité résiliée. Indemnité de 24 or et perte d’un appui.');
+ }
+ function succession(){
+  const n=lieu(armee());if(!n||!T.disponible()||exclusif()||S.siege[n.id]||G().prochain>jour())return;
+  const p=ownerN(n.i);if(!sidesList().includes(p)||S.gold[p]<32||atWar('franc',p))return;
+  const pret=A.voisines(125).filter(t=>!t.union&&!t.soutien).slice(0,2);
+  return pret.length===2?{pret,p,n}:null;
+ }
+ function soutenir(id){
+  const l=succession();if(!l)return;
+  const r=l.pret.find(t=>t.id===id),v=l.pret.find(t=>t!==r);if(!r||!v)return;
+  T.rivalite(v,'heritage');
+  const j=T.registre().litige;if(!j)return;
+  j.heritage={elu:id,p:l.p,ville:l.n.id,reserve:32};
+  S.gold[l.p]-=32;r.soutien=true;r.pacte=true;r.relations+=15;G().prochain=jour()+180;
+  libres.rapports();A.consigner('Succession de la ferme des douanes de '+l.n.n+' · vous soutenez '+r.chef+' contre '+v.chef+'.');
+ }
+ function arbitrer(j,r,victoire){
+  const h=j.heritage;if(!h)return;
+  const partenaire=A.maison(h.elu);
+  if(partenaire){delete partenaire.soutien;partenaire.pacte=false}
+  const elu=victoire&&partenaire&&!partenaire.fin?partenaire:!r.fin?r:null;
+  if(!elu||ownerN(NI[h.ville])!==h.p){S.gold[h.p]+=h.reserve;A.consigner('Succession sans bénéficiaire. Provision rendue.');return}
+  const q=elu===partenaire?20:0;
+  S.gold.franc+=q;S.gold[elu.side]+=h.reserve-q;
+  elu.ferme={ville:h.ville,p:h.p,fin:jour()+180,prochain:jour()+30};elu.relations+=q?20:0;
+  A.consigner(elu.chef+' hérite des douanes de '+comNode(h.ville).n+' pour six mois. Votre part · '+q+' or.');
+ }
+ function guerres(){
+  const l=[],pays=sidesList().filter(p=>isMajor(p)&&p!=='franc'&&!isHuman(p));
+  for(const [i,a] of pays.entries())for(const b of pays.slice(i+1))if(atWar(a,b))l.push({a,b});
+  return l;
+ }
+ function termes(a,b,or){
+  if(![-60,0,60].includes(or)||!guerres().some(w=>w.a===a&&w.b===b))return null;
+  const cote=(p,q,t)=>Math.floor(deJuge(p,q,{c:{},or:t}).score)+Math.min(15,C.credit(p)*3+M.bonus('cour')*2);
+  const x=cote(a,b,-or),y=cote(b,a,or);
+  const motif=!T.disponible()||exclusif()?'Vous devez être libre de tout engagement.':
+   !lieu(armee())?'Rejoignez une ville.':!(C.credit(a)||C.credit(b))?'Un appui auprès de l’une des cours est nécessaire.':
+   G().delais[relKey(a,b)]>jour()?'Une tentative tous les 30 jours.':
+   or&&S.gold[or>0?a:b]<Math.abs(or)?'Le payeur manque de fonds.':S.gold.franc<4?'Il manque les 4 or de chancellerie.':'';
+  return {x,y,motif};
+ }
+ function negocier(a,b,or){
+  const t=termes(a,b,or);if(!t||t.motif)return;
+  G().delais[relKey(a,b)]=jour()+30;S.gold.franc-=4;
+  if(Math.min(t.x,t.y)<0)return A.consigner('Médiation refusée par '+deLe(t.x<0?a:b)+'. Prochaine démarche dans 30 jours.');
+  if(deSigner(a,b,{c:{},or})!=null){
+   C.merite(a,1);C.merite(b,1);S.compagnie.renom+=4;
+   libres.rapports();A.consigner('Paix signée entre '+deLe(a)+' et '+deLe(b)+'. Renom +4, un appui dans chaque cour.',true);
+  }
+ }
+ // Deux branches fictives héritent de prétentions opposées sur un même fief.
+ // Une guerre réelle et une revendication territoriale sont requises.
+ function causes(){
+  const n=lieu(armee()),g=G();if(!n||!T.disponible()||exclusif())return [];
+  const villes=new Map();
+  for(const {a,b} of guerres()){
+   if(![a,b].includes(ownerN(n.i)))continue;
+   const ids=new Set([...deVilles(a,b).map(t=>t.id),...dePerdues(a,b),...dePerdues(b,a)]);
+   for(const id of ids){
+    const v=comNode(id);if(!v||v.col||!v.size||villes.has(id)||distance(n,v)>1000||T.registre().delais[id]>jour())continue;
+    const h=ownerN(v.i),o=h===a?b:a;
+    if(![a,b].includes(h)||v.i===capOf(h)||T.registre().fiefs.some(t=>t.ville===id&&!t.perdu&&!t.revendique))continue;
+    villes.set(id,{id,v,h,o,km:Math.ceil(distance(n,v))});
+   }
+  }
+  return [...villes.values()].sort((x,y)=>x.km-y.km);
+ }
+ function parti(t,p){
+  const garde=t.h===p,nom=(garde?'Marguerite ':'Adrien ')+deN(t.v.n);
+  return {nom,p,autre:garde?t.o:t.h,garde:garde?15:30,montant:(garde?66:186)+6*t.v.size+Math.floor(t.km/8)};
+ }
+ function intervenir(id,p){
+  const t=causes().find(t=>t.id===id);
+  if(!t||![t.h,t.o].includes(p)||atWar('franc',p))return;
+  const choix=parti(t,p);
+  if(S.gold[p]<choix.montant+30)return;
+  const v={type:'mandat',pays:p,ville:id,ennemi:t.h===p?null:t.h,titre:'Succession · '+t.v.n,
+   km:t.km,garde:choix.garde,montant:choix.montant,heritier:choix};
+  T.signer(id,'fixe',v);const j=T.enCours();
+  if(!j?.heritier)return;
+  S.gold[p]-=30;j.dot=30;
+  if(!j.ennemi)setRel('franc',choix.autre,'guerre');
+  libres.rapports();A.consigner(choix.nom+' · intervention aux côtés '+deDe(p)+'. La succession se décide à '+t.v.n+'.');
+ }
+ function regler(j,ok){
+  const x=j.heritier;setRel('franc',x.autre,'paix');
+  if(!ok){S.gold[j.pays]+=j.dot;A.consigner('Fin de la prétention de '+x.nom+'. La dot est rendue à la cour.');return}
+  (G().proteges??=[]).push({ville:j.ville,p:j.pays,nom:x.nom,dot:j.dot,prochain:jour()+30});
+  C.merite(j.pays,1);C.etat().appuis[x.autre]=Math.max(0,C.credit(x.autre)-1);
+  A.consigner(x.nom+' hérite du fief. Une rente de 5 or par mois est garantie six mois si la ville reste sous sa couronne.',true);
+ }
+ function rentes(d){
+  for(const t of G().proteges||[]){
+   if(!t.dot)continue;
+   if(ownerN(NI[t.ville])!==t.p){
+    S.gold[t.p]+=t.dot;t.dot=0;A.consigner('Fief perdu. Fin de la rente de '+t.nom+'.');continue;
+   }
+   if(d>=t.prochain&&!S.siege[t.ville]){
+    t.dot-=5;t.prochain=d+30;S.gold.franc+=5;A.consigner('Rente de '+t.nom+' · 5 or reçus.');
+   }
+  }
+ }
+ function journee(d){
+  rentes(d);
+  const g=G();if(g.exclusif&&d>=g.exclusif.fin){delete g.exclusif;A.consigner('Fin de l’exclusivité militaire.')}
+  for(const r of R.registre().maisons){
+   const t=r.ferme;if(!t)continue;
+   if(d>t.fin||r.fin||r.etat||ownerN(NI[t.ville])!==t.p){delete r.ferme;continue}
+   if(d>=t.prochain){
+    t.prochain=d+30;
+    if(!S.siege[t.ville]&&S.gold[t.p]>=5){S.gold[t.p]-=5;S.gold[r.side]+=5}
+   }
+  }
+ }
+ const successionPerdue=h=>!R.unite(A.maison(h.elu))||ownerN(NI[h.ville])!==h.p;
+ return {causes,intervenir,parti,regler,successionPerdue,exclusif,interdit,offres,relancer,signer,rompre,succession,soutenir,arbitrer,guerres,termes,negocier,journee};
+})();

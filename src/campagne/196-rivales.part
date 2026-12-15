@@ -1,0 +1,168 @@
+/* Registre des maisons concurrentes. Une ligne d'archives demeure après
+   le départ de l'armée. Les effectifs et la caisse ne sont jamais recopiés. */
+const rivales5=(()=>{
+ const {actif,armee,lieu,distance,jour,note,hommes}=cf1607;
+ const noms=['Pieter Vos','Jacob de Zeeuw','Aimée de Foix','Giulia Riva','Tomás Vaz','Ellen Grey','Louis de Brest','Carlos Vera','Piet Blom','Adrien Dumas','Henrique Alves','Miguel Soto','Judith Bell','Luc Marin','Alonso Rey','Joana Silva','Charles Fort','Inés Cruz','Alice Hall','Marc Leroy'];
+ const inclinations=['Loyaliste','Opportuniste','Dynastique','Ambitieuse','Marchande','Indépendante','Marchande','Opportuniste','Marchande','Loyaliste','Indépendante','Ambitieuse','Dynastique','Marchande','Ambitieuse','Marchande','Indépendante','Marchande','Loyaliste','Opportuniste'];
+ function registre(){
+  const g=S.libres;
+  return g.chronique??={maisons:[],seq:20,archives:[],date:jour(),naissance:jour()+90};
+ }
+ const unite=r=>S.armies.find(a=>a.id===r.id&&!a.dead);
+ const ligne=a=>registre().maisons.find(r=>r.id===a.id);
+ function inscrire(a,nom){
+  const i=a.bande.index,x={id:a.id,side:a.side,nom:a.name,chef:nom||noms[i]||a.name,profil:inclinations[i]||'Ambitieuse',fondation:jour(),origine:a.bande.origine,relations:0,achats:0,recrues:0,marches:0,faillite:0,generation:1,succession:jour()+360*(10+i%23)};
+  registre().maisons.push(x);return x;
+ }
+ function init(){
+  if(!libres.monde()||!S.libres)return;
+  for(const a of S.armies)if(a.bande&&!a.dead&&!ligne(a))inscrire(a);
+ }
+ function bulletin(r,t){
+  const e={jour:jour(),msg:r.nom+' · '+t};
+  S.libres.bulletin.unshift(e);S.libres.bulletin.length=Math.min(30,S.libres.bulletin.length);
+  const l=registre().archives;l.unshift(e);l.length=Math.min(l.length,100);
+ }
+ function sortir(r,motif){
+  if(!r||r.fin||r.etat)return;
+  if(actif()){place6.sortir(r);if(r.reseau8)empires8.retirer(r)}r.fin=jour()||.001;r.motif=motif;bulletin(r,motif);
+  const a=unite(r);
+  if(a){const g=genOf(a);if(g){g.army=null;g.dead=true}a.dead=true;if(sel?.a===a)sel=null;S.armies=S.armies.filter(x=>x!==a)}
+  if(r.litige&&actif())mandats5.terminerLitige(r,true);
+ }
+ function naissance(n,nom,chef,u,or){
+  const g=registre(),num=g.seq++,side='bande'+num;
+  S.pw[side]={n:nom,c:[151,77+num%110,75]};S.gi[side]=0;S.gold[side]=or;powStatic();
+  for(const p of S.compagnie?.car?.postes||[])if(p.local11?.side)setRel(p.local11.side,side,'paix');
+  const a=scenArmy(side,n.id,[],nom,{mor:67,bande:{index:num,origine:n.id,renom:0,libre:jour()+10,halte:jour()+3}});
+  a.units=[u];a.food=10;
+  for(const s of sidesList())setRel(side,s,'paix');
+  for(const v in S.fac)S.fac[v][side]??=0;
+  const r=inscrire(a,chef);syncGens();libres.rapports();bulletin(r,'Nouvelle bannière à '+n.n+'.');return r;
+ }
+ function dissidence(p,a){
+  const n=lieu(a);if(!n||a.units.length<2)return null;
+  const u=a.units.pop();a.food=Math.min(armyFoodMax(a),aFood(a));
+  const q=Math.min(12,Math.floor(S.gold.franc));S.gold.franc-=q;
+  const r=naissance(n,'Les dissidents de '+p.nom,p.nom,u,q+(p.capital||0));p.capital=0;r.relations=-55;return r;
+ }
+ function local(a,r,n,d){
+  const s=a.side,p=ownerN(n.i),ami=(!atWar(s,p)&&!S.siege[n.id]&&sidesList().includes(p)&&p!=='franc');
+  if(!ami||crises7.sanction(r))return;
+  const commerce=r.profil==='Marchande'||r.profil==='Indépendante';
+  if((!r.vente||d>=r.vente)&&S.gold[p]>275&&!isHuman(p)){
+   const port=n.port&&commerce;
+   const prix=port?35:15;
+   if(!port||!direction5.exclu(n)){
+    S.gold[p]-=prix;S.gold[s]+=prix;r.marches++;r.vente=d+30;
+    r.activite=(port?'Fret au port de ':'Patrouille à ')+n.n+' · '+prix+' or';
+   }
+  }
+  if((!r.levee||d>=r.levee)&&hommes(a)<(commerce?42:90)&&S.gold[s]>=Math.max(56,cf1607.solde(a)*6)&&popGet(n)>=8){
+   const q=Math.min(8,Math.floor(UT.cfranche.men-a.units[0].men));
+   if(q>0){const got=popTake(s,n.i,q,false,true);if(got){a.units[0].men+=got;S.gold[s]-=got;r.recrues+=got;r.levee=d+30;bulletin(r,got+' recrues à '+n.n+'.')}}
+  }
+  // Les petits marchés civils, comme les courses de guilde, restent
+  // accessibles quand la cour ne peut plus payer une commission.
+  if(!r.livraison&&(!r.convoi||d>=r.convoi)&&(!r.vente||d>=r.vente)&&S.gold[s]>=4&&!direction5.exclu(n)){
+   const stock=cf1607.grain(n,-5);
+   if(stock){r.livraison=n.id;S.gold[s]-=4}
+  }else if(r.livraison&&r.livraison!==n.id&&cf1607.grain(n,5)){
+   r.livraison=null;r.convoi=d+22;r.marches++;S.gold[s]+=24;r.activite='Livraison de grain à '+n.n+' · 24 or';
+  }
+  if(!commerce&&S.gold[s]<cf1607.solde(a)*2&&hommes(a)>30&&(!r.repli||d>=r.repli)){
+   const demob=Math.min(16,Math.floor(a.units[0].men)-24);
+   if(demob>0){a.units[0].men-=demob;popAdd(n,demob);r.repli=d+30;bulletin(r,'Démobilisation de '+demob+' hommes à '+n.n+'.')}
+  }
+  if(commerce&&!r.depot&&!(r.retour10>d)&&n.port&&S.gold[s]>=65){
+   S.gold[s]-=20;r.depot=n.id;r.achats++;bulletin(r,'Entrepôt ouvert à '+n.n+'.');
+  }
+  if(r.profil==='Indépendante'&&comAmer(n)&&!r.poste&&!isHuman(p)&&S.gold[s]>=60&&d-r.fondation>=60&&popGet(n)>=100&&(!r.recherche||d>=r.recherche)){
+   r.recherche=d+30;
+   for(let i=0;i<24;i++){
+    const t=i*Math.PI/12,x=n.x+33*Math.cos(t),y=n.y+33*Math.sin(t);
+    if(!coAmer(x,y))continue;const ck=coCheck(x,y,p);
+    if(!ck.ok||ck.ind?.f&&indWarPw(ck.ind.f)===p)continue;
+    const q=popTake(p,n.i,100,false,true);if(q<100){if(q)popAdd(n,q);break}
+    const v=coCreate(p,x,y,ck,q,'Port '+r.chef.split(' ').at(-1)+' '+a.bande.index);
+    indOnFound(p,x,y);coIncDirty=true;TGEN++;IND_SD=-1;
+    S.gold[s]-=45;r.poste=v.id;r.cour=p;r.depuis=d;bulletin(r,'Concession de '+v.n+'.');break;
+   }
+  }
+ }
+ function autonomie(r,a,d){
+  const v=chartes.village(r.poste);
+  if(!v||v.famine||etOwner(v)!==r.cour||isHuman(r.cour)||etWar(v,r.cour)||libres.emploi(a)||r.litige||r.pacte)return;
+  if((d-r.depuis)%30===0)S.gold[r.side]+=16;
+  if(d-r.depuis<120||S.gold[r.side]<60||v.pop<100||S.libres.chronique.maisons.filter(t=>t.etat).length>=3)return;
+  const n=comNode('co_'+v.id)||coPromote(v);if(!n)return;
+  const s=r.side;
+  S.gold[s]-=45;S.gold[r.cour]+=45;
+  addPower(s,{n:r.nom,c:S.pw[s].c,cap:n.id});
+  S.own[n.id]=s;v.side=s;v.t=n.id;const t=coVilOf(v);if(t)t.t=n.i;
+  const rec=S.colo.nd.find(x=>x.id===n.id);if(rec)rec.side=s;
+  delete a.bande;r.etat=n.id;r.autonomie=d;territoryDirty=true;coIncDirty=true;bulletin(r,'Nouvelle puissance autonome à '+n.n+'.');
+ }
+ function economie(a,d){
+  const r=ligne(a)||inscrire(a),s=a.side,n=lieu(a);
+  if(d>=r.succession){r.generation++;r.chef='Héritier '+r.chef.split(' ').at(-1)+' '+r.generation;r.succession=d+28*360;bulletin(r,'Succession de '+r.chef+'.')}
+  if(r.depot&&d%30===0&&!crises7.sanction(r)&&!(typeof conflits11!=='undefined'&&conflits11.entrave(r,comNode(r.depot)))){
+   const b=comNode(r.depot),p=ownerN(b.i);
+   if(!S.siege[b.id]&&!atWar(s,p)&&!direction5.exclu(b)&&!comIce(b)&&!S.block?.[b.id]){
+    const prix=18+4*b.size;
+    if(!isHuman(p)&&S.gold[p]>275){S.gold[s]+=prix;S.gold[p]-=prix}
+    else if(comAmer(b)){
+     const st=comSt(b.id),k=MCK.find(k=>st[k]>=2);
+     if(k){comAdd(st,k,-2);S.gold[s]+=Math.round(2*comPrice(k,2))}
+     S.gold[s]+=Math.min(32,Math.ceil(popGet(b)/5));
+    }else if(cf1607.grain(b,-5))S.gold[s]+=Math.min(prix,24);
+   }
+  }
+  if(n&&!libres.emploi(a)&&!r.litige)local(a,r,n,d);
+  if(r.poste)autonomie(r,a,d);
+  if(r.etat)return true;
+  if(!libres.emploi(a)&&S.gold[s]<1)r.faillite++;else r.faillite=0;
+  if(r.faillite>=21||hommes(a)<5){sortir(r,'Dissolution pour insolvabilité ou pertes.');return true}
+  if(r.pacte&&actif()&&!S.compagnie.contrat){
+   const b=armee();
+   if(b&&!a.ship&&!b.ship&&distance(a,b)<240){
+    if(n&&aFood(a)<10&&S.gold[s]>=4){a.food=Math.min(armyFoodMax(a),a.food+10);S.gold[s]-=4}
+    if(!a.legs.length&&distance(a,b)>6)order(a,b.x,b.y,b.at);
+    return true;
+   }
+  }
+  if(r.conflit11||r.litige&&actif()&&mandats5.registre().litige?.port11)return true;
+  if(r.litige){
+   const b=armee();if(b&&!a.legs.length&&!a.ship&&!b.ship&&distance(a,b)>6&&distance(a,b)<200)order(a,b.x,b.y,b.at);
+   return true;
+  }
+  return false;
+ }
+ function journee(d){
+  const g=registre();if(g.date>=d)return;g.date=d;
+  for(const r of g.maisons){
+   if(r.fin||r.etat)continue;
+   const a=unite(r);if(!a){sortir(r,'Bannière dispersée.');continue}
+   if(r.pacte&&!r.soutien&&actif()&&!r.union&&d%30===0){
+    if(S.gold.franc<3){r.pacte=false;r.relations-=15;bulletin(r,'Pacte rompu pour impayé.')}
+    else{a.mor=Math.min(100,a.mor+3);S.gold.franc-=3;S.gold[r.side]+=3;r.relations=Math.min(100,r.relations+3)}
+   }
+  }
+  if(d>=g.naissance&&g.maisons.filter(r=>!r.fin&&!r.etat).length<20){
+   g.naissance=d+(g.maisons.filter(r=>!r.fin&&!r.etat).length<14?30:90);
+   const villes=['paris','bristol','porto','lyon','seville','anvers','rouen','lille','amsterdam','cadix','bordeaux','salvador'].map(comNode);
+   const n=villes.slice(g.seq%villes.length).concat(villes).find(n=>n&&!S.siege[n.id]&&!isHuman(ownerN(n.i))&&popGet(n)>=40&&S.gold[ownerN(n.i)]>200);
+   if(n){const s=ownerN(n.i),men=popTake(s,n.i,32,false,true);if(men){S.gold[s]-=35;naissance(n,'Les volontaires de '+n.n+' '+g.seq,'Maison '+g.seq,{t:'cfranche',men},35)}}
+  }
+ }
+ function relation(r,k){
+  const a=armee(),b=unite(r);
+  if(r.insurge8||r.soutien||!actif()||!a||!b||!b.bande||r.fin||r.litige||k!=='rupture'&&(a.ship||b.ship||distance(a,b)>125))return;
+  if(k==='pacte'&&!r.pacte&&r.relations>=0&&!libres.emploi(b)&&S.gold.franc>=8){r.pacte=true;r.relations+=25;S.gold.franc-=8;S.gold[r.side]+=8;bulletin(r,'Alliance avec '+a.name+'.')}
+  if(k==='rupture'&&r.pacte){r.pacte=false;r.relations-=35;b.legs=[];b.target=null;bulletin(r,'Pacte rompu.')}
+  if(k==='rations'&&aFood(b)>=6&&distance(a,b)<=15&&S.gold.franc>=4&&armyFoodMax(a)-aFood(a)>=4){
+   b.food-=4;a.food+=4;S.gold.franc-=4;S.gold[r.side]+=4;r.relations+=2;note('Quatre rations de régiment achetées à '+r.nom+'.');
+  }
+ }
+ return {naissance,registre,init,unite,ligne,sortir,dissidence,economie,journee,relation,bulletin};
+})();

@@ -1,0 +1,129 @@
+/* X · Le lien royal survit aux mois de paix. Seules les guerres
+   héritées du souverain sont retirées à la rupture. */
+const couronnes10=(()=>{
+ const G=campagnes10.G,A=affaires6,D=direction5,C=carriere3,V=gouvernement7,R=rivales5;
+ const {actif,armee,lieu,jour}=cf1607;
+ const statuts={service:'Service permanent',protection:'Protectorat',vassal:'Vassalité',regiment:'Corps royal'};
+ const lien=()=>S.compagnie?.maison?.actes10?.lien;
+ const oblige=()=>{const x=lien();return x&&x.k!=='protection'?x.p:null};
+ const cours=()=>{
+  const n=lieu(armee()),p=n&&ownerN(n.i);
+  return banquiers9.cours().filter(t=>p===t||C.credit(t)>0||institutions9.reconnue(t));
+ };
+ function libre(){
+  return !lien()&&!S.compagnie.contrat&&!ambassades6.exclusif()&&!mandats5.registre().litige&&!guerres8.actuel()&&!G().missions.length&&!capitaines.troupes().some(b=>b.charge9);
+ }
+ function motif(p,k){
+  if(!libre())return 'Terminez les engagements en cours et rappelez les détachements en mission.';
+  if(!cours().includes(p))return 'Rejoignez une cour amie ou obtenez un appui.';
+  if(!D.autorise('monopole'))return 'Le conseil doit autoriser les investissements.';
+  if(k==='service'&&V.etat())return 'Réservé aux compagnies sans État.';
+  if(k==='vassal'&&(!V.etat()||!institutions9.reconnue(p)))return 'État indépendant et reconnaissance du suzerain requis.';
+  if(!['service','protection','vassal'].includes(k)||S.gold[p]<(k==='service'?40:60))return 'Trésor de la cour insuffisant.';
+  if(k==='protection'&&S.gold.franc<6)return 'Il faut 6 or pour le premier mois.';
+  return '';
+ }
+ function relations(x){
+  if(x.k==='protection')return;
+  const ennemis=foesOf(x.p).filter(t=>t!=='franc'&&isMajor(t)&&sidesList().includes(t));
+  for(const t of x.guerres)if(!ennemis.includes(t))setRel('franc',t,'paix');
+  x.guerres=x.guerres.filter(t=>ennemis.includes(t));
+  for(const t of ennemis)if(!atWar('franc',t)){
+   setRel('franc',t,'guerre');if(!x.guerres.includes(t))x.guerres.push(t);
+   A.consigner(sideName(x.p)+' appelle la compagnie contre '+sideName(t)+'.',true);
+  }
+ }
+ function signer(p,k){
+  if(motif(p,k))return;
+  const q={service:18,protection:-6,vassal:32}[k];
+  const x=G().lien={p,k,debut:jour(),prochain:jour()+(k==='service'?14:30),net:q,guerres:[],retards:0};
+  S.gold[p]-=q;S.gold.franc+=q;C.merite(p);relations(x);libres.rapports();
+  A.consigner(statuts[k]+' · '+sideName(p)+' · '+(q>0?'+':'')+q+' or à la signature.');
+ }
+ const prix=x=>x.retards?0:x.k==='service'?24:x.k==='protection'?10:50;
+ function rompre(force=false){
+  const x=lien();if(!x||!force&&(x.royal||S.gold.franc<prix(x)||G().missions.length||S.compagnie.contrat))return;
+  if(!force){S.gold.franc-=prix(x);S.gold[x.p]+=prix(x)}
+  for(const t of x.guerres)setRel('franc',t,'paix');
+  delete G().lien;libres.rapports();A.consigner('Fin du lien avec '+sideName(x.p)+'.',true);
+ }
+ // La Couronne indemnise chaque détenteur pour les lots effectivement cédés.
+ function titre(x){
+  const s=D.societe();
+  return s.associes.filter(t=>t.i===2&&t.p===x.p).length*20;
+ }
+ function obstacle(x,fin){
+  if(!x||x!==lien()||V.etat()||x.k!=='service'||!!x.royal!==fin)return 'Un contrat de service permanent est requis.';
+  if(G().offre)return 'Une offre sur le capital est en attente. Répondez dans Coalitions.';
+  if(guerres8.actuel()||G().cour.crise)return 'Réglez le conflit intérieur avant de modifier le capital.';
+  if(G().missions.length)return 'Attendez le retour des généraux ou annulez les campagnes.';
+  if(jour()<x.debut+(fin?60:30))return 'La durée de service requise n’est pas encore atteinte.';
+  const seuil=fin?100:60,minimum=25+2*(seuil-titre(x));
+  return S.gold[x.p]<minimum?'Trésor royal insuffisant. La cour doit disposer de '+minimum+' or, dont 25 de réserve.':'';
+ }
+ const possible=(x,fin)=>!obstacle(x,fin);
+ function ceder(fin){
+  const x=lien();if(!possible(x,fin))return;
+  const s=D.societe(),seuil=fin?100:60;let q=0;
+  while(titre(x)<seuil){
+   if(s.parts>=20){s.parts-=20;maisons5.famille().fortune+=40}
+   else{
+    const i=s.associes.findIndex(t=>t.i!==2||t.p!==x.p),ancien=s.associes.splice(i,1)[0];
+    if(ancien.i>=2)S.gold[ancien.p]+=40;
+   }
+   q+=40;s.associes.push({i:2,p:x.p,q:40,div:0,nom:sideName(x.p),royal:true});
+  }
+  S.gold[x.p]-=q;x.royal=true;
+  for(const t of s.associes)if(t.i===2&&t.p===x.p)t.royal=true;
+  D.modifier(10);
+  if(fin){
+   x.k='regiment';const b=armee();S.compagnie.nom='Corps royal · '+sideName(x.p);
+   b.name=S.compagnie.nom;if(genOf(b))genOf(b).name=b.name;
+   S.pw.franc.n=FAC.franc.n=S.compagnie.nom;
+  }
+  A.consigner((fin?'Absorption · commandement conservé.':'Nationalisation · service irrévocable.')+' '+sideName(x.p)+' détient '+seuil+' % après '+q+' or d’indemnités.',true);
+ }
+ function absorber(d){
+  // Une cour reprend la troupe d’une maison locale au bord de la dissolution.
+  for(const r of R.registre().maisons){
+   if(!(r.faillite>=7)||!A.libre(r)||r.union||r.poste||r.soutien||r.reseau8?.convoi||coalitions10.groupe(r))continue;
+   const b=R.unite(r),n=lieu(b);if(!n||S.siege[n.id]||b.ship||cf1607.hommes(b)<10)continue;
+   const p=ownerN(n.i);if(!sidesList().includes(p)||!isMajor(p)||isHuman(p)||atWar(p,r.side)||S.gold[p]<130)continue;
+   const soldats=b.units,nom='Corps royal · '+r.nom;
+   S.gold[p]-=32;S.gold[r.side]+=32;r.absorbe10={p,d};
+   R.sortir(r,'Reprise par '+sideName(p)+'.');
+   const a=scenArmy(p,n.id,[],nom,{mor:65});a.units=soldats;a.food=Math.min(armyFoodMax(a),12);
+   syncGens();computeVis();A.consigner(sideName(p)+' a absorbé '+r.nom+' à '+n.n+'.');break;
+  }
+ }
+ function journee(d){
+  const g=G();if(d<=g.jour)return;g.jour=d;
+  campagnes10.journee(d);coalitions10.journee(d);partis10.journee(d);
+  if(d%10===0)absorber(d);
+  const x=lien();if(!x)return;
+  const p=x.p;
+  if(!sidesList().includes(p)||atWar('franc',p))return rompre(true);
+  relations(x);
+  if(x.k==='protection'||x.k==='vassal'){
+   const v=V.villes().find(n=>S.siege[n.id]&&S.siege[n.id].side!==p);
+   const menace=v&&S.siege[v.id].side;
+   if(menace&&isMajor(menace)&&!atWar(p,menace)){
+    setRel(p,menace,'guerre');A.consigner(sideName(p)+' intervient pour défendre '+v.n+'.',true);
+   }
+   if((menace||foesOf('franc').some(t=>isMajor(t)))&&!(x.secours>d)&&S.gold[p]>=60){
+    S.gold[p]-=24;S.gold.franc+=24;x.net+=24;x.secours=d+90;A.consigner(sideName(p)+' envoie 24 or de secours.');
+   }
+  }
+  if(x.prochain>d)return;
+  const q={service:18,regiment:26,protection:-6,vassal:-10}[x.k];x.prochain=d+(q>0?14:30);
+  if(q>0&&S.gold[p]<q){
+   x.retards++;A.consigner(sideName(p)+' ne peut pas régler la solde royale.',true);
+   if(x.retards>=2&&!x.royal)rompre(true);
+   return;
+  }
+  if(q<0&&S.gold.franc<-q){D.modifier(-12);return rompre(true)}
+  x.retards=0;S.gold[p]-=q;S.gold.franc+=q;x.net+=q;
+  A.consigner(statuts[x.k]+' · '+sideName(p)+' · '+(q>0?'+':'')+q+' or.');
+ }
+ return {statuts,lien,oblige,cours,motif,signer,prix,rompre,titre,obstacle,possible,ceder,journee};
+})();

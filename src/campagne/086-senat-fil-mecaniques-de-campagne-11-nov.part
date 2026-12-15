@@ -262,7 +262,7 @@ function senMonthly(d){senInit();const X=S.sen,F=X.fa,c=cal(d);
 {const _cp=capture;capture=function(i,side){const prev=ownerN(i);const r=_cp.apply(this,arguments);try{if(S&&S.sen){const n=N[i];
     if(side===ME()&&prev!==ME()){S.sen.cap=(S.sen.cap||0)+1;senCr(n.size>=2?6:3);senLoy('g',2);if(n.port)senLoy('m',3)}
     else if(prev===ME()&&side!==ME()){S.sen.lost=(S.sen.lost||0)+1;senCr(-3);for(const k of SEN_K)senLoy(k,-3)}senSync()}}catch(e){}return r}}
-{const _dS=daily;daily=function(d){const r=_dS.apply(this,arguments);try{if(S&&!S.over){senInit();if(d%30===0)senMonthly(d);senOppDaily();senDemDaily();senCrisisDaily()}}catch(e){console.error(e)}return r}}
+{const _dS=daily;daily=function(d){const r=_dS.apply(this,arguments);try{if(S&&!S.over&&!S.compagnie){senInit();if(d%30===0)senMonthly(d);senOppDaily();senDemDaily();senCrisisDaily()}}catch(e){console.error(e)}return r}}
 {const _alS=afterLoad;afterLoad=function(){const r=_alS.apply(this,arguments);try{senInit()}catch(e){console.error(e)}return r}}
 /* ---- la fenêtre ---- */
 {const st=document.createElement('style');st.textContent=`

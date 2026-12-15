@@ -1,0 +1,116 @@
+/* Chaque commission utilise une armée det4 du moteur. La solde et les pertes
+   restent centralisées. Un ordre manuel prime toujours sur la délégation. */
+const commandements9=(()=>{
+ const M=capitaines,C=carriere3,V=gouvernement7,J=etablissements8,A=affaires6,G=privileges9.G,D=direction5;
+ const {actif,armee,lieu,jour,distance,hommes}=cf1607;
+ const disponible=o=>!!(o&&C.listeOff().includes(o)&&!M.lie(o.cle)&&o.loyaute>=50&&M.chef().heritier!==o.cle);
+ const valide=n=>!!(n&&n.size&&!n.col&&!S.siege[n.id]&&sidesList().includes(ownerN(n.i))&&!atWar('franc',ownerN(n.i))&&(!V.tenue(n)||!V.province(n).insurrection));
+ const zone=n=>comAmer(n)?'Guides des colonies':n.port?'Compagnie du port':'Garde provinciale';
+ const effectif=n=>J.present(n.id,'caserne')?24:18;
+ const cout=n=>effectif(n)+(n.port?3:1);
+ const colonie=n=>{const p=C.etat().postes.find(t=>t.domaine===n.id);return p&&chartes.village(p.id)};
+ const possible=(n,o)=>!!(valide(n)&&n===lieu(armee())&&disponible(o)&&V.mobilisables(n)>=effectif(n)&&S.gold.franc>=cout(n)&&!S.compagnie.contrat&&D.autorise('monopole'));
+ function lever(o){
+  const n=lieu(armee());if(!possible(n,o))return;
+  const q=effectif(n),p=ownerN(n.i),reel=popTake('franc',n.i,q,false,true);
+  if(reel<q){if(reel)popAdd(n,reel);return}
+  const v=colonie(n);if(v)v.pop-=q;
+  S.gold.franc-=cout(n);
+  const b=scenArmy('franc',n.id,[['cfranche',1]],o.nom,{det4:o.cle,mor:n.port?77:82,origine9:n.id});
+  b.units[0].men=q;b.units[0].cadre={xp:n.port?2:1,pays:p,nom:zone(n)+' · '+n.n,metier:comAmer(n)?'guides':null};
+  b.food=Math.min(armyFoodMax(b),18);if(comAmer(n))b.scout=2;
+  if(typeof traditions11!=='undefined')traditions11.inscrire(b,b.units[0],n);
+  syncGens();computeVis();A.consigner(o.nom+' lève '+q+' hommes à '+n.n+'. Solde de la compagnie · '+M.solde()+' or par semaine.');
+  return b;
+ }
+ const troupe=b=>!!(b&&M.troupes().includes(b)&&!b.ship&&M.adjoint(b.det4)&&!b.inG&&!b.cool&&hommes(b)>=10);
+ const options=b=>{
+  const n=lieu(b);
+  if(!troupe(b)||!valide(n)||b.charge9||b.camp10)return [];
+  const p=ownerN(n.i);
+  if(p==='franc'||ambassades6.interdit(p))return [];
+  const autres=N.filter(t=>t!==n&&valide(t)&&ownerN(t.i)===p&&distance(n,t)<=270)
+   .sort((a,c)=>distance(n,a)-distance(n,c)).slice(0,9);
+  const l=[{k:'garde',n,p,prime:16,delai:7,duree:7}];
+  for(const t of autres){
+   const route=plan(b,t.x,t.y,t.i);if(!route?.legs.length||route.days>18)continue;
+   const j=Math.max(1,Math.ceil(route.days));
+   l.push({k:'courrier',n:t,p,prime:13+2*j,delai:j+6,duree:j});
+  }
+  return l;
+ };
+ const mission=(b,x)=>x.k==='garde'?'Garder '+x.n.n:'Porter les dépêches à '+x.n.n;
+ function lancer(b,id){
+  const x=options(b).find(t=>t.n.id===id),o=b&&M.adjoint(b.det4);
+  if(!x||!o||o.loyaute<30||S.gold[x.p]<x.prime+25||b.repos9>jour())return;
+  if(x.k==='courrier'&&!order(b,x.n.x,x.n.y,x.n.i))return;
+  S.gold[x.p]-=x.prime;
+  b.charge9={k:x.k,id,nom:mission(b,x),p:x.p,prime:x.prime,fin:jour()+x.delai,depuis:jour(),cle:b.det4,tenu:0,j:jour()};
+  G().offices.push({id:b.id,p:x.p,prime:x.prime});
+  A.consigner(o.nom+' · '+mission(b,x)+'. '+x.prime+' or consignés par '+sideName(x.p)+'.');
+ }
+ function terminer(b,ok,motif){
+  const x=b?.charge9;if(!x)return;
+  if(motif==='Abandon'){b.legs=[];b.target=null}
+  delete b.charge9;G().offices=G().offices.filter(t=>t.id!==b.id);
+  const o=M.adjoint(x.cle),part=ok&&!b.retenue9?Math.ceil(x.prime/4):0;
+  if(ok){
+   S.gold.franc+=x.prime-part;
+   if(o){o.loyaute=Math.max(1,Math.min(100,o.loyaute+(part?7:-28)));o.primes9=(o.primes9||0)+part;o.services9=(o.services9||0)+1}
+   if(typeof traditions11!=='undefined')traditions11.fait(b,x.nom,0);else for(const u of b.units)C.fiche(u).xp++;
+   if(armee())C.merite(x.p);
+   S.compagnie.renom+=1;b.repos9=jour()+4;
+  }else{S.gold[x.p]+=x.prime;if(o)o.loyaute=Math.max(1,o.loyaute-9)}
+  const texte=ok?'Mission accomplie · '+(x.prime-part)+' or encaissés, '+part+' or au capitaine.':motif+' · fonds rendus à la cour.';
+  G().mandats.unshift({d:jour(),nom:b.name,texte,ok});G().mandats.length=Math.min(16,G().mandats.length);
+  A.consigner(b.name+' · '+texte,true);
+ }
+ function politique(b){
+  if(!troupe(b)||b.charge9)return;
+  b.retenue9=!b.retenue9;A.consigner(b.name+(b.retenue9?' · prime retenue, fidélité −28 à chaque succès.':' · un quart de la prime au capitaine.'));
+ }
+ function gratifier(b){
+  const o=b&&M.adjoint(b.det4);if(!o||!M.troupes().includes(b)||o.loyaute>=100||S.gold.franc<8||o.cadeau9===jour())return;
+  o.cadeau9=jour();S.gold.franc-=8;o.loyaute=Math.min(100,o.loyaute+18);if(o.loyaute>25)delete o.ultimatum9;A.consigner(o.nom+' · don de 8 or. Fidélité '+o.loyaute+'.');
+ }
+ function trahir(b,o,n){
+  if(!M.troupes().includes(b)||!o||!valide(n)||lieu(b)!==n||!b.units.length)return;
+  if(b.camp10)campagnes10.fin(campagnes10.dossier(b),false,'Défection');
+  terminer(b,false,'Défection');
+  const u=b.units,chef=genOf(b),or=Math.min(10,Math.max(0,Math.floor(S.gold.franc)));
+  S.gold.franc-=or;
+  const r=rivales5.naissance(n,'Les dissidents de '+o.nom,o.nom,u[0],or),x=rivales5.unite(r);
+  x.units=u;x.food=Math.min(aFood(b),armyFoodMax(x));x.mor=Math.max(45,b.mor);r.relations=-65;r.defection9=true;
+  b.units=[];b.dead=true;if(chef){chef.dead=true;chef.army=null}
+  S.armies=S.armies.filter(t=>t!==b);if(sel?.a===b)sel=null;
+  const l=C.listeOff().filter(t=>t!==o);S.compagnie.officier=l.shift()||null;S.compagnie.adjoints=l;M.maison().retraite.push(o.cle);
+  computeVis();D.modifier(-8);A.consigner(o.nom+' a fait défection avec '+hommes(x)+' hommes et '+or+' or. Sa compagnie est désormais rivale.',true);
+ }
+ function journee(d){
+  for(const t of [...G().offices])if(!M.troupes().some(b=>b.id===t.id&&b.charge9)){S.gold[t.p]+=t.prime;G().offices.splice(G().offices.indexOf(t),1);A.consigner('Détachement perdu. Prime rendue à la cour.')}
+  for(const b of M.troupes()){
+   const n=lieu(b),o=M.adjoint(b.det4),x=b.charge9;
+   if(x&&x.j<d){
+    x.j=d;const t=comNode(x.id);
+    if(!o||b.det4!==x.cle||!valide(t)||ownerN(t.i)!==x.p||b.ship||hommes(b)<10||d>x.fin||ambassades6.interdit(x.p))terminer(b,false,'Mission interrompue');
+    else if(x.k==='garde'){
+     if(n!==t)terminer(b,false,'Poste quitté');
+     else if(++x.tenu>=7)terminer(b,true);
+    }else if(n===t)terminer(b,true);
+    else if(!b.legs.length)terminer(b,false,'Route interrompue');
+   }
+   if(!o)continue;
+   if(o.loyaute<=25){
+    if(!o.ultimatum9){o.ultimatum9=d+4;A.consigner(o.nom+' menace de rejoindre la concurrence dans quatre jours. Ouvrez Capitaines.',true)}
+    if(d>=o.ultimatum9&&valide(n))trahir(b,o,n);
+   }else delete o.ultimatum9;
+  }
+ }
+ // Un contrat en cours disparaît avec la troupe, même en cas de bataille.
+ const ordonner=order;order=function(b){
+  const r=ordonner.apply(this,arguments);
+  if(r&&b?.charge9&&actif())terminer(b,false,'Nouvel ordre');
+  return r;
+ };
+ return {troupe,disponible,valide,zone,effectif,cout,possible,lever,options,mission,lancer,terminer,politique,gratifier,journee};
+})();

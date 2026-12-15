@@ -1,0 +1,114 @@
+/* Une bannière dissidente reste une armée native. La victoire dépend
+   du résultat du combat de campagne, quel que soit son mode de résolution. */
+const guerres8=(()=>{
+ const {armee,lieu,jour,actif,distance,hommes}=cf1607,G=etablissements8.G,A=affaires6,R=rivales5,F=maisons5,V=gouvernement7;
+ const unite=x=>S.armies.find(a=>a.id===x.id&&!a.dead);
+ const actuel=()=>G().guerres[0];
+ const poste=x=>carriere3.etat().postes.find(p=>p.id===x.poste);
+ const combat=x=>x&&jour()>=x.truce;
+ function endroit(){
+  const a=armee();return lieu(a)||V.villes()[0]||comNode(S.compagnie.origine);
+ }
+ function lancer(cause,p,n,poste){
+  if(!n||!actif()||actuel())return false;
+  const a=armee(),nom=p?.nom||'Conseil de '+n.n;
+  let u;
+  if(cause==='famille'&&a&&lieu(a)===n&&a.units.length>1){
+   u=a.units.pop();a.food=Math.min(aFood(a),armyFoodMax(a));
+  }else{
+   if(popGet(n)<12)return false;
+   const q=popTake(ownerN(n.i),n.i,Math.min(26,Math.floor(popGet(n))),false,true);
+   if(q<12){if(q)popAdd(n,q);return false}u={t:'cfranche',men:q};
+  }
+  const butin=cause==='famille'?Math.max(0,Math.min(12,Math.floor(S.gold.franc))):0;
+  S.gold.franc-=butin;
+  const r=R.naissance(n,'Partisans de '+nom,nom,u,butin+(p?.capital||0)),b=R.unite(r);
+  if(p){p.capital=0;p.sorti=true}
+  r.insurge8=true;r.relations=-90;b.cool=5;b.food=Math.min(armyFoodMax(b),18);
+  const x={id:r.id,side:b.side,nom,pretendant:p?.id??null,ville:n.id,poste:poste?.id??null,cause,debut:jour(),truce:jour()+5,fin:jour()+60,prix:18+butin};
+  G().guerres.push(x);
+  if(poste){const z=A.province(poste);z.revolte=true;delete z.demande}
+  if(cause==='ville')V.province(n).insurrection=true;
+  computeVis();A.consigner(nom+' lève '+hommes(b)+' hommes à '+n.n+'. Cinq jours de trêve. Ouvrez Conseil → Dissidence.',true);
+  return true;
+ }
+ function soulever(t){
+  if(!['ville','colonie'].includes(t.k)||actuel())return false;
+  const p=t.k==='ville'?carriere3.etat().postes.find(u=>u.domaine===t.id):carriere3.etat().postes.find(u=>u.id===t.id);
+  const n=t.k==='ville'?comNode(t.id):p&&comNode(p.domaine||p.port);
+  if(!n||S.siege[n.id])return false;
+  const h=p&&A.gouverneur(p);
+  const ok=lancer(t.k,h,n,p);if(ok&&h)p.service.gestion=null;
+  return ok;
+ }
+ function diplomatie(){
+  if(!actif())return;
+  for(const x of S.compagnie.maison?.registre8?.guerres||[])setRel('franc',x.side,combat(x)?'guerre':'paix');
+ }
+ function puissances(){
+  return sidesList().filter(p=>p!=='franc'&&isMajor(p)&&!isHuman(p)&&S.gold[p]>=55&&carriere3.credit(p)>0&&!atWar('franc',p)&&!ambassades6.interdit(p));
+ }
+ function demander(p){
+  const x=actuel();if(!x||x.ami||x.soutien===p||!puissances().includes(p))return;
+  x.ami=p;carriere3.etat().appuis[p]--;S.gold[p]-=24;S.gold.franc+=24;
+  const a=armee();if(a)a.mor=Math.min(100,a.mor+8);
+  A.consigner(sideName(p)+' soutient votre camp. Trésor +24 or, moral +8. Un appui dépensé.');
+ }
+ function intervention(x,b){
+  const p=[V.etat()?.origine,ownerN(NI[x.ville]),...sidesList().filter(t=>atWar('franc',t))].find(t=>t&&t!=='franc'&&t!==x.ami&&!isHuman(t)&&S.gold[t]>=100&&sidesList().includes(t));
+  if(!p)return;
+  S.gold[p]-=24;S.gold[x.side]+=24;x.soutien=p;x.prix+=8;b.mor=Math.min(100,b.mor+12);
+  A.consigner(sideName(p)+' finance '+x.nom+' à hauteur de 24 or. La conciliation coûte 8 or de plus.',true);
+ }
+ function fin(x,sort){
+  if(!x||x!==actuel())return;
+  const r=A.maison(x.id),n=comNode(x.ville),p=poste(x),g=G(),perdu=sort==='defaite',paix=sort==='paix';
+  if(paix&&S.gold.franc<x.prix)return;
+  g.guerres.shift();setRel('franc',x.side,'paix');
+  if(paix){S.gold.franc-=x.prix;S.gold[x.side]+=x.prix}
+  const h=F.pers(x.pretendant);
+  if(h&&paix&&!h.mort){delete h.sorti;h.loyaute=90;h.capital=(h.capital||0)+x.prix;S.gold[x.side]-=x.prix}
+  if(p){
+   const z=A.province(p);delete z.revolte;
+   if(perdu&&x.cause==='colonie'){
+    S.gold[p.pays]+=z.caisse;const l=carriere3.etat().postes;l.splice(l.indexOf(p),1);
+   }else{z.loyaute=paix?70:48;if(paix){z.autonomie=Math.max(z.autonomie,1);z.taux=Math.min(z.taux,1)}}
+  }
+  if(x.cause==='ville'){
+   const z=V.province(n),e=V.etat();delete z.insurrection;z.loyaute=paix?68:45;z.taux=paix||perdu?0:1;
+   const autre=V.villes().find(t=>t!==n&&V.stable(t));
+   if(perdu&&autre&&V.stable(n)){
+    if(n.id===e.cap)e.cap=S.cap.franc=S.compagnie.origine=autre.id;
+    deCeder(n.id,e.origine);
+   }
+  }
+  if(perdu){direction5.modifier(-18);S.compagnie.renom=Math.max(0,S.compagnie.renom-4);
+   if(x.cause==='famille'||x.cause==='cour')direction5.societe().tutelle=jour()+90}
+  else if(!paix){S.compagnie.renom+=3;direction5.modifier(8)}
+  else direction5.modifier(5);
+  if(x.cause==='cour'){const c=partis10.cour();c.voix[x.parti]=perdu?85:paix?65:45;if(perdu)c.ministre=x.parti;c.paix=jour()+90}
+  if(r){delete r.insurge8;R.sortir(r,perdu?'Victoire des dissidents.':paix?'Amnistie signée.':'Partisans dispersés.')}
+  const msg=perdu?'Victoire des dissidents · confiance −18, renom −4.':paix?'Amnistie pour '+x.prix+' or. Confiance +5.':'Victoire de la maison · renom +3, confiance +8.';
+  g.issue.unshift({...x,sort,d:jour(),msg});g.issue.length=Math.min(16,g.issue.length);
+  computeVis();A.consigner(x.nom+' · '+msg,true);
+ }
+ function journee(d){
+  const x=actuel();if(!x)return;
+  const b=unite(x),a=armee();
+  if(!b||hommes(b)<5)return fin(x,'victoire');
+  if(d>=x.fin)return fin(x,'defaite');
+  if(d>=x.debut+3&&!x.soutien)intervention(x,b);
+  diplomatie();if(d<x.truce)return;
+  if(!x.ouvert){x.ouvert=true;A.consigner('Fin de la trêve. Les partisans de '+x.nom+' prennent les armes.',true)}
+  const v=lieu(b);if(v&&aFood(b)<8&&S.gold[x.side]>=3){S.gold[x.side]-=3;b.food=Math.min(armyFoodMax(b),b.food+9)}
+  if(!b.legs.length&&a&&!a.ship&&distance(b,a)>5&&distance(b,a)<450)order(b,a.x,a.y,a.at);
+ }
+ const resultat=applyResult;applyResult=function(b,res){
+  const x=actif()&&S.compagnie.maison?.registre8?.guerres[0],att=x&&b.att.includes(x.id),def=x&&b.def.includes(x.id);
+  const concerne=(att||def)&&(att?b.def:b.att).some(id=>S.armies.some(t=>t.id===id&&t.side==='franc'));
+  const out=resultat.apply(this,arguments);
+  if(concerne){fin(x,!!res.attWin===!!att?'defaite':'victoire');save()}
+  return out;
+ };
+ return {unite,actuel,combat,endroit,lancer,soulever,diplomatie,puissances,demander,fin,journee};
+})();

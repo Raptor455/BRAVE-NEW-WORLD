@@ -385,7 +385,8 @@ function fleetPanel(f){
   const v=f.side===ME()?2:visAt(f.x,f.y);
   if(f.side!==ME())return `<h2>${esc(v===2?f.name:'Flotte inconnue')}</h2><p><span class="tag" style="border-color:rgb(${FAC[f.side].c})">${sideName(f.side)}</span></p>`+(v===2?`<p>${shipsTxt(f.ships,', ',true)}${f.cargo.length?' · une armée à bord':''}.</p>`:'<p>Des voiles au loin. Approchez-vous pour les compter.</p>');
   const z=ZONES[zoneOf(f.x,f.y)].loc,eta=f.legs.length?Math.ceil(legsDays(f,f.legs)):0,cap=fCap(f),used=fUsed(f);
-  const st=f.legs.length?`En mer vers ${f.dest!=null?'<b>'+N[f.dest].n+'</b>':'le point choisi'}, ≈ ${Math.max(1,eta)} jours.`:f.inG?`À l'abri dans le port de <b>${N[f.at].n}</b> : navires désarmés, entretien réduit de moitié. Clic droit sur la mer pour reprendre la mer.`:f.at!=null?`Au port de <b>${N[f.at].n}</b>.`:`Au mouillage ${z}.`;
+  const escorte=f.suit7&&escadres7.mission(f);
+  const st=escorte?'Escorte vers <b>'+esc(escorte.bn)+'</b> · '+Math.floor(escorte.t)+' / '+escorte.km+' km.':f.legs.length?`En mer vers ${f.dest!=null?'<b>'+N[f.dest].n+'</b>':'le point choisi'}, ≈ ${Math.max(1,eta)} jours.`:f.inG?`À l'abri dans le port de <b>${N[f.at].n}</b> : navires désarmés, entretien réduit de moitié. Clic droit sur la mer pour reprendre la mer.`:f.at!=null?`Au port de <b>${N[f.at].n}</b>.`:`Au mouillage ${z}.`;
   const task=f.task?(f.task.k==='patrol'?`En patrouille ${z}.`:f.task.k==='block'?`Blocus de ${N[f.task.n].n}.`:(f.task.n==null/*NAV*/?((window.NAVTK&&NAVTK[f.task.k]||' · mission').slice(3).replace(/^./,c=>c.toUpperCase())+'.'):`Pillage des côtes autour ${deN(N[f.task.n].n)}.`)):'';
   const near=N.filter(n=>!n.col&&cityHostile(n.i,f.side)&&Math.hypot(n.x-f.x,n.y-f.y)<30).sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[0];
   const nearPort=N.filter(n=>n.port&&n.anch&&cityHostile(n.i,f.side)&&Math.hypot(n.anch[0]-f.x,n.anch[1]-f.y)<20)[0];

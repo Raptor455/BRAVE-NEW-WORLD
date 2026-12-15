@@ -189,6 +189,7 @@ function nvBuild(){const menu=document.querySelector('.ui-menu');if(!menu||!menu
     b.onmouseenter=()=>{if(nvOpen&&nvOpen!==b.dataset.g&&b.getAttribute('aria-haspopup')==='true')nvShow(b.dataset.g)}})}
 document.addEventListener('click',e=>{if(nvOpen&&!e.target.closest('#nvDrop'))nvClose()});
 window.addEventListener('keydown',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+  if(S?.compagnie&&ME()==='franc')return;
   if(e.key==='Escape'&&nvOpen){nvClose();return}
   if(e.ctrlKey||e.metaKey||e.altKey||!/^Digit[1-9]$/.test(e.code||''))return;
   try{if(!$('modal').hidden||$('chg')||$('chgB')||(S&&(S.cur||S.over)))return}catch(err){return}

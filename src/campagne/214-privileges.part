@@ -1,0 +1,103 @@
+/* IX · Les registres conservent des identifiants. Les droits sont réglés
+   à la livraison, après la vente du fret réellement parvenu à destination. */
+const privileges9=(()=>{
+ const J=etablissements8,H=commerce4,D=direction5,A=affaires6,R=rivales5,C=carriere3;
+ const {actif,jour,lieu,armee}=cf1607;
+ const G=()=>capitaines.maison().livre9??={date:-1,droits:[],places:{},mandats:[],archives:[],prets:[],soldes:[],offices:[],ambassades:{},numero:0};
+ const cle=n=>ownerN(n.i)+(comAmer(n)?'_ouest':'_est');
+ const zone=n=>sideName(ownerN(n.i))+(comAmer(n)?' · Amérique':' · Europe');
+ const acces=n=>!!(n&&n.port&&H.ouvert(n)&&!(typeof traites12!=='undefined'&&traites12.sanction(ownerN(n.i)))&&!ambassades6.interdit(ownerN(n.i))&&(lieu(armee())===n||J.ouvert(J.site(n.id))));
+ const quais=()=>[...new Set([lieu(armee()),...J.G().sites.map(t=>comNode(t.ville))])].filter(acces);
+ const ports=n=>N.filter(b=>b.port&&!b.col&&b.size&&cle(b)===cle(n));
+ const comptoir=(n,k)=>G().places[cle(n)+'/'+k]??={vol:{},q:0,fin:jour()+90};
+ const droit=(n,k)=>G().droits.find(t=>t.region===cle(n)&&t.k===k&&t.fin>jour());
+ const valide=t=>t&&t.fin>jour()&&t.region===cle(comNode(t.id))&&!atWar('franc',t.p);
+ const biens=n=>comAmer(n)?['manuf','four','tabac','sucre','argent','morue','bois']:['manuf',...MCK];
+ const candidats=t=>empires8.liste().filter(r=>!r.etat&&!r.ligue7&&!r.pacte&&!r.union&&!r.litige&&r.reseau8.ports.some(id=>{const n=comNode(id);return n&&cle(n)===t.region}));
+ const maison=t=>t.guerre&&A.maison(t.guerre.r);
+ const prix=n=>ownerN(n.i)==='franc'?6:10;
+ function acquerir(n,k){
+  if(!acces(n)||!biens(n).includes(k)||droit(n,k)||!D.autorise('monopole')||S.gold.franc<prix(n))return;
+  const p=ownerN(n.i),q=prix(n);S.gold.franc-=q;if(p!=='franc')S.gold[p]+=q;
+  G().droits.push({id:n.id,region:cle(n),p,k,debut:jour(),fin:jour()+180,niveau:1,volume:0,primes:0,peages:0,cout:q});
+  A.consigner('Concession de '+MCH[k].n.toLowerCase()+' · '+zone(n)+' pour 180 jours.');
+ }
+ function renforcer(t){
+  if(!G().droits.includes(t)||!valide(t)||t.niveau!==1||t.guerre||S.gold.franc<14||!D.autorise('monopole')||t.volume<10&&C.credit(t.p)<2)return;
+  S.gold.franc-=14;if(t.p!=='franc')S.gold[t.p]+=14;t.cout+=14;t.niveau=2;
+  A.consigner('Monopole régional · '+MCH[t.k].n+'. Les maisons concurrentes doivent reverser un quart de leurs ventes.');
+ }
+ function conflit(t,r){
+  if(!G().droits.includes(t)||!valide(t)||!candidats(t).includes(r)||t.guerre||t.niveau!==2||!D.autorise('monopole')||S.gold.franc<6||t.repit>jour()||G().droits.some(v=>v.guerre?.r===r.id))return;
+  t.guerre={r:r.id,fin:Math.min(t.fin,jour()+30),nous:0,eux:0};t.cout+=6;S.gold.franc-=6;r.relations-=20;
+  A.consigner('Guerre commerciale · '+r.nom+'. Gagnez la course aux livraisons avant la fin du conflit.',true);
+ }
+ function regler(t,accord=false){
+  const x=t?.guerre;if(!x||!G().droits.includes(t))return;
+  const r=maison(t);
+  if(accord&&r&&!r.fin){
+   if(S.gold.franc<8)return;
+   S.gold.franc-=8;S.gold[r.side]+=8;r.relations+=15;t.cout+=8;t.issue='Accord négocié pour 8 or.';
+  }else if(!r||r.fin||x.nous>x.eux){
+   t.fin+=60;t.issue='Victoire commerciale. Monopole prolongé de 60 jours.';D.modifier(5);
+  }else{
+   t.niveau=1;t.issue='Monopole perdu. La concession simple reste valable jusqu’au terme prévu.';D.modifier(-6);
+  }
+  delete t.guerre;t.repit=jour()+60;A.consigner(t.issue,true);
+ }
+ function vente(c,b,k,q,gain){
+  if(!actif()||!gain||!q||c.detour||(!c.rivale8&&!c.prive4))return gain;
+  const r=c.rivale8&&A.maison(c.rivale8),a=comNode(c.a);
+  if(!a||!b||!sidesList().includes(ownerN(b.i)))return gain;
+  if(typeof coalitions10!=='undefined')gain=coalitions10.vente(r,b,gain);
+  const n=k==='manuf'?b:a,s=r?r.side:'franc',reg=comptoir(n,k);
+  for(const z of new Set([reg,comptoir(n===b?a:b,k)])){z.vol[s]=(z.vol[s]||0)+q;z.q+=q}
+  // Un lot ouvre un seul droit. Le port de production est prioritaire pour les denrées américaines.
+  const autre=n===a?b:a,t=droit(n,k)||droit(autre,k);
+  if(!valide(t))return gain;
+  const x=t.guerre;let montant=0;
+  if(r){
+   if(x?.r===r.id)x.eux+=q;
+   if(t.niveau===2){
+    montant=Math.max(0,Math.min(Math.floor(S.gold[s]),Math.floor(gain*(x?.r===r.id ? .4 : .25))));
+    S.gold[s]-=montant;S.gold.franc+=montant;t.peages+=montant;
+   }
+   return gain-montant;
+  }
+  t.volume+=q;
+  if(x)x.nous+=q;
+  const marche=comptoir(comNode(t.id),k);
+  const concurrents=Math.max(0,marche.q-(marche.vol.franc||0));
+  const taux=Math.max(0,(t.niveau===1?.2:.35)-Math.min(.15,concurrents/200));
+  if(t.p!=='franc'){
+   montant=Math.max(0,Math.min(Math.floor(S.gold[t.p]),Math.floor(gain*taux)));
+   S.gold[t.p]-=montant;S.gold.franc+=montant;t.primes+=montant;
+  }
+  return gain+montant;
+ }
+ function boycott(r,n){
+  if(!n||!actif())return false;
+  return !!capitaines.maison().livre9?.droits.some(t=>t.guerre?.r===r.id&&t.guerre.fin>jour()&&valide(t)&&cle(n)===t.region);
+ }
+ function represailles(a,b){
+  if(!actif())return false;
+  return !!capitaines.maison().livre9?.droits.some(t=>{
+   const r=maison(t);return r&&!r.fin&&t.guerre.fin>jour()&&valide(t)&&[a?.id,b?.id].includes(r.origine);
+  });
+ }
+ function journee(d){
+  const g=G();if(g.date>=d)return;g.date=d;
+  for(const p of Object.values(g.places))if(d>=p.fin){p.vol={};p.q=0;p.fin=d+90}
+  for(const t of [...g.droits]){
+   const perte=t.region!==cle(comNode(t.id))||atWar('franc',t.p);
+   if(!perte&&t.guerre&&(t.guerre.fin<=d||maison(t)?.fin))regler(t);
+   if(perte||d>=t.fin){
+    g.droits.splice(g.droits.indexOf(t),1);t.raison=perte?'Rupture diplomatique':'Échéance';
+    g.archives.unshift(t);g.archives.length=Math.min(12,g.archives.length);
+    A.consigner(t.raison+' · fin de la concession de '+MCH[t.k].n.toLowerCase()+' à '+comNode(t.id).n+'.',true);
+   }
+  }
+  commandements9.journee(d);banquiers9.journee(d);institutions9.journee(d);
+ }
+ return {G,cle,zone,quais,ports,comptoir,droit,biens,candidats,maison,prix,acquerir,renforcer,conflit,regler,vente,boycott,represailles,journee};
+})();

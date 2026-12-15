@@ -11,7 +11,8 @@ function rfJoin(b){
   for(const x of S.armies){
     if(x.dead||x.ship||x.inG||x.cool>0||!x.units||!x.units.length||inB(x.id))continue;
     if(Math.hypot(x.x-b.x,x.y-b.y)>RF_KM)continue;
-    if(x.side===a0.side)b.att.push(x.id);else if(x.side===d0.side)b.def.push(x.id);
+    const camp=t=>b.libres?libres.maison(t):t.side;
+    if(camp(x)===camp(a0))b.att.push(x.id);else if(camp(x)===camp(d0))b.def.push(x.id);
   }
   b.arr={};
   for(const id of [...b.att,...b.def]){const x=S.armies.find(y=>y.id===id);if(!x)continue;

@@ -1,0 +1,112 @@
+/* VII · Un seul ultimatum par cause. Les effets deviennent caducs
+   à la perte du lieu ou à la disparition de la maison impliquée. */
+const crises7=(()=>{
+ const G=escadres7.registre,V=gouvernement7,L=ligues7,D=direction5,C=carriere3,A=affaires6,P=place6,R=rivales5;
+ const {jour,actif}=cf1607,avis=A.consigner;
+ const noms={banque:'Panique bancaire',douane:'Guerre commerciale',colonie:'Révolte coloniale',cour:'Ultimatum royal',ville:'Révolte fiscale'};
+ const explications={
+  banque:['Une vague de dissolutions ou de retraits menace la Banque des négociants. Ses nouveaux prêts sont suspendus.','Garantir les dépôts · 18 or','Laisser faire faillite','Pendant 90 jours, crédit marchand fermé. La Bourse perd jusqu’à 90 or de liquidités et les maisons marchandes perdent jusqu’à 8 or chacune.'],
+  douane:['Une maison non membre conteste vos privilèges. Commissions de ligue et fret de la maison adverse sont suspendus.','Accord commercial · 12 or','Maintenir le boycott','Embargo de 90 jours. La rivale perd 30 de relations et les contrats locaux des deux camps restent perturbés.'],
+  colonie:['La population conteste le partage des recettes. Les versements sont suspendus.','Reconnaître la commune','Refuser les droits','Le gouverneur peut lever une armée. Sans mobilisation possible, la cour reprend le poste.'],
+  cour:['Votre ancienne cour réclame un tribut en échange de la reconnaissance de votre puissance.','Verser le tribut · 35 or','Refuser le tribut','La cour entre en guerre contre votre État. La paix se négocie ensuite dans Domaines.'],
+  ville:['La ville refuse de payer et menace de revenir à la couronne d’origine.','Franchise locale · 12 or','Refuser la franchise','La province peut prendre les armes. Faute de recrues, elle tente de rejoindre la cour d’origine.']
+ };
+ const bancaire=()=>G().banque>jour()||G().crises.some(t=>t.k==='banque');
+ const embargo=(r,n)=>{const g=G(),x=g.crises.find(t=>t.k==='douane')||(g.blocage?.fin>jour()?g.blocage:null);
+  return !!x&&(r?.id===x.id||r?.ligue7||x.port===n?.id)};
+ const sanction=r=>actif()&&r&&S.compagnie.maison?.pouvoir7&&embargo(r,null);
+ const prix={banque:18,douane:12,colonie:0,cour:35,ville:12};
+ const cle=(k,id)=>k+'-'+id;
+ const permis=(k,id)=>!(G().delais[cle(k,id)]>jour())&&!G().crises.some(t=>t.k===k&&t.id===id);
+ function ouvrir(k,id,nom,port){
+  const g=G();if(!permis(k,id))return;
+  const t={k,id,nom,port,fin:jour()+20};g.crises.push(t);
+  if(k==='ville')V.province(comNode(id)).insurrection=true;
+  if(k==='colonie')A.province(poste(id)).revolte=true;
+  avis(noms[k]+' · '+nom+'. Vous disposez de vingt jours pour statuer.',true);
+ }
+ const poste=id=>C.etat().postes.find(p=>p.id===id);
+ function cloture(t,texte){
+  const g=G();g.crises.splice(g.crises.indexOf(t),1);g.delais[cle(t.k,t.id)]=jour()+180;
+  g.archives.unshift({d:jour(),k:t.k,nom:t.nom,texte});g.archives.length=Math.min(30,g.archives.length);
+  avis(t.nom+' · '+texte,true);
+ }
+ function concerne(t){
+  if(t.k==='colonie')return poste(t.id)&&politique4.titulaire(poste(t.id));
+  if(t.k==='ville')return V.tenue(comNode(t.id));
+  if(t.k==='cour')return V.etat()&&!atWar('franc',t.id);
+  if(t.k==='douane'){const r=A.maison(t.id);return r&&!r.fin&&!r.etat&&!r.ligue7}
+  return true;
+ }
+ function decider(t,aide){
+  if(!G().crises.includes(t))return;
+  const g=G(),{k,id}=t;
+  if(!concerne(t)){
+   if(k==='colonie'&&poste(id))delete A.province(poste(id)).revolte;
+   if(k==='ville'&&g.provinces[id])delete g.provinces[id].insurrection;
+   return cloture(t,'Le différend est devenu sans objet.');
+  }
+  if(aide&&S.gold.franc<prix[k])return;
+  if(!aide&&typeof guerres8!=='undefined'&&guerres8.soulever(t))return cloture(t,'Les partisans lèvent une armée. Consultez Dissidence.');
+  if(aide)S.gold.franc-=prix[k];
+  let msg;
+  if(k==='banque'){
+   const b=P.bourse();
+   if(aide){b.liquidites+=18;D.modifier(10);msg='Garantie versée. Crédit rétabli, confiance +10.'}
+   else{
+    b.liquidites=Math.max(0,b.liquidites-90);g.banque=jour()+90;
+    for(const r of R.registre().maisons)if(!r.fin&&!r.etat&&r.profil==='Marchande')S.gold[r.side]=Math.max(0,S.gold[r.side]-8);
+    msg='Faillite bancaire. Crédit marchand fermé pour 90 jours.';
+   }
+  }else if(k==='douane'){
+   const r=A.maison(id);if(aide){S.gold[r.side]+=12;r.relations+=20;msg='Accord de libre échange. Relations +20.'}
+   else{r.relations-=30;g.blocage={id,port:t.port,fin:jour()+90};msg='Boycott prolongé pour 90 jours.'}
+  }else if(k==='cour'){
+   if(aide){S.gold[id]+=35;C.merite(id,1);msg='Reconnaissance renouvelée contre 35 or.'}
+   else{setRel('franc',id,'guerre');libres.rapports();msg='Intervention de la couronne. Guerre déclarée.'}
+  }else if(k==='ville'){
+   const n=comNode(id),z=V.province(n),e=V.etat();delete z.insurrection;
+   const autre=V.villes().find(b=>b!==n&&!S.siege[b.id]);
+   if(aide||!autre||S.siege[id]){
+    z.taux=0;z.loyaute=aide?70:40;
+    if(!aide)D.modifier(-20);msg=aide?'Franchise restaurée. Loyauté 70.':'Administration spéciale. Confiance −20.';
+   }else{
+    if(id===e.cap)S.compagnie.origine=S.cap.franc=e.cap=autre.id;
+    deCeder(id,e.origine);computeVis();msg='La ville rejoint '+sideName(e.origine)+'.';
+   }
+  }else{
+   const p=poste(id),z=A.province(p);delete z.revolte;delete z.demande;
+   if(aide){z.autonomie=2;z.loyaute=72;z.taux=0;z.engage=true;msg='Commune reconnue. Plafond fiscal 25 %.'}
+   else{S.gold[p.pays]+=z.caisse;C.etat().postes.splice(C.etat().postes.indexOf(p),1);S.compagnie.renom=Math.max(0,S.compagnie.renom-3);msg='Concession perdue. Renom −3.'}
+  }
+  cloture(t,msg);
+ }
+ function risque(){
+  const g=G(),s=D.societe(),d=jour(),b=P.bourse(),fins=R.registre().maisons.filter(r=>r.fin&&d-r.fin<=90).length;
+  const p=V.etat(),puissance=V.villes().length*3+V.effectif().length+Math.floor(escadres7.flottes().reduce((n,f)=>n+shipsN(f),0)/5)+L.membres().length;
+  const tension=!!(s.charte?.k==='exclusif'||L.membres().length>=2);
+  return {fins,banque:!!(s.pret?.retard||b.liquidites<100||fins>=3||s.faillite>d),tension,puissance,p};
+ }
+ function reperer(d){
+  const g=G(),x=risque();
+  if(x.banque&&!bancaire())ouvrir('banque','negociants','Banque des négociants');
+  if(x.tension&&!g.crises.some(t=>t.k==='douane')&&!(g.blocage?.fin>d)&&!(g.dernierConflit>d)){
+   const r=R.registre().maisons.find(t=>!t.ligue7&&A.libre(t)&&t.profil==='Marchande'&&permis('douane',t.id));
+   if(r){ouvrir('douane',r.id,r.nom,r.depot||r.origine);g.dernierConflit=d+180}
+  }
+  if(x.p&&x.puissance>=5&&!atWar('franc',x.p.origine)&&d-x.p.depuis>=30)ouvrir('cour',x.p.origine,sideName(x.p.origine));
+  for(const n of V.villes())if(V.province(n).loyaute<=25)ouvrir('ville',n.id,n.n);
+ }
+ function soulevement(p){
+  const z=A.province(p);
+  if(p.pays!=='franc'&&z.loyaute<=30&&politique4.titulaire(p)&&permis('colonie',p.id))ouvrir('colonie',p.id,chartes.village(p.id).n);
+ }
+ function journee(d){
+  const g=G();if(g.dernier>=d)return;g.dernier=d;
+  escadres7.journee(d);L.journee();
+  for(const t of [...g.crises])if(!concerne(t)||d>=t.fin)decider(t,false);
+  if(g.mois<=d){g.mois=d+30;V.mois();reperer(d);L.mois()}
+ }
+ const panique9=()=>{if(!bancaire())ouvrir('banque','negociants','Banque des négociants')};
+ return {panique9,noms,explications,prix,bancaire,embargo,sanction,risque,soulevement,decider,journee};
+})();
