@@ -8,7 +8,9 @@ const {once} = require('node:events');
 
 // Dans la VM jetable, alimenter le vrai lanceur .5 avec le début du candidat.
 // Aucune réponse ne peut contenir l'installeur complet.
-async function couper(executablePath) {
+// Les passages « ancien » et « retour » doivent aussi rester locaux. Sinon la .5
+// peut se mettre à jour toute seule en quittant et fausser le contrôle du raccourci.
+async function ancien(executablePath,mode) {
   const config = path.join(path.dirname(executablePath),'resources','app-update.yml');
   const original = fs.readFileSync(config);
   const dir = path.resolve('installeur/sortie');
@@ -19,6 +21,7 @@ async function couper(executablePath) {
   assert.ok(size>limit);
   let sent=0, app;
   const server = http.createServer((req,res)=>{
+    if(mode!=='coupure') return res.writeHead(404).end();
     const url = new URL(req.url,'http://127.0.0.1');
     if(url.pathname==='/latest.yml') return res.end(fs.readFileSync(path.join(dir,'latest.yml')));
     if(url.pathname!=='/'+file) return res.writeHead(404).end();
@@ -32,6 +35,7 @@ async function couper(executablePath) {
   try {
     const url='http://127.0.0.1:'+server.address().port+'/';
     fs.writeFileSync(config,JSON.stringify({provider:'generic',url,updaterCacheDirName:'brave-new-world-updater'}));
+    if(mode!=='coupure') return await jouer(executablePath,mode,true);
     app=await _electron.launch({executablePath,timeout:90000});
     const p=await app.firstWindow({timeout:90000});
     await p.waitForSelector('#chgCont',{timeout:90000});
@@ -46,16 +50,18 @@ async function couper(executablePath) {
   } finally {
     server.close();
     server.closeAllConnections();
-    fs.writeFileSync(config,original);
-    if(app) await app.close();
+    try { if(app) await app.close(); }
+    finally { fs.writeFileSync(config,original); }
   }
 }
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
   const [executablePath, mode] = process.argv.slice(2);
-  if(mode==='coupure') return couper(executablePath);
-  const old=mode==='ancien'||mode==='retour';
+  if(['ancien','coupure','retour'].includes(mode)) return ancien(executablePath,mode);
+  return jouer(executablePath,mode,false);
+}
+async function jouer(executablePath,mode,old) {
   const backup = path.join(process.env.RUNNER_TEMP, 'campagne.json');
   const app = await _electron.launch({executablePath, timeout: 90000});
   try {
