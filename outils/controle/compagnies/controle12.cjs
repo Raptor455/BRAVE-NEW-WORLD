@@ -20,7 +20,7 @@ try{
  const cas=process.argv.slice(2);if(!cas.length)cas.push('colonie','delegation','nationalisation','conciliation','retrait','inspection','tutelle','nation');let erreurs=[];
  for(const [i,scenario] of cas.entries()){
   console.log("Début",scenario);
-  if(i){if(await p.isVisible('#cfClose'))await click('#cfClose');await click(await p.isVisible('#cfMenu')?'#cfMenu':'#bMenu');await click('#mNew');await pause(700)}
+  if(i){if(await p.isVisible('#cfClose'))await click('#cfClose');await p.evaluate(()=>document.getElementById('bMenu').click());await click('#mNew');await pause(700)}
   try{
    await require('./parcours12.cjs')({p,pause,snap,click,assert,scenario});console.log('Parcours terminé',scenario)
   }catch(e){console.error(scenario,e);await snap('saison12/erreur-'+scenario);erreurs.push(scenario)}
