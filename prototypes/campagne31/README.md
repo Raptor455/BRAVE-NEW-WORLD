@@ -91,6 +91,20 @@ L'intervalle entre envoi et lecture de la réponse d'un ordre inclut l'attente
 de la trame suivante. La séquence chronométrée et le contrôle de l'arrivée sont
 distincts. L'arrivée de Sully a été rejouée au pas exact avec les deux généraux.
 
+## Contrôles complémentaires
+
+Les mesures ci-dessus concernent la première série. Le déplacement des deux
+colonnes est ensuite interpolé entre les deux derniers relevés reçus, sans prédire
+le pas suivant. Une pause aligne immédiatement les silhouettes sur le relevé exact.
+Dans l'édition portable, à ×64 et vitesse ×1 sur 2,5 s, 136 intervalles sur 152
+montrent une avancée supérieure à 0,001 pixel. Le déplacement maximal mesuré est
+de 0,712 pixel. Le test de pause a réussi. Voir mesures/verification.json.
+
+Le test de référence à trois étend deux-monde.js à un second invité espagnol
+par la liaison locale de test. Les trois pages de campagne ont la même date au
+jour 32 et l'hôte a reçu les ordres anglais et espagnol. Ce contrôle concerne
+le jeu Web. Le résultat figure dans mesures/trois-monde.json.
+
 La priorité suivante est d'importer les secteurs géographiques et les couches
 manquantes, de vérifier les raccords en mouvement puis de mesurer à détail égal.
 La stabilité du jeu complet et les sauvegardes historiques restent à qualifier.

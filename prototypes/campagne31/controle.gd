@@ -176,7 +176,23 @@ func controles():
 	await get_tree().create_timer(.4).timeout
 	await photo("orleans")
 	print("Secteur calculé en ",Time.get_ticks_msec()-debut_carte)
-	sauver("verification",{"erreurs":erreurs,"contrat":contrat,"point":temoin,"secteurs":c.recents.size()})
+	jeu.action("paris")
+	c.situer(jeu.troupes[id].p,64)
+	jeu.rythme(1)
+	var distance := []
+	var depart := Time.get_ticks_msec()
+	var dernier: Vector2 = jeu.position_dessinee(jeu.troupes[id])
+	while Time.get_ticks_msec()-depart<2500:
+		await get_tree().process_frame
+		var p: Vector2 = jeu.position_dessinee(jeu.troupes[id])
+		distance.append(p.distance_to(dernier)*64.0)
+		dernier=p
+	jeu.rythme(0)
+	var precis: bool = jeu.position_dessinee(jeu.troupes[id])==c.vec(jeu.troupes[id].p)
+	var pas := distance.filter(func(v):return v>0.001).size()
+	verifier(precis and pas>30,"Marche fluide et pause exacte")
+	print("Déplacement ×64 : ",pas," intervalles mobiles, maximum ",distance.max()," px")
+	sauver("verification",{"erreurs":erreurs,"contrat":contrat,"point":temoin,"secteurs":c.recents.size(),"distance64":distance,"pause_exacte":precis})
 
 func mesurer(numero: int):
 	var gestes = JSON.parse_string(FileAccess.get_file_as_string("res://parcours.json"))

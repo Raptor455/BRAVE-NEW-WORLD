@@ -137,7 +137,7 @@ func localites():
 func itineraires():
 	for id in jeu.troupes:
 		var u: Dictionary = jeu.troupes[id]
-		var p: Vector2 = carte.ecran(u.p)
+		var p: Vector2 = carte.ecran(jeu.position_dessinee(u))
 		var proposition: bool = id==jeu.choix and not jeu.projet.is_empty()
 		var route: Array = jeu.projet.route if proposition else u.route
 		var fil := Color("a5f6db") if proposition else OR
@@ -151,13 +151,13 @@ func itineraires():
 			draw_arc(p,16,0,TAU,32,Color(fil,.52),1,true)
 
 func fanion(u: Dictionary) -> Vector2:
-	var p: Vector2 = jeu.terrain.ecran(u.p)
+	var p: Vector2 = jeu.terrain.ecran(jeu.position_dessinee(u))
 	if jeu.terrain.zoom<.7 and u.id==jeu.campagne.chefs[1]:
 		return p+Vector2(0,29)
 	return p+Vector2(0,-maxf(40,jeu.terrain.zoom*1.96+36) if u.get("lieu","")!="" else -44)
 
 func colonne(u: Dictionary):
-	var p: Vector2 = carte.ecran(u.p)
+	var p: Vector2 = carte.ecran(jeu.position_dessinee(u))
 	if not ECRAN.has_point(p):
 		return
 	if not u.get("commandable",false):

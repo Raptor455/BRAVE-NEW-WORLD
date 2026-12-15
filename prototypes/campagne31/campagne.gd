@@ -9,6 +9,7 @@ var vue := Vue.new()
 var campagne := {}
 var villes := {}
 var troupes := {}
+var mouvements := {}
 var choix := 0
 var vitesse := 0
 var reprise := 1
@@ -92,6 +93,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		if cmd.type == "reprise":
 			terrain.situer([0,0],3)
 			annoncer("Retour au 1er mars 1607")
+	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
 	campagne.merge(r,true)
 	terrain.vision(r.vision)
 	var nouvelles := {}
@@ -105,6 +107,11 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			annoncer(u.nom + (" à " if u.lieu==ancien.vers else " arrêté · ")+lieu+"   ·   "+r.date,6)
 			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"km":u.km,"hommes":u.hommes})
 			vitesse = 0
+		if vitesse>0 and delta_jour>0 and u.route.size()>0 and not ancien.is_empty():
+			mouvements[id] = {"de":position_dessinee(ancien),"instant":temps,
+				"duree":minf(.30,delta_jour*campagne.secondesParJour/vitesse)}
+		else:
+			mouvements.erase(id)
 		nouvelles[id] = u
 	troupes = nouvelles
 	if cmd.type=="marche" or cmd.type=="signer":
@@ -116,9 +123,24 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 	if r.arret:
 		vitesse=0
 		annoncer("Fin de l’essai   ·   R pour reprendre au 1er mars",3600)
+	centrer_suivi()
+
+# Interpoler les deux derniers relevés connus, sans jamais dépasser le dernier.
+# Le voile, les sauvegardes et les ordres utilisent la position de simulation.
+func position_dessinee(u: Dictionary) -> Vector2:
+	var position_reelle := Carte.vec(u.p)
+	var m: Dictionary = mouvements.get(int(u.get("id",-1)),{})
+	if not vitesse or m.is_empty():
+		return position_reelle
+	var t := clampf((temps-m.instant)/m.duree,0.0,1.0)
+	return Vector2(m.de).lerp(position_reelle,t)
+
+func centrer_suivi():
 	if suivi and troupes.has(choix):
-		terrain.centre = Carte.vec(troupes[choix].p)
-		terrain.ajuster()
+		var position_voulue := position_dessinee(troupes[choix])
+		if terrain.centre!=position_voulue:
+			terrain.centre = position_voulue
+			terrain.ajuster()
 
 func rythme(n: int):
 	if not pont.pret or campagne.arret or aide or marche:
@@ -311,5 +333,8 @@ func _process(dt):
 			var n := mini(4,int(compteur))
 			compteur -= n
 			pont.ajouter({"type":"pas","n":n})
+	if not vitesse:
+		mouvements.clear()
+	centrer_suivi()
 	terrain.requetes(pont,dt,suivi)
 	vue.queue_redraw()
