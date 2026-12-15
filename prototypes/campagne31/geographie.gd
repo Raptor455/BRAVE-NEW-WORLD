@@ -6,6 +6,15 @@ const RACINE = "res://donnees/"
 const P0 = 20.0 * PI / 180.0
 const BLOC = 6
 const COTE = 192
+# Une paire 768² RGBA8 + 2304² R8 occupe 7,3125 Mio. Les quatre
+# secteurs complets retiennent au plus 29,25 Mio de pixels en mémoire CPU.
+const MAX_SECTEURS := 4
+var secteurs := {}
+var retours_cache := 0
+var tuiles_reprises := 0
+var revision_frontieres := 0
+var centre_precedent := Vector2.INF
+var zoom_precedent := -1.0
 var index: Dictionary
 var references: Dictionary
 var mat := ShaderMaterial.new()
@@ -62,7 +71,27 @@ func source(nom: String) -> Image:
 	return im
 
 func texture(cle: String,im: Image):
-	mat.set_shader_parameter(cle,ImageTexture.create_from_image(im))
+	# Les dimensions et les formats ne changent jamais pour une même clé.
+	# L'atlas peut ainsi garder la référence de la palette des propriétaires.
+	var existante = mat.get_shader_parameter(cle)
+	if existante is ImageTexture:
+		existante.update(im)
+	else:
+		mat.set_shader_parameter(cle,ImageTexture.create_from_image(im))
+
+func decoder_fond() -> Array:
+	var base := Image.create_empty(1900,2450,false,Image.FORMAT_RGBA8)
+	var ancien := source("relief6.png")
+	var est := source("est6.png")
+	var axe := source("est1.png")
+	if not ancien or not est or not axe:
+		return []
+	ancien.convert(Image.FORMAT_RGBA8)
+	est.convert(Image.FORMAT_RGBA8)
+	base.blit_rect(ancien,Rect2i(0,0,1884,2450),Vector2i.ZERO)
+	base.blit_rect(est,Rect2i(0,0,16,2450),Vector2i(1884,0))
+	axe.convert(Image.FORMAT_R8)
+	return [base,axe]
 
 func _ready():
 	chemin = ProjectSettings.globalize_path("res://moteur/monde/carte/monde")
@@ -72,6 +101,10 @@ func _ready():
 	if not FileAccess.file_exists(RACINE+"reperes.json"):
 		push_error("Carte non préparée. Exécuter node outils/geographie.cjs.")
 		return
+	# Les PNG du relief ne dépendent ni des repères ni des autres couches.
+	# Tous les transferts de textures restent sur le fil de la scène.
+	var lecture := Thread.new()
+	var parallele := lecture.start(decoder_fond)==OK
 	index = JSON.parse_string(FileAccess.get_file_as_string(RACINE+"monde.json"))
 	references = JSON.parse_string(FileAccess.get_file_as_string(RACINE+"reperes.json"))
 	for n in references.cites:
@@ -99,20 +132,6 @@ func _ready():
 	mat.shader.code = FileAccess.get_file_as_string("res://relief.gdshader")
 	fond.material = mat
 	add_child(fond)
-	var base := Image.create_empty(1900,2450,false,Image.FORMAT_RGBA8)
-	var ancien := source("relief6.png")
-	var est := source("est6.png")
-	orientation = source("est1.png")
-	if not ancien or not est or not orientation:
-		push_error("Le relief de 1607 est incomplet.")
-		return
-	ancien.convert(Image.FORMAT_RGBA8)
-	est.convert(Image.FORMAT_RGBA8)
-	base.blit_rect(ancien,Rect2i(0,0,1884,2450),Vector2i.ZERO)
-	base.blit_rect(est,Rect2i(0,0,16,2450),Vector2i(1884,0))
-	texture("globale",base)
-	orientation.convert(Image.FORMAT_R8)
-	texture("orient",orientation)
 	var grain := FastNoiseLite.new()
 	grain.seed = 1607
 	grain.frequency = .052
@@ -131,6 +150,13 @@ func _ready():
 	connu=Image.load_from_file(RACINE+"exploration.png")
 	texture("exploration",connu)
 	frontieres(references.proprietaires)
+	var fond_decode: Array = lecture.wait_to_finish() if parallele else decoder_fond()
+	if fond_decode.is_empty():
+		push_error("Le relief de 1607 est incomplet.")
+		return
+	texture("globale",fond_decode[0])
+	orientation = fond_decode[1]
+	texture("orient",orientation)
 	disponibles = true
 
 func revele(p: Vector2) -> bool:
@@ -139,6 +165,7 @@ func revele(p: Vector2) -> bool:
 func frontieres(liste: Array):
 	if liste==proprietaires:
 		return
+	revision_frontieres += 1
 	proprietaires = liste.duplicate()
 	var teintes := Image.create_empty(512,1,false,Image.FORMAT_RGBA8)
 	for j in mini(511,liste.size()):
@@ -147,8 +174,14 @@ func frontieres(liste: Array):
 	texture("proprietaires",teintes)
 
 func charger(pos: Vector2i) -> Array:
-	# Travail CPU uniquement dans ce fil. L'envoi à la carte graphique se fait
-	# sur le fil de la scène, en une seule fois pour éviter les demi-secteurs.
+	# Accès exclusif pendant le travail de l'ouvrier. Le fil principal attend
+	# sa jonction avant toute lecture du cache. Les images publiées sont immuables.
+	if secteurs.has(pos):
+		var reprise: Array = secteurs[pos]
+		secteurs.erase(pos)
+		secteurs[pos] = reprise
+		retours_cache += 1
+		return reprise
 	var alt := Image.create_empty(128*BLOC,128*BLOC,false,Image.FORMAT_RGBA8)
 	var matiere := Image.create_empty(384*BLOC,384*BLOC,false,Image.FORMAT_R8)
 	var n := 0
@@ -160,6 +193,22 @@ func charger(pos: Vector2i) -> Array:
 				continue
 			var classe := grille[v.x+v.y*int(index.tw)]
 			if classe=="0":
+				continue
+			n+=1
+			# Les zones voisines partagent tout ou partie de leurs tuiles.
+			# Copier les pixels déjà convertis, sans réinterpréter le masque.
+			var copie := false
+			for origine in secteurs:
+				var delta: Vector2i = v-origine
+				if delta.x<0 or delta.y<0 or delta.x>=BLOC or delta.y>=BLOC:
+					continue
+				var precedent: Array = secteurs[origine]
+				alt.blit_rect(precedent[1],Rect2i(delta*128,Vector2i(128,128)),loc*128)
+				matiere.blit_rect(precedent[2],Rect2i(delta*384,Vector2i(384,384)),loc*384)
+				tuiles_reprises += 1
+				copie = true
+				break
+			if copie:
 				continue
 			var motif := "%d_%d.png"%[v.x,v.y]
 			var a := source("t/r_"+motif)
@@ -175,8 +224,11 @@ func charger(pos: Vector2i) -> Array:
 					return []
 				m.convert(Image.FORMAT_R8)
 				matiere.blit_rect(m,Rect2i(0,0,384,384),loc*384)
-			n+=1
-	return [pos,alt,matiere,n]
+	var lot := [pos,alt,matiere,n]
+	if secteurs.size()>=MAX_SECTEURS:
+		secteurs.erase(secteurs.keys().front())
+	secteurs[pos]=lot
+	return lot
 
 func point(p: Vector2) -> Dictionary:
 	var q := km(p)
@@ -200,11 +252,26 @@ func point(p: Vector2) -> Dictionary:
 func camera(centre: Vector2,zoom: float):
 	if not disponibles:
 		return
-	mat.set_shader_parameter("centre",centre)
-	mat.set_shader_parameter("zoom",zoom)
-	poids = 1.-smoothstep(.56,1.34,zoom) if politique<0 else float(politique)
-	mat.set_shader_parameter("politique",poids)
-	demande = Vector2i((km(centre)/COTE).floor())-Vector2i(3,3)
+	if centre!=centre_precedent:
+		centre_precedent = centre
+		mat.set_shader_parameter("centre",centre)
+		demande = Vector2i((km(centre)/COTE).floor())-Vector2i(3,3)
+	if zoom!=zoom_precedent:
+		mat.set_shader_parameter("zoom",zoom)
+	var courant := 1.-smoothstep(.56,1.34,zoom) if politique<0 else float(politique)
+	if courant!=poids or zoom_precedent<0:
+		poids=courant
+		mat.set_shader_parameter("politique",poids)
+	zoom_precedent = zoom
+
+func publier(lot: Array):
+	coin = lot[0]
+	relief = lot[1]
+	eau = lot[2]
+	charge+=int(lot[3])
+	texture("altitude",relief)
+	texture("masque",eau)
+	mat.set_shader_parameter("coin",Vector2(coin*COTE))
 
 func avancer(dt: float,zoom: float):
 	if not disponibles:
@@ -220,17 +287,14 @@ func avancer(dt: float,zoom: float):
 		var ecart: Vector2i = (lot[0]-demande).abs()
 		if maxi(ecart.x,ecart.y)>1:
 			return
-		coin = lot[0]
-		relief = lot[1]
-		eau = lot[2]
-		charge+=int(lot[3])
-		texture("altitude",relief)
-		texture("masque",eau)
-		mat.set_shader_parameter("coin",Vector2(coin*COTE))
+		publier(lot)
 	if not ouvrier.is_started() and zoom>=1.2:
 		var d := (demande-coin).abs()
 		if maxi(d.x,d.y)>1:
-			ouvrier.start(charger.bind(demande))
+			if secteurs.has(demande):
+				publier(charger(demande))
+			else:
+				ouvrier.start(charger.bind(demande))
 	var valeur := smoothstep(1.25,2.65,zoom) if eau else 0.
 	if valeur!=finesse:
 		finesse=move_toward(finesse,valeur,dt*5)

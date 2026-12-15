@@ -55,7 +55,10 @@ func commencer(partie):
 		get_tree().quit(1)
 		return
 	print("Prêt à ",Time.get_ticks_msec()-debut," ms")
-	if "--v50" in OS.get_cmdline_user_args():
+	if "--v55" in OS.get_cmdline_user_args():
+		await verifier_marches_natives()
+		verifier(parcours_termine,"Le parcours V55 a été interrompu")
+	elif "--v50" in OS.get_cmdline_user_args():
 		await parcours_v50()
 		verifier(parcours_termine,"Le parcours V50 a été interrompu")
 	elif "--cadences" in OS.get_cmdline_user_args():
@@ -66,6 +69,8 @@ func commencer(partie):
 			jeu.terrain.situer([0,0],.38)
 			await get_tree().create_timer(1.5).timeout
 			await mesurer(passage,nom,essais[nom])
+	elif "--annee" in OS.get_cmdline_user_args():
+		await saison(12)
 	elif "--saison" in OS.get_cmdline_user_args():
 		await saison()
 	elif "--complet" in OS.get_cmdline_user_args():
@@ -86,7 +91,8 @@ func commencer(partie):
 	get_tree().quit(0 if erreurs.is_empty() else 1)
 
 func _process(_dt):
-	if not fini and (Time.get_ticks_msec()-debut>360000 or jeu.pont.processus.is_empty()):
+	var limite := 900000 if "--annee" in OS.get_cmdline_user_args() else 360000
+	if not fini and (Time.get_ticks_msec()-debut>limite or jeu.pont.processus.is_empty()):
 		push_error("Délai dépassé ou perte de la liaison")
 		get_tree().quit(2)
 
@@ -388,6 +394,65 @@ func cliquer(cle: String):
 			return
 	verifier(false,"Bouton absent "+cle)
 
+func marches_temoin(mode: String,natif: bool) -> Array:
+	await commander({"type":"reprise"})
+	jeu.pont.marche.actif=natif
+	var id: int=jeu.choix
+	var observation := []
+	await commander({"type":"ordre","id":id,"vers":"rouen","via":"amiens" if mode=="detour" else "",
+		"allure":"force" if mode=="force" else "norm"})
+	var i := 0
+	while jeu.campagne.jour<22 and not jeu.troupes[id].route.is_empty():
+		var nb: int=[1,4,7,31,64,48][i%6]
+		await commander({"type":"pas","n":nb})
+		var u: Dictionary=jeu.troupes[id]
+		observation.append([jeu.campagne.jour,u.km[0],u.km[1],u.hommes,u.fatigue,u.vivres,u.lieu,u.route.size(),jeu.campagne.or])
+		i+=1
+		if not jeu.pont.pret or jeu.campagne.arret or i>100:
+			break
+	verifier(jeu.troupes[id].lieu=="rouen","Arrivée en "+mode)
+	return observation
+
+func verifier_marches_natives():
+	var bilan := []
+	var moteur=jeu.pont.marche
+	var deplacement := preload("res://deplacement.gd")
+	var poses: Array=deplacement.avancer([1,0.,0.,[[.125,0.,16.],[.125,2.,8.]]],1)
+	verifier(poses==[[1,.125,.0625]],"Budget restant après franchissement")
+	verifier(deplacement.avancer([1,0.,0.,[[0.,0.,4.],[1.,0.,0.]]],3).is_empty(),"Tronçon nul puis arrêt")
+	for mode in ["direct","detour","force"]:
+		var temoin := await marches_temoin(mode,false)
+		var avant: int=moteur.adoptes
+		var initial: int=moteur.replis
+		var calcul := await marches_temoin(mode,true)
+		var ecart := 0.
+		verifier(temoin.size()==calcul.size() and not calcul.is_empty(),"Durée "+mode)
+		for i in mini(temoin.size(),calcul.size()):
+			for k in [1,2]:
+				ecart=maxf(ecart,absf(temoin[i][k]-calcul[i][k]))
+			verifier(temoin[i][0]==calcul[i][0] and temoin[i].slice(3)==calcul[i].slice(3),"État "+mode+" au relevé "+str(i))
+		var natifs: int=moteur.adoptes-avant
+		verifier(ecart<.000001 and natifs>0,"Calcul natif "+mode)
+		var releve := {"route":mode,"jour":jeu.campagne.jour,"fatigue":jeu.troupes[jeu.choix].fatigue,
+			"positions":natifs,"replis":moteur.replis-initial,"erreur_km":ecart,"releves":calcul.size()}
+		print("Marche ",releve)
+		bilan.append(releve)
+	await commander({"type":"reprise"})
+	var id: int=jeu.choix
+	await commander({"type":"ordre","id":id,"vers":"rouen"})
+	var origine: float=jeu.troupes[id].km[0]
+	# Une trajectoire périmée est écartée et le moteur reprend immédiatement.
+	moteur.jour=-1.
+	var replis: int=moteur.replis
+	await commander({"type":"pas","n":4})
+	verifier(moteur.replis>replis and jeu.troupes[id].km[0]!=origine,"Repli sur un calcul périmé")
+	await commander({"type":"halte","id":id})
+	var halte: Array=jeu.troupes[id].km
+	await commander({"type":"pas","n":8})
+	verifier(jeu.troupes[id].km==halte,"Pas de mouvement après la halte")
+	sauver("marches55",{"trajets":bilan,"erreurs":erreurs})
+	parcours_termine=true
+
 func parcours_v50():
 	const Dates = preload("res://calendrier.gd")
 	verifier(Dates.date(0)=="1er mars 1607" and Dates.date(299.99)=="30 décembre 1607" and Dates.date(300)=="1er janvier 1608" and Dates.date(360)=="1er mars 1608","Calendrier 1607")
@@ -631,14 +696,14 @@ func complet():
 	sauver("transversal",{"vol":km,"plan":projet,"arrivee":date_arrivee,"jour_reel":arrivee_reelle,"largeurs":distances,"erreurs":erreurs})
 	parcours_termine=true
 
-func saison():
+func saison(mois := 3):
 	# Toutes les commandes passent par les règles, sans changer la date ni le trésor.
 	jeu.proposer("rouen")
 	await repos()
 	touche(KEY_ENTER)
 	await repos()
 	var livres := []
-	for i in 100:
+	for i in range(30*mois+10):
 		if jeu.campagne.arret or jeu.bataille.visible or not jeu.pont.pret:
 			break
 		await commander({"type":"pas","n":64})
@@ -647,14 +712,14 @@ func saison():
 			await repos()
 			verifier(jeu.conseil.visible and jeu.campagne.or==jeu.conseil.etat.or,"Lecture du trésor au Conseil")
 			livres.append({"date":jeu.campagne.date,"jour":jeu.campagne.jour,"or":jeu.campagne.or,"solde":jeu.conseil.etat.solde})
-			if livres.size()==3:
-				await photo("troisieme-mois")
+			if livres.size()==mois:
+				await photo("douzieme-mois" if mois==12 else "troisieme-mois")
 			touche(KEY_ESCAPE)
 			verifier(not jeu.conseil.visible,"Retour du Conseil")
-		if livres.size()==3:
+		if livres.size()==mois:
 			break
-	verifier(livres.size()==3,"Trois mois de campagne sans intervention")
-	if livres.size()==3:
+	verifier(livres.size()==mois,"%d mois de campagne sans intervention" % mois)
+	if livres.size()==mois:
 		var jour: float=jeu.campagne.jour
 		var tresor: float=jeu.campagne.or
 		var troupes := {}
@@ -666,7 +731,10 @@ func saison():
 		await commander({"type":"pas","n":64})
 		verifier(jeu.campagne.jour>jour,"Jour suivant le point de reprise")
 		touche(KEY_F9)
-		await cliquer("session:oui")
+		if DisplayServer.get_name()=="headless":
+			jeu.session.action(jeu,"oui")
+		else:
+			await cliquer("session:oui")
 		await repos()
 		verifier(jeu.campagne.jour==jour and jeu.campagne.or==tresor,"Reprise tardive du calendrier et du trésor")
 		verifier(troupes.keys()==jeu.troupes.keys(),"Reprise tardive des armées")
@@ -676,8 +744,8 @@ func saison():
 		touche(KEY_O)
 		dernier_silence()
 		await photo("reprise-tardive")
-	print("Trois mois ",livres)
-	sauver("saison",{"livres":livres,"erreurs":erreurs})
+	print(mois," mois ",livres)
+	sauver("annee" if mois==12 else "saison",{"livres":livres,"erreurs":erreurs})
 
 func dernier_silence():
 	jeu.fin_avis=0

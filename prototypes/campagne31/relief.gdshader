@@ -47,8 +47,14 @@ float bruit(vec2 p) {
 	return texture(grain,p).r-.5;
 }
 vec3 mer(float prof,float lumiere,float ecume) {
-	vec3 onde=mix(vec3(.14,.28,.355),vec3(.218,.405,.475),exp(-max(0.,prof)*.0009));
-	return onde+vec3(.031,.073,.071)*ecume+lumiere*vec3(.42,.65,.68);
+	float plateforme=exp(-max(0.,prof)*.0017);
+	vec3 onde=mix(vec3(.075,.214,.296),vec3(.205,.454,.530),plateforme);
+	// Traits fins de l’estampe marine. Les ondulations sont arrimées au monde.
+	float houle=plan.y+bruit(plan*.0024)*8.+bruit(plan*.012)*1.8;
+	float stries=smoothstep(.83,.99,sin(houle*1.62+sin(plan.x*.55)*.5));
+	float reflet=smoothstep(.05,.33,bruit(plan*vec2(.0018,.009))+.11);
+	onde+=stries*reflet*.08*smoothstep(1.,2.6,zoom);
+	return onde+vec3(.08,.124,.112)*ecume+lumiere*vec3(.36,.57,.56);
 }
 vec3 hasard(vec2 p) {
 	vec3 v=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -92,7 +98,41 @@ vec3 parcelles(vec3 sol, vec2 p, float foret) {
 	vec3 foin=mix(vec3(.423,.552,.316),vec3(.79,.695,.382),rv.y);
 	foin=mix(foin,vec3(.56,.389,.257),smoothstep(.76,.88,rv.x));
 	foin=mix(foin+raie+bruit(p*.17)*.15,sol*.82,bord);
-	return mix(sol,foin,champs*.24);
+	return mix(sol,foin,champs*.50);
+}
+// Grandes pièces de cultures et petits bois gravés pour la carte régionale.
+// Une maille représente un massif à cette échelle. À l'approche, il cède
+// progressivement la place aux fermes et aux arbres du plan détaillé.
+vec3 terroir(vec3 sol,vec2 p,float foret,float roche,float humidite) {
+	vec2 base=p+vec2(bruit(p*.00073),bruit(p*.00136+.74))*9.;
+	vec2 rep=mat2(vec2(.906,.423),vec2(-.423,.906))*base;
+	vec2 v=rep*vec2(.143,.279);
+	v.x+=floor(v.y)*.417+bruit(rep*.002)*.31;
+	vec3 parcelle=hasard(floor(v));
+	vec2 limite=abs(fract(v)-.5);
+	float haie=smoothstep(.401,.5,max(limite.x,limite.y));
+	float sillons=sin(rep.y*6.7)*.025*smoothstep(2.4,5.,zoom);
+	vec3 champ=mix(vec3(.55,.663,.329),vec3(.88,.727,.394),parcelle.y);
+	champ=mix(champ,vec3(.623,.424,.27),smoothstep(.76,.89,parcelle.z));
+	champ+=sillons-haie*.11;
+	float boisements=smoothstep(.33,.68,foret+.36*bruit(p*.0035));
+	float cultive=smoothstep(-.15,.18,bruit(p*.001)+.19*parcelle.x);
+	sol=mix(sol,champ,.45*cultive*(1.-boisements)*(1.-roche)*(1.-humidite));
+	// Couronnes, éclaircie du côté du jour et ombre portée sur le sol.
+	vec2 bois=mat2(vec2(.866,.5),vec2(-.5,.866))*p*vec2(.53,.49);
+	bois+=vec2(bruit(p*.0023),bruit(p*.0027+.37))*.85;
+	bois.x+=floor(bois.y)*.477;
+	vec3 arbre=hasard(floor(bois));
+	vec2 d=fract(bois)-.5+(arbre.xy-.5)*.29;
+	float l=min(length(d*vec2(1.1,.91)),length(d+vec2(.19,.13)*sign(arbre.xy-.5))+.112);
+	float intensite=smoothstep(.14,.58,foret+.21*bruit(p*.0065)+.32*(arbre.z-.4));
+	float silhouette=1.-smoothstep(.28,.48,l);
+	vec3 feuillage=mix(vec3(.155,.275,.184),vec3(.39,.514,.242),arbre.z);
+	feuillage+=vec3(.15,.136,.075)*(1.-smoothstep(.05,.24,length(d+.12)));
+	feuillage-=.215*(d.x+d.y)+.09*smoothstep(.22,.36,l);
+	sol=mix(sol,sol*.66,(1.-smoothstep(.29,.56,length(d-.13)))*intensite*.89);
+	sol=mix(sol,feuillage,.91*silhouette*intensite*(1.-roche));
+	return sol;
 }
 void fragment() {
 	vec2 uv=monde/taille;
@@ -125,17 +165,22 @@ void fragment() {
 	float patine=grain_fin*.131+grain_sol*.117+macro*.143+large*.143;
 	patine+=bruit(monde*.00021)*.17;
 	float sec=max(smoothstep(335.,1540.,plan.y+macro*480.),terrain.b);
-	vec3 sol=mix(vec3(.559,.603,.420),vec3(.769,.658,.431),sec);
-	sol=mix(sol,vec3(.322,.466,.369),smoothstep(-.205,1.04,bosquet));
+	vec3 sol=mix(vec3(.731,.735,.442),vec3(.858,.715,.464),sec);
+	sol=mix(sol,vec3(.259,.433,.269),smoothstep(.024,.92,bosquet));
 	sol=mix(sol,vec3(.32,.526,.455),terrain.g*.68);
 	sol=mix(sol,vec3(.392,.438,.295),smoothstep(320.,1050.,relief+macro*250.));
 	sol=mix(sol,vec3(.578,.528,.441),smoothstep(880.,1850.,relief+grain_sol*330.));
 	sol=mix(sol,vec3(.905,.889,.822),smoothstep(1690.,2790.,relief+macro*480.+grain_sol*340.));
 	float roche=smoothstep(300.,1500.,relief);
-	sol=mix(sol,drapeau.rgb,.123*drapeau.a*clamp(3./zoom,0.,1.));
+	if(zoom>1.1 && zoom<20. && politique<.95 && terre>.01) {
+		float influence=smoothstep(1.1,2.65,zoom)*(1.-smoothstep(8.,20.,zoom));
+		sol=mix(sol,terroir(sol,plan,bosquet,roche,terrain.g),influence*(1.-politique));
+	}
+	sol=mix(sol,drapeau.rgb,.055*drapeau.a*clamp(3./zoom,0.,1.));
 	vec3 teinte=mix(vec3(.775,.712,.558),drapeau.rgb,drapeau.a);
-	sol=mix(sol,teinte,politique*.92);
-	sol+=ombre*mix(1.,.49,politique)+patine*(1.+.40*roche-.54*politique);
+	sol=mix(sol,teinte*vec3(1.04,1.,.938)+.033,politique*.94);
+	sol+=ombre*mix(1.20,.63,politique)+patine*(.78+.57*roche-.47*politique);
+	sol+=.04*grain_fin;
 	if (zoom>4. && terre>.1 && politique<.8) {
 		sol=parcelles(sol,plan,bosquet+.6*roche);
 	}
@@ -162,8 +207,12 @@ void fragment() {
 	float fond_marin=hauteur(texture(globale,uv).rgb);
 	vec3 ocean=mer(-fond_marin,patine*.65,terre*2.);
 	float flou=clamp(1./(zoom*mix(3.,.5,detail)),.047,.47);
-	vec3 couleur=mix(ocean,sol,smoothstep(.5-flou,.5+flou,terre));
-	couleur+=vec3(.115,.105,.064)*(1.-smoothstep(.0,.235+flou*.42,abs(terre-.49)));
+	// Deux filets côtiers, encre marine puis liseré de sable.
+	float cote=smoothstep(.5-flou,.5+flou,terre);
+	vec3 couleur=mix(ocean,sol,cote);
+	couleur=mix(couleur,vec3(.092,.223,.23),.58*(1.-smoothstep(.02,.22,abs(terre-.38))));
+	couleur=mix(couleur,vec3(.994,.895,.607),.65*(1.-smoothstep(.01,.23,abs(terre-.61))));
+	couleur+=.042*bruit(plan*.122);
 	float connu=texture(exploration,uv).a*step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
 	COLOR=vec4(mix(vec3(.123,.20,.235)+large*.036,couleur,connu),1.);
 }

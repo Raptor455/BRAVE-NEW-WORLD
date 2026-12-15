@@ -1,10 +1,23 @@
-BRAVE NEW WORLD    /    V50    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+BRAVE NEW WORLD    /    V63    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
 France    •    1er mars 1607    •    Campagne hors ligne
 
 Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
 Archives à côté du lanceur. La carte s’ouvre en pause à Paris. Laissez
 quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
-F1 affiche les commandes, F2 ouvre le menu Partie.
+F1 ouvre le livre illustré. Les flèches parcourent les cinq chapitres,
+Tab affiche les commandes. F2 ouvre le menu Partie.
+
+LIRE LA CARTE DU ROYAUME
+
+À Paris, le cavalier et les fantassins au pied du drapeau représentent
+les régiments de Sully. Les villes ont des vignettes et des noms cliquables.
+Les petits moulins et clochers signalent des bourgs à titre décoratif.
+
+Appuyez sur E pour comparer les distances à vol d’oiseau depuis le général
+sélectionné. Cliquez sur le nom de Rouen pour consulter sa fiche. Approcher
+affiche le plan détaillé. Vue régionale revient aux environs de la ville.
+Préparer l’ordre donne la distance par la route et l’arrivée estimée.
+Une deuxième pression sur E masque les distances.
 
 UN PREMIER ORDRE
 
@@ -23,7 +36,8 @@ vitesses ×1, ×4, ×10. F suit le général. H arrête la colonne. Vous pouvez
 préparer un nouveau trajet en cours de marche. Pour coordonner deux
 armées, donnez aussi un ordre à Lesdiguières avant de libérer l’horloge.
 
-I ouvre la fiche de l’armée sélectionnée et annule un trajet en préparation.
+I ouvre la revue et annule un trajet en préparation. Cliquez sur un
+régiment pour voir ses effectifs et sa vitesse. Tab change de corps.
 La marche forcée augmente la vitesse de 25 % et l’usure de 50 %. La fatigue
 progresse plus vite, avec un ralentissement au-delà de 70. Une halte en
 pleine campagne permet d’établir un camp en un jour. L’allure est mémorisée
@@ -33,6 +47,15 @@ U ouvre le journal des marches. Filtrez sur le général sélectionné ou
 retrouvez une destination avec Carte. Demain et Dans sept jours font
 avancer le calendrier à ×10 puis suspendent la campagne au début du jour
 choisi. Une arrivée interrompt la marche. Espace annule le décompte.
+
+Dans U, cliquez sur une date ou sur une échéance avant de lancer le temps.
+Les flèches haut et bas changent le jour. Situer l’étape montre la position
+estimée au départ, jusqu’à 90 jours. Les mois du jeu durent 30 jours.
+
+Y ouvre les dépêches. Les quatre pauses sont facultatives. Choisissez de
+vous arrêter à la fin d’une levée, à la sortie des chantiers, à la clôture
+mensuelle ou quand une armée passe à sept jours de vivres ou moins. Les
+réglages valent pour la session. F5 conserve les 60 dernières dépêches.
 
 PARCOURIR LA CARTE
 
@@ -60,6 +83,18 @@ G ouvre le Conseil, avec le trésor, les marchés, les provinces, les
 crises et les cours d’Europe. Sélectionnez un acte pour lire ses effets
 avant de le signer. Essayez les moulins de Paris ou les édits du royaume.
 
+X ouvre les greniers du royaume. Cliquez sur un marché pour voir ses
+réserves prévues à la clôture. Les flèches gauche et droite changent de
+marché. Essayez un investissement, puis examinez le projet au Conseil.
+La carte seule ne dépense rien.
+
+G puis V ouvre le bilan des vivres. Cliquez sur Paris puis sur Moulins.
+Pour 60 or, comparez le nombre de jours de grain et le solde attendus
+au 1er avril. Cliquez sur Signer pour engager les travaux. À l’inverse,
+Échap vous permet de revenir sur votre projet. Dans le bilan, choisissez
+une armée en marche pour comparer les frais et l’autonomie des trains
+à stock constant. Une livraison ou un siège peut changer le résultat.
+
 Dans Cours d’Europe, choisissez une cour, puis Traités et commerce ou
 Alliances et conflits. Examinez les renforts possibles et les conséquences
 avant de décider. Entrée ouvre l’examen et Échap l’annule. Seul le clic
@@ -73,6 +108,12 @@ présent ou forment une nouvelle armée. C permet de prendre une compagnie
 pour le paiement à la quinzaine.
 
 COMMANDER EN MER ET AU COMBAT
+
+Dans la marine, E compare les escales du royaume. Choisissez un port pour
+voir le cap dans le mode actuel. La durée estimée exclut les manœuvres au
+port. Les marges d’eau et de vivres supposent une traversée sans renouvellement.
+Le mode de navigation est un réglage immédiat de la flotte. Seule la
+confirmation du cap engage le nouveau voyage.
 
 Le registre des escadres peut être filtré par capacité et disponibilité.
 Comparez la distance, les places libres ou l’allure avant de choisir.
@@ -104,12 +145,18 @@ donner l’assaut. La garnison peut rationner ses vivres et gagner du temps.
 
 ENREGISTRER ET REPRENDRE
 
-F5 remplace le point de reprise de cette édition dans le profil utilisateur
+F5 remplace le point de reprise partagé entre éditions Godot dans le profil utilisateur
 BNW-Campagne-Godot-1607. F9 le recharge après confirmation. R demande une
 confirmation avant de recommencer le 1er mars. Fermer la fenêtre quitte
 le jeu. Enregistrez votre partie avant de fermer.
 
-F2 permet aussi d’exporter un JSON dans Archives. Pour vérifier une ancienne
+F2 permet de créer une archive datée dans Archives. Feuilletez vos
+archives pour reprendre une partie de cette édition, y compris celle
+qui précédait un import. Vérifiez la copie puis confirmez. Les exports
+gardent la campagne. Le journal de l’interface et les dépêches restent
+liés à F5.
+
+Pour vérifier une ancienne
 campagne, déposez une copie de confiance sous le nom Archives/Importer.json.
 France solo en 1607, hors combat et avant la fin de partie. La vérification
 prend quelques dizaines de secondes, dans une session isolée. L’import
@@ -126,10 +173,8 @@ partage un seul royaume. Il ne permet pas de rejoindre un salon Internet.
 
 PÉRIMÈTRE ET CRÉDITS
 
-Cette édition de travail reste séparée du jeu stable et de son système F10.
+Cette édition de travail est indépendante de l’installation existante.
 La France de 1607 et la carte européenne constituent le parcours jouable.
-Les autres scénarios, la carrière de capitaine et l’ensemble des fonctions
-du navigateur restent disponibles dans la version stable.
 Godot affiche les cartes, les commandes, les armées et les batailles. Le
 moteur des règles d’origine tourne en arrière-plan dans Chromium, sans réseau.
 

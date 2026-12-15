@@ -20,8 +20,53 @@ function installer() {
   const origineEtat=JSON.stringify(S);
   let masques=new Set();
   // La simulation ne fabrique plus d'images de terrain à la demande.
-  let godot=false;
-  window.passerEnGodot=(natif=false)=>{godot=natif;imageCarte=()=>{};drawDynamic=()=>{}};
+  let godot=false,solo=false;
+  window.passerEnGodot=(natif=false,local=false)=>{
+    godot=natif;solo=natif&&local;window.bnwNatif55=natif;
+    imageCarte=()=>{};drawDynamic=()=>{};
+  };
+  // Seuls les chefs du joueur solo fournissent des segments au moteur natif.
+  // Conserver les références pour détecter une réorientation entre deux pas.
+  let origines=new Map(),projets=null,pas=0,natifs=0,replis=0;
+  function segments(){
+    const liste=[];
+    origines=new Map();
+    for(const a of S.armies){
+      if(!chefs.includes(a.id)||!a.legs.length||a.mut||a.decamp)continue;
+      const legs=a.legs.slice(0,8);
+      let avant=a;
+      const route=legs.map(l=>{
+        const v=legSpeed(a,l.type,l.tf,avant.x,avant.y);
+        avant=l;
+        return [l.x,l.y,v];
+      });
+      if(!route.every(l=>Number.isFinite(l[2])&&l[2]>0))continue;
+      origines.set(a.id,{legs,route,taille:a.legs.length});
+      liste.push([a.id,a.x,a.y,route]);
+    }
+    return liste;
+  }
+  window.__deplacer53=(a,L,vitesse,budget)=>{
+    if(!solo||!origines.has(a.id))return false;
+    const avant=origines.get(a.id),position=projets?.[a.id]?.[pas];
+    const k=avant.taille-a.legs.length;
+    // Le pont, le col, le déclenchement de l'arrivée et le reliquat d'un
+    // franchissement sont toujours évalués à l'instant exact dans tick.
+    if(position&&position[0]===k&&avant.legs[k]===L&&avant.route[k][2]===vitesse&&
+       L.x===avant.route[k][0]&&L.y===avant.route[k][1]){
+      const [,x,y]=position,dx=x-a.x,dy=y-a.y,ux=L.x-a.x,uy=L.y-a.y;
+      const d=vitesse*budget;
+      // Une modification du trajet, du budget ou de l'origine invalide
+      // immédiatement la proposition. Aucun saut de position n'est accepté.
+      if(Number.isFinite(x)&&Number.isFinite(y)&&dx*ux+dy*uy>=0&&
+         Math.abs(dx*uy-dy*ux)<1e-8&&Math.abs(dx*dx+dy*dy-d*d)<1e-10){
+        a.x=x;a.y=y;natifs++;
+        return true;
+      }
+    }
+    replis++;
+    return false;
+  };
   const trajet=legs=>legs.map(pos);
   const date=j=>{const c=cal(Math.floor(j));return (c.dm===1?'1er':c.dm)+' '+MONTHS[c.mo]+' '+c.year};
   const orage=()=>({x:origine.x,y:origine.y,id:1607,r:60,vx:0,vy:0,a:0,t:3});
@@ -69,6 +114,7 @@ function installer() {
         r.proprietaires=liste;
       }
     }
+    if(solo)r.segments53=segments();
     window.flottes40(r,proj,terrain);
     if(window.colonnes35)window.colonnes35(r,complet);
     return r;
@@ -111,17 +157,23 @@ function installer() {
       if(req.active)S.nav.storms.push(orage());
     } else if(req.type==='pas'){
       if(!Number.isInteger(req.n)||req.n<1||req.n>64)throw Error('Pas invalide');
+      natifs=replis=0;
+      projets=solo&&req.deplacements53?.jour===S.day?req.deplacements53.positions:null;
       const marche=S.armies.filter(a=>chefs.includes(a.id)&&a.legs.length);
       for(let i=0;i<req.n&&!S.cur&&!S.over&&!NAVQ.length;i++){
         S.paused=false;
-        tick(1/64);
+        pas=i;
+        try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
         computeVis();
         if(S.paused||marche.some(a=>!a.legs.length))break;
       }
       S.paused=true;
+      projets=null;
     } else throw Error('Commande inconnue');
     const ms=performance.now()-debut;
-    return {...etat(false),ms};
+    const r=etat(false);
+    if(solo&&req.type==='pas')Object.assign(r,{natifs53:natifs,replis53:replis});
+    return {...r,ms};
   }
   window.commande31=commande;
 }

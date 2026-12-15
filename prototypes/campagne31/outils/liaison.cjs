@@ -14,9 +14,9 @@ const lignes=entree[Symbol.asyncIterator]();
 const publier=objet=>process.stdout.write(JSON.stringify(objet)+'\n');
 process.stdout.on('error',()=>process.exit(1));
 ouvrir(async api=>{
-  const commander=require('./archives.cjs').brancher(await connecter(api));
+  const commander=require('./archives.cjs').brancher(await connecter(api),api.page.context().browser());
   // Le rendu est désormais effectué par Godot. Aucun tick autonome.
-  await api.ev('passerEnGodot(true);S.paused=true;true');
+  await api.ev('passerEnGodot(true,true);S.paused=true;true');
   for await(const ligne of lignes){
     const req=JSON.parse(ligne);
     if(req.type==='fermer')break;

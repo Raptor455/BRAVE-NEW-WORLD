@@ -31,8 +31,10 @@ var avertissement := false
 var suivi := false
 var survol := ""
 var glisse := false
+var livre := preload("res://livre.gd").new()
 var aide := false
 var fiche := false
+var revue := preload("res://revue.gd").new()
 var avis := ""
 var fin_avis := 0.0
 var journal := []
@@ -72,7 +74,7 @@ func _ready():
 	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
 	if pont.processus.is_empty():
 		incident_simulation("Simulation indisponible")
-	var banc := ["--v50","--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
+	var banc := ["--v55","--v50","--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison","--annee"]
 	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
 		essai = load("res://controle.gd").new()
 		add_child(essai)
@@ -114,11 +116,13 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		terrain.paysage.coupes=r.pontsCoupes
 		terrain.paysage.queue_redraw()
 	if r.has("proprietaires"):
+		if terrain.geo.proprietaires!=r.proprietaires:
+			terrain.invalider_relief()
 		terrain.geo.frontieres(r.proprietaires)
 		terrain.paysage.camera(true)
 	if r.has("partie"):
 		var etape := {"schema":1,"partie":r.partie,"centre":[terrain.centre.x,terrain.centre.y],
-			"zoom":terrain.zoom,"choix":choix,"journal":journal}
+			"zoom":terrain.zoom,"choix":choix,"journal":journal,"depeches":registre.depeches.billets}
 		var f := FileAccess.open(POINT+".tmp",FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(etape,"",true,true))
@@ -138,6 +142,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 	if r.has("lieux"):
 		fiche=false
 		cartes.effacer()
+		vue.bourgs.etapes=false
 		villes.clear()
 		for n in r.lieux:
 			villes[n.id] = n
@@ -152,6 +157,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		suivi = false
 		journal.clear()
 		registre.reinitialiser()
+		registre.depeches.restaurer(cmd.get("etape",{}))
 		if cmd.type == "charger":
 			terrain.situer(cmd.etape.centre,cmd.etape.zoom)
 			choix=int(cmd.etape.choix)
@@ -163,6 +169,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			terrain.situer([0,0],3)
 			annoncer("Retour au 1er mars 1607")
 	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
+	if cmd.type=="pas" and delta_jour>0 and not r.has("lieux"):
+		registre.depeches.relever(self,r)
 	campagne.merge(r,true)
 	if r.has("proprietaires"):
 		for n in villes.values():
@@ -309,16 +317,23 @@ func action(cle: String):
 	if not pont.pret and cle in ["charger","reprise","pluie","halte","batailles","gestion","compagnies","atelier","marine"]:
 		return
 	if not coop.is_empty():
-		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","pluie","pause"]):
+		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","grain","marchand","pluie","pause"]):
 			annoncer("Commande indisponible sur ce poste en coopération")
 			return
 	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
 		return
 	match cle:
+		"etapes":
+			if not marine.active and troupes.has(choix):
+				vue.bourgs.etapes=not vue.bourgs.etapes
+				cartes.effacer()
+			else:
+				annoncer("Choisissez une armée terrestre pour comparer les étapes.")
 		"journal": registre.ouvrir(self)
 		"courbes":
 			courbes=not courbes
 			terrain.geo.mat.set_shader_parameter("courbes",courbes)
+			terrain.invalider_relief()
 		"atlas":
 			if pont.pret and not campagne.arret:
 				atlas.ouvrir()
@@ -328,10 +343,21 @@ func action(cle: String):
 				glisse=false
 				annuler()
 				cartes.effacer()
+				revue.ouvrir()
 				fiche=true
 		"gestion": session.ouvrir(self)
 		"batailles": bataille.ouvrir()
 		"liste": vue.page_arm += 1
+		"grain","marchand":
+			if pont.pret and not campagne.arret and not marine.active:
+				var lieu: String=cartes.examen.get("id","") if cle=="marchand" else "*"
+				if lieu.is_empty():
+					return
+				vitesse=0
+				glisse=false
+				annuler()
+				cartes.effacer()
+				conseil.ouvrir(lieu)
 		"conseil":
 			if pont.pret and not campagne.arret:
 				vitesse = 0
@@ -359,6 +385,8 @@ func action(cle: String):
 		"aide":
 			vitesse = 0
 			aide = not aide
+			livre.touches=false
+			glisse=false
 		"reprise":
 			vitesse = 0
 			aide = false
@@ -407,6 +435,8 @@ func _input(event):
 		atlas.entree(event)
 		return
 	if fiche:
+		if revue.entree(self,event):
+			return
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_I,KEY_ESCAPE,KEY_ENTER] and not event.echo:
 			fiche=false
 		if event is InputEventMouseMotion:
@@ -439,7 +469,12 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if aide:
-			if event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
+			if event.keycode==KEY_TAB:
+				livre.agir(self,"touches")
+			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
+				var i := posmod(livre.chapitre+(1 if event.keycode==KEY_RIGHT else -1),livre.TITRES.size())
+				livre.agir(self,"chapitre/"+str(i))
+			elif event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
 				action("aide")
 			return
 		match event.keycode:
@@ -447,8 +482,14 @@ func _input(event):
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
 			KEY_Q: changer_allure()
+			KEY_E: action("etapes")
 			KEY_J: action("atlas")
 			KEY_U: action("journal")
+			KEY_Y:
+				action("journal")
+				if registre.ouvert:
+					registre.depeches.actif=true
+					registre.depeches.page=0
 			KEY_K: action("courbes")
 			KEY_I: action("fiche")
 			KEY_H:
@@ -473,6 +514,7 @@ func _input(event):
 					session.action(self,"charger")
 			KEY_C: action("compagnies")
 			KEY_G: action("conseil")
+			KEY_X: action("grain")
 			KEY_1: rythme(1)
 			KEY_2: rythme(4)
 			KEY_3: rythme(10)
@@ -492,7 +534,9 @@ func _input(event):
 		var pos: Vector2 = event.position
 		var cle: String = vue.cible(pos)
 		if aide:
-			if cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
+			if cle.begins_with("livre:") and event.button_index==MOUSE_BUTTON_LEFT and not event.double_click:
+				livre.agir(self,cle.trim_prefix("livre:"))
+			elif cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
 				action("aide")
 			return
 		if cle!="":
@@ -518,18 +562,21 @@ func _input(event):
 					if figurine and troupes.has(figurine):
 						selection(figurine,false)
 						return
-				for id in troupes:
-					if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
-						selection(id,false)
-						return
-				var lieu := ""
-				var distance := INF
-				for n in villes.values():
-					var d := terrain.ecran(n.p).distance_to(pos)
-					if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
-						lieu = n.id
-						distance = d
-				if lieu!="":
+				# Au dézoom, une ville invisible peut être plus proche du nom
+				# cliqué que la ville affichée. Priorité au symbole dessiné.
+				var lieu: String=vue.bourgs.identifier(terrain,pos)
+				if lieu.is_empty():
+					for id in troupes:
+						if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
+							selection(id,false)
+							return
+					var distance := INF
+					for n in villes.values():
+						var d := terrain.ecran(n.p).distance_to(pos)
+						if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
+							lieu = n.id
+							distance = d
+				if lieu!="" and villes.has(lieu):
 					if event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
 						suivi=false
 						terrain.situer(villes[lieu].p,maxf(3.0,terrain.zoom))
@@ -560,6 +607,8 @@ func _process(dt):
 		compteur += minf(dt,0.1)*vitesse*64.0/campagne.secondesParJour
 		if compteur>=1 and pont.libre():
 			var n := mini(4,int(compteur))
+			if registre.depeches.pauses.has(true):
+				n=mini(n,ceili((floorf(campagne.jour)+1.-campagne.jour)*Calendrier.PAS))
 			if registre.cible>=0:
 				n=mini(n,ceili((registre.cible-campagne.jour)*Calendrier.PAS))
 			compteur -= n

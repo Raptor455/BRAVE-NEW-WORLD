@@ -12,7 +12,7 @@ static func date(jour: float) -> String:
 # Les vitesses de terrain proviennent du plan validé, en km par jour,
 # à fatigue nulle. Intégrer jusqu'à la prochaine étape ou au changement
 # de jour. La campagne ne porte la fatigue que sur les marches en cours.
-static func simuler(plan: Dictionary, forcee: bool) -> Dictionary:
+static func simuler(plan: Dictionary, forcee: bool, etapes:=false) -> Dictionary:
 	var base: Dictionary=plan.base
 	var fatigue: float=base.fatigue
 	var t: float=plan.jour
@@ -44,7 +44,10 @@ static func simuler(plan: Dictionary, forcee: bool) -> Dictionary:
 				var a: Array=base.origine if i==0 else plan.route[i-1]
 				var b: Array=plan.route[i]
 				var k := 1.-reste/longueur
-				jalons.append([lerpf(a[0],b[0],k),lerpf(a[1],b[1],k)])
+				var point := [lerpf(a[0],b[0],k),lerpf(a[1],b[1],k)]
+				if etapes:
+					point.append_array([km-reste,fatigue,base.vivres-(t-plan.jour)])
+				jalons.append(point)
 			if t-plan.jour>3600:
 				return {}
 	# L'arrivée ne peut être constatée qu'à la fin d'un pas du moteur.
@@ -56,7 +59,7 @@ static func prevoir(plan: Dictionary, garder: bool):
 	if not plan.has("base"):
 		return
 	var forcee: bool=plan.base.allure=="force"
-	var estimation := simuler(plan,forcee)
+	var estimation := simuler(plan,forcee,not garder)
 	if estimation.is_empty():
 		plan.erase("base")
 		if plan.has("comparaison"):
@@ -66,6 +69,7 @@ static func prevoir(plan: Dictionary, garder: bool):
 	if garder:
 		plan.inverse=simuler(plan,not forcee)
 	else:
+		plan.etapes=plan.jalons
 		plan.erase("jalons")
 	plan.erase("base")
 	if plan.has("comparaison"):

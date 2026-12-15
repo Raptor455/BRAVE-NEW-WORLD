@@ -14,6 +14,9 @@ var sources := {}
 var cache := {}
 var voile: ColorRect
 var masque: SubViewport
+var fond := SubViewport.new()
+var rafraichissements := 0
+var derniere_image := -1
 
 
 static func vec(p) -> Vector2:
@@ -35,7 +38,11 @@ func pointer(p: Vector2, facteur: float):
 	cible = clampf(cible*facteur,0.38,64.0)
 
 func avancer(dt: float):
+	var coin_precedent: Vector2i=geo.coin
+	var detail_precedent: float=geo.finesse
 	geo.avancer(dt,zoom)
+	if geo.coin!=coin_precedent or geo.finesse!=detail_precedent:
+		invalider_relief()
 	if cible == zoom:
 		return
 	var axe := carte(ancre)
@@ -53,7 +60,19 @@ func situer(p, niveau: float):
 
 func _ready():
 	z_index = -4
-	add_child(geo)
+	# Le shader topographique ne dépend ni de l'heure ni des unités.
+	# Garder son rendu à la résolution native jusqu'au prochain changement.
+	fond.size=Vector2i(TAILLE)
+	fond.disable_3d=true
+	fond.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(fond)
+	fond.add_child(geo)
+	if not geo.disponibles:
+		return
+	var feuille := Sprite2D.new()
+	feuille.centered=false
+	feuille.texture=fond.get_texture()
+	add_child(feuille)
 	add_child(paysage)
 	# Réunir les empreintes exactes des sources de vision sur un fond transparent.
 	masque = SubViewport.new()
@@ -118,10 +137,22 @@ func placer_vision():
 		var k := zoom/160.0
 		m.spot.transform = Transform2D((vec(m.axeX)-p)*k,(vec(m.axeY)-p)*k,ecran(m.p)*0.5)
 
+func invalider_relief():
+	# Le serveur consomme UPDATE_ONCE sans réinitialiser la propriété
+	# du nœud. La réarmer explicitement après chaque déplacement.
+	var image := Engine.get_process_frames()
+	if derniere_image==image:
+		return
+	derniere_image=image
+	rafraichissements+=1
+	fond.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	fond.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 func actualiser():
 	if not voile:
 		return
 	geo.camera(centre,zoom)
+	invalider_relief()
 	paysage.camera()
 	voile.material.set_shader_parameter("densite",lerpf(.075,.235,smoothstep(.6,1.65,zoom)))
 	placer_vision()

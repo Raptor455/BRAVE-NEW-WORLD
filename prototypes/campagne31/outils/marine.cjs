@@ -27,7 +27,7 @@ function installerMarine(){
         nombre:v===2?shipsN(f):null,hostile:cible(f),pays:v===2?f.side:null};
       if(moi)Object.assign(e,{
         km:[f.x,f.y],port:N[f.at]?.id||'',destination:N[f.dest]?.id||'',
-        abri:!!f.inG,composition:shipsTxt(f.ships,'  ·  ',false),
+        abri:!!f.inG,flutes:f.ships.flute||0,composition:shipsTxt(f.ships,'  ·  ',false),
         route:f.legs.map(p),mode:f.mode,jours:legsDays(f,f.legs),vitesse:fSpeed(f),
         mission:f.chase?'poursuite':f.task?.k||'',
         eau:f.water,vivres:f.food??FL.food,zone:ZONES[zoneOf(f.x,f.y)].n,
@@ -159,6 +159,29 @@ function installerMarine(){
     }
     return null;
   }
+  // N'évaluer que les ports de la Couronne déjà découverts dans
+  // le secteur jouable. Calcul à mode constant, sans exécuter d'ordre.
+  function livreDesPorts(f,etat,proj){
+    const ports=[];
+    for(const n of N){
+      if(!escales(n)||n.i===f.at||ownerN(n.i)!==ME()||!secteur(proj(n.x,n.y)))continue;
+      const p={id:n.id,nom:n.n};
+      for(const mode of ['cote','large']){
+        const essai={...f,mode};
+        const route=fleetLegsTo(essai,n.anch[0],n.anch[1]);
+        p[mode]=route?.length?bilanTrajet(essai,route):null;
+      }
+      if(p.cote||p.large)ports.push(p);
+    }
+    const duree=p=>p[f.mode]?.jours??Infinity;
+    ports.sort((a,b)=>duree(a)-duree(b)||a.id.localeCompare(b.id));
+    return {...etat(false),escales:{id:f.id,ports}};
+  }
+  function bilanTrajet(f,route){
+    let km=0,o=f;
+    for(const u of route){km+=Math.hypot(u.x-o.x,u.y-o.y);o=u}
+    return {km,jours:legsDays(f,route)};
+  }
   function trajet(f,req,etat,proj){
     const cible=accesCible(req);
     if(!cible||!secteur(proj(cible.x,cible.y)))return refus('Destination hors du secteur ou hors de vue.');
@@ -178,9 +201,7 @@ function installerMarine(){
       const route=fleetLegsTo(f,t.x,t.y);
       if(!route?.length)return refus('Aucune route maritime praticable.');
       if(req.ordre==='apercu'){
-        let km=0,o=f;
-        for(const u of route){km+=Math.hypot(u.x-o.x,u.y-o.y);o=u}
-        const voyage={id:f.id,nom:cible.nom,km,jours:legsDays(f,route),route:route.map(l=>proj(l.x,l.y)),
+        const voyage={id:f.id,nom:cible.nom,...bilanTrajet(f,route),route:route.map(l=>proj(l.x,l.y)),
           poursuite:!!(cible.f||cible.b)};
         return {...etat(false),voyage};
       }
@@ -194,6 +215,7 @@ function installerMarine(){
     if(['chantier','construire'].includes(req.ordre))return chantier(req,etat,proj);
     const f=S.fleets.find(o=>o.id===req.id&&mienne(o));
     if(!f||!secteur(proj(f.x,f.y)))return refus('Flotte indisponible.');
+    if(req.ordre==='ports')return livreDesPorts(f,etat,proj);
     if(['apercu','cap'].includes(req.ordre))return trajet(f,req,etat,proj);
     if(['escadres','separer','reunir','rallier','detacher'].includes(req.ordre))return organiser(f,req,etat,proj);
     if(req.ordre==='embarquer'){
