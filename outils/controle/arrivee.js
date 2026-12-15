@@ -32,7 +32,7 @@ function suivre(cible,captures,marche,limite){
   S.paused=!marche;
   const photo=nom=>{
     const [x,y]=toScreen(a.x,a.y);
-    images.push({nom,s:view.s,x,y,jour:S.day,jpeg:cv.toDataURL('image/jpeg',.92)})
+    images.push({nom,s:view.s,x,y,jour:S.day,jpeg:capturerCarte()})
   };
   draw=function(){dessine=true;return originaux[2].apply(this,arguments)};
   renderTileAt=function(){

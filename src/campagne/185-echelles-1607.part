@@ -103,7 +103,7 @@ const echelles1607=(function creerEchelles(){
   function pays(w,h,s){
     const im=atlas(),destination=ctx;
     if(cameraCarte.rapide){
-      fond(w,h,im);
+      fond(w,h,im);lier(w,h,s,true);
       if(HIST1607.actif)frontieres(w,h,s);
       return
     }
@@ -113,16 +113,29 @@ const echelles1607=(function creerEchelles(){
       c.width=ctx.canvas.width;c.height=ctx.canvas.height;
       try{
         ctx=c.getContext('2d');
-        fond(w,h,im);
+        fond(w,h,im);lier(w,h,s,true);
         frontieres(w,h,s);
         cache.cle=cle
       }finally{ctx=destination}
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0)
   }
+  // Les teintes suivent le logarithme de l'échelle dans les deux sens.
+  // Le seuil de sélection reste discret. La couleur du sol le traverse.
+  function partRegion(s){return ss(-.39,.61,Math.log2(s/politique))}
+  function lier(w,h,s,monde){
+    if(HIST1607.actif||NOTERR||s<.53||s>1.09)return;
+    const p=partRegion(s),alpha=monde?p:1-p;
+    if(alpha<=.001)return;
+    const im=monde?relief.c:atlas();
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;
+    extraitCarte(ctx,im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,w*dpr,h*dpr);
+    ctx.restore()
+  }
   function capitales(w,h,s){
     if(HIST1607.actif)return;
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.globalAlpha*=1-.60*ss(.56,politique,s);
     ctx.lineJoin='round';ctx.textAlign='center';ctx.font='bold 12px Georgia,serif';
     for(const o of sidesList()){
       const n=N[capOf(o)];
@@ -269,14 +282,7 @@ const echelles1607=(function creerEchelles(){
         }
       }
     }
-    // Quand on quitte la carte politique, garder les frontières en
-    // filigrane sous les tuiles. N'utiliser que l'atlas déjà à jour.
-    if(s<1.8&&cache?.partie===S&&cache.proprietaires===ownerPaths&&
-       cache.hist===HIST1607.actif&&cache.nu===NOTERR){
-      ctx.save();ctx.globalAlpha=.34*(1-ss(.71,1.8,s));
-      extraitCarte(ctx,cache.im,view.ox*dpr,view.oy*dpr,MW*s*dpr,MH*s*dpr,0,0,W,H);
-      ctx.restore()
-    }
+    // Garder les axes pendant la préparation des premières tuiles.
     if(c.incomplete&&(c.lot||c.rapide&&!ZT)&&s>=.71)axes(w,h,s);
     // Les niveaux lointains comblent d'abord les trous. Les deux paliers
     // adjacents se mélangent uniquement si le parent est bien présent.
@@ -339,6 +345,7 @@ const echelles1607=(function creerEchelles(){
       obstacles.push(place(x,y+8,32,17))
     }
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.globalAlpha*=1-ss(.59,.775,s);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     const score=L=>(L.o===me?500:0)+(principaux.includes(L.o)?100:0)+L.n;
     for(const L of FACLAB.slice().sort((a,b)=>score(b)-score(a))){
@@ -526,5 +533,5 @@ const echelles1607=(function creerEchelles(){
     }
     ctx.restore()
   }
-  return {places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
+  return {lier,partRegion,places,cultures,noms,niveau,marge,afficher,pays,fond,capitales,armees,terrain,mobile}
 })();
