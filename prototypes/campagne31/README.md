@@ -6,7 +6,45 @@ Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## V100 · Les deux rives de l’Atlantique
+## V110 · Comptes et chancellerie
+
+La branche part de la V100 publiée (b610df1). Cette édition candidate conserve
+le format des archives et le profil de sauvegarde de la V100. La simulation
+et une partie des formulaires utilisent encore Chromium hors ligne.
+
+- V101. [Audit des 41 mécaniques](PARITE-V101.md). Le tableau distingue le
+  parcours observé, la couverture partielle, l’accès seul et les écarts.
+- V102. Le moteur distingue dans les règlements les ventes transatlantiques,
+  les droits de marché et les redevances. Une IA déficitaire réserve une
+  partie de son or avant des dépenses facultatives. Aucun versement artificiel.
+- V103. Les sources de visibilité restent dans les coordonnées de la carte,
+  avec une transformation commune lors des changements de caméra.
+- V104. La publication du point F5 passe par un fichier temporaire. F2 donne
+  accès au secours et F9 tente la récupération si le point est invalide.
+- V105. Les parcours économiques accélérés suivent les cinq couronnes dans
+  le même monde. Consigner la graine, les variantes et la période de chaque
+  mesure. Une trajectoire ne suffit pas à établir la difficulté du jeu.
+- V106 à V108. Relief hachuré, fonds marins, places et chantiers, pavillons et
+  tenues aux couleurs du pays. Le nord et les distances restent inchangés.
+- V109. Le Conseil affiche les conditions de la cour, le don demandé et la
+  durée avant signature. Sélection possible de 6, 12, 24 ou 60 mois.
+- V110. Le livre de campagne ouvre la Chambre des comptes. Les trois
+  propositions utilisent la même projection de clôture que le Conseil. Le
+  passage entre hypothèses dans Godot conserve l’édit en vigueur. Seule la
+  signature modifie le taux. L’ordre public évolue ensuite progressivement.
+
+### Contrôles de la V110
+
+Utiliser un profil isolé, BNW_PROFIL_ISOLE=oui, des chemins APPDATA,
+LOCALAPPDATA, BNW_MESURES et BNW_ARCHIVES_TEST privés et la carte hors ligne.
+Dans outils, valider-comptes110.cjs vérifie les cinq pays, le rejet des
+commandes périmées et le taux archivé. essai_comptes110.gd exerce l’aide, le
+tri, la comparaison, la signature et le retour sur la carte. Les scripts
+essai_reprise104.gd et essai_cours109.gd couvrent le secours et les traités.
+Les mesures comparatives doivent isoler les changements de caméra des
+simulations accélérées concurrentes.
+
+## Repère historique V100 · Les deux rives de l’Atlantique
 
 Cette branche réunit les étapes V64 à V100 en une édition candidate Windows.
 La V63 sur main sert de référence. Les instructions de jeu sont dans JOUER.txt.

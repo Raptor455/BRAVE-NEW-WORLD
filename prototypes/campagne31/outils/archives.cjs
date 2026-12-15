@@ -178,6 +178,18 @@ async function examiner(copie,navigateur){
 function brancher(commander,navigateur=null){
   let apercu=null,volumes=[];
   return async req=>{
+    // L'emplacement du secours est fixé au démarrage par la liaison Godot.
+    // Un chemin ou une campagne injectés dans une commande ne sont jamais lus.
+    if(req.type==='charger_secours'){
+      try{
+        const chemin=process.argv[2]+'.bak',info=fs.lstatSync(chemin);
+        exiger(info.isFile()&&info.size<=32*1024*1024);
+        const p=JSON.parse(fs.readFileSync(chemin,'utf8'));
+        exiger(p.schema===1&&typeof p.partie==='string'&&empreinte(p.partie)===req.empreinte);
+        JSON.parse(p.partie);
+        req={schema:1,type:'charger',partie:p.partie};
+      }catch{return {schema:1,refus:'Copie de secours absente ou modifiée. Rouvrez le menu F2.'}}
+    }
     if(['depart','charger','reprise'].includes(req.type)){apercu=null;volumes=[]}
     if(!['inspecter','importer','exporter','bibliotheque'].includes(req.type))return commander(req);
     try{

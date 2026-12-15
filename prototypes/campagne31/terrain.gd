@@ -120,6 +120,10 @@ func vision(liste):
 		else:
 			spot = Sprite2D.new()
 			masque.add_child(spot)
+		# La géométrie est stockée dans le repère des lieux, la caméra
+		# n'est appliquée qu'une fois au canevas commun de tous les champs.
+		var p := vec(m.p)
+		spot.transform = Transform2D((vec(m.axeX)-p)/80.,(vec(m.axeY)-p)/80.,p)
 		spot.texture = cache[m.cle]
 		m.spot = spot
 		conserve[m.cle] = m
@@ -131,11 +135,9 @@ func vision(liste):
 	placer_vision()
 
 func placer_vision():
+	masque.canvas_transform=Transform2D(0,Vector2.ONE*zoom*.5,0,(MILIEU-centre*zoom)*.5)
+	masque.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	masque.render_target_update_mode = SubViewport.UPDATE_ONCE
-	for m in sources.values():
-		var p := vec(m.p)
-		var k := zoom/160.0
-		m.spot.transform = Transform2D((vec(m.axeX)-p)*k,(vec(m.axeY)-p)*k,ecran(m.p)*0.5)
 
 func invalider_relief():
 	# Le serveur consomme UPDATE_ONCE sans réinitialiser la propriété

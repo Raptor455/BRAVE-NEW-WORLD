@@ -293,7 +293,7 @@ func garde(u: Dictionary,p: Vector2,drapeau: Texture2D):
 	draw_line(hampe,hampe+Vector2(0,80)*e,OR,1.,true)
 	draw_circle(hampe,2.5,OR,true,-1,true)
 	var haut := hampe+Vector2(-42 if sens<0 else 0,3)*e
-	jeu.armees.pavillon(self,drapeau if drapeau else gravure.enseigne(),haut,42.*e,jeu.temps if jeu.vitesse else 0.)
+	jeu.armees.pavillon(self,drapeau,haut,46.*e,jeu.temps if jeu.vitesse else 0.)
 	var rangs := []
 	if not monture.is_empty():
 		rangs.append([ancre+Vector2(6*sens,0)*e,monture,80.])
@@ -331,6 +331,12 @@ func colonne(u: Dictionary):
 			mot(q+Vector2(0,5),"C",13,OR if recrue else PALE,titre,true)
 			if recrue:
 				mot(q+Vector2(0,-16),u.nom,14,OR,gras,true,4)
+		elif not u.get("incertain",false) and carte.zoom>=.9 and u.has("pays"):
+			draw_circle(p,5,NUIT,true,-1,true)
+			draw_circle(p,3,OR,true,-1,true)
+			draw_line(p,p-Vector2(0,24),NUIT,3,true)
+			draw_line(p,p-Vector2(0,24),OR,1,true)
+			draw_texture_rect(gravure.enseigne(u.pays),Rect2(p-Vector2(0,23),Vector2(28,14)),false)
 		else:
 			draw_circle(p,8,NUIT)
 			mot(p+Vector2(0,5),"?" if u.get("incertain",false) else "•",14,OR,gras,true)
@@ -358,6 +364,8 @@ func colonne(u: Dictionary):
 		drapeau=jeu.armees.planches.get(cle,{}).get("drapeau")
 		if drapeau:
 			break
+	if not drapeau:
+		drapeau=gravure.enseigne(u.pays)
 	if select and u.route.is_empty() and u.lieu in jeu.villes and carte.zoom>=2 and not jeu.marine.active:
 		garde(u,p,drapeau)
 	if drapeau:

@@ -148,6 +148,13 @@ function installer() {
         r.proprietaires=liste;
       }
     }
+    // Le conseil peut ordonner des travaux même à l'arrêt de l'horloge.
+    // Seules les villes connues appartenant à la couronne sont transmises.
+    r.travauxVilles=Object.entries(S.marches22?.chantiers||{}).flatMap(([id,a])=>{
+      const n=N[NI[id]];
+      if(!n||n.col||ownerN(n.i)!==ME()||!terrain(pos(n))||!exKnown(ME(),n.x,n.y))return [];
+      return [{id,genre:a.g,nom:marches22.travaux[a.g],fin:a.fin}];
+    });
     if(solo)r.segments53=segments();
     window.flottes40(r,proj,terrain);
     if(window.colonnes35)window.colonnes35(r,complet);

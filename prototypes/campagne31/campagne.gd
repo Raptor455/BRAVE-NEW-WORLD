@@ -148,18 +148,6 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			terrain.invalider_relief()
 		terrain.geo.frontieres(r.proprietaires)
 		terrain.paysage.camera(true)
-	if r.has("partie"):
-		var etape := {"schema":1,"partie":r.partie,"centre":[terrain.centre.x,terrain.centre.y],
-			"zoom":terrain.zoom,"choix":choix,"journal":journal,"depeches":registre.depeches.billets}
-		var f := FileAccess.open(POINT+".tmp",FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(etape,"",true,true))
-			f.close()
-			if DirAccess.rename_absolute(ProjectSettings.globalize_path(POINT+".tmp"),ProjectSettings.globalize_path(POINT))==OK:
-				annoncer("Point de reprise enregistré   ·   "+campagne.date)
-				return
-		annoncer("Écriture du point de reprise impossible")
-		return
 	if r.has("refus"):
 		annoncer(r.refus)
 		return
@@ -196,7 +184,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			terrain.situer(cmd.etape.centre,cmd.etape.zoom)
 			choix=int(cmd.etape.choix)
 			journal=cmd.etape.journal
-			annoncer("Point de reprise chargé   ·   "+r.date)
+			if not session.secours_utilise:
+				annoncer("Point de reprise chargé   ·   "+r.date)
 		if cmd.type in ["depart","reprise","importer","registres"] or (cmd.type=="init" and r.pays!="fra"):
 			var id_centre: String=r.get("depart",{}).get("centre","quebec" if r.get("quebec",false) else "")
 			if id_centre.is_empty():
@@ -446,20 +435,7 @@ func action(cle: String):
 			if pont.pret and (not campagne.arret or coop.get("fin",false)):
 				vitesse=0
 				pont.ajouter({"type":"sauver"})
-		"charger":
-			vitesse = 0
-			if not FileAccess.file_exists(POINT):
-				annoncer("Aucun point de reprise   ·   F5 pour en créer un")
-				return
-			var etape = JSON.parse_string(FileAccess.get_file_as_string(POINT))
-			if (etape is Dictionary and etape.get("schema")==1 and etape.get("partie") is String
-				and etape.get("centre") is Array and etape.centre.size()==2 and etape.get("journal") is Array
-				and (etape.get("choix") is float or etape.get("choix") is int) and etape.get("zoom",0)>=.38 and etape.zoom<=64):
-				var empreinte: String = etape.partie.sha256_text()
-				etape.erase("partie")
-				pont.ajouter({"type":"charger","empreinte":empreinte,"etape":etape})
-			else:
-				annoncer("Point de reprise invalide")
+		"charger": session.charger(self)
 		"aide":
 			vitesse = 0
 			aide = not aide
@@ -564,7 +540,9 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if aide:
-			if event.keycode==KEY_TAB:
+			if event.keycode==KEY_F7 and livre.chapitre==5 and not livre.touches:
+				livre.agir(self,"ouvrir")
+			elif event.keycode==KEY_TAB:
 				livre.agir(self,"touches")
 			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
 				var i := posmod(livre.chapitre+(1 if event.keycode==KEY_RIGHT else -1),livre.TITRES.size())

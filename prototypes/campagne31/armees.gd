@@ -379,6 +379,10 @@ func colonne(v,u: Dictionary) -> bool:
 			silhouette(v,rang[1],0,rang[2],rang[0],80*echelle,rang[3])
 			var centre: Vector2 = rang[0]-Vector2(0,22*echelle)
 			nouvelles.append([centre,maxf(10,22*echelle)**2,int(u.id)])
+	if not drapeau:
+		drapeau=v.gravure.enseigne(u.pays)
+	if not drapeau:
+		drapeau=v.gravure.enseigne(u.pays)
 	if drapeau and z>9:
 		var haut := tete+Vector2(23,-72)*echelle
 		v.draw_line(haut,tete+Vector2(23,-4)*echelle,OR,2,true)

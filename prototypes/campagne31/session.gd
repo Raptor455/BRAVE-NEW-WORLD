@@ -9,12 +9,104 @@ var confirmer := ""
 var rayon := {}
 const Depart := preload("res://depart.gd")
 
+# Schéma 1 conservé pour V100. Le sceau couvre également la caméra, le
+# journal et les dépêches. La lecture ne réécrit jamais la sauvegarde.
+var principal := ""
+var secours := ""
+var secours_utilise := false
+
+func empreinte(point: Dictionary) -> String:
+	var metadonnees := point.duplicate()
+	metadonnees.erase("partie")
+	metadonnees.erase("sceau")
+	return (point.partie.sha256_text()+"|"+JSON.stringify(metadonnees,"",true,true)).sha256_text()
+
+func lire_point(chemin: String) -> Dictionary:
+	if not FileAccess.file_exists(chemin):
+		return {}
+	var f := FileAccess.open(chemin,FileAccess.READ)
+	if not f or f.get_length()>32*1024*1024:
+		return {}
+	var json := JSON.new()
+	if json.parse(f.get_as_text())!=OK or not json.data is Dictionary:
+		return {}
+	var p: Dictionary=json.data
+	if p.get("schema")!=1 or not p.get("partie") is String or not p.get("centre") is Array or p.centre.size()!=2:
+		return {}
+	if not p.get("journal") is Array or not p.get("depeches",[]) is Array:
+		return {}
+	for n in [p.centre[0],p.centre[1],p.get("choix"),p.get("zoom")]:
+		if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(n):
+			return {}
+	if p.zoom<.38 or p.zoom>64 or (p.has("sceau") or p.has("revision")) and (p.get("revision")!=104 or p.get("sceau")!=empreinte(p)):
+		return {}
+	if json.parse(p.partie)!=OK or not json.data is Dictionary:
+		return {}
+	var s: Dictionary=json.data
+	if s.get("bnw")!=1607 or not s.get("monde") or not s.get("hum") is Array or s.hum.size()!=1 or not Depart.NOMS.has(s.hum[0]):
+		return {}
+	if not s.get("gold") is Dictionary or not s.gold.has(s.hum[0]) or not s.get("armies") is Array or not s.get("fleets") is Array:
+		return {}
+	if typeof(s.get("day")) not in [TYPE_INT,TYPE_FLOAT] or s.day<0 or s.day>=100000:
+		return {}
+	return {"point":p,"resume":identite({"pays":s.hum[0],"quebec":s.get("temoin") is Dictionary})+"   ·   "+preload("res://calendrier.gd").date(s.day)}
+
+func publier(chemin: String, contenu: String) -> bool:
+	var provisoire := chemin+".tmp"
+	var f := FileAccess.open(provisoire,FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_string(contenu)
+	f.flush()
+	var complet := f.get_error()==OK
+	f.close()
+	if not complet or FileAccess.get_sha256(provisoire)!=contenu.sha256_text():
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(provisoire),ProjectSettings.globalize_path(chemin))==OK
+
+func enregistrer(j,partie: String) -> bool:
+	var p := {"schema":1,"revision":104,"partie":partie,"centre":[j.terrain.centre.x,j.terrain.centre.y],
+		"zoom":j.terrain.zoom,"choix":j.choix,"journal":j.journal,"depeches":j.registre.depeches.billets}
+	# Normaliser les nombres comme à la relecture JSON de Godot.
+	var normalise: Dictionary=JSON.parse_string(JSON.stringify(p,"",true,true))
+	p.sceau=empreinte(normalise)
+	var contenu := JSON.stringify(p,"",true,true)
+	var avant := lire_point(j.POINT)
+	var copie_secours: String=j.POINT+".bak"
+	# Ne jamais remplacer la seule copie valide par un principal corrompu.
+	if not avant.is_empty() and not secours_utilise:
+		if not publier(copie_secours,JSON.stringify(avant.point,"",true,true)):
+			return false
+	elif lire_point(copie_secours).is_empty() and not publier(copie_secours,contenu):
+		return false
+	if not publier(j.POINT,contenu):
+		return false
+	secours_utilise=false
+	return true
+
+func charger(j,recuperer:=false):
+	j.vitesse=0
+	var entree_point := {} if recuperer else lire_point(j.POINT)
+	var utiliser := entree_point.is_empty()
+	if utiliser:
+		entree_point=lire_point(j.POINT+".bak")
+	if entree_point.is_empty():
+		j.annoncer("Aucun point de reprise valide   ·   Consultez les archives avec F2",6)
+		return
+	var p: Dictionary=entree_point.point
+	var somme: String=p.partie.sha256_text()
+	p.erase("partie")
+	j.pont.ajouter({"type":"charger_secours" if utiliser else "charger","empreinte":somme,"etape":p})
+
+
 func identite(a: Dictionary) -> String:
 	if a.get("quebec",false):
 		return "Québec"
 	return Depart.NOMS.get(a.get("pays","fra"),"Campagne")
 
 func ouvrir(j):
+	principal=lire_point(j.POINT).get("resume","")
+	secours=lire_point(j.POINT+".bak").get("resume","")
 	j.vitesse=0
 	j.glisse=false
 	j.cartes.effacer()
@@ -33,6 +125,19 @@ func fermer():
 	copie={}
 
 func recevoir(j,cmd: Dictionary,r: Dictionary) -> bool:
+	if cmd.type=="sauver" and r.has("partie"):
+		if enregistrer(j,r.partie):
+			j.annoncer("Point de reprise enregistré   ·   "+j.campagne.date)
+		else:
+			j.annoncer("Enregistrement impossible. Vérifiez l’espace disponible et la copie de secours avec F2.",7)
+		return true
+	if cmd.type=="charger_secours":
+		cmd.type="charger"
+		if not r.has("refus"):
+			secours_utilise=true
+			j.annoncer("Copie de secours récupérée   ·   "+r.date+"   ·   F5 pour la conserver",7)
+	elif cmd.type=="charger" and not r.has("refus"):
+		secours_utilise=false
 	if not cmd.type in ["inspecter","importer","exporter","bibliotheque"]:
 		return false
 	attente=""
@@ -70,7 +175,10 @@ func action(j,cle: String):
 		if cle=="oui":
 			var commande := confirmer
 			fermer()
-			j.action(commande)
+			if commande=="secours":
+				charger(j,true)
+			else:
+				j.action(commande)
 		return
 	if not j.pont.pret or not j.pont.libre():
 		message="La campagne finit de se préparer."
@@ -101,7 +209,10 @@ func action(j,cle: String):
 			if copie.has("empreinte"):
 				attente=cle
 				j.pont.ajouter({"type":cle,"empreinte":copie.empreinte})
-		"reprise","charger":
+		"reprise","charger","secours":
+			if cle=="charger" and principal.is_empty() and not secours.is_empty():
+				confirmer="secours"
+				return
 			confirmer=cle
 		"sauver":
 			fermer()
@@ -226,11 +337,12 @@ func dessiner(v):
 	if j.partenaire:
 		v.mot(Vector2(285,510),"L’hôte peut conserver la partie.",16,v.PALE)
 	else:
-		v.bouton(Rect2(284,473,380,43),"session:sauver","Enregistrer   ·   F5",false,16)
+		v.bouton(Rect2(284,475,380,37),"session:sauver","Enregistrer   ·   F5",false,16)
 	if simple:
-		var present := FileAccess.file_exists(j.POINT)
-		v.bouton(Rect2(284,526,380,43),"session:charger" if present else "fond","Charger   ·   F9" if present else "Aucun point enregistré",false,16)
-		v.bouton(Rect2(284,579,380,43),"session:reprise","Revenir au départ de la session",false,16)
+		v.bouton(Rect2(284,517,380,37),"session:charger" if principal else "fond","F9   ·   "+principal if principal else "Point illisible" if FileAccess.file_exists(j.POINT) else "Aucun point enregistré",false,15)
+		if secours:
+			v.bouton(Rect2(284,559,380,37),"session:secours","Secours   ·   "+secours,principal.is_empty(),15)
+		v.bouton(Rect2(284,601,380,37),"session:reprise","Revenir au départ de la session",false,15)
 	if rayon and not copie:
 		bibliotheque(v)
 	else:
@@ -239,12 +351,14 @@ func dessiner(v):
 	if not confirmer.is_empty():
 		v.mot(Vector2(800,684),"Remplacer la partie en cours ? Toute progression non enregistrée sera perdue.",17,v.OR,v.gras,true)
 		v.bouton(Rect2(463,711,313,54),"session:non","Annuler",true,17)
-		v.bouton(Rect2(794,711,340,54),"session:oui","Recommencer" if confirmer=="reprise" else "Charger la sauvegarde",false,17)
+		v.bouton(Rect2(794,711,340,54),"session:oui","Recommencer" if confirmer=="reprise" else "Récupérer le secours" if confirmer=="secours" else "Charger la sauvegarde",false,17)
 	elif not attente.is_empty():
 		v.mot(Vector2(800,704),"Vérification dans une session distincte…" if attente=="inspecter" else "Traitement des archives…",21,v.OR,v.titre,true)
 		v.mot(Vector2(800,743),"La campagne reste en pause.",16,v.PALE,v.texte,true)
 	else:
-		var infos := "Le point F5 est commun aux éditions du même profil. Les archives restent dans le dossier de cette édition." if simple else "L’hôte peut reprendre la campagne en solo."
+		var infos := "F5 conserve aussi le point précédent. Les archives datées restent dans le dossier de cette édition." if simple else "L’hôte peut reprendre la campagne en solo."
+		if simple and principal.is_empty() and not secours.is_empty():
+			infos="Point principal indisponible. F9 récupère la copie de secours après confirmation."
 		v.mot(Vector2(800,684),j.armees.court(v,message if message else infos,1010,16,v.texte),16,v.OR,v.texte,true)
 		v.bouton(Rect2(463,711,313,54),"session:aide","Livre de campagne   ·   F1",false,17)
 		v.bouton(Rect2(794,711,340,54),"session:retour","Retour à la carte   ·   Échap",true,17)

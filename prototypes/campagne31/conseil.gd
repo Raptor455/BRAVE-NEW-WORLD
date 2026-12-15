@@ -66,6 +66,7 @@ var catalogue := false
 var puissances := false
 var confirmation := false
 var indemnite := 0
+var duree := 12
 var attente := false
 var serie := 0
 var prevision := {}
@@ -190,6 +191,8 @@ func liste_actes() -> Array:
 				actes.push_front(a)
 				break
 		return actes
+	if page=="cours" and q.get("durees",{}).has(str(duree)):
+		return q.durees[str(duree)]+q.actes.slice(3)
 	return q.get("actes",[])
 
 func cible(p: Vector2) -> String:
@@ -205,6 +208,7 @@ func changer(cle: String):
 		mode_train = etat.intendance.mode
 		groupe = 0
 	page = cle
+	duree = 12
 	indemnite = 0
 	debut = 0
 	projet = {}
@@ -350,6 +354,10 @@ func agir(cle: String):
 	elif cle in ["traites","puissances"]:
 		puissances = cle=="puissances"
 		changer("cours")
+	elif cle.begins_with("duree:") and page=="cours":
+		duree=cle.get_slice(":",1).to_int()
+		projet={}
+		messages=""
 	elif cle.begins_with("indemnite:"):
 		indemnite = cle.get_slice(":",1).to_int()
 		projet = {}
@@ -363,6 +371,7 @@ func agir(cle: String):
 			if page=="marches" and not projet.is_empty():
 				jeu.pont.ajouter({"type":"conseil","serie":serie,"generation":int(etat.generation),"apercu":int(a.numero)})
 	elif cle.begins_with("lieu:"):
+		duree=12
 		selections[page] = etat[page][cle.get_slice(":",1).to_int()].id
 		indemnite = 0
 		catalogue = false
@@ -1012,6 +1021,9 @@ func choix_lieu():
 	if total==0:
 		centre(917,478,"Aucun résultat",672,28,OR,titre)
 		centre(917,519,"Effacez la recherche ou changez de filtre." if marches else "Essayez un autre nom.",696,18,PALE,texte)
+	if page=="cours" and total>0:
+		audiences(options,indices)
+		return
 	for position_liste in range(premiere,mini(premiere+18,total)):
 		var i := indices[position_liste]
 		var ligne: Dictionary = options[i]
@@ -1047,6 +1059,100 @@ func choix_lieu():
 		mot(390,769,"Entrée pour ouvrir la fiche.",16,PALE)
 	pagination(total,18,747)
 
+func blason_cour(id: String) -> Texture2D:
+	var g=jeu.vue.gravure
+	if id not in ["sue","dan"]:
+		return preload("res://depart.gd").blason(g,id)
+	var cle := "cour109_"+id
+	if g.images.has(cle):
+		return g.images[cle]
+	var fond := "#164b86" if id=="sue" else "#a6232c"
+	var croix := "#f9d15f" if id=="sue" else "#fff1d3"
+	return g.planche(cle,64,72,'<path fill="'+fond+'" stroke="#dda858" stroke-width="3" d="M6 10Q18 14 32 5Q46 14 58 10L54 44Q50 61 32 68Q14 61 10 44Z"/><path stroke="'+croix+'" stroke-width="9" d="M26 10V63M11 31H53"/>')
+
+func cire(x: int,y: int):
+	var p:=Vector2(x,y)
+	for signe in [-1,1]:
+		var pied:=p+Vector2(signe*13,34)
+		draw_colored_polygon([p+Vector2(-6,4),p+Vector2(6,4),pied+Vector2(7,0),pied-Vector2(0,6),pied-Vector2(7,0)],Color("882f23"))
+	for i in 16:
+		draw_circle(p+Vector2.from_angle(i*TAU/16)*16,5,Color("9b3624"),true,-1,true)
+	draw_circle(p,18,Color("b0442e"),true,-1,true)
+	draw_arc(p,15,0,TAU,48,Color("702019"),1.6,true)
+	draw_arc(p,14,0,TAU,48,Color("df7451"),1,true)
+	draw_polyline([p+Vector2(-9,-5),p+Vector2(-4,0),p+Vector2(0,-8),p+Vector2(4,0),p+Vector2(9,-5),p+Vector2(6,5),p+Vector2(-6,5),p+Vector2(-9,-5)],Color("f39665"),1.7,true)
+	filet(x-5,y+8,x+6,Color("f39665"))
+
+func audiences(options: Array, indices: Array):
+	for n in indices.size():
+		var i: int=indices[n]
+		var q: Dictionary=options[i]
+		var x := 389+356*(n%3)
+		var y := 277+222*int(n/3)
+		var cle := "lieu:"+str(i)
+		var choisi: bool=q.id==selections.cours
+		var r := Rect2(x,y,344,205)
+		zones[cle]=r
+		surface(r,SURVOL if choisi or cle==survol else FOND,OR if choisi else CUIVRE if cle==survol else FILET,7)
+		draw_texture_rect(blason_cour(q.id),Rect2(x+18,y+15,55,62),false)
+		mot(x+86,y+38,q.nom,22,IVOIRE,titre,240)
+		mot(x+87,y+65,q.puissances.titre,16,SAUMON if q.puissances.relation=="guerre" else OR,gras,237)
+		filet(x+20,y+88,x+324)
+		for k in 2:
+			var l: Dictionary=q.lignes[k]
+			mot(x+21,y+116+k*27,l.nom,16,PALE)
+			droite(x+322,y+116+k*27,l.valeur,103,16,SAUMON if l.alerte else VERT)
+		var statut: String=q.get("correspondance","")
+		if statut=="":
+			statut=q.get("delai","")
+		if statut=="":
+			statut=q.titre+"   ·   "+q.sous
+		mot(x+21,y+181,statut,16,OR,gras,279)
+		droite(x+324,y+183,"›",19,26,OR,titre)
+	mot(392,765,"Choisissez une cour pour négocier un traité, proposer une alliance ou répondre à une demande.",17,PALE)
+
+func correspondance(cour: Dictionary):
+	var q: Dictionary=cour.puissances if puissances else cour
+	var encre := Color("372b20")
+	var brun := Color("784328")
+	# Dépêche scellée, puis indicateurs et choix de durée issus du même relevé.
+	surface(Rect2(384,258,490,141),Color("f0deb9"),CUIVRE,4)
+	surface(Rect2(389,263,480,131),Color.TRANSPARENT,Color("b59463"),2)
+	draw_texture_rect(blason_cour(cour.id),Rect2(402,275,62,70),false)
+	mot(475,292,q.titre,24,encre,titre,310)
+	mot(476,318,q.sous,15,brun,gras,313)
+	cire(832,298)
+	filet(406,346,852,Color("bd9a68"))
+	var note: String=q.note
+	if cour.get("delai","")!="" and not puissances:
+		note=cour.delai+". "+note
+	paragraphe(405,367,447,cour.note if puissances else note,2,15,encre)
+	var y := 417
+	for l in q.lignes:
+		var teinte := SAUMON if l.alerte else VERT if l.jauge>=0 else IVOIRE
+		mot(392,y+21,l.nom,16,PALE,texte,200)
+		droite(864,y+21,l.valeur,267,16,teinte)
+		if l.jauge>=0:
+			draw_rect(Rect2(394,y+31,468,4),NUIT)
+			draw_rect(Rect2(394,y+31,468*l.jauge/100.,4),teinte)
+			y+=48
+		else:
+			filet(392,y+31,865)
+			y+=35 if puissances else 38
+	if puissances:
+		var bas := maxi(615,y+10)
+		paragraphe(394,bas+12,473,note,maxi(2,1+int((710-bas)/19)),15,OR)
+	elif cour.get("durees",{}).size()>0:
+		mot(393,617,"Durée du traité",20,OR,titre)
+		droite(866,617,"Avant signature",192,15,DOUX)
+		for i in 4:
+			var m: int=[6,12,24,60][i]
+			bouton(Rect2(391+121*i,632,112,41),"duree:"+str(m),str(m)+" mois",m==duree,16)
+		var a: Dictionary=liste_actes()[2]
+		mot(393,705,"Neutralité   ·   "+(a.raison if a.numero<0 else "Don demandé   "+nombre(a.cout)+" or" if a.cout else "Aucun don demandé"),15,SAUMON if a.numero<0 else PALE,gras,470)
+	else:
+		mot(392,692,cour.get("correspondance",""),17,OR,gras,473)
+
 func dossier():
 	var q := selection()
 	if q.is_empty():
@@ -1054,8 +1160,10 @@ func dossier():
 		centre(1193,442,"Aucun acte à signer",460,22,PALE,titre)
 		return
 	selecteur(q)
-	if page=="cours" and puissances:
-		q = q.puissances
+	if page=="cours":
+		correspondance(q)
+		decisions(q.puissances if puissances else q)
+		return
 	if page=="marches":
 		marche(q)
 	else:
@@ -1119,10 +1227,11 @@ func engagement():
 	var marge := 33*(4-mini(4,mise.details.size()))
 	surface(Rect2(407,167+marge,786,566-2*marge),FOND,CUIVRE,10)
 	surface(Rect2(413,173+marge,774,554-2*marge),Color.TRANSPARENT,FILET,7)
-	losange(454,214+marge,6,teinte)
-	mot(472,219+marge,"CHANCELLERIE    /    CONFIRMATION",14,teinte,gras)
+	cire(461,208+marge)
+	mot(495,219+marge,"CHANCELLERIE    /    CONFIRMATION",14,teinte,gras)
+	draw_texture_rect(blason_cour(selection().id),Rect2(1085,228+marge,52,58),false)
 	droite(1147,219+marge,etat.date,264,16,PALE,texte)
-	mot(446,266+marge,projet.nom,30,IVOIRE,titre,706)
+	mot(446,266+marge,projet.nom,30,IVOIRE,titre,597)
 	mot(449,301+marge,etat.pays+"    ›    "+selection().nom,19,OR,gras,436)
 	droite(1148,300+marge,"Coût    "+nombre(projet.cout)+" or",248,18,teinte if projet.cout else PALE)
 	filet(448,324+marge,1151,CUIVRE)
@@ -1191,7 +1300,7 @@ func decisions(q: Dictionary):
 		var y := 258+i*h
 		var choisi := case_acte(i,a,Rect2(931,y,525,h-7))
 		var libre: bool = a.numero>=0
-		var statut := nombre(a.cout)+" or" if a.cout else "0 or"
+		var statut := nombre(a.cout)+" or" if a.cout else "Sans frais" if page=="cours" else "0 or"
 		if libre:
 			statut+="    ✓" if choisi else "    ›"
 		var grave: bool = a.get("confirmation",{}).get("alerte",false)

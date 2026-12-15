@@ -1,10 +1,10 @@
-BRAVE NEW WORLD    /    V100   •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+BRAVE NEW WORLD    /    V110   •    ÉDITION D’ESSAI GODOT POUR WINDOWS
 France    •    1er mars 1607    •    Campagne hors ligne
 
 Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
 Archives à côté du lanceur. La carte s’ouvre en pause à Paris. Laissez
 quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
-F1 ouvre le livre illustré. Les flèches parcourent les cinq chapitres,
+F1 ouvre le livre illustré. Les flèches parcourent les six chapitres,
 Tab affiche les commandes. F2 ouvre le menu Partie.
 
 CHOISIR SA CAMPAGNE
@@ -26,6 +26,25 @@ de la carte. Pour une couronne, ils permettent notamment de diviser une
 armée, gérer les villes et impôts, négocier et affréter des convois.
 Attendez le retour du formulaire après chaque choix. Une action validée
 reste engagée lorsque vous fermez le registre avec Échap.
+
+LES COMPTES ET LES COURS
+
+Avec une couronne, ouvrez F7 puis Comptes et impôts. Vous pouvez aussi
+ouvrir F1 puis Les impôts. Comparez les taux sans payer ni avancer le temps.
+Le solde inclut les échéances prévues à la prochaine clôture. Le revenu
+d’une ville est celui du taux choisi avec l’ordre actuel. La cible indique
+l’ordre vers lequel elle tendra. Cliquez sur Cible pour retrouver les villes
+fragiles. Sélectionnez une ville pour la situer ou ouvrir Ville et dépôt.
+Seule l’action Signer l’édit applique le nouveau taux.
+
+Le bas du livre sépare les ventes outre-mer, les droits de marché et les
+redevances des ateliers. Ces encaissements bruts couvrent au plus douze mois
+déjà réglés. Après une reprise V100, seuls les nouveaux règlements sont
+détaillés. Le premier mois ne comporte donc pas d’historique.
+
+Dans G puis Cours d’Europe, choisissez le Portugal. Comparez une neutralité
+de 24 et 60 mois. Un engagement plus long peut demander un don. Examinez
+les termes puis confirmez ou annulez. Le prix dépend de la situation.
 
 LIRE LA CARTE DU ROYAUME
 
@@ -176,8 +195,10 @@ siège dans la vue d’assaut.
 
 ENREGISTRER ET REPRENDRE
 
-F5 remplace le point de reprise partagé entre éditions Godot dans le profil utilisateur
-BNW-Campagne-Godot-1607. F9 le recharge après confirmation. R demande une
+F5 vérifie le nouveau point de reprise et conserve une copie de secours.
+Le profil BNW-Campagne-Godot-1607 est partagé entre éditions Godot.
+F2 permet de choisir la copie précédente. F9 recharge le dernier point ou
+propose le secours si le principal est absent ou invalide, après confirmation. R demande une
 confirmation avant de recommencer le 1er mars. Fermer la fenêtre quitte
 le jeu. Enregistrez votre partie avant de fermer.
 
