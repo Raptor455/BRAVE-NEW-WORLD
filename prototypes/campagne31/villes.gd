@@ -73,7 +73,7 @@ func graduations(v):
 
 func obstacles(v) -> Array:
 	var jeu=v.jeu
-	var pris := [Rect2(0,0,1600,82),Rect2(1090,93,506,74),Rect2(1170,646,430,254)]
+	var pris := [Rect2(0,0,1600,82),Rect2(1022,93,574,74),Rect2(1170,646,430,254)]
 	if v.avis.has_area():
 		pris.append(v.avis.grow(3))
 	if etapes and not jeu.marine.active:

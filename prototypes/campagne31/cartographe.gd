@@ -165,7 +165,7 @@ func noms(v):
 	zones_pays.clear()
 	if not g.disponibles or g.poids<.15 or terrain.zoom>2.5:
 		return
-	var obstacles := [Rect2(1090,92,493,89),Rect2(0,670,398,220),Rect2(476,780,650,117),Rect2(1170,648,421,243)]
+	var obstacles := [Rect2(1020,92,563,89),Rect2(0,670,398,220),Rect2(476,780,650,117),Rect2(1170,648,421,243)]
 	for n in v.jeu.campagne.lieux:
 		if n.capitale:
 			obstacles.append(Rect2(terrain.ecran(n.p)-Vector2(45,7),Vector2(90,38)))
@@ -254,8 +254,12 @@ func fiche(v):
 	var coords := ("%.2f° N   %.2f° %s"%[y,absf(x),"E" if x>0 else "O"]).replace(".",",")
 	v.draw_arc(p,16,0,TAU,48,v.IVOIRE,2,true)
 	v.draw_arc(p,13,0,TAU,48,v.NUIT,1,true)
-	v.ecrin(fenetre)
 	var lieu: Dictionary = v.jeu.villes.get(examen.id,{})
+	var marche: bool=lieu.get("pays","")=="fra" and not v.jeu.marine.active and not v.jeu.partenaire
+	fenetre.size.y=346 if marche else 293
+	v.ecrin(fenetre)
+	if marche:
+		v.bouton(Rect2(42,451,314,43),"marchand","Voir les réserves de la ville")
 	var region: String=g.regnes.get(examen.province,{}).get("region","")
 	if not lieu.is_empty():
 		v.draw_texture_rect(v.gravure.ville(lieu),Rect2(229,197,120,82),false)

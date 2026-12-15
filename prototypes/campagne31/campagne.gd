@@ -313,7 +313,7 @@ func action(cle: String):
 	if not pont.pret and cle in ["charger","reprise","pluie","halte","batailles","gestion","compagnies","atelier","marine"]:
 		return
 	if not coop.is_empty():
-		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","pluie","pause"]):
+		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","grain","marchand","pluie","pause"]):
 			annoncer("Commande indisponible sur ce poste en coopération")
 			return
 	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
@@ -344,6 +344,16 @@ func action(cle: String):
 		"gestion": session.ouvrir(self)
 		"batailles": bataille.ouvrir()
 		"liste": vue.page_arm += 1
+		"grain","marchand":
+			if pont.pret and not campagne.arret and not marine.active:
+				var lieu: String=cartes.examen.get("id","") if cle=="marchand" else "*"
+				if lieu.is_empty():
+					return
+				vitesse=0
+				glisse=false
+				annuler()
+				cartes.effacer()
+				conseil.ouvrir(lieu)
 		"conseil":
 			if pont.pret and not campagne.arret:
 				vitesse = 0
@@ -488,6 +498,7 @@ func _input(event):
 					session.action(self,"charger")
 			KEY_C: action("compagnies")
 			KEY_G: action("conseil")
+			KEY_X: action("grain")
 			KEY_1: rythme(1)
 			KEY_2: rythme(4)
 			KEY_3: rythme(10)

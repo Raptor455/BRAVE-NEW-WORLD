@@ -3,6 +3,7 @@ extends Node2D
 # La campagne reste en pause tant que le Conseil est ouvert. Le sélecteur et
 # la proposition n'écrivent rien. Seule la signature renvoie un numéro d'acte.
 const Intendance := preload("res://intendance.gd")
+var greniers := preload("res://greniers.gd").new()
 const FOND := Color("0b1e2c")
 const CARTE := Color("102b3b")
 const FEUILLE := Color("173849")
@@ -95,9 +96,10 @@ func _ready():
 			symboles[k].append(points)
 	hide()
 
-func ouvrir():
+func ouvrir(marche_demande:=""):
 	if not jeu.pont.pret or visible:
 		return
+	greniers.demande=marche_demande
 	if not jeu.pont.arrivee.is_connected(reception):
 		jeu.pont.arrivee.connect(reception)
 		jeu.pont.incident.connect(incident)
@@ -123,6 +125,7 @@ func ouvrir():
 	queue_redraw()
 
 func fermer():
+	greniers.fermer(self)
 	hide()
 	confirmation = false
 	projet = {}
@@ -161,6 +164,8 @@ func reception(cmd: Dictionary, r: Dictionary, _ms: float):
 		if not options.is_empty() and indice(cle)<0:
 			var alerte := options.find_custom(func(o): return o.get("alerte",false))
 			selections[cle] = options[maxi(0,alerte)].id
+	if not greniers.demande.is_empty():
+		greniers.ouvrir(self)
 	queue_redraw()
 
 func indice(cle: String) -> int:
@@ -415,6 +420,9 @@ func agir(cle: String):
 	queue_redraw()
 
 func entree(event):
+	if greniers.actif:
+		greniers.entree(self,event)
+		return
 	if attente and not etat.is_empty():
 		return
 	if event is InputEventKey and event.pressed:
@@ -544,7 +552,7 @@ func sceau():
 		draw_line(p+Vector2(-j-4,j),p+Vector2(j+4,j),OR,2,true)
 
 func _draw():
-	if not visible:
+	if not visible or greniers.actif:
 		return
 	zones.clear()
 	draw_rect(Rect2(0,0,1600,900),Color("030e17a3"))

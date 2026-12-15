@@ -133,11 +133,14 @@ func _draw():
 		return
 	carte = jeu.terrain
 	zones.clear()
+	if jeu.conseil.visible and jeu.conseil.greniers.actif:
+		jeu.conseil.greniers.dessiner(self,jeu.conseil)
+		return
 	avis=Rect2()
 	if jeu.temps<jeu.fin_avis and not jeu.marine.active:
 		var w := maxf(320,texte.get_string_size(jeu.avis,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+54)
 		var limites := bourgs.obstacles(self)
-		for x in [800.,1090.-w*.5,420.+w*.5]:
+		for x in [800.,1022.-w*.5,420.+w*.5]:
 			var r := Rect2(x-w*.5,103,w,44)
 			if bourgs.possible(r,limites):
 				avis=r
@@ -563,10 +566,11 @@ func navigation():
 	var nord := Vector2(1530,109)
 	mot(nord,"N",14,OR,titre,true,4)
 	if not jeu.marine.active:
-		ecrin(Rect2(1096,99,381,55))
-		outil(Rect2(1108,109,121,35),"journal","Journal · U",jeu.registre.ouvert)
-		outil(Rect2(1230,109,118,35),"courbes","Relief · K",jeu.courbes)
-		outil(Rect2(1352,109,112,35),"atlas","Atlas · J")
+		ecrin(Rect2(1028,99,449,55))
+		outil(Rect2(1034,109,115,35),"journal","Journal · U",jeu.registre.ouvert)
+		outil(Rect2(1149,109,108,35),"grain","Vivres · X")
+		outil(Rect2(1257,109,108,35),"courbes","Relief · K",jeu.courbes)
+		outil(Rect2(1365,109,104,35),"atlas","Atlas · J")
 		if jeu.courbes:
 			boite(Rect2(1103,161,372,66),NUIT,CUIVRE,6,true)
 			zone(Rect2(1103,161,372,66),"fond")
@@ -616,7 +620,7 @@ func guide():
 		["Tab  /  Q","Changer d’itinéraire  /  Comparer les allures"],
 		["Entrée, Échap","Confirmer ou renoncer à l’ordre"],
 		["I  /  H","État et allure de l’armée  /  Halte"],
-		["G","Réunir le Conseil du royaume"],
+		["G  /  X","Conseil du royaume  /  Carte des vivres"],
 		["T","Dessiner et lever un régiment"],
 		["C","Engager une compagnie libre"],
 		["N","Commander la marine et les chantiers"],

@@ -99,6 +99,55 @@ func essai():
 	t.verifier(a.evenements.is_empty(),"Arrivée retirée du calendrier")
 	t.touche(KEY_ESCAPE)
 	await t.commander({"type":"reprise"})
+	var k=jeu.conseil
+	var depart: Vector2=c.centre
+	t.touche(KEY_X)
+	await t.repos()
+	await create_timer(.65).timeout
+	await t.photo("greniers")
+	var gr=k.greniers
+	if not gr.actif:
+		print("Carte des vivres absente")
+		quit(1)
+		return
+	var etat: Dictionary=k.etat
+	print("Marchés ",gr.etiquettes.size(),"/",etat.marches.size()," ",gr.etiquettes.keys())
+	t.verifier(gr.etiquettes.size()==etat.marches.size() and gr.etiquettes.size()==20,"Étiquettes des 20 marchés")
+	for id in gr.etiquettes:
+		for autre in gr.etiquettes:
+			t.verifier(id==autre or not gr.etiquettes[id].intersects(gr.etiquettes[autre]),"Marchés distincts")
+		t.verifier(jeu.vue.cible(gr.etiquettes[id].get_center())=="bourg/"+id,"Marché sélectionnable")
+	await t.cliquer("bourg/rouen")
+	await t.photo("rouen")
+	t.verifier(k.selection().id=="rouen","Choix de Rouen")
+	await t.cliquer("bourg/paris")
+	await t.cliquer("risque")
+	await t.photo("risque")
+	t.verifier(gr.etiquettes.keys()==["paris"] and k.jours_de_grains(k.selection())==23,"Paris sous le seuil")
+	await t.cliquer("risque")
+	await t.cliquer("acte:1")
+	await t.repos()
+	await t.photo("moulins")
+	t.verifier(k.projet.nom=="Moulins" and k.jours_de_grains(k.prevision.ville)==30 and k.prevision.solde==104,"Prévisions des moulins")
+	t.touche(KEY_ENTER)
+	t.verifier(gr.actif and k.etat.or==700 and jeu.campagne.or==700,"Aucune dépense sur la carte")
+	await t.cliquer("dossier")
+	await t.photo("decision")
+	t.verifier(not gr.actif and k.visible and k.page=="marches" and k.selection().id=="paris" and k.projet.nom=="Moulins","Dossier lié")
+	t.touche(KEY_ESCAPE)
+	t.touche(KEY_ESCAPE)
+	t.verifier(not k.visible and c.centre.distance_to(depart)<.01 and c.zoom==3 and jeu.campagne.or==700,"Retour sans dépense")
+	t.touche(KEY_P)
+	await process_frame
+	await process_frame
+	t.clic(c.ecran(jeu.villes.rouen.p),MOUSE_BUTTON_LEFT)
+	await t.cliquer("marchand")
+	await t.repos()
+	await process_frame
+	t.verifier(gr.actif and k.selection().id=="rouen","Marché depuis une fiche de ville")
+	t.touche(KEY_X)
+	await t.repos()
+	t.verifier(not gr.actif and not k.visible,"Sortie du registre économique")
 	t.sauver("suivi60",{"erreurs":t.erreurs,"jour":jeu.campagne.jour})
 	print("Fin du contrôle ",t.erreurs)
 	t.fini=true
