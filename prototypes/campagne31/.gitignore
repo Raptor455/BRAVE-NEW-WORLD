@@ -1,0 +1,6 @@
+.godot/
+*.import
+*.uid
+rapport/
+moteur/
+node_modules/

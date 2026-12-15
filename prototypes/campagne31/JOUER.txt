@@ -1,0 +1,51 @@
+BRAVE NEW WORLD    /    V31
+Campagne de France    •    1er mars 1607    •    Essai Godot 4 pour Windows
+
+Extraire le dossier complet avant de lancer Jouer.cmd. Garder le répertoire
+Campagne à côté. Tout le nécessaire est fourni, y compris la carte et les
+dépendances de la simulation. Aucun serveur à démarrer, aucun compte requis.
+La carte s'ouvre en pause. Le calcul des ordres devient disponible à la fin du
+chargement. Le premier démarrage peut prendre plusieurs dizaines de secondes.
+
+DE PARIS À ROUEN
+
+Sully est sélectionné. Cliquer sur Europe puis Paris ou utiliser la molette.
+Garder la molette enfoncée pour déplacer la carte. Le nord reste en haut.
+Le bouton droit sur Rouen affiche le tracé et l'arrivée prévue. Échap permet
+d'y renoncer. Entrée confirme l'ordre. Choisir ×10 ou appuyer sur Espace pour
+voir le départ. F suit la colonne. La marche se met en pause à l'arrivée.
+Un nouveau clic droit pendant la marche permet de changer la destination.
+Pour lancer la seconde colonne, sélectionner Lesdiguières, revenir sur Paris,
+puis faire un clic droit sur la ville. L'ordre en attente suspend la marche.
+Le bouton Pluie à Paris sert à reproduire les conditions du test.
+
+COMPAGNIES ET REPRISE
+
+C ouvre les compagnies disponibles pour le général sélectionné. Une commission
+de 30 jours réserve sa solde. La distance au général compte à chaque quinzaine.
+F5 remplace l'unique point de reprise propre à cet essai. F9 le recharge.
+R recommence la campagne au 1er mars sans effacer le point de reprise.
+F1 ouvre les commandes. Espace suspend ou reprend le temps. Les touches
+1, 2 et 3 règlent les vitesses ×1, ×4 et ×10. A, P, O et L recentrent la carte
+sur l'Europe, Paris, Rouen et Lyon. Fermer la fenêtre pour quitter.
+
+PÉRIMÈTRE
+
+Cette version de développement couvre 40 jours au maximum et s'arrête avant
+une bataille. Seules les deux armées françaises de ce secteur sont commandables,
+vers des villes françaises. La carte peut rester agrandie quelques instants
+pendant la préparation des secteurs absents du cache. Le décor garde la lumière
+du matin. L'illumination dynamique, les batailles et le multijoueur dans Godot
+restent à porter. Le jeu stable et ses sauvegardes restent indépendants.
+
+Godot affiche la carte, les unités et les commandes. Un processus local de
+simulation utilise encore le code de la campagne dans Chromium sans fenêtre.
+Le profil de test est jetable. Le point F5 reste dans le dossier utilisateur
+BNW-Essai-Godot-31. Aucune publication F10.
+
+Sources et licences
+BRAVE NEW WORLD, Raptor455/BRAVE-NEW-WORLD, prototypes/campagne31.
+Godot 4.7.2 et Node.js 22.24.0, licences dans Campagne/moteur.
+Playwright 1.63.0, licences et avis dans Campagne/node_modules.
+Chromium Headless Shell 153, licence dans Campagne/moteur/chromium.
+Cartographie et bibliothèques du jeu dans Campagne/moteur/monde.
