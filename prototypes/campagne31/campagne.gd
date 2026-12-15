@@ -33,6 +33,7 @@ var survol := ""
 var glisse := false
 var aide := false
 var fiche := false
+var revue := preload("res://revue.gd").new()
 var avis := ""
 var fin_avis := 0.0
 var journal := []
@@ -338,6 +339,7 @@ func action(cle: String):
 				glisse=false
 				annuler()
 				cartes.effacer()
+				revue.ouvrir()
 				fiche=true
 		"gestion": session.ouvrir(self)
 		"batailles": bataille.ouvrir()
@@ -417,6 +419,8 @@ func _input(event):
 		atlas.entree(event)
 		return
 	if fiche:
+		if revue.entree(self,event):
+			return
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_I,KEY_ESCAPE,KEY_ENTER] and not event.echo:
 			fiche=false
 		if event is InputEventMouseMotion:

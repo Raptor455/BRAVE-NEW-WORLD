@@ -92,6 +92,10 @@ func obstacles(v) -> Array:
 		pris.append(Rect2(410,570,760,320) if not jeu.projet.is_empty() else Rect2(465,777,670,120))
 	for u in jeu.troupes.values():
 		pris.append(Rect2(v.fanion(u)-Vector2(99,20),Vector2(198,40)))
+		if not u.route.is_empty():
+			var p: Vector2=jeu.terrain.ecran(jeu.position_dessinee(u))
+			var k := clampf(.33+.017*jeu.terrain.zoom,.35,1.5)
+			pris.append(Rect2(p-Vector2(55,64)*k,Vector2(110,77)*k))
 	pris.append_array(jeu.cartes.zones_pays.values())
 	return pris
 

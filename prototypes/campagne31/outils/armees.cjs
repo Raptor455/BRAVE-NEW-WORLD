@@ -38,12 +38,20 @@ function installerArmees(){
         const ordre=colOrder(a).flatMap(i=>corps.find(c=>c.k===i)?.u||[]);
         if(ordre.length===troupes.length)troupes=ordre.map(i=>a.units[i]);
       }
+      // L’arrondi cumulé garde le total de la colonne après l’usure.
+      let cumul=0;
+      u.effectifs=troupes.map(x=>{
+        const avant=Math.round(cumul);
+        cumul+=x.men;
+        return Math.round(cumul)-avant;
+      });
       u.rangs=troupes.map(x=>{
         const origine=desOf(x.d);
         const d=origine&&origine.base===x.t&&wsPS(x.t)?tenueCarte1607(origine):null;
         const cle=[a.side,x.t,d?.id||0].join('/');
         if(!envoye.has(cle)){
-          (r.miniatures??={})[cle]=planche(x.t,d,rgb(FAC[a.side].c,1));
+          (r.miniatures??={})[cle]={...planche(x.t,d,rgb(FAC[a.side].c,1)),
+            nom:uName(x),plein:UT[x.t].men,vitesse:uKm(x),corps:UT[x.t].n};
           envoye.add(cle);
         }
         return cle;
