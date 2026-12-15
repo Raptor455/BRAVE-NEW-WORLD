@@ -1,0 +1,137 @@
+/* VII · Les escadres utilisent les mêmes flottes, mouillages et cargaisons
+   que les puissances. Seul le convoi fixe le cap pendant une escorte. */
+const escadres7=(()=>{
+ const {actif,armee,lieu,jour,distance}=cf1607,H=commerce4,D=direction5,A=affaires6,avis=A.consigner;
+ const registre=()=>capitaines.maison().pouvoir7??={debut:jour(),dernier:jour(),escortes:0,prises:0,profit:0,provinces:{},ligue:[],crises:[],archives:[],delais:{},mois:jour()+30};
+ const flottes=()=>S.fleets.filter(f=>f.side==='franc'&&!f.dead&&shipsN(f));
+ const port=()=>{const n=lieu(armee());return n&&H.ouvert(n)&&n.anch?n:null};
+ const vente=[['Les Alizés',18,{sloop:4}],['La Vigie',32,{fregate:4,flute:2}]];
+ const libre=f=>flottes().includes(f)&&f.at!=null&&!f.legs.length&&!f.cargo.length&&!f.inG&&!f.suit7&&!f.follow&&!f.task&&H.ouvert(N[f.at]);
+ function acheter(i){
+  const n=port(),x=vente[i],prix=x&&x[1]-(typeof etablissements8==='undefined'?0:etablissements8.remise(n));if(!x||!n||!D.autorise('monopole')||S.gold.franc<prix||flottes().length>=6)return;
+  S.gold.franc-=prix;const f=newFleet('franc',n.i,x[2],x[0]+' · '+(registre().numero=(registre().numero||0)+1));
+  f.mode='large';f.prive7=true;computeVis();avis(f.name+' rejoint la rade de '+n.n+'.');return f;
+ }
+ const mission=f=>f?.suit7&&S.com?.cv.find(c=>c.id===f.suit7.id);
+ const dispo=(f,s)=>libre(f)&&warN(f)>=2&&H.navires().includes(s)&&!s.encours&&s.port===N[f.at].id;
+ function offre(f,s,b,g){
+  if(!dispo(f,s)||!g)return null;
+  const v=H.devis(s,b,g);if(v.raison||!v.q)return null;
+  const p=ownerN(v.a.i),prime=p!=='franc'&&!ambassades6.interdit(p)&&S.gold[p]>=100?Math.min(16,3+Math.floor(v.km/700)):0;
+  return {...v,p,prime};
+ }
+ function partir(f,s,b,g){
+  const x=offre(f,s,b,g);if(!x||!H.expedier(s,b,g))return;
+  const c=H.convoi(s);f.suit7={id:c.id,prime:x.prime,p:x.p};c.escadre7=f.id;c.provision7={p:x.p,prime:x.prime};
+  S.gold[x.p]-=x.prime;f.at=null;f.dest=null;f.x=c.x;f.y=c.y;
+  avis(f.name+' escorte '+s.nom+' vers '+b.n+'. Prime consignée · '+x.prime+' or.');
+ }
+ function finir(f,c,ok=false){
+  const z=f?.suit7;if(!z||z.id!==c?.id)return;
+  delete f.suit7;delete c.escadre7;delete c.provision7;
+  const v=registre();
+  if(ok){
+   const n=comNode(c.b);f.at=n.i;[f.x,f.y]=n.anch||[c.x,c.y];
+   v.escortes++;S.gold.franc+=z.prime;
+   if(z.prime)carriere3.merite(z.p,1);
+   avis('Escorte terminée à '+n.n+' · '+z.prime+' or de prime.');
+  }else{S.gold[z.p]+=z.prime;avis('Escorte interrompue. La prime est rendue au port de départ.')}
+ }
+ const suivre=comTick;comTick=function(dd){
+  suivre.apply(this,arguments);if(!actif())return;
+  for(const f of S.fleets)if(f.suit7){
+   const c=mission(f);
+   if(!c||f.legs.length||f.cargo.length||f.at!=null||f.task||warN(f)<2){finir(f,c||{id:f.suit7.id});continue}
+   f.x=c.x;f.y=c.y;if(c.ravitaille8){f.water=MAXW;f.food=Math.max(4,f.food||0)}
+  }
+ };
+ const escorte=c=>c.escadre7!=null&&S.fleets.find(f=>f.id===c.escadre7&&f.suit7?.id===c.id);
+ const arrivee=comArrive;comArrive=function(c){
+  const f=actif()&&escorte(c),ok=f&&H.ouvert(comNode(c.b))&&!c.detour&&!f.legs.length&&warN(f)>=2;
+  const r=arrivee.apply(this,arguments);
+  if(f&&(c.detour||!S.com.cv.includes(c)))finir(f,c,ok);return r;
+ };
+ const perte=comTaken;comTaken=function(c){
+  const f=actif()&&escorte(c);if(f)finir(f,c);return perte.apply(this,arguments);
+ };
+ // Une lettre permet de saisir du fret ennemi sans changer les relations de l'armée.
+ function mandants(){
+  const n=port();if(!n||S.compagnie.contrat)return [];
+  const p=ownerN(n.i);if(p==='franc'||ambassades6.interdit(p))return [];
+  return sidesList().filter(q=>q!=='franc'&&atWar(p,q)).map(q=>({p,q}));
+ }
+ function lettre(q){
+  const g=registre(),l=mandants().find(t=>t.q===q);
+  if(g.lettre||!l||!flottes().length||S.gold.franc<6||!D.autorise('monopole'))return;
+  S.gold.franc-=6;S.gold[l.p]+=6;g.lettre={...l,fin:jour()+90};
+  avis('Lettre de marque de '+sideName(l.p)+' contre '+sideName(q)+' pour 90 jours au plus.');
+ }
+ const valide=l=>l&&jour()<l.fin&&atWar(l.p,l.q)&&!atWar('franc',l.p)&&!ambassades6.interdit(l.p)&&(!S.compagnie.contrat||S.compagnie.contrat.pays===l.p);
+ function patrouille(f,n){
+  if(!libre(f)||warN(f)<2||!H.destinations({port:N[f.at].id}).includes(n)||!n.anch)return;
+  const L=fleetLegsTo(f,...n.anch);if(!L)return avis('Passage impossible dans ce mode de navigation.');
+  f.legs=L;f.at=null;f.dest=n.i;avis(f.name+' appareille vers '+n.n+'.');
+ }
+ const mer=comSea;comSea=function(c){
+  if(actif()&&c.k==='mer'&&!c.charte&&c.side!=='franc'){
+   const g=registre(),l=g.lettre;
+   if(l?.q===c.side&&valide(l)&&comVal(c.cargo)>0){
+    const f=flottes().find(t=>t.at==null&&!t.suit7&&!t.cargo.length&&warN(t)>=2&&distance(t,c)<35&&t.course7!==jour());
+    if(f){f.course7=jour();
+     if(Math.random()<(comEsc(c)+(c.esc||0)>=warN(f)?.12:.55)){
+      const q=Math.floor(comVal(c.cargo)*.6),part=Math.floor(q/4);
+      comTaken(c,null,f.name,0);S.gold[l.p]+=part;comCredit('franc','prises',q-part);
+      g.prises++;g.profit+=q-part;g.dernierePrise={p:l.q,d:jour()};
+      avis(f.name+' · prise sur '+c.an+' → '+c.bn+'. '+(q-part)+' or pour vous, '+part+' pour '+sideName(l.p)+'.',true);return;
+     }
+    }
+   }
+  }
+  return mer.apply(this,arguments);
+ };
+ function journee(d){
+  const g=registre();
+  if(g.lettre&&!valide(g.lettre)){delete g.lettre;avis('Fin de la lettre de marque.')}
+  for(const c of S.com?.cv||[])if(c.escadre7!=null&&!escorte(c)){
+   if(c.provision7)S.gold[c.provision7.p]+=c.provision7.prime;
+   delete c.escadre7;delete c.provision7;avis('Escadre disparue. Le marchand continue seul.',true);
+  }
+  if(!capitaines.maison().etat&&!(d%30)&&flottes().length){
+   const cout=Math.ceil(fleetUpkeep('franc')),reste=Math.min(Math.floor(S.gold.franc),cout);
+   S.gold.franc-=reste;
+   if(reste<cout){D.modifier(-8);avis('Entretien naval impayé. Confiance −8.',true)}
+  }
+ }
+ return {registre,flottes,vente,port,libre,acheter,mission,offre,partir,finir,mandants,lettre,patrouille,journee};
+})();
+
+// L'ordre d'escorte est visible dans la fiche navale et sur le trajet.
+{
+ const ancien=orderFleet;
+ orderFleet=function(f){
+  const ok=ancien.apply(this,arguments);
+  if(ok&&f?.suit7&&cf1607.actif())escadres7.finir(f,escadres7.mission(f));
+  return ok;
+ };
+ const precedent=drawCom;
+ drawCom=function(s){
+  const r=precedent.apply(this,arguments);
+  if(!cf1607.actif()||s<.42)return r;
+  for(const f of S.fleets){
+   if(!f.suit7||f.side!=='franc')continue;
+   const c=escadres7.mission(f);if(!c)continue;
+   const X=view.ox+f.x*s,Y=view.oy+f.y*s;
+   if(X<-160||Y<-60||X>innerWidth+80||Y>innerHeight+80)continue;
+   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+   ctx.lineWidth=1.8;ctx.setLineDash([6,5]);ctx.strokeStyle='#96e2d9cf';ctx.beginPath();ctx.moveTo(X,Y);
+   let km=0;
+   for(let i=1;i<c.P.length;i++){
+    const [x,y]=c.P[i],u=c.P[i-1];km+=Math.hypot(x-u[0],y-u[1]);
+    if(km>c.t)ctx.lineTo(view.ox+x*s,view.oy+y*s);
+   }
+   ctx.stroke();ctx.setLineDash([]);
+   ctx.restore();
+  }
+  return r;
+ };
+}

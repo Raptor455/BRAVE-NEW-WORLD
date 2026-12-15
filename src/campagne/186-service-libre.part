@@ -1,0 +1,342 @@
+/* Compagnies libres II · Les commissions d'armée dans le monde de 1607.
+   Les bannières sont des armées de campagne, les commissions contiennent
+   uniquement des identifiants. Un seul compte d'avance par employeur. */
+const libres=(()=>{
+ const {jour,lieu,hommes,distance,solde,date,actif,armee,centrer,ecran,fermer,note}=cf1607;
+ const profils=[
+  ['Les Renards de l’Escaut','anvers','bruxelles',74,'#bd8043'],
+  ['Les Gardes de Zélande','middelbourg','rotterdam',86,'#51979c'],
+  ['La Maison du Lys','lille','paris',68,'#6885bc'],
+  ['Les Loups du Pô','milan','genes',104,'#9682b3'],
+  ['Les Frères du Tage','lisbonne','porto',82,'#82a375'],
+  ['La Rose du Nord','londres','bristol',92,'#c25c5b'],
+  ['Les Nefs du Ponant','brest','nantes',46,'#627c94'],
+  ['Les Pèlerins de Castille','madrid','valladolid',71,'#b26956'],
+  ['La Maison de la Meuse','rotterdam','amsterdam',40,'#578e93'],
+  ['Les Meuniers de Picardie','amiens','rouen',62,'#8080a9'],
+  ['Les Pionniers de Bahia','salvador','ilheus',34,'#aa7b44'],
+  ['Les Aigles de Sicile','palerme','naples',55,'#aa6951'],
+  ['Les Fils de la Tamise','bristol','plymouth',42,'#957093'],
+  ['La Nouvelle Aquitaine','bordeaux','larochelle',44,'#537eac'],
+  ['Les Cavaliers de Grenade','granada','malaga',70,'#997642'],
+  ['Les Sucriers du Brésil','olinda','recife',32,'#679568'],
+  ['Les Acadiens libres','portroyal','portroyal',32,'#b27b6f'],
+  ['Les Frères des Antilles','lahavane','santiagocuba',38,'#a99056'],
+  ['Les Gardes du Nord','york','hull',53,'#78949d'],
+  ['Le Guet du Rhône','lyon','marseille',65,'#837ea2']
+ ];
+ const monde=()=>MONDE&&S?.bnw===1607&&!MP.role&&!S.auto;
+ const bandes=()=>S.armies.filter(a=>a.bande&&!a.dead);
+ const unite=id=>S.armies.find(a=>a.id===id&&!a.dead);
+ const registre=()=>S.libres;
+ const emploi=a=>a&&registre()?.marches.find(j=>j.id===a.id);
+ const libre=p=>!registre().marches.some(j=>j.pays===p);
+ const maison=a=>emploi(a)?.pays||(a?.franc&&actif()&&couronnes10.oblige())||(a?.bande&&actif()&&rivales5.ligne(a)?.pacte&&armee()&&!S.compagnie.contrat?'franc':null)||(a?.det4&&armee()?maison(armee()):null)||(a?.franc&&(S.compagnie?.contrat?.type==='front'||(S.compagnie?.contrat?.type==='charte'&&S.compagnie.contrat.phase!=='mer'))?S.compagnie.contrat.pays:a?.side);
+ const chef=b=>b&&!b.dead&&!b.g&&!b.ship&&!b.bande&&!b.franc&&!b.det4&&!b.louee&&sidesList().includes(b.side)&&!ncArmy(b);
+ const priorite=(a,b)=>distance(a,b)-(foesOf(b.side).length?100:0);
+ const generaux=a=>S.armies.filter(b=>chef(b)&&distance(a,b)<=420).sort((x,y)=>priorite(a,x)-priorite(a,y));
+ const prix=(a,d)=>Math.ceil(hommes(a)/6)*2+(d===90?16:11)+(a.franc?2*capitaines.bonus('cour'):0)+(a.franc&&carriere3.present('secretaire')?6:0)+Math.min(8,a.franc?S.compagnie.renom:a.bande.renom);
+ const total=(a,d)=>prix(a,d)*d/15;
+ function neutralite(a){
+  for(const f of sidesList())setRel(a.side,f,'paix');
+  for(const f in S.fac)S.fac[f][a.side]??=0;
+ }
+ function rapports(){
+  const tous=bandes(),cap=armee();if(cap)tous.push(cap);
+  for(const a of tous){
+   const j=emploi(a);
+   if(j)for(const p of sidesList())setRel(a.side,p,atWar(j.pays,p)?'guerre':'paix');
+   for(const b of tous)if(a.id<b.id){
+    const x=maison(a),y=maison(b);
+    setRel(a.side,b.side,(a.franc&&rivales5.ligne(b)?.litige&&!rivales5.ligne(b)?.conflit11||b.franc&&rivales5.ligne(a)?.litige&&!rivales5.ligne(a)?.conflit11)||sidesList().includes(x)&&sidesList().includes(y)&&atWar(x,y)?'guerre':'paix');
+   }
+  }
+  if(typeof guerres8!=="undefined")guerres8.diplomatie();
+  if(typeof conflits11!=='undefined'){conflits11.relations();ambitions11.relations()}
+ }
+ function demarrer(){
+  if(!monde())return;
+  if(!registre()){
+   S.libres={marches:[],dernier:jour(),bulletin:[],debut:jour()};
+   for(const [index,[nom,ville,autre,n,c]] of profils.entries()){
+    if(NI[ville]==null)continue;
+    const side='bande'+index;S.pw[side]={n:nom,c:c.match(/\w\w/g).map(v=>parseInt(v,16))};
+    S.gi[side]=0;S.gold[side]=index>=6?95:60;powStatic();
+    const a=scenArmy(side,ville,[['cfranche',1]],nom,{mor:78,bande:{index,origine:ville,renom:0,libre:jour()+3+index,halte:jour()+1}});
+    a.units[0].men=n;neutralite(a);
+   }
+   syncGens();
+  }
+  rivales5.init();rapports();
+ }
+ function publier(a,t){
+  const msg=a+' · '+t,R=registre();R.bulletin.unshift({jour:jour(),msg});R.bulletin.length=Math.min(30,R.bulletin.length);
+ }
+ function suivre(a,b){
+  if(!a||!b||a.ship||b.ship||a.cool>0||distance(a,b)<=6)return false;
+  const derniere=a.legs.at(-1);
+  if(derniere&&distance(derniere,b)<6)return true;
+  return order(a,b.x,b.y,b.at);
+ }
+ function signer(a,b,d,choix='fixe',surenchere=0){
+  if(a?.franc&&(couronnes10.oblige()||b&&ambassades6.interdit(b.side)))return false;
+  if(a?.franc&&(guerres8.actuel()||S.compagnie.maison?.etat||mandats5.registre().litige))return false;
+  if(a?.franc&&b&&(S.compagnie.delais?.[b.side]||0)>jour())return false;
+  if(a?.bande&&(rivales5.ligne(a)?.insurge8||rivales5.ligne(a)?.litige||rivales5.ligne(a)?.pacte))return false;
+  if(!a||!b||!['fixe','avance','victoire'].includes(choix)||a.ship)return false;
+  const devis=carriere3.termes(a,b,d,prix(a,d)+surenchere,choix);
+  if(!a||a.dead||!chef(b)||![30,90].includes(d)||!libre(b.side)||emploi(a)||S.cur||
+    (a.franc&&S.compagnie.contrat)||distance(a,b)>420||S.gold[b.side]<devis.prime)return false;
+  const j={type:'commission',nom:a.name,id:a.id,pays:b.side,general:b.id,titre:'Service '+deN(b.name),
+   ...devis,debut:jour(),fin:jour()+d,duree:d,verse:devis.avance,presence:0,auto:true};
+  S.started=true;S.gold[b.side]-=j.prime;S.gold[a.side]+=j.avance;registre().marches.push(j);
+  if(a.franc){
+   // Après lecture du JSON la carrière ne conserve qu'une référence légère.
+   S.compagnie.contrat={type:j.type,id:j.id};
+   note(j.titre+' · '+j.prime+' or consignés pour '+d+' jours.');
+  }
+  publier(a.name,'Engagement auprès '+deN(b.name)+' · '+d+' j.');
+  rapports();a.legs=[];suivre(a,b);save();return true;
+ }
+ function fin(ref,ok,motif){
+  const R=registre(),j=R?.marches.find(x=>x.id===ref.id);if(!j)return;
+  const a=unite(j.id),reste=j.prime-j.verse;
+  S.gold[j.pays]+=reste;
+  R.marches=R.marches.filter(x=>x!==j);
+  if(a){neutralite(a);if(j.auto)a.legs=[]}
+  if(a?.bande){
+   a.bande.libre=jour()+7;a.bande.halte=jour()+2;
+   if(ok)a.bande.renom+=2;
+  }
+  const info=motif+' '+j.verse+' or versés, '+reste+' rendus au trésor.';
+  if(S.compagnie?.id===j.id){
+   if(!ok&&j.avance)(S.compagnie.delais??={})[j.pays]=jour()+30;
+   if(ok&&typeof traditions11!=='undefined')traditions11.fait(a,'Commission · '+sideName(j.pays),0,true);
+   if(ok)carriere3.merite(j.pays,j.duree===90?3:2);
+   officiers.fidelite(ok?10:-12);S.compagnie.contrat=null;S.compagnie.renom=Math.max(0,S.compagnie.renom+(ok?4:-2));
+   note(info);S.paused=true;
+  }else if(j.pays===ME())log(esc(j.nom+' · '+info));
+  publier(j.nom,info);rapports();
+  if(!S.cur){renderAll();save()}
+ }
+ function serviceJour(j,d){
+  const a=unite(j.id),b=unite(j.general);
+  if(!a||!chef(b)||b.side!==j.pays)return fin(j,false,!a?'Compagnie dissoute.':'Général indisponible.');
+  if(j.auto)suivre(a,b);
+  const proche=!a.ship&&distance(a,b)<=15;
+  (j.jours??=[]).push(proche);
+  if(proche){
+   j.presence++;
+   a.food=Math.min(armyFoodMax(a),aFood(a)+a.units.length);
+  }
+  if(d<=j.debut||(d-j.debut)%15)return;
+  const present=j.presence;j.presence=0;j.jours=[];
+  if(present<10)return fin(j,false,'Service interrompu · '+present+' jours de présence sur 15.');
+  S.gold[a.side]+=j.quinzaine;j.verse+=j.quinzaine;
+  b.mor=Math.min(100,(b.mor??70)+3);
+  if(a.franc)note('Quinzaine achevée · +'+j.quinzaine+' or. '+b.name+' gagne 3 de moral.');
+  if(d>=j.fin)fin(j,true,'Commission achevée.');
+ }
+ function itineraire(a,d){
+  const x=a.bande;
+  if(a.cool>0||a.ship||rivales5.ligne(a)?.insurge8)return;
+  if(d%7===0){
+   const montant=solde(a);
+   if(S.gold[a.side]<montant){
+    a.units[0].men*=.90;a.mor=Math.max(0,a.mor-6);cleanArmy(a);if(a.dead){publier(a.name,'La troupe se disperse.');return}
+   }
+   S.gold[a.side]=Math.max(0,S.gold[a.side]-montant);
+  }
+  if(rivales5.economie(a,d)||emploi(a)||x.rdv>=d)return;
+  const profil=rivales5.ligne(a).profil;
+  const ville=lieu(a);
+  if(ville&&a.food<10&&S.gold[a.side]>=4){a.food+=10;S.gold[a.side]-=4}
+  if(d>=x.libre&&!rivales5.ligne(a)?.pacte&&!['Marchande','Indépendante'].includes(profil)){
+   const b=generaux(a).find(b=>!isHuman(b.side)&&(profil!=='Loyaliste'&&rivales5.ligne(a).projet11?.k!=='roi'||b.side===(rivales5.ligne(a).projet11?.p||ownerN(NI[x.origine])))&&libre(b.side)&&distance(a,b)<125&&S.gold[b.side]>=total(a,30)+40);
+   if(b&&signer(a,b,30))return;
+  }
+  if(a.legs.length||d<x.halte)return;
+  const [nom,base,fin]=profils[x.index]||[a.name,x.origine,x.origine],id=ville?.id===base?fin:base;
+  const n=N[NI[id]]||nearestNode(a.x,a.y,t=>!t.col&&t!==ville&&ownerN(t.i)===ownerN(NI[base]));
+  if(n&&n!==ville)order(a,n.x,n.y,n.i);x.halte=d+5;
+ }
+ const depart=start1607;start1607=function(){
+  const r=depart.apply(this,arguments);demarrer();bouton();if(monde())save();return r;
+ };
+ const charge=afterLoad;afterLoad=function(){
+  const r=charge.apply(this,arguments);if(monde()&&S.started)demarrer();return r;
+ };
+ const arrivee=arrive;arrive=function(a){if(!a.bande)return arrivee.apply(this,arguments);a.bande.halte=jour()+3};
+ const quotidien=daily;daily=function(d){
+  const r=quotidien.apply(this,arguments);
+  if(!monde()||S.cur||S.over)return r;
+  if(!registre())demarrer();
+  const R=registre();if(R.dernier>=d)return r;R.dernier=d;
+  for(const j of R.marches.slice())serviceJour(j,d);
+  for(const a of bandes())itineraire(a,d);
+  rivales5.journee(d);rapports();save();return r;
+ };
+
+ const css=document.createElement('style');css.textContent=`
+ .lbGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+ .lbCard,.lbPane{padding:13px 16px;border:1px solid #a3834c91;background:linear-gradient(125deg,#183034,#101e25);box-shadow:inset 0 0 0 3px #14262b;line-height:1.5}
+ .lbCard .lbTitle{font:18px Marcellus,serif;color:#f2d698;display:flex;gap:11px;align-items:center}
+ .lbCard .lbTitle i{background:var(--tint);display:grid;place-items:center;font:18px Georgia;color:#fff3d4;clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%);width:32px;height:39px;flex:none}
+ .lbCard .row,.lbPane .row{margin:10px 0 0;justify-content:space-between;gap:6px}
+ .lbCard small,.lbPane small{font:600 12px 'Barlow Semi Condensed';text-transform:uppercase;color:#e4bf7f;letter-spacing:.1em}
+ .lbPane b,.lbCard b{color:#f5d493}.lbPane p{margin:8px 0}
+ .lbTabs{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 13px}
+ .lbGauge{display:flex;gap:3px;margin:9px 0}
+ .lbGauge i{height:10px;background:#080f16;flex:1;border:1px solid #7b7866}
+ .lbGauge i.s{background:#cfaa60}.lbGauge i.m{background:#974537}
+ #lbOpen{position:fixed;left:15px;bottom:16px;z-index:12;display:none;background:linear-gradient(125deg,#254143,#10212c);border:1px solid #d7ad62;border-radius:7px;padding:9px 15px;color:#f3d699;box-shadow:0 2px 12px #0006;font:16px Marcellus}
+ body.lbOn:not(:has(#chg,#modal:not([hidden]),#battle3d)) #lbOpen{display:block}
+ #lbOpen small{font:13px 'Barlow Semi Condensed';display:block;color:#d0ccba}
+ @media(max-width:940px){#lbOpen{bottom:82px;font-size:13px;padding:5px 8px}.lbGrid{grid-template-columns:1fr}}
+ `;document.head.appendChild(css);
+ const open=document.createElement('button');open.id='lbOpen';open.type='button';document.body.appendChild(open);
+ function bouton(){
+  const on=monde()&&!!registre()&&!S.cur&&!S.over;
+  document.body.classList.toggle('lbOn',!!on);
+  if(on){
+   const n=bandes().filter(a=>!emploi(a)).length;
+   const etat=n+'/'+bandes().length;if(open.dataset.nb!==etat){open.dataset.nb=etat;open.innerHTML='⚑ &nbsp; Compagnies<small>'+n+' libres sur '+bandes().length+'</small>'}
+  }
+ }
+ const affiche=renderTop;renderTop=function(){const r=affiche.apply(this,arguments);bouton();return r};
+ open.onclick=()=>marche();
+ function onglets(k){
+  return '<div class="lbTabs">'+[['bandes','Compagnies'],['places',actif()?'Offres de service':'Mes commissions'],['nouvelles','Mouvements']].map(([id,nom])=>'<button data-lbtab="'+id+'" class="'+(id===k?'go':'')+'">'+nom+'</button>').join('')+'</div>';
+ }
+ function guichet(a){
+  const p=profils[a.bande.index]||['Les Dissidents',null,null,0,'#9e6360'],j=emploi(a),t=j&&unite(j.general);
+  const pos=a.legs.length?'En route · '+where(a):where(a);
+  const moi=!actif()&&j?.pays===ME();
+  const confidentiel=actif()&&!rivales5.ligne(a)?.pacte&&armee()&&distance(armee(),a)>125;
+  return `<div class="lbCard"><div class="lbTitle"><i style="--tint:${p[4]}">${p[0].split(' ')[1][0]}</i><div>${esc(a.name)}<br><small>${j?esc(sideName(j.pays))+' · '+(j.fin-jour())+' j restants':'Sans engagement'}</small></div></div>
+   <p>${confidentiel?'Effectifs inconnus':hommes(a)+' hommes'} · ${esc(pos)}<br>${confidentiel?'Comptes confidentiels':t?'Auprès '+esc(deN(t.name)):Math.floor(S.gold[a.side])+' or en caisse · '+solde(a)+' or par semaine'}</p>
+   <div class="row">${actif()?'<button data-c5r="'+a.id+'">Relations</button>':''}<button data-lbfind="${a.id}">Voir sur la carte</button>${!j&&actif()?'<button data-lboffice="'+a.id+'">Négocier</button>':''}
+   ${moi?'<button data-lbsuivi>Suivre le service</button>':!j&&!actif()?'<button class="go" data-lbrecrute="'+a.id+'">Engager</button>':'<span class="sub">Renom '+a.bande.renom+'</span>'}</div></div>`;
+ }
+ function proposition(a,b){
+  const fin=a.franc&&S.compagnie.delais?.[b.side];
+  if(fin>jour())return '<div class="lbCard"><div class="lbTitle">'+esc(b.name)+'</div><p>Après la rupture du contrat avec avance, la Couronne vous recevra de nouveau le '+date(fin)+'.</p></div>';
+  const tarif=d=>carriere3.termes(a,b,d,prix(a,d),'fixe').prime;
+  const occ=registre().marches.find(x=>x.pays===b.side),m=distance(a,b);
+  return `<div class="lbCard"><div class="lbTitle">${esc(b.name)}</div><small>${esc(sideName(b.side))} · ${Math.round(m)} km · ${foesOf(b.side).length?'En guerre':'En paix'}</small>
+  ${occ?'<p>Place prise par '+esc(occ.nom)+' jusqu’au '+date(occ.fin)+'.</p>':
+  '<p>'+esc(where(b))+' · '+hommes(b).toLocaleString('fr-FR')+' hommes</p><div class="row">'+[30,90].map(d=>'<button data-lboffre="'+[a.id,b.id,d].join('.')+'" '+((a.franc?carriere3.termes(a,b,d,prix(a,d),'avance').prime:tarif(d))>S.gold[b.side]?'disabled':'')+'>'+d+' j · '+tarif(d)+' or</button>').join('')+'</div>'}</div>`;
+ }
+ function marche(k='bandes',id=null,general=null){
+  if(!monde()||S.cur)return;
+  demarrer();
+  const a=actif()?armee():unite(id),j=actif()?emploi(a):registre().marches.find(x=>x.pays===ME());
+  if(k==='places'&&actif()&&S.compagnie.maison?.etat)return table4.ouvrir('etat');
+  if(k==='places'&&j)return service(j);
+  let corps='';
+  if(k==='bandes')corps='<div class="lbGrid">'+bandes().map(guichet).join('')+'</div><p class="sub">Les positions des compagnies sont publiques. Chaque couronne finance une seule commission à la fois.</p>';
+  else if(k==='places'){
+   const candidats=a?generaux(a).filter(b=>(actif()||b.side===ME())&&(!general||general.id===b.id)):[];
+   corps=!a?'<p>Choisissez une compagnie libre pour la rattacher à un général.</p>':a.franc&&S.compagnie.contrat?'<p>Terminez votre mission en cours avant de vous engager.</p>':
+    '<p><b>'+esc(a.name)+'</b> · Service de 30 ou 90 jours. Le trésor réserve tout le montant. Les offres grisées dépassent ses moyens.</p><div class="lbGrid">'+candidats.slice(0,12).map(b=>proposition(a,b)).join('')+'</div>'+
+    (candidats.length?'':'<p>Aucun général disponible dans les 420 km.</p>');
+  }else corps=registre().bulletin.map(x=>'<p>'+date(x.jour)+' · '+esc(x.msg)+'</p>').join('')||'<p>Les couronnes n’ont signé aucun engagement.</p>';
+  ecran(k==='places'?'Commissions des généraux':'Les compagnies libres',onglets(k)+corps);$('mcard').classList.add('wide');lier();
+ }
+ function lier(){
+  const boutons=(sel,fn)=>$('mcard').querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b));
+  boutons('[data-lbtab]',b=>marche(b.dataset.lbtab));
+  boutons('[data-c5r]',b=>conseil5.ouvrir('monde',+b.dataset.c5r));
+  boutons('[data-lbfind]',b=>{const a=unite(+b.dataset.lbfind);fermer();if(a)centrer(a,4)});
+  boutons('[data-lboffice]',b=>salon3.ouvrir('libre',+b.dataset.lboffice));
+  boutons('[data-lbrecrute]',b=>marche('places',+b.dataset.lbrecrute));
+  boutons('[data-lbsuivi]',()=>marche('places'));
+  boutons('[data-lboffre]',b=>{const [id,g,d]=b.dataset.lboffre.split('.').map(Number);negocier(unite(id),unite(g),d)});
+ }
+ function negocier(a,b,d,choix='fixe'){
+  if(!a||!b)return marche();
+  if(a.franc&&ambassades6.interdit(b.side))return salon6.ouvrir('cours');
+  const devis=carriere3.termes(a,b,d,prix(a,d),choix);
+  ecran('À la solde '+esc(deN(sideName(b.side))),`<div class="lbPane"><small>${d} jours · du ${date(jour())} au ${date(jour()+d)}</small>
+   <p><b>${esc(a.name)}</b> rejoint ${esc(b.name)}. La compagnie doit passer au moins 10 jours sur 15 dans un rayon de 15 km de son armée. Elle y reçoit ses vivres et partage les guerres de la puissance.</p>
+   ${a.franc?salon3.nego(a,b,d,prix(a,d),devis):''}
+   <p>Chaque quinzaine validée rapporte <b>${devis.quinzaine} or</b> et améliore le moral de l’armée de 3 points. En cas d’absence ou de rupture, l’argent non acquis retourne au trésor.</p>
+   <p>À la signature, ${esc(sideName(b.side))} réserve <b>${devis.prime} or</b>. La compagnie suivra le général automatiquement.</p>
+   <div class="row"><button id="lbChange">Changer la durée</button><button class="go" id="lbSign" ${devis.prime>S.gold[b.side]?'disabled':''}>${devis.prime>S.gold[b.side]?'Trésor insuffisant':'Signer · '+d+' jours'}</button></div></div>`);
+  $('lbChange').onclick=()=>marche('places',a.id,b);
+  for(const btn of $('mcard').querySelectorAll('[data-prime]'))btn.onclick=()=>negocier(a,b,d,btn.dataset.prime);
+  $('lbSign').onclick=()=>{if(!signer(a,b,d,choix))return marche();renderAll();service(emploi(a))};
+ }
+ function manuel(a){
+  const j=a?.franc&&emploi(a);if(!j?.auto)return false;
+  j.auto=false;note('Ordres manuels. Pour reprendre le suivi du général, ouvrez la commission.');return true;
+ }
+ function service(j){
+  j=j||emploi(armee());if(!j)return marche();
+  const a=unite(j.id),b=unite(j.general);if(!a||!b){fin(j,false,'Armée indisponible.');return fermer()}
+  const passes=(jour()-j.debut)%15,proche=distance(a,b)<=15;
+  ecran(esc(j.titre),onglets('places')+`<div class="lbPane">
+   <small>${esc(j.nom)} · ${esc(sideName(j.pays))} · ${j.fin-jour()} jours restants</small>
+   <p><b>${j.presence} jour${j.presence===1?'':'s'} de présence sur 10 requis</b> · prochaine paie le ${date(jour()+15-passes)}</p>
+   <div class="lbGauge">${Array.from({length:15},(_,i)=>'<i class="'+(i>=passes?'':(j.jours?.[i]??(i<j.presence))?'s':'m')+'"></i>').join('')}</div>
+   <p>${j.presence>=10?'Présence validée pour cette quinzaine.':passes-j.presence>5?'Trop d’absences. La commission prendra fin à la prochaine échéance.':(10-j.presence)+' j de présence à assurer sur les '+(15-passes)+' j restants.'}</p>
+   <p>${j.verse} / ${j.prime} or versés · ${j.quinzaine} or par quinzaine.${j.bonus?' Prime de victoire '+j.bonus+' or '+(j.primeGagnee?'acquise.':'en jeu.'):''}<br>
+   ${proche?'Au contact du général · Rations fournies':'Général à '+Math.round(distance(a,b))+' km · Rejoignez-le à moins de 15 km'}.<br>Les deux armées se soutiennent en bataille rangée à moins de 10 km du champ.</p>
+   <div class="row"><button id="lbLocate">Voir la troupe</button><button id="lbTarget">Voir le général</button></div>
+   <div class="row">${a.franc?'<button id="lbAuto">'+(j.auto?'Passer aux ordres manuels':'Suivre le général')+'</button>':''}<button id="lbLeave">Rompre…</button><button id="lbPlay" class="go">Reprendre le temps</button></div></div>`);
+  lier();
+  $('lbLocate').onclick=()=>{fermer();centrer(a)};$('lbTarget').onclick=()=>{fermer();centerOn(b.x,b.y,3.1)};
+  if($('lbAuto'))$('lbAuto').onclick=()=>{j.auto=!j.auto;if(j.auto)suivre(a,b);else a.legs=[];save();service(j)};
+  $('lbPlay').onclick=()=>{fermer();S.paused=false;renderTop()};
+  $('lbLeave').onclick=()=>{
+   ecran('Dénoncer la commission','<p>'+j.verse+' or déjà acquis. Le trésor récupère '+(j.prime-j.verse)+' or.'+(a.franc?' Votre compagnie perd 2 de renom.':'')+'</p><button id="lbConfirm">Confirmer la rupture</button>');
+   $('lbConfirm').onclick=()=>{fin(j,false,'Contrat rompu.');fermer()};
+  };
+ }
+ function ruban(ref){
+  const j=registre()?.marches.find(x=>x.id===ref.id);if(!j)return '';
+  return `<div class="cfRibbon"><small>${esc(sideName(j.pays))} · ${j.fin-jour()} j restants</small><b>${esc(j.titre)}</b>
+  ${j.presence>=10?'Présence validée':j.presence+'/10 jours'} · ${j.verse}/${j.prime} or reçus · ${j.auto?'Suivi automatique':'Ordres manuels'}
+  <div class="row"><button class="go" id="cfBoard">Voir la commission</button><button id="cfStock">Intendance</button></div></div>`;
+ }
+ function lien(general){
+  const b=document.createElement('button');b.className='go';b.id='lbLong';b.textContent='Service de 30 ou 90 jours →';
+  $('mcard').querySelector('.cfBanner').after(b);b.onclick=()=>marche('places',null,general);
+ }
+ const panneau=renderSide;renderSide=function(){
+  const r=panneau.apply(this,arguments),a=sel?.a;if(!monde()||!a?.bande||a.dead||S.cur)return r;
+  $('side').querySelector('.cfRibbon')?.remove();
+  $('side').insertAdjacentHTML('afterbegin',guichet(a));
+  $('side').querySelector('[data-lbfind]')?.remove();$('side').querySelector('[data-lboffice]')?.remove();
+  const lien5=$('side').querySelector('[data-c5r]');if(lien5)lien5.onclick=()=>conseil5.ouvrir('monde',a.id);
+  const recrute=$('side').querySelector('[data-lbrecrute]');if(recrute)recrute.onclick=()=>marche('places',a.id);
+  const suivi=$('side').querySelector('[data-lbsuivi]');if(suivi)suivi.onclick=()=>service(emploi(a));return r;
+ };
+ return {signer,generaux,prix,libre,lien,service,ruban,fin,rapports,maison,emploi,monde,manuel};
+})();
+
+// Sur le terrain, l'employeur détermine la coalition. Les identifiants
+// de l'armée et de ses régiments restent inchangés jusqu'au bilan.
+function libresRenforts(b,att,def){
+ if(!libres.monde()||!S.libres||PEND||!att||!def)return false;
+ const camps=[libres.maison(att),libres.maison(def)];
+ if(camps[0]===camps[1])return false;
+ const blocs=[b.att,b.def],attaches=[att,def].map(a=>a.side!==libres.maison(a));
+ let commun=attaches.some(Boolean);
+ for(const x of S.armies){
+  if(x.dead||x.g||x.ship||x.inG||x.cool>0||!x.units.length||ncArmy(x)||b.att.includes(x.id)||b.def.includes(x.id))continue;
+  const k=camps.indexOf(libres.maison(x));
+  if(k<0||(!attaches[k]&&x.side===camps[k]&&!(x.side==='franc'&&(x.det4||att.det4||def.det4)))||Math.hypot(x.x-b.x,x.y-b.y)>RF_KM)continue;
+  blocs[k].push(x.id);commun=true;
+ }
+ if(!commun)return false;
+ // Le moteur solo reconnaît l'engagement du joueur à la première armée du camp.
+ let joueur=false;
+ for(const ids of blocs){
+  const i=ids.findIndex(id=>S.armies.some(x=>x.id===id&&x.side===ME()));
+  if(i<0)continue;
+  joueur=true;if(i>0)ids.unshift(ids.splice(i,1)[0]);
+ }
+ b.libres=true;
+ return joueur;
+}

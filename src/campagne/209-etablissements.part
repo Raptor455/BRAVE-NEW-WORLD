@@ -1,0 +1,94 @@
+/* Les succursales sont attachées aux villes de la campagne. Le registre
+   ne garde que des identifiants, jamais une copie des villes ou troupes. */
+const etablissements8=(()=>{
+ const {jour,armee,lieu,actif}=cf1607,D=direction5,H=commerce4,A=affaires6,M=capitaines;
+ const G=()=>M.maison().registre8??={jour:jour(),sites:[],lignes:[],finies:[],seq:0,faits:[],guerres:[],issue:[]};
+ const site=id=>G().sites.find(t=>t.ville===id);
+ const types={
+  depot:['Entrepôt',12,4,'Double la capacité du dépôt portuaire de 60 à 120 unités.'],
+  atelier:['Manufacture',20,8,'Tous les 15 jours, 6 or financent 10 unités de produits européens ou 5 de sucre ou de fourrures en Amérique.'],
+  caserne:['Caserne',14,5,'Jusqu’à 7 jours de vivres contre 2 or et du grain tous les 7 jours, sur place. Six recrues de plus par recrutement.'],
+  arsenal:['Arsenal naval',22,9,'Réduit de 6 or l’achat de chaque escadre dans ce port.'],
+  banque:['Banque',25,10,'Placez 20 or. Tous les 30 jours, une cour étrangère solvable verse 3 or d’intérêts. Retrait à vue hors crise.'],
+  palais:['Palais',36,14,'Siège uniquement. Tous les 30 jours, +1 de renom, +4 de confiance et +4 de loyauté dans une ville souveraine.']
+ };
+ const permis=n=>n&&!n.col&&n.size&&sidesList().includes(ownerN(n.i))&&!S.siege[n.id]&&!atWar('franc',ownerN(n.i));
+ const ouvert=t=>!!(t&&permis(comNode(t.ville))&&t.pays===ownerN(NI[t.ville]));
+ const present=(id,k)=>{const t=site(id);return !!(ouvert(t)&&t.batis[k]&&!t.suspendu)};
+ const capacite=id=>present(id,'depot')?120:60;
+ const remise=n=>n&&present(n.id,'arsenal')?6:0;
+ function fait(msg,stop=false){
+  const g=G();g.faits.unshift({d:jour(),msg});g.faits.length=Math.min(36,g.faits.length);
+  if(stop)A.consigner(msg,true);
+ }
+ function installer(){
+  const n=lieu(armee()),g=G();
+  if(!permis(n)||site(n.id)||typeof traites12!=='undefined'&&traites12.sanction(ownerN(n.i))||!D.autorise('monopole')||S.gold.franc<10)return;
+  const t={ville:n.id,pays:ownerN(n.i),batis:{},cout:10,echeance:jour()+30,produit:0};
+  S.gold.franc-=10;g.sites.push(t);g.siege??=n.id;
+  A.consigner(n.n+' · '+(g.siege===n.id?'siège fondé':'succursale ouverte')+' pour 10 or.');
+ }
+ function renouveler(t){
+  const n=lieu(armee());
+  if(!t||n?.id!==t.ville||!permis(n)||typeof traites12!=='undefined'&&traites12.sanction(ownerN(n.i))||!D.autorise('monopole')||S.gold.franc<6||ouvert(t))return;
+  t.pays=ownerN(n.i);S.gold.franc-=6;t.cout+=6;A.consigner(n.n+' · concession renouvelée.');
+ }
+ function autorise(t,k){
+  if(!t||!Object.hasOwn(types,k)||!ouvert(t)||t.batis[k]||t.chantier||t.suspendu||!D.autorise('monopole')||S.gold.franc<types[k][1])return false;
+  return (!['depot','atelier','arsenal'].includes(k)||comNode(t.ville).port)&&
+   (k!=='palais'||t.ville===G().siege);
+ }
+ function batir(t,k){
+  if(!autorise(t,k))return;
+  const [nom,prix,delai]=types[k];S.gold.franc-=prix;t.cout+=prix;t.chantier={k,fin:jour()+delai};
+  A.consigner(comNode(t.ville).n+' · '+nom+' en chantier pour '+delai+' jours.');
+ }
+ function placer(t){
+  if(!t||!present(t.ville,'banque')||crises7.bancaire()||(!t.placement&&S.gold.franc<20))return;
+  if(t.placement){S.gold.franc+=20;t.placement=0;A.consigner('Dépôt de 20 or restitué.')}
+  else{S.gold.franc-=20;t.placement=20;t.interet=jour()+30;A.consigner('20 or confiés à la banque de '+comNode(t.ville).n+'.')}
+ }
+ function produire(t){
+  if(!t||!present(t.ville,'atelier'))return;
+  t.arret=!t.arret;
+  A.consigner(comNode(t.ville).n+' · manufacture '+(t.arret?'à l’arrêt.':'relancée.'));
+ }
+ function gerer(t,d){
+  const n=comNode(t.ville);
+  if(!ouvert(t)||t.suspendu){for(const k of ['echeance','interet','fabrication'])if(t[k])t[k]++;if(t.chantier)t.chantier.fin++;return}
+  const a=armee(),b=t.batis,x=t.chantier;
+  if(x&&d>=x.fin){
+   b[x.k]=d;delete t.chantier;
+   if(['depot','atelier'].includes(x.k))H.creerDepot(t.ville);
+   if(x.k==='atelier')t.fabrication=d;
+   A.consigner(n.n+' · '+types[x.k][0]+' en service.');
+  }
+  if(b.atelier&&!t.arret&&d>=t.fabrication&&H.ouvert(n)){
+   const depot=H.depot(t.ville),g=comAmer(n)?(Math.abs(n.lat)<26?'sucre':'four'):'manuf',q=comAmer(n)?5:10;
+   if(H.volume(depot)+q<=capacite(t.ville)&&S.gold.franc>=6){
+    S.gold.franc-=6;t.cout+=6;t.produit+=q;t.fabrication=d+15;comAdd(depot.stock,g,q);
+    fait(n.n+' · '+q+' unités de '+MCH[g].n.toLowerCase()+' produites pour 6 or.');
+   }
+  }
+  if(b.caserne&&lieu(a)===n&&!(t.repas>d)&&foodDays(a)<=9&&S.gold.franc>=2&&cf1607.grain(n,-10)){
+   a.food=Math.min(armyFoodMax(a),aFood(a)+7*a.units.length);t.repas=d+7;S.gold.franc-=2;t.cout+=2;
+   fait(n.n+' · la caserne ravitaille la compagnie pour 2 or.');
+  }
+  if(t.placement&&d>=t.interet){
+   t.interet=d+30;
+   if(!crises7.bancaire()&&t.pays!=='franc'&&S.gold[t.pays]>=100){
+    S.gold[t.pays]-=3;S.gold.franc+=3;t.recettes=(t.recettes||0)+3;if(typeof administrations12!=='undefined')administrations12.recette('s:'+t.ville,3);fait(n.n+' · intérêts reçus, 3 or.');
+   }
+  }
+  if(d>=t.echeance){
+   t.echeance=d+30;
+   if(b.palais){S.compagnie.renom++;D.modifier(4);if(gouvernement7.tenue(n)){const z=gouvernement7.province(n);z.loyaute=Math.min(100,z.loyaute+4)}}
+  }
+ }
+ function journee(d){
+  const g=G();if(d<=g.jour)return;g.jour=d;
+  for(const t of g.sites)gerer(t,d);
+  lignes8.journee(d);guerres8.journee(d);empires8.journee(d);
+ }
+ return {G,types,site,permis,ouvert,present,capacite,remise,fait,installer,renouveler,autorise,batir,placer,produire,journee};
+})();

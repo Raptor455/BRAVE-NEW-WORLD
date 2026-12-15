@@ -94,6 +94,7 @@ if(MONDE){
     const draw=()=>{const c=cal(S?S.day:0);
       modal(`<h2 style="margin-bottom:2px">Brave New World</h2><p class="sub" style="margin-top:0">Les puissances européennes et le Nouveau Monde, 1607 à 1713</p>
       ${canGo?`<div class="rec" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:10px 0"><span><b>Continuer la partie</b><br><span class="sub">${esc(startCamp())} · ${c.season.toLowerCase()} ${anJC(c.year)}</span></span><button class="go" id="stCont" type="button">Continuer</button></div>`:''}
+      <button type="button" id="cfStart" style="width:100%;text-align:left;margin:6px 0;padding:12px 18px;background:linear-gradient(90deg,#13282e 20%,#112124c9 60%,transparent),url(carte/art/capitaine.png) 80% 32%/cover;border:1px solid #c69b57"><b style="font:19px Marcellus,serif;color:#ffdc9c">Capitaine d’une compagnie libre</b><br>Commander une seule armée sur la carte du monde · Solo</button>
       <div class="stH">Votre puissance</div>
       <div id="stPeo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${BNW_J.map(k=>{const p=START_PEO.find(x=>x.k===k);return `<button type="button" data-peo="${k}" style="display:flex;gap:10px;align-items:center;text-align:left;padding:10px;min-height:64px;${peo===k?`border-color:${p.c};background:${p.c}33;box-shadow:inset 0 0 0 1px ${p.c}`:''}">
         ${PEO_EMB(k,56)}<span><b style="font-size:16px">${esc(p.n)}</b><br><span class="sub">${esc(p.t)}</span></span></button>`}).join('')}</div>
@@ -108,6 +109,7 @@ if(MONDE){
       if($('stCont'))$('stCont').onclick=()=>{closeModal();const h=S.armies.find(a=>a.side===ME()&&!a.g&&!a.dead);if(h)centerOn(h.x,h.y,1.1)};
       if($('stMp'))$('stMp').onclick=()=>{closeModal();$('mpTag').click()};
       $('stHelp').onclick=openHelp;
+      $('cfStart').onclick=()=>cf1607.creation(peo,df);
       $('stGo').onclick=()=>scenGo(()=>start1607(peo,df),null,peo,df)};
     draw()};
   // une partie de 1607 rechargée : le joueur de cet écran reprend sa puissance (hors partie à plusieurs, où le multijoueur la fixe)

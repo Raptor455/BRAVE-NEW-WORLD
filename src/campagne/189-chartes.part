@@ -1,0 +1,176 @@
+/* La compagnie prend passage sur un convoi du commerce atlantique. Les villes,
+   les villages, leurs habitants et les soldes appartiennent à la partie en cours. */
+const chartes=(()=>{
+ const {actif,armee,lieu,distance,jour,note,centrer,solde,date}=cf1607;
+ const dossier=()=>S.compagnie, contrat=()=>dossier()?.contrat, enCours=()=>contrat()?.type==='charte'?contrat():null;
+ const ports={por:['salvador','olinda','riodejaneiro'],fra:['portroyal'],ang:['jamestown','stjohns'],esp:['lahavane','saintaugustin','sanjuanpr']};
+ const retour={por:'lisbonne',fra:'larochelle',ang:'bristol',esp:'cadix'};
+ const passage=()=>S.com?.cv.find(c=>c.capt&&c.capt===dossier()?.id);
+ const village=id=>S.colo?.v.find(v=>v.id===id);
+ const ferme=n=>!n||atlBloque(n)||comIce(n);
+ const prets=(n,p)=>n?.port&&!ferme(n)&&ownerN(n.i)===p;
+ const indispo=(a,n,b,p,rev)=>{
+  if(!rev&&S.compagnie?.maison?.actes10?.lien)return 'Libérez la compagnie de son lien royal avant de signer une charte.';
+  if(!rev&&typeof ambassades6!=='undefined'&&ambassades6.interdit(p))return 'Exclusivité en cours auprès d’une autre cour.';
+  if(typeof guerres8!=='undefined'&&guerres8.actuel())return 'Le conflit intérieur doit être réglé avant une traversée.';
+  if(S.compagnie?.maison?.mandats?.litige)return 'Réglez le conflit privé en cours.';
+  if(S.compagnie?.maison?.etat&&!rev)return 'Une puissance indépendante ne peut plus signer de charte étrangère.';
+  if(!a||a.ship||!n||lieu(a)!==n||contrat())return 'Terminez votre mission et faites halte au port.';
+  if(!prets(n,p)||!prets(b,p))return 'Port fermé, assiégé ou perdu.';
+  if(!rev&&popGet(n)<ET_POSTE.pop)return 'Volontaires insuffisants dans cette ville.';
+  if(!rev&&S.gold[p]<140)return 'Le trésor ne peut réserver les 140 or de la charte.';
+  if(S.gold.franc<(rev?18:15))return 'Fonds insuffisants pour le passage.';
+  return '';
+ };
+ function devis(n,b){
+  const a=armee(),p=ownerN(n.i),rev=comAmer(n),motif=indispo(a,n,b,p,rev);
+  if(motif||!(rev?retour[p]===b.id:ports[p]?.includes(b.id)))return {motif:motif||'Liaison indisponible.'};
+  const P=atlTrajet(n,b);
+  if(!P)return {motif:'Ce mouillage ne donne pas accès à la haute mer.'};
+  const j=Math.ceil(comLen(P)/(COM_SPD.mer*(1+capitaines.bonus('mer')*.1)));
+  return {P,p,rev,j,cout:rev?18:15,paies:Math.floor((jour()%7+j)/7)*solde(a)};
+ }
+ function signer(n,b){
+  const a=armee(),{P,p,rev,cout,motif}=devis(n,b);
+  if(motif||!P)return false;
+  const nb=rev?0:ET_POSTE.pop;
+  if(nb)popTake(p,n.i,nb,false,false);
+  const c=comMk(p,'mer',n,b,{},{ret:1,esc:3,capt:a.id},P);
+  const j=dossier().contrat={type:'charte',phase:'mer',pays:p,depart:n.id,port:b.id,retour:rev,peuple:nb,id:c.id,
+   debut:jour(),reserve:rev?0:105,verse:rev?0:35};
+  if(!rev)S.gold[p]-=140;
+  S.gold.franc+=j.verse-cout;
+  a.legs=[];a.at=null;a.inG=false;a.ship='convoi-'+c.id;a.x=c.x;a.y=c.y;
+  note(n.n+' → '+b.n+' · '+(rev?'Passage retour.':'Charte signée, avance de 35 or.')+' Passage payé, '+cout+' or.');
+  save();return true;
+ }
+ function diplomatie(p){
+  for(const k of sidesList())setRel('franc',k,p&&atWar(p,k)?'guerre':'paix');
+  libres.rapports();
+ }
+ function clore(ok,texte){
+  const j=enCours();if(!j)return;
+  const a=armee(),c=passage();
+  if(c)comDrop(c);
+  if(j.peuple){const t=comNode(j.phase==='mer'?j.depart:j.port);if(t)popAdd(t,j.peuple);j.peuple=0}
+  if(j.reserve)S.gold[j.pays]+=j.reserve;
+  if(!j.retour){
+   dossier().renom=Math.max(0,dossier().renom+(ok?5:-2));
+   officiers.fidelite(ok?8:-12);
+   if(ok&&typeof traditions11!=='undefined')traditions11.fait(a,'Charte coloniale · '+sideName(j.pays),1,true);
+   if(ok)carriere3.merite(j.pays,3);
+  }
+  dossier().contrat=null;if(!S.compagnie.maison?.etat)diplomatie(null);S.paused=true;
+  note(texte+(j.reserve?' '+j.reserve+' or rendus au trésor.':''));
+  if(a&&!S.cur)centrer(a);if(!S.cur)save();
+ }
+ function verser(j,q){const v=Math.min(q,j.reserve);j.reserve-=v;j.verse+=v;S.gold.franc+=v}
+ function accoster(c,perte=false){
+  const a=armee(),j=enCours();if(!j||c.id!==j.id)return;
+  if(!a)return clore(false,'La compagnie est dispersée.');
+  const b=comNode(j.port);
+  if(!perte&&b&&ownerN(b.i)===j.pays&&ferme(b)){
+   j.attente??=jour();if(jour()-j.attente<20){comSea(c);return}
+  }
+  const echec=perte||!prets(b,j.pays);
+  const n=echec?comNode(j.depart):b;
+  comDrop(c);
+  a.ship=null;a.at=n.i;a.x=n.x;a.y=n.y;a.legs=[];a.inG=false;
+  a.food=armyFoodMax(a);a.cool=0;computeVis();
+  if(echec){
+   if(perte){a.mor=Math.max(0,a.mor-15);for(const u of a.units)u.men*=.9;cleanArmy(a)}
+   return clore(false,perte?'Navire pris. Les survivants sont rapatriés à '+n.n+'.':'Port perdu ou inaccessible. Rapatriement à '+n.n+'.');
+  }
+  if(j.retour)return clore(true,'Retour à '+n.n+'.');
+  j.phase='terre';j.arrivee=jour();j.fin=jour()+90;
+  verser(j,30);diplomatie(j.pays);
+  note('Débarquement à '+n.n+' · +30 or. Ouvrez Nouveau Monde pour reconnaître un site.');
+  S.paused=true;centrer(a,5);save();
+ }
+ // Le marqueur d’embarquement est distinct des identifiants numériques des flottes.
+ const avance=comTick;comTick=function(){
+  const r=avance.apply(this,arguments);if(actif()&&enCours()?.phase==='mer'){
+   const a=armee(),c=passage();if(a&&c){a.x=c.x;a.y=c.y}
+  }return r;
+ };
+ const entree=comArrive;comArrive=function(c){if(c.capt&&actif()&&enCours()?.id===c.id)return accoster(c);return entree.apply(this,arguments)};
+ const prise=comTaken;comTaken=function(c){const r=prise.apply(this,arguments);if(c.capt&&actif()&&enCours()?.id===c.id)accoster(c,true);return r};
+ function valider(x,y,j){
+  if(!coAmer(x,y))return {ok:false,why:'Rejoignez les terres américaines.'};
+  const ck=coCheck(x,y,j.pays);
+  if(ck.ok&&ck.ind?.f&&indWarPw(ck.ind.f)===j.pays)return {ok:false,why:'Une guerre locale interdit la fondation.'};
+  return ck;
+ }
+ function sites(a,j){
+  const choix=[];if(!a||a.ship||a.legs.length)return choix;
+  const s0=view.s;view.s=60;
+  try{
+   for(const d of [18,25,33,45,63])for(let k=0;k<20;k++){
+    const x=a.x+d*Math.cos(k*Math.PI/10),y=a.y+d*Math.sin(k*Math.PI/10);
+    const ck=valider(x,y,j);
+    if(!ck.ok||choix.some(v=>Math.hypot(x-v.x,y-v.y)<14))continue;
+    const p=plan(a,x,y,null);if(!p?.legs.length)continue;
+    choix.push({x,y,d,ck,jours:Math.ceil(p.days)});if(choix.length===3)return choix;
+   }
+  }finally{view.s=s0}
+  return choix;
+ }
+ function marcher(a,o){
+  if(!a||a.ship||a.legs.length||!coOrder(a,o.x,o.y))return false;
+  enCours().cible={x:o.x,y:o.y};closeModal();centrer(a,6);S.paused=false;save();return true;
+ }
+ function fonder(nom){
+  const j=enCours(),a=armee();
+  if(!a||a.ship||a.legs.length||j?.phase!=='terre'||j.peuple<1||S.gold.franc<20)return false;
+  const ck=valider(a.x,a.y,j);if(!ck.ok)return false;
+  const nomOk=nom.replace(/[^\p{L}\p{M}0-9 ’'-]/gu,'').trim().slice(0,28);
+  if(nomOk&&(N.some(t=>t.n===nomOk)||S.colo?.v.some(v=>v.n===nomOk)))return false;
+  const v=coCreate(j.pays,a.x,a.y,ck,j.peuple,nomOk||undefined);
+  indOnFound(j.pays,a.x,a.y);coIncDirty=true;TGEN++;IND_SD=-1;
+  S.gold.franc-=20;j.peuple=0;j.phase='garde';j.village=v.id;j.garde=0;j.fin=jour()+30;
+  note(v.n+' · poste fondé pour '+sideName(j.pays)+'. Assurez dix journées de garde.');
+  computeVis();save();return true;
+ }
+ function quotidien(a,d){
+  const j=enCours();if(!j||!a)return;
+  if(j.phase==='mer'){
+   if(!passage())accoster({id:j.id},true);
+   return;
+  }
+  diplomatie(j.pays);
+  if(d>j.fin)return clore(false,'La charte est arrivée à échéance.');
+  if(j.phase!=='garde')return;
+  const r=village(j.village);
+  if(!r||etOwner(r)!==j.pays)return clore(false,'Le poste est perdu.');
+  if(distance(a,r)>8||a.ship)return;
+  a.food=Math.min(armyFoodMax(a),aFood(a)+a.units.length);
+  if(++j.garde<10)return;
+  verser(j,j.reserve);
+  const g=carriere3.etat();g.postes.push({id:r.id,pays:j.pays,depuis:d,revenu:0,port:j.port});
+  clore(true,'Garde achevée à '+r.n+' · +75 or. Vous obtenez la direction du comptoir et 5 de renom.');
+ }
+ function investir(p,action){
+  const a=armee(),r=village(p.id);
+  if(!r||!a||a.ship||distance(a,r)>8||!etMine(r,p.pays)||etWar(r,p.pays)||!carriere3.etat().postes.includes(p))return;
+  if(action==='gouverner'){
+   if(p.gouv||r.pop<100||dossier().renom<5||r.famine)return;
+   p.gouv=true;note('Gouverneur de '+r.n+' · part accrue sur le commerce.');save();return;
+  }
+  const prix=action==='vivres'?etReliefCost(r):ET_ACCUEIL.or;
+  if(S.gold.franc<prix)return;
+  // Le capitaine finance le service public. Le trésor n’avance rien.
+  S.gold[p.pays]+=prix;
+  const ok=(action==='vivres'?etRelief:etInvite)(r,p.pays);
+  if(ok){S.gold.franc-=prix;note(r.n+' · '+(action==='vivres'?'Vivres livrés':'Familles installées')+' pour '+prix+' or.')}
+  else S.gold[p.pays]-=prix;
+  save();
+ }
+ function revenus(g,d){
+  for(const p of g.postes){
+   const r=village(p.id);if(!r||p.domaine||etOwner(r)!==p.pays||r.famine||etWar(r,p.pays)||d<=p.depuis||(d-p.depuis)%30)continue;
+   const net=Math.min(32,Math.floor(r.pop/(p.gouv?6:10))),q=typeof affaires6==="undefined"?net:affaires6.impot(p,net);
+   if(q){S.gold.franc+=q;p.revenu+=q;const local=typeof administrations12==='undefined'?0:administrations12.recette('c:'+p.id,q);note(r.n+' · '+q+' or de recettes du comptoir.'+(local?' Dont '+local+' or en région.':''))}
+  }
+ }
+ return {ports,retour,indispo,devis,signer,clore,quotidien,passage,enCours,village,sites,marcher,valider,fonder,investir,revenus};
+})();

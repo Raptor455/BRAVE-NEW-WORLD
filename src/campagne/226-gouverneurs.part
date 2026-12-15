@@ -1,0 +1,131 @@
+/* XI · L’assemblée et le gouverneur partagent le budget de la province.
+   La milice demeure sur place, sous son pavillon local, en cas de sécession. */
+const gouverneurs11=(()=>{
+ const {jour,armee,lieu}=cf1607,C=carriere3,A=affaires6,F=maisons5,V=gouvernement7,H=chartes,P=politique4,G=traditions11.G;
+ const postes=()=>C.etat().postes.filter(p=>H.village(p.id)&&P.titulaire(p));
+ const ville=p=>p?.domaine&&comNode(p.domaine);
+ const milice=p=>S.armies.find(a=>!a.dead&&a.id===p?.local11?.corps);
+ const libre=p=>p&&postes().includes(p)&&A.exploitable(p)&&A.gouverneur(p)&&ville(p);
+ const protege=p=>p.domaine===V.etat()?.cap||p.domaine===S.cap[p.pays];
+ const objectifs={camp:'Lever une milice locale',gestion:'Garder 20 or au comptoir',province:'Obtenir une assemblée',cour:'Négocier une franchise'};
+ function dossier(p){
+  const h=A.gouverneur(p);if(!h)return;
+  const t=p.local11??={corps:null};
+  if(t.chef!==h.id){
+   t.chef=h.id;t.but=h.ambition>=75?'camp':objectifs[h.voie]?h.voie:'province';
+   t.pression=Math.floor(h.ambition/3);t.mois=jour()+30;t.reussi=false;t.lever=false;
+  }
+  return t;
+ }
+ function motif(p){
+  const v=H.village(p.id);
+  if(!A.gouverneur(p))return 'Nommez un parent adulte à la tête d’un service dans Maison → Chartes.';
+  if(!A.exploitable(p))return 'Rétablissez la paix et l’approvisionnement.';
+  if(ville(p))return '';
+  if(!P.proche(p)||v.pop<100||S.compagnie.renom<5||C.credit(p.pays)<2||V.etat()||S.compagnie.contrat)return 'Rejoignez le comptoir avec 100 habitants, 5 de renom et 2 appuis, libre de tout contrat.';
+  if(S.gold.franc<(P.titre(p.pays)?10:15))return 'Trésor insuffisant pour la promotion en fief.';
+  return '';
+ }
+ function promouvoir(p){
+  if(motif(p)||p.domaine)return;
+  if(!p.gouv)H.investir(p,'gouverner');
+  if(!P.titre(p.pays))P.anoblir(p.pays);
+  if(!P.domaine(p))return A.consigner('Fief indisponible. Vérifiez le titre et la distance à la ville voisine.');
+  dossier(p);A.consigner(H.village(p.id).n+' devient un fief de la maison. La ville reste sous sa couronne.');
+ }
+ const assez=p=>!!(libre(p)&&A.province(p).caisse>=10&&!milice(p)&&H.village(p.id).pop>=58&&popGet(ville(p))>=18&&!(p.local11?.delai>jour()));
+ function lever(p){
+  if(!assez(p))return;
+  const t=dossier(p),n=ville(p),v=H.village(p.id),z=A.province(p),q=popTake(p.pays,n.i,18,false,true);
+  if(q<18){if(q)popAdd(n,q);return}
+  const s=t.side??='commune11_'+p.id;
+  if(!S.pw[s]){
+   S.pw[s]={n:'Commune de '+n.n,c:[70,149,135]};S.gold[s]=0;S.gi[s]=0;powStatic();
+   for(const k of new Set(['franc',...sidesList(),...Object.keys(S.pw),...S.armies.map(a=>a.side)]))setRel(s,k,'paix');
+   for(const k in S.fac)S.fac[k][s]??=0;
+  }
+  const b=scenArmy(s,n.id,[['cfranche',1]],'Milice de '+n.n,{mor:78,commune11:p.id});
+  b.units[0].men=q;b.food=armyFoodMax(b);t.corps=b.id;t.delai=jour()+60;t.solde=jour()+30;
+  v.pop-=q;z.caisse-=10;syncGens();computeVis();A.consigner(A.gouverneur(p).nom+' lève 18 habitants à '+n.n+'. La milice dépend de la caisse locale.');
+ }
+ function ambition(p){
+  const t=dossier(p),z=A.province(p);if(!t||t.reussi)return;
+  if(t.but==='camp'?milice(p):t.but==='gestion'?z.caisse>=20:z.autonomie>=1){
+   t.reussi=true;z.loyaute=Math.min(100,z.loyaute+8);A.consigner(A.gouverneur(p).nom+' a atteint son objectif. Loyauté locale +8.');
+  }
+ }
+ function agir(p,k){
+  if(!libre(p))return;
+  const t=dossier(p),z=A.province(p),h=A.gouverneur(p);
+  if(k==='mandat'){
+   t.lever=!t.lever;
+   A.consigner(t.lever?'Recrutement délégué. Le gouverneur peut engager dix pièces de la caisse locale.':'Les nouvelles levées sont suspendues.');
+   if(t.lever&&assez(p))lever(p);
+  }else if(k==='impot'){
+   if(z.caisse<10||t.preleve>jour()||t.date)return;
+   z.caisse-=10;S.gold.franc+=10;t.pression=Math.min(100,t.pression+45);z.loyaute=Math.max(0,z.loyaute-15);
+   t.preleve=jour()+30;A.consigner('Prélèvement exceptionnel · 10 or reçus, loyauté −15 et pression +45.');
+  }else if(k==='charte'){
+   if(S.gold.franc<16||!t.date)return;
+   S.gold.franc-=16;z.caisse+=16;z.autonomie=2;z.taux=0;z.loyaute=80;t.pression=10;delete t.date;delete z.demande;
+   t.paix=jour()+120;A.consigner('Franchise accordée. La cité garde au moins 75 % de ses rentes.');
+  }else if(k==='liberer'){
+   if(!t.date||!milice(p)||protege(p))return;
+   separer(p);
+   return;
+  }else return;
+  ambition(p);reclamer(p,jour());
+ }
+ function reclamer(p,d){
+  const t=dossier(p),z=A.province(p);
+  if(!t||t.date||t.paix>d||!milice(p)||protege(p)||t.pression<65&&z.loyaute>35)return;
+  t.date=d+15;delete z.demande;
+  A.consigner(A.gouverneur(p).nom+' demande une franchise à '+ville(p).n+'. Sans accord sous quinze jours, le gouverneur proclamera son indépendance.',true);
+ }
+ function separer(p){
+  if(!libre(p)||protege(p)||!milice(p))return false;
+  const z=A.province(p),t=dossier(p),n=ville(p),v=H.village(p.id),s=t.side,h=A.gouverneur(p),b=milice(p);
+  const nom='Cité libre de '+n.n;
+  addPower(s,{n:nom,c:S.pw[s].c,cap:n.id});FAC[s].n=nom;S.gold[s]+=z.caisse;
+  deCeder(n.id,s);v.side=s;v.t=n.id;const u=coVilOf(v);if(u)u.t=n.i;
+  const rec=S.colo.nd.find(x=>x.id===n.id);if(rec)rec.side=s;
+  delete b.commune11;h.sorti=true;
+  const l=C.etat().postes;l.splice(l.indexOf(p),1);
+  G().affranchis.unshift({d:jour(),nom,chef:h.nom,ville:n.id,pays:s,or:z.caisse,corps:b.id});
+  z.caisse=0;coIncDirty=true;territoryDirty=true;computeVis();
+  A.consigner(nom+' devient une puissance indépendante sous '+h.nom+'. Les rentes cessent et la milice conserve ses hommes.',true);return true;
+ }
+ function journee(d){
+  for(const p of postes()){
+   const t=dossier(p);
+   if(!t&&p.local11){delete p.local11.date;p.local11.lever=false}
+   if(!ville(p)||!p.local11)continue;
+   const z=A.province(p),h=A.gouverneur(p);
+   if(t?.lever&&assez(p))lever(p);
+   const b=milice(p);if(b){
+    b.food=armyFoodMax(b);
+    const ennemi=S.siege[p.domaine]?.side,s=p.local11.side;
+    if(p.local11.ennemi&&p.local11.ennemi!==ennemi)setRel(s,p.local11.ennemi,'paix');
+    if(ennemi&&ennemi!==s)setRel(s,ennemi,'guerre');
+    p.local11.ennemi=ennemi??null;
+   }
+   if(b&&d>=(p.local11.solde??=d+30)){
+    p.local11.solde=d+30;
+    if(z.caisse>=3)z.caisse-=3;else{b.mor=Math.max(0,b.mor-12);z.loyaute=Math.max(0,z.loyaute-8)}
+   }
+   if(!libre(p))continue;
+   if(d>=t.mois){
+    t.mois=d+30;
+    t.pression=Math.max(0,Math.min(100,t.pression+Math.floor(h.ambition/10)+(b?5:0)+[0,4,12][z.taux]-z.autonomie*10));
+   }
+   ambition(p);reclamer(p,d);
+   if(t.date&&(!b||protege(p)))delete t.date;
+   if(t.date&&d>=t.date)separer(p);
+  }
+  const droits=new Set(postes().map(p=>p.id));
+  for(const a of S.armies)if(!a.dead&&a.commune11&&!droits.has(a.commune11)){
+   const n=lieu(a),v=H.village(a.commune11),q=cf1607.hommes(a);if(n)popAdd(n,q);if(v)v.pop+=q;a.dead=true;delete a.commune11;
+  }
+ }
+ return {postes,ville,libre,milice,objectifs,protege,dossier,motif,promouvoir,assez,agir,journee};
+})();

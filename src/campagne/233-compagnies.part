@@ -1,0 +1,364 @@
+/* Compagnies libres • La troupe appartient au registre des armées. Seuls les
+   termes du contrat et le renom sont propres à la carrière. Aucun second tick. */
+const cf1607=(()=>{
+ const ico=k=>({helm:'♜ ',coin:'◎ ',scroll:'✉ ',book:'✦ ',menu:'☰ '})[k]||'';
+ const LIB='franc',jour=()=>Math.floor(S.day),me=()=>S?.compagnie,
+  armee=()=>S.armies.find(a=>a.franc&&!a.dead&&a.id===me()?.id),
+  hommes=a=>Math.round(a.units.reduce((s,u)=>s+u.men,0)),solde=a=>a.franc?capitaines.solde():Math.ceil(hommes(a)/6),
+  lieu=a=>a&&!a.ship&&!a.legs.length&&a.at!=null&&!N[a.at].col?N[a.at]:null,
+  distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
+  solo=()=>MONDE&&bnwOn()&&!MP.role&&!S.cur,
+  date=d=>{const c=cal(Math.floor(d));return (c.dm===1?'1ᵉʳ':c.dm)+' '+MONTHS[c.mo]},
+  cible=j=>j.general?S.armies.find(a=>a.id===j.general&&!a.dead&&!a.ship&&a.side===j.pays):N[NI[j.ville]],
+  actif=()=>!!(MONDE&&S?.compagnie&&ME()===LIB);
+ const style=document.createElement('style');
+ style.textContent=`
+ .cfBanner{border:1px solid #ac8a53;background:linear-gradient(90deg,#102127fa 4%,#102127bc 62%,#1110),url(carte/art/capitaine.png) 52% 30%/cover;padding:18px 20px;margin-bottom:12px}
+ .cfBanner b{display:block;font:23px Marcellus,serif;color:#ffdc9c;margin:5px 0}
+ .cfBanner small,#side .cfRibbon small,.cfCase small{color:#ddbb83;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+ .cfRibbon{flex:none;background:linear-gradient(110deg,#172d34,#101d23);border:1px solid #907347;padding:10px 12px;margin:5px 0 8px;border-radius:4px;font-size:14px}
+ .cfRibbon .row{margin:7px 0 0;gap:5px}.cfRibbon>b{display:block;margin-top:4px;color:#fff0cd}
+ .cfCase{border:1px solid #8a744e99;padding:12px 14px;background:#07172365;margin:9px 0;line-height:1.45}
+ .cfCase b{font-size:16px;color:#f4d69c}.cfCase .row{justify-content:space-between}
+ .cfCase input,.cfCase select{width:100%;font:16px 'Barlow Semi Condensed';padding:8px;background:#17282e;color:#fff0cd;border:1px solid #ac8a53;margin:6px 0}
+ body.cfCaptain:has(#modal:not([hidden])) #cfNav,body.cfCaptain:has(#chg) #cfNav,body.cfCaptain #nvDrop,body.cfCaptain #nvTodo,body.cfCaptain #nvBar,body.cfCaptain #butsTag{display:none!important}
+ #cfNav{display:none}body.cfCaptain #cfNav{display:flex;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);gap:5px;padding:6px 9px;background:#0e202bed;border:1px solid #b99861;border-radius:8px;z-index:14;max-width:98vw}
+ #cfNav button{display:flex;align-items:center;gap:6px;padding:9px 13px;color:#efd9ac;font-size:15px;white-space:nowrap}
+ #cfNav svg{width:16px;height:16px}body.cfCaptain #side:has(#cfBoard) .ui-head .ui-med,body.cfCaptain .ui-fac .ui-med{background:url(carte/art/capitaine.png) 80% 24% / 315% auto !important;border:2px solid #cda663!important;border-radius:50%;color:transparent!important;overflow:hidden!important}
+ body.cfCaptain .ui-fac .ui-med>*{display:none}
+ body.cfCaptain #aSplit,body.cfCaptain [data-popbox],body.cfCaptain .ua-ctab{display:none!important}
+ .cfCase .row{margin:3px 0!important}.cfCase{padding:8px 12px;margin:6px 0}
+ .cfRibbon{margin-right:16px}
+ @media(max-width:760px){#cfNav button{font-size:12px;padding:6px}#cfNav svg{display:none}}
+ `;
+ document.head.appendChild(style);
+ const nav=document.createElement('div');nav.id='cfNav';document.body.appendChild(nav);
+ nav.innerHTML=[['cfFind','helm','Ma compagnie'],['cfCareer','book','Carrière'],['cfJobs','scroll','Contrats'],['cfCamp','coin','Intendance'],['cfLog','book','Journal'],['cfMenu','menu','Partie']].map(([id,i,t])=>'<button type="button" id="'+id+'">'+ico(i,16)+t+'</button>').join('');
+ function centrer(a,z=3.1){if(!a)return;sel={a};preview=null;centerOn(a.x,a.y,z);renderAll()}
+ function note(t){log('<b>Compagnie</b> · '+esc(t));const c=me();if(c){c.journal.unshift([jour(),t]);c.journal.length=Math.min(60,c.journal.length)}}
+ function fermer(){closeModal();renderAll();save()}
+ function ecran(t,body){
+  S.paused=true;renderTop();
+  modal('<div class="cfBanner"><small>Monde &nbsp; · &nbsp; '+date(S.day)+' '+cal(jour()).year+'</small><b>'+t+'</b></div>'+body+'<div class="row"><button type="button" id="cfClose">Retour à la carte</button></div>');
+  $('cfClose').onclick=fermer;
+ }
+ function creation(peo,df){
+  modal(`<div class="cfBanner"><small>Brave New World · Monde · 1607</small><b>Compagnie libre</b>Une armée sans domaine, au service des puissances.</div>
+  <div class="cfCase"><label>Nom de l’armée<input id="cfName" maxlength="28" value="Les Loups du Brabant"></label>
+  <label>Nom du capitaine<input id="cfPatron" maxlength="32" value="Gabriel de Vaux"></label><label>Âge au départ<input type="number" id="cfAge" min="18" max="60" value="30"></label>
+  <label>Quartiers de départ<select id="cfBase">${['bruxelles','lille','anvers','paris','lyon','milan','lisbonne','larochelle','cadix','bristol','londres','amsterdam'].filter(id=>NI[id]!=null).map(id=>'<option value="'+id+'">'+N[NI[id]].n+' · '+sideName(N[NI[id]].o0)+'</option>').join('')}</select></label></div>
+  ${conseil5.creation()}
+  <p>Pour explorer le Nouveau Monde, choisissez un port comme Lisbonne ou La Rochelle. Pour rencontrer des compagnies libres, essayez Anvers ou Bruxelles.</p><p>36 hommes, 85 or et 12 jours de vivres. Les puissances sont toutes dirigées par l’ordinateur. Utilisez les mêmes routes et ordres que les armées royales.</p>
+  <p class="sub">Une nouvelle campagne remplace la sauvegarde de cette édition.</p>
+  <div class="row"><button id="cfCancel">Retour</button><button class="go" id="cfGo">Prendre le commandement</button></div>`);
+  $('cfCancel').onclick=openStart;
+  $('cfGo').onclick=()=>{
+   const nom=$('cfName').value.replace(/[^\p{L}\p{M}\p{N} ’'.-]/gu,'').trim()||'Les Loups du Brabant',id=$('cfBase').value;
+   const patron=$('cfPatron').value,ans=$('cfAge').value,maison=conseil5.options();
+   scenGo(()=>{start1607('esp',df);closeModal();prendre(nom,id,null,patron,maison.famille?Math.max(42,+ans):ans,maison)},null,'esp',df);
+  };
+ }
+ function prendre(nom,id,existante=null,patron,ans,options){
+  // Identité indépendante pour la vue, les ordres et les batailles. Pas de capitale
+  // ni de siège au conseil des puissances. Les sept souverains gardent leur IA.
+  S.pw[LIB]={n:'Compagnie libre',c:[183,52,42]};powStatic();FAC[LIB].n=S.pw[LIB].n;
+  S.hum=[LIB];MY=LIB;S.gi[LIB]=0;S.gold[LIB]=existante?68:85;
+  for(const side of sidesList())setRel(LIB,side,'paix');
+  for(const f in S.fac)S.fac[f][LIB]=0;
+  const a=existante||scenArmy(LIB,id,[['cfranche',1]],nom,{franc:1,mor:80});
+  if(existante){
+   a.side=LIB;a.franc=1;delete a.louee;a.inG=false;a.ai=null;a.qh=false;
+   const g=genOf(a);if(g)g.side=LIB;
+  }else{a.units[0].men=36;a.food=12}
+  S.compagnie={id:a.id,nom,renom:0,contrat:null,journal:[],accompli:{},origine:id};
+  carriere3.etat();carriere3.fiche(a.units[0]).pays=ownerN(a.at);
+  S.started=true;S.paused=true;
+  libres.rapports();if(!existante)S.log=[];syncGens();note(nom+' · Quartiers à '+N[a.at].n+'. Clic droit pour marcher.');
+  capitaines.creer(patron,ans);maisons5.creer(options||{});mandats5.registre();direction5.societe();affaires6.registre();place6.bourse();if(typeof traditions11!=='undefined')traditions11.liste();computeVis();centrer(a);save();
+ }
+ function grain(n,delta=0){
+  const m=marches22;
+  if(!n||!m.lieu(n)||!sidesList().includes(ownerN(n.i)))return null;
+  const side=ownerN(n.i),R=S.marches22||(S.marches22=m.present());
+  const v=R.villes[n.id]||{id:n.id,side,besoin:m.foyer(n),stock:m.ouverture(n)};
+  if(delta){
+   if(v.stock[0]+delta<0)return null;
+   v.stock[0]+=delta;R.villes[n.id]=v;
+   if(R.pays[side]&&v.side===side)R.pays[side].stock[0]+=delta;
+   if(v.prix)v.prix[0]=m.prix(0,v.stock[0],v.besoin[0]);
+  }
+  return {q:v.stock[0],prix:Math.ceil(m.prix(0,v.stock[0],v.besoin[0])/50)};
+ }
+ function recrues(a,n){return n&&!S.siege[n.id]?Math.max(0,Math.floor(Math.min((carriere3.present('lieutenant')?18:12)+(etablissements8.present(n.id,'caserne')?6:0),popGet(n),UT.cfranche.men-a.units[0].men))):0}
+ function camp(){
+  const a=armee();if(!a)return relever();
+  const n=lieu(a),g=grain(n),r=recrues(a,n),p=g?.prix||7;
+  ecran('Intendance · '+esc(a.name),`<p>${hommes(a)} hommes · ${Math.round(S.gold[LIB])} or · ${foodDays(a)} jours de vivres · ${solde(a)} or de solde le ${date(jour()+7-jour()%7)}.</p>`+
+  (n?`<div class="cfCase"><small>${esc(sideName(ownerN(n.i))||'Terre libre')}</small><br><b>${n.n}</b> · ${Math.floor(popGet(n))} mobilisables
+  <p>Les volontaires viennent de la réserve de population de la ville. L’effectif maximal d’une compagnie franche est de ${UT.cfranche.men} hommes.</p>
+  <button class="go" id="cfHire" ${!r||S.gold[LIB]<r?'disabled':''}>Recruter ${r} hommes · ${r} or</button></div>
+  <div class="cfCase"><b>Ravitaillement</b> · ${g?(g.q/10).toLocaleString('fr-FR')+' lots de grains au marché':'provisions locales'}
+  <p>${g?'Un lot sera retiré des stocks de '+n.n+'. ':''}Vos bagages peuvent contenir jusqu’à ${Math.floor(armyFoodMax(a))} jours de vivres.</p>
+  <button id="cfBuy" ${S.gold[LIB]<p||a.food>=armyFoodMax(a)||(g&&g.q<10)||S.siege[n.id]?'disabled':''}>Acheter jusqu’à 7 jours · ${p} or</button></div>`:'<p>Rejoignez une ville et arrêtez votre marche pour acheter des vivres ou recruter. Les ordres ordinaires de l’armée restent accessibles.</p>'));
+  officiers.acces();if($('cfHire'))$('cfHire').onclick=()=>{
+   const k=recrues(a,n);if(!k||S.gold[LIB]<k||lieu(a)!==n)return;
+   const got=popTake(LIB,n.i,k,false,true);a.units[0].men+=got;S.gold[LIB]-=got;
+   note(n.n+' · '+got+' volontaires rejoignent vos rangs.');save();camp();
+  };
+  if($('cfBuy'))$('cfBuy').onclick=()=>{
+   if(lieu(a)!==n||S.gold[LIB]<p||a.food>=armyFoodMax(a)||(g&&!grain(n,-10)))return;
+   S.gold[LIB]-=p;a.food=Math.min(armyFoodMax(a),a.food+7*a.units.length);
+   note('Ravitaillement à '+n.n+' · −'+p+' or.');save();camp();
+  };
+ }
+
+
+ function offres(a,general){
+  const c=me(),n=lieu(a),offres=[],valid=s=>sidesList().includes(s)&&S.gold[s]>15;
+  const liste=S.armies.filter(b=>!b.dead&&!b.ship&&!b.g&&!b.franc&&!b.louee&&valid(b.side)&&distance(a,b)<430&&!ncArmy(b)).sort((x,y)=>distance(a,x)-distance(a,y));
+  const propose=j=>{
+   if(ambassades6.interdit(j.pays))return;
+   j.cle=j.type+'-'+(j.general||j.ville);
+   if((c.accompli[j.cle]||0)>jour())return;
+   j.prime+=2*capitaines.bonus('cour')+Math.min(20,c.renom)+(carriere3.present('secretaire')?6:0);if(S.gold[j.pays]>=j.prime)offres.push(j);
+   else if(j.type==='blé'){j.prive=true;j.prime=16;offres.push(j)}
+  };
+  if(n&&sidesList().includes(ownerN(n.i))){
+   const pays=ownerN(n.i);
+   if(grain(n)?.q>=10){
+    const voisins=N.filter(b=>b!==n&&!b.col&&ownerN(b.i)===pays&&distance(n,b)<300&&marches22.lieu(b)&&!S.siege[b.id]).sort((x,y)=>distance(x,n)-distance(y,n));
+    for(const b of voisins.slice(0,5)){
+     const p=plan(a,b.x,b.y,b.i);
+     if(!p?.legs?.length)continue;
+     propose({type:'blé',pays,depart:n.id,ville:b.id,titre:'Le convoi '+deN(b.n),prime:22+Math.ceil(p.days)*3,fin:jour()+Math.ceil(p.days)+6,
+      detail:'Transportez un lot de grains de '+n.n+' vers le marché '+deN(b.n)+'. Environ '+Math.ceil(p.days)+' j par les routes actuelles.'});
+     if(offres.length)break;
+    }
+   }
+   if(S.armies.some(b=>b.g&&b.at===n.i&&b.side===pays))propose({type:'garde',pays,ville:n.id,titre:'Service de garde à '+n.n,prime:23,fin:jour()+10,reste:7,
+    detail:'Passez 7 jours sur place. La garnison gagne 8 de moral et vous fournit les repas de garde.'});
+  }
+  const vus=new Set();
+  for(const b of liste){
+   if((general&&b.id!==general.id)||vus.has(b.side))continue;vus.add(b.side);
+   const front=foesOf(b.side).length>0;
+   propose({type:front?'front':'liaison',pays:b.side,general:b.id,titre:(front?'Campagne ':'Auprès ')+deN(b.name),
+    prime:front?94:33+Math.floor(distance(a,b)/10),fin:jour()+14+Math.ceil(distance(a,b)/12),reste:front?7:3,
+    detail:'Accompagnez '+b.name+' à moins de 15 km pendant '+(front?7:3)+' jours. Son armée gagnera 5 de moral.'+(front?' Vous partagerez ses guerres jusqu’à la fin du contrat.':'')});
+   if(vus.size===3)break;
+  }
+  return offres;
+ }
+ function signer(a,j){
+  if(couronnes10.oblige()||guerres8.actuel()||ambassades6.interdit(j.pays)||mandats5.registre().litige||me().contrat||(!j.prive&&S.gold[j.pays]<j.prime))return;
+  if(j.depart&&!grain(N[NI[j.depart]],-10))return;
+  if(!j.prive)S.gold[j.pays]-=j.prime;me().contrat=j;
+  if(j.type==='front'){for(const k of sidesList())setRel(LIB,k,atWar(j.pays,k)?'guerre':'paix');libres.rapports()}
+  note(j.titre+' · '+(j.prive?'La guilde':sideName(j.pays))+' réserve '+j.prime+' or.');save();contrats();
+ }
+ function regler(ok,raison){
+  const c=me(),j=c.contrat;if(!j)return;
+  if(j.type==='mandat')return mandats5.fin(false,raison);
+  if(j.type==='charte')return chartes.clore(false,raison);
+  if(j.type==='commission')return libres.fin(j,false,raison);
+  officiers.fidelite(ok?5:-12);c.contrat=null;c.accompli[j.cle]=jour()+21;
+  if(j.type==='front'){for(const k of sidesList())setRel(LIB,k,'paix');libres.rapports()}
+  if(ok){
+   if(typeof traditions11!=='undefined')traditions11.fait(armee(),j.titre,0,true);
+   S.gold[LIB]+=j.prime;c.renom+=2;carriere3.merite(j.prive?null:j.pays);
+   note(j.titre+' · +'+j.prime+' or, +2 de renom. '+raison);
+  }else{
+   if(!j.prive)S.gold[j.pays]+=j.prime;c.renom=Math.max(0,c.renom-2);
+   if(j.depart)grain(N[NI[j.depart]],10);
+   note(j.titre+' · '+raison+' Prime rendue à '+(j.prive?'la guilde':sideName(j.pays))+'.');
+  }
+  S.paused=true;renderAll();save();
+ }
+ function mission(a,d){
+  const j=me().contrat;if(!j||j.type==='mandat'||j.type==='commission'||j.type==='charte')return;
+  const t=cible(j);
+  if(!t||(!j.general&&ownerN(t.i)!==j.pays))return regler(false,'Objectif perdu.');
+  if(jour()>j.fin)return regler(false,'Délai dépassé.');
+  if(j.general){
+   if(j.type==='front'){
+    if(!foesOf(j.pays).length)return regler(true,'La paix est signée.');
+    for(const k of sidesList())setRel(LIB,k,atWar(j.pays,k)?'guerre':'paix');
+   }
+   if(d&&distance(a,t)<=15&&--j.reste===0){
+    t.mor=Math.min(100,(t.mor||70)+5);regler(true,t.name+' a reçu votre soutien.');
+   }
+  }else if(lieu(a)===t){
+   if(j.type==='blé'){
+    grain(t,10);regler(true,'Un lot livré au marché '+deN(t.n)+'.');
+   }else if(d){
+    a.food=Math.min(armyFoodMax(a),a.food+a.units.length);
+    const g=S.armies.find(b=>b.at===t.i&&b.g&&b.side===j.pays);
+    if(!g)return regler(false,'Garnison dispersée.');
+    if(--j.reste===0){g.mor=Math.min(100,(g.mor||70)+8);regler(true,'Garnison renforcée.')}
+   }
+  }
+ }
+ function contrats(general=null){
+  if(couronnes10.oblige()&&!S.compagnie.contrat)return salon6.ouvrir('suzerain');
+  const a=armee();if(!a)return relever();
+  if(S.compagnie.maison?.etat)return table4.ouvrir('etat');
+  if(typeof conflits11!=='undefined'&&conflits11.actuel())return salon6.ouvrir('conflits');
+  if(mandats5.registre().litige)return conseil5.ouvrir('monde',mandats5.registre().litige.id);
+  if(me().contrat?.type==='mandat')return conseil5.ouvrir('mandats');
+  if(chartes.enCours())return salon3.ouvrir('mer');
+  if(me().contrat?.type==='commission')return libres.service();
+  const j=me().contrat,options=j?[j]:offres(a,general).filter(o=>!general||o.general===general.id);
+  ecran(j?'Ordre de mission':'Contrats · '+esc(where(a)),
+   (options.length?'':'<p>Aucun mandat ici. Faites halte dans une ville ou rapprochez-vous d’une armée de campagne.</p>')+
+   options.map((o,i)=>{
+    const t=cible(o),dist=t?Math.round(distance(a,t)):0;
+    return `<div class="cfCase"><small>${esc(o.prive?'Guilde locale':sideName(o.pays))} · ${o.prime} or · jusqu’au ${date(o.fin)}</small><br><b>${esc(o.titre)}</b>
+    <div>${esc(o.detail)}</div><div class="row"><span>${t?dist+' km à vol d’oiseau':'Cible perdue'}${j?.reste?' · '+j.reste+' j de service restants':''}</span>
+    ${!j?'<button class="go" data-signer="'+i+'">Signer</button>':t&&dist>0?'<button class="go" id="cfOrder">Marcher vers l’objectif</button>':'<button class="go" id="cfTime">Reprendre le temps</button>'}</div></div>`;
+   }).join('')+(j?'<button id="cfBreak">Rompre · −2 de renom</button>':'<p class="sub">L’employeur réserve la prime sur son propre trésor. Un seul contrat à la fois. Les généraux se déplacent sous les ordres de leur souverain.</p>'));
+  if(!j){libres.lien(general);$('mcard').querySelector('.cfBanner').insertAdjacentHTML('afterend','<button id="c5offres">Expéditions et mandats territoriaux</button>');$('c5offres').onclick=()=>conseil5.ouvrir('mandats')}
+  for(const b of $('mcard').querySelectorAll('[data-signer]'))b.onclick=()=>signer(a,options[+b.dataset.signer]);
+  if($('cfOrder'))$('cfOrder').onclick=()=>{
+   const t=cible(j);sel={a};preview=null;
+   const ok=t&&order(a,t.x,t.y,j.general?t.at:t.i);fermer();
+   if(ok){S.paused=false;note('En marche · '+j.titre+'.')}else note('Pas de route terrestre disponible. Rapprochez-vous manuellement.');
+   renderAll();save();
+  };
+  if($('cfTime'))$('cfTime').onclick=()=>{fermer();S.paused=false;renderTop()};
+  if($('cfBreak'))$('cfBreak').onclick=()=>{regler(false,'Engagement rompu.');fermer()};
+ }
+ function passation(a){
+  const n=lieu(a);
+  if(!n||!solo()||!a.louee||!isMine(a)||a.units.length!==1||a.units[0].t!=='cfranche')return;
+  ecran('Prendre la tête de la compagnie',`<p>Vous quittez le gouvernement de votre puissance. L’ordinateur prend la relève. Vous gardez la carte, la date et cette armée de ${hommes(a)} hommes à ${n.n}. Les 68 or versés à l’engagement constituent votre caisse.</p>
+  <p>Vous devenez indépendant et neutre. Ce changement de rôle est définitif dans cette sauvegarde.</p>
+  <button class="go" id="cfAcceptRole">Quitter la Couronne et devenir capitaine</button>`);
+  $('cfAcceptRole').onclick=()=>{
+   if(!a.louee||!isMine(a)||!solo()||lieu(a)!==n)return;
+   closeModal();prendre(a.name,n.id,a);
+  };
+ }
+ function engager(a){
+  const n=lieu(a);if(!n||ownerN(n.i)!==ME()||!isMine(a))return;
+  const nb=UT.cfranche.men,prix=68;
+  ecran('Engager une compagnie libre',`<div class="cfCase"><small>${n.n} · ${sideName(a.side)}</small><br><b>Compagnie franche · ${nb} hommes</b>
+   <p>Les hommes passent sous vos ordres pour le reste de la campagne. Ils forment une armée autonome, à côté de ${esc(a.name)}. La levée retire ${nb} hommes des réserves de la ville et la Couronne assume leur entretien ordinaire.</p>
+   <p>${Math.floor(popGet(n))} hommes mobilisables · Trésor de ${Math.floor(S.gold[a.side])} or.</p>
+   <button class="go" id="cfRaise" ${S.gold[a.side]<prix||popGet(n)<nb?'disabled':''}>Engager · ${prix} or</button></div>`);
+  $('cfRaise').onclick=()=>{
+   if(S.gold[a.side]<prix||popGet(n)<nb||lieu(a)!==n||ownerN(n.i)!==ME())return;
+   popTake(a.side,n.i,nb,false,false);S.gold[a.side]-=prix;
+   const b=scenArmy(a.side,n.id,[['cfranche',1]],'Les Francs '+deN(n.n),{louee:1,mor:80});
+   log(esc(b.name)+' · '+nb+' hommes passent sous les ordres de '+sideName(a.side)+'.');
+   closeModal();centrer(b,view.s);save();
+  };
+ }
+ function relever(){
+  if(armee())return;
+  ecran('Rallier les survivants','<p>Votre compagnie a été dispersée. Douze fidèles attendent à votre point de départ. Vous perdez votre renommée.</p><button class="go" id="cfRally">Rassembler les hommes</button>');
+  $('cfRally').onclick=()=>{
+   if(armee())return;
+   const c=me(),a=scenArmy(LIB,c.origine,[['cfranche',1]],c.nom,{franc:1,mor:50});
+   a.units[0].men=12;a.food=7;
+   if(c.contrat)regler(false,'Compagnie dispersée.');
+   c.id=a.id;c.renom=0;
+   closeModal();computeVis();centrer(a);save();
+  };
+ }
+ const jour0=daily;
+ daily=function(d){
+  const r=jour0.apply(this,arguments);
+  if(!actif()||S.cur||S.over)return r;
+  const a=armee(),c=me();if(c.dernier>=d)return r;
+  c.dernier=d;
+  if(!a){S.paused=true;if(c.contrat)regler(false,'Compagnie dispersée.');note('Cliquez sur Ma compagnie pour rallier les survivants.');save();return r}
+  if(d%7===0){
+   const prix=solde(a),verse=Math.min(S.gold[LIB],prix);S.gold[LIB]-=verse;
+   if(verse<prix){
+    officiers.fidelite(-30);a.mor=Math.max(0,a.mor-15);
+    for(const b of [a,...capitaines.troupes()]){
+      for(const u of b.units)u.men*=.85;if(b!==a)b.mor=Math.max(0,b.mor-15);cleanArmy(b)
+    }note('Solde impayée. Désertions et baisse du moral.');S.paused=true;
+   }else{officiers.fidelite(3);note('Solde versée · −'+verse+' or.');}
+  }
+  mission(a,d);save();return r;
+ };
+ function journal(){ecran('Journal de la compagnie',me().journal.map(([d,t])=>'<p><b>'+date(d)+'</b> · '+esc(t)+'</p>').join(''))}
+ function suivi(a){
+  const j=me().contrat;
+  if(me().maison?.etat)return table4.ruban();
+  if(j?.type==='mandat')return mandats5.ruban(j);
+  if(j?.type==='charte')return salon3.ruban(j);
+  if(j?.type==='commission')return libres.ruban(j);
+  return `<div class="cfRibbon"><small>Compagnie libre · Renom ${me().renom}</small>
+    <b>${j?esc(j.titre)+' · '+j.prime+' or':'Libre de tout engagement'}</b>
+    ${j?'Avant le '+date(j.fin+1)+' · '+esc(j.prive?'Guilde locale':sideName(j.pays)):solde(a)+' or de solde le '+date(jour()+7-jour()%7)+' · '+Math.round(S.gold[LIB])+' or en caisse'}
+    <div class="row"><button class="go" id="cfBoard">${j?'Ordre de mission':'Voir les contrats'}</button><button id="cfStock">Recruter et ravitailler</button></div></div>`;
+ }
+ const side0=renderSide;renderSide=function(){
+  const result=side0.apply(this,arguments),a=sel?.a,el=$('side');
+  if(!solo()||!el||el.querySelector('.cfRibbon'))return result;
+  const chef=actif()&&armee();
+  if(chef&&!chef.ship&&(sel?.n!=null||a&&!a.dead&&!isMine(a)&&visOfArmy(a)===2)){
+   const n=sel.n!=null?N[sel.n]:null,t=n||a,ici=n&&lieu(chef)===n;
+   if(t.col||t.ship)return result;
+   const proche=!n&&!a.g&&distance(chef,a)<=430&&sidesList().includes(a.side);
+   const buttons=(ici?'<button id="cfLocal">Recruter et ravitailler</button>':'<button id="cfJoin">Y conduire la compagnie</button>')+
+    (ici||proche?'<button class="go" id="cfMeet">'+(me().contrat?'Ordre de mission':ici?'Contrats locaux':'Proposer ses services')+'</button>':'');
+   el.insertAdjacentHTML('afterbegin','<div class="cfRibbon"><small>'+esc(chef.name)+' · '+Math.round(distance(chef,t))+' km</small><b>'+esc(n?n.n:a.name)+'</b><div class="row">'+buttons+'</div></div>');
+   if($('cfLocal'))$('cfLocal').onclick=camp;
+   if($('cfMeet'))$('cfMeet').onclick=()=>contrats(n?null:a);
+   if($('cfJoin'))$('cfJoin').onclick=()=>{
+    if(t.dead||t.ship)return;
+    const ok=order(chef,t.x,t.y,n?n.i:t.at);sel={a:chef};preview=null;
+    if(ok)libres.manuel(chef);
+    note(ok?'Ordre de marche vers '+(n?n.n:t.name)+'.':'Aucun passage terrestre disponible.');
+    renderAll();save();
+   };
+   return result;
+  }
+  if(!a||a.dead||!isMine(a)||a.g)return result;
+  const bar=el.querySelector('.ua-tabs')||el.querySelector('.ua-head');
+  const html=a.franc?suivi(a):me()?'':a.louee?'<div class="cfRibbon"><small>Compagnie libre · Au service de la Couronne</small><div class="row">'+(lieu(a)&&a.units.length===1&&a.units[0].t==='cfranche'?'<button id="cfRole">Incarner son capitaine</button>':'Rassemblez la compagnie seule dans une ville pour en prendre la tête.')+'</div></div>':lieu(a)&&ownerN(a.at)===a.side?'<div class="cfRibbon"><button id="cfRent">Engager une compagnie libre</button></div>':'';
+  if(html)(bar||el).insertAdjacentHTML(bar?'beforebegin':'afterbegin',html);
+  if($('cfBoard'))$('cfBoard').onclick=()=>contrats();
+  if($('cfStock'))$('cfStock').onclick=camp;
+  if($('cfRent'))$('cfRent').onclick=()=>engager(a);
+  if($('cfRole'))$('cfRole').onclick=()=>passation(a);
+  return result;
+ };
+ const top0=renderTop;renderTop=function(){
+  const r=top0.apply(this,arguments);
+  document.body.classList.toggle('cfCaptain',actif());
+  if(actif()){
+   const a=armee();
+   $('gold').innerHTML='<div class="ui-r">'+ico('coin',18)+'<b>'+Math.round(S.gold[LIB])+' or</b></div><div class="ui-r">'+ico('helm',18)+'<b>'+(a?capitaines.effectif():0)+'</b></div><div class="ui-r"><b>'+(a?foodDays(a):0)+' j</b></div>';
+  }
+  return r;
+ };
+ $('cfFind').onclick=()=>armee()?centrer(armee(),armee().ship ? .65 : Math.max(2,view.s)):relever();
+ $('cfJobs').onclick=()=>contrats();$('cfCamp').onclick=camp;$('cfLog').onclick=journal;$('cfMenu').onclick=()=>$('bMenu').click();
+ const al=afterLoad;afterLoad=function(){if(S?.compagnie){MY=LIB;powStatic()}
+  const r=al.apply(this,arguments);if(actif()&&!S.cur&&armee())centrer(armee());return r};
+ const arrive0=arrive;arrive=function(a){
+  if((a.franc||a.det4)&&mandats5.siege(a))return arrive0.apply(this,arguments);
+  if(a.det4){if(!a.camp10&&!a.legs.length){S.paused=true;note(a.name+' · halte '+(a.at==null?'en campagne':'à '+N[a.at].n)+'.');renderAll();save()}return}
+  if(!a.franc)return arrive0.apply(this,arguments);
+  if(!a.legs.length&&!libres.emploi(a)?.auto){S.paused=true;note('Halte '+(a.at==null?'en campagne':'à '+N[a.at].n)+'.');mission(a,0);renderAll();save()}
+ };
+ addEventListener('pagehide',()=>{if(actif()&&!S.cur&&solo())save()});
+ const try0=tryOrder;
+ tryOrder=function(){
+  const a=actif()&&(sel?.a?.det4?sel.a:armee()),route=a?.legs;
+  const r=try0.apply(this,arguments);
+  if(a&&a.legs!==route){if(libres.manuel(a))renderAll();save()}
+  return r;
+ };
+ document.addEventListener('click',e=>{
+  if(actif()&&e.target.closest?.('#aHalt')){
+   const a=sel?.a;if(a?.camp10&&!a.ship){campagnes10.fin(campagnes10.dossier(a),false,'Halte manuelle');renderAll();save()}
+   else if(libres.manuel(a)){renderAll();save()}
+  }
+ });
+ return {creation,actif,solo,armee,jour,grain,solde,lieu,distance,hommes,date,centrer,note,fermer,ecran,contrats,camp};
+})();

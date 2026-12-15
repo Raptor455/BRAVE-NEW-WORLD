@@ -1,0 +1,196 @@
+/* Les quatre volets utilisent la même sélection, la même caisse et la même horloge. */
+const table4=(()=>{
+ const {armee,jour,actif,hommes,lieu,centrer,distance,fermer,ecran,date}=cf1607;
+ const C=carriere3,M=capitaines,m=M.maison,H=commerce4,P=politique4;
+ const style=document.createElement('style');
+ style.textContent=`
+ body.cfCaptain #aMerge,body.cfCaptain #aSplit{display:none!important}
+ #cfNav #cfMaison{background:linear-gradient(#29605b,#163435);border-color:#b99a5c}
+ .c4 select,.c4 input{font:inherit;background:#0b1c21;color:#ffe4ad;border:1px solid #9f845b;padding:7px;max-width:100%}
+ .c4 .c4tal{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #90734680;padding-top:9px}
+ .c4 .c4tal button{min-width:76px}
+ .c4 .c4seal{float:right;height:72px;width:72px;display:grid;place-items:center;border-radius:50%;border:3px double #edc58c;background:radial-gradient(#8c4334,#421c1d);color:#ffe2a6;font:28px Marcellus,serif}
+ .c4 .c4go{color:#8ce3c4}.c4 label{display:block;margin:6px 0}
+ .c4 .c4forms{display:flex;flex-wrap:wrap;gap:8px}.c4 .c4forms>*{flex:1;min-width:130px}
+ .c4 .c4forms select{width:100%}.c4 .c3box{min-width:0;overflow-wrap:anywhere}
+ .c4 .c3nav button{min-width:120px}
+ @media(max-width:1070px){body.cfCaptain #cfNav{flex-wrap:wrap;justify-content:center;width:max-content}#cfNav button{padding:6px}}
+ `;document.head.appendChild(style);
+ const onglets=[['chef','Capitaine'],['armees','Détachements'],['flotte','Commerce'],['etat','Domaines']];
+ const or=()=>Math.floor(S.gold.franc);
+ const ligne=s=>'<p>'+s+'</p>',info=s=>'<p class="c3info">'+s+'</p>',row=s=>'<div class="row">'+s+'</div>';
+ const box=(sur,t,s)=>'<section class="c3box"><div class="c3i">'+sur+'</div><h3>'+t+'</h3>'+s+'</section>';
+ const cols=(x,y)=>'<div class="c3grid"><div>'+x+'</div><div>'+y+'</div></div>';
+ const barre=(x,t)=>'<div class="c3bar"><div style="width:'+Math.min(100,100*x/t)+'%"></div></div>';
+ const liste=(id,opts)=>'<select id="'+id+'">'+opts.map(([v,l])=>'<option value="'+v+'">'+esc(l)+'</option>').join('')+'</select>';
+ const sit=a=>a.ship?'En mer':lieu(a)?.n||(!a.legs.length?'En campagne':'En marche');
+ const voir=x=>{fermer();centerOn(x.x,x.y,6);renderAll()};
+ function ouvrir(k='chef',msg=''){
+  if(!actif()||S.cur)return;
+  renderSide();
+  const a=armee();if(!a)return $('cfFind').click();
+  const n=lieu(a),x=M.chef(),e=m().etat,off=C.listeOff(),postes=C.etat().postes;
+  const actions=[],init=[];
+  function btn(id,t,fn,non=false,go=false){
+   actions.push([id,fn]);return `<button type="button" id="${id}" ${non?'disabled':''} class="${go?'go':''}">${t}</button>`;
+  }
+  const changer=(f,ret=k)=>()=>{f();ouvrir(ret)};
+  const sous=fn=>()=>{fermer();fn()};
+  function confirmer(t,texte,fn){
+   ecran(t,ligne(texte)+row('<button id="c4oui">Confirmer</button><button class="go" id="c4non">Annuler</button>'));
+   $('c4non').onclick=()=>ouvrir(k);$('c4oui').onclick=changer(fn);
+  }
+  function personnage(){
+   const blessure=woundOf(genOf(a)),her=M.heritier(),init=x.nom.split(/\s+/);
+   let h=box('Commandement · '+M.age(x)+' ans','<span class="c4seal">'+esc(init[0][0]+(init.length>1?init.at(-1)[0]:'')).toUpperCase()+'</span>'+esc(x.nom),
+    ligne((jour()-x.debut)+' jours de service · '+esc(sit(a)))+
+    (blessure?ligne('Convalescence · '+blessure+' j')+btn('c4soin','Soigner · 6 or',changer(M.soigner),!n||or()<6||x.soins===genOf(a).wound)+info('En ville, jusqu’à 8 jours gagnés par blessure.'):'<span class="c4go">En bonne santé</span>'));
+   h+=box(x.experience+' points d’expérience · 1 talent tous les 2 points','Talents à répartir · '+x.points,
+    [['gestion','Intendance','−1 or de solde hebdomadaire'],['cour','Négociation','+2 or par contrat ou quinzaine'],['mer','Navigation','+10 % de vitesse en mer']].map(([id,t,s])=>
+    '<div class="c4tal"><div><b>'+t+' · '+x.talents[id]+'/2</b><br>'+s+' par rang</div>'+btn('c4'+id,'+ 1 rang',changer(()=>M.talent(id)),!x.points||x.talents[id]===2)+'</div>').join(''));
+   const droite=box('Relations personnelles','Conseil des officiers',
+    off.map((o,i)=>ligne('<b>'+esc(o.nom)+'</b> · '+(o.role||({quartier:'Quartier-maître',lieutenant:'Lieutenant',secretaire:'Secrétaire aux contrats'})[o.cle])+'<br>Fidélité '+o.loyaute+' / 100'+(M.lie(o.cle)?' · en détachement':o===her?' · héritier désigné':''))+barre(o.loyaute,100)+
+     row(btn('c4don'+i,'Gratifier · 6 or',changer(()=>M.remercier(o.cle)),!n||M.lie(o.cle)||o.present===jour()||o.loyaute>=100||or()<6)+
+      btn('c4choix'+i,'Désigner',changer(()=>M.designer(o.cle)),!!m().etat?.loi9||!n||M.lie(o.cle)||o===her||o.loyaute<70))).join('')+
+    info('En ville, une gratification par jour donne 10 de fidélité. À 70, un officier présent peut vous succéder.')+
+    btn('c4off','Rencontrer les officiers',()=>officiers.ouvrir(),!n,!off.length))+
+    box('Transmission','Relève · '+(her?esc(her.nom):'à désigner'),
+     ligne('Le successeur conserve le trésor, les hommes et les domaines. Il débute avec un talent lié à son métier.')+
+     info('Passation en ville, hors contrat. En cas de décès sans héritier, un capitaine de remplacement prend la tête de la troupe.')+
+     btn('c4pass','Céder le commandement…',()=>confirmer('Passer le commandement','Le départ de '+esc(x.nom)+' est définitif. '+esc(her.nom)+' quittera le conseil et prendra la tête de la compagnie.',()=>M.transmettre()),!n||!her||S.compagnie.contrat||maisons5.famille().crise||maisons5.famille().loi!=='officiers',!!her)+
+     row(btn('c5dyn','Famille et succession',()=>conseil5.ouvrir('maison')))+m().anciens.slice(0,3).map(o=>ligne(esc(o.nom)+' · '+o.age+' ans · '+(o.mort?'décès':'retraite'))).join(''));
+   return cols(h,droite);
+  }
+  function armees(){
+   const tr=M.troupes(),dispo=off.filter(o=>o.loyaute>=50&&!M.lie(o.cle)&&x.heritier!==o.cle);
+   const gauche=box('Bannière · '+esc(sit(a)),esc(a.name),ligne(hommes(a)+' hommes · '+a.units.length+' régiment(s)')+
+    btn('c4main','Localiser',sous(()=>centrer(a))))+
+    box('Déléguer un commandement','Former un détachement',
+     ligne('Confiez un régiment et sa part de vivres à un officier. Son salaire reste dû et la bannière perd son bonus pendant l’absence.')+
+     (dispo.length?liste('c4cadre',dispo.map(o=>[o.cle,o.nom+' · '+o.loyaute+'/100'])):info('Il faut un officier présent, sans droit de succession, avec au moins 50 de fidélité.'))+
+     '<label>Régiment à transférer</label>'+liste('c4unite',a.units.map((u,i)=>[i,(i+1)+' · '+UT[u.t].n+' · '+Math.round(u.men)+' hommes']))+
+     info('En ville, hors siège et hors contrat. Gardez au moins un régiment sous la bannière.')+
+     row(btn('c4det','Détacher',changer(()=>M.detacher($('c4cadre').value,+$('c4unite').value)),!dispo.length||a.units.length<2||!n||S.siege[n.id]||S.compagnie.contrat,true)+btn('c4leve','Ouvrir Carrière',()=>salon3.ouvrir('terre'))));
+   const droite=tr.map((b,i)=>box('Détachement · '+esc(sit(b)),esc(b.name),
+    ligne(hommes(b)+' hommes · moral '+Math.round(b.mor)+' · '+Math.floor(aFood(b)/b.units.length)+' j de vivres')+
+    ligne('À '+Math.round(distance(a,b))+' km de la bannière')+
+    row(btn('c4vue'+i,'Commander',sous(()=>centrer(b)),false,true)+btn('c4ret'+i,'Rappeler',()=>{if(!M.rappel(b))ouvrir(k,'Aucun itinéraire vers la bannière.')},a.ship||b.ship||distance(a,b)<=3))+
+    row(btn('c4viv'+i,'Vivres · 6 or',changer(()=>M.ravitailler(b)),!lieu(b)||or()<6||aFood(b)>=armyFoodMax(b)||S.siege[b.at==null?'':N[b.at].id])+
+    btn('c4fus'+i,'Réunir',changer(()=>M.fusion(b)),a.ship||b.ship||a.legs.length||b.legs.length||distance(a,b)>3||a.units.length+b.units.length>MAXU)))).join('');
+   return cols(gauche,droite+box('Sur la carte','Ordres séparés',ligne('Sélectionnez un détachement puis faites un clic droit sur sa destination. « Rappeler » le ramène à la position actuelle du capitaine.')+info('Réunissez vos troupes à l’arrêt, à moins de 3 km, dans la limite de '+MAXU+' régiments.')));
+  }
+  function commerce(){
+   let gauche=H.navires().map((s,i)=>{
+    const c=H.convoi(s);
+    if(c)return box('En mer · '+Math.round(100*c.t/c.km)+' %',esc(s.nom),
+     ligne(esc(c.an)+' → '+esc(c.bn)+' · '+Math.ceil((c.km-c.t)/comSpd(c))+' j environ')+barre(c.t,c.km)+ligne(c.attente!=null?'En attente devant le port':comVal(c.cargo)?esc(comCargoTxt(c.cargo)):'Sur lest')+btn('c4trace'+i,'Suivre sur la carte',()=>voir(c)));
+    const z=lignes8.reserve(s);if(z)return box('Ligne régulière',esc(s.nom),ligne(esc(comNode(z.a).n)+' ↔ '+esc(comNode(z.b).n))+btn('c4ligne'+i,'Gérer la ligne',()=>salon6.ouvrir('lignes',z.id)));
+    const b=comNode(s.port),d=H.depot(s.port),ports=H.destinations(s),g=Object.keys(d.stock).filter(k=>d.stock[k]>0);
+    let h=ligne(s.trajets+' traversée(s) achevée(s)');
+    if(ports.length&&H.ouvert(b)){
+     h+='<div class="c4forms"><label>Destination'+liste('c4port'+i,ports.map(b=>[b.id,b.n]))+'</label><label>Chargement'+liste('c4lot'+i,[...g.map(k=>[k,MCH[k].n]),['','Sur lest']])+'</label></div><div id="c4prix'+i+'"></div>'+
+       row(btn('c4mer'+i,'Appareiller',()=>{const ok=H.expedier(s,comNode($('c4port'+i).value),$('c4lot'+i).value);ouvrir(k,ok?'Ordre envoyé. Relancez le temps sur la carte.':'Départ impossible.')},false,true)+btn('c4quai'+i,'Voir le quai',()=>voir(b)));
+     init.push(()=>{
+      const port=$('c4port'+i),lot=$('c4lot'+i);
+      const estimer=()=>{
+       const t=H.devis(s,comNode(port.value),lot.value);
+       $('c4mer'+i).disabled=!!t.raison||or()<t.frais;
+       $('c4prix'+i).textContent=t.raison||t.km+' km · ≈ '+t.jours+' j · frais '+t.frais+' or'+(t.q?' · vente estimée de '+t.q+' unités pour '+Number(t.gain.toFixed(1))+' or':' · sans cargaison');
+      };
+      port.onchange=lot.onchange=estimer;estimer();
+     });
+    }else h+=info('Aucun passage ouvert pour le moment.');
+    return box('À quai · '+esc(b.n),esc(s.nom),h);
+   }).join('');
+   gauche+=box('Chantier · '+H.navires().length+' / 4','Acquérir un navire',
+    info('Rendez-vous dans un port ouvert. Le prix comprend un entrepôt. Les ordres de commerce peuvent ensuite être envoyés à distance.')+
+    '<input id="c4nom" aria-label="Nom du navire" maxlength="32" value="L’Étoile '+(m().idNav+1)+'">'+row(btn('c4achat','Acheter · 24 or',changer(()=>H.achat(n,$('c4nom').value)),!H.ouvert(n)||or()<24||H.navires().length>=4,!H.navires().length)));
+   const droite=m().magasins.map((d,i)=>{
+    const b=comNode(d.port),lot=H.source(b);
+    return box('Entrepôt · '+H.volume(d)+' / '+H.capacite(d),esc(b.n),
+     ligne(H.volume(d)?esc(comCargoTxt(d.stock)):'Aucune marchandise en stock')+barre(H.volume(d),H.capacite(d))+
+     info('Achats '+d.achats+' or · ventes '+Number(d.ventes.toFixed(1))+' or')+
+     (lot?btn('c4lotachat'+i,'Acheter '+lot.q+' · '+MCH[lot.g].n+' · '+lot.cout+' or',changer(()=>H.acheter(d)),!H.ouvert(b)||lot.cout>or()||H.volume(d)+lot.q>H.capacite(d)):info('Marché local épuisé.')));
+   }).join('');
+   return cols(gauche,droite+box('Journal de bord','Dernières opérations',m().bilan.slice(0,4).map(t=>ligne('<b>'+date(t.d)+'</b> · '+esc(t.msg))).join('')||ligne('Achetez un lot, choisissez un port et expédiez jusqu’à 10 unités. La vente se fait à l’arrivée. Une prise en mer peut vous coûter le navire et son fret.'))+
+    box('Nouveau Monde','Concessions',info('Vos comptoirs peuvent fournir leurs entrepôts en sucre ou en fourrures tous les 30 jours.')+btn('c4atel','Gérer les établissements',()=>ouvrir('etat'))));
+  }
+  function domaines(){
+   const s=P.ici(),pays=s?esc(sideName(s)):'Aucune cour à proximité';
+   const gauche=e?box('État indépendant · '+date(e.depuis),esc(e.nom),
+    ligne('Capitale · <b>'+esc(comNode(e.cap).n)+'</b> · '+(ownerN(NI[e.cap])==='franc'?'sous votre contrôle':'occupée'))+
+    ligne(esc(sideName(e.origine))+' · '+(atWar('franc',e.origine)?'en guerre':e.negocie?'indépendance reconnue':'en paix'))+
+    info(e.negocie?'Redevance de 4 or par domaine productif et par mois. Déjà versé · '+e.verse+' or.':'Aucune redevance mensuelle.')+
+    info('Vos troupes servent désormais votre État. Les contrats de mercenaire sont clos.')+
+    ligne('Budget national hors rentes et soldes · '+income('franc').inc+' or de recettes et '+income('franc').up+' or de frais par mois.')+
+    btn('c4cap','Voir la capitale',()=>voir(comNode(e.cap)))+
+    (atWar('franc',e.origine)?info('Tenez votre capitale 30 jours. Une fois le siège levé, vous pourrez négocier une paix indemnisée.')+btn('c4paix','Traité de paix · 50 or',changer(P.paix),or()<50||jour()-e.depuis<30||ownerN(NI[e.cap])!=='franc'||S.siege[e.cap]):'')):
+    box('Lettres de noblesse',pays,
+     ligne('Renom <b>'+S.compagnie.renom+' / 4</b> · appuis <b>'+C.credit(s)+' / 2</b>')+
+     info('Honorez des contrats pour une même puissance. Hors mission, présentez-vous dans une de ses villes ou dans votre comptoir.')+
+     (P.titre(s)?'<b>Titre reconnu par cette cour</b>':btn('c4titre','Demander un titre · 5 or',changer(()=>P.anoblir(s)),!P.demande(s),true))+
+     m().diplomes.map(t=>ligne(esc(t.nom)+' · '+esc(sideName(t.pays))+' · '+date(t.date))).join(''))+
+    box('Du comptoir à la capitale','Obtenir un territoire',ligne('Avec 100 habitants, le gouvernement du comptoir et un titre, demandez le rang de ville. Le fief reste sous la Couronne et lui verse 6 or tous les 30 jours.')+
+     info('Sur place, à moins de 8 km, à l’arrêt et hors contrat. Une famine, un siège ou un conflit local suspend les démarches.')+
+     btn('c4colonies','Ouvrir Nouveau Monde',()=>salon3.ouvrir('mer')));
+   let droite=postes.map((p,i)=>{
+    const v=chartes.village(p.id);if(!v)return '';
+    const ok=P.titulaire(p),t=p.atelier,b=H.voisin(p,v);
+    let h=ligne(Math.floor(v.pop)+' habitants · '+Math.round(distance(a,v))+' km · '+(ok?esc(sideName(p.pays)):'contrôle perdu'))+
+     (p.domaine?ligne('Rente brute de '+P.rente(v)+' or / 30 j · cumul net '+p.revenu+' or'):'')+
+     (t?ligne('<b>'+MCH[t.g].n+'</b> → '+esc(comNode(t.port).n)+' · prochain dépôt dans '+Math.max(0,t.prochain-jour())+' j'):
+      info(b?'Concession · '+(Math.abs(b.lat)<26?'sucre':'fourrures')+' vers '+esc(b.n)+', jusqu’à 16 unités par mois.':'Aucun débouché maritime ouvert.'))+
+     row(btn('c4lieu'+i,'Localiser',()=>voir(v))+(t?btn('c4depot'+i,'Entrepôt',()=>ouvrir('flotte')):btn('c4conc'+i,'Concession · 12 or',changer(()=>H.concession(p)),!ok||!P.proche(p)||!b||or()<12||v.famine||etWar(v,p.pays))));
+    if(t&&!H.ouvert(comNode(t.port)))h+=info('Livraisons suspendues tant que le port reste fermé ou hostile.');
+    if(!e&&!p.domaine&&P.titre(p.pays)&&or()<10)h+=info('Il manque '+(10-or())+' or. Vous pouvez attendre la prochaine recette du comptoir.');
+    if(!e&&!p.domaine)h+=row(btn('c4terre'+i,'Obtenir le fief · 10 or',()=>ouvrir(k,P.domaine(p)===false?'Site trop proche d’une ville.':''),!P.accord(p)||or()<10,true));
+    if(!e&&p.domaine){
+     const acces=P.accord(p)&&!S.siege[p.domaine]&&direction5.autorise('rupture')&&!mandats5.registre().litige;
+     if(!direction5.autorise('rupture'))h+=info('Le conseil refuse le changement de souveraineté.');
+     const declaration=ami=>{
+      const nom=$('c4etatnom'+i).value;
+      confirmer('Proclamer un État','Vous quitterez définitivement le service mercenaire. Vos fiefs libres de siège sous cette cour formeront un nouvel État. '+(ami?'La Couronne percevra 4 or par domaine tous les 30 jours.':'La Couronne vous déclarera immédiatement la guerre.'),()=>P.proclamer(p,ami,nom));
+     };
+     h+='<hr><label>Nom de l’État</label><input id="c4etatnom'+i+'" maxlength="32" value="'+esc('État de '+v.n)+'">'+
+      info('À 3 appuis, la Couronne accepte 4 or par domaine tous les 30 jours. La rupture sans tribut entraîne la guerre.')+
+      row(btn('c4libre'+i,'Négocier…',()=>declaration(true),!acces||C.credit(p.pays)<3,true)+btn('c4rupt'+i,'Rompre…',()=>declaration(false),!acces));
+    }
+    return box(p.domaine?'Domaine':p.gouv?'Gouvernement':'Comptoir',esc(v.n),h);
+   }).join('');
+   return cols(gauche,droite||box('Registre des terres','Aucun établissement',ligne('Signez une charte depuis Lisbonne ou La Rochelle. Sécurisez un site puis accueillez de nouvelles familles pour devenir gouverneur.')));
+  }
+  const nav=onglets.map(([id,t])=>btn('c4'+id+'Tab',t,()=>ouvrir(id),false,id===k)).join('');
+  const corps=({chef:personnage,armees,flotte:commerce,etat:domaines})[k]();
+  ecran(esc(e?.nom||a.name),`<div class="c3 c4"><div class="c3nav">${nav}</div>
+  <div class="c3stat"><span>Renom <b>${S.compagnie.renom}</b></span><span>${M.effectif()} hommes</span><span>${or()} or en caisse</span><span>${M.solde()} or / semaine</span><span>${H.navires().length} navire${H.navires().length>1?'s':''}</span></div>
+  ${msg?'<p class="c3avert">'+esc(msg)+'</p>':''}${corps}</div>`);
+  $('mcard').classList.add('wide');$('mcard').scrollTop=0;
+  for(const [id,fn] of actions)$(id).onclick=fn;
+  init.forEach(f=>f());
+ }
+ function ruban(){
+  const e=m().etat;
+  return `<div class="cfRibbon"><small>État indépendant</small><b>${esc(e.nom)}</b>${esc(M.chef().nom)} · ${M.effectif()} hommes
+  <div class="row"><button id="cfBoard" class="go">Domaines</button><button id="cfStock">Intendance</button></div></div>`;
+ }
+ $('cfCareer').insertAdjacentHTML('beforebegin','<button id="cfMaison">♛ Capitaine</button>');
+ $('cfMaison').onclick=()=>ouvrir();
+ const rs=renderSide;renderSide=function(){
+  const r=rs.apply(this,arguments);if(!actif()||S.cur)return r;
+  $('cfJobs').textContent=couronnes10.oblige()?'Lien royal':S.compagnie.maison?.etat?'⚑ Domaines':'✉ Contrats';
+  const b=sel?.a;
+  const org=$('side').querySelector('.ua-foot button.go');
+  if((b?.franc||b?.det4)&&org&&!org.id){org.textContent='Détachements';org.title='Confier un régiment, ravitailler ou réunir';org.onclick=()=>ouvrir('armees')}
+  if(b?.det4&&!$('c4command')){
+   $('side').insertAdjacentHTML('afterbegin','<div class="cfRibbon"><small>Détachement · '+esc(S.compagnie.nom)+'</small><b>'+esc(b.name)+'</b>'+hommes(b)+' hommes · '+esc(sit(b))+'<div class="row"><button id="c4command" class="go">Rappel et vivres</button></div></div>');
+   $('c4command').onclick=()=>ouvrir('armees');
+   const x=b.camp10&&campagnes10.dossier(b);
+   if(x){
+    const btn=$('c4command');btn.textContent='Ordres du général';btn.onclick=()=>salon6.ouvrir('campagnes',b.id);
+    btn.parentElement.insertAdjacentHTML('beforebegin','<div style="color:#f7d894;margin:6px 0">'+esc(campagnes10.nom[x.k])+' · '+esc(comNode(x.but).n)+'<br>'+x.phase+' · '+x.reste+' or en caisse</div>');
+   }
+  }
+  return r;
+ };
+ return {ouvrir,ruban};
+})();

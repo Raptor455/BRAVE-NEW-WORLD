@@ -1,0 +1,113 @@
+/* X · Une coalition immobilise son propre or. Les participations se
+   retrouvent parmi les associés de la maison, y compris lors des votes. */
+const coalitions10=(()=>{
+ const {jour,actif}=cf1607,G=campagnes10.G,J=etablissements8,R=rivales5,D=direction5,A=affaires6,H=commerce4;
+ const existe=r=>!!(r?.reseau8&&!r.fin&&!r.etat&&!r.insurge8&&R.unite(r));
+ const membres=t=>t.ids.map(A.maison).filter(existe);
+ const salons=()=>empires8.liste().filter(existe);
+ const groupe=r=>G().alliances.find(t=>t.ids.includes(r?.id));
+ const capital=()=>D.societe().associes.filter(t=>t.i===3);
+ const controle=()=>capital().length>=3;
+ const prix=r=>place6.part(r)>=2?24:36;
+ const rachetable=r=>!!(existe(r)&&r.depot&&!J.site(r.depot)&&J.permis(comNode(r.depot))&&
+   !r.litige&&!atWar('franc',r.side)&&D.autorise('monopole')&&S.gold.franc>=prix(r));
+ function noter(msg){
+  const g=G();g.echos.unshift({d:jour(),msg});g.echos.length=Math.min(20,g.echos.length);
+ }
+ function racheter(r){
+  if(!rachetable(r))return;
+  const id=r.depot,n=comNode(id),q=prix(r),g=J.G();
+  S.gold.franc-=q;S.gold[r.side]+=q;delete r.depot;r.retour10=jour()+90;r.relations+=6;
+  g.sites.push({ville:id,pays:ownerN(n.i),batis:{depot:jour()||.01},cout:q,echeance:jour()+30,produit:0});
+  g.siege??=id;H.creerDepot(id);
+  const msg='Entrepôt de '+n.n+' racheté à '+r.nom+' pour '+q+' or. Capacité · 120 unités.';
+  noter(msg);A.consigner(msg);
+ }
+ function former(d){
+  const g=G(),l=salons().filter(r=>!groupe(r)&&!r.litige&&!r.ligue7&&!r.pacte&&S.gold[r.side]>=32)
+   .sort((a,b)=>Number(!!b.depot)-Number(!!a.depot)||S.gold[b.side]-S.gold[a.side]);
+  const r=l[0],v=r&&l.find(t=>t!==r&&!atWar(r.side,t.side)&&!!comAmer(comNode(r.origine))===!!comAmer(comNode(t.origine)));
+  if(!v||g.alliances.length>=3)return;
+  const z={ids:[r.id,v.id],nom:'Union de '+comNode(r.origine).n,base:r.origine,fonds:0,cree:d,fin:d+180,suiv:d+18,achats:0,gains:0};
+  for(const t of [r,v]){S.gold[t.side]-=12;z.fonds+=12}
+  g.alliances.push(z);noter(z.nom+' · '+r.nom+' et '+v.nom+' engagent 24 or.');R.bulletin(r,'Union commerciale avec '+v.nom+'.');
+ }
+ function rompre(t){
+  const g=G(),l=membres(t);
+  if(!g.alliances.includes(t))return;
+  if(g.offre?.source===t.cree)repondre('fin');
+  for(const [i,r] of l.entries()){
+   const q=Math.ceil(t.fonds/(l.length-i));
+   S.gold[r.side]+=q;t.fonds-=q;
+  }
+  g.alliances.splice(g.alliances.indexOf(t),1);noter(t.nom+' · coalition dissoute.');
+ }
+ function vente(r,b,q){
+  if(!actif()||!q)return q;
+  const g=G(),z=r&&groupe(r);
+  if(z){
+   const part=Math.min(4,Math.floor(q/5));S.gold[r.side]-=part;z.fonds+=part;z.gains+=part;
+   return q-part;
+  }
+  if(r)return q;
+  const t=g.alliances.find(t=>!(t.accord>jour())&&membres(t).some(h=>h.depot===b.id));
+  if(!t)return q;
+  const part=Math.min(5,Math.floor(q*.15));S.gold.franc-=part;t.fonds+=part;t.gains+=part;
+  if(part){t.taxe=(t.taxe||0)+part;noter(t.nom+' · prélèvement de '+part+' or à '+b.n+'.')}
+  return q-part;
+ }
+ function accorder(t){
+  if(!G().alliances.includes(t)||t.accord>jour()||S.gold.franc<10)return;
+  t.accord=jour()+90;S.gold.franc-=10;t.fonds+=10;
+  if(G().offre?.source===t.cree)repondre('fin');
+  A.consigner(t.nom+' · neutralité de 90 jours, sans prélèvement ni offre hostile.');
+ }
+ function proposer(t,d){
+  const g=G(),s=D.societe(),l=membres(t);
+  if(g.offre||g.offres>d||g.lien?.royal||t.accord>d||s.parts<20||!l.length||controle()||
+   !(J.G().sites.length||privileges9.G().droits.length||s.associes.length||S.compagnie.renom>=2))return;
+  const r=l.sort((a,b)=>S.gold[b.side]-S.gold[a.side])[0],q=40,apport=Math.min(q,t.fonds);
+  if(S.gold[r.side]<q-apport+12)return;
+  t.fonds-=apport;S.gold[r.side]-=q-apport;
+  g.offre={source:t.cree,r:r.id,nom:t.nom,p:r.side,q,apport,fin:d+15};
+  A.consigner(t.nom+' propose 40 or pour 20 % de votre maison. Quinze jours pour répondre dans Coalitions.',true);
+ }
+ function repondre(k){
+  const g=G(),x=g.offre;if(!x||!['oui','non','fin','delai'].includes(k))return;
+  const t=g.alliances.find(t=>t.cree===x.source),s=D.societe(),r=A.maison(x.r);
+  const forcé=k==='delai'&&s.confiance<40;
+  const vente=(k==='oui'||forcé)&&t&&existe(r)&&s.parts>=20&&!g.lien?.royal&&!controle();
+  if(vente){
+   s.parts-=20;s.capital+=x.q;S.gold.franc+=x.q;
+   s.associes.push({i:3,p:x.p,q:x.q,div:0,nom:x.nom,r:x.r});
+   D.modifier(-5);A.consigner(x.nom+' détient 20 % supplémentaires. '+(controle()?'La coalition des investisseurs contrôle les votes.':'Trésor +40 or.'),true);
+  }else{
+   if(t)t.fonds+=x.apport;S.gold[x.p]+=x.q-(t?x.apport:0);
+   if(existe(r)&&k!=='fin')r.relations-=10;
+   A.consigner(x.nom+' · offre retirée. Fonds rendus aux prêteurs.');
+  }
+  g.offres=jour()+45;delete g.offre;
+ }
+ function transaction(t,d){
+  const acheteur=membres(t).find(r=>!r.depot&&!r.litige&&S.gold[r.side]>=44);
+  if(!acheteur)return;
+  const vendeur=salons().filter(r=>!groupe(r)&&r.depot&&!r.litige&&!atWar(r.side,acheteur.side)&&
+    !S.siege[r.depot]&&S.gold[r.side]<S.gold[acheteur.side]+t.fonds).sort((a,b)=>S.gold[a.side]-S.gold[b.side])[0];
+  if(!vendeur)return;
+  S.gold[acheteur.side]-=28;S.gold[vendeur.side]+=28;acheteur.depot=vendeur.depot;delete vendeur.depot;vendeur.retour10=d+90;t.achats++;
+  const msg=acheteur.nom+' rachète le dépôt de '+comNode(acheteur.depot).n+' à '+vendeur.nom+' pour 28 or.';
+  noter(msg);R.bulletin(acheteur,msg);
+ }
+ function journee(d){
+  const g=G(),s=D.societe();
+  if(g.offre&&(g.offre.fin<=d||!existe(A.maison(g.offre.r))))repondre('delai');
+  for(const x of capital())if(!existe(A.maison(x.r))){s.associes.splice(s.associes.indexOf(x),1);s.parts+=20;D.modifier(0);noter(x.nom+' disparaît. Les droits de vote reviennent à la famille.')}
+  for(const t of [...g.alliances]){
+   const l=membres(t);
+   if(t.fin<=d||l.length<2||atWar(l[0].side,l[1].side)){rompre(t);continue}
+   if(d>=t.suiv){t.suiv=d+30;transaction(t,d);proposer(t,d)}
+  }
+  if(d>=g.prochaine){g.prochaine=d+30;former(d)}
+ }
+ return {existe,membres,salons,groupe,capital,controle,prix,rachetable,racheter,vente,accorder,repondre,journee};
+})();

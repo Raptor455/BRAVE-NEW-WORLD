@@ -1,0 +1,177 @@
+/* XII · Les chancelleries examinent les intérêts de leur propre couronne.
+   Les garanties désignent une concession précise et expirent avec elle. */
+const traites12=(()=>{
+ const R=administrations12,J=etablissements8,U=privileges9,D=direction5,C=carriere3,H=commerce4;
+ const {actif,jour,lieu,armee}=cf1607;
+ const cour=p=>R.lecture()?.cours[p];
+ const sanction=p=>actif()&&cour(p)?.interdit>jour();
+ const partenaire=p=>!!(cour(p)?.signe!=null&&!sanction(p)&&!atWar('franc',p)&&!ambassades6.interdit(p)&&sidesList().includes(p));
+ const pays=()=>sidesList().filter(p=>p!=='franc'&&isMajor(p)&&!isHuman(p));
+ const locaux=p=>R.biens().filter(b=>b.p===p);
+ const droit=p=>U.G().droits.filter(t=>t.p===p&&t.fin>jour());
+ const protege=(p,id)=>cour(p)?.garantie?.id===id&&cour(p).garantie.fin>jour()&&partenaire(p);
+ const averti=()=>Object.values(R.lecture()?.cours||{}).find(x=>x.avis);
+ const sousMain=b=>b.ok&&(!b.poste||!b.poste.local11?.date&&!b.poste.conseil?.revolte)&&
+  !(b.site&&conflits11.actuel()?.port11===b.n.id);
+ function candidats(p){
+  return locaux(p).filter(b=>sousMain(b)&&!protege(p,b.id)).sort((a,b)=>{
+   const v=t=>(t.site?.cout||0)+(t.poste?.domaine?30:t.poste?15:t.mandat?20:0);
+   return v(b)-v(a)||a.id.localeCompare(b.id);
+  });
+ }
+ function cibles(p){
+  return R.biens().filter(b=>b.ok&&(b.p===p||b.p==='franc'&&b.poste&&gouvernement7.etat()?.origine===p));
+ }
+ function calcul(p){
+  const l=locaux(p),dirs=R.regions().filter(r=>l.some(b=>b.k===r.k));
+  const expansion=l.length*12+5*l.filter(b=>b.k!=='europe').length;
+  const bureaux=dirs.length*8,politique=dirs.reduce((s,r)=>s+R.regime(r).risque,0);
+  const marches=droit(p).reduce((s,t)=>s+9*t.niveau,0)+(D.societe().charte?.p===p?10:0)+
+   4*l.reduce((s,b)=>s+Object.keys(b.site?.batis||{}).length,0);
+  const puissance=Math.min(24,Math.floor(capitaines.effectif()/50)*4+Math.floor(S.compagnie.renom/5)*3)+Number(!!gouvernement7.etat())*10;
+  const guerre=foesOf(p).some(t=>isMajor(t)&&t!=='franc')?-5:0;
+  const confiance=-Math.min(15,C.credit(p)*3)-(couronnes10.lien()?.p===p?6:0)+guerre;
+  const brut=expansion+bureaux+politique+marches+puissance+confiance;
+  return {expansion,bureaux,politique,marches,puissance,confiance,total:Math.max(0,Math.min(brut,100))};
+ }
+ function motif(p){
+  if(!pays().includes(p)||atWar('franc',p)||ambassades6.interdit(p))return 'La guerre ou un engagement exclusif empêche la signature.';
+  if(cour(p)?.avis)return 'Réglez la mise en demeure avant toute signature.';
+  if(sanction(p))return 'Les privilèges ont été retirés. Attendez la fin des sanctions.';
+  if(!locaux(p).some(b=>b.ok))return 'Établissez un siège, une succursale ou un comptoir dans ce pays.';
+  const n=lieu(armee());
+  if(!(n&&ownerN(n.i)===p)&&C.credit(p)<1&&!locaux(p).some(b=>R.bureau(b.k)?.siege===b.id))return 'Envoyez le capitaine, installez une direction ou obtenez un appui.';
+  if(!D.autorise('monopole'))return 'Le conseil refuse la signature.';
+  if(S.gold.franc<10||S.gold[p]<60)return 'La compagnie doit avoir 10 or et la cour au moins 60.';
+  return '';
+ }
+ function signer(p){
+  if(cour(p)?.signe!=null||motif(p))return;
+  const x=R.G().cours[p]??={p};x.signe=jour();if(!x.tutelle)x.revue=jour()+30;delete x.tutelle;x.primes=0;x.secours=0;delete x.rupture;
+  S.gold.franc-=10;S.gold[p]+=10;
+  R.journal(sideName(p)+' reconnaît la maison comme partenaire stratégique. Les commandes publiques sont ouvertes pour ses directions.');
+ }
+ function garantir(p,id){
+  const x=cour(p),b=cibles(p).find(t=>t.id===id);
+  if(!b||!partenaire(p)||x.avis||x.garantie?.fin>jour()||S.gold.franc<12||calcul(p).total>=85)return;
+  S.gold.franc-=12;S.gold[p]+=12;
+  x.garantie={id,nom:b.nom,fin:jour()+120};
+  R.journal(sideName(p)+' garantit '+b.nom+' pendant 120 jours. Le titre est protégé des saisies de cette couronne.');
+ }
+ function protection(x,d){
+  const p=x.p,t=x.garantie;if(!t)return;
+  const b=R.retrouver(t.id);
+  if(d>=t.fin||!b||b.p!==p&&!(b.p==='franc'&&b.poste&&gouvernement7.etat()?.origine===p)){
+   delete x.garantie;R.journal(sideName(p)+' · fin de la garantie de '+t.nom+'.');return;
+  }
+  const s=S.siege[b.n.id]?.side;
+  if(!s||s===p||s==='franc'||t.aide||S.gold[p]<40)return;
+  t.aide=d;S.gold[p]-=16;S.gold.franc+=16;x.secours+=16;
+  R.journal(sideName(p)+' débloque 16 or pour la défense de '+b.nom+'.',true);
+ }
+ function prime(c,q){
+  if(!actif()||!R.lecture()||c.detour||!q)return 0;
+  const n=comNode(c.b),p=n&&ownerN(n.i);
+  if(!p||!partenaire(p)||!locaux(p).some(b=>b.n.id===n.id&&b.ok))return 0;
+  const montant=Math.min(Math.floor(q*.15),Math.max(0,Math.floor(S.gold[p])-20));
+  S.gold[p]-=montant;S.gold.franc+=montant;cour(p).primes+=montant;return montant;
+ }
+ function retirer(p){
+  const g=U.G();
+  for(const t of droit(p)){
+   g.droits.splice(g.droits.indexOf(t),1);delete t.guerre;t.raison='Privilège révoqué';t.fin=jour();g.archives.unshift(t);
+  }
+  g.archives.length=Math.min(12,g.archives.length);
+  if(D.societe().charte?.p===p)D.societe().charte=null;
+ }
+ function nationaliser(x,b,d){
+  if(!b||b.p!==x.p||!sousMain(b)||protege(x.p,b.id))return false;
+  const p=x.p,n=b.n;
+  let or=0,stock=0;
+  if(b.site){
+   const t=b.site,g=J.G(),mag=H.depot(n.id);
+   if(g.siege===n.id)g.siege=g.sites.find(s=>s!==t&&J.ouvert(s))?.ville||null;
+   g.sites.splice(g.sites.indexOf(t),1);
+   or=t.placement||0;
+   if(mag){
+    const marche=comAmer(n)?comSt(n.id):(comV().eu[p]??={});
+    for(const [k,q] of Object.entries(mag.stock))if(q>0){comAdd(marche,k,q);stock+=q}
+    mag.stock={};
+   }
+   // Les navires en mer peuvent encore rentrer à quai. Le stock a déjà changé de mains.
+   for(const l of g.lignes)if(l.a===n.id||l.b===n.id){l.pause=true;l.attente='Concession nationalisée.'}
+  }else if(b.poste){
+   const t=b.poste,z=affaires6.province(t),u=gouverneurs11.milice(t);
+   or=z.caisse;z.caisse=0;
+   if(u){u.side=p;delete u.commune11;u.name='Garde de '+b.nom;const gen=genOf(u);if(gen)gen.side=p;syncGens()}
+   const l=C.etat().postes;l.splice(l.indexOf(t),1);
+  }else{
+   or=b.mandat.reserve||0;b.mandat.reserve=0;b.mandat.perdu=d||.01;
+  }
+  S.gold[p]+=or;
+  const g=R.G();g.pertes.unshift({id:b.id,nom:b.nom,p,d,or,stock,ville:n.id});g.pertes.length=Math.min(24,g.pertes.length);
+  const r=R.bureau(b.k);
+  if(r?.siege===b.id){
+   r.siege=R.biens().find(o=>o.k===b.k&&o.ok)?.id||null;delete r.mutation;
+   if(!r.siege){r.chef=null;r.mode=0}
+  }
+  computeVis();return true;
+ }
+ function rupture(x,d,motif,saisie=false){
+  const b=x.avis&&R.retrouver(x.avis.id);
+  const perte=saisie&&nationaliser(x,b,d);
+  retirer(x.p);delete x.signe;delete x.tutelle;delete x.avis;delete x.garantie;x.interdit=d+90;
+  x.rupture=perte?'Nationalisation · '+b.nom:motif;
+  D.modifier(perte?-12:-6);
+  R.journal(sideName(x.p)+' · '+x.rupture+'. Privilèges retirés pour 90 jours.',true);
+ }
+ function calmer(x,d){
+  delete x.avis;x.revue=d+30;
+  R.journal(sideName(x.p)+' lève sa mise en demeure. La puissance de la maison est repassée sous le seuil de 60.');
+ }
+ function reexaminer(){
+  for(const x of Object.values(R.G().cours))if(x.avis&&calcul(x.p).total<60)calmer(x,jour());
+ }
+ function repondre(p,k){
+  const x=cour(p),d=jour();if(!x?.avis||d>=x.avis.fin||!x.tutelle&&!partenaire(p))return;
+  if(k==='retrait')return rupture(x,d,'Renonciation négociée');
+  if(k==='inspection'&&S.gold.franc>=18){
+   S.gold.franc-=18;S.gold[p]+=18;delete x.avis;x.revue=d+90;
+   R.journal(sideName(p)+' accepte un contrôle des comptes contre 18 or. Prochain examen dans 90 jours.');
+  }
+ }
+ function journee(d){
+  // Un lien royal ou une charte donne un droit de regard, sans primes ni lettres.
+  const g=R.G(),t=D.societe().charte;
+  const tutelles=new Set([couronnes10.lien()?.p,t?.fin>d?t.p:null].filter(Boolean));
+  for(const p of tutelles){
+   if(cour(p)?.signe!=null||sanction(p)||atWar('franc',p)||!pays().includes(p))continue;
+   const x=g.cours[p]??={p};
+   if(!x.tutelle&&locaux(p).some(b=>R.bureau(b.k)?.siege)){
+    x.tutelle=true;x.revue=d+30;
+    R.journal(sideName(p)+' place vos directions sous surveillance. Premier examen dans 30 jours.');
+   }
+  }
+  for(const x of Object.values(g.cours)){
+   const p=x.p;
+   if(x.tutelle){
+    if(!tutelles.has(p)||atWar('franc',p)||!pays().includes(p)){delete x.tutelle;delete x.avis;continue}
+   }else{
+    if(x.signe==null)continue;
+    if(!partenaire(p)){rupture(x,d,'Rupture diplomatique');continue}
+    protection(x,d);
+   }
+   if(!x.avis&&x.revue>d)continue;
+   const v=calcul(p).total;
+   if(x.avis){
+    if(v<60)calmer(x,d);
+    else if(d>=x.avis.fin)rupture(x,d,'Décret de retrait',v>=85&&!!x.avis.id);
+   }else if(v>=60){
+    const b=v>=85?candidats(p)[0]:null;
+    x.avis={fin:d+15,id:b?.id||null,nom:b?.nom||null};
+    R.journal(sideName(p)+' exige une réduction de votre influence sous quinze jours. '+(b?'Nationalisation possible · '+b.nom+'.':'Vos privilèges sont menacés.'),true);
+   }else x.revue=d+30;
+  }
+ }
+ return {cour,sanction,partenaire,pays,locaux,droit,protege,averti,candidats,cibles,calcul,motif,signer,garantir,prime,repondre,reexaminer,journee};
+})();

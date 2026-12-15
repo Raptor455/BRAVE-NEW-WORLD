@@ -367,6 +367,6 @@ const marches22=(()=>{
       plancher,probable:round(plancher+arrivees),blocage,
       mois:solde<0?or/-solde:Infinity}
   }
-  return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,ouverture,present,prix,calcul,
+  return {actif,biens,base,edits,travaux,prixTravaux,choix,lieu,foyer,ouverture,present,prix,calcul,
     moisSuivant,clore,debarquer,ateliers,decider,compte}
 })();

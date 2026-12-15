@@ -1,0 +1,137 @@
+/* X · Les ordres sont validés au moment de leur exécution. Les sélections
+   de port, d'officier et de crédit ne quittent jamais la fenêtre. */
+function chambres10(k,id,u){
+ const {a,n,d,option,box,grid,info,row,par,ligne,stats,sceau,bar,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir,vers}=u;
+ const T=campagnes10,Q=coalitions10,P=partis10,L=couronnes10,M=capitaines,D=direction5,g=T.G(),c=P.cour(),s=D.societe();
+ const act=(i,t,f,ok=true,go=false)=>bouton(i,t,faire(f),!ok,go);
+ const oui=(i,t,h,msg,f,ok=true)=>bouton(i,t,confirmer(h,msg,f),!ok);
+ const aller=(i,t,v,z=null)=>bouton(i,t,()=>ouvrir(v,z));
+ const choix=(i,t,z,l,sur)=>bouton(i,t,()=>ouvrir(k,z,'',l),false,sur);
+ const ville=t=>esc(comNode(t)?.n||'En mer');
+ const planche=t=>'<div class="ixplate">'+t+'</div>';
+ const monnaie=q=>Math.floor(q)+' or';
+ const suivi=(b,i,t)=>bouton(i,t,()=>{sel={a:b};voir(b,b.ship?1.5:4.6)},false,true);
+ if(k==='campagnes'){
+  const l=M.troupes(),b=l.find(b=>b.id===id)||l[0],x=b&&T.dossier(b);
+  const etat=box('État-major · '+g.missions.length+' en cours','Armées de campagne',
+   (l.length?'<div class="ixzone">'+l.map((v,j)=>choix('chef10'+j,'<b>'+esc(v.name)+'</b><small>'+cf1607.hommes(v)+' hommes · '+(T.dossier(v)?.phase||(v.charge9?'En mission':v.legs.length?'En marche':v.repos9>d?'Au repos':'En réserve'))+'</small>',v.id,0,v===b)).join('')+'</div>':par('Engagez un officier, puis levez son régiment dans Capitaines.'))+
+   row(aller('lever10','Capitaines','ordres')+aller('service10','Liens royaux','suzerain'))+
+   (b?ligne('Solde de toute la compagnie',monnaie(M.solde())+' / semaine')+info('La solde reste à la charge de la maison. Les fonds du général couvrent le départ et les vivres.'):''));
+  const rapports=box('Archives · '+g.rapports.length,'Rapports de campagne',g.rapports.map(t=>ligne(esc(t.msg),quand(t.fin))).join('')||info('Les comptes de chaque détachement seront rendus ici.'));
+  if(!b)return grid(etat,box('Ordres permanents','Le mandat du général',par('Confiez une ville à défendre, une place ennemie à prendre ou un port à rallier sur l’autre rive de l’Atlantique.')+par('Le général marche, organise ses achats de vivres et tient l’objectif. Vous pouvez le reprendre en main sur la carte.'),'c6fiche')+rapports);
+  const nom=esc(b.name),chef=sceau(nom,cf1607.hommes(b)+' hommes · '+Math.floor(aFood(b)/b.units.length)+' jours de vivres',esc(b.name[0]),'#20635d');
+  if(x){
+   const h=chef+'<div class="xtrajet">'+ville(x.depart)+' <b>→</b> '+ville(x.but)+'</div>'+
+    stats([['Caisse',monnaie(x.reste)],['Dépensé',monnaie(x.budget-x.reste)],['Prime',monnaie(x.prime)]])+
+    ligne(x.phase+' · '+x.tenu+' / '+x.duree+' j',quand(x.terme))+bar(x.tenu*100/x.duree)+
+    info('Les vivres coûtent 4 or pour douze jours. La caisse restante est restituée. Un nouvel ordre manuel interrompt la campagne.')+
+    row(suivi(b,'suivre10','Sur la carte')+act('fonds10','Ajouter 10 or',()=>T.ravitailler(x),or()>=10&&x.reste<=38))+
+    row(oui('halte10','Annuler','Retirer le mandat','Le commanditaire reprendra sa prime. Le reliquat vous sera rendu.',()=>T.fin(x,false,'Rappel'),x.convoi==null));
+   return grid(etat+rapports,box('Mandat · '+pays(x.p),T.nom[x.k],h,'c6fiche'));
+  }
+  const type=Object.hasOwn(T.nom,option)?option:'frontiere',libre=T.libre(b),ops=T.options(b,type);
+  const boutons=row(Object.entries(T.nom).map(([v,t])=>choix('mode'+v,t,b.id,v,v===type)).join(''));
+  const intro={frontiere:'Rejoindre une ville du même pays et la garder douze jours.',conquete:'Prendre une ville en guerre puis la tenir sept jours. La prise revient au commanditaire ou suit le règlement du mandat territorial.',mer:'Rejoindre par convoi un port de la même cour sur l’autre rive et y rester sept jours. Le départ coûte 14 or. Aucun rappel en mer.'};
+  const raison=b.repos9>d?'Repos du détachement jusqu’au '+quand(b.repos9)+'.':b.charge9?'Terminez la mission de service dans Capitaines.':!libre?'Il faut dix hommes, un officier libre avec 40 de fidélité et une halte en ville. Vérifiez aussi le délai de repos.':type==='conquete'?'Il faut une guerre de votre État, un mandat de conquête ou un seigneur en guerre et une ville accessible.':type==='mer'?'Rejoignez un port atlantique ouvert, par exemple Lisbonne.':'Aucune destination accessible depuis cette ville.';
+  let h=chef+boutons+par(intro[type]);
+  if(!ops.length)h+=planche(raison);
+  else{
+   const t=ops[0];
+   h+='<div class="ixform"><label>Destination'+sel6('c6objectif10',ops.map(y=>[y.v.id,y.v.n+(y.route?' · '+y.route+' j':'')]),t.v.id)+'</label></div>'+
+    ligne('Prime · '+pays(t.p),monnaie(t.prime))+info('Départ · '+monnaie(T.cout(type))+'. Choisissez le budget confié au général.')+
+    row([16,32,48].map(q=>bouton('budget'+q,'Confier '+monnaie(q),()=>{
+     const v=$('c6objectif10').value;
+     if(!T.valide(ops.find(y=>y.v.id===v),q,type))return ouvrir(k,id,'Destination déjà assignée ou fonds insuffisants.',type);
+     faire(()=>T.lancer(b,type,v,q))();
+    },or()<q||S.gold[t.p]<t.prime+25&&t.prime>0,q===32)).join(''));
+   if(t.prime>0&&S.gold[t.p]<t.prime+25)h+=par('La cour ne peut pas consigner la prime avec ses réserves actuelles.');
+  }
+  return grid(etat+rapports,box('Ordre de marche','Déléguer une campagne',h,'c6fiche'));
+ }
+ if(k==='coalitions'){
+  const x=g.offre;
+  const groupes=g.alliances.map((t,i)=>box('Union · jusqu’au '+quand(t.fin),esc(t.nom),
+    stats([['Caisse',monnaie(t.fonds)],['Rachats',t.achats],['Vos péages',monnaie(t.taxe||0)]])+
+    Q.membres(t).map(r=>ligne(esc(r.nom),r.depot?ville(r.depot):'Sans dépôt')).join('')+
+    (t.accord>d?par('Neutralité jusqu’au '+quand(t.accord)):row(act('accord10'+i,'Neutralité · 10 or',()=>Q.accorder(t),or()>=10))+
+    info('15 % de vos ventes à destination de leurs dépôts, au plus 5 or par lot. La neutralité suspend prélèvements et offres pendant 90 jours.')))).join('');
+  const offre=x?box('Répondre avant le '+quand(x.fin),'Offre sur votre maison',
+    sceau(esc(x.nom),'Pour 20 % des voix','40','#965334')+
+    par('Sans réponse, les associés acceptent si la confiance est sous 40. Un refus dégrade vos relations de 10 points.')+
+    row(oui('accepte10','Céder 20 %','Cession de capital','Vous recevrez 40 or. La famille conservera '+(s.parts-20)+' % des voix.',()=>Q.repondre('oui'))+act('refuse10','Refuser',()=>Q.repondre('non'))),'c6fiche'):'';
+  const parts=box('Assemblée des actionnaires','Contrôle de la maison',
+    stats([['Famille',s.parts+' %'],['Coalitions',Q.capital().length*20+' %'],['Confiance',s.confiance]])+bar(s.parts)+
+    info(Q.controle()?'Les coalitions sont majoritaires. Les votes d’indépendance sont bloqués.':'La maison peut reprendre ses titres dans Direction. Une majorité de 60 % donne le contrôle aux investisseurs.')+
+    row(vers('parts10','Direction','direction')+aller('titres10','Bourse','bourse')));
+  const vendeurs=Q.salons().filter(r=>r.depot&&!etablissements8.site(r.depot));
+  const achats=box('Réseau commercial','Entrepôts des rivaux',
+   info('Un dépôt acheté devient une succursale de 120 unités. Deux lots en Bourse réduisent le coût de 36 à 24 or.')+
+   (vendeurs.map((r,i)=>ligne(ville(r.depot)+'<br>'+info(esc(r.nom)),act('achat10'+i,'Racheter · '+monnaie(Q.prix(r)),()=>Q.racheter(r),Q.rachetable(r)))).join('')||par('Aucun entrepôt disponible pour le moment.'))+
+   row(aller('sites10','Mes établissements','siege')));
+  const echos=box('Chronique','Mouvements du marché',g.echos.slice(0,5).map(t=>ligne(esc(t.msg),quand(t.d))).join('')||info('Les achats et les alliances seront consignés ici.'));
+  return grid(offre+parts+achats,(groupes||box('Place marchande','Aucune union active',par('Les maisons examinent les projets de coalition à partir du '+quand(g.prochaine)+'.'),'c6fiche'))+echos);
+ }
+ if(k==='partis'){
+  const i=Number.isInteger(id)&&P.noms[id]?id:0,x=c.crise;
+  const liste=box('Conseil privé · maison '+esc(maisons5.famille().nom),'Les trois partis',
+   P.noms.map((v,j)=>'<div class="xparti">'+choix('parti10'+j,v,j,0,j===i)+'<div>'+bar(c.voix[j])+'</div><b>'+c.voix[j]+'</b></div>').join('')+
+   ligne('Corruption',c.abus+' / 100')+'<div class="xabus">'+bar(c.abus)+'</div>'+
+   info('À 60 de corruption ou 20 de soutien dans un parti, le Conseil risque un coup de force. Chaque mois, 1 or disparaît par tranche de 10 de corruption.')+
+   row(act('audit10','Vérifier les comptes · 12 or',P.auditer,or()>=12&&c.abus&&!(c.audit>d)))+
+   info('Corruption −30, confiance et soutien +5.'+(c.audit>d?' Prochain audit le '+quand(c.audit)+'.':'')));
+  const actif=box('Prochain bilan · '+quand(c.prochain),P.offices[c.ministre]||'Charge vacante',
+   par(P.effets[c.ministre]||'Choisissez le parti qui siégera à la cour.')+
+   ligne('Détournements cumulés',monnaie(c.pertes||0))+
+   (c.ministre!=null?info('Chaque mois, +4 au parti en charge et −3 aux deux autres.'):''));
+  let h='';
+  if(x)h=box('Ultimatum · '+quand(x.fin),P.noms[x.i]+' en révolte',
+   par('Le parti réclame le gouvernement. À l’échéance, il prend le pouvoir et impose 90 jours de tutelle.')+
+   ligne('Rétablir le Conseil',act('pacte10','Compromis · 24 or',()=>P.decider('pacte'),or()>=24))+
+   ligne('Tutelle et confiance −15',act('ceder10','Céder',()=>P.decider('ceder')))+
+   ligne('Guerre civile',oui('resister10','Résister','Refuser la tutelle','Une armée dissidente sera levée. Cinq jours de trêve précèdent les hostilités.',()=>P.decider('resister'),!guerres8.actuel()&&!!guerres8.endroit()&&popGet(guerres8.endroit())>=12))+
+   info('Résister exige une ville de ralliement avec douze recrues disponibles.'),'c6fiche');
+  else if(guerres8.actuel())h=box('Conflit intérieur','La maison divisée',par('Retrouvez les dissidents sur la carte ou négociez une amnistie.')+row(aller('guerre10','Dissidence','dissidence')),'c6fiche');
+  else h=box('Attribution des offices',P.noms[i],
+   sceau(P.offices[i],P.effets[i]+' par mois',String(i+1),'#784237')+
+   par('La nomination donne 22 points de soutien au parti choisi.')+
+   planche('Les autres partis perdent 7 points. Corruption −4.'+row(act('nomme10','Nommer · 8 or',()=>P.nommer(i,false),or()>=8&&!(c.retour>d),true)))+
+   planche('Les autres partis perdent 18 points. Corruption +32 et confiance −6.'+row(act('vend10','Vendre la charge · +16 or',()=>P.nommer(i,true),!(c.retour>d))))+
+   info(c.retour>d?'Nouvelle nomination possible le '+quand(c.retour)+'.':'La nomination vous engage quinze jours.'),'c6fiche');
+  return grid(liste,h+actif);
+ }
+ if(k==='suzerain'){
+  const x=L.lien(),l=L.cours(),p=x?.p||(l.includes(id)?id:l[0]);
+  const lois={service:'18 or à la signature puis tous les 14 jours. Vous entrez dans les guerres du roi et abandonnez les contrats ponctuels.',protection:'6 or par mois. En guerre, la cour peut verser 24 or de secours tous les 90 jours et intervenir pour une ville assiégée.',vassal:'32 or reçus à la signature. Vous payez ensuite 10 or par mois, suivez les guerres du suzerain et obtenez sa protection.'};
+  if(!x){
+   const politique=box('Diplomatie · '+l.length+' cour'+(l.length>1?'s':''),'Choisir un souverain',
+    (p?'<div class="ixzone">'+l.map((v,j)=>choix('pays10'+j,pays(v),v,0,v===p)).join('')+'</div>'+
+     ligne('Trésor royal',monnaie(S.gold[p]))+ligne('Appuis',carriere3.credit(p))+ligne('Ennemis',banquiers9.ennemis(p).map(pays).join(', ')||'En paix'):par('Rendez-vous dans une ville d’une grande puissance ou obtenez un appui.'))+
+    par('Le lien réserve vos contrats et nouvelles concessions à cette cour. Rompre coûte 24 or en service, 10 sous protectorat ou 50 en vassalité.')+
+    row(aller('recon10','Couronne','constitution')+aller('etat10','État','etat')));
+   const pactes=box('Lettres royales',p?pays(p):'Traités',
+    Object.entries(lois).map(([t,v])=>{
+     const motif=L.motif(p,t);
+     return planche('<b class="ixentete">'+L.statuts[t]+'</b>'+par(v)+(motif?info(motif):'')+
+      row(oui('lien'+t,'Signer',L.statuts[t],v+' Les engagements auprès des autres cours seront limités.',()=>L.signer(p,t),!motif)));
+    }).join(''),'c6fiche');
+   return grid(politique,pactes);
+  }
+  const reste=x.k==='regiment'?null:x.royal?100:60;
+  const royal=box('Lien depuis le '+quand(x.debut),L.statuts[x.k],
+   sceau(pays(x.p),x.k==='regiment'?'26 or tous les 14 jours. Commandement du corps royal.':lois[x.k],'X','#326256')+
+   ligne('Solde nette cumulée',monnaie(x.net))+ligne('Prochaine échéance',quand(x.prochain))+
+   ligne('Guerres héritées',x.guerres.map(pays).join(', ')||'Aucune')+
+   ligne('Impayés',x.retards)+
+   row(aller('action10','Campagnes','campagnes')+
+   (!x.royal?oui('rompre10','Rompre · '+monnaie(L.prix(x)),'Dénoncer le traité','Fin des garanties et des guerres héritées.',()=>L.rompre(),!g.missions.length&&or()>=L.prix(x)&&!S.compagnie.contrat):'')));
+  let texte=par('Le roi offre 40 or pour chaque lot de 20 % racheté. La famille reçoit sa part dans son patrimoine privé.');
+  if(x.k==='service'){
+   const h=x.royal?'Incorporer le régiment':'Nationaliser';
+   texte+=planche('Dès le '+quand(x.debut+(x.royal?60:30))+' · '+monnaie(2*(reste-L.titre(x)))+' d’indemnités au total.'+
+    par(x.royal?'La Couronne détiendra 100 % des voix. Votre armée deviendra un corps royal. Sa solde de service passera à 26 or.':'La Couronne détiendra 60 % des voix. Le service deviendra permanent et irrévocable.')+
+    row(oui('royal10',h,h,'Décision définitive. Le souverain rachète les parts nécessaires pour détenir '+reste+' % du capital. Vous gardez le commandement militaire.',()=>L.ceder(!!x.royal),L.possible(x,!!x.royal))))+
+    info(L.obstacle(x,!!x.royal)||'La cour dispose des fonds nécessaires et conservera au moins 25 or.')+(g.offre?row(aller('reponse10','Examiner l’offre','coalitions')):'');
+  }else texte=x.k==='regiment'?par('Le régiment relève de la Couronne. La famille conserve sa fortune et le commandement des troupes.'):par('La nationalisation est réservée aux compagnies en service permanent sans État.');
+  return grid(royal,box('Capital de la maison','Participation royale',ligne(pays(x.p),L.titre(x)+' %')+bar(L.titre(x))+texte+row(vers('droit10','Droits de vote','direction')),'c6fiche'));
+ }
+}

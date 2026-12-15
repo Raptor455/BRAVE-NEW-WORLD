@@ -1,0 +1,71 @@
+/* X · Les trois partis se disputent les offices. Une crise utilise les
+   mêmes adversaires et la même résolution de bataille que la dissidence. */
+const partis10=(()=>{
+ const G=campagnes10.G,A=affaires6,D=direction5,M=capitaines,W=guerres8;
+ const {jour,armee,lieu}=cf1607;
+ const noms=['Noblesse','Marchands','Officiers'],offices=['Grand chambellan','Syndic du commerce','Maréchal'];
+ const effets=['Confiance +5 et renom +1','4 or par établissement ouvert, plafonné à 12','Fidélité +6 aux officiers et moral +6 aux troupes'];
+ const cour=()=>G().cour;
+ const borne=x=>Math.min(100,Math.max(0,x));
+ function voix(i,q){const c=cour();c.voix[i]=borne(c.voix[i]+q)}
+ function abus(q){const c=cour();c.abus=borne(c.abus+q)}
+ function nommer(i,vente){
+  const c=cour();if(guerres8.actuel()||!noms[i]||!Number.isInteger(i)||c.crise||c.retour>jour()||!vente&&S.gold.franc<8)return;
+  c.retour=jour()+15;c.ministre=i;
+  if(vente){S.gold.franc+=16;abus(32);D.modifier(-6)}else{S.gold.franc-=8;abus(-4)}
+  for(let j=0;j<3;j++)voix(j,i===j?22:vente?-18:-7);
+  A.consigner(offices[i]+' · '+(vente?'office vendu pour 16 or. Corruption +32.':'nomination régulière pour 8 or.'));
+  crise(jour());
+ }
+ function auditer(){
+  const c=cour();if(S.gold.franc<12||c.audit>jour()||!c.abus)return;
+  c.audit=jour()+30;S.gold.franc-=12;abus(-30);D.modifier(5);
+  c.voix.forEach((v,i)=>voix(i,5));
+  A.consigner('Comptes vérifiés. Corruption −30, confiance et adhésion +5.');
+ }
+ function crise(d){
+  const c=cour(),v=Math.min(...c.voix);
+  if(c.crise||c.paix>d||W.actuel()||c.abus<60&&v>20)return;
+  c.crise={i:c.voix.indexOf(v),fin:d+12};
+  A.consigner(noms[c.crise.i]+' · ultimatum au Conseil. Douze jours avant le coup de force.',true);
+ }
+ function decider(k){
+  const c=cour(),x=c.crise;if(!x||!['pacte','ceder','resister'].includes(k))return;
+  if(k==='pacte'){
+   if(S.gold.franc<24)return;
+   S.gold.franc-=24;c.abus=10;c.voix=c.voix.map(v=>Math.max(50,v));delete c.ministre;
+   A.consigner('Compromis à 24 or. Conseil réuni, charges vacantes. Corruption ramenée à 10.');
+  }else if(k==='resister'){
+   if(W.actuel()||!W.lancer('cour',null,W.endroit()))return;
+   const y=W.actuel();y.parti=x.i;c.abus=25;c.voix[x.i]=40;
+   A.consigner(noms[x.i]+' · guerre civile. Les dissidents sont sur la carte. Ouvrez Dissidence.',true);
+  }else{
+   c.ministre=x.i;c.voix[x.i]=85;c.abus=30;D.societe().tutelle=Math.max(D.societe().tutelle||0,jour()+90);
+   D.modifier(-15);A.consigner('Coup de force des '+noms[x.i].toLowerCase()+' · tutelle de 90 jours. Confiance −15.',true);
+  }
+  c.paix=jour()+60;delete c.crise;
+ }
+ function mois(d){
+  const c=cour(),s=D.societe(),i=c.ministre;
+  if(s.confiance<40)voix(0,-6);
+  if(s.distribue&&d-s.dernier<=30)voix(1,6);
+  if(c.abus){
+   const q=Math.min(Math.floor(c.abus/10),Math.max(0,Math.floor(S.gold.franc)));
+   S.gold.franc-=q;c.pertes=(c.pertes||0)+q;
+   if(q)A.consigner('Comptes de cour · '+q+' or détournés.');
+  }
+  if(i==null||c.crise)return;
+  c.voix.forEach((v,j)=>voix(j,i===j?4:-3));
+  if(i===0){D.modifier(5);S.compagnie.renom++}
+  if(i===1)S.gold.franc+=4*Math.min(3,etablissements8.G().sites.filter(t=>etablissements8.ouvert(t)&&!t.suspendu).length);
+  if(i===2){
+   for(const o of carriere3.listeOff())o.loyaute=borne(o.loyaute+6);
+   for(const b of [armee(),...M.troupes()])if(b)b.mor=borne(b.mor+6);
+  }
+ }
+ function journee(d){
+  const c=cour();if(d>=c.prochain){c.prochain=d+30;mois(d)}
+  crise(d);if(c.crise&&d>=c.crise.fin)decider('ceder');
+ }
+ return {noms,offices,effets,cour,voix,nommer,auditer,decider,journee};
+})();

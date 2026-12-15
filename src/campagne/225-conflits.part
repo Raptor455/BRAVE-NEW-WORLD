@@ -1,0 +1,86 @@
+/* XI · Une seule guerre privée de la maison à la fois. Le moteur des
+   mandats identifie les belligérants et transmet le résultat des batailles. */
+const conflits11=(()=>{
+ const {jour,lieu,armee,hommes,distance,actif}=cf1607,T=mandats5,R=rivales5,A=affaires6,J=etablissements8,M=capitaines,G=traditions11.G;
+ const actuel=()=>T.registre().litige?.port11?T.registre().litige:null;
+ const force=n=>[armee(),...M.troupes()].filter(a=>a&&lieu(a)===n).reduce((s,a)=>s+hommes(a),0);
+ const local=(r,n)=>r.depot===n.id||r.origine===n.id||r.reseau8?.ports.includes(n.id);
+ const motifs={depot:'Saisie de l’entrepôt',dette:'Réparations commerciales'};
+ const adversaires=()=>R.registre().maisons.filter(r=>A.libre(r)&&!r.union&&!r.soutien&&!r.conflit11&&!r.insurge8&&
+  !(r.treve11>jour())&&!atWar('franc',r.side)&&!R.unite(r).ship);
+ function objectifs(){
+  const n=lieu(armee());if(!n?.port||!J.permis(n)||!T.disponible()||campagnes10.G().missions.length)return [];
+  return adversaires().filter(r=>local(r,n)||distance(R.unite(r),n)<160).sort((r,t)=>Number(t.depot===n.id)-Number(r.depot===n.id)||distance(R.unite(r),n)-distance(R.unite(t),n));
+ }
+ const saisie=(r,n)=>!!(n&&r.depot===n.id&&J.permis(n)&&!J.site(n.id)&&!(typeof traites12!=='undefined'&&traites12.sanction(ownerN(n.i))));
+ function ouvrir(r,k){
+  const n=lieu(armee());if(!objectifs().includes(r)||!motifs[k]||k==='depot'&&!saisie(r,n)||S.gold.franc<8||!direction5.autorise('monopole'))return;
+  const d=jour(),p=ownerN(n.i);
+  S.gold.franc-=8;S.gold[p]+=8;
+  T.registre().litige={id:r.id,port11:n.id,p,k,fin:d+60,debut:d,treve:d+5,pression:0,tenu:0,dernier:d};
+  r.litige=true;r.relations=-75;libres.rapports();relations();
+  A.consigner(r.nom+' · contentieux à '+n.n+'. Cinq jours pour négocier avant les hostilités.',true);
+ }
+ function relations(){
+  if(!actif())return;
+  const x=S.compagnie.maison?.mandats?.litige;if(!x?.port11)return;
+  const r=A.maison(x.id);if(r)setRel('franc',r.side,x.victoire||jour()<x.treve?'paix':'guerre');
+ }
+ function entrave(r,n){
+  const x=actif()&&S.compagnie.maison?.mandats?.litige;
+  return !!(x?.port11&&x.blocus&&!x.victoire&&x.id===r?.id&&n?.id===x.port11);
+ }
+ function bloquer(){
+  const x=actuel();if(!x||x.blocus||x.victoire||S.gold.franc<10||!force(comNode(x.port11)))return;
+  x.blocus=true;S.gold.franc-=10;A.consigner('Boycott engagé. Les ventes locales de la maison adverse sont suspendues. Pression accrue tant que vos hommes restent en ville.');
+ }
+ function saisir(r,n){
+  if(!saisie(r,n))return false;
+  delete r.depot;r.retour10=jour()+120;
+  const g=J.G();g.sites.push({ville:n.id,pays:ownerN(n.i),batis:{depot:jour()||.01},cout:0,echeance:jour()+30,produit:0});
+  g.siege??=n.id;commerce4.creerDepot(n.id);return true;
+ }
+ function regler(k){
+  const x=actuel();if(!x)return;
+  const r=A.maison(x.id),n=comNode(x.port11);if(!r)return;
+  const victoire=!!x.victoire,gain=k==='saisir'||k==='imposer',accord=k==='accord',perte=k==='ceder';
+  if(victoire&&perte||gain&&!victoire||accord&&(S.gold.franc<12||victoire)||k==='saisir'&&(x.k!=='depot'||!saisir(r,n)))return;
+  if(!gain&&!perte&&!accord&&k!=='nul')return;
+  const demande=accord?12:perte?24:k==='imposer'?36:0,src=gain?r.side:'franc',dst=gain?'franc':r.side;
+  const q=Math.min(Math.max(0,Math.floor(S.gold[src])),demande);
+  S.gold[src]-=q;S.gold[dst]+=q;
+  if(perte){
+   const t=J.site(n.id);if(t?.batis.depot){delete t.batis.depot;r.depot??=n.id;x.confisque=true}
+   S.compagnie.renom=Math.max(0,S.compagnie.renom-2);
+  }
+  if(gain)S.compagnie.renom+=2;
+  const msg=k==='saisir'?'Entrepôt saisi à '+n.n:k==='imposer'?q+' or de réparations reçus':accord?'Paix négociée pour 12 or':perte?'Capitulation · '+q+' or versés'+(x.confisque?' et entrepôt perdu':''):'Fin du conflit sans indemnité';
+  const l=G().guerres;l.unshift({...x,d:jour(),msg,nom:r.nom,sort:k,q});l.length=Math.min(20,l.length);
+  delete r.litige;r.treve11=jour()+90;r.relations=accord?-10:-35;T.registre().litige=null;
+  setRel('franc',r.side,'paix');libres.rapports();R.bulletin(r,msg+'.');
+  A.consigner(r.nom+' · '+msg+'. Trêve de 90 jours.',true);
+ }
+ function verdict(ok,perdu){
+  const x=actuel();if(!x)return;
+  if(!ok)return regler(perdu?'ceder':x.victoire?'imposer':'nul');
+  if(!x.victoire){x.victoire=true;x.fin=jour()+10;relations();A.consigner('Capitulation adverse. Choisissez les conditions dans Conflits sous dix jours.',true)}
+  if(A.maison(x.id)?.fin)regler(x.k==='depot'&&saisie(A.maison(x.id),comNode(x.port11))?'saisir':'imposer');
+ }
+ function journee(d){
+  const x=actuel();if(!x||x.dernier>=d||x.victoire)return;
+  x.dernier=d;const n=comNode(x.port11),r=A.maison(x.id),b=r&&R.unite(r);
+  if(!b||r.fin)return verdict(true);
+  if(!n||ownerN(n.i)!==x.p||atWar('franc',x.p))return regler('nul');
+  if(S.siege[n.id])return;
+  if(!b.legs.length&&!b.cool&&!b.ship&&lieu(b)!==n&&distance(b,n)<460)order(b,n.x,n.y,n.i);
+  const surPlace=force(n),eux=lieu(b)===n?hommes(b):0;
+  x.tenu=surPlace?x.tenu+1:0;
+  if(surPlace&&!eux)x.pression+=2;else if(!surPlace&&eux)x.pression-=2;
+  if(surPlace&&x.blocus)x.pression+=1;
+  if(d===x.treve)A.consigner('Fin des pourparlers à '+n.n+'. Les armées sont en guerre.',true);
+  if(x.pression>=12)return verdict(true);
+  if(x.pression<=-12)return regler('ceder');
+  relations();
+ }
+ return {actuel,force,motifs,objectifs,saisie,ouvrir,relations,entrave,bloquer,regler,verdict,journee};
+})();

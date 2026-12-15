@@ -1,0 +1,99 @@
+/* Carte administrative. Les points se projettent avec la caméra normale.
+   Les traits représentent des rattachements, jamais des trajets de navire. */
+const carte12=(()=>{
+ const R=administrations12,T=traites12;
+ let panneau,precedent,cle,partie,zone;
+ const style=document.createElement('style');style.textContent=`
+ body.comptes12 #side,body.comptes12 #log,body.comptes12 #cfNav{visibility:hidden!important}
+ #atlas12{position:fixed;inset:0;z-index:23;pointer-events:none;color:#f8ebcf;font:16px "Barlow Semi Condensed",sans-serif;overflow:hidden}
+ #atlas12 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:rgba(7,19,22,.2)}
+ #atlas12 header,#atlas12 footer,#atlas12 .fiche12{box-shadow:0 6px 20px #0006,inset 0 0 0 3px #132227,inset 0 0 0 4px #c3995555;border:1px solid #c9a668;background:linear-gradient(125deg,#19353aee,#0d1e27fa);position:absolute;padding:13px 17px}
+ #atlas12 header{left:24px;top:82px;width:264px}
+ #atlas12 header h3{font:22px Marcellus,serif;color:#ffe2a1;margin:5px 0}
+ #atlas12 small{font-size:13px;letter-spacing:1.5px;font-weight:600;text-transform:uppercase;color:#98d4ca}
+ #atlas12 footer{bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;display:flex;gap:12px;align-items:center;pointer-events:auto;padding:10px 14px}
+ #atlas12 button{pointer-events:auto;cursor:pointer}
+ #atlas12 .fiche12{border-color:var(--or);padding:9px 14px;text-align:left;min-height:66px;width:229px;display:block;font:15px "Barlow Semi Condensed",sans-serif;border-radius:2px;color:#f5e9cb}
+ #atlas12 .fiche12:hover{background:#214745;box-shadow:0 0 15px #e8c68366}
+ #atlas12 .fiche12 b{display:block;color:var(--or);font:18px Marcellus,serif;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #atlas12 .fiche12 span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-top:3px}
+ #atlas12 .fiche12 small{font-size:11px;letter-spacing:1px}
+ #atlas12 .lu12{display:flex;gap:9px;align-items:center;margin:9px 0}
+ #atlas12 .lu12 i{display:inline-block;width:11px;height:11px;transform:rotate(45deg);flex:none;margin:0 3px}
+ @media(max-width:820px){#atlas12 header{top:65px;left:5px;width:auto;padding:7px 12px}#atlas12 header h3{font-size:15px}#atlas12 .lu12,#atlas12 footer span{display:none}}
+ `;document.head.appendChild(style);
+ function fermer(retour=null){
+  if(!panneau)return;
+  panneau.remove();panneau=null;document.body.classList.remove('comptes12');
+  if(partie!==S)return;
+  ZT=null;Object.assign(view,precedent);clampView();
+  if(retour)salon6.ouvrir('reseau',retour);
+ }
+ function ouvrir(k){
+  const l=R.biens();if(!l.length||panneau)return;
+  S.paused=true;cf1607.fermer();
+  precedent={s:view.s,ox:view.ox,oy:view.oy};partie=S;zone=k;cle='';
+  panneau=document.createElement('div');panneau.id='atlas12';
+  document.body.appendChild(panneau);document.body.classList.add('comptes12');
+  const points=l.map(b=>b.poste&&!b.poste.domaine?chartes.village(b.poste.id):b.n);
+  for(const t of R.G().envois){const n=comNode(t.b);if(n)points.push(n)}
+  const coords=points.map(v=>NORD?laeaI(v.x,v.y):[v.x,v.y]);
+  const xs=coords.map(v=>v[0]),ys=coords.map(v=>v[1]),x=(Math.max(...xs)+Math.min(...xs))/2,y=(Math.max(...ys)+Math.min(...ys))/2;
+  const dx=(Math.max(...xs)-Math.min(...xs))*(NORD?NORD_X:1),dy=(Math.max(...ys)-Math.min(...ys))*(NORD?NORD_Y:1);
+  const [cx,cy]=NORD?laeaF(x,y):[x,y];
+  centerOn(cx,cy,Math.min(2.4,cv.clientWidth*.53/Math.max(1,dx),cv.clientHeight*.58/Math.max(1,dy)));
+  dessiner();
+ }
+ function dessiner(){
+  if(!panneau)return;
+  if(partie!==S||!cf1607.actif()||!S.paused||S.cur||!$('modal').hidden)return fermer();
+  const w=cv.clientWidth,h=cv.clientHeight,hash=[w,h,view.ox,view.oy,view.s].join(':');
+  if(hash===cle)return;cle=hash;
+  const biens=R.biens(),g=R.G(),liste=biens.map(b=>{
+   const r=R.bureau(b.k),siege=r?.siege===b.id,h=R.general(r),crit=T.cour(b.p)?.avis?.id===b.id;
+   const v=b.poste&&!b.poste.domaine?chartes.village(b.poste.id):b.n;
+   const tag=crit?'Menace de saisie':T.protege(b.p,b.id)?'Garantie royale':!b.ok?'Suspendu':siege?R.noms[b.k]:sideName(b.p);
+   return {...b,xy:toScreen(v.x,v.y),r,siege,c:crit?'#f49878':siege?'#ffdc8f':'#95e0cf',tag,detail:siege?(h?.nom||'Régie centrale')+' · '+Number(r.caisse.toFixed(2)).toLocaleString('fr-FR')+' or':R.noms[b.k]+' · '+sideName(b.p)};
+  });
+  for(const e of g.envois){
+   const n=comNode(e.b);if(!n)continue;
+   liste.push({id:'e:'+e.id,nom:n.n,xy:toScreen(n.x,n.y),type:'Lettres',tag:'En transit',c:'#c3d1eb',detail:'Depuis '+comNode(e.a).n+' · '+Math.max(0,e.fin-cf1607.jour())+' j',parent:e.source||'s:'+e.a,k:R.retrouver(e.source)?.k||zone});
+  }
+  const racine=liste.find(v=>v.site&&v.n.id===etablissements8.G().siege)||liste.find(v=>v.siege)||liste.find(v=>!v.parent);
+  let liens='',traits='',etiquettes='';
+  liste.sort((a,b)=>b.xy[1]-a.xy[1]);
+  const places=[{x:16,y:75,w:305,h:202},{x:w-265,y:60,w:265,h:240}];
+  const liensVus=new Set();
+  for(const [i,b] of liste.entries()){
+   const parent=b===racine?b:liste.find(t=>t.id===(b.parent||(!b.siege&&b.r?.siege)))||racine;
+   const [x,y]=b.xy,[X,Y]=parent.xy,dist=Math.hypot(X-x,Y-y),paire=[parent.id,b.id].sort().join('|');
+   if(parent!==b&&dist>3&&!liensVus.has(paire)){
+    liensVus.add(paire);
+    const chemin='M'+x+','+y+' Q'+((x+X)/2+(Y-y)*.16)+','+((y+Y)/2-(X-x)*.16)+' '+X+','+Y;
+    liens+='<path d="'+chemin+'" stroke="#0b1b21" stroke-width="5" opacity=".7"/><path d="'+chemin+'" stroke="'+b.c+'" stroke-width="2" stroke-dasharray="'+(b.parent?'3 6':'11 6')+'"/>';
+   }
+   if(x<0||x>w||y<0||y>h)continue;
+   const W=229,H=86;
+   const options=[];
+   for(const cote of (x<w*.6?[-1,1]:[1,-1]))for(const dy of [-43,-137,48,138,-225,228]){
+    const X=x+(cote===1?38:-38-W),Y=y+dy;
+    if(X>5&&X+W<w-6&&Y>60&&Y+H<h-86&&!places.some(p=>X+W+6>p.x&&p.x+p.w+6>X&&Y+H+5>p.y&&p.y+p.h+5>Y))
+     options.push({x:X,y:Y,w:W,h:H,cote});
+   }
+   const p=options[0];
+   if(p){
+    places.push(p);traits+='<path d="M'+x+','+y+' L'+(p.x+(p.cote===1?0:W))+','+(p.y+40)+'" stroke="'+b.c+'" stroke-width="1.4"/>';
+    etiquettes+='<button class="fiche12" data-i="'+i+'" style="left:'+p.x+'px;top:'+p.y+'px;--or:'+b.c+'"><small>'+(b.siege?'Siège':b.type)+' · '+esc(b.tag)+'</small><b>'+esc(b.nom)+'</b><span>'+esc(b.detail)+'</span></button>';
+   }
+   traits+='<g transform="translate('+x+' '+y+')"><circle r="12" fill="#0c222b" stroke="'+b.c+'" stroke-width="2"/><rect x="-5" y="-5" width="10" height="10" transform="rotate(45)" fill="'+b.c+'"/></g>';
+  }
+  panneau.innerHTML='<svg aria-hidden="true" fill="none">'+liens+traits+'</svg><header><small>Maison '+esc(maisons5.famille().nom)+'</small><h3>Empire commercial</h3>'+
+   [['#ffdc8f','Sièges régionaux',liste.filter(t=>t.siege).length],['#95e0cf','Autres possessions',liste.filter(t=>!t.siege&&!t.parent).length],['#c3d1eb','Lettres en transit',g.envois.length]].map(t=>'<div class="lu12"><i style="background:'+t[0]+'"></i>'+t[1]+' · '+t[2]+'</div>').join('')+'</header>'+etiquettes+
+   '<footer><span>Liens administratifs · Cliquez sur une possession pour la gérer.</span><button id="c12retour" class="go">Directions</button><button id="c12sortir">Fermer</button></footer>';
+  $('c12retour').onclick=()=>fermer(zone);$('c12sortir').onclick=()=>fermer();
+  for(const btn of panneau.querySelectorAll('[data-i]'))btn.onclick=()=>fermer(liste[+btn.dataset.i].k);
+ }
+ window.addEventListener('keydown',e=>{if(panneau&&e.key==='Escape'){e.stopImmediatePropagation();fermer()}},true);
+ const tracer=draw;draw=function(){const r=tracer.apply(this,arguments);if(panneau)dessiner();return r};
+ return {ouvrir};
+})();

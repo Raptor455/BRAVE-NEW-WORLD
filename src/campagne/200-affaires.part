@@ -1,0 +1,162 @@
+/* Conseil VI. Les intrigues conservent des références aux personnes et
+   aux bannières de la campagne. L'argent promis est retiré dès l'offre. */
+const affaires6=(()=>{
+ const {jour,armee,lieu,note,distance,actif}=cf1607,M=capitaines,F=maisons5,R=rivales5,D=direction5,C=carriere3;
+ const registre=()=>M.maison().conseil6??={depuis:jour(),dernier:jour(),journal:[],titres:{},delais:{},depeches:0};
+ const reste=v=>Math.max(0,Math.min(100,v));
+ const maison=id=>R.registre().maisons.find(r=>r.id===id);
+ function consigner(t,urgent=false){
+  const g=registre();g.journal.unshift({d:jour(),t});g.journal.length=Math.min(g.journal.length,40);
+  note(t);if(urgent){S.paused=true;g.alerte=true}
+ }
+ const libre=r=>!!(r&&!r.insurge8&&!r.fin&&!r.ligue7&&!r.etat&&!r.litige&&!r.pacte&&R.unite(r)?.bande&&!libres.emploi(R.unite(r)));
+ function voisines(max=200){
+  const a=armee();if(!a||a.ship)return [];
+  const km=r=>distance(a,R.unite(r));
+  return R.registre().maisons.filter(r=>libre(r)&&!R.unite(r).ship&&km(r)<=max).sort((x,y)=>km(x)-km(y));
+ }
+ function rival(){
+  const f=F.famille();
+  if(f.crise||f.loi!=='choix'||!F.elire())return;
+  return F.candidats().find(p=>p.parent===f.tete&&p.id!==f.cible&&p.ambition>=75&&p.loyaute<85);
+ }
+ const officier=x=>C.listeOff().find(t=>t.cle===x.cle&&t.nom===x.nom&&t.age4===x.ne);
+ function veiller(){
+  const g=registre(),d=jour();
+  if(!lieu(armee())||g.affaire||g.repit>d||d<(g.enquete||0)||S.gold.franc<4)return;
+  S.gold.franc-=4;g.enquete=d+30;sonder(d,true);
+  if(!g.affaire)consigner('Comptes vérifiés. Aucun complot découvert. Protection pendant 30 jours.');
+ }
+ function sonder(d,force){
+  const g=registre();if(g.affaire||d<(g.repit||0)||(!force&&d<(g.enquete||0)))return;
+  const p=rival(),s=D.societe();
+  if(p){
+   g.affaire={type:'cabale',id:p.id,chef:F.tete().id,fin:d+15};
+   consigner('Cabale de '+p.nom+' contre la succession prévue. Conseil · 15 jours pour réagir.',true);return;
+  }
+  const o=C.listeOff().filter(x=>x.loyaute<75).sort((a,b)=>a.loyaute-b.loyaute)[0];
+  const r=o&&voisines(260).find(t=>S.gold[t.side]>=20);
+  if(!r||!force&&o.loyaute>=60&&s.confiance>=60&&d-g.depuis<60)return;
+  S.gold[r.side]-=10;g.affaire={type:'debauchage',cle:o.cle,nom:o.nom,ne:o.age4,id:r.id,fin:d+10};
+  consigner(r.nom+' · offre de 10 or à '+o.nom+'. Conseil · 10 jours pour réagir.',true);
+ }
+ function trancher(k){
+  const g=registre(),x=g.affaire;if(!x)return;
+  const f=F.famille(),s=D.societe(),a=armee();
+  if(x.type==='cabale'){
+   const p=F.pers(x.id);
+   if(!F.actif(p)||x.chef!==f.tete||f.crise||p!==rival())consigner('Le changement de succession met fin à la cabale.');
+   else if(k==='part'){
+    if(f.fortune<10)return;
+    f.fortune-=10;p.capital=(p.capital||0)+10;p.loyaute=95;
+    consigner(p.nom+' accepte un legs de 10 or. Les droits de la relève sont reconnus.');
+   }else if(k==='ceder'){
+    F.choix('choix',p.id);p.loyaute=90;D.modifier(-8);
+    consigner(p.nom+' devient héritier. Le conseil perd 8 points de confiance.');
+   }else if(k==='attendre'){
+    s.tutelle=jour()+60;D.modifier(-25);p.loyaute=Math.max(0,p.loyaute-20);
+    consigner(p.nom+' contrôle le conseil pour 60 jours. Emprunt, investissement et indépendance suspendus.',true);
+   }else return;
+  }else{
+   const r=maison(x.id),o=officier(x);
+   if(!o||!libre(r)||o.loyaute>=75){
+    if(r)S.gold[r.side]+=10;consigner('Tentative de débauchage annulée. Offre restituée.');
+   }else if(k==='prime'){
+    if(S.gold.franc<8)return;
+    S.gold.franc-=8;S.gold[r.side]+=10;o.loyaute=reste(o.loyaute+20);r.relations-=10;
+    consigner(o.nom+' a refusé les 10 or. Fidélité +20.');
+   }else if(k==='saisie'){
+    S.gold.franc+=10;r.relations-=40;o.loyaute=Math.max(1,o.loyaute-24);D.modifier(-12);
+    consigner('Les 10 or saisis rejoignent la caisse. '+o.nom+' perd 24 de fidélité.');
+   }else if(k==='attendre'){
+    const autres=C.listeOff().filter(t=>t!==o);
+    M.quitter(o.cle);S.compagnie.officier=autres.shift()||null;S.compagnie.adjoints=autres;
+    S.compagnie.attente=jour()+14;r.conseiller=o.nom;r.relations-=20;
+    const b=R.unite(r);if(b)b.mor=reste(b.mor+10);
+    if(a)a.mor=reste(a.mor-10);
+    consigner(o.nom+' a rejoint '+r.nom+'. Moral de la compagnie −10.',true);
+   }else return;
+  }
+  delete g.affaire;g.repit=jour()+60;
+ }
+ const province=p=>p.conseil??={taux:1,caisse:0,loyaute:65,autonomie:0,seance:p.depuis+30,prochain:p.depuis+30,verse:0};
+ const gouverneur=p=>{const t=F.pers(p.service?.gestion);return F.actif(t)&&t!==F.tete()?t:null};
+ function exploitable(p){
+  const v=chartes.village(p.id);
+  return !!(C.etat().postes.includes(p)&&v&&!p.conseil?.revolte&&politique4.titulaire(p)&&!v.famine&&!(p.domaine&&S.siege[p.domaine])&&!etWar(v,p.pays)&&!atWar('franc',p.pays));
+ }
+ function impot(p,net){
+  const z=province(p);
+  if(!exploitable(p))return 0;
+  if(!p.service&&!z.engage)return net;
+  const q=Math.floor(net*[.25,.65,1][z.taux]);
+  z.caisse+=net-q;z.verse+=q;z.dernier=q;z.brut=net;
+  return q;
+ }
+ function deliberer(p,k){
+  if(!exploitable(p)||!p.service&&!p.conseil?.engage)return;
+  const z=province(p),v=chartes.village(p.id);z.engage=true;
+  if(['local','partage','fort'].includes(k)){
+   const t=['local','partage','fort'].indexOf(k);
+   if(z.autonomie===2&&t>0||z.autonomie===1&&t===2||z.taux===t)return;
+   z.taux=t;
+  }else if(k==='subvention'){
+   if(S.gold.franc<10)return;
+   S.gold.franc-=10;z.caisse+=10;
+  }else if(k==='ecole'){
+   if(z.caisse<8||jour()<(z.travaux||0))return;
+   z.caisse-=8;z.travaux=jour()+30;z.loyaute=reste(z.loyaute+12);v.pop+=3;
+  }else if(k==='assemblee'){
+   if(!z.demande||z.autonomie===2)return;
+   z.autonomie++;z.taux=Math.min(z.taux,2-z.autonomie);z.loyaute=reste(z.loyaute+18);
+   z.seance=jour()+60;delete z.demande;
+  }else if(k==='refus'){
+   if(!z.demande)return;
+   z.loyaute=reste(z.loyaute-22);z.seance=jour()+60;delete z.demande;if(typeof crises7!=="undefined")crises7.soulevement(p);
+  }else return;
+  consigner(v.n+' · '+({local:'les habitants gardent au moins 75 % des recettes.',partage:'65 % à la compagnie.',fort:'toutes les recettes à la compagnie.',subvention:'10 or à la caisse locale.',ecole:'école ouverte, 3 habitants supplémentaires.',assemblee:'autonomie accrue, plafond fiscal abaissé.',refus:'requête refusée, loyauté −22.'})[k]);
+ }
+ function session(p,d){
+  if(p.local11?.date)return;
+  const z=province(p),v=chartes.village(p.id);
+  if(!v||!politique4.titulaire(p)){delete z.demande;return}
+  if(!p.service&&!z.engage)return;
+  if(!exploitable(p)){if(z.demande)z.demande++;return}
+  if(z.demande&&d>=z.demande)deliberer(p,'refus');if(z.revolte)return;
+  if(d>=z.prochain){
+   z.prochain=d+30;const h=gouverneur(p);
+   z.loyaute=reste(z.loyaute+[5,0,-13][z.taux]+(h?h.voie==='province'?6:3:-3));
+   if(z.loyaute<=25&&z.autonomie<2){
+    if(typeof crises7!=="undefined")crises7.soulevement(p);if(z.revolte)return;
+    z.autonomie++;z.taux=Math.min(z.taux,2-z.autonomie);z.loyaute=45;delete z.demande;z.seance=d+60;
+    consigner(v.n+' impose une réduction du prélèvement fiscal.',true);
+   }
+   if(z.autonomie>0&&z.caisse>=3){z.caisse-=3;v.pop+=z.autonomie+1}
+  }
+  if(!z.demande&&z.autonomie<2&&d>=z.seance){
+   z.demande=d+20;consigner(v.n+' souhaite plus d’autonomie. Réunion du conseil dans 20 jours.',true);
+  }
+ }
+ function sites(p){
+  if(!p||!exploitable(p)||!politique4.proche(p)||!p.service||chartes.village(p.id).pop<100||S.compagnie.contrat||!D.autorise('monopole'))return [];
+  return chartes.sites(armee(),{pays:p.pays}).filter(x=>x.d<=45);
+ }
+ function fonder(p,i){
+  const x=sites(p)[i];if(!x||S.gold.franc<24)return;
+  const v=chartes.village(p.id),ck=chartes.valider(x.x,x.y,{pays:p.pays});if(!ck.ok)return;
+  const w=coCreate(p.pays,x.x,x.y,ck,40);
+  S.gold.franc-=24;v.pop-=40;indOnFound(p.pays,x.x,x.y);coIncDirty=true;TGEN++;IND_SD=-1;
+  C.etat().postes.push({id:w.id,pays:p.pays,depuis:jour(),revenu:0,port:p.port,origine:p.id});
+  consigner(w.n+' · 40 habitants de '+v.n+' fondent le nouveau comptoir.');computeVis();renderAll();
+ }
+ function journee(d){
+  const g=registre();if(g.dernier>=d)return;g.dernier=d;
+  const x=g.affaire;
+  if(x){
+   if(d>=x.fin||x.type==='cabale'&&rival()?.id!==x.id||x.type==='debauchage'&&(!officier(x)||officier(x).loyaute>=75||!libre(maison(x.id))))trancher('attendre');
+  }else if(!(d%15))sonder(d,false);
+  for(const p of C.etat().postes)session(p,d);
+  ambassades6.journee(d);place6.journee(d);
+ }
+ return {registre,consigner,maison,libre,voisines,veiller,sonder,officier,rival,trancher,province,exploitable,impot,gouverneur,deliberer,sites,fonder,journee};
+})();

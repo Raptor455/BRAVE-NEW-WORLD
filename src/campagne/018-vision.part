@@ -79,7 +79,7 @@ function visAt(x,y){return visIn(SRC,x,y)}
 const visAtR=(x,y)=>visIn(SRCR,x,y);
 // ce que voit une puissance quelconque (le joueur de cet écran : SRC)
 const visAtOf=(side,x,y)=>side===ME()?visAt(x,y):visIn(side==='rom'?SRCR:SRCBY[side]||computeVisOf(side),x,y);
-const visOfArmy=a=>a.side===ME()?2:visAt(a.x,a.y);
+const visOfArmy=a=>a.side===ME()||a.bande?2:visAt(a.x,a.y);
 /* patrouilles de cavalerie levées dans une ville : sorties en étoile sur ≈ 22 km, interceptées par l'ennemi */
 const PTG={};
 function patTargets(i){if(PTG[i])return PTG[i];const n=N[i],L=[];

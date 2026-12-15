@@ -1,0 +1,134 @@
+/* IX · Le Conseil emploie les mêmes fenêtres que la campagne. */
+function chambres9(k,id,u){
+ const {a,n,d,option,box,grid,info,row,par,ligne,stats,sceau,bar,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir,vers}=u;
+ const P=privileges9,T=commandements9,B=banquiers9,I=institutions9,C=carriere3,D=direction5,V=gouvernement7,M=capitaines,g=P.G();
+ const act=(i,t,f,ok=true,go=false)=>bouton(i,t,faire(f),!ok,go);
+ const oui=(i,t,nom,texte,f,ok=true,go=false)=>bouton(i,t,confirmer(nom,texte,f),!ok,go);
+ const aller=(i,t,x,v)=>bouton(i,t,()=>ouvrir(x,v));
+ const select9=(i,ops,v)=>sel6('c6'+i,ops,v),val=i=>$('c6'+i).value;
+ const choix=(i,t,x,v=0,b=false)=>bouton(i,t,()=>ouvrir(k,x,'',v),false,b);
+ const nom=x=>esc(comNode(x)?.n||'En route'),or9=v=>Number(v.toFixed(1))+' or';
+ const fiches=t=>'<div class="ixzone">'+t+'</div>',ligne9=(t,v)=>'<b>'+t+'</b><small>'+v+'</small>';
+ const encart=t=>'<div class="ixplate">'+t+'</div>';
+ const forme=t=>'<div class="ixform">'+t+'</div>',champ=(t,h)=>'<label>'+t+h+'</label>';
+ const suite=(t,items)=>'<details class="c6notes"><summary>'+t+'</summary>'+items+'</details>';
+ const majorite=D.autorise('monopole');
+ if(k==='privileges'){
+  const l=P.quais(),t=g.droits.find(t=>t.region+'/'+t.k===id)||(!String(id).startsWith('port-')&&g.droits[0]),q=t&&comNode(t.id);
+  const v=l.find(t=>'port-'+t.id===id)||l[0];
+  const boutons=g.droits.map((u,j)=>choix('droit'+j,ligne9(esc(MCH[u.k].n),esc(P.zone(comNode(u.id)))),u.region+'/'+u.k,0,t===u)).join('');
+  let h=(boutons?fiches(boutons):par('Négociez depuis votre port actuel ou depuis une succursale. Les droits couvrent les ports du même pays dans cette partie du monde.'));
+  if(v){
+   h+=forme(fiches(champ('Port de négociation',select9('quai',l.map(x=>[x.id,x.n]),v.id))+champ('Marchandise',select9('bien',P.biens(v).map(m=>[m,MCH[m].n]),P.biens(v).includes(option)?option:'manuf'))));
+   h+=row(bouton('examiner','Examiner',()=>ouvrir(k,'port-'+val('quai'),'',val('bien')))+bouton('acheter','Concession · '+P.prix(v)+' or',()=>{
+    const N9=comNode(val('quai')),m=val('bien'),x=P.droit(N9,m);
+    if(x)return ouvrir(k,x.region+'/'+m,'Cette concession est déjà active.');
+    if(N9!==v||or()<P.prix(N9)||!majorite)return ouvrir(k,'port-'+N9.id,'Vérifiez le prix du port, vos fonds et la majorité du conseil.',m);
+    P.acquerir(N9,m);save();renderAll();ouvrir(k,P.cle(N9)+'/'+m,'Concession signée pour 180 jours.');
+   },!majorite,false));
+   h+=par(info('La cour étrangère verse jusqu’à 20 % de prime. La concurrence sur le même bien peut réduire cette prime. Le monopole ajoute des péages sur les ventes rivales.'));
+  }else h+=info('Il faut un port ouvert. Vérifiez les blocus et vos exclusivités diplomatiques.');
+  const gauche=box('Négoce · '+g.droits.length+' titre'+(g.droits.length===1?'':'s'),'Concessions régionales',h)+
+   (g.archives.length?suite('Privilèges échus',g.archives.map(t=>par(nom(t.id)+' · '+esc(MCH[t.k].n)+' · '+t.raison)).join('')):'');
+  const local=q||v;if(!local)return grid(gauche,box('Maison','Réseau de commerce',par('Fondez un siège dans un port pour continuer à signer des accords une fois votre troupe repartie.')+aller('siege9','Établissements','siege')));
+  const m=t?t.k:P.biens(local).includes(option)?option:'manuf',reg=P.comptoir(local,m),x=t?.guerre;
+  const vol=reg.vol.franc||0,part=reg.q?Math.round(100*vol/reg.q):0;
+  let droite=box(t?t.niveau===2?'Monopole · jusqu’au '+quand(t.fin):'Concession · jusqu’au '+quand(t.fin):'Aperçu · '+P.prix(local)+' or pour 180 jours',esc(MCH[m].n),
+   sceau(esc(P.zone(local)),P.ports(local).length+' ports · relevé jusqu’au '+quand(reg.fin),part+' %','#41645f')+
+   ligne('Ventes sur le marché',+vol.toFixed(1)+' / '+(+reg.q.toFixed(1))+' unités')+bar(part)+
+   (t?stats([['Fret éligible',+t.volume.toFixed(1)],['Primes',or9(t.primes)],['Péages',or9(t.peages)],['Coût',or9(t.cout)]])+
+   (t.niveau===1?row(act('monopole','Monopole · 14 or',()=>P.renforcer(t),majorite&&or()>=14&&(t.volume>=10||C.credit(t.p)>=2),true))+info('Livrez 10 unités ou obtenez 2 appuis. Péage de 25 % et prime maximale de 35 %.'):info('Péage de 25 % sur le commerce des autres maisons.')):'')+
+   (t?.issue?par(t.issue):'')+row(aller('lignes9','Lignes commerciales','lignes'))+
+   suite('Ports de la région',par(P.ports(local).map(x=>esc(x.n)).join(' · '))),'c6fiche');
+  if(x){
+   const r=P.maison(t);
+   droite+=box('Boycott · fin le '+quand(x.fin),esc(r.nom),ligne('Volume livré · vous / rival',+x.nous.toFixed(1)+' / '+(+x.eux.toFixed(1)))+
+   par('Le rival évite vos ports. Il ferme '+nom(r.origine)+' à vos départs. Livrez davantage que lui pour prolonger vos droits de 60 jours. Une égalité coûte le monopole.')+
+   row(act('accord9','Négocier · 8 or',()=>P.regler(t,true),or()>=8)));
+  }else if(t?.niveau===2){
+   const candidats=P.candidats(t).filter(r=>!g.droits.some(v=>v.guerre?.r===r.id));
+   droite+=box('Guerre économique','Contester un concurrent',t.repit>d?info('Trêve jusqu’au '+quand(t.repit)):candidats.map((r,j)=>ligne(esc(r.nom),oui('embargo'+j,'Boycott · 6 or','Ouvrir le conflit',esc(r.nom)+' évitera ce marché. Son port d’origine, '+nom(r.origine)+', bloquera vos nouveaux départs. Vendez davantage que lui en 30 jours au maximum, ou perdez le monopole.',()=>P.conflit(t,r),or()>=6&&majorite))).join('')||info('Aucune maison rivale non alliée dans ces ports.'));
+  }
+  return grid(gauche,droite);
+ }
+ if(k==='ordres'){
+  const l=M.troupes(),dispo=C.listeOff().filter(T.disponible),b=l.find(t=>t.id===id)||l[0],o=b&&M.adjoint(b.det4);
+  let h=fiches(l.map((t,j)=>choix('corps'+j,ligne9(esc(t.name),cf1607.hommes(t)+' hommes · '+(t.camp10?'en campagne':t.charge9?'en mission':t.legs.length?'en marche':'disponible')),t.id,0,t===b)).join(''))+
+   ligne('Solde totale par semaine',M.solde()+' or')+ligne('Postes d’officiers',C.listeOff().length+' / '+C.postes());
+  if(n&&dispo.length&&T.valide(n)){
+   h+=par(T.zone(n)+' · '+esc(n.n)+' · '+T.effectif(n)+' hommes à prélever sur la réserve locale.')+
+    row(select9('officier9',dispo.map(t=>[t.cle,t.nom]),dispo[0].cle)+act('lever9','Lever · '+T.cout(n)+' or',()=>T.lever(M.adjoint(val('officier9'))),T.possible(n,dispo[0]),true));
+  }else h+=par(info('Il faut un officier libre et fidèle en ville. Une caserne ouvre le deuxième poste et un palais le troisième.'));
+  h+=row(bouton('engager9','Officiers',()=>officiers.ouvrir(),!n)+aller('bat9','Constructions','siege'));
+  if(g.mandats.length)h+=suite('Derniers rapports',g.mandats.slice(0,6).map(x=>par(quand(x.d)+' · '+esc(x.nom)+' · '+esc(x.texte))).join(''));
+  const gauche=box('État-major · '+l.length+' détachement'+(l.length===1?'':'s'),'Commandements',h);
+  if(!b)return grid(gauche,box('Instructions','Donner un commandement',par('Recrutez un officier dans votre ville. Il peut lever une troupe locale ou recevoir un régiment dans la fiche du capitaine.')+par('Une fois la compagnie divisée, chaque capitaine suit ses propres ordres, mange ses vivres et touche sa solde. Ses hommes participent aux batailles de la campagne.'),'c6fiche'));
+  const x=b.charge9,ville=cf1607.lieu(b),offres=T.options(b);
+  const fiche=box('Détachement · '+(ville?esc(ville.n):'En campagne'),esc(b.name),
+   stats([['Effectif',cf1607.hommes(b)],['Vivres',Math.floor(aFood(b)/b.units.length)+' j'],['Fidélité',o?o.loyaute+' / 100':'Intérim'],['Missions',o?.services9||0]])+
+   bar(o?.loyaute||0)+(o?.ultimatum9?encart('Défection possible dès le '+quand(o.ultimatum9)+'. Relevez la fidélité au-dessus de 25.'):'')+
+   row(bouton('suivre9','Commander',()=>{sel={a:b};voir(b,4.6)},false,true)+act('don9','Gratifier · 8 or',()=>T.gratifier(b),o&&o.loyaute<100&&o.cadeau9!==d&&or()>=8)+
+   act('nourrir9','Vivres · 6 or',()=>M.ravitailler(b),ville&&or()>=6&&!S.siege[ville.id]&&aFood(b)<armyFoodMax(b)))+
+   row(bouton('rappel9','Rappeler',()=>{if(!M.rappel(b))ouvrir(k,id,'Pas de trajet vers la bannière.')},b.ship||a.ship||cf1607.distance(a,b)<=3||!!x)+
+    act('fusion9','Réunir',()=>M.fusion(b),!a.ship&&!b.ship&&!b.legs.length&&!a.legs.length&&cf1607.distance(a,b)<=3&&!x&&!b.camp10&&a.units.length+b.units.length<=MAXU)),'c6fiche');
+  if(b.camp10)return grid(gauche,fiche+box('État-major','Campagne déléguée',row(aller('suivi10','Voir la campagne','campagnes',b.id))));
+  let detail=x?ligne(esc(x.nom),x.prime+' or')+ligne(pays(x.p),'Avant le '+quand(x.fin+1))+(x.k==='garde'?bar(x.tenu*100/7):'')+
+    row(act('stop9','Abandonner',()=>T.terminer(b,false,'Abandon')))+info('Tout nouvel ordre de marche annule la mission et rend la prime à la cour.'):
+   (b.repos9>d?par('Repos jusqu’au '+quand(b.repos9)):offres.length?offres.map((t,j)=>ligne(esc(T.mission(b,t))+'<br>'+info(t.duree+' j environ · '+pays(t.p)),act('mission9'+j,t.prime+' or',()=>T.lancer(b,t.n.id),S.gold[t.p]>=t.prime+25&&o?.loyaute>=30,!j))).join(''):par('Faites halte dans une ville étrangère en paix avec au moins 10 hommes pour recevoir des missions.'));
+  detail+=ligne(b.retenue9?'Prime retenue · fidélité −28':'Quart arrondi au supérieur · fidélité +7',act('part9',b.retenue9?'Partager':'Tout retenir',()=>T.politique(b),T.troupe(b)&&!x));
+  return grid(gauche,fiche+box('Missions déléguées','Ordres de service',detail));
+ }
+ if(k==='prets'){
+  const b=B.compte(),site=B.bureau(),ok=B.ouvert(),pays9=B.cours(),amis=B.preteurs(),p=pays9.includes(id)?id:pays9.find(v=>B.ennemis(v).length)||pays9[0];
+  let h=stats([['Disponibles',or9(b.caisse)],['À recouvrer',or9(g.prets.reduce((s,x)=>s+x.du,0))],['Pertes',or9(b.pertes)]])+
+   ligne('Capital versé / retiré',b.capital+' / '+b.retraits+' or')+ligne('Remboursements reçus',or9(b.recettes))+
+   (site?row(act('capital9','Verser 20 or',()=>B.mouvement(20),or()>=20,true)+act('appoint9','Verser 10 or',()=>B.mouvement(10),or()>=10)+act('retirer9','Retirer 10 or',()=>B.mouvement(-10),b.caisse>=10&&ok)):par('Construisez une banque dans un établissement pour ouvrir votre caisse de prêt.'))+
+   row(aller('siegeB','Établissements','siege')+aller('creditB','Emprunter','bourse'));
+  if(site&&!ok)h+=encart(b.gele>d?'Retraits et crédit gelés jusqu’au '+quand(b.gele):'La direction ou une panique bancaire suspend le crédit.');
+  const actifs=g.prets.map((x,j)=>ligne(pays(x.p)+' · '+(x.guerre?'guerre':'trésor')+'<br>'+info((x.retard?'Impayé · ':'Échéance · ')+quand(x.terme)),x.du+' or')+
+   bar(100*x.verse/(x.verse+x.du))+(x.retard?row(act('report'+j,'Reporter de 30 j',()=>B.ajourner(x),!x.report)+act('garantie'+j,'Garantir · '+(x.guerre?20:12)+' or',()=>B.garantir(x),or()>=(x.guerre?20:12))):'')).join('');
+  const gauche=box('Banque privée',site?nom(site.ville):'Capital de la maison',h,'c6fiche')+
+   box('Échéancier · '+g.prets.length,'Obligations royales',actifs+g.soldes.slice(0,3).map(x=>ligne(pays(x.p)+' · '+x.motif,x.verse+' or reçus')).join('')||info('Aucun prêt en cours.'));
+  if(!p)return grid(gauche,box('Cours étrangères','Aucun emprunteur',par('Vérifiez les guerres et les accords d’exclusivité.')));
+  const hostiles=B.ennemis(p);
+  const droite=box('Emprunteurs · '+pays9.length,'Financer une cour',
+   row(select9('pays9',pays9.map(s=>[s,sideName(s)+(B.ennemis(s).length?' · en guerre':'')]),p)+bouton('voircour','Examiner',()=>ouvrir(k,val('pays9'))))+
+   sceau(pays(p),hostiles.length?'En guerre contre '+hostiles.map(pays).join(', '):'En paix',C.credit(p)+' ♜','#584760')+
+   ligne('Trésor royal',Math.floor(S.gold[p])+' or')+
+   par('Prêt civil de 20 or. Deux remboursements de 12 or, à trente jours d’intervalle.')+
+   row(act('preter9','Prêt civil · 20 or',()=>B.preter(p,false),B.possible(p,false),true))+
+   (hostiles.length?encart('Emprunt de guerre · 48 or'+par(info('Votre banque apporte 24 or, une maison et la Bourse 12 or chacune. Vous percevez trois fois 10 or.'))+
+    (amis.length?row(select9('associe9',amis.map(r=>[r.id,r.nom]),amis[0].id)+act('guerre9','Financer · 24 or',()=>B.preter(p,true,amis.find(r=>String(r.id)===val('associe9'))),B.possible(p,true,amis[0]))):info('Aucun cofinanceur disponible.'))):'')+
+   par(info('Un seul crédit par cour. Un impayé laisse 15 jours pour agir. Un second entraîne un défaut, avec un risque de faillite pour les prêteurs.'))+
+   ligne('Liquidités de la Bourse',or9(place6.bourse().liquidites)));
+  return grid(gauche,droite);
+ }
+ const e=V.etat(),l=I.regle(),f=g.pavillon||{c:1,k:1,m:2};
+ const motifs=(i,arr,cle)=>select9(i,arr.map(([nom],j)=>[j,nom]),cle);
+ const blason=box('Armoiries · '+esc(maisons5.famille().nom),'Pavillon de la maison',
+  '<div class="ixblason"><div id="ixaperçu">'+I.svg(f.c,f.k,f.m)+'</div><span>'+esc(S.compagnie.nom)+'<br>'+info('Armée, escadres et capitale')+'</span></div>'+
+  forme(fiches(champ('Champ',motifs('couleur9',I.teintes,f.c))+champ('Partition',motifs('figure9',I.figures,f.k))))+
+  row(motifs('meuble9',I.meubles,f.m)+act('hisser','Hisser le pavillon',()=>I.pavillon(+val('couleur9'),+val('figure9'),+val('meuble9')),true,true))+
+  row(bouton('voirflag','Voir la bannière',()=>{sel={a};voir(a,4)})),'c6fiche');
+ const cours=I.cours();
+ const traites=box('Chancellerie','Reconnaissance diplomatique',Object.entries(g.ambassades).map(([p,t])=>ligne(pays(p),or9(t.primes||0)+' de primes')).join('')+
+  (l&&cours.length?par(info('Les livraisons chez un partenaire reconnu ouvrent droit à une prime. Chaque reconnaissance apporte un appui et un point de renom.'))+
+   cours.map((p,j)=>ligne(pays(p),act('traite'+j,'Traité · '+I.cout(p)+' or',()=>I.reconnaitre(p),V.stable(I.capitale())&&majorite&&or()>=I.cout(p)))).join(''):!l?info('Adoptez une constitution pour envoyer vos ambassades.'):''));
+ const choixLoi=forme(champ('Nom de l’État','<input id="c6nom9" maxlength="32" value="'+esc(e?.nom||'')+'">')+champ('Régime',select9('regime9',Object.entries(I.regimes),l?.k||'republique'))+champ('Citoyenneté',select9('citoyens9',Object.entries(I.droits),l?.statut||'residents')));
+ const constitution=box('Loi fondamentale',l?I.regimes[l.k]:e?'Constituer le nouvel État':'De la compagnie à l’État',
+  (e?sceau(esc(e.nom),nom(e.cap)+' · '+V.villes().length+' ville'+(V.villes().length===1?'':'s'),l?'IX':'♜','#704030'):par('Fondez un comptoir, réunissez 100 habitants, 5 de renom et 3 appuis, puis négociez votre indépendance depuis le Conseil.'))+
+  (!l||l.revision<=d?(e?choixLoi+row(bouton('voter9','Ratifier · 8 or',()=>{
+    const type=val('regime9'),statut=val('citoyens9'),nomEtat=val('nom9');
+    confirmer('Ratifier la constitution',I.regimes[type]+' · '+I.droits[statut]+'. La loi remplace les choix personnels de succession pour 180 jours. Coût · 8 or.',()=>I.constituer(type,statut,nomEtat))();
+   },!I.possible()||or()<8,true)):''):ligne(I.droits[l.statut],'Révision le '+quand(l.revision)))+
+  row(aller('province9','Gouverner','etat')+vers('her9','Succession','maison'))+
+  suite('Conditions de révision',par('Il faut une capitale libre, la majorité pour l’indépendance et aucune guerre civile ou succession contestée.')));
+ const effets=box('Effets des lois','Succession et citoyens',par('<b>République</b> · Le conseil élit le successeur au moment de la relève. Prime de 20 % chez les partenaires reconnus.')+par('<b>Principauté</b> · Droit d’aînesse, +2 de loyauté par mois, prime de 10 %.')+
+  par(info('Chaque mois par ville, les bourgeois versent 3 or pour −3 de loyauté. Ouvrir la cité à tous coûte 2 or pour 4 habitants et 4 de loyauté en plus.')));
+ return grid(blason+traites,constitution+effets);
+}
+function institutionsVue9(){
+ const e=$('ixaperçu');if(!e)return;
+ const choix=['couleur9','figure9','meuble9'].map(i=>$('c6'+i));
+ for(const t of choix)t.onchange=()=>{e.innerHTML=institutions9.svg(...choix.map(x=>+x.value))};
+}

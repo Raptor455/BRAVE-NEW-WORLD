@@ -1,0 +1,91 @@
+/* Chaque rotation utilise un seul marchand et le rapprochement se fait
+   sur l'identifiant du convoi. Un départ manuel reste possible après clôture. */
+const lignes8=(()=>{
+ const J=etablissements8,G=J.G,H=commerce4,E=escadres7,A=affaires6,{jour}=cf1607;
+ const marchand=t=>H.navires().find(s=>s.id===t.navire);
+ const escorte=t=>E.flottes().find(f=>f.id===t.flotte);
+ const reserve=s=>s&&G().lignes.find(t=>t.navire===s.id);
+ const flottePrise=f=>G().lignes.some(t=>t.flotte===f.id);
+ const navires=()=>H.navires().filter(s=>!reserve(s)&&!s.encours&&H.ouvert(comNode(s.port)));
+ const flottes=s=>E.flottes().filter(f=>E.libre(f)&&!flottePrise(f)&&warN(f)>=2&&N[f.at].id===s.port);
+ const selections=(n,b)=>['auto',...['manuf',...MCK].filter(k=>k!=='manuf'?!comAmer(b):true).filter((k,i,l)=>l.indexOf(k)===i),'vide'];
+ const net=t=>Math.round((t.ventes+t.primes-t.achats-t.frais)*10)/10;
+ const objectifs=t=>[comNode(t.a),comNode(t.b)];
+ let envoi=null;
+ const manuel=s=>!reserve(s)||envoi===s.id;
+ function creer(s,b,aller,retour,flotte,delai,plancher){
+  if(!navires().includes(s)||!H.destinations(s).includes(b)||!direction5.autorise('monopole')||
+    ![1,7,15].includes(delai)||![0,10,25].includes(plancher)||flotte&&!flottes(s).some(f=>f.id===flotte))return;
+  const a=comNode(s.port);
+  if(!selections(a,b).includes(aller)||!selections(b,a).includes(retour)||aller==='vide'&&retour==='vide')return;
+  if(!atlTrajet(a,b))return A.consigner('Aucun passage maritime pour cette ligne.');
+  const g=G(),t={id:++g.seq,navire:s.id,nom:s.nom,flotte:flotte??null,a:s.port,b:b.id,aller,retour,delai,plancher,
+   cree:jour(),prochain:jour(),ventes:0,primes:0,achats:0,frais:0,traversees:0,rotations:0,journal:[]};
+  g.lignes.push(t);A.consigner('Ligne ouverte · '+a.n+' ↔ '+b.n+'.');partir(t,jour());return t;
+ }
+ function journal(t,msg){
+  t.journal.unshift({d:jour(),msg});t.journal.length=Math.min(12,t.journal.length);J.fait(t.nom+' · '+msg);
+ }
+ function terminer(t,motif){
+  const g=G();if(!g.lignes.includes(t)||t.voyage)return;
+  g.lignes.splice(g.lignes.indexOf(t),1);g.finies.unshift({...t,motif});g.finies.length=Math.min(12,g.finies.length);
+  A.consigner(t.nom+' · '+motif+'. Solde de ligne · '+net(t)+' or.');
+ }
+ function bloquer(t,msg){
+  if(t.attente!==msg){t.attente=msg;journal(t,msg);A.consigner(t.nom+' · '+msg)}
+  t.prochain=jour()+3;
+ }
+ function partir(t,d){
+  const s=marchand(t);if(!s||s.encours||t.pause||t.voyage||!G().lignes.includes(t)||d<t.prochain)return;
+  const a=comNode(s.port),aller=t.a===s.port,b=comNode(aller?t.b:t.a);
+  if(!a||!aller&&t.b!==s.port||!H.ouvert(a)||!H.ouvert(b))return bloquer(t,'Port fermé. Nouvel examen sous trois jours.');
+  if(typeof privileges9!=='undefined'&&privileges9.represailles(a,b))return bloquer(t,'Représailles commerciales. Voir Comptoirs.');
+  const f=escorte(t);
+  if(t.flotte&&(!f||!E.libre(f)||N[f.at].id!==a.id||warN(f)<2))return bloquer(t,'Escorte absente ou indisponible.');
+  const depot=H.depot(a.id),choix=aller?t.aller:t.retour;
+  if(!depot)return bloquer(t,'Aucun dépôt à quai.');
+  const lot=H.source(a),stock=Object.keys(depot.stock).filter(k=>depot.stock[k]>0&&H.produit(b,k,1)>0);
+  const g=choix==='vide'?null:choix==='auto'?(stock[0]||lot?.g):choix;
+  const prix=g&&!depot.stock[g]?lot?.g===g?lot.cout:null:0;
+  if(choix!=='vide'&&(!g||prix==null||!H.produit(b,g,1)||prix&&H.volume(depot)+lot.q>J.capacite(a.id)))return bloquer(t,'Fret indisponible. Vérifiez le stock et la marchandise.');
+  const P=atlTrajet(a,b);if(!P)return bloquer(t,'Passage maritime fermé.');
+  const provision=f&&comLen(P)>1500?6:0,frais=(Math.round(comLen(P))>2000?4:2)+provision;
+  if(S.gold.franc<prix+frais+t.plancher)return bloquer(t,'Réserve de trésorerie atteinte.');
+  envoi=s.id;
+  try{
+   if(prix){H.acheter(depot);if(!depot.stock[g])return bloquer(t,'Lot indisponible.');t.achats+=prix}
+   if(f&&g)E.partir(f,s,b,g);else H.expedier(s,b,g);
+   const c=H.convoi(s);if(!c)return bloquer(t,'Départ reporté.');
+   if(f&&!g){f.suit7={id:c.id,prime:0,p:ownerN(a.i)};c.escadre7=f.id;f.at=null;f.dest=null;f.x=c.x;f.y=c.y}
+   if(provision){S.gold.franc-=provision;c.ravitaille8=true}
+   if(f){f.water=MAXW;f.food=Math.max(f.food||0,22)}
+   c.ligne8=t.id;t.voyage=c.id;t.frais+=frais;delete t.attente;
+   journal(t,a.n+' → '+b.n+' · '+(g?comCargoTxt(c.cargo):'sur lest')+' · frais '+frais+' or.');
+  }finally{envoi=null}
+ }
+ function reception(c,total){
+  const t=G().lignes.find(t=>t.id===c.ligne8&&t.voyage===c.id);
+  if(!t)return;
+  delete t.voyage;t.prochain=jour()+t.delai;t.ventes+=total;
+  if(!c.detour){t.traversees++;if(c.b===t.a)t.rotations++}
+  const p=c.detour?0:c.provision7?.prime||0;t.primes+=p;
+  journal(t,c.detour?'Retour forcé au dépôt.':c.bn+' · vente '+Number(total.toFixed(1))+' or · prime '+p+' or.');
+  if(t.clore)terminer(t,'Ligne clôturée');
+ }
+ function ordre(t,k){
+  if(!G().lignes.includes(t))return;
+  if(k==='fin'){
+   if(t.voyage){t.clore=true;A.consigner('Clôture prévue à la prochaine escale.')}
+   else terminer(t,'Ligne clôturée');
+  }else if(k==='detacher'&&!t.voyage){t.flotte=null;t.prochain=jour();delete t.attente}
+  else if(k==='pause'&&!t.clore){t.pause=!t.pause;if(!t.pause){t.prochain=jour();partir(t,jour())}}
+ }
+ function journee(d){
+  for(const t of [...G().lignes]){
+   if(!marchand(t)){delete t.voyage;terminer(t,'Marchand perdu');continue}
+   if(t.voyage&&!H.convoi(marchand(t))){delete t.voyage;t.pause=true;t.attente='Convoi manquant. Ligne suspendue.'}
+   partir(t,d);
+  }
+ }
+ return {navires,flottes,flottePrise,manuel,marchand,escorte,reserve,selections,net,objectifs,creer,reception,ordre,journee};
+})();

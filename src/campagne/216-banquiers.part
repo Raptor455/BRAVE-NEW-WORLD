@@ -1,0 +1,85 @@
+/* Banque de la compagnie. Les capitaux versés ou prêtés sortent aussitôt
+   des caisses. Pas de créance comptée comme or disponible. */
+const banquiers9=(()=>{
+ const A=affaires6,P=place6,C=carriere3,D=direction5,J=etablissements8,G=privileges9.G,{jour}=cf1607;
+ const bureau=()=>J.G().sites.find(t=>J.present(t.ville,'banque'));
+ const compte=()=>G().banque??={caisse:0,capital:0,retraits:0,recettes:0,pertes:0,retards:0};
+ const ouvert=()=>!!bureau()&&!crises7.bancaire()&&!(compte().gele>jour())&&D.autorise('emprunt');
+ const cours=()=>sidesList().filter(p=>p!=='franc'&&isMajor(p)&&!isHuman(p)&&!atWar('franc',p)&&!ambassades6.interdit(p));
+ const ennemis=p=>foesOf(p).filter(t=>t!=='franc'&&sidesList().includes(t));
+ const preteurs=()=>empires8.liste().filter(r=>!r.litige&&!r.etat&&r.relations>=0&&S.gold[r.side]>=32&&!G().prets.some(t=>t.associe===r.id));
+ function mouvement(v){
+  const b=compte();if(!bureau()||![10,20,-10,-20].includes(v))return;
+  if(v<0&&(!ouvert()||b.caisse<-v)||v>0&&S.gold.franc<v)return;
+  b.caisse+=v;S.gold.franc-=v;
+  if(v>0)b.capital+=v;else b.retraits-=v;
+  A.consigner(v>0?v+' or versés au capital de la banque.':-v+' or retirés de la banque.');
+ }
+ function possible(p,guerre,r){
+  if(!ouvert()||!cours().includes(p)||G().prets.some(t=>t.p===p)||G().soldes.some(t=>t.p===p&&jour()<t.d+30))return false;
+  return guerre?compte().caisse>=24&&ennemis(p).length>0&&preteurs().includes(r)&&P.bourse().liquidites>=112:compte().caisse>=20;
+ }
+ function preter(p,guerre,r){
+  if(!possible(p,guerre,r))return;
+  const g=G(),b=compte(),part=guerre?24:20;
+  b.caisse-=part;
+  if(guerre){S.gold[r.side]-=12;P.bourse().liquidites-=12}
+  S.gold[p]+=guerre?48:20;
+  const x={id:++g.numero,p,guerre,ennemi:guerre?ennemis(p)[0]:null,associe:guerre?r.id:null,principal:part,verse:0,du:guerre?30:24,terme:jour()+30,retard:0};
+  g.prets.push(x);
+  A.consigner(sideName(p)+' reçoit '+(guerre?'48 or pour sa guerre contre '+sideName(x.ennemi):'20 or pour son trésor')+'. Première échéance dans 30 jours.');
+ }
+ function solder(x,motif){
+  const g=G();g.prets.splice(g.prets.indexOf(x),1);
+  g.soldes.unshift({...x,motif,d:jour()});g.soldes.length=Math.min(16,g.soldes.length);
+ }
+ function faillite(x){
+  const b=compte(),perte=Math.max(0,x.principal-x.verse);
+  b.pertes+=perte;D.modifier(-8);
+  const r=A.maison(x.associe),place=P.bourse();
+  if(x.guerre){
+   // Les parts des autres prêteurs restent impayées. Les déposants
+   // demandent en outre le remboursement de leurs dépôts à la Bourse.
+   const retraits=Math.min(40,place.liquidites);
+   place.liquidites-=retraits;
+   if(r&&!r.fin){
+    r.relations-=20;
+    if(S.gold[r.side]<12&&!r.etat&&!libres.emploi(rivales5.unite(r)))rivales5.sortir(r,'Faillite après défaut de '+sideName(x.p)+'.');
+   }
+   if(place.liquidites<100)place.cotation=Math.max(place.cotation,jour()+30);
+  }
+  if(b.caisse<10||x.guerre){b.gele=jour()+60;crises7.panique9()}
+  solder(x,'Défaut');A.consigner(sideName(x.p)+' fait défaut. Perte de capital · '+perte+' or.'+(x.guerre?' Retraits à la Bourse.':''),true);
+ }
+ function ajourner(x){
+  if(!G().prets.includes(x)||!x.retard||x.report)return;
+  x.terme+=30;x.report=true;D.modifier(-2);A.consigner('Moratoire accordé à '+sideName(x.p)+' pour 30 jours. Confiance −2.');
+ }
+ function garantir(x){
+  if(!G().prets.includes(x)||!x.retard||S.gold.franc<(x.guerre?20:12))return;
+  const q=x.guerre?20:12;S.gold.franc-=q;S.gold[x.p]+=q;regler(x,jour(),true);
+ }
+ function regler(x,d,garanti=false){
+  const b=compte(),q=x.guerre?20:12,part=x.guerre?10:12,r=A.maison(x.associe);
+  if(!garanti&&(S.gold[x.p]<q+25||atWar('franc',x.p)||!sidesList().includes(x.p))){
+   if(x.retard)return faillite(x);
+   x.retard=1;x.terme=d+15;b.retards++;A.consigner(sideName(x.p)+' suspend ses versements. Quinze jours pour garantir ou reporter la dette.',true);return;
+  }
+  S.gold[x.p]-=q;b.caisse+=part;b.recettes+=part;x.verse+=part;x.du-=part;
+  if(x.guerre){
+   if(r&&!r.fin)S.gold[r.side]+=5;else P.bourse().liquidites+=5;
+   P.bourse().liquidites+=5;
+  }
+  x.retard=0;x.terme=d+30;
+  if(x.du<=0){
+   solder(x,'Remboursé');if(!garanti&&!atWar('franc',x.p))C.merite(x.p);
+   A.consigner(sideName(x.p)+' a soldé sa dette. Versements à la banque · '+x.verse+' or.');
+  }else A.consigner(sideName(x.p)+' · '+part+' or à la banque. Solde dû · '+x.du+' or.');
+ }
+ function journee(d){
+  const g=G();if(!g.banque)return;
+  if(g.banque.gele&&g.banque.gele<=d){delete g.banque.gele;A.consigner('Fin du gel de la banque privée.')}
+  for(const x of [...g.prets])if(d>=x.terme)regler(x,d);
+ }
+ return {bureau,compte,ouvert,cours,ennemis,preteurs,mouvement,possible,preter,ajourner,garantir,journee};
+})();

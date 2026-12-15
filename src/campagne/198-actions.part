@@ -1,0 +1,148 @@
+/* 100 droits de vote. Les dividendes, emprunts et redevances sont débités
+   à la source. Les parts familiales survivent au changement de capitaine. */
+const direction5=(()=>{
+ const {actif,armee,lieu,jour,note}=cf1607,F=maisons5,M=capitaines,C=carriere3;
+ const societe=()=>M.maison().societe??={parts:100,associes:[],capital:0,confiance:65,distribue:0,prochaine:jour()+90,livre:[],reserve:0};
+ const investisseurs=['Marchands du port','Conseil des officiers','Couronne'];
+ function ecrire(msg){
+  const s=societe();s.livre.unshift({msg,d:jour()});s.livre.length=Math.min(s.livre.length,24);note(msg);
+ }
+ function modifier(v){
+  const s=societe();s.confiance=Math.max(0,Math.min(100,s.confiance+v));
+  if(s.parts>50||s.confiance>=50){
+   if(s.regence)ecrire('Le conseil rend la direction à votre maison.');s.regence=false;
+  }else if(s.confiance<30&&!s.regence){s.regence=true;S.paused=true;ecrire('Le conseil impose une régence. Rachetez des parts ou rétablissez sa confiance.')}
+ }
+ function votes(k){
+  const s=societe();
+  return s.parts+s.associes.reduce((x,t)=>x+(s.confiance>=(k==='rupture'?[85,55,101,101]:k==='monopole'?[50,65,45,70]:[60,40,50,65])[t.i]?20:0),0);
+ }
+ const gele=()=>societe().faillite>jour()||societe().tutelle>jour();
+ const autorise=k=>!gele()&&!societe().regence&&votes(k)>50;
+ function ouvrir(i){
+  const n=lieu(armee()),s=societe(),p=n&&ownerN(n.i);
+  if(gele()||s.parts<20||S.compagnie?.maison?.actes10?.lien?.royal||!n||!investisseurs[i]||s.associes.some(t=>t.i===i)||s.regence||!sidesList().includes(p)||atWar('franc',p)||p==='franc')return;
+  if(i===0&&!n.port||i===1&&!C.listeOff().length||i===2&&(C.credit(p)<1||S.gold[p]<100))return;
+  const q=[50,35,65][i];if(i===2)S.gold[p]-=q;
+  s.associes.push({i,p,q,div:0,nom:i===2?sideName(p):investisseurs[i]});s.parts-=20;s.capital+=q;S.gold.franc+=q;
+  ecrire(investisseurs[i]+' · 20 % du capital pour '+q+' or.');
+ }
+ function rachat(t){
+  const s=societe(),f=F.famille(),prix=t.q+10;
+  if(gele()||t.royal||!s.associes.includes(t)||f.fortune<prix)return;
+  f.fortune-=prix;if(t.i>=2)S.gold[t.p]+=prix;
+  s.associes=s.associes.filter(x=>x!==t);s.parts+=20;modifier(0);ecrire('La famille reprend 20 % pour '+prix+' or.');
+ }
+ function dividend(){
+  const s=societe();if(S.gold.franc<20||s.distribue&&jour()-s.dernier<30)return;
+  S.gold.franc-=20;F.famille().fortune+=s.parts/5;
+  for(const t of s.associes){t.div+=4;if(t.i>=2)S.gold[t.p]+=4}
+  s.distribue+=20;s.dernier=jour();modifier(18);ecrire('Dividendes · '+s.parts/5+' or à la famille sur 20 or répartis.');
+ }
+ function capital(){
+  const f=F.famille();if(f.fortune<10)return;
+  f.fortune-=10;S.gold.franc+=10;ecrire('La maison apporte 10 or à la compagnie.');
+ }
+ function pret(){
+  const s=societe();if(s.pret||!lieu(armee())||!autorise('emprunt'))return;
+  s.pret={due:48,fin:jour()+90};S.gold.franc+=40;ecrire('Emprunt de 40 or. 48 or exigibles dans 90 jours.');
+ }
+ function payer(){
+  const s=societe();if(!s.pret||S.gold.franc<s.pret.due)return;
+  S.gold.franc-=s.pret.due;s.pret=null;modifier(5);ecrire('Dette commerciale soldée.');
+ }
+ function droit(){
+  const a=armee(),n=lieu(a),poste=C.etat().postes.find(t=>politique4.proche(t)&&politique4.titulaire(t));
+  const port=poste?commerce4.voisin(poste,chartes.village(poste.id)):n;
+  const s=port&&ownerN(port.i);
+  return port?.port&&commerce4.ouvert(port)&&s!=='franc'?{s,port}:null;
+ }
+ function motif(k){
+  const s=societe(),d=droit(),fort=k==='exclusif';
+  if(s.charte)return 'Une charte est déjà en vigueur.';
+  if(!d||M.maison().etat)return 'Rejoignez un port étranger ouvert ou un comptoir sous protection royale.';
+  if(S.compagnie.contrat||mandats5.registre().litige)return 'Terminez le mandat ou le différend en cours.';
+  if(typeof traites12!=='undefined'&&traites12.sanction(d.s))return 'La cour a révoqué les privilèges. Voir Traités.';
+  if(fort&&C.credit(d.s)<2)return 'Deux appuis auprès de la Couronne sont nécessaires.';
+  if(!autorise('monopole'))return 'Le conseil refuse la charte.';
+  if(S.gold.franc<(fort?30:12))return 'Fonds insuffisants.';
+  return '';
+ }
+ function signer(k){
+  if(!['licence','exclusif'].includes(k)||motif(k))return;
+  const s=societe(),{port,s:p}=droit(),fort=k==='exclusif',q=fort?30:12;
+  S.gold.franc-=q;S.gold[p]+=q;
+  s.charte={p,port:port.id,k,fin:jour()+360,prochain:jour()+30,du:fort?5:2,verse:q,recettes:0};
+  ecrire(sideName(p)+' · '+(fort?'monopole du fret':'privilège commercial')+' à '+port.n+' pour 360 jours.');
+ }
+ function valide(t){
+  return !!t&&jour()<t.fin&&!atWar('franc',t.p)&&ownerN(NI[t.port])===t.p;
+ }
+ function exclu(n){
+  const t=S.compagnie?.maison?.societe?.charte;
+  return actif()&&t?.k==='exclusif'&&n.id===t.port&&valide(t)&&commerce4.ouvert(n);
+ }
+ function bonus(c,vente){
+  const t=societe().charte;
+  if(!valide(t)||![c.a,c.b].includes(t.port)||vente<=0)return 0;
+  const q=Math.min(Math.floor(vente*(t.k==='exclusif'?.35:.15)),Math.max(0,Math.floor(S.gold[t.p])));
+  if(q>0){S.gold[t.p]-=q;S.gold.franc+=q;t.recettes+=q;ecrire('Prime de fret · '+q+' or versés par '+sideName(t.p)+'.')}
+  return q;
+ }
+ function rompre(){
+  const s=societe();if(!s.charte)return;
+  modifier(-8);s.charte=null;ecrire('Renonciation aux privilèges.');
+ }
+ function prolonger(){
+  const t=societe().charte;if(!valide(t)||t.fin-jour()>90||!autorise('monopole')||S.gold.franc<16)return;
+  S.gold.franc-=16;S.gold[t.p]+=16;t.verse+=16;t.fin+=360;ecrire('Charte renouvelée pour 360 jours.');
+ }
+ const types={port:'Entrepôt',ferme:'Exploitation',bureau:'Administration'};
+ function installer(p,k){
+  if(!types[k]||!C.etat().postes.includes(p)||!politique4.proche(p)||!politique4.titulaire(p)||p.service||S.gold.franc<12||!autorise('monopole'))return;
+  S.gold.franc-=12;p.service={k,prochain:jour()+30};ecrire(chartes.village(p.id).n+' · '+types[k]+' en activité.');
+ }
+ function nommer(p,id){
+  if(p.local11?.date||id&&C.etat().postes.some(v=>v.local11?.date&&v.service?.gestion===id))return;
+  if(!C.etat().postes.includes(p)||!p.service||!politique4.titulaire(p)||societe().regence)return;
+  if(id&&(!F.candidats().some(t=>t.id===id)||typeof administrations12!=='undefined'&&administrations12.lecture()&&administrations12.membre(id)))return;
+  for(const poste of C.etat().postes)if(poste.service?.gestion===id)poste.service.gestion=null;
+  p.service.gestion=id||null;ecrire(chartes.village(p.id).n+' · '+(id?F.pers(id).nom+' prend ses fonctions.':'Administration locale.'));
+ }
+ function journee(d){
+  const s=societe(),t=s.charte;
+  if(d>=s.prochaine){
+   s.prochaine=d+90;
+   if(s.associes.length&&!(s.dernier!=null&&d-s.dernier<90)){modifier(-18);ecrire('Trimestre sans dividendes · confiance en baisse.')}
+  }
+  if(s.pret&&d>=s.pret.fin&&typeof place6!=="undefined")place6.defaut(s,d);
+  else if(s.pret&&d>=s.pret.fin){
+   if(S.gold.franc>=s.pret.due)payer();
+   else{const q=Math.max(0,Math.floor(S.gold.franc));S.gold.franc-=q;s.pret.due+=4-q;s.pret.fin=d+30;modifier(-20);ecrire('Échéance impayée · pénalité de 4 or.')}
+  }
+  if(t){
+   if(!valide(t)){s.charte=null;ecrire('Charte échue ou révoquée après changement de souveraineté.')}
+   else if(d>=t.prochain){
+    if(S.gold.franc<t.du){s.charte=null;modifier(-15);ecrire('Redevance impayée. Charte révoquée.')}
+    else{S.gold.franc-=t.du;S.gold[t.p]+=t.du;t.verse+=t.du;t.prochain=d+30}
+   }
+  }
+  for(const p of C.etat().postes){
+   const b=p.service;if(!b)continue;
+   const chef=F.pers(b.gestion);if(chef&&(!F.actif(chef)||chef===F.tete()))b.gestion=null;
+   if(d<b.prochain)continue;b.prochain=d+30;
+   const v=chartes.village(p.id);if(!v||v.famine||p.conseil?.revolte||!politique4.titulaire(p)||etWar(v,p.pays))continue;
+   const bonus=b.gestion?(['province','gestion'].includes(chef.voie)?2:1):0;
+   if(b.k==='bureau'){
+    const revenu=4+bonus*2;S.gold.franc+=revenu;
+    if(typeof administrations12!=='undefined')administrations12.recette('c:'+p.id,revenu);
+   }
+   if(b.k==='ferme')v.pop+=2+bonus;
+   if(b.k==='port'&&p.atelier){
+    const mag=commerce4.depot(p.atelier.port);
+    if(mag&&commerce4.ouvert(comNode(mag.port)))comAdd(mag.stock,p.atelier.g,Math.max(0,Math.min(commerce4.capacite(mag)-commerce4.volume(mag),3+bonus)));
+   }
+  }
+ }
+ return {gele,modifier,societe,investisseurs,votes,autorise,ouvrir,rachat,dividend,capital,pret,payer,droit,motif,signer,exclu,bonus,rompre,prolonger,types,installer,nommer,journee};
+})();

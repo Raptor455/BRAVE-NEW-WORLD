@@ -1,0 +1,134 @@
+/* XI · Une stratégie appartient à la maison, pas au chef. Les jalons
+   proviennent des livraisons, des liens familiaux et des jours sous contrat. */
+const ambitions11=(()=>{
+ const {jour,actif,lieu,hommes,distance}=cf1607,G=traditions11.G,A=affaires6,R=rivales5;
+ const types={
+  sucre:['Le commerce du sucre','Livrer 20 unités de sucre en Europe.',20,'unités'],
+  antilles:['La route des Antilles','Desservir La Havane, San Juan et Saint-Augustin.',3,'ports'],
+  maison:['La dynastie','Conserver une alliance familiale pendant 90 jours.',90,'jours'],
+  roi:['Le service du roi','Cumuler 60 jours de service auprès de la cour d’origine.',60,'jours'],
+  domaine:['Une terre à soi','Fonder un comptoir puis devenir souverain.',2,'étapes'],
+  puissance:['La conquête des marchés','Obtenir un dépôt et deux victoires sur une autre maison.',3,'étapes']
+ };
+ const ports=['lahavane','sanjuanpr','saintaugustin'];
+ function projet(r){
+  if(r.projet11)return r.projet11;
+  const n=comNode(r.origine),i=R.unite(r)?.bande?.index;
+  const k=i===17?'antilles':i===15?'sucre':r.profil==='Dynastique'?'maison':r.profil==='Indépendante'?'domaine':
+   r.profil==='Marchande'&&n?.port?'sucre':r.profil==='Ambitieuse'?'puissance':'roi';
+  return r.projet11={k,p:n&&ownerN(n.i),debut:jour(),score:0,ports:[],victoires:0};
+ }
+ function nouvelles(r,msg){
+  const g=G();g.nouvelles.unshift({id:r.id,d:jour(),nom:r.nom,msg});g.nouvelles.length=Math.min(40,g.nouvelles.length);R.bulletin(r,msg);
+ }
+ function priorite(r,n){
+  const x=r.projet11;if(!x||x.fin)return 0;
+  if(x.k==='antilles'&&ports.includes(n.id)&&!x.ports.includes(n.id))return -30000;
+  if(x.k==='sucre'&&['salvador','olinda','lahavane'].includes(n.id))return -12000;
+  if(x.k==='domaine'&&!r.poste&&comAmer(n))return -15000;
+  return 0;
+ }
+ function lot(r,a){
+  if(r.projet11?.k==='sucre'&&comAmer(a)){
+   const stock=comV().st[a.id],q=Math.min(10,Math.floor(stock?.sucre||0));
+   if(q>0)return {stock,g:'sucre',q,cout:Math.max(1,Math.ceil(q*comPrice('sucre',q)*.48))};
+  }
+  return commerce4.source(a);
+ }
+ function livraison(r,b,c){
+  const x=projet(r);if(x.fin||!Object.values(c.cargo).some(q=>q>0))return;
+  if(x.k==='sucre'&&!comAmer(b)&&c.cargo.sucre>0)x.score+=c.cargo.sucre;
+  if(x.k==='antilles'&&ports.includes(b.id)&&!x.ports.includes(b.id)){x.ports.push(b.id);x.score=x.ports.length}
+ }
+ function suivre(r){
+  if(!r||r.insurge8)return;
+  const g=G();if(g.suivi===r.id){delete g.suivi;return}
+  g.suivi=r.id;A.consigner(r.nom+' · le conseil vous signalera les progrès de cette maison.');
+ }
+ function aider(r){
+  if(!r||!A.libre(r)||!r.projet11||r.projet11.fin||r.projet11.aide||S.gold.franc<12||atWar('franc',r.side))return;
+  const x=r.projet11;x.aide=true;S.gold.franc-=12;S.gold[r.side]+=12;r.relations=Math.min(100,r.relations+15);
+  A.consigner(r.nom+' · soutien de 12 or versé. Relations +15. En cas de succès, la maison partagera sa fortune.');
+ }
+ function bilan(r,d){
+  if(r.insurge8||r.fin)return;
+  const x=projet(r);if(x.fin||x.date===d)return;x.date=d;
+  const avant=x.etape||0,b=R.unite(r);
+  if(x.k==='roi'&&b&&libres.emploi(b)?.pays===x.p)x.score++;
+  if(x.k==='maison'){
+   const conjoint=r.union?'cap'+r.union:(r.reseau8?.union??null);
+   x.score=conjoint?x.conjoint===conjoint?x.score+1:1:0;x.conjoint=conjoint;
+  }
+  if(x.k==='domaine')x.score=r.etat?2:r.poste?1:0;
+  if(x.k==='puissance')x.score=Number(!!r.depot)+Math.min(2,x.victoires);
+  const [nom,,max]=types[x.k];x.etape=Math.floor(2*x.score/max);
+  if(x.etape>avant&&x.etape===1){nouvelles(r,nom+' · mi-parcours.');if(G().suivi===r.id)A.consigner(r.nom+' est à mi-chemin de son ambition.')}
+  if(x.score<max)return;
+  x.fin=d;if(b?.bande){b.bande.renom+=4;b.mor=Math.min(100,b.mor+12)}
+  let q=0;
+  if(x.aide){q=Math.max(0,Math.min(20,Math.floor(S.gold[r.side]-10)));S.gold[r.side]-=q;S.gold.franc+=q;S.compagnie.renom+=2}
+  nouvelles(r,nom+' · ambition accomplie sous '+r.chef+'.');
+  if(x.aide||G().suivi===r.id)A.consigner(r.nom+' atteint son objectif · '+nom+'.'+(x.aide?' Retour de '+q+' or et renom +2.':''),true);
+ }
+ const liste=()=>R.registre().maisons.filter(r=>!r.insurge8&&(r.projet11||!r.fin));
+ const duel=()=>G().duel;
+ function disponible(r,d){
+  return A.libre(r)&&!r.soutien&&!r.union&&!r.conflit11&&!(r.treve11>d)&&!R.unite(r).ship;
+ }
+ function opposition(d){
+  const g=G();if(g.duel||d%30||d<30)return;
+  const l=liste().filter(r=>disponible(r,d)),candidats=l.filter(r=>projet(r).k==='puissance'&&S.gold[r.side]>=20);
+  for(const a of candidats){
+   const b=R.unite(a),c=l.filter(r=>r!==a&&r.id!==a.reseau8?.union&&r.depot&&!atWar(a.side,r.side)&&!S.siege[r.depot]&&
+    distance(b,comNode(r.depot))<750&&(!coalitions10.groupe(r)||coalitions10.groupe(r)!==coalitions10.groupe(a)))
+    .sort((u,v)=>distance(b,comNode(u.depot))-distance(b,comNode(v.depot)))[0];
+   if(!c)continue;
+   const n=comNode(c.depot);
+   if(lieu(b)!==n&&!order(b,n.x,n.y,n.i))continue;
+   g.duel={a:a.id,b:c.id,ville:n.id,fin:d+45,controle:0};
+   a.litige=c.litige=true;a.conflit11=c.conflit11=true;
+   S.gold[a.side]-=6;nouvelles(a,'Guerre contre '+c.nom+' pour le dépôt de '+n.n+'.');relations();break;
+  }
+ }
+ function relations(){
+  if(!actif())return;
+  const x=S.compagnie.maison?.annales11?.duel;if(!x)return;
+  const a=A.maison(x.a),b=A.maison(x.b);if(a&&b)setRel(a.side,b.side,'guerre');
+ }
+ function conclure(id){
+  const x=duel();if(!x)return;
+  const a=A.maison(x.a),b=A.maison(x.b),v=id===a.id?a:id===b.id?b:null,p=v===a?b:a;
+  delete G().duel;setRel(a.side,b.side,'paix');
+  for(const r of [a,b]){delete r.conflit11;delete r.litige;r.treve11=jour()+90}
+  if(!v||v.fin){nouvelles(a,'Paix blanche avec '+b.nom+'.');return}
+  const q=Math.min(18,Math.max(0,Math.floor(S.gold[p.side])));S.gold[p.side]-=q;S.gold[v.side]+=q;
+  let msg='Victoire sur '+p.nom+' · '+q+' or de réparations.';
+  if(v===a&&!a.depot&&b.depot===x.ville){
+   a.depot=x.ville;delete b.depot;b.retour10=jour()+90;msg+=' Saisie du dépôt de '+comNode(x.ville).n+'.';
+  }
+  projet(v).victoires++;nouvelles(v,msg);
+ }
+ function conflit(d){
+  const x=duel();if(!x)return;
+  const a=A.maison(x.a),b=A.maison(x.b),u=R.unite(a),v=R.unite(b),n=comNode(x.ville);
+  if(!u||!v||a.fin||b.fin)return conclure(!u||a.fin?b.id:a.id);
+  if(x.fin<=d||b.depot!==x.ville||!n)return conclure(null);
+  for(const t of [u,v])if(!t.legs.length&&!t.cool&&lieu(t)!==n)order(t,n.x,n.y,n.i);
+  x.controle=lieu(u)===n&&lieu(v)!==n?x.controle+1:0;
+  if(x.controle>=7)conclure(a.id);
+ }
+ const resultat=applyResult;applyResult=function(b,res){
+  const x=actif()&&S.compagnie.maison?.annales11?.duel;
+  const attaquant=x&&(b.att.includes(x.a)&&b.def.includes(x.b)?x.a:b.att.includes(x.b)&&b.def.includes(x.a)?x.b:null);
+  const r=resultat.apply(this,arguments);
+  if(attaquant&&duel()===x){conclure(res.attWin?attaquant:attaquant===x.a?x.b:x.a);if(!S.cur)save()}
+  return r;
+ };
+ function journee(d){
+  const g=G();if(g.jour>=d)return;g.jour=d;
+  traditions11.journee(d);conflits11.journee(d);gouverneurs11.journee(d);
+  for(const r of R.registre().maisons)bilan(r,d);
+  conflit(d);opposition(d);
+ }
+ return {types,ports,projet,priorite,lot,livraison,suivre,aider,liste,duel,relations,journee};
+})();

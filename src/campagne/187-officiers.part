@@ -1,0 +1,69 @@
+/* Un seul poste rémunéré auprès du capitaine. Les soldes et la fidélité
+   sont traitées par la paie hebdomadaire et par le règlement des contrats. */
+const officiers=(()=>{
+ const {actif,armee,lieu,ecran,jour,note,camp,solde}=cf1607;
+ const candidats=[
+  {cle:'quartier',nom:'Mathieu Delcourt',role:'Quartier-maître',prix:10,paie:1,
+   texte:'Sur la route, réduit de 25 % la consommation de vivres de votre troupe.',phrase:'« Si nous partons à trente-six, je veux que trente-six hommes soupent ce soir. »'},
+  {cle:'secretaire',nom:'Isabel de Mendoza',role:'Secrétaire aux contrats',prix:15,paie:2,
+   texte:'Négocie 6 or de plus pour chaque nouveau contrat public ou chaque quinzaine de service.',phrase:'« Avant de sceller une lettre, vérifions qui tient la bourse. »'},
+  {cle:'lieutenant',nom:'Hendrik van Aelst',role:'Lieutenant',prix:12,paie:2,
+   texte:'Peut lever 18 volontaires à la fois au lieu de 12. Une journée de repos en ville rend 3 points de moral supplémentaires.',phrase:'« On ne garde de bons hommes qu’en tenant parole. »'}
+ ];
+ const c=()=>S.compagnie,actuel=()=>c()?.officier;
+ function installer(L){c().officier=L[0]||null;c().adjoints=L.slice(1)}
+ function acces(){
+  const b=document.createElement('button');b.id='officiers';b.textContent=actuel()?'Officiers · '+carriere3.listeOff().length+' / '+carriere3.postes():'Rencontrer les officiers';b.className='go';
+  $('mcard').querySelector('.cfBanner').after(b);b.onclick=ouvrir;
+ }
+ function fidelite(delta){
+  const equipe=carriere3.listeOff();if(!equipe.length)return;
+  for(const o of equipe){
+   o.loyaute=Math.min(100,o.loyaute+delta);
+   if(o.loyaute<=0&&capitaines.lie(o.cle))o.loyaute=1;
+   if(o.loyaute<=0){capitaines.quitter(o.cle);note(o.nom+' a quitté votre service.');c().attente=jour()+14}
+  }
+  installer(equipe.filter(o=>o.loyaute>0));
+ }
+ function ouvrir(){
+  if(!actif()||!armee())return;
+  const a=armee(),n=lieu(a),attente=(c().attente||0)-jour();
+  const equipe=carriere3.listeOff(),limite=carriere3.postes(),bloque=!n||attente>0||equipe.length>=limite;
+  const disponibles=candidats.map(x=>{const k=capitaines.maison().retraite.filter(cle=>cle===x.cle).length;
+   if(!k)return x;
+   const nom=({quartier:'Rémi Lefèvre',lieutenant:'Joost de Wit',secretaire:'Ana de Castro'})[x.cle];
+   return {...x,nom:nom+(k>1?' '+k:'')}});
+  const ligne='<b>'+equipe.length+' / '+limite+' officiers</b> · '+solde(a)+' or de solde par semaine · '+Math.floor(S.gold.franc)+' or en caisse.<p>Deuxième poste à 4 de renom ou avec une caserne, troisième à 8 ou avec un palais. Fidélité +3 par paie, −30 par impayé, −12 par rupture. À zéro, l’officier part.</p>'+
+   (!n?'Rejoignez une ville pour recruter.':attente>0?'Recrutement fermé pendant '+attente+' jours.':'');
+  ecran('La table du capitaine',ligne+disponibles.map(x=>{
+   const o=equipe.find(y=>y.cle===x.cle);
+   return `<div class="lbPane" style="margin-top:8px"><small>${x.role} · ${x.paie} or par semaine</small><br><b style="font:19px Marcellus">${x.nom}</b>
+    <p>${x.texte}</p><div class="row">${o?'<b>Fidélité '+o.loyaute+' / 100</b><button '+(o===actuel()?'id="ofLeave" ':'')+'data-sortie="'+x.cle+'" '+(n&&!capitaines.lie(o.cle)?'':'disabled')+'>'+(capitaines.lie(o.cle)?'En détachement':'Libérer en ville')+'</button>':'<button data-of="'+x.cle+'" '+(bloque||S.gold.franc<x.prix?'disabled':'')+'>Engager · '+x.prix+' or</button>'}</div></div>`
+  }).join('')+'<div class="row"><button id="ofBack">Intendance</button><button id="ofCar">Carrière</button></div>');
+  $('ofBack').onclick=camp;$('ofCar').onclick=()=>salon3.ouvrir('terre');
+  for(const b of $('mcard').querySelectorAll('[data-of]'))b.onclick=()=>{
+   const x=disponibles.find(y=>y.cle===b.dataset.of);
+   if(bloque||equipe.some(o=>o.cle===x.cle)||lieu(a)!==n||S.gold.franc<x.prix)return;
+   S.gold.franc-=x.prix;installer([...equipe,{cle:x.cle,nom:x.nom,role:x.role,loyaute:65,paie:x.paie,age4:jour()-360*({quartier:34,lieutenant:29,secretaire:26})[x.cle]}]);
+   note(x.nom+' rejoint la compagnie à '+n.n+'.');save();ouvrir();
+  };
+  for(const b of $('mcard').querySelectorAll('[data-sortie]'))b.onclick=()=>{
+   if(!lieu(a))return;
+   const o=equipe.find(x=>x.cle===b.dataset.sortie);
+   if(capitaines.lie(o.cle))return;capitaines.quitter(o.cle);note(o.nom+' termine son service.');installer(equipe.filter(x=>x!==o));save();ouvrir()
+  };
+ }
+ const nourrir=armyFoodDaily;armyFoodDaily=function(a){
+  const avant=a.food,r=nourrir.apply(this,arguments);
+  if(a.franc&&carriere3.present('quartier')&&a.food<avant&&a.legs.length)a.food+=(avant-a.food)/4;
+  return r;
+ };
+ const d0=daily;daily=function(d){
+  const r=d0.apply(this,arguments);
+  if(actif()&&carriere3.present('lieutenant')&&lieu(armee())&&!S.cur&&c().repos!==d){
+   const a=armee();a.mor=Math.min(100,a.mor+3);c().repos=d;save();
+  }
+  return r;
+ };
+ return {acces,fidelite,ouvrir};
+})();

@@ -3,7 +3,8 @@ function startBattle(att,defs){
   const sides=[att.side,defs[0].side];
   const nn=nearestNode((att.x+defs[0].x)/2,(att.y+defs[0].y)/2,n=>!n.col||true);
   const b={att:[att.id],def:defs.map(d=>d.id),x:(att.x+defs[0].x)/2,y:(att.y+defs[0].y)/2,node:nn.i};
-  if(!sides.includes(ME())){applyResult(b,autoResolve(b));return}
+  const renfort=libresRenforts(b,att,defs[0]);
+  if(!renfort&&!sides.includes(ME())){applyResult(b,autoResolve(b));return}
   S.cur=b;S.paused=true;save();openBattle();
 }
 function bFlat(ids){const L=[];ids.forEach(id=>{const a=S.armies.find(x=>x.id===id);if(a)a.units.forEach((u,k)=>L.push({aid:id,k,t:u.t,d:u.d,men:u.men}))});return L}
@@ -39,7 +40,7 @@ function applyResult(b,res){
 function retreat(a){
   if(a.g){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(a.side===ME()||visAt(a.x,a.y)>=1)log(`Battue, ${armyLabel(a)} se rend.`);if(sel&&sel.a===a)sel=null;return}
   const D=dijkstra(a,startsOf(a));let best=null,bd=1e9;
-  for(const n of N)if(ownerN(n.i)===a.side&&D.dist[n.i]<bd&&!S.armies.some(x=>hostile(x,a)&&Math.hypot(x.x-n.x,x.y-n.y)<8)){bd=D.dist[n.i];best=n}
+  for(const n of N)if(ownerN(n.i)===(S.libres?libres.maison(a):a.side)&&D.dist[n.i]<bd&&!S.armies.some(x=>hostile(x,a)&&Math.hypot(x.x-n.x,x.y-n.y)<8)){bd=D.dist[n.i];best=n}
   if(!best){a.dead=true;S.armies=S.armies.filter(x=>x!==a);if(a.side===ME()||visAt(a.x,a.y)>=1)log(`Sans refuge, ${armyLabel(a)} est anéantie.`);if(sel&&sel.a===a)sel=null;return}
   a.units.forEach(u=>u.men*=.92);cleanArmy(a);if(a.dead)return;
   a.legs=[];a.at=null;a.cool=4;order(a,0,0,best.i);

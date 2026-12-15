@@ -1,0 +1,153 @@
+/* X · Le dossier de campagne réserve les crédits et les primes. La carte,
+   le trajet, les sièges, les pertes et le ravitaillement restent ceux du monde. */
+const campagnes10=(()=>{
+ const {armee,actif,jour,lieu,hommes,distance}=cf1607,M=capitaines,V=gouvernement7,T=commandements9,A=affaires6;
+ const G=()=>M.maison().actes10??={jour:-1,missions:[],rapports:[],alliances:[],echos:[],cour:{voix:[60,60,60],abus:0,prochain:jour()+30},prochaine:jour()+5,offres:0};
+ const nom={frontiere:'Défense de frontière',conquete:'Conquête',mer:'Expédition outre-mer'};
+ const troupe=x=>M.troupes().find(b=>b.id===x.id&&b.det4===x.cle);
+ const dossier=b=>G().missions.find(x=>x.id===b?.id);
+ const libre=b=>T.troupe(b)&&!b.charge9&&!b.camp10&&!b.legs.length&&M.adjoint(b.det4).loyaute>=40&&!(b.repos9>jour())&&lieu(b);
+ const siege=b=>{
+  const x=b?.camp10&&dossier(b);
+  return !!(x&&x.k==='conquete'&&b.at===NI[x.but]&&ownerN(b.at)===x.ennemi&&atWar('franc',x.ennemi));
+ };
+ const mer=n=>!!(n?.port&&n.anch&&!S.siege[n.id]&&!atlBloque(n)&&!comIce(n));
+ const solde=(k,p)=>p==='franc'?0:k==='mer'?46:k==='conquete'?52:24;
+ function options(b,k){
+  const n=libre(b);if(S.compagnie.maison?.mandats?.litige?.port11||!n||!T.valide(n)||!Object.hasOwn(nom,k))return [];
+  const p=ownerN(n.i),j=mandats5.enCours(),l=G().lien;
+  if(k!=='conquete'&&ambassades6.interdit(p)&&p!=='franc')return [];
+  const candidat=(v,q=p)=>({v,p:q,prime:k==='conquete'&&j?.ennemi?0:solde(k,q)});
+  if(k==='mer'){
+   if(!mer(n))return [];
+   const ids=comAmer(n)?Object.values(chartes.retour):Object.values(chartes.ports).flat();
+   return [...new Set(ids)].map(comNode).filter(v=>mer(v)&&ownerN(v.i)===p&&comAmer(v)!==comAmer(n)).map(v=>candidat(v));
+  }
+  const patron=j?.ennemi?j.pays:V.etat()?'franc':l?.p;
+  if(k==='conquete'&&!patron)return [];
+  const villes=N.filter(v=>{
+   if(!v.size||v.col||v===n||distance(n,v)>780)return false;
+   const o=ownerN(v.i);
+   if(k==='frontiere')return o===p&&T.valide(v);
+   return sidesList().includes(o)&&(j?.ennemi?v.id===j.ville:capOf(o)!==v.i)&&atWar('franc',o)&&atWar(patron,o);
+  }).sort((a,b)=>distance(a,n)-distance(b,n));
+  const liste=[];
+  for(const v of villes.slice(0,18)){
+   const t=plan(b,v.x,v.y,v.i);
+   if(!t?.legs.length||t.days>45)continue;
+   liste.push({...candidat(v,k==='conquete'?patron:p),route:Math.ceil(t.days)});
+   if(liste.length>=8)break;
+  }
+  return liste;
+ }
+ const cout=k=>k==='mer'?14:4;
+ const valide=(t,budget,k)=>!!(t&&[16,32,48].includes(budget)&&S.gold.franc>=budget&&
+    (!t.prime||S.gold[t.p]>=t.prime+25)&&!G().missions.some(x=>x.but===t.v.id));
+ function lancer(b,k,id,budget){
+  if(S.compagnie.maison?.mandats?.litige?.port11)return;
+  const t=options(b,k).find(z=>z.v.id===id);if(!valide(t,budget,k))return;
+  const v=t.v,n=lieu(b),p=t.p,nav=k==='mer',d=jour(),j=mandats5.enCours();
+  const x={id:b.id,cle:b.det4,chef:b.name,k,depart:n.id,but:id,p,prime:t.prime,budget,reste:budget-cout(k),
+   debut:d,terme:d+(nav?180:k==='conquete'?170:65),jour:d,phase:nav?'Traversée':'En marche',tenu:0,duree:k==='frontiere'?12:7};
+  if(k==='conquete'){
+   x.ennemi=ownerN(v.i);x.mandat=!!j?.ennemi;
+   // La prime d’un mandat reste consignée dans le contrat de la maison.
+  }
+  if(nav){
+   const route=atlTrajet(n,v);if(!route)return A.consigner('Aucune traversée praticable pour cette destination.');
+   const c=comMk(p,'mer',n,v,{},{ret:1,esc:3,corps10:b.id},route);
+   x.convoi=c.id;b.inG=false;b.at=null;b.ship='convoi-'+c.id;b.x=c.x;b.y=c.y;
+  }else if(!order(b,v.x,v.y,v.i))return;
+  S.gold.franc-=budget;S.gold[p]-=x.prime;b.camp10=true;G().missions.push(x);
+  A.consigner(b.name+' · '+nom[k]+' à '+v.n+'. Fonds confiés · '+budget+' or. Prime réservée · '+x.prime+' or.');
+ }
+ function fin(x,ok,motif,halte=true){
+  const g=G();if(!x||!g.missions.includes(x)||x.convoi!=null)return;
+  const b=M.troupes().find(t=>t.id===x.id),o=M.adjoint(x.cle);
+  g.missions.splice(g.missions.indexOf(x),1);
+  // Abandonner une occupation ne permet pas de garder gratuitement une prise royale.
+  if(x.k==='conquete'&&!x.mandat&&x.p!=='franc'&&ownerN(NI[x.but])==='franc'&&!atWar('franc',x.p)&&sidesList().includes(x.p)){
+   deCeder(x.but,x.p);computeVis();
+  }
+  if(b){
+   delete b.camp10;if(halte){b.legs=[];b.target=null}
+   if(!ok&&S.siege[x.but]?.a===b.id)delete S.siege[x.but];
+   b.repos9=jour()+5;
+  }
+  S.gold.franc+=x.reste;S.gold[ok?'franc':x.p]+=x.prime;
+  if(ok){if(b&&typeof traditions11!=='undefined')traditions11.fait(b,nom[x.k]+' · '+comNode(x.but).n,x.k==='mer'?1:0);S.compagnie.renom+=2;if(x.p!=='franc')carriere3.merite(x.p)}
+  if(o)o.loyaute=Math.max(1,Math.min(100,o.loyaute+(ok?8:-5)));
+  const msg=x.chef+' · '+motif+' · '+x.reste+' or restitués'+(ok?' et '+x.prime+' or de prime.':'.');
+  g.rapports.unshift({...x,ok,msg,fin:jour()});g.rapports.length=Math.min(12,g.rapports.length);A.consigner(msg,true);
+ }
+ function ravitailler(x){
+  if(!G().missions.includes(x)||x.reste>38||S.gold.franc<10)return;
+  S.gold.franc-=10;x.reste+=10;x.budget+=10;A.consigner('Renfort de trésorerie · 10 or à '+x.chef+'.');
+ }
+ function debarquer(c,perte){
+  const x=G().missions.find(t=>t.convoi===c.id&&t.id===c.corps10);
+  if(!perte)comDrop(c);if(!x)return;
+  delete x.convoi;const b=S.armies.find(a=>!a.dead&&a.id===x.id),v=comNode(x.but),echec=perte||!mer(v)||ownerN(v.i)!==x.p||atWar('franc',x.p);
+  if(!b)return fin(x,false,'Détachement perdu');
+  const n=echec?comNode(x.depart):v;b.ship=null;if(!troupe(x))delete b.camp10;b.at=n.i;b.x=n.x;b.y=n.y;b.food=armyFoodMax(b);b.legs=[];b.target=null;computeVis();
+  if(echec){b.mor=Math.max(0,b.mor-12);return fin(x,false,'Retour forcé au port de départ')}
+  x.phase='Débarquement';A.consigner(b.name+' débarque à '+v.n+'. Sept jours de présence requis.');
+ }
+ function journee(d){
+  for(const x of [...G().missions]){
+   if(x.jour>=d)continue;x.jour=d;
+   const b=troupe(x),v=comNode(x.but),o=v&&ownerN(v.i);
+   if(x.convoi!=null){
+    const c=S.com?.cv.find(c=>c.id===x.convoi&&c.corps10===x.id);
+    if(c&&b&&d<=x.terme)continue;
+    if(c)comDrop(c);debarquer({id:x.convoi,corps10:x.id},true);continue;
+   }
+   if(!b||!M.adjoint(x.cle)||!v||hommes(b)<10||b.ship||d>x.terme||atWar('franc',x.p)) {fin(x,false,'Campagne interrompue');continue}
+   if(x.k==='conquete'&&(x.mandat&&mandats5.enCours()?.ville!==x.but||
+       o===x.ennemi&&(!atWar('franc',o)||!atWar(x.p,o))||o!==x.ennemi&&o!=='franc'&&o!==x.p)||
+       x.k!=='conquete'&&o!==x.p){fin(x,false,'Objectif caduc');continue}
+   if(aFood(b)<6*b.units.length&&aFood(b)<armyFoodMax(b)){
+    if(x.reste<4){fin(x,false,'Caisse épuisée');continue}
+    x.reste-=4;b.food=Math.min(armyFoodMax(b),aFood(b)+12*b.units.length);
+   }
+   if(lieu(b)!==v){
+    x.tenu=0;x.phase='En marche';
+    if(!b.legs.length&&!b.cool&&!reprendre(b,v))fin(x,false,'Route coupée');
+    continue;
+   }
+   if(x.k==='conquete'&&o===x.ennemi){
+    x.phase='Siège';if(!S.siege[x.but])arrive(b);continue;
+   }
+   if(S.siege[x.but]){x.phase='Ville assiégée';x.tenu=0;continue}
+   x.phase='Occupation';
+   if(++x.tenu>=x.duree){
+    fin(x,true,v.n+' sécurisée');
+   }
+  }
+ }
+ const avancer=comTick;comTick=function(){
+  const r=avancer.apply(this,arguments);
+  if(actif()&&S.compagnie.maison?.actes10?.missions.length)for(const c of S.com?.cv||[])if(c.corps10){
+   const b=S.armies.find(t=>t.id===c.corps10&&t.ship==='convoi-'+c.id);
+   if(b){b.x=c.x;b.y=c.y}
+  }
+  return r;
+ };
+ const entrer=comArrive;comArrive=function(c){if(c.corps10&&actif())return debarquer(c,false);return entrer.apply(this,arguments)};
+ const prise=comTaken;comTaken=function(c){const r=prise.apply(this,arguments);if(c.corps10&&actif())debarquer(c,true);return r};
+ const manuel=order;let pilote=false;
+ function reprendre(b,v){
+  pilote=true;try{return order(b,v.x,v.y,v.i)}finally{pilote=false}
+ }
+ order=function(b){
+  const r=manuel.apply(this,arguments);
+  if(r&&b?.camp10&&actif()&&!pilote)fin(dossier(b),false,'Ordre manuel',false);
+  return r;
+ };
+ function relever(b){
+  const x=dossier(b);if(!x)return;
+  if(x.convoi!=null){const c=S.com?.cv.find(c=>c.id===x.convoi);if(c)comDrop(c);debarquer({id:x.convoi,corps10:b.id},true)}
+  else fin(x,false,'Reprise du commandement');
+ }
+ return {relever,G,nom,troupe,dossier,libre,siege,options,cout,valide,lancer,fin,ravitailler,journee};
+})();

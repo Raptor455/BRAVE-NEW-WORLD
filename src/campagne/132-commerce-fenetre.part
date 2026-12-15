@@ -82,7 +82,7 @@ function drawCom(s){if(!comOn()||!S.com)return;const C=S.com,me=ME(),now=perform
     ctx.fillStyle=comRgb(C.cpt[id].side);ctx.strokeStyle='rgba(20,14,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+9,Y-4);ctx.stroke();
     ctx.beginPath();ctx.moveTo(X+9,Y-14);ctx.lineTo(X+16,Y-11.5);ctx.lineTo(X+9,Y-9);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.fillStyle='#e8c870';ctx.beginPath();ctx.arc(X+9,Y-3.5,2,0,7);ctx.fill()}
-  for(const c of C.cv){const own=c.side===me;if(!own&&c.k!=='flota'&&visAt(c.x,c.y)<1)continue;const X=c.x*s+view.ox,Y=c.y*s+view.oy;
+  for(const c of C.cv){const own=c.side===me||!!(c.capt&&c.capt===S.compagnie?.id);if(!own&&c.k!=='flota'&&visAt(c.x,c.y)<1)continue;const X=c.x*s+view.ox,Y=c.y*s+view.oy;
     if(own&&s>.3&&c.k!=='flota'){ctx.setLineDash([3,6]);ctx.lineWidth=1;ctx.strokeStyle='rgba(232,200,112,.35)';ctx.beginPath();ctx.moveTo(X,Y);
       let t=0,started=false;for(let k=1;k<c.P.length;k++){t+=Math.hypot(c.P[k][0]-c.P[k-1][0],c.P[k][1]-c.P[k-1][1]);if(t<c.t)continue;ctx.lineTo(c.P[k][0]*s+view.ox,c.P[k][1]*s+view.oy);started=true}if(started)ctx.stroke();ctx.setLineDash([])}
     if(MONDE&&s>=8&&(c.k==='mer'||c.k==='flota')){littoral19.commerce(ctx,c,s,X,Y);continue}

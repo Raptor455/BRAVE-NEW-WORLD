@@ -1,0 +1,141 @@
+/* Flotte marchande. Les positions, les tempêtes et les prises suivent les
+   convois du bloc 131. Un chargement ne figure jamais dans deux entrepôts. */
+const commerce4=(()=>{
+ const {actif,jour,lieu,armee,distance,note}=cf1607,M=capitaines,m=M.maison;
+ const navires=()=>m().navires;
+ const depot=id=>m().magasins.find(x=>x.port===id);
+ const convoi=s=>S.com?.cv.find(c=>c.prive4===s.id);
+ const ports=['lisbonne','cadix','larochelle','brest','anvers','amsterdam','salvador','olinda','riodejaneiro','portroyal','jamestown','lahavane','sanjuanpr','saintaugustin'];
+ const ouvert=n=>n&&n.port&&!S.siege[n.id]&&!S.block?.[n.id]&&!comIce(n)&&sidesList().includes(ownerN(n.i))&&!atWar('franc',ownerN(n.i));
+ const destinations=s=>{
+  const n=comNode(s.port);if(!n)return [];
+  const ids=new Set([...ports,...m().magasins.map(d=>d.port),...carriere3.etat().postes.map(p=>p.port)]);
+  return [...ids].map(comNode).filter(b=>b&&b!==n&&ouvert(b)&&(!comAmer(n)||!comAmer(b))).sort((a,b)=>distance(a,n)-distance(b,n));
+ };
+ function creerDepot(id){
+  const present=depot(id);if(present)return present;
+  const x={port:id,stock:{},ventes:0,achats:0};m().magasins.push(x);return x;
+ }
+ function achat(n,nom){
+  if(typeof direction5!=='undefined'&&direction5.autorise&&!direction5.autorise('monopole'))return;
+  if(!n||lieu(armee())!==n||!ouvert(n)||S.gold.franc<24||navires().length>=4)return;
+  const id=++m().idNav;
+  const s={id,nom:M.nomOK(nom,'L’Étoile '+id),port:n.id,trajets:0};
+  S.gold.franc-=24;navires().push(s);creerDepot(n.id);note(s.nom+' rejoint la flotte à '+n.n+' pour 24 or.');save();return s;
+ }
+ function mouvement(msg){
+  m().bilan.unshift({d:jour(),msg});m().bilan.length=Math.min(20,m().bilan.length);
+  note(msg);
+ }
+ function source(n){
+  const code=ownerN(n.i);
+  if(!comAmer(n))return {g:'manuf',q:10,cout:15,stock:comV().eu[code]};
+  const stock=comV().st[n.id]||{};
+  const g=MCK.filter(k=>stock[k]>=1).sort((a,b)=>stock[b]*comPrice(b)-stock[a]*comPrice(a))[0];
+  if(!g)return null;
+  const q=Math.min(10,Math.floor(stock[g]));
+  return {g,q,cout:Math.max(1,Math.ceil(q*comPrice(g,q)*.48)),stock};
+ }
+ function acheter(d){
+  const n=comNode(d.port);if(!ouvert(n)||!m().magasins.includes(d))return;
+  const lot=source(n);if(!lot||lot.cout>S.gold.franc||volume(d)+lot.q>capacite(d))return;
+  const {g,q,cout,stock}=lot;
+  // Comme pour une charte atlantique, l’atelier local livre le complément.
+  if(stock)comAdd(stock,g,-Math.min(q,stock[g]||0));
+  S.gold.franc-=cout;d.achats+=cout;comAdd(d.stock,g,q);
+  mouvement(n.n+' · '+q+' unités de '+(MCH[g].l||MCH[g].n.toLowerCase())+' achetées pour '+cout+' or.');save();
+ }
+ const capacite=d=>typeof etablissements8==='undefined'?60:etablissements8.capacite(d.port);
+ const volume=d=>Object.values(d.stock).reduce((x,y)=>x+y,0);
+ const produit=(n,g,q)=>g==='manuf'?(comAmer(n)?3.4:2.2)*q:comAmer(n)?0:comPrice(g,q)*q;
+ function devis(s,b,g){
+  const a=comNode(s.port),d=depot(s.port);
+  if(typeof lignes8!=='undefined'&&!lignes8.manuel(s))return {raison:'Navire affecté à une ligne commerciale.'};
+  if(typeof privileges9!=='undefined'&&privileges9.represailles(a,b))return {raison:'Boycott en cours. Consultez les comptoirs.'};
+  if(!navires().includes(s)||!a||!ouvert(a)||!ouvert(b)||!destinations(s).includes(b)||s.encours)return {raison:'Port ou bâtiment indisponible.'};
+  const q=g?Math.min(10,d.stock[g]||0):0;
+  if(g&&(!q||!MCH[g]||!produit(b,g,q)))return {raison:'Aucune marchandise disponible pour cette destination.'};
+  const P=atlTrajet(a,b);if(!P)return {raison:'Pas de passage maritime. Choisissez un autre port.'};
+  const km=Math.round(comLen(P)),frais=km>2000?4:2;
+  return {a,b,P,q,g,frais,km,jours:Math.ceil(km/(COM_SPD.mer*(1+.1*M.bonus('mer')))),gain:g?produit(b,g,q):0};
+ }
+ function expedier(s,b,g){
+  const d=devis(s,b,g);if(d.raison||S.gold.franc<d.frais)return false;
+  const cargo={};
+  if(g){cargo[g]=d.q;comAdd(depot(s.port).stock,g,-d.q)}
+  S.gold.franc-=d.frais;
+  const c=comMk('franc','mer',d.a,b,cargo,{prive4:s.id,ret:1,esc:1},d.P);
+  s.encours=c.id;s.port=null;
+  mouvement(s.nom+' · '+c.an+' → '+c.bn+' · départ, frais '+d.frais+' or.');save();return true;
+ }
+ function reception(c){
+  const s=navires().find(x=>x.id===c.prive4&&x.encours===c.id);if(!s||!comV().cv.includes(c))return;
+  let b=comNode(c.b);
+  if(!ouvert(b)){
+   c.attente??=jour();if(jour()-c.attente<15){comSea(c);return}
+   if(!c.detour){
+    c.detour=true;c.P.reverse();c.b=c.a;c.bn=c.an;c.t=0;c.attente=null;
+    mouvement(s.nom+' · port inaccessible, retour vers '+c.an+'.');return;
+   }
+   comDrop(c);perdre(s,'aucun port accessible');return;
+  }
+  comDrop(c);s.encours=null;s.port=b.id;s.trajets++;
+  const d=creerDepot(b.id);let total=0;
+  for(const [g,q] of Object.entries(c.cargo)){
+   if(!(q>0))continue;
+   if(c.detour){
+    const place=Math.min(q,Math.max(0,capacite(d)-volume(d)));comAdd(d.stock,g,place);
+    if(place<q)mouvement(s.nom+' · entrepôt saturé, '+(q-place)+' unités perdues.');
+    continue;
+   }
+   let gain=0;
+   if(g==='manuf'){
+    if(comAmer(b)){comAdd(comSt(b.id),g,q);comV().sup[b.id]=jour()}
+    else{const p=ownerN(b.i);comAdd(comV().eu[p]??={manuf:0},g,q)}
+    gain=comCredit('franc',g,produit(b,g,q));
+   }else gain=comSell('franc',g,q);
+   total+=typeof privileges9==='undefined'?gain:privileges9.vente(c,b,g,q,gain);
+  }
+  if(typeof institutions9!=='undefined')total+=institutions9.prime(c,total);
+  total+=direction5.bonus(c,total);
+  if(typeof traites12!=='undefined'){total+=traites12.prime(c,total);administrations12.fret(c,total)}
+  d.ventes+=total;if(c.ligne8)lignes8.reception(c,total);
+  if(total&&(!m().prochainGain||jour()>=m().prochainGain)){M.apprendre(1);m().prochainGain=jour()+30}
+  mouvement(s.nom+' à '+b.n+' · '+(c.detour?'cargaison remise au dépôt.':total?'vente de '+Number(total.toFixed(1))+' or.':'arrivée sur lest.'));
+ }
+ function perdre(s,motif){
+  m().navires=navires().filter(x=>x!==s);mouvement(s.nom+' perdu · '+motif+'.');S.paused=true;
+ }
+ const vitesse=comSpd;comSpd=function(c){
+  const v=vitesse.apply(this,arguments);return (c.capt||c.prive4)&&actif()?v*(1+M.bonus('mer')*.1):v
+ };
+ const livraison=comArrive;comArrive=function(c){if(c.prive4&&actif())return reception(c);return livraison.apply(this,arguments)};
+ const interception=comTaken;comTaken=function(c,who,by){
+  const r=interception.apply(this,arguments);
+  if(c.prive4&&actif()){const s=navires().find(s=>s.id===c.prive4&&s.encours===c.id);if(s)perdre(s,'prise par '+by)}
+  return r;
+ };
+ function voisin(p,v){
+  const t=comNode(p.port);
+  return t&&ouvert(t)?t:N.filter(n=>comAmer(n)&&ouvert(n)&&distance(n,v)<400).sort((a,b)=>distance(a,v)-distance(b,v))[0];
+ }
+ function concession(p){
+  const v=chartes.village(p.id),a=armee();
+  if(!v||!a||typeof traites12!=='undefined'&&traites12.sanction(p.pays)||!carriere3.etat().postes.includes(p)||!politique4.titulaire(p)||!politique4.proche(p)||p.atelier||S.gold.franc<12||v.famine||etWar(v,p.pays))return;
+  const n=voisin(p,v);if(!n)return;
+  p.atelier={port:n.id,g:Math.abs(n.lat)<26?'sucre':'four',prochain:jour()+30};
+  creerDepot(n.id);S.gold.franc-=12;
+  note(v.n+' · concession ouverte. Les marchandises rejoindront '+n.n+'.');save();
+ }
+ function mois(d){
+  for(const p of carriere3.etat().postes){
+   const t=p.atelier;if(!t||t.prochain>d)continue;
+   t.prochain=d+30;
+   const v=chartes.village(p.id),mag=depot(t.port);
+   if(!v||p.conseil?.revolte||!politique4.titulaire(p)||!mag||v.famine||etWar(v,p.pays)||!ouvert(comNode(t.port)))continue;
+   const q=Math.min(Math.floor(Math.max(0,capacite(mag)-volume(mag))),Math.min(16,Math.floor(v.pop/10)));
+   if(q>0){comAdd(mag.stock,t.g,q);mouvement(v.n+' · '+q+' unités de '+MCH[t.g].n.toLowerCase()+' entreposées à '+comNode(t.port).n+'.')}
+  }
+ }
+ return {creerDepot,produit,capacite,convoi,navires,depot,ouvert,destinations,achat,source,acheter,volume,devis,expedier,voisin,concession,mois};
+})();

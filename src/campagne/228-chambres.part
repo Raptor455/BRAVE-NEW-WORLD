@@ -1,0 +1,119 @@
+/* XI · Les registres se consultent depuis le Conseil et les fiches de la carte. */
+function chambres11(k,id,u){
+ const {a,n,d,box,grid,info,row,par,ligne,stats,sceau,bar,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir,vers}=u;
+ const T=traditions11,B=conflits11,V=gouverneurs11,H=ambitions11,A=affaires6,R=rivales5,g=T.G();
+ const act=(i,t,f,ok=true,go=false)=>bouton(i,t,faire(f),!ok,go);
+ const oui=(i,t,h,msg,f,ok=true)=>bouton(i,t,confirmer(h,msg,f),!ok);
+ const aller=(i,t,v,z=null)=>bouton(i,t,()=>ouvrir(v,z));
+ const carte=v=>bouton('lieu11','Sur la carte',()=>voir(v,6));
+ const avis=(t,danger=false)=>'<div class="xi11'+(danger?' danger':'')+'">'+t+'</div>';
+ const choisir=(z,l,code)=>row(sel6(code,l,z)+bouton('ouvrir11','Consulter',()=>ouvrir(k,l.find(v=>String(v[0])===$(code).value)?.[0])));
+ const fil=l=>l.slice(0,5).map(v=>ligne(quand(v.d),esc(v.t))).join('');
+ const titre=(nom,t,ch)=>sceau(esc(nom),esc(t),ch,'#31675e');
+ if(k==='registres'){
+  const l=T.liste(),z=l.find(t=>t.x.id===id)||l[0];
+  const memoire=g.regiments.filter(t=>t.disparu).map(t=>ligne(esc(t.nom),esc(t.lieu)+' · '+t.victoires+' victoires')).join('');
+  if(!z)return box('Livre d’or','Régiments disparus',memoire||'Aucun régiment inscrit.');
+  const {u:b,x,a:c}=z,i=x.id,j=x.exploits?.[x.citations.length],ok=!c.ship;
+  const liste=l.length>1?choisir(i,l.map(t=>[t.x.id,t.x.nom+' · '+t.a.name]),'c6corps11'):'';
+  const nom=row('<input id="c6nom11" aria-label="Nouveau nom du régiment" maxlength="32" value="'+esc(x.nom)+'">'+act('nommer11','Renommer',()=>T.nommer(i,$('c6nom11').value)));
+  const insigne=t=>'<b style="color:#ffe19d">✦ &nbsp;'+T.honneurs[t]+'</b>';
+  const decoration=x.citations.map(t=>avis(insigne(t))).join('')+(j==null?par(info('Une distinction par fait d’armes inédit. Accomplissez un ordre, une expédition ou remportez une bataille.')):avis(insigne(j)+' · moral +6 et renom +1'+row(act('decorer11','Décorer le régiment · 6 or',()=>T.decorer(i),ok&&or()>=6,true))));
+  const formation=x.tradition!=null?avis('<b>'+T.noms[x.tradition]+'</b><br>'+T.effets[x.tradition]):
+   par(info('Votre choix est définitif et suit le régiment.'))+T.noms.map((t,j)=>row(act('choix11'+j,t+' · 8 or',()=>T.choisir(i,j),ok&&or()>=8))+par(T.effets[j])).join('');
+  return grid(box('Registres · '+l.length+' en activité','Les couleurs de la maison',liste+
+   titre(x.nom,c.name+' · '+x.lieu+' · '+quand(x.date),'#'+i)+nom+
+   stats([['Effectif',Math.round(b.men)],['Vétérans',x.anciens],['Pertes',x.pertes],['Moral',Math.floor(c.mor)]])+bar(100*x.anciens/b.men)+
+   par(info('Si au moins la moitié des hommes sont vétérans, l’armée gagne 2 de moral par semaine.'))+
+   avis('<b>'+T.origines[x.region]+'</b> · '+T.avantages[x.region])+row(carte(c)+aller('ordre11','Confier un ordre','ordres')))+
+   (memoire?box('Archives','Régiments disparus',memoire):''),
+   box('Héritage du régiment','Tradition',formation)+box(x.services+' service'+(x.services>1?'s':'')+' · '+x.victoires+' victoire'+(x.victoires>1?'s':''),'Distinctions',decoration+fil(x.journal)));
+ }
+ if(k==='conflits'){
+  const x=B.actuel(),v=x?comNode(x.port11):n,riv=x?[]:B.objectifs(),r=x?A.maison(x.id):riv.find(t=>t.id===id)||riv[0];
+  const q=H.duel(),guerre=q?avis('<b>'+esc(A.maison(q.a).nom)+' contre '+esc(A.maison(q.b).nom)+'</b><br>Dépôt de '+esc(comNode(q.ville).n)+' · contrôle '+q.controle+' / 7 jours · terme le '+quand(q.fin),true):'';
+  const registre=box('Traités et capitulations','Les guerres des maisons',guerre+fil([...g.guerres,...g.nouvelles].sort((a,b)=>b.d-a.d).map(t=>({d:t.d,t:t.nom+' · '+t.msg})))+(!guerre&&!g.guerres.length&&!g.nouvelles.length?par('Une rivale peut disputer le dépôt d’une autre maison et faire marcher ses hommes vers la ville.'):'' )+row(aller('rival11','Ambitions des maisons','ambitions',r?.id)));
+  const t=v?esc(v.n):'En campagne';
+  const site=x&&etablissements8.site(x.port11)?.batis.depot,prix=Math.min(36,Math.max(0,Math.floor(S.gold[r?.side]||0)));
+  let gauche=titre(t,v?.port?'Port · '+sideName(ownerN(v.i)):'Rejoignez un port','⚑');
+  if(r)gauche+=(riv.length>1?choisir(r.id,riv.map(t=>[t.id,t.nom+(B.saisie(t,v)?' · entrepôt':'')]),'c6adversaire11'):'')+
+   ligne('Maison adverse',esc(r.nom))+stats([['Vos hommes en ville',B.force(v)],['Armée adverse',R.unite(r)?cf1607.hommes(R.unite(r)):0],['Caisse adverse',Math.floor(S.gold[r.side])+' or']]);
+  if(!x){
+   const ok=or()>=8&&direction5.autorise('monopole');
+   gauche+=r?avis('Ouvrir le conflit coûte 8 or. Les armées ont cinq jours pour négocier avant la guerre. Le différend vous empêche de signer un contrat.')+
+    row(oui('depot11','Revendiquer l’entrepôt','Saisie de l’entrepôt','Engager 8 or pour disputer le dépôt à '+t+' ?',()=>B.ouvrir(r,'depot'),ok&&B.saisie(r,v))+
+    oui('dette11','Réclamer réparation','Réparations commerciales','Engager 8 or pour réclamer jusqu’à 36 or de réparations ?',()=>B.ouvrir(r,'dette'),ok))+
+    par(info(!ok?'Vérifiez votre trésor et l’accord des actionnaires.':B.saisie(r,v)?'En cas de victoire, le dépôt pourra rejoindre vos établissements.':'Une saisie exige ici un dépôt adverse et une place libre pour votre maison.')):
+    avis('Rejoignez un port ouvert où opère une maison libre. Achevez vos engagements, campagnes et litiges avant toute déclaration.');
+  }else{
+   gauche+=avis('<b>'+B.motifs[x.k]+' · '+(x.victoire?'Victoire':d<x.treve?'Pourparlers jusqu’au '+quand(x.treve):'En guerre')+'</b><br>Pression '+x.pression+' / 12 · '+x.tenu+' jours sur place'+bar(50+x.pression*50/12)+(x.blocus?'Boycott en vigueur.':''),!x.victoire)+ligne(x.victoire?'Réparations automatiques':'Fin du différend',quand(x.fin));
+   gauche+=x.victoire?row((x.k==='depot'?act('saisir11','Annexer l’entrepôt',()=>B.regler('saisir'),B.saisie(r,v),true):'')+act('imposer11','Exiger '+prix+' or',()=>B.regler('imposer'))):
+    row(act('blocus11','Boycott · 10 or',()=>B.bloquer(),!x.blocus&&B.force(v)>0&&or()>=10,true)+oui('accord11','Négocier · 12 or','Paix négociée','Verser 12 or pour une trêve de 90 jours ?',()=>B.regler('accord'),or()>=12)+oui('ceder11','Capituler','Capitulation','Abandonner jusqu’à 24 or, 2 de renom'+(site?' et le dépôt':'')+' ?',()=>B.regler('ceder')));
+   gauche+=row(carte(v));
+  }
+  return grid(box('Guerres privées',x?'Le port contesté':'Ouvrir un conflit',gauche),box('Conditions de victoire','Tenir le port',par('Une victoire sur la carte ou 12 points de pression permettent de dicter la paix. À −12, vous capitulez.')+ligne('Occupation sans adversaire','+2 par jour')+ligne('Adversaire seul','−2 par jour')+ligne('Boycott et présence','+1 par jour')+par(info('Le boycott suspend les ventes du dépôt adverse. Sans vainqueur après 60 jours, chacun se retire.')))+registre);
+ }
+ if(k==='gouverneurs'){
+  const l=V.postes(),p=l.find(v=>v.id===id)||l.find(v=>v.local11?.date)||l[0];
+  const archives=box('Cités libres','Les anciennes concessions',g.affranchis.map((t,i)=>avis('<b>'+esc(t.nom)+'</b> · '+quand(t.d)+'<br>'+esc(t.chef)+' · '+t.or+' or transmis'+row(bouton('cite11'+i,'Voir la cité',()=>voir(comNode(t.ville),6))))).join('')||par(info('Les villes devenues indépendantes seront inscrites ici.')));
+  const aide=()=>box('Autorité locale','La délégation',par('Fondez un comptoir, installez un service et nommez un membre adulte de la famille. Revenez sur place pour obtenir un fief.')+row(vers('chartes11','Maison · Chartes','chartes')+aller('province11','Fiscalité','provinces')));
+  if(!p)return grid(aide(),archives);
+  const v=chartes.village(p.id),h=A.gouverneur(p),b=V.milice(p),t=V.dossier(p),z=A.province(p),m=V.motif(p),ok=V.libre(p);
+  const entete=(l.length>1?choisir(p.id,l.map(v=>[v.id,chartes.village(v.id).n]),'c6poste11'):'')+
+   titre(v.n,sideName(p.pays)+' · '+(p.domaine?'Fief':'Comptoir'),h?esc(h.nom[0]):'⚑')+
+   stats([['Habitants',Math.floor(v.pop)],['Caisse locale',z.caisse+' or'],['Loyauté',z.loyaute],['Autonomie',z.autonomie+' / 2']]);
+  let details=m?avis(m):'';
+  if(h)details+=ligne('Gouverneur',esc(h.nom))+ligne('Ambition',h.ambition+' / 100')+avis('<b>'+V.objectifs[t.but]+'</b> · '+(t.reussi?'Accompli':'Loyauté +8 en cas de réussite'))+ligne('Pression pour une franchise',t.pression+' / 100')+bar(t.pression);
+  if(!p.domaine)details+=row(act('fief11','Obtenir le fief · '+(politique4.titre(p.pays)?10:15)+' or',()=>V.promouvoir(p),!m,true));
+  details+=row(carte(V.ville(p)||v)+aller('taux11','Assemblée et impôts','provinces'));
+  let droite=ok?'':aide();
+  if(ok){
+   const crise=t.date?avis('<b>Ultimatum · '+quand(t.date)+'</b><br>Sans accord, le gouverneur partira avec la ville, sa caisse et sa milice.'+
+    row(act('charte11','Franchise · 16 or',()=>V.agir(p,'charte'),or()>=16,true)+oui('libre11','Reconnaître la cité','Indépendance de '+esc(v.n),'Céder définitivement la ville, les hommes et '+z.caisse+' or de sa caisse à '+esc(h.nom)+' ?',()=>V.agir(p,'liberer')))+
+    info('La franchise fixe la loyauté à 80, laisse au moins 75 % des rentes sur place et garantit 120 jours de paix.'),true):
+    avis(V.protege(p)?'Capitale protégée de la sécession.':t.paix>d?'Franchise garantie jusqu’au '+quand(t.paix)+'.':'Une ville dotée d’une milice peut exiger une franchise si la pression atteint 65 ou si la loyauté tombe à 35.');
+   droite=box('Mandat du gouverneur','La caisse et la milice',crise+
+    ligne('Milice locale',b?cf1607.hommes(b)+' hommes':'Aucune')+par(info('Levée de 18 hommes dès 58 habitants et 10 or en caisse. Entretien de 3 or tous les 30 jours.'))+
+    row(act('sub11','Verser 10 or',()=>A.deliberer(p,'subvention'),or()>=10)+act('mandat11',t.lever?'Suspendre les levées':'Déléguer la levée',()=>V.agir(p,'mandat'),true,!t.lever))+
+    row(oui('impot11','Prélever 10 or','Prélèvement exceptionnel','Recevoir 10 or au prix de 15 de loyauté et 45 de pression ?',()=>V.agir(p,'impot'),!t.date&&z.caisse>=10&&!(t.preleve>d)))+
+    par(info(t.preleve>d?'Nouveau prélèvement possible le '+quand(t.preleve)+'.':'Une fois par mois · loyauté −15, pression +45.')));
+  }
+  return grid(box('Gouvernement colonial','Le conseil local',entete+details),droite+archives);
+ }
+ const l=H.liste().sort((a,b)=>Number(!!a.fin)-Number(!!b.fin)||a.nom.localeCompare(b.nom,'fr'));
+ const r=l.find(t=>t.id===id)||l.find(t=>t.id===g.suivi)||l.find(t=>n&&t.origine===n.id)||l[0];
+ if(!r)return box('Chroniques','Ambitions','Aucune maison recensée.');
+ const x=H.projet(r),[nom,but,max,unite]=H.types[x.k],b=R.unite(r);
+ const liste=choisir(r.id,l.map(t=>[t.id,t.nom+' · '+H.types[H.projet(t).k][0]]),'c6maison11');
+ const journal=fil(g.nouvelles.map(t=>({d:t.d,t:t.nom+' · '+t.msg})));
+ const palmares=l.filter(t=>t!==r&&!t.fin).sort((a,b)=>{const taux=t=>t.projet11.score/H.types[t.projet11.k][2];return taux(b)-taux(a)}).slice(0,4).map((t,i)=>{
+  const y=t.projet11,[but,,total]=H.types[y.k];
+  return ligne(bouton('fiche11'+i,esc(t.nom),()=>ouvrir(k,t.id)),but+' · '+y.score+' / '+total);
+ }).join('');
+ return grid(box('Maisons concurrentes · '+l.length,'Le dessein de la maison',liste+
+  titre(r.nom,r.chef+' · '+r.profil,esc(r.chef[0]))+
+  stats([['Trésor',Math.floor(S.gold[r.side]||0)+' or'],['Relations',r.relations],['Convois',r.reseau8?.voyages||0],['Victoires',x.victoires]])+
+  avis('<b>'+nom+'</b><br>'+but+bar(100*x.score/max)+ligne(x.fin?'Réussi le '+quand(x.fin):r.fin?'Maison disparue':'Depuis le '+quand(x.debut),x.score+' / '+max+' '+unite)+
+  (x.k==='roi'&&x.p?pays(x.p):x.k==='antilles'?H.ports.map(v=>(x.ports.includes(v)?'✓ ':'○ ')+esc(comNode(v)?.n||v)).join(' · '):''))+
+  (r.depot?ligne('Entrepôt',esc(comNode(r.depot).n)):'')+
+  row(act('suivre11',g.suivi===r.id?'Ne plus suivre':'Suivre la maison',()=>H.suivre(r),true,true)+(b?carte(b):'')+aller('conflit11','Conflits','conflits',r.id))+
+  row(oui('aider11',x.aide?'Soutien versé':'Soutenir · 12 or','Soutien à '+esc(r.nom),'Verser 12 or à cette maison ? Le retour dépend de sa réussite et de ses réserves.',()=>H.aider(r),!x.fin&&!x.aide&&A.libre(r)&&or()>=12&&!atWar('franc',r.side)))+
+  par(info('Relations +15. En cas de succès, gagnez 2 de renom et jusqu’à 20 or. La maison conservera au moins 10 or.'))),
+  box('Objectifs des autres maisons','En tête de la course',palmares)+box('Courriers et rumeurs','Nouvelles des maisons',journal||par(info('Le conseil consigne les guerres, les objectifs atteints à moitié et les réussites des rivales.'))));
+}
+(()=>{
+ const precedent=renderSide;
+ renderSide=function(){
+  const r=precedent.apply(this,arguments);
+  if(!cf1607.actif()||S.cur||$('cfOnze'))return r;
+  const b=sel?.a,autre=b?.bande;
+  if(!autre&&!b?.franc&&!b?.det4&&!b?.regulier7)return r;
+  const ligne=$('side').querySelector(autre?'.lbCard .row':'.cfRibbon .row');
+  if(ligne){
+   const bouton=document.createElement('button');bouton.id='cfOnze';bouton.textContent=autre?'Ambition':'Régiments';
+   bouton.onclick=()=>salon6.ouvrir(autre?'ambitions':'registres',autre?b.id:traditions11.liste().find(t=>t.a===b)?.x.id);
+   ligne.appendChild(bouton);
+  }
+  return r;
+ };
+})();

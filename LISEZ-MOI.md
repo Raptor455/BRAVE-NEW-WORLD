@@ -4,6 +4,8 @@ Jeu de stratégie historique en temps réel : campagne de 1607, exploration, col
 
 ## Jouer
 
+En solo dans **Monde 1607**, choisissez **Nouvelle campagne → Capitaine d’une compagnie libre** pour commander une armée, servir une couronne et administrer des possessions. Voir le [guide des compagnies](docs/compagnies/COMPAGNIES.md).
+
 Télécharger l'installeur Windows depuis les [Releases du dépôt](https://github.com/Raptor455/BRAVE-NEW-WORLD/releases/latest). Le jeu est également conçu pour fonctionner dans le navigateur.
 
 Les parties multijoueurs utilisent une connexion WebRTC ; certains réseaux peuvent la bloquer. Les sauvegardes sont conservées localement. La compatibilité des mises à jour doit être vérifiée avant publication.

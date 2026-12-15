@@ -1,0 +1,104 @@
+/* Compagnies III. Le dossier conserve les relations du capitaine et ses comptes.
+   L’expérience et le métier suivent les régiments de la campagne. */
+const carriere3=(()=>{
+ const {actif,armee,lieu,jour,hommes,solde,distance,note,centrer}=cf1607;
+ const etat=()=>S.compagnie.car??={postes:[],appuis:{},victoires:0,prises:0,achats:[],dernier:jour()};
+ const credit=p=>etat().appuis[p]||0;
+ const fiche=u=>u.cadre??={xp:0,pays:null,metier:null};
+ function former(a,xp){for(const u of a.units)fiche(u).xp+=xp}
+ function merite(p,xp=1){
+  const g=etat(),a=armee();if(!a)return;
+  if(p)g.appuis[p]=credit(p)+xp;
+  former(a,xp);if(typeof capitaines!=='undefined')capitaines.apprendre(xp);
+ }
+ const listeOff=()=>[S?.compagnie?.officier,...(S?.compagnie?.adjoints||[])].filter(Boolean);
+ const present=cle=>listeOff().some(o=>o.cle===cle)&&!capitaines.lie(cle);
+ const postes=()=>{const sites=S.compagnie.maison?.registre8?.sites||[],bat=k=>sites.some(t=>etablissements8.present(t.ville,k));return S.compagnie.renom>=8||bat('palais')?3:S.compagnie.renom>=4||bat('caserne')?2:1};
+ function lever(){
+  const a=armee(),n=lieu(a);
+  if(!n||a.units.length>=MAXU||S.gold.franc<30||S.siege[n.id]||popGet(n)<18||!sidesList().includes(ownerN(n.i)))return;
+  const p=ownerN(n.i),men=popTake('franc',n.i,18,false,true);if(!men)return;
+  a.units.push({t:'cfranche',men,cadre:{xp:2,pays:p,metier:null,nom:'Vétérans '+deN(n.n)}});
+  if(typeof traditions11!=='undefined')traditions11.inscrire(a,a.units.at(-1),n);
+  S.gold.franc-=30;note('Vétérans '+deN(n.n)+' · '+men+' hommes engagés.');save();
+ }
+ function specialiser(i,metier){
+  const a=armee(),u=a?.units[i];if(!u||!lieu(a)||!['garde','guides'].includes(metier)||S.gold.franc<8)return;
+  const f=fiche(u);if(f.xp<2||f.metier)return;
+  S.gold.franc-=8;f.metier=metier;
+  if(metier==='guides'){a.scout=Math.max(2,a.scout||0);computeVis()}
+  note((f.nom||'Compagnie franche')+' · formation des '+(metier==='guides'?'guides.':'gardes.'));save();
+ }
+ // Le montant intégral est mis de côté à la signature. Une prime non gagnée
+ // reste dans cette provision jusqu’au décompte final.
+ function termes(a,b,d,base,choix){
+  const nb=d/15,prestige=a.franc&&credit(b.side)>=2&&d===90;
+  const taux=base+(prestige?4:0);
+  const fixe=taux-(choix==='victoire'?4:choix==='avance'?6:0);
+  const avance=choix==='avance'?4*nb:0,bonus=choix==='victoire'?9*nb:0;
+  return {choix,prime:fixe*nb+avance+bonus,quinzaine:fixe,avance,bonus,prestige};
+ }
+ function rivales(){return S.armies.filter(b=>b.bande&&!b.dead&&!b.ship&&!libres.emploi(b)&&!rivales5.ligne(b)?.insurge8&&!rivales5.ligne(b)?.litige)}
+ const prix=b=>Math.ceil((Math.ceil(hommes(b)*.8)+10+b.bande.renom*3)*(5-place6.part(rivales5.ligne(b)))/5);
+ function rendezvous(b){
+  const a=armee();if(!a||a.ship||!rivales().includes(b)||distance(a,b)>125||S.gold.franc<4||S.compagnie.contrat)return false;
+  if(!order(a,b.x,b.y,b.at))return false;
+  S.gold.franc-=4;b.legs=[];b.bande.rdv=jour()+8;
+  note(b.name+' attendra pendant huit jours. Frais du messager · 4 or.');
+  closeModal();centrer(a);S.paused=false;save();return true;
+ }
+ function racheter(b){
+  const a=armee();
+  if(!a||!rivales().includes(b)||a.ship||a.legs.length||distance(a,b)>8||S.compagnie.contrat||
+    S.gold.franc<prix(b)||a.units.length+b.units.length>MAXU)return;
+  if(!direction5.autorise("monopole")||rivales5.ligne(b)?.soutien)return;
+  const cout=prix(b),g=etat(),n=hommes(b);place6.sortir(rivales5.ligne(b),true);S.gold.franc-=cout;
+  for(const u of b.units){const f=fiche(u);f.nom=b.name;f.xp+=b.bande.renom;f.pays=NI[b.bande.origine]!=null?ownerN(NI[b.bande.origine]):null;a.units.push(u);if(typeof traditions11!=='undefined')traditions11.inscrire(a,u,comNode(b.bande.origine)||lieu(a))}
+  a.food=Math.min(armyFoodMax(a),aFood(a)+aFood(b));
+  g.achats.push({nom:b.name,n,cout,jour:jour()});
+  rivales5.sortir(rivales5.ligne(b),'Rachetée par '+a.name+'.');b.units=[];b.dead=true;S.armies=S.armies.filter(x=>x!==b);
+  if(sel?.a===b)sel={a};
+  S.libres.bulletin.unshift({jour:jour(),msg:b.name+' rejoint '+a.name+'.'});
+  note(b.name+' · '+n+' hommes pour '+cout+' or. Nouvelle solde de '+solde(a)+' or par semaine.');
+  syncGens();computeVis();save();
+ }
+ const valeur=n=>n?(n.port?1.4:1):0;
+ function vendre(){
+  const a=armee(),n=lieu(a);if(!n||S.siege[n.id])return;
+  const g=etat(),or=Math.round(g.prises*valeur(n));if(!or)return;
+  S.gold.franc+=or;g.prises=0;note(n.n+' · butin vendu pour '+or+' or.');save();
+ }
+ // Les prises proviennent exclusivement du butin versé par le jeu.
+ const resultat=applyResult;applyResult=function(b,res){
+  const a=actif()&&armee(),attaque=a&&b.att.includes(a.id);
+  if(!a||(!attaque&&!b.def.includes(a.id)))return resultat.apply(this,arguments);
+  const win=!!res.attWin===attaque,avant=S.gold.franc,g=etat(),j=libres.emploi(a);
+  const l=bFlat(attaque?b.att:b.def),surv=attaque?res.A:res.D;
+  if(surv)l.forEach((o,i)=>{
+   if(o.aid!==a.id||!Number.isFinite(surv[i])||a.units[o.k]?.cadre?.metier!=='garde')return;
+   const pertes=Math.max(0,o.men-surv[i]);surv[i]+=Math.floor(pertes*.2);
+  });
+  const r=resultat.apply(this,arguments);
+  if(a.dead||!armee())return r;
+  former(a,win?2:1);if(typeof capitaines!=='undefined')capitaines.apprendre(win?2:1);
+  if(win){
+   g.victoires++;
+   const valeur=Math.floor(Math.max(0,S.gold.franc-avant)/2);
+   if(valeur){S.gold.franc-=valeur;g.prises+=valeur;note(valeur+' or du butin conservés en marchandises. Vente dans une ville ou un port.')}
+   if(j){
+    g.appuis[j.pays]=credit(j.pays)+1;
+    if(j.bonus&&!j.primeGagnee){j.primeGagnee=true;S.gold.franc+=j.bonus;j.verse+=j.bonus;note('Prime de victoire · +'+j.bonus+' or.')}
+   }
+  }
+  if(!S.cur)save();return r;
+ };
+ const d0=daily;daily=function(d){
+  const r=d0.apply(this,arguments);if(!actif()||S.cur||S.over)return r;
+  const a=armee(),g=etat();if(!a||g.dernier>=d)return r;
+  g.dernier=d;
+  if(a.units.some(u=>u.cadre?.metier==='guides'))a.scout=Math.max(2,a.scout||0);
+  if(chartes.enCours())chartes.quotidien(a,d);
+  chartes.revenus(g,d);save();return r;
+ };
+ return {etat,fiche,merite,credit,listeOff,present,postes,lever,specialiser,termes,rivales,prix,rendezvous,racheter,valeur,vendre};
+})();

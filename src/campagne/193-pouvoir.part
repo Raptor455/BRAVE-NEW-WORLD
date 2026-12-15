@@ -1,0 +1,87 @@
+/* Une lettre de gouvernement élève un comptoir en ville sur le réseau
+   ordinaire. Le titre garde la mémoire de la cour qui l'a délivré. */
+const politique4=(()=>{
+ const {armee,lieu,distance,jour,note}=cf1607,M=capitaines,C=carriere3,m=M.maison;
+ const proche=p=>{const a=armee(),r=chartes.village(p.id);return !!(r&&a&&!a.ship&&!a.legs.length&&distance(a,r)<=8)};
+ const titre=s=>m().diplomes.find(d=>d.pays===s);
+ const titulaire=p=>{
+  const r=chartes.village(p.id);
+  return !!r&&(p.domaine?ownerN(NI[p.domaine]):etOwner(r))===p.pays;
+ };
+ const ici=()=>{const n=lieu(armee());return C.etat().postes.find(p=>proche(p)&&titulaire(p))?.pays||(n&&ownerN(n.i))};
+ const demande=s=>!m().etat&&!!s&&ici()===s&&!titre(s)&&sidesList().includes(s)&&!atWar('franc',s)&&C.credit(s)>=2&&S.compagnie.renom>=4&&!S.compagnie.contrat&&S.gold.franc>=5;
+ function anoblir(s){
+  if(!demande(s))return;
+  m().diplomes.push({pays:s,date:jour(),nom:M.chef().nom});S.gold.franc-=5;
+  note(sideName(s)+' · lettres de noblesse accordées à '+M.chef().nom+'.');save();
+ }
+ function accord(p){
+  const r=chartes.village(p.id);
+  return !!(r&&C.etat().postes.includes(p)&&p.gouv&&proche(p)&&titulaire(p)&&!r.famine&&!etWar(r,p.pays)&&!S.compagnie.contrat&&!atWar('franc',p.pays)&&!m().etat&&titre(p.pays)&&r.pop>=100);
+ }
+ function domaine(p){
+  if(!accord(p)||p.domaine||S.gold.franc<10)return;
+  const r=chartes.village(p.id),n=comNode('co_'+p.id)||coPromote(r);
+  if(!n){note('La ville voisine est trop proche pour attribuer ce domaine.');return false}
+  const v=coVilOf(r);if(v)v.t=n.i;
+  r.t=n.id;p.domaine=n.id;p.terme=jour()+30;
+  const a=armee();if(distance(a,n)<.1){a.at=n.i;a.target=null}
+  S.gold.franc-=10;
+  note(n.n+' est votre fief sous la couronne de '+sideName(p.pays)+'. Ses routes et ses frontières figurent sur la carte.');
+  computeVis();renderAll();save();return true;
+ }
+ function proclamer(p,negocie,nom){
+  if(p.local11?.date||S.compagnie?.maison?.actes10?.lien||!direction5.autorise('rupture')||mandats5.registre().litige||!p.domaine||!accord(p)||S.siege[p.domaine]||(negocie&&C.credit(p.pays)<3))return;
+  const n=comNode(p.domaine),pays=p.pays;
+  if(!n||ownerN(n.i)!==pays)return;
+  const nomEtat=M.nomOK(nom,'État de '+n.n);
+  m().etat={nom:nomEtat,origine:pays,cap:n.id,depuis:jour(),negocie,verse:0};
+  addPower('franc',{human:true,n:nomEtat,c:S.pw.franc.c,cap:n.id});
+  FAC.franc.n=nomEtat;
+  for(const r of C.etat().postes){
+   if(!r.domaine||r.pays!==pays||!titulaire(r)||S.siege[r.domaine])continue;
+   S.own[r.domaine]='franc';r.pays='franc';const v=chartes.village(r.id);v.side='franc';
+   const rec=S.colo.nd.find(x=>x.id===r.domaine);if(rec)rec.side='franc';
+  }
+  setRel('franc',pays,negocie?'paix':'guerre');
+  S.compagnie.origine=n.id;territoryDirty=true;coIncDirty=true;computeVis();
+  note(nomEtat+' · '+n.n+' devient capitale. '+(negocie?'Reconnaissance contre redevance.':'Guerre avec '+sideName(pays)+'.'));
+  renderAll();save();
+ }
+ function paix(){
+  const e=m().etat;if(!e||!atWar('franc',e.origine)||S.gold.franc<50||jour()-e.depuis<30||ownerN(NI[e.cap])!=='franc'||S.siege[e.cap])return;
+  S.gold.franc-=50;S.gold[e.origine]+=50;setRel('franc',e.origine,'paix');
+  note('Traité signé avec '+sideName(e.origine)+' · indemnité de 50 or.');renderAll();save();
+ }
+ const rente=r=>Math.min(40,Math.floor(r.pop/4));
+ function journee(d){
+  const e=m().etat;
+  for(const p of C.etat().postes){
+   if(!p.domaine||d<p.terme)continue;
+   p.terme=d+30;const r=chartes.village(p.id);
+   if(!titulaire(p)||S.siege[p.domaine]||r.famine||etWar(r,p.pays))continue;
+   const brut=rente(r),indep=p.pays==='franc',part=indep?(e.negocie?4:0):6,du=Math.min(part,brut);
+   const net=typeof affaires6==="undefined"?brut-du:affaires6.impot(p,brut-du);
+   S.gold.franc+=net;p.revenu+=net;
+   const local=typeof administrations12==='undefined'?0:administrations12.recette('c:'+p.id,net);
+   S.gold[indep?e.origine:p.pays]+=du;if(indep)e.verse+=du;
+   note(r.n+' · rente nette de '+net+' or'+(local?' dont '+local+' en région':'')+' · redevance de '+du+' or.');
+  }
+ }
+ // La compagnie règle ces hommes chaque semaine, même après l’indépendance.
+ // Les autres troupes nationales, les garnisons et les frais civils restent au budget.
+ const budget=income;income=function(side){
+  const r=budget.apply(this,arguments);
+  if(side!=='franc'||!S?.compagnie?.maison?.etat)return r;
+  let solde=0;
+  for(const a of S.armies)if(!a.dead&&a.side===side&&(a.franc||a.det4)){
+   for(const u of a.units)solde+=uCost(u)/12*((a.inG?.5:1)+(u.merc?1:0));
+   const g=genOf(a);if(g)solde+=genPay(g);
+  }
+  return {...r,up:Math.max(0,r.up-Math.round(solde))};
+ };
+ const init=powStatic;powStatic=function(){
+  const r=init.apply(this,arguments);if(FAC.franc&&S?.pw?.franc)FAC.franc.n=S.pw.franc.n;return r;
+ };
+ return {titre,proche,titulaire,ici,demande,anoblir,accord,domaine,proclamer,paix,rente,journee};
+})();

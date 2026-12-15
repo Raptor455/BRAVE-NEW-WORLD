@@ -1,0 +1,146 @@
+/* VII · Les quatre chambres s'ouvrent dans le Conseil de la carte. */
+function chambres7(k,id,ui){
+ const {a,n,d,box,grid,info,row,par,ligne,stats,sceau,bar,quand,pays,or,sel6,bouton,faire,confirmer,voir,ouvrir,vers}=ui;
+ const E=escadres7,V=gouvernement7,L=ligues7,X=crises7,G=E.registre(),D=direction5,M=capitaines,F=maisons5,R=rivales5,H=commerce4,C=carriere3;
+ const action=(code,t,fn,ok=true,go=false)=>bouton(code,t,faire(fn),!ok,go);
+ const lieu=t=>esc(t?.n||'En mer'),ouvrirTab=(code,label,tab)=>bouton(code,label,()=>ouvrir(tab));
+ const localisation=(v,code,flotte=false)=>bouton(code,'Sur la carte',()=>{sel=flotte?{f:v}:{a:v};voir(v,3.6)});
+ const sceau7=(nom,t,initiale,c)=>sceau(esc(nom),t,initiale,c);
+ const vue=(p,code)=>bouton(code,'Localiser',()=>voir(p,6));
+ function mer(){
+  const l=E.flottes(),f=l.find(t=>t.id===id)||l[0],p=E.port(),lettre=G.lettre;
+  let gauche=box('Armement privé · '+(p?lieu(p):'aucun port accessible'),'Acquérir une escadre',
+   E.vente.map(([nom,brut])=>[nom,brut-etablissements8.remise(p)]).map(([nom,prix],i)=>ligne(nom+info(i?'4 frégates et 2 flûtes':'4 sloops'),action('achat'+i,prix+' or',()=>E.acheter(i),p&&or()>=prix&&l.length<6&&D.autorise('monopole'),!i))).join('')+
+   info(!p?'Rejoignez un port ouvert avec la compagnie.':'Six escadres au maximum à l’achat. Entretien mensuel selon la composition de la flotte.')+
+   row(bouton('negociant','Marine marchande',()=>table4.ouvrir('flotte'))+
+    action('cargo','Marchand · 24 or',()=>H.achat(p,'Le Levant'),p&&or()>=24&&H.navires().length<4&&D.autorise('monopole'))+
+    action('lot','Acheter un lot',()=>H.acheter(H.depot(p.id)),p&&H.depot(p.id)&&H.source(p)&&or()>=H.source(p).cout&&H.volume(H.depot(p.id))+H.source(p).q<=etablissements8.capacite(p.id)))+
+   (p&&H.depot(p.id)?ligne('Dépôt de '+lieu(p),H.volume(H.depot(p.id))+' / '+etablissements8.capacite(p.id))+info(H.source(p)?'Prochain lot · '+H.source(p).q+' unités pour '+H.source(p).cout+' or.':'Marché épuisé.'):''));
+  const offres=E.mandants();
+  gauche+=box('Guerre de course',lettre?pays(lettre.p)+' contre '+pays(lettre.q):'Lettres de marque',
+   (lettre?par('Valable jusqu’au '+quand(lettre.fin)+' au plus tard. La paix entre les cours y met fin.')+
+    action('cesser','Rendre la lettre',()=>{delete G.lettre;affaires6.consigner('La course prend fin.')}):
+    offres.map((x,i)=>ligne(pays(x.p)+' contre '+pays(x.q),action('marque'+i,'Signer · 6 or',()=>E.lettre(x.q),l.length&&or()>=6&&D.autorise('monopole')))).join('')||
+    par('Faites halte dans le port d’une cour en guerre, hors contrat.'))+
+   info('Les escadres libres en mer peuvent saisir les convois marchands de la cible à moins de 35 km. Un quart du produit revient à la cour. Durée maximale de 90 jours.')+
+   stats([['Escortes',G.escortes],['Prises',G.prises],['Part reçue',G.profit+' or']]),'c6fiche');
+  if(!f)return grid(gauche,box('Ordres de mer','Préparer une traversée',
+   sceau7('Lisbonne et Cadix','Une première liaison européenne','⚓','#346568')+
+   par('Achetez une escadre, un marchand et son chargement au même port. Choisissez ensuite la destination de l’escorte.')+
+   par('Pour naviguer librement, sélectionnez la flotte sur la carte et donnez-lui un ordre de déplacement. Les flûtes peuvent aussi embarquer des troupes.')));
+  const en=E.mission(f),ici=N[f.at],b=E.libre(f)&&!lignes8.flottePrise(f),ports=b?H.destinations({port:ici.id}).filter(v=>v.anch):[];
+  const marchand=b&&H.navires().find(s=>s.port===ici.id&&!s.encours&&!lignes8.reserve(s));
+  const mag=marchand&&H.depot(marchand.port),lots=mag?Object.keys(mag.stock).filter(i=>mag.stock[i]>0):[];
+  let droite=box('Amirauté · '+l.length+' en service',esc(f.name),
+   (l.length>1?row(l.map((t,i)=>bouton('fl'+i,esc(t.name),()=>ouvrir(k,t.id),false,t===f)).join('')):'')+
+   sceau7(en?'Escorte vers '+en.bn:ici?'Rade de '+ici.n:f.dest!=null?'Cap sur '+N[f.dest].n:'En mer',Object.keys(f.ships).filter(t=>f.ships[t]).map(t=>f.ships[t]+' '+SHIP[t].n.toLowerCase()).join(' · '),'⚓','#2b646c')+
+   stats([['Navires',shipsN(f)],['Combat',warN(f)],['Embarqués',f.cargo.length]])+
+   row(localisation(f,'carte',true)+(en?action('stop','Rompre l’escorte',()=>E.finir(f,en)):'')));
+  if(en)droite+=box('Convoi en mer',esc(en.an)+' → '+esc(en.bn),
+   par(esc(comCargoTxt(en.cargo)))+bar(100*en.t/en.km)+ligne(Math.floor(en.t)+' / '+en.km+' km',f.suit7.prime+' or à l’arrivée')+
+   info('Un nouvel ordre de marche détache l’escadre et restitue la prime. Le navire marchand poursuit sa route.'));
+  else if(lignes8.flottePrise(f))droite+=box('Ligne régulière','Escadre réservée',par('Pour libérer cette escadre, détachez-la de sa ligne pendant une escale.')+bouton('ordres8','Gérer la ligne',()=>ouvrir('lignes',etablissements8.G().lignes.find(t=>t.flotte===f.id).id)));
+  else if(ports.length){
+   const liste=ports.map(v=>[v.id,v.n+' · '+Math.round(cf1607.distance(ici,v))+' km à vol d’oiseau']);
+   const dest=()=>comNode($('c6destination').value);
+   droite+=box('Instructions au capitaine','Choisir une route',
+    row(sel6('c6destination',liste,ports[0].id)+action('route','Faire route',()=>E.patrouille(f,dest()),warN(f)>=2))+
+    (marchand&&lots.length?ligne('Fret en attente',esc(marchand.nom))+row(sel6('c6fret',lots.map(t=>[t,MCH[t].n+' × '+Math.min(10,mag.stock[t])]),lots[0])+
+     bouton('escorter','Devis d’escorte…',()=>{
+      const x=E.offre(f,marchand,dest(),$('c6fret').value);
+      if(!x||or()<x.frais)return ouvrir(k,f.id,'Fret invendable à cette destination, passage indisponible ou fonds insuffisants.');
+      confirmer('Escorte · '+esc(marchand.nom),esc(x.a.n)+' → '+esc(x.b.n)+' · '+x.km+' km, environ '+x.jours+' jours. '+x.q+' unités de '+esc(MCH[x.g].n.toLowerCase())+'. Départ · '+x.frais+' or. Vente estimée · '+Math.floor(x.gain)+' or. Prime de livraison · '+x.prime+' or. Un nouvel ordre annule la prime.',()=>E.partir(f,marchand,x.b,x.g))();
+     },warN(f)<2,true)):info('Pour une escorte, réunissez un marchand et du fret au même port.'))+
+    info('Faire route lance uniquement l’escadre. Le devis permet de partir avec le marchand.'));
+  }else droite+=box('Navigation','Ordres sur la carte',par('Pour une nouvelle traversée, rejoignez un port ouvert avec deux navires de guerre disponibles et aucune troupe embarquée.'));
+  return grid(gauche,droite);
+ }
+ function etat(){
+  const e=V.etat(),villes=V.villes(),ville=villes.find(t=>t.id===id)||villes[0],postes=C.etat().postes.filter(t=>politique4.titulaire(t)&&t.pays!=='franc');
+  const liens=row(bouton('diplome','Domaines',()=>table4.ouvrir('etat'))+ouvrirTab('postes','Comptoirs','provinces')+vers('votes','Conseil des associés','direction'));
+  const terres=postes.map((p,i)=>{
+   const v=chartes.village(p.id),motif=V.motif(p),prix=e?30:V.prix(p);
+   return ligne(esc(v.n)+info(Math.floor(v.pop)+' hab. · '+C.credit(p.pays)+' appuis · '+pays(p.pays)),vue(v,'ville'+i))+
+   row(bouton('couronne'+i,(e?'Rattacher':'Fonder l’État')+' · '+prix+' or…',confirmer('Acte de souveraineté',e?'Verser 30 or pour obtenir cette province ?':'Obtenir le titre et élever le comptoir au rang de capitale. Une redevance de 4 or par domaine productif sera due chaque mois. Le titre de 5 or reste acquis si la proximité d’une ville empêche la fondation. Les contrats de mercenaire prendront fin.',()=>e?V.rattacher(p):V.fonder(p)),e?!V.rattachement(p):!!motif,true))+
+    info(e?'Sur place, 100 habitants, paix et trois appuis auprès de la cour d’origine.':motif||'Le conseil approuve la reconnaissance.');
+  }).join('');
+  if(!e)return grid(box('Des terres à la couronne','Fonder un État de compagnie',
+   sceau7('Maison '+F.famille().nom,'Compagnie libre · '+S.compagnie.renom+' de renom','♜','#8d4639')+
+   par('Obtenez un fief héréditaire par mandat ou faites reconnaître un comptoir colonial. Une capitale donne accès aux impôts provinciaux et aux régiments permanents.')+
+   info('La rupture avec le souverain est également possible dans Domaines. Un fief militaire se revendique dans Mandats.')+liens+row(vers('fief','Mandats territoriaux','mandats'))),
+   box('Voie coloniale','Reconnaissance négociée',terres||par('Fondez un comptoir, accueillez 100 habitants et obtenez 5 de renom et 3 appuis. Prévoyez jusqu’à 15 or pour le titre et le domaine.')+row(bouton('outremer','Choisir une traversée',()=>salon3.ouvrir('mer')))));
+  const budget=income('franc'),troupes=V.effectif();
+  const gauche=box('Gouvernement · depuis le '+quand(e.depuis),esc(e.nom),
+   sceau7(comNode(e.cap).n,V.tenue(comNode(e.cap))?'Capitale':'Capitale occupée','♜','#9a5438')+
+   stats([['Villes',villes.length],['Recettes',budget.inc+' or'],['Entretien',budget.up+' or']])+info('Budget mensuel de l’État hors soldes de la bannière et rentes privées.')+
+   villes.map((u,i)=>ligne(esc(u.n)+info(S.siege[u.id]?'Assiégée':V.province(u).loyaute+' de loyauté'),bouton('exam'+i,'Gouverner',()=>ouvrir(k,u.id),false,u===ville))).join('')+liens)+
+   box('Forces régulières','Armée permanente',troupes.map((b,i)=>ligne(esc(b.name)+info(cf1607.hommes(b)+' hommes'),localisation(b,'garde'+i))).join('')||par('Levez un régiment dans une ville sous votre contrôle.'),'c6fiche');
+  let droite='';
+  if(ville){
+   const z=V.province(ville);
+   droite=box('Administration provinciale',lieu(ville),
+    stats([['Loyauté',z.loyaute+'/100'],['Mobilisables',V.mobilisables(ville)],['Impôt',townIncome(ville)+' or']])+bar(z.loyaute)+
+    [6,0,-12].map((q,i)=>ligne(V.tarifs[i]+info((q>=0?'+':'')+q+' de loyauté par mois'),action('taxe'+i,(V.base(ville)+V.delta(ville,i))+' or',()=>V.taxer(ville,i),V.stable(ville)&&!z.insurrection,z.taux===i))).join('')+
+    info('Capitale · loyauté +2 par mois. Franchise · 6 recrues de plus. Un comptoir conserve 40 habitants. Révolte à 25 ou moins.')+
+    row(vue(ville,'situer')+action('capitale','Capitale · 20 or',()=>V.capitale(ville),ville.id!==e.cap&&V.stable(ville)&&or()>=20&&D.autorise('rupture')))+
+    row(action('lever','Lever 36 hommes · 22 or',()=>V.lever(ville),V.disponible(ville),true))+
+    info(z.levee>d?'Prochaine levée le '+quand(z.levee)+'.':'40 de loyauté requis. Une levée coûte 6 de loyauté. Délai de 60 jours.'));
+  }
+  return grid(gauche,droite+(terres?box('Expansion','Rattacher un domaine',terres):''));
+ }
+ function ligues(){
+  const l=L.membres(),voisins=L.proches().slice(0,6),r=l.find(t=>t.id===id)||l[0],c=L.candidats();
+  const gauche=box('Ligue commerciale · '+l.length+' / 4','Les maisons associées',
+   stats([['Membres',l.length],['Commissions', (G.fret||0)+' or / mois'],['Comptoirs',G.actes?.length||0]])+
+   l.map((m,i)=>ligne(esc(m.nom)+info((m.union?'Alliance familiale':'Accord marchand')+' · relations '+m.relations),bouton('membre'+i,'Examiner',()=>ouvrir(k,m.id),false,m===r))).join('')+
+   info('Chaque port d’origine ou entrepôt éligible partage sa commission entre les deux maisons. Deux membres attirent la concurrence.')+
+   row(vers('pactes','Pactes militaires','monde')))+
+   box('Chancellerie · rayon de 450 km','Invitations',
+    voisins.map((m,i)=>ligne(esc(m.nom)+info(esc(m.chef)+' · '+Math.round(cf1607.distance(a,R.unite(m)))+' km'),action('invite'+i,'8 or',()=>L.inviter(m),L.recruter(m)))).join('')+
+    info('En ville, invitez une maison libre aux relations positives ou neutres. Les 8 or lui sont versés.'),'c6fiche');
+  let droite='';
+  if(r){
+   const p=F.pers(r.union),b=F.pers(p?.union),t=L.bail(r),v=L.ville(r);
+   droite=box('Alliance diplomatique',esc(r.nom),
+    sceau7(r.chef,esc(r.profil)+' · '+Math.floor(S.gold[r.side])+' or · '+r.relations+' de relations',esc(r.nom[0]),'#326568')+
+    (p?par(esc(p.nom)+' et '+esc(b?.nom||r.chef))+info('L’alliance familiale renforce le secours mutuel et ouvre un droit de succession.'):
+    c.length?row(sel6('c6fiance',c.map(h=>[h.id,h.nom+' · '+F.age(h)+' ans']),c[0].id)+
+    bouton('noces','Mariage · 10 or…',()=>{const h=F.pers(+$('c6fiance').value);confirmer('Mariage diplomatique',esc(h.nom)+' épousera un membre de '+esc(r.nom)+'. Le patrimoine familial versera 10 or à la maison alliée. Fidélité +15, relations +35.',()=>L.unir(r,h))()},!L.marie(r,c[0]),true)):
+    info('Il faut un descendant adulte célibataire.'))+
+    row(action('aide','Secours · '+(r.union?16:10)+' or',()=>L.secours(r),!(G.secours>d)&&S.gold[r.side]>=40&&r.relations>=15)+
+     bouton('quitter','Exclure…',confirmer('Quitter la ligue','Relations −25. Les actes de famille subsistent.',()=>L.congedier(r))))+
+    info(G.secours>d?'Prochain secours le '+quand(G.secours)+'.':'40 or et 15 de relations requis. Relations −12. Un appel par trimestre.'));
+   if(p&&!t)droite+=box('Acte de succession',v?'Comptoir '+esc(deN(v.n)):'Comptoir commun',
+    par('Vous placez 12 or et la maison partenaire 6 or. Chacune touche 4 or par mois d’activité. Choisissez le propriétaire à la prochaine relève.')+
+    row(['famille','allie'].map((x,i)=>bouton('legs'+i,i?'Leur léguer…':'Transmettre aux nôtres…',confirmer('Acte de transmission',i?'La maison alliée recevra le comptoir, pour +25 de relations et +12 de confiance.':'Votre famille recevra les 8 or mensuels. Relations −15 à la succession.',()=>L.ouvrir(r,x)),!L.possible(r),!i)).join(''))+
+    info('En ville, à moins de 220 km d’un port étranger ouvert.'));
+  }else droite=box('Diplomatie','Unir deux familles',par('Invitez une première maison. Vous pourrez organiser un mariage pour un descendant majeur, négocier un secours et choisir qui héritera des bénéfices du comptoir commun.'));
+  if(G.actes?.length)droite+=box('Registre des contrats','Patrimoine commercial',G.actes.map(t=>ligne(lieu(comNode(t.port))+info(esc(t.nom)+' · '+(t.transmis?'propriétaire':'bénéficiaire à la relève')+' · '+esc((t.transmis||t.legs)==='famille'?F.famille().nom:t.nom)),(t.transmis?'Transmis':'Indivis')+info(t.recettes+' or reçus'))).join(''));
+  return grid(gauche,droite);
+ }
+ function crises(){
+  const x=X.risque(),b=place6.bourse(),l=G.crises;
+  const gauche=box('Prochain bilan · '+quand(G.mois),'La situation des puissances',
+   ligne('Banque des négociants',G.banque>d?'Faillite jusqu’au '+quand(G.banque):X.bancaire()?'Prêts suspendus':x.banque?'Sous pression':'Ouverte')+
+   info(b.liquidites+' or de liquidités · '+x.fins+' disparitions en 90 jours. Alerte à trois disparitions, sous 100 or ou après un impayé.')+
+   ligne('Tensions commerciales',G.blocage?.fin>d?'Boycott jusqu’au '+quand(G.blocage.fin):x.tension?'Concurrence accrue':'Échanges libres')+
+   info('Une charte exclusive ou deux membres dans la ligue attirent une contestation commerciale.')+
+   ligne('Vigilance de la cour',x.p?x.puissance+' / 5':'Maison non souveraine')+bar(x.puissance*20)+
+   info('Une ville compte pour 3, un régiment permanent, une maison alliée ou cinq navires pour 1. Au seuil de 5, la cour d’origine peut réclamer un tribut après trente jours.')+
+   ligne('Loyauté des provinces',V.villes().length+(V.villes().length>1?' villes':' ville')+' · '+C.etat().postes.length+(C.etat().postes.length>1?' postes':' poste'))+
+   info('Une ville à 25 ou moins risque la sécession. Un comptoir sous tutelle royale peut se soulever après une pétition refusée.')+
+   row(ouvrirTab('veiller','Provinces','provinces')+ouvrirTab('activite','Ligue','ligues')+ouvrirTab('caisse','Bourse','bourse')));
+  let droite=l.map((t,i)=>{
+   const [txt,oui,non,resultat]=X.explications[t.k];
+   return box('Décider avant le '+quand(t.fin),X.noms[t.k],
+    sceau7(t.nom,(t.fin-d)+' jours avant échéance','!','#9b4735')+par(txt)+
+    row(bouton('accepter'+i,oui+'…',confirmer(oui,({colonie:'La commune garde 75 % de ses revenus. Loyauté 72.',cour:'Gagner un appui et éviter la guerre.',banque:'La banque rouvre ses guichets. Confiance +10.',douane:'La maison rivale reçoit le paiement. Relations +20.',ville:'Loyauté 70 et baisse des impôts.'})[t.k],()=>X.decider(t,true)),or()<X.prix[t.k],true)+
+     bouton('refuser'+i,non+'…',confirmer(non,resultat,()=>X.decider(t,false))))+
+    info('Refus ou silence · '+resultat),'c6fiche');
+  }).join('');
+  if(!l.length)droite=box('Dépêches','Aucun ultimatum en attente',par('Le conseil interrompt la campagne lorsqu’une crise éclate. Vous disposez alors de vingt jours pour négocier.'));
+  droite+=box('Archives','Dernières décisions',G.archives.slice(0,5).map(t=>ligne(esc(t.nom)+info(esc(t.texte)),quand(t.d))).join('')||info('Aucune crise résolue pour le moment.'));
+  return grid(gauche,droite);
+ }
+ return ({mer,ligues,etat,crises})[k]();
+}

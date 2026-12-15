@@ -1,0 +1,183 @@
+/* XII · Un établissement reste inscrit dans son registre d'origine.
+   Les directions ne gardent que des clés, des soldes et des échéances. */
+const administrations12=(()=>{
+ const {jour,lieu,armee,actif}=cf1607,J=etablissements8,A=affaires6,D=direction5,H=commerce4,F=maisons5,C=carriere3;
+ const lecture=()=>S.compagnie?.maison?.reseau12;
+ const G=()=>capitaines.maison().reseau12??={jour:jour(),regions:{},cours:{},envois:[],historique:[],pertes:[],seq:0};
+ const noms={europe:'Europe',sud:'Amérique du Sud',iles:'Antilles',nord:'Amérique du Nord',afrique:'Afrique'};
+ const zone=n=>comAmer(n)?n.lat<10?'sud':n.lat<26?'iles':'nord':n.lat<35&&n.lon>-19?'afrique':'europe';
+ const politiques=[
+  {nom:'Régie centrale',part:90,places:1,loyaute:-9,risque:12},
+  {nom:'Conseil régional',part:60,places:3,loyaute:2,risque:0},
+  {nom:'Autonomie',part:30,places:6,loyaute:8,risque:-8}
+ ];
+ function journal(t,alerte=false){
+  const l=G().historique;l.unshift({d:jour(),t});l.length=Math.min(36,l.length);A.consigner(t,alerte);
+ }
+ function biens(){
+  const l=[];
+  for(const t of J.G().sites){
+   const n=comNode(t.ville);if(!n||n.col||ownerN(n.i)!==t.pays)continue;
+   l.push({id:'s:'+n.id,type:'Succursale',n,nom:n.n,p:t.pays,k:zone(n),site:t,ok:J.ouvert(t)&&!t.suspendu});
+  }
+  for(const p of C.etat().postes){
+   const v=chartes.village(p.id),n=comNode(p.domaine)||comNode(p.port);
+   if(!v||!n||!politique4.titulaire(p))continue;
+   l.push({id:'c:'+p.id,type:p.domaine?'Fief':'Comptoir',n,nom:v.n,p:p.pays,k:zone(n),poste:p,ok:A.exploitable(p)});
+  }
+  for(const t of mandats5.registre().fiefs){
+   const n=comNode(t.ville);
+   if(!n||t.perdu||t.revendique||t.terme&&t.terme<jour()||ownerN(n.i)!==t.pays)continue;
+   l.push({id:'m:'+n.id,type:'Domaine',n,nom:n.n,p:t.pays,k:zone(n),mandat:t,ok:!S.siege[n.id]&&!atWar('franc',t.pays)});
+  }
+  return l;
+ }
+ const retrouver=id=>biens().find(b=>b.id===id);
+ const regions=()=>Object.values(G().regions);
+ const bureau=k=>lecture()?.regions[k];
+ const membre=id=>regions().some(r=>r.chef===id);
+ const candidats=()=>F.candidats().filter(h=>!membre(h.id)&&!C.etat().postes.some(p=>p.service?.gestion===h.id));
+ const general=r=>r?.chef&&F.candidats().find(h=>h.id===r.chef);
+ const regime=r=>politiques[general(r)?r.mode:0];
+ const capacite=r=>regime(r).places+Number(general(r)?.voie==='gestion');
+ const frais=l=>l.length*2;
+ function etat(r,l=biens()){
+  const toutes=l.filter(b=>b.k===r.k),siege=toutes.find(b=>b.id===r.siege);
+  const actives=toutes.filter(b=>b.ok).sort((a,b)=>Number(b===siege)-Number(a===siege));
+  const gerees=siege?.ok&&r.loyaute>=25?actives.slice(0,capacite(r)):[];
+  return {toutes,siege,actives,gerees};
+ }
+ function fonder(id){
+  const b=retrouver(id);if(!b?.ok||!D.autorise('monopole'))return;
+  const k=b.k,g=G(),r=bureau(k),q=r?4:8;
+  if(r?.siege===id||S.gold.franc<q||r?.mutation>jour())return;
+  S.gold.franc-=q;
+  const t=g.regions[k]??={k,mode:0,chef:null,caisse:0,loyaute:70,prochain:jour()+30,brut:0,verse:0,depense:0,reste:0,encours:0};
+  t.siege=id;t.mutation=jour()+10;
+  journal(b.nom+' devient le siège régional pour la zone '+noms[k]+'. Coût de '+q+' or.');
+ }
+ function nommer(k,id){
+  const r=bureau(k);if(!r||!etat(r).siege?.ok||D.societe().regence)return;
+  if(!id){if(!r.chef||r.changement>jour())return;r.chef=null;r.mode=0;journal(noms[k]+' · retour à la régie centrale.');return}
+  const h=candidats().find(t=>t.id===id);if(!h||S.gold.franc<6)return;
+  S.gold.franc-=6;r.chef=h.id;journal(noms[k]+' · '+h.nom+' prend la direction du gouvernement général pour 6 or.');
+ }
+ function politique(k,i){
+  const r=bureau(k);if(!r||!Number.isInteger(i)||!politiques[i]||r.mode===i||!general(r)||!etat(r).siege?.ok)return;
+  if(r.changement>jour())return;
+  r.mode=i;r.changement=jour()+15;journal(noms[k]+' · '+politiques[i].nom+'. La compagnie reçoit '+politiques[i].part+' % des nouvelles recettes.');
+  traites12.reexaminer();
+ }
+ // Le revenu brut vient d'être crédité par le moteur (vente, intérêt, rente).
+ // La part non versée à la maison est transférée une seule fois.
+ function recette(id,q){
+  if(!actif()||!lecture()||!(q>0))return 0;
+  const b=retrouver(id),r=b&&bureau(b.k);if(!r||!b.ok)return 0;
+  const x=etat(r),couvert=x.gerees.some(t=>t.id===id);
+  const part=couvert?regime(r).part:0;
+  const cent=Math.round(q*100),retenue=cent*(100-part)+r.reste;
+  const local=Math.min(Math.floor(retenue/100),cent,Math.max(0,Math.floor(S.gold.franc*100+.00001)));
+  r.reste=retenue%100;r.brut+=cent;r.verse+=cent-local;
+  r.caisse=Math.round(r.caisse*100+local)/100;S.gold.franc-=local/100;
+  return local/100;
+ }
+ function fret(c,total){
+  if(!lecture()||!total||c.detour)return;
+  const b=biens().filter(b=>b.ok&&bureau(b.k)).sort((a,b)=>Number(!a.site)-Number(!b.site));
+  const t=b.find(t=>t.n.id===c.b)||b.find(t=>t.n.id===c.a);
+  if(t)recette(t.id,total);
+ }
+ function financer(k){
+  const r=bureau(k);if(!r||S.gold.franc<10||!etat(r).siege?.ok)return;
+  S.gold.franc-=10;r.caisse+=10;journal(noms[k]+' · 10 or versés au trésor régional.');
+ }
+ function travaux(k){
+  const r=bureau(k);if(!r||r.caisse<8||r.travaux>jour())return;
+  const x=etat(r);if(!x.siege?.ok)return;
+  r.caisse-=8;r.depense+=8;r.travaux=jour()+30;r.loyaute=Math.min(100,r.loyaute+16);
+  for(const b of x.actives)if(b.poste){
+   const z=A.province(b.poste);z.loyaute=Math.min(100,z.loyaute+6);
+   const t=b.poste.local11;if(t&&!t.date)t.pression=Math.max(0,t.pression-8);
+  }
+  journal(noms[k]+' · travaux publics financés sur place. Loyauté régionale +16, loyauté des comptoirs +6.');
+ }
+ const retrait=r=>r&&etat(r).siege?.ok&&!r.encours&&r.caisse>=10+frais(etat(r).actives)&&r.loyaute>=40;
+ function rapatrier(k){
+  const r=bureau(k);if(!retrait(r))return;
+  r.caisse-=10;r.depense+=2;r.loyaute-=8;r.encours=jour()+(k===zone(comNode(J.G().siege)||etat(r).siege.n)?7:25);
+  journal(noms[k]+' · 8 or en route, 2 or de frais et loyauté −8. Le paiement attendra la réouverture du siège en cas de blocus.');
+ }
+ function commande(b,h){
+  if(!traites12.partenaire(b.p)||b.p==='franc')return 0;
+  return 6+Math.min(4,Object.keys(b.site?.batis||{}).length)+(h?2:0);
+ }
+ function cloture(r,d){
+  const x=etat(r),h=general(r),m=regime(r),cout=frais(x.actives);
+  let contrats=0;
+  for(const b of x.gerees){
+   const q=commande(b,h);
+   if(!q||S.gold[b.p]<q+20)continue;
+   S.gold[b.p]-=q;S.gold.franc+=q;recette(b.id,q);contrats+=q;
+  }
+  const paye=Math.min(cout,Math.floor(r.caisse));r.caisse-=paye;r.depense+=paye;
+  const impaye=cout-paye,exces=Math.max(0,x.actives.length-capacite(r));
+  const delta=x.siege?.ok?m.loyaute+(h?.voie==='province'?4:0)-exces*5-impaye*4:-10;
+  r.loyaute=Math.max(0,Math.min(100,r.loyaute+delta));
+  for(const b of x.actives)if(b.poste){
+   const z=A.province(b.poste),ok=x.gerees.includes(b)&&!impaye;
+   z.loyaute=Math.max(0,Math.min(100,z.loyaute+(ok?[-3,1,4][r.mode]:-6)));
+   if(b.poste.local11)b.poste.local11.pression=Math.max(0,Math.min(100,b.poste.local11.pression+(ok?[6,0,-4][r.mode]:8)));
+  }
+  r.bilan={d,brut:r.brut/100,verse:r.verse/100,contrats,cout,paye,delta};r.brut=r.verse=0;r.prochain=d+30;
+  journal(noms[r.k]+' · clôture de '+r.bilan.brut+' or, dont '+String(r.bilan.verse).replace('.',',')+' or à la maison. Charges réglées · '+paye+' / '+cout+' or.',r.loyaute<25&&x.toutes.length>0);
+ }
+ const ports=['salvador','olinda','riodejaneiro','lahavane','sanjuanpr','saintaugustin','santodomingo','portroyal','jamestown','stjohns','lisbonne','porto','cadix','seville','brest','larochelle','bordeaux','anvers','amsterdam','rotterdam','londres','bristol'];
+ function cibles(k){
+  const r=bureau(k),a=r&&etat(r).siege?.n;if(!a||!H.ouvert(a)||!etat(r).siege.ok)return [];
+  return ports.map(comNode).filter(b=>b&&b!==a&&H.ouvert(b)&&!J.site(b.id)&&traites12.partenaire(ownerN(b.i))&&!G().envois.some(x=>x.b===b.id));
+ }
+ function envoyer(k,id){
+  const b=cibles(k).find(n=>n.id===id),r=bureau(k);
+  if(!b||!r||S.gold.franc<16||!D.autorise('monopole'))return;
+  const a=etat(r).siege.n,p=ownerN(b.i),route=atlTrajet(a,b);
+  if(!route)return journal('Aucune route maritime ouverte vers '+b.n+'.');
+  const duree=Math.max(5,Math.ceil(comLen(route)/200)),g=G();
+  S.gold.franc-=16;g.envois.push({id:++g.seq,source:r.siege,a:a.id,b:id,p,fin:jour()+duree,prix:16});
+  journal('Lettres expédiées vers '+b.n+' · '+duree+' jours et 16 or consignés.');
+ }
+ function livrer(d){
+  const g=G();
+  for(const x of [...g.envois]){
+   if(d<x.fin)continue;
+   const n=comNode(x.b),a=comNode(x.a),source=retrouver(x.source||'s:'+x.a);
+   const ok=n&&a&&source?.n.id===x.a&&ownerN(n.i)===x.p&&traites12.partenaire(x.p)&&!J.site(x.b);
+   if(ok&&source.ok&&H.ouvert(n)&&H.ouvert(a)&&J.permis(n)){
+    J.G().sites.push({ville:x.b,pays:x.p,batis:{},cout:x.prix,echeance:d+30,produit:0,mandataire12:x.a});
+    S.gold[x.p]+=x.prix;
+    journal(n.n+' · la succursale ouvre sous la charte de '+sideName(x.p)+'.',true);
+   }else if(ok&&d<x.fin+15)continue;
+   else{S.gold.franc+=x.prix;journal('Mission annulée à '+(n?.n||x.b)+' · 16 or restitués.',true)}
+   g.envois.splice(g.envois.indexOf(x),1);
+  }
+ }
+ function journee(d){
+  if(!actif()||!lecture())return;
+  const g=G();if(g.jour>=d)return;g.jour=d;
+  livrer(d);
+  for(const r of regions()){
+   if(r.chef&&!general(r)){r.chef=null;r.mode=0;delete r.changement;journal(noms[r.k]+' · gouvernement vacant, retour à la régie.',true)}
+   const x=etat(r);
+   if(!x.siege&&r.siege){
+    const autre=x.actives[0];r.siege=autre?.id||null;delete r.mutation;
+    if(!autre){r.chef=null;r.mode=0}
+    journal(noms[r.k]+' · siège perdu. '+(autre?'Transfert à '+autre.nom+'.':'Recettes en attente d’un nouveau siège.'),true);
+   }
+   if(r.encours&&d>=r.encours&&x.siege?.ok&&(!x.siege.n.port||H.ouvert(x.siege.n))){
+    r.encours=0;S.gold.franc+=8;journal(noms[r.k]+' · 8 or rapatriés.');
+   }
+   if(d>=r.prochain&&x.toutes.length)cloture(r,d);
+  }
+  traites12.journee(d);
+ }
+ return {lecture,G,zone,noms,politiques,journal,biens,retrouver,regions,bureau,membre,candidats,general,regime,capacite,frais,commande,etat,fonder,nommer,politique,recette,fret,financer,travaux,retrait,rapatrier,cibles,envoyer,journee};
+})();
