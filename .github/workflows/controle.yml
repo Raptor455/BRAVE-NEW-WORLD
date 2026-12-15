@@ -11,11 +11,17 @@ name: Contrôle du jeu
 on:
   push:
     branches: [main]
-    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
+    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', 'prototypes/campagne31/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   # Sans filtre de chemins : le passage « controle » est exigé par la protection de main, il doit donc
   # exister sur chaque PR, même si elle ne touche que la documentation.
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_VERSION: '1.63.0'
 
 concurrency:
   group: controle-${{ github.ref }}
@@ -29,16 +35,29 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - &sources
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - &node22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Installer le navigateur isolé
+      # Seul le lot navigateur sur push main alimente cette clé, avant de jouer.
+      - &cache_linux
+        name: Restaurer les téléchargements npm et Chromium Linux
+        id: cache_linux
+        uses: actions/cache/restore@v4
+        with:
+          path: &dossiers_linux |
+            ~/.npm/_cacache
+            ~/.cache/ms-playwright
+          key: &cle_linux bnw-controle-v1-${{ runner.os }}-${{ runner.arch }}-node22-pw-${{ env.PLAYWRIGHT_VERSION }}-shell
+      - &playwright_linux
+        name: Installer le navigateur isolé et ses dépendances système
         run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+          npm install --prefer-offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --prefix outils/controle "playwright@$PLAYWRIGHT_VERSION"
+          node outils/controle/node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Colonnes et météo pendant le déplacement au bouton central
         run: node outils/controle/controle.js seul=camera
       - name: Continuité du dernier cran et inversions pendant la transition
@@ -75,28 +94,29 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - *sources
+      - *node22
+      - *cache_linux
       - name: Assembler et préparer les mêmes dépendances que le lanceur
         run: |
           python3 outils/assembler.py --verifier
           mkdir -p vendor
           cd vendor
           for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
-            f=$(npm pack --ignore-scripts -q "$p")
+            f=$(npm pack --ignore-scripts --prefer-offline -q "$p")
             d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
           done
           cd ..
           python3 outils/hors-ligne.py vendor portable
+      - *playwright_linux
+      - name: Conserver les téléchargements publics sur main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache_linux.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: *dossiers_linux
+          key: *cle_linux
       - name: Ouvrir index.html sans serveur et reprendre la partie
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
-          node outils/controle/hors-ligne.js portable
+        run: node outils/controle/hors-ligne.js portable
       - uses: actions/upload-artifact@v4
         with:
           name: Brave-New-World-V30.10-Hors-ligne
@@ -115,21 +135,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - *sources
+      - *node22
+      - *cache_linux
       - name: Reconstruire les pages depuis les blocs et contrôler le dépôt
         run: |
           python3 outils/assembler.py
           python3 outils/assembler.py --verifier
           git diff --exit-code --stat -- index.html bataille.html
-      - name: Navigateur de test
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+      - *playwright_linux
       - name: Espagne, gouvernement et crises de 1607 à 1713
         run: node outils/controle/controle.js seul=gouvernement
       - name: Captures du gouvernement
@@ -144,14 +158,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - *sources
 
       - name: src/ et pages concordent
         run: python3 outils/assembler.py --verifier
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - *node22
+      - *cache_linux
 
       - name: Contrôles du lanceur Windows
         run: |
@@ -174,10 +187,7 @@ jobs:
           done
           exit $echec
 
-      - name: Navigateur de test
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+      - *playwright_linux
 
       - name: Jouer le jeu
         env:
@@ -198,16 +208,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Navigateur de test
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+      - *sources
+      - *node22
+      - *cache_linux
+      - *playwright_linux
 
       # Essais en jeu hors du passage complet (controle.js les garde derrière seul=…).
       # Liste « étape:fichier » : l'étape n'est jouée que si outils/controle/<fichier>.js existe.
@@ -241,16 +245,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Navigateur de test
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+      - *sources
+      - *node22
+      - *cache_linux
+      - *playwright_linux
 
       # Contrôles autonomes dans un navigateur (chacun lance le sien). Même règle : compléter la liste ;
       # un fichier absent est signalé et sauté. etablissements.js, lieux-reprise.js et effectifs1607.js arrivent avec leurs PR.
@@ -309,16 +307,11 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - *sources
+      - *node22
+      - *cache_linux
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Navigateur de test
-        run: |
-          npm install --no-save --no-package-lock --prefix outils/controle playwright@1.63.0
-          npx --prefix outils/controle playwright install --with-deps chromium
+      - *playwright_linux
 
       - name: Un an de 1607, France passive
         env:

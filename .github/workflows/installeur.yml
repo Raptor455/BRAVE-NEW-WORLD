@@ -2,7 +2,7 @@
 # - Après le contrôle réussi de main, une livraison du jeu explicitement
 #   marquée [F10] en tête du titre est publiée sur le canal stable.
 #   Les autres changements de main restent des préversions.
-# - Le bouton manuel garde son choix de canal, indépendamment du titre.
+# - Le bouton manuel propose le développement par défaut, indépendamment du titre.
 # Les PR ne publient jamais.
 name: Installeur Windows
 
@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       stable:
-        description: "Version stable (reçue par les joueurs en mise à jour automatique). Décocher pour une pré-version."
+        description: "Version stable (reçue par les joueurs en mise à jour automatique). Décochée par défaut pour le développement."
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: write
@@ -53,6 +53,21 @@ jobs:
           cache: npm
           cache-dependency-path: installeur/package-lock.json
 
+      - name: Choisir le canal avant de fabriquer les manifestes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          # Le titre du commit est lu comme une donnée, exclusivement sur le push validé.
+          canal=developpement
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            if [[ "$(git log -1 --format=%s)" == "[F10] "* ]]; then canal=stable; fi
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$STABLE" = true ]; then
+            canal=stable
+          fi
+          echo "BNW_CANAL=$canal" >> "$GITHUB_ENV"
+          echo "Canal retenu · $canal · $BUILD_SHA" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Numéro de version (VERSION.txt « v133 · date » → 133.0.<passage>)
         id: v
         shell: bash
@@ -70,7 +85,7 @@ jobs:
         run: |
           mkdir -p installeur/vendor && cd installeur/vendor
           for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
-            f=$(npm pack -q "$p")
+            f=$(npm pack --ignore-scripts --prefer-offline -q "$p")
             d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
           done
           ls
@@ -90,7 +105,7 @@ jobs:
         working-directory: installeur
         shell: bash
         run: |
-          npm ci --no-audit --no-fund
+          npm ci --prefer-offline --no-audit --no-fund
           npm pkg set version=${{ steps.v.outputs.ver }}
           npx electron-builder --win nsis --x64 --publish never
           ls sortie
@@ -120,11 +135,6 @@ jobs:
           fi
           test -s latest.yml
           grep -F "version: ${{ steps.v.outputs.ver }}" latest.yml
-          # Uniquement après le contrôle du push interne sur main. Lire le titre
-          # du commit vérifié comme donnée, sans le substituer dans un script.
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [[ "$(git log -1 --format=%s)" == "[F10] "* ]]; then
-            STABLE=true
-          fi
           version="${tag#v}"
           paquet="Brave-New-World-installation-$version.exe"
           test -s "$paquet" && test -s "$paquet.blockmap" || exit 1
@@ -136,13 +146,16 @@ jobs:
           lots=(BNW-Godot-v1-*.zip)
           test "${#lots[@]}" -eq 1 && test -s "${lots[0]}" || exit 1
           fichiers="$paquet $paquet.blockmap latest.yml BNW-jeu-godot-v1.json ${lots[0]}"
-          if [ "$STABLE" = "true" ]; then
+          case "$BNW_CANAL" in stable|developpement) ;; *) exit 1 ;; esac
+          cmp BNW-jeu-godot-v1.json ../lanceur/edition.json
+          node -e "require('node:assert/strict').equal(require('./BNW-jeu-godot-v1.json').canal,process.env.BNW_CANAL)"
+          if [ "$BNW_CANAL" = stable ]; then
             gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
                 --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Le lanceur vérifie les mises à jour avant de jouer. Sur les anciennes versions, utilisez F10."
             echo "stable=$tag" >> "$GITHUB_OUTPUT"
           else
-            gh release create "$tag" $fichiers --prerelease --latest=false --target "$BUILD_SHA" --title "Brave New World $tag (pré-version)" \
-                --notes "Pré-version d'essai fabriquée après une fusion sur main. Elle n'est pas proposée en mise à jour automatique aux jeux installés. Pour jouer, préférez la dernière version stable."
+            gh release create "$tag" $fichiers --prerelease --latest=false --target "$BUILD_SHA" --title "Brave New World $tag (développement)" \
+                --notes "Préversion de développement sur main, hors mise à jour automatique. Testez-la dans une machine isolée. Pour jouer, choisissez la dernière version stable."
           fi
 
       - name: Vérifier la mise à jour stable du lanceur et des anciens clients
