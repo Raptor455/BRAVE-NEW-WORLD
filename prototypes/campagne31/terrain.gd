@@ -60,7 +60,7 @@ func _ready():
 	masque.size = Vector2i(800,450)
 	masque.transparent_bg = true
 	masque.disable_3d = true
-	masque.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	masque.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(masque)
 	voile = ColorRect.new()
 	voile.size = TAILLE
@@ -112,6 +112,7 @@ func vision(liste):
 	placer_vision()
 
 func placer_vision():
+	masque.render_target_update_mode = SubViewport.UPDATE_ONCE
 	for m in sources.values():
 		var p := vec(m.p)
 		var k := zoom/160.0

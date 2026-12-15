@@ -32,7 +32,7 @@ function client(){
 // Chaque poste doit avoir reçu son propre exemplaire avant les seuls deltas.
 async function campagne(api){
   const executer=await require('./simulation.cjs').connecter(api);
-  await api.ev('passerEnGodot();S.paused=true;true');
+  await api.ev('passerEnGodot(true);S.paused=true;true');
   const depart=await executer({type:'init'});
   if(depart.chefs?.length<2)throw Error('Deux généraux requis');
   const invite=depart.chefs[1];
@@ -195,7 +195,7 @@ async function coordonner(ouvrirPostes){
   const simulation=ouvrir(async api=>{
     pret.resolve(await campagne(api));
     await arret.promise;
-  }).catch(e=>{erreur=e;pret.resolve(null);suspendre()});
+  },{godot:true}).catch(e=>{erreur=e;pret.resolve(null);suspendre()});
   try{
     const resultat=await ouvrirPostes(environnements,suspendre);
     if(erreur)throw erreur;

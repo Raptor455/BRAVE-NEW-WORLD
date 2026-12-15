@@ -2,11 +2,11 @@ extends Node2D
 
 # La campagne reste en pause tant que le Conseil est ouvert. Le sélecteur et
 # la proposition n'écrivent rien. Seule la signature renvoie un numéro d'acte.
-const FOND := Color("0b1e26")
-const CARTE := Color("122e35")
-const FEUILLE := Color("183940")
-const SURVOL := Color("214b50")
-const NUIT := Color("081820")
+const FOND := Color("0b1e2c")
+const CARTE := Color("102b3b")
+const FEUILLE := Color("173849")
+const SURVOL := Color("225365")
+const NUIT := Color("071722")
 const OR := Color("e9c184")
 const IVOIRE := Color("fff0d0")
 const PALE := Color("c2d5d1")
@@ -31,6 +31,23 @@ const PAGES := {
 const SECTIONS := {0:"FINANCES",3:"GOUVERNEMENT",7:"POLITIQUE"}
 const FILTRES := ["Tous","Intérieur","Entrée","Sortie"]
 const LONGUEUR := 9
+const CRITERES := {"tous":"Tous","reserve":"Sous 30 jours","ports":"Ports ouverts","atelier":"Atelier possible"}
+const ACCENTS := {"a":"àáâäãå","c":"ç","e":"èéêë","i":"ìíîï","n":"ñ","o":"òóôöõ","u":"ùúûü","y":"ýÿ"}
+# Pictogrammes originaux du Conseil, grille de 20 × 20.
+const SIGNES := {
+	"finances":[[2,8,2,6,5,3,15,3,18,6,18,17,2,17,2,8,18,8],[8,8,8,12,12,12,12,8],[6,4,6,8],[14,4,14,8]],
+	"marches":[[1,8,4,3,16,3,19,8,1,8,2,10,5,10,7,8,9,10,11,10,13,8,15,10,18,10,19,8],[4,10,4,17,16,17,16,10],[8,17,8,13,12,13,12,17]],
+	"echanges":[[2,6,18,6],[14,2,18,6,14,10],[18,14,2,14],[6,10,2,14,6,18]],
+	"etats":[[1,7,10,2,19,7,1,7],[4,9,4,15],[8,9,8,15],[12,9,12,15],[16,9,16,15],[1,17,19,17]],
+	"province":[[1,17,1,8,5,11,5,6,10,2,15,6,15,11,19,8,19,17,1,17],[7,7,13,7],[8,17,8,12,12,12,12,17]],
+	"colonie":[[1,13,19,13,16,17,5,17,1,13],[10,1,10,13],[8,4,3,11,8,11],[12,3,17,11,12,11]],
+	"armee":[[2,6,10,2,18,6,18,14,10,18,2,14,2,6,10,10,18,6],[6,4,14,8,14,12],[10,10,10,18]],
+	"maison":[[2,5,6,10,10,3,14,10,18,5,16,14,4,14,2,5],[4,17,16,17]],
+	"agents":[[10,2,18,5,17,12,14,16,10,18,6,16,3,12,2,5,10,2],[10,6,10,11],[10,13,10,15]],
+	"cours":[[1,4,19,4,19,16,1,16,1,4,8,10],[19,4,12,10],[8,9,12,9,12,13,8,13,8,9]],
+	"journal":[[1,3,6,3,10,5,14,3,19,3,19,16,14,16,10,18,6,16,1,16,1,3],[10,5,10,18],[3,7,6,7],[14,7,17,7]]
+}
+var symboles := {}
 var jeu
 var titre := SystemFont.new()
 var texte := SystemFont.new()
@@ -53,12 +70,24 @@ var filtre := "Tous"
 var derniere := false
 var debut := 0
 var messages := ""
+var saisie := false
+var recherche := ""
+var critere_marche := "tous"
+var alphabetique := false
+var arrivages := false
 
 func _ready():
 	titre.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
 	texte.font_names = PackedStringArray(["Segoe UI","DejaVu Sans"])
 	gras.font_names = texte.font_names
 	gras.font_weight = 600
+	for k in SIGNES:
+		symboles[k]=[]
+		for ligne in SIGNES[k]:
+			var points := PackedVector2Array()
+			for i in range(0,ligne.size(),2):
+				points.append(Vector2(ligne[i],ligne[i+1]))
+			symboles[k].append(points)
 	hide()
 
 func ouvrir():
@@ -70,6 +99,7 @@ func ouvrir():
 	projet = {}
 	catalogue = false
 	puissances = false
+	arrivages = false
 	confirmation = false
 	indemnite = 0
 	selections = {"armee":str(int(jeu.choix))}
@@ -165,9 +195,107 @@ func changer(cle: String):
 	messages = ""
 	survol = ""
 
+# La liste garde les indices du registre. Trier ou filtrer ne doit jamais
+# changer la ville visée par une zone de clic.
+func simplifier(s: String) -> String:
+	var resultat := s.to_lower().replace("œ","oe").replace("æ","ae")
+	for lettre in ACCENTS:
+		for accent in ACCENTS[lettre]:
+			resultat = resultat.replace(accent,lettre)
+	return resultat.replace("-"," ").replace("’"," ").replace("'"," ").strip_edges()
+
+func jours_de_grains(ville: Dictionary) -> int:
+	if ville.besoin[0]<=0:
+		return -1
+	return floori(30.0*ville.stock[0]/ville.besoin[0])
+
+func correspond(ville: Dictionary, critere: String) -> bool:
+	match critere:
+		"reserve":
+			return ville.stock[0]<ville.besoin[0]
+		"ports":
+			return ville.etat=="Port ouvert"
+		"atelier":
+			return ville.chantier=="" and ville.actes.slice(1).any(func(a): return a.numero>=0)
+	return true
+
+func resultats() -> Array[int]:
+	var indices: Array[int] = []
+	var liste: Array = etat[page]
+	var cle := simplifier(recherche)
+	for i in liste.size():
+		var v: Dictionary = liste[i]
+		if not cle.is_empty() and not simplifier(v.nom+" "+v.get("region","")).contains(cle):
+			continue
+		if page!="marches" or correspond(v,critere_marche):
+			indices.append(i)
+	if alphabetique:
+		indices.sort_custom(func(a,b): return simplifier(liste[a].nom)<simplifier(liste[b].nom))
+	return indices
+
+func chercher(s: String):
+	recherche = s.left(34)
+	debut = 0
+	saisie = true
+	zones.clear()
+	queue_redraw()
+
+func touche_liste(event: InputEventKey) -> bool:
+	if confirmation or attente or etat.is_empty() or page in ["finances","echanges","etats","journal"]:
+		return false
+	if event.keycode==KEY_F and event.ctrl_pressed:
+		if etat[page].size()>1:
+			if not catalogue:
+				agir("catalogue")
+			agir("chercher")
+		return true
+	if not catalogue or not saisie:
+		return false
+	match event.keycode:
+		KEY_ESCAPE:
+			if recherche.is_empty():
+				agir("catalogue")
+			else:
+				chercher("")
+		KEY_ENTER, KEY_KP_ENTER:
+			var indices := resultats()
+			if indices.size()==1:
+				agir("lieu:"+str(indices[0]))
+		KEY_BACKSPACE:
+			chercher(recherche.left(maxi(0,recherche.length()-1)))
+		_:
+			if event.ctrl_pressed or event.alt_pressed or event.unicode<32 or event.unicode==127:
+				return false
+			chercher(recherche+String.chr(event.unicode))
+	return true
+
+# Au lieu de simuler les échanges une seconde fois, conserver la suite des
+# échéances contractuelles du moteur. Seul le différentiel mensuel connu se
+# répète. Les coûts immédiats sont déduits une seule fois.
+func estimation() -> Dictionary:
+	if projet.is_empty():
+		return {}
+	var cout: int = int(projet.get("or",projet.cout))
+	var calcul := {"cout":cout,"apres":int(etat.or-cout)}
+	var terme: Dictionary
+	if page=="finances":
+		terme = projet
+	elif page=="marches" and not prevision.is_empty() and prevision.ville.id==selection().id:
+		terme = prevision
+	else:
+		return calcul
+	var ecart: float = terme.solde-etat.solde
+	var horizon: Array = etat.finances.horizon.duplicate()
+	for i in horizon.size():
+		horizon[i] = int(horizon[i]+i*ecart-cout)
+	calcul.horizon = horizon
+	calcul.solde = terme.solde
+	calcul.ecart = ecart
+	return calcul
+
 func defiler(sens: int):
 	if catalogue:
-		debut = clampi(debut+sens*18,0,maxi(0,floori((etat[page].size()-1.0)/18)*18))
+		debut = clampi(debut+sens*18,0,maxi(0,floori((resultats().size()-1.0)/18)*18))
 	elif page in ["echanges","journal"]:
 		var nombre: int = etat.journal.size() if page=="journal" else flux().size()
 		debut = clampi(debut+sens*LONGUEUR,0,maxi(0,floori((nombre-1.0)/LONGUEUR)*LONGUEUR))
@@ -219,8 +347,24 @@ func agir(cle: String):
 			changer("marches")
 	elif cle=="catalogue":
 		catalogue = not catalogue
+		recherche = ""
+		saisie = false
+		critere_marche = "tous"
+		alphabetique = false
 		projet = {}
 		debut = int(indice(page)/18)*18 if catalogue else 0
+	elif cle=="chercher":
+		saisie = true
+	elif cle=="effacer":
+		chercher("")
+	elif cle.begins_with("critere:"):
+		critere_marche = cle.get_slice(":",1)
+		debut = 0
+	elif cle=="trier":
+		alphabetique = not alphabetique
+		debut = 0
+	elif cle=="arrivages":
+		arrivages = not arrivages
 	elif cle=="dernier":
 		derniere = not derniere
 		debut = 0
@@ -247,7 +391,9 @@ func agir(cle: String):
 func entree(event):
 	if attente and not etat.is_empty():
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and event.pressed:
+		if touche_liste(event) or event.echo:
+			return
 		# Ni Entrée, ni les raccourcis de navigation ne valident l’engagement.
 		if confirmation and event.keycode!=KEY_ESCAPE:
 			return
@@ -390,7 +536,9 @@ func _draw():
 		mot(x,107,valeurs[i][0],13,PALE,gras)
 		mot(x,138,valeurs[i][1],24,valeurs[i][2],titre,143)
 	bouton(Rect2(1323,94,151,44),"fermer","Fermer  ·  Échap")
-	filet(112,165,1488,CUIVRE)
+	filet(112,165,784,CUIVRE)
+	losange(800,165,5,CUIVRE)
+	filet(816,165,1488,CUIVRE)
 	onglets()
 	if catalogue:
 		choix_lieu()
@@ -414,6 +562,7 @@ func onglets():
 	for cle in PAGES:
 		if i in SECTIONS:
 			mot(134,y+19,SECTIONS[i],13,OR,gras)
+			filet(146+ceili(gras.get_string_size(SECTIONS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x),y+14,339)
 			y+=30
 		var clef: String = "page:"+cle
 		var r := Rect2(122,y,222,39)
@@ -423,8 +572,13 @@ func onglets():
 				draw_rect(Rect2(124,y+4,3,31),OR)
 		zones[clef]=r
 		var alerte: bool = etat.alertes.get(cle,false)
-		losange(144,y+20,5 if alerte else 3,SAUMON if alerte else OR if page==cle else CUIVRE)
-		mot(160,y+26,PAGES[cle],17,OR if page==cle else IVOIRE,gras if page==cle else texte,172)
+		draw_set_transform(Vector2(136,y+10))
+		for trace_signe in symboles[cle]:
+			draw_polyline(trace_signe,OR if page==cle else PALE if survol==clef else CUIVRE,1.5,true)
+		draw_set_transform(Vector2.ZERO)
+		if alerte:
+			losange(328,y+20,4,SAUMON)
+		mot(169,y+26,PAGES[cle],17,OR if page==cle else IVOIRE,gras if page==cle else texte,151)
 		y+=42
 		i+=1
 	filet(132,754,339)
@@ -439,11 +593,20 @@ func pied():
 		var nom: String = projet.nom
 		if page not in ["finances","etats"] and selection().get("nom","")!="":
 			nom = selection().nom+"   ·   "+nom
-		if projet.cout:
-			nom+="   ·   "+nombre(projet.cout)+" or"
-		if page=="marches" and not prevision.is_empty():
-			nom+="   ·   Solde prévu "+nombre(prevision.solde,true)+" or / mois"
-		mot(386,789,nom,19,OR,titre,691)
+		var calcul := estimation()
+		var detail := ""
+		if calcul.cout:
+			var condition := "Si accord" if projet.get("k","")=="paix" else "Trésor"
+			detail = condition+"   "+nombre(int(etat.or))+" → "+nombre(calcul.apres)+" or"
+		if calcul.has("solde"):
+			if not detail.is_empty():
+				detail+="      ·      "
+			detail+="Solde mensuel   "+nombre(etat.solde,true)+" → "+nombre(calcul.solde,true)+" or"
+			if page=="marches":
+				detail+="      ·      À 90 jours ≈ "+nombre(calcul.horizon[3])+" or hors convois"
+		mot(386,789 if detail.is_empty() else 776,nom,19,OR,titre,691)
+		if not detail.is_empty():
+			mot(386,800,detail,15,PALE,gras,682)
 		bouton(Rect2(1090,761,154,42),"annuler","Annuler  ·  Échap")
 		var libelle := "Examiner  ·  Entrée" if projet.has("confirmation") else "Signer  ·  Entrée"
 		bouton(Rect2(1256,761,206,42),"signer",libelle,true,17)
@@ -459,42 +622,96 @@ func pied():
 			note = "Le registre conserve les dix-huit dernières décisions et alertes du gouvernement."
 		if page=="cours":
 			note = "Choisissez une cour puis un acte. Examinez les conditions avant de confirmer d’un clic."
-		mot(388,789,note,16,PALE,texte,925)
-		droite(1452,789,"Tab  ·  Rubrique",131,15,DOUX)
+		var chercher_lieu: bool = page not in ["finances","echanges","etats","journal"] and etat[page].size()>1
+		if page=="marches":
+			note = "Ouvrez la liste des villes pour comparer leurs réserves et repérer les besoins en grains."
+		mot(388,789,note,16,PALE,texte,844)
+		droite(1452,789,"Ctrl + F  ·  Rechercher" if chercher_lieu else "Tab  ·  Rubrique",201,15,DOUX)
 
-func finances():
-	var f: Dictionary = etat.finances
+func trajectoire(f: Dictionary, calcul: Dictionary):
+	var comparer := calcul.has("horizon")
+	var livraisons: bool = f.probable!=f.horizon
+	var avant: Array = f.probable if arrivages and livraisons else f.horizon
+	var apres := avant.duplicate()
+	if comparer:
+		for i in 4:
+			apres[i]+=calcul.horizon[i]-f.horizon[i]
 	mot(387,224,"Trésor à 90 jours",24,IVOIRE,titre)
-	droite(872,222,"Hors achats et événements",230,15,PALE,texte)
+	if livraisons:
+		bouton(Rect2(658,197,212,36),"arrivages","Convois inclus" if arrivages else "Hors convois",arrivages,15)
+	else:
+		droite(872,222,"Hors convois",205,15,PALE,texte)
 	filet(387,241,870)
-	var bas: float = minf(0,f.horizon.min())
-	var haut: float = maxf(1,f.probable.max())
-	var prev := PackedVector2Array()
-	var reel := PackedVector2Array()
+	var bas := minf(avant.min(),apres.min())
+	var haut := maxf(maxf(avant.max(),apres.max()),bas+1)
+	var points := PackedVector2Array()
+	var projetes := PackedVector2Array()
 	for i in 4:
 		var x := 424+i*137
-		prev.append(Vector2(x,355-76*(f.probable[i]-bas)/(haut-bas)))
-		reel.append(Vector2(x,355-76*(f.horizon[i]-bas)/(haut-bas)))
-		draw_line(Vector2(x,267),Vector2(x,357),FILET)
-	var fond := reel.duplicate()
-	fond.append(Vector2(reel[3].x,365))
-	fond.append(Vector2(reel[0].x,365))
-	draw_colored_polygon(fond,Color("d9a75e1d"))
-	filet(392,roundi(355+76*bas/(haut-bas)),868)
-	if f.probable!=f.horizon:
-		draw_polyline(prev,VERT,2.5,true)
-	draw_polyline(reel,OR,2.5,true)
+		points.append(Vector2(x,340-66*(avant[i]-bas)/(haut-bas)))
+		projetes.append(Vector2(x,340-66*(apres[i]-bas)/(haut-bas)))
+		draw_line(Vector2(x,261),Vector2(x,365),FILET)
+	if bas<0 and haut>=0:
+		var y := roundi(340+66*bas/(haut-bas))
+		draw_dashed_line(Vector2(392,y),Vector2(868,y),SAUMON,1,5)
+	var fond := points.duplicate()
+	fond.append(Vector2(points[3].x,365))
+	fond.append(Vector2(points[0].x,365))
+	draw_colored_polygon(fond,Color("e9c18417"))
+	draw_polyline(points,OR,2.2,true)
+	if comparer:
+		draw_polyline(projetes,VERT,2.4,true)
 	for i in 4:
-		var p := reel[i]
+		var p := points[i]
+		var q := projetes[i]
+		var distinct: bool = comparer and apres[i]!=avant[i]
+		var hausse: bool = distinct and apres[i]>avant[i]
 		draw_circle(p,5,OR,true,-1,true)
 		draw_circle(p,2,NUIT,true,-1,true)
-		centre(p.x,p.y-13,nombre(f.horizon[i]),80,17,OR)
-		centre(p.x,389,"J + "+str(30*i) if i else "Actuel",113,15,PALE,texte)
-	var note := "Sans arrivées de convois"
-	if f.probable!=f.horizon:
-		note += "    ·    Avec arrivages au jour 90 ≈ "+nombre(f.probable[3])+" or"
-	mot(389,416,note,15,VERT if f.probable!=f.horizon else DOUX,texte,477)
+		centre(p.x,p.y+(22 if hausse else -11),nombre(avant[i]),107,16,OR)
+		if distinct:
+			losange(q.x,q.y,5,VERT)
+			centre(q.x,q.y+(-11 if hausse else 22),nombre(apres[i]),107,16,VERT)
+		centre(p.x,388,"J + "+str(30*i) if i else "Actuel",113,15,PALE,texte)
+	if comparer:
+		draw_circle(Vector2(403,412),4,OR)
+		mot(416,417,"En vigueur",15,OR,gras)
+		losange(531,412,4,VERT)
+		mot(545,417,"Projet",15,VERT,gras)
+		droite(861,417,"Solde reconduit, traités inclus",248,15,PALE,texte)
+	else:
+		mot(389,416,"Solde reconduit, hors achats et événements.",15,DOUX,texte,477)
 	filet(387,432,870)
+
+func bilan_edit(f: Dictionary, calcul: Dictionary):
+	var vigueur: Dictionary = f.edits[f.edits.find_custom(func(a): return a.actuel)]
+	var solde: float = calcul.ecart
+	var ecart: int = int(calcul.horizon[3]-f.horizon[3])
+	var tresor: int = int(f.probable[3] if arrivages else f.horizon[3])
+	var lignes := [
+		["Solde mensuel",nombre(etat.solde,true),nombre(calcul.solde,true),nombre(solde,true)+" or",ton(solde)],
+		["Or à 90 jours",nombre(tresor),nombre(tresor+ecart),nombre(ecart,true)+" or",ton(ecart)]
+	]
+	if vigueur.reserve!=null and projet.reserve!=null:
+		var jours := roundi(vigueur.reserve*30)
+		var estimation_jours := roundi(projet.reserve*30)
+		var gain := estimation_jours-jours
+		lignes.push_front(["Grains en réserve",str(jours)+" j",str(estimation_jours)+" j",nombre(gain,true)+" j",ton(gain)])
+	mot(390,463,"Comparaison",18,IVOIRE,titre)
+	for i in 3:
+		droite(656+i*106,463,["En vigueur","Projet","Écart"][i],103,15,[OR,VERT,PALE][i])
+	for i in lignes.size():
+		var ligne: Array = lignes[i]
+		var y := 509+i*45
+		filet(390,y-29,870)
+		mot(390,y,ligne[0],16,PALE,texte,162)
+		for n in 3:
+			droite(656+n*106,y,ligne[n+1],102,17,ligne[4] if n==2 else IVOIRE)
+	surface(Rect2(386,623,486,91),NUIT,FILET)
+	mot(402,650,"Hypothèses",16,OR,gras)
+	paragraphe(402,675,449,"Grains estimés à la prochaine clôture, en jours de besoins. Trésor hors nouveaux achats et événements.",2,15)
+
+func comptes(f: Dictionary):
 	var budget := [["Recettes",f.recettes],["Charges",-f.charges],["Traités",f.traites]]
 	for i in 3:
 		var x := 390+i*161
@@ -514,6 +731,21 @@ func finances():
 		for i in 4:
 			var q: String = [prix(v.prix),lots(v.prod),lots(v.besoin),lots(v.stock)][i]
 			droite(563+102*i,y,q,98,17,SAUMON if v.manque else VERT if i==3 else IVOIRE,texte)
+
+func jauge_grains(origine: Vector2, largeur: int, jours: int, teinte: Color):
+	draw_rect(Rect2(origine,Vector2(largeur,5)),Color("47626a"))
+	draw_rect(Rect2(origine,Vector2(largeur*clampf(jours/60.0,0,1),5)),teinte)
+	var seuil := origine+Vector2(roundf(largeur/2.0),0)
+	draw_line(seuil-Vector2(0,2),seuil+Vector2(0,7),IVOIRE)
+
+func finances():
+	var f: Dictionary = etat.finances
+	var calcul := estimation()
+	trajectoire(f,calcul)
+	if projet.is_empty():
+		comptes(f)
+	else:
+		bilan_edit(f,calcul)
 	mot(936,224,"Comparer les édits",24,IVOIRE,titre)
 	droite(1451,222,etat.cloture,233,16,OR)
 	filet(935,241,1452)
@@ -521,11 +753,14 @@ func finances():
 		var a: Dictionary = f.edits[i]
 		var y := 259+155*i
 		var choisi := case_acte(i,a,Rect2(932,y,523,143))
-		mot(952,y+32,a.nom,22,OR if a.actuel or choisi else IVOIRE,titre,320)
-		droite(1436,y+30,"EN VIGUEUR" if a.actuel else "À SIGNER" if choisi else "CHOISIR   ›",150,14,OR if a.actuel or choisi else PALE)
-		var reserve: String = ("%.2f"%a.reserve).replace(".",",") if a.reserve!=null else "—"
-		mot(954,y+63,reserve+" mois de grains",17,VERT,gras)
-		droite(1436,y+63,nombre(a.solde,true)+" or / mois",223,17,ton(a.solde))
+		var accent := OR if a.actuel else VERT if choisi else IVOIRE
+		mot(952,y+32,a.nom,22,accent,titre,320)
+		droite(1436,y+30,"EN VIGUEUR" if a.actuel else "PROJET" if choisi else "COMPARER   ›",150,14,accent)
+		if a.reserve!=null:
+			var jours := roundi(a.reserve*30)
+			mot(954,y+63,str(jours)+" j de grains",17,PALE,gras)
+			jauge_grains(Vector2(1084,y+55),128,jours,SAUMON if jours<30 else VERT)
+		droite(1436,y+63,nombre(a.solde,true)+" or / mois",205,17,ton(a.solde))
 		paragraphe(954,y+91,479,a.effet,3,16)
 
 func case_acte(i: int,a: Dictionary,r: Rect2) -> bool:
@@ -553,28 +788,75 @@ func selecteur(lieu: Dictionary):
 
 func choix_lieu():
 	var options: Array = etat[page]
+	var indices := resultats()
+	var marches := page=="marches"
+	var total := indices.size()
 	surface(Rect2(364,185,1111,628),CARTE)
-	mot(389,231,PAGES[page]+"   ·   Choisir",25,IVOIRE,titre)
-	bouton(Rect2(1230,199,218,44),"catalogue","Revenir  ·  Échap")
-	filet(388,257,1451)
+	mot(389,231,PAGES[page],25,IVOIRE,titre,242)
+	droite(695,229,str(total)+" / "+str(options.size()),75,17,OR)
+	var champ := Rect2(716,200,492,44)
+	zones.chercher = champ if recherche.is_empty() else Rect2(champ.position,Vector2(399,44))
+	surface(champ,NUIT,OR if saisie or survol=="chercher" else FILET)
+	draw_arc(Vector2(740,220),7,0,TAU,32,OR,1.7,true)
+	draw_line(Vector2(745,225),Vector2(751,231),OR,1.7,true)
+	if recherche.is_empty():
+		var aide := "Nom ou région" if marches else "Nom"
+		mot(766,228,("Saisir • " if saisie else "Rechercher • ")+aide,16,PALE,texte,305)
+		droite(1191,228,"Ctrl + F",100,15,DOUX)
+	else:
+		mot(766,228,recherche+("│" if saisie else ""),17,IVOIRE,texte,341)
+		bouton(Rect2(1115,205,87,34),"effacer","Effacer",false,14)
+	bouton(Rect2(1230,200,218,44),"catalogue","Revenir  ·  Échap")
+	if marches:
+		var x := 388
+		var index := 0
+		for k in CRITERES:
+			var n := options.filter(func(v): return correspond(v,k)).size()
+			var largeur: int = [132,194,193,214][index]
+			bouton(Rect2(x,260,largeur,36),"critere:"+k,CRITERES[k]+"   "+str(n),critere_marche==k,15)
+			x+=largeur+9
+			index+=1
+		bouton(Rect2(1217,260,231,36),"trier","Ordre alphabétique" if alphabetique else "Ordre des priorités",alphabetique,15)
+	else:
+		filet(388,258,1451)
 	var premiere := int(debut/18)*18
-	for i in range(premiere,mini(premiere+18,options.size())):
+	if total==0:
+		centre(917,478,"Aucun résultat",672,28,OR,titre)
+		centre(917,519,"Effacez la recherche ou changez de filtre." if marches else "Essayez un autre nom.",696,18,PALE,texte)
+	for position_liste in range(premiere,mini(premiere+18,total)):
+		var i := indices[position_liste]
 		var ligne: Dictionary = options[i]
-		var r := Rect2(388+356*((i-premiere)%3),278+73*int((i-premiere)/3),344,61)
+		var rang := position_liste-premiere
+		var haut := 311 if marches else 278
+		var pas := 68 if marches else 73
+		var r := Rect2(388+356*(rang%3),haut+pas*int(rang/3),344,pas-8)
 		var cle := "lieu:"+str(i)
 		var actif: bool = ligne.id==selections[page]
 		zones[cle]=r
-		surface(r,SURVOL if actif or survol==cle else FOND,OR if actif else FILET)
-		var x := int(r.position.x)+18
-		var y := int(r.position.y)+37
-		mot(x,y,ligne.nom,18,OR if actif else IVOIRE,gras,204)
-		if page=="marches":
-			droite(x+306,y,lots(ligne.stock[0])+" lots",94,16,SAUMON if ligne.manque[0] else PALE)
+		surface(r,SURVOL if actif or survol==cle else FOND,OR if actif else CUIVRE if survol==cle else FILET)
+		var x := int(r.position.x)+15
+		var y := int(r.position.y)
+		if actif:
+			draw_rect(Rect2(x-13,y+6,3,r.size.y-12),OR)
+		mot(x,y+(24 if marches else 39),ligne.nom,18,OR if actif else IVOIRE,gras,206 if marches else 287)
+		if marches:
+			var j := jours_de_grains(ligne)
+			var teinte := SAUMON if ligne.manque[0] else OR if j<30 else VERT
+			droite(x+312,y+24,str(j)+" jours" if j>=0 else "—",102,16,teinte)
+			var lieu: String = ligne.region if ligne.region else ligne.etat
+			if ligne.priorite:
+				lieu = "Priorité royale"
+			mot(x,y+46,lieu,14,PALE,texte,189)
+			var origine := Vector2(x+205,y+39)
+			jauge_grains(origine,107,j,teinte)
 		elif ligne.get("alerte",false):
-			losange(x+298,y-6,5,SAUMON)
-	if page=="marches":
-		mot(390,769,"Réserves de grains prévues à la clôture",16,PALE,texte,451)
-	pagination(options.size(),18,747)
+			losange(x+298,y+31,5,SAUMON)
+	if marches:
+		mot(390,757,"Grains à la clôture   ·   Le trait marque 30 jours de besoins.",16,PALE,texte,675)
+		mot(390,784,"La jauge couvre 60 jours. Le chiffre indique la durée totale.",15,DOUX,texte,675)
+	elif total==1 and saisie:
+		mot(390,769,"Entrée pour ouvrir la fiche.",16,PALE)
+	pagination(total,18,747)
 
 func dossier():
 	var q := selection()

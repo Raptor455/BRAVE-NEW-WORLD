@@ -1,5 +1,6 @@
 extends Node2D
 
+const Calendrier = preload("res://calendrier.gd")
 const Carte = preload("res://terrain.gd")
 const Pont = preload("res://liaison.gd")
 const Vue = preload("res://etat_major.gd")
@@ -14,6 +15,8 @@ var armees := preload("res://armees.gd").new()
 var bataille := preload("res://bataille.gd").new()
 var conseil := preload("res://conseil.gd").new()
 var campagne := {}
+var registre := preload("res://registre.gd").new()
+var courbes := false
 var villes := {}
 var troupes := {}
 var mouvements := {}
@@ -41,8 +44,14 @@ var partenaire := false
 const POINT := "user://essai-1607-v1.json"
 
 func _ready():
+	# Pendant le décodage du relief, le processus de simulation prépare 1607.
+	# La première lecture attend que l'atlas et les fenêtres soient prêts.
+	pont.incident.connect(incident_simulation)
+	pont.arrivee.connect(reception)
+	pont.ouvrir(POINT)
 	add_child(terrain)
 	if not terrain.geo.disponibles:
+		pont.fermer()
 		set_process(false)
 		set_process_input(false)
 		var erreur := Label.new()
@@ -61,14 +70,20 @@ func _ready():
 	bataille.jeu = self
 	add_child(bataille)
 	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
-	pont.incident.connect(func(msg): vitesse=0; annoncer(msg,3600))
-	pont.arrivee.connect(reception)
-	pont.ouvrir(POINT)
-	var banc := ["--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
+	if pont.processus.is_empty():
+		incident_simulation("Simulation indisponible")
+	var banc := ["--v50","--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
 	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
 		essai = load("res://controle.gd").new()
 		add_child(essai)
 		essai.commencer(self)
+
+func incident_simulation(msg: String):
+	vitesse=0
+	compteur=0
+	registre.reinitialiser()
+	annuler()
+	annoncer(msg,3600)
 
 func _exit_tree():
 	pont.fermer()
@@ -78,6 +93,7 @@ func annoncer(msg: String, duree:=3.5):
 	fin_avis = temps+duree
 
 func reception(cmd: Dictionary, r: Dictionary, ms: float):
+	Calendrier.appliquer(r)
 	if session.recevoir(self,cmd,r):
 		return
 	if r.has("identique"):
@@ -135,6 +151,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		annuler()
 		suivi = false
 		journal.clear()
+		registre.reinitialiser()
 		if cmd.type == "charger":
 			terrain.situer(cmd.etape.centre,cmd.etape.zoom)
 			choix=int(cmd.etape.choix)
@@ -161,7 +178,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		if not ancien.is_empty() and u.route.is_empty() and ancien.route.size()>0 and not r.has("halte"):
 			var lieu: String = villes[u.lieu].nom if villes.has(u.lieu) else "en chemin"
 			annoncer(u.nom + (" à " if u.lieu==ancien.vers else " arrêté · ")+lieu+"   ·   "+r.date,6)
-			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"km":u.km,"hommes":u.hommes})
+			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"nom":u.nom,"position":u.p,
+				"nature":"Arrivée" if u.lieu==ancien.vers else "Arrêt","km":u.km,"hommes":u.hommes})
 			vitesse = 0
 		if vitesse>0 and delta_jour>0 and u.route.size()>0 and not ancien.is_empty():
 			mouvements[id] = {"de":position_dessinee(ancien),"instant":temps,
@@ -176,11 +194,16 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		annuler()
 		suivi = false
 	if r.has("halte"):
+		var halte: Dictionary=troupes.get(int(r.halte),{})
+		if not halte.is_empty():
+			journal.append({"jour":r.jour,"id":r.halte,"nom":halte.nom,"position":halte.p,"nature":"Halte","hommes":halte.hommes})
 		vitesse=0
 		annoncer("Halte ordonnée   ·   "+r.date)
 	if r.has("ordre"):
-		journal.append({"jour":r.jour,"ordre":r.ordre,"ms":ms})
+		journal.append({"jour":r.jour,"nom":troupes[int(r.ordre.id)].nom,"ordre":r.ordre,"ms":ms})
 		annoncer(troupes[int(r.ordre.id)].nom+"   ·   "+r.ordre.get("nom","En campagne")+"   ·   Espace pour démarrer")
+	if registre.ouvert and (r.has("ordre") or r.has("halte") or cmd.type=="pas"):
+		registre.actualiser(self)
 	if r.arret:
 		vitesse=0
 		if coop.get("fin",false):
@@ -248,6 +271,20 @@ func autre():
 	projet=proposition
 	avertissement=false
 
+func changer_allure():
+	if projet.get("inverse",{}).is_empty():
+		return
+	for plan in [projet,projet.get("comparaison",{})]:
+		if plan.get("inverse",{}).is_empty():
+			continue
+		var autre_allure: Dictionary=plan.inverse
+		var avant := {}
+		for k in autre_allure:
+			avant[k]=plan[k]
+		plan.merge(autre_allure,true)
+		plan.inverse=avant
+	avertissement=false
+
 func confirmer():
 	if projet.is_empty() or not pont.pret:
 		return
@@ -255,13 +292,22 @@ func confirmer():
 		avertissement=true
 		return
 	var ordre := {"type":"ordre","id":choix,"vers":projet.vers}
-	for cle in ["via","point","zoom","autorisation","jour"]:
+	for cle in ["via","point","zoom","autorisation","jour","allure"]:
 		if projet.has(cle):
 			ordre[cle]=projet[cle]
 	pont.ajouter(ordre)
 	annuler()
 
 func action(cle: String):
+	if cle=="relancer":
+		if pont.processus.is_empty() and OS.get_environment("BNW_COOP").is_empty():
+			annuler()
+			avis=""
+			fin_avis=0
+			pont.ouvrir(POINT)
+		return
+	if not pont.pret and cle in ["charger","reprise","pluie","halte","batailles","gestion","compagnies","atelier","marine"]:
+		return
 	if not coop.is_empty():
 		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","pluie","pause"]):
 			annoncer("Commande indisponible sur ce poste en coopération")
@@ -269,6 +315,10 @@ func action(cle: String):
 	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
 		return
 	match cle:
+		"journal": registre.ouvrir(self)
+		"courbes":
+			courbes=not courbes
+			terrain.geo.mat.set_shader_parameter("courbes",courbes)
 		"atlas":
 			if pont.pret and not campagne.arret:
 				atlas.ouvrir()
@@ -330,6 +380,7 @@ func action(cle: String):
 		"pause":
 			rythme(reprise if vitesse==0 else 0)
 		"variante": autre()
+		"allure_prevue": changer_allure()
 		"halte":
 			vitesse=0
 			annuler()
@@ -349,6 +400,9 @@ func action(cle: String):
 				selection(cle.substr(2).to_int(),true)
 
 func _input(event):
+	if registre.ouvert and not bataille.visible:
+		registre.entree(self,event)
+		return
 	if atlas.visible:
 		atlas.entree(event)
 		return
@@ -392,7 +446,10 @@ func _input(event):
 			KEY_ESCAPE: annuler(); suivi=false
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
+			KEY_Q: changer_allure()
 			KEY_J: action("atlas")
+			KEY_U: action("journal")
+			KEY_K: action("courbes")
 			KEY_I: action("fiche")
 			KEY_H:
 				if troupes.has(choix) and not troupes[choix].route.is_empty():
@@ -404,14 +461,14 @@ func _input(event):
 			KEY_O: action("rouen")
 			KEY_F: action("suivre")
 			KEY_R:
-				if coop.is_empty():
+				if coop.is_empty() and pont.pret:
 					session.ouvrir(self)
 					session.action(self,"reprise")
 			KEY_F2: action("gestion")
 			KEY_F1: action("aide")
 			KEY_F5: action("sauver")
 			KEY_F9:
-				if coop.is_empty():
+				if coop.is_empty() and pont.pret:
 					session.ouvrir(self)
 					session.action(self,"charger")
 			KEY_C: action("compagnies")
@@ -493,18 +550,28 @@ func _process(dt):
 	terrain.avancer(dt)
 	pont.lire()
 	if bataille.visible:
+		registre.reinitialiser()
 		return
+	if registre.cible>=0 and campagne.jour>=registre.cible:
+		vitesse=0
+		if temps>=fin_avis:
+			annoncer("Date atteinte   ·   "+campagne.date)
 	if vitesse>0 and pont.pret:
 		compteur += minf(dt,0.1)*vitesse*64.0/campagne.secondesParJour
 		if compteur>=1 and pont.libre():
 			var n := mini(4,int(compteur))
+			if registre.cible>=0:
+				n=mini(n,ceili((registre.cible-campagne.jour)*Calendrier.PAS))
 			compteur -= n
 			pont.ajouter({"type":"pas","n":n})
+			pont.envoyer()
 	if not coop.is_empty() and not coop.fin and pont.libre() and (partenaire or vitesse==0):
 		if temps-dernier_releve>=(.2 if partenaire else .6):
 			dernier_releve=temps
 			pont.ajouter({"type":"actualiser"})
 	if not vitesse:
+		registre.cible=-1.
+		compteur=0
 		mouvements.clear()
 	centrer_suivi()
 	marine.avancer(self)

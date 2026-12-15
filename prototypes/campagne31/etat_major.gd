@@ -107,6 +107,8 @@ func _draw():
 	jeu.session.dessiner(self)
 	if jeu.fiche and jeu.troupes.has(jeu.choix):
 		etat_troupe(jeu.troupes[jeu.choix])
+	if jeu.registre.ouvert:
+		jeu.registre.dessiner(self)
 
 func localites():
 	var pris := []
@@ -165,6 +167,20 @@ func itineraires():
 			draw_line(p,q,Color("091b25c0"),5,true)
 			draw_dashed_line(p,q,fil,2.3,7,true,true)
 			p = q
+		if proposition:
+			var derniere := Vector2(-1000,-1000)
+			var jalons: Array=jeu.projet.get("jalons",[])
+			for i in jalons.size():
+				var repere: Vector2=carte.ecran(jalons[i])
+				if not ECRAN.has_point(repere) or repere.distance_to(derniere)<13 or repere.distance_to(p)<22:
+					continue
+				derniere=repere
+				draw_circle(repere,4,NUIT,true,-1,true)
+				draw_circle(repere,2.4,fil,true,-1,true)
+				if (i+1)%5==0 and carte.zoom>=2:
+					var badge := repere+Vector2(0,-19)
+					boite(Rect2(badge-Vector2(21,11),Vector2(42,22)),NUIT,fil,9)
+					mot(badge+Vector2(0,4),"J+"+str(i+1),12,fil,gras,true)
 		if route.size():
 			draw_arc(p,12,0,TAU,32,fil,2,true)
 			draw_arc(p,16,0,TAU,32,Color(fil,.52),1,true)
@@ -329,6 +345,12 @@ func commandement():
 				bouton(Rect2(859,826,204,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
 			else:
 				bouton(Rect2(743,826,320,35),"marche","Préparer la marche vers "+dest,true)
+		elif jeu.pont.processus.is_empty():
+			if OS.get_environment("BNW_COOP").is_empty():
+				mot(Vector2(800,814),"Repartir au 1er mars, puis F9 pour charger le dernier point.",15,PALE,texte,true)
+				bouton(Rect2(660,825,280,36),"relancer","Relancer la simulation",true)
+			else:
+				mot(Vector2(800,835),"Rouvrez les deux postes pour reprendre.",16,PALE,texte,true)
 		else:
 			mot(Vector2(800,826),"Ouverture de la campagne…",20,OR,titre,true)
 			mot(Vector2(800,854),"La carte est déjà accessible.",15,PALE,texte,true)
@@ -388,34 +410,46 @@ func proposition(unite: Dictionary):
 	var ordre: Dictionary = jeu.projet
 	var avec: bool = ordre.has("comparaison")
 	var etranger: bool = ordre.get("autorisation")!=null
-	var fond := Rect2(441,641,718,235)
-	boite(fond,Color("0b1c25f9"),OR,8,true)
+	var fond := Rect2(413,579,754,301)
+	boite(fond,Color("0b1c25fc"),OR,8,true)
 	zone(fond,"fond")
 	var nom: String = ordre.nom if ordre.vers!="" else "un point de campagne"
-	mot(Vector2(800,677),unite.nom+"   ·   Vers "+nom,24,IVOIRE,titre,true)
-	var en_ligne: String = ("%.1f km à vol d’oiseau"%ordre.ligne).replace(".",",")
-	mot(Vector2(800,702),en_ligne+"   ·   Vivres sans ravitaillement   ·   Durées hors fatigue future",15,PALE,texte,true)
+	var forcee: bool=ordre.get("allure")=="force"
+	mot(Vector2(447,605),"ORDRE DE MARCHE    /    "+str(unite.nom).to_upper(),12,OR,gras)
+	mot(Vector2(447,636),"Vers "+nom,25,IVOIRE,titre)
+	if not ordre.get("inverse",{}).is_empty():
+		bouton(Rect2(906,596,249,42),"allure_prevue","Marche forcée   ·   Q" if forcee else "Marche normale   ·   Q",forcee,16)
+	var indication := "Fatigue projetée et vivres sans ravitaillement"
+	if ordre.get("ralentie",false):
+		indication="Marche ralentie après 70   ·   Vivres sans ravitaillement"
+	mot(Vector2(448,661),("%.1f km à vol d’oiseau     ·     "%ordre.ligne).replace(".",",")+indication,15,OR if ordre.get("ralentie",false) else PALE)
+	for titre_col in [[464,"ITINÉRAIRE"],[641,"DISTANCE"],[736,"DURÉE"],[812,"ARRIVÉE ESTIMÉE"],[976,"FATIGUE"],[1075,"VIVRES"]]:
+		mot(Vector2(titre_col[0],690),titre_col[1],12,PALE,gras)
 	for j in (2 if avec else 1):
 		var proposition: Dictionary = ordre.comparaison if j else ordre
-		var y := 713+42*j
-		var r := Rect2(463,y,674,38)
+		var y := 700+48*j
+		var r := Rect2(444,y,712,43)
 		var cle := "variante" if j else "fond"
 		zone(r,cle)
 		boite(r,MER if not j or jeu.survol==cle else NUIT,OR if not j else TRAIT,4)
 		var via := "Trajet direct" if not proposition.via else "Via "+str(jeu.villes[proposition.via].nom)
 		var restant: float = proposition.vivres
-		var duree := ("%.1f km    ·    %.1f j"%[proposition.km,proposition.jours]).replace(".",",")
-		draw_circle(Vector2(483,y+19),6,OR if not j else PALE,not j,-1 if not j else 1.3,true)
-		mot(Vector2(501,y+25),via,16,IVOIRE if not j else PALE,gras)
-		mot(Vector2(653,y+25),duree,15,IVOIRE)
-		mot(Vector2(821,y+25),proposition.arrivee,15,PALE)
-		var reserve: String = "Vivres   %d j"%floori(restant) if restant>=0 else "Manque   %d j"%ceili(-restant)
-		mot(Vector2(995,y+25),reserve,15,Color("ace7c8") if restant>=0 else Color("ffb397"),gras)
+		var f: int=roundi(proposition.get("fatigue",0))
+		draw_circle(Vector2(462,y+22),6,Color("a5f6db") if not j else OR,not j,-1 if not j else 1.3,true)
+		draw_string(gras,Vector2(480,y+27),via,HORIZONTAL_ALIGNMENT_LEFT,154,16,IVOIRE if not j else PALE)
+		mot(Vector2(641,y+27),("%.1f km"%proposition.km).replace(".",","),15,IVOIRE)
+		mot(Vector2(736,y+27),("%.1f j"%proposition.jours).replace(".",","),15,IVOIRE)
+		mot(Vector2(812,y+27),proposition.arrivee,15,PALE)
+		var ton := Color("ffae8c") if f>70 else (OR if f>=45 else Color("ace7c8"))
+		mot(Vector2(977,y+24),str(f)+" / 100" if proposition.has("fatigue") else "—",14,ton,gras)
+		draw_rect(Rect2(977,y+31,61,3),Color("536665"))
+		draw_rect(Rect2(977,y+31,.61*f,3),ton)
+		mot(Vector2(1075,y+27),"%d j"%floori(restant),16,Color("ace7c8") if restant>=0 else Color("ffb397"),gras)
 	if etranger:
 		var texte_ord: String = ordre.pays+"   ·   "+("Territoire ennemi. Un combat est possible." if ordre.hostile else "Risque de guerre. Une seconde confirmation est requise.")
 		mot(Vector2(800,785),texte_ord,16,Color("ffb397"),gras,true)
 	elif not avec:
-		mot(Vector2(800,785),"Les vivres indiqués supposent une marche sans ravitaillement.",15,PALE,texte,true)
+		mot(Vector2(800,785),"L’allure choisie sera appliquée à la confirmation de l’ordre.",15,PALE,texte,true)
 	bouton(Rect2(463,807,188,48),"annuler","Annuler  ·  Échap")
 	if avec:
 		bouton(Rect2(660,807,166,48),"variante","Permuter  ·  Tab")
@@ -446,6 +480,20 @@ func navigation():
 	mot(nord+Vector2(0,-11),"N",16,OR,titre,true)
 	draw_colored_polygon([nord+Vector2(0,-7),nord+Vector2(10,22),nord+Vector2(0,15),nord+Vector2(-10,22)],OR)
 	draw_colored_polygon([nord+Vector2(0,-7),nord+Vector2(10,22),nord+Vector2(0,15)],CUIVRE)
+	if not jeu.marine.active:
+		bouton(Rect2(1114,124,118,40),"journal","Journal  ·  U",jeu.registre.ouvert,15)
+		bouton(Rect2(1245,124,118,40),"courbes","Relief  ·  K",jeu.courbes,15)
+		if jeu.courbes:
+			boite(Rect2(1114,174,372,66),NUIT,CUIVRE,6,true)
+			zone(Rect2(1114,174,372,66),"fond")
+			mot(Vector2(1130,196),"ALTITUDE    /    COURBES DE 100 M" if carte.zoom>=1.8 else "ALTITUDE    /    ZOOMEZ POUR LES COURBES",13,OR,gras)
+			for i in 4:
+				var x := 1131+88*i
+				draw_rect(Rect2(x,210,16,13),Color(["b7c491","dcbe7a","ac7046","f3e5c7"][i]))
+				mot(Vector2(x+22,222),["0 m","750 m","2 000 m","3 000 m"][i],13,IVOIRE)
+		if jeu.registre.cible>=0 and jeu.vitesse>0:
+			boite(Rect2(628,164,344,35),NUIT,OR,6)
+			mot(Vector2(800,187),"Pause prévue le "+jeu.Calendrier.date(jeu.registre.cible),16,OR,gras,true)
 	if jeu.coop.is_empty():
 		mot(Vector2(32,112),"CAMPAGNE   /   EUROPE OCCIDENTALE",13,IVOIRE,gras,false,4)
 	else:
@@ -469,10 +517,11 @@ func guide():
 		["J  /  D","Atlas  /  Mesurer entre deux points"],
 		["F","Suivre le général ou l’escadre"],
 		["Espace","Suspendre ou reprendre la marche"],
-		["1, 2, 3","Accélérer le temps  ×1, ×4, ×10"]]
+		["1, 2, 3","Accélérer le temps  ×1, ×4, ×10"],
+		["K  /  U","Relief  /  Journal et pause programmée"]]
 	var droite := [
 		["Clic droit","Préparer un trajet sur la carte"],
-		["Tab","Comparer le trajet direct et le détour"],
+		["Tab  /  Q","Changer d’itinéraire  /  Comparer les allures"],
 		["Entrée, Échap","Confirmer ou renoncer à l’ordre"],
 		["I  /  H","État et allure de l’armée  /  Halte"],
 		["G","Réunir le Conseil du royaume"],

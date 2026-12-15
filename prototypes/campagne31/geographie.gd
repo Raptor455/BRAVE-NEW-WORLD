@@ -102,12 +102,15 @@ func _ready():
 	var base := Image.create_empty(1900,2450,false,Image.FORMAT_RGBA8)
 	var ancien := source("relief6.png")
 	var est := source("est6.png")
+	orientation = source("est1.png")
+	if not ancien or not est or not orientation:
+		push_error("Le relief de 1607 est incomplet.")
+		return
 	ancien.convert(Image.FORMAT_RGBA8)
 	est.convert(Image.FORMAT_RGBA8)
 	base.blit_rect(ancien,Rect2i(0,0,1884,2450),Vector2i.ZERO)
 	base.blit_rect(est,Rect2i(0,0,16,2450),Vector2i(1884,0))
 	texture("globale",base)
-	orientation = source("est1.png")
 	orientation.convert(Image.FORMAT_R8)
 	texture("orient",orientation)
 	var grain := FastNoiseLite.new()

@@ -2,11 +2,47 @@
 
 Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 `prototypes/campagne31` reste valable. Point de départ de la branche de travail,
-`774dfb09fd1e63f4fbdc2c27f1a1a9657a8accd7` sur main. Les scènes, les données
+`0c2ea5755bf28504698b209c8839e5ffa5fa83ac` sur main. Les scènes, les données
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## Édition candidate V40
+## Édition candidate V50
+
+La V41 concernait le lanceur. Les étapes suivantes portent sur la campagne.
+Le format F5/F9 reste le schéma 1. Le journal local fait partie du point F5
+et ne voyage pas dans les archives de simulation JSON.
+
+| Étape | Fonction dans la campagne | Code |
+| --- | --- | --- |
+| V42 | Démarrage de la simulation pendant la préparation de la carte, réutilisation du masque en pause, détection des ruptures et relance solo | campagne.gd, liaison.gd, terrain.gd |
+| V43 | Calendrier et projections de marche en GDScript | calendrier.gd, outils/itineraires.cjs |
+| V44 | Sélection des escadres par capacité, rôle et distance | marine.gd |
+| V45 | Comparaison des édits et recherche dans les marchés | conseil.gd |
+| V46 | Registre des combats joués et suivi des sièges | bataille.gd |
+| V47 | Courbes topographiques sur le relief du jeu, touche K | relief.gdshader |
+| V48 | Comparaison des routes et des allures avant validation, Tab et Q | etat_major.gd |
+| V49 | Pause au début de la journée suivante ou à sept jours | campagne.gd, registre.gd |
+| V50 | Journal des marches, filtre et retour à la carte, touche U | registre.gd |
+
+### Simulation et contrôles
+
+Le mode natif reçoit les vitesses de chaque tronçon à fatigue nulle et simule
+les changements de journée. Il arrondit la fin au pas de 1/64 de jour.
+L’itinéraire reste celui de la campagne. Les réserves affichées supposent
+une absence de ravitaillement. La simulation réelle reste déterminante pour
+les événements, l’hiver, les pénuries, les relais et les unités personnalisées.
+Le calcul des chemins, les règles de la campagne et le traitement des ordres
+utilisent toujours Node et Chromium hors ligne. Le changement d’allure
+ne s’applique qu’après acceptation de l’ordre.
+
+Sur une copie de test avec un profil neuf et le répertoire BNW_MESURES
+distinct, ajouter `-- --v50` aux options du banc hors écran. Le parcours
+contrôle trois marches de Sully, l’annulation, le journal, les deux échéances
+et le point de reprise. Le relevé est écrit dans `v50.json`. Le mode
+`-- --complet` vérifie entre autres l’import, les frontières et le bivouac.
+Le mode `-- --cadences` conserve les quatre trajectoires de référence.
+
+### Périmètre issu de la V40
 
 Le [guide du joueur](JOUER.txt) décrit les deux lanceurs Windows. La partie
 commence le 1er mars 1607, en France, en pause. La limite de 40 jours de

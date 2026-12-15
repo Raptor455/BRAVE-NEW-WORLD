@@ -9,7 +9,7 @@ const ecrire = (nom, obj) => {
   fs.mkdirSync(sortie, {recursive:true});
   fs.writeFileSync(path.join(sortie, nom), JSON.stringify(obj));
 };
-async function ouvrir(action,{terroirs=false}={}) {
+async function ouvrir(action,{terroirs=false,godot=false}={}) {
   const root = process.env.BNW_MONDE;
   if (!root || !fs.existsSync(path.join(root, 'carte/lecteur.js'))) throw Error('BNW_MONDE hors ligne requis');
   const fichier = path.resolve(root, 'index.html');
@@ -24,8 +24,11 @@ async function ouvrir(action,{terroirs=false}={}) {
     const erreurs = [];
     page.on('pageerror', e => {erreurs.push(e.message); console.error(e.message.slice(0,220))});
     const url = pathToFileURL(fichier).href;
+    // Dans la campagne Godot, seule la scène native produit les images.
+    // Les essais web et exports de données gardent leur rendu habituel.
+    const rendu=godot?'imageCarte=()=>{};drawDynamic=()=>{};':'';
     await page.route(url, r => r.fulfill({contentType:'text/html; charset=utf-8',
-      body:html.slice(0,i) + '\nwindow.__essai31 = code => eval(code);\n' + html.slice(i)}));
+      body:html.slice(0,i) + rendu + '\nwindow.__essai31 = code => eval(code);\n' + html.slice(i)}));
     await page.goto(url, {timeout:90000});
     const ev = code => page.evaluate(c => window.__essai31(c), code);
     await page.click('#chgNew',{timeout:90000});

@@ -2,7 +2,7 @@
 // La carte ne décide ni de la vitesse ni du passage. Chaque tronçon est
 // calculé avec les fonctions de la campagne, au moment de l'ordre.
 function installer(){
-  window.itineraire36=(req,{chefs,villes,proj,date,etat,lon,lat,terrain})=>{
+  window.itineraire36=(req,{chefs,villes,proj,date,etat,lon,lat,terrain,godot})=>{
     const refus=refus=>({schema:1,refus});
     const a=S.armies.find(u=>u.id===req.id);
     if(!a||!chefs.includes(a.id)||a.dead||a.ship||!isMine(a))return refus('Commandement indisponible.');
@@ -24,6 +24,7 @@ function installer(){
       a.target=null;
       return {...etat(false),halte:a.id};
     }
+    if(req.allure!=null&&!['norm','force'].includes(req.allure))return refus('Allure inconnue.');
     const destination=villes.find(n=>n.id===req.vers);
     const p=req.point;
     const libre=!destination&&req.vers===''&&Array.isArray(p)&&p.length===2&&
@@ -62,10 +63,26 @@ function installer(){
       const prevoir=(premier,second,escale)=>{
         const legs=second?[...premier.legs,...second.legs]:premier.legs;
         const jours=premier.days+(second?.days||0);
+        // Godot simule les changements d'allure et la fatigue à partir des
+        // segments du vrai chemin. Aucune mutation pendant la comparaison.
+        let base;
+        if(godot){
+          const marche={...a,fat:0,pace:undefined};
+          let avant=a;
+          const troncons=legs.map(l=>{
+            const km=Math.hypot(l.x-avant.x,l.y-avant.y);
+            const vitesse=pace=>legSpeed({...marche,pace},l.type,l.tf,avant.x,avant.y);
+            const normal=vitesse(undefined),force=vitesse('force');
+            avant=l;
+            return [km,normal,force,l.type!=='mer',l.type==='col'?4:['hors','chemin'].includes(l.type)?1.5:0];
+          });
+          if(troncons.every(t=>t[1]>0&&t[2]>0&&Number.isFinite(t[1]+t[2])))
+            base={troncons,origine:proj(a.x,a.y),vivres:foodDays(a),fatigue:a.fat||0,allure:req.allure||a.pace||'norm'};
+        }
         return {id:a.id,vers:b.id,nom:b.n,via:escale?.id||'',point:libre?p:null,zoom:libre?req.zoom:null,
           autorisation:etranger?o:null,pays:etranger?FAC[o]?.n||o:'',hostile:etranger&&!!hostileSides(ME(),o),
           km:longueur(a,legs),ligne:Math.hypot(b.x-a.x,b.y-a.y),route:legs.map(l=>proj(l.x,l.y)),
-          jours,vivres:foodDays(a)-jours,arrivee:date(S.day+jours),jour:S.day};
+          base,jours,vivres:foodDays(a)-jours,arrivee:date(S.day+jours),jour:S.day};
       };
       const transit=n=>{
         const premier=plan(a,n.x,n.y,n.i);
@@ -95,6 +112,7 @@ function installer(){
       }
       const cible=via||b;
       if(!order(a,cible.x,cible.y,cible.i))return refus('Le passage est désormais fermé.');
+      if(req.allure)a.pace=req.allure==='force'?'force':undefined;
       if(via){
         a.legs.push(...trajet.second.legs);
         a.target=b.i;

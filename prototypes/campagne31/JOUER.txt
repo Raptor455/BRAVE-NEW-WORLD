@@ -1,4 +1,4 @@
-BRAVE NEW WORLD    /    V40    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+BRAVE NEW WORLD    /    V50    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
 France    •    1er mars 1607    •    Campagne hors ligne
 
 Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
@@ -9,9 +9,12 @@ F1 affiche les commandes, F2 ouvre le menu Partie.
 UN PREMIER ORDRE
 
 Sully commande 6 548 hommes à Paris. Faites un clic droit sur Rouen.
-Comparez la route directe et le détour par Amiens avec Tab. Les dates
-sont estimées au départ. La fatigue et les événements peuvent ralentir
-la marche. L’autonomie indiquée suppose l’absence de ravitaillement.
+Comparez la route directe et le détour par Amiens avec Tab. Appuyez sur
+Q pour simuler la marche forcée ou revenir à l’allure normale. Le choix
+s’applique en confirmant. Les points indiquent les journées de marche.
+Les dates tiennent compte de la fatigue prévue au départ. Les événements,
+les changements de terrain et la logistique peuvent modifier ces prévisions.
+Les vivres sont estimés sans ravitaillement.
 Entrée confirme, Échap annule. Une marche hors du royaume demande une
 seconde confirmation et peut avoir des conséquences diplomatiques.
 
@@ -26,7 +29,15 @@ progresse plus vite, avec un ralentissement au-delà de 70. Une halte en
 pleine campagne permet d’établir un camp en un jour. L’allure est mémorisée
 jusqu’au prochain changement. Revenez à la carte pour préparer la marche.
 
+U ouvre le journal des marches. Filtrez sur le général sélectionné ou
+retrouvez une destination avec Carte. Demain et Dans sept jours font
+avancer le calendrier à ×10 puis suspendent la campagne au début du jour
+choisi. Une arrivée interrompt la marche. Espace annule le décompte.
+
 PARCOURIR LA CARTE
+
+K active le relief et les courbes de niveau espacées de 100 mètres.
+Utilisez L puis K pour lire le relief entre Lyon et Chambéry.
 
 Molette pour zoomer autour du pointeur, bouton central maintenu pour
 faire glisser la carte. Le nord reste en haut. Cliquez sur une province
@@ -40,6 +51,10 @@ ou la loupe et zoomez à la molette. Entrée rejoint le lieu visé dans le
 secteur européen. L’atlas utilise les régions connues au début de la campagne.
 
 GOUVERNER ET LEVER DES TROUPES
+
+Au Conseil, comparez le projet d’édit au choix en vigueur. Les projections
+restent indicatives. Dans les marchés, recherchez une ville ou filtrez
+les réserves pour cibler une intervention.
 
 G ouvre le Conseil, avec le trésor, les marchés, les provinces, les
 crises et les cours d’Europe. Sélectionnez un acte pour lire ses effets
@@ -58,6 +73,10 @@ présent ou forment une nouvelle armée. C permet de prendre une compagnie
 pour le paiement à la quinzaine.
 
 COMMANDER EN MER ET AU COMBAT
+
+Le registre des escadres peut être filtré par capacité et disponibilité.
+Comparez la distance, les places libres ou l’allure avant de choisir.
+Le registre des combats conserve les résultats des batailles jouées.
 
 N ouvre la marine. Choisissez une escadre, puis faites un clic droit sur
 la mer ou un port pour préparer le cap. Un clic gauche sur un port ouvre

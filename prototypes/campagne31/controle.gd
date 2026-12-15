@@ -55,7 +55,10 @@ func commencer(partie):
 		get_tree().quit(1)
 		return
 	print("Prêt à ",Time.get_ticks_msec()-debut," ms")
-	if "--cadences" in OS.get_cmdline_user_args():
+	if "--v50" in OS.get_cmdline_user_args():
+		await parcours_v50()
+		verifier(parcours_termine,"Le parcours V50 a été interrompu")
+	elif "--cadences" in OS.get_cmdline_user_args():
 		var essais: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://parcours-cadences.json"))
 		var passage := OS.get_environment("BNW_PASSAGE").to_int()
 		for nom in ["pause","brusque","marche","temps"]:
@@ -385,6 +388,83 @@ func cliquer(cle: String):
 			return
 	verifier(false,"Bouton absent "+cle)
 
+func parcours_v50():
+	const Dates = preload("res://calendrier.gd")
+	verifier(Dates.date(0)=="1er mars 1607" and Dates.date(299.99)=="30 décembre 1607" and Dates.date(300)=="1er janvier 1608" and Dates.date(360)=="1er mars 1608","Calendrier 1607")
+	var id: int=jeu.choix
+	var mesures := []
+	touche(KEY_P)
+	await photo("paris")
+	touche(KEY_L)
+	await get_tree().create_timer(2.).timeout
+	await photo("lyon")
+	touche(KEY_K)
+	verifier(jeu.courbes,"Relief")
+	await photo("relief")
+	touche(KEY_K)
+	touche(KEY_P)
+	await get_tree().create_timer(2.).timeout
+	for mode in ["direct","detour","force"]:
+		jeu.proposer("rouen")
+		await repos()
+		verifier(jeu.projet.has("inverse") and jeu.projet.has("comparaison"),"Deux allures et deux routes")
+		if mode=="detour":
+			touche(KEY_TAB)
+		if mode=="force":
+			await cliquer("allure_prevue")
+			verifier(jeu.troupes[id].allure=="norm","Aperçu sans modification")
+			touche(KEY_ESCAPE)
+			verifier(jeu.troupes[id].route.is_empty() and jeu.troupes[id].allure=="norm","Abandon sans ordre")
+			jeu.proposer("rouen")
+			await repos()
+			touche(KEY_Q)
+		var plan: Dictionary=jeu.projet.duplicate(true)
+		dernier_silence()
+		await photo(mode)
+		touche(KEY_ENTER)
+		await repos()
+		verifier(jeu.troupes[id].allure==plan.allure,"Allure confirmée")
+		for i in 23:
+			if jeu.troupes[id].route.is_empty():
+				break
+			await commander({"type":"pas","n":64})
+		var a: Dictionary=jeu.troupes[id]
+		mesures.append({"mode":mode,"prevu":plan.jours,"reel":jeu.campagne.jour,"date":jeu.campagne.date,
+			"fatigue_prevue":plan.fatigue,"fatigue":a.fatigue,"vivres_sans_ravitaillement":plan.vivres,"vivres":a.vivres})
+		print("Prévision ",mesures.back())
+		verifier(a.lieu=="rouen" and absf(jeu.campagne.jour-plan.jours)<=1./64 and jeu.campagne.date==plan.arrivee and a.fatigue==plan.fatigue,"Prévision et arrivée "+mode)
+		if mode=="force":
+			break
+		await commander({"type":"reprise"})
+	touche(KEY_F5)
+	await repos()
+	var arrivee: float=jeu.campagne.jour
+	touche(KEY_U)
+	await photo("journal")
+	await cliquer("registre/choix")
+	verifier(jeu.registre.lignes.size()==2 and jeu.registre.selection==id,"Journal filtré")
+	await cliquer("registre/situer0")
+	verifier(not jeu.registre.ouvert and jeu.terrain.centre.distance_to(jeu.terrain.vec(jeu.villes.rouen.p))<.01,"Journal vers Rouen")
+	touche(KEY_U)
+	await cliquer("registre/jour")
+	var debut_pas := Time.get_ticks_msec()
+	while jeu.vitesse>0 and Time.get_ticks_msec()-debut_pas<30000:
+		await get_tree().process_frame
+	verifier(jeu.campagne.jour==floorf(arrivee)+1 and jeu.vitesse==0,"Pause au lendemain")
+	await photo("lendemain")
+	touche(KEY_F9)
+	await cliquer("session:oui")
+	await repos()
+	verifier(jeu.campagne.jour==arrivee and jeu.journal.size()==2 and jeu.troupes[id].allure=="force","Reprise du registre")
+	touche(KEY_U)
+	await cliquer("registre/semaine")
+	debut_pas=Time.get_ticks_msec()
+	while jeu.vitesse>0 and Time.get_ticks_msec()-debut_pas<60000:
+		await get_tree().process_frame
+	verifier(jeu.campagne.jour==floorf(arrivee)+7 and jeu.vitesse==0,"Pause à sept jours")
+	sauver("v50",{"marches":mesures,"jour":jeu.campagne.jour,"erreurs":erreurs})
+	parcours_termine=true
+
 func complet():
 	var c=jeu.terrain
 	var id: int=jeu.choix
@@ -469,7 +549,7 @@ func complet():
 	clic(c.ecran(rouen.p),MOUSE_BUTTON_RIGHT)
 	await repos()
 	var forcee: float=jeu.projet.get("jours",-1.)
-	verifier(absf(forcee*1.25-projet.jours)<.001,"Estimation selon l’allure")
+	verifier(forcee<projet.jours and forcee==projet.inverse.jours and jeu.projet.fatigue>70,"Estimation selon l’allure et la fatigue")
 	touche(KEY_ESCAPE)
 	await cliquer("fiche")
 	await cliquer("norm")

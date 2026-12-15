@@ -7,6 +7,7 @@ uniform float zoom;
 uniform vec2 coin;
 uniform float finesse;
 uniform float politique;
+uniform bool courbes = false;
 uniform sampler2D globale : filter_linear, repeat_disable;
 uniform sampler2D altitude : filter_linear, repeat_disable;
 uniform sampler2D masque : filter_linear, repeat_disable;
@@ -141,6 +142,21 @@ void fragment() {
 	if (zoom>7. && terre>.1 && politique<.8) {
 		sol=lisiere(sol,mat2(vec2(.818,.575),vec2(-.575,.818))*plan,bosquet,sec,4.5);
 		sol=lisiere(sol,plan,bosquet,sec,0.);
+	}
+	// Feuille topographique, courbes de 100 m et maîtresses de 500 m.
+	// Masquer les courbes devenues trop proches pour rester lisibles.
+	if(courbes){
+		float niveau=relief*.01;
+		float epaisseur=max(.006,fwidth(niveau));
+		float proche=abs(fract(niveau+.5)-.5);
+		float maitresse=5.*abs(fract(niveau*.2+.5)-.5);
+		float trace=(1.-smoothstep(.25,1.03,proche/epaisseur))*(1.-smoothstep(.16,.45,epaisseur));
+		float forte=(1.-smoothstep(.55,1.32,maitresse/epaisseur))*(1.-smoothstep(.85,1.9,epaisseur));
+		vec3 papier=mix(vec3(.72,.77,.57),vec3(.86,.75,.48),smoothstep(40.,730.,relief));
+		papier=mix(papier,vec3(.65,.4,.26),smoothstep(730.,2100.,relief));
+		papier=mix(papier,vec3(.96,.91,.78),smoothstep(2100.,2900.,relief));
+		sol=mix(sol,papier+ombre*.85+patine*.35,.83);
+		sol=mix(sol,vec3(.25,.16,.09),max(.38*trace,.64*forte)*smoothstep(.7,1.8,zoom)*smoothstep(8.,40.,relief));
 	}
 	// L'océan est un seul champ continu, y compris près des raccords.
 	float fond_marin=hauteur(texture(globale,uv).rgb);
