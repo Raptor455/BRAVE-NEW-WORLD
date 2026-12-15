@@ -556,7 +556,7 @@ func navigation():
 	filet(Vector2(1196,771),364)
 	outil(Rect2(1191,782,120,34),"marine","Marine · N",jeu.marine.active)
 	outil(Rect2(1317,782,98,34),"pluie","Pluie",not jeu.campagne.meteo.is_empty())
-	outil(Rect2(1421,782,143,34),"etapes","Étapes · E",bourgs.etapes and not jeu.marine.active)
+	outil(Rect2(1421,782,143,34),"etapes","Escales · E" if jeu.marine.active else "Étapes · E",jeu.marine.escales if jeu.marine.active else bourgs.etapes)
 	for i in 4:
 		var nom: String = ["Europe","Paris","Rouen","Lyon"][i]
 		var cle := nom.to_lower()

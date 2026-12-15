@@ -13,6 +13,11 @@ const BLEU := Color("314e80")
 const ROUGE := Color("95453b")
 const CADRE := Rect2(-105,-55,1810,1010)
 
+var voiles := preload("res://voiles.gd").new()
+var escales := false
+var ports := []
+var feuillet := 0
+var vue_depart := {}
 var active := false
 var suivi := false
 var flotte := 0
@@ -36,6 +41,10 @@ var fin := 0.0
 
 func annuler():
 	generation += 1
+	vue_depart = {}
+	escales = false
+	ports = []
+	feuillet = 0
 	offre = {}
 	intention = {}
 	arsenal = {}
@@ -94,6 +103,11 @@ func recevoir(j,cmd: Dictionary,r: Dictionary):
 	if active and cmd.type=="marine" and int(cmd.get("generation",-1))==generation:
 		if r.has("voyage") and int(r.voyage.id)==flotte and j.vitesse==0:
 			offre = r.voyage
+			if vue_depart:
+				cadrer_route(j)
+		if r.has("escales") and int(r.escales.id)==flotte and not j.vitesse:
+			escales=true
+			ports=r.escales.ports
 		if r.has("arsenal"):
 			arsenal = r.arsenal
 		if r.has("groupe") and escadres.has(int(r.groupe.id)) and not j.vitesse and not cmd.get("rapide",false):
@@ -119,7 +133,7 @@ func position(j,f: Dictionary) -> Vector2:
 func avancer(j):
 	if not active:
 		return
-	if j.vitesse and (offre or arsenal or intention or groupe):
+	if j.vitesse and (offre or arsenal or intention or groupe or escales):
 		annuler()
 	if suivi and escadres.has(flotte) and not j.bataille.visible:
 		var p := position(j,escadres[flotte])
@@ -159,7 +173,15 @@ func tracer(j,but: Dictionary):
 	intention = but
 	envoyer(j,"apercu",but)
 
-# Le registre trie uniquement les observations de la dernière réponse.
+func cadrer_route(j):
+	var c=j.terrain
+	var r := Rect2(position(j,escadres[flotte]),Vector2.ZERO)
+	for p in offre.route:
+		r=r.expand(c.vec(p))
+	var z := clampf(minf(767./maxf(r.size.x,1),411./maxf(r.size.y,1)),.38,4.)
+	suivi=false
+	c.situer(r.get_center()+(c.MILIEU-Vector2(930,410))/z,z)
+
 # Une place libre ne garantit pas un embarquement immédiat.
 func places_libres(f: Dictionary) -> int:
 	return maxi(0,int(f.capacite)-int(f.charge))
@@ -217,12 +239,34 @@ func action(j,cle: String) -> bool:
 		return false
 	if cle in ["paris","rouen","lyon","europe"] or cle.begins_with("lieu:"):
 		suivi = false
+	if cle=="etapes":
+		var fermer := escales
+		annuler()
+		if not fermer and flotte:
+			envoyer(j,"ports")
+		elif not flotte:
+			signaler(j,"Aucune flotte pour préparer une escale.")
+		return true
 	if not cle.begins_with("mer:"):
 		return false
 	var k := cle.get_slice(":",1)
 	var f: Dictionary = escadres.get(flotte,{})
 	match k:
+		"avant","apres":
+			if escales and ports.size()>7:
+				feuillet=posmod(feuillet+(-1 if k=="avant" else 1),ceili(ports.size()/7.))
+		"port":
+			if escales and f:
+				var id := cle.get_slice(":",2)
+				for p in ports:
+					if p.id==id and p[f.mode]!=null:
+						tracer(j,{"port":id})
+						vue_depart={"centre":j.terrain.centre,"zoom":j.terrain.zoom,"suivi":suivi}
+						break
 		"annuler":
+			if vue_depart:
+				j.terrain.situer(vue_depart.centre,vue_depart.zoom)
+				suivi=vue_depart.suivi
 			annuler()
 		"confirmer":
 			if offre:
@@ -298,10 +342,12 @@ func action(j,cle: String) -> bool:
 				numero_bord = 0
 		"large","cote":
 			var but := intention if offre else {}
+			var depart := vue_depart
 			annuler()
 			envoyer(j,k)
 			if but:
 				tracer(j,but)
+				vue_depart=depart
 		"halte","patrouille","chasse","abri","debarquer":
 			annuler()
 			envoyer(j,k)
@@ -320,7 +366,7 @@ func entree(j,e) -> bool:
 			KEY_ESCAPE:
 				if operation:
 					return action(j,"mer:retour")
-				return action(j,"mer:annuler" if offre or arsenal or intention or groupe else "marine")
+				return action(j,"mer:annuler" if offre or arsenal or intention or groupe or escales else "marine")
 			KEY_F: return action(j,"mer:suivre")
 	if not e is InputEventMouseButton or not e.pressed:
 		return false
@@ -364,27 +410,11 @@ func entree(j,e) -> bool:
 		annuler()
 	return true
 
-func navire(v,p: Vector2,taille: float,sens: int,couleur: Color,t: float):
-	# Pavillon de carte. La coque est centrée sur la position interpolée.
-	var ombre := Color("061b2488")
+func navire(v,p: Vector2,taille: float,sens: int,couleur: Color,t: float,charge:=false):
 	v.draw_set_transform(p,0,Vector2(taille,taille*.19))
-	v.draw_circle(Vector2.ZERO,29,ombre,true,-1,true)
-	v.draw_set_transform(p,sin(t*2)*.026,Vector2(sens*taille,taille))
-	v.draw_colored_polygon([Vector2(-27,-15),Vector2(-12,-11),Vector2(27,-11),Vector2(19,-1),Vector2(-17,-1)],
-		Color("542f24"))
-	v.draw_line(Vector2(-25,-10),Vector2(26,-12),SABLE,2,true)
-	v.draw_line(Vector2(-19,-5),Vector2(21,-6),Color("9c653b"),3,true)
-	for i in 3:
-		var x := -16+i*16
-		var y := -44 if i==1 else -33
-		v.draw_line(Vector2(x,-9),Vector2(x,y),ENCRE,1.6,true)
-		var bord := Vector2(x,y+6)
-		v.draw_colored_polygon([bord+Vector2(-7,0),bord+Vector2(6,0),Vector2(x+10,-16),
-			Vector2(x-5,-14),Vector2(x-4,-21)],IVOIRE if i==1 else Color("e6d6ad"))
-		v.draw_line(bord+Vector2(-7,0),bord+Vector2(6,0),Color("564334"),1.6,true)
-		v.draw_line(bord+Vector2(5,2),Vector2(x+7,-17),Color("b79c70"),1.7,true)
-	var fanion := Vector2(-14,-45+sin(t*5)*1.8)
-	v.draw_colored_polygon([Vector2(0,-45),fanion,fanion+Vector2(0,6),Vector2(0,-39)],couleur)
+	v.draw_circle(Vector2.ZERO,29,Color("061b2488"),true,-1,true)
+	v.draw_set_transform(p,sin(t*1.64)*.022,Vector2(sens*taille,taille))
+	v.draw_texture_rect(voiles.batiment(v.gravure,couleur,charge),Rect2(-32,-46,64,48),false)
 	v.draw_set_transform(Vector2.ZERO)
 
 func trace(v,f: Dictionary,cote: Color,chemin: Array):
@@ -428,6 +458,8 @@ func flottes(v):
 		var choisie: bool = f.moi and int(f.id)==flotte
 		var mobile: bool = f.moi and not f.route.is_empty()
 		var echelle := clampf(.55+j.terrain.zoom*.069,.54,1.6) if f.moi else .55
+		if choisie:
+			echelle*=1.23
 		var sens := -1 if mobile and j.terrain.ecran(f.route[0]).x<p.x else 1
 		var couleur := BLEU if f.moi else (ROUGE if f.hostile else SABLE)
 		if choisie:
@@ -437,8 +469,8 @@ func flottes(v):
 			for i in [-1,1]:
 				var normal: Vector2 = dir.orthogonal()*i
 				v.draw_line(p,p+echelle*(dir*65+normal*15),Color("ddf3d696"),2.2*echelle,true)
-		navire(v,p,echelle,sens,couleur,j.temps if j.vitesse else 0)
-		var r := Rect2(p-Vector2(28,46)*echelle,Vector2(56,49)*echelle)
+		navire(v,p,echelle,sens,couleur,j.temps if j.vitesse else 0,f.moi and f.get("flutes",0)==f.nombre)
+		var r := Rect2(p-Vector2(32,46)*echelle,Vector2(64,49)*echelle)
 		reserves.append(r)
 		marques.push_front({"f":f,"rect":r})
 		var ancre := Vector2(p.x,r.position.y)
@@ -487,12 +519,18 @@ func panneau(v):
 	var f: Dictionary = escadres.get(flotte,{})
 	if f:
 		fiche(v,f)
-	if groupe and f:
+	if escales and f:
+		page_escales(v,f)
+	elif groupe and f:
 		registre(v,f)
 	elif arsenal:
 		chantier(v)
 	elif offre:
-		cadre(v,Rect2(475,725,646,150))
+		v.ecrin(Rect2(475,674,646,201))
+		var restes := "Sans renouvellement   ·   Eau  %+.1f j   ·   Vivres  %+.1f j"%[f.eau-offre.jours,f.vivres-offre.jours]
+		var risque: bool=minf(f.eau,f.vivres)<offre.jours
+		v.mot(Vector2(798,708),restes.replace(".",","),16,Color("ff9777") if risque else PALE,v.gras,true)
+		v.draw_line(Vector2(502,722),Vector2(1093,722),TRAIT)
 		if f.sillage:
 			v.mot(Vector2(798,802),"Confirmer ce cap interrompra le suivi de la flotte de tête.",15,SABLE,v.gras,true)
 		v.mot(Vector2(798,753 if f.sillage else 760),("Poursuivre  ·  " if offre.poursuite else "Cap sur  ·  ")+offre.nom,24,IVOIRE,v.titre,true)
@@ -549,7 +587,8 @@ func insigne(v,p: Vector2):
 
 func fiche(v,f: Dictionary):
 	var j = v.jeu
-	cadre(v,Rect2(24,432,432,443),true)
+	v.ecrin(Rect2(24,288,432,587))
+	voiles.panorama(v,f)
 	v.mot(Vector2(46,467),"MARINE ROYALE",16,SABLE,v.titre)
 	if escadres.size()>1:
 		v.bouton(Rect2(213,444,124,31),"mer:autre","Autre flotte  ›",false,14)
@@ -826,3 +865,55 @@ func chantier(v):
 			v.mot(Vector2(514,y+45),"%d jours   ·   %s"%[s.jours,s.besoin],15,PALE)
 			v.bouton(Rect2(884,y+8,201,41),"mer:construire:"+s.id,"Commander  ·  %d or"%s.cout)
 		y+=63
+
+# Registre en lecture seule. Un clic transmet une demande d’aperçu,
+# jamais une commande de navigation ni un changement de mode.
+func page_escales(v,f: Dictionary):
+	var r := Rect2(475,166,672,709)
+	v.ecrin(r)
+	v.icone("marine",Vector2(519,202),32)
+	v.mot(Vector2(551,211),"Escales du royaume",26,IVOIRE,v.titre)
+	v.bouton(Rect2(988,186,136,37),"mer:annuler","Fermer  ·  E",false,15)
+	var mode := "Cabotage" if f.mode=="cote" else "Haute mer"
+	v.mot(Vector2(499,251),"%s   ·   %s   ·   %d ports possibles"%[court(v,f.nom,246),mode,ports.size()],16,TURQUOISE,v.gras)
+	v.draw_line(Vector2(499,268),Vector2(1123,268),TRAIT)
+	v.mot(Vector2(503,296),"PORT",13,SABLE,v.gras)
+	for o in [["cote","CABOTAGE",732],["large","HAUTE MER",864]]:
+		v.mot(Vector2(o[2],296),o[1],13,TURQUOISE if f.mode==o[0] else PALE,v.gras,true)
+	v.mot(Vector2(1028,296),"MARGE D’EAU",13,SABLE,v.gras,true)
+	for index in range(feuillet*7,mini(ports.size(),(feuillet+1)*7)):
+		var p: Dictionary=ports[index]
+		var y := 307+59*(index%7)
+		var ligne_port := Rect2(495,y,632,54)
+		var cle: String="mer:port:"+p.id
+		var dispo: bool=p[f.mode]!=null
+		if dispo and v.jeu.survol==cle:
+			v.boite(ligne_port,Color("2c4950"),SABLE,4)
+		elif index%2==feuillet%2:
+			v.boite(ligne_port,Color("16313b"),Color.TRANSPARENT,3)
+		v.mot(Vector2(505,y+33),v.jeu.armees.court(v,p.nom,153,17,v.titre),17,IVOIRE,v.titre)
+		for m in ["cote","large"]:
+			var x := 732 if m=="cote" else 864
+			var a=p[m]
+			if a==null:
+				v.mot(Vector2(x,y+32),"—",15,PALE,v.texte,true)
+				continue
+			v.mot(Vector2(x,y+23),("%.1f j"%a.jours).replace(".",","),17,TURQUOISE if f.mode==m else IVOIRE,v.gras,true)
+			v.mot(Vector2(x,y+43),"%.0f km"%a.km,14,PALE,v.texte,true)
+		if dispo:
+			var marge: float=f.eau-p[f.mode].jours
+			v.mot(Vector2(1028,y+33),("%+.1f j"%marge).replace(".",","),16,Color("ff9777") if marge<0 else TURQUOISE,v.gras,true)
+			v.mot(Vector2(1112,y+34),"›",24,SABLE,v.titre,true)
+			v.zone(ligne_port,cle)
+		else:
+			v.mot(Vector2(1028,y+33),"Indisponible",14,PALE,v.texte,true)
+	if not ports:
+		v.mot(Vector2(811,503),"Aucun autre port de la Couronne en vue.",18,PALE,v.titre,true)
+	v.draw_line(Vector2(499,724),Vector2(1123,724),TRAIT)
+	v.mot(Vector2(503,753),"Durées estimées à l’allure actuelle, hors manœuvres au port.",15,PALE)
+	v.mot(Vector2(503,779),"Marge d’eau du mode actif sans ravitaillement. La côte peut la renouveler.",15,PALE)
+	v.mot(Vector2(503,830),"Choisir un port prépare le cap.",16,SABLE,v.gras)
+	if ports.size()>7:
+		v.mot(Vector2(1020,831),"%d / %d"%[feuillet+1,ceili(ports.size()/7.)],16,IVOIRE,v.gras,true)
+		v.bouton(Rect2(914,805,60,40),"mer:avant","‹",false,21)
+		v.bouton(Rect2(1065,805,60,40),"mer:apres","›",false,21)

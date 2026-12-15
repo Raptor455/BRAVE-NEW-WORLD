@@ -85,7 +85,7 @@ func obstacles(v) -> Array:
 	if jeu.courbes:
 		pris.append(Rect2(1105,160,411,88))
 	if jeu.marine.active:
-		pris.append(Rect2(14,420,450,465))
+		pris.append(Rect2(14,277,450,608))
 	else:
 		var dy: int=70*(clampi(jeu.troupes.size()-5*v.page_arm,2,5)-2)
 		pris.append(Rect2(8,657-dy,401,240+dy))
