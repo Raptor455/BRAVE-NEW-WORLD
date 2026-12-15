@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brave New World · Carnet de campagne V40</title>
+<style>
+*{box-sizing:border-box}
+:root{--nuit:#0b1920;--tissu:#142933;--filet:#344952;--bleu:#b1d7d3;--or:#e8c184;--papier:#fff2d4;--note:#c1d1d0;--trait:#776643}
+body{margin:0;font:16px/1.55 "Segoe UI",system-ui,sans-serif;background:var(--nuit);color:var(--papier)}
+main,header,footer,nav{width:min(1380px,92%);margin:auto}
+header{padding-top:2.3em;display:grid;grid-template-columns:1fr minmax(240px,26%);align-items:center;gap:3.4em}
+aside{border-left:1px solid var(--trait);padding-left:2.4em}
+aside strong{font:31px Georgia,serif;color:var(--or);letter-spacing:.01em}
+aside div{display:flex;gap:1em;align-items:baseline;border-bottom:1px solid var(--filet);padding:.7em 0}
+aside small{margin-left:auto}
+.lead{max-width:77ch}
+#issues{margin-top:2em;background:#10232c;border:1px solid var(--filet);padding:1.2em 1.5em}
+#issues .barre{margin:.6em 0 0}
+#issues h3{font-size:1.65em}
+#issuePhoto{margin:1em 0}
+#issuePhoto img{max-width:100%;display:block}
+#deltas{display:grid;grid-template-columns:repeat(4,1fr);gap:1em}
+#deltas div{border-left:1px solid var(--trait);padding:0 .9em}
+#deltas small{display:block}
+#deltas strong{display:block;font:26px Georgia,serif;color:var(--papier)}
+#deltas span{font-size:13px;color:var(--bleu)}
+@media(max-width:1040px){aside{display:none}header{grid-template-columns:1fr;gap:0}#deltas{grid-template-columns:repeat(2,1fr)}}
+nav{display:flex;align-items:center;gap:1.6em;flex-wrap:wrap;border-bottom:1px solid var(--trait);padding:1em 0}
+nav strong{font:17px Georgia,serif;letter-spacing:.22em;margin-right:auto;color:var(--or)}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.13;text-wrap:balance;margin:.25em 0}
+h1{font-size:clamp(32px,4.6vw,72px)}
+h2{font-size:clamp(27px,3.2vw,46px)}
+h3{font-size:24px}
+p{color:var(--note);margin:.6em 0}
+header p{font-size:17px;max-width:78ch;margin:1em 0}
+a{color:var(--bleu);text-underline-offset:4px}
+nav a{text-decoration:none}
+a:hover{color:var(--or)}
+i{color:var(--or);font:600 12px/1.5 "Segoe UI",sans-serif;letter-spacing:.17em;text-transform:uppercase}
+section{margin:3em 0 0;padding:2em 0 0;border-top:1px solid var(--trait)}
+.barre{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:.9em 0}
+button,select{background:var(--tissu);color:var(--papier);border:1px solid var(--filet);padding:.66em 1.1em;border-radius:4px;font:600 15px "Segoe UI",sans-serif;cursor:pointer}
+button:hover,select:hover{border-color:var(--or)}
+[aria-pressed=true]{background:var(--or);color:var(--nuit)}
+:focus-visible{outline:3px solid var(--bleu);outline-offset:3px}
+figure{margin:0}
+.viewer{position:relative;aspect-ratio:16/9;overflow:hidden;background:#132329;box-shadow:0 12px 22px #0003;border:1px solid var(--trait)}
+.viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tag{position:absolute;bottom:3%;border:1px solid var(--trait);background:#09171fea;padding:.45em 1em;border-radius:3px;pointer-events:none}
+#nouveau{position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos,42%))}
+#ligne{pointer-events:none;position:absolute;top:0;bottom:0;left:var(--pos,42%);border-left:2px solid #ffe7ae;box-shadow:0 0 7px #000}
+#ligne::after{content:"◂  ▸";position:absolute;top:50%;transform:translate(-50%,-50%);font-size:21px;color:#071719;border-radius:25px;background:var(--or);width:49px;text-align:center}
+#glisse{opacity:0;cursor:ew-resize;width:100%;height:100%;position:absolute;inset:0;margin:0}
+#glisse:focus-visible~#ligne{border-color:white;border-left-width:4px}
+#avant{left:2%}
+#apres{right:2%}
+figcaption,small{font-size:14px;color:var(--note)}
+figcaption{margin-top:.85em}
+.grille{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:1.8em}
+article{align-self:center}
+article p{margin:1em 0}
+#pages{display:flex;gap:.6em;overflow:auto;padding:.5em 0;scrollbar-color:var(--trait) var(--nuit);margin-top:.8em}
+#pages button{white-space:nowrap}
+b{color:var(--or)}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:2em;padding-top:1.3em}
+.info div{border-top:2px solid var(--filet);padding:.8em 0}
+.table{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.7em 0 1.4em;text-align:right}
+td,th{padding:.82em;border-bottom:1px solid var(--filet);white-space:nowrap}
+th{color:var(--or)}
+td:first-child,th:first-child{text-align:left}
+td:last-child{background:#192f36;color:#d1ebe5}
+footer{margin-top:2em;border-top:1px solid var(--trait);padding:2em 0;font-size:14px;color:var(--note)}
+kbd{display:inline-block;font:600 14px "Segoe UI",sans-serif;border:1px solid #537077;padding:.12em .38em;color:var(--papier);border-radius:4px}
+@media(max-width:940px){.grille{grid-template-columns:1fr}article p{margin:.5em 0}.tag{font-size:12px}nav{gap:.7em}nav strong{width:100%}.barre{gap:.35em}button{padding:.55em .7em}section{margin-top:2em}}
+</style>
+<nav><strong>BRAVE NEW WORLD</strong><a href="#carte">Carte</a><a href="#recit">Décisions</a><a href="#mesures">Mesures</a><a href="#essais">Contrôles</a></nav>
+<header>
+<div><i>Édition d’essai V40 &nbsp; / &nbsp; France &nbsp; / &nbsp; 1er mars 1607</i>
+<h1>De Paris aux deux mers</h1>
+<p>Commencez en pause à Paris. Choisissez une route pour Sully, financez les moulins ou le recrutement, puis suivez une armée ou une escadre jusqu’à son retour. Ce carnet rassemble des captures de plusieurs parties de test.</p>
+<small>Windows 64 bits &nbsp; · &nbsp; Godot 4.7.2 &nbsp; · &nbsp; Simulation de la campagne 1607 dans Chromium hors ligne &nbsp; · &nbsp; Jeu stable préservé</small></div>
+<aside><i>Campagne de 1607</i><div><strong>186</strong><small>villes repérées</small></div><div><strong>19 208</strong><small>points côtiers testés</small></div><div><strong>3 mois</strong><small>joués jusqu’en juin</small></div></aside>
+</header>
+<main>
+<section id="carte">
+<i>01 &nbsp; / &nbsp; Paris à trois échelles</i>
+<h2>Comparer les cartes</h2>
+<div class="barre" id="echelles">
+<button data-z="0.38">Europe ×0,38</button><button data-z="3">Paris ×3</button><button data-z="64">Quartiers ×64</button>
+<label style="margin-left:auto">À gauche &nbsp; <select id="base"><option value="web">Jeu Web</option><option value="v31">Godot V31</option></select></label>
+</div>
+<figure><div id="comparaison" class="viewer">
+<img id="ancien" alt="Carte de référence à la même échelle">
+<img id="nouveau" alt="Campagne Godot V40 au même point">
+<span id="avant" class="tag"></span><span id="apres" class="tag">Godot V40</span>
+<input type="range" aria-label="Part de la référence visible" id="glisse" min="0" max="100" value="42">
+<div id="ligne"></div>
+</div><figcaption>Déplacez la séparation à la souris ou avec les flèches. Même centre géographique et même grossissement, nord en haut. Captures intégrales de 1 600 × 900, prises en pause en dehors du chronométrage.</figcaption></figure>
+</section>
+<section id="recit"><i>02 &nbsp; / &nbsp; Sur le terrain</i><h2>Les décisions du joueur</h2>
+<div class="barre" id="rubriques"></div>
+<div class="grille">
+<figure><div class="viewer"><a id="original" target="_blank" rel="noopener"><img id="image" alt=""></a></div></figure>
+<article aria-live="polite">
+<i id="date"></i><h3 id="titre"></h3><p id="suite"></p>
+<p><b id="touche"></b></p><a id="source" target="_blank" rel="noopener">Ouvrir la capture entière ↗</a>
+<div class="barre"><button id="precedent" aria-label="Précédente">←</button><small id="indice"></small><button id="suivant" aria-label="Suivante">→</button></div>
+</article>
+</div>
+<div id="pages"></div>
+<div id="issues">
+<i>Deux campagnes &nbsp; / &nbsp; Lyon ×3 &nbsp; / &nbsp; Mars 1607</i>
+<h3>Chambéry, donner l’assaut ou patienter ?</h3>
+<p class="lead">Au départ de Lyon, Lesdiguières commande 4 700 hommes. Dans les deux parties, il arrive face à une garnison de 720 hommes le 6 mars. Comparez les conséquences en conservant le même cadrage.</p>
+<div id="options" class="barre"></div>
+<figure id="issuePhoto"><a id="plein" target="_blank" rel="noopener"><img loading="lazy" id="ville" alt="Résultat du siège dans la campagne" width="1600" height="900" style="width:100%;height:auto"></a></figure>
+<div id="deltas" aria-live="polite"></div>
+<p>Ces deux essais illustrent le prix du temps. La garnison qui rationne ses vivres retarde la reddition de cinq jours. L’issue du combat dépend du déroulement de la bataille. Un autre assaut a échoué.</p>
+</div>
+</section>
+<section id="mesures"><i>03 &nbsp; / &nbsp; Quatre séquences</i><h2>La marche et le zoom</h2>
+<p id="resume"></p>
+<div class="barre" id="cas"></div>
+<div class="table"><table><thead><tr><th id="legende"></th><th>Web · Chromium</th><th>Godot · V40 candidate</th></tr></thead><tbody id="chiffres"></tbody></table></div>
+<p id="detail"></p><p id="memoire"></p>
+<p>Trois passages de 60 secondes par cas et par moteur. Ordre des moteurs inversé au deuxième passage. Pause et inversions mesurées sur la boucle interne, car le Web peut ne rien dessiner à l’arrêt. Pour les marches, les intervalles séparent deux rappels après dessin côté Web et deux fins de rendu côté Godot. Le premier mouvement est le premier changement de zoom relevé après la commande programmée. Sur les deux marches, il intervient en médiane après 15,2 ms côté Web et 22,4 ms côté Godot. La régularité du rendu s’améliore, la réaction initiale reste à travailler.</p>
+<p>Les deux sondes ne mesurent ni la présentation physique de chaque image ni le délai d’une souris réelle. L’animation et les détails du décor diffèrent. Les relevés portent sur une copie vérifiée du ZIP final. Ils ne suffisent pas à établir une supériorité à détail égal.</p>
+<small>Core i9-13900HK · RTX 4090 Laptop · Pilote 621.40 · Écran à 240 Hz · Godot OpenGL 3.3, limite de 60 images/s · Chromium 153 sans fenêtre · 1 600 × 900. <a href="mesures/cadences-v40.json">Consulter le calcul</a> ou <a href="mesures/parcours-cadences.json">les séquences</a>.</small>
+</section>
+<section id="essais">
+<i>04 &nbsp; / &nbsp; Continuité</i>
+<h2>Ce que couvre cette édition</h2>
+<div class="info">
+<div><h3>Parcours de contrôle</h3>
+<p>Extrayez la totalité de l’archive puis ouvrez <b>Jouer.cmd</b>. Le moteur prépare les ordres pendant quelques secondes. Faites un clic droit sur Rouen puis <kbd>Tab</kbd> pour comparer les trajets et <kbd>Entrée</kbd> pour confirmer. <kbd>Espace</kbd> lance le temps. <kbd>F1</kbd> affiche les commandes.</p>
+<p><a href="Lisez-moi.txt">Lire le guide du joueur</a></p></div>
+<div><h3>Retrouver une partie</h3>
+<p><kbd>F5</kbd> enregistre un point de reprise et <kbd>F9</kbd> demande confirmation avant chargement. <kbd>F2</kbd> exporte une copie ou inspecte Archives/Importer.json. Quatre copies d’essai ont été relues. Les deux campagnes Web ont été réexportées puis reprises dans leur version d’origine. Utilisez exclusivement des copies de confiance.</p>
+<p>France solo 1607, hors bataille et avant la fin de partie. <a href="mesures/archives.json">Voir les contrôles</a>.</p></div>
+<div><h3>Jouer ensemble</h3>
+<p><b>Coop.cmd</b> ouvre deux postes sur un même PC. L’hôte commande Sully et l’invité Lesdiguières. Les deux fenêtres ont retrouvé les mêmes effectifs et positions le 3 mars. L’hôte peut sauvegarder après le départ de son partenaire.</p>
+<p>Le contrôle entre deux puissances distinctes utilise le protocole local du jeu Web. Les salons Internet restent dans le jeu stable.</p></div>
+<div><h3>Diffusion</h3><p>Les essais de mise à jour et de retour V31 → V40 → V31 utilisent des répertoires de test isolés. L’édition portable reste séparée du canal F10. Les autres scénarios, le jeu en capitaine libre et une partie des commandes du navigateur restent à migrer.</p><p><a href="mesures/validation.json">Voir le retour arrière</a> · <a href="archive.sha256">Empreinte du ZIP</a></p></div>
+</div>
+</section>
+</main>
+<footer>BRAVE NEW WORLD &nbsp; / &nbsp; Campagne de 1607 &nbsp; · &nbsp; Base Git 774dfb0 &nbsp; · &nbsp; Captures et relevés originaux en jeu &nbsp; · &nbsp; Aucune ressource distante.</footer>
+<script>
+'use strict';
+const dossier=/*DONNEES*/null;
+const $=id=>document.getElementById(id);
+const donnees=dossier.cadences;
+const fr=x=>x.toLocaleString('fr-FR',{maximumFractionDigits:2});
+const ms=x=>fr(x)+' ms';
+let z='3';
+function comparer(){
+ $('ancien').src='images/'+$('base').value+'-'+z+'.png';
+ $('nouveau').src='images/godot-'+z+'.png';
+ $('avant').textContent=$('base').selectedOptions[0].text;
+ for(const b of $('echelles').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.z===z);
+}
+$('glisse').oninput=()=>{$('comparaison').style.setProperty('--pos',$('glisse').value+'%');$('avant').hidden=$('glisse').value<15;$('apres').hidden=$('glisse').value>85};
+$('base').onchange=comparer;
+for(const b of $('echelles').querySelectorAll('button'))b.onclick=()=>{z=b.dataset.z;comparer()};
+comparer();
+function choix(id,options,changer){
+ const boutons=[];
+ for(const [cle,nom] of Object.entries(options)){
+  const b=document.createElement('button');b.textContent=nom;boutons.push(b);
+  b.onclick=()=>{boutons.forEach(t=>t.setAttribute('aria-pressed',t===b));changer(cle)};
+  $(id).appendChild(b);
+ }
+ boutons[0].click();
+}
+let groupe=[],index=0;
+function montrer(i){
+ index=(i+groupe.length)%groupe.length;
+ const [src,date,titre,suite,touche]=groupe[index];
+ $('image').src=$('original').href=$('source').href='images/'+src+'.png';
+ $('image').alt=titre;
+ $('date').textContent=date;$('titre').textContent=titre;$('suite').textContent=suite;$('touche').textContent=touche;
+ $('indice').textContent=(index+1)+' sur '+groupe.length;
+ Array.from($('pages').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===index));
+ const b=$('pages').children[index];$('pages').scrollLeft=b.offsetLeft-$('pages').offsetLeft-5;
+}
+choix('rubriques',Object.fromEntries(Object.keys(dossier.groupes).map(k=>[k,k])),k=>{
+ groupe=dossier.groupes[k];$('pages').replaceChildren();
+ groupe.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p[2];b.onclick=()=>montrer(i);$('pages').appendChild(b)});
+ montrer(0);
+});
+$('precedent').onclick=()=>montrer(index-1);$('suivant').onclick=()=>montrer(index+1);
+choix('options',{assaut:'Assaut du 6 mars',attente:'Reddition du 26 mars'},c=>{
+ const a=c==='assaut';
+ $('plein').href=$('ville').src='images/batailles-'+(a?'chambery-apres':'attente-chambery-reddition')+'.png';
+ $('deltas').replaceChildren();
+ for(const [titre,note,ecart] of [
+  ['Prise de la ville',a?'6 mars':'26 mars',a?'20 jours plus tôt':'20 jours plus tard'],
+  ['Effectif de Lesdiguières',a?'2 562':'4 656',a?'4 régiments':'5 régiments'],
+  ['Réserve de vivres',a?'35 jours':'15 jours',a?'20 jours de plus':'20 jours de moins'],
+  ['Trésor royal',a?'720 or':'700 or',a?'+20 or':'inchangé']
+ ]){
+  const d=document.createElement('div');
+  for(const [tag,texte] of [['small',titre],['strong',note],['span',ecart]]){const e=document.createElement(tag);e.textContent=texte;d.appendChild(e)}
+  $('deltas').appendChild(d);
+ }
+});
+const web=donnees.web,godot=donnees.godot;
+$('resume').textContent='Deux colonnes à vitesse normale sous la pluie à Paris. Sur les trois passages réunis, 95 % des intervalles mesurés restent sous '+ms(godot.marche.ensemble.x1.p95)+' dans Godot et '+ms(web.marche.ensemble.x1.p95)+' sur le Web.';
+$('memoire').textContent='La campagne a accepté les ordres après '+godot.ouvertureMs.map(t=>fr(t/1000)).join(' · ')+' s sur les trois démarrages de contrôle Godot. Après 30 secondes, médiane de '+fr(godot.memoireMio.p50)+' Mio dans Godot et '+fr(web.memoireMio.p50)+' Mio sur le Web, en additionnant les ensembles de travail des processus observés. Des pages partagées peuvent être comptées plusieurs fois.';
+choix('cas',{marche:'Deux marches ×1',rapide:'Deux marches ×4',temps:'Temps ×10',pause:'En pause',brusque:'Inversions'},c=>{
+ const k=c==='rapide'?'marche':c;
+ const serie=({marche:'x1',rapide:'x4',temps:'x10'})[c]||'boucle';
+ const v=[web[k],godot[k]],l=v.map(x=>x.ensemble[serie]);
+ $('legende').textContent=serie==='boucle'?'Boucle interne':'Intervalles en marche';
+ $('chiffres').replaceChildren();
+ const ligne=(titre,x)=>{const tr=$('chiffres').insertRow();for(const t of [titre,...x])tr.insertCell().textContent=t};
+ ligne('Observations',l.map(a=>fr(a.n)));
+ for(const [cle,nom] of [['p50','Médiane'],['p95','95ᵉ centile'],['p99','99ᵉ centile'],['max','Maximum']])ligne(nom,l.map(a=>ms(a[cle])));
+ ligne('Au-delà de 33,4 / 50 / 100 ms',l.map(a=>[a.plus33,a.plus50,a.plus100].map(fr).join(' / ')));
+ ligne('Blocages de 250 ms ou plus',l.map(a=>fr(a.blocages)));
+ ligne('Premier mouvement du zoom, médiane',v.map(a=>ms(a.ensemble.premier.p50)));
+ ligne('Dérive maximale du centre',v.map(a=>fr(a.derive)+' px'));
+ if(c==='marche'){
+   ligne('95ᵉ centile par passage',v.map(a=>a.passages.map(s=>fr(s.x1.p95)).join(' · ')+' ms'));
+   ligne('Durée d’un jour à ×1',v.map(a=>a.jourNormalMs.map(t=>fr(t/1000)).join(' · ')+' s'));
+   ligne('Aller-retour des pas, médiane',['Interne',ms(godot.marche.ensemble.allerRetour.p50)]);
+   ligne('Calcul des pas, médiane',['Non isolé',ms(godot.marche.ensemble.calcul.p50)]);
+ }
+ if(serie!=='boucle')ligne('Jours simulés par passage, toutes vitesses',v.map(a=>a.jours.map(fr).join(' · ')));
+ $('detail').textContent='Les commandes de zoom couvrent toute la séquence. La simulation suit le temps écoulé, y compris lors des changements de vitesse. Les arrivées sont vérifiées séparément au même pas de 1/64 de jour.';
+});
+</script>
+</html>

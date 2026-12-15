@@ -28,6 +28,10 @@ la version stable. Une décision de diffusion demande une validation séparée.
 | V39 · Continuité | session.gd, outils/archives.cjs, synchro.cjs, versions.py | import sur copie, coopération et retour arrière |
 | V40 · Conditionnement | outils/portable.py, JOUER.txt | ouverture hors ligne, empreintes et version précédente conservée |
 
+Le [bilan V40](BILAN-V40.md) distingue les essais réalisés dans le jeu de
+référence, la scène Godot et les deux lanceurs de l’édition Windows. Les
+mesures dont le nom commence par `v40` s’appliquent à cette édition.
+
 ## Une seule campagne
 
 Godot 4.7.2 standard, en compatibilité OpenGL, gère les entrées, la carte,
@@ -114,9 +118,34 @@ hors bataille. Le serveur d’essai de deux puissances est limité à la boucle
 locale. Il vérifie le protocole du jeu d’origine. La coopération de deux postes
 Godot porte sur une seule France.
 
+## Refaire les mesures de la V40
+
+Travailler sur une extraction distincte de l’édition portable. Copier
+`outils/reference.cjs` à côté de `Campagne/outils/campagne.cjs` dans cette
+extraction. Employer un dossier de relevés et un profil neufs. Le script
+alterne les moteurs et n’ouvre pas le jeu installé. Il passe l’option de
+contrôle hors écran aux exemplaires du jeu.
+
+```powershell
+$racine = (Resolve-Path ".").Path
+$campagne = (Resolve-Path "$extraction/Campagne").Path
+Copy-Item -LiteralPath "$racine/outils/reference.cjs" -Destination "$campagne/outils"
+& "$racine/outils/cadences.ps1" -Projet $campagne -Rapport "$rapports/cadences-finales" -Profil $profil
+node outils/bilan-cadences.cjs "$rapports/cadences-finales"
+```
+
+Les jeux de données du carnet local sont conservés avec les captures.
+`outils/dossier.py` reconstitue le carnet de cette livraison à partir des deux
+dossiers de rapports et de l’édition testée. Les issues de bataille peuvent
+changer dans une nouvelle partie. Le carnet compare les résultats réellement
+constatés, avec des contrôles pour éviter de présenter une autre partie sous
+les mêmes légendes.
+
+## Historique de la V31
+
 Les mesures de performance correspondent au moteur et au banc testés.
 Une trame de rendu n’atteste pas de la présentation physique à l’écran.
-Le dossier `mesures` et les chiffres ci-dessous sont ceux de la **V31**
+Les autres fichiers de `mesures` et les chiffres ci-dessous sont ceux de la **V31**
 sur une carte précalculée. Ils sont conservés comme historique.
 
 ## Première comparaison locale
