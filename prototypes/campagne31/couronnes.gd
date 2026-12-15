@@ -14,7 +14,11 @@ const CONSEILS := [
 	"Une ambassade prend trois clôtures. Le conseil G permet de proposer d’autres traités.",
 	"F4 puis Québec et F6 pour guider Champlain. Une pénurie freine l’arrivée des familles."
 ]
-var volet := 111
+var volet := 114
+var strategie := true
+
+func synthese() -> bool:
+	return strategie and volet in [112,113,114]
 var dossier := {}
 var feuille := 0
 var attente := false
@@ -28,6 +32,9 @@ func _ready():
 	visible=false
 
 func ouvrir():
+	if not str(jeu.campagne.get("alerte130","")).is_empty():
+		volet=112
+		strategie=true
 	jeu.rythme(0)
 	jeu.annuler()
 	jeu.cartes.effacer()
@@ -45,7 +52,7 @@ func consulter(v: int,id: String="",acte: String=""):
 	carte_locale=false
 	volet=v
 	attente=true
-	jeu.pont.ajouter({"type":"couronnes120","volet":v,"id":id,"action":acte,"numero":dossier.get("numero",0)})
+	jeu.pont.ajouter({"type":"couronnes120","volet":v,"strategie":synthese(),"id":id,"action":acte,"numero":dossier.get("numero",0)})
 	queue_redraw()
 
 func recevoir(r: Dictionary):
@@ -98,6 +105,9 @@ func entree(e):
 	elif k in ["suite","avant"]:
 		feuille=clampi(feuille+(1 if k=="suite" else -1),0,derniere())
 		signature=""
+	elif k=="niveau":
+		strategie=not strategie
+		consulter(volet)
 	elif k.begins_with("onglet:"):
 		consulter(int(k.substr(7)))
 	elif k.begins_with("ligne:"):
@@ -200,7 +210,10 @@ func _draw():
 	bouton(Rect2(1150,79,165,42),"aide","Guide du dossier",aide_locale,16)
 	bouton(Rect2(1328,79,186,42),"retour","Retour   ·   Échap",false,16)
 	for i in 8:
-		bouton(Rect2(83+180*i,156,172,43),"onglet:"+str(111+i),NOMS[i],volet==111+i,17)
+		var libelle: String=({1:"Conseil",2:"Intendance",3:"Marchés"}.get(i,NOMS[i]) if strategie else NOMS[i])
+		bouton(Rect2(83+180*i,156,172,43),"onglet:"+str(111+i),libelle,volet==111+i,17)
+	if volet in [112,113,114]:
+		bouton(Rect2(891,79,243,42),"niveau",("Voir les provinces" if volet==112 else "Gérer les dépôts" if volet==113 else "Voir les échanges") if strategie else "Revenir à la synthèse",false,16)
 	if attente:
 		mot(Vector2(800,430),"Consultation des registres…",28,IVOIRE,titre,true)
 		return
@@ -209,7 +222,8 @@ func _draw():
 	for ligne in lignes:
 		if str(ligne.id)==dossier.id:
 			choix=str(ligne.nom)
-	mot(Vector2(89,247),"DOSSIERS    /    "+str(lignes.size()),15,accent,gras)
+	var nom_liste: String={112:"DÉCISIONS",113:"ARMÉES",114:"BASSINS"}.get(volet,"DOSSIERS") if synthese() else "DOSSIERS"
+	mot(Vector2(89,247),nom_liste+"    /    "+str(lignes.size()),15,accent,gras)
 	for i in range(feuille*6,mini(lignes.size(),feuille*6+6)):
 		var l: Dictionary=lignes[i]
 		var y:=269+(i%6)*78
@@ -256,7 +270,9 @@ func _draw():
 			mot(Vector2(x+12,296),abrege(str(t.nom).to_upper(),165,14,gras),14,PALE,gras)
 			mot(Vector2(x+12,329),abrege(t.valeur,165,22,titre),22,IVOIRE,titre)
 		var valeurs: Array=dossier.get("serie",[])
-		bloc(Vector2(739,374),str(dossier.get("detail","")),763,16 if valeurs.size()>1 else 17,IVOIRE,4 if valeurs.size()>1 else 7)
+		bloc(Vector2(739,374),str(dossier.get("detail","")),763,16 if valeurs.size()>1 else 17,IVOIRE,4 if valeurs.size()>1 or synthese() else 7)
+		if synthese():
+			resume130()
 		tendances(valeurs,accent)
 		for i in mini(4,dossier.get("actions",[]).size()):
 			var a: Dictionary=dossier.actions[i]
@@ -276,4 +292,31 @@ func _draw():
 		info="Cliquez de nouveau sur l’ordre pour le signer.    ·    Échap pour annuler."
 	if aide_locale:
 		info=CONSEILS[volet-111]
+		if synthese():
+			info={112:"Choisissez un mandat. Les provinces restent accessibles en haut du conseil.",113:"L’intendant puise dans les dépôts à 12 jours de vivres, ou 18 en hiver. Reprenez la main pour suspendre ses envois.",114:"Les ports, le commerce et la flotte donnent de l’influence. Une charte transforme votre part en revenus."}[volet]
 	mot(Vector2(800,828),abrege(info,1410,17,texte),17,accent if signature!="" or aide_locale else PALE,texte,true)
+
+func resume130():
+	if volet==114:
+		jeu.marine.navire(self,Vector2(815,126),1.15,1,OR,0.0)
+		var x:=739.0
+		var parts: Array=dossier.get("parts",[])
+		var teintes: Dictionary={"fra":"649ee0","ang":"d4776b","esp":"edc065","por":"6db498","hol":"d58c48","sue":"9a8cce","dan":"b75c88"}
+		for i in parts.size():
+			var t: Dictionary=parts[i]
+			var couleur:=Color(teintes.get(t.pays,"819da3"))
+			var w:=760.0*float(t.part)/100.0
+			draw_rect(Rect2(x,452,maxf(1,w-2),15),couleur)
+			x+=w
+			if i<8:
+				var p:=Vector2(740+(i%4)*192,490+int(i/4.0)*23)
+				draw_circle(p+Vector2(5,-5),5,couleur)
+				mot(p+Vector2(16,0),abrege(t.nom,116,14,texte),14,IVOIRE,texte)
+				mot(p+Vector2(139,0),str(floori(t.part))+" %",14,couleur,gras)
+	elif volet==113 and dossier.has("jours"):
+		var couleur:=Color(["84cda4","e0c975","e29d60","eb7567","c483a1"][int(dossier.niveau)])
+		var total:=int(dossier.jours)
+		for i in 35:
+			draw_rect(Rect2(741+i*21.6,455,18,16),couleur if i<total else TRAIT)
+		mot(Vector2(740,501),"Autonomie actuelle   ·   "+str(total)+" jours",16,couleur,gras)
+		mot(Vector2(1205,501),"Une graduation par jour",15,PALE,texte)

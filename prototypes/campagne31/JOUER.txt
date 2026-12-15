@@ -1,4 +1,4 @@
-BRAVE NEW WORLD    /    V120   •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+BRAVE NEW WORLD    /    V130   •    ÉDITION D’ESSAI GODOT POUR WINDOWS
 France    •    1er mars 1607    •    Campagne hors ligne
 
 Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
@@ -7,12 +7,26 @@ quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
 F1 ouvre le livre illustré. Les flèches parcourent les six chapitres,
 Tab affiche les commandes. F2 ouvre le menu Partie.
 
-LE POIDS DES COURONNES    •    F8    •    Couronne en solo
+LE CONSEIL DU ROYAUME    •    F8    •    Couronne en solo
 
 La campagne passe en pause. Choisissez un dossier avec les onglets ou les
 flèches gauche et droite. La molette change de page. Sélectionnez une ligne,
 puis un ordre. Le deuxième clic sur le même ordre le signe. Échap annule
 la signature ou revient à la carte. « Guide du dossier » donne un conseil.
+
+Marchés     Comparez six bassins. Affectez votre flotte civile à un seul
+            bassin et fondez une compagnie pour percevoir des dividendes.
+            Le monopole commence à 60 % et augmente les dividendes de moitié.
+Intendance  Les envois sont délégués par défaut. L’intendant utilise les
+            stocks accessibles à 12 jours de vivres, ou 18 en hiver.
+            « Prendre la main » suspend les prochains envois du chef.
+Conseil     Confiez une réforme par mois à l’intendant. Les dilemmes
+            signalés par « Décision · F8 » expirent à la clôture suivante.
+
+Les boutons en haut de ces trois onglets ouvrent le détail des échanges,
+des dépôts et des provinces. « Revenir à la synthèse » rétablit la vue
+stratégique. F8 est réservé aux couronnes en solo. Le mode capitaine
+reste accessible depuis le départ. Les chartes commerciales sont civiles.
 
 Trésor      Comparez les douze prochains mois. Vérifiez les intérêts et la
             première clôture déficitaire avant de lever des fonds.

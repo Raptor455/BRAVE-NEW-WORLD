@@ -16,6 +16,7 @@ function installer(){
     if(!S.over&&Math.floor(S.day/30)>m&&window.bnwNatif55&&S.hum.length===1&&ME()!=='franc'){
       window.mois113?.();
       window.mois116?.();
+      window.cloture130?.();
       for(const [key,mission] of Object.entries(S.missions117||{})){
         if(jour()<mission.fin)continue;
         delete S.missions117[key];

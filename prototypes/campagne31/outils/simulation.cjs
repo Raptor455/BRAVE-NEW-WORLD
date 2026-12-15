@@ -44,7 +44,7 @@ function installer() {
   // La simulation ne fabrique plus d'images de terrain à la demande.
   let godot=false,solo=false;
   window.passerEnGodot=(natif=false,local=false)=>{
-    godot=natif;solo=natif&&local;window.bnwNatif55=natif;
+    godot=natif;solo=natif&&local;window.bnwNatif55=natif;window.solo130=solo;
     imageCarte=()=>{};drawDynamic=()=>{};
   };
   // Seuls les chefs du joueur solo fournissent des segments au moteur natif.
@@ -167,7 +167,10 @@ function installer() {
       if(!n||n.col||ownerN(n.i)!==ME()||!terrain(pos(n))||!exKnown(ME(),n.x,n.y))return [];
       return [{id,genre:a.g,nom:marches22.travaux[a.g],fin:a.fin}];
     });
-    if(solo)r.segments53=segments();
+    if(solo){
+      r.segments53=segments();
+      r.alerte130=window.alerte130?.()||'';
+    }
     window.flottes40(r,proj,terrain);
     if(window.colonnes35)window.colonnes35(r,complet);
     return r;
@@ -228,7 +231,7 @@ function installer() {
       if(!solo||ME()==='franc'||S.hum.length!==1||!Number.isInteger(req.volet)||req.volet<111||req.volet>118)
         return {schema:1,refus:'Conseil réservé aux couronnes en solo.'};
       const dossier=window.conseil120(req);
-      if(req.action&&req.volet===112)dernierJour=-1;
+      if(req.action&&[112,113,114].includes(req.volet))dernierJour=-1;
       return {...etat(false),dossier};
     }
     if(req.type==='marine')return window.marine40(req,etat,proj);
@@ -271,7 +274,7 @@ async function connecter({ev,page}){
   await ev('('+require('./armees.cjs').installerArmees+')()');
   await ev('('+require('./marine.cjs').installerMarine+')()');
   await ev('('+require('./conseil.cjs').installer+')()');
-  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs')])
+  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs'),require('./strategie130.cjs')])
     await ev('('+m.installer+')()');
   for(const m of [require('./buts.cjs'),require('./depart.cjs'),require('./registres.cjs')])
     await ev('('+m.installer+')()');

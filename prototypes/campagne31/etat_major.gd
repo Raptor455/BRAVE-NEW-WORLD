@@ -673,7 +673,8 @@ func navigation():
 			outil(Rect2(135,109,117,35),"buts","Buts %d · F3"%int(s.get("score",0)),s.get("alerte",false))
 		outil(Rect2(253,109,151,35),"bureaux","Registres · F7")
 		if not jeu.campagne.get("capitaine",false):
-			bouton(Rect2(406,109,158,35),"couronnes","Couronne · F8",false,16)
+			var dossier_urgent: bool=not str(jeu.campagne.get("alerte130","")).is_empty()
+			bouton(Rect2(406,109,158,35),"couronnes","Décision · F8" if dossier_urgent else "Couronne · F8",dossier_urgent,16)
 	elif not jeu.coop.is_empty():
 		var poste: String = "INVITÉ" if jeu.partenaire else "HÔTE"
 		mot(Vector2(32,112),("DEUX COURONNES   /   " if jeu.coop.get("couronnes",false) else "COOPÉRATION   /   ")+poste+"    ·    "+jeu.coop.nom.to_upper(),15,IVOIRE,gras,false,4)

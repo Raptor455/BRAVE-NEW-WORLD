@@ -22,6 +22,7 @@ func essai():
 		return
 	var v=j.couronnes
 	v.volet=111
+	v.strategie=false
 	verifier(j.terrain.centre.distance_to(j.terrain.vec(j.villes["paris"].p))<.01,"Centrage initial à Paris")
 	await create_timer(.55).timeout
 	await capture("carte120")

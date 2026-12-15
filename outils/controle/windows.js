@@ -81,7 +81,8 @@ async function verifierGodot(executablePath,mode){
     const {verifier}=require('../../installeur/godot');
     await verifier(path.join(path.dirname(racine),'BNW-Godot'),AbortSignal.timeout(120000),()=>{},lot.godot);
     await p.click('#options');
-    assert.equal(await p.locator('dialog').isVisible(),true);
+    assert.equal(await p.getByRole('dialog',{name:'Sauvegardes et installation',exact:true}).isVisible(),true);
+    assert.equal(await p.locator('#salon').isVisible(),false);
     if(mode==='reprise'){
       // Lecture du profil hérité sur une page vide de la VM, sans inclure le jeu historique.
       const prev=JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'campagne.json'),'utf8'));
