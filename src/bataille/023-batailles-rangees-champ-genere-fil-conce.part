@@ -8,6 +8,8 @@
 (()=>{
   const RG=CT&&CT.rg;if(!RG||!RG.v)return;
   const K=G,BK=200*K;
+  const pays=!window.__villes&&!CAMP?.pvp&&CAMP?.st?.bnw===1607? paysages1607.identifier(CT.site):null;
+  const profil=paysages1607.familles[pays];
   /* --- relief : le sol peint (s'il n'y a pas d'image de la campagne) suit l'altitude réelle --- */
   {let lo=1e9;for(const v of RG.dem.h)if(v>-5)lo=Math.min(lo,v);
     try{for(let j=0;j<GNY;j++)for(let i=0;i<GNX;i++)HG[j*GNX+i]=hAt0(GX0+i*GS,GY0+j*GS)-lo+2;
@@ -70,6 +72,7 @@
     _mv(u,dt);slow(u,x0,y0)};
   const w0=u=>(u.dd||30)/2+12*K;
   function slow(u,x0,y0){let k=1;if(wet(u.x,u.y))k=.45;else if(inMarsh(u.x,u.y))k=u.T.kind==='eleph'?.25:.42;
+    else if(pays&&SOL&&(u.x!==x0||u.y!==y0))k=SOL.culture(u.x/K,u.y/K)?.[1]??1;
     if(k<1){u.x=x0+(u.x-x0)*k;u.y=y0+(u.y-y0)*k}}
   /* --- combat : gué, marais, pente --- */
   let ATT=null;
@@ -114,6 +117,13 @@
     const temperate=site&&Math.abs(site.lat)>=28;
     const autumn=temperate&&site.season==='Automne', winter=temperate&&site.season==='Hiver';
     const spring=temperate&&site.season==='Printemps';
+    // Les familles sont des conventions visuelles. On conserve la graine
+    // géographique, les routes, l'hydrographie et la grille de déplacement.
+    const campagne1607=!!site||CAMP?.st?.bnw===1607;
+    const plainePo=site?site.lat>=44&&site.lat<46.6&&site.lon>7&&site.lon<13.8:
+      campagne1607&&CAMP?.b?.title?.startsWith('Plaine du Pô');
+    const bocage=region==='manche',humide=region==='flandres';
+    const frange=profil?.marge??(plainePo?1.26:bocage?1.12:humide?1.17:.93);
     const hs=(a,b)=>hash(a|0,b|0),SEEDX=Math.round((CT.f?CT.f.cx:0)*7)%9973,SEEDY=Math.round((CT.f?CT.f.cy:0)*7)%9973;
     const hx=(a,b,k)=>hs(a*3+SEEDX+k*101+(site?.seed||0)%8191,b*3+SEEDY-k*57);
     const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
@@ -127,8 +137,8 @@
     /* couleur de fond : une image douce (8 m par point) : teinte du pays, sécheresse, ombrage du relief, vert près de l'eau */
     let BASE=null;
     function buildBase(){const c=document.createElement('canvas');c.width=GNX;c.height=GNY;const g=c.getContext('2d'),im=g.createImageData(GNX,GNY),d=im.data;
-      const A=winter?[128,128,106]:autumn?[130,125,77]:[102,124,76],
-        B=spring?[139,158,92]:winter?[162,153,128]:[170,156,100],
+      const A=winter?[128,128,106]:autumn?[130,125,77]:profil?.fond[0]||[102,124,76],
+        B=winter?[162,153,128]:profil?.fond[1]||(spring?[139,158,92]:[170,156,100]),
         DR=[191,161,111],GRN=[74,110,72],MT=[136,129,110],FL=[48,78,53],WET=[71,112,86];
       for(let j=0;j<GNY;j++)for(let i=0;i<GNX;i++){const x=GX0+i*GS,y=GY0+j*GS,n1=fbm(x*.0021+SEEDX,y*.0021),n2=fbm(x*.006+40,y*.006+SEEDY),n3=vnoise(x*.03,y*.03);
         let c=mix(A,B,n1);if(n2>.55)c=mix(c,DR,Math.min(1,(n2-.55)*2.4)*.7);if(n2<.42)c=mix(c,GRN,Math.min(1,(.42-n2)*3)*.75);
@@ -151,6 +161,22 @@
       g.putImageData(im,0,0);BASE=c}
     /* parcelles : les grands champs de la carte découpés en lanières, plus un petit terroir autour de chaque ferme */
     const PAR=[],FARM=[],PB=new Map();
+    let ilots=[];
+    const dessertes=new Map();
+    function surChemin(x,y,r){
+      const voies=dessertes.get(fk(Math.floor(x/256),Math.floor(y/256)));
+      return voies?.some(p=>segDist(x,y,p)<r)
+    }
+    function admis(x,y,r){
+      if(x<MX0+r||x>MX1-r||y<MY0+r||y>MY1-r||VIL&&Math.hypot(x-VIL.x,y-VIL.y)<VIL.r+r)return false;
+      if(roadDist(x,y)<r||rivD(x,y)<r||inMarsh(x*K,y*K)||seaAt(x,y)||inFo(x,y)>.22||inPar(x,y))return false;
+      return !FARM.some(q=>Math.abs(q.x-x)<r+29&&Math.abs(q.y-y)<r+29)
+    }
+    function culture(x,y){
+      if(!pays)return null;
+      const terrain=paysages1607.usages[inPar(x,y)?.kind];
+      return terrain&&roadDist(x,y)>4?terrain:null
+    }
     const CROPS=[[[203,180,100],[188,164,88]],[[190,170,96],[176,156,84]],[[150,160,82],[136,148,72]],[[128,146,70],[116,134,62]],[[150,122,84],[138,110,74]],[[170,150,104],[158,138,94]]];
     // Les parcelles issues de deux fermes voisines peuvent se recouvrir.
     // Tester les normales des deux quadrilatères avant de peindre les cultures.
@@ -167,25 +193,74 @@
       if(cx<MX0||cy<MY0||cx>MX1||cy>MY1||rivD(cx,cy)<12||inMarsh(cx*K,cy*K)||inFo(cx,cy)>.25||mtn(cx,cy)>.5||seaAt(cx,cy))return;
       for(const [x,y] of P)if(rivD(x,y)<4)return;
       for(const {P:Q} of parsIn(a,b,c,d))if(!separees(P,Q)&&!separees(Q,P))return;
-      const o={P,kind,ang,seed,b:[a,b,c,d],edge:seed%5};PAR.push(o);
-      for(let i=Math.floor(a/256);i<=Math.floor(c/256);i++)for(let j=Math.floor(b/256);j<=Math.floor(d/256);j++){const k=fk(i,j);let L=PB.get(k);if(!L)PB.set(k,L=[]);L.push(o)}}
+      if(campagne1607&&(roadDist(cx,cy)<4||P.some(([x,y])=>inMarsh(x*K,y*K)||seaAt(x,y)||inFo(x,y)>.54)))return;
+      if(pays){
+        for(let j=0;j<4;j++){
+          const [x,y]=P[j],[u,v]=P[(j+1)%4];
+          if(segHit(x*K,y*K,u*K,v*K))return;
+          const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)/7));
+          for(let t=0;t<n;t++){
+            const X=x+(u-x)*t/n,Y=y+(v-y)*t/n;
+            if(roadDist(X,Y)<5||inMarsh(X*K,Y*K)||seaAt(X,Y)||rivD(X,Y)<5)return
+          }
+        }
+        if(pays!=='espagne'&&kind==='olive')kind=2;
+        if(kind==='vigne'&&pays!=='italie'&&pays!=='espagne')kind=0
+      }
+      const o={P,kind,ang,seed,b:[a,b,c,d],edge:pays==='normandie'?0:seed%(campagne1607?(bocage?3:plainePo?6:5):5)};PAR.push(o);
+      for(let i=Math.floor(a/256);i<=Math.floor(c/256);i++)for(let j=Math.floor(b/256);j<=Math.floor(d/256);j++){const k=fk(i,j);let L=PB.get(k);if(!L)PB.set(k,L=[]);L.push(o)}
+      return o}
     function split(x0,y0,x1,y1,T,rot,sd,dep){const w=x1-x0,h=y1-y0,R=k=>hx(sd,dep,k);
-      const maxL=70+R(1)*70,maxW=34+R(2)*46;
+      const maxL=(70+R(1)*70)*(campagne1607?frange:1),maxW=(34+R(2)*46)*(campagne1607&&bocage?.83:1);
       if((Math.max(w,h)<=maxL&&Math.min(w,h)<=maxW)||dep>9){
         if(R(3)<.13)return; // friche : rien
         const m=1.2+R(4)*1.6,j=k=>(R(k)-.5)*Math.min(w,h)*.07,P=[[x0+m+j(5),y0+m+j(6)],[x1-m+j(7),y0+m+j(8)],[x1-m+j(9),y1-m+j(10)],[x0+m+j(11),y1-m+j(12)]].map(T);
-        const r=R(13),kind=r<.34?0:r<.5?1:r<.66?2:r<.78?3:r<.9?4:r<.95?'vigne':'olive';
+        const r=R(13),kind=campagne1607&&(bocage||humide||plainePo)?
+          (r<.19?0:r<.38?1:r<.62?2:r<.81?3:r<.96||humide?4:plainePo?'vigne':'olive'):
+          r<.34?0:r<.5?1:r<.66?2:r<.78?3:r<.9?4:r<.95?'vigne':'olive';
         addPar(P,kind,rot+(w>=h?0:Math.PI/2),(sd*31+dep*7+((x0+y0)|0))>>>0);return}
       const t=.36+R(14)*.28;
       if(w/maxL>h/maxW){const xm=x0+w*t;split(x0,y0,xm,y1,T,rot,sd*2+1,dep+1);split(xm,y0,x1,y1,T,rot,sd*2+2,dep+1)}
       else{const ym=y0+h*t;split(x0,y0,x1,ym,T,rot,sd*2+1,dep+1);split(x0,ym,x1,y1,T,rot,sd*2+2,dep+1)}}
     function buildParcels(){buildVillage();
-      FIELDS.forEach((f,i)=>{const c=Math.cos(f.a),s=Math.sin(f.a),T=([x,y])=>[f.x+x*c-y*s,f.y+x*s+y*c];split(-f.w/2,-f.h/2,f.w/2,f.h/2,T,f.a,1000+i*97,0)});
+      FIELDS.forEach((f,i)=>{
+        const c=Math.cos(f.a),s=Math.sin(f.a);
+        const T=([x,y])=>{
+          // Déformation commune aux parcelles voisines, sans cassure entre les lots.
+          const X=campagne1607?x+15*Math.sin(y*.008+i)+8*Math.cos(x*.011):x;
+          const Y=campagne1607?y+24*Math.sin(x*.005+i)+11*Math.cos(y*.008-i):y;
+          return [f.x+X*c-Y*s,f.y+X*s+Y*c]
+        };
+        const w=f.w/2,h=f.h/2;
+        split(-w,-h,w,h,T,f.a,1000+i*97,0);
+        if(!campagne1607)return;
+        // Façonner les abords par petits îlots aux angles différents. Le
+        // centre reste ouvert et les bords ne forment plus un rectangle.
+        for(let j=0;j<22;j++){
+          const R=n=>hx(47*i+j,n,801),a=j*2.39996;
+          const d=1.06+.7*R(0),[x,y]=T([w*d*Math.cos(a),h*d*Math.sin(a)]);
+          const phi=f.a+(R(2)-.5)*1.1,co=Math.cos(phi),si=Math.sin(phi);
+          const dx=(60+R(4)*89)*frange,dy=37+R(5)*68;
+          split(-dx,-dy,dx,dy,([u,v])=>[x+co*u-si*v,y+si*u+co*v],phi,72004+i*30+j,0)
+        }
+      });
       (CT.houses||[]).forEach((h,i)=>{const a=hx(i,7,1)*6.283,c=Math.cos(a),s=Math.sin(a),x=h[0],y=h[1];
         if(x<MX0+60||y<MY0+60||x>MX1-60||y>MY1-60||rivD(x,y)<30||inMarsh(x*K,y*K)||seaAt(x,y))return;
         if(FARM.some(q=>Math.hypot(q.x-x,q.y-y)<70))return;
         FARM.push({x,y,a,i});const T=([u,v])=>[x+u*c-v*s,y+u*s+v*c],w=150+hx(i,7,2)*130,hh=110+hx(i,7,3)*110;
-        split(-w/2,26,w/2,26+hh,T,a,5000+i*53,0);if(hx(i,7,4)<.7)split(-w/2,-26-hh*.7,w/2,-26,T,a,7000+i*53,0)})}
+        split(-w/2,26,w/2,26+hh,T,a,5000+i*53,0);if(hx(i,7,4)<.7)split(-w/2,-26-hh*.7,w/2,-26,T,a,7000+i*53,0)});
+      if(pays&&CT.ter!=='desert'){
+        ilots=paysages1607.completer(pays,{hx,admis,hauteur:hAt0,ajouter:addPar,fermes:FARM,hiver:winter});
+        for(const {ferme:{chemin:p}} of ilots){
+          if(p.length<2)continue;
+          const X=p.map(q=>q[0]),Y=p.map(q=>q[1]);
+          for(let i=Math.floor((Math.min(...X)-15)/256);i<=Math.floor((Math.max(...X)+15)/256);i++)
+            for(let j=Math.floor((Math.min(...Y)-15)/256);j<=Math.floor((Math.max(...Y)+15)/256);j++){
+              const k=fk(i,j);if(!dessertes.has(k))dessertes.set(k,[]);dessertes.get(k).push(p)
+            }
+        }
+      }
+    }
     // village voisin (quand la ville n'a pas sa carte du bloc VILLES) : rues de terre, maisons le long, terroir autour
     let VIL=null;
     function buildVillage(){const t=CT.town;if(!t||t.x<MX0+150||t.y<MY0+150||t.x>MX1-150||t.y>MY1-150)return;
@@ -416,7 +491,9 @@
     // Le cache appartient au terrain, ses couleurs suivent donc la saison.
     const cimes=new Map();
     function tree(g,x,y,r,S,tone,kind){
-      if(g.canvas.lot){
+      // À mi-distance, intégrer les petits buissons à la tuile en cache.
+      // Les arbres restent en volume et le gros plan rétablit chaque haie.
+      if(g.canvas.lot&&!(pays&&kind==='haie'&&S<=4)){
         inscrire(g,{genre:kind,x,y,r,ton:tone,saison:winter?'hiver':autumn?'automne':'vert'});
         patine(g,x,y,r*1.37,'#1d2314b8');return
       }
@@ -426,7 +503,7 @@
         im=document.createElement('canvas');im.width=im.height=96;
         const b=im.getContext('2d'),t=(v+.5)/16;
         const hasard=i=>hx(i,v,89),feuillu=kind==='f'||kind==='haie';
-        const base=kind==='olive'?[78,89,60]:kind==='pin'?[36,62,47]:[52,69,31];
+        const base=kind==='olive'?[78,89,60]:kind==='pin'||kind==='cypres'?[36,62,47]:[52,69,31];
         const clair=feuillu&&autumn?[185,111,43]:feuillu&&winter?[134,120,99]:
           kind==='olive'?[153,159,115]:[140,154,67];
         const c=mix(base,clair,.27+.5*t);
@@ -460,7 +537,7 @@
     function house(g,x,y,w,h,a,S,roof,style){
       g.save();g.translate(x,y);g.rotate(a);
       if(g.canvas.lot){
-        inscrire(g,{genre:'maison',x,y,w,h,a,style,region,tuiles:roof,graine:Math.floor(hx(x,y,55)*65536)});
+        inscrire(g,{genre:'maison',x,y,w,h,a,style,region:pays==='italie'&&style==='brique'?'centre':region,tuiles:roof,graine:Math.floor(hx(x,y,55)*65536)});
         for(let i=1;i<=5;i++){
           g.fillStyle='#301e1431';g.fillRect(-w/2-i*.32,-h/2-i*.32,w+i*.64,h+i*.64)
         }
@@ -492,7 +569,7 @@
               g.fillStyle='#a8aba564';g.beginPath();g.ellipse(x-.2,y-.1,1,.33,h*2,0,6.29);g.fill()
             }
           }
-          if(h<.072){
+          if(h<(pays==='espagne'?.16:.072)){
             const r=.24+.39*hx(i,j,111);
             g.fillStyle='#2e25165c';g.beginPath();g.ellipse(x+r*.4,y+r*.5,r*1.14,r*.75,0,0,6.29);g.fill();
             g.fillStyle='#a49b80';g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r*.3,y-r*.7);
@@ -554,9 +631,26 @@
       const pas=1+(hx(o.seed,51,27)-.5)*.29;
       g.scale(pas/6,pas/6);
       const x=hx(o.seed,51,1)*384,y=hx(o.seed,51,2)*384;
-      g.translate(x,y);g.globalAlpha=.82;
+      g.translate(x,y);g.globalAlpha=campagne1607?.70:.82;
       g.fillStyle=g.createPattern(champ,'repeat');g.fillRect(-R*6/pas-x,-R*6/pas-y,12*R/pas,12*R/pas);
       g.restore();
+      if(campagne1607){
+        // Bandes de culture orientées, bandes humides et reflets d'épis.
+        // Tracés locaux à la tuile, sans état ni tirages par image.
+        g.save();g.clip();g.translate(cx,cy);g.rotate(o.ang);
+        const tons=winter?['#92794a','#9b8967','#808453','#846642','#69513c','#595036']:
+          ['#edb645','#d9bb64','#709347','#788c49','#895730','#586538'];
+        g.globalAlpha=winter?.21:.29;g.fillStyle=tons[type];g.fillRect(-R,-R,R*2,R*2);
+        const pas=2.1+hx(o.seed,16,73)*1.14;
+        if(S>=1)for(let i=-Math.ceil(R/pas);i<=R/pas;i++){
+          const y=i*pas,ond=.36*Math.sin(i*.26+o.seed);
+          g.globalAlpha=.16+hx(i,o.seed,176)*.12;
+          g.strokeStyle='#4a301a';g.lineWidth=.44;g.beginPath();
+          g.moveTo(-R,y);g.quadraticCurveTo(0,y+ond*2,R,y+.36);g.stroke();
+          g.translate(0,.35);g.strokeStyle='#fff0a4';g.lineWidth=.23;g.stroke();g.translate(0,-.35)
+        }
+        g.restore();tracerParcelle(g,o,S)
+      }
       // La lisière est plus sèche et irrégulière que le cœur du champ.
       g.save();g.clip();
       for(const [ep,t] of [[5.8,'#8661323a'],[3.1,'#d2b97052'],[1.4,'#66442848']]){
@@ -584,7 +678,7 @@
       // touffes d'herbe, broussailles et cailloux (tirés de l'endroit)
       if(S>=1){const cs=12;for(let i=Math.floor(x0/cs)-1;i<=Math.floor(x1/cs)+1;i++)for(let j=Math.floor(y0/cs)-1;j<=Math.floor(y1/cs)+1;j++){const h=hx(i,j,21);if(h>.62)continue;
           const x=(i+hx(i,j,22))*cs,y=(j+hx(i,j,23))*cs;if(x<MX0||y<MY0||x>MX1||y>MY1||rivD(x,y)<1||seaAt(x,y))continue;const mt=mtn(x,y),p=inPar(x,y);if(p&&p.kind!==undefined)continue;
-          if(c.lot&&nearFarm(x,y,25))continue;
+          if(c.lot&&nearFarm(x,y,25)||pays&&surChemin(x,y,4.6))continue;
           if(h<.08+mt*.3+DRY*.1){const r=.5+hx(i,j,24)*1.1;g.fillStyle='rgba(60,50,34,.35)';g.beginPath();g.ellipse(x+.3,y+.4,r*1.2,r*.9,h*40,0,6.283);g.fill();g.fillStyle=h<.04?'#b3aa94':'#9f957c';g.beginPath();g.ellipse(x,y,r*1.15,r*.8,h*40,0,6.283);g.fill()}
           else if(h<.3){const r=1+hx(i,j,25)*1.4;
             if(c.lot){
@@ -595,7 +689,9 @@
       // Les mêmes sillons et le même contour aux niveaux voisins.
       for(const o of parsIn(x0-6,y0-6,x1+6,y1+6)){
         const P=o.P;tracerParcelle(g,o,S);
-        if(o.kind==='olive'){
+        if(pays&&cultures1607.champ(g,o,S,winter)){
+          tracerParcelle(g,o,S)
+        }else if(o.kind==='olive'){
           g.save();g.globalAlpha=.68;g.fillStyle='#9a9554';g.fill();g.restore()
         }else if(S>=.5)cultiver(g,o,S);
         else{
@@ -621,7 +717,7 @@
           }
           tracerParcelle(g,o,S)
         }
-        if(o.edge===0&&S>=.5){
+        if(o.edge===0&&S>=.5&&!(pays&&['riz','drain','sapins'].includes(o.kind))){
           g.strokeStyle='#35422180';g.lineWidth=1.6;g.stroke();
           for(let j=0;j<4;j++){
             const [x,y]=P[j],[a,b]=P[(j+1)%4],n=Math.ceil(Math.hypot(a-x,b-y)/1.45);
@@ -629,9 +725,10 @@
               const h=hx(o.seed+j,i,89);if(h<.14)continue;
               const u=x+(a-x)*i/n+h-.5,v=y+(b-y)*i/n+hx(i,o.seed,j)-.5;
               if(u<x0-3||u>x1+3||v<y0-3||v>y1+3)continue;
+              if(campagne1607&&(roadDist(u,v)<5||(i+n+j*5)%38<5))continue;
               const r=.65+h*.85;
-              const haut=c.lot&&h>.959&&roadDist(u,v)>5&&!nearFarm(u,v,28);
-              tree(g,u,v,haut?r*2.29:r*1.14,S,hx(o.seed+j,i,71),haut?'f':'haie')
+              const haut=(campagne1607||c.lot)&&h>(campagne1607?.942:.959)&&roadDist(u,v)>5&&!nearFarm(u,v,28);
+              tree(g,u,v,haut?r*(campagne1607?2.88:2.29):r*(campagne1607?.86:1.14),S,hx(o.seed+j,i,71),haut?'f':'haie')
             }
           }
         }
@@ -655,6 +752,10 @@
         g.strokeStyle=c.lot?'#70482545':'rgba(84,64,36,.75)';g.lineWidth=Math.max(w+1.4,2/S);g.stroke();g.strokeStyle=kd==='via'?'#cfc4a8':'#c6b086';g.lineWidth=Math.max(w,1.2/S);g.stroke();
         if(S>=4&&kd!=='via')ornieres(g,P,w);
         if(S>=1){if(kd==='via'){g.strokeStyle='rgba(110,100,80,.55)';g.lineWidth=.3;g.setLineDash([1.6,.5]);g.stroke();g.setLineDash([])}else{g.strokeStyle='rgba(120,96,60,.4)';g.lineWidth=.5;g.setLineDash([3,5]);g.lineDashOffset=1;g.stroke();g.setLineDash([])}}}
+      if(pays)for(const f of FARM){
+        if(!f.local||f.x<x0-238||f.x>x1+238||f.y<y0-238||f.y>y1+238)continue;
+        cultures1607.chemin(g,f,S,pays,(x,y,r,t,genre)=>tree(g,x,y,r,S,t,genre),smooth,ornieres)
+      }
       // fermes : cour, bâtiments, meules
       for(const f of FARM){if(f.x<x0-60||f.x>x1+60||f.y<y0-60||f.y>y1+60)continue;const R=k=>hx(f.i,11,k);g.save();g.translate(f.x,f.y);g.rotate(f.a);
         const cw=30+R(1)*16,ch=22+R(2)*10;g.fillStyle='rgba(186,166,126,.95)';g.beginPath();g.moveTo(-cw/2,-ch/2);g.lineTo(cw/2+R(3)*4,-ch/2+R(4)*3);g.lineTo(cw/2,ch/2);g.lineTo(-cw/2-R(5)*3,ch/2+R(6)*3);g.closePath();g.fill();
@@ -688,13 +789,38 @@
           }
         }else if(S>=.5){g.strokeStyle='rgba(90,78,58,.9)';g.lineWidth=1;g.stroke();g.strokeStyle='rgba(214,204,180,.9)';g.lineWidth=.5;g.stroke()}
         g.restore();const ca=Math.cos(f.a),sa=Math.sin(f.a),W=(u,v)=>[f.x+u*ca-v*sa,f.y+u*sa+v*ca];
+        if(f.hameau){
+          // Petites maisons le long d'une venelle derrière le corps de ferme.
+          const rue=[W(-30,8),W(-31,-22),W(-17,-24),W(33,-23)];
+          g.beginPath();smooth(rue,g);g.lineWidth=5;g.strokeStyle='#9c7c4f';g.stroke();
+          g.lineWidth=3.8;g.strokeStyle='#ceb683';g.stroke();
+          for(let j=-1;j<=1;j++){
+            const [x,y]=W(j*21,-31-R(37+j)*2);
+            house(g,x,y,11+R(42+j)*5,7+R(45+j),f.a+.17*(R(51+j)-.5),S,true,pays==='centre'?'colombage':'brique')
+          }
+        }
+        if(f.local&&pays==='flandres'){
+          const [x,y]=W(-cw/2-9,-10);
+          if(c.lot){inscrire(g,{genre:'moulin',x,y,r:8,ton:R(35)});patine(g,x,y,9,'#40251199')}
+          else{
+            g.fillStyle='#503520';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();
+            for(const a of [.6,.6+Math.PI/2]){
+              const u=12*Math.cos(a),v=12*Math.sin(a);
+              g.beginPath();g.moveTo(x-u,y-v);g.lineTo(x+u,y+v);
+              g.strokeStyle='#392319';g.lineWidth=3.4;g.stroke();g.strokeStyle='#f8da99';g.lineWidth=1.9;g.stroke()
+            }
+          }
+        }
         if(c.lot){
           // Cour ouverte côté chemin, verger et haies discontinues.
           for(const [u,v,r,t] of [[-cw/2-4,-ch/3,4.7,'f'],[-cw/2-4,ch*.4,3.5,'olive'],
             [cw/2-4,-ch/2-4,4.25,'f'],[cw/2+4,ch/2,3.8,'f'],[cw/2+3,-ch/2,2.7,'olive'],
             [-cw*.18,ch/2-2,2.35,'olive']]){
             const [x,y]=W(u,v);
-            if(roadDist(x,y)>r&&rivD(x,y)>r)tree(g,x,y,r,S,hx(x,y,19),t)
+            if(roadDist(x,y)>r&&rivD(x,y)>r){
+              const genre=!pays?t:pays==='centre'?'pin':pays==='normandie'?'pommier':pays==='italie'?'cypres':pays==='espagne'?'olive':'f';
+              tree(g,x,y,genre==='cypres'?r*.57:r,S,hx(x,y,19),genre)
+            }
           }
           const puits=W(-cw*.17,.44);
           inscrire(g,{genre:'puits',x:puits[0],y:puits[1],r:1.92,ton:.5});
@@ -714,7 +840,10 @@
             if(R(90+i)>.16)tree(g,x,y,.73+R(71+i)*.68,S,R(157+i),'haie')
           }
         }
-        {const [x,y]=W(-cw/2+7,-ch/2+5);house(g,x,y,13+R(7)*5,7.5,f.a,S,true,f.i%2?'logis':'ferme')}{const [x,y]=W(cw/2-5,2);house(g,x,y,7,11+R(8)*4,f.a,S,true,f.i%3?'brique':'colombage')}
+        {const [x,y]=W(-cw/2+7,-ch/2+5);
+          const style=pays==='centre'||pays==='normandie'?'colombage':pays==='italie'?'brique':f.i%2?'logis':'ferme';
+          house(g,x,y,13+R(7)*5,7.5,f.a,S,true,style)}
+        {const [x,y]=W(cw/2-5,2);house(g,x,y,7,11+R(8)*4,f.a,S,true,pays==='centre'?'colombage':f.i%3?'brique':'colombage')}
         if(R(9)<.7){const [x,y]=W(-cw/2+6,ch/2-4.5);house(g,x,y,8,5.5,f.a,S,false,'grange')}
         if(S>=.5)for(let k=0;k<2+(R(10)*3|0);k++){const [x,y]=W(c.lot?-cw/2+2.16+k*4.96:-2+k*5.5,ch/2+6+R(12+k)*4);
           if(c.lot&&-cw/2+2.16+k*4.96>-4.8)continue;
@@ -743,8 +872,14 @@
           if(fo>0){const ed=fo+(vnoise(x*.02+9,y*.02)-.5)*.5,cl=vnoise(x*.008+3,y*.008+11);if(ed>.1&&cl<.74&&h<.9)r=(2.6+hx(i,j,4)*2.6)*(big>1?big*.8:1)}
           else if(big===1){const rd=rivD(x,y);if(rd>1.5&&rd<26&&h<.2)r=2.4+hx(i,j,4)*2.4;else if(h<.0045+ (vnoise(x*.004,y*.004+5)>.62?.03:0))r=3+hx(i,j,4)*3}
           if(!r)continue;const rd=rivD(x,y);if(rd<r*.6||seaAt(x,y)||inMarsh(x*K,y*K))continue;if(roadDist(x,y)<r+3||nearFarm(x,y,26))continue;const p=inPar(x,y);if(p)continue;
-          tree(g,x,y,r,S,hx(i,j,5),mtn(x,y)>.3?'pin':kind)}
-        if(S>=.5)for(const o of parsIn(x0-6,y0-6,x1+6,y1+6)){if(o.kind!=='olive')continue;const ca=Math.cos(o.ang),sa=Math.sin(o.ang),cx=(o.b[0]+o.b[2])/2,cy=(o.b[1]+o.b[3])/2,R=Math.hypot(o.b[2]-o.b[0],o.b[3]-o.b[1])/2;
+          if(pays&&surChemin(x,y,r+3))continue;
+          tree(g,x,y,r,S,hx(i,j,5),mtn(x,y)>.3||pays==='centre'&&h<.74?'pin':kind)}
+        if(pays&&S>=.25)for(const o of parsIn(x0-7,y0-7,x1+7,y1+7)){
+          cultures1607.arbres(o,x0,y0,x1,y1,S,(x,y,r,t,genre)=>{
+            if(roadDist(x,y)>r+2&&rivD(x,y)>r&&!nearFarm(x,y,24))tree(g,x,y,r,S,t,genre)
+          })
+        }
+        if(!pays&&S>=.5)for(const o of parsIn(x0-6,y0-6,x1+6,y1+6)){if(o.kind!=='olive')continue;const ca=Math.cos(o.ang),sa=Math.sin(o.ang),cx=(o.b[0]+o.b[2])/2,cy=(o.b[1]+o.b[3])/2,R=Math.hypot(o.b[2]-o.b[0],o.b[3]-o.b[1])/2;
           for(let u=-R;u<=R;u+=9)for(let v=-R;v<=R;v+=9){const x=cx+ca*u-sa*v,y=cy+sa*u+ca*v;if(x<x0-5||x>x1+5||y<y0-5||y>y1+5)continue;const q=inPar(x,y);if(q!==o||c.lot&&nearFarm(x,y,24))continue;let ok=true;for(const [px,py] of o.P)if(Math.hypot(px-x,py-y)<3)ok=false;if(ok)tree(g,x+.85*(hx(u|0,v|0,3)-.5),y+.85*(hx(u|0,v|0,4)-.5),2.6+hx(u|0,v|0,6)*.9,S,hx(u|0,v|0,7),'olive')}}}
       // Granulation de la végétation ancrée au terrain, calculée une fois par tuile.
       if(S>=.5){
@@ -760,6 +895,43 @@
     /* dessin : niveau choisi d'après le zoom, tuiles rendues peu à peu (le fond doux sert d'attente) */
     // Le paysage seul est réutilisé à caméra fixe. Aucune ombre mobile,
     // figurine ni surimpression de combat ne fait partie de cette image.
+    // Brins en premier plan. Échantillonner le terrain dans le repère du
+    // site, puis redresser les pointes à l'écran après projection du sol.
+    const touffes=new Map();
+    function touffe(id,sec){
+      const cle=id+(sec?12:0);
+      if(touffes.has(cle))return touffes.get(cle);
+      const c=document.createElement('canvas');c.width=64;c.height=48;
+      const g=c.getContext('2d'),R=k=>hx(id,201,k);
+      g.fillStyle='#3c301956';g.beginPath();g.ellipse(32,39,23,4,-.09,0,6.29);g.fill();
+      const palette=sec?['#6d4c2d','#ae8343','#ffe3a1']:['#43451d','#828432','#e8cc75'];
+      for(let j=0;j<13;j++){
+        const x=16+R(j+40)*31,y=37+R(j+60)*5,h=6+26*R(j+80),dx=(x-27)*.62+8*(R(j+100)-.5);
+        g.fillStyle=palette[j%3];
+        g.beginPath();g.moveTo(x-1.65,y);g.quadraticCurveTo(x,y-h*.7,x+dx,y-h);
+        g.lineTo(x+1.45,y);g.fill();
+        if(!sec&&id===1&&j%3===1){
+          g.fillStyle=j===1?'#ffcb55':'#fff0c2';g.beginPath();g.ellipse(x+dx,y-h,3.9,2.45,.4*j,0,6.28);g.fill()
+        }
+      }
+      touffes.set(cle,c);return c
+    }
+    function herbes(g,M,DPR,s2,a,b,c,d){
+      if(!campagne1607||winter||s2<12||!volume)return;
+      const pas=2.75/K,w=g.canvas.width/DPR,h=g.canvas.height/DPR;
+      g.save();g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=.84*Math.min(1,(s2-12)/10);
+      for(let i=Math.floor(a/pas)-1;i<=c/pas+1;i++)for(let j=Math.floor(b/pas)-1;j<=d/pas+1;j++){
+        const t=hx(i,j,226);if(t<.51)continue;
+        const x=(i+hx(i,j,227))*pas,y=(j+hx(i,j,228))*pas;
+        const X=(M[0]*x+M[2]*y)*K+M[4],Y=(M[1]*x+M[3]*y)*K+M[5];
+        if(X<-30||X>w+30||Y<-10||Y>h+40||rivD(x,y)<1.6||seaAt(x,y)||roadDist(x,y)<4||nearFarm(x,y,26))continue;
+        if(pays&&surChemin(x,y,3))continue;
+        const p=inPar(x,y),sec=pays==='espagne'||autumn||DRY>.52||p&&typeof p.kind==='number'&&p.kind%3===1;
+        const l=s2*(.35+.84*hx(i,j,229))*(p?.88:1);
+        g.drawImage(touffe(Math.floor(hx(i,j,230)*12),sec),X-l*.5,Y-l*.61,l,l*.75)
+      }
+      g.restore()
+    }
     let fond=null,precedent='',fixe='',lotsFixes=[];
     function draw(g,M,DPR,s2){prep();tick++;
       const cle=M.join('/')+'/'+g.canvas.width+'/'+g.canvas.height+'/'+DPR;
@@ -780,6 +952,7 @@
       if(actif!==volume){volume=actif;CACHE.clear()}
       const S=LV[L],sz=TS/S,W=g.canvas.width/DPR,H=g.canvas.height/DPR,det=M[0]*M[3]-M[1]*M[2],inv=(sx,sy)=>{const x=sx-M[4],y=sy-M[5];return [(M[3]*x-M[2]*y)/det/K,(-M[1]*x+M[0]*y)/det/K]};
       let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [sx,sy] of [[0,0],[W,0],[W,H],[0,H]]){const [x,y]=inv(sx,sy);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}
+      const cadre=[a,b,c,d];
       // Inclure les cimes et les faîtages dont le pied est hors champ.
       if(volume){a-=34;b-=34;c+=34;d+=34}
       a=Math.max(a,MX0);b=Math.max(b,MY0);c=Math.min(c,MX1);d=Math.min(d,MY1);
@@ -803,6 +976,7 @@
         if(CACHE.size>90){const A=[...CACHE.entries()].sort((p,q)=>p[1].u-q[1].u);for(let i=0;i<A.length-70;i++)CACHE.delete(A[i][0])}
         SOL.pending=todo.length-made}
       g.restore();
+      herbes(g,M,DPR,s2,...cadre);
       if(volume&&stabilise&&!SOL.pending&&g.canvas.width*g.canvas.height<=5000000){
         if(!fond)fond=document.createElement('canvas');
         if(fond.width!==g.canvas.width)fond.width=g.canvas.width;
@@ -811,7 +985,14 @@
         fixe=cle;lotsFixes=decor1607.lots.slice()
       }
     }
-    return {draw,prep,render,box:[MX0,MY0,MX1,MY1],inFo,PAR,FARM,CACHE,pending:0,get VIL(){return VIL}}})();
+    return {draw,prep,render,box:[MX0,MY0,MX1,MY1],inFo,PAR,FARM,CACHE,culture,inPar,parsIn,get ilots(){return ilots},pending:0,get VIL(){return VIL}}})();
+  let reco=null;
+  if(pays&&SOL){
+    SOL.prep();
+    window.__rgGeo.region=pays;
+    window.__rgGeo.culture=(x,y)=>SOL.culture(x/K,y/K)?.slice()??null;
+    reco=reconnaissance1607({SOL,profil,K,CROSS,crossAt,hAt,wet,inMarsh})
+  }
   /* --- MINICARTE (14 nov.) : le même sol que le champ, en petit, avec fleuves, gués, ponts et marais.
      On garde le dessin d'origine (unités, camps, cadre de la vue, clics) : seule son image de fond est remplacée. --- */
   let MINI=null;
@@ -860,6 +1041,7 @@
     const px=1/s2; // 1 pixel écran en unités du monde
     g.save();g.setTransform(M[0]*DPR,M[1]*DPR,M[2]*DPR,M[3]*DPR,M[4]*DPR,M[5]*DPR);g.lineCap='round';g.lineJoin='round';
     // relief
+    if(reco)reco(g,px);
     g.strokeStyle=SOL?'rgba(70,46,20,.2)':'rgba(96,64,30,.5)';g.lineWidth=px*1;g.stroke(CNT.thin);g.strokeStyle=SOL?'rgba(70,46,20,.34)':'rgba(88,56,24,.72)';g.lineWidth=px*1.6;g.stroke(CNT.thick);
     // marais
     for(const Mh of MARSH){g.beginPath();smooth(Mh.P.concat([Mh.P[0]]),g);g.closePath();g.fillStyle='rgba(96,128,108,.42)';g.fill();g.setLineDash([px*4,px*3]);g.strokeStyle='rgba(40,62,50,.6)';g.lineWidth=px;g.stroke();g.setLineDash([])}
@@ -869,7 +1051,18 @@
       g.strokeStyle=INKC;g.lineWidth=R.hw*2+px*3;g.stroke(P);g.strokeStyle='#83a89a';g.lineWidth=R.hw*2;g.stroke(P);
       g.strokeStyle='#507e80';g.lineWidth=R.hw*1.72;g.stroke(P);
       g.strokeStyle='rgba(36,76,90,.58)';g.lineWidth=R.hw*1.12;g.stroke(P);
-      g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(px,R.hw*.25);g.setLineDash([px*14,px*18]);g.stroke(P);g.setLineDash([])});
+      // Filets de courant, décalés le long du vrai tracé. Ils se
+      // simplifient en vue tactique sans couvrir les franchissements.
+      g.save();
+      for(const sens of [1,-1]){
+        const a=sens*R.hw*.31;
+        g.save();g.translate(.64*a,.67*a);
+        g.strokeStyle=sens>0?'#bde0ca4a':'#d2e5d82d';
+        g.lineWidth=Math.max(px,Math.min(2.1*K,R.hw*.08));
+        g.setLineDash([9*K,23*K,4*K,12*K,29*K,31*K]);
+        g.lineDashOffset=-time*K*(sens===1?2.8:1.67);g.stroke(P);g.restore()
+      }
+      g.restore()});
     // gués et ponts
     for(const c of CROSS){g.save();g.translate(c.x,c.y);g.rotate(c.a);const L=c.hw+7*K,w=c.w;
       if(c.k==='gue'){g.fillStyle='rgba(222,206,158,.88)';g.beginPath();g.ellipse(0,0,w/2,L,0,0,6.283);g.fill();g.setLineDash([px*3,px*3]);g.strokeStyle='rgba(70,52,28,.75)';g.lineWidth=px*1.2;g.stroke();g.setLineDash([]);

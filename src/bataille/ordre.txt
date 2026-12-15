@@ -14,6 +14,9 @@
 ../commun/figurines-1607.part
 ../commun/terroirs-1607.part
 012-decors-1607.part
+012-livrees-1607.part
+012-immersion-1607.part
+012-allures-1607.part
 013-bataille-2d.part
 014-brume-et-embuscades-fil-ajouter-sons-emb.part
 015-renforts-en-carres-champ-de-bataille-fil.part
@@ -23,7 +26,11 @@
 019-regiments-legendaires-champ-de-bataille.part
 020-villes-cartes-sur-mesure-des-grandes-vil.part
 021-generateur-de-villes-choix-de-baptiste-1.part
+021-relief-ville.part
 022-dessin.part
+022-terroirs-1607.part
+022-cultures-1607.part
+022-reconnaissance-1607.part
 023-batailles-rangees-champ-genere-fil-conce.part
 024-effectifs-reels-fil-armees-v190-choix-de.part
 025-equilibrage-bataille-fil-equilibrage-10.part

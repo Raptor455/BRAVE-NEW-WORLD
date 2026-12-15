@@ -1,0 +1,109 @@
+// Observation locale en projection oblique. La caméra ne touche ni à la
+// sélection, ni à la simulation. Seul l'exercice dédié prépare un déplacement.
+let immersion1607=false;
+const vueRangs1607=(()=>{
+  const panneau=$('vueRangs'),btn=$('cImmersion'),relief=$('cRelief'),angle=$('cAngle');
+  let cible=null,avant=null,dernierTemps='';
+  const vivant=u=>u.side===0&&!u.dead&&!u.pend&&!u.fled&&u.reg!=null;
+  function compatible(u){
+    const role=window.__d2h?.role?.(u);
+    return role&&!['guerrier','tireur','canon'].includes(role)
+  }
+  function disponibles(){
+    const choix=new Map();
+    for(const u of units)if(vivant(u)&&!choix.has(u.reg)&&compatible(u))choix.set(u.reg,u);
+    return [...choix.values()]
+  }
+  function installer(){
+    btn.hidden=!!CAMP?.pvp||!disponibles().length
+  }
+  function viser(u){
+    cible=u;
+    const monte=['cuirass','reitre','dragcheval','cavalier'].includes(window.__d2h.role(u));
+    cam.yaw=(monte?.26:.87)-u.ang;
+    cam.dist=monte?38:34;
+    $('vrNom').textContent=u.label||u.T.name||'Régiment';
+    $('vrLieu').textContent=[PAL[u.side].n,CAMP?.b?.title||document.querySelector('.brand h1').textContent,
+      CAMP?.exercicePo?'16 mars 1607':''].filter(Boolean).join(' · ');
+    suivre(1)
+  }
+  function entrer(u){
+    if(immersion1607||btn.hidden||ended||!$('start').hidden||drag||pinch||!u)return;
+    avant={camera:{tx:cam.tx,ty:cam.ty,yaw:cam.yaw,dist:cam.dist},inclinaison:angle.value,
+      relief:relief.getAttribute('aria-pressed'),focus:document.activeElement};
+    immersion1607=true;
+    keys.clear();hover=null;
+    $('app').classList.add('immersion');panneau.hidden=false;
+    relief.setAttribute('aria-pressed','true');angle.value='37';angle.oninput();
+    viser(u);$('vrRetour').focus({preventScroll:true})
+  }
+  function ouvrir(){
+    const choix=disponibles();
+    const u=mine().find(q=>vivant(q)&&compatible(q));
+    if(u){entrer(u);return}
+    const distance=q=>Math.hypot(q.x-cam.tx,q.y-cam.ty);
+    entrer(choix.sort((a,b)=>distance(a)-distance(b))[0])
+  }
+  function quitter(){
+    if(!immersion1607)return;
+    immersion1607=false;cible=null;
+    $('app').classList.remove('immersion');panneau.hidden=true;
+    Object.assign(cam,avant.camera);
+    relief.setAttribute('aria-pressed',avant.relief);angle.value=avant.inclinaison;angle.oninput();
+    avant.focus?.focus({preventScroll:true});avant=null
+  }
+  function changer(sens){
+    const liste=disponibles(),i=liste.findIndex(u=>u.reg===cible.reg);
+    if(!liste.length){quitter();return}
+    viser(liste[(i+sens+liste.length)%liste.length])
+  }
+  function suivre(dt){
+    if(!immersion1607)return;
+    if(ended||!units.includes(cible)){quitter();return}
+    const groupe=window.__carres.regOf(cible).filter(vivant);
+    if(!groupe.length){quitter();return}
+    // Le point de visée reste sur le même carré, y compris en formation ouverte.
+    if(!vivant(cible))cible=groupe[0];
+    const a=1-Math.exp(-dt*14),avance=cam.dist*.14;
+    const tx=cible.x-Math.sin(cam.yaw)*avance,ty=cible.y-Math.cos(cam.yaw)*avance;
+    cam.tx=Math.abs(tx-cam.tx)<.0001?tx:cam.tx+(tx-cam.tx)*a;
+    cam.ty=Math.abs(ty-cam.ty)<.0001?ty:cam.ty+(ty-cam.ty)*a;
+    const t=$('clock').textContent;
+    if(t!==dernierTemps){$('vrTemps').textContent=t;dernierTemps=t}
+    const action=started&&!paused?'Pause':started?'Reprendre':'Lancer';
+    if($('vrPause').textContent!==action)$('vrPause').textContent=action
+  }
+  function zoom(k){cam.dist=Math.max(27,Math.min(156,cam.dist*k))}
+  btn.onclick=ouvrir;$('vrRetour').onclick=quitter;
+  $('vrPause').onclick=()=>$('bPause').click();
+  $('vrG').onclick=()=>cam.yaw+=Math.PI/8;$('vrD').onclick=()=>cam.yaw-=Math.PI/8;
+  $('vrPlus').onclick=()=>zoom(.8);$('vrMoins').onclick=()=>zoom(1.25);
+  $('vrSuiv').onclick=()=>changer(1);$('vrPrec').onclick=()=>changer(-1);
+  panneau.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012))},{passive:false});
+  panneau.oncontextmenu=e=>e.preventDefault();
+  window.addEventListener('keydown',e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey||e.target?.matches?.('input,textarea,select'))return;
+    const k=e.key.toLowerCase();
+    if(!immersion1607&&(k!=='k'||btn.hidden||!$('start').hidden))return;
+    if(k==='tab'||k==='enter')return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(e.repeat)return;
+    if(!immersion1607){ouvrir();return}
+    if(k==='k'||k==='escape')quitter();
+    else if(k==='arrowright'||k==='arrowleft')changer(k==='arrowright'?1:-1);
+    else if(e.code==='Space')$('vrPause').click();
+    else if(k==='+'||k==='=')zoom(.8);
+    else if(k==='-')zoom(1.25)
+  },true);
+  function defile(){
+    if(CAMP?.exercicePo!==true||btn.hidden||new URLSearchParams(location.search).get('vue')!=='cavalerie')return;
+    const u=disponibles().find(q=>q.type==='cuirass');
+    if(!u)return;
+    const groupe=window.__carres.regOf(u).filter(vivant);
+    selectSet(groupe,false);
+    const x=groupe.reduce((s,v)=>s+v.x,0)/groupe.length;
+    orderMove({x,y:1210},true);
+    entrer(groupe[Math.floor(groupe.length/4)]||u)
+  }
+  return {installer,suivre,defile}
+})();

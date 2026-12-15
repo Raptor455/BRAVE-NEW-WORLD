@@ -729,10 +729,12 @@ const distTex=(()=>{const d=new Uint8Array(MW*MH);for(let i=0;i<MW*MH;i++)d[i]=c
   const t=new THREE.DataTexture(d,MW,MH,THREE.LuminanceFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t})();
 const seaMat=new THREE.ShaderMaterial({
   uniforms:{uT:{value:0},uDist:{value:distTex},uMin:{value:new THREE.Vector2(MX0,MY0)},uSize:{value:new THREE.Vector2(MW*MC,MH*MC)},uSun:{value:SUN},
+    uVent:{value:new THREE.Vector2(1,0)},uForce:{value:1},
     fogColor:{value:SKY},fogNear:{value:3000},fogFar:{value:14000}},
   vertexShader:`varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`uniform float uT;uniform sampler2D uDist;uniform vec2 uMin,uSize;uniform vec3 uSun,fogColor;uniform float fogNear,fogFar;varying vec3 vW;varying float vD;
-  float gD;vec2 wv(vec2 p,vec2 d,float k,float a,float s){float ph=dot(p,d)*k+uT*s;return d*k*a*cos(ph)*clamp(1.-gD*k/220.,0.,1.);}
+  uniform vec2 uVent;uniform float uForce;
+  float gD;vec2 wv(vec2 p,vec2 d,float k,float a,float s){float ph=dot(p,d)*k+uT*s;return d*k*a*cos(ph)*clamp(1.-gD*k/440.,0.,1.);}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
   void main(){
@@ -740,18 +742,29 @@ const seaMat=new THREE.ShaderMaterial({
     vec2 g=wv(p,normalize(vec2(1.,.35)),.045,.9,1.1)+wv(p,normalize(vec2(.6,-1.)),.07,.55,1.4)+wv(p,normalize(vec2(-1.,.2)),.13,.3,2.1)
           +wv(p,normalize(vec2(.2,1.)),.23,.16,2.9)+wv(p,normalize(vec2(-.7,-.7)),.41,.08,3.7)+wv(p,normalize(vec2(.9,-.4)),.83,.035,5.1);
     
-    g*=.5;
+    // Houle longue et rides entraînées par le vent. Les coordonnées restent
+    // en mètres du monde, même lorsque la caméra pivote au-dessus du pont.
+    vec2 vent=vec2(dot(p,uVent),dot(p,vec2(-uVent.y,uVent.x)));
+    float nappe=n2(p*.006+uVent*uT*.012);
+    float rides=n2(vent*vec2(.068,.019)+vec2(uT*.21,0.));
+    float houle=sin(vent.x*.072+uT*1.45+5.8*nappe+2.3*rides);
+    g=g*(.85+.54*uForce)+uVent*(houle*.078+(rides-.5)*.22)*uForce;
     vec3 n=normalize(vec3(-g.x,1.,-g.y));
     vec2 uv=(p-uMin)/uSize;float d=(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)?120.:texture2D(uDist,uv).r*120.;
-    vec3 deep=vec3(.075,.24,.32),shal=vec3(.19,.50,.50),col=mix(shal,deep,smoothstep(2.,80.,d));
+    vec3 deep=mix(vec3(.044,.184,.26),vec3(.10,.33,.38),nappe);
+    vec3 shal=vec3(.18,.57,.51);
+    vec3 col=mix(shal,deep,smoothstep(2.,92.,d));
     vec3 V=normalize(cameraPosition-vW);
     float fr=pow(1.-max(dot(n,V),0.),4.);
     col=mix(col,vec3(.70,.80,.85),fr*.55);
-    col*=.82+.25*max(dot(n,uSun),0.);
+    col*=.71+.56*max(dot(n,uSun),0.)+.13*rides;
     vec3 Hh=normalize(uSun+V);col+=vec3(1.,.95,.85)*pow(max(dot(n,Hh),0.),90.)*.07;
     float fo=n2(p*.08+uT*.2)*.6+n2(p*.31-uT*.3)*.4;
-    float foam=smoothstep(16.,1.,d+10.*fo-4.*sin(uT*1.1+p.x*.02));
-    col=mix(col,vec3(.93,.95,.94),foam*.75);
+    float foam=1.-smoothstep(1.,16.,d+10.*fo-4.*sin(uT*1.1+p.x*.02));
+    float ecume=smoothstep(.79,.98,houle)*smoothstep(.51,.84,rides*.62+fo*.38);
+    float reflet=pow(max(dot(n,Hh),0.),52.);
+    col+=vec3(1.,.92,.73)*reflet*(.052+.21*fo*fo);
+    col=mix(col,vec3(.89,.96,.93),clamp(foam*.81+ecume*.27*uForce,0.,1.));
     float f=smoothstep(fogNear,fogFar,vD);gl_FragColor=vec4(mix(col,fogColor,f),1.);
   }`});
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(60000,60000),seaMat);sea.rotation.x=-Math.PI/2;sea.position.set(W/2,0,H/2);scene.add(sea);
@@ -1379,13 +1392,18 @@ const M4=new THREE.Matrix4(),M5=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=n
 let rtime=0;const TINT=new THREE.Color(0xd8c8a8);
 function render(dt){
   rtime+=dt;seaMat.uniforms.uT.value=rtime;
+  const wx=Math.cos(WIND.from),wy=Math.sin(WIND.from);
+  seaMat.uniforms.uVent.value.set(wx,wy);seaMat.uniforms.uForce.value=clamp(WIND.v,.24,1.48);
   let ci=0,ri=0;
   for(const s of ships){
     const m=s.mesh;
     if(s.state==='gone'||s.state==='fled'){m.visible=false;continue}
     m.visible=true;
-    const roll=Math.sin(rtime*.8+s.bob)*.018,pitch=Math.sin(rtime*.6+s.bob*1.3)*.012;
-    let y=Math.sin(rtime*.9+s.bob)*.12,rz=pitch,rx=roll;
+    const phase=(wx*s.x+wy*s.y)*.072+rtime*1.45;
+    const poids=clamp(33/s.T.L,.51,1.34)*clamp(WIND.v,.2,1.6);
+    const roll=Math.sin(rtime*.8+s.bob)*.018+poids*Math.sin(WIND.from-s.h)*Math.cos(phase)*.042;
+    const pitch=Math.sin(rtime*.6+s.bob*1.3)*.012+poids*Math.cos(WIND.from-s.h)*Math.cos(phase)*.022;
+    let y=Math.sin(rtime*.9+s.bob)*.12+poids*Math.sin(phase)*.27,rz=pitch,rx=roll;
     if(s.state==='sink'){const k=s.sink;y-=k*k*9;rx+=s.sinkRoll*k*.7;rz+=k*.25}
     else if(s.hp<s.T.hp*.4)y-=(1-s.hp/(s.T.hp*.4))*.8;
     if(s.state==='capt'||s.state==='ground')rx+=.05;
@@ -1399,13 +1417,20 @@ function render(dt){
       for(const c of s.sails){const o=c.userData,aur=s.T.rig==='aurique'&&o.x<s.T.L/2-.5;
         // vergues brassées : au plus près, presque dans l'axe ; vent arrière, en travers. Bôme du sloop : sous le vent.
         const br=aur?-Math.sign(rel||1)*clamp((Math.PI-Math.abs(rel))*.55,.12,1.25):Math.sign(rel||1)*clamp((Math.PI-Math.abs(rel))*.42,0,.62);
-        c.rotation.y=br;c.scale.y=fy;c.position.y=o.top*(1-fy);c.visible=fy>.14||!aur}
+        const flexion=.014*WIND.v*Math.sin(3.1*rtime+s.bob+o.x*.18);
+        c.rotation.y=br+flexion;c.scale.y=fy;c.position.y=o.top*(1-fy);c.visible=fy>.14||!aur}
     }
     // équipage
     if(s.state!=='sink'){
       const nVis=Math.ceil(s.crewLocal.length*clamp(s.mar/s.mar0,0,1));
       COL.set(s.state==='capt'?s.prizeNat.col:s.nat.col).lerp(TINT,.25);
-      for(let i=0;i<nVis&&ci<MAXC;i++){const p=s.crewLocal[i];V.set(p[0],p[1],p[2]);M5.makeTranslation(V.x,V.y,V.z);M4.multiplyMatrices(m.matrixWorld,M5);crewMesh.setMatrixAt(ci,M4);crewMesh.setColorAt(ci,COL);ci++}
+      for(let i=0;i<nVis&&ci<MAXC;i++){
+        const p=s.crewLocal[i],t=rtime*(.7+(i%5)*.11)+i*3.62;
+        const pas=i%4===0?Math.sin(t)*.62:0;
+        V.set(p[0]+pas,p[1]+Math.abs(pas)*.09,p[2]*.97);
+        M5.makeTranslation(V.x,V.y,V.z);M4.multiplyMatrices(m.matrixWorld,M5);
+        crewMesh.setMatrixAt(ci,M4);crewMesh.setColorAt(ci,COL);ci++
+      }
     }
     // anneaux de sélection
     let rc=null;

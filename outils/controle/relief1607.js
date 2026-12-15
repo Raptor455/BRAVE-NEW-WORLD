@@ -33,3 +33,25 @@ for(let i=0;i<32;i++){
   }
 }
 console.log('OK · 30 cadrages, 120 points, retour au plan, appuis et 32 phases');
+// S'assurer que les grandes poses d'une image encore à afficher sont intactes.
+scene.numeroImage1607=1;
+let fonds=0;
+scene.document={createElement(){fonds++;return {getContext(){return {setTransform(){},clearRect(){}}}}}};
+vm.runInNewContext(bataille.slice(bataille.indexOf('  function support1607('),bataille.indexOf('  // L\'équipement d\'un carré')),scene);
+const cache=new Map();
+function placer(i){
+  const im=scene.support1607(cache,true,4);
+  assert.equal(im.derniereVue,scene.numeroImage1607);
+  cache.set(i,im);return im
+}
+for(let i=0;i<132;i++)placer(i);
+const premiere=cache.get(0),seconde=cache.get(1);
+assert.notEqual(placer(132),premiere);
+Object.assign(seconde,{appuis:[{}],ruban:{},main1607:{}});
+scene.numeroImage1607++;
+assert.equal(placer(133),seconde);
+assert.equal(seconde.revision,1);
+assert(!seconde.appuis&&!seconde.ruban&&!seconde.main1607);
+for(let i=134;i<1534;i++){scene.numeroImage1607++;placer(i)}
+assert.equal(cache.size,132);assert.equal(fonds,133);
+console.log('OK · 1 534 poses, réutilisation des supports et protection des images en cours');

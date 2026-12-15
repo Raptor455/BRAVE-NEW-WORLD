@@ -7,6 +7,7 @@ function charger(nom,a,b){
   vm.runInNewContext(s.slice(s.indexOf('function '+a+'('),s.indexOf('function '+b+'(')),scene)
 }
 charger('commun/figurines-1607.part','appui1607','monture1607');
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../src/bataille/012-allures-1607.part'),'utf8'),scene);
 charger('bataille/013-bataille-2d.part','allure1607','figure1607');
 for(const mode of [0,16,32]){
   let suspension=false;
@@ -20,6 +21,26 @@ for(const mode of [0,16,32]){
   }
   if(mode===16)assert(suspension)
 }
+for(const mode of [0,16,32]){
+  for(let i=0;i<32;i++){
+    const phase=mode+i/2,a=scene.attitudeMonture1607(phase,0);
+    assert.equal(a.galop,mode===16);
+    assert.equal(a.petitPas,mode===32);
+    assert(Math.abs(a.dos)<2.1&&Math.abs(a.assiette)<2.6&&Math.abs(a.bascule)<.11);
+    for(const avant of [true,false])for(const cote of [-1,1]){
+      const p=scene.pasMonte1607(phase,avant,cote,0);
+      assert.equal(p.leve===0,scene.sabot1607(phase,avant,cote===1).leve===0);
+      assert(p.leve>=0&&p.leve<8.4&&Math.abs(p.pied)<26)
+    }
+  }
+}
+for(const avant of [true,false]){
+  const repos=e=>scene.pasMonte1607(-1,avant,e,0);
+  assert.equal(repos(-1).leve+repos(1).leve,0);
+  assert(Math.abs(repos(1).pied-repos(-1).pied)>4)
+}
+assert.equal(scene.attitudeMonture1607(-8,0).cabre,1);
+console.log('OK · 96 demi-phases, quatre membres, repos, assiette et cabré');
 for(let i=0;i<16;i++)assert([0,.5].some(d=>scene.appui1607(i/16+d,.61).leve===0));
 const r={impact:-99},u=Object.freeze({T:{speed:4},ang:0,moving:true,v:4});
 function avance(dt,opts={}){

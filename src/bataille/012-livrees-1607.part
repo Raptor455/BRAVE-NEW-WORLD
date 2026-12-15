@@ -1,0 +1,55 @@
+/* Livrées de jeu originales. Aucune attribution historique aux régiments.
+   Le modèle de l'atelier, s'il existe, a priorité. Les tons dépendent du
+   régiment et non de l'ordre de création des images ou de la caméra. */
+const livrees1607=(()=>{
+  const cache=new Map();
+  const tons={
+    fra:[['#204478','#52789b','#ede1bc'],['#2c4571','#6a7890','#c6ad85'],['#274668','#355d80','#af7957']],
+    esp:[['#822f29','#a6412d','#d8bb8d'],['#82302e','#bc5036','#875637'],['#8f3a2c','#a85b39','#c1a484']]
+  };
+  const blasons={fra:'lys',esp:'tour',ang:'lion',por:'couronne',aut:'aigle',pol:'aigle',ott:'lune',pbu:'lion'};
+  function modele(u,profil=0){
+    if(u.gear?.veste)return u.gear;
+    const pays=PK[u.side],p=PAL[u.side],cle=pays+'|'+p.blk+'|'+u.type+'|'+(u.ci??u.reg);
+    let ligne=cache.get(cle);
+    if(!ligne){
+      const numero=Math.abs(u.ci??u.reg??0);
+      const or='#ecc271',fond=pays==='esp'?'#f7e5b8':p.blk;
+      const nuances=tons[pays]?.[numero%3]||[p.blk,p.css||p.blk,'#a59677'];
+      const metal=pays==='esp'?'#9d271e':or;
+      const fanion={fond,motif:pays==='esp'?'#a82b23':pays==='fra'?'#f8edce':p.str,
+        metal:or,pattern:pays==='esp'?'sautoir':pays==='fra'?'croix':['ecartele','bandes','parti'][numero%3],
+        place:['quatre','canton','paire','trio'][numero%4],embleme:blasons[pays]||'etoile'};
+      const distinctif=['#efc872','#fcf1d5','#c87941','#aad2e3','#dec592'][numero%5];
+      ligne=Array.from({length:6},(_,i)=>{
+        const fer=['piquiers','tercio','cuirass','reitres'].includes(u.type);
+        const chapeau=fer?['morion','cabasset','morion','cabasset','morion','morion']:['large','releve','haut','large','releve','cabasset'];
+        return {...fanion,serie:i,veste:nuances[[0,1,0,1,2,0][i]],bas:[nuances[0],'#8a6647','#665448','#a08b6b',nuances[1],'#49414a'][i],
+          coiffe:chapeau[i],chef:'releve',bottes:i%2?'noir':'brun',bottesChef:'noir',
+          passement:distinctif,echarpe:metal,plume:i===2||i===4?'simple':'aucune',plumage:distinctif,
+          habit:pays==='esp'?'#65232b':p.blk,panache:'double',plumeChef:distinctif,
+          coupe:i===1?'galon':'simple',tapis:p.blk,selle:'#7d482b',bride:'#362222'}
+      });
+      cache.set(cle,ligne)
+    }
+    return ligne[profil%6]
+  }
+  function banniere(g,u,w,h,t,force){
+    const d=u.gear?.fond?u.gear:modele(u);
+    if(!d.fond)return false;
+    const image=pavillon1607(d);
+    // Plis continus et ombre du revers, sans redessiner les armoiries.
+    const n=24,pli=f=>h*f*(.22-.11*force+force*(.11*Math.sin(6*f-t)+.033*Math.sin(12*f-1.6*t)));
+    g.save();
+    for(let j=0;j<n;j++){
+      const f=j/n,x=f*w,y=pli(f),b=pli(f+1/n);
+      g.save();g.transform(1,(b-y)*n/w,0,1,x,y);
+      g.drawImage(image,f*image.width,0,image.width/n,image.height,0,0,w/n+.62,h);
+      const l=Math.sin(9*f-t);
+      g.fillStyle=l>0?'rgba(255,239,174,'+l*.21+')':'rgba(22,15,19,'+(-l*.34)+')';
+      g.fillRect(0,0,w/n+.45,h);g.restore()
+    }
+    g.restore();return true
+  }
+  return {modele,banniere}
+})();
