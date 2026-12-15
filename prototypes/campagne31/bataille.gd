@@ -1057,7 +1057,11 @@ func conseil():
 
 func conseil_siege(s: Dictionary):
 	var duree := str(int(s.duree))+" jour"+("s" if s.duree>1 else "")
-	var delai := "Le siège piétine." if s.gele else "Reddition attendue dans "+duree+" si le siège se poursuit à ce rythme."
+	var delai := "Reddition attendue dans "+duree+" si le siège se poursuit à ce rythme."
+	if s.get("ration",false):
+		delai = "La garnison rationne ses vivres. Reddition estimée dans "+duree+"."
+	if s.gele:
+		delai = "Le siège piétine."
 	mot(Vector2(800,345),delai,18,PALE,texte,true)
 	for i in 2:
 		var x := 598+i*404

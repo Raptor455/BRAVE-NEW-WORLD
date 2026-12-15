@@ -66,6 +66,8 @@ func lire():
 			var cmd := requete
 			requete = {}
 			pret = true
+			if mesures.size()>=8192:
+				mesures=mesures.slice(4096)
 			mesures.append([cmd.type, duree, reponse.get("ms",0)])
 			arrivee.emit(cmd,reponse,duree)
 			return

@@ -20,6 +20,12 @@ vitesses ×1, ×4, ×10. F suit le général. H arrête la colonne. Vous pouvez
 préparer un nouveau trajet en cours de marche. Pour coordonner deux
 armées, donnez aussi un ordre à Lesdiguières avant de libérer l’horloge.
 
+I ouvre la fiche de l’armée sélectionnée et annule un trajet en préparation.
+La marche forcée augmente la vitesse de 25 % et l’usure de 50 %. La fatigue
+progresse plus vite, avec un ralentissement au-delà de 70. Une halte en
+pleine campagne permet d’établir un camp en un jour. L’allure est mémorisée
+jusqu’au prochain changement. Revenez à la carte pour préparer la marche.
+
 PARCOURIR LA CARTE
 
 Molette pour zoomer autour du pointeur, bouton central maintenu pour
@@ -29,12 +35,21 @@ recherche une ville, avec ou sans accents. A, P, O, L ouvrent l’Europe,
 Paris, Rouen et Lyon. M change le fond, V masque les routes. D mesure
 la distance directe entre deux points de la projection de campagne.
 Le bouton Pluie déclenche une averse de démonstration autour de Paris.
+J ouvre l’atlas de l’Atlantique et de l’Europe. Cliquez sur le plan général
+ou la loupe et zoomez à la molette. Entrée rejoint le lieu visé dans le
+secteur européen. L’atlas utilise les régions connues au début de la campagne.
 
 GOUVERNER ET LEVER DES TROUPES
 
 G ouvre le Conseil, avec le trésor, les marchés, les provinces, les
 crises et les cours d’Europe. Sélectionnez un acte pour lire ses effets
 avant de le signer. Essayez les moulins de Paris ou les édits du royaume.
+
+Dans Cours d’Europe, choisissez une cour, puis Traités et commerce ou
+Alliances et conflits. Examinez les renforts possibles et les conséquences
+avant de décider. Entrée ouvre l’examen et Échap l’annule. Seul le clic
+sur l’acte de confirmation engage le royaume. Pour la paix, −100 demande
+une indemnité et +100 en offre une. Chaque pays garde les villes tenues.
 
 T ouvre le créateur de régiments. Choisissez le corps, la tenue et le
 drapeau, puis une ville de levée. Les recrues rejoignent le commandement
@@ -49,11 +64,24 @@ la mer ou un port pour préparer le cap. Un clic gauche sur un port ouvre
 son chantier. Le cabotage, la haute mer et les transports de troupes ont
 des contraintes différentes. Entrée engage le déplacement.
 
-B ouvre les exercices de bataille. Leurs pertes restent dans l’exercice.
+Dans Escadres, détachez les flûtes et choisissez leur escorte. Suivre
+rapproche deux flottes distantes de moins de 40 km. Un nouveau cap rompt
+le suivi. À moins de 12 km, les flûtes sans troupes peuvent ravitailler
+leur escorte. Réunir rassemble les escadres à l’arrêt à moins de 6 km.
+Cette commande conserve l’escadre choisie. F suit la flotte à l’écran.
+
+B ouvre le siège en cours ou, en l’absence de siège, les exercices de
+bataille. Les pertes d’un exercice restent dans l’exercice.
 Une rencontre de campagne engage les forces de la sauvegarde. Les pertes,
 la retraite et les prises sont appliquées au retour. Les petits carrés
 restent disponibles dans la vue tactique. La date et l’issue des
 rencontres spontanées varient d’une partie à l’autre.
+
+Pour essayer un siège dans une nouvelle partie, appuyez sur L, sélectionnez
+le fanion de Lesdiguières à Lyon, puis faites un clic droit sur Chambéry.
+Les deux confirmations engagent la France contre la Savoie. Appuyez sur 3
+pour avancer. À l’arrivée, B ouvre le siège. Choisissez d’attendre ou de
+donner l’assaut. La garnison peut rationner ses vivres et gagner du temps.
 
 ENREGISTRER ET REPRENDRE
 

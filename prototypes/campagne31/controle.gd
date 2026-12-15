@@ -4,6 +4,7 @@ var jeu
 var dossier := OS.get_environment("BNW_MESURES")
 var debut := Time.get_ticks_msec()
 var fini := false
+var parcours_termine := false
 var erreurs := []
 
 func sauver(nom: String, donnees):
@@ -62,8 +63,11 @@ func commencer(partie):
 			jeu.terrain.situer([0,0],.38)
 			await get_tree().create_timer(1.5).timeout
 			await mesurer(passage,nom,essais[nom])
+	elif "--saison" in OS.get_cmdline_user_args():
+		await saison()
 	elif "--complet" in OS.get_cmdline_user_args():
 		await complet()
+		verifier(parcours_termine,"Le scénario complet a été interrompu")
 	elif "--duo" in OS.get_cmdline_user_args():
 		await duo()
 	elif "--geographie" in OS.get_cmdline_user_args():
@@ -290,7 +294,27 @@ func geographie():
 			maximum=maxf(maximum,c.ecran(position).distance_to(pivot))
 	print("Dérive ",maximum," px. Écart km ",ecart," ",pire)
 	verifier(maximum<1,"Inversions du zoom")
-	sauver("geographie",{"mesures":pts,"villes":jeu.villes.size(),"ecart_km":ecart,"derive_px":maximum,"erreurs":erreurs})
+	# Une inversion continentale pendant le travail sur les 36 tuiles ne
+	# doit jamais réafficher le lot distant sous le curseur.
+	var departs := {}
+	var t0 := Time.get_ticks_msec()
+	for ville in ["lisbonne","prague","madrid","dublin","rome","paris"]:
+		c.situer(jeu.villes[ville].p,32.)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	for ville in ["madrid","prague","rome","paris"]:
+		var t := Time.get_ticks_msec()
+		c.situer(jeu.villes[ville].p,32.)
+		while Time.get_ticks_msec()-t<15000 and (q.ouvrier.is_started() or (q.demande-q.coin).abs().x>1 or (q.demande-q.coin).abs().y>1 or q.finesse<.99):
+			await get_tree().process_frame
+		var info: Dictionary=q.point(c.centre)
+		departs[ville]={"delai_ms":Time.get_ticks_msec()-t,"altitude":info.get("alt"),"tuiles":q.charge}
+		verifier(info.get("fin",false) and info.get("terre",false) and (q.demande-q.coin).abs().x<=1 and (q.demande-q.coin).abs().y<=1,"Secteur et sol "+ville)
+		if ville=="rome":
+			await photo("carte-rome")
+	departs["total_ms"]=Time.get_ticks_msec()-t0
+	print("Recentrages ",departs)
+	sauver("geographie",{"mesures":pts,"villes":jeu.villes.size(),"ecart_km":ecart,"derive_px":maximum,"recentrages":departs,"erreurs":erreurs})
 
 func duo():
 	var invite: bool=jeu.partenaire
@@ -368,6 +392,24 @@ func complet():
 	var paris: Dictionary=jeu.villes.paris
 	var g=c.geo
 	verifier(g.disponibles and g.references.cites.size()==jeu.villes.size(),"Référentiel géographique")
+	touche(KEY_J)
+	var atlas=jeu.atlas
+	verifier(atlas.visible and atlas.cible_ville=="paris" and atlas.accessible(),"Atlas ouvert sur Paris")
+	await photo("atlas")
+	clic(atlas.TOTAL.position+Vector2(140,280),MOUSE_BUTTON_LEFT)
+	verifier(not atlas.accessible(),"Consultation atlantique seule")
+	touche(KEY_ENTER)
+	verifier(atlas.visible and jeu.pont.libre(),"Pas de navigation hors secteur")
+	atlas.viser(c.vec(paris.km))
+	clic(atlas.LOUPE.get_center(),MOUSE_BUTTON_WHEEL_UP)
+	clic(atlas.LOUPE.get_center(),MOUSE_BUTTON_WHEEL_UP)
+	var carte_rouen: Vector2=atlas.LOUPE.position+(c.vec(rouen.km)-atlas.origine)/atlas.PAS[atlas.niveau]
+	clic(carte_rouen,MOUSE_BUTTON_LEFT)
+	verifier(atlas.cible_ville=="rouen","Choix d’une ville à la loupe")
+	await photo("atlas-rouen")
+	touche(KEY_ENTER)
+	verifier(not atlas.visible and c.centre.distance_to(c.vec(rouen.p))<.002 and jeu.troupes[id].route.is_empty(),"Recentrage sans ordre")
+	touche(KEY_P)
 	var distances := {}
 	touche(KEY_D)
 	clic(c.ecran(paris.p),MOUSE_BUTTON_LEFT)
@@ -415,6 +457,28 @@ func complet():
 	await repos()
 	var projet: Dictionary=jeu.projet.duplicate(true)
 	verifier(projet.has("comparaison") and projet.km>km and projet.comparaison.km>projet.km,"Trajet alternatif")
+	touche(KEY_I)
+	clic(c.ecran(rouen.p),MOUSE_BUTTON_RIGHT)
+	verifier(jeu.fiche and jeu.projet.is_empty() and jeu.pont.libre(),"Aucun ordre sous la fiche")
+	await cliquer("force")
+	await repos()
+	verifier(jeu.troupes[id].allure=="force","Ordre de marche forcée")
+	await photo("allure")
+	await cliquer("retour_carte")
+	await RenderingServer.frame_post_draw
+	clic(c.ecran(rouen.p),MOUSE_BUTTON_RIGHT)
+	await repos()
+	var forcee: float=jeu.projet.get("jours",-1.)
+	verifier(absf(forcee*1.25-projet.jours)<.001,"Estimation selon l’allure")
+	touche(KEY_ESCAPE)
+	await cliquer("fiche")
+	await cliquer("norm")
+	await repos()
+	touche(KEY_I)
+	verifier(not jeu.fiche and jeu.troupes[id].allure=="norm","Choix de l’allure normale")
+	await RenderingServer.frame_post_draw
+	clic(c.ecran(rouen.p),MOUSE_BUTTON_RIGHT)
+	await repos()
 	touche(KEY_TAB)
 	verifier(jeu.projet.via=="amiens","Variante par Amiens")
 	dernier_silence()
@@ -436,6 +500,10 @@ func complet():
 	var date_arrivee: String=jeu.campagne.date
 	var arrivee_reelle: float=jeu.campagne.jour
 	await photo("detour-arrivee")
+	touche(KEY_I)
+	verifier(jeu.troupes[id].fatigue>70,"Fatigue après la marche")
+	await photo("fatigue")
+	touche(KEY_ESCAPE)
 	touche(KEY_F9)
 	await cliquer("session:oui")
 	await repos()
@@ -457,7 +525,79 @@ func complet():
 	await photo("guide")
 	touche(KEY_ESCAPE)
 	await verifier_archives()
+	touche(KEY_I)
+	await cliquer("force")
+	await repos()
+	touche(KEY_ESCAPE)
+	jeu.proposer("rouen")
+	await repos()
+	touche(KEY_ENTER)
+	await repos()
+	for jour in 4:
+		await commander({"type":"pas","n":64})
+	touche(KEY_H)
+	await repos()
+	touche(KEY_I)
+	var fatigue: float=jeu.troupes[id].fatigue
+	verifier(jeu.troupes[id].camp=="possible","Repos en plein trajet")
+	await cliquer("camp")
+	await repos()
+	touche(KEY_ESCAPE)
+	await commander({"type":"pas","n":64})
+	touche(KEY_I)
+	verifier(jeu.troupes[id].camp=="pret" and jeu.troupes[id].fatigue==fatigue-15,"Repos après établissement du camp")
+	await photo("camp")
+	touche(KEY_ESCAPE)
 	sauver("transversal",{"vol":km,"plan":projet,"arrivee":date_arrivee,"jour_reel":arrivee_reelle,"largeurs":distances,"erreurs":erreurs})
+	parcours_termine=true
+
+func saison():
+	# Toutes les commandes passent par les règles, sans changer la date ni le trésor.
+	jeu.proposer("rouen")
+	await repos()
+	touche(KEY_ENTER)
+	await repos()
+	var livres := []
+	for i in 100:
+		if jeu.campagne.arret or jeu.bataille.visible or not jeu.pont.pret:
+			break
+		await commander({"type":"pas","n":64})
+		if jeu.campagne.jour>=30*(livres.size()+1):
+			touche(KEY_G)
+			await repos()
+			verifier(jeu.conseil.visible and jeu.campagne.or==jeu.conseil.etat.or,"Lecture du trésor au Conseil")
+			livres.append({"date":jeu.campagne.date,"jour":jeu.campagne.jour,"or":jeu.campagne.or,"solde":jeu.conseil.etat.solde})
+			if livres.size()==3:
+				await photo("troisieme-mois")
+			touche(KEY_ESCAPE)
+			verifier(not jeu.conseil.visible,"Retour du Conseil")
+		if livres.size()==3:
+			break
+	verifier(livres.size()==3,"Trois mois de campagne sans intervention")
+	if livres.size()==3:
+		var jour: float=jeu.campagne.jour
+		var tresor: float=jeu.campagne.or
+		var troupes := {}
+		for id in jeu.troupes:
+			var a: Dictionary=jeu.troupes[id]
+			troupes[id]=[a.km,a.hommes,a.fatigue,a.allure,a.route]
+		touche(KEY_F5)
+		await repos()
+		await commander({"type":"pas","n":64})
+		verifier(jeu.campagne.jour>jour,"Jour suivant le point de reprise")
+		touche(KEY_F9)
+		await cliquer("session:oui")
+		await repos()
+		verifier(jeu.campagne.jour==jour and jeu.campagne.or==tresor,"Reprise tardive du calendrier et du trésor")
+		verifier(troupes.keys()==jeu.troupes.keys(),"Reprise tardive des armées")
+		for id in jeu.troupes:
+			var a: Dictionary=jeu.troupes[id]
+			verifier(troupes[id]==[a.km,a.hommes,a.fatigue,a.allure,a.route],"Reprise des effectifs et positions")
+		touche(KEY_O)
+		dernier_silence()
+		await photo("reprise-tardive")
+	print("Trois mois ",livres)
+	sauver("saison",{"livres":livres,"erreurs":erreurs})
 
 func dernier_silence():
 	jeu.fin_avis=0

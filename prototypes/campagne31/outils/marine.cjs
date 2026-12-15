@@ -7,6 +7,9 @@ function installerMarine(){
   const position=p=>laeaF(lon+p[0]/NORD_X,lat-p[1]/NORD_Y);
   const escales=n=>n&&!n.col&&n.port&&n.anch&&exKnown(ME(),n.x,n.y);
   const mienne=f=>f&&f.side===ME()&&shipsN(f)>0;
+  // Garder le nom de sauvegarde et corriger l'élision dans la vue française.
+  const nomFlotte=f=>(f.name||'Escadre').replace(/^Convoi de Escadre (du |des |de |d[’'])/,'Convoi $1')
+    .replace(/^Convoi de Escadre /,'Convoi de l’escadre ');
   const visible=f=>mienne(f)?2:f.inG?0:visAt(f.x,f.y);
   const cible=f=>!mienne(f)&&!f.inG&&f.at==null&&visible(f)>=1&&hostileSides(ME(),f.side);
   const acces=a=>!a.dead&&!a.g&&!a.ship&&a.side===ME()&&!lgLand(a);
@@ -20,7 +23,7 @@ function installerMarine(){
       const v=visible(f);
       if(v<1)continue;
       const moi=mienne(f);
-      const e={id:f.id,p:p(f),moi,nom:v===2?f.name:'Voiles inconnues',
+      const e={id:f.id,p:p(f),moi,nom:v===2?nomFlotte(f):'Voiles inconnues',
         nombre:v===2?shipsN(f):null,hostile:cible(f),pays:v===2?f.side:null};
       if(moi)Object.assign(e,{
         km:[f.x,f.y],port:N[f.at]?.id||'',destination:N[f.dest]?.id||'',
@@ -33,7 +36,7 @@ function installerMarine(){
         disponibles:S.armies.filter(a=>acces(a)&&canBoard(a,f)).map(a=>({id:a.id,nom:a.name,places:armyPlaces(a)})),
         debarquer:!!(f.cargo.length&&!lgBusy(f)&&!f.legs.length&&landingSpot(f)),
         refuge:!!(f.inG||!f.legs.length&&f.at!=null&&ownerN(f.at)===ME()),
-        patrouille:warN(f)>0
+        patrouille:warN(f)>0,sillage:f.follow??0
       });
       flottes.push(e);
     }
@@ -53,7 +56,72 @@ function installerMarine(){
       sel=selection;
       renderSide();
       return action($('side'));
-    }finally{sel=ancienne;renderSide()}
+    }finally{sel=ancienne?.f&&!S.fleets.includes(ancienne.f)?null:ancienne;renderSide()}
+  }
+  // Disponibilités du panneau Convoi. Le contrôle décisif reste le bouton
+  // d'origine, y compris le suivi automatique installé après une scission.
+  function groupe(f,proj){
+    const dansZone=o=>mienne(o)&&secteur(proj(o.x,o.y));
+    const voisines=S.fleets.filter(o=>o!==f&&o.side===f.side);
+    const distance=o=>Math.hypot(o.x-f.x,o.y-f.y);
+    const reunion=voisines.filter(o=>!o.legs.length&&distance(o)<6);
+    const guides=voisines.filter(o=>o.follow!==f.id&&distance(o)<40).slice(0,3);
+    const cycle=o=>{
+      const vus=new Set([f.id]);
+      while(o){
+        if(vus.has(o.id))return true;
+        vus.add(o.id);
+        o=o.follow==null?null:S.fleets.find(t=>t.id===o.follow);
+      }
+      return false;
+    };
+    const transports=cargoN(f);
+    const capacite=fCap({ships:Object.fromEntries(shipsOfRole('charge').map(k=>[k,f.ships[k]]))});
+    const repos=!lgBusy(f)&&!f.legs.length;
+    const motif=!repos?'Attendez la fin des manœuvres et immobilisez l’escadre.':
+      !transports||!warN(f)?'Il faut des flûtes et une escorte pour former un convoi.':
+      fUsed(f)>capacite?'Débarquez des troupes avant de détacher les flûtes.':
+      !secteur(proj(f.x+1,f.y))?'Rapprochez-vous du centre du secteur.':'';
+    const source=supplyOf(f);
+    return {id:f.id,transports,motif,
+      reunion:repos&&reunion.every(o=>!lgBusy(o)&&dansZone(o))?reunion.map(o=>o.id):[],
+      guides:f.follow==null?guides.filter(o=>dansZone(o)&&!cycle(o)).map(o=>o.id):[],
+      stock:!warN(f)&&transports&&!f.cargo.length?f.stock??0:null,
+      source:source?.stock>0?source.id:0};
+  }
+  function organiser(f,req,etat,proj){
+    const g=groupe(f,proj);
+    if(req.ordre==='escadres')return {...etat(false),groupe:g};
+    if(req.ordre==='separer'&&(g.motif||g.transports!==req.nombre))
+      return refus(g.motif||'Le nombre de flûtes a changé.');
+    if(req.ordre==='reunir'&&(!g.reunion.length||!Array.isArray(req.voisines)||
+      req.voisines.length!==g.reunion.length||!g.reunion.every(id=>req.voisines.includes(id))))
+      return refus('Les escadres au mouillage ont changé. Vérifiez la liste avant de les réunir.');
+    if(req.ordre==='rallier'&&!g.guides.includes(req.guide))
+      return refus('Cette escadre ne peut pas être suivie.');
+    const bouton={separer:'#fSplit',reunir:'#fMerge',detacher:'#lgUn',rallier:'[data-lgf="'+req.guide+'"]'};
+    const cible=panneau({f},el=>{
+      const b=el.querySelector(bouton[req.ordre]);
+      if(!b||b.disabled)return null;
+      b.click();
+      return req.ordre==='separer'?sel.f:f;
+    });
+    if(!cible||!mienne(cible))return refus('Manœuvre impossible pour cette escadre.');
+    if(req.ordre==='separer'||req.ordre==='reunir'){
+      // fSplit et fMerge déplacent les listes cargo. Raccorder immédiatement
+      // le pointeur inverse des armées avant toute sauvegarde de campagne.
+      for(const a of S.armies)if(cible.cargo.includes(a.id)){
+        a.ship=cible.id;a.x=cible.x;a.y=cible.y;
+      }
+      if(req.ordre==='reunir'){
+        for(const o of S.fleets)if(g.reunion.includes(o.follow))o.follow=null;
+      }
+    }
+    computeVis();
+    const avisMer={separer:'Convoi détaché   ·   Flotte de tête   ·   '+nomFlotte(f),
+      reunir:'Escadres réunies. '+shipsN(cible)+' navires sous le même commandement.',
+      rallier:'Les deux escadres sont liées.',detacher:'L’escadre navigue désormais seule.'}[req.ordre];
+    return {...etat(false),groupe:groupe(cible,proj),avisMer};
   }
   function chantier(req,etat,proj){
     const n=N[NI[req.port]];
@@ -84,7 +152,7 @@ function installerMarine(){
       if(b)return {b,x:b.x,y:b.y,nom:PIRD[b.k]?.n||'Flottille pirate'};
     }else if(req.cible!=null){
       const f=S.fleets.find(o=>o.id===req.cible&&cible(o));
-      if(f)return {f,x:f.x,y:f.y,nom:visible(f)===2?f.name:'Voiles inconnues'};
+      if(f)return {f,x:f.x,y:f.y,nom:visible(f)===2?nomFlotte(f):'Voiles inconnues'};
     }else if(Array.isArray(req.p)&&req.p.length===2&&req.p.every(Number.isFinite)&&secteur(req.p)){
       const [x,y]=position(req.p);
       return {x,y,nom:'Point en mer'};
@@ -118,7 +186,7 @@ function installerMarine(){
       }
       if(!orderFleet(f,...ecran))return refus('La flotte ne peut pas prendre ce cap.');
       computeVis();
-      return {...etat(false),avisMer:f.name+'  ·  '+cible.nom};
+      return {...etat(false),avisMer:nomFlotte(f)+'  ·  '+cible.nom};
     }finally{[pickTown,pickFleet,pickBand,view.s]=avant}
   }
   window.marine40=(req,etat,proj)=>{
@@ -127,6 +195,7 @@ function installerMarine(){
     const f=S.fleets.find(o=>o.id===req.id&&mienne(o));
     if(!f||!secteur(proj(f.x,f.y)))return refus('Flotte indisponible.');
     if(['apercu','cap'].includes(req.ordre))return trajet(f,req,etat,proj);
+    if(['escadres','separer','reunir','rallier','detacher'].includes(req.ordre))return organiser(f,req,etat,proj);
     if(req.ordre==='embarquer'){
       const a=S.armies.find(o=>o.id===req.general&&acces(o));
       if(!a||!canBoard(a,f)||lgBusy(f))return refus('Embarquement impossible.');

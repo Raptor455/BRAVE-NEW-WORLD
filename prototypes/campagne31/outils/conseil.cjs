@@ -39,15 +39,17 @@ function installer() {
   function signer(r,f) {
     if(r.acte===undefined)return {avis:'',ok:true};
     const a=retrouver(r.acte,r,f);
-    if(!a)
-      return {avis:'Cette proposition a expiré. Vérifiez le nouveau budget.',ok:false};
+    if(!a||a.cle!==r.confirmer)
+      return {avis:'Signature absente ou périmée. Vérifiez les conditions de la décision.',ok:false};
     const ok=a.executer();
+    if(ok&&typeof ok.ok==='boolean'&&typeof ok.avis==='string')return ok;
     if(ok==='transmis')return {ok:true,transmis:true,avis:'Demande transmise à l’hôte. Rouvrez le Conseil pour vérifier sa décision.'};
     return {ok,avis:ok?a.nom+' · décision enregistrée.':'Décision refusée. Vérifiez la date, le trésor et la situation.'};
   }
-  function acte(nom,effet,cout,raison,executer,prevoir) {
-    const numero=raison?-1:catalogue.push({nom,executer,prevoir})-1;
-    return {nom,effet,cout,raison,numero};
+  function acte(nom,effet,cout,raison,executer,prevoir,confirmation) {
+    const cle=confirmation&&!raison?[generation,pays,catalogue.length].join('/'):undefined;
+    const numero=raison?-1:catalogue.push({nom,executer,prevoir,cle})-1;
+    return {nom,effet,cout,raison,numero,...(cle?{confirmation:{...confirmation,cle}}:{})};
   }
 
   function finances(f,A,choix,d,R,T) {
@@ -112,12 +114,175 @@ function installer() {
 
   // deUnion() initialise deux registres à la première consultation (bloc 166).
   // Une projection doit rester sans effet, y compris sur une ancienne sauvegarde.
-  function lireCours(f) {
+  function projection(lire) {
     const avant=S;
     try {
-      S={...avant,de:structuredClone(avant.de),ia:structuredClone(avant.ia)};
-      return couronnes(f);
+      S={...avant,de:structuredClone(avant.de),ia:structuredClone(avant.ia),relD:{...avant.relD}};
+      return lire();
     } finally { S=avant; }
+  }
+
+  // Une guerre rompt aussi un éventuel crédit. Le bloc 171 prélève
+  // immédiatement le montant disponible et note tout défaut de paiement.
+  function rupture(f,b) {
+    const t=D.traite(f,b);
+    if(!t)return {debit:0,texte:''};
+    const dette=(t.emprunt?t.a:t.b)===f?t.reste:0;
+    const debit=Math.min(dette,Math.max(0,Math.floor(S.gold[f])));
+    const consequence=dette?' Remboursement de '+num(debit)+' or sur '+num(dette)+
+      ' or dus.'+(dette>debit?' Défaut de paiement et crédit suspendu cinq ans.':''):
+      t.reste?' La dette de '+num(t.reste)+' or envers vous sera annulée.':'';
+    return {debit,texte:'Le traité avec '+deLe(b)+' prendra fin.'+consequence};
+  }
+
+  // Présenter les mêmes choix que la fenêtre « Puissances » (166).
+  // Les montants de paix sont des offres distinctes du catalogue. Le client ne
+  // fournit jamais un pays, une somme, un prix de rupture ou un résultat.
+  function politique(f,b) {
+    const k=relKey(f,b),j=deJour(),r=relOf(f,b),registre=deState(),union=registre.un[k];
+    const nom=sideName(b),neutre=D.neutre(f,b),t=D.traite(f,b),fin=deTreve(f,b);
+    const attente=S.pwCd?.[k]>S.day?'Prochaine démarche le '+date(S.pwCd[k])+'.':'';
+    const mefiance=registre.mef[f]||0,rep=S.dv?.rep??50;
+    const partenaire=dePart(b),guerre=r==='guerre',m=registre.m[k];
+    const titre=union?union.n:neutre?'Neutralité mutuelle':deMaj(PW_REL[r]||r);
+    const sous=guerre&&m?'Guerre ouverte le '+date(m.d):partenaire?'Même couronne que '+deLe(partenaire):
+      mefiance>j?'Les cours se méfient de vous jusqu’au '+date(mefiance):'Relations avec '+deLe(b);
+    const forces=x=>num(Math.round(pwForce(x)));
+    const lignes=[barre('Notre réputation',Math.round(rep),rep<30),
+      ligne('Forces · nous / eux',forces(f)+' / '+forces(b)),
+      ligne('Trêve',fin?'Jusqu’au '+date(fin):'Aucune'),
+      ligne('Traité en cours',t?date(t.fin):'Aucun')];
+    const actes=[],paix=[];
+    const q={titre,sous,lignes,actes,paix,relation:r,reputation:rep,note:''};
+    const ajouter=(k,nom,effet,raison,details,alerte=false,cout=0)=>{
+      actes.push({k,nom,effet,cout,raison,confirmation:{details,alerte}});
+    };
+    if(!deOn()||!isMajor(b)||!iaVilles(b).length||pwLocked(f,b)||MP.role||isHuman(b)){
+      q.note='Les démarches entre puissances sont réservées à la campagne locale contre l’ordinateur.';
+      return q;
+    }
+    if(union||neutre){
+      q.note=union?'Les deux couronnes ont le même roi. Les guerres et les paix sont communes.':
+        'Le traité de neutralité interdit une déclaration de guerre et une alliance. Sa dénonciation se fait dans l’onglet Traités.';
+      return q;
+    }
+    // Les offres spontanées de l’ordinateur ne prévoient pas de cession
+    // ni de paiement (blocs 021 et 161). Le moteur reste l’auteur de la réponse.
+    const i=(S.pwOff||[]).findIndex(o=>o.to===f&&o.from===b&&o.until>j&&!o.t&&
+      (o.k==='paix'&&guerre||o.k==='allie'&&r==='paix'||o.k==='appel'&&!guerre&&isMajor(o.vs)));
+    if(i>=0&&S.pwOff[i].k==='appel'){
+      const o=S.pwOff[i],vs=o.vs,limite='Répondre avant le '+date(o.until)+'.';
+      const admissible=(r==='allie'||o.ligue&&D.defendre(vs,b).includes(f))&&!D.neutre(f,vs)&&
+        atWar(b,vs)&&!atWar(f,vs)&&!deUnion(f,vs);
+      const alliance=r==='allie'?'L’alliance sera rompue. ':'';
+      const ligue=o.ligue?'Vous quitterez la ligue. ':'';
+      const aide='Entrée en guerre contre '+deLe(vs)+' aux côtés '+deDe(b)+'.';
+      const {debit,texte}=rupture(f,vs);
+      const appuis=deRenforts(f,vs).map(sideName).join(', ')||'Aucun';
+      ajouter('secourir','Répondre à l’appel',aide+' '+limite,admissible?'':'Intervention devenue impossible.',
+        [aide,'Renforts adverses prévus · '+appuis+'. Les échanges cessent avec '+deLe(vs)+'.',texte,limite].filter(Boolean),true,debit);
+      ajouter('decliner','Refuser le secours',alliance+ligue+'Réputation −5.','',[
+        'Vous refusez d’intervenir contre '+deLe(vs)+'. '+alliance+ligue,
+        'Réputation '+num(rep)+' → '+num(Math.max(0,rep-5))+'. La cour perd confiance en vous.',limite],true);
+      q.offre=i;
+      q.adversaire=vs;
+    }else if(i>=0){
+      const o=S.pwOff[i],nature=guerre?'de paix':'d’alliance',limite='Répondre avant le '+date(o.until)+'.';
+      const effet=guerre?'Chacun garde ses territoires. Trêve de cinq ans.':'Une alliance engage à porter secours à l’autre couronne.';
+      ajouter('accepter','Accepter l’offre '+nature,limite+' '+effet,'',[effet,limite]);
+      ajouter('refuser','Refuser l’offre '+nature,'Votre situation diplomatique reste inchangée.','',
+        ['La proposition '+nature+' sera retirée.',limite]);
+      q.offre=i;
+    }
+    if(guerre){
+      const w=iaRec(f,b);
+      if(w){
+        const nosButs=w.a===f?w.ba:w.bb,leursButs=w.a===f?w.bb:w.ba;
+        lignes.push(ligne('Nos objectifs',iaNoms(nosButs)||'Aucun'),ligne('Leurs objectifs',iaNoms(leursButs)||'Aucun'));
+      }
+      q.note=(m?'Origine de la guerre · '+m.t+'. ':'')+'Chacun garde les villes qu’il tient. Si la paix est signée, une trêve de cinq ans commence.';
+      const plafond=x=>Math.max(0,Math.min(1000,Math.floor((S.gold[x]||0)/100)*100));
+      for(let or=-plafond(b);or<=plafond(f);or+=100){
+        const avis=deJuge(b,f,{c:{},or});
+        const montant=or>0?'Nous versons '+num(or)+' or':or<0?'Nous recevons '+num(-or)+' or':'Sans indemnité';
+        const texte=avis.ok?'La cour accepterait cette offre.':'La cour refuserait cette offre.';
+        const details=[montant+' en cas d’accord. Chacun garde ses villes.','Une trêve de cinq ans suivra la paix.',
+          texte+' Nouvelle démarche possible le '+date(j+30)+', même en cas de refus.'];
+        paix.push({k:'paix',nom:'Proposer la paix',effet:texte+' Nouvelle démarche dans 30 jours, même en cas de refus.',
+          cout:Math.max(0,or),or,montant,raison:attente,acceptation:avis.ok,score:signe(Math.round(avis.score)),
+          arguments:avis.L.filter(x=>Math.abs(x[1])>=.5).map(([t,v])=>[t,signe(Math.round(v))]),
+          confirmation:{details,alerte:!avis.ok}});
+      }
+      return q;
+    }
+    const c=deCout(f,b),allies=deRenforts(f,b);
+    const appuis=allies.map(sideName).join(', ')||'Aucun';
+    const motif=deMaj(c.t)+'.',perte=c.rep?'Réputation '+num(rep)+' → '+num(Math.max(0,rep-c.rep))+
+      ' (−'+num(c.rep)+').':'Réputation inchangée.';
+    const cout=c.rep?'Pénalité de réputation −'+c.rep+'.':'Aucune pénalité de réputation.';
+    const embargo=D.ferme(f,b);
+    lignes.push(ligne('Renforts adverses',appuis,!!allies.length),ligne('Échanges',embargo?'Embargo':'Ouverts',embargo));
+    const avertissement=fin?'Une attaque romprait la trêve.':r==='allie'?'Une attaque romprait l’alliance.':motif;
+    q.note=avertissement+' '+(partenaire?'Les deux couronnes partagent leurs guerres. ':'')+
+      (mefiance>j?'Aucune nouvelle alliance avant le '+date(mefiance)+'.':'');
+    if(r==='paix'){
+      const limite=mefiance>j?'Méfiance jusqu’au '+date(mefiance)+'.':attente;
+      ajouter('allie','Proposer une alliance','La cour peut refuser. Chaque proposition engage votre diplomatie pour 30 jours.',limite,[
+        'La cour décide aussitôt. En cas d’accord, elle peut vous appeler à son secours.',
+        'Refuser ensuite un appel rompt l’alliance et coûte 5 points de réputation.',
+        'Nouvelle démarche le '+date(j+30)+', même si l’alliance est refusée.'
+      ]);
+    }else if(r==='allie'){
+      ajouter('rompre','Rompre l’alliance','La paix demeure. L’opinion et la confiance de la cour diminuent.','',[
+        'Vous restez en paix, sans engagement de défense mutuelle.',
+        'La cour gardera le souvenir de cette rupture pendant dix ans.'
+      ],true);
+    }
+    const {debit,texte}=rupture(f,b);
+    const details=[motif+' '+perte,
+      'Renforts adverses prévus · '+appuis+'. Les échanges avec '+deLe(b)+' cesseront.'];
+    if(t)details.push(texte);
+    if(c.mef)details.push('Les cours refuseront toute nouvelle alliance jusqu’au '+date(Math.max(j+c.mef,mefiance))+'.');
+    ajouter('guerre','Déclarer la guerre',cout+' '+(t?'Le traité prendra fin. ':'')+'Renforts adverses · '+appuis+'.','',details,true,debit);
+    return q;
+  }
+
+  function puissances(f,b) {
+    const q=politique(f,b),avant=JSON.stringify(q);
+    function enregistrer(a){
+      function executer(){
+        // La situation peut avoir évolué à jour égal. Refaire l’évaluation
+        // avant toute écriture et refuser une signature devenue ambiguë.
+        if(!projection(()=>JSON.stringify(politique(f,b))===avant))
+          return {ok:false,avis:'La situation diplomatique a changé. Réexaminez la proposition.'};
+        const nom=sideName(b),rep=S.dv?.rep??50;
+        if(a.k==='secourir'||a.k==='decliner'){
+          pwAnswer(q.offre,a.k==='secourir');
+          return {ok:true,avis:nom+(a.k==='secourir'?' · entrée en guerre contre '+deLe(q.adversaire)+'.':
+            ' · secours refusé. Réputation '+num(rep)+' → '+num(S.dv.rep)+'.')};
+        }
+        if(a.k==='accepter'||a.k==='refuser'){
+          pwAnswer(q.offre,a.k==='accepter');
+          return {ok:true,avis:nom+' · offre '+(a.k==='accepter'?'acceptée.':'refusée.')};
+        }
+        if(a.k==='paix')deProposer(b,{c:{},or:a.or});
+        else pwAct(b,a.k);
+        const r=relOf(f,b);
+        if(a.k==='guerre'){
+          if(r!=='guerre')return false;
+          return {ok:true,avis:'Guerre contre '+deLe(b)+' · réputation '+num(rep)+' → '+num(S.dv.rep)+
+            ' · adversaires actuels · '+foesOf(f).filter(isMajor).map(sideName).join(', ')+'.'};
+        }
+        if(a.k==='rompre')return r==='paix'&&{ok:true,avis:'Fin de l’alliance avec '+deLe(b)+'. Vous restez en paix.'};
+        const accord=r===a.k;
+        const avis=a.k==='paix'?(accord?'Paix signée. '+a.montant+'.':'Conditions de paix refusées.'):
+          (accord?'Alliance conclue.':'Alliance refusée.');
+        return {ok:true,refuse:!accord,avis:nom+' · '+avis+' Nouvelle démarche le '+date(deJour()+30)+'.'};
+      }
+      const action=acte(a.nom,a.effet,a.cout,a.raison,executer,null,a.confirmation);
+      return {...a,...action};
+    }
+    return {...q,actes:q.actes.map(enregistrer),paix:q.paix.map(enregistrer)};
   }
 
   function couronnes(f) {
@@ -135,8 +300,11 @@ function installer() {
         }
         const raison=delai>S.day?'Audience le '+date(delai)+'.':isHuman(b)?D.impossible(f,b,c):
           j.erreur||(j.ok?'':'La cour refuse ces clauses.');
+        const details=[texte];
+        if(c.don)details.push('Versement immédiat de '+num(c.don)+' or en cas d’accord.');
+        if(c.neutre)details.push('Ni alliance ni guerre entre ces deux pays pendant toute la durée du traité.');
         actes.push(acte(titre,texte+(c.don?' Don demandé à la signature.':''),c.don,raison,
-          ()=>D.decision(f,{action:'proposer',b,conditions:c})));
+          ()=>D.decision(f,{action:'proposer',b,conditions:c}),null,!MP.role?{details,libelle:'Signer le traité'}:null));
       }
       const lignes=[barre('Confiance',r.confiance,r.confiance<35),barre('Menace perçue',r.danger,r.danger>=55),
         ligne('Opinion',signe(r.opinion),r.opinion<0),ligne('Échanges',D.ferme(f,b)?'Embargo':atWar(f,b)?'Guerre':'Ouverts',D.ferme(f,b))];
@@ -146,7 +314,10 @@ function installer() {
           ((t.emprunt?-1:1)*Math.min(t.reste,Math.ceil(D.dette(t)/t.mois))-t.aide))+' or'));
         actes.push(acte('Dénoncer le traité','Perte de confiance et d’opinion. Nouvelle audience après 90 jours.'+
           (cout?' Remboursement immédiat du solde.':''),cout,S.gold[f]<cout?'Remboursement impossible.':'',
-          ()=>D.decision(f,{action:'rompre',b})));
+          ()=>D.decision(f,{action:'rompre',b}),null,{alerte:true,details:[
+            'Le traité prend fin immédiatement. La confiance et l’opinion de la cour baissent.',
+            cout?'Remboursement immédiat de '+num(cout)+' or.':t.reste?'Vous abandonnez votre créance de '+num(t.reste)+' or.':'Aucun remboursement.',
+            'Nouvelle audience dans 90 jours.']}));
       }else if(offre){
         const c=offre.c;
         const termes=[c.mois+' mois',c.commerce&&'commerce',c.ports&&'ports',c.neutre&&'neutralité',
@@ -167,13 +338,17 @@ function installer() {
           ()=>D.decision(f,{action:'lever',b})));
         else if(!atWar(f,b)&&!deUnion(f,b))actes.push(acte('Décréter un embargo',
           'Suspend les échanges entre les deux pays. Confiance et opinion diminuent.',0,'',
-          ()=>D.decision(f,{action:'embargo',b})));
+          ()=>D.decision(f,{action:'embargo',b}),null,{alerte:true,details:[
+            'Les échanges commerciaux sont suspendus. La confiance et l’opinion de la cour diminuent.',
+            'Aucun traité ne peut être signé tant qu’un embargo reste en vigueur.']}));
       }
       const accords=t?[t.commerce&&'Commerce',t.ports&&'Accès aux ports',t.neutre&&'Neutralité',
         t.lots&&'Livraisons',t.pret&&'Crédit',t.aide&&'Subsides'].filter(Boolean).join(' · '):'';
-      return {id:b,nom,titre:r.attitude,sous:D.profil(b)[0],lignes,actes,
-        note:t?'Traité en cours. '+accords:offre?'Clauses du point de vue du proposant.':D.profil(b)[1]+'.',
-        alerte:!!offre||atWar(f,b)};
+      const pouvoir=puissances(f,b);
+      return {id:b,nom,titre:r.attitude,sous:D.profil(b)[0],lignes,actes,puissances:pouvoir,
+        note:pouvoir.offre!==undefined?'Réponse attendue dans l’onglet Alliances et conflits.':
+          t?'Traité en cours. '+accords:offre?'Clauses du point de vue du proposant.':D.profil(b)[1]+'.',
+        alerte:!!offre||atWar(f,b)||pouvoir.offre!==undefined};
     });
   }
 
@@ -267,13 +442,15 @@ function installer() {
     catalogue=[];partie=S;pays=f;jour=S.day;
     const A=M.present(),choix=M.choix(A,f),d=M.moisSuivant(),R=M.calcul(d,A),T=M.compte(f,R);
     const x=C.etat(f),m=C.mois();
-    return {...retour,generation:++generation,date:date(S.day),pays:sideName(f),cloture:date(d),
+    const etat={...retour,generation:++generation,date:date(S.day),pays:sideName(f),cloture:date(d),
       or:S.gold[f],solde:T.solde,paix:x.paix,pouvoir:x.pouvoir,
       finances:finances(f,A,choix,d,R,T),marches:marches(f,A,choix,d,R),
       echanges:echanges(f,R),dernier:A.jour>0?{date:date(A.jour),echanges:echanges(f,A)}:null,
-      ...gouvernement(f,x,m),cours:lireCours(f),
+      ...gouvernement(f,x,m),cours:projection(()=>couronnes(f)),
       journal:x.journal.map(j=>({date:date(j.d),texte:j.texte})),
       alertes:{agents:!!x.guerre,maison:!!x.crise,province:!!(x.disettes||x.malades),marches:!!R.pays[f].crises}};
+    etat.alertes.cours=etat.cours.some(c=>c.alerte);
+    return etat;
   };
 }
 module.exports={installer};

@@ -6,6 +6,19 @@ function installer(){
     const refus=refus=>({schema:1,refus});
     const a=S.armies.find(u=>u.id===req.id);
     if(!a||!chefs.includes(a.id)||a.dead||a.ship||!isMine(a))return refus('Commandement indisponible.');
+    if(req.type==='allure'||req.type==='camp'){
+      if(req.jour!==S.day)return refus('Le temps a avancé. Vérifiez la position du général.');
+      if(req.type==='allure'){
+        if(!['norm','force'].includes(req.valeur))return refus('Allure inconnue.');
+        a.pace=req.valeur==='force'?'force':undefined;
+      }else{
+        if(a.camp||a.legs.length||a.inG||(a.at!=null&&ownerN(a.at)===a.side&&!N[a.at].col))
+          return refus('Un camp nécessite une halte en campagne.');
+        a.camp={t:S.day+1,ok:false,x:a.x,y:a.y};
+        log(a.name+' établit un camp fortifié.');
+      }
+      return etat(false);
+    }
     if(req.type==='halte'){
       a.legs=[];
       a.target=null;

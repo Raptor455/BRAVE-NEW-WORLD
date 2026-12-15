@@ -42,6 +42,9 @@ var styles := {}
 var selections := {}
 var projet := {}
 var catalogue := false
+var puissances := false
+var confirmation := false
+var indemnite := 0
 var attente := false
 var serie := 0
 var prevision := {}
@@ -66,6 +69,9 @@ func ouvrir():
 		jeu.pont.incident.connect(incident)
 	projet = {}
 	catalogue = false
+	puissances = false
+	confirmation = false
+	indemnite = 0
 	selections = {"armee":str(int(jeu.choix))}
 	etat.clear()
 	page = "finances"
@@ -83,6 +89,7 @@ func ouvrir():
 
 func fermer():
 	hide()
+	confirmation = false
 	projet = {}
 	catalogue = false
 	zones.clear()
@@ -107,6 +114,9 @@ func reception(cmd: Dictionary, r: Dictionary, _ms: float):
 		fermer()
 		return
 	etat = r.conseil
+	confirmation = false
+	indemnite = 0
+	zones.clear()
 	projet = {}
 	messages = etat.avis
 	for cle in ["marches","province","colonie","armee","maison","agents","cours"]:
@@ -129,7 +139,16 @@ func selection() -> Dictionary:
 func liste_actes() -> Array:
 	if page=="finances":
 		return etat.finances.edits
-	return selection().get("actes",[])
+	var q := selection()
+	if page=="cours" and puissances and q.has("puissances"):
+		var p: Dictionary = q.puissances
+		var actes: Array = p.actes.duplicate()
+		for a in p.paix:
+			if a.or==indemnite:
+				actes.push_front(a)
+				break
+		return actes
+	return q.get("actes",[])
 
 func cible(p: Vector2) -> String:
 	for cle in zones:
@@ -139,6 +158,7 @@ func cible(p: Vector2) -> String:
 
 func changer(cle: String):
 	page = cle
+	indemnite = 0
 	debut = 0
 	projet = {}
 	catalogue = false
@@ -154,10 +174,13 @@ func defiler(sens: int):
 	elif page not in ["finances","etats"] and etat[page].size()>1:
 		var i := posmod(indice(page)+sens,etat[page].size())
 		selections[page] = etat[page][i].id
+		indemnite = 0
 		projet = {}
 		messages = ""
 
 func agir(cle: String):
+	if confirmation and cle not in ["annuler","confirmer"]:
+		return
 	if cle=="fermer":
 		fermer()
 		return
@@ -165,6 +188,13 @@ func agir(cle: String):
 		return
 	if cle.begins_with("page:"):
 		changer(cle.get_slice(":",1))
+	elif cle in ["traites","puissances"]:
+		puissances = cle=="puissances"
+		changer("cours")
+	elif cle.begins_with("indemnite:"):
+		indemnite = cle.get_slice(":",1).to_int()
+		projet = {}
+		messages = ""
 	elif cle.begins_with("acte:"):
 		var a: Dictionary = liste_actes()[cle.get_slice(":",1).to_int()]
 		if a.numero>=0:
@@ -175,6 +205,7 @@ func agir(cle: String):
 				jeu.pont.ajouter({"type":"conseil","serie":serie,"generation":int(etat.generation),"apercu":int(a.numero)})
 	elif cle.begins_with("lieu:"):
 		selections[page] = etat[page][cle.get_slice(":",1).to_int()].id
+		indemnite = 0
 		catalogue = false
 		projet = {}
 		messages = ""
@@ -198,15 +229,28 @@ func agir(cle: String):
 	elif cle=="suivant":
 		defiler(1)
 	elif cle=="annuler":
+		confirmation = false
 		projet = {}
-	elif cle=="signer" and not projet.is_empty():
+	elif cle=="signer" and projet.has("confirmation"):
+		confirmation = true
+		survol = ""
+	elif ((cle=="signer" and not projet.is_empty()) or (cle=="confirmer" and confirmation)):
+		var commande := {"type":"conseil","serie":serie,"generation":int(etat.generation),"acte":int(projet.numero)}
+		if confirmation:
+			commande.confirmer = projet.confirmation.cle
+		confirmation = false
 		attente = true
-		jeu.pont.ajouter({"type":"conseil","serie":serie,"generation":int(etat.generation),"acte":int(projet.numero)})
+		jeu.pont.ajouter(commande)
 	zones.clear()
 	queue_redraw()
 
 func entree(event):
+	if attente and not etat.is_empty():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		# Ni Entrée, ni les raccourcis de navigation ne valident l’engagement.
+		if confirmation and event.keycode!=KEY_ESCAPE:
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				if catalogue:
@@ -233,6 +277,8 @@ func entree(event):
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			var cle := cible(event.position)
+			if page=="cours" and event.double_click and (confirmation or cle=="signer" or cle.begins_with("acte:")):
+				return
 			if cle!="":
 				agir(cle)
 			elif catalogue:
@@ -359,6 +405,8 @@ func _draw():
 		else:
 			dossier()
 	pied()
+	if confirmation:
+		engagement()
 
 func onglets():
 	var y := 185
@@ -397,9 +445,10 @@ func pied():
 			nom+="   ·   Solde prévu "+nombre(prevision.solde,true)+" or / mois"
 		mot(386,789,nom,19,OR,titre,691)
 		bouton(Rect2(1090,761,154,42),"annuler","Annuler  ·  Échap")
-		bouton(Rect2(1256,761,206,42),"signer","Signer  ·  Entrée",true,17)
+		var libelle := "Examiner  ·  Entrée" if projet.has("confirmation") else "Signer  ·  Entrée"
+		bouton(Rect2(1256,761,206,42),"signer",libelle,true,17)
 	elif messages!="":
-		mot(388,789,messages,17,VERT if etat.ok else SAUMON,gras,1060)
+		mot(388,789,messages,17,VERT if etat.ok and not etat.get("refuse",false) else SAUMON,gras,1060)
 	else:
 		var note := "Choisissez une décision pour en vérifier le coût avant de la signer."
 		if page=="finances":
@@ -408,6 +457,8 @@ func pied():
 			note = "Les négociants paient les cargaisons. Sélectionnez un trajet pour examiner le marché de votre ville."
 		if page=="journal":
 			note = "Le registre conserve les dix-huit dernières décisions et alertes du gouvernement."
+		if page=="cours":
+			note = "Choisissez une cour puis un acte. Examinez les conditions avant de confirmer d’un clic."
 		mot(388,789,note,16,PALE,texte,925)
 		droite(1452,789,"Tab  ·  Rubrique",131,15,DOUX)
 
@@ -532,10 +583,12 @@ func dossier():
 		centre(1193,442,"Aucun acte à signer",460,22,PALE,titre)
 		return
 	selecteur(q)
+	if page=="cours" and puissances:
+		q = q.puissances
 	if page=="marches":
 		marche(q)
 	else:
-		var y := 229 if page=="etats" or q.get("nom","")=="" else 288
+		var y := 229 if page=="etats" or (page!="cours" and q.get("nom","")=="") else 288
 		mot(388,y,q.titre,24,IVOIRE,titre,480)
 		mot(389,y+33,q.sous,17,OR,gras,477)
 		y+=56
@@ -584,20 +637,84 @@ func marche(q: Dictionary):
 		bilan = "Pénuries prévues   ·   Revenus −%d %%   ·   Ordre public −%d"%[p.perte,p.ordre]
 	mot(389,705,bilan,16,SAUMON if p.ordre or p.perte else VERT,gras,481)
 
+# Le sceau d’engagement remplace toutes les zones de clic du Conseil.
+# Le bouton décisif est à distance du bouton d’examen et des raccourcis.
+func engagement():
+	zones.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("030e17cf"))
+	var mise: Dictionary = projet.confirmation
+	var alerte: bool = mise.get("alerte",false)
+	var teinte := SAUMON if alerte else OR
+	var marge := 33*(4-mini(4,mise.details.size()))
+	surface(Rect2(407,167+marge,786,566-2*marge),FOND,CUIVRE,10)
+	surface(Rect2(413,173+marge,774,554-2*marge),Color.TRANSPARENT,FILET,7)
+	losange(454,214+marge,6,teinte)
+	mot(472,219+marge,"CHANCELLERIE    /    CONFIRMATION",14,teinte,gras)
+	droite(1147,219+marge,etat.date,264,16,PALE,texte)
+	mot(446,266+marge,projet.nom,30,IVOIRE,titre,706)
+	mot(449,301+marge,etat.pays+"    ›    "+selection().nom,19,OR,gras,436)
+	droite(1148,300+marge,"Coût    "+nombre(projet.cout)+" or",248,18,teinte if projet.cout else PALE)
+	filet(448,324+marge,1151,CUIVRE)
+	var y := 363+marge
+	for ligne in mise.details:
+		losange(459,y-6,3,CUIVRE)
+		paragraphe(478,y,658,ligne,3,17,IVOIRE)
+		y+=66
+	filet(448,613-marge,1151)
+	bouton(Rect2(451,637-marge,242,53),"annuler","Annuler  ·  Échap",false,17)
+	var r := Rect2(777,637-marge,371,53)
+	zones["confirmer"]=r
+	surface(r,IVOIRE if survol=="confirmer" else teinte,teinte)
+	centre(r.get_center().x,670-marge,mise.get("libelle",projet.nom),350,18,NUIT)
+
+func negociation(q: Dictionary,compact: bool):
+	var offres: Array = q.paix
+	var i := offres.find_custom(func(a): return a.or==indemnite)
+	if i<0:
+		return
+	var p: Dictionary = offres[i]
+	var y := 593 if compact else 430
+	mot(940,y,"Indemnité de paix",21,IVOIRE,titre)
+	droite(1448,y,"Par tranches de 100 or",242,15,DOUX)
+	if i>0:
+		bouton(Rect2(937,y+18,85,41),"indemnite:"+str(int(offres[i-1].or)),"−100")
+	if i<offres.size()-1:
+		bouton(Rect2(1364,y+18,85,41),"indemnite:"+str(int(offres[i+1].or)),"+100")
+	centre(1192,y+46,p.montant,320,18,OR)
+	if compact:
+		centre(1194,y+96,"Le règlement a lieu uniquement si la cour accepte.",488,16,PALE,texte)
+		return
+	filet(939,508,1449)
+	var teinte := VERT if p.acceptation else SAUMON
+	mot(941,541,"Avis de la cour",19,IVOIRE,gras)
+	droite(1447,541,("Favorable" if p.acceptation else "Défavorable")+"   ·   "+p.score,268,18,teinte)
+	var pas := mini(31,int(162/maxi(1,p.arguments.size())))
+	for n in p.arguments.size():
+		var ligne: Array = p.arguments[n]
+		mot(942,571+pas*n,ligne[0],16,PALE,texte,434)
+		droite(1446,571+pas*n,ligne[1],63,16,SAUMON if ligne[1].begins_with("-") else VERT)
+
 func decisions(q: Dictionary):
-	var actes: Array = q.actes
+	var actes: Array = liste_actes() if page=="cours" else q.actes
 	var nb := actes.size()
 	var limite := "Un acte déjà signé"
 	var engage := actes.any(func(a): return a.raison.begins_with(limite))
 	var contexte: String = "Nouvel acte le "+etat.cloture if engage else "Un acte par mois"
 	if page=="marches":
 		contexte = "Un atelier par ville"
+	var negocier: bool = page=="cours" and puissances and not q.paix.is_empty()
 	if page=="cours":
-		contexte = "Affaires étrangères"
-	mot(934,224,"Décisions",24,IVOIRE,titre)
-	droite(1450,221,contexte,290,15,PALE)
-	filet(935,241,1452)
-	var h := mini(137,int(460/maxi(1,nb)))
+		bouton(Rect2(931,198,236,44),"traites","Traités et commerce",not puissances,17)
+		bouton(Rect2(1176,198,279,44),"puissances","Alliances et conflits",puissances,17)
+		if not nb:
+			centre(1193,407,"Audience indisponible",476,25,OR,titre)
+			paragraphe(962,460,455,q.note,6,18)
+			return
+	else:
+		mot(934,224,"Décisions",24,IVOIRE,titre)
+		droite(1450,221,contexte,290,15,PALE)
+		filet(935,241,1452)
+	var h := 100 if negocier and nb>1 else mini(137,int(460/maxi(1,nb)))
 	for i in nb:
 		var a: Dictionary = actes[i]
 		var y := 258+i*h
@@ -606,7 +723,8 @@ func decisions(q: Dictionary):
 		var statut := nombre(a.cout)+" or" if a.cout else "0 or"
 		if libre:
 			statut+="    ✓" if choisi else "    ›"
-		mot(948,y+26,a.nom,18,OR if choisi else IVOIRE if libre else PALE,gras,370)
+		var grave: bool = a.get("confirmation",{}).get("alerte",false)
+		mot(948,y+26,a.nom,18,OR if choisi else SAUMON if libre and grave else IVOIRE if libre else PALE,gras,370)
 		droite(1440,y+26,statut,115,15,OR if libre else DOUX)
 		var motif: bool = not libre and not a.raison.begins_with(limite)
 		var lignes := 2 if h<110 or motif and h<120 else 3
@@ -617,8 +735,14 @@ func decisions(q: Dictionary):
 	if page=="marches" and q.chantier!="":
 		mot(939,465,q.chantier,23,OR,titre,498)
 		paragraphe(940,507,481,"Production de la denrée +55 %. L’atelier coûte 1 or par mois et rapporte 2 or si la ville est nourrie et libre de siège.",4)
+	elif negocier:
+		negociation(q,nb>1)
 	elif page=="cours" and nb<3:
-		paragraphe(940,574,481,"La cour tient compte des engagements passés et de ses intérêts commerciaux pour examiner une offre.",4)
+		if puissances:
+			mot(940,568,"Avant de vous engager",20,OR,titre)
+			paragraphe(940,604,484,"Examinez la décision pour connaître son coût, les renforts et les engagements rompus. Seul le clic de confirmation donne l’ordre.",4)
+		else:
+			paragraphe(940,574,481,"La cour tient compte des engagements passés et de ses intérêts commerciaux pour examiner une offre.",4)
 
 func flux() -> Array:
 	var lignes: Array = etat.dernier.echanges if derniere and etat.dernier else etat.echanges

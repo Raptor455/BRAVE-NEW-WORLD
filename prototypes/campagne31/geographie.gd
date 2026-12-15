@@ -20,6 +20,7 @@ var eau: Image
 var finesse := 0.0
 var vegetation: Image
 var provinces: Image
+var connu: Image
 var proprietaires := []
 var lieux := {}
 var regnes := {}
@@ -124,9 +125,13 @@ func _ready():
 	texture("arbres",arbres)
 	texture("provinces",provinces)
 	mat.set_shader_parameter("littoral",mat.get_shader_parameter("provinces"))
-	texture("exploration",Image.load_from_file(RACINE+"exploration.png"))
+	connu=Image.load_from_file(RACINE+"exploration.png")
+	texture("exploration",connu)
 	frontieres(references.proprietaires)
 	disponibles = true
+
+func revele(p: Vector2) -> bool:
+	return Rect2(0,0,11400,14700).has_point(p) and connu.get_pixel(floori(p.x/20.),floori(p.y/20.)).a>.5
 
 func frontieres(liste: Array):
 	if liste==proprietaires:

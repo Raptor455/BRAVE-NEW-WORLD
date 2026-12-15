@@ -30,6 +30,10 @@ def creer(args):
     for n in index["cites"]:
         if not (donnees / "villes" / f"{n['i']}.png").is_file():
             raise ValueError(f"Plan manquant pour {n['nom']}")
+    for nom in ("monde.json", "traces.json", "foret.png", "arbres.png", "exploration.png",
+                "provinces.png", "terroirs.json", "fermes.dat", "pieces.png", "villages.png", "passages.png"):
+        if not (donnees / nom).is_file():
+            raise ValueError(f"Il manque {nom}. Exécuter les exports geographie.cjs et terroirs.cjs.")
     fichiers(donnees, projet / "donnees")
     (projet / "outils").mkdir()
     for nom in ["campagne", "liaison", "simulation", "armees", "bataille", "conseil", "marine",

@@ -225,6 +225,12 @@ async function cooperer(){
       assert.ok((await A.jouer('ordre',{id:2,vers:'paris'})).refus);
       assert.ok((await B.jouer('halte',{id:1})).refus);
       assert.ok((await A.jouer('halte',{id:2})).refus);
+      assert.ok((await A.jouer('allure',{id:2,jour:0,valeur:'force'})).refus);
+      assert.ok((await B.jouer('camp',{id:1,jour:0})).refus);
+      const allures=r=>r.unites.find(u=>u.id===2).allure;
+      assert.equal(allures(await B.jouer('allure',{id:2,jour:0,valeur:'force'})),'force');
+      assert.equal(allures(await A.jouer('actualiser')),'force');
+      assert.equal(allures(await B.jouer('allure',{id:2,jour:0,valeur:'norm'})),'norm');
       assert.ok((await B.jouer('ordre',{id:2,vers:'paris'})).refus);
       assert.ok((await B.jouer('conseil')).refus);
       assert.ok((await B.jouer('pas',{n:1})).refus);

@@ -16,6 +16,11 @@ var zone := Rect2()
 var poids := -1.0
 var routes := true
 var villes_chargees := 0
+var ecarts := PackedVector2Array()
+var parcelles := []
+var gravures := {}
+var franchissements := []
+var coupes := []
 
 func _ready():
 	carte=get_parent()
@@ -53,12 +58,72 @@ func _ready():
 	for v in geo.references.villages:
 		var p := Vector2(v[0][0],v[0][1])
 		case_de(Vector2i((p/PAS).floor())).v.append([p,v[1],v[2],int(v[3])])
+	preparer_terroirs()
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(false)
 
+func preparer_terroirs():
+	var dossier := "res://donnees/"
+	if not FileAccess.file_exists(dossier+"terroirs.json"):
+		return
+	var donnees: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(dossier+"terroirs.json"))
+	ecarts=FileAccess.get_file_as_bytes(dossier+"fermes.dat").to_vector2_array()
+	for lot in donnees.index:
+		var cas: Dictionary=case_de(Vector2i(int(lot[0]),int(lot[1])))
+		cas.f=[int(lot[2]),int(lot[3])]
+		var lieu := Vector2((lot[0]+.5)*PAS,(lot[1]+.5)*PAS)
+		var km: Vector2=geo.km(lieu)
+		# Axe d’un kilomètre de la grille des champs dans le repère nord.
+		cas.axes=Transform2D(geo.nord(km+Vector2.RIGHT)-lieu,geo.nord(km+Vector2.DOWN)-lieu,Vector2.ZERO)
+	for b in donnees.ponts:
+		var p: Vector2=carte.vec(b[1])
+		case_de(Vector2i((p/PAS).floor())).b.append([p,carte.vec(b[2]),b[3],b[0]])
+	for cle in ["pieces","villages","passages"]:
+		var im := Image.load_from_file(dossier+cle+".png")
+		im.generate_mipmaps()
+		gravures[cle]=ImageTexture.create_from_image(im)
+
+func recenser(cellule: Dictionary):
+	for b in cellule.b:
+		if zone.has_point(b[0]):
+			franchissements.append(b)
+	if not cellule.has("f"):
+		return
+	var f: Array=cellule.f
+	for i in range(f[0],f[0]+f[1]):
+		if zone.has_point(ecarts[i]):
+			parcelles.append([ecarts[i],i%24,cellule.axes])
+
+func labours():
+	if gravures.is_empty():
+		return
+	for f in parcelles:
+		var axes: Transform2D=f[2]
+		axes.origin=f[0]
+		draw_set_transform_matrix(axes)
+		var cadre := Rect2(Vector2(f[1]%8,floori(f[1]/8.))*384,Vector2(384,384))
+		draw_texture_rect_region(gravures.pieces,Rect2(-3,-3,6,6),cadre,Color(1,1,1,.91*smoothstep(7.,18.,niveau)))
+	draw_set_transform(Vector2.ZERO)
+
+func ouvrages():
+	if gravures.is_empty():
+		return
+	for b in franchissements:
+		var p: Vector2=b[0]
+		var axe: Vector2=b[1]
+		draw_set_transform(p,axe.angle(),Vector2(axe.length(),1))
+		if b[3] in coupes:
+			draw_circle(Vector2.ZERO,.20,Color("502e28"))
+			draw_line(Vector2(-.1,-.1),Vector2(.1,.1),Color("ffdfad"),.06,true)
+			draw_line(Vector2(-.1,.1),Vector2(.1,-.1),Color("ffdfad"),.06,true)
+		else:
+			var cadre := Rect2(192 if b[2] else 0,0,192,192)
+			draw_texture_rect_region(gravures.passages,Rect2(-.76,-.76,1.52,1.52),cadre,Color(1,1,1,smoothstep(8.,16.,niveau)))
+	draw_set_transform(Vector2.ZERO)
+
 func case_de(c: Vector2i) -> Dictionary:
 	if not cases.has(c):
-		cases[c]={"l":[],"v":[]}
+		cases[c]={"l":[],"v":[],"b":[]}
 	return cases[c]
 
 func camera(force:=false):
@@ -78,6 +143,8 @@ func camera(force:=false):
 	var b := Vector2i((zone.end/PAS).floor())
 	var indices := {}
 	visibles.clear()
+	franchissements.clear()
+	parcelles.clear()
 	for i in range(a.x,b.x+1):
 		for j in range(a.y,b.y+1):
 			var c: Dictionary = cases.get(Vector2i(i,j),{})
@@ -86,6 +153,7 @@ func camera(force:=false):
 			for id in c.l:
 				indices[id]=true
 			if niveau>6:
+				recenser(c)
 				for v in c.v:
 					if zone.has_point(v[0]):
 						visibles.append(v)
@@ -113,21 +181,33 @@ func _draw():
 		return
 	var z := niveau
 	if niveau>=6:
+		labours()
 		for v in visibles:
 			cultures(v)
 	if niveau<18.0 or poids>.5:
 		for p in groupes[8]:
 			draw_polyline(p,Color("fbe5ab86"),3.45/z,true)
 			draw_polyline(p,Color("402c23e3"),1.52/z,true)
+	# Le filet d’anticrénelage d’une rive doit rester de l’ordre du pixel
+	# même après agrandissement de la couche entière.
+	var rapport := z if z>6 else 1.
+	var vers_pixel := Transform2D.IDENTITY.scaled(Vector2.ONE*rapport)
+	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE/rapport)
 	for k in range(1,6):
-		var l := maxf((2.2-k*.245)/z,VOIES[k])
-		for p in groupes[k]:
+		var l := maxf((2.2-k*.245)/z,VOIES[k])*rapport
+		for points in groupes[k]:
+			var p: PackedVector2Array=vers_pixel*points
 			if z>2.3:
-				draw_polyline(p,Color("453f2cab"),l*1.56+.51/z,z<8)
-				draw_polyline(p,Color("94bab3"),l*1.24,z<8)
-			draw_polyline(p,Color("447789"),l,z<8)
+				if z>=16:
+					draw_polyline(p,Color("363e2e38"),l*2.5,true)
+					draw_polyline(p,Color("5f604e54"),l*1.9,true)
+				draw_polyline(p,Color("584f3cc7"),l*1.46+.51*rapport/z,true)
+				draw_polyline(p,Color("a99864"),l*1.33,true)
+			draw_polyline(p,Color("46757b"),l*1.16,true)
 			if z>=14 and k<=4:
-				draw_polyline(p,Color("76a7b0"),l*.50,false)
+				draw_polyline(p,Color("599098ac"),l*.84,true)
+				draw_polyline(p,Color("7cacb242"),l*.47,true)
+	draw_set_transform(Vector2.ZERO)
 	if routes:
 		for k in [9,7,6]:
 			var l := maxf((1.48 if k==6 else 1.03)/z,VOIES[k])
@@ -137,6 +217,7 @@ func _draw():
 				if z>=18:
 					draw_polyline(p,Color("986839af"),l*.51,true)
 					draw_polyline(p,Color("d5ae7a"),l*.28,true)
+		ouvrages()
 	for v in visibles:
 		village(v)
 	if niveau>=3.4:
@@ -161,6 +242,10 @@ func _draw():
 
 func cultures(v: Array):
 	var p: Vector2 = v[0]
+	if not gravures.is_empty():
+		var m := Rect2(384*posmod(int(v[3]),8),3*384,384,384)
+		draw_texture_rect_region(gravures.pieces,Rect2(p-Vector2(3,3),Vector2(6,6)),m,Color(1,1,1,smoothstep(6.,14.,niveau)))
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = v[3]
 	var a := rng.randf_range(-1.05,1.05)
@@ -186,6 +271,11 @@ func cultures(v: Array):
 
 func village(v: Array):
 	var p: Vector2 = v[0]
+	if not gravures.is_empty():
+		var ligne := 2 if v[1]=="bourg" else (0 if v[1]=="ferme" else 1)
+		var motif := Rect2(192*posmod(int(v[3]),4),192*ligne,192,192)
+		draw_texture_rect_region(gravures.villages,Rect2(p-Vector2.ONE,Vector2(2,2)),motif,Color(1,1,1,smoothstep(6.,12.,niveau)))
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed=v[3]
 	for i in (9 if v[1]=="bourg" else 4):

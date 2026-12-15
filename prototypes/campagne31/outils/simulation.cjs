@@ -39,6 +39,8 @@ function installer() {
         pays:a.side,compagnie:!!a.bande,regiments:a.units.length};
       if(moi)Object.assign(u,{route:trajet(a.legs),vers:a.legs.length?N[a.target]?.id||'':'',lieu:N[a.at]?.id||'',
         fatigue:a.fat||0,moral:a.mor??null,allure:a.pace||'norm',
+        camp:a.camp?(a.camp.ok?'pret':'travaux'):!a.legs.length&&!a.ship&&!a.inG&&
+          (a.at==null||ownerN(a.at)!==a.side||N[a.at].col)?'possible':'',
         vivres:Math.round(foodDays(a)*10)/10,commandable:chefs.includes(a.id)});
       unites.push(u);
     }
@@ -54,7 +56,7 @@ function installer() {
     const r={schema:1,chefs,jour:S.day,date:date(S.day),or:S.gold[ME()],unites,vision,
       meteo:S.nav.storms.filter(o=>terrain(pos(o))).map(o=>({p:pos(o),r:o.r})),
       commission:S.libres?.marches.find(j=>j.pays===ME())||null,
-      combat:!!(S.cur||NAVQ.length),arret:!!(S.cur||S.over||NAVQ.length)};
+      pontsCoupes:Object.keys(S.pont||{}),combat:!!(S.cur||NAVQ.length),arret:!!(S.cur||S.over||NAVQ.length)};
     if(complet)Object.assign(r,{pays:ME(),scenario:S.bnw,lieux,chefs,heure:9,
       secondesParJour:DAY_S,projection:{lon,lat,x:NORD_X,y:NORD_Y},
       compagnies:S.libres||null,contrat:S.compagnie?.contrat||null});
@@ -101,7 +103,7 @@ function installer() {
     }
     if(['atelier','modele','lever','marche','signer','rompre'].includes(req.type))
       return window.armees35(req,etat,chefs,proj);
-    if(['ordre','apercu','halte'].includes(req.type))
+    if(['ordre','apercu','halte','allure','camp'].includes(req.type))
       return {...window.itineraire36(req,{chefs,villes,proj,date,etat,lon,lat,terrain}),ms:performance.now()-debut};
     if(req.type==='pluie'){
       S.nav.storms=S.nav.storms.filter(o=>o.id!==1607);

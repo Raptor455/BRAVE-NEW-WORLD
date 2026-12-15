@@ -105,6 +105,8 @@ func _draw():
 		guide()
 	jeu.armees.dessiner(self)
 	jeu.session.dessiner(self)
+	if jeu.fiche and jeu.troupes.has(jeu.choix):
+		etat_troupe(jeu.troupes[jeu.choix])
 
 func localites():
 	var pris := []
@@ -320,7 +322,8 @@ func commandement():
 				var objectif: String = jeu.villes[unite.vers].nom if jeu.villes.has(unite.vers) else "la campagne"
 				consigne = "Vers "+objectif+"   ·   Clic droit pour changer de cap"
 			mot(Vector2(800,814),consigne,16,IVOIRE,texte,true)
-			bouton(Rect2(537,826,195,35),"suivre","Suivre  ·  F",jeu.suivi)
+			bouton(Rect2(537,826,95,35),"suivre","Suivre  ·  F",jeu.suivi,14)
+			bouton(Rect2(638,826,95,35),"fiche","État  ·  I",unite.get("allure")=="force",14)
 			if campagne:
 				bouton(Rect2(743,826,107,35),"halte","Halte  ·  H")
 				bouton(Rect2(859,826,204,35),"pause","Reprendre  ·  Espace" if jeu.vitesse==0 else "Pause  ·  Espace",true)
@@ -333,6 +336,53 @@ func commandement():
 		var w := maxf(320,texte.get_string_size(jeu.avis,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+54)
 		boite(Rect2(800-w/2,103,w,44),ARDOISE,CUIVRE,20,true)
 		mot(Vector2(800,131),jeu.avis,17,IVOIRE,texte,true)
+
+func etat_troupe(u: Dictionary):
+	var fatigue: float=u.get("fatigue",0)
+	var forcee: bool=u.get("allure")=="force"
+	var camp: String=u.get("camp","")
+	var ton := Color("a3e3c0") if fatigue<45 else (OR if fatigue<=70 else Color("ffae8c"))
+	var position: String=jeu.villes[u.lieu].nom if u.lieu in jeu.villes else "En campagne"
+	if not u.route.is_empty():
+		position="Vers "+jeu.villes[u.vers].nom if u.vers in jeu.villes else "En marche"
+	draw_rect(Rect2(0,0,1600,900),Color("031016ac"))
+	zone(Rect2(0,0,1600,900),"fond")
+	boite(Rect2(432,134,736,632),NUIT,OR,9,true)
+	mot(Vector2(474,178),"ÉTAT DE L’ARMÉE     /     "+jeu.campagne.date.to_upper(),14,OR,gras)
+	mot(Vector2(474,225),u.nom,32,IVOIRE,titre)
+	mot(Vector2(475,253),position+"    ·    "+entier(u.hommes)+" hommes    ·    %d régiments"%u.regiments,17,PALE)
+	draw_line(Vector2(474,278),Vector2(1126,278),TRAIT)
+	mot(Vector2(475,314),"Fatigue    %d / 100"%roundi(fatigue),18,ton,gras)
+	mot(Vector2(868,314),("%.1f jours de vivres"%u.vivres).replace(".",","),18,IVOIRE,gras)
+	draw_rect(Rect2(475,331,335,9),MER)
+	draw_rect(Rect2(475,331,335*fatigue/100,9),ton)
+	draw_rect(Rect2(475+335*.70,327,2,17),IVOIRE)
+	mot(Vector2(868,341),"Sans ravitaillement",15,PALE)
+	var effet := "La marche ralentit de 15 % au-delà de 70 de fatigue."
+	if fatigue>70:
+		effet="Fatigue élevée. La vitesse de marche est réduite de 15 %."
+	mot(Vector2(475,375),effet,16,ton if fatigue>70 else PALE)
+	mot(Vector2(475,429),"ALLURE DE MARCHE",15,OR,gras)
+	for j in 2:
+		var x := 475+333*j
+		var active: bool=forcee if j else not forcee
+		bouton(Rect2(x,445,317,43),"force" if j else "norm","Marche forcée" if j else "Allure normale",active,17)
+		mot(Vector2(x+4,519),"+25 % de vitesse, +50 % d’usure" if j else "Vitesse de référence",16,IVOIRE)
+		mot(Vector2(x+4,545),"+9 de fatigue par jour sur route" if j else "+4 de fatigue par jour sur route",15,PALE)
+	draw_line(Vector2(475,570),Vector2(1125,570),TRAIT)
+	mot(Vector2(475,602),"HALTE ET REPOS",15,OR,gras)
+	var repos := "Sur une place française, les hommes récupèrent jusqu’à 20 points par jour."
+	if not u.route.is_empty():
+		repos="H arrête la colonne. Elle pourra se reposer dès le prochain jour."
+	elif camp=="possible":
+		repos="En campagne, le repos passe de 8 à 15 points par jour une fois le camp prêt."
+		bouton(Rect2(475,662,315,55),"camp","Établir un camp   ·   1 jour")
+	elif camp=="travaux":
+		repos="Camp en construction. Un départ mettra fin aux travaux."
+	elif camp=="pret":
+		repos="Camp établi. Repos de 15 points par jour jusqu’au départ."
+	mot(Vector2(475,632),repos,16,IVOIRE)
+	bouton(Rect2(810,662,315,55),"retour_carte","Retour à la carte   ·   Échap",true,17)
 
 func proposition(unite: Dictionary):
 	var ordre: Dictionary = jeu.projet
@@ -389,6 +439,7 @@ func navigation():
 	mot(Vector2(1465,790),echelle+"  ×"+str(snappedf(carte.zoom,.01)).replace(".",","),15,IVOIRE,gras,true)
 	bouton(Rect2(1175,766,100,36),"marine","Marine  ·  N",jeu.marine.active,14)
 	bouton(Rect2(1281,766,66,36),"pluie","Pluie",not jeu.campagne.meteo.is_empty(),14)
+	bouton(Rect2(1376,124,110,40),"atlas","Atlas   ·   J",false,15)
 	var nord := Vector2(1536,146)
 	draw_circle(nord,32,ARDOISE,true,-1,true)
 	draw_arc(nord,32,0,TAU,64,OR,1.2,true)
@@ -415,7 +466,7 @@ func guide():
 		["Ctrl + F","Rechercher une ville par son nom"],
 		["A, P, O, L","Europe, Paris, Rouen, Lyon"],
 		["M  /  V","Changer de vue  /  Afficher les routes"],
-		["D","Mesurer entre deux points"],
+		["J  /  D","Atlas  /  Mesurer entre deux points"],
 		["F","Suivre le général ou l’escadre"],
 		["Espace","Suspendre ou reprendre la marche"],
 		["1, 2, 3","Accélérer le temps  ×1, ×4, ×10"]]
@@ -423,12 +474,12 @@ func guide():
 		["Clic droit","Préparer un trajet sur la carte"],
 		["Tab","Comparer le trajet direct et le détour"],
 		["Entrée, Échap","Confirmer ou renoncer à l’ordre"],
-		["H","Donner l’ordre de halte"],
+		["I  /  H","État et allure de l’armée  /  Halte"],
 		["G","Réunir le Conseil du royaume"],
 		["T","Dessiner et lever un régiment"],
 		["C","Engager une compagnie libre"],
 		["N","Commander la marine et les chantiers"],
-		["B","Ouvrir un exercice sans pertes réelles"],
+		["B","Jouer un siège ou un exercice"],
 		["F2","Gérer la partie et les copies JSON"],
 		["F5  /  F9","Enregistrer  /  Charger après confirmation"]]
 	for col in 2:

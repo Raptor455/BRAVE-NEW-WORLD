@@ -8,6 +8,7 @@ var session := preload("res://session.gd").new()
 var cartes := preload("res://cartographe.gd").new()
 var pont := Pont.new()
 var vue := Vue.new()
+var atlas := preload("res://atlas.gd").new()
 var marine := preload("res://marine.gd").new()
 var armees := preload("res://armees.gd").new()
 var bataille := preload("res://bataille.gd").new()
@@ -28,6 +29,7 @@ var suivi := false
 var survol := ""
 var glisse := false
 var aide := false
+var fiche := false
 var avis := ""
 var fin_avis := 0.0
 var journal := []
@@ -40,9 +42,20 @@ const POINT := "user://essai-1607-v1.json"
 
 func _ready():
 	add_child(terrain)
+	if not terrain.geo.disponibles:
+		set_process(false)
+		set_process_input(false)
+		var erreur := Label.new()
+		erreur.text="La carte de 1607 manque à cette copie.\n\nExtrayez l’édition complète avec son dossier Campagne.\nDepuis les sources, préparez les données avec node outils/geographie.cjs."
+		erreur.position=Vector2(175,320)
+		erreur.add_theme_font_size_override("font_size",25)
+		add_child(erreur)
+		return
 	cartes.init(terrain)
 	add_child(vue)
 	vue.jeu = self
+	atlas.jeu=self
+	add_child(atlas)
 	conseil.jeu = self
 	add_child(conseil)
 	bataille.jeu = self
@@ -51,7 +64,7 @@ func _ready():
 	pont.incident.connect(func(msg): vitesse=0; annoncer(msg,3600))
 	pont.arrivee.connect(reception)
 	pont.ouvrir(POINT)
-	var banc := ["--cadences","--complet","--duo","--geographie","--controle","--mesure"]
+	var banc := ["--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
 	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
 		essai = load("res://controle.gd").new()
 		add_child(essai)
@@ -76,9 +89,14 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			annuler()
 			annoncer("L’horloge a avancé. Préparez le trajet en pause.")
 	if bataille.recevoir(cmd,r):
+		atlas.visible=false
+		fiche=false
 		return
 	marine.recevoir(self,cmd,r)
 	armees.recevoir(self,cmd,r)
+	if r.has("pontsCoupes") and r.pontsCoupes!=terrain.paysage.coupes:
+		terrain.paysage.coupes=r.pontsCoupes
+		terrain.paysage.queue_redraw()
 	if r.has("proprietaires"):
 		terrain.geo.frontieres(r.proprietaires)
 		terrain.paysage.camera(true)
@@ -102,6 +120,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			projet = r.prevu
 		return
 	if r.has("lieux"):
+		fiche=false
 		cartes.effacer()
 		villes.clear()
 		for n in r.lieux:
@@ -152,6 +171,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		nouvelles[id] = u
 	troupes = nouvelles
 	if not troupes.has(choix):
+		fiche=false
 		choix = int(troupes.keys()[0]) if not troupes.is_empty() else 0
 		annuler()
 		suivi = false
@@ -249,6 +269,16 @@ func action(cle: String):
 	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
 		return
 	match cle:
+		"atlas":
+			if pont.pret and not campagne.arret:
+				atlas.ouvrir()
+		"fiche":
+			if pont.pret and troupes.has(choix) and not campagne.arret and not marine.active:
+				rythme(0)
+				glisse=false
+				annuler()
+				cartes.effacer()
+				fiche=true
 		"gestion": session.ouvrir(self)
 		"batailles": bataille.ouvrir()
 		"liste": vue.page_arm += 1
@@ -319,6 +349,22 @@ func action(cle: String):
 				selection(cle.substr(2).to_int(),true)
 
 func _input(event):
+	if atlas.visible:
+		atlas.entree(event)
+		return
+	if fiche:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_I,KEY_ESCAPE,KEY_ENTER] and not event.echo:
+			fiche=false
+		if event is InputEventMouseMotion:
+			survol=vue.cible(event.position)
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			var ordre_fiche: String=vue.cible(event.position)
+			if ordre_fiche=="retour_carte":
+				fiche=false
+			elif ordre_fiche in ["norm","force","camp"] and troupes.has(choix) and not campagne.arret:
+				var nature := "camp" if ordre_fiche=="camp" else "allure"
+				pont.ajouter({"type":nature,"id":choix,"valeur":ordre_fiche,"jour":campagne.jour})
+		return
 	if session.ouverte:
 		session.entree(self,event)
 		return
@@ -346,6 +392,8 @@ func _input(event):
 			KEY_ESCAPE: annuler(); suivi=false
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
+			KEY_J: action("atlas")
+			KEY_I: action("fiche")
 			KEY_H:
 				if troupes.has(choix) and not troupes[choix].route.is_empty():
 					action("halte")

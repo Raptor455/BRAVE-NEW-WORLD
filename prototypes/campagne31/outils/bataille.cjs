@@ -29,8 +29,9 @@ function campagne() {
     if(sortie?s.side===a.side:s.side!==a.side||!cityHostile(i,a.side))return null;
     const eux=sortie?besiegers(i,s.side):shutIn(i);
     if(!eux.length)return null;
+    const parMer=n.port&&S.block[n.id]?.side!==s.side;
     return {ville:n.n,chef:a.name,sortie,forces:[somme(a.units),somme(eux.flatMap(e=>e.units))],
-      duree:Math.max(0,Math.ceil(s.need-s.d)),gele:!!s.gel};
+      duree:Math.max(0,Math.ceil((s.need-s.d)*(parMer?2:1))),gele:!!s.gel,ration:!!s.rat};
   }
   function engager(id) {
     const a=ami(id), s=siege(a);

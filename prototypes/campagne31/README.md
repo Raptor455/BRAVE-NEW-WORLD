@@ -77,6 +77,7 @@ les essais graphiques en arrière-plan avec une fenêtre masquée.
 python3 outils/assembler.py --verifier
 python3 outils/hors-ligne.py "$VENDOR" "$BNW_MONDE"
 node prototypes/campagne31/outils/geographie.cjs
+node prototypes/campagne31/outils/terroirs.cjs
 python3 prototypes/campagne31/outils/portable.py --help
 ```
 
@@ -96,12 +97,12 @@ viennent après le séparateur `--` de Godot. Les captures utilisent une surface
 
 | Vérification | Point d’entrée |
 | --- | --- |
-| Commandes de base et sauvegarde | `--controle`, puis `node outils/valider.cjs` |
+| Commandes de base et sauvegarde | `--controle`, puis `node outils/valider.cjs`, `--saison` pour la reprise au 1er juin |
 | Carte et zoom | `--geographie`, `node outils/valider-cotes.cjs` |
-| Détour, distance et reprise | `--complet`, `node outils/valider-itineraires.cjs` |
-| Armées et marine | `valider-armees.cjs`, `valider-marine.cjs`, `essai_armees.gd`, `essai_marine.gd` |
+| Détour, distance, allure et reprise | `--complet`, `node outils/valider-itineraires.cjs`, `node outils/valider-allures.cjs` |
+| Armées et marine | `valider-armees.cjs`, `valider-marine.cjs`, `essai_armees.gd`, `essai_marine.gd`, `essai_escadres.gd` |
 | Décisions | `valider-conseil.cjs`, `essai_conseil.gd` |
-| Rencontres | `valider-batailles.cjs`, `controle_batailles.gd`, `essai_rencontre.gd` |
+| Rencontres | `valider-batailles.cjs`, `valider-siege.cjs`, `controle_batailles.gd -- --campagne`, `essai_rencontre.gd` |
 | Archives et multijoueur | `valider-archives.cjs`, `valider-synchro.cjs`, duo avec `BNW_CONTROLE_40=1` |
 | Déploiement isolé | [Scénario de retour arrière](outils/VERSIONS.md) |
 | Comparaison graphique | `parcours-cadences.json`, `outils/cadences.ps1` sur une copie de test avec `outils/reference.cjs` |

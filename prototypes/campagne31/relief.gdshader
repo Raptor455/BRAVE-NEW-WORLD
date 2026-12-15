@@ -59,21 +59,20 @@ vec3 hasard(vec2 p) {
 vec3 lisiere(vec3 sol,vec2 p,float foret,float sud,float id) {
 	vec2 rep=p/(.263+id*.017)+id;
 	rep+=vec2(bruit(p*.009+id),bruit(p*.0071+.242+id))*.73;
-	// Inclure les trois cellules voisines de l'échantillon pour que les
-	// houppiers puissent dépasser de leur cellule sans être coupés.
-	vec2 ref=floor(rep-.5);
+	// Les houppiers élargis débordent de la cellule dans les huit directions.
+	vec2 ref=floor(rep)-1.;
 	float densite=smoothstep(.085,.95,foret);
-	for (int j=0; j<2; j++) {
-		for (int i=0; i<2; i++) {
+	for (int j=0; j<3; j++) {
+		for (int i=0; i<3; i++) {
 			vec2 cellule=ref+vec2(float(i),float(j));
 			vec3 variete=hasard(cellule);
 			float part=1.-smoothstep(densite*.73,densite*.73+.068,variete.z);
 			vec2 loc=rep-cellule-.5+(variete.xy-.5)*.64;
-			vec2 xy=loc*vec2(.77,.72)*(.87+.46*variete.z)+.5;
+			vec2 xy=loc*vec2(.60,.54)*(.79+.54*variete.z)+.5;
 			if (part>.01 && min(xy.x,xy.y)>.015 && max(xy.x,xy.y)<.985) {
 				vec2 choix=vec2(floor(variete.x*4.),step(.57,sud));
 				vec4 feuille=textureLod(arbres,(choix+xy)/vec2(4.,2.),max(0.,log2(220./zoom)));
-				sol=mix(sol,feuille.rgb*(.82+variete.y*.36)+vec3(.018,.039,.067),feuille.a*part*smoothstep(7.,20.,zoom));
+				sol=mix(sol,feuille.rgb*(.68+variete.y*.58)+vec3(.058,.062,.082),feuille.a*part*smoothstep(7.,20.,zoom));
 			}
 		}
 	}
@@ -92,7 +91,7 @@ vec3 parcelles(vec3 sol, vec2 p, float foret) {
 	vec3 foin=mix(vec3(.423,.552,.316),vec3(.79,.695,.382),rv.y);
 	foin=mix(foin,vec3(.56,.389,.257),smoothstep(.76,.88,rv.x));
 	foin=mix(foin+raie+bruit(p*.17)*.15,sol*.82,bord);
-	return mix(sol,foin,champs*.62);
+	return mix(sol,foin,champs*.24);
 }
 void fragment() {
 	vec2 uv=monde/taille;

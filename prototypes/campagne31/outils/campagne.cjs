@@ -9,11 +9,12 @@ const ecrire = (nom, obj) => {
   fs.mkdirSync(sortie, {recursive:true});
   fs.writeFileSync(path.join(sortie, nom), JSON.stringify(obj));
 };
-async function ouvrir(action) {
+async function ouvrir(action,{terroirs=false}={}) {
   const root = process.env.BNW_MONDE;
   if (!root || !fs.existsSync(path.join(root, 'carte/lecteur.js'))) throw Error('BNW_MONDE hors ligne requis');
   const fichier = path.resolve(root, 'index.html');
   const html = fs.readFileSync(fichier, 'utf8')
+    .replace('return {cite,village,echelleVillage,cultures,',s=>terroirs?s+'parcelles,':s)
     .replace('function dive(payload){','function dive(payload){if(window.__dive38)return window.__dive38(payload);');
   const i = html.lastIndexOf('/* ================= BOUCLE');
   if (i < 0) throw Error('Boucle de campagne introuvable');

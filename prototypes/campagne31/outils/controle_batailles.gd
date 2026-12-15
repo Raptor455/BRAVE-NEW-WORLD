@@ -110,6 +110,9 @@ func siege():
 	var etape: Dictionary = bataille.etat.siege
 	verifier(etape.forces==[4700.0,720.0] and not etape.sortie and etape.ville=="Chambéry","Forces en présence")
 	await photo("chambery-siege")
+	if "--attendre" in OS.get_cmdline_user_args():
+		await attendre_reddition(etape)
+		return
 	bouton("exercices")
 	await repos()
 	bouton("exercices")
@@ -179,6 +182,40 @@ func siege():
 	verifier(jeu.campagne.jour==jour and not jeu.campagne.combat and jeu.villes.chambery.pays==pays and jeu.troupes.get(2,{}).get("hommes",0)==hommes,"Relecture du résultat sauvegardé")
 	await photo("chambery-reprise")
 	chiffres.append({"date":jeu.campagne.date,"jour":jour,"km":trajet.km,"siege":etape,"temps":temps,"rapport":bilan,"pays":jeu.villes.chambery.pays})
+
+# Seconde voie du même départ. Le joueur laisse le siège suivre son cours
+# et vérifie le délai actualisé lorsque la garnison décide de rationner.
+func attendre_reddition(etape: Dictionary):
+	bouton("fermer")
+	await repos()
+	touche(KEY_3)
+	while jeu.campagne.jour<15 and jeu.vitesse and jeu.pont.pret and not bataille.visible:
+		await process_frame
+	if jeu.vitesse:
+		touche(KEY_SPACE)
+	await repos()
+	touche(KEY_B)
+	await repos()
+	if bataille.etat.get("siege")==null:
+		verifier(false,"Point intermédiaire du siège")
+		return
+	var situation: Dictionary = bataille.etat.siege
+	verifier(situation.ration and situation.duree==10,"Rationnement de Chambéry")
+	await photo("chambery-ration")
+	bouton("fermer")
+	await repos()
+	touche(KEY_3)
+	while jeu.campagne.jour<30 and jeu.villes.chambery.pays=="sav" and jeu.vitesse and jeu.pont.pret and not bataille.visible:
+		await process_frame
+	if jeu.vitesse:
+		touche(KEY_SPACE)
+	await repos()
+	var fin: Dictionary = jeu.troupes[2]
+	verifier(not bataille.visible and jeu.villes.chambery.pays=="fra" and jeu.campagne.date=="26 mars 1607","Reddition de la ville")
+	verifier(fin.hommes<etape.forces[0] and fin.hommes>4600 and fin.vivres>0,"Usure et ravitaillement")
+	await photo("chambery-reddition")
+	chiffres.append({"siege":etape,"ration":situation,"fin":jeu.campagne.date,"jour":jeu.campagne.jour,
+		"pays":jeu.villes.chambery.pays,"hommes":fin.hommes,"vivres":fin.vivres,"or":jeu.campagne.or})
 
 func rencontres():
 	# Avec --rencontres, créer des positions de contact au moyen d'un point

@@ -140,6 +140,6 @@ func dessiner(v):
 		v.mot(Vector2(800,651),"Vérification dans une session distincte…" if attente=="inspecter" else "Traitement de la copie…",21,v.OR,v.titre,true)
 		v.mot(Vector2(800,690),"La campagne reste en pause.",16,v.PALE,v.texte,true)
 	else:
-		v.mot(Vector2(800,622),message if message else "Godot 4    ·    Édition d’essai hors ligne    ·    Profil séparé",16,v.OR,v.texte,true)
+		v.mot(Vector2(800,622),message if message else "V40    ·    Godot 4    ·    Édition d’essai hors ligne    ·    Profil séparé",16,v.OR,v.texte,true)
 		v.bouton(Rect2(463,659,313,55),"session:aide","Commandes   ·   F1",false,17)
 		v.bouton(Rect2(794,659,340,55),"session:retour","Retour à la carte   ·   Échap",true,17)

@@ -56,7 +56,7 @@ async function campagne(api){
     // Écarter les résultats privés d'un ordre, d'un contrat ou du Conseil.
     image={schema:1};
     for(const k of ['jour','date','or','chefs','unites','vision','meteo','commission','service','combat',
-      'arret','levees','flottes','chantiers'])
+      'arret','levees','flottes','chantiers','pontsCoupes'])
       if(Object.hasOwn(r,k))image[k]=r[k];
     revision++;
   }
@@ -99,7 +99,7 @@ async function campagne(api){
     }
     if(req.type==='sauver'&&hote&&!occupe)return executer({type:'sauver'});
     if(fin)return transmettre(p,true);
-    if(['ordre','apercu','halte'].includes(req.type)){
+    if(['ordre','apercu','halte','allure','camp'].includes(req.type)){
       if(occupe)return refus('Une bataille est en cours.');
       if((req.id===invite)===hote)return refus('Ce général est commandé par votre partenaire.');
       if(!hote&&req.type==='ordre'){
