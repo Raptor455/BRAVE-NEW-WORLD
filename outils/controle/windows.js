@@ -59,7 +59,13 @@ async function main() {
   const backup = path.join(process.env.RUNNER_TEMP, 'campagne.json');
   const app = await _electron.launch({executablePath, timeout: 90000});
   try {
-    const p = await app.firstWindow({timeout: 90000});
+    let p = await app.firstWindow({timeout: 90000});
+    if (!old) {
+      await p.waitForSelector('#jouer:enabled');
+      const jeu = app.waitForEvent('window', {timeout:90000});
+      await p.click('#jouer');
+      p = await jeu;
+    }
     p.setDefaultTimeout(90000);
     await p.waitForSelector('#chgNew');
     assert.equal(await app.evaluate(({app}) => app.getVersion()), old?'233.0.5':process.env.BNW_VERSION);
@@ -76,6 +82,8 @@ async function main() {
       const prev = JSON.parse(fs.readFileSync(backup,'utf8'));
       const now = await lire();
       for(const key of ['day','gold','peo','started']) assert.deepEqual(now[key],prev[key],key);
+      if (!old) assert.ok(await p.evaluate(jour=>window.__camp.S.day>=jour,prev.day),
+        'La première image ne doit pas reculer le calendrier de la sauvegarde');
       await p.click('#chgCont');
     } else {
       await p.click('#chgNew');
