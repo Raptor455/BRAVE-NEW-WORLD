@@ -1,10 +1,22 @@
-BRAVE NEW WORLD    /    V55    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
+BRAVE NEW WORLD    /    V56    •    ÉDITION D’ESSAI GODOT POUR WINDOWS
 France    •    1er mars 1607    •    Campagne hors ligne
 
 Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
 Archives à côté du lanceur. La carte s’ouvre en pause à Paris. Laissez
 quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
 F1 affiche les commandes, F2 ouvre le menu Partie.
+
+LIRE LA CARTE DU ROYAUME
+
+À Paris, le cavalier et les fantassins au pied du drapeau représentent
+les régiments de Sully. Les villes ont des vignettes et des noms cliquables.
+Les petits moulins et clochers signalent des bourgs à titre décoratif.
+
+Appuyez sur E pour comparer les distances à vol d’oiseau depuis le général
+sélectionné. Cliquez sur le nom de Rouen pour consulter sa fiche. Approcher
+affiche le plan détaillé. Vue régionale revient aux environs de la ville.
+Préparer l’ordre donne la distance par la route et l’arrivée estimée.
+Une deuxième pression sur E masque les distances.
 
 UN PREMIER ORDRE
 

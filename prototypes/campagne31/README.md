@@ -6,7 +6,29 @@ Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
 
-## Édition candidate V55
+## Édition candidate V56 · Atlas du royaume
+
+Cette branche part de la V55 (`7208d47d`). La carte, les vignettes des villes
+et le panneau des armées reprennent les couleurs des figurines. Les soldats
+affichés aux portes représentent les régiments du chef sélectionné et
+n’ajoutent aucune unité. L’escorte s’efface si la place manque. Les petits
+clochers et moulins signalent des bourgs de la carte. Le dessin est symbolique.
+En approchant, les plans détaillés reprennent le relais.
+
+En France le 1er mars 1607, sélectionner Sully à Paris puis appuyer sur E.
+Les cercles et les distances indiquent les kilomètres à vol d’oiseau dans
+la projection de campagne. Un clic gauche sur Rouen ou son nom ouvre la
+fiche, un clic droit prépare directement la marche. Comparer ensuite le
+trajet direct et le détour par Amiens avant de confirmer. Les règles de
+marche, les coordonnées et les sauvegardes sont inchangées.
+
+Pour tester sur une copie avec le monde de campagne et le moteur configurés,
+renseigner `BNW_MESURES` et `BNW_ARCHIVES_TEST` dans un profil isolé. Exécuter
+`godot --path prototypes/campagne31 --resolution 1600x900 --position -30000,-30000 --audio-driver Dummy --script res://outils/essai_carte56.gd`.
+Le parcours vérifie les noms, l’escorte, les cercles, le changement de chef,
+la préparation et l’annulation d’un ordre puis le départ vers Rouen.
+
+## Base V51 à V55
 
 La branche part de la V50 intégrée à main (`44aa4a47`). Les sauvegardes F5
 gardent le schéma 1 et le même emplacement. F2 exporte une copie de la campagne

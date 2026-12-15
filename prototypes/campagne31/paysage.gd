@@ -30,6 +30,7 @@ var fenetre := Rect2i()
 var cellules := []
 var candidats := {}
 var cites := []
+var vignettes := preload("res://gravures.gd").new()
 
 func _ready():
 	carte=get_parent()
@@ -246,30 +247,38 @@ func _draw():
 	var vers_pixel := Transform2D.IDENTITY.scaled(Vector2.ONE*rapport)
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE/rapport)
 	for k in range(1,6):
-		var l := maxf((2.2-k*.245)/z,VOIES[k])*rapport
+		var l := maxf((3.66-k*.412)/z,VOIES[k])*rapport
 		for points in groupes[k]:
 			var p: PackedVector2Array=points if rapport==1. else vers_pixel*points
 			if z>2.3:
 				if z>=16:
 					draw_polyline(p,Color("363e2e38"),l*2.5,true)
 					draw_polyline(p,Color("5f604e54"),l*1.9,true)
-				draw_polyline(p,Color("584f3cc7"),l*1.46+.51*rapport/z,true)
-				draw_polyline(p,Color("a99864"),l*1.33,true)
-			draw_polyline(p,Color("46757b"),l*1.16,true)
-			if z>=14 and k<=4:
-				draw_polyline(p,Color("599098ac"),l*.84,true)
-				draw_polyline(p,Color("7cacb242"),l*.47,true)
+				draw_polyline(p,Color("393725df"),l*1.46+.51*rapport/z,true)
+				draw_polyline(p,Color("e8cc8d"),l*1.33,true)
+			draw_polyline(p,Color("26596c"),l*1.16,true)
+			if z>=1.76 and k<=4:
+				draw_polyline(p,Color("448c98"),l*.84,true)
+				draw_polyline(p,Color("bce8dd75"),l*.47,true)
 	draw_set_transform(Vector2.ZERO)
 	if routes:
 		for k in [9,7,6]:
-			var l := maxf((1.48 if k==6 else 1.03)/z,VOIES[k])
+			var l := maxf((2.24 if k==6 else 1.38)/z,VOIES[k])
 			for p in groupes[k]:
-				draw_polyline(p,Color("604a33af"),l*1.5,true)
-				draw_polyline(p,Color("e5be83") if k==6 else Color("d7b782c8"),l,true)
+				draw_polyline(p,Color("5a3824dc"),l*1.5,true)
+				draw_polyline(p,Color("ffe19c") if k==6 else Color("edbe7de1"),l,true)
 				if z>=18:
 					draw_polyline(p,Color("986839af"),l*.51,true)
 					draw_polyline(p,Color("d5ae7a"),l*.28,true)
 		ouvrages()
+	if z>1.85 and z<8 and poids<.45:
+		var largeur := clampf(7.*z,16.,26.)/z
+		var teinte := Color(1.,1.,1.,.87*smoothstep(1.85,2.65,z)*(1.-smoothstep(5.,8.,z)))
+		for c in cellules:
+			for v in c.v:
+				if v[1]=="bourg" and zone.has_point(v[0]):
+					var dessin := Rect2(v[0]-Vector2(.5,.57)*largeur,Vector2(1.,.725)*largeur)
+					draw_texture_rect(vignettes.hameau(int(v[3])%3==0),dessin,false,teinte)
 	for v in visibles:
 		village(v)
 	if niveau>=3.4:
@@ -293,7 +302,7 @@ func _draw():
 				if plans.size()>=32:
 					plans.erase(plans.keys().front())
 			plans[id]=plan
-			draw_texture_rect(plan,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),false,Color(1,1,1,smoothstep(8,19,w*z)))
+			draw_texture_rect(plan,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),false,Color(1.09,1.03,.973,smoothstep(19,45,w*z)))
 
 func cultures(v: Array):
 	var p: Vector2 = v[0]

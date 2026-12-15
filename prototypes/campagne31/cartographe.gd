@@ -17,7 +17,7 @@ var selection := 0
 var terrain
 var zones_pays := {}
 var cadrage := []
-var fenetre := Rect2(26,134,313,185)
+var fenetre := Rect2(22,171,355,293)
 
 func init(carte):
 	terrain=carte
@@ -65,7 +65,8 @@ func action(jeu,cle: String) -> bool:
 			effacer()
 		"approcher":
 			jeu.suivi=false
-			terrain.situer(examen.p,32.)
+			var loin: bool=terrain.zoom<30.0 or terrain.centre.distance_to(terrain.vec(examen.p))>.05
+			terrain.situer(examen.p,32. if loin else 3.)
 		"destination":
 			jeu.proposer(examen.id)
 			examen={}
@@ -164,7 +165,7 @@ func noms(v):
 	zones_pays.clear()
 	if not g.disponibles or g.poids<.15 or terrain.zoom>2.5:
 		return
-	var obstacles := [Rect2(1498,108,75,78),Rect2(0,670,398,220),Rect2(510,780,580,117),Rect2(1170,694,421,200)]
+	var obstacles := [Rect2(1090,92,493,89),Rect2(0,670,398,220),Rect2(476,780,650,117),Rect2(1170,648,421,243)]
 	for n in v.jeu.campagne.lieux:
 		if n.capitale:
 			obstacles.append(Rect2(terrain.ecran(n.p)-Vector2(45,7),Vector2(90,38)))
@@ -210,12 +211,12 @@ func dessiner(v):
 	if not geo.disponibles:
 		return
 	var vue: String = ["Auto","Relief","Pays"][geo.politique+1]
-	v.boite(Rect2(1175,697,401,48),v.ARDOISE,v.CUIVRE,6,true)
-	v.zone(Rect2(1175,697,401,48),"fond")
-	v.bouton(Rect2(1183,704,88,34),"vue",vue+"  ·  M",false,14)
-	v.bouton(Rect2(1276,704,95,34),"routes","Routes  ·  V",terrain.paysage.routes,14)
-	v.bouton(Rect2(1376,704,109,34),"mesurer","Distance  ·  D",mesurer,14)
-	v.bouton(Rect2(1490,704,78,34),"chercher","Trouver",false,14)
+	v.ecrin(Rect2(1179,651,399,55))
+	v.outil(Rect2(1191,661,95,35),"vue",vue+" · M")
+	v.outil(Rect2(1291,661,110,35),"routes","Routes · V",terrain.paysage.routes)
+	v.outil(Rect2(1406,661,110,35),"mesurer","Mesure · D",mesurer)
+	v.zone(Rect2(1520,661,46,35),"chercher")
+	v.icone("chercher",Vector2(1544,679),21,v.IVOIRE if jeu.survol=="chercher" else v.OR)
 	if mesurer:
 		var texte := "Distance   ·   Placer le premier point"
 		if bornes.size():
@@ -245,8 +246,6 @@ func fiche(v):
 	var info := "Hors des frontières"
 	if g.references.pays.has(o):
 		info=g.references.pays[o][0]
-	if examen.port:
-		info+="   ·   Port"
 	var alt: String = "Relief régional" if q.get("terre",false) else "Mer ou lac"
 	if q.get("alt")!=null and q.get("terre",false):
 		alt="Altitude  %d m"%int(q.alt)
@@ -255,18 +254,32 @@ func fiche(v):
 	var coords := ("%.2f° N   %.2f° %s"%[y,absf(x),"E" if x>0 else "O"]).replace(".",",")
 	v.draw_arc(p,16,0,TAU,48,v.IVOIRE,2,true)
 	v.draw_arc(p,13,0,TAU,48,v.NUIT,1,true)
-	v.boite(fenetre,v.ARDOISE,v.CUIVRE,8,true)
-	v.zone(fenetre,"fond")
-	v.mot(Vector2(46,169),examen.nom.left(23),22,v.IVOIRE,v.titre)
-	v.bouton(Rect2(293,145,33,32),"fermer_fiche","×",false,20)
-	v.mot(Vector2(46,194),info,16,v.OR,v.gras)
-	v.mot(Vector2(46,222),coords,15,v.PALE)
-	v.mot(Vector2(46,246),alt,15,v.PALE)
-	v.bouton(Rect2(41,263,116,40),"approcher","Approcher")
-	if not examen.id.is_empty():
-		v.bouton(Rect2(163,263,160,40),"destination","Préparer l’ordre",true)
+	v.ecrin(fenetre)
+	var lieu: Dictionary = v.jeu.villes.get(examen.id,{})
+	var region: String=g.regnes.get(examen.province,{}).get("region","")
+	if not lieu.is_empty():
+		v.draw_texture_rect(v.gravure.ville(lieu),Rect2(229,197,120,82),false)
+	v.mot(Vector2(45,202),"PORT" if examen.port else ("VILLE" if not lieu.is_empty() else "POSITION"),13,v.OR,v.gras)
+	v.mot(Vector2(45,235),v.jeu.armees.court(v,examen.nom,183 if lieu else 295,25,v.titre),25,v.IVOIRE,v.titre)
+	v.mot(Vector2(45,260),v.jeu.armees.court(v,info,185 if lieu else 295,15),15,v.PALE)
+	v.bouton(Rect2(330,182,32,32),"fermer_fiche","×",false,21)
+	v.filet(Vector2(45,277),306)
+	v.mot(Vector2(45,302),v.jeu.armees.court(v,region if lieu and region else coords,297,17,v.titre),17,v.IVOIRE,v.titre)
+	v.mot(Vector2(45,325),alt+("   ·   "+coords if lieu and region else ""),14,v.PALE)
+	var u: Dictionary=v.jeu.troupes.get(v.jeu.choix,{})
+	if not u.is_empty():
+		var distance: float=terrain.vec(u.km).distance_to(g.km(terrain.vec(examen.p)))
+		v.icone("etapes",Vector2(55,351),18)
+		v.mot(Vector2(73,356),v.jeu.armees.court(v,u.nom+"  ·  "+("%.1f km à vol d’oiseau"%distance).replace(".",","),280,15,v.gras),15,v.OR,v.gras)
 	else:
-		v.bouton(Rect2(163,263,160,40),"mesurer","Mesurer")
+		v.mot(Vector2(45,356),"Aucune armée sélectionnée",15,v.PALE)
+	v.filet(Vector2(45,379),306)
+	var proche: bool=terrain.zoom>=30 and terrain.centre.distance_to(terrain.vec(examen.p))<.05
+	v.bouton(Rect2(42,399,129,42),"approcher","Vue régionale" if proche else "Approcher")
+	if not lieu.is_empty() and not u.is_empty() and not v.jeu.marine.active and u.lieu!=examen.id:
+		v.bouton(Rect2(178,399,178,42),"destination","Préparer l’ordre",true)
+	else:
+		v.bouton(Rect2(178,399,178,42),"mesurer","Mesurer")
 
 func liste(v):
 	v.draw_rect(Rect2(0,0,1600,900),Color("06121bb9"))

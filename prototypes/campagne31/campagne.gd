@@ -140,6 +140,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 	if r.has("lieux"):
 		fiche=false
 		cartes.effacer()
+		vue.bourgs.etapes=false
 		villes.clear()
 		for n in r.lieux:
 			villes[n.id] = n
@@ -317,6 +318,12 @@ func action(cle: String):
 	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
 		return
 	match cle:
+		"etapes":
+			if not marine.active and troupes.has(choix):
+				vue.bourgs.etapes=not vue.bourgs.etapes
+				cartes.effacer()
+			else:
+				annoncer("Choisissez une armée terrestre pour comparer les étapes.")
 		"journal": registre.ouvrir(self)
 		"courbes":
 			courbes=not courbes
@@ -450,6 +457,7 @@ func _input(event):
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
 			KEY_Q: changer_allure()
+			KEY_E: action("etapes")
 			KEY_J: action("atlas")
 			KEY_U: action("journal")
 			KEY_K: action("courbes")
@@ -532,7 +540,9 @@ func _input(event):
 					if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
 						lieu = n.id
 						distance = d
-				if lieu!="":
+				if lieu=="":
+					lieu=vue.bourgs.identifier(terrain,pos)
+				if lieu!="" and villes.has(lieu):
 					if event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
 						suivi=false
 						terrain.situer(villes[lieu].p,maxf(3.0,terrain.zoom))
