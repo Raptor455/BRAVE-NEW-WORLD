@@ -1,0 +1,511 @@
+extends Node2D
+
+const Carte = preload("res://terrain.gd")
+const Pont = preload("res://liaison.gd")
+const Vue = preload("res://etat_major.gd")
+var terrain := Carte.new()
+var session := preload("res://session.gd").new()
+var cartes := preload("res://cartographe.gd").new()
+var pont := Pont.new()
+var vue := Vue.new()
+var atlas := preload("res://atlas.gd").new()
+var marine := preload("res://marine.gd").new()
+var armees := preload("res://armees.gd").new()
+var bataille := preload("res://bataille.gd").new()
+var conseil := preload("res://conseil.gd").new()
+var campagne := {}
+var villes := {}
+var troupes := {}
+var mouvements := {}
+var choix := 0
+var vitesse := 0
+var reprise := 1
+var compteur := 0.0
+var temps := 0.0
+var projet := {}
+var numero := 0
+var avertissement := false
+var suivi := false
+var survol := ""
+var glisse := false
+var aide := false
+var fiche := false
+var avis := ""
+var fin_avis := 0.0
+var journal := []
+var essai
+var marche := false
+var coop := {}
+var dernier_releve := 0.0
+var partenaire := false
+const POINT := "user://essai-1607-v1.json"
+
+func _ready():
+	add_child(terrain)
+	if not terrain.geo.disponibles:
+		set_process(false)
+		set_process_input(false)
+		var erreur := Label.new()
+		erreur.text="La carte de 1607 manque à cette copie.\n\nExtrayez l’édition complète avec son dossier Campagne.\nDepuis les sources, préparez les données avec node outils/geographie.cjs."
+		erreur.position=Vector2(175,320)
+		erreur.add_theme_font_size_override("font_size",25)
+		add_child(erreur)
+		return
+	cartes.init(terrain)
+	add_child(vue)
+	vue.jeu = self
+	atlas.jeu=self
+	add_child(atlas)
+	conseil.jeu = self
+	add_child(conseil)
+	bataille.jeu = self
+	add_child(bataille)
+	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
+	pont.incident.connect(func(msg): vitesse=0; annoncer(msg,3600))
+	pont.arrivee.connect(reception)
+	pont.ouvrir(POINT)
+	var banc := ["--cadences","--complet","--duo","--geographie","--controle","--mesure","--saison"]
+	if banc.any(func(k):return k in OS.get_cmdline_user_args()):
+		essai = load("res://controle.gd").new()
+		add_child(essai)
+		essai.commencer(self)
+
+func _exit_tree():
+	pont.fermer()
+
+func annoncer(msg: String, duree:=3.5):
+	avis = msg
+	fin_avis = temps+duree
+
+func reception(cmd: Dictionary, r: Dictionary, ms: float):
+	if session.recevoir(self,cmd,r):
+		return
+	if r.has("identique"):
+		return
+	if r.has("coop"):
+		coop=r.coop
+		partenaire=coop.poste=="invite"
+		if not projet.is_empty() and r.jour!=projet.jour:
+			annuler()
+			annoncer("L’horloge a avancé. Préparez le trajet en pause.")
+	if bataille.recevoir(cmd,r):
+		atlas.visible=false
+		fiche=false
+		return
+	marine.recevoir(self,cmd,r)
+	armees.recevoir(self,cmd,r)
+	if r.has("pontsCoupes") and r.pontsCoupes!=terrain.paysage.coupes:
+		terrain.paysage.coupes=r.pontsCoupes
+		terrain.paysage.queue_redraw()
+	if r.has("proprietaires"):
+		terrain.geo.frontieres(r.proprietaires)
+		terrain.paysage.camera(true)
+	if r.has("partie"):
+		var etape := {"schema":1,"partie":r.partie,"centre":[terrain.centre.x,terrain.centre.y],
+			"zoom":terrain.zoom,"choix":choix,"journal":journal}
+		var f := FileAccess.open(POINT+".tmp",FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(etape,"",true,true))
+			f.close()
+			if DirAccess.rename_absolute(ProjectSettings.globalize_path(POINT+".tmp"),ProjectSettings.globalize_path(POINT))==OK:
+				annoncer("Point de reprise enregistré   ·   "+campagne.date)
+				return
+		annoncer("Écriture du point de reprise impossible")
+		return
+	if r.has("refus"):
+		annoncer(r.refus)
+		return
+	if r.has("prevu"):
+		if choix == int(r.prevu.id) and vitesse==0 and cmd.get("numero",numero)==numero and not (aide or marche or conseil.visible):
+			projet = r.prevu
+		return
+	if r.has("lieux"):
+		fiche=false
+		cartes.effacer()
+		villes.clear()
+		for n in r.lieux:
+			villes[n.id] = n
+		choix = int(r.chefs[0]) if r.chefs.size() else 0
+		marche = false
+		if cmd.type!="importer":
+			avis = ""
+			fin_avis=0.0
+		troupes.clear()
+		compteur = 0
+		annuler()
+		suivi = false
+		journal.clear()
+		if cmd.type == "charger":
+			terrain.situer(cmd.etape.centre,cmd.etape.zoom)
+			choix=int(cmd.etape.choix)
+			journal=cmd.etape.journal
+			annoncer("Point de reprise chargé   ·   "+r.date)
+		if cmd.type=="importer":
+			terrain.situer([0,0],3)
+		if cmd.type == "reprise":
+			terrain.situer([0,0],3)
+			annoncer("Retour au 1er mars 1607")
+	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
+	campagne.merge(r,true)
+	if r.has("proprietaires"):
+		for n in villes.values():
+			if n.has("i") and n.i<r.proprietaires.size():
+				n.pays=r.proprietaires[int(n.i)]
+	terrain.vision(r.vision)
+	var nouvelles := {}
+	for u in r.unites:
+		if not u.get("commandable",false):
+			continue
+		var id := int(u.id)
+		var ancien: Dictionary = troupes.get(id,{})
+		if not ancien.is_empty() and u.route.is_empty() and ancien.route.size()>0 and not r.has("halte"):
+			var lieu: String = villes[u.lieu].nom if villes.has(u.lieu) else "en chemin"
+			annoncer(u.nom + (" à " if u.lieu==ancien.vers else " arrêté · ")+lieu+"   ·   "+r.date,6)
+			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"km":u.km,"hommes":u.hommes})
+			vitesse = 0
+		if vitesse>0 and delta_jour>0 and u.route.size()>0 and not ancien.is_empty():
+			mouvements[id] = {"de":position_dessinee(ancien),"instant":temps,
+				"duree":minf(.30,delta_jour*campagne.secondesParJour/vitesse)}
+		else:
+			mouvements.erase(id)
+		nouvelles[id] = u
+	troupes = nouvelles
+	if not troupes.has(choix):
+		fiche=false
+		choix = int(troupes.keys()[0]) if not troupes.is_empty() else 0
+		annuler()
+		suivi = false
+	if r.has("halte"):
+		vitesse=0
+		annoncer("Halte ordonnée   ·   "+r.date)
+	if r.has("ordre"):
+		journal.append({"jour":r.jour,"ordre":r.ordre,"ms":ms})
+		annoncer(troupes[int(r.ordre.id)].nom+"   ·   "+r.ordre.get("nom","En campagne")+"   ·   Espace pour démarrer")
+	if r.arret:
+		vitesse=0
+		if coop.get("fin",false):
+			annoncer("Partenaire déconnecté"+("" if partenaire else "   ·   F5 pour conserver la partie"),3600)
+		elif coop.get("occupe",false):
+			annoncer("L’hôte conduit la bataille.",5)
+		else:
+			annoncer("Campagne suspendue",5)
+	centrer_suivi()
+
+# Interpoler les deux derniers relevés connus, sans jamais dépasser le dernier.
+# Le voile, les sauvegardes et les ordres utilisent la position de simulation.
+func position_dessinee(u: Dictionary) -> Vector2:
+	var position_reelle := Carte.vec(u.p)
+	var m: Dictionary = mouvements.get(int(u.get("id",-1)),{})
+	if not vitesse or m.is_empty():
+		return position_reelle
+	var t := clampf((temps-m.instant)/m.duree,0.0,1.0)
+	return Vector2(m.de).lerp(position_reelle,t)
+
+func centrer_suivi():
+	if suivi and troupes.has(choix):
+		var position_voulue := position_dessinee(troupes[choix])
+		if terrain.centre!=position_voulue:
+			terrain.centre = position_voulue
+			terrain.ajuster()
+
+func rythme(n: int):
+	if not pont.pret or campagne.arret or aide or marche or conseil.visible or partenaire:
+		return
+	if n > 0:
+		annuler()
+		reprise = n
+	vitesse = n
+
+func selection(id: int, recentrer: bool):
+	if not troupes.has(id):
+		return
+	cartes.effacer()
+	annuler()
+	choix = id
+	suivi = false
+	if recentrer:
+		terrain.situer(troupes[id].p,maxf(3.0,terrain.zoom))
+
+func proposer(id: String, point=null, via:=""):
+	if not pont.pret or campagne.arret or not troupes.has(choix):
+		return
+	rythme(0)
+	cartes.effacer()
+	annuler()
+	pont.ajouter({"type":"apercu","id":choix,"vers":id,"point":point,"zoom":terrain.zoom,"via":via,"numero":numero})
+
+func annuler():
+	numero+=1
+	projet={}
+	avertissement=false
+
+func autre():
+	if not projet.has("comparaison"):
+		return
+	var proposition: Dictionary = projet.comparaison
+	projet.erase("comparaison")
+	proposition.comparaison=projet
+	projet=proposition
+	avertissement=false
+
+func confirmer():
+	if projet.is_empty() or not pont.pret:
+		return
+	if projet.get("autorisation")!=null and not avertissement:
+		avertissement=true
+		return
+	var ordre := {"type":"ordre","id":choix,"vers":projet.vers}
+	for cle in ["via","point","zoom","autorisation","jour"]:
+		if projet.has(cle):
+			ordre[cle]=projet[cle]
+	pont.ajouter(ordre)
+	annuler()
+
+func action(cle: String):
+	if not coop.is_empty():
+		if cle in ["batailles","reprise","charger","marine"] or (partenaire and cle in ["sauver","compagnies","atelier","conseil","pluie","pause"]):
+			annoncer("Commande indisponible sur ce poste en coopération")
+			return
+	if cartes.action(self,cle) or armees.action(self,cle) or marine.action(self,cle):
+		return
+	match cle:
+		"atlas":
+			if pont.pret and not campagne.arret:
+				atlas.ouvrir()
+		"fiche":
+			if pont.pret and troupes.has(choix) and not campagne.arret and not marine.active:
+				rythme(0)
+				glisse=false
+				annuler()
+				cartes.effacer()
+				fiche=true
+		"gestion": session.ouvrir(self)
+		"batailles": bataille.ouvrir()
+		"liste": vue.page_arm += 1
+		"conseil":
+			if pont.pret and not campagne.arret:
+				vitesse = 0
+				glisse = false
+				annuler()
+				conseil.ouvrir()
+		"sauver":
+			if pont.pret and (not campagne.arret or coop.get("fin",false)):
+				vitesse=0
+				pont.ajouter({"type":"sauver"})
+		"charger":
+			vitesse = 0
+			if not FileAccess.file_exists(POINT):
+				annoncer("Aucun point de reprise   ·   F5 pour en créer un")
+				return
+			var etape = JSON.parse_string(FileAccess.get_file_as_string(POINT))
+			if (etape is Dictionary and etape.get("schema")==1 and etape.get("partie") is String
+				and etape.get("centre") is Array and etape.centre.size()==2 and etape.get("journal") is Array
+				and (etape.get("choix") is float or etape.get("choix") is int) and etape.get("zoom",0)>=.38 and etape.zoom<=64):
+				var empreinte: String = etape.partie.sha256_text()
+				etape.erase("partie")
+				pont.ajouter({"type":"charger","empreinte":empreinte,"etape":etape})
+			else:
+				annoncer("Point de reprise invalide")
+		"aide":
+			vitesse = 0
+			aide = not aide
+		"reprise":
+			vitesse = 0
+			aide = false
+			pont.ajouter({"type":"reprise"})
+		"europe":
+			suivi = false
+			terrain.situer([0,0],0.38)
+		"paris","rouen","lyon":
+			suivi = false
+			terrain.situer(villes[cle].p,3.0)
+		"suivre":
+			suivi = not suivi
+			if suivi and troupes.has(choix):
+				terrain.situer(troupes[choix].p,maxf(3,terrain.zoom))
+		"plus","moins":
+			terrain.pointer(Carte.MILIEU,1.45 if cle=="plus" else 1.0/1.45)
+		"pluie":
+			pont.ajouter({"type":"pluie","active":campagne.meteo.is_empty()})
+		"pause":
+			rythme(reprise if vitesse==0 else 0)
+		"variante": autre()
+		"halte":
+			vitesse=0
+			annuler()
+			pont.ajouter({"type":"halte","id":choix})
+		"valider":
+			confirmer()
+		"annuler":
+			annuler()
+		"marche":
+			if troupes.has(choix):
+				var unite: Dictionary = troupes[choix]
+				proposer("paris" if choix!=int(campagne.chefs[0]) or unite.lieu=="rouen" else "rouen")
+		_:
+			if cle.begins_with("v"):
+				rythme(cle.substr(1).to_int())
+			if cle.begins_with("a:"):
+				selection(cle.substr(2).to_int(),true)
+
+func _input(event):
+	if atlas.visible:
+		atlas.entree(event)
+		return
+	if fiche:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_I,KEY_ESCAPE,KEY_ENTER] and not event.echo:
+			fiche=false
+		if event is InputEventMouseMotion:
+			survol=vue.cible(event.position)
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			var ordre_fiche: String=vue.cible(event.position)
+			if ordre_fiche=="retour_carte":
+				fiche=false
+			elif ordre_fiche in ["norm","force","camp"] and troupes.has(choix) and not campagne.arret:
+				var nature := "camp" if ordre_fiche=="camp" else "allure"
+				pont.ajouter({"type":nature,"id":choix,"valeur":ordre_fiche,"jour":campagne.jour})
+		return
+	if session.ouverte:
+		session.entree(self,event)
+		return
+	if conseil.visible:
+		conseil.entree(event)
+		return
+	if not aide and not marche and not bataille.visible and cartes.clavier(self,event):
+		return
+	if not coop.is_empty() and not (aide or marche or bataille.visible) and event is InputEventKey and event.pressed:
+		if event.keycode in [KEY_N,KEY_B] or (partenaire and event.keycode==KEY_T):
+			annoncer("Commande indisponible en coopération")
+			return
+	if not aide and not bataille.visible and armees.entree(self,event):
+		return
+	if not aide and not marche and bataille.gerer(event):
+		return
+	if coop.is_empty() and not aide and not marche and marine.entree(self,event):
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if aide:
+			if event.keycode in [KEY_ESCAPE,KEY_F1,KEY_ENTER]:
+				action("aide")
+			return
+		match event.keycode:
+			KEY_ESCAPE: annuler(); suivi=false
+			KEY_ENTER,KEY_KP_ENTER: confirmer()
+			KEY_TAB: autre()
+			KEY_J: action("atlas")
+			KEY_I: action("fiche")
+			KEY_H:
+				if troupes.has(choix) and not troupes[choix].route.is_empty():
+					action("halte")
+			KEY_SPACE: action("pause")
+			KEY_A: action("europe")
+			KEY_P: action("paris")
+			KEY_L: action("lyon")
+			KEY_O: action("rouen")
+			KEY_F: action("suivre")
+			KEY_R:
+				if coop.is_empty():
+					session.ouvrir(self)
+					session.action(self,"reprise")
+			KEY_F2: action("gestion")
+			KEY_F1: action("aide")
+			KEY_F5: action("sauver")
+			KEY_F9:
+				if coop.is_empty():
+					session.ouvrir(self)
+					session.action(self,"charger")
+			KEY_C: action("compagnies")
+			KEY_G: action("conseil")
+			KEY_1: rythme(1)
+			KEY_2: rythme(4)
+			KEY_3: rythme(10)
+			KEY_PLUS,KEY_KP_ADD: action("plus")
+			KEY_MINUS,KEY_KP_SUBTRACT: action("moins")
+	if event is InputEventMouseMotion:
+		if glisse:
+			suivi = false
+			terrain.centre -= event.relative/terrain.zoom
+			terrain.ajuster()
+		survol = vue.cible(event.position)
+	if event is InputEventMouseButton:
+		if not event.pressed:
+			if event.button_index==MOUSE_BUTTON_MIDDLE:
+				glisse = false
+			return
+		var pos: Vector2 = event.position
+		var cle: String = vue.cible(pos)
+		if aide:
+			if cle == "aide" and event.button_index==MOUSE_BUTTON_LEFT:
+				action("aide")
+			return
+		if cle!="":
+			if event.button_index==MOUSE_BUTTON_LEFT:
+				action(cle)
+			return
+		match event.button_index:
+			MOUSE_BUTTON_MIDDLE:
+				glisse = true
+				terrain.cible = terrain.zoom
+			MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN:
+				suivi = false
+				terrain.pointer(pos,pow(1.25,event.factor*(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)))
+			MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT:
+				if cartes.mesurer:
+					if event.button_index==MOUSE_BUTTON_LEFT:
+						cartes.point(pos)
+					else:
+						cartes.effacer()
+					return
+				if event.button_index==MOUSE_BUTTON_LEFT:
+					var figurine := armees.cible(pos)
+					if figurine and troupes.has(figurine):
+						selection(figurine,false)
+						return
+				for id in troupes:
+					if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
+						selection(id,false)
+						return
+				var lieu := ""
+				var distance := INF
+				for n in villes.values():
+					var d := terrain.ecran(n.p).distance_to(pos)
+					if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
+						lieu = n.id
+						distance = d
+				if lieu!="":
+					if event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
+						suivi=false
+						terrain.situer(villes[lieu].p,maxf(3.0,terrain.zoom))
+					elif event.button_index==MOUSE_BUTTON_RIGHT:
+						proposer(lieu)
+					else:
+						cartes.examiner(villes[lieu].p,villes[lieu])
+				else:
+					if event.button_index==MOUSE_BUTTON_LEFT:
+						cartes.examiner(terrain.carte(pos))
+						annuler()
+					else:
+						var v := terrain.carte(pos)
+						proposer("",[v.x,v.y])
+
+func _process(dt):
+	temps += dt
+	terrain.avancer(dt)
+	pont.lire()
+	if bataille.visible:
+		return
+	if vitesse>0 and pont.pret:
+		compteur += minf(dt,0.1)*vitesse*64.0/campagne.secondesParJour
+		if compteur>=1 and pont.libre():
+			var n := mini(4,int(compteur))
+			compteur -= n
+			pont.ajouter({"type":"pas","n":n})
+	if not coop.is_empty() and not coop.fin and pont.libre() and (partenaire or vitesse==0):
+		if temps-dernier_releve>=(.2 if partenaire else .6):
+			dernier_releve=temps
+			pont.ajouter({"type":"actualiser"})
+	if not vitesse:
+		mouvements.clear()
+	centrer_suivi()
+	marine.avancer(self)
+	vue.queue_redraw()

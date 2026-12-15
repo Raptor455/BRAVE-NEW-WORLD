@@ -1,0 +1,55 @@
+{
+  "d0": 0,
+  "ordre": {
+    "id": 4,
+    "vers": "Oxford"
+  },
+  "recu": true,
+  "ordreC": {
+    "id": 7,
+    "vers": "Anvers",
+    "ville": 3
+  },
+  "recuC": true,
+  "hote": {
+    "jour": 32.285777777776666,
+    "role": "host",
+    "pret": false,
+    "moi": "fra",
+    "camp": "fra",
+    "miroir": false,
+    "villes": 397,
+    "puissances": 7
+  },
+  "invite": {
+    "jour": 32.285777777776666,
+    "role": "guest",
+    "pret": true,
+    "moi": "ang",
+    "camp": "ang",
+    "miroir": false,
+    "villes": 397,
+    "puissances": 7
+  },
+  "troisieme": {
+    "jour": 32.285777777776666,
+    "role": "guest",
+    "pret": true,
+    "moi": "esp",
+    "camp": "esp",
+    "miroir": false,
+    "villes": 397,
+    "puissances": 7
+  },
+  "hum": [
+    "fra",
+    "ang",
+    "esp"
+  ],
+  "ia": [
+    "hol",
+    "por",
+    "sue",
+    "dan"
+  ]
+}

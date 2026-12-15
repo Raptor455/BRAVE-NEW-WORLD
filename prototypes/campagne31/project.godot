@@ -1,0 +1,24 @@
+config_version=5
+
+[application]
+config/name="Brave New World • 1607 • Godot V40"
+config/version="40.0-rc1"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/main_scene="res://campagne.tscn"
+run/max_fps=60
+config/use_custom_user_dir=true
+config/custom_user_dir_name="BNW-Campagne-Godot-1607"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/vsync/vsync_mode=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.07, 0.15, 0.18, 1)
+textures/default_filters/use_nearest_mipmap_filter=false

@@ -1,0 +1,106 @@
+'use strict';
+// La carte ne décide ni de la vitesse ni du passage. Chaque tronçon est
+// calculé avec les fonctions de la campagne, au moment de l'ordre.
+function installer(){
+  window.itineraire36=(req,{chefs,villes,proj,date,etat,lon,lat,terrain})=>{
+    const refus=refus=>({schema:1,refus});
+    const a=S.armies.find(u=>u.id===req.id);
+    if(!a||!chefs.includes(a.id)||a.dead||a.ship||!isMine(a))return refus('Commandement indisponible.');
+    if(req.type==='allure'||req.type==='camp'){
+      if(req.jour!==S.day)return refus('Le temps a avancé. Vérifiez la position du général.');
+      if(req.type==='allure'){
+        if(!['norm','force'].includes(req.valeur))return refus('Allure inconnue.');
+        a.pace=req.valeur==='force'?'force':undefined;
+      }else{
+        if(a.camp||a.legs.length||a.inG||(a.at!=null&&ownerN(a.at)===a.side&&!N[a.at].col))
+          return refus('Un camp nécessite une halte en campagne.');
+        a.camp={t:S.day+1,ok:false,x:a.x,y:a.y};
+        log(a.name+' établit un camp fortifié.');
+      }
+      return etat(false);
+    }
+    if(req.type==='halte'){
+      a.legs=[];
+      a.target=null;
+      return {...etat(false),halte:a.id};
+    }
+    const destination=villes.find(n=>n.id===req.vers);
+    const p=req.point;
+    const libre=!destination&&req.vers===''&&Array.isArray(p)&&p.length===2&&
+      p.every(Number.isFinite)&&terrain(p)&&Number.isFinite(req.zoom)&&req.zoom>=.38&&req.zoom<=64;
+    if(!destination&&!libre)return refus('Destination inconnue.');
+    let b=destination;
+    if(libre){
+      const [x,y]=laeaF(lon+p[0]/NORD_X,lat-p[1]/NORD_Y);
+      if(x<0||x>=11400||y<0||y>=14700||!exKnown(ME(),x,y)||!isLand(x,y))
+        return refus('Cette destination est en mer ou hors de la zone connue.');
+      b={x,y,i:null,n:'En campagne',id:''};
+    }
+    const o=libre?null:ownerN(b.i);
+    const etranger=!!o&&o!==ME();
+    if(etranger&&req.type==='ordre'&&req.autorisation!==o)
+      return refus('Confirmez explicitement la marche hors du royaume.');
+    if(!libre&&a.at===b.i&&!a.legs.length)return refus('Cette armée est déjà sur place.');
+    if(a.mut)return refus('Les soldats refusent de marcher.');
+    if(req.type==='ordre'&&req.jour!=null&&req.jour!==S.day)
+      return refus('Le temps a avancé. Préparez à nouveau la marche.');
+    const longueur=(origine,legs)=>{
+      let km=0,avant=origine;
+      for(const l of legs){km+=Math.hypot(avant.x-l.x,avant.y-l.y);avant=l}
+      return km;
+    };
+    const z=view.s;
+    try{
+      // Le rayon d'accroche des routes dépend du zoom du joueur, y compris
+      // pour la seconde vérification déclenchée par Entrée.
+      if(libre)view.s=req.zoom;
+      const direct=plan(a,b.x,b.y,b.i);
+      if(!direct||!direct.legs.length)return refus('Aucun passage ouvert.');
+      const via=req.via&&villes.find(n=>n.id===req.via);
+      if(req.via&&(!via||via.i===b.i||via.i===a.at||ownerN(via.i)!==ME()))
+        return refus('Choisissez pour étape une autre ville française.');
+      const prevoir=(premier,second,escale)=>{
+        const legs=second?[...premier.legs,...second.legs]:premier.legs;
+        const jours=premier.days+(second?.days||0);
+        return {id:a.id,vers:b.id,nom:b.n,via:escale?.id||'',point:libre?p:null,zoom:libre?req.zoom:null,
+          autorisation:etranger?o:null,pays:etranger?FAC[o]?.n||o:'',hostile:etranger&&!!hostileSides(ME(),o),
+          km:longueur(a,legs),ligne:Math.hypot(b.x-a.x,b.y-a.y),route:legs.map(l=>proj(l.x,l.y)),
+          jours,vivres:foodDays(a)-jours,arrivee:date(S.day+jours),jour:S.day};
+      };
+      const transit=n=>{
+        const premier=plan(a,n.x,n.y,n.i);
+        if(!premier?.legs.length)return null;
+        const second=plan({...a,x:n.x,y:n.y,at:n.i,legs:[],inG:false},b.x,b.y,b.i);
+        return second?.legs.length?{premier,second}:null;
+      };
+      const trajet=via?transit(via):null;
+      if(via&&!trajet)return refus('Cette étape est inaccessible.');
+      const prevu=via?prevoir(trajet.premier,trajet.second,via):prevoir(direct);
+      if(req.type==='apercu'){
+        if(via){
+          prevu.comparaison=prevoir(direct);
+        }else if(!libre&&!etranger){
+          // Proposer un autre axe français. Écarter les villes déjà traversées.
+          const distance=n=>Math.hypot(a.x-n.x,a.y-n.y)+Math.hypot(b.x-n.x,b.y-n.y);
+          const candidats=villes.filter(n=>ownerN(n.i)===ME()&&n.i!==a.at&&n.i!==b.i&&
+            !direct.legs.some(l=>Math.hypot(n.x-l.x,n.y-l.y)<1)).sort((u,v)=>distance(u)-distance(v));
+          for(const n of candidats.slice(0,4)){
+            const t=transit(n);
+            if(!t)continue;
+            prevu.comparaison=prevoir(t.premier,t.second,n);
+            break;
+          }
+        }
+        return {schema:1,prevu};
+      }
+      const cible=via||b;
+      if(!order(a,cible.x,cible.y,cible.i))return refus('Le passage est désormais fermé.');
+      if(via){
+        a.legs.push(...trajet.second.legs);
+        a.target=b.i;
+      }
+      return {...etat(false),ordre:prevu};
+    } finally {view.s=z}
+  };
+}
+module.exports={installer};

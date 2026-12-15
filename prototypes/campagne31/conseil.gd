@@ -1,0 +1,808 @@
+extends Node2D
+
+# La campagne reste en pause tant que le Conseil est ouvert. Le sélecteur et
+# la proposition n'écrivent rien. Seule la signature renvoie un numéro d'acte.
+const FOND := Color("0b1e26")
+const CARTE := Color("122e35")
+const FEUILLE := Color("183940")
+const SURVOL := Color("214b50")
+const NUIT := Color("081820")
+const OR := Color("e9c184")
+const IVOIRE := Color("fff0d0")
+const PALE := Color("c2d5d1")
+const DOUX := Color("93aeaf")
+const CUIVRE := Color("ac8857")
+const FILET := Color("b59a655c")
+const VERT := Color("96dcba")
+const SAUMON := Color("ffb095")
+const PAGES := {
+	"finances":"Trésor",
+	"marches":"Marchés",
+	"echanges":"Échanges",
+	"etats":"États du royaume",
+	"province":"Provinces",
+	"colonie":"Outre-mer",
+	"armee":"Intendance",
+	"maison":"Succession",
+	"agents":"Crises",
+	"cours":"Cours d’Europe",
+	"journal":"Registre"
+}
+const SECTIONS := {0:"FINANCES",3:"GOUVERNEMENT",7:"POLITIQUE"}
+const FILTRES := ["Tous","Intérieur","Entrée","Sortie"]
+const LONGUEUR := 9
+var jeu
+var titre := SystemFont.new()
+var texte := SystemFont.new()
+var gras := SystemFont.new()
+var etat := {}
+var page := "finances"
+var zones := {}
+var styles := {}
+var selections := {}
+var projet := {}
+var catalogue := false
+var puissances := false
+var confirmation := false
+var indemnite := 0
+var attente := false
+var serie := 0
+var prevision := {}
+var survol := ""
+var filtre := "Tous"
+var derniere := false
+var debut := 0
+var messages := ""
+
+func _ready():
+	titre.font_names = PackedStringArray(["Georgia","Liberation Serif","serif"])
+	texte.font_names = PackedStringArray(["Segoe UI","DejaVu Sans"])
+	gras.font_names = texte.font_names
+	gras.font_weight = 600
+	hide()
+
+func ouvrir():
+	if not jeu.pont.pret or visible:
+		return
+	if not jeu.pont.arrivee.is_connected(reception):
+		jeu.pont.arrivee.connect(reception)
+		jeu.pont.incident.connect(incident)
+	projet = {}
+	catalogue = false
+	puissances = false
+	confirmation = false
+	indemnite = 0
+	selections = {"armee":str(int(jeu.choix))}
+	etat.clear()
+	page = "finances"
+	debut = 0
+	filtre = "Tous"
+	derniere = false
+	survol = ""
+	messages = ""
+	zones.clear()
+	attente = true
+	show()
+	serie += 1
+	jeu.pont.ajouter({"type":"conseil","serie":serie})
+	queue_redraw()
+
+func fermer():
+	hide()
+	confirmation = false
+	projet = {}
+	catalogue = false
+	zones.clear()
+
+func incident(_message: String):
+	if visible:
+		fermer()
+
+func reception(cmd: Dictionary, r: Dictionary, _ms: float):
+	if cmd.type != "conseil" or cmd.get("serie")!=serie:
+		return
+	if cmd.has("apercu"):
+		if visible and cmd.apercu==projet.get("numero") and cmd.generation==etat.get("generation"):
+			prevision = r.get("conseil",{}).get("apercu",{})
+			queue_redraw()
+		return
+	attente = false
+	if not visible:
+		return
+	if not r.has("conseil") or not r.conseil.has("generation"):
+		jeu.annoncer(r.get("conseil",{}).get("avis",r.get("refus","Le Conseil est indisponible.")))
+		fermer()
+		return
+	etat = r.conseil
+	confirmation = false
+	indemnite = 0
+	zones.clear()
+	projet = {}
+	messages = etat.avis
+	for cle in ["marches","province","colonie","armee","maison","agents","cours"]:
+		var options: Array = etat[cle]
+		if not options.is_empty() and indice(cle)<0:
+			var alerte := options.find_custom(func(o): return o.get("alerte",false))
+			selections[cle] = options[maxi(0,alerte)].id
+	queue_redraw()
+
+func indice(cle: String) -> int:
+	return etat[cle].find_custom(func(o): return o.id==selections.get(cle))
+
+func selection() -> Dictionary:
+	if etat[page].is_empty():
+		return {}
+	if page=="etats":
+		return etat.etats[0]
+	return etat[page][maxi(0,indice(page))]
+
+func liste_actes() -> Array:
+	if page=="finances":
+		return etat.finances.edits
+	var q := selection()
+	if page=="cours" and puissances and q.has("puissances"):
+		var p: Dictionary = q.puissances
+		var actes: Array = p.actes.duplicate()
+		for a in p.paix:
+			if a.or==indemnite:
+				actes.push_front(a)
+				break
+		return actes
+	return q.get("actes",[])
+
+func cible(p: Vector2) -> String:
+	for cle in zones:
+		if zones[cle].has_point(p):
+			return cle
+	return ""
+
+func changer(cle: String):
+	page = cle
+	indemnite = 0
+	debut = 0
+	projet = {}
+	catalogue = false
+	messages = ""
+	survol = ""
+
+func defiler(sens: int):
+	if catalogue:
+		debut = clampi(debut+sens*18,0,maxi(0,floori((etat[page].size()-1.0)/18)*18))
+	elif page in ["echanges","journal"]:
+		var nombre: int = etat.journal.size() if page=="journal" else flux().size()
+		debut = clampi(debut+sens*LONGUEUR,0,maxi(0,floori((nombre-1.0)/LONGUEUR)*LONGUEUR))
+	elif page not in ["finances","etats"] and etat[page].size()>1:
+		var i := posmod(indice(page)+sens,etat[page].size())
+		selections[page] = etat[page][i].id
+		indemnite = 0
+		projet = {}
+		messages = ""
+
+func agir(cle: String):
+	if confirmation and cle not in ["annuler","confirmer"]:
+		return
+	if cle=="fermer":
+		fermer()
+		return
+	if attente or etat.is_empty():
+		return
+	if cle.begins_with("page:"):
+		changer(cle.get_slice(":",1))
+	elif cle in ["traites","puissances"]:
+		puissances = cle=="puissances"
+		changer("cours")
+	elif cle.begins_with("indemnite:"):
+		indemnite = cle.get_slice(":",1).to_int()
+		projet = {}
+		messages = ""
+	elif cle.begins_with("acte:"):
+		var a: Dictionary = liste_actes()[cle.get_slice(":",1).to_int()]
+		if a.numero>=0:
+			projet = {} if projet.get("numero")==a.numero else a
+			prevision = {}
+			messages = ""
+			if page=="marches" and not projet.is_empty():
+				jeu.pont.ajouter({"type":"conseil","serie":serie,"generation":int(etat.generation),"apercu":int(a.numero)})
+	elif cle.begins_with("lieu:"):
+		selections[page] = etat[page][cle.get_slice(":",1).to_int()].id
+		indemnite = 0
+		catalogue = false
+		projet = {}
+		messages = ""
+	elif cle.begins_with("filtre:"):
+		filtre = cle.get_slice(":",1)
+		debut = 0
+	elif cle.begins_with("marche:"):
+		var id := cle.get_slice(":",1)
+		if etat.marches.any(func(m): return m.id==id):
+			selections.marches = id
+			changer("marches")
+	elif cle=="catalogue":
+		catalogue = not catalogue
+		projet = {}
+		debut = int(indice(page)/18)*18 if catalogue else 0
+	elif cle=="dernier":
+		derniere = not derniere
+		debut = 0
+	elif cle=="precedent":
+		defiler(-1)
+	elif cle=="suivant":
+		defiler(1)
+	elif cle=="annuler":
+		confirmation = false
+		projet = {}
+	elif cle=="signer" and projet.has("confirmation"):
+		confirmation = true
+		survol = ""
+	elif ((cle=="signer" and not projet.is_empty()) or (cle=="confirmer" and confirmation)):
+		var commande := {"type":"conseil","serie":serie,"generation":int(etat.generation),"acte":int(projet.numero)}
+		if confirmation:
+			commande.confirmer = projet.confirmation.cle
+		confirmation = false
+		attente = true
+		jeu.pont.ajouter(commande)
+	zones.clear()
+	queue_redraw()
+
+func entree(event):
+	if attente and not etat.is_empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		# Ni Entrée, ni les raccourcis de navigation ne valident l’engagement.
+		if confirmation and event.keycode!=KEY_ESCAPE:
+			return
+		match event.keycode:
+			KEY_ESCAPE:
+				if catalogue:
+					agir("catalogue")
+				elif not projet.is_empty() and not attente:
+					agir("annuler")
+				else:
+					fermer()
+			KEY_G: fermer()
+			KEY_ENTER, KEY_KP_ENTER: agir("signer")
+			KEY_LEFT, KEY_PAGEUP:
+				agir("precedent")
+			KEY_RIGHT, KEY_PAGEDOWN:
+				agir("suivant")
+			KEY_TAB:
+				if not catalogue:
+					var i := posmod(PAGES.keys().find(page)+(-1 if event.shift_pressed else 1),PAGES.size())
+					agir("page:"+PAGES.keys()[i])
+	elif event is InputEventMouseMotion:
+		var cle := cible(event.position)
+		if cle!=survol:
+			survol = cle
+			queue_redraw()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			var cle := cible(event.position)
+			if page=="cours" and event.double_click and (confirmation or cle=="signer" or cle.begins_with("acte:")):
+				return
+			if cle!="":
+				agir(cle)
+			elif catalogue:
+				agir("catalogue")
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			agir("precedent" if event.button_index==MOUSE_BUTTON_WHEEL_UP else "suivant")
+
+func surface(r: Rect2, fond: Color, bord:=FILET, rayon:=5):
+	var cle := [fond,bord,rayon]
+	if not styles.has(cle):
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(rayon)
+		style.set_border_width_all(1)
+		style.border_color = bord
+		style.bg_color = fond
+		styles[cle] = style
+	draw_style_box(styles[cle],r)
+
+func mot(x: float, y: float, nom: String, taille:=16, couleur:=IVOIRE, police: Font=texte, largeur:=0, alignement:=HORIZONTAL_ALIGNMENT_LEFT):
+	var corps := taille
+	while largeur>0 and corps>13 and police.get_string_size(nom,HORIZONTAL_ALIGNMENT_LEFT,-1,corps).x>largeur:
+		corps-=1
+	draw_string(police,Vector2(roundf(x),roundf(y)),nom,alignement,largeur if largeur>0 else -1,corps,couleur)
+
+func centre(x: float,y: float,nom: String,largeur: int,taille:=16,couleur:=IVOIRE,police: Font=gras):
+	mot(x-largeur/2.0,y,nom,taille,couleur,police,largeur,HORIZONTAL_ALIGNMENT_CENTER)
+
+func droite(x: float,y: float,nom: String,largeur: int,taille:=16,couleur:=IVOIRE,police: Font=gras):
+	mot(x-largeur,y,nom,taille,couleur,police,largeur,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func paragraphe(x: int,y: int,largeur: int,s: String,limite: int,taille:=16,couleur:=PALE):
+	var lignes: PackedStringArray
+	for corps in range(taille,12,-1):
+		lignes.clear()
+		var ligne := ""
+		for terme in s.split(" ",false):
+			var candidat := terme if ligne=="" else ligne+" "+terme
+			if ligne!="" and texte.get_string_size(candidat,HORIZONTAL_ALIGNMENT_LEFT,-1,corps).x>largeur:
+				lignes.append(ligne)
+				ligne = terme
+			else:
+				ligne = candidat
+		lignes.append(ligne)
+		if lignes.size()<=limite or corps==13:
+			for i in mini(limite,lignes.size()):
+				mot(x,y+i*(corps+4),lignes[i],corps,couleur,texte,largeur)
+			return
+
+func filet(x1: int, y: int, x2: int, teinte:=FILET):
+	draw_line(Vector2(x1,y),Vector2(x2,y),teinte,1)
+
+func bouton(rect: Rect2, cle: String, nom: String, actif:=false, taille:=16):
+	zones[cle]=rect
+	var fond := OR if actif else (SURVOL if cle==survol else CARTE)
+	surface(rect,fond,OR if actif or cle==survol else FILET)
+	var p := rect.get_center()
+	centre(p.x,p.y+taille*.35,nom,int(rect.size.x)-10,taille,NUIT if actif else IVOIRE)
+
+func nombre(n, signes:=false) -> String:
+	var s := str(absi(roundi(n)))
+	if s.length()>3:
+		s = s.insert(s.length()-3," ")
+	return ("−" if n<0 else ("+" if signes and n>0 else ""))+s
+
+func lots(n) -> String:
+	return ("%.1f"%(n/10.0)).replace(".",",").trim_suffix(",0")
+
+func prix(n) -> String:
+	return ("%.2f"%(n/100.0)).replace(".",",")
+
+func ton(n) -> Color:
+	return SAUMON if n<0 else VERT if n>0 else PALE
+
+func losange(x: float,y: float,r: float,couleur: Color):
+	draw_colored_polygon([Vector2(x-r,y),Vector2(x,y-r),Vector2(x+r,y),Vector2(x,y+r)],couleur)
+
+func sceau():
+	var p := Vector2(163,116)
+	draw_circle(p,34,NUIT,true,-1,true)
+	draw_arc(p,34,0,TAU,80,CUIVRE,1.4,true)
+	draw_arc(p,30,0,TAU,80,FILET,1,true)
+	draw_polyline([p+Vector2(-20,-8),p+Vector2(0,-19),p+Vector2(20,-8),p+Vector2(-20,-8)],OR,2,true)
+	losange(163,104,2.8,OR)
+	for i in [-15,-5,5,15]:
+		draw_line(p+Vector2(i,-5),p+Vector2(i,11),OR,3,true)
+	for j in [13,17]:
+		draw_line(p+Vector2(-j-4,j),p+Vector2(j+4,j),OR,2,true)
+
+func _draw():
+	if not visible:
+		return
+	zones.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("030e17a3"))
+	surface(Rect2(96,63,1408,774),FOND,CUIVRE,10)
+	surface(Rect2(101,68,1398,764),Color.TRANSPARENT,FILET,7)
+	sceau()
+	mot(218,108,"Conseil du royaume",31,IVOIRE,titre)
+	if etat.is_empty():
+		centre(800,445,"Ouverture des registres…",600,26,OR,titre)
+		bouton(Rect2(692,485,216,44),"fermer","Fermer  ·  Échap")
+		return
+	mot(220,138,etat.pays.to_upper()+"    ·    "+etat.date,16,OR,gras)
+	var valeurs := [["TRÉSOR",nombre(int(etat.or))+" or",OR],["SOLDE PRÉVU",nombre(etat.solde,true)+" or",ton(etat.solde)],
+		["STABILITÉ",nombre(etat.paix)+" / 100",SAUMON if etat.paix<40 else IVOIRE],
+		["AUTORITÉ",nombre(etat.pouvoir)+" / 100",SAUMON if etat.pouvoir<40 else IVOIRE]]
+	for i in 4:
+		var x := 634+i*172
+		draw_line(Vector2(x-22,94),Vector2(x-22,140),FILET)
+		mot(x,107,valeurs[i][0],13,PALE,gras)
+		mot(x,138,valeurs[i][1],24,valeurs[i][2],titre,143)
+	bouton(Rect2(1323,94,151,44),"fermer","Fermer  ·  Échap")
+	filet(112,165,1488,CUIVRE)
+	onglets()
+	if catalogue:
+		choix_lieu()
+		return
+	if page in ["echanges","journal"]:
+		registre()
+	else:
+		surface(Rect2(364,185,531,550),CARTE)
+		surface(Rect2(912,185,563,550),CARTE)
+		if page=="finances":
+			finances()
+		else:
+			dossier()
+	pied()
+	if confirmation:
+		engagement()
+
+func onglets():
+	var y := 185
+	var i := 0
+	for cle in PAGES:
+		if i in SECTIONS:
+			mot(134,y+19,SECTIONS[i],13,OR,gras)
+			y+=30
+		var clef: String = "page:"+cle
+		var r := Rect2(122,y,222,39)
+		if cle==page or survol==clef:
+			surface(r,SURVOL if cle==page else CARTE,CUIVRE if cle==page else FILET)
+			if cle==page:
+				draw_rect(Rect2(124,y+4,3,31),OR)
+		zones[clef]=r
+		var alerte: bool = etat.alertes.get(cle,false)
+		losange(144,y+20,5 if alerte else 3,SAUMON if alerte else OR if page==cle else CUIVRE)
+		mot(160,y+26,PAGES[cle],17,OR if page==cle else IVOIRE,gras if page==cle else texte,172)
+		y+=42
+		i+=1
+	filet(132,754,339)
+	mot(133,778,"PROCHAINE CLÔTURE",13,DOUX,gras)
+	mot(132,807,etat.cloture,22,OR,titre,208)
+
+func pied():
+	surface(Rect2(364,751,1111,62),NUIT,OR if not projet.is_empty() else FILET)
+	if attente:
+		mot(388,789,"Décision en cours…",18,OR,titre)
+	elif not projet.is_empty():
+		var nom: String = projet.nom
+		if page not in ["finances","etats"] and selection().get("nom","")!="":
+			nom = selection().nom+"   ·   "+nom
+		if projet.cout:
+			nom+="   ·   "+nombre(projet.cout)+" or"
+		if page=="marches" and not prevision.is_empty():
+			nom+="   ·   Solde prévu "+nombre(prevision.solde,true)+" or / mois"
+		mot(386,789,nom,19,OR,titre,691)
+		bouton(Rect2(1090,761,154,42),"annuler","Annuler  ·  Échap")
+		var libelle := "Examiner  ·  Entrée" if projet.has("confirmation") else "Signer  ·  Entrée"
+		bouton(Rect2(1256,761,206,42),"signer",libelle,true,17)
+	elif messages!="":
+		mot(388,789,messages,17,VERT if etat.ok and not etat.get("refuse",false) else SAUMON,gras,1060)
+	else:
+		var note := "Choisissez une décision pour en vérifier le coût avant de la signer."
+		if page=="finances":
+			note = "Comparez les édits à la prochaine clôture. Choisissez-en un pour le soumettre à signature."
+		if page=="echanges":
+			note = "Les négociants paient les cargaisons. Sélectionnez un trajet pour examiner le marché de votre ville."
+		if page=="journal":
+			note = "Le registre conserve les dix-huit dernières décisions et alertes du gouvernement."
+		if page=="cours":
+			note = "Choisissez une cour puis un acte. Examinez les conditions avant de confirmer d’un clic."
+		mot(388,789,note,16,PALE,texte,925)
+		droite(1452,789,"Tab  ·  Rubrique",131,15,DOUX)
+
+func finances():
+	var f: Dictionary = etat.finances
+	mot(387,224,"Trésor à 90 jours",24,IVOIRE,titre)
+	droite(872,222,"Hors achats et événements",230,15,PALE,texte)
+	filet(387,241,870)
+	var bas: float = minf(0,f.horizon.min())
+	var haut: float = maxf(1,f.probable.max())
+	var prev := PackedVector2Array()
+	var reel := PackedVector2Array()
+	for i in 4:
+		var x := 424+i*137
+		prev.append(Vector2(x,355-76*(f.probable[i]-bas)/(haut-bas)))
+		reel.append(Vector2(x,355-76*(f.horizon[i]-bas)/(haut-bas)))
+		draw_line(Vector2(x,267),Vector2(x,357),FILET)
+	var fond := reel.duplicate()
+	fond.append(Vector2(reel[3].x,365))
+	fond.append(Vector2(reel[0].x,365))
+	draw_colored_polygon(fond,Color("d9a75e1d"))
+	filet(392,roundi(355+76*bas/(haut-bas)),868)
+	if f.probable!=f.horizon:
+		draw_polyline(prev,VERT,2.5,true)
+	draw_polyline(reel,OR,2.5,true)
+	for i in 4:
+		var p := reel[i]
+		draw_circle(p,5,OR,true,-1,true)
+		draw_circle(p,2,NUIT,true,-1,true)
+		centre(p.x,p.y-13,nombre(f.horizon[i]),80,17,OR)
+		centre(p.x,389,"J + "+str(30*i) if i else "Actuel",113,15,PALE,texte)
+	var note := "Sans arrivées de convois"
+	if f.probable!=f.horizon:
+		note += "    ·    Avec arrivages au jour 90 ≈ "+nombre(f.probable[3])+" or"
+	mot(389,416,note,15,VERT if f.probable!=f.horizon else DOUX,texte,477)
+	filet(387,432,870)
+	var budget := [["Recettes",f.recettes],["Charges",-f.charges],["Traités",f.traites]]
+	for i in 3:
+		var x := 390+i*161
+		mot(x,459,budget[i][0],15,PALE,gras)
+		mot(x,489,nombre(budget[i][1],true)+" or",22,ton(budget[i][1]),titre)
+	mot(389,519,"Dont douanes %s, aides %s, ateliers %s, gouvernement %s or."%[
+		nombre(f.droits,true),nombre(-f.aides,true),nombre(f.ateliers,true),nombre(f.gouvernement,true)],15,PALE,texte,476)
+	filet(387,538,870)
+	mot(387,571,"Prévisions en lots",21,IVOIRE,titre)
+	droite(871,571,"Prix en or par lot",205,15,PALE,texte)
+	for i in 4:
+		droite(563+102*i,601,["Prix","Production","Besoins","Réserve"][i],100,15,DOUX)
+	for j in 3:
+		var v: Dictionary = f.denrees[j]
+		var y := 635+j*34
+		mot(389,y,v.nom,17,IVOIRE,gras)
+		for i in 4:
+			var q: String = [prix(v.prix),lots(v.prod),lots(v.besoin),lots(v.stock)][i]
+			droite(563+102*i,y,q,98,17,SAUMON if v.manque else VERT if i==3 else IVOIRE,texte)
+	mot(936,224,"Comparer les édits",24,IVOIRE,titre)
+	droite(1451,222,etat.cloture,233,16,OR)
+	filet(935,241,1452)
+	for i in range(f.edits.size()):
+		var a: Dictionary = f.edits[i]
+		var y := 259+155*i
+		var choisi := case_acte(i,a,Rect2(932,y,523,143))
+		mot(952,y+32,a.nom,22,OR if a.actuel or choisi else IVOIRE,titre,320)
+		droite(1436,y+30,"EN VIGUEUR" if a.actuel else "À SIGNER" if choisi else "CHOISIR   ›",150,14,OR if a.actuel or choisi else PALE)
+		var reserve: String = ("%.2f"%a.reserve).replace(".",",") if a.reserve!=null else "—"
+		mot(954,y+63,reserve+" mois de grains",17,VERT,gras)
+		droite(1436,y+63,nombre(a.solde,true)+" or / mois",223,17,ton(a.solde))
+		paragraphe(954,y+91,479,a.effet,3,16)
+
+func case_acte(i: int,a: Dictionary,r: Rect2) -> bool:
+	var libre: bool = a.numero>=0
+	var choisi: bool = libre and projet.get("numero")==a.numero
+	var cle := "acte:"+str(i)
+	if libre:
+		zones[cle]=r
+	var fond := SURVOL if choisi or libre and cle==survol else FEUILLE if libre else FOND
+	surface(r,fond,OR if choisi else CUIVRE if cle==survol and libre or a.get("actuel",false) else FILET)
+	if choisi or a.get("actuel",false):
+		draw_rect(Rect2(r.position+Vector2(2,5),Vector2(3,r.size.y-10)),OR)
+	return choisi
+
+func selecteur(lieu: Dictionary):
+	if page in ["etats"] or lieu.get("nom","")=="":
+		return
+	if etat[page].size()==1:
+		mot(389,226,lieu.nom,24,OR,titre,474)
+		filet(386,244,871)
+		return
+	bouton(Rect2(385,202,46,42),"precedent","‹",false,23)
+	bouton(Rect2(439,202,380,42),"catalogue",lieu.nom+"     ▾",false,18)
+	bouton(Rect2(826,202,46,42),"suivant","›",false,23)
+
+func choix_lieu():
+	var options: Array = etat[page]
+	surface(Rect2(364,185,1111,628),CARTE)
+	mot(389,231,PAGES[page]+"   ·   Choisir",25,IVOIRE,titre)
+	bouton(Rect2(1230,199,218,44),"catalogue","Revenir  ·  Échap")
+	filet(388,257,1451)
+	var premiere := int(debut/18)*18
+	for i in range(premiere,mini(premiere+18,options.size())):
+		var ligne: Dictionary = options[i]
+		var r := Rect2(388+356*((i-premiere)%3),278+73*int((i-premiere)/3),344,61)
+		var cle := "lieu:"+str(i)
+		var actif: bool = ligne.id==selections[page]
+		zones[cle]=r
+		surface(r,SURVOL if actif or survol==cle else FOND,OR if actif else FILET)
+		var x := int(r.position.x)+18
+		var y := int(r.position.y)+37
+		mot(x,y,ligne.nom,18,OR if actif else IVOIRE,gras,204)
+		if page=="marches":
+			droite(x+306,y,lots(ligne.stock[0])+" lots",94,16,SAUMON if ligne.manque[0] else PALE)
+		elif ligne.get("alerte",false):
+			losange(x+298,y-6,5,SAUMON)
+	if page=="marches":
+		mot(390,769,"Réserves de grains prévues à la clôture",16,PALE,texte,451)
+	pagination(options.size(),18,747)
+
+func dossier():
+	var q := selection()
+	if q.is_empty():
+		centre(630,442,"Aucune cible disponible",446,22,OR,titre)
+		centre(1193,442,"Aucun acte à signer",460,22,PALE,titre)
+		return
+	selecteur(q)
+	if page=="cours" and puissances:
+		q = q.puissances
+	if page=="marches":
+		marche(q)
+	else:
+		var y := 229 if page=="etats" or (page!="cours" and q.get("nom","")=="") else 288
+		mot(388,y,q.titre,24,IVOIRE,titre,480)
+		mot(389,y+33,q.sous,17,OR,gras,477)
+		y+=56
+		for l in q.lignes:
+			filet(389,y,869)
+			mot(391,y+30,l.nom,17,PALE,texte,222)
+			droite(867,y+30,l.valeur,249,17,SAUMON if l.alerte else IVOIRE)
+			if l.jauge>=0:
+				draw_rect(Rect2(391,y+40,474,4),NUIT)
+				draw_rect(Rect2(391,y+40,474*l.jauge/100.0,4),SAUMON if l.alerte else VERT)
+				y+=56
+			else:
+				y+=45
+		paragraphe(390,maxi(y+24,641),477,q.note,4,16)
+	decisions(q)
+
+func marche(q: Dictionary):
+	mot(388,282,q.region,23,IVOIRE,titre,263)
+	droite(871,281,q.etat,217,16,OR)
+	mot(390,312,"Rendement agricole  %d %%"%q.rendement,16,PALE)
+	droite(871,312,"Priorité royale" if q.priorite else "Prévision",191,16,OR if q.priorite else DOUX)
+	var simulation: bool = not projet.is_empty() and not prevision.is_empty() and prevision.ville.id==q.id
+	mot(390,354,"Lots avant → après" if simulation else "Volumes en lots",15,OR if simulation else DOUX,gras)
+	for i in 3:
+		droite(652+109*i,354,etat.finances.denrees[i].nom,103,16,OR)
+	var lignes := {"En magasin":"depart","Production":"prod","Achats":"recu","Ventes":"vendu",
+		"Besoins":"besoin","Non couverts":"manque","Excédent perdu":"perdu","Stock final":"stock","Prix en or":"prix"}
+	var y := 387
+	for label in lignes:
+		var k: String = lignes[label]
+		filet(389,y-23,870)
+		mot(390,y,label,16,IVOIRE if k=="stock" else PALE,gras if k=="stock" else texte)
+		for i in 3:
+			var n: float = q[k][i]
+			var couleur := SAUMON if k=="manque" and n>0 else VERT if k=="stock" else IVOIRE
+			var valeur := prix(n) if k=="prix" else lots(n)
+			if simulation and prevision.ville[k][i]!=n:
+				var futur: float = prevision.ville[k][i]
+				valeur+=" → "+(prix(futur) if k=="prix" else lots(futur))
+				couleur = OR
+			droite(652+109*i,y,valeur,102,16,couleur)
+		y+=33
+	var p: Dictionary = prevision.ville if simulation else q
+	var bilan := "Aucune pénurie prévue à la clôture."
+	if p.ordre or p.perte:
+		bilan = "Pénuries prévues   ·   Revenus −%d %%   ·   Ordre public −%d"%[p.perte,p.ordre]
+	mot(389,705,bilan,16,SAUMON if p.ordre or p.perte else VERT,gras,481)
+
+# Le sceau d’engagement remplace toutes les zones de clic du Conseil.
+# Le bouton décisif est à distance du bouton d’examen et des raccourcis.
+func engagement():
+	zones.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("030e17cf"))
+	var mise: Dictionary = projet.confirmation
+	var alerte: bool = mise.get("alerte",false)
+	var teinte := SAUMON if alerte else OR
+	var marge := 33*(4-mini(4,mise.details.size()))
+	surface(Rect2(407,167+marge,786,566-2*marge),FOND,CUIVRE,10)
+	surface(Rect2(413,173+marge,774,554-2*marge),Color.TRANSPARENT,FILET,7)
+	losange(454,214+marge,6,teinte)
+	mot(472,219+marge,"CHANCELLERIE    /    CONFIRMATION",14,teinte,gras)
+	droite(1147,219+marge,etat.date,264,16,PALE,texte)
+	mot(446,266+marge,projet.nom,30,IVOIRE,titre,706)
+	mot(449,301+marge,etat.pays+"    ›    "+selection().nom,19,OR,gras,436)
+	droite(1148,300+marge,"Coût    "+nombre(projet.cout)+" or",248,18,teinte if projet.cout else PALE)
+	filet(448,324+marge,1151,CUIVRE)
+	var y := 363+marge
+	for ligne in mise.details:
+		losange(459,y-6,3,CUIVRE)
+		paragraphe(478,y,658,ligne,3,17,IVOIRE)
+		y+=66
+	filet(448,613-marge,1151)
+	bouton(Rect2(451,637-marge,242,53),"annuler","Annuler  ·  Échap",false,17)
+	var r := Rect2(777,637-marge,371,53)
+	zones["confirmer"]=r
+	surface(r,IVOIRE if survol=="confirmer" else teinte,teinte)
+	centre(r.get_center().x,670-marge,mise.get("libelle",projet.nom),350,18,NUIT)
+
+func negociation(q: Dictionary,compact: bool):
+	var offres: Array = q.paix
+	var i := offres.find_custom(func(a): return a.or==indemnite)
+	if i<0:
+		return
+	var p: Dictionary = offres[i]
+	var y := 593 if compact else 430
+	mot(940,y,"Indemnité de paix",21,IVOIRE,titre)
+	droite(1448,y,"Par tranches de 100 or",242,15,DOUX)
+	if i>0:
+		bouton(Rect2(937,y+18,85,41),"indemnite:"+str(int(offres[i-1].or)),"−100")
+	if i<offres.size()-1:
+		bouton(Rect2(1364,y+18,85,41),"indemnite:"+str(int(offres[i+1].or)),"+100")
+	centre(1192,y+46,p.montant,320,18,OR)
+	if compact:
+		centre(1194,y+96,"Le règlement a lieu uniquement si la cour accepte.",488,16,PALE,texte)
+		return
+	filet(939,508,1449)
+	var teinte := VERT if p.acceptation else SAUMON
+	mot(941,541,"Avis de la cour",19,IVOIRE,gras)
+	droite(1447,541,("Favorable" if p.acceptation else "Défavorable")+"   ·   "+p.score,268,18,teinte)
+	var pas := mini(31,int(162/maxi(1,p.arguments.size())))
+	for n in p.arguments.size():
+		var ligne: Array = p.arguments[n]
+		mot(942,571+pas*n,ligne[0],16,PALE,texte,434)
+		droite(1446,571+pas*n,ligne[1],63,16,SAUMON if ligne[1].begins_with("-") else VERT)
+
+func decisions(q: Dictionary):
+	var actes: Array = liste_actes() if page=="cours" else q.actes
+	var nb := actes.size()
+	var limite := "Un acte déjà signé"
+	var engage := actes.any(func(a): return a.raison.begins_with(limite))
+	var contexte: String = "Nouvel acte le "+etat.cloture if engage else "Un acte par mois"
+	if page=="marches":
+		contexte = "Un atelier par ville"
+	var negocier: bool = page=="cours" and puissances and not q.paix.is_empty()
+	if page=="cours":
+		bouton(Rect2(931,198,236,44),"traites","Traités et commerce",not puissances,17)
+		bouton(Rect2(1176,198,279,44),"puissances","Alliances et conflits",puissances,17)
+		if not nb:
+			centre(1193,407,"Audience indisponible",476,25,OR,titre)
+			paragraphe(962,460,455,q.note,6,18)
+			return
+	else:
+		mot(934,224,"Décisions",24,IVOIRE,titre)
+		droite(1450,221,contexte,290,15,PALE)
+		filet(935,241,1452)
+	var h := 100 if negocier and nb>1 else mini(137,int(460/maxi(1,nb)))
+	for i in nb:
+		var a: Dictionary = actes[i]
+		var y := 258+i*h
+		var choisi := case_acte(i,a,Rect2(931,y,525,h-7))
+		var libre: bool = a.numero>=0
+		var statut := nombre(a.cout)+" or" if a.cout else "0 or"
+		if libre:
+			statut+="    ✓" if choisi else "    ›"
+		var grave: bool = a.get("confirmation",{}).get("alerte",false)
+		mot(948,y+26,a.nom,18,OR if choisi else SAUMON if libre and grave else IVOIRE if libre else PALE,gras,370)
+		droite(1440,y+26,statut,115,15,OR if libre else DOUX)
+		var motif: bool = not libre and not a.raison.begins_with(limite)
+		var lignes := 2 if h<110 or motif and h<120 else 3
+		if motif:
+			mot(948,y+h-14,a.raison,14,SAUMON,gras,488)
+		var corps := 14 if motif and h<110 else 16
+		paragraphe(948,y+(43 if motif else 49),490,a.effet,lignes,corps,PALE if libre else DOUX)
+	if page=="marches" and q.chantier!="":
+		mot(939,465,q.chantier,23,OR,titre,498)
+		paragraphe(940,507,481,"Production de la denrée +55 %. L’atelier coûte 1 or par mois et rapporte 2 or si la ville est nourrie et libre de siège.",4)
+	elif negocier:
+		negociation(q,nb>1)
+	elif page=="cours" and nb<3:
+		if puissances:
+			mot(940,568,"Avant de vous engager",20,OR,titre)
+			paragraphe(940,604,484,"Examinez la décision pour connaître son coût, les renforts et les engagements rompus. Seul le clic de confirmation donne l’ordre.",4)
+		else:
+			paragraphe(940,574,481,"La cour tient compte des engagements passés et de ses intérêts commerciaux pour examiner une offre.",4)
+
+func flux() -> Array:
+	var lignes: Array = etat.dernier.echanges if derniere and etat.dernier else etat.echanges
+	if filtre=="Tous":
+		return lignes
+	return lignes.filter(func(l): return l.sens==filtre)
+
+func pagination(n: int,quantite: int,y: int):
+	if n<=quantite:
+		return
+	if debut>0:
+		bouton(Rect2(1100,y,107,40),"precedent","Précédent")
+	centre(1270,y+26,"%d / %d"%[1+int(debut/quantite),ceili(float(n)/quantite)],113,16,OR)
+	if debut+quantite<n:
+		bouton(Rect2(1337,y,111,40),"suivant","Suivant")
+
+func registre():
+	var commerce := page=="echanges"
+	var lignes: Array = flux() if commerce else etat.journal
+	surface(Rect2(364,185,1111,550),CARTE)
+	if commerce:
+		var date: String = etat.dernier.date if derniere else etat.cloture
+		mot(390,228,("Règlement du " if derniere else "Prévision du ")+date,23,IVOIRE,titre,360)
+		for i in FILTRES.size():
+			bouton(Rect2(769+i*112,201,106,39),"filtre:"+FILTRES[i],FILTRES[i],filtre==FILTRES[i],15)
+		if etat.dernier:
+			bouton(Rect2(1224,201,224,39),"dernier","Voir les prévisions" if derniere else "Dernier règlement")
+		for c in [[404,"Trajet"],[744,"Voie"],[899,"Denrée"],[1040,"Sens"]]:
+			mot(c[0],284,c[1],15,DOUX,gras)
+		for i in 3:
+			droite(1218+101*i,284,["Lots","Or / lot","Or total"][i],99,15,DOUX)
+	else:
+		mot(390,228,"Journal du gouvernement",25,IVOIRE,titre)
+		mot(404,284,"Date",15,DOUX,gras)
+		mot(636,284,"Décision ou alerte",15,DOUX,gras)
+	filet(389,254,1450)
+	if lignes.is_empty():
+		centre(921,443,"Aucun échange" if commerce else "Le registre est encore vierge.",816,23,PALE,titre)
+	for i in range(debut,mini(debut+LONGUEUR,lignes.size())):
+		var l: Dictionary = lignes[i]
+		var y := 324+42*(i-debut)
+		filet(390,y-27,1450)
+		if commerce:
+			var cle: String = "marche:"+l.id
+			var zone := Rect2(390,y-26,1060,41)
+			if etat.marches.any(func(m): return m.id==l.id):
+				# Plusieurs itinéraires peuvent pointer vers la même ville.
+				cle+=":"+str(i)
+				zones[cle]=zone
+				if survol==cle:
+					draw_rect(zone,SURVOL)
+			mot(404,y,l.de+"   ›   "+l.vers,17,IVOIRE,gras,328)
+			mot(744,y,l.voie,16,PALE,texte,143)
+			mot(899,y,l.bien,16,IVOIRE,texte,129)
+			mot(1040,y,l.sens,16,PALE,texte,96)
+			droite(1218,y,lots(l.lots),80,16)
+			droite(1319,y,prix(l.prix),95,16)
+			droite(1420,y,("%.2f"%(l.prix*l.lots/1000.0)).replace(".",","),95,16,OR)
+		else:
+			mot(404,y,l.date,17,OR,gras,214)
+			mot(636,y,l.texte,17,IVOIRE,texte,793)
+	mot(394,705,"%d entrées"%lignes.size() if lignes.size()!=1 else "1 entrée",16,PALE,gras)
+	pagination(lignes.size(),LONGUEUR,677)

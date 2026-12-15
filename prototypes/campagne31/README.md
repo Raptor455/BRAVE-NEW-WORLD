@@ -1,0 +1,189 @@
+# BRAVE NEW WORLD · Campagne Godot 4
+
+Ce projet est la base de migration de la campagne de 1607. Le chemin historique
+`prototypes/campagne31` reste valable. Point de départ de la branche de travail,
+`774dfb09fd1e63f4fbdc2c27f1a1a9657a8accd7` sur main. Les scènes, les données
+et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
+et le canal de mise à jour restent indépendants.
+
+## Édition candidate V40
+
+Le [guide du joueur](JOUER.txt) décrit les deux lanceurs Windows. La partie
+commence le 1er mars 1607, en France, en pause. La limite de 40 jours de
+l’essai V31 est levée. Les rencontres peuvent se jouer dans Godot. Le jeu
+n’est pas diffusé par F10. La première édition est réservée à la validation
+du parcours en France. Les autres scénarios, les salons Internet, la carrière
+de capitaine libre et l’intégralité des fenêtres de la campagne restent dans
+la version stable. Une décision de diffusion demande une validation séparée.
+
+| Étape | Code principal | Vérification reproductible |
+| --- | --- | --- |
+| V32 · Géographie | geographie.gd, relief.gdshader, outils/geographie.cjs | valider-cotes.cjs, comparaison LAEA de chaque ville |
+| V33 · Politique | cartographe.gd, terrain.gd | capitales, provinces, inversions et mesure directe |
+| V34 · Paysages | paysage.gd, relief.gdshader | plans à échelle constante, routes et couverture du terrain |
+| V35 · Commandement | armees.gd, marine.gd | levées, colonnes, compagnies, embarquement et traversée |
+| V36 · Interface | campagne.gd, etat_major.gd, outils/itineraires.cjs | ordre, étape, halte, annulation, recherche et fenêtres |
+| V37 · Conseil | conseil.gd, outils/conseil.cjs | comparaison des registres et des décisions du jeu web |
+| V38 · Batailles | bataille.gd, outils/bataille.cjs | terre et mer, exercices et retour avec pertes |
+| V39 · Continuité | session.gd, outils/archives.cjs, synchro.cjs, versions.py | import sur copie, coopération et retour arrière |
+| V40 · Conditionnement | outils/portable.py, JOUER.txt | ouverture hors ligne, empreintes et version précédente conservée |
+
+Le [bilan V40](BILAN-V40.md) distingue les essais réalisés dans le jeu de
+référence, la scène Godot et les deux lanceurs de l’édition Windows. Les
+mesures dont le nom commence par `v40` ont précédé la correction de
+l’affichage du trésor au Conseil.
+
+## Une seule campagne
+
+Godot 4.7.2 standard, en compatibilité OpenGL, gère les entrées, la carte,
+les fenêtres et le rendu des batailles. Le processus Node ouvre le moteur
+d’origine dans Chromium sans fenêtre, avec un contexte neuf, sur fichiers
+locaux. La liaison privée échange des lignes JSON version 1. Les seules
+commandes acceptées sont celles interprétées par les adaptateurs JavaScript.
+Les fonctions sérialisées des outils s’exécutent dans la fermeture des pages
+de test. Le portage ne réécrit pas les pages du joueur. En solo aucun serveur
+n’écoute. En coopération deux fenêtres se raccordent à un processus local
+par un tube Windows et des clés à usage unique.
+
+La simulation conserve l’autorité sur les coûts, la visibilité, les ordres,
+les chemins, les batailles, les sauvegardes et le calendrier. Les positions
+d’une colonne sont interpolées entre les deux derniers états reçus. La pause
+et la sauvegarde emploient les coordonnées de la simulation. Une journée vaut
+18 secondes à vitesse normale. Le trajet avec étape assemble deux chemins
+légaux calculés par le même planificateur. Le moteur peut les interrompre.
+L’estimation au départ est révisable, notamment quand la fatigue dépasse 70.
+
+La caméra utilise les axes nord du jeu et les ordres les kilomètres LAEA.
+Le relief global à 6 km est complété par une fenêtre mobile de 6 × 6 secteurs
+de 192 km, décompressée en arrière-plan. Le relief fin est à 1,5 km et le
+masque côtier à 500 m. La bande orientale utilise les données spécifiques
+du jeu. Les propriétaires sont actualisés depuis la simulation. Les cours
+d’eau, les axes routiers et les frontières utilisent les tracés de la
+campagne. Les plans transparents des villes proviennent de ses fonctions de
+dessin au 1er mars et gardent leur échelle. Leur aspect initial et les motifs
+de culture ne reproduisent pas encore tous les changements de saison ou
+d’urbanisme du moteur web. Les JPG de la V31 restent dans Git pour référence
+et ne font plus partie de l’édition jouable. Sources, attributions et limites
+d’usage dans [le format de la carte](../../outils/carte/FORMAT.md).
+
+## Reproduire une copie locale
+
+À partir de la racine du dépôt, préparer les bibliothèques du jeu avec la
+procédure de [l’édition Windows](../../installeur/preparer_jeu.py). Utiliser
+Node 22, Playwright 1.63.0 et son Chromium headless shell. Définir NODE_PATH
+vers outils/controle/node_modules, PLAYWRIGHT_BROWSERS_PATH vers le cache
+des navigateurs, BNW_NODE vers le binaire Node, GODOT vers le moteur standard
+et BNW_MONDE vers une nouvelle édition hors ligne de test. Les scripts
+attendent des chemins absolus. Affecter à BNW_MESURES un répertoire de sortie
+neuf. Sur Windows, isoler APPDATA et LOCALAPPDATA pour les contrôles. Lancer
+les essais graphiques en arrière-plan avec une fenêtre masquée.
+
+```sh
+python3 outils/assembler.py --verifier
+python3 outils/hors-ligne.py "$VENDOR" "$BNW_MONDE"
+node prototypes/campagne31/outils/geographie.cjs
+node prototypes/campagne31/outils/terroirs.cjs
+python3 prototypes/campagne31/outils/portable.py --help
+```
+
+L’export génère le répertoire ignoré `donnees` à partir du moteur 1607 du
+même dépôt. Il est nécessaire avant la première ouverture depuis les sources.
+La portable inclut ces données, la carte et les dépendances. Fournir à
+portable.py Godot, Node avec son fichier LICENSE, les modules Playwright,
+le cache Chromium et le répertoire contenant Godot-LICENSE.txt et
+Godot-Tiers.txt. La destination doit être neuve. Les exécutables et les
+parties du joueur restent hors de Git.
+
+## Contrôles
+
+Exécuter depuis ce dossier les scripts de `outils`. Les arguments de jeu
+viennent après le séparateur `--` de Godot. Les captures utilisent une surface
+1600 × 900 et le pilote audio Dummy.
+
+| Vérification | Point d’entrée |
+| --- | --- |
+| Commandes de base et sauvegarde | `--controle`, puis `node outils/valider.cjs`, `--saison` pour la reprise au 1er juin |
+| Carte et zoom | `--geographie`, `node outils/valider-cotes.cjs` |
+| Détour, distance, allure et reprise | `--complet`, `node outils/valider-itineraires.cjs`, `node outils/valider-allures.cjs` |
+| Armées et marine | `valider-armees.cjs`, `valider-marine.cjs`, `essai_armees.gd`, `essai_marine.gd`, `essai_escadres.gd` |
+| Décisions | `valider-conseil.cjs`, `essai_conseil.gd` |
+| Un an en France, quatre reprises | `BNW_ANNEE_CONTROLE=oui`, `BNW_MESURES` vers le sous-dossier `annee`, `--script res://outils/controle_annee.gd` sur une copie isolée |
+| Rencontres | `valider-batailles.cjs`, `valider-siege.cjs`, `controle_batailles.gd -- --campagne`, `essai_rencontre.gd` |
+| Archives et multijoueur | `valider-archives.cjs`, `valider-synchro.cjs`, duo avec `BNW_CONTROLE_40=1` |
+| Déploiement isolé | [Scénario de retour arrière](outils/VERSIONS.md) |
+| Comparaison graphique | `parcours-cadences.json`, `outils/cadences.ps1` sur une copie de test avec `outils/reference.cjs` |
+
+Pour le contrôle d’import, fournir BNW_ARCHIVES_TEST pointant sur un dossier
+de test vide. Le lanceur livré sépare les copies de test des fichiers réels.
+Les anciennes sauvegardes sont des copies de confiance, France solo 1607,
+hors bataille. Le serveur d’essai de deux puissances est limité à la boucle
+locale. Il vérifie le protocole du jeu d’origine. La coopération de deux postes
+Godot porte sur une seule France.
+
+## Refaire les mesures de la V40
+
+Travailler sur une extraction distincte de l’édition portable. Copier
+`outils/reference.cjs` à côté de `Campagne/outils/campagne.cjs` dans cette
+extraction. Employer un dossier de relevés et un profil neufs. Le script
+alterne les moteurs et n’ouvre pas le jeu installé. Il passe l’option de
+contrôle hors écran aux exemplaires du jeu.
+
+```powershell
+$racine = (Resolve-Path ".").Path
+$campagne = (Resolve-Path "$extraction/Campagne").Path
+Copy-Item -LiteralPath "$racine/outils/reference.cjs" -Destination "$campagne/outils"
+& "$racine/outils/cadences.ps1" -Projet $campagne -Rapport "$rapports/cadences-finales" -Profil $profil
+node outils/bilan-cadences.cjs "$rapports/cadences-finales"
+```
+
+Les jeux de données du carnet local sont conservés avec les captures.
+`outils/dossier.py` reconstitue le carnet de cette livraison à partir des deux
+dossiers de rapports et de l’édition testée. Les issues de bataille peuvent
+changer dans une nouvelle partie. Le carnet compare les résultats réellement
+constatés, avec des contrôles pour éviter de présenter une autre partie sous
+les mêmes légendes.
+
+## Historique de la V31
+
+Les mesures de performance correspondent au moteur et au banc testés.
+Une trame de rendu n’atteste pas de la présentation physique à l’écran.
+Les autres fichiers de `mesures` et les chiffres ci-dessous sont ceux de la **V31**
+sur une carte précalculée. Ils sont conservés comme historique.
+
+## Première comparaison locale
+
+Windows, Core i9-13900HK, RTX 4090 Laptop, OpenGL 3.3, pilote 621.40.
+Trois séquences composites de 60 s par moteur, 1 600 × 900. Le fichier parcours.json
+indique le temps en millisecondes, la cible de zoom puis la vitesse. Les deux
+marches commencent à 31 s. La pluie est injectée au départ. Les captures sont
+réalisées à part. Les séries brutes et le calcul sont dans mesures et outils/bilan.cjs.
+
+| Intervalle observé à vitesse ×1, deux colonnes | Chromium 153 | Godot 4.7.2 |
+| --- | ---: | ---: |
+| Médiane | 16,8 ms | 16,7 ms |
+| 95e centile | 47,1 ms | 18,5 ms |
+| 99e centile | 76,4 ms | 20,2 ms |
+| Maximum | 160 ms | 21,7 ms |
+| Au-delà de 33,4 ms | 108 / 1 447 | 0 / 1 800 |
+
+Le navigateur est mesuré au rappel suivant un dessin et Godot en fin de rendu,
+avec une limite de 60 images/s. Ces sondes internes ne mesurent pas la présentation
+physique à l'écran. Le navigateur recompose le décor, tandis que Godot utilise un atlas
+résident et moins de couches animées. Les moteurs ont été mesurés successivement.
+L'intervalle entre envoi et lecture de la réponse d'un ordre inclut l'attente
+de la trame suivante. La séquence chronométrée et le contrôle de l'arrivée sont
+distincts. L'arrivée de Sully a été rejouée au pas exact avec les deux généraux.
+
+## Contrôles complémentaires
+
+Les mesures ci-dessus concernent la première série. Le déplacement des deux
+colonnes est ensuite interpolé entre les deux derniers relevés reçus, sans prédire
+le pas suivant. Une pause aligne immédiatement les silhouettes sur le relevé exact.
+Dans l'édition portable, à ×64 et vitesse ×1 sur 2,5 s, 136 intervalles sur 152
+montrent une avancée supérieure à 0,001 pixel. Le déplacement maximal mesuré est
+de 0,712 pixel. Le test de pause a réussi. Voir mesures/verification.json.
+
+Le test de référence à trois étend deux-monde.js à un second invité espagnol
+par la liaison locale de test. Les trois pages de campagne ont la même date au
+jour 32 et l'hôte a reçu les ordres anglais et espagnol. Ce contrôle concerne
+le jeu Web. Le résultat figure dans mesures/trois-monde.json.
