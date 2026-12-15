@@ -1,5 +1,11 @@
 # Mécaniques et parcours de référence
 
+## Développement V111–120
+
+F8 dans une campagne de couronne en solo ouvre huit dossiers. Les ordres passent par un aperçu puis une signature. Le moteur recalcule les coûts et refuse la répétition d’un formulaire périmé. Les flèches changent de dossier et la molette tourne les pages. La carte des marchés indique les extrémités des flux économiques. La route de marche et le courant marin suivent leurs propres calculs.
+
+Contrôler les ordres via [le parcours de conseil](../prototypes/campagne31/outils/valider-couronnes120.cjs), [les captures en jeu](../prototypes/campagne31/outils/essai_120.gd) et [les salons à deux](../prototypes/campagne31/outils/valider-salon119.cjs). Les fiches des lots indiquent les hypothèses de simulation.
+
 La [notice V110](../prototypes/campagne31/JOUER.txt) donne les commandes détaillées. L’[audit des 41 mécaniques](../prototypes/campagne31/PARITE-V101.md) distingue 14 parcours observés, 16 partiels, 10 accès et 1 écart. Un accès atteste l’existence d’un écran. Un parcours observé peut provenir d’un essai de simulation. Ces comptes ne donnent aucun pourcentage de migration.
 
 ## Choisir une situation en solo

@@ -3,6 +3,7 @@ const {app,BrowserWindow,shell,Menu,session,dialog,ipcMain}=require('electron');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {godot}=require('./godot');
+const salons=require('./lanceur/salon');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 
@@ -54,7 +55,7 @@ function ouvrirLanceur(){
     await actualiser();
     if(enLigne && etat.present && !etat.pause && !operation && !menu.isDestroyed())void agir('verifier');
   });
-  async function agir(action){
+  async function agir(action,parametres){
     const ctrl=operation=new AbortController();
     const signal=ctrl.signal;
     try{
@@ -95,6 +96,21 @@ function ouvrirLanceur(){
         await actualiser(phase);
         return;
       }
+      if(action==='salon'){
+        const requete=salons.demande(parametres);
+        indiquer('controle',0);
+        const cmd=await moteur.preparer('salon',signal,indiquer);
+        indiquer('connexion');
+        await salons.ouvrir(cmd,requete,signal,message=>{
+          if(menu.isDestroyed())return;
+          etat={...etat,phase:message.phase};
+          rendre();
+          if(message.phase==='jeu')menu.hide();
+          else menu.webContents.send('bnw:invitation',message.code);
+        });
+        await actualiser('retour');
+        return;
+      }
       const duo=action==='coop';
       indiquer('controle',0);
       const cmd=await moteur.preparer(duo,signal,indiquer);
@@ -119,11 +135,18 @@ function ouvrirLanceur(){
       if(!menu.isDestroyed() && !menu.isVisible() && !verification)menu.show();
     }
   }
-  function commande(event,action){
+  function commande(event,action,parametres){
     if(verification || menu.isDestroyed() || !event.senderFrame || event.sender!==menu.webContents ||
         event.senderFrame!==menu.webContents.mainFrame || event.senderFrame.url!==pathToFileURL(accueil).href)return;
     if(action==='arreter' && operation && !['jeu','ouverture'].includes(etat.phase))return operation.abort();
     if(operation || etat.phase==='initial')return;
+    if(action==='reseaux'){
+      let cartes=[];
+      try{cartes=salons.cartes()}catch{}
+      menu.webContents.send('bnw:reseaux',cartes);
+      return;
+    }
+    if(action==='salon')return void agir(action,parametres);
     if(['verifier','telecharger'].includes(action) && !enLigne)return;
     if(['godot','coop','importer','telecharger','archives','retour','verifier','raccourci'].includes(action))void agir(action);
   }

@@ -136,12 +136,24 @@ function installer() {
     r.postes=etList().filter(v=>etOwner(v)===ME()).map(v=>({
       nom:v.n,p:pos(v),km:[v.x,v.y],population:Math.round(v.pop),alerte:!!(v.famine||etWar(v))
     }));
+    r.chariots=(S.conv||[]).filter(c=>c.side===ME()&&c.food>0).map(c=>({
+      p:pos(c),rations:Math.round(c.food),origine:N[c.from]?.n||''
+    }));
     r.affretements=(S.com?.cv||[]).filter(c=>c.side===ME()&&c.charte).map(c=>({
       id:c.id,nom:c.bn,p:pos(c),km:[c.x,c.y],avancement:Math.round(100*c.t/c.km),
       destination:c.b,escorte:!!c.esc,attente:c.attente!=null
     }));
     if(complet||Math.floor(S.day)!==dernierJour){
       dernierJour=Math.floor(S.day);
+      if(solo&&ME()!=='franc'){
+        const f=ME();
+        r.essor120=Object.fromEntries(villes.filter(n=>ownerN(n.i)===f).map(n=>[n.id,{
+          population:conseil30.local(n,f)?.pop||0,
+          ordre:Math.round(S.ord?.[n.id]??ordTarget(n)),
+          commerce:!!S.intendance113?.[f]?.local[n.id]?.commerce,
+          chantier:!!S.marches22?.chantiers?.[n.id]
+        }]));
+      }
       const liste=N.map(n=>ownerN(n.i)), cle=liste.join('/');
       if(complet||cle!==souverainetes){
         souverainetes=cle;
@@ -212,6 +224,13 @@ function installer() {
     }
     if(req.type==='retourCombat'){masques.clear();dernierJour=-1;return etat(false)}
     if(S.cur||S.over||NAVQ.length)return etat(false);
+    if(req.type==='couronnes120'){
+      if(!solo||ME()==='franc'||S.hum.length!==1||!Number.isInteger(req.volet)||req.volet<111||req.volet>118)
+        return {schema:1,refus:'Conseil réservé aux couronnes en solo.'};
+      const dossier=window.conseil120(req);
+      if(req.action&&req.volet===112)dernierJour=-1;
+      return {...etat(false),dossier};
+    }
     if(req.type==='marine')return window.marine40(req,etat,proj);
     if(req.type==='conseil'){
       const conseil=window.conseil37(req);
@@ -252,6 +271,8 @@ async function connecter({ev,page}){
   await ev('('+require('./armees.cjs').installerArmees+')()');
   await ev('('+require('./marine.cjs').installerMarine+')()');
   await ev('('+require('./conseil.cjs').installer+')()');
+  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs')])
+    await ev('('+m.installer+')()');
   for(const m of [require('./buts.cjs'),require('./depart.cjs'),require('./registres.cjs')])
     await ev('('+m.installer+')()');
   const executer=require('./registres.cjs').relier(page,req=>page.evaluate(r=>window.commande31(r),{schema:1,...req}));

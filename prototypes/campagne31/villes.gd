@@ -252,4 +252,121 @@ func dessiner(v):
 				if detail:
 					v.mot(Vector2(rect.get_center().x,rect.end.y-5),("%.1f km"%distances[n.id]).replace(".",","),14,Color("aee7db"),v.gras,true)
 				break
+	if z>1.95 and z<8.5 and not politique and not lecture and not jeu.cartes.mesurer:
+		faubourgs(v,pris,z)
 	zone_choisie=identifier(carte,souris)
+
+# Les faubourgs viennent en dernier. Ils ne changent ni le placement des
+# noms, ni les surfaces cliquables, ni la position réelle des villes.
+func faubourgs(v,pris: Array,z: float):
+	var jeu=v.jeu
+	var etat: Dictionary=jeu.campagne
+	var villes: Dictionary=etat.get("essor120",{})
+	var postes: Array=etat.get("postes",[])
+	if villes.is_empty() and postes.is_empty():
+		return
+	# Ne pas masquer la route en cours. Pendant un aperçu, les jalons
+	# de marche et la comparaison ont la priorité sur le décor.
+	if not jeu.projet.is_empty():
+		return
+	for u in jeu.troupes.values():
+		if u.route.is_empty():
+			continue
+		var depart: Vector2=v.carte.ecran(jeu.position_dessinee(u))
+		for pt in u.route:
+			var fin: Vector2=v.carte.ecran(pt)
+			var troncon := Rect2(depart,fin-depart).abs().grow(3)
+			if Rect2(0,0,1600,900).intersects(troncon):
+				pris.append(troncon)
+			depart=fin
+	var fondu := smoothstep(1.95,2.75,z)*(1.-smoothstep(6.,8.5,z))
+	var facteur := lerpf(.82,1.12,smoothstep(2.,5.,z))
+	# Les navires et les postes sont peints ensuite par l'état-major.
+	# Réserver leur médaillon et leur cartouche sans déplacer le reste.
+	for mer in [false,true]:
+		var unites: Array=etat.get("affretements",[]) if mer else postes
+		for u in unites:
+			var p: Vector2=v.carte.ecran(u.p)
+			if not Rect2(15,90,1570,787).has_point(p):
+				continue
+			pris.append(Rect2(p-Vector2.ONE*15,Vector2.ONE*30))
+			var nom: String=str(u.nom)+("   ·   %d %%"%int(u.avancement) if mer else "   ·   %d hab."%int(u.population))
+			var largeur := ceilf(v.gras.get_string_size(nom,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+20
+			if p.x+18+largeur<=1590:
+				pris.append(Rect2(p.x+18,p.y-14,largeur,28))
+	for poste in postes:
+		var p: Vector2=v.carte.ecran(poste.p)
+		if not Rect2(15,90,1570,787).has_point(p):
+			continue
+		# Même progression que CO_KPOP pour une colonie encore autonome.
+		var pop := int(poste.population)
+		var rang := 3 if pop>=1000 else (2 if pop>=400 else 1)
+		var bases := Rect2(p-Vector2.ONE*15,Vector2.ONE*30)
+		quartier(v,bases,pris,rang,false,false,poste.get("alerte",false),facteur,fondu)
+	if villes.is_empty():
+		return
+	var moulins := {}
+	for a in etat.get("travauxVilles",[]):
+		if int(a.get("genre",-1))==0 and etat.jour>=a.fin:
+			moulins[a.id]=true
+	# Seules les gravures visibles de la couronne peuvent recevoir une
+	# extension. Ne jamais déduire l'état d'une ville des pays voisins.
+	for id in silhouettes:
+		if not villes.has(id) or not jeu.villes.has(id) or jeu.villes[id].pays!=etat.pays:
+			continue
+		var e: Dictionary=villes[id]
+		var pop := int(e.population)
+		var rang := 3 if pop>=16000 else (2 if pop>=6500 else 1)
+		var moulin: bool=moulins.has(id)
+		if moulin or e.chantier:
+			rang=maxi(rang,2)
+		quartier(v,silhouettes[id],pris,rang,moulin,e.commerce,int(e.ordre)<35,facteur,fondu)
+
+func quartier(v,base: Rect2,pris: Array,rang: int,moulin: bool,commerce: bool,fragile: bool,facteur: float,fondu: float):
+	var format := Vector2(21,17) if rang==1 else (Vector2(35,26) if rang==2 else Vector2(47,31))
+	var taille := (format*facteur).round()
+	var centre := base.get_center()
+	var ecart := (base.size+taille)*.5+Vector2.ONE*2
+	# Privilégier les flancs de la ville. À la côte vérifier les deux
+	# extrémités du sol, et ne rien ajouter si la place manque.
+	for axe in [Vector2(-1,.23),Vector2(1,.23),Vector2(-1,-.32),Vector2(1,-.32),Vector2(0,-1)]:
+		var boite := Rect2((centre+axe*ecart-taille*.5).round(),taille)
+		if not possible(boite.grow(1),pris):
+			continue
+		var sol := boite.position+taille*Vector2(.5,.80)
+		var largeur := Vector2(taille.x*.34,0)
+		if not sol_connu(v.carte,sol-largeur) or not sol_connu(v.carte,sol+largeur):
+			continue
+		pris.append(boite)
+		var teinte := Color("baada2") if fragile else Color.WHITE
+		teinte.a=fondu
+		if rang>1:
+			var dimension := Vector2(minf(taille.x,taille.y*80./58.),taille.y)
+			v.draw_texture_rect(v.gravure.hameau(moulin),Rect2(boite.position,dimension),false,teinte)
+		if rang!=2 or commerce:
+			var pied := boite.end-Vector2(10.,2.)*facteur
+			maison(v,pied,facteur,commerce,teinte)
+		return
+
+func sol_connu(carte,p: Vector2) -> bool:
+	var q: Vector2=carte.carte(p)
+	var sol: Dictionary=carte.geo.point(q)
+	return sol.get("terre",false) and carte.geo.revele(sol.km)
+
+# Toiture d'ardoise ou toile rayée du comptoir. Le filet ivoire suit le
+# faîte et les ouvertures se ternissent en période de désordre.
+func maison(v,p: Vector2,k: float,commerce: bool,t: Color):
+	var encre := Color("412c24")*t
+	v.draw_set_transform(p,0.,Vector2.ONE*k)
+	v.draw_rect(Rect2(-8,-2,17,3),Color("33241980")*t)
+	v.draw_rect(Rect2(-7,-8,14,8),encre)
+	v.draw_rect(Rect2(-6,-7,12,6),Color("e2b877")*t)
+	v.draw_rect(Rect2(-5,-5,3,4),encre)
+	v.draw_rect(Rect2(2,-5,3,2),Color("fff1b2")*t)
+	v.draw_colored_polygon(PackedVector2Array([Vector2(-9,-6),Vector2(-4,-13),Vector2(5,-13),Vector2(9,-6)]),encre)
+	v.draw_colored_polygon(PackedVector2Array([Vector2(-7,-7),Vector2(-4,-12),Vector2(5,-12),Vector2(7,-7)]),Color("a64d33" if commerce else "54525a")*t)
+	v.draw_line(Vector2(-4,-12),Vector2(5,-12),Color("f4d397")*t,1.,true)
+	if commerce:
+		for i in 5:
+			v.draw_rect(Rect2(-7.5+i*3,-8,3,3),Color("fff0bd" if i%2==0 else "923522")*t)
+	v.draw_set_transform(Vector2.ZERO)

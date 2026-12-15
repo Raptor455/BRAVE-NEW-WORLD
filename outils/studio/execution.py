@@ -84,7 +84,11 @@ def lancer(cmd, env, dossier):
         if args[0] == "cmd.exe":
             wd = dossier/"portable"
             env.pop("BNW_MONDE",None)
-        flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0
+        flags = 0
+        if os.name == "nt":
+            flags = subprocess.CREATE_NO_WINDOW
+            if env.get("BNW_STUDIO_PRIORITE") != "normale":
+                flags |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
         with (dossier/"sortie.log").open("ab") as f:
             r = subprocess.run(args, cwd=wd, env=env, stdout=f, stderr=subprocess.STDOUT,
                                creationflags=flags, timeout=3600)

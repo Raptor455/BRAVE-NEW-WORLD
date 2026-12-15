@@ -142,6 +142,10 @@ function commande(racine,duo,archives){
   }
   env.PLAYWRIGHT_BROWSERS_PATH=path.join(moteur,'chromium');
   env.BNW_ARCHIVES_TEST=archives;
+  if(duo==='salon')return {
+    binaire:path.join(moteur,'node.exe'),args:[path.join(projet,'outils','passerelle.cjs'),'--salon119'],
+    options:{cwd:projet,env,windowsHide:true,shell:false,stdio:['ignore','ignore','ignore','ipc']}
+  };
   return {
     binaire:duo?path.join(moteur,'node.exe'):exe,
     args:duo?[path.join(projet,'outils','synchro.cjs'),'--duo',exe,projet]:['--path',projet],
@@ -295,6 +299,10 @@ function godot({profil,ressources,fetcher=globalThis.fetch,incluse}){
       }catch{
         signal.throwIfAborted();
         continue;
+      }
+      if(duo==='salon'){
+        exiger(comparer(fiche.numero,'119.0.0')>=0,'versionSalon');
+        exiger((await fs.lstat(path.join(racine(fiche),'Campagne','outils','passerelle.cjs'))).isFile());
       }
       if(i>0)await activer(fiche,liste[i+1],true,signal);
       return commande(racine(fiche),duo,await dossier());

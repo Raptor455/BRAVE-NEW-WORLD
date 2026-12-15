@@ -12,6 +12,7 @@ var vue := Vue.new()
 var buts := preload("res://buts.gd").new()
 var depart := preload("res://depart.gd").new()
 var bureaux := preload("res://registres.gd").new()
+var couronnes := preload("res://couronnes.gd").new()
 var atlas := preload("res://atlas.gd").new()
 var marine := preload("res://marine.gd").new()
 var armees := preload("res://armees.gd").new()
@@ -74,7 +75,7 @@ func _ready():
 	add_child(conseil)
 	bataille.jeu = self
 	add_child(bataille)
-	for menu in [buts,depart,bureaux]:
+	for menu in [buts,depart,bureaux,couronnes]:
 		menu.jeu=self
 		add_child(menu)
 	reception({"type":"atlas"},JSON.parse_string(FileAccess.get_file_as_string("res://atlas/depart.json")),0.0)
@@ -109,6 +110,10 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		if r.get("depart",{}).get("creation",false):
 			depart.visible=false
 			bureaux.ouvrir("creation")
+			return
+	if cmd.type=="couronnes120":
+		couronnes.recevoir(r)
+		if not r.has("unites"):
 			return
 	if cmd.type=="registres":
 		bureaux.recevoir(r)
@@ -186,7 +191,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			journal=cmd.etape.journal
 			if not session.secours_utilise:
 				annoncer("Point de reprise chargé   ·   "+r.date)
-		if cmd.type in ["depart","reprise","importer","registres"] or (cmd.type=="init" and r.pays!="fra"):
+		if cmd.type in ["depart","reprise","importer","registres","init"]:
 			var id_centre: String=r.get("depart",{}).get("centre","quebec" if r.get("quebec",false) else "")
 			if id_centre.is_empty():
 				for lieu in r.lieux:
@@ -201,7 +206,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 				for u in r.unites:
 					if int(u.get("id",-1))==choix:
 						terrain.situer(u.p,3)
-			if cmd.type!="importer":
+			if cmd.type!="importer" and not (cmd.type=="init" and r.pays=="fra"):
 				annoncer(r.get("nation","")+"   ·   "+r.date+("   ·   Guide F6" if r.get("quebec",false) else ""))
 	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
 	if cmd.type=="pas" and delta_jour>0 and not r.has("lieux"):
@@ -354,6 +359,10 @@ func confirmer():
 	annuler()
 
 func action(cle: String):
+	if cle=="couronnes":
+		if pont.pret and coop.is_empty() and not campagne.arret and not campagne.get("capitaine",false) and not marine.active:
+			couronnes.ouvrir()
+		return
 	if cle in ["suivre_convoi","suivre_poste"] and coop.is_empty() and not marine.active:
 		bureaux.ouvrir("atlantique" if cle=="suivre_convoi" else "lieux")
 		return
@@ -482,6 +491,9 @@ func action(cle: String):
 				selection(cle.substr(2).to_int(),true)
 
 func _input(event):
+	if couronnes.visible:
+		couronnes.entree(event)
+		return
 	if bureaux.visible:
 		bureaux.entree(event)
 		return
@@ -491,6 +503,9 @@ func _input(event):
 	if buts.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and not (registre.ouvert or atlas.visible or fiche or session.ouverte or conseil.visible or aide or marche or bataille.visible or marine.active):
+		if event.keycode==KEY_F8:
+			action("couronnes")
+			return
 		if event.keycode in [KEY_F3,KEY_F4,KEY_F6,KEY_F7]:
 			action({KEY_F3:"buts",KEY_F4:"depart",KEY_F6:"guide",KEY_F7:"bureaux"}[event.keycode])
 			return
@@ -669,7 +684,7 @@ func _process(dt):
 	temps += dt
 	terrain.avancer(dt)
 	pont.lire()
-	if buts.visible or depart.visible or bureaux.visible:
+	if buts.visible or depart.visible or bureaux.visible or couronnes.visible:
 		vitesse=0
 		vue.queue_redraw()
 		return

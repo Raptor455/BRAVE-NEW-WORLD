@@ -4,6 +4,8 @@ Référence stable vérifiée le 15 décembre 2026 — campagne 1607 **Godot V11
 
 ## Reprise
 
+En développement sur la branche du cycle V111–120, [Le poids des Couronnes](../prototypes/campagne31/BILAN-V120.md) ajoute le conseil F8 et les [salons privés](../prototypes/campagne31/bilan-v119.md). Vérifier la PR et le canal avant d’annoncer une disponibilité sur le lanceur. Les changements du lanceur exigent une installation commune.
+
 Exécuter `.\bnw.cmd etat` depuis le dépôt pour identifier la révision de développement, les modifications et les réservations. Lire la fiche du chantier dans `STUDIO/passations/` puis vérifier le code de la branche. Les résultats locaux dans `.bnw-studio/rapports/` ne suivent pas un clone. Une fiche signale les preuves conservées et les contrôles à refaire. Actualiser la référence stable après vérification d’une diffusion effective.
 
 - [Protocole et commandes](PROTOCOLE.md) · [Architecture](ARCHITECTURE.md) · [Publication](PUBLICATION.md)

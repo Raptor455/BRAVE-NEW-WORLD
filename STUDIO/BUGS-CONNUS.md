@@ -1,5 +1,9 @@
 # Signalements et limites de la V110
 
+## Suivi sur la branche V120
+
+Les salons privés sont testés en boucle locale avec deux clients. La commande tactique partagée et la reconnexion à chaud restent hors du parcours validé. F8 reste réservé au solo. Les projections financières supposent le prochain marché inchangé. Une alerte de faillite signale une projection et ne garantit pas la date réelle d’un impayé. La simulation accélérée automatique mesure un scénario distinct de la cadence du rendu.
+
 État documentaire à `46bafff`. L’[audit de parité](../prototypes/campagne31/PARITE-V101.md) et le [guide technique](../prototypes/campagne31/README.md) décrivent les contrôles réalisés. Les points ci-dessous sont classés selon ce que ces documents établissent.
 
 ## Écart fonctionnel

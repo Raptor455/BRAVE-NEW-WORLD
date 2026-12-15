@@ -34,6 +34,19 @@ function installer(){
     const b=income(s);
     return 3*Math.max(0,b.up-b.inc);
   };
+  // Les transports et les commandes en chantier mobilisent eux aussi
+  // la capacité des ports. Les prises ne sont jamais supprimées.
+  window.chantier120=(s,t)=>{
+    if(!eqeOn()||isHuman(s)||!isMajor(s))return true;
+    const places=N.filter(n=>n.port&&!n.col&&ownerN(n.i)===s).length;
+    const charge=S.fleets.reduce((n,f)=>n+(f.side===s&&!f.dead?shipsN(f):0),0);
+    const files=Object.values(S.fq||{}).filter(q=>q?.side===s);
+    const commandes=files.reduce((n,q)=>n+q.n,0);
+    const capacite=Math.min(170,Math.max(30,places*2*BATCH));
+    const entretien=BATCH*SHIP[t].up+files.reduce((n,q)=>n+q.n*SHIP[q.t].up,0);
+    return charge+commandes+BATCH<=capacite &&
+      S.gold[s]-SHIP[t].cost*BATCH>=window.reserve102(s)+3*entretien;
+  };
   const lever=aiAfford;
   aiAfford=function(s,t){
     return lever.apply(this,arguments)&&S.gold[s]-UT[t].cost>=window.reserve102(s);
@@ -46,7 +59,7 @@ function preparer(html){
     html=html.replace(cle,()=>contenu);
   }
   const achats='S.gold[side]-=SHIP[t].cost*BATCH;S.fq[n.id]={t,d:SHIP[t].d,n:BATCH,side}';
-  ajuster(achats,'if(S.gold[side]-SHIP[t].cost*BATCH>=window.reserve102(side)){'+achats+'}');
+  ajuster(achats,'if(S.gold[side]-SHIP[t].cost*BATCH>=window.reserve102(side)&&window.chantier120(side,t)){'+achats+'}');
   // Une paix peut clore plusieurs conflits liés. L'itération de iaMois porte
   // sur les clés de début de mois, dont certaines ont alors déjà disparu.
   ajuster('for(const k of Object.keys(I.g))try{iaRevue(I.g[k])}',

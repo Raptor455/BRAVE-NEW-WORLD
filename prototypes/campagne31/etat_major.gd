@@ -131,6 +131,25 @@ func figurine(u: Dictionary,x: float,y: float,largeur: float):
 		return
 	draw_texture_rect(blason(),Rect2(x-17,y-41,34,38),false)
 
+func chariots():
+	if jeu.marine.active:
+		return
+	for c in jeu.campagne.get("chariots",[]):
+		var p: Vector2=carte.ecran(c.p)
+		if not Rect2(20,80,1560,750).has_point(p):
+			continue
+		draw_set_transform(p,0,Vector2.ONE*clampf(carte.zoom,0.68,1.35))
+		draw_circle(Vector2.ZERO,15,Color("081b24cc"))
+		draw_rect(Rect2(-11,-7,22,11),Color("a96b3b"))
+		draw_rect(Rect2(-10,-9,20,8),IVOIRE)
+		for x in [-7,7]:
+			draw_line(Vector2(x,-9),Vector2(x,-1),CUIVRE,2)
+			draw_circle(Vector2(x,5),5,NUIT)
+			draw_arc(Vector2(x,5),4,0,TAU,14,OR,1.5,true)
+		draw_set_transform(Vector2.ZERO)
+		if carte.zoom>=1.4:
+			mot(p+Vector2(0,-24),"%d vivres"%int(c.rations),14,IVOIRE,gras,true,4)
+
 func _draw():
 	if not jeu or jeu.campagne.is_empty():
 		return
@@ -158,6 +177,7 @@ func _draw():
 	for u in jeu.campagne.unites:
 		colonne(u)
 	expeditions()
+	chariots()
 	jeu.marine.flottes(self)
 	jeu.registre.agenda.signaler(self)
 	pluie()
@@ -644,7 +664,7 @@ func navigation():
 		mot(Vector2(81,141),"À vol d’oiseau   ·   Cercles de %d km"%int(bourgs.portee),14,OR,gras)
 		bouton(Rect2(348,110,32,32),"etapes","×",false,20)
 	elif jeu.coop.is_empty() and not jeu.marine.active:
-		ecrin(Rect2(22,99,388,55))
+		ecrin(Rect2(22,99,388 if jeu.campagne.get("capitaine",false) else 548,55))
 		outil(Rect2(29,109,104,35),"depart","Départ · F4")
 		if jeu.campagne.get("capitaine",false):
 			outil(Rect2(135,109,108,35),"conseil","Maison · G")
@@ -652,6 +672,8 @@ func navigation():
 			var s: Dictionary=jeu.campagne.get("suivi",{})
 			outil(Rect2(135,109,117,35),"buts","Buts %d · F3"%int(s.get("score",0)),s.get("alerte",false))
 		outil(Rect2(253,109,151,35),"bureaux","Registres · F7")
+		if not jeu.campagne.get("capitaine",false):
+			bouton(Rect2(406,109,158,35),"couronnes","Couronne · F8",false,16)
 	elif not jeu.coop.is_empty():
 		var poste: String = "INVITÉ" if jeu.partenaire else "HÔTE"
 		mot(Vector2(32,112),("DEUX COURONNES   /   " if jeu.coop.get("couronnes",false) else "COOPÉRATION   /   ")+poste+"    ·    "+jeu.coop.nom.to_upper(),15,IVOIRE,gras,false,4)
