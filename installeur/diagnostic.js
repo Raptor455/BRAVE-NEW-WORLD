@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto');
 const pages = ['index.html', 'bataille.html', 'naval.html'];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
-module.exports = function diagnostic(root, launcher) {
+module.exports = function diagnostic(root, launcher, contenu = launcher) {
   const served = new Map();
   return {
     observe(name, response) {
@@ -22,7 +22,7 @@ module.exports = function diagnostic(root, launcher) {
       try { build = JSON.parse(await fs.readFile(path.join(root, 'build.json'), 'utf8')); } catch {}
       const issues = [];
       if (!build?.version || !build.revision || !build.canal) issues.push('Identification incomplète');
-      else if (launcher !== build.version) issues.push('Versions différentes');
+      else if (contenu !== build.version) issues.push('Versions différentes');
       const files = await Promise.all(pages.map(async name => {
         const expected = build?.pages?.[name] || null;
         const loaded = served.has(name);

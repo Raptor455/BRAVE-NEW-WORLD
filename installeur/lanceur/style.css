@@ -1,0 +1,48 @@
+*{box-sizing:border-box}
+:root{--or:#ebc789;--ligne:#b39560;--creme:#fff1cf;--cote:5.2vw}
+body{margin:0;height:100vh;display:grid;grid-template-rows:minmax(0,1fr) 130px 53px;
+ background:#101f27;color:var(--creme);font:18px 'Barlow Semi Condensed',sans-serif;user-select:none}
+header{position:relative;display:flex;align-items:center;padding-left:var(--cote);
+ background:linear-gradient(90deg,#091720f5,#0e1d29c9 30%,#0f1e2920 64%,transparent 82%),
+ linear-gradient(0deg,#07162187,transparent 30%),url(../jeu/carte/art/port-1607.jpg) center 45%/cover}
+.titre{position:relative;text-shadow:0 3px 12px #0008}
+.date{display:flex;align-items:center;gap:15px;font:24px Marcellus,Georgia,serif;color:var(--or);letter-spacing:.24em}
+.date i{height:1px;background:var(--ligne);width:42px;position:relative}
+.date i:last-child{margin-left:-5px}
+.date i:before,.bord i{content:'';position:absolute;top:-2px;width:5px;height:5px;transform:rotate(45deg);background:var(--or)}
+.date i:last-child:before{right:0}
+h1{font:400 clamp(42px,min(7.2vw,12.4vh),105px)/1.05 Marcellus,Georgia,serif;text-transform:uppercase;letter-spacing:.017em;margin:17px 0 23px}
+.sous-titre{font-size:16px;font-weight:500;letter-spacing:.28em;color:var(--or);text-transform:uppercase}
+main,footer{display:flex;align-items:center;justify-content:space-between;padding:0 var(--cote);gap:25px}
+main{position:relative;background:linear-gradient(115deg,#1a3038,#10212b 65%,#162b34)}
+.bord{position:absolute;top:0;left:0;right:0;background:linear-gradient(90deg,#987747,#ffdfa2,#987747);height:2px}
+.bord i{width:12px;height:12px;left:calc(50% - 6px);top:-5px;box-shadow:0 0 0 3px #132630,0 0 0 4px #d3b577}
+section{flex:1}
+.ligne{display:flex;align-items:center;gap:14px}
+.ligne svg,footer svg{width:29px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:2;color:var(--or)}
+[data-mode=pret] .ligne svg{color:#91d4ad}
+[data-mode=attente] .ligne svg{animation:tour 3s linear infinite}
+@keyframes tour{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){[data-mode=attente] .ligne svg{animation:none}}
+h2{font:400 clamp(20px,2.7vw,29px) Marcellus,Georgia,serif;margin:0}
+#message{margin:7px 0 0 43px;font-weight:400;color:#c4d2d2;line-height:1.25}
+progress{margin:11px 0 0 43px;height:5px;width:calc(100% - 64px);appearance:none;border:0}
+progress::-webkit-progress-bar{background:#07141c}
+progress::-webkit-progress-value{background:var(--or)}
+button{cursor:pointer;display:flex;align-items:center;justify-content:center;border:0;gap:10px}
+button:disabled{cursor:default}
+button:focus-visible{outline:2px solid #fff4d9;outline-offset:4px}
+#jouer{height:60px;min-width:clamp(182px,24vw,286px);border:1px solid #ffe4a9;padding:0 22px;
+ color:#261a10;box-shadow:inset 0 0 0 3px #efcb8a,inset 0 0 0 4px #94633090,0 4px 15px #0004;
+ background:linear-gradient(#f8dda4,#d9ab64);text-transform:uppercase;letter-spacing:.1em;
+ font:600 21px 'Barlow Semi Condensed',sans-serif}
+#jouer svg{width:12px;fill:currentColor;margin-left:6px}
+#jouer:enabled:hover{filter:brightness(1.12)}
+#jouer:enabled:active{transform:translateY(1px)}
+#jouer:disabled{filter:grayscale(.55);opacity:.5}
+footer{background:#0c1921;border-top:1px solid #c7ae7e33;color:#b4c2c5;font-size:16px;letter-spacing:.045em}
+footer svg{width:18px;stroke-width:1.7}
+#verifier{font:500 16px 'Barlow Semi Condensed',sans-serif;background:none;color:var(--or);padding:6px 0}
+#verifier:enabled:hover{color:white;text-decoration:underline}
+#verifier:disabled{opacity:.45}
+@media(max-height:500px){body{grid-template-rows:minmax(0,1fr) 118px 45px}h1{margin:10px 0 15px}}

@@ -86,6 +86,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm pkg set version=${{ steps.v.outputs.ver }}
           npx electron-builder --win nsis --x64 --publish never
+          # Le lanceur sert les fichiers de cette archive sans exécuter l'installeur.
+          npx --no-install asar pack jeu sortie/BNW-jeu-v1.asar
           ls sortie
 
       # Publication en une fois (installeur + latest.yml + blockmap) : la publication
@@ -125,17 +127,18 @@ jobs:
           attendu=$(awk '/^sha512: / {print $2}' latest.yml | tr -d '\r')
           test -n "$attendu"
           test "$attendu" = "$(openssl dgst -sha512 -binary "$paquet" | openssl base64 -A)"
-          fichiers="$paquet $paquet.blockmap latest.yml"
+          test -s BNW-jeu-v1.asar
+          fichiers="$paquet $paquet.blockmap latest.yml BNW-jeu-v1.asar"
           if [ "$STABLE" = "true" ]; then
             gh release create "$tag" $fichiers --latest --target "$BUILD_SHA" --title "Brave New World $tag" \
-                --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Appuyez sur F10 dans le jeu installé pour rechercher cette version."
+                --notes "Installeur Windows de Brave New World v${{ steps.v.outputs.num }}. Le lanceur vérifie les mises à jour avant de jouer. Sur les anciennes versions, utilisez F10."
             echo "stable=$tag" >> "$GITHUB_OUTPUT"
           else
             gh release create "$tag" $fichiers --prerelease --latest=false --target "$BUILD_SHA" --title "Brave New World $tag (pré-version)" \
                 --notes "Pré-version d'essai fabriquée après une fusion sur main. Elle n'est pas proposée en mise à jour automatique aux jeux installés. Pour jouer, préférez la dernière version stable."
           fi
 
-      - name: Vérifier la mise à jour stable proposée à F10
+      - name: Vérifier la mise à jour stable du lanceur et des anciens clients
         if: steps.publication.outputs.stable != ''
         shell: bash
         env:
@@ -153,8 +156,11 @@ jobs:
           version="${TAG#v}"
           paquet="Brave-New-World-installation-$version.exe"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          for fichier in latest.yml "$paquet" "$paquet.blockmap"; do
+          for fichier in latest.yml "$paquet" "$paquet.blockmap" BNW-jeu-v1.asar; do
             curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL "$url/$fichier" -o "$RUNNER_TEMP/$fichier"
             cmp "installeur/sortie/$fichier" "$RUNNER_TEMP/$fichier"
           done
-          echo "F10 · diffusion publique vérifiée · $TAG · manifeste, EXE et blockmap"
+          attendu="sha256:$(sha256sum installeur/sortie/BNW-jeu-v1.asar | cut -d' ' -f1)"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[] | select(.name == "BNW-jeu-v1.asar").digest')
+          test "$digest" = "$attendu"
+          echo "Diffusion stable vérifiée · $TAG · manifeste, EXE, blockmap et contenu"
