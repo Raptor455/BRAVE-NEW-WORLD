@@ -8,3 +8,5 @@ Lire AGENTS.md et STUDIO/ETAT-DU-PROJET.md depuis la copie active. Exécuter `py
 Suivre STUDIO/PROTOCOLE.md pour réserver les chemins, isoler les essais et consigner la passation. Examiner le plan de test avant un lot coûteux. Vérifier les images et le cadrage avant de conclure. Indiquer toute couverture manquante.
 
 Pour un paquet, lire STUDIO/PUBLICATION.md et vérifier le canal. Conserver les profils installés intacts. Une préparation locale ne donne aucune autorisation de publication ou de fusion.
+
+Les consignes communes à Claude et Codex sont dans AGENTS.md. Claude Code dispose en plus de skills dans `.claude/skills/` (reprendre, porter-une-regle, capture-en-jeu, ecran-simple, ajouter-contenu, livrer, version-windows, brief-codex) et d'agents dans `.claude/agents/`. Codex peut lire ces fichiers comme des fiches de méthode.
