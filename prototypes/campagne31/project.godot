@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="Brave New World • 1607 • Godot V170"
-config/version="170.0.0"
+config/name="Brave New World • 1607 • Godot V180"
+config/version="180.0.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://campagne.tscn"
 run/max_fps=60

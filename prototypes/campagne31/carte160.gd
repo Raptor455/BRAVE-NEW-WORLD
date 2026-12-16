@@ -1,6 +1,18 @@
 extends "res://etat_major.gd"
 
+var pilote:=preload("res://pilote180.gd").new()
+
+func expeditions():
+	pilote.symboles(self)
+	super()
+
+func navigation():
+	super()
+	pilote.panneau(self)
+
 func _draw():
+	if jeu:
+		pilote.fond(self)
 	# Superposer les flux au terrain, sous les villes, les ordres et le calendrier.
 	if jeu and compact() and jeu.couronnes.carte_locale:
 		jeu.couronnes.lateral.reseau(self,jeu.couronnes.dossier)
@@ -76,8 +88,19 @@ func figurine(u: Dictionary,x: float,y: float,largeur: float):
 		super(u,x,y,largeur)
 
 func proposition(unite: Dictionary):
+	var copie: Dictionary=jeu.projet
+	var local: String=copie.get("localite","")
+	if pilote.lieux.has(local):
+		# Cette copie ne sert qu’au dessin. L’ordre reste un point libre.
+		jeu.projet=copie.duplicate()
+		jeu.projet.vers=local
+		jeu.projet.nom=pilote.lieux[local].nom
+	afficher_proposition(unite)
+	jeu.projet=copie
+
+func afficher_proposition(unite: Dictionary):
 	if not compact():
-		super(unite)
+		super.proposition(unite)
 		return
 	# Conserver les boutons du trajet à droite du volet, y compris leurs zones de clic.
 	var indice:=zones.size()
@@ -85,7 +108,7 @@ func proposition(unite: Dictionary):
 	var origine:=Vector2(477,879)-Vector2(413,880)*facteur
 	draw_set_transform(origine,0,Vector2.ONE*facteur)
 	trajet160=true
-	super(unite)
+	super.proposition(unite)
 	trajet160=false
 	draw_set_transform(Vector2.ZERO)
 	for i in range(indice,zones.size()):

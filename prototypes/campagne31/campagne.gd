@@ -160,6 +160,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 	if r.has("prevu"):
 		if choix == int(r.prevu.id) and vitesse==0 and cmd.get("numero",numero)==numero and not (aide or marche or conseil.visible):
 			projet = r.prevu
+			vue.pilote.cible_route=projet.get("localite","")
 		return
 	if r.has("lieux"):
 		fiche=false
@@ -314,15 +315,16 @@ func selection(id: int, recentrer: bool):
 	if recentrer:
 		terrain.situer(troupes[id].p,maxf(3.0,terrain.zoom))
 
-func proposer(id: String, point=null, via:=""):
+func proposer(id: String, point=null, via:="", localite:=""):
 	if not pont.pret or campagne.arret or not troupes.has(choix):
 		return
 	rythme(0)
 	cartes.effacer()
 	annuler()
-	pont.ajouter({"type":"apercu","id":choix,"vers":id,"point":point,"zoom":terrain.zoom,"via":via,"numero":numero})
+	pont.ajouter({"type":"apercu","id":choix,"vers":id,"point":point,"zoom":terrain.zoom,"via":via,"numero":numero,"localite":localite})
 
 func annuler():
+	vue.pilote.cible_route=""
 	numero+=1
 	projet={}
 	avertissement=false
@@ -357,13 +359,18 @@ func confirmer():
 		avertissement=true
 		return
 	var ordre := {"type":"ordre","id":choix,"vers":projet.vers}
-	for cle in ["via","point","zoom","autorisation","jour","allure"]:
+	for cle in ["via","point","zoom","autorisation","jour","allure","localite"]:
 		if projet.has(cle):
 			ordre[cle]=projet[cle]
 	pont.ajouter(ordre)
 	annuler()
 
 func action(cle: String):
+	if cle.begins_with("p180:"):
+		vue.pilote.action(self,cle.substr(5))
+		return
+	if cle in ["couronnes","bureaux","major160","recruter160","chercher","mesurer","paris","rouen","lyon","europe","atlas","marine","etapes"]:
+		vue.pilote.choix=""
 	if cle=="depeches160":
 		registre.ouvrir(self)
 		registre.depeches.actif=true
@@ -591,7 +598,16 @@ func _input(event):
 				action("aide")
 			return
 		match event.keycode:
-			KEY_ESCAPE: annuler(); suivi=false
+			KEY_ESCAPE:
+				if projet.is_empty():
+					if vue.pilote.choix!="":
+						vue.pilote.choix=""
+					else:
+						vue.pilote.administratif=false
+				# Invalider aussi une réponse du moteur encore en transit.
+				annuler()
+				suivi=false
+			KEY_Z: action("p180:mode")
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
 			KEY_Q: changer_allure()
@@ -639,6 +655,10 @@ func _input(event):
 			terrain.centre -= event.relative/terrain.zoom
 			terrain.ajuster()
 		survol = vue.cible(event.position)
+		if survol=="" and not glisse:
+			var local: String=vue.pilote.cible(terrain,event.position)
+			if local!="":
+				survol="lieu180:"+local
 	if event is InputEventMouseButton:
 		if not event.pressed:
 			if event.button_index==MOUSE_BUTTON_MIDDLE:
@@ -687,12 +707,21 @@ func _input(event):
 							if not couronnes.visible or not couronnes.etat150.actif:
 								action("major160")
 							return
+					var local: String=vue.pilote.cible(terrain,pos)
+					if local!="" and vue.pilote.dispo(self):
+						if event.button_index==MOUSE_BUTTON_RIGHT:
+							vue.pilote.proposer(self,local)
+						else:
+							couronnes.fermer160()
+							vue.pilote.montrer(self,local,event.double_click)
+						return
 					var distance := INF
 					for n in villes.values():
 						var d := terrain.ecran(n.p).distance_to(pos)
 						if d < distance and d<maxf(21.0,terrain.zoom*(.55+n.taille*.55)):
 							lieu = n.id
 							distance = d
+				vue.pilote.choix=""
 				if lieu!="" and villes.has(lieu):
 					if couronnes.visible and event.button_index==MOUSE_BUTTON_LEFT and not event.double_click and villes[lieu].get("pays","")==campagne.pays and not couronnes.attente:
 						couronnes.ouvrir(112,lieu)

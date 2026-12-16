@@ -37,7 +37,8 @@ function installer(){
         return refus('Cette destination est en mer ou hors de la zone connue.');
       b={x,y,i:null,n:'En campagne',id:''};
     }
-    const o=libre?null:ownerN(b.i);
+    const localite=libre&&typeof req.localite==='string'&&/^[a-z0-9_-]{1,48}$/.test(req.localite)?req.localite:'';
+    const o=libre?(localite?ownerAt(b.x,b.y):null):ownerN(b.i);
     const etranger=!!o&&o!==ME();
     if(etranger&&req.type==='ordre'&&req.autorisation!==o)
       return refus('Confirmez explicitement la marche hors du royaume.');
@@ -55,7 +56,66 @@ function installer(){
       // Le rayon d'accroche des routes dépend du zoom du joueur, y compris
       // pour la seconde vérification déclenchée par Entrée.
       if(libre)view.s=req.zoom;
-      const direct=plan(a,b.x,b.y,b.i);
+      const calculer=b=>{
+        let direct=plan(a,b.x,b.y,b.i);
+        let sortie=null;
+        // Une localité exige une arrivée précise. Comparer les sorties de
+        // route praticables, avec les mêmes ponts, barrages et vitesses.
+        if(localite){
+          const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+          if(direct?.legs.length&&d(direct.legs.at(-1),b)>.1)direct=null;
+          if(!direct||longueur(a,direct.legs)>d(a,b)*1.45){
+            const candidats=[];
+            for(const e of EDGES){
+              if(!e.cv||e.type==='mer'||edgeClosed(e))continue;
+              let precedent=null;
+              for(const [x,y] of e.cv){
+                const p={x,y};
+                if(d(p,b)>80||(precedent&&d(p,precedent)<5))continue;
+                precedent=p;
+                candidats.push({p,e,score:d(a,p)+1.5*d(p,b)});
+              }
+            }
+            const essais=new Map();
+            let n=0;
+            for(const {p,e} of candidats.sort((u,v)=>u.score-v.score).slice(0,100)){
+              if((essais.get(e)||0)>=2||d(a,p)<.1)continue;
+              const fin=horsLegs(p.x,p.y,b.x,b.y);
+              if(!fin?.length||legsBlocked(p.x,p.y,fin))continue;
+              essais.set(e,(essais.get(e)||0)+1);
+              const debut=plan(a,p.x,p.y,null);
+              if(debut?.legs.length&&d(debut.legs.at(-1),p)<.001){
+                const legs=[...debut.legs,...fin],days=legsCost(a,a.x,a.y,legs);
+                if((!direct||days<direct.days)&&!legsBlocked(a.x,a.y,legs)){
+                  direct={legs,days};
+                  sortie={p,fin};
+                }
+              }
+              if(++n>=8)break;
+            }
+          }
+        }
+        return {direct,sortie};
+      };
+      let {direct,sortie}=calculer(b);
+      // À l'ouest de l'Orne, le grand réseau s'arrête avant le Cotentin.
+      // Essayer le relais de Bayeux, en contrôlant les deux parties du trajet.
+      if(localite&&!direct){
+        const [x,y]=laeaF(-.702,49.276);
+        if(Math.hypot(x-b.x,y-b.y)<90&&ownerAt(x,y)===ME()&&exKnown(ME(),x,y)){
+          const fin=horsLegs(x,y,b.x,b.y);
+          if(fin?.length&&!legsBlocked(x,y,fin)){
+            const relais=calculer({x,y,i:null});
+            if(relais.direct?.legs.length){
+              const legs=[...relais.direct.legs,...fin];
+              if(!legsBlocked(a.x,a.y,legs)){
+                direct={legs,days:legsCost(a,a.x,a.y,legs)};
+                sortie={p:relais.sortie?.p||{x,y},fin:[...(relais.sortie?.fin||[]),...fin]};
+              }
+            }
+          }
+        }
+      }
       if(!direct||!direct.legs.length)return refus('Aucun passage ouvert.');
       const via=req.via&&villes.find(n=>n.id===req.via);
       if(req.via&&(!via||via.i===b.i||via.i===a.at||ownerN(via.i)!==ME()))
@@ -79,7 +139,7 @@ function installer(){
           if(troncons.every(t=>t[1]>0&&t[2]>0&&Number.isFinite(t[1]+t[2])))
             base={troncons,origine:proj(a.x,a.y),vivres:foodDays(a),fatigue:a.fat||0,allure:req.allure||a.pace||'norm'};
         }
-        return {id:a.id,vers:b.id,nom:b.n,via:escale?.id||'',point:libre?p:null,zoom:libre?req.zoom:null,
+        return {id:a.id,vers:b.id,nom:b.n,...(localite?{localite}:{}),via:escale?.id||'',point:libre?p:null,zoom:libre?req.zoom:null,
           autorisation:etranger?o:null,pays:etranger?FAC[o]?.n||o:'',hostile:etranger&&!!hostileSides(ME(),o),
           km:longueur(a,legs),ligne:Math.hypot(b.x-a.x,b.y-a.y),route:legs.map(l=>proj(l.x,l.y)),
           base,jours,vivres:foodDays(a)-jours,arrivee:date(S.day+jours),jour:S.day};
@@ -110,8 +170,9 @@ function installer(){
         }
         return {schema:1,prevu};
       }
-      const cible=via||b;
+      const cible=via||sortie?.p||b;
       if(!order(a,cible.x,cible.y,cible.i))return refus('Le passage est désormais fermé.');
+      if(sortie&&!via)a.legs.push(...sortie.fin);
       if(req.allure)a.pace=req.allure==='force'?'force':undefined;
       if(via){
         a.legs.push(...trajet.second.legs);
