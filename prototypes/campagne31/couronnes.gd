@@ -14,6 +14,8 @@ const CONSEILS := [
 	"Une ambassade prend trois clôtures. Le conseil G permet de proposer d’autres traités.",
 	"F4 puis Québec et F6 pour guider Champlain. Une pénurie freine l’arrivée des familles."
 ]
+var etat150:=preload("res://commandement150.gd").new()
+var lateral:=preload("res://volet160.gd").new()
 var volet := 114
 var strategie := true
 
@@ -31,16 +33,36 @@ func _ready():
 	super()
 	visible=false
 
-func ouvrir():
+func ouvrir(n:=0,lieu:=""):
+	if attente:
+		return
+	lateral.grand=false
+	lateral.cle=""
+	lateral.actualiser=false
+	etat150.depart=""
+	etat150.glisse=false
+	etat150.en_attente=""
+	etat150.actif=false
 	if not str(jeu.campagne.get("alerte130","")).is_empty():
 		volet=112
 		strategie=true
-	jeu.rythme(0)
+	if n>0:
+		volet=n
+		strategie=false
 	jeu.annuler()
 	jeu.cartes.effacer()
 	jeu.glisse=false
 	visible=true
-	consulter(volet)
+	if n==-3:
+		etat150.actif=true
+		etat150.chef=jeu.choix
+		etat150.onglet=3
+		etat150.page=0
+		consulter(116)
+	elif n==-1:
+		etat150.ouvrir(self)
+	else:
+		consulter(volet,lieu)
 
 func consulter(v: int,id: String="",acte: String=""):
 	if attente:
@@ -52,22 +74,129 @@ func consulter(v: int,id: String="",acte: String=""):
 	carte_locale=false
 	volet=v
 	attente=true
-	jeu.pont.ajouter({"type":"couronnes120","volet":v,"strategie":synthese(),"id":id,"action":acte,"numero":dossier.get("numero",0)})
+	jeu.pont.ajouter({"type":"couronnes120","volet":v,"strategie":synthese(),"id":id,"action":acte,"numero":dossier.get("numero",0)}.merged(etat150.question()))
 	queue_redraw()
 
 func recevoir(r: Dictionary):
 	attente=false
+	if not visible:
+		return
+	lateral.jour=floori(jeu.campagne.jour)
 	dossier=r.get("dossier",{})
+	if etat150.actif:
+		etat150.chef=int(dossier.get("chefId",0))
+		if etat150.en_attente!="":
+			for a in dossier.get("actions",[]):
+				if a.id==etat150.en_attente:
+					signature=a.id
+			etat150.en_attente=""
 	if dossier.is_empty():
 		visible=false
 		jeu.annoncer(r.get("refus","Le conseil est interrompu."))
+	if etat150.actif and jeu.troupes.has(etat150.chef) and jeu.choix!=etat150.chef:
+		jeu.selection(etat150.chef,false)
 	feuille=clampi(feuille,0,derniere())
+	if feuille==0 and dossier.has("id"):
+		var index: int=dossier.get("lignes",[]).find_custom(func(l):return str(l.id)==str(dossier.id))
+		if index>5:
+			feuille=floori(index/6.)
 	queue_redraw()
 
 func derniere() -> int:
 	return maxi(0,ceili(dossier.get("lignes",[]).size()/6.0)-1)
 
+func fermer160():
+	visible=false
+	jeu.survol=""
+	etat150.depart=""
+	etat150.glisse=false
+	signature=""
+	lateral.cle=""
+
+func agrandir():
+	lateral.grand=not lateral.grand
+	lateral.cle=""
+	jeu.survol=""
+	signature=""
+	carte_locale=false
+	aide_locale=false
+	if lateral.grand:
+		jeu.rythme(0)
+	queue_redraw()
+
+func suivre160():
+	if not visible or lateral.grand:
+		return
+	if jeu.campagne.arret or jeu.bataille.visible:
+		fermer160()
+		return
+	if lateral.cle!="" and not lateral.affiche and Time.get_ticks_msec()-lateral.debut>450:
+		lateral.affiche=true
+		queue_redraw()
+	if attente or etat150.depart!="":
+		return
+	if etat150.actif and jeu.choix!=etat150.chef:
+		etat150.chef=jeu.choix
+		etat150.page=0
+		etat150.unite=0
+		consulter(116)
+	elif lateral.actualiser or floori(jeu.campagne.jour)!=lateral.jour:
+		lateral.actualiser=false
+		var reseau:=carte_locale
+		consulter(volet,str(dossier.get("id","")))
+		carte_locale=reseau
+
+func intercepter(e) -> bool:
+	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and cible(e.position)=="retour":
+		fermer160()
+		return true
+	if e is InputEventKey:
+		if e.pressed and not e.echo and e.keycode==KEY_F11:
+			agrandir()
+			return true
+		if not lateral.grand and e.keycode in [KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_PLUS,KEY_MINUS,KEY_KP_ADD,KEY_KP_SUBTRACT,KEY_P,KEY_L,KEY_O,KEY_A,KEY_ENTER,KEY_KP_ENTER,KEY_F,KEY_H,KEY_TAB,KEY_Q,KEY_K]:
+			if e.pressed and not e.echo:
+				signature=""
+				queue_redraw()
+			return false
+		if not lateral.grand and e.pressed and not e.echo and e.keycode==KEY_F10 and etat150.actif:
+			fermer160()
+			return true
+		if not lateral.grand and e.pressed and not e.echo and e.keycode in [KEY_I,KEY_F7,KEY_F10,KEY_G,KEY_T,KEY_F2,KEY_U,KEY_Y,KEY_B,KEY_X]:
+			if attente:
+				return true
+			fermer160()
+			return false
+		if e.pressed and e.keycode==KEY_ESCAPE and not jeu.projet.is_empty() and signature=="":
+			jeu.annuler()
+			return true
+	if not lateral.grand and (e is InputEventMouseMotion or e is InputEventMouseButton):
+		if e is InputEventMouseMotion:
+			lateral.mouvement(self,e)
+		if jeu.glisse:
+			return false
+		if not lateral.CADRE.has_point(e.position) and etat150.depart=="":
+			if e is InputEventMouseButton and e.pressed:
+				var k: String=jeu.vue.cible(e.position)
+				if k=="couronnes":
+					fermer160()
+					return true
+				if k!="" and not k in ["fond","plus","moins","paris","lyon","europe","rouen","pause","v1","v4","v10","v0","suivre","marche","halte","valider","annuler","variante","allure_prevue","etapes","vue","routes","courbes","pluie"]:
+					fermer160()
+				signature=""
+				queue_redraw()
+			return false
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and jeu.vitesse>0 and (cible(e.position).begins_with("acte:") or (etat150.actif and etat150.onglet==0 and cible(e.position).begins_with("ligne:"))):
+			jeu.rythme(0)
+			lateral.actualiser=true
+			jeu.annoncer("Pause pour consulter les ordres à jour.")
+			return true
+	entree(e)
+	return true
+
 func entree(e):
+	if etat150.actif and not attente and etat150.entree(self,e):
+		return
 	if e is InputEventMouseMotion:
 		jeu.survol=cible(e.position)
 		queue_redraw()
@@ -78,10 +207,8 @@ func entree(e):
 			elif carte_locale or aide_locale:
 				carte_locale=false
 				aide_locale=false
-			elif not attente or not jeu.pont.pret:
-				visible=false
-				attente=false
-				jeu.survol=""
+			else:
+				fermer160()
 			queue_redraw()
 		elif not attente and e.keycode in [KEY_RIGHT,KEY_LEFT]:
 			consulter(111+posmod(volet-111+(1 if e.keycode==KEY_RIGHT else -1),8))
@@ -93,7 +220,18 @@ func entree(e):
 		k="suite" if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else "avant"
 	elif e.button_index!=MOUSE_BUTTON_LEFT:
 		return
-	if k=="retour":
+	if k=="grand":
+		agrandir()
+	elif k=="comparer160":
+		jeu.selection(int(dossier.id),true)
+	elif k=="situer":
+		jeu.selection(etat150.chef,true)
+	elif k in ["revue160","conseil160","archives160"]:
+		fermer160()
+		jeu.action({"revue160":"fiche","conseil160":"conseil","archives160":"bureaux"}[k])
+	elif k=="commandement":
+		etat150.ouvrir(self)
+	elif k=="retour":
 		visible=false
 		jeu.survol=""
 	elif k=="aide":
@@ -137,7 +275,8 @@ func bloc(p: Vector2,s: String,w: int,taille: int,teinte: Color,maximum: int):
 				ligne=essai
 		lignes.append(ligne)
 	for i in mini(lignes.size(),maximum):
-		mot(p+Vector2(0,i*22),abrege(lignes[i],w,taille,texte),taille,teinte,texte)
+		var fin: String="…" if i==maximum-1 and lignes.size()>maximum else ""
+		mot(p+Vector2(0,i*22),abrege(lignes[i]+fin,w,taille,texte),taille,teinte,texte)
 
 func tendances(valeurs: Array,teinte: Color):
 	if valeurs.size()<2:
@@ -200,16 +339,23 @@ func _draw():
 	zones.clear()
 	if not visible:
 		return
+	if not lateral.grand:
+		lateral.dessiner(self)
+		return
 	var accent:=Color(TEINTES[volet-111])
 	draw_rect(ECRAN,Color("041019bb"))
 	boite(Rect2(46,39,1508,822),Color("0a1d26fa"),CUIVRE,9,true)
 	draw_rect(Rect2(58,51,1484,798),TRAIT,false,1)
 	draw_texture_rect(blason(),Rect2(83,66,61,71),false)
-	mot(Vector2(165,86),"CONSEIL DE LA COURONNE     /     "+str(jeu.campagne.date).to_upper(),15,OR,gras)
-	mot(Vector2(163,129),abrege(dossier.get("titre",NOMS[volet-111]),680,34,titre),34,IVOIRE,titre)
-	bouton(Rect2(1150,79,165,42),"aide","Guide du dossier",aide_locale,16)
+	mot(Vector2(165,86),("ÉTAT-MAJOR     /     " if etat150.actif else "CONSEIL DE LA COURONNE     /     ")+str(jeu.campagne.date).to_upper(),15,OR,gras)
+	mot(Vector2(163,129),abrege(dossier.get("titre",NOMS[volet-111]),440 if not etat150.actif else 680,34,titre),34,IVOIRE,titre)
+	bouton(Rect2(1150,79,165,42),"grand","Réduire  ·  F11",false,16)
 	bouton(Rect2(1328,79,186,42),"retour","Retour   ·   Échap",false,16)
-	for i in 8:
+	if etat150.actif:
+		etat150.barre(self)
+	else:
+		bouton(Rect2(633,79,171,42),"commandement","État-major",false,17)
+	for i in range(0 if etat150.actif else 8):
 		var libelle: String=({1:"Conseil",2:"Intendance",3:"Marchés"}.get(i,NOMS[i]) if strategie else NOMS[i])
 		bouton(Rect2(83+180*i,156,172,43),"onglet:"+str(111+i),libelle,volet==111+i,17)
 	if volet in [112,113,114]:
@@ -223,6 +369,8 @@ func _draw():
 		if str(ligne.id)==dossier.id:
 			choix=str(ligne.nom)
 	var nom_liste: String={112:"DÉCISIONS",113:"ARMÉES",114:"BASSINS"}.get(volet,"DOSSIERS") if synthese() else "DOSSIERS"
+	if etat150.actif:
+		nom_liste=["RÉGIMENTS","COMMANDEMENTS","ARMÉES PROCHES ET LOINTAINES","VILLES","MOBILISATION","ORDRES","RÉFORMES","LIVRET DE SERVICE"][etat150.onglet]
 	mot(Vector2(89,247),nom_liste+"    /    "+str(lignes.size()),15,accent,gras)
 	for i in range(feuille*6,mini(lignes.size(),feuille*6+6)):
 		var l: Dictionary=lignes[i]
@@ -248,7 +396,7 @@ func _draw():
 		bouton(Rect2(1338,218,173,40),"carte","Détails" if carte_locale else "Voir la carte",carte_locale)
 	if volet==115:
 		jeu.marine.navire(self,Vector2(1297,255),1.04,1,accent,0.0)
-	if volet==116:
+	if volet==116 and not etat150.actif:
 		if dossier.has("chef"):
 			portraits.dessiner(self,str(dossier.chef),str(jeu.campagne.pays),Vector2(1077,99),44.0,int(dossier.get("chevrons",0)),bool(dossier.get("legende",false)))
 			var chef:=abrege(dossier.chef,190,19,titre)
@@ -273,6 +421,8 @@ func _draw():
 		bloc(Vector2(739,374),str(dossier.get("detail","")),763,16 if valeurs.size()>1 else 17,IVOIRE,4 if valeurs.size()>1 or synthese() else 7)
 		if synthese():
 			resume130()
+		if etat150.actif:
+			etat150.corps(self)
 		tendances(valeurs,accent)
 		for i in mini(4,dossier.get("actions",[]).size()):
 			var a: Dictionary=dossier.actions[i]
@@ -288,17 +438,19 @@ func _draw():
 	var info:=str(dossier.get("message",""))
 	if info=="":
 		info="Sélectionnez un ordre, puis signez-le pour le confirmer.    ·    ←  →  Changer de dossier"
+	if etat150.actif and not dossier.get("message",""):
+		info="‹  ›  Changer d’armée     ·     ←  →  Changer de rubrique     ·     Cliquez deux fois sur un ordre pour le signer."
 	if signature!="":
 		info="Cliquez de nouveau sur l’ordre pour le signer.    ·    Échap pour annuler."
 	if aide_locale:
-		info=CONSEILS[volet-111]
+		info="Officiers pour nommer un second, Régiments pour glisser un régiment vers un corps, Transferts pour le retour." if etat150.actif else CONSEILS[volet-111]
 		if synthese():
 			info={112:"Choisissez un mandat. Les provinces restent accessibles en haut du conseil.",113:"L’intendant puise dans les dépôts à 12 jours de vivres, ou 18 en hiver. Reprenez la main pour suspendre ses envois.",114:"Les ports, le commerce et la flotte donnent de l’influence. Une charte transforme votre part en revenus."}[volet]
 	mot(Vector2(800,828),abrege(info,1410,17,texte),17,accent if signature!="" or aide_locale else PALE,texte,true)
 
 func resume130():
 	if volet==114:
-		jeu.marine.navire(self,Vector2(815,126),1.15,1,OR,0.0)
+		jeu.marine.navire(self,Vector2(844,126),1.15,1,OR,0.0)
 		var x:=739.0
 		var parts: Array=dossier.get("parts",[])
 		var teintes: Dictionary={"fra":"649ee0","ang":"d4776b","esp":"edc065","por":"6db498","hol":"d58c48","sue":"9a8cce","dan":"b75c88"}

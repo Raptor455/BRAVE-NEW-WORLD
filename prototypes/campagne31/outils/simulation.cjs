@@ -93,8 +93,11 @@ function installer() {
   const date=j=>{const c=cal(Math.floor(j));return (c.dm===1?'1er':c.dm)+' '+MONTHS[c.mo]+' '+c.year};
   const orage=()=>({x:origine.x,y:origine.y,id:1607,r:60,vx:0,vy:0,a:0,t:3});
   let souverainetes='',dernierJour=-1;
+  const pilote190=()=>solo&&!S.compagnie&&ME()!=='franc'&&S.hum.length===1;
+  let bilan190=false,instantane210=null;
   function etat(complet) {
     reclasser();
+    if(complet||Math.floor(S.day)!==dernierJour)window.relever170?.();
     const unites=[];
     for(const a of S.armies) {
       if(a.dead||a.ship||!terrain(pos(a))||a.g&&!a.legs.length)continue;
@@ -171,11 +174,19 @@ function installer() {
       r.segments53=segments();
       r.alerte130=window.alerte130?.()||'';
     }
+    if(pilote190())r.missions200=window.missions200.etat();
+    if(pilote190()&&(complet||bilan190)){
+      r.europe240=window.europe240.etat();
+      r.controle190=instantane210||window.controle190.etat();
+      instantane210=null;
+      bilan190=false;
+    }
     window.flottes40(r,proj,terrain);
     if(window.colonnes35)window.colonnes35(r,complet);
     return r;
   }
   function commande(req){
+    instantane210=null;
     const debut=performance.now();
     if(req.schema!==1)throw Error('Format de commande inconnu');
     if(req.type==='depart'){
@@ -227,10 +238,35 @@ function installer() {
     }
     if(req.type==='retourCombat'){masques.clear();dernierJour=-1;return etat(false)}
     if(S.cur||S.over||NAVQ.length)return etat(false);
+    if(req.type==='mission200'){
+      if(!pilote190())return {schema:1,refus:'Mission réservée aux couronnes en solo.'};
+      const resultat=window.missions200.action(req,chefs);
+      if(resultat.refus)return {schema:1,...resultat};
+      return {...etat(false),...resultat};
+    }
+    if(req.type==='europe240'||req.type==='exercice240'){
+      if(!pilote190()||(req.type==='exercice240'&&!window.exercice240))
+        return {schema:1,refus:'Atlas réservé aux couronnes en solo.'};
+      const message190=req.type==='exercice240'?(window.exercice240(),'Tamise · Kingston occupée'):window.europe240.action(req);
+      bilan190=true;
+      return {...etat(false),message190};
+    }
+    if(req.type==='exercice220'&&pilote190()&&window.exercice220){
+      window.exercice220();
+      bilan190=true;
+      return {...etat(false),message190:'Valognes occupée · le Cotentin est coupé'};
+    }
+    if(req.type==='controle190'||req.type==='exercice190'){
+      if(!pilote190()||(req.type==='exercice190'&&!window.exercice190))
+        return {schema:1,refus:'Commande territoriale indisponible.'};
+      const message190=req.type==='exercice190'?(window.exercice190(),'Exercice en Normandie'):window.controle190.action(req);
+      bilan190=true;
+      return {...etat(false),message190};
+    }
     if(req.type==='couronnes120'){
       if(!solo||ME()==='franc'||S.hum.length!==1||!Number.isInteger(req.volet)||req.volet<111||req.volet>118)
         return {schema:1,refus:'Conseil réservé aux couronnes en solo.'};
-      const dossier=window.conseil120(req);
+      const dossier=req.commandement&&req.volet===116?window.commandement150(req):window.conseil120(req);
       if(req.action&&[112,113,114].includes(req.volet))dernierJour=-1;
       return {...etat(false),dossier};
     }
@@ -254,7 +290,17 @@ function installer() {
       for(let i=0;i<req.n&&!S.cur&&!S.over&&!NAVQ.length;i++){
         S.paused=false;
         pas=i;
+        const jour=Math.floor(S.day);
         try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
+        if(pilote190()&&Math.floor(S.day)>jour){
+          window.controle190.jour();
+          window.europe240.jour();
+          if(!S.cur&&!S.over&&!NAVQ.length){
+            instantane210=window.controle190.etat();
+            window.missions200.jour(instantane210);
+          }
+          bilan190=true;
+        }
         computeVis();
         if(S.paused||marche.some(a=>!a.legs.length))break;
       }
@@ -269,12 +315,15 @@ function installer() {
   window.commande31=commande;
 }
 async function connecter({ev,page}){
+  await ev(require('./controle190.cjs').source());
+  await ev(require('./europe240.cjs').source());
+  await ev('('+require('./missions200.cjs').installer+')()');
   await ev('('+installer+')()');
   await ev('('+require('./itineraires.cjs').installer+')()');
   await ev('('+require('./armees.cjs').installerArmees+')()');
   await ev('('+require('./marine.cjs').installerMarine+')()');
   await ev('('+require('./conseil.cjs').installer+')()');
-  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs'),require('./strategie130.cjs')])
+  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs'),require('./strategie130.cjs'),require('./commandement150.cjs')])
     await ev('('+m.installer+')()');
   for(const m of [require('./buts.cjs'),require('./depart.cjs'),require('./registres.cjs')])
     await ev('('+m.installer+')()');

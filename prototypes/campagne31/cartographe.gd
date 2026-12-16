@@ -73,6 +73,9 @@ func action(jeu,cle: String) -> bool:
 		_:
 			if not cle.begins_with("lieu:"):
 				return false
+			if cle.begins_with("lieu:pilote/"):
+				jeu.vue.pilote.montrer(jeu,cle.trim_prefix("lieu:pilote/"),true)
+				return true
 			var lieu=jeu.villes.get(cle.trim_prefix("lieu:"))
 			if lieu:
 				jeu.suivi=false
@@ -94,6 +97,13 @@ func filtrer(jeu):
 	for n in jeu.villes.values():
 		if simple(n.nom).contains(cle) or cle in n.id:
 			reponses.append(n)
+	if not cle.is_empty() and jeu.vue.pilote.dispo(jeu):
+		jeu.vue.pilote.preparer(jeu)
+		for n in jeu.vue.pilote.liste:
+			if simple(n.nom).contains(cle) or cle in n.id:
+				var r: Dictionary=n.duplicate()
+				r.id="pilote/"+n.id
+				reponses.append(r)
 	reponses.sort_custom(func(a,b):
 		var sa: int = int(simple(a.nom).begins_with(cle))*4+int(a.pays==jeu.campagne.pays)*2+int(a.capitale)
 		var sb: int = int(simple(b.nom).begins_with(cle))*4+int(b.pays==jeu.campagne.pays)*2+int(b.capitale)
@@ -259,7 +269,11 @@ func fiche(v):
 	fenetre.size.y=346 if marche else 293
 	v.ecrin(fenetre)
 	if marche:
-		v.bouton(Rect2(42,451,314,43),"marchand","Voir les réserves de la ville")
+		if v.jeu.coop.is_empty() and not v.jeu.campagne.get("capitaine",false):
+			v.bouton(Rect2(42,451,150,43),"ville160","Province",false,15)
+			v.bouton(Rect2(198,451,158,43),"marchand","Réserves",false,15)
+		else:
+			v.bouton(Rect2(42,451,314,43),"marchand","Voir les réserves de la ville")
 	var region: String=g.regnes.get(examen.province,{}).get("region","")
 	if not lieu.is_empty():
 		v.draw_texture_rect(v.gravure.ville(lieu),Rect2(229,197,120,82),false)
@@ -290,7 +304,7 @@ func liste(v):
 	v.boite(Rect2(475,135,650,619),v.NUIT,v.OR,11,true)
 	v.zone(Rect2(0,0,1600,900),"fond")
 	v.bouton(Rect2(1065,153,38,34),"fermer_fiche","×",false,22)
-	v.mot(Vector2(510,188),"Trouver une ville",28,v.IVOIRE,v.titre)
+	v.mot(Vector2(510,188),"Trouver un lieu",28,v.IVOIRE,v.titre)
 	v.boite(Rect2(510,211,579,49),v.ARDOISE,v.CUIVRE,5)
 	v.mot(Vector2(526,242),"Saisir un nom…" if recherche.is_empty() else recherche+"│",19,v.PALE if recherche.is_empty() else v.OR)
 	for i in reponses.size():
@@ -301,7 +315,7 @@ func liste(v):
 		var cle: String="lieu:"+n.id
 		v.boite(r,v.MER if i==selection or v.jeu.survol==cle else v.ARDOISE,v.OR if i==selection else v.TRAIT,4)
 		v.mot(Vector2(527,y+29),n.nom,18,v.IVOIRE,v.titre)
-		v.mot(Vector2(833,y+29),infos[0],15,v.PALE)
+		v.mot(Vector2(833,y+29),n.get("province",infos[0]),15,v.PALE)
 		v.zone(r,cle)
 	if reponses.is_empty():
 		v.mot(Vector2(800,438),"Aucune ville de ce nom dans le secteur.",17,v.PALE,v.texte,true)

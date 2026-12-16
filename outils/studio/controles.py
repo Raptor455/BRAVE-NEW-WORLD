@@ -19,6 +19,22 @@ NIVEAUX = ("rapide", "lot", "complet")
 # Ne prévoir ici que des parcours autonomes, sans installation ni témoin
 # externe. Le nom d'un fichier reçu de Git ne désigne jamais un test à lancer.
 LOTS = (
+    ("europe240|atlas240", "", "europe240", "240"),
+    ("essai_240", "", "", "240"),
+    ("ligne230|fronts230", "", "fronts230", "230"),
+    ("essai_230", "", "", "230"),
+    ("fronts220", "", "fronts220", "220"),
+    ("essai_220", "", "", "220"),
+    ("royaume210", "", "royaume210", "210"),
+    ("essai_210", "", "", "210"),
+    ("missions200\\.cjs", "", "missions200", "200"),
+    ("missions200\\.gd|essai_200", "", "", "200"),
+    ("controle190", "", "controle190", "190"),
+    ("places190|essai_190", "", "", "190"),
+    ("pilote180|lieux180|bourgs180|essai_180", "", "", "180"),
+    ("carrieres170|essai_170|commandement150", "", "carrieres170", "170"),
+    ("volet160|carte160|essai_160", "", "", "160"),
+    ("commandement150|essai_150", "", "commandement150", "150"),
     ("strategie130|essai_130|couronnes\\.gd", "", "strategie130", "130"),
     ("intendance113|couronnes120", "", "intendance113", "120"),
     ("expeditions116|couronnes120", "", "expeditions116", "120"),
