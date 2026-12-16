@@ -163,7 +163,7 @@ func resume(v,a,c):
 			var cle: String="p180:voir/"+id
 			v.boite(r,v.MER if v.jeu.survol==cle else ENCRE,v.TRAIT,4)
 			v.mot(r.position+Vector2(8,20),v.jeu.armees.court(v,nom,150,14,v.gras),14,ROUGE if p.conteste else v.IVOIRE,v.gras)
-			v.mot(r.position+Vector2(164,20),p.economie+" · "+p.militaire,13,BLEU,v.texte)
+			v.mot(r.position+Vector2(164,20),("%s · %d isolés"%[p.phase,p.isoles]) if p.get("isoles",0)>0 else (p.phase if p.conteste and p.has("phase") else p.economie+" · "+p.militaire),13,ROUGE if p.conteste else BLEU,v.texte)
 			v.zone(r,cle)
 	raccourci(v,a,c)
 
@@ -193,12 +193,14 @@ func fiche(v,a,n,c):
 		if d.fort:
 			statut="Garnison de %d hommes   ·   siège de %d jours"%[d.garnison,d.duree]
 		elif n.genre=="pont":
-			statut="Pont tenu   ·   +0,10 jour de vivres à %d km"%prov.rayon
+			statut="Pont tenu   ·   +0,10 jour de vivres à %d km"%prov.rayon if d.get("relie",false) else "Passage sans soutien français"
 		elif n.genre=="chef":
 			statut="Ville principale   ·   siège de campagne"
 		v.mot(Vector2(41,327),statut,15,v.IVOIRE,v.texte)
-	var situation: String=("Province contestée" if prov.conteste else "Contrôle provincial")+"   ·   "+str(prov.pays).to_upper()+" "+str(roundi(prov.part))+" %"
-	v.mot(Vector2(41,360),situation,15,ROUGE if prov.conteste else v.PALE,v.gras)
+	var situation: String=("Province "+str(prov.get("phase","Sûre")).to_lower())+"   ·   "+str(prov.pays).to_upper()+" "+str(roundi(prov.part))+" %"
+	if prov.perte>0:
+		situation+="   ·   −%d or/m"%prov.perte
+	v.mot(Vector2(41,360),situation,14,ROUGE if prov.conteste else v.PALE,v.gras)
 	if profil:
 		v.mot(Vector2(41,387),prov.economie+"   ·   "+prov.militaire,16,OR,v.gras)
 		v.mot(Vector2(41,411),prov.effet,15,v.IVOIRE,v.texte)
@@ -210,10 +212,20 @@ func fiche(v,a,n,c):
 		v.bouton(Rect2(40,399,107,38),"p180:annuler","Annuler",false,14)
 		v.bouton(Rect2(154,399,228,38),"p180:confirmer","Niveau "+ROMAIN[niveau+1]+"   ·   %d or"%d.cout,true,15)
 	else:
-		var info: String="Aucune perte fiscale dans la province"
-		if prov.perte>0:
-			info="Perte fiscale   ·   "+str(int(prov.perte))+" or par mois"
-		v.mot(Vector2(41,384),info,14,v.PALE,v.texte)
+		var info: String="Centre de ravitaillement"
+		if d.get("priorite",0)>0:
+			info="Reprise   ·   %d lieux à reconnecter"%d.priorite
+		elif alerte:
+			info="Ligne coupée   ·   %d isolés dans la province"%prov.get("isoles",0)
+		elif d.get("relie",false):
+			info="Vivres via "+str(d.source)
+			if d.get("impact",0)>0:
+				info+="   ·   %d en aval"%d.impact
+		elif n.genre!="chef":
+			info="Isolé   ·   soutien local suspendu"
+			if d.fort:
+				info+="   ·   −2 j"
+		v.mot(Vector2(41,384),j.armees.court(v,info,338,14,v.gras),14,ROUGE if alerte or not d.get("relie",true) else BLEU,v.gras)
 		if d.fort and not attaque and d.pays==j.campagne.pays:
 			v.bouton(Rect2(40,397,168,39),"p180:retirer" if d.renfort else "p180:renforcer","Retirer la réserve" if d.renfort else "Réserve   ·   10 or",false,14)
 			if d.cout>0:
@@ -223,7 +235,7 @@ func fiche(v,a,n,c):
 		else:
 			var msg: String="Armée à l’arrêt   ·   rayon de 4 km"
 			if n.genre=="chef":
-				msg="Sélectionnez la ville sur la carte."
+				msg="Siège de campagne   ·   sélectionnez la ville." if attaque else "Sélectionnez la ville sur la carte."
 			elif attaque:
 				msg="Garnison   ·   %d hommes   ·   Envoyez du secours"%d.garnison if d.fort else "Éloignez l’ennemi pour interrompre la prise."
 			elif d.occupe and d.pays!=j.campagne.pays:
@@ -235,8 +247,9 @@ func fiche(v,a,n,c):
 	if not u.is_empty():
 		var distance: float=j.terrain.vec(u.km).distance_to(n.km)
 		v.mot(Vector2(41,471),j.armees.court(v,str(u.nom)+"   ·   "+("%.1f km à vol d’oiseau"%distance).replace(".",","),334,15),15,v.PALE,v.texte)
-	v.bouton(Rect2(40,484,108,29),"p180:voisins","Défense" if voisins else "Voisins",voisins,14)
-	v.bouton(Rect2(154,484,110,29),"p180:profil","Défense" if profil else "Province",profil,14)
-	v.bouton(Rect2(270,484,112,29),"p180:local","Approcher",false,14)
+	v.bouton(Rect2(40,484,80,29),"p180:voisins","Défense" if voisins else "Voisins",voisins,14)
+	v.bouton(Rect2(124,484,86,29),"p180:profil","Défense" if profil else "Province",profil,14)
+	v.bouton(Rect2(214,484,67,29),"p180:ligne","Ligne" if d.get("relie",false) else "Centrer",false,13)
+	v.bouton(Rect2(285,484,97,29),"p180:local","Approcher",false,14)
 	if not u.is_empty():
 		v.bouton(Rect2(40,521,342,38),"p180:ordre","Préparer la marche",true,15)

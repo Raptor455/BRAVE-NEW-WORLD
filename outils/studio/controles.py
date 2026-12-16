@@ -19,6 +19,8 @@ NIVEAUX = ("rapide", "lot", "complet")
 # Ne prévoir ici que des parcours autonomes, sans installation ni témoin
 # externe. Le nom d'un fichier reçu de Git ne désigne jamais un test à lancer.
 LOTS = (
+    ("fronts220", "", "fronts220", "220"),
+    ("essai_220", "", "", "220"),
     ("royaume210", "", "royaume210", "210"),
     ("essai_210", "", "", "210"),
     ("missions200\\.cjs", "", "missions200", "200"),

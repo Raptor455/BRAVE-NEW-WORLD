@@ -1,8 +1,9 @@
 extends RefCounted
 
 var REGIONS:={"normandie":"Normandie","picardie":"Picardie","ile":"Île-de-France","seine":"Vallée de la Seine"}
-const ORDRES:={"defendre":"Défendre","reprendre":"Reconquérir","seine":"Sécuriser la Seine"}
-const AIDE:={"defendre":"Secourir les garnisons, puis garder un fort.","reprendre":"Reprendre les lieux occupés par l’ennemi.","seine":"Surveiller les passages de la Seine."}
+const ORDRES:={"defendre":"Défendre","reprendre":"Reconquérir","rouvrir":"Rétablir les lignes","seine":"Sécuriser la Seine"}
+const AIDE:={"defendre":"Secourir les garnisons, puis garder un fort.","reprendre":"Reprendre les lieux occupés par l’ennemi.","rouvrir":"Relier les lieux isolés, sinon rester en veille.","seine":"Surveiller les passages de la Seine."}
+const COURTS:={"defendre":"Défendre","reprendre":"Reprendre","rouvrir":"Lignes","seine":"Seine"}
 const VERT:=Color("92d7c5")
 const FOND:=Color("152f39")
 var ouvert:=false
@@ -99,7 +100,7 @@ func panneau(v,a):
 		var titre: String=ORDRES.get(m.action,m.action)
 		if m.action!="seine":
 			titre+="   ·   "+REGIONS.get(m.region,m.region)
-		v.mot(Vector2(40,305),titre,18,v.OR,v.gras)
+		v.mot(Vector2(40,305),j.armees.court(v,titre,341,17,v.gras),17,v.OR,v.gras)
 		v.boite(Rect2(40,319,341,87),FOND,v.TRAIT,5)
 		v.draw_rect(Rect2(40,319,4,87),VERT)
 		v.mot(Vector2(53,342),j.armees.court(v,m.etat.to_upper(),304,13,v.gras),13,VERT,v.gras)
@@ -114,11 +115,13 @@ func panneau(v,a):
 		v.bouton(Rect2(214,474,167,36),"m200:modifier","Changer d’ordre",false,14)
 		v.bouton(Rect2(40,519,341,39),"m200:annuler","Arrêter et reprendre la main",false,15)
 		return
-	var i:=0
+	var x:=40
 	for k in ORDRES:
-		var r:=Rect2(39+116*i,285,111,33)
-		v.bouton(r,"m200:"+k,"Seine" if k=="seine" else ORDRES[k],k==but,14)
-		i+=1
+		if k=="rouvrir" and j.campagne.pays!="fra":
+			continue
+		var largeur:=int({"defendre":90,"reprendre":101,"rouvrir":73,"seine":65}[k])
+		v.bouton(Rect2(x,285,largeur,33),"m200:"+k,COURTS[k],k==but,14)
+		x+=largeur+4
 	v.mot(Vector2(41,339),AIDE[but],14,v.IVOIRE,v.texte)
 	if but!="seine":
 		a.places.grille(v,a,j.campagne.get("controle190",{}),347,true,region)
@@ -131,4 +134,5 @@ func panneau(v,a):
 		return
 	if modifier:
 		v.bouton(Rect2(40,515,99,42),"m200:retour","Retour",false,15)
-	v.bouton(Rect2(148 if modifier else 40,515,233 if modifier else 341,42),"m200:confirmer","Confirmer la mission",true,16)
+	var libelle: String="Rétablir les lignes" if but=="rouvrir" else "Confirmer la mission"
+	v.bouton(Rect2(148 if modifier else 40,515,233 if modifier else 341,42),"m200:confirmer",libelle,true,16)

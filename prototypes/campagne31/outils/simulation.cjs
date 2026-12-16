@@ -243,6 +243,11 @@ function installer() {
       if(resultat.refus)return {schema:1,...resultat};
       return {...etat(false),...resultat};
     }
+    if(req.type==='exercice220'&&pilote190()&&window.exercice220){
+      window.exercice220();
+      bilan190=true;
+      return {...etat(false),message190:'Valognes occupée · le Cotentin est coupé'};
+    }
     if(req.type==='controle190'||req.type==='exercice190'){
       if(!pilote190()||(req.type==='exercice190'&&!window.exercice190))
         return {schema:1,refus:'Commande territoriale indisponible.'};

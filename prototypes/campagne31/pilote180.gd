@@ -81,6 +81,7 @@ func visibles(rect: Rect2):
 	for i in ids:
 		proches.append(liste[i])
 const CADRE := Rect2(22,170,378,405)
+var fronts:=preload("res://fronts220.gd").new()
 var missions:=preload("res://missions200.gd").new()
 var places:=preload("res://places190.gd").new()
 const SELECTEUR := Rect2(1179,592,399,50)
@@ -118,6 +119,7 @@ func preparer(j):
 	if is_same(source,donnees) or donnees.is_empty():
 		return
 	source=donnees
+	fronts.ouvert=false
 	lieux.clear()
 	liste.clear()
 	axes.clear()
@@ -266,6 +268,7 @@ func fond(v):
 		return
 	visibles(Rect2(centre-Vector2(850,480)/z,Vector2(1700,960)/z))
 	if z<2. or not t.paysage.routes:
+		fronts.tracer(v,self,j.campagne.get("controle190",{}))
 		return
 	var visible:=Rect2(-5,75,1610,830)
 	for paire in segments:
@@ -284,6 +287,8 @@ func fond(v):
 		else:
 			v.draw_dashed_line(p,q,Color("523d31b8"),2,5)
 			v.draw_dashed_line(p,q,Color("f5d69eaa"),1.,5)
+
+	fronts.tracer(v,self,j.campagne.get("controle190",{}))
 
 func symboles(v):
 	var j=v.jeu
@@ -308,6 +313,7 @@ func symboles(v):
 	var zones:=[]
 	var c: Dictionary=j.campagne.get("controle190",{})
 	var etats: Dictionary=c.get("lieux",{})
+	var ravitaillement: Array=etats.get(choix,{}).get("ligne",[])
 	var objectif: String=missions.active(j).get("cible","")
 	if administratif and z<1.4:
 		for k in REGIONS:
@@ -346,7 +352,7 @@ func symboles(v):
 		return
 	for n in proches:
 		var d: Dictionary=etats.get(n.id,{})
-		var marque: bool=n.id==choix or n.id==objectif or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
+		var marque: bool=n.id in ravitaillement or not d.get("relie",true) or n.id==choix or n.id==objectif or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
 		if not champ.has_point(n.p) or (not marque and z<SEUIL[n.genre]):
 			continue
 		var p: Vector2=t.ecran(n.p)
@@ -360,6 +366,7 @@ func symboles(v):
 		gravure.dessiner(v,p,n.genre,n.bien,taille,marque or j.survol=="lieu180:"+n.id)
 		if n.id==objectif:
 			missions.reperer(v,p,taille)
+		fronts.signaler(v,p,d,taille)
 		places.fanion(v,p,d,taille)
 		if d.get("fort",false) or d.get("occupe",false) or d.get("attaque","")!="":
 			pris.append(Rect2(p+Vector2(taille*.44,-taille*.44)-Vector2(10,10),Vector2(20,22)))
@@ -402,10 +409,16 @@ func panneau(v):
 		return
 	v.ecrin(SELECTEUR)
 	var delegue:=not missions.active(j).is_empty()
-	v.bouton(Rect2(1189,601,111,32),"p180:mode","Provinces · Z",administratif,13)
-	v.bouton(Rect2(1305,601,69,32),"p180:region","Région",false,13)
-	v.bouton(Rect2(1379,601,63,32),"p180:local","Local",false,13)
-	v.bouton(Rect2(1447,601,121,32),"m200:ouvrir","Délégué · W" if delegue else "Missions · W",missions.ouvert or delegue,14)
+	v.bouton(Rect2(1188,601,92,32),"p180:mode","Provinces · Z",administratif,13)
+	v.bouton(Rect2(1284,601,59,32),"p180:region","Région",false,13)
+	v.bouton(Rect2(1347,601,50,32),"p180:local","Local",false,13)
+	var crise:=false
+	for r in j.campagne.get("controle190",{}).get("regions",{}).values():
+		if r.occupes or r.sieges:
+			crise=true
+			break
+	v.bouton(Rect2(1401,601,63,32),"p180:fronts","Fronts !" if crise else "Fronts",fronts.ouvert and administratif and choix=="",13)
+	v.bouton(Rect2(1468,601,100,32),"m200:ouvrir","Délégué · W" if delegue else "Missions · W",missions.ouvert or delegue,13)
 	if not j.cartes.examen.is_empty() or not j.projet.is_empty():
 		if delegue and not j.projet.is_empty():
 			v.boite(Rect2(1179,548,399,37),Color("142e38"),v.OR,4)
@@ -421,6 +434,8 @@ func panneau(v):
 	var c: Dictionary=j.campagne.get("controle190",{})
 	if c.get("regions",{}).is_empty():
 		v.mot(Vector2(41,230),"Chargement des provinces…",17,v.IVOIRE,v.texte)
+	elif choix=="" and fronts.ouvert:
+		fronts.panneau(v,self,c)
 	elif choix=="":
 		places.resume(v,self,c)
 	elif c.lieux.has(choix):
@@ -463,6 +478,8 @@ func action(j,k: String):
 	preparer(j)
 	j.cartes.effacer()
 	j.suivi=false
+	if k in REGIONS or k in ["mode","royaume","fermer"]:
+		fronts.ouvert=false
 	if k in REGIONS:
 		secteur=k
 		places.page=0
@@ -476,6 +493,39 @@ func action(j,k: String):
 	if k in ["mode","royaume"]:
 		missions.ouvert=false
 	match k:
+		"fronts":
+			var fermer: bool=fronts.ouvert and administratif and choix==""
+			missions.ouvert=false
+			fronts.ouvert=not fermer
+			administratif=not fermer
+			fronts.page=0
+			choix=""
+			secteur=""
+			if not fermer:
+				var c: Dictionary=j.campagne.get("controle190",{})
+				if c.has("lieux"):
+					fronts.actualiser(self,c)
+					if not fronts.alertes.is_empty():
+						j.terrain.situer(lieux[fronts.alertes[0]].p,6.)
+					else:
+						j.terrain.situer([-90,235],.66)
+		"secourir":
+			if j.campagne.pays=="fra" and not fronts.alertes.is_empty() and missions.active(j).is_empty():
+				var id: String=fronts.alertes[0]
+				missions.agir(j,self,"ouvrir")
+				if missions.ouvert:
+					missions.agir(j,self,"rouvrir")
+					missions.agir(j,self,lieux[id].region)
+		"frontsuite":
+			fronts.page+=1
+		"ligne":
+			if lieux.has(choix):
+				var etat: Dictionary=j.campagne.controle190.lieux[choix]
+				var zone:=Rect2(lieux[choix].p,Vector2.ZERO)
+				for id in etat.get("ligne",[]):
+					zone=zone.expand(lieux[id].p)
+				var z:=clampf(minf(850./(zone.size.x+48.),505./(zone.size.y+46.)),1.45,8.)
+				j.terrain.situer(zone.get_center()-Vector2(42.,-8.)/z,z)
 		"renforcer","retirer","voisins","provinces","suivant","profil","ameliorer","confirmer","annuler":
 			places.agir(j,self,k)
 		"mode","royaume":

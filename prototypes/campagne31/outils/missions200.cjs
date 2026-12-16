@@ -57,14 +57,18 @@ function installer(){
     return affectations;
   }
   function candidats(a,m,controle,ia){
-    const propositions=[],effectif=hommes(a);
+    const propositions=[],effectif=hommes(a),lignes=m.action==='rouvrir';
     const possibles=ia?window.controle190.prochesDe(a.x,a.y,90):m.action==='seine'?seine:secteurs.get(m.region)||[];
     if(!possibles.length)return [];
     const affectations=reservations(a,ia);
     for(const n of possibles){
-      if(ia&&!(n.fort||n.pont))continue;
       const d=distance(a,n);
       const l=controle[n.id],ami=l.pays===a.side;
+      // Une coupure est mesurée en lieux privés de leur dernier accès.
+      const gain=l.priorite||0;
+      if(lignes&&(!gain||!(l.occupe||l.attaque)))continue;
+      const impact=ia?(a.side==='fra'?gain:l.impact||0):0;
+      if(ia&&!(n.fort||n.pont||impact))continue;
       let priorite,raison;
       if(ami&&l.attaque&&m.action!=='reprendre'){
         priorite=5;raison='Secourir une garnison assiégée';
@@ -74,7 +78,7 @@ function installer(){
         priorite=n.fort?4:n.pont?3:2;
         raison=n.fort?(l.occupe?'Reprendre une place forte occupée':'Investir une place forte'):
           n.pont?'Rétablir le contrôle du passage':'Libérer une localité occupée';
-      }else if(!ia&&ami&&m.action!=='reprendre'&&(n.fort||n.pont)){
+      }else if(!ia&&!lignes&&ami&&m.action!=='reprendre'&&(n.fort||n.pont)){
         priorite=1;raison=n.fort?'Garder une place forte':'Protéger le passage de la Seine';
       }else continue;
       const souverain=ownerAt(n.x,n.y);
@@ -86,10 +90,15 @@ function installer(){
       // S'il existe une autre cible utile, la servir avant de doubler une
       // mission déjà couverte. Le premier général maintient son mandat.
       const doublon=engages>0&&!soutien&&n.id!==m.cible;
-      const score=priorite*10000+(n.id===m.cible?2000:0)-(doublon?45000:0)+(n.fort?350:0)-d;
-      propositions.push({n,raison,score,d});
+      if(lignes)raison='Rétablir les vivres pour '+gain+(gain===1?' lieu isolé':' lieux isolés');
+      // Entre deux coupures, le général sert d’abord le plus grand réseau
+      // sans répéter un ordre déjà couvert par une autre armée.
+      const bonus=Math.min(impact,6)*5000;
+      const score=bonus+priorite*10000+(n.id===m.cible?2000:0)-
+        (doublon?(ia?80000:45000):0)+(n.fort?350:0)-d;
+      propositions.push({n,raison,score,d,gain:lignes&&!doublon?gain:0});
     }
-    return propositions.sort((u,v)=>v.score-u.score||u.n.id.localeCompare(v.n.id));
+    return propositions.sort((u,v)=>v.gain-u.gain||v.score-u.score||u.n.id.localeCompare(v.n.id));
   }
   function decider(a,m,controle,ia=false){
     if(!disponible(a)){
@@ -106,6 +115,7 @@ function installer(){
     }
     if(memeTrajet(a,m))stop(a);
     Object.assign(m,{cible:'',raison:choix.length?'Aucun passage ouvert':
+      m.action==='rouvrir'?'Aucune coupure à lever dans la région':
       m.action==='reprendre'?'Aucune cible à reprendre':'Aucune place accessible',etat:choix.length?'En attente':'Veille'});
   }
   function action(req,chefs){
@@ -118,7 +128,8 @@ function installer(){
       manuel(a);
       return {message200:'Commandement manuel rétabli.'};
     }
-    if(!['defendre','reprendre','seine'].includes(req.action)||
+    if(req.action==='rouvrir'&&a.side!=='fra')return {refus:'Ce réseau dépend de la Couronne française.'};
+    if(!['defendre','reprendre','rouvrir','seine'].includes(req.action)||
       (req.action==='seine'?req.region!=='seine':!secteurs.has(req.region)))
       return {refus:'Objectif de campagne inconnu.'};
     if(!disponible(a))return {refus:'Armée indisponible.'};
