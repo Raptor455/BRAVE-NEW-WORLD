@@ -11,6 +11,7 @@ const MER := Color("264b52")
 const TRAIT := Color("b294635c")
 const ECRAN := Rect2(-50,-50,1700,1000)
 var gravure := preload("res://gravures.gd").new()
+const AtlasMilitaire := preload("res://atlas_militaire.gd")
 var bourgs := preload("res://villes.gd").new()
 var titre := SystemFont.new()
 var texte := SystemFont.new()
@@ -289,25 +290,30 @@ func garde(u: Dictionary,p: Vector2,drapeau: Texture2D):
 	if pied.is_empty() and monture.is_empty():
 		return
 	var z: float=carte.zoom
-	var e := clampf(.84+.008*z,.85,1.12)
+	var e := clampf(.84+.018*z,.85,1.32)
 	var ecart := maxf(49.,z*(jeu.villes[u.lieu].taille*.55+.55))
 	var ancre := Vector2.ZERO
 	var sens := 1
 	var obstacles := bourgs.etiquette.values()+bourgs.silhouettes.values()+bourgs.obstacles(self)
 	for face in [1,-1]:
 		var q := p+Vector2(face*(ecart+39.*e),maxf(15.*e,86.*e-absf(fanion(u).y-p.y)+22.))
-		var rect := Rect2(q+Vector2(-38,-83)*e,Vector2(76,98)*e)
+		var rect := Rect2(q+Vector2(-39,-83)*e,Vector2(82,98)*e)
+		if z>=9.:
+			rect = rect.expand(q+Vector2(face*117.,0)*e)
 		if bourgs.possible(rect,obstacles):
 			ancre=q
 			sens=face
 			break
 	if ancre==Vector2.ZERO:
 		return
-	draw_set_transform(ancre+Vector2(0,4)*e,0,Vector2(1.,.31)*e)
-	draw_circle(Vector2.ZERO,40,Color("392414cb"),true,-1,true)
-	draw_circle(Vector2.ZERO,38,Color("ffdb89"),true,-1,true)
-	draw_circle(Vector2.ZERO,35,Color("b89057"),true,-1,true)
-	draw_set_transform(Vector2.ZERO)
+	if z>=9.:
+		var abri := ancre+Vector2(76*sens,-5)*e
+		AtlasMilitaire.camp(self,abri,e,Color("274774"))
+		jeu.armees.nouvelles.append([abri-Vector2(0,12)*e,(32*e)**2,int(u.id)])
+	else:
+		draw_set_transform(ancre+Vector2(0,4)*e,0,Vector2(1.,.28)*e)
+		draw_circle(Vector2.ZERO,39,Color("39241477"),true,-1,true)
+		draw_set_transform(Vector2.ZERO)
 	var hampe := ancre+Vector2(-14*sens,-80)*e
 	draw_line(hampe,hampe+Vector2(0,80)*e,Color("392315"),3.,true)
 	draw_line(hampe,hampe+Vector2(0,80)*e,OR,1.,true)
@@ -318,8 +324,8 @@ func garde(u: Dictionary,p: Vector2,drapeau: Texture2D):
 	if not monture.is_empty():
 		rangs.append([ancre+Vector2(6*sens,0)*e,monture,80.])
 	if not pied.is_empty():
-		for i in 2:
-			rangs.append([ancre+Vector2((-25+16*i)*sens,5+6*i)*e,pied,65.])
+		for i in (3 if z>=9. else 2):
+			rangs.append([ancre+Vector2((-22+17*i)*sens,5+3*i)*e,pied,65.])
 	for rang in rangs:
 		draw_set_transform(rang[0],0,Vector2(1.,.27)*e)
 		draw_circle(Vector2.ZERO,18,Color("302115b5"),true,-1,true)
@@ -372,13 +378,6 @@ func colonne(u: Dictionary):
 				var a := TAU*(i+.5)*.25
 				draw_arc(p,rayon,a-.28,a+.28,15,Color("451d0dbc"),4.,true)
 				draw_arc(p,rayon,a-.28,a+.28,15,Color("ffe097"),1.9,true)
-	var sens := -1 if f.y>p.y else 1
-	var w := 108.0 if carte.zoom<.7 else maxf(166.,titre.get_string_size(u.nom,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+gras.get_string_size(entier(u.hommes),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+84)
-	var rect := Rect2(f-Vector2(w*.5,17),Vector2(w,34))
-	var bord := OR if select else CUIVRE
-	draw_colored_polygon([f+Vector2(-9,16*sens),f+Vector2(9,16*sens),f+Vector2(0,25*sens)],bord)
-	boite(rect,Color("111e2d"),bord,4,true)
-	var origine := rect.position
 	var drapeau: Texture2D
 	for cle in u.get("rangs",[]):
 		drapeau=jeu.armees.planches.get(cle,{}).get("drapeau")
@@ -386,7 +385,18 @@ func colonne(u: Dictionary):
 			break
 	if not drapeau:
 		drapeau=gravure.enseigne(u.pays)
-	if select and u.route.is_empty() and u.lieu in jeu.villes and carte.zoom>=2 and not jeu.marine.active:
+	if carte.zoom<1.6:
+		var zone_pion := AtlasMilitaire.pion(self,f,drapeau,u.nom if carte.zoom>=.7 else "",entier(u.hommes),select)
+		jeu.armees.nouvelles.append([f,0.,int(u.id),zone_pion])
+		return
+	var sens := -1 if f.y>p.y else 1
+	var w := maxf(166.,titre.get_string_size(u.nom,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+gras.get_string_size(entier(u.hommes),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+84)
+	var rect := Rect2(f-Vector2(w*.5,17),Vector2(w,34))
+	var bord := OR if select else CUIVRE
+	draw_colored_polygon([f+Vector2(-9,16*sens),f+Vector2(9,16*sens),f+Vector2(0,25*sens)],bord)
+	boite(rect,Color("111e2d"),bord,4,true)
+	var origine := rect.position
+	if (select or carte.zoom>=2.5) and u.route.is_empty() and u.lieu in jeu.villes and carte.zoom>=1.6 and not jeu.marine.active:
 		garde(u,p,drapeau)
 	if drapeau:
 		draw_line(origine+Vector2(9,6),origine+Vector2(9,29),OR,1.6,true)

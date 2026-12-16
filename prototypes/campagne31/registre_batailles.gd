@@ -87,14 +87,14 @@ func variation(n: int) -> String:
 		return "0"
 	return ("+" if n>0 else "−")+entier(absi(n))
 
-func bandeau(rubrique: String, nom: String, date: String):
+func bandeau(rubrique: String, nom: String, date: String, siege: bool=false):
 	boite(DOSSIER,ENCRE,CUIVRE,7,true)
 	draw_rect(DOSSIER.grow(-7),Color("bb955b54"),false,1)
 	draw_circle(Vector2(306,189),31,AZUR)
 	draw_arc(Vector2(306,189),31,0,TAU,64,OR,1.5,true)
 	fleur(Vector2(306,189),1.65)
 	mot(Vector2(358,174),rubrique.to_upper(),15,OR,gras)
-	mot(Vector2(356,218),ajuster_texte(nom,930,35,titre),35,IVOIRE,titre)
+	mot(Vector2(356,218),ajuster_texte(nom,410 if siege else 930,35,titre),35,IVOIRE,titre)
 	droite_texte(1310,174,date.to_upper(),15,PALE,gras)
 	for y in [244,677]:
 		draw_line(Vector2(285,y),Vector2(1315,y),TRAIT,1)
@@ -209,6 +209,8 @@ func exercices(b: Dictionary, siege: bool):
 			zone(r,mode)
 		else:
 			mot(Vector2(x+29,469),"Forces indisponibles",18,PALE)
+	bouton(Rect2(285,618,500,44),"revue04","Revue des troupes    ·    1 000 hommes",false,17)
+	bouton(Rect2(815,618,500,44),"champ07","Le val des Deux-Ponts    ·    6 000 hommes",false,17)
 	bouton_registre(285)
 	if siege:
 		bouton(Rect2(684,703,250,46),"exercices","Revenir au siège")
@@ -219,7 +221,8 @@ func conseil_combat(b: Dictionary, confirmer: bool):
 	var siege: bool = exercice and b.get("siege")!=null
 	var intervention: bool = siege and not b.get("voir_exercices",false)
 	if intervention:
-		bandeau("État-major     /     Campagne","Siège de "+b.siege.ville,b.date)
+		bandeau("État-major     /     Campagne","Siège de "+b.siege.ville,b.date,true)
+		AtlasMilitaire.frise(self,Vector2(782,142),PAYS_ADVERSE if b.siege.sortie else PAYS_AMI,PAYS_AMI if b.siege.sortie else PAYS_ADVERSE)
 		conseil_siege(b.siege,confirmer,int(b.id))
 	elif exercice:
 		bandeau("État-major     /     Exercices","Manœuvres militaires",b.date)

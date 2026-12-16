@@ -139,7 +139,10 @@ func ouvrir():
 	envoyer("choix",{"id":jeu.choix})
 	queue_redraw()
 
+var revue04: RefCounted
+
 func terminer():
+	revue04 = null
 	registre.clear()
 	feuillet = -1
 	cadence = 0
@@ -417,6 +420,18 @@ func action_tactique(cle: String):
 	match cle:
 		"registre","precedent","suivant","refermer":
 			feuilleter(cle)
+		"champ07":
+			var champ = preload("res://champ07.gd").new()
+			if champ.charger():
+				revue04 = champ
+			else:
+				etat.erreur = "Décor du val indisponible"
+		"revue04":
+			var revue = preload("res://regiment04.gd").new()
+			if revue.charger():
+				revue04 = revue
+			else:
+				etat.erreur = "Illustrations de la revue indisponibles"
 		"terre","mer":
 			attente = "Préparation du champ de bataille" if cle=="terre" else "Rassemblement des escadres"
 			envoyer("ouvrir",{"mode":cle})
@@ -496,6 +511,12 @@ func gerer(event: InputEvent) -> bool:
 			return true
 		return false
 	if not attente.is_empty():
+		return true
+	if revue04:
+		if not revue04.entree(self,event):
+			revue04 = null
+			jeu.survol = ""
+		queue_redraw()
 		return true
 	var partie: bool = etat.phase=="jeu" and not etat.has("rapport") and not confirmation
 	if touche:
@@ -617,6 +638,10 @@ func _process(dt):
 	if not jeu.pont.pret:
 		terminer()
 		return
+	if revue04:
+		if revue04.actualiser(dt):
+			queue_redraw()
+		return
 	if etat.phase!="jeu" or etat.has("rapport") or not attente.is_empty():
 		return
 	if cadence>0:
@@ -638,6 +663,9 @@ func _process(dt):
 func _draw():
 	zones.clear()
 	if not visible:
+		return
+	if revue04:
+		revue04.dessiner(self)
 		return
 	if etat.phase=="jeu":
 		if naval:
@@ -702,7 +730,7 @@ func plaine():
 		draw_rect(r,Color("65442799") if camp[5] else Color("55452452"))
 		draw_rect(r,Color("3b3626"),false,maxf(2,5*zoom))
 		draw_rect(r.grow(-2*zoom),Color("b59864"),false,maxf(1,2*zoom))
-		if w>75:
+		if w>75 and not camp[5]:
 			for j in 2:
 				var decalage := (-1 if j==0 else 1)*h*.37
 				for k in 12:
@@ -711,8 +739,7 @@ func plaine():
 					var x := (k-5.5)*w/13
 					var a := Vector2(x,decalage)
 					var b := Vector2(7,5)*zoom
-					draw_rect(Rect2(a-b,2*b),Color("c2b193"))
-					draw_line(a-Vector2(b.x,0),a+Vector2(b.x,0),IVOIRE,1.5)
+					AtlasMilitaire.tente(self,a+Vector2(0,b.y*.6),b.x*.84,BLEU if i==0 else ROUGE)
 		draw_set_transform(Vector2.ZERO)
 		if w>50:
 			mot(p+Vector2(0,5),"Pillé" if camp[5] else "Camp de "+etat.pays[i],14,IVOIRE if i==0 else ROSE,gras,true,4)
@@ -827,6 +854,7 @@ func formations():
 	if sur.is_empty():
 		sur = proche(souris,1)
 	var etiquettes := {}
+	var fanions := {}
 	for p in etat.pieces:
 		var pos := ecran(interpolee(p))
 		var choisi: bool = not p[2] and selection.has(identifiant(p))
@@ -840,6 +868,10 @@ func formations():
 			navire(p,pos,teinte,choisi,montre)
 		else:
 			carre(p,pos,teinte,choisi,montre)
+			if zoom>=1.16 and p[6]>0 and CHAMP.has_point(pos):
+				var cle := int(p[1])
+				if not fanions.has(cle) or pos.y<fanions[cle][0].y:
+					fanions[cle] = [pos,teinte]
 		if choisi or montre or naval:
 			var id := int(p[1])
 			if not etiquettes.has(id):
@@ -848,6 +880,21 @@ func formations():
 			etiquettes[id][1] += 1
 			etiquettes[id][2] += p[6]
 			etiquettes[id][6] = maxf(etiquettes[id][6],pos.x)
+	# Une enseigne par régiment, indépendante de la sélection et des ordres.
+	for drap in fanions.values():
+		var ancre: Vector2 = drap[0]-Vector2(0,zoom*7)
+		var haut := ancre-Vector2(0,clampf(zoom*8,15,34))
+		if not CHAMP.grow(-20).has_point(haut):
+			continue
+		var k := clampf(zoom*.45,.78,1.45)
+		draw_line(ancre,haut,Color("29180e"),3,true)
+		draw_line(ancre,haut,OR,1,true)
+		draw_set_transform(haut,0,Vector2.ONE*k)
+		draw_colored_polygon([Vector2.ZERO,Vector2(19,2),Vector2(16,7),Vector2(19,13),Vector2(0,11)],drap[1])
+		draw_polyline([Vector2.ZERO,Vector2(19,2),Vector2(16,7),Vector2(19,13),Vector2(0,11),Vector2.ZERO],IVOIRE,1,true)
+		draw_line(Vector2(3,6),Vector2(13,7),IVOIRE,1.5,true)
+		draw_line(Vector2(8,2),Vector2(8,11),IVOIRE,1.5,true)
+		draw_set_transform(Vector2.ZERO)
 	for id in etiquettes:
 		var tab: Array = etiquettes[id]
 		if naval and not tab[3] and etat.temps>0 and not tab[4]:
@@ -882,11 +929,12 @@ func carre(p: Array, pos: Vector2, teinte: Color, choisi: bool, montre: bool):
 	var r := Rect2(-h,-h,d,d)
 	var avant := ROSE if p[2] else BLEU_CLAIR
 	draw_set_transform(pos,nord+p[5]*.001+PI/2)
-	var detail := d>=50
-	draw_rect(r.grow(1),Color("281d145e") if detail else Color("281d14a8"))
-	draw_rect(r,Color(teinte,.43) if detail else teinte)
+	var fiche: Array = etat.groupes[str(int(p[1]))]
+	var detail := d>=18 and planches.get(fiche[3])!=null
+	draw_rect(r.grow(1),Color("281d1428") if detail else Color("281d14a8"))
+	draw_rect(r,Color(teinte,.32 if d<35 else .13) if detail else teinte)
 	if detail:
-		draw_rect(r,teinte,false,2.2)
+		draw_rect(r,teinte,false,1.2)
 	elif d>=10:
 		draw_rect(r,Color("102433"),false,1)
 		var l := h*.73
@@ -905,8 +953,17 @@ func carre(p: Array, pos: Vector2, teinte: Color, choisi: bool, montre: bool):
 		rangs(p,pos,d)
 		draw_set_transform(pos,nord+p[5]*.001+PI/2)
 	if choisi or montre:
-		draw_rect(r.grow(1),Color("ffdd78") if choisi else IVOIRE,false,2)
-	draw_line(Vector2(-h,-h),Vector2(h,-h),avant if not choisi else Color("fff3b8"),clampf(d*.15,1.2,4))
+		if detail:
+			var l := minf(d*.23,12.)
+			for coin in [Vector2(-1,-1),Vector2(-1,1),Vector2(1,1),Vector2(1,-1)]:
+				var a: Vector2 = coin*(h-.5)
+				draw_polyline([a-Vector2(coin.x*l,0),a,a-Vector2(0,coin.y*l)],OR if choisi else IVOIRE,1.6,true)
+		else:
+			draw_rect(r,Color("ffdd78") if choisi else IVOIRE,false,1.2)
+	draw_line(Vector2(-h,-h),Vector2(h,-h),teinte if detail else avant,clampf(d*.1,1.2,4))
+	if d>=14:
+		var marque := clampf(d*.19,2,7)
+		draw_colored_polygon([Vector2(-marque,-h+marque),Vector2(0,-h),Vector2(marque,-h+marque)],IVOIRE if choisi else avant)
 	if p[8]==2:
 		draw_circle(Vector2(0,-h),maxf(2,d*.12),Color("ff9358"))
 	draw_set_transform(Vector2.ZERO)
@@ -919,10 +976,11 @@ func rangs(p: Array, pos: Vector2, d: float):
 	var rotation: float = nord+p[5]*.001+PI/2
 	var cavalerie: bool = p[9] in ["cav","lcav"]
 	var canons: bool = p[9]=="art"
-	var files := 1 if canons else (3 if cavalerie else 6)
-	var lignes := 1 if canons else (3 if cavalerie else 4)
+	var proche_vue := d>=58
+	var files := 1 if canons else (3 if cavalerie else (5 if proche_vue else 3))
+	var lignes := 1 if canons else (3 if proche_vue else 2)
 	var pas := d/files
-	var cote := pas*(.8 if canons else (1.4 if cavalerie else 2.35))
+	var cote := pas*(.8 if canons else (1.65 if cavalerie else 2.55))
 	var groupe := []
 	var n := mini(int(p[6]),files*lignes)
 	for i in n:
@@ -934,8 +992,13 @@ func rangs(p: Array, pos: Vector2, d: float):
 		var phase := 0
 		if p[8] in [2,3] and cadence>0:
 			phase = 1+(floori(secondes*9)+int(p[0])+i)%4
+		if proche_vue:
+			draw_set_transform(a,0,Vector2(1,.3))
+			draw_circle(Vector2.ZERO,cote*.2,Color("24190880"),true,-1,true)
+			draw_set_transform(Vector2.ZERO)
 		var dest := Rect2(a-Vector2(.5,.69)*cote,Vector2.ONE*cote)
-		draw_texture_rect_region(planche,dest,Rect2(phase*96,0,96,96))
+		var cote_pose := planche.get_height()
+		draw_texture_rect_region(planche,dest,Rect2(phase*cote_pose,0,cote_pose,cote_pose))
 
 func navire(p: Array, pos: Vector2, teinte: Color, choisi: bool, montre: bool):
 	var k := clampf(zoom*1.8,.37,4.5)

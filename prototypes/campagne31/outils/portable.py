@@ -23,6 +23,7 @@ def creer(args):
     for modele in ("*.gd", "*.gdshader", "*.tscn", "project.godot", "parcours*.json"):
         for f in src.glob(modele):
             shutil.copyfile(f, projet / f.name)
+    fichiers(src / "art_militaire", projet / "art_militaire")
     (projet / "atlas").mkdir()
     shutil.copyfile(src / "atlas" / "depart.json", projet / "atlas" / "depart.json")
     donnees = src / "donnees"
@@ -74,6 +75,21 @@ set "PROJET=%~dp0Campagne"
 set "GODOT=%PROJET%\moteur\godot.exe"
 set "NODE=%PROJET%\moteur\node.exe"
 """
+    revue = environnement + r"""if "%BNW_CONTROLE_40%"=="1" goto controle
+set "APPDATA=%APPDATA%\BNW-DA-M04"
+set "LOCALAPPDATA=%LOCALAPPDATA%\BNW-DA-M04"
+if not exist "%APPDATA%" mkdir "%APPDATA%"
+if not exist "%LOCALAPPDATA%" mkdir "%LOCALAPPDATA%"
+start "" "%GODOT%" --path "%PROJET%" --script res://revue_directe04.gd
+exit /b
+:controle
+if not defined BNW_MESURES exit /b 2
+"%GODOT%" --path "%PROJET%" --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy --single-window --disable-crash-handler --script res://revue_directe04.gd -- --verification04
+exit /b %errorlevel%
+"""
+    (out / "Revue-1000.cmd").write_text(revue, encoding="ascii", newline="\r\n")
+    champ = revue.replace("BNW-DA-M04","BNW-DA-M07").replace("revue_directe04.gd\n","revue_directe04.gd -- --champ07\n").replace("--verification04","--verification04 --champ07")
+    (out / "Deux-Ponts.cmd").write_text(champ, encoding="ascii", newline="\r\n")
     (out / "Jouer.cmd").write_text(environnement + r"""if "%BNW_CONTROLE_40%"=="1" goto essai
 start "" "%GODOT%" --path "%PROJET%"
 exit /b

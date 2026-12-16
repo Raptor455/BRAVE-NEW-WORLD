@@ -192,11 +192,13 @@ function terre() {
       if(planches[cle])continue;
       const c=document.createElement('canvas'),g=c.getContext('2d');
       const k=u.T.kind==='art'?'art':['cav','lcav'].includes(u.T.kind)?'cav':'inf';
-      c.width=480;c.height=96;
+      const simple=k==='inf'&&!habit;
+      const taille=simple?160:96, largeur=simple?taille*1.08:taille;
+      c.width=5*taille;c.height=taille;
       for(let i=0;i<5;i++){
         const phase=i===0?0:k==='inf'?17+4*(i-1):2*(i-1);
         const im=miniature1607(u.type,PAL[u.side].blk,k,phase,1,0,'rang',false,i,habit);
-        g.drawImage(im,i*96,0,96,96);
+        g.drawImage(im,i*taille+(taille-largeur)/2,0,largeur,taille);
       }
       planches[cle]={png:c.toDataURL().split(',')[1],
         drapeau:habit?pavillon1607(habit).toDataURL().split(',')[1]:''};
