@@ -90,11 +90,11 @@ func figurine(u: Dictionary,x: float,y: float,largeur: float):
 func proposition(unite: Dictionary):
 	var copie: Dictionary=jeu.projet
 	var local: String=copie.get("localite","")
-	if pilote.lieux.has(local):
+	if not pilote.site(local).is_empty():
 		# Cette copie ne sert qu’au dessin. L’ordre reste un point libre.
 		jeu.projet=copie.duplicate()
 		jeu.projet.vers=local
-		jeu.projet.nom=pilote.lieux[local].nom
+		jeu.projet.nom=pilote.site(local).nom
 	afficher_proposition(unite)
 	jeu.projet=copie
 

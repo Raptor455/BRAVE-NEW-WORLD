@@ -17,7 +17,7 @@ var isoles:=0
 var relies:=0
 var pertes:=0
 
-func actualiser(a,c: Dictionary):
+func actualiser(a,c: Dictionary,pays: String):
 	if is_same(ancien,c):
 		return
 	ancien=c
@@ -28,8 +28,12 @@ func actualiser(a,c: Dictionary):
 	relies=0
 	pertes=0
 	for p in c.provinces.values():
-		pertes+=int(p.perte)
-	for n in a.lieux.values():
+		if p.get("origine","fra")==pays:
+			pertes+=int(p.perte)
+	var table: Dictionary=a.lieux if pays=="fra" else a.europe.lieux
+	for n in table.values():
+		if n.pays!=pays:
+			continue
 		var d: Dictionary=c.lieux.get(n.id,{})
 		if d.get("occupe",false) or d.get("attaque","")!="":
 			alertes.append(n.id)
@@ -44,13 +48,14 @@ func actualiser(a,c: Dictionary):
 	sensibles.sort_custom(func(x,y):return c.lieux[x].impact>c.lieux[y].impact)
 
 func panneau(v,a,c):
-	actualiser(a,c)
+	var pays: String=v.jeu.campagne.pays
+	actualiser(a,c,pays)
 	var calme:=alertes.is_empty()
 	var ids: Array=sensibles if calme else alertes
 	var teinte:=VERT if calme else ROUGE
-	v.mot(Vector2(41,202),"FRANCE    /    LIGNES DE VIVRES",13,OR,v.gras)
+	v.mot(Vector2(41,202),a.europe.Atlas.PAYS.get(pays,"France").to_upper()+"   /   VIVRES",13,OR,v.gras)
 	v.mot(Vector2(40,237),"Relais à protéger" if calme else "Fronts actifs",25,v.IVOIRE,v.titre)
-	v.bouton(Rect2(279,215,103,28),"p180:royaume","Atlas",false,14)
+	v.bouton(Rect2(279,215,103,28),"p180:royaume" if pays=="fra" else "p180:pays/"+pays,"Atlas",false,14)
 	v.mot(Vector2(41,265),"%d reliés    ·    %d isolés    ·    %d en conflit"%[relies,isoles,alertes.size()],15,teinte,v.gras)
 	var total:=maxi(1,relies+isoles+alertes.size())
 	var x:=41.
@@ -64,7 +69,7 @@ func panneau(v,a,c):
 	page=page%pages
 	for i in mini(4,ids.size()-4*page):
 		var id: String=ids[i+4*page]
-		var n: Dictionary=a.lieux[id]
+		var n: Dictionary=a.site(id)
 		var d: Dictionary=c.lieux[id]
 		var cle: String="p180:voir/"+id
 		var r:=Rect2(40,319+i*49,342,45)
@@ -83,10 +88,10 @@ func panneau(v,a,c):
 		v.mot(Vector2(41,446),"SOUTIEN LOCAL SUSPENDU",12,AMBRE,v.gras)
 		var noms:=PackedStringArray()
 		for id in coupes.slice(0,4):
-			noms.append(a.lieux[id].nom)
+			noms.append(a.site(id).nom)
 		v.mot(Vector2(41,468),v.jeu.armees.court(v,", ".join(noms),337,15),15,v.IVOIRE,v.texte)
 		v.mot(Vector2(41,492),"Fort isolé au début du siège    ·    −2 jours",14,v.PALE,v.texte)
-	if pages==1 and not calme and c.lieux[ids[0]].priorite>0 and v.jeu.campagne.pays=="fra" and a.missions.active(v.jeu).is_empty() and v.jeu.troupes.has(v.jeu.choix) and a.lieux[ids[0]].genre!="chef":
+	if pages==1 and not calme and c.lieux[ids[0]].priorite>0 and a.missions.active(v.jeu).is_empty() and v.jeu.troupes.has(v.jeu.choix) and a.site(ids[0]).genre!="chef":
 		v.bouton(Rect2(40,519,342,39),"p180:secourir","Préparer la réouverture",true,15)
 		return
 	v.mot(Vector2(41,544),"Points clés" if calme else "Priorité aux coupures",14,OR,v.gras)
@@ -121,7 +126,7 @@ func tracer(v,a,c):
 	if id!="" and d.get("relie",false):
 		var ids: Array=d.get("ligne",[])
 		for i in range(1,ids.size()):
-			segment(v,t.ecran(a.lieux[ids[i-1]].p),t.ecran(a.lieux[ids[i]].p),VERT,false)
+			segment(v,t.ecran(a.site(ids[i-1]).p),t.ecran(a.site(ids[i]).p),VERT,false)
 	if id=="" and not a.administratif and not a.missions.ouvert:
 		return
 	for paire in a.segments:

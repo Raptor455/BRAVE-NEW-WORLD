@@ -74,6 +74,7 @@ function installer(){
     if(localite&&!direct){
       const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
       const relais=window.controle190.prochesDe(b.x,b.y,130)
+        .concat(window.europe240?.prochesDe?.(b.x,b.y,130)||[])
         .filter(n=>distance(n,b)>.3&&exKnown(a.side,n.x,n.y)&&ownerAt(n.x,n.y)===a.side)
         .sort((u,v)=>(distance(u,a)+1.8*distance(u,b))-(distance(v,a)+1.8*distance(v,b)));
       let tentatives=0;

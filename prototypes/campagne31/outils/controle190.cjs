@@ -40,6 +40,23 @@ function installer(lignes,test,routes,crise){
       voisins.get(b).add(a);
     }
   }
+  const fortsLocaux=new Set(secondaires.filter(n=>n.fort).map(n=>n.id));
+  // Retourner un seul partenaire, même si trois forts entourent la ville.
+  function liaison(id,lignes){
+    if(!fortsLocaux.has(id)||!lignes.has(id))return [];
+    const file=[[id]],vus=new Set([id]);
+    for(const chemin of file){
+      if(chemin.length>3)continue;
+      for(const v of voisins.get(chemin.at(-1))){
+        if(vus.has(v)||!lignes.has(v))continue;
+        const suite=[...chemin,v];
+        if(fortsLocaux.has(v))return suite;
+        file.push(suite);
+        vus.add(v);
+      }
+    }
+    return [];
+  }
   let cache;
   function reseau(d){
     const fermes=new Set();
@@ -98,7 +115,7 @@ function installer(lignes,test,routes,crise){
     const infos=new Map();
     for(const {id} of sites){
       const ligne=lignes.get(id)||[];
-      infos.set(id,{relie:ligne.length>0,source:noms.get(ligne[0])||'',ligne,
+      infos.set(id,{rempart:liaison(id,lignes),relie:ligne.length>0,source:noms.get(ligne[0])||'',ligne,
         front:fermes.has(id)||[...voisins.get(id)].some(v=>fermes.has(v)),
         priorite:priorite.get(id)||0,impact:impact.get(id)||0});
     }
@@ -146,6 +163,7 @@ function installer(lignes,test,routes,crise){
   function donnees(){
     if(!S.controle190)S.controle190={lieux:Object.fromEntries(secondaires.map(n=>[n.id,initial(n.niveau)])),nouvelle:'',dette:0};
     const d=S.controle190;
+    d.fronts??={};
     // Les occupations locales ne sont pas des cessions diplomatiques.
     for(const n of secondaires){
       const l=d.lieux[n.id]??=initial(n.niveau);
@@ -154,7 +172,7 @@ function installer(lignes,test,routes,crise){
         d.nouvelle=n.nom+' revient à la France après la paix.';
         d.lieux[n.id]=initial(l.niveau);
       }else if(l.attaque&&!atWar(l.pays,l.attaque)){
-        l.jours=0;l.attaque='';delete l.coupe;l.pression=0;
+        l.jours=0;l.attaque='';delete l.coupe;delete l.liaison;l.pression=0;
       }
     }
     return d;
@@ -167,6 +185,18 @@ function installer(lignes,test,routes,crise){
   const perte=n=>n.fort?3:n.pont?2:profils.get(n.province).perteOuverte;
   const cout=l=>l.niveau===1?40:l.niveau===2?70:0;
   function action(req){
+    if(req.action==='secours'){
+      const lieu=sites.find(n=>n.id===req.id);
+      if(!lieu||ME()!=='fra')return 'Secours réservés à la France.';
+      const d=donnees(),civil=d.fronts[lieu.province];
+      if(!civil||!aider(civil))return 'Aide déjà versée ou province rétablie.';
+      if(!(S.gold.fra>=15))return 'Il faut 15 or pour envoyer des secours.';
+      S.gold.fra-=15;
+      civil.stabilite=Math.min(100,civil.stabilite+12);
+      civil.population=Math.min(100,civil.population+4);
+      civil.secours=30;
+      return d.nouvelle=lieu.province+' · secours pour 30 jours.';
+    }
     const n=secondaires.find(s=>s.id===req.id);
     if(!n?.fort)return 'Seules les places fortes secondaires peuvent recevoir un renfort.';
     const d=donnees(),l=d.lieux[n.id];
@@ -196,6 +226,49 @@ function installer(lignes,test,routes,crise){
     if(!territoires.has(n.province))territoires.set(n.province,[]);
     territoires.get(n.province).push(n);
   }
+  // L'influence ne transfère jamais le contrôle. Le rayon de capture reste
+  // de 4 km et une armée en marche ne peut investir une place.
+  function influence(){
+    const carte=new Map();
+    for(const a of S.armies){
+      if(a.g||a.ship||a.dead||a.inG||a.mut||!a.units?.length||!isMajor(a.side))continue;
+      if(a.side!=='fra'&&!atWar('fra',a.side))continue;
+      const hommes=a.units.reduce((total,u)=>total+u.men,0);
+      if(hommes<100)continue;
+      const points=(a.side==='fra'?1:-1)*(hommes>=3000?3:hommes>=1000?2:1);
+      for(const n of prochesDe(a.x,a.y,18))carte.set(n.id,(carte.get(n.id)||0)+points);
+    }
+    for(const [id,points] of carte)carte.set(id,Math.max(-3,Math.min(3,points)));
+    return carte;
+  }
+  // Un fort bénéficie de 50 hommes d'appui au premier contact et pendant
+  // le siège (les relais intermédiaires peuvent encore être interrompus).
+  function soutien(n,l,r,points){
+    if(l.pays!=='fra'||n.chef)return 0;
+    const lien=l.attaque?l.liaison:r.infos.get(n.id).rempart;
+    const actif=lien?.length&&lien.slice(1).every(v=>r.lignes.has(v));
+    return (actif?50:0)+Math.max(0,points)*10;
+  }
+  const vie=()=>({joursFront:0,accalmie:0,stabilite:100,population:100,secours:0});
+  const aider=c=>!c.secours&&(c.stabilite<100||c.population<100);
+  function evolution(c,phase,points){
+    if(phase.nom!=='Sûre'){
+      c.joursFront++;
+      c.accalmie=0;
+      const intensite=1+phase.surcout;
+      // Les secours préviennent le déplacement des foyers. La présence
+      // amie atténue l'usure journalière, la pression adverse l'accroît.
+      c.stabilite=Math.max(0,c.stabilite-Math.max(0,intensite-Math.sign(points)-(c.secours?1:0)));
+      if(!c.secours&&c.joursFront%5===0)c.population=Math.max(40,c.population-intensite);
+    }else{
+      if(c.joursFront&&++c.accalmie>=7)c.joursFront=c.accalmie=0;
+      c.stabilite=Math.min(100,c.stabilite+1+(c.secours?1:0));
+      if(c.secours||Math.floor(S.day)%3===0)c.population=Math.min(100,c.population+1);
+    }
+    if(c.secours)c.secours--;
+  }
+  const trouble=(c,phase)=>phase.nom==='Sûre'?0:
+    Number(c.stabilite<75)+Number(c.population<90);
   function phases(d){
     const resultats=new Map();
     for(const [province,groupe] of territoires){
@@ -219,11 +292,12 @@ function installer(lignes,test,routes,crise){
     return resultats;
   }
   function etat(){
-    const d=donnees(),lieux={},regions={},provinces={},reseauLocal=reseau(d);
+    const d=donnees(),lieux={},regions={},provinces={},reseauLocal=reseau(d),forces=influence();
     for(const n of sites){
       const l=n.chef?{...initial(),pays:ownerN(NI[n.id])||'fra',attaque:S.siege[n.id]?.side||'',jours:Math.floor(S.siege[n.id]?.d||0)}:d.lieux[n.id];
       const occupe=l.pays!=='fra';
-      lieux[n.id]={...l,...reseauLocal.infos.get(n.id),cout:cout(l),fort:n.fort,garnison:n.chef?0:garnison(n,l),duree:n.chef?(S.siege[n.id]?.need||0):duree(n,l,reseauLocal),
+      const points=forces.get(n.id)||0;
+      lieux[n.id]={...l,...reseauLocal.infos.get(n.id),influence:points,appui:soutien(n,l,reseauLocal,points),cout:cout(l),fort:n.fort,garnison:n.chef?0:garnison(n,l),duree:n.chef?(S.siege[n.id]?.need||0):duree(n,l,reseauLocal),
         occupe,nation:sideName(l.pays),assaillant:l.attaque?sideName(l.attaque):''};
       for(const [table,cle] of [[regions,n.region],[provinces,n.province]]){
         const t=table[cle]??={poids:{},total:0,occupes:0,sieges:0,perte:0,isoles:0,surcout:0};
@@ -246,8 +320,10 @@ function installer(lignes,test,routes,crise){
       const p=provinces[nom];
       p.phase=phase.nom;
       p.surcout=phase.surcout;
-      p.perte+=phase.surcout;
-      regions[phase.region].perte+=phase.surcout;
+      const c=d.fronts[nom]||vie();
+      Object.assign(p,c,{aidePossible:ME()==='fra'&&aider(c),trouble:trouble(c,phase)});
+      p.perte+=phase.surcout+p.trouble;
+      regions[phase.region].perte+=phase.surcout+p.trouble;
       regions[phase.region].surcout+=phase.surcout;
     }
     return {lieux,regions,provinces,nouvelle:d.nouvelle,renforts:secondaires.filter(n=>d.lieux[n.id].pays===ME()&&d.lieux[n.id].renfort).length};
@@ -255,6 +331,7 @@ function installer(lignes,test,routes,crise){
   // Une armée immobile n'investit que la localité la plus proche.
   function jour(){
     const d=donnees(),avant=reseau(d),forces=new Map(),proximites=[];
+    const points=influence();
     const presence=(id,pays,nombre)=>{
       if(!forces.has(id))forces.set(id,{});
       const f=forces.get(id);
@@ -276,9 +353,10 @@ function installer(lignes,test,routes,crise){
       const l=d.lieux[n.id],f=forces.get(n.id)||{};
       const ennemi=Object.keys(f).filter(o=>o!==l.pays&&atWar(o,l.pays)&&
         (o==='fra'||atWar(o,'fra'))).sort((a,b)=>f[b]-f[a]||a.localeCompare(b))[0];
-      if(ennemi&&f[ennemi]>garnison(n,l)+(f[l.pays]||0)){
+      if(ennemi&&f[ennemi]>garnison(n,l)+(f[l.pays]||0)+soutien(n,l,avant,points.get(n.id)||0)){
         l.pression=f[ennemi];
         if(l.attaque!==ennemi){
+          if(n.fort&&l.pays==='fra')l.liaison=avant.infos.get(n.id).rempart;
           l.coupe=n.fort&&l.pays==='fra'&&!avant.lignes.has(n.id);
           l.attaque=ennemi;l.jours=0;
           d.nouvelle=(n.fort?'Siège de ':'Occupation en cours à ')+n.nom+' · '+sideName(ennemi)+'.';
@@ -291,11 +369,17 @@ function installer(lignes,test,routes,crise){
       }else if(l.attaque){
         l.pression=0;
         l.jours=Math.max(0,l.jours-2);
-        if(!l.jours){l.attaque='';delete l.coupe;d.nouvelle='L’investissement de '+n.nom+' est levé.'}
+        if(!l.jours){l.attaque='';delete l.coupe;delete l.liaison;d.nouvelle='L’investissement de '+n.nom+' est levé.'}
       }
       if(d.lieux[n.id].pays!=='fra')d.dette+=perte(n);
     }
-    for(const p of phases(d).values())d.dette+=p.surcout;
+    for(const [nom,p] of phases(d)){
+      if(p.nom==='Sûre'&&!d.fronts[nom])continue;
+      const c=d.fronts[nom]??=vie();
+      const pression=territoires.get(nom).reduce((s,n)=>s+(points.get(n.id)||0),0);
+      evolution(c,p,pression);
+      d.dette+=p.surcout+trouble(c,p);
+    }
     if(d.dette>=30){
       const cout=Math.floor(d.dette/30);
       S.gold.fra-=Math.min(cout,Math.max(0,S.gold.fra));

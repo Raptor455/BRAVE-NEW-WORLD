@@ -250,6 +250,6 @@ func fiche(v,a,n,c):
 	v.bouton(Rect2(40,484,80,29),"p180:voisins","Défense" if voisins else "Voisins",voisins,14)
 	v.bouton(Rect2(124,484,86,29),"p180:profil","Défense" if profil else "Province",profil,14)
 	v.bouton(Rect2(214,484,67,29),"p180:ligne","Ligne" if d.get("relie",false) else "Centrer",false,13)
-	v.bouton(Rect2(285,484,97,29),"p180:local","Approcher",false,14)
+	v.bouton(Rect2(285,484,97,29),"p180:vie","Front",false,14)
 	if not u.is_empty():
 		v.bouton(Rect2(40,521,342,38),"p180:ordre","Préparer la marche",true,15)

@@ -76,15 +76,17 @@ func visibles(rect: Rect2):
 			for k in index_axes.get(cle,[]):
 				if not vus.has(k):
 					vus[k]=true
-					segments.append(axes[k])
+					segments.append(axes[k] if k<axes.size() else europe.axes[k-axes.size()])
 	ids.sort()
 	for i in ids:
 		proches.append(liste[i])
 const CADRE := Rect2(22,170,378,405)
+var europe:=preload("res://europe240.gd").new()
+var vie:=preload("res://ligne230.gd").new()
 var fronts:=preload("res://fronts220.gd").new()
 var missions:=preload("res://missions200.gd").new()
 var places:=preload("res://places190.gd").new()
-const SELECTEUR := Rect2(1179,592,399,50)
+const SELECTEUR := Rect2(1106,592,472,50)
 var gravure:=preload("res://bourgs180.gd").new()
 var lieux:={}
 var liste:=[]
@@ -118,6 +120,7 @@ func preparer(j):
 	var donnees: Array=j.campagne.get("lieux",[])
 	if is_same(source,donnees) or donnees.is_empty():
 		return
+	vie.fermer()
 	source=donnees
 	fronts.ouvert=false
 	lieux.clear()
@@ -172,6 +175,11 @@ func preparer(j):
 			a.voisins.append(b.id)
 			b.voisins.append(a.id)
 
+	europe.inscrire(j,self)
+
+func site(id: String) -> Dictionary:
+	return lieux[id] if lieux.has(id) else europe.lieux.get(id,{})
+
 func minimal(a: String,b: String) -> String:
 	return a+"/"+b if a<b else b+"/"+a
 
@@ -203,13 +211,21 @@ func construire(j):
 	for n in lieux.values():
 		var pos: Vector2=(n.p-CONTOUR.position)/pas
 		var indice:=noms.find(n.province)
-		for y in range(maxi(0,int(pos.y)-18),mini(taille.y,int(pos.y)+20)):
-			for x in range(maxi(0,int(pos.x)-18),mini(taille.x,int(pos.x)+20)):
-				var d:=Vector2(x+.5,y+.5).distance_squared_to(pos)
+		for y in range(maxi(0,int(pos.y)-18),mini(taille.y,int(pos.y)+19)):
+			var dy:=y+.5-pos.y
+			var rayon:=sqrt(maxf(0.,324.-dy*dy))
+			for x in range(maxi(0,floori(pos.x-rayon)),mini(taille.x,ceili(pos.x+rayon))):
+				var dx:=x+.5-pos.x
+				var d:=dx*dx+dy*dy
 				var k:=x+y*taille.x
 				if d<324 and d<distances[k]:
 					distances[k]=d
 					indices[k]=indice
+	var geo=j.terrain.geo
+	var proprietaires=geo.references.proprietaires
+	var grille: Image=geo.provinces
+	var eau=geo.eau
+	var coin:=Vector2(geo.coin*geo.COTE)
 	for y in range(1,taille.y):
 		for x in range(1,taille.x):
 			var k:=x+y*taille.x
@@ -217,8 +233,15 @@ func construire(j):
 			if indice<0:
 				continue
 			var pos:=CONTOUR.position+Vector2(x+.5,y+.5)*pas
-			var parcelle: int=j.terrain.geo.point(pos).get("province",-1)
-			if parcelle<0 or parcelle>=j.terrain.geo.references.proprietaires.size() or j.terrain.geo.references.proprietaires[parcelle]!="fra":
+			# Cette vue ne lit que la propriété et la terre, sans échantillonner le relief.
+			var km: Vector2=geo.km(pos)
+			var pixel:=grille.get_pixel(int(km.x/3.),int(km.y/3.))
+			var parcelle:=pixel.r8+pixel.g8*256-1
+			if parcelle<0 or parcelle>=proprietaires.size() or proprietaires[parcelle]!="fra":
+				continue
+			var local:=km-coin
+			var terre: bool=eau.get_pixel(int(local.x*2),int(local.y*2)).r>.5 if eau!=null and Rect2(0,0,1152,1152).has_point(local) else pixel.b>.5
+			if not terre:
 				continue
 			var bord: bool=indice!=indices[k-1] or indice!=indices[k-taille.x]
 			image.set_pixel(x,y,Color("392f38aa") if bord else couleurs[indice])
@@ -256,9 +279,7 @@ func fond(v):
 	var z: float=t.zoom
 	centre=t.centre
 	echelle=z
-	if not CONTOUR.intersects(Rect2(centre-Vector2(850,480)/z,Vector2(1700,960)/z)):
-		return
-	if administratif:
+	if administratif and not europe.ouvert and CONTOUR.intersects(Rect2(centre-Vector2(850,480)/z,Vector2(1700,960)/z)):
 		if not calque:
 			construire(j)
 		var cadre:=Rect2(t.ecran(CONTOUR.position),Vector2(calque.get_size())*PAS*z)
@@ -268,7 +289,7 @@ func fond(v):
 		return
 	visibles(Rect2(centre-Vector2(850,480)/z,Vector2(1700,960)/z))
 	if z<2. or not t.paysage.routes:
-		fronts.tracer(v,self,j.campagne.get("controle190",{}))
+		flux(v,j)
 		return
 	var visible:=Rect2(-5,75,1610,830)
 	for paire in segments:
@@ -288,7 +309,17 @@ func fond(v):
 			v.draw_dashed_line(p,q,Color("523d31b8"),2,5)
 			v.draw_dashed_line(p,q,Color("f5d69eaa"),1.,5)
 
-	fronts.tracer(v,self,j.campagne.get("controle190",{}))
+	flux(v,j)
+
+func flux(v,j):
+	var c: Dictionary=j.campagne.get("controle190",{})
+	if choix=="" and not administratif and not missions.ouvert:
+		return
+	if europe.lieux.has(choix) or (europe.ouvert and administratif) or (missions.ouvert and j.campagne.pays!="fra"):
+		c=j.campagne.get("europe240",{})
+	fronts.tracer(v,self,c)
+	if vie.ouvert and c.get("lieux",{}).has(choix):
+		vie.tracer(v,self,site(choix),c.lieux[choix])
 
 func symboles(v):
 	var j=v.jeu
@@ -298,7 +329,7 @@ func symboles(v):
 	var z: float=t.zoom
 	if z<1.4 and not administratif:
 		return
-	if z>=1.4 and not CONTOUR.intersects(Rect2(centre-Vector2(850,480)/z,Vector2(1700,960)/z)):
+	if proches.is_empty() and not administratif:
 		return
 	var pris:=Obstacles.new()
 	pris.append_array(v.bourgs.obstacles(v))
@@ -313,9 +344,15 @@ func symboles(v):
 	var zones:=[]
 	var c: Dictionary=j.campagne.get("controle190",{})
 	var etats: Dictionary=c.get("lieux",{})
-	var ravitaillement: Array=etats.get(choix,{}).get("ligne",[])
+	var exterieurs: Dictionary=j.campagne.get("europe240",{}).get("lieux",{})
+	var ravitaillement: Array=etats.get(choix,exterieurs.get(choix,{})).get("ligne",[])
+	var rempart: Array=etats.get(choix,exterieurs.get(choix,{})).get("rempart",[]) if vie.ouvert else []
 	var objectif: String=missions.active(j).get("cible","")
-	if administratif and z<1.4:
+	if administratif and europe.ouvert and choix=="" and z<3.6 and j.campagne.has("europe240"):
+		europe.reperes(v,self,pris)
+		if z<1.4:
+			return
+	if administratif and not europe.ouvert and z<1.4:
 		for k in REGIONS:
 			var pos: Vector2=t.ecran(limites[k].get_center())
 			var nom: String="AUVERGNE" if k=="auvergne" else REGIONS[k].to_upper()
@@ -330,7 +367,7 @@ func symboles(v):
 					break
 		temps_us=Time.get_ticks_usec()-debut_us
 		return
-	if administratif and z<3.6:
+	if administratif and not europe.ouvert and z<3.6:
 		var ordre:=provinces.keys()
 		ordre.sort_custom(func(a,b):return c.get("provinces",{}).get(a,{}).get("conteste",false) and not c.get("provinces",{}).get(b,{}).get("conteste",false))
 		for province in ordre:
@@ -351,8 +388,8 @@ func symboles(v):
 	if administratif and z<2.:
 		return
 	for n in proches:
-		var d: Dictionary=etats.get(n.id,{})
-		var marque: bool=n.id in ravitaillement or not d.get("relie",true) or n.id==choix or n.id==objectif or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
+		var d: Dictionary=etats.get(n.id,{}) if n.pays=="fra" else exterieurs.get(n.id,{})
+		var marque: bool=n.id in rempart or n.id in ravitaillement or not d.get("relie",true) or n.id==choix or n.id==objectif or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
 		if not champ.has_point(n.p) or (not marque and z<SEUIL[n.genre]):
 			continue
 		var p: Vector2=t.ecran(n.p)
@@ -366,7 +403,8 @@ func symboles(v):
 		gravure.dessiner(v,p,n.genre,n.bien,taille,marque or j.survol=="lieu180:"+n.id)
 		if n.id==objectif:
 			missions.reperer(v,p,taille)
-		fronts.signaler(v,p,d,taille)
+		if not d.get("relie",true):
+			fronts.signaler(v,p,d,taille)
 		places.fanion(v,p,d,taille)
 		if d.get("fort",false) or d.get("occupe",false) or d.get("attaque","")!="":
 			pris.append(Rect2(p+Vector2(taille*.44,-taille*.44)-Vector2(10,10),Vector2(20,22)))
@@ -408,6 +446,7 @@ func panneau(v):
 	if not dispo(j) or j.cartes.trouve or j.cartes.mesurer or j.couronnes.visible or j.aide or j.fiche or j.session.ouverte or j.registre.ouvert or j.marche or j.bataille.visible:
 		return
 	v.ecrin(SELECTEUR)
+	v.bouton(Rect2(1115,601,69,32),"p180:europe","Pays",europe.ouvert and administratif and not fronts.ouvert,13)
 	var delegue:=not missions.active(j).is_empty()
 	v.bouton(Rect2(1188,601,92,32),"p180:mode","Provinces · Z",administratif,13)
 	v.bouton(Rect2(1284,601,59,32),"p180:region","Région",false,13)
@@ -417,6 +456,8 @@ func panneau(v):
 		if r.occupes or r.sieges:
 			crise=true
 			break
+	if j.campagne.pays!="fra":
+		crise=j.campagne.get("europe240",{}).get("pays",{}).get(j.campagne.pays,{}).get("conteste",false)
 	v.bouton(Rect2(1401,601,63,32),"p180:fronts","Fronts !" if crise else "Fronts",fronts.ouvert and administratif and choix=="",13)
 	v.bouton(Rect2(1468,601,100,32),"m200:ouvrir","Délégué · W" if delegue else "Missions · W",missions.ouvert or delegue,13)
 	if not j.cartes.examen.is_empty() or not j.projet.is_empty():
@@ -434,10 +475,17 @@ func panneau(v):
 	var c: Dictionary=j.campagne.get("controle190",{})
 	if c.get("regions",{}).is_empty():
 		v.mot(Vector2(41,230),"Chargement des provinces…",17,v.IVOIRE,v.texte)
+	elif europe.lieux.has(choix) and j.campagne.has("europe240"):
+		var etat: Dictionary=j.campagne.europe240
+		europe.fiche(v,self,europe.lieux[choix],etat.lieux[choix],etat)
+	elif choix=="" and europe.ouvert and not fronts.ouvert and j.campagne.has("europe240"):
+		europe.atlas(v,self,j.campagne.europe240)
 	elif choix=="" and fronts.ouvert:
-		fronts.panneau(v,self,c)
+		fronts.panneau(v,self,c if j.campagne.pays=="fra" else j.campagne.europe240)
 	elif choix=="":
 		places.resume(v,self,c)
+	elif vie.ouvert and c.lieux.has(choix):
+		vie.panneau(v,self,lieux[choix],c.lieux[choix],c.provinces[lieux[choix].province])
 	elif c.lieux.has(choix):
 		places.fiche(v,self,lieux[choix],c)
 
@@ -451,21 +499,27 @@ func liaisons(v,n,y: int):
 		v.bouton(Rect2(347,y,36,63),"p180:plus","›",false,20)
 
 func montrer(j,id: String,placer:=false):
-	if not lieux.has(id):
+	if site(id).is_empty():
 		return
+	europe.confirmer=false
+	europe.ouvert=europe.lieux.has(id)
+	if europe.ouvert:
+		administratif=false
+		secteur=""
 	j.suivi=false
 	j.cartes.effacer()
 	j.annuler()
 	missions.ouvert=false
 	choix=id
+	vie.fermer()
 	places.voisins=false
 	places.profil=false
 	places.confirmation=false
 	if placer:
-		j.terrain.situer(lieux[id].p,8.)
+		j.terrain.situer(site(id).p,8.)
 
 func proposer(j,id: String):
-	var n: Dictionary=lieux[id]
+	var n: Dictionary=site(id)
 	if n.genre=="chef":
 		j.proposer(id)
 	else:
@@ -478,6 +532,15 @@ func action(j,k: String):
 	preparer(j)
 	j.cartes.effacer()
 	j.suivi=false
+	if k=="europe" or k.begins_with("pays/"):
+		var pays:=k.trim_prefix("pays/") if k!="europe" else ""
+		if pays=="" or europe.groupes.has(pays):
+			europe.choisir(j,self,pays)
+		return
+	if k in REGIONS or k in ["fermer","fronts","mode","royaume"]:
+		europe.ouvert=false
+	if k in REGIONS or k in ["fermer","fronts","mode","royaume","ordre"]:
+		vie.fermer()
 	if k in REGIONS or k in ["mode","royaume","fermer"]:
 		fronts.ouvert=false
 	if k in REGIONS:
@@ -493,6 +556,21 @@ func action(j,k: String):
 	if k in ["mode","royaume"]:
 		missions.ouvert=false
 	match k:
+		"eutravaux","euannuler":
+			europe.confirmer=k=="eutravaux"
+		"euconfirmer":
+			if europe.confirmer and europe.lieux.has(choix) and j.pont.pret and not j.campagne.arret:
+				europe.confirmer=false
+				j.pont.ajouter({"type":"europe240","id":choix,"action":"ameliorer"})
+		"vie":
+			vie.ouvert=not vie.ouvert
+			vie.confirmer=false
+		"secours","annuleraide":
+			vie.confirmer=k=="secours"
+		"verser":
+			if vie.ouvert and vie.confirmer and not site(choix).is_empty() and j.pont.pret and not j.campagne.arret:
+				vie.confirmer=false
+				j.pont.ajouter({"type":"controle190" if lieux.has(choix) else "europe240","id":choix,"action":"secours"})
 		"fronts":
 			var fermer: bool=fronts.ouvert and administratif and choix==""
 			missions.ouvert=false
@@ -502,28 +580,32 @@ func action(j,k: String):
 			choix=""
 			secteur=""
 			if not fermer:
-				var c: Dictionary=j.campagne.get("controle190",{})
+				var pays: String=j.campagne.pays
+				if pays!="fra":
+					europe.choisir(j,self,pays)
+					fronts.ouvert=true
+				var c: Dictionary=j.campagne.get("controle190" if pays=="fra" else "europe240",{})
 				if c.has("lieux"):
-					fronts.actualiser(self,c)
+					fronts.actualiser(self,c,pays)
 					if not fronts.alertes.is_empty():
-						j.terrain.situer(lieux[fronts.alertes[0]].p,6.)
-					else:
+						j.terrain.situer(site(fronts.alertes[0]).p,6.)
+					elif pays=="fra":
 						j.terrain.situer([-90,235],.66)
 		"secourir":
-			if j.campagne.pays=="fra" and not fronts.alertes.is_empty() and missions.active(j).is_empty():
+			if not fronts.alertes.is_empty() and missions.active(j).is_empty():
 				var id: String=fronts.alertes[0]
 				missions.agir(j,self,"ouvrir")
 				if missions.ouvert:
 					missions.agir(j,self,"rouvrir")
-					missions.agir(j,self,lieux[id].region)
+					missions.agir(j,self,lieux[id].region if lieux.has(id) else europe.lieux[id].province)
 		"frontsuite":
 			fronts.page+=1
 		"ligne":
-			if lieux.has(choix):
-				var etat: Dictionary=j.campagne.controle190.lieux[choix]
-				var zone:=Rect2(lieux[choix].p,Vector2.ZERO)
+			if not site(choix).is_empty():
+				var etat: Dictionary=j.campagne.controle190.lieux[choix] if lieux.has(choix) else j.campagne.europe240.lieux[choix]
+				var zone:=Rect2(site(choix).p,Vector2.ZERO)
 				for id in etat.get("ligne",[]):
-					zone=zone.expand(lieux[id].p)
+					zone=zone.expand(site(id).p)
 				var z:=clampf(minf(850./(zone.size.x+48.),505./(zone.size.y+46.)),1.45,8.)
 				j.terrain.situer(zone.get_center()-Vector2(42.,-8.)/z,z)
 		"renforcer","retirer","voisins","provinces","suivant","profil","ameliorer","confirmer","annuler":
@@ -540,10 +622,10 @@ func action(j,k: String):
 			choix=""
 			administratif=false
 		"local","region":
-			var p: Vector2=j.terrain.centre if choix=="" else lieux[choix].p
+			var p: Vector2=j.terrain.centre if choix=="" else site(choix).p
 			j.terrain.situer(p,6. if k=="region" else (18. if j.terrain.zoom>=8. else 10.))
 		"ordre":
-			if lieux.has(choix):
+			if not site(choix).is_empty():
 				proposer(j,choix)
 		"plus":
 			logements[choix]=int(logements.get(choix,0))+4 if int(logements.get(choix,0))+4<lieux[choix].voisins.size() else 0

@@ -176,6 +176,7 @@ function installer() {
     }
     if(pilote190())r.missions200=window.missions200.etat();
     if(pilote190()&&(complet||bilan190)){
+      r.europe240=window.europe240.etat();
       r.controle190=instantane210||window.controle190.etat();
       instantane210=null;
       bilan190=false;
@@ -243,6 +244,13 @@ function installer() {
       if(resultat.refus)return {schema:1,...resultat};
       return {...etat(false),...resultat};
     }
+    if(req.type==='europe240'||req.type==='exercice240'){
+      if(!pilote190()||(req.type==='exercice240'&&!window.exercice240))
+        return {schema:1,refus:'Atlas réservé aux couronnes en solo.'};
+      const message190=req.type==='exercice240'?(window.exercice240(),'Tamise · Kingston occupée'):window.europe240.action(req);
+      bilan190=true;
+      return {...etat(false),message190};
+    }
     if(req.type==='exercice220'&&pilote190()&&window.exercice220){
       window.exercice220();
       bilan190=true;
@@ -286,6 +294,7 @@ function installer() {
         try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
         if(pilote190()&&Math.floor(S.day)>jour){
           window.controle190.jour();
+          window.europe240.jour();
           if(!S.cur&&!S.over&&!NAVQ.length){
             instantane210=window.controle190.etat();
             window.missions200.jour(instantane210);
@@ -307,6 +316,7 @@ function installer() {
 }
 async function connecter({ev,page}){
   await ev(require('./controle190.cjs').source());
+  await ev(require('./europe240.cjs').source());
   await ev('('+require('./missions200.cjs').installer+')()');
   await ev('('+installer+')()');
   await ev('('+require('./itineraires.cjs').installer+')()');

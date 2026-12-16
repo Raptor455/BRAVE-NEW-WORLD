@@ -9,6 +9,15 @@ function installer(){
     if(!secteurs.has(n.region))secteurs.set(n.region,[]);
     secteurs.get(n.region).push(n);
   }
+  // Le nom de province figure tel quel dans les missions sauvegardées.
+  const provinces=new Map();
+  for(const n of window.europe240?.secondaires||[]){
+    if(!['ang','esp','por','hol'].includes(n.origine))continue;
+    if(!provinces.has(n.province))provinces.set(n.province,[]);
+    provinces.get(n.province).push(n);
+    lieux.set(n.id,n);
+  }
+  const nationale=(side,nom)=>provinces.get(nom)?.[0].origine===side;
   const seine=sites.filter(n=>n.pont&&n.bien==='Seine');
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const terrestre=a=>a&&!a.dead&&!a.g&&!a.ship&&!a.bande&&a.units?.length;
@@ -58,7 +67,8 @@ function installer(){
   }
   function candidats(a,m,controle,ia){
     const propositions=[],effectif=hommes(a),lignes=m.action==='rouvrir';
-    const possibles=ia?window.controle190.prochesDe(a.x,a.y,90):m.action==='seine'?seine:secteurs.get(m.region)||[];
+    const possibles=ia?window.controle190.prochesDe(a.x,a.y,90):m.action==='seine'?seine:
+      nationale(a.side,m.region)?provinces.get(m.region):secteurs.get(m.region)||[];
     if(!possibles.length)return [];
     const affectations=reservations(a,ia);
     for(const n of possibles){
@@ -72,14 +82,14 @@ function installer(){
       let priorite,raison;
       if(ami&&l.attaque&&m.action!=='reprendre'){
         priorite=5;raison='Secourir une garnison assiégée';
-      }else if(!ami&&atWar(a.side,l.pays)&&(a.side==='fra'||atWar(a.side,'fra'))){
+      }else if(!ami&&atWar(a.side,l.pays)&&(a.side===(n.origine||'fra')||atWar(a.side,n.origine||'fra'))){
         if(effectif<=l.garnison)continue;
         if(m.action==='defendre'&&!l.occupe)continue;
         priorite=n.fort?4:n.pont?3:2;
         raison=n.fort?(l.occupe?'Reprendre une place forte occupée':'Investir une place forte'):
           n.pont?'Rétablir le contrôle du passage':'Libérer une localité occupée';
       }else if(!ia&&!lignes&&ami&&m.action!=='reprendre'&&(n.fort||n.pont)){
-        priorite=1;raison=n.fort?'Garder une place forte':'Protéger le passage de la Seine';
+        priorite=1;raison=n.fort?'Garder une place forte':n.origine?'Garder un passage':'Protéger le passage de la Seine';
       }else continue;
       const souverain=ownerAt(n.x,n.y);
       if(souverain&&souverain!==a.side&&!atWar(a.side,souverain))continue;
@@ -128,21 +138,22 @@ function installer(){
       manuel(a);
       return {message200:'Commandement manuel rétabli.'};
     }
-    if(req.action==='rouvrir'&&a.side!=='fra')return {refus:'Ce réseau dépend de la Couronne française.'};
+    const europe=nationale(a.side,req.region);
     if(!['defendre','reprendre','rouvrir','seine'].includes(req.action)||
-      (req.action==='seine'?req.region!=='seine':!secteurs.has(req.region)))
+      (a.side==='fra'?(req.action==='seine'?req.region!=='seine':!secteurs.has(req.region)):
+        req.action==='seine'||!europe))
       return {refus:'Objectif de campagne inconnu.'};
     if(!disponible(a))return {refus:'Armée indisponible.'};
     if(a.legs.length&&(!avant||!memeTrajet(a,avant)))return {refus:'Ordonnez d’abord une halte.'};
     S.missions200??={};
     const m={action:req.action,region:req.region,cible:avant?.cible||'',etat:'',raison:''};
-    decider(a,m,window.controle190.etat().lieux);
+    decider(a,m,(europe?window.europe240:window.controle190).etat().lieux);
     S.missions200[a.id]=m;
     return {message200:a.name+' · '+m.etat+' · '+(lieux.get(m.cible)?.nom||m.raison)};
   }
   function jour(synthese){
     etat();
-    let controle=synthese?.lieux;
+    let controle=synthese?.lieux,europe;
     const situation=()=>controle??=window.controle190.etat().lieux;
     const ia={};
     S.ia200??={};
@@ -150,7 +161,7 @@ function installer(){
       if(!terrestre(a))continue;
       if(a.side===ME()){
         const m=S.missions200?.[a.id];
-        if(m)decider(a,m,situation());
+        if(m)decider(a,m,nationale(a.side,m.region)?(europe??=window.europe240.etat().lieux):situation());
         continue;
       }
       if(!aiRun(a.side))continue;
