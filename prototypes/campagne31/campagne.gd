@@ -217,6 +217,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 		registre.depeches.relever(self,r)
 	campagne.merge(r,true)
 	vue.pilote.places.reception(self,r)
+	vue.pilote.missions.reception(self,r)
 	if cmd.type not in ["depart","guide"]:
 		depart.recevoir(cmd,r)
 	buts.recevoir(cmd,r)
@@ -231,7 +232,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			continue
 		var id := int(u.id)
 		var ancien: Dictionary = troupes.get(id,{})
-		if not ancien.is_empty() and u.route.is_empty() and ancien.route.size()>0 and not r.has("halte"):
+		if not ancien.is_empty() and u.route.is_empty() and ancien.route.size()>0 and not r.has("halte") and cmd.type!="mission200" and not campagne.get("missions200",{}).has(str(id)):
 			var lieu: String = villes[u.lieu].nom if villes.has(u.lieu) else "en chemin"
 			annoncer(u.nom + (" à " if u.lieu==ancien.vers else " arrêté · ")+lieu+"   ·   "+r.date,6)
 			journal.append({"jour":r.jour,"arrivee":u.lieu,"id":id,"nom":u.nom,"position":u.p,
@@ -367,11 +368,15 @@ func confirmer():
 	annuler()
 
 func action(cle: String):
+	if cle.begins_with("m200:"):
+		vue.pilote.missions.agir(self,vue.pilote,cle.substr(5))
+		return
 	if cle.begins_with("p180:"):
 		vue.pilote.action(self,cle.substr(5))
 		return
 	if cle in ["couronnes","bureaux","major160","recruter160","chercher","mesurer","paris","rouen","lyon","europe","atlas","marine","etapes"]:
 		vue.pilote.choix=""
+		vue.pilote.missions.ouvert=false
 	if cle=="depeches160":
 		registre.ouvrir(self)
 		registre.depeches.actif=true
@@ -601,13 +606,16 @@ func _input(event):
 		match event.keycode:
 			KEY_ESCAPE:
 				if projet.is_empty():
-					if vue.pilote.choix!="":
+					if vue.pilote.missions.ouvert:
+						vue.pilote.missions.ouvert=false
+					elif vue.pilote.choix!="":
 						vue.pilote.choix=""
 					else:
 						vue.pilote.administratif=false
 				# Invalider aussi une réponse du moteur encore en transit.
 				annuler()
 				suivi=false
+			KEY_W: action("m200:ouvrir")
 			KEY_Z: action("p180:mode")
 			KEY_ENTER,KEY_KP_ENTER: confirmer()
 			KEY_TAB: autre()
@@ -723,6 +731,7 @@ func _input(event):
 							lieu = n.id
 							distance = d
 				vue.pilote.choix=""
+				vue.pilote.missions.ouvert=false
 				if lieu!="" and villes.has(lieu):
 					if couronnes.visible and event.button_index==MOUSE_BUTTON_LEFT and not event.double_click and villes[lieu].get("pays","")==campagne.pays and not couronnes.attente:
 						couronnes.ouvrir(112,lieu)

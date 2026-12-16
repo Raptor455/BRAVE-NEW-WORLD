@@ -2,6 +2,75 @@
 // La carte ne décide ni de la vitesse ni du passage. Chaque tronçon est
 // calculé avec les fonctions de la campagne, au moment de l'ordre.
 function installer(){
+  const longueur=(origine,legs)=>{
+    let km=0,avant=origine;
+    for(const l of legs){km+=Math.hypot(avant.x-l.x,avant.y-l.y);avant=l}
+    return km;
+  };
+  // Les deux modes de commandement emploient le même réseau et les mêmes sorties.
+  window.route200=(a,b,localite)=>{
+    const calculer=b=>{
+      let direct=plan(a,b.x,b.y,b.i);
+      let sortie=null;
+      // Une localité exige une arrivée précise. Comparer les sorties de
+      // route praticables, avec les mêmes ponts, barrages et vitesses.
+      if(localite){
+        const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+        if(direct?.legs.length&&d(direct.legs.at(-1),b)>.1)direct=null;
+        if(!direct||longueur(a,direct.legs)>d(a,b)*1.45){
+          const candidats=[];
+          for(const e of EDGES){
+            if(!e.cv||e.type==='mer'||edgeClosed(e))continue;
+            let precedent=null;
+            for(const [x,y] of e.cv){
+              const p={x,y};
+              if(d(p,b)>80||(precedent&&d(p,precedent)<5))continue;
+              precedent=p;
+              candidats.push({p,e,score:d(a,p)+1.5*d(p,b)});
+            }
+          }
+          const essais=new Map();
+          let n=0;
+          for(const {p,e} of candidats.sort((u,v)=>u.score-v.score).slice(0,100)){
+            if((essais.get(e)||0)>=2||d(a,p)<.1)continue;
+            const fin=horsLegs(p.x,p.y,b.x,b.y);
+            if(!fin?.length||legsBlocked(p.x,p.y,fin))continue;
+            essais.set(e,(essais.get(e)||0)+1);
+            const debut=plan(a,p.x,p.y,null);
+            if(debut?.legs.length&&d(debut.legs.at(-1),p)<.001){
+              const legs=[...debut.legs,...fin],days=legsCost(a,a.x,a.y,legs);
+              if((!direct||days<direct.days)&&!legsBlocked(a.x,a.y,legs)){
+                direct={legs,days};
+                sortie={p,fin};
+              }
+            }
+            if(++n>=8)break;
+          }
+        }
+      }
+      return {direct,sortie};
+    };
+    let {direct,sortie}=calculer(b);
+    // À l'ouest de l'Orne, le grand réseau s'arrête avant le Cotentin.
+    // Essayer le relais de Bayeux, en contrôlant les deux parties du trajet.
+    if(localite&&!direct){
+      const [x,y]=laeaF(-.702,49.276);
+      if(Math.hypot(x-b.x,y-b.y)<90&&ownerAt(x,y)===a.side&&exKnown(a.side,x,y)){
+        const fin=horsLegs(x,y,b.x,b.y);
+        if(fin?.length&&!legsBlocked(x,y,fin)){
+          const relais=calculer({x,y,i:null});
+          if(relais.direct?.legs.length){
+            const legs=[...relais.direct.legs,...fin];
+            if(!legsBlocked(a.x,a.y,legs)){
+              direct={legs,days:legsCost(a,a.x,a.y,legs)};
+              sortie={p:relais.sortie?.p||{x,y},fin:[...(relais.sortie?.fin||[]),...fin]};
+            }
+          }
+        }
+      }
+    }
+    return {direct,sortie};
+  };
   window.itineraire36=(req,{chefs,villes,proj,date,etat,lon,lat,terrain,godot})=>{
     const refus=refus=>({schema:1,refus});
     const a=S.armies.find(u=>u.id===req.id);
@@ -14,12 +83,14 @@ function installer(){
       }else{
         if(a.camp||a.legs.length||a.inG||(a.at!=null&&ownerN(a.at)===a.side&&!N[a.at].col))
           return refus('Un camp nécessite une halte en campagne.');
+        window.missions200?.manuel(a);
         a.camp={t:S.day+1,ok:false,x:a.x,y:a.y};
         log(a.name+' établit un camp fortifié.');
       }
       return etat(false);
     }
     if(req.type==='halte'){
+      window.missions200?.manuel(a);
       a.legs=[];
       a.target=null;
       return {...etat(false),halte:a.id};
@@ -46,76 +117,12 @@ function installer(){
     if(a.mut)return refus('Les soldats refusent de marcher.');
     if(req.type==='ordre'&&req.jour!=null&&req.jour!==S.day)
       return refus('Le temps a avancé. Préparez à nouveau la marche.');
-    const longueur=(origine,legs)=>{
-      let km=0,avant=origine;
-      for(const l of legs){km+=Math.hypot(avant.x-l.x,avant.y-l.y);avant=l}
-      return km;
-    };
     const z=view.s;
     try{
       // Le rayon d'accroche des routes dépend du zoom du joueur, y compris
       // pour la seconde vérification déclenchée par Entrée.
       if(libre)view.s=req.zoom;
-      const calculer=b=>{
-        let direct=plan(a,b.x,b.y,b.i);
-        let sortie=null;
-        // Une localité exige une arrivée précise. Comparer les sorties de
-        // route praticables, avec les mêmes ponts, barrages et vitesses.
-        if(localite){
-          const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
-          if(direct?.legs.length&&d(direct.legs.at(-1),b)>.1)direct=null;
-          if(!direct||longueur(a,direct.legs)>d(a,b)*1.45){
-            const candidats=[];
-            for(const e of EDGES){
-              if(!e.cv||e.type==='mer'||edgeClosed(e))continue;
-              let precedent=null;
-              for(const [x,y] of e.cv){
-                const p={x,y};
-                if(d(p,b)>80||(precedent&&d(p,precedent)<5))continue;
-                precedent=p;
-                candidats.push({p,e,score:d(a,p)+1.5*d(p,b)});
-              }
-            }
-            const essais=new Map();
-            let n=0;
-            for(const {p,e} of candidats.sort((u,v)=>u.score-v.score).slice(0,100)){
-              if((essais.get(e)||0)>=2||d(a,p)<.1)continue;
-              const fin=horsLegs(p.x,p.y,b.x,b.y);
-              if(!fin?.length||legsBlocked(p.x,p.y,fin))continue;
-              essais.set(e,(essais.get(e)||0)+1);
-              const debut=plan(a,p.x,p.y,null);
-              if(debut?.legs.length&&d(debut.legs.at(-1),p)<.001){
-                const legs=[...debut.legs,...fin],days=legsCost(a,a.x,a.y,legs);
-                if((!direct||days<direct.days)&&!legsBlocked(a.x,a.y,legs)){
-                  direct={legs,days};
-                  sortie={p,fin};
-                }
-              }
-              if(++n>=8)break;
-            }
-          }
-        }
-        return {direct,sortie};
-      };
-      let {direct,sortie}=calculer(b);
-      // À l'ouest de l'Orne, le grand réseau s'arrête avant le Cotentin.
-      // Essayer le relais de Bayeux, en contrôlant les deux parties du trajet.
-      if(localite&&!direct){
-        const [x,y]=laeaF(-.702,49.276);
-        if(Math.hypot(x-b.x,y-b.y)<90&&ownerAt(x,y)===ME()&&exKnown(ME(),x,y)){
-          const fin=horsLegs(x,y,b.x,b.y);
-          if(fin?.length&&!legsBlocked(x,y,fin)){
-            const relais=calculer({x,y,i:null});
-            if(relais.direct?.legs.length){
-              const legs=[...relais.direct.legs,...fin];
-              if(!legsBlocked(a.x,a.y,legs)){
-                direct={legs,days:legsCost(a,a.x,a.y,legs)};
-                sortie={p:relais.sortie?.p||{x,y},fin:[...(relais.sortie?.fin||[]),...fin]};
-              }
-            }
-          }
-        }
-      }
+      const {direct,sortie}=window.route200(a,b,localite);
       if(!direct||!direct.legs.length)return refus('Aucun passage ouvert.');
       const via=req.via&&villes.find(n=>n.id===req.via);
       if(req.via&&(!via||via.i===b.i||via.i===a.at||ownerN(via.i)!==ME()))
@@ -172,6 +179,7 @@ function installer(){
       }
       const cible=via||sortie?.p||b;
       if(!order(a,cible.x,cible.y,cible.i))return refus('Le passage est désormais fermé.');
+      window.missions200?.manuel(a);
       if(sortie&&!via)a.legs.push(...sortie.fin);
       if(req.allure)a.pace=req.allure==='force'?'force':undefined;
       if(via){

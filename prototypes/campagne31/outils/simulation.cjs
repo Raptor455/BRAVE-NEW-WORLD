@@ -174,6 +174,7 @@ function installer() {
       r.segments53=segments();
       r.alerte130=window.alerte130?.()||'';
     }
+    if(pilote190())r.missions200=window.missions200.etat();
     if(pilote190()&&(complet||bilan190)){
       r.controle190=window.controle190.etat();
       bilan190=false;
@@ -234,6 +235,12 @@ function installer() {
     }
     if(req.type==='retourCombat'){masques.clear();dernierJour=-1;return etat(false)}
     if(S.cur||S.over||NAVQ.length)return etat(false);
+    if(req.type==='mission200'){
+      if(!pilote190())return {schema:1,refus:'Mission réservée aux couronnes en solo.'};
+      const resultat=window.missions200.action(req,chefs);
+      if(resultat.refus)return {schema:1,...resultat};
+      return {...etat(false),...resultat};
+    }
     if(req.type==='controle190'||req.type==='exercice190'){
       if(!pilote190()||(req.type==='exercice190'&&!window.exercice190))
         return {schema:1,refus:'Commande territoriale indisponible.'};
@@ -272,6 +279,7 @@ function installer() {
         try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
         if(pilote190()&&Math.floor(S.day)>jour){
           window.controle190.jour();
+          if(!S.cur&&!S.over&&!NAVQ.length)window.missions200.jour();
           bilan190=true;
         }
         computeVis();
@@ -289,6 +297,7 @@ function installer() {
 }
 async function connecter({ev,page}){
   await ev(require('./controle190.cjs').source());
+  await ev('('+require('./missions200.cjs').installer+')()');
   await ev('('+installer+')()');
   await ev('('+require('./itineraires.cjs').installer+')()');
   await ev('('+require('./armees.cjs').installerArmees+')()');

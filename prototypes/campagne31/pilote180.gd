@@ -8,6 +8,7 @@ const TAILLE := {"ville":36.,"pont":30.,"bourg":31.,"village":26.,"domaine":28.}
 const TEINTES := {"normandie":"eab36c","picardie":"85c3c2","ile":"acb6ed"}
 const CONTOUR := Rect2(-395,-263,609,438)
 const CADRE := Rect2(22,170,378,405)
+var missions:=preload("res://missions200.gd").new()
 var places:=preload("res://places190.gd").new()
 const SELECTEUR := Rect2(1179,592,399,50)
 var gravure:=preload("res://bourgs180.gd").new()
@@ -200,7 +201,7 @@ func symboles(v):
 	pris.append_array(v.bourgs.etiquette.values())
 	pris.append_array(v.bourgs.silhouettes.values())
 	pris.append_array([Rect2(18,94,556,65),Rect2(1475,88,116,105),SELECTEUR])
-	if not choix.is_empty() or administratif:
+	if not choix.is_empty() or administratif or missions.ouvert:
 		pris.append(CADRE)
 	if j.couronnes.visible:
 		pris.append(Rect2(12,84,458,807))
@@ -208,6 +209,7 @@ func symboles(v):
 	var zones:=[]
 	var c: Dictionary=j.campagne.get("controle190",{})
 	var etats: Dictionary=c.get("lieux",{})
+	var objectif: String=missions.active(j).get("cible","")
 	if administratif and z<3.6:
 		var ordre:=provinces.keys()
 		ordre.sort_custom(func(a,b):return c.get("provinces",{}).get(a,{}).get("conteste",false) and not c.get("provinces",{}).get(b,{}).get("conteste",false))
@@ -231,7 +233,7 @@ func symboles(v):
 		return
 	for n in liste:
 		var d: Dictionary=etats.get(n.id,{})
-		var marque: bool=n.id==choix or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
+		var marque: bool=n.id==choix or n.id==objectif or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
 		if not champ.has_point(n.p) or (not marque and z<SEUIL[n.genre]):
 			continue
 		var p: Vector2=t.ecran(n.p)
@@ -243,6 +245,8 @@ func symboles(v):
 		pris.append(r.grow(1))
 		touches.append([r,n.id])
 		gravure.dessiner(v,p,n.genre,n.bien,taille,marque or j.survol=="lieu180:"+n.id)
+		if n.id==objectif:
+			missions.reperer(v,p,taille)
 		places.fanion(v,p,d,taille)
 		if d.get("fort",false) or d.get("occupe",false) or d.get("attaque","")!="":
 			pris.append(Rect2(p+Vector2(taille*.44,-taille*.44)-Vector2(10,10),Vector2(20,22)))
@@ -284,10 +288,18 @@ func panneau(v):
 	if not dispo(j) or j.cartes.trouve or j.cartes.mesurer or j.couronnes.visible or j.aide or j.fiche or j.session.ouverte or j.registre.ouvert or j.marche or j.bataille.visible:
 		return
 	v.ecrin(SELECTEUR)
-	v.bouton(Rect2(1191,601,145,32),"p180:mode","Provinces   ·   Z",administratif,14)
-	v.bouton(Rect2(1342,601,108,32),"p180:region","Région",false,14)
-	v.bouton(Rect2(1456,601,108,32),"p180:local","Local",false,14)
+	var delegue:=not missions.active(j).is_empty()
+	v.bouton(Rect2(1189,601,111,32),"p180:mode","Provinces · Z",administratif,13)
+	v.bouton(Rect2(1305,601,69,32),"p180:region","Région",false,13)
+	v.bouton(Rect2(1379,601,63,32),"p180:local","Local",false,13)
+	v.bouton(Rect2(1447,601,121,32),"m200:ouvrir","Délégué · W" if delegue else "Missions · W",missions.ouvert or delegue,14)
 	if not j.cartes.examen.is_empty() or not j.projet.is_empty():
+		if delegue and not j.projet.is_empty():
+			v.boite(Rect2(1179,548,399,37),Color("142e38"),v.OR,4)
+			v.mot(Vector2(1193,572),"Confirmer la marche met fin à la mission.",15,v.OR,v.gras)
+		return
+	if missions.ouvert:
+		missions.panneau(v,self)
 		return
 	if choix=="" and not administratif:
 		return
@@ -316,6 +328,7 @@ func montrer(j,id: String,placer:=false):
 	j.suivi=false
 	j.cartes.effacer()
 	j.annuler()
+	missions.ouvert=false
 	choix=id
 	places.voisins=false
 	if placer:
@@ -335,6 +348,8 @@ func action(j,k: String):
 	preparer(j)
 	j.cartes.effacer()
 	j.suivi=false
+	if k=="mode":
+		missions.ouvert=false
 	match k:
 		"renforcer","retirer","voisins","suivant":
 			places.agir(j,self,k)

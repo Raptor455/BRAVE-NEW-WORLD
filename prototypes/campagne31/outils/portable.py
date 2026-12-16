@@ -38,7 +38,7 @@ def creer(args):
     (projet / "outils").mkdir()
     for nom in ["campagne", "liaison", "simulation", "armees", "bataille", "conseil", "marine",
                 "archives", "itineraires", "synchro", "buts", "depart", "registres", "passerelle", "economie102",
-                "intendance113", "expeditions116", "couronnes120", "strategie130", "commandement150", "controle190"]:
+                "intendance113", "expeditions116", "couronnes120", "strategie130", "commandement150", "controle190", "missions200"]:
         shutil.copyfile(src / "outils" / (nom+".cjs"), projet / "outils" / (nom+".cjs"))
     (out / "Archives").mkdir()
     (out / "Archives" / "Lisez-moi.txt").write_text(

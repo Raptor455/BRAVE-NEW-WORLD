@@ -14,10 +14,10 @@ function source(){
 // leur souveraineté, leurs règles de siège et leurs véritables garnisons.
 function installer(lignes,test){
   const forts=new Set('cherbourg saintlo bayeux caen falaise alencon evreux vernon boulogne montreuil abbeville doullens peronne saintquentin compiegne mantes'.split(' '));
-  const sites=lignes.map(([id,nom,lon,lat,region,province,genre])=>{
+  const sites=lignes.map(([id,nom,lon,lat,region,province,genre,bien])=>{
     const [x,y]=laeaF(lon,lat);
     const chef=genre==='chef',pont=genre==='pont',fort=forts.has(id);
-    return {id,nom,x,y,region,province,chef,pont,fort,poids:chef?6:fort?4:pont?2:1};
+    return {id,nom,x,y,region,province,chef,pont,fort,bien,poids:chef?6:fort?4:pont?2:1};
   });
   const secondaires=sites.filter(n=>!n.chef);
   const initial=()=>({pays:'fra',renfort:false,attaque:'',jours:0});
@@ -114,6 +114,7 @@ function installer(lignes,test){
         }
         if(++l.jours>=duree(n,l)){
           d.lieux[n.id]={...initial(),pays:ennemi};
+          if(test&&n.id==='caen'&&ennemi==='ang')window.controle190.exercice=false;
           d.nouvelle=n.nom+(ennemi==='fra'?' est libérée.':' change de mains · '+sideName(ennemi)+'.');
         }
       }else if(l.attaque){
@@ -140,7 +141,7 @@ function installer(lignes,test){
       }
     }
   }
-  window.controle190={etat,jour,action,exercice:false};
+  window.controle190={etat,jour,action,secondaires,exercice:false};
   if(test)window.exercice190=()=>{
     pwSet('fra','ang','guerre');
     const d=donnees();

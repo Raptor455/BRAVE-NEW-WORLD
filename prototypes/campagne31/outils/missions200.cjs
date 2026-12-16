@@ -1,0 +1,140 @@
+'use strict';
+// Exécuté dans la fermeture de campagne. L'état sérialisé ne garde ni objet
+// d'armée ni fonction, uniquement les consignes et la dernière décision.
+function installer(){
+  const sites=window.controle190.secondaires;
+  const lieux=new Map(sites.map(n=>[n.id,n]));
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const terrestre=a=>a&&!a.dead&&!a.g&&!a.ship&&!a.bande&&a.units?.length;
+  const disponible=a=>!a.mut&&!a.camp&&!a.decamp&&(!a.inG||a.side===ME());
+  const manuel=a=>{if(S.missions200)delete S.missions200[a.id]};
+  const stop=a=>{a.legs=[];a.target=null};
+  const memeTrajet=(a,m)=>{
+    const n=lieux.get(m.cible);
+    return n&&a.legs.length&&distance(a.legs.at(-1),n)<.2;
+  };
+  function etat(){
+    const resultat={};
+    for(const [id,m] of Object.entries(S.missions200||{})){
+      const a=S.armies.find(u=>u.id===Number(id));
+      if(!terrestre(a)||a.side!==ME()||(a.legs.length&&!memeTrajet(a,m))){
+        delete S.missions200[id];
+        continue;
+      }
+      resultat[id]={action:m.action,region:m.region,cible:m.cible,raison:m.raison,etat:m.etat};
+    }
+    return resultat;
+  }
+  function envoyer(a,n){
+    const z=view.s;
+    try{
+      view.s=8;
+      const {direct,sortie}=window.route200(a,{x:n.x,y:n.y,i:null},n.id);
+      if(!direct?.legs.length||distance(direct.legs.at(-1),n)>.2)return false;
+      const p=sortie?.p||n;
+      if(!order(a,p.x,p.y,null))return false;
+      if(sortie)a.legs.push(...sortie.fin);
+      return true;
+    }finally{view.s=z}
+  }
+  function candidats(a,m,controle,ia){
+    const propositions=[],effectif=a.units.reduce((s,u)=>s+u.men,0);
+    for(const n of sites){
+      const d=distance(a,n);
+      if(ia){
+        if(d>90||!(n.fort||n.pont))continue;
+      }else if(m.action==='seine'?!(n.pont&&n.bien==='Seine'):n.region!==m.region)continue;
+      const l=controle[n.id],ami=l.pays===a.side;
+      let priorite,raison;
+      if(ami&&l.attaque&&m.action!=='reprendre'){
+        priorite=5;raison='Secourir une garnison assiégée';
+      }else if(!ami&&atWar(a.side,l.pays)&&(a.side==='fra'||atWar(a.side,'fra'))){
+        if(effectif<=l.garnison)continue;
+        if(m.action==='defendre'&&!l.occupe)continue;
+        priorite=n.fort?4:n.pont?3:2;
+        raison=n.fort?(l.occupe?'Reprendre une place forte occupée':'Investir une place forte'):
+          n.pont?'Rétablir le contrôle du passage':'Libérer une localité occupée';
+      }else if(!ia&&ami&&m.action!=='reprendre'&&(n.fort||n.pont)){
+        priorite=1;raison=n.fort?'Garder une place forte':'Protéger le passage de la Seine';
+      }else continue;
+      const souverain=ownerAt(n.x,n.y);
+      if(souverain&&souverain!==a.side&&!atWar(a.side,souverain))continue;
+      if(!isLand(n.x,n.y)||!exKnown(a.side,n.x,n.y))continue;
+      // À urgence égale, éviter de faire demi-tour ou de doubler les détachements.
+      const autre=Object.entries(ia?S.ia200:S.missions200).some(([id,v])=>Number(id)!==a.id&&v.cible===n.id);
+      const score=priorite*10000+(n.id===m.cible?2000:0)-(autre?1000:0)+(n.fort?350:0)-d;
+      propositions.push({n,raison,score,d});
+    }
+    return propositions.sort((u,v)=>v.score-u.score||u.n.id.localeCompare(v.n.id));
+  }
+  function decider(a,m,controle,ia=false){
+    if(!disponible(a)){
+      m.etat='En attente';m.raison='Armée indisponible';return;
+    }
+    const choix=candidats(a,m,controle,ia);
+    for(const {n,raison,d} of choix.slice(0,3)){
+      const enPlace=d<=1;
+      if(enPlace){
+        if(memeTrajet(a,m))stop(a);
+      }else if(!(n.id===m.cible&&memeTrajet(a,m))&&!envoyer(a,n))continue;
+      Object.assign(m,{cible:n.id,raison,etat:enPlace?'Sur place':'En marche'});
+      return;
+    }
+    if(memeTrajet(a,m))stop(a);
+    Object.assign(m,{cible:'',raison:choix.length?'Aucun passage ouvert':
+      m.action==='reprendre'?'Aucune cible à reprendre':'Aucune place accessible',etat:choix.length?'En attente':'Veille'});
+  }
+  function action(req,chefs){
+    const a=S.armies.find(u=>u.id===req.id);
+    if(!terrestre(a)||!chefs.includes(req.id)||a.side!==ME())return {refus:'Commandement indisponible.'};
+    const avant=S.missions200?.[a.id];
+    if(req.action==='annuler'){
+      if(!avant)return {refus:'Aucune mission à suspendre.'};
+      if(memeTrajet(a,avant))stop(a);
+      manuel(a);
+      return {message200:'Commandement manuel rétabli.'};
+    }
+    if(!['defendre','reprendre','seine'].includes(req.action)||
+      (req.action==='seine'?req.region!=='seine':!['normandie','picardie','ile'].includes(req.region)))
+      return {refus:'Objectif de campagne inconnu.'};
+    if(!disponible(a))return {refus:'Armée indisponible.'};
+    if(a.legs.length&&(!avant||!memeTrajet(a,avant)))return {refus:'Ordonnez d’abord une halte.'};
+    S.missions200??={};
+    const m={action:req.action,region:req.region,cible:avant?.cible||'',etat:'',raison:''};
+    decider(a,m,window.controle190.etat().lieux);
+    S.missions200[a.id]=m;
+    return {message200:a.name+' · '+m.etat+' · '+(lieux.get(m.cible)?.nom||m.raison)};
+  }
+  function jour(){
+    etat();
+    let controle;
+    const situation=()=>controle??=window.controle190.etat().lieux;
+    const ia={};
+    S.ia200??={};
+    for(const a of S.armies){
+      if(!terrestre(a))continue;
+      if(a.side===ME()){
+        const m=S.missions200?.[a.id];
+        if(m)decider(a,m,situation());
+        continue;
+      }
+      if(!aiRun(a.side))continue;
+      const m=S.ia200[a.id]||{cible:'',action:'intervenir'};
+      // Respecter les décisions de la campagne principale et les ordres navals.
+      if(a.legs.length&&!memeTrajet(a,m))continue;
+      if(!disponible(a))continue;
+      const guerre=a.side==='fra'?sidesList().some(o=>o!=='fra'&&atWar('fra',o)):atWar(a.side,'fra');
+      if(!guerre){
+        if(memeTrajet(a,m))stop(a);
+        continue;
+      }
+      const [lon,lat]=laeaI(a.x,a.y);
+      if(lon< -3||lon>5.5||lat<46.9||lat>52.2)continue;
+      decider(a,m,situation(),true);
+      if(m.cible)ia[a.id]=m;
+    }
+    S.ia200=ia;
+  }
+  window.missions200={jour,action,etat,manuel};
+}
+module.exports={installer};
