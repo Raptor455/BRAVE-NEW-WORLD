@@ -22,7 +22,8 @@ ouvrir(async api=>{
   await api.ev('passerEnGodot();true');
   const faire=(type,options={})=>jouer({type,...options});
   const debut=await faire('init');
-  assert.deepEqual(debut.chefs,[1,2]);
+  assert.deepEqual(debut.chefs,[1,2,3]);
+  assert.match(debut.unites.find(u=>u.id===3).nom,/Champlain/);
   const id=debut.chefs[0],second=debut.chefs[1];
   const force=(etat,id)=>etat.unites.find(u=>u.id===id);
   assert.equal(force(debut,id).rangs.length,8);
@@ -85,8 +86,8 @@ ouvrir(async api=>{
   for(let i=0;i<15;i++)etat=await faire('pas',{n:64});
   assert.equal(etat.jour,15);
   assert.equal(force(etat,id).hommes,force(debut,id).hommes+1200);
-  assert.equal(etat.chefs.length,3);
-  const nouveau=etat.chefs[2];
+  assert.equal(etat.chefs.length,4);
+  const nouveau=etat.chefs[3];
   assert.equal(force(etat,nouveau).lieu,'rouen');
   assert.equal(force(etat,nouveau).hommes,1200);
   const cle='fra/mousquet/'+modele;

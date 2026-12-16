@@ -230,7 +230,7 @@ function installer() {
     if(req.type==='couronnes120'){
       if(!solo||ME()==='franc'||S.hum.length!==1||!Number.isInteger(req.volet)||req.volet<111||req.volet>118)
         return {schema:1,refus:'Conseil réservé aux couronnes en solo.'};
-      const dossier=window.conseil120(req);
+      const dossier=req.commandement&&req.volet===116?window.commandement150(req):window.conseil120(req);
       if(req.action&&[112,113,114].includes(req.volet))dernierJour=-1;
       return {...etat(false),dossier};
     }
@@ -274,7 +274,7 @@ async function connecter({ev,page}){
   await ev('('+require('./armees.cjs').installerArmees+')()');
   await ev('('+require('./marine.cjs').installerMarine+')()');
   await ev('('+require('./conseil.cjs').installer+')()');
-  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs'),require('./strategie130.cjs')])
+  for(const m of [require('./intendance113.cjs'),require('./expeditions116.cjs'),require('./couronnes120.cjs'),require('./strategie130.cjs'),require('./commandement150.cjs')])
     await ev('('+m.installer+')()');
   for(const m of [require('./buts.cjs'),require('./depart.cjs'),require('./registres.cjs')])
     await ev('('+m.installer+')()');
