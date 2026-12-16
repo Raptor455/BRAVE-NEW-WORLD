@@ -305,7 +305,7 @@ func cible(pos: Vector2) -> int:
 	var distance := INF
 	for p in visibles:
 		var d := pos.distance_squared_to(p[0])
-		if d<=p[1] and d<distance:
+		if d<distance and (p[3].has_point(pos) if p.size()>3 else d<=p[1]):
 			distance = d
 			id = p[2]
 	return id
@@ -372,18 +372,17 @@ func colonne(v,u: Dictionary) -> bool:
 	rangs.sort_custom(func(a,b):return a[0].y<b[0].y)
 	for rang in rangs:
 		if SURFACE.grow(130).has_point(rang[0]):
+			v.draw_set_transform(rang[0],0,Vector2(echelle,echelle*.32))
+			v.draw_circle(Vector2(3,2),19,Color("26170990"),true,-1,true)
 			if actif:
-				v.draw_set_transform(rang[0],0,Vector2(echelle,echelle*.32))
-				v.draw_circle(Vector2.ZERO,16,Color("ffd87888"),true,-1,true)
-				v.draw_set_transform(Vector2.ZERO)
+				v.draw_arc(Vector2.ZERO,18,0,PI,12,OR,2.,true)
+			v.draw_set_transform(Vector2.ZERO)
 			silhouette(v,rang[1],0,rang[2],rang[0],80*echelle,rang[3])
 			var centre: Vector2 = rang[0]-Vector2(0,22*echelle)
 			nouvelles.append([centre,maxf(10,22*echelle)**2,int(u.id)])
 	if not drapeau:
 		drapeau=v.gravure.enseigne(u.pays)
-	if not drapeau:
-		drapeau=v.gravure.enseigne(u.pays)
-	if drapeau and z>9:
+	if drapeau and z>=2.5:
 		var haut := tete+Vector2(23,-72)*echelle
 		v.draw_line(haut,tete+Vector2(23,-4)*echelle,OR,2,true)
 		pavillon(v,drapeau,haut,50*echelle,j.temps if j.vitesse else 0)

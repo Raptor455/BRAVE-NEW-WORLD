@@ -12,7 +12,9 @@ function installerArmees(){
   // Le moteur Godot garde ces textures, positionne et anime les files sur la route.
   function planche(t,d,couleur,revue=false){
     const k=UT[t].k,cav=k==='cav'||k==='lcav',art=k==='art';
-    const nb=revue&&!art?(cav?3:5):1,taille=revue?160:96;
+    // Les corps de base gardent la définition native du dessin 1607.
+    const simple=!revue&&!d&&(k==='inf'||k==='skirm');
+    const nb=revue&&!art?(cav?3:5):1,taille=revue||simple?160:96;
     const poses=art?1:revue?8:cav?16:8;
     const c=toile(taille*poses,taille*nb),g=c.getContext('2d');
     for(let i=0;i<nb;i++){
@@ -20,7 +22,8 @@ function installerArmees(){
       for(let j=0;j<poses;j++){
         const pose=revue?(cav?-1:0):j;
         const im=miniature1607(t,couleur,k,pose,(i*7+1)%(cav?4:6),0,poste,false,j,d);
-        g.drawImage(im,j*taille,i*taille,taille,taille);
+        const largeur=simple?taille*1.08:taille;
+        g.drawImage(im,j*taille+(taille-largeur)/2,i*taille,largeur,taille);
       }
     }
     return {k,nb,taille,poses,png:png(c),drapeau:d?png(pavillon1607(d)):''};
