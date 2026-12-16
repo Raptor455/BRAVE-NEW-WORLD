@@ -3,7 +3,7 @@ extends Node2D
 const Calendrier = preload("res://calendrier.gd")
 const Carte = preload("res://terrain.gd")
 const Pont = preload("res://liaison.gd")
-const Vue = preload("res://etat_major.gd")
+const Vue = preload("res://carte160.gd")
 var terrain := Carte.new()
 var session := preload("res://session.gd").new()
 var cartes := preload("res://cartographe.gd").new()
@@ -132,6 +132,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			annuler()
 			annoncer("L’horloge a avancé. Préparez le trajet en pause.")
 	if bataille.recevoir(cmd,r):
+		couronnes.fermer160()
 		atlas.visible=false
 		fiche=false
 		return
@@ -209,6 +210,8 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 			if cmd.type!="importer" and not (cmd.type=="init" and r.pays=="fra"):
 				annoncer(r.get("nation","")+"   ·   "+r.date+("   ·   Guide F6" if r.get("quebec",false) else ""))
 	var delta_jour: float = r.jour - campagne.get("jour",r.jour)
+	if couronnes.visible and (r.has("ordre") or r.has("halte") or (cmd.type=="pas" and vitesse==0)):
+		couronnes.lateral.actualiser=true
 	if cmd.type=="pas" and delta_jour>0 and not r.has("lieux"):
 		registre.depeches.relever(self,r)
 	campagne.merge(r,true)
@@ -294,6 +297,8 @@ func centrer_suivi():
 func rythme(n: int):
 	if not pont.pret or campagne.arret or aide or marche or conseil.visible or partenaire or bureaux.visible or depart.visible or buts.visible:
 		return
+	if vitesse>0 and n==0 and couronnes.visible:
+		couronnes.lateral.actualiser=true
 	if n > 0:
 		annuler()
 		reprise = n
@@ -359,6 +364,21 @@ func confirmer():
 	annuler()
 
 func action(cle: String):
+	if cle=="depeches160":
+		registre.ouvrir(self)
+		registre.depeches.actif=true
+		registre.depeches.page=0
+		return
+	if cle in ["major160","ville160","recruter160","tresor160","marches160"]:
+		if pont.pret and coop.is_empty() and not campagne.arret and not campagne.get("capitaine",false) and not marine.active:
+			var ville: String=cartes.examen.get("id","")
+			if cle=="recruter160":
+				couronnes.ouvrir(-3)
+			elif cle=="ville160":
+				couronnes.ouvrir(112,ville)
+			else:
+				couronnes.ouvrir({"major160":-1,"tresor160":111,"marches160":114}[cle])
+		return
 	if cle=="couronnes":
 		if pont.pret and coop.is_empty() and not campagne.arret and not campagne.get("capitaine",false) and not marine.active:
 			couronnes.ouvrir()
@@ -488,11 +508,13 @@ func action(cle: String):
 			if cle.begins_with("v"):
 				rythme(cle.substr(1).to_int())
 			if cle.begins_with("a:"):
+				var deja: bool=choix==cle.substr(2).to_int()
 				selection(cle.substr(2).to_int(),true)
+				if deja and not couronnes.visible:
+					action("major160")
 
 func _input(event):
-	if couronnes.visible:
-		couronnes.entree(event)
+	if couronnes.visible and couronnes.intercepter(event):
 		return
 	if bureaux.visible:
 		bureaux.entree(event)
@@ -503,6 +525,9 @@ func _input(event):
 	if buts.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and not (registre.ouvert or atlas.visible or fiche or session.ouverte or conseil.visible or aide or marche or bataille.visible or marine.active):
+		if event.keycode==KEY_F10:
+			action("major160")
+			return
 		if event.keycode==KEY_F8:
 			action("couronnes")
 			return
@@ -649,6 +674,8 @@ func _input(event):
 					var figurine := armees.cible(pos)
 					if figurine and troupes.has(figurine):
 						selection(figurine,false)
+						if not couronnes.visible or not couronnes.etat150.actif:
+							action("major160")
 						return
 				# Au dézoom, une ville invisible peut être plus proche du nom
 				# cliqué que la ville affichée. Priorité au symbole dessiné.
@@ -657,6 +684,8 @@ func _input(event):
 					for id in troupes:
 						if event.button_index==MOUSE_BUTTON_LEFT and vue.fanion(troupes[id]).distance_to(pos)<30:
 							selection(id,false)
+							if not couronnes.visible or not couronnes.etat150.actif:
+								action("major160")
 							return
 					var distance := INF
 					for n in villes.values():
@@ -665,16 +694,20 @@ func _input(event):
 							lieu = n.id
 							distance = d
 				if lieu!="" and villes.has(lieu):
-					if event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
+					if couronnes.visible and event.button_index==MOUSE_BUTTON_LEFT and not event.double_click and villes[lieu].get("pays","")==campagne.pays and not couronnes.attente:
+						couronnes.ouvrir(112,lieu)
+					elif event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
 						suivi=false
 						terrain.situer(villes[lieu].p,maxf(3.0,terrain.zoom))
 					elif event.button_index==MOUSE_BUTTON_RIGHT:
 						proposer(lieu)
 					else:
+						couronnes.fermer160()
 						cartes.examiner(villes[lieu].p,villes[lieu])
 				else:
 					if event.button_index==MOUSE_BUTTON_LEFT:
-						cartes.examiner(terrain.carte(pos))
+						if not couronnes.visible:
+							cartes.examiner(terrain.carte(pos))
 						annuler()
 					else:
 						var v := terrain.carte(pos)
@@ -684,7 +717,8 @@ func _process(dt):
 	temps += dt
 	terrain.avancer(dt)
 	pont.lire()
-	if buts.visible or depart.visible or bureaux.visible or couronnes.visible:
+	couronnes.suivre160()
+	if buts.visible or depart.visible or bureaux.visible or (couronnes.visible and couronnes.lateral.grand):
 		vitesse=0
 		vue.queue_redraw()
 		return

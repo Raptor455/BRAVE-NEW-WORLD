@@ -259,7 +259,11 @@ func fiche(v):
 	fenetre.size.y=346 if marche else 293
 	v.ecrin(fenetre)
 	if marche:
-		v.bouton(Rect2(42,451,314,43),"marchand","Voir les réserves de la ville")
+		if v.jeu.coop.is_empty() and not v.jeu.campagne.get("capitaine",false):
+			v.bouton(Rect2(42,451,150,43),"ville160","Province",false,15)
+			v.bouton(Rect2(198,451,158,43),"marchand","Réserves",false,15)
+		else:
+			v.bouton(Rect2(42,451,314,43),"marchand","Voir les réserves de la ville")
 	var region: String=g.regnes.get(examen.province,{}).get("region","")
 	if not lieu.is_empty():
 		v.draw_texture_rect(v.gravure.ville(lieu),Rect2(229,197,120,82),false)
