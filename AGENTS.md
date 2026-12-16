@@ -1,30 +1,54 @@
-# BRAVE NEW WORLD — consignes communes aux agents
+# BRAVE NEW WORLD : consignes communes (Claude et Codex)
 
-Jeu de stratégie historique. La campagne 1607 sous Godot est la base jouable. Les sources web alimentent encore la simulation. Le directeur du jeu valide les choix majeurs.
+Jeu de stratégie historique, de 1607 à 1815, sous Godot 4.7.2 (rendu Compatibility). On joue une compagnie (mode principal, esprit Mount & Blade) ou un pays, en temps réel avec pause. Baptiste est le directeur du jeu : il valide la vision et tout changement visible. Décidé le 16 décembre 2026 : tout passe dans Godot, règles comprises, en retravaillant la V250. L’ancien jeu navigateur ne sert plus que de référence.
 
-## Studio BNW 1.0
+## Principes de jeu
 
-- À chaque reprise, lancer `.\bnw.cmd etat` sous Windows ou `python3 -B outils/studio/bnw.py etat`. Lire [l’état](STUDIO/ETAT-DU-PROJET.md), le [protocole](STUDIO/PROTOCOLE.md) et les passations utiles. La compétence [.agents/skills/bnw-studio](.agents/skills/bnw-studio/SKILL.md) reprend ce parcours.
-- Avant les modifications, vérifier la branche, les travaux locaux et les réservations. Utiliser une copie Git liée distincte par chantier parallèle et réserver les chemins concernés. Clore avec `fin` et inclure la fiche dans la PR. Pour une simple consultation, aucune réservation nécessaire.
-- Utiliser `test rapide` puis `test lot` en fonction du périmètre. Consulter le plan avant une campagne complète. Les contrôles de livraison ci-dessous restent applicables aux domaines concernés.
-- Essais en arrière-plan, profil isolé. Laisser au joueur l’ouverture de son installation. Pour tout lien de jeu local, fournir une édition hors ligne vérifiée par ouverture directe avec dépendances et carte.
-- Pour chaque mise à jour jouable, bilan détaillé en français, pays, scénario, date, effets sur les choix du joueur, essai reproductible, tests et limites. Intégrer les captures réelles, à cadrage identique si comparaison pertinente, ou signaler leur indisponibilité. Distinguer les propositions et les maquettes du jeu livré.
+- Profond mais simple : peu de boutons, l’essentiel d’abord, le détail un clic plus loin. EU4 en modèle.
+- Tout changement visible (carte, interface, unités) est montré rendu en jeu, avec des captures réelles. Distinguer les maquettes du jeu livré.
+- Rigueur historique, sans juger les époques. Nord en haut. Batailles en petits carrés lisibles à faible zoom.
 
-## Principes
-- Préserver la version jouable sur main, les sauvegardes et le multijoueur. Ne jamais pousser directement sur main ni fusionner sans validation.
-- Partir de la branche attribuée et ouvrir une pull request en brouillon vers main, avec un périmètre explicite. Signaler tout conflit avec la PR #12 (batailles) avant de modifier les mêmes blocs.
-- Lire src/LISEZMOI.md, docs/STUDIO.md et, pour l'historique de la v233, docs/V233-EXPERIMENTALE.md. Vérifier l'état réel du code : certains documents sont historiques.
-- Modifier les blocs .part de src/campagne ou src/bataille, et ordre.txt si nécessaire. Régénérer index.html et bataille.html avec python3 outils/assembler.py. naval.html est indépendant.
-- Ne pas modifier les pages assemblées à la main, ni effacer des modules ou changer VERSION.txt sans accord. À l'intégration, résoudre les conflits dans les sources puis régénérer les pages, pas l'inverse.
-- Conserver les licences et documenter les sources des données et actifs. Ne pas intégrer de packs propriétaires, de secrets ni de données personnelles dans ce dépôt public.
-- Garder l'orientation nord en haut dans l'affichage souhaité, sans modifier silencieusement les distances, la navigation ou les coordonnées utilisées par la simulation.
-- Préserver le mode de bataille par petits carrés, lisible même à faible zoom. Favoriser les améliorations compatibles avec les formations existantes.
+## Où est quoi
 
-## Contrôles avant livraison
-- python3 outils/assembler.py
-- python3 outils/assembler.py --verifier
-- node outils/controle/communautes.js si la colonisation est touchée
-- Pour les tests navigateur, suivre .github/workflows/controle.yml : Node 22, Playwright 1.63.0, Chromium et NODE_PATH=outils/controle/node_modules. Lancer node outils/controle/controle.js (éventuellement seul=1607, seul=bataille, seul=an, seul=deux pour isoler une régression).
-- Noter les commandes, résultats et limites ; ne jamais déclarer un test passé s'il n'a pas été exécuté.
-- Pour une modification visuelle, joindre des captures réelles en jeu, avec scénario, zoom et comparaison avant/après. Fournir les mesures de performance dans les mêmes conditions si possible.
-- En fin de tâche : résumé, fichiers modifiés, tests, risques, captures et prochaine étape. Pas d'engagement de travail ultérieur non exécuté.
+- [prototypes/campagne31](prototypes/campagne31/) : le projet Godot, base jouable. Son [guide](prototypes/campagne31/README.md) et l’[architecture](STUDIO/ARCHITECTURE.md).
+- `prototypes/campagne31/tests` : tests rapides sans écran et script de capture.
+- [src](src/) et les pages `*.html` : ancien jeu navigateur, gelé. Il calcule encore les règles via Node et Chromium, jusqu’à leur portage dans Godot.
+- [carte](carte/) : données et fabrication de la carte.
+- [STUDIO](STUDIO/) et [outils/studio](outils/studio/) : état du projet, protocole, commandes `bnw.py`.
+
+## Architecture cible (étape « architecture » du plan)
+
+Le dossier Godot sera renommé `jeu/`, dans une PR à part, avec :
+- `simulation/` : règles pures, sans nœud de scène ni interface, temps à pas fixes, hasard avec graine. Elle tourne sans affichage (serveur qui fait foi, 16 joueurs à terme).
+- `commandes/` : chaque ordre, du joueur ou de l’IA, est une commande sérialisable.
+- `donnees/` : données lisibles (JSON, .tres).
+- `affichage/` : carte et interface. Lit l’état, envoie des commandes, ne modifie jamais l’état.
+- `tests/` : tests sans écran.
+
+D’ici là, tout nouveau code suit déjà cette séparation.
+
+## Règles de code
+
+- Un script par sujet, nom stable, sans numéro de version (plus de nouveaux `atlas240.gd`).
+- L’état complet se sauvegarde et se recharge. Préserver les sauvegardes et le multijoueur existants.
+- Textes du jeu en français, regroupés pour la traduction.
+- Aucun fichier de plus de 1 Mo dans Git. Les originaux d’images restent hors dépôt.
+- Dépôt public : ni secret, ni pack propriétaire, ni donnée personnelle. Conserver les licences et documenter les sources.
+- Ne pas modifier `index.html`, `bataille.html` ni `naval.html` à la main. Si `src` doit changer, modifier les blocs `.part` puis `python3 outils/assembler.py` et `--verifier`.
+
+## Travailler
+
+- Une tâche = une branche = une PR en brouillon vers main, petite (moins de 400 lignes visées). Jamais de push direct sur main.
+- Avant de commencer : lire `STUDIO/CHANTIERS.md` sur origin/main et y inscrire son domaine.
+- Essais en arrière-plan, profil isolé. Laisser au joueur l’ouverture de son installation.
+- Avant de livrer : tests verts, captures pour tout changement visible, bilan court en français (ce qui change pour le joueur, comment l’essayer, tests lancés, limites).
+- Le passage « controle » de la CI est exigé avant toute fusion.
+- Ne jamais dire qu’un test est passé sans l’avoir lancé.
+
+## Commandes
+
+- Tests rapides (secondes) : `godot --headless --path prototypes/campagne31 -s res://tests/lancer.gd`
+- Syntaxe d’un script : `godot --headless --path prototypes/campagne31 --check-only --script res://campagne.gd`
+- Captures sans écran : voir la skill `capture-en-jeu` (Linux, `xvfb-run`).
+- Version Windows à essayer : flux GitHub « Essai Windows ».
+- Outils du Studio : `python3 -B outils/studio/bnw.py etat|audit|test`, décrits dans le [protocole](STUDIO/PROTOCOLE.md).
