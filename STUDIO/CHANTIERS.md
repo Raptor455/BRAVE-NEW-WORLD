@@ -1,0 +1,21 @@
+# Chantiers en cours
+
+Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit **sur main** avant de commencer (`git show origin/main:STUDIO/CHANTIERS.md`) et met sa ligne à jour dans sa propre PR.
+
+| Chantier | Domaine et fichiers tenus | Branche | Qui | État |
+|---|---|---|---|---|
+| Kit de travail Claude Code | `CLAUDE.md`, `AGENTS.md`, `.claude/`, `outils/claude/`, `prototypes/campagne31/tests/`, `.github/workflows/godot.yml` | `claude/kit-*` | Claude | en fusion |
+
+États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
+
+## Règles pour travailler à plusieurs en même temps
+
+1. **Une tâche, une branche, une PR, une session.** Une PR fait moins de 400 lignes. Au-delà, découper.
+2. **Un domaine par session.** Deux sessions ne tiennent jamais les mêmes fichiers. Si un fichier voulu est déjà tenu, attendre ou demander à Baptiste.
+3. **L'étape « architecture » passe seule.** Le renommage vers `jeu/` et le découpage simulation, commandes, données, affichage, tests se font avant tout travail en parallèle, sans autre chantier ouvert.
+4. **Fichiers partagés tenus par la session d'intégration seulement** : `project.godot`, la scène principale, le schéma de l'état du jeu, la liste des commandes. Une autre session qui en a besoin le dit dans sa PR, et l'intégration fait le changement.
+5. **Se mettre à jour souvent** : `git fetch origin` puis rebaser sa branche sur `origin/main` avant de pousser.
+6. **Fusionner dans l'ordre d'arrivée**, une PR à la fois, quand le contrôle `controle` et le flux `Godot` sont verts.
+7. **Codex** prend les détails graphiques sur une branche à lui, avec un brief écrit (skill `brief-codex`).
+
+Les réservations locales de `outils/studio/bnw.py reserver` restent utiles sur une même machine. Ce tableau sert entre machines et entre sessions cloud.
