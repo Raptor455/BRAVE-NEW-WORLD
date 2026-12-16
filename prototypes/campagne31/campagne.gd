@@ -216,6 +216,7 @@ func reception(cmd: Dictionary, r: Dictionary, ms: float):
 	if cmd.type=="pas" and delta_jour>0 and not r.has("lieux"):
 		registre.depeches.relever(self,r)
 	campagne.merge(r,true)
+	vue.pilote.places.reception(self,r)
 	if cmd.type not in ["depart","guide"]:
 		depart.recevoir(cmd,r)
 	buts.recevoir(cmd,r)

@@ -93,6 +93,8 @@ function installer() {
   const date=j=>{const c=cal(Math.floor(j));return (c.dm===1?'1er':c.dm)+' '+MONTHS[c.mo]+' '+c.year};
   const orage=()=>({x:origine.x,y:origine.y,id:1607,r:60,vx:0,vy:0,a:0,t:3});
   let souverainetes='',dernierJour=-1;
+  const pilote190=()=>solo&&!S.compagnie&&ME()!=='franc'&&S.hum.length===1;
+  let bilan190=false;
   function etat(complet) {
     reclasser();
     if(complet||Math.floor(S.day)!==dernierJour)window.relever170?.();
@@ -172,6 +174,10 @@ function installer() {
       r.segments53=segments();
       r.alerte130=window.alerte130?.()||'';
     }
+    if(pilote190()&&(complet||bilan190)){
+      r.controle190=window.controle190.etat();
+      bilan190=false;
+    }
     window.flottes40(r,proj,terrain);
     if(window.colonnes35)window.colonnes35(r,complet);
     return r;
@@ -228,6 +234,13 @@ function installer() {
     }
     if(req.type==='retourCombat'){masques.clear();dernierJour=-1;return etat(false)}
     if(S.cur||S.over||NAVQ.length)return etat(false);
+    if(req.type==='controle190'||req.type==='exercice190'){
+      if(!pilote190()||(req.type==='exercice190'&&!window.exercice190))
+        return {schema:1,refus:'Commande territoriale indisponible.'};
+      const message190=req.type==='exercice190'?(window.exercice190(),'Exercice en Normandie'):window.controle190.action(req);
+      bilan190=true;
+      return {...etat(false),message190};
+    }
     if(req.type==='couronnes120'){
       if(!solo||ME()==='franc'||S.hum.length!==1||!Number.isInteger(req.volet)||req.volet<111||req.volet>118)
         return {schema:1,refus:'Conseil réservé aux couronnes en solo.'};
@@ -255,7 +268,12 @@ function installer() {
       for(let i=0;i<req.n&&!S.cur&&!S.over&&!NAVQ.length;i++){
         S.paused=false;
         pas=i;
+        const jour=Math.floor(S.day);
         try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
+        if(pilote190()&&Math.floor(S.day)>jour){
+          window.controle190.jour();
+          bilan190=true;
+        }
         computeVis();
         if(S.paused||marche.some(a=>!a.legs.length))break;
       }
@@ -270,6 +288,7 @@ function installer() {
   window.commande31=commande;
 }
 async function connecter({ev,page}){
+  await ev(require('./controle190.cjs').source());
   await ev('('+installer+')()');
   await ev('('+require('./itineraires.cjs').installer+')()');
   await ev('('+require('./armees.cjs').installerArmees+')()');

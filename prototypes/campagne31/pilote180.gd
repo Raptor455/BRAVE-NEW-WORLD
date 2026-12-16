@@ -7,7 +7,8 @@ const SEUIL := {"ville":1.55,"pont":3.25,"bourg":3.6,"village":5.4,"domaine":6.8
 const TAILLE := {"ville":36.,"pont":30.,"bourg":31.,"village":26.,"domaine":28.}
 const TEINTES := {"normandie":"eab36c","picardie":"85c3c2","ile":"acb6ed"}
 const CONTOUR := Rect2(-395,-263,609,438)
-const CADRE := Rect2(22,170,378,340)
+const CADRE := Rect2(22,170,378,405)
+var places:=preload("res://places190.gd").new()
 const SELECTEUR := Rect2(1179,592,399,50)
 var gravure:=preload("res://bourgs180.gd").new()
 var lieux:={}
@@ -25,6 +26,9 @@ var choix:=""
 var echelle:=0.
 var centre:=Vector2.INF
 var calque: ImageTexture
+var litiges:={}
+var masque: ImageTexture
+var zones_en_guerre:=[]
 var logements:={}
 var temps_us:=0
 var debut_us:=0
@@ -91,12 +95,16 @@ func construire(j):
 	indices.fill(-1)
 	var noms:=provinces.keys()
 	var couleurs:=[]
+	litiges.clear()
+	zones_en_guerre.clear()
+	masque=null
 	for i in noms.size():
 		var n: Dictionary=lieux[provinces[noms[i]][0]]
 		var c:=Color(TEINTES[n.region])
 		c=c.lightened(.24) if i%2 else c.darkened(.13)
 		c.a=.45
 		couleurs.append(c)
+		litiges[noms[i]]=[]
 	for n in lieux.values():
 		var pos: Vector2=(n.p-CONTOUR.position)/pas
 		var indice:=noms.find(n.province)
@@ -118,8 +126,27 @@ func construire(j):
 				continue
 			var bord: bool=indice!=indices[k-1] or indice!=indices[k-taille.x]
 			image.set_pixel(x,y,Color("392f38aa") if bord else couleurs[indice])
+			litiges[noms[indice]].append(Vector2i(x,y))
 	calque=ImageTexture.create_from_image(image)
 	calcul_us=Time.get_ticks_usec()-depart
+
+# Les alertes suivent les mêmes contours que le fond. Un seul masque
+# est recalculé si une province est nouvellement contestée ou libérée.
+func conflits(v,c: Dictionary,cadre: Rect2):
+	var actives: Array=[]
+	for cle in c.get("provinces",{}):
+		if c.provinces[cle].conteste and litiges.has(cle):
+			actives.append(cle)
+	if actives.is_empty():
+		return
+	if actives!=zones_en_guerre or masque==null:
+		var im:=Image.create(calque.get_width(),calque.get_height(),false,Image.FORMAT_RGBA8)
+		for cle in actives:
+			for point in litiges[cle]:
+				im.set_pixelv(point,Color("983627bc") if (point.x+point.y)%5<2 else Color("be482e56"))
+		masque=ImageTexture.create_from_image(im)
+		zones_en_guerre=actives
+	v.draw_texture_rect(masque,cadre,false)
 
 func fond(v):
 	var j=v.jeu
@@ -138,7 +165,9 @@ func fond(v):
 	if administratif:
 		if not calque:
 			construire(j)
-		v.draw_texture_rect(calque,Rect2(t.ecran(CONTOUR.position),Vector2(calque.get_size())*2.*z),false)
+		var cadre:=Rect2(t.ecran(CONTOUR.position),Vector2(calque.get_size())*2.*z)
+		v.draw_texture_rect(calque,cadre,false)
+		conflits(v,j.campagne.get("controle190",{}),cadre)
 	if z<2. or not t.paysage.routes:
 		return
 	var visible:=Rect2(-5,75,1610,830)
@@ -177,24 +206,32 @@ func symboles(v):
 		pris.append(Rect2(12,84,458,807))
 	var champ:=Rect2(centre-Vector2(815,455)/z,Vector2(1630,910)/z)
 	var zones:=[]
+	var c: Dictionary=j.campagne.get("controle190",{})
+	var etats: Dictionary=c.get("lieux",{})
 	if administratif and z<3.6:
-		for province in provinces:
+		var ordre:=provinces.keys()
+		ordre.sort_custom(func(a,b):return c.get("provinces",{}).get(a,{}).get("conteste",false) and not c.get("provinces",{}).get(b,{}).get("conteste",false))
+		for province in ordre:
 			var somme:=Vector2.ZERO
 			var ids: Array=provinces[province]
 			for id in ids:
 				somme+=lieux[id].p
 			var p: Vector2=t.ecran(somme/ids.size())
-			var nom: String=province.to_upper()
+			var conteste: bool=c.get("provinces",{}).get(province,{}).get("conteste",false)
+			var nom: String=province.to_upper()+("  !" if conteste else "")
 			var w: float=v.gras.get_string_size(nom,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+12
 			var r:=Rect2(p-Vector2(w*.5,11),Vector2(w,22))
 			if v.bourgs.possible(r,pris):
-				v.mot(p+Vector2(0,5),nom,14,Color("ffefc7"),v.gras,true,4)
+				if conteste:
+					v.boite(r,Color("803529"),v.OR,4)
+				v.mot(p+Vector2(0,5),nom,14,Color("ffefc7"),v.gras,true,0 if conteste else 4)
 				pris.append(r)
 				touches.append([r,ids[0]])
 	if administratif and z<2.:
 		return
 	for n in liste:
-		var marque: bool=n.id==choix or n.id==cible_route
+		var d: Dictionary=etats.get(n.id,{})
+		var marque: bool=n.id==choix or n.id==cible_route or d.get("attaque","")!="" or d.get("occupe",false)
 		if not champ.has_point(n.p) or (not marque and z<SEUIL[n.genre]):
 			continue
 		var p: Vector2=t.ecran(n.p)
@@ -206,6 +243,9 @@ func symboles(v):
 		pris.append(r.grow(1))
 		touches.append([r,n.id])
 		gravure.dessiner(v,p,n.genre,n.bien,taille,marque or j.survol=="lieu180:"+n.id)
+		places.fanion(v,p,d,taille)
+		if d.get("fort",false) or d.get("occupe",false) or d.get("attaque","")!="":
+			pris.append(Rect2(p+Vector2(taille*.44,-taille*.44)-Vector2(10,10),Vector2(20,22)))
 		dessin.append(n.id)
 	for info in zones:
 		var n: Dictionary=info[0]
@@ -253,47 +293,22 @@ func panneau(v):
 		return
 	v.ecrin(CADRE)
 	v.bouton(Rect2(351,185,32,30),"p180:fermer","×",false,19)
-	if choix=="":
-		v.mot(Vector2(41,201),"ATLAS ADMINISTRATIF    /    1607",13,v.OR,v.gras)
-		v.mot(Vector2(40,239),"Trois régions",26,v.IVOIRE,v.titre)
-		v.mot(Vector2(41,265),"%d provinces   ·   %d lieux   ·   %d liaisons"%[provinces.size(),lieux.size(),axes.size()],15,v.PALE,v.texte)
-		var i:=0
-		for k in REGIONS:
-			var r:=Rect2(39,282+51*i,342,45)
-			v.boite(r,v.MER if j.survol=="p180:"+k else Color("142f38"),v.TRAIT,4)
-			v.draw_rect(Rect2(r.position,Vector2(5,45)),Color(TEINTES[k]))
-			v.mot(r.position+Vector2(15,29),REGIONS[k],19,v.IVOIRE,v.titre)
-			var total:=0
-			for n in lieux.values():
-				if n.region==k:
-					total+=1
-			v.mot(r.position+Vector2(247,28),str(total)+" lieux  ›",15,v.OR,v.gras)
-			v.zone(r,"p180:"+k)
-			i+=1
-		v.mot(Vector2(41,460),"Bassins indicatifs   ·   Frontières inchangées",14,v.PALE,v.texte)
-		v.mot(Vector2(41,486),"Ctrl + F   Rechercher un lieu",14,v.OR,v.gras)
-		return
-	var n: Dictionary=lieux[choix]
-	var coul:=Color(TEINTES[n.region])
-	v.mot(Vector2(41,202),REGIONS[n.region].to_upper()+"   /   "+TYPES[n.genre].to_upper(),13,coul,v.gras)
-	v.mot(Vector2(40,242),j.armees.court(v,n.nom,331,24,v.titre),24,v.IVOIRE,v.titre)
-	v.mot(Vector2(41,269),n.province+"   ·   "+str(provinces[n.province].size())+" lieux",15,v.PALE,v.texte)
-	v.filet(Vector2(40,282),341)
-	v.mot(Vector2(41,307),("Franchissement de rivière" if n.genre=="pont" else "Activité locale")+"   ·   "+n.bien,16,v.OR,v.gras)
-	var u: Dictionary=j.troupes.get(j.choix,{})
-	if not u.is_empty():
-		var distance: float=j.terrain.vec(u.km).distance_to(n.km)
-		v.mot(Vector2(41,331),j.armees.court(v,str(u.nom)+"   ·   "+("%.1f km à vol d’oiseau"%distance).replace(".",","),330,15),15,v.PALE,v.texte)
-	v.mot(Vector2(41,360),"LIAISONS INDICATIVES   /   "+str(n.voisins.size()),12,v.PALE,v.gras)
+	var c: Dictionary=j.campagne.get("controle190",{})
+	if c.get("regions",{}).is_empty():
+		v.mot(Vector2(41,230),"Chargement des provinces…",17,v.IVOIRE,v.texte)
+	elif choix=="":
+		places.resume(v,self,c)
+	elif c.lieux.has(choix):
+		places.fiche(v,self,lieux[choix],c)
+
+func liaisons(v,n,y: int):
+	var j=v.jeu
 	var debut: int=int(logements.get(choix,0))
 	for i in mini(4,n.voisins.size()-debut):
 		var voisin: Dictionary=lieux[n.voisins[debut+i]]
-		v.bouton(Rect2(40+153*(i%2),368+34*floori(i/2.),149,30),"p180:voir/"+voisin.id,j.armees.court(v,voisin.nom,135,14,v.gras),false,14)
+		v.bouton(Rect2(40+153*(i%2),y+34*floori(i/2.),149,30),"p180:voir/"+voisin.id,j.armees.court(v,voisin.nom,135,14,v.gras),false,14)
 	if n.voisins.size()>4:
-		v.bouton(Rect2(347,368,36,63),"p180:plus","›",false,20)
-	v.bouton(Rect2(40,447,119,42),"p180:local","Approcher",false,15)
-	if not u.is_empty():
-		v.bouton(Rect2(164,447,218,42),"p180:ordre","Préparer la marche",true,15)
+		v.bouton(Rect2(347,y,36,63),"p180:plus","›",false,20)
 
 func montrer(j,id: String,placer:=false):
 	if not lieux.has(id):
@@ -302,6 +317,7 @@ func montrer(j,id: String,placer:=false):
 	j.cartes.effacer()
 	j.annuler()
 	choix=id
+	places.voisins=false
 	if placer:
 		j.terrain.situer(lieux[id].p,8.)
 
@@ -320,7 +336,10 @@ func action(j,k: String):
 	j.cartes.effacer()
 	j.suivi=false
 	match k:
+		"renforcer","retirer","voisins","suivant":
+			places.agir(j,self,k)
 		"mode":
+			places.page=0
 			administratif=not administratif
 			choix=""
 			if administratif:
