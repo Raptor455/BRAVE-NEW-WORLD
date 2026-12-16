@@ -1,0 +1,104 @@
+# Godot : tests rapides et captures en jeu, à chaque PR qui touche le jeu Godot ou sa carte.
+# 1. Installe Godot 4.7.2 Linux depuis la source officielle, empreinte SHA-512 vérifiée.
+# 2. Lance les tests rapides (syntaxe des scripts et tests/test_*.gd).
+# 3. Prépare les données de carte (édition hors ligne, geographie.cjs, terroirs.cjs),
+#    lance la campagne avec son moteur et prend des captures réelles sous xvfb.
+# Artefacts : « captures-godot » (PNG) et « donnees-godot » (données de carte réutilisables
+# par les sessions Claude Code, voir outils/claude/donnees-godot.sh).
+name: Godot
+
+on:
+  pull_request:
+    paths: ['prototypes/campagne31/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
+  push:
+    branches: [main]
+    paths: ['prototypes/campagne31/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_VERSION: '1.63.0'
+  GODOT_VERSION: '4.7.2'
+  GODOT_SHA512: '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65'
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  godot:
+    name: Tests et captures Godot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Installer Godot (source officielle, empreinte vérifiée), xvfb et Mesa
+        run: |
+          nom="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -sSfL --retry 3 -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${nom}.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/godot" && unzip -q godot.zip -d "$RUNNER_TEMP/godot" && rm godot.zip
+          echo "GODOT=$RUNNER_TEMP/godot/$nom" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
+      - name: Importer le projet
+        run: timeout 600 "$GODOT" --headless --path prototypes/campagne31 --import
+      - name: Tests rapides
+        run: timeout 300 "$GODOT" --headless --path prototypes/campagne31 -s res://tests/lancer.gd
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restaurer les téléchargements npm et Chromium Linux
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.npm/_cacache
+            ~/.cache/ms-playwright
+          key: bnw-controle-v1-${{ runner.os }}-${{ runner.arch }}-node22-pw-${{ env.PLAYWRIGHT_VERSION }}-shell
+      - name: Installer le navigateur isolé du moteur de campagne
+        run: |
+          npm install --prefer-offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --prefix outils/controle "playwright@$PLAYWRIGHT_VERSION"
+          node outils/controle/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+      - name: Préparer l'édition hors ligne et les données de carte
+        env:
+          NODE_PATH: ${{ github.workspace }}/outils/controle/node_modules
+          BNW_MONDE: ${{ github.workspace }}/portable
+          BNW_MESURES: ${{ runner.temp }}/mesures
+        run: |
+          mkdir -p vendor && cd vendor
+          for p in three@0.128.0 d3-delaunay@6.0.4 peerjs@1.5.4 @fontsource/marcellus@5.3.0 @fontsource/barlow-semi-condensed@5.3.0; do
+            f=$(npm pack --ignore-scripts --prefer-offline -q "$p")
+            d="${f%.tgz}"; mkdir -p "$d"; tar xzf "$f" -C "$d"
+          done
+          cd ..
+          python3 outils/hors-ligne.py vendor portable
+          node prototypes/campagne31/outils/geographie.cjs
+          node prototypes/campagne31/outils/terroirs.cjs
+      - name: Captures en jeu (campagne lancée avec son moteur)
+        env:
+          NODE_PATH: ${{ github.workspace }}/outils/controle/node_modules
+          BNW_MONDE: ${{ github.workspace }}/portable
+          BNW_MESURES: ${{ runner.temp }}/mesures
+          BNW_PROFIL_ISOLE: oui
+          XDG_DATA_HOME: ${{ runner.temp }}/profil
+        run: |
+          export BNW_NODE="$(command -v node)"
+          timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" "$GODOT" --rendering-driver opengl3 \
+            --audio-driver Dummy --path prototypes/campagne31 --resolution 1600x900 \
+            -s res://tests/capture.gd -- --sortie="$PWD/captures/campagne-depart.png" --attente=25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-godot
+          path: captures/
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donnees-godot
+          path: prototypes/campagne31/donnees/
+          if-no-files-found: error
+          retention-days: 30
