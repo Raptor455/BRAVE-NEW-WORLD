@@ -35,7 +35,7 @@ func essai():
 		quit(2)
 		return
 	var p=j.vue.pilote
-	verifier(p.lieux.size()==138 and p.provinces.size()==23 and p.axes.size()==200,"Catalogue")
+	verifier(p.lieux.size()==138+p.Royaume.LIEUX.size() and p.provinces.size()>23 and p.axes.size()>200,"Catalogue")
 	var stock: int=j.campagne.lieux.size()
 	var avant: float=j.campagne.or
 	var ids: Array=["paris"]

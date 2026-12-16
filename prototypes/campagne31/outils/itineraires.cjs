@@ -69,6 +69,56 @@ function installer(){
         }
       }
     }
+    // Le grand réseau ne rejoint pas toutes les vallées du royaume.
+    // En dernier recours, tenter une approche depuis un autre lieu accessible.
+    if(localite&&!direct){
+      const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+      const relais=window.controle190.prochesDe(b.x,b.y,130)
+        .filter(n=>distance(n,b)>.3&&exKnown(a.side,n.x,n.y)&&ownerAt(n.x,n.y)===a.side)
+        .sort((u,v)=>(distance(u,a)+1.8*distance(u,b))-(distance(v,a)+1.8*distance(v,b)));
+      let tentatives=0;
+      const approches=[];
+      for(const n of relais.slice(0,30)){
+        const fin=horsLegs(n.x,n.y,b.x,b.y);
+        if(!fin?.length||legsBlocked(n.x,n.y,fin))continue;
+        approches.push({n,fin});
+        const via=calculer({x:n.x,y:n.y,i:null});
+        if(via.direct?.legs.length){
+          const legs=[...via.direct.legs,...fin];
+          if(!legsBlocked(a.x,a.y,legs)){
+            direct={legs,days:legsCost(a,a.x,a.y,legs)};
+            sortie={p:via.sortie?.p||{x:n.x,y:n.y},fin:[...(via.sortie?.fin||[]),...fin]};
+            break;
+          }
+        }
+        if(++tentatives>=4)break;
+      }
+      // Seconde escale seulement pour les vallées sans accès direct.
+      if(!direct&&approches.length){
+        let essais=0;
+        for(const p of relais.slice(0,30)){
+          if(approches.some(q=>q.n===p))continue;
+          const chemins=[];
+          for(const {n,fin} of approches){
+            if(distance(p,n)>85)continue;
+            const liaison=horsLegs(p.x,p.y,n.x,n.y);
+            if(liaison?.length&&!legsBlocked(p.x,p.y,liaison))chemins.push([...liaison,...fin]);
+          }
+          if(!chemins.length)continue;
+          const via=calculer({x:p.x,y:p.y,i:null});
+          if(via.direct?.legs.length){
+            for(const fin of chemins){
+              const legs=[...via.direct.legs,...fin];
+              if(legsBlocked(a.x,a.y,legs))continue;
+              direct={legs,days:legsCost(a,a.x,a.y,legs)};
+              sortie={p:via.sortie?.p||{x:p.x,y:p.y},fin:[...(via.sortie?.fin||[]),...fin]};
+              break;
+            }
+          }
+          if(direct||++essais>=6)break;
+        }
+      }
+    }
     return {direct,sortie};
   };
   window.itineraire36=(req,{chefs,villes,proj,date,etat,lon,lat,terrain,godot})=>{

@@ -24,7 +24,7 @@ func essai():
 		return
 	var p=j.vue.pilote
 	var c: Dictionary=j.campagne.controle190
-	verifier(c.lieux.size()==138,"Catalogue complet")
+	verifier(c.lieux.size()==138+p.Royaume.LIEUX.size(),"Catalogue complet")
 	var or_avant: float=j.campagne.or
 	await ouvrir("caen")
 	await create_timer(.45).timeout

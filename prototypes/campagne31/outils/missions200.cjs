@@ -4,6 +4,12 @@
 function installer(){
   const sites=window.controle190.secondaires;
   const lieux=new Map(sites.map(n=>[n.id,n]));
+  const secteurs=new Map();
+  for(const n of sites){
+    if(!secteurs.has(n.region))secteurs.set(n.region,[]);
+    secteurs.get(n.region).push(n);
+  }
+  const seine=sites.filter(n=>n.pont&&n.bien==='Seine');
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const terrestre=a=>a&&!a.dead&&!a.g&&!a.ship&&!a.bande&&a.units?.length;
   const disponible=a=>!a.mut&&!a.camp&&!a.decamp&&(!a.inG||a.side===ME());
@@ -37,13 +43,27 @@ function installer(){
       return true;
     }finally{view.s=z}
   }
+  // Compter uniquement les détachements du même camp. La décision prise
+  // pour une armée est aussitôt visible pour la suivante.
+  const hommes=a=>a.units.reduce((s,u)=>s+u.men,0);
+  function reservations(a,ia){
+    const affectations=new Map();
+    for(const u of S.armies){
+      if(u.id===a.id||u.side!==a.side||!terrestre(u)||!disponible(u))continue;
+      const m=(ia?S.ia200:S.missions200)?.[u.id];
+      if(!m?.cible||(u.legs.length&&!memeTrajet(u,m)))continue;
+      affectations.set(m.cible,(affectations.get(m.cible)||0)+hommes(u));
+    }
+    return affectations;
+  }
   function candidats(a,m,controle,ia){
-    const propositions=[],effectif=a.units.reduce((s,u)=>s+u.men,0);
-    for(const n of sites){
+    const propositions=[],effectif=hommes(a);
+    const possibles=ia?window.controle190.prochesDe(a.x,a.y,90):m.action==='seine'?seine:secteurs.get(m.region)||[];
+    if(!possibles.length)return [];
+    const affectations=reservations(a,ia);
+    for(const n of possibles){
+      if(ia&&!(n.fort||n.pont))continue;
       const d=distance(a,n);
-      if(ia){
-        if(d>90||!(n.fort||n.pont))continue;
-      }else if(m.action==='seine'?!(n.pont&&n.bien==='Seine'):n.region!==m.region)continue;
       const l=controle[n.id],ami=l.pays===a.side;
       let priorite,raison;
       if(ami&&l.attaque&&m.action!=='reprendre'){
@@ -60,9 +80,13 @@ function installer(){
       const souverain=ownerAt(n.x,n.y);
       if(souverain&&souverain!==a.side&&!atWar(a.side,souverain))continue;
       if(!isLand(n.x,n.y)||!exKnown(a.side,n.x,n.y))continue;
-      // À urgence égale, éviter de faire demi-tour ou de doubler les détachements.
-      const autre=Object.entries(ia?S.ia200:S.missions200).some(([id,v])=>Number(id)!==a.id&&v.cible===n.id);
-      const score=priorite*10000+(n.id===m.cible?2000:0)-(autre?1000:0)+(n.fort?350:0)-d;
+      const engages=affectations.get(n.id)||0;
+      const soutien=engages>0&&ami&&l.attaque&&l.pression>l.garnison+engages;
+      if(soutien)raison='Appuyer une garnison débordée';
+      // S'il existe une autre cible utile, la servir avant de doubler une
+      // mission déjà couverte. Le premier général maintient son mandat.
+      const doublon=engages>0&&!soutien&&n.id!==m.cible;
+      const score=priorite*10000+(n.id===m.cible?2000:0)-(doublon?45000:0)+(n.fort?350:0)-d;
       propositions.push({n,raison,score,d});
     }
     return propositions.sort((u,v)=>v.score-u.score||u.n.id.localeCompare(v.n.id));
@@ -95,7 +119,7 @@ function installer(){
       return {message200:'Commandement manuel rétabli.'};
     }
     if(!['defendre','reprendre','seine'].includes(req.action)||
-      (req.action==='seine'?req.region!=='seine':!['normandie','picardie','ile'].includes(req.region)))
+      (req.action==='seine'?req.region!=='seine':!secteurs.has(req.region)))
       return {refus:'Objectif de campagne inconnu.'};
     if(!disponible(a))return {refus:'Armée indisponible.'};
     if(a.legs.length&&(!avant||!memeTrajet(a,avant)))return {refus:'Ordonnez d’abord une halte.'};
@@ -105,9 +129,9 @@ function installer(){
     S.missions200[a.id]=m;
     return {message200:a.name+' · '+m.etat+' · '+(lieux.get(m.cible)?.nom||m.raison)};
   }
-  function jour(){
+  function jour(synthese){
     etat();
-    let controle;
+    let controle=synthese?.lieux;
     const situation=()=>controle??=window.controle190.etat().lieux;
     const ia={};
     S.ia200??={};
@@ -128,10 +152,9 @@ function installer(){
         if(memeTrajet(a,m))stop(a);
         continue;
       }
-      const [lon,lat]=laeaI(a.x,a.y);
-      if(lon< -3||lon>5.5||lat<46.9||lat>52.2)continue;
+      if(!window.controle190.prochesDe(a.x,a.y,90).length)continue;
       decider(a,m,situation(),true);
-      if(m.cible)ia[a.id]=m;
+      if(m.cible)ia[a.id]=S.ia200[a.id]=m;
     }
     S.ia200=ia;
   }

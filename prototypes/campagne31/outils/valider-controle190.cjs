@@ -13,9 +13,9 @@ ouvrir(async api=>{
   await cmd({type:'init'});
   const initial=await cmd({type:'depart',pays:'fra',mode:'couronne',difficulte:'normal'});
   const atlas=initial.controle190;
-  assert.equal(Object.keys(atlas.lieux).length,138);
-  assert.equal(Object.keys(atlas.provinces).length,23);
-  assert.equal(Object.keys(atlas.regions).length,3);
+  assert.ok(Object.keys(atlas.lieux).length>138);
+  assert.ok(Object.keys(atlas.provinces).length>23);
+  assert.equal(Object.keys(atlas.regions).length,15);
   assert.ok(atlas.lieux.caen.fort&&atlas.lieux.falaise.fort);
   assert.equal(atlas.regions.normandie.conteste,false);
   assert.equal(atlas.regions.normandie.perte,0);

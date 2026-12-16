@@ -1,6 +1,6 @@
 extends RefCounted
 
-const REGIONS:={"normandie":"Normandie","picardie":"Picardie","ile":"Île-de-France","seine":"Vallée de la Seine"}
+var REGIONS:={"normandie":"Normandie","picardie":"Picardie","ile":"Île-de-France","seine":"Vallée de la Seine"}
 const ORDRES:={"defendre":"Défendre","reprendre":"Reconquérir","seine":"Sécuriser la Seine"}
 const AIDE:={"defendre":"Secourir les garnisons, puis garder un fort.","reprendre":"Reprendre les lieux occupés par l’ennemi.","seine":"Surveiller les passages de la Seine."}
 const VERT:=Color("92d7c5")
@@ -10,6 +10,9 @@ var modifier:=false
 var region:="normandie"
 var but:="defendre"
 var chef:=-1
+
+func _init():
+	REGIONS.merge(preload("res://royaume210.gd").REGIONS)
 
 func active(j) -> Dictionary:
 	return j.campagne.get("missions200",{}).get(str(j.choix),{})
@@ -41,6 +44,8 @@ func agir(j,a,k: String):
 			j.cartes.effacer()
 			j.annuler()
 			synchroniser(j)
+			if active(j).is_empty() and a.secteur!="" and a.administratif:
+				region=a.secteur
 			if active(j).is_empty() and a.lieux.has(a.choix):
 				region=a.lieux[a.choix].region
 			a.choix=""
@@ -111,21 +116,16 @@ func panneau(v,a):
 		return
 	var i:=0
 	for k in ORDRES:
-		var r:=Rect2(40,288+39*i,341,35)
-		v.bouton(r,"m200:"+k,ORDRES[k],k==but,15)
+		var r:=Rect2(39+116*i,285,111,33)
+		v.bouton(r,"m200:"+k,"Seine" if k=="seine" else ORDRES[k],k==but,14)
 		i+=1
-	v.mot(Vector2(41,425),AIDE[but],14,v.IVOIRE,v.texte)
+	v.mot(Vector2(41,339),AIDE[but],14,v.IVOIRE,v.texte)
 	if but!="seine":
-		i=0
-		for k in ["normandie","picardie","ile"]:
-			v.bouton(Rect2(40+116*i,437,110,33),"m200:"+k,REGIONS[k],k==region,13)
-			i+=1
+		a.places.grille(v,a,j.campagne.get("controle190",{}),347,true,region)
 	else:
-		v.mot(Vector2(41,460),"Secteur fixe   ·   Vallée de la Seine",15,v.OR,v.gras)
-	var alerte: String="Marche en cours. Ordonnez d’abord la halte." if not u.route.is_empty() else "Le général choisit sa cible chaque jour."
-	if modifier:
-		alerte="Confirmer remplace la mission en cours."
-	v.mot(Vector2(41,496),alerte,14,v.PALE,v.texte)
+		v.mot(Vector2(41,390),"Vallée de la Seine",21,v.OR,v.titre)
+		v.mot(Vector2(41,420),"Poissy    ·    Meulan    ·    Pont-de-l’Arche",15,v.PALE,v.texte)
+		v.mot(Vector2(41,448),"Le général choisit le passage à protéger.",14,v.PALE,v.texte)
 	if not modifier and not u.route.is_empty():
 		v.bouton(Rect2(40,515,341,42),"halte","Ordonner la halte",false,16)
 		return

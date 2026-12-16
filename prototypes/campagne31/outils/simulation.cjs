@@ -94,7 +94,7 @@ function installer() {
   const orage=()=>({x:origine.x,y:origine.y,id:1607,r:60,vx:0,vy:0,a:0,t:3});
   let souverainetes='',dernierJour=-1;
   const pilote190=()=>solo&&!S.compagnie&&ME()!=='franc'&&S.hum.length===1;
-  let bilan190=false;
+  let bilan190=false,instantane210=null;
   function etat(complet) {
     reclasser();
     if(complet||Math.floor(S.day)!==dernierJour)window.relever170?.();
@@ -176,7 +176,8 @@ function installer() {
     }
     if(pilote190())r.missions200=window.missions200.etat();
     if(pilote190()&&(complet||bilan190)){
-      r.controle190=window.controle190.etat();
+      r.controle190=instantane210||window.controle190.etat();
+      instantane210=null;
       bilan190=false;
     }
     window.flottes40(r,proj,terrain);
@@ -184,6 +185,7 @@ function installer() {
     return r;
   }
   function commande(req){
+    instantane210=null;
     const debut=performance.now();
     if(req.schema!==1)throw Error('Format de commande inconnu');
     if(req.type==='depart'){
@@ -279,7 +281,10 @@ function installer() {
         try{tick(1/64)}finally{if(S.cur||S.over)projets=null}
         if(pilote190()&&Math.floor(S.day)>jour){
           window.controle190.jour();
-          if(!S.cur&&!S.over&&!NAVQ.length)window.missions200.jour();
+          if(!S.cur&&!S.over&&!NAVQ.length){
+            instantane210=window.controle190.etat();
+            window.missions200.jour(instantane210);
+          }
           bilan190=true;
         }
         computeVis();
