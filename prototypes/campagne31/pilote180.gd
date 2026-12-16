@@ -532,6 +532,9 @@ func action(j,k: String):
 	preparer(j)
 	j.cartes.effacer()
 	j.suivi=false
+	if k.begins_with("province/"):
+		europe.ouvrir_province(j,self,k.trim_prefix("province/"))
+		return
 	if k=="europe" or k.begins_with("pays/"):
 		var pays:=k.trim_prefix("pays/") if k!="europe" else ""
 		if pays=="" or europe.groupes.has(pays):

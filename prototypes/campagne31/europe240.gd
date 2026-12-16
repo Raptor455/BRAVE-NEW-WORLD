@@ -14,6 +14,7 @@ var limites:={}
 var ouvert:=false
 var code:=""
 var confirmer:=false
+var province_active:=""
 
 func inscrire(j,a):
 	lieux.clear()
@@ -64,6 +65,7 @@ func choisir(j,a,k: String):
 	a.administratif=true
 	ouvert=true
 	confirmer=false
+	province_active=""
 	code=k
 	if code=="":
 		j.terrain.situer([180,-60],.38)
@@ -113,7 +115,54 @@ func prioritaire(nom: String,c: Dictionary) -> String:
 			poids=score
 	return cible
 
+func ouvrir_province(j,a,id: String):
+	if not lieux.has(id):
+		return
+	var n: Dictionary=lieux[id]
+	choisir(j,a,n.pays)
+	province_active=n.province
+	var zone:=Rect2(n.p,Vector2.ZERO)
+	for k in provinces[province_active]:
+		zone=zone.expand(lieux[k].p)
+	var z:=clampf(minf(925./(zone.size.x+18.),530./(zone.size.y+18.)),.55,8.)
+	j.terrain.situer(zone.get_center()-Vector2(160.,8.)/z,z)
+
+func registre(v,a,c):
+	var p: Dictionary=c.provinces[province_active]
+	v.mot(Vector2(40,202),"PROVINCE    /    "+Atlas.PAYS[code].to_upper(),13,OR,v.gras)
+	v.mot(Vector2(40,237),v.jeu.armees.court(v,province_active,217,20,v.titre),20,v.IVOIRE,v.titre)
+	v.bouton(Rect2(261,213,120,30),"p180:pays/"+code,"‹   Pays",false,14)
+	v.mot(Vector2(41,261),"%d %% de contrôle    ·    %d isolés    ·    %d sièges"%[p.part,p.isoles,p.sieges],14,VERT if not p.conteste else ROUGE,v.gras)
+	var i:=0
+	for id in provinces[province_active]:
+		var n: Dictionary=lieux[id]
+		var d: Dictionary=c.lieux[id]
+		var statut: String="Fort "+NIVEAUX[int(d.niveau)] if d.fort else ("Chef-lieu" if n.genre=="chef" else a.TYPES[n.genre])
+		var danger: bool=d.occupe or d.attaque!="" or not d.relie
+		var etat: String="Relié"
+		if d.attaque!="":
+			etat="Siège" if d.fort or n.genre=="chef" else "Attaque"
+		elif d.occupe:
+			etat="Occupé"
+		elif not d.relie:
+			etat="Isolé"
+		elif d.impact>0:
+			etat="%d en aval"%d.impact
+		elif d.appui!="":
+			etat="Appui"
+		var r:=Rect2(40,271+32*i,342,29)
+		var cle: String="p180:voir/"+id
+		v.boite(r,v.MER if v.jeu.survol==cle else NUIT,ROUGE if danger else v.TRAIT,4)
+		v.mot(r.position+Vector2(8,20),v.jeu.armees.court(v,n.nom,149,14,v.gras),14,v.IVOIRE,v.gras)
+		v.mot(r.position+Vector2(162,20),statut,13,OR if d.fort else v.PALE,v.texte)
+		v.mot(r.position+Vector2(257,20),etat,13,ROUGE if danger else VERT,v.gras)
+		v.zone(r,cle)
+		i+=1
+
 func atlas(v,a,c):
+	if province_active!="":
+		registre(v,a,c)
+		return
 	v.mot(Vector2(40,202),"ATLAS D’EUROPE    /    1607",13,OR,v.gras)
 	if code=="":
 		v.mot(Vector2(40,237),"%d puissances    ·    %d provinces"%[groupes.size()+1,provinces.size()+a.provinces.size()],21,v.IVOIRE,v.titre)
@@ -134,16 +183,20 @@ func atlas(v,a,c):
 	v.bouton(Rect2(261,213,120,30),"p180:europe","‹   Europe",false,14)
 	v.mot(Vector2(40,237),Atlas.PAYS[code],22,v.IVOIRE,v.titre)
 	var p: Dictionary=c.pays[code]
-	v.mot(Vector2(41,261),"%d lieux    ·    %d isolés    ·    %d sièges"%[groupes[code].size()*6,p.isoles,p.sieges],14,VERT,v.gras)
+	var total:=0
+	for nom in groupes[code]:
+		total+=provinces[nom].size()
+	v.mot(Vector2(41,261),"%d lieux    ·    %d isolés    ·    %d sièges"%[total,p.isoles,p.sieges],14,VERT,v.gras)
 	for i in groupes[code].size():
 		var nom: String=groupes[code][i]
 		var d: Dictionary=c.provinces[nom]
-		var r:=Rect2(40,275+36*i,342,32)
+		var r:=Rect2(40,275+36*i,263,32)
 		var cle: String="p180:voir/"+prioritaire(nom,c)
 		v.boite(r,v.MER if v.jeu.survol==cle else NUIT,v.TRAIT,4)
-		v.mot(r.position+Vector2(10,21),v.jeu.armees.court(v,nom,188,15,v.gras),15,v.IVOIRE,v.gras)
-		v.mot(r.position+Vector2(205,21),"%s   %d %%"%[d.phase,d.part],14,ROUGE if d.conteste else VERT,v.texte)
+		v.mot(r.position+Vector2(10,21),v.jeu.armees.court(v,nom,151,15,v.gras),15,v.IVOIRE,v.gras)
+		v.mot(r.position+Vector2(171,21),"%d %%  %s"%[d.part,"!" if d.conteste else ""],14,ROUGE if d.conteste else VERT,v.texte)
 		v.zone(r,cle)
+		v.bouton(Rect2(308,r.position.y,74,32),"p180:province/"+provinces[nom][0],"%d lieux"%provinces[nom].size(),false,14)
 
 func fiche(v,a,n,d,c):
 	var j=v.jeu
@@ -152,7 +205,8 @@ func fiche(v,a,n,d,c):
 		a.vie.panneau(v,a,n,d,p)
 		return
 	v.mot(Vector2(41,202),Atlas.PAYS[n.pays].to_upper()+"    /    "+a.TYPES[n.genre].to_upper(),13,OR,v.gras)
-	v.mot(Vector2(40,239),j.armees.court(v,n.nom,330,25,v.titre),25,v.IVOIRE,v.titre)
+	v.mot(Vector2(40,239),j.armees.court(v,n.nom,214,25,v.titre),25,v.IVOIRE,v.titre)
+	v.bouton(Rect2(261,216,120,30),"p180:province/"+n.id,"Province",false,14)
 	v.mot(Vector2(41,263),n.province+"    ·    "+n.bien,15,v.PALE,v.texte)
 	v.filet(Vector2(40,276),341)
 	var statut: String=d.nation+"    ·    "+p.phase

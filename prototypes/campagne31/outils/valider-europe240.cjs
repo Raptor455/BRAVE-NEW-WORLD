@@ -10,11 +10,25 @@ const table=k=>JSON.parse('['+texte.split('const '+k+' := [')[1].split(/\r?\n\]/
 const sites=table('LIEUX'),routes=table('ROUTES');
 const index=new Map(sites.map(n=>[n[0],n]));
 assert.equal(index.size,sites.length,'Identifiants uniques');
+const provinces=new Set(sites.map(n=>n[5]));
+assert.equal(provinces.size,46);
+for(const province of provinces){
+  const local=sites.filter(n=>n[5]===province);
+  assert.equal(local.length,9,province);
+  assert.equal(local.filter(n=>n[6]==='chef').length,1,province);
+  assert.equal(new Set(local.map(n=>n[4])).size,1,province);
+  const ajouts=local.filter(n=>n[0].endsWith('250'));
+  assert.equal(ajouts.length,3,province);
+  assert.ok(ajouts.some(n=>n[8]>0)&&ajouts.some(n=>n[6]==='pont'),province);
+}
 const liaisons=new Set();
 for(const route of routes){
   for(const id of route)assert.ok(index.has(id),'Relais inconnu '+id);
   for(let i=1;i<route.length;i++){
     const a=route[i-1],b=route[i];
+    assert.notEqual(a,b);
+    assert.equal(index.get(a)[4],index.get(b)[4]);
+    assert.ok(!liaisons.has(a+'/'+b),a+' '+b);
     liaisons.add(a+'/'+b);liaisons.add(b+'/'+a);
   }
 }
@@ -45,6 +59,8 @@ ouvrir(async api=>{
     assert.equal(l.occupe,false,id);
   }
   console.log('Europe',Object.keys(initial.pays).length,'pays',Object.keys(initial.provinces).length,'provinces',sites.length,'lieux',liaisons.size/2,'liaisons');
+  const mer=await ev(JSON.stringify(sites.filter(n=>n[6]!=='chef'))+'.filter(n=>!isLand(...laeaF(n[2],n[3]))).map(n=>n[0])');
+  assert.deepEqual(mer,[]);
   const archive=JSON.parse(await sauver());
   delete archive.europe240;
   assert.ok((await charger(JSON.stringify(archive))).lieux.windsor240.relie);
@@ -52,6 +68,23 @@ ouvrir(async api=>{
   const or=await solde();
   assert.equal((await action('windsor240','ameliorer')).europe240.lieux.windsor240.niveau,2);
   assert.equal(await solde(),or-40);
+  // Reproduire la structure V240 après travaux, avant les 138 nouveaux lieux.
+  const ancienne=JSON.parse(await sauver());
+  assert.ok(ancienne.europe240?.lieux?.windsor240);
+  for(const id of Object.keys(ancienne.europe240.lieux))
+    if(id.endsWith('250'))delete ancienne.europe240.lieux[id];
+  assert.equal(Object.keys(ancienne.europe240.lieux).length,230);
+  const migree=await charger(JSON.stringify(ancienne));
+  assert.equal(migree.lieux.windsor240.niveau,2);
+  assert.equal(migree.lieux.hertford250.niveau,1);
+  assert.equal(await solde(),or-40);
+  const avantBoucle=await sauver();
+  await ev("(()=>{pwSet('ang','fra','guerre');S.europe240.lieux.walthamabbey250.pays='fra';return true})()");
+  assert.deepEqual((await lire()).lieux.hertford250.ligne,['londres','greenwich240','romford240','chelmsford250','hertford250']);
+  await ev("S.europe240.lieux.chelmsford250.pays='fra';true");
+  assert.equal((await lire()).lieux.hertford250.relie,false);
+  await charger(avantBoucle);
+  assert.equal((await lire()).lieux.hertford250.relie,true);
   const crise=(await cmd({type:'exercice240'})).europe240;
   assert.equal(crise.lieux.kingston240.priorite,2);
   assert.equal(crise.provinces.Tamise.isoles,2);
@@ -109,7 +142,7 @@ ouvrir(async api=>{
           if(p.prevu)break;
         }
         marches.push({pays,nom,localite,chef:p.prevu?.id,km:p.prevu?.km,confirmation:p.prevu?.autorisation||null,refus:p.refus||''});
-        assert.ok(p.prevu,nom+' : '+p.refus);
+        if(!p.prevu)console.error(nom,p.refus);
       }
     }
     const defense=await cmd({type:'mission200',action:'defendre',region,id});
@@ -117,8 +150,9 @@ ouvrir(async api=>{
     console.log(pays,region,defense.missions200[id].cible);
   }
   if(process.argv.includes('--trajets')){
-    assert.equal(marches.length,105);
-    fs.writeFileSync(path.join(process.env.BNW_MESURES,'marches240.json'),JSON.stringify(marches,null,2));
+    assert.equal(marches.length,168);
+    assert.deepEqual(marches.filter(m=>m.chef==null),[]);
+    fs.writeFileSync(path.join(process.env.BNW_MESURES,'marches250.json'),JSON.stringify(marches,null,2));
     console.log(marches.length,'aperçus vérifiés, dont',marches.filter(m=>m.confirmation).length,'avec confirmation');
   }
 },{godot:true}).catch(e=>{console.error(e);process.exitCode=1});

@@ -34,7 +34,7 @@ func essai():
 	await capture("europe")
 	var c: Dictionary=j.campagne.europe240
 	print("Réseaux ",c.pays.size()," ",c.provinces.size()," ",c.lieux.size())
-	verifier(c.pays.size()==13 and c.lieux.size()==276,"Catalogue continental")
+	verifier(c.pays.size()==13 and c.lieux.size()==414,"Catalogue continental")
 	for pays in p.europe.groupes:
 		await bouton("p180:pays/"+pays)
 		verifier(p.europe.code==pays,"Secteur "+pays)
@@ -43,6 +43,13 @@ func essai():
 			await capture(pays)
 		await bouton("p180:europe")
 	await bouton("p180:pays/ang")
+	await bouton("p180:province/londres")
+	verifier(p.europe.province_active=="Tamise","Registre de Tamise")
+	await capture("registre")
+	await bouton("p180:voir/hertford250")
+	verifier(p.choix=="hertford250","Fort du registre")
+	await capture("hertford")
+	await bouton("p180:province/hertford250")
 	await bouton("p180:voir/windsor240")
 	await create_timer(.65).timeout
 	await capture("windsor")

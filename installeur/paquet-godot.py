@@ -7,7 +7,7 @@ import re
 import zipfile
 
 # À avancer indépendamment de Classique, uniquement si la campagne change.
-VERSION = "240.0.0"
+VERSION = "250.0.0"
 
 
 def empreinte(fichier):
