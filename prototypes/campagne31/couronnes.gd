@@ -370,7 +370,7 @@ func _draw():
 			choix=str(ligne.nom)
 	var nom_liste: String={112:"DÉCISIONS",113:"ARMÉES",114:"BASSINS"}.get(volet,"DOSSIERS") if synthese() else "DOSSIERS"
 	if etat150.actif:
-		nom_liste=["RÉGIMENTS","COMMANDEMENTS","ARMÉES PROCHES ET LOINTAINES","VILLES","MOBILISATION","ORDRES","RÉFORMES"][etat150.onglet]
+		nom_liste=["RÉGIMENTS","COMMANDEMENTS","ARMÉES PROCHES ET LOINTAINES","VILLES","MOBILISATION","ORDRES","RÉFORMES","LIVRET DE SERVICE"][etat150.onglet]
 	mot(Vector2(89,247),nom_liste+"    /    "+str(lignes.size()),15,accent,gras)
 	for i in range(feuille*6,mini(lignes.size(),feuille*6+6)):
 		var l: Dictionary=lignes[i]

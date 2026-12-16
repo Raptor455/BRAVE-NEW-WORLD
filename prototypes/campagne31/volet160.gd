@@ -28,12 +28,24 @@ func barre(v,armee: bool):
 	v.boite(CADRE,Color("0a1e28"),v.CUIVRE,7,true)
 	v.draw_rect(CADRE.grow(-5),v.TRAIT,false,1)
 	var pays: String=v.jeu.campagne.pays
-	if armee and v.jeu.troupes.has(etat.chef):
+	if armee and etat.onglet==7 and d.has("insigne"):
+		var u: Dictionary=v.jeu.troupes.get(etat.chef,{})
+		var rangs: Array=u.get("rangs",[])
+		var plan: Dictionary=v.jeu.armees.planches.get(rangs[int(d.unite)] if int(d.unite)<rangs.size() else "",{})
+		v.draw_circle(Vector2(62,135),31,v.CUIVRE)
+		v.draw_circle(Vector2(62,135),29,Color("263e44"))
+		if plan.get("drapeau"):
+			v.draw_texture_rect(plan.drapeau,Rect2(41,116,45,33),false)
+		else:
+			v.draw_texture_rect(v.blason(),Rect2(49,115,26,32),false)
+		for i in int(d.insigne):
+			v.mot(Vector2(47+10*i,159),"›",18,v.OR,v.gras)
+	elif armee and v.jeu.troupes.has(etat.chef):
 		var u: Dictionary=v.jeu.troupes[etat.chef]
 		v.portraits.dessiner(v,str(u.nom),pays,Vector2(62,135),31.,0,false)
 	else:
 		v.draw_texture_rect(v.blason() if pays=="fra" else v.jeu.depart.blason(v.gravure,pays),Rect2(37,107,46,54),false)
-	v.mot(Vector2(102,124),"ÉTAT-MAJOR" if armee else "COURONNE",13,v.OR,v.gras)
+	v.mot(Vector2(102,124),"LIVRET DE SERVICE" if armee and etat.onglet==7 else "ÉTAT-MAJOR" if armee else "COURONNE",13,v.OR,v.gras)
 	var nom: String=d.get("titre","Consultation…")
 	v.mot(Vector2(101,153),v.abrege(nom,234,22,v.titre),22,v.IVOIRE,v.titre)
 	v.zone(Rect2(100,129,230,30),"titre160")
@@ -52,7 +64,7 @@ func barre(v,armee: bool):
 		lib[3]="Marchés"
 	for i in 8:
 		var k: String=("cabinet" if i==7 else "section:"+str(i)) if armee else "onglet:"+str(111+i)
-		v.bouton(Rect2(33+106*(i%4),175+35*floori(i/4.),103,31),k,lib[i],i==(etat.onglet if armee else v.volet-111),14)
+		v.bouton(Rect2(33+106*(i%4),175+35*floori(i/4.),103,31),k,lib[i],(i==etat.onglet and i!=7) if armee else i==v.volet-111,14)
 		infos[k]=lib[i]+"   ·   ←  →  Changer de rubrique"
 	if armee:
 		v.bouton(Rect2(33,251,40,32),"precedent","‹",false,20)
@@ -60,7 +72,12 @@ func barre(v,armee: bool):
 		infos.precedent="Armée précédente"
 		infos.suivant="Armée suivante"
 		v.bouton(Rect2(122,251,117,32),"situer","Localiser",false,14)
-		if etat.onglet==3:
+		if etat.onglet==0:
+			v.bouton(Rect2(244,251,207,32),"section:7","Livret du régiment  ›",false,14)
+			infos["section:7"]="Carrière, distinctions et priorité des renforts du régiment sélectionné"
+		elif etat.onglet==7:
+			v.bouton(Rect2(244,251,207,32),"unite","Régiment suivant  ›" if d.get("suivante",0)!=d.get("unite",0) else "Régiment unique",false,14)
+		elif etat.onglet==3:
 			v.bouton(Rect2(244,251,100,32),"atelier150","Atelier",false,14)
 			if int(d.get("pages",0))>1:
 				v.bouton(Rect2(349,251,102,32),"types","Levées %d/%d"%[etat.page+1,int(d.pages)],false,14)

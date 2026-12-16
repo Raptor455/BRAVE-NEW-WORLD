@@ -19,12 +19,101 @@ function installer(){
   const deficit=u=>Math.max(0,Math.floor(UT[u.t].men-u.men));
   const politique=f=>S.commandement150?.[f]||{};
   const creer=f=>((S.commandement150??={})[f]??={reserve:0});
+  // La mémoire appartient à l'unité, jamais à son rang dans l'armée.
+  const date170=jour=>{
+    const c=cal(Math.floor(jour));
+    return (c.dm===1?'1er':c.dm)+' '+['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'][c.mo]+' '+c.year;
+  };
+  const ecole=n=>n?.port?'École des ports':n&&n.i===N[capOf(ME())]?.i?'Maison de la capitale':'Milice provinciale';
+  const coutumes=n=>n?.port?'Retour au port d’origine · −4 fatigue':ecole(n)==='Maison de la capitale'?'À la levée · +1 XP':'Au pays · +2 moral';
+  function noter(u,texte){
+    const fiche=u.service170;
+    if(!fiche)return;
+    const fait=date170(S.day)+' · '+texte;
+    if(fiche.journal[0]!==fait)fiche.journal=[fait,...fiche.journal.slice(0,11)];
+  }
+  function inscrire(a,u,n=null){
+    if(u.service170)return;
+    const p=creer(a.side);
+    p.dernier=(p.dernier||0)+1;
+    u.service170={numero:p.dernier,ville:n?.id||'',debut:Math.floor(S.day),chef:a.id,commandant:a.name,journal:[],premier:a.name};
+    if(n&&ecole(n)==='Maison de la capitale')u.xp=(u.xp||0)+1;
+    noter(u,n?'Levé à '+n.n+' · '+ecole(n):'Au registre de '+a.name+(N[a.at]?' à '+N[a.at].n:''));
+  }
+  // Le pont appelle ce relevé à l’initialisation et après les changements de situation.
+  window.relever170=()=>{
+    if(!admis()||S.over)return;
+    for(const a of armee())for(const u of a.units){
+      inscrire(a,u);
+      if(u.service170.chef!==a.id||u.service170.commandant!==a.name){
+        u.service170.commandant=a.name;
+        u.service170.chef=a.id;
+        noter(u,'Passe sous les ordres de '+a.name);
+      }
+    }
+  };
+  const recruter=addRecruit;
+  addRecruit=function(i,f,t){
+    if(!admis()||f!==ME()||NC(t))return recruter.apply(this,arguments);
+    const avant=new Set(S.armies.filter(a=>a.side===f).flatMap(a=>a.units));
+    const r=recruter.apply(this,arguments);
+    for(const a of S.armies)if(a.side===f&&!a.g)for(const u of a.units)
+      if(!avant.has(u)&&u.t===t)inscrire(a,u,N[i]);
+    return r;
+  };
+  const resultat=applyResult;
+  applyResult=function(b){
+    if(!admis()||!b)return resultat.apply(this,arguments);
+    const vus=armee().filter(a=>b.att?.includes(a.id)||b.def?.includes(a.id))
+      .flatMap(a=>a.units.map(u=>({u,men:u.men,b:u.lg?.b||0,v:u.lg?.v||0,grade:chev(u)})));
+    const r=resultat.apply(this,arguments);
+    for(const x of vus)if(x.u.lg?.b>x.b){
+      const u=x.u;
+      noter(u,(u.lg.v>x.v?'Victoire':'Défaite')+' · '+battleTitle(b)+' · '+fmt(Math.max(0,x.men-u.men))+' pertes');
+      if(chev(u)>x.grade)noter(u,CHEV_W[chev(u)]);
+    }
+    window.relever170();
+    return r;
+  };
+  const ambition=g=>!g?'Sans affectation':g.promo?'Commandement obtenu':hasTr(g,'fouge')||hasTr(g,'tem')?'Impatient de commander':hasTr(g,'prud')?'Prudent, soucieux de ses hommes':stars(g)>=2?'Aspire au commandement':'Souhaite faire ses preuves';
+  const fidelite=g=>Math.max(0,Math.min(100,Math.round(100-(g?.jal||0))));
+  const tension=a=>a.mut?'Mutinerie · désertions quotidiennes':(a.mor??70)<20&&((a.food??1)<=0||S.gold[a.side]<=0)?'Danger de mutinerie':a.fat>=70?'Épuisement':(a.mor??70)<40?'Moral fragile':'Discipline stable';
+  function discipline(a){
+    if(!base(a))return;
+    const ici=N[a.at];
+    const local=a.units.some(u=>u.service170?.ville===ici.id);
+    if(local&&ici.port)a.fat=Math.max(0,(a.fat||0)-4);
+    if(local&&ecole(ici)==='Milice provinciale')a.mor=Math.min(100,(a.mor??70)+2);
+  }
+  function echeances(){
+    for(const h of S.gens)if(h.side===ME()&&!h.dead&&!h.promo&&h.promesse170!=null&&S.day>=h.promesse170){
+      delete h.promesse170;
+      h.jal=Math.min(100,(h.jal||0)+30);
+      log(h.name+' attendait son commandement. Promesse rompue · +30 jalousie.');
+    }
+  }
+  function mission(a){
+    if(a.mission150!=='initiative'||!calme(a)||a.at!=null&&S.siege?.[N[a.at].id])return;
+    const h=genOf(a);
+    if(!h||woundOf(h))return;
+    const prudent=hasTr(h,'prud'),seuil=prudent?35:55;
+    if(base(a)&&((a.fat||0)>=seuil||(a.mor??70)<45||foodDays(a)<10)){
+      a.fat=Math.max(0,(a.fat||0)-6);
+      a.mor=Math.min(100,(a.mor??70)+3);
+      a.rapport170='Repos en ville · fatigue −6, moral +3';
+    }else if(!a.inG&&(a.fat||0)<seuil&&(a.mor??70)>=45&&foodDays(a)>=10&&patrouille(a)){
+      sendScouts(a);
+      a.rapport170='Reconnaissance locale';
+    }else a.rapport170='Maintien sur place';
+    a.rapport170=date170(S.day)+' · '+a.rapport170;
+    log(a.name+' · '+a.rapport170);
+  }
   // Renforts préparés et payés au préalable. Aucun prélèvement automatique dans le trésor.
   function renforcer(a,p){
     let n=0;
-    for(const u of a.units.slice().sort((x,y)=>deficit(y)-deficit(x))){
+    for(const u of a.units.slice().sort((x,y)=>Number(!!y.service170?.priorite)-Number(!!x.service170?.priorite)||deficit(y)/UT[y.t].men-deficit(x)/UT[x.t].men)){
       const q=Math.min(deficit(u),p.reserve,100*rang()-n);
-      if(q>0){u.men+=q;p.reserve-=q;n+=q}
+      if(q>0){u.men+=q;p.reserve-=q;n+=q;noter(u,fmt(q)+" remplaçants à "+N[a.at].n)}
     }
     return n;
   }
@@ -33,7 +122,10 @@ function installer(){
     precedent();
     if(!admis()||S.over||politique(ME()).mois===mois())return;
     const p=creer(ME());p.mois=mois();
-    for(const a of armee()){
+    echeances();
+    const ordre=armee().sort((a,b)=>Number(!!b.priorite170)-Number(!!a.priorite170)||(a.mor??70)-(b.mor??70)||a.id-b.id);
+    for(const a of ordre){
+      discipline(a);mission(a);
       if(a.renfort150&&base(a)&&p.reserve>0){
         const n=renforcer(a,p);
         if(n)log(a.name+' reçoit '+n+' hommes de la réserve.');
@@ -118,6 +210,39 @@ function installer(){
           if(c.k!==(x.cp||0))ordre('corps/'+j+'/'+c.k,'','',()=>{x.cp=c.k;x.gd=0},true);
         }
       }
+    }else if(onglet==='livret'){
+      const i=Math.max(0,Math.min(a.units.length-1,Math.floor(+req.unite||0)));
+      p.unite=i;p.insigne=chev(a.units[i]);p.suivante=(i+1)%a.units.length;
+      const u=a.units[i],s=u.service170,lg=u.lg||{};
+      const ville=N[NI[s.ville]],grade=CHEV_W[chev(u)]||'Recrues';
+      p.titre=nom(u)+' · n° '+s.numero;
+      p.indicateurs=[indic('Effectif',fmt(u.men)),indic('Expérience',(u.xp||0)+' XP'),indic('Victoires',(lg.v||0)+' / '+(lg.b||0)),indic('Pertes',fmt(u.pertes116||0))];
+      const dates=s.journal.length?s.journal:(u.memoire116||[]);
+      choisir([ligne('identite','État de service',grade+(s.priorite?' · Prioritaire':'')+(s.citation?' · Cité à l’ordre':'')),
+        ligne('origine','Origine',ville?ville.n+' · '+ecole(ville):'Déjà sous les drapeaux'),
+        ligne('faits','Hauts faits',lg.leg?.n||LEGE.gloire(u).toLocaleString('fr-FR',{maximumFractionDigits:1})+' / 5 de gloire'),
+        ...dates.map((x,j)=>ligne('date'+j,x.split(' · ')[0],x.split(' · ').slice(1).join(' · ')))]);
+      p.detail=p.id==='origine'?(ville?ville.n+' · '+coutumes(ville)+'. Effet local à la clôture, une fois par armée.':'Lieu de levée inconnu. Premier chef consigné · '+s.premier+'.') :
+        p.id==='faits'?((lg.hf||[]).slice(-4).reverse().join('\n')||'Aucun haut fait au registre.')+'\nLégende à partir de 2 victoires et 5 points de gloire.' :
+        p.id.startsWith('date')?dates[Number(p.id.slice(4))]:
+        grade+' · '+nom(u)+' nº '+s.numero+'. '+(s.citation?'Cité le '+s.citation+'. ':'')+'Sous les ordres de '+a.name+'.\n'+
+        (dates[0]||'')+'\nChevrons à 2, 6 et 12 XP. Les exercices seuls permettent d’atteindre 2 XP.';
+      if(base(a)&&!NC(u.t)&&(u.xp||0)<2&&s.exercice!==mois()&&(a.fat||0)<=90)
+        ordre('exercice','Exercer le régiment','15 or · +1 XP, +5 fatigue',()=>{
+          if(or()<15)return 'Trésor insuffisant.';
+          S.gold[f]-=15;a.fat=(a.fat||0)+5;u.xp=(u.xp||0)+1;s.exercice=mois();
+          noter(u,'Exercice à '+n.n+' · '+u.xp+' XP');
+          return 'Exercice terminé. Prochain exercice le mois suivant.';
+        });
+      if(repos&&!s.citation&&chev(u)>=1&&lg.v>=1)
+        ordre('citation','Citer à l’ordre','Une fois · +4 moral',()=>{
+          s.citation=date170(S.day);a.mor=Math.min(100,(a.mor??70)+4);
+          noter(u,'Citation après '+lg.v+' victoire(s)');return 'Le régiment est cité à l’ordre de l’armée.';
+        });
+      ordre('prioritaire',s.priorite?'Lever la priorité':'Priorité aux renforts','Avant les autres régiments de cette armée',()=>{
+        s.priorite=!s.priorite;noter(u,s.priorite?'Renforts prioritaires':'Retour au rang normal');
+        return s.priorite?'Prioritaire si les renforts sont délégués.':'Priorité levée.';
+      });
     }else if(onglet==='chefs'){
       const i=choisir(C.map(c=>ligne(c.k,c.g?.name||corps(c.k),corps(c.k)+'   ·   '+c.u.length+' régiments   ·   '+(c.g?.xp||0)+' XP')));
       const h=C[i].g;
@@ -125,6 +250,13 @@ function installer(){
         (h?.bat||0)+' combats en second   ·   Jalousie '+Math.round(h?.jal||0)+'/100'+
         (i&&typeof areRivals==='function'&&areRivals(g,h)?'   ·   Rivalité avec le chef':'')+
         '\n'+(repos?'Détacher conserve le lien. Promouvoir crée une armée indépendante.':'Réorganisation impossible pendant les opérations.');
+      if(h){
+        const rival=i?null:nearRival(a);
+        p.indicateurs=[indic('Étoiles',stars(h)),indic('Fidélité',fidelite(h)+'/100'),indic('Combats',h.bat||0),indic('Corps',C[i].u.length+' rég.')];
+        p.detail=ambition(h)+'. '+(h.promesse170!=null?'Promouvoir avant le '+date170(h.promesse170)+'. ':'')+p.detail+
+          (rival?'\nRivalité avec '+rival.o.name+' · −'+Math.round((1-rival.r.k)*100)+' % ensemble.':'')+
+          (i?'\nÀ 60 de jalousie il réclame une promotion. Dès 85, il peut partir.':'');
+      }
       if(repos&&!i){
         if(base(a)&&C.length<=MAXSUB&&!a.det){
           const libre=grFree(n.i).find(x=>!woundOf(x));
@@ -142,8 +274,17 @@ function installer(){
           ordre(k,k==='det'?'Détacher le corps':'Promouvoir le second',k==='det'?'Mission autonome avec retour possible':'Commandement indépendant',()=>{
             const d=splitCorps(a,i,k);
             if(!d)return 'Détachement impossible.';
+            if(k==='promo'&&h.promesse170!=null){
+              delete h.promesse170;d.mor=Math.min(100,(d.mor??70)+4);
+              for(const u of d.units)noter(u,'Promotion de '+h.name+' · promesse tenue');
+            }
             d.bag=a.bag;d.fat=a.fat||0;d.inG=!!a.inG;
             return d.name+' commande '+d.units.length+' régiments.';
+          });
+        if(h&&!h.promo&&!h.engagement170&&!woundOf(h)&&C[i].u.length&&C[i].u.length<a.units.length)
+          ordre('promesse','Promettre un grade','3 clôtures · +30 jalousie en cas de rupture',()=>{
+            h.promesse170=(mois()+3)*30;h.engagement170=true;h.jal=Math.max(0,(h.jal||0)-15);
+            return 'Promouvoir avant le '+date170(h.promesse170)+' pour gagner 4 de moral.';
           });
         ordre('liberer','Libérer l’officier','Ses régiments reviennent au chef',()=>dropSub(a,i));
       }
@@ -174,6 +315,7 @@ function installer(){
       const villes=N.filter(x=>!x.col&&ownerN(x.i)===f&&x.size>=1).sort((x,y)=>Number(y.i===a.at)-Number(x.i===a.at));
       const ville=villes[choisir(villes.map(x=>ligne(x.id,x.n,S.q[x.id]?uName(S.q[x.id])+' · '+S.q[x.id].d+' jours':S.siege[x.id]?'Siège':'File libre')))];
       p.detail='Atelier T pour les tenues, les drapeaux et les modèles personnalisés.\nLes villes conservent leurs propres files et leurs conditions de levée.';
+      if(ville)p.detail=ecole(ville)+' · '+coutumes(ville)+'.\n'+p.detail;
       if(ville&&!S.q[ville.id]&&!S.siege[ville.id]){
         const pool=recPool(f,ville);
         const deb=Math.max(0,Math.min(Math.floor((pool.length-1)/4),Number(req.pageUnites)||0))*4;
@@ -188,14 +330,29 @@ function installer(){
         S.gold[f]-=25;creer(f).reserve+=100;
       });
       ordre('renfort',a.renfort150?'Suspendre les renforts':'Déléguer les renforts','Aucun achat automatique',()=>{a.renfort150=!a.renfort150});
+      if(a.renfort150)ordre('premiere',a.priorite170?'Retirer la priorité':'Servir en premier','À égalité, moral le plus bas en premier',()=>{a.priorite170=!a.priorite170});
+      p.detail=(a.priorite170&&a.renfort150?'Armée prioritaire. ':'')+p.detail+' Le livret permet de privilégier un régiment.';
     }else if(onglet==='service'){
-      choisir([ligne('mission','Mission',({veille:'Reconnaissance',repos:'Récupération'})[a.mission150]||'Ordres directs'),
-        ligne('marche','Ordre de marche',MO[a.mo||'col'].n),ligne('place','Garnison et patrouilles',n?.n||'En campagne'),ligne('travaux','Génie et sièges',fmt(matOf(a))+' de matériel')]);
+      choisir([ligne('mission','Mission',({initiative:'Initiative du chef',veille:'Reconnaissance',repos:'Récupération'})[a.mission150]||'Ordres directs'),
+        ligne('discipline','Discipline',tension(a)),ligne('marche','Ordre de marche',MO[a.mo||'col'].n),ligne('place','Garnison et patrouilles',n?.n||'En campagne'),ligne('travaux','Génie et sièges',fmt(matOf(a))+' de matériel')]);
       if(p.id==='mission'){
         p.detail='Fatigue '+fmt(a.fat||0)+' / 100   ·   '+(a.inG?'Sortez de la garnison pour envoyer des éclaireurs.':'Prochaine reconnaissance dans '+Math.max(0,Math.ceil((a.scoutT||0)-S.day))+' jours.');
         if(calme(a)&&patrouille(a))ordre('scout','Envoyer les éclaireurs','Départ immédiat · risques en route',()=>{sendScouts(a)});
         for(const [k,label,texte] of [['veille','Surveiller les environs','Éclaireurs à chaque clôture hors garnison'],['repos','Organiser le repos','−6 fatigue par mois en ville amie'],['direct','Révoquer la mission','Retour aux ordres directs']])
           if((a.mission150||'direct')!==k)ordre(k,label,texte,()=>{a.mission150=k});
+        if(a.mission150!=='initiative')ordre('initiative','Initiative du chef','Repos ou reconnaissance sans dépense',()=>{a.mission150='initiative';delete a.rapport170});
+        else p.detail='Le chef choisit à la clôture. Repos en ville si fatigue ≥ '+(g&&hasTr(g,'prud')?35:55)+', moral < 45 ou vivres < 10 jours. Sinon, reconnaissance si possible.\n'+(a.rapport170||'En attente de la clôture.');
+      }else if(p.id==='discipline'){
+        p.detail=tension(a)+' · fatigue '+fmt(a.fat||0)+'/100. Sous 20 de moral, une pénurie ou une solde impayée risque de déclencher une mutinerie. Les mutins perdent 0,3 % de leurs effectifs par jour.';
+        if(a.mut){
+          const cout=Math.max(20,a.units.length*4);
+          ordre('prime','Verser une prime',cout+' or · +20 moral, fin de mutinerie',()=>{if(or()<cout)return 'Trésor insuffisant.';donativum(a)});
+        }else if(base(a)&&a.conge170!==mois()&&((a.fat||0)>0||(a.mor??70)<65)){
+          ordre('conge','Accorder des congés','20 or · −12 fatigue, +5 moral',()=>{
+            if(or()<20)return 'Trésor insuffisant.';
+            S.gold[f]-=20;a.conge170=mois();a.fat=Math.max(0,(a.fat||0)-12);a.mor=Math.min(100,(a.mor??70)+5);
+          });
+        }
       }else if(p.id==='marche'){
         p.detail='En vigueur · '+MO[a.mo||'col'].n+'. '+MO[a.mo||'col'].d+'.';
         if(!sg)for(const [k,m] of Object.entries(MO))if(k!==(a.mo||'col'))
@@ -240,12 +397,14 @@ function installer(){
   }
   window.commandement150=req=>{
     if(!admis()||S.over||S.cur||NAVQ.length)return {};
+    window.relever170();
     let {p,options}=construire(req);
-    const cle=()=>JSON.stringify([ME(),S.day,S.gold[ME()],p.chefId,p.onglet,p.id,p.unite,req.pageUnites||0,p.lignes,p.corps,[...options.keys()]]);
+    const cle=()=>JSON.stringify([ME(),S.day,S.gold[ME()],p.chefId,p.onglet,p.id,p.titre,p.detail,p.unite,req.pageUnites||0,p.lignes,p.corps,[...options.keys()]]);
     if(req.action){
       const ok=req.chef===p.chefId&&req.id===p.id&&dernier?.s===S&&dernier.numero===req.numero&&dernier.cle===cle()&&options.has(req.action);
       dernier=null;
       const r=ok?options.get(req.action)():'Ordre périmé. Relisez le dossier.';
+      window.relever170();
       ({p,options}=construire(req));
       p.message=typeof r==='string'?r:r===false?'Ordre impossible.':'Ordre exécuté.';
     }

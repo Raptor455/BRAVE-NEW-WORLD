@@ -1,7 +1,7 @@
 extends RefCounted
 
-const CLES := ["rangs","chefs","liaisons","recrues","reserve","service","doctrine"]
-const LIB := ["Régiments","Officiers","Transferts","Recrutement","Réserves","Missions","Doctrines"]
+const CLES := ["rangs","chefs","liaisons","recrues","reserve","service","doctrine","livret"]
+const LIB := ["Régiments","Officiers","Transferts","Recrutement","Réserves","Missions","Doctrines","Livret"]
 var en_attente:=""
 var actif:=false
 var chef:=0
@@ -39,11 +39,21 @@ func action(v,k: String):
 		v.consulter(116)
 		return
 	if k.begins_with("section:"):
-		onglet=k.substr(8).to_int()
+		var cible:=k.substr(8).to_int()
+		if cible==7 and onglet==0:
+			unite=int(v.dossier.get("id","0"))
+		elif cible==0 and onglet==7:
+			onglet=0
+			v.feuille=0
+			v.consulter(116,str(unite))
+			return
+		elif cible!=onglet:
+			unite=0
+		onglet=cible
 		page=0
 	elif k=="unite":
 		unite=int(v.dossier.suivante)
-		v.consulter(116,v.dossier.id)
+		v.consulter(116,"" if onglet==7 else v.dossier.id)
 		return
 	elif k=="types":
 		page=(page+1)%maxi(1,int(v.dossier.get("pages",1)))
@@ -51,6 +61,7 @@ func action(v,k: String):
 		var chefs: Array=v.dossier.get("chefs",[])
 		if chefs.is_empty():
 			return
+		unite=0
 		chef=int(chefs[posmod(chefs.map(func(x):return int(x)).find(chef)+(1 if k=="suivant" else -1),chefs.size())])
 		page=0
 	v.consulter(116)
@@ -98,10 +109,10 @@ func entree(v,e) -> bool:
 func barre(v):
 	v.bouton(Rect2(890,79,245,42),"cabinet","Retour à la Couronne",false,16)
 	for i in CLES.size():
-		v.bouton(Rect2(83+183*i,156,177,43),"section:"+str(i),LIB[i],onglet==i,17)
+		v.bouton(Rect2(83+160*i,156,154,43),"section:"+str(i),LIB[i],onglet==i,17)
 	v.bouton(Rect2(1366,156,69,43),"precedent","‹",false,24)
 	v.bouton(Rect2(1441,156,69,43),"suivant","›",false,24)
-	if onglet==2 and v.dossier.has("suivante") and v.dossier.suivante!=v.dossier.unite:
+	if onglet in [2,7] and v.dossier.has("suivante") and v.dossier.suivante!=v.dossier.unite:
 		v.bouton(Rect2(1276,216,232,40),"unite","Régiment suivant",false,16)
 	if onglet==3:
 		v.bouton(Rect2(447,216,233,40),"atelier150","Atelier des modèles  ·  T",false,16)

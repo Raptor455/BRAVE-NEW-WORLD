@@ -95,6 +95,7 @@ function installer() {
   let souverainetes='',dernierJour=-1;
   function etat(complet) {
     reclasser();
+    if(complet||Math.floor(S.day)!==dernierJour)window.relever170?.();
     const unites=[];
     for(const a of S.armies) {
       if(a.dead||a.ship||!terrain(pos(a))||a.g&&!a.legs.length)continue;
