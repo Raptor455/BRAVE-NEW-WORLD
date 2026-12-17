@@ -39,11 +39,14 @@ func test_lecture_sans_ecriture_et_grises() -> void:
 	egal(v.rubriques.size(), 4, "Rubriques :")
 	var lieu: Dictionary = v.rubriques[0].lignes[0]
 	egal([lieu.libelle, lieu.texte, lieu.grise], ["Lieu", "Milan", false], "Ligne du lieu :")
+	var grises := 0
 	for r in v.rubriques:
 		for l in r.lignes:
 			if l.grise:
+				grises += 1
 				egal(l.texte, Table.T.vide, "Valeur grisée de %s :" % l.libelle)
-				verifier(l.aide.begins_with("Arrive avec"), "Raison absente pour %s" % l.libelle)
+				verifier(l.aide.begins_with("Pas encore en jeu"), "Raison absente pour %s" % l.libelle)
+	verifier(grises > 0, "Aucune ligne grisée : un domaine fournit-il déjà vue_compagnie ? Adapter ce test.")
 	var o: Dictionary = v.rubriques[1].offres
 	egal(o.titre, "Offres à Milan", "Titre des offres :")
 

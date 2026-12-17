@@ -25,7 +25,7 @@ const RUBRIQUES := [
 		{"cle": "vivres", "libelle": "Vivres", "domaine": "ravitaillement", "format": "jours",
 			"aide": "Jours de vivres portés par la compagnie."},
 		{"cle": "officiers", "libelle": "Officiers", "domaine": "compagnie", "format": "liste",
-			"aide": "Un poste au départ, deux à 4 de renom, trois à 8."},
+			"aide": "Le renom ouvre de nouveaux postes d'officiers."},
 	]},
 	{"cle": "contrats", "titre": "Contrats", "lignes": [
 		{"cle": "contrat", "libelle": "Contrat en cours", "domaine": "compagnie", "format": "texte",
@@ -35,7 +35,7 @@ const RUBRIQUES := [
 		{"cle": "or", "libelle": "Or", "domaine": "economie", "format": "or",
 			"aide": "Or dans la caisse de la compagnie."},
 		{"cle": "solde", "libelle": "Solde par semaine", "domaine": "compagnie", "format": "or",
-			"aide": "Un sixième de l'effectif, plus les officiers. Payée tous les 7 jours."},
+			"aide": "Solde des hommes et des officiers, payée chaque semaine."},
 		{"cle": "paie", "libelle": "Prochaine paie", "domaine": "compagnie", "format": "jours",
 			"aide": "Sans or le jour de paie, le moral chute et des hommes partent."},
 	]},
@@ -48,13 +48,12 @@ const RUBRIQUES := [
 ]
 
 const T := {
-	"titre": "Compagnie",
 	"fermer_aide": "Fermer (Échap)",
 	"vide": "—",
-	"attend": "Arrive avec le domaine « %s ».",
+	"attend": "Pas encore en jeu : arrive avec %s.",
 	"offres": "Offres à %s",
 	"sans_offre": "Aucune offre dans ce lieu pour l'instant.",
-	"offres_attendent": "Les offres arrivent avec le domaine « compagnie ».",
+
 	"signer": "Signer",
 	"signer_attend": "La signature arrive avec la commande « %s ».",
 	"or": "%d or",
@@ -73,6 +72,12 @@ const T := {
 }
 
 # Couleurs d'enseigne proposées à la création (texte HTML, comme creer_compagnie).
+# Nom donné au joueur pour chaque domaine pas encore branché.
+const DOMAINES := {
+	"troupes": "les troupes", "ravitaillement": "le ravitaillement", "economie": "l'économie",
+	"compagnie": "les règles de la compagnie", "diplomatie": "la diplomatie",
+}
+
 const COULEURS := [
 	["Bleu de France", "#1f3a8a"], ["Or", "#f2d16b"], ["Gueules", "#9b1c1c"],
 	["Sinople", "#2f5d34"], ["Argent", "#efe8d6"], ["Sable", "#1b1b1b"],
@@ -136,7 +141,7 @@ static func lire(monde, joueur: String) -> Dictionary:
 			sortie.lignes.append({
 				"libelle": l.libelle,
 				"texte": formater(null if grise else vue.get(l.cle), l.format),
-				"aide": (T.attend % l.domaine) if grise else l.aide,
+				"aide": (T.attend % DOMAINES.get(l.domaine, l.domaine)) if grise else l.aide,
 				"grise": grise,
 			})
 		if rub.has("offres"):
@@ -148,7 +153,7 @@ static func lire(monde, joueur: String) -> Dictionary:
 				"titre": T.offres % vues[""].lieu,
 				"liste": [] if vue == null else vue.get(o.cle, []),
 				"grise": vue == null,
-				"aide": T.offres_attendent if vue == null else T.sans_offre,
+				"aide": (T.attend % DOMAINES.get(o.domaine, o.domaine)) if vue == null else T.sans_offre,
 				"commande": o.commande,
 				"signable": Registre.connait(o.commande),
 			}

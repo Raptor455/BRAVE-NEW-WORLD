@@ -16,6 +16,7 @@ const OR := Color("c9a24a")
 const PAPIER := Color("f1e2c0")
 const ENCRE := Color("3a2614")
 const PALE := Color("8a7458")
+const ROUGE := Color("9b1c1c")
 const HAUT := 52.0
 const LARGEUR := 450.0
 
@@ -123,6 +124,8 @@ func rafraichir() -> void:
 	for k in onglets:
 		var actif: bool = k == rubrique
 		onglets[k].add_theme_stylebox_override("normal", _style(OR if actif else CUIR_CLAIR, OR, 1, 1, 1, 1))
+		onglets[k].add_theme_stylebox_override("hover", _style(OR.lightened(0.1) if actif else CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))
+		onglets[k].add_theme_color_override("font_hover_color", CUIR if actif else PAPIER)
 		onglets[k].add_theme_color_override("font_color", CUIR if actif else PAPIER)
 	for r in vue.rubriques:
 		if r.cle == rubrique:
@@ -169,9 +172,18 @@ func _montrer_rubrique(r: Dictionary) -> void:
 		ligne.add_child(txt)
 		var b := _bouton(T.signer, "" if o.signable else T.signer_attend % o.commande, Vector2(96, 36))
 		b.disabled = not o.signable
-		b.pressed.connect(func(): pilote.envoyer(o.commande, {"offre": offre.get("id")}))
+		b.pressed.connect(signer.bind(o.commande, offre.get("id")))
 		ligne.add_child(b)
 		corps.add_child(ligne)
+	refus = _texte(16, ROUGE)
+	refus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	corps.add_child(refus)
+
+# Signe une offre du lieu ; le refus éventuel s'affiche sous la liste.
+func signer(commande: String, offre) -> String:
+	var r: String = pilote.envoyer(commande, {"offre": offre})
+	refus.text = "" if r == "" else T.refus % r
+	return r
 
 func _creation() -> void:
 	var aide := _texte(16, ENCRE)
@@ -182,6 +194,10 @@ func _creation() -> void:
 	champ_nom.text = T.nom_defaut
 	champ_nom.max_length = 40
 	champ_nom.add_theme_font_size_override("font_size", 18)
+	champ_nom.add_theme_stylebox_override("normal", _style(Color("fbf3df"), PALE, 1, 1, 1, 1))
+	champ_nom.add_theme_stylebox_override("focus", _style(Color("fbf3df"), OR, 2, 2, 2, 2))
+	champ_nom.add_theme_color_override("font_color", ENCRE)
+	champ_nom.add_theme_color_override("caret_color", ENCRE)
 	_champ(T.nom, champ_nom)
 	choix_fond = _choix_couleur(0)
 	_champ(T.fond, choix_fond)
@@ -198,7 +214,7 @@ func _creation() -> void:
 	var lever := _bouton(T.lever, "", Vector2(0, 44))
 	lever.pressed.connect(lever_compagnie)
 	corps.add_child(lever)
-	refus = _texte(16, Color("9b1c1c"))
+	refus = _texte(16, ROUGE)
 	refus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	corps.add_child(refus)
 
