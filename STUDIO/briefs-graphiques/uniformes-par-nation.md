@@ -13,7 +13,7 @@
 
 En 1607 il n'existe pas d'uniforme national. Le soldat porte un habit civil de drap (bruns, gris, chamois, rouges, verts), une cuirasse ou un buffle, et se fait reconnaître par des **signes de campagne** : écharpe, panache, croix cousue, et surtout l'enseigne de la compagnie. Seules quelques gardes et quelques compagnies habillées par leur capitaine portent une livrée.
 
-Proposition de tableau, **à faire valider par Baptiste avant de dessiner** (c'est un changement visible) :
+Tableau **validé par Baptiste le 17 décembre 2026** (habit d'époque, signes de campagne, couleur de jeu gardée de loin). Tout écart trouvé dans les sources lui est signalé avant d'être dessiné :
 
 | Puissance | Signe de campagne | Enseigne | Silhouette propre |
 |---|---|---|---|
