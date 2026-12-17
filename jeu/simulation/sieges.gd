@@ -22,6 +22,8 @@ const BUTIN := [15, 30, 60, 120]
 const MORAL_PILLAGE := 8
 const PERTES_ASSAUT_VIDE := [0.05, 0.08, 0.12, 0.18]
 const MINE_JOURS := [5, 7, 9, 12]
+const BRECHE_JOURS := [3, 6, 10, 16] # feu cumulé des canons pour ouvrir une brèche
+const CANONS_DE_SIEGE := {"canlourd": 1.0, "canleg": 0.35}
 const LIGNES_JOURS := {"contrevallation": 4, "circonvallation": 8}
 # Machines du siège de 1607 : jours de chantier, matériel, effet sur les murs à l'assaut.
 const MACHINES := {
@@ -150,6 +152,7 @@ static func jour_de_site(genre: String, site: Dictionary, forces: Dictionary, en
 	return l
 
 # La paix rend au souverain les sites occupés et lève les investissements sans guerre.
+# À appliquer chaque jour à chaque site, avant jour_de_site (comme l'ancien donnees()).
 static func apres_paix(site: Dictionary, en_guerre: Callable, souverain: String) -> Dictionary:
 	if site["pays"] != souverain and not en_guerre.call(souverain, site["pays"]):
 		return site_initial(souverain, int(site["niveau"]))
@@ -176,6 +179,8 @@ static func phase_de_province(sites: Array, souverain: String) -> Dictionary:
 			places[s["pays"]] = true
 		if s["siege"]:
 			siege = true
+	if total == 0:
+		return {"phase": "sure", "surcout": 0, "pays": souverain, "part": 100, "conteste": false}
 	var ordre := poids_par.keys()
 	ordre.sort_custom(func(a, b): return poids_par[a] > poids_par[b] or (poids_par[a] == poids_par[b] and a < b))
 	var r := {"phase": "sure" if not siege and poids_par.get(souverain, 0) == total else "contestee", "surcout": 0,
@@ -196,7 +201,9 @@ static func besoin_de_place(taille: int, rationne := false) -> int:
 static func gel(garnison_puissance: float, assiegeants: float) -> bool:
 	return garnison_puissance > 0 and garnison_puissance > assiegeants * 1.2
 
-# Un jour d'attente. o : port, blocus, gel, contrevallation, batteries (prêtes), garnison (hommes).
+# Un jour d'attente. o : port, blocus, gel, contrevallation, batteries (prêtes), garnison (hommes),
+# canons (puissance_des_canons), taille, bombardement (feu cumulé), breche.
+# Rend {jours, tombe, garnison, bombardement, breche}.
 static func jour_de_place(jours: float, besoin: float, o: Dictionary) -> Dictionary:
 	var r := {"jours": jours, "tombe": false, "garnison": float(o.get("garnison", 0))}
 	if not o.get("gel", false):
@@ -211,7 +218,28 @@ static func jour_de_place(jours: float, besoin: float, o: Dictionary) -> Diction
 	if not r["tombe"] and o.get("batteries", false):
 		r["jours"] = minf(besoin, r["jours"] + 0.15)
 		r["garnison"] *= 0.995
+	# Canons de siège : avancent le siège, usent la garnison, ouvrent une brèche à force de feu.
+	var canons: float = o.get("canons", 0.0)
+	r["bombardement"] = float(o.get("bombardement", 0.0))
+	r["breche"] = o.get("breche", false)
+	if not r["tombe"] and canons >= 0.2:
+		r["jours"] = minf(besoin, r["jours"] + minf(1.0, 0.2 * canons))
+		r["garnison"] *= 1.0 - minf(0.006, 0.0015 * canons)
+		if not r["breche"]:
+			r["bombardement"] += canons
+			if r["bombardement"] >= BRECHE_JOURS[int(o.get("taille", 0))]:
+				r["breche"] = true
+				r["bombardement"] = 0.0
+				r["jours"] = minf(besoin, r["jours"] + besoin * 0.15)
 	return r
+
+# Batteries de siège d'une armée : un régiment de canons lourds complet compte 1, de canons légers 0,35.
+# regiments : [{type, part}], part = hommes / effectif plein.
+static func puissance_des_canons(regiments: Array) -> float:
+	var g := 0.0
+	for u in regiments:
+		g += CANONS_DE_SIEGE.get(u["type"], 0.0) * float(u["part"])
+	return g
 
 # ---- Places : assaut ----
 
@@ -224,7 +252,7 @@ static func _murs_contre(p: float, m: float) -> float:
 	return r / (1.0 + r)
 
 # Chance de l'assaillant devant les murs, à partir de sa chance en rase campagne.
-# o : breche, echelles, gabions, approches, canons (pièces), contre_mur.
+# o : breche, echelles, gabions, approches, canons (puissance_des_canons), contre_mur.
 static func chance_d_assaut(chance: float, taille: int, o: Dictionary) -> float:
 	var p := _murs_contre(chance, MURS[taille] * (0.7 if o.get("breche", false) else 1.0))
 	p = _borne(p)
@@ -243,6 +271,7 @@ static func chance_d_assaut(chance: float, taille: int, o: Dictionary) -> float:
 	return p
 
 # Part des hommes perdus quand l'assaut emporte une place sans garnison (tirage dans [0, 1[).
+# L'ancien jeu tire une fois par régiment : appeler la règle pour chaque régiment.
 static func pertes_assaut_vide(taille: int, tirage: float) -> float:
 	return PERTES_ASSAUT_VIDE[taille] * (0.7 + tirage * 0.6)
 

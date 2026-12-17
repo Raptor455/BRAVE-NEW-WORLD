@@ -1,6 +1,6 @@
 # Sièges et contrôle des provinces
 
-Cahier du domaine `sieges` (vague 3, fil S). Règles pures : `jeu/simulation/sieges.gd`. Références : `jeu/tests/references/sieges.json` (16 règles, 171 cas), produites par `node outils/regles/sieges.cjs` (`--verifier` pour contrôler). Test : `jeu/tests/test_sieges.gd`.
+Cahier du domaine `sieges` (vague 3, fil S). Règles pures : `jeu/simulation/sieges.gd`. Références : `jeu/tests/references/sieges.json` (16 règles, 178 cas), produites par `node outils/regles/sieges.cjs` (`--verifier` pour contrôler). Test : `jeu/tests/test_sieges.gd`.
 
 ## D'où viennent les valeurs
 
@@ -28,9 +28,10 @@ Deux familles de lieux, deux façons de les prendre, sans recouvrement :
 
 - Une armée à l'arrêt ne pèse que sur le site le plus proche, à moins de 4 km. Une armée en marche ne compte pas.
 - Chaque jour, le plus nombreux des ennemis (en guerre avec le détenteur, et avec le souverain de la province ou le souverain lui-même) progresse d'un jour s'il dépasse garnison + défenseurs présents + appui. Sinon le siège recule de deux jours, et se lève à zéro.
-- Appui d'un fort du souverain : 50 hommes si un fort voisin lui est relié (domaine `lignes`), plus 10 par point d'influence amie.
+- Appui d'un site tenu par son souverain : 50 hommes pour un fort relié à un fort voisin (domaine `lignes`), plus 10 par point d'influence amie pour tout site. L'influence compte les armées d'au moins 100 hommes à moins de 18 km (1 point, 2 dès 1 000 hommes, 3 dès 3 000 ; négative pour l'ennemi du souverain), bornée à ±3.
+- Le « −2 jours si isolé » ne vaut que pour un fort tenu par son souverain.
 - Améliorer un fort : 40 or vers le II, 70 or vers le III. Réserve : 10 or, 100 hommes, trois par pays. Place libre et tenue par le joueur obligatoire.
-- La paix rend au souverain les sites occupés ; un investissement sans guerre est levé.
+- La paix rend au souverain les sites occupés ; un investissement sans guerre est levé. La règle s'applique chaque jour à chaque site, avant la pression du jour (`apres_paix`, puis `jour_de_site`).
 
 ## Phases d'une province
 
@@ -47,9 +48,9 @@ La phase décrit l'occupation militaire. Elle ne cède pas la province : c'est l
 
 ## Places : les quatre choix
 
-**Attendre.** Besoin : 5, 15, 30, 60 jours selon la taille (×1,3 arrondi si la garnison rationne). Chaque jour : +1 (+0,5 pour un port que l'assiégeant ne bloque pas), +25 % de ce pas avec une contrevallation, puis +0,15 avec des batteries. La garnison enfermée perd 1 % par jour (0,5 % de plus sous les batteries). Si la garnison est plus forte que les assiégeants ×1,2, le siège gèle (seules les batteries avancent). Au bout : la garnison se rend.
+**Attendre.** Besoin : 5, 15, 30, 60 jours selon la taille (×1,3 arrondi si la garnison rationne). Chaque jour : +1 (+0,5 pour un port que l'assiégeant ne bloque pas), +25 % de ce pas avec une contrevallation, puis +0,15 avec les batteries du génie, puis les canons de siège (bloc 093) : +0,2 par batterie (au plus +1), la garnison perd 0,15 % par batterie (au plus 0,6 %), et le feu cumulé ouvre une brèche au bout de 3, 6, 10 ou 16 batteries-jours (siège avancé de 15 % du besoin). Une batterie = un régiment de canons lourds complet (léger : 0,35). Les canons tirent même quand le siège gèle. La garnison enfermée perd 1 % par jour (0,5 % de plus sous les batteries). Si la garnison est plus forte que les assiégeants ×1,2, le siège gèle (seules les batteries avancent). Au bout : la garnison se rend.
 
-**Assaut.** La chance de l'assaillant en rase campagne est corrigée par les murs (1,35 ; 1,5 ; 1,7 ; 1,9 selon la taille), au carré sur la cote : brèche ×0,7 ; échelles ×0,94 ; gabions ×0,88 ; travaux d'approche ×0,8 (pas contre une bourgade) ; canons de siège ×(1 − 0,12 par pièce, plancher 0,7) ; contre-mur des assiégés ×1,2. Une place vide est emportée sans bataille, au prix de 5, 8, 12 ou 18 % des hommes (×0,7 à 1,3). Victoire : la place tombe, la garnison est perdue. Défaite : on recule.
+**Assaut.** La chance de l'assaillant en rase campagne est corrigée par les murs (1,35 ; 1,5 ; 1,7 ; 1,9 selon la taille), au carré sur la cote : brèche ×0,7 ; échelles ×0,94 ; gabions ×0,88 ; travaux d'approche ×0,8 (pas contre une bourgade) ; canons de siège ×(1 − 0,12 par batterie, plancher 0,7) ; contre-mur des assiégés ×1,2. Une place vide est emportée sans bataille, au prix de 5, 8, 12 ou 18 % des hommes (×0,7 à 1,3, un tirage par régiment). Victoire : la place tombe, la garnison est perdue. Défaite : on recule.
 
 **Travaux.** Contrevallation 4 jours, circonvallation 8 jours (×0,65 avec un général poliorcète, ×1,4 sous 6 régiments, au moins 1). Machines : échelles (2 j, 6 de matériel), gabions (4 j, 12), approches (8 j, 30), batteries (6 j, 20) ; ×1,5 sous 4 régiments, ×0,7 avec un ingénieur. Mine : 5, 7, 9, 12 jours ; à terme, une contre-mine prête la trouve 3 fois sur 4, sinon la garnison 3 fois sur 10, sinon brèche et siège avancé d'un quart du besoin.
 
@@ -78,7 +79,8 @@ Les niveaux I, II, III de la V210 donnent la garnison et la durée de siège. Le
 1. **Le souverain remplace « la France ».** L'ancien moteur ne gérait que les provinces françaises. Ici, chaque province a un souverain (son pays de départ), et les règles valent pour tous les pays. Les références sont faites avec la France.
 2. **Forts du génie : siège à durée fixe.** Le bloc 123 faisait fondre la garnison d'un fort jour après jour. Un fort de colonie suit désormais la même règle que les forts d'Europe (une seule règle).
 3. **Deux prix pour un fort, rangés par usage.** Améliorer une place qu'on tient (ordre de gouvernement) coûte 40 puis 70 or (V210). Une armée qui bâtit sur le terrain paie le chantier du bloc 123. Réversible si Baptiste préfère un seul barème.
-4. **Sortie de la garnison** : c'est une bataille ; elle passera par le domaine `bataille` au temps 2, pas par ce domaine.
+4. **Sortie de la garnison** : c'est une bataille ; elle passera par le domaine `bataille` au temps 2, pas par ce domaine. La couche de difficulté de l'ancien jeu (cote ×k quand le joueur attaque, bloc 058) reste aussi au domaine `bataille`.
+5. **Références en mode formule.** La journée de siège, l'assaut, la mine et la reddition ne peuvent pas être isolés de l'ancien `daily` et de l'ancien `odds`. Leurs références prouvent la formule recopiée couche par couche, pas l'exécution de l'ancien code : c'est la limite de ces 77 cas.
 
 ## À trancher par Baptiste (recommandation suivie en attendant)
 
@@ -94,5 +96,8 @@ Les niveaux I, II, III de la V210 donnent la garnison et la durée de siège. Le
 - Exercices de Normandie et du Cotentin : bancs d'essai de l'ancien jeu.
 
 ## Temps 2
+
+Règles de défense des assiégés encore à porter avec les commandes : murer la brèche (6 jours, la brèche disparaît, bloc 058) ; chantier du contre-mur (8 jours, 12 de matériel) et de la contre-mine (4 jours, 6 de matériel, bloc 075) ; rationner ; incendier les machines par une sortie de nuit. Pas de nouvelle mine pendant une mine en cours ni après une brèche (bloc 050).
+
 
 État `monde.etat["sieges"]` : sites secondaires par identifiant (seulement nombres et textes), sièges de places en cours. Commandes : assiéger, choisir (attendre, assaut, travaux, lever), sort de la ville, ordre de place. Lecture des forces à l'arrêt par `marche` et `troupes`, guerres par `diplomatie`, coupure et appui par `lignes`, assaut par `bataille`, or par `economie`. Les niveaux de fort de Normandie, Picardie et Île-de-France manquent dans `localites.json` (16 forts codés en dur dans `controle190.cjs`) : à ajouter aux données.

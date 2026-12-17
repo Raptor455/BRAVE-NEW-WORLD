@@ -58,6 +58,7 @@
     {"nom":"Fort niveau III, 1 000 Anglais","entree":{"genre":"fort","niveau":3,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1000},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":3,"reserve":false,"coupe":false}},
     {"nom":"Défenseurs français sur place","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1000,"fra":900},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
     {"nom":"Défenseurs et appui d’une armée amie","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1300,"fra":1100},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Village appuyé par une armée amie voisine","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":45},"guerres":[["ang","fra"]],"appui":30,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
     {"nom":"Siège qui faiblit : −2 jours","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":5,"coupe":false,"forces":{"ang":100},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"ang","jours":3,"niveau":1,"reserve":false,"coupe":false}},
     {"nom":"Siège qui faiblit : levé","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":2,"coupe":false,"forces":{"ang":100},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
     {"nom":"Armée en marche : ne compte pas","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
@@ -78,12 +79,12 @@
    "mode": "code",
    "note": "nombre de jours de présence anglaise avant la prise, guerre déclarée",
    "cas": [
-    {"nom":"Fort niveau I","entree":{"genre":"fort","hommes":400},"attendu":{"jours":8,"pays":"ang"}},
-    {"nom":"Fort niveau II","entree":{"genre":"fort","hommes":600},"attendu":{"jours":12,"pays":"ang"}},
-    {"nom":"Fort niveau III avec réserve","entree":{"genre":"fort","hommes":900},"attendu":{"jours":20,"pays":"ang"}},
-    {"nom":"Fort isolé","entree":{"genre":"fort","hommes":400},"attendu":{"jours":6,"pays":"ang"}},
-    {"nom":"Passage","entree":{"genre":"pont","hommes":100},"attendu":{"jours":2,"pays":"ang"}},
-    {"nom":"Village","entree":{"genre":"autre","hommes":100},"attendu":{"jours":2,"pays":"ang"}}
+    {"nom":"Fort niveau I","entree":{"genre":"fort","hommes":400,"niveau":1,"reserve":false,"appui":50,"relie":true},"attendu":{"jours":8,"pays":"ang"}},
+    {"nom":"Fort niveau II","entree":{"genre":"fort","hommes":600,"niveau":2,"reserve":false,"appui":50,"relie":true},"attendu":{"jours":12,"pays":"ang"}},
+    {"nom":"Fort niveau III avec réserve","entree":{"genre":"fort","hommes":900,"niveau":3,"reserve":true,"appui":50,"relie":true},"attendu":{"jours":20,"pays":"ang"}},
+    {"nom":"Fort isolé","entree":{"genre":"fort","hommes":400,"niveau":1,"reserve":false,"appui":0,"relie":false},"attendu":{"jours":6,"pays":"ang"}},
+    {"nom":"Passage","entree":{"genre":"pont","hommes":100,"niveau":0,"reserve":false,"appui":0,"relie":true},"attendu":{"jours":2,"pays":"ang"}},
+    {"nom":"Village","entree":{"genre":"autre","hommes":100,"niveau":0,"reserve":false,"appui":0,"relie":true},"attendu":{"jours":2,"pays":"ang"}}
    ]
   },
   "paix": {
@@ -137,18 +138,24 @@
    "mode": "formule",
    "note": "jours = avance du siège ; garnison = hommes enfermés ; gel = garnison plus forte que les assiégeants",
    "cas": [
-    {"nom":"Bourgade, premier jour","entree":{"jours":0,"besoin":5},"attendu":{"jours":1,"tombe":false,"garnison":0}},
-    {"nom":"Bourgade, dernier jour","entree":{"jours":4,"besoin":5},"attendu":{"jours":5,"tombe":true,"garnison":0}},
-    {"nom":"Port ravitaillé par mer","entree":{"jours":3,"besoin":15,"port":true},"attendu":{"jours":3.5,"tombe":false,"garnison":0}},
-    {"nom":"Port bloqué","entree":{"jours":3,"besoin":15,"port":true,"blocus":true},"attendu":{"jours":4,"tombe":false,"garnison":0}},
-    {"nom":"Garnison trop forte : gel","entree":{"jours":3,"besoin":15,"gel":true,"garnison":2000},"attendu":{"jours":3,"tombe":false,"garnison":2000}},
-    {"nom":"Garnison enfermée","entree":{"jours":3,"besoin":15,"garnison":2000},"attendu":{"jours":4,"tombe":false,"garnison":1980}},
-    {"nom":"Contrevallation","entree":{"jours":3,"besoin":30,"contrevallation":true},"attendu":{"jours":4.25,"tombe":false,"garnison":0}},
-    {"nom":"Contrevallation et port","entree":{"jours":3,"besoin":30,"contrevallation":true,"port":true},"attendu":{"jours":3.625,"tombe":false,"garnison":0}},
-    {"nom":"Contrevallation qui achève","entree":{"jours":28.8,"besoin":30,"contrevallation":true},"attendu":{"jours":30.05,"tombe":true,"garnison":0}},
-    {"nom":"Batteries","entree":{"jours":3,"besoin":30,"batteries":true,"garnison":2000},"attendu":{"jours":4.15,"tombe":false,"garnison":1970.1}},
-    {"nom":"Batteries et gel","entree":{"jours":3,"besoin":30,"batteries":true,"gel":true,"garnison":2000},"attendu":{"jours":3.15,"tombe":false,"garnison":1990}},
-    {"nom":"Tout ensemble","entree":{"jours":10,"besoin":60,"contrevallation":true,"batteries":true,"port":true,"garnison":4000},"attendu":{"jours":10.775,"tombe":false,"garnison":3940.2}}
+    {"nom":"Bourgade, premier jour","entree":{"jours":0,"besoin":5},"attendu":{"jours":1,"tombe":false,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Bourgade, dernier jour","entree":{"jours":4,"besoin":5},"attendu":{"jours":5,"tombe":true,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Port ravitaillé par mer","entree":{"jours":3,"besoin":15,"port":true},"attendu":{"jours":3.5,"tombe":false,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Port bloqué","entree":{"jours":3,"besoin":15,"port":true,"blocus":true},"attendu":{"jours":4,"tombe":false,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Garnison trop forte : gel","entree":{"jours":3,"besoin":15,"gel":true,"garnison":2000},"attendu":{"jours":3,"tombe":false,"garnison":2000,"bombardement":0,"breche":false}},
+    {"nom":"Garnison enfermée","entree":{"jours":3,"besoin":15,"garnison":2000},"attendu":{"jours":4,"tombe":false,"garnison":1980,"bombardement":0,"breche":false}},
+    {"nom":"Contrevallation","entree":{"jours":3,"besoin":30,"contrevallation":true},"attendu":{"jours":4.25,"tombe":false,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Contrevallation et port","entree":{"jours":3,"besoin":30,"contrevallation":true,"port":true},"attendu":{"jours":3.625,"tombe":false,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Contrevallation qui achève","entree":{"jours":28.8,"besoin":30,"contrevallation":true},"attendu":{"jours":30.05,"tombe":true,"garnison":0,"bombardement":0,"breche":false}},
+    {"nom":"Batteries","entree":{"jours":3,"besoin":30,"batteries":true,"garnison":2000},"attendu":{"jours":4.15,"tombe":false,"garnison":1970.1,"bombardement":0,"breche":false}},
+    {"nom":"Batteries et gel","entree":{"jours":3,"besoin":30,"batteries":true,"gel":true,"garnison":2000},"attendu":{"jours":3.15,"tombe":false,"garnison":1990,"bombardement":0,"breche":false}},
+    {"nom":"Tout ensemble","entree":{"jours":10,"besoin":60,"contrevallation":true,"batteries":true,"port":true,"garnison":4000},"attendu":{"jours":10.775,"tombe":false,"garnison":3940.2,"bombardement":0,"breche":false}},
+    {"nom":"Canons trop faibles","entree":{"jours":3,"besoin":30,"taille":2,"canons":0.19,"garnison":2000},"attendu":{"jours":4,"tombe":false,"garnison":1980,"bombardement":0,"breche":false}},
+    {"nom":"Deux batteries lourdes","entree":{"jours":3,"besoin":30,"taille":2,"bombardement":4,"canons":2,"garnison":2000},"attendu":{"jours":4.4,"tombe":false,"garnison":1974.06,"bombardement":6,"breche":false}},
+    {"nom":"Six batteries : brèche","entree":{"jours":3,"besoin":30,"taille":2,"bombardement":5,"canons":6,"garnison":2000},"attendu":{"jours":9.5,"tombe":false,"garnison":1968.12,"bombardement":0,"breche":true}},
+    {"nom":"Canons, brèche déjà ouverte","entree":{"jours":3,"besoin":30,"taille":2,"bombardement":0,"breche":true,"canons":6,"garnison":2000},"attendu":{"jours":5,"tombe":false,"garnison":1968.12,"bombardement":0,"breche":true}},
+    {"nom":"Canons et gel","entree":{"jours":3,"besoin":15,"taille":1,"bombardement":5.5,"canons":1,"gel":true,"garnison":2000},"attendu":{"jours":5.45,"tombe":false,"garnison":1997,"bombardement":0,"breche":true}},
+    {"nom":"Canons au bout du siège","entree":{"jours":14.9,"besoin":15,"taille":1,"canons":3,"batteries":true,"garnison":900},"attendu":{"jours":15.9,"tombe":true,"garnison":891,"bombardement":0,"breche":false}}
    ]
   },
   "gel_de_place": {

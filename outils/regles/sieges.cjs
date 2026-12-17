@@ -88,6 +88,7 @@ for (const [nom, id, prep] of [
   ['Fort niveau III, 1 000 Anglais', 'caen', () => { armee('ang', 'caen', 1000); lieu('caen').niveau = 3; }],
   ['Défenseurs français sur place', 'caen', () => { armee('ang', 'caen', 1000); armee('fra', 'caen', 900); }],
   ['Défenseurs et appui d’une armée amie', 'caen', () => { armee('ang', 'caen', 1300); armee('fra', 'caen', 1100); }],
+  ['Village appuyé par une armée amie voisine', 'valognes', () => { armee('ang', 'valognes', 45); armee('fra', 'brix', 3500, {legs: [{x: 0, y: 0}]}); }],
   ['Siège qui faiblit : −2 jours', 'caen', () => { armee('ang', 'caen', 100); Object.assign(lieu('caen'), {attaque: 'ang', jours: 5, coupe: false}); }],
   ['Siège qui faiblit : levé', 'caen', () => { armee('ang', 'caen', 100); Object.assign(lieu('caen'), {attaque: 'ang', jours: 2, coupe: false}); }],
   ['Armée en marche : ne compte pas', 'caen', () => armee('ang', 'caen', 3000, {legs: [{x: 0, y: 0}]})],
@@ -122,9 +123,10 @@ for (const [nom, id, hommes, prep] of [['Fort niveau I', 'caen', 400], ['Fort ni
   remettre({guerre: [['ang', 'fra']], chefs: prep === 'isole' ? 'ang' : 'fra'});
   if (typeof prep === 'function') prep();
   armee('ang', id, hommes);
+  const l0 = lieu(id), vu = regarder(id), entree = {genre: genre(SITE.get(id)), hommes, niveau: l0.niveau, reserve: l0.renfort, appui: vu.appui, relie: vu.relie};
   let jours = 0;
   while (lieu(id).pays === 'fra' && jours < 60) { C.jour(); jours++; }
-  prises.push({nom, entree: {genre: genre(SITE.get(id)), hommes}, attendu: {jours, pays: lieu(id).pays}});
+  prises.push({nom, entree, attendu: {jours, pays: lieu(id).pays}});
 }
 
 // 1e. La paix rend les sites occupés et lève les investissements sans guerre.
@@ -173,7 +175,7 @@ for (const [nom, province, prep] of [
 
 // ---- 2. Les places : quatre choix, travaux, sort de la ville ----
 const ev = monde({S: {day: 0, siege: {}}, hasTr: (g, t) => g === t, genOf: a => a.trait, genIng: a => !!a.ing, N: [], MONDE: true}, [
-  ligne('043', 'const WALLS='), ligne('050', 'const LOOT='), ligne('045', 'const CV_D='), ligne('045', 'const lineDays='),
+  ligne('043', 'const WALLS='), ligne('050', 'const LOOT='), ligne('093', 'const BRECHE_J='), ligne('093', 'const SIEGE_CAN='), ligne('045', 'const CV_D='), ligne('045', 'const lineDays='),
   ligne('075', 'const genDays='), corps('058', 'const ENG={'), ligne('075', 'const ENG_M='),
   // l'échelle du bloc 075 et les libellés de 1607
   ligne('075', '{const K0='), ligne('075', '  ENG.lad='),
@@ -184,7 +186,7 @@ const PERTES = [.05, .08, .12, .18]; // bloc 043 : assaut d'une place vide
 const armeeDe = (regiments, plus = {}) => ({units: Array.from({length: regiments}, () => ({})), ...plus});
 
 // 2a. Un jour d'attente devant une place (formule : couches 020, 043, 050, 058, dans l'ordre de l'ancien jeu).
-function jourPlace(sg, {port = false, blocus = false, gel = false, contrevallation = false, batteries = false, garnison = 0}) {
+function jourPlace(sg, {port = false, blocus = false, gel = false, contrevallation = false, batteries = false, garnison = 0, canons = 0}) {
   const r = {jours: sg.jours, tombe: false, garnison};
   if (!gel) {
     r.garnison *= .99; // 043 : les vivres s'épuisent
@@ -194,6 +196,14 @@ function jourPlace(sg, {port = false, blocus = false, gel = false, contrevallati
     else if (contrevallation) { r.jours += (r.jours - avant) * .25; if (r.jours >= sg.besoin) r.tombe = true; } // 050
   }
   if (!r.tombe && batteries) { r.jours = Math.min(sg.besoin, r.jours + .15); r.garnison *= .995; } // 058
+  // 093 : canons de siège (g = batteries pondérées), après les machines ; brèche au bout de BRECHE_J jours de feu
+  r.bombardement = sg.bombardement || 0; r.breche = !!sg.breche;
+  if (!r.tombe && canons >= .2) {
+    r.jours = Math.min(sg.besoin, r.jours + Math.min(1, .2 * canons));
+    r.garnison *= 1 - Math.min(.006, .0015 * canons);
+    if (!r.breche) { r.bombardement += canons;
+      if (r.bombardement >= ev('BRECHE_J')[sg.taille]) { r.breche = true; r.bombardement = 0; r.jours = Math.min(sg.besoin, r.jours + sg.besoin * .15); } }
+  }
   return r;
 }
 const attente = [];
@@ -210,6 +220,12 @@ for (const [nom, sg, o] of [
   ['Batteries', {jours: 3, besoin: 30}, {batteries: true, garnison: 2000}],
   ['Batteries et gel', {jours: 3, besoin: 30}, {batteries: true, gel: true, garnison: 2000}],
   ['Tout ensemble', {jours: 10, besoin: 60}, {contrevallation: true, batteries: true, port: true, garnison: 4000}],
+  ['Canons trop faibles', {jours: 3, besoin: 30, taille: 2}, {canons: .19, garnison: 2000}],
+  ['Deux batteries lourdes', {jours: 3, besoin: 30, taille: 2, bombardement: 4}, {canons: 2, garnison: 2000}],
+  ['Six batteries : brèche', {jours: 3, besoin: 30, taille: 2, bombardement: 5}, {canons: 6, garnison: 2000}],
+  ['Canons, brèche déjà ouverte', {jours: 3, besoin: 30, taille: 2, bombardement: 0, breche: true}, {canons: 6, garnison: 2000}],
+  ['Canons et gel', {jours: 3, besoin: 15, taille: 1, bombardement: 5.5}, {canons: 1, gel: true, garnison: 2000}],
+  ['Canons au bout du siège', {jours: 14.9, besoin: 15, taille: 1}, {canons: 3, batteries: true, garnison: 900}],
 ]) attente.push({nom, entree: {...sg, ...o}, attendu: jourPlace(sg, o)});
 const gel = [];
 for (const [pg, pb] of [[100, 100], [120, 100], [121, 100], [0, 50], [500, 400]])

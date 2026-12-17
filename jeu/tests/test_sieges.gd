@@ -40,7 +40,7 @@ func test_nombre_de_cas() -> void:
 	var total := 0
 	for r in _regles_toutes():
 		total += _cas(r).size()
-	egal(total, 171, "Cas de référence :")
+	egal(total, 178, "Cas de référence :")
 
 func _regles_toutes() -> Array:
 	_cas("sites")
@@ -73,21 +73,23 @@ func test_jour_de_site() -> void:
 
 # Rejoue la prise entière, jour après jour, avec les mêmes entrées que l'ancien moteur.
 func test_prise_de_site() -> void:
-	var regles := {"Fort niveau I": [1, false, true], "Fort niveau II": [2, false, true],
-		"Fort niveau III avec réserve": [3, true, true], "Fort isolé": [1, false, false],
-		"Passage": [0, false, true], "Village": [0, false, true]}
 	var guerre := _guerre([["ang", "fra"]])
 	for c in _cas("prise_de_site"):
 		var e: Dictionary = c["entree"]
-		var p: Array = regles[c["nom"]]
-		var s := R.site_initial("fra", p[0])
-		s["reserve"] = p[1]
-		var appui := 50.0 if e["genre"] == "fort" and p[2] else 0.0
+		var s := R.site_initial("fra", int(e["niveau"]))
+		s["reserve"] = e["reserve"]
 		var jours := 0
 		while s["pays"] == "fra" and jours < 60:
-			s = R.jour_de_site(e["genre"], s, {"ang": e["hommes"]}, guerre, "fra", appui, p[2])
+			s = R.jour_de_site(e["genre"], s, {"ang": e["hommes"]}, guerre, "fra", float(e["appui"]), e["relie"])
 			jours += 1
 		_proche({"jours": jours, "pays": s["pays"]}, c["attendu"], c["nom"])
+
+func test_phase_sans_site() -> void:
+	egal(R.phase_de_province([], "fra")["phase"], "sure", "Province vide :")
+
+func test_puissance_des_canons() -> void:
+	_proche(R.puissance_des_canons([{"type": "canlourd", "part": 1.0}, {"type": "canleg", "part": 0.5},
+		{"type": "piquiers", "part": 1.0}]), 1.175, "Deux batteries")
 
 func test_paix() -> void:
 	for c in _cas("paix"):
