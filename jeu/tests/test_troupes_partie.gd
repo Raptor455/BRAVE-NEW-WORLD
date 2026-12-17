@@ -163,3 +163,18 @@ func test_regagner() -> void:
 	for i in 100:
 		Troupes.regagner(p.monde, sully, 0.012)
 	egal(Troupes.effectif(p.monde, sully), avant, "Jamais au-delà de l'effectif plein :")
+
+# La levée rejoint l'armée qui se trouve dans la ville, pas celle qui en est partie.
+func test_levee_apres_le_depart() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": sully, "vers": "amiens"}), "", "Sully part pour Amiens :")
+	egal(_ordre(p, "lever_regiment", "ia:fra", {"camp": "fra", "lieu": "paris", "type": "piquiers"}), "", "Levée :")
+	p.jouer(21 * JOUR)
+	egal(Troupes.armee(p.monde, sully)["regiments"].size(), 8, "Sully n'a pas reçu la levée :")
+	var recrues := 0
+	for id in Troupes.armees(p.monde):
+		if Troupes.armee(p.monde, id)["nom"] == "Recrues de Paris":
+			recrues += 1
+	egal(recrues, 1, "Les recrues forment une armée à Paris :")
+	verifier(Troupes.ou_est(p.monde, sully) != "paris", "Sully n'est plus à Paris")

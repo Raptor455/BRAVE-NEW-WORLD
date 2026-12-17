@@ -70,6 +70,16 @@ static func effectif(monde, id: String) -> float:
 static func moral(monde, id: String) -> float:
 	return float(armee(monde, id).get("moral", 0.0))
 
+# Lieu où se trouve l'armée, ou le dernier qu'elle a atteint si elle est en route
+# (marche) ; son lieu de départ tant que la marche ne la suit pas encore.
+static func ou_est(monde, id: String) -> String:
+	var l: String = _marche(monde).dernier_lieu(monde, id)
+	return l if l != "" else String(armee(monde, id).get("lieu", ""))
+
+# La marche précharge ce script : on la lit par le monde pour éviter une boucle.
+static func _marche(monde):
+	return monde.DOMAINES["marche"]
+
 # Pour l'écran Compagnie (affichage/ecrans/compagnie_table.gd) : hommes et moral de
 # toutes les armées de la compagnie id. {} tant qu'elle n'a pas de troupe.
 static func vue_compagnie(monde, id: String) -> Dictionary:
@@ -222,13 +232,13 @@ static func _levees_du_jour(monde) -> void:
 static func _armee_sur_place(monde, camp: String, lieu: String) -> String:
 	for id in armees(monde):
 		var a := armee(monde, id)
-		if a["camp"] == camp and a["lieu"] == lieu and not a["place"]:
+		if a["camp"] == camp and _marche(monde).lieu(monde, id) == lieu and not a["place"]:
 			return id
 	return ""
 
 static func _journee(monde, id: String, jour: int, saison: String) -> void:
 	var a := armee(monde, id)
-	var s := _situation(monde, a, saison)
+	var s := _situation(monde, id, a, saison)
 	a["moral"] = Regles.moral_du_jour(a["moral"], Regles.moral_cible(s))
 	# Au-dessus de 35, ni désertion ni mutinerie : rien d'autre à faire (une armée mutinée
 	# se calme dès 40 et doit encore passer par la règle).
@@ -259,10 +269,10 @@ static func _journee(monde, id: String, jour: int, saison: String) -> void:
 # Ce que les autres domaines savent de l'armée. En attendant leur branchement
 # (marche : fatigue, col, position ; ravitaillement : vivres ; économie : solde ;
 # camp : camp fortifié), l'armée est comptée chez elle si son lieu est à son camp.
-static func _situation(monde, a: Dictionary, saison: String) -> Dictionary:
+static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dictionary:
 	return {
-		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": 0.0, "camp": false,
-		"chez_soi": maitre(monde, a["lieu"]) == a["camp"], "garnison": false, "armee_de_place": a["place"],
+		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
+		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
 		"affamee": false, "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
 		"pertes_du_jour": 0.0, "hommes": 0.0,
 	}
