@@ -11,7 +11,6 @@ extends RefCounted
 #   Economie.tresor(monde, puissance) -> int (nom à confirmer au temps 2)
 #   Couronne.puissance_du_joueur(monde, joueur) -> "" ou id (mode couronne)
 
-const DeclarerGuerre = preload("res://commandes/diplomatie/declarer_guerre.gd")
 
 const DOSSIER := "res://donnees/1607/"
 # Europe pour le classement « Royaume » ou « Outre-mer » : regroupement
@@ -97,12 +96,9 @@ static func reponse(monde, par: String):
 	return monde.etat.diplomatie.get("reponses", {}).get(par)
 
 # {reputation, mefiance, texte} : ce que coûterait une déclaration de guerre.
-# Même calcul que declarer_guerre.executer ; à remplacer par une fonction du
-# domaine (cout_guerre_de) dès qu'elle existe, pour que l'écran et l'ordre ne divergent pas.
+# Lu dans le domaine (cout_guerre_de), comme declarer_guerre.executer.
 static func cout_guerre(monde, a: String, b: String) -> Dictionary:
-	var d := _dip(monde)
-	var e: Dictionary = monde.etat.diplomatie
-	return d.cout_guerre(d.relation(e, a, b), d.treve(e, a, b), e.noms_treves.get(d.cle(a, b), ""), DeclarerGuerre.motifs(e, a, b))
+	return _dip(monde).cout_guerre_de(monde, a, b)
 
 # {or, depart} : depart vaut true quand c'est le trésor de 1607 des données.
 static func tresor(monde, puissance: String) -> Dictionary:
