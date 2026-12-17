@@ -1,0 +1,153 @@
+{
+ "version": 1,
+ "domaine": "nations",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/nations.cjs",
+ "regles": {
+  "guerriers": {
+   "origine": ["140-nations-amerindiennes-fiches : indShare, indWarriors"],
+   "mode": "code",
+   "note": "part = guerriers/population de la fiche entre 0,12 et 0,30 (0,22 sans guerriers) ; guerriers = round(population actuelle × part)",
+   "cas": [
+    {"nom":"Wendats au départ","entree":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000},"attendu":{"part":0.16,"guerriers":4000}},
+    {"nom":"Wendats après une épidémie","entree":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":12000},"attendu":{"part":0.16,"guerriers":1920}},
+    {"nom":"Iroquois","entree":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000},"attendu":{"part":0.12,"guerriers":2520}},
+    {"nom":"part plafonnée à 30 %","entree":{"fiche_pop":1000,"fiche_guerriers":600,"pop":1000},"attendu":{"part":0.3,"guerriers":300}},
+    {"nom":"part plancher à 12 %","entree":{"fiche_pop":10000,"fiche_guerriers":500,"pop":10000},"attendu":{"part":0.12,"guerriers":1200}},
+    {"nom":"fiche sans guerriers : 22 %","entree":{"fiche_pop":5000,"fiche_guerriers":0,"pop":5000},"attendu":{"part":0.22,"guerriers":1100}},
+    {"nom":"population basse","entree":{"fiche_pop":3000,"fiche_guerriers":600,"pop":500},"attendu":{"part":0.2,"guerriers":100}}
+   ]
+  },
+  "reputation_rupture": {
+   "origine": ["142-nations-amerindiennes-reputation : indRepHit"],
+   "mode": "code",
+   "note": "rep : réputation commune 0-100 (null = 50). attitude : baisse de l’attitude de chaque autre nation envers la puissance (lésée : inchangée ; amie de la lésée ×1,5 ; rivale ×0,5)",
+   "cas": [
+    {"nom":"traité rompu","entree":{"rep":50,"k":6},"attendu":{"rep":41,"attitude":{"lese":0,"ami":-9,"rival":-3,"autre":-6}}},
+    {"nom":"traité dénoncé","entree":{"rep":50,"k":3},"attendu":{"rep":45.5,"attitude":{"lese":0,"ami":-5,"rival":-2,"autre":-3}}},
+    {"nom":"parole trahie","entree":{"rep":50,"k":5},"attendu":{"rep":42.5,"attitude":{"lese":0,"ami":-8,"rival":-3,"autre":-5}}},
+    {"nom":"réputation basse","entree":{"rep":5,"k":6},"attendu":{"rep":0,"attitude":{"lese":0,"ami":-9,"rival":-3,"autre":-6}}},
+    {"nom":"réputation inconnue","entree":{"rep":null,"k":6},"attendu":{"rep":41,"attitude":{"lese":0,"ami":-9,"rival":-3,"autre":-6}}},
+    {"nom":"rupture par une IA","entree":{"rep":80,"k":6},"attendu":{"rep":71,"attitude":{"lese":0,"ami":-9,"rival":-3,"autre":-6}}}
+   ]
+  },
+  "reputation_gain": {
+   "origine": ["142-nations-amerindiennes-reputation : indRepGain"],
+   "mode": "code",
+   "note": "traité mené à son terme (+3 joueur, +2 IA)",
+   "cas": [
+    {"nom":"réputation 50 + 3","entree":{"rep":50,"k":3},"attendu":53},
+    {"nom":"réputation 50 + 2","entree":{"rep":50,"k":2},"attendu":52},
+    {"nom":"réputation 99 + 3","entree":{"rep":99,"k":3},"attendu":100},
+    {"nom":"réputation null + 3","entree":{"rep":null,"k":3},"attendu":53}
+   ]
+  },
+  "reputation_texte": {
+   "origine": ["142-nations-amerindiennes-reputation : indRepTxt"],
+   "mode": "code",
+   "note": "mot affiché pour la réputation",
+   "cas": [
+    {"nom":"réputation 0","entree":{"rep":0},"attendu":"parjure chez toutes les nations"},
+    {"nom":"réputation 14.9","entree":{"rep":14.9},"attendu":"parjure chez toutes les nations"},
+    {"nom":"réputation 15","entree":{"rep":15},"attendu":"langue fourchue"},
+    {"nom":"réputation 29","entree":{"rep":29},"attendu":"langue fourchue"},
+    {"nom":"réputation 30","entree":{"rep":30},"attendu":"on se méfie"},
+    {"nom":"réputation 44","entree":{"rep":44},"attendu":"on se méfie"},
+    {"nom":"réputation 45","entree":{"rep":45},"attendu":"on attend de voir"},
+    {"nom":"réputation 54","entree":{"rep":54},"attendu":"on attend de voir"},
+    {"nom":"réputation 55","entree":{"rep":55},"attendu":"on vous écoute"},
+    {"nom":"réputation 69","entree":{"rep":69},"attendu":"on vous écoute"},
+    {"nom":"réputation 70","entree":{"rep":70},"attendu":"parole respectée"},
+    {"nom":"réputation 100","entree":{"rep":100},"attendu":"parole respectée"}
+   ]
+  },
+  "pression_colons": {
+   "origine": ["143-nations-amerindiennes-ia : indMonthly, étape 1"],
+   "mode": "code",
+   "note": "baisse mensuelle de l’attitude : min(5 ; 1,2 × établissements sans cession) × 1,4 si la nation veut garder ses terres",
+   "cas": [
+    {"nom":"un établissement","entree":{"etablissements":1,"veut_terres":false},"attendu":1.2},
+    {"nom":"deux","entree":{"etablissements":2,"veut_terres":false},"attendu":2.4},
+    {"nom":"cinq, plafond","entree":{"etablissements":5,"veut_terres":false},"attendu":5},
+    {"nom":"un, nation qui veut ses terres","entree":{"etablissements":1,"veut_terres":true},"attendu":1.68},
+    {"nom":"quatre, nation qui veut ses terres","entree":{"etablissements":4,"veut_terres":true},"attendu":6.72},
+    {"nom":"aucun","entree":{"etablissements":0,"veut_terres":false},"attendu":0}
+   ]
+  },
+  "raid_entre_nations": {
+   "origine": ["143-nations-amerindiennes-ia : indRaid"],
+   "mode": "code",
+   "note": "tirages : attaquant (< 0,5 = a), force a, force b, taille du parti, [pertes en cas de victoire], [prise], [choix du village]. Plancher de population 500. La prise du village (choix du lieu) est au temps 2",
+   "cas": [
+    {"nom":"Iroquois attaquent et gagnent","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.7,0.9,0.2,0.5,0.4,0.9]},"attendu":{"lance":true,"pop_a":24886,"pop_b":20988,"pertes_a":114,"pertes_b":12,"prise_tentee":false,"tirages_lus":5}},
+    {"nom":"Iroquois attaquent et perdent","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.7,0,0.99,0.5]},"attendu":{"lance":true,"pop_a":25000,"pop_b":20920,"pertes_a":0,"pertes_b":61,"prise_tentee":false,"tirages_lus":4}},
+    {"nom":"Wendats attaquent et gagnent","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.2,0.9,0.1,0.3,0.6,0.9]},"attendu":{"lance":true,"pop_a":24985,"pop_b":20843,"pertes_a":15,"pertes_b":157,"prise_tentee":false,"tirages_lus":6}},
+    {"nom":"Wendats attaquent et perdent","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.2,0.1,0.9,0.8]},"attendu":{"lance":true,"pop_a":24850,"pop_b":21000,"pertes_a":114,"pertes_b":0,"prise_tentee":false,"tirages_lus":4}},
+    {"nom":"victoire écrasante : village menacé","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.6,0.99,0,0.5,0.5,0.1,0]},"attendu":{"lance":true,"pop_a":24879,"pop_b":20988,"pertes_a":121,"pertes_b":12,"prise_tentee":true,"tirages_lus":7}},
+    {"nom":"victoire écrasante, sans prise","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"tirages":[0.6,0.99,0,0.5,0.5,0.6]},"attendu":{"lance":true,"pop_a":24879,"pop_b":20988,"pertes_a":121,"pertes_b":12,"prise_tentee":false,"tirages_lus":6}},
+    {"nom":"nation trop faible : pas de raid","entree":{"a":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"b":{"fiche_pop":2000,"fiche_guerriers":300,"pop":600,"caractere":"prudent"},"tirages":[0.2]},"attendu":{"lance":false,"pop_a":25000,"pop_b":600,"pertes_a":0,"pertes_b":0,"prise_tentee":false,"tirages_lus":1}},
+    {"nom":"petite nation razziée par une grande","entree":{"a":{"fiche_pop":2000,"fiche_guerriers":600,"pop":900,"caractere":"prudent"},"b":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"belliqueux"},"tirages":[0.7,0.99,0,0.99,0.9,0.9]},"attendu":{"lance":true,"pop_a":579,"pop_b":24974,"pertes_a":321,"pertes_b":26,"prise_tentee":false,"tirages_lus":6}}
+   ]
+  },
+  "raid_sur_puissance": {
+   "origine": ["143-nations-amerindiennes-ia : indRaidPower"],
+   "mode": "code",
+   "note": "établissement le plus proche à 100 km ; tirages : taille du parti, succès, butin. Fermes brûlées : temps 2 (colonisation)",
+   "cas": [
+    {"nom":"bourgade sans garnison pillée","entree":{"nation":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"taille":0,"garnison":0,"or":500,"tirages":[0.5,0.5,0.5]},"attendu":{"lance":true,"reussi":true,"or":470,"pop":21000,"tirages_lus":3}},
+    {"nom":"pillage limité par le trésor","entree":{"nation":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"taille":1,"garnison":0,"or":30,"tirages":[0.9,0.9,0.9]},"attendu":{"lance":true,"reussi":true,"or":0,"pop":21000,"tirages_lus":3}},
+    {"nom":"trésor vide","entree":{"nation":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"taille":0,"garnison":0,"or":0,"tirages":[0.5,0.5,0.5]},"attendu":{"lance":true,"reussi":true,"or":0,"pop":21000,"tirages_lus":3}},
+    {"nom":"garnison qui repousse","entree":{"nation":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"taille":1,"garnison":1200,"or":500,"tirages":[0.5,0.5]},"attendu":{"lance":true,"reussi":false,"or":500,"pop":20933,"tirages_lus":2}},
+    {"nom":"ville qui repousse sans garnison","entree":{"nation":{"fiche_pop":21000,"fiche_guerriers":2500,"pop":21000,"caractere":"belliqueux"},"taille":3,"garnison":0,"or":500,"tirages":[0.1,0.1]},"attendu":{"lance":true,"reussi":false,"or":500,"pop":20954,"tirages_lus":2}},
+    {"nom":"petit parti contre petite garnison","entree":{"nation":{"fiche_pop":25000,"fiche_guerriers":4000,"pop":25000,"caractere":"fidele"},"taille":0,"garnison":200,"or":500,"tirages":[0,0.9,0.2]},"attendu":{"lance":true,"reussi":true,"or":476,"pop":25000,"tirages_lus":3}},
+    {"nom":"trop peu de guerriers : pas de raid","entree":{"nation":{"fiche_pop":2000,"fiche_guerriers":300,"pop":150,"caractere":"prudent"},"taille":0,"garnison":0,"or":500,"tirages":[0.5]},"attendu":{"lance":false,"reussi":false,"or":500,"pop":150,"tirages_lus":1}}
+   ]
+  },
+  "epidemie": {
+   "origine": ["144-nations-amerindiennes-missions-epidemies : indEpidemicsMonthly"],
+   "mode": "code",
+   "note": "contacts = Σ(1 + taille/2) des établissements à moins de 300 km + 2 par traité de commerce ; risque = min(3,5 % ; 0,25 % × contacts) ; tirages : survenue, maladie, mortalité. Sans mission (pas avant la v1)",
+   "cas": [
+    {"nom":"aucun contact : rien","entree":{"pop":20000,"tirages":[0]},"attendu":{"survient":false,"pop":20000,"derniere":null,"maladie":"","tirages_lus":0}},
+    {"nom":"un fort voisin, tirage chanceux","entree":{"pop":20000,"etablissements":[0],"tirages":[0.001,0,0]},"attendu":{"survient":true,"pop":14000,"derniere":0,"maladie":"variole","tirages_lus":3}},
+    {"nom":"un fort voisin, tirage manqué","entree":{"pop":20000,"etablissements":[0],"tirages":[0.0025]},"attendu":{"survient":false,"pop":20000,"derniere":null,"maladie":"","tirages_lus":1}},
+    {"nom":"variole forte","entree":{"pop":25000,"etablissements":[2,1],"traites_commerce":1,"tirages":[0.01,0.1,0.99]},"attendu":{"survient":true,"pop":13800,"derniere":0,"maladie":"variole","tirages_lus":3}},
+    {"nom":"rougeole","entree":{"pop":25000,"etablissements":[3,3,3,3,3,3],"traites_commerce":2,"tirages":[0.034,0.3,0.5]},"attendu":{"survient":true,"pop":19400,"derniere":0,"maladie":"rougeole","tirages_lus":3}},
+    {"nom":"grippe","entree":{"pop":4000,"etablissements":[1],"tirages":[0.001,0.6,0]},"attendu":{"survient":true,"pop":3600,"derniere":0,"maladie":"grippe","tirages_lus":3}},
+    {"nom":"typhus sur petite nation","entree":{"pop":900,"etablissements":[1],"tirages":[0.001,0.9,0.99]},"attendu":{"survient":true,"pop":680,"derniere":0,"maladie":"typhus","tirages_lus":3}},
+    {"nom":"risque plafonné à 3,5 %","entree":{"pop":20000,"etablissements":[3,3,3,3,3,3,3,3,3,3],"traites_commerce":3,"tirages":[0.0351]},"attendu":{"survient":false,"pop":20000,"derniere":null,"maladie":"","tirages_lus":1}},
+    {"nom":"cinq ans de répit","entree":{"pop":20000,"etablissements":[3],"derniere":100,"jour":1899,"tirages":[0]},"attendu":{"survient":false,"pop":20000,"derniere":100,"maladie":"","tirages_lus":0}},
+    {"nom":"répit écoulé","entree":{"pop":20000,"etablissements":[3],"derniere":100,"jour":1900,"tirages":[0,0,0]},"attendu":{"survient":true,"pop":14000,"derniere":1900,"maladie":"variole","tirages_lus":3}},
+    {"nom":"seulement des traités de commerce","entree":{"pop":20000,"traites_commerce":1,"tirages":[0.004,0.5,0.5]},"attendu":{"survient":true,"pop":17000,"derniere":0,"maladie":"grippe","tirages_lus":3}}
+   ]
+  },
+  "bonus_foret": {
+   "origine": ["145-nations-amerindiennes-batailles : odds"],
+   "mode": "code",
+   "note": "chances de l’attaquant après le bonus des guerriers : +35 % en forêt, +15 % en marais, au prorata des hommes",
+   "cas": [
+    {"nom":"forêt, attaquant amérindien","entree":{"chances":0.5,"terrain":"foret","part_attaquant":1,"part_defenseur":0,"assaut":false},"attendu":0.645704},
+    {"nom":"forêt, défenseur amérindien","entree":{"chances":0.5,"terrain":"foret","part_attaquant":0,"part_defenseur":1,"assaut":false},"attendu":0.354296},
+    {"nom":"marais, moitié des hommes","entree":{"chances":0.4,"terrain":"marais","part_attaquant":0.5,"part_defenseur":0,"assaut":false},"attendu":0.435161},
+    {"nom":"plaine : rien","entree":{"chances":0.5,"terrain":"plaine","part_attaquant":1,"part_defenseur":0,"assaut":false},"attendu":0.5},
+    {"nom":"forêt, deux camps amérindiens","entree":{"chances":0.3,"terrain":"foret","part_attaquant":1,"part_defenseur":1,"assaut":false},"attendu":0.3},
+    {"nom":"forêt, chances déjà fortes","entree":{"chances":0.9,"terrain":"foret","part_attaquant":1,"part_defenseur":0.2,"assaut":false},"attendu":0.934754},
+    {"nom":"assaut : rien","entree":{"chances":0.5,"terrain":"foret","part_attaquant":1,"part_defenseur":0,"assaut":true},"attendu":0.5}
+   ]
+  },
+  "traite": {
+   "origine": ["131-commerce-moteur : comBonus","141-nations-amerindiennes-clauses : enveloppe de comBonus"],
+   "mode": "code",
+   "note": "multiplicateur des achats de la nation à la puissance fra",
+   "cas": [
+    {"nom":"sans traité","entree":{"traite":false,"monopole":"","pop":20000,"pop0":20000},"attendu":1},
+    {"nom":"traité de commerce","entree":{"traite":true,"monopole":"","pop":20000,"pop0":20000},"attendu":1.5},
+    {"nom":"monopole à soi","entree":{"traite":false,"monopole":"fra","pop":20000,"pop0":20000},"attendu":1.5},
+    {"nom":"monopole d’un autre : rien","entree":{"traite":false,"monopole":"ang","pop":20000,"pop0":20000},"attendu":0},
+    {"nom":"population à moitié","entree":{"traite":false,"monopole":"","pop":10000,"pop0":20000},"attendu":0.5},
+    {"nom":"population ruinée : plancher 20 %","entree":{"traite":false,"monopole":"","pop":1000,"pop0":20000},"attendu":0.2},
+    {"nom":"traité, population aux trois quarts","entree":{"traite":true,"monopole":"","pop":15000,"pop0":20000},"attendu":1.125}
+   ]
+  }
+ }
+}

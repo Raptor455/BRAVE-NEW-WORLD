@@ -1,14 +1,198 @@
 extends RefCounted
 
-# Domaine « economie » de la simulation. Réservé pour la vague 2 : ce fichier
-# appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["economie"] (dictionnaire sauvegardé avec la partie).
+# Domaine « economie » de la simulation. Ce fichier appartient au chantier du
+# même nom (voir STUDIO/CHANTIERS.md). Son état vit dans monde.etat["economie"].
 # Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+#
+# Temps 1 : règles pures, sans état, prouvées par jeu/tests/references/economie.json
+# (cahier docs/regles/economie.md). Chaque puissance a un trésor ; une fois par
+# mois ses villes rapportent, ses troupes, généraux et navires coûtent.
+# L'impôt monte le revenu et baisse l'ordre public, qui fait varier le revenu.
 
 static func preparer(monde) -> void:
 	monde.etat["economie"] = {}
 
 static func pas(_monde) -> void:
 	pass
+
+# ---- Constantes de la règle ----
+
+# Or par mois selon la taille : 0 village, 1 bourg, 2 ville, 3 capitale.
+const REVENU_PAR_TAILLE := [1, 4, 9, 20]
+const BONUS_PORT := 2
+
+# Trois taux d'impôt : effet sur le revenu, et sur la cible de l'ordre public.
+const IMPOTS := {
+	"bas": {"revenu": 0.8, "ordre": 8},
+	"norm": {"revenu": 1.0, "ordre": 0},
+	"haut": {"revenu": 1.3, "ordre": -12},
+}
+const IMPOT_PAR_DEFAUT := "norm"
+
+const MARCHE_PAR_NIVEAU := 0.15      # revenu de la ville + 15 % par niveau
+const PORT_AMENAGE_PAR_NIVEAU := 2   # or par mois et par niveau, rien si bloquée
+const BLOCUS_RETENUE := 2            # le blocus ôte 2 or puis la moitié du reste
+const RAZZIA := 0.6
+const ENNEMI_PROCHE_REVENU := 0.7    # armée ennemie à moins de 30 km
+
+const ORDRE_INCONNU := 60
+const ORDRE_BASE := 50
+const ORDRE_EGLISE := 8              # par niveau
+const ORDRE_GRENIERS := 5
+const ORDRE_TROUPES := 10            # troupes à soi à moins de 8 km
+const ORDRE_CONQUETE := 25           # puis 2 de moins par mois écoulé
+const ORDRE_CONQUETE_PAR_MOIS := 2
+const ORDRE_TRESOR_VIDE := -10
+const ORDRE_ENNEMI := -8             # armée ennemie hors garnison à moins de 40 km
+const ORDRE_PAS_MENSUEL := 3
+const SEUIL_TROUBLES := 30
+const SEUIL_REVOLTE := 12
+const CHANCE_REVOLTE := 0.5
+
+# Distances qui comptent pour l'économie, en km.
+const KM_TROUPES_EN_VILLE := 8.0
+const KM_ENNEMI_REVENU := 30.0
+const KM_ENNEMI_ORDRE := 40.0
+
+const MOIS_PAR_AN := 12
+const JOURS_PAR_MOIS := 30
+const GAGES_GENERAL := 3
+const GAGES_PAR_ETOILE := 2
+const GAGES_AVIDE := 6
+
+# Textes visibles du domaine, regroupés pour la traduction.
+const TEXTES := {
+	"impot_bas": "Allégé",
+	"impot_norm": "Ordinaire",
+	"impot_haut": "Lourd",
+	"troubles": "Troubles à %s : l'ordre public s'effondre.",
+	"revolte": "Révolte à %s ! La ville chasse vos officiers.",
+	"solde_impayee": "La solde n'est pas payée : le moral des armées baisse.",
+}
+
+# Arrondi de l'ancien jeu (Math.round) : la moitié va vers le haut, même sous zéro.
+static func arrondi(x: float) -> int:
+	return int(floor(x + 0.5))
+
+# ---- 1. Revenu de base d'une ville ----
+
+static func revenu_de_base(taille: int, port: bool, col := false) -> int:
+	if col:
+		return 0
+	return REVENU_PAR_TAILLE[clampi(taille, 0, 3)] + (BONUS_PORT if port else 0)
+
+# ---- 2. Revenu mensuel d'une ville ----
+# v : base (int), bloquee, razziee (bool), pertes_villages (or des villages pillés
+# qui en dépendent), marche, port_amenage (niveaux), impot ("" : ville non imposée,
+# ni impôt ni ordre), ordre (absent : inconnu, compté 60), ennemi_proche (bool).
+static func revenu_de_ville(v: Dictionary) -> int:
+	var r: float = v.get("base", 0)
+	var bloquee: bool = v.get("bloquee", false)
+	if bloquee:
+		r = arrondi((r - BLOCUS_RETENUE) * 0.5)
+	if v.get("razziee", false):
+		r = arrondi(r * RAZZIA)
+	r -= arrondi(v.get("pertes_villages", 0.0))
+	r = maxf(0.0, r)
+	r *= 1.0 + MARCHE_PAR_NIVEAU * v.get("marche", 0)
+	if not bloquee:
+		r += PORT_AMENAGE_PAR_NIVEAU * v.get("port_amenage", 0)
+	var impot: String = v.get("impot", "")
+	if impot != "":
+		r *= IMPOTS[impot]["revenu"] * effet_de_l_ordre(v.get("ordre", ORDRE_INCONNU))
+		if v.get("ennemi_proche", false):
+			r *= ENNEMI_PROCHE_REVENU
+	return maxi(0, arrondi(r))
+
+# Ordre 0 → × 0,7 ; 50 → × 1 ; 100 → × 1,3.
+static func effet_de_l_ordre(ordre: float) -> float:
+	return 0.7 + 0.006 * ordre
+
+# ---- 3. Ordre public ----
+# c : eglise (niveau), greniers (bool), impot ("" : non imposée, sans effet), troupes_proches (bool),
+# jours_depuis_conquete (absent : jamais conquise), tresor_vide, ennemi_proche (bool).
+static func ordre_cible(c: Dictionary) -> int:
+	var o := ORDRE_BASE
+	o += ORDRE_EGLISE * int(c.get("eglise", 0))
+	if c.get("greniers", false):
+		o += ORDRE_GRENIERS
+	o += int(IMPOTS.get(c.get("impot", IMPOT_PAR_DEFAUT), IMPOTS[IMPOT_PAR_DEFAUT])["ordre"])
+	if c.get("troupes_proches", false):
+		o += ORDRE_TROUPES
+	if c.has("jours_depuis_conquete"):
+		var mois := int(c["jours_depuis_conquete"]) / JOURS_PAR_MOIS
+		o -= maxi(0, ORDRE_CONQUETE - mois * ORDRE_CONQUETE_PAR_MOIS)
+	if c.get("tresor_vide", false):
+		o += ORDRE_TRESOR_VIDE
+	if c.get("ennemi_proche", false):
+		o += ORDRE_ENNEMI
+	return clampi(o, 0, 100)
+
+# Chaque mois, l'ordre va vers sa cible de 3 points au plus. Ordre inconnu (null) : la cible.
+static func ordre_du_mois(ordre, cible: int) -> int:
+	if ordre == null:
+		return cible
+	return int(ordre) + clampi(cible - int(ordre), -ORDRE_PAS_MENSUEL, ORDRE_PAS_MENSUEL)
+
+# Troubles annoncés (sans effet) : ordre sous 30, sans troupes à 8 km, bourg ou plus.
+static func troubles(ordre: int, taille: int, troupes_proches: bool, tirage: float) -> bool:
+	return ordre < SEUIL_TROUBLES and not troupes_proches and taille >= 1 \
+		and tirage < float(SEUIL_TROUBLES - ordre) / 40.0
+
+# Révolte : ordre sous 12, sans troupes à 8 km, une fois sur deux.
+# Au branchement, tirer comme l'ancien jeu : d'abord les troubles, puis la révolte.
+static func revolte(ordre: int, troupes_proches: bool, tirage: float) -> bool:
+	return ordre < SEUIL_REVOLTE and not troupes_proches and tirage < CHANCE_REVOLTE
+
+# ---- 4. Dépenses ----
+
+# Prix payé une fois à la levée ; solde mensuelle = prix / 12, moitié en garnison.
+static func solde_par_mois(prix: float, en_garnison := false) -> float:
+	return prix / MOIS_PAR_AN * (0.5 if en_garnison else 1.0)
+
+static func gages_du_general(etoiles: int, avide := false) -> int:
+	return GAGES_GENERAL + GAGES_PAR_ETOILE * etoiles + (GAGES_AVIDE if avide else 0)
+
+# Solde du mois d'une armée, arrondie. gages : 0 sans général.
+static func solde_d_une_armee(prix_des_unites: Array, en_garnison: bool, gages := 0) -> int:
+	var s := 0.0
+	for p in prix_des_unites:
+		s += solde_par_mois(p, en_garnison)
+	return arrondi(s + gages)
+
+# navires : {type: nombre} ; entretien : {type: or par mois et par navire}.
+# Un type inconnu ne coûte rien, comme dans l'ancien jeu.
+static func entretien_d_une_flotte(navires: Dictionary, entretien: Dictionary, au_port := false) -> float:
+	var s := 0.0
+	for t in navires:
+		if entretien.has(t):
+			s += navires[t] * float(entretien[t]) * (0.5 if au_port else 1.0)
+	return s
+
+# ---- 5. Budget et clôture du mois ----
+# revenus : revenus du mois des villes à soi ; multiplicateur : revenu_des_villes
+# de la puissance (puissances.json) ; armees : [{prix: [..], garnison: bool}] ;
+# gages : gages des généraux ; navires : entretien des flottes (float).
+# Un seul arrondi des dépenses : l'ancien jeu arrondissait deux fois (blocs 016
+# puis 031) et pouvait compter un or de plus avec des garnisons. Écart voulu.
+static func budget_du_mois(revenus: Array, multiplicateur: float, armees: Array, gages: Array, navires := 0.0) -> Dictionary:
+	var r := 0.0
+	for v in revenus:
+		r += float(v)
+	var d := navires
+	for a in armees:
+		for p in a.get("prix", []):
+			d += solde_par_mois(p, a.get("garnison", false))
+	for g in gages:
+		d += g
+	var recettes := arrondi(r * multiplicateur)
+	var depenses := arrondi(d)
+	return {"recettes": recettes, "depenses": depenses, "solde": recettes - depenses}
+
+# Le trésor ne descend pas sous zéro ; la solde est impayée s'il y tombe
+# alors que les dépenses dépassent les recettes.
+static func cloture_du_tresor(tresor: int, recettes: int, depenses: int) -> Dictionary:
+	var apres := maxi(0, tresor + recettes - depenses)
+	return {"tresor": apres, "solde_impayee": apres == 0 and depenses > recettes}
