@@ -32,7 +32,7 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 | 2 guérilla | colons et attitude ≤ −25, ou attitude ≤ −70 | sans guerre déclarée : chaque mois, 30 % de chance d'un raid à demi-parti (`raid_sur_puissance(…, PARTI_GUERILLA)`) sur l'établissement le plus proche ; pièges et embuscades = pertes de vivres et de moral des colonnes en forêt (avec le fil Tr) |
 | 3 guerre ouverte | déclarée : chaque mois de guérilla, chance 6 % × bellicosité au-delà de −45 (ou −70 sans colons), comme le bloc 143 | raids en plein parti, levée des guerriers, paix négociée |
 
-**Recommandation** (à confirmer par Baptiste, le portage la suit d'ici là) : garder ces seuils, qui sont ceux de l'ancien jeu, et ajouter seulement le palier de guérilla entre les deux.
+**Adopté par Baptiste le 17 décembre 2026** : garder ces seuils, qui sont ceux de l'ancien jeu, et ajouter seulement le palier de guérilla entre les deux.
 
 ## Temps 2 (après la colonisation, fil COL)
 
