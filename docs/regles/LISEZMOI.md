@@ -9,7 +9,10 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Ravitaillement et attrition | [ravitaillement.md](ravitaillement.md) | `outils/regles/ravitaillement.cjs` | `jeu/tests/references/ravitaillement.json` (128 cas) |
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
 | Nations amérindiennes | [nations.md](nations.md) | `outils/regles/nations.cjs` | `jeu/tests/references/nations.json` (75 cas) |
+| Mer, flottes et traversées | [mer.md](mer.md) | `outils/regles/mer.cjs` | `jeu/tests/references/mer.json` (369 cas) |
 | Troupes : effectifs, levées, moral, désertion, mutinerie | [troupes.md](troupes.md) | `outils/regles/troupes.cjs` | `jeu/tests/references/troupes.json` (177 cas) |
+| Sièges et contrôle des provinces | [sieges.md](sieges.md) | `outils/regles/sieges.cjs` | `jeu/tests/references/sieges.json` (178 cas) |
+| IA des couronnes et missions des généraux | [ia.md](ia.md) | `outils/regles/ia.cjs` | `jeu/tests/references/ia.json` (386 cas) |
 
 Les cahiers et références de bataille (`bataille*`) sont tenus à part.
 

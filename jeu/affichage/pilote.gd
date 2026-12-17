@@ -1,0 +1,92 @@
+extends RefCounted
+
+# Ce qui relie l'écran à la partie, sans nœud : l'horloge qui convertit
+# le temps réel en pas, et l'envoi des ordres du joueur. La scène appelle
+# ces fonctions ; seule la partie change l'état, par pas() et par les commandes.
+
+const Partie = preload("res://simulation/partie.gd")
+const Horloge = preload("res://simulation/horloge.gd")
+const Commande = preload("res://commandes/commande.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Temps = preload("res://simulation/temps.gd")
+
+# Compagnie levée au lancement, en attendant l'écran de création.
+const COMPAGNIE_DE_DEPART := {
+	"nom": "Compagnie de Picardie",
+	"couleurs": ["#1f3a8a", "#f2d16b"],
+	"lieu": "amiens",
+}
+
+var partie: Partie
+var horloge := Horloge.new()
+var joueur := "j1"
+var dernier_refus := ""
+var mode := "compagnie"   # ce que commande le joueur : « compagnie » ou « couronne »
+
+func _init(graine: int = 1607) -> void:
+	partie = Partie.new(graine)
+
+# Lance la partie. Sans écran de création, lève d'office la compagnie de
+# départ. L'horloge reste en pause.
+func demarrer(lever_d_office := true) -> void:
+	if lever_d_office and Lecture.compagnie_du_joueur(partie.monde, joueur).is_empty():
+		lever_compagnie(COMPAGNIE_DE_DEPART)
+
+# Lève la compagnie du joueur ({nom, couleurs, lieu}) et joue un pas pour
+# appliquer l'ordre tout de suite, même en pause. Retourne "" ou le refus.
+func lever_compagnie(donnees: Dictionary) -> String:
+	var r := envoyer("creer_compagnie", donnees)
+	if r == "":
+		partie.pas()
+		r = refus_recent()
+	return r
+
+# Avance la partie du temps réel écoulé. Retourne le nombre de pas joués.
+func avancer(secondes: float) -> int:
+	var n := horloge.ecouler(secondes)
+	partie.jouer(n)
+	return n
+
+func basculer_pause() -> void:
+	horloge.en_pause = not horloge.en_pause
+
+# Trois vitesses pour le joueur (décision de Baptiste, comme la maquette :
+# ×1, ×4, ×10). Elles prennent la plus lente, celle du milieu et la plus
+# rapide de l'horloge, quel que soit son nombre de vitesses.
+const NIVEAUX := 3
+
+static func indice_horloge(v: int) -> int:
+	return roundi((clampi(v, 1, NIVEAUX) - 1) * (Horloge.VITESSES.size() - 1) / float(NIVEAUX - 1))
+
+func choisir_vitesse(v: int) -> void:
+	horloge.choisir_vitesse(indice_horloge(v))
+
+func vitesse() -> int:
+	for v in range(1, NIVEAUX + 1):
+		if indice_horloge(v) >= horloge.vitesse:
+			return v
+	return NIVEAUX
+
+func vitesse_suivante() -> void:
+	choisir_vitesse(vitesse() % NIVEAUX + 1)
+
+# Secondes réelles pour un jour de jeu à la vitesse courante.
+func secondes_par_jour() -> float:
+	var temps: Script = Temps
+	var base: float = temps.get_script_constant_map().get("SECONDES_PAR_JOUR", 1.0)
+	return base / Horloge.VITESSES[horloge.vitesse]
+
+# Envoie un ordre du joueur pour le pas courant. Retourne "" ou le refus.
+func envoyer(type: String, donnees: Dictionary) -> String:
+	dernier_refus = partie.soumettre(Commande.creer(type, joueur, partie.monde.tick, donnees), joueur)
+	return dernier_refus
+
+
+# Refus du dernier ordre de ce joueur, ou "" s'il a été appliqué.
+func refus_recent() -> String:
+	if dernier_refus != "":
+		return dernier_refus
+	for i in range(partie.journal.size() - 1, -1, -1):
+		if partie.journal[i].commande.joueur == joueur:
+			return str(partie.journal[i].refus)
+	return ""
