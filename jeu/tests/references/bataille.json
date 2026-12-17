@@ -1,0 +1,4016 @@
+{
+ "version": 1,
+ "sources": [
+  "src/bataille/002-regles.part",
+  "src/bataille/013-bataille-2d.part (carrés, fuite, ordres de combat)",
+  "src/bataille/024-effectifs-reels",
+  "src/bataille/025-equilibrage-bataille",
+  "src/bataille/026-performance (contacts)",
+  "src/bataille/031-pike-shot-mecanique.part",
+  "src/bataille/035-pike-shot-equilibrage.part"
+ ],
+ "cahier": "docs/regles/bataille.md",
+ "outil": "node outils/regles/bataille.cjs",
+ "conventions": {
+  "unites": "mètres, secondes, radians ; x vers l'est, y vers le sud ; angle 0 = est, -PI/2 = nord",
+  "camps": "0 regarde le nord, 1 regarde le sud",
+  "hasard": "fixé à 0,5 : aucun écart aléatoire",
+  "pas": 0.1,
+  "arrondi": "6 décimales",
+  "constantes": {
+   "RUN": 1.55,
+   "CAS": 0.42,
+   "MOR": 0.9,
+   "fuite": 0.6,
+   "feu": 1,
+   "choc": 1
+  }
+ },
+ "types": {
+  "piquiers": {
+   "nom": "Piquiers",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 1200,
+   "hommes_carre": 120,
+   "facteur_effectif": 2,
+   "vitesse": 11,
+   "rotation": 0.5,
+   "attaque": 7,
+   "defense": 1.45,
+   "moral": 100,
+   "charge": 1.05,
+   "robustesse": 1,
+   "piques": true,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": "defense",
+   "cohesion": 66,
+   "tir": null,
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "mousquet": {
+   "nom": "Mousquetaires",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 1200,
+   "hommes_carre": 120,
+   "facteur_effectif": 2,
+   "vitesse": 13,
+   "rotation": 0.75,
+   "attaque": 4,
+   "defense": 0.8,
+   "moral": 90,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 170,
+    "degats": 9,
+    "recharge": 9,
+    "arme": "mousquet",
+    "rangs": 6,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "arquebuse": {
+   "nom": "Arquebusiers",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 1200,
+   "hommes_carre": 120,
+   "facteur_effectif": 2,
+   "vitesse": 14,
+   "rotation": 0.8,
+   "attaque": 4.5,
+   "defense": 0.8,
+   "moral": 85,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 120,
+    "degats": 7,
+    "recharge": 6.5,
+    "arme": "arquebuse",
+    "rangs": 5,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "tercio": {
+   "nom": "Tercio",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 1500,
+   "hommes_carre": 150,
+   "facteur_effectif": 2,
+   "vitesse": 10,
+   "rotation": 0.45,
+   "attaque": 7,
+   "defense": 1.4,
+   "moral": 115,
+   "charge": 1.05,
+   "robustesse": 1,
+   "piques": true,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": "defense",
+   "cohesion": 72,
+   "tir": {
+    "portee": 170,
+    "degats": 9,
+    "recharge": 9,
+    "arme": "mousquet",
+    "rangs": 6,
+    "boulet": false,
+    "mitraille": null
+   },
+   "mixte": {
+    "piques": 6,
+    "tireurs": 4
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "enfants": {
+   "nom": "Enfants perdus",
+   "genre": "skirm",
+   "carres": 10,
+   "hommes_regiment": 600,
+   "hommes_carre": 60,
+   "facteur_effectif": 2,
+   "vitesse": 19,
+   "rotation": 1.6,
+   "attaque": 3.5,
+   "defense": 0.65,
+   "moral": 80,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": "mobilite",
+   "cohesion": 50,
+   "tir": {
+    "portee": 150,
+    "degats": 6,
+    "recharge": 5,
+    "arme": "mousquet",
+    "rangs": 1,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "cuirass": {
+   "nom": "Cuirassiers",
+   "genre": "cav",
+   "carres": 10,
+   "hommes_regiment": 500,
+   "hommes_carre": 50,
+   "facteur_effectif": 2,
+   "vitesse": 30,
+   "rotation": 1.5,
+   "attaque": 10,
+   "defense": 1.35,
+   "moral": 105,
+   "charge": 2,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 62,
+   "tir": {
+    "portee": 40,
+    "degats": 5,
+    "recharge": 12,
+    "arme": "pistolet",
+    "rangs": 2,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "reitres": {
+   "nom": "Reîtres",
+   "genre": "cav",
+   "carres": 10,
+   "hommes_regiment": 500,
+   "hommes_carre": 50,
+   "facteur_effectif": 2,
+   "vitesse": 32,
+   "rotation": 1.7,
+   "attaque": 8,
+   "defense": 1.1,
+   "moral": 95,
+   "charge": 1.6,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": true,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 40,
+    "degats": 6,
+    "recharge": 10,
+    "arme": "pistolet",
+    "rangs": 2,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "chevleg": {
+   "nom": "Chevau-légers",
+   "genre": "cav",
+   "carres": 10,
+   "hommes_regiment": 600,
+   "hommes_carre": 60,
+   "facteur_effectif": 2,
+   "vitesse": 37,
+   "rotation": 1.9,
+   "attaque": 9.5,
+   "defense": 0.95,
+   "moral": 100,
+   "charge": 2.4,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": null,
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "dragons": {
+   "nom": "Dragons",
+   "genre": "lcav",
+   "carres": 10,
+   "hommes_regiment": 600,
+   "hommes_carre": 60,
+   "facteur_effectif": 2,
+   "vitesse": 34,
+   "rotation": 1.9,
+   "attaque": 5.5,
+   "defense": 0.9,
+   "moral": 90,
+   "charge": 1.3,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": true,
+   "caracole": false,
+   "doctrine": "mobilite",
+   "cohesion": 50,
+   "tir": {
+    "portee": 140,
+    "degats": 7,
+    "recharge": 8,
+    "arme": "mousquet",
+    "rangs": 3,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "canleg": {
+   "nom": "Canons légers",
+   "genre": "art",
+   "carres": 4,
+   "hommes_regiment": 48,
+   "hommes_carre": 12,
+   "facteur_effectif": 4,
+   "vitesse": 7,
+   "rotation": 0.6,
+   "attaque": 2,
+   "defense": 0.7,
+   "moral": 85,
+   "charge": 1,
+   "robustesse": 3,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 600,
+    "degats": 14,
+    "recharge": 12,
+    "arme": "canon",
+    "rangs": 1,
+    "boulet": true,
+    "mitraille": {
+     "portee": 190,
+     "degats": 22
+    }
+   },
+   "places": [
+    [
+     -2.55,
+     0
+    ],
+    [
+     -0.85,
+     0
+    ],
+    [
+     0.85,
+     0
+    ],
+    [
+     2.55,
+     0
+    ]
+   ]
+  },
+  "canlourd": {
+   "nom": "Canons lourds",
+   "genre": "art",
+   "carres": 3,
+   "hommes_regiment": 64,
+   "hommes_carre": 21.333333,
+   "facteur_effectif": 4,
+   "vitesse": 3.5,
+   "rotation": 0.35,
+   "attaque": 2,
+   "defense": 0.8,
+   "moral": 90,
+   "charge": 1,
+   "robustesse": 4,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 900,
+    "degats": 22,
+    "recharge": 20,
+    "arme": "canon",
+    "rangs": 1,
+    "boulet": true,
+    "mitraille": {
+     "portee": 220,
+     "degats": 30
+    }
+   },
+   "places": [
+    [
+     -1.7,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1.7,
+     0
+    ]
+   ]
+  },
+  "guerriers": {
+   "nom": "Guerriers amérindiens",
+   "genre": "skirm",
+   "carres": 10,
+   "hommes_regiment": 600,
+   "hommes_carre": 60,
+   "facteur_effectif": 2,
+   "vitesse": 22,
+   "rotation": 1.8,
+   "attaque": 7.5,
+   "defense": 0.85,
+   "moral": 95,
+   "charge": 1.4,
+   "robustesse": 1,
+   "piques": false,
+   "foret": true,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": "mobilite",
+   "cohesion": 40,
+   "tir": {
+    "portee": 140,
+    "degats": 5,
+    "recharge": 2.6,
+    "arme": "arc",
+    "rangs": 1,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "tireurs": {
+   "nom": "Tireurs amérindiens",
+   "genre": "skirm",
+   "carres": 10,
+   "hommes_regiment": 600,
+   "hommes_carre": 60,
+   "facteur_effectif": 2,
+   "vitesse": 21,
+   "rotation": 1.8,
+   "attaque": 6,
+   "defense": 0.8,
+   "moral": 90,
+   "charge": 1.2,
+   "robustesse": 1,
+   "piques": false,
+   "foret": true,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": "mobilite",
+   "cohesion": 40,
+   "tir": {
+    "portee": 160,
+    "degats": 7,
+    "recharge": 7,
+    "arme": "fusil",
+    "rangs": 1,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "cgarn": {
+   "nom": "Compagnie de garnison",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 240,
+   "hommes_carre": 24,
+   "facteur_effectif": 0.4,
+   "vitesse": 13,
+   "rotation": 0.75,
+   "attaque": 4.5,
+   "defense": 0.9,
+   "moral": 95,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 170,
+    "degats": 9,
+    "recharge": 9,
+    "arme": "mousquet",
+    "rangs": 6,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "cpresidio": {
+   "nom": "Compagnie de presidio",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 240,
+   "hommes_carre": 24,
+   "facteur_effectif": 0.4,
+   "vitesse": 12,
+   "rotation": 0.7,
+   "attaque": 5.5,
+   "defense": 1.05,
+   "moral": 110,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 170,
+    "degats": 9,
+    "recharge": 9,
+    "arme": "mousquet",
+    "rangs": 6,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "milice": {
+   "nom": "Milice bourgeoise",
+   "genre": "inf",
+   "carres": 10,
+   "hommes_regiment": 120,
+   "hommes_carre": 12,
+   "facteur_effectif": 0.4,
+   "vitesse": 13,
+   "rotation": 0.75,
+   "attaque": 4,
+   "defense": 0.8,
+   "moral": 70,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 120,
+    "degats": 7,
+    "recharge": 6.5,
+    "arme": "arquebuse",
+    "rangs": 5,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
+  },
+  "cfranche": {
+   "nom": "Compagnie franche",
+   "genre": "inf",
+   "carres": 3,
+   "hommes_regiment": 120,
+   "hommes_carre": 40,
+   "facteur_effectif": 0.666667,
+   "vitesse": 14,
+   "rotation": 0.8,
+   "attaque": 5,
+   "defense": 0.9,
+   "moral": 95,
+   "charge": 1,
+   "robustesse": 1,
+   "piques": false,
+   "foret": false,
+   "dragons": false,
+   "caracole": false,
+   "doctrine": null,
+   "cohesion": 50,
+   "tir": {
+    "portee": 170,
+    "degats": 9,
+    "recharge": 9,
+    "arme": "mousquet",
+    "rangs": 6,
+    "boulet": false,
+    "mitraille": null
+   },
+   "places": [
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ]
+  }
+ },
+ "cas": [
+  {
+   "id": "pertes-mousquetaires",
+   "regle": "pertes",
+   "description": "Dix hommes d'origine perdus par un carré de mousquetaires (cohésion 50).",
+   "entrees": {
+    "type": "mousquet",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 118,
+     "moral": 88.5,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-piquiers",
+   "regle": "pertes",
+   "description": "Même coup sur des piquiers : la cohésion 66 réduit le moral perdu (×0,84).",
+   "entrees": {
+    "type": "piquiers",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 118,
+     "moral": 98.74,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-tercio-piques",
+   "regle": "pertes",
+   "description": "Carré de piques d'un tercio : cohésion 72 (×0,78), moral de départ 115.",
+   "entrees": {
+    "type": "tercio",
+    "role": "pike",
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 150,
+     "moral": 115,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 148,
+     "moral": 114.064,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-tercio-mousquets",
+   "regle": "pertes",
+   "description": "Carré d'angle (mousquetaires) d'un tercio.",
+   "entrees": {
+    "type": "tercio",
+    "role": "shot",
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 150,
+     "moral": 115,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 148,
+     "moral": 114.064,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-cuirassiers",
+   "regle": "pertes",
+   "description": "Cuirassiers : cohésion 62.",
+   "entrees": {
+    "type": "cuirass",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 48,
+     "moral": 101.832,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-canon-leger",
+   "regle": "pertes",
+   "description": "Un homme d'origine perdu par une pièce de canon léger (quatre pièces par batterie, facteur d'effectif 4) : une batterie compte 12 hommes d'origine.",
+   "entrees": {
+    "type": "canleg",
+    "role": null,
+    "pertes_X": 1,
+    "avant": {
+     "hommes": 12,
+     "moral": 85,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 11,
+     "moral": 77.5,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-compagnie-garnison",
+   "regle": "pertes",
+   "description": "Compagnie de garnison : facteur d'effectif 0,4 (240 hommes en dix carrés).",
+   "entrees": {
+    "type": "cgarn",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 24,
+     "moral": 95,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 23.6,
+     "moral": 93.5,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-soutien",
+   "regle": "pertes",
+   "description": "Deux carrés amis à moins de 30 m : le moral perdu est encore réduit (×0,9).",
+   "entrees": {
+    "type": "piquiers",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "amis_proches": 2
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 118,
+     "moral": 98.866,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "deroute-par-effectif",
+   "regle": "pertes",
+   "description": "Sous 15 % de l'effectif, le carré part en déroute ; un carré ami à 50 m perd 0,8 de moral (8, dont 7,2 rendus).",
+   "entrees": {
+    "type": "mousquet",
+    "role": null,
+    "pertes_X": 520,
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "ami_a": 50
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 16,
+     "moral": 0,
+     "deroute": true,
+     "mort": false
+    },
+    "voisins_avant": [
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    ],
+    "voisins_apres": [
+     {
+      "hommes": 120,
+      "moral": 89.2,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "deroute-par-moral",
+   "regle": "pertes",
+   "description": "Le moral tombe à zéro avant l'effectif : déroute.",
+   "entrees": {
+    "type": "milice",
+    "role": null,
+    "pertes_X": 250,
+    "avant": {
+     "hommes": 12,
+     "moral": 70,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 2,
+     "moral": 0,
+     "deroute": true,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-en-deroute",
+   "regle": "pertes",
+   "description": "Carré déjà en déroute : pertes ×0,6 (réglage « fuite »), sans cohésion ni défense de fatigue.",
+   "entrees": {
+    "type": "mousquet",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 120,
+     "moral": 0,
+     "deroute": true,
+     "mort": false
+    },
+    "en_deroute": true
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 118.8,
+     "moral": -0.9,
+     "deroute": true,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "pertes-fatigue",
+   "regle": "pertes",
+   "description": "Carré épuisé (fatigue 1) : il encaisse 25 % de plus (défense ×0,8).",
+   "entrees": {
+    "type": "mousquet",
+    "role": null,
+    "pertes_X": 10,
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "fatigue": 1
+   },
+   "attendu": {
+    "apres": {
+     "hommes": 117.5,
+     "moral": 88.125,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "melee-piquiers-mousquetaires",
+   "regle": "melee",
+   "description": "Une seconde de corps à corps de face, sans charge.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.265,
+     "moral": 89.44875,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-mousquetaires-piquiers",
+   "regle": "melee",
+   "description": "L'inverse : le mousquetaire est faible à l'arme blanche, la pique tient (doctrine « défense », +15 % arrêtée au contact).",
+   "entrees": {
+    "attaquant": "mousquet",
+    "defenseur": "piquiers",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.798501,
+     "moral": 99.873055,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-flanc",
+   "regle": "melee",
+   "description": "Attaque de flanc : pertes ×1,6 et 1,5 de moral par seconde en plus.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "flanc",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.824,
+     "moral": 87.618,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-dos",
+   "regle": "melee",
+   "description": "Attaque de dos : pertes ×2,3 et 3,25 de moral par seconde en plus.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "dos",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.3095,
+     "moral": 85.482125,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-cavalerie-face",
+   "regle": "melee",
+   "description": "Cavalerie contre infanterie de face, sans élan : moitié de pertes.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.475,
+     "moral": 89.60625,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-cavalerie-charge",
+   "regle": "melee",
+   "description": "La même en pleine charge (élan ×2) : pertes doublées et 3 de moral par seconde.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.95,
+     "moral": 86.2125,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 4
+   }
+  },
+  {
+   "id": "melee-cavalerie-flanc",
+   "regle": "melee",
+   "description": "Charge de flanc : plus de moitié de pertes, ×1,6, ×2 d'élan.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "flanc",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 116.64,
+     "moral": 82.98,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 4
+   }
+  },
+  {
+   "id": "melee-cavalerie-piques-face",
+   "regle": "melee",
+   "description": "Charge sur des piques de face : l'élan est brisé, la cavalerie ne frappe qu'à moitié (en plus de la moitié contre l'infanterie de face) et perd 1,2 de moral par seconde.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "piquiers",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 103.8,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.874063,
+     "moral": 99.92066,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-cavalerie-piques-flanc",
+   "regle": "melee",
+   "description": "Charge sur le flanc de piquiers sans hérisson : l'élan passe.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "piquiers",
+    "duree": 1,
+    "cote": "flanc",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.388006,
+     "moral": 94.484444,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 4
+   }
+  },
+  {
+   "id": "melee-cavalerie-herisson",
+   "regle": "melee",
+   "description": "Charge sur un hérisson formé, par le flanc : pas de flanc, élan brisé, ×0,3, et 4,7 de moral par seconde pour le cavalier.",
+   "entrees": {
+    "attaquant": "cuirass",
+    "defenseur": "piquiers",
+    "duree": 1,
+    "cote": "flanc",
+    "avant": {
+     "attaquant": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1,
+    "herisson": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 50,
+     "moral": 100.3,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.924438,
+     "moral": 99.952396,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-cavalerie-angle-tercio-herisson",
+   "regle": "melee",
+   "description": "Charge sur un carré de mousquetaires d'un tercio en hérisson : abrité sous les piques (×0,3).",
+   "entrees": {
+    "attaquant": "chevleg",
+    "defenseur": "tercio",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 60,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 150,
+      "moral": 115,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1,
+    "herisson": 1,
+    "roleD": "shot"
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 60,
+     "moral": 95.3,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 149.869891,
+     "moral": 114.939109,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-piques-cavalerie",
+   "regle": "melee",
+   "description": "Piquiers contre cavalerie de face : ×1,6.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "cuirass",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 49.303111,
+     "moral": 103.896128,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-herisson-cavalerie",
+   "regle": "melee",
+   "description": "Piquiers en hérisson contre cavalerie : ×1,6 × 2,4.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "cuirass",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "herissonA": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 48.327467,
+     "moral": 102.350707,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-cavalerie-dragons-a-pied",
+   "regle": "melee",
+   "description": "Cavalerie contre dragons pied à terre, de face : ×0,7.",
+   "entrees": {
+    "attaquant": "chevleg",
+    "defenseur": "dragons",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 60,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 60,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "piedATerre": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 60,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 59.379333,
+     "moral": 89.069,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-retranchement",
+   "regle": "melee",
+   "description": "Défenseur derrière un retranchement achevé, attaqué de face : −30 % de pertes.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "fort": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.4855,
+     "moral": 89.614125,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-charge-retranchement",
+   "regle": "melee",
+   "description": "Charge sur un retranchement de face : l'élan est perdu.",
+   "entrees": {
+    "attaquant": "chevleg",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 60,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "charge": 1,
+    "fort": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 60,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.650875,
+     "moral": 89.738156,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-colline-attaquant",
+   "regle": "melee",
+   "description": "Attaquant sur une colline : +10 %.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "terrain": {
+     "hills": [
+      {
+       "x": 1000,
+       "y": 1040,
+       "r": 60
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.1915,
+     "moral": 89.393625,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-colline-defenseur",
+   "regle": "melee",
+   "description": "Défenseur sur une colline : défense ×1,25.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "terrain": {
+     "hills": [
+      {
+       "x": 1000,
+       "y": 944,
+       "r": 60
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.412,
+     "moral": 89.559,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-foret-guerriers",
+   "regle": "melee",
+   "description": "Guerriers amérindiens en forêt : ×1,35 en attaque.",
+   "entrees": {
+    "attaquant": "guerriers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 60,
+      "moral": 95,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "terrain": {
+     "forests": [
+      {
+       "x": 1000,
+       "y": 992,
+       "r": 60
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 60,
+     "moral": 95,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.936875,
+     "moral": 89.202656,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-contre-guerriers-foret",
+   "regle": "melee",
+   "description": "Contre des guerriers en forêt : ×0,75.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "guerriers",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 60,
+      "moral": 95,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "terrain": {
+     "forests": [
+      {
+       "x": 1000,
+       "y": 992,
+       "r": 60
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 59.481176,
+     "moral": 94.143941,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-fuyard",
+   "regle": "melee",
+   "description": "Cible en déroute : ×2,2 pour qui frappe, ×0,6 côté fuyard (réglage « fuite »), plus de demi-pertes contre la cavalerie.",
+   "entrees": {
+    "attaquant": "chevleg",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 60,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 0,
+      "deroute": true,
+      "mort": false
+     }
+    },
+    "deroute": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 60,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 118.6833,
+     "moral": -0.987525,
+     "deroute": true,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-fatigue",
+   "regle": "melee",
+   "description": "Attaquant épuisé (fatigue 1) : attaque −30 %.",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "fatigueA": 1
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.4855,
+     "moral": 89.614125,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-ordre-pousser",
+   "regle": "melee",
+   "description": "Attaquant en « pousser » (×1,18) contre un défenseur en « tenir » (×0,7).",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "ordreA": "push",
+    "ordreD": "hold"
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.39289,
+     "moral": 89.544668,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "melee-ordre-repli",
+   "regle": "melee",
+   "description": "Attaquant en « repli » (×0,65) contre un défenseur en « pousser » (×1,15).",
+   "entrees": {
+    "attaquant": "piquiers",
+    "defenseur": "mousquet",
+    "duree": 1,
+    "cote": "face",
+    "avant": {
+     "attaquant": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "defenseur": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    },
+    "ordreA": "back",
+    "ordreD": "push"
+   },
+   "attendu": {
+    "attaquant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "defenseur": {
+     "hommes": 119.450588,
+     "moral": 89.587941,
+     "deroute": false,
+     "mort": false
+    },
+    "elan_restant": 0
+   }
+  },
+  {
+   "id": "tir-contremarche-mi-portee",
+   "regle": "tir",
+   "description": "Contremarche (un rang sur six) à mi-portée sur des piquiers.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.035375,
+     "moral": 98.790875,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-contremarche-bout-portant",
+   "regle": "tir",
+   "description": "Contremarche à bout portant : précision proche de 1,3, choc moral ×1,6.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 25,
+    "portee_utile": 19.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 10.606765,
+    "choc_moral": 0.876706,
+    "salve": false,
+    "vol": 0.067879,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 118.536998,
+     "moral": 98.201603,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-contremarche-portee-max",
+   "regle": "tir",
+   "description": "Contremarche à portée maximale : précision 0,25, choc moral ×0,4.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 174,
+    "portee_utile": 168.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 2.324118,
+    "choc_moral": 0.245647,
+    "salve": false,
+    "vol": 0.203333,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.679432,
+     "moral": 99.552395,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-salve-generale",
+   "regle": "tir",
+   "description": "Salve générale : tous les rangs, précision ×1,15, choc moral 14, rechargement 1,5 fois plus long.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "salve",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "feu": "salve"
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 13.5,
+    "degats": 48.255353,
+    "choc_moral": 14.032941,
+    "salve": true,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 113.344089,
+     "moral": 81.773835,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-salve-bout-portant",
+   "regle": "tir",
+   "description": "Salve générale à bout portant sur des mousquetaires.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "mousquet",
+    "distance": 25,
+    "portee_utile": 19.666667,
+    "mode": "salve",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "feu": "salve"
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 13.5,
+    "degats": 73.186676,
+    "choc_moral": 20.456471,
+    "salve": true,
+    "vol": 0.067879,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 101.703331,
+     "moral": 55.821028,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-feu-retenu",
+   "regle": "tir",
+   "description": "Feu retenu : le carré reste chargé et ne tire pas.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "hold",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "feu": "hold"
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": 0,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-en-marche",
+   "regle": "tir",
+   "description": "L'infanterie ne tire pas en marchant.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "enMarche": 1
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": -0.1,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-hors-portee",
+   "regle": "tir",
+   "description": "Cible hors de portée : nouvel essai une demi-seconde plus tard.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 200,
+    "portee_utile": 194.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": 0.5,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-ami-sur-la-ligne",
+   "regle": "tir",
+   "description": "Un carré ami sur la ligne de tir : on ne tire pas à travers ses propres troupes.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 120,
+    "portee_utile": 114.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "ami": 60
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": 0.5,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-melee-amie",
+   "regle": "tir",
+   "description": "La cible se bat contre un carré ami : on ne tire pas dans la mêlée.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 120,
+    "portee_utile": 114.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "melee": 1
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": 0.5,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-fumee",
+   "regle": "tir",
+   "description": "Fumée épaisse sur la ligne de tir : précision réduite jusqu'à −55 %, choc moral jusqu'à −40 %.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "fumee": {
+     "r": 40,
+     "a": 0.9
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 3.147088,
+    "choc_moral": 0.360847,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.565919,
+     "moral": 99.365682,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-effectif-reduit",
+   "regle": "tir",
+   "description": "Carré réduit à 30 hommes sur 120 : dégâts et choc × racine de 0,25.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "hommes": 30
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 3.496765,
+    "choc_moral": 0.300706,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.517688,
+     "moral": 99.395437,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-arquebuse",
+   "regle": "tir",
+   "description": "Arquebusiers en contremarche (cinq rangs).",
+   "entrees": {
+    "tireur": "arquebuse",
+    "cible": "piquiers",
+    "distance": 60,
+    "portee_utile": 54.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.3,
+    "degats": 6.902,
+    "choc_moral": 0.632,
+    "salve": false,
+    "vol": 0.099697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.048,
+     "moral": 98.76824,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-enfants-perdus",
+   "regle": "tir",
+   "description": "Enfants perdus : un seul rang, chaque tir est une salve (choc 14).",
+   "entrees": {
+    "tireur": "enfants",
+    "cible": "mousquet",
+    "distance": 75,
+    "portee_utile": 69.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 5,
+    "degats": 33.6306,
+    "choc_moral": 14.597333,
+    "salve": true,
+    "vol": 0.113333,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 111.59235,
+     "moral": 69.096929,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-enfants-perdus-en-marche",
+   "regle": "tir",
+   "description": "Les tirailleurs tirent en marchant, précision ×0,6.",
+   "entrees": {
+    "tireur": "enfants",
+    "cible": "mousquet",
+    "distance": 75,
+    "portee_utile": 69.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "enMarche": 1
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 5,
+    "degats": 20.17836,
+    "choc_moral": 14.597333,
+    "salve": true,
+    "vol": 0.113333,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 114.95541,
+     "moral": 71.619224,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-pistolets",
+   "regle": "tir",
+   "description": "Pistolets des cuirassiers : tout le carré tire, choc moral 2,5.",
+   "entrees": {
+    "tireur": "cuirass",
+    "cible": "piquiers",
+    "distance": 30,
+    "portee_utile": 24.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 12,
+    "degats": 19.575,
+    "choc_moral": 2.15,
+    "salve": true,
+    "vol": 0.072424,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 117.3,
+     "moral": 96.149,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-dragons-a-pied",
+   "regle": "tir",
+   "description": "Dragons pied à terre : dégâts ×0,75 (un homme sur quatre tient les chevaux).",
+   "entrees": {
+    "tireur": "dragons",
+    "cible": "mousquet",
+    "distance": 70,
+    "portee_utile": 64.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "piedATerre": 1
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 2.666667,
+    "degats": 8.5575,
+    "choc_moral": 0.627429,
+    "salve": false,
+    "vol": 0.108788,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 117.860625,
+     "moral": 87.76804,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-dragons-a-cheval",
+   "regle": "tir",
+   "description": "Dragons à cheval : pas de tir.",
+   "entrees": {
+    "tireur": "dragons",
+    "cible": "mousquet",
+    "distance": 70,
+    "portee_utile": 64.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": -0.1,
+    "charge": 1
+   }
+  },
+  {
+   "id": "tir-tercio-angle",
+   "regle": "tir",
+   "description": "Carré d'angle d'un tercio : il tire comme des mousquetaires.",
+   "entrees": {
+    "tireur": "tercio",
+    "cible": "mousquet",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "roleT": "shot"
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 118.251618,
+     "moral": 88.087301,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-fusil-de-traite",
+   "regle": "tir",
+   "description": "Tireurs amérindiens au fusil de traite : un seul rang, chaque tir est une salve.",
+   "entrees": {
+    "tireur": "tireurs",
+    "cible": "mousquet",
+    "distance": 80,
+    "portee_utile": 74.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 7,
+    "degats": 39.123,
+    "choc_moral": 14.56,
+    "salve": true,
+    "vol": 0.117879,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 110.21925,
+     "moral": 68.104438,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-arc",
+   "regle": "tir",
+   "description": "Arc des guerriers amérindiens : règle des traits (pas une arme à feu), plus 0,3 de moral (doctrine « mobilité », traits seulement).",
+   "entrees": {
+    "tireur": "guerriers",
+    "cible": "mousquet",
+    "distance": 70,
+    "portee_utile": 64.666667,
+    "mode": null,
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 2.6,
+    "degats": 10,
+    "vol": 0.49,
+    "fumee_laissee": 0,
+    "cible": {
+     "hommes": 118.75,
+     "moral": 88.4125,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-tirailleurs",
+   "regle": "tir",
+   "description": "Cible en ordre lâche : précision ×0,65.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "enfants",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 60,
+     "moral": 80,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 4.545794,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 58.601294,
+     "moral": 77.300529,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-cavalerie",
+   "regle": "tir",
+   "description": "Cible montée : précision ×1,1, choc moral ×1,15.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "cuirass",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 50,
+     "moral": 105,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 7.692882,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 48.860314,
+     "moral": 102.503113,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-canon",
+   "regle": "tir",
+   "description": "Sur une pièce d'artillerie (robustesse 3).",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "canleg",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 12,
+     "moral": 85,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 6.231834,
+     "moral": 41.137344,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-herisson",
+   "regle": "tir",
+   "description": "Sur un hérisson formé : 30 % de pertes en plus.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "herisson": 1
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 118.745988,
+     "moral": 98.608561,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-colline",
+   "regle": "tir",
+   "description": "Cible sur une colline : −15 % de pertes.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "piquiers",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    },
+    "terrain": {
+     "hills": [
+      {
+       "x": 1000,
+       "y": 900,
+       "r": 40
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.180069,
+     "moral": 98.882032,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-retranchement",
+   "regle": "tir",
+   "description": "Cible retranchée, tirée de face : −55 % de pertes, −40 % de choc moral.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "mousquet",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "fort": 1
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 119.213228,
+     "moral": 89.049074,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-retranchement-de-dos",
+   "regle": "tir",
+   "description": "Retranchement pris à revers : aucun abri.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "mousquet",
+    "distance": 90,
+    "portee_utile": 84.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 120,
+     "moral": 90,
+     "deroute": false,
+     "mort": false
+    },
+    "fort": 1,
+    "cible_de": "dos"
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 6.993529,
+    "choc_moral": 0.601412,
+    "salve": false,
+    "vol": 0.12697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 118.251618,
+     "moral": 88.087301,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-sur-guerriers-en-foret",
+   "regle": "tir",
+   "description": "Guerriers amérindiens en forêt, à moins de 90 m : pertes ×0,55, choc ×0,6.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "guerriers",
+    "distance": 60,
+    "portee_utile": 54.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 60,
+     "moral": 95,
+     "deroute": false,
+     "mort": false
+    },
+    "terrain": {
+     "forests": [
+      {
+       "x": 1000,
+       "y": 940,
+       "r": 30
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "tire": true,
+    "recharge": 1.5,
+    "degats": 5.629765,
+    "choc_moral": 0.728471,
+    "salve": false,
+    "vol": 0.099697,
+    "fumee_laissee": 1,
+    "cible": {
+     "hommes": 59.271442,
+     "moral": 93.360797,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "tir-guerriers-caches",
+   "regle": "tir",
+   "description": "Guerriers en forêt au-delà de 90 m, qui ne tirent pas : invisibles, pas de tir.",
+   "entrees": {
+    "tireur": "mousquet",
+    "cible": "guerriers",
+    "distance": 130,
+    "portee_utile": 124.666667,
+    "mode": "roul",
+    "avant": {
+     "hommes": 60,
+     "moral": 95,
+     "deroute": false,
+     "mort": false
+    },
+    "terrain": {
+     "forests": [
+      {
+       "x": 1000,
+       "y": 870,
+       "r": 30
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "tire": false,
+    "prochain_essai": 0.5,
+    "charge": 1
+   }
+  },
+  {
+   "id": "canon-boulet-enfilade",
+   "regle": "canon",
+   "description": "Boulet d'un canon léger sur trois carrés alignés : il garde 72 % de son énergie après chaque carré, frappe plus fort les piques (×1,35) et le hérisson.",
+   "entrees": {
+    "tireur": "canleg",
+    "cibles": [
+     {
+      "type": "mousquet",
+      "distance": 300
+     },
+     {
+      "type": "piquiers",
+      "distance": 318
+     },
+     {
+      "type": "piquiers",
+      "distance": 370,
+      "herisson": 1
+     }
+    ],
+    "avant": [
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   },
+   "attendu": {
+    "genre": "boulet",
+    "recharge": 12,
+    "point_de_chute": 300,
+    "course": 450,
+    "rebonds": 3,
+    "vol": 0.786667,
+    "touches": 3,
+    "apres": [
+     {
+      "hommes": 116.92,
+      "moral": 84.69,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 117.00624,
+      "moral": 95.953931,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 115.904536,
+      "moral": 95.864658,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "canon-boulet-entre-deux-rebonds",
+   "regle": "canon",
+   "description": "Un carré placé entre le point de chute et le premier rebond : le boulet passe au-dessus.",
+   "entrees": {
+    "tireur": "canleg",
+    "cibles": [
+     {
+      "type": "mousquet",
+      "distance": 300
+     },
+     {
+      "type": "mousquet",
+      "distance": 335
+     }
+    ],
+    "avant": [
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   },
+   "attendu": {
+    "touches": 1,
+    "apres": [
+     {
+      "hommes": 116.92,
+      "moral": 84.69,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "canon-lourd-boulet",
+   "regle": "canon",
+   "description": "Boulet de canon lourd à 600 m sur des piquiers.",
+   "entrees": {
+    "tireur": "canlourd",
+    "cible": "piquiers",
+    "distance": 600,
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "genre": "boulet",
+    "recharge": 20,
+    "course": 750,
+    "apres": {
+     "hommes": 113.466,
+     "moral": 92.88358,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  },
+  {
+   "id": "canon-mitraille",
+   "regle": "canon",
+   "description": "Mitraille d'un canon léger sous 190 m : un cône de ±0,12 rad ; pertes selon la distance (×1 au canon, ×0,35 en bout de portée).",
+   "entrees": {
+    "tireur": "canleg",
+    "cibles": [
+     {
+      "type": "mousquet",
+      "distance": 100,
+      "ecart": 0
+     },
+     {
+      "type": "cuirass",
+      "distance": 150,
+      "ecart": 12
+     },
+     {
+      "type": "mousquet",
+      "distance": 100,
+      "ecart": 60
+     }
+    ],
+    "avant": [
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   },
+   "attendu": {
+    "genre": "mitraille",
+    "recharge": 9.6,
+    "portee": 199.5,
+    "touches": 2,
+    "apres": [
+     {
+      "hommes": 115.313835,
+      "moral": 82.935251,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 46.040155,
+      "moral": 96.000439,
+      "deroute": false,
+      "mort": false
+     },
+     {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "canon-en-batterie",
+   "regle": "canon",
+   "description": "Une pièce qui vient de bouger ne tire pas avant 3 s (remise en batterie).",
+   "entrees": {
+    "dernier_mouvement": 8,
+    "essais": [
+     10,
+     11.1
+    ]
+   },
+   "attendu": {
+    "tirs": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "id": "herisson-formation",
+   "regle": "herisson",
+   "description": "Ordre de hérisson à des piquiers et à un carré de tercio, à l'arrêt : 4 s pour les piquiers, 5 s pour le tercio ; il se défait en 2 s.",
+   "entrees": {
+    "pas": 0.1
+   },
+   "attendu": {
+    "etapes": [
+     {
+      "t": 2,
+      "piquiers": 0.5,
+      "tercio": 0.4
+     },
+     {
+      "t": 4,
+      "piquiers": 1,
+      "tercio": 0.8
+     },
+     {
+      "t": 5,
+      "piquiers": 1,
+      "tercio": 1
+     },
+     {
+      "t": 6,
+      "piquiers": 0.5,
+      "tercio": 0.5,
+      "ordre": "rompre"
+     }
+    ]
+   }
+  },
+  {
+   "id": "retranchement-creuser",
+   "regle": "retranchement",
+   "description": "Un carré de mousquetaires creuse à l'arrêt : achevé en 38 s à plein effectif ; il l'occupe dès 25 %.",
+   "entrees": {
+    "pas": 0.1
+   },
+   "attendu": {
+    "etapes": [
+     {
+      "t": 9,
+      "avancement": 0.2368,
+      "occupe": false
+     },
+     {
+      "t": 19,
+      "avancement": 0.5,
+      "occupe": true
+     },
+     {
+      "t": 38.1,
+      "avancement": 1,
+      "occupe": true
+     }
+    ],
+    "ouvrage": {
+     "devant": 13,
+     "largeur": 20
+    }
+   }
+  },
+  {
+   "id": "dragons-pied-a-terre",
+   "regle": "dragons",
+   "description": "Dragons : pied à terre après 3 s d'arrêt.",
+   "entrees": {
+    "pas": 0.1
+   },
+   "attendu": {
+    "etapes": [
+     {
+      "t": 2.9,
+      "a_cheval": true
+     },
+     {
+      "t": 3.2,
+      "a_cheval": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "moral-recuperation",
+   "regle": "moral",
+   "description": "Hors du contact et hors du feu, le moral remonte de 0,8 par seconde jusqu'à son maximum.",
+   "entrees": {
+    "moral": 50,
+    "duree": 10
+   },
+   "attendu": {
+    "moral": 58,
+    "plafond": 90
+   }
+  },
+  {
+   "id": "choc-cavalerie-piques",
+   "regle": "choc",
+   "description": "Des cuirassiers chargent des piquiers de face : au premier contact ils perdent 4 hommes d'origine et 4 de moral, et leur élan.",
+   "entrees": {
+    "cavalier": "cuirass",
+    "distance": 60,
+    "herisson": 0,
+    "pas": 0.1,
+    "avant": {
+     "cavalier": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "au_choc": {
+     "t": 2.4,
+     "cavalier": {
+      "hommes": 49.129349,
+      "moral": 99.488889,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 118.465194,
+      "moral": 96.983572,
+      "deroute": false,
+      "mort": false
+     },
+     "elan": 0
+    },
+    "cinq_secondes_apres": {
+     "cavalier": {
+      "hommes": 45.666932,
+      "moral": 87.40442,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 117.854493,
+      "moral": 95.998831,
+      "deroute": false,
+      "mort": false
+     },
+     "fatigue_cavalier": 0.031278
+    }
+   }
+  },
+  {
+   "id": "choc-cavalerie-herisson",
+   "regle": "choc",
+   "description": "Les mêmes sur un hérisson formé : 14 hommes d'origine et 12 de moral au choc.",
+   "entrees": {
+    "cavalier": "cuirass",
+    "distance": 60,
+    "herisson": 1,
+    "pas": 0.1,
+    "avant": {
+     "cavalier": {
+      "hommes": 50,
+      "moral": 105,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "au_choc": {
+     "t": 2.4,
+     "cavalier": {
+      "hommes": 47.029322,
+      "moral": 87.812446,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 118.013547,
+      "moral": 96.699035,
+      "deroute": false,
+      "mort": false
+     },
+     "elan": 0
+    },
+    "cinq_secondes_apres": {
+     "cavalier": {
+      "hommes": 38.73074,
+      "moral": 50.567493,
+      "deroute": false,
+      "mort": false
+     },
+     "piquiers": {
+      "hommes": 117.66493,
+      "moral": 95.879406,
+      "deroute": false,
+      "mort": false
+     },
+     "fatigue_cavalier": 0.031278
+    }
+   }
+  },
+  {
+   "id": "charge-elan",
+   "regle": "choc",
+   "description": "Élan de charge : un carré qui arrive au contact en courant frappe 4 s avec son bonus de charge entier ; au pas, 2 s avec 40 % du bonus.",
+   "entrees": {
+    "cavalier": "chevleg",
+    "cible": "mousquet",
+    "distance": 60
+   },
+   "attendu": {
+    "arrivees": [
+     {
+      "course": true,
+      "t": 2.2,
+      "bonus": 2.4,
+      "duree": 3.9
+     },
+     {
+      "course": false,
+      "t": 2.2,
+      "bonus": 1.56,
+      "duree": 1.9
+     }
+    ]
+   }
+  },
+  {
+   "id": "melee-dix-secondes",
+   "regle": "melee",
+   "description": "Dix secondes de mêlée entre un carré de piquiers et un carré de mousquetaires, face à face : pertes, moral (usure de 0,12 par seconde au contact) et fatigue.",
+   "entrees": {
+    "ecart": 15,
+    "duree": 10,
+    "pas": 0.1,
+    "avant": {
+     "piquiers": {
+      "hommes": 120,
+      "moral": 100,
+      "deroute": false,
+      "mort": false
+     },
+     "mousquetaires": {
+      "hommes": 120,
+      "moral": 90,
+      "deroute": false,
+      "mort": false
+     }
+    }
+   },
+   "attendu": {
+    "piquiers": {
+     "hommes": 118.023671,
+     "moral": 97.554913,
+     "deroute": false,
+     "mort": false,
+     "fatigue": 0.032407
+    },
+    "mousquetaires": {
+     "hommes": 112.681925,
+     "moral": 83.311444,
+     "deroute": false,
+     "mort": false,
+     "fatigue": 0.046296
+    }
+   }
+  },
+  {
+   "id": "fuite-et-ralliement",
+   "regle": "moral",
+   "description": "Un carré en déroute fuit vers son bord ; après 14 s, à plus de 420 m de l'ennemi et avec plus de 30 % d'effectif, il se rallie une seule fois à 40 % de son moral.",
+   "entrees": {
+    "ennemi_a": 500,
+    "pas": 0.1
+   },
+   "attendu": {
+    "rallie": true,
+    "t": 14.1,
+    "moral": 36,
+    "recul": 290.361
+   }
+  },
+  {
+   "id": "caracole",
+   "regle": "caracole",
+   "description": "Reîtres en caracole contre des piquiers à 200 m, 60 s : approche, tir au pistolet, demi-tour, rechargement, et on recommence. Ils ne viennent jamais au contact.",
+   "entrees": {
+    "distance": 200,
+    "duree": 60,
+    "pas": 0.1,
+    "avant": {
+     "hommes": 120,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   },
+   "attendu": {
+    "tirs": 5,
+    "contact": false,
+    "distance_minimale": 37.397,
+    "cible": {
+     "hommes": 109.126319,
+     "moral": 100,
+     "deroute": false,
+     "mort": false
+    }
+   }
+  }
+ ]
+}
