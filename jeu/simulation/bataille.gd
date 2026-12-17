@@ -8,16 +8,21 @@ extends RefCounted
 #   journal  [{jour, camps: [a, b], armees: [[ids], [ids]], vainqueur (0, 1 ou -1),
 #              duree (s), engages: [h0, h1], pertes: [p0, p1]}]   dernières batailles
 #
-# Pour l'instant une rencontre se résout d'un bloc (resoudre_rencontre), appelée
-# par qui constate la rencontre (la marche, au temps 2 de son fil). L'instance
-# séparée, qui avance pendant que la campagne continue et reçoit des renforts,
-# viendra ensuite sur cette même base.
+#   en_cours [{jour, ids, plans, regs, engages, n, b}]   batailles ouvertes, état complet
+#   repos    id d'armée -> jour où elle peut de nouveau être attaquée (vaincus)
+#
+# Quand la marche signale deux armées ennemies proches (Marche.rencontres), une
+# bataille s'ouvre en instance séparée : elle a son état et son pas, avance un
+# peu à chaque pas de campagne pendant que la campagne continue, puis rend ses
+# suites aux troupes. Les renforts en route viendront ensuite.
 
 const R = preload("res://simulation/bataille_regles.gd")
 const Auto = preload("res://simulation/bataille_auto.gd")
 const Types = preload("res://simulation/bataille_types.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Carte = preload("res://simulation/carte.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -25,10 +30,7 @@ const PAR_LIGNE := 10       # régiments par ligne avant d'en ouvrir une seconde
 const LIGNE_Y := [1250.0, 750.0]
 
 static func preparer(monde) -> void:
-	monde.etat["bataille"] = {"journal": []}
-
-static func pas(_monde) -> void:
-	pass
+	monde.etat["bataille"] = {"journal": [], "en_cours": [], "repos": {}}
 
 static func journal(monde) -> Array:
 	return monde.etat["bataille"]["journal"]
@@ -70,13 +72,58 @@ static func deploiement(regiments: Array, camp: int) -> Array:
 			"x": 1700.0 + (i - (art.size() - 1) / 2.0) * FRONT, "y": LIGNE_Y[camp] - sens * 50.0})
 	return places
 
-# Joue la rencontre des armées ids[0] (camp 0) contre ids[1] (camp 1) jusqu'à la
-# déroute ou la fin, puis rend pertes et moral aux troupes. plans : « attaquer »
-# ou « tenir » pour chaque camp. Rend l'entrée ajoutée au journal.
-static func resoudre_rencontre(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
+# ---- Batailles en cours, à la rencontre de deux armées ennemies ----
+# À chaque pas de campagne (1/64 de jour), une bataille ouverte avance de
+# PAS_PAR_TOUR pas de 0,1 s : quelques heures de campagne pour une bataille de
+# quelques minutes, sans bloquer la partie. Ses armées sont tenues à l'arrêt.
+
+const PAS_PAR_TOUR := 100
+const REPOS := 3            # jours où le vaincu ne peut être rattrapé
+
+static func pas(monde) -> void:
+	var e: Dictionary = monde.etat["bataille"]
+	if not e.has("en_cours"):
+		e["en_cours"] = []
+	for inst in e.en_cours.duplicate():
+		for aid in inst.ids[0] + inst.ids[1]:
+			if Marche.en_marche(monde, aid):
+				Marche.halte(monde, aid)
+		if avancer(inst, PAS_PAR_TOUR):
+			e.en_cours.erase(inst)
+			conclure(monde, inst)
+	if not e.has("repos"):
+		e["repos"] = {}
+	var jour := _jour(monde)
+	for aid in e.repos.keys():
+		if int(e.repos[aid]) <= jour:
+			e.repos.erase(aid)
+	for paire in Marche.rencontres(monde):
+		if engagee(monde, paire[0]) or engagee(monde, paire[1]) or e.repos.has(paire[0]) or e.repos.has(paire[1]):
+			continue
+		var c0 := String(Troupes.armee(monde, paire[0]).get("camp", ""))
+		var c1 := String(Troupes.armee(monde, paire[1]).get("camp", ""))
+		if c0 == "" or c1 == "" or c0 == c1:
+			continue
+		for aid in paire:
+			if Marche.en_marche(monde, aid):
+				Marche.halte(monde, aid)
+		e.en_cours.append(ouvrir(monde, [[paire[0]], [paire[1]]]))
+
+static func en_cours(monde) -> Array:
+	return monde.etat["bataille"].get("en_cours", [])
+
+static func engagee(monde, aid: String) -> bool:
+	for inst in en_cours(monde):
+		if aid in inst.ids[0] or aid in inst.ids[1]:
+			return true
+	return false
+
+# Ouvre la bataille des armées ids[0] (camp 0) contre ids[1] (camp 1).
+# plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
+static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
 	var b := R.nouvelle(terrain, graine)
-	var regs := [[], []]       # pour chaque camp : [armee, rang du régiment, id dans la bataille]
+	var regs := []             # [armée, [rangs des carrés]] pour chaque régiment
 	var engages := [0.0, 0.0]
 	for camp in 2:
 		var liste := []
@@ -92,38 +139,100 @@ static func resoudre_rencontre(monde, ids: Array, plans: Array = ["attaquer", "a
 				b.carres[i].hommes *= k
 				b.carres[i].engages = b.carres[i].hommes
 				b.carres[i].recharge = R.hasard(b) * 1.5
-			regs[camp].append({"armee": _armee_de(liste, p), "carres": carres})
+			regs.append([_armee_de(liste, p), carres])
 			engages[camp] += p.hommes
-	var n := 0
-	while b.fin == null and b.temps < Auto.DUREE_MAX:
-		if n % 10 == 0:
+	_sans_cache(b)
+	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
+
+# Avance la bataille de n pas au plus ; vrai quand elle est finie.
+static func avancer(inst: Dictionary, n: int) -> bool:
+	var b: Dictionary = inst.b
+	for k in n:
+		if b.fin != null or b.temps >= Auto.DUREE_MAX:
+			break
+		if int(inst.n) % 10 == 0:
 			for camp in 2:
-				Auto.ordres(b, camp, plans[camp], n == 0)
+				Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
 		Auto.P.pas(b, Auto.PAS)
-		n += 1
+		inst.n = int(inst.n) + 1
+	_sans_cache(b)
+	return b.fin != null or b.temps >= Auto.DUREE_MAX
+
+# Le cache de fumée (clés Vector2i) ne doit pas rester dans l'état sauvegardé.
+static func _sans_cache(b: Dictionary) -> void:
+	b["_fg"] = null
+	b["_mel"] = -1
+	b["_proj"] = null
+
+# Rend pertes et moral aux troupes, note la bataille au journal ; rend l'entrée.
+static func conclure(monde, inst: Dictionary) -> Dictionary:
+	var b: Dictionary = inst.b
+	var ids: Array = inst.ids
 	# pertes par armée : hommes engagés moins hommes restants (un carré sorti du champ revient)
 	var pertes := [0.0, 0.0]
 	var par_armee := {}
-	for camp in 2:
-		for r in regs[camp]:
-			var perdu := 0.0
-			for i in r.carres:
-				var u: Dictionary = b.carres[i]
-				perdu += u.engages - u.hommes
-			par_armee[r.armee] = par_armee.get(r.armee, 0.0) + perdu
+	for r in inst.regs:
+		var perdu := 0.0
+		var camp := -1
+		for i in r[1]:
+			var u: Dictionary = b.carres[int(i)]
+			perdu += u.engages - u.hommes
+			camp = int(u.camp)
+		par_armee[r[0]] = par_armee.get(r[0], 0.0) + perdu
+		if camp >= 0:
 			pertes[camp] += perdu
 	for aid in par_armee:
 		Troupes.pertes(monde, aid, par_armee[aid])
 	var vainqueur: int = -1 if b.fin == null else int(b.fin.vainqueur)
 	if vainqueur >= 0:
 		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
-	var e := {"jour": _jour(monde), "camps": [_camp(monde, ids[0]), _camp(monde, ids[1])], "armees": ids.duplicate(true),
-		"vainqueur": vainqueur, "duree": b.temps, "engages": engages, "pertes": pertes}
+	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
+	var repos: Dictionary = monde.etat["bataille"].get("repos", {})
+	for camp in 2:
+		if camp != vainqueur:
+			for aid in ids[camp]:
+				repos[aid] = _jour(monde) + REPOS
+	monde.etat["bataille"]["repos"] = repos
+	# le vaincu se replie vers un lieu voisin, de préférence à lui
+	if vainqueur >= 0:
+		for aid in _restantes(monde, ids[1 - vainqueur]):
+			_repli(monde, aid, _camp(monde, ids[vainqueur]))
+	var e := {"jour": inst.jour, "camps": [_camp(monde, ids[0]), _camp(monde, ids[1])], "armees": ids.duplicate(true),
+		"vainqueur": vainqueur, "duree": b.temps, "engages": inst.engages, "pertes": pertes}
 	var j: Array = journal(monde)
 	j.append(e)
 	if j.size() > JOURNAL_MAX:
 		j.pop_front()
 	return e
+
+# Joue d'un bloc la rencontre des armées ids[0] contre ids[1] et rend ses suites.
+static func resoudre_rencontre(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
+	var inst := ouvrir(monde, ids, plans, terrain)
+	while not avancer(inst, 1000):
+		pass
+	return conclure(monde, inst)
+
+# Repli vers le premier lieu voisin praticable, de préférence tenu par son camp
+# et pas par le vainqueur (voisins dans l'ordre de la carte : déterministe).
+static func _repli(monde, aid: String, vainqueur: String) -> void:
+	var camp := String(Troupes.armee(monde, aid).get("camp", ""))
+	var depuis := Marche.dernier_lieu(monde, aid)
+	if depuis == "":
+		return
+	var choix := ""
+	for rang in 2:
+		for v in Carte.voisins(depuis):
+			var m := Troupes.maitre(monde, v)
+			if rang == 0 and m != camp or m == vainqueur:
+				continue
+			if Marche.apercu(monde, aid, v).has("refus"):
+				continue
+			choix = v
+			break
+		if choix != "":
+			break
+	if choix != "":
+		Marche.marcher(monde, aid, choix)
 
 static func _armee_de(liste: Array, p: Dictionary) -> String:
 	for u in liste:
