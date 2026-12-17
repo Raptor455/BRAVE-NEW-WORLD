@@ -201,7 +201,7 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 
 ### Religion
 
-Il n'existe **aucune mécanique de religion** aujourd'hui. Le mot n'apparaît que dans des données (110, 111), un texte de départ (101), les noms de partis (102), une origine de capitaine (195), un choix de confession sans effet de règle (199) et les missions auprès des nations (144, rangées ci-dessus). Proposition : ne rien porter et ne rien inventer avant la première version jouable. Si Baptiste veut une règle (confession des provinces, guerres de religion), c'est un chantier de conception à part.
+Il n'existe **aucune mécanique de religion** aujourd'hui. Le mot n'apparaît que dans des données (110, 111), un texte de départ (101), les noms de partis (102), une origine de capitaine (195), un choix de confession à la création de la maison (199) et les missions auprès des nations (144, rangées ci-dessus). Proposition : ne rien porter et ne rien inventer avant la première version jouable. Si Baptiste veut une règle (confession des provinces, guerres de religion), c'est un chantier de conception à part.
 
 ### Multijoueur
 
