@@ -49,7 +49,7 @@ func _royaume(e: Dictionary) -> Dictionary:
 		x.train = e.train
 	x.guerre_civile = e.get("guerre_civile", false)
 	if e.get("acte_ce_mois", false):
-		x.dernier_acte = mois
+		x.actes["etats"] = mois
 	return x
 
 func _vue(x: Dictionary) -> Dictionary:
@@ -109,6 +109,11 @@ func test_decisions_des_etats() -> void:
 		egal(d.refus, r.refus, c.nom + " : decisions() et signer() donnent le même refus")
 	egal(Couronne.signer(Couronne.creer("fra"), "abdiquer", 0, 300.0).refus, Couronne.TEXTES.refus_inconnue, "décision inconnue")
 	egal(Couronne.decisions(Couronne.creer("fra"), 0, 300.0).size(), 5, "cinq lignes : trois privilèges, levée, États")
+	# Les textes d'effet citent les constantes de la règle.
+	var t: Dictionary = Couronne.TEXTES
+	verifier(t.accorder_effet.begins_with("Appui +%d · autorité −%d" % [Couronne.PRIVILEGE_APPUI, Couronne.PRIVILEGE_AUTORITE]), "texte d'octroi")
+	verifier(t.revoquer_effet.contains("appui −%d" % -Couronne.PRIVILEGE_REVOCATION), "texte de révocation")
+	verifier(t.lever_effet.begins_with("+%d or" % Couronne.CONTRIBUTION), "texte de la levée")
 
 func test_budget_de_la_couronne() -> void:
 	for c in _cas("budget_de_la_couronne"):

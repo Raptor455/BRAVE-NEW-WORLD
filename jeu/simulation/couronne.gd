@@ -39,8 +39,8 @@ const REPUBLIQUES := ["hol"]          # la relève y vient tous les 4 ans, sinon
 const STABILITE_DEPART := 62
 const LEGITIMITE_DEPART := 55
 
-# Les quatre décisions des États (rubrique « États » de l'ancien gouvernement).
-const DECISIONS := ["privilege", "lever", "convoquer"]
+# Décisions des États (rubrique « États » de l'ancien gouvernement) :
+# privilege0 à privilege2, lever, convoquer. Les textes d'effet de TEXTES citent ces valeurs.
 const PRIVILEGE_APPUI := 18           # appui de l'ordre favorisé ; −22 à la révocation
 const PRIVILEGE_REVOCATION := -22
 const PRIVILEGE_AUTORITE := 8         # −8 à l'octroi, +8 à la révocation
@@ -126,7 +126,7 @@ static func creer(puissance: String, mois := 0) -> Dictionary:
 		"privileges": [false, false, false],
 		"revision": [0, 0, 0],          # mois à partir duquel on peut revenir sur chaque privilège
 		"contribution": 0,              # mois de la prochaine levée possible
-		"dernier_acte": -1,             # mois du dernier acte signé
+		"actes": {},                    # rubrique -> mois du dernier acte signé (un par mois et par rubrique)
 		"train": "normal",
 		"regence": 0,                   # mois de fin de la régence, 0 sans régence
 		"guerre_civile": false,
@@ -146,6 +146,8 @@ static func stabilite_visee(x: Dictionary) -> int:
 
 # Rend le royaume après la clôture du mois. Les ordres et l'autorité bougent
 # d'un point vers leur équilibre tous les trois mois ; la stabilité chaque mois.
+# Comme dans l'ancien jeu, la clôture du temps 2 devra d'abord recompter disettes
+# et malades (villes) et clore la régence échue (succession), puis appeler cloture().
 static func cloture(puissance: String, royaume: Dictionary, mois: int, tresor: float) -> Dictionary:
 	var x := royaume.duplicate(true)
 	var r: Dictionary = ROYAUMES[puissance]
@@ -194,7 +196,7 @@ static func _decision(x: Dictionary, mois: int, tresor: float, action: String, n
 		effet: String, cout: int, bloc: String) -> Dictionary:
 	var refus := bloc
 	if refus == "":
-		if x.dernier_acte == mois:
+		if x.actes.get("etats", -1) == mois:
 			refus = TEXTES.refus_deja
 		elif not tresor >= cout:
 			refus = TEXTES.refus_tresor
@@ -213,7 +215,7 @@ static func signer(royaume: Dictionary, action: String, mois: int, tresor: float
 		return {"refus": d.refus}
 	var x := royaume.duplicate(true)
 	tresor -= d.cout
-	x.dernier_acte = mois
+	x.actes["etats"] = mois
 	if action.begins_with("privilege"):
 		var i := int(action.right(1))
 		var retire: bool = x.privileges[i]
