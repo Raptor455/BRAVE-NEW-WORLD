@@ -6,6 +6,8 @@ Cahier du fil V3-CO. Références : `jeu/tests/references/couronne.json` (11 rè
 
 On joue directement une grande puissance. Le royaume a **trois ordres** (noblesse, clergé, bourgeoisie) dont l'appui va de 0 à 100, une **autorité**, une **stabilité** et une **légitimité**. Le joueur prend peu de décisions, mais elles pèsent : accorder ou révoquer un privilège, lever une contribution, réunir les États. Chaque mois, les États reviennent doucement vers leur équilibre. La stabilité agit sur l'ordre public des villes et sur le budget. Cinq **buts nationaux** donnent le score, jugé à la paix d'Utrecht.
 
+Les marchés (grains, bois, draps, édits) ont leur cahier : [marches.md](marches.md).
+
 Temps 1 (ce cahier) : les règles pures, prouvées contre l'ancien jeu. Temps 2 : l'état par puissance dans `monde.etat.couronne`, les commandes, la clôture du mois, le branchement sur l'économie, la diplomatie et l'IA.
 
 ## 1. Les royaumes en 1607
@@ -114,7 +116,6 @@ Verdict : triomphe à 85, victoire à 70, paix honorable à 45, défaite en dess
 | Fronde et guerre civile (déclenchement, sécession) | 173 `intrigues` | Temps 2, sans agents ni renseignements |
 | Population, disettes, refuge, secours, lazaret | 173 `habitants`, `interieur` | Temps 2, avec les villes |
 | Statut des villes d'outre-mer, foire, amnistie | 173 `outremer` | Avec la colonisation (fil COL) |
-| Marchés : grains, bois, draps, trois édits | 169 | PR suivante du temps 1 |
 | Réserve de vivres livrée à une armée | 173 `ravitailler` | Temps 2, avec le ravitaillement |
 | IA du gouvernement | 173 `ia` | Fil IA, par les mêmes commandes |
 
