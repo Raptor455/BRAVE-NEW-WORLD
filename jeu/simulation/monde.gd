@@ -7,8 +7,9 @@ extends RefCounted
 # l'affichage le lit sans jamais l'écrire.
 
 # Chaque domaine (temps, carte, marche…) a son script dans simulation/ et range
-# son état dans etat[domaine]. Entiers, réels, textes, listes et dictionnaires :
-# la sauvegarde garde les types exacts. La partie qui fait foi calcule seule,
+# son état dans etat[domaine]. Entiers, réels, textes, booléens, listes et
+# dictionnaires seulement (pas de Vector2 ni d'objet) : la sauvegarde les garde
+# exactement, réels compris au bit près. La partie qui fait foi calcule seule,
 # les autres machines reçoivent l'état : pas besoin d'arithmétique entière.
 
 const SCHEMA := 2
@@ -18,11 +19,21 @@ const Hasard = preload("res://simulation/hasard.gd")
 const DOMAINES := {
 	"temps": preload("res://simulation/temps.gd"),
 	"carte": preload("res://simulation/carte.gd"),
+	"diplomatie": preload("res://simulation/diplomatie.gd"),
+	"ia": preload("res://simulation/ia.gd"),
 	"troupes": preload("res://simulation/troupes.gd"),
 	"marche": preload("res://simulation/marche.gd"),
+	"mer": preload("res://simulation/mer.gd"),
 	"ravitaillement": preload("res://simulation/ravitaillement.gd"),
+	"lignes": preload("res://simulation/lignes.gd"),
 	"economie": preload("res://simulation/economie.gd"),
+	"commerce": preload("res://simulation/commerce.gd"),
+	"couronne": preload("res://simulation/couronne.gd"),
 	"compagnie": preload("res://simulation/compagnie.gd"),
+	"camp": preload("res://simulation/camp.gd"),
+	"colonisation": preload("res://simulation/colonisation.gd"),
+	"nations": preload("res://simulation/nations.gd"),
+	"sieges": preload("res://simulation/sieges.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
 }
 
@@ -69,4 +80,11 @@ func charger(d: Dictionary) -> String:
 	prochain_id = int(d.prochain_id)
 	compagnies = (d.compagnies as Dictionary).duplicate(true)
 	etat = (d.etat as Dictionary).duplicate(true)
+	# Un domaine peut refuser une sauvegarde faite avec d'autres données
+	# (par exemple une autre version des données de 1607).
+	for nom in DOMAINES:
+		if DOMAINES[nom].has_method("verifier_donnees"):
+			var refus: String = DOMAINES[nom].verifier_donnees(self)
+			if refus != "":
+				return refus
 	return ""
