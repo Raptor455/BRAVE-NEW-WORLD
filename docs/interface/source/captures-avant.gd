@@ -1,6 +1,6 @@
 extends SceneTree
 # Captures « avant » de la carte, de la Couronne et du Conseil (mode complet, BNW_NODE requis).
-# xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 --path prototypes/campagne31 --resolution 1600x900 -s <ce fichier>
+# xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 --path jeu --resolution 1600x900 -s <ce fichier>
 # PNG à convertir en JPEG qualité 80 pour le dépôt (moins de 500 Ko).
 var jeu
 var pas := 0
