@@ -1,6 +1,6 @@
 # Inventaire des mécaniques et plan de portage
 
-Rédigé le 17 décembre 2026 sur main `794f588` (V250). Étape 3 du plan. Ce document dit, pour chaque mécanique, où elle vit, ce qu'on en fait et quand on la porte en GDScript. Les verdicts sont des **propositions** : Baptiste tranche ceux de la partie 5.
+Rédigé le 17 décembre 2026 sur main `794f588` (V250). Étape 3 du plan. Ce document dit, pour chaque mécanique, où elle vit, ce qu'on en fait et quand on la porte en GDScript. Les six décisions de la partie 5 ont été validées par Baptiste le 17 décembre 2026 ; les autres verdicts restent des propositions à affiner pendant le portage.
 
 Priorité retenue : la première version jouable est le **mode compagnie, en solo, en Europe, en 1607**.
 
@@ -218,7 +218,7 @@ Tant que la simulation reste déterministe et que tout ordre est une commande, r
 | Mécanique | Où aujourd'hui | Moteur | Verdict | Dépend de | Rang |
 |---|---|---|---|---|---|
 | Sauvegarde et reprise F5, F9, secours (M5) | `session.gd` ; 015 | G, C | Retravailler : l'état complet en JSON du fil A2 | état | 0 |
-| Archives des anciennes parties web (M5), migration après ajout de lieux | 057, 060, 163 ; `archives.cjs` | C | Abandonner, sous réserve (partie 5) | aucun | aucun |
+| Archives des anciennes parties web (M5), migration après ajout de lieux | 057, 060, 163 ; `archives.cjs` | C | Abandonner (décision 3) | aucun | aucun |
 | Journal, dépêches, chronique annuelle (M41) | 089 ; `depeches.gd`, `agenda.gd` | C, G | Retravailler : un journal d'événements produit par la simulation | simulation | 5 |
 | Aide au départ, règles simples ou complètes (M41) | 090 ; `livre.gd` | C, G | Abandonner les deux niveaux de règles : une seule règle, simple | aucun | aucun |
 | Écrans de carte, gouvernement, diplomatie | `etat_major.gd`, `conseil.gd`, `royaume210.gd` | G | Retravailler (fil F : 11, 4 et 6 boutons) | commandes | 8 |
@@ -348,14 +348,16 @@ Fusion pour la compagnie : **un seul écran « Compagnie » dans Godot, à quatr
 - Deux conseils politiques : 086 avec 102, et 173. Garder 173.
 - Scripts Godot numérotés à fusionner en scripts stables (`atlas240`, `fronts220`, `ligne230`, `carte160`, `volet160`, `places190`, `missions200`, `commandement150`, `portraits120`, `reprise119`, `bourgs180`, `pilote180`, `champ07`, `regiment04`, `revue_directe04`).
 
-## 5. Décisions pour Baptiste
+## 5. Décisions validées par Baptiste le 17 décembre 2026
 
-1. **Alléger la couche compagnie.** Garder le cœur (création, contrats, renom, solde, officiers, carrière, lien avec une couronne) et abandonner la finance et la politique privée (actions, bourse, banquiers, intrigues, ligues, crises, coalitions, partis, institutions). Recommandé : oui, c'est l'esprit Mount & Blade et « profond mais simple ».
-2. **Compagnie maritime et établissements privés** (chartes, flotte, lignes, succursales) : reportés après la mer et le commerce, en un seul chantier. Recommandé : oui.
-3. **Anciennes archives du jeu navigateur** (M5) : ne pas les relire dans le nouveau jeu. Les sauvegardes Godot F5 actuelles contiennent l'état de l'ancien moteur : elles ne seront pas rechargeables non plus une fois les règles portées, sauf à écrire un convertisseur. Recommandé : pas de convertisseur, repartir de sauvegardes neuves à la première version jouable.
-4. **Religion** : rien avant la première version. Recommandé : oui.
-5. **Règles simples ou complètes** (bloc 090) : une seule règle. Recommandé : oui.
-6. **Agents, ruses, embuscades, bagages, bataille partagée à lieutenants** : abandonnés pour l'instant. Recommandé : oui.
+Baptiste a répondu « oui à tout » aux six points ci-dessous.
+
+1. **Alléger la couche compagnie.** Garder le cœur (création, contrats, renom, solde, officiers, carrière, lien avec une couronne) et abandonner la finance et la politique privée (actions, bourse, banquiers, intrigues, ligues, crises, coalitions, partis, institutions).
+2. **Compagnie maritime et établissements privés** (chartes, flotte, lignes, succursales) : reportés après la mer et le commerce, en un seul chantier.
+3. **Anciennes archives du jeu navigateur** (M5) : ne pas les relire dans le nouveau jeu. Les sauvegardes Godot F5 actuelles contiennent l'état de l'ancien moteur : elles ne seront pas rechargeables non plus une fois les règles portées, sauf à écrire un convertisseur.
+4. **Religion** : rien avant la première version.
+5. **Règles simples ou complètes** (bloc 090) : une seule règle.
+6. **Agents, ruses, embuscades, bagages, bataille partagée à lieutenants** : abandonnés pour l'instant.
 
 ## 6. Chantiers de la vague 2, dans l'ordre
 
