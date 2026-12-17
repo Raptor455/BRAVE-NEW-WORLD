@@ -97,6 +97,8 @@ static func reponse(monde, par: String):
 	return monde.etat.diplomatie.get("reponses", {}).get(par)
 
 # {reputation, mefiance, texte} : ce que coûterait une déclaration de guerre.
+# Même calcul que declarer_guerre.executer ; à remplacer par une fonction du
+# domaine (cout_guerre_de) dès qu'elle existe, pour que l'écran et l'ordre ne divergent pas.
 static func cout_guerre(monde, a: String, b: String) -> Dictionary:
 	var d := _dip(monde)
 	var e: Dictionary = monde.etat.diplomatie

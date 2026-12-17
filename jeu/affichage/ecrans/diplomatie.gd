@@ -14,6 +14,7 @@ const ACTES_NATIONS := {"guerre": "guerre_n", "alliance": "traite", "commerce": 
 
 var nations := false   # liste montrée : cours d'Europe ou nations amérindiennes
 var choisie := ""
+var _ordre := {}       # dernier ordre signé : {type, journal (taille du journal avant)}
 const OR_PAIX := 100   # indemnité proposée en un clic ; le détail chiffré viendra avec le trésor
 
 func construire() -> void:
@@ -49,9 +50,9 @@ func montrer_liste() -> void:
 			etat = T.votre_couronne if id == moi.id else T.etats.get(L.relation(monde(), moi.id, id), "")
 		ajouter(["%s · %s" % [cours[id].nom, etat], T.faveur_aide if f == null else "", _ouvrir_cour.bind(id),
 			ROUGE if moi.joueur and L.relation(monde(), moi.id, id) == "guerre" else ENCRE])
-	var r = L.reponse(monde(), moi.id) if moi.joueur else null
-	if r != null:
-		ajouter([T.reponse_ok if r == "" else T.reponse_non % r, "", null, ROUGE])
+	var suite := _suite_de_l_ordre(moi.id)
+	if suite != "":
+		ajouter([suite, "", null, ROUGE])
 	intertitre(T.guerres_cours)
 	var g := L.guerres(monde())
 	if g.is_empty():
@@ -126,8 +127,29 @@ func _acte(a: String) -> void:
 	_griser_actes()
 
 func _signer(type: String, donnees: Dictionary) -> void:
+	_ordre = {"type": type, "journal": pilote.partie.journal.size()}
 	var refus: String = pilote.envoyer(type, donnees)
+	if refus != "":
+		_ordre = {}
 	ouvrir_detail([[T.envoye if refus == "" else T.refuse % refus, "", null, ROUGE]])
+
+# Ce qu'est devenu le dernier ordre signé ici : refusé par le domaine au pas
+# suivant (journal de la partie), ou appliqué, avec la réponse de la cour.
+func _suite_de_l_ordre(par: String) -> String:
+	if _ordre.is_empty():
+		return ""
+	var journal: Array = pilote.partie.journal
+	for i in range(_ordre.journal, journal.size()):
+		var j: Dictionary = journal[i]
+		if j.commande.joueur != joueur() or j.commande.type != _ordre.type:
+			continue
+		if str(j.refus) != "":
+			return T.refuse % j.refus
+		if _ordre.type in ["proposer_alliance", "proposer_paix"]:
+			var r = L.reponse(monde(), par)
+			return T.reponse_ok if r == "" else T.reponse_non % r
+		return T.execute
+	return T.envoye
 
 func _process(dt: float) -> void:
 	if not _detail:
