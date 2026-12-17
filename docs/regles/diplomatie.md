@@ -56,12 +56,11 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 - L'entrée en guerre d'un allié de l'agresseur qui réclame des villes à l'attaqué : elle dépend des objectifs de l'IA (fil IA).
 - La guerre de Pologne et de Suède, la crise des princes en France (1614-1616) : États absents de la carte ou affaire intérieure.
 
-## À trancher (Baptiste)
+## Décidé par Baptiste (17 décembre 2026, « parfait »)
 
-1. **Effets de la faveur.** Proposé : hostile = ce royaume ne vous offre plus de contrat ; estimée = primes de prestige (comme l'appui ≥ 2 de la compagnie) ; favorite = contrats proposés en premier et +10 % de prime. Le domaine compagnie gardera-t-il son « appui » ou lira-t-il la faveur ? Recommandé : **une seule valeur, la faveur**, que la compagnie lit et alimente.
-2. **Guerres de l'IA en plus de l'histoire.** Recommandé : de 1607 à 1615, l'IA ne déclare aucune guerre entre couronnes en dehors des événements, pour que la première version suive l'histoire ; après 1615, l'IA reprend ses objectifs (bloc 161).
-
-3. **Histoire et couronnes jouées.** Choisi par défaut : les événements historiques épargnent une couronne jouée (en mode compagnie, aucune ne l'est). Autre voie : imposer l'histoire à tous jusqu'en 1615.
+1. **Effets de la faveur.** Une seule valeur, la faveur, que le domaine compagnie lit et alimente (à la place de son « appui »). Hostile : ce royaume ne vous offre plus de contrat. Estimée : primes de prestige. Favorite : contrats proposés en premier et +10 % de prime.
+2. **Guerres de l'IA.** De 1607 à 1615, aucune guerre entre couronnes en dehors des événements historiques ; après 1615, l'IA reprend ses objectifs (bloc 161).
+3. **Histoire et couronnes jouées.** Les événements historiques épargnent une couronne jouée.
 
 ## Temps 2
 
