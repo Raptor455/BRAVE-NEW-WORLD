@@ -17,7 +17,7 @@ const B = { regiments: '002-regiments.part', pike: '092-pike-shot-campagne.part'
   depart: '101-scenario-1607-depart.part', lieux: '110-lieux-1607.part', nations: '111-nations-1607.part',
   cultures: '112-cultures-amerindiennes.part', march: '130-commerce-marchandises.part', reprise: '163-lieux-reprise.part',
   eff: '168-effectifs-1607.part', genie: '075-genie-materiel-ponts-machines-et-defense.part', branche: '113-lieux-1607-branchement.part', couronnes: '222-couronnes.part',
-  buts: '162-buts-et-fin.part' };
+  flottes: '019-flottes.part', buts: '162-buts-et-fin.part' };
 const GODOT = ['jeu'];   // le projet Godot (ex-prototypes/campagne31)
 
 const lire = f => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -167,6 +167,14 @@ function effectifs() {
     plafond_regiments_ia: EFF_PLAFOND, plafond_en_guerre: nombre('eff', 'EFF_GUERRE') };
 }
 
+function navires() {
+  const SHIP = apres(bloc('flottes'), /const SHIP=MONDE\?\{/, 'SHIP (navires de 1607)');
+  const V = {}; for (const k in SHIP) V[k] = { nom: SHIP[k].n, un: SHIP[k].one, prix: SHIP[k].cost, entretien: SHIP[k].up, chantier: SHIP[k].d };
+  return { version: VERSION, sources: [SRC + B.flottes + ' (SHIP, partie MONDE : navires de 1607)'],
+    note: 'prix : or par navire à la commande ; entretien : or par mois et par navire, moitié au port ; chantier : jours de construction.',
+    navires: V };
+}
+
 function buts() {
   const BUTS = constante('buts', 'BUTS'), BUTS_V = constante('buts', 'BUTS_V');
   const P = {}; for (const p in BUTS) P[p] = { fin: BUTS[p].fin, buts: BUTS[p].o.map(o => vide({ id: o.id, nom: o.n, texte: o.d, sorte: o.k,
@@ -220,7 +228,7 @@ function controles(F) {
 
 // ---------------------------------------------------------------- écriture ou vérification
 const F = { 'puissances.json': puissances(), 'lieux.json': lieux(), 'localites.json': localites(), 'nations.json': nations(),
-  'cultures.json': cultures(), 'marchandises.json': marchandises(), 'effectifs.json': effectifs(), 'buts.json': buts() };
+  'cultures.json': cultures(), 'marchandises.json': marchandises(), 'effectifs.json': effectifs(), 'navires.json': navires(), 'buts.json': buts() };
 for (const f in F) Object.defineProperty(F[f], 'texte', { value: ecrit(F[f]) + '\n' });
 const erreurs = controles(F), verifier = process.argv.includes('--verifier');
 for (const f in F) {
@@ -231,6 +239,6 @@ for (const f in F) {
 const L = F['lieux.json'], C = F['localites.json'];
 console.log(`${Object.keys(F['puissances.json'].puissances).length} puissances, ${L.lieux.length} lieux, ${L.sites.length} sites, ${L.regions.length} régions, ` +
   `${C.lieux.length} localités, ${C.routes.length} routes, ${Object.keys(F['nations.json'].nations).length} nations, ` +
-  `${Object.keys(F['cultures.json'].cultures).length} cultures, ${Object.keys(F['marchandises.json'].marchandises).length} marchandises, ${Object.keys(F['effectifs.json'].unites).length} unités`);
+  `${Object.keys(F['cultures.json'].cultures).length} cultures, ${Object.keys(F['marchandises.json'].marchandises).length} marchandises, ${Object.keys(F['effectifs.json'].unites).length} unités, ${Object.keys(F['navires.json'].navires).length} navires`);
 if (erreurs.length) { console.error(erreurs.map(e => 'ÉCHEC  ' + e).join('\n')); process.exit(1); }
 console.log(verifier ? 'Conforme aux sources.' : 'Fichiers écrits dans jeu/donnees/1607/.');
