@@ -283,7 +283,7 @@ func _jusqu_a(p, jour: float, pas_joues: int) -> void:
 
 func test_premier_pas_de_la_partie() -> void:
 	var p = Partie.new(3)
-	egal(p.monde.etat.diplomatie.jour, -1, "Avant le premier pas")
+	egal(p.monde.etat.diplomatie.jour, 0, "Le 1er mars 1607 avant le premier pas")
 	p.jouer(1)
 	egal(p.monde.etat.diplomatie.jour, 0, "Le 1er mars 1607 est traité")
 	egal(D.relation_de(p.monde, "fra", "hol"), "allie", "Alliance au départ")
@@ -311,6 +311,10 @@ func test_vue_pour_l_ia() -> void:
 	egal(v.relations, {"esp|por": "allie", "fra|hol": "allie"}, "Relations")
 	egal(v.treves, {"esp|hol": D.jour_de("1609-04-09")}, "Trêves en cours")
 	egal(v.humains, ["fra"], "Couronnes jouées")
+	egal(v.depuis[D.cle("fra", "esp")], D.DEPUIS_TOUJOURS, "Paire jamais changée")
+	D.declarer(p.monde.etat.diplomatie, "dan", "sue", "test", false)
+	_jusqu_a(p, 10.5, 1)
+	egal(D.vue(p.monde).depuis[D.cle("dan", "sue")], 10, "Jours écoulés depuis la déclaration")
 
 func test_faveur_signalee() -> void:
 	var p = Partie.new(3)

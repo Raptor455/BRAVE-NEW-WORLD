@@ -20,7 +20,7 @@ extends RefCounted
 #   traites     [[jour, texte]]                les 12 derniers
 #   reponses    {couronne: texte}              dernière réponse reçue à une démarche
 #   joues       {id d'événement: jour}         événements historiques passés
-#   jour        dernier jour traité (-1 au départ)
+#   jour        dernier jour traité (0 au départ, le 1er mars 1607)
 
 const Donnees = preload("res://simulation/donnees.gd")
 const Temps = preload("res://simulation/temps.gd")
@@ -35,6 +35,7 @@ const REPUTATION := 50
 const ANCIENNETE_ALLIANCE := 90
 const ANCIENNETE_ENNEMI_COMMUN := 60
 const TRAITES_GARDES := 12
+const DEPUIS_TOUJOURS := 100000   # jours : relation inchangée depuis le départ
 const RESTAURATION_MOTIF := 3600
 # Rival désigné par le profil de chaque cour (bloc 171).
 const RIVAUX := {"esp": "fra", "fra": "esp", "ang": "esp", "hol": "esp", "por": "hol", "sue": "dan", "dan": "sue"}
@@ -77,15 +78,22 @@ static func relation_de(monde, a: String, b: String) -> String:
 static func en_guerre_de(monde, a: String, b: String) -> bool:
 	return en_guerre(monde.etat["diplomatie"], a, b)
 
-# Ce que l'IA lit (voir la vue de ia.gd) : relations autres que la paix, jour du
-# dernier changement de chaque paire, fin des trêves en cours, couronnes jouées.
+# Ce que l'IA lit (voir la vue de ia.gd) : relations autres que la paix, jours
+# écoulés depuis le dernier changement de chaque paire de couronnes (une paire
+# jamais changée depuis 1607 vaut « depuis toujours »), fin des trêves en cours,
+# couronnes jouées.
 static func vue(monde) -> Dictionary:
 	var e: Dictionary = monde.etat["diplomatie"]
 	var tr := {}
 	for k in e.treves:
 		if e.treves[k] > e.jour:
 			tr[k] = e.treves[k]
-	return {"jour": e.jour, "relations": e.relations.duplicate(), "depuis": e.depuis.duplicate(),
+	var depuis := {}
+	for i in COURONNES.size():
+		for k2 in range(i + 1, COURONNES.size()):
+			var k := cle(COURONNES[i], COURONNES[k2])
+			depuis[k] = e.jour - e.depuis[k] if e.depuis.has(k) else DEPUIS_TOUJOURS
+	return {"jour": e.jour, "relations": e.relations.duplicate(), "depuis": depuis,
 		"treves": tr, "humains": e.maitres.keys().filter(func(p): return e.maitres[p] != IA),
 		"unions": e.unions.duplicate(true)}
 
@@ -125,7 +133,7 @@ static func signaler_action(monde, compagnie: String, contre: String) -> void:
 static func etat_de_depart() -> Dictionary:
 	var e := {"relations": {}, "depuis": {}, "treves": {}, "noms_treves": {}, "unions": {}, "guerres": {},
 		"mefiance": {}, "motifs": [], "reputation": {}, "maitres": {}, "delais": {}, "faveur": {},
-		"traites": [], "reponses": {}, "joues": {}, "jour": -1}
+		"traites": [], "reponses": {}, "joues": {}, "jour": 0}
 	for p in Donnees.lire("puissances").get("relations", []):
 		if p.etat == "alliance":
 			e.relations[cle(p.a, p.b)] = "allie"

@@ -66,7 +66,7 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 
 Fait (PR temps 2) :
 - `pas(monde)` traite chaque jour entier franchi par le domaine temps (qui joue avant) : guerres historiques à leur date, fin des trêves et de l'union, érosion de la faveur. Une sauvegarde sans diplomatie complète est refusée (`verifier_donnees`).
-- Lecture pour les autres domaines et les écrans : `relation_de`, `en_guerre_de`, `vue` (format de la vue de l'IA : relations, depuis = jour du dernier changement, trêves en cours, couronnes jouées, unions), `guerres_en_cours`, `faveurs_de`, `chronique`.
+- Lecture pour les autres domaines et les écrans : `relation_de`, `en_guerre_de`, `vue` (format de la vue de l'IA : relations, depuis = jours écoulés depuis le dernier changement, 100 000 pour une paire inchangée depuis 1607, trêves en cours, couronnes jouées, unions), `guerres_en_cours`, `faveurs_de`, `chronique`.
 - Signalements : `signaler_contrat(monde, compagnie, couronne, gain)` pour le domaine compagnie, `signaler_action(monde, compagnie, contre)` pour la bataille et les sièges.
 
 Reste, à mesure que les domaines arrivent : forces réelles (troupes) et villes (carte, sièges) dans le jugement de la paix, indemnité versée et bornée par le trésor (économie), appel d'un allié joué et commande de Restauration (écran EG), revendications de l'IA dans les motifs.
