@@ -326,6 +326,10 @@ func test_faveur_signalee() -> void:
 	egal(f.fra.texte, "Estimée", "Niveau")
 	egal(f.esp.n, -2, "Rancune de l'Espagne")
 	egal(f.dan.texte, "Neutre", "Sans service")
+	var v := D.vue_compagnie(p.monde, "c1")
+	egal(v.faveur.size(), 7, "Sept couronnes à l'écran Compagnie")
+	egal(v.faveur["France"], 2, "Faveur de la France par son nom")
+	egal(v.faveur["Espagne"], -2, "Faveur de l'Espagne par son nom")
 
 func test_commande_par_la_partie_et_reprise() -> void:
 	var p = Partie.new(3)

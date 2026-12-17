@@ -118,6 +118,15 @@ static func faveurs_de(monde, compagnie: String) -> Dictionary:
 		r[c] = {"n": n, "niveau": niveau_faveur(n), "texte": T.NIVEAUX_FAVEUR[niveau_faveur(n)]}
 	return r
 
+# Pour l'écran Compagnie (contrat de compagnie_table.gd) : faveur auprès de
+# chaque couronne, par nom de pays.
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var noms: Dictionary = Donnees.lire("puissances").get("puissances", {})
+	var f := {}
+	for c in COURONNES:
+		f[noms[c].nom if noms.has(c) else c] = faveur(monde.etat["diplomatie"], id, c)
+	return {"faveur": f}
+
 # Derniers traités et faits marqués : [[texte de la date, texte]].
 static func chronique(monde) -> Array:
 	return monde.etat["diplomatie"].traites.map(func(x): return [Temps.texte_date(x[0]), x[1]])
