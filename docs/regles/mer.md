@@ -79,10 +79,10 @@ Sans vivres : 1,5 % des navires perdus les jours pairs.
 - Le **routage sur grille fine et large** (019, 019b) : la carte Godot passe par un graphe (voir « À trancher »).
 - **Achat de vivres en port neutre, corvée d'eau au mouillage** : demandent la géographie fine ; au temps 2 si besoin.
 
-## À trancher (proposé, le portage suit la recommandation)
+## Décidé par Baptiste (17 décembre 2026)
 
-1. **Réseau de mer.** `routes.json` n'a que 28 tronçons de mer, de port à port. L'ancien jeu naviguait librement sur une grille. **Proposé** : un réseau de points de mer (les 27 zones nommées de l'ancien jeu, plus des points de passage), reliés entre eux et aux ports. Le coût d'un tronçon est sa durée avec les vents du mois : on garde la volta do mar et le retour par le Gulf Stream sans grille. Comme les zones maritimes d'EU4.
-2. **Ce que porte une flûte.** L'ancien jeu ne transportait que des régiments. **Proposé** : une place = un régiment, ou un groupe de colons, ou 40 charges de marchandises.
+1. **Déplacement libre, routes maritimes en plus.** Les flottes vont où on clique sur la mer, comme les armées sur terre, à la façon d'une campagne de Total War. Le joueur peut en plus établir des **routes maritimes** entre deux ports (lignes régulières, commerce, convois). Le temps 2 trace donc les trajets sur un masque terre/mer (comme la grille de l'ancien jeu, en plus léger), avec le coût de chaque pas selon les vents du mois : la volta do mar et le retour par le Gulf Stream restent. Les 28 tronçons de mer de `routes.json` servent de routes établies de départ.
+2. **Ce que porte une flûte** : une place = un régiment, ou un groupe de colons, ou 40 charges de marchandises.
 3. **Convois de marchandises** : « seule l'arrivée compte » (décision du 12 décembre). Le risque de convoi ci-dessus s'applique, et seule la cargaison arrivée est payée.
 
 ## Temps 2 (branchement)
