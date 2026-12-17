@@ -534,3 +534,40 @@ func test_deploiement() -> void:
 	egal(p[4].type, "chevleg", "Aile droite :")
 	egal(p[5].type, "canleg", "Artillerie :")
 	verifier(p[5].y < p[1].y, "L'artillerie du camp 0 est devant la ligne (au nord)")
+
+# ---------- bataille ouverte par la marche ----------
+
+const Partie = preload("res://simulation/partie.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+
+# Deux armées ennemies dans la même ville : la bataille s'ouvre d'elle-même,
+# avance pendant que la campagne continue, se sauvegarde en cours de route,
+# puis rend ses suites aux troupes et va au journal.
+func test_bataille_ouverte_par_la_marche() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.en_cours(p.monde).is_empty() and n < 64 * 2:
+		p.pas()
+		n += 1
+	egal(Bataille.en_cours(p.monde).size(), 1, "Bataille ouverte :")
+	verifier(Bataille.engagee(p.monde, a) and Bataille.engagee(p.monde, e), "Les deux armées sont engagées")
+	p.jouer(3)
+	# reprise exacte au milieu de la bataille
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(r.has("partie"), "La partie se recharge en pleine bataille : %s" % r.get("refus", ""))
+	if not r.has("partie"):
+		return
+	var q: Partie = r.partie
+	n = 0
+	while not Bataille.en_cours(p.monde).is_empty() and n < 64:
+		p.pas()
+		q.pas()
+		n += 1
+	verifier(Bataille.en_cours(p.monde).is_empty(), "La bataille finit en moins d'un jour de campagne")
+	egal(Bataille.journal(p.monde).size(), 1, "Batailles au journal :")
+	egal(Sauvegarde.en_texte(q), Sauvegarde.en_texte(p), "Même partie après rechargement :")
+	verifier(Troupes.effectif(p.monde, a) < 2400.0 or Troupes.armee(p.monde, a).is_empty(), "L'armée française a des pertes")
