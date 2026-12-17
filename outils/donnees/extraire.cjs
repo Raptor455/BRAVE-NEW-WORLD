@@ -17,7 +17,7 @@ const B = { regiments: '002-regiments.part', pike: '092-pike-shot-campagne.part'
   depart: '101-scenario-1607-depart.part', lieux: '110-lieux-1607.part', nations: '111-nations-1607.part',
   cultures: '112-cultures-amerindiennes.part', march: '130-commerce-marchandises.part', reprise: '163-lieux-reprise.part',
   eff: '168-effectifs-1607.part', genie: '075-genie-materiel-ponts-machines-et-defense.part', branche: '113-lieux-1607-branchement.part', couronnes: '222-couronnes.part' };
-const GODOT = ['prototypes/campagne31', 'jeu'];   // le dossier Godot est renommé « jeu » par le chantier d'architecture
+const GODOT = ['jeu'];   // le projet Godot (ex-prototypes/campagne31)
 
 const lire = f => fs.readFileSync(path.join(RACINE, f), 'utf8');
 const bloc = k => lire(SRC + B[k]);
