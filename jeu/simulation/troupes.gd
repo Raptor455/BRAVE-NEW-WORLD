@@ -70,6 +70,29 @@ static func effectif(monde, id: String) -> float:
 static func moral(monde, id: String) -> float:
 	return float(armee(monde, id).get("moral", 0.0))
 
+# Pour l'écran Compagnie (affichage/ecrans/compagnie_table.gd) : hommes et moral de
+# toutes les armées de la compagnie id. {} tant qu'elle n'a pas de troupe.
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var hommes := 0.0
+	var poids := 0.0
+	var trouve := false
+	for aid in armees(monde):
+		var a := armee(monde, aid)
+		if a["camp"] != id:
+			continue
+		trouve = true
+		var h := effectif(monde, aid)
+		hommes += h
+		poids += h * float(a["moral"])
+	if not trouve:
+		return {}
+	return {"hommes": int(round(hommes)), "moral": int(round(poids / hommes)) if hommes > 0.0 else 0}
+
+# Nouvelle armée (pour la compagnie du joueur, ou un contingent) : composition {type: nombre}.
+# Rend son identifiant.
+static func creer_armee(monde, camp: String, nom: String, lieu: String, composition: Dictionary) -> String:
+	return _creer(monde, camp, nom, "", lieu, false, Regles.MORAL_DE_BASE, composition)
+
 # Une armée mutinée refuse d'avancer : la marche doit la laisser sur place.
 static func arretee(monde, id: String) -> bool:
 	return bool(armee(monde, id).get("mutinee", false))

@@ -141,3 +141,11 @@ func test_un_an_sans_ecran() -> void:
 	var duree := (Time.get_ticks_msec() - debut) / 1000.0
 	egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
 	verifier(duree < 3.0, "Un an de jeu en %.2f s (le temps vise une seconde pour toute la partie)" % duree)
+
+func test_vue_compagnie() -> void:
+	var p := Partie.new(1)
+	egal(Troupes.vue_compagnie(p.monde, "c1"), {}, "Sans troupe :")
+	var a := Troupes.creer_armee(p.monde, "c1", "Bande noire", "amiens", {"cfranche": 2})
+	Troupes.armee(p.monde, a)["moral"] = 70.0
+	Troupes.creer_armee(p.monde, "c1", "Détachement", "amiens", {"cfranche": 1})
+	egal(Troupes.vue_compagnie(p.monde, "c1"), {"hommes": 360, "moral": 68}, "Trois compagnies franches :")
