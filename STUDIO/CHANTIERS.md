@@ -4,8 +4,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
-| A1 · Architecture : renommage en `jeu/` | tout `jeu/` (seul chantier dans le code Godot), chemins dans `.github/`, `outils/`, `installeur/`, `.claude/` | `claude/project-thread-ujfljs` | Claude | en cours |
-| A2 · Architecture : squelette de simulation | `jeu/simulation/`, `jeu/commandes/`, `jeu/tests/test_*.gd`, `project.godot` | à créer après A1 | Claude | à faire |
+| A2 · Architecture : squelette de simulation | `jeu/simulation/`, `jeu/commandes/`, `jeu/tests/test_simulation.gd`, `project.godot` | `claude/project-thread-ujfljs` | Claude | en relecture |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
 | D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |
