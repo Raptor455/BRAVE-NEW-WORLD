@@ -39,12 +39,18 @@ static func pas(b: Dictionary, dt: float) -> void:
 	for u in vifs:
 		if not u.mort:
 			R.melee(b, u, dt)
+	# carrés debout de chaque camp : rien ne meurt ni ne lâche pied pendant la boucle
+	# qui suit (les tirs n'arrivent qu'avec leurs projectiles)
+	var debout := [[], []]
+	for u in vifs:
+		if not u.mort and not u.deroute:
+			debout[u.camp].append(u)
 	for u in vifs:
 		if u.mort:
 			continue
 		var t := R.T(u)
 		if u.deroute:
-			_fuir(b, u, dt)
+			_fuir(b, u, dt, debout[1 - u.camp])
 			u.a_bouge = true
 			continue
 		if not u.contacts.is_empty():
@@ -295,13 +301,9 @@ static func _plus_proche(u: Dictionary, liste: Array):
 	return m
 
 # Déroute : demi-tour sur place, puis fuite vers son bord ; ralliement une fois.
-static func _fuir(b: Dictionary, u: Dictionary, dt: float) -> void:
+static func _fuir(b: Dictionary, u: Dictionary, dt: float, ennemis: Array) -> void:
 	var t := R.T(u)
 	u.fuite_t += dt
-	var ennemis := []
-	for e in b.carres:
-		if e.camp != u.camp and not e.mort and not e.deroute:
-			ennemis.append(e)
 	var ax := 0.0
 	var ay: float = (BORD_S + 100.0 if u.camp == 0 else BORD_N - 100.0) - u.y
 	var l := Vector2(ax, ay).length()
