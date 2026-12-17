@@ -34,16 +34,10 @@ static func lieux() -> Dictionary:
 static func lieu(id: String) -> Dictionary:
 	return lieux().get(id, {})
 
-# Compagnies du monde, où que le domaine les range (monde.compagnies
-# aujourd'hui, etat.compagnie quand le domaine sera branché).
+# Compagnies du monde : id -> {nom, couleurs, lieu, joueur}. Seul endroit
+# à changer quand le domaine compagnie les rangera dans etat.compagnie.
 static func compagnies(monde) -> Dictionary:
-	var toutes := {}
-	if "compagnies" in monde:
-		toutes.merge(monde.compagnies)
-	var dom = monde.etat.get("compagnie", {})
-	if dom is Dictionary and dom.get("compagnies") is Dictionary:
-		toutes.merge(dom.compagnies)
-	return toutes
+	return monde.compagnies
 
 static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
 	var toutes := compagnies(monde)

@@ -43,13 +43,14 @@ func _ready() -> void:
 	interface.action.connect(agir)
 	pilote.demarrer()
 	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
-	if not c.is_empty():
-		var l := Lecture.lieu(c.lieu)
+	var l := Lecture.lieu(str(c.get("lieu", "")))
+	if not l.is_empty():
 		terrain.situer(l.p, ZOOM_DEPART)
 		interface.annoncer(T.compagnie_creee % [c.nom, l.nom])
 	else:
 		terrain.situer(EUROPE, ZOOM_DEPART)
-		interface.annoncer(T.refus % pilote.refus_recent())
+		if pilote.refus_recent() != "":
+			interface.annoncer(T.refus % pilote.refus_recent())
 	rafraichir()
 
 func _process(dt: float) -> void:
@@ -83,6 +84,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.keycode:
 			KEY_SPACE: agir("pause")
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: pilote.choisir_vitesse(e.keycode - KEY_0)
+			KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5: pilote.choisir_vitesse(e.keycode - KEY_KP_0)
 			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
 			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
 			KEY_A: agir("europe")

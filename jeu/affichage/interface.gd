@@ -24,6 +24,7 @@ var date: Label
 var pause_bandeau: Label
 var avis: Label
 var _fin_avis := 0.0
+var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -38,12 +39,8 @@ func _ready() -> void:
 	gauche.position = Vector2(10, 6)
 	gauche.add_theme_constant_override("separation", 10)
 	add_child(gauche)
-	blason = Button.new()
-	blason.custom_minimum_size = Vector2(40, 40)
-	blason.tooltip_text = T.blason_aide
-	blason.disabled = true
+	blason = _bouton("gouvernement", "", T.blason_aide, false, Vector2(40, 40))
 	gauche.add_child(blason)
-	boutons["gouvernement"] = blason
 	nom = _texte(22, OR)
 	nom.custom_minimum_size = Vector2(300, 40)
 	gauche.add_child(nom)
@@ -98,6 +95,16 @@ func _ready() -> void:
 # Met la barre à jour. « etat » vient de la scène : compagnie, date, pause, vitesse.
 func montrer(e: Dictionary) -> void:
 	var c: Dictionary = e.compagnie
+	var cle := [c.get("nom"), c.get("couleurs"), e.pause]
+	if _vu.get("cle") != cle:
+		_vu["cle"] = cle
+		_styles(c, e.pause)
+	date.text = e.date
+	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
+	boutons.vitesse.text = "▸".repeat(e.vitesse)
+	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
+
+func _styles(c: Dictionary, pause: bool) -> void:
 	if c.is_empty():
 		nom.text = T.sans_compagnie
 		blason.add_theme_stylebox_override("disabled", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
@@ -105,14 +112,10 @@ func montrer(e: Dictionary) -> void:
 		nom.text = c.nom
 		blason.add_theme_stylebox_override("disabled", _style(Color(c.couleurs[0]), Color(c.couleurs[1]), 4, 4, 4, 4))
 	tresor.text = T.tresor_inconnu
-	date.text = e.date
-	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
-	boutons.pause.text = T.reprendre if e.pause else T.pause
-	boutons.pause.add_theme_stylebox_override("normal", _style(OR if e.pause else CUIR_CLAIR, OR, 1, 1, 1, 1))
-	boutons.pause.add_theme_color_override("font_color", CUIR if e.pause else PAPIER)
-	boutons.vitesse.text = "▸".repeat(e.vitesse)
-	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
-	pause_bandeau.visible = e.pause
+	boutons.pause.text = T.reprendre if pause else T.pause
+	boutons.pause.add_theme_stylebox_override("normal", _style(OR if pause else CUIR_CLAIR, OR, 1, 1, 1, 1))
+	boutons.pause.add_theme_color_override("font_color", CUIR if pause else PAPIER)
+	pause_bandeau.visible = pause
 
 func annoncer(texte: String, secondes := 4.0) -> void:
 	avis.text = "  " + texte

@@ -60,10 +60,11 @@ func envoyer(type: String, donnees: Dictionary) -> String:
 	return dernier_refus
 
 
-# Refus du dernier ordre traité par la partie, ou "" s'il a été appliqué.
+# Refus du dernier ordre de ce joueur, ou "" s'il a été appliqué.
 func refus_recent() -> String:
 	if dernier_refus != "":
 		return dernier_refus
-	if partie.journal.is_empty():
-		return ""
-	return str(partie.journal[-1].get("refus", ""))
+	for i in range(partie.journal.size() - 1, -1, -1):
+		if partie.journal[i].commande.joueur == joueur:
+			return str(partie.journal[i].refus)
+	return ""

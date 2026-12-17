@@ -7,6 +7,7 @@ extends "res://tests/cas.gd"
 const Pilote = preload("res://affichage/pilote.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
+const Horloge = preload("res://simulation/horloge.gd")
 
 func test_compagnie_creee_par_une_commande() -> void:
 	var p := Pilote.new(1607)
@@ -27,8 +28,9 @@ func test_pause_et_vitesses() -> void:
 	egal(p.partie.monde.tick, depart, "Le temps reste figé en pause :")
 	p.basculer_pause()
 	p.choisir_vitesse(2)
-	egal(p.avancer(1.0), 24, "Un jour par seconde à la vitesse 2 :")
-	egal(p.partie.monde.tick, depart + 24, "Pas avancés :")
+	var attendu := roundi(Horloge.PAS_PAR_JOUR * Horloge.VITESSES[1])
+	egal(p.avancer(1.0), attendu, "Pas joués en une seconde à la vitesse 2 :")
+	egal(p.partie.monde.tick, depart + attendu, "Pas avancés :")
 	var vues := []
 	for i in 5:
 		p.vitesse_suivante()
