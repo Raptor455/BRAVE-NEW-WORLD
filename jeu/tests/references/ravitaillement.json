@@ -1,0 +1,206 @@
+{
+ "version": 1,
+ "domaine": "ravitaillement",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/ravitaillement.cjs",
+ "regles": {
+  "vivres_portes": {
+   "origine": ["012-villages : FOOD_DAYS, armyFoodMax, foodDays"],
+   "mode": "code",
+   "note": "Rations = jours-régiment. vivres null = armée pleine.",
+   "cas": [
+    {"nom":"1 régiments","entree":{"regiments":1,"bagages":false,"vivres":null},"attendu":{"capacite":20,"jours_de_vivres":20}},
+    {"nom":"2 régiments","entree":{"regiments":2,"bagages":false,"vivres":null},"attendu":{"capacite":40,"jours_de_vivres":20}},
+    {"nom":"2 régiments, bagages","entree":{"regiments":2,"bagages":true,"vivres":null},"attendu":{"capacite":70,"jours_de_vivres":35}},
+    {"nom":"10 régiments, bagages","entree":{"regiments":10,"bagages":true,"vivres":null},"attendu":{"capacite":350,"jours_de_vivres":35}},
+    {"nom":"40 régiments, bagages","entree":{"regiments":40,"bagages":true,"vivres":null},"attendu":{"capacite":1400,"jours_de_vivres":35}},
+    {"nom":"10 régiments, bagages, 349 rations","entree":{"regiments":10,"bagages":true,"vivres":349},"attendu":{"capacite":350,"jours_de_vivres":34}},
+    {"nom":"10 régiments, bagages, 9.9 rations","entree":{"regiments":10,"bagages":true,"vivres":9.9},"attendu":{"capacite":350,"jours_de_vivres":0}},
+    {"nom":"10 régiments, 0 rations","entree":{"regiments":10,"bagages":false,"vivres":0},"attendu":{"capacite":200,"jours_de_vivres":0}},
+    {"nom":"0 régiments, bagages","entree":{"regiments":0,"bagages":true,"vivres":null},"attendu":{"capacite":0,"jours_de_vivres":0}},
+    {"nom":"3 régiments, 61 rations","entree":{"regiments":3,"bagages":false,"vivres":61},"attendu":{"capacite":60,"jours_de_vivres":20}}
+   ]
+  },
+  "consommation_quotidienne": {
+   "origine": ["012-villages : armyFoodDaily, vTake","002-regiments : ROAD.food"],
+   "mode": "code",
+   "note": "Vivres après un jour. Par défaut : 10 régiments avec bagages, 200 rations, à l’arrêt hors de ses terres, pas de village à 5 km.",
+   "cas": [
+    {"nom":"à l’arrêt hors de ses terres","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":null,"village":null},"attendu":{"vivres":190,"village":null,"affamee":false}},
+    {"nom":"en marche, via","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"via","village":null},"attendu":{"vivres":193,"village":null,"affamee":false}},
+    {"nom":"en marche, route","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"route","village":null},"attendu":{"vivres":191.5,"village":null,"affamee":false}},
+    {"nom":"en marche, piste","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"piste","village":null},"attendu":{"vivres":190,"village":null,"affamee":false}},
+    {"nom":"en marche, chemin","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"chemin","village":null},"attendu":{"vivres":190,"village":null,"affamee":false}},
+    {"nom":"en marche, col","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"col","village":null},"attendu":{"vivres":190,"village":null,"affamee":false}},
+    {"nom":"en marche, hors","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"hors","village":null},"attendu":{"vivres":190,"village":null,"affamee":false}},
+    {"nom":"chez soi","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"chez soi","route":null,"village":null},"attendu":{"vivres":240,"village":null,"affamee":false}},
+    {"nom":"chez soi, presque pleine","entree":{"regiments":10,"bagages":true,"vivres":340,"situation":"chez soi","route":null,"village":null},"attendu":{"vivres":350,"village":null,"affamee":false}},
+    {"nom":"en garnison","entree":{"regiments":10,"bagages":true,"vivres":20,"situation":"garnison","route":null,"village":null},"attendu":{"vivres":60,"village":null,"affamee":false}},
+    {"nom":"ravitaillée par mer","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"ravitaillée par mer","route":null,"village":null},"attendu":{"vivres":215,"village":null,"affamee":false}},
+    {"nom":"ravitaillée par mer, sans bagages, presque pleine","entree":{"regiments":10,"bagages":false,"vivres":195,"situation":"ravitaillée par mer","route":null,"village":null},"attendu":{"vivres":200,"village":null,"affamee":false}},
+    {"nom":"dernier jour de vivres","entree":{"regiments":10,"bagages":true,"vivres":10,"situation":"hors de ses terres","route":null,"village":null},"attendu":{"vivres":0,"village":null,"affamee":true}},
+    {"nom":"plus assez de vivres","entree":{"regiments":10,"bagages":true,"vivres":4,"situation":"hors de ses terres","route":null,"village":null},"attendu":{"vivres":0,"village":null,"affamee":true}},
+    {"nom":"déjà à zéro","entree":{"regiments":10,"bagages":true,"vivres":0,"situation":"hors de ses terres","route":null,"village":null},"attendu":{"vivres":0,"village":null,"affamee":true}},
+    {"nom":"une compagnie seule","entree":{"regiments":1,"bagages":false,"vivres":20,"situation":"hors de ses terres","route":null,"village":null},"attendu":{"vivres":19,"village":null,"affamee":false}},
+    {"nom":"fourrage en passant, village ennemi","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":null,"village":{"type":"village","vivres":48,"relation":"hostile"}},"attendu":{"vivres":205,"village":33,"affamee":false}},
+    {"nom":"fourrage en passant sur un chemin","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":"chemin","village":{"type":"bourg","vivres":128,"relation":"hostile"}},"attendu":{"vivres":220,"village":98,"affamee":false}},
+    {"nom":"fourrage : le village n’a presque rien","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":null,"village":{"type":"ferme","vivres":6,"relation":"neutre"}},"attendu":{"vivres":196,"village":0,"affamee":false}},
+    {"nom":"pas de fourrage dans ses propres villages","entree":{"regiments":10,"bagages":true,"vivres":200,"situation":"hors de ses terres","route":null,"village":{"type":"village","vivres":48,"relation":"own"}},"attendu":{"vivres":190,"village":48,"affamee":false}},
+    {"nom":"pas de fourrage au-dessus de 70 % de vivres","entree":{"regiments":10,"bagages":true,"vivres":300,"situation":"hors de ses terres","route":null,"village":{"type":"village","vivres":48,"relation":"hostile"}},"attendu":{"vivres":290,"village":48,"affamee":false}}
+   ]
+  },
+  "ration_de_campagne": {
+   "origine": ["173-gouvernement-1607 : consommation, hiver"],
+   "mode": "code",
+   "note": "Multiplicateur de la consommation hors de ses terres selon le train choisi et la saison locale.",
+   "cas": [
+    {"nom":"train normal, été du calendrier à 45°","entree":{"train":"normal","saison":"Été","latitude":45},"attendu":1},
+    {"nom":"train normal, hiver du calendrier à 45°","entree":{"train":"normal","saison":"Hiver","latitude":45},"attendu":1.45},
+    {"nom":"train normal, hiver du calendrier à -20°","entree":{"train":"normal","saison":"Hiver","latitude":-20},"attendu":1},
+    {"nom":"train normal, été du calendrier à -20°","entree":{"train":"normal","saison":"Été","latitude":-20},"attendu":1.45},
+    {"nom":"train rapide, été du calendrier à 45°","entree":{"train":"rapide","saison":"Été","latitude":45},"attendu":1.25},
+    {"nom":"train rapide, hiver du calendrier à 45°","entree":{"train":"rapide","saison":"Hiver","latitude":45},"attendu":1.8125},
+    {"nom":"train rapide, hiver du calendrier à -20°","entree":{"train":"rapide","saison":"Hiver","latitude":-20},"attendu":1.25},
+    {"nom":"train rapide, été du calendrier à -20°","entree":{"train":"rapide","saison":"Été","latitude":-20},"attendu":1.8125},
+    {"nom":"train reserve, été du calendrier à 45°","entree":{"train":"reserve","saison":"Été","latitude":45},"attendu":0.72},
+    {"nom":"train reserve, hiver du calendrier à 45°","entree":{"train":"reserve","saison":"Hiver","latitude":45},"attendu":1.044},
+    {"nom":"train reserve, hiver du calendrier à -20°","entree":{"train":"reserve","saison":"Hiver","latitude":-20},"attendu":0.72},
+    {"nom":"train reserve, été du calendrier à -20°","entree":{"train":"reserve","saison":"Été","latitude":-20},"attendu":1.044}
+   ]
+  },
+  "frais_de_train": {
+   "origine": ["173-gouvernement-1607 : service"],
+   "mode": "code",
+   "note": "Or par mois pour le train des armées hors de leurs murs.",
+   "cas": [
+    {"nom":"0 régiments dehors dont 0 en hiver, train normal","entree":{"regiments_dehors":0,"dont_en_hiver":0,"train":"normal","loi_d_intendance":false},"attendu":0},
+    {"nom":"1 régiments dehors dont 0 en hiver, train normal","entree":{"regiments_dehors":1,"dont_en_hiver":0,"train":"normal","loi_d_intendance":false},"attendu":1},
+    {"nom":"5 régiments dehors dont 0 en hiver, train normal","entree":{"regiments_dehors":5,"dont_en_hiver":0,"train":"normal","loi_d_intendance":false},"attendu":1},
+    {"nom":"6 régiments dehors dont 0 en hiver, train normal","entree":{"regiments_dehors":6,"dont_en_hiver":0,"train":"normal","loi_d_intendance":false},"attendu":2},
+    {"nom":"12 régiments dehors dont 0 en hiver, train normal","entree":{"regiments_dehors":12,"dont_en_hiver":0,"train":"normal","loi_d_intendance":false},"attendu":3},
+    {"nom":"12 régiments dehors dont 12 en hiver, train normal","entree":{"regiments_dehors":12,"dont_en_hiver":12,"train":"normal","loi_d_intendance":false},"attendu":8},
+    {"nom":"12 régiments dehors dont 5 en hiver, train normal","entree":{"regiments_dehors":12,"dont_en_hiver":5,"train":"normal","loi_d_intendance":false},"attendu":5},
+    {"nom":"12 régiments dehors dont 12 en hiver, train rapide","entree":{"regiments_dehors":12,"dont_en_hiver":12,"train":"rapide","loi_d_intendance":false},"attendu":0},
+    {"nom":"12 régiments dehors dont 0 en hiver, train reserve","entree":{"regiments_dehors":12,"dont_en_hiver":0,"train":"reserve","loi_d_intendance":false},"attendu":6},
+    {"nom":"12 régiments dehors dont 12 en hiver, train reserve","entree":{"regiments_dehors":12,"dont_en_hiver":12,"train":"reserve","loi_d_intendance":false},"attendu":16},
+    {"nom":"12 régiments dehors dont 12 en hiver, train reserve, loi d’intendance","entree":{"regiments_dehors":12,"dont_en_hiver":12,"train":"reserve","loi_d_intendance":true},"attendu":8},
+    {"nom":"7 régiments dehors dont 0 en hiver, train normal, loi d’intendance","entree":{"regiments_dehors":7,"dont_en_hiver":0,"train":"normal","loi_d_intendance":true},"attendu":1},
+    {"nom":"40 régiments dehors dont 40 en hiver, train reserve","entree":{"regiments_dehors":40,"dont_en_hiver":40,"train":"reserve","loi_d_intendance":false},"attendu":48}
+   ]
+  },
+  "usure_quotidienne": {
+   "origine": ["020-simulation : daily"],
+   "mode": "code",
+   "note": "Hommes d’un régiment de 600 après un jour. Par défaut : 600 hommes, en marche hors de ses terres, nourri, printemps, plaine.",
+   "cas": [
+    {"nom":"printemps, nourrie","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":599.568},
+    {"nom":"hiver, nourrie","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Hiver","terrain":"plaine"},"attendu":598.92},
+    {"nom":"printemps, affamée","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":596.4},
+    {"nom":"hiver, affamée","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":false,"saison":"Hiver","terrain":"plaine"},"attendu":591},
+    {"nom":"ravitaillée par mer","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":true,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":599.8272},
+    {"nom":"ravitaillée par mer en hiver","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":true,"nourrie":true,"col":false,"saison":"Hiver","terrain":"plaine"},"attendu":599.568},
+    {"nom":"désert","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"desert"},"attendu":599.136},
+    {"nom":"désert, affamée","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":false,"saison":"Printemps","terrain":"desert"},"attendu":592.8},
+    {"nom":"col en été","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":true,"saison":"Été","terrain":"plaine"},"attendu":597.768},
+    {"nom":"col en hiver","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":true,"saison":"Hiver","terrain":"plaine"},"attendu":591.72},
+    {"nom":"col en hiver, affamée","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":true,"saison":"Hiver","terrain":"plaine"},"attendu":583.8},
+    {"nom":"à l’arrêt hors de ses terres","entree":{"hommes":600,"chez_soi":false,"en_marche":false,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":599.568},
+    {"nom":"en marche chez soi : ni perte ni renfort","entree":{"hommes":600,"chez_soi":true,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":600},
+    {"nom":"au repos chez soi","entree":{"hommes":400,"chez_soi":true,"en_marche":false,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":403.6},
+    {"nom":"en garnison chez soi","entree":{"hommes":400,"chez_soi":true,"en_marche":false,"garnison":true,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":407.2},
+    {"nom":"au repos chez soi, presque complet","entree":{"hommes":598,"chez_soi":true,"en_marche":false,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":600},
+    {"nom":"régiment réduit, hiver, affamé","entree":{"hommes":150,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":false,"saison":"Hiver","terrain":"plaine"},"attendu":147.75},
+    {"nom":"été, nourrie","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Été","terrain":"plaine"},"attendu":599.568},
+    {"nom":"automne, affamée","entree":{"hommes":600,"chez_soi":false,"en_marche":true,"garnison":false,"par_mer":false,"nourrie":false,"col":false,"saison":"Automne","terrain":"plaine"},"attendu":596.4},
+    {"nom":"régiment complet déjà chez soi","entree":{"hommes":600,"chez_soi":true,"en_marche":false,"garnison":false,"par_mer":false,"nourrie":true,"col":false,"saison":"Printemps","terrain":"plaine"},"attendu":600}
+   ]
+  },
+  "multiplicateur_d_usure": {
+   "origine": ["033-fatigue-allure-et-camps : lossMul","031-armees : daily"],
+   "mode": "code",
+   "note": "Les pertes du jour sont multipliées par ce coefficient (pertes finales = pertes × coefficient).",
+   "cas": [
+    {"nom":"à l’arrêt, reposée","entree":{"en_marche":false,"allure":"norm","camp":"","fatigue":0,"traits":[]},"attendu":1},
+    {"nom":"en marche, reposée","entree":{"en_marche":true,"allure":"norm","camp":"","fatigue":0,"traits":[]},"attendu":1},
+    {"nom":"marche forcée","entree":{"en_marche":true,"allure":"force","camp":"","fatigue":0,"traits":[]},"attendu":1.5},
+    {"nom":"marche forcée à l’arrêt : sans effet","entree":{"en_marche":false,"allure":"force","camp":"","fatigue":0,"traits":[]},"attendu":1},
+    {"nom":"camp fortifié","entree":{"en_marche":false,"allure":"norm","camp":"pret","fatigue":0,"traits":[]},"attendu":0.7},
+    {"nom":"camp en travaux","entree":{"en_marche":false,"allure":"norm","camp":"travaux","fatigue":0,"traits":[]},"attendu":1},
+    {"nom":"fatigue 50","entree":{"en_marche":true,"allure":"norm","camp":"","fatigue":50,"traits":[]},"attendu":1.25},
+    {"nom":"fatigue 100","entree":{"en_marche":true,"allure":"norm","camp":"","fatigue":100,"traits":[]},"attendu":1.5},
+    {"nom":"marche forcée, fatigue 80","entree":{"en_marche":true,"allure":"force","camp":"","fatigue":80,"traits":[]},"attendu":2.0999999999999996},
+    {"nom":"général endurci","entree":{"en_marche":true,"allure":"norm","camp":"","fatigue":0,"traits":["dur"]},"attendu":0.65},
+    {"nom":"général endurci, camp, fatigue 40","entree":{"en_marche":false,"allure":"norm","camp":"pret","fatigue":40,"traits":["dur"]},"attendu":0.5459999999999999},
+    {"nom":"allure prudente","entree":{"en_marche":true,"allure":"prud","camp":"","fatigue":0,"traits":[]},"attendu":0.8}
+   ]
+  },
+  "depots": {
+   "origine": ["032-logistique : depCap, depProd"],
+   "mode": "code",
+   "note": "Capacité et production quotidienne d’un dépôt, en rations.",
+   "cas": [
+    {"nom":"ville de taille 0, printemps","entree":{"taille":0,"saison":"Printemps"},"attendu":{"capacite":200,"production_par_jour":2}},
+    {"nom":"ville de taille 0, été","entree":{"taille":0,"saison":"Été"},"attendu":{"capacite":200,"production_par_jour":2.8}},
+    {"nom":"ville de taille 0, automne","entree":{"taille":0,"saison":"Automne"},"attendu":{"capacite":200,"production_par_jour":2.2}},
+    {"nom":"ville de taille 0, hiver","entree":{"taille":0,"saison":"Hiver"},"attendu":{"capacite":200,"production_par_jour":1}},
+    {"nom":"ville de taille 1, printemps","entree":{"taille":1,"saison":"Printemps"},"attendu":{"capacite":400,"production_par_jour":4}},
+    {"nom":"ville de taille 1, été","entree":{"taille":1,"saison":"Été"},"attendu":{"capacite":400,"production_par_jour":5.6}},
+    {"nom":"ville de taille 1, automne","entree":{"taille":1,"saison":"Automne"},"attendu":{"capacite":400,"production_par_jour":4.4}},
+    {"nom":"ville de taille 1, hiver","entree":{"taille":1,"saison":"Hiver"},"attendu":{"capacite":400,"production_par_jour":2}},
+    {"nom":"ville de taille 2, printemps","entree":{"taille":2,"saison":"Printemps"},"attendu":{"capacite":600,"production_par_jour":6}},
+    {"nom":"ville de taille 2, été","entree":{"taille":2,"saison":"Été"},"attendu":{"capacite":600,"production_par_jour":8.399999999999999}},
+    {"nom":"ville de taille 2, automne","entree":{"taille":2,"saison":"Automne"},"attendu":{"capacite":600,"production_par_jour":6.6000000000000005}},
+    {"nom":"ville de taille 2, hiver","entree":{"taille":2,"saison":"Hiver"},"attendu":{"capacite":600,"production_par_jour":3}},
+    {"nom":"ville de taille 3, printemps","entree":{"taille":3,"saison":"Printemps"},"attendu":{"capacite":800,"production_par_jour":8}},
+    {"nom":"ville de taille 3, été","entree":{"taille":3,"saison":"Été"},"attendu":{"capacite":800,"production_par_jour":11.2}},
+    {"nom":"ville de taille 3, automne","entree":{"taille":3,"saison":"Automne"},"attendu":{"capacite":800,"production_par_jour":8.8}},
+    {"nom":"ville de taille 3, hiver","entree":{"taille":3,"saison":"Hiver"},"attendu":{"capacite":800,"production_par_jour":4}}
+   ]
+  },
+  "constantes": {
+   "origine": ["012-villages","032-logistique"],
+   "mode": "code",
+   "note": "Constantes lues dans le code d’origine.",
+   "cas": [
+    {"nom":"jours de vivres portés par régiment","entree":{},"attendu":20},
+    {"nom":"coefficient des bagages","entree":{},"attendu":1.75},
+    {"nom":"vitesse d’un convoi (km par jour)","entree":{},"attendu":18},
+    {"nom":"charge maximale d’un convoi (rations)","entree":{},"attendu":250},
+    {"nom":"portée d’une ligne de ravitaillement (km)","entree":{},"attendu":260}
+   ]
+  },
+  "villages": {
+   "origine": ["012-villages : VK, vSt, villagesDaily"],
+   "mode": "code",
+   "note": "Réserve d’un village et repousse en un jour à partir de 10 rations.",
+   "cas": [
+    {"nom":"ferme, printemps","entree":{"type":"ferme","saison":"Printemps","vivres":10},"attendu":{"capacite":25,"reserve_de_depart":20,"vivres_le_lendemain":10.25}},
+    {"nom":"ferme, été","entree":{"type":"ferme","saison":"Été","vivres":10},"attendu":{"capacite":25,"reserve_de_depart":20,"vivres_le_lendemain":10.5}},
+    {"nom":"ferme, automne","entree":{"type":"ferme","saison":"Automne","vivres":10},"attendu":{"capacite":25,"reserve_de_depart":20,"vivres_le_lendemain":10.3}},
+    {"nom":"ferme, hiver","entree":{"type":"ferme","saison":"Hiver","vivres":10},"attendu":{"capacite":25,"reserve_de_depart":20,"vivres_le_lendemain":10.075}},
+    {"nom":"village, printemps","entree":{"type":"village","saison":"Printemps","vivres":10},"attendu":{"capacite":60,"reserve_de_depart":48,"vivres_le_lendemain":10.6}},
+    {"nom":"village, été","entree":{"type":"village","saison":"Été","vivres":10},"attendu":{"capacite":60,"reserve_de_depart":48,"vivres_le_lendemain":11.2}},
+    {"nom":"village, automne","entree":{"type":"village","saison":"Automne","vivres":10},"attendu":{"capacite":60,"reserve_de_depart":48,"vivres_le_lendemain":10.72}},
+    {"nom":"village, hiver","entree":{"type":"village","saison":"Hiver","vivres":10},"attendu":{"capacite":60,"reserve_de_depart":48,"vivres_le_lendemain":10.18}},
+    {"nom":"bourg, printemps","entree":{"type":"bourg","saison":"Printemps","vivres":10},"attendu":{"capacite":160,"reserve_de_depart":128,"vivres_le_lendemain":11.6}},
+    {"nom":"bourg, été","entree":{"type":"bourg","saison":"Été","vivres":10},"attendu":{"capacite":160,"reserve_de_depart":128,"vivres_le_lendemain":13.2}},
+    {"nom":"bourg, automne","entree":{"type":"bourg","saison":"Automne","vivres":10},"attendu":{"capacite":160,"reserve_de_depart":128,"vivres_le_lendemain":11.92}},
+    {"nom":"bourg, hiver","entree":{"type":"bourg","saison":"Hiver","vivres":10},"attendu":{"capacite":160,"reserve_de_depart":128,"vivres_le_lendemain":10.48}}
+   ]
+  },
+  "achat_au_village": {
+   "origine": ["012-villages : vBuy"],
+   "mode": "code",
+   "note": "Achat pour une armée de 10 régiments avec bagages (capacité 350) : 1 or les 10 rations, arrondi au-dessus.",
+   "cas": [
+    {"nom":"réserve 48, manque 200, trésor 100","entree":{"reserve_du_village":48,"manque":200,"tresor":100},"attendu":{"cout":5,"vivres_recus":48,"tresor":95}},
+    {"nom":"réserve 128, manque 55, trésor 100","entree":{"reserve_du_village":128,"manque":55,"tresor":100},"attendu":{"cout":6,"vivres_recus":55,"tresor":94}},
+    {"nom":"réserve 48, manque 0.5, trésor 100","entree":{"reserve_du_village":48,"manque":0.5,"tresor":100},"attendu":{"cout":0,"vivres_recus":0,"tresor":100}},
+    {"nom":"réserve 128, manque 91, trésor 9","entree":{"reserve_du_village":128,"manque":91,"tresor":9},"attendu":{"cout":0,"vivres_recus":0,"tresor":9}},
+    {"nom":"réserve 128, manque 91, trésor 10","entree":{"reserve_du_village":128,"manque":91,"tresor":10},"attendu":{"cout":10,"vivres_recus":91,"tresor":0}},
+    {"nom":"réserve 20, manque 11, trésor 2","entree":{"reserve_du_village":20,"manque":11,"tresor":2},"attendu":{"cout":2,"vivres_recus":11,"tresor":0}},
+    {"nom":"réserve 160, manque 350, trésor 16","entree":{"reserve_du_village":160,"manque":350,"tresor":16},"attendu":{"cout":16,"vivres_recus":160,"tresor":0}}
+   ]
+  }
+ }
+}
