@@ -1,14 +1,397 @@
 extends RefCounted
 
-# Domaine « couronne » de la simulation. Réservé pour la vague 3 : ce fichier
-# appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["couronne"] (dictionnaire sauvegardé avec la partie).
+# Domaine « couronne » : le mode pays, où l'on joue directement une grande puissance.
+# Ce fichier appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
+# Son état vit dans monde.etat["couronne"].
 # Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+#
+# Temps 1 : règles pures, sans état, prouvées par jeu/tests/references/couronne.json
+# (cahier docs/regles/couronne.md). Un royaume a trois ordres (noblesse, clergé,
+# bourgeoisie) dont l'appui va de 0 à 100, une autorité, une stabilité et une
+# légitimité. Trois privilèges s'accordent ou se révoquent ; on peut aussi lever une
+# contribution ou réunir les États. Une fois par mois, les États se rapprochent de
+# leur équilibre. S'y ajoutent les charges d'empire, le train de campagne, les buts
+# nationaux et le score (données : donnees/1607/buts.json).
+# Le branchement (état par puissance, commandes, clôture du mois) vient au temps 2.
 
 static func preparer(monde) -> void:
 	monde.etat["couronne"] = {}
 
 static func pas(_monde) -> void:
 	pass
+
+# ---- Constantes de la règle ----
+
+# Les royaumes de 1607 : maison régnante, appui des trois ordres, autorité.
+# Les valeurs de départ sont aussi l'équilibre vers lequel le royaume revient.
+const ROYAUMES := {
+	"fra": {"maison": "Bourbon", "ordres": [54, 51, 47], "autorite": 62},
+	"ang": {"maison": "Stuart", "ordres": [47, 54, 58], "autorite": 58},
+	"esp": {"maison": "Habsbourg", "ordres": [56, 63, 40], "autorite": 66},
+	"por": {"maison": "Habsbourg", "ordres": [46, 57, 56], "autorite": 50},
+	"hol": {"maison": "Orange-Nassau", "ordres": [42, 51, 70], "autorite": 46},
+	"sue": {"maison": "Vasa", "ordres": [53, 52, 47], "autorite": 57},
+	"dan": {"maison": "Oldenbourg", "ordres": [54, 49, 53], "autorite": 60},
+}
+const REPUBLIQUES := ["hol"]          # la relève y vient tous les 4 ans, sinon tous les 8
+const STABILITE_DEPART := 62
+const LEGITIMITE_DEPART := 55
+
+# Décisions des États (rubrique « États » de l'ancien gouvernement) :
+# privilege0 à privilege2, lever, convoquer. Les textes d'effet de TEXTES citent ces valeurs.
+const PRIVILEGE_APPUI := 18           # appui de l'ordre favorisé ; −22 à la révocation
+const PRIVILEGE_REVOCATION := -22
+const PRIVILEGE_AUTORITE := 8         # −8 à l'octroi, +8 à la révocation
+const PRIVILEGE_REVISION := 6         # mois avant de pouvoir revenir dessus
+const PRIVILEGE_REVOQUER_COUT := 12
+const AUTORITE_POUR_ACCORDER := 8
+const CONTRIBUTION := 55
+const CONTRIBUTION_DELAI := 4
+const CONTRIBUTION_APPUI_MIN := 12
+const ETATS_COUT := 30
+const ETATS_AUTORITE_MIN := 3
+
+# Train de campagne : frais par 5 régiments hors du royaume, et vivres consommés.
+const TRAINS := {
+	"normal": {"frais": 1, "vivres": 1.0},
+	"rapide": {"frais": 0, "vivres": 1.25},
+	"reserve": {"frais": 2, "vivres": 0.72},
+}
+const VIVRES_HIVER := 1.45
+
+# Charges d'empire (bloc 165).
+const EMPIRE_VILLES_FRANCHES := 15
+const EMPIRE_PAR_VILLE := 0.0025
+const EMPIRE_MAX := 0.3
+const GARNISON_LOINTAINE_KM := 800.0
+const GARNISON_LOINTAINE_SOLDE := 0.4  # part de la solde payée loin de la capitale
+const MILICE_SOLDE := 0.2              # part payée pour la milice du royaume (bloc 058)
+
+# Score : un but vaut 20 points au prorata ; verdict à la paix d'Utrecht.
+const POINTS_PAR_BUT := 20
+const SEUILS := [[85, "triomphe"], [70, "victoire"], [45, "paix"], [0, "defaite"]]
+
+# Textes visibles du domaine, regroupés pour la traduction.
+const TEXTES := {
+	"ordres": ["Noblesse", "Clergé", "Bourgeoisie"],
+	"privileges": ["Offices héréditaires", "Dîme des hospices", "Charte des métiers"],
+	"privileges_effets": ["Réduit de moitié les frais de campagne.",
+		"Divise par deux le prix des secours et des lazarets.", "Rapporte 3 or par mois aux douanes."],
+	"accorder": "Accorder · %s",
+	"revoquer": "Révoquer · %s",
+	"accorder_effet": "Appui +18 · autorité −8 · stabilité +3 · 1 or par mois. %s",
+	"revoquer_effet": "Autorité +8 · appui −22 · stabilité −5. Perte du privilège.",
+	"lever": "Lever une contribution",
+	"lever_effet": "+55 or · appui des trois ordres −12 · stabilité −8 · autorité +4.",
+	"convoquer": "Réunir les États",
+	"convoquer_effet": "Appui de chaque ordre +6 · stabilité +5 · autorité −3.",
+	"trains": {"normal": "Train ordinaire", "rapide": "Alléger le train", "reserve": "Magasins mobiles"},
+	"refus_deja": "Un acte déjà signé ce mois dans cette rubrique.",
+	"refus_tresor": "Trésor insuffisant.",
+	"refus_revision": "Révision dans %d mois.",
+	"refus_autorite": "Autorité insuffisante.",
+	"refus_levee": "Nouvelle levée dans %d mois.",
+	"refus_ordre": "Un ordre refuse la levée.",
+	"refus_inconnue": "Décision inconnue.",
+	"refus_train": "Train actuel.",
+	"but_compte": "%d sur %d",
+	"but_garder": "%d sur %d (il en faut %d)",
+	"but_commerce": "%d sur %d d’or par an",
+	"but_premier": "premier, %d d’or par an",
+	"but_second": "%d d’or par an, le premier en tire %d",
+}
+
+# Arrondi de l'ancien jeu (Math.round) : la moitié va vers le haut, même sous zéro.
+static func arrondi(x: float) -> int:
+	return int(floor(x + 0.5))
+
+static func borne(v: float, bas := 0, haut := 100) -> int:
+	return clampi(arrondi(v), bas, haut)
+
+static func _privileges(x: Dictionary) -> int:
+	return x.privileges.count(true)
+
+# ---- 1. Un royaume au départ ----
+
+# mois : numéro du mois de création (mars 1607 = 0).
+static func creer(puissance: String, mois := 0) -> Dictionary:
+	var r: Dictionary = ROYAUMES[puissance]
+	return {
+		"maison": r.maison,
+		"ordres": (r.ordres as Array).duplicate(),
+		"autorite": int(r.autorite),
+		"stabilite": STABILITE_DEPART,
+		"legitimite": LEGITIMITE_DEPART,
+		"privileges": [false, false, false],
+		"revision": [0, 0, 0],          # mois à partir duquel on peut revenir sur chaque privilège
+		"contribution": 0,              # mois de la prochaine levée possible
+		"actes": {},                    # rubrique -> mois du dernier acte signé (un par mois et par rubrique)
+		"train": "normal",
+		"regence": 0,                   # mois de fin de la régence, 0 sans régence
+		"guerre_civile": false,
+		"disettes": 0,                  # villes en disette ce mois
+		"malades": 0,                   # villes en proie à la fièvre ce mois
+		"releve": mois + (48 if puissance in REPUBLIQUES else 96),
+	}
+
+# ---- 2. Stabilité visée ----
+
+static func stabilite_visee(x: Dictionary) -> int:
+	return borne(58 + floor((x.autorite - 50) / 4.0) + arrondi((x.ordres.min() - 45) / 2.0)
+		+ arrondi((x.legitimite - 45) / 5.0) - mini(16, x.disettes * 2 + x.malades)
+		- (17 if x.regence else 0) - (20 if x.guerre_civile else 0))
+
+# ---- 3. Clôture mensuelle des États ----
+
+# Rend le royaume après la clôture du mois. Les ordres et l'autorité bougent
+# d'un point vers leur équilibre tous les trois mois ; la stabilité chaque mois.
+# Comme dans l'ancien jeu, la clôture du temps 2 devra d'abord recompter disettes
+# et malades (villes) et clore la régence échue (succession), puis appeler cloture().
+static func cloture(puissance: String, royaume: Dictionary, mois: int, tresor: float) -> Dictionary:
+	var x := royaume.duplicate(true)
+	var r: Dictionary = ROYAUMES[puissance]
+	var n := _privileges(x)
+	var cible := stabilite_visee(x)
+	var vide := tresor < 1
+	if mois % 3 == 0:
+		for i in 3:
+			var but: int = r.ordres[i] + (PRIVILEGE_APPUI if x.privileges[i] else 0) \
+				- 3 * (n - int(x.privileges[i])) - (10 if vide else 0)
+			x.ordres[i] = borne(x.ordres[i] + signi(but - x.ordres[i]))
+		x.autorite = borne(x.autorite + signi(r.autorite - 10 * n - x.autorite))
+	x.stabilite = borne(x.stabilite + borne(cible - x.stabilite, -3, 2) - (1 if vide else 0))
+	return x
+
+# ---- 4. Décisions des États ----
+
+# Les décisions possibles ce mois, chacune avec son coût et son refus ("" si permise).
+# action : privilege0, privilege1, privilege2, lever, convoquer.
+static func decisions(royaume: Dictionary, mois: int, tresor: float) -> Array:
+	var x := royaume
+	var liste := []
+	for i in 3:
+		var retire: bool = x.privileges[i]
+		var bloc := ""
+		if x.revision[i] > mois:
+			bloc = TEXTES.refus_revision % (x.revision[i] - mois)
+		elif not retire and x.autorite < AUTORITE_POUR_ACCORDER:
+			bloc = TEXTES.refus_autorite
+		var nom: String = TEXTES.privileges[i]
+		liste.append(_decision(x, mois, tresor, "privilege%d" % i,
+			(TEXTES.revoquer if retire else TEXTES.accorder) % nom,
+			TEXTES.revoquer_effet if retire else TEXTES.accorder_effet % TEXTES.privileges_effets[i],
+			PRIVILEGE_REVOQUER_COUT if retire else 0, bloc))
+	var bloc_levee := ""
+	if x.contribution > mois:
+		bloc_levee = TEXTES.refus_levee % (x.contribution - mois)
+	elif x.ordres.min() < CONTRIBUTION_APPUI_MIN:
+		bloc_levee = TEXTES.refus_ordre
+	liste.append(_decision(x, mois, tresor, "lever", TEXTES.lever, TEXTES.lever_effet, 0, bloc_levee))
+	liste.append(_decision(x, mois, tresor, "convoquer", TEXTES.convoquer, TEXTES.convoquer_effet, ETATS_COUT,
+		TEXTES.refus_autorite if x.autorite < ETATS_AUTORITE_MIN else ""))
+	return liste
+
+static func _decision(x: Dictionary, mois: int, tresor: float, action: String, nom: String,
+		effet: String, cout: int, bloc: String) -> Dictionary:
+	var refus := bloc
+	if refus == "":
+		if x.actes.get("etats", -1) == mois:
+			refus = TEXTES.refus_deja
+		elif not tresor >= cout:
+			refus = TEXTES.refus_tresor
+	return {"action": action, "nom": nom, "effet": effet, "cout": cout, "refus": refus}
+
+# Signe une décision. Rend {refus} si elle n'est pas permise, sinon
+# {refus: "", royaume, tresor} : le royaume et le trésor après la décision.
+static func signer(royaume: Dictionary, action: String, mois: int, tresor: float) -> Dictionary:
+	if action.begins_with("train_"):
+		return _signer_train(royaume, action.trim_prefix("train_"), mois, tresor)
+	var d := {}
+	for k in decisions(royaume, mois, tresor):
+		if k.action == action:
+			d = k
+	if d.is_empty():
+		return {"refus": TEXTES.refus_inconnue}
+	if d.refus != "":
+		return {"refus": d.refus}
+	var x := royaume.duplicate(true)
+	tresor -= d.cout
+	x.actes["etats"] = mois
+	if action.begins_with("privilege"):
+		var i := int(action.right(1))
+		var retire: bool = x.privileges[i]
+		x.privileges[i] = not retire
+		x.ordres[i] = borne(x.ordres[i] + (PRIVILEGE_REVOCATION if retire else PRIVILEGE_APPUI))
+		x.autorite = borne(x.autorite + (PRIVILEGE_AUTORITE if retire else -PRIVILEGE_AUTORITE))
+		x.stabilite = borne(x.stabilite + (-5 if retire else 3))
+		x.revision[i] = mois + PRIVILEGE_REVISION
+	elif action == "lever":
+		tresor += CONTRIBUTION
+		for i in 3:
+			x.ordres[i] = borne(x.ordres[i] - 12)
+		x.stabilite = borne(x.stabilite - 8)
+		x.autorite = borne(x.autorite + 4)
+		x.contribution = mois + CONTRIBUTION_DELAI
+	elif action == "convoquer":
+		for i in 3:
+			x.ordres[i] = borne(x.ordres[i] + 6)
+		x.stabilite = borne(x.stabilite + 5)
+		x.autorite = borne(x.autorite - 3)
+	return {"refus": "", "royaume": x, "tresor": tresor}
+
+# Train de campagne (rubrique « Campagne », un choix par mois, sans coût).
+static func _signer_train(royaume: Dictionary, train: String, mois: int, tresor: float) -> Dictionary:
+	if not TRAINS.has(train):
+		return {"refus": TEXTES.refus_inconnue}
+	if royaume.actes.get("armee", -1) == mois:
+		return {"refus": TEXTES.refus_deja}
+	if royaume.train == train:
+		return {"refus": TEXTES.refus_train}
+	var x := royaume.duplicate(true)
+	x.train = train
+	x.actes["armee"] = mois
+	return {"refus": "", "royaume": x, "tresor": tresor}
+
+# ---- 4 bis. Décisions d'une couronne de l'ordinateur ----
+
+static func _hiver_au_mois(mois: int) -> bool:
+	return ((mois + 2) % 12) in [11, 0, 1]
+
+# Les ordres qu'une couronne de l'ordinateur tente à la clôture du mois, dans l'ordre
+# (ancien bloc 173, ia()). Chacun est signé avant de choisir le suivant ; un ordre
+# refusé reste tenté, comme dans l'ancien jeu. Rend {decisions, royaume, tresor}.
+# Disettes, colonies, complots et succession viendront avec leurs règles.
+static func decisions_ia(royaume: Dictionary, mois: int, tresor: float) -> Dictionary:
+	var e := {"decisions": [], "royaume": royaume, "tresor": tresor}
+	var x := royaume
+	if tresor < 30 and x.stabilite >= 55 and x.ordres.min() >= 35:
+		_tenter(e, "lever", mois)
+	elif mois % 6 == 0:
+		var i: int = x.ordres.find(x.ordres.min())
+		if x.ordres[i] < 48 and not x.privileges[i] and x.autorite > 40:
+			_tenter(e, "privilege%d" % i, mois)
+		elif x.stabilite < 40 and tresor > 100:
+			_tenter(e, "convoquer", mois)
+	var t: float = e.tresor
+	_tenter(e, "train_" + ("rapide" if t < 65 else "reserve" if _hiver_au_mois(mois + 1) and t > 250 else "normal"), mois)
+	return e
+
+static func _tenter(e: Dictionary, action: String, mois: int) -> void:
+	e.decisions.append(action)
+	var r := signer(e.royaume, action, mois, e.tresor)
+	if r.refus == "":
+		e.royaume = r.royaume
+		e.tresor = r.tresor
+
+# ---- 5. Budget de la couronne ----
+
+# Frais de campagne : régiments en campagne hors du royaume (dehors), dont ceux qui
+# hivernent comptent triple. Les offices héréditaires les divisent par deux.
+static func frais_de_campagne(x: Dictionary, dehors: int, en_hiver: int) -> int:
+	var brut := ceili((dehors + en_hiver * 2) / 5.0)
+	return ceili(brut * TRAINS[x.train].frais * (0.5 if x.privileges[0] else 1.0))
+
+# Solde fiscal du mois, à ajouter aux recettes des villes (économie).
+static func budget(x: Dictionary, dehors := 0, en_hiver := 0) -> Dictionary:
+	var accord := 2 if _privileges(x) == 3 and x.ordres.min() >= 50 else 0
+	var fisc: int = accord + (3 if x.privileges[2] else 0) - _privileges(x) \
+		+ (2 if x.autorite >= 74 else -2 if x.autorite < 40 else 0) \
+		+ (2 if x.stabilite >= 72 else -3 if x.stabilite < 40 else 0)
+	var frais := frais_de_campagne(x, dehors, en_hiver)
+	var crise := (4 if x.regence else 0) + (8 if x.guerre_civile else 0)
+	return {"fisc": fisc, "accord": accord, "frais": frais, "crise": crise, "net": fisc - frais - crise}
+
+# Vivres consommés par une armée en campagne : multiplicateur du train et de l'hiver.
+# train vide : puissance sans gouvernement (compagnie, IA mineure).
+static func vivres(train: String, hiver: bool) -> float:
+	if train == "":
+		return 1.0
+	return (VIVRES_HIVER if hiver else 1.0) * float(TRAINS[train].vivres)
+
+# Points ajoutés à l'ordre public d'une ville du royaume.
+static func ordre_public(x: Dictionary, ville_soulevee := false) -> int:
+	return borne((x.stabilite - 60) / 5.0, -10, 7) - (20 if ville_soulevee else 0)
+
+# ---- 6. Charges d'empire ----
+
+static func taux_administration(villes: int) -> float:
+	return minf(EMPIRE_MAX, maxi(0, villes - EMPIRE_VILLES_FRANCHES) * EMPIRE_PAR_VILLE)
+
+static func administration(recettes: float, villes: int) -> int:
+	return arrondi(recettes * taux_administration(villes))
+
+# Supplément mensuel des milices loin de la capitale. armees : liste de
+# {km, garnison, unites: [{solde, milice}]} (solde annuelle). Rend {or, troupes}.
+static func garnisons_lointaines(armees: Array) -> Dictionary:
+	var total := 0.0
+	var troupes := 0
+	for a in armees:
+		if a.km <= GARNISON_LOINTAINE_KM:
+			continue
+		var m := 0.0
+		for u in a.unites:
+			if u.milice:
+				m += u.solde / 12.0 * (0.5 if a.garnison else 1.0) * (GARNISON_LOINTAINE_SOLDE - MILICE_SOLDE)
+		if m != 0.0:
+			total += m
+			troupes += 1
+	return {"or": arrondi(total), "troupes": troupes}
+
+# ---- 7. Buts nationaux et score ----
+
+# Part accomplie d'un but (de donnees/1607/buts.json) et son texte. La mesure vient
+# des autres domaines : {compte} pour etab, traites et flotte ; {tenus, existants}
+# pour lieux ; {tenus, d_origine} pour garder ; {or} pour commerce ; {or, autres} pour premier.
+static func part_d_un_but(but: Dictionary, mesure: Dictionary) -> Dictionary:
+	var a := 0.0
+	var q := 1.0
+	var t := ""
+	match but.sorte:
+		"etab", "traites":
+			a = int(mesure.compte)
+			q = int(but.quantite)
+			t = TEXTES.but_compte % [mini(int(a), int(q)), int(q)]
+		"flotte":
+			a = int(mesure.compte)
+			q = int(but.quantite)
+			t = TEXTES.but_compte % [int(a), int(q)]
+		"lieux":
+			var existants := int(mesure.get("existants", but.lieux.size()))
+			a = int(mesure.tenus)
+			q = mini(int(but.get("quantite", existants)), existants)
+			if q == 0:
+				q = 1
+			t = TEXTES.but_compte % [mini(int(a), int(q)), int(q)]
+		"garder":
+			a = int(mesure.tenus)
+			q = maxf(1, ceil(int(mesure.d_origine) * float(but.part)))
+			t = TEXTES.but_garder % [int(a), int(mesure.d_origine), int(q)]
+		"commerce":
+			a = int(mesure.or)
+			q = int(but.quantite)
+			t = TEXTES.but_commerce % [int(a), int(q)]
+		"premier":
+			a = int(mesure.or)
+			q = 1
+			for v in mesure.get("autres", []):
+				q = maxf(q, int(v))
+			t = TEXTES.but_premier % int(a) if a > q else TEXTES.but_second % [int(a), int(q)]
+			if a > q:
+				q = a
+			elif a == q:
+				a = q * 0.95
+	return {"part": clampf(a / q, 0.0, 1.0), "texte": t}
+
+static func score(parts: Array) -> int:
+	var s := 0.0
+	for p in parts:
+		s += POINTS_PAR_BUT * p
+	return arrondi(s)
+
+static func verdict(points: int) -> String:
+	for s in SEUILS:
+		if points >= s[0]:
+			return s[1]
+	return "defaite"
