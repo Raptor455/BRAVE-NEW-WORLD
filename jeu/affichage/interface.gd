@@ -106,12 +106,14 @@ func montrer(e: Dictionary) -> void:
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
 
 func _styles(c: Dictionary, pause: bool) -> void:
-	if c.is_empty():
-		nom.text = T.sans_compagnie
-		blason.add_theme_stylebox_override("disabled", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
-	else:
-		nom.text = c.nom
-		blason.add_theme_stylebox_override("disabled", _style(Color(c.couleurs[0]), Color(c.couleurs[1]), 4, 4, 4, 4))
+	# Le blason prend les couleurs de la compagnie, qu'il soit actif ou grisé.
+	var fond := CUIR_CLAIR if c.is_empty() else Color(c.couleurs[0])
+	var bord := OR if c.is_empty() else Color(c.couleurs[1])
+	var epaisseur := 1 if c.is_empty() else 4
+	nom.text = T.sans_compagnie if c.is_empty() else c.nom
+	for etat in ["normal", "disabled", "pressed"]:
+		blason.add_theme_stylebox_override(etat, _style(fond, bord, epaisseur, epaisseur, epaisseur, epaisseur))
+	blason.add_theme_stylebox_override("hover", _style(fond.lightened(0.15), bord, epaisseur, epaisseur, epaisseur, epaisseur))
 	tresor.text = T.tresor_inconnu
 	boutons.pause.text = T.reprendre if pause else T.pause
 	boutons.pause.add_theme_stylebox_override("normal", _style(OR if pause else CUIR_CLAIR, OR, 1, 1, 1, 1))
