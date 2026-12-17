@@ -118,19 +118,19 @@ Verdict : triomphe à 85, victoire à 70, paix honorable à 45, défaite en dess
 | Réserve de vivres livrée à une armée | 173 `ravitailler` | Temps 2, avec le ravitaillement |
 | IA du gouvernement | 173 `ia` | Fil IA, par les mêmes commandes |
 
-## Propositions pour Baptiste
+## Propositions adoptées
 
-Le fil continue sur la recommandation tant que Baptiste n'a pas tranché.
+Baptiste a adopté les quatre recommandations le 17 décembre 2026 (« parfait adopte »). L'arbre de découvertes est retenu comme plan, à construire après la v1.
 
-**1. Les 4 décisions du gouvernement.** L'écran à 4 boutons (fil EG) a besoin de décisions courtes. *Recommandation* : **Privilège** (accorder ou révoquer, un ordre au choix), **Contribution**, **États**, **Édit des marchés** (libre circulation, réserves royales, foires franches). Le train de campagne passe dans l'écran des armées. Les actes sur une ville (refuge, secours, lazaret) se font depuis la fiche de la ville.
+**1. Les 4 décisions du gouvernement (adopté).** L'écran à 4 boutons (fil EG) a besoin de décisions courtes. *Décision* : **Privilège** (accorder ou révoquer, un ordre au choix), **Contribution**, **États**, **Édit des marchés** (libre circulation, réserves royales, foires franches). Le train de campagne passe dans l'écran des armées. Les actes sur une ville (refuge, secours, lazaret) se font depuis la fiche de la ville.
 
-**2. Engager des compagnies.** Une couronne publie une **offre d'engagement** : mission (défendre une place, assiéger, escorter un convoi, tenir une frontière), avance, solde par mois, durée. Une compagnie, de l'IA ou d'un joueur, l'accepte ; la faveur monte quand elle la remplit. *Recommandation* : une seule forme de contrat, partagée avec le mode compagnie et la diplomatie ; la couronne ne fait qu'émettre l'offre (commande `couronne_engager`) et payer, la mission elle-même passe par les missions des généraux (fil IA).
+**2. Engager des compagnies (adopté).** Une couronne publie une **offre d'engagement** : mission (défendre une place, assiéger, escorter un convoi, tenir une frontière), avance, solde par mois, durée. Une compagnie, de l'IA ou d'un joueur, l'accepte ; la faveur monte quand elle la remplit. *Décision* : une seule forme de contrat, partagée avec le mode compagnie et la diplomatie ; la couronne ne fait qu'émettre l'offre (commande `couronne_engager`) et payer, la mission elle-même passe par les missions des généraux (fil IA).
 
-**3. Date de fin.** Le bloc 162 juge la partie à la paix d'Utrecht (11 avril 1713), mais le jeu va de 1607 à 1815. *Recommandation* : Utrecht donne un **premier verdict** sans arrêter la partie, puis de nouveaux buts pour le XVIIIᵉ siècle jusqu'au congrès de Vienne (1815). La Suède et le Danemark n'ont pas encore de buts : en écrire cinq chacun avant de les rendre jouables.
+**3. Date de fin (adopté).** Le bloc 162 juge la partie à la paix d'Utrecht (11 avril 1713), mais le jeu va de 1607 à 1815. *Décision* : Utrecht donne un **premier verdict** sans arrêter la partie, puis de nouveaux buts pour le XVIIIᵉ siècle jusqu'au congrès de Vienne (1815). La Suède et le Danemark n'ont pas encore de buts : en écrire cinq chacun avant de les rendre jouables.
 
-**4. Arbre de découvertes, 1607-1815 (proposé, pas construit).** Quatre branches, chacune une suite de découvertes datées qu'on ne peut pas prendre avant leur date historique, et qu'on débloque en y consacrant de l'or chaque mois :
+**4. Arbre de découvertes, 1607-1815 (adopté, pas encore construit).** Quatre branches, chacune une suite de découvertes datées qu'on ne peut pas prendre avant leur date historique, et qu'on débloque en y consacrant de l'or chaque mois :
 - **Guerre** : mousquet à mèche allégé (1610), salve par rangs (1620), artillerie de régiment (1630), baïonnette à bouchon (1660), fusil à silex (1680), baïonnette à douille (1700), cadence prussienne (1740), artillerie Gribeauval (1765), divisions (1790), corps d'armée (1805).
 - **Mer** : flûte (1610), frégate (1640), vaisseau de ligne à trois ponts (1650), signaux de ligne (1670), doublage de cuivre (1770), caronade (1780).
 - **État** : intendants (1630), armée permanente (1660), cadastre (1680), banque nationale (1694), conscription (1793), code civil (1804).
 - **Monde** : cartes de Mercator révisées (1610), compagnies à charte (1620), chronomètre de marine (1760), vaccine (1798).
-*Recommandation* : peu de découvertes (une trentaine), chacune avec un effet simple et visible (portée, cadence, coût, vitesse), sans arbre à embranchements compliqué. À construire après la v1.
+*Décision* : peu de découvertes (une trentaine), chacune avec un effet simple et visible (portée, cadence, coût, vitesse), sans arbre à embranchements compliqué. À construire après la v1.
