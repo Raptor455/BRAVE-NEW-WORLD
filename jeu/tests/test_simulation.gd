@@ -120,12 +120,12 @@ func test_joueur_fixe_par_la_partie() -> void:
 func test_types_et_domaines_gardes() -> void:
 	var p := Partie.new(5)
 	verifier(p.monde.etat.has("marche") and p.monde.etat.has("bataille"), "Chaque domaine a son état")
-	p.monde.etat["temps"] = {"reel": 2.0, "entier": 2, "liste": [1, 1.5], "texte": "a"}
+	p.monde.etat["essai"] = {"reel": 2.0, "entier": 2, "liste": [1, 1.5], "texte": "a"}
 	p.jouer(3)
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
 	if r.has("partie"):
-		var t: Dictionary = r.partie.monde.etat.temps
+		var t: Dictionary = r.partie.monde.etat.essai
 		egal(typeof(t.reel), TYPE_FLOAT, "Réel gardé :")
 		egal(typeof(t.entier), TYPE_INT, "Entier gardé :")
 		egal(r.partie.vers_dict(), p.vers_dict(), "État complet :")
