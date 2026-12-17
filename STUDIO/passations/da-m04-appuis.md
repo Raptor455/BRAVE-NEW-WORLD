@@ -2,7 +2,7 @@
 
 2026-12-16T13:37:42+00:00
 Branche art/da-militaire · HEAD d0f596a
-Périmètre réservé prototypes/campagne31/art_militaire, prototypes/campagne31/outils/essai_regiment04.gd, prototypes/campagne31/outils/figurines04.cjs, prototypes/campagne31/regiment04.gd
+Périmètre réservé jeu/art_militaire, jeu/outils/essai_regiment04.gd, jeu/outils/figurines04.cjs, jeu/regiment04.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

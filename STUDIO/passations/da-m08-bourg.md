@@ -2,7 +2,7 @@
 
 2026-12-16T14:50:47+00:00
 Branche art/da-militaire · HEAD 83fbea5
-Périmètre réservé prototypes/campagne31/art_militaire/val07.png, prototypes/campagne31/outils/prairie07.cjs
+Périmètre réservé jeu/art_militaire/val07.png, jeu/outils/prairie07.cjs
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

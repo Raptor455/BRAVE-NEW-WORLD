@@ -2,27 +2,27 @@
 
 2026-12-16T16:12:00+00:00
 Branche cycle/royaume-v210 · HEAD ae49e1b
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/campagne.gd, prototypes/campagne31/cartographe.gd, prototypes/campagne31/missions200.gd, prototypes/campagne31/outils/controle190.cjs, prototypes/campagne31/outils/essai_180.gd, prototypes/campagne31/outils/essai_190.gd, prototypes/campagne31/outils/essai_210.gd, prototypes/campagne31/outils/itineraires.cjs, prototypes/campagne31/outils/missions200.cjs, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-controle190.cjs, prototypes/campagne31/outils/valider-royaume210.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/places190.gd, prototypes/campagne31/project.godot, prototypes/campagne31/royaume210.gd, prototypes/campagne31/royaume210.md, prototypes/campagne31/sources210.md
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/campagne.gd, jeu/cartographe.gd, jeu/missions200.gd, jeu/outils/controle190.cjs, jeu/outils/essai_180.gd, jeu/outils/essai_190.gd, jeu/outils/essai_210.gd, jeu/outils/itineraires.cjs, jeu/outils/missions200.cjs, jeu/outils/portable.py, jeu/outils/simulation.cjs, jeu/outils/valider-controle190.cjs, jeu/outils/valider-royaume210.cjs, jeu/pilote180.gd, jeu/places190.gd, jeu/project.godot, jeu/royaume210.gd, jeu/royaume210.md, jeu/sources210.md
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/ROYAUME210.md
-A  prototypes/campagne31/SOURCES210.md
-M  prototypes/campagne31/missions200.gd
-M  prototypes/campagne31/outils/controle190.cjs
-M  prototypes/campagne31/outils/essai_180.gd
-M  prototypes/campagne31/outils/essai_190.gd
-A  prototypes/campagne31/outils/essai_210.gd
-M  prototypes/campagne31/outils/itineraires.cjs
-M  prototypes/campagne31/outils/missions200.cjs
-M  prototypes/campagne31/outils/simulation.cjs
-M  prototypes/campagne31/outils/valider-controle190.cjs
-A  prototypes/campagne31/outils/valider-royaume210.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/places190.gd
-M  prototypes/campagne31/project.godot
-A  prototypes/campagne31/royaume210.gd
+A  jeu/ROYAUME210.md
+A  jeu/SOURCES210.md
+M  jeu/missions200.gd
+M  jeu/outils/controle190.cjs
+M  jeu/outils/essai_180.gd
+M  jeu/outils/essai_190.gd
+A  jeu/outils/essai_210.gd
+M  jeu/outils/itineraires.cjs
+M  jeu/outils/missions200.cjs
+M  jeu/outils/simulation.cjs
+M  jeu/outils/valider-controle190.cjs
+A  jeu/outils/valider-royaume210.cjs
+M  jeu/pilote180.gd
+M  jeu/places190.gd
+M  jeu/project.godot
+A  jeu/royaume210.gd
 ~~~
 
 ## Fait

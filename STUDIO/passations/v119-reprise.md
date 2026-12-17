@@ -2,18 +2,18 @@
 
 2026-12-15T23:00:43+00:00
 Branche cycle/salons · HEAD d8503f2
-Périmètre réservé installeur/lanceur, installeur/salon.test.js, prototypes/campagne31/bilan-v119.md, prototypes/campagne31/outils/passerelle.cjs, prototypes/campagne31/outils/synchro.cjs, prototypes/campagne31/outils/valider-salon119.cjs, prototypes/campagne31/reprise119.gd
+Périmètre réservé installeur/lanceur, installeur/salon.test.js, jeu/bilan-v119.md, jeu/outils/passerelle.cjs, jeu/outils/synchro.cjs, jeu/outils/valider-salon119.cjs, jeu/reprise119.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/lanceur/accueil.js
 M  installeur/lanceur/pont.js
 M  installeur/lanceur/salon.js
 M  installeur/salon.test.js
-M  prototypes/campagne31/bilan-v119.md
-M  prototypes/campagne31/outils/passerelle.cjs
-M  prototypes/campagne31/outils/synchro.cjs
-M  prototypes/campagne31/outils/valider-salon119.cjs
-A  prototypes/campagne31/reprise119.gd
+M  jeu/bilan-v119.md
+M  jeu/outils/passerelle.cjs
+M  jeu/outils/synchro.cjs
+M  jeu/outils/valider-salon119.cjs
+A  jeu/reprise119.gd
 ~~~
 
 ## Fait
@@ -32,4 +32,4 @@ Trois tests du lanceur réussis. Point créé avec session.gd dans un profil jet
 Premier délai de 160 s dépassé à la fermeture du navigateur après le jour 2. Contrôles négatifs relancés avec délai élargi. Passage Studio rapide relancé. Aucune reconnexion à chaud.
 
 ## Suite
-node prototypes/campagne31/outils/valider-salon119.cjs --reprise avec les variables Studio et un profil isolé.
+node jeu/outils/valider-salon119.cjs --reprise avec les variables Studio et un profil isolé.

@@ -2,7 +2,7 @@
 
 2026-12-16T13:17:02+00:00
 Branche art/da-militaire · HEAD cb32e62
-Périmètre réservé prototypes/campagne31/art_militaire, prototypes/campagne31/bataille.gd, prototypes/campagne31/outils/essai_regiment04.gd, prototypes/campagne31/outils/portable.py, prototypes/campagne31/regiment04.gd, prototypes/campagne31/registre_batailles.gd
+Périmètre réservé jeu/art_militaire, jeu/bataille.gd, jeu/outils/essai_regiment04.gd, jeu/outils/portable.py, jeu/regiment04.gd, jeu/registre_batailles.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

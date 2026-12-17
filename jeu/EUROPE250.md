@@ -16,4 +16,4 @@ Les ajouts sont des données de jeu originales. Noms usuels, points géographiqu
 
 ## Contrôles
 
-Dans Studio utiliser `bnw.cmd test lot --fichiers prototypes/campagne31/outils/essai_240.gd`. Le validateur isolé `node outils/valider-europe240.cjs --trajets` vérifie le réseau, les sauvegardes et les aperçus de marche. La reprise V240 est reproduite en omettant les nouvelles entrées dans une sauvegarde après travaux. Les essais avec occupation sont des situations préparées, la campagne démarre en paix.
+Dans Studio utiliser `bnw.cmd test lot --fichiers jeu/outils/essai_240.gd`. Le validateur isolé `node outils/valider-europe240.cjs --trajets` vérifie le réseau, les sauvegardes et les aperçus de marche. La reprise V240 est reproduite en omettant les nouvelles entrées dans une sauvegarde après travaux. Les essais avec occupation sont des situations préparées, la campagne démarre en paix.

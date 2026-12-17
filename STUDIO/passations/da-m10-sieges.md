@@ -2,7 +2,7 @@
 
 2026-12-16T16:27:55+00:00
 Branche art/da-militaire · HEAD 5941e51
-Périmètre réservé prototypes/campagne31/art_militaire/fort10.png, prototypes/campagne31/art_militaire/renaissance10.png, prototypes/campagne31/art_militaire/ville09.png, prototypes/campagne31/champ07.gd, prototypes/campagne31/outils/essai_champ07.gd, prototypes/campagne31/outils/prairie07.cjs
+Périmètre réservé jeu/art_militaire/fort10.png, jeu/art_militaire/renaissance10.png, jeu/art_militaire/ville09.png, jeu/champ07.gd, jeu/outils/essai_champ07.gd, jeu/outils/prairie07.cjs
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

@@ -2,21 +2,21 @@
 
 2026-12-16T20:02:10+00:00
 Branche cycle/densite-v250 · HEAD f70ee3c
-Périmètre réservé installeur/paquet-godot.py, prototypes/campagne31/atlas240.gd, prototypes/campagne31/europe240.gd, prototypes/campagne31/europe250.md, prototypes/campagne31/outils/essai_240.gd, prototypes/campagne31/outils/valider-europe240.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, jeu/atlas240.gd, jeu/europe240.gd, jeu/europe250.md, jeu/outils/essai_240.gd, jeu/outils/valider-europe240.cjs, jeu/pilote180.gd, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
-A  prototypes/campagne31/EUROPE250.md
-M  prototypes/campagne31/atlas240.gd
-M  prototypes/campagne31/europe240.gd
-M  prototypes/campagne31/outils/essai_240.gd
-M  prototypes/campagne31/outils/valider-europe240.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/project.godot
+A  jeu/EUROPE250.md
+M  jeu/atlas240.gd
+M  jeu/europe240.gd
+M  jeu/outils/essai_240.gd
+M  jeu/outils/valider-europe240.cjs
+M  jeu/pilote180.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait
-138 sites et 200 segments, registre provincial et retour aux fiches. Voir prototypes/campagne31/EUROPE250.md.
+138 sites et 200 segments, registre provincial et retour aux fiches. Voir jeu/EUROPE250.md.
 
 ## Reste
 Équilibrer les frontières et la durée des campagnes

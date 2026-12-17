@@ -2,21 +2,21 @@
 
 2026-12-16T15:11:51+00:00
 Branche cycle/controle-v190 · HEAD 8759f5c
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/campagne.gd, prototypes/campagne31/carte160.gd, prototypes/campagne31/controle190.md, prototypes/campagne31/outils/controle190.cjs, prototypes/campagne31/outils/essai_190.gd, prototypes/campagne31/outils/itineraires.cjs, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-controle190.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/places190.gd, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/campagne.gd, jeu/carte160.gd, jeu/controle190.md, jeu/outils/controle190.cjs, jeu/outils/essai_190.gd, jeu/outils/itineraires.cjs, jeu/outils/portable.py, jeu/outils/simulation.cjs, jeu/outils/valider-controle190.cjs, jeu/pilote180.gd, jeu/places190.gd, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/CONTROLE190.md
-M  prototypes/campagne31/campagne.gd
-A  prototypes/campagne31/outils/controle190.cjs
-A  prototypes/campagne31/outils/essai_190.gd
-M  prototypes/campagne31/outils/portable.py
-M  prototypes/campagne31/outils/simulation.cjs
-A  prototypes/campagne31/outils/valider-controle190.cjs
-M  prototypes/campagne31/pilote180.gd
-A  prototypes/campagne31/places190.gd
-M  prototypes/campagne31/project.godot
+A  jeu/CONTROLE190.md
+M  jeu/campagne.gd
+A  jeu/outils/controle190.cjs
+A  jeu/outils/essai_190.gd
+M  jeu/outils/portable.py
+M  jeu/outils/simulation.cjs
+A  jeu/outils/valider-controle190.cjs
+M  jeu/pilote180.gd
+A  jeu/places190.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait

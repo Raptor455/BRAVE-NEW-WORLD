@@ -5,10 +5,10 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
  const b=await chromium.launch({headless:true});
  try{
  const page=await b.newPage({offline:true});
- const terroirs=path.resolve(__dirname,'../../../src/commun/terroirs-1607.part');
+ const terroirs=path.resolve(__dirname,'../../src/commun/terroirs-1607.part');
  await page.addScriptTag({content:fs.readFileSync(terroirs,'utf8')});
  // Charger les dessinateurs du dépôt sans initialiser la simulation web.
- const lire=nom=>fs.readFileSync(path.resolve(__dirname,'../../../src',nom+'.part'),'utf8');
+ const lire=nom=>fs.readFileSync(path.resolve(__dirname,'../../src',nom+'.part'),'utf8');
  function extrait(src,debut,fin){
    const i=src.indexOf(debut),j=src.indexOf(fin,i+debut.length);
    if(i<0||j<=i)throw Error('Bloc de dessin BNW introuvable : '+debut);

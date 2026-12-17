@@ -18,6 +18,6 @@ V179 représente 23 provinces de jeu par proximité sur terre. Voir [les choix h
 
 ## Vérifications V180
 
-Avec Studio, lancer `bnw.cmd test lot --fichiers prototypes/campagne31/pilote180.gd`. Le parcours vérifie le graphe, la recherche, la sélection et la marche jusqu'à Poissy. Les paires de captures sont produites dans la même session, couche désactivée puis activée. Chaque série mesure 30 intervalles entre images après 8 de chauffe. Sur un passage hors écran en 1600 × 900 à Rouen ×6, la médiane est passée de 14,0 à 19,4 ms. Le calque initial a pris 266 ms. Mesures locales sensibles à la charge, à revoir avant d'étendre la couverture.
+Avec Studio, lancer `bnw.cmd test lot --fichiers jeu/pilote180.gd`. Le parcours vérifie le graphe, la recherche, la sélection et la marche jusqu'à Poissy. Les paires de captures sont produites dans la même session, couche désactivée puis activée. Chaque série mesure 30 intervalles entre images après 8 de chauffe. Sur un passage hors écran en 1600 × 900 à Rouen ×6, la médiane est passée de 14,0 à 19,4 ms. Le calque initial a pris 266 ms. Mesures locales sensibles à la charge, à revoir avant d'étendre la couverture.
 
 Un balayage séparé des 131 aperçus depuis Paris à ×8 a obtenu 131 trajets le premier jour. Il ne valide ni les arrivées hors Poissy, ni les campagnes longues, ni les changements de saison ou de diplomatie.
