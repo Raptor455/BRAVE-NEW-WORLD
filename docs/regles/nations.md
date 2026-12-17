@@ -17,7 +17,7 @@ Les nations sont jouées par l'IA, jamais par un joueur. Données : `jeu/donnees
 | Épidémies : contacts, risque min(3,5 % ; 0,25 % × contacts), quatre maladies, cinq ans de répit | `contacts_epidemie`, `epidemie` | 144 | code |
 | Guerriers en forêt (+35 %) et dans les marais (+15 %) | `bonus_foret` | 145 `odds` | code |
 | Traite : ×1,5 avec traité ou monopole, nulle si une autre puissance a le monopole, × population restante (20 % au moins) | `traite` | 131 `comBonus`, 141 | code |
-| Déclaration de guerre à une puissance, paix d'usure entre nations | `chance_guerre_ouverte`, `chance_paix_usure` | 143 étapes 2 et 3 | formule |
+| Chance de déclarer la guerre à une puissance, de paix d'usure entre nations | `chance_guerre_ouverte`, `chance_paix_usure` | 143 étapes 2 et 3 | formule |
 
 Le hasard arrive par un `Callable` (au temps 2 : `monde.hasard.reel`). Les cas fournissent leurs tirages et vérifient aussi combien en sont lus, pour que le rejeu à graine reste identique.
 
@@ -27,7 +27,7 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 
 | Palier | Quand | Effet proposé (temps 2) |
 |---|---|---|
-| 0 paix | pas de colons sur leurs terres, ou un accord (ligne de frontière, traité de commerce, cession) | aucun |
+| 0 paix | pas de colons sur leurs terres (une cession les compte pour rien), ou un accord : pour le joueur tout traité en cours, pour l'IA une ligne de frontière ou un traité de commerce (comme le bloc 143) | aucun |
 | 1 méfiance | des établissements sans accord, attitude au-dessus de −25 | l'attitude baisse chaque mois (`pression_colons`) |
 | 2 guérilla | colons et attitude ≤ −25, ou attitude ≤ −70 | sans guerre déclarée : chaque mois, 30 % de chance d'un raid à demi-parti (`raid_sur_puissance(…, PARTI_GUERILLA)`) sur l'établissement le plus proche ; pièges et embuscades = pertes de vivres et de moral des colonnes en forêt (avec le fil Tr) |
 | 3 guerre ouverte | déclarée : chaque mois de guérilla, chance 6 % × bellicosité au-delà de −45 (ou −70 sans colons), comme le bloc 143 | raids en plein parti, levée des guerriers, paix négociée |
@@ -51,4 +51,7 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 ## Choix faits
 
 - Les tirages au hasard sont fournis dans l'ordre de l'ancien jeu ; le tirage du village pris est laissé au temps 2.
+- Paix d'usure : l'ancien jeu tire d'abord, puis refuse la paix si l'une des nations est alliée d'une puissance contre l'autre. `chance_paix_usure` ne connaît pas l'alliance ; l'appelant du temps 2 tire, puis teste l'alliance, pour garder l'ordre des tirages.
+- Assaut : `bonus_foret(…, assaut)` doit recevoir vrai pour tout assaut, y compris sur le lieu d'indice 0 (l'ancien jeu teste `b.assault != null`).
+- Épidémie : une nation sans village ne tire rien. Quand les missions reviendront, l'ancien jeu tire une fois de plus après la vague (une chance sur deux de blâmer la mission, −8 d'attitude) : à ajouter à la suite de `epidemie`.
 - `traite_commerce` compte ensemble les traités du joueur et ceux de l'IA (l'ancien jeu les tenait dans deux listes).

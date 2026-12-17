@@ -99,7 +99,9 @@ static func pression_colons(etablissements: int, veut_terres: bool) -> float:
 
 # ---- Tension par étapes : paix, méfiance, guérilla, guerre ouverte ----
 
-# accord : ligne de frontière ou traité de commerce avec cette puissance.
+# accord : pour le joueur, tout traité en cours avec la nation ; pour une
+# puissance de l'IA, une ligne de frontière ou un traité de commerce (bloc 143).
+# Une cession n'est pas un accord : elle annule la pression.
 static func palier_tension(attitude: float, pression: int, accord: bool, en_guerre: bool) -> int:
 	if en_guerre:
 		return 3
@@ -116,8 +118,10 @@ static func chance_guerre_ouverte(attitude: float, pression: int, caractere: Str
 	return CHANCE_GUERRE * _bellicosite(caractere)
 
 # Chance mensuelle de paix d'usure entre deux nations (bloc 143, étape 2).
-static func chance_paix_usure(duree: int, pertes: int, guerriers_total: int, alliance_contre: bool) -> float:
-	if duree < PAIX_USURE_DUREE or alliance_contre:
+# 0 : pas de tirage. Comme l'ancien jeu, l'appelant tire, PUIS refuse la paix si
+# l'une des deux est alliée d'une puissance contre l'autre (le tirage est perdu).
+static func chance_paix_usure(duree: int, pertes: int, guerriers_total: int) -> float:
+	if duree < PAIX_USURE_DUREE:
 		return 0.0
 	return 0.03 + float(pertes) / (guerriers_total + 1) * 0.25
 
@@ -189,7 +193,8 @@ static func arrondi_compte(v: float) -> int:
 		return arrondi(v / 10) * 10
 	return arrondi(v)
 
-# jours_depuis : jours depuis la dernière vague (-1 : jamais).
+# jours_depuis : jours depuis la dernière vague (-1 : jamais). L'appelant ne
+# l'appelle pas pour une nation sans village (aucun tirage dans l'ancien jeu).
 # Rend survient, maladie, taux, morts et pop.
 static func epidemie(pop: int, contacts: float, jours_depuis: int, tirer: Callable) -> Dictionary:
 	var r := {"survient": false, "maladie": "", "taux": 0.0, "morts": 0, "pop": pop}
@@ -210,6 +215,8 @@ static func epidemie(pop: int, contacts: float, jours_depuis: int, tirer: Callab
 # ---- Bataille : guerriers sous les arbres ----
 
 # Chances de l'attaquant corrigées par la part de guerriers amérindiens de chaque camp.
+# assaut : vrai dès que la bataille est un assaut, même sur le lieu d'indice 0
+# (l'ancien jeu teste b.assault != null).
 static func bonus_foret(chances: float, terrain: String, part_att: float, part_def: float, assaut := false) -> float:
 	var k: float = BONUS_TERRAIN.get(terrain, 0.0)
 	if assaut or not (chances > 0 and chances < 1) or k == 0:

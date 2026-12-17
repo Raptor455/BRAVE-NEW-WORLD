@@ -120,11 +120,11 @@ func test_tension_par_etapes() -> void:
 	_proche(Nations.chance_guerre_ouverte(-60, 0, "prudent", false), 0.0, "sans colons, -60")
 	_proche(Nations.chance_guerre_ouverte(-70, 0, "prudent", false), 0.036, "sans colons, -70")
 	_proche(Nations.chance_guerre_ouverte(-90, 4, "fier", true), 0.0, "accord")
-	_proche(Nations.chance_paix_usure(239, 500, 4000, false), 0.0, "moins de huit mois")
-	_proche(Nations.chance_paix_usure(240, 1000, 3999, false), 0.0925, "huit mois, un quart de pertes")
-	_proche(Nations.chance_paix_usure(400, 0, 4000, true), 0.0, "alliance contre l'ennemi")
+	_proche(Nations.chance_paix_usure(239, 500, 4000), 0.0, "moins de huit mois")
+	_proche(Nations.chance_paix_usure(240, 1000, 3999), 0.0925, "huit mois, un quart de pertes")
 
-# Même graine, mêmes tirages : le raid se rejoue à l'identique.
+# Branché sur hasard.gd, le raid lit ses tirages dans la file à graine : même
+# graine, même raid (l'ordre des tirages est prouvé par les cas « tirages »).
 func test_hasard_a_graine() -> void:
 	var Hasard = load("res://simulation/hasard.gd")
 	var h1 = Hasard.new(1607)
