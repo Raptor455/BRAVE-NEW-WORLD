@@ -1,0 +1,291 @@
+{
+ "version": 1,
+ "domaine": "sieges",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/sieges.cjs",
+ "regles": {
+  "sites": {
+   "origine": ["controle190.cjs : garnison, duree, cout","royaume210 : niveaux I à III"],
+   "mode": "code",
+   "note": "genre : fort, pont ou autre ; niveau 0 à 3 ; reserve = 100 hommes ; isole = place du souverain sans ligne vers une ville de campagne",
+   "cas": [
+    {"nom":"caen (fort niveau 1)","entree":{"genre":"fort","niveau":1,"reserve":false,"isole":false},"attendu":{"poids":4,"garnison":150,"duree":8,"cout":40}},
+    {"nom":"caen (fort niveau 2)","entree":{"genre":"fort","niveau":2,"reserve":false,"isole":false},"attendu":{"poids":4,"garnison":250,"duree":12,"cout":70}},
+    {"nom":"caen (fort niveau 3)","entree":{"genre":"fort","niveau":3,"reserve":false,"isole":false},"attendu":{"poids":4,"garnison":350,"duree":16,"cout":0}},
+    {"nom":"caen (fort niveau 1, réserve)","entree":{"genre":"fort","niveau":1,"reserve":true,"isole":false},"attendu":{"poids":4,"garnison":250,"duree":12,"cout":40}},
+    {"nom":"caen (fort niveau 3, réserve)","entree":{"genre":"fort","niveau":3,"reserve":true,"isole":false},"attendu":{"poids":4,"garnison":450,"duree":20,"cout":0}},
+    {"nom":"caen (fort niveau 1, isolé)","entree":{"genre":"fort","niveau":1,"reserve":false,"isole":true},"attendu":{"poids":4,"garnison":150,"duree":6,"cout":40}},
+    {"nom":"caen (fort niveau 2, réserve, isolé)","entree":{"genre":"fort","niveau":2,"reserve":true,"isole":true},"attendu":{"poids":4,"garnison":350,"duree":14,"cout":70}},
+    {"nom":"pontarche (pont)","entree":{"genre":"pont","niveau":0,"reserve":false,"isole":false},"attendu":{"poids":2,"garnison":50,"duree":2,"cout":0}},
+    {"nom":"pontarche (pont, isolé)","entree":{"genre":"pont","niveau":0,"reserve":false,"isole":true},"attendu":{"poids":2,"garnison":50,"duree":2,"cout":0}},
+    {"nom":"valognes (autre)","entree":{"genre":"autre","niveau":0,"reserve":false,"isole":false},"attendu":{"poids":1,"garnison":20,"duree":2,"cout":0}},
+    {"nom":"barfleur (autre, isolé)","entree":{"genre":"autre","niveau":0,"reserve":false,"isole":true},"attendu":{"poids":1,"garnison":20,"duree":2,"cout":0}}
+   ]
+  },
+  "travaux_de_place": {
+   "origine": ["controle190.cjs : action"],
+   "mode": "code",
+   "note": "or du souverain avant l’ordre ; reserves = réserves déjà posées par ce pays",
+   "cas": [
+    {"nom":"Niveau I vers II","entree":{"action":"ameliorer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":true,"niveau":2,"reserve":false,"or":60,"message":"Caen · fortifications de niveau II."}},
+    {"nom":"Niveau II vers III","entree":{"action":"ameliorer","genre":"fort","niveau":2,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":true,"niveau":3,"reserve":false,"or":30,"message":"Caen · fortifications de niveau III."}},
+    {"nom":"Niveau III, rien à faire","entree":{"action":"ameliorer","genre":"fort","niveau":3,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":false,"niveau":3,"reserve":false,"or":100,"message":"La place est déjà au niveau III."}},
+    {"nom":"Pas assez d’or pour le niveau II","entree":{"action":"ameliorer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":39,"reserves":0},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":39,"message":"Il faut 40 or pour ces travaux."}},
+    {"nom":"Place assiégée","entree":{"action":"ameliorer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":true,"or":100,"reserves":0},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":100,"message":"Une place libre sous votre contrôle est requise."}},
+    {"nom":"Place occupée","entree":{"action":"renforcer","genre":"fort","niveau":1,"reserve":false,"pays":"ang","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":100,"message":"Une place libre sous votre contrôle est requise."}},
+    {"nom":"Réserve","entree":{"action":"renforcer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":true,"niveau":1,"reserve":true,"or":90,"message":"Caen reçoit 100 hommes de réserve."}},
+    {"nom":"Réserve sans or","entree":{"action":"renforcer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":9,"reserves":0},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":9,"message":"Il faut 10 or pour lever une réserve."}},
+    {"nom":"Réserve déjà là","entree":{"action":"renforcer","genre":"fort","niveau":1,"reserve":true,"pays":"fra","assiege":false,"or":100,"reserves":1},"attendu":{"accepte":false,"niveau":1,"reserve":true,"or":100,"message":"Ordre de garnison sans effet."}},
+    {"nom":"Quatrième réserve","entree":{"action":"renforcer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":3},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":100,"message":"Trois réserves déjà déployées."}},
+    {"nom":"Retirer la réserve","entree":{"action":"retirer","genre":"fort","niveau":1,"reserve":true,"pays":"fra","assiege":false,"or":100,"reserves":1},"attendu":{"accepte":true,"niveau":1,"reserve":false,"or":100,"message":"Réserve retirée de Caen."}},
+    {"nom":"Retirer sans réserve","entree":{"action":"retirer","genre":"fort","niveau":1,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":false,"niveau":1,"reserve":false,"or":100,"message":"Ordre de garnison sans effet."}},
+    {"nom":"Passage, pas une place","entree":{"action":"renforcer","genre":"pont","niveau":0,"reserve":false,"pays":"fra","assiege":false,"or":100,"reserves":0},"attendu":{"accepte":false,"niveau":0,"reserve":false,"or":100,"message":"Seules les places fortes secondaires peuvent recevoir un renfort."}}
+   ]
+  },
+  "jour_de_site": {
+   "origine": ["controle190.cjs : jour, garnison, soutien"],
+   "mode": "code",
+   "note": "forces : hommes à l’arrêt à moins de 4 km, par pays ; appui = soutien du fort (50 si le fort voisin est relié, +10 par point d’influence amie) ; souverain fra",
+   "cas": [
+    {"nom":"Fort de Caen, 100 Anglais : trop peu","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":100},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort de Caen, 300 Anglais : investi","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":300},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort de Caen, 200 Anglais : appui du fort voisin","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":200},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort de Caen au jour 7 : tombe","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":7,"coupe":false,"forces":{"ang":300},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"ang","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort de Caen au jour 6 : tient encore","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":6,"coupe":false,"forces":{"ang":300},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"ang","jours":7,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort isolé au jour 5 : tombe","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":5,"coupe":true,"forces":{"ang":300},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"ang","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Fort avec réserve, 400 Anglais","entree":{"genre":"fort","niveau":1,"reserve":true,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":400},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":1,"reserve":true,"coupe":false}},
+    {"nom":"Fort avec réserve, 401 Anglais","entree":{"genre":"fort","niveau":1,"reserve":true,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":401},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":1,"reserve":true,"coupe":false}},
+    {"nom":"Fort niveau III, 1 000 Anglais","entree":{"genre":"fort","niveau":3,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1000},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":3,"reserve":false,"coupe":false}},
+    {"nom":"Défenseurs français sur place","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1000,"fra":900},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Défenseurs et appui d’une armée amie","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":1300,"fra":1100},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Siège qui faiblit : −2 jours","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":5,"coupe":false,"forces":{"ang":100},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"ang","jours":3,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Siège qui faiblit : levé","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"ang","jours":2,"coupe":false,"forces":{"ang":100},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Armée en marche : ne compte pas","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{},"guerres":[["ang","fra"]],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Paix avec l’Angleterre : rien","entree":{"genre":"fort","niveau":1,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":3000},"guerres":[],"appui":50,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1,"reserve":false,"coupe":false}},
+    {"nom":"Passage, 60 Anglais","entree":{"genre":"pont","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":60},"guerres":[["ang","fra"]],"appui":0,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Passage au jour 1 : tombe","entree":{"genre":"pont","niveau":0,"reserve":false,"pays":"fra","attaque":"ang","jours":1,"coupe":false,"forces":{"ang":60},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"ang","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Village, 21 Anglais","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":21},"guerres":[["ang","fra"]],"appui":0,"relie":true},"attendu":{"pays":"fra","attaque":"ang","jours":1,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Village, 20 Anglais","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"ang":20},"guerres":[["ang","fra"]],"appui":0,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Village tenu par l’Angleterre, 30 Français","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"ang","attaque":"","jours":0,"coupe":false,"forces":{"fra":30},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"ang","attaque":"fra","jours":1,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Village anglais libéré au jour 1","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"ang","attaque":"fra","jours":1,"coupe":false,"forces":{"fra":30},"guerres":[["ang","fra"]],"appui":0,"relie":false},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Espagnols contre un village anglais, l’Espagne en paix avec la France","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"ang","attaque":"","jours":0,"coupe":false,"forces":{"esp":500},"guerres":[["ang","fra"],["ang","esp"]],"appui":0,"relie":false},"attendu":{"pays":"ang","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Espagnols et Anglais ensemble contre la France","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"esp":15,"ang":10},"guerres":[["ang","fra"],["esp","fra"]],"appui":0,"relie":true},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0,"reserve":false,"coupe":false}},
+    {"nom":"Deux ennemis, le plus fort l’emporte","entree":{"genre":"autre","niveau":0,"reserve":false,"pays":"fra","attaque":"","jours":0,"coupe":false,"forces":{"esp":30,"ang":25},"guerres":[["ang","fra"],["esp","fra"]],"appui":0,"relie":true},"attendu":{"pays":"fra","attaque":"esp","jours":1,"niveau":0,"reserve":false,"coupe":false}}
+   ]
+  },
+  "prise_de_site": {
+   "origine": ["controle190.cjs : jour"],
+   "mode": "code",
+   "note": "nombre de jours de présence anglaise avant la prise, guerre déclarée",
+   "cas": [
+    {"nom":"Fort niveau I","entree":{"genre":"fort","hommes":400},"attendu":{"jours":8,"pays":"ang"}},
+    {"nom":"Fort niveau II","entree":{"genre":"fort","hommes":600},"attendu":{"jours":12,"pays":"ang"}},
+    {"nom":"Fort niveau III avec réserve","entree":{"genre":"fort","hommes":900},"attendu":{"jours":20,"pays":"ang"}},
+    {"nom":"Fort isolé","entree":{"genre":"fort","hommes":400},"attendu":{"jours":6,"pays":"ang"}},
+    {"nom":"Passage","entree":{"genre":"pont","hommes":100},"attendu":{"jours":2,"pays":"ang"}},
+    {"nom":"Village","entree":{"genre":"autre","hommes":100},"attendu":{"jours":2,"pays":"ang"}}
+   ]
+  },
+  "paix": {
+   "origine": ["controle190.cjs : donnees"],
+   "mode": "code",
+   "note": "un village (Valognes) ou un fort (Caen) de France",
+   "cas": [
+    {"nom":"Village anglais, paix signée","entree":{"pays":"ang","attaque":"","jours":0,"niveau":0,"guerres":[]},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0}},
+    {"nom":"Village anglais, guerre en cours","entree":{"pays":"ang","attaque":"","jours":0,"niveau":0,"guerres":[["ang","fra"]]},"attendu":{"pays":"ang","attaque":"","jours":0,"niveau":0}},
+    {"nom":"Investissement espagnol sans guerre","entree":{"pays":"fra","attaque":"esp","jours":3,"niveau":0,"guerres":[["ang","fra"]]},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":0}},
+    {"nom":"Fort anglais niveau II rendu","entree":{"pays":"ang","attaque":"","jours":0,"niveau":2,"guerres":[]},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":2}},
+    {"nom":"Fort anglais assiégé par la France, paix signée","entree":{"pays":"ang","attaque":"fra","jours":4,"niveau":1,"guerres":[]},"attendu":{"pays":"fra","attaque":"","jours":0,"niveau":1}}
+   ]
+  },
+  "phase_de_province": {
+   "origine": ["controle190.cjs : phases, etat"],
+   "mode": "code",
+   "note": "place = ville de campagne ou fort ; part en % arrondi du premier pays par poids, égalité départagée par ordre alphabétique",
+   "cas": [
+    {"nom":"Cotentin français","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"fra","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"fra","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"brix","poids":1,"pays":"fra","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"fra","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Sûre","surcout":0,"pays":"fra","part":100,"conteste":false}},
+    {"nom":"Cotentin, un village assiégé","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"fra","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"fra","place":false,"siege":true},{"id":"barfleur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"brix","poids":1,"pays":"fra","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"fra","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Contestée","surcout":0,"pays":"fra","part":100,"conteste":true}},
+    {"nom":"Cotentin, un village anglais","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"fra","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"brix","poids":1,"pays":"fra","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"fra","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Contestée","surcout":0,"pays":"fra","part":94,"conteste":true}},
+    {"nom":"Cotentin, deux forts et un village anglais","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"ang","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"brix","poids":1,"pays":"fra","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"fra","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"ang","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Occupée","surcout":1,"pays":"ang","part":53,"conteste":true}},
+    {"nom":"Cotentin, neuf villages anglais","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"fra","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"brix","poids":1,"pays":"ang","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"ang","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"ang","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"ang","place":false,"siege":false},{"id":"granville","poids":1,"pays":"ang","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"ang","place":false,"siege":false}]},"attendu":{"phase":"Occupée","surcout":1,"pays":"ang","part":53,"conteste":true}},
+    {"nom":"Cotentin anglais sauf quatre villages","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"ang","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"brix","poids":1,"pays":"ang","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"ang","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"ang","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Conquise","surcout":2,"pays":"ang","part":76,"conteste":true}},
+    {"nom":"Même chose avec un siège","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"ang","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"brix","poids":1,"pays":"ang","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"ang","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"ang","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":true},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Occupée","surcout":1,"pays":"ang","part":76,"conteste":true}},
+    {"nom":"Même chose, mais Saint-Lô française","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"ang","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"brix","poids":1,"pays":"ang","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"ang","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"ang","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Occupée","surcout":1,"pays":"ang","part":59,"conteste":true}},
+    {"nom":"Cotentin partagé entre trois","entree":{"souverain":"fra","sites":[{"id":"cherbourg","poids":4,"pays":"ang","place":true,"siege":false},{"id":"valognes","poids":1,"pays":"ang","place":false,"siege":false},{"id":"barfleur","poids":1,"pays":"ang","place":false,"siege":false},{"id":"brix","poids":1,"pays":"fra","place":false,"siege":false},{"id":"carentan","poids":1,"pays":"fra","place":false,"siege":false},{"id":"sauveur","poids":1,"pays":"fra","place":false,"siege":false},{"id":"coutances","poids":1,"pays":"fra","place":false,"siege":false},{"id":"saintlo","poids":4,"pays":"fra","place":true,"siege":false},{"id":"marigny","poids":1,"pays":"fra","place":false,"siege":false},{"id":"granville","poids":1,"pays":"fra","place":false,"siege":false},{"id":"avranches","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Contestée","surcout":0,"pays":"fra","part":65,"conteste":true}},
+    {"nom":"Pays d’Auge, villages anglais, ville de campagne française","entree":{"souverain":"fra","sites":[{"id":"honfleur","poids":6,"pays":"fra","place":true,"siege":false},{"id":"lisieux","poids":1,"pays":"ang","place":false,"siege":false},{"id":"pontaudemer","poids":1,"pays":"ang","place":false,"siege":false},{"id":"pontevecque","poids":1,"pays":"ang","place":false,"siege":false},{"id":"beuvron","poids":1,"pays":"ang","place":false,"siege":false},{"id":"livarot","poids":1,"pays":"ang","place":false,"siege":false}]},"attendu":{"phase":"Contestée","surcout":0,"pays":"fra","part":55,"conteste":true}},
+    {"nom":"Pays d’Auge, tout anglais","entree":{"souverain":"fra","sites":[{"id":"honfleur","poids":6,"pays":"ang","place":true,"siege":false},{"id":"lisieux","poids":1,"pays":"ang","place":false,"siege":false},{"id":"pontaudemer","poids":1,"pays":"ang","place":false,"siege":false},{"id":"pontevecque","poids":1,"pays":"ang","place":false,"siege":false},{"id":"beuvron","poids":1,"pays":"ang","place":false,"siege":false},{"id":"livarot","poids":1,"pays":"ang","place":false,"siege":false}]},"attendu":{"phase":"Conquise","surcout":2,"pays":"ang","part":100,"conteste":false}},
+    {"nom":"Pays d’Auge, ville de campagne assiégée","entree":{"souverain":"fra","sites":[{"id":"honfleur","poids":6,"pays":"fra","place":true,"siege":true},{"id":"lisieux","poids":1,"pays":"fra","place":false,"siege":false},{"id":"pontaudemer","poids":1,"pays":"fra","place":false,"siege":false},{"id":"pontevecque","poids":1,"pays":"fra","place":false,"siege":false},{"id":"beuvron","poids":1,"pays":"fra","place":false,"siege":false},{"id":"livarot","poids":1,"pays":"fra","place":false,"siege":false}]},"attendu":{"phase":"Contestée","surcout":0,"pays":"fra","part":100,"conteste":true}}
+   ]
+  },
+  "besoin_de_place": {
+   "origine": ["020 : arrive","058 : rationGar"],
+   "mode": "formule",
+   "note": "jours de siège pour une place de taille 0 à 3",
+   "cas": [
+    {"nom":"taille 0","entree":{"taille":0,"rationne":false},"attendu":5},
+    {"nom":"taille 0, vivres rationnés","entree":{"taille":0,"rationne":true},"attendu":7},
+    {"nom":"taille 1","entree":{"taille":1,"rationne":false},"attendu":15},
+    {"nom":"taille 1, vivres rationnés","entree":{"taille":1,"rationne":true},"attendu":20},
+    {"nom":"taille 2","entree":{"taille":2,"rationne":false},"attendu":30},
+    {"nom":"taille 2, vivres rationnés","entree":{"taille":2,"rationne":true},"attendu":39},
+    {"nom":"taille 3","entree":{"taille":3,"rationne":false},"attendu":60},
+    {"nom":"taille 3, vivres rationnés","entree":{"taille":3,"rationne":true},"attendu":78}
+   ]
+  },
+  "jour_de_place": {
+   "origine": ["020 : daily","043 : daily","050 : daily","058 : batteries"],
+   "mode": "formule",
+   "note": "jours = avance du siège ; garnison = hommes enfermés ; gel = garnison plus forte que les assiégeants",
+   "cas": [
+    {"nom":"Bourgade, premier jour","entree":{"jours":0,"besoin":5},"attendu":{"jours":1,"tombe":false,"garnison":0}},
+    {"nom":"Bourgade, dernier jour","entree":{"jours":4,"besoin":5},"attendu":{"jours":5,"tombe":true,"garnison":0}},
+    {"nom":"Port ravitaillé par mer","entree":{"jours":3,"besoin":15,"port":true},"attendu":{"jours":3.5,"tombe":false,"garnison":0}},
+    {"nom":"Port bloqué","entree":{"jours":3,"besoin":15,"port":true,"blocus":true},"attendu":{"jours":4,"tombe":false,"garnison":0}},
+    {"nom":"Garnison trop forte : gel","entree":{"jours":3,"besoin":15,"gel":true,"garnison":2000},"attendu":{"jours":3,"tombe":false,"garnison":2000}},
+    {"nom":"Garnison enfermée","entree":{"jours":3,"besoin":15,"garnison":2000},"attendu":{"jours":4,"tombe":false,"garnison":1980}},
+    {"nom":"Contrevallation","entree":{"jours":3,"besoin":30,"contrevallation":true},"attendu":{"jours":4.25,"tombe":false,"garnison":0}},
+    {"nom":"Contrevallation et port","entree":{"jours":3,"besoin":30,"contrevallation":true,"port":true},"attendu":{"jours":3.625,"tombe":false,"garnison":0}},
+    {"nom":"Contrevallation qui achève","entree":{"jours":28.8,"besoin":30,"contrevallation":true},"attendu":{"jours":30.05,"tombe":true,"garnison":0}},
+    {"nom":"Batteries","entree":{"jours":3,"besoin":30,"batteries":true,"garnison":2000},"attendu":{"jours":4.15,"tombe":false,"garnison":1970.1}},
+    {"nom":"Batteries et gel","entree":{"jours":3,"besoin":30,"batteries":true,"gel":true,"garnison":2000},"attendu":{"jours":3.15,"tombe":false,"garnison":1990}},
+    {"nom":"Tout ensemble","entree":{"jours":10,"besoin":60,"contrevallation":true,"batteries":true,"port":true,"garnison":4000},"attendu":{"jours":10.775,"tombe":false,"garnison":3940.2}}
+   ]
+  },
+  "gel_de_place": {
+   "origine": ["043 : daily"],
+   "mode": "formule",
+   "note": "puissances de combat de la garnison et des assiégeants",
+   "cas": [
+    {"nom":"garnison 100, assiégeants 100","entree":{"garnison":100,"assiegeants":100},"attendu":false},
+    {"nom":"garnison 120, assiégeants 100","entree":{"garnison":120,"assiegeants":100},"attendu":false},
+    {"nom":"garnison 121, assiégeants 100","entree":{"garnison":121,"assiegeants":100},"attendu":true},
+    {"nom":"garnison 0, assiégeants 50","entree":{"garnison":0,"assiegeants":50},"attendu":false},
+    {"nom":"garnison 500, assiégeants 400","entree":{"garnison":500,"assiegeants":400},"attendu":true}
+   ]
+  },
+  "assaut": {
+   "origine": ["043 : odds","050 : odds","058 : odds","075 : contre-mur","093 : canons"],
+   "mode": "formule",
+   "note": "chance = chance de l’assaillant en rase campagne ; rend la chance devant les murs",
+   "cas": [
+    {"nom":"Bourgade, égalité","entree":{"chance":0.5,"taille":0},"attendu":0.35429583702391493},
+    {"nom":"Ville, égalité","entree":{"chance":0.5,"taille":1},"attendu":0.30769230769230765},
+    {"nom":"Grande ville, égalité","entree":{"chance":0.5,"taille":2},"attendu":0.25706940874035994},
+    {"nom":"Capitale, égalité","entree":{"chance":0.5,"taille":3},"attendu":0.21691973969631234},
+    {"nom":"Capitale, très supérieur","entree":{"chance":0.95,"taille":3},"attendu":0.8403361344537814},
+    {"nom":"Ville, brèche","entree":{"chance":0.5,"taille":1,"breche":true},"attendu":0.47562425683709875},
+    {"nom":"Ville, échelles","entree":{"chance":0.5,"taille":1,"echelles":true},"attendu":0.3346608212576554},
+    {"nom":"Ville, gabions et approches","entree":{"chance":0.5,"taille":1,"gabions":true,"approches":true},"attendu":0.4727828376047686},
+    {"nom":"Bourgade, approches sans effet","entree":{"chance":0.5,"taille":0,"approches":true},"attendu":0.35429583702391493},
+    {"nom":"Grande ville, trois canons","entree":{"chance":0.6,"taille":2,"canons":3},"attendu":0.514385652069545},
+    {"nom":"Grande ville, cinq canons (plancher)","entree":{"chance":0.6,"taille":2,"canons":5},"attendu":0.514385652069545},
+    {"nom":"Ville, contre-mur","entree":{"chance":0.5,"taille":1,"contreMur":true},"attendu":0.23584905660377356},
+    {"nom":"Tout, brèche et contre-mur","entree":{"chance":0.7,"taille":2,"breche":true,"echelles":true,"gabions":true,"approches":true,"canons":2,"contreMur":true},"attendu":0.8189613693305953},
+    {"nom":"Chance nulle","entree":{"chance":0,"taille":1},"attendu":0.0009999999999999998},
+    {"nom":"Chance certaine","entree":{"chance":1,"taille":0},"attendu":0.9981789977743306}
+   ]
+  },
+  "assaut_sans_garnison": {
+   "origine": ["043 : assault"],
+   "mode": "formule",
+   "note": "part des hommes perdus ; tirage dans [0, 1[",
+   "cas": [
+    {"nom":"taille 0, tirage 0","entree":{"taille":0,"tirage":0},"attendu":0.034999999999999996},
+    {"nom":"taille 0, tirage 0.5","entree":{"taille":0,"tirage":0.5},"attendu":0.05},
+    {"nom":"taille 0, tirage 0.999","entree":{"taille":0,"tirage":0.999},"attendu":0.06497},
+    {"nom":"taille 1, tirage 0","entree":{"taille":1,"tirage":0},"attendu":0.055999999999999994},
+    {"nom":"taille 1, tirage 0.5","entree":{"taille":1,"tirage":0.5},"attendu":0.08},
+    {"nom":"taille 1, tirage 0.999","entree":{"taille":1,"tirage":0.999},"attendu":0.10395199999999999},
+    {"nom":"taille 2, tirage 0","entree":{"taille":2,"tirage":0},"attendu":0.08399999999999999},
+    {"nom":"taille 2, tirage 0.5","entree":{"taille":2,"tirage":0.5},"attendu":0.12},
+    {"nom":"taille 2, tirage 0.999","entree":{"taille":2,"tirage":0.999},"attendu":0.15592799999999998},
+    {"nom":"taille 3, tirage 0","entree":{"taille":3,"tirage":0},"attendu":0.126},
+    {"nom":"taille 3, tirage 0.5","entree":{"taille":3,"tirage":0.5},"attendu":0.18},
+    {"nom":"taille 3, tirage 0.999","entree":{"taille":3,"tirage":0.999},"attendu":0.23389199999999996}
+   ]
+  },
+  "duree_des_travaux": {
+   "origine": ["045 : lineDays","050 : MINE_D","058 : ENG","075 : genDays, ENG_M, échelles"],
+   "mode": "code",
+   "note": "jours de chantier selon le nombre de régiments, un général poliorcète, un ingénieur",
+   "cas": [
+    {"nom":"Contrevallation, grande armée","entree":{"travaux":"contrevallation","regiments":8,"poliorcete":false},"attendu":4},
+    {"nom":"Contrevallation, petite armée","entree":{"travaux":"contrevallation","regiments":4,"poliorcete":false},"attendu":6},
+    {"nom":"Circonvallation, général poliorcète","entree":{"travaux":"circonvallation","regiments":8,"poliorcete":true},"attendu":5},
+    {"nom":"Circonvallation, petite armée","entree":{"travaux":"circonvallation","regiments":5,"poliorcete":false},"attendu":11},
+    {"nom":"mine, taille 0, 8 régiments","entree":{"travaux":"mine","taille":0,"regiments":8,"poliorcete":false},"attendu":5},
+    {"nom":"mine, taille 0, 3 régiments","entree":{"travaux":"mine","taille":0,"regiments":3,"poliorcete":true},"attendu":5},
+    {"nom":"mine, taille 1, 8 régiments","entree":{"travaux":"mine","taille":1,"regiments":8,"poliorcete":false},"attendu":7},
+    {"nom":"mine, taille 1, 3 régiments","entree":{"travaux":"mine","taille":1,"regiments":3,"poliorcete":true},"attendu":6},
+    {"nom":"mine, taille 2, 8 régiments","entree":{"travaux":"mine","taille":2,"regiments":8,"poliorcete":false},"attendu":9},
+    {"nom":"mine, taille 2, 3 régiments","entree":{"travaux":"mine","taille":2,"regiments":3,"poliorcete":true},"attendu":8},
+    {"nom":"mine, taille 3, 8 régiments","entree":{"travaux":"mine","taille":3,"regiments":8,"poliorcete":false},"attendu":12},
+    {"nom":"mine, taille 3, 3 régiments","entree":{"travaux":"mine","taille":3,"regiments":3,"poliorcete":true},"attendu":11},
+    {"nom":"machine lad, 8 régiments","entree":{"travaux":"lad","regiments":8,"poliorcete":false,"ingenieur":false},"attendu":{"jours":2,"materiel":6}},
+    {"nom":"machine lad, 3 régiments","entree":{"travaux":"lad","regiments":3,"poliorcete":false,"ingenieur":false},"attendu":{"jours":5,"materiel":6}},
+    {"nom":"machine lad, 8 régiments, ingénieur poliorcète","entree":{"travaux":"lad","regiments":8,"poliorcete":true,"ingenieur":true},"attendu":{"jours":1,"materiel":6}},
+    {"nom":"machine rams, 8 régiments","entree":{"travaux":"rams","regiments":8,"poliorcete":false,"ingenieur":false},"attendu":{"jours":4,"materiel":12}},
+    {"nom":"machine rams, 3 régiments","entree":{"travaux":"rams","regiments":3,"poliorcete":false,"ingenieur":false},"attendu":{"jours":9,"materiel":12}},
+    {"nom":"machine rams, 8 régiments, ingénieur poliorcète","entree":{"travaux":"rams","regiments":8,"poliorcete":true,"ingenieur":true},"attendu":{"jours":2,"materiel":12}},
+    {"nom":"machine tow, 8 régiments","entree":{"travaux":"tow","regiments":8,"poliorcete":false,"ingenieur":false},"attendu":{"jours":8,"materiel":30}},
+    {"nom":"machine tow, 3 régiments","entree":{"travaux":"tow","regiments":3,"poliorcete":false,"ingenieur":false},"attendu":{"jours":17,"materiel":30}},
+    {"nom":"machine tow, 8 régiments, ingénieur poliorcète","entree":{"travaux":"tow","regiments":8,"poliorcete":true,"ingenieur":true},"attendu":{"jours":4,"materiel":30}},
+    {"nom":"machine cat, 8 régiments","entree":{"travaux":"cat","regiments":8,"poliorcete":false,"ingenieur":false},"attendu":{"jours":6,"materiel":20}},
+    {"nom":"machine cat, 3 régiments","entree":{"travaux":"cat","regiments":3,"poliorcete":false,"ingenieur":false},"attendu":{"jours":12,"materiel":20}},
+    {"nom":"machine cat, 8 régiments, ingénieur poliorcète","entree":{"travaux":"cat","regiments":8,"poliorcete":true,"ingenieur":true},"attendu":{"jours":3,"materiel":20}}
+   ]
+  },
+  "mine": {
+   "origine": ["050 : daily","075 : contre-mine"],
+   "mode": "formule",
+   "note": "tirage1 : contre-mine prête ; tirage2 : garnison",
+   "cas": [
+    {"nom":"Mine sans garnison","entree":{"jours":6,"besoin":30},"attendu":{"issue":"breche","jours":13.5,"breche":true}},
+    {"nom":"Mine, garnison qui contre-mine","entree":{"jours":6,"besoin":30,"garnison":true,"tirage2":0.2},"attendu":{"issue":"contre_minee","jours":6,"breche":false}},
+    {"nom":"Mine, garnison qui ne trouve rien","entree":{"jours":6,"besoin":30,"garnison":true,"tirage2":0.3},"attendu":{"issue":"breche","jours":13.5,"breche":true}},
+    {"nom":"Contre-mine prête qui trouve la galerie","entree":{"jours":6,"besoin":30,"contreMine":true,"garnison":true,"tirage1":0.5},"attendu":{"issue":"effondree","jours":6,"breche":false}},
+    {"nom":"Contre-mine prête qui ne trouve rien","entree":{"jours":6,"besoin":30,"contreMine":true,"garnison":true,"tirage1":0.8,"tirage2":0.9},"attendu":{"issue":"breche","jours":13.5,"breche":true}}
+   ]
+  },
+  "negociation": {
+   "origine": ["050 : negotiate"],
+   "mode": "formule",
+   "note": "chance que la reddition soit acceptée",
+   "cas": [
+    {"nom":"Au premier jour","entree":{"jours":0,"besoin":15},"attendu":0.12},
+    {"nom":"À mi-siège","entree":{"jours":7.5,"besoin":15},"attendu":0.42},
+    {"nom":"À mi-siège, assiégeants trois fois plus forts","entree":{"jours":7.5,"besoin":15,"ecrasant":true},"attendu":0.57},
+    {"nom":"Port ravitaillé","entree":{"jours":1,"besoin":30,"port":true},"attendu":0.05},
+    {"nom":"Port bloqué, brèche et lignes","entree":{"jours":20,"besoin":30,"port":true,"blocus":true,"breche":true,"contrevallation":true},"attendu":0.75},
+    {"nom":"Presque au bout, tout","entree":{"jours":29,"besoin":30,"ecrasant":true,"breche":true,"contrevallation":true},"attendu":0.95},
+    {"nom":"La garnison demande à partir, premier jour","entree":{"dedans":true,"jours":0,"besoin":30},"attendu":0.45},
+    {"nom":"La garnison demande à partir, au bout","entree":{"dedans":true,"jours":30,"besoin":30},"attendu":0.9}
+   ]
+  },
+  "butin": {
+   "origine": ["050 : LOOT"],
+   "mode": "code",
+   "note": "or pris au pillage et moral gagné par les armées voisines",
+   "cas": [
+    {"nom":"taille 0","entree":{"taille":0},"attendu":{"or":15,"moral":8}},
+    {"nom":"taille 1","entree":{"taille":1},"attendu":{"or":30,"moral":8}},
+    {"nom":"taille 2","entree":{"taille":2},"attendu":{"or":60,"moral":8}},
+    {"nom":"taille 3","entree":{"taille":3},"attendu":{"or":120,"moral":8}}
+   ]
+  },
+  "forts_du_genie": {
+   "origine": ["123 : FK, ftCost"],
+   "mode": "code",
+   "note": "construction par une armée : jours, matériel, or, défense en bataille",
+   "cas": [
+    {"nom":"blockhaus","entree":{"niveau":1},"attendu":{"jours":6,"materiel":8,"or":0,"defense":1.25}},
+    {"nom":"palissade","entree":{"niveau":2},"attendu":{"jours":15,"materiel":20,"or":60,"defense":1.5}},
+    {"nom":"bastion","entree":{"niveau":3},"attendu":{"jours":45,"materiel":40,"or":300,"defense":2}},
+    {"nom":"blockhaus élevé en palissade, 8 régiments","entree":{"niveau":2,"depuis":1,"regiments":8},"attendu":{"jours":12,"materiel":15,"or":60}},
+    {"nom":"blockhaus élevé en palissade, 3 régiments","entree":{"niveau":2,"depuis":1,"regiments":3},"attendu":{"jours":18,"materiel":15,"or":60}},
+    {"nom":"palissade élevé en bastion, 8 régiments","entree":{"niveau":3,"depuis":2,"regiments":8},"attendu":{"jours":37,"materiel":28,"or":264}},
+    {"nom":"palissade élevé en bastion, 3 régiments","entree":{"niveau":3,"depuis":2,"regiments":3},"attendu":{"jours":56,"materiel":28,"or":264}}
+   ]
+  }
+ }
+}

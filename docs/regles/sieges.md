@@ -1,0 +1,98 @@
+# Sièges et contrôle des provinces
+
+Cahier du domaine `sieges` (vague 3, fil S). Règles pures : `jeu/simulation/sieges.gd`. Références : `jeu/tests/references/sieges.json` (16 règles, 171 cas), produites par `node outils/regles/sieges.cjs` (`--verifier` pour contrôler). Test : `jeu/tests/test_sieges.gd`.
+
+## D'où viennent les valeurs
+
+- **Sites secondaires et phases** (mode `code`) : le moteur V190 à V220, `jeu/outils/controle190.cjs`, tourne tel quel dans un bac à sable Node, sur le vrai catalogue de 551 lieux (`lieux180.gd`, `royaume210.gd`) et la vraie projection (bloc 008b). Seuls l'état de la partie, les guerres et les armées sont simulés.
+- **Places** : constantes et durées de chantier lues dans les blocs 043, 045, 050, 058, 075 (mode `code`). La journée de siège, l'assaut, la mine et la reddition négociée sont des empilements de couches dans l'ancien `daily` et l'ancien `odds` : la formule est recopiée dans le script de référence, couche par couche, dans l'ordre de l'ancien jeu (mode `formule`).
+- **Forts du génie** (mode `code`) : table `FK` et `ftCost` du bloc 123.
+
+## Une seule règle
+
+Deux familles de lieux, deux façons de les prendre, sans recouvrement :
+
+| Lieu | Comment il tombe |
+|---|---|
+| Site secondaire : fort (niveau I à III), passage, bourg, village, domaine | Durée fixe, à condition d'être plus nombreux sur place que la garnison, les défenseurs et l'appui |
+| Place (ville de campagne de `lieux.json`, taille 0 à 3) | Siège à quatre choix : attendre, assaut, travaux, lever ; puis le sort de la ville |
+
+## Sites secondaires
+
+| Genre | Poids | Garnison | Jours pour le prendre |
+|---|---:|---:|---:|
+| Ville de campagne | 6 | sa garnison réelle | siège de place |
+| Fort niveau n (1 à 3) | 4 | 50 + 100 n (+100 avec réserve) | 4 + 4 n (+4 avec réserve, −2 si isolé) |
+| Passage | 2 | 50 | 2 |
+| Autre lieu | 1 | 20 | 2 |
+
+- Une armée à l'arrêt ne pèse que sur le site le plus proche, à moins de 4 km. Une armée en marche ne compte pas.
+- Chaque jour, le plus nombreux des ennemis (en guerre avec le détenteur, et avec le souverain de la province ou le souverain lui-même) progresse d'un jour s'il dépasse garnison + défenseurs présents + appui. Sinon le siège recule de deux jours, et se lève à zéro.
+- Appui d'un fort du souverain : 50 hommes si un fort voisin lui est relié (domaine `lignes`), plus 10 par point d'influence amie.
+- Améliorer un fort : 40 or vers le II, 70 or vers le III. Réserve : 10 or, 100 hommes, trois par pays. Place libre et tenue par le joueur obligatoire.
+- La paix rend au souverain les sites occupés ; un investissement sans guerre est levé.
+
+## Phases d'une province
+
+Poids des sites par pays. « Place » = ville de campagne ou fort.
+
+| Phase | Condition | Surcoût mensuel du souverain |
+|---|---|---:|
+| Sûre | tout au souverain, aucun siège | 0 |
+| Contestée | siège, ou contrôle partagé sans majorité étrangère stricte | 0 |
+| Occupée | un pays étranger dépasse 50 % | 1 or |
+| Conquise | au moins 75 % pour ce pays, toutes les places à lui, aucun siège | 2 or |
+
+La phase décrit l'occupation militaire. Elle ne cède pas la province : c'est le domaine `diplomatie` qui le fait à la paix.
+
+## Places : les quatre choix
+
+**Attendre.** Besoin : 5, 15, 30, 60 jours selon la taille (×1,3 arrondi si la garnison rationne). Chaque jour : +1 (+0,5 pour un port que l'assiégeant ne bloque pas), +25 % de ce pas avec une contrevallation, puis +0,15 avec des batteries. La garnison enfermée perd 1 % par jour (0,5 % de plus sous les batteries). Si la garnison est plus forte que les assiégeants ×1,2, le siège gèle (seules les batteries avancent). Au bout : la garnison se rend.
+
+**Assaut.** La chance de l'assaillant en rase campagne est corrigée par les murs (1,35 ; 1,5 ; 1,7 ; 1,9 selon la taille), au carré sur la cote : brèche ×0,7 ; échelles ×0,94 ; gabions ×0,88 ; travaux d'approche ×0,8 (pas contre une bourgade) ; canons de siège ×(1 − 0,12 par pièce, plancher 0,7) ; contre-mur des assiégés ×1,2. Une place vide est emportée sans bataille, au prix de 5, 8, 12 ou 18 % des hommes (×0,7 à 1,3). Victoire : la place tombe, la garnison est perdue. Défaite : on recule.
+
+**Travaux.** Contrevallation 4 jours, circonvallation 8 jours (×0,65 avec un général poliorcète, ×1,4 sous 6 régiments, au moins 1). Machines : échelles (2 j, 6 de matériel), gabions (4 j, 12), approches (8 j, 30), batteries (6 j, 20) ; ×1,5 sous 4 régiments, ×0,7 avec un ingénieur. Mine : 5, 7, 9, 12 jours ; à terme, une contre-mine prête la trouve 3 fois sur 4, sinon la garnison 3 fois sur 10, sinon brèche et siège avancé d'un quart du besoin.
+
+**Lever.** Le siège disparaît ; rien n'est gardé.
+
+## Sort de la ville
+
+- **Négocier** (à tout moment, une fois tous les 10 jours) : chance 0,12 + 0,6 × avancement, +0,15 si les assiégeants sont trois fois plus forts, −0,2 pour un port non bloqué, +0,15 avec brèche, +0,08 avec contrevallation, entre 0,05 et 0,95. La garnison sort libre, la ville est épargnée.
+- **Piller** à la prise : 15, 30, 60, 120 or ; moral +8 aux armées à moins de 8 km ; les peuples voisins s'en souviennent.
+- **Épargner** : les peuples voisins sont rassurés.
+
+## Forts : un seul système à trois niveaux
+
+Les niveaux I, II, III de la V210 donnent la garnison et la durée de siège. Le fort du génie (bloc 123) y est rangé : blockhaus = I, fort à palissade = II, fort bastionné = III. Il donne le chantier d'une armée qui bâtit ou élève le fort, et la défense en bataille à moins de 3 km.
+
+| Niveau | Nom | Chantier à neuf (jours, matériel, or) | Défense |
+|---|---|---|---:|
+| I | Blockhaus | 6, 8, 0 | ×1,25 |
+| II | Fort à palissade | 15, 20, 60 | ×1,5 |
+| III | Fort bastionné | 45, 40, 300 | ×2 |
+
+Élever un fort existant : 60 % du matériel et de l'or du niveau d'avant sont déduits, la moitié de ses jours aussi.
+
+## Choix faits
+
+1. **Le souverain remplace « la France ».** L'ancien moteur ne gérait que les provinces françaises. Ici, chaque province a un souverain (son pays de départ), et les règles valent pour tous les pays. Les références sont faites avec la France.
+2. **Forts du génie : siège à durée fixe.** Le bloc 123 faisait fondre la garnison d'un fort jour après jour. Un fort de colonie suit désormais la même règle que les forts d'Europe (une seule règle).
+3. **Deux prix pour un fort, rangés par usage.** Améliorer une place qu'on tient (ordre de gouvernement) coûte 40 puis 70 or (V210). Une armée qui bâtit sur le terrain paie le chantier du bloc 123. Réversible si Baptiste préfère un seul barème.
+4. **Sortie de la garnison** : c'est une bataille ; elle passera par le domaine `bataille` au temps 2, pas par ce domaine.
+
+## À trancher par Baptiste (recommandation suivie en attendant)
+
+- **Les quatre choix pour le joueur seulement, ou aussi pour l'IA ?** Recommandé : les mêmes commandes pour l'IA (fil IA), avec les mêmes règles.
+- **Machines.** L'ancien jeu en a quatre plus la mine et deux lignes. Recommandé : les garder toutes dans « Travaux », un bouton par chantier, le détail un clic plus loin.
+
+## Écarté
+
+- Stabilité, population et secours des provinces (V221-V230) : à porter avec l'économie des provinces, plus tard.
+- Pertes fiscales des lieux occupés (1 à 3 or par mois) : à brancher sur `economie` au temps 2, avec le surcoût de phase.
+- Vivres locaux près des forts et des passages : domaine `lignes`.
+- Dessin des sièges, camps et mêlées au pied des murs (034, 036-042) : abandonnés (inventaire).
+- Exercices de Normandie et du Cotentin : bancs d'essai de l'ancien jeu.
+
+## Temps 2
+
+État `monde.etat["sieges"]` : sites secondaires par identifiant (seulement nombres et textes), sièges de places en cours. Commandes : assiéger, choisir (attendre, assaut, travaux, lever), sort de la ville, ordre de place. Lecture des forces à l'arrêt par `marche` et `troupes`, guerres par `diplomatie`, coupure et appui par `lignes`, assaut par `bataille`, or par `economie`. Les niveaux de fort de Normandie, Picardie et Île-de-France manquent dans `localites.json` (16 forts codés en dur dans `controle190.cjs`) : à ajouter aux données.
