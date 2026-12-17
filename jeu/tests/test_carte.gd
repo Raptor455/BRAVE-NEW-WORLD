@@ -124,8 +124,10 @@ func test_europe_connexe() -> void:
 	var limite: float = Donnees.lire("marchandises").longitude_des_ameriques
 	var vus := {}
 	var ensembles := {}
-	var ids := Carte.ids().duplicate()
+	var ids := Carte.ids()
 	ids.sort()
+	ids.erase("paris")
+	ids.push_front("paris")
 	for depart in ids:
 		var f := Carte.lieu(depart)
 		if f.origine == "sites" or float(f.lon) <= limite or vus.has(depart):
@@ -140,20 +142,16 @@ func test_europe_connexe() -> void:
 					vus[v] = true
 					file.append(v)
 		ensembles[depart] = taille
-	var continent := 0
-	for d in ensembles.keys():
-		if not ISOLES_EUROPE.has(d):
-			continent += 1
-			ensembles.erase(d)
-	egal(continent, 1, "Ensembles reliés à Paris :")
+	# Paris passe en premier : son ensemble porte son nom, tous les autres sont isolés.
+	verifier(ensembles.get("paris", 0) > 900, "Ensemble de Paris : %d lieux" % ensembles.get("paris", 0))
+	ensembles.erase("paris")
 	var isoles: Array = ensembles.keys()
 	isoles.sort()
 	var attendus: Array = ISOLES_EUROPE.keys()
 	attendus.sort()
 	egal(isoles, attendus, "Ensembles isolés :")
 	for d in ensembles:
-		egal(ensembles[d], ISOLES_EUROPE[d], "Lieux de l'ensemble de %s :" % d)
-	verifier(not ISOLES_EUROPE.has("paris"), "Paris parmi les isolés")
+		egal(ensembles[d], ISOLES_EUROPE.get(d, 0), "Lieux de l'ensemble de %s :" % d)
 
 func test_sauvegarde_ne_garde_que_les_versions() -> void:
 	var p := Partie.new(1607)

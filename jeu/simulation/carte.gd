@@ -82,10 +82,10 @@ static func lieu(id: String) -> Dictionary:
 	_construire()
 	return _lieux.get(id, {})
 
-# Tous les identifiants, dans l'ordre des fichiers.
+# Tous les identifiants, dans l'ordre des fichiers (copie, que l'appelant peut trier).
 static func ids() -> Array:
 	_construire()
-	return _ordre
+	return _ordre.duplicate()
 
 # ---- Graphe des routes ----
 
