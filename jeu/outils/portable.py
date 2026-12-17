@@ -46,7 +46,7 @@ def creer(args):
         "Ce dossier reçoit les exports de campagne (F2). Pour importer une partie,\n"
         "déposez ici une copie sous le nom Importer.json. Conservez l’original.\n"
         "Campagne 1607 solo, hors bataille. Conservez toujours votre original.\n", encoding="utf8")
-    shutil.copyfile(src.parents[1] / "outils" / "carte" / "FORMAT.md", moteur / "Carte-sources.md")
+    shutil.copyfile(src.parent / "outils" / "carte" / "FORMAT.md", moteur / "Carte-sources.md")
     for nom in ["playwright", "playwright-core"]:
         fichiers(args.modules / nom, projet / "node_modules" / nom)
     for dossier in [moteur, projet / "node_modules"]:

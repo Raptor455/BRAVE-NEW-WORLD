@@ -2,25 +2,25 @@
 
 2026-12-16T08:29:56+00:00
 Branche cycle/commandement-v150 · HEAD 525cca8
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/commandement150.gd, prototypes/campagne31/commander.md, prototypes/campagne31/couronnes.gd, prototypes/campagne31/outils/commandement150.cjs, prototypes/campagne31/outils/essai_150.gd, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-commandement150.cjs, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/commandement150.gd, jeu/commander.md, jeu/couronnes.gd, jeu/outils/commandement150.cjs, jeu/outils/essai_150.gd, jeu/outils/portable.py, jeu/outils/simulation.cjs, jeu/outils/valider-commandement150.cjs, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
  M installeur/paquet-godot.py
  M outils/studio/controles.py
- M prototypes/campagne31/couronnes.gd
- M prototypes/campagne31/outils/portable.py
- M prototypes/campagne31/outils/simulation.cjs
- M prototypes/campagne31/outils/valider-armees.cjs
- M prototypes/campagne31/project.godot
-?? prototypes/campagne31/COMMANDER.md
-?? prototypes/campagne31/commandement150.gd
-?? prototypes/campagne31/outils/commandement150.cjs
-?? prototypes/campagne31/outils/essai_150.gd
-?? prototypes/campagne31/outils/valider-commandement150.cjs
+ M jeu/couronnes.gd
+ M jeu/outils/portable.py
+ M jeu/outils/simulation.cjs
+ M jeu/outils/valider-armees.cjs
+ M jeu/project.godot
+?? jeu/COMMANDER.md
+?? jeu/commandement150.gd
+?? jeu/outils/commandement150.cjs
+?? jeu/outils/essai_150.gd
+?? jeu/outils/valider-commandement150.cjs
 ~~~
 
 ## Fait
-État-major F8 en campagne solo, régiments, corps, officiers, missions, réserves, sièges, doctrines et continuité tactique. Guide dans prototypes/campagne31/COMMANDER.md.
+État-major F8 en campagne solo, régiments, corps, officiers, missions, réserves, sièges, doctrines et continuité tactique. Guide dans jeu/COMMANDER.md.
 
 ## Reste
 Équilibrage longue durée et coordination avec la branche artistique.

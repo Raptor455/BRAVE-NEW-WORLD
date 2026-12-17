@@ -2,24 +2,24 @@
 
 2026-12-16T13:05:52+00:00
 Branche cycle/commandement-v150 · HEAD 3548869
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/carrieres.md, prototypes/campagne31/commandement150.gd, prototypes/campagne31/couronnes.gd, prototypes/campagne31/outils/commandement150.cjs, prototypes/campagne31/outils/essai_170.gd, prototypes/campagne31/outils/valider-carrieres170.cjs, prototypes/campagne31/project.godot, prototypes/campagne31/volet160.gd
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/carrieres.md, jeu/commandement150.gd, jeu/couronnes.gd, jeu/outils/commandement150.cjs, jeu/outils/essai_170.gd, jeu/outils/valider-carrieres170.cjs, jeu/project.godot, jeu/volet160.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
  M installeur/paquet-godot.py
  M outils/studio/controles.py
- M prototypes/campagne31/commandement150.gd
- M prototypes/campagne31/couronnes.gd
- M prototypes/campagne31/outils/commandement150.cjs
- M prototypes/campagne31/outils/simulation.cjs
- M prototypes/campagne31/project.godot
- M prototypes/campagne31/volet160.gd
-?? prototypes/campagne31/CARRIERES.md
-?? prototypes/campagne31/outils/essai_170.gd
-?? prototypes/campagne31/outils/valider-carrieres170.cjs
+ M jeu/commandement150.gd
+ M jeu/couronnes.gd
+ M jeu/outils/commandement150.cjs
+ M jeu/outils/simulation.cjs
+ M jeu/project.godot
+ M jeu/volet160.gd
+?? jeu/CARRIERES.md
+?? jeu/outils/essai_170.gd
+?? jeu/outils/valider-carrieres170.cjs
 ~~~
 
 ## Fait
-V161–170. Livrets, carrière, promesses, traditions de levée, discipline, initiative locale et renforts prioritaires. Guide dans prototypes/campagne31/CARRIERES.md.
+V161–170. Livrets, carrière, promesses, traditions de levée, discipline, initiative locale et renforts prioritaires. Guide dans jeu/CARRIERES.md.
 
 ## Reste
 Décision sur la fusion artistique, équilibrage en campagne longue.

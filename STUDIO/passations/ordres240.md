@@ -2,27 +2,27 @@
 
 2026-12-16T17:01:25+00:00
 Branche cycle/europe-v240 · HEAD 71b50e1
-Périmètre réservé prototypes/campagne31/missions200.gd, prototypes/campagne31/outils/missions200.cjs
+Périmètre réservé jeu/missions200.gd, jeu/outils/missions200.cjs
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/EUROPE240.md
-A  prototypes/campagne31/atlas240.gd
-M  prototypes/campagne31/carte160.gd
-A  prototypes/campagne31/europe240.gd
-M  prototypes/campagne31/fronts220.gd
-M  prototypes/campagne31/ligne230.gd
-M  prototypes/campagne31/missions200.gd
-A  prototypes/campagne31/outils/essai_240.gd
-A  prototypes/campagne31/outils/europe240.cjs
-M  prototypes/campagne31/outils/itineraires.cjs
-M  prototypes/campagne31/outils/missions200.cjs
-M  prototypes/campagne31/outils/portable.py
-M  prototypes/campagne31/outils/simulation.cjs
-A  prototypes/campagne31/outils/valider-europe240.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/project.godot
+A  jeu/EUROPE240.md
+A  jeu/atlas240.gd
+M  jeu/carte160.gd
+A  jeu/europe240.gd
+M  jeu/fronts220.gd
+M  jeu/ligne230.gd
+M  jeu/missions200.gd
+A  jeu/outils/essai_240.gd
+A  jeu/outils/europe240.cjs
+M  jeu/outils/itineraires.cjs
+M  jeu/outils/missions200.cjs
+M  jeu/outils/portable.py
+M  jeu/outils/simulation.cjs
+A  jeu/outils/valider-europe240.cjs
+M  jeu/pilote180.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait

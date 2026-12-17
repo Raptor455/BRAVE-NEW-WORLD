@@ -41,7 +41,7 @@ if ! command -v xvfb-run >/dev/null || ! dpkg -s libgl1-mesa-dri >/dev/null 2>&1
   fi
 fi
 
-PROJET="$RACINE/prototypes/campagne31"
+PROJET="$RACINE/jeu"
 if [ -x "$DOSSIER/$NOM" ] && [ -f "$PROJET/project.godot" ] && [ ! -d "$PROJET/.godot/imported" ]; then
   timeout 400 "$DOSSIER/$NOM" --headless --path "$PROJET" --import >/dev/null 2>&1 \
     || echo "Import du projet Godot incomplet." >&2

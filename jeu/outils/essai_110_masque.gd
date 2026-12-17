@@ -1,6 +1,6 @@
 # Requiert BNW_PROFIL_ISOLE=oui, APPDATA et LOCALAPPDATA dédiés au test,
 # BNW_MESURES pointant vers un dossier de sortie existant et le moteur local.
-# Godot --path prototypes/campagne31 --resolution 1600x900 --position -29000,-28000 --max-fps 200 --script res://outils/essai_110_masque.gd
+# Godot --path jeu --resolution 1600x900 --position -29000,-28000 --max-fps 200 --script res://outils/essai_110_masque.gd
 extends "res://outils/essai_armees.gd"
 
 func photo(ville: String,z: float,nom: String):

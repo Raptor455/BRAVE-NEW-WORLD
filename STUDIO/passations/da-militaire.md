@@ -2,7 +2,7 @@
 
 2026-12-16T08:52:25+00:00
 Branche art/da-militaire · HEAD 8f77a21
-Périmètre réservé prototypes/campagne31/armees.gd, prototypes/campagne31/art_militaire, prototypes/campagne31/bataille.gd
+Périmètre réservé jeu/armees.gd, jeu/art_militaire, jeu/bataille.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

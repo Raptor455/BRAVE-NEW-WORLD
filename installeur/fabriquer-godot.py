@@ -11,7 +11,7 @@ from urllib.request import urlopen
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTILS = ROOT / 'prototypes/campagne31/outils'
+OUTILS = ROOT / 'jeu/outils'
 INSTALL = ROOT / 'installeur'
 
 

@@ -11,7 +11,7 @@ name: Contrôle du jeu
 on:
   push:
     branches: [main]
-    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', 'prototypes/campagne31/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
+    paths: ['*.html', 'carte/**', 'src/**', 'outils/**', 'installeur/**', 'jeu/**', VERSION.txt, .github/workflows/controle.yml, .github/workflows/installeur.yml]
   # Sans filtre de chemins : le passage « controle » est exigé par la protection de main, il doit donc
   # exister sur chaque PR, même si elle ne touche que la documentation.
   pull_request:

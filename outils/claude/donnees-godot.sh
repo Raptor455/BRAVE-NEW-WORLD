@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Récupère les données de carte Godot (dossier ignoré prototypes/campagne31/donnees)
+# Récupère les données de carte Godot (dossier ignoré jeu/donnees)
 # depuis le dernier artefact « donnees-godot » du flux GitHub Godot sur main.
 # Sert aux captures dans une session sans Chromium : la carte s'affiche, sans moteur
 # de campagne (mode atlas). Pour une capture avec la campagne complète, utiliser la CI.
 set -euo pipefail
 RACINE="$(git rev-parse --show-toplevel)"
-CIBLE="$RACINE/prototypes/campagne31/donnees"
+CIBLE="$RACINE/jeu/donnees"
 DEPOT="${BNW_DEPOT:-Raptor455/BRAVE-NEW-WORLD}"
 BRANCHE="${1:-main}"
-if [ -d "$CIBLE" ] && [ -n "$(ls -A "$CIBLE")" ]; then
+if [ -f "$CIBLE/monde.json" ]; then
   echo "Données déjà présentes : $CIBLE"; exit 0
 fi
 id=$(gh api "repos/$DEPOT/actions/artifacts?name=donnees-godot&per_page=30" \

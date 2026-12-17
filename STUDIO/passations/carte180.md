@@ -2,23 +2,23 @@
 
 2026-12-16T14:43:32+00:00
 Branche cycle/carte-pilote-v180 · HEAD 5776c4b
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/bourgs180.gd, prototypes/campagne31/campagne.gd, prototypes/campagne31/carte160.gd, prototypes/campagne31/carte180.md, prototypes/campagne31/lieux180.gd, prototypes/campagne31/outils/essai_180.gd, prototypes/campagne31/pilote180.gd, prototypes/campagne31/project.godot, prototypes/campagne31/sources180.md, prototypes/campagne31/terrain.gd
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/bourgs180.gd, jeu/campagne.gd, jeu/carte160.gd, jeu/carte180.md, jeu/lieux180.gd, jeu/outils/essai_180.gd, jeu/pilote180.gd, jeu/project.godot, jeu/sources180.md, jeu/terrain.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/CARTE180.md
-A  prototypes/campagne31/SOURCES180.md
-A  prototypes/campagne31/bourgs180.gd
-M  prototypes/campagne31/campagne.gd
-M  prototypes/campagne31/carte160.gd
-M  prototypes/campagne31/cartographe.gd
-A  prototypes/campagne31/lieux180.gd
-A  prototypes/campagne31/outils/essai_180.gd
-M  prototypes/campagne31/outils/itineraires.cjs
-A  prototypes/campagne31/outils/valider-localites180.cjs
-A  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/project.godot
+A  jeu/CARTE180.md
+A  jeu/SOURCES180.md
+A  jeu/bourgs180.gd
+M  jeu/campagne.gd
+M  jeu/carte160.gd
+M  jeu/cartographe.gd
+A  jeu/lieux180.gd
+A  jeu/outils/essai_180.gd
+M  jeu/outils/itineraires.cjs
+A  jeu/outils/valider-localites180.cjs
+A  jeu/pilote180.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait
