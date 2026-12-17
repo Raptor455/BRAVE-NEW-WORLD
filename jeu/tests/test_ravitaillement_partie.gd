@@ -67,6 +67,18 @@ func test_hors_de_ses_terres_l_armee_fond() -> void:
 		var perdus := avant - Troupes.effectif(p.monde, id)
 		verifier(perdus >= avant * 0.0012 * 5 - 1e-6, "Affamée : au moins 0,6 %% d’hommes perdus par jour (%.1f sur %.0f)" % [perdus, avant])
 
+func test_regain_chez_soi() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var plein := Troupes.effectif(p.monde, sully)
+	Troupes.pertes(p.monde, sully, plein * 0.1)
+	var avant := Troupes.effectif(p.monde, sully)
+	p.jouer(JOUR)
+	verifier(absf(Troupes.effectif(p.monde, sully) - minf(plein, avant + plein * 0.006)) < 1e-6,
+		"Au repos chez soi, 0,6 %% de l'effectif plein revient (%.1f)" % (Troupes.effectif(p.monde, sully) - avant))
+	p.jouer(30 * JOUR)
+	verifier(Troupes.effectif(p.monde, sully) > avant, "Un mois plus tard, l'armée s'est refaite")
+
 func test_bagages() -> void:
 	var p := Partie.new(1)
 	var sully := _armee_de(p, "Sully")

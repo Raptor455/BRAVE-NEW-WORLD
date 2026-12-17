@@ -22,6 +22,8 @@ const CONVOI_KM_JOUR := 18           # vitesse d'un convoi
 const CONVOI_CHARGE := 250           # rations au plus par convoi
 const LIGNE_KM := 260                # portée d'une ligne de ravitaillement
 const PART_FOURRAGE := 0.7           # on fourrage en passant sous 70 % des vivres
+const REGAIN_CHEZ_SOI := 0.006       # part de l'effectif plein regagnée par jour au repos chez soi
+const REGAIN_GARNISON := 0.012
 const SEUIL_DISSOLUTION := 0.1       # un régiment sous 10 % de son effectif plein est dissous
 
 # Situations d'une armée pour la journée.
@@ -120,11 +122,17 @@ static func _journee(monde, id: String, saison: String) -> void:
 	var r := consommation_jour(n, f["bagages"], f["vivres"], s["situation"], s["route"], {}, ration)
 	f["vivres"] = r["vivres"]
 	f["affamee"] = r["affamee"]
+	# Au repos chez soi : les hommes rejoignent (0,6 % de l'effectif plein par jour, 1,2 % en garnison).
+	var chez_soi: bool = s["situation"] == CHEZ_SOI or s["situation"] == GARNISON
+	f["pertes"] = 0.0
+	if chez_soi:
+		if not s["en_marche"]:
+			Troupes.regagner(monde, id, REGAIN_GARNISON if s["situation"] == GARNISON else REGAIN_CHEZ_SOI)
+		return
 	# Usure : la saison du calendrier, comme l'ancien jeu (bloc 020).
 	var hommes := Troupes.effectif(monde, id)
-	var reste := usure_jour(hommes, hommes, s["situation"] == CHEZ_SOI or s["situation"] == GARNISON,
-		s["en_marche"], s["situation"] == GARNISON, s["situation"] == PAR_MER, not r["affamee"], s["col"],
-		saison, s["terrain"])
+	var reste := usure_jour(hommes, hommes, false, s["en_marche"], false, s["situation"] == PAR_MER,
+		not r["affamee"], s["col"], saison, s["terrain"])
 	var pertes := maxf(0.0, hommes - reste) * multiplicateur_usure(s["en_marche"], s["allure"], false, s["fatigue"], false)
 	f["pertes"] = pertes
 	if pertes > 0.0:
