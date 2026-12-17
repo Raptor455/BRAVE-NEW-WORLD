@@ -71,14 +71,14 @@ Le chiffre 26 correspond aux boutons de `entete()` et `navigation()` de `etat_ma
 | Atlas · J | Menu Carte (8) (J gardée) |
 | Auto/Relief/Pays · M | Menu Carte (8) |
 | Routes · V | Menu Carte (8) (V gardée) |
-| Mesure · D | Menu Carte (8). Proposition : la touche D passe à la Diplomatie, et la mesure n'a plus de touche (R est prise par la reprise). À trancher |
+| Mesure · D | Menu Carte (8). Décidé : la touche D passe à la Diplomatie, et la mesure n'a plus de touche (R est prise par la reprise) |
 | Loupe | Loupe (9) |
 | Pays, Provinces · Z, Région, Local, Fronts | Menu Carte (8) ; Région et Local suivent le zoom, sans bouton |
 | Missions · W | Menu Carte (8) (W gardée) |
 | Marine · N | Ce n'est pas une vue : N donne le commandement des escadres. Il passe dans Armées (3), onglet Escadres (N gardée) |
 | Étapes · E, Pluie | Menu Carte (8) (E gardée) |
 | −, + | (10), (11) |
-| Europe, Paris, Rouen, Lyon | Proposition : supprimés, on va à une ville par la recherche (9) ; A recentre toujours sur l'Europe. Les touches P, O, L pourraient être libérées ou rester. À trancher |
+| Europe, Paris, Rouen, Lyon | Décidé : supprimés, avec les touches P, O, L. On va à une ville par la recherche (9) ; A recentre toujours sur l'Europe |
 | État-major | Armées (3) |
 | Recruter | Panneau de l'armée choisie (T gardée) |
 | Cartes d'armée (une par armée) | Lignes de la liste des armées (contenu, pas boutons) |
@@ -182,7 +182,7 @@ Pour les nations amérindiennes, les actes 2 à 5 deviennent : Guerre ou paix, T
 1. Réaliser les trois écrans dans `jeu/affichage/`, après l'architecture (fil A). Les maquettes donnent les tailles : barre du haut de 70 px, volets de 450 × 786 px, outils de carte en bas à droite.
 2. Fusionner `conseil.gd`, `couronnes.gd` et `volet160.gd` en une seule fenêtre Gouvernement, et y réunir les commandes qu'elles envoient déjà.
 3. Prendre les captures après, au même cadrage que les captures avant, et vérifier le compte des boutons.
-4. À trancher par Baptiste : la touche D pour la Diplomatie (aujourd'hui la Mesure, que `controle.gd` utilise aussi et qu'il faudra adapter) ; la suppression des boutons de ville et des touches P, O, L ; l'onglet Royaume, qui réunit beaucoup de choses.
+4. Décisions de Baptiste (17 décembre 2026) : la touche D passe à la Diplomatie (adapter `controle.gd`, qui appuie sur D pour la mesure) ; les boutons Paris, Rouen, Lyon et les touches P, O, L sont supprimés ; l'onglet Royaume est gardé tel quel pour l'instant.
 
 ## Refaire les images
 
