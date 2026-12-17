@@ -20,7 +20,7 @@ Deux files indépendantes, une PR à la fois dans chacune, car les retouches d'u
 - **File figurines** : 1 (netteté), 2 (gestes), 3 (uniformes), 4 (feu). Les trois premières régénèrent les mêmes planches : dessiner les gestes une fois sur la France avant de décliner neuf puissances évite de tout refaire. Elles portent sur la revue et le tableau des Deux-Ponts. La 4 attend que la bataille tourne dans la simulation Godot, et c'est elle qui amène figurines, gestes et habillages en bataille.
 - **File carte** : 5, puis 6. Les deux modifient `relief.gdshader`.
 
-Aucune ne démarre avant la fusion du renommage en `jeu/` et du squelette de simulation. Les chemins des briefs sont écrits avec `jeu/` ; avant cette fusion, le même dossier s'appelle `prototypes/campagne31/`. Les scripts numérotés (`regiment04.gd`, `champ07.gd`) seront fusionnés sous des noms stables : retrouver le fichier par le nom de fonction cité (`grep -rn "func habiller" jeu/`).
+Le renommage en `jeu/` est sur main depuis le 17 décembre 2026 (PR 93) ; aucune retouche ne démarre avant la fusion du squelette de simulation (A2). Les scripts numérotés (`regiment04.gd`, `champ07.gd`) seront fusionnés sous des noms stables : retrouver le fichier par le nom de fonction cité (`grep -rn "func habiller" jeu/`).
 
 ## Consignes communes aux six briefs
 
