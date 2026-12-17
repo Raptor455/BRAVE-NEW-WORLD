@@ -1,7 +1,7 @@
 {
  "version": 1,
  "sources": [
-  "lieux180.gd (Normandie, Picardie, Île-de-France ; repères dans SOURCES180.md)",
+  "lieux180.gd et pilote180.gd (Normandie, Picardie, Île-de-France ; repères dans SOURCES180.md)",
   "royaume210.gd (reste du royaume ; SOURCES210.md)",
   "atlas240.gd (Europe hors de France ; EUROPE250.md)",
   "Positions approximatives choisies à la main. Les provinces sont des regroupements de jeu, pas des limites historiques exactes."
@@ -25,7 +25,7 @@
  "regions_de_france": {
   "normandie": "Normandie",
   "picardie": "Picardie",
-  "iledefrance": "Île-de-France",
+  "ile": "Île-de-France",
   "bretagne": "Bretagne",
   "loire": "Val de Loire",
   "poitou": "Poitou et Aunis",
@@ -39,6 +39,7 @@
   "provence": "Provence",
   "dauphine": "Dauphiné"
  },
+ "genres": {"chef":"Ville de campagne","ville":"Ville","bourg":"Bourg","village":"Village","pont":"Passage","domaine":"Exploitation"},
  "lieux": [
   {"id":"cherbourg","nom":"Cherbourg","lon":-1.622,"lat":49.638,"pays":"fra","region":"normandie","province":"Cotentin","genre":"ville","bien":"Pêche"},
   {"id":"valognes","nom":"Valognes","lon":-1.47,"lat":49.508,"pays":"fra","region":"normandie","province":"Cotentin","genre":"bourg","bien":"Draps"},

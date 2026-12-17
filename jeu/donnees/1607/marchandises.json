@@ -11,7 +11,16 @@
   "argent": {"nom":"Argent","unite":"barres","prix":5,"volume_de_saturation":900,"couleur":"#c9ccd2","description":"Barres et piastres des mines du Mexique et du Pérou.","vendue_en_europe":true,"production":2.2},
   "morue": {"nom":"Morue","unite":"quintaux","prix":1.2,"volume_de_saturation":320,"couleur":"#9fb4bc","description":"Pêche des bancs de Terre-Neuve et des côtes du Nord.","vendue_en_europe":true,"production":1.6},
   "bois": {"nom":"Bois","unite":"cargaisons","prix":0.7,"volume_de_saturation":420,"couleur":"#6d7a3a","description":"Mâts, merrains, bois de teinture du Brésil.","vendue_en_europe":true,"production":0.9},
-  "manuf": {"nom":"Produits d'Europe","unite":"balles","prix":1.5,"volume_de_saturation":0,"couleur":"#b04a3a","description":"Étoffes, haches, chaudrons, fusils : ce que réclament colons et nations.","vendue_en_europe":false}
+  "manuf": {
+   "nom": "Produits d'Europe",
+   "nom_en_phrase": "produits d'Europe",
+   "unite": "balles",
+   "prix": 1.5,
+   "volume_de_saturation": 0,
+   "couleur": "#b04a3a",
+   "description": "Étoffes, haches, chaudrons, fusils : ce que réclament colons et nations.",
+   "vendue_en_europe": false
+  }
  },
  "production_par_taille": [1.2,2.5,4,6],
  "longitude_des_ameriques": -25,

@@ -10,7 +10,7 @@ node outils/donnees/extraire.cjs --verifier    # échoue si un fichier ne corres
 godot --headless -s outils/donnees/verifier_godot.gd   # charge chaque fichier dans Godot
 ```
 
-Le vérificateur contrôle aussi les renvois (capitales, lieux des armées, ports des flottes, villages des nations, routes), les doublons, l'absence de termes antiques et la taille (moins de 1 Mo par fichier).
+Le vérificateur contrôle aussi les renvois (capitales, lieux des armées, ports des flottes, villages, amis et rivaux des nations, pays et régions des localités, routes), les doublons, l'absence de termes antiques et la taille (moins de 1 Mo par fichier).
 
 ## Règles communes
 
@@ -28,7 +28,7 @@ Le vérificateur contrôle aussi les renvois (capitales, lieux des armées, port
 | `relations` | Relations de départ autres que la paix ordinaire : `a`, `b`, `etat` (`paix` signée, `alliance`). Aucune guerre au printemps 1607. |
 | `armees` | Armées de départ : `puissance`, `lieu`, `regiments` (nombre), `general`, `moral` (si imposé), `composition` (type d'unité et nombre, si imposée ; sinon l'armée type de `effectifs.json`). |
 | `flottes` | Flottes de départ : `puissance`, `port`, `nom`, `navires` (type et nombre : `galion`, `fregate`, `flute`, `sloop`). |
-| `etats_neutres` | États d'Europe non jouables : `nom`, `lieux` (nombre de lieux tenus), `reste_neutre` (vrai à partir de 3 lieux : l'État ne se rallie pas en bloc). |
+| `etats_neutres` | États d'Europe non jouables : `nom`, `couleur`, `lieux` (nombre de lieux tenus), `reste_neutre` (vrai à partir de 3 lieux : l'État ne se rallie pas en bloc). |
 | `liens_de_couronne` | Les quatre liens possibles entre une compagnie et une couronne, avec leur libellé. |
 
 ## lieux.json
@@ -40,6 +40,7 @@ Les lieux de la carte du monde, Europe et Amériques.
 | `tailles`, `genres` | Légendes des codes ci-dessous. |
 | `lieux` | Lieux existant au printemps 1607 : `id`, `nom`, `lon`, `lat`, `maitre` (puissance, État neutre ou nation amérindienne), `taille` (0 à 3), `port`, `fondation` (année, négative avant notre ère, `null` si inconnue), `genre` (`v`, `f`, `c`, `m`, `n`), `note`. |
 | `sites` | Lieux fondés de 1608 à 1713, à fonder en cours de partie : `id`, `nom`, `lon`, `lat`, `fondateur` historique, `taille` visée, `port`, `annee`, `genre`, `pres` (lieu existant à moins de 15 km, s'il y en a un), `note`. |
+| `liaisons_maritimes`, `detroits` | Paires d'identifiants de lieux reliés par une route de mer habituelle ou par un détroit. |
 | `regions` | Noms de régions de 1607 à écrire sur la carte : `nom`, `lon`, `lat`. |
 
 ## localites.json
@@ -50,6 +51,7 @@ Le réseau détaillé de la campagne en Europe (version V250 du projet Godot) : 
 |---|---|
 | `pays` | Identifiant et nom des pays couverts. |
 | `regions_de_france` | Identifiant et nom des régions de France. |
+| `genres` | Légende des genres de lieux. |
 | `lieux` | `id`, `nom`, `lon`, `lat`, `pays`, `region` (France seulement), `province`, `genre` (`chef`, `ville`, `bourg`, `village`, `domaine`, `pont`), `bien` (production ou rivière), `fort` (niveau 0 à 3 ; absent pour la Normandie, la Picardie et l'Île-de-France, pas encore renseignées). |
 | `routes` | Chaînes d'identifiants. Chaque paire voisine est une liaison dans les deux sens. Une liaison n'est pas une autorisation de marche. |
 
@@ -75,7 +77,7 @@ Les quinze familles de noms de villages amérindiens.
 
 | Champ | Contenu |
 |---|---|
-| `marchandises` | Par identifiant : `nom`, `unite`, `prix` de base en Europe, `volume_de_saturation` (volume qui fait baisser le prix d'un tiers environ, 0 = sans effet), `couleur`, `description`, `vendue_en_europe`, `production` (multiplicateur). |
+| `marchandises` | Par identifiant : `nom`, `nom_en_phrase` (si le nom s'écrit autrement dans une phrase), `unite`, `prix` de base en Europe, `volume_de_saturation` (volume qui fait baisser le prix d'un tiers environ, 0 = sans effet), `couleur`, `description`, `vendue_en_europe`, `production` (multiplicateur). |
 | `production_par_taille` | Production mensuelle de base selon la taille du lieu (0 à 3). |
 | `longitude_des_ameriques` | À l'ouest de cette longitude, un lieu est aux Amériques. |
 | `mines_d_argent` | `nom`, `lon`, `lat`. Un lieu proche produit de l'argent. |
@@ -87,13 +89,14 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 
 | Champ | Contenu |
 |---|---|
-| `unites` | Par identifiant : `nom`, `hommes` (effectif historique), `cout`, `genre` (infanterie, tirailleurs, cavalerie, cavalerie légère, artillerie), `garnison` (vrai : ne quitte pas ses murs). |
-| `armees_types` | Par puissance, et `ind` pour les nations amérindiennes : `composition` (type d'unité et poids). |
+| `unites` | Par identifiant : `nom`, `hommes` (effectif historique ; une batterie compte ses servants), `cout`, `genre` (infanterie, tirailleurs, cavalerie, cavalerie légère, artillerie), `garnison` (vrai : ne quitte pas ses murs). |
+| `armees_types` | Par puissance, et `ind` pour les nations amérindiennes : `nom`, `composition` (type d'unité et poids). |
 | `echelle_des_hommes_mobilisables` | Multiplicateur des hommes mobilisables d’une ville, à la même échelle que les régiments (0,5 : moitié de l’ancienne mesure). |
 | `plafond_regiments_ia`, `plafond_en_guerre` | Régiments de campagne que l'ordinateur peut solder en paix, et multiplicateur en guerre. |
 
 ## Ce qui n'est pas ici
 
 - Les blocs 218 et 222 (chambres, couronnes) ne contiennent que des règles, hormis les libellés des liens de couronne. Elles relèvent de l'inventaire des mécaniques.
-- Les blocs 113 et 163 sont des fonctions de branchement et de reprise des sauvegardes. Seule la règle des États neutres en est tirée.
+- Les blocs 113 et 163 sont surtout des fonctions de branchement et de reprise des sauvegardes. En sont tirées : les liaisons de mer, la couleur et la règle des États neutres.
+- Deux commandants de départ espagnols, le comte de Fuentes et le comte de Benavente, ne figurent pas dans la liste `generaux` : c'est ainsi dans la source.
 - Les unités, les pirates et les textes de l'Antiquité sont écartés.

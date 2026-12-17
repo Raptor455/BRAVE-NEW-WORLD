@@ -4,6 +4,7 @@
   "src/campagne/100-scenario-1607-lieux.part (BNW_P)",
   "src/campagne/101-scenario-1607-depart.part (GEN, BNW_REL, BNW_ARMEES, BNW_FLOTTES, BNW_SUB, BNW_TXT)",
   "src/campagne/110-lieux-1607.part (LIEUX_NEUTRES)",
+  "src/campagne/113-lieux-1607-branchement.part (couleur des États neutres)",
   "src/campagne/163-lieux-reprise.part (règle des États neutres d'au moins 3 villes)",
   "src/campagne/222-couronnes.part (statuts des liens avec une couronne)",
   "Repères cités dans le code : cessez-le-feu Espagne–Provinces-Unies du 24 avril 1607, trêve de Douze Ans (1609), Union ibérique depuis 1580, paix de Vervins (1598) et de Londres (1604)."
@@ -136,21 +137,21 @@
   {"puissance":"dan","port":"copenhague","nom":"Flotte du Sund","navires":{"galion":4,"fregate":3}}
  ],
  "etats_neutres": {
-  "emp": {"nom":"Saint-Empire","lieux":38,"reste_neutre":true},
-  "pol": {"nom":"Pologne-Lituanie","lieux":2,"reste_neutre":false},
-  "sav": {"nom":"Savoie","lieux":6,"reste_neutre":true},
-  "vni": {"nom":"Venise","lieux":8,"reste_neutre":true},
-  "sui": {"nom":"Cantons suisses","lieux":7,"reste_neutre":true},
-  "mar": {"nom":"Maroc saadien","lieux":1,"reste_neutre":false},
-  "pap": {"nom":"États pontificaux","lieux":7,"reste_neutre":true},
-  "tos": {"nom":"Toscane","lieux":4,"reste_neutre":true},
-  "gen": {"nom":"Gênes","lieux":3,"reste_neutre":true},
-  "man": {"nom":"Mantoue","lieux":1,"reste_neutre":false},
-  "par": {"nom":"Parme","lieux":2,"reste_neutre":false},
-  "mod": {"nom":"Modène","lieux":2,"reste_neutre":false},
-  "luc": {"nom":"Lucques","lieux":1,"reste_neutre":false},
-  "urb": {"nom":"Urbin","lieux":2,"reste_neutre":false},
-  "lor": {"nom":"Lorraine","lieux":1,"reste_neutre":false}
+  "emp": {"nom":"Saint-Empire","couleur":[140,140,140],"lieux":38,"reste_neutre":true},
+  "pol": {"nom":"Pologne-Lituanie","couleur":[140,140,140],"lieux":2,"reste_neutre":false},
+  "sav": {"nom":"Savoie","couleur":[140,140,140],"lieux":6,"reste_neutre":true},
+  "vni": {"nom":"Venise","couleur":[140,140,140],"lieux":8,"reste_neutre":true},
+  "sui": {"nom":"Cantons suisses","couleur":[140,140,140],"lieux":7,"reste_neutre":true},
+  "mar": {"nom":"Maroc saadien","couleur":[140,140,140],"lieux":1,"reste_neutre":false},
+  "pap": {"nom":"États pontificaux","couleur":[140,140,140],"lieux":7,"reste_neutre":true},
+  "tos": {"nom":"Toscane","couleur":[140,140,140],"lieux":4,"reste_neutre":true},
+  "gen": {"nom":"Gênes","couleur":[140,140,140],"lieux":3,"reste_neutre":true},
+  "man": {"nom":"Mantoue","couleur":[140,140,140],"lieux":1,"reste_neutre":false},
+  "par": {"nom":"Parme","couleur":[140,140,140],"lieux":2,"reste_neutre":false},
+  "mod": {"nom":"Modène","couleur":[140,140,140],"lieux":2,"reste_neutre":false},
+  "luc": {"nom":"Lucques","couleur":[140,140,140],"lieux":1,"reste_neutre":false},
+  "urb": {"nom":"Urbin","couleur":[140,140,140],"lieux":2,"reste_neutre":false},
+  "lor": {"nom":"Lorraine","couleur":[140,140,140],"lieux":1,"reste_neutre":false}
  },
  "liens_de_couronne": {"service":"Service permanent","protection":"Protectorat","vassal":"Vassalité","regiment":"Corps royal"}
 }

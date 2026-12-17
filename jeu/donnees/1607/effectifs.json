@@ -2,6 +2,7 @@
  "version": 1,
  "sources": [
   "src/campagne/002-regiments.part (UT : unités Pike & Shot seulement)",
+  "src/campagne/075-genie-materiel-ponts-machines-et-defense.part (MEN_K : échelle des effectifs, gardée par l'artillerie)",
   "src/campagne/168-effectifs-1607.part (EFF_1607, EFF_POP, EFF_PLAFOND, EFF_GUERRE : effectifs historiques, choix de Baptiste)",
   "src/campagne/092-pike-shot-campagne.part (PS_ARMEE : armées types vers 1640-1700)",
   "Repères du code : régiment de ligne de 1 200 hommes (dix compagnies de 120), tercio de 1 500, compagnie de garnison de 240, milice bourgeoise de 120, compagnie franche de 120 outre-mer."
@@ -16,8 +17,8 @@
   "reitres": {"nom":"Reîtres","hommes":500,"cout":65,"genre":"cavalerie"},
   "chevleg": {"nom":"Chevau-légers","hommes":600,"cout":60,"genre":"cavalerie"},
   "dragons": {"nom":"Dragons","hommes":600,"cout":55,"genre":"cavalerie légère"},
-  "canleg": {"nom":"Canons légers","hommes":12,"cout":90,"genre":"artillerie"},
-  "canlourd": {"nom":"Canons lourds","hommes":16,"cout":140,"genre":"artillerie"},
+  "canleg": {"nom":"Canons légers","hommes":48,"cout":90,"genre":"artillerie"},
+  "canlourd": {"nom":"Canons lourds","hommes":64,"cout":140,"genre":"artillerie"},
   "guerriers": {"nom":"Guerriers amérindiens","hommes":600,"cout":35,"genre":"tirailleurs"},
   "tireurs": {"nom":"Tireurs amérindiens","hommes":600,"cout":45,"genre":"tirailleurs"},
   "cgarn": {"nom":"Compagnie de garnison","hommes":240,"cout":54,"genre":"infanterie","garnison":true},
