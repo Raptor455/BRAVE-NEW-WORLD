@@ -8,7 +8,7 @@
  "note": "Calendrier du jeu : mois de 30 jours. Un 31 tombe le 30. « camp_a » déclare la guerre à « camp_b ». « theatre » : lieux où la guerre se joue quand un État neutre y est mêlé.",
  "depart": {
   "treves": [
-   {"a": "esp", "b": "hol", "fin": "1609-04-09", "nom": "cessez-le-feu d'avril 1607"}
+   {"a": "esp", "b": "hol", "fin": "1609-04-09", "nom": "suspension d'armes d'avril 1607"}
   ],
   "unions": [
    {"chef": "esp", "cadet": "por", "fin": "1640-12-01", "nom": "Union ibérique"}
