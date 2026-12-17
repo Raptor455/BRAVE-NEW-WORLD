@@ -153,12 +153,22 @@ func test_rencontre_d_armees_ennemies() -> void:
 	# Pas de guerre ouverte au 1er mars 1607 : on en pose une pour l'essai.
 	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
 	var g := {"a": "fra", "b": "esp"}
-	var a := _essai(p, "paris", g.a)
 	var b := _essai(p, "amiens", g.b)
 	var c := _essai(p, "amiens", g.a)
+	var vue := false
+	for i in 64:
+		p.pas()
+		if Marche.rencontres(p.monde).has([b, c]) or Marche.rencontres(p.monde).has([c, b]):
+			vue = true
+			break
+	verifier(vue, "Ennemis dans la même ville")
+	# La rencontre ouvre une bataille (domaine bataille) : la suite se joue sur une autre partie.
+	p = Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := _essai(p, "paris", g.a)
+	b = _essai(p, "amiens", g.b)
 	p.jouer(64)
 	verifier(not Marche.rencontres(p.monde).has([a, b]), "Pas encore de rencontre")
-	verifier(Marche.rencontres(p.monde).has([b, c]) or Marche.rencontres(p.monde).has([c, b]), "Ennemis dans la même ville")
 	egal(_ordre(p, "marcher", "ia:" + g.a, {"armee": a, "vers": "amiens"}), "", "Ordre :")
 	_jusqu_a_l_arrivee(p, a, 64 * 60)
 	verifier(Marche.rencontres(p.monde).has([a, b]), "Rencontre à l'arrivée")
