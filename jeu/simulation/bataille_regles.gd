@@ -27,12 +27,14 @@ const JAMAIS := -1.0e9
 
 # Nouvelle bataille. terrain : {collines: [{x, y, r}], forets: [{x, y, r}]}.
 # graine : hasard propre à la bataille. tirage >= 0 fixe chaque tirage (tests).
-static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = -1.0) -> Dictionary:
+# deroute_generale : false pour la règle de base des références (jusqu'au dernier carré).
+static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = -1.0, deroute_generale := true) -> Dictionary:
 	var b := {
 		"temps": 0.0, "carres": [], "projectiles": [], "fumee": [], "forts": [],
 		"vent": {"x": 0.0, "y": 0.0}, "fumee_t": 0.0, "fin": null,
 		"terrain": {"collines": terrain.get("collines", []), "forets": terrain.get("forets", [])},
 		"hasard": graine & 0xFFFFFFFF, "tirage": tirage, "_mel": -1, "_proj": null,
+		"generale": {"active": deroute_generale, "camp": -1, "t": 0.0},
 	}
 	var a := hasard(b) * PI * 2.0
 	var s := 1.5 + hasard(b) * 2.0
@@ -54,6 +56,7 @@ static func charger(d: Dictionary) -> Dictionary:
 	b["_fg"] = null
 	# Un texte JSON simple ne distingue pas entiers et réels : on rend leur type aux entiers.
 	b.hasard = int(b.hasard)
+	b.generale.camp = int(b.generale.camp)
 	if b.fin != null:
 		b.fin.vainqueur = int(b.fin.vainqueur)
 	for u in b.carres:
@@ -143,7 +146,7 @@ static func _carre_neuf(b: Dictionary, camp: int, type: String, role: String, x:
 		"carac": "", "veut_carac": t.caracole, "carac_cible": -1, "carac_s": 0.0, "carac_o": 0.0, "carac_x": null, "carac_retour": null,
 		"a_cheval": t.dragons, "arret_t": 0.0, "remonte_t": 0.0, "fumee": 0.0, "fatigue": 0.0, "tenue": "",
 		"tir_t": JAMAIS, "mouv_t": -99.0, "contacts_choc": 0, "vise": null, "cap_fuite": null, "fuite_droit": false,
-		"soutien_t": null, "soutien": 0,
+		"soutien_t": null, "soutien": 0, "engages": -1.0,
 	}
 	b.carres.append(u)
 	return u
