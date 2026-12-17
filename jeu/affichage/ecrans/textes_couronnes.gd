@@ -48,7 +48,7 @@ const T := {
 	"mode_pays": "Réservé au mode couronne : une compagnie n'a pas de diplomatie propre. Sa faveur monte avec les contrats remplis.",
 	"pas_branche": "Attend le domaine de la diplomatie.",
 	"pas_branche_n": "Attend le domaine des nations amérindiennes.",
-	"faveur": "faveur %d",
+	"faveur": "faveur %+d %s",
 	"faveur_inconnue": "faveur —",
 	"faveur_aide": "Faveur de votre compagnie auprès de cette cour : elle s'affichera quand la diplomatie sera branchée.",
 	"etats": {"paix": "en paix", "alliance": "alliée", "treve": "en trêve", "guerre": "en guerre"},

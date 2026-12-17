@@ -76,6 +76,14 @@ static func guerres(monde) -> Array:
 			"debut": monde.DOMAINES.diplomatie.date_echeance(int(debut)) if debut is int or debut is float else str(debut)})
 	return liste
 
+# « Estimée », « Méfiante »… si le domaine le dit, sinon "".
+static func niveau_faveur(monde, n: int) -> String:
+	if _dip(monde).is_empty() or _domaine(monde, "diplomatie", "niveau_faveur") == null:
+		return ""
+	var textes = monde.DOMAINES.diplomatie.get_script_constant_map().get("T")
+	var niveau := str(monde.DOMAINES.diplomatie.niveau_faveur(n))
+	return str(textes.NIVEAUX_FAVEUR.get(niveau, niveau)) if textes != null and "NIVEAUX_FAVEUR" in textes else niveau
+
 # null tant que le domaine de la diplomatie ne la calcule pas.
 static func faveur(monde, compagnie: String, puissance: String):
 	var e := _dip(monde)

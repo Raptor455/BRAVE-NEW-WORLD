@@ -41,7 +41,7 @@ func montrer_liste() -> void:
 	var cours := L.cours()
 	for id in cours:
 		var f = L.faveur(monde(), str(c.get("id", "")), id) if not c.is_empty() else null
-		var etat := T.faveur_inconnue if f == null else T.faveur % int(f)
+		var etat := T.faveur_inconnue if f == null else T.faveur % [int(f), L.niveau_faveur(monde(), int(f))]
 		if moi.joueur and id != moi.id:
 			etat = T.etats.get(L.relation(monde(), moi.id, id), "")
 		ajouter(["%s · %s" % [cours[id].nom, etat], T.faveur_aide if f == null else "", _ouvrir_cour.bind(id),
