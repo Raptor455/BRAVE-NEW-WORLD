@@ -62,9 +62,14 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 2. **Guerres de l'IA.** De 1607 à 1615, aucune guerre entre couronnes en dehors des événements historiques ; après 1615, l'IA reprend ses objectifs (bloc 161).
 3. **Histoire et couronnes jouées.** Les événements historiques épargnent une couronne jouée.
 
-## Temps 2
+## Temps 2 : branchement dans la partie
 
-Appeler `quotidien(etat, jour)` pour chaque jour franchi (domaine temps) ; forces réelles (troupes), villes et cessions (carte et sièges), versement de l'indemnité (économie), contrats qui alimentent la faveur (compagnie), revendications de l'IA.
+Fait (PR temps 2) :
+- `pas(monde)` traite chaque jour entier franchi par le domaine temps (qui joue avant) : guerres historiques à leur date, fin des trêves et de l'union, érosion de la faveur. Une sauvegarde sans diplomatie complète est refusée (`verifier_donnees`).
+- Lecture pour les autres domaines et les écrans : `relation_de`, `en_guerre_de`, `vue` (format de la vue de l'IA : relations, depuis = jours écoulés depuis le dernier changement, 100 000 pour une paire inchangée depuis 1607, trêves en cours, couronnes jouées, unions), `guerres_en_cours`, `faveurs_de`, `chronique`, et `vue_compagnie(monde, id)` pour l'écran Compagnie (ligne « Faveur des cours », par nom de pays).
+- Signalements : `signaler_contrat(monde, compagnie, couronne, gain)` pour le domaine compagnie, `signaler_action(monde, compagnie, contre)` pour la bataille et les sièges.
+
+Reste, à mesure que les domaines arrivent : forces réelles (troupes) et villes (carte, sièges) dans le jugement de la paix, indemnité versée et bornée par le trésor (économie), appel d'un allié joué et commande de Restauration (écran EG), revendications de l'IA dans les motifs.
 
 ## Références
 
