@@ -23,6 +23,7 @@ extends RefCounted
 #   jour        dernier jour traité (-1 au départ)
 
 const Donnees = preload("res://simulation/donnees.gd")
+const Temps = preload("res://simulation/temps.gd")
 const T = preload("res://simulation/diplomatie_textes.gd")
 
 const COURONNES := ["fra", "esp", "ang", "hol", "por", "sue", "dan"]
@@ -49,10 +50,77 @@ const FAVEUR_CONTRE := -2
 static func preparer(monde) -> void:
 	monde.etat["diplomatie"] = etat_de_depart()
 
-# Le jour de jeu viendra du domaine « temps » au temps 2 : quotidien() est
-# alors appelé pour chaque jour franchi. Rien à faire à chaque pas d'ici là.
-static func pas(_monde) -> void:
-	pass
+# Chaque jour entier franchi par le domaine « temps » (qui joue avant) passe
+# par quotidien() : guerres historiques, fin des trêves et de l'union, faveur.
+static func pas(monde) -> void:
+	var e: Dictionary = monde.etat["diplomatie"]
+	var j := floori(Temps.jour(monde))
+	e.jour = int(e.jour)
+	while e.jour < j:
+		quotidien(e, e.jour + 1)
+
+# Refuse une sauvegarde dont l'état de la diplomatie est incomplet.
+static func verifier_donnees(monde) -> String:
+	var e = monde.etat.get("diplomatie")
+	if not (e is Dictionary and (e.get("jour") is int or e.get("jour") is float)):
+		return "Sauvegarde sans diplomatie lisible"
+	for k in etat_de_depart():
+		if not e.has(k):
+			return "Sauvegarde sans diplomatie lisible (%s)" % k
+	return ""
+
+# ---------- lecture par les autres domaines et par l'affichage ----------
+
+static func relation_de(monde, a: String, b: String) -> String:
+	return relation(monde.etat["diplomatie"], a, b)
+
+static func en_guerre_de(monde, a: String, b: String) -> bool:
+	return en_guerre(monde.etat["diplomatie"], a, b)
+
+# Ce que l'IA lit (voir la vue de ia.gd) : relations autres que la paix, jour du
+# dernier changement de chaque paire, fin des trêves en cours, couronnes jouées.
+static func vue(monde) -> Dictionary:
+	var e: Dictionary = monde.etat["diplomatie"]
+	var tr := {}
+	for k in e.treves:
+		if e.treves[k] > e.jour:
+			tr[k] = e.treves[k]
+	return {"jour": e.jour, "relations": e.relations.duplicate(), "depuis": e.depuis.duplicate(),
+		"treves": tr, "humains": e.maitres.keys().filter(func(p): return e.maitres[p] != IA),
+		"unions": e.unions.duplicate(true)}
+
+# Guerres en cours, pour les écrans : [{a, b, nom_a, nom_b, motif, debut, theatre}].
+static func guerres_en_cours(monde) -> Array:
+	var e: Dictionary = monde.etat["diplomatie"]
+	var r := []
+	for k in e.guerres:
+		var g: Dictionary = e.guerres[k]
+		var p: PackedStringArray = k.split("|")
+		var b: String = p[1] if p[0] == g.par else p[0]
+		r.append({"a": g.par, "b": b, "nom_a": T.le(g.par), "nom_b": T.le(b), "motif": g.motif,
+			"debut": g.debut, "theatre": g.theatre.duplicate()})
+	return r
+
+# Faveur d'une compagnie auprès de chaque couronne : {couronne: {n, niveau, texte}}.
+static func faveurs_de(monde, compagnie: String) -> Dictionary:
+	var e: Dictionary = monde.etat["diplomatie"]
+	var r := {}
+	for c in COURONNES:
+		var n := faveur(e, compagnie, c)
+		r[c] = {"n": n, "niveau": niveau_faveur(n), "texte": T.NIVEAUX_FAVEUR[niveau_faveur(n)]}
+	return r
+
+# Derniers traités et faits marqués : [[texte de la date, texte]].
+static func chronique(monde) -> Array:
+	return monde.etat["diplomatie"].traites.map(func(x): return [Temps.texte_date(x[0]), x[1]])
+
+# Appels des autres domaines (compagnie, bataille, sièges) : la règle de la
+# faveur reste ici, l'appelant ne fait que signaler ce qui s'est passé.
+static func signaler_contrat(monde, compagnie: String, couronne: String, gain: int) -> void:
+	contrat_regle(monde.etat["diplomatie"], compagnie, couronne, gain)
+
+static func signaler_action(monde, compagnie: String, contre: String) -> void:
+	action(monde.etat["diplomatie"], compagnie, contre)
 
 static func etat_de_depart() -> Dictionary:
 	var e := {"relations": {}, "depuis": {}, "treves": {}, "noms_treves": {}, "unions": {}, "guerres": {},
