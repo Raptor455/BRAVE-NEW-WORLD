@@ -38,6 +38,8 @@ Décision du 16 décembre : des zones et des routes à la manière d'EU4, qui é
 
 Zones de départ proposées en 1607 : Saint-Laurent, Terre-Neuve, Chesapeake, Floride, Caraïbes, Nouvelle-Espagne, Terre ferme (Carthagène), Pérou, Brésil, Rio de la Plata, Guinée (comptoirs d'Afrique de l'Ouest, à la place que leur donne la carte), et en Europe : Séville, Lisbonne, Biscaye, Manche, Amsterdam, Baltique.
 
+**Lien avec la mer** (décision de Baptiste du 17 décembre : flottes libres, routes maritimes entre ports) : une route commerciale relie deux zones et ne porte que la valeur ; une route maritime (domaine `mer`) relie deux ports, avec son tracé, sa durée et ses dangers. Un convoi de commerce suit une route maritime ; ouvrir une route commerciale demande qu'une route maritime relie un port de chacune des deux zones.
+
 **Recommandation** : garder ce modèle, et faire passer la vente des convois par lui au temps 2 (la vente en Europe garde les prix et le marché inondé du bloc 131 ; le pouvoir commercial décide qui touche quoi). Le fil continue sur cette recommandation.
 
 ## Choix faits
