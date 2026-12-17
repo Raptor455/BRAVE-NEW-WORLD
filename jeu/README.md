@@ -1,5 +1,9 @@
 # BRAVE NEW WORLD · Campagne Godot 4
 
+Le jeu démarre sur la nouvelle partie, `res://affichage/partie.tscn` (compagnie
+en 1607). L’ancienne campagne reste lançable à part, le temps de comparer :
+`godot --path jeu res://campagne.tscn`.
+
 Ce projet est la base de migration de la campagne de 1607. Le chemin historique
 `jeu` reste valable. Point de départ de la branche de travail,
 `0c2ea5755bf28504698b209c8839e5ffa5fa83ac` sur main. Les scènes, les données
