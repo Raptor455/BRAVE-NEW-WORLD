@@ -1,12 +1,11 @@
 extends "res://tests/cas.gd"
 
 # Squelette de la simulation : déterminisme, sauvegarde complète,
-# commandes refusées sans effet, horloge à pas fixes avec pause.
+# commandes refusées sans effet (horloge : test_temps.gd).
 
 const Partie = preload("res://simulation/partie.gd")
 const Commande = preload("res://commandes/commande.gd")
 const Sauvegarde = preload("res://simulation/sauvegarde.gd")
-const Horloge = preload("res://simulation/horloge.gd")
 
 func _creation(joueur: String, tick: int, nom := "Compagnie de Picardie"):
 	return Commande.creer("creer_compagnie", joueur, tick,
@@ -76,18 +75,6 @@ func test_commande_invalide_sans_effet() -> void:
 	egal(p.monde.compagnies.size(), 1, "Une seule compagnie valable :")
 	egal(p.journal.size(), 3, "Trois ordres traités :")
 	verifier(p.journal[0].refus != "" and p.journal[1].refus == "" and p.journal[2].refus != "", "Refus attendus")
-
-func test_horloge_pause_et_vitesses() -> void:
-	var h := Horloge.new()
-	egal(h.ecouler(1.0), 0, "En pause :")
-	h.en_pause = false
-	egal(h.ecouler(1.0), 24, "Vitesse 2, une seconde :")
-	h.choisir_vitesse(0)
-	egal(h.ecouler(1.0 / 6.0), 2, "Vitesse 1, un sixième de seconde :")
-	h.choisir_vitesse(9)
-	egal(h.vitesse, 4, "Vitesse bornée :")
-	egal(h.ecouler(60.0), Horloge.PAS_MAX_PAR_APPEL, "Gel rattrapé sans emballement :")
-	egal(Horloge.jour(48), 2.0, "48 pas :")
 
 func test_ordre_et_types_gardes_apres_reprise() -> void:
 	var p := Partie.new(3)
