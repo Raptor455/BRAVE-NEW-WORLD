@@ -10,3 +10,8 @@ Refaire : données de carte prêtes (voir la skill `capture-en-jeu`), puis
 (gestes : `onglet:tresor|royaume|outre_mer`, `cour:<id>`, `nations`, `nation:<id>`), puis JPEG qualité 80.
 
 - `diplomatie-avec-domaine.jpg` : même écran avec le domaine de la diplomatie de la PR 121 fusionné en local (avec les PR 108 et 109). La guerre de Kalmar et les faveurs (+4 France, −3 Espagne) ont été posées par le script de capture pour l'image : le temps 1 du domaine ne fait pas encore avancer les guerres.
+
+Temps 2 (diplomatie branchée, PR 129) :
+- `diplomatie-couronne-declarer-guerre.jpg` : le joueur tient la France (`--couronne=fra`), choisit l'Espagne puis « Guerre » : motif et coût en réputation, puis « ✒ Signer ».
+- `diplomatie-couronne-apres-signature.jpg` : après la signature et un pas de jeu, la guerre est déclarée (le Portugal, même roi, suit l'Espagne), et la réponse de l'Angleterre à une alliance s'affiche.
+Gestes : `--couronne=fra --geste=cour:esp,acte:guerre,signer,cour:ang,acte:alliance,signer`. En attendant le mode couronne, le script de capture inscrit lui-même le joueur dans `monde.etat.diplomatie.maitres`.

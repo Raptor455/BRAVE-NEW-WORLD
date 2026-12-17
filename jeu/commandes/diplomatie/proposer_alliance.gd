@@ -29,4 +29,4 @@ static func executer(monde, c) -> void:
 		D.allier(e, a, b)
 		e.reponses[a] = ""
 	else:
-		e.reponses[a] = regard.attitude
+		e.reponses[a] = T.ALLIANCE_REFUSEE % [T.le(b), regard.attitude.to_lower()]

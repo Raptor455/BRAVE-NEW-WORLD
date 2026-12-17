@@ -5,6 +5,8 @@ extends "res://affichage/ecrans/fenetre.gd"
 # de lui, et agit sur elle (docs/interface/ecrans.md, section 3).
 # En mode compagnie : la faveur auprès de chaque royaume et les guerres en
 # cours ; les actes sont ceux d'une couronne, donc grisés avec leur raison.
+# En mode couronne : Guerre (ou Paix) et Alliance s'ouvrent sur leurs
+# conditions, puis la signature envoie l'ordre du domaine de la diplomatie.
 
 const L = preload("res://affichage/ecrans/couronnes_lecture.gd")
 const ACTES := ["guerre", "alliance", "commerce", "ambassade"]
@@ -12,11 +14,13 @@ const ACTES_NATIONS := {"guerre": "guerre_n", "alliance": "traite", "commerce": 
 
 var nations := false   # liste montrée : cours d'Europe ou nations amérindiennes
 var choisie := ""
+var _ordre := {}       # dernier ordre signé : {type, journal (taille du journal avant)}
+const OR_PAIX := 100   # indemnité proposée en un clic ; le détail chiffré viendra avec le trésor
 
 func construire() -> void:
 	onglets.add_child(bouton("liste", T.voir_nations, T.bascule_aide, Vector2(260, 36), basculer))
 	for a in ACTES:
-		var b := bouton(a, T[a], "", Vector2(0, 40), func(): pass)
+		var b := bouton(a, T[a], "", Vector2(0, 40), _acte.bind(a))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size", 15)
@@ -41,17 +45,25 @@ func montrer_liste() -> void:
 	var cours := L.cours()
 	for id in cours:
 		var f = L.faveur(monde(), str(c.get("id", "")), id) if not c.is_empty() else null
-		var etat := T.faveur_inconnue if f == null else T.faveur % [int(f), L.niveau_faveur(monde(), int(f))]
-		if moi.joueur and id != moi.id:
-			etat = T.etats.get(L.relation(monde(), moi.id, id), "")
+		var etat := T.faveur_inconnue if f == null else T.faveur % [int(f.n), f.texte]
+		if moi.joueur:
+			etat = T.votre_couronne if id == moi.id else T.etats.get(L.relation(monde(), moi.id, id), "")
 		ajouter(["%s · %s" % [cours[id].nom, etat], T.faveur_aide if f == null else "", _ouvrir_cour.bind(id),
 			ROUGE if moi.joueur and L.relation(monde(), moi.id, id) == "guerre" else ENCRE])
+	var suite := _suite_de_l_ordre(moi.id)
+	if suite != "":
+		ajouter([suite, "", null, ROUGE])
 	intertitre(T.guerres_cours)
 	var g := L.guerres(monde())
 	if g.is_empty():
 		ajouter(T.aucune_guerre)
 	for w in g:
 		ajouter(T.une_guerre % [L.cour(w.attaquant).get("nom", w.attaquant), L.cour(w.defenseur).get("nom", w.defenseur), str(w.get("debut", ""))])
+	var chronique := L.chronique(monde())
+	if not chronique.is_empty():
+		intertitre(T.chronique)
+	for x in chronique:
+		ajouter("%s : %s" % x)
 
 func _ouvrir_cour(id: String) -> void:
 	choisie = id
@@ -70,17 +82,74 @@ func _ouvrir_nation(id: String) -> void:
 		T.langue % n.get("langue", "—"), T.villages % n.get("villages", []).size()])
 	_griser_actes()
 
-# Aucun acte n'agit encore : chacun dit pourquoi au survol.
+# Chaque acte grisé dit pourquoi au survol.
 func _griser_actes() -> void:
 	var moi := L.couronne_montree(monde(), joueur(), mode())
+	var maitre: bool = moi.joueur and L.couronne_du_joueur(monde(), joueur()) == moi.id
 	for a in ACTES:
 		boutons[a].text = T[ACTES_NATIONS[a]] if nations else T[a]
 		var raison := T.mode_pays if not moi.joueur else (T.pas_branche_n if nations else T.pas_branche)
-		if moi.joueur and choisie == "":
+		if maitre and not nations:
+			raison = {"guerre": "", "alliance": "", "commerce": T.pas_commerce, "ambassade": T.pas_ambassade}[a]
+		if moi.joueur and (choisie == "" or choisie == moi.id) and raison in ["", T.pas_branche]:
 			raison = T.choisir_cour
 		griser(a, raison)
+		if raison == "":
+			boutons[a].tooltip_text = T[a + "_aide"]
 	if not nations and moi.joueur and choisie != "" and L.relation(monde(), moi.id, choisie) == "guerre":
 		boutons.guerre.text = T.paix
+	if not nations and moi.joueur and choisie != "" and L.relation(monde(), moi.id, choisie) == "alliance":
+		boutons.alliance.text = T.rompre
+
+# Conditions de l'acte, puis la signature (une ligne du détail).
+func _acte(a: String) -> void:
+	var moi: String = L.couronne_du_joueur(monde(), joueur())
+	var nom: String = L.cour(choisie).get("nom", choisie)
+	var rel := L.relation(monde(), moi, choisie)
+	var lignes: Array = []
+	if a == "guerre" and rel == "guerre":
+		lignes = [[T.paix_titre % nom, "", null, ROUGE], T.paix_aide,
+			[T.paix_sans, "", _signer.bind("proposer_paix", {"par": moi, "contre": choisie, "or": 0})],
+			[T.paix_offrir % OR_PAIX, "", _signer.bind("proposer_paix", {"par": moi, "contre": choisie, "or": OR_PAIX})],
+			[T.paix_exiger % OR_PAIX, "", _signer.bind("proposer_paix", {"par": moi, "contre": choisie, "or": -OR_PAIX})]]
+	elif a == "guerre":
+		var cout := L.cout_guerre(monde(), moi, choisie)
+		var motif := str(cout.texte)
+		lignes = [[T.guerre_titre % nom, "", null, ROUGE], motif.left(1).to_upper() + motif.substr(1),
+			T.guerre_cout % cout.reputation if cout.reputation > 0 else T.guerre_sans_cout,
+			[T.signer, "", _signer.bind("declarer_guerre", {"par": moi, "contre": choisie}), ROUGE]]
+	elif rel == "alliance":
+		lignes = [[T.rompre_titre % nom, "", null, ROUGE], [T.signer, "", _signer.bind("rompre_alliance", {"par": moi, "avec": choisie}), ROUGE]]
+	else:
+		lignes = [[T.alliance_titre % nom, "", null, ROUGE], T.alliance_conditions,
+			[T.signer, "", _signer.bind("proposer_alliance", {"par": moi, "a": choisie}), ROUGE]]
+	ouvrir_detail(lignes)
+	_griser_actes()
+
+func _signer(type: String, donnees: Dictionary) -> void:
+	_ordre = {"type": type, "journal": pilote.partie.journal.size()}
+	var refus: String = pilote.envoyer(type, donnees)
+	if refus != "":
+		_ordre = {}
+	ouvrir_detail([[T.envoye if refus == "" else T.refuse % refus, "", null, ROUGE]])
+
+# Ce qu'est devenu le dernier ordre signé ici : refusé par le domaine au pas
+# suivant (journal de la partie), ou appliqué, avec la réponse de la cour.
+func _suite_de_l_ordre(par: String) -> String:
+	if _ordre.is_empty():
+		return ""
+	var journal: Array = pilote.partie.journal
+	for i in range(_ordre.journal, journal.size()):
+		var j: Dictionary = journal[i]
+		if j.commande.joueur != joueur() or j.commande.type != _ordre.type:
+			continue
+		if str(j.refus) != "":
+			return T.refuse % j.refus
+		if _ordre.type in ["proposer_alliance", "proposer_paix"]:
+			var r = L.reponse(monde(), par)
+			return T.reponse_ok if r == "" else T.reponse_non % r
+		return T.execute
+	return T.envoye
 
 func _process(dt: float) -> void:
 	if not _detail:

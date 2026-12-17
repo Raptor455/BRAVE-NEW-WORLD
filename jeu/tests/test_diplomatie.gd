@@ -171,6 +171,8 @@ func test_declaration_sans_motif() -> void:
 	var e: Dictionary = m.etat.diplomatie
 	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"}), "")
 	egal(e.reputation.fra, 35, "Réputation −15")
+	egal(D.cout_guerre_de(m, "fra", "ang").reputation, 15, "Coût lu par l'écran")
+	egal(D.cout_guerre_de(m, "hol", "por").texte, "motif reconnu, secourir la France", "Secours d'un allié")
 	egal(e.mefiance.fra, 1080, "Les cours se méfient trois ans")
 	verifier(D.en_guerre(e, "fra", "por"), "Le Portugal suit l'Espagne (même roi)")
 	egal(e.guerres[D.cle("fra", "por")].liee, D.cle("fra", "esp"), "Guerre liée")
@@ -218,7 +220,7 @@ func test_alliances() -> void:
 	egal(D.relation(e, "fra", "hol"), "paix", "Alliance rompue")
 	egal(_ordre(m, "proposer_alliance", "ia", {"par": "fra", "a": "esp"}), "")
 	egal(D.relation(e, "fra", "esp"), "paix", "L'Espagne, rivale, refuse")
-	egal(e.reponses.fra, "Hostile", "Son attitude")
+	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit hostile envers vous, pas assez pour s'allier", "Raison lisible")
 	egal(_ordre(m, "rompre_alliance", "ia", {"par": "esp", "avec": "por"}), "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient")
 	# Ennemi commun : la Suède et le Danemark en guerre, l'Angleterre aussi contre le Danemark.
 	D.declarer(e, "dan", "sue", "test", false)

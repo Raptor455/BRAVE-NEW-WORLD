@@ -1,0 +1,235 @@
+{
+ "version": 1,
+ "domaine": "couronne",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/couronne.cjs",
+ "regles": {
+  "royaumes_1607": {
+   "origine": ["173-gouvernement-1607 : royaumes, creer"],
+   "mode": "code",
+   "note": "Maison, appui des trois ordres (noblesse, clergé, bourgeoisie), autorité, stabilité, légitimité et mois de la relève au printemps 1607.",
+   "cas": [
+    {"nom":"fra","entree":{"puissance":"fra"},"attendu":{"maison":"Bourbon","ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"releve":96}},
+    {"nom":"ang","entree":{"puissance":"ang"},"attendu":{"maison":"Stuart","ordres":[47,54,58],"autorite":58,"stabilite":62,"legitimite":55,"releve":96}},
+    {"nom":"esp","entree":{"puissance":"esp"},"attendu":{"maison":"Habsbourg","ordres":[56,63,40],"autorite":66,"stabilite":62,"legitimite":55,"releve":96}},
+    {"nom":"por","entree":{"puissance":"por"},"attendu":{"maison":"Habsbourg","ordres":[46,57,56],"autorite":50,"stabilite":62,"legitimite":55,"releve":96}},
+    {"nom":"hol","entree":{"puissance":"hol"},"attendu":{"maison":"Orange-Nassau","ordres":[42,51,70],"autorite":46,"stabilite":62,"legitimite":55,"releve":48}},
+    {"nom":"sue","entree":{"puissance":"sue"},"attendu":{"maison":"Vasa","ordres":[53,52,47],"autorite":57,"stabilite":62,"legitimite":55,"releve":96}},
+    {"nom":"dan","entree":{"puissance":"dan"},"attendu":{"maison":"Oldenbourg","ordres":[54,49,53],"autorite":60,"stabilite":62,"legitimite":55,"releve":96}}
+   ]
+  },
+  "stabilite_visee": {
+   "origine": ["173-gouvernement-1607 : mouvements"],
+   "mode": "code",
+   "note": "Valeur vers laquelle tend la stabilité (0 à 100). Valeurs de départ de la France, puis les changements du cas. regence = mois de fin de la régence.",
+   "cas": [
+    {"nom":"France en 1607","entree":{},"attendu":64},
+    {"nom":"autorité 90","entree":{"autorite":90},"attendu":71},
+    {"nom":"autorité 10","entree":{"autorite":10},"attendu":51},
+    {"nom":"un ordre à 20","entree":{"ordres":[54,20,47]},"attendu":51},
+    {"nom":"ordres à 80","entree":{"ordres":[80,80,80]},"attendu":81},
+    {"nom":"légitimité 100","entree":{"legitimite":100},"attendu":73},
+    {"nom":"légitimité 0","entree":{"legitimite":0},"attendu":53},
+    {"nom":"deux villes en disette, une malade","entree":{"disettes":2,"malades":1},"attendu":59},
+    {"nom":"disettes et maladies plafonnées à 16","entree":{"disettes":6,"malades":9},"attendu":48},
+    {"nom":"régence","entree":{"regence":5},"attendu":47},
+    {"nom":"guerre civile","entree":{"guerre_civile":true},"attendu":44},
+    {"nom":"le pire","entree":{"autorite":0,"ordres":[0,0,0],"legitimite":0,"disettes":8,"regence":3,"guerre_civile":true},"attendu":0},
+    {"nom":"le mieux","entree":{"autorite":100,"ordres":[100,100,100],"legitimite":100},"attendu":100}
+   ]
+  },
+  "cloture_des_etats": {
+   "origine": ["173-gouvernement-1607 : etats"],
+   "mode": "code",
+   "note": "Le royaume après la clôture du mois. Les ordres et l’autorité bougent d’un point vers leur but les mois multiples de 3. tresor = or au moment de la clôture.",
+   "cas": [
+    {"nom":"France, mois 0 (trimestre)","entree":{"mois":0},"attendu":{"ordres":[54,51,47],"autorite":62,"stabilite":64,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"France, mois 1 : seule la stabilité bouge","entree":{"mois":1},"attendu":{"ordres":[54,51,47],"autorite":62,"stabilite":64,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"Espagne, mois 3","entree":{"puissance":"esp","mois":3},"attendu":{"ordres":[56,63,40],"autorite":66,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"Provinces-Unies, mois 6, stabilité basse","entree":{"puissance":"hol","mois":6,"stabilite":30},"attendu":{"ordres":[42,51,70],"autorite":46,"stabilite":32,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"stabilité haute redescend de 3 au plus","entree":{"mois":2,"stabilite":95},"attendu":{"ordres":[54,51,47],"autorite":62,"stabilite":92,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"trésor vide","entree":{"mois":3,"tresor":0},"attendu":{"ordres":[53,50,46],"autorite":62,"stabilite":63,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"trésor vide hors trimestre","entree":{"mois":4,"tresor":0.5},"attendu":{"ordres":[54,51,47],"autorite":62,"stabilite":63,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"un privilège accordé","entree":{"mois":3,"lois":[1,0,0],"ordres":[60,51,47]},"attendu":{"ordres":[61,50,46],"autorite":61,"stabilite":64,"legitimite":55,"lois":[true,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"trois privilèges","entree":{"mois":6,"lois":[1,1,1],"autorite":40},"attendu":{"ordres":[55,52,48],"autorite":39,"stabilite":59,"legitimite":55,"lois":[true,true,true],"revision":[0,0,0],"taxe":0}},
+    {"nom":"ordres au-dessus du but","entree":{"mois":9,"ordres":[90,90,90],"autorite":90},"attendu":{"ordres":[89,89,89],"autorite":89,"stabilite":64,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"Suède, régence","entree":{"puissance":"sue","mois":12,"regence":20},"attendu":{"ordres":[53,52,47],"autorite":57,"stabilite":59,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"Danemark, guerre civile","entree":{"puissance":"dan","mois":15,"guerre_civile":true},"attendu":{"ordres":[54,49,53],"autorite":60,"stabilite":59,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}}
+   ]
+  },
+  "decisions_des_etats": {
+   "origine": ["173-gouvernement-1607 : choix (rubrique « États »), decider"],
+   "mode": "code",
+   "note": "Accorder ou révoquer un privilège (loi0 offices héréditaires, loi1 dîme des hospices, loi2 charte des métiers), lever une contribution, réunir les États. Trésor 300 sauf mention.",
+   "cas": [
+    {"nom":"accorder le privilège 0","entree":{"action":"loi0","mois":2},"attendu":{"cout":0,"refus":"","signe":true,"tresor":300,"depense":0,"ordres":[72,51,47],"autorite":54,"stabilite":65,"legitimite":55,"lois":[true,false,false],"revision":[8,0,0],"taxe":0}},
+    {"nom":"accorder le privilège 1","entree":{"action":"loi1","mois":2},"attendu":{"cout":0,"refus":"","signe":true,"tresor":300,"depense":0,"ordres":[54,69,47],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,true,false],"revision":[0,8,0],"taxe":0}},
+    {"nom":"accorder le privilège 2","entree":{"action":"loi2","mois":2},"attendu":{"cout":0,"refus":"","signe":true,"tresor":300,"depense":0,"ordres":[54,51,65],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,false,true],"revision":[0,0,8],"taxe":0}},
+    {"nom":"révoquer un privilège","entree":{"action":"loi1","mois":8,"lois":[0,1,0],"revision":[0,2,0]},"attendu":{"cout":12,"refus":"","signe":true,"tresor":288,"depense":12,"ordres":[54,29,47],"autorite":70,"stabilite":57,"legitimite":55,"lois":[false,false,false],"revision":[0,14,0],"taxe":0}},
+    {"nom":"révision en cours","entree":{"action":"loi0","mois":4,"lois":[1,0,0],"revision":[7,0,0]},"attendu":{"cout":12,"refus":"Révision dans 3 mois.","signe":false,"tresor":300,"depense":0,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[true,false,false],"revision":[7,0,0],"taxe":0}},
+    {"nom":"révision échue le mois même","entree":{"action":"loi0","mois":7,"lois":[1,0,0],"revision":[7,0,0]},"attendu":{"cout":12,"refus":"","signe":true,"tresor":288,"depense":12,"ordres":[32,51,47],"autorite":70,"stabilite":57,"legitimite":55,"lois":[false,false,false],"revision":[13,0,0],"taxe":0}},
+    {"nom":"autorité trop faible pour accorder","entree":{"action":"loi2","autorite":7},"attendu":{"cout":0,"refus":"Autorité insuffisante.","signe":false,"tresor":300,"depense":0,"ordres":[54,51,47],"autorite":7,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"autorité faible : révoquer reste possible","entree":{"action":"loi2","autorite":7,"lois":[0,0,1]},"attendu":{"cout":12,"refus":"","signe":true,"tresor":288,"depense":12,"ordres":[54,51,25],"autorite":15,"stabilite":57,"legitimite":55,"lois":[false,false,false],"revision":[0,0,6],"taxe":0}},
+    {"nom":"révoquer sans le trésor","entree":{"action":"loi0","lois":[1,0,0],"tresor":11},"attendu":{"cout":12,"refus":"Trésor insuffisant.","signe":false,"tresor":11,"depense":0,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[true,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"bornes à 0 et 100","entree":{"action":"loi2","ordres":[5,5,95],"autorite":9,"stabilite":99},"attendu":{"cout":0,"refus":"","signe":true,"tresor":300,"depense":0,"ordres":[5,5,100],"autorite":1,"stabilite":100,"legitimite":55,"lois":[false,false,true],"revision":[0,0,6],"taxe":0}},
+    {"nom":"lever une contribution","entree":{"action":"lever","mois":5},"attendu":{"cout":0,"refus":"","signe":true,"tresor":355,"depense":-55,"ordres":[42,39,35],"autorite":66,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":9}},
+    {"nom":"lever : nouvelle levée trop tôt","entree":{"action":"lever","mois":5,"taxe":6},"attendu":{"cout":0,"refus":"Nouvelle levée dans 1 mois.","signe":false,"tresor":300,"depense":0,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":6}},
+    {"nom":"lever : un ordre refuse","entree":{"action":"lever","ordres":[40,11,60]},"attendu":{"cout":0,"refus":"Un ordre refuse la levée.","signe":false,"tresor":300,"depense":0,"ordres":[40,11,60],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"lever : ordres bas","entree":{"action":"lever","ordres":[12,12,12],"stabilite":5},"attendu":{"cout":0,"refus":"","signe":true,"tresor":355,"depense":-55,"ordres":[0,0,0],"autorite":66,"stabilite":0,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":4}},
+    {"nom":"réunir les États","entree":{"action":"convoquer","mois":1},"attendu":{"cout":30,"refus":"","signe":true,"tresor":270,"depense":30,"ordres":[60,57,53],"autorite":59,"stabilite":67,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"réunir les États sans le trésor","entree":{"action":"convoquer","tresor":29},"attendu":{"cout":30,"refus":"Trésor insuffisant.","signe":false,"tresor":29,"depense":0,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"réunir les États sans autorité","entree":{"action":"convoquer","autorite":2},"attendu":{"cout":30,"refus":"Autorité insuffisante.","signe":false,"tresor":300,"depense":0,"ordres":[54,51,47],"autorite":2,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"un acte déjà signé ce mois","entree":{"action":"convoquer","mois":3,"acte_ce_mois":true},"attendu":{"cout":30,"refus":"Un acte déjà signé ce mois dans cette rubrique.","signe":false,"tresor":300,"depense":0,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}},
+    {"nom":"Angleterre réunit ses États","entree":{"action":"convoquer","puissance":"ang","mois":10,"ordres":[97,97,97]},"attendu":{"cout":30,"refus":"","signe":true,"tresor":270,"depense":30,"ordres":[100,100,100],"autorite":55,"stabilite":67,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0}}
+   ]
+  },
+  "budget_de_la_couronne": {
+   "origine": ["173-gouvernement-1607 : budget, service"],
+   "mode": "code",
+   "note": "Solde fiscal du mois, hors recettes des villes. dehors = régiments en campagne hors du royaume, hiver = ceux qui hivernent, train = normal, rapide ou reserve.",
+   "cas": [
+    {"nom":"France en 1607, aucune armée","entree":{},"attendu":{"fisc":0,"accord":0,"frais":0,"crise":0,"net":0}},
+    {"nom":"trois privilèges, ordres à 50","entree":{"lois":[1,1,1],"ordres":[50,50,50]},"attendu":{"fisc":2,"accord":2,"frais":0,"crise":0,"net":2}},
+    {"nom":"trois privilèges, un ordre à 49","entree":{"lois":[1,1,1],"ordres":[50,49,50]},"attendu":{"fisc":0,"accord":0,"frais":0,"crise":0,"net":0}},
+    {"nom":"charte des métiers seule","entree":{"lois":[0,0,1]},"attendu":{"fisc":2,"accord":0,"frais":0,"crise":0,"net":2}},
+    {"nom":"autorité 74, stabilité 72","entree":{"autorite":74,"stabilite":72},"attendu":{"fisc":4,"accord":0,"frais":0,"crise":0,"net":4}},
+    {"nom":"autorité 39, stabilité 39","entree":{"autorite":39,"stabilite":39},"attendu":{"fisc":-5,"accord":0,"frais":0,"crise":0,"net":-5}},
+    {"nom":"régence et guerre civile","entree":{"regence":4,"guerre_civile":true},"attendu":{"fisc":0,"accord":0,"frais":0,"crise":12,"net":-12}},
+    {"nom":"7 régiments en campagne","entree":{"dehors":7},"attendu":{"fisc":0,"accord":0,"frais":2,"crise":0,"net":-2}},
+    {"nom":"7 régiments dont 3 en hiver","entree":{"dehors":7,"hiver":3},"attendu":{"fisc":0,"accord":0,"frais":3,"crise":0,"net":-3}},
+    {"nom":"offices héréditaires : frais de moitié","entree":{"dehors":7,"hiver":3,"lois":[1,0,0]},"attendu":{"fisc":-1,"accord":0,"frais":2,"crise":0,"net":-3}},
+    {"nom":"train allégé : aucun frais","entree":{"dehors":9,"train":"rapide"},"attendu":{"fisc":0,"accord":0,"frais":0,"crise":0,"net":0}},
+    {"nom":"magasins mobiles : frais doublés","entree":{"dehors":9,"train":"reserve"},"attendu":{"fisc":0,"accord":0,"frais":4,"crise":0,"net":-4}},
+    {"nom":"magasins mobiles et offices","entree":{"dehors":11,"hiver":11,"train":"reserve","lois":[1,0,0]},"attendu":{"fisc":-1,"accord":0,"frais":7,"crise":0,"net":-8}}
+   ]
+  },
+  "train_de_campagne": {
+   "origine": ["173-gouvernement-1607 : campagnes, consommation"],
+   "mode": "code",
+   "note": "Multiplicateur des vivres consommés par une armée en campagne selon le train choisi par la couronne et l’hiver.",
+   "cas": [
+    {"nom":"normal","entree":{"train":"normal","hiver":false},"attendu":1},
+    {"nom":"normal, en hiver","entree":{"train":"normal","hiver":true},"attendu":1.45},
+    {"nom":"rapide","entree":{"train":"rapide","hiver":false},"attendu":1.25},
+    {"nom":"rapide, en hiver","entree":{"train":"rapide","hiver":true},"attendu":1.8125},
+    {"nom":"reserve","entree":{"train":"reserve","hiver":false},"attendu":0.72},
+    {"nom":"reserve, en hiver","entree":{"train":"reserve","hiver":true},"attendu":1.044},
+    {"nom":"puissance sans gouvernement","entree":{"train":null,"hiver":true},"attendu":1}
+   ]
+  },
+  "decisions_de_l_ia": {
+   "origine": ["173-gouvernement-1607 : ia (rubriques États et Campagne)"],
+   "mode": "code",
+   "note": "Ordres tentés par une couronne de l’ordinateur à la clôture du mois, dans l’ordre, puis le royaume, le trésor et le train après signature. Sans disette, colonie, complot ni succession.",
+   "cas": [
+    {"nom":"France en 1607, mois 0","entree":{},"attendu":{"decisions":["privilege2","train_normal"],"tresor":300,"ordres":[54,51,65],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,false,true],"revision":[0,0,6],"taxe":0,"train":"normal"}},
+    {"nom":"trésor bas : contribution","entree":{"mois":1,"tresor":25},"attendu":{"decisions":["lever","train_normal"],"tresor":80,"ordres":[42,39,35],"autorite":66,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":5,"train":"normal"}},
+    {"nom":"trésor bas mais stabilité 54","entree":{"mois":1,"tresor":25,"stabilite":54},"attendu":{"decisions":["train_rapide"],"tresor":25,"ordres":[54,51,47],"autorite":62,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"trésor bas mais un ordre à 34","entree":{"mois":1,"tresor":25,"ordres":[34,60,60]},"attendu":{"decisions":["train_rapide"],"tresor":25,"ordres":[34,60,60],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"trésor 29 et mois 6 : la contribution passe d’abord","entree":{"mois":6,"tresor":29},"attendu":{"decisions":["lever","train_normal"],"tresor":84,"ordres":[42,39,35],"autorite":66,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":10,"train":"normal"}},
+    {"nom":"mois 6, un ordre faible : privilège","entree":{"mois":6,"ordres":[54,40,47]},"attendu":{"decisions":["privilege1","train_normal"],"tresor":300,"ordres":[54,58,47],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,true,false],"revision":[0,12,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 6, ordre faible déjà privilégié","entree":{"mois":6,"ordres":[54,40,47],"lois":[0,1,0]},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,true,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 6, ordre faible mais autorité 40","entree":{"mois":6,"ordres":[54,40,47],"autorite":40},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":40,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 7 : pas de privilège hors semestre","entree":{"mois":7,"ordres":[54,40,47]},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 12, stabilité 39 : réunir les États","entree":{"mois":12,"stabilite":39,"tresor":101,"ordres":[60,60,60]},"attendu":{"decisions":["convoquer","train_normal"],"tresor":71,"ordres":[66,66,66],"autorite":59,"stabilite":44,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 12, stabilité 39, trésor 100","entree":{"mois":12,"stabilite":39,"tresor":100,"ordres":[60,60,60]},"attendu":{"decisions":["train_normal"],"tresor":100,"ordres":[60,60,60],"autorite":62,"stabilite":39,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"égalité des ordres faibles : le premier","entree":{"mois":6,"ordres":[45,45,60]},"attendu":{"decisions":["privilege0","train_normal"],"tresor":300,"ordres":[63,45,60],"autorite":54,"stabilite":65,"legitimite":55,"lois":[true,false,false],"revision":[12,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"trésor 64 : train allégé","entree":{"mois":3,"tresor":64},"attendu":{"decisions":["train_rapide"],"tresor":64,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"hiver qui vient, trésor 251 : magasins mobiles","entree":{"mois":8,"tresor":251},"attendu":{"decisions":["train_reserve"],"tresor":251,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"reserve"}},
+    {"nom":"hiver qui vient, trésor 250","entree":{"mois":9,"tresor":250},"attendu":{"decisions":["train_normal"],"tresor":250,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"déjà en train allégé, trésor 64","entree":{"mois":3,"tresor":64,"train":"rapide"},"attendu":{"decisions":["train_rapide"],"tresor":64,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"Provinces-Unies, mois 18","entree":{"puissance":"hol","mois":18,"tresor":400},"attendu":{"decisions":["privilege0","train_normal"],"tresor":400,"ordres":[60,51,70],"autorite":38,"stabilite":65,"legitimite":55,"lois":[true,false,false],"revision":[24,0,0],"taxe":0,"train":"normal"}}
+   ]
+  },
+  "ordre_public_par_la_stabilite": {
+   "origine": ["173-gouvernement-1607 : ordre"],
+   "mode": "code",
+   "note": "Points ajoutés à l’ordre public d’une ville du royaume selon la stabilité (sans disette, fièvre ni soulèvement local).",
+   "cas": [
+    {"nom":"stabilité 0","entree":{"stabilite":0},"attendu":-10},
+    {"nom":"stabilité 10","entree":{"stabilite":10},"attendu":-10},
+    {"nom":"stabilité 30","entree":{"stabilite":30},"attendu":-6},
+    {"nom":"stabilité 52","entree":{"stabilite":52},"attendu":-2},
+    {"nom":"stabilité 60","entree":{"stabilite":60},"attendu":0},
+    {"nom":"stabilité 62","entree":{"stabilite":62},"attendu":0},
+    {"nom":"stabilité 64","entree":{"stabilite":64},"attendu":1},
+    {"nom":"stabilité 72","entree":{"stabilite":72},"attendu":2},
+    {"nom":"stabilité 95","entree":{"stabilite":95},"attendu":7},
+    {"nom":"stabilité 100","entree":{"stabilite":100},"attendu":7},
+    {"nom":"stabilité 62, ville soulevée","entree":{"stabilite":62,"ville_soulevee":true},"attendu":-20},
+    {"nom":"stabilité 62, ville fidèle","entree":{"stabilite":62,"ville_soulevee":false},"attendu":0},
+    {"nom":"stabilité 30, ville soulevée","entree":{"stabilite":30,"ville_soulevee":true},"attendu":-26}
+   ]
+  },
+  "administration_de_l_empire": {
+   "origine": ["165-equilibre-empire : EQE_FRANC, EQE_PAR, EQE_MAX, eqeTaux, income"],
+   "mode": "code",
+   "note": "Part des recettes mangée par l’administration selon le nombre de villes tenues, et charge mensuelle en or.",
+   "cas": [
+    {"nom":"1 villes, 50 or de recettes","entree":{"villes":1,"recettes":50},"attendu":{"taux":0,"charge":0}},
+    {"nom":"15 villes, 120 or de recettes","entree":{"villes":15,"recettes":120},"attendu":{"taux":0,"charge":0}},
+    {"nom":"16 villes, 120 or de recettes","entree":{"villes":16,"recettes":120},"attendu":{"taux":0.0025,"charge":0}},
+    {"nom":"30 villes, 300 or de recettes","entree":{"villes":30,"recettes":300},"attendu":{"taux":0.0375,"charge":11}},
+    {"nom":"60 villes, 400 or de recettes","entree":{"villes":60,"recettes":400},"attendu":{"taux":0.1125,"charge":45}},
+    {"nom":"107 villes, 1200 or de recettes","entree":{"villes":107,"recettes":1200},"attendu":{"taux":0.23,"charge":276}},
+    {"nom":"135 villes, 1200 or de recettes","entree":{"villes":135,"recettes":1200},"attendu":{"taux":0.3,"charge":360}},
+    {"nom":"300 villes, 900 or de recettes","entree":{"villes":300,"recettes":900},"attendu":{"taux":0.3,"charge":270}}
+   ]
+  },
+  "garnisons_lointaines": {
+   "origine": ["165-equilibre-empire : EQG_KM, EQG_LOIN, eqgLoin","058 : MIL_PAYE"],
+   "mode": "code",
+   "note": "Supplément de solde par mois des milices à plus de 800 km de la capitale. soldes = solde annuelle de chaque unité (milice sauf mention). x = or, k = troupes concernées.",
+   "cas": [
+    {"nom":"aucune troupe","entree":{"armees":[]},"attendu":{"x":0,"k":0}},
+    {"nom":"milice à 800 km : pas encore lointaine","entree":{"armees":[{"km":800,"garnison":true,"soldes":[240]}]},"attendu":{"x":0,"k":0}},
+    {"nom":"milice en garnison à 801 km","entree":{"armees":[{"km":801,"garnison":true,"soldes":[240]}]},"attendu":{"x":2,"k":1}},
+    {"nom":"milice en campagne à 2000 km","entree":{"armees":[{"km":2000,"soldes":[240,240,360]}]},"attendu":{"x":14,"k":1}},
+    {"nom":"troupe réglée : pas de supplément","entree":{"armees":[{"km":5000,"garnison":true,"soldes":[{"solde":600,"milice":false}]}]},"attendu":{"x":0,"k":0}},
+    {"nom":"trois places outre-mer","entree":{"armees":[{"km":6000,"garnison":true,"soldes":[240,240]},{"km":1200,"garnison":true,"soldes":[480]},{"km":6500,"soldes":[240,{"solde":600,"milice":false}]}]},"attendu":{"x":12,"k":3}}
+   ]
+  },
+  "part_d_un_but": {
+   "origine": ["162-buts-et-fin : BUTS, BZ, butsEval"],
+   "mode": "code",
+   "note": "Part accomplie (0 à 1) et texte du but. La mesure (établissements, lieux tenus, commerce annuel…) vient des autres domaines.",
+   "cas": [
+    {"nom":"établissements : 4 sur 6","entree":{"puissance":"fra","but":"nfrance","mesure":{"compte":4}},"attendu":{"part":0.6666666666666666,"texte":"4 sur 6"}},
+    {"nom":"établissements : 9 sur 6","entree":{"puissance":"fra","but":"nfrance","mesure":{"compte":9}},"attendu":{"part":1,"texte":"6 sur 6"}},
+    {"nom":"établissements : aucun","entree":{"puissance":"por","but":"sacramento","mesure":{"compte":0}},"attendu":{"part":0,"texte":"0 sur 1"}},
+    {"nom":"lieux : 2 sur 3","entree":{"puissance":"fra","but":"precarre","mesure":{"tenus":2}},"attendu":{"part":0.6666666666666666,"texte":"2 sur 3"}},
+    {"nom":"lieux : 6 sur 6","entree":{"puissance":"esp","but":"couronnes","mesure":{"tenus":6}},"attendu":{"part":1,"texte":"6 sur 6"}},
+    {"nom":"lieux : il en faut 5 sur 6","entree":{"puissance":"por","but":"afrique","mesure":{"tenus":4}},"attendu":{"part":0.8,"texte":"4 sur 5"}},
+    {"nom":"lieux : un lieu absent de la carte","entree":{"puissance":"hol","but":"comptoirs","mesure":{"tenus":1,"existants":1}},"attendu":{"part":1,"texte":"1 sur 1"}},
+    {"nom":"garder : 9 sur 10","entree":{"puissance":"esp","but":"indes","mesure":{"d_origine":10,"tenus":9}},"attendu":{"part":1,"texte":"9 sur 10 (il en faut 9)"}},
+    {"nom":"garder : 8 sur 10","entree":{"puissance":"esp","but":"indes","mesure":{"d_origine":10,"tenus":8}},"attendu":{"part":0.8888888888888888,"texte":"8 sur 10 (il en faut 9)"}},
+    {"nom":"garder tout : 7 sur 8","entree":{"puissance":"hol","but":"republique","mesure":{"d_origine":8,"tenus":7}},"attendu":{"part":0.875,"texte":"7 sur 8 (il en faut 8)"}},
+    {"nom":"commerce : 640 sur 1000","entree":{"puissance":"ang","but":"negoce","mesure":{"or":640}},"attendu":{"part":0.64,"texte":"640 sur 1000 d’or par an"}},
+    {"nom":"commerce : 7000 sur 6000","entree":{"puissance":"esp","but":"argent","mesure":{"or":7000}},"attendu":{"part":1,"texte":"7000 sur 6000 d’or par an"}},
+    {"nom":"premier : devant les autres","entree":{"puissance":"hol","but":"rouliers","mesure":{"or":900,"autres":[500,800]}},"attendu":{"part":1,"texte":"premier, 900 d’or par an"}},
+    {"nom":"premier : derrière","entree":{"puissance":"hol","but":"rouliers","mesure":{"or":400,"autres":[500,800]}},"attendu":{"part":0.5,"texte":"400 d’or par an, le premier en tire 800"}},
+    {"nom":"premier : à égalité","entree":{"puissance":"hol","but":"rouliers","mesure":{"or":800,"autres":[800,300]}},"attendu":{"part":0.95,"texte":"800 d’or par an, le premier en tire 800"}},
+    {"nom":"premier : personne ne commerce","entree":{"puissance":"hol","but":"rouliers","mesure":{"or":0,"autres":[0]}},"attendu":{"part":0,"texte":"0 d’or par an, le premier en tire 1"}},
+    {"nom":"traités : 3 sur 5","entree":{"puissance":"fra","but":"paix","mesure":{"compte":3}},"attendu":{"part":0.6,"texte":"3 sur 5"}},
+    {"nom":"flotte : 12 sur 30","entree":{"puissance":"ang","but":"mers","mesure":{"compte":12}},"attendu":{"part":0.4,"texte":"12 sur 30"}}
+   ]
+  },
+  "score_et_verdict": {
+   "origine": ["162-buts-et-fin : butsEtat, BUTS_SEUILS, butsVerdict"],
+   "mode": "code",
+   "note": "Chaque but vaut 20 points au prorata ; score arrondi. Triomphe à 85, victoire à 70, paix honorable à 45.",
+   "cas": [
+    {"nom":"0 · 0 · 0 · 0 · 0","entree":{"parts":[0,0,0,0,0]},"attendu":{"score":0,"verdict":"defaite"}},
+    {"nom":"1 · 1 · 1 · 1 · 1","entree":{"parts":[1,1,1,1,1]},"attendu":{"score":100,"verdict":"triomphe"}},
+    {"nom":"1 · 1 · 1 · 0.5 · 0.25","entree":{"parts":[1,1,1,0.5,0.25]},"attendu":{"score":75,"verdict":"victoire"}},
+    {"nom":"1 · 1 · 1 · 0.55 · 0.7","entree":{"parts":[1,1,1,0.55,0.7]},"attendu":{"score":85,"verdict":"triomphe"}},
+    {"nom":"1 · 1 · 0.25 · 0 · 0","entree":{"parts":[1,1,0.25,0,0]},"attendu":{"score":45,"verdict":"paix"}},
+    {"nom":"0.4 · 0.6 · 0.5 · 0.75 · 0","entree":{"parts":[0.4,0.6,0.5,0.75,0]},"attendu":{"score":45,"verdict":"paix"}},
+    {"nom":"1 · 0.9 · 0.6 · 0.33 · 0.4","entree":{"parts":[1,0.9,0.6,0.33,0.4]},"attendu":{"score":65,"verdict":"paix"}},
+    {"nom":"1 · 1 · 1 · 1 · 0.25","entree":{"parts":[1,1,1,1,0.25]},"attendu":{"score":85,"verdict":"triomphe"}},
+    {"nom":"1 · 1 · 0.5 · 0 · 0","entree":{"parts":[1,1,0.5,0,0]},"attendu":{"score":50,"verdict":"paix"}},
+    {"nom":"0.3 · 0.3 · 0.3 · 0.3 · 0.025","entree":{"parts":[0.3,0.3,0.3,0.3,0.025]},"attendu":{"score":25,"verdict":"defaite"}}
+   ]
+  }
+ }
+}
