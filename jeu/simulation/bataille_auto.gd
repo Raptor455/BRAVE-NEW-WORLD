@@ -41,8 +41,9 @@ static func ordres(b: Dictionary, camp: int, plan: String, debut: bool) -> void:
 
 # Déploie les armées et joue jusqu'à la fin. armees : pour chaque camp, une liste
 # de régiments {type, x, y}. plans : un plan par camp. Rend la bataille finie.
-static func resoudre(armees: Array, plans: Array, terrain: Dictionary = {}, graine: int = 1) -> Dictionary:
-	var b := R.nouvelle(terrain, graine)
+# deroute_generale : false pour rejouer les références (règle de base).
+static func resoudre(armees: Array, plans: Array, terrain: Dictionary = {}, graine: int = 1, deroute_generale := true) -> Dictionary:
+	var b := R.nouvelle(terrain, graine, -1.0, deroute_generale)
 	for camp in 2:
 		for a in armees[camp]:
 			for i in R.regiment(b, camp, a.type, a.x, a.y, -PI / 2.0 if camp == 0 else PI / 2.0):

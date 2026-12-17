@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "domaine": "diplomatie",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/diplomatie.cjs",
+ "regles": {
+  "date_echeance": {
+   "origine": ["166-diplomatie-europeenne : deQuand"],
+   "mode": "code",
+   "note": "jour de campagne (0 = 1er mars 1607, années de 360 jours) → « au printemps 1609 »",
+   "cas": [
+    {"nom":"jour 0","entree":{"jour":0},"attendu":"au printemps 1607"},
+    {"nom":"jour 89","entree":{"jour":89},"attendu":"au printemps 1607"},
+    {"nom":"jour 90","entree":{"jour":90},"attendu":"à l'été 1607"},
+    {"nom":"jour 179","entree":{"jour":179},"attendu":"à l'été 1607"},
+    {"nom":"jour 180","entree":{"jour":180},"attendu":"à l'automne 1607"},
+    {"nom":"jour 269","entree":{"jour":269},"attendu":"à l'automne 1607"},
+    {"nom":"jour 270","entree":{"jour":270},"attendu":"à l'hiver 1607"},
+    {"nom":"jour 359","entree":{"jour":359},"attendu":"à l'hiver 1607"},
+    {"nom":"jour 360","entree":{"jour":360},"attendu":"au printemps 1608"},
+    {"nom":"jour 758","entree":{"jour":758},"attendu":"au printemps 1609"},
+    {"nom":"jour 5040","entree":{"jour":5040},"attendu":"au printemps 1621"},
+    {"nom":"jour 5078","entree":{"jour":5078},"attendu":"au printemps 1621"},
+    {"nom":"jour 12150","entree":{"jour":12150},"attendu":"à l'hiver 1640"},
+    {"nom":"jour -1","entree":{"jour":-1},"attendu":"à l'hiver 1606"}
+   ]
+  },
+  "cout_guerre": {
+   "origine": ["166-diplomatie-europeenne : deCout"],
+   "mode": "code",
+   "note": "motifs dans l'ordre de deMotifs ; reputation = points retirés, mefiance = jours sans alliance",
+   "cas": [
+    {"nom":"allié attaqué","entree":{"relation":"allie","treve":0,"nom_treve":"","motifs":[]},"attendu":{"reputation":30,"mefiance":1800,"texte":"vous attaquez un allié"}},
+    {"nom":"trêve rompue","entree":{"relation":"paix","treve":5078,"nom_treve":"trêve de Douze Ans","motifs":[]},"attendu":{"reputation":25,"mefiance":1800,"texte":"vous rompez la trêve de Douze Ans, jurée jusqu'au printemps 1621"}},
+    {"nom":"trêve sans nom","entree":{"relation":"paix","treve":900,"nom_treve":"","motifs":[]},"attendu":{"reputation":25,"mefiance":1800,"texte":"vous rompez la trêve, jurée jusqu'à l'automne 1609"}},
+    {"nom":"allié et trêve : l'alliance prime","entree":{"relation":"allie","treve":900,"nom_treve":"","motifs":[]},"attendu":{"reputation":30,"mefiance":1800,"texte":"vous attaquez un allié"}},
+    {"nom":"motif reconnu","entree":{"relation":"paix","treve":0,"nom_treve":"","motifs":[{"fort":true,"texte":"revendication sur Dunkerque"}]},"attendu":{"reputation":0,"mefiance":0,"texte":"motif reconnu, revendication sur Dunkerque"}},
+    {"nom":"motif faible seul","entree":{"relation":"paix","treve":0,"nom_treve":"","motifs":[{"fort":false,"texte":"litige de frontière"}]},"attendu":{"reputation":5,"mefiance":0,"texte":"motif faible, litige de frontière"}},
+    {"nom":"faible puis fort : le fort compte","entree":{"relation":"paix","treve":0,"nom_treve":"","motifs":[{"fort":false,"texte":"litige de frontière"},{"fort":true,"texte":"revendication sur Dunkerque"}]},"attendu":{"reputation":0,"mefiance":0,"texte":"motif reconnu, revendication sur Dunkerque"}},
+    {"nom":"trêve et motif : la trêve prime","entree":{"relation":"paix","treve":900,"nom_treve":"","motifs":[{"fort":true,"texte":"revendication sur Dunkerque"}]},"attendu":{"reputation":25,"mefiance":1800,"texte":"vous rompez la trêve, jurée jusqu'à l'automne 1609"}},
+    {"nom":"aucun motif","entree":{"relation":"paix","treve":0,"nom_treve":"","motifs":[]},"attendu":{"reputation":15,"mefiance":1080,"texte":"aucun motif ni frontière commune"}}
+   ]
+  },
+  "renforts": {
+   "origine": ["166-diplomatie-europeenne : deRenforts"],
+   "mode": "code",
+   "note": "sept couronnes ; relations absentes = paix ; ligues et neutralités du bloc 171 absentes (écartées)",
+   "cas": [
+    {"nom":"allié libre","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"]],"treves":[],"union":[],"joueurs":[]},"attendu":["por"]},
+    {"nom":"allié lié par une trêve à l'agresseur","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"]],"treves":["fra|por"],"union":[],"joueurs":[]},"attendu":[]},
+    {"nom":"allié des deux camps","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"],["fra","por","allie"]],"treves":[],"union":[],"joueurs":[]},"attendu":[]},
+    {"nom":"allié déjà en guerre contre une couronne","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"],["hol","por","guerre"]],"treves":[],"union":[],"joueurs":[]},"attendu":[]},
+    {"nom":"allié déjà en guerre contre l'agresseur","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"],["fra","por","guerre"]],"treves":[],"union":[],"joueurs":[]},"attendu":[]},
+    {"nom":"allié joué par un joueur","entree":{"agresseur":"fra","attaque":"esp","relations":[["esp","por","allie"]],"treves":[],"union":[],"joueurs":["por"]},"attendu":[]},
+    {"nom":"union des couronnes","entree":{"agresseur":"fra","attaque":"esp","relations":[],"treves":[],"union":["esp","por"],"joueurs":[]},"attendu":["por"]},
+    {"nom":"union et alliés","entree":{"agresseur":"fra","attaque":"esp","relations":[["dan","esp","allie"],["ang","esp","allie"]],"treves":[],"union":["esp","por"],"joueurs":[]},"attendu":["por","ang","dan"]},
+    {"nom":"union même liée par une trêve","entree":{"agresseur":"fra","attaque":"esp","relations":[],"treves":["fra|por"],"union":["esp","por"],"joueurs":[]},"attendu":["por"]},
+    {"nom":"aucun allié","entree":{"agresseur":"fra","attaque":"esp","relations":[],"treves":[],"union":[],"joueurs":[]},"attendu":[]}
+   ]
+  },
+  "juge_paix": {
+   "origine": ["166-diplomatie-europeenne : deJuge, deVal"],
+   "mode": "code",
+   "note": "l'Espagne (ordinateur) juge les termes proposés par la France ; or > 0 : la France verse",
+   "cas": [
+    {"nom":"paix blanche dès la déclaration","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-12,"raisons":[["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"paix blanche après deux ans","entree":{"jour":720,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{},"guerre":{"a":"fra","b":"esp","d0":0,"pr":{},"ba":[],"bb":[]},"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":4,"raisons":[["Lassitude de la guerre",16],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"lassitude plafonnée à 30","entree":{"jour":2000,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{},"guerre":{"a":"fra","b":"esp","d0":0,"pr":{},"ba":[],"bb":[]},"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":18,"raisons":[["Lassitude de la guerre",30],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"sans guerre notée : durée de la relation","entree":{"jour":0,"depuis":400,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-3.1111111111111107,"raisons":[["Lassitude de la guerre",8.88888888888889],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ils sont plus faibles","entree":{"jour":0,"depuis":0,"forces":{"fra":200,"esp":80},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":15,"raisons":[["Lassitude de la guerre",0],["Vos forces dépassent les leurs",27],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ils se croient plus forts","entree":{"jour":0,"depuis":0,"forces":{"fra":50,"esp":200},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-42,"raisons":[["Lassitude de la guerre",0],["Ils se croient les plus forts",-30],["On ne traite pas sans raison",-12]]}},
+    {"nom":"force nulle","entree":{"jour":0,"depuis":0,"forces":{"fra":0,"esp":30},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-42,"raisons":[["Lassitude de la guerre",0],["Ils se croient les plus forts",-30],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ils ont d'autres ennemis","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{},"guerre":null,"guerres":[["esp","fra"],["ang","esp"],["esp","hol"]],"union":[]},"attendu":{"accepte":true,"score":8,"raisons":[["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["Ils ont d'autres ennemis",20],["On ne traite pas sans raison",-12]]}},
+    {"nom":"or versé","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{"c":{},"or":300},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":8,"raisons":[["300 or que vous leur versez",20],["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"or réclamé","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[],"termes":{"c":{},"or":-150},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-22,"raisons":[["150 or qu'ils vous versent",-10],["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"on leur rend leur ville","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"arras":"esp"},"or":0},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":27,"raisons":[["Arras leur revient",39],["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ils cèdent une ville","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"calais":"fra"},"or":0},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-43.2,"raisons":[["Ils cèdent Calais",-31.2],["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ils cèdent une ville de 1607","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"cambrai":"fra"},"or":0},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-44.4,"raisons":[["Ils cèdent Cambrai",-32.4],["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"ville laissée à son maître","entree":{"jour":0,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"cambrai":"esp"},"or":0},"guerre":null,"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-12,"raisons":[["Lassitude de la guerre",0],["Ils se croient les plus forts",0],["On ne traite pas sans raison",-12]]}},
+    {"nom":"buts atteints","entree":{"jour":400,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"arras":"esp"},"or":0},"guerre":{"a":"esp","b":"fra","d0":0,"pr":{},"ba":["arras"],"bb":[]},"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":50.888888888888886,"raisons":[["Arras leur revient",39],["Lassitude de la guerre",8.88888888888889],["Ils se croient les plus forts",0],["Ils obtiennent ce qu'ils voulaient",15],["On ne traite pas sans raison",-12]]}},
+    {"nom":"buts encore tenus","entree":{"jour":400,"depuis":0,"forces":{"fra":100,"esp":100,"ang":50,"hol":50},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{},"guerre":{"a":"esp","b":"fra","d0":0,"pr":{},"ba":["arras"],"bb":[]},"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":false,"score":-11.11111111111111,"raisons":[["Lassitude de la guerre",8.88888888888889],["Ils se croient les plus forts",0],["Ils veulent encore Arras",-8],["On ne traite pas sans raison",-12]]}},
+    {"nom":"termes mêlés","entree":{"jour":900,"depuis":0,"forces":{"fra":150,"esp":120},"villes":[{"id":"arras","nom":"Arras","h":"fra","o0":"esp","taille":2},{"id":"cambrai","nom":"Cambrai","h":"esp","o0":"esp","taille":1},{"id":"calais","nom":"Calais","h":"esp","o0":"fra","taille":2}],"termes":{"c":{"arras":"esp","calais":"fra"},"or":200},"guerre":{"a":"fra","b":"esp","d0":100,"pr":{},"ba":["calais"],"bb":["arras"]},"guerres":[["esp","fra"]],"union":[]},"attendu":{"accepte":true,"score":50.91111111111111,"raisons":[["Arras leur revient",39],["Ils cèdent Calais",-31.2],["200 or que vous leur versez",13.333333333333334],["Lassitude de la guerre",17.77777777777778],["Vos forces dépassent les leurs",8.999999999999998],["Ils obtiennent ce qu'ils voulaient",15],["On ne traite pas sans raison",-12]]}}
+   ]
+  },
+  "regard_cour": {
+   "origine": ["171-cours-europe : relation, profils, poids"],
+   "mode": "code",
+   "note": "regard de a sur b ; souvenirs : âge en jours ; flux : dixièmes de lots cumulés de a par pays",
+   "cas": [
+    {"nom":"France et Espagne, rivales","entree":{"a":"fra","b":"esp","relation":"paix","forces":{"fra":100,"esp":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-28,"confiance":44,"danger":26,"dependance":0,"exposition":0,"rival":true,"attitude":"Hostile"}},
+    {"nom":"Espagne vue de France","entree":{"a":"esp","b":"fra","relation":"paix","forces":{"esp":100,"fra":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-28,"confiance":44,"danger":26,"dependance":0,"exposition":0,"rival":true,"attitude":"Hostile"}},
+    {"nom":"sans profil","entree":{"a":"ang","b":"sue","relation":"paix","forces":{"ang":100,"sue":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":0,"confiance":52,"danger":12,"dependance":0,"exposition":0,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"alliés","entree":{"a":"fra","b":"hol","relation":"allie","forces":{"fra":100,"hol":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":45,"confiance":72,"danger":0,"dependance":0,"exposition":0,"rival":false,"attitude":"Alliée"}},
+    {"nom":"en guerre","entree":{"a":"dan","b":"sue","relation":"guerre","forces":{"dan":100,"sue":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-100,"confiance":22,"danger":62,"dependance":0,"exposition":0,"rival":true,"attitude":"En guerre"}},
+    {"nom":"voisin trois fois plus fort","entree":{"a":"por","b":"ang","relation":"paix","forces":{"por":40,"ang":120},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-6,"confiance":52,"danger":30,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"voisin dix fois plus fort : pression plafonnée","entree":{"a":"por","b":"ang","relation":"paix","forces":{"por":10,"ang":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-6,"confiance":52,"danger":30,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"force nulle","entree":{"a":"por","b":"ang","relation":"paix","forces":{"por":0,"ang":100},"objectifs":{},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-6,"confiance":52,"danger":30,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"il nous réclame des villes","entree":{"a":"ang","b":"hol","relation":"paix","forces":{"ang":100,"hol":100},"objectifs":{"hol":{"f":"ang"}},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-21,"confiance":52,"danger":34,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"nous le visons","entree":{"a":"ang","b":"hol","relation":"paix","forces":{"ang":100,"hol":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-28,"confiance":44,"danger":26,"dependance":0,"exposition":0,"rival":true,"attitude":"Hostile"}},
+    {"nom":"traité simple","entree":{"a":"ang","b":"por","relation":"paix","forces":{"ang":100,"por":100},"objectifs":{"ang":{"f":"hol"}},"traite":"simple","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":12,"confiance":52,"danger":12,"dependance":0,"exposition":0,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"traité de neutralité","entree":{"a":"ang","b":"por","relation":"paix","forces":{"ang":100,"por":100},"objectifs":{"ang":{"f":"hol"}},"traite":"neutre","ferme":false,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":16,"confiance":52,"danger":0,"dependance":0,"exposition":0,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"ports fermés","entree":{"a":"ang","b":"por","relation":"paix","forces":{"ang":100,"por":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":true,"expansion":0,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-22,"confiance":43,"danger":12,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"il s'étend","entree":{"a":"fra","b":"ang","relation":"paix","forces":{"fra":100,"ang":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":false,"expansion":1.5,"flux":{},"besoins":[],"souvenirs":[],"jour":0},"attendu":{"opinion":-9,"confiance":52,"danger":38,"dependance":0,"exposition":0,"rival":false,"attitude":"Méfiante"}},
+    {"nom":"commerce : dépendance","entree":{"a":"hol","b":"por","relation":"paix","forces":{"hol":100,"por":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":false,"expansion":0,"flux":{"por":6,"ang":2},"besoins":[2,3],"souvenirs":[],"jour":0},"attendu":{"opinion":15,"confiance":52,"danger":12,"dependance":75,"exposition":75,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"commerce : une petite cargaison","entree":{"a":"hol","b":"por","relation":"paix","forces":{"hol":100,"por":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":false,"expansion":0,"flux":{"por":1},"besoins":[20,30],"souvenirs":[],"jour":0},"attendu":{"opinion":3,"confiance":52,"danger":12,"dependance":100,"exposition":8,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"souvenirs récents et anciens","entree":{"a":"fra","b":"ang","relation":"paix","forces":{"fra":100,"ang":100},"objectifs":{"ang":{"f":"hol"}},"traite":"","ferme":false,"expansion":0,"flux":{},"besoins":[20,30],"souvenirs":[{"op":20,"foi":20,"age":100,"duree":3600},{"op":-22,"foi":-30,"age":1000,"duree":1800},{"op":-40,"foi":-40,"age":1000,"duree":900}],"jour":1000},"attendu":{"opinion":9,"confiance":58,"danger":12,"dependance":0,"exposition":0,"rival":false,"attitude":"Ouverte"}},
+    {"nom":"alarmée","entree":{"a":"dan","b":"sue","relation":"paix","forces":{"dan":30,"sue":100},"objectifs":{"sue":{"f":"dan"}},"traite":"","ferme":false,"expansion":1,"flux":{},"besoins":[20,30],"souvenirs":[],"jour":0},"attendu":{"opinion":-61,"confiance":44,"danger":83,"dependance":0,"exposition":0,"rival":true,"attitude":"Alarmée"}}
+   ]
+  }
+ }
+}
