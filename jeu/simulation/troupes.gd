@@ -129,6 +129,14 @@ static func pertes(monde, id: String, n: float) -> void:
 		u["hommes"] = float(u["hommes"]) * k
 	_nettoyer(monde, id)
 
+# Hommes qui rejoignent au repos : chaque régiment regagne `part` de son effectif plein,
+# sans le dépasser (bloc 020 : 0,6 % par jour chez soi à l'arrêt, 1,2 % en garnison ;
+# la part est choisie par le ravitaillement).
+static func regagner(monde, id: String, part: float) -> void:
+	for u in armee(monde, id).get("regiments", []):
+		var plein := float(Regles.type_de(u["type"])["hommes"])
+		u["hommes"] = minf(plein, float(u["hommes"]) + plein * part)
+
 # Suites d'une bataille : moral des deux camps, repli du vaincu (général prudent : plus tard).
 static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 	var camp_v := String(armee(monde, vainqueurs[0]).get("camp", "")) if not vainqueurs.is_empty() else ""
