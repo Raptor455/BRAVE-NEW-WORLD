@@ -5,15 +5,16 @@ extends RefCounted
 const Partie = preload("res://simulation/partie.gd")
 
 static func en_texte(p: Partie) -> String:
-	# Clés gardées dans l'ordre d'insertion : l'ordre de parcours de l'état ne change pas.
-	return JSON.stringify(p.vers_dict(), "\t", false)
+	# JSON typé (JSON.from_native) : entiers et réels gardent leur type, et les clés
+	# leur ordre d'insertion, donc l'ordre de parcours de l'état ne change pas.
+	return JSON.stringify(JSON.from_native(p.vers_dict()), "\t", false)
 
 # Retourne {"partie": Partie} ou {"refus": texte}.
 static func depuis_texte(texte: String) -> Dictionary:
-	var d = JSON.parse_string(texte)
+	var brut = JSON.parse_string(texte)
+	var d = JSON.to_native(brut) if brut is Dictionary else null
 	if not d is Dictionary:
 		return {"refus": "Sauvegarde illisible"}
-	d = Partie.Monde.entiers(d)
 	var p := Partie.new()
 	var refus := p.charger(d)
 	return {"refus": refus} if refus != "" else {"partie": p}
