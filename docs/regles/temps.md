@@ -10,7 +10,7 @@ Le temps de la campagne est un seul nombre, le **jour**, qui part de 0 et avance
 
 - **Entrée** : `jour` (nombre réel, 0 ou plus).
 - **Sortie** : jour du mois (1 à 30), mois (1 à 12), année, saison, date en toutes lettres.
-- **Origine** : `cal`, bloc `016-outils` ; texte de la date dans `prototypes/campagne31/calendrier.gd` et `outils/simulation.cjs`.
+- **Origine** : `cal`, bloc `016-outils` ; texte de la date dans `jeu/calendrier.gd` et `outils/simulation.cjs`.
 
 Formule, avec `j = partie entière de jour` :
 

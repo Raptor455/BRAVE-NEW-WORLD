@@ -34,7 +34,7 @@
    ]
   },
   "date_en_toutes_lettres": {
-   "origine": ["016-outils : cal","prototypes/campagne31/outils/simulation.cjs : date"],
+   "origine": ["016-outils : cal","jeu/outils/simulation.cjs : date"],
    "mode": "code",
    "note": "Le jour fractionnaire est arrondi vers le bas.",
    "cas": [

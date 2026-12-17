@@ -46,7 +46,7 @@ const pas = [[0, 1 / 64], [0.984375, 1 / 64], [29.984375, 1 / 64], [29.5, 1], [2
 publier('temps', {
   calendrier: regle(['016-outils : cal, MONTHS, AN0'], 'code',
     'Douze mois de trente jours ; jour 0 = 1er mars 1607 ; mois de 1 (janvier) à 12.', calendrier),
-  date_en_toutes_lettres: regle(['016-outils : cal', 'prototypes/campagne31/outils/simulation.cjs : date'], 'code',
+  date_en_toutes_lettres: regle(['016-outils : cal', 'jeu/outils/simulation.cjs : date'], 'code',
     'Le jour fractionnaire est arrondi vers le bas.', fractions),
   saison_selon_latitude: regle(['014-routes : SEAS_INV, seasonAt'], 'code',
     'Saisons inversées au sud de l’équateur (latitude strictement négative).', saisons),
