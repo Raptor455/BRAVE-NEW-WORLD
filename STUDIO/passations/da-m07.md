@@ -2,7 +2,7 @@
 
 2026-12-16T14:16:59+00:00
 Branche art/da-militaire · HEAD 842b412
-Périmètre réservé prototypes/campagne31/art_militaire, prototypes/campagne31/bataille.gd, prototypes/campagne31/champ07.gd, prototypes/campagne31/outils/essai_champ07.gd, prototypes/campagne31/outils/figurines04.cjs, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/prairie07.cjs, prototypes/campagne31/regiment04.gd, prototypes/campagne31/registre_batailles.gd, prototypes/campagne31/revue_directe04.gd
+Périmètre réservé jeu/art_militaire, jeu/bataille.gd, jeu/champ07.gd, jeu/outils/essai_champ07.gd, jeu/outils/figurines04.cjs, jeu/outils/portable.py, jeu/outils/prairie07.cjs, jeu/regiment04.gd, jeu/registre_batailles.gd, jeu/revue_directe04.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre

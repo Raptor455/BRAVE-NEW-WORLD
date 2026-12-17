@@ -21,7 +21,7 @@ Les réservations sont coopératives. Un verrou SQLite refuse les collisions de 
 
 `dev` affiche les chemins et vérifie les prérequis locaux. Pour les tests de jeu, configurer les chemins absolus GODOT (4.7.2), BNW_NODE (Node 22), NODE_PATH (dossier node_modules avec Playwright 1.63.0), PLAYWRIGHT_BROWSERS_PATH (Chromium associé), CONTROLE_LIB (bibliothèques web) et BNW_MONDE (campagne hors ligne de la même révision). Les variables explicites ont priorité sur les dossiers voisins de validation reconnus. Garder les dépendances hors Git. Pour les essais web Windows, rendre aussi python3 disponible dans le PATH.
 
-Pour la première génération, suivre [le guide de la campagne](../prototypes/campagne31/README.md), section des exports par hors-ligne.py, geographie.cjs et terroirs.cjs. Refaire ces exports après une modification de leurs entrées, dans une copie de travail dédiée. Éviter de partager un monde en cours d’écriture.
+Pour la première génération, suivre [le guide de la campagne](../jeu/README.md), section des exports par hors-ligne.py, geographie.cjs et terroirs.cjs. Refaire ces exports après une modification de leurs entrées, dans une copie de travail dédiée. Éviter de partager un monde en cours d’écriture.
 
 - Après un export vérifié, `dev --cache sauver` conserve une copie locale identifiée par les sources et le manifeste du monde. Le contrôle des empreintes vérifie l’intégrité des ressources. Il faut aussi vérifier la provenance de l’export.
 - Dans une nouvelle copie liée, `dev --cache restaurer` vérifie les empreintes et copie les fichiers absents si le dossier donnees n’existe pas. Un dossier existant différent est conservé et signalé. Une clé introuvable exige de préparer la carte.

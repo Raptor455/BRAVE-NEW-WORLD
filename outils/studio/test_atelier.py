@@ -20,7 +20,7 @@ class AtelierIsole(unittest.TestCase):
     def setUp(self):
         bac = Path(self.enterContext(TemporaryDirectory()))
         self.racine = bac / "copie A"
-        self.jeu = self.racine / "prototypes/campagne31"
+        self.jeu = self.racine / "jeu"
         self.jeu.mkdir(parents=True)
         self.commun = bac / "commun"
         self.enterContext(patch.multiple(

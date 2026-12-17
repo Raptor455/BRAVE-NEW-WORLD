@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Lanceur des tests rapides, sans écran ni Node ni Chromium.
-# godot --headless --path prototypes/campagne31 -s res://tests/lancer.gd
+# godot --headless --path jeu -s res://tests/lancer.gd
 # Options après « -- » : --seulement=calendrier (un fichier test_calendrier.gd).
 # 1. Charge chaque script du projet pour détecter les erreurs de syntaxe.
 # 2. Lance chaque fonction test_* des fichiers tests/test_*.gd.

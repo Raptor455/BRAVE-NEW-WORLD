@@ -9,7 +9,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 RACINE = Path(__file__).resolve().parents[2]
-CAMPAGNE = "prototypes/campagne31/"
+CAMPAGNE = "jeu/"
 OUTILS = CAMPAGNE + "outils/"
 WEB = "outils/controle/"
 NIVEAUX = ("rapide", "lot", "complet")
@@ -132,7 +132,7 @@ def plan(fichiers: list[str], niveau: str) -> list[list[str]]:
                          OUTILS + "versions.py", OUTILS + "valider-versions.py")):
             installeur = True
             continue
-        if n.startswith("prototypes/"):
+        if n.startswith(CAMPAGNE):
             godot = True
             sujets_godot.add(n.removeprefix(CAMPAGNE))
             continue

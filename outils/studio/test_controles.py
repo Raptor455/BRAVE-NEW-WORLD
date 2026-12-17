@@ -36,7 +36,7 @@ class Selection(unittest.TestCase):
         self.assertFalse(any(c[0] == "godot-test" for c in controles))
 
     def test_chemins_windows_et_suppression(self):
-        controles = plan([r".\prototypes\campagne31\outils\archives-supprime.cjs"], "lot")
+        controles = plan([r".\jeu\outils\archives-supprime.cjs"], "lot")
         self.assertIn(["node", OUTILS + "valider-archives.cjs"], controles)
         self.assertIn(["godot-test", "essai_bibliotheque61"], controles)
         self.assertNotIn("supprime", repr(controles))

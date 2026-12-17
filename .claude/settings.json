@@ -17,7 +17,7 @@
       "Read(./index.html)",
       "Read(./bataille.html)",
       "Read(./naval.html)",
-      "Read(./prototypes/campagne31/art_militaire/**)",
+      "Read(./jeu/art_militaire/**)",
       "Bash(git push origin main:*)",
       "Bash(git push --force:*)"
     ]

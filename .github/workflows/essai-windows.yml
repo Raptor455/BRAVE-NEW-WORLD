@@ -1,7 +1,7 @@
 name: Essai Windows sans publication
 on:
   pull_request:
-    paths: ['installeur/**', 'prototypes/campagne31/outils/portable.py', 'outils/controle/windows.js', '.github/workflows/essai-windows.yml']
+    paths: ['installeur/**', 'jeu/outils/portable.py', 'outils/controle/windows.js', '.github/workflows/essai-windows.yml']
 permissions:
   contents: read
 concurrency:

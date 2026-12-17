@@ -2,23 +2,23 @@
 
 2026-12-16T15:28:37+00:00
 Branche cycle/missions-v200 · HEAD b63a378
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/campagne.gd, prototypes/campagne31/missions200.gd, prototypes/campagne31/missions200.md, prototypes/campagne31/outils/controle190.cjs, prototypes/campagne31/outils/essai_200.gd, prototypes/campagne31/outils/itineraires.cjs, prototypes/campagne31/outils/missions200.cjs, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-missions200.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/places190.gd, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/campagne.gd, jeu/missions200.gd, jeu/missions200.md, jeu/outils/controle190.cjs, jeu/outils/essai_200.gd, jeu/outils/itineraires.cjs, jeu/outils/missions200.cjs, jeu/outils/portable.py, jeu/outils/simulation.cjs, jeu/outils/valider-missions200.cjs, jeu/pilote180.gd, jeu/places190.gd, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/MISSIONS200.md
-M  prototypes/campagne31/campagne.gd
-A  prototypes/campagne31/missions200.gd
-M  prototypes/campagne31/outils/controle190.cjs
-A  prototypes/campagne31/outils/essai_200.gd
-M  prototypes/campagne31/outils/itineraires.cjs
-A  prototypes/campagne31/outils/missions200.cjs
-M  prototypes/campagne31/outils/portable.py
-M  prototypes/campagne31/outils/simulation.cjs
-A  prototypes/campagne31/outils/valider-missions200.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/project.godot
+A  jeu/MISSIONS200.md
+M  jeu/campagne.gd
+A  jeu/missions200.gd
+M  jeu/outils/controle190.cjs
+A  jeu/outils/essai_200.gd
+M  jeu/outils/itineraires.cjs
+A  jeu/outils/missions200.cjs
+M  jeu/outils/portable.py
+M  jeu/outils/simulation.cjs
+A  jeu/outils/valider-missions200.cjs
+M  jeu/pilote180.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait

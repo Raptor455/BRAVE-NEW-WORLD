@@ -97,7 +97,7 @@ func _ready():
 	chemin = ProjectSettings.globalize_path("res://moteur/monde/carte/monde")
 	packed = FileAccess.file_exists(chemin.path_join("relief6.png.js"))
 	if not packed:
-		chemin = ProjectSettings.globalize_path("res://").path_join("../../carte/monde").simplify_path()
+		chemin = ProjectSettings.globalize_path("res://").path_join("../carte/monde").simplify_path()
 	if not FileAccess.file_exists(RACINE+"reperes.json"):
 		push_error("Carte non préparée. Exécuter node outils/geographie.cjs.")
 		return

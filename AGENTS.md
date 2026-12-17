@@ -10,15 +10,15 @@ Jeu de stratégie historique, de 1607 à 1815, sous Godot 4.7.2 (rendu Compatibi
 
 ## Où est quoi
 
-- [prototypes/campagne31](prototypes/campagne31/) : le projet Godot, base jouable. Son [guide](prototypes/campagne31/README.md) et l’[architecture](STUDIO/ARCHITECTURE.md).
-- `prototypes/campagne31/tests` : tests rapides sans écran et script de capture.
+- [jeu](jeu/) : le projet Godot, base jouable. Son [guide](jeu/README.md) et l’[architecture](STUDIO/ARCHITECTURE.md).
+- `jeu/tests` : tests rapides sans écran et script de capture.
 - [src](src/) et les pages `*.html` : ancien jeu navigateur, gelé. Il calcule encore les règles via Node et Chromium, jusqu’à leur portage dans Godot.
 - [carte](carte/) : données et fabrication de la carte.
 - [STUDIO](STUDIO/) et [outils/studio](outils/studio/) : état du projet, protocole, commandes `bnw.py`.
 
 ## Architecture cible (étape « architecture » du plan)
 
-Le dossier Godot sera renommé `jeu/`, dans une PR à part, avec :
+Le projet Godot est dans `jeu/` (anciennement `prototypes/campagne31`). Il se range peu à peu en :
 - `simulation/` : règles pures, sans nœud de scène ni interface, temps à pas fixes, hasard avec graine. Elle tourne sans affichage (serveur qui fait foi, 16 joueurs à terme).
 - `commandes/` : chaque ordre, du joueur ou de l’IA, est une commande sérialisable.
 - `donnees/` : données lisibles (JSON, .tres).
@@ -47,8 +47,8 @@ D’ici là, tout nouveau code suit déjà cette séparation.
 
 ## Commandes
 
-- Tests rapides (secondes) : `godot --headless --path prototypes/campagne31 -s res://tests/lancer.gd`
-- Syntaxe d’un script : `godot --headless --path prototypes/campagne31 --check-only --script res://campagne.gd`
+- Tests rapides (secondes) : `godot --headless --path jeu -s res://tests/lancer.gd`
+- Syntaxe d’un script : `godot --headless --path jeu --check-only --script res://campagne.gd`
 - Captures sans écran : voir la skill `capture-en-jeu` (Linux, `xvfb-run`).
 - Version Windows à essayer : flux GitHub « Essai Windows ».
 - Outils du Studio : `python3 -B outils/studio/bnw.py etat|audit|test`, décrits dans le [protocole](STUDIO/PROTOCOLE.md).
