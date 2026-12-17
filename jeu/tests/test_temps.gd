@@ -125,6 +125,12 @@ func test_date_reprise_apres_sauvegarde() -> void:
 	egal(Temps.jour(q.monde), Temps.jour(p.monde), "Même jour après reprise :")
 	egal(Temps.date_texte(q.monde), "16 mai 1607", "Date après reprise :")
 
+func test_sauvegarde_sans_date_refusee() -> void:
+	var p := Partie.new()
+	p.monde.etat["temps"] = {}
+	var lu := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(lu.get("refus", "") != "", "Une sauvegarde sans date doit être refusée")
+
 func test_fin_du_plan_notee() -> void:
 	var p := Partie.new()
 	p.monde.etat["temps"].jour = float((Temps.AN_FIN + 1 - Temps.AN_DEPART) * Temps.JOURS_PAR_AN - 60)

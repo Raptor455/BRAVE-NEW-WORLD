@@ -86,6 +86,14 @@ static func avancer(jour: float, duree: float) -> Dictionary:
 static func preparer(monde) -> void:
 	monde.etat["temps"] = {"jour": 0.0, "nouveau_jour": false, "nouveau_mois": false}
 
+# Refuse une sauvegarde dont l'état du temps est incomplet ou mal typé.
+static func verifier_donnees(monde) -> String:
+	var t = monde.etat.get("temps")
+	if not (t is Dictionary and t.get("jour") is float and t.get("nouveau_jour") is bool
+			and t.get("nouveau_mois") is bool):
+		return "Sauvegarde sans date lisible (état du temps)"
+	return ""
+
 static func pas(monde) -> void:
 	var t: Dictionary = monde.etat["temps"]
 	var o := avancer(t.jour, 1.0 / PAS_PAR_JOUR)
