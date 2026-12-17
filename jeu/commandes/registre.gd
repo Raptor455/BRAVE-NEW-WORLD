@@ -12,11 +12,21 @@ extends RefCounted
 const PAR_DOMAINE := [
 	preload("res://commandes/temps.gd"),
 	preload("res://commandes/carte.gd"),
+	preload("res://commandes/diplomatie.gd"),
+	preload("res://commandes/ia.gd"),
 	preload("res://commandes/troupes.gd"),
 	preload("res://commandes/marche.gd"),
+	preload("res://commandes/mer.gd"),
 	preload("res://commandes/ravitaillement.gd"),
+	preload("res://commandes/lignes.gd"),
 	preload("res://commandes/economie.gd"),
+	preload("res://commandes/commerce.gd"),
+	preload("res://commandes/couronne.gd"),
 	preload("res://commandes/compagnie.gd"),
+	preload("res://commandes/camp.gd"),
+	preload("res://commandes/colonisation.gd"),
+	preload("res://commandes/nations.gd"),
+	preload("res://commandes/sieges.gd"),
 	preload("res://commandes/bataille.gd"),
 ]
 

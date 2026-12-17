@@ -23,6 +23,11 @@ def creer(args):
     for modele in ("*.gd", "*.gdshader", "*.tscn", "project.godot", "parcours*.json"):
         for f in src.glob(modele):
             shutil.copyfile(f, projet / f.name)
+    # Nouvelle architecture : simulation, commandes et affichage, avec leurs sous-dossiers.
+    for dossier in ("simulation", "commandes", "affichage"):
+        if (src / dossier).is_dir():
+            shutil.copytree(src / dossier, projet / dossier,
+                            ignore=shutil.ignore_patterns("*.md", "*.uid", "*.import"))
     fichiers(src / "art_militaire", projet / "art_militaire")
     (projet / "atlas").mkdir()
     shutil.copyfile(src / "atlas" / "depart.json", projet / "atlas" / "depart.json")

@@ -10,7 +10,6 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | E · Bataille Pike & Shot : cahier et références | `docs/regles/bataille*`, `outils/regles/bataille*`, `jeu/tests/references/bataille*` | `claude/*` | Claude | à faire |
 | F · Écrans simples (carte, gouvernement, diplomatie) | `docs/interface/` | `claude/*` | Claude | à faire |
 | G · Briefs des retouches graphiques | `STUDIO/briefs-graphiques/` | `claude/*` | Claude | à faire |
-| V2-0 · Intégration de la vague 2 | `jeu/simulation/monde.gd`, `partie.gd`, `sauvegarde.gd`, `jeu/commandes/registre.gd`, `jeu/project.godot`, `jeu/simulation/LISEZMOI.md`, ce tableau | `claude/project-thread-ujfljs` | Claude | en cours |
 | V2-T · Temps et calendrier | `jeu/simulation/temps.gd`, `horloge.gd`, `jeu/commandes/temps.gd`, `jeu/tests/test_temps.gd` | `claude/*` | Claude | à faire |
 | V2-K · Carte et données | `jeu/simulation/carte.gd`, `donnees.gd`, `jeu/commandes/carte.gd`, `jeu/tests/test_carte.gd` | `claude/*` | Claude | à faire |
 | V2-Tr · Troupes | `jeu/simulation/troupes.gd`, `jeu/commandes/troupes.gd`, `jeu/tests/test_troupes.gd`, `outils/regles/troupes.cjs` | `claude/*` | Claude | à faire |
@@ -20,6 +19,20 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V2-C · Compagnie | `jeu/simulation/compagnie.gd`, `jeu/commandes/compagnie.gd`, `creer_compagnie.gd`, `jeu/tests/test_compagnie.gd`, `docs/regles/compagnie.md`, `outils/regles/compagnie.cjs` | `claude/*` | Claude | à faire |
 | V2-B · Bataille Pike | B · Bataille Pike & Shot | Shot | `jeu/simulation/bataille*.gd`, `jeu/commandes/bataille.gd`, `jeu/tests/test_bataille.gd` | `claude/*` | Claude | à faire |
 | V2-V · Affichage, nouvelle scène de partie | `jeu/affichage/`, `jeu/tests/test_affichage.gd`, `docs/interface/captures-v2/` | `claude/*` | Claude | à faire |
+| V3-0 · Intégration de la vague 3 | domaines réservés de la vague 3, fichiers d'intégration | `claude/project-thread-ujfljs` | Claude | en cours |
+| V3-D · Diplomatie et guerres des couronnes | `jeu/simulation/diplomatie.gd`, `jeu/commandes/diplomatie.gd`, `test_diplomatie.gd`, cahier et références `diplomatie` | `claude/*` | Claude | à faire |
+| V3-S · Sièges et contrôle des provinces | `sieges.gd` (simulation, commandes), `test_sieges.gd`, cahier et références `sieges` | `claude/*` | Claude | à faire |
+| V3-L · Lignes et convois terrestres | `lignes.gd` (simulation, commandes), `test_lignes.gd`, cahier et références `lignes` | `claude/*` | Claude | à faire |
+| V3-IA · IA des couronnes et missions | `ia.gd`, `ia_*.gd` (simulation), `commandes/ia.gd`, `test_ia.gd`, cahier et références `ia` | `claude/*` | Claude | à faire |
+| V3-CA · Camp, famille, héritier | `camp.gd` (simulation, commandes), `test_camp.gd`, `docs/regles/camp.md` | `claude/*` | Claude | à faire |
+| V3-EC · Écran Compagnie | `jeu/affichage/ecrans/compagnie.*`, `test_ecran_compagnie.gd`, `docs/interface/captures-v3/compagnie/` | `claude/*` | Claude | à faire |
+| V3-EG · Écrans gouvernement et diplomatie | `jeu/affichage/ecrans/gouvernement.*`, `diplomatie.*`, leurs tests et captures | `claude/*` | Claude | à faire |
+| V3-BS · Bascule et rangement de l'ancien code | scripts à la racine de `jeu/`, `jeu/outils/`, `installeur/` | `claude/*` | Claude | à faire |
+| V3-MER · Flottes et navigation | `mer.gd` (simulation, commandes), `test_mer.gd`, cahier et références `mer` | `claude/*` | Claude | à faire |
+| V3-COL · Colonisation par zones | `colonisation.gd` (simulation, commandes), `test_colonisation.gd`, cahier et références | `claude/*` | Claude | à faire |
+| V3-COM · Commerce, zones et routes | `commerce.gd` (simulation, commandes), `test_commerce.gd`, cahier et références | `claude/*` | Claude | à faire |
+| V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
+| V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
