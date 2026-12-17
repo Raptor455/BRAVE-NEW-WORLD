@@ -541,6 +541,8 @@ const Partie = preload("res://simulation/partie.gd")
 const Sauvegarde = preload("res://simulation/sauvegarde.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Marche = preload("res://simulation/marche.gd")
+const TextesBataille = preload("res://simulation/bataille_textes.gd")
+const Commande = preload("res://commandes/commande.gd")
 
 # Deux armées ennemies dans la même ville : la bataille s'ouvre d'elle-même,
 # avance pendant que la campagne continue, se sauvegarde en cours de route,
@@ -593,3 +595,20 @@ func test_repli_du_vaincu() -> void:
 	p.jouer(64 * 6)
 	verifier(Marche.dernier_lieu(p.monde, vaincu) != "amiens", "Le vaincu a quitté Amiens")
 	egal(Bataille.journal(p.monde).size(), 1, "Pas de nouvelle bataille en six jours :")
+
+# Une armée engagée dans une bataille ne reçoit pas d'ordre de marche.
+func test_pas_de_marche_pendant_la_bataille() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.en_cours(p.monde).is_empty() and n < 64:
+		p.pas()
+		n += 1
+	verifier(Bataille.engagee(p.monde, a), "Bataille ouverte")
+	var r := p.soumettre(Commande.creer("marcher", "ia:fra", p.monde.tick, {"armee": a, "vers": "paris"}))
+	if r == "":
+		p.pas()
+		r = p.journal.back()["refus"]
+	egal(r, TextesBataille.ENGAGEE, "Ordre refusé :")
