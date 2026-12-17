@@ -149,3 +149,17 @@ func test_vue_compagnie() -> void:
 	Troupes.armee(p.monde, a)["moral"] = 70.0
 	Troupes.creer_armee(p.monde, "c1", "Détachement", "amiens", {"cfranche": 1})
 	egal(Troupes.vue_compagnie(p.monde, "c1"), {"hommes": 360, "moral": 68}, "Trois compagnies franches :")
+
+func test_regagner() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var avant := Troupes.effectif(p.monde, sully)
+	Troupes.pertes(p.monde, sully, avant * 0.1)
+	var u: Dictionary = Troupes.armee(p.monde, sully)["regiments"][0]
+	var plein := float(Troupes.Regles.type_de(u["type"])["hommes"])
+	var h: float = u["hommes"]
+	Troupes.regagner(p.monde, sully, 0.006)
+	egal(u["hommes"], minf(plein, h + plein * 0.006), "Un jour de repos :")
+	for i in 100:
+		Troupes.regagner(p.monde, sully, 0.012)
+	egal(Troupes.effectif(p.monde, sully), avant, "Jamais au-delà de l'effectif plein :")
