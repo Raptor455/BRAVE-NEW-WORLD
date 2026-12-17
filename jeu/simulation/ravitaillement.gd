@@ -115,6 +115,8 @@ static func frais_de_train(regiments_dehors: int, dont_en_hiver: int, train: Str
 # ---- 4. Usure d'un jour ----
 
 # Hommes d'un régiment après un jour (avant le multiplicateur d'usure).
+# L'ancien jeu passe ici la saison du calendrier, pas la saison locale (choix à revoir au temps 2),
+# et saute les armées fixes de départ (garnisons de scénario) : c'est à l'appelant de les écarter.
 static func usure_jour(hommes: float, plein: float, chez_soi: bool, en_marche: bool, garnison: bool,
 		par_mer: bool, nourrie: bool, col: bool, saison: String, terrain: String) -> float:
 	if chez_soi and not en_marche:

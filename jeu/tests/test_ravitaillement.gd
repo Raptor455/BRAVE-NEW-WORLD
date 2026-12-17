@@ -53,6 +53,12 @@ func test_consommation_quotidienne() -> void:
 			SITUATIONS[e["situation"]], route, village)
 		_proche(r, c["attendu"], c["nom"])
 
+# La ration du train se multiplie à celle de la route : magasins mobiles en hiver sur voie pavée.
+func test_ration_et_route() -> void:
+	var ration := R.ration_de_campagne("reserve", "Hiver")
+	var r := R.consommation_jour(10, true, 200.0, R.DEHORS, "via", {}, ration)
+	_proche(r["vivres"], 200.0 - 10 * 0.7 * 1.45 * 0.72, "Voie pavée, hiver, magasins mobiles")
+
 func test_ration_de_campagne() -> void:
 	for c in _cas("ration_de_campagne"):
 		var e: Dictionary = c["entree"]
