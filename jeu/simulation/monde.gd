@@ -19,11 +19,21 @@ const Hasard = preload("res://simulation/hasard.gd")
 const DOMAINES := {
 	"temps": preload("res://simulation/temps.gd"),
 	"carte": preload("res://simulation/carte.gd"),
+	"diplomatie": preload("res://simulation/diplomatie.gd"),
+	"ia": preload("res://simulation/ia.gd"),
 	"troupes": preload("res://simulation/troupes.gd"),
 	"marche": preload("res://simulation/marche.gd"),
+	"mer": preload("res://simulation/mer.gd"),
 	"ravitaillement": preload("res://simulation/ravitaillement.gd"),
+	"lignes": preload("res://simulation/lignes.gd"),
 	"economie": preload("res://simulation/economie.gd"),
+	"commerce": preload("res://simulation/commerce.gd"),
+	"couronne": preload("res://simulation/couronne.gd"),
 	"compagnie": preload("res://simulation/compagnie.gd"),
+	"camp": preload("res://simulation/camp.gd"),
+	"colonisation": preload("res://simulation/colonisation.gd"),
+	"nations": preload("res://simulation/nations.gd"),
+	"sieges": preload("res://simulation/sieges.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
 }
 
