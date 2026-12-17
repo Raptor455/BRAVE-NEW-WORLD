@@ -1,14 +1,435 @@
 extends RefCounted
 
-# Domaine « diplomatie » de la simulation. Réservé pour la vague 3 : ce fichier
-# appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["diplomatie"] (dictionnaire sauvegardé avec la partie).
-# Contrat appelé par monde.gd :
-#   preparer(monde)  état de départ, au lancement d'une partie neuve
-#   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+# Domaine « diplomatie » : relations entre couronnes (paix, alliance, trêve,
+# guerre), motifs et déclarations, paix négociée, guerres historiques de 1607
+# à 1615 et faveur de chaque compagnie auprès de chaque royaume.
+# Cahier : docs/regles/diplomatie.md. Références : tests/references/diplomatie.json
+# (blocs 166 et 171 de l'ancien jeu).
+# État dans monde.etat["diplomatie"], seulement des nombres et des textes :
+#   relations   {"a|b": "allie" | "guerre"}   (absente : paix)
+#   depuis      {"a|b": jour du dernier changement}
+#   treves      {"a|b": jour de fin}           noms_treves {"a|b": nom}
+#   unions      {"a|b": {chef, fin, nom}}      même roi : guerres et paix communes
+#   guerres     {"a|b": {par, motif, debut, liee, theatre}}
+#   mefiance    {couronne: jour}               pas d'alliance avant ce jour
+#   motifs      [{s, o, texte, fin}]           motifs datés (Restauration…)
+#   reputation  {couronne: 0 à 100}
+#   maitres     {couronne: joueur}             absente : l'ordinateur (« ia »)
+#   delais      {"a|b": jour}                  une démarche par mois
+#   faveur      {compagnie: {couronne: {n, j}}}
+#   traites     [[jour, texte]]                les 12 derniers
+#   reponses    {couronne: texte}              dernière réponse reçue à une démarche
+#   joues       {id d'événement: jour}         événements historiques passés
+#   jour        dernier jour traité (-1 au départ)
+
+const Donnees = preload("res://simulation/donnees.gd")
+const T = preload("res://simulation/diplomatie_textes.gd")
+
+const COURONNES := ["fra", "esp", "ang", "hol", "por", "sue", "dan"]
+const IA := "ia"
+const TREVE := 1800              # trêve qui suit toute paix (5 ans, IA_TREVE)
+const INDEMNITE_MAX := 1000       # table des termes du bloc 166 : de −1 000 à 1 000
+const DELAI := 30                # une démarche par mois entre deux couronnes
+const REPUTATION := 50
+const ANCIENNETE_ALLIANCE := 90
+const ANCIENNETE_ENNEMI_COMMUN := 60
+const TRAITES_GARDES := 12
+const RESTAURATION_MOTIF := 3600
+# Rival désigné par le profil de chaque cour (bloc 171).
+const RIVAUX := {"esp": "fra", "fra": "esp", "ang": "esp", "hol": "esp", "por": "hol", "sue": "dan", "dan": "sue"}
+# Faveur d'une compagnie : bornes, érosion d'un point par an sans service.
+const FAVEUR_MIN := -10
+const FAVEUR_MAX := 10
+const FAVEUR_EROSION := 360
+const FAVEUR_ACTION := 1
+const FAVEUR_CONTRE := -2
+
+# ---------- contrat du domaine ----------
 
 static func preparer(monde) -> void:
-	monde.etat["diplomatie"] = {}
+	monde.etat["diplomatie"] = etat_de_depart()
 
+# Le jour de jeu viendra du domaine « temps » au temps 2 : quotidien() est
+# alors appelé pour chaque jour franchi. Rien à faire à chaque pas d'ici là.
 static func pas(_monde) -> void:
 	pass
+
+static func etat_de_depart() -> Dictionary:
+	var e := {"relations": {}, "depuis": {}, "treves": {}, "noms_treves": {}, "unions": {}, "guerres": {},
+		"mefiance": {}, "motifs": [], "reputation": {}, "maitres": {}, "delais": {}, "faveur": {},
+		"traites": [], "reponses": {}, "joues": {}, "jour": -1}
+	for p in Donnees.lire("puissances").get("relations", []):
+		if p.etat == "alliance":
+			e.relations[cle(p.a, p.b)] = "allie"
+	var g: Dictionary = Donnees.lire("guerres").get("depart", {})
+	for t in g.get("treves", []):
+		e.treves[cle(t.a, t.b)] = jour_de(t.fin)
+		e.noms_treves[cle(t.a, t.b)] = t.nom
+	for u in g.get("unions", []):
+		e.unions[cle(u.chef, u.cadet)] = {"chef": u.chef, "fin": jour_de(u.fin), "nom": u.nom}
+	for c in COURONNES:
+		e.reputation[c] = REPUTATION
+	return e
+
+# ---------- outils ----------
+
+static func cle(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
+
+# « 1609-04-09 » → jour de campagne (0 = 1er mars 1607, mois de 30 jours).
+static func jour_de(date: String) -> int:
+	var p := date.split("-")
+	return ((int(p[0]) - 1607) * 12 + int(p[1]) - 3) * 30 + mini(int(p[2]), 30) - 1
+
+# « au printemps 1609 » (deQuand).
+static func date_echeance(jour: int) -> String:
+	var s := floori(float(posmod(jour, 360)) / 90.0)
+	return "%s %d" % [T.SAISONS[s], 1607 + floori(float(jour) / 360.0)]
+
+static func relation(e: Dictionary, a: String, b: String) -> String:
+	return e.relations.get(cle(a, b), "paix")
+
+static func en_guerre(e: Dictionary, a: String, b: String) -> bool:
+	return relation(e, a, b) == "guerre"
+
+static func allies(e: Dictionary, s: String, parmi: Array = COURONNES) -> Array:
+	return parmi.filter(func(x): return x != s and relation(e, s, x) == "allie")
+
+static func ennemis(e: Dictionary, s: String) -> Array:
+	var r := []
+	for k in e.relations:
+		if e.relations[k] == "guerre":
+			var p: PackedStringArray = k.split("|")
+			if p[0] == s: r.append(p[1])
+			elif p[1] == s: r.append(p[0])
+	return r
+
+# Échéance d'une trêve en cours entre a et b, 0 sinon (deTreve).
+static func treve(e: Dictionary, a: String, b: String) -> int:
+	var t: int = e.treves.get(cle(a, b), 0)
+	return t if t > e.jour and not en_guerre(e, a, b) else 0
+
+# Couronne qui partage le roi de s, ou "" (dePart).
+static func partenaire(e: Dictionary, s: String) -> String:
+	for k in e.unions:
+		var p: PackedStringArray = k.split("|")
+		if p[0] == s: return p[1]
+		if p[1] == s: return p[0]
+	return ""
+
+static func joue_par_un_joueur(e: Dictionary, s: String) -> bool:
+	return e.maitres.get(s, IA) != IA
+
+# ---------- règles portées (références) ----------
+
+# Coût d'une déclaration de guerre (deCout). motifs : [{fort, texte}], dans l'ordre.
+static func cout_guerre(rel: String, fin_treve: int, nom_treve: String, motifs: Array) -> Dictionary:
+	if rel == "allie":
+		return {"reputation": 30, "mefiance": 1800, "texte": T.ATTAQUE_ALLIE}
+	if fin_treve:
+		return {"reputation": 25, "mefiance": 1800,
+			"texte": T.TREVE_ROMPUE % [nom_treve if nom_treve != "" else T.TREVE, date_echeance(fin_treve)]}
+	for m in motifs:
+		if m.fort:
+			return {"reputation": 0, "mefiance": 0, "texte": T.MOTIF_RECONNU + m.texte}
+	if not motifs.is_empty():
+		return {"reputation": 5, "mefiance": 0, "texte": T.MOTIF_FAIBLE + motifs[0].texte}
+	return {"reputation": 15, "mefiance": 1080, "texte": T.SANS_MOTIF}
+
+# Couronnes de l'ordinateur qui entreraient en guerre aux côtés de o si s
+# l'attaquait (deRenforts) : la couronne qui partage son roi, puis ses alliés
+# libres (sans trêve avec s, non alliés de s, sans autre guerre contre une couronne).
+static func renforts(e: Dictionary, s: String, o: String, parmi: Array = COURONNES) -> Array:
+	var p := partenaire(e, o)
+	var r := [p] if p != "" and p != s else []
+	for x in allies(e, o, parmi):
+		if x == s or x == p or not parmi.has(x) or joue_par_un_joueur(e, x) or en_guerre(e, x, s) \
+				or relation(e, x, s) == "allie" or treve(e, x, s) \
+				or ennemis(e, x).any(func(y): return parmi.has(y)):
+			continue
+		r.append(x)
+	return r
+
+# Jugement par l'ordinateur s des termes proposés par « de » (deJuge).
+# c : {jour, depuis, forces {pays: n}, villes [{id, nom, h, o0, taille}],
+#      termes {c {ville: pays}, or}, guerre {a, b, d0, ba, bb} ou null, ennemis_de_s [pays], union [pays]}
+static func juge_paix(s: String, de: String, c: Dictionary) -> Dictionary:
+	var L := []
+	var villes := {}
+	for v in c.get("villes", []):
+		villes[v.id] = v
+	var termes: Dictionary = c.get("termes", {})
+	var cessions: Dictionary = termes.get("c", {})
+	for id in cessions:
+		if not villes.has(id):
+			continue
+		var v: Dictionary = villes[id]
+		var to: String = cessions[id]
+		if to == v.h:
+			continue
+		var val: float = (10.0 + 8.0 * v.taille) * (1.5 if v.o0 == s else 1.0)
+		if to == s:
+			L.append([T.VILLE_RENDUE % v.nom, val])
+		elif v.h == s:
+			L.append([T.VILLE_CEDEE % v.nom, -val * 1.2])
+	var gold: float = termes.get("or", 0)
+	if gold != 0:
+		L.append([(T.OR_VERSE if gold > 0 else T.OR_RECU) % _nombre(absf(gold)), gold / 15.0])
+	var W = c.get("guerre")
+	var duree: float = (c.jour - W.d0) if W else c.get("depuis", 0)
+	L.append([T.LASSITUDE, minf(30.0, duree / 360.0 * 8.0)])
+	var ratio: float = float(c.forces.get(s, 0)) / maxf(1.0, c.forces.get(de, 0))
+	if ratio < 1.0:
+		L.append([T.PLUS_FORTS_QUE_EUX, (1.0 - ratio) * 45.0])
+	else:
+		L.append([T.SE_CROIENT_FORTS, -minf(30.0, (ratio - 1.0) * 20.0)])
+	var union: Array = c.get("union", [])
+	var autres: int = c.get("ennemis_de_s", []).filter(func(x):
+		return x != de and not (union.has(de) and union.has(x) and x != de)).size()
+	if autres:
+		L.append([T.AUTRES_ENNEMIS, autres * 10.0])
+	var buts: Array = ((W.ba if s == W.a else W.bb) if W else [])
+	var reste := buts.filter(func(id): return villes.has(id) and villes[id].h == de and cessions.get(id, "") != s)
+	if not buts.is_empty() and reste.is_empty():
+		L.append([T.BUTS_ATTEINTS, 15.0])
+	elif not reste.is_empty():
+		L.append([T.VEULENT_ENCORE % ", ".join(reste.map(func(id): return villes[id].nom)), -8.0 * reste.size()])
+	L.append([T.SANS_RAISON, -12.0])
+	var score := 0.0
+	for x in L:
+		score += x[1]
+	return {"accepte": score >= 0.0, "score": score, "raisons": L}
+
+static func _nombre(x: float) -> String:
+	return str(int(x)) if x == floorf(x) else str(x)
+
+# Arrondi de JavaScript (Math.round : moitié vers le haut), borné (bloc 171).
+static func _borne(v: float, bas := 0.0) -> int:
+	return int(maxf(bas, minf(100.0, floorf(v + 0.5))))
+
+# Regard de la cour a sur la cour b (relation du bloc 171).
+# c : {relation, forces, objectifs {pays: {f}}, traite ("", "simple", "neutre"), ferme,
+#      expansion, flux {pays: n}, besoins [n], souvenirs [{op, foi, age, duree}]}
+static func regard_cour(a: String, b: String, c: Dictionary) -> Dictionary:
+	var allie: bool = c.relation == "allie"
+	var guerre: bool = c.relation == "guerre"
+	var obj: Dictionary = c.get("objectifs", {})
+	var revendique: bool = obj.has(b) and obj[b].f == a
+	var cible: bool = obj.has(a) and obj[a].f == b
+	var rival: bool = RIVAUX.get(a, "") == b or cible
+	var flux: Dictionary = c.get("flux", {})
+	var part: float = flux.get(b, 0)
+	var total := 0.0
+	for x in flux.values():
+		total += x
+	var dep := _borne(100.0 * part / total) if total else 0
+	var besoins := 0.0
+	for x in c.get("besoins", []):
+		besoins += x
+	if besoins == 0.0:
+		besoins = 1.0
+	var exposition := mini(dep, _borne(400.0 * part / besoins))
+	var traite: String = c.get("traite", "")
+	var ferme: bool = c.get("ferme", false)
+	var pression := minf(30.0, 12.0 * c.forces.get(b, 0) / maxf(1.0, c.forces.get(a, 0)))
+	var danger := _borne(pression + c.get("expansion", 0.0) * 17.0 + (14.0 if rival else 0.0) + (22.0 if revendique else 0.0)
+		+ (36.0 if guerre else 0.0) - (25.0 if allie else 0.0) - (22.0 if traite == "neutre" else 0.0))
+	var op: float = (45.0 if allie else -55.0 if guerre else 4.0) - (23.0 if rival else 0.0) - (13.0 if revendique else 0.0) \
+		- danger * 0.35 + minf(15.0, exposition * 0.4) + (12.0 if traite != "" else 0.0) - (22.0 if ferme else 0.0)
+	var foi := 52.0 + (20.0 if allie else 0.0) - (22.0 if guerre else 0.0) - (8.0 if rival else 0.0) - (9.0 if ferme else 0.0)
+	for m in c.get("souvenirs", []):
+		var w := maxf(0.0, 1.0 - float(m.age) / m.duree)
+		op += w * m.op
+		foi += w * m.foi
+	var confiance := _borne(foi)
+	var opinion := _borne(op, -100.0)
+	var attitude: String = T.EN_GUERRE if guerre else T.ALLIEE if allie else T.ALARMEE if danger >= 65 \
+		else T.HOSTILE if opinion < -25 else T.FAVORABLE if opinion >= 22 else T.MEFIANTE if opinion < 0 else T.OUVERTE
+	return {"opinion": opinion, "confiance": confiance, "danger": danger, "dependance": dep,
+		"exposition": exposition, "rival": rival, "attitude": attitude}
+
+# ---------- changements d'état (appelés par les commandes et le calendrier) ----------
+
+# a déclare la guerre à b. Rend "" ou la raison du refus. Avec « suivre », la
+# couronne qui partage le roi et les alliés libres de chaque camp suivent.
+static func declarer(e: Dictionary, a: String, b: String, motif: String, suivre := true, liee := "", theatre: Array = []) -> String:
+	if a == b or en_guerre(e, a, b):
+		return T.DEJA_EN_GUERRE
+	if e.unions.has(cle(a, b)):
+		return T.MEME_ROI
+	var k := cle(a, b)
+	_changer(e, a, b, "guerre")
+	e.treves.erase(k)
+	e.noms_treves.erase(k)
+	e.guerres[k] = {"par": a, "motif": motif, "debut": e.jour, "liee": liee, "theatre": theatre.duplicate()}
+	if not suivre:
+		return ""
+	var pa := partenaire(e, a)
+	var amis := renforts(e, a, b)
+	if pa != "" and pa != b and not en_guerre(e, pa, b):
+		declarer(e, pa, b, T.MEME_COURONNE % [T.le(pa), T.de(a)], false, k)
+	for x in amis:
+		if not en_guerre(e, x, a):
+			declarer(e, x, a, T.SECOURIR % T.le(b), false, k)
+	return ""
+
+# Paix entre a et b : trêve de cinq ans, et paix générale des guerres liées
+# entre couronnes de l'ordinateur (dePaixLiee).
+static func faire_paix(e: Dictionary, a: String, b: String, texte := "") -> void:
+	if not en_guerre(e, a, b):
+		return
+	var k := cle(a, b)
+	_changer(e, a, b, "paix")
+	e.guerres.erase(k)
+	e.treves[k] = maxi(e.treves.get(k, 0), e.jour + TREVE)
+	_noter(e, T.PAIX_ENTRE % [T.le(a), T.le(b)] + (" : " + texte if texte != "" else ""))
+	for q in e.guerres.keys():
+		if e.guerres.has(q) and e.guerres[q].liee == k:
+			var p: PackedStringArray = q.split("|")
+			# Un joueur entré en guerre pour un allié traite lui-même ; pas s'il
+			# n'a fait que suivre la couronne qui partage son roi.
+			var uni := [p[0], p[1]].any(func(z): return partenaire(e, z) in [a, b])
+			if uni or not (joue_par_un_joueur(e, p[0]) or joue_par_un_joueur(e, p[1])):
+				faire_paix(e, p[0], p[1])
+
+static func allier(e: Dictionary, a: String, b: String) -> void:
+	_changer(e, a, b, "allie")
+
+static func rompre(e: Dictionary, a: String, b: String) -> void:
+	if relation(e, a, b) == "allie" and not e.unions.has(cle(a, b)):
+		_changer(e, a, b, "paix")
+
+static func _changer(e: Dictionary, a: String, b: String, v: String) -> void:
+	var k := cle(a, b)
+	if v == "paix":
+		e.relations.erase(k)
+	else:
+		e.relations[k] = v
+	e.depuis[k] = e.jour
+
+static func _noter(e: Dictionary, texte: String) -> void:
+	e.traites.push_front([e.jour, texte])
+	if e.traites.size() > TRAITES_GARDES:
+		e.traites.resize(TRAITES_GARDES)
+
+# L'ordinateur b accepte-t-il l'alliance de a ? (pwAccepts des blocs 166 et 021)
+# Refus si les cours se méfient de a, si b n'a pas confiance ou se sent menacé ;
+# oui si son regard est favorable ; sinon oui seulement contre un ennemi commun,
+# après 60 jours de paix.
+static func accepte_alliance(e: Dictionary, b: String, a: String, regard: Dictionary) -> bool:
+	if e.mefiance.get(a, -1) > e.jour or regard.confiance < 30 or regard.danger >= 75:
+		return false
+	var depuis: int = e.jour - e.depuis.get(cle(a, b), -100000)
+	if regard.opinion >= 22 and regard.confiance >= 56 and depuis >= ANCIENNETE_ALLIANCE:
+		return true
+	var commun := ennemis(e, b).any(func(x): return x != a and en_guerre(e, a, x))
+	return commun and depuis >= ANCIENNETE_ENNEMI_COMMUN
+
+# ---------- calendrier ----------
+
+# Un jour franchi : événements historiques échus, puis, au premier du mois,
+# fin des trêves, de l'Union ibérique, des méfiances et érosion de la faveur.
+static func quotidien(e: Dictionary, jour: int) -> void:
+	e.jour = jour
+	for ev in Donnees.lire("guerres").get("evenements", []):
+		if not e.joues.has(ev.id) and jour_de(ev.date) <= jour:
+			e.joues[ev.id] = jour
+			appliquer_evenement(e, ev)
+	if jour % 30 == 0:
+		_mois(e)
+
+# Une couronne jouée décide elle-même : l'histoire ne la jette ni en guerre ni en paix.
+static func appliquer_evenement(e: Dictionary, ev: Dictionary) -> void:
+	match ev.type:
+		"treve":
+			var k := cle(ev.a, ev.b)
+			if not en_guerre(e, ev.a, ev.b):
+				e.treves[k] = jour_de(ev.fin)
+				e.noms_treves[k] = ev.nom
+		"guerre":
+			var lien := ""
+			for a in ev.camp_a:
+				for b in ev.camp_b:
+					if joue_par_un_joueur(e, a) or joue_par_un_joueur(e, b):
+						continue
+					if declarer(e, a, b, ev.motif, false, lien, ev.get("theatre", [])) == "" and lien == "":
+						lien = cle(a, b)
+		"paix":
+			for a in ev.camp_a:
+				for b in ev.camp_b:
+					if not (joue_par_un_joueur(e, a) or joue_par_un_joueur(e, b)):
+						faire_paix(e, a, b)
+	_noter(e, ev.texte)
+
+static func _mois(e: Dictionary) -> void:
+	for k in e.noms_treves.keys():
+		if e.treves.get(k, 0) <= e.jour:
+			e.noms_treves.erase(k)
+	for k in e.treves.keys():
+		if e.treves[k] <= e.jour:
+			e.treves.erase(k)
+	for k in e.unions.keys():
+		var u: Dictionary = e.unions[k]
+		var p: PackedStringArray = k.split("|")
+		var cadet: String = p[1] if p[0] == u.chef else p[0]
+		if e.jour >= u.fin and not joue_par_un_joueur(e, cadet):
+			restauration(e, k)
+	e.motifs = e.motifs.filter(func(m): return m.fin > e.jour)
+	for s in e.mefiance.keys():
+		if e.mefiance[s] <= e.jour:
+			e.mefiance.erase(s)
+	for comp in e.faveur:
+		for r in e.faveur[comp]:
+			var f: Dictionary = e.faveur[comp][r]
+			if f.n != 0 and e.jour - f.j >= FAVEUR_EROSION:
+				f.n -= signi(f.n)
+				f.j = e.jour
+
+# Fin d'une union : le cadet reprend son roi, le chef reçoit un motif daté.
+static func restauration(e: Dictionary, k: String) -> void:
+	var u: Dictionary = e.unions[k]
+	var p: PackedStringArray = k.split("|")
+	var cadet: String = p[1] if p[0] == u.chef else p[0]
+	e.unions.erase(k)
+	rompre(e, u.chef, cadet)
+	# Les guerres où le cadet n'avait fait que suivre finissent entre ordinateurs.
+	for q in e.guerres.keys():
+		var g: PackedStringArray = q.split("|")
+		if cadet in g and not u.chef in g and e.guerres[q].liee != "" \
+				and not (joue_par_un_joueur(e, g[0]) or joue_par_un_joueur(e, g[1])):
+			faire_paix(e, g[0], g[1])
+	e.motifs.append({"s": u.chef, "o": cadet, "texte": T.RAMENER % T.le(cadet), "fin": e.jour + RESTAURATION_MOTIF})
+	_noter(e, T.FIN_UNION % [u.nom, T.le(cadet)])
+
+# ---------- faveur des compagnies ----------
+
+static func faveur(e: Dictionary, compagnie: String, couronne: String) -> int:
+	return e.faveur.get(compagnie, {}).get(couronne, {}).get("n", 0)
+
+static func niveau_faveur(n: int) -> String:
+	if n <= -5: return "hostile"
+	if n < 0: return "mefiante"
+	if n < 2: return "neutre"
+	if n < 5: return "estimee"
+	return "favorite"
+
+static func changer_faveur(e: Dictionary, compagnie: String, couronne: String, delta: int) -> void:
+	if not e.faveur.has(compagnie):
+		e.faveur[compagnie] = {}
+	var f: Dictionary = e.faveur[compagnie].get(couronne, {"n": 0, "j": e.jour})
+	f.n = clampi(f.n + delta, FAVEUR_MIN, FAVEUR_MAX)
+	f.j = e.jour
+	e.faveur[compagnie][couronne] = f
+
+# Contrat réglé : gain donné par le domaine compagnie (+1 local, +2 ou +3 pour
+# une commission, négatif en cas d'échec ou de rupture).
+static func contrat_regle(e: Dictionary, compagnie: String, couronne: String, gain: int) -> void:
+	changer_faveur(e, compagnie, couronne, gain)
+
+# Action faite sans contrat : une victoire ou une place prise contre « contre ».
+# « pour » est chaque couronne en guerre contre « contre » ; elle gagne 1.
+static func action(e: Dictionary, compagnie: String, contre: String) -> void:
+	changer_faveur(e, compagnie, contre, FAVEUR_CONTRE)
+	for x in ennemis(e, contre):
+		if COURONNES.has(x):
+			changer_faveur(e, compagnie, x, FAVEUR_ACTION)
