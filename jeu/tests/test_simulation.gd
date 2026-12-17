@@ -116,3 +116,22 @@ func test_types_et_domaines_gardes() -> void:
 		egal(typeof(t.reel), TYPE_FLOAT, "Réel gardé :")
 		egal(typeof(t.entier), TYPE_INT, "Entier gardé :")
 		egal(r.partie.vers_dict(), p.vers_dict(), "État complet :")
+
+func test_reels_exacts_au_bit_pres() -> void:
+	var p := Partie.new(9)
+	var h := RandomNumberGenerator.new()
+	h.seed = 3
+	var reels := []
+	for i in 200:
+		reels.append(h.randf() * pow(10.0, h.randi_range(-8, 8)))
+	reels.append_array([0.1 + 0.2, -0.0, 1.0e300, 5.0e-324])
+	p.monde.etat["essai"] = {"reels": reels}
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
+	if r.has("partie"):
+		var relus: Array = r.partie.monde.etat.essai.reels
+		var ecarts := 0
+		for i in reels.size():
+			if not (relus[i] is float) or var_to_bytes(relus[i]) != var_to_bytes(reels[i]):
+				ecarts += 1
+		egal(ecarts, 0, "Réels différents après rechargement :")
