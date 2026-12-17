@@ -76,8 +76,40 @@ static func avancer(jour: float, duree: float) -> Dictionary:
 			clotures.append(d)
 	return {"jour": apres, "quotidiens": quotidiens, "clotures": clotures}
 
-static func preparer(monde) -> void:
-	monde.etat["temps"] = {}
+# --- Branchement dans la partie : état dans monde.etat["temps"] ---
+# {jour: réel, nouveau_jour: bool, nouveau_mois: bool}. Le temps joue en
+# premier à chaque pas : les autres domaines lisent, pendant le même pas,
+# la date déjà avancée et savoir si un jour ou un mois commence.
 
-static func pas(_monde) -> void:
-	pass
+static func preparer(monde) -> void:
+	monde.etat["temps"] = {"jour": 0.0, "nouveau_jour": false, "nouveau_mois": false}
+
+static func pas(monde) -> void:
+	var t: Dictionary = monde.etat["temps"]
+	var o := avancer(t.jour, 1.0 / PAS_PAR_JOUR)
+	t.jour = o.jour
+	t.nouveau_jour = not o.quotidiens.is_empty()
+	t.nouveau_mois = not o.clotures.is_empty()
+
+# Fonctions lues par les autres domaines et par l'affichage.
+static func jour(monde) -> float:
+	return monde.etat["temps"].jour
+
+static func date_texte(monde) -> String:
+	return texte_date(jour(monde))
+
+static func saison(monde) -> String:
+	return saison_du_jour(jour(monde))
+
+# Vrai pendant le pas où un jour entier est franchi (relevé quotidien).
+static func nouveau_jour(monde) -> bool:
+	return monde.etat["temps"].nouveau_jour
+
+# Vrai pendant le pas qui ouvre un mois (clôture mensuelle, après le relevé).
+static func nouveau_mois(monde) -> bool:
+	return monde.etat["temps"].nouveau_mois
+
+# Fin du plan atteinte (après décembre 1815). Notée seulement : la règle de
+# fin de partie relève des buts.
+static func fin_du_plan(monde) -> bool:
+	return calendrier(jour(monde)).annee > AN_FIN
