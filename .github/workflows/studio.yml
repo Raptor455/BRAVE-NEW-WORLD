@@ -1,7 +1,7 @@
 name: Studio BNW
 on:
   pull_request:
-    paths: ['STUDIO/**', 'outils/studio/**', 'bnw.cmd', 'AGENTS.md', '.agents/skills/bnw-studio/**', '.github/workflows/studio.yml', 'prototypes/campagne31/project.godot', 'installeur/paquet-godot.py']
+    paths: ['STUDIO/**', 'outils/studio/**', 'bnw.cmd', 'AGENTS.md', '.agents/skills/bnw-studio/**', '.github/workflows/studio.yml', 'jeu/project.godot', 'installeur/paquet-godot.py']
   workflow_dispatch:
 permissions:
   contents: read

@@ -31,7 +31,7 @@ Depuis la racine du dépôt, utiliser Studio pour les essais isolés.
 
 ```powershell
 .\bnw.cmd test rapide
-.\bnw.cmd test lot --fichiers prototypes/campagne31/places190.gd prototypes/campagne31/outils/essai_200.gd prototypes/campagne31/outils/essai_210.gd
+.\bnw.cmd test lot --fichiers jeu/places190.gd jeu/outils/essai_200.gd jeu/outils/essai_210.gd
 ```
 
 Dans l'environnement de simulation isolé du Studio, lancer aussi les validateurs Node de contrôle, de missions et de royaume dans le dossier outils de la campagne. Les scénarios de guerre et de pression utilisent des états préparés pour l'essai. La campagne ordinaire débute en paix.

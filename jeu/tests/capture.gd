@@ -2,7 +2,7 @@ extends SceneTree
 
 # Capture d'écran réelle du jeu, sans écran physique (sous Linux : xvfb-run).
 # xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
-#   --path prototypes/campagne31 --resolution 1600x900 -s res://tests/capture.gd -- \
+#   --path jeu --resolution 1600x900 -s res://tests/capture.gd -- \
 #   --sortie=/chemin/capture.png [--scene=res://campagne.tscn] [--attente=8]
 # Attend que la carte se charge, puis enregistre l'image en PNG.
 # Code de sortie : 0 si l'image est écrite, 1 sinon.

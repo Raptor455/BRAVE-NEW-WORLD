@@ -1,7 +1,7 @@
 # BRAVE NEW WORLD · Campagne Godot 4
 
 Ce projet est la base de migration de la campagne de 1607. Le chemin historique
-`prototypes/campagne31` reste valable. Point de départ de la branche de travail,
+`jeu` reste valable. Point de départ de la branche de travail,
 `0c2ea5755bf28504698b209c8839e5ffa5fa83ac` sur main. Les scènes, les données
 et le code d’affichage sont dans cette branche. Le jeu stable, son lanceur
 et le canal de mise à jour restent indépendants.
@@ -126,13 +126,13 @@ Avec le monde et les dépendances de test, exécuter la commande suivante
 en remplaçant le nom du script pour chaque essai.
 
 ```
-godot --path prototypes/campagne31 --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy --script res://outils/essai_campagne60.gd
+godot --path jeu --position -30000,-30000 --resolution 1600x900 --audio-driver Dummy --script res://outils/essai_campagne60.gd
 ```
 
 Les contrôles dédiés sont `essai_campagne60.gd` (revue, date et marchés),
 `essai_escales60.gd`, `essai_bibliotheque61.gd`, `essai_depeches62.gd`
 et `essai_livre63.gd`. Le contrôle Node
-`node prototypes/campagne31/outils/valider-archives.cjs` vérifie en plus
+`node jeu/outils/valider-archives.cjs` vérifie en plus
 les copies modifiées, les pages du catalogue et la lecture dans le moteur web.
 
 ## V56 · Atlas du royaume
@@ -153,7 +153,7 @@ marche, les coordonnées et les sauvegardes sont inchangées.
 
 Pour tester sur une copie avec le monde de campagne et le moteur configurés,
 renseigner `BNW_MESURES` et `BNW_ARCHIVES_TEST` dans un profil isolé. Exécuter
-`godot --path prototypes/campagne31 --resolution 1600x900 --position -30000,-30000 --audio-driver Dummy --script res://outils/essai_carte56.gd`.
+`godot --path jeu --resolution 1600x900 --position -30000,-30000 --audio-driver Dummy --script res://outils/essai_carte56.gd`.
 Le parcours vérifie les noms, l’escorte, les cercles, le changement de chef,
 la préparation et l’annulation d’un ordre puis le départ vers Rouen.
 
@@ -189,7 +189,7 @@ pour les chronométrages. Les intervalles mesurent les fins de rendu.
 - `--headless --script res://outils/essai_carte52.gd` mesure les chargements de la carte et vérifie ses données.
 - `--headless -- --v55` compare trois itinéraires avec et sans le calcul de marche natif, puis éprouve le repli et la halte.
 - `--script res://outils/essai_conseil54.gd` contrôle les prévisions et les décisions du Conseil.
-- `node prototypes/campagne31/outils/essai_provinces55.cjs` compare grille, contours, frontières, routes, lieux, voisinages et ponts des deux démarrages avec le même `BNW_MONDE`.
+- `node jeu/outils/essai_provinces55.cjs` compare grille, contours, frontières, routes, lieux, voisinages et ponts des deux démarrages avec le même `BNW_MONDE`.
 - `--headless -- --annee` vérifie douze clôtures, le Conseil, F5 et F9 sur une campagne lancée en mars 1607.
 
 ## V42 à V50
@@ -286,12 +286,12 @@ dessin au 1er mars et gardent leur échelle. Leur aspect initial et les motifs
 de culture ne reproduisent pas encore tous les changements de saison ou
 d’urbanisme du moteur web. Les JPG de la V31 restent dans Git pour référence
 et ne font plus partie de l’édition jouable. Sources, attributions et limites
-d’usage dans [le format de la carte](../../outils/carte/FORMAT.md).
+d’usage dans [le format de la carte](../outils/carte/FORMAT.md).
 
 ## Reproduire une copie locale
 
 À partir de la racine du dépôt, préparer les bibliothèques du jeu avec la
-procédure de [l’édition Windows](../../installeur/preparer_jeu.py). Utiliser
+procédure de [l’édition Windows](../installeur/preparer_jeu.py). Utiliser
 Node 22, Playwright 1.63.0 et son Chromium headless shell. Définir NODE_PATH
 vers outils/controle/node_modules, PLAYWRIGHT_BROWSERS_PATH vers le cache
 des navigateurs, BNW_NODE vers le binaire Node, GODOT vers le moteur standard
@@ -303,9 +303,9 @@ les essais graphiques en arrière-plan avec une fenêtre masquée.
 ```sh
 python3 outils/assembler.py --verifier
 python3 outils/hors-ligne.py "$VENDOR" "$BNW_MONDE"
-node prototypes/campagne31/outils/geographie.cjs
-node prototypes/campagne31/outils/terroirs.cjs
-python3 prototypes/campagne31/outils/portable.py --help
+node jeu/outils/geographie.cjs
+node jeu/outils/terroirs.cjs
+python3 jeu/outils/portable.py --help
 ```
 
 L’export génère le répertoire ignoré `donnees` à partir du moteur 1607 du

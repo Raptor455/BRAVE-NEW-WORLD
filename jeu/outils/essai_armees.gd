@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Lancer hors écran, APPDATA et LOCALAPPDATA propres au contrôle.
-# --path prototypes/campagne31 --resolution 1600x900 --script res://outils/essai_armees.gd
+# --path jeu --resolution 1600x900 --script res://outils/essai_armees.gd
 var j
 var bilan := []
 var erreurs := []

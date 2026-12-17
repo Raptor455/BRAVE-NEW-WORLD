@@ -48,4 +48,4 @@ Les blocs historiques de src/campagne restent la référence pour les officiers,
 
 ## Vérification reproductible
 
-Depuis la racine, lancer `bnw.cmd test lot --fichiers prototypes/campagne31/outils/commandement150.cjs`. Le lot contrôle les cinq couronnes, les ordres périmés, la conservation des hommes, vivres et régiments après sauvegarde, le remplacement mensuel, le multiplicateur français et les données transmises à la bataille. L’essai Godot écrit ses captures et bilan150.json dans le profil temporaire du rapport. Les tests valider-armees.cjs et valider-siege.cjs couvrent séparément les modèles, contrats, marches et le retour de l’assaut.
+Depuis la racine, lancer `bnw.cmd test lot --fichiers jeu/outils/commandement150.cjs`. Le lot contrôle les cinq couronnes, les ordres périmés, la conservation des hommes, vivres et régiments après sauvegarde, le remplacement mensuel, le multiplicateur français et les données transmises à la bataille. L’essai Godot écrit ses captures et bilan150.json dans le profil temporaire du rapport. Les tests valider-armees.cjs et valider-siege.cjs couvrent séparément les modèles, contrats, marches et le retour de l’assaut.

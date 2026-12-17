@@ -2,7 +2,7 @@
 
 2026-12-16T15:58:37+00:00
 Branche art/da-militaire · HEAD 03518de
-Périmètre réservé prototypes/campagne31/art_militaire/moulin08.png, prototypes/campagne31/art_militaire/val07.png, prototypes/campagne31/champ07.gd, prototypes/campagne31/outils/essai_champ07.gd, prototypes/campagne31/outils/prairie07.cjs
+Périmètre réservé jeu/art_militaire/moulin08.png, jeu/art_militaire/val07.png, jeu/champ07.gd, jeu/outils/essai_champ07.gd, jeu/outils/prairie07.cjs
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 Propre
