@@ -7,6 +7,7 @@ extends RefCounted
 # armées du domaine troupes), et qu'elle est à l'arrêt.
 
 const Missions = preload("res://simulation/ia_missions.gd")
+const REGION_MAX := 40
 
 static func refus(monde, c):
 	var d: Dictionary = c.donnees
@@ -14,7 +15,8 @@ static func refus(monde, c):
 		return "Commande mal formée"
 	if d.armee == "":
 		return "Commandement indisponible"
-	if not d.action in Missions.ACTIONS or d.region == "":
+	if not d.action in Missions.ACTIONS or d.region == "" or d.region.length() > REGION_MAX \
+			or (d.action == "seine") != (d.region == "seine"):
 		return "Objectif de campagne inconnu"
 	var avant = monde.etat.ia.missions.get(d.armee)
 	if avant is Dictionary and avant.get("joueur", "") != c.joueur:

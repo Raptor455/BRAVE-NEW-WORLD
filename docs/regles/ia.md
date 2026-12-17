@@ -36,6 +36,10 @@ Les mêmes règles sont **le cerveau des armées de l'ordinateur** : mission « 
 - **Lieux possibles d'une mission** : donnés par la carte (secteur, province, fleuve ou rayon de 90 km), pas par la règle. La recherche de chemin est faite par la marche ; la règle reçoit seulement « pas de chemin » par lieu.
 - **Origine absente = France** : reste du pilote normand de V190, gardé pour coller à la référence. Au temps 2, chaque lieu aura une origine.
 - **Pas de Vector2** : distances calculées en réels doubles, comme l'ancien jeu.
+- **Relation absente = paix** : l'ancien jeu tenait une paire absente pour une guerre (`relOf`, bloc 016). La vue construite au temps 2 listera toutes les guerres et alliances ; une paire oubliée vaudra la paix, ce qui est l'erreur la moins grave.
+- **Prises entre couronnes seulement** : `suivre` ignore les villes prises par ou sur une puissance absente de `vue.puissances` (rebelles, petits États).
+- **Sans référence** (règles d'une ligne, couvertes par `test_guerre_nouvelle_et_cibles`) : création d'une guerre et de ses buts (`guerre_nouvelle`, `iaGuerre`), attaquant d'une guerre trouvée sans buts (`attaquant`), villes qu'une armée peut assiéger (`cible_permise`, `iaCible`), vieillissement d'un objectif sans accès (`compter_acces`). La trêve de 1 800 jours après la paix est posée par le domaine diplomatie au temps 2 (`TREVE`).
+- **Commandes écrites mais pas encore exposées** : `confier_mission` et `reprendre_commandement` sont testées, mais `commandes/ia.gd` ne les déclare qu'au temps 2, quand le registre des armées permettra de refuser une armée inconnue, adverse ou en marche.
 
 ## Écarté
 
@@ -45,7 +49,7 @@ Les mêmes règles sont **le cerveau des armées de l'ordinateur** : mission « 
 
 ## Temps 2 (branchement)
 
-Quand D (diplomatie), M (marche), Tr (troupes) et E (économie) seront branchés : `ia.pas()` construit la vue chaque jour, applique `suivre` tous les cinq jours, et chaque mois `objectif`, `declarer`, `revue_guerre` ; les décisions passent par les commandes des autres domaines. `confier_mission` vérifiera alors que l'armée appartient au joueur et qu'elle est à l'arrêt.
+Quand D (diplomatie), M (marche), Tr (troupes) et E (économie) seront branchés : `ia.pas()` construit la vue chaque jour, applique `suivre` tous les cinq jours, et chaque mois `objectif`, `declarer`, `revue_guerre` ; les décisions passent par les commandes des autres domaines. `commandes/ia.gd` déclarera alors ses deux commandes, et `confier_mission` vérifiera que l'armée appartient au joueur et qu'elle est à l'arrêt.
 
 ## À trancher (Baptiste), avec la recommandation suivie
 

@@ -7,7 +7,10 @@ const Ia = preload("res://simulation/ia.gd")
 const Missions = preload("res://simulation/ia_missions.gd")
 const Monde = preload("res://simulation/monde.gd")
 const Commande = preload("res://commandes/commande.gd")
-const Commandes = preload("res://commandes/ia.gd")
+const ORDRES := {
+	"confier_mission": preload("res://commandes/confier_mission.gd"),
+	"reprendre_commandement": preload("res://commandes/reprendre_commandement.gd"),
+}
 const REFERENCES := "res://tests/references/ia.json"
 const ECART := 1e-6
 
@@ -118,7 +121,7 @@ func _monde():
 	return m
 
 func _ordre(m, type: String, joueur: String, donnees: Dictionary) -> String:
-	var r = Commandes.TYPES[type]
+	var r = ORDRES[type]
 	var c = Commande.creer(type, joueur, m.tick, donnees)
 	var refus = r.refus(m, c)
 	if refus == "":
@@ -129,6 +132,7 @@ func test_confier_et_reprendre() -> void:
 	var m = _monde()
 	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "piller", "region": "caux"}), "Objectif de campagne inconnu")
 	egal(_ordre(m, "confier_mission", "j1", {"armee": 3}), "Commande mal formée")
+	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "seine", "region": "caux"}), "Objectif de campagne inconnu")
 	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "defendre", "region": "caux"}), "")
 	egal(m.etat.ia.missions.a1.action, "defendre")
 	egal(_ordre(m, "confier_mission", "j2", {"armee": "a1", "action": "reprendre", "region": "caux"}), "Commandement indisponible")
@@ -142,3 +146,26 @@ func test_etat_sauvegarde() -> void:
 	var copie = Monde.new(7)
 	egal(copie.charger(JSON.parse_string(JSON.stringify(m.vers_dict()))), "")
 	verifier(_pareil(copie.etat.ia, m.etat.ia), "l'état de l'IA ne survit pas à la sauvegarde")
+
+func test_guerre_nouvelle_et_cibles() -> void:
+	var vue := {"jour": 400, "difficulte": "normal", "humains": [], "puissances": ["esp", "fra"],
+		"capitales": {"fra": "paris"}, "forces": {"esp": 900, "fra": 500}, "villes": [
+			{"id": "paris", "x": 100, "y": 0, "taille": 3, "maitre": "fra"},
+			{"id": "amiens", "x": 50, "y": 0, "taille": 1, "maitre": "fra"},
+			{"id": "calais", "x": 30, "y": 20, "taille": 1, "maitre": "fra"},
+			{"id": "lille", "x": 0, "y": 0, "taille": 1, "maitre": "esp"}]}
+	var g := Ia.guerre_nouvelle(vue, "esp", "fra", {"esp": {"f": "fra", "c": ["calais", "paris"]}})
+	egal(g.ba, ["calais"], "buts de l'attaquant (un quart de 3 villes)")
+	egal(g.bb, ["lille"], "buts du défenseur")
+	egal(Ia.attaquant(vue, "fra", "esp"), "esp")
+	verifier(Ia.cible_permise(g, "esp", "calais") and not Ia.cible_permise(g, "esp", "amiens"), "cibles de l'Espagne")
+	g.pr["amiens"] = "esp"
+	verifier(Ia.cible_permise(g, "esp", "amiens"), "une ville prise peut être reprise")
+	var o := {"f": "fra", "c": ["amiens"], "d": 0, "k": "circ"}
+	Ia.compter_acces(o, null)
+	Ia.compter_acces(o, {"k": "chantier"})
+	egal(o.na, 2)
+	Ia.compter_acces(o, {"k": "terre"})
+	egal(o.na, 0)
+	verifier(Ia.objectif(vue, "esp", o, [], {}) == o, "un objectif encore ouvert est gardé")
+	egal(Ia.objectif(vue, "esp", null, [], {}), null, "sans tirage, pas de revendication de circonstance")

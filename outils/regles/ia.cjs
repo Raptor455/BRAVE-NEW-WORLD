@@ -322,7 +322,7 @@ for (let c = 0; c < 60; c++) {
 }
 
 publier('ia', {
-  revendications: regle(['161-ia-puissances : IA_REV'], 'code', 'Revendications historiques de 1607 (jeu/donnees/1607/revendications.json).',
+  revendications: regle(['161-ia-puissances : IA_REV'], 'code', 'Revendications historiques de 1607 (jeu/donnees/ia/revendications.json).',
     [{nom: 'table', entree: {}, attendu: ev('IA_REV')}]),
   nb_villes_visees: regle(['161-ia-puissances : iaNb, IA_DIF'], 'code', 'Villes d’une puissance qu’une guerre peut viser.', nb),
   frontiere: regle(['161-ia-puissances : iaFrontiere'], 'code', 'Les k villes de o (hors capitale) les plus proches des terres de s, à moins de km.', frontiere),

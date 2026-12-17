@@ -59,13 +59,14 @@ static func candidats(vue: Dictionary, armee: Dictionary, mission: Dictionary, l
 	var liste := []
 	for l in lieux:
 		var d := _distance(armee, l)
-		var ami: bool = l.pays == cote
+		var pays: String = l.get("pays", "")
+		var ami := pays == cote
 		var gain := int(l.get("priorite", 0))
 		var fort: bool = l.get("fort", false)
 		var pont: bool = l.get("pont", false)
 		var origine: String = l.get("origine", "")
 		var origine_ou_fra := origine if origine != "" else "fra"   # reste du pilote normand (V190)
-		if lignes and (gain == 0 or not (l.occupe or l.attaque)):
+		if lignes and (gain == 0 or not (l.get("occupe", false) or l.get("attaque", false))):
 			continue
 		var impact := 0
 		if ia:
@@ -74,16 +75,16 @@ static func candidats(vue: Dictionary, armee: Dictionary, mission: Dictionary, l
 				continue
 		var priorite := 0
 		var raison := ""
-		if ami and l.attaque and action != "reprendre":
+		if ami and l.get("attaque", false) and action != "reprendre":
 			priorite = 5
 			raison = TEXTES.secourir
-		elif not ami and _guerre(vue, cote, l.pays) \
+		elif not ami and _guerre(vue, cote, pays) \
 				and (cote == origine_ou_fra or _guerre(vue, cote, origine_ou_fra)):
-			if float(armee.hommes) <= float(l.garnison) or (action == "defendre" and not l.occupe):
+			if float(armee.hommes) <= float(l.get("garnison", 0)) or (action == "defendre" and not l.get("occupe", false)):
 				continue
 			priorite = 4 if fort else 3 if pont else 2
 			if fort:
-				raison = TEXTES.reprendre_fort if l.occupe else TEXTES.investir_fort
+				raison = TEXTES.reprendre_fort if l.get("occupe", false) else TEXTES.investir_fort
 			else:
 				raison = TEXTES.passage if pont else TEXTES.liberer
 		elif not ia and not lignes and ami and action != "reprendre" and (fort or pont):
@@ -97,7 +98,7 @@ static func candidats(vue: Dictionary, armee: Dictionary, mission: Dictionary, l
 		if not l.get("terre", true) or not l.get("connu", true):
 			continue
 		var engage := float(engages.get(l.id, 0))
-		var soutien: bool = engage > 0 and ami and l.attaque and float(l.pression) > float(l.garnison) + engage
+		var soutien: bool = engage > 0 and ami and l.get("attaque", false) and float(l.get("pression", 0)) > float(l.get("garnison", 0)) + engage
 		if soutien:
 			raison = TEXTES.appuyer
 		# Une autre cible utile passe avant une mission déjà couverte ; le premier

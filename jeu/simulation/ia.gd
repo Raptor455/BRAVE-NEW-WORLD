@@ -37,11 +37,22 @@ static func preparer(monde) -> void:
 static func pas(_monde) -> void:
 	pass  # Branché au temps 2, quand diplomatie, marche et troupes le seront.
 
+static var _table = null
+
+# Table lue une fois ; une table illisible est signalée, jamais ignorée en silence.
 static func revendications() -> Dictionary:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(REVENDICATIONS))
-	return d.revendications if d is Dictionary else {}
+	if _table == null:
+		var d = JSON.parse_string(FileAccess.get_file_as_string(REVENDICATIONS))
+		if not (d is Dictionary and d.get("revendications") is Dictionary):
+			push_error("IA : %s illisible" % REVENDICATIONS)
+			return {}
+		_table = d.revendications
+		_table.make_read_only()
+	return _table
 
 # ---- Outils de lecture de la vue ----
+# La vue doit lister toutes les relations autres que la paix : une paire absente
+# vaut la paix (l'ancien jeu la tenait pour une guerre, voir le cahier).
 
 static func cle(a: String, b: String) -> String:
 	return a + "|" + b if a < b else b + "|" + a
@@ -181,7 +192,7 @@ static func objectif(vue: Dictionary, s: String, actuel, tirages: Array, table: 
 		var c: Array = r.c.filter(func(id): return tient(vue, r.f, id))
 		if not c.is_empty():
 			return {"f": r.f, "c": c, "d": jour, "k": "hist", "n": r.n}
-	if jour < 360 or tirages.pop_front() >= CIRCONSTANCE:
+	if jour < 360 or tirages.is_empty() or float(tirages.pop_front()) >= CIRCONSTANCE:
 		return null
 	var fs := float(vue.forces.get(s, 0))
 	var choix := []
@@ -191,9 +202,30 @@ static func objectif(vue: Dictionary, s: String, actuel, tirages: Array, table: 
 		var c := frontiere(vue, s, p, mini(2, _nb(vue, p)), 350.0)
 		if not c.is_empty():
 			choix.append({"f": p, "c": c, "d": jour, "k": "circ"})
-	if choix.is_empty():
+	if choix.is_empty() or tirages.is_empty():
 		return null
 	return choix[int(floor(float(tirages.pop_front()) * choix.size()))]
+
+# Chaque mois : un objectif de circonstance sans accès (ni par terre, ni par mer)
+# vieillit d'un mois ; il tombe après 24 mois (voir objectif()).
+static func compter_acces(obj: Dictionary, acces) -> void:
+	obj.na = 0 if acces is Dictionary and acces.k != "chantier" else int(obj.get("na", 0)) + 1
+
+# Une guerre qui commence : a attaque b. Ses buts, ceux du défenseur (deux villes
+# au plus), les prises (pr : ville -> premier maître), le jour de la dernière prise
+# (dp) et la prochaine offre de paix possible (off).
+static func guerre_nouvelle(vue: Dictionary, a: String, b: String, objectifs: Dictionary) -> Dictionary:
+	return {"a": a, "b": b, "d0": int(vue.jour), "ba": buts(vue, a, b, objectifs.get(a)),
+		"bb": buts(vue, b, a, objectifs.get(b), 2), "pr": {}, "dp": int(vue.jour), "off": 0}
+
+# Une guerre trouvée sans buts (déclarée par un autre domaine) : le plus fort attaque.
+static func attaquant(vue: Dictionary, a: String, b: String) -> String:
+	return a if float(vue.forces.get(a, 0)) >= float(vue.forces.get(b, 0)) else b
+
+# Une armée de p peut-elle assiéger la ville id tenue par l'adversaire de la guerre g ?
+# Seulement ses buts et les villes qu'on lui a prises.
+static func cible_permise(g: Dictionary, p: String, id: String) -> bool:
+	return id in (g.ba if p == g.a else g.bb) or g.pr.get(id, "") == p
 
 # s déclare-t-elle la guerre ce mois-ci ? pret vient de pret(), prudent et chance
 # de la diplomatie (cours des couronnes), tirage du hasard de la partie.
@@ -269,7 +301,7 @@ static func suivre(vue: Dictionary, ancien: Dictionary, guerres: Dictionary, jou
 	for v in vue.villes:
 		var de: String = ancien.get(v.id, "")
 		var a: String = v.get("maitre", "")
-		if de == "" or a == "" or de == a:
+		if de == "" or a == "" or de == a or not de in vue.puissances or not a in vue.puissances:
 			continue
 		journal.append([int(vue.jour), v.id, de, a])
 		if journal.size() > JOURNAL_MAX:

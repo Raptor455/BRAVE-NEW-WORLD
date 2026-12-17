@@ -7,7 +7,7 @@
   "revendications": {
    "origine": ["161-ia-puissances : IA_REV"],
    "mode": "code",
-   "note": "Revendications historiques de 1607 (jeu/donnees/1607/revendications.json).",
+   "note": "Revendications historiques de 1607 (jeu/donnees/ia/revendications.json).",
    "cas": [
     {"nom":"table","entree":{},"attendu":{"dan":[{"f":"sue","c":["alvsborg","kalmar"],"an":1609,"n":"Kalmar et Älvsborg"}],"sue":[{"f":"dan","c":["christianopel","helsingborg","malmo"],"an":1612,"n":"la Scanie"}],"hol":[{"f":"esp","c":["anvers","ostende","dunkerque"],"an":1609,"n":"les bouches de l'Escaut et la côte de Flandre"}],"fra":[{"f":"esp","c":["besancon","lille","dunkerque"],"an":1610,"n":"la Franche-Comté et la Flandre"}],"esp":[{"f":"hol","c":["flessingue","middelbourg","rotterdam"],"an":1621,"n":"la Zélande, à la fin de la trêve"},{"f":"fra","c":["calais","amiens","metz"],"an":1615,"n":"les places de Picardie et les Trois-Évêchés"}]}}
    ]
