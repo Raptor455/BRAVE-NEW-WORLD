@@ -2,7 +2,8 @@ extends RefCounted
 
 # Domaine « carte » de la simulation : projection, catalogue des lieux et graphe des routes.
 # Les données statiques (lieux, localités, tronçons) sont lues par donnees.gd et gardées
-# en cache ; elles ne vont pas dans la sauvegarde. monde.etat["carte"] ne note que leurs versions.
+# en cache ; elles ne vont pas dans la sauvegarde. monde.etat["carte"] note leurs versions
+# (« donnees ») et le maître de chaque lieu (« proprietaires » : id du lieu -> id du maître).
 # Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
@@ -25,8 +26,53 @@ static var _ordre: Array = [] # ids dans l'ordre des fichiers : lieux, sites, lo
 static var _troncons: Array = []
 static var _voisins := {}     # id -> [indices de tronçons], triés par id du voisin
 
+# Maîtres au printemps 1607 : le « maitre » de lieux.json (puissance, État neutre ou nation
+# amérindienne) et le « pays » des localités d'Europe. Les sites à fonder n'ont pas de maître.
 static func preparer(monde) -> void:
-	monde.etat["carte"] = {"donnees": Donnees.versions()}
+	var proprietaires := {}
+	for id in ids():
+		var f := lieu(id)
+		if f.origine == "lieux":
+			proprietaires[id] = f.maitre
+		elif f.origine == "localites":
+			proprietaires[id] = f.pays
+	monde.etat["carte"] = {"donnees": Donnees.versions(), "proprietaires": proprietaires}
+
+# Maître actuel d'un lieu, "" s'il n'en a pas (site pas encore fondé, lieu inconnu).
+static func proprietaire(monde, id: String) -> String:
+	return monde.etat["carte"]["proprietaires"].get(id, "")
+
+# Lieux tenus par un maître, triés.
+static func lieux_de(monde, maitre: String) -> Array:
+	var liste := []
+	var p: Dictionary = monde.etat["carte"]["proprietaires"]
+	for id in p:
+		if p[id] == maitre:
+			liste.append(id)
+	liste.sort()
+	return liste
+
+# Nature d'un maître : « puissance », « etat » (État neutre d'Europe), « nation »
+# (nation amérindienne), ou "" si inconnu.
+static func genre_de_maitre(maitre: String) -> String:
+	var p := Donnees.lire("puissances")
+	if p.puissances.has(maitre):
+		return "puissance"
+	if p.etats_neutres.has(maitre):
+		return "etat"
+	if Donnees.lire("nations").nations.has(maitre):
+		return "nation"
+	return ""
+
+# Change le maître d'un lieu (siège, traité, fondation). Seule porte d'écriture pour les
+# autres domaines. Rend "" si fait, sinon la raison du refus, sans rien changer.
+static func ceder(monde, id: String, maitre: String) -> String:
+	if lieu(id).is_empty():
+		return "Lieu inconnu : %s" % id
+	if genre_de_maitre(maitre) == "":
+		return "Maître inconnu : %s" % maitre
+	monde.etat["carte"]["proprietaires"][id] = maitre
+	return ""
 
 static func pas(_monde) -> void:
 	pass

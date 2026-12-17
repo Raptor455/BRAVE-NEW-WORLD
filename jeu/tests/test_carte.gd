@@ -155,9 +155,54 @@ func test_europe_connexe() -> void:
 
 func test_sauvegarde_ne_garde_que_les_versions() -> void:
 	var p := Partie.new(1607)
-	egal(p.monde.etat.carte, {"donnees": Donnees.versions()}, "État de la carte :")
+	egal(p.monde.etat.carte.donnees, Donnees.versions(), "Versions notées :")
 	egal(Carte.verifier_donnees(p.monde), "", "Versions au départ :")
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	egal(Carte.verifier_donnees(r.partie.monde), "", "Versions après rechargement :")
 	r.partie.monde.etat.carte.donnees.routes = 0
 	verifier(Carte.verifier_donnees(r.partie.monde) != "", "Version périmée non signalée")
+
+func test_proprietaires_au_depart() -> void:
+	var m := Monde.new(1607)
+	egal(Carte.proprietaire(m, "paris"), "fra", "Paris :")
+	egal(Carte.proprietaire(m, "lahavane"), "esp", "La Havane :")
+	egal(Carte.proprietaire(m, "quebec"), "", "Québec, à fonder en 1608 :")
+	egal(Carte.proprietaire(m, "inconnu"), "", "Lieu inconnu :")
+	var tenus := 0
+	for id in Carte.ids():
+		var f := Carte.lieu(id)
+		var p := Carte.proprietaire(m, id)
+		if f.origine == "sites":
+			egal(p, "", "Site %s déjà tenu :" % id)
+			continue
+		tenus += 1
+		verifier(Carte.genre_de_maitre(p) != "", "Maître inconnu pour %s : %s" % [id, p])
+	egal(m.etat.carte.proprietaires.size(), tenus, "Lieux avec un maître :")
+	# Chaque capitale est tenue par sa puissance ; chaque nation tient sa capitale.
+	var puissances: Dictionary = Donnees.lire("puissances").puissances
+	for k in puissances:
+		egal(Carte.proprietaire(m, puissances[k].capitale), k, "Capitale de %s :" % k)
+		verifier(Carte.lieux_de(m, k).has(puissances[k].capitale), "%s ne liste pas sa capitale" % k)
+	egal(Carte.genre_de_maitre("emp"), "etat", "Saint-Empire :")
+	egal(Carte.genre_de_maitre("iro"), "nation", "Iroquois :")
+	egal(Carte.genre_de_maitre("rom"), "", "Maître antique :")
+	# Les localités d'un chef sont au même maître que lui.
+	for l in Donnees.lire("localites").lieux:
+		if l.genre == "chef":
+			egal(Carte.proprietaire(m, l.id), l.pays, "Chef %s :" % l.id)
+
+func test_ceder_puis_sauvegarder() -> void:
+	var p := Partie.new(1607)
+	var m = p.monde
+	egal(Carte.ceder(m, "amiens", "esp"), "", "Amiens à l'Espagne :")
+	egal(Carte.proprietaire(m, "amiens"), "esp", "Amiens après cession :")
+	verifier(Carte.lieux_de(m, "esp").has("amiens"), "Amiens absent des lieux espagnols")
+	verifier(not Carte.lieux_de(m, "fra").has("amiens"), "Amiens encore français")
+	var avant := Sauvegarde.en_texte(p)
+	verifier(Carte.ceder(m, "amiens", "rom") != "", "Maître inconnu accepté")
+	verifier(Carte.ceder(m, "atlantide", "fra") != "", "Lieu inconnu accepté")
+	egal(Sauvegarde.en_texte(p), avant, "Refus sans effet :")
+	var r := Sauvegarde.depuis_texte(avant)
+	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
+	egal(Carte.proprietaire(r.partie.monde, "amiens"), "esp", "Amiens après rechargement :")
+	egal(r.partie.monde.etat.carte, m.etat.carte, "État de la carte rechargé :")
