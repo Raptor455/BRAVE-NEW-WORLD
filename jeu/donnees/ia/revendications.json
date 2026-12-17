@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "sources": [
+  "src/campagne/161-ia-puissances.part : IA_REV"
+ ],
+ "note": "Revendications historiques des puissances de l’ordinateur, dans l’ordre où elles sont essayées. f = puissance visée, c = villes (ids de lieux.json), an = année d’ouverture, n = nom affiché. Fabriqué par node outils/regles/ia.cjs : ne pas modifier à la main.",
+ "revendications": {
+  "dan": [
+   {
+    "f": "sue",
+    "c": [
+     "alvsborg",
+     "kalmar"
+    ],
+    "an": 1609,
+    "n": "Kalmar et Älvsborg"
+   }
+  ],
+  "sue": [
+   {
+    "f": "dan",
+    "c": [
+     "christianopel",
+     "helsingborg",
+     "malmo"
+    ],
+    "an": 1612,
+    "n": "la Scanie"
+   }
+  ],
+  "hol": [
+   {
+    "f": "esp",
+    "c": [
+     "anvers",
+     "ostende",
+     "dunkerque"
+    ],
+    "an": 1609,
+    "n": "les bouches de l'Escaut et la côte de Flandre"
+   }
+  ],
+  "fra": [
+   {
+    "f": "esp",
+    "c": [
+     "besancon",
+     "lille",
+     "dunkerque"
+    ],
+    "an": 1610,
+    "n": "la Franche-Comté et la Flandre"
+   }
+  ],
+  "esp": [
+   {
+    "f": "hol",
+    "c": [
+     "flessingue",
+     "middelbourg",
+     "rotterdam"
+    ],
+    "an": 1621,
+    "n": "la Zélande, à la fin de la trêve"
+   },
+   {
+    "f": "fra",
+    "c": [
+     "calais",
+     "amiens",
+     "metz"
+    ],
+    "an": 1615,
+    "n": "les places de Picardie et les Trois-Évêchés"
+   }
+  ]
+ }
+}
