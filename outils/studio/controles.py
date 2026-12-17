@@ -132,7 +132,7 @@ def plan(fichiers: list[str], niveau: str) -> list[list[str]]:
                          OUTILS + "versions.py", OUTILS + "valider-versions.py")):
             installeur = True
             continue
-        if n.startswith(CAMPAGNE):
+        if n.startswith((CAMPAGNE, "prototypes/")):
             godot = True
             sujets_godot.add(n.removeprefix(CAMPAGNE))
             continue
