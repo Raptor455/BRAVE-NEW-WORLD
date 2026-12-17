@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "sources": [
+  "src/campagne/002-regiments.part (UT : unités Pike & Shot seulement)",
+  "src/campagne/075-genie-materiel-ponts-machines-et-defense.part (MEN_K : échelle des effectifs, gardée par l'artillerie)",
+  "src/campagne/168-effectifs-1607.part (EFF_1607, EFF_POP, EFF_PLAFOND, EFF_GUERRE : effectifs historiques, choix de Baptiste)",
+  "src/campagne/092-pike-shot-campagne.part (PS_ARMEE : armées types vers 1640-1700)",
+  "Repères du code : régiment de ligne de 1 200 hommes (dix compagnies de 120), tercio de 1 500, compagnie de garnison de 240, milice bourgeoise de 120, compagnie franche de 120 outre-mer."
+ ],
+ "unites": {
+  "piquiers": {"nom":"Piquiers","hommes":1200,"cout":45,"genre":"infanterie"},
+  "mousquet": {"nom":"Mousquetaires","hommes":1200,"cout":55,"genre":"infanterie"},
+  "arquebuse": {"nom":"Arquebusiers","hommes":1200,"cout":45,"genre":"infanterie"},
+  "tercio": {"nom":"Tercio","hommes":1500,"cout":85,"genre":"infanterie"},
+  "enfants": {"nom":"Enfants perdus","hommes":600,"cout":35,"genre":"tirailleurs"},
+  "cuirass": {"nom":"Cuirassiers","hommes":500,"cout":75,"genre":"cavalerie"},
+  "reitres": {"nom":"Reîtres","hommes":500,"cout":65,"genre":"cavalerie"},
+  "chevleg": {"nom":"Chevau-légers","hommes":600,"cout":60,"genre":"cavalerie"},
+  "dragons": {"nom":"Dragons","hommes":600,"cout":55,"genre":"cavalerie légère"},
+  "canleg": {"nom":"Canons légers","hommes":48,"cout":90,"genre":"artillerie"},
+  "canlourd": {"nom":"Canons lourds","hommes":64,"cout":140,"genre":"artillerie"},
+  "guerriers": {"nom":"Guerriers amérindiens","hommes":600,"cout":35,"genre":"tirailleurs"},
+  "tireurs": {"nom":"Tireurs amérindiens","hommes":600,"cout":45,"genre":"tirailleurs"},
+  "cgarn": {"nom":"Compagnie de garnison","hommes":240,"cout":54,"genre":"infanterie","garnison":true},
+  "cpresidio": {"nom":"Compagnie de presidio","hommes":240,"cout":76,"genre":"infanterie","garnison":true},
+  "milice": {"nom":"Milice bourgeoise","hommes":120,"cout":26,"genre":"infanterie","garnison":true},
+  "cfranche": {"nom":"Compagnie franche","hommes":120,"cout":12,"genre":"infanterie"}
+ },
+ "armees_types": {
+  "esp": {"nom":"Espagne","composition":{"tercio":4,"mousquet":2,"arquebuse":2,"enfants":1,"cuirass":2,"chevleg":1,"dragons":1,"canleg":1,"canlourd":1}},
+  "por": {"nom":"Portugal","composition":{"piquiers":3,"mousquet":4,"enfants":1,"chevleg":3,"dragons":1,"canleg":2}},
+  "fra": {"nom":"France","composition":{"mousquet":6,"piquiers":3,"cuirass":3,"dragons":2,"chevleg":1,"canleg":2,"canlourd":1}},
+  "ang": {"nom":"Angleterre","composition":{"mousquet":5,"piquiers":4,"cuirass":3,"dragons":2,"canleg":1,"canlourd":1}},
+  "hol": {"nom":"Provinces-Unies","composition":{"mousquet":5,"piquiers":4,"enfants":1,"cuirass":1,"reitres":2,"canleg":2,"canlourd":1}},
+  "sue": {"nom":"Suède","composition":{"mousquet":6,"piquiers":4,"canleg":3,"chevleg":3,"dragons":1}},
+  "dan": {"nom":"Danemark","composition":{"piquiers":4,"mousquet":4,"reitres":3,"cuirass":1,"canleg":1,"canlourd":1}},
+  "ind": {"nom":"Nations amérindiennes","composition":{"guerriers":8,"tireurs":6}}
+ },
+ "echelle_des_hommes_mobilisables": 0.5,
+ "plafond_regiments_ia": {"esp":60,"fra":30,"hol":36,"ang":18,"por":10,"sue":18,"dan":16},
+ "plafond_en_guerre": 1.5
+}
