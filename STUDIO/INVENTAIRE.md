@@ -11,7 +11,7 @@ Presque aucune règle ne tourne dans Godot. `liaison.gd` lance Node, `outils/cam
 | Code | Où tourne la règle | Exemples |
 |---|---|---|
 | **C** | Bloc `src/campagne` exécuté dans Chromium | marche, sièges, économie, colonisation, compagnies |
-| **A** | Adaptateur `prototypes/campagne31/outils/*.cjs` injecté dans la page Chromium. La règle date des versions V102 à V250 et **n'existe pas dans `src`** | `commandement150`, `controle190`, `missions200`, `europe240`, `strategie130`, `intendance113`, `expeditions116`, `couronnes120`, `economie102` |
+| **A** | Adaptateur `jeu/outils/*.cjs` injecté dans la page Chromium. La règle date des versions V102 à V250 et **n'existe pas dans `src`** | `commandement150`, `controle190`, `missions200`, `europe240`, `strategie130`, `intendance113`, `expeditions116`, `couronnes120`, `economie102` |
 | **N** | Bloc déjà rejoué sous Node seul par un contrôle de `outils/controle` (sans navigateur) | 003, 124, 150, 153, 160, 169, 171, 173 |
 | **G** | Natif Godot | date et prévision de marche (`calendrier.gd`), interpolation (`deplacement.gd`), comparaison d'impôts (`comptes.gd`), tout le dessin |
 
