@@ -8,6 +8,7 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Marche | [marche.md](marche.md) | `outils/regles/marche.cjs` | `jeu/tests/references/marche.json` (119 cas) |
 | Ravitaillement et attrition | [ravitaillement.md](ravitaillement.md) | `outils/regles/ravitaillement.cjs` | `jeu/tests/references/ravitaillement.json` (128 cas) |
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
+| Troupes : effectifs, levées, moral, désertion, mutinerie | [troupes.md](troupes.md) | `outils/regles/troupes.cjs` | `jeu/tests/references/troupes.json` (177 cas) |
 | Colonisation | [colonisation.md](colonisation.md) | `outils/regles/colonisation.cjs` | `jeu/tests/references/colonisation.json` (149 cas) |
 
 Les cahiers et références de bataille (`bataille*`) sont tenus à part.
@@ -18,8 +19,8 @@ Les scripts ne recopient pas les formules. Ils lisent le texte des règles dans 
 
 Chaque règle du fichier de références indique son `mode` :
 
-- `code` : le texte d'origine a tourné. C'est le cas de 27 règles sur 29.
-- `formule` : la règle est noyée dans une grande fonction et n'a pas pu être isolée. La formule est recopiée dans le script. Cela concerne le pas de temps (`temps.json`) et la clôture du trésor (`economie.json`).
+- `code` : le texte d'origine a tourné. C'est le cas de 27 règles sur 29 pour le socle, et de 13 sur 14 pour les troupes.
+- `formule` : la règle est noyée dans une grande fonction et n'a pas pu être isolée. La formule est recopiée dans le script. Cela concerne le pas de temps (`temps.json`) et la clôture du trésor (`economie.json`), ainsi que les congés (`troupes.json`), règle du jeu Godot V167 noyée dans un écran : leur test ne prouve que la recopie.
 
 Si un repère de `src/` change, le script s'arrête avec le nom du repère au lieu de produire une valeur fausse.
 
@@ -30,7 +31,7 @@ node outils/regles/temps.cjs            # réécrit jeu/tests/references/temps.j
 node outils/regles/temps.cjs --verifier # échoue si le fichier ne correspond plus à l'ancien jeu
 ```
 
-Même chose pour `marche`, `ravitaillement` et `economie`. Deux lancements de suite donnent des fichiers identiques à l'octet près : il n'y a ni date ni hasard (le seul tirage, celui de la révolte, est fourni en entrée).
+Même chose pour `marche`, `ravitaillement`, `economie` et `troupes`. Deux lancements de suite donnent des fichiers identiques à l'octet près : il n'y a ni date ni hasard (les tirages, celui de la révolte ou ceux de la mutinerie, sont fournis en entrée).
 
 ## Format d'un fichier de références
 

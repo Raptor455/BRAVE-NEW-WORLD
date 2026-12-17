@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Domaine « colonisation » de la simulation : établissements fondés outre-mer
+# Domaine « colonisation » de la simulation (chantier COL, voir STUDIO/CHANTIERS.md) : établissements fondés outre-mer
 # (ferme, village, bourg, ville), grenier et refuges, forts du génie, et zones de contrôle.
 # Son état vit dans monde.etat["colonisation"] (dictionnaire sauvegardé avec la partie).
 # Contrat appelé par monde.gd :
