@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "sources": ["src/campagne/019-flottes.part (SHIP, partie MONDE : navires de 1607)"],
+ "note": "prix : or par navire à la commande ; entretien : or par mois et par navire, moitié au port ; chantier : jours de construction.",
+ "navires": {
+  "vaisseau": {"nom":"Vaisseaux de ligne","un":"vaisseau de ligne","prix":12,"entretien":0.45,"chantier":60},
+  "galion": {"nom":"Galions","un":"galion","prix":8,"entretien":0.3,"chantier":40},
+  "fregate": {"nom":"Frégates","un":"frégate","prix":5,"entretien":0.2,"chantier":25},
+  "sloop": {"nom":"Sloops","un":"sloop","prix":2,"entretien":0.08,"chantier":10},
+  "flute": {"nom":"Flûtes","un":"flûte","prix":3,"entretien":0.05,"chantier":12}
+ }
+}
