@@ -1,0 +1,769 @@
+{
+ "version": 1,
+ "cahier": "docs/regles/bataille.md",
+ "outil": "node outils/regles/bataille-mini.cjs",
+ "conventions": {
+  "unites": "mètres, secondes ; x vers l'est, y vers le sud ; le camp 0 regarde le nord, le camp 1 le sud",
+  "pas": 0.1,
+  "duree_max": 900,
+  "hasard": "mulberry32, graines 1 à 20",
+  "fin": "un camp n'a plus aucun carré en état de combattre (ni mort ni en déroute), ou durée maximale atteinte (sans vainqueur)",
+  "pertes": "hommes perdus par les carrés du camp, fuyards non comptés",
+  "comparaison": "le portage doit tomber dans les fourchettes de sur_20_graines ; le résultat exact par graine ne vaut que pour l'ancien moteur"
+ },
+ "batailles": [
+  {
+   "id": "feu-de-ligne",
+   "description": "Deux lignes égales (deux régiments de mousquetaires, un de piquiers au centre) marchent l'une sur l'autre en plaine. Camps symétriques : chacun doit gagner à peu près une fois sur deux.",
+   "terrain": {
+    "hills": [],
+    "forests": []
+   },
+   "armees": [
+    [
+     {
+      "type": "mousquet",
+      "x": 1600,
+      "y": 1250,
+      "face": "nord"
+     },
+     {
+      "type": "piquiers",
+      "x": 1700,
+      "y": 1250,
+      "face": "nord"
+     },
+     {
+      "type": "mousquet",
+      "x": 1800,
+      "y": 1250,
+      "face": "nord"
+     }
+    ],
+    [
+     {
+      "type": "mousquet",
+      "x": 1600,
+      "y": 750,
+      "face": "sud"
+     },
+     {
+      "type": "piquiers",
+      "x": 1700,
+      "y": 750,
+      "face": "sud"
+     },
+     {
+      "type": "mousquet",
+      "x": 1800,
+      "y": 750,
+      "face": "sud"
+     }
+    ]
+   ],
+   "plans": [
+    "attaquer",
+    "attaquer"
+   ],
+   "exemple": {
+    "graine": 1,
+    "vainqueur": 1,
+    "duree": 592.4,
+    "camps": [
+     {
+      "depart": 3600,
+      "pertes": 2838.642,
+      "carres": 30,
+      "en_ligne": 0,
+      "en_fuite": 30,
+      "detruits": 0
+     },
+     {
+      "depart": 3600,
+      "pertes": 2693.094,
+      "carres": 30,
+      "en_ligne": 1,
+      "en_fuite": 29,
+      "detruits": 0
+     }
+    ]
+   },
+   "sur_20_graines": {
+    "victoires": {
+     "camp0": 13,
+     "camp1": 7,
+     "sans_vainqueur": 0
+    },
+    "duree": {
+     "min": 352.8,
+     "moyenne": 487.6,
+     "max": 625.9
+    },
+    "pertes_camp0": {
+     "min": 1972.5,
+     "moyenne": 2494.1,
+     "max": 2839.3
+    },
+    "pertes_camp1": {
+     "min": 2080.7,
+     "moyenne": 2621.1,
+     "max": 2868.2
+    }
+   },
+   "par_graine": [
+    [
+     1,
+     1,
+     592.4,
+     2838.6,
+     2693.1
+    ],
+    [
+     2,
+     0,
+     553.7,
+     2752.7,
+     2767.2
+    ],
+    [
+     3,
+     1,
+     432.1,
+     2702.2,
+     2353.7
+    ],
+    [
+     4,
+     0,
+     529.5,
+     2418.7,
+     2646.8
+    ],
+    [
+     5,
+     0,
+     583.8,
+     2758.4,
+     2762
+    ],
+    [
+     6,
+     0,
+     453.4,
+     2201.5,
+     2759.9
+    ],
+    [
+     7,
+     1,
+     602.4,
+     2741.9,
+     2707.3
+    ],
+    [
+     8,
+     1,
+     474.4,
+     2793.4,
+     2449
+    ],
+    [
+     9,
+     1,
+     464.5,
+     2717.8,
+     2080.7
+    ],
+    [
+     10,
+     0,
+     385.9,
+     2176.3,
+     2695.2
+    ],
+    [
+     11,
+     0,
+     352.8,
+     2105.4,
+     2729.2
+    ],
+    [
+     12,
+     0,
+     497.6,
+     2184.9,
+     2709.9
+    ],
+    [
+     13,
+     1,
+     508.1,
+     2839.3,
+     2256.9
+    ],
+    [
+     14,
+     0,
+     384.8,
+     1972.5,
+     2774.9
+    ],
+    [
+     15,
+     0,
+     367.3,
+     2041.1,
+     2719.5
+    ],
+    [
+     16,
+     0,
+     431.7,
+     2351.7,
+     2685.2
+    ],
+    [
+     17,
+     0,
+     562.7,
+     2522.3,
+     2700.1
+    ],
+    [
+     18,
+     0,
+     525.2,
+     2365.2,
+     2768
+    ],
+    [
+     19,
+     0,
+     625.9,
+     2656.8,
+     2868.2
+    ],
+    [
+     20,
+     1,
+     423.4,
+     2742.3,
+     2295
+    ]
+   ]
+  },
+  {
+   "id": "cavalerie-contre-tercio",
+   "description": "Deux régiments de cuirassiers et un de chevau-légers chargent un tercio formé en hérisson, appuyé par un régiment de mousquetaires. Le camp 0 tient, le camp 1 attaque.",
+   "terrain": {
+    "hills": [],
+    "forests": []
+   },
+   "armees": [
+    [
+     {
+      "type": "tercio",
+      "x": 1700,
+      "y": 1250,
+      "face": "nord"
+     },
+     {
+      "type": "mousquet",
+      "x": 1820,
+      "y": 1250,
+      "face": "nord"
+     }
+    ],
+    [
+     {
+      "type": "cuirass",
+      "x": 1640,
+      "y": 750,
+      "face": "sud"
+     },
+     {
+      "type": "cuirass",
+      "x": 1760,
+      "y": 750,
+      "face": "sud"
+     },
+     {
+      "type": "chevleg",
+      "x": 1880,
+      "y": 750,
+      "face": "sud"
+     }
+    ]
+   ],
+   "plans": [
+    "tenir",
+    "attaquer"
+   ],
+   "exemple": {
+    "graine": 1,
+    "vainqueur": 0,
+    "duree": 69.1,
+    "camps": [
+     {
+      "depart": 2700,
+      "pertes": 690.463,
+      "carres": 20,
+      "en_ligne": 17,
+      "en_fuite": 3,
+      "detruits": 0
+     },
+     {
+      "depart": 1600,
+      "pertes": 766.31,
+      "carres": 30,
+      "en_ligne": 0,
+      "en_fuite": 30,
+      "detruits": 0
+     }
+    ]
+   },
+   "sur_20_graines": {
+    "victoires": {
+     "camp0": 20,
+     "camp1": 0,
+     "sans_vainqueur": 0
+    },
+    "duree": {
+     "min": 69.1,
+     "moyenne": 75.5,
+     "max": 80.8
+    },
+    "pertes_camp0": {
+     "min": 580.8,
+     "moyenne": 687.5,
+     "max": 751.7
+    },
+    "pertes_camp1": {
+     "min": 764.5,
+     "moyenne": 815,
+     "max": 871.8
+    }
+   },
+   "par_graine": [
+    [
+     1,
+     0,
+     69.1,
+     690.5,
+     766.3
+    ],
+    [
+     2,
+     0,
+     74.3,
+     751.7,
+     777.6
+    ],
+    [
+     3,
+     0,
+     75.7,
+     658.6,
+     860.7
+    ],
+    [
+     4,
+     0,
+     70.6,
+     651.9,
+     804.1
+    ],
+    [
+     5,
+     0,
+     78.1,
+     721.4,
+     871.8
+    ],
+    [
+     6,
+     0,
+     71.9,
+     697.4,
+     816.1
+    ],
+    [
+     7,
+     0,
+     77.5,
+     676.8,
+     830.1
+    ],
+    [
+     8,
+     0,
+     80.7,
+     724.4,
+     793.3
+    ],
+    [
+     9,
+     0,
+     78.1,
+     691.2,
+     800.3
+    ],
+    [
+     10,
+     0,
+     80.8,
+     736,
+     871.4
+    ],
+    [
+     11,
+     0,
+     75,
+     580.8,
+     764.5
+    ],
+    [
+     12,
+     0,
+     78.9,
+     654.1,
+     829.4
+    ],
+    [
+     13,
+     0,
+     72.9,
+     715.9,
+     831.1
+    ],
+    [
+     14,
+     0,
+     73.4,
+     731.7,
+     776.7
+    ],
+    [
+     15,
+     0,
+     73.2,
+     637.4,
+     854.3
+    ],
+    [
+     16,
+     0,
+     74.6,
+     740.7,
+     818.1
+    ],
+    [
+     17,
+     0,
+     74.9,
+     694.5,
+     827.6
+    ],
+    [
+     18,
+     0,
+     75.1,
+     638.4,
+     768.7
+    ],
+    [
+     19,
+     0,
+     78.6,
+     700.2,
+     826.4
+    ],
+    [
+     20,
+     0,
+     75.9,
+     657.1,
+     812.3
+    ]
+   ]
+  },
+  {
+   "id": "armes-combinees",
+   "description": "France (camp 0 : deux mousquetaires, un piquiers, cuirassiers, canons légers) contre Espagne (camp 1 : deux tercios, arquebusiers, chevau-légers, canons légers), avec une colline derrière la gauche espagnole et un bois à l'est.",
+   "terrain": {
+    "hills": [
+     {
+      "x": 1500,
+      "y": 700,
+      "r": 120
+     }
+    ],
+    "forests": [
+     {
+      "x": 2100,
+      "y": 1000,
+      "r": 100
+     }
+    ]
+   },
+   "armees": [
+    [
+     {
+      "type": "mousquet",
+      "x": 1600,
+      "y": 1300,
+      "face": "nord"
+     },
+     {
+      "type": "piquiers",
+      "x": 1700,
+      "y": 1300,
+      "face": "nord"
+     },
+     {
+      "type": "mousquet",
+      "x": 1800,
+      "y": 1300,
+      "face": "nord"
+     },
+     {
+      "type": "cuirass",
+      "x": 1940,
+      "y": 1320,
+      "face": "nord"
+     },
+     {
+      "type": "canleg",
+      "x": 1700,
+      "y": 1250,
+      "face": "nord"
+     }
+    ],
+    [
+     {
+      "type": "tercio",
+      "x": 1640,
+      "y": 700,
+      "face": "sud"
+     },
+     {
+      "type": "tercio",
+      "x": 1780,
+      "y": 700,
+      "face": "sud"
+     },
+     {
+      "type": "arquebuse",
+      "x": 1520,
+      "y": 700,
+      "face": "sud"
+     },
+     {
+      "type": "chevleg",
+      "x": 1920,
+      "y": 680,
+      "face": "sud"
+     },
+     {
+      "type": "canleg",
+      "x": 1710,
+      "y": 750,
+      "face": "sud"
+     }
+    ]
+   ],
+   "plans": [
+    "attaquer",
+    "attaquer"
+   ],
+   "exemple": {
+    "graine": 1,
+    "vainqueur": 0,
+    "duree": 535.4,
+    "camps": [
+     {
+      "depart": 4148,
+      "pertes": 2601.7,
+      "carres": 44,
+      "en_ligne": 13,
+      "en_fuite": 30,
+      "detruits": 1
+     },
+     {
+      "depart": 4848,
+      "pertes": 3504.09,
+      "carres": 44,
+      "en_ligne": 0,
+      "en_fuite": 41,
+      "detruits": 3
+     }
+    ]
+   },
+   "sur_20_graines": {
+    "victoires": {
+     "camp0": 6,
+     "camp1": 14,
+     "sans_vainqueur": 0
+    },
+    "duree": {
+     "min": 419.2,
+     "moyenne": 502.3,
+     "max": 655.1
+    },
+    "pertes_camp0": {
+     "min": 2508.5,
+     "moyenne": 2941.3,
+     "max": 3117.1
+    },
+    "pertes_camp1": {
+     "min": 2647.6,
+     "moyenne": 3064.7,
+     "max": 3636.9
+    }
+   },
+   "par_graine": [
+    [
+     1,
+     0,
+     535.4,
+     2601.7,
+     3504.1
+    ],
+    [
+     2,
+     0,
+     454.5,
+     2508.5,
+     3351.6
+    ],
+    [
+     3,
+     1,
+     425.4,
+     3082,
+     2671.9
+    ],
+    [
+     4,
+     1,
+     457.9,
+     3021.5,
+     3012.1
+    ],
+    [
+     5,
+     1,
+     419.2,
+     3045.8,
+     2647.6
+    ],
+    [
+     6,
+     1,
+     474.8,
+     2994.7,
+     2811.4
+    ],
+    [
+     7,
+     1,
+     434.3,
+     2979.1,
+     2720.7
+    ],
+    [
+     8,
+     0,
+     655.1,
+     2802.5,
+     3627.5
+    ],
+    [
+     9,
+     1,
+     489.3,
+     2987.6,
+     2824
+    ],
+    [
+     10,
+     0,
+     542.8,
+     2637.5,
+     3636.9
+    ],
+    [
+     11,
+     0,
+     534.1,
+     2982.6,
+     3505.8
+    ],
+    [
+     12,
+     1,
+     561.3,
+     2936.2,
+     3238.3
+    ],
+    [
+     13,
+     1,
+     429.7,
+     3018.4,
+     2921
+    ],
+    [
+     14,
+     1,
+     555.1,
+     3091.9,
+     3206
+    ],
+    [
+     15,
+     1,
+     430.7,
+     3042.9,
+     2657
+    ],
+    [
+     16,
+     1,
+     470.6,
+     3017.4,
+     2740.3
+    ],
+    [
+     17,
+     1,
+     545.3,
+     3052.5,
+     2969.1
+    ],
+    [
+     18,
+     1,
+     551.1,
+     3012.4,
+     3048.8
+    ],
+    [
+     19,
+     0,
+     607.5,
+     2892.9,
+     3483.9
+    ],
+    [
+     20,
+     1,
+     470.9,
+     3117.1,
+     2716.1
+    ]
+   ]
+  }
+ ]
+}
