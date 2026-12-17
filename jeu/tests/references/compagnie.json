@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "domaine": "compagnie",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/compagnie.cjs",
+ "regles": {
+  "creation": {
+   "origine": ["233-compagnies : prendre, relever","002-regiments et 168-effectifs-1607 : UT.cfranche"],
+   "mode": "code",
+   "note": "Compagnie neuve et ralliement des survivants. effectif_max est l’effectif d’une compagnie franche en 1607.",
+   "cas": [
+    {"nom":"nouvelle compagnie","entree":{},"attendu":{"hommes":36,"or":85,"vivres":12,"moral":80,"renom":0,"effectif_max":120,"ralliement":{"hommes":12,"vivres":7,"moral":50,"renom":0}}}
+   ]
+  },
+  "solde_hebdomadaire": {
+   "origine": ["191-capitaines : solde"],
+   "mode": "code",
+   "note": "Or par semaine : un sixième de l’effectif arrondi au-dessus, plus la paie des officiers, moins le talent de gestion, au moins 1.",
+   "cas": [
+    {"nom":"36 hommes, 0 officier(s), gestion 0","entree":{"hommes":36,"officiers":[],"gestion":0},"attendu":6},
+    {"nom":"1 hommes, 0 officier(s), gestion 0","entree":{"hommes":1,"officiers":[],"gestion":0},"attendu":1},
+    {"nom":"6 hommes, 0 officier(s), gestion 0","entree":{"hommes":6,"officiers":[],"gestion":0},"attendu":1},
+    {"nom":"7 hommes, 0 officier(s), gestion 0","entree":{"hommes":7,"officiers":[],"gestion":0},"attendu":2},
+    {"nom":"120 hommes, 0 officier(s), gestion 0","entree":{"hommes":120,"officiers":[],"gestion":0},"attendu":20},
+    {"nom":"36 hommes, 1 officier(s), gestion 0","entree":{"hommes":36,"officiers":["quartier"],"gestion":0},"attendu":7},
+    {"nom":"36 hommes, 3 officier(s), gestion 0","entree":{"hommes":36,"officiers":["quartier","secretaire","lieutenant"],"gestion":0},"attendu":11},
+    {"nom":"36 hommes, 0 officier(s), gestion 1","entree":{"hommes":36,"officiers":[],"gestion":1},"attendu":5},
+    {"nom":"6 hommes, 1 officier(s), gestion 2","entree":{"hommes":6,"officiers":["quartier"],"gestion":2},"attendu":1},
+    {"nom":"0 hommes, 0 officier(s), gestion 0","entree":{"hommes":0,"officiers":[],"gestion":0},"attendu":1},
+    {"nom":"240 hommes, 1 officier(s), gestion 1","entree":{"hommes":240,"officiers":["lieutenant"],"gestion":1},"attendu":41}
+   ]
+  },
+  "paie": {
+   "origine": ["233-compagnies : daily","187-officiers : fidelite"],
+   "mode": "code",
+   "note": "Les jours multiples de 7. Impayé : toute la caisse part, moral −15, effectifs ×0,85 (réels), fidélité −30.",
+   "cas": [
+    {"nom":"paie versée","entree":{"jour":7,"or":50,"unites":[36],"officiers":[["quartier",65]],"moral":80},"attendu":{"or":43,"unites":[36],"moral":80,"officiers":[["quartier",68]]}},
+    {"nom":"jour sans paie","entree":{"jour":8,"or":50,"unites":[36],"officiers":[["quartier",65]],"moral":80},"attendu":{"or":50,"unites":[36],"moral":80,"officiers":[["quartier",65]]}},
+    {"nom":"caisse juste suffisante","entree":{"jour":14,"or":7,"unites":[36],"officiers":[["quartier",65]],"moral":80},"attendu":{"or":0,"unites":[36],"moral":80,"officiers":[["quartier",68]]}},
+    {"nom":"solde impayée","entree":{"jour":21,"or":3,"unites":[36],"officiers":[["quartier",65]],"moral":80},"attendu":{"or":0,"unites":[30.599999999999998],"moral":65,"officiers":[["quartier",35]]}},
+    {"nom":"impayée, deux unités","entree":{"jour":70,"or":0,"unites":[40,18],"officiers":[["quartier",20],["lieutenant",50]],"moral":10},"attendu":{"or":0,"unites":[34,15.299999999999999],"moral":0,"officiers":[["lieutenant",20]]}},
+    {"nom":"fidélité plafonnée","entree":{"jour":7,"or":100,"unites":[60],"officiers":[["secretaire",99]],"moral":80},"attendu":{"or":88,"unites":[60],"moral":80,"officiers":[["secretaire",100]]}}
+   ]
+  },
+  "recrues": {
+   "origine": ["233-compagnies : recrues"],
+   "mode": "code",
+   "note": "Volontaires levés en une fois dans une ville ; 1 or par homme. Le lieutenant porte la levée de 12 à 18.",
+   "cas": [
+    {"nom":"36 hommes, réserve 500, sans officier","entree":{"hommes":36,"reserve":500,"officiers":[]},"attendu":12},
+    {"nom":"36 hommes, réserve 5, sans officier","entree":{"hommes":36,"reserve":5,"officiers":[]},"attendu":5},
+    {"nom":"115 hommes, réserve 500, sans officier","entree":{"hommes":115,"reserve":500,"officiers":[]},"attendu":5},
+    {"nom":"120 hommes, réserve 500, sans officier","entree":{"hommes":120,"reserve":500,"officiers":[]},"attendu":0},
+    {"nom":"36 hommes, réserve 500, lieutenant","entree":{"hommes":36,"reserve":500,"officiers":["lieutenant"]},"attendu":18},
+    {"nom":"36 hommes, réserve 500, quartier","entree":{"hommes":36,"reserve":500,"officiers":["quartier"]},"attendu":12},
+    {"nom":"110 hommes, réserve 9.7, lieutenant","entree":{"hommes":110,"reserve":9.7,"officiers":["lieutenant"]},"attendu":9}
+   ]
+  },
+  "postes_d_officier": {
+   "origine": ["188-carriere : postes"],
+   "mode": "code",
+   "note": "Sans établissements (abandonnés).",
+   "cas": [
+    {"nom":"renom 0","entree":{"renom":0},"attendu":1},
+    {"nom":"renom 3","entree":{"renom":3},"attendu":1},
+    {"nom":"renom 4","entree":{"renom":4},"attendu":2},
+    {"nom":"renom 7","entree":{"renom":7},"attendu":2},
+    {"nom":"renom 8","entree":{"renom":8},"attendu":3},
+    {"nom":"renom 30","entree":{"renom":30},"attendu":3}
+   ]
+  },
+  "fidelite": {
+   "origine": ["187-officiers : fidelite"],
+   "mode": "code",
+   "note": "Plafond 100 ; à zéro ou moins l’officier part (liste rendue : clé, fidélité).",
+   "cas": [
+    {"nom":"quartier 65 +3","entree":{"officiers":[["quartier",65]],"delta":3},"attendu":[["quartier",68]]},
+    {"nom":"quartier 99 +3","entree":{"officiers":[["quartier",99]],"delta":3},"attendu":[["quartier",100]]},
+    {"nom":"quartier 65 -30","entree":{"officiers":[["quartier",65]],"delta":-30},"attendu":[["quartier",35]]},
+    {"nom":"quartier 12, lieutenant 40 -12","entree":{"officiers":[["quartier",12],["lieutenant",40]],"delta":-12},"attendu":[["lieutenant",28]]},
+    {"nom":"quartier 30, secretaire 5 -30","entree":{"officiers":[["quartier",30],["secretaire",5]],"delta":-30},"attendu":[]},
+    {"nom":"aucun +10","entree":{"officiers":[],"delta":10},"attendu":[]}
+   ]
+  },
+  "experience_du_capitaine": {
+   "origine": ["191-capitaines : apprendre"],
+   "mode": "code",
+   "note": "Un point de talent tous les deux points d’expérience.",
+   "cas": [
+    {"nom":"0 d'expérience + 1","entree":{"experience":0,"points":1,"gain":1},"attendu":{"experience":1,"points":1}},
+    {"nom":"1 d'expérience + 1","entree":{"experience":1,"points":1,"gain":1},"attendu":{"experience":2,"points":2}},
+    {"nom":"3 d'expérience + 0","entree":{"experience":3,"points":2,"gain":0},"attendu":{"experience":3,"points":2}},
+    {"nom":"0 d'expérience + 2","entree":{"experience":0,"points":4,"gain":2},"attendu":{"experience":2,"points":5}},
+    {"nom":"5 d'expérience + 1","entree":{"experience":5,"points":3,"gain":1},"attendu":{"experience":6,"points":4}}
+   ]
+  },
+  "offres_locales": {
+   "origine": ["233-compagnies : offres"],
+   "mode": "code",
+   "note": "Distances en km, durée des trajets en jours. Le grain est compté en dixièmes de lot (10 = un lot). reste = jours de service (0 pour un convoi).",
+   "cas": [
+    {"nom":"convoi de grain","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":30,"garnison":false},"voisins":[{"id":"abbeville","jours":2.4}],"generaux":[],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"blé","pays":"fra","prime":31,"fin":9,"reste":0,"prive":false,"cle":"blé-abbeville","ville":"abbeville","general":""}]},
+    {"nom":"convoi, renom 25, secrétaire et cour 2","entree":{"jour":0,"renom":25,"cour":2,"secretaire":true,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":30,"garnison":false},"voisins":[{"id":"abbeville","jours":5}],"generaux":[],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"blé","pays":"fra","prime":67,"fin":11,"reste":0,"prive":false,"cle":"blé-abbeville","ville":"abbeville","general":""}]},
+    {"nom":"convoi payé par la guilde","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":30,"garnison":false},"voisins":[{"id":"abbeville","jours":2}],"generaux":[],"tresors":{"fra":10,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"blé","pays":"fra","prime":16,"fin":8,"reste":0,"prive":true,"cle":"blé-abbeville","ville":"abbeville","general":""}]},
+    {"nom":"pas de grain au marché","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":5,"garnison":false},"voisins":[{"id":"abbeville","jours":2}],"generaux":[],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[]},
+    {"nom":"premier voisin déjà servi","entree":{"jour":4,"renom":0,"cour":0,"secretaire":false,"accompli":{"blé-abbeville":20},"ville":{"id":"ici","pays":"fra","grain":30,"garnison":false},"voisins":[{"id":"abbeville","jours":2},{"id":"beauvais","jours":3.5}],"generaux":[],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"blé","pays":"fra","prime":34,"fin":14,"reste":0,"prive":false,"cle":"blé-beauvais","ville":"beauvais","general":""}]},
+    {"nom":"garde de garnison","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":0,"garnison":true},"voisins":[],"generaux":[],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"garde","pays":"fra","prime":23,"fin":10,"reste":7,"prive":false,"cle":"garde-ici","ville":"ici","general":""}]},
+    {"nom":"général en paix","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":0,"garnison":false},"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":125,"en_guerre":false}],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"liaison","pays":"esp","prime":45,"fin":25,"reste":3,"prive":false,"cle":"liaison-g1","ville":"","general":"g1"}]},
+    {"nom":"général en guerre","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":0,"garnison":false},"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":304.1,"en_guerre":true}],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"front","pays":"esp","prime":94,"fin":40,"reste":7,"prive":false,"cle":"front-g1","ville":"","general":"g1"}]},
+    {"nom":"couronne sans le sou","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":{"id":"ici","pays":"fra","grain":0,"garnison":false},"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":50,"en_guerre":false}],"tresors":{"fra":500,"esp":15,"ang":500,"pb":500}},"attendu":[]},
+    {"nom":"en marche, trois généraux","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":null,"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":20,"en_guerre":false},{"id":"g2","pays":"pb","distance":50,"en_guerre":true},{"id":"g3","pays":"esp","distance":200,"en_guerre":false}],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"liaison","pays":"esp","prime":35,"fin":16,"reste":3,"prive":false,"cle":"liaison-g1","ville":"","general":"g1"},{"type":"front","pays":"pb","prime":94,"fin":19,"reste":7,"prive":false,"cle":"front-g2","ville":"","general":"g2"}]},
+    {"nom":"quatre couronnes, trois retenues","entree":{"jour":0,"renom":0,"cour":0,"secretaire":false,"accompli":{},"ville":null,"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":20,"en_guerre":false},{"id":"g2","pays":"pb","distance":30,"en_guerre":false},{"id":"g3","pays":"ang","distance":40,"en_guerre":false},{"id":"g4","pays":"fra","distance":50,"en_guerre":false}],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"liaison","pays":"esp","prime":35,"fin":16,"reste":3,"prive":false,"cle":"liaison-g1","ville":"","general":"g1"},{"type":"liaison","pays":"pb","prime":36,"fin":17,"reste":3,"prive":false,"cle":"liaison-g2","ville":"","general":"g2"},{"type":"liaison","pays":"ang","prime":37,"fin":18,"reste":3,"prive":false,"cle":"liaison-g3","ville":"","general":"g3"}]},
+    {"nom":"contrat déjà rempli ici","entree":{"jour":10,"renom":0,"cour":0,"secretaire":false,"accompli":{"liaison-g1":25},"ville":{"id":"ici","pays":"fra","grain":0,"garnison":true},"voisins":[],"generaux":[{"id":"g1","pays":"esp","distance":50,"en_guerre":false}],"tresors":{"fra":500,"esp":500,"ang":500,"pb":500}},"attendu":[{"type":"garde","pays":"fra","prime":23,"fin":20,"reste":7,"prive":false,"cle":"garde-ici","ville":"ici","general":""}]}
+   ]
+  },
+  "signature_locale": {
+   "origine": ["233-compagnies : signer"],
+   "mode": "code",
+   "note": "Un seul contrat à la fois ; la prime est réservée sur le trésor de l’employeur.",
+   "cas": [
+    {"nom":"garde","entree":{"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":7},"tresor":500,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":true,"tresor":477,"grain":30,"en_guerre_avec":[]}},
+    {"nom":"trésor insuffisant","entree":{"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":7},"tresor":20,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":false,"tresor":20,"grain":30,"en_guerre_avec":[]}},
+    {"nom":"convoi","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"tresor":500,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":true,"tresor":469,"grain":20,"en_guerre_avec":[]}},
+    {"nom":"convoi de la guilde","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":16,"fin":9,"prive":true},"tresor":0,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":true,"tresor":0,"grain":20,"en_guerre_avec":[]}},
+    {"nom":"convoi sans grain","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"tresor":500,"grain":5,"deja_engage":false,"guerres":{}},"attendu":{"signe":false,"tresor":500,"grain":5,"en_guerre_avec":[]}},
+    {"nom":"front","entree":{"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":7},"tresor":500,"grain":30,"deja_engage":false,"guerres":{"esp":["pb"]}},"attendu":{"signe":true,"tresor":406,"grain":30,"en_guerre_avec":["pb"]}},
+    {"nom":"déjà engagé","entree":{"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":7},"tresor":500,"grain":30,"deja_engage":true,"guerres":{}},"attendu":{"signe":false,"tresor":500,"grain":30,"en_guerre_avec":[]}}
+   ]
+  },
+  "reglement_local": {
+   "origine": ["233-compagnies : regler","188-carriere : merite","187-officiers : fidelite"],
+   "mode": "code",
+   "note": "Le contrat se règle au jour 6. accompli : jour avant lequel le même contrat ne revient pas.",
+   "cas": [
+    {"nom":"réussite","entree":{"ok":true,"jour":6,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"cle":"garde-amiens"},"renom":0,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":123,"tresor":500,"renom":2,"accompli":{"garde-amiens":27},"appuis":{"fra":1},"experience":1,"xp":[1],"officiers":[["quartier",70]],"grain":20,"contrat":null}},
+    {"nom":"réussite, guilde","entree":{"ok":true,"jour":6,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":16,"fin":9,"prive":true,"cle":"blé-abbeville"},"renom":0,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":116,"tresor":500,"renom":2,"accompli":{"blé-abbeville":27},"appuis":{},"experience":1,"xp":[1],"officiers":[["quartier",70]],"grain":20,"contrat":null}},
+    {"nom":"échec","entree":{"ok":false,"jour":6,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"cle":"garde-amiens"},"renom":5,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":100,"tresor":523,"renom":3,"accompli":{"garde-amiens":27},"appuis":{},"experience":0,"xp":[0],"officiers":[["quartier",53]],"grain":20,"contrat":null}},
+    {"nom":"échec, renom nul","entree":{"ok":false,"jour":6,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9,"cle":"blé-abbeville"},"renom":1,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":100,"tresor":531,"renom":0,"accompli":{"blé-abbeville":27},"appuis":{},"experience":0,"xp":[0],"officiers":[["quartier",53]],"grain":30,"contrat":null}},
+    {"nom":"réussite, front","entree":{"ok":true,"jour":6,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"cle":"front-10"},"renom":0,"appuis":{"esp":2},"officiers":[["quartier",98]],"or":100,"tresor":500,"grain":20},"attendu":{"or":194,"tresor":500,"renom":2,"accompli":{"front-10":27},"appuis":{"esp":3},"experience":1,"xp":[1],"officiers":[["quartier",100]],"grain":20,"contrat":null}}
+   ]
+  },
+  "mission_locale": {
+   "origine": ["233-compagnies : mission"],
+   "mode": "code",
+   "note": "Un appel par jour de jeu (jour_paye = jour courant) et à l’arrivée en ville (jour_paye = 0).",
+   "cas": [
+    {"nom":"garde, un jour de plus","entree":{"jour":3,"jour_paye":3,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":7},"garnison":true,"proprietaire":"fra","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":6,"vivres":6,"moral_garnison":70,"moral_general":null,"grain_arrivee":0}},
+    {"nom":"garde, dernier jour","entree":{"jour":9,"jour_paye":9,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":1},"garnison":true,"proprietaire":"fra","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":6,"moral_garnison":78,"moral_general":null,"grain_arrivee":0}},
+    {"nom":"garde, garnison partie","entree":{"jour":5,"jour_paye":5,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":3},"garnison":false,"proprietaire":"fra","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":false,"reste":null,"vivres":6,"moral_garnison":null,"moral_general":null,"grain_arrivee":0}},
+    {"nom":"délai dépassé","entree":{"jour":11,"jour_paye":11,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":3},"garnison":true,"proprietaire":"fra","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":false,"reste":null,"vivres":5,"moral_garnison":70,"moral_general":null,"grain_arrivee":0}},
+    {"nom":"convoi arrivé","entree":{"jour":3,"jour_paye":0,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"garnison":false,"proprietaire":"fra","lieu":"abbeville","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":null,"grain_arrivee":10}},
+    {"nom":"convoi en route","entree":{"jour":3,"jour_paye":3,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"garnison":false,"proprietaire":"fra","lieu":"amiens","en_marche":true,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":null,"grain_arrivee":0}},
+    {"nom":"liaison, à 12 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":12,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":1,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"liaison, à 16 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":16,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":2,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"liaison, dernier jour","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":1},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":75,"grain_arrivee":0}},
+    {"nom":"front, la paix est signée","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"front, guerre en cours","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{"esp":["pb"]},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":4,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"ville perdue","entree":{"jour":5,"jour_paye":5,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":3},"garnison":true,"proprietaire":"esp","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":false,"reste":null,"vivres":5,"moral_garnison":70,"moral_general":null,"grain_arrivee":0}}
+   ]
+  },
+  "prix_commission": {
+   "origine": ["186-service-libre : prix"],
+   "mode": "code",
+   "note": "Taux de base par quinzaine d’une commission.",
+   "cas": [
+    {"nom":"36 hommes, 30 j, renom 0","entree":{"hommes":36,"duree":30,"renom":0,"officiers":[],"cour":0},"attendu":23},
+    {"nom":"36 hommes, 90 j, renom 0","entree":{"hommes":36,"duree":90,"renom":0,"officiers":[],"cour":0},"attendu":28},
+    {"nom":"120 hommes, 30 j, renom 5","entree":{"hommes":120,"duree":30,"renom":5,"officiers":["secretaire"],"cour":1},"attendu":64},
+    {"nom":"120 hommes, 90 j, renom 12","entree":{"hommes":120,"duree":90,"renom":12,"officiers":[],"cour":2},"attendu":68},
+    {"nom":"7 hommes, 30 j, renom 3","entree":{"hommes":7,"duree":30,"renom":3,"officiers":[],"cour":0},"attendu":18}
+   ]
+  },
+  "termes_commission": {
+   "origine": ["188-carriere : termes"],
+   "mode": "code",
+   "note": "Prime totale réservée, part fixe par quinzaine, avance à la signature, bonus de victoire. « appui » = crédit auprès de l’employeur.",
+   "cas": [
+    {"nom":"30 j, base 17, fixe, appui 0","entree":{"duree":30,"base":17,"choix":"fixe","appui":0},"attendu":{"choix":"fixe","prime":34,"quinzaine":17,"avance":0,"bonus":0,"prestige":false}},
+    {"nom":"90 j, base 22, fixe, appui 0","entree":{"duree":90,"base":22,"choix":"fixe","appui":0},"attendu":{"choix":"fixe","prime":132,"quinzaine":22,"avance":0,"bonus":0,"prestige":false}},
+    {"nom":"90 j, base 22, fixe, appui 2","entree":{"duree":90,"base":22,"choix":"fixe","appui":2},"attendu":{"choix":"fixe","prime":156,"quinzaine":26,"avance":0,"bonus":0,"prestige":true}},
+    {"nom":"30 j, base 17, avance, appui 0","entree":{"duree":30,"base":17,"choix":"avance","appui":0},"attendu":{"choix":"avance","prime":30,"quinzaine":11,"avance":8,"bonus":0,"prestige":false}},
+    {"nom":"90 j, base 22, victoire, appui 0","entree":{"duree":90,"base":22,"choix":"victoire","appui":0},"attendu":{"choix":"victoire","prime":162,"quinzaine":18,"avance":0,"bonus":54,"prestige":false}},
+    {"nom":"90 j, base 22, avance, appui 5","entree":{"duree":90,"base":22,"choix":"avance","appui":5},"attendu":{"choix":"avance","prime":144,"quinzaine":20,"avance":24,"bonus":0,"prestige":true}},
+    {"nom":"30 j, base 17, victoire, appui 3","entree":{"duree":30,"base":17,"choix":"victoire","appui":3},"attendu":{"choix":"victoire","prime":44,"quinzaine":13,"avance":0,"bonus":18,"prestige":false}}
+   ]
+  },
+  "signature_commission": {
+   "origine": ["186-service-libre : signer"],
+   "mode": "code",
+   "note": "Employeur à 420 km au plus, 30 ou 90 jours, un seul compte par employeur.",
+   "cas": [
+    {"nom":"signée, avance","entree":{"jour":10,"duree":30,"choix":"avance","distance":100,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":false,"delai":0},"attendu":{"signe":true,"or":108,"tresor":458,"commission":{"prime":42,"quinzaine":17,"avance":8,"bonus":0,"verse":8,"debut":10,"fin":40}}},
+    {"nom":"signée, fixe 90 j","entree":{"jour":10,"duree":90,"choix":"fixe","distance":100,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":false,"delai":0},"attendu":{"signe":true,"or":100,"tresor":332,"commission":{"prime":168,"quinzaine":28,"avance":0,"bonus":0,"verse":0,"debut":10,"fin":100}}},
+    {"nom":"trop loin","entree":{"jour":10,"duree":30,"choix":"fixe","distance":421,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":false,"delai":0},"attendu":{"signe":false,"or":100,"tresor":500,"commission":null}},
+    {"nom":"durée refusée","entree":{"jour":10,"duree":60,"choix":"fixe","distance":100,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":false,"delai":0},"attendu":{"signe":false,"or":100,"tresor":500,"commission":null}},
+    {"nom":"employeur déjà servi","entree":{"jour":10,"duree":30,"choix":"fixe","distance":100,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":true,"delai":0},"attendu":{"signe":false,"or":100,"tresor":500,"commission":null}},
+    {"nom":"délai après rupture","entree":{"jour":10,"duree":30,"choix":"fixe","distance":100,"or":100,"tresor":500,"hommes":36,"renom":0,"employeur_servi":false,"delai":40},"attendu":{"signe":false,"or":100,"tresor":500,"commission":null}},
+    {"nom":"trésor insuffisant","entree":{"jour":10,"duree":90,"choix":"victoire","distance":100,"or":100,"tresor":50,"hommes":36,"renom":0,"employeur_servi":false,"delai":0},"attendu":{"signe":false,"or":100,"tresor":50,"commission":null}}
+   ]
+  },
+  "quinzaine_commission": {
+   "origine": ["186-service-libre : serviceJour, fin"],
+   "mode": "code",
+   "note": "Appelé chaque jour. « proche » = à 15 km au plus du général ce jour-là.",
+   "cas": [
+    {"nom":"présence suffisante","entree":{"jour":25,"debut":10,"fin":100,"presence":9,"proche":true,"prime":60,"quinzaine":13,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"unites":1,"moral_general":70,"duree":90},"attendu":{"en_cours":true,"presence":0,"verse":21,"or":33,"tresor":300,"renom":3,"vivres":6,"moral_general":73,"appuis":{},"officiers":[["quartier",60]]}},
+    {"nom":"présence insuffisante","entree":{"jour":25,"debut":10,"fin":100,"presence":8,"proche":true,"prime":60,"quinzaine":13,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"unites":1,"moral_general":70,"duree":90},"attendu":{"en_cours":false,"presence":null,"verse":null,"or":20,"tresor":352,"renom":1,"vivres":6,"moral_general":70,"appuis":{},"officiers":[["quartier",48]]}},
+    {"nom":"jour ordinaire","entree":{"jour":20,"debut":10,"fin":100,"presence":3,"proche":false,"prime":60,"quinzaine":13,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"unites":1,"moral_general":70,"duree":90},"attendu":{"en_cours":true,"presence":3,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"moral_general":70,"appuis":{},"officiers":[["quartier",60]]}},
+    {"nom":"dernière quinzaine","entree":{"jour":40,"debut":10,"fin":40,"presence":14,"proche":true,"prime":60,"quinzaine":13,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"unites":1,"moral_general":70,"duree":90},"attendu":{"en_cours":false,"presence":null,"verse":null,"or":33,"tresor":339,"renom":7,"vivres":6,"moral_general":73,"appuis":{"esp":3},"officiers":[["quartier",70]]}},
+    {"nom":"jour de la signature","entree":{"jour":10,"debut":10,"fin":100,"presence":0,"proche":true,"prime":60,"quinzaine":13,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":5,"unites":1,"moral_general":70,"duree":90},"attendu":{"en_cours":true,"presence":1,"verse":8,"or":20,"tresor":300,"renom":3,"vivres":6,"moral_general":70,"appuis":{},"officiers":[["quartier",60]]}}
+   ]
+  }
+ }
+}
