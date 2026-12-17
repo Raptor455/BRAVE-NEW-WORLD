@@ -57,7 +57,8 @@ const ATTENDRE := "Une démarche par mois : attendez encore"
 const DEJA_ALLIES := "Déjà alliés"
 const PAS_ALLIES := "Pas d'alliance à rompre"
 const EN_GUERRE_AVEC := "Faites d'abord la paix"
-const OR_INSUFFISANT := "L'indemnité doit être un nombre entier"
+const INDEMNITE_INVALIDE := "L'indemnité doit être un nombre entier, de −1 000 à 1 000"
+const MEME_ROI_RUPTURE := "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient"
 
 static func le(s: String) -> String:
 	return NOMS[s][0] if NOMS.has(s) else s

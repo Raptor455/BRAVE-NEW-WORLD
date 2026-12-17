@@ -9,14 +9,14 @@ Sources : bloc 166 (diplomatie européenne, base retenue par l'inventaire), bloc
 - **Relations** entre deux couronnes : paix (par défaut), alliance, guerre. Une **trêve** (date de fin, nom) suit toute paix pendant cinq ans (1 800 jours).
 - **Union des couronnes** : l'Espagne et le Portugal ont le même roi jusqu'à l'hiver 1640 (jour 12 150). Ni guerre ni rupture entre eux, ils entrent en guerre ensemble. À l'échéance, un Portugal de l'ordinateur reprend son indépendance (Restauration) et l'Espagne reçoit un motif daté de dix ans pour le soumettre ; un Portugal joué garde l'union jusqu'à ce qu'il décide (commande à venir).
 - **Déclaration de guerre** : toujours possible hors union, mais payée en réputation (sur 100, départ 50) selon le motif : rien avec un motif reconnu, −5 pour un simple litige de frontière, −15 sans motif (les cours se méfient trois ans : pas d'alliance), −25 en rompant une trêve, −30 contre un allié (méfiance cinq ans).
-- **Renforts** : la couronne qui partage le roi de l'attaqué le suit toujours ; ses alliés de l'ordinateur entrent en guerre s'ils n'ont ni trêve ni alliance avec l'agresseur et aucune autre guerre contre une couronne. Le partenaire d'union de l'agresseur le suit aussi. Ces guerres sont **liées** à la première : quand elle finit, elles finissent entre ordinateurs.
-- **Paix négociée** : termes = villes qui changent de main et indemnité en or. L'ordinateur juge (`juge_paix`) : valeur des villes (10 + 8 × taille, ×1,5 pour ses villes de 1607, ×1,2 s'il les cède), or / 15, lassitude (8 par an, 30 au plus), rapport des forces, autres ennemis (+10 chacun), buts de guerre atteints (+15) ou encore tenus (−8 par ville), et −12 « on ne traite pas sans raison ». Accepté si la somme est positive ou nulle. Une démarche par mois entre deux couronnes.
-- **Alliance** : l'ordinateur accepte si les cours ne se méfient pas de vous, et si son regard (bloc 171) donne opinion ≥ 22, confiance ≥ 56, sans changement de relation depuis 90 jours ; jamais si confiance < 30 ou danger ≥ 75.
+- **Renforts** : la couronne qui partage le roi de l'attaqué le suit toujours ; ses alliés de l'ordinateur entrent en guerre s'ils n'ont ni trêve ni alliance avec l'agresseur et aucune autre guerre contre une couronne. Le partenaire d'union de l'agresseur le suit aussi. Ces guerres sont **liées** à la première : quand elle finit, elles finissent entre ordinateurs, et aussi pour un joueur qui n'a fait que suivre la couronne qui partage son roi. À la Restauration, le cadet fait la paix dans les guerres où il n'avait fait que suivre.
+- **Paix négociée** : termes = villes qui changent de main et indemnité en or. L'ordinateur juge (`juge_paix`) : valeur des villes (10 + 8 × taille, ×1,5 pour ses villes de 1607, ×1,2 s'il les cède), or / 15, lassitude (8 par an, 30 au plus), rapport des forces, autres ennemis (+10 chacun), buts de guerre atteints (+15) ou encore tenus (−8 par ville), et −12 « on ne traite pas sans raison ». Accepté si la somme est positive ou nulle. Une démarche par mois entre deux couronnes. L'indemnité va de −1 000 à 1 000 (table du bloc 166) ; elle sera bornée par le trésor et versée au temps 2.
+- **Alliance** : l'ordinateur accepte si les cours ne se méfient pas de vous, et si son regard (bloc 171) donne opinion ≥ 22, confiance ≥ 56, sans changement de relation depuis 90 jours ; sinon seulement contre un ennemi commun, après 60 jours de paix (bloc 021) ; jamais si confiance < 30 ou danger ≥ 75. Pas de rupture d'alliance entre deux couronnes qui ont le même roi.
 - **Regard d'une cour** (bloc 171) : opinion, confiance, danger, attitude (Alliée, En guerre, Alarmée, Hostile, Favorable, Méfiante, Ouverte), selon le rival désigné de chaque cour, les forces, les revendications, les traités, le commerce et les souvenirs qui s'effacent.
 
 ## Guerres historiques de 1607 à 1615
 
-Rangées dans `guerres.json` (données lisibles, textes en français). Chaque événement passe une fois, à sa date (`quotidien`).
+Rangées dans `guerres.json` (données lisibles, textes en français). Chaque événement passe une fois, à sa date (`quotidien`). Une couronne jouée par un joueur n'est ni jetée en guerre ni forcée à la paix par l'histoire.
 
 | Date | Événement | Effet |
 |---|---|---|
@@ -52,7 +52,7 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 
 ## Écarté
 
-- L'appel d'un allié joué (30 jours pour répondre) et la Restauration décidée par un Portugal joué : à faire avec l'écran de diplomatie (fil EG).
+- L'appel d'un allié joué (30 jours pour répondre) et la Restauration décidée par un Portugal joué (commande à ajouter : sans elle, un Portugal joué reste dans l'union) : à faire avec l'écran de diplomatie (fil EG).
 - L'entrée en guerre d'un allié de l'agresseur qui réclame des villes à l'attaqué : elle dépend des objectifs de l'IA (fil IA).
 - La guerre de Pologne et de Suède, la crise des princes en France (1614-1616) : États absents de la carte ou affaire intérieure.
 
@@ -60,6 +60,8 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 
 1. **Effets de la faveur.** Proposé : hostile = ce royaume ne vous offre plus de contrat ; estimée = primes de prestige (comme l'appui ≥ 2 de la compagnie) ; favorite = contrats proposés en premier et +10 % de prime. Le domaine compagnie gardera-t-il son « appui » ou lira-t-il la faveur ? Recommandé : **une seule valeur, la faveur**, que la compagnie lit et alimente.
 2. **Guerres de l'IA en plus de l'histoire.** Recommandé : de 1607 à 1615, l'IA ne déclare aucune guerre entre couronnes en dehors des événements, pour que la première version suive l'histoire ; après 1615, l'IA reprend ses objectifs (bloc 161).
+
+3. **Histoire et couronnes jouées.** Choisi par défaut : les événements historiques épargnent une couronne jouée (en mode compagnie, aucune ne l'est). Autre voie : imposer l'histoire à tous jusqu'en 1615.
 
 ## Temps 2
 

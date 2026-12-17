@@ -37,6 +37,6 @@
   {"id": "xanten", "date": "1614-11-12", "type": "fait",
    "texte": "Traité de Xanten : Clèves passe au Brandebourg, Juliers et Berg à Neubourg ; Espagnols et Hollandais gardent leurs garnisons."},
   {"id": "paix_asti", "date": "1615-06-21", "type": "paix", "camp_a": ["esp"], "camp_b": ["sav"],
-   "texte": "Paix d'Asti : la Savoie désarme et renonce au Montferrat."}
+   "texte": "Paix d'Asti : la Savoie désarme ; le sort du Montferrat est remis à l'arbitrage de l'empereur."}
  ]
 }

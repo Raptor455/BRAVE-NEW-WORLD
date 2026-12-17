@@ -120,6 +120,29 @@ func test_treves_qui_expirent_et_restauration() -> void:
 	egal(e.motifs.size(), 1, "Motif daté de l'Espagne")
 	egal(e.motifs[0].o, "por", "Contre le Portugal")
 
+func test_restauration_finit_les_guerres_suivies() -> void:
+	var e := D.etat_de_depart()
+	e.jour = 12000
+	D.declarer(e, "fra", "esp", "test")
+	verifier(D.en_guerre(e, "fra", "por"), "Le Portugal suit")
+	D.quotidien(e, 12150)
+	verifier(not D.en_guerre(e, "fra", "por"), "Libre de l'union, le Portugal fait la paix")
+	verifier(D.en_guerre(e, "fra", "esp"), "L'Espagne reste en guerre")
+
+func test_portugal_joue_suit_la_paix_de_l_espagne() -> void:
+	var e := D.etat_de_depart()
+	e.maitres["por"] = "joueur1"
+	e.jour = 0
+	D.declarer(e, "fra", "esp", "test")
+	D.faire_paix(e, "fra", "esp")
+	verifier(not D.en_guerre(e, "fra", "por"), "Même roi : la paix de l'Espagne vaut pour lui")
+
+func test_histoire_epargne_les_couronnes_jouees() -> void:
+	var e := D.etat_de_depart()
+	e.maitres["dan"] = "joueur1"
+	_derouler(e, 0, D.jour_de("1611-05-01"))
+	verifier(not D.en_guerre(e, "dan", "sue"), "Un Danemark joué choisit sa guerre")
+
 func test_cadet_joue_garde_l_union() -> void:
 	var e := D.etat_de_depart()
 	e.maitres["por"] = "joueur1"
@@ -184,7 +207,7 @@ func test_refus_des_commandes() -> void:
 	egal(_ordre(m, "declarer_guerre", "joueur1", {"par": "fra", "contre": "xyz"}), "Couronne inconnue")
 	egal(_ordre(m, "declarer_guerre", "joueur1", {"par": "fra"}), "Commande mal formée")
 	egal(_ordre(m, "proposer_paix", "joueur1", {"par": "fra", "contre": "esp"}), "Pas en guerre avec cette couronne")
-	egal(_ordre(m, "proposer_paix", "joueur1", {"par": "fra", "contre": "esp", "or": 1.5}), "L'indemnité doit être un nombre entier")
+	egal(_ordre(m, "proposer_paix", "joueur1", {"par": "fra", "contre": "esp", "or": 1.5}), "L'indemnité doit être un nombre entier, de −1 000 à 1 000")
 	egal(_ordre(m, "rompre_alliance", "joueur1", {"par": "fra", "avec": "esp"}), "Pas d'alliance à rompre")
 	egal(_ordre(m, "proposer_alliance", "joueur1", {"par": "fra", "a": "hol"}), "Déjà alliés")
 
@@ -196,6 +219,13 @@ func test_alliances() -> void:
 	egal(_ordre(m, "proposer_alliance", "ia", {"par": "fra", "a": "esp"}), "")
 	egal(D.relation(e, "fra", "esp"), "paix", "L'Espagne, rivale, refuse")
 	egal(e.reponses.fra, "Hostile", "Son attitude")
+	egal(_ordre(m, "rompre_alliance", "ia", {"par": "esp", "avec": "por"}), "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient")
+	# Ennemi commun : la Suède et le Danemark en guerre, l'Angleterre aussi contre le Danemark.
+	D.declarer(e, "dan", "sue", "test", false)
+	D.declarer(e, "ang", "dan", "test", false)
+	e.jour = 100
+	egal(_ordre(m, "proposer_alliance", "ia", {"par": "ang", "a": "sue"}), "")
+	egal(D.relation(e, "ang", "sue"), "allie", "Alliance contre un ennemi commun")
 
 # ---------- faveur ----------
 

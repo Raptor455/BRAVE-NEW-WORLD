@@ -28,9 +28,11 @@ const T = preload("res://simulation/diplomatie_textes.gd")
 const COURONNES := ["fra", "esp", "ang", "hol", "por", "sue", "dan"]
 const IA := "ia"
 const TREVE := 1800              # trêve qui suit toute paix (5 ans, IA_TREVE)
+const INDEMNITE_MAX := 1000       # table des termes du bloc 166 : de −1 000 à 1 000
 const DELAI := 30                # une démarche par mois entre deux couronnes
 const REPUTATION := 50
 const ANCIENNETE_ALLIANCE := 90
+const ANCIENNETE_ENNEMI_COMMUN := 60
 const TRAITES_GARDES := 12
 const RESTAURATION_MOTIF := 3600
 # Rival désigné par le profil de chaque cour (bloc 171).
@@ -284,14 +286,17 @@ static func faire_paix(e: Dictionary, a: String, b: String, texte := "") -> void
 	for q in e.guerres.keys():
 		if e.guerres.has(q) and e.guerres[q].liee == k:
 			var p: PackedStringArray = q.split("|")
-			if not (joue_par_un_joueur(e, p[0]) or joue_par_un_joueur(e, p[1])):
+			# Un joueur entré en guerre pour un allié traite lui-même ; pas s'il
+			# n'a fait que suivre la couronne qui partage son roi.
+			var uni := [p[0], p[1]].any(func(z): return partenaire(e, z) in [a, b])
+			if uni or not (joue_par_un_joueur(e, p[0]) or joue_par_un_joueur(e, p[1])):
 				faire_paix(e, p[0], p[1])
 
 static func allier(e: Dictionary, a: String, b: String) -> void:
 	_changer(e, a, b, "allie")
 
 static func rompre(e: Dictionary, a: String, b: String) -> void:
-	if relation(e, a, b) == "allie":
+	if relation(e, a, b) == "allie" and not e.unions.has(cle(a, b)):
 		_changer(e, a, b, "paix")
 
 static func _changer(e: Dictionary, a: String, b: String, v: String) -> void:
@@ -307,11 +312,18 @@ static func _noter(e: Dictionary, texte: String) -> void:
 	if e.traites.size() > TRAITES_GARDES:
 		e.traites.resize(TRAITES_GARDES)
 
-# L'ordinateur b accepte-t-il l'alliance de a ? (pwAccepts du bloc 166)
+# L'ordinateur b accepte-t-il l'alliance de a ? (pwAccepts des blocs 166 et 021)
+# Refus si les cours se méfient de a, si b n'a pas confiance ou se sent menacé ;
+# oui si son regard est favorable ; sinon oui seulement contre un ennemi commun,
+# après 60 jours de paix.
 static func accepte_alliance(e: Dictionary, b: String, a: String, regard: Dictionary) -> bool:
 	if e.mefiance.get(a, -1) > e.jour or regard.confiance < 30 or regard.danger >= 75:
 		return false
-	return regard.opinion >= 22 and regard.confiance >= 56 and e.jour - e.depuis.get(cle(a, b), -100000) >= ANCIENNETE_ALLIANCE
+	var depuis: int = e.jour - e.depuis.get(cle(a, b), -100000)
+	if regard.opinion >= 22 and regard.confiance >= 56 and depuis >= ANCIENNETE_ALLIANCE:
+		return true
+	var commun := ennemis(e, b).any(func(x): return x != a and en_guerre(e, a, x))
+	return commun and depuis >= ANCIENNETE_ENNEMI_COMMUN
 
 # ---------- calendrier ----------
 
@@ -326,6 +338,7 @@ static func quotidien(e: Dictionary, jour: int) -> void:
 	if jour % 30 == 0:
 		_mois(e)
 
+# Une couronne jouée décide elle-même : l'histoire ne la jette ni en guerre ni en paix.
 static func appliquer_evenement(e: Dictionary, ev: Dictionary) -> void:
 	match ev.type:
 		"treve":
@@ -337,12 +350,15 @@ static func appliquer_evenement(e: Dictionary, ev: Dictionary) -> void:
 			var lien := ""
 			for a in ev.camp_a:
 				for b in ev.camp_b:
+					if joue_par_un_joueur(e, a) or joue_par_un_joueur(e, b):
+						continue
 					if declarer(e, a, b, ev.motif, false, lien, ev.get("theatre", [])) == "" and lien == "":
 						lien = cle(a, b)
 		"paix":
 			for a in ev.camp_a:
 				for b in ev.camp_b:
-					faire_paix(e, a, b)
+					if not (joue_par_un_joueur(e, a) or joue_par_un_joueur(e, b)):
+						faire_paix(e, a, b)
 	_noter(e, ev.texte)
 
 static func _mois(e: Dictionary) -> void:
@@ -376,6 +392,12 @@ static func restauration(e: Dictionary, k: String) -> void:
 	var cadet: String = p[1] if p[0] == u.chef else p[0]
 	e.unions.erase(k)
 	rompre(e, u.chef, cadet)
+	# Les guerres où le cadet n'avait fait que suivre finissent entre ordinateurs.
+	for q in e.guerres.keys():
+		var g: PackedStringArray = q.split("|")
+		if cadet in g and not u.chef in g and e.guerres[q].liee != "" \
+				and not (joue_par_un_joueur(e, g[0]) or joue_par_un_joueur(e, g[1])):
+			faire_paix(e, g[0], g[1])
 	e.motifs.append({"s": u.chef, "o": cadet, "texte": T.RAMENER % T.le(cadet), "fin": e.jour + RESTAURATION_MOTIF})
 	_noter(e, T.FIN_UNION % [u.nom, T.le(cadet)])
 
