@@ -83,7 +83,7 @@ Les références jouent six situations sur le vrai réseau de l'ancien jeu (Norm
 
 ## Choix faits
 
-- **Un seul moyen loin de chez soi** : la ligne vers une ville amie, avec ou sans dépôt (proposé par le cahier du ravitaillement). Les hubs du bloc 080 ne sont pas portés.
+- **Un seul moyen loin de chez soi** : la ligne vers une ville amie, avec ou sans dépôt. Validé par Baptiste le 17 décembre. Les hubs du bloc 080 ne sont pas portés.
 - **Convoi dont l'armée a disparu** : la charge rentre au dépôt (l'ancien jeu la perdait au retour). Petit choix réversible.
 - **Égalités** : à coût égal, la ville placée la première dans la liste des lieux l'emporte (le tri de l'ancien jeu était stable).
 - **Dijkstra par tas** : même ordre de traitement que l'ancien balayage (coût, puis rang du lieu), sans parcourir tous les lieux à chaque étape.
