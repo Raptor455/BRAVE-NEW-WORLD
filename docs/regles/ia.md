@@ -51,7 +51,7 @@ Les mêmes règles sont **le cerveau des armées de l'ordinateur** : mission « 
 
 Quand D (diplomatie), M (marche), Tr (troupes) et E (économie) seront branchés : `ia.pas()` construit la vue chaque jour, applique `suivre` tous les cinq jours, et chaque mois `objectif`, `declarer`, `revue_guerre` ; les décisions passent par les commandes des autres domaines. `commandes/ia.gd` déclarera alors ses deux commandes, et `confier_mission` vérifiera que l'armée appartient au joueur et qu'elle est à l'arrêt.
 
-## À trancher (Baptiste), avec la recommandation suivie
+## Validé par Baptiste (17 décembre)
 
 1. **Levées et budget de l'IA.** Aucune règle de l'ancien jeu n'est à garder (blocs 022 et 084 abandonnés). Recommandé : chaque mois, une couronne de l'ordinateur lève un régiment dans sa ville la plus proche de l'objectif tant qu'elle est sous le plafond de `troupes.plafond_ordinateur`, en guerre ou avec un objectif ouvert, et qu'il lui reste trois mois de solde en caisse après la levée. En paix sans objectif, elle licencie au-delà de la moitié du plafond.
 2. **L'IA contre le joueur en mode compagnie.** Le délai et la part de villes visées dépendent du « joueur » attaqué. En mode compagnie, aucune couronne n'est jouée : recommandé de jouer toutes les couronnes en « entre ordinateurs », et de garder les délais par difficulté pour le mode pays.
