@@ -55,7 +55,7 @@ const T := {
 	"avec": "%s : %s",
 	"guerres_cours": "Guerres en cours",
 	"aucune_guerre": "Aucune guerre déclarée entre les couronnes.",
-	"une_guerre": "%s contre %s, depuis %s",
+	"une_guerre": "%s contre %s, %s",
 	"relations": "Relations",
 	"situation": "Situation",
 	"chef": "Chef : %s",
