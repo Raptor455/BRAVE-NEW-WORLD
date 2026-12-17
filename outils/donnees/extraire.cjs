@@ -16,7 +16,8 @@ const SRC = 'src/campagne/';
 const B = { regiments: '002-regiments.part', pike: '092-pike-shot-campagne.part', scen: '100-scenario-1607-lieux.part',
   depart: '101-scenario-1607-depart.part', lieux: '110-lieux-1607.part', nations: '111-nations-1607.part',
   cultures: '112-cultures-amerindiennes.part', march: '130-commerce-marchandises.part', reprise: '163-lieux-reprise.part',
-  eff: '168-effectifs-1607.part', genie: '075-genie-materiel-ponts-machines-et-defense.part', branche: '113-lieux-1607-branchement.part', couronnes: '222-couronnes.part' };
+  eff: '168-effectifs-1607.part', genie: '075-genie-materiel-ponts-machines-et-defense.part', branche: '113-lieux-1607-branchement.part', couronnes: '222-couronnes.part',
+  buts: '162-buts-et-fin.part' };
 const GODOT = ['jeu'];   // le projet Godot (ex-prototypes/campagne31)
 
 const lire = f => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -166,6 +167,17 @@ function effectifs() {
     plafond_regiments_ia: EFF_PLAFOND, plafond_en_guerre: nombre('eff', 'EFF_GUERRE') };
 }
 
+function buts() {
+  const BUTS = constante('buts', 'BUTS'), BUTS_V = constante('buts', 'BUTS_V');
+  const P = {}; for (const p in BUTS) P[p] = { fin: BUTS[p].fin, buts: BUTS[p].o.map(o => vide({ id: o.id, nom: o.n, texte: o.d, sorte: o.k,
+    zone: o.z, quantite: o.q, part: o.pct, lieux: o.ids, nouveaux: o.neuf ? true : undefined })) };
+  return { version: VERSION, sources: [SRC + B.buts + ' (BUTS, BZ, BUTS_V, BUTS_SEUILS, BUTS_FIN)', 'Paix d’Utrecht, 11 avril 1713'],
+    note: 'Cinq buts de 20 points par puissance jouable. sorte : etab (établissements dans une zone), lieux (lieux tenus), garder (part des lieux de départ dans une zone), commerce (or par an), premier (premier revenu de commerce hors argent des Indes), traites (nations amérindiennes liées), flotte (vaisseaux, galions et frégates). zones : [ouest, est, sud, nord] en degrés.',
+    fin: { date: '1713-04-11', jours_ancien_jeu: nombre('buts', 'BUTS_FIN') },
+    seuils: constante('buts', 'BUTS_SEUILS').map(([points, v]) => ({ points, verdict: v, titre: BUTS_V[v][0], texte: BUTS_V[v][1] })),
+    zones: constante('buts', 'BZ'), puissances: P };
+}
+
 /* JSON lisible : une valeur courte tient sur une ligne, le reste est indenté. */
 function ecrit(v, marge = '') {
   const court = JSON.stringify(v);
@@ -208,7 +220,7 @@ function controles(F) {
 
 // ---------------------------------------------------------------- écriture ou vérification
 const F = { 'puissances.json': puissances(), 'lieux.json': lieux(), 'localites.json': localites(), 'nations.json': nations(),
-  'cultures.json': cultures(), 'marchandises.json': marchandises(), 'effectifs.json': effectifs() };
+  'cultures.json': cultures(), 'marchandises.json': marchandises(), 'effectifs.json': effectifs(), 'buts.json': buts() };
 for (const f in F) Object.defineProperty(F[f], 'texte', { value: ecrit(F[f]) + '\n' });
 const erreurs = controles(F), verifier = process.argv.includes('--verifier');
 for (const f in F) {

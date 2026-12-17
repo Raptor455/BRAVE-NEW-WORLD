@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "sources": ["src/campagne/162-buts-et-fin.part (BUTS, BZ, BUTS_V, BUTS_SEUILS, BUTS_FIN)","Paix d’Utrecht, 11 avril 1713"],
+ "note": "Cinq buts de 20 points par puissance jouable. sorte : etab (établissements dans une zone), lieux (lieux tenus), garder (part des lieux de départ dans une zone), commerce (or par an), premier (premier revenu de commerce hors argent des Indes), traites (nations amérindiennes liées), flotte (vaisseaux, galions et frégates). zones : [ouest, est, sud, nord] en degrés.",
+ "fin": {"date":"1713-04-11","jours_ancien_jeu":38200},
+ "seuils": [
+  {"points":85,"verdict":"triomphe","titre":"Triomphe","texte":"La paix se signe à vos conditions."},
+  {"points":70,"verdict":"victoire","titre":"Victoire","texte":"Votre couronne sort grandie du siècle."},
+  {"points":45,"verdict":"paix","titre":"Paix honorable","texte":"Ni vainqueur ni vaincu : vous avez tenu votre rang."},
+  {"points":0,"verdict":"defaite","titre":"Défaite","texte":"Le siècle s’est fait sans vous."}
+ ],
+ "zones": {
+  "nfrance": [[-80,-59,43.5,52]],
+  "antilles": [[-86,-59,10,27]],
+  "louisiane": [[-98,-84,28,43]],
+  "cote": [[-84,-66.5,31,45]],
+  "nord": [[-60,-52,46,52],[-96,-76,50.5,60]],
+  "amerique": [[-170,-30,-60,75]],
+  "marches": [[-115,-75,26.5,40]],
+  "europe": [[-30,45,34,72]],
+  "nneerlande": [[-76.5,-71.5,38.5,43.2]],
+  "bresil": [[-60,-34,-34,2]],
+  "sud": [[-75,-34,-35,5]],
+  "plata": [[-59,-53,-36,-32.5]]
+ },
+ "puissances": {
+  "fra": {
+   "fin": "Louis XIV a mis son petit-fils sur le trône d’Espagne ; la France sort de la guerre épuisée mais entière.",
+   "buts": [
+    {"id":"nfrance","nom":"La Nouvelle-France","texte":"Six établissements du Saint-Laurent à l’Acadie (Québec 1608, Ville-Marie 1642).","sorte":"etab","zone":"nfrance","quantite":6},
+    {"id":"iles","nom":"Les îles à sucre","texte":"Trois établissements aux Antilles (Martinique et Guadeloupe 1635, Saint-Domingue 1697).","sorte":"etab","zone":"antilles","quantite":3},
+    {"id":"precarre","nom":"Le pré carré","texte":"Tenir Lille, Dunkerque et Besançon, prises à l’Espagne entre 1662 et 1678.","sorte":"lieux","lieux":["lille","dunkerque","besancon"]},
+    {"id":"paix","nom":"La Grande Paix","texte":"Cinq nations amérindiennes liées par traité (Montréal, 1701).","sorte":"traites","quantite":5},
+    {"id":"louisiane","nom":"La Louisiane","texte":"Deux établissements du pays des Illinois au golfe du Mexique (1682-1699).","sorte":"etab","zone":"louisiane","quantite":2}
+   ]
+  },
+  "ang": {
+   "fin": "L’Angleterre et l’Écosse ne font plus qu’un royaume ; Utrecht lui donne Gibraltar, l’Acadie et Terre-Neuve.",
+   "buts": [
+    {"id":"colonies","nom":"Les colonies d’Amérique","texte":"Douze établissements sur la côte atlantique, de la Caroline à la Nouvelle-Angleterre.","sorte":"etab","zone":"cote","quantite":12},
+    {"id":"iles","nom":"Les Antilles anglaises","texte":"Trois établissements aux Antilles (Barbade 1627, Jamaïque 1655).","sorte":"etab","zone":"antilles","quantite":3},
+    {"id":"nord","nom":"Terre-Neuve et la baie d’Hudson","texte":"Trois établissements à Terre-Neuve ou sur la baie d’Hudson (Compagnie de 1670).","sorte":"etab","zone":"nord","quantite":3},
+    {"id":"mers","nom":"Maîtresse des mers","texte":"Trente vaisseaux, galions et frégates à flot.","sorte":"flotte","quantite":30},
+    {"id":"negoce","nom":"Le commerce des colonies","texte":"Mille d’or de commerce par an (tabac, sucre, fourrures, morue).","sorte":"commerce","quantite":1000}
+   ]
+  },
+  "esp": {
+   "fin": "Un Bourbon règne à Madrid ; Utrecht retire à l’Espagne les Pays-Bas et l’Italie, et lui laisse les Indes.",
+   "buts": [
+    {"id":"indes","nom":"Les Indes de Castille","texte":"Garder neuf sur dix de ses villes et villages d’Amérique.","sorte":"garder","zone":"amerique","part":0.9},
+    {"id":"couronnes","nom":"Les couronnes d’Europe","texte":"Tenir Anvers, Bruxelles, Lille, Milan, Naples et Palerme.","sorte":"lieux","lieux":["anvers","bruxelles","lille","milan","naples","palerme"]},
+    {"id":"argent","nom":"La flotte de l’argent","texte":"Six mille d’or par an tirés du commerce et de l’argent des Indes.","sorte":"commerce","quantite":6000},
+    {"id":"marches","nom":"Les marches du Nord","texte":"Six établissements de la Floride au Nouveau-Mexique (Santa Fe 1610, missions du Texas).","sorte":"etab","zone":"marches","quantite":6},
+    {"id":"missions","nom":"Les missions","texte":"Six nations amérindiennes liées par traité (Floride, Nouveau-Mexique, réductions du Paraguay).","sorte":"traites","quantite":6}
+   ]
+  },
+  "hol": {
+   "fin": "La République, reconnue depuis Münster, garde ses comptoirs et sa barrière de places contre la France.",
+   "buts": [
+    {"id":"republique","nom":"La République reconnue","texte":"Garder toutes ses villes des Provinces-Unies.","sorte":"garder","zone":"europe","part":1},
+    {"id":"nneerlande","nom":"La Nouvelle-Néerlande","texte":"Trois établissements entre l’Hudson et la Delaware (Fort Orange 1624, Nouvelle-Amsterdam 1625).","sorte":"etab","zone":"nneerlande","quantite":3},
+    {"id":"bresil","nom":"Le Brésil hollandais","texte":"Tenir Recife et Olinda (1630).","sorte":"lieux","lieux":["recife","olinda"]},
+    {"id":"rouliers","nom":"Les rouliers des mers","texte":"Le premier revenu de commerce de toutes les puissances, hors l’argent des Indes.","sorte":"premier"},
+    {"id":"comptoirs","nom":"Curaçao et la Côte de l’Or","texte":"Tenir Curaçao (1634) et Elmina (1637).","sorte":"lieux","lieux":["curacao","elmina"]}
+   ]
+  },
+  "por": {
+   "fin": "Les Bragance règnent depuis 1640 ; le Brésil est rendu tout entier et l’or des Mines commence à couler.",
+   "buts": [
+    {"id":"bresil","nom":"Le Brésil","texte":"Garder neuf sur dix de ses villes et villages du Brésil.","sorte":"garder","zone":"bresil","part":0.9},
+    {"id":"bandeirantes","nom":"Les bandeirantes","texte":"Huit établissements nouveaux en Amérique du Sud.","sorte":"etab","zone":"sud","quantite":8,"nouveaux":true},
+    {"id":"afrique","nom":"Les comptoirs d’Afrique","texte":"Tenir cinq des six places : Ceuta, Tanger, Mazagan, Arguin, Cacheu, Elmina.","sorte":"lieux","quantite":5,"lieux":["ceuta","tanger","mazagan","arguin","cacheu","elmina"]},
+    {"id":"sucre","nom":"Le sucre du Brésil","texte":"Mille d’or de commerce par an.","sorte":"commerce","quantite":1000},
+    {"id":"sacramento","nom":"Colonia do Sacramento","texte":"Un établissement sur le Río de la Plata (1680).","sorte":"etab","zone":"plata","quantite":1}
+   ]
+  }
+ }
+}
