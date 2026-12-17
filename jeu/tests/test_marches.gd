@@ -87,7 +87,7 @@ func test_mois_de_marche() -> void:
 			avant = registres.get(w.mois_precedent, {})
 			verifier(not avant.is_empty(), c.nom + " : mois précédent introuvable")
 		var R := Marches.calcul(int(w.jour), villes, w.get("liaisons", []), avant, PUISSANCES,
-			{"guerres": w.get("guerres", []), "allies": w.get("allies", [])})
+			{"guerres": w.get("guerres", []), "allies": w.get("allies", []), "embargos": w.get("embargos", [])})
 		registres[c.nom] = R
 		for id in c.attendu.villes:
 			_comparer(R.villes.get(id), c.attendu.villes[id], "%s · %s" % [c.nom, id])
@@ -107,7 +107,7 @@ func test_decisions() -> void:
 		var l := lieux.duplicate(true)
 		if e.siege is String:
 			l[e.siege].siege = true
-		var r := Marches.decider({"choix": e.choix, "chantiers": e.chantiers}, e.puissance, e.ordre, int(e.jour), e.or, l)
+		var r := Marches.decider({"choix": e.choix, "chantiers": e.chantiers}, e.puissance, e.ordre, int(e.jour), e.or, l, PUISSANCES)
 		var R: Dictionary = r.get("registre", {"choix": e.choix, "chantiers": e.chantiers})
 		_comparer({"accepte": r.refus == "", "choix": R.choix, "chantiers": R.chantiers, "or": r.get("tresor", e.or)}, c.attendu, c.nom)
 		verifier(r.refus == "" or r.refus in Marches.TEXTES.values(), c.nom + " : refus sans texte")
@@ -119,3 +119,13 @@ func test_effets() -> void:
 	egal(Marches.ateliers({"manque": [0, 0, 10], "besoin": [1, 1, 20]}), 0.725, "ateliers")
 	egal(Marches.saison(0), "Printemps", "jour 0")
 	egal(Marches.saison(300), "Hiver", "jour 300")
+	verifier(not Marches.en_europe({"col": true, "lon": 7.0, "lat": 46.0}), "un col n'est pas un marché")
+	var l := {"paris": {"maitre": "sue", "lon": 2.0, "lat": 48.0}}
+	verifier(Marches.decider({}, "sue", {"action": "batir", "id": "paris", "g": 0}, 0, 500.0, l, ["fra"]).refus != "",
+		"une couronne sans marché ne bâtit pas")
+	egal(Marches.choix({"choix": {"fra": {"edit": "foire"}}}, "fra"), {"edit": "foire", "priorite": null}, "choix incomplet")
+	# Un embargo coupe le commerce comme la guerre.
+	var v := [{"id": "a", "side": "fra", "sousSiege": false, "blocus": false}, {"id": "b", "side": "esp", "sousSiege": false, "blocus": false}]
+	var co := {"a": {"x": 0.0, "y": 0.0, "port": false}, "b": {"x": 50.0, "y": 0.0, "port": false}}
+	verifier(is_inf(Marches.reseau(v, co, [["a", "b", 50, "route"]], {"embargos": [["esp", "fra"]]}).D[1]), "embargo")
+	verifier(not is_inf(Marches.reseau(v, co, [["a", "b", 50, "route"]], {}).D[1]), "sans embargo")

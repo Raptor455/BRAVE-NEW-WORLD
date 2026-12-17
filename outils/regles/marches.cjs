@@ -91,10 +91,10 @@ for (const [lon, lat] of [[-3, 40], [12, 45], [20, 50], [-8, 53], [25, 60], [0, 
 
 // ---- 4. Un mois de marché sur un petit monde ----
 const mois = [];
-const vueVille = v => ({depart: v.depart, prod: v.prod, besoin: v.besoin, stock: v.stock, cible: v.cible, capacite: v.capacite,
+const vueVille = v => ({sousSiege: v.sousSiege, blocus: v.blocus, rendement: v.rendement, depart: v.depart, prod: v.prod, besoin: v.besoin, stock: v.stock, cible: v.cible, capacite: v.capacite,
   recu: v.recu, vendu: v.vendu, perdu: v.perdu, manque: v.manque, prix: v.prix, ordre: v.ordre, perte: v.perte});
 const vuePays = b => ({droits: b.droits, redevances: b.redevances, aide: b.aide, entretien: b.entretien, entree: b.entree, sortie: b.sortie,
-  besoin: b.besoin, stock: b.stock, manque: b.manque, prod: b.prod, cours: b.cours, crises: b.crises});
+  besoin: b.besoin, stock: b.stock, manque: b.manque, prod: b.prod, cours: b.cours, historique: b.historique, crises: b.crises});
 function m(nom, w, jour = 30, avant = null, nomAvant = null) {
   poser(w);
   const A = avant || {v: 1, jour: -1, villes: {}, pays: {}, liens: [], choix: w.choix || {}, chantiers: w.chantiers || {}};
@@ -107,7 +107,7 @@ function m(nom, w, jour = 30, avant = null, nomAvant = null) {
 }
 const FR = [lieu('paris', 'fra', 3, 2.35, 48.86), lieu('chartres', 'fra', 1, 1.49, 48.45), lieu('orleans', 'fra', 2, 1.9, 47.9),
   lieu('rouen', 'fra', 2, 1.1, 49.44, {port: true}), lieu('beauce', 'fra', 0, 1.6, 48.1)];
-const ROUTES = [['paris', 'chartres', 90], ['chartres', 'orleans', 75], ['paris', 'rouen', 135], ['chartres', 'beauce', 40], ['orleans', 'beauce', 45, 'piste']];
+const ROUTES = [['paris', 'chartres', 90], ['chartres', 'orleans', 75], ['paris', 'rouen', 135], ['chartres', 'beauce', 40], ['orleans', 'beauce', 45, 'piste'], ['rouen', 'orleans', 60, 'mer']];
 const r1 = m('France, printemps, libre circulation', {lieux: FR, liaisons: ROUTES});
 m('France, deux mois plus tard (stocks reportés)', {lieux: FR, liaisons: ROUTES}, 90, r1, 'France, printemps, libre circulation');
 m('France, hiver', {lieux: FR, liaisons: ROUTES}, 300);

@@ -66,4 +66,7 @@ L'aléa est un bruit de valeur sur la longitude et la latitude, le même pour le
 ## Choix faits
 
 - Les ordres refusés rendent une raison en clair (l'ancien jeu rendait seulement « non »).
-- Les relations (guerres, alliances), les liaisons et les coordonnées sont données au calcul : il ne lit aucun autre domaine.
+- Les relations (guerres, alliances, embargos), les liaisons et les coordonnées sont données au calcul : il ne lit aucun autre domaine. Les embargos du bloc 171 coupent le commerce comme la guerre ; les références ne les couvrent pas (pas d'embargo dans les petits mondes).
+- Les villes se donnent dans l'ordre fixe des lieux : comme l'ordre de l'ancienne carte, il départage les égalités entre acheteurs, offres et trajets.
+- Un col, une ville d'Amérique et une couronne sans marché sont refusés par la règle elle-même ; une partie finie est à la charge de l'appelant.
+- Fidélité : la distance de cabotage se calcule par `sqrt(dx² + dy²)` et l'arrondi par `plancher(x + 0,5)`. `Math.hypot` et `Math.round` peuvent différer d'un dernier chiffre binaire ; l'effet ne se voit que sur une offre qui tombe pile sur une demi-unité. Aucun des 82 cas ne le montre.

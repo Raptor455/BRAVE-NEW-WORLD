@@ -10,8 +10,11 @@ extends RefCounted
 # nouveau registre, sans débit ni tirage : on peut chiffrer un édit avant de le signer.
 #
 # Une ville du calcul : {id, maitre, origine, taille, port, terrain, lon, lat, x, y,
-# amerique, siege, blocus, marche, port_amenage, greniers}. x, y en km sur la carte.
+# col, amerique, siege, blocus, marche, port_amenage, greniers}. x, y en km sur la carte.
+# Les villes se donnent dans l'ordre fixe des lieux : il départage les égalités.
 # Une liaison : [a, b, km, type, fermee] (type route, piste, mer ou detroit).
+# Relations : {guerres: [[a, b]], allies: [[a, b]], embargos: [[a, b]]}.
+# Partie finie : l'appelant ne règle plus les marchés et refuse les ordres.
 
 const BASE := [200, 150, 340]          # prix de référence d'un lot
 const PRIX_TRAVAUX := [60, 55, 75]     # moulins, scierie, tissages
@@ -53,7 +56,7 @@ static func saison(jour: int) -> String:
 
 # Une ville compte dans les marchés d'Europe (pas les cols, pas l'Amérique).
 static func en_europe(v: Dictionary) -> bool:
-	return not v.get("amerique", false) and float(v.lon) <= 36 and float(v.lat) >= 0
+	return not v.get("col", false) and not v.get("amerique", false) and float(v.lon) <= 36 and float(v.lat) >= 0
 
 # ---- 1. Besoins, profil, ouverture, prix ----
 
@@ -63,7 +66,7 @@ static func besoins(v: Dictionary) -> Array:
 
 # Les spécialisations tiennent au lieu (puissance d'origine) et restent après une conquête.
 static func profil(v: Dictionary) -> Array:
-	var f: String = v.get("origine", v.get("maitre", ""))
+	var f := str(v.get("origine") if v.get("origine") is String else v.get("maitre", ""))
 	var k := _taille(v)
 	var terrain: String = v.get("terrain", "plaine")
 	var foret := terrain == "foret"
@@ -148,7 +151,11 @@ static func fabrication(v: Dictionary, jour: int, chantier: Dictionary) -> Dicti
 # ---- 4. Le règlement du mois ----
 
 static func choix(registre: Dictionary, puissance: String) -> Dictionary:
-	return registre.get("choix", {}).get(puissance, {"edit": "libre", "priorite": null})
+	var c = registre.get("choix", {}).get(puissance)
+	if not c is Dictionary:
+		return {"edit": "libre", "priorite": null}
+	var p = c.get("priorite")
+	return {"edit": c.get("edit") if c.get("edit") in EDITS else "libre", "priorite": p if p is String and p != "" else null}
 
 static func _preparer(v: Dictionary, jour: int, avant: Dictionary) -> Dictionary:
 	var id: String = v.id
@@ -171,8 +178,14 @@ static func _preparer(v: Dictionary, jour: int, avant: Dictionary) -> Dictionary
 		"cible": cible, "sousSiege": fab.siege, "blocus": fab.blocus, "rendement": fab.rendement, "capacite": capacite,
 		"recu": [0, 0, 0], "vendu": [0, 0, 0], "perdu": [0, 0, 0], "manque": [0, 0, 0], "prix": [0, 0, 0], "ordre": 0, "perte": 0}
 
-static func _en_guerre(relations: Dictionary, a: String, b: String) -> bool:
-	return a != b and ([a, b] in relations.get("guerres", []) or [b, a] in relations.get("guerres", []))
+# Deux couronnes ne commercent pas en guerre ni sous embargo.
+static func _ferme(relations: Dictionary, a: String, b: String) -> bool:
+	if a == b:
+		return false
+	for cle in ["guerres", "embargos"]:
+		if [a, b] in relations.get(cle, []) or [b, a] in relations.get(cle, []):
+			return true
+	return false
 
 static func _allies(relations: Dictionary, a: String, b: String) -> bool:
 	return [a, b] in relations.get("allies", []) or [b, a] in relations.get("allies", [])
@@ -196,7 +209,7 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 	for i in m:
 		dist[i * m + i] = 0.0
 	var relier := func(i: int, j: int, km: float, eau: int) -> void:
-		if km >= dist[i * m + j] or V[i].sousSiege or V[j].sousSiege or _en_guerre(relations, V[i].side, V[j].side):
+		if km >= dist[i * m + j] or V[i].sousSiege or V[j].sousSiege or _ferme(relations, V[i].side, V[j].side):
 			return
 		dist[i * m + j] = km
 		dist[j * m + i] = km
@@ -389,10 +402,13 @@ static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary,
 # ---- 5. Décisions des marchés ----
 
 # ordre : {action: "edit", valeur} | {action: "priorite", id} | {action: "batir", id, g}.
-# lieux : id -> ville (pour le maître, l'Europe et le siège). Rend {refus} ou
+# lieux : id -> ville (pour le maître, l'Europe et le siège) ; puissances : celles qui ont
+# un marché (une autre paierait un atelier jamais réglé). Rend {refus} ou
 # {refus: "", registre, tresor}.
 static func decider(registre: Dictionary, puissance: String, ordre: Dictionary, jour: int, tresor: float,
-		lieux: Dictionary) -> Dictionary:
+		lieux: Dictionary, puissances: Array) -> Dictionary:
+	if not puissance in puissances:
+		return {"refus": TEXTES.refus_ville}
 	var R := registre.duplicate(true)
 	if not R.has("choix"):
 		R.choix = {}
