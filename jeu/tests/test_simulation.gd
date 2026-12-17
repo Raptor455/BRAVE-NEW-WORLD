@@ -55,7 +55,9 @@ func test_sauvegarde_sur_disque() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
 
 func test_schema_inconnu_refuse() -> void:
-	var r := Sauvegarde.depuis_texte('{"monde": {"schema": 99}, "file": [], "journal": []}')
+	var texte := JSON.stringify(JSON.from_native({"monde": {"schema": 99}, "file": [], "journal": []}))
+	var r := Sauvegarde.depuis_texte(texte)
+	verifier(Sauvegarde.depuis_texte("pas du JSON").has("refus"), "Texte illisible refusé")
 	verifier(r.has("refus") and String(r.refus).begins_with("Sauvegarde de schéma"), "Schéma 99 refusé")
 
 func test_commande_perimee_refusee() -> void:
@@ -114,3 +116,16 @@ func test_joueur_fixe_par_la_partie() -> void:
 	p.soumettre(_creation("j_usurpe", 0), "j1")
 	p.pas()
 	egal(p.monde.compagnies.values()[0].joueur, "j1", "Joueur :")
+
+func test_types_et_domaines_gardes() -> void:
+	var p := Partie.new(5)
+	verifier(p.monde.etat.has("marche") and p.monde.etat.has("bataille"), "Chaque domaine a son état")
+	p.monde.etat["temps"] = {"reel": 2.0, "entier": 2, "liste": [1, 1.5], "texte": "a"}
+	p.jouer(3)
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
+	if r.has("partie"):
+		var t: Dictionary = r.partie.monde.etat.temps
+		egal(typeof(t.reel), TYPE_FLOAT, "Réel gardé :")
+		egal(typeof(t.entier), TYPE_INT, "Entier gardé :")
+		egal(r.partie.vers_dict(), p.vers_dict(), "État complet :")
