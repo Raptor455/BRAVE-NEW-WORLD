@@ -151,9 +151,11 @@ func test_ordre_de_succession() -> void:
 	f.membres.m4.vivant = 0
 	egal(Camp.heritier(f, 1607), {"id": "m3", "regence": true}, "sans frère : régence")
 	f = Camp.naitre(f, 1590, "f", "Anne")  # aînée née plus tôt (cas d'école)
-	egal(Camp.heritier(f, 1610).id, "m5", "l'aînée majeure, fille ou fils")
+	egal(Camp.heritier(f, 1610).id, "m5", "la fille majeure avant le fils mineur")
+	egal(Camp.heritier(f, 1617).id, "m3", "le fils majeur avant sa sœur aînée")
+	f.designe = "m5"
+	egal(Camp.heritier(f, 1617).id, "m5", "la fille désignée passe d'abord")
 	f.designe = "m3"
-	egal(Camp.heritier(f, 1617).id, "m3", "le désigné majeur passe d'abord")
 	egal(Camp.heritier(f, 1610).id, "m5", "désigné mineur : ordre normal")
 	for id in ["m3", "m5"]:
 		f.membres[id].vivant = 0

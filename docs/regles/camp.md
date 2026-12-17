@@ -43,7 +43,7 @@ Au départ (1607) : le chef a **30 ans**, une épouse de **22 ans**, un fils de 
 
 - **Naissances** : tant que l'épouse a moins de 40 ans, 25 % de chances d'une naissance par an (tirée chaque jour), fils ou fille à pile ou face.
 - **Majorité** : 16 ans.
-- **Ordre de succession** : (1) l'héritier désigné par le chef (enfant, frère ou sœur, neveu, oncle), s'il est vivant et majeur ; puis l'aîné des majeurs parmi (2) les enfants, (3) les frères et sœurs, (4) les neveux, (5) les oncles ; à défaut, l'aîné des mineurs parmi les enfants, puis les frères et sœurs, puis les neveux, sous **régence** de sa mère, ou à défaut du plus fidèle officier, jusqu'à ses 16 ans. Sans personne, la compagnie est dissoute (fin de la partie pour ce joueur).
+- **Ordre de succession** : (1) l'héritier désigné par le chef (enfant, frère ou sœur, neveu, oncle), s'il est vivant et majeur ; puis l'aîné des majeurs, les fils avant les filles, parmi (2) les enfants, (3) les frères et sœurs, (4) les neveux, (5) les oncles ; à défaut, l'aîné des mineurs parmi les enfants, puis les frères et sœurs, puis les neveux, sous **régence** de sa mère, ou à défaut du plus fidèle officier, jusqu'à ses 16 ans. Sans personne, la compagnie est dissoute (fin de la partie pour ce joueur).
 - **Liens après une succession** : tout se relit depuis le nouveau chef. Si un enfant succède, ses frères et sœurs restent dans la succession, ses oncles aussi, sa mère devient régente possible. Si un frère succède, les enfants du défunt deviennent ses neveux (après ses propres enfants) et la veuve ne donne plus d'enfants à la maison. Les parents plus éloignés sortent de la succession.
 - **Talents** (gestion, cour, commandement, de 0 à 5) : un enfant reçoit à 16 ans la moitié (arrondie au-dessous) de ceux du chef de ce moment, plus **1 par talent** s'il a grandi au logis du camp (au moins 8 ans passés dans un camp avec logis).
 - **Ce que coûte une succession**, une seule fois : renom × 0,8 (arrondi au-dessous), moral de la troupe −10, fidélité des officiers −10. Avec une régence : renom × 0,6 et moral −20. La régence prend fin à 16 ans, quand le jeune chef reçoit ses talents.
@@ -65,7 +65,7 @@ Un membre majeur de la famille, autre que le chef et l'héritier désigné, pour
 ## Choix faits
 
 - **Pas de références de l'ancien jeu** : rien de comparable n'existait. Le test prouve chaque règle sur des cas écrits à la main et vérifie, sur 2 000 tirages, que la mort du chef reste rare.
-- **Héritier fils ou fille** : tout enfant peut être désigné ; sans désignation, l'aîné des enfants majeurs, quel que soit son sexe. Plus simple qu'une primogéniture masculine et plus proche de Bannerlord. À confirmer par Baptiste (rigueur historique : en 1607, presque toutes les compagnies passaient de père en fils ou à un parent).
+- **Les fils d'abord** (décision de Baptiste, 17 décembre) : dans chaque rang de la succession, l'aîné des fils passe avant l'aînée des filles. Le chef peut quand même désigner une fille.
 - **Un niveau par bâtiment**, cinq bâtiments, comme le verdict « bâtiments de ville » de l'inventaire.
 - **Le temps** compte en jours (le fil T donne le jour du pas). Les tirages quotidiens prennent un réel entre 0 et 1 fourni par `monde.hasard`, jamais le hasard du moteur.
 - **État** : seulement des nombres, des textes, des listes et des dictionnaires ; un bâtiment construit vaut 1.

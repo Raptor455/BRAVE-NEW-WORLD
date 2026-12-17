@@ -294,17 +294,21 @@ static func heritier(famille: Dictionary, annee: int) -> Dictionary:
 			return {"id": id, "regence": not rang[1]}
 	return {"id": "", "regence": false}
 
+# L'aîné des fils du rang, sinon l'aînée des filles (décision de Baptiste, 17 décembre).
 static func _aine(famille: Dictionary, annee: int, lien: String, majeur: bool) -> String:
-	var choix := ""
-	for id in famille.membres:
-		var m: Dictionary = famille.membres[id]
-		if id == famille.chef or m.vivant != 1 or m.lien != lien:
-			continue
-		if (age(m, annee) >= MAJORITE) != majeur:
-			continue
-		if choix == "" or int(m.naissance) < int(famille.membres[choix].naissance):
-			choix = id
-	return choix
+	for sexe in ["h", "f"]:
+		var choix := ""
+		for id in famille.membres:
+			var m: Dictionary = famille.membres[id]
+			if id == famille.chef or m.vivant != 1 or m.lien != lien or m.sexe != sexe:
+				continue
+			if (age(m, annee) >= MAJORITE) != majeur:
+				continue
+			if choix == "" or int(m.naissance) < int(famille.membres[choix].naissance):
+				choix = id
+		if choix != "":
+			return choix
+	return ""
 
 # Mort du chef. c : {renom, moral, officiers: [[clé, fidélité]…]}.
 # Rend {famille, renom, moral, officiers, dissoute, texte}.
