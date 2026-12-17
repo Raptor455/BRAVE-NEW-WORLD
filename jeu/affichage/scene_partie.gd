@@ -1,0 +1,95 @@
+extends Node2D
+
+# Scène de la nouvelle partie : la carte de 1607, le temps qui passe avec
+# pause et cinq vitesses, la barre du haut et les pions des compagnies.
+# Elle lit l'état et envoie des commandes ; elle n'écrit jamais l'état.
+# godot --path jeu res://affichage/partie.tscn
+
+const Carte = preload("res://terrain.gd")
+const Pilote = preload("res://affichage/pilote.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Interface = preload("res://affichage/interface.gd")
+const Pions = preload("res://affichage/pions.gd")
+const T = preload("res://affichage/textes.gd").T
+
+const ZOOM_DEPART := 3.0
+const EUROPE := Vector2(0, 0)     # Paris, centre des coordonnées de la carte
+const ZOOM_EUROPE := 0.5
+const PAS_ZOOM := 1.45
+
+var pilote := Pilote.new()
+var terrain := Carte.new()
+var pions := Pions.new()
+var interface := Interface.new()
+var _glisse := false
+
+func _ready() -> void:
+	add_child(terrain)
+	if terrain.geo.disponibles:
+		# Le voile d'exploration attend le domaine de la vision : carte entière visible.
+		terrain.voile.visible = false
+	else:
+		var erreur := Label.new()
+		erreur.text = T.carte_absente
+		erreur.position = Vector2(175, 320)
+		erreur.add_theme_font_size_override("font_size", 25)
+		add_child(erreur)
+	pions.terrain = terrain
+	pions.joueur = pilote.joueur
+	add_child(pions)
+	var calque := CanvasLayer.new()
+	add_child(calque)
+	calque.add_child(interface)
+	interface.action.connect(agir)
+	pilote.demarrer()
+	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
+	if not c.is_empty():
+		var l := Lecture.lieu(c.lieu)
+		terrain.situer(l.p, ZOOM_DEPART)
+		interface.annoncer(T.compagnie_creee % [c.nom, l.nom])
+	else:
+		terrain.situer(EUROPE, ZOOM_DEPART)
+		interface.annoncer(T.refus % pilote.refus_recent())
+	rafraichir()
+
+func _process(dt: float) -> void:
+	pilote.avancer(dt)
+	terrain.avancer(dt)
+	rafraichir()
+
+func rafraichir() -> void:
+	var monde = pilote.partie.monde
+	var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
+	interface.montrer({
+		"compagnie": c,
+		"date": Lecture.date(monde),
+		"pause": pilote.horloge.en_pause,
+		"vitesse": pilote.vitesse(),
+		"secondes_par_jour": pilote.secondes_par_jour(),
+	})
+	pions.montrer(Lecture.pions(monde))
+
+func agir(nom: String) -> void:
+	match nom:
+		"pause": pilote.basculer_pause()
+		"vitesse": pilote.vitesse_suivante()
+		"plus": terrain.pointer(Carte.MILIEU, PAS_ZOOM)
+		"moins": terrain.pointer(Carte.MILIEU, 1.0 / PAS_ZOOM)
+		"europe": terrain.situer(EUROPE, ZOOM_EUROPE)
+	rafraichir()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE: agir("pause")
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: pilote.choisir_vitesse(e.keycode - KEY_0)
+			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
+			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
+			KEY_A: agir("europe")
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_glisse = e.pressed
+	elif e is InputEventMouseMotion and _glisse:
+		terrain.centre -= e.relative / terrain.zoom
+		terrain.ajuster()

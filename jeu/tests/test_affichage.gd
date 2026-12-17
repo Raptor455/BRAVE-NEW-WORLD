@@ -1,0 +1,80 @@
+extends "res://tests/cas.gd"
+
+# Nouvelle scène de partie (affichage/) : l'horloge et la pause pilotent la partie,
+# la compagnie naît d'une commande, la lecture de l'état ne le change jamais,
+# l'écran de carte garde ses 11 boutons.
+
+const Pilote = preload("res://affichage/pilote.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Interface = preload("res://affichage/interface.gd")
+
+func test_compagnie_creee_par_une_commande() -> void:
+	var p := Pilote.new(1607)
+	p.demarrer()
+	egal(p.partie.journal.size(), 1, "Ordres traités :")
+	egal(p.partie.journal[0].commande.type, "creer_compagnie", "Ordre :")
+	egal(p.refus_recent(), "", "Refus :")
+	var c := Lecture.compagnie_du_joueur(p.partie.monde, p.joueur)
+	egal(c.get("nom"), "Compagnie de Picardie", "Compagnie du joueur :")
+	p.demarrer()
+	egal(p.partie.journal.size(), 1, "Une seule compagnie au second lancement :")
+
+func test_pause_et_vitesses() -> void:
+	var p := Pilote.new(1)
+	p.demarrer()
+	var depart: int = p.partie.monde.tick
+	egal(p.avancer(1.0), 0, "Pas joués en pause :")
+	egal(p.partie.monde.tick, depart, "Le temps reste figé en pause :")
+	p.basculer_pause()
+	p.choisir_vitesse(2)
+	egal(p.avancer(1.0), 24, "Un jour par seconde à la vitesse 2 :")
+	egal(p.partie.monde.tick, depart + 24, "Pas avancés :")
+	var vues := []
+	for i in 5:
+		p.vitesse_suivante()
+		vues.append(p.vitesse())
+	egal(vues, [3, 4, 5, 1, 2], "Cycle du bouton vitesse :")
+
+func test_lecture_sans_ecriture() -> void:
+	var p := Pilote.new(5)
+	p.demarrer()
+	p.basculer_pause()
+	p.avancer(2.0)
+	var avant: Dictionary = p.partie.vers_dict()
+	var pions := Lecture.pions(p.partie.monde)
+	Lecture.date(p.partie.monde)
+	Lecture.compagnie_du_joueur(p.partie.monde, p.joueur)
+	egal(p.partie.vers_dict(), avant, "État après lecture :")
+	egal(pions.size(), 1, "Pions :")
+	if pions.size() == 1:
+		egal(pions[0].lieu, "Amiens", "Lieu du pion :")
+		verifier(pions[0].p.distance_to(Lecture.vers_carte(2.3, 49.89)) < 1e-3, "Position du pion à Amiens")
+
+func test_projection_comme_la_carte() -> void:
+	# Madrid dans reperes.json (fabriqué par geographie.cjs) : [-544.5, 938.486].
+	var m := Lecture.lieu("madrid")
+	verifier(not m.is_empty(), "Madrid absent des lieux")
+	if not m.is_empty():
+		verifier(m.p.distance_to(Vector2(-544.5, 938.486)) < 0.05, "Madrid mal placé : %s" % str(m.p))
+	egal(Lecture.vers_carte(2.35, 48.86), Vector2.ZERO, "Paris au centre :")
+
+func test_date_de_depart() -> void:
+	var p := Pilote.new(1)
+	egal(Lecture.date(p.partie.monde), "1er mars 1607", "Date :")
+
+func test_onze_boutons() -> void:
+	var ecran := Interface.new()
+	ecran._ready()
+	egal(ecran.compte_boutons(), 11, "Boutons permanents :")
+	var actifs := []
+	for cle in ecran.boutons:
+		if not ecran.boutons[cle].disabled:
+			actifs.append(cle)
+	actifs.sort()
+	egal(actifs, ["moins", "pause", "plus", "vitesse"], "Boutons branchés :")
+	ecran.free()
+
+func test_scene_se_charge() -> void:
+	var scene: PackedScene = load("res://affichage/partie.tscn")
+	verifier(scene != null and scene.can_instantiate(), "partie.tscn ne se charge pas")
+	verifier(scene != null and scene.get_state().get_node_count() == 1, "partie.tscn : un seul nœud attendu")
