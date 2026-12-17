@@ -101,3 +101,11 @@ Dans une ville amie, une fois par mois, si l'armée est fatiguée ou sous 65 de 
 | Garder la décimation, rite romain, sous le nom « faire un exemple » ? | Oui : les exécutions de meneurs existent au XVIIe siècle |
 | Prime de mutinerie : le nom « donativum » | « Prime » dans le jeu |
 | Hommes mobilisables par ville pour limiter les levées | Plus tard, avec l'économie des villes |
+
+## Branchement dans la partie (temps 2)
+
+- `jeu/simulation/troupes_regles.gd` garde les règles pures ; `jeu/simulation/troupes.gd` tient `monde.etat["troupes"]` (armées, levées, avis) et joue au relevé quotidien (`Temps.nouveau_jour`) : levées, moral, désertion, mutinerie (hasard de la partie).
+- Départ : les 24 armées de campagne de `puissances.json`, composées selon l'armée type de leur puissance quand rien n'est précisé. Les garnisons des villes viendront avec les sièges.
+- Ordres : `lever_regiment` {camp, lieu, type} et `faire_un_exemple` {armee}. Un camp obéit au joueur de sa compagnie, ou à l'ordinateur qui signe `ia:<camp>`.
+- Pour les autres domaines : `armee(id)`, `armees()`, `effectif(id)`, `moral(id)`, `arretee(id)` (mutinée, ne marche pas), `pertes(id, n)`, `apres_bataille(vainqueurs, vaincus)`, `solde_impayee(camp)`.
+- En attente : la prime et les congés (caisse de l'économie), le prix des levées (économie), le maître des villes (état de la carte), fatigue, col, vivres, solde et camp fortifié dans le moral (marche, ravitaillement, économie, camp). D'ici là ces entrées valent « non » et l'armée est chez elle si son lieu est à son camp.
