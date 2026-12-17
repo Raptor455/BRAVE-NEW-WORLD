@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "domaine": "temps",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/temps.cjs",
+ "regles": {
+  "calendrier": {
+   "origine": ["016-outils : cal, MONTHS, AN0"],
+   "mode": "code",
+   "note": "Douze mois de trente jours ; jour 0 = 1er mars 1607 ; mois de 1 (janvier) à 12.",
+   "cas": [
+    {"nom":"jour 0","entree":{"jour":0},"attendu":{"jour_du_mois":1,"mois":3,"annee":1607,"saison":"Printemps","date":"1er mars 1607"}},
+    {"nom":"jour 1","entree":{"jour":1},"attendu":{"jour_du_mois":2,"mois":3,"annee":1607,"saison":"Printemps","date":"2 mars 1607"}},
+    {"nom":"jour 29","entree":{"jour":29},"attendu":{"jour_du_mois":30,"mois":3,"annee":1607,"saison":"Printemps","date":"30 mars 1607"}},
+    {"nom":"jour 30","entree":{"jour":30},"attendu":{"jour_du_mois":1,"mois":4,"annee":1607,"saison":"Printemps","date":"1er avril 1607"}},
+    {"nom":"jour 59","entree":{"jour":59},"attendu":{"jour_du_mois":30,"mois":4,"annee":1607,"saison":"Printemps","date":"30 avril 1607"}},
+    {"nom":"jour 89","entree":{"jour":89},"attendu":{"jour_du_mois":30,"mois":5,"annee":1607,"saison":"Printemps","date":"30 mai 1607"}},
+    {"nom":"jour 90","entree":{"jour":90},"attendu":{"jour_du_mois":1,"mois":6,"annee":1607,"saison":"Été","date":"1er juin 1607"}},
+    {"nom":"jour 91","entree":{"jour":91},"attendu":{"jour_du_mois":2,"mois":6,"annee":1607,"saison":"Été","date":"2 juin 1607"}},
+    {"nom":"jour 179","entree":{"jour":179},"attendu":{"jour_du_mois":30,"mois":8,"annee":1607,"saison":"Été","date":"30 août 1607"}},
+    {"nom":"jour 180","entree":{"jour":180},"attendu":{"jour_du_mois":1,"mois":9,"annee":1607,"saison":"Automne","date":"1er septembre 1607"}},
+    {"nom":"jour 269","entree":{"jour":269},"attendu":{"jour_du_mois":30,"mois":11,"annee":1607,"saison":"Automne","date":"30 novembre 1607"}},
+    {"nom":"jour 270","entree":{"jour":270},"attendu":{"jour_du_mois":1,"mois":12,"annee":1607,"saison":"Hiver","date":"1er décembre 1607"}},
+    {"nom":"jour 299","entree":{"jour":299},"attendu":{"jour_du_mois":30,"mois":12,"annee":1607,"saison":"Hiver","date":"30 décembre 1607"}},
+    {"nom":"jour 300","entree":{"jour":300},"attendu":{"jour_du_mois":1,"mois":1,"annee":1608,"saison":"Hiver","date":"1er janvier 1608"}},
+    {"nom":"jour 359","entree":{"jour":359},"attendu":{"jour_du_mois":30,"mois":2,"annee":1608,"saison":"Hiver","date":"30 février 1608"}},
+    {"nom":"jour 360","entree":{"jour":360},"attendu":{"jour_du_mois":1,"mois":3,"annee":1608,"saison":"Printemps","date":"1er mars 1608"}},
+    {"nom":"jour 659","entree":{"jour":659},"attendu":{"jour_du_mois":30,"mois":12,"annee":1608,"saison":"Hiver","date":"30 décembre 1608"}},
+    {"nom":"jour 660","entree":{"jour":660},"attendu":{"jour_du_mois":1,"mois":1,"annee":1609,"saison":"Hiver","date":"1er janvier 1609"}},
+    {"nom":"jour 3600","entree":{"jour":3600},"attendu":{"jour_du_mois":1,"mois":3,"annee":1617,"saison":"Printemps","date":"1er mars 1617"}},
+    {"nom":"jour 38159","entree":{"jour":38159},"attendu":{"jour_du_mois":30,"mois":2,"annee":1713,"saison":"Hiver","date":"30 février 1713"}},
+    {"nom":"jour 38160","entree":{"jour":38160},"attendu":{"jour_du_mois":1,"mois":3,"annee":1713,"saison":"Printemps","date":"1er mars 1713"}},
+    {"nom":"jour 38519","entree":{"jour":38519},"attendu":{"jour_du_mois":30,"mois":2,"annee":1714,"saison":"Hiver","date":"30 février 1714"}}
+   ]
+  },
+  "date_en_toutes_lettres": {
+   "origine": ["016-outils : cal","jeu/outils/simulation.cjs : date"],
+   "mode": "code",
+   "note": "Le jour fractionnaire est arrondi vers le bas.",
+   "cas": [
+    {"nom":"jour 0","entree":{"jour":0},"attendu":"1er mars 1607"},
+    {"nom":"jour 0.5","entree":{"jour":0.5},"attendu":"1er mars 1607"},
+    {"nom":"jour 29.984375","entree":{"jour":29.984375},"attendu":"30 mars 1607"},
+    {"nom":"jour 30","entree":{"jour":30},"attendu":"1er avril 1607"},
+    {"nom":"jour 300.25","entree":{"jour":300.25},"attendu":"1er janvier 1608"},
+    {"nom":"jour 659.999","entree":{"jour":659.999},"attendu":"30 décembre 1608"}
+   ]
+  },
+  "saison_selon_latitude": {
+   "origine": ["014-routes : SEAS_INV, seasonAt"],
+   "mode": "code",
+   "note": "Saisons inversées au sud de l’équateur (latitude strictement négative).",
+   "cas": [
+    {"nom":"Printemps à 48.9°","entree":{"saison":"Printemps","latitude":48.9},"attendu":"Printemps"},
+    {"nom":"Printemps à 0°","entree":{"saison":"Printemps","latitude":0},"attendu":"Printemps"},
+    {"nom":"Printemps à -0.1°","entree":{"saison":"Printemps","latitude":-0.1},"attendu":"Automne"},
+    {"nom":"Printemps à -12°","entree":{"saison":"Printemps","latitude":-12},"attendu":"Automne"},
+    {"nom":"Printemps à -33.5°","entree":{"saison":"Printemps","latitude":-33.5},"attendu":"Automne"},
+    {"nom":"Été à 48.9°","entree":{"saison":"Été","latitude":48.9},"attendu":"Été"},
+    {"nom":"Été à 0°","entree":{"saison":"Été","latitude":0},"attendu":"Été"},
+    {"nom":"Été à -0.1°","entree":{"saison":"Été","latitude":-0.1},"attendu":"Hiver"},
+    {"nom":"Été à -12°","entree":{"saison":"Été","latitude":-12},"attendu":"Hiver"},
+    {"nom":"Été à -33.5°","entree":{"saison":"Été","latitude":-33.5},"attendu":"Hiver"},
+    {"nom":"Automne à 48.9°","entree":{"saison":"Automne","latitude":48.9},"attendu":"Automne"},
+    {"nom":"Automne à 0°","entree":{"saison":"Automne","latitude":0},"attendu":"Automne"},
+    {"nom":"Automne à -0.1°","entree":{"saison":"Automne","latitude":-0.1},"attendu":"Printemps"},
+    {"nom":"Automne à -12°","entree":{"saison":"Automne","latitude":-12},"attendu":"Printemps"},
+    {"nom":"Automne à -33.5°","entree":{"saison":"Automne","latitude":-33.5},"attendu":"Printemps"},
+    {"nom":"Hiver à 48.9°","entree":{"saison":"Hiver","latitude":48.9},"attendu":"Hiver"},
+    {"nom":"Hiver à 0°","entree":{"saison":"Hiver","latitude":0},"attendu":"Hiver"},
+    {"nom":"Hiver à -0.1°","entree":{"saison":"Hiver","latitude":-0.1},"attendu":"Été"},
+    {"nom":"Hiver à -12°","entree":{"saison":"Hiver","latitude":-12},"attendu":"Été"},
+    {"nom":"Hiver à -33.5°","entree":{"saison":"Hiver","latitude":-33.5},"attendu":"Été"}
+   ]
+  },
+  "pas_de_temps": {
+   "origine": ["020-simulation : tick, daily"],
+   "mode": "formule",
+   "note": "tick ne peut pas tourner seul pour cette mesure : la formule de ses trois premières lignes est recopiée.",
+   "cas": [
+    {"nom":"jour 0 + 0.015625","entree":{"jour":0,"dd":0.015625},"attendu":{"jour":0.015625,"quotidiens":[],"clotures":[]}},
+    {"nom":"jour 0.984375 + 0.015625","entree":{"jour":0.984375,"dd":0.015625},"attendu":{"jour":1,"quotidiens":[1],"clotures":[]}},
+    {"nom":"jour 29.984375 + 0.015625","entree":{"jour":29.984375,"dd":0.015625},"attendu":{"jour":30,"quotidiens":[30],"clotures":[30]}},
+    {"nom":"jour 29.5 + 1","entree":{"jour":29.5,"dd":1},"attendu":{"jour":30.5,"quotidiens":[30],"clotures":[30]}},
+    {"nom":"jour 28.25 + 2.5","entree":{"jour":28.25,"dd":2.5},"attendu":{"jour":30.75,"quotidiens":[29,30],"clotures":[30]}},
+    {"nom":"jour 58 + 3","entree":{"jour":58,"dd":3},"attendu":{"jour":61,"quotidiens":[59,60,61],"clotures":[60]}},
+    {"nom":"jour 89.984375 + 0.03125","entree":{"jour":89.984375,"dd":0.03125},"attendu":{"jour":90.015625,"quotidiens":[90],"clotures":[90]}},
+    {"nom":"jour 0 + 0","entree":{"jour":0,"dd":0},"attendu":{"jour":0,"quotidiens":[],"clotures":[]}},
+    {"nom":"jour 359.75 + 0.25","entree":{"jour":359.75,"dd":0.25},"attendu":{"jour":360,"quotidiens":[360],"clotures":[360]}},
+    {"nom":"jour 119.5 + 0.25","entree":{"jour":119.5,"dd":0.25},"attendu":{"jour":119.75,"quotidiens":[],"clotures":[]}},
+    {"nom":"jour 0 + 30","entree":{"jour":0,"dd":30},"attendu":{"jour":30,"quotidiens":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"clotures":[30]}},
+    {"nom":"jour 299.984375 + 0.015625","entree":{"jour":299.984375,"dd":0.015625},"attendu":{"jour":300,"quotidiens":[300],"clotures":[300]}}
+   ]
+  },
+  "constantes": {
+   "origine": ["002-regiments : DAY_S"],
+   "mode": "code",
+   "note": "Secondes réelles par jour à vitesse 1.",
+   "cas": [
+    {"nom":"secondes par jour","entree":{},"attendu":18}
+   ]
+  }
+ }
+}

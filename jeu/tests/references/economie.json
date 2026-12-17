@@ -1,0 +1,194 @@
+{
+ "version": 1,
+ "domaine": "economie",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/economie.cjs",
+ "regles": {
+  "revenu_de_base": {
+   "origine": ["011-geographie : n.inc"],
+   "mode": "code",
+   "note": "Or par mois selon la taille (0 village, 1 bourg, 2 ville, 3 capitale) et le port.",
+   "cas": [
+    {"nom":"taille 0","entree":{"taille":0,"port":false},"attendu":1},
+    {"nom":"taille 0, port","entree":{"taille":0,"port":true},"attendu":3},
+    {"nom":"taille 1","entree":{"taille":1,"port":false},"attendu":4},
+    {"nom":"taille 1, port","entree":{"taille":1,"port":true},"attendu":6},
+    {"nom":"taille 2","entree":{"taille":2,"port":false},"attendu":9},
+    {"nom":"taille 2, port","entree":{"taille":2,"port":true},"attendu":11},
+    {"nom":"taille 3","entree":{"taille":3,"port":false},"attendu":20},
+    {"nom":"taille 3, port","entree":{"taille":3,"port":true},"attendu":22},
+    {"nom":"col de montagne","entree":{"col":true},"attendu":0}
+   ]
+  },
+  "revenu_de_ville": {
+   "origine": ["019-flottes : townIncome","057-mecaniques : TAX, ordMul, townIncome"],
+   "mode": "code",
+   "note": "Or par mois d’une ville du joueur. Par défaut : taille 2, sans port, impôt ordinaire. km = distance de l’armée à la ville.",
+   "cas": [
+    {"nom":"taille 0, ordre 50, impôt ordinaire","entree":{"taille":0,"port":false,"ordre":50},"attendu":1},
+    {"nom":"taille 1, ordre 50, impôt ordinaire","entree":{"taille":1,"port":false,"ordre":50},"attendu":4},
+    {"nom":"taille 2, ordre 50, impôt ordinaire","entree":{"taille":2,"port":false,"ordre":50},"attendu":9},
+    {"nom":"taille 3, ordre 50, impôt ordinaire","entree":{"taille":3,"port":false,"ordre":50},"attendu":20},
+    {"nom":"port","entree":{"taille":2,"port":true,"ordre":50},"attendu":11},
+    {"nom":"impôt allégé","entree":{"taille":2,"port":false,"ordre":50,"impot":"bas"},"attendu":7},
+    {"nom":"impôt lourd","entree":{"taille":2,"port":false,"ordre":50,"impot":"haut"},"attendu":12},
+    {"nom":"capitale, impôt lourd","entree":{"taille":3,"port":false,"ordre":50,"impot":"haut"},"attendu":26},
+    {"nom":"capitale, ordre 0","entree":{"taille":3,"port":false,"ordre":0},"attendu":14},
+    {"nom":"capitale, ordre 20","entree":{"taille":3,"port":false,"ordre":20},"attendu":16},
+    {"nom":"capitale, ordre 60","entree":{"taille":3,"port":false,"ordre":60},"attendu":21},
+    {"nom":"capitale, ordre 80","entree":{"taille":3,"port":false,"ordre":80},"attendu":24},
+    {"nom":"capitale, ordre 100","entree":{"taille":3,"port":false,"ordre":100},"attendu":26},
+    {"nom":"ordre inconnu : compté 60","entree":{"taille":3,"port":false},"attendu":21},
+    {"nom":"marché de niveau 2","entree":{"taille":3,"port":false,"ordre":50,"batiments":{"mar":2}},"attendu":26},
+    {"nom":"port aménagé de niveau 2","entree":{"taille":3,"port":true,"ordre":50,"batiments":{"port":2}},"attendu":26},
+    {"nom":"port bloqué","entree":{"taille":3,"port":true,"ordre":50,"bloquee":true},"attendu":10},
+    {"nom":"port bloqué : son aménagement ne rapporte plus","entree":{"taille":3,"port":true,"ordre":50,"bloquee":true,"batiments":{"port":2}},"attendu":10},
+    {"nom":"ville razziée","entree":{"taille":3,"port":false,"ordre":50,"razziee":true},"attendu":12},
+    {"nom":"ennemi à moins de 30 km","entree":{"taille":3,"port":false,"ordre":50,"armees":[{"a":"esp","unites":["piquiers"],"km":29}]},"attendu":14},
+    {"nom":"ennemi à 31 km","entree":{"taille":3,"port":false,"ordre":50,"armees":[{"a":"esp","unites":["piquiers"],"km":31}]},"attendu":20},
+    {"nom":"ville d’une autre puissance : ni impôt ni ordre","entree":{"taille":3,"port":false,"a":"esp","ordre":20,"impot":"haut"},"attendu":20},
+    {"nom":"tout ensemble","entree":{"taille":3,"port":true,"ordre":72,"batiments":{"mar":1,"port":1},"impot":"haut"},"attendu":40}
+   ]
+  },
+  "ordre_cible": {
+   "origine": ["057-mecaniques : ordParts, ordTarget"],
+   "mode": "code",
+   "note": "Valeur vers laquelle tend l’ordre public (0 à 100). conquise_depuis en jours.",
+   "cas": [
+    {"nom":"ville ordinaire","entree":{"taille":2},"attendu":50},
+    {"nom":"impôt allégé","entree":{"taille":2,"impot":"bas"},"attendu":58},
+    {"nom":"impôt lourd","entree":{"taille":2,"impot":"haut"},"attendu":38},
+    {"nom":"église de niveau 2 (bâtiment « tem »)","entree":{"taille":2,"batiments":{"tem":2}},"attendu":66},
+    {"nom":"greniers","entree":{"taille":2,"batiments":{"gre":1}},"attendu":55},
+    {"nom":"troupes en ville","entree":{"taille":2,"armees":[{"unites":["piquiers"],"km":7}]},"attendu":60},
+    {"nom":"troupes à 9 km : sans effet","entree":{"taille":2,"armees":[{"unites":["piquiers"],"km":9}]},"attendu":50},
+    {"nom":"conquise ce mois-ci","entree":{"taille":2,"conquise_depuis":0},"attendu":25},
+    {"nom":"conquise il y a 6 mois","entree":{"taille":2,"conquise_depuis":180},"attendu":37},
+    {"nom":"conquise il y a 13 mois : oubliée","entree":{"taille":2,"conquise_depuis":390},"attendu":50},
+    {"nom":"trésor vide","entree":{"taille":2,"tresor":0},"attendu":40},
+    {"nom":"ennemis à moins de 40 km","entree":{"taille":2,"armees":[{"a":"esp","unites":["piquiers"],"km":39}]},"attendu":42},
+    {"nom":"garnison ennemie à moins de 40 km : sans effet","entree":{"taille":2,"armees":[{"a":"esp","unites":["cgarn"],"km":39,"garnison":true}]},"attendu":50},
+    {"nom":"le pire","entree":{"taille":2,"conquise_depuis":0,"impot":"haut","tresor":0,"armees":[{"a":"esp","unites":["piquiers"],"km":20}]},"attendu":0},
+    {"nom":"le mieux","entree":{"taille":2,"batiments":{"tem":2,"gre":1},"impot":"bas","armees":[{"unites":["piquiers"],"km":1}]},"attendu":89}
+   ]
+  },
+  "ordre_mensuel": {
+   "origine": ["057-mecaniques : ecoMonthly"],
+   "mode": "code",
+   "note": "Ordre après la clôture du mois. La révolte se joue sous 12, sans troupes à 8 km, si le tirage est inférieur à 0,5.",
+   "cas": [
+    {"nom":"ordre 50, cible 50, tirage 0.99","entree":{"ordre":50,"cible":50,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":50,"revolte":false}},
+    {"nom":"ordre 50, cible 38, tirage 0.99","entree":{"ordre":50,"cible":38,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":47,"revolte":false}},
+    {"nom":"ordre 50, cible 58, tirage 0.99","entree":{"ordre":50,"cible":58,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":53,"revolte":false}},
+    {"nom":"ordre 40, cible 38, tirage 0.99","entree":{"ordre":40,"cible":38,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":38,"revolte":false}},
+    {"nom":"ordre 38, cible 38, tirage 0.99","entree":{"ordre":38,"cible":38,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":38,"revolte":false}},
+    {"nom":"ordre 37, cible 50, tirage 0.99","entree":{"ordre":37,"cible":50,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":40,"revolte":false}},
+    {"nom":"ordre 90, cible 50, tirage 0.99","entree":{"ordre":90,"cible":50,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":87,"revolte":false}},
+    {"nom":"ordre 49, cible 50, tirage 0.99","entree":{"ordre":49,"cible":50,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":50,"revolte":false}},
+    {"nom":"ordre null, cible 58, tirage 0.99","entree":{"ordre":null,"cible":58,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":58,"revolte":false}},
+    {"nom":"ordre 20, cible 3, tirage 0.99","entree":{"ordre":20,"cible":3,"tirage":0.99,"troupes_en_ville":false},"attendu":{"ordre":17,"revolte":false}},
+    {"nom":"ordre 14, cible 3, tirage 0.4","entree":{"ordre":14,"cible":3,"tirage":0.4,"troupes_en_ville":false},"attendu":{"ordre":11,"revolte":true}},
+    {"nom":"ordre 14, cible 3, tirage 0.6","entree":{"ordre":14,"cible":3,"tirage":0.6,"troupes_en_ville":false},"attendu":{"ordre":11,"revolte":false}},
+    {"nom":"ordre 14, cible 13, tirage 0.4, troupes en ville","entree":{"ordre":14,"cible":13,"tirage":0.4,"troupes_en_ville":true},"attendu":{"ordre":13,"revolte":false}},
+    {"nom":"ordre 15, cible 3, tirage 0.4","entree":{"ordre":15,"cible":3,"tirage":0.4,"troupes_en_ville":false},"attendu":{"ordre":12,"revolte":false}},
+    {"nom":"ordre 3, cible 3, tirage 0.4","entree":{"ordre":3,"cible":3,"tirage":0.4,"troupes_en_ville":false},"attendu":{"ordre":3,"revolte":true}},
+    {"nom":"ordre 9, cible 50, tirage 0.4","entree":{"ordre":9,"cible":50,"tirage":0.4,"troupes_en_ville":false},"attendu":{"ordre":12,"revolte":false}}
+   ]
+  },
+  "unites": {
+   "origine": ["002-regiments : UT, TRAIN, KSPEED","003-atelier : uCost"],
+   "mode": "code",
+   "note": "Prix payé une fois à la levée, solde mensuelle = prix / 12.",
+   "cas": [
+    {"nom":"Piquiers","entree":{"type":"piquiers"},"attendu":{"prix":45,"solde_par_mois":3.75,"hommes":1200,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":false}},
+    {"nom":"Mousquetaires","entree":{"type":"mousquet"},"attendu":{"prix":55,"solde_par_mois":4.583333333333333,"hommes":1200,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":false}},
+    {"nom":"Arquebusiers","entree":{"type":"arquebuse"},"attendu":{"prix":45,"solde_par_mois":3.75,"hommes":1200,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":false}},
+    {"nom":"Tercio","entree":{"type":"tercio"},"attendu":{"prix":85,"solde_par_mois":7.083333333333333,"hommes":1500,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":false}},
+    {"nom":"Enfants perdus","entree":{"type":"enfants"},"attendu":{"prix":35,"solde_par_mois":2.9166666666666665,"hommes":600,"jours_de_levee":15,"km_par_jour":22,"reste_dans_ses_murs":false}},
+    {"nom":"Cuirassiers","entree":{"type":"cuirass"},"attendu":{"prix":75,"solde_par_mois":6.25,"hommes":500,"jours_de_levee":25,"km_par_jour":32,"reste_dans_ses_murs":false}},
+    {"nom":"Reîtres","entree":{"type":"reitres"},"attendu":{"prix":65,"solde_par_mois":5.416666666666667,"hommes":500,"jours_de_levee":25,"km_par_jour":32,"reste_dans_ses_murs":false}},
+    {"nom":"Chevau-légers","entree":{"type":"chevleg"},"attendu":{"prix":60,"solde_par_mois":5,"hommes":600,"jours_de_levee":25,"km_par_jour":32,"reste_dans_ses_murs":false}},
+    {"nom":"Dragons","entree":{"type":"dragons"},"attendu":{"prix":55,"solde_par_mois":4.583333333333333,"hommes":600,"jours_de_levee":20,"km_par_jour":38,"reste_dans_ses_murs":false}},
+    {"nom":"Canons légers","entree":{"type":"canleg"},"attendu":{"prix":90,"solde_par_mois":7.5,"hommes":48,"jours_de_levee":45,"km_par_jour":12,"reste_dans_ses_murs":false}},
+    {"nom":"Canons lourds","entree":{"type":"canlourd"},"attendu":{"prix":140,"solde_par_mois":11.666666666666666,"hommes":64,"jours_de_levee":45,"km_par_jour":12,"reste_dans_ses_murs":false}},
+    {"nom":"Guerriers amérindiens","entree":{"type":"guerriers"},"attendu":{"prix":35,"solde_par_mois":2.9166666666666665,"hommes":600,"jours_de_levee":15,"km_par_jour":22,"reste_dans_ses_murs":false}},
+    {"nom":"Tireurs amérindiens","entree":{"type":"tireurs"},"attendu":{"prix":45,"solde_par_mois":3.75,"hommes":600,"jours_de_levee":15,"km_par_jour":22,"reste_dans_ses_murs":false}},
+    {"nom":"Compagnie de garnison","entree":{"type":"cgarn"},"attendu":{"prix":54,"solde_par_mois":4.5,"hommes":240,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":true}},
+    {"nom":"Compagnie de presidio","entree":{"type":"cpresidio"},"attendu":{"prix":76,"solde_par_mois":6.333333333333333,"hommes":240,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":true}},
+    {"nom":"Milice bourgeoise","entree":{"type":"milice"},"attendu":{"prix":26,"solde_par_mois":2.1666666666666665,"hommes":120,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":true}},
+    {"nom":"Compagnie franche","entree":{"type":"cfranche"},"attendu":{"prix":12,"solde_par_mois":1,"hommes":120,"jours_de_levee":20,"km_par_jour":20,"reste_dans_ses_murs":false}}
+   ]
+  },
+  "navires": {
+   "origine": ["019-flottes : SHIP"],
+   "mode": "code",
+   "note": "Prix et entretien mensuel par navire.",
+   "cas": [
+    {"nom":"vaisseau de ligne","entree":{"type":"vaisseau"},"attendu":{"prix":12,"entretien_par_mois":0.45,"jours_de_chantier":60}},
+    {"nom":"galion","entree":{"type":"galion"},"attendu":{"prix":8,"entretien_par_mois":0.3,"jours_de_chantier":40}},
+    {"nom":"frégate","entree":{"type":"fregate"},"attendu":{"prix":5,"entretien_par_mois":0.2,"jours_de_chantier":25}},
+    {"nom":"sloop","entree":{"type":"sloop"},"attendu":{"prix":2,"entretien_par_mois":0.08,"jours_de_chantier":10}},
+    {"nom":"flûte","entree":{"type":"flute"},"attendu":{"prix":3,"entretien_par_mois":0.05,"jours_de_chantier":12}}
+   ]
+  },
+  "solde_d_une_armee": {
+   "origine": ["031-armees : armyUpkeep, genPay, stars"],
+   "mode": "code",
+   "note": "Or par mois, arrondi. general = nombre d’étoiles (0 à 5).",
+   "cas": [
+    {"nom":"un régiment de piquiers","entree":{"unites":["piquiers"]},"attendu":4},
+    {"nom":"armée type : 4 piquiers, 4 mousquetaires, 2 cuirassiers, 1 canon","entree":{"unites":["piquiers","piquiers","piquiers","piquiers","mousquet","mousquet","mousquet","mousquet","cuirass","cuirass","canleg"]},"attendu":53},
+    {"nom":"la même en garnison","entree":{"unites":["piquiers","piquiers","piquiers","piquiers","mousquet","mousquet","mousquet","mousquet","cuirass","cuirass","canleg"],"garnison":true},"attendu":27},
+    {"nom":"la même avec un général sans étoile","entree":{"unites":["piquiers","piquiers","piquiers","piquiers","mousquet","mousquet","mousquet","mousquet","cuirass","cuirass","canleg"],"general":0},"attendu":56},
+    {"nom":"général trois étoiles","entree":{"unites":["tercio","tercio"],"general":3},"attendu":23},
+    {"nom":"général cinq étoiles, avide","entree":{"unites":["tercio","tercio"],"general":5,"avide":true},"attendu":33},
+    {"nom":"garnison de place : 2 compagnies","entree":{"unites":["cgarn","cgarn"],"garnison":true},"attendu":5},
+    {"nom":"garnison avec général deux étoiles","entree":{"unites":["cgarn","milice"],"garnison":true,"general":2},"attendu":10},
+    {"nom":"compagnie franche","entree":{"unites":["cfranche"]},"attendu":1},
+    {"nom":"armée vide","entree":{"unites":[]},"attendu":0}
+   ]
+  },
+  "budget_mensuel": {
+   "origine": ["016-outils : income","019-flottes : fleetUpkeep","031-armees : income","101-scenario-1607 : income, BNW_P.eco"],
+   "mode": "code",
+   "note": "Recettes et dépenses du mois. Seules les couches de base, de garnison, de général et du multiplicateur de 1607 sont jouées.",
+   "cas": [
+    {"nom":"royaume de six villes, sans armée","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}]},"attendu":{"recettes":102,"depenses":0,"solde":102}},
+    {"nom":"une armée en campagne","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":102,"depenses":30,"solde":72}},
+    {"nom":"une armée en campagne avec son général","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"],"general":2}]},"attendu":{"recettes":102,"depenses":37,"solde":65}},
+    {"nom":"une armée et une garnison","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"],"general":2},{"unites":["cgarn","cgarn","milice"],"garnison":true}]},"attendu":{"recettes":102,"depenses":43,"solde":59}},
+    {"nom":"impôt allégé","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"impot":"bas","armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":82,"depenses":30,"solde":52}},
+    {"nom":"impôt lourd","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"impot":"haut","armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":132,"depenses":30,"solde":102}},
+    {"nom":"une escadre en mer","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"flottes":[{"navires":{"vaisseau":6,"fregate":4,"flute":10}}]},"attendu":{"recettes":102,"depenses":4,"solde":98}},
+    {"nom":"la même escadre au port","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"flottes":[{"navires":{"vaisseau":6,"fregate":4,"flute":10},"au_port":true}]},"attendu":{"recettes":102,"depenses":2,"solde":100}},
+    {"nom":"deux armées, une escadre, impôt lourd","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50}],"impot":"haut","armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"],"general":4},{"unites":["tercio","tercio","reitres"],"general":1,"avide":true}],"flottes":[{"navires":{"galion":8,"sloop":3}}]},"attendu":{"recettes":132,"depenses":75,"solde":57}},
+    {"nom":"une ville bloquée et une ville razziée","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50,"bloquee":true},{"taille":2,"ordre":50,"razziee":true}]},"attendu":{"recettes":60,"depenses":0,"solde":60}},
+    {"nom":"ordre public bas partout","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":20},{"taille":2,"port":true,"ordre":20},{"taille":2,"ordre":20},{"taille":1,"ordre":20},{"taille":1,"port":true,"ordre":20},{"taille":0,"ordre":20}]},"attendu":{"recettes":82,"depenses":0,"solde":82}},
+    {"nom":"une seule bourgade","entree":{"puissance":"fra","villes":[{"taille":1,"ordre":50}],"armees":[{"unites":["cfranche"]}]},"attendu":{"recettes":8,"depenses":1,"solde":7}},
+    {"nom":"les villes des autres ne comptent pas","entree":{"puissance":"fra","villes":[{"taille":3,"ordre":50},{"taille":2,"port":true,"ordre":50},{"taille":2,"ordre":50},{"taille":1,"ordre":50},{"taille":1,"port":true,"ordre":50},{"taille":0,"ordre":50},{"taille":3,"a":"esp"}],"armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]},{"a":"esp","unites":["tercio"],"km":400}]},"attendu":{"recettes":102,"depenses":30,"solde":72}},
+    {"nom":"mêmes villes tenues par esp (multiplicateur de 1607)","entree":{"puissance":"esp","villes":[{"taille":3,"a":"esp"},{"taille":2,"port":true,"a":"esp"},{"taille":2,"a":"esp"},{"taille":1,"a":"esp"},{"taille":1,"port":true,"a":"esp"},{"taille":0,"a":"esp"}],"armees":[{"a":"esp","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":112,"depenses":30,"solde":82}},
+    {"nom":"mêmes villes tenues par ang (multiplicateur de 1607)","entree":{"puissance":"ang","villes":[{"taille":3,"a":"ang"},{"taille":2,"port":true,"a":"ang"},{"taille":2,"a":"ang"},{"taille":1,"a":"ang"},{"taille":1,"port":true,"a":"ang"},{"taille":0,"a":"ang"}],"armees":[{"a":"ang","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":102,"depenses":30,"solde":72}},
+    {"nom":"mêmes villes tenues par hol (multiplicateur de 1607)","entree":{"puissance":"hol","villes":[{"taille":3,"a":"hol"},{"taille":2,"port":true,"a":"hol"},{"taille":2,"a":"hol"},{"taille":1,"a":"hol"},{"taille":1,"port":true,"a":"hol"},{"taille":0,"a":"hol"}],"armees":[{"a":"hol","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":153,"depenses":30,"solde":123}},
+    {"nom":"mêmes villes tenues par por (multiplicateur de 1607)","entree":{"puissance":"por","villes":[{"taille":3,"a":"por"},{"taille":2,"port":true,"a":"por"},{"taille":2,"a":"por"},{"taille":1,"a":"por"},{"taille":1,"port":true,"a":"por"},{"taille":0,"a":"por"}],"armees":[{"a":"por","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":122,"depenses":30,"solde":92}},
+    {"nom":"mêmes villes tenues par sue (multiplicateur de 1607)","entree":{"puissance":"sue","villes":[{"taille":3,"a":"sue"},{"taille":2,"port":true,"a":"sue"},{"taille":2,"a":"sue"},{"taille":1,"a":"sue"},{"taille":1,"port":true,"a":"sue"},{"taille":0,"a":"sue"}],"armees":[{"a":"sue","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":122,"depenses":30,"solde":92}},
+    {"nom":"mêmes villes tenues par dan (multiplicateur de 1607)","entree":{"puissance":"dan","villes":[{"taille":3,"a":"dan"},{"taille":2,"port":true,"a":"dan"},{"taille":2,"a":"dan"},{"taille":1,"a":"dan"},{"taille":1,"port":true,"a":"dan"},{"taille":0,"a":"dan"}],"armees":[{"a":"dan","unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":133,"depenses":30,"solde":103}},
+    {"nom":"aucune ville","entree":{"puissance":"fra","villes":[],"armees":[{"unites":["piquiers","piquiers","mousquet","mousquet","cuirass","canleg"]}]},"attendu":{"recettes":0,"depenses":30,"solde":-30}}
+   ]
+  },
+  "cloture_du_tresor": {
+   "origine": ["020-simulation : daily","031-armees : daily"],
+   "mode": "formule",
+   "note": "Le trésor ne descend pas sous zéro ; la solde est impayée si le trésor tombe à zéro avec des dépenses supérieures aux recettes.",
+   "cas": [
+    {"nom":"trésor 100, recettes 50, dépenses 30","entree":{"tresor":100,"recettes":50,"depenses":30},"attendu":{"tresor":120,"solde_impayee":false}},
+    {"nom":"trésor 100, recettes 30, dépenses 50","entree":{"tresor":100,"recettes":30,"depenses":50},"attendu":{"tresor":80,"solde_impayee":false}},
+    {"nom":"trésor 10, recettes 30, dépenses 50","entree":{"tresor":10,"recettes":30,"depenses":50},"attendu":{"tresor":0,"solde_impayee":true}},
+    {"nom":"trésor 0, recettes 30, dépenses 50","entree":{"tresor":0,"recettes":30,"depenses":50},"attendu":{"tresor":0,"solde_impayee":true}},
+    {"nom":"trésor 0, recettes 50, dépenses 30","entree":{"tresor":0,"recettes":50,"depenses":30},"attendu":{"tresor":20,"solde_impayee":false}},
+    {"nom":"trésor 700, recettes 122, dépenses 96","entree":{"tresor":700,"recettes":122,"depenses":96},"attendu":{"tresor":726,"solde_impayee":false}},
+    {"nom":"trésor 5, recettes 20, dépenses 25","entree":{"tresor":5,"recettes":20,"depenses":25},"attendu":{"tresor":0,"solde_impayee":true}},
+    {"nom":"trésor 20, recettes 0, dépenses 20","entree":{"tresor":20,"recettes":0,"depenses":20},"attendu":{"tresor":0,"solde_impayee":true}}
+   ]
+  }
+ }
+}
