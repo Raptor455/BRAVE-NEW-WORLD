@@ -22,6 +22,7 @@ var terrain := Carte.new()
 var pions := Pions.new()
 var interface := Interface.new()
 var _glisse := false
+var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
 
@@ -75,6 +76,13 @@ func rafraichir() -> void:
 		"secondes_par_jour": pilote.secondes_par_jour(),
 	})
 	pions.montrer(Lecture.pions(monde))
+	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
+	var id := str(c.get("id", ""))
+	if id != _compagnie_vue:
+		_compagnie_vue = id
+		var l := Lecture.lieu(str(c.get("lieu", "")))
+		if not l.is_empty():
+			terrain.situer(l.p, ZOOM_DEPART)
 
 func agir(nom: String) -> void:
 	match nom:
