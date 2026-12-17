@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "sources": [
+  "src/campagne/130-commerce-marchandises.part (MCH, MCK, MCH_MINES, COM_SZ, COM_MUL, PIRD_ATL, AMER_LON)",
+  "L'aptitude d'un lieu à produire (climat de Köppen-Geiger, codes de Beck et al. 2023, et biome) est une règle, pas une donnée : fonction comApt du même bloc, à porter avec le commerce."
+ ],
+ "marchandises": {
+  "four": {"nom":"Fourrures","unite":"ballots","prix":3.5,"volume_de_saturation":280,"couleur":"#8a5a32","description":"Castor et martre : la traite du Nord, par les comptoirs et les nations alliées.","vendue_en_europe":true,"production":1.1},
+  "sucre": {"nom":"Sucre","unite":"barriques","prix":2.2,"volume_de_saturation":240,"couleur":"#e8e0cc","description":"Cannes des terres chaudes, moulins et sucreries.","vendue_en_europe":true,"production":1.3},
+  "tabac": {"nom":"Tabac","unite":"boucauts","prix":2.4,"volume_de_saturation":200,"couleur":"#7a6a2a","description":"Feuilles des pays chauds et humides : Virginie, Antilles, Brésil.","vendue_en_europe":true,"production":1.2},
+  "argent": {"nom":"Argent","unite":"barres","prix":5,"volume_de_saturation":900,"couleur":"#c9ccd2","description":"Barres et piastres des mines du Mexique et du Pérou.","vendue_en_europe":true,"production":2.2},
+  "morue": {"nom":"Morue","unite":"quintaux","prix":1.2,"volume_de_saturation":320,"couleur":"#9fb4bc","description":"Pêche des bancs de Terre-Neuve et des côtes du Nord.","vendue_en_europe":true,"production":1.6},
+  "bois": {"nom":"Bois","unite":"cargaisons","prix":0.7,"volume_de_saturation":420,"couleur":"#6d7a3a","description":"Mâts, merrains, bois de teinture du Brésil.","vendue_en_europe":true,"production":0.9},
+  "manuf": {"nom":"Produits d'Europe","unite":"balles","prix":1.5,"volume_de_saturation":0,"couleur":"#b04a3a","description":"Étoffes, haches, chaudrons, fusils : ce que réclament colons et nations.","vendue_en_europe":false}
+ },
+ "production_par_taille": [1.2,2.5,4,6],
+ "longitude_des_ameriques": -25,
+ "mines_d_argent": [
+  {"nom":"Potosí","lon":-65.75,"lat":-19.59},
+  {"nom":"Oruro","lon":-67.11,"lat":-17.97},
+  {"nom":"Zacatecas","lon":-102.57,"lat":22.77},
+  {"nom":"Guanajuato","lon":-101.26,"lat":21.02},
+  {"nom":"Taxco","lon":-99.6,"lat":18.56},
+  {"nom":"San Luis Potosí","lon":-100.98,"lat":22.15},
+  {"nom":"Pachuca","lon":-98.73,"lat":20.12},
+  {"nom":"Parral","lon":-105.66,"lat":26.93},
+  {"nom":"Durango","lon":-104.65,"lat":24.02},
+  {"nom":"Castrovirreyna","lon":-75.97,"lat":-12.79}
+ ],
+ "pirates": {
+  "ant": {
+   "nom": "flibustiers des Antilles",
+   "chefs": ["Pierre le Grand","Rock le Brésilien","Jean David Nau","Bartolomeu le Portugais","Daniel Montbars"],
+   "repaires": [
+    {"nom":"la Tortue","lon":-72.78,"lat":20.05},
+    {"nom":"l'île à Vache","lon":-73.62,"lat":18.07},
+    {"nom":"Port Royal","lon":-76.84,"lat":17.93},
+    {"nom":"la Providence","lon":-81.37,"lat":13.35},
+    {"nom":"New Providence","lon":-77.35,"lat":25.06}
+   ]
+  },
+  "ter": {
+   "nom": "forbans de Terre-Neuve",
+   "chefs": ["Peter Easton","Henry Mainwaring","Gilbert Pike","John Nutt","Thomas Salkeld"],
+   "repaires": [{"nom":"Harbour Grace","lon":-53.22,"lat":47.69},{"nom":"Ferryland","lon":-52.86,"lat":47.02},{"nom":"Plaisance","lon":-53.97,"lat":47.24},{"nom":"l'anse aux Meadows","lon":-55.6,"lat":51.4},{"nom":"cap Ray","lon":-59.1,"lat":47.6}]
+  },
+  "sal": {
+   "nom": "corsaires de Salé",
+   "chefs": ["Jan Janszoon","Mohammed el-Ayachi","Simon Danziker","Abdallah ben Aïcha","Mourad Raïs"],
+   "repaires": [{"nom":"Salé","lon":-6.82,"lat":34.04},{"nom":"la Mamora","lon":-6.65,"lat":34.27},{"nom":"Larache","lon":-6.16,"lat":35.19},{"nom":"Agadir","lon":-9.6,"lat":30.42},{"nom":"Azemmour","lon":-8.5,"lat":33.25}]
+  }
+ }
+}
