@@ -76,9 +76,13 @@ static func ou_est(monde, id: String) -> String:
 	var l: String = _marche(monde).dernier_lieu(monde, id)
 	return l if l != "" else String(armee(monde, id).get("lieu", ""))
 
-# La marche précharge ce script : on la lit par le monde pour éviter une boucle.
+# La marche et le ravitaillement préchargent ce script : on les lit par le monde
+# pour éviter une boucle. Les troupes jouent avant eux : valeurs du jour précédent.
 static func _marche(monde):
 	return monde.DOMAINES["marche"]
+
+static func _ravitaillement(monde):
+	return monde.DOMAINES["ravitaillement"]
 
 # Pour l'écran Compagnie (affichage/ecrans/compagnie_table.gd) : hommes et moral de
 # toutes les armées de la compagnie id. {} tant qu'elle n'a pas de troupe.
@@ -273,8 +277,8 @@ static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dict
 	return {
 		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
 		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
-		"affamee": false, "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
-		"pertes_du_jour": 0.0, "hommes": 0.0,
+		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
+		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
 	}
 
 static func _sans_solde(monde, camp: String) -> bool:

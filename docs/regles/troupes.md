@@ -109,4 +109,5 @@ Dans une ville amie, une fois par mois, si l'armée est fatiguée ou sous 65 de 
 - Ordres : `lever_regiment` {camp, lieu, type} et `faire_un_exemple` {armee}. Un camp obéit au joueur de sa compagnie, ou à l'ordinateur qui signe `ia:<camp>`.
 - Pour les autres domaines : `armee(id)`, `armees()`, `effectif(id)`, `moral(id)`, `arretee(id)` (mutinée, ne marche pas), `pertes(id, n)`, `apres_bataille(vainqueurs, vaincus)`, `solde_impayee(camp)`.
 - Branché sur la marche : fatigue (`Marche.fatigue`), lieu actuel (`Troupes.ou_est`, dernier lieu atteint) pour « chez soi » et pour la levée, qui rejoint l'armée présente dans la ville.
-- En attente : la prime et les congés (caisse de l'économie), le prix des levées (économie), le maître des villes (état de la carte), col, vivres et camp fortifié dans le moral (marche, ravitaillement, camp). D'ici là ces entrées valent « non ».
+- Branché sur le ravitaillement : faim (−25) et pertes d'usure du jour (−8 au-delà de 1 % des hommes), lues au relevé précédent ; regain des hommes au repos par `regagner`.
+- En attente : la prime et les congés (caisse de l'économie), le prix des levées (économie), le maître des villes (état de la carte), col et camp fortifié dans le moral (marche, camp). D'ici là ces entrées valent « non ».
