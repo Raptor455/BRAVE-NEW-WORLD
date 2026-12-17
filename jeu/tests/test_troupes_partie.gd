@@ -178,3 +178,17 @@ func test_levee_apres_le_depart() -> void:
 			recrues += 1
 	egal(recrues, 1, "Les recrues forment une armée à Paris :")
 	verifier(Troupes.ou_est(p.monde, sully) != "paris", "Sully n'est plus à Paris")
+
+# La faim relevée par le ravitaillement fait baisser le moral (−25 sur la cible).
+func test_faim_et_moral() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var spinola := _armee_de(p, "Ambrogio Spinola")
+	p.jouer(JOUR)
+	var f: Dictionary = p.monde.etat["ravitaillement"]["armees"][sully]
+	f["affamee"] = true
+	f["vivres"] = 0.0
+	var m0 := Troupes.moral(p.monde, sully)
+	p.jouer(JOUR)
+	egal(Troupes.moral(p.monde, sully), m0 - 2.0, "Sully affamé perd 2 points :")
+	verifier(Troupes.moral(p.monde, spinola) >= 70.0, "Spinola, nourri, reste au-dessus de 70")
