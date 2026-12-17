@@ -9,7 +9,8 @@ Objectifs fixés par Baptiste : carte de 26 à **11** boutons, gouvernement de 1
 - **Compter.** Un bouton est une zone cliquable toujours visible à ce niveau de l'écran. Ne comptent pas : les lignes d'une liste (une armée, une puissance, un dossier), qui sont du contenu ; les infobulles ; ce qui n'apparaît qu'après un choix (panneau d'une armée choisie, confirmation d'un acte).
 - **Un clic plus loin.** Toute ligne d'une fenêtre s'ouvre d'un clic sur son détail, dans la même fenêtre (bouton « ‹ » de retour en haut du détail, ou Échap).
 - **Survol.** Chaque chiffre de la barre du haut et des fenêtres explique d'où il vient au survol (recettes et charges, causes de stabilité, etc.).
-- **Raccourcis.** Ils restent, même pour les boutons retirés : un joueur expérimenté garde tout sous la main, le débutant ne voit que l'essentiel.
+- **Raccourcis.** Ils restent, même pour les boutons retirés : un joueur expérimenté garde tout sous la main, le débutant ne voit que l'essentiel. Restent aussi, sans bouton : Y (dépêches), F5 (sauver), F9 (charger), R (reprise), F6 (guide), Q (allure de marche), Tab (autre armée ou autre trajet).
+- **Échap.** Annule d'abord ce qui est en cours : un trajet en préparation, puis un détail ouvert, puis la fenêtre ouverte, puis le choix d'une armée. Quand il n'y a plus rien à annuler, Échap ouvre le menu ☰.
 - **Fenêtres sur le côté.** Gouvernement et diplomatie s'ouvrent dans un volet à gauche de 450 px. La carte reste visible et jouable à droite. Une seule fenêtre à la fois.
 - **Direction artistique.** Barre du haut en cuir sombre avec filet doré : blason, puissance, argent, date. Fenêtres en papier vieilli, titres à empattements, filets et sceaux de cire (rouge : à décider ; vert : allié ; gris : neutre). Boutons en cuir, bouton actif doré.
 - **Architecture.** Les écrans lisent l'état et envoient des commandes. Aucune règle de jeu dans les scripts d'interface (voir `AGENTS.md`).
@@ -34,12 +35,12 @@ Le chiffre 26 correspond aux boutons de `entete()` et `navigation()` de `etat_ma
 |---|---|---|---|
 | 1 | Blason de la puissance | Ouvre le **Gouvernement** | G |
 | 2 | Diplomatie | Ouvre la **Diplomatie** | D |
-| 3 | Armées | Ouvre l'État-major, toutes les armées et le recrutement | F10 |
+| 3 | Armées | Ouvre l'État-major : armées de terre, escadres, recrutement, intendance. Les escadres ont leur propre onglet, qui remplace le mode Marine | F10, N |
 | 4 | Journal (sceau rouge = nombre de dépêches non lues) | Journal et dépêches réunis | U |
 | 5 | Pause | Met en pause, ou reprend | Espace |
 | 6 | Vitesse | Un clic fait passer de ×1 à ×4 puis ×10, puis revient à ×1. Les flèches allumées indiquent la vitesse | 1, 2, 3 |
-| 7 | Menu ☰ | Sauvegarder, charger, départ, buts, registres, batailles, compagnies, aide, options, quitter | F2, Échap |
-| 8 | Carte | Menu des vues de carte : Pays, Provinces, Relief, Routes, Fronts, Missions, Marine, Étapes, Pluie, Mesure | M |
+| 7 | Menu ☰ | Sauvegarder (F5), charger (F9), départ, buts, registres, batailles, compagnies, guide (F6), aide (F1), options, quitter | F2, Échap (voir plus haut) |
+| 8 | Carte | Menu des vues de carte : Pays, Provinces, Relief, Routes, Fronts, Missions, Étapes, Pluie, Mesure | M |
 | 9 | Loupe | Chercher un lieu | Ctrl+F |
 | 10 | − | Dézoomer | − |
 | 11 | + | Zoomer | + |
@@ -70,13 +71,14 @@ Le chiffre 26 correspond aux boutons de `entete()` et `navigation()` de `etat_ma
 | Atlas · J | Menu Carte (8) (J gardée) |
 | Auto/Relief/Pays · M | Menu Carte (8) |
 | Routes · V | Menu Carte (8) (V gardée) |
-| Mesure · D | Menu Carte (8). La touche D passe à la Diplomatie, la mesure prend R |
+| Mesure · D | Menu Carte (8). Proposition : la touche D passe à la Diplomatie, et la mesure n'a plus de touche (R est prise par la reprise). À trancher |
 | Loupe | Loupe (9) |
 | Pays, Provinces · Z, Région, Local, Fronts | Menu Carte (8) ; Région et Local suivent le zoom, sans bouton |
 | Missions · W | Menu Carte (8) (W gardée) |
-| Marine · N, Étapes · E, Pluie | Menu Carte (8) (N, E gardées) |
+| Marine · N | Ce n'est pas une vue : N donne le commandement des escadres. Il passe dans Armées (3), onglet Escadres (N gardée) |
+| Étapes · E, Pluie | Menu Carte (8) (E gardée) |
 | −, + | (10), (11) |
-| Europe, Paris, Rouen, Lyon | Supprimés : clic sur une ville de la recherche (9), A recentre sur l'Europe. Les touches P, O, L partent : boutons de test de la V250 |
+| Europe, Paris, Rouen, Lyon | Proposition : supprimés, on va à une ville par la recherche (9) ; A recentre toujours sur l'Europe. Les touches P, O, L pourraient être libérées ou rester. À trancher |
 | État-major | Armées (3) |
 | Recruter | Panneau de l'armée choisie (T gardée) |
 | Cartes d'armée (une par armée) | Lignes de la liste des armées (contenu, pas boutons) |
@@ -105,7 +107,7 @@ Le gouvernement existe en deux fenêtres qui se recoupent : la **Couronne** (F8,
 |---|---|---|
 | 1 | Trésor (ouvert par défaut) | Or et solde du mois, recettes et charges en jauges. « À décider » : les ordres en attente, sceau rouge. « Finances » : impôt, édit des marchés, grains, commerce, armées |
 | 2 | Royaume | Stabilité, autorité, succession ; les trois ordres (noblesse, clergé, bourgeoisie) ; les provinces ; les crises en cours |
-| 3 | Outre-mer | Colonies, comptoirs, compagnies de commerce, escadres, flotte et convois |
+| 3 | Outre-mer | Colonies, comptoirs, compagnies de commerce, flotte de commerce et convois |
 | 4 | Fermer ✕ | Ferme la fenêtre (Échap ou G) |
 
 Chaque ligne ouvre son détail d'un clic. Une décision s'y signe en deux temps, comme aujourd'hui : on lit les conditions puis on signe.
@@ -121,7 +123,8 @@ Chaque ligne ouvre son détail d'un clic. Une décision s'y signe en deux temps,
 | Onglet Registre (Conseil) | Journal (écran de carte, 4) |
 | Onglets Trésor, Décisions, Marchés (Couronne) | Onglet Trésor ; les décisions sont en tête, « À décider » |
 | Onglets Intendance, Régiments (Couronne) | Armées (écran de carte, 3) |
-| Onglets Escadres, Colonies (Couronne) | Outre-mer |
+| Onglet Escadres (Couronne) | Armées (écran de carte, 3), onglet Escadres |
+| Onglet Colonies (Couronne) | Outre-mer |
 | Onglet Diplomatie (Couronne) | Fenêtre Diplomatie |
 | ? (aide de la Couronne) | Infobulles ; l'aide générale est dans le menu ☰ |
 | ⤢ Agrandir · F11 | Supprimé : une seule taille, sur le côté |
@@ -179,9 +182,9 @@ Pour les nations amérindiennes, les actes 2 à 5 deviennent : Guerre ou paix, T
 1. Réaliser les trois écrans dans `jeu/affichage/`, après l'architecture (fil A). Les maquettes donnent les tailles : barre du haut de 70 px, volets de 450 × 786 px, outils de carte en bas à droite.
 2. Fusionner `conseil.gd`, `couronnes.gd` et `volet160.gd` en une seule fenêtre Gouvernement, et y réunir les commandes qu'elles envoient déjà.
 3. Prendre les captures après, au même cadrage que les captures avant, et vérifier le compte des boutons.
-4. À trancher par Baptiste : la touche D pour la Diplomatie (aujourd'hui la Mesure) ; la suppression des raccourcis de ville P, O, L ; l'onglet Royaume, qui réunit beaucoup de choses.
+4. À trancher par Baptiste : la touche D pour la Diplomatie (aujourd'hui la Mesure, que `controle.gd` utilise aussi et qu'il faudra adapter) ; la suppression des boutons de ville et des touches P, O, L ; l'onglet Royaume, qui réunit beaucoup de choses.
 
 ## Refaire les images
 
-- Captures avant : partie lancée avec son moteur (`BNW_NODE`, `BNW_MONDE`, voir `.github/workflows/godot.yml`), puis `source/captures-avant.gd`.
-- Maquettes : `node docs/interface/source/rendre.cjs /tmp/maquettes` (Playwright). La source `source/maquette.html` pose l'interface proposée sur `source/carte-nue.jpg`, une capture de la carte sans interface. Ajouter `&annote=1` à l'adresse pour afficher le numéro de chaque bouton.
+- Captures avant : partie lancée avec son moteur (`BNW_NODE`, `BNW_MONDE` et données de carte, voir `.github/workflows/godot.yml`), puis `source/captures-avant.gd` en deux passes : `CAPTURES=couronne` (carte et Couronne) puis `CAPTURES=conseil`. Il écrit des PNG aux noms du cahier, à convertir en JPEG qualité 80.
+- Maquettes : `node docs/interface/source/rendre.cjs docs/interface` (Playwright) réécrit directement les trois `maquette-*.jpg`. La source `source/maquette.html` pose l'interface proposée sur `source/carte-nue.jpg`, une capture de la carte sans interface. Sans `&annote=1` dans l'adresse, les numéros de boutons disparaissent.

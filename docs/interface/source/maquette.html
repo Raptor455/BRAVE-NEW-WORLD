@@ -56,7 +56,7 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
 .jauge i{display:block;height:100%;background:#4f7d43}
 .jauge i.rouge{background:#9b2c1f}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pied{position:absolute;left:22px;right:22px;bottom:14px;font:italic 15px "Liberation Serif";color:#6b5236;border-top:1px solid #8a5a2b55;padding-top:8px}
+.pied{margin-top:16px;font:italic 15px "Liberation Serif";color:#6b5236;border-top:1px solid #8a5a2b55;padding-top:8px}
 .bulle{position:absolute;padding:11px 14px;font-size:14.5px;line-height:1.5;border-radius:4px;z-index:5}
 .bulle b{color:#f0d291}
 /* marque de maquette */
@@ -64,6 +64,7 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
 .legende{position:absolute;left:880px;transform:translateX(-50%);bottom:8px;background:#1a110bdd;color:#f1e2bd;font-size:13.5px;padding:6px 14px;border-radius:14px;border:1px solid #b8935288;z-index:20;white-space:nowrap}
 /* pastilles de comptage */
 .n{display:none}
+.barre .n{top:-3px!important;left:-3px!important}
 .annote .n{display:flex;position:absolute;left:-9px;top:-11px;width:22px;height:22px;border-radius:50%;background:#fff;color:#9b2c1f;border:2px solid #9b2c1f;font:700 12.5px "Liberation Sans";align-items:center;justify-content:center;z-index:9;box-shadow:0 1px 3px #000a}
 [hidden]{display:none!important}
 </style></head><body>
@@ -120,8 +121,8 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
 
 <!-- ============ GOUVERNEMENT ============ -->
 <div id="e-gouv" hidden>
-  <div class="parchemin" style="left:24px;top:92px;width:450px;height:786px;padding:18px 22px">
-    <h1>Gouvernement</h1><div class="sous">Royaume de France · Henri IV, 53 ans</div>
+  <div class="parchemin" style="left:24px;top:92px;width:450px;padding:18px 22px 14px">
+    <i class="sceau" style="position:absolute;left:-14px;top:-14px;width:46px;height:46px;font-size:22px">⚜</i><h1>Gouvernement</h1><div class="sous">Royaume de France · Henri IV, 53 ans</div>
     <div class="bouton fermer"><i class="n">4</i>✕</div>
     <div class="onglets"><div class="bouton actif"><i class="n">1</i>Trésor</div><div class="bouton"><i class="n">2</i>Royaume</div><div class="bouton"><i class="n">3</i>Outre-mer</div></div>
     <div style="display:flex;align-items:flex-end;gap:14px;margin-top:16px"><span class="grand">700 or</span><span style="font:italic 21px 'Liberation Serif';color:#3f6b35;padding-bottom:4px">+102 par mois</span></div>
@@ -137,7 +138,7 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
     <div class="ligne"><b>Édit des marchés</b><span>Libre circulation</span></div>
     <div class="ligne"><b>Grains</b><span>43 jours de réserve</span></div>
     <div class="ligne"><b>Commerce</b><span>5 ports · 0 or par mois</span></div>
-    <div class="ligne"><b>Solde des troupes</b><span>3 armées</span></div>
+    <div class="ligne"><b>Entretien des armées</b><span>3 armées</span></div>
     <div class="pied">Un clic sur une ligne ouvre son détail. Survolez un chiffre pour savoir d’où il vient.</div>
   </div>
   <div class="legende">4 boutons : trois onglets et la fermeture. Les lignes ouvrent le détail, un clic plus loin. La carte reste visible et jouable.</div>
@@ -145,8 +146,8 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
 
 <!-- ============ DIPLOMATIE ============ -->
 <div id="e-diplo" hidden>
-  <div class="parchemin" style="left:24px;top:92px;width:450px;height:786px;padding:18px 22px">
-    <h1>Diplomatie</h1><div class="sous">Les cours d’Europe</div>
+  <div class="parchemin" style="left:24px;top:92px;width:450px;padding:18px 22px 14px">
+    <i class="sceau" style="position:absolute;left:-14px;top:-14px;width:46px;height:46px;font-size:22px">⚜</i><h1>Diplomatie</h1><div class="sous">Les cours d’Europe</div>
     <div class="bouton fermer"><i class="n">6</i>✕</div>
     <div class="bouton" style="margin-top:12px;height:36px;font-size:14.5px;width:max-content"><i class="n">1</i><span class="glyphe" style="font-size:15px">⇄</span>Voir les nations amérindiennes</div>
     <div style="margin-top:10px">
@@ -154,7 +155,7 @@ body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Li
       <div class="ligne sans"><i class="sceau gris"></i><b>Espagne</b><span>Méfiante</span><u style="color:#9b2c1f">−25</u></div>
       <div class="ligne sans"><i class="sceau vert"></i><b>Provinces-Unies</b><span>Alliée</span><u style="color:#3f6b35">+45</u></div>
       <div class="ligne sans"><i class="sceau gris"></i><b>Portugal</b><span>Méfiante</span><u>−1</u></div>
-      <div class="ligne sans"><i class="sceau gris"></i><b>Suède</b><span>Méfiante</span><u>0</u></div>
+      <div class="ligne sans"><i class="sceau gris"></i><b>Suède</b><span>Méfiante</span><u></u></div>
       <div class="ligne sans"><i class="sceau gris"></i><b>Danemark</b><span>Méfiante</span><u>−6</u></div>
     </div>
     <h2>ANGLETERRE · LE ROI JACQUES</h2>
@@ -182,7 +183,7 @@ if(q.get('annote')) document.body.classList.add('annote');
 document.getElementById('e-'+ecran).hidden=false;
 // zones de l'ancienne interface à effacer : x, y, largeur, hauteur
 const zones=[[0,0,1600,84],[16,94,560,66],[1022,94,462,66],[16,590,392,296],[476,778,648,108],[1100,586,484,300]];
-if(ecran!=='carte') zones.push([0,84,476,816]);
+if(ecran!=='carte') zones.push([0,84,560,816],[560,380,48,250],[555,725,20,30]); else zones.push([470,722,120,36]);
 const r=document.getElementById('rustines');
 for(const [x,y,w,h] of zones){const d=document.createElement('div');d.className='rustine';d.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${x}px -${y}px`;r.appendChild(d);}
 if(ecran!=='carte'){ // numéros propres à la fenêtre : on masque ceux de la carte
