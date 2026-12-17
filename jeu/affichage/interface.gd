@@ -126,13 +126,18 @@ func _process(_dt: float) -> void:
 	if avis.visible and Time.get_ticks_msec() / 1000.0 > _fin_avis:
 		avis.visible = false
 
+# Convention de la vague 3 : chaque écran est une scène affichage/ecrans/<nom>.tscn.
+static func chemin_ecran(cle: String) -> String:
+	return "res://affichage/ecrans/%s.tscn" % cle
+
 func _bouton(cle: String, texte: String, aide: String, actif: bool, taille: Vector2) -> Button:
 	var b := Button.new()
 	b.text = texte
 	b.tooltip_text = aide
 	b.custom_minimum_size = taille
 	b.focus_mode = Control.FOCUS_NONE
-	b.disabled = not actif
+	# Un bouton d'écran s'allume dès que la scène de l'écran existe.
+	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle)))
 	b.add_theme_font_size_override("font_size", 18)
 	b.add_theme_stylebox_override("normal", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
 	b.add_theme_stylebox_override("hover", _style(CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))

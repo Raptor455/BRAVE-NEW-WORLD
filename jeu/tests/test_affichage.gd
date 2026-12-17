@@ -79,7 +79,12 @@ func test_onze_boutons() -> void:
 		if not ecran.boutons[cle].disabled:
 			actifs.append(cle)
 	actifs.sort()
-	egal(actifs, ["moins", "pause", "plus", "vitesse"], "Boutons branchés :")
+	var attendus := ["moins", "pause", "plus", "vitesse"]
+	for cle in ecran.boutons:
+		if ResourceLoader.exists(Interface.chemin_ecran(cle)) and not cle in attendus:
+			attendus.append(cle)
+	attendus.sort()
+	egal(actifs, attendus, "Boutons branchés (les 4 de base et les écrans existants) :")
 	ecran.free()
 
 func test_scene_se_charge() -> void:

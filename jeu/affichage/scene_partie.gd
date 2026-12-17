@@ -22,6 +22,8 @@ var terrain := Carte.new()
 var pions := Pions.new()
 var interface := Interface.new()
 var _glisse := false
+var calque := CanvasLayer.new()
+var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
 
 func _ready() -> void:
 	add_child(terrain)
@@ -37,7 +39,6 @@ func _ready() -> void:
 	pions.terrain = terrain
 	pions.joueur = pilote.joueur
 	add_child(pions)
-	var calque := CanvasLayer.new()
 	add_child(calque)
 	calque.add_child(interface)
 	interface.action.connect(agir)
@@ -77,7 +78,23 @@ func agir(nom: String) -> void:
 		"plus": terrain.pointer(Carte.MILIEU, PAS_ZOOM)
 		"moins": terrain.pointer(Carte.MILIEU, 1.0 / PAS_ZOOM)
 		"europe": terrain.situer(EUROPE, ZOOM_EUROPE)
+		_: ouvrir_ecran(nom)
 	rafraichir()
+
+# Ouvre l'écran affichage/ecrans/<nom>.tscn, un seul à la fois ;
+# un second clic sur le même bouton le referme. L'écran reçoit le pilote.
+func ouvrir_ecran(nom: String) -> void:
+	var chemin := Interface.chemin_ecran(nom)
+	var deja := ecran != null and ecran.scene_file_path == chemin
+	if ecran != null:
+		ecran.queue_free()
+		ecran = null
+	if deja or not ResourceLoader.exists(chemin):
+		return
+	ecran = load(chemin).instantiate()
+	if "pilote" in ecran:
+		ecran.pilote = pilote
+	calque.add_child(ecran)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -88,6 +105,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
 			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
 			KEY_A: agir("europe")
+			KEY_G: agir("gouvernement")
+			KEY_D: agir("diplomatie")
+			KEY_F10, KEY_N: agir("armees")
+			KEY_U: agir("journal")
+			KEY_M: agir("vues")
+			KEY_F: if e.ctrl_pressed: agir("chercher")
+			KEY_ESCAPE: agir(ecran.scene_file_path.get_file().get_basename() if ecran != null else "menu")
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
