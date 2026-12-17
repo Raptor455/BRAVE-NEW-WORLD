@@ -14,6 +14,9 @@ const ev = monde({
   aiSides: () => [], log: () => {}, revolt: n => E.revoltes.push(n.id),
 }, [
   corps('002', 'const UT={'), ligne('002', 'const KSPEED='), ligne('002', 'const TRAIN='),
+  // Effectifs réels : ×4 (bloc 075), puis l'échelle historique de 1607 (bloc 168).
+  ligne('075', 'const MEN_K='), ligne('075', 'function menScale()'), 'menScale()',
+  ligne('168', 'const EFF_1607='), ligne('168', 'function effScale()'), 'effScale()',
   ligne('003', 'const uCost='),
   'function revenuDeBase(n){' + ligne('011', '    n.inc=n.col?0:') + 'return n.inc}',
   ligne('012', 'const VK='), ligne('012', 'function ruinLoss(n)'),

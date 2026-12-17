@@ -68,7 +68,7 @@ multiplicateur appliqué ensuite aux pertes :
 un régiment sous 10 % de son effectif plein est dissous
 ```
 
-Ordres de grandeur, régiment de 600 : nourri au printemps, 0,43 homme par jour (13 par mois) ; affamé l'hiver, 9 par jour (270 par mois). Sur un col l'hiver, affamé : 16 par jour.
+Effectifs de 1607 (blocs 075 et 168) : 1 200 hommes pour un régiment de ligne, 1 500 pour un tercio, 500 à 600 pour la cavalerie et les tirailleurs, 240 pour une compagnie de garnison, 48 ou 64 servants pour une batterie. Ordres de grandeur, régiment de 1 200 : nourri au printemps, 0,86 homme par jour (26 par mois) ; affamé l'hiver, 18 par jour (540 par mois). Sur un col l'hiver, affamé : 32 par jour.
 
 ## 5. Dépôts, convois, lignes
 

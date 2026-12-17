@@ -38,7 +38,7 @@ Cas limites à tester : jour 29 (30 mars) puis 30 (1er avril) ; jour 299 (30 dé
 - **Sortie** : saison vécue sur place.
 - **Origine** : `SEAS_INV` et `seasonAt`, bloc `014-routes`.
 
-Au sud de l'équateur (latitude strictement négative), la saison est l'opposée : Printemps ↔ Automne, Été ↔ Hiver. À l'équateur exact, on garde la saison du nord. Toutes les règles qui dépendent du lieu (neige, ration d'hiver) lisent cette saison locale. Les règles de boue et d'usure de l'ancien jeu lisent encore la saison du calendrier : voir « À trancher ».
+Au sud de l'équateur (latitude strictement négative), la saison est l'opposée : Printemps ↔ Automne, Été ↔ Hiver. À l'équateur exact, on garde la saison du nord. La neige et la ration d'hiver lisent cette saison locale (avec un défaut au sud pour le plafond hors route, voir `marche.md`). Les règles de boue et d'usure de l'ancien jeu lisent encore la saison du calendrier : voir « À trancher ».
 
 ## 3. Pas de temps
 
@@ -53,12 +53,12 @@ pour chaque entier d de avant + 1 à partie entière de jour : règles quotidien
 si d est multiple de 30 : clôture du mois (dans les règles quotidiennes de ce jour-là)
 ```
 
-Ordre à l'intérieur d'un pas, dans l'ancien jeu : 1. les armées marchent ; 2. les flottes avancent ; 3. les rencontres déclenchent les batailles ; 4. les règles quotidiennes des jours franchis, dans l'ordre (vivres, usure, fatigue, recrues, puis clôture du mois le cas échéant). Une bataille ou la fin de partie interrompt le pas.
+Ordre à l'intérieur d'un pas, dans l'ancien jeu : 1. les armées marchent ; 2. les flottes avancent ; 3. les rencontres déclenchent les batailles ; 4. les règles quotidiennes des jours franchis, dans l'ordre (vivres, usure, fatigue, recrues, puis clôture du mois le cas échéant). Une bataille ou la fin de partie interrompt le pas : dans l'ancien jeu, le jour a déjà avancé, et les règles quotidiennes des jours franchis pendant ce pas ne jouent jamais (clôture du mois comprise). Défaut à ne pas porter : avec des pas de 1/64 de jour, la simulation Godot doit jouer la règle quotidienne de chaque jour franchi avant de s'arrêter pour la bataille.
 
 | Constante | Valeur | Origine |
 |---|---|---|
 | Durée réelle d'un jour à vitesse 1 | 18 secondes | `DAY_S`, bloc 002 |
-| Pas fixes par jour (V250) | 64 | `PAS`, `deplacement.gd` et `calendrier.gd` |
+| Pas fixes par jour (V250) | 64 (`PAS = 1/64` de jour) | `deplacement.gd` et `calendrier.gd` (hors références) |
 | Clôture du mois | jours multiples de 30 (le jour 30 est le 1er avril) | `daily`, bloc 020 |
 
 **Ce qui change dans Godot.** L'ancien jeu avance d'un pas variable : le temps réel écoulé depuis l'image précédente (0,1 seconde au plus), divisé par 18 et multiplié par la vitesse. Deux machines ne donnent donc pas la même partie. L'architecture cible demande des pas fixes : la simulation avance toujours de **1/64 de jour**, et l'affichage décide seulement combien de pas jouer par image selon la vitesse choisie. La pause ne joue aucun pas. La V250 simule déjà la marche ainsi.

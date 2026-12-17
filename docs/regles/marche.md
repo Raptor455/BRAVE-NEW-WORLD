@@ -63,7 +63,8 @@ Cas limites à tester : l'armée mixte va au pas de son régiment le plus lent (
 - **Origine** : `daily`, bloc `033-fatigue-allure-et-camps`. Une fois par jour.
 
 ```
-en marche : + 4 (allure normale) | + 9 (forcée) | + 1,5 (prudente)
+en marche : + 4 (allure normale) | + 9 (forcée)
+            (l'allure prudente est retirée juste avant ce calcul : elle compte + 4)
             + 4 sur un col | + 1,5 hors route ou sur un chemin
             + 1,5 l'hiver hors de ses terres
 à l'arrêt : − 20 dans une ville à soi ou en garnison
@@ -96,7 +97,11 @@ limite d'été selon |latitude| : 5 000 m sous 20°, puis 5 000 → 4 000 m de 2
   4 000 → 3 000 m de 35° à 46°, 3 000 → 1 500 m de 46° à 60°, puis −90 m par degré (300 m au moins)
 hors de l'été : limite d'été − k × (3 000 − SNOW[saison locale]), k = (|latitude| − 15) / 30 borné à [0, 1]
   SNOW : printemps 2 000, été 3 000, automne 2 300, hiver 1 500
-plafond hors route = limite − (SNOW − HLIM) de la saison, 600 m au moins
+plafond hors route = limite − (SNOW − HLIM) de la saison locale, 600 m au moins
+  défaut de l'ancien jeu, à ne pas porter : au sud, hlimAt inverse la saison puis snowAt l'inverse
+  une seconde fois ; la limite y est donc celle de la saison du calendrier (l'été de Paris donne au Chili
+  un plafond plus haut que la limite des neiges). Les références gardent ce défaut tel quel ; le portage
+  corrige et ajuste les quatre cas « à -33° » du plafond.
   HLIM : printemps 1 800, été 2 400, automne 1 900, hiver 1 150
 col fermé   si son altitude > limite
 route fermée si son sommet > limite + marge de sa classe (table des routes)

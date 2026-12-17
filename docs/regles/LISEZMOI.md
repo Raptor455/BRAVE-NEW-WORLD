@@ -4,7 +4,7 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 
 | Domaine | Cahier | Script | Références |
 |---|---|---|---|
-| Calendrier et pas de temps | [temps.md](temps.md) | `outils/regles/temps.cjs` | `jeu/tests/references/temps.json` (62 cas) |
+| Calendrier et pas de temps | [temps.md](temps.md) | `outils/regles/temps.cjs` | `jeu/tests/references/temps.json` (61 cas) |
 | Marche | [marche.md](marche.md) | `outils/regles/marche.cjs` | `jeu/tests/references/marche.json` (119 cas) |
 | Ravitaillement et attrition | [ravitaillement.md](ravitaillement.md) | `outils/regles/ravitaillement.cjs` | `jeu/tests/references/ravitaillement.json` (128 cas) |
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
@@ -43,7 +43,7 @@ Même chose pour `marche`, `ravitaillement` et `economie`. Deux lancements de su
       "cas": [ {"nom": "…", "entree": {…}, "attendu": …}, … ] } } }
 ```
 
-Un cas par ligne. Les nombres sont ceux de JavaScript, en double précision, sans arrondi : un test Godot compare avec une tolérance de 0,000001 (`is_equal_approx` suffit).
+Un cas par ligne. Les nombres sont ceux de JavaScript, en double précision, sans arrondi : un test Godot compare avec un écart absolu d'au plus 0,000001 (`absf(a - b) <= 1e-6`), pas avec `is_equal_approx`, dont la tolérance est relative et trop lâche sur les grands nombres.
 
 ## Ce que les références ne couvrent pas
 

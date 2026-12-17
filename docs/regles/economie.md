@@ -76,23 +76,23 @@ entretien d'un navire   = SHIP.up par mois (moitié au port)
 dépenses du mois        = arrondi(somme des soldes + gages + entretiens)
 ```
 
-| Régiment | Prix | Solde / mois | Hommes | Jours de levée |
+| Régiment | Prix | Solde / mois | Hommes (1607) | Jours de levée |
 |---|---|---|---|---|
-| Piquiers | 45 | 3,75 | 600 | 20 |
-| Mousquetaires | 55 | 4,58 | 600 | 20 |
-| Arquebusiers | 45 | 3,75 | 600 | 20 |
-| Tercio | 85 | 7,08 | 750 | 20 |
-| Enfants perdus | 35 | 2,92 | 300 | 15 |
-| Cuirassiers | 75 | 6,25 | 250 | 25 |
-| Reîtres | 65 | 5,42 | 250 | 25 |
-| Chevau-légers | 60 | 5 | 300 | 25 |
-| Dragons | 55 | 4,58 | 300 | 20 |
-| Canons légers | 90 | 7,5 | 12 | 45 |
-| Canons lourds | 140 | 11,67 | 16 | 45 |
-| Compagnie de garnison | 54 | 4,5 | 120 | 20 |
-| Compagnie de presidio | 76 | 6,33 | 120 | 20 |
-| Milice bourgeoise | 26 | 2,17 | 60 | 20 |
-| Compagnie franche | 12 | 1 | 60 | 20 |
+| Piquiers | 45 | 3,75 | 1 200 | 20 |
+| Mousquetaires | 55 | 4,58 | 1 200 | 20 |
+| Arquebusiers | 45 | 3,75 | 1 200 | 20 |
+| Tercio | 85 | 7,08 | 1 500 | 20 |
+| Enfants perdus | 35 | 2,92 | 600 | 15 |
+| Cuirassiers | 75 | 6,25 | 500 | 25 |
+| Reîtres | 65 | 5,42 | 500 | 25 |
+| Chevau-légers | 60 | 5 | 600 | 25 |
+| Dragons | 55 | 4,58 | 600 | 20 |
+| Canons légers | 90 | 7,5 | 48 | 45 |
+| Canons lourds | 140 | 11,67 | 64 | 45 |
+| Compagnie de garnison | 54 | 4,5 | 240 | 20 |
+| Compagnie de presidio | 76 | 6,33 | 240 | 20 |
+| Milice bourgeoise | 26 | 2,17 | 120 | 20 |
+| Compagnie franche | 12 | 1 | 120 | 20 |
 
 Navires (prix, entretien par mois, jours de chantier) : vaisseau de ligne 12 / 0,45 / 60 ; galion 8 / 0,3 / 40 ; frégate 5 / 0,2 / 25 ; sloop 2 / 0,08 / 10 ; flûte 3 / 0,05 / 12. Les navires se commandent par lots.
 

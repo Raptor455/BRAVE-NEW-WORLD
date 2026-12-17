@@ -13,6 +13,9 @@ const ev = monde({
 }, [
   ligne('016', 'const MONTHS='), ligne('016', 'const AN0='), ligne('016', 'function cal(d)'), ligne('016', 'const season='),
   corps('002', 'const UT={'), corps('002', 'const ROAD={'),
+  // Effectifs réels : ×4 (bloc 075), puis l'échelle historique de 1607 (bloc 168).
+  ligne('075', 'const MEN_K='), ligne('075', 'function menScale()'), 'menScale()',
+  ligne('168', 'const EFF_1607='), ligne('168', 'function effScale()'), 'effScale()',
   ligne('012', 'const VK='), ligne('012', 'const FOOD_DAYS='),
   ligne('012', 'const vSt='), ligne('012', 'function vMut(v)'), ligne('012', 'const vRuined='),
   corps('012', 'function villagesDaily(){'),
@@ -31,7 +34,7 @@ const ev = monde({
   corps('173', '  function service(f,x,d){'), corps('173', '  function consommation(a,x,d){'),
 ]);
 const S = ev('S');
-const armee = (n, plus = {}) => ({id: 1, side: 'fra', x: 0, y: 45, legs: [], units: Array.from({length: n}, () => ({t: 'piquiers', men: 600})), ...plus});
+const armee = (n, plus = {}) => ({id: 1, side: 'fra', x: 0, y: 45, legs: [], units: Array.from({length: n}, () => ({t: 'piquiers', men: 1200})), ...plus});
 
 // ---- 1. Vivres portés ----
 const portes = [];
@@ -96,7 +99,7 @@ for (const [dehors, auFroid, marche, loi] of [[0, 0, 'normal', false], [1, 0, 'n
 // ---- 4. Usure d'un jour, hors de ses terres ou au repos chez soi ----
 const usure = [];
 function u(nom, e) {
-  const entree = {hommes: 600, chez_soi: false, en_marche: true, garnison: false, par_mer: false, nourrie: true, col: false,
+  const entree = {hommes: 1200, chez_soi: false, en_marche: true, garnison: false, par_mer: false, nourrie: true, col: false,
     saison: 'Printemps', terrain: 'plaine', ...e};
   E.a = {legs: entree.en_marche ? [{type: entree.col ? 'col' : 'piste'}] : [], inG: entree.garnison, units: [{t: 'piquiers', men: entree.hommes}]};
   ev(`usureJour(E.a,${entree.chez_soi},${entree.par_mer},${entree.nourrie},${entree.col},${JSON.stringify(entree.saison)},${JSON.stringify(entree.terrain)})`);
@@ -115,10 +118,10 @@ u('col en hiver', {col: true, saison: 'Hiver'});
 u('col en hiver, affamée', {col: true, saison: 'Hiver', nourrie: false});
 u('à l’arrêt hors de ses terres', {en_marche: false});
 u('en marche chez soi : ni perte ni renfort', {chez_soi: true});
-u('au repos chez soi', {hommes: 400, chez_soi: true, en_marche: false});
-u('en garnison chez soi', {hommes: 400, chez_soi: true, en_marche: false, garnison: true});
-u('au repos chez soi, presque complet', {hommes: 598, chez_soi: true, en_marche: false});
-u('régiment réduit, hiver, affamé', {hommes: 150, saison: 'Hiver', nourrie: false});
+u('au repos chez soi', {hommes: 800, chez_soi: true, en_marche: false});
+u('en garnison chez soi', {hommes: 800, chez_soi: true, en_marche: false, garnison: true});
+u('au repos chez soi, presque complet', {hommes: 1196, chez_soi: true, en_marche: false});
+u('régiment réduit, hiver, affamé', {hommes: 300, saison: 'Hiver', nourrie: false});
 u('été, nourrie', {saison: 'Été'});
 u('automne, affamée', {saison: 'Automne', nourrie: false});
 u('régiment complet déjà chez soi', {chez_soi: true, en_marche: false});
@@ -176,7 +179,7 @@ publier('ravitaillement', {
   frais_de_train: regle(['173-gouvernement-1607 : service'], 'code',
     'Or par mois pour le train des armées hors de leurs murs.', service),
   usure_quotidienne: regle(['020-simulation : daily'], 'code',
-    'Hommes d’un régiment de 600 après un jour. Par défaut : 600 hommes, en marche hors de ses terres, nourri, printemps, plaine.', usure),
+    'Hommes d’un régiment de piquiers (1 200 hommes à effectif plein) après un jour. Par défaut : 1 200 hommes, en marche hors de ses terres, nourri, printemps, plaine.', usure),
   multiplicateur_d_usure: regle(['033-fatigue-allure-et-camps : lossMul', '031-armees : daily'], 'code',
     'Les pertes du jour sont multipliées par ce coefficient (pertes finales = pertes × coefficient).', multiplicateur),
   depots: regle(['032-logistique : depCap, depProd'], 'code', 'Capacité et production quotidienne d’un dépôt, en rations.', depots),

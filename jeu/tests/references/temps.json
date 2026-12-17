@@ -93,12 +93,11 @@
    ]
   },
   "constantes": {
-   "origine": ["002-regiments : DAY_S","prototypes/campagne31/deplacement.gd : PAS"],
+   "origine": ["002-regiments : DAY_S"],
    "mode": "code",
-   "note": "Secondes réelles par jour à vitesse 1, et pas fixes par jour de la V250.",
+   "note": "Secondes réelles par jour à vitesse 1.",
    "cas": [
-    {"nom":"secondes par jour","entree":{},"attendu":18},
-    {"nom":"pas par jour (V250)","entree":{},"attendu":64}
+    {"nom":"secondes par jour","entree":{},"attendu":18}
    ]
   }
  }

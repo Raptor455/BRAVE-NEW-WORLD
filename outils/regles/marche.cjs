@@ -36,7 +36,8 @@ const ev = monde({
   ligne('058', 'const _legSpeedG=legSpeed;'),
   ligne('123', '{const _ls=legSpeed;'),
   // Fatigue quotidienne : le cœur de la règle du bloc 033, tel quel.
-  'function fatigueJour(a,se){' + ligne('033', '    const f0=a.fat||0;let f=f0;', 4) + ';return a.fat}',
+  // L'allure prudente est retirée juste avant le calcul (début de la même boucle, bloc 033).
+  "function fatigueJour(a,se){if(a.pace==='prud')a.pace=undefined;" + ligne('033', '    const f0=a.fat||0;let f=f0;', 4) + ';return a.fat}',
   // Neige et altitude.
   ligne('014', 'const SNOW='), ligne('014', 'const HLIM='), ligne('014', 'const SEAS_INV='), ligne('014', 'const seasonAt='),
   corps('014', 'function snowAt(x,y,se){'), ligne('014', 'const hlimAt='), ligne('014', 'const COL_ALT='),
@@ -108,7 +109,7 @@ f('plafond à 100', {fatigue: 96, allure: 'force'});
 for (const halte of ['rase campagne', 'camp en travaux', 'camp', 'ville amie', 'garnison'])
   f(`un jour de halte, ${halte}`, {fatigue: 60, en_marche: false, halte});
 f('plancher à 0', {fatigue: 5, en_marche: false, halte: 'rase campagne'});
-f('allure prudente (retirée chaque soir par le jeu)', {allure: 'prud'});
+f('allure prudente : retirée avant le calcul, compte comme normale', {allure: 'prud'});
 
 // ---- 3. Trajet complet : la boucle de marche d'origine, à 64 pas par jour ----
 const trajets = [];

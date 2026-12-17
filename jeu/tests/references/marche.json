@@ -77,7 +77,7 @@
     {"nom":"un jour de halte, ville amie","entree":{"fatigue":60,"en_marche":false,"type":"piste","allure":"norm","saison":"Printemps","sol_ami":true,"halte":"ville amie"},"attendu":40},
     {"nom":"un jour de halte, garnison","entree":{"fatigue":60,"en_marche":false,"type":"piste","allure":"norm","saison":"Printemps","sol_ami":true,"halte":"garnison"},"attendu":40},
     {"nom":"plancher à 0","entree":{"fatigue":5,"en_marche":false,"type":"piste","allure":"norm","saison":"Printemps","sol_ami":true,"halte":"rase campagne"},"attendu":0},
-    {"nom":"allure prudente (retirée chaque soir par le jeu)","entree":{"fatigue":0,"en_marche":true,"type":"piste","allure":"prud","saison":"Printemps","sol_ami":true},"attendu":1.5}
+    {"nom":"allure prudente : retirée avant le calcul, compte comme normale","entree":{"fatigue":0,"en_marche":true,"type":"piste","allure":"prud","saison":"Printemps","sol_ami":true},"attendu":4}
    ]
   },
   "trajet": {

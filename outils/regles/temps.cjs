@@ -52,7 +52,6 @@ publier('temps', {
     'Saisons inversées au sud de l’équateur (latitude strictement négative).', saisons),
   pas_de_temps: regle(['020-simulation : tick, daily'], 'formule',
     'tick ne peut pas tourner seul pour cette mesure : la formule de ses trois premières lignes est recopiée.', pas),
-  constantes: regle(['002-regiments : DAY_S', 'prototypes/campagne31/deplacement.gd : PAS'], 'code',
-    'Secondes réelles par jour à vitesse 1, et pas fixes par jour de la V250.',
-    [{nom: 'secondes par jour', entree: {}, attendu: ev('DAY_S')}, {nom: 'pas par jour (V250)', entree: {}, attendu: 64}]),
+  constantes: regle(['002-regiments : DAY_S'], 'code', 'Secondes réelles par jour à vitesse 1.',
+    [{nom: 'secondes par jour', entree: {}, attendu: ev('DAY_S')}]),
 });
