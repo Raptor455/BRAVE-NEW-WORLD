@@ -79,6 +79,7 @@ func test_livraison() -> void:
 		var r := Lignes.livraison(e["charge"], e["vivres"], e["capacite"], e["stock"], e["capacite_depot"])
 		_proche(r["vivres"], c["attendu"]["vivres"], c["nom"] + " (vivres)")
 		_proche(r["stock"], c["attendu"]["stock"], c["nom"] + " (stock)")
+		verifier(c["attendu"]["convoi_fini"], c["nom"] + " : le convoi finit à l'arrivée")
 
 func test_constantes() -> void:
 	var a: Dictionary = _regle("constantes")[0]["attendu"]
@@ -88,9 +89,28 @@ func test_constantes() -> void:
 
 # Seule l'arrivée compte (décision du 12 décembre) : règle nouvelle, sans référence.
 func test_sort_a_l_arrivee() -> void:
-	egal(Lignes.sort_a_l_arrivee(true, true), Lignes.LIVRE, "ligne ouverte à l'arrivée")
-	egal(Lignes.sort_a_l_arrivee(true, false), Lignes.PERDU, "ligne coupée à l'arrivée")
-	egal(Lignes.sort_a_l_arrivee(false, false), Lignes.RENDU, "armée disparue")
+	egal(Lignes.sort_a_l_arrivee({"etat": "ouverte", "depuis": "amiens"}, "amiens"), Lignes.LIVRE, "ligne ouverte vers ce dépôt")
+	egal(Lignes.sort_a_l_arrivee({"etat": "ouverte", "depuis": "arras"}, "amiens"), Lignes.PERDU, "ligne vers un autre dépôt")
+	egal(Lignes.sort_a_l_arrivee({"etat": "coupee"}, "amiens"), Lignes.PERDU, "ligne coupée à l'arrivée")
+	egal(Lignes.sort_a_l_arrivee({"etat": "chez_soi"}, "amiens"), Lignes.LIVRE, "armée chez elle")
+	egal(Lignes.sort_a_l_arrivee({"etat": "aucune"}, "amiens"), Lignes.ATTEND, "armée embarquée")
+	egal(Lignes.sort_a_l_arrivee(null, "amiens"), Lignes.RENDU, "armée disparue")
+	_proche(Lignes.envoi_automatique(350, 0, 500, 30, false, false), 0.0, "pas d'envoi d'office sans route")
+
+# Égalité de coût : la ville la plus haut placée dans la liste des lieux l'emporte, comme en JS.
+func test_egalite_de_cout() -> void:
+	var lieux := {}
+	var troncons := []
+	for i in 40:
+		var id := "v%02d" % (39 - i)
+		lieux[id] = [float(i), 0.0]
+		troncons.append(["x", id, 10.0, 0.5])
+	lieux["x"] = [0.0, 1.0]
+	var graphe := {"lieux": lieux, "voisins": Lignes.voisins_depuis_troncons(troncons)}
+	var sources := lieux.duplicate()
+	sources.erase("x")
+	var r := Lignes.chercher_ligne("", graphe, [0.0, 1.0], [["x", 0.0]], sources, {}, {})
+	egal(r["depuis"], "v39", "première ville de la liste")
 
 func test_relais() -> void:
 	var net: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/references/lignes-reseau.json"))

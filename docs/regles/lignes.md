@@ -12,6 +12,7 @@ Loin de chez elle, une armée vit de ce qu'elle porte (domaine « ravitaillement
 
 ```
 chez soi ou ravitaillée par mer : pas de ligne à chercher
+embarquée, en garnison ou en renfort : aucune ligne (ni apport)
 sinon :
   chemin le plus court EN JOURS de marche depuis les points d'entrée de l'armée
   villes candidates : à soi, pas coloniales, pas assiégées par un autre,
@@ -54,9 +55,10 @@ puis 40 % des pertes du jour de chaque régiment lui sont rendues
 
 Règle nouvelle, sans équivalent dans l'ancien jeu. Le convoi ne se promène pas sur la carte : il part avec sa charge, sa date d'arrivée est fixée par la durée du trajet, et il est **jugé à cette date** :
 
-- l'armée est là et sa ligne vers ce dépôt est ouverte : livraison ;
-- la ligne est coupée : les chariots sont pris, la charge est perdue ;
-- l'armée a disparu : la charge rentre au dépôt.
+- l'armée est chez elle, ravitaillée par mer, ou sa ligne part de ce dépôt : livraison ;
+- sa ligne est coupée, ou part d'une autre ville : les chariots sont pris, la charge est perdue ;
+- l'armée est embarquée : le convoi attend qu'elle débarque ;
+- l'armée a disparu : la charge rentre au dépôt (s'il existe encore).
 
 L'ancienne interception à 5 km (armée ennemie sans escorte amie) disparaît : la coupure de la ligne en tient lieu.
 
@@ -83,6 +85,7 @@ Les références jouent six situations sur le vrai réseau de l'ancien jeu (Norm
 
 - **Un seul moyen loin de chez soi** : la ligne vers une ville amie, avec ou sans dépôt (proposé par le cahier du ravitaillement). Les hubs du bloc 080 ne sont pas portés.
 - **Convoi dont l'armée a disparu** : la charge rentre au dépôt (l'ancien jeu la perdait au retour). Petit choix réversible.
+- **Égalités** : à coût égal, la ville placée la première dans la liste des lieux l'emporte (le tri de l'ancien jeu était stable).
 - **Dijkstra par tas** : même ordre de traitement que l'ancien balayage (coût, puis rang du lieu), sans parcourir tous les lieux à chaque étape.
 - **Verrous sans récursion** : le parcours en profondeur est écrit avec une pile, pour les grands réseaux.
 

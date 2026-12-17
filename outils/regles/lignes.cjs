@@ -79,7 +79,7 @@ l('plus de six villes amies, la septième n’est pas regardée',
     ennemis: [[14, 3], [27, 9], [37, -6], [52, 30], [76, 12], [7, 27]]});
 l('aucune route vers une amie', {amies: ['paris'], departs: [], position: [40, 12]});
 const graphe = {lieux: Object.fromEntries(LIEUX.map(([id, x, y]) => [id, [x, y]])),
-  troncons: TRONCONS.map(t => [t[0], t[1], t[2], +cout(t).toFixed(12)])};
+  troncons: TRONCONS.map(t => [t[0], t[1], t[2], cout(t)])};
 
 // ---------------------------------------------------------------------------
 // 2. Apport d'une ligne ouverte (bloc 032, enveloppe de daily)

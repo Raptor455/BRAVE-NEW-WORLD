@@ -25,6 +25,7 @@ const AUTO_DISTANCE_KM := 3.5   # une armée plus proche est déjà au dépôt
 const LIVRE := "livre"
 const PERDU := "perdu"          # ligne coupée à l'arrivée : chariots pris
 const RENDU := "rendu"          # armée disparue : la charge rentre au dépôt
+const ATTEND := "attend"        # armée embarquée : le convoi attend qu'elle débarque
 
 static func preparer(monde) -> void:
 	monde.etat["lignes"] = {}
@@ -35,7 +36,7 @@ static func pas(_monde) -> void:
 # ---- Ligne d'une armée ----
 
 # Voisins de chaque lieu, dans l'ordre des tronçons : [voisin, km, coût en jours].
-# Les tronçons de mer et ceux qui sont fermés n'y entrent pas.
+# Ne filtre rien : l'appelant ne passe que les tronçons de terre ouverts (ni mer ni col fermé).
 static func voisins_depuis_troncons(troncons: Array) -> Dictionary:
 	var v := {}
 	for t in troncons:
@@ -85,7 +86,7 @@ static func _dijkstra(lieux: Dictionary, voisins: Dictionary, departs: Array) ->
 				_empiler(tas, [c, rang[e[0]], e[0]])
 	return {"dist": dist, "prec": prec, "km": km}
 
-# situation : "chez_soi", "par_mer" ou "" (ailleurs).
+# situation : "chez_soi", "par_mer", "aucune" (armée embarquée, en garnison, en renfort) ou "" (ailleurs).
 # sources : villes amies qui peuvent nourrir (à soi, pas coloniales, pas assiégées par un autre).
 # hostiles : villes hostiles. menaces : lieux_menaces().
 # Rend {etat: chez_soi | par_mer | ouverte | coupee} et, ouverte, depuis, km, chemin (de la source à l'armée).
@@ -100,7 +101,11 @@ static func chercher_ligne(situation: String, graphe: Dictionary, position: Arra
 		var p: Array = lieux[id]
 		if sources.has(id) and d.dist.has(id) and _distance(p, position) < LIGNE_KM:
 			candidates.append(id)
-	candidates.sort_custom(func(a, b): return d.dist[a] < d.dist[b])
+	var rang := {}
+	for id in lieux:
+		rang[id] = rang.size()
+	# Tri stable comme en JS : à coût égal, l'ordre des lieux départage.
+	candidates.sort_custom(func(a, b): return d.dist[a] < d.dist[b] or (d.dist[a] == d.dist[b] and rang[a] < rang[b]))
 	for n in candidates.slice(0, CANDIDATES):
 		var chemin := []
 		var total := 0.0
@@ -139,10 +144,11 @@ static func charge_de_convoi(stock: float, demande: float, route: bool) -> float
 		return 0.0
 	return minf(minf(stock, demande), CONVOI_CHARGE)
 
-# Envoi d'office d'un dépôt vers l'armée désignée, après la production du jour.
-static func envoi_automatique(capacite: float, vivres: float, stock: float, distance: float, en_route: bool) -> float:
+# Envoi d'office d'un dépôt vers l'armée désignée (à terre), après la production du jour.
+static func envoi_automatique(capacite: float, vivres: float, stock: float, distance: float, en_route: bool,
+		route := true) -> float:
 	var manque := capacite - vivres
-	if en_route or distance <= AUTO_DISTANCE_KM or stock < AUTO_STOCK \
+	if not route or en_route or distance <= AUTO_DISTANCE_KM or stock < AUTO_STOCK \
 			or manque < minf(AUTO_MANQUE, capacite * AUTO_PART):
 		return 0.0
 	return charge_de_convoi(stock, manque, true)
@@ -156,6 +162,7 @@ static func duree_de_convoi(troncons: Array) -> float:
 	return jours
 
 # Livraison : l'armée prend ce qu'elle peut porter, un reste de 10 rations et plus rentre au dépôt.
+# Si le dépôt n'existe plus, l'appelant ignore le stock rendu.
 static func livraison(charge: float, vivres: float, capacite: float, stock: float, capacite_depot: float) -> Dictionary:
 	var pris := minf(charge, capacite - vivres)
 	var reste := charge - pris
@@ -164,10 +171,20 @@ static func livraison(charge: float, vivres: float, capacite: float, stock: floa
 	return {"vivres": vivres + pris, "stock": stock}
 
 # Seule l'arrivée compte : le convoi ne se déplace pas sur la carte, il est jugé à sa date.
-static func sort_a_l_arrivee(armee_presente: bool, ligne_ouverte: bool) -> String:
-	if not armee_presente:
+# ligne : résultat de chercher_ligne() pour l'armée ce jour-là ; null si l'armée a disparu.
+# Livré si l'armée est chez elle, ravitaillée par mer, ou reliée à CE dépôt ; ATTEND si
+# elle est embarquée ; perdu si sa ligne est coupée ou part d'une autre ville.
+static func sort_a_l_arrivee(ligne, depot: String) -> String:
+	if ligne == null:
 		return RENDU
-	return LIVRE if ligne_ouverte else PERDU
+	match ligne["etat"]:
+		"chez_soi", "par_mer":
+			return LIVRE
+		"aucune":
+			return ATTEND
+		"ouverte":
+			return LIVRE if ligne["depuis"] == depot else PERDU
+	return PERDU
 
 # ---- Réseau des relais : lieux reliés, isolés, verrous ----
 
