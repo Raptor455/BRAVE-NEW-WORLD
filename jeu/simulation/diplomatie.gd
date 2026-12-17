@@ -118,6 +118,25 @@ static func faveurs_de(monde, compagnie: String) -> Dictionary:
 		r[c] = {"n": n, "niveau": niveau_faveur(n), "texte": T.NIVEAUX_FAVEUR[niveau_faveur(n)]}
 	return r
 
+# Motifs de guerre de s contre o connus du domaine : motifs datés (Restauration…)
+# et secours d'un allié en guerre contre o. Les revendications, villes perdues
+# et frontières viendront de l'IA et des sièges.
+static func motifs(e: Dictionary, s: String, o: String) -> Array:
+	var L := []
+	for m in e.motifs:
+		if m.s == s and m.o == o and m.fin > e.jour:
+			L.append({"fort": true, "texte": m.texte})
+	for x in allies(e, s):
+		if x != o and en_guerre(e, x, o):
+			L.append({"fort": true, "texte": T.SECOURIR % T.le(x)})
+	return L
+
+# Ce que coûterait à a une déclaration de guerre à b : {reputation, mefiance, texte}.
+# Lu par la commande declarer_guerre et par l'écran de diplomatie.
+static func cout_guerre_de(monde, a: String, b: String) -> Dictionary:
+	var e: Dictionary = monde.etat["diplomatie"]
+	return cout_guerre(relation(e, a, b), treve(e, a, b), e.noms_treves.get(cle(a, b), ""), motifs(e, a, b))
+
 # Pour l'écran Compagnie (contrat de compagnie_table.gd) : faveur auprès de
 # chaque couronne, par nom de pays.
 static func vue_compagnie(monde, id: String) -> Dictionary:

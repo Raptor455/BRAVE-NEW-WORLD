@@ -20,7 +20,7 @@ Rangées dans `guerres.json` (données lisibles, textes en français). Chaque é
 
 | Date | Événement | Effet |
 |---|---|---|
-| départ | cessez-le-feu d'avril 1607 | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1609 |
+| départ | suspension d'armes d'avril 1607 | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1609 |
 | 25 mars 1609 | succession de Clèves-Juliers | fait noté |
 | 9 avril 1609 | trêve de Douze Ans | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1621 |
 | 14 mai 1610 | assassinat d'Henri IV | fait noté |
@@ -45,7 +45,7 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 
 ## Choix faits (petits, réversibles)
 
-- La trêve de Douze Ans finit à sa vraie date (9 avril 1621, jour 5 078) et non au 1er mars 1621 comme l'ancien jeu ; l'armistice de 1607 est une trêve à part jusqu'en 1609.
+- La trêve de Douze Ans finit à sa vraie date (9 avril 1621, jour 5 078) et non au 1er mars 1621 comme l'ancien jeu ; l'armistice de 1607 (« suspension d'armes », féminin pour les textes « la … ») est une trêve à part jusqu'en 1609.
 - Les motifs reconnus du temps 1 sont les motifs datés et le secours d'un allié en guerre. Les revendications, villes perdues et frontières viendront de l'IA et des sièges (temps 2).
 - L'ordinateur et le joueur passent par les mêmes commandes ; l'ordinateur signe « ia ». Les maîtres des couronnes (`maitres`) seront remplis par le mode couronne.
 - Les ligues, neutralités et embargos du bloc 171 ne sont pas portés (l'inventaire demande trois clauses au plus : à reprendre avec le mode couronne).
