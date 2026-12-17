@@ -77,7 +77,7 @@ static func preparer(monde) -> void:
 static func pas(monde) -> void:
 	if not Temps.nouveau_jour(monde):
 		return
-	var fiches: Dictionary = monde.etat["ravitaillement"]["armees"]
+	var fiches := _fiches(monde)
 	for id in fiches.keys():
 		if Troupes.armee(monde, id).is_empty():
 			fiches.erase(id)
@@ -89,9 +89,22 @@ static func pas(monde) -> void:
 static func preparer_armee(monde, id: String) -> void:
 	_fiche(monde, id)
 
-# Fiche de vivres d'une armée, créée pleine si elle manque.
+# Fiches de toutes les armées (tolère une partie sauvegardée avant ce branchement).
+static func _fiches(monde) -> Dictionary:
+	var e: Dictionary = monde.etat.get_or_add("ravitaillement", {})
+	return e.get_or_add("armees", {})
+
+# Fiche lue sans rien écrire : une armée sans fiche se lit pleine, avec bagages.
+static func _lire(monde, id: String) -> Dictionary:
+	var f: Dictionary = monde.etat.get("ravitaillement", {}).get("armees", {}).get(id, {})
+	if not f.is_empty():
+		return f
+	var n: int = Troupes.armee(monde, id).get("regiments", []).size()
+	return {"vivres": capacite(n, true), "bagages": true, "affamee": false, "pertes": 0.0}
+
+# Fiche de vivres d'une armée, créée pleine si elle manque (seulement depuis pas et les ordres).
 static func _fiche(monde, id: String) -> Dictionary:
-	var fiches: Dictionary = monde.etat["ravitaillement"]["armees"]
+	var fiches := _fiches(monde)
 	if not fiches.has(id):
 		var n: int = Troupes.armee(monde, id).get("regiments", []).size()
 		fiches[id] = {"vivres": capacite(n, true), "bagages": true, "affamee": false, "pertes": 0.0}
@@ -116,6 +129,8 @@ static func _journee(monde, id: String, saison: String) -> void:
 	f["pertes"] = pertes
 	if pertes > 0.0:
 		Troupes.pertes(monde, id, pertes)
+		if Troupes.armee(monde, id).is_empty():
+			_fiches(monde).erase(id)
 
 # Où en est l'armée, vu des autres domaines. En attendant le branchement de la marche
 # (position en route, tronçon, col, fatigue, allure) et de la mer, l'armée est à son
@@ -139,21 +154,21 @@ static func _train(_monde, _camp: String) -> String:
 # ---- Lu par les autres domaines et l'affichage ----
 
 static func vivres(monde, id: String) -> float:
-	return float(_fiche(monde, id)["vivres"]) if not Troupes.armee(monde, id).is_empty() else 0.0
+	return float(_lire(monde, id)["vivres"]) if not Troupes.armee(monde, id).is_empty() else 0.0
 
 static func jours(monde, id: String) -> int:
 	return jours_de_vivres(Troupes.armee(monde, id).get("regiments", []).size(), vivres(monde, id))
 
 # Lu par les troupes (moral, mutinerie) : l'armée n'avait plus de vivres au dernier relevé.
 static func affamee(monde, id: String) -> bool:
-	return bool(monde.etat["ravitaillement"]["armees"].get(id, {}).get("affamee", false))
+	return bool(_lire(monde, id)["affamee"])
 
 # Hommes perdus d'usure au dernier relevé (moral : pertes du jour).
 static func pertes_du_jour(monde, id: String) -> float:
-	return float(monde.etat["ravitaillement"]["armees"].get(id, {}).get("pertes", 0.0))
+	return float(_lire(monde, id)["pertes"])
 
 static func bagages(monde, id: String) -> bool:
-	return bool(monde.etat["ravitaillement"]["armees"].get(id, {}).get("bagages", true))
+	return bool(_lire(monde, id)["bagages"])
 
 # Pour l'écran Compagnie : jours de vivres de toutes les armées de la compagnie id.
 static func vue_compagnie(monde, id: String) -> Dictionary:

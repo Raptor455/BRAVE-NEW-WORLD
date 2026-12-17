@@ -43,8 +43,7 @@ func test_chez_soi_rien_ne_se_perd() -> void:
 	egal(R.jours(p.monde, sully), 35, "Sully chez lui garde ses vivres :")
 	verifier(not R.affamee(p.monde, sully), "Sully n'a pas faim")
 	egal(R.pertes_du_jour(p.monde, sully), 0.0, "Pas d'usure chez soi :")
-	verifier(Troupes.effectif(p.monde, sully) >= hommes - 1e-6 or Troupes.moral(p.monde, sully) < 35.0,
-		"Pas de pertes d'usure chez soi")
+	verifier(Troupes.effectif(p.monde, sully) >= hommes - 1e-6, "Pas de pertes d'usure chez soi")
 
 func test_hors_de_ses_terres_l_armee_fond() -> void:
 	var p := Partie.new(1)
@@ -58,6 +57,7 @@ func test_hors_de_ses_terres_l_armee_fond() -> void:
 	verifier(absf(R.vivres(p.monde, id) - (plein - n)) < 1e-6, "Un jour au printemps : une ration par régiment (%.2f)" % R.vivres(p.monde, id))
 	verifier(R.pertes_du_jour(p.monde, id) > 0.0, "Usure du premier jour")
 	p.jouer(35 * JOUR)
+	verifier(not Troupes.armee(p.monde, id).is_empty(), "L'armée tient encore après 36 jours")
 	if Troupes.armee(p.monde, id).is_empty():
 		return
 	verifier(R.affamee(p.monde, id), "Après 36 jours, plus de vivres")
@@ -84,7 +84,9 @@ func test_vue_compagnie() -> void:
 	var p := Partie.new(1)
 	egal(R.vue_compagnie(p.monde, "c1"), {}, "Sans troupe, rien à montrer :")
 	var id := Troupes.creer_armee(p.monde, "c1", "Compagnie", "amiens", {"piquiers": 2})
+	var avant: Dictionary = p.monde.etat["ravitaillement"].duplicate(true)
 	egal(R.vue_compagnie(p.monde, "c1"), {"vivres": 35}, "Une compagnie neuve :")
+	egal(p.monde.etat["ravitaillement"], avant, "Lire l'écran n'écrit rien :")
 	verifier(id != "", "Armée de compagnie créée")
 
 func test_reprise_apres_sauvegarde() -> void:
@@ -100,3 +102,9 @@ func test_reprise_apres_sauvegarde() -> void:
 	reprise.jouer(50 * JOUR - (21 * JOUR + 5))
 	egal(reprise.monde.etat["ravitaillement"], suivie.monde.etat["ravitaillement"], "Ravitaillement après reprise :")
 	egal(reprise.monde.etat["troupes"], suivie.monde.etat["troupes"], "Troupes après reprise :")
+
+func test_sauvegarde_d_avant_le_branchement() -> void:
+	var p := Partie.new(2)
+	p.monde.etat["ravitaillement"] = {}
+	p.jouer(2 * JOUR)
+	verifier(p.monde.etat["ravitaillement"]["armees"].size() > 0, "Les fiches se recréent au relevé")
