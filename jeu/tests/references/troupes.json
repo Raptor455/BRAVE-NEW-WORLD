@@ -1,0 +1,283 @@
+{
+ "version": 1,
+ "domaine": "troupes",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/troupes.cjs",
+ "regles": {
+  "types": {
+   "origine": ["002 : UT, TRAIN","075 : menScale","168 : effScale"],
+   "mode": "code",
+   "note": "Effectif plein d’un régiment en 1607 (hommes), prix de levée (or), jours de levée selon le genre, compagnie de place (garnison).",
+   "cas": [
+    {"nom":"piquiers","entree":{"type":"piquiers"},"attendu":{"hommes":1200,"prix":45,"jours_de_levee":20,"garnison":false}},
+    {"nom":"mousquet","entree":{"type":"mousquet"},"attendu":{"hommes":1200,"prix":55,"jours_de_levee":20,"garnison":false}},
+    {"nom":"arquebuse","entree":{"type":"arquebuse"},"attendu":{"hommes":1200,"prix":45,"jours_de_levee":20,"garnison":false}},
+    {"nom":"tercio","entree":{"type":"tercio"},"attendu":{"hommes":1500,"prix":85,"jours_de_levee":20,"garnison":false}},
+    {"nom":"enfants","entree":{"type":"enfants"},"attendu":{"hommes":600,"prix":35,"jours_de_levee":15,"garnison":false}},
+    {"nom":"cuirass","entree":{"type":"cuirass"},"attendu":{"hommes":500,"prix":75,"jours_de_levee":25,"garnison":false}},
+    {"nom":"reitres","entree":{"type":"reitres"},"attendu":{"hommes":500,"prix":65,"jours_de_levee":25,"garnison":false}},
+    {"nom":"chevleg","entree":{"type":"chevleg"},"attendu":{"hommes":600,"prix":60,"jours_de_levee":25,"garnison":false}},
+    {"nom":"dragons","entree":{"type":"dragons"},"attendu":{"hommes":600,"prix":55,"jours_de_levee":20,"garnison":false}},
+    {"nom":"canleg","entree":{"type":"canleg"},"attendu":{"hommes":48,"prix":90,"jours_de_levee":45,"garnison":false}},
+    {"nom":"canlourd","entree":{"type":"canlourd"},"attendu":{"hommes":64,"prix":140,"jours_de_levee":45,"garnison":false}},
+    {"nom":"guerriers","entree":{"type":"guerriers"},"attendu":{"hommes":600,"prix":35,"jours_de_levee":15,"garnison":false}},
+    {"nom":"tireurs","entree":{"type":"tireurs"},"attendu":{"hommes":600,"prix":45,"jours_de_levee":15,"garnison":false}},
+    {"nom":"cgarn","entree":{"type":"cgarn"},"attendu":{"hommes":240,"prix":54,"jours_de_levee":20,"garnison":true}},
+    {"nom":"cpresidio","entree":{"type":"cpresidio"},"attendu":{"hommes":240,"prix":76,"jours_de_levee":20,"garnison":true}},
+    {"nom":"milice","entree":{"type":"milice"},"attendu":{"hommes":120,"prix":26,"jours_de_levee":20,"garnison":true}},
+    {"nom":"cfranche","entree":{"type":"cfranche"},"attendu":{"hommes":120,"prix":12,"jours_de_levee":20,"garnison":false}}
+   ]
+  },
+  "levee": {
+   "origine": ["020 : daily, file S.q"],
+   "mode": "code",
+   "note": "Une ville lève un régiment à la fois. Chaque jour la file perd un jour ; à zéro, le régiment paraît si la ville est encore tenue, sinon la levée est perdue.",
+   "cas": [
+    {"nom":"piquiers, 20 jours restants","entree":{"type":"piquiers","jours_restants":20,"ville_tenue":true},"attendu":{"jours_ecoules":20,"levee":true}},
+    {"nom":"piquiers, 1 jour restant","entree":{"type":"piquiers","jours_restants":1,"ville_tenue":true},"attendu":{"jours_ecoules":1,"levee":true}},
+    {"nom":"piquiers, 1 jour restant, ville perdue","entree":{"type":"piquiers","jours_restants":1,"ville_tenue":false},"attendu":{"jours_ecoules":1,"levee":false}},
+    {"nom":"cuirass, 25 jours restants","entree":{"type":"cuirass","jours_restants":25,"ville_tenue":true},"attendu":{"jours_ecoules":25,"levee":true}},
+    {"nom":"dragons, 2 jours restants","entree":{"type":"dragons","jours_restants":2,"ville_tenue":true},"attendu":{"jours_ecoules":2,"levee":true}},
+    {"nom":"canlourd, 45 jours restants","entree":{"type":"canlourd","jours_restants":45,"ville_tenue":true},"attendu":{"jours_ecoules":45,"levee":true}},
+    {"nom":"enfants, 15 jours restants","entree":{"type":"enfants","jours_restants":15,"ville_tenue":true},"attendu":{"jours_ecoules":15,"levee":true}}
+   ]
+  },
+  "moral_du_jour": {
+   "origine": ["031 : daily, moral"],
+   "mode": "code",
+   "note": "Cible = 65 − 10 si fatigue > 60 + 4 au camp fortifié + 3 par étoile du général (−5 sans général) ± 12 aimé/impopulaire + 5 chez soi + 5 en garnison − 25 affamée (sauf armée de place) − 15 solde impayée − 10 l’hiver hors de ses terres − 8 dans un col − 8 si les pertes du jour dépassent 1 % des hommes ; armée de place au moins 55 ; bornée entre 5 et 95. garnison = armée de campagne à l’abri en ville ; armee_de_place = garnison permanente d’une ville. Traits sans général : sans effet. Le moral va vers la cible d’au plus 2 points par jour. pertes_du_jour et regiments (de 1 200 hommes) donnent la part des pertes.",
+   "cas": [
+    {"nom":"au repos, sans général","entree":{"moral":65,"etoiles":null,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"général 2 étoiles","entree":{"moral":65,"etoiles":2,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"général 5 étoiles, aimé","entree":{"moral":65,"etoiles":5,"traits":["aime"],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"général impopulaire","entree":{"moral":65,"etoiles":1,"traits":["impop"],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"général 0 étoile","entree":{"moral":65,"etoiles":0,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":65}},
+    {"nom":"fatigue 61","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":61,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"fatigue 60 (pas encore)","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":60,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"camp fortifié","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":true,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"chez soi","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":true,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"en garnison chez soi","entree":{"moral":40,"etoiles":null,"traits":[],"fatigue":0,"camp":false,"chez_soi":true,"garnison":true,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":42}},
+    {"nom":"en garnison, affamée","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":true,"affamee":true,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"armée de place : plancher 55","entree":{"moral":30,"etoiles":null,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":true,"affamee":true,"solde_impayee":true,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":true},"attendu":{"moral":32}},
+    {"nom":"armée de place affamée : pas de −25","entree":{"moral":70,"etoiles":null,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":true,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":true},"attendu":{"moral":68}},
+    {"nom":"traits sans général","entree":{"moral":65,"etoiles":null,"traits":["aime"],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"affamée","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":true,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"solde impayée","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":true,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"hiver hors de ses terres","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Hiver","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"hiver chez soi","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":true,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Hiver","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"dans un col","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":true,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"pertes du jour 1 % (pas encore)","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":120,"regiments":10,"armee_de_place":false},"attendu":{"moral":67}},
+    {"nom":"pertes du jour au-dessus de 1 %","entree":{"moral":65,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":121,"regiments":10,"armee_de_place":false},"attendu":{"moral":63}},
+    {"nom":"tout va mal : plancher 5","entree":{"moral":10,"etoiles":0,"traits":["impop"],"fatigue":80,"camp":false,"chez_soi":false,"garnison":false,"affamee":true,"solde_impayee":true,"saison":"Hiver","col":true,"pertes_du_jour":500,"regiments":10,"armee_de_place":false},"attendu":{"moral":8}},
+    {"nom":"tout va bien : plafond 95","entree":{"moral":94,"etoiles":5,"traits":["aime"],"fatigue":0,"camp":true,"chez_soi":true,"garnison":true,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":true},"attendu":{"moral":95}},
+    {"nom":"remonte de 2 au plus","entree":{"moral":30,"etoiles":3,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":32}},
+    {"nom":"remonte de moins de 2","entree":{"moral":67,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":68}},
+    {"nom":"descend de 2 au plus","entree":{"moral":90,"etoiles":null,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":88}},
+    {"nom":"moral fractionnaire","entree":{"moral":47.35,"etoiles":2,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":49.35}},
+    {"nom":"moral au-dessus de la cible de 1,5","entree":{"moral":69.5,"etoiles":1,"traits":[],"fatigue":0,"camp":false,"chez_soi":false,"garnison":false,"affamee":false,"solde_impayee":false,"saison":"Printemps","col":false,"pertes_du_jour":0,"regiments":10,"armee_de_place":false},"attendu":{"moral":68}}
+   ]
+  },
+  "desertion": {
+   "origine": ["031 : daily, désertions"],
+   "mode": "code",
+   "note": "Sous 35 de moral, chaque régiment perd (35 − moral) × 0,04 % de ses hommes par jour (moitié avec un général aimé). Un régiment sous 10 % de son effectif plein est dissous. Message au joueur tous les dix jours si au moins 20 hommes sont partis.",
+   "cas": [
+    {"nom":"moral 35 : personne ne part","entree":{"moral":35,"aime":false,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1200,1200],"dissoute":false,"message":false}},
+    {"nom":"moral 34","entree":{"moral":34,"aime":false,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1199.52,1199.52],"dissoute":false,"message":false}},
+    {"nom":"moral 30","entree":{"moral":30,"aime":false,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1197.6,1197.6],"dissoute":false,"message":false}},
+    {"nom":"moral 10","entree":{"moral":10,"aime":false,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1188,1188],"dissoute":false,"message":false}},
+    {"nom":"moral 0","entree":{"moral":0,"aime":false,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1183.2,1183.2],"dissoute":false,"message":false}},
+    {"nom":"moral 0, général aimé","entree":{"moral":0,"aime":true,"regiments":[1200,1200],"type":"piquiers","jour":1},"attendu":{"hommes":[1191.6,1191.6],"dissoute":false,"message":false}},
+    {"nom":"moral 20, cuirassiers","entree":{"moral":20,"aime":false,"regiments":[500,480],"type":"cuirass","jour":1},"attendu":{"hommes":[497,477.12],"dissoute":false,"message":false}},
+    {"nom":"moral 0, régiment presque vide","entree":{"moral":0,"aime":false,"regiments":[1200,121],"type":"piquiers","jour":1},"attendu":{"hommes":[1183.2],"dissoute":false,"message":false}},
+    {"nom":"moral 0, dernier régiment presque vide","entree":{"moral":0,"aime":false,"regiments":[121],"type":"piquiers","jour":1},"attendu":{"hommes":[],"dissoute":true,"message":true}},
+    {"nom":"message tous les dix jours","entree":{"moral":0,"aime":false,"regiments":[1200,1200,1200,1200,1200,1200,1200,1200,1200,1200],"type":"piquiers","jour":30},"attendu":{"hommes":[1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2],"dissoute":false,"message":true}},
+    {"nom":"pas de message les autres jours","entree":{"moral":0,"aime":false,"regiments":[1200,1200,1200,1200,1200,1200,1200,1200,1200,1200],"type":"piquiers","jour":31},"attendu":{"hommes":[1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2,1183.2],"dissoute":false,"message":false}}
+   ]
+  },
+  "mutinerie": {
+   "origine": ["053 : daily, mutineries"],
+   "mode": "code",
+   "note": "Sous 20 de moral, sans solde ou sans vivres, 8 % de risque par jour. L’armée mutinée s’arrête, perd 0,3 de moral et 0,3 % des hommes par jour, jusqu’à ce que le moral dépasse 40. L’ordinateur décime une fois sur deux (−10 % d’hommes, +15 de moral), pas un autre joueur humain. Les armées de place et les flottes ne se mutinent pas (elles ne sont pas évaluées). tirages = valeurs successives du hasard.",
+   "cas": [
+    {"nom":"éclate : moral 15, solde impayée, tirage 0,05","entree":{"moral":15,"joueur":true,"ordinateur":false,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[0.05],"regiments":4},"attendu":{"moral":15,"mutinee":true,"arretee":true,"hommes":[1200,1200,1200,1200],"pause":true,"tirages_restants":0}},
+    {"nom":"n’éclate pas : tirage 0,08","entree":{"moral":15,"joueur":true,"ordinateur":false,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[0.08],"regiments":4},"attendu":{"moral":15,"mutinee":false,"arretee":false,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"n’éclate pas : moral 20","entree":{"moral":20,"joueur":true,"ordinateur":false,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[],"regiments":4},"attendu":{"moral":20,"mutinee":false,"arretee":false,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"n’éclate pas : payée et nourrie","entree":{"moral":15,"joueur":true,"ordinateur":false,"mutinee":false,"affamee":false,"solde_impayee":false,"tirages":[],"regiments":4},"attendu":{"moral":15,"mutinee":false,"arretee":false,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"éclate : affamée mais payée","entree":{"moral":15,"joueur":true,"ordinateur":false,"mutinee":false,"affamee":true,"solde_impayee":false,"tirages":[0.05],"regiments":4},"attendu":{"moral":15,"mutinee":true,"arretee":true,"hommes":[1200,1200,1200,1200],"pause":true,"tirages_restants":0}},
+    {"nom":"ordinateur : éclate puis décime (tirage 0,3)","entree":{"moral":15,"joueur":false,"ordinateur":true,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[0.05,0.3],"regiments":4},"attendu":{"moral":30,"mutinee":false,"arretee":true,"hommes":[1080,1080,1080,1080],"pause":false,"tirages_restants":0}},
+    {"nom":"ordinateur : éclate et reste mutinée (tirage 0,6)","entree":{"moral":15,"joueur":false,"ordinateur":true,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[0.05,0.6],"regiments":4},"attendu":{"moral":15,"mutinee":true,"arretee":true,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"autre joueur humain : éclate, pas de décimation","entree":{"moral":15,"joueur":false,"ordinateur":false,"mutinee":false,"affamee":false,"solde_impayee":true,"tirages":[0.05],"regiments":4},"attendu":{"moral":15,"mutinee":true,"arretee":true,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"mutinée, moral 15 : s’use","entree":{"moral":15,"joueur":true,"ordinateur":false,"mutinee":true,"affamee":false,"solde_impayee":true,"tirages":[],"regiments":4},"attendu":{"moral":14.7,"mutinee":true,"arretee":true,"hommes":[1196.4,1196.4,1196.4,1196.4],"pause":false,"tirages_restants":0}},
+    {"nom":"mutinée, moral 40 : s’use encore","entree":{"moral":40,"joueur":true,"ordinateur":false,"mutinee":true,"affamee":false,"solde_impayee":true,"tirages":[],"regiments":4},"attendu":{"moral":39.7,"mutinee":true,"arretee":true,"hommes":[1196.4,1196.4,1196.4,1196.4],"pause":false,"tirages_restants":0}},
+    {"nom":"mutinée, moral 41 : s’éteint","entree":{"moral":41,"joueur":true,"ordinateur":false,"mutinee":true,"affamee":false,"solde_impayee":true,"tirages":[],"regiments":4},"attendu":{"moral":41,"mutinee":false,"arretee":false,"hommes":[1200,1200,1200,1200],"pause":false,"tirages_restants":0}},
+    {"nom":"mutinée, moral 0,2","entree":{"moral":0.2,"joueur":true,"ordinateur":false,"mutinee":true,"affamee":false,"solde_impayee":true,"tirages":[],"regiments":4},"attendu":{"moral":0,"mutinee":true,"arretee":true,"hommes":[1196.4,1196.4,1196.4,1196.4],"pause":false,"tirages_restants":0}}
+   ]
+  },
+  "remedes": {
+   "origine": ["053 : donativum, decimate"],
+   "mode": "code",
+   "note": "Donativum : max(20, 4 × régiments) or, +20 de moral (plafond 100), fin de la mutinerie ; refusé si le trésor ne suffit pas. Décimation : −10 % d’hommes (régiments sous 10 % dissous), +15 de moral, fin de la mutinerie, le général perd le trait « aimé ».",
+   "cas": [
+    {"nom":"donativum, 4 régiments, 100 or, moral 15","entree":{"remede":"donativum","regiments":[1200,1200,1200,1200],"or":100,"moral":15,"general_aime":false},"attendu":{"or":80,"moral":35,"mutinee":false,"hommes":[1200,1200,1200,1200],"general_aime":false}},
+    {"nom":"donativum, 8 régiments, 100 or, moral 15","entree":{"remede":"donativum","regiments":[1200,1200,1200,1200,1200,1200,1200,1200],"or":100,"moral":15,"general_aime":false},"attendu":{"or":68,"moral":35,"mutinee":false,"hommes":[1200,1200,1200,1200,1200,1200,1200,1200],"general_aime":false}},
+    {"nom":"donativum, 8 régiments, 31 or, moral 15","entree":{"remede":"donativum","regiments":[1200,1200,1200,1200,1200,1200,1200,1200],"or":31,"moral":15,"general_aime":false},"attendu":{"or":31,"moral":15,"mutinee":true,"hommes":[1200,1200,1200,1200,1200,1200,1200,1200],"general_aime":false}},
+    {"nom":"donativum, 2 régiments, 100 or, moral 90","entree":{"remede":"donativum","regiments":[1200,1200],"or":100,"moral":90,"general_aime":false},"attendu":{"or":80,"moral":100,"mutinee":false,"hommes":[1200,1200],"general_aime":false}},
+    {"nom":"décimation, 4 régiments, 0 or, moral 15","entree":{"remede":"decimation","regiments":[1200,1200,1200,1200],"or":0,"moral":15,"general_aime":false},"attendu":{"or":0,"moral":30,"mutinee":false,"hommes":[1080,1080,1080,1080],"general_aime":false}},
+    {"nom":"décimation, 3 régiments, 0 or, moral 95","entree":{"remede":"decimation","regiments":[1200,1200,1200],"or":0,"moral":95,"general_aime":false},"attendu":{"or":0,"moral":100,"mutinee":false,"hommes":[1080,1080,1080],"general_aime":false}},
+    {"nom":"décimation, 2 régiments, 0 or, moral 15, général aimé","entree":{"remede":"decimation","regiments":[1200,130],"or":0,"moral":15,"general_aime":true},"attendu":{"or":0,"moral":30,"mutinee":false,"hommes":[1080],"general_aime":false}}
+   ]
+  },
+  "apres_bataille": {
+   "origine": ["031 : applyResult"],
+   "mode": "code",
+   "note": "Vainqueur +18, vaincu −25 ; les autres armées du camp vainqueur +3, du camp vaincu −4 ; borné entre 0 et 100.",
+   "cas": [
+    {"nom":"vainqueur 65, vaincu 65, voisins 65","entree":{"vainqueur":65,"vaincu":65,"autre_armee_du_vainqueur":65,"autre_armee_du_vaincu":65,"armee_d_un_tiers":65},"attendu":{"vainqueur":83,"vaincu":40,"autre_armee_du_vainqueur":68,"autre_armee_du_vaincu":61,"armee_d_un_tiers":65}},
+    {"nom":"vainqueur 90, vaincu 20","entree":{"vainqueur":90,"vaincu":20,"autre_armee_du_vainqueur":50,"autre_armee_du_vaincu":50,"armee_d_un_tiers":65},"attendu":{"vainqueur":100,"vaincu":0,"autre_armee_du_vainqueur":53,"autre_armee_du_vaincu":46,"armee_d_un_tiers":65}},
+    {"nom":"vainqueur 50,5, vaincu 24,5","entree":{"vainqueur":50.5,"vaincu":24.5,"autre_armee_du_vainqueur":99,"autre_armee_du_vaincu":2,"armee_d_un_tiers":65},"attendu":{"vainqueur":68.5,"vaincu":0,"autre_armee_du_vainqueur":100,"autre_armee_du_vaincu":0,"armee_d_un_tiers":65}}
+   ]
+  },
+  "repli": {
+   "origine": ["023 : retreat","031 : retreat"],
+   "mode": "code",
+   "note": "Le vaincu qui se replie perd 8 % de ses hommes (dissolution comptée à ce moment), ramenés à 3 % avec un général prudent, et 8 de moral ; sous 30 de moral, encore 5 % des hommes.",
+   "cas": [
+    {"nom":"moral 65, 2 régiments","entree":{"moral":65,"regiments":[1200,1200],"prudent":false},"attendu":{"moral":57,"hommes":[1104,1104],"dissoute":false}},
+    {"nom":"moral 37.9, 2 régiments","entree":{"moral":37.9,"regiments":[1200,600],"prudent":false},"attendu":{"moral":29.9,"hommes":[1048.8,524.4],"dissoute":false}},
+    {"nom":"moral 38, 2 régiments","entree":{"moral":38,"regiments":[1200,600],"prudent":false},"attendu":{"moral":30,"hommes":[1104,552],"dissoute":false}},
+    {"nom":"moral 20, 3 régiments","entree":{"moral":20,"regiments":[1200,140,131],"prudent":false},"attendu":{"moral":12,"hommes":[1048.8,122.36],"dissoute":false}},
+    {"nom":"moral 5, 1 régiment","entree":{"moral":5,"regiments":[500],"prudent":false},"attendu":{"moral":0,"hommes":[437],"dissoute":false}},
+    {"nom":"moral 65, 2 régiments, général prudent","entree":{"moral":65,"regiments":[1200,1200],"prudent":true},"attendu":{"moral":57,"hommes":[1164,1164],"dissoute":false}},
+    {"nom":"moral 20, 3 régiments, général prudent","entree":{"moral":20,"regiments":[1200,140,128],"prudent":true},"attendu":{"moral":12,"hommes":[1105.8,129.01],"dissoute":false}}
+   ]
+  },
+  "renfort": {
+   "origine": ["031 : moveUnit"],
+   "mode": "code",
+   "note": "Un régiment qui rejoint une armée apporte son moral : moyenne pondérée par les hommes.",
+   "cas": [
+    {"nom":"armée 6000 h à 65, régiment 1200 h à 65","entree":{"moral_armee":65,"hommes_armee":6000,"moral_regiment":65,"hommes_regiment":1200},"attendu":{"moral":65}},
+    {"nom":"armée 6000 h à 80, régiment 1200 h à 30","entree":{"moral_armee":80,"hommes_armee":6000,"moral_regiment":30,"hommes_regiment":1200},"attendu":{"moral":71.66666666666667}},
+    {"nom":"armée 1200 h à 40, régiment 1500 h à 90","entree":{"moral_armee":40,"hommes_armee":1200,"moral_regiment":90,"hommes_regiment":1500},"attendu":{"moral":67.77777777777777}},
+    {"nom":"armée 0 h à 70, régiment 1200 h à 30","entree":{"moral_armee":70,"hommes_armee":0,"moral_regiment":30,"hommes_regiment":1200},"attendu":{"moral":30}},
+    {"nom":"armée 3000 h à 50, régiment 0 h à 50","entree":{"moral_armee":50,"hommes_armee":3000,"moral_regiment":50,"hommes_regiment":0},"attendu":{"moral":50}}
+   ]
+  },
+  "solde_impayee": {
+   "origine": ["031 : daily, solde impayée"],
+   "mode": "code",
+   "note": "À la clôture du mois, si la solde est impayée (voir economie.json, cloture_tresor), toutes les armées du camp perdent 10 de moral (plancher 0). Les mercenaires de l’Antiquité ne concernent pas 1607.",
+   "cas": [
+    {"nom":"armées à 65 et 40","entree":{"moraux":[65,40]},"attendu":{"moraux":[55,30],"autre_camp":65,"hommes":[[1200,1200],[1200,1200]]}},
+    {"nom":"armées à 8 et 100","entree":{"moraux":[8,100]},"attendu":{"moraux":[0,90],"autre_camp":65,"hommes":[[1200,1200],[1200,1200]]}}
+   ]
+  },
+  "plafond_ordinateur": {
+   "origine": ["168 : EFF_PLAFOND, effPlafond"],
+   "mode": "code",
+   "note": "Régiments de campagne que l’ordinateur peut avoir (compagnies de place et franches non comptées) ; moitié en plus en guerre ; null = sans plafond.",
+   "cas": [
+    {"nom":"esp","entree":{"puissance":"esp","en_guerre":false},"attendu":{"plafond":60}},
+    {"nom":"esp, en guerre","entree":{"puissance":"esp","en_guerre":true},"attendu":{"plafond":90}},
+    {"nom":"fra","entree":{"puissance":"fra","en_guerre":false},"attendu":{"plafond":30}},
+    {"nom":"fra, en guerre","entree":{"puissance":"fra","en_guerre":true},"attendu":{"plafond":45}},
+    {"nom":"hol","entree":{"puissance":"hol","en_guerre":false},"attendu":{"plafond":36}},
+    {"nom":"hol, en guerre","entree":{"puissance":"hol","en_guerre":true},"attendu":{"plafond":54}},
+    {"nom":"ang","entree":{"puissance":"ang","en_guerre":false},"attendu":{"plafond":18}},
+    {"nom":"ang, en guerre","entree":{"puissance":"ang","en_guerre":true},"attendu":{"plafond":27}},
+    {"nom":"por","entree":{"puissance":"por","en_guerre":false},"attendu":{"plafond":10}},
+    {"nom":"por, en guerre","entree":{"puissance":"por","en_guerre":true},"attendu":{"plafond":15}},
+    {"nom":"sue","entree":{"puissance":"sue","en_guerre":false},"attendu":{"plafond":18}},
+    {"nom":"sue, en guerre","entree":{"puissance":"sue","en_guerre":true},"attendu":{"plafond":27}},
+    {"nom":"dan","entree":{"puissance":"dan","en_guerre":false},"attendu":{"plafond":16}},
+    {"nom":"dan, en guerre","entree":{"puissance":"dan","en_guerre":true},"attendu":{"plafond":24}},
+    {"nom":"pol","entree":{"puissance":"pol","en_guerre":false},"attendu":{"plafond":null}},
+    {"nom":"pol, en guerre","entree":{"puissance":"pol","en_guerre":true},"attendu":{"plafond":null}}
+   ]
+  },
+  "dissolution": {
+   "origine": ["020 : cleanArmy"],
+   "mode": "code",
+   "note": "Un régiment est dissous quand il tombe sous 10 % de son effectif plein. Pour les canons légers, 48 × 0,1 vaut un peu plus de 4,8 en double précision : 4,8 hommes ne suffisent pas.",
+   "cas": [
+    {"nom":"piquiers à 120 hommes","entree":{"type":"piquiers","hommes":120},"attendu":{"garde":true}},
+    {"nom":"piquiers à 119.99 hommes","entree":{"type":"piquiers","hommes":119.99},"attendu":{"garde":false}},
+    {"nom":"tercio à 149 hommes","entree":{"type":"tercio","hommes":149},"attendu":{"garde":false}},
+    {"nom":"tercio à 150 hommes","entree":{"type":"tercio","hommes":150},"attendu":{"garde":true}},
+    {"nom":"canleg à 4.81 hommes","entree":{"type":"canleg","hommes":4.81},"attendu":{"garde":true}},
+    {"nom":"canleg à 4.8 hommes","entree":{"type":"canleg","hommes":4.8},"attendu":{"garde":false}},
+    {"nom":"milice à 11 hommes","entree":{"type":"milice","hommes":11},"attendu":{"garde":false}}
+   ]
+  },
+  "composition": {
+   "origine": ["092 : PS_ARMEE, psSpec"],
+   "mode": "code",
+   "note": "Armée type d’une puissance (poids de jeu/donnees/1607/effectifs.json, armees_types) : n régiments répartis au prorata, les restes les plus forts d’abord (à égalité, dans l’ordre de la table) ; {} pour une puissance sans armée type.",
+   "cas": [
+    {"nom":"esp, 1 régiment","entree":{"puissance":"esp","regiments":1},"attendu":{"tercio":1}},
+    {"nom":"esp, 3 régiments","entree":{"puissance":"esp","regiments":3},"attendu":{"tercio":1,"mousquet":1,"arquebuse":1}},
+    {"nom":"esp, 7 régiments","entree":{"puissance":"esp","regiments":7},"attendu":{"tercio":2,"mousquet":1,"arquebuse":1,"enfants":1,"cuirass":1,"chevleg":1}},
+    {"nom":"esp, 12 régiments","entree":{"puissance":"esp","regiments":12},"attendu":{"tercio":3,"mousquet":2,"arquebuse":1,"enfants":1,"cuirass":1,"chevleg":1,"dragons":1,"canleg":1,"canlourd":1}},
+    {"nom":"esp, 17 régiments","entree":{"puissance":"esp","regiments":17},"attendu":{"tercio":5,"mousquet":3,"arquebuse":2,"enfants":1,"cuirass":2,"chevleg":1,"dragons":1,"canleg":1,"canlourd":1}},
+    {"nom":"esp, 40 régiments","entree":{"puissance":"esp","regiments":40},"attendu":{"tercio":10,"mousquet":5,"arquebuse":5,"enfants":3,"cuirass":5,"chevleg":3,"dragons":3,"canleg":3,"canlourd":3}},
+    {"nom":"fra, 1 régiment","entree":{"puissance":"fra","regiments":1},"attendu":{"mousquet":1}},
+    {"nom":"fra, 3 régiments","entree":{"puissance":"fra","regiments":3},"attendu":{"mousquet":1,"piquiers":1,"cuirass":1}},
+    {"nom":"fra, 7 régiments","entree":{"puissance":"fra","regiments":7},"attendu":{"mousquet":2,"piquiers":1,"cuirass":1,"dragons":1,"chevleg":1,"canleg":1}},
+    {"nom":"fra, 12 régiments","entree":{"puissance":"fra","regiments":12},"attendu":{"mousquet":4,"piquiers":2,"cuirass":2,"dragons":1,"chevleg":1,"canleg":1,"canlourd":1}},
+    {"nom":"fra, 17 régiments","entree":{"puissance":"fra","regiments":17},"attendu":{"mousquet":5,"piquiers":3,"cuirass":3,"dragons":2,"chevleg":1,"canleg":2,"canlourd":1}},
+    {"nom":"fra, 40 régiments","entree":{"puissance":"fra","regiments":40},"attendu":{"mousquet":13,"piquiers":7,"cuirass":7,"dragons":5,"chevleg":2,"canleg":4,"canlourd":2}},
+    {"nom":"ang, 1 régiment","entree":{"puissance":"ang","regiments":1},"attendu":{"mousquet":1}},
+    {"nom":"ang, 3 régiments","entree":{"puissance":"ang","regiments":3},"attendu":{"mousquet":1,"piquiers":1,"cuirass":1}},
+    {"nom":"ang, 7 régiments","entree":{"puissance":"ang","regiments":7},"attendu":{"mousquet":2,"piquiers":2,"cuirass":1,"dragons":1,"canleg":1}},
+    {"nom":"ang, 12 régiments","entree":{"puissance":"ang","regiments":12},"attendu":{"mousquet":4,"piquiers":3,"cuirass":2,"dragons":1,"canleg":1,"canlourd":1}},
+    {"nom":"ang, 17 régiments","entree":{"puissance":"ang","regiments":17},"attendu":{"mousquet":6,"piquiers":4,"cuirass":3,"dragons":2,"canleg":1,"canlourd":1}},
+    {"nom":"ang, 40 régiments","entree":{"puissance":"ang","regiments":40},"attendu":{"mousquet":13,"piquiers":10,"cuirass":8,"dragons":5,"canleg":2,"canlourd":2}},
+    {"nom":"hol, 1 régiment","entree":{"puissance":"hol","regiments":1},"attendu":{"mousquet":1}},
+    {"nom":"hol, 3 régiments","entree":{"puissance":"hol","regiments":3},"attendu":{"mousquet":1,"piquiers":1,"reitres":1}},
+    {"nom":"hol, 7 régiments","entree":{"puissance":"hol","regiments":7},"attendu":{"mousquet":2,"piquiers":2,"enfants":1,"reitres":1,"canleg":1}},
+    {"nom":"hol, 12 régiments","entree":{"puissance":"hol","regiments":12},"attendu":{"mousquet":4,"piquiers":3,"enfants":1,"cuirass":1,"reitres":1,"canleg":1,"canlourd":1}},
+    {"nom":"hol, 17 régiments","entree":{"puissance":"hol","regiments":17},"attendu":{"mousquet":6,"piquiers":4,"enfants":1,"cuirass":1,"reitres":2,"canleg":2,"canlourd":1}},
+    {"nom":"hol, 40 régiments","entree":{"puissance":"hol","regiments":40},"attendu":{"mousquet":13,"piquiers":10,"enfants":3,"cuirass":2,"reitres":5,"canleg":5,"canlourd":2}},
+    {"nom":"por, 1 régiment","entree":{"puissance":"por","regiments":1},"attendu":{"mousquet":1}},
+    {"nom":"por, 3 régiments","entree":{"puissance":"por","regiments":3},"attendu":{"piquiers":1,"mousquet":1,"chevleg":1}},
+    {"nom":"por, 7 régiments","entree":{"puissance":"por","regiments":7},"attendu":{"piquiers":2,"mousquet":2,"enfants":1,"chevleg":1,"canleg":1}},
+    {"nom":"por, 12 régiments","entree":{"puissance":"por","regiments":12},"attendu":{"piquiers":3,"mousquet":3,"enfants":1,"chevleg":2,"dragons":1,"canleg":2}},
+    {"nom":"por, 17 régiments","entree":{"puissance":"por","regiments":17},"attendu":{"piquiers":4,"mousquet":5,"enfants":1,"chevleg":4,"dragons":1,"canleg":2}},
+    {"nom":"por, 40 régiments","entree":{"puissance":"por","regiments":40},"attendu":{"piquiers":9,"mousquet":11,"enfants":3,"chevleg":8,"dragons":3,"canleg":6}},
+    {"nom":"sue, 1 régiment","entree":{"puissance":"sue","regiments":1},"attendu":{"mousquet":1}},
+    {"nom":"sue, 3 régiments","entree":{"puissance":"sue","regiments":3},"attendu":{"mousquet":1,"piquiers":1,"canleg":1}},
+    {"nom":"sue, 7 régiments","entree":{"puissance":"sue","regiments":7},"attendu":{"mousquet":3,"piquiers":2,"canleg":1,"chevleg":1}},
+    {"nom":"sue, 12 régiments","entree":{"puissance":"sue","regiments":12},"attendu":{"mousquet":4,"piquiers":3,"canleg":2,"chevleg":2,"dragons":1}},
+    {"nom":"sue, 17 régiments","entree":{"puissance":"sue","regiments":17},"attendu":{"mousquet":6,"piquiers":4,"canleg":3,"chevleg":3,"dragons":1}},
+    {"nom":"sue, 40 régiments","entree":{"puissance":"sue","regiments":40},"attendu":{"mousquet":14,"piquiers":10,"canleg":7,"chevleg":7,"dragons":2}},
+    {"nom":"dan, 1 régiment","entree":{"puissance":"dan","regiments":1},"attendu":{"piquiers":1}},
+    {"nom":"dan, 3 régiments","entree":{"puissance":"dan","regiments":3},"attendu":{"piquiers":1,"mousquet":1,"reitres":1}},
+    {"nom":"dan, 7 régiments","entree":{"puissance":"dan","regiments":7},"attendu":{"piquiers":2,"mousquet":2,"reitres":2,"cuirass":1}},
+    {"nom":"dan, 12 régiments","entree":{"puissance":"dan","regiments":12},"attendu":{"piquiers":3,"mousquet":3,"reitres":3,"cuirass":1,"canleg":1,"canlourd":1}},
+    {"nom":"dan, 17 régiments","entree":{"puissance":"dan","regiments":17},"attendu":{"piquiers":5,"mousquet":5,"reitres":4,"cuirass":1,"canleg":1,"canlourd":1}},
+    {"nom":"dan, 40 régiments","entree":{"puissance":"dan","regiments":40},"attendu":{"piquiers":11,"mousquet":11,"reitres":9,"cuirass":3,"canleg":3,"canlourd":3}},
+    {"nom":"ind, 1 régiment","entree":{"puissance":"ind","regiments":1},"attendu":{"guerriers":1}},
+    {"nom":"ind, 3 régiments","entree":{"puissance":"ind","regiments":3},"attendu":{"guerriers":2,"tireurs":1}},
+    {"nom":"ind, 7 régiments","entree":{"puissance":"ind","regiments":7},"attendu":{"guerriers":4,"tireurs":3}},
+    {"nom":"ind, 12 régiments","entree":{"puissance":"ind","regiments":12},"attendu":{"guerriers":7,"tireurs":5}},
+    {"nom":"ind, 17 régiments","entree":{"puissance":"ind","regiments":17},"attendu":{"guerriers":10,"tireurs":7}},
+    {"nom":"ind, 40 régiments","entree":{"puissance":"ind","regiments":40},"attendu":{"guerriers":23,"tireurs":17}},
+    {"nom":"pol, 1 régiment","entree":{"puissance":"pol","regiments":1},"attendu":{}}
+   ]
+  },
+  "conges": {
+   "origine": ["jeu/outils/commandement150.cjs : congés (V167)"],
+   "mode": "formule",
+   "note": "Dans une ville amie, une fois par mois, si fatigue > 0 ou moral < 65 : 20 or, −12 de fatigue, +5 de moral (plafond 100).",
+   "cas": [
+    {"nom":"fatigue 30, moral 60, 100 or","entree":{"fatigue":30,"moral":60,"or":100,"deja_ce_mois":false},"attendu":{"accorde":true,"fatigue":18,"moral":65,"or":80}},
+    {"nom":"fatigue 5, moral 98, 100 or","entree":{"fatigue":5,"moral":98,"or":100,"deja_ce_mois":false},"attendu":{"accorde":true,"fatigue":0,"moral":100,"or":80}},
+    {"nom":"fatigue 0, moral 70, 100 or","entree":{"fatigue":0,"moral":70,"or":100,"deja_ce_mois":false},"attendu":{"accorde":false,"fatigue":0,"moral":70,"or":100}},
+    {"nom":"fatigue 0, moral 64, 100 or","entree":{"fatigue":0,"moral":64,"or":100,"deja_ce_mois":false},"attendu":{"accorde":true,"fatigue":0,"moral":69,"or":80}},
+    {"nom":"fatigue 30, moral 60, 19 or","entree":{"fatigue":30,"moral":60,"or":19,"deja_ce_mois":false},"attendu":{"accorde":false,"fatigue":30,"moral":60,"or":19}},
+    {"nom":"fatigue 30, moral 60, 100 or, déjà ce mois","entree":{"fatigue":30,"moral":60,"or":100,"deja_ce_mois":true},"attendu":{"accorde":false,"fatigue":30,"moral":60,"or":100}}
+   ]
+  }
+ }
+}
