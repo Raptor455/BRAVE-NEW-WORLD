@@ -1,0 +1,91 @@
+# Mode compagnie : contrats, solde, officiers, carrière
+
+Références : `jeu/tests/references/compagnie.json` (15 règles, 102 cas), produites par `node outils/regles/compagnie.cjs` (vérifier : `--verifier`). Règles portées : `jeu/simulation/compagnie.gd`, test : `jeu/tests/test_compagnie.gd`.
+
+Quatorze règles sur quinze sont en mode `code` : le texte des blocs 186, 187, 188, 191 et 233 a tourné sous Node, seul l'entourage étant simulé (carte, armées, marché du grain, trésors). La création est en mode `formule` : ses valeurs sont recopiées de `prendre` et `relever`, noyées dans l'écran. Quelques cas absents des références sont prouvés à part dans `test_cas_hors_references`.
+
+## Ce que la règle calcule
+
+Le joueur commande une compagnie libre : une armée sans domaine, payée par des contrats. Elle lève des volontaires dans les villes, paie sa solde chaque semaine, prend un officier, signe un contrat à la fois et gagne du renom et l'appui des couronnes qu'elle sert.
+
+## 1. Création et ralliement (bloc 233)
+
+| | Hommes | Or | Vivres (jours) | Moral | Renom |
+|---|---|---|---|---|---|
+| Compagnie neuve | 36 | 85 | 12 | 80 | 0 |
+| Ralliement après dispersion | 12 | (caisse gardée) | 7 | 50 | 0 |
+
+Effectif maximal d'une compagnie franche en 1607 : 120 (60 × 2, blocs 002 et 168 ; `effectifs.json`).
+
+## 2. Solde hebdomadaire et paie (blocs 191, 233, 187)
+
+```
+solde = max(1, plafond(arrondi(hommes) / 6) + paie des officiers − talent de gestion)
+```
+
+Les jours multiples de 7, la solde sort de la caisse. Si la caisse ne suffit pas, elle est vidée, le moral perd 15 (au moins 0), chaque unité garde 85 % de ses hommes (nombre réel) et les officiers perdent 30 de fidélité. Sinon ils en gagnent 3.
+
+## 3. Recrues (bloc 233)
+
+```
+recrues = max(0, plancher(min(12, ou 18 avec un lieutenant ; réserve de la ville ; 120 − hommes de la première unité)))
+```
+
+Un or par homme, en ville seulement, hors siège. Le plafond porte sur la première unité (celle du capitaine), comme dans l'ancien jeu.
+
+## 4. Officiers (blocs 187, 188)
+
+| Clé | Rôle | Prix | Paie / semaine | Effet |
+|---|---|---|---|---|
+| quartier | Quartier-maître | 10 | 1 | −25 % de vivres consommés en marche |
+| secretaire | Secrétaire aux contrats | 15 | 2 | +6 or sur chaque prime |
+| lieutenant | Lieutenant | 12 | 2 | lève 18 au lieu de 12 ; +3 de moral par jour de repos en ville |
+
+Postes : 1, puis 2 à 4 de renom, 3 à 8. Fidélité de départ 65, plafond 100. Paie +3, impayé −30, contrat réussi +5, échec −12, commission achevée +10. À 0 ou moins, l'officier part et le recrutement ferme 14 jours.
+
+## 5. Contrats locaux (bloc 233)
+
+Proposés dans la ville où la compagnie fait halte, ou auprès d'un général à moins de 430 km. Un seul contrat à la fois.
+
+| Type | Condition | Prime | Fin | Service |
+|---|---|---|---|---|
+| Convoi de grain (`blé`) | au moins un lot au marché ; ville voisine du même pays à moins de 300 km (5 au plus, la plus proche joignable) | 22 + 3 × jours de trajet (au-dessus) | jour + jours + 6 | livrer le lot |
+| Garde (`garde`) | garnison de la couronne dans la ville | 23 | jour + 10 | 7 jours sur place |
+| Liaison (`liaison`) | général en paix | 33 + plancher(km / 10) | jour + 14 + plafond(km / 12) | 3 jours à 15 km au plus |
+| Campagne (`front`) | général en guerre | 94 | idem | 7 jours ; la compagnie partage ses guerres |
+
+Une couronne par général, trois au plus, et un trésor de plus de 15. Chaque prime reçoit `2 × talent de cour + min(20, renom) + 6 (secrétaire)`. Si la couronne ne peut pas payer, un convoi passe à la guilde locale pour 16 or. Un contrat rempli ne revient pas avant 21 jours (`accompli`).
+
+Signature : la prime est réservée sur le trésor de l'employeur ; un convoi emporte un lot. Règlement réussi : prime versée, renom +2, appui de la couronne +1, expérience +1 pour le capitaine et chaque unité. Échec (délai, objectif perdu, garnison dispersée, rupture) : prime rendue, renom −2 (au moins 0), le lot revient au marché.
+
+Chaque jour : garde sur place = un jour de service et un jour de vivres par unité ; garde finie = moral de la garnison +8. Près du général = un jour de service ; fini = moral du général +5. Paix signée pendant une campagne = réussite.
+
+## 6. Commissions auprès d'un général (blocs 186, 188)
+
+```
+base = plafond(hommes / 6) × 2 + (16 sur 90 jours, 11 sur 30) + 2 × cour + 6 (secrétaire) + min(8, renom)
+quinzaines = durée / 15 ; prestige = appui ≥ 2 et 90 jours (+4 par quinzaine)
+fixe : base ; avance : base − 6 par quinzaine et 4 × quinzaines à la signature ; victoire : base − 4 et 9 × quinzaines de bonus
+```
+
+Signature : 30 ou 90 jours, employeur à 420 km au plus, aucun contrat ni commission en cours, un seul compte par employeur, trésor suffisant, pas pendant le délai d'un employeur trahi. La prime entière est réservée.
+
+Si le général disparaît (mort, embarqué, en garnison ou passé à un autre camp), la commission finit en échec. Chaque jour à 15 km au plus du général : présence +1 et un jour de vivres par unité. Toutes les 15 jours : 10 jours de présence au moins, sinon fin en échec ; la quinzaine est versée et le général gagne 3 de moral. Fin réussie : appui +3 (90 jours) ou +2, fidélité +10, renom +4. Échec : renom −2, fidélité −12, et si une avance avait été versée, l'employeur refuse toute commission 30 jours. Le reste de la prime revient à l'employeur.
+
+## 7. Carrière (blocs 188, 191)
+
+Appui par couronne (`appuis`), expérience du capitaine : un point de talent tous les deux points d'expérience. Talents gardés : `cour` (primes) et `gestion` (solde), deux niveaux au plus.
+
+## Écarté
+
+Validé par Baptiste (partie 5 de `STUDIO/INVENTAIRE.md`) : finance et politique privée (blocs 198 à 230 : actionnaires, bourse, banquiers, ambassades, ligues, mandats territoriaux, chartes), compagnie maritime, établissements (caserne, palais : les postes ne dépendent que du renom). Reportés : lieutenants détachés et succession (191, 215), compagnies rivales (196), lien durable avec une couronne (222), butin et vétérans (188). L'ancien écran « Contrats » devient des offres dans les villes et villages. Le passage d'une compagnie royale louée au rôle de capitaine (caisse de 68, bloc 233 `passation`) n'est pas porté : on crée sa compagnie au départ.
+
+## Pour le branchement (temps 2)
+
+- Campagne (`front`) : l'ancien jeu recale chaque jour les guerres de la compagnie sur celles de l'employeur et la remet en paix au règlement. `signature_locale` ne rend que les guerres du jour de la signature ; le branchement devra refaire ce recalage chaque jour.
+- Départ d'un officier : `partis()` dit qui s'en va ; le branchement ferme le recrutement 14 jours (`ATTENTE_APRES_DEPART`).
+
+## À trancher
+
+- Les impayés laissent des effectifs réels (30,6 hommes). Proposé : garder le réel dans l'état, arrondir à l'affichage, comme l'ancien jeu.
+- Le marché du grain du bloc 233 (lots de 10) dépend du marché des villes, non porté. Proposé : un stock de grain par ville tenu par l'économie, ou le convoi seul en attendant.

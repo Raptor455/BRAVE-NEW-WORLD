@@ -34,7 +34,7 @@ func _champ(terrain = null) -> Dictionary:
 	var t := {}
 	if terrain != null:
 		t = {"collines": terrain.get("hills", []), "forets": terrain.get("forests", [])}
-	return R.nouvelle(t, 1, 0.5)
+	return R.nouvelle(t, 1, 0.5, false)
 
 func _etat(u: Dictionary) -> Dictionary:
 	return {"hommes": u.hommes, "moral": u.moral, "deroute": u.deroute, "mort": u.mort}
@@ -421,6 +421,7 @@ func test_couverture() -> void:
 # ---------- mini-batailles ----------
 
 const Mini = preload("res://tests/bataille_mini.gd")
+const Auto = preload("res://simulation/bataille_auto.gd")
 
 # La plus courte des trois mini-batailles, sur quatre graines (quelques secondes).
 # Les trois sur 20 graines : tests/lancer_bataille_mini.gd.
@@ -437,7 +438,6 @@ func test_mini_cavalerie_contre_tercio() -> void:
 # bit près (JSON, var_to_str, String.num), et la suite de la bataille s'écarte
 # alors un peu. Signalé à l'intégration pour sauvegarde.gd.
 func test_reprise_apres_sauvegarde() -> void:
-	const Auto = preload("res://simulation/bataille_auto.gd")
 	var b := R.nouvelle({}, 7)
 	for a in [[0, "tercio", 1700.0, 1250.0], [0, "mousquet", 1820.0, 1250.0], [1, "cuirass", 1640.0, 950.0], [1, "reitres", 1800.0, 950.0], [1, "canleg", 1700.0, 900.0]]:
 		R.regiment(b, a[0], a[1], a[2], a[3])
@@ -471,3 +471,27 @@ func _comparer_exact(obtenu, attendu, chemin: String) -> void:
 			_comparer_exact(obtenu[i], attendu[i], "%s[%d]" % [chemin, i])
 	elif typeof(obtenu) != typeof(attendu) or obtenu != attendu:
 		echecs.append("%s : attendu %s, obtenu %s" % [chemin, var_to_str(attendu), var_to_str(obtenu)])
+
+# ---------- déroute générale et poursuite ----------
+
+# Feu de ligne avec la déroute générale : l'armée battue lâche pied d'un coup,
+# bien avant le dernier carré ; le vainqueur poursuit 22 s au plus.
+func test_deroute_generale() -> void:
+	var ref = JSON.parse_string(FileAccess.open("res://tests/references/bataille-mini.json", FileAccess.READ).get_as_text())
+	var def: Dictionary = ref.batailles[0]
+	var b := Auto.resoudre(def.armees, def.plans, {}, 1)
+	var g: Dictionary = b.generale
+	verifier(g.camp >= 0, "Une armée devrait lâcher pied")
+	if g.camp < 0:
+		return
+	verifier(b.fin != null and b.fin.vainqueur == 1 - g.camp, "Le vainqueur est l'autre camp")
+	verifier(b.temps <= g.t + 22.0 + 0.15, "La poursuite dure 22 s au plus (fin %.1f, déroute %.1f)" % [b.temps, g.t])
+	var perdus := 0.0
+	var depart := 0.0
+	for u in b.carres:
+		if u.camp == g.camp:
+			verifier(u.deroute or u.mort, "Tous les carrés du vaincu sont en fuite")
+			verifier(u.rallie or u.mort, "Les fuyards ne se rallient plus")
+			depart += R.T(u).hommes_carre
+			perdus += R.T(u).hommes_carre - u.hommes
+	verifier(perdus < depart * 0.7, "Pertes du vaincu sous 70 %% (%.0f sur %.0f)" % [perdus, depart])

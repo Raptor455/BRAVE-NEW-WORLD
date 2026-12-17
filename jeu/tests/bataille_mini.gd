@@ -15,7 +15,7 @@ static func jouer(def: Dictionary, graine: int) -> Dictionary:
 	for camp in 2:
 		for a in def.armees[camp]:
 			depart[camp] += Types.hommes_regiment(a.type)
-	var b := Auto.resoudre(def.armees, def.plans, terrain, graine)
+	var b := Auto.resoudre(def.armees, def.plans, terrain, graine, false)
 	var pertes := depart.duplicate()
 	for u in b.carres:
 		pertes[u.camp] -= u.hommes

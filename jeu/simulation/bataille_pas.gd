@@ -81,6 +81,8 @@ static func pas(b: Dictionary, dt: float) -> void:
 	b.projectiles = restants
 	_fin(b)
 	R.separer(b)
+	if b.generale.active:
+		_deroute_generale(b)
 	_fatigue(b, dt)
 	_apres(b, dt)
 
@@ -426,14 +428,113 @@ static func _en_etat(b: Dictionary, camp: int) -> bool:
 	return false
 
 # Règle de base : la bataille s'arrête dès qu'un camp n'a plus de carré en état de combattre.
+# Avec la déroute générale, la fin attend la poursuite (22 s) tant qu'il reste des fuyards.
 static func _fin(b: Dictionary) -> void:
 	if b.fin != null:
 		return
+	var g: Dictionary = b.generale
+	if g.active and g.t > 0.0 and b.temps < g.t + POURSUITE:
+		var fuyards := false
+		var debout := false
+		for u in b.carres:
+			if u.mort:
+				continue
+			if u.deroute:
+				fuyards = true
+			else:
+				debout = true
+		if fuyards and debout:
+			return
 	var p := _en_etat(b, 0)
 	var r := _en_etat(b, 1)
 	if p and r:
 		return
 	b.fin = {"vainqueur": 0 if p and not r else (1 if r and not p else -1), "temps": b.temps}
+
+# ---------- déroute générale et poursuite (bloc 013, « une bataille juste ») ----------
+# Après 20 s, une armée lâche pied s'il lui reste moins de 42 % des hommes
+# engagés en état de combattre (ou moins de 55 % avec un moral moyen sous 34 %)
+# et si elle n'a pas 15 % d'hommes de plus que l'autre : tous ses carrés partent
+# en déroute, sans ralliement. Le vainqueur poursuit, puis vient la fin.
+
+const FIN_F := 0.42
+const FIN_FM := 0.55
+const FIN_M := 0.34
+const POURSUITE := 22.0
+
+static func _forces(b: Dictionary, camp: int) -> Dictionary:
+	var m0 := 0.0
+	var m := 0.0
+	var mo := 0.0
+	var n := 0
+	for u in b.carres:
+		if u.camp != camp:
+			continue
+		var t := R.T(u)
+		if u.engages < 0.0:
+			u.engages = maxf(u.hommes, t.hommes_carre * 0.2)
+		m0 += u.engages
+		if not u.mort and not u.deroute:
+			m += u.hommes
+			mo += maxf(0.0, u.moral) / t.moral
+			n += 1
+	return {"f": m / m0 if m0 > 0.0 else 0.0, "m": m, "mo": mo / n if n > 0 else 0.0, "n": n}
+
+static func _deroute_generale(b: Dictionary) -> void:
+	var g: Dictionary = b.generale
+	var e := [_forces(b, 0), _forces(b, 1)]
+	if g.camp < 0 and b.temps > 20.0:
+		for s in 2:
+			var a: Dictionary = e[s]
+			var o: Dictionary = e[1 - s]
+			if a.n == 0 or o.n == 0:
+				continue
+			if (a.f < FIN_F or a.f < FIN_FM and a.mo < FIN_M) and a.m < o.m * 1.15:
+				g.camp = s
+				g.t = b.temps
+				for u in b.carres:
+					if u.camp == s and not u.mort:
+						if not u.deroute:
+							R.deroute(b, u)
+						u.rallie = true
+				break
+	var w := -1
+	if g.camp >= 0:
+		w = 1 - g.camp
+	elif e[0].n > 0 and e[1].n == 0:
+		w = 0
+	elif e[1].n > 0 and e[0].n == 0:
+		w = 1
+	if w < 0:
+		if g.camp < 0:
+			g.t = 0.0
+		return
+	if g.t == 0.0:
+		g.t = b.temps
+	if roundi(b.temps * 10.0) % 8 != 0:
+		return
+	var fuyards := []
+	for f in b.carres:
+		if f.camp != w and not f.mort and f.deroute and not f.sorti:
+			fuyards.append(f)
+	if fuyards.is_empty():
+		return
+	for u in b.carres:
+		if u.camp != w or u.mort or u.deroute or not u.contacts.is_empty() or u.tenue in ["tenir", "repli"]:
+			continue
+		var o = u.ordre
+		if o != null and o.type == "attaque" and not b.carres[o.cible].mort:
+			continue
+		var t := R.T(u)
+		var portee := 520.0 if t.cavalerie else (150.0 if t.genre == "inf" else 0.0)
+		var c = null
+		for f in fuyards:
+			var d := R.dist(f, u)
+			if d < portee:
+				portee = d
+				c = f
+		if c != null:
+			u.ordre = R.ordre_attaque(c.id, true)
 
 static func _fatigue(b: Dictionary, dt: float) -> void:
 	for u in b.carres:
