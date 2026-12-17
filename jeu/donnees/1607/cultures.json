@@ -1,0 +1,87 @@
+{
+ "version": 1,
+ "sources": ["src/campagne/112-cultures-amerindiennes.part (SYL), fabriqué depuis outils/lieux/nations.json : fragments de vrais toponymes de chaque famille de langues"],
+ "regle": "Nom d'un village : un ou deux débuts suivis d'une fin.",
+ "cultures": {
+  "iroq": {
+   "debuts": ["onon","kana","tsi","hoch","oga","gan","tio","kah","sken","oswe","gai","tekon","kenta","ossos","teo","ihon","kaien","ona","sone","ta"],
+   "fins": ["aga","ague","on","ke","ta","ennes","ané","ego","oton","ia"],
+   "exemples": ["Kanake","Ossosané","Tekonta"],
+   "nations": ["iro","hur","sus","neu"]
+  },
+  "algq": {
+   "debuts": ["kichi","mani","wino","naga","mata","pema","shaka","miti","ouaba","ashu","tado","kebe","pisi","mona","wabi","nipi","sako","musko","penob","matta"],
+   "fins": ["sing","ac","ouan","ka","ague","oc","sipi","gamik","et","kwa"],
+   "exemples": ["Manising","Wabisipi","Nipigamik"],
+   "nations": ["alg","inn","mik","abe","pow","len","wam","nar","ani","ilk","moh","cri"]
+  },
+  "cher": {
+   "debuts": ["kitu","cho","tana","tel","usta","eto","nanta","hiwa","keo","tuga","nequa","chota","itse","ama","nunda","talas","tomo","coo"],
+   "fins": ["wah","ta","see","co","hala","nayi","yi","ee","loo","gi"],
+   "exemples": ["Tanasee","Etowah","Hiwasee"],
+   "nations": ["chk"]
+  },
+  "musk": {
+   "debuts": ["coo","tuck","kasi","cowe","ocmul","talla","oaka","chicka","okla","yazo","tombi","pakana","hoba","tali","abi","chuka","koni","okfu","tuska","eufa"],
+   "fins": ["sa","batchee","hta","ta","hassee","ula","loosa","homa","chee","bee"],
+   "exemples": ["Coosa","Tallahassee","Kasihta"],
+   "nations": ["mus","apl","nat","chi","cho"]
+  },
+  "timu": {
+   "debuts": ["uti","pota","oca","sata","moca","yusta","acue","sari","hosta","arapa","tari","yufe","ibi","ita","cascan","agua","ayacu","ocone"],
+   "fins": ["na","no","le","wa","ma","ga","ca","ja","fi","qua"],
+   "exemples": ["Utina","Potano","Ocale"],
+   "nations": ["tim"]
+  },
+  "calu": {"debuts":["calo","mus","teque","maya","escam","guarun","tam","jea","tate","mati","sene","oto","cuchi","coya"],"fins":["s","pa","sta","mi","ba","gunve","ga","ca","ye"],"exemples":["Calos","Muspa","Tequesta"],"nations":["cal"]},
+  "pueb": {
+   "debuts": ["hawi","halo","kia","mat","tsan","pu","tyuo","koty","katish","oray","wal","shungo","awa","misho","wala","giuse","posu","tetsu","kua","nam"],
+   "fins": ["kku","na","ki","ye","nyi","iti","tya","vi","pi","towa","we","ge"],
+   "exemples": ["Hawikku","Halona","Orayvi"],
+   "nations": ["pue"]
+  },
+  "atha": {"debuts":["dine","tse","dzi","be","chi","tona","to","naa","shash","hash","bika","gowa","nde","tsi","kin","ha"],"fins":["tah","yi","lii","dzil","kai","ni","sani","bito","ndee"],"exemples":["Dinetah","Tseyi","Tonasani"],"nations":["apa"]},
+  "maya": {
+   "debuts": ["noj","tay","yal","cha","sak","ix","zac","yax","itz","tip","kan","hol","chun","tzuk","bal","ek","kux","chich"],
+   "fins": ["peten","sal","ain","kan","ha","uj","mul","tok","che","pop"],
+   "exemples": ["Nojpeten","Zacpeten","Yaxha"],
+   "nations": ["itz"]
+  },
+  "chic": {
+   "debuts": ["maza","mezqui","char","mate","tepe","xi","atoto","toli","jal","zaca","gua","tunal","coli","pina","xala","pa","chiu","tuxa","tama"],
+   "fins": ["pil","tic","cas","huala","zala","chu","nilco","man","pan","tecas"],
+   "exemples": ["Mazapil","Mezquitic","Matehuala"],
+   "nations": ["chm"]
+  },
+  "mapu": {
+   "debuts": ["cura","lau","hue","pil","ran","luma","tir","ango","mallo","pai","maqui","tol","colli","mai","pu","nahuel","toque","quila"],
+   "fins": ["quen","co","mapu","hue","lafquen","lebu","ten","ma","ral","huen"],
+   "exemples": ["Lumaco","Ranco","Pilmaiquen"],
+   "nations": ["map"]
+  },
+  "tupi": {
+   "debuts": ["ita","tapui","jun","cuma","iba","pira","guana","mara","para","japi","tupi","cama","ari","cuna","jagua","mboi","itape","jacare","guaru","tamoi"],
+   "fins": ["ba","tuba","tinga","guaçu","pe","rá","mirim","una","tama","ú"],
+   "exemples": ["Itapetinga","Piraguaçu","Paratinga"],
+   "nations": ["tup"]
+  },
+  "guar": {
+   "debuts": ["ita","pua","ygua","para","yvy","mbo","tava","caa","guai","pira","arapi","tacu","itapu","acara","yaci","ñe","cura","tape","aña"],
+   "fins": ["ty","zú","rá","pé","guá","y","rendá","pó","guazú"],
+   "exemples": ["Itaguá","Caaguazú","Guairá"],
+   "nations": ["gua"]
+  },
+  "cari": {
+   "debuts": ["wai","karu","madi","hai","ioua","came","lia","oua","bala","kali","ali","tuku","aya","bou"],
+   "fins": ["kera","nina","rouna","nalao","muiga","lie","bouli","ago","rhogne","ba"],
+   "exemples": ["Karukera","Madinina","Hairouna"],
+   "nations": ["kal"]
+  },
+  "siou": {
+   "debuts": ["mde","mni","wak","kapo","wita","imni","tin","bdo","sota","ohe","hoka","wase","isan","tanka","mato","owa","kea","waz"],
+   "fins": ["te","ta","pa","sa","ka","tan","ska","yomni","wan"],
+   "exemples": ["Bdote","Wakpa","Imniska"],
+   "nations": ["dak"]
+  }
+ }
+}
