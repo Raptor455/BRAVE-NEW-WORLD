@@ -1,0 +1,10 @@
+# Gouvernement et Diplomatie : captures réelles
+
+Captures en jeu (Godot 4.7.2, 1600 × 900, scène de partie de la PR 108, compagnie levée à Amiens, 1er mars 1607). Ce ne sont pas des maquettes.
+
+- `gouvernement-tresor.jpg`, `gouvernement-royaume.jpg`, `gouvernement-outre-mer.jpg` : les trois onglets (4 boutons avec ✕).
+- `diplomatie-liste.jpg`, `diplomatie-espagne.jpg`, `diplomatie-nations.jpg` : cours d'Europe, détail d'une cour, nations amérindiennes (6 boutons).
+
+Refaire : données de carte prêtes (voir la skill `capture-en-jeu`), puis
+`xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 --path jeu --resolution 1600x900 -s res://tests/capture_ecran.gd -- --ecran=diplomatie --geste=cour:esp --sortie=/tmp/d.png --attente=12`
+(gestes : `onglet:tresor|royaume|outre_mer`, `cour:<id>`, `nations`, `nation:<id>`), puis JPEG qualité 80.
