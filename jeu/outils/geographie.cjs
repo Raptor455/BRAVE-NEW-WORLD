@@ -4,7 +4,7 @@
 const {ouvrir,signature,sha}=require('./campagne.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const cible=path.resolve(__dirname,'../donnees');
-const carte=path.resolve(__dirname,'../../../carte/monde');
+const carte=path.resolve(__dirname,'../../carte/monde');
 const ecrire=(nom,objet)=>fs.writeFileSync(path.join(cible,nom),objet);
 const fichier=(nom,obj)=>ecrire(nom,JSON.stringify(obj));
 function extraire(){

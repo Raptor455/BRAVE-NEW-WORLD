@@ -9,5 +9,5 @@ Tu cherches dans le dépôt BRAVE NEW WORLD et tu rends une réponse courte : le
 
 - Cherche avec `rg` ou Grep. Ne lis que des extraits.
 - N'ouvre jamais `index.html`, `bataille.html`, `naval.html`, ni les images de `art_militaire/`.
-- Le jeu navigateur est dans `src/` (fichiers `.part`), le jeu Godot dans `prototypes/campagne31/`.
+- Le jeu navigateur est dans `src/` (fichiers `.part`), le jeu Godot dans `jeu/`.
 - Tu ne modifies rien.

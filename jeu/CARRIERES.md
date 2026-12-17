@@ -24,4 +24,4 @@ Jouer une Couronne en solo, scénario 1607. Appuyer sur F10, sélectionner une l
 
 ## Contrôles
 
-Exécuter `bnw.cmd test lot --fichiers prototypes/campagne31/outils/commandement150.cjs prototypes/campagne31/volet160.gd`. Le test de simulation utilise des situations contrôlées pour les déficits, la fidélité, les échéances et les mutineries. La levée de Paris et le siège de Chambéry utilisent le calendrier du jeu. Le parcours Godot enregistre les captures et le bilan dans le profil isolé. Le résultat de l’assaut varie. Aucune victoire n’est garantie.
+Exécuter `bnw.cmd test lot --fichiers jeu/outils/commandement150.cjs jeu/volet160.gd`. Le test de simulation utilise des situations contrôlées pour les déficits, la fidélité, les échéances et les mutineries. La levée de Paris et le siège de Chambéry utilisent le calendrier du jeu. Le parcours Godot enregistre les captures et le bilan dans le profil isolé. Le résultat de l’assaut varie. Aucune victoire n’est garantie.

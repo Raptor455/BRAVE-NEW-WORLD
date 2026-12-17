@@ -37,4 +37,4 @@ Les missions W de défense, reconquête et réouverture portent sur les province
 
 Le marqueur d’Abrantes est placé à −8,18° de longitude pour utiliser l’accès praticable au passage du Tage. Les points d’arrivée sont approximatifs. Dans l’exercice de validation, la France occupe Kingston le 1er mars. Une partie normale commence en paix.
 
-Le parcours Godot isolé s’exécute avec `.\bnw.cmd test lot --fichiers prototypes/campagne31/outils/essai_240.gd`. Dans l’environnement isolé du Studio, `node valider-europe240.cjs --trajets` contrôle les 105 aperçus de marche des quatre nouvelles couronnes jouables et les missions. Chaque marche est testée depuis au moins un général du pays concerné. Ce contrôle ne fait pas avancer chaque armée jusqu’à destination.
+Le parcours Godot isolé s’exécute avec `.\bnw.cmd test lot --fichiers jeu/outils/essai_240.gd`. Dans l’environnement isolé du Studio, `node valider-europe240.cjs --trajets` contrôle les 105 aperçus de marche des quatre nouvelles couronnes jouables et les missions. Chaque marche est testée depuis au moins un général du pays concerné. Ce contrôle ne fait pas avancer chaque armée jusqu’à destination.

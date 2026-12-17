@@ -2,27 +2,27 @@
 
 2026-12-16T17:01:28+00:00
 Branche cycle/europe-v240 · HEAD 71b50e1
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/atlas240.gd, prototypes/campagne31/europe240.gd, prototypes/campagne31/europe240.md, prototypes/campagne31/fronts220.gd, prototypes/campagne31/fronts230.md, prototypes/campagne31/ligne230.gd, prototypes/campagne31/outils/controle190.cjs, prototypes/campagne31/outils/essai_230.gd, prototypes/campagne31/outils/essai_240.gd, prototypes/campagne31/outils/europe240.cjs, prototypes/campagne31/outils/portable.py, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-europe240.cjs, prototypes/campagne31/outils/valider-fronts230.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/places190.gd, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/atlas240.gd, jeu/europe240.gd, jeu/europe240.md, jeu/fronts220.gd, jeu/fronts230.md, jeu/ligne230.gd, jeu/outils/controle190.cjs, jeu/outils/essai_230.gd, jeu/outils/essai_240.gd, jeu/outils/europe240.cjs, jeu/outils/portable.py, jeu/outils/simulation.cjs, jeu/outils/valider-europe240.cjs, jeu/outils/valider-fronts230.cjs, jeu/pilote180.gd, jeu/places190.gd, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/EUROPE240.md
-A  prototypes/campagne31/atlas240.gd
-M  prototypes/campagne31/carte160.gd
-A  prototypes/campagne31/europe240.gd
-M  prototypes/campagne31/fronts220.gd
-M  prototypes/campagne31/ligne230.gd
-M  prototypes/campagne31/missions200.gd
-A  prototypes/campagne31/outils/essai_240.gd
-A  prototypes/campagne31/outils/europe240.cjs
-M  prototypes/campagne31/outils/itineraires.cjs
-M  prototypes/campagne31/outils/missions200.cjs
-M  prototypes/campagne31/outils/portable.py
-M  prototypes/campagne31/outils/simulation.cjs
-A  prototypes/campagne31/outils/valider-europe240.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/project.godot
+A  jeu/EUROPE240.md
+A  jeu/atlas240.gd
+M  jeu/carte160.gd
+A  jeu/europe240.gd
+M  jeu/fronts220.gd
+M  jeu/ligne230.gd
+M  jeu/missions200.gd
+A  jeu/outils/essai_240.gd
+A  jeu/outils/europe240.cjs
+M  jeu/outils/itineraires.cjs
+M  jeu/outils/missions200.cjs
+M  jeu/outils/portable.py
+M  jeu/outils/simulation.cjs
+A  jeu/outils/valider-europe240.cjs
+M  jeu/pilote180.gd
+M  jeu/project.godot
 ?? STUDIO/passations/approches240.md
 ?? STUDIO/passations/ordres240.md
 ~~~

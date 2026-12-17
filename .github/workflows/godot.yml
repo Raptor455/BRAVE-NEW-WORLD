@@ -9,10 +9,10 @@ name: Godot
 
 on:
   pull_request:
-    paths: ['prototypes/campagne31/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
+    paths: ['jeu/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
   push:
     branches: [main]
-    paths: ['prototypes/campagne31/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
+    paths: ['jeu/**', 'carte/**', 'src/**', 'outils/hors-ligne.py', '.github/workflows/godot.yml']
   workflow_dispatch:
 
 permissions:
@@ -45,9 +45,9 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/godot/$nom" >> "$GITHUB_ENV"
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
       - name: Importer le projet
-        run: timeout 600 "$GODOT" --headless --path prototypes/campagne31 --import
+        run: timeout 600 "$GODOT" --headless --path jeu --import
       - name: Tests rapides
-        run: timeout 300 "$GODOT" --headless --path prototypes/campagne31 -s res://tests/lancer.gd
+        run: timeout 300 "$GODOT" --headless --path jeu -s res://tests/lancer.gd
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -75,8 +75,8 @@ jobs:
           done
           cd ..
           python3 outils/hors-ligne.py vendor portable
-          node prototypes/campagne31/outils/geographie.cjs
-          node prototypes/campagne31/outils/terroirs.cjs
+          node jeu/outils/geographie.cjs
+          node jeu/outils/terroirs.cjs
       - name: Captures en jeu (campagne lancée avec son moteur)
         env:
           NODE_PATH: ${{ github.workspace }}/outils/controle/node_modules
@@ -87,7 +87,7 @@ jobs:
         run: |
           export BNW_NODE="$(command -v node)"
           timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" "$GODOT" --rendering-driver opengl3 \
-            --audio-driver Dummy --path prototypes/campagne31 --resolution 1600x900 \
+            --audio-driver Dummy --path jeu --resolution 1600x900 \
             -s res://tests/capture.gd -- --sortie="$PWD/captures/campagne-depart.png" --attente=25
       - uses: actions/upload-artifact@v4
         if: always()
@@ -99,6 +99,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: donnees-godot
-          path: prototypes/campagne31/donnees/
+          path: jeu/donnees/
           if-no-files-found: error
           retention-days: 30

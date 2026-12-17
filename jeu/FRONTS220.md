@@ -27,7 +27,7 @@ Depuis la racine du dépôt avec les dépendances de Studio BNW, sur un profil d
 
 ```powershell
 .\bnw.cmd test rapide
-.\bnw.cmd test lot --fichiers prototypes/campagne31/fronts220.gd
+.\bnw.cmd test lot --fichiers jeu/fronts220.gd
 ```
 
 Le validateur compare l'impact des 531 localités secondaires à une recherche indépendante qui retire chaque relais à tour de rôle. Le scénario Godot enregistre les captures et les dates dans le dossier de rapport. Une édition portable s'ouvre après extraction complète avec `BNW-Godot/Jouer.cmd`.

@@ -2,10 +2,10 @@
 
 2026-12-15T22:56:38+00:00
 Branche cycle/intendance · HEAD aae7403
-Périmètre réservé prototypes/campagne31/villes.gd
+Périmètre réservé jeu/villes.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
- M prototypes/campagne31/villes.gd
+ M jeu/villes.gd
 ~~~
 
 ## Fait

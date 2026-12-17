@@ -4,7 +4,14 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
-| Kit de travail Claude Code | `CLAUDE.md`, `AGENTS.md`, `.claude/`, `outils/claude/`, `prototypes/campagne31/tests/`, `.github/workflows/godot.yml` | `claude/kit-*` | Claude | en fusion |
+| A1 · Architecture : renommage en `jeu/` | tout `jeu/` (seul chantier dans le code Godot), chemins dans `.github/`, `outils/`, `installeur/`, `.claude/` | `claude/project-thread-ujfljs` | Claude | en cours |
+| A2 · Architecture : squelette de simulation | `jeu/simulation/`, `jeu/commandes/`, `jeu/tests/test_*.gd`, `project.godot` | à créer après A1 | Claude | à faire |
+| B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
+| C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
+| D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |
+| E · Bataille Pike & Shot : cahier et références | `docs/regles/bataille*`, `outils/regles/bataille*`, `jeu/tests/references/bataille*` | `claude/*` | Claude | à faire |
+| F · Écrans simples (carte, gouvernement, diplomatie) | `docs/interface/` | `claude/*` | Claude | à faire |
+| G · Briefs des retouches graphiques | `STUDIO/briefs-graphiques/` | `claude/*` | Claude | à faire |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

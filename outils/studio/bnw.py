@@ -137,7 +137,7 @@ def main():
     elif a.action == "balance":
         if not 1 <= a.ans <= 106:
             parser.error("Durée entre 1 et 106 ans")
-        cmd = ["node","prototypes/campagne31/outils/valider-equilibre105.cjs",
+        cmd = ["node","jeu/outils/valider-equilibre105.cjs",
                a.pays,str(a.ans),str(a.pas)]
         executer([cmd+ (["--temoin"] if a.temoin else [])],a)
     elif a.action == "build":

@@ -26,6 +26,6 @@ Les 16 forts sont des choix d'équilibrage pour cette carte. Ils couvrent Cherbo
 
 ## Vérifications et limites
 
-Le lot Studio sur `prototypes/campagne31/outils/controle190.cjs` inclut les tests de simulation et le parcours Godot. Le parcours visuel seul est disponible avec `bnw.cmd test lot --fichiers prototypes/campagne31/places190.gd`.
+Le lot Studio sur `jeu/outils/controle190.cjs` inclut les tests de simulation et le parcours Godot. Le parcours visuel seul est disponible avec `bnw.cmd test lot --fichiers jeu/places190.gd`.
 
 Le scénario de contrôle en Normandie est isolé et exclu de l'édition portable. La guerre est déclenchée par le test, Bretteville est initialement occupée et une présence anglaise de 1 500 hommes est simulée à Caen. Le siège local est résolu par le moteur quotidien. Il ne génère pas de scène tactique. En partie ordinaire, les armées de l'IA déjà présentes participent à ces opérations. Leurs décisions de campagne ne ciblent pas encore spécifiquement les 131 nouveaux sites. L'équilibrage sur plusieurs années reste à mesurer.
