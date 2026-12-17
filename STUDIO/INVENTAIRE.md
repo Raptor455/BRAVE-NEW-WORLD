@@ -39,8 +39,8 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 | Mécanique | Où aujourd'hui | Moteur | Verdict | Dépend de | Rang |
 |---|---|---|---|---|---|
 | Projection en kilomètres (LAEA), nord en haut | 009 ; `geographie.gd`, `terrain.gd` | C, G | Garder (toutes les distances en dépendent) | rien | 2 |
-| Lieux de 1607, puissances, juridictions | 100, 101, 110 à 113, 150, 163 | C, N | Garder, en données (fil C) | projection | 2 |
-| Atlas européen : 965 lieux, provinces, forts, passages, liaisons | `lieux180.gd`, `royaume210.gd`, `europe240.gd`, `registre.gd` ; `europe240.cjs` | A, G | Garder, en données ; fusionner les trois catalogues en un | lieux | 2 |
+| Lieux de 1607, puissances, juridictions | 006, 007, 007b, 008b, 100, 101, 110 à 112, 150 | C, N | Garder, en données (fil C) | projection | 2 |
+| Atlas européen : 965 lieux, provinces, forts, passages, liaisons | `lieux180.gd`, `royaume210.gd`, `europe240.gd` ; `europe240.cjs` | A, G | Garder, en données ; fusionner les trois catalogues en un | lieux | 2 |
 | Relief, fleuves, côtes, ponts | 008, 010 (1 Mo), 011, 013 ; `carte/` | C | Retravailler : lire les données de `carte/`, ne pas reprendre le bloc 010 | projection | 2 |
 | Routes et chemins sur le relief, graphe des villes | 014, 017 | C | Garder | relief, lieux | 2 |
 | Villages et bourgs autour des villes | 012, 012b ; `bourgs180.gd` | C, G | Retravailler : l'atlas des 965 lieux les remplace en Europe | atlas | 2 |
@@ -54,7 +54,7 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 | Mécanique | Où aujourd'hui | Moteur | Verdict | Dépend de | Rang |
 |---|---|---|---|---|---|
 | Itinéraire sur le graphe, aperçu puis confirmation (M26) | 017, 068 ; `itineraires.cjs`, `deplacement.gd` | C, A, G | Garder | carte | 3 |
-| Vitesse selon terrain, route, saison ; marche forcée (+25 % de vitesse, +50 % d'usure) | 033 ; `calendrier.gd` (prévision déjà native) | C, G | Garder ; valeurs de référence du fil D | itinéraire | 3 |
+| Vitesse selon terrain, route, saison ; marche forcée (+25 % de vitesse, +50 % d'usure) | 032 (vitesse), 033 (usure) ; `calendrier.gd` (prévision déjà native) | C, G | Garder ; valeurs de référence du fil D | itinéraire | 3 |
 | Fatigue, halte, camp (M26) | 033, 037, 042 | C | Garder la règle, abandonner le camp animé (037 à 042) | marche | 3 |
 | Ordres de marche : avant-garde, marche de nuit (M30) | 046 ; `commandement150.cjs` | C, A | Garder | marche | suite |
 | Éclaireurs, fourrageurs, détachements (M30) | 035 | C | Retravailler : un seul ordre « détacher » | marche, vivres | suite |
@@ -118,9 +118,9 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 | Buts à long terme de la compagnie | 227 | C | Retravailler : cinq buts, sur le modèle du bloc 162 | carrière | suite |
 | Maison, famille, héritiers (M16) | 195 | C | Retravailler : un héritier, rien d'autre | succession | suite |
 | Actionnaires, place boursière, banquiers, intrigues, ambassades (M16) | 198, 200, 201, 202, 216 | C | Abandonner (un prêt simple suffit, voir partie 5) | aucun | aucun |
-| Ligues, crises, dissidences, coalitions, partis, institutions, guerres privées (M18) | 206, 207, 211, 217, 219, 220, 221, 225, 230 | C | Abandonner (douze couches empilées, aucune validée en jeu) | aucun | aucun |
-| Compagnie maritime : chartes, flotte privée, escadres, lignes, succursales, privilèges (M17) | 189, 192, 204, 209, 210, 212, 214, 229, 232 | C | Retravailler plus tard en une « compagnie marchande » ; hors Europe 1607 | mer, commerce | suite |
-| Écrans de la compagnie | 190, 194, 199, 203, 208, 213, 218, 223, 228, 231 | C | Abandonner le code : un écran Godot (partie 4) | aucun | 6 |
+| Ligues, crises, dissidences, coalitions, partis, institutions, guerres privées (M18) | 206, 207, 211, 217, 219, 220, 221, 225, 230 | C | Abandonner (couches empilées de la version VII à la version XII, aucune validée en jeu) | aucun | aucun |
+| Compagnie maritime : chartes, flotte privée, escadres, lignes, succursales, privilèges (M17) | 189, 192, 204, 209, 210, 212, 214, 229 | C | Retravailler plus tard en une « compagnie marchande » ; hors Europe 1607 | mer, commerce | suite |
+| Écrans de la compagnie | 190, 194, 199, 203, 208, 213, 218, 223, 228, 231, 232 | C | Abandonner le code : un écran Godot (partie 4) | aucun | 6 |
 
 ### Batailles
 
@@ -152,7 +152,7 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 | Mécanique | Où aujourd'hui | Moteur | Verdict | Dépend de | Rang |
 |---|---|---|---|---|---|
 | Colons, fondation, ferme, village, bourg, ville (M8, M9) | 120, 121, 122 | C | Garder | carte, mer | suite |
-| Grenier, refuges, secours des villages (M9) | 160, 151 | N | Garder | fondation | suite |
+| Grenier, refuges, secours des villages (M9) | 160, 151 | N (160), C (151) | Garder | fondation | suite |
 | Forts du génie à trois niveaux | 123 | C | Garder, fusionné avec les niveaux de fort de la V210 | génie | suite |
 | IA coloniale | 125 | C | Retravailler | fondation | suite |
 | Statut des possessions d'outre-mer (M13) | 173 | N | Retravailler | gouvernement | suite |
@@ -201,7 +201,7 @@ Verdicts : **Garder** (porter la règle avec ses valeurs), **Retravailler** (por
 
 ### Religion
 
-Il n'existe **aucune mécanique de religion** aujourd'hui. Le mot n'apparaît que dans des données (110, 111), les noms de partis (102), une origine de capitaine (195) et les missions auprès des nations (144, rangées ci-dessus). Proposition : ne rien porter et ne rien inventer avant la première version jouable. Si Baptiste veut une règle (confession des provinces, guerres de religion), c'est un chantier de conception à part.
+Il n'existe **aucune mécanique de religion** aujourd'hui. Le mot n'apparaît que dans des données (110, 111), un texte de départ (101), les noms de partis (102), une origine de capitaine (195), un choix de confession sans effet de règle (199) et les missions auprès des nations (144, rangées ci-dessus). Proposition : ne rien porter et ne rien inventer avant la première version jouable. Si Baptiste veut une règle (confession des provinces, guerres de religion), c'est un chantier de conception à part.
 
 ### Multijoueur
 
@@ -338,10 +338,10 @@ Remarque pour le fil C : les blocs 218 et 222 ne sont pas des données de puissa
 
 **Les « chambres » (208, 213, 218, 223, 228, et 231).** Ce sont les pages de 203, une par lot d'ajouts (`chambres7` à `chambres12`). Aucune règle n'y vit : uniquement des boutons qui appellent les blocs de règles voisins.
 
-Fusion pour la compagnie : **un seul écran « Compagnie » dans Godot, à quatre rubriques** (Troupe, Contrats, Caisse, Renom), décrit par une table de données. Les dix blocs d'écran (190, 194, 199, 203, 208, 213, 218, 223, 228, 231) ne sont pas portés. Si les abandons de la partie 2 sont acceptés, il reste une dizaine de règles à afficher au lieu d'une quarantaine.
+Fusion pour la compagnie : **un seul écran « Compagnie » dans Godot, à quatre rubriques** (Troupe, Contrats, Caisse, Renom), décrit par une table de données. Les onze blocs d'écran (190, 194, 199, 203, 208, 213, 218, 223, 228, 231, 232) ne sont pas portés. Si les abandons de la partie 2 sont acceptés, il reste une dizaine de règles à afficher au lieu d'une quarantaine.
 
 **Autres doublons relevés.**
-- Trois catalogues de lieux dans Godot (`lieux180.gd`, `royaume210.gd`, `europe240.gd`) plus `registre.gd` : un seul fichier de lieux (fil C).
+- Trois catalogues de lieux dans Godot (`lieux180.gd`, `royaume210.gd`, `europe240.gd`) : un seul fichier de lieux (fil C).
 - Deux systèmes de forts : forts du génie (123) et niveaux de fort de la V210. Garder les trois niveaux de la V210, y ranger le fort du génie.
 - Deux systèmes de sièges : villes principales (034, 043, 050) et sites secondaires (V190). Une seule règle à terme, celle des sites secondaires pour les petits lieux, les quatre choix pour les places.
 - Trois couches de diplomatie : 021, 077 et 087 (héritées), 166, 171. Garder 166 comme base.
