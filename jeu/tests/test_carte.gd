@@ -206,3 +206,9 @@ func test_ceder_puis_sauvegarder() -> void:
 	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
 	egal(Carte.proprietaire(r.partie.monde, "amiens"), "esp", "Amiens après rechargement :")
 	egal(r.partie.monde.etat.carte, m.etat.carte, "État de la carte rechargé :")
+
+func test_sauvegarde_sans_maitres_refusee() -> void:
+	var p := Partie.new(1607)
+	p.monde.etat.carte.erase("proprietaires")
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(not r.has("partie"), "Sauvegarde sans maîtres acceptée")

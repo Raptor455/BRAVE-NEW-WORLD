@@ -79,6 +79,8 @@ static func pas(_monde) -> void:
 
 # Refus si la partie a été faite avec d'autres versions des données ("" sinon).
 static func verifier_donnees(monde) -> String:
+	if not monde.etat.get("carte", {}).has("proprietaires"):
+		return "Sauvegarde antérieure aux maîtres des lieux"
 	var notees = monde.etat.get("carte", {}).get("donnees", {})
 	var actuelles := Donnees.versions()
 	for nom in actuelles:
