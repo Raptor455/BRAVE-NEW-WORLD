@@ -26,7 +26,6 @@ func montrer_liste() -> void:
 	for o in ONGLETS:
 		boutons[o].add_theme_stylebox_override("normal", style(OR if o == onglet else CUIR_CLAIR, OR, 1, 1, 1, 1))
 		boutons[o].add_theme_color_override("font_color", CUIR if o == onglet else PAPIER)
-	vider()
 	if not c.joueur:
 		ajouter([T.lecture_seule, "", null, Color(ENCRE, 0.7)])
 	call("_" + onglet, c.id, cour)
@@ -68,6 +67,5 @@ func _outre_mer(p: String, _cour: Dictionary) -> void:
 
 func _lieux(lieux: Array) -> void:
 	for l in lieux:
-		ajouter([l.nom, str(l.get("note", "")), ouvrir_detail.bind([
-			T.lieu_detail % [l.nom, T.taille[clampi(int(l.taille), 0, 4)], T.port if l.port else ""],
-			str(l.get("note", ""))])])
+		var detail := T.lieu_detail % [l.nom, L.nature(l), T.port if l.port else ""]
+		ajouter([l.nom, str(l.get("note", "")), ouvrir_detail.bind([detail, str(l.get("note", ""))])])

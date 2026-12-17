@@ -3,7 +3,7 @@ extends Control
 # Volet de côté commun aux écrans Gouvernement et Diplomatie
 # (docs/interface/ecrans.md) : papier vieilli, 450 px à gauche sous la barre,
 # la carte reste visible à droite. Une liste, dont chaque ligne s'ouvre
-# d'un clic sur son détail ; « ‹ Retour » ou Échap revient à la liste.
+# d'un clic sur son détail ; la ligne « ‹ Retour » ou Échap revient à la liste.
 # La barre de la scène ferme l'écran (Échap, second clic) ; le bouton ✕
 # émet « ferme » puis libère l'écran (contrat de la scène de partie).
 
@@ -25,8 +25,9 @@ var titre: Label
 var onglets: HBoxContainer
 var actes: HBoxContainer
 var liste: VBoxContainer
-var retour: Button
 var _detail := false
+var _prevues := []     # lignes préparées par montrer_liste(), posées si elles changent
+var _signature := ""
 var _attente := 0.0
 
 func _ready() -> void:
@@ -49,11 +50,6 @@ func _ready() -> void:
 	tete.add_child(bouton("fermer", "✕", T.fermer_aide, Vector2(40, 36), _fermer))
 	onglets = HBoxContainer.new()
 	colonne.add_child(onglets)
-	retour = bouton("", T.retour, T.retour_aide, Vector2(110, 34), fermer_detail)
-	boutons.erase("")
-	retour.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	retour.visible = false
-	colonne.add_child(retour)
 	var defile := ScrollContainer.new()
 	defile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -76,9 +72,14 @@ func construire() -> void:
 func montrer_liste() -> void:
 	pass
 
+# Relit l'état ; ne refait la liste que si ce qu'elle montre a changé,
+# pour garder le survol et les infobulles stables.
 func rafraichir() -> void:
-	if not _detail:
-		montrer_liste()
+	if _detail:
+		return
+	_prevues = []
+	montrer_liste()
+	_poser(_prevues)
 
 # Relit l'état deux fois par seconde : l'écran suit la partie qui avance.
 func _process(dt: float) -> void:
@@ -88,7 +89,7 @@ func _process(dt: float) -> void:
 		rafraichir()
 
 func _input(e: InputEvent) -> void:
-	if _detail and e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+	if _detail and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
 		fermer_detail()
 		get_viewport().set_input_as_handled()
 
@@ -105,25 +106,36 @@ func mode() -> String:
 func joueur() -> String:
 	return pilote.joueur if pilote != null else ""
 
-func vider() -> void:
+func _poser(lignes: Array) -> void:
+	var sig := ""
+	for l in lignes:
+		var d: Array = l if l is Array else [l]
+		sig += "%s|%s|%s\n" % [d[0], d[1] if d.size() > 1 else "", d[3] if d.size() > 3 else ""]
+	if sig == _signature:
+		return
+	_signature = sig
 	for n in liste.get_children():
 		liste.remove_child(n)
 		n.queue_free()
+	for l in lignes:
+		_creer(l)
 
 func ouvrir_detail(lignes: Array) -> void:
 	_detail = true
-	retour.visible = true
-	vider()
-	for l in lignes:
-		ajouter(l)
+	_poser([[T.retour, T.retour_aide, fermer_detail]] + lignes)
 
 func fermer_detail() -> void:
 	_detail = false
-	retour.visible = false
 	rafraichir()
 
-# Une ligne de la liste : un texte, ou [texte, aide, action au clic, couleur].
-func ajouter(l) -> Control:
+# Prépare une ligne : un texte, ou [texte, aide, action au clic, couleur, taille].
+func ajouter(l) -> void:
+	_prevues.append(l)
+
+func intertitre(t: String) -> void:
+	ajouter([t, "", null, ROUGE, 20])
+
+func _creer(l) -> void:
 	var d: Array = l if l is Array else [l]
 	var a: Callable = d[2] if d.size() > 2 and d[2] is Callable else Callable()
 	var c: Control
@@ -146,12 +158,9 @@ func ajouter(l) -> Control:
 		c = t
 	c.tooltip_text = d[1] if d.size() > 1 else ""
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if d.size() > 4:
+		c.add_theme_font_size_override("font_size", d[4])
 	liste.add_child(c)
-	return c
-
-func intertitre(t: String) -> void:
-	var l := ajouter([t, "", null, ROUGE])
-	l.add_theme_font_size_override("font_size", 20)
 
 # Bouton permanent : compté, grisé avec sa raison en infobulle quand il ne peut agir.
 func bouton(cle: String, t: String, aide: String, taille: Vector2, a: Callable) -> Button:

@@ -13,7 +13,9 @@ extends RefCounted
 #   Couronne.puissance_du_joueur(monde, joueur) -> "" ou id (mode couronne)
 
 const DOSSIER := "res://donnees/1607/"
-const AMERIQUES_LON := -25.0   # à l'ouest : outre-mer
+# Europe pour le classement « Royaume » ou « Outre-mer » : regroupement
+# d'affichage, que remplacera le domaine de la colonisation (zones de contrôle).
+const EUROPE := Rect2(-25.0, 34.0, 70.0, 38.0)   # lon, lat, largeur, hauteur
 
 static var _json := {}
 
@@ -71,10 +73,16 @@ static func tresor(monde, puissance: String) -> Dictionary:
 static func provinces(puissance: String, outre_mer: bool) -> Array:
 	var liste := []
 	for l in _fichier("lieux.json").get("lieux", []):
-		if l.maitre == puissance and (float(l.lon) < AMERIQUES_LON) == outre_mer:
+		if l.maitre == puissance and EUROPE.has_point(Vector2(l.lon, l.lat)) != outre_mer:
 			liste.append(l)
 	liste.sort_custom(func(x, y): return x.nom < y.nom if x.taille == y.taille else x.taille > y.taille)
 	return liste
+
+# « ville », « fort », « comptoir »… selon les données de 1607.
+static func nature(l: Dictionary) -> String:
+	var f := _fichier("lieux.json")
+	var g := str(f.get("genres", {}).get(l.get("genre", ""), ""))
+	return g if g != "" else str(f.get("tailles", {}).get(str(int(l.get("taille", 0))), ""))
 
 static func nom_lieu(id: String) -> String:
 	for l in _fichier("lieux.json").get("lieux", []):
@@ -95,13 +103,15 @@ static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
 
 # Couronne montrée : celle que joue le joueur en mode couronne ; en mode
 # compagnie, celle du lieu où se tient sa compagnie (lecture seule).
+# Sans domaine de la couronne, le mode couronne montre ce même royaume.
 static func couronne_montree(monde, joueur: String, mode := "compagnie") -> Dictionary:
 	var d := _domaine(monde, "couronne", "puissance_du_joueur")
 	var p := str(d.call("puissance_du_joueur", monde, joueur)) if d and mode == "couronne" else ""
 	if p != "":
 		return {"id": p, "joueur": true}
+	var a_moi := mode == "couronne"
 	var lieu := str(compagnie_du_joueur(monde, joueur).get("lieu", ""))
 	for l in _fichier("lieux.json").get("lieux", []):
 		if l.id == lieu and cours().has(l.maitre):
-			return {"id": l.maitre, "joueur": false}
-	return {"id": "fra", "joueur": false}
+			return {"id": l.maitre, "joueur": a_moi}
+	return {"id": "fra", "joueur": a_moi}   # aucune compagnie placée : la France de 1607

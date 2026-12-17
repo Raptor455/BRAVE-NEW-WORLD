@@ -31,7 +31,6 @@ func basculer() -> void:
 func montrer_liste() -> void:
 	boutons.liste.text = T.voir_cours if nations else T.voir_nations
 	_griser_actes()
-	vider()
 	if nations:
 		var n := L.nations()
 		for id in n:
