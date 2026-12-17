@@ -8,6 +8,7 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Marche | [marche.md](marche.md) | `outils/regles/marche.cjs` | `jeu/tests/references/marche.json` (119 cas) |
 | Ravitaillement et attrition | [ravitaillement.md](ravitaillement.md) | `outils/regles/ravitaillement.cjs` | `jeu/tests/references/ravitaillement.json` (128 cas) |
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
+| IA des couronnes et missions des généraux | [ia.md](ia.md) | `outils/regles/ia.cjs` | `jeu/tests/references/ia.json` (386 cas) |
 
 Les cahiers et références de bataille (`bataille*`) sont tenus à part.
 
