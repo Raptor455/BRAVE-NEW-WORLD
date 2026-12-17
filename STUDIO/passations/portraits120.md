@@ -2,10 +2,10 @@
 
 2026-12-15T22:55:49+00:00
 Branche cycle/expeditions · HEAD 84a7656
-Périmètre réservé prototypes/campagne31/portraits120.gd
+Périmètre réservé jeu/portraits120.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
-?? prototypes/campagne31/portraits120.gd
+?? jeu/portraits120.gd
 ~~~
 
 ## Fait

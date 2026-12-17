@@ -13,7 +13,7 @@ les deux dossiers de confiance qui contiennent chacun `Jouer.cmd` et
 `.verification`. Prévoir l’espace de deux copies du jeu.
 
 ```powershell
-$outils = "prototypes/campagne31/outils"
+$outils = "jeu/outils"
 $ancienne = "../BNW-V31-Godot"
 $nouvelle = "../BNW-V40-Godot"
 $bac = "../.verification/retour-40"

@@ -2,22 +2,22 @@
 
 2026-12-16T16:34:35+00:00
 Branche cycle/fronts-v220 · HEAD 09700cd
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/fronts220.gd, prototypes/campagne31/fronts220.md, prototypes/campagne31/missions200.gd, prototypes/campagne31/outils/controle190.cjs, prototypes/campagne31/outils/essai_220.gd, prototypes/campagne31/outils/missions200.cjs, prototypes/campagne31/outils/simulation.cjs, prototypes/campagne31/outils/valider-fronts220.cjs, prototypes/campagne31/pilote180.gd, prototypes/campagne31/places190.gd, prototypes/campagne31/project.godot
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/fronts220.gd, jeu/fronts220.md, jeu/missions200.gd, jeu/outils/controle190.cjs, jeu/outils/essai_220.gd, jeu/outils/missions200.cjs, jeu/outils/simulation.cjs, jeu/outils/valider-fronts220.cjs, jeu/pilote180.gd, jeu/places190.gd, jeu/project.godot
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
 M  installeur/paquet-godot.py
 M  outils/studio/controles.py
-A  prototypes/campagne31/FRONTS220.md
-A  prototypes/campagne31/fronts220.gd
-M  prototypes/campagne31/missions200.gd
-M  prototypes/campagne31/outils/controle190.cjs
-A  prototypes/campagne31/outils/essai_220.gd
-M  prototypes/campagne31/outils/missions200.cjs
-M  prototypes/campagne31/outils/simulation.cjs
-A  prototypes/campagne31/outils/valider-fronts220.cjs
-M  prototypes/campagne31/pilote180.gd
-M  prototypes/campagne31/places190.gd
-M  prototypes/campagne31/project.godot
+A  jeu/FRONTS220.md
+A  jeu/fronts220.gd
+M  jeu/missions200.gd
+M  jeu/outils/controle190.cjs
+A  jeu/outils/essai_220.gd
+M  jeu/outils/missions200.cjs
+M  jeu/outils/simulation.cjs
+A  jeu/outils/valider-fronts220.cjs
+M  jeu/pilote180.gd
+M  jeu/places190.gd
+M  jeu/project.godot
 ~~~
 
 ## Fait

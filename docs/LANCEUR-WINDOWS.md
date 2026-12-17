@@ -20,7 +20,7 @@ Le jeu Classique a été retiré de l’interface et des fichiers jouables du la
 Les ressources partagées comprennent l’illustration du port et les polices.
 Godot V40 s’appuie encore sur une copie interne de la simulation du monde
 dans Chromium sans fenêtre. Ne pas supprimer les fichiers du moteur.
-Voir le [périmètre jouable de la campagne](../prototypes/campagne31/BILAN-V40.md).
+Voir le [périmètre jouable de la campagne](../jeu/BILAN-V40.md).
 
 ## Parties et archives
 

@@ -1,0 +1,10 @@
+.godot/
+*.import
+*.uid
+rapport/
+moteur/
+node_modules/
+# Données de carte générées (ignorées) ; les données historiques de donnees/1607 sont suivies.
+/donnees/*
+!/donnees/1607/
+Archives/
