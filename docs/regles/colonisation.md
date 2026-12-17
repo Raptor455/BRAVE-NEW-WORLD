@@ -15,7 +15,7 @@ Outre-mer, la carte n'est plus découpée d'avance. Chaque lieu tenu par une pui
 
 Ce modèle remplace deux règles de l'ancien jeu : « pas sur les terres d'une autre puissance » (qui lisait les régions fixes du bloc 011) et « à moins de 900 km d'une de vos villes » (qui interdisait de traverser et fonder ailleurs).
 
-**Recommandation** : adopter ce modèle tel quel. Il est calculable sans grille (quelques dizaines de sources par point), donc rapide et identique sur le serveur et chez chaque joueur, et il donne à Baptiste le comportement demandé : une ville crée sa zone, les villages, petites villes et forts l'étendent. Le fil continue sur lui en attendant son avis. Les terres des nations amérindiennes (fil NAT) se superposeront : une zone européenne sur des terres non cédées produit la tension par étapes.
+**Adopté par Baptiste le 17 décembre.** Recommandation d'origine : adopter ce modèle tel quel. Il est calculable sans grille (quelques dizaines de sources par point), donc rapide et identique sur le serveur et chez chaque joueur, et il donne à Baptiste le comportement demandé : une ville crée sa zone, les villages, petites villes et forts l'étendent. Le fil continue sur lui en attendant son avis. Les terres des nations amérindiennes (fil NAT) se superposeront : une zone européenne sur des terres non cédées produit la tension par étapes.
 
 ## Règles portées de l'ancien jeu
 
@@ -53,7 +53,6 @@ Constantes gardées : colons 200 hommes pour 60 or ; poste fondé par une armée
 
 Commandes `fonder`, `lever_colons`, `livrer_vivres`, `accueillir`, `palissade`, `batir_fort` ; croissance au relevé quotidien et bilan au premier du mois ; zones lues par la carte (dessin) et par les nations ; navire acheté par la compagnie pour traverser (fil MER).
 
-## À trancher par Baptiste
+## Décidé par Baptiste
 
-1. **Le modèle de zones ci-dessus** (rayon 10 km + 0,5 √habitants, forts 12/16/24 km, zone contestée à moins de 5 km d'écart). Recommandé : oui.
-2. **Fonder hors de toute zone, n'importe où sur la côte américaine.** Recommandé : oui, c'est ce qui permet à une compagnie de traverser et fonder. Limite possible plus tard : un navire et des colons, rien d'autre.
+Le 17 décembre 2026 à 13 h 57 : « c'est très bien, adopte ». Le modèle de zones ci-dessus (rayon 10 km + 0,5 √habitants, forts 12/16/24 km, zone contestée à moins de 5 km d'écart) et la fondation hors de toute zone sont adoptés.
