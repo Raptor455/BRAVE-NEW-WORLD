@@ -117,6 +117,30 @@
     {"nom":"puissance sans gouvernement","entree":{"train":null,"hiver":true},"attendu":1}
    ]
   },
+  "decisions_de_l_ia": {
+   "origine": ["173-gouvernement-1607 : ia (rubriques États et Campagne)"],
+   "mode": "code",
+   "note": "Ordres tentés par une couronne de l’ordinateur à la clôture du mois, dans l’ordre, puis le royaume, le trésor et le train après signature. Sans disette, colonie, complot ni succession.",
+   "cas": [
+    {"nom":"France en 1607, mois 0","entree":{},"attendu":{"decisions":["privilege2","train_normal"],"tresor":300,"ordres":[54,51,65],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,false,true],"revision":[0,0,6],"taxe":0,"train":"normal"}},
+    {"nom":"trésor bas : contribution","entree":{"mois":1,"tresor":25},"attendu":{"decisions":["lever","train_normal"],"tresor":80,"ordres":[42,39,35],"autorite":66,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":5,"train":"normal"}},
+    {"nom":"trésor bas mais stabilité 54","entree":{"mois":1,"tresor":25,"stabilite":54},"attendu":{"decisions":["train_rapide"],"tresor":25,"ordres":[54,51,47],"autorite":62,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"trésor bas mais un ordre à 34","entree":{"mois":1,"tresor":25,"ordres":[34,60,60]},"attendu":{"decisions":["train_rapide"],"tresor":25,"ordres":[34,60,60],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"trésor 29 et mois 6 : la contribution passe d’abord","entree":{"mois":6,"tresor":29},"attendu":{"decisions":["lever","train_normal"],"tresor":84,"ordres":[42,39,35],"autorite":66,"stabilite":54,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":10,"train":"normal"}},
+    {"nom":"mois 6, un ordre faible : privilège","entree":{"mois":6,"ordres":[54,40,47]},"attendu":{"decisions":["privilege1","train_normal"],"tresor":300,"ordres":[54,58,47],"autorite":54,"stabilite":65,"legitimite":55,"lois":[false,true,false],"revision":[0,12,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 6, ordre faible déjà privilégié","entree":{"mois":6,"ordres":[54,40,47],"lois":[0,1,0]},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,true,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 6, ordre faible mais autorité 40","entree":{"mois":6,"ordres":[54,40,47],"autorite":40},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":40,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 7 : pas de privilège hors semestre","entree":{"mois":7,"ordres":[54,40,47]},"attendu":{"decisions":["train_normal"],"tresor":300,"ordres":[54,40,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 12, stabilité 39 : réunir les États","entree":{"mois":12,"stabilite":39,"tresor":101,"ordres":[60,60,60]},"attendu":{"decisions":["convoquer","train_normal"],"tresor":71,"ordres":[66,66,66],"autorite":59,"stabilite":44,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"mois 12, stabilité 39, trésor 100","entree":{"mois":12,"stabilite":39,"tresor":100,"ordres":[60,60,60]},"attendu":{"decisions":["train_normal"],"tresor":100,"ordres":[60,60,60],"autorite":62,"stabilite":39,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"égalité des ordres faibles : le premier","entree":{"mois":6,"ordres":[45,45,60]},"attendu":{"decisions":["privilege0","train_normal"],"tresor":300,"ordres":[63,45,60],"autorite":54,"stabilite":65,"legitimite":55,"lois":[true,false,false],"revision":[12,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"trésor 64 : train allégé","entree":{"mois":3,"tresor":64},"attendu":{"decisions":["train_rapide"],"tresor":64,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"hiver qui vient, trésor 251 : magasins mobiles","entree":{"mois":8,"tresor":251},"attendu":{"decisions":["train_reserve"],"tresor":251,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"reserve"}},
+    {"nom":"hiver qui vient, trésor 250","entree":{"mois":9,"tresor":250},"attendu":{"decisions":["train_normal"],"tresor":250,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"normal"}},
+    {"nom":"déjà en train allégé, trésor 64","entree":{"mois":3,"tresor":64,"train":"rapide"},"attendu":{"decisions":["train_rapide"],"tresor":64,"ordres":[54,51,47],"autorite":62,"stabilite":62,"legitimite":55,"lois":[false,false,false],"revision":[0,0,0],"taxe":0,"train":"rapide"}},
+    {"nom":"Provinces-Unies, mois 18","entree":{"puissance":"hol","mois":18,"tresor":400},"attendu":{"decisions":["privilege0","train_normal"],"tresor":400,"ordres":[60,51,70],"autorite":38,"stabilite":65,"legitimite":55,"lois":[true,false,false],"revision":[24,0,0],"taxe":0,"train":"normal"}}
+   ]
+  },
   "ordre_public_par_la_stabilite": {
    "origine": ["173-gouvernement-1607 : ordre"],
    "mode": "code",

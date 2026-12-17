@@ -64,7 +64,7 @@ func _comparer(obtenu: Dictionary, attendu: Dictionary, nom: String) -> void:
 		if a is Array:
 			ok = o is Array and o.size() == a.size()
 			for i in (a.size() if ok else 0):
-				ok = ok and (o[i] == a[i] if a[i] is bool else absf(float(o[i]) - a[i]) <= ECART)
+				ok = ok and (o[i] == a[i] if a[i] is bool or a[i] is String else absf(float(o[i]) - a[i]) <= ECART)
 		elif a is String or a is bool:
 			ok = typeof(o) == typeof(a) and o == a
 		else:
@@ -175,3 +175,13 @@ func test_buts_des_puissances() -> void:
 			verifier(b.sorte in ["etab", "lieux", "garder", "commerce", "premier", "traites", "flotte"],
 				"%s · %s : sorte inconnue %s" % [p, b.id, b.sorte])
 			verifier(not b.has("zone") or _buts.zones.has(b.zone), "%s · %s : zone inconnue" % [p, b.id])
+
+func test_decisions_de_l_ia() -> void:
+	for c in _cas("decisions_de_l_ia"):
+		var e: Dictionary = c.entree
+		var x := _royaume(e)
+		var r := Couronne.decisions_ia(x, int(e.get("mois", 0)), float(e.get("tresor", 300)))
+		var obtenu := _vue(r.royaume)
+		obtenu.merge({"decisions": r.decisions, "tresor": r.tresor, "train": r.royaume.train})
+		_comparer(obtenu, c.attendu, c.nom)
+		egal(x, _royaume(e), c.nom + " : le royaume d'entrée n'est pas modifié")
