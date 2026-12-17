@@ -106,10 +106,16 @@ func test_journee() -> void:
 func test_tempetes_et_convois() -> void:
 	for c in _cas("tempetes"):
 		var e: Dictionary = c.entree
-		_proche(Mer.risque_tempete(e.saison, e.cote), c.attendu.probabilite, c.nom)
+		_proche(Mer.naissance_tempete(e.saison), c.attendu.naissance, c.nom)
+		_proche(Mer.frappe_tempete(e.cote), c.attendu.frappe, c.nom + " frappe")
 		_proche(Mer.fraction_tempete(e.tirage), c.attendu.fraction, c.nom + " fraction")
 		_proche(Mer.risque_zone(e.zone), c.attendu.zone_probabilite, c.nom + " zone")
 		_proche(Mer.fraction_zone(e.zone, e.tirage), c.attendu.zone_fraction, c.nom + " zone fraction")
+	for c in _cas("naissance_tempete"):
+		var n := Mer.nouvelle_tempete(c.entree.tirages)
+		for cle in ["rayon", "vx", "vy", "angle"]:
+			_proche(n[cle], c.attendu[cle], "%s %s" % [c.nom, cle])
+		egal(n.jours, int(c.attendu.jours), c.nom + " jours")
 	for c in _cas("convois"):
 		var e: Dictionary = c.entree
 		egal(Mer.convoi_expose(int(e.guerre), int(e.charge)), c.attendu.expose, c.nom)
@@ -120,7 +126,7 @@ func test_course_et_blocus() -> void:
 	for c in _cas("course"):
 		egal(Mer.butin_course(int(c.entree.guerre)), int(c.attendu.or_par_jour), c.nom)
 	for c in _cas("revenu_cotier"):
-		egal(Mer.revenu_cotier(int(c.entree.revenu), c.entree.etat), int(c.attendu), c.nom)
+		egal(Mer.revenu_cotier(int(c.entree.revenu), c.entree.blocus, c.entree.course), int(c.attendu), c.nom)
 	for c in _cas("forceurs"):
 		var e: Dictionary = c.entree
 		_proche(Mer.tentative_forceur(e.siege), c.attendu.tentative, c.nom)

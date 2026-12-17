@@ -358,7 +358,7 @@
   "capacite": {
    "origine": ["019-flottes : fCap"],
    "mode": "code",
-   "note": "Places : un régiment d'infanterie prend 1 place, de cavalerie 2.",
+   "note": "Places de la flotte. Un régiment d'infanterie prend 1 place, de cavalerie 2, d'artillerie 3 (PLACE, blocs 019 et 092).",
    "cas": [
     {"nom":"flute","entree":{"navires":{"flute":1}},"attendu":1},
     {"nom":"flute","entree":{"navires":{"flute":7}},"attendu":7},
@@ -410,7 +410,7 @@
    "cas": [
     {"nom":"au port","entree":{"lieu":"port ami","eau":2,"cale":10,"vivres":3,"jour":4},"attendu":{"eau":8,"cale":100,"vivres":20,"perte":0}},
     {"nom":"au large, cale pleine","entree":{"lieu":"large","eau":8,"cale":100,"vivres":20,"jour":1},"attendu":{"eau":8,"cale":99,"vivres":20,"perte":0}},
-    {"nom":"au large, dernier jour de cale","entree":{"lieu":"large","eau":8,"cale":1,"vivres":20,"jour":1},"attendu":{"eau":8,"cale":0,"vivres":20,"perte":0}},
+    {"nom":"au large, dernier jour de cale","entree":{"lieu":"large","eau":8,"cale":1,"vivres":20,"jour":1},"attendu":{"eau":8,"cale":0,"vivres":19,"perte":0}},
     {"nom":"au large, cale vide","entree":{"lieu":"large","eau":8,"cale":0,"vivres":20,"jour":1},"attendu":{"eau":7,"cale":0,"vivres":19,"perte":0}},
     {"nom":"au large, plus d'eau","entree":{"lieu":"large","eau":0,"cale":0,"vivres":12,"jour":3},"attendu":{"eau":-1,"cale":0,"vivres":11,"perte":0.04}},
     {"nom":"au large, ni eau ni vivres, jour pair","entree":{"lieu":"large","eau":0,"cale":0,"vivres":1,"jour":6},"attendu":{"eau":-1,"cale":0,"vivres":0,"perte":0.055}},
@@ -422,40 +422,50 @@
    ]
   },
   "tempetes": {
-   "origine": ["019-flottes : fleetsDaily","019b-navigation-hauturiere : fleetsDaily"],
+   "origine": ["064-naval-vivant : stormsDaily","019b-navigation-hauturiere : fleetsDaily"],
    "mode": "formule",
-   "note": "Probabilité par jour en mer et fraction perdue pour le tirage donné ; la zone d'ouragan ou de tempête ajoute un second tirage.",
+   "note": "Tempête visible : chance de naissance par jour, chance de frapper une flotte prise dedans (côte ou large), fraction perdue pour le tirage. La zone d'ouragan ou de tempête d'hiver ajoute un second tirage au large.",
    "cas": [
-    {"nom":"Printemps, côte","entree":{"saison":"Printemps","cote":true,"zone":"","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Printemps, côte, zone ouragan","entree":{"saison":"Printemps","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Printemps, côte, zone tempête","entree":{"saison":"Printemps","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Printemps, large","entree":{"saison":"Printemps","cote":false,"zone":"","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Printemps, large, zone ouragan","entree":{"saison":"Printemps","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Printemps, large, zone tempête","entree":{"saison":"Printemps","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Été, côte","entree":{"saison":"Été","cote":true,"zone":"","tirage":0.5},"attendu":{"probabilite":0.002,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Été, côte, zone ouragan","entree":{"saison":"Été","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.002,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Été, côte, zone tempête","entree":{"saison":"Été","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.002,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Été, large","entree":{"saison":"Été","cote":false,"zone":"","tirage":0.5},"attendu":{"probabilite":0.005,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Été, large, zone ouragan","entree":{"saison":"Été","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.005,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Été, large, zone tempête","entree":{"saison":"Été","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.005,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Automne, côte","entree":{"saison":"Automne","cote":true,"zone":"","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Automne, côte, zone ouragan","entree":{"saison":"Automne","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Automne, côte, zone tempête","entree":{"saison":"Automne","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.006,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Automne, large","entree":{"saison":"Automne","cote":false,"zone":"","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Automne, large, zone ouragan","entree":{"saison":"Automne","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Automne, large, zone tempête","entree":{"saison":"Automne","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.015,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Hiver, côte","entree":{"saison":"Hiver","cote":true,"zone":"","tirage":0.5},"attendu":{"probabilite":0.04,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Hiver, côte, zone ouragan","entree":{"saison":"Hiver","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.04,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Hiver, côte, zone tempête","entree":{"saison":"Hiver","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.04,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}},
-    {"nom":"Hiver, large","entree":{"saison":"Hiver","cote":false,"zone":"","tirage":0.5},"attendu":{"probabilite":0.1,"fraction":0.165,"zone_probabilite":0,"zone_fraction":0}},
-    {"nom":"Hiver, large, zone ouragan","entree":{"saison":"Hiver","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"probabilite":0.1,"fraction":0.165,"zone_probabilite":0.035,"zone_fraction":0.18}},
-    {"nom":"Hiver, large, zone tempête","entree":{"saison":"Hiver","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"probabilite":0.1,"fraction":0.165,"zone_probabilite":0.02,"zone_fraction":0.11}}
+    {"nom":"Printemps, côte","entree":{"saison":"Printemps","cote":true,"zone":"","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.25,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Printemps, côte, zone ouragan","entree":{"saison":"Printemps","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Printemps, côte, zone tempête","entree":{"saison":"Printemps","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Printemps, large","entree":{"saison":"Printemps","cote":false,"zone":"","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.45,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Printemps, large, zone ouragan","entree":{"saison":"Printemps","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Printemps, large, zone tempête","entree":{"saison":"Printemps","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.04,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Été, côte","entree":{"saison":"Été","cote":true,"zone":"","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.25,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Été, côte, zone ouragan","entree":{"saison":"Été","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Été, côte, zone tempête","entree":{"saison":"Été","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Été, large","entree":{"saison":"Été","cote":false,"zone":"","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.45,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Été, large, zone ouragan","entree":{"saison":"Été","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Été, large, zone tempête","entree":{"saison":"Été","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.015,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Automne, côte","entree":{"saison":"Automne","cote":true,"zone":"","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.25,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Automne, côte, zone ouragan","entree":{"saison":"Automne","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Automne, côte, zone tempête","entree":{"saison":"Automne","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Automne, large","entree":{"saison":"Automne","cote":false,"zone":"","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.45,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Automne, large, zone ouragan","entree":{"saison":"Automne","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Automne, large, zone tempête","entree":{"saison":"Automne","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.08,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Hiver, côte","entree":{"saison":"Hiver","cote":true,"zone":"","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.25,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Hiver, côte, zone ouragan","entree":{"saison":"Hiver","cote":true,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Hiver, côte, zone tempête","entree":{"saison":"Hiver","cote":true,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.25,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}},
+    {"nom":"Hiver, large","entree":{"saison":"Hiver","cote":false,"zone":"","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.45,"fraction":0.14,"zone_probabilite":0,"zone_fraction":0}},
+    {"nom":"Hiver, large, zone ouragan","entree":{"saison":"Hiver","cote":false,"zone":"ouragan","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.035,"zone_fraction":0.18}},
+    {"nom":"Hiver, large, zone tempête","entree":{"saison":"Hiver","cote":false,"zone":"tempête","tirage":0.5},"attendu":{"naissance":0.16,"frappe":0.45,"fraction":0.14,"zone_probabilite":0.02,"zone_fraction":0.11}}
+   ]
+  },
+  "naissance_tempete": {
+   "origine": ["064-naval-vivant : stormsDaily"],
+   "mode": "formule",
+   "note": "Rayon (km), vitesse vers l'est et le sud (km/j), durée (jours) d'une tempête qui naît, pour cinq tirages.",
+   "cas": [
+    {"nom":"tirages 0, 0, 0, 0, 0","entree":{"tirages":[0,0,0,0,0]},"attendu":{"rayon":35,"vx":15,"vy":-15,"jours":3,"angle":0}},
+    {"nom":"tirages 0.5, 0.5, 0.5, 0.5, 0.5","entree":{"tirages":[0.5,0.5,0.5,0.5,0.5]},"attendu":{"rayon":57.5,"vx":35,"vy":0,"jours":5,"angle":3}},
+    {"nom":"tirages 0.99, 0.2, 0.7, 0.1, 0.9","entree":{"tirages":[0.99,0.2,0.7,0.1,0.9]},"attendu":{"rayon":79.55,"vx":23,"vy":5.999999999999998,"jours":3,"angle":5.4}}
    ]
   },
   "convois": {
    "origine": ["019-flottes : fleetsDaily"],
    "mode": "formule",
-   "note": "Un convoi est exposé si guerre × 4 < charge. Probabilité par jour quand un chasseur ennemi (8 navires de guerre au moins) est dans la zone.",
+   "note": "Règle éteinte dans l'ancien jeu par le bloc 064 (pirates et escadres en chasse). Reprise en attendant la bataille navale : un convoi est exposé si guerre × 4 < charge ; probabilité par jour quand un chasseur ennemi (8 navires de guerre au moins) est dans la zone.",
    "cas": [
     {"nom":"0 de guerre, 6 de charge, patrouille ennemie","entree":{"guerre":0,"charge":6,"patrouille":true,"tirage":0.5},"attendu":{"expose":true,"probabilite":0.3,"fraction":0.425}},
     {"nom":"1 de guerre, 6 de charge","entree":{"guerre":1,"charge":6,"patrouille":false,"tirage":0.5},"attendu":{"expose":true,"probabilite":0.072,"fraction":0.425}},
@@ -479,14 +489,16 @@
   "revenu_cotier": {
    "origine": ["019-flottes : townIncome"],
    "mode": "formule",
-   "note": "Revenu d'une ville sous blocus, ou dont les côtes sont pillées (45 jours).",
+   "note": "Revenu d'une ville sous blocus, ou dont les côtes sont pillées (45 jours) ; les deux se cumulent.",
    "cas": [
-    {"nom":"revenu 10, blocus","entree":{"revenu":10,"etat":"blocus"},"attendu":4},
-    {"nom":"revenu 3, blocus","entree":{"revenu":3,"etat":"blocus"},"attendu":1},
-    {"nom":"revenu 1, blocus","entree":{"revenu":1,"etat":"blocus"},"attendu":0},
-    {"nom":"revenu 10, course","entree":{"revenu":10,"etat":"course"},"attendu":6},
-    {"nom":"revenu 7, course","entree":{"revenu":7,"etat":"course"},"attendu":4},
-    {"nom":"revenu 10, libre","entree":{"revenu":10,"etat":"libre"},"attendu":10}
+    {"nom":"revenu 10, blocus","entree":{"revenu":10,"blocus":true,"course":false},"attendu":4},
+    {"nom":"revenu 3, blocus","entree":{"revenu":3,"blocus":true,"course":false},"attendu":1},
+    {"nom":"revenu 1, blocus","entree":{"revenu":1,"blocus":true,"course":false},"attendu":0},
+    {"nom":"revenu 10, course","entree":{"revenu":10,"blocus":false,"course":true},"attendu":6},
+    {"nom":"revenu 7, course","entree":{"revenu":7,"blocus":false,"course":true},"attendu":4},
+    {"nom":"revenu 10","entree":{"revenu":10,"blocus":false,"course":false},"attendu":10},
+    {"nom":"revenu 10, blocus, course","entree":{"revenu":10,"blocus":true,"course":true},"attendu":2},
+    {"nom":"revenu 17, blocus, course","entree":{"revenu":17,"blocus":true,"course":true},"attendu":5}
    ]
   },
   "forceurs": {

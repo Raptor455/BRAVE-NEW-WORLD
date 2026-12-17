@@ -8,7 +8,8 @@ extends RefCounted
 #
 # Positions en km de carte, comme Carte.km ; vecteurs (cap, vent, courant) dans le
 # même repère, x vers l'est de la carte, y vers le bas (le sud).
-# Les types de navires sont un dictionnaire clé -> {sp, cap, up, war, role} (navires.json).
+# Les types de navires sont un dictionnaire clé -> {sp, cap, up, war, role} : la table SHIP
+# de l'ancien jeu (références, règle « types ») ; au temps 2, le fichier de données des navires.
 
 const Carte = preload("res://simulation/carte.gd")
 
@@ -212,7 +213,7 @@ static func ratio(navires: Dictionary, types: Dictionary) -> float:
 		return 1.0
 	return clampf(sqrt(lent / (total / types.size())), 0.85, 1.15)
 
-# Places de transport : un régiment d'infanterie prend 1 place, de cavalerie ou d'artillerie 2.
+# Places de transport : un régiment d'infanterie prend 1 place, de cavalerie 2, d'artillerie 3.
 static func capacite(navires: Dictionary, types: Dictionary) -> int:
 	var c := 0.0
 	for k in types:
@@ -286,9 +287,10 @@ static func journee(e: Dictionary) -> Dictionary:
 	if e.lieu == "port ami":
 		return {"eau": EAU, "cale": CALE, "vivres": VIVRES, "perte": 0.0}
 	if e.lieu == "large" and cale > 0:
+		# La cale baisse d'abord ; les vivres ne sont remis au plein que s'il en reste.
 		cale -= 1
 		eau = EAU
-		vivres = VIVRES
+		vivres = VIVRES if cale > 0 else maxi(0, vivres - 1)
 	elif e.lieu == "large":
 		eau -= 1
 		if eau < 0:
@@ -316,13 +318,22 @@ static func pertes(navires: Dictionary, types: Dictionary, fraction: float, tire
 		perdus[k] = mini(n, l)
 	return perdus
 
-# Tempête ordinaire : probabilité par jour en mer, et fraction perdue pour un tirage.
-static func risque_tempete(saison: String, cote: bool) -> float:
-	var p := 0.002 if saison == "Été" else 0.04 if saison == "Hiver" else 0.006
-	return p * (1.0 if cote else 2.5)
+# Tempêtes visibles (bloc 064) : elles naissent dans une zone de mer, dérivent vers l'est
+# et frappent les flottes prises dedans. Chance de naissance par jour, selon la saison.
+static func naissance_tempete(saison: String) -> float:
+	return {"Hiver": 0.16, "Automne": 0.08, "Printemps": 0.04, "Été": 0.015}.get(saison, 0.04)
+
+# Tempête qui naît, pour cinq tirages : {rayon km, vx, vy km/j, jours, angle}.
+static func nouvelle_tempete(t: Array) -> Dictionary:
+	return {"rayon": 35.0 + t[0] * 45.0, "vx": 15.0 + t[1] * 40.0, "vy": (t[2] - 0.5) * 30.0,
+		"jours": 3 + int(floor(t[3] * 5.0)), "angle": t[4] * 6.0}
+
+# Chance qu'une tempête frappe une flotte prise dedans, et fraction perdue.
+static func frappe_tempete(cote: bool) -> float:
+	return 0.25 if cote else 0.45
 
 static func fraction_tempete(tirage: float) -> float:
-	return 0.08 + tirage * 0.17
+	return 0.06 + tirage * 0.16
 
 # Zone d'ouragan ou de tempête d'hiver, au large : second tirage.
 static func risque_zone(zone: String) -> float:
@@ -336,6 +347,7 @@ static func fraction_zone(zone: String, tirage: float) -> float:
 	return 0.0
 
 # Convoi mal escorté (guerre × 4 < charge), chassé par une escadre ennemie de la zone.
+# Règle du bloc 019, éteinte par le bloc 064 ; reprise en attendant la bataille navale.
 static func convoi_expose(guerre: int, charge: int) -> bool:
 	return charge > 0 and guerre * 4 < charge
 
@@ -351,13 +363,14 @@ static func fraction_convoi(tirage: float) -> float:
 static func butin_course(guerre: int) -> int:
 	return 2 + int(floor(guerre / 10.0 + 0.5))
 
-# Revenu d'une ville côtière : "blocus", "course" (côtes pillées) ou "libre".
-static func revenu_cotier(revenu: int, etat: String) -> int:
-	if etat == "blocus":
-		return maxi(0, int(floor((revenu - 2) * 0.5 + 0.5)))
-	if etat == "course":
-		return int(floor(revenu * 0.6 + 0.5))
-	return revenu
+# Revenu d'une ville côtière sous blocus et/ou dont les côtes sont pillées (les deux se cumulent).
+static func revenu_cotier(revenu: int, blocus: bool, course: bool) -> int:
+	var v := revenu
+	if blocus:
+		v = int(floor((v - 2) * 0.5 + 0.5))
+	if course:
+		v = int(floor(v * 0.6 + 0.5))
+	return maxi(0, v)
 
 # Forceurs de blocus : chance par jour d'une tentative, puis d'une prise par les bloqueurs.
 static func tentative_forceur(siege: bool) -> float:

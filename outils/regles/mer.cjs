@@ -138,7 +138,8 @@ const MAXW = 8, SOUTE = ev('NAVH.soute'), FOOD = 20;
 function journee(e) {
   let {eau, cale, vivres} = e, perte = 0;
   if (e.lieu === 'port ami') return {eau: MAXW, cale: SOUTE, vivres: FOOD, perte};
-  if (e.lieu === 'large' && cale > 0) { cale--; eau = MAXW; vivres = FOOD; }
+  // La cale baisse d'abord ; les vivres ne sont remis au plein que s'il en reste (019b, foodDaily).
+  if (e.lieu === 'large' && cale > 0) { cale--; eau = MAXW; vivres = cale > 0 ? FOOD : Math.max(0, vivres - 1); }
   else if (e.lieu === 'large') { eau--; if (eau < 0) perte = .04; vivres = Math.max(0, vivres - 1); }
   else {
     eau = e.cote_hostile ? Math.max(0, eau - 1) : MAXW;
@@ -161,15 +162,17 @@ const journees = [
   ['côte sans vivres, jour impair', {lieu: 'côte', eau: 8, cale: 0, vivres: 0, jour: 3}],
 ].map(([nom, entree]) => ({nom, entree, attendu: journee(entree)}));
 
-// ---- 11. Tempêtes et convois traqués (formule de 019 et 019b) ----
+// ---- 11. Tempêtes visibles (bloc 064, qui éteint les tirages du bloc 019), zones d'ouragan (019b), convois ----
 const tempetes = [];
-for (const saison of ['Printemps', 'Été', 'Automne', 'Hiver']) for (const cote of [true, false]) for (const zone of ['', 'ouragan', 'tempête'])
-  for (const tirage of [.5]) {
-    const p = (saison === 'Été' ? .002 : saison === 'Hiver' ? .04 : .006) * (cote ? 1 : 2.5);
-    const z = zone === 'ouragan' ? {p: .035, min: .08, ampl: .2} : zone === 'tempête' ? {p: .02, min: .05, ampl: .12} : null;
-    tempetes.push({nom: `${saison}${cote ? ', côte' : ', large'}${zone ? ', zone ' + zone : ''}`, entree: {saison, cote, zone, tirage},
-      attendu: {probabilite: p, fraction: .08 + tirage * .17, zone_probabilite: z ? z.p : 0, zone_fraction: z ? z.min + tirage * z.ampl : 0}});
-  }
+for (const saison of ['Printemps', 'Été', 'Automne', 'Hiver']) for (const cote of [true, false]) for (const zone of ['', 'ouragan', 'tempête']) {
+  const tirage = .5, z = zone === 'ouragan' ? {p: .035, min: .08, ampl: .2} : zone === 'tempête' ? {p: .02, min: .05, ampl: .12} : null;
+  tempetes.push({nom: `${saison}${cote ? ', côte' : ', large'}${zone ? ', zone ' + zone : ''}`, entree: {saison, cote, zone, tirage},
+    attendu: {naissance: {Hiver: .16, Automne: .08, Printemps: .04, 'Été': .015}[saison], frappe: cote ? .25 : .45,
+      fraction: .06 + tirage * .16, zone_probabilite: z ? z.p : 0, zone_fraction: z ? z.min + tirage * z.ampl : 0}});
+}
+const naissances = [[0, 0, 0, 0, 0], [.5, .5, .5, .5, .5], [.99, .2, .7, .1, .9]].map(([a, b, c, d, e]) => ({
+  nom: `tirages ${a}, ${b}, ${c}, ${d}, ${e}`, entree: {tirages: [a, b, c, d, e]},
+  attendu: {rayon: 35 + a * 45, vx: 15 + b * 40, vy: (c - .5) * 30, jours: 3 + Math.floor(d * 5), angle: e * 6}}));
 const convois = [];
 for (const [guerre, charge, patrouille, tirage] of [[0, 6, true, .5], [1, 6, false, .5], [2, 6, true, .5], [0, 0, true, .5], [3, 10, false, 0]]) {
   const expose = charge > 0 && guerre * 4 < charge;
@@ -182,9 +185,10 @@ for (const [guerre, charge, patrouille, tirage] of [[0, 6, true, .5], [1, 6, fal
 const courses = [5, 9, 15, 25, 40].map(guerre => ({nom: `${guerre} navires de guerre`, entree: {guerre},
   attendu: {or_par_jour: 2 + Math.round(guerre / 10)}}));
 const revenus = [];
-for (const [revenu, etat] of [[10, 'blocus'], [3, 'blocus'], [1, 'blocus'], [10, 'course'], [7, 'course'], [10, 'libre']])
-  revenus.push({nom: `revenu ${revenu}, ${etat}`, entree: {revenu, etat},
-    attendu: Math.max(0, etat === 'blocus' ? Math.round((revenu - 2) * .5) : etat === 'course' ? Math.round(revenu * .6) : revenu)});
+for (const [revenu, blocus, course] of [[10, true, false], [3, true, false], [1, true, false], [10, false, true], [7, false, true], [10, false, false], [10, true, true], [17, true, true]]) {
+  let v = revenu; if (blocus) v = Math.round((v - 2) * .5); if (course) v = Math.round(v * .6);
+  revenus.push({nom: `revenu ${revenu}${blocus ? ', blocus' : ''}${course ? ', course' : ''}`, entree: {revenu, blocus, course}, attendu: Math.max(0, v)});
+}
 const forceurs = [];
 for (const [bloqueurs, siege, tempete] of [[5, false, false], [12, false, false], [12, true, false], [30, false, true], [40, true, false]])
   forceurs.push({nom: `${bloqueurs} bloqueurs${siege ? ', siège' : ''}${tempete ? ', tempête' : ''}`, entree: {bloqueurs, siege, tempete},
@@ -200,14 +204,15 @@ publier('mer', {
   ratio: regle(['019b-navigation-hauturiere : navRatio'], 'code', 'Le navire le plus lent fixe l\'allure : racine de sa vitesse sur la moyenne des cinq types, entre 0,85 et 1,15.', ratios),
   saison: regle(['019b-navigation-hauturiere : navMois, navSaisonMul'], 'code', 'Jour 0 = 1er mars 1607, mois de 30 jours. Hiver × 0,85, automne × 0,93.', saisons),
   traversee: regle(['152-amiraute : journalRoute'], 'code', 'Code d\'origine, avec navM au point exact. Points en km de carte, le premier est le départ. cote : tout le tracé longe la côte ou non. Allure de base 135 km/j.', routes),
-  capacite: regle(['019-flottes : fCap'], 'code', 'Places : un régiment d\'infanterie prend 1 place, de cavalerie 2.', capacites),
+  capacite: regle(['019-flottes : fCap'], 'code', 'Places de la flotte. Un régiment d\'infanterie prend 1 place, de cavalerie 2, d\'artillerie 3 (PLACE, blocs 019 et 092).', capacites),
   entretien: regle(['019-flottes : fleetUpkeep'], 'code', 'Or par jour ; moitié prix à l\'abri du port.', entretiens),
   chaloupes: regle(['065-naval-logistique : LGX, board, unload'], 'code', 'Durées en jours ; la flotte et l\'armée ne bougent pas pendant ce temps.', chaloupes),
   pertes: regle(['019-flottes : sink'], 'code', 'Ancienne règle, tirage imposé. Elle arrondit puis ajoute un navire au tirage : biais d\'un demi-navire. Godot suit pertes_corrigees.', pertes),
   journee: regle(['019-flottes : fleetsDaily', '019b-navigation-hauturiere : fleetsDaily, foodDaily', '066-naval-flotte : foodDaily'], 'formule', 'Eau 8 jours, cale 100 jours, vivres 20 jours. perte = fraction de navires perdus ce jour. Une seule règle pour l\'IA et le joueur.', journees),
-  tempetes: regle(['019-flottes : fleetsDaily', '019b-navigation-hauturiere : fleetsDaily'], 'formule', 'Probabilité par jour en mer et fraction perdue pour le tirage donné ; la zone d\'ouragan ou de tempête ajoute un second tirage.', tempetes),
-  convois: regle(['019-flottes : fleetsDaily'], 'formule', 'Un convoi est exposé si guerre × 4 < charge. Probabilité par jour quand un chasseur ennemi (8 navires de guerre au moins) est dans la zone.', convois),
+  tempetes: regle(['064-naval-vivant : stormsDaily', '019b-navigation-hauturiere : fleetsDaily'], 'formule', 'Tempête visible : chance de naissance par jour, chance de frapper une flotte prise dedans (côte ou large), fraction perdue pour le tirage. La zone d\'ouragan ou de tempête d\'hiver ajoute un second tirage au large.', tempetes),
+  naissance_tempete: regle(['064-naval-vivant : stormsDaily'], 'formule', 'Rayon (km), vitesse vers l\'est et le sud (km/j), durée (jours) d\'une tempête qui naît, pour cinq tirages.', naissances),
+  convois: regle(['019-flottes : fleetsDaily'], 'formule', 'Règle éteinte dans l\'ancien jeu par le bloc 064 (pirates et escadres en chasse). Reprise en attendant la bataille navale : un convoi est exposé si guerre × 4 < charge ; probabilité par jour quand un chasseur ennemi (8 navires de guerre au moins) est dans la zone.', convois),
   course: regle(['019-flottes : fleetsDaily (raid)'], 'formule', 'Butin par jour d\'une escadre de 5 navires de guerre au moins à moins de 30 km d\'une ville ennemie.', courses),
-  revenu_cotier: regle(['019-flottes : townIncome'], 'formule', 'Revenu d\'une ville sous blocus, ou dont les côtes sont pillées (45 jours).', revenus),
+  revenu_cotier: regle(['019-flottes : townIncome'], 'formule', 'Revenu d\'une ville sous blocus, ou dont les côtes sont pillées (45 jours) ; les deux se cumulent.', revenus),
   forceurs: regle(['066-naval-flotte : blockDaily'], 'formule', 'Probabilités par jour qu\'un navire tente de forcer le blocus, puis qu\'il soit pris (sans traits d\'amiraux).', forceurs),
 });

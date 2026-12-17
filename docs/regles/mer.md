@@ -1,8 +1,8 @@
 # Règles de la mer : flottes, vents, traversées
 
-Références : `jeu/tests/references/mer.json` (19 règles, 364 cas), produites par `node outils/regles/mer.cjs`.
+Références : `jeu/tests/references/mer.json` (20 règles, 369 cas), produites par `node outils/regles/mer.cjs`.
 Règles portées : `jeu/simulation/mer_regles.gd` (fonctions pures). Test : `jeu/tests/test_mer.gd`.
-Sources : blocs `019-flottes`, `019b-navigation-hauturiere`, `065-naval-logistique`, `066-naval-flotte`, `152-amiraute`.
+Sources : blocs `019-flottes`, `019b-navigation-hauturiere`, `064-naval-vivant` (tempêtes), `065-naval-logistique`, `066-naval-flotte`, `152-amiraute`.
 
 ## Ce que la règle calcule
 
@@ -18,7 +18,7 @@ Une flotte est un groupe de navires de cinq types (vaisseau de ligne, galion, fr
 | sloop | 2 | 10 | 0,08 | 0 | oui | léger |
 | flûte | 3 | 12 | 0,05 | 1 | non | charge |
 
-Mêmes valeurs que `navires.json` (extracteur du fil E). Les fonctions reçoivent la table en paramètre.
+Table `SHIP` du bloc 019, relevée dans la règle `types` des références. Les fonctions reçoivent la table en paramètre ; au temps 2, elle viendra du fichier de données des navires (extracteur du fil E).
 
 ## 2. Vents dominants, courants, mauvais temps
 
@@ -39,7 +39,7 @@ La **prévision de l'amirauté** (`traversee`, bloc 152) suit le tracé par pas 
 
 ## 4. Charge, entretien, chaloupes
 
-- Places (`capacite`) : partie entière de la somme des places ; une flûte = 1 place, un galion = 0,25. Un régiment d'infanterie prend 1 place, de cavalerie 2.
+- Places (`capacite`) : partie entière de la somme des places ; une flûte = 1 place, un galion = 0,25. Un régiment d'infanterie prend 1 place, de cavalerie 2, d'artillerie 3 (`PLACE`, blocs 019 et 092).
 - Entretien (`entretien`) : somme des entretiens, moitié à l'abri du port.
 - Embarquement : 0,35 j + 0,03 j par régiment ; débarquement : 0,45 j + 0,03 j par régiment. Flotte et armée immobiles pendant ce temps.
 
@@ -48,7 +48,7 @@ La **prévision de l'amirauté** (`traversee`, bloc 152) suit le tracé par pas 
 | Où | Eau (8 j) | Cale (100 j) | Vivres (20 j) |
 |---|---|---|---|
 | Port ami | pleine | pleine | pleins |
-| Au large, cale non vide | pleine | − 1 | pleins |
+| Au large, cale non vide | pleine | − 1 | pleins (− 1 le jour où la cale se vide) |
 | Au large, cale vide | − 1 ; sous 0, 4 % des navires perdus par jour | 0 | − 1 |
 | Côte | pleine (− 1 si l'ennemi tient la côte) | inchangée | + 2 si côte amie, sinon − 1 |
 
@@ -56,22 +56,23 @@ Sans vivres : 1,5 % des navires perdus les jours pairs.
 
 ## 6. Coups de mer, convois, course, blocus (formules)
 
-- Tempête ordinaire, par jour en mer : été 0,2 %, hiver 4 %, sinon 0,6 % ; × 2,5 au large. Perte : 8 % + tirage × 17 %.
+- **Tempêtes visibles** (bloc 064, qui a remplacé les tirages quotidiens du bloc 019) : chaque jour, une tempête naît dans une zone de mer avec 16 % de chances en hiver, 8 % en automne, 4 % au printemps, 1,5 % en été (quatre au plus). Rayon 35 à 80 km, dérive de 15 à 55 km/j vers l'est, 3 à 7 jours. Une flotte prise dedans est frappée avec 25 % de chances le long des côtes, 45 % au large, et perd 6 % + tirage × 16 % de ses navires. On peut donc les voir venir et les éviter.
 - Zone d'ouragan : 3,5 % par jour, perte 8 % + tirage × 20 %. Zone de tempête d'hiver : 2 %, perte 5 % + tirage × 12 %.
-- Convoi exposé si navires de guerre × 4 < navires de charge. Chassé par une escadre ennemie de la zone (8 navires de guerre au moins) : 30 % par jour sans escorte, 12 % avec, × 0,6 si l'ennemi ne patrouille pas. Perte des navires de charge : 25 % + tirage × 35 %, avec les troupes à bord.
+- Convoi exposé (règle du bloc 019, éteinte par le bloc 064 au profit des pirates et des escadres en chasse ; reprise en attendant la bataille navale) si navires de guerre × 4 < navires de charge. Chassé par une escadre ennemie de la zone (8 navires de guerre au moins) : 30 % par jour sans escorte, 12 % avec, × 0,6 si l'ennemi ne patrouille pas. Perte des navires de charge : 25 % + tirage × 35 %, avec les troupes à bord.
 - Course (5 navires de guerre au moins, à 30 km d'une ville ennemie) : 2 + arrondi(guerre / 10) or par jour ; la ville perd 40 % de revenu pendant 45 jours.
-- Blocus (5 navires de guerre au moins, à 20 km du port) : revenu = arrondi((revenu − 2) × 0,5). Brisé si la flotte du port compte plus de navires de guerre. Forceurs : tentative 15 % par jour (30 % pendant un siège), pris avec 35 % + bloqueurs / 40 (× 0,6 dans la tempête), au plus 92 %.
+- Blocus (5 navires de guerre au moins, à 20 km du port) : revenu = arrondi((revenu − 2) × 0,5), puis × 0,6 si les côtes sont aussi pillées. Brisé si la flotte du port compte plus de navires de guerre. Forceurs : tentative 15 % par jour (30 % pendant un siège), pris avec 35 % + bloqueurs / 40 (× 0,6 dans la tempête), au plus 92 %.
 
 ## Choix faits (petits, réversibles)
 
 - **Vent et courant au point exact.** L'ancien jeu les lisait sur une grille de 96 km. Les références appliquent la même formule au point (mode `formule`).
 - **Pertes sans biais.** L'ancien `sink` arrondissait puis ajoutait le navire du tirage : un demi-navire de trop en moyenne par type. Godot garde la partie entière et ajoute un navire si le tirage tombe sous la décimale. Le test vérifie que la perte ne dépasse jamais l'ancienne.
-- **Artillerie : 2 places.** L'ancienne table `PLACE` n'avait pas d'artillerie (la charge devenait NaN).
+- **Convois traqués par tirage.** Éteints dans l'ancien jeu par les pirates et les combats du bloc 064 ; repris tant qu'il n'y a pas de bataille navale (vague 4), pour que l'escorte compte.
 - **Une seule règle pour l'IA et le joueur.** L'ancien jeu faisait manger l'IA à demi-ration et ne la privait d'aiguade qu'au joueur.
 - **Calendrier.** `mois_du_jour` reprend l'année de 360 jours du bloc 016 ; au temps 2, le mois viendra de `temps.gd`.
 
 ## Écarté
 
+- Les **pirates** du bloc 064 (bandes, repaires, chasse) : à reprendre avec la bataille navale.
 - Le **vent tournant au hasard** du bloc 066 (en plus des vents dominants) : une seule règle de vent.
 - Les **amiraux à traits et l'expérience des équipages** (066) : reviendront avec la bataille navale (vague 4).
 - **Vigies détachées, brûlots, descentes, marchandises antiques** (066) : hors du brief (patrouille et course seulement).
