@@ -495,3 +495,42 @@ func test_deroute_generale() -> void:
 			depart += R.T(u).hommes_carre
 			perdus += R.T(u).hommes_carre - u.hommes
 	verifier(perdus < depart * 0.7, "Pertes du vaincu sous 70 %% (%.0f sur %.0f)" % [perdus, depart])
+
+# ---------- rencontre de campagne ----------
+
+const Monde = preload("res://simulation/monde.gd")
+const Bataille = preload("res://simulation/bataille.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+
+# Une rencontre se résout sans écran et rend ses suites aux troupes : pertes
+# retirées des deux armées, vainqueur noté au journal, sauvegarde intacte.
+func test_rencontre_de_campagne() -> void:
+	var m := Monde.new(3)
+	var a := Troupes._creer(m, "fra", "Armée de Picardie", "", "amiens", false, 70.0, {"mousquet": 2, "piquiers": 1, "cuirass": 1})
+	var e := Troupes._creer(m, "esp", "Armée des Flandres", "", "arras", false, 70.0, {"tercio": 1, "chevleg": 1})
+	var h0 := [Troupes.effectif(m, a), Troupes.effectif(m, e)]
+	var r := Bataille.resoudre_rencontre(m, [[a], [e]])
+	verifier(r.vainqueur in [0, 1], "La rencontre a un vainqueur")
+	egal(r.camps, ["fra", "esp"], "Camps :")
+	_comparer(r.engages, h0, "engagés")
+	for c in 2:
+		var aid: String = [a, e][c]
+		var reste := Troupes.effectif(m, aid)
+		verifier(r.pertes[c] > 0.0, "Le camp %d a des pertes" % c)
+		verifier(reste < h0[c] - r.pertes[c] + 1.0, "Les pertes du camp %d sont rendues aux troupes (%.0f restent)" % [c, reste])
+	egal(Bataille.journal(m).size(), 1, "Batailles au journal :")
+	var v := Troupes.moral(m, [a, e][r.vainqueur])
+	var p := Troupes.moral(m, [a, e][1 - r.vainqueur])
+	verifier(Troupes.armee(m, [a, e][1 - r.vainqueur]).is_empty() or v > p, "Le vainqueur garde un meilleur moral (%.1f contre %.1f)" % [v, p])
+	verifier(JSON.from_native(m.vers_dict()) is Dictionary, "La partie se sauvegarde encore")
+
+func test_deploiement() -> void:
+	var regs := []
+	for t in ["cuirass", "mousquet", "piquiers", "mousquet", "chevleg", "canleg"]:
+		regs.append({"type": t, "hommes": 1000.0})
+	var p := Bataille.deploiement(regs, 0)
+	egal(p.size(), 6, "Régiments placés :")
+	egal(p[0].type, "cuirass", "Aile gauche :")
+	egal(p[4].type, "chevleg", "Aile droite :")
+	egal(p[5].type, "canleg", "Artillerie :")
+	verifier(p[5].y < p[1].y, "L'artillerie du camp 0 est devant la ligne (au nord)")
