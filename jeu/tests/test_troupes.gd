@@ -3,7 +3,7 @@ extends "res://tests/cas.gd"
 # Règles des troupes comparées aux valeurs de l'ancien jeu
 # (tests/references/troupes.json, produit par outils/regles/troupes.cjs).
 
-const Troupes = preload("res://simulation/troupes.gd")
+const Troupes = preload("res://simulation/troupes_regles.gd")
 const REFERENCES := "res://tests/references/troupes.json"
 const ECART := 1e-6
 
