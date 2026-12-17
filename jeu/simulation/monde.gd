@@ -7,8 +7,9 @@ extends RefCounted
 # l'affichage le lit sans jamais l'écrire.
 
 # Chaque domaine (temps, carte, marche…) a son script dans simulation/ et range
-# son état dans etat[domaine]. Entiers, réels, textes, listes et dictionnaires :
-# la sauvegarde garde les types exacts. La partie qui fait foi calcule seule,
+# son état dans etat[domaine]. Entiers, réels, textes, booléens, listes et
+# dictionnaires seulement (pas de Vector2 ni d'objet) : la sauvegarde les garde
+# exactement, réels compris au bit près. La partie qui fait foi calcule seule,
 # les autres machines reçoivent l'état : pas besoin d'arithmétique entière.
 
 const SCHEMA := 2
@@ -69,4 +70,11 @@ func charger(d: Dictionary) -> String:
 	prochain_id = int(d.prochain_id)
 	compagnies = (d.compagnies as Dictionary).duplicate(true)
 	etat = (d.etat as Dictionary).duplicate(true)
+	# Un domaine peut refuser une sauvegarde faite avec d'autres données
+	# (par exemple une autre version des données de 1607).
+	for nom in DOMAINES:
+		if DOMAINES[nom].has_method("verifier_donnees"):
+			var refus: String = DOMAINES[nom].verifier_donnees(self)
+			if refus != "":
+				return refus
 	return ""

@@ -6,7 +6,7 @@ Règles pures de la partie, sans nœud de scène ni interface. Elles tournent sa
 - `partie.gd` : la partie qui fait foi. `soumettre(commande)` met un ordre en file ou le refuse (périmé, inconnu) ; `pas()` applique les ordres du pas courant puis avance d'un pas. Un journal garde chaque ordre traité et son refus éventuel.
 - `horloge.gd` : temps réel avec pause et cinq vitesses ; convertit les secondes réelles en pas fixes (24 pas par jour de jeu).
 - `hasard.gd` : seul hasard autorisé dans les règles, à graine, sauvegardé avec la partie.
-- `sauvegarde.gd` : la partie complète en JSON typé (`JSON.from_native`), avec numéro de schéma : entiers, réels et ordre des clés sont gardés.
+- `sauvegarde.gd` : la partie complète en JSON typé (`JSON.from_native`), avec numéro de schéma : entiers, ordre des clés et réels au bit près (écrits par leurs 64 bits sous la clé réservée `reel64`) sont gardés. Pas de `Vector2` ni d’objet dans l’état. Au rechargement, chaque domaine qui déclare `verifier_donnees(monde)` peut refuser la sauvegarde.
 
 Les ordres sont dans [commandes](../commandes/) : `commande.gd` (données sérialisables), `registre.gd` (fichier tenu par l'intégration), un fichier `commandes/<domaine>.gd` par domaine qui déclare ses types (chaque chantier n'édite que le sien) et un script par type avec `refus()` et `executer()`.
 
