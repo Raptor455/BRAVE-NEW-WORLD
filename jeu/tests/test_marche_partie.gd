@@ -109,7 +109,7 @@ func test_halte_et_repos() -> void:
 	egal(Marche.position(p.monde, id), pos, "Arrêtée :")
 	egal(Marche.en_marche(p.monde, id), false, "Plus d'étape :")
 	egal(Marche.fatigue(p.monde, id), maxf(0.0, fat - 8.0), "Un jour de halte en campagne :")
-	# Reprise depuis la rase campagne : elle rejoint d'abord son dernier lieu.
+	# Reprise depuis la rase campagne : elle repart par le bout du tronçon le plus utile.
 	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Reprise :")
 	_jusqu_a_l_arrivee(p, id, 64 * 60)
 	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée après la halte :")
@@ -150,16 +150,63 @@ func test_apercu() -> void:
 
 func test_rencontre_d_armees_ennemies() -> void:
 	var p := Partie.new(1)
-	var guerres := Diplomatie.guerres_en_cours(p.monde)
-	if guerres.is_empty():
-		return
-	var g: Dictionary = guerres[0]
+	# Pas de guerre ouverte au 1er mars 1607 : on en pose une pour l'essai.
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var g := {"a": "fra", "b": "esp"}
 	var a := _essai(p, "paris", g.a)
 	var b := _essai(p, "amiens", g.b)
 	var c := _essai(p, "amiens", g.a)
 	p.jouer(64)
 	verifier(not Marche.rencontres(p.monde).has([a, b]), "Pas encore de rencontre")
 	verifier(Marche.rencontres(p.monde).has([b, c]) or Marche.rencontres(p.monde).has([c, b]), "Ennemis dans la même ville")
-	p.soumettre(Commande.creer("marcher", "ia:" + g.a, p.monde.tick, {"armee": a, "vers": "amiens"}))
+	egal(_ordre(p, "marcher", "ia:" + g.a, {"armee": a, "vers": "amiens"}), "", "Ordre :")
 	_jusqu_a_l_arrivee(p, a, 64 * 60)
 	verifier(Marche.rencontres(p.monde).has([a, b]), "Rencontre à l'arrivée")
+
+func test_refus_sans_toucher_a_l_etat() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	var avant := Sauvegarde.en_texte(p)
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "amiens"), "", "Armée levée ce pas :")
+	egal(Marche.refus_marcher(p.monde, "ia:esp", id, "amiens"), Marche.TEXTES.pas_a_vous, "Refus :")
+	egal(Sauvegarde.en_texte(p), avant, "État inchangé :")
+
+func test_halte_puis_repart_sans_revenir_en_arriere() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	var premier: String = Marche.armee(p.monde, id).etapes[0].vers
+	# Presque au bout du premier tronçon.
+	while Marche.armee(p.monde, id).etapes.size() > 0 and Marche.armee(p.monde, id).etapes[0].vers == premier:
+		var e: Dictionary = Marche.armee(p.monde, id).etapes[0]
+		var reste := sqrt(pow(e.x - Marche.position(p.monde, id)[0], 2) + pow(e.y - Marche.position(p.monde, id)[1], 2))
+		if reste < 1.0:
+			break
+		p.pas()
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	var it := Marche.apercu(p.monde, id, "amiens")
+	egal(it.lieux[0], premier, "Repart vers le bout le plus proche :")
+
+func test_ancienne_sauvegarde_sans_marche() -> void:
+	var p := Partie.new(1)
+	var d := p.vers_dict()
+	d.monde.etat.marche = {}
+	var q := Partie.new()
+	egal(q.charger(d), "", "Chargement :")
+	q.jouer(64)
+	egal(Marche.armee(q.monde, Troupes.armees(q.monde).keys()[0]).is_empty(), false, "Armées replacées :")
+
+func test_neige_au_pied_du_col() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	var c := Marche.armee(p.monde, id)
+	var f := Carte.lieu("amiens")
+	c.lieu = ""
+	c.etapes = [{"x": float(f.x), "y": float(f.y), "type": "piste", "tf": 1.0, "detour": 1.0, "vers": "amiens"},
+		{"x": float(f.x) + 10.0, "y": float(f.y), "type": "col", "tf": 1.0, "detour": 1.0, "vers": "paris",
+			"sommet": 9000.0, "latitude": 45.0}]
+	p.monde.etat.marche.en_route = [id]
+	_jusqu_a_l_arrivee(p, id, 64 * 30)
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrêtée dans la ville au pied du col :")
+	egal(Marche.dernier_lieu(p.monde, id), "amiens", "Dernier lieu :")
