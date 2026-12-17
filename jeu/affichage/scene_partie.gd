@@ -90,16 +90,27 @@ func agir(nom: String) -> void:
 # un second clic sur le même bouton le referme. L'écran reçoit le pilote.
 func ouvrir_ecran(nom: String) -> void:
 	var chemin := Interface.chemin_ecran(nom, pilote.mode)
-	var deja := ecran != null and ecran.scene_file_path == chemin
-	if ecran != null:
-		ecran.queue_free()
-		ecran = null
+	var deja := is_instance_valid(ecran) and ecran.scene_file_path == chemin
+	fermer_ecran()
 	if deja or not ResourceLoader.exists(chemin):
 		return
 	ecran = load(chemin).instantiate()
 	if "pilote" in ecran:
 		ecran.pilote = pilote
+	if ecran.has_signal("ferme"):
+		ecran.ferme.connect(_ecran_ferme.bind(ecran))
 	calque.add_child(ecran)
+
+# Ferme l'écran ouvert, s'il y en a un.
+func fermer_ecran() -> void:
+	if is_instance_valid(ecran):
+		ecran.queue_free()
+	ecran = null
+
+# L'écran s'est fermé lui-même (signal « ferme », puis queue_free de son côté).
+func _ecran_ferme(qui: Node) -> void:
+	if ecran == qui:
+		ecran = null
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -117,9 +128,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: agir("vues")
 			KEY_F: if e.ctrl_pressed: agir("chercher")
 			KEY_ESCAPE:
-				if ecran != null:
-					ecran.queue_free()
-					ecran = null
+				if is_instance_valid(ecran):
+					fermer_ecran()
 				else:
 					agir("menu")
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
