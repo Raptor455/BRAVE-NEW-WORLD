@@ -28,7 +28,11 @@ func test_pause_et_vitesses() -> void:
 	egal(p.partie.monde.tick, depart, "Le temps reste figé en pause :")
 	p.basculer_pause()
 	p.choisir_vitesse(1)
-	var attendu := roundi(Horloge.PAS_PAR_JOUR * Horloge.VITESSES[0])
+	var temoin := Horloge.new()
+	temoin.en_pause = false
+	temoin.choisir_vitesse(0)
+	var attendu := temoin.ecouler(1.0)
+	verifier(attendu > 0, "L'horloge témoin n'avance pas")
 	egal(p.avancer(1.0), attendu, "Pas joués en une seconde à la vitesse 1 :")
 	egal(p.partie.monde.tick, depart + attendu, "Pas avancés :")
 	var vues := []

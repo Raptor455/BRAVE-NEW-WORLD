@@ -8,6 +8,7 @@ const Partie = preload("res://simulation/partie.gd")
 const Horloge = preload("res://simulation/horloge.gd")
 const Commande = preload("res://commandes/commande.gd")
 const Lecture = preload("res://affichage/lecture.gd")
+const Temps = preload("res://simulation/temps.gd")
 
 # Compagnie levée au lancement, en attendant l'écran de création.
 const COMPAGNIE_DE_DEPART := {
@@ -62,7 +63,9 @@ func vitesse_suivante() -> void:
 
 # Secondes réelles pour un jour de jeu à la vitesse courante.
 func secondes_par_jour() -> float:
-	return 1.0 / Horloge.VITESSES[horloge.vitesse]
+	var temps: Script = Temps
+	var base: float = temps.get_script_constant_map().get("SECONDES_PAR_JOUR", 1.0)
+	return base / Horloge.VITESSES[horloge.vitesse]
 
 # Envoie un ordre du joueur pour le pas courant. Retourne "" ou le refus.
 func envoyer(type: String, donnees: Dictionary) -> String:

@@ -80,4 +80,6 @@ static func date(monde) -> String:
 	var temps: Script = Temps
 	if _a_fonction(temps, "date_texte"):
 		return temps.call("date_texte", monde)
+	if _a_fonction(temps, "texte_date"):
+		return temps.call("texte_date", Horloge.jour(monde.tick))
 	return Calendrier.date(Horloge.jour(monde.tick))
