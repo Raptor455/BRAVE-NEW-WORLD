@@ -6,8 +6,8 @@
  "regles": {
   "creation": {
    "origine": ["233-compagnies : prendre, relever","002-regiments et 168-effectifs-1607 : UT.cfranche"],
-   "mode": "code",
-   "note": "Compagnie neuve et ralliement des survivants. effectif_max est l’effectif d’une compagnie franche en 1607.",
+   "mode": "formule",
+   "note": "Valeurs de départ recopiées de prendre et relever (noyées dans l’écran) ; seul effectif_max est calculé par le code d’origine.",
    "cas": [
     {"nom":"nouvelle compagnie","entree":{},"attendu":{"hommes":36,"or":85,"vivres":12,"moral":80,"renom":0,"effectif_max":120,"ralliement":{"hommes":12,"vivres":7,"moral":50,"renom":0}}}
    ]
@@ -46,7 +46,7 @@
   "recrues": {
    "origine": ["233-compagnies : recrues"],
    "mode": "code",
-   "note": "Volontaires levés en une fois dans une ville ; 1 or par homme. Le lieutenant porte la levée de 12 à 18.",
+   "note": "Volontaires levés en une fois dans une ville ; 1 or par homme. Le lieutenant porte la levée de 12 à 18. « hommes » = première unité.",
    "cas": [
     {"nom":"36 hommes, réserve 500, sans officier","entree":{"hommes":36,"reserve":500,"officiers":[]},"attendu":12},
     {"nom":"36 hommes, réserve 5, sans officier","entree":{"hommes":36,"reserve":5,"officiers":[]},"attendu":5},
@@ -124,7 +124,7 @@
     {"nom":"convoi","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"tresor":500,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":true,"tresor":469,"grain":20,"en_guerre_avec":[]}},
     {"nom":"convoi de la guilde","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":16,"fin":9,"prive":true},"tresor":0,"grain":30,"deja_engage":false,"guerres":{}},"attendu":{"signe":true,"tresor":0,"grain":20,"en_guerre_avec":[]}},
     {"nom":"convoi sans grain","entree":{"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"tresor":500,"grain":5,"deja_engage":false,"guerres":{}},"attendu":{"signe":false,"tresor":500,"grain":5,"en_guerre_avec":[]}},
-    {"nom":"front","entree":{"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":7},"tresor":500,"grain":30,"deja_engage":false,"guerres":{"esp":["pb"]}},"attendu":{"signe":true,"tresor":406,"grain":30,"en_guerre_avec":["pb"]}},
+    {"nom":"front","entree":{"contrat":{"type":"front","pays":"esp","general":"g1","prime":94,"fin":30,"reste":7},"tresor":500,"grain":30,"deja_engage":false,"guerres":{"esp":["pb"]}},"attendu":{"signe":true,"tresor":406,"grain":30,"en_guerre_avec":["pb"]}},
     {"nom":"déjà engagé","entree":{"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":7},"tresor":500,"grain":30,"deja_engage":true,"guerres":{}},"attendu":{"signe":false,"tresor":500,"grain":30,"en_guerre_avec":[]}}
    ]
   },
@@ -137,7 +137,7 @@
     {"nom":"réussite, guilde","entree":{"ok":true,"jour":6,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":16,"fin":9,"prive":true,"cle":"blé-abbeville"},"renom":0,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":116,"tresor":500,"renom":2,"accompli":{"blé-abbeville":27},"appuis":{},"experience":1,"xp":[1],"officiers":[["quartier",70]],"grain":20,"contrat":null}},
     {"nom":"échec","entree":{"ok":false,"jour":6,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"cle":"garde-amiens"},"renom":5,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":100,"tresor":523,"renom":3,"accompli":{"garde-amiens":27},"appuis":{},"experience":0,"xp":[0],"officiers":[["quartier",53]],"grain":20,"contrat":null}},
     {"nom":"échec, renom nul","entree":{"ok":false,"jour":6,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9,"cle":"blé-abbeville"},"renom":1,"appuis":{},"officiers":[["quartier",65]],"or":100,"tresor":500,"grain":20},"attendu":{"or":100,"tresor":531,"renom":0,"accompli":{"blé-abbeville":27},"appuis":{},"experience":0,"xp":[0],"officiers":[["quartier",53]],"grain":30,"contrat":null}},
-    {"nom":"réussite, front","entree":{"ok":true,"jour":6,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"cle":"front-10"},"renom":0,"appuis":{"esp":2},"officiers":[["quartier",98]],"or":100,"tresor":500,"grain":20},"attendu":{"or":194,"tresor":500,"renom":2,"accompli":{"front-10":27},"appuis":{"esp":3},"experience":1,"xp":[1],"officiers":[["quartier",100]],"grain":20,"contrat":null}}
+    {"nom":"réussite, front","entree":{"ok":true,"jour":6,"contrat":{"type":"front","pays":"esp","general":"g1","prime":94,"fin":30,"cle":"front-g1"},"renom":0,"appuis":{"esp":2},"officiers":[["quartier",98]],"or":100,"tresor":500,"grain":20},"attendu":{"or":194,"tresor":500,"renom":2,"accompli":{"front-g1":27},"appuis":{"esp":3},"experience":1,"xp":[1],"officiers":[["quartier",100]],"grain":20,"contrat":null}}
    ]
   },
   "mission_locale": {
@@ -151,11 +151,11 @@
     {"nom":"délai dépassé","entree":{"jour":11,"jour_paye":11,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":3},"garnison":true,"proprietaire":"fra","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":false,"reste":null,"vivres":5,"moral_garnison":70,"moral_general":null,"grain_arrivee":0}},
     {"nom":"convoi arrivé","entree":{"jour":3,"jour_paye":0,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"garnison":false,"proprietaire":"fra","lieu":"abbeville","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":null,"grain_arrivee":10}},
     {"nom":"convoi en route","entree":{"jour":3,"jour_paye":3,"contrat":{"type":"blé","pays":"fra","depart":"amiens","ville":"abbeville","prime":31,"fin":9},"garnison":false,"proprietaire":"fra","lieu":"amiens","en_marche":true,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":null,"grain_arrivee":0}},
-    {"nom":"liaison, à 12 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":12,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":1,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
-    {"nom":"liaison, à 16 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":16,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":2,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
-    {"nom":"liaison, dernier jour","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":10,"prime":45,"fin":30,"reste":1},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":75,"grain_arrivee":0}},
-    {"nom":"front, la paix est signée","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
-    {"nom":"front, guerre en cours","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":10,"prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{"esp":["pb"]},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":4,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"liaison, à 12 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":"g1","prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":12,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":1,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"liaison, à 16 km","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":"g1","prime":45,"fin":30,"reste":2},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":16,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":2,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"liaison, dernier jour","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"liaison","pays":"esp","general":"g1","prime":45,"fin":30,"reste":1},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":75,"grain_arrivee":0}},
+    {"nom":"front, la paix est signée","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":"g1","prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":true,"reste":null,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
+    {"nom":"front, guerre en cours","entree":{"jour":4,"jour_paye":4,"contrat":{"type":"front","pays":"esp","general":"g1","prime":94,"fin":30,"reste":5},"garnison":false,"proprietaire":"fra","lieu":null,"en_marche":false,"distance_general":5,"guerres":{"esp":["pb"]},"vivres":5,"unites":1},"attendu":{"regle":false,"reussi":false,"reste":4,"vivres":5,"moral_garnison":null,"moral_general":70,"grain_arrivee":0}},
     {"nom":"ville perdue","entree":{"jour":5,"jour_paye":5,"contrat":{"type":"garde","pays":"fra","ville":"amiens","prime":23,"fin":10,"reste":3},"garnison":true,"proprietaire":"esp","lieu":"amiens","en_marche":false,"distance_general":null,"guerres":{},"vivres":5,"unites":1},"attendu":{"regle":true,"reussi":false,"reste":null,"vivres":5,"moral_garnison":70,"moral_general":null,"grain_arrivee":0}}
    ]
   },

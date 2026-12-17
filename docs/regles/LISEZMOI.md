@@ -18,8 +18,8 @@ Les scripts ne recopient pas les formules. Ils lisent le texte des règles dans 
 
 Chaque règle du fichier de références indique son `mode` :
 
-- `code` : le texte d'origine a tourné. C'est le cas de 42 règles sur 44 (toutes celles de la compagnie).
-- `formule` : la règle est noyée dans une grande fonction et n'a pas pu être isolée. La formule est recopiée dans le script. Cela concerne le pas de temps (`temps.json`) et la clôture du trésor (`economie.json`).
+- `code` : le texte d'origine a tourné. C'est le cas de 41 règles sur 44.
+- `formule` : la règle est noyée dans une grande fonction et n'a pas pu être isolée. La formule est recopiée dans le script. Cela concerne le pas de temps (`temps.json`), la clôture du trésor (`economie.json`) et les valeurs de départ d'une compagnie (`compagnie.json`).
 
 Si un repère de `src/` change, le script s'arrête avec le nom du repère au lieu de produire une valeur fausse.
 

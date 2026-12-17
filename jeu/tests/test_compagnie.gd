@@ -49,7 +49,8 @@ func test_creation() -> void:
 	obtenu.ralliement = Compagnie.RALLIEMENT
 	_comparer("creation", cas, obtenu)
 	var effectifs = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/1607/effectifs.json"))
-	if effectifs is Dictionary and effectifs.has("unites"):
+	verifier(effectifs is Dictionary and effectifs.has("unites") and effectifs.unites.has("cfranche"), "effectifs.json : compagnie franche absente")
+	if effectifs is Dictionary and effectifs.get("unites", {}).has("cfranche"):
 		egal(float(effectifs.unites.cfranche.hommes), float(Compagnie.EFFECTIF_MAX), "Compagnie franche des données 1607 :")
 
 func test_solde_hebdomadaire() -> void:
@@ -71,6 +72,7 @@ func test_postes_et_fidelite() -> void:
 		_comparer("postes", cas, Compagnie.postes(int(cas.entree.renom)))
 	for cas in _regle("fidelite"):
 		_comparer("fidelite", cas, Compagnie.fidelite(cas.entree.officiers, cas.entree.delta))
+	egal(Compagnie.partis([["quartier", 12], ["lieutenant", 40]], -12), ["quartier"], "Officier parti :")
 
 func test_experience_du_capitaine() -> void:
 	for cas in _regle("experience_du_capitaine"):
@@ -121,7 +123,6 @@ func test_commissions() -> void:
 		_comparer("termes", cas, Compagnie.termes_commission(int(e.duree), int(e.base), e.choix, int(e.appui)))
 	for cas in _regle("signature_commission"):
 		var e: Dictionary = cas.entree.duplicate()
-		e.employeur_servi = e.employeur_servi
 		_comparer("signature commission", cas, Compagnie.signature_commission(e))
 
 func test_quinzaine_commission() -> void:
@@ -134,3 +135,19 @@ func test_quinzaine_commission() -> void:
 			r.verse = null
 		_comparer("quinzaine", cas, _choisir(r, ["en_cours", "presence", "verse", "or", "tresor", "renom",
 			"vivres", "moral_general", "appuis", "officiers"]))
+
+# Cas que les références ne couvrent pas, tirés du texte des blocs 186 et 233.
+func test_cas_hors_references() -> void:
+	var garde: Dictionary = Compagnie.offres_locales({"jour": 0, "renom": 0, "cour": 0, "secretaire": false, "accompli": {},
+		"ville": {"id": "amiens", "pays": "fra", "grain": 0, "garnison": true}, "voisins": [], "generaux": [], "tresors": {"fra": 500}})[0]
+	var r := Compagnie.mission_locale({"jour": 1, "jour_paye": 1, "contrat": garde, "lieu": "amiens", "en_marche": false,
+		"proprietaire": "fra", "garnison": true, "distance_general": null, "guerres": {}, "vivres": 5, "unites": 1})
+	egal(r.issue, "", "Une garde tirée des offres se poursuit :")
+	egal(r.reste, 6, "Jours de garde restants :")
+	var s := Compagnie.signature_commission({"jour": 10, "duree": 30, "choix": "fixe", "distance": 100, "or": 100, "tresor": 500,
+		"hommes": 36, "renom": 0, "employeur_servi": false, "deja_engage": true})
+	egal(s.signe, false, "Pas de commission pendant un contrat :")
+	var q := Compagnie.quinzaine_commission({"jour": 12, "debut": 10, "fin": 40, "duree": 30, "presence": 1, "proche": true,
+		"prime": 40, "quinzaine": 11, "verse": 8, "avance": 8, "or": 20, "tresor": 300, "renom": 3, "vivres": 5, "unites": 1,
+		"moral_general": 70, "pays": "esp", "general_disponible": false})
+	egal([q.en_cours, q.tresor, q.renom, q.delai], [false, 332, 1, 42], "Général indisponible :")

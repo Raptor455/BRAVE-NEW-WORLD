@@ -2,7 +2,7 @@
 
 Références : `jeu/tests/references/compagnie.json` (15 règles, 102 cas), produites par `node outils/regles/compagnie.cjs` (vérifier : `--verifier`). Règles portées : `jeu/simulation/compagnie.gd`, test : `jeu/tests/test_compagnie.gd`.
 
-Toutes les règles sont en mode `code` : le texte des blocs 186, 187, 188, 191 et 233 a tourné sous Node. Seul l'entourage est simulé (carte, armées, marché du grain, trésors).
+Quatorze règles sur quinze sont en mode `code` : le texte des blocs 186, 187, 188, 191 et 233 a tourné sous Node, seul l'entourage étant simulé (carte, armées, marché du grain, trésors). La création est en mode `formule` : ses valeurs sont recopiées de `prendre` et `relever`, noyées dans l'écran. Quelques cas absents des références sont prouvés à part dans `test_cas_hors_references`.
 
 ## Ce que la règle calcule
 
@@ -28,10 +28,10 @@ Les jours multiples de 7, la solde sort de la caisse. Si la caisse ne suffit pas
 ## 3. Recrues (bloc 233)
 
 ```
-recrues = max(0, plancher(min(12, ou 18 avec un lieutenant ; réserve de la ville ; 120 − hommes)))
+recrues = max(0, plancher(min(12, ou 18 avec un lieutenant ; réserve de la ville ; 120 − hommes de la première unité)))
 ```
 
-Un or par homme, en ville seulement, hors siège.
+Un or par homme, en ville seulement, hors siège. Le plafond porte sur la première unité (celle du capitaine), comme dans l'ancien jeu.
 
 ## 4. Officiers (blocs 187, 188)
 
@@ -68,9 +68,9 @@ quinzaines = durée / 15 ; prestige = appui ≥ 2 et 90 jours (+4 par quinzaine)
 fixe : base ; avance : base − 6 par quinzaine et 4 × quinzaines à la signature ; victoire : base − 4 et 9 × quinzaines de bonus
 ```
 
-Signature : 30 ou 90 jours, employeur à 420 km au plus, un seul compte par employeur, trésor suffisant, pas pendant le délai d'un employeur trahi. La prime entière est réservée.
+Signature : 30 ou 90 jours, employeur à 420 km au plus, aucun contrat ni commission en cours, un seul compte par employeur, trésor suffisant, pas pendant le délai d'un employeur trahi. La prime entière est réservée.
 
-Chaque jour à 15 km au plus du général : présence +1 et un jour de vivres par unité. Toutes les 15 jours : 10 jours de présence au moins, sinon fin en échec ; la quinzaine est versée et le général gagne 3 de moral. Fin réussie : appui +3 (90 jours) ou +2, fidélité +10, renom +4. Échec : renom −2, fidélité −12, et si une avance avait été versée, l'employeur refuse toute commission 30 jours. Le reste de la prime revient à l'employeur.
+Si le général disparaît (mort, embarqué, en garnison ou passé à un autre camp), la commission finit en échec. Chaque jour à 15 km au plus du général : présence +1 et un jour de vivres par unité. Toutes les 15 jours : 10 jours de présence au moins, sinon fin en échec ; la quinzaine est versée et le général gagne 3 de moral. Fin réussie : appui +3 (90 jours) ou +2, fidélité +10, renom +4. Échec : renom −2, fidélité −12, et si une avance avait été versée, l'employeur refuse toute commission 30 jours. Le reste de la prime revient à l'employeur.
 
 ## 7. Carrière (blocs 188, 191)
 
@@ -78,7 +78,12 @@ Appui par couronne (`appuis`), expérience du capitaine : un point de talent tou
 
 ## Écarté
 
-Validé par Baptiste (partie 5 de `STUDIO/INVENTAIRE.md`) : finance et politique privée (blocs 198 à 230 : actionnaires, bourse, banquiers, ambassades, ligues, mandats territoriaux, chartes), compagnie maritime, établissements (caserne, palais : les postes ne dépendent que du renom). Reportés : lieutenants détachés et succession (191, 215), compagnies rivales (196), lien durable avec une couronne (222), butin et vétérans (188). L'ancien écran « Contrats » devient des offres dans les villes et villages.
+Validé par Baptiste (partie 5 de `STUDIO/INVENTAIRE.md`) : finance et politique privée (blocs 198 à 230 : actionnaires, bourse, banquiers, ambassades, ligues, mandats territoriaux, chartes), compagnie maritime, établissements (caserne, palais : les postes ne dépendent que du renom). Reportés : lieutenants détachés et succession (191, 215), compagnies rivales (196), lien durable avec une couronne (222), butin et vétérans (188). L'ancien écran « Contrats » devient des offres dans les villes et villages. Le passage d'une compagnie royale louée au rôle de capitaine (caisse de 68, bloc 233 `passation`) n'est pas porté : on crée sa compagnie au départ.
+
+## Pour le branchement (temps 2)
+
+- Campagne (`front`) : l'ancien jeu recale chaque jour les guerres de la compagnie sur celles de l'employeur et la remet en paix au règlement. `signature_locale` ne rend que les guerres du jour de la signature ; le branchement devra refaire ce recalage chaque jour.
+- Départ d'un officier : `partis()` dit qui s'en va ; le branchement ferme le recrutement 14 jours (`ATTENTE_APRES_DEPART`).
 
 ## À trancher
 

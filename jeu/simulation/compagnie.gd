@@ -103,10 +103,11 @@ static func paie(c: Dictionary) -> Dictionary:
 		r.officiers = fidelite(c.officiers, FIDELITE.paie)
 	return r
 
-# Volontaires levés en une fois dans une ville, à 1 or par homme.
-static func recrues(hommes: float, reserve: float, lieutenant: bool) -> int:
+# Volontaires levés en une fois dans une ville, à 1 or par homme. Comme dans l'ancien
+# jeu, le plafond porte sur la première unité de la compagnie (celle du capitaine).
+static func recrues(hommes_premiere_unite: float, reserve: float, lieutenant: bool) -> int:
 	var lot := LIEUTENANT_RECRUES if lieutenant else RECRUES
-	return maxi(0, floori(minf(minf(lot, reserve), EFFECTIF_MAX - hommes)))
+	return maxi(0, floori(minf(minf(lot, reserve), EFFECTIF_MAX - hommes_premiere_unite)))
 
 static func postes(renom: int) -> int:
 	for p in POSTES:
@@ -115,6 +116,8 @@ static func postes(renom: int) -> int:
 	return 1
 
 # officiers : [[clé, fidélité]…]. Plafond 100 ; à zéro ou moins, l'officier part.
+# Rend ceux qui restent ; partis() dit qui s'en va (le recrutement ferme alors
+# ATTENTE_APRES_DEPART jours).
 static func fidelite(officiers: Array, delta: float) -> Array:
 	var restent := []
 	for o in officiers:
@@ -122,6 +125,9 @@ static func fidelite(officiers: Array, delta: float) -> Array:
 		if f > 0:
 			restent.append([o[0], f])
 	return restent
+
+static func partis(officiers: Array, delta: float) -> Array:
+	return officiers.filter(func(o): return o[1] + delta <= 0).map(func(o): return o[0])
 
 # Un point de talent tous les deux points d'expérience.
 static func apprendre(experience: int, points: int, gain: int) -> Dictionary:
@@ -227,7 +233,7 @@ static func mission_locale(c: Dictionary) -> Dictionary:
 	var j: Dictionary = c.contrat
 	var r := {"issue": "", "raison": "", "reste": j.get("reste", 0), "vivres": c.vivres, "grain_livre": 0,
 		"moral_garnison": c.get("moral_garnison", 70), "moral_general": c.get("moral_general", 70)}
-	var general: bool = j.has("general")
+	var general: bool = j.get("general", "") != ""
 	if (general and c.distance_general == null) or (not general and c.proprietaire != j.pays):
 		return _issue(r, false, TEXTES.objectif)
 	if int(c.jour) > j.fin:
@@ -279,12 +285,13 @@ static func termes_commission(duree: int, base: int, choix: String, appui: int) 
 		"bonus": bonus, "prestige": prestige}
 
 # Signature. c : {jour, duree, choix, distance, or, tresor, hommes, renom, employeur_servi,
-# delai (jour avant lequel l'employeur refuse), appui, cour, secretaire}.
+# deja_engage (contrat ou commission en cours), delai (jour avant lequel l'employeur refuse),
+# appui, cour, secretaire}.
 static func signature_commission(c: Dictionary) -> Dictionary:
 	var r := {"signe": false, "or": c.or, "tresor": c.tresor, "commission": null}
 	var duree := int(c.duree)
 	if c.get("delai", 0) > c.jour or not ["fixe", "avance", "victoire"].has(c.choix) \
-			or not [30, 90].has(duree) or c.employeur_servi or c.distance > 420:
+			or not [30, 90].has(duree) or c.employeur_servi or c.get("deja_engage", false) or c.distance > 420:
 		return r
 	var base := prix_commission(c.hommes, duree, c.renom, c.get("cour", 0), c.get("secretaire", false))
 	var t := termes_commission(duree, base, c.choix, c.get("appui", 0))
@@ -298,12 +305,15 @@ static func signature_commission(c: Dictionary) -> Dictionary:
 	return r
 
 # Un jour de commission. c : {jour, debut, fin, duree, presence, proche, prime, quinzaine, verse,
-# or, tresor, renom, vivres, unites, moral_general, avance, appuis, officiers, pays}.
+# or, tresor, renom, vivres, unites, moral_general, avance, appuis, officiers, pays,
+# general_disponible (faux si le général est mort, embarqué, en garnison ou d'un autre camp)}.
 # La quinzaine est payée si la compagnie a passé au moins 10 jours sur 15 près du général.
 static func quinzaine_commission(c: Dictionary) -> Dictionary:
 	var r := {"en_cours": true, "presence": c.presence, "verse": c.verse, "or": c.or, "tresor": c.tresor,
 		"renom": c.renom, "vivres": c.vivres, "moral_general": c.moral_general, "appuis": c.get("appuis", {}).duplicate(),
 		"officiers": c.get("officiers", []).duplicate(true), "experience": 0, "delai": 0, "raison": ""}
+	if not c.get("general_disponible", true):
+		return _fin_commission(r, c, false, TEXTES.general)
 	if c.proche:
 		r.presence += 1
 		r.vivres = minf(c.get("vivres_max", INF), c.vivres + c.unites)

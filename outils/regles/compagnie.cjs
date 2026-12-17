@@ -215,7 +215,7 @@ const signatures = [
   {nom: 'convoi', contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 31, fin: 9}},
   {nom: 'convoi de la guilde', contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 16, fin: 9, prive: true}, or: {fra: 0}},
   {nom: 'convoi sans grain', contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 31, fin: 9}, grain: 5},
-  {nom: 'front', contrat: {type: 'front', pays: 'esp', general: 10, prime: 94, fin: 30, reste: 7}, guerres: {esp: ['pb']}},
+  {nom: 'front', contrat: {type: 'front', pays: 'esp', general: 'g1', prime: 94, fin: 30, reste: 7}, guerres: {esp: ['pb']}},
   {nom: 'déjà engagé', contrat: {type: 'garde', pays: 'fra', ville: 'amiens', prime: 23, fin: 10, reste: 7}, deja: true},
 ].map(k => {
   poser({villes: {amiens: {grain: k.grain == null ? 30 : k.grain}, abbeville: {x: 40}}, compagnie: {lieu: 'amiens'}, or: k.or, guerres: k.guerres,
@@ -234,7 +234,7 @@ const reglements = [
   {nom: 'réussite, guilde', ok: true, contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 16, fin: 9, prive: true, cle: 'blé-abbeville'}},
   {nom: 'échec', ok: false, contrat: {type: 'garde', pays: 'fra', ville: 'amiens', prime: 23, fin: 10, cle: 'garde-amiens'}, renom: 5},
   {nom: 'échec, renom nul', ok: false, contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 31, fin: 9, cle: 'blé-abbeville'}, renom: 1},
-  {nom: 'réussite, front', ok: true, contrat: {type: 'front', pays: 'esp', general: 10, prime: 94, fin: 30, cle: 'front-10'}, appuis: {esp: 2}, officiers: [['quartier', 98]]},
+  {nom: 'réussite, front', ok: true, contrat: {type: 'front', pays: 'esp', general: 'g1', prime: 94, fin: 30, cle: 'front-g1'}, appuis: {esp: 2}, officiers: [['quartier', 98]]},
 ].map(k => {
   poser({jour: 6, villes: {amiens: {grain: 20}, abbeville: {x: 40}}, compagnie: {lieu: 'amiens', renom: k.renom}, contrat: k.contrat, appuis: k.appuis,
     officiers: k.officiers || [['quartier', 65]]});
@@ -254,23 +254,24 @@ const missions = [
   {nom: 'délai dépassé', contrat: {type: 'garde', pays: 'fra', ville: 'amiens', prime: 23, fin: 10, reste: 3}, jour: 11, d: 11, garnison: true},
   {nom: 'convoi arrivé', contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 31, fin: 9}, jour: 3, d: 0, lieu: 'abbeville'},
   {nom: 'convoi en route', contrat: {type: 'blé', pays: 'fra', depart: 'amiens', ville: 'abbeville', prime: 31, fin: 9}, jour: 3, d: 3, en_marche: true},
-  {nom: 'liaison, à 12 km', contrat: {type: 'liaison', pays: 'esp', general: 10, prime: 45, fin: 30, reste: 2}, jour: 4, d: 4, general_x: 12},
-  {nom: 'liaison, à 16 km', contrat: {type: 'liaison', pays: 'esp', general: 10, prime: 45, fin: 30, reste: 2}, jour: 4, d: 4, general_x: 16},
-  {nom: 'liaison, dernier jour', contrat: {type: 'liaison', pays: 'esp', general: 10, prime: 45, fin: 30, reste: 1}, jour: 4, d: 4, general_x: 5},
-  {nom: 'front, la paix est signée', contrat: {type: 'front', pays: 'esp', general: 10, prime: 94, fin: 30, reste: 5}, jour: 4, d: 4, general_x: 5},
-  {nom: 'front, guerre en cours', contrat: {type: 'front', pays: 'esp', general: 10, prime: 94, fin: 30, reste: 5}, jour: 4, d: 4, general_x: 5, guerres: {esp: ['pb']}},
+  {nom: 'liaison, à 12 km', contrat: {type: 'liaison', pays: 'esp', general: 'g1', prime: 45, fin: 30, reste: 2}, jour: 4, d: 4, general_x: 12},
+  {nom: 'liaison, à 16 km', contrat: {type: 'liaison', pays: 'esp', general: 'g1', prime: 45, fin: 30, reste: 2}, jour: 4, d: 4, general_x: 16},
+  {nom: 'liaison, dernier jour', contrat: {type: 'liaison', pays: 'esp', general: 'g1', prime: 45, fin: 30, reste: 1}, jour: 4, d: 4, general_x: 5},
+  {nom: 'front, la paix est signée', contrat: {type: 'front', pays: 'esp', general: 'g1', prime: 94, fin: 30, reste: 5}, jour: 4, d: 4, general_x: 5},
+  {nom: 'front, guerre en cours', contrat: {type: 'front', pays: 'esp', general: 'g1', prime: 94, fin: 30, reste: 5}, jour: 4, d: 4, general_x: 5, guerres: {esp: ['pb']}},
   {nom: 'ville perdue', contrat: {type: 'garde', pays: 'fra', ville: 'amiens', prime: 23, fin: 10, reste: 3}, jour: 5, d: 5, garnison: true, proprietaire: 'esp'},
 ].map(k => {
   const armees = [];
   if (k.general_x != null) armees.push({a: 'esp', x: k.general_x, nom: 'Spinola'});
   if (k.garnison) armees.push({a: 'fra', lieu: 'amiens', garnison: true});
-  // La garnison est l'armée 10 ou 11 : le général, s'il y en a un, est toujours 10.
+  // Le général, s'il y en a un, est l'armée g1 ; la garnison vient après lui.
   poser({jour: k.jour, villes: {amiens: {grain: 20, a: k.proprietaire || 'fra'}, abbeville: {x: 40, grain: 0}}, guerres: k.guerres,
     compagnie: {lieu: k.lieu || (k.general_x != null ? null : 'amiens'), en_marche: k.en_marche, vivres: 5, x: k.lieu === 'abbeville' ? 40 : 0},
     contrat: {...k.contrat, cle: 'x'}, armees});
-  const g = S.armies.find(b => b.g);
+  const g = S.armies.find(b => b.g), gen = S.armies.find(b => b.id === 10 && !b.g);
+  if (gen) gen.id = 'g1';
   ev(`mission(S.armies[0],${k.d})`);
-  const c = compagnie(), gen = S.armies.find(b => b.id === 10 && !b.g);
+  const c = compagnie();
   return {nom: k.nom, entree: {jour: k.jour, jour_paye: k.d, contrat: k.contrat, garnison: !!k.garnison, proprietaire: k.proprietaire || 'fra',
     lieu: k.lieu || (k.general_x != null ? null : 'amiens'), en_marche: !!k.en_marche, distance_general: k.general_x == null ? null : k.general_x,
     guerres: k.guerres || {}, vivres: 5, unites: 1},
@@ -316,10 +317,11 @@ const quinzaines = [
   {nom: 'dernière quinzaine', presence: 14, d: 40, proche: true, fin: 40},
   {nom: 'jour de la signature', presence: 0, d: 10, proche: true},
 ].map(k => {
-  const j = {type: 'commission', id: 1, pays: 'esp', general: 10, prime: 60, quinzaine: 13, avance: 8, bonus: 0, debut: 10, fin: k.fin || 100,
+  const j = {type: 'commission', id: 1, pays: 'esp', general: 'g1', prime: 60, quinzaine: 13, avance: 8, bonus: 0, debut: 10, fin: k.fin || 100,
     duree: 90, verse: 8, presence: k.presence, auto: true};
   poser({jour: k.d, or: {franc: 20, esp: 300}, compagnie: {vivres: 5, renom: 3}, armees: [{a: 'esp', x: k.proche ? 10 : 30, moral: 70}],
     marches: [j], officiers: [['quartier', 60]]});
+  S.armies[1].id = 'g1';
   ev(`serviceJour(S.libres.marches[0],${k.d})`);
   const m = S.libres.marches[0], c = compagnie();
   return {nom: k.nom, entree: {jour: k.d, debut: 10, fin: j.fin, presence: k.presence, proche: k.proche, prime: 60, quinzaine: 13, verse: 8,
@@ -329,14 +331,14 @@ const quinzaines = [
 });
 
 publier('compagnie', {
-  creation: regle(['233-compagnies : prendre, relever', '002-regiments et 168-effectifs-1607 : UT.cfranche'], 'code',
-    'Compagnie neuve et ralliement des survivants. effectif_max est l’effectif d’une compagnie franche en 1607.', creation),
+  creation: regle(['233-compagnies : prendre, relever', '002-regiments et 168-effectifs-1607 : UT.cfranche'], 'formule',
+    'Valeurs de départ recopiées de prendre et relever (noyées dans l’écran) ; seul effectif_max est calculé par le code d’origine.', creation),
   solde_hebdomadaire: regle(['191-capitaines : solde'], 'code',
     'Or par semaine : un sixième de l’effectif arrondi au-dessus, plus la paie des officiers, moins le talent de gestion, au moins 1.', soldes),
   paie: regle(['233-compagnies : daily', '187-officiers : fidelite'], 'code',
     'Les jours multiples de 7. Impayé : toute la caisse part, moral −15, effectifs ×0,85 (réels), fidélité −30.', paies),
   recrues: regle(['233-compagnies : recrues'], 'code',
-    'Volontaires levés en une fois dans une ville ; 1 or par homme. Le lieutenant porte la levée de 12 à 18.', recrues),
+    'Volontaires levés en une fois dans une ville ; 1 or par homme. Le lieutenant porte la levée de 12 à 18. « hommes » = première unité.', recrues),
   postes_d_officier: regle(['188-carriere : postes'], 'code', 'Sans établissements (abandonnés).', postes),
   fidelite: regle(['187-officiers : fidelite'], 'code', 'Plafond 100 ; à zéro ou moins l’officier part (liste rendue : clé, fidélité).', fidelites),
   experience_du_capitaine: regle(['191-capitaines : apprendre'], 'code', 'Un point de talent tous les deux points d’expérience.', experience),
