@@ -80,3 +80,59 @@ func test_horloge_pause_et_vitesses() -> void:
 	egal(h.vitesse, 2, "Vitesse bornée :")
 	egal(h.ecouler(600.0), Horloge.PAS_MAX_PAR_APPEL, "Gel rattrapé sans emballement :")
 	egal(Horloge.jour(96), 1.5, "96 pas :")
+
+# --- Branchement : la date avance avec la partie ---
+
+const Partie = preload("res://simulation/partie.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+
+func test_partie_neuve_au_1er_mars_1607() -> void:
+	var p := Partie.new()
+	egal(Temps.jour(p.monde), 0.0, "Jour de départ :")
+	egal(Temps.date_texte(p.monde), "1er mars 1607", "Date de départ :")
+	egal(Temps.saison(p.monde), "Printemps", "Saison de départ :")
+	verifier(not Temps.nouveau_jour(p.monde) and not Temps.nouveau_mois(p.monde), "Rien de neuf au départ")
+
+func test_un_an_sans_ecran_en_moins_d_une_seconde() -> void:
+	var p := Partie.new()
+	var jours := 0
+	var mois: Array = []
+	var debut := Time.get_ticks_usec()
+	for i in Temps.JOURS_PAR_AN * Temps.PAS_PAR_JOUR:
+		p.pas()
+		if Temps.nouveau_jour(p.monde):
+			jours += 1
+		if Temps.nouveau_mois(p.monde):
+			mois.append(Temps.date_texte(p.monde))
+	var duree := (Time.get_ticks_usec() - debut) / 1e6
+	verifier(duree < 1.0, "Un an joué en %.2f s, au-delà d'une seconde" % duree)
+	egal(Temps.jour(p.monde), 360.0, "Jour après un an :")
+	egal(Temps.date_texte(p.monde), "1er mars 1608", "Date après un an :")
+	egal(jours, 360, "Relevés quotidiens :")
+	egal(mois.size(), 12, "Clôtures mensuelles :")
+	egal(mois[0], "1er avril 1607", "Première clôture :")
+	egal(mois[9], "1er janvier 1608", "Changement d'année :")
+	verifier(not Temps.fin_du_plan(p.monde), "1608 avant la fin du plan")
+
+func test_date_reprise_apres_sauvegarde() -> void:
+	var p := Partie.new(5)
+	p.jouer(45 * Temps.PAS_PAR_JOUR + 17)
+	var lu := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(lu.has("partie"), "Reprise : %s" % lu.get("refus", ""))
+	var q = lu.partie
+	p.jouer(30 * Temps.PAS_PAR_JOUR)
+	q.jouer(30 * Temps.PAS_PAR_JOUR)
+	egal(Temps.jour(q.monde), Temps.jour(p.monde), "Même jour après reprise :")
+	egal(Temps.date_texte(q.monde), "16 mai 1607", "Date après reprise :")
+
+func test_sauvegarde_sans_date_refusee() -> void:
+	var p := Partie.new()
+	p.monde.etat["temps"] = {}
+	var lu := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(lu.get("refus", "") != "", "Une sauvegarde sans date doit être refusée")
+
+func test_fin_du_plan_notee() -> void:
+	var p := Partie.new()
+	p.monde.etat["temps"].jour = float((Temps.AN_FIN + 1 - Temps.AN_DEPART) * Temps.JOURS_PAR_AN - 60)
+	egal(Temps.date_texte(p.monde), "1er janvier 1816", "Après 1815 :")
+	verifier(Temps.fin_du_plan(p.monde), "Fin du plan notée")
