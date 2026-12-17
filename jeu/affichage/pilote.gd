@@ -40,15 +40,25 @@ func avancer(secondes: float) -> int:
 func basculer_pause() -> void:
 	horloge.en_pause = not horloge.en_pause
 
-# Vitesses de 1 à 5 pour le joueur, indices 0 à 4 pour l'horloge.
+# Trois vitesses pour le joueur (décision de Baptiste, comme la maquette :
+# ×1, ×4, ×10). Elles prennent la plus lente, celle du milieu et la plus
+# rapide de l'horloge, quel que soit son nombre de vitesses.
+const NIVEAUX := 3
+
+static func indice_horloge(v: int) -> int:
+	return roundi((clampi(v, 1, NIVEAUX) - 1) * (Horloge.VITESSES.size() - 1) / float(NIVEAUX - 1))
+
 func choisir_vitesse(v: int) -> void:
-	horloge.choisir_vitesse(v - 1)
+	horloge.choisir_vitesse(indice_horloge(v))
 
 func vitesse() -> int:
-	return horloge.vitesse + 1
+	for v in range(1, NIVEAUX + 1):
+		if indice_horloge(v) >= horloge.vitesse:
+			return v
+	return NIVEAUX
 
 func vitesse_suivante() -> void:
-	choisir_vitesse(vitesse() % Horloge.VITESSES.size() + 1)
+	choisir_vitesse(vitesse() % NIVEAUX + 1)
 
 # Secondes réelles pour un jour de jeu à la vitesse courante.
 func secondes_par_jour() -> float:

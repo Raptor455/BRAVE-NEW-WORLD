@@ -27,15 +27,17 @@ func test_pause_et_vitesses() -> void:
 	egal(p.avancer(1.0), 0, "Pas joués en pause :")
 	egal(p.partie.monde.tick, depart, "Le temps reste figé en pause :")
 	p.basculer_pause()
-	p.choisir_vitesse(2)
-	var attendu := roundi(Horloge.PAS_PAR_JOUR * Horloge.VITESSES[1])
-	egal(p.avancer(1.0), attendu, "Pas joués en une seconde à la vitesse 2 :")
+	p.choisir_vitesse(1)
+	var attendu := roundi(Horloge.PAS_PAR_JOUR * Horloge.VITESSES[0])
+	egal(p.avancer(1.0), attendu, "Pas joués en une seconde à la vitesse 1 :")
 	egal(p.partie.monde.tick, depart + attendu, "Pas avancés :")
 	var vues := []
 	for i in 5:
 		p.vitesse_suivante()
 		vues.append(p.vitesse())
-	egal(vues, [3, 4, 5, 1, 2], "Cycle du bouton vitesse :")
+	egal(vues, [2, 3, 1, 2, 3], "Cycle du bouton vitesse :")
+	p.choisir_vitesse(3)
+	egal(p.horloge.vitesse, Horloge.VITESSES.size() - 1, "Vitesse 3 = la plus rapide de l'horloge :")
 
 func test_lecture_sans_ecriture() -> void:
 	var p := Pilote.new(5)

@@ -11,7 +11,7 @@ const T := {
 	"pause": "Pause",
 	"reprendre": "Reprendre",
 	"pause_aide": "Mettre en pause ou reprendre (Espace)",
-	"vitesse_aide": "Vitesse %d sur 5 (touches 1 à 5, un clic pour accélérer)",
+	"vitesse_aide": "Vitesse %d sur 3 (touches 1, 2, 3 ; un clic pour accélérer)",
 	"en_pause": "EN PAUSE",
 	"blason_aide": "Gouvernement (G) : bientôt",
 	"diplomatie": "Diplomatie",
