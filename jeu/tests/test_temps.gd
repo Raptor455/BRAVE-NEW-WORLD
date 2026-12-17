@@ -74,9 +74,9 @@ func test_horloge_pause_et_vitesses() -> void:
 	egal(h.ecouler(18.0), 0, "En pause :")
 	h.en_pause = false
 	egal(h.ecouler(18.0), 64, "Vitesse ×1, 18 secondes = un jour :")
-	h.choisir_vitesse(3)
+	h.choisir_vitesse(2)
 	egal(h.ecouler(1.8), 64, "Vitesse ×10, 1,8 seconde = un jour :")
 	h.choisir_vitesse(9)
-	egal(h.vitesse, 4, "Vitesse bornée :")
+	egal(h.vitesse, 2, "Vitesse bornée :")
 	egal(h.ecouler(600.0), Horloge.PAS_MAX_PAR_APPEL, "Gel rattrapé sans emballement :")
 	egal(Horloge.jour(96), 1.5, "96 pas :")

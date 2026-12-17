@@ -12,9 +12,9 @@ extends RefCounted
 const Temps = preload("res://simulation/temps.gd")
 
 const PAS_PAR_JOUR := Temps.PAS_PAR_JOUR
-# Multiplicateurs de l'ancien jeu (×1, ×2, ×4, ×10), plus un ×30 pour
-# laisser filer les saisons. À ×1, un jour dure 18 secondes réelles.
-const VITESSES := [1.0, 2.0, 4.0, 10.0, 30.0]
+# Trois vitesses, choix de Baptiste (17/12) : ×1, ×4, ×10 de l'ancien jeu.
+# À ×1, un jour dure 18 secondes réelles.
+const VITESSES := [1.0, 4.0, 10.0]
 const PAS_MAX_PAR_APPEL := 10 * PAS_PAR_JOUR   # évite l'emballement après un gel
 
 var en_pause := true
