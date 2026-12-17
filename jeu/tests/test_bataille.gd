@@ -92,7 +92,7 @@ func test_types() -> void:
 			var r: Dictionary = t0.tir
 			tir = {"portee": r.portee, "degats": r.degats, "recharge": r.recharge, "arme": r.arme, "rangs": r.rangs, "boulet": r.get("boulet", false),
 				"mitraille": r.get("mitraille", null)}
-		var o := {"nom": t0.nom, "genre": t0.genre, "carres": Types.nombre_carres(k), "hommes_regiment": Types.hommes_regiment(k),
+		var o := {"nom": t.nom, "genre": t0.genre, "carres": Types.nombre_carres(k), "hommes_regiment": Types.hommes_regiment(k),
 			"hommes_carre": t.hommes_carre, "facteur_effectif": t0.k, "vitesse": t0.vitesse, "rotation": t0.rotation, "attaque": t0.attaque,
 			"defense": t0.defense, "moral": t0.moral, "charge": t0.charge, "robustesse": t0.robustesse, "piques": t0.get("piques", false),
 			"foret": t.foret, "dragons": t.dragons, "caracole": t.caracole, "doctrine": null if t.doctrine == "" else t.doctrine,
@@ -428,3 +428,46 @@ func test_mini_cavalerie_contre_tercio() -> void:
 	var ref = JSON.parse_string(FileAccess.open("res://tests/references/bataille-mini.json", FileAccess.READ).get_as_text())
 	var r := Mini.comparer(ref.batailles[1], 4)
 	verifier(r.ok, r.texte)
+
+# ---------- sauvegarde ----------
+
+# Une bataille sauvegardée puis rechargée reprend exactement au même point,
+# fumée, ordres et hasard compris : rien de l'état n'est caché hors de b.
+# Copie binaire (var_to_bytes) : en texte, Godot ne relit pas les réels au
+# bit près (JSON, var_to_str, String.num), et la suite de la bataille s'écarte
+# alors un peu. Signalé à l'intégration pour sauvegarde.gd.
+func test_reprise_apres_sauvegarde() -> void:
+	const Auto = preload("res://simulation/bataille_auto.gd")
+	var b := R.nouvelle({}, 7)
+	for a in [[0, "tercio", 1700.0, 1250.0], [0, "mousquet", 1820.0, 1250.0], [1, "cuirass", 1640.0, 950.0], [1, "reitres", 1800.0, 950.0], [1, "canleg", 1700.0, 900.0]]:
+		R.regiment(b, a[0], a[1], a[2], a[3])
+	for i in 200:
+		if i % 10 == 0:
+			Auto.ordres(b, 0, "tenir", i == 0)
+			Auto.ordres(b, 1, "attaquer", i == 0)
+		P.pas(b, 0.1)
+	var c := R.charger(bytes_to_var(var_to_bytes(R.vers_dict(b))))
+	for x in [b, c]:
+		for i in 200:
+			if i % 10 == 0:
+				Auto.ordres(x, 1, "attaquer", false)
+			P.pas(x, 0.1)
+	verifier(not b.fumee.is_empty(), "La bataille de reprise devrait avoir de la fumée")
+	var n0 := echecs.size()
+	_comparer_exact(R.vers_dict(c), R.vers_dict(b), "reprise")
+	if echecs.size() > n0 + 5:
+		echecs.resize(n0 + 5)
+
+# Égalité exacte, champ par champ (le premier écart dit ce qui n'a pas été repris).
+func _comparer_exact(obtenu, attendu, chemin: String) -> void:
+	if attendu is Dictionary and obtenu is Dictionary:
+		for k in attendu:
+			_comparer_exact(obtenu.get(k), attendu[k], chemin + "." + str(k))
+		for k in obtenu:
+			if not attendu.has(k):
+				echecs.append("%s.%s en trop" % [chemin, k])
+	elif attendu is Array and obtenu is Array and attendu.size() == obtenu.size():
+		for i in attendu.size():
+			_comparer_exact(obtenu[i], attendu[i], "%s[%d]" % [chemin, i])
+	elif typeof(obtenu) != typeof(attendu) or obtenu != attendu:
+		echecs.append("%s : attendu %s, obtenu %s" % [chemin, var_to_str(attendu), var_to_str(obtenu)])

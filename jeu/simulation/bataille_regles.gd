@@ -39,7 +39,49 @@ static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = 
 	b.vent = {"x": cos(a) * s, "y": sin(a) * s}
 	return b
 
-# Tirage entre 0 et 1 (mulberry32, la suite des outils de référence).
+# État à sauvegarder : sans les clés en « _ » (contexte d'un coup, cache de la fumée).
+static func vers_dict(b: Dictionary) -> Dictionary:
+	var d := b.duplicate(true)
+	for k in b:
+		if String(k).begins_with("_"):
+			d.erase(k)
+	return d
+
+static func charger(d: Dictionary) -> Dictionary:
+	var b := d.duplicate(true)
+	b["_mel"] = -1
+	b["_proj"] = null
+	b["_fg"] = null
+	# Un texte JSON simple ne distingue pas entiers et réels : on rend leur type aux entiers.
+	b.hasard = int(b.hasard)
+	if b.fin != null:
+		b.fin.vainqueur = int(b.fin.vainqueur)
+	for u in b.carres:
+		for k in ENTIERS_CARRE:
+			u[k] = int(u[k])
+		u.contacts = u.contacts.map(func(i): return int(i))
+		if u.ordre != null and u.ordre.has("cible"):
+			u.ordre.cible = int(u.ordre.cible)
+	for p in b.projectiles:
+		for k in ["cible", "src", "rebonds", "touches"]:
+			if p.has(k):
+				p[k] = int(p[k])
+	for f in b.forts:
+		f.camp = int(f.camp)
+	return b
+
+const ENTIERS_CARRE := ["id", "camp", "reg", "contacts_avant", "chantier", "fort", "carac_cible", "contacts_choc", "soutien"]
+
+# Ordres : marcher vers (x, y), en finissant tourné vers face (null : comme il arrive).
+static func ordre_marche(x: float, y: float, face = null, course := false) -> Dictionary:
+	return {"type": "marche", "x": x, "y": y, "face": face, "course": course}
+
+static func ordre_attaque(cible: int, course := false) -> Dictionary:
+	return {"type": "attaque", "cible": cible, "course": course}
+
+# Tirage entre 0 et 1 (mulberry32, la suite des outils de référence). La bataille
+# a son propre hasard à graine, séparé de celui de la campagne (hasard.gd), pour
+# qu'une instance se rejoue seule ; la campagne tire la graine dans le sien.
 static func hasard(b: Dictionary) -> float:
 	if b.tirage >= 0.0:
 		return b.tirage

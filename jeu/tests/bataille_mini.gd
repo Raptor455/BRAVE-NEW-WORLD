@@ -1,60 +1,21 @@
 extends RefCounted
 
 # Mini-batailles de référence (tests/references/bataille-mini.json), jouées
-# par le moteur Godot avec le plan fixe de l'outil outils/regles/bataille-mini.cjs :
-# « attaquer » (chaque carré libre marche sur l'ennemi le plus proche ; la
-# cavalerie sauf les dragons court ; les piquiers courent sous 120 m) ou
-# « tenir » (hérisson dès le début, personne ne bouge). Ordres redonnés chaque seconde.
+# par la résolution automatique (simulation/bataille_auto.gd), dont le plan est
+# celui de l'outil outils/regles/bataille-mini.cjs.
 
-const R = preload("res://simulation/bataille_regles.gd")
-const P = preload("res://simulation/bataille_pas.gd")
+const Types = preload("res://simulation/bataille_types.gd")
 
-const PAS := 0.1
-const DUREE_MAX := 900.0
-
-static func _ordres(b: Dictionary, camp: int, plan: String, debut: bool) -> void:
-	var ennemis := []
-	for e in b.carres:
-		if e.camp != camp and not e.mort and not e.deroute:
-			ennemis.append(e)
-	for u in b.carres:
-		if u.camp != camp or u.mort or u.deroute or R.T(u).genre == "art":
-			continue
-		if plan == "tenir":
-			if debut and R.peut_herisson(u):
-				R.fixer_herisson(u, true)
-			continue
-		if not u.contacts.is_empty() or ennemis.is_empty():
-			continue
-		var n = null
-		var d := 1.0e9
-		for e in ennemis:
-			var q := R.dist(e, u)
-			if q < d:
-				d = q
-				n = e
-		var t := R.T(u)
-		var cav: bool = t.cavalerie and not t.dragons
-		u.ordre = {"type": "attaque", "cible": n.id, "course": cav or t.piques and d < 120.0}
+const Auto = preload("res://simulation/bataille_auto.gd")
 
 # Joue une bataille de la référence avec une graine ; rend vainqueur, durée et pertes.
 static func jouer(def: Dictionary, graine: int) -> Dictionary:
 	var terrain := {"collines": def.terrain.get("hills", []), "forets": def.terrain.get("forests", [])}
-	var b := R.nouvelle(terrain, graine)
+	var depart := [0.0, 0.0]
 	for camp in 2:
 		for a in def.armees[camp]:
-			for i in R.regiment(b, camp, a.type, a.x, a.y, -PI / 2.0 if camp == 0 else PI / 2.0):
-				b.carres[i].recharge = R.hasard(b) * 1.5
-	var depart := [0.0, 0.0]
-	for u in b.carres:
-		depart[u.camp] += u.hommes
-	var n := 0
-	while b.fin == null and b.temps < DUREE_MAX:
-		if n % 10 == 0:
-			for camp in 2:
-				_ordres(b, camp, def.plans[camp], n == 0)
-		P.pas(b, PAS)
-		n += 1
+			depart[camp] += Types.hommes_regiment(a.type)
+	var b := Auto.resoudre(def.armees, def.plans, terrain, graine)
 	var pertes := depart.duplicate()
 	for u in b.carres:
 		pertes[u.camp] -= u.hommes

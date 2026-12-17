@@ -196,7 +196,7 @@ static func _marcher(b: Dictionary, u: Dictionary, dt: float) -> void:
 		if not u.a_cheval:
 			if o == null or o.type == "marche" and Vector2(o.x - u.x, o.y - u.y).length() < 5.0:
 				u.remonte_t = 0.0
-				if o != null and o.face != null:
+				if o != null and o.get("face") != null:
 					if tourner(b, u, o.face, t.rotation, dt) < 0.02:
 						u.ordre = null
 				else:
@@ -250,7 +250,7 @@ static func _marcher_base(b: Dictionary, u: Dictionary, t: Dictionary, dt: float
 	var d := Vector2(dx, dy).length()
 	if o.type == "marche" and d < 3.0:
 		u.v = 0.0
-		if o.face != null:
+		if o.get("face") != null:
 			if tourner(b, u, o.face, t.rotation, dt) < 0.02:
 				u.ordre = null
 		else:
@@ -267,7 +267,7 @@ static func _marcher_base(b: Dictionary, u: Dictionary, t: Dictionary, dt: float
 		u.x += dx / d * st
 		u.y += dy / d * st
 		u.bouge = st > 0.0
-		if o.face != null:
+		if o.get("face") != null:
 			tourner(b, u, o.face, t.rotation, dt)
 		return
 	tourner(b, u, veut, t.rotation, dt)
@@ -408,7 +408,7 @@ static func _caracole(b: Dictionary, u: Dictionary) -> void:
 			if not mien or o.x != rb.x:
 				u.ordre = {"type": "marche", "x": rb.x, "y": rb.y, "face": null, "course": true, "cc": true}
 			return
-		if not mien or o.face == null:
+		if not mien or o.get("face") == null:
 			u.ordre = {"type": "marche", "x": u.x, "y": u.y, "face": a, "course": false, "cc": true}
 		else:
 			o.face = a
