@@ -1,14 +1,241 @@
 extends RefCounted
 
-# Domaine « carte » de la simulation. Réservé pour la vague 2 : ce fichier
-# appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["carte"] (dictionnaire sauvegardé avec la partie).
+# Domaine « carte » de la simulation : projection, catalogue des lieux et graphe des routes.
+# Les données statiques (lieux, localités, tronçons) sont lues par donnees.gd et gardées
+# en cache ; elles ne vont pas dans la sauvegarde. monde.etat["carte"] ne note que leurs versions.
 # Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+#
+# Positions en kilomètres sur la projection azimutale équivalente de Lambert de l'ancien jeu
+# (bloc 008b, centre 40° O 20° N), la même que jeu/geographie.gd. Les positions sont des
+# réels double précision rangés dans des tableaux [x, y] : Vector2 (simple précision)
+# perdrait le mètre à cette échelle.
+
+const Donnees = preload("res://simulation/donnees.gd")
+
+const R := 6371.0
+const L0 := -40.0
+const P0 := 20.0
+const X0 := 6700.0
+const Y0 := 6600.0
+
+static var _lieux := {}       # id -> fiche du lieu (lecture seule)
+static var _ordre: Array = [] # ids dans l'ordre des fichiers : lieux, sites, localités
+static var _troncons: Array = []
+static var _voisins := {}     # id -> [indices de tronçons], triés par id du voisin
 
 static func preparer(monde) -> void:
-	monde.etat["carte"] = {}
+	monde.etat["carte"] = {"donnees": Donnees.versions()}
 
 static func pas(_monde) -> void:
 	pass
+
+# Refus si la partie a été faite avec d'autres versions des données ("" sinon).
+static func verifier_donnees(monde) -> String:
+	var notees = monde.etat.get("carte", {}).get("donnees", {})
+	var actuelles := Donnees.versions()
+	for nom in actuelles:
+		if int(notees.get(nom, -1)) != actuelles[nom]:
+			return "Données « %s » en version %s, partie faite en version %s" % [
+				nom, actuelles[nom], str(notees.get(nom, "inconnue"))]
+	return ""
+
+# ---- Projection ----
+
+# (longitude, latitude) en degrés -> [x, y] en km.
+static func km(lon: float, lat: float) -> Array:
+	var l := deg_to_rad(lon - L0)
+	var p := deg_to_rad(lat)
+	var p0 := deg_to_rad(P0)
+	var k := R * sqrt(2.0 / (1.0 + sin(p0) * sin(p) + cos(p0) * cos(p) * cos(l)))
+	return [X0 + k * cos(p) * sin(l), Y0 - k * (cos(p0) * sin(p) - sin(p0) * cos(p) * cos(l))]
+
+# [x, y] en km -> [longitude, latitude] en degrés.
+static func lon_lat(x: float, y: float) -> Array:
+	var dx := x - X0
+	var dy := Y0 - y
+	var rho := sqrt(dx * dx + dy * dy)
+	if rho < 1e-9:
+		return [L0, P0]
+	var p0 := deg_to_rad(P0)
+	var c := 2.0 * asin(minf(1.0, rho / (2.0 * R)))
+	var lat := asin(clampf(cos(c) * sin(p0) + dy * sin(c) * cos(p0) / rho, -1.0, 1.0))
+	var lon := atan2(dx * sin(c), rho * cos(p0) * cos(c) - dy * sin(p0) * sin(c))
+	return [rad_to_deg(lon) + L0, rad_to_deg(lat)]
+
+# Distance à vol d'oiseau sur la projection, en km, entre deux lieux.
+static func distance(a: String, b: String) -> float:
+	var la := lieu(a)
+	var lb := lieu(b)
+	if la.is_empty() or lb.is_empty():
+		return INF
+	var dx: float = la.x - lb.x
+	var dy: float = la.y - lb.y
+	return sqrt(dx * dx + dy * dy)
+
+# ---- Catalogue ----
+
+# Fiche d'un lieu : id, nom, lon, lat, x, y, genre, origine (« lieux », « sites »,
+# « localites »), et les champs de son fichier. {} si inconnu.
+static func lieu(id: String) -> Dictionary:
+	_construire()
+	return _lieux.get(id, {})
+
+# Tous les identifiants, dans l'ordre des fichiers (copie, que l'appelant peut trier).
+static func ids() -> Array:
+	_construire()
+	return _ordre.duplicate()
+
+# ---- Graphe des routes ----
+
+# Identifiants des lieux reliés à `id` par un tronçon, triés.
+static func voisins(id: String, par_mer := false) -> Array:
+	_construire()
+	var v := []
+	for k in _voisins.get(id, []):
+		var t: Dictionary = _troncons[k]
+		if t.type == "mer" and not par_mer:
+			continue
+		v.append(t.b if t.a == id else t.a)
+	return v
+
+# Tronçon entre deux lieux voisins : {a, b, km, type, tf, sommet, reseau}, {} sinon.
+static func troncon(a: String, b: String) -> Dictionary:
+	_construire()
+	for k in _voisins.get(a, []):
+		var t: Dictionary = _troncons[k]
+		if (t.a == a and t.b == b) or (t.a == b and t.b == a):
+			return t
+	return {}
+
+# Plus court chemin en km : {lieux: [a, …, b], km, troncons: [tronçons dans l'ordre]}.
+# {} si b est hors d'atteinte. Sans mer par défaut, comme l'ancien jeu.
+# Déterministe : à distance égale, le lieu d'identifiant le plus petit passe d'abord.
+static func chemin(a: String, b: String, par_mer := false) -> Dictionary:
+	_construire()
+	if not _lieux.has(a) or not _lieux.has(b):
+		return {}
+	var dist := {a: 0.0}
+	var avant := {}
+	var fait := {}
+	var tas := [[0.0, a]]
+	while not tas.is_empty():
+		var u: String = _extraire(tas)[1]
+		if fait.has(u):
+			continue
+		fait[u] = true
+		if u == b:
+			break
+		for k in _voisins.get(u, []):
+			var t: Dictionary = _troncons[k]
+			if t.type == "mer" and not par_mer:
+				continue
+			var v: String = t.b if t.a == u else t.a
+			var d: float = dist[u] + float(t.km)
+			if not dist.has(v) or d < dist[v]:
+				dist[v] = d
+				avant[v] = k
+				_inserer(tas, [d, v])
+	if not fait.has(b):
+		return {}
+	var liste := [b]
+	var parcours := []
+	var u := b
+	while u != a:
+		var t: Dictionary = _troncons[avant[u]]
+		parcours.push_front(t)
+		u = t.b if t.a == u else t.a
+		liste.push_front(u)
+	return {"lieux": liste, "km": dist[b], "troncons": parcours}
+
+# ---- Construction (une fois, à la première lecture) ----
+
+static func _construire() -> void:
+	if not _lieux.is_empty():
+		return
+	var donnees_lieux := Donnees.lire("lieux")
+	for l in donnees_lieux.get("lieux", []):
+		_ajouter(l, "lieux")
+	for l in donnees_lieux.get("sites", []):
+		_ajouter(l, "sites")
+	# Un « chef » de localites.json est un lieu de lieux.json : la position de lieux.json fait foi,
+	# la localité lui apporte son pays, sa région, sa province, son bien et son fort.
+	for l in Donnees.lire("localites").get("lieux", []):
+		if _lieux.has(l.id):
+			var f: Dictionary = _lieux[l.id]
+			for c in ["pays", "region", "province", "bien", "fort"]:
+				if l.has(c):
+					f[c] = l[c]
+			f["localite"] = l.genre
+		else:
+			_ajouter(l, "localites")
+	for f in _lieux.values():
+		f.make_read_only()
+	_ordre.make_read_only()
+	_troncons = Donnees.lire("routes").get("troncons", [])
+	for k in _troncons.size():
+		var t: Dictionary = _troncons[k]
+		if not _lieux.has(t.a) or not _lieux.has(t.b):
+			push_error("Tronçon vers un lieu inconnu : %s / %s" % [t.a, t.b])
+			continue
+		for id in [t.a, t.b]:
+			if not _voisins.has(id):
+				_voisins[id] = []
+			_voisins[id].append(k)
+	for id in _voisins:
+		var liste: Array = _voisins[id]
+		liste.sort_custom(func(i, j):
+			var ti: Dictionary = _troncons[i]
+			var tj: Dictionary = _troncons[j]
+			return (ti.b if ti.a == id else ti.a) < (tj.b if tj.a == id else tj.a))
+
+static func _ajouter(l: Dictionary, origine: String) -> void:
+	if _lieux.has(l.id):
+		push_error("Lieu en double : %s" % l.id)
+		return
+	var f := l.duplicate()
+	var p := km(float(l.lon), float(l.lat))
+	f["x"] = p[0]
+	f["y"] = p[1]
+	f["origine"] = origine
+	_lieux[l.id] = f
+	_ordre.append(l.id)
+
+# Tas binaire de [distance, id], le plus petit d'abord (distance puis id).
+static func _avant(p: Array, q: Array) -> bool:
+	return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1])
+
+static func _inserer(tas: Array, e: Array) -> void:
+	tas.append(e)
+	var i := tas.size() - 1
+	while i > 0:
+		var parent := (i - 1) / 2
+		if not _avant(tas[i], tas[parent]):
+			break
+		var x = tas[i]
+		tas[i] = tas[parent]
+		tas[parent] = x
+		i = parent
+
+static func _extraire(tas: Array) -> Array:
+	var haut: Array = tas[0]
+	var dernier = tas.pop_back()
+	if tas.is_empty():
+		return haut
+	tas[0] = dernier
+	var i := 0
+	while true:
+		var g := 2 * i + 1
+		var m := i
+		if g < tas.size() and _avant(tas[g], tas[m]):
+			m = g
+		if g + 1 < tas.size() and _avant(tas[g + 1], tas[m]):
+			m = g + 1
+		if m == i:
+			break
+		var x = tas[i]
+		tas[i] = tas[m]
+		tas[m] = x
+		i = m
+	return haut

@@ -2,7 +2,7 @@
 
 Les données historiques du départ, au printemps 1607, sorties du code de l'ancien jeu navigateur. La simulation Godot les charge avec `JSON.parse_string`. Rien n'y est antique.
 
-**Ne pas modifier ces fichiers à la main.** Ils sont fabriqués par `outils/donnees/extraire.cjs` à partir des blocs gelés de `src/campagne` et des tables de lieux du projet Godot.
+**Ne pas modifier ces fichiers à la main.** Ils sont fabriqués par `outils/donnees/extraire.cjs` à partir des blocs gelés de `src/campagne` et des tables de lieux du projet Godot, sauf `routes.json` (voir plus bas).
 
 ```
 node outils/donnees/extraire.cjs               # réécrit les fichiers
@@ -56,6 +56,21 @@ Le réseau détaillé de la campagne en Europe (version V250 du projet Godot) : 
 | `routes` | Chaînes d'identifiants. Chaque paire voisine est une liaison dans les deux sens. Une liaison n'est pas une autorisation de marche. |
 
 Un `chef` est un lieu de `lieux.json`, avec le même identifiant : c'est la position de `lieux.json` qui fait foi pour lui.
+
+## routes.json
+
+Les tronçons de route entre lieux, ce dont la marche a besoin. Fabriqué à part, par `outils/donnees/routes.cjs`, parce que longueurs et terrain dépendent du relief : l'outil ouvre l'ancien jeu sans écran (édition hors ligne, comme la CI) et relève ses propres calculs.
+
+```
+BNW_MONDE=<édition hors ligne> node outils/donnees/routes.cjs [--verifier]
+```
+
+| Champ | Contenu |
+|---|---|
+| `types` | Légende des types de tronçon (`route`, `piste`, `mer`, `detroit`… ; `via`, `chemin` et `col` existent dans les règles mais aucun tronçon de 1607 ne les porte encore). |
+| `troncons` | `a`, `b` (identifiants de `lieux.json` ou `localites.json`, dans les deux sens), `km` (longueur du tracé sur le relief, pas la ligne droite), `type`, `tf` (facteur de terrain, 0,55 à 1, bloc 014 `edgeStats`), `sommet` (altitude du point le plus haut, en m, pour la neige), `reseau` (`atlas` : routes de la carte du monde de l'ancien jeu ; `localites` : liaisons du réseau d'Europe, tracées par la même règle que les pistes). |
+
+Une paire reliée par l'atlas garde le tronçon de l'atlas. Les liaisons de `localites.json` deviennent toutes des pistes.
 
 ## nations.json
 
