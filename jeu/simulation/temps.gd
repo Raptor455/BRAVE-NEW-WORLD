@@ -1,11 +1,80 @@
 extends RefCounted
 
-# Domaine « temps » de la simulation. Réservé pour la vague 2 : ce fichier
-# appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["temps"] (dictionnaire sauvegardé avec la partie).
-# Contrat appelé par monde.gd :
-#   preparer(monde)  état de départ, au lancement d'une partie neuve
-#   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+# Domaine « temps » : calendrier de la campagne et pas de temps.
+# Cahier : docs/regles/temps.md ; références : tests/references/temps.json.
+#
+# Le temps est un seul nombre, le jour, qui part de 0 (1er mars 1607) et
+# avance par pas fixes de 1/64 de jour. L'année compte douze mois de trente
+# jours. Tout le reste (date, saison, relevé quotidien, clôture du mois)
+# s'en déduit. Fonctions pures et statiques : ni nœud, ni état caché.
+
+const AN_DEPART := 1607
+const JOURS_PAR_MOIS := 30
+const MOIS_PAR_AN := 12
+const JOURS_PAR_AN := JOURS_PAR_MOIS * MOIS_PAR_AN
+const MOIS_DEPART := 2                 # le jour 0 tombe en mars (0 = janvier)
+const PAS_PAR_JOUR := 64               # pas fixes de la simulation, comme la V250
+const SECONDES_PAR_JOUR := 18          # temps réel d'un jour à la vitesse 1 (DAY_S)
+const AN_FIN := 1815                   # fin du plan ; aucune règle de fin ici
+
+# Textes visibles, regroupés pour la traduction.
+const MOIS := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+	"août", "septembre", "octobre", "novembre", "décembre"]
+const SAISONS := ["Printemps", "Été", "Automne", "Hiver"]
+const PREMIER := "1er"
+
+# Saison opposée au sud de l'équateur.
+const SAISON_INVERSE := {"Printemps": "Automne", "Été": "Hiver", "Automne": "Printemps", "Hiver": "Été"}
+
+# Jour (réel) correspondant à un nombre de pas depuis le départ. Exact :
+# 1/64 s'écrit sans arrondi en virgule flottante.
+static func jour_du_pas(pas_ecoules: int) -> float:
+	return float(pas_ecoules) / PAS_PAR_JOUR
+
+# Calendrier d'un jour : {jour_du_mois 1-30, mois 1-12, annee, saison}.
+# Le jour fractionnaire compte pour le jour commencé.
+static func calendrier(jour: float) -> Dictionary:
+	var j := floori(jour)
+	var m := floori(float(j) / JOURS_PAR_MOIS) + MOIS_DEPART
+	var mois := posmod(m, MOIS_PAR_AN)
+	return {
+		"jour_du_mois": posmod(j, JOURS_PAR_MOIS) + 1,
+		"mois": mois + 1,
+		"annee": AN_DEPART + floori(float(m) / MOIS_PAR_AN),
+		"saison": saison_du_mois(mois + 1),
+	}
+
+# Saison du calendrier (hémisphère nord) pour un mois de 1 à 12.
+# Mars à mai, juin à août, septembre à novembre, décembre à février.
+static func saison_du_mois(mois: int) -> String:
+	return SAISONS[floori(float(posmod(mois - 3, MOIS_PAR_AN)) / 3)]
+
+static func saison_du_jour(jour: float) -> String:
+	return calendrier(jour).saison
+
+# Saison vécue sur place : opposée au sud de l'équateur (latitude < 0).
+static func saison_locale(saison_calendrier: String, latitude: float) -> String:
+	return SAISON_INVERSE[saison_calendrier] if latitude < 0.0 else saison_calendrier
+
+# « 1er mars 1607 », « 2 mars 1607 »…
+static func texte_date(jour: float) -> String:
+	var c := calendrier(jour)
+	var quantieme := PREMIER if c.jour_du_mois == 1 else str(c.jour_du_mois)
+	return "%s %s %d" % [quantieme, MOIS[c.mois - 1], c.annee]
+
+# Un pas de « duree » jours à partir de « jour ». Rend le nouveau jour, les
+# jours entiers franchis (relevé quotidien de chacun, dans l'ordre) et parmi
+# eux ceux qui closent un mois (multiples de 30, après le relevé du jour).
+# Contrairement à l'ancien jeu, aucun jour franchi n'est sauté.
+static func avancer(jour: float, duree: float) -> Dictionary:
+	var apres := jour + duree
+	var quotidiens: Array[int] = []
+	var clotures: Array[int] = []
+	for d in range(floori(jour) + 1, floori(apres) + 1):
+		quotidiens.append(d)
+		if d % JOURS_PAR_MOIS == 0:
+			clotures.append(d)
+	return {"jour": apres, "quotidiens": quotidiens, "clotures": clotures}
 
 static func preparer(monde) -> void:
 	monde.etat["temps"] = {}

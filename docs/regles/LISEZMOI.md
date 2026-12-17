@@ -9,6 +9,7 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Ravitaillement et attrition | [ravitaillement.md](ravitaillement.md) | `outils/regles/ravitaillement.cjs` | `jeu/tests/references/ravitaillement.json` (128 cas) |
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
 | Mode compagnie | [compagnie.md](compagnie.md) | `outils/regles/compagnie.cjs` | `jeu/tests/references/compagnie.json` (102 cas) |
+| Mer, flottes et traversées | [mer.md](mer.md) | `outils/regles/mer.cjs` | `jeu/tests/references/mer.json` (369 cas) |
 | Troupes : effectifs, levées, moral, désertion, mutinerie | [troupes.md](troupes.md) | `outils/regles/troupes.cjs` | `jeu/tests/references/troupes.json` (177 cas) |
 
 Les cahiers et références de bataille (`bataille*`) sont tenus à part.

@@ -1,0 +1,149 @@
+extends Node2D
+
+# Scène de la nouvelle partie : la carte de 1607, le temps qui passe avec
+# pause et cinq vitesses, la barre du haut et les pions des compagnies.
+# Elle lit l'état et envoie des commandes ; elle n'écrit jamais l'état.
+# godot --path jeu res://affichage/partie.tscn
+
+const Carte = preload("res://terrain.gd")
+const Pilote = preload("res://affichage/pilote.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Interface = preload("res://affichage/interface.gd")
+const Pions = preload("res://affichage/pions.gd")
+const T = preload("res://affichage/textes.gd").T
+
+const ZOOM_DEPART := 3.0
+const EUROPE := Vector2(0, 0)     # Paris, centre des coordonnées de la carte
+const ZOOM_EUROPE := 0.5
+const PAS_ZOOM := 1.45
+
+var pilote := Pilote.new()
+var terrain := Carte.new()
+var pions := Pions.new()
+var interface := Interface.new()
+var _glisse := false
+var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
+var calque := CanvasLayer.new()
+var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
+
+func _ready() -> void:
+	add_child(terrain)
+	if terrain.geo.disponibles:
+		# Le voile d'exploration attend le domaine de la vision : carte entière visible.
+		terrain.voile.visible = false
+	else:
+		var erreur := Label.new()
+		erreur.text = T.carte_absente
+		erreur.position = Vector2(175, 320)
+		erreur.add_theme_font_size_override("font_size", 25)
+		add_child(erreur)
+	pions.terrain = terrain
+	pions.joueur = pilote.joueur
+	add_child(pions)
+	add_child(calque)
+	interface.mode = pilote.mode
+	calque.add_child(interface)
+	interface.action.connect(agir)
+	# Avec l'écran Compagnie, c'est lui qui crée la compagnie (formulaire).
+	var formulaire := ResourceLoader.exists(Interface.chemin_ecran("gouvernement", "compagnie"))
+	pilote.demarrer(not formulaire)
+	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
+	var l := Lecture.lieu(str(c.get("lieu", "")))
+	if not l.is_empty():
+		terrain.situer(l.p, ZOOM_DEPART)
+		interface.annoncer(T.compagnie_creee % [c.nom, l.nom])
+	else:
+		terrain.situer(EUROPE, ZOOM_DEPART)
+		if pilote.refus_recent() != "":
+			interface.annoncer(T.refus % pilote.refus_recent())
+		if formulaire:
+			ouvrir_ecran("gouvernement")
+	rafraichir()
+
+func _process(dt: float) -> void:
+	pilote.avancer(dt)
+	terrain.avancer(dt)
+	rafraichir()
+
+func rafraichir() -> void:
+	var monde = pilote.partie.monde
+	var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
+	interface.montrer({
+		"compagnie": c,
+		"date": Lecture.date(monde),
+		"pause": pilote.horloge.en_pause,
+		"vitesse": pilote.vitesse(),
+		"secondes_par_jour": pilote.secondes_par_jour(),
+	})
+	pions.montrer(Lecture.pions(monde))
+	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
+	var id := str(c.get("id", ""))
+	if id != _compagnie_vue:
+		_compagnie_vue = id
+		var l := Lecture.lieu(str(c.get("lieu", "")))
+		if not l.is_empty():
+			terrain.situer(l.p, ZOOM_DEPART)
+
+func agir(nom: String) -> void:
+	match nom:
+		"pause": pilote.basculer_pause()
+		"vitesse": pilote.vitesse_suivante()
+		"plus": terrain.pointer(Carte.MILIEU, PAS_ZOOM)
+		"moins": terrain.pointer(Carte.MILIEU, 1.0 / PAS_ZOOM)
+		"europe": terrain.situer(EUROPE, ZOOM_EUROPE)
+		_: ouvrir_ecran(nom)
+	rafraichir()
+
+# Ouvre l'écran affichage/ecrans/<nom>.tscn, un seul à la fois ;
+# un second clic sur le même bouton le referme. L'écran reçoit le pilote.
+func ouvrir_ecran(nom: String) -> void:
+	var chemin := Interface.chemin_ecran(nom, pilote.mode)
+	var deja := is_instance_valid(ecran) and ecran.scene_file_path == chemin
+	fermer_ecran()
+	if deja or not ResourceLoader.exists(chemin):
+		return
+	ecran = load(chemin).instantiate()
+	if "pilote" in ecran:
+		ecran.pilote = pilote
+	if ecran.has_signal("ferme"):
+		ecran.ferme.connect(_ecran_ferme.bind(ecran))
+	calque.add_child(ecran)
+
+# Ferme l'écran ouvert, s'il y en a un.
+func fermer_ecran() -> void:
+	if is_instance_valid(ecran):
+		ecran.queue_free()
+	ecran = null
+
+# L'écran s'est fermé lui-même (signal « ferme », puis queue_free de son côté).
+func _ecran_ferme(qui: Node) -> void:
+	if ecran == qui:
+		ecran = null
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE: agir("pause")
+			KEY_1, KEY_2, KEY_3: pilote.choisir_vitesse(e.keycode - KEY_0)
+			KEY_KP_1, KEY_KP_2, KEY_KP_3: pilote.choisir_vitesse(e.keycode - KEY_KP_0)
+			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
+			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
+			KEY_A: agir("europe")
+			KEY_G: agir("gouvernement")
+			KEY_D: agir("diplomatie")
+			KEY_F10, KEY_N: agir("armees")
+			KEY_U: agir("journal")
+			KEY_M: agir("vues")
+			KEY_F: if e.ctrl_pressed: agir("chercher")
+			KEY_ESCAPE:
+				if is_instance_valid(ecran):
+					fermer_ecran()
+				else:
+					agir("menu")
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_glisse = e.pressed
+	elif e is InputEventMouseMotion and _glisse:
+		terrain.centre -= e.relative / terrain.zoom
+		terrain.ajuster()
