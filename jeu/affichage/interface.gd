@@ -24,6 +24,7 @@ var date: Label
 var pause_bandeau: Label
 var avis: Label
 var _fin_avis := 0.0
+var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
 func _ready() -> void:
@@ -127,7 +128,10 @@ func _process(_dt: float) -> void:
 		avis.visible = false
 
 # Convention de la vague 3 : chaque écran est une scène affichage/ecrans/<nom>.tscn.
-static func chemin_ecran(cle: String) -> String:
+# En mode compagnie, le blason (G) ouvre l'écran Compagnie au lieu du Gouvernement.
+static func chemin_ecran(cle: String, mode := "compagnie") -> String:
+	if cle == "gouvernement" and mode == "compagnie":
+		cle = "compagnie"
 	return "res://affichage/ecrans/%s.tscn" % cle
 
 func _bouton(cle: String, texte: String, aide: String, actif: bool, taille: Vector2) -> Button:
@@ -137,7 +141,7 @@ func _bouton(cle: String, texte: String, aide: String, actif: bool, taille: Vect
 	b.custom_minimum_size = taille
 	b.focus_mode = Control.FOCUS_NONE
 	# Un bouton d'écran s'allume dès que la scène de l'écran existe.
-	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle)))
+	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle, mode)))
 	b.add_theme_font_size_override("font_size", 18)
 	b.add_theme_stylebox_override("normal", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
 	b.add_theme_stylebox_override("hover", _style(CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))

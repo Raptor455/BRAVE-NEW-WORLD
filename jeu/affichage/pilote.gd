@@ -21,16 +21,25 @@ var partie: Partie
 var horloge := Horloge.new()
 var joueur := "j1"
 var dernier_refus := ""
+var mode := "compagnie"   # ce que commande le joueur : « compagnie » ou « couronne »
 
 func _init(graine: int = 1607) -> void:
 	partie = Partie.new(graine)
 
-# Lance la partie : lève la compagnie du joueur par une commande et joue
-# le premier pas pour l'appliquer. L'horloge reste en pause.
-func demarrer() -> void:
-	if Lecture.compagnie_du_joueur(partie.monde, joueur).is_empty():
-		envoyer("creer_compagnie", COMPAGNIE_DE_DEPART)
+# Lance la partie. Sans écran de création, lève d'office la compagnie de
+# départ. L'horloge reste en pause.
+func demarrer(lever_d_office := true) -> void:
+	if lever_d_office and Lecture.compagnie_du_joueur(partie.monde, joueur).is_empty():
+		lever_compagnie(COMPAGNIE_DE_DEPART)
+
+# Lève la compagnie du joueur ({nom, couleurs, lieu}) et joue un pas pour
+# appliquer l'ordre tout de suite, même en pause. Retourne "" ou le refus.
+func lever_compagnie(donnees: Dictionary) -> String:
+	var r := envoyer("creer_compagnie", donnees)
+	if r == "":
 		partie.pas()
+		r = refus_recent()
+	return r
 
 # Avance la partie du temps réel écoulé. Retourne le nombre de pas joués.
 func avancer(secondes: float) -> int:

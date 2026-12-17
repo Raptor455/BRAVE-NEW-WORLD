@@ -81,7 +81,7 @@ func test_onze_boutons() -> void:
 	actifs.sort()
 	var attendus := ["moins", "pause", "plus", "vitesse"]
 	for cle in ecran.boutons:
-		if ResourceLoader.exists(Interface.chemin_ecran(cle)) and not cle in attendus:
+		if ResourceLoader.exists(Interface.chemin_ecran(cle, ecran.mode)) and not cle in attendus:
 			attendus.append(cle)
 	attendus.sort()
 	egal(actifs, attendus, "Boutons branchés (les 4 de base et les écrans existants) :")
@@ -91,3 +91,16 @@ func test_scene_se_charge() -> void:
 	var scene: PackedScene = load("res://affichage/partie.tscn")
 	verifier(scene != null and scene.can_instantiate(), "partie.tscn ne se charge pas")
 	verifier(scene != null and scene.get_state().get_node_count() == 1, "partie.tscn : un seul nœud attendu")
+
+func test_ecran_compagnie_en_mode_compagnie() -> void:
+	egal(Interface.chemin_ecran("gouvernement", "compagnie"), "res://affichage/ecrans/compagnie.tscn", "Blason en mode compagnie :")
+	egal(Interface.chemin_ecran("gouvernement", "couronne"), "res://affichage/ecrans/gouvernement.tscn", "Blason en mode couronne :")
+	egal(Interface.chemin_ecran("diplomatie", "compagnie"), "res://affichage/ecrans/diplomatie.tscn", "Autre écran :")
+
+func test_levee_par_formulaire() -> void:
+	var p := Pilote.new(3)
+	p.demarrer(false)
+	egal(Lecture.compagnie_du_joueur(p.partie.monde, p.joueur), {}, "Pas de compagnie d'office :")
+	egal(p.lever_compagnie({"nom": "", "couleurs": ["#000000", "#ffffff"], "lieu": "paris"}) != "", true, "Nom vide refusé :")
+	egal(p.lever_compagnie({"nom": "Bande du Vexin", "couleurs": ["#7a1f1f", "#f2d16b"], "lieu": "paris"}), "", "Levée :")
+	egal(Lecture.compagnie_du_joueur(p.partie.monde, p.joueur).get("lieu"), "paris", "Compagnie appliquée en pause :")
