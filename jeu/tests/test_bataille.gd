@@ -540,6 +540,7 @@ func test_deploiement() -> void:
 const Partie = preload("res://simulation/partie.gd")
 const Sauvegarde = preload("res://simulation/sauvegarde.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Marche = preload("res://simulation/marche.gd")
 
 # Deux armées ennemies dans la même ville : la bataille s'ouvre d'elle-même,
 # avance pendant que la campagne continue, se sauvegarde en cours de route,
@@ -571,3 +572,24 @@ func test_bataille_ouverte_par_la_marche() -> void:
 	egal(Bataille.journal(p.monde).size(), 1, "Batailles au journal :")
 	egal(Sauvegarde.en_texte(q), Sauvegarde.en_texte(p), "Même partie après rechargement :")
 	verifier(Troupes.effectif(p.monde, a) < 2400.0 or Troupes.armee(p.monde, a).is_empty(), "L'armée française a des pertes")
+
+# Le vaincu se replie vers un lieu voisin : la même rencontre ne recommence pas sur place.
+func test_repli_du_vaincu() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.journal(p.monde).is_empty() and n < 64 * 3:
+		p.pas()
+		n += 1
+	var j: Array = Bataille.journal(p.monde)
+	egal(j.size(), 1, "Bataille jouée :")
+	if j.is_empty() or j[0].vainqueur < 0:
+		return
+	var vaincu: String = [a, e][1 - int(j[0].vainqueur)]
+	if Troupes.armee(p.monde, vaincu).is_empty():
+		return
+	p.jouer(64 * 6)
+	verifier(Marche.dernier_lieu(p.monde, vaincu) != "amiens", "Le vaincu a quitté Amiens")
+	egal(Bataille.journal(p.monde).size(), 1, "Pas de nouvelle bataille en six jours :")

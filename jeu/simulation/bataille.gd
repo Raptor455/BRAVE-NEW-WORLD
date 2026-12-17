@@ -22,6 +22,7 @@ const Types = preload("res://simulation/bataille_types.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Marche = preload("res://simulation/marche.gd")
+const Carte = preload("res://simulation/carte.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -192,6 +193,10 @@ static func conclure(monde, inst: Dictionary) -> Dictionary:
 			for aid in ids[camp]:
 				repos[aid] = _jour(monde) + REPOS
 	monde.etat["bataille"]["repos"] = repos
+	# le vaincu se replie vers un lieu voisin, de préférence à lui
+	if vainqueur >= 0:
+		for aid in _restantes(monde, ids[1 - vainqueur]):
+			_repli(monde, aid, _camp(monde, ids[vainqueur]))
 	var e := {"jour": inst.jour, "camps": [_camp(monde, ids[0]), _camp(monde, ids[1])], "armees": ids.duplicate(true),
 		"vainqueur": vainqueur, "duree": b.temps, "engages": inst.engages, "pertes": pertes}
 	var j: Array = journal(monde)
@@ -206,6 +211,28 @@ static func resoudre_rencontre(monde, ids: Array, plans: Array = ["attaquer", "a
 	while not avancer(inst, 1000):
 		pass
 	return conclure(monde, inst)
+
+# Repli vers le premier lieu voisin praticable, de préférence tenu par son camp
+# et pas par le vainqueur (voisins dans l'ordre de la carte : déterministe).
+static func _repli(monde, aid: String, vainqueur: String) -> void:
+	var camp := String(Troupes.armee(monde, aid).get("camp", ""))
+	var depuis := Marche.dernier_lieu(monde, aid)
+	if depuis == "":
+		return
+	var choix := ""
+	for rang in 2:
+		for v in Carte.voisins(depuis):
+			var m := Troupes.maitre(monde, v)
+			if rang == 0 and m != camp or m == vainqueur:
+				continue
+			if Marche.apercu(monde, aid, v).has("refus"):
+				continue
+			choix = v
+			break
+		if choix != "":
+			break
+	if choix != "":
+		Marche.marcher(monde, aid, choix)
 
 static func _armee_de(liste: Array, p: Dictionary) -> String:
 	for u in liste:
