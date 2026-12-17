@@ -80,6 +80,8 @@ static func avancer(jour: float, duree: float) -> Dictionary:
 # {jour: réel, nouveau_jour: bool, nouveau_mois: bool}. Le temps joue en
 # premier à chaque pas : les autres domaines lisent, pendant le même pas,
 # la date déjà avancée et savoir si un jour ou un mois commence.
+# etat.temps.jour fait foi pour la date ; monde.tick n'est qu'un compteur de pas
+# (les deux coïncident tant qu'aucune règle ne saute de date).
 
 static func preparer(monde) -> void:
 	monde.etat["temps"] = {"jour": 0.0, "nouveau_jour": false, "nouveau_mois": false}
