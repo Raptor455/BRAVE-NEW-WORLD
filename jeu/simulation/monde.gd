@@ -6,19 +6,36 @@ extends RefCounted
 # Seules les commandes (dossier commandes/) modifient cet état ;
 # l'affichage le lit sans jamais l'écrire.
 
-# Pas de réels dans l'état : entiers (en millièmes si besoin) et textes seulement.
-# Le calcul reste identique sur toutes les machines, et JSON ne change pas les types.
+# Chaque domaine (temps, carte, marche…) a son script dans simulation/ et range
+# son état dans etat[domaine]. Entiers, réels, textes, listes et dictionnaires :
+# la sauvegarde garde les types exacts. La partie qui fait foi calcule seule,
+# les autres machines reçoivent l'état : pas besoin d'arithmétique entière.
 
-const SCHEMA := 1
+const SCHEMA := 2
 const Hasard = preload("res://simulation/hasard.gd")
+
+# Ordre fixe des domaines à chaque pas. Fichier tenu par l'intégration.
+const DOMAINES := {
+	"temps": preload("res://simulation/temps.gd"),
+	"carte": preload("res://simulation/carte.gd"),
+	"troupes": preload("res://simulation/troupes.gd"),
+	"marche": preload("res://simulation/marche.gd"),
+	"ravitaillement": preload("res://simulation/ravitaillement.gd"),
+	"economie": preload("res://simulation/economie.gd"),
+	"compagnie": preload("res://simulation/compagnie.gd"),
+	"bataille": preload("res://simulation/bataille.gd"),
+}
 
 var tick := 0              # pas de temps écoulés depuis le départ
 var hasard := Hasard.new()
 var prochain_id := 1       # identifiants stables, jamais réutilisés
 var compagnies := {}       # id -> {nom, couleurs: [texte, texte], lieu, joueur}
+var etat := {}             # domaine -> son état
 
 func _init(graine: int = 0) -> void:
 	hasard = Hasard.new(graine)
+	for d in DOMAINES:
+		DOMAINES[d].preparer(self)
 
 # Nouvel identifiant stable, par exemple « c1 » pour une compagnie.
 func nouvel_id(prefixe: String) -> String:
@@ -29,6 +46,8 @@ func nouvel_id(prefixe: String) -> String:
 # Un pas de temps. Les règles portées (marche, vivres, économie…)
 # s'appelleront ici, dans un ordre fixe.
 func avancer() -> void:
+	for d in DOMAINES:
+		DOMAINES[d].pas(self)
 	tick += 1
 
 func vers_dict() -> Dictionary:
@@ -38,10 +57,10 @@ func vers_dict() -> Dictionary:
 		"hasard": hasard.vers_dict(),
 		"prochain_id": prochain_id,
 		"compagnies": compagnies.duplicate(true),
+		"etat": etat.duplicate(true),
 	}
 
-# Recharge un état écrit par vers_dict(), éventuellement relu depuis JSON
-# (les nombres y deviennent des réels : on les remet en entiers).
+# Recharge un état écrit par vers_dict().
 func charger(d: Dictionary) -> String:
 	if int(d.get("schema", 0)) != SCHEMA:
 		return "Sauvegarde de schéma %s, attendu %d" % [str(d.get("schema")), SCHEMA]
@@ -49,18 +68,5 @@ func charger(d: Dictionary) -> String:
 	hasard.charger(d.hasard)
 	prochain_id = int(d.prochain_id)
 	compagnies = (d.compagnies as Dictionary).duplicate(true)
+	etat = (d.etat as Dictionary).duplicate(true)
 	return ""
-
-# JSON relit tous les nombres en réels : remet les nombres entiers en entiers,
-# dans tout l'arbre (l'état ne contient pas de réels).
-static func entiers(v):
-	if v is float and is_equal_approx(v, roundf(v)) and absf(v) < 9.0e15:
-		return int(v)
-	if v is Array:
-		return v.map(func(x): return entiers(x))
-	if v is Dictionary:
-		var d := {}
-		for k in v:
-			d[k] = entiers(v[k])
-		return d
-	return v

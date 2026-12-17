@@ -4,13 +4,22 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
-| A2 · Architecture : squelette de simulation | `jeu/simulation/`, `jeu/commandes/`, `jeu/tests/test_simulation.gd`, `project.godot` | `claude/project-thread-ujfljs` | Claude | en relecture |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
 | D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |
 | E · Bataille Pike & Shot : cahier et références | `docs/regles/bataille*`, `outils/regles/bataille*`, `jeu/tests/references/bataille*` | `claude/*` | Claude | à faire |
 | F · Écrans simples (carte, gouvernement, diplomatie) | `docs/interface/` | `claude/*` | Claude | à faire |
 | G · Briefs des retouches graphiques | `STUDIO/briefs-graphiques/` | `claude/*` | Claude | à faire |
+| V2-0 · Intégration de la vague 2 | `jeu/simulation/monde.gd`, `partie.gd`, `sauvegarde.gd`, `jeu/commandes/registre.gd`, `jeu/project.godot`, `jeu/simulation/LISEZMOI.md`, ce tableau | `claude/project-thread-ujfljs` | Claude | en cours |
+| V2-T · Temps et calendrier | `jeu/simulation/temps.gd`, `horloge.gd`, `jeu/commandes/temps.gd`, `jeu/tests/test_temps.gd` | `claude/*` | Claude | à faire |
+| V2-K · Carte et données | `jeu/simulation/carte.gd`, `donnees.gd`, `jeu/commandes/carte.gd`, `jeu/tests/test_carte.gd` | `claude/*` | Claude | à faire |
+| V2-Tr · Troupes | `jeu/simulation/troupes.gd`, `jeu/commandes/troupes.gd`, `jeu/tests/test_troupes.gd`, `outils/regles/troupes.cjs` | `claude/*` | Claude | à faire |
+| V2-M · Marche | `jeu/simulation/marche.gd`, `jeu/commandes/marche.gd`, `jeu/tests/test_marche.gd` | `claude/*` | Claude | à faire |
+| V2-R · Ravitaillement | `jeu/simulation/ravitaillement.gd`, `jeu/commandes/ravitaillement.gd`, `jeu/tests/test_ravitaillement.gd` | `claude/*` | Claude | à faire |
+| V2-E · Économie | `jeu/simulation/economie.gd`, `jeu/commandes/economie.gd`, `jeu/tests/test_economie.gd` | `claude/*` | Claude | à faire |
+| V2-C · Compagnie | `jeu/simulation/compagnie.gd`, `jeu/commandes/compagnie.gd`, `creer_compagnie.gd`, `jeu/tests/test_compagnie.gd`, `docs/regles/compagnie.md`, `outils/regles/compagnie.cjs` | `claude/*` | Claude | à faire |
+| V2-B · Bataille Pike | B · Bataille Pike & Shot | Shot | `jeu/simulation/bataille*.gd`, `jeu/commandes/bataille.gd`, `jeu/tests/test_bataille.gd` | `claude/*` | Claude | à faire |
+| V2-V · Affichage, nouvelle scène de partie | `jeu/affichage/`, `jeu/tests/test_affichage.gd`, `docs/interface/captures-v2/` | `claude/*` | Claude | à faire |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

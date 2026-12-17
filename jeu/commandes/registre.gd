@@ -1,29 +1,43 @@
 extends RefCounted
 
-# Liste des commandes connues. Fichier partagé : tenu par la session
-# d'intégration (règle 4 de STUDIO/CHANTIERS.md). Chaque script de commande
+# Liste des commandes connues. Fichier tenu par l'intégration ; les types
+# eux-mêmes sont déclarés dans commandes/<domaine>.gd. Chaque script de commande
 # déclare deux fonctions statiques :
 #   refus(monde, commande)              "" si l'ordre est valable, sinon la raison
 #                                       (sans type de retour : si elle plante sur
 #                                       un ordre mal formé, elle rend null = refus)
 #   executer(monde, commande) -> void  change l'état du monde
 
-const TYPES := {
-	"creer_compagnie": preload("res://commandes/creer_compagnie.gd"),
-}
+# Un fichier de commandes par domaine : chaque chantier n'édite que le sien.
+const PAR_DOMAINE := [
+	preload("res://commandes/temps.gd"),
+	preload("res://commandes/carte.gd"),
+	preload("res://commandes/troupes.gd"),
+	preload("res://commandes/marche.gd"),
+	preload("res://commandes/ravitaillement.gd"),
+	preload("res://commandes/economie.gd"),
+	preload("res://commandes/compagnie.gd"),
+	preload("res://commandes/bataille.gd"),
+]
+
+static func regle(type: String):
+	for d in PAR_DOMAINE:
+		if d.TYPES.has(type):
+			return d.TYPES[type]
+	return null
 
 static func connait(type: String) -> bool:
-	return TYPES.has(type)
+	return regle(type) != null
 
 # Vérifie puis exécute. Retourne "" si appliquée, sinon la raison du refus ;
 # un ordre refusé ne change rien à l'état.
 static func appliquer(monde, c) -> String:
-	var regle = TYPES.get(c.type)
-	if regle == null:
+	var r = regle(c.type)
+	if r == null:
 		return "Commande inconnue : %s" % c.type
-	var refus = regle.refus(monde, c)
+	var refus = r.refus(monde, c)
 	if not refus is String:
 		return "Commande mal formée"
 	if refus == "":
-		regle.executer(monde, c)
+		r.executer(monde, c)
 	return refus
