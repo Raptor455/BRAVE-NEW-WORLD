@@ -1,0 +1,212 @@
+extends "res://tests/cas.gd"
+
+# Marche branchée dans la partie (temps 2) : positions des armées, ordres
+# marcher / halte / marche forcée, fatigue au relevé quotidien, sauvegarde en
+# route, rencontres d'armées ennemies.
+
+const Partie = preload("res://simulation/partie.gd")
+const Commande = preload("res://commandes/commande.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+
+func _ordre(p: Partie, type: String, joueur: String, donnees: Dictionary) -> String:
+	var r := p.soumettre(Commande.creer(type, joueur, p.monde.tick, donnees))
+	if r != "":
+		return r
+	p.pas()
+	return p.journal.back()["refus"]
+
+# Une armée française d'un régiment de piquiers à Paris, menée par l'ordinateur.
+func _essai(p: Partie, lieu := "paris", camp := "fra") -> String:
+	return Troupes.creer_armee(p.monde, camp, "Essai", lieu, {"piquiers": 1})
+
+# Pas joués jusqu'à l'arrivée (au plus « max »).
+func _jusqu_a_l_arrivee(p: Partie, id: String, max: int) -> int:
+	var n := 0
+	while Marche.en_marche(p.monde, id) and n < max:
+		p.pas()
+		n += 1
+	return n
+
+func test_armees_placees_a_leur_lieu() -> void:
+	var p := Partie.new(1)
+	egal(Marche.armee(p.monde, "x").is_empty(), true, "Armée inconnue :")
+	for id in Troupes.armees(p.monde):
+		var l: String = Troupes.armee(p.monde, id).lieu
+		egal(Marche.lieu(p.monde, id), l, "Lieu de %s :" % id)
+		var f := Carte.lieu(l)
+		egal(Marche.position(p.monde, id), [float(f.x), float(f.y)], "Position de %s :" % id)
+
+func test_levee_suivie_au_pas_suivant() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	egal(Marche.lieu(p.monde, id), "paris", "Nouvelle armée :")
+
+func test_paris_amiens_au_delai_de_la_regle() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	var ch := Carte.chemin("paris", "amiens")
+	verifier(not ch.is_empty(), "Pas de chemin Paris–Amiens")
+	var troncons := []
+	for t in ch.troncons:
+		troncons.append([float(t.km), t.type, float(t.tf)])
+	var depart := Temps.jour(p.monde)
+	var attendu := Marche.trajet({"genres": ["infanterie"], "bagages": true}, troncons, depart, true, Temps.PAS_PAR_JOUR)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	var n := 1 + _jusqu_a_l_arrivee(p, id, 64 * 60)
+	egal(float(n) / Temps.PAS_PAR_JOUR, attendu.jours, "Jours de marche :")
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée :")
+	var f := Carte.lieu("amiens")
+	egal(Marche.position(p.monde, id), [float(f.x), float(f.y)], "Position à l'arrivée :")
+	verifier(Marche.fatigue(p.monde, id) > 0.0, "La marche fatigue")
+
+func test_sauvegarde_a_mi_chemin() -> void:
+	var p := Partie.new(3)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	p.jouer(64 * 3 + 17)
+	egal(Marche.lieu(p.monde, id), "", "En route :")
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	egal(r.get("refus", ""), "", "Rechargement :")
+	var q: Partie = r.partie
+	var n1 := _jusqu_a_l_arrivee(p, id, 64 * 60)
+	var n2 := _jusqu_a_l_arrivee(q, id, 64 * 60)
+	egal(n2, n1, "Pas restants après rechargement :")
+	egal(Sauvegarde.en_texte(q), Sauvegarde.en_texte(p), "État à l'arrivée :")
+
+func test_marche_forcee_plus_rapide_et_plus_fatigante() -> void:
+	var p := Partie.new(1)
+	var lente := _essai(p)
+	var vive := _essai(p)
+	p.pas()
+	egal(_ordre(p, "marche_forcee", "ia:fra", {"armee": vive, "oui": true}), "", "Marche forcée :")
+	for id in [lente, vive]:
+		p.soumettre(Commande.creer("marcher", "ia:fra", p.monde.tick, {"armee": id, "vers": "amiens"}))
+	p.jouer(64 * 2)
+	var xl: float = Marche.position(p.monde, lente)[0]
+	var xv: float = Marche.position(p.monde, vive)[0]
+	var f := Carte.lieu("paris")
+	var dl: float = absf(xl - float(f.x)) + absf(Marche.position(p.monde, lente)[1] - float(f.y))
+	var dv: float = absf(xv - float(f.x)) + absf(Marche.position(p.monde, vive)[1] - float(f.y))
+	verifier(dv > dl, "La marche forcée va plus loin (%.1f contre %.1f)" % [dv, dl])
+	egal(Marche.fatigue(p.monde, lente), 8.0, "Deux jours à allure normale :")
+	egal(Marche.fatigue(p.monde, vive), 18.0, "Deux jours de marche forcée :")
+
+func test_halte_et_repos() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	p.jouer(64 * 2)
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	var pos := Marche.position(p.monde, id)
+	var fat := Marche.fatigue(p.monde, id)
+	p.jouer(64)
+	egal(Marche.position(p.monde, id), pos, "Arrêtée :")
+	egal(Marche.en_marche(p.monde, id), false, "Plus d'étape :")
+	egal(Marche.fatigue(p.monde, id), maxf(0.0, fat - 8.0), "Un jour de halte en campagne :")
+	# Reprise depuis la rase campagne : elle repart par le bout du tronçon le plus utile.
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Reprise :")
+	_jusqu_a_l_arrivee(p, id, 64 * 60)
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée après la halte :")
+
+func test_refus() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id}), Marche.TEXTES.mal_formee, "Sans destination :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": "a999", "vers": "amiens"}), Marche.TEXTES.inconnue, "Armée inconnue :")
+	egal(_ordre(p, "marcher", "ia:esp", {"armee": id, "vers": "amiens"}), Marche.TEXTES.pas_a_vous, "Armée d'un autre :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "nulle_part"}), Marche.TEXTES.lieu_inconnu % "nulle_part", "Lieu inconnu :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "paris"}), Marche.TEXTES.deja_la, "Déjà là :")
+	Troupes.armee(p.monde, id).mutinee = true
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), Marche.TEXTES.mutinee, "Mutinée :")
+
+func test_mutinee_reste_sur_place() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	p.jouer(10)
+	Troupes.armee(p.monde, id).mutinee = true
+	var pos := Marche.position(p.monde, id)
+	p.jouer(20)   # avant le relevé du jour, où les troupes peuvent la calmer
+	egal(Marche.position(p.monde, id), pos, "Une armée mutinée n'avance pas :")
+
+func test_apercu() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	var a := Marche.apercu(p.monde, id, "amiens")
+	egal(a.lieux.front(), "paris", "Départ :")
+	egal(a.lieux.back(), "amiens", "Arrivée :")
+	verifier(a.km > 100.0 and a.km < 200.0, "Paris–Amiens en %.0f km" % a.km)
+	verifier(a.jours > 5.0 and a.jours < 12.0, "Paris–Amiens en %.1f jours" % a.jours)
+	egal(a.ferme, false, "Chemin ouvert :")
+	egal(Marche.apercu(p.monde, id, "paris").get("refus", ""), Marche.TEXTES.deja_la, "Aperçu sur place :")
+
+func test_rencontre_d_armees_ennemies() -> void:
+	var p := Partie.new(1)
+	# Pas de guerre ouverte au 1er mars 1607 : on en pose une pour l'essai.
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var g := {"a": "fra", "b": "esp"}
+	var a := _essai(p, "paris", g.a)
+	var b := _essai(p, "amiens", g.b)
+	var c := _essai(p, "amiens", g.a)
+	p.jouer(64)
+	verifier(not Marche.rencontres(p.monde).has([a, b]), "Pas encore de rencontre")
+	verifier(Marche.rencontres(p.monde).has([b, c]) or Marche.rencontres(p.monde).has([c, b]), "Ennemis dans la même ville")
+	egal(_ordre(p, "marcher", "ia:" + g.a, {"armee": a, "vers": "amiens"}), "", "Ordre :")
+	_jusqu_a_l_arrivee(p, a, 64 * 60)
+	verifier(Marche.rencontres(p.monde).has([a, b]), "Rencontre à l'arrivée")
+
+func test_refus_sans_toucher_a_l_etat() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	var avant := Sauvegarde.en_texte(p)
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "amiens"), "", "Armée levée ce pas :")
+	egal(Marche.refus_marcher(p.monde, "ia:esp", id, "amiens"), Marche.TEXTES.pas_a_vous, "Refus :")
+	egal(Sauvegarde.en_texte(p), avant, "État inchangé :")
+
+func test_halte_puis_repart_sans_revenir_en_arriere() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	var premier: String = Marche.armee(p.monde, id).etapes[0].vers
+	# Presque au bout du premier tronçon.
+	while Marche.armee(p.monde, id).etapes.size() > 0 and Marche.armee(p.monde, id).etapes[0].vers == premier:
+		var e: Dictionary = Marche.armee(p.monde, id).etapes[0]
+		var reste := sqrt(pow(e.x - Marche.position(p.monde, id)[0], 2) + pow(e.y - Marche.position(p.monde, id)[1], 2))
+		if reste < 1.0:
+			break
+		p.pas()
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	var it := Marche.apercu(p.monde, id, "amiens")
+	egal(it.lieux[0], premier, "Repart vers le bout le plus proche :")
+
+func test_ancienne_sauvegarde_sans_marche() -> void:
+	var p := Partie.new(1)
+	var d := p.vers_dict()
+	d.monde.etat.marche = {}
+	var q := Partie.new()
+	egal(q.charger(d), "", "Chargement :")
+	q.jouer(64)
+	egal(Marche.armee(q.monde, Troupes.armees(q.monde).keys()[0]).is_empty(), false, "Armées replacées :")
+
+func test_neige_au_pied_du_col() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	var c := Marche.armee(p.monde, id)
+	var f := Carte.lieu("amiens")
+	c.lieu = ""
+	c.etapes = [{"x": float(f.x), "y": float(f.y), "type": "piste", "tf": 1.0, "detour": 1.0, "vers": "amiens"},
+		{"x": float(f.x) + 10.0, "y": float(f.y), "type": "col", "tf": 1.0, "detour": 1.0, "vers": "paris",
+			"sommet": 9000.0, "latitude": 45.0}]
+	p.monde.etat.marche.en_route = [id]
+	_jusqu_a_l_arrivee(p, id, 64 * 30)
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrêtée dans la ville au pied du col :")
+	egal(Marche.dernier_lieu(p.monde, id), "amiens", "Dernier lieu :")
