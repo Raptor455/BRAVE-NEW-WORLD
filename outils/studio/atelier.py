@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
-GAME = ROOT / "prototypes/campagne31"
+GAME = ROOT / "jeu"
 
 
 def git(*args):
@@ -154,7 +154,7 @@ def cache(monde, mode):
         p = (monde/nom).resolve()
         if not p.is_relative_to(monde.resolve()) or empreinte(p) != sha:
             raise ValueError("Monde incohérent " + nom)
-    sources = {p: empreinte_source(ROOT/p) for p in git("ls-files","-z","--","prototypes/campagne31/outils",
+    sources = {p: empreinte_source(ROOT/p) for p in git("ls-files","-z","--","jeu/outils",
                "outils/carte","outils/hors-ligne.py","src").split("\0") if p}
     sources["monde"] = empreinte(manifeste)
     cle = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()

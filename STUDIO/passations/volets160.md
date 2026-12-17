@@ -2,23 +2,23 @@
 
 2026-12-16T08:53:52+00:00
 Branche cycle/commandement-v150 · HEAD b5c0879
-Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, prototypes/campagne31/campagne.gd, prototypes/campagne31/carte160.gd, prototypes/campagne31/cartographe.gd, prototypes/campagne31/commander.md, prototypes/campagne31/couronnes.gd, prototypes/campagne31/outils/essai_160.gd, prototypes/campagne31/outils/portable.py, prototypes/campagne31/project.godot, prototypes/campagne31/volet160.gd
+Périmètre réservé installeur/paquet-godot.py, outils/studio/controles.py, jeu/campagne.gd, jeu/carte160.gd, jeu/cartographe.gd, jeu/commander.md, jeu/couronnes.gd, jeu/outils/essai_160.gd, jeu/outils/portable.py, jeu/project.godot, jeu/volet160.gd
 État Git à la clôture (avant ajout de cette fiche)
 ~~~
  M installeur/paquet-godot.py
  M outils/studio/controles.py
- M prototypes/campagne31/COMMANDER.md
- M prototypes/campagne31/campagne.gd
- M prototypes/campagne31/cartographe.gd
- M prototypes/campagne31/couronnes.gd
- M prototypes/campagne31/project.godot
-?? prototypes/campagne31/carte160.gd
-?? prototypes/campagne31/outils/essai_160.gd
-?? prototypes/campagne31/volet160.gd
+ M jeu/COMMANDER.md
+ M jeu/campagne.gd
+ M jeu/cartographe.gd
+ M jeu/couronnes.gd
+ M jeu/project.godot
+?? jeu/carte160.gd
+?? jeu/outils/essai_160.gd
+?? jeu/volet160.gd
 ~~~
 
 ## Fait
-Volets de campagne de 448 px, 8 dossiers et 7 rubriques militaires, commandes de carte, indicateurs, alertes et accès rapide. Voir prototypes/campagne31/COMMANDER.md.
+Volets de campagne de 448 px, 8 dossiers et 7 rubriques militaires, commandes de carte, indicateurs, alertes et accès rapide. Voir jeu/COMMANDER.md.
 
 ## Reste
 Recette avec le rendu du fil artistique. Les grands registres spécialisés restent disponibles.

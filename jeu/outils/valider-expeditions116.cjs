@@ -1,5 +1,5 @@
 'use strict';
-// node prototypes/campagne31/outils/valider-expeditions116.cjs
+// node jeu/outils/valider-expeditions116.cjs
 // Copie locale du moteur, démarrage réel. Le scénario d'usure en tempête
 // est préparé séparément pour éviter une attente météorologique aléatoire.
 const assert=require('node:assert/strict');
