@@ -12,15 +12,18 @@ const N = [], NI = {};
 // Le gouvernement (bloc 173) est une seule fermeture : on l'évalue tel quel et
 // on ajoute seulement « etats » (la clôture des États) à ce qu'elle exporte.
 const conseil = ligne('173', 'const conseil30=(()=>{', 445)
-  .replace('return {actif,', 'return {etats,actif,');
+  .replace('return {actif,', 'return {etats,ia,actif,')
+  // L'IA passe ses ordres par une fonction locale : on les note avant de les signer.
+  .replace("const ordre=(page,action,id='')=>decider(f,{page,action,id,m});", "const ordre=(page,action,id='')=>{E.ordres.push([page,action]);return decider(f,{page,action,id,m})};");
 const ev = monde({
   S, N, NI, E, MP: {role: null}, MONTHS: ['mars'],
   bnwOn: () => true, sidesList: () => PUISSANCES, mpdOn: () => false, isHuman: () => true,
   log: () => {}, ME: () => 'fra', ownerN: i => (N[i] ? N[i].o : E.proprio), capOf: () => null,
-  comAmer: () => false, cal: () => ({season: 'Printemps', mo: 0, year: 1607}),
+  comAmer: () => false, MONDE: true,
   // Une armée posée en y > 0 hiverne.
   seasonAt: (x, y) => (y > 0 ? 'Hiver' : 'Printemps'),
 }, [
+  ligne('016', 'const AN0='), ligne('016', 'function cal(d)'),
   conseil,
   // Charges d'empire (bloc 165) et solde de la milice du royaume (bloc 058).
   ligne('165', 'const EQE_FRANC='), ligne('165', 'const EQG_KM='),
@@ -162,6 +165,35 @@ for (const t of ['normal', 'rapide', 'reserve']) for (const hiver of [false, tru
 }
 train.push({nom: 'puissance sans gouvernement', entree: {train: null, hiver: true}, attendu: C.consommation({x: 0, y: 1}, null, 0)});
 
+// ---- 5 ter. Décisions de l'IA (rubriques États et Campagne) ----
+const ia = [];
+function i(nom, e) {
+  const p = e.puissance || 'fra', x = royaume(e), m = e.mois || 0;
+  if (e.train) x.marche = e.train;
+  S.conseil30 = {v: 1, dernier: -1, pays: {[p]: x}, villes: {}};
+  E.ordres = [];
+  C.ia(p, x, [], m);
+  ia.push({nom, entree: e, attendu: {decisions: E.ordres.map(o => o[0] === 'armee' ? 'train_' + o[1] : o[1].replace('loi', 'privilege')),
+    tresor: S.gold[p], ...vue(x), train: x.marche}});
+}
+i('France en 1607, mois 0', {});
+i('trésor bas : contribution', {mois: 1, tresor: 25});
+i('trésor bas mais stabilité 54', {mois: 1, tresor: 25, stabilite: 54});
+i('trésor bas mais un ordre à 34', {mois: 1, tresor: 25, ordres: [34, 60, 60]});
+i('trésor 29 et mois 6 : la contribution passe d’abord', {mois: 6, tresor: 29});
+i('mois 6, un ordre faible : privilège', {mois: 6, ordres: [54, 40, 47]});
+i('mois 6, ordre faible déjà privilégié', {mois: 6, ordres: [54, 40, 47], lois: [0, 1, 0]});
+i('mois 6, ordre faible mais autorité 40', {mois: 6, ordres: [54, 40, 47], autorite: 40});
+i('mois 7 : pas de privilège hors semestre', {mois: 7, ordres: [54, 40, 47]});
+i('mois 12, stabilité 39 : réunir les États', {mois: 12, stabilite: 39, tresor: 101, ordres: [60, 60, 60]});
+i('mois 12, stabilité 39, trésor 100', {mois: 12, stabilite: 39, tresor: 100, ordres: [60, 60, 60]});
+i('égalité des ordres faibles : le premier', {mois: 6, ordres: [45, 45, 60]});
+i('trésor 64 : train allégé', {mois: 3, tresor: 64});
+i('hiver qui vient, trésor 251 : magasins mobiles', {mois: 8, tresor: 251});
+i('hiver qui vient, trésor 250', {mois: 9, tresor: 250});
+i('déjà en train allégé, trésor 64', {mois: 3, tresor: 64, train: 'rapide'});
+i('Provinces-Unies, mois 18', {puissance: 'hol', mois: 18, tresor: 400});
+
 // ---- 6. Effet de la stabilité sur l'ordre public d'une ville ----
 const ordre = [];
 for (const stabilite of [0, 10, 30, 52, 60, 62, 64, 72, 95, 100]) {
@@ -268,6 +300,8 @@ publier('couronne', {
     'Solde fiscal du mois, hors recettes des villes. dehors = régiments en campagne hors du royaume, hiver = ceux qui hivernent, train = normal, rapide ou reserve.', budget),
   train_de_campagne: regle(['173-gouvernement-1607 : campagnes, consommation'], 'code',
     'Multiplicateur des vivres consommés par une armée en campagne selon le train choisi par la couronne et l’hiver.', train),
+  decisions_de_l_ia: regle(['173-gouvernement-1607 : ia (rubriques États et Campagne)'], 'code',
+    'Ordres tentés par une couronne de l’ordinateur à la clôture du mois, dans l’ordre, puis le royaume, le trésor et le train après signature. Sans disette, colonie, complot ni succession.', ia),
   ordre_public_par_la_stabilite: regle(['173-gouvernement-1607 : ordre'], 'code',
     'Points ajoutés à l’ordre public d’une ville du royaume selon la stabilité (sans disette, fièvre ni soulèvement local).', ordre),
   administration_de_l_empire: regle(['165-equilibre-empire : EQE_FRANC, EQE_PAR, EQE_MAX, eqeTaux, income'], 'code',

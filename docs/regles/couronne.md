@@ -1,6 +1,6 @@
 # Mode pays (couronne)
 
-Cahier du fil V3-CO. Références : `jeu/tests/references/couronne.json` (11 règles, 126 cas), produites par `node outils/regles/couronne.cjs`. Données : `jeu/donnees/1607/buts.json`, produites par `node outils/donnees/extraire.cjs`. Règles : `jeu/simulation/couronne.gd`. Test : `jeu/tests/test_couronne.gd`.
+Cahier du fil V3-CO. Références : `jeu/tests/references/couronne.json` (12 règles, 143 cas), produites par `node outils/regles/couronne.cjs`. Données : `jeu/donnees/1607/buts.json`, produites par `node outils/donnees/extraire.cjs`. Règles : `jeu/simulation/couronne.gd`. Test : `jeu/tests/test_couronne.gd`.
 
 ## Ce que fait le mode pays
 
@@ -87,6 +87,19 @@ net    = fisc − frais − crise         (à ajouter aux recettes des villes)
 **Train de campagne** : ordinaire (frais × 1, vivres × 1), allégé (aucun frais, vivres × 1,25), magasins mobiles (frais × 2, vivres × 0,72). En hiver, les vivres sont multipliés par 1,45 de plus.
 
 **Ordre public** : chaque ville du royaume reçoit `arrondi((stabilité − 60) / 5)`, borné entre −10 et +7, et −20 si elle s'est soulevée.
+
+**Choix du train** : un par mois, sans coût (rubrique « Campagne »), refusé s'il est déjà en place.
+
+## 5 bis. Les couronnes de l'ordinateur
+
+- **Origine** : `ia` (rubriques États et Campagne). Fonction `decisions_ia(royaume, mois, trésor)`.
+
+Chaque mois, dans cet ordre, chaque ordre étant signé avant de choisir le suivant :
+1. Trésor sous 30, stabilité d'au moins 55 et aucun ordre sous 35 : **lever une contribution**.
+2. Sinon, un mois sur six : l'ordre le plus faible (le premier en cas d'égalité), s'il est sous 48, sans privilège, et l'autorité au-dessus de 40, reçoit **son privilège** ; sinon, stabilité sous 40 et trésor au-dessus de 100 : **réunir les États**.
+3. **Train** : allégé sous 65 d'or, magasins mobiles si le mois suivant est d'hiver et le trésor dépasse 250, ordinaire sinon.
+
+Un ordre refusé reste tenté, comme dans l'ancien jeu. Les secours aux villes affamées, les colonies, les complots et la succession viendront avec leurs règles.
 
 ## 6. Charges d'empire
 

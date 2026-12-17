@@ -95,6 +95,7 @@ const TEXTES := {
 	"refus_levee": "Nouvelle levée dans %d mois.",
 	"refus_ordre": "Un ordre refuse la levée.",
 	"refus_inconnue": "Décision inconnue.",
+	"refus_train": "Train actuel.",
 	"but_compte": "%d sur %d",
 	"but_garder": "%d sur %d (il en faut %d)",
 	"but_commerce": "%d sur %d d’or par an",
@@ -205,6 +206,8 @@ static func _decision(x: Dictionary, mois: int, tresor: float, action: String, n
 # Signe une décision. Rend {refus} si elle n'est pas permise, sinon
 # {refus: "", royaume, tresor} : le royaume et le trésor après la décision.
 static func signer(royaume: Dictionary, action: String, mois: int, tresor: float) -> Dictionary:
+	if action.begins_with("train_"):
+		return _signer_train(royaume, action.trim_prefix("train_"), mois, tresor)
 	var d := {}
 	for k in decisions(royaume, mois, tresor):
 		if k.action == action:
@@ -237,6 +240,50 @@ static func signer(royaume: Dictionary, action: String, mois: int, tresor: float
 		x.stabilite = borne(x.stabilite + 5)
 		x.autorite = borne(x.autorite - 3)
 	return {"refus": "", "royaume": x, "tresor": tresor}
+
+# Train de campagne (rubrique « Campagne », un choix par mois, sans coût).
+static func _signer_train(royaume: Dictionary, train: String, mois: int, tresor: float) -> Dictionary:
+	if not TRAINS.has(train):
+		return {"refus": TEXTES.refus_inconnue}
+	if royaume.actes.get("armee", -1) == mois:
+		return {"refus": TEXTES.refus_deja}
+	if royaume.train == train:
+		return {"refus": TEXTES.refus_train}
+	var x := royaume.duplicate(true)
+	x.train = train
+	x.actes["armee"] = mois
+	return {"refus": "", "royaume": x, "tresor": tresor}
+
+# ---- 4 bis. Décisions d'une couronne de l'ordinateur ----
+
+static func _hiver_au_mois(mois: int) -> bool:
+	return ((mois + 2) % 12) in [11, 0, 1]
+
+# Les ordres qu'une couronne de l'ordinateur tente à la clôture du mois, dans l'ordre
+# (ancien bloc 173, ia()). Chacun est signé avant de choisir le suivant ; un ordre
+# refusé reste tenté, comme dans l'ancien jeu. Rend {decisions, royaume, tresor}.
+# Disettes, colonies, complots et succession viendront avec leurs règles.
+static func decisions_ia(royaume: Dictionary, mois: int, tresor: float) -> Dictionary:
+	var e := {"decisions": [], "royaume": royaume, "tresor": tresor}
+	var x := royaume
+	if tresor < 30 and x.stabilite >= 55 and x.ordres.min() >= 35:
+		_tenter(e, "lever", mois)
+	elif mois % 6 == 0:
+		var i: int = x.ordres.find(x.ordres.min())
+		if x.ordres[i] < 48 and not x.privileges[i] and x.autorite > 40:
+			_tenter(e, "privilege%d" % i, mois)
+		elif x.stabilite < 40 and tresor > 100:
+			_tenter(e, "convoquer", mois)
+	var t: float = e.tresor
+	_tenter(e, "train_" + ("rapide" if t < 65 else "reserve" if _hiver_au_mois(mois + 1) and t > 250 else "normal"), mois)
+	return e
+
+static func _tenter(e: Dictionary, action: String, mois: int) -> void:
+	e.decisions.append(action)
+	var r := signer(e.royaume, action, mois, e.tresor)
+	if r.refus == "":
+		e.royaume = r.royaume
+		e.tresor = r.tresor
 
 # ---- 5. Budget de la couronne ----
 
