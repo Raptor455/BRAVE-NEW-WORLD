@@ -6,11 +6,12 @@ extends RefCounted
 # qui fait foi (diplomatie, economie, couronne) s'il fournit la réponse ;
 # sinon elle lit la situation de départ de 1607 (donnees/1607), en lecture seule.
 # Fonctions lues, toutes statiques :
-#   Diplomatie (PR 121) : relation(e, a, b) -> "paix" | "allie" | "guerre",
-#     treve(e, a, b) -> jour de fin ou 0, faveur(e, compagnie, couronne) -> −10..10,
-#     date_echeance(jour), avec e = monde.etat.diplomatie ; guerres lues dans e.guerres.
+#   Diplomatie : relation_de, guerres_en_cours, faveurs_de, chronique, cout_guerre,
+#     treve, date_echeance ; état monde.etat.diplomatie (maitres, reponses).
 #   Economie.tresor(monde, puissance) -> int (nom à confirmer au temps 2)
 #   Couronne.puissance_du_joueur(monde, joueur) -> "" ou id (mode couronne)
+
+const DeclarerGuerre = preload("res://commandes/diplomatie/declarer_guerre.gd")
 
 const DOSSIER := "res://donnees/1607/"
 # Europe pour le classement « Royaume » ou « Outre-mer » : regroupement
@@ -44,18 +45,15 @@ static func cour(id: String) -> Dictionary:
 static func nations() -> Dictionary:
 	return _fichier("nations.json").get("nations", {})
 
-# État du domaine de la diplomatie, ou {} s'il n'est pas encore branché.
-static func _dip(monde) -> Dictionary:
-	if monde == null or _domaine(monde, "diplomatie", "relation") == null:
-		return {}
-	return monde.etat.get("diplomatie", {})
+# Domaine de la diplomatie s'il est branché (fonctions du temps 2), sinon null.
+static func _dip(monde) -> Script:
+	return _domaine(monde, "diplomatie", "relation_de")
 
 static func relation(monde, a: String, b: String) -> String:
-	var e := _dip(monde)
-	if not e.is_empty():
-		var d: Script = monde.DOMAINES.diplomatie
-		var r := str(d.relation(e, a, b))
-		if r == "paix" and int(d.treve(e, a, b)) > 0:
+	var d := _dip(monde)
+	if d:
+		var r := str(d.relation_de(monde, a, b))
+		if r == "paix" and int(d.treve(monde.etat.diplomatie, a, b)) > 0:
 			return "treve"
 		return "alliance" if r == "allie" else r
 	for r in _fichier("puissances.json").get("relations", []):
@@ -65,29 +63,44 @@ static func relation(monde, a: String, b: String) -> String:
 
 # [{attaquant, defenseur, debut}] : debut en texte (« au printemps 1609 »).
 static func guerres(monde) -> Array:
-	var e := _dip(monde)
-	var liste := []
-	var g: Dictionary = e.get("guerres", {})
-	for k in g:
-		var paire := str(k).split("|")
-		var par := str(g[k].get("par", paire[0]))
-		var debut = g[k].get("debut", "")
-		liste.append({"attaquant": par, "defenseur": paire[1] if par == paire[0] else paire[0],
-			"debut": monde.DOMAINES.diplomatie.date_echeance(int(debut)) if debut is int or debut is float else str(debut)})
-	return liste
+	var d := _dip(monde)
+	if d == null:
+		return []
+	return d.guerres_en_cours(monde).map(func(g): return {"attaquant": g.a, "defenseur": g.b, "debut": d.date_echeance(int(g.debut))})
 
-# « Estimée », « Méfiante »… si le domaine le dit, sinon "".
-static func niveau_faveur(monde, n: int) -> String:
-	if _dip(monde).is_empty() or _domaine(monde, "diplomatie", "niveau_faveur") == null:
-		return ""
-	var textes = monde.DOMAINES.diplomatie.get_script_constant_map().get("T")
-	var niveau := str(monde.DOMAINES.diplomatie.niveau_faveur(n))
-	return str(textes.NIVEAUX_FAVEUR.get(niveau, niveau)) if textes != null and "NIVEAUX_FAVEUR" in textes else niveau
-
-# null tant que le domaine de la diplomatie ne la calcule pas.
+# {n, texte} ou null tant que le domaine de la diplomatie ne la calcule pas.
 static func faveur(monde, compagnie: String, puissance: String):
-	var e := _dip(monde)
-	return monde.DOMAINES.diplomatie.faveur(e, compagnie, puissance) if not e.is_empty() and e.has("faveur") else null
+	var d := _dip(monde)
+	return d.faveurs_de(monde, compagnie).get(puissance) if d else null
+
+# Derniers traités et faits : [[date, texte]], les plus récents d'abord.
+static func chronique(monde, combien := 3) -> Array:
+	var d := _dip(monde)
+	var c: Array = d.chronique(monde) if d else []
+	c.reverse()
+	return c.slice(0, combien)
+
+# Couronne dont le joueur tient la diplomatie (monde.etat.diplomatie.maitres), ou "".
+static func couronne_du_joueur(monde, joueur: String) -> String:
+	if _dip(monde) == null:
+		return ""
+	var m: Dictionary = monde.etat.diplomatie.get("maitres", {})
+	for p in m:
+		if m[p] == joueur:
+			return p
+	return ""
+
+# Dernière réponse à une démarche de « par » : null (aucune), "" (acceptée) ou ses raisons.
+static func reponse(monde, par: String):
+	if _dip(monde) == null:
+		return null
+	return monde.etat.diplomatie.get("reponses", {}).get(par)
+
+# {reputation, mefiance, texte} : ce que coûterait une déclaration de guerre.
+static func cout_guerre(monde, a: String, b: String) -> Dictionary:
+	var d := _dip(monde)
+	var e: Dictionary = monde.etat.diplomatie
+	return d.cout_guerre(d.relation(e, a, b), d.treve(e, a, b), e.noms_treves.get(d.cle(a, b), ""), DeclarerGuerre.motifs(e, a, b))
 
 # {or, depart} : depart vaut true quand c'est le trésor de 1607 des données.
 static func tresor(monde, puissance: String) -> Dictionary:
@@ -134,6 +147,8 @@ static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
 static func couronne_montree(monde, joueur: String, mode := "compagnie") -> Dictionary:
 	var d := _domaine(monde, "couronne", "puissance_du_joueur")
 	var p := str(d.call("puissance_du_joueur", monde, joueur)) if d and mode == "couronne" else ""
+	if p == "" and mode == "couronne":
+		p = couronne_du_joueur(monde, joueur)
 	if p != "":
 		return {"id": p, "joueur": true}
 	var a_moi := mode == "couronne"

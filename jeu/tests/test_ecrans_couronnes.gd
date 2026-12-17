@@ -12,6 +12,8 @@ class FauxPilote:
 	var partie
 	var joueur := "j1"
 	var mode := "compagnie"
+	func envoyer(type: String, donnees: Dictionary) -> String:
+		return partie.soumettre(Commande.creer(type, joueur, partie.monde.tick, donnees), joueur)
 
 func _pilote(mode := "compagnie"):
 	var p := FauxPilote.new()
@@ -74,7 +76,7 @@ func test_lecture_situation_de_1607() -> void:
 	verifier(L.provinces("fra", true).size() >= 1, "Port-Royal absent de l'outre-mer français")
 	egal(L.faveur(null, "c1", "fra"), null, "Faveur avant la diplomatie :")
 
-func test_mode_couronne_sans_domaine() -> void:
+func test_mode_couronne_sans_royaume() -> void:
 	var e := _ouvrir("diplomatie", _pilote("couronne"))
 	for a in e.ACTES:
 		verifier(e.boutons[a].tooltip_text == e.T.choisir_cour, "Acte %s : %s" % [a, e.boutons[a].tooltip_text])
@@ -89,3 +91,32 @@ func test_outre_mer_hors_d_europe() -> void:
 	var noms := L.provinces("por", true).map(func(l): return l.id)
 	verifier(noms.size() > 5, "Outre-mer portugais : %s" % [noms])
 	verifier(L.provinces("esp", false).all(func(l): return float(l.lat) > 34.0), "Canaries rangées en Europe")
+
+func _signer(e: Control) -> void:
+	for n in e.liste.get_children():
+		if n is Button and n.text == e.T.signer:
+			n.pressed.emit()
+			return
+	echecs.append("Pas de ligne « Signer »")
+
+func test_mode_couronne_signe_guerre_puis_alliance() -> void:
+	var p = _pilote("couronne")
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
+	var e := _ouvrir("diplomatie", p)
+	e._ouvrir_cour("esp")
+	verifier(not e.boutons.guerre.disabled and not e.boutons.alliance.disabled, "Actes grisés pour le roi de France")
+	verifier(e.boutons.commerce.disabled and e.boutons.commerce.tooltip_text != "", "Commerce sans raison")
+	e._acte("guerre")
+	_signer(e)
+	p.partie.pas()
+	egal(L.relation(p.partie.monde, "fra", "esp"), "guerre", "Après la déclaration :")
+	verifier(L.guerres(p.partie.monde).any(func(g): return g.attaquant == "fra" and g.defenseur == "esp"), "Guerre France–Espagne absente")
+	e.fermer_detail()
+	e._ouvrir_cour("esp")
+	egal(e.boutons.guerre.text, e.T.paix, "Bouton en guerre :")
+	e._ouvrir_cour("ang")
+	e._acte("alliance")
+	_signer(e)
+	p.partie.pas()
+	verifier(L.reponse(p.partie.monde, "fra") != null, "Pas de réponse de l'Angleterre")
+	e.free()
