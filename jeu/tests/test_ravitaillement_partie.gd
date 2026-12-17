@@ -21,7 +21,7 @@ func _armee_de(p: Partie, general: String) -> String:
 func _armee_dehors(p: Partie) -> String:
 	var id := Troupes.creer_armee(p.monde, "fra", "Armée d'Espagne", "madrid", {"piquiers": 4})
 	R.preparer_armee(p.monde, id)
-	return id if R._situation(p.monde, Troupes.armee(p.monde, id))["situation"] == R.DEHORS else ""
+	return id if R._situation(p.monde, Troupes.armee(p.monde, id), id)["situation"] == R.DEHORS else ""
 
 func _ordre(p: Partie, type: String, joueur: String, donnees: Dictionary) -> String:
 	var r := p.soumettre(Commande.creer(type, joueur, p.monde.tick, donnees))
@@ -120,3 +120,18 @@ func test_sauvegarde_d_avant_le_branchement() -> void:
 	p.monde.etat["ravitaillement"] = {}
 	p.jouer(2 * JOUR)
 	verifier(p.monde.etat["ravitaillement"]["armees"].size() > 0, "Les fiches se recréent au relevé")
+
+# Une armée française qui marche vers Bruxelles (espagnole) : dehors une fois partie de
+# ses terres, elle mange selon le tronçon en cours et s'use en marche.
+func test_en_marche_hors_de_ses_terres() -> void:
+	var p := Partie.new(1)
+	var id := Troupes.creer_armee(p.monde, "fra", "Armée de Flandre", "bruxelles", {"piquiers": 4})
+	R.preparer_armee(p.monde, id)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "paris"}), "", "Ordre de marche :")
+	p.jouer(JOUR)
+	var s := R._situation(p.monde, Troupes.armee(p.monde, id), id)
+	verifier(s["en_marche"], "L'armée est en route")
+	verifier(s["route"] != "", "Le tronçon en cours est connu")
+	if s["situation"] == R.DEHORS:
+		verifier(R.vivres(p.monde, id) < R.capacite(4, true), "Elle a mangé en route")
+		verifier(R.pertes_du_jour(p.monde, id) > 0.0, "Usure en marche")

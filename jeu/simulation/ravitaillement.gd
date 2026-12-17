@@ -14,6 +14,7 @@ const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Couronne = preload("res://simulation/couronne.gd")
+const Marche = preload("res://simulation/marche.gd")
 
 # ---- Constantes ----
 const JOURS_DE_VIVRES := 20          # jours de vivres portés par régiment
@@ -116,7 +117,7 @@ static func _journee(monde, id: String, saison: String) -> void:
 	var a := Troupes.armee(monde, id)
 	var f := _fiche(monde, id)
 	var n: int = a["regiments"].size()
-	var s := _situation(monde, a)
+	var s := _situation(monde, a, id)
 	var locale := saison_locale(saison, s["latitude"])
 	var ration := Couronne.vivres(_train(monde, a["camp"]), locale == "Hiver")
 	var r := consommation_jour(n, f["bagages"], f["vivres"], s["situation"], s["route"], {}, ration)
@@ -140,19 +141,31 @@ static func _journee(monde, id: String, saison: String) -> void:
 		if Troupes.armee(monde, id).is_empty():
 			_fiches(monde).erase(id)
 
-# Où en est l'armée, vu des autres domaines. En attendant le branchement de la marche
-# (position en route, tronçon, col, fatigue, allure) et de la mer, l'armée est à son
-# lieu, à l'arrêt ; elle est chez elle si son camp tient ce lieu, en garnison si c'est
-# une armée de place.
-static func _situation(monde, a: Dictionary) -> Dictionary:
+# Où en est l'armée, vu des autres domaines. La marche donne la position, le tronçon
+# en cours, la fatigue et l'allure ; en route, l'armée est chez elle si le dernier lieu
+# franchi est à son camp (en attendant le contrôle des provinces). Une armée de place
+# est en garnison. La mer et le camp fortifié viendront avec leurs domaines.
+static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
+	var m := Marche.armee(monde, id) if id != "" else {}
 	var lieu: String = a.get("lieu", "")
+	if not m.is_empty():
+		lieu = Marche.lieu(monde, id)
+		if lieu == "":
+			lieu = Marche.dernier_lieu(monde, id)
 	var situation := DEHORS
 	if a.get("place", false):
 		situation = GARNISON
 	elif Troupes.maitre(monde, lieu) == a["camp"]:
 		situation = CHEZ_SOI
-	return {"situation": situation, "latitude": float(Carte.lieu(lieu).get("lat", 45.0)),
-		"en_marche": false, "route": "", "col": false, "terrain": "plaine", "allure": "norm", "fatigue": 0.0}
+	var latitude := float(Carte.lieu(lieu).get("lat", 45.0))
+	var pos := Marche.position(monde, id) if id != "" else []
+	if pos.size() == 2:
+		latitude = float(Carte.lon_lat(pos[0], pos[1])[1])
+	var etapes: Array = m.get("etapes", [])
+	var route := String(etapes[0].get("type", "")) if not etapes.is_empty() else ""
+	return {"situation": situation, "latitude": latitude, "en_marche": not etapes.is_empty(),
+		"route": route, "col": route == "col", "terrain": "plaine",
+		"allure": "force" if m.get("allure", "") == "forcee" else "norm", "fatigue": float(m.get("fatigue", 0.0))}
 
 # Train de campagne du camp (mode pays) ; "" pour une compagnie ou une puissance sans gouvernement.
 # Le mode pays ne range pas encore ses royaumes dans la partie : en attendant, train vide.
