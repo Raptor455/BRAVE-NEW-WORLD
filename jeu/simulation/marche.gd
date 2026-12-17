@@ -170,6 +170,11 @@ static func position(monde, id: String) -> Array:
 static func en_marche(monde, id: String) -> bool:
 	return not armee(monde, id).get("etapes", []).is_empty()
 
+# Vrai si l'armée marche sur un col (moral −8 dans l'ancien jeu, bloc 031).
+static func dans_un_col(monde, id: String) -> bool:
+	var e: Array = armee(monde, id).get("etapes", [])
+	return not e.is_empty() and e[0].type == "col"
+
 static func fatigue(monde, id: String) -> float:
 	return float(armee(monde, id).get("fatigue", 0.0))
 
