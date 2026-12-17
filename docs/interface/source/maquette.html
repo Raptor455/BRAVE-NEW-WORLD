@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquettes</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:"Liberation Sans","DejaVu Sans",sans-serif;color:#372b20;background:#000}
+.fond,.jeu{position:absolute;inset:0;width:1600px;height:900px}
+.rustine{position:absolute;background:url(carte-nue.jpg) no-repeat}
+.serif{font-family:"Liberation Serif",Georgia,serif}
+/* cuir sombre et filets dorés */
+.cuir{background:linear-gradient(#3a281b,#261910);border:1px solid #0e0906;box-shadow:inset 0 0 0 2px #261910,inset 0 0 0 3px #b8935299,0 3px 10px #0009;color:#f1e2bd}
+.barre{position:absolute;left:0;top:0;width:1600px;height:70px;display:flex;align-items:center;padding:0 14px;gap:10px;border-width:0 0 1px 0;box-shadow:inset 0 -3px 0 #261910,inset 0 -4px 0 #b89352,0 3px 12px #000a}
+.bouton{position:relative;height:42px;min-width:42px;padding:0 15px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:4px;font-weight:700;font-size:16px;white-space:nowrap}
+.cuir .bouton,.bouton.sombre{background:linear-gradient(#4d3725,#35251a);border:1px solid #c9a45c;color:#f6e7c1;box-shadow:inset 0 1px 0 #ffffff22,0 1px 2px #0008}
+.bouton.actif{background:linear-gradient(#f0d291,#d9b469);color:#2a1d14;border-color:#f7e3ae}
+.parchemin .bouton{background:linear-gradient(#5a3f2a,#3d2a1c);border:1px solid #2a1d14;color:#f6e7c1;box-shadow:inset 0 0 0 1px #c9a45c88,0 1px 2px #0006}
+.glyphe{font-family:"DejaVu Sans";font-weight:400;font-size:18px;line-height:1}
+.blason{width:54px;height:58px;background:url(../avant-carte.jpg) -23px -6px!important;margin-left:6px;min-width:54px;border-radius:6px;padding:0;border:0!important;background-color:transparent;box-shadow:none!important}
+.puissance{line-height:1.05;margin-right:8px}
+.puissance b{display:block;font:400 25px "Liberation Serif",serif;color:#fff0cd}
+.puissance i{font:700 11px "Liberation Sans";letter-spacing:.14em;color:#c9a45c;font-style:normal}
+.chiffre{padding:0 12px;border-left:1px solid #b8935255;line-height:1.15}
+.chiffre small{display:block;font-size:10.5px;letter-spacing:.12em;font-weight:700;color:#c9a45c}
+.chiffre span{font:400 21px "Liberation Serif",serif;color:#fff0cd}
+.chiffre em{font:italic 15px "Liberation Serif",serif;color:#a9d8a0;margin-left:5px}
+.date{position:absolute;left:640px;top:0;width:320px;height:74px;text-align:center;border-radius:0 0 10px 10px;border-top:0;padding-top:7px}
+.date small{display:block;font:400 11px "Liberation Serif",serif;letter-spacing:.34em;color:#c9a45c}
+.date b{font:400 27px "Liberation Serif",serif;color:#fff0cd}
+.droite{position:absolute;left:984px;right:14px;top:12px;display:flex;gap:9px;align-items:center}.droite .bouton{padding:0 12px;font-size:15.5px}
+.etat{font:italic 17px "Liberation Serif",serif;color:#d9c79e;margin-right:4px}
+/* parchemin */
+.parchemin{position:absolute;background:
+ radial-gradient(ellipse at 20% 10%,#f7ebcb 0,#f7ebcb00 60%),
+ radial-gradient(ellipse at 85% 95%,#c9a86a66 0,#c9a86a00 55%),
+ linear-gradient(170deg,#efdfb6,#e2cd9c);
+ border:1px solid #2a1d14;border-radius:3px;box-shadow:0 0 0 5px #2f2016,0 0 0 6px #b89352,0 0 0 8px #1a110b,0 8px 26px #000b;color:#372b20}
+.parchemin h1{font:400 30px "Liberation Serif",serif;color:#2a1d14}
+.parchemin h2{font:700 11.5px "Liberation Sans";letter-spacing:.16em;color:#8a5a2b;margin:16px 0 7px;display:flex;align-items:center;gap:10px}
+.parchemin h2:after{content:"";flex:1;height:1px;background:#8a5a2b66}
+.sous{font:italic 16px "Liberation Serif",serif;color:#6b5236}
+.ligne{display:flex;align-items:center;gap:10px;padding:9px 10px;border-bottom:1px solid #8a5a2b44;font-size:15.5px}
+.ligne b{font:400 19px "Liberation Serif",serif;color:#2a1d14;flex:1}
+.ligne span{color:#5c4630;white-space:nowrap}
+.ligne u{text-decoration:none;font-weight:700;min-width:44px;text-align:right}
+.ligne.choisie{background:#fff6dc;box-shadow:inset 3px 0 0 #9b2c1f,0 0 0 1px #8a5a2b66}
+.ligne:after{content:"›";font:400 20px "Liberation Serif";color:#8a5a2b}
+.ligne.sans:after{content:""}
+.sceau{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#d9624f,#9b2c1f 55%,#6d1b12);box-shadow:0 1px 2px #0007,inset 0 0 0 3px #b03a2b,inset 0 0 0 4px #7a2015;color:#f7d9b8;font:700 13px "Liberation Serif";display:flex;align-items:center;justify-content:center}
+.sceau.vert{background:radial-gradient(circle at 35% 30%,#7fae6a,#3f6b35 55%,#274a22);box-shadow:0 1px 2px #0007,inset 0 0 0 3px #4f7d43,inset 0 0 0 4px #2f5529}
+.sceau.gris{background:radial-gradient(circle at 35% 30%,#c9b48a,#8f7a55 55%,#6a593c);box-shadow:0 1px 2px #0007,inset 0 0 0 3px #a08a62,inset 0 0 0 4px #6f5d40}
+.onglets{display:flex;gap:6px;margin-top:14px;border-bottom:2px solid #2a1d14}
+.onglets .bouton{flex:1;border-radius:5px 5px 0 0;border-bottom:0;height:40px;font-family:"Liberation Serif";font-weight:400;font-size:19px}
+.onglets .bouton.actif{background:linear-gradient(#f7ebcb,#efdfb6);color:#2a1d14;box-shadow:inset 0 3px 0 #9b2c1f;border-color:#2a1d14}
+.fermer{position:absolute;right:16px;top:16px;width:40px;padding:0;font-size:20px}
+.grand{font:400 46px "Liberation Serif",serif;color:#2a1d14;line-height:1}
+.jauge{height:9px;background:#8a5a2b33;border-radius:5px;overflow:hidden;margin:5px 0 2px}
+.jauge i{display:block;height:100%;background:#4f7d43}
+.jauge i.rouge{background:#9b2c1f}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pied{position:absolute;left:22px;right:22px;bottom:14px;font:italic 15px "Liberation Serif";color:#6b5236;border-top:1px solid #8a5a2b55;padding-top:8px}
+.bulle{position:absolute;padding:11px 14px;font-size:14.5px;line-height:1.5;border-radius:4px;z-index:5}
+.bulle b{color:#f0d291}
+/* marque de maquette */
+.marque{position:absolute;right:20px;top:82px;width:390px;white-space:nowrap;text-align:center;background:#9b2c1f;color:#fff3d6;font:700 15px "Liberation Sans";letter-spacing:.12em;padding:7px 0;box-shadow:0 2px 8px #0009;z-index:20;border:1px solid #f1c9a0}
+.legende{position:absolute;left:880px;transform:translateX(-50%);bottom:8px;background:#1a110bdd;color:#f1e2bd;font-size:13.5px;padding:6px 14px;border-radius:14px;border:1px solid #b8935288;z-index:20;white-space:nowrap}
+/* pastilles de comptage */
+.n{display:none}
+.annote .n{display:flex;position:absolute;left:-9px;top:-11px;width:22px;height:22px;border-radius:50%;background:#fff;color:#9b2c1f;border:2px solid #9b2c1f;font:700 12.5px "Liberation Sans";align-items:center;justify-content:center;z-index:9;box-shadow:0 1px 3px #000a}
+[hidden]{display:none!important}
+</style></head><body>
+<img class="fond" src="carte-nue.jpg">
+<img class="jeu" id="jeu" src="../avant-carte.jpg">
+<!-- on efface l'ancienne interface en remettant la carte nue par-dessus -->
+<div id="rustines"></div>
+
+<!-- ============ BARRE DU HAUT ============ -->
+<div class="barre cuir">
+  <div class="bouton blason" title="Gouvernement"><i class="n">1</i></div>
+  <div class="puissance"><b>France</b><i>ROYAUME · HENRI IV</i></div>
+  <div class="chiffre"><small>TRÉSOR</small><span>700 or</span><em>+102</em></div>
+  <div class="chiffre"><small>STABILITÉ</small><span>62</span></div>
+  <div class="chiffre"><small>HOMMES</small><span>11 368</span></div>
+  <div class="droite">
+    <div class="bouton" id="b-diplo"><i class="n">2</i><span class="glyphe">✉</span>Diplomatie</div>
+    <div class="bouton"><i class="n">3</i><span class="glyphe">⚔</span>Armées</div>
+    <div class="bouton" style="margin-right:26px"><i class="n">4</i><span class="glyphe">✒</span>Journal<span class="sceau" style="width:22px;height:22px;font-size:12px;margin-left:2px">2</span></div>
+    <div class="bouton actif" style="width:52px;padding:0"><i class="n">5</i><span class="glyphe">❚❚</span></div>
+    <div class="bouton" style="padding:0 12px"><i class="n">6</i><span class="glyphe" style="letter-spacing:-3px;color:#f0d291">▶<span style="opacity:.3">▶▶</span></span></div>
+    <div class="bouton" style="width:46px;padding:0;margin-left:auto"><i class="n">7</i><span class="glyphe">☰</span></div>
+  </div>
+</div>
+<div class="date cuir"><small>BRAVE NEW WORLD</small><b>1er mars 1607</b></div>
+
+<!-- ============ OUTILS DE CARTE (bas droite) ============ -->
+<div class="cuir" style="position:absolute;right:20px;bottom:20px;height:62px;display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:5px">
+  <span style="font:italic 15px 'Liberation Serif';color:#d9c79e;margin-right:2px;border-bottom:2px solid #c9a45c;padding:0 16px 2px">20 km</span>
+  <div class="bouton"><i class="n">8</i><span class="glyphe">◈</span>Carte</div>
+  <div class="bouton" style="width:44px;padding:0"><i class="n">9</i><span class="glyphe" style="font-size:22px">⌕</span></div>
+  <div class="bouton" style="width:44px;padding:0"><i class="n">10</i><span class="glyphe">−</span></div>
+  <div class="bouton" style="width:44px;padding:0"><i class="n">11</i><span class="glyphe">+</span></div>
+</div>
+
+<!-- ============ ÉCRAN DE CARTE : liste des armées, armée choisie, infobulle ============ -->
+<div id="e-carte" hidden>
+  <div class="parchemin" style="right:26px;top:136px;width:300px;padding:10px 12px 8px">
+    <h2 style="margin-top:2px">ARMÉES</h2>
+    <div class="ligne sans choisie" style="padding:7px 8px"><b>Sully</b><span>Paris</span><u>6 548</u></div>
+    <div class="ligne sans" style="padding:7px 8px"><b>Lesdiguières</b><span>Lyon</span><u>4 700</u></div>
+    <div class="ligne sans" style="padding:7px 8px;border:0"><b>Champlain</b><span>Port-Royal</span><u>120</u></div>
+  </div>
+  <div class="parchemin" style="left:26px;bottom:26px;width:520px;padding:14px 18px 14px">
+    <div style="display:flex;align-items:baseline;gap:12px"><h1 style="font-size:27px">Sully</h1><span class="sous">à Paris</span></div>
+    <div style="display:flex;gap:26px;margin:8px 0 12px;font-size:15.5px"><span><b style="font:400 22px 'Liberation Serif'">6 548</b> hommes</span><span><b style="font:400 22px 'Liberation Serif'">35</b> jours de vivres</span><span><b style="font:400 22px 'Liberation Serif'">8</b> régiments</span></div>
+    <div style="display:flex;gap:10px;align-items:center"><div class="bouton">Revue de l’armée</div><div class="bouton">Recruter</div><span class="sous" style="margin-left:6px;font-size:15px">Clic droit sur la carte : marcher</span></div>
+  </div>
+  <div class="bulle cuir" style="left:196px;top:76px;width:286px">
+    <b>Trésor : 700 or</b><br>Recettes +366 · Charges −264<br>Solde du mois <b>+102 or</b><br><span style="color:#c9b48a;font-style:italic">Clic sur le blason : Gouvernement (G)</span>
+  </div>
+  <div class="legende">Les 11 boutons permanents sont dans la barre du haut (7) et en bas à droite (4). Le panneau de Sully n’apparaît que si une armée est choisie.</div>
+</div>
+
+<!-- ============ GOUVERNEMENT ============ -->
+<div id="e-gouv" hidden>
+  <div class="parchemin" style="left:24px;top:92px;width:450px;height:786px;padding:18px 22px">
+    <h1>Gouvernement</h1><div class="sous">Royaume de France · Henri IV, 53 ans</div>
+    <div class="bouton fermer"><i class="n">4</i>✕</div>
+    <div class="onglets"><div class="bouton actif"><i class="n">1</i>Trésor</div><div class="bouton"><i class="n">2</i>Royaume</div><div class="bouton"><i class="n">3</i>Outre-mer</div></div>
+    <div style="display:flex;align-items:flex-end;gap:14px;margin-top:16px"><span class="grand">700 or</span><span style="font:italic 21px 'Liberation Serif';color:#3f6b35;padding-bottom:4px">+102 par mois</span></div>
+    <div class="deux" style="margin-top:10px;font-size:14.5px">
+      <div>Recettes <b style="float:right">+366</b><div class="jauge"><i style="width:100%"></i></div></div>
+      <div>Charges <b style="float:right">−264</b><div class="jauge"><i class="rouge" style="width:72%"></i></div></div>
+    </div>
+    <h2>À DÉCIDER</h2>
+    <div class="ligne"><i class="sceau">!</i><b>Fonder une compagnie de commerce</b><span>90 or</span></div>
+    <div class="ligne"><i class="sceau">!</i><b>Comptoir à Dieppe</b><span>50 or</span></div>
+    <h2>FINANCES</h2>
+    <div class="ligne"><b>Impôt</b><span>Normal</span></div>
+    <div class="ligne"><b>Édit des marchés</b><span>Libre circulation</span></div>
+    <div class="ligne"><b>Grains</b><span>43 jours de réserve</span></div>
+    <div class="ligne"><b>Commerce</b><span>5 ports · 0 or par mois</span></div>
+    <div class="ligne"><b>Solde des troupes</b><span>3 armées</span></div>
+    <div class="pied">Un clic sur une ligne ouvre son détail. Survolez un chiffre pour savoir d’où il vient.</div>
+  </div>
+  <div class="legende">4 boutons : trois onglets et la fermeture. Les lignes ouvrent le détail, un clic plus loin. La carte reste visible et jouable.</div>
+</div>
+
+<!-- ============ DIPLOMATIE ============ -->
+<div id="e-diplo" hidden>
+  <div class="parchemin" style="left:24px;top:92px;width:450px;height:786px;padding:18px 22px">
+    <h1>Diplomatie</h1><div class="sous">Les cours d’Europe</div>
+    <div class="bouton fermer"><i class="n">6</i>✕</div>
+    <div class="bouton" style="margin-top:12px;height:36px;font-size:14.5px;width:max-content"><i class="n">1</i><span class="glyphe" style="font-size:15px">⇄</span>Voir les nations amérindiennes</div>
+    <div style="margin-top:10px">
+      <div class="ligne sans choisie"><i class="sceau gris"></i><b>Angleterre</b><span>Méfiante</span><u>−2</u></div>
+      <div class="ligne sans"><i class="sceau gris"></i><b>Espagne</b><span>Méfiante</span><u style="color:#9b2c1f">−25</u></div>
+      <div class="ligne sans"><i class="sceau vert"></i><b>Provinces-Unies</b><span>Alliée</span><u style="color:#3f6b35">+45</u></div>
+      <div class="ligne sans"><i class="sceau gris"></i><b>Portugal</b><span>Méfiante</span><u>−1</u></div>
+      <div class="ligne sans"><i class="sceau gris"></i><b>Suède</b><span>Méfiante</span><u>0</u></div>
+      <div class="ligne sans"><i class="sceau gris"></i><b>Danemark</b><span>Méfiante</span><u>−6</u></div>
+    </div>
+    <h2>ANGLETERRE · LE ROI JACQUES</h2>
+    <div class="sous" style="font-size:15.5px;margin-bottom:8px">« Garder les ports ouverts et diversifier les fournisseurs. »</div>
+    <div class="deux" style="font-size:14.5px">
+      <div>Confiance <b style="float:right">52</b><div class="jauge"><i style="width:52%"></i></div></div>
+      <div>Menace perçue <b style="float:right">18</b><div class="jauge"><i class="rouge" style="width:18%"></i></div></div>
+    </div>
+    <div style="font-size:14.5px;margin-top:7px;color:#5c4630">En paix · aucun traité · échanges ouverts</div>
+    <div class="deux" style="margin-top:14px">
+      <div class="bouton" style="background:linear-gradient(#a8392a,#7a2015)"><i class="n">2</i><span class="glyphe">⚔</span>Déclarer la guerre</div>
+      <div class="bouton"><i class="n">3</i>Alliance</div>
+      <div class="bouton"><i class="n">4</i>Commerce</div>
+      <div class="bouton"><i class="n">5</i>Ambassade</div>
+    </div>
+    <div class="pied">Chaque acte montre ses conditions avant la signature. En guerre, le bouton rouge devient « Proposer la paix ».</div>
+  </div>
+  <div class="legende">6 boutons : la bascule Europe ou Amériques, quatre actes sur la cour choisie, et la fermeture.</div>
+</div>
+
+<div class="marque">MAQUETTE · PAS ENCORE DANS LE JEU</div>
+<script>
+const q=new URLSearchParams(location.search), ecran=q.get('ecran')||'carte';
+if(q.get('annote')) document.body.classList.add('annote');
+document.getElementById('e-'+ecran).hidden=false;
+// zones de l'ancienne interface à effacer : x, y, largeur, hauteur
+const zones=[[0,0,1600,84],[16,94,560,66],[1022,94,462,66],[16,590,392,296],[476,778,648,108],[1100,586,484,300]];
+if(ecran!=='carte') zones.push([0,84,476,816]);
+const r=document.getElementById('rustines');
+for(const [x,y,w,h] of zones){const d=document.createElement('div');d.className='rustine';d.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${x}px -${y}px`;r.appendChild(d);}
+if(ecran!=='carte'){ // numéros propres à la fenêtre : on masque ceux de la carte
+  document.querySelectorAll('.barre .n, .cuir .n').forEach(e=>e.remove());
+}
+if(ecran==='diplo') document.getElementById('b-diplo').classList.add('actif');
+</script>
+</body></html>
