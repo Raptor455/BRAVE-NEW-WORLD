@@ -8,10 +8,10 @@ const E = {hasard: 0.5, clim: {kg: 14, bi: 5}, climats: {}, lat: 40, saison: 'Pr
 const N = [], NI = {};
 const ev = monde({
   MONDE: true, E, N, NI,
-  Math: Object.assign(Object.create(Math), {random: () => E.hasard}),
+  Math: Object.assign(Object.create(Math), {random: () => (E.tirages && E.tirages.length ? E.tirages.shift() : E.hasard)}),
   S: {day: 0, gold: {}, fac: {}, block: {}, fleets: [], armies: [], nav: {bands: [], storms: []}},
-  FAC: {fra: {n: 'France', a: true}, esp: {n: 'Espagne', a: true}, hur: {n: 'Wendats', a: true}, mic: {n: "Mi'kmaq", a: true}},
-  sidesList: () => ['fra', 'esp'], ME: () => 'fra', aiSides: () => [], ownerN: i => N[i] && N[i].o,
+  FAC: {fra: {n: 'France', a: true}, esp: {n: 'Espagne', a: true}, ang: {n: 'Angleterre', a: true}, hur: {n: 'Wendats', a: true}, mic: {n: "Mi'kmaq", a: true}},
+  sidesList: () => ['fra', 'esp', 'ang'], ME: () => 'fra', aiSides: () => [], ownerN: i => N[i] && N[i].o,
   sideName: s => s, deN: s => 'de ' + s, log: () => {}, visAt: () => 0, hostileSides: () => false,
   prj: (lon, lat) => [lon * 100, lat * 100], latOf: () => E.lat, seasonAt: () => E.saison, season: () => E.saison,
   cal: () => ({mo: E.mois}), routePts: () => null, nearestWater: () => null, seaCell: () => -1,
@@ -41,7 +41,7 @@ const ev = monde({
 ]);
 const S = ev('S');
 const r1 = x => Math.round(x * 1e9) / 1e9; // seulement pour les entrées, jamais pour les résultats
-const neuf = () => { S.com = null; S.day = 0; S.gold = {fra: 500, esp: 500}; S.fac = {}; S.block = {}; S.fleets = []; S.armies = [];
+const neuf = () => { S.com = null; S.day = 0; S.gold = {fra: 500, esp: 500, ang: 500}; S.fac = {}; S.block = {}; S.fleets = []; S.armies = [];
   S.nav = {bands: [], storms: []}; N.length = 0; for (const k in NI) delete NI[k]; E.fort = null; ev('COM_PC.clear(); comInit()'); return S.com; };
 function lieu(o) { const n = {i: N.length, id: o.id || 'l' + N.length, n: o.n || 'Lieu ' + N.length, x: 0, y: 0, lon: -70, lat: 40, size: 1, port: false, o: 'fra', ...o};
   N.push(n); NI[n.id] = n.i; return n; }
@@ -106,10 +106,12 @@ for (const [g, q, inonde, humeur] of [['four', 40, 0, 1], ['four', 400, 100, 1.1
 
 // ---- 6. Marché d'Europe, chaque mois ----
 const marche = [];
-for (const [inonde, humeur, tirage] of [[0, 1, 0.5], [100, 1, 0], [100, 1, 0.999], [333, 1.19, 0.99], [7, 0.81, 0.01], [50, 1.1, 0.25]]) {
-  const C = neuf(); E.hasard = tirage; for (const g of MCK) { C.G[g] = inonde; C.dr[g] = humeur; }
-  ev('marcheMois(S.com)');
-  marche.push({nom: `inondé ${inonde}, humeur ${humeur}, tirage ${tirage}`, entree: {inonde, humeur, tirage}, attendu: {inonde: C.G.four, humeur: C.dr.four}});
+for (const [inonde, humeur, tirages] of [[0, 1, [0.5]], [100, 1, [0]], [100, 1, [0.999]], [333, 1.19, [0.99]], [7, 0.81, [0.01]],
+  [50, 1.1, [0.25]], [80, 1, [0, 0.2, 0.4, 0.6, 0.8, 0.999]]]) {
+  const C = neuf(); const t = MCK.map((g, k) => tirages[k % tirages.length]); E.tirages = [...t];
+  for (const g of MCK) { C.G[g] = inonde; C.dr[g] = humeur; }
+  ev('marcheMois(S.com)'); E.tirages = null;
+  marche.push({nom: `inondé ${inonde}, humeur ${humeur}, tirages ${tirages.join(' ')}`, entree: {inonde, humeur, tirages: t}, attendu: {inonde: copie(C.G), humeur: copie(C.dr)}});
 }
 E.hasard = 0.5;
 
@@ -138,8 +140,9 @@ const traite = [];
 function cTraite(nom, e) {
   const C = neuf(); S.gold.fra = e.tresor; E.bon = e.bon == null ? 1 : e.bon;
   ev('comClim=function(x,y){return E.climats[x]||{kg:26,bi:5}}');
-  for (const k of e.comptoirs || [0]) { const n = lieu({x: k, size: 1, lat: 46}); C.cpt[n.id] = {side: 'fra', d: 0}; comSt(n.id).manuf = e.manuf; }
-  for (const f of ['hur', 'mic']) S.fac[f] = {fra: 0};
+  for (const k of e.comptoirs || [0]) { const [x, a] = Array.isArray(k) ? k : [k, 'fra'];
+    const n = lieu({x, size: 1, lat: 46, o: a}); C.cpt[n.id] = {side: a, d: 0}; comSt(n.id).manuf = e.manuf; }
+  for (const f of ['hur', 'mic']) S.fac[f] = {fra: 0, ang: 0};
   for (const v of e.villages) {
     lieu({x: v.km, size: v.taille, lat: v.lat || 46, o: v.f || 'hur'});
     E.climats[v.km] = {kg: v.kg || 26, bi: 5};
@@ -147,7 +150,8 @@ function cTraite(nom, e) {
   }
   ev('comTrade()');
   const stocks = Object.keys(C.cpt).map(id => C.st[id] || {});
-  traite.push({nom, entree: e, attendu: {stocks: copie(stocks), tresor: r1(S.gold.fra), achats: C.dep.fra || 0, relations: {hur: S.fac.hur.fra, mic: S.fac.mic.fra}}});
+  traite.push({nom, entree: e, attendu: {stocks: copie(stocks), tresor: r1(S.gold.fra), achats: C.dep.fra || 0, tresor_ang: r1(S.gold.ang),
+    relations: {hur: S.fac.hur.fra, mic: S.fac.mic.fra}, relations_ang: {hur: S.fac.hur.ang, mic: S.fac.mic.ang}}});
   E.climats = {};
 }
 function comSt(id) { return ev(`comSt(${JSON.stringify(id)})`); }
@@ -165,6 +169,7 @@ cTraite('tabac au sud', {tresor: 500, manuf: 20, villages: [{taille: 2, km: 40, 
 cTraite('tabac et fourrures', {tresor: 500, manuf: 20, villages: [{taille: 1, km: 40, relation: 10, kg: 15, lat: 35}]});
 cTraite('deux villages de deux nations', {tresor: 500, manuf: 3, villages: [{taille: 1, km: 60, relation: 10}, {taille: 2, km: 120, relation: -20, f: 'mic'}]});
 cTraite('deux comptoirs se partagent un village', {tresor: 500, manuf: 10, comptoirs: [0, 200], villages: [{taille: 2, km: 100, relation: 0}]});
+cTraite('un comptoir français et un anglais autour du même village', {tresor: 500, manuf: 2, comptoirs: [[0, 'fra'], [150, 'ang']], villages: [{taille: 2, km: 80, relation: 30}]});
 cTraite('traité de commerce ×1,5', {tresor: 500, manuf: 20, bon: 1.5, villages: [{taille: 1, km: 100, relation: 0}]});
 cTraite('monopole d\'une autre puissance (×0)', {tresor: 500, manuf: 20, bon: 0, villages: [{taille: 1, km: 100, relation: 0}]});
 cTraite('relation au plafond 100', {tresor: 500, manuf: 20, villages: [{taille: 0, km: 100, relation: 99.9}]});
@@ -268,7 +273,7 @@ publier('commerce', {
     'stock de produits d\'Europe d\'une puissance après un mois ; tailles de ses villes d\'Europe ; ateliers = multiplicateur des marchés (bloc 169)', ateliers),
   besoin_des_colonies: regle(['131-commerce-moteur : comMonthly (consommation)'], 'code', 'une colonie consomme 0,3 × (taille + 1) balles si elle les a, et compte alors comme fournie (+20 % de revenu pendant 45 jours)', besoin),
   traite: regle(['131-commerce-moteur : comTrade, comNeighbours'], 'code',
-    'comptoirs français à x = 0 (et 200) km, villages sur l\'axe x ; climat Köppen 26 par défaut ; bon = multiplicateur des traités (comBonus) ; stocks = un par comptoir, dans l\'ordre ; tresor et achats après paiement en or', traite),
+    'comptoirs à x = 0 (et 200, ou [x, puissance]) km, relation des Anglais 0, villages sur l\'axe x ; climat Köppen 26 par défaut ; bon = multiplicateur des traités (comBonus) ; stocks = un par comptoir, dans l\'ordre ; tresor et achats après paiement en or', traite),
   relation_nation: regle(['131-commerce-moteur : comNatRel'], 'code', 'multiplicateur de traite selon la relation (-100 à 100) ; -1 en guerre', relation),
   vitesse_convoi: regle(['131-commerce-moteur : comSpd, COM_SPD'], 'code', 'km par jour ; saison et latitude du convoi', vitesse),
   prise_flotte_argent: regle(['131-commerce-moteur : comFlotaP'], 'code', 'chance par jour de croisement', prise),

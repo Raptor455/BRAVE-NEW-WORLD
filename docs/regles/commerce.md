@@ -1,6 +1,6 @@
 # Commerce : marchandises, comptoirs, convois, zones et routes
 
-Fil V3-COM. Règles pures dans `jeu/simulation/commerce.gd`, test `jeu/tests/test_commerce.gd`, références `jeu/tests/references/commerce.json` (17 règles, 328 cas) tirées par `node outils/regles/commerce.cjs` (`--verifier` pour contrôler). Données : `jeu/donnees/1607/marchandises.json`.
+Fil V3-COM. Règles pures dans `jeu/simulation/commerce.gd`, test `jeu/tests/test_commerce.gd`, références `jeu/tests/references/commerce.json` (17 règles, 330 cas) tirées par `node outils/regles/commerce.cjs` (`--verifier` pour contrôler). Données : `jeu/donnees/1607/marchandises.json`.
 
 Sources dans l'ancien jeu : blocs 130 (marchandises, aptitude par climat), 131 (moteur : stocks, comptoirs, convois, marché, flotte de l'argent, prises), 153 (Conseil de l'Atlantique, gardé pour le temps 2).
 
@@ -43,7 +43,8 @@ Zones de départ proposées en 1607 : Saint-Laurent, Terre-Neuve, Chesapeake, Fl
 ## Choix faits
 
 - Les ventes, péages et marges gardent l'arrondi au dixième de l'ancien jeu (`dixieme`), les stocks au centième (`ajouter`).
-- La traite rend le trésor et les achats au lieu d'écrire dans l'état d'un autre domaine ; le temps 2 passera par l'économie.
+- La traite traite toutes les puissances en un appel (un village voisin de plusieurs comptoirs partage sa traite, comme dans l'ancien jeu). Elle change des trésors passés en paramètre ; le temps 2 passera par l'économie.
+- Le marché tire un nombre par marchandise, dans l'ordre de `VENDUES`, avec `monde.hasard`.
 - Flotte de 1607 : déjà à 55 % du trajet (l'ancien jeu arrondissait en km, l'écart est de moins d'un km).
 
 ## Écarté ou reporté
@@ -52,6 +53,7 @@ Zones de départ proposées en 1607 : Saint-Laurent, Terre-Neuve, Chesapeake, Fl
 - IA qui fonde ses comptoirs (`comAI`) : au domaine `ia`.
 - Réserves des marchés (`marches22.debarquer`, bloc 169) et Conseil de l'Atlantique (bloc 153) : temps 2, avec le mode pays.
 - Pirates de l'Atlantique : données déjà dans `marchandises.json`, règles avec `mer`.
+- Gardes laissées à l'appelant du temps 2 : pas de nouvelle flotte de l'argent tant qu'une est en mer ; la flotte ne ramène pas de balles ; pas de navire de retour si la colonie d'origine a changé de propriétaire.
 
 ## À trancher par Baptiste
 

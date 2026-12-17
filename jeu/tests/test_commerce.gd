@@ -84,10 +84,13 @@ func test_vente() -> void:
 func test_marche_mensuel() -> void:
 	for c in _cas("marche_mensuel"):
 		var e: Dictionary = c["entree"]
-		var m := _marche({"four": e["inonde"]}, {"four": e["humeur"]})
-		Commerce.marche_mensuel(m, e["tirage"])
-		_proche(m["inonde"]["four"], c["attendu"]["inonde"], c["nom"] + " inondé")
-		_proche(m["humeur"]["four"], c["attendu"]["humeur"], c["nom"] + " humeur")
+		var m := _marche()
+		for g in Commerce.VENDUES:
+			m["inonde"][g] = float(e["inonde"])
+			m["humeur"][g] = float(e["humeur"])
+		Commerce.marche_mensuel(m, e["tirages"])
+		_memes(m["inonde"], c["attendu"]["inonde"], c["nom"] + " inondé")
+		_memes(m["humeur"], c["attendu"]["humeur"], c["nom"] + " humeur")
 
 func test_ateliers_d_europe() -> void:
 	for c in _cas("ateliers_d_europe"):
@@ -100,12 +103,14 @@ func test_besoin_des_colonies() -> void:
 		egal(Commerce.besoin(int(c["entree"]["taille"]), st), c["attendu"]["fournie"], c["nom"] + " fournie")
 		_proche(st["manuf"], c["attendu"]["stock"], c["nom"] + " stock")
 
-# Comptoirs à x = 0 (et 200) km, villages sur l'axe x, comme dans outils/regles/commerce.cjs.
+# Comptoirs à x = 0 (et 200, ou [x, puissance]) km, villages sur l'axe x, comme dans
+# outils/regles/commerce.cjs. Les Anglais partent d'une relation 0 avec chaque nation.
 func test_traite() -> void:
 	for c in _cas("traite"):
 		var e: Dictionary = c["entree"]
 		var comptoirs := []
-		for x in e.get("comptoirs", [0]):
+		for k in e.get("comptoirs", [0]):
+			var x = k[0] if k is Array else k
 			var voisins := []
 			for i in e["villages"].size():
 				var v: Dictionary = e["villages"][i]
@@ -117,19 +122,23 @@ func test_traite() -> void:
 				voisins.append({"village": "v%d" % i, "nation": v.get("f", "hur"), "taille": v["taille"], "km": km,
 					"bon": e.get("bon", 1), "aptitudes": {"four": Commerce.aptitude("four", kg, 5, lat, false),
 					"tabac": Commerce.aptitude("tabac", kg, 5, lat, false)}})
-			comptoirs.append({"stock": {"manuf": float(e["manuf"])}, "voisins": voisins})
-		var relations := {"hur": 0.0, "mic": 0.0}
-		var guerres := []
+			comptoirs.append({"puissance": k[1] if k is Array else "fra", "stock": {"manuf": float(e["manuf"])}, "voisins": voisins})
+		var relations := {"hur": {"fra": 0.0, "ang": 0.0}, "mic": {"fra": 0.0, "ang": 0.0}}
+		var guerres := {"fra": []}
 		for v in e["villages"]:
-			relations[v.get("f", "hur")] = float(v["relation"])
+			relations[v.get("f", "hur")]["fra"] = float(v["relation"])
 			if v.get("guerre", false):
-				guerres.append(v.get("f", "hur"))
-		var r := Commerce.traite(_m, comptoirs, relations, guerres, float(e["tresor"]))
+				guerres["fra"].append(v.get("f", "hur"))
+		var tresors := {"fra": float(e["tresor"]), "ang": 500.0}
+		var achats := Commerce.traite(_m, comptoirs, relations, guerres, tresors)
+		var a: Dictionary = c["attendu"]
 		for i in comptoirs.size():
-			_memes(comptoirs[i]["stock"], c["attendu"]["stocks"][i], "%s comptoir %d" % [c["nom"], i])
-		_proche(r["tresor"], c["attendu"]["tresor"], c["nom"] + " trésor")
-		_proche(r["achats"], c["attendu"]["achats"], c["nom"] + " achats")
-		_memes(relations, c["attendu"]["relations"], c["nom"] + " relations")
+			_memes(comptoirs[i]["stock"], a["stocks"][i], "%s comptoir %d" % [c["nom"], i])
+		_proche(tresors["fra"], a["tresor"], c["nom"] + " trésor")
+		_proche(tresors["ang"], a["tresor_ang"], c["nom"] + " trésor anglais")
+		_proche(achats.get("fra", 0.0), a["achats"], c["nom"] + " achats")
+		_memes({"hur": relations["hur"]["fra"], "mic": relations["mic"]["fra"]}, a["relations"], c["nom"] + " relations")
+		_memes({"hur": relations["hur"]["ang"], "mic": relations["mic"]["ang"]}, a["relations_ang"], c["nom"] + " relations anglaises")
 
 func test_relation_nation() -> void:
 	for c in _cas("relation_nation"):
@@ -229,6 +238,9 @@ func test_ordre_et_routes() -> void:
 	verifier(Commerce.route_possible(z, "caraibes", "biscaye"), "nouvelle route")
 	verifier(not Commerce.route_possible(z, "manche", "saint_laurent"), "boucle refusée")
 	verifier(not Commerce.route_possible(z, "caraibes", "seville"), "route déjà ouverte")
+	var inconnue := _zones()
+	inconnue["caraibes"]["aval"] = ["nulle_part"]
+	egal(Commerce.ordre_zones(inconnue), [], "aval inconnu")
 	z["manche"]["aval"] = ["saint_laurent"]
 	egal(Commerce.ordre_zones(z), [], "boucle détectée")
 

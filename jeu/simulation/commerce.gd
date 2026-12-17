@@ -123,9 +123,12 @@ static func valeur(m: Dictionary, marche: Dictionary, cargaison: Dictionary) -> 
 			v += float(cargaison[g]) * (float(m["marchandises"][g]["prix"]) if g == "manuf" else prix(m, marche, g))
 	return v
 
-# Chaque mois le marché se remet et son humeur dérive ; tirage dans [0, 1[.
-static func marche_mensuel(marche: Dictionary, tirage: float) -> void:
-	for g in VENDUES:
+# Chaque mois le marché se remet et l'humeur de chaque marchandise dérive :
+# tirages dans [0, 1[, un par marchandise dans l'ordre de VENDUES.
+static func marche_mensuel(marche: Dictionary, tirages: Array) -> void:
+	for i in VENDUES.size():
+		var g: String = VENDUES[i]
+		var tirage := float(tirages[i])
 		var h := float(marche["humeur"].get(g, 1.0))
 		marche["inonde"][g] = dixieme(float(marche["inonde"].get(g, 0.0)) * 0.85)
 		marche["humeur"][g] = maxf(0.8, minf(1.2, h + (tirage - 0.5) * 0.08 + (1.0 - h) * 0.1))
@@ -136,22 +139,26 @@ static func marche_mensuel(marche: Dictionary, tirage: float) -> void:
 static func relation_nation(relation: float, guerre: bool) -> float:
 	return -1.0 if guerre else maxf(0.0, minf(1.2, (relation + 50.0) / 100.0))
 
-# comptoirs : [{stock: {manuf…}, voisins: [{village, nation, taille, km, aptitudes: {four, tabac}, bon}]}]
-# (voisins à moins de RAYON_TRAITE, dans l'ordre de la carte) ; relations : {nation: valeur} ;
-# guerres : nations en guerre avec la puissance. Change stocks et relations ; rend {tresor, achats}.
-static func traite(m: Dictionary, comptoirs: Array, relations: Dictionary, guerres: Array, tresor: float) -> Dictionary:
+# Toutes les puissances en un appel : un village voisin de plusieurs comptoirs partage sa traite.
+# comptoirs : [{puissance, stock: {manuf…}, voisins: [{village, nation, taille, km, aptitudes: {four, tabac}, bon}]}]
+# (voisins à moins de RAYON_TRAITE, dans l'ordre de la carte) ; relations : {nation: {puissance: valeur}} ;
+# guerres : {puissance: [nations]} ; tresors : {puissance: or}. Change stocks, relations et trésors ;
+# rend les achats de traite payés en or : {puissance: or}.
+static func traite(m: Dictionary, comptoirs: Array, relations: Dictionary, guerres: Dictionary, tresors: Dictionary) -> Dictionary:
 	var parts := {}
 	var liste := []
 	for c in comptoirs:
+		var p: String = c["puissance"]
 		for v in c["voisins"]:
-			var rel := relation_nation(float(relations.get(v["nation"], 0.0)), v["nation"] in guerres)
+			var rel := relation_nation(float(relations.get(v["nation"], {}).get(p, 0.0)), v["nation"] in guerres.get(p, []))
 			if rel <= 0.0 or not (float(v.get("bon", 1.0)) > 0.0):
 				continue
 			liste.append([c, v, rel])
 			parts[v["village"]] = int(parts.get(v["village"], 0)) + 1
-	var achats := 0.0
+	var achats := {}
 	var tailles: Array = m["production_par_taille"]
 	for e in liste:
+		var p: String = e[0]["puissance"]
 		var st: Dictionary = e[0]["stock"]
 		var v: Dictionary = e[1]
 		var t := int(v["taille"])
@@ -170,16 +177,19 @@ static func traite(m: Dictionary, comptoirs: Array, relations: Dictionary, guerr
 			var reste := q - pm * 2.0
 			if reste > 0.0:
 				var cout := reste * 0.9
-				if tresor < cout + RESERVE_TRAITE:
+				var or_ := float(tresors.get(p, 0.0))
+				if or_ < cout + RESERVE_TRAITE:
 					q -= reste
 				else:
-					tresor -= cout
-					achats = dixieme(achats + cout)
+					tresors[p] = or_ - cout
+					achats[p] = dixieme(float(achats.get(p, 0.0)) + cout)
 			if q <= 0.0:
 				continue
 			ajouter(st, g, q)
-		relations[v["nation"]] = minf(100.0, float(relations.get(v["nation"], 0.0)) + 0.3)
-	return {"tresor": tresor, "achats": achats}
+		var r: Dictionary = relations.get(v["nation"], {})
+		r[p] = minf(100.0, float(r.get(p, 0.0)) + 0.3)
+		relations[v["nation"]] = r
+	return achats
 
 # ---- Convois : seule l'arrivée compte ----
 
@@ -281,12 +291,14 @@ static func zone_de(x: float, y: float, zones: Dictionary) -> String:
 			meilleure = id
 	return meilleure
 
-# Ordre amont → aval des zones ; [] s'il y a une boucle.
+# Ordre amont → aval des zones ; [] s'il y a une boucle ou un aval inconnu.
 static func ordre_zones(zones: Dictionary) -> Array:
 	var entrees := {}
 	for id in zones:
 		entrees[id] = entrees.get(id, 0)
 		for b in zones[id].get("aval", []):
+			if not zones.has(b):
+				return []
 			entrees[b] = int(entrees.get(b, 0)) + 1
 	var pret := []
 	for id in zones:
