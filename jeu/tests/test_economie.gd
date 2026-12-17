@@ -179,3 +179,11 @@ func test_arrondi_comme_l_ancien_jeu() -> void:
 	egal(Economie.arrondi(2.5), 3, "2,5 :")
 	egal(Economie.arrondi(-0.5), 0, "-0,5 :")
 	egal(Economie.arrondi(-1.5), -1, "-1,5 :")
+
+func test_cas_hors_references() -> void:
+	egal(Economie.ordre_cible({"impot": ""}), 50, "Ville non imposée, ordre :")
+	_proche(Economie.entretien_d_une_flotte({"galion": 2, "quin": 3}, {"galion": 0.3}), 0.6, "Type de navire inconnu :")
+	egal(Economie.troubles(20, 2, false, 0.2), true, "Troubles à 20, tirage 0,2 :")
+	egal(Economie.troubles(20, 2, false, 0.3), false, "Pas de troubles à 20, tirage 0,3 :")
+	egal(Economie.troubles(20, 0, false, 0.0), false, "Pas de troubles dans un village :")
+	egal(Economie.troubles(20, 2, true, 0.0), false, "Pas de troubles avec des troupes :")

@@ -111,14 +111,14 @@ static func effet_de_l_ordre(ordre: float) -> float:
 	return 0.7 + 0.006 * ordre
 
 # ---- 3. Ordre public ----
-# c : eglise (niveau), greniers (bool), impot, troupes_proches (bool),
+# c : eglise (niveau), greniers (bool), impot ("" : non imposée, sans effet), troupes_proches (bool),
 # jours_depuis_conquete (absent : jamais conquise), tresor_vide, ennemi_proche (bool).
 static func ordre_cible(c: Dictionary) -> int:
 	var o := ORDRE_BASE
 	o += ORDRE_EGLISE * int(c.get("eglise", 0))
 	if c.get("greniers", false):
 		o += ORDRE_GRENIERS
-	o += int(IMPOTS[c.get("impot", IMPOT_PAR_DEFAUT)]["ordre"])
+	o += int(IMPOTS.get(c.get("impot", IMPOT_PAR_DEFAUT), IMPOTS[IMPOT_PAR_DEFAUT])["ordre"])
 	if c.get("troupes_proches", false):
 		o += ORDRE_TROUPES
 	if c.has("jours_depuis_conquete"):
@@ -142,6 +142,7 @@ static func troubles(ordre: int, taille: int, troupes_proches: bool, tirage: flo
 		and tirage < float(SEUIL_TROUBLES - ordre) / 40.0
 
 # Révolte : ordre sous 12, sans troupes à 8 km, une fois sur deux.
+# Au branchement, tirer comme l'ancien jeu : d'abord les troubles, puis la révolte.
 static func revolte(ordre: int, troupes_proches: bool, tirage: float) -> bool:
 	return ordre < SEUIL_REVOLTE and not troupes_proches and tirage < CHANCE_REVOLTE
 
@@ -162,20 +163,24 @@ static func solde_d_une_armee(prix_des_unites: Array, en_garnison: bool, gages :
 	return arrondi(s + gages)
 
 # navires : {type: nombre} ; entretien : {type: or par mois et par navire}.
+# Un type inconnu ne coûte rien, comme dans l'ancien jeu.
 static func entretien_d_une_flotte(navires: Dictionary, entretien: Dictionary, au_port := false) -> float:
 	var s := 0.0
 	for t in navires:
-		s += navires[t] * float(entretien[t]) * (0.5 if au_port else 1.0)
+		if entretien.has(t):
+			s += navires[t] * float(entretien[t]) * (0.5 if au_port else 1.0)
 	return s
 
 # ---- 5. Budget et clôture du mois ----
 # revenus : revenus du mois des villes à soi ; multiplicateur : revenu_des_villes
 # de la puissance (puissances.json) ; armees : [{prix: [..], garnison: bool}] ;
 # gages : gages des généraux ; navires : entretien des flottes (float).
+# Un seul arrondi des dépenses : l'ancien jeu arrondissait deux fois (blocs 016
+# puis 031) et pouvait compter un or de plus avec des garnisons. Écart voulu.
 static func budget_du_mois(revenus: Array, multiplicateur: float, armees: Array, gages: Array, navires := 0.0) -> Dictionary:
-	var r := 0
+	var r := 0.0
 	for v in revenus:
-		r += int(v)
+		r += float(v)
 	var d := navires
 	for a in armees:
 		for p in a.get("prix", []):
