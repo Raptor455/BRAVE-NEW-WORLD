@@ -94,6 +94,12 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 | `echelle_des_hommes_mobilisables` | Multiplicateur des hommes mobilisables d’une ville, à la même échelle que les régiments (0,5 : moitié de l’ancienne mesure). |
 | `plafond_regiments_ia`, `plafond_en_guerre` | Régiments de campagne que l'ordinateur peut solder en paix, et multiplicateur en guerre. |
 
+## navires.json
+
+| Champ | Contenu |
+|---|---|
+| `navires` | Par identifiant (`vaisseau`, `galion`, `fregate`, `sloop`, `flute`) : `nom`, `un` (nom au singulier), `prix` (or par navire à la commande), `entretien` (or par mois et par navire, moitié au port), `chantier` (jours de construction). |
+
 ## Ce qui n'est pas ici
 
 - Les blocs 218 et 222 (chambres, couronnes) ne contiennent que des règles, hormis les libellés des liens de couronne. Elles relèvent de l'inventaire des mécaniques.
