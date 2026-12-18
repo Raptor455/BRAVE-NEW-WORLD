@@ -15,7 +15,8 @@ const T = preload("res://affichage/textes_ordres.gd").T
 const OR := Color("e9c184")
 const MENTHE := Color("a5f6db")
 const NUIT := Color("09171f")
-const RAYON_CLIC := 90.0      # en pixels : un clic droit « à côté » d'une ville la vise quand même
+const RAYON_CLIC := 90.0      # en pixels : un clic droit près d'un port y mène la flotte
+const RAYON_VILLE := 18.0     # en pixels : un clic droit sur une ville la vise, ailleurs c'est le point libre
 
 var terrain
 var pilote
@@ -67,7 +68,7 @@ func choisir(id: String) -> void:
 # Clic proposé par la scène. Vrai : le calque l'a pris.
 func clic(position: Vector2, droit: bool) -> bool:
 	if not droit:
-		var sous: String = scene.pions.pion_sous(position, _camp()) if _camp() != "" else ""
+		var sous: String = _pion_sous(position, _camp()) if _camp() != "" else ""
 		if sous != "":
 			choisir(sous)
 			return true
@@ -93,7 +94,8 @@ func clic(position: Vector2, droit: bool) -> bool:
 
 # Prépare le trajet vers un point de la carte, sans rien ordonner encore.
 func proposer(id: String, p: Vector2) -> void:
-	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue)
+	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue,
+		RAYON_VILLE / terrain.zoom)
 	if projet.has("refus"):
 		_dire(T.refus % projet.refus)
 		projet = {}
@@ -177,7 +179,7 @@ func _process(_dt: float) -> void:
 			terrain.situer(p, terrain.zoom)
 	var vue := [terrain.centre, terrain.zoom, _souris, _tick]
 	if vue != _vu.slice(0, 4):
-		_survol = scene.pions.pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
+		_survol = _pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
 	panneau.visible = not is_instance_valid(scene.ecran)
 	panneau.montrer(liste, id, projet, {"suivre": suivre, "forcee": id != "" and Ordres.forcee(monde, id),
 		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
@@ -191,13 +193,15 @@ func _draw() -> void:
 		return
 	var monde = _monde()
 	var id := choisi()
-	if _survol != "" and _survol != id:
+	if _survol != "" and _survol != id and not _figurines():
 		draw_arc(terrain.ecran(Ordres.position(monde, _survol)), 16, 0.7, TAU - 0.7, 32, Color(1, 0.94, 0.8, 0.8), 2.0, true)
 	if id == "":
 		return
-	var ici: Vector2 = terrain.ecran(Ordres.position(monde, id))
-	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, NUIT, 5.0, true)
-	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, OR, 2.5, true)
+	# Un calque d'armées dessinées (figurines) montre lui-même l'armée choisie.
+	if not _figurines():
+		var ici: Vector2 = terrain.ecran(Ordres.position(monde, id))
+		draw_arc(ici, 17, 0.7, TAU - 0.7, 40, NUIT, 5.0, true)
+		draw_arc(ici, 17, 0.7, TAU - 0.7, 40, OR, 2.5, true)
 	if projet.is_empty():
 		if not Ordres.est_flotte(monde, id):
 			_tracer(Ordres.route(monde, id), OR)
@@ -247,3 +251,18 @@ func _nom(id: String) -> String:
 func _dire(texte: String) -> void:
 	if scene != null and "interface" in scene:
 		scene.interface.annoncer(texte)
+
+# Armée ou flotte du joueur sous le point : le calque qui dessine les armées
+# (figurines, plus grandes que les carrés) le dit, sinon les pions de la scène.
+func _pion_sous(s: Vector2, camp: String) -> String:
+	var c = _calque_armees()
+	return c.pion_sous(s, camp) if c != null else scene.pions.pion_sous(s, camp)
+
+func _calque_armees():
+	for c in scene.get("calques") if scene.get("calques") != null else []:
+		if c != self and c.has_method("pion_sous"):
+			return c
+	return null
+
+func _figurines() -> bool:
+	return _calque_armees() != null

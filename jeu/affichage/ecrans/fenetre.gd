@@ -137,7 +137,8 @@ func fermer_detail() -> void:
 	_detail = false
 	rafraichir()
 
-# Prépare une ligne : un texte, ou [texte, aide, action au clic, couleur, taille].
+# Prépare une ligne : un texte, ou [texte, aide, action au clic, couleur, taille],
+# ou [{"dessin": script Control, "valeurs": {…}}] pour une courbe.
 func ajouter(l) -> void:
 	_prevues.append(l)
 
@@ -148,6 +149,12 @@ func _creer(l) -> void:
 	var d: Array = l if l is Array else [l]
 	var a: Callable = d[2] if d.size() > 2 and d[2] is Callable else Callable()
 	var c: Control
+	if d[0] is Dictionary:      # dessin : {"dessin": chemin d'un script Control, "valeurs": {…}}
+		c = load(d[0].dessin).new()
+		c.valeurs = d[0].valeurs
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		liste.add_child(c)
+		return
 	if a.is_valid():
 		var b := Button.new()
 		b.text = d[0]

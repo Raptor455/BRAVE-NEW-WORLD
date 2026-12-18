@@ -111,3 +111,19 @@ func test_panneau() -> void:
 	p.cliquer("confirmer")
 	egal(recu, [e.liste[0].id, "confirmer"], "Signaux :")
 	p.free()
+
+func test_point_libre() -> void:
+	var e := _partie()
+	var monde = e.p.partie.monde
+	var id: String = e.liste[0].id
+	var champ: Vector2 = Lecture.lieu("amiens").p.lerp(Lecture.lieu("paris").p, 0.5) + Vector2(25, 0)
+	var pr := Ordres.projet(monde, e.p.joueur, id, champ, 30.0, false, 2.0)
+	verifier(not pr.has("refus"), "Point libre accepté : %s" % pr.get("refus", ""))
+	if pr.has("refus"):
+		return
+	verifier(pr.donnees.has("x") and not pr.donnees.has("vers"), "Ordre vers un point : %s" % pr.donnees)
+	verifier(pr.points.back().distance_to(champ) < 1.0, "Le tracé finit au point cliqué")
+	verifier(pr.nom.begins_with("les environs de"), "Nom du but : %s" % pr.nom)
+	egal(e.p.essayer(pr.ordre, pr.donnees), "", "Refus :")
+	verifier(Marche.en_marche(monde, id), "En marche vers le point")
+	egal(Ordres.liste(monde, e.camp)[0].vers, "la campagne", "Destination affichée :")

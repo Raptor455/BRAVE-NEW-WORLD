@@ -1,0 +1,37 @@
+extends RefCounted
+
+# Aide des touches (touche ? ou F1), regroupée pour la traduction.
+const T := {
+	"titre": "Touches et gestes",
+	"pied": "? ou F1 pour fermer · un clic ferme aussi",
+	"colonnes": [
+		["Le temps", [
+			["Espace", "Pause ou reprise"],
+			["1  2  3", "Vitesse ×1, ×4, ×10"],
+		]],
+		["La carte", [
+			["Glisser", "Déplacer la carte"],
+			["Molette  +  −", "Rapprocher, éloigner"],
+			["A", "Vue de l'Europe"],
+			["M", "Cartes et vues"],
+			["V", "Routes"],
+			["Ctrl + F", "Chercher un lieu"],
+		]],
+		["Les armées", [
+			["Clic", "Choisir armée ou flotte"],
+			["Clic droit", "Tracer la marche"],
+			["Entrée", "Confirmer la marche"],
+			["Q", "Marche forcée"],
+			["H", "Halte"],
+			["F", "Suivre l'armée"],
+			["B", "Bataille en cours"],
+		]],
+		["Les fenêtres", [
+			["G", "Compagnie ou gouvernement"],
+			["D", "Diplomatie"],
+			["N  F10", "Armées et revue des régiments"],
+			["U", "Journal et dépêches"],
+			["Échap", "Fermer, ou ouvrir le menu"],
+		]],
+	],
+}

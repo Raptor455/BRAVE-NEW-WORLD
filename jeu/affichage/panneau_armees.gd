@@ -156,7 +156,8 @@ func _ordre(police: Font, a: Dictionary) -> void:
 	_cadre(r, "fond_ordre")
 	_medaillon(r.position + Vector2(42, 44), a, true)
 	_mot(police, r.position + Vector2(80, 30), (T.ordre_de_route if projet.flotte else T.ordre_de_marche) % a.nom.to_upper(), 12, OR)
-	_mot(police, r.position + Vector2(80, 60), T.vers % projet.nom, 24, IVOIRE, 400)
+	var but: String = T.vers % projet.nom
+	_mot(police, r.position + Vector2(80, 60), but, 24 if police.get_string_size(but, 0, -1, 24).x <= 420 else 19, IVOIRE, 420)
 	if not projet.flotte:
 		_bouton(police, Rect2(r.end.x - 252, r.position.y + 18, 234, 40), "forcee",
 			T.forcee if projet.forcee else T.normale, projet.forcee)
