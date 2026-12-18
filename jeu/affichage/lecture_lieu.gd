@@ -95,6 +95,8 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	f["hostile"] = maitre != "" and pour != "" and pour != maitre \
 		and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 	_armee(monde, joueur, camp, f, armee_du_joueur(monde, camp, choisie))
+	if not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]:
+		_siege(monde, joueur, f)
 	_place(monde, joueur, camp, f, l)
 	return f
 
@@ -137,8 +139,6 @@ static func _armee(monde, joueur: String, camp: String, f: Dictionary, armee: St
 			"donnees": {}, "refus": _refus(monde, joueur, "recruter", {})})
 		var n := nombre_d_offres(monde, camp)
 		f.actions.append({"cle": "contrats", "n": n, "type": "", "donnees": {}, "refus": "" if n > 0 else "-"})
-	if not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]:
-		_siege(monde, joueur, f)
 
 # Conduite du siège (commandement150.cjs:367-370) : assaut, reddition, travaux, sort, lever.
 static func _siege(monde, joueur: String, f: Dictionary) -> void:
