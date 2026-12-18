@@ -97,8 +97,6 @@ static func pas(monde) -> void:
 		# Un jour sur deux, la moitié des armées : le calcul ne tombe pas tout sur le même pas.
 		rang += 1
 		if (int(jour) + rang) % 2 == 0 or not e.armees.has(id):
-			if tables.is_empty():
-				tables = _tables(monde, saison)
 			var avant := String(e.armees.get(id, {}).get("etat", ""))
 			e.armees[id] = ligne_de(monde, id, saison, tables)
 			if avant == "ouverte" and e.armees[id].etat == "coupee":
@@ -178,7 +176,7 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 		return {"etat": "chez_soi"}
 	var graphe := _graphe(saison)
 	if tables.is_empty():
-		tables = _tables(monde, saison)
+		tables.merge(_tables(monde, saison))  # relevé une fois, partagé par les armées du jour
 	var sources := {}
 	var hostiles := {}
 	var guerre := {}
