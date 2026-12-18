@@ -185,10 +185,13 @@ func test_halte_puis_repart_sans_revenir_en_arriere() -> void:
 	var p := Partie.new(1)
 	var id := _essai(p)
 	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
-	var premier: String = Marche.armee(p.monde, id).etapes[0].vers
+	var premier: String = Marche.prochain_lieu(p.monde, id)
 	# Presque au bout du premier tronçon.
-	while Marche.armee(p.monde, id).etapes.size() > 0 and Marche.armee(p.monde, id).etapes[0].vers == premier:
+	while Marche.armee(p.monde, id).etapes.size() > 0 and Marche.prochain_lieu(p.monde, id) == premier:
 		var e: Dictionary = Marche.armee(p.monde, id).etapes[0]
+		if e.vers == "":
+			p.pas()
+			continue
 		var reste := sqrt(pow(e.x - Marche.position(p.monde, id)[0], 2) + pow(e.y - Marche.position(p.monde, id)[1], 2))
 		if reste < 1.0:
 			break
@@ -327,3 +330,64 @@ func test_deux_ordres_sans_pas_entre_eux() -> void:
 	egal(a.points[0] != a.points[1], true, "Pas d'étape de longueur nulle :")
 	p.pas()
 	egal(Marche.lieu(p.monde, id), "", "Partie :")
+
+# Distance d'un point au tracé dessiné du tronçon a–b (bouts compris).
+func _ecart_au_trace(x: float, y: float, a: String, b: String) -> float:
+	var t := Carte.troncon(a, b)
+	var pts := Marche.points_troncon(a, b, t)
+	var d := INF
+	for i in range(1, pts.size()):
+		d = minf(d, Marche._distance_segment(x, y, pts[i - 1], pts[i]))
+	return d
+
+func test_la_colonne_suit_le_trace_de_la_route() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	var lieux: Array = Marche.apercu(p.monde, id, "amiens").get("lieux", [])
+	var etapes: Array = Marche.armee(p.monde, id).etapes
+	verifier(etapes.size() > lieux.size(), "Étapes aux coudes du tracé : %d pour %d lieux" % [etapes.size(), lieux.size()])
+	var pire := 0.0
+	var n := 0
+	while Marche.en_marche(p.monde, id) and n < 64 * 20:
+		p.pas()
+		n += 1
+		var c := Marche.armee(p.monde, id)
+		var a: String = c.dernier
+		var b: String = Marche.prochain_lieu(p.monde, id)
+		if b != "" and a != b:
+			pire = maxf(pire, _ecart_au_trace(c.x, c.y, a, b))
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée :")
+	verifier(pire < 0.05, "La colonne s'écarte du tracé de %f km" % pire)
+
+func test_demi_tour_par_la_route() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	for _i in 64:
+		p.pas()
+	var avant := Marche.prochain_lieu(p.monde, id)
+	var depart: String = Marche.armee(p.monde, id).dernier
+	verifier(avant != "" and Marche.lieu(p.monde, id) == "", "En route après un jour")
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": depart}), "", "Demi-tour :")
+	var premiere: Dictionary = Marche.armee(p.monde, id).etapes[0]
+	verifier(premiere.type != "hors", "Le demi-tour reprend la route, pas les champs (%s)" % premiere.type)
+	_jusqu_a_l_arrivee(p, id, 64 * 10)
+	egal(Marche.lieu(p.monde, id), depart, "Revenue :")
+
+func test_deux_demi_tours_restent_sur_la_route() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	for _i in 64:
+		p.pas()
+	var depart: String = Marche.armee(p.monde, id).dernier
+	var plus_loin := Marche.prochain_lieu(p.monde, id)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": depart}), "", "Demi-tour :")
+	for _i in 8:
+		p.pas()
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": plus_loin}), "", "Second demi-tour :")
+	var premiere: Dictionary = Marche.armee(p.monde, id).etapes[0]
+	verifier(premiere.type != "hors", "Le second demi-tour reprend la route (%s)" % premiere.type)
