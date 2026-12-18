@@ -250,12 +250,12 @@ static func transfert(monde, a: String, b: String, val: int) -> int:
 
 # Force d'une couronne (pwForce) : ses régiments au prix de leur type, au prorata
 # des hommes présents, et 60 × (1 + taille) par ville tenue.
-static var _forces := {}   # mémoire d'un jour : {cle: "monde|jour", s: force}
+# Pendant mois() seulement, les forces sont calculées une fois (rien ne bouge alors).
+static var _forces = null
 
 static func force(monde, s: String) -> float:
-	var cle_jour := "%d|%d|%d" % [monde.get_instance_id(), int(monde.etat.get("diplomatie", {}).get("jour", 0)), monde.tick]
-	if _forces.get("cle", "") != cle_jour:
-		_forces = {"cle": cle_jour}
+	if _forces == null:
+		return _force(monde, s)
 	if not _forces.has(s):
 		_forces[s] = _force(monde, s)
 	return _forces[s]
@@ -316,8 +316,9 @@ static func signer(monde, D, a: String, b: String, c: Dictionary) -> String:
 	if c.neutre:
 		_retirer(e, a, b)
 		_retirer(e, b, a)
-	souvenir(e, b, a, T.SV_DON if c.don else T.SV_RATIFIE, 4 + mini(14, c.don / 10.0), 4)
-	D._noter(e, T.TR_SIGNE % [T.le(a), T.le(b), c.mois])
+	souvenir(e, b, a, T.SV_DON if c.don else T.SV_RATIFIE, 4 + minf(14.0, c.don / 10.0), 4)
+	if D.joue_par_un_joueur(e, a) or D.joue_par_un_joueur(e, b):
+		D._noter(e, T.TR_SIGNE % [T.le(a), T.le(b), c.mois])
 	return ""
 
 # Fin d'un traité ; « faute » : par la faute de a (souvenir amer, défaut du débiteur).
@@ -331,11 +332,11 @@ static func rompre(e: Dictionary, D, a: String, b: String, motif: String, faute 
 	if faute:
 		souvenir(e, b, a, motif, -30, -36, 3600)
 		if int(t.reste) and a == debiteur(t):
-			co(e).defauts[a] = e.jour + DEFAUT
 			var r: Array = co(e).get("a_regler", [])
 			r.append({"de": a, "a": b, "n": int(t.reste)})
 			co(e)["a_regler"] = r
-	D._noter(e, "%s : %s et %s" % [motif, T.le(a), T.le(b)])
+	if D.joue_par_un_joueur(e, a) or D.joue_par_un_joueur(e, b):
+		D._noter(e, "%s : %s et %s" % [motif, T.le(a), T.le(b)])
 
 # a propose c à b. Rend "" (offre faite ou traité signé) ou la raison du refus.
 static func proposer(monde, D, a: String, b: String, c) -> String:
@@ -464,7 +465,8 @@ static func changement(e: Dictionary, D, a: String, b: String, v: String, avant:
 # ---------- propositions de l'ordinateur à une couronne jouée ----------
 
 static func proposer_au_joueur(e: Dictionary, de: String, a: String, k: String, vs := "", ligue := false, termes := {}) -> void:
-	var l: Array = co(e).propositions.filter(func(p): return not (p.de == de and p.a == a and p.k == k and p.get("vs", "") == vs))
+	var l: Array = co(e).propositions.filter(func(p): return not (p.a == a and p.k == k and p.get("vs", "") == vs \
+		and (k == "appel" or p.de == de)))
 	co(e).numero += 1
 	l.append({"id": co(e).numero, "de": de, "a": a, "k": k, "vs": vs, "ligue": ligue, "termes": termes, "fin": e.jour + OFFRE})
 	co(e).propositions = l
@@ -518,6 +520,8 @@ static func mois(monde, D) -> void:
 	if c.dernier >= d:
 		return
 	c.dernier = d
+	_forces = {}
+	var P: Array = D.COURONNES.filter(func(s): return not monde.etat.has("carte") or not Carte.lieux_de(monde, s).is_empty())
 	c.offres = c.offres.filter(func(x): return x.fin > d and not D.en_guerre(e, x.a, x.b))
 	c.propositions = c.propositions.filter(func(x): return x.fin > d)
 	for k in c.memoire.keys():
@@ -525,8 +529,8 @@ static func mois(monde, D) -> void:
 		if c.memoire[k].is_empty():
 			c.memoire.erase(k)
 	for k in c.ligues.keys():
-		c.ligues[k] = c.ligues[k].filter(func(s): return not neutre(e, s, k) and D.relation(e, s, k) != "allie")
-		if c.ligues[k].is_empty():
+		c.ligues[k] = c.ligues[k].filter(func(s): return P.has(s) and not neutre(e, s, k) and D.relation(e, s, k) != "allie")
+		if c.ligues[k].is_empty() or not P.has(k):
 			c.ligues.erase(k)
 	_reglements(monde, D, d)
 	for k in c.ambassades.keys():
@@ -542,16 +546,18 @@ static func mois(monde, D) -> void:
 	for s in D.COURONNES:
 		if not c.temperament.has(s):
 			c.temperament[s] = monde.hasard.entier(-5, 5)
-	for s in D.COURONNES:
+	for s in P:
 		if not D.joue_par_un_joueur(e, s):
-			_strategie(monde, D, s, d)
+			_strategie(monde, D, s, d, P)
 			_ordinateur(monde, D, s, d)
+	_forces = null
 
 # Remboursements dus par un débiteur fautif, puis règlement de chaque traité.
 static func regler_dettes(monde) -> void:
 	var c := co(monde.etat.diplomatie)
 	for r in c.get("a_regler", []):
-		transfert(monde, r.de, r.a, int(r.n))
+		if transfert(monde, r.de, r.a, int(r.n)) < int(r.n):
+			c.defauts[r.de] = int(monde.etat.diplomatie.jour) + DEFAUT
 	c.erase("a_regler")
 
 static func _reglements(monde, D, d: int) -> void:
@@ -579,10 +585,12 @@ static func _reglements(monde, D, d: int) -> void:
 			rompre(e, D, t.a, t.b, T.TR_ECHEANCE, false)
 
 # Ligues, embargos et audiences d'une cour de l'ordinateur (strategie du bloc 171).
-static func _strategie(monde, D, a: String, d: int) -> void:
+# Sans marchés branchés, dépendance et exposition valent 0 : pas de livraisons
+# proposées sur pénurie, et l'accord commercial ne vient que des cours « ports ».
+static func _strategie(monde, D, a: String, d: int, P: Array) -> void:
 	var e: Dictionary = monde.etat.diplomatie
 	var cotes := {}
-	for b in D.COURONNES:
+	for b in P:
 		if b != a:
 			cotes[b] = regard(monde, D, a, b)
 	for b in cotes:

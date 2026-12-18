@@ -206,6 +206,15 @@ func test_paix_proposee() -> void:
 	egal(D.treve(e, "fra", "esp"), 720 + D.TREVE, "Trêve de cinq ans")
 	egal(e.traites[0][1], "Paix entre la France et le Portugal", "Dernier traité")
 
+func test_paix_blanche_au_plus_faible() -> void:
+	var m = _monde()
+	var e: Dictionary = m.etat.diplomatie
+	_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "dan"})
+	e.jour = 720
+	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "dan"}), "")
+	verifier(not D.en_guerre(e, "fra", "dan"), "Le Danemark, plus faible, accepte la paix blanche après deux ans")
+	egal(e.traites[0][1], "Paix entre la France et le Danemark : chacun garde ce qu'il tient", "Termes notés")
+
 func test_refus_des_commandes() -> void:
 	var m = _monde()
 	m.etat.diplomatie.maitres["fra"] = "joueur1"
