@@ -152,3 +152,21 @@ func test_vainqueur_assiege() -> void:
 		p.pas()
 		n += 1
 	verifier(not p.monde.DOMAINES["sieges"].siege(p.monde, "reims").is_empty(), "Le siège de Reims s'ouvre")
+
+# Le conseil lit les deux armées, leur composition, les chances ; le rapport dit les suites.
+func test_lecture_conseil_et_suites() -> void:
+	var LB = load("res://affichage/lecture_bataille.gd")
+	var p := _partie()
+	var a := Troupes.creer_armee(p.monde, "fra", "Armée de Champagne", "reims", {"mousquet": 2, "piquiers": 1})
+	var e := Troupes.creer_armee(p.monde, "esp", "Tercio de Naples", "reims", {"tercio": 1})
+	p.pas()
+	var inst := Bataille.ouvrir(p.monde, [[a], [e]])
+	var c: Dictionary = LB.conseil(p.monde, inst, 1)
+	egal(c.attaque, false, "Le camp 1 défend :")
+	egal(c.camps[0].armees, ["Tercio de Naples"], "Mon armée d'abord :")
+	egal(c.camps[1].compo, ["2 × Mousquetaires", "1 × Piquiers"], "Composition adverse :")
+	verifier(c.chances != "" and c.date != "", "Chances et date lues")
+	Bataille.en_cours(p.monde).append(inst)
+	var j := Bataille.retraite(p.monde, inst, 1)
+	var s: String = LB.consequences(p.monde, j)
+	verifier(s.contains("Retraite") and s.contains("Tercio de Naples"), "Suites : " + s)

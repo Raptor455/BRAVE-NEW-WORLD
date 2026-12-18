@@ -59,3 +59,55 @@ static func bilan(inst: Dictionary, camp: int) -> Dictionary:
 				r.deroute += float(u.hommes)
 	r["pertes"] = r.engages - r.restants
 	return r
+
+const Bataille = preload("res://simulation/bataille.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
+
+# Ce que montre le conseil de combat (bloc 027, openBattle) pour le camp `moi`
+# (0 ou 1) : {date, attaque (vrai si moi attaque), nature, chances (mot), part (0-1),
+# camps: [{armees: [noms], compo: ["n × type"], hommes}] dans l'ordre [moi, l'autre]}.
+static func conseil(monde, inst: Dictionary, moi: int) -> Dictionary:
+	var p := Bataille.chances(monde, inst)
+	var part := p if moi == 0 else 1.0 - p
+	var mot: String = TB.chances_tres_bonnes if part > 0.75 else (TB.chances_bonnes if part > 0.55 else
+		(TB.chances_egales if part > 0.45 else (TB.chances_mauvaises if part > 0.25 else TB.chances_tres_mauvaises)))
+	var camps := []
+	for c in [moi, 1 - moi]:
+		var noms := []
+		for aid in inst.ids[c]:
+			var a := Troupes.armee(monde, str(aid))
+			if not a.is_empty():
+				noms.append(str(a.nom))
+		var n := {}
+		var ordre := []
+		for f in regiments(inst, c):
+			var nom := str(Types.Textes.NOMS.get(f.type, f.type))
+			if not n.has(nom):
+				ordre.append(nom)
+			n[nom] = int(n.get(nom, 0)) + 1
+		camps.append({"armees": noms, "compo": ordre.map(func(x): return TB.compo % [n[x], x]),
+			"hommes": bilan(inst, c).restants})
+	return {"date": Temps.texte_date(float(inst.jour)), "attaque": moi == 0, "chances": mot, "part": part,
+		"nature": str(TB.natures.get(str(inst.get("nature", "plaine")), "")), "camps": camps}
+
+# Phrase de suite d'une bataille finie (bloc 023 et registre) : replis, redditions, anéantissements.
+static func consequences(monde, e: Dictionary) -> String:
+	var r := []
+	for aid in e.get("replis", {}):
+		var v := str(e.replis[aid])
+		var nom := ""
+		for c in 2:
+			var k: int = e.armees[c].find(aid)
+			if k >= 0 and e.has("noms") and k < e.noms[c].size():
+				nom = str(e.noms[c][k])
+		if nom == "":
+			continue
+		match v:
+			"rendue": r.append(TB.suite_rendue % nom)
+			"aneantie": r.append(TB.suite_aneantie % nom)
+			"": pass
+			_: r.append(TB.suite_repli % [nom, str(Carte.lieu(v).get("nom", v))])
+	if str(e.get("issue", "")) == "retraite":
+		r.push_front(TB.suite_retraite)
+	return " ".join(r)
