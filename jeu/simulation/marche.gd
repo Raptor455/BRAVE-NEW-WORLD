@@ -288,7 +288,6 @@ static func marcher(monde, id: String, vers) -> void:
 	var c := armee(monde, id)
 	var it := _itineraire(monde, id, vers)
 	c.etapes = it.etapes
-	c.lieu = ""
 	var en_route: Array = monde.etat["marche"].en_route
 	if not en_route.has(id):
 		en_route.append(id)
@@ -380,12 +379,18 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 	if r == "bloquee":
 		Troupes._avis(monde, Troupes.armee(monde, id).camp, TEXTES.bloquee % Troupes.armee(monde, id).nom)
 	# Arrêtée pile sur le dernier lieu atteint (arrivée, ou neige au pied d'un col) : elle s'y tient.
-	# Arrivée à un point libre : elle campe en rase campagne (lieu "").
-	if r != "en_route":
-		if franchies > 0 and avant[franchies - 1].vers == "":
-			c.lieu = ""
-		elif r == "arrivee" or franchies > 0 or c.lieu != "":
-			c.lieu = c.dernier
+	# Arrivée à un point libre : elle campe en rase campagne (lieu ""), et son
+	# dernier lieu devient le lieu du réseau le plus proche, pour ceux qui lisent
+	# où elle est (troupes, lignes, repli).
+	if r == "en_route":
+		c.lieu = ""
+	elif franchies > 0 and avant[franchies - 1].vers == "":
+		c.lieu = ""
+		var pres := _acces(c.x, c.y)
+		if not pres.is_empty():
+			c.dernier = pres[0][1]
+	elif r == "arrivee" or franchies > 0 or c.lieu != "":
+		c.lieu = c.dernier
 	c.erase("suivant")
 
 static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
@@ -450,12 +455,46 @@ static func _lieux_du_reseau() -> Array:
 				_noeuds.append([i, float(f.x), float(f.y)])
 	return _noeuds
 
+# Numéro du réseau (composante reliée par terre) de chaque lieu.
+static var _reseaux := {}
+
+static func _reseau(id: String) -> int:
+	if _reseaux.is_empty():
+		var n := 0
+		for depart in _lieux_du_reseau():
+			if _reseaux.has(depart[0]):
+				continue
+			n += 1
+			var pile := [depart[0]]
+			_reseaux[depart[0]] = n
+			while not pile.is_empty():
+				for v in Carte.voisins(pile.pop_back()):
+					if not _reseaux.has(v):
+						_reseaux[v] = n
+						pile.append(v)
+	return _reseaux.get(id, 0)
+
+# Chemins déjà cherchés (données fixes de la carte : rien ici ne va dans la sauvegarde).
+static var _chemins := {}
+
+static func _chemin(a: String, b: String) -> Dictionary:
+	var k := a + "|" + b
+	if not _chemins.has(k):
+		if _chemins.size() > 4000:
+			_chemins.clear()
+		_chemins[k] = Carte.chemin(a, b)
+	return _chemins[k]
+
 # Par où un point libre rejoint les routes : les lieux les plus proches que
 # l'on atteint sans traverser la mer, [[km, id]…] du plus près au plus loin.
 # « tenus » : lieux gardés d'office (les deux bouts du tronçon où l'armée s'est arrêtée).
-static func _acces(x: float, y: float, tenus: Array = []) -> Array:
+# « reseaux » : si non vide, seuls les lieux de ces réseaux comptent (ceux du départ).
+# « mouille » : le point lui-même touche l'eau (rivage), la mer ne compte pas à son abord.
+static func _acces(x: float, y: float, tenus: Array = [], reseaux: Array = [], mouille := false) -> Array:
 	var proches := []
 	for n in _lieux_du_reseau():
+		if not reseaux.is_empty() and not reseaux.has(_reseau(n[0])):
+			continue
 		var d := sqrt(pow(n[1] - x, 2) + pow(n[2] - y, 2))
 		if d <= ACCES_KM or tenus.has(n[0]):
 			proches.append([d, n[0]])
@@ -466,7 +505,7 @@ static func _acces(x: float, y: float, tenus: Array = []) -> Array:
 		var f := Carte.lieu(p[1])
 		if tenus.has(p[1]):
 			r.append(p)
-		elif libres < ACCES_MAX and not mer_entre(x, y, f.x, f.y, false, true):
+		elif libres < ACCES_MAX and not mer_entre(x, y, f.x, f.y, mouille, true):
 			r.append(p)
 			libres += 1
 	return r
@@ -479,10 +518,19 @@ static func _etape_hors(x: float, y: float, vers: String) -> Dictionary:
 # les routes, puis hors route jusqu'au point ; ou tout droit à travers champs
 # si c'est plus court. La mer ne se traverse pas. Entre deux lieux, on suit
 # toujours les routes. En route, l'armée peut finir son tronçon ou le quitter.
+# Le dernier calcul est gardé : un ordre le demande deux fois (refus, puis exécution).
+static var _garde := {"cle": "", "trajet": {}}
+
 static func _itineraire(monde, id: String, vers) -> Dictionary:
 	var c := _entree(monde, id)
 	if c.is_empty():
 		return {"refus": TEXTES.inconnue}
+	var cle := var_to_str([vers, c])
+	if _garde.cle != cle:
+		_garde = {"cle": cle, "trajet": _chercher(c, vers)}
+	return _garde.trajet.duplicate(true)
+
+static func _chercher(c: Dictionary, vers) -> Dictionary:
 	var but := ""
 	var bx := 0.0
 	var by := 0.0
@@ -504,6 +552,7 @@ static func _itineraire(monde, id: String, vers) -> Dictionary:
 			return {"refus": TEXTES.deja_la}
 	else:
 		return {"refus": TEXTES.mal_formee}
+	var mouille: bool = c.lieu == "" and Grille.en_mer(c.x, c.y)
 	# Départs : [coût, lieu, étapes pour y être, km réels].
 	var departs := []
 	if c.lieu != "":
@@ -513,8 +562,8 @@ static func _itineraire(monde, id: String, vers) -> Dictionary:
 			var e: Dictionary = c.etapes[0].duplicate()
 			var reste: float = sqrt(pow(e.x - c.x, 2) + pow(e.y - c.y, 2)) * e.detour
 			departs.append([reste, e.vers, [e], reste])
-		var tenus := [c.dernier, c.suivant] if c.has("suivant") else []
-		for p in _acces(c.x, c.y, tenus):
+		var tenus := [c.dernier, c.suivant] if c.get("suivant", "") != "" else []
+		for p in _acces(c.x, c.y, tenus, [], mouille):
 			var f := Carte.lieu(p[1])
 			departs.append([p[0] * COUT_HORS, p[1], [_etape_hors(float(f.x), float(f.y), p[1])], p[0]])
 	# Arrivées : [coût, lieu, étape finale ou rien, km réels].
@@ -522,17 +571,23 @@ static func _itineraire(monde, id: String, vers) -> Dictionary:
 	if but != "":
 		arrivees.append([0.0, but, [], 0.0])
 	else:
-		for p in _acces(bx, by):
+		var reseaux := []
+		for d in departs:
+			if not reseaux.has(_reseau(d[1])):
+				reseaux.append(_reseau(d[1]))
+		for p in _acces(bx, by, [], reseaux):
 			arrivees.append([p[0] * COUT_HORS, p[1], [_etape_hors(bx, by, "")], p[0]])
 	var paires := []
+	# Borne basse du coût : la route fait au moins 0,9 fois la ligne droite.
 	for d in departs:
 		for a in arrivees:
-			paires.append([d[0] + a[0] + Carte.distance(d[1], a[1]), d[1], a[1], d, a])
+			if _reseau(d[1]) == _reseau(a[1]):
+				paires.append([d[0] + a[0] + 0.9 * Carte.distance(d[1], a[1]), d[1], a[1], d, a])
 	paires.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and (p[1] < q[1] or (p[1] == q[1] and p[2] < q[2]))))
 	var meilleur := {}
 	var cout := INF
 	# Tout droit, à travers champs, quand un des deux bouts n'est pas un lieu.
-	if (c.lieu == "" or but == "") and not mer_entre(c.x, c.y, bx, by, c.lieu != "", but != ""):
+	if (c.lieu == "" or but == "") and not mer_entre(c.x, c.y, bx, by, c.lieu != "" or mouille, but != ""):
 		var droit := sqrt(pow(bx - c.x, 2) + pow(by - c.y, 2))
 		cout = droit * COUT_HORS
 		meilleur = {"etapes": [_etape_hors(bx, by, but)], "lieux": [but] if but != "" else [], "km": droit}
@@ -546,7 +601,7 @@ static func _itineraire(monde, id: String, vers) -> Dictionary:
 		var km: float = d[3] + a[3]
 		var total: float = d[0] + a[0]
 		if d[1] != a[1]:
-			var ch := Carte.chemin(d[1], a[1])
+			var ch := _chemin(d[1], a[1])
 			if ch.is_empty():
 				continue
 			total += float(ch.km)

@@ -250,7 +250,9 @@ func test_de_la_ville_au_point_libre_et_retour() -> void:
 	egal(Marche.position(p.monde, id), but, "Arrivée au point :")
 	egal(Marche.lieu(p.monde, id), "", "En rase campagne :")
 	egal(Marche.en_marche(p.monde, id), false, "Arrêtée :")
-	verifier(Marche.dernier_lieu(p.monde, id) != "paris", "Dernier lieu traversé noté")
+	var pres: String = Marche.dernier_lieu(p.monde, id)
+	verifier(pres != "paris" and sqrt(pow(Carte.lieu(pres).x - but[0], 2) + pow(Carte.lieu(pres).y - but[1], 2)) < 30.0,
+		"Dernier lieu = lieu voisin du camp (%s)" % pres)
 	# Sauvegardée en rase campagne, elle se recharge au même point et repart vers une ville.
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	egal(r.get("refus", ""), "", "Rechargement :")
@@ -313,3 +315,15 @@ func test_quitter_la_route_en_chemin() -> void:
 	_jusqu_a_l_arrivee(p, id, 64 * 5)
 	egal(Marche.position(p.monde, id), but, "Arrivée à côté de la route :")
 	egal(Marche.fatigue(p.monde, id) >= 8.0, true, "Fatigue gardée :")
+
+func test_deux_ordres_sans_pas_entre_eux() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	Marche.marcher(p.monde, id, "amiens")
+	egal(Marche.lieu(p.monde, id), "paris", "Pas encore partie :")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "paris"), Marche.TEXTES.deja_la, "Contre-ordre vers la ville non quittée :")
+	var a := Marche.apercu(p.monde, id, "amiens")
+	egal(a.points[0] != a.points[1], true, "Pas d'étape de longueur nulle :")
+	p.pas()
+	egal(Marche.lieu(p.monde, id), "", "Partie :")
