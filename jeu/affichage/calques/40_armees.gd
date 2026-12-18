@@ -12,6 +12,7 @@ const L = preload("res://affichage/lecture_armees.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Atlas = preload("res://atlas_militaire.gd")
+const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes.gd").T
 const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
@@ -83,14 +84,19 @@ func _process(dt: float) -> void:
 		_vue = vue
 		queue_redraw()
 
+func _connue(a: Dictionary) -> bool:
+	var geo = terrain.get("geo") if terrain != null else null
+	return a.camp == camp or geo == null or not geo.disponibles or geo.revele(Geo.km(a.p))
+
 # Relit l'état. Rend vrai si la liste à dessiner a changé (hors positions).
 func lire(monde, camp_du_joueur: String) -> bool:
 	var maintenant := Time.get_ticks_msec()
 	_pas = monde.tick
 	_lu = maintenant
 	camp = camp_du_joueur
-	armees = L.armees(monde, camp)
-	flottes = L.flottes(monde)
+	# Comme l'ancien jeu : les armées et flottes des autres camps ne se voient pas dans l'inconnu.
+	armees = L.armees(monde, camp).filter(_connue)
+	flottes = L.flottes(monde).filter(_connue)
 	tempetes = Lecture.tempetes(monde)
 	var presents := {}
 	for a in armees + flottes:
