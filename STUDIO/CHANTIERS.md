@@ -33,7 +33,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-COM · Commerce, zones et routes | `commerce.gd` (simulation, commandes), `test_commerce.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
-| AF-6 · Habillage bleu nuit et or | `jeu/affichage/interface.gd`, `theme.gd`, `ecrans/fenetre.gd`, `textes.gd` | `claude/project-thread-iyiit5` | Claude | en cours |
+| AF-6 · Habillage bleu nuit et or | `jeu/affichage/interface.gd`, `theme.gd`, `textes.gd`, `ecrans/fenetre.gd`, `ecrans/compagnie.gd` (allure), `tests/test_affichage.gd` | `claude/project-thread-iyiit5` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

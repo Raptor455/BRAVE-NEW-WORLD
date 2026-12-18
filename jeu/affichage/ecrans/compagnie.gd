@@ -43,14 +43,16 @@ var _lieux := []
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Même écrin que les autres fenêtres (fenetre.gd) : cadre, double filet, rivets.
 	var volet := Panel.new()
-	volet.position = Vector2(0, HAUT)
-	volet.size = Vector2(LARGEUR, 900 - HAUT)
-	volet.add_theme_stylebox_override("panel", _style(Color(H.ARDOISE, 0.98), H.CUIVRE, 0, 0, 2, 0))
+	volet.position = Vector2(4, HAUT + 6)
+	volet.size = Vector2(LARGEUR - 6, 900 - HAUT - 12)
+	volet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	volet.draw.connect(func(): H.ecrin(volet, Rect2(Vector2.ZERO, volet.size)))
 	add_child(volet)
 	var boite := VBoxContainer.new()
-	boite.position = Vector2(18, 12)
-	boite.size = Vector2(LARGEUR - 36, 900 - HAUT - 24)
+	boite.position = Vector2(14, 10)
+	boite.size = Vector2(LARGEUR - 34, 900 - HAUT - 34)
 	boite.add_theme_constant_override("separation", 10)
 	volet.add_child(boite)
 
@@ -61,6 +63,7 @@ func _ready() -> void:
 	blason.custom_minimum_size = Vector2(44, 44)
 	tete.add_child(blason)
 	titre = _texte(24, ENCRE)
+	titre.add_theme_font_override("font", H.police("titre"))
 	titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titre.clip_text = true
 	tete.add_child(titre)
@@ -117,18 +120,15 @@ func rafraichir() -> void:
 		b.visible = not c.is_empty()
 	if c.is_empty():
 		titre.text = T.creation
-		blason.add_theme_stylebox_override("panel", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
+		blason.add_theme_stylebox_override("panel", _ecu(H.CASE, H.CUIVRE))
 		_creation()
 		return
 	champ_nom = null
 	titre.text = c.nom
-	blason.add_theme_stylebox_override("panel", _style(Color(c.couleurs[0]), Color(c.couleurs[1]), 5, 5, 5, 5))
+	blason.add_theme_stylebox_override("panel", _ecu(Color(c.couleurs[0]), Color(c.couleurs[1])))
 	for k in onglets:
 		var actif: bool = k == rubrique
-		onglets[k].add_theme_stylebox_override("normal", _style(OR if actif else CUIR_CLAIR, OR, 1, 1, 1, 1))
-		onglets[k].add_theme_stylebox_override("hover", _style(OR.lightened(0.1) if actif else CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))
-		onglets[k].add_theme_color_override("font_hover_color", CUIR if actif else PAPIER)
-		onglets[k].add_theme_color_override("font_color", CUIR if actif else PAPIER)
+		H.allumer(onglets[k], actif)
 	for r in vue.rubriques:
 		if r.cle == rubrique:
 			_montrer_rubrique(r)
@@ -264,15 +264,14 @@ func _bouton(texte: String, aide: String, taille: Vector2) -> Button:
 	b.tooltip_text = aide
 	b.custom_minimum_size = taille
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 18)
-	b.add_theme_stylebox_override("normal", _style(CUIR_CLAIR, OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("hover", _style(CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("pressed", _style(OR, OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("disabled", _style(Color(CUIR_CLAIR, 0.45), Color(OR, 0.35), 1, 1, 1, 1))
-	b.add_theme_color_override("font_color", PAPIER)
-	b.add_theme_color_override("font_hover_color", PAPIER)
-	b.add_theme_color_override("font_disabled_color", Color(PAPIER, 0.45))
+	H.habiller(b, 16)
 	return b
+
+# L'écu de la compagnie à ses couleurs, comme dans la barre du haut.
+static func _ecu(fond: Color, filet: Color) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = H.ecu(fond, filet)
+	return s
 
 func _texte(taille: int, couleur: Color) -> Label:
 	var l := Label.new()

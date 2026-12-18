@@ -170,8 +170,12 @@ func _creer(l) -> void:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if d.size() > 4:
 		c.add_theme_font_size_override("font_size", d[4])
-		if d[4] >= 20:      # intertitres : la police des titres
+		if d[4] >= 20:      # intertitres : la police des titres, un peu d'air au-dessus
 			c.add_theme_font_override("font", H.police("titre"))
+			var air := StyleBoxEmpty.new()
+			air.content_margin_top = 8
+			air.content_margin_left = 4
+			c.add_theme_stylebox_override("normal", air)
 	liste.add_child(c)
 
 # Bouton permanent : compté, grisé avec sa raison en infobulle quand il ne peut agir.

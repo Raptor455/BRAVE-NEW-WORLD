@@ -10,7 +10,7 @@ const T := {
 	"date_aide": "Date de la partie. Un jour passe en %s s à cette vitesse.",
 	"pause": "Pause",
 	"reprendre": "Reprendre",
-	"pause_aide": "Mettre en pause ou reprendre (Espace)",
+	"pause_aide": "%s (Espace)",
 	"vitesse_aide": "Vitesse %d sur 3 (touches 1, 2, 3, ou un clic sur la vitesse voulue)",
 	"en_pause": "En pause",
 	"en_marche": "En marche",

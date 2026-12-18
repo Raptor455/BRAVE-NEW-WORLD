@@ -36,6 +36,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if is_inside_tree():
 		get_window().theme = H.theme()
+
+func _exit_tree() -> void:
+	if get_window() != null and get_window().theme == H.theme():
+		get_window().theme = null
 	# Le décor est dessiné par _draw ; ces deux panneaux vides arrêtent les clics.
 	for r in [Rect2(0, 0, 1600, HAUT), ECRIN_CARTE]:
 		var arret := Panel.new()
@@ -53,8 +57,8 @@ func _ready() -> void:
 	blason.add_theme_color_override("icon_hover_color", Color(1.25, 1.25, 1.25))
 	nom = _texte(20, H.IVOIRE, "titre", Rect2(58, 5, 236, 28))
 	nom.clip_text = true
+	nom.mouse_filter = Control.MOUSE_FILTER_PASS
 	rang = _texte(11, H.OR, "gras", Rect2(59, 31, 236, 16))
-	rang.text = T.rang_compagnie if mode == "compagnie" else T.rang_couronne
 	_bouton("diplomatie", T.diplomatie, T.diplomatie_aide, false, Rect2(308, 8, 138, 36), "couronne")
 	_bouton("armees", T.armees, T.armees_aide, false, Rect2(450, 8, 116, 36), "batailles")
 	_bouton("journal", T.journal, T.journal_aide, false, Rect2(570, 8, 116, 36), "journal")
@@ -66,7 +70,7 @@ func _ready() -> void:
 	tresor.mouse_filter = Control.MOUSE_FILTER_PASS
 	allure = _texte(17, H.OR, "italique", Rect2(1180, 8, 122, 36))
 	allure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_bouton("pause", "", T.pause_aide, true, Rect2(1308, 8, 46, 36), "pause")
+	_bouton("pause", "", T.pause_aide % T.pause, true, Rect2(1308, 8, 46, 36), "pause")
 	# Les trois vitesses dans un seul bouton : un clic sur une case la choisit.
 	var v := _bouton("vitesse", "", "", true, Rect2(1360, 8, 174, 36))
 	for etat in ["normal", "hover", "pressed"]:
@@ -120,10 +124,10 @@ func _draw() -> void:
 # Met la barre à jour. « etat » vient de la scène : compagnie, date, pause, vitesse.
 func montrer(e: Dictionary) -> void:
 	var c: Dictionary = e.compagnie
-	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse]
+	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", "")]
 	if _vu.get("cle") != cle:
 		_vu["cle"] = cle
-		_styles(c, e.pause, e.vitesse)
+		_styles(c, e.pause, e.vitesse, str(e.get("nom_du_camp", "")))
 	date.text = e.date
 	_tresor(e.get("tresor", {}), str(e.get("nom_du_camp", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
@@ -149,12 +153,15 @@ static func nombre(v) -> String:
 		s = s.left(s.length() - 3)
 	return ("-" if n < 0 else "") + s + r
 
-func _styles(c: Dictionary, pause: bool, vitesse: int) -> void:
-	# L'écu prend les couleurs de la compagnie ; sans compagnie, celles du cabinet.
-	nom.text = T.sans_compagnie if c.is_empty() else c.nom
+func _styles(c: Dictionary, pause: bool, vitesse: int, camp := "") -> void:
+	# L'écu prend les couleurs de la compagnie ; sans compagnie, celles du cabinet,
+	# et le nom de la couronne jouée s'il y en a une.
+	nom.text = (camp if camp != "" else T.sans_compagnie) if c.is_empty() else c.nom
+	nom.tooltip_text = nom.text
+	rang.text = T.rang_couronne if c.is_empty() and camp != "" else T.rang_compagnie
 	blason.icon = H.ecu(H.CASE, H.CUIVRE) if c.is_empty() else H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1]))
 	H.allumer(boutons.pause, pause)
-	boutons.pause.tooltip_text = T.pause_aide
+	boutons.pause.tooltip_text = T.pause_aide % (T.reprendre if pause else T.pause)
 	allure.text = T.en_pause if pause else T.en_marche
 	# La vitesse choisie est pleine d'or quand le temps passe, cerclée d'or en pause.
 	for i in cases.size():
