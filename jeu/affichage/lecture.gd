@@ -13,8 +13,22 @@ const Temps = preload("res://simulation/temps.gd")
 const Calendrier = preload("res://calendrier.gd")
 const Horloge = preload("res://simulation/horloge.gd")
 const Compagnie = preload("res://simulation/compagnie.gd")
+const Economie = preload("res://simulation/economie.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Sieges = preload("res://simulation/sieges.gd")
+const Bataille = preload("res://simulation/bataille.gd")
+const Donnees = preload("res://simulation/donnees.gd")
+const T = preload("res://affichage/textes.gd").T
+const CouronnesLecture = preload("res://affichage/ecrans/couronnes_lecture.gd")
+
+# Rang d'un nom de lieu sur la carte (0 = capitale, toujours écrit).
+const RANG_TAILLE := {3: 0, 2: 1, 1: 2, 0: 3}
+const RANG_GENRE := {"ville": 2, "bourg": 3}
 
 static var _lieux := {}
+static var _noms := []
 
 # Même projection que geographie.gd (nord) : degrés vers la carte.
 static func vers_carte(lon: float, lat: float) -> Vector2:
@@ -49,25 +63,150 @@ static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
 			return c
 	return {}
 
-# Pions à dessiner : un par compagnie, à la position de son lieu.
-# Les armées s'ajouteront quand le domaine troupes sera branché.
+# Noms de lieux à écrire sur la carte : [{nom, p, rang}], du plus important
+# au moins important. Villes de lieux.json par taille, puis villes et bourgs
+# du réseau détaillé d'Europe (les villages restent dessinés sans nom).
+static func noms_de_lieux() -> Array:
+	if _noms.is_empty():
+		var d1 = JSON.parse_string(FileAccess.get_file_as_string(FICHIERS_LIEUX[0]))
+		var d2 = JSON.parse_string(FileAccess.get_file_as_string(FICHIERS_LIEUX[1]))
+		var vus := {}
+		for l in (d1.get("lieux", []) if d1 is Dictionary else []):
+			vus[l.id] = true
+			_noms.append({"nom": l.nom, "p": vers_carte(l.lon, l.lat), "rang": RANG_TAILLE.get(int(l.taille), 3)})
+		for l in (d2.get("lieux", []) if d2 is Dictionary else []):
+			if not vus.has(l.id) and RANG_GENRE.has(l.genre):
+				_noms.append({"nom": l.nom, "p": vers_carte(l.lon, l.lat), "rang": RANG_GENRE[l.genre]})
+		_noms.sort_custom(func(a, b): return a.rang < b.rang)
+	return _noms
+
+# Camp du joueur : sa compagnie en mode compagnie, sa couronne en mode couronne.
+static func camp_du_joueur(monde, joueur: String, mode := "compagnie") -> String:
+	if mode == "couronne":
+		return CouronnesLecture.couronne_du_joueur(monde, joueur)
+	return str(compagnie_du_joueur(monde, joueur).get("id", ""))
+
+# Or du camp, et les comptes du dernier mois clos s'il y en a un.
+static func tresor(monde, camp: String) -> Dictionary:
+	if camp == "":
+		return {}
+	return {"or": Economie.caisse(monde, camp), "comptes": Economie.comptes(monde, camp)}
+
+# Couleurs [fond, bord] d'un camp : compagnie, puissance, État neutre ou nation.
+static func couleurs_du_camp(monde, camp: String) -> Array:
+	var c: Dictionary = compagnies(monde).get(camp, {})
+	if not c.is_empty():
+		return [Color(c.couleurs[0]), Color(c.couleurs[1])]
+	var p: Dictionary = Donnees.lire("puissances")
+	for table in ["puissances", "etats_neutres"]:
+		var f: Dictionary = p.get(table, {}).get(camp, {})
+		if f.has("couleur"):
+			return [Color8(int(f.couleur[0]), int(f.couleur[1]), int(f.couleur[2])), Color("f1e2c0")]
+	return [Color("6b5a45"), Color("f1e2c0")]
+
+static func nom_du_camp(monde, camp: String) -> String:
+	var c: Dictionary = compagnies(monde).get(camp, {})
+	if not c.is_empty():
+		return str(c.nom)
+	var p: Dictionary = Donnees.lire("puissances")
+	for table in ["puissances", "etats_neutres"]:
+		if p.get(table, {}).has(camp):
+			return str(p[table][camp].nom)
+	return str(Donnees.lire("nations").get("nations", {}).get(camp, {}).get("nom", camp))
+
+# Position d'une armée sur la carte : suivie par la marche, sinon à son lieu.
+static func position_armee(monde, id: String) -> Vector2:
+	var xy: Array = Marche.position(monde, id)
+	if xy.size() == 2:
+		var ll: Array = Carte.lon_lat(xy[0], xy[1])
+		return vers_carte(ll[0], ll[1])
+	var l := lieu(Troupes.ou_est(monde, id))
+	return l.get("p", Vector2.INF)
+
+# Pions à dessiner : une armée de campagne par pion (pas les garnisons),
+# aux couleurs de son camp. L'armée d'une compagnie porte le nom de la compagnie ;
+# une compagnie sans armée est dessinée à son lieu.
 static func pions(monde) -> Array:
 	var liste := []
 	var toutes := compagnies(monde)
-	var ids := toutes.keys()
+	var avec_armee := {}
+	var ids := Troupes.armees(monde).keys()
 	ids.sort()
 	for id in ids:
+		var a: Dictionary = Troupes.armee(monde, id)
+		if a.get("place", false):
+			continue
+		var p := position_armee(monde, id)
+		if p == Vector2.INF:
+			continue
+		var camp := str(a.camp)
+		var co := couleurs_du_camp(monde, camp)
+		var c: Dictionary = toutes.get(camp, {})
+		if not c.is_empty():
+			avec_armee[camp] = true
+		liste.append({
+			"id": id, "genre": "armee", "camp": camp, "p": p,
+			"nom": str(c.get("nom", a.get("nom", id))), "joueur": str(c.get("joueur", "")),
+			"hommes": int(Troupes.effectif(monde, id)), "fond": co[0], "bord": co[1],
+		})
+	var cids := toutes.keys()
+	cids.sort()
+	for id in cids:
 		var c: Dictionary = toutes[id]
 		var l := lieu(str(c.get("lieu", "")))
-		if l.is_empty():
+		if avec_armee.has(id) or l.is_empty():
 			continue
 		var couleurs: Array = c.get("couleurs", ["#808080", "#ffffff"])
 		liste.append({
-			"id": id, "genre": "compagnie", "nom": str(c.get("nom", id)),
+			"id": id, "genre": "compagnie", "camp": id, "nom": str(c.get("nom", id)),
 			"p": l.p, "lieu": l.nom, "joueur": str(c.get("joueur", "")),
 			"fond": Color(couleurs[0]), "bord": Color(couleurs[1]),
 		})
 	return liste
+
+# Armées du camp, pour l'écran Armées : [{id, nom, hommes, moral, ou, vers, fatigue, regiments, general}].
+static func armees_du_camp(monde, camp: String) -> Array:
+	var liste := []
+	var ids := Troupes.armees(monde).keys()
+	ids.sort()
+	for id in ids:
+		var a: Dictionary = Troupes.armee(monde, id)
+		if str(a.camp) != camp:
+			continue
+		liste.append({
+			"id": id, "nom": str(a.get("nom", id)), "general": str(a.get("general", "")),
+			"hommes": int(Troupes.effectif(monde, id)), "moral": int(Troupes.moral(monde, id)),
+			"ou": str(lieu(Troupes.ou_est(monde, id)).get("nom", "")),
+			"vers": str(lieu(Marche.destination(monde, id)).get("nom", "")),
+			"fatigue": int(Marche.fatigue(monde, id)), "place": bool(a.get("place", false)),
+			"regiments": a.get("regiments", []).duplicate(true),
+		})
+	return liste
+
+# Nouvelles qui concernent le camp, les plus récentes d'abord : [{jour, texte}].
+# Domaines lus : économie, troupes, sièges, batailles, journal de la compagnie.
+static func nouvelles(monde, camp: String, combien := 60) -> Array:
+	var liste := []
+	if camp == "":
+		return liste
+	for d in ["economie", "troupes"]:
+		for n in monde.etat.get(d, {}).get("avis", []):
+			if str(n.get("camp", "")) == camp:
+				liste.append({"jour": float(n.jour), "texte": str(n.texte)})
+	for n in Sieges.avis(monde):
+		if camp in n.get("camps", []):
+			liste.append({"jour": float(n.jour), "texte": str(n.texte)})
+	for b in Bataille.journal(monde):
+		var i: int = b.get("camps", []).find(camp)
+		if i < 0:
+			continue
+		var issue: String = T.nulle if int(b.vainqueur) < 0 else (T.victoire if int(b.vainqueur) == i else T.defaite)
+		liste.append({"jour": float(b.jour), "texte": T.bataille % [nom_du_camp(monde, str(b.camps[1 - i])), issue,
+			int(b.pertes[i]), int(b.pertes[1 - i])]})
+	for n in compagnies(monde).get(camp, {}).get("journal", []):
+		liste.append({"jour": float(n[0]), "texte": str(n[1])})
+	liste.sort_custom(func(a, b): return a.jour > b.jour)
+	return liste.slice(0, combien)
 
 static func _a_fonction(script: Script, nom: String) -> bool:
 	for m in script.get_script_method_list():

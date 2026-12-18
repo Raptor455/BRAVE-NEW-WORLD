@@ -101,9 +101,30 @@ func montrer(e: Dictionary) -> void:
 		_vu["cle"] = cle
 		_styles(c, e.pause)
 	date.text = e.date
+	_tresor(e.get("tresor", {}), str(c.get("nom", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.text = "▸".repeat(e.vitesse)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
+
+func _tresor(t: Dictionary, qui: String) -> void:
+	if t.is_empty():
+		tresor.text = T.tresor_inconnu
+		tresor.tooltip_text = T.tresor_aide
+		return
+	tresor.text = T.tresor % nombre(t.or)
+	var m: Dictionary = t.get("comptes", {})
+	tresor.tooltip_text = T.tresor_sans_mois % qui if m.is_empty() else \
+		T.tresor_mois % [qui, nombre(m.get("recettes", 0)), nombre(m.get("depenses", 0)), nombre(m.get("solde", 0))]
+
+# 12345.6 -> « 12 346 » (espace fine insécable entre les milliers).
+static func nombre(v) -> String:
+	var n := roundi(float(v))
+	var s := str(absi(n))
+	var r := ""
+	while s.length() > 3:
+		r = "\u202f" + s.right(3) + r
+		s = s.left(s.length() - 3)
+	return ("-" if n < 0 else "") + s + r
 
 func _styles(c: Dictionary, pause: bool) -> void:
 	# Le blason prend les couleurs de la compagnie, qu'il soit actif ou grisé.
@@ -114,7 +135,6 @@ func _styles(c: Dictionary, pause: bool) -> void:
 	for etat in ["normal", "disabled", "pressed"]:
 		blason.add_theme_stylebox_override(etat, _style(fond, bord, epaisseur, epaisseur, epaisseur, epaisseur))
 	blason.add_theme_stylebox_override("hover", _style(fond.lightened(0.15), bord, epaisseur, epaisseur, epaisseur, epaisseur))
-	tresor.text = T.tresor_inconnu
 	boutons.pause.text = T.reprendre if pause else T.pause
 	boutons.pause.add_theme_stylebox_override("normal", _style(OR if pause else CUIR_CLAIR, OR, 1, 1, 1, 1))
 	boutons.pause.add_theme_color_override("font_color", CUIR if pause else PAPIER)

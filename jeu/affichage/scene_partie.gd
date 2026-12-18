@@ -10,6 +10,7 @@ const Pilote = preload("res://affichage/pilote.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Pions = preload("res://affichage/pions.gd")
+const Noms = preload("res://affichage/noms.gd")
 const T = preload("res://affichage/textes.gd").T
 
 const ZOOM_DEPART := 3.0
@@ -20,6 +21,7 @@ const PAS_ZOOM := 1.45
 var pilote := Pilote.new()
 var terrain := Carte.new()
 var pions := Pions.new()
+var noms := Noms.new()
 var interface := Interface.new()
 var _glisse := false
 var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
@@ -37,6 +39,9 @@ func _ready() -> void:
 		erreur.position = Vector2(175, 320)
 		erreur.add_theme_font_size_override("font_size", 25)
 		add_child(erreur)
+	noms.terrain = terrain
+	noms.pions = pions
+	add_child(noms)
 	pions.terrain = terrain
 	pions.joueur = pilote.joueur
 	add_child(pions)
@@ -70,6 +75,7 @@ func rafraichir() -> void:
 	var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
 	interface.montrer({
 		"compagnie": c,
+		"tresor": Lecture.tresor(monde, Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)),
 		"date": Lecture.date(monde),
 		"pause": pilote.horloge.en_pause,
 		"vitesse": pilote.vitesse(),
