@@ -27,6 +27,7 @@ const TM := {
 
 # Ordre d'affichage ; seules les fenêtres dont la scène existe sont montrées.
 const FENETRES := [
+	["depart", "Nouvelle partie", "Jouer une puissance ou un capitaine, choisir la difficulté (F4)."],
 	["colonies", "Colonies", "Vos établissements d'Amérique : fonder, ravitailler, fortifier."],
 	["nations", "Nations amérindiennes", "Peuples voisins, accords, tension et commerce."],
 	["commerce", "Commerce", "Zones commerciales, routes et convois."],

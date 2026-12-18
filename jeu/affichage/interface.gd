@@ -29,6 +29,7 @@ var avis: Label
 var _fin_avis := 0.0
 var _clic_vitesse := -1.0   # abscisse du dernier clic dans le bouton des vitesses
 var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
+var _actifs := {}   # boutons toujours actifs (pause, vitesse, zoom)
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
 func _ready() -> void:
@@ -124,6 +125,8 @@ func _draw() -> void:
 
 # Met la barre à jour. « etat » vient de la scène : compagnie, date, pause, vitesse.
 func montrer(e: Dictionary) -> void:
+	if e.get("mode", mode) != mode:
+		changer_mode(str(e.mode))
 	var c: Dictionary = e.compagnie
 	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", "")]
 	if _vu.get("cle") != cle:
@@ -133,6 +136,14 @@ func montrer(e: Dictionary) -> void:
 	_tresor(e.get("tresor", {}), str(e.get("nom_du_camp", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
+
+# Le joueur passe de la compagnie à la couronne (ou l'inverse) : les boutons
+# s'allument selon les écrans de ce mode (G = Compagnie ou Gouvernement).
+func changer_mode(m: String) -> void:
+	mode = m
+	_vu.clear()
+	for cle in boutons:
+		boutons[cle].disabled = not (_actifs.get(cle, false) or ResourceLoader.exists(chemin_ecran(cle, mode)))
 
 func _tresor(t: Dictionary, qui: String) -> void:
 	if t.is_empty():
@@ -215,6 +226,7 @@ func _bouton(cle: String, texte: String, aide: String, actif: bool, r: Rect2, si
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_NONE
 	# Un bouton d'écran s'allume dès que la scène de l'écran existe.
+	_actifs[cle] = actif
 	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle, mode)))
 	H.habiller(b, 15, signe)
 	if texte == "":

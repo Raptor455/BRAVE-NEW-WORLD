@@ -17,6 +17,7 @@ const Hasard = preload("res://simulation/hasard.gd")
 
 # Ordre fixe des domaines à chaque pas. Fichier tenu par l'intégration.
 const DOMAINES := {
+	"depart": preload("res://simulation/depart.gd"),
 	"temps": preload("res://simulation/temps.gd"),
 	"carte": preload("res://simulation/carte.gd"),
 	"diplomatie": preload("res://simulation/diplomatie.gd"),

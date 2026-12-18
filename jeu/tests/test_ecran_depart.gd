@@ -1,0 +1,83 @@
+extends "res://tests/cas.gd"
+
+# Écran de départ : jouer une puissance (mode pays) ou un capitaine, avec la
+# difficulté ; une nouvelle partie remplace celle en cours ; le mode suit l'état.
+
+const Pilote = preload("res://affichage/pilote.gd")
+const Depart = preload("res://affichage/ecrans/depart.tscn")
+const ReglesDepart = preload("res://simulation/depart.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+
+func _ecran(pilote):
+	var e = Depart.instantiate()
+	e.pilote = pilote
+	(Engine.get_main_loop() as SceneTree).root.add_child(e)
+	return e
+
+func test_jouer_une_puissance() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.demarrer(false)
+	egal(pilote.mode, "compagnie", "Mode avant le choix :")
+	var e = _ecran(pilote)
+	e.agir("pays:esp")
+	e.agir("dif:difficile")
+	e.agir("commencer")
+	egal(pilote.mode, "couronne", "Mode après le départ :")
+	egal(pilote.Couronne.puissance_du_joueur(pilote.partie.monde, pilote.joueur), "esp", "Couronne prise :")
+	egal(ReglesDepart.difficulte(pilote.partie.monde), "difficile", "Difficulté :")
+	verifier(pilote.horloge.en_pause, "La partie part en pause")
+
+func test_capitaine_ouvre_le_formulaire() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.demarrer(false)
+	var e = _ecran(pilote)
+	var ouverts := []
+	e.ouvrir.connect(func(n): ouverts.append(n))
+	e.agir("mode:capitaine")
+	e.agir("commencer")
+	egal(pilote.mode, "compagnie", "Mode capitaine :")
+	egal(ouverts, ["gouvernement"], "Écran ouvert ensuite :")
+
+func test_quebec_grise() -> void:
+	var e = _ecran(Pilote.new(1607))
+	e.agir("mode:quebec")
+	egal(e.mode, "couronne", "Québec guidé reste fermé :")
+	verifier(e.message != "", "Un avis dit qui l'apporte")
+	e.free()
+
+func test_nouvelle_partie_apres_confirmation() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.demarrer()
+	pilote.partie.jouer(64)
+	var ancienne = pilote.partie
+	var e = _ecran(pilote)
+	egal(e.mode, "capitaine", "Une partie de capitaine rouvre sur Capitaine :")
+	e.agir("mode:couronne")
+	e.agir("pays:ang")
+	e.agir("commencer")
+	verifier(e.confirmer, "Confirmation demandée quand une partie est en cours")
+	verifier(pilote.partie == ancienne, "Rien ne change avant la confirmation")
+	e.agir("valider")
+	verifier(pilote.partie != ancienne, "Partie remplacée")
+	egal(pilote.partie.monde.tick, 0, "Nouvelle partie au premier pas :")
+	egal(pilote.mode, "couronne", "Angleterre jouée :")
+
+func test_mode_suit_la_sauvegarde() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.demarrer(false)
+	pilote.commencer("couronne", "fra", "facile")
+	var texte := Sauvegarde.en_texte(pilote.partie)
+	pilote.nouvelle_partie()
+	egal(pilote.mode, "compagnie", "Partie neuve :")
+	var r := Sauvegarde.depuis_texte(texte)
+	pilote.partie = r.partie
+	egal(pilote.mode, "couronne", "Mode relu de la sauvegarde :")
+	egal(ReglesDepart.difficulte(pilote.partie.monde), "facile", "Difficulté relue :")
+
+func test_ancienne_sauvegarde_en_normal() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.partie.monde.etat.erase("depart")
+	egal(ReglesDepart.difficulte(pilote.partie.monde), "normal", "Sans domaine départ :")
+	egal(pilote.envoyer("choisir_difficulte", {"niveau": "facile"}), "", "Choix accepté :")
+	egal(ReglesDepart.difficulte(pilote.partie.monde), "facile", "Difficulté posée :")
+	verifier(pilote.envoyer("choisir_difficulte", {"niveau": "extreme"}) != "", "Niveau inconnu refusé")

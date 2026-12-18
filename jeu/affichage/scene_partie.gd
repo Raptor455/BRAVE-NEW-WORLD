@@ -12,6 +12,7 @@ const Interface = preload("res://affichage/interface.gd")
 const Pions = preload("res://affichage/pions.gd")
 const Noms = preload("res://affichage/noms.gd")
 const T = preload("res://affichage/textes.gd").T
+const TD = preload("res://affichage/textes_depart.gd").T
 
 const ZOOM_DEPART := 3.0
 const EUROPE := Vector2(0, 0)     # Paris, centre des coordonnées de la carte
@@ -26,7 +27,9 @@ var interface := Interface.new()
 var _glisse := false
 var _appui := Vector2.INF   # où le bouton gauche a été pressé (un clic, pas un glissé)
 var _pions_lus := -1000
-var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
+var _camp_vu := ""   # dernier camp du joueur (compagnie ou couronne) sur lequel la carte s'est centrée
+var _partie_vue = null   # partie affichée : une nouvelle partie ou un chargement remet la scène à zéro
+const ZOOM_COURONNE := 1.1
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
 var _batailles_vues := {}  # clés des batailles déjà annoncées
@@ -55,23 +58,30 @@ func _ready() -> void:
 	interface.mode = pilote.mode
 	calque.add_child(interface)
 	interface.action.connect(agir)
-	# Avec l'écran Compagnie, c'est lui qui crée la compagnie (formulaire).
+	# Au lancement, l'écran de départ choisit une puissance ou un capitaine ;
+	# sans lui, l'écran Compagnie crée la compagnie (formulaire).
+	var choix := ResourceLoader.exists(Interface.chemin_ecran("depart"))
 	var formulaire := ResourceLoader.exists(Interface.chemin_ecran("gouvernement", "compagnie"))
-	pilote.demarrer(not formulaire)
+	pilote.demarrer(not (choix or formulaire))
+	_partie_vue = pilote.partie
 	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
 	var l := Lecture.lieu(str(c.get("lieu", "")))
 	if not l.is_empty():
 		terrain.situer(l.p, ZOOM_DEPART)
 		interface.annoncer(T.compagnie_creee % [c.nom, l.nom])
 	else:
-		terrain.situer(EUROPE, ZOOM_DEPART)
+		terrain.situer(EUROPE, ZOOM_EUROPE if choix else ZOOM_DEPART)
 		if pilote.refus_recent() != "":
 			interface.annoncer(T.refus % pilote.refus_recent())
-		if formulaire:
+		if choix:
+			ouvrir_ecran("depart")
+		elif formulaire:
 			ouvrir_ecran("gouvernement")
 	rafraichir()
 
 func _process(dt: float) -> void:
+	if pilote.partie != _partie_vue:
+		_partie_changee()
 	# Un écran de bataille ouvert sur une bataille en cours ralentit la campagne.
 	pilote.ralenti = is_instance_valid(ecran) and ecran.has_method("en_cours") and ecran.en_cours()
 	pilote.avancer(dt)
@@ -91,6 +101,7 @@ func rafraichir() -> void:
 		"pause": pilote.horloge.en_pause,
 		"vitesse": pilote.vitesse(),
 		"secondes_par_jour": pilote.secondes_par_jour(),
+		"mode": pilote.mode,
 	})
 	# L'avis du bas passe à droite du volet d'un écran ouvert.
 	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0
@@ -103,13 +114,27 @@ func rafraichir() -> void:
 	if t >= _pions_lus + 250 or camp_change:
 		_pions_lus = t
 		pions.montrer_mer(Lecture.flottes(monde), Lecture.tempetes(monde))
-	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
-	var id := str(c.get("id", ""))
-	if id != _compagnie_vue:
-		_compagnie_vue = id
-		var l := Lecture.lieu(str(c.get("lieu", "")))
-		if not l.is_empty():
-			terrain.situer(l.p, ZOOM_DEPART)
+	# Centrer la carte sur la compagnie du joueur quand elle apparaît, ou sur
+	# la capitale de la couronne qu'il prend.
+	if camp != _camp_vu:
+		_camp_vu = camp
+		if pilote.mode == "couronne":
+			var cap := Lecture.lieu(str(Lecture.Donnees.lire("puissances").get("puissances", {}).get(camp, {}).get("capitale", "")))
+			if not cap.is_empty():
+				terrain.situer(cap.p, ZOOM_COURONNE)
+				interface.annoncer(TD.debut_couronne % Lecture.nom_du_camp(monde, camp), 8.0)
+		else:
+			var l := Lecture.lieu(str(c.get("lieu", "")))
+			if not l.is_empty():
+				terrain.situer(l.p, ZOOM_DEPART)
+
+# Nouvelle partie (écran de départ) ou partie chargée : on oublie ce qui
+# venait de l'ancienne (batailles annoncées, armée choisie, camp centré).
+func _partie_changee() -> void:
+	_partie_vue = pilote.partie
+	_batailles_vues.clear()
+	_camp_vu = ""
+	pions.choisir("")
 
 func agir(nom: String) -> void:
 	match nom:
@@ -190,6 +215,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
 			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
 			KEY_A: agir("europe")
+			KEY_F4: agir("depart")
 			KEY_G: agir("gouvernement")
 			KEY_D: agir("diplomatie")
 			KEY_F10, KEY_N: agir("armees")
