@@ -28,6 +28,7 @@ var _pions_lus := -1000
 var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
+var _batailles_vues := {}  # clés des batailles déjà annoncées
 
 func _ready() -> void:
 	add_child(terrain)
@@ -89,6 +90,7 @@ func rafraichir() -> void:
 		_pions_lus = t
 		pions.camp = camp
 		pions.montrer(Lecture.pions(monde))
+		_nouvelles_batailles(monde, camp)
 	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
 	var id := str(c.get("id", ""))
 	if id != _compagnie_vue:
@@ -122,6 +124,32 @@ func ouvrir_ecran(nom: String) -> void:
 		ecran.ferme.connect(_ecran_ferme.bind(ecran))
 	calque.add_child(ecran)
 
+# Une bataille qui s'ouvre : celle du joueur s'affiche, les autres s'annoncent (B).
+func _nouvelles_batailles(monde, camp: String) -> void:
+	for e in Lecture.batailles(monde):
+		if _batailles_vues.has(e.cle):
+			continue
+		_batailles_vues[e.cle] = true
+		if camp != "" and camp in e.camps:
+			ouvrir_bataille(e.cle)
+		else:
+			interface.annoncer(T.bataille_ouverte % [e.lieu, Lecture.nom_du_camp(monde, e.camps[0]),
+				Lecture.nom_du_camp(monde, e.camps[1])], 6.0)
+
+# Ouvre l'écran de bataille sur la bataille « cle » (la dernière ouverte si vide).
+func ouvrir_bataille(cle := "") -> void:
+	var toutes := Lecture.batailles(pilote.partie.monde)
+	if cle == "":
+		if toutes.is_empty():
+			return
+		cle = toutes.back().cle
+	fermer_ecran()
+	ecran = load(Interface.chemin_ecran("bataille")).instantiate()
+	ecran.pilote = pilote
+	ecran.cle = cle
+	ecran.ferme.connect(_ecran_ferme.bind(ecran))
+	calque.add_child(ecran)
+
 # Ferme l'écran ouvert, s'il y en a un.
 func fermer_ecran() -> void:
 	if is_instance_valid(ecran):
@@ -146,6 +174,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_D: agir("diplomatie")
 			KEY_F10, KEY_N: agir("armees")
 			KEY_U: agir("journal")
+			KEY_B: ouvrir_bataille()
 			KEY_M: agir("vues")
 			KEY_F: if e.ctrl_pressed: agir("chercher")
 			KEY_ESCAPE:
