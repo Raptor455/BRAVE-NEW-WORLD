@@ -9,6 +9,7 @@ const Carte = preload("res://terrain.gd")
 const Pilote = preload("res://affichage/pilote.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
+const Raccourcis = preload("res://affichage/raccourcis.gd")
 const Pions = preload("res://affichage/pions.gd")
 const Noms = preload("res://affichage/noms.gd")
 const T = preload("res://affichage/textes.gd").T
@@ -144,8 +145,32 @@ func agir(nom: String) -> void:
 		"plus": terrain.pointer(Carte.MILIEU, PAS_ZOOM)
 		"moins": terrain.pointer(Carte.MILIEU, 1.0 / PAS_ZOOM)
 		"europe": terrain.situer(EUROPE, ZOOM_EUROPE)
-		_: ouvrir_ecran(nom)
+		"vues", "chercher": ouvrir_ecran(nom)
+		_: _entree(nom)
 	rafraichir()
+
+# Entrée de la V250 (barre, rangées, touche) : un écran, un outil de carte ou
+# une fonction de la scène ; celle qui n'existe pas encore dit qui l'apporte.
+func _entree(nom: String) -> void:
+	var e := Raccourcis.entree(nom)
+	if not Raccourcis.disponible(nom, pilote.mode):
+		interface.annoncer(Raccourcis.aide(nom, pilote.mode))
+		return
+	match e[2]:
+		"ecran":
+			ouvrir_ecran(e[3])
+		"outil":
+			for o in get_tree().get_nodes_in_group("outils_carte"):
+				var avis: String = o.action(e[3])
+				if avis != "":
+					interface.annoncer(avis)
+		"scene":
+			match e[3]:
+				"batailles": ouvrir_bataille()
+				"aide":
+					for c in calques:
+						if c.has_method("basculer") and "ouverte" in c:
+							c.basculer(not c.ouverte)
 
 # Ouvre l'écran affichage/ecrans/<nom>.tscn, un seul à la fois ;
 # un second clic sur le même bouton le referme. L'écran reçoit le pilote.
@@ -216,12 +241,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_PLUS, KEY_KP_ADD, KEY_EQUAL: agir("plus")
 			KEY_MINUS, KEY_KP_SUBTRACT: agir("moins")
 			KEY_A: agir("europe")
-			KEY_F4: agir("depart")
-			KEY_G: agir("gouvernement")
-			KEY_D: agir("diplomatie")
-			KEY_F10, KEY_N: agir("armees")
-			KEY_U: agir("journal")
-			KEY_B: ouvrir_bataille()
 			KEY_M: agir("vues")
 			KEY_F: if e.ctrl_pressed: agir("chercher")
 			KEY_ESCAPE:
@@ -229,6 +248,9 @@ func _unhandled_input(e: InputEvent) -> void:
 					fermer_ecran()
 				else:
 					agir("menu")
+			_:
+				if Raccourcis.TOUCHES.has(e.keycode) and not e.ctrl_pressed:
+					agir(Raccourcis.TOUCHES[e.keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -282,7 +304,8 @@ func cliquer(s: Vector2, droit: bool) -> void:
 			return
 		vers = Lecture.lieu(l).nom
 		r = pilote.essayer("marcher", {"armee": id, "vers": l})
-	interface.annoncer(T.refus % r if r != "" else T.ordre_donne % vers)
+	interface.annoncer(T.refus % r if r != "" else T.ordre_donne % vers
+		+ (T.espace_pour_lancer if pilote.horloge.en_pause else ""))
 
 # Nom affiché d'une armée ou d'une flotte du joueur.
 func _nom_pion(id: String) -> String:

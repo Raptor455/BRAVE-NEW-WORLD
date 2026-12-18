@@ -9,6 +9,7 @@ extends Control
 signal action(nom: String)
 
 const Textes = preload("res://affichage/textes.gd")
+const Raccourcis = preload("res://affichage/raccourcis.gd")
 const T = Textes.T
 
 const H = preload("res://affichage/theme.gd")
@@ -29,6 +30,7 @@ var avis: Label
 var _fin_avis := 0.0
 var _clic_vitesse := -1.0   # abscisse du dernier clic dans le bouton des vitesses
 var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
+var rangees := {}   # entrées des deux rangées d'outils de la V250, sous la barre
 var _couronne := ""   # puissance jouée en mode pays, pour son écu
 var _actifs := {}   # boutons toujours actifs (pause, vitesse, zoom)
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
@@ -90,6 +92,9 @@ func _ready() -> void:
 		_bouton(b[0], b[1], b[2], b[3], Rect2(ECRIN_CARTE.position.x + 8, y, 86, 40), b[4])
 		y += 46
 
+	_rangee(Raccourcis.RANGEE_PARTIE, Rect2(8, HAUT + 6, 760, 30), BoxContainer.ALIGNMENT_BEGIN)
+	_rangee(Raccourcis.RANGEE_CARTE, Rect2(1000, HAUT + 6, 592, 30), BoxContainer.ALIGNMENT_END)
+
 	avis = _texte(17, H.IVOIRE, "texte", Rect2(20, 840, 900, 36))
 	avis.add_theme_stylebox_override("normal", H.boite(H.ARDOISE, H.CUIVRE, 5, true))
 	avis.visible = false
@@ -139,6 +144,34 @@ func montrer(e: Dictionary) -> void:
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
 
+# Rangée d'entrées de la V250 (« Départ · F4 »…). Une entrée qui n'existe pas
+# encore reste visible, pâle : un clic dit quel chantier l'apporte.
+func _rangee(cles: Array, r: Rect2, alignement: int) -> void:
+	var boite := HBoxContainer.new()
+	boite.position = r.position
+	boite.size = r.size
+	boite.alignment = alignement
+	boite.add_theme_constant_override("separation", 4)
+	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(boite)
+	for cle in cles:
+		var b := Button.new()
+		b.text = Raccourcis.libelle(cle)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(34, r.size.y)
+		H.habiller(b, 13)
+		b.pressed.connect(_agir.bind(cle))
+		boite.add_child(b)
+		rangees[cle] = b
+	_rangees_selon_mode()
+
+func _rangees_selon_mode() -> void:
+	for cle in rangees:
+		var b: Button = rangees[cle]
+		var ici := Raccourcis.disponible(cle, mode)
+		b.modulate = Color.WHITE if ici else Color(1, 1, 1, 0.5)
+		b.tooltip_text = Raccourcis.aide(cle, mode)
+
 # Le joueur passe de la compagnie à la couronne (ou l'inverse) : les boutons
 # s'allument selon les écrans de ce mode (G = Compagnie ou Gouvernement).
 func changer_mode(m: String) -> void:
@@ -146,6 +179,7 @@ func changer_mode(m: String) -> void:
 	_vu.clear()
 	for cle in boutons:
 		boutons[cle].disabled = not (_actifs.get(cle, false) or ResourceLoader.exists(chemin_ecran(cle, mode)))
+	_rangees_selon_mode()
 
 func _tresor(t: Dictionary, qui: String) -> void:
 	if t.is_empty():
