@@ -77,7 +77,7 @@ func test_marche_sans_arret_ni_saut() -> void:
 		if i > 60 and suivant == vu:
 			arrets += 1
 		vu = suivant
-	# Au plus une image immobile par pas (l’ncien glissement restait immobile la moitié du temps).
+	# Au plus une image immobile par pas (l’ancien glissement restait immobile la moitié du temps).
 	verifier(arrets <= 540 / 16, "La colonne s'arrête entre deux pas (%d images immobiles)" % arrets)
 	egal(L.entre(Vector2(1, 1), Vector2(3, 1), 5.0, 0.3), Vector2(3, 1), "Arrivée sur le point de la simulation :")
 	egal(L.entre(Vector2.ZERO, Vector2(500, 0), 0.0, 0.3), Vector2(500, 0), "Embarquement ou repli : placement immédiat :")
