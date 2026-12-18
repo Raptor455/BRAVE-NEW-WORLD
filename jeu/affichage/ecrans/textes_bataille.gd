@@ -26,7 +26,7 @@ const T := {
 	"conseil_forces": "%s hommes contre %s",
 	"conseil_prendre": "Clic pour choisir, cadre pour plusieurs, clic droit pour marcher ou attaquer.",
 	"laisser": "Laisser l'IA mener",
-	"aide": "Clic ou cadre pour choisir   ·   Maj pour ajouter   ·   Clic droit pour ordonner   ·   Ctrl + 1…9 pour un groupe   ·   G mode de feu   ·   A tous",
+	"aide": "Clic ou cadre pour choisir  ·  Maj pour ajouter  ·  Clic droit pour ordonner  ·  Ctrl + 1…9 pour un groupe  ·  G mode de feu  ·  A tous",
 	"ordres": "FORMATION ET POSTURE",
 	"rien_choisi": "Choisissez d'abord un régiment.",
 	"groupe_pris": "Groupe %d enregistré.",
@@ -35,6 +35,6 @@ const T := {
 	"ensemble_aide": "Recadrer sur le gros des troupes (Origine)",
 	"suivre": "Suivre   F",
 	"suivre_aide": "La vue suit les régiments choisis (F)",
-	"aide_vue": "Molette pour zoomer   ·   Clic central pour déplacer   ·   Clic sur la mini-carte pour recentrer   ·   Origine pour la vue d'ensemble",
+	"aide_vue": "Molette pour zoomer  ·  Clic central pour déplacer  ·  Clic sur la mini-carte pour recentrer  ·  Origine pour la vue d'ensemble",
 	"rapport_suite": "Le résultat est appliqué à la campagne. Échap pour revenir à la carte.",
 }

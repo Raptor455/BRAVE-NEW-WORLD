@@ -208,8 +208,7 @@ func _lire() -> void:
 		for u in b.carres:
 			_apres[int(u.id)] = [float(u.x), float(u.y), float(u.ang)]
 		if not _cadree:
-			_cadree = true
-			_cadrer(b)
+			_cadree = _cadrer(b)
 		_regs = [LectureBataille.regiments(_inst, 0), LectureBataille.regiments(_inst, 1)]
 		regs = _regs[notre]
 	if _sol == null:
@@ -218,7 +217,7 @@ func _lire() -> void:
 
 # Cadre la vue sur le gros des carrés encore en ligne (les égarés à plus de
 # 600 m du centre n'élargissent pas la vue), au rapport de l'écran.
-func _cadrer(b: Dictionary) -> void:
+func _cadrer(b: Dictionary) -> bool:
 	var points := []
 	var somme := Vector2.ZERO
 	for u in b.carres:
@@ -228,7 +227,7 @@ func _cadrer(b: Dictionary) -> void:
 		points.append(p)
 		somme += p
 	if points.is_empty():
-		return
+		return false
 	var centre := somme / points.size()
 	var r := Rect2(centre, Vector2.ZERO)
 	for p in points:
@@ -240,6 +239,7 @@ func _cadrer(b: Dictionary) -> void:
 	var w := maxf(maxf(r.size.x, r.size.y * rapport), LARGEUR_MIN)
 	var h := w / rapport
 	_vue_cible = Rect2(r.get_center() - Vector2(w, h) / 2.0, Vector2(w, h))
+	return true
 
 # ---- Vue libre ----
 
@@ -396,7 +396,6 @@ func _vue_souris(e: InputEvent) -> bool:
 		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _zone().has_point(e.position):
 			var sens := 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
 			zoomer(e.position, pow(CRAN, sens * (e.factor if e.factor > 0.0 else 1.0)))
-			suivre = false
 			return true
 	elif e is InputEventMouseMotion and _glisse:
 		suivre = false
@@ -526,6 +525,7 @@ func _position(u: Dictionary, a: float) -> Array:
 func _draw() -> void:
 	if _inst.is_empty():
 		draw_rect(_zone(), Color("6f7d45"))
+		draw_rect(Rect2(0, size.y - BAS, _zone().size.x, BAS), CUIR)
 		return
 	var k := _echelle()
 	var b: Dictionary = _inst.b
@@ -604,7 +604,7 @@ func _ordres_visibles(a: float) -> void:
 	draw_line(Vector2(0, size.y - BAS), Vector2(zone.size.x, size.y - BAS), OR, 2.0)
 	var x0 := 16.0 + 2 * 194.0
 	draw_string(police, Vector2(x0, size.y - BAS / 2.0 + 5), TB.aide if commande_en_cours() else TB.aide_vue,
-		HORIZONTAL_ALIGNMENT_LEFT, zone.size.x - x0 - 12, 14, Color(PAPIER, 0.8))
+		HORIZONTAL_ALIGNMENT_LEFT, zone.size.x - x0 - 12, 13, Color(PAPIER, 0.8))
 
 # Nom et effectif du régiment survolé, au-dessus de son enseigne.
 func _etiquette(enseignes: Dictionary) -> void:

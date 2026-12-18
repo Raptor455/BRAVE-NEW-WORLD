@@ -104,8 +104,8 @@ func _gui_input(e: InputEvent) -> void:
 	if cle.begins_with("g:"):
 		# Choisir (si l'on commande) et recadrer sur le régiment, comme l'ancien écran.
 		var reg := cle.substr(2).to_int()
-		if ecran.commande_en_cours():
-			ecran.cmd.choisir([reg], e.shift_pressed)
+		# Le spectateur choisit aussi : la vue peut alors suivre ce régiment (F).
+		ecran.cmd.choisir([reg], e.shift_pressed)
 		ecran.viser_regiment(reg)
 	elif cle == "mini":
 		ecran.suivre = false
