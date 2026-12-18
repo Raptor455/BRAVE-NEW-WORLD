@@ -1,333 +1,330 @@
 extends RefCounted
 
-# Domaine « sièges » : contrôle des provinces, sites secondaires, places et forts.
-# Son état vivra dans monde.etat["sieges"] (temps 2). Ce fichier donne d'abord les règles
-# pures, prouvées par jeu/tests/references/sieges.json (outils/regles/sieges.cjs).
-# Cahier : docs/regles/sieges.md. Une seule règle pour les petits lieux (durée fixe,
-# V190 à V220), quatre choix pour les places : attendre, assaut, travaux, lever.
+# Domaine « sièges » branché dans la partie (temps 2) : maîtres des places,
+# garnisons, sièges des villes avec leurs quatre choix (attendre, assaut, travaux,
+# lever) et le sort de la ville. Règles pures : sieges_regles.gd. Cahier :
+# docs/regles/sieges.md.
 #
-# Un site secondaire est un dictionnaire de nombres et de textes :
-#   {pays, niveau (0 à 3), reserve (bool), attaque (pays assiégeant ou ""), jours, coupe (bool)}
-# Son genre (fort, pont, autre) vient des données : un fort a un niveau de 1 à 3.
+# monde.etat["sieges"] (nombres, textes, listes et dictionnaires seulement) :
+#   maitres    lieu -> pays qui le tient, seulement s'il a changé depuis 1607
+#   garnisons  lieu -> hommes de la garnison de place (compagnies soldées ou guerriers)
+#   places     lieu -> siège en cours {camp, jours, besoin, travaux: {chantier: jour prêt},
+#                      breche, bombardement, negocie (dernier jour), sort}
+#   a_refaire  lieu -> vrai, garnisons entamées qui se refont jour après jour
+#   leves      armée -> lieu dont elle a levé le siège (oublié quand elle repart)
+#   butins     camp -> or pris au pillage, à verser par l'économie
+#   avis       [{jour, camps, texte}] dernières nouvelles
+#
+# Un siège s'ouvre seul quand une armée s'arrête dans une place tenue par un ennemi
+# en guerre, sans armée de campagne ennemie sur place (la bataille passe d'abord).
+# Tout se joue au relevé quotidien.
 
-const POIDS := {"chef": 6, "fort": 4, "pont": 2, "autre": 1}
-const PRIX_NIVEAU := [0, 40, 70, 0] # passer du niveau n au niveau n + 1
-const PRIX_RESERVE := 10
-const RESERVES_MAX := 3
+const R = preload("res://simulation/sieges_regles.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const TRegles = preload("res://simulation/troupes_regles.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
 
-# Places (villes de campagne), par taille 0 à 3.
-const BESOIN_PLACE := [5, 15, 30, 60]
-const MURS := [1.35, 1.5, 1.7, 1.9]
-const BUTIN := [15, 30, 60, 120]
-const MORAL_PILLAGE := 8
-const PERTES_ASSAUT_VIDE := [0.05, 0.08, 0.12, 0.18]
-const MINE_JOURS := [5, 7, 9, 12]
-const BRECHE_JOURS := [3, 6, 10, 16] # feu cumulé des canons pour ouvrir une brèche
-const CANONS_DE_SIEGE := {"canlourd": 1.0, "canleg": 0.35}
-const LIGNES_JOURS := {"contrevallation": 4, "circonvallation": 8}
-# Machines du siège de 1607 : jours de chantier, matériel, effet sur les murs à l'assaut.
-const MACHINES := {
-	"echelles": {"jours": 2, "materiel": 6, "murs": 0.94},
-	"gabions": {"jours": 4, "materiel": 12, "murs": 0.88},
-	"approches": {"jours": 8, "materiel": 30, "murs": 0.8, "taille_min": 1},
-	"batteries": {"jours": 6, "materiel": 20},
-}
-# Les trois niveaux de fort : niveau de la V210, construction par une armée du bloc 123.
-const FORTS := [{},
-	{"nom": "Blockhaus", "jours": 6, "materiel": 8, "or": 0, "defense": 1.25},
-	{"nom": "Fort à palissade", "jours": 15, "materiel": 20, "or": 60, "defense": 1.5},
-	{"nom": "Fort bastionné", "jours": 45, "materiel": 40, "or": 300, "defense": 2.0},
-]
-const CHOIX := ["attendre", "assaut", "travaux", "lever"]
-const SORTS := ["piller", "epargner", "negocier"]
-const PHASES := ["sure", "contestee", "occupee", "conquise"]
+const AVIS_MAX := 30
+const RECOUVRE := 0.012       # part de la garnison pleine regagnée par jour sans siège (bloc 020)
+const NEGOCIER_DELAI := 10
+const CHANTIERS := ["contrevallation", "circonvallation", "echelles", "gabions", "approches", "batteries", "mine"]
+const SORTS := ["piller", "epargner"]
 
 const TEXTES := {
-	"pas_une_place": "Seules les places fortes secondaires peuvent recevoir un renfort.",
-	"place_requise": "Une place libre sous votre contrôle est requise.",
-	"niveau_max": "La place est déjà au niveau III.",
-	"or_travaux": "Il faut %d or pour ces travaux.",
-	"travaux_faits": "%s · fortifications de niveau %s.",
-	"reserve_retiree": "Réserve retirée de %s.",
-	"sans_effet": "Ordre de garnison sans effet.",
-	"trois_reserves": "Trois réserves déjà déployées.",
-	"or_reserve": "Il faut 10 or pour lever une réserve.",
-	"reserve_posee": "%s reçoit 100 hommes de réserve.",
-	"sure": "Sûre", "contestee": "Contestée", "occupee": "Occupée", "conquise": "Conquise",
+	"mal_formee": "Commande mal formée",
+	"pas_de_siege": "Aucun siège devant ce lieu",
+	"pas_a_vous": "Ce siège n'est pas le vôtre",
+	"chantier_inconnu": "Chantier inconnu",
+	"chantier_deja": "Ce chantier est déjà lancé",
+	"approches_bourgade": "Pas de travaux d'approche contre une bourgade",
+	"mine_impossible": "Une mine est déjà creusée, ou la brèche est ouverte",
+	"negocier_tot": "La garnison a refusé il y a moins de dix jours",
+	"sort_inconnu": "Choisir piller ou épargner",
+	"ouvert": "%s met le siège devant %s.",
+	"leve": "Le siège de %s est levé.",
+	"pris": "%s tombe aux mains de %s.",
+	"pille": "%s est mise à sac : %d or de butin.",
+	"negocie": "%s accepte de se rendre : la garnison sort libre.",
+	"refuse": "La garnison de %s refuse de se rendre.",
+	"assaut_repousse": "L'assaut sur %s est repoussé.",
+	"breche": "Une brèche est ouverte dans les murs de %s.",
+	"mine_perdue": "Les assiégés de %s ont trouvé la mine.",
 }
 
 static func preparer(monde) -> void:
-	monde.etat["sieges"] = {}
+	var garnisons := {}
+	for id in Carte.ids():
+		var h := garnison_pleine(id, String(Carte.lieu(id).get("maitre", "")))
+		if h > 0.0:
+			garnisons[id] = h
+	monde.etat["sieges"] = {"maitres": {}, "garnisons": garnisons, "places": {}, "leves": {}, "butins": {}, "avis": [], "a_refaire": {}}
 
-static func pas(_monde) -> void:
-	pass
+static func _e(monde) -> Dictionary:
+	return monde.etat["sieges"]
 
-# ---- Sites secondaires ----
+# ---- Lu par les autres domaines et l'affichage ----
 
-static func site_initial(souverain: String, niveau := 0) -> Dictionary:
-	return {"pays": souverain, "niveau": niveau, "reserve": false, "attaque": "", "jours": 0, "coupe": false}
+# Le pays qui tient un lieu : celui de 1607, sauf s'il a été pris depuis.
+static func maitre(monde, lieu: String) -> String:
+	var m = monde.etat.get("sieges", {}).get("maitres", {}).get(lieu)
+	return String(Carte.lieu(lieu).get("maitre", "")) if m == null else String(m)
 
-static func poids(genre: String) -> int:
-	return POIDS[genre]
+static func garnison(monde, lieu: String) -> float:
+	return float(_e(monde)["garnisons"].get(lieu, 0.0))
 
-static func garnison(genre: String, site: Dictionary) -> int:
-	if genre == "fort":
-		return 50 + 100 * int(site["niveau"]) + (100 if site["reserve"] else 0)
-	return 50 if genre == "pont" else 20
+static func siege(monde, lieu: String) -> Dictionary:
+	return _e(monde)["places"].get(lieu, {})
 
-# Jours de présence pour prendre le site. Une place du souverain coupée de ses
-# lignes perd deux jours : la veille du siège fixe la coupure (relie = vrai si reliée).
-static func duree(genre: String, site: Dictionary, souverain: String, relie := true) -> int:
-	if genre != "fort":
-		return 2
-	var isole: bool = site["coupe"] if site["attaque"] != "" else not relie
-	return 4 + 4 * int(site["niveau"]) + (4 if site["reserve"] else 0) \
-		- (2 if site["pays"] == souverain and isole else 0)
+static func avis(monde) -> Array:
+	return _e(monde)["avis"]
 
-static func prix_amelioration(niveau: int) -> int:
-	return PRIX_NIVEAU[niveau]
+# Garnison d'une place au complet (bloc 101) : 4 compagnies dans une capitale,
+# 2 dans une ville, 1 dans un bourg ou un fort ; des guerriers chez les nations.
+static func garnison_pleine(lieu: String, pays: String) -> float:
+	var l := Carte.lieu(lieu)
+	var taille := int(l.get("taille", 0))
+	if pays == "" or taille < 1:
+		return 0.0
+	var k := 4 if taille >= 3 else 2 if taille == 2 else 1
+	var compo := TRegles.composition("ind", k) if l.get("genre", "") == "n" else {"cpresidio" if pays == "esp" else "cgarn": k}
+	var h := 0.0
+	for t in compo:
+		h += float(TRegles.type_de(t).get("hommes", 0)) * int(compo[t])
+	return h
 
-# Ordre du joueur sur une place : « ameliorer », « renforcer » ou « retirer ».
-# Rend {refus (texte vide si accepté), cout, site, message}.
-static func ordre_de_place(action: String, genre: String, site: Dictionary, joueur: String,
-		nom: String, or_disponible: float, reserves_posees: int) -> Dictionary:
-	var r := {"refus": "", "cout": 0, "site": site.duplicate(), "message": ""}
-	if genre != "fort":
-		r["refus"] = TEXTES["pas_une_place"]
-	elif site["pays"] != joueur or site["attaque"] != "":
-		r["refus"] = TEXTES["place_requise"]
-	elif action == "ameliorer":
-		var prix := prix_amelioration(int(site["niveau"]))
-		if prix == 0:
-			r["refus"] = TEXTES["niveau_max"]
-		elif or_disponible < prix:
-			r["refus"] = TEXTES["or_travaux"] % prix
-		else:
-			r["cout"] = prix
-			r["site"]["niveau"] = int(site["niveau"]) + 1
-			r["message"] = TEXTES["travaux_faits"] % [nom, "II" if r["site"]["niveau"] == 2 else "III"]
-	elif action == "retirer" and site["reserve"]:
-		r["site"]["reserve"] = false
-		r["message"] = TEXTES["reserve_retiree"] % nom
-	elif action != "renforcer" or site["reserve"]:
-		r["refus"] = TEXTES["sans_effet"]
-	elif reserves_posees >= RESERVES_MAX:
-		r["refus"] = TEXTES["trois_reserves"]
-	elif or_disponible < PRIX_RESERVE:
-		r["refus"] = TEXTES["or_reserve"]
-	else:
-		r["cout"] = PRIX_RESERVE
-		r["site"]["reserve"] = true
-		r["message"] = TEXTES["reserve_posee"] % nom
-	if r["refus"] != "":
-		r["site"] = site.duplicate()
-	return r
+# ---- Un pas de temps ----
 
-# Un jour de pression sur un site. forces : hommes à l'arrêt à moins de 4 km, par pays
-# (une armée ne pèse que sur le site le plus proche). en_guerre(a, b) dit si deux pays sont en guerre.
-# appui : 50 si un fort voisin est relié, plus 10 par point d'influence amie (0 hors du souverain).
-static func jour_de_site(genre: String, site: Dictionary, forces: Dictionary, en_guerre: Callable,
-		souverain: String, appui: float, relie := true) -> Dictionary:
-	var l := site.duplicate()
-	var pays: String = l["pays"]
-	var ennemi := ""
-	for o in forces:
-		if o == pays or not en_guerre.call(o, pays) or not (o == souverain or en_guerre.call(o, souverain)):
+static func pas(monde) -> void:
+	if not Temps.nouveau_jour(monde):
+		return
+	var e := _e(monde)
+	for aid in e["leves"].keys():
+		if Marche.lieu(monde, aid) != e["leves"][aid]:
+			e["leves"].erase(aid)
+	_ouvrir(monde)
+	for lieu in e["places"].keys():
+		_journee(monde, lieu)
+	# seules les garnisons entamées (siège, assaut, prise) se refont
+	for lieu in e["a_refaire"].keys():
+		if e["places"].has(lieu):
 			continue
-		if ennemi == "" or forces[o] > forces[ennemi] or (forces[o] == forces[ennemi] and o < ennemi):
-			ennemi = o
-	if ennemi != "" and forces[ennemi] > garnison(genre, l) + forces.get(pays, 0) + appui:
-		if l["attaque"] != ennemi:
-			l["coupe"] = genre == "fort" and pays == souverain and not relie
-			l["attaque"] = ennemi
-			l["jours"] = 0
-		l["jours"] += 1
-		if l["jours"] >= duree(genre, l, souverain, relie):
-			l = site_initial(ennemi, int(l["niveau"]))
-	elif l["attaque"] != "":
-		l["jours"] = maxi(0, int(l["jours"]) - 2)
-		if l["jours"] == 0:
-			l["attaque"] = ""
-			l["coupe"] = false
-	return l
+		var plein := garnison_pleine(lieu, maitre(monde, lieu))
+		e["garnisons"][lieu] = minf(plein, garnison(monde, lieu) + plein * RECOUVRE)
+		if e["garnisons"][lieu] >= plein:
+			e["a_refaire"].erase(lieu)
 
-# La paix rend au souverain les sites occupés et lève les investissements sans guerre.
-# À appliquer chaque jour à chaque site, avant jour_de_site (comme l'ancien donnees()).
-static func apres_paix(site: Dictionary, en_guerre: Callable, souverain: String) -> Dictionary:
-	if site["pays"] != souverain and not en_guerre.call(souverain, site["pays"]):
-		return site_initial(souverain, int(site["niveau"]))
-	var l := site.duplicate()
-	if l["attaque"] != "" and not en_guerre.call(l["pays"], l["attaque"]):
-		l["attaque"] = ""
-		l["jours"] = 0
-		l["coupe"] = false
-	return l
-
-# ---- Provinces ----
-
-# sites : [{poids, pays, place (ville de campagne ou fort), siege}].
-# Rend {phase, surcout (or par mois pour le souverain), pays (premier par poids), part (%), conteste}.
-static func phase_de_province(sites: Array, souverain: String) -> Dictionary:
-	var poids_par := {}
-	var places := {}
-	var siege := false
-	var total := 0
-	for s in sites:
-		poids_par[s["pays"]] = poids_par.get(s["pays"], 0) + int(s["poids"])
-		total += int(s["poids"])
-		if s["place"]:
-			places[s["pays"]] = true
-		if s["siege"]:
-			siege = true
-	if total == 0:
-		return {"phase": "sure", "surcout": 0, "pays": souverain, "part": 100, "conteste": false}
-	var ordre := poids_par.keys()
-	ordre.sort_custom(func(a, b): return poids_par[a] > poids_par[b] or (poids_par[a] == poids_par[b] and a < b))
-	var r := {"phase": "sure" if not siege and poids_par.get(souverain, 0) == total else "contestee", "surcout": 0,
-		"pays": ordre[0], "part": int(roundf(100.0 * poids_par[ordre[0]] / total)), "conteste": ordre.size() > 1 or siege}
-	for p in poids_par:
-		if p != souverain and 2 * poids_par[p] > total:
-			var complete: bool = not siege and 4 * poids_par[p] >= 3 * total and places.keys().all(func(o): return o == p)
-			r["phase"] = "conquise" if complete else "occupee"
-			r["surcout"] = 2 if complete else 1
+# Armées à l'arrêt sur un lieu, par camp (armées de place comprises).
+static func _presents(monde, lieu: String) -> Dictionary:
+	var r := {}
+	for aid in Troupes.armees(monde):
+		if Marche.lieu(monde, aid) == lieu:
+			var camp := String(Troupes.armee(monde, aid)["camp"])
+			if not r.has(camp):
+				r[camp] = []
+			r[camp].append(aid)
 	return r
 
-# ---- Places : attendre ----
+static func _hommes(monde, ids: Array) -> float:
+	var h := 0.0
+	for aid in ids:
+		h += Troupes.effectif(monde, aid)
+	return h
 
-static func besoin_de_place(taille: int, rationne := false) -> int:
-	return int(roundf(BESOIN_PLACE[taille] * 1.3)) if rationne else BESOIN_PLACE[taille]
+static func _ouvrir(monde) -> void:
+	var e := _e(monde)
+	for aid in Troupes.armees(monde):
+		var a := Troupes.armee(monde, aid)
+		var lieu := Marche.lieu(monde, aid)
+		if a["place"] or lieu == "" or e["places"].has(lieu) or e["leves"].get(aid, "") == lieu:
+			continue
+		var m := maitre(monde, lieu)
+		var camp := String(a["camp"])
+		if m == "" or m == camp or not Diplomatie.en_guerre_de(monde, camp, m):
+			continue
+		var campagne := false
+		for d in _presents(monde, lieu).get(m, []):
+			campagne = campagne or not Troupes.armee(monde, d)["place"]
+		if campagne:
+			continue
+		var taille := int(Carte.lieu(lieu).get("taille", 0))
+		e["a_refaire"][lieu] = true
+		e["places"][lieu] = {"camp": camp, "jours": 0.0, "besoin": R.besoin_de_place(taille), "travaux": {},
+			"breche": false, "bombardement": 0.0, "negocie": -NEGOCIER_DELAI, "sort": "epargner"}
+		_avis(monde, [camp, m], TEXTES["ouvert"] % [a["nom"], _nom(lieu)])
 
-# Une garnison plus forte que les assiégeants ne se laisse pas affamer.
-static func gel(garnison_puissance: float, assiegeants: float) -> bool:
-	return garnison_puissance > 0 and garnison_puissance > assiegeants * 1.2
+static func _journee(monde, lieu: String) -> void:
+	var e := _e(monde)
+	var s: Dictionary = e["places"][lieu]
+	var m := maitre(monde, lieu)
+	var assiegeants: Array = _presents(monde, lieu).get(s["camp"], [])
+	if assiegeants.is_empty() or not Diplomatie.en_guerre_de(monde, s["camp"], m):
+		e["places"].erase(lieu)
+		_avis(monde, [s["camp"], m], TEXTES["leve"] % _nom(lieu))
+		return
+	var jour := int(Temps.jour(monde))
+	var l := Carte.lieu(lieu)
+	var g := garnison(monde, lieu)
+	var o := {"port": bool(l.get("port", false)), "garnison": g, "taille": int(l.get("taille", 0)),
+		"gel": R.gel(g, _hommes(monde, assiegeants)), "canons": _canons(monde, assiegeants),
+		"contrevallation": _pret(s, "contrevallation", jour), "batteries": _pret(s, "batteries", jour),
+		"bombardement": s["bombardement"], "breche": s["breche"]}
+	var r := R.jour_de_place(s["jours"], s["besoin"], o)
+	e["garnisons"][lieu] = r["garnison"]
+	s["jours"] = r["jours"]
+	s["bombardement"] = r["bombardement"]
+	if r["breche"] and not s["breche"]:
+		_avis(monde, [s["camp"], m], TEXTES["breche"] % _nom(lieu))
+	s["breche"] = r["breche"]
+	if not r["tombe"] and _pret(s, "mine", jour):
+		s["travaux"].erase("mine")
+		var mi := R.mine(s["jours"], s["besoin"], false, g > 0.0, monde.hasard.reel(), monde.hasard.reel())
+		s["jours"] = mi["jours"]
+		s["breche"] = s["breche"] or mi["breche"]
+		_avis(monde, [s["camp"], m], TEXTES["breche" if mi["breche"] else "mine_perdue"] % _nom(lieu))
+		r["tombe"] = s["jours"] >= s["besoin"]
+	if r["tombe"]:
+		_prendre(monde, lieu, s["camp"], s["sort"])
 
-# Un jour d'attente. o : port, blocus, gel, contrevallation, batteries (prêtes), garnison (hommes),
-# canons (puissance_des_canons), taille, bombardement (feu cumulé), breche.
-# Rend {jours, tombe, garnison, bombardement, breche}.
-static func jour_de_place(jours: float, besoin: float, o: Dictionary) -> Dictionary:
-	var r := {"jours": jours, "tombe": false, "garnison": float(o.get("garnison", 0))}
-	if not o.get("gel", false):
-		r["garnison"] *= 0.99
-		var pas_jour := 0.5 if o.get("port", false) and not o.get("blocus", false) else 1.0
-		r["jours"] += pas_jour
-		if r["jours"] >= besoin:
-			r["tombe"] = true
-		elif o.get("contrevallation", false):
-			r["jours"] += pas_jour * 0.25
-			r["tombe"] = r["jours"] >= besoin
-	if not r["tombe"] and o.get("batteries", false):
-		r["jours"] = minf(besoin, r["jours"] + 0.15)
-		r["garnison"] *= 0.995
-	# Canons de siège : avancent le siège, usent la garnison, ouvrent une brèche à force de feu.
-	var canons: float = o.get("canons", 0.0)
-	r["bombardement"] = float(o.get("bombardement", 0.0))
-	r["breche"] = o.get("breche", false)
-	if not r["tombe"] and canons >= 0.2:
-		r["jours"] = minf(besoin, r["jours"] + minf(1.0, 0.2 * canons))
-		r["garnison"] *= 1.0 - minf(0.006, 0.0015 * canons)
-		if not r["breche"]:
-			r["bombardement"] += canons
-			if r["bombardement"] >= BRECHE_JOURS[int(o.get("taille", 0))]:
-				r["breche"] = true
-				r["bombardement"] = 0.0
-				r["jours"] = minf(besoin, r["jours"] + besoin * 0.15)
-	return r
+static func _pret(s: Dictionary, chantier: String, jour: int) -> bool:
+	return s["travaux"].has(chantier) and int(s["travaux"][chantier]) <= jour
 
-# Batteries de siège d'une armée : un régiment de canons lourds complet compte 1, de canons légers 0,35.
-# regiments : [{type, part}], part = hommes / effectif plein.
-static func puissance_des_canons(regiments: Array) -> float:
-	var g := 0.0
-	for u in regiments:
-		g += CANONS_DE_SIEGE.get(u["type"], 0.0) * float(u["part"])
-	return g
+static func _canons(monde, ids: Array) -> float:
+	var regs := []
+	for aid in ids:
+		for u in Troupes.armee(monde, aid)["regiments"]:
+			var plein := float(TRegles.type_de(u["type"]).get("hommes", 1))
+			regs.append({"type": u["type"], "part": float(u["hommes"]) / plein})
+	return R.puissance_des_canons(regs)
 
-# ---- Places : assaut ----
-
-static func _borne(p: float) -> float:
-	return clampf(p, 0.001, 0.999)
-
-static func _murs_contre(p: float, m: float) -> float:
-	var q := _borne(p)
-	var r := q / (1.0 - q) / (m * m)
-	return r / (1.0 + r)
-
-# Chance de l'assaillant devant les murs, à partir de sa chance en rase campagne.
-# o : breche, echelles, gabions, approches, canons (puissance_des_canons), contre_mur.
-static func chance_d_assaut(chance: float, taille: int, o: Dictionary) -> float:
-	var p := _murs_contre(chance, MURS[taille] * (0.7 if o.get("breche", false) else 1.0))
-	p = _borne(p)
-	var r := sqrt(p / (1.0 - p))
-	p = r * r / (r * r + 1.0)
-	var m := 1.0
-	for k in ["gabions", "approches", "echelles"]:
-		if o.get(k, false) and taille >= MACHINES[k].get("taille_min", 0):
-			m *= MACHINES[k]["murs"]
-	if o.get("canons", 0) > 0:
-		m *= maxf(0.7, 1.0 - 0.12 * o["canons"])
-	if m < 1.0:
-		p = _murs_contre(p, m)
-	if o.get("contre_mur", false):
-		p = _murs_contre(p, 1.2)
-	return p
-
-# Part des hommes perdus quand l'assaut emporte une place sans garnison (tirage dans [0, 1[).
-# L'ancien jeu tire une fois par régiment : appeler la règle pour chaque régiment.
-static func pertes_assaut_vide(taille: int, tirage: float) -> float:
-	return PERTES_ASSAUT_VIDE[taille] * (0.7 + tirage * 0.6)
-
-# ---- Places : travaux ----
-
-static func _jours_lignes(jours: float, regiments: int, poliorcete: bool) -> int:
-	return maxi(1, int(roundf(jours * (0.65 if poliorcete else 1.0) * (1.4 if regiments < 6 else 1.0))))
-
-static func _jours_genie(jours: float, regiments: int, ingenieur: bool) -> int:
-	return maxi(1, int(roundf(jours * (1.5 if regiments < 4 else 1.0) * (0.7 if ingenieur else 1.0))))
-
-static func duree_lignes(travaux: String, regiments: int, poliorcete := false) -> int:
-	return _jours_lignes(LIGNES_JOURS[travaux], regiments, poliorcete)
-
-static func duree_mine(taille: int, regiments: int, poliorcete := false) -> int:
-	return _jours_lignes(MINE_JOURS[taille], regiments, poliorcete)
-
-static func chantier_machine(machine: String, regiments: int, poliorcete := false, ingenieur := false) -> Dictionary:
-	var m: Dictionary = MACHINES[machine]
-	return {"jours": _jours_genie(_jours_lignes(m["jours"], regiments, poliorcete), regiments, ingenieur),
-		"materiel": m["materiel"]}
-
-# Mine à terme : une contre-mine prête la trouve trois fois sur quatre (tirage1), sinon
-# la garnison la trouve trois fois sur dix (tirage2), sinon brèche et siège avancé d'un quart.
-static func mine(jours: float, besoin: float, contre_mine: bool, garnison_presente: bool,
-		tirage1: float, tirage2: float) -> Dictionary:
-	if contre_mine and tirage1 < 0.75:
-		return {"issue": "effondree", "jours": jours, "breche": false}
-	if garnison_presente and tirage2 < 0.3:
-		return {"issue": "contre_minee", "jours": jours, "breche": false}
-	return {"issue": "breche", "jours": jours + besoin * 0.25, "breche": true}
-
-# ---- Sort de la ville ----
-
-# o : dedans (la garnison demande à partir), ecrasant (assiégeants trois fois plus forts),
-# port, blocus, breche, contrevallation.
-static func chance_de_reddition(jours: float, besoin: float, o: Dictionary) -> float:
-	var f := jours / besoin
-	var p: float
-	if o.get("dedans", false):
-		p = 0.45 + 0.45 * f
+# La place change de main. sort : « piller », « epargner » ou « negocier » (la garnison sort libre).
+static func _prendre(monde, lieu: String, camp: String, sort: String) -> void:
+	var e := _e(monde)
+	var avant := maitre(monde, lieu)
+	e["places"].erase(lieu)
+	if camp == String(Carte.lieu(lieu).get("maitre", "")):
+		e["maitres"].erase(lieu)
 	else:
-		p = 0.12 + 0.6 * f + (0.15 if o.get("ecrasant", false) else 0.0) \
-			- (0.2 if o.get("port", false) and not o.get("blocus", false) else 0.0) \
-			+ (0.15 if o.get("breche", false) else 0.0) + (0.08 if o.get("contrevallation", false) else 0.0)
-	return clampf(p, 0.05, 0.95)
+		e["maitres"][lieu] = camp
+	e["garnisons"][lieu] = 0.0
+	_avis(monde, [camp, avant], TEXTES["pris"] % [_nom(lieu), camp])
+	if sort == "piller":
+		var b := R.butin(int(Carte.lieu(lieu).get("taille", 0)))
+		e["butins"][camp] = int(e["butins"].get(camp, 0)) + int(b["or"])
+		_avis(monde, [camp, avant], TEXTES["pille"] % [_nom(lieu), b["or"]])
 
-static func butin(taille: int) -> Dictionary:
-	return {"or": BUTIN[taille], "moral": MORAL_PILLAGE}
+# ---- Ordres du joueur ou de l'ordinateur (commandes/siege_*.gd) ----
 
-# ---- Forts bâtis par une armée ----
+static func refus_ordre(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("lieu") is String:
+		return TEXTES["mal_formee"]
+	var s := siege(monde, d["lieu"])
+	if s.is_empty():
+		return TEXTES["pas_de_siege"]
+	if not Troupes.commande_par(monde, joueur, s["camp"]):
+		return TEXTES["pas_a_vous"]
+	return ""
 
-# Coût du chantier d'un fort de niveau 1 à 3, depuis un fort existant (0 : à neuf).
-static func chantier_fort(niveau: int, depuis: int, regiments: int, ingenieur := false) -> Dictionary:
-	var k: Dictionary = FORTS[niveau]
-	var p: Dictionary = FORTS[depuis] if depuis > 0 else {"jours": 0, "materiel": 0, "or": 0}
-	return {"jours": _jours_genie(k["jours"] - roundf(p["jours"] * 0.5), regiments, ingenieur),
-		"materiel": maxi(0, k["materiel"] - int(roundf(p["materiel"] * 0.6))),
-		"or": maxi(0, k["or"] - int(roundf(p["or"] * 0.6)))}
+static func refus_travaux(monde, joueur: String, d: Dictionary) -> String:
+	var r := refus_ordre(monde, joueur, d)
+	if r != "":
+		return r
+	var k = d.get("chantier")
+	var s := siege(monde, d["lieu"])
+	if not k in CHANTIERS:
+		return TEXTES["chantier_inconnu"]
+	if s["travaux"].has(k):
+		return TEXTES["chantier_deja"]
+	if k == "approches" and int(Carte.lieu(d["lieu"]).get("taille", 0)) < 1:
+		return TEXTES["approches_bourgade"]
+	if k == "mine" and s["breche"]:
+		return TEXTES["mine_impossible"]
+	return ""
+
+static func lancer_travaux(monde, lieu: String, chantier: String) -> void:
+	var s := siege(monde, lieu)
+	var regiments := 0
+	for aid in _presents(monde, lieu).get(s["camp"], []):
+		regiments += Troupes.armee(monde, aid)["regiments"].size()
+	var jours: int
+	if chantier == "mine":
+		jours = R.duree_mine(int(Carte.lieu(lieu).get("taille", 0)), regiments)
+	elif R.LIGNES_JOURS.has(chantier):
+		jours = R.duree_lignes(chantier, regiments)
+	else:
+		jours = R.chantier_machine(chantier, regiments)["jours"]
+	s["travaux"][chantier] = int(Temps.jour(monde)) + jours
+
+static func lever(monde, lieu: String) -> void:
+	var e := _e(monde)
+	var s := siege(monde, lieu)
+	for aid in _presents(monde, lieu).get(s["camp"], []):
+		e["leves"][aid] = lieu
+	e["places"].erase(lieu)
+	_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["leve"] % _nom(lieu))
+
+static func choisir_sort(monde, lieu: String, sort: String) -> void:
+	siege(monde, lieu)["sort"] = sort
+
+static func refus_negocier(monde, joueur: String, d: Dictionary) -> String:
+	var r := refus_ordre(monde, joueur, d)
+	if r == "" and int(Temps.jour(monde)) - int(siege(monde, d["lieu"])["negocie"]) < NEGOCIER_DELAI:
+		return TEXTES["negocier_tot"]
+	return r
+
+static func negocier(monde, lieu: String) -> void:
+	var s := siege(monde, lieu)
+	var att := _hommes(monde, _presents(monde, lieu).get(s["camp"], []))
+	var p := R.chance_de_reddition(s["jours"], s["besoin"], {"ecrasant": att > 3.0 * garnison(monde, lieu),
+		"port": bool(Carte.lieu(lieu).get("port", false)), "breche": s["breche"],
+		"contrevallation": _pret(s, "contrevallation", int(Temps.jour(monde)))})
+	s["negocie"] = int(Temps.jour(monde))
+	if monde.hasard.reel() < p:
+		_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["negocie"] % _nom(lieu))
+		_prendre(monde, lieu, s["camp"], "negocier")
+	else:
+		_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["refuse"] % _nom(lieu))
+
+# Assaut aux murs. Sans garnison, la place est emportée au prix d'une perte tirée par
+# régiment (bloc 043). Avec garnison, en attendant une bataille contre la garnison :
+# chance de rase campagne = part des hommes de l'assaillant, corrigée par les murs ;
+# l'assaillant perd la garnison × les murs (moitié s'il l'emporte), la garnison 20 %
+# si elle tient (choix provisoire, voir le cahier).
+static func assaut(monde, lieu: String) -> void:
+	var s := siege(monde, lieu)
+	var ids: Array = _presents(monde, lieu).get(s["camp"], [])
+	var taille := int(Carte.lieu(lieu).get("taille", 0))
+	var g := garnison(monde, lieu)
+	if g <= 0.0:
+		for aid in ids:
+			var perte := 0.0
+			for u in Troupes.armee(monde, aid)["regiments"]:
+				perte += float(u["hommes"]) * R.pertes_assaut_vide(taille, monde.hasard.reel())
+			Troupes.pertes(monde, aid, perte)
+		_prendre(monde, lieu, s["camp"], s["sort"])
+		return
+	var att := _hommes(monde, ids)
+	var jour := int(Temps.jour(monde))
+	var o := {"breche": s["breche"], "canons": _canons(monde, ids)}
+	for k in ["echelles", "gabions", "approches"]:
+		o[k] = _pret(s, k, jour)
+	var gagne: bool = monde.hasard.reel() < R.chance_d_assaut(att / (att + g), taille, o)
+	var perte_att: float = g * R.MURS[taille] * (0.5 if gagne else 1.0)
+	for aid in ids:
+		Troupes.pertes(monde, aid, perte_att * Troupes.effectif(monde, aid) / att)
+	if gagne:
+		_prendre(monde, lieu, s["camp"], s["sort"])
+	else:
+		_e(monde)["garnisons"][lieu] = g * 0.8
+		_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["assaut_repousse"] % _nom(lieu))
+
+static func _nom(lieu: String) -> String:
+	return String(Carte.lieu(lieu).get("nom", lieu))
+
+static func _avis(monde, camps: Array, texte: String) -> void:
+	var a: Array = _e(monde)["avis"]
+	a.append({"jour": int(Temps.jour(monde)), "camps": camps, "texte": texte})
+	if a.size() > AVIS_MAX:
+		a.pop_front()

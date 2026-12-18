@@ -1,6 +1,6 @@
 # Sièges et contrôle des provinces
 
-Cahier du domaine `sieges` (vague 3, fil S). Règles pures : `jeu/simulation/sieges.gd`. Références : `jeu/tests/references/sieges.json` (16 règles, 178 cas), produites par `node outils/regles/sieges.cjs` (`--verifier` pour contrôler). Test : `jeu/tests/test_sieges.gd`.
+Cahier du domaine `sieges` (vague 3, fil S). Règles pures : `jeu/simulation/sieges_regles.gd` ; domaine branché dans la partie : `jeu/simulation/sieges.gd` (temps 2). Références : `jeu/tests/references/sieges.json` (16 règles, 178 cas), produites par `node outils/regles/sieges.cjs` (`--verifier` pour contrôler). Test : `jeu/tests/test_sieges.gd`.
 
 ## D'où viennent les valeurs
 
@@ -95,9 +95,25 @@ Les niveaux I, II, III de la V210 donnent la garnison et la durée de siège. Le
 - Dessin des sièges, camps et mêlées au pied des murs (034, 036-042) : abandonnés (inventaire).
 - Exercices de Normandie et du Cotentin : bancs d'essai de l'ancien jeu.
 
-## Temps 2
+## Temps 2 : dans la partie
 
-Règles de défense des assiégés encore à porter avec les commandes : murer la brèche (6 jours, la brèche disparaît, bloc 058) ; chantier du contre-mur (8 jours, 12 de matériel) et de la contre-mine (4 jours, 6 de matériel, bloc 075) ; rationner ; incendier les machines par une sortie de nuit. Pas de nouvelle mine pendant une mine en cours ni après une brèche (bloc 050).
+Fait (places, c'est-à-dire les lieux de `lieux.json`) :
 
+- **Maître des lieux** : `Sieges.maitre(monde, lieu)` (le maître de 1607, sauf prise). `Troupes.maitre` le lit, donc la marche, la bataille et les levées voient les prises.
+- **Garnisons de place** comme effectif dans `etat.sieges.garnisons`, pas comme armées (règle du bloc 101 : 4 compagnies dans une capitale, 2 dans une ville, 1 dans un bourg ou un fort ; compagnies de presidio pour l'Espagne ; guerriers chez les nations). Une garnison entamée se refait de 1,2 % par jour sans siège.
+- **Ouverture** : une armée à l'arrêt dans une place tenue par un pays en guerre avec son camp, sans armée de campagne ennemie sur place, ouvre le siège. Il se lève si l'armée repart ou si la paix est signée.
+- **Attendre** chaque jour selon `jour_de_place`, avec port, gel, contrevallation et batteries prêtes, canons de siège des armées présentes, brèche ; la mine prête se résout avec le hasard de la partie.
+- **Commandes** (joueur et ordinateur, mêmes ordres) : `siege_travaux {lieu, chantier}`, `siege_assaut {lieu}`, `siege_lever {lieu}`, `siege_negocier {lieu}` (tous les dix jours), `siege_sort {lieu, sort}` (piller ou épargner, épargner par défaut).
+- **Prise** : le maître change, la garnison repart de zéro, le butin du pillage s'ajoute à `etat.sieges.butins` pour l'économie.
 
-État `monde.etat["sieges"]` : sites secondaires par identifiant (seulement nombres et textes), sièges de places en cours. Commandes : assiéger, choisir (attendre, assaut, travaux, lever), sort de la ville, ordre de place. Lecture des forces à l'arrêt par `marche` et `troupes`, guerres par `diplomatie`, coupure et appui par `lignes`, assaut par `bataille`, or par `economie`. Les niveaux de fort de Normandie, Picardie et Île-de-France manquent dans `localites.json` (16 forts codés en dur dans `controle190.cjs`) : à ajouter aux données.
+Choix provisoires (temps 2) :
+
+- **Assaut contre une garnison** : sans bataille en instance (la garnison n'est pas une armée), la chance de rase campagne est la part des hommes de l'assaillant, corrigée par les murs et les machines prêtes. L'assaillant perd garnison × murs (la moitié s'il l'emporte) ; une garnison qui tient perd 20 %. À remplacer par une bataille contre la garnison quand le domaine `bataille` saura la jouer.
+- **Chantiers sans matériel** : les machines ne coûtent que des jours (le matériel des armées n'existe pas encore). Pas de général poliorcète ni d'ingénieur avant les généraux.
+- Le moral +8 du pillage et l'opinion des peuples voisins attendent leurs domaines.
+
+Reste à faire :
+
+- Sites secondaires (forts, passages, villages de `localites.json`) et phases des provinces dans la partie, avec le fil Lignes (coupure, appui).
+- Défenses des assiégés : murer la brèche (6 jours, bloc 058), contre-mur (8 jours, 12 de matériel) et contre-mine (4 jours, 6 de matériel, bloc 075), rationner, incendier les machines par une sortie de nuit, sortie de la garnison.
+- Les 16 forts de Normandie, Picardie et Île-de-France manquent dans `localites.json`.
