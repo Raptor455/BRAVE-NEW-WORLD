@@ -145,7 +145,44 @@ static func motifs(e: Dictionary, s: String, o: String) -> Array:
 # Lu par la commande declarer_guerre et par l'écran de diplomatie.
 static func cout_guerre_de(monde, a: String, b: String) -> Dictionary:
 	var e: Dictionary = monde.etat["diplomatie"]
-	return cout_guerre(relation(e, a, b), treve(e, a, b), e.noms_treves.get(cle(a, b), ""), motifs(e, a, b))
+	return cout_guerre(relation(e, a, b), treve(e, a, b), e.noms_treves.get(cle(a, b), ""), motifs_de(monde, a, b))
+
+# Motifs de s contre o avec la carte (deMotifs, bloc 166) : revendications de la
+# table de l'IA (année échue), villes de 1607 à reprendre, motifs du domaine,
+# puis le motif faible d'une frontière commune (villes d'Europe à 350 km au plus).
+static func motifs_de(monde, s: String, o: String) -> Array:
+	var e: Dictionary = monde.etat.diplomatie
+	if not monde.etat.has("carte"):
+		return motifs(e, s, o)
+	var L := []
+	var an := 1607 + floori(e.jour / 360.0)
+	var tenues := _villes_d_europe(monde, o)
+	for r in load(IA_SCRIPT).revendications().get(s, []):
+		if r.f == o and an >= int(r.an) and r.c.any(func(id): return tenues.has(id)):
+			L.append({"fort": true, "texte": T.REVENDICATION % r.n})
+	var perdues := tenues.filter(func(id): return Cours.Carte.lieu(id).get("maitre", "") == s)
+	if not perdues.is_empty():
+		L.append({"fort": true, "texte": T.REPRENDRE % ", ".join(perdues.slice(0, 3).map(func(id): return Cours.Carte.lieu(id).nom))})
+	L.append_array(motifs(e, s, o))
+	if _voisins(monde, s, o, tenues):
+		L.append({"fort": false, "texte": T.FRONTIERE})
+	return L
+
+static func _villes_d_europe(monde, s: String) -> Array:
+	return Cours.Carte.lieux_de(monde, s).filter(func(id):
+		var l := Cours.Carte.lieu(id)
+		return l.get("origine", "") == "lieux" and l.get("genre", "") != "n" \
+			and float(l.lon) > -25.0 and float(l.lon) < 45.0 and float(l.lat) > 34.0 and float(l.lat) < 72.0)
+
+static func _voisins(monde, s: String, o: String, de_o: Array) -> bool:
+	var p: Dictionary = Donnees.lire("puissances").get("puissances", {})
+	var de_s := _villes_d_europe(monde, s)
+	for x in [[de_s, de_o, o], [de_o, de_s, s]]:
+		var cap: String = p.get(x[2], {}).get("capitale", "")
+		for n in x[1]:
+			if n != cap and x[0].any(func(m): return Cours.Carte.distance(m, n) <= 350.0):
+				return true
+	return false
 
 # Pour l'écran Compagnie (contrat de compagnie_table.gd) : faveur auprès de
 # chaque couronne, par nom de pays.

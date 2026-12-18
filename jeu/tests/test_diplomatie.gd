@@ -169,9 +169,14 @@ func _ordre(m, type: String, joueur: String, donnees: Dictionary) -> String:
 func test_declaration_sans_motif() -> void:
 	var m = _monde()
 	var e: Dictionary = m.etat.diplomatie
+	egal(D.cout_guerre_de(m, "fra", "esp").texte, "motif faible, litige de frontière", "Frontière commune en Flandre")
+	egal(D.cout_guerre_de(m, "fra", "sue").texte, "aucun motif ni frontière commune", "Pas de frontière avec la Suède")
+	e.reputation.fra = 50
 	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"}), "")
-	egal(e.reputation.fra, 35, "Réputation −15")
-	egal(D.cout_guerre_de(m, "fra", "ang").reputation, 15, "Coût lu par l'écran")
+	egal(e.reputation.fra, 45, "Réputation −5 (motif faible)")
+	egal(D.cout_guerre_de(m, "fra", "sue").reputation, 15, "Coût lu par l'écran")
+	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "sue"}), "")
+	egal(e.reputation.fra, 30, "Réputation −15 sans motif")
 	egal(D.cout_guerre_de(m, "hol", "por").texte, "motif reconnu, secourir la France", "Secours d'un allié")
 	egal(e.mefiance.fra, 1080, "Les cours se méfient trois ans")
 	verifier(D.en_guerre(e, "fra", "por"), "Le Portugal suit l'Espagne (même roi)")

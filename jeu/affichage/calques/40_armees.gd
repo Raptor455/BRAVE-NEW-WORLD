@@ -19,7 +19,8 @@ const IVOIRE := Color("fff0cd")
 const CUIVRE := Color("ac8857")
 const NUIT := Color("111e2d")
 const ECRAN := Rect2(-120, -120, 1840, 1140)
-const ZOOM_FIGURINES := 1.6    # en dessous : losanges
+const ZOOM_FIGURINES := 1.6    # en dessous : losanges (à l'arrêt)
+const ZOOM_COLONNES := 0.7     # dès ce zoom, une armée en marche montre aussi sa colonne, comme l'ancien jeu
 const ZOOM_NOMS := 2.0         # cartouche des autres camps
 const COURONNES := ["fra", "ang", "esp", "hol", "por"]   # enseignes gravées de l'ancien jeu
 
@@ -31,7 +32,7 @@ var choisi := ""
 var armees: Array = []
 var flottes: Array = []
 var tempetes: Array = []
-var vus := {}          # id -> {p, cible, allure, quand, trace, face} : ce qui est dessiné
+var vus := {}          # id -> {p, de, cible, quand, duree, trace, face} : ce qui est dessiné
 var zones_clic := []   # [Rect2, id, camp, nom], refait à chaque dessin
 var gravure := preload("res://gravures.gd").new()
 var voiles := preload("res://voiles.gd").new()
@@ -66,7 +67,7 @@ func _process(dt: float) -> void:
 		bouge = lire(monde, Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode))
 	for id in vus:
 		var v: Dictionary = vus[id]
-		var p := L.glisser(v.p, v.cible, v.allure, dt)
+		var p := L.entre(v.de, v.cible, (t - v.quand) / 1000.0, v.duree)
 		if p == v.p:
 			continue
 		if absf(p.x - v.p.x) > 0.01:
@@ -80,7 +81,8 @@ func _process(dt: float) -> void:
 		_temps += dt
 	_image += 1
 	var vue := [terrain.centre, terrain.zoom, choisi]
-	if bouge or vue != _vue or (coule and terrain.zoom >= ZOOM_FIGURINES and _image % 2 == 0):
+	if bouge or vue != _vue or (coule and _image % 2 == 0 and (terrain.zoom >= ZOOM_FIGURINES
+			or (terrain.zoom >= ZOOM_COLONNES and armees.any(func(a): return a.marche)))):
 		_vue = vue
 		queue_redraw()
 
@@ -105,11 +107,12 @@ func lire(monde, camp_du_joueur: String) -> bool:
 		if v.is_empty():
 			# Une colonne déjà en route se déploie derrière sa tête dès la première image.
 			var recul: Vector2 = (a.p - (a.vers if a.has("marche") else a.p)).normalized() * 6.0
-			v = {"p": a.p, "vu": a.p, "cible": a.p, "allure": 0.0, "quand": maintenant, "face": -1 if recul.x > 0 else 1,
+			v = {"p": a.p, "vu": a.p, "de": a.p, "cible": a.p, "duree": 0.0, "quand": maintenant, "face": -1 if recul.x > 0 else 1,
 				"trace": [a.p + recul, a.p] if recul != Vector2.ZERO else []}
 			vus[a.id] = v
 		elif a.p != v.cible:
-			v.allure = v.cible.distance_to(a.p) / maxf((maintenant - v.quand) / 1000.0, 0.016)
+			v.duree = L.duree_suivante(v.duree, (maintenant - v.quand) / 1000.0)
+			v.de = v.p
 			v.cible = a.p
 			v.quand = maintenant
 		elif not a.get("marche", true):
@@ -173,14 +176,20 @@ func _draw() -> void:
 			continue
 		var a_moi: bool = a.camp == camp
 		var nombre: String = Interface.nombre(a.hommes) if a.has("hommes") else ""
+		var en_route: bool = a.marche or v.p.distance_to(v.cible) > 0.05
 		if z < ZOOM_FIGURINES:
+			if en_route and z >= ZOOM_COLONNES:
+				# De loin, la colonne marche sous son losange (etat_major.gd, fanion).
+				var petite := lerpf(0.36, 0.55, inverse_lerp(ZOOM_COLONNES, ZOOM_FIGURINES, z)) * (1.0 if a_moi else 0.85)
+				_colonne(a, v, s, petite, z)
+				s += Vector2(0, -maxf(44.0, 36.0 + 72.0 * petite))
 			var nom: String = a.nom if (a_moi and z >= 0.7) else ""
 			_zone(_losange(s, _drapeau(a), nom, nombre if (a_moi or z >= 0.9) else "", a.id == choisi, a_moi), a)
 			_marques(a, s + Vector2(0, -27))
 			continue
 		var k := 1.0 if a_moi else 0.85
 		var haut: Vector2
-		if a.marche or v.p.distance_to(v.cible) > 0.05:
+		if en_route:
 			var e := clampf(0.5 + 0.017 * z, 0.55, 1.5) * k
 			_colonne(a, v, s, e, z)
 			haut = s + Vector2(0, -(44.0 + 72.0 * e))
