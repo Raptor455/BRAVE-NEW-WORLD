@@ -35,3 +35,21 @@ func test_rangees_posees() -> void:
 	egal(i.rangees.depart.text, "Départ · F4", "Libellé :")
 	egal(i.compte_boutons(), 11, "La barre garde ses 11 boutons :")
 	i.free()
+
+func test_registres_menent_aux_ecrans() -> void:
+	var Pilote = load("res://affichage/pilote.gd")
+	var p = Pilote.new(1607)
+	p.commencer("couronne", "fra", "normal")
+	var e = load("res://affichage/ecrans/registres.tscn").instantiate()
+	e.pilote = p
+	(Engine.get_main_loop() as SceneTree).root.add_child(e)
+	e.rafraichir()
+	var ouverts := []
+	e.ouvrir.connect(func(n): ouverts.append(n))
+	for b in e.liste.get_children():
+		if b is Button:
+			b.pressed.emit()
+	verifier("gouvernement" in ouverts and "armees" in ouverts, "Registres ouverts : %s" % str(ouverts))
+	for n in ouverts:
+		verifier(ResourceLoader.exists(R.chemin(n, "couronne")) or ResourceLoader.exists("res://affichage/ecrans/%s.tscn" % n), "Écran absent : %s" % n)
+	e.queue_free()
