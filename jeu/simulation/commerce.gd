@@ -391,6 +391,9 @@ const TEXTES := {
 }
 
 static func preparer(monde) -> void:
+	monde.etat["commerce"] = _neuf()
+
+static func _neuf() -> Dictionary:
 	var e := {"marche": {"inonde": {}, "humeur": {}}, "stocks": {}, "entrepots": {}, "comptoirs": {},
 		"convois": [], "fournies": {}, "recettes": {}, "annee": {}, "relations": {},
 		"flotte": {"parties": 0, "perdues": 0, "retenue": {}}, "prochain": 1, "avis": []}
@@ -399,12 +402,21 @@ static func preparer(monde) -> void:
 		e.marche.humeur[g] = 1.0
 	for camp in _puissances():
 		e.entrepots[camp] = 0.0
-	monde.etat["commerce"] = e
+	return e
+
+# État du domaine ; une sauvegarde faite avant le branchement ({}) est complétée.
+static func _e(monde) -> Dictionary:
+	var e: Dictionary = monde.etat.get_or_add("commerce", {})
+	if not e.has("flotte"):
+		var n := _neuf()
+		for k in n:
+			e.get_or_add(k, n[k])
+	return e
 
 static func pas(monde) -> void:
 	if not Temps.nouveau_jour(monde):
 		return
-	var e: Dictionary = monde.etat["commerce"]
+	var e := _e(monde)
 	var jour := Temps.jour(monde)
 	_arrivees(monde, e, jour)
 	if Temps.nouveau_mois(monde):
@@ -413,17 +425,17 @@ static func pas(monde) -> void:
 		# La flotte du printemps 1607 est déjà en mer au début de la partie.
 		_flotte(monde, e, jour, true)
 
-# ---- Lu par les autres domaines et l'affichage ----
+# ---- Lu par les autres domaines et l'affichage (copies : lecture seule) ----
 
 # Colonie fournie en produits d'Europe depuis moins de 45 jours (+20 % de revenu).
 static func fournie(monde, lieu: String) -> bool:
-	var e: Dictionary = monde.etat["commerce"]
+	var e := _e(monde)
 	return e.fournies.has(lieu) and Temps.jour(monde) - float(e.fournies[lieu]) < 45.0
 
-# Ligne « Commerce » de l'onglet Outre-mer : recettes des douze derniers mois, convois en mer,
+# Ligne « Commerce » de l'onglet Outre-mer : recettes des douze derniers mois (onze passés et le mois en cours), convois en mer,
 # comptoirs, entrepôt d'Europe.
 static func vue(monde, camp: String) -> Dictionary:
-	var e: Dictionary = monde.etat["commerce"]
+	var e := _e(monde)
 	var an := float(e.recettes.get(camp, 0.0))
 	for v in e.annee.get(camp, []):
 		an += float(v)
@@ -437,15 +449,17 @@ static func vue(monde, camp: String) -> Dictionary:
 	return {"recettes_an": an, "convois": en_mer, "comptoirs": comptoirs, "entrepot": float(e.entrepots.get(camp, 0.0))}
 
 static func convois(monde) -> Array:
-	return monde.etat["commerce"]["convois"]
+	return _e(monde)["convois"].duplicate(true)
 
 static func avis(monde, camp: String) -> Array:
-	return monde.etat["commerce"]["avis"].filter(func(a): return a.camp == camp)
+	return _e(monde)["avis"].filter(func(a): return a.camp == camp).duplicate(true)
 
 # ---- Commande : ouvrir un comptoir ({lieu}), 80 or ----
 
 static func refus_comptoir(monde, joueur: String, d: Dictionary) -> String:
-	var id := String(d.get("lieu", ""))
+	if not d.get("lieu") is String:
+		return TEXTES.refus_lieu
+	var id: String = d.lieu
 	var l := Carte.lieu(id)
 	if l.is_empty():
 		return TEXTES.refus_lieu
@@ -453,7 +467,7 @@ static func refus_comptoir(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.refus_maitre
 	if not _amerique(l):
 		return TEXTES.refus_amerique
-	if monde.etat["commerce"]["comptoirs"].has(id):
+	if _e(monde)["comptoirs"].has(id):
 		return TEXTES.refus_deja
 	if Economie.caisse(monde, joueur) < COUT_COMPTOIR:
 		return TEXTES.refus_or % int(COUT_COMPTOIR)
@@ -462,7 +476,7 @@ static func refus_comptoir(monde, joueur: String, d: Dictionary) -> String:
 static func ouvrir_comptoir(monde, joueur: String, id: String) -> void:
 	if not Economie.payer(monde, joueur, COUT_COMPTOIR):
 		return
-	monde.etat["commerce"]["comptoirs"][id] = {"camp": joueur, "jour": floor(Temps.jour(monde))}
+	_e(monde)["comptoirs"][id] = {"camp": joueur, "jour": floor(Temps.jour(monde))}
 	_avis(monde, joueur, TEXTES.comptoir % Carte.lieu(id).nom)
 
 # ---- Chaque mois ----
@@ -497,10 +511,10 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 	_expeditions(monde, e, m, colonies)
 	_flotte(monde, e, jour, false, colonies)
 	# Recettes : le mois part dans l'année (douze mois).
-	for camp in e.recettes:
+	for camp in e.entrepots:
 		var a: Array = e.annee.get_or_add(camp, [])
-		a.append(float(e.recettes[camp]))
-		if a.size() > 12:
+		a.append(float(e.recettes.get(camp, 0.0)))
+		if a.size() > 11:
 			a.pop_front()
 	e.recettes = {}
 
@@ -527,6 +541,8 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 			if km >= RAYON_TRAITE:
 				continue
 			var c := climat_par_latitude(float(v.lat))
+			if String(v.get("maitre", "")) == "":
+				continue
 			voisins.append({"village": v.id, "nation": String(v.get("maitre", "")), "taille": int(v.taille), "km": km,
 				"aptitudes": {"four": aptitude("four", c.kg, c.bi, float(v.lat), false),
 					"tabac": aptitude("tabac", c.kg, c.bi, float(v.lat), false)}})
@@ -538,7 +554,9 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 	var avant := tresors.duplicate()
 	traite(m, liste, e.relations, {}, tresors)
 	for camp in tresors:
-		Economie.payer(monde, camp, float(avant[camp]) - float(tresors[camp]))
+		var cout := float(avant[camp]) - float(tresors[camp])
+		if cout > 0.0:
+			Economie.payer(monde, camp, cout)
 
 # Des lieux de l'intérieur vers leur port, des ports vers l'Europe. L'argent espagnol
 # attend la flotte.
@@ -673,15 +691,24 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 	b.retour = true
 
 # Fraction perdue en route, tirée une fois à l'arrivée par le domaine « mer » s'il l'offre.
+static var _fonctions_mer := {}
+
+static func _mer_offre(nom: String) -> bool:
+	if _fonctions_mer.is_empty():
+		var mer: Script = Mer
+		_fonctions_mer["?"] = true
+		for f in mer.get_script_method_list():
+			_fonctions_mer[f.name] = true
+	return _fonctions_mer.has(nom)
+
 static func _risque(monde, c: Dictionary, jour: float) -> float:
 	var mer: Script = Mer
-	for f in mer.get_script_method_list():
-		if f.name == "interception":
-			var charge := 0.0
-			for g in c.cargaison:
-				charge += float(c.cargaison[g])
-			return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), charge, jour,
-				monde.hasard.reel())), 0.0, 1.0)
+	if _mer_offre("interception"):
+		var charge := 0.0
+		for g in c.cargaison:
+			charge += float(c.cargaison[g])
+		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), charge, jour,
+			monde.hasard.reel())), 0.0, 1.0)
 	return 0.0
 
 # ---- Outils ----
@@ -706,9 +733,8 @@ static func _partir(monde, e: Dictionary, camp: String, genre: String, de: Strin
 
 static func _duree_mer(monde, a: String, b: String, jour: float) -> float:
 	var mer: Script = Mer
-	for f in mer.get_script_method_list():
-		if f.name == "duree_route":
-			return ceil(float(mer.call("duree_route", monde, a, b, {}, jour)))
+	if _mer_offre("duree_route"):
+		return ceil(float(mer.call("duree_route", monde, a, b, {}, jour)))
 	return 0.0
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
@@ -799,7 +825,7 @@ static func _puissances() -> Dictionary:
 	return Donnees.lire("puissances")["puissances"]
 
 static func _avis(monde, camp: String, texte: String) -> void:
-	var a: Array = monde.etat["commerce"]["avis"]
+	var a: Array = _e(monde)["avis"]
 	a.append({"camp": camp, "jour": floor(Temps.jour(monde)), "texte": texte})
 	if a.size() > AVIS_MAX:
 		a.pop_front()

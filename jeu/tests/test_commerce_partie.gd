@@ -68,3 +68,22 @@ func test_reprise_exacte() -> void:
 	var reprise: Partie = r.partie
 	reprise.jouer(75 * JOUR - (40 * JOUR + 7))
 	egal(reprise.monde.etat["commerce"], suivie.monde.etat["commerce"], "Commerce après reprise :")
+
+func test_sauvegarde_d_avant_le_branchement() -> void:
+	var p := Partie.new(6)
+	p.monde.etat["commerce"] = {}
+	p.jouer(35 * JOUR)
+	verifier(p.monde.etat["commerce"].has("flotte"), "État du commerce complété")
+	verifier(Commerce.vue(p.monde, "esp").recettes_an >= 0.0, "Vue lisible")
+
+func test_commande_mal_formee() -> void:
+	var p := Partie.new(7)
+	egal(_ordre(p, "commerce_comptoir", "esp", {"lieu": 12}), Commerce.TEXTES.refus_lieu, "Lieu en nombre :")
+	egal(_ordre(p, "commerce_comptoir", "esp", {}), Commerce.TEXTES.refus_lieu, "Sans lieu :")
+
+func test_douze_mois_de_recettes() -> void:
+	var p := Partie.new(8)
+	p.jouer(400 * JOUR)
+	var e: Dictionary = p.monde.etat["commerce"]
+	egal(e.annee["hol"].size(), 11, "Mois passés gardés pour une puissance sans colonie :")
+	egal(Commerce.vue(p.monde, "hol").recettes_an, 0.0, "Recettes des Provinces-Unies :")
