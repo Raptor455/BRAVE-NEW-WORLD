@@ -109,3 +109,36 @@ func test_siege_sur_une_ville_gravee() -> void:
 	if rouen.size() == 1:
 		egal(rouen[0].genre, "gravure", "Rouen gravée :")
 		egal(rouen[0].etat.siege, true, "Siège de Rouen lu :")
+
+# Calque d'armées factice : un cartouche posé à l'endroit de la plaque de Paris.
+class Armees:
+	extends Node2D
+	var boite := Rect2()
+	func zones() -> Array:
+		return [boite]
+
+class Scene:
+	var calques := []
+
+func test_plaques_evitent_les_cartouches() -> void:
+	var libre: Array = _poses(3.0).filter(func(x): return x.n.id == "paris")
+	verifier(libre.size() == 1 and libre[0].plaque.has_area(), "Paris sans plaque")
+	if libre.is_empty():
+		return
+	var a := Armees.new()
+	a.boite = libre[0].plaque.grow(2)
+	var s := Scene.new()
+	s.calques = [a]
+	var c: Node2D = Calque.new()
+	c.terrain = Camera.new()
+	c.scene = s
+	for pose in c.disposer():
+		if pose.plaque.has_area():
+			verifier(not pose.plaque.intersects(a.boite), "%s sous le cartouche d'une armée" % pose.n.nom)
+	c.free()
+	a.free()
+
+func test_places_fortes_du_nord() -> void:
+	for id in ["caen", "evreux", "mantes", "peronne"]:
+		egal(_lieu(id).get("fort"), true, "%s place forte :" % id)
+	egal(_lieu("lisieux").get("fort"), false, "Lisieux place forte :")
