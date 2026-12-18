@@ -107,6 +107,8 @@ func touche(e: InputEventKey) -> bool:
 	var n := 0
 	if e.keycode >= KEY_1 and e.keycode <= KEY_9:
 		n = e.keycode - KEY_0
+	elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9:
+		n = e.physical_keycode - KEY_0   # rangée des chiffres en AZERTY
 	if n > 0:
 		if e.ctrl_pressed or e.meta_pressed:
 			if ecran.selection.is_empty():

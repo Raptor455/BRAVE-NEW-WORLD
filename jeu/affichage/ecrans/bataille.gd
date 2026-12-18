@@ -59,7 +59,8 @@ var panneau: Panneau
 var cmd: Commande
 var bouton_commandement: Button
 var conseil: Control        # conseil de combat, montré à l'ouverture
-var _conseil_vu := false
+var _pause_conseil := false   # le conseil a mis la partie en pause
+static var _conseils := {}      # batailles dont le conseil a déjà été tenu
 var titre: Label
 var sous_titre: Label
 var forces: Label
@@ -109,9 +110,6 @@ func en_cours() -> bool:
 	return _suivie
 
 func _fermer() -> void:
-	# Fermer sans rendre la main laisserait les régiments sans ordres : l'IA reprend.
-	if commande_en_cours():
-		cmd.envoyer("commandement", {"mode": "auto"})
 	ferme.emit()
 	queue_free()
 
@@ -225,6 +223,13 @@ static func _duree(s: float) -> String:
 	var t := roundi(s)
 	return T.bataille_duree % [t / 60, t % 60]
 
+# Fermer l'écran (bouton, Échap, B) sans rendre la main laisserait les régiments
+# sans ordres : l'IA reprend, et la pause du conseil est levée.
+func _exit_tree() -> void:
+	_fermer_conseil()
+	if commande_en_cours():
+		cmd.envoyer("commandement", {"mode": "auto"})
+
 # ---- Commandement ----
 
 func commande_en_cours() -> bool:
@@ -286,15 +291,16 @@ func _boutons() -> void:
 		var c := commande_en_cours()
 		bouton_commandement.text = TB.confier if c else TB.prendre
 		bouton_commandement.tooltip_text = TB.confier_aide if c else TB.prendre_aide
-	if peut and not _conseil_vu and conseil == null:
-		_conseil_vu = true
+	if peut and not _conseils.has(cle) and conseil == null:
+		_conseils[cle] = true
 		_ouvrir_conseil()
 	if conseil != null and (not peut or commande_en_cours()):
 		_fermer_conseil()
 	selection = selection.filter(func(r): return regs.any(func(f): return f.reg == r and f.actifs > 0))
 
 func _ouvrir_conseil() -> void:
-	if not pilote.horloge.en_pause:
+	_pause_conseil = not pilote.horloge.en_pause
+	if _pause_conseil:
 		pilote.basculer_pause()
 	conseil = Panel.new()
 	conseil.add_theme_stylebox_override("panel", Interface._style(CUIR, OR, 2, 2, 2, 2))
@@ -328,13 +334,14 @@ func _choix_conseil(prendre: bool) -> void:
 		cmd.envoyer("commandement", {"mode": "joueur"})
 		cmd.tous()
 	_fermer_conseil()
-	if pilote.horloge.en_pause:
-		pilote.basculer_pause()
 
 func _fermer_conseil() -> void:
 	if conseil != null:
 		conseil.queue_free()
 		conseil = null
+	if _pause_conseil and pilote.horloge.en_pause:
+		pilote.basculer_pause()
+	_pause_conseil = false
 
 # ---- Ce que lit le volet ----
 

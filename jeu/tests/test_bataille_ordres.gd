@@ -74,6 +74,15 @@ func test_commandement_et_refus() -> void:
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "auto"}), "", "Confier à l'IA :")
 	p.partie.pas()
 	egal(str(inst.plans[camp]), "attaquer", "Plan rendu à l'IA :")
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"}), "", "Reprendre :")
+	p.partie.pas()
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "marche", "regs": regs}), Ordres.Types.Textes.ORDRE_INCONNU, "Marche sans but :")
+	# Sans ordre pendant deux minutes de bataille, l'IA reprend la main.
+	var n := 0
+	while Ordres.commande(inst, camp) and not Bataille.en_cours(m).is_empty() and n < 2000:
+		p.partie.pas()
+		n += 1
+	verifier(not Ordres.commande(inst, camp), "L'IA reprend une bataille laissée sans ordre")
 
 func test_formations() -> void:
 	for f in Ordres.FORMES:

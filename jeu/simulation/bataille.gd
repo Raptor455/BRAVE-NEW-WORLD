@@ -89,6 +89,7 @@ static func pas(monde) -> void:
 		for aid in inst.ids[0] + inst.ids[1]:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
+		Ordres.relacher(inst)
 		# Une bataille commandée par le joueur avance au pas du regard (temps réel à ×1).
 		var n := Ordres.PAS_COMMANDE if Ordres.commande(inst, 0) or Ordres.commande(inst, 1) else PAS_PAR_TOUR
 		if avancer(inst, n):

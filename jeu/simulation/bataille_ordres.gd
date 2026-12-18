@@ -14,6 +14,7 @@ const Types = preload("res://simulation/bataille_types.gd")
 
 const JOUEUR := "joueur"
 const PAS_COMMANDE := 10        # pas de 0,1 s par pas de campagne : le temps réel à ×1
+const SANS_ORDRE := 120.0       # secondes de bataille sans ordre du joueur avant que l'IA reprenne
 const FRONT := 100.0            # écart entre deux régiments côte à côte (m)
 const FORMES := ["ligne", "deux_lignes", "colonne", "croissant", "coin"]
 const TENUES := ["tenir", "pousser", "repli"]
@@ -53,6 +54,8 @@ static func refus(inst: Dictionary, camp: int, d: Dictionary) -> String:
 		return "" if str(d.get("mode", "")) in [JOUEUR, "auto"] else Types.Textes.ORDRE_INCONNU
 	if not commande(inst, camp):
 		return Types.Textes.PAS_COMMANDE
+	if o == "marche" and not ((d.get("x") is float or d.get("x") is int) and (d.get("y") is float or d.get("y") is int)):
+		return Types.Textes.ORDRE_INCONNU
 	if carres_de(inst, camp, d.get("regs", [])).is_empty():
 		return Types.Textes.AUCUN_REGIMENT
 	match o:
@@ -74,8 +77,12 @@ static func refus(inst: Dictionary, camp: int, d: Dictionary) -> String:
 static func executer(inst: Dictionary, camp: int, d: Dictionary) -> void:
 	var b: Dictionary = inst.b
 	var o := str(d.ordre)
+	# Le plan de l'IA est gardé pour lui être rendu tel quel.
+	if not inst.has("plans_ia"):
+		inst["plans_ia"] = inst.plans.duplicate()
+	inst["ordre_t"] = float(b.temps)
 	if o == "commandement":
-		inst.plans[camp] = JOUEUR if d.mode == JOUEUR else "attaquer"
+		inst.plans[camp] = JOUEUR if d.mode == JOUEUR else str(inst.plans_ia[camp])
 		return
 	var regs: Array = d.get("regs", []).map(func(r): return int(r))
 	var carres := carres_de(inst, camp, regs)
@@ -112,6 +119,13 @@ static func executer(inst: Dictionary, camp: int, d: Dictionary) -> void:
 			for u in carres:
 				if R.T(u).get("caracole", false):
 					u.veut_carac = not tous
+
+# Un camp commandé sans ordre depuis SANS_ORDRE secondes (écran fermé, partie
+# rechargée, joueur absent) revient à l'IA : la bataille ne reste jamais muette.
+static func relacher(inst: Dictionary) -> void:
+	for camp in 2:
+		if commande(inst, camp) and float(inst.b.temps) - float(inst.get("ordre_t", 0.0)) > SANS_ORDRE:
+			inst.plans[camp] = str(inst.get("plans_ia", ["attaquer", "attaquer"])[camp])
 
 # Mène les carrés vers « but » en formation : régiments côte à côte, face au
 # sens de la marche (ou à leur face actuelle s'ils reculent ou restent sur place).
