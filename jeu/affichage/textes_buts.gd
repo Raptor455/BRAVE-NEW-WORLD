@@ -21,7 +21,7 @@ const T := {
 	"faits": "%d sur 5",
 	"chute": "%s est tombée le %s : un an pour la reprendre.",
 	"courbe": "Score année par année",
-	"fin_titres": {"1713": "Paix d'Utrecht · %s", "capitale": "La paix du vainqueur", "plus": "Le royaume est perdu"},
+	"fin_titres": {"1713": "Paix d'Utrecht · %s", "triomphe": "Triomphe avant l'heure", "capitale": "La paix du vainqueur", "plus": "Le royaume est perdu"},
 	"colonnes": ["", "Puissance", "Buts", "Score", "Verdict"],
 	"fin_texte": "%s finit avec %d points sur 100.",
 }
