@@ -193,11 +193,15 @@ func test_paix_proposee() -> void:
 	_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"})
 	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "")
 	verifier(D.en_guerre(e, "fra", "esp"), "Paix blanche refusée tout de suite")
-	egal(e.reponses.fra, "On ne traite pas sans raison", "Raison du refus")
+	egal(e.reponses.fra, "Ils se croient les plus forts, On ne traite pas sans raison", "Raisons du refus : forces réelles")
 	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "Une démarche par mois : attendez encore")
 	e.jour = 720
-	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "")
-	verifier(not D.en_guerre(e, "fra", "esp"), "Paix après deux ans")
+	var or_fra: float = m.etat.economie.tresors.fra
+	var or_esp: float = m.etat.economie.tresors.esp
+	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp", "or": 500}), "")
+	verifier(not D.en_guerre(e, "fra", "esp"), "Paix après deux ans, 500 or offerts")
+	egal(m.etat.economie.tresors.fra, or_fra - 500, "L'indemnité quitte le trésor français")
+	egal(m.etat.economie.tresors.esp, or_esp + 500, "… et entre au trésor espagnol")
 	verifier(not D.en_guerre(e, "fra", "por"), "Paix liée avec le Portugal")
 	egal(D.treve(e, "fra", "esp"), 720 + D.TREVE, "Trêve de cinq ans")
 	egal(e.traites[0][1], "Paix entre la France et le Portugal", "Dernier traité")
@@ -220,7 +224,7 @@ func test_alliances() -> void:
 	egal(D.relation(e, "fra", "hol"), "paix", "Alliance rompue")
 	egal(_ordre(m, "proposer_alliance", "ia", {"par": "fra", "a": "esp"}), "")
 	egal(D.relation(e, "fra", "esp"), "paix", "L'Espagne, rivale, refuse")
-	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit hostile envers vous, pas assez pour s'allier", "Raison lisible")
+	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit méfiante envers vous, pas assez pour s'allier", "Raison lisible")
 	egal(_ordre(m, "rompre_alliance", "ia", {"par": "esp", "avec": "por"}), "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient")
 	# Ennemi commun : la Suède et le Danemark en guerre, l'Angleterre aussi contre le Danemark.
 	D.declarer(e, "dan", "sue", "test", false)
