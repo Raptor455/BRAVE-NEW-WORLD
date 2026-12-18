@@ -85,6 +85,13 @@ Sans vivres : 1,5 % des navires perdus les jours pairs.
 2. **Ce que porte une flûte** : une place = un régiment, ou un groupe de colons, ou 40 charges de marchandises.
 3. **Convois de marchandises** : « seule l'arrivée compte » (décision du 12 décembre). Le risque de convoi ci-dessus s'applique, et seule la cargaison arrivée est payée.
 
-## Temps 2 (branchement)
+## Temps 2 : la mer dans la partie
 
-`monde.etat.mer.flottes[id]` : propriétaire, navires par type, position [x, y], route (points), lieu au port, eau, cale, vivres, cargaison (ids d'armées et de groupes). Commandes : naviguer, embarquer, débarquer, patrouiller, bloquer, faire la course, rentrer au port. Les tirages passent par `monde.hasard`. Attend la carte (K, temps 2) et la marche (M, temps 2).
+- **Grille de mer** : `jeu/donnees/1607/mer.json` (41 Ko), fabriquée par `python3 outils/donnees/mer.py` depuis `carte/monde/climat6.png` (`--verifier` pour contrôler). Cases de 12 km, en mer si la terre y couvre moins de la moitié ; détroits et estuaires ouverts à la main (Gibraltar, Pas de Calais, Sund, Saint-Laurent jusqu'à Québec, Tage, Guadalquivir…) ; seul le bassin relié à l'Atlantique est gardé. Chaque port a son mouillage, la case de mer la plus proche (à 160 km au plus). Sans mouillage : les ports de fleuve de l'intérieur (Asunción, Montréal, Grands Lacs…) et l'Adriatique, hors de la carte.
+- **Trajet** (`mer_grille.gd`) : A* sur 8 voisins, heuristique gonflée (× 2) pour rester rapide, puis lissage en lignes droites. Environ 0,1 s pour une traversée de l'Atlantique ; plusieurs secondes vers le Pacifique par le cap Horn (gardé en cache).
+- **Flottes** (`mer.gd`, `monde.etat.mer`) : les neuf flottes de 1607 (`puissances.json`) mouillent à leur port. Ordre `mer_naviguer` vers un port ou un point en mer : la flotte avance à chaque pas (1/64 de jour) à l'allure de la règle (vent du mois au point, courant, saison, cabotage). La prévision de l'amirauté (`apercu`) et le trajet réel concordent à quelques jours près.
+- **Chaque jour** : eau, cale et vivres (`journee`) ; tempêtes visibles qui naissent dans une des 27 zones de mer, dérivent et frappent ; ouragans et tempêtes d'hiver au large. Les navires perdus emportent la même part des troupes à bord.
+- **Troupes** : `mer_embarquer` (armée au port où mouille la flotte, places libres suffisantes), `mer_debarquer` (au port, ou au lieu le plus proche à moins de 60 km : la plage). Chaloupes : la flotte attend 0,35 j + 0,03 j par régiment. À bord, l'armée suit la flotte (`Marche.position`), ne marche pas et ne rencontre personne.
+- **Routes maritimes établies** : `mer_etablir_route` entre deux ports ; les liaisons de `lieux.json` sont établies au départ.
+- **Contrat avec le commerce** : `Mer.duree_route(monde, a, b, navires, jour)`, `Mer.interception(monde, a, b, escorte, charge, jour, tirage, camp)`, `Mer.route_maritime(monde, a, b)`.
+- **Reste à faire** : affichage des flottes et de l'écran Marine ; blocus, course et patrouille en ordres ; IA des flottes ; chantiers navals ; coût du vent dans le choix du trajet (volta do mar).
