@@ -11,7 +11,7 @@ static func refus(monde, c):
 	if r != "":
 		return r
 	var v := Colonisation.etablissement(monde, c.donnees.etablissement)
-	if not Colonisation.Regles.peut_accueillir(v, false, Economie.caisse(monde, v.camp)):
+	if not Colonisation.Regles.peut_accueillir(v, Colonisation.en_guerre(monde, c.donnees.etablissement), Economie.caisse(monde, v.camp)):
 		return "Impossible en temps de disette, près de devenir ville, ou sans %d or" % Colonisation.Regles.ACCUEIL.or
 	return ""
 
