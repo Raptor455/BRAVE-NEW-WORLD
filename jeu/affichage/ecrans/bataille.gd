@@ -300,7 +300,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func en_placement() -> bool:
-	return commande_en_cours() and Ordres.en_placement(_inst)
+	return commande_en_cours() and Ordres.en_placement(_inst, joueur_camp)
 
 # Molette : zoom autour du point visé ; clic central tenu : la vue glisse.
 func _vue_libre(e: InputEvent) -> bool:

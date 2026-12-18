@@ -88,6 +88,13 @@ func test_commandement_et_refus() -> void:
 	_seconde(p)
 	verifier(not Ordres.en_placement(inst) and float(inst.b.temps) > t_place, "La bataille est lancée")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": but.x, "y": but.y, "regs": regs}), Ordres.Types.Textes.PLACEMENT_FINI, "Placer après le début :")
+	# Rendre puis reprendre la main ne rouvre pas le placement.
+	p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "auto"})
+	_seconde(p)
+	p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"})
+	_seconde(p)
+	verifier(Ordres.commande(inst, camp) and not Ordres.en_placement(inst), "Le placement ne se rouvre pas")
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": [1], "y": 2.0, "regs": regs}), Ordres.Types.Textes.PLACEMENT_FINI, "Placer mal formé :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "feu", "mode": "salve", "regs": regs}), "", "Salve :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "attaque", "cible": inst.regs[0][1][0], "regs": regs}),
 		Ordres.Types.Textes.CIBLE if int(inst.b.carres[int(inst.regs[0][1][0])].camp) == camp else "", "Attaquer un ami :")
@@ -155,6 +162,9 @@ func test_terrain_du_lieu() -> void:
 				var c := Vector2(f.x, f.y)
 				verifier(c.distance_to(Vector2(clampf(c.x, lignes.position.x, lignes.end.x), clampf(c.y, lignes.position.y, lignes.end.y))) > float(f.r),
 					"%s, graine %d : un bois touche les lignes de départ" % [pays, g])
+			var miroir: bool = t.forets.all(func(f): return absf(float(f.y) - 1000.0) < 0.5 or t.forets.any(
+				func(g): return g.x == f.x and g.r == f.r and absf(float(g.y) + float(f.y) - 2000.0) < 0.5))
+			verifier(miroir, "%s, graine %d : les bois ne sont pas en miroir" % [pays, g])
 			for q in t.collines:
 				verifier(absf(float(q.y) - 750.0) > float(q.r) and absf(float(q.y) - 1250.0) > float(q.r),
 					"%s, graine %d : une colline touche une ligne de départ" % [pays, g])

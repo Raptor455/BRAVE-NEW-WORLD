@@ -29,8 +29,25 @@ const PLACEMENT_MAX := 12.0     # secondes de bataille jusqu'où l'on peut encor
 static func zone_de_placement(camp: int) -> Rect2:
 	return Rect2(300.0, 1050.0, 2800.0, 900.0) if camp == 0 else Rect2(300.0, 50.0, 2800.0, 900.0)
 
-static func en_placement(inst: Dictionary) -> bool:
-	return bool(inst.get("placement", false))
+# Placement en cours pour ce camp (camp -1 : pour l'un ou l'autre). Un camp ne
+# place ses régiments qu'une fois, avant le premier choc.
+static func en_placement(inst: Dictionary, camp := -1) -> bool:
+	var p = inst.get("placement", [false, false])
+	if not p is Array:
+		return false
+	return bool(p[0]) or bool(p[1]) if camp < 0 else bool(p[camp])
+
+static func _fixer_placement(inst: Dictionary, camp: int, oui: bool) -> void:
+	var p = inst.get("placement", [false, false])
+	if not p is Array:
+		p = [false, false]
+	var avant := bool(p[camp])
+	p[camp] = oui
+	inst["placement"] = p
+	if avant and not oui:     # placement fini : il ne se rouvrira plus
+		var faits: Array = inst.get("places", [false, false])
+		faits[camp] = true
+		inst["places"] = faits
 
 # Le camp (0 ou 1) d'une armée dans la bataille, -1 si elle n'y est pas.
 static func camp_de(inst: Dictionary, armee: String) -> int:
@@ -65,14 +82,14 @@ static func refus(inst: Dictionary, camp: int, d: Dictionary) -> String:
 		return "" if str(d.get("mode", "")) in [JOUEUR, "auto"] else Types.Textes.ORDRE_INCONNU
 	if not commande(inst, camp):
 		return Types.Textes.PAS_COMMANDE
-	if o in ["placer", "lancer"] and not en_placement(inst):
+	if o in ["placer", "lancer"] and not en_placement(inst, camp):
 		return Types.Textes.PLACEMENT_FINI
 	if o == "lancer":
 		return ""
-	if o == "placer" and not zone_de_placement(camp).has_point(Vector2(float(d.get("x", -1.0)), float(d.get("y", -1.0)))):
-		return Types.Textes.HORS_ZONE
 	if o in ["marche", "placer"] and not ((d.get("x") is float or d.get("x") is int) and (d.get("y") is float or d.get("y") is int)):
 		return Types.Textes.ORDRE_INCONNU
+	if o == "placer" and not zone_de_placement(camp).has_point(Vector2(float(d.x), float(d.y))):
+		return Types.Textes.HORS_ZONE
 	if carres_de(inst, camp, d.get("regs", [])).is_empty():
 		return Types.Textes.AUCUN_REGIMENT
 	match o:
@@ -100,10 +117,11 @@ static func executer(inst: Dictionary, camp: int, d: Dictionary) -> void:
 	if o == "commandement":
 		inst.plans[camp] = JOUEUR if d.mode == JOUEUR else str(inst.plans_ia[camp])
 		# Pris avant le premier choc : on place d'abord ses régiments, bataille arrêtée.
-		inst["placement"] = d.mode == JOUEUR and float(b.temps) < PLACEMENT_MAX
+		var deja: bool = inst.get("places", [false, false])[camp]
+		_fixer_placement(inst, camp, d.mode == JOUEUR and float(b.temps) < PLACEMENT_MAX and not deja)
 		return
 	if o == "lancer":
-		inst["placement"] = false
+		_fixer_placement(inst, camp, false)
 		return
 	var regs: Array = d.get("regs", []).map(func(r): return int(r))
 	var carres := carres_de(inst, camp, regs)
@@ -150,7 +168,7 @@ static func relacher(inst: Dictionary, tick: int) -> void:
 	for camp in 2:
 		if commande(inst, camp) and int(inst.get("vu_tick", -1)) != tick:
 			inst.plans[camp] = str(inst.get("plans_ia", ["attaquer", "attaquer"])[camp])
-			inst["placement"] = false
+			_fixer_placement(inst, camp, false)
 
 # Mène les carrés vers « but » en formation : régiments côte à côte, face au
 # sens de la marche (ou à leur face actuelle s'ils reculent ou restent sur place).
@@ -169,6 +187,12 @@ static func placer(b: Dictionary, carres: Array, but: Vector2, forme: String, zo
 		u.y = clampf(c[1].y, zone.position.y, zone.end.y)
 		u.ang = face
 		u.ordre = null
+		u.veut_h = false
+		u.herisson = 0.0
+		u.veut_creuser = false
+		u.creuse = 0.0
+		u.bouge = false
+		u.v = 0.0
 	for i in 20:
 		R.separer(b)
 

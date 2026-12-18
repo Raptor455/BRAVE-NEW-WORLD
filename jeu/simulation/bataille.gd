@@ -127,7 +127,7 @@ static func pas_commandees(monde) -> bool:
 			continue
 		vu = true
 		inst["vu_tick"] = -1    # menée hors de la campagne : un pas de campagne la rend à l'IA
-		if inst.get("placement", false):
+		if Ordres.en_placement(inst):
 			continue                # le joueur place ses régiments : rien ne bouge encore
 		if avancer(inst, Ordres.PAS_COMMANDE):
 			e.en_cours.erase(inst)
@@ -199,12 +199,18 @@ static func terrain_du_champ(graine: int, pays := "") -> Dictionary:
 	var nc: int = int(f.collines) + int(tirer.call() < 0.5)
 	for i in nc:
 		var x: float = 1100.0 + tirer.call() * 1200.0 if nc == 1 else 900.0 + (i + tirer.call() * 0.6) * 1600.0 / nc
-		t.collines.append({"x": roundf(x), "y": roundf(970.0 + tirer.call() * 60.0),
+		t.collines.append({"x": roundf(x), "y": 1000.0,
 			"r": roundf(float(f.rayon) + tirer.call() * 60.0)})
+	# Bois des ailes : en miroir de part et d'autre du milieu (y 1000), comme les
+	# paires de l'arrière, pour que les deux moitiés du champ se valent.
 	for i in int(f.ailes) + int(tirer.call() < 0.5):
 		var aile := -1.0 if i % 2 == 0 else 1.0
-		t.forets.append({"x": roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0)), "y": roundf(650.0 + tirer.call() * 700.0),
-			"r": roundf(float(f.bois) + tirer.call() * 80.0)})
+		var x: float = roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0))
+		var dy: float = roundf(tirer.call() * 350.0)
+		var r: float = roundf(float(f.bois) + tirer.call() * 80.0)
+		t.forets.append({"x": x, "y": 1000.0 - dy, "r": r})
+		if dy > 0.0:
+			t.forets.append({"x": x, "y": 1000.0 + dy, "r": r})
 	for i in int(f.paires):
 		var x: float = roundf(1100.0 + tirer.call() * 1200.0)
 		var dy: float = roundf(480.0 + tirer.call() * 300.0)   # au moins 230 m derrière chaque ligne
