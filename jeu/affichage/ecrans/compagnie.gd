@@ -79,10 +79,12 @@ func _ready() -> void:
 	boite.add_child(_filet())
 
 	var barre := HBoxContainer.new()
-	barre.add_theme_constant_override("separation", 6)
+	barre.add_theme_constant_override("separation", 4)
 	boite.add_child(barre)
 	for r in Table.RUBRIQUES:
-		var b := _bouton(r.titre, "", Vector2(78, 38))
+		var b := _bouton(r.titre, "", Vector2(0, 38))
+		H.habiller(b, 14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(choisir.bind(r.cle))
 		barre.add_child(b)
 		onglets[r.cle] = b

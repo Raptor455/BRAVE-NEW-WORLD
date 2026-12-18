@@ -107,9 +107,10 @@ const Diplomatie = preload("res://simulation/diplomatie.gd")
 const NOMS_DEPART := {"epouse": "Anne", "enfant": "Henri", "fratrie": "Charles"}
 const PRENOMS := {"h": ["Louis", "François", "Jacques", "Antoine", "Nicolas", "Pierre", "Philippe", "Claude"],
 	"f": ["Marie", "Catherine", "Madeleine", "Jeanne", "Marguerite", "Françoise", "Louise", "Élisabeth"]}
-const LIEN_TEXTE := {"chef": "chef", "epouse": "épouse", "enfant": "enfant", "fratrie": "frère ou sœur",
-	"neveu": "neveu ou nièce", "oncle": "oncle", "mere": "mère", "veuve": "veuve", "parent": "parent",
-	"ancien": "ancien chef"}
+# Lien vu du chef, au masculin puis au féminin.
+const LIEN_TEXTE := {"chef": ["chef", "chef"], "epouse": ["époux", "épouse"], "enfant": ["fils", "fille"],
+	"fratrie": ["frère", "sœur"], "neveu": ["neveu", "nièce"], "oncle": ["oncle", "tante"], "mere": ["père", "mère"],
+	"veuve": ["veuf", "veuve"], "parent": ["parent", "parente"], "ancien": ["ancien chef", "ancien chef"]}
 
 static func preparer(monde) -> void:
 	monde.etat["camp"] = {}
@@ -275,7 +276,8 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 	for mid in f.membres:
 		var p: Dictionary = f.membres[mid]
 		if p.vivant == 1 and mid != f.chef:
-			membres.append("%s, %s, %d ans" % [p.nom, LIEN_TEXTE.get(p.lien, p.lien), age(p, a)])
+			var lien: Array = LIEN_TEXTE.get(p.lien, [p.lien, p.lien])
+			membres.append("%s, %s, %d ans" % [p.nom, lien[1 if p.sexe == "f" else 0], age(p, a)])
 	var h := heritier(f, a)
 	var k: Dictionary = m.camp
 	var bat := []
@@ -287,7 +289,7 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"heritier": TEXTES.personne if h.id == "" else ("%s%s" % [f.membres[h.id].nom, TEXTES.sous_regence if h.regence else ""]),
 		"camp": TEXTES.sans_camp if k.is_empty() else Carte.lieu(k.lieu).get("nom", k.lieu),
 		"batiments": bat,
-		"chantier": "" if k.is_empty() or k.chantier == "" else TEXTES.en_chantier % [TEXTES.batiment[k.chantier], k.reste],
+		"chantier": null if k.is_empty() or k.chantier == "" else TEXTES.en_chantier % [TEXTES.batiment[k.chantier], k.reste],
 		"entretien": 0 if k.is_empty() else entretien(k),
 	}
 

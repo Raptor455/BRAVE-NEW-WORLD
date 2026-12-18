@@ -53,7 +53,7 @@ const RUBRIQUES := [
 			"aide": "Faveur de chaque royaume : contrats remplis et services rendus, même sans contrat."},
 	]},
 	{"cle": "maison", "titre": "Maison", "lignes": [
-		{"cle": "famille", "libelle": "Famille", "domaine": "camp", "format": "liste",
+		{"cle": "famille", "libelle": "Famille", "domaine": "camp", "format": "lignes",
 			"aide": "La famille du capitaine. Un enfant peut naître tant que l'épouse a moins de 40 ans."},
 		{"cle": "heritier", "libelle": "Héritier", "domaine": "camp", "format": "texte",
 			"aide": "Qui prendra la tête de la compagnie à la mort du capitaine : renom ×0,8, ×0,6 sous régence."},
@@ -163,6 +163,7 @@ static func formater(valeur, format: String) -> String:
 		"jours": return T.jours % int(valeur)
 		"pourcent": return T.pourcent % int(valeur)
 		"nombre": return str(int(valeur))
+		"lignes": return "\n".join(PackedStringArray(valeur)) if not valeur.is_empty() else T.vide
 		"liste": return ", ".join(PackedStringArray(valeur)) if not valeur.is_empty() else T.vide
 		"par_pays":
 			var morceaux := PackedStringArray()
