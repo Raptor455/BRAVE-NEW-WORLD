@@ -31,6 +31,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-MER · Flottes et navigation | `mer.gd` (simulation, commandes), `test_mer.gd`, cahier et références `mer` | `claude/*` | Claude | à faire |
 | V3-COL · Colonisation par zones | `colonisation.gd` (simulation, commandes), `test_colonisation.gd`, cahier et références | `claude/*` | Claude | à faire |
 | AF-8 · Bataille commandée | `jeu/affichage/ecrans/bataille*.gd`, `textes_bataille.gd`, `jeu/affichage/lecture_bataille.gd`, `jeu/commandes/bataille*.gd`, `jeu/simulation/bataille.gd` et `bataille_ordres.gd`, `test_ecran_bataille.gd` | `claude/project-thread-57auga` | Claude | en cours |
+| AF-5 · Fiche de lieu et garnisons | `jeu/affichage/calques/50_lieu.gd`, `jeu/affichage/ecrans/lieu.*`, `textes_lieu.gd`, `jeu/affichage/lecture_lieu.gd`, `test_affichage_lieu.gd` | `claude/project-thread-yynbpy` | Claude | en relecture |
 | V3-COM · Commerce, zones et routes | `commerce.gd` (simulation, commandes), `test_commerce.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
