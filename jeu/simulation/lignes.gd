@@ -166,8 +166,7 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 		lieu = Marche.dernier_lieu(monde, id)
 		if lieu == "":
 			lieu = String(a.get("lieu", ""))
-		var etapes: Array = Marche.armee(monde, id).get("etapes", [])
-		for l in [lieu, String(etapes[0].vers) if not etapes.is_empty() else ""]:
+		for l in [lieu, Marche.prochain_lieu(monde, id)]:
 			if l != "":
 				departs.append([l, _distance(pos, _xy(l)) if pos.size() == 2 else 0.0])
 	if pos.size() != 2:

@@ -68,7 +68,7 @@ BNW_MONDE=<édition hors ligne> node outils/donnees/routes.cjs [--verifier]
 | Champ | Contenu |
 |---|---|
 | `types` | Légende des types de tronçon (`route`, `piste`, `mer`, `detroit`… ; `via`, `chemin` et `col` existent dans les règles mais aucun tronçon de 1607 ne les porte encore). |
-| `troncons` | `a`, `b` (identifiants de `lieux.json` ou `localites.json`, dans les deux sens), `km` (longueur du tracé sur le relief, pas la ligne droite), `type`, `tf` (facteur de terrain, 0,55 à 1, bloc 014 `edgeStats`), `sommet` (altitude du point le plus haut, en m, pour la neige), `reseau` (`atlas` : routes de la carte du monde de l'ancien jeu ; `localites` : liaisons du réseau d'Europe, tracées par la même règle que les pistes). |
+| `troncons` | `a`, `b` (identifiants de `lieux.json` ou `localites.json`, dans les deux sens), `km` (longueur du tracé sur le relief, pas la ligne droite), `type`, `tf` (facteur de terrain, 0,55 à 1, bloc 014 `edgeStats`), `sommet` (altitude du point le plus haut, en m, pour la neige), `reseau` (`atlas` : routes de la carte du monde de l'ancien jeu ; `localites` : liaisons du réseau d'Europe, tracées par la même règle que les pistes ; `complement` : grands chemins absents de l'ancienne carte, Jutland, Courlande, Finlande, golfe de Botnie), `trace` (points intermédiaires du tracé sur le relief, `x, y` en km à la suite, de `a` vers `b`, simplifiés à 150 m : la carte les dessine et la colonne les suit ; vide pour la mer). |
 
 Une paire reliée par l'atlas garde le tronçon de l'atlas. Les liaisons de `localites.json` deviennent toutes des pistes.
 
