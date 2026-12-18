@@ -91,6 +91,7 @@ const TEXTES := {
 	"sans_chemin": "Aucun chemin par terre vers %s",
 	"fermee": "La neige ferme le chemin vers %s",
 	"mal_formee": "Commande mal formée",
+	"a_bord": "L'armée est à bord d'une flotte",
 }
 
 static func preparer(monde) -> void:
@@ -157,13 +158,21 @@ static func _nouvelle(l: String) -> Dictionary:
 
 # Lieu où l'armée se tient, "" si elle est en route.
 static func lieu(monde, id: String) -> String:
+	if _a_bord(monde, id):
+		return ""
 	return String(armee(monde, id).get("lieu", ""))
 
 # Dernier lieu atteint (lieu actuel à l'arrêt).
 static func dernier_lieu(monde, id: String) -> String:
+	var f: String = monde.DOMAINES["mer"].a_bord(monde, id)
+	if f != "":
+		return String(monde.DOMAINES["mer"].flotte(monde, f).port)
 	return String(armee(monde, id).get("dernier", ""))
 
 static func position(monde, id: String) -> Array:
+	var f: String = monde.DOMAINES["mer"].a_bord(monde, id)
+	if f != "":
+		return monde.DOMAINES["mer"].position(monde, f)
 	var c := armee(monde, id)
 	return [] if c.is_empty() else [c.x, c.y]
 
@@ -215,6 +224,8 @@ static func refus_ordre(monde, joueur: String, id: String) -> String:
 		return TEXTES.pas_a_vous
 	if a.place:
 		return TEXTES.place
+	if _a_bord(monde, id):
+		return TEXTES.a_bord
 	return ""
 
 static func refus_marcher(monde, joueur: String, id: String, vers: String) -> String:
@@ -244,6 +255,20 @@ static func marcher(monde, id: String, vers: String) -> void:
 		en_route.sort()
 
 # En plein tronçon, l'armée retient les deux bouts pour repartir du plus proche.
+# Une armée à bord ne marche pas et ne rencontre personne : la mer (domaine « mer »)
+# la porte, puis la remet à terre par placer().
+static func _a_bord(monde, id: String) -> bool:
+	return monde.DOMAINES["mer"].a_bord(monde, id) != ""
+
+# Met l'armée à un lieu, arrêtée (débarquement). Elle repart de là.
+static func placer(monde, id: String, l: String) -> void:
+	_suivre_les_troupes(monde)
+	var etat: Dictionary = monde.etat["marche"]
+	if not etat.armees.has(id):
+		return
+	etat.armees[id] = _nouvelle(l)
+	etat.en_route.erase(id)
+
 static func halte(monde, id: String) -> void:
 	_suivre_les_troupes(monde)
 	var c := armee(monde, id)
@@ -330,6 +355,7 @@ static func _rencontres(monde, seules: Array) -> Array:
 	var ids := etat.keys()
 	ids.sort()
 	var paires := []
+	ids = ids.filter(func(i): return not _a_bord(monde, i))
 	for i in ids.size():
 		var a: Dictionary = etat[ids[i]]
 		var ca: String = Troupes.armee(monde, ids[i]).get("camp", "")
