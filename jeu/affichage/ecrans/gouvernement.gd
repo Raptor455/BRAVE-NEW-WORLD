@@ -33,12 +33,20 @@ func montrer_liste() -> void:
 func _tresor(p: String, _cour: Dictionary) -> void:
 	var t := L.tresor(monde(), p)
 	intertitre((T.or_depart if t.depart else T.or) % t.or)
-	ajouter([T.solde, T.solde_aide])
+	var b := L.budget(monde(), p)
+	if b.is_empty():
+		ajouter([T.solde, T.solde_aide])
+	else:
+		ajouter([T.solde_du_mois % b.solde, T.recettes_charges % [b.recettes, b.depenses]])
 	intertitre(T.a_decider)
 	ajouter(T.rien_a_decider)
 	intertitre(T.finances)
+	var impot := L.impot(monde(), p)
 	for f in T.lignes_finances:
-		ajouter([f + " : —", T.finance_aide])
+		if f == T.lignes_finances[0] and impot != "":
+			ajouter([T.impot % T.niveaux_impot.get(impot, impot), T.impot_aide])
+		else:
+			ajouter([f + " : —", T.finance_aide])
 
 func _royaume(p: String, cour: Dictionary) -> void:
 	ajouter(T.souverain % cour.get("souverain", "—"))
