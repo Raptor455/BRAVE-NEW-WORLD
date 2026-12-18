@@ -172,9 +172,13 @@ static func refus_choix(monde, p: String, choix: String) -> String:
 	var e := _lu(monde)
 	match choix:
 		"conclure", "poursuivre":
-			return "" if offre(monde, p) else "Aucune offre de triomphe en attente"
+			if not offre(monde, p):
+				return "Aucune offre de triomphe en attente"
+			# Un but perdu depuis l'offre : on ne conclut plus sur un triomphe.
+			return "" if choix == "poursuivre" or int(etat(monde, p).get("faits", 0)) == 5 else "Vos cinq buts ne sont plus tous tenus"
 		"libre":
-			return "" if not e.fin.is_empty() and libre(monde) < 0 else "La partie n'est pas jugée"
+			# Comme l'ancien jeu : seulement après la paix ou un triomphe, pas après une défaite.
+			return "" if str(e.fin.get("raison", "")) in ["1713", "triomphe"] and libre(monde) < 0 else "La partie n'est pas jugée"
 	return "Choix inconnu : %s" % choix
 
 static func choisir(monde, p: String, choix: String) -> void:
@@ -183,7 +187,6 @@ static func choisir(monde, p: String, choix: String) -> void:
 	match choix:
 		"conclure":
 			finir(monde, d, "triomphe")
-			_avis(monde, p, TEXTES.triomphe % int(e.fin.s.get(p, {}).get("score", 0)))
 		"poursuivre":
 			e.get_or_add("suite", {})[p] = d
 			_avis(monde, p, TEXTES.suite)
@@ -303,7 +306,7 @@ static func mensuel(monde, d: int) -> void:
 					_avis(monde, p, TEXTES.atteint % [b.nom, x.score])
 		# Cinq buts tenus avant la paix : la couronne d'un joueur peut conclure (une fois).
 		var off: Dictionary = e.get_or_add("off", {})
-		if x.faits == 5 and d > 0 and jouee(monde, p) and e.fin.is_empty() and not off.has(p):
+		if x.faits == 5 and d > 0 and jouee(monde, p) and e.fin.is_empty() and not off.has(p) and _seul(monde):
 			off[p] = d
 			_avis(monde, p, TEXTES.offre)
 	capitales(monde, d)
@@ -339,6 +342,10 @@ static func capitales(monde, d: int) -> void:
 			if e.fin.is_empty() and Couronne.ROYAUMES.keys().all(func(q): return not jouee(monde, q) or e.out.has(q)):
 				finir(monde, d, raison, m)
 
+# Un seul joueur tient une couronne : l'offre de triomphe est réservée au jeu seul (ancien jeu).
+static func _seul(monde) -> bool:
+	return Couronne.ROYAUMES.keys().filter(func(q): return jouee(monde, q)).size() <= 1
+
 static func releve(monde, d: int) -> void:
 	var e := _e(monde)
 	var an := int(Temps.calendrier(d).annee)
@@ -360,10 +367,10 @@ static func finir(monde, d: int, raison: String, par := "") -> void:
 		s[p] = {"score": sc, "verdict": "defaite" if e.out.has(p) else Couronne.verdict(sc)}
 	e.fin = {"jour": d, "raison": raison, "par": par, "s": s}
 	releve(monde, d)
-	if raison == "1713":
+	if raison in ["1713", "triomphe"]:
 		for p in puissances():
 			if jouee(monde, p):
-				_avis(monde, p, TEXTES.fin % s[p].score)
+				_avis(monde, p, (TEXTES.fin if raison == "1713" else TEXTES.triomphe) % s[p].score)
 
 static func _avis(monde, camp: String, texte: String) -> void:
 	var a: Array = _e(monde).avis

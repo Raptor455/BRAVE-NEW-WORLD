@@ -129,12 +129,32 @@ func test_poursuivre_jusqu_en_1713() -> void:
 	Buts.mensuel(m, 30)
 	egal(_choix(m, "j1", "esp", "poursuivre"), "", "Poursuivre :")
 	verifier(not Buts.offre(m, "esp"), "L'offre refusée ne revient pas")
+	egal(m.etat.buts.suite.has("esp"), true, "Le refus est noté :")
+	m.etat.buts.off.erase("esp")
 	Buts._cache.clear()
 	_espagne_comblee(m)
 	Buts.mensuel(m, 60)
-	verifier(not Buts.offre(m, "esp"), "Ni au relevé suivant")
+	verifier(Buts.offre(m, "esp") == false, "Ni au relevé suivant, même si l'offre est refaite")
 	verifier(Buts.fin(m).is_empty(), "La partie continue")
 	egal(_choix(m, "j1", "esp", "libre"), "La partie n'est pas jugée", "Pas de « continuer » avant la fin :")
+
+func test_offre_seulement_en_solo_et_buts_tenus() -> void:
+	var m := _monde()
+	_espagne_comblee(m)
+	m.etat.diplomatie.maitres["fra"] = "j2"
+	Buts.mensuel(m, 30)
+	verifier(not Buts.offre(m, "esp"), "Deux couronnes jouées : pas d'offre")
+	m.etat.diplomatie.maitres.erase("fra")
+	Buts.mensuel(m, 60)
+	verifier(Buts.offre(m, "esp"), "Seul : offre")
+	m.tick += 1
+	Buts._cache.clear()
+	egal(_choix(m, "j1", "esp", "conclure"), "Vos cinq buts ne sont plus tous tenus", "Un but perdu depuis l'offre :")
+
+func test_pas_de_suite_apres_une_defaite() -> void:
+	var m := _monde()
+	Buts.finir(m, 400, "capitale")
+	egal(_choix(m, "j1", "fra", "libre"), "La partie n'est pas jugée", "Pas de « continuer » après une défaite :")
 
 func test_couronne_de_l_ia_sans_offre() -> void:
 	var m := _monde()
