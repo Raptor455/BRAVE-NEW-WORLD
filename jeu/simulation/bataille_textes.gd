@@ -3,6 +3,12 @@ extends RefCounted
 # Textes visibles du domaine « bataille », regroupés pour la traduction.
 
 const ENGAGEE := "L'armée est engagée dans une bataille."
+const PAS_EN_BATAILLE := "Cette armée ne se bat pas."
+const PAS_A_VOUS := "Vous ne commandez pas cette armée."
+const PAS_COMMANDE := "Prenez d'abord le commandement de la bataille."
+const AUCUN_REGIMENT := "Aucun régiment en état de recevoir l'ordre."
+const CIBLE := "Cette cible n'est pas un ennemi en ligne."
+const ORDRE_INCONNU := "Ordre inconnu."
 
 const NOMS := {
 	"piquiers": "Piquiers",

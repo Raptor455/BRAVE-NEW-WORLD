@@ -111,9 +111,11 @@ function lieux() {
 
 function localites() {
   const A = table('atlas240.gd', 'LIEUX'), R = table('royaume210.gd', 'LIEUX'), P = table('lieux180.gd', 'LIEUX');
-  const fr = (r, fort) => vide({ id: r[0], nom: r[1], lon: r[2], lat: r[3], pays: 'fra', region: r[4], province: r[5], genre: r[6], bien: r[7], fort: fort ? r[8] : undefined });
+  // Normandie, Picardie, Île-de-France : les places fortes de niveau 1 de l'ancien moteur (controle190.cjs).
+  const F180 = new Set(lire('jeu/outils/controle190.cjs').match(/const forts=new Set\('([^']+)'/)[1].split(' '));
+  const fr = (r, fort) => vide({ id: r[0], nom: r[1], lon: r[2], lat: r[3], pays: 'fra', region: r[4], province: r[5], genre: r[6], bien: r[7], fort: fort ? r[8] : (F180.has(r[0]) ? 1 : 0) });
   return { version: VERSION,
-    sources: ['lieux180.gd et pilote180.gd (Normandie, Picardie, Île-de-France ; repères dans SOURCES180.md)', 'royaume210.gd (reste du royaume ; SOURCES210.md)',
+    sources: ['lieux180.gd et pilote180.gd (Normandie, Picardie, Île-de-France ; repères dans SOURCES180.md ; places fortes de jeu/outils/controle190.cjs)', 'royaume210.gd (reste du royaume ; SOURCES210.md)',
       'atlas240.gd (Europe hors de France ; EUROPE250.md)',
       'Positions approximatives choisies à la main. Les provinces sont des regroupements de jeu, pas des limites historiques exactes.'],
     pays: Object.assign({ fra: 'France' }, table('atlas240.gd', 'PAYS')),
