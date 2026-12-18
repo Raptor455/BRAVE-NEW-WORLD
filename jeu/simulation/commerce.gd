@@ -584,7 +584,11 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 # attend la flotte.
 static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -> void:
 	var hiver := Temps.saison(monde) == "Hiver"
-	var ports := colonies.filter(func(id): return bool(Carte.lieu(id).port))
+	# Ports d'Amérique par camp, relevés une fois pour le mois.
+	var ports := {}
+	for id in colonies:
+		if bool(Carte.lieu(id).port):
+			ports.get_or_add(Economie.maitre(monde, id), []).append(id)
 	for id in colonies:
 		var st: Dictionary = e.stocks.get(id, {})
 		var camp := Economie.maitre(monde, id)
@@ -600,7 +604,7 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -
 			continue
 		var l := Carte.lieu(id)
 		if not bool(l.port):
-			var port := _port_de(monde, l, camp, ports)
+			var port := _port_de(l, ports.get(camp, []))
 			if v < ENVOI_INTERIEUR or port == "":
 				continue
 			for g in exp:
@@ -729,7 +733,7 @@ static func _risque(monde, c: Dictionary, jour: float) -> float:
 		var charge := 0.0
 		for g in c.cargaison:
 			charge += float(c.cargaison[g])
-		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), charge, jour,
+		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), roundi(charge), jour,
 			monde.hasard.reel(), String(c.camp))), 0.0, 1.0)
 	return 0.0
 
@@ -757,10 +761,19 @@ static func _duree_mer(monde, a: String, b: String, jour: float) -> float:
 	var mer: Script = Mer
 	# Seulement sur une route maritime établie : un trajet cherché de port à port
 	# peut coûter plusieurs secondes (Pacifique par le cap Horn).
-	if _mer_offre("duree_route") and _mer_offre("route_maritime") and bool(mer.call("route_maritime", monde, a, b)):
-		var j := float(mer.call("duree_route", monde, a, b, {}, jour))
-		return ceilf(j) if is_finite(j) else 0.0
+	if DUREE_PAR_LA_MER and _mer_offre("duree_route") and _mer_offre("route_maritime") and bool(mer.call("route_maritime", monde, a, b)):
+		# Le trajet ne dépend que des ports et des vents du mois : calculé une fois par mois de l'année.
+		var cle := "%s|%s|%d" % [a, b, int(Temps.calendrier(jour).mois)]
+		if not _durees_mer.has(cle):
+			var j := float(mer.call("duree_route", monde, a, b, {}, jour))
+			_durees_mer[cle] = ceilf(j) if is_finite(j) else 0.0
+		return _durees_mer[cle]
 	return 0.0
+
+static var _durees_mer := {}
+# Coupé tant que Mer.duree_route refait son trajet A* à chaque appel (0,2 s par traversée) :
+# 1,3 × la ligne droite en attendant.
+const DUREE_PAR_LA_MER := false
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
 	if v <= 0.0:
@@ -805,16 +818,14 @@ static func _maison(monde, camp: String, de: Dictionary) -> String:
 			meilleur = id
 	return meilleur
 
-static func _port_de(monde, n: Dictionary, camp: String, ports: Array) -> String:
+static func _port_de(n: Dictionary, ports: Array) -> String:
 	var meilleur := ""
 	var dmin := PORT_KM
 	for id in ports:
-		var l := Carte.lieu(id)
-		if Economie.maitre(monde, id) == camp:
-			var d := _km(_xy(n), _xy(l))
-			if d < dmin:
-				dmin = d
-				meilleur = id
+		var d := _km(_xy(n), _xy(Carte.lieu(id)))
+		if d < dmin:
+			dmin = d
+			meilleur = id
 	return meilleur
 
 static func _km_mine(m: Dictionary, l: Dictionary) -> float:
