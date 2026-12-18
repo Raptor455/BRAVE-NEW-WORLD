@@ -1,0 +1,40 @@
+extends "res://tests/cas.gd"
+
+# Fiche de position (calques/15_position.gd) : clic dans le vide sur la carte.
+
+const Position = preload("res://affichage/calques/15_position.gd")
+const Carte = preload("res://terrain.gd")
+const Pilote = preload("res://affichage/pilote.gd")
+
+func test_coordonnees_a_la_francaise() -> void:
+	egal(Position.coordonnees(Vector2.ZERO), "48,86° N   2,35° E", "Paris :")
+	egal(Position.coordonnees(Vector2(-7300, 1350)), "36,72° N   78,76° O", "Amériques :")
+
+func test_fiche_sans_ecriture() -> void:
+	var t := Carte.new()
+	t.geo._ready()
+	if not t.geo.disponibles:
+		t.fond.free()
+		t.free()
+		return
+	var p := Pilote.new(1607)
+	p.demarrer()
+	var avant: Dictionary = p.partie.vers_dict()
+	var c = Position.new()
+	c.terrain = t
+	c.pilote = p
+	# La Beauce, entre Chartres et Orléans.
+	var beauce := Vector2((1.6 - 2.35) * 90.0, (48.86 - 48.2) * 111.195)
+	c.examiner(beauce)
+	egal(c.examen.get("genre"), "POSITION", "Sur terre :")
+	egal(c.examen.get("pays"), "France", "En France :")
+	verifier(str(c.examen.get("altitude", "")).begins_with("Altitude") or c.examen.get("altitude") == "Relief régional", "Altitude : %s" % c.examen.get("altitude"))
+	# Golfe de Gascogne.
+	c.examiner(Vector2((-4.0 - 2.35) * 90.0, (48.86 - 45.5) * 111.195))
+	egal([c.examen.get("genre"), c.examen.get("nom")], ["EN MER", "Au large"], "En mer :")
+	egal(p.partie.vers_dict(), avant, "État inchangé :")
+	c.fermer()
+	verifier(c.examen.is_empty(), "Fiche fermée")
+	c.free()
+	t.fond.free()
+	t.free()
