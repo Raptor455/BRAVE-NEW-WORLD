@@ -14,7 +14,7 @@ const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
 const ENCRE := Color("342319")
 const ROUGE := Color("b5382a")
-const TAILLE_MOTIF := {"ville": 36.0, "pont": 30.0, "bourg": 31.0, "village": 26.0, "domaine": 28.0, "nation": 42.0}
+const TAILLE_MOTIF := {"ville": 36.0, "pont": 30.0, "bourg": 31.0, "village": 26.0, "domaine": 28.0, "nation": 52.0}
 const ECRAN := Rect2(-60, 0, 1720, 960)
 
 var terrain
@@ -92,7 +92,6 @@ func disposer() -> Array:
 		var pose := {"n": n, "p": p, "etat": Lieux.etat(monde, n), "genre": "motif", "plaque": Rect2()}
 		if n.forme == "gravure":
 			var large: float = (96.0 if n.capitale else (76.0 if n.taille >= 2 else 55.0)) * smoothstep(0.82, 2.45, z)
-			large *= 1.0 - 0.25 * smoothstep(6.0, 11.0, z)
 			pose.dessin = Rect2(p - Vector2(large * 0.5, large * 0.54), Vector2(large, large * 0.682))
 			pose.genre = "gravure"
 			if large <= 28.0 or not pris.possible(pose.dessin.grow(-3), false):
@@ -128,7 +127,8 @@ func disposer() -> Array:
 		var taille := Vector2(_largeurs[n.nom + str(c)] + (20 if n.majeur else 15) + (20 if signe else 0),
 			(28 if n.capitale else 24) if n.majeur else 23)
 		pose.plaque = Noms.placer(pose.p, pose.dessin, taille, pris)
-	return liste
+	# Un point sans nom ne dit rien : on ne le garde que pour une capitale.
+	return liste.filter(func(x): return x.genre != "point" or x.plaque.has_area() or x.n.capitale)
 
 func _draw() -> void:
 	if terrain == null:
