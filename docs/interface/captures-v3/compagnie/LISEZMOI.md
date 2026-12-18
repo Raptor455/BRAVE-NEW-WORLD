@@ -1,10 +1,11 @@
 # Captures de l'écran Compagnie
 
-Captures réelles de `jeu/affichage/partie.tscn` avec l'écran `affichage/ecrans/compagnie.tscn` ouvert (Godot 4.7.2, rendu Compatibility, 1600 × 900, sans écran sous xvfb). Ce ne sont pas des maquettes.
+Ce sont des captures réelles de `jeu/affichage/partie.tscn`, avec l'écran `affichage/ecrans/compagnie.tscn` ouvert. Elles ont été prises sous Godot 4.7.2 (rendu Compatibility), en 1600 × 900, sans écran sous xvfb. Ce ne sont pas des maquettes. Tous les domaines sont branchés : troupes, ravitaillement, économie, compagnie et diplomatie.
 
-- `1-creation.jpg` : départ. Le joueur n'a pas de compagnie : l'écran s'ouvre sur la création (nom, couleur du fond, couleur du filet, lieu de départ parmi les villes d'Europe de `lieux.json`).
-- `2-troupe.jpg` : la « Compagnie du Dauphin » levée à Lyon (commande `creer_compagnie`). Rubrique Troupe : le lieu est lu ; hommes, moral, vivres et officiers sont grisés tant que leurs domaines ne fournissent pas `vue_compagnie`.
-- `3-contrats.jpg` : rubrique Contrats, offres du lieu où se trouve la compagnie.
-- `4-renom-faveur.jpg` : rubrique Renom, la faveur des sept couronnes lue dans `Diplomatie.vue_compagnie` (PR 129) ; le renom attend encore le domaine compagnie.
+- `1-creation.jpg` : le départ. Le joueur n'a pas encore de compagnie, donc l'écran s'ouvre sur la création : nom, couleur du fond, couleur du filet et lieu de départ.
+- `2-offres-amiens.jpg` : la « Compagnie du Dauphin » vient d'être levée à Amiens. La rubrique Contrats montre les offres de la ville, chacune avec son bouton Signer.
+- `3-contrat-signe.jpg` : le convoi de grain vers Dieppe est signé avec la commande `signer_contrat`. Pendant un contrat, il n'y a plus d'offre.
+- `4-troupe-10-jours.jpg`, `5-caisse-10-jours.jpg` : dix jours plus tard. On y voit les hommes, le moral et les vivres, puis la solde payée (85 → 79 or) et la prochaine paie.
+- `6-renom.jpg` : le renom et la faveur des sept couronnes.
 
-Les refaire : préparer `jeu/donnees` (voir `jeu/README.md`), ouvrir `res://affichage/partie.tscn` sous `xvfb-run`, remplir le formulaire de l'écran puis appeler `choisir("contrats")`.
+Pour les refaire : préparer `jeu/donnees` (voir `jeu/README.md`), ouvrir `res://affichage/partie.tscn` sous `xvfb-run`, remplir le formulaire, signer la première offre, puis jouer 640 pas (dix jours).

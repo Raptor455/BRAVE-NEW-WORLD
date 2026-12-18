@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Faire un exemple dans une armée mutinée : {armee}. −10 % d'hommes, +15 de moral,
-# fin de la mutinerie. (La prime aux mutins attend la caisse de l'économie.)
+# fin de la mutinerie. (Ou verser une prime : commande verser_prime.)
 
 const Troupes = preload("res://simulation/troupes.gd")
 

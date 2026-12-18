@@ -1,0 +1,118 @@
+extends "res://tests/cas.gd"
+
+# Mode pays branché dans la partie : sept royaumes de 1607, prise d'une couronne,
+# actes signés par commande, solde fiscal et clôture des États chaque mois,
+# reprise exacte après sauvegarde.
+
+const Partie = preload("res://simulation/partie.gd")
+const Commande = preload("res://commandes/commande.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+const Couronne = preload("res://simulation/couronne.gd")
+const Economie = preload("res://simulation/economie.gd")
+const Temps = preload("res://simulation/temps.gd")
+const MOIS := Temps.PAS_PAR_JOUR * Temps.JOURS_PAR_MOIS
+
+func _ordre(p: Partie, type: String, joueur: String, donnees: Dictionary) -> String:
+	var r := p.soumettre(Commande.creer(type, joueur, p.monde.tick, donnees))
+	if r != "":
+		return r
+	p.pas()
+	return p.journal.back()["refus"]
+
+func _jusqu_a_la_cloture(p: Partie) -> void:
+	for i in MOIS + 1:
+		p.pas()
+		if Temps.nouveau_mois(p.monde):
+			return
+
+func test_depart() -> void:
+	var p := Partie.new(1)
+	egal(p.monde.etat.couronne.royaumes.keys().size(), 7, "Royaumes :")
+	egal(Couronne.royaume(p.monde, "fra"), Couronne.creer("fra", 0), "France de 1607 :")
+	egal(Couronne.mois(p.monde), 0, "Mois de départ :")
+	egal(Couronne.tresor(p.monde, "fra"), 700, "Trésor lu dans l'économie :")
+	egal(Couronne.decisions_du_mois(p.monde, "fra").size(), 5, "Lignes de décision :")
+	egal(Couronne.puissance_du_joueur(p.monde, "j1"), "", "Aucun joueur n'a de couronne :")
+
+func test_prendre_une_couronne() -> void:
+	var p := Partie.new(1)
+	egal(_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"}), "", "Prendre la France :")
+	egal(Couronne.puissance_du_joueur(p.monde, "j1"), "fra", "Couronne du joueur :")
+	egal(p.monde.etat.diplomatie.maitres.get("fra"), "j1", "Maître noté dans la diplomatie :")
+	verifier(_ordre(p, "prendre_couronne", "j2", {"puissance": "fra"}) != "", "Une couronne tenue est refusée")
+	verifier(_ordre(p, "prendre_couronne", "j1", {"puissance": "esp"}) != "", "Une seconde couronne est refusée")
+	verifier(_ordre(p, "prendre_couronne", "j2", {"puissance": "hur"}) != "", "Une nation n'est pas une couronne")
+	verifier(_ordre(p, "prendre_couronne", "ia:esp", {"puissance": "esp"}) != "", "L'ordinateur ne prend pas de couronne")
+	verifier(_ordre(p, "prendre_couronne", "j2", {"puissance": 3}) != "", "Ordre mal formé refusé")
+
+func test_signer_des_actes() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	verifier(_ordre(p, "signer_acte", "ia:fra", {"puissance": "fra", "action": "lever"}) != "", "L'ordinateur ne signe plus pour la France")
+	verifier(_ordre(p, "signer_acte", "j1", {"puissance": "esp", "action": "lever"}) != "", "Le joueur ne signe pas pour l'Espagne")
+	egal(_ordre(p, "signer_acte", "j1", {"puissance": "fra", "action": "lever"}), "", "Contribution :")
+	egal(Economie.caisse(p.monde, "fra"), 700.0 + Couronne.CONTRIBUTION, "Trésor après la levée :")
+	var attendu := Couronne.signer(Couronne.creer("fra", 0), "lever", 0, 700.0)
+	egal(Couronne.royaume(p.monde, "fra"), attendu.royaume, "Royaume après la levée :")
+	egal(_ordre(p, "signer_acte", "j1", {"puissance": "fra", "action": "convoquer"}), Couronne.TEXTES.refus_deja, "Un acte par mois :")
+	egal(_ordre(p, "signer_acte", "j1", {"puissance": "fra", "action": "train_rapide"}), "", "Train allégé, autre rubrique :")
+	egal(Couronne.royaume(p.monde, "fra").train, "rapide", "Train noté :")
+	egal(_ordre(p, "signer_acte", "ia:esp", {"puissance": "esp", "action": "convoquer"}), "", "Les États d'Espagne réunis par l'ordinateur :")
+	egal(Economie.caisse(p.monde, "esp"), 900.0 - Couronne.ETATS_COUT, "Trésor de l'Espagne :")
+	egal(_ordre(p, "signer_acte", "ia", {"puissance": "esp", "action": "abdiquer"}), Couronne.TEXTES.refus_inconnue, "Acte inconnu :")
+	_jusqu_a_la_cloture(p)
+	egal(_ordre(p, "signer_acte", "j1", {"puissance": "fra", "action": "convoquer"}), "", "Le mois suivant, les États :")
+
+func test_cloture_du_mois() -> void:
+	var p := Partie.new(1)
+	var x := Couronne.royaume(p.monde, "fra").duplicate(true)
+	_jusqu_a_la_cloture(p)
+	egal(Couronne.mois(p.monde), 1, "Mois après la clôture :")
+	var b := Couronne.budget(x)
+	egal(p.monde.etat.couronne.budgets.fra, b, "Budget de la couronne :")
+	egal(Economie.comptes(p.monde, "fra").get("entrees", 0.0), 0.0, "Comptes de l'économie clos avant :")
+	egal(Couronne.royaume(p.monde, "fra"), Couronne.cloture("fra", x, 1, Economie.caisse(p.monde, "fra")), "Royaume après la clôture :")
+	var avant := Economie.caisse(p.monde, "fra")
+	_jusqu_a_la_cloture(p)
+	verifier(Economie.caisse(p.monde, "fra") != avant, "Le trésor bouge chaque mois")
+
+func test_regence_et_dette() -> void:
+	var p := Partie.new(1)
+	var x := Couronne.royaume(p.monde, "ang")
+	x.regence = 1
+	x.guerre_civile = true
+	Economie.payer(p.monde, "ang", Economie.caisse(p.monde, "ang"))
+	_jusqu_a_la_cloture(p)
+	egal(Couronne.royaume(p.monde, "ang").regence, 0, "Régence close à son terme :")
+	egal(p.monde.etat.couronne.budgets.ang.net, -8, "Guerre civile seule, solde fiscal :")
+	# La dette du mois sort après la clôture de l'économie : elle prend ce qui reste.
+	var sorti: float = p.monde.etat.economie.mouvements.get("ang", {}).get("sorties", 0.0)
+	var caisse := Economie.caisse(p.monde, "ang")
+	verifier(sorti == 8.0 or (caisse == 0.0 and sorti < 8.0), "Dette payée : %s sorti, %s en caisse" % [sorti, caisse])
+
+func test_sauvegarde_d_avant_le_branchement() -> void:
+	var a := Partie.new(2)
+	a.monde.etat.couronne = {}
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(a))
+	verifier(not r.has("refus"), "Reprise : %s" % str(r.get("refus", "")))
+	if r.has("refus"):
+		return
+	var b: Partie = r.partie
+	egal(Couronne.royaume(b.monde, "esp"), Couronne.creer("esp", 0), "Espagne de 1607 retrouvée :")
+	_jusqu_a_la_cloture(b)
+	egal(Couronne.mois(b.monde), 1, "Le mois se clôt sans erreur :")
+
+func test_reprise_apres_sauvegarde() -> void:
+	var a := Partie.new(5)
+	_ordre(a, "prendre_couronne", "j1", {"puissance": "hol"})
+	_ordre(a, "signer_acte", "j1", {"puissance": "hol", "action": "privilege2"})
+	_jusqu_a_la_cloture(a)
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(a))
+	verifier(not r.has("refus"), "Reprise : %s" % str(r.get("refus", "")))
+	if r.has("refus"):
+		return
+	var b: Partie = r.partie
+	_jusqu_a_la_cloture(a)
+	_jusqu_a_la_cloture(b)
+	egal(b.monde.etat.couronne, a.monde.etat.couronne, "Même état des couronnes après reprise :")
+	egal(Couronne.puissance_du_joueur(b.monde, "j1"), "hol", "Couronne du joueur après reprise :")

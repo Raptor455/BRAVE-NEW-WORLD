@@ -2,7 +2,7 @@
 
 Captures en jeu (Godot 4.7.2, 1600 × 900, scène de partie de la PR 108, compagnie levée à Amiens, 1er mars 1607). Ce ne sont pas des maquettes. L'écran est ouvert par `tests/capture_ecran.gd` (qui demande la scène de la PR 108) : en jeu, le blason n'ouvre le Gouvernement qu'en mode couronne ; en mode compagnie il ouvre l'écran Compagnie. Les captures du Gouvernement montrent donc la lecture « compagnie » du royaume, qui servira tant que le domaine de la couronne n'existe pas.
 
-- `gouvernement-tresor.jpg`, `gouvernement-royaume.jpg`, `gouvernement-outre-mer.jpg` : les trois onglets (4 boutons avec ✕).
+- `gouvernement-tresor.jpg` (refaite le 18 décembre en mode couronne : or, solde et impôt lus dans l'économie), `gouvernement-royaume.jpg`, `gouvernement-outre-mer.jpg` : les trois onglets (4 boutons avec ✕).
 - `diplomatie-liste.jpg`, `diplomatie-espagne.jpg`, `diplomatie-nations.jpg` : cours d'Europe, détail d'une cour, nations amérindiennes (6 boutons).
 
 Refaire : données de carte prêtes (voir la skill `capture-en-jeu`), puis

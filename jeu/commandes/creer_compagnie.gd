@@ -4,6 +4,9 @@ extends RefCounted
 # Première commande du mode compagnie ; sert aussi d'exemple de commande.
 # refus() vérifie les types avant tout : l'ordre peut venir d'un client non fiable.
 
+const Compagnie = preload("res://simulation/compagnie.gd")
+const Carte = preload("res://simulation/carte.gd")
+
 const NOM_MAX := 40
 
 static func refus(monde, c):
@@ -20,15 +23,12 @@ static func refus(monde, c):
 			return "Couleur illisible : %s" % str(k)
 	if d.lieu == "":
 		return "Il faut un lieu de départ"
-	for id in monde.compagnies:
-		if monde.compagnies[id].joueur == c.joueur:
-			return "Ce joueur a déjà une compagnie"
+	if Carte.lieu(d.lieu).is_empty():
+		return "Lieu inconnu : %s" % d.lieu
+	if Compagnie.de_joueur(monde, c.joueur) != "":
+		return "Ce joueur a déjà une compagnie"
 	return ""
 
 static func executer(monde, c) -> void:
-	monde.compagnies[monde.nouvel_id("c")] = {
-		"nom": c.donnees.nom.strip_edges(),
-		"couleurs": [c.donnees.couleurs[0], c.donnees.couleurs[1]],
-		"lieu": c.donnees.lieu,
-		"joueur": c.joueur,
-	}
+	Compagnie.creer(monde, c.joueur, c.donnees.nom.strip_edges(),
+		[c.donnees.couleurs[0], c.donnees.couleurs[1]], c.donnees.lieu)

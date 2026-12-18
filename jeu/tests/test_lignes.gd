@@ -89,12 +89,11 @@ func test_constantes() -> void:
 
 # Seule l'arrivée compte (décision du 12 décembre) : règle nouvelle, sans référence.
 func test_sort_a_l_arrivee() -> void:
-	egal(Lignes.sort_a_l_arrivee({"etat": "ouverte", "depuis": "amiens"}, "amiens"), Lignes.LIVRE, "ligne ouverte vers ce dépôt")
-	egal(Lignes.sort_a_l_arrivee({"etat": "ouverte", "depuis": "arras"}, "amiens"), Lignes.PERDU, "ligne vers un autre dépôt")
-	egal(Lignes.sort_a_l_arrivee({"etat": "coupee"}, "amiens"), Lignes.PERDU, "ligne coupée à l'arrivée")
-	egal(Lignes.sort_a_l_arrivee({"etat": "chez_soi"}, "amiens"), Lignes.LIVRE, "armée chez elle")
-	egal(Lignes.sort_a_l_arrivee({"etat": "aucune"}, "amiens"), Lignes.ATTEND, "armée embarquée")
-	egal(Lignes.sort_a_l_arrivee(null, "amiens"), Lignes.RENDU, "armée disparue")
+	egal(Lignes.sort_a_l_arrivee({"etat": "ouverte", "depuis": "amiens"}), Lignes.LIVRE, "ligne ouverte")
+	egal(Lignes.sort_a_l_arrivee({"etat": "coupee"}), Lignes.PERDU, "ligne coupée à l'arrivée")
+	egal(Lignes.sort_a_l_arrivee({"etat": "chez_soi"}), Lignes.LIVRE, "armée chez elle")
+	egal(Lignes.sort_a_l_arrivee({"etat": "aucune"}), Lignes.ATTEND, "armée embarquée")
+	egal(Lignes.sort_a_l_arrivee(null), Lignes.RENDU, "armée disparue")
 	_proche(Lignes.envoi_automatique(350, 0, 500, 30, false, false), 0.0, "pas d'envoi d'office sans route")
 
 # Égalité de coût : la ville la plus haut placée dans la liste des lieux l'emporte, comme en JS.

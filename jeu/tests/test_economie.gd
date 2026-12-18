@@ -171,8 +171,8 @@ func test_budget_mensuel() -> void:
 func test_cloture_du_tresor() -> void:
 	for c in _cas("cloture_du_tresor"):
 		var e: Dictionary = c["entree"]
-		var r := Economie.cloture_du_tresor(int(e["tresor"]), int(e["recettes"]), int(e["depenses"]))
-		egal(r["tresor"], int(c["attendu"]["tresor"]), c["nom"] + ", trésor :")
+		var r := Economie.cloture_du_tresor(float(e["tresor"]), int(e["recettes"]), int(e["depenses"]))
+		_proche(r["tresor"], float(c["attendu"]["tresor"]), c["nom"] + ", trésor :")
 		egal(r["solde_impayee"], c["attendu"]["solde_impayee"], c["nom"] + ", solde impayée :")
 
 func test_arrondi_comme_l_ancien_jeu() -> void:

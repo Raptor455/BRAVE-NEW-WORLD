@@ -67,7 +67,7 @@ async function verifierGodot(executablePath,mode){
     const p=await app.firstWindow({timeout:90000});
     await p.waitForSelector('#godot:enabled');
     assert.equal(await p.locator('#jouer').count(),0);
-    assert.equal(await p.locator('#coop').isEnabled(),true);
+    assert.equal(await p.locator('#coop').count(),0);
     assert.equal(await app.evaluate(({app})=>app.getVersion()),process.env.BNW_VERSION);
     // Examiner l'artefact installé depuis Node, hors de la page et du contexte Playwright.
     const {createRequire}=require('node:module');
@@ -82,7 +82,7 @@ async function verifierGodot(executablePath,mode){
     await verifier(path.join(path.dirname(racine),'BNW-Godot'),AbortSignal.timeout(120000),()=>{},lot.godot);
     await p.click('#options');
     assert.equal(await p.getByRole('dialog',{name:'Sauvegardes et installation',exact:true}).isVisible(),true);
-    assert.equal(await p.locator('#salon').isVisible(),false);
+    assert.equal(await p.locator('#salon').count(),0);
     if(mode==='reprise'){
       // Lecture du profil hérité sur une page vide de la VM, sans inclure le jeu historique.
       const prev=JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'campagne.json'),'utf8'));
