@@ -89,3 +89,8 @@ func test_veut() -> void:
 	verifier(not R.veut({"guerre": 5, "force": 8.0}, {"force": 10.0}), "ordinateur plus faible")
 	egal(R.rapport(70.0, 30.0), "nettement favorable", "rapport")
 	egal(R.rapport(50.0, 50.0), "équilibré", "rapport égal")
+
+func test_butin_vainqueurs() -> void:
+	egal(R.butin_victoire_pirates(3), 22, "pirates vainqueurs")
+	egal(R.or_corsaire(40, "cor"), 60, "corsaire +50 %")
+	egal(R.or_corsaire(40, "man"), 40, "autre amiral")

@@ -68,6 +68,8 @@ static func multiplicateur(navires: Dictionary, tactique: String, troupes: bool,
 static func multiplicateur_pirates(tactique: String) -> float:
 	return 1.15 if tactique == "abord" else 0.85 if tactique == "prudent" else 1.0
 
+# tempete : la flotte est dans une tempête (rayon de la tempête) ; pour se dérober, le domaine
+# regarde un rayon plus large de 20 km autour du fuyard (evadeChance).
 # Allure de combat (km/j) : le navire le plus lent, la côte, la saison, l'amiral, la tempête.
 static func allure(navires: Dictionary, types: Dictionary, cote: bool, saison: String, qualite := "",
 		tempete := false) -> float:
@@ -163,6 +165,14 @@ static func butin_sur_pirates(butin: int, pris: int, restants: int) -> Dictionar
 		g += reste + 25
 		reste = 0
 	return {"or": g, "reste": reste, "aneantie": restants < 3}
+
+# Butin que des pirates vainqueurs ajoutent à leurs cales : 4 par navire pris, plus 10.
+static func butin_victoire_pirates(pris: int) -> int:
+	return pris * 4 + 10
+
+# Or d'un vainqueur dont l'amiral est corsaire : +50 % (arrondi).
+static func or_corsaire(montant: int, qualite: String) -> int:
+	return montant + (roundi(montant * 0.5) if qualite == "cor" and montant > 0 else 0)
 
 # Expérience gagnée par une flotte après une bataille (plafond 100).
 static func experience_apres(xp: float, vainqueur: bool) -> float:

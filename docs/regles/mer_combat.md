@@ -26,7 +26,8 @@ m = écart à 50 %. Le vaincu perd min(0,85 ; 0,22 + 1,5 m) de ses navires, le v
 max(0,03 ; (0,3 − 0,8 m) × 0,8). Un amiral prudent réduit ses pertes d'un quart.
 Une part des navires perdus par le vaincu passe au vainqueur (abordage 50 %, bordées 15 %, prudence 20 %) ;
 10 % des pertes du vainqueur passent au vaincu. Le reste coule.
-Les pertes suivent la règle de la mer sans biais d'arrondi (`mer_regles.gd`, `pertes`), pas le `sink` de l'ancien jeu.
+Les pertes suivent la règle de la mer sans biais d'arrondi (`mer_regles.gd`, `pertes`), pas le `sink` de l'ancien jeu ;
+de même pour une bande de pirates (l'ancien jeu arrondissait puis ajoutait un navire au tirage : 3,5 donnait 4 ou 5, Godot donne 3 ou 4). Écart voulu.
 
 ## Se dérober
 
@@ -46,4 +47,5 @@ Les pirates attaquent leur proie, ou une flotte qui a moins de 0,7 de leur force
 ## Butin sur les pirates
 
 Le vainqueur prend 60 % du butin des cales et 3 or par navire pris. Une bande réduite à moins de 3 navires
-est anéantie : tout son butin et 25 or de plus. Des pirates vainqueurs tirent 6 or par flûte et 3 par navire lourd pris.
+est anéantie : tout son butin et 25 or de plus. Des pirates vainqueurs ajoutent à leurs cales 4 or par navire pris plus 10, et 6 par flûte et 3 par navire lourd pris.
+Un amiral corsaire touche 50 % d'or de plus.
