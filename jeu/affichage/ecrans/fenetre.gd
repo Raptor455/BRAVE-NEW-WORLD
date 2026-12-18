@@ -1,7 +1,7 @@
 extends Control
 
 # Volet de côté commun aux écrans Gouvernement et Diplomatie
-# (docs/interface/ecrans.md) : papier vieilli, 450 px à gauche sous la barre,
+# (docs/interface/ecrans.md) : écrin bleu nuit et or (theme.gd), 450 px à gauche sous la barre,
 # la carte reste visible à droite. Une liste, dont chaque ligne s'ouvre
 # d'un clic sur son détail ; la ligne « ‹ Retour » ou Échap revient à la liste.
 # La barre de la scène ferme l'écran (Échap, second clic) ; le bouton ✕
@@ -10,12 +10,15 @@ extends Control
 signal ferme
 
 const T = preload("res://affichage/ecrans/textes_couronnes.gd").T
-const CUIR := Color("2a1c12")
-const CUIR_CLAIR := Color("4a3220")
-const OR := Color("c9a24a")
-const PAPIER := Color("f1e2c0")
-const ENCRE := Color("2b2016")
-const ROUGE := Color("8e1f1a")
+const H = preload("res://affichage/theme.gd")
+# Noms d'origine, gardés pour les écrans qui en héritent : le « papier » est
+# devenu l'ivoire du texte, l'« encre » aussi, le « cuir » le bleu nuit des cases.
+const CUIR := H.NUIT
+const CUIR_CLAIR := H.CASE
+const OR := H.OR
+const PAPIER := H.IVOIRE
+const ENCRE := H.IVOIRE
+const ROUGE := H.ALERTE
 const HAUT := 52.0
 const LARGEUR := 450.0
 
@@ -25,6 +28,7 @@ var titre: Label
 var onglets: HBoxContainer
 var actes: HBoxContainer
 var liste: VBoxContainer
+var _filet: Control
 var _detail := false
 var _prevues := []     # lignes préparées par montrer_liste(), posées si elles changent
 var _signature := ""
@@ -33,22 +37,24 @@ var _attente := 0.0
 func _ready() -> void:
 	position = Vector2(0, HAUT)
 	size = Vector2(LARGEUR, 900 - HAUT)
-	var fond := Panel.new()
-	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fond.add_theme_stylebox_override("panel", style(PAPIER, OR, 0, 0, 3, 3))
-	add_child(fond)
 	var colonne := VBoxContainer.new()
-	colonne.position = Vector2(16, 10)
-	colonne.size = Vector2(LARGEUR - 32, size.y - 20)
+	colonne.position = Vector2(18, 16)
+	colonne.size = Vector2(LARGEUR - 36, size.y - 34)
 	colonne.add_theme_constant_override("separation", 8)
 	add_child(colonne)
 	var tete := HBoxContainer.new()
 	colonne.add_child(tete)
 	titre = texte(26, ENCRE)
+	titre.add_theme_font_override("font", H.police("titre"))
 	titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tete.add_child(titre)
 	tete.add_child(bouton("fermer", "✕", T.fermer_aide, Vector2(40, 36), _fermer))
+	_filet = Control.new()
+	_filet.custom_minimum_size = Vector2(0, 7)
+	_filet.draw.connect(func(): H.filet(_filet, Vector2(0, 3), _filet.size.x))
+	colonne.add_child(_filet)
 	onglets = HBoxContainer.new()
+	onglets.add_theme_constant_override("separation", 6)
 	colonne.add_child(onglets)
 	var defile := ScrollContainer.new()
 	defile.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -60,10 +66,13 @@ func _ready() -> void:
 	defile.add_child(liste)
 	actes = HBoxContainer.new()
 	actes.add_theme_constant_override("separation", 6)
-	actes.custom_minimum_size = Vector2(LARGEUR - 32, 0)
+	actes.custom_minimum_size = Vector2(LARGEUR - 36, 0)
 	colonne.add_child(actes)
 	construire()
 	rafraichir()
+
+func _draw() -> void:
+	H.ecrin(self, Rect2(4, 6, size.x - 6, size.y - 12))
 
 # À écrire par chaque écran : ses boutons, puis sa liste.
 func construire() -> void:
@@ -133,7 +142,7 @@ func ajouter(l) -> void:
 	_prevues.append(l)
 
 func intertitre(t: String) -> void:
-	ajouter([t, "", null, ROUGE, 20])
+	ajouter([t, "", null, OR, 20])
 
 func _creer(l) -> void:
 	var d: Array = l if l is Array else [l]
@@ -146,12 +155,13 @@ func _creer(l) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
 		b.add_theme_color_override("font_color", d[3] if d.size() > 3 else ENCRE)
-		b.add_theme_color_override("font_hover_color", ROUGE)
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_color_override("font_hover_color", OR)
+		b.add_theme_stylebox_override("hover", H.boite(H.MER, H.TRAIT))
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(a)
 		c = b
 	else:
-		var t := texte(18, d[3] if d.size() > 3 else ENCRE)
+		var t := texte(17, d[3] if d.size() > 3 else ENCRE)
 		t.text = d[0]
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -160,6 +170,8 @@ func _creer(l) -> void:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if d.size() > 4:
 		c.add_theme_font_size_override("font_size", d[4])
+		if d[4] >= 20:      # intertitres : la police des titres
+			c.add_theme_font_override("font", H.police("titre"))
 	liste.add_child(c)
 
 # Bouton permanent : compté, grisé avec sa raison en infobulle quand il ne peut agir.
@@ -169,15 +181,7 @@ func bouton(cle: String, t: String, aide: String, taille: Vector2, a: Callable) 
 	b.tooltip_text = aide
 	b.custom_minimum_size = taille
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_stylebox_override("normal", style(CUIR_CLAIR, OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("hover", style(CUIR_CLAIR.lightened(0.15), OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("pressed", style(OR, OR, 1, 1, 1, 1))
-	b.add_theme_stylebox_override("disabled", style(Color(CUIR_CLAIR, 0.45), Color(OR, 0.35), 1, 1, 1, 1))
-	b.add_theme_color_override("font_color", PAPIER)
-	b.add_theme_color_override("font_hover_color", PAPIER)
-	b.add_theme_color_override("font_pressed_color", CUIR)
-	b.add_theme_color_override("font_disabled_color", Color(PAPIER, 0.45))
+	H.habiller(b, 15)
 	b.pressed.connect(a)
 	boutons[cle] = b
 	return b
@@ -204,6 +208,7 @@ static func style(fond: Color, bord: Color, g: int, h: int, d: int, b: int) -> S
 	s.border_width_top = h
 	s.border_width_right = d
 	s.border_width_bottom = b
+	s.set_corner_radius_all(4)
 	s.content_margin_left = 8
 	s.content_margin_right = 8
 	return s

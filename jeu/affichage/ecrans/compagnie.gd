@@ -10,13 +10,15 @@ extends Control
 const Table = preload("res://affichage/ecrans/compagnie_table.gd")
 const T = Table.T
 
-const CUIR := Color("2a1c12")
-const CUIR_CLAIR := Color("4a3220")
-const OR := Color("c9a24a")
-const PAPIER := Color("f1e2c0")
-const ENCRE := Color("3a2614")
-const PALE := Color("8a7458")
-const ROUGE := Color("9b1c1c")
+# Habillage commun (theme.gd) : le texte est ivoire sur le bleu nuit du cabinet.
+const H = preload("res://affichage/theme.gd")
+const CUIR := H.NUIT
+const CUIR_CLAIR := H.CASE
+const OR := H.OR
+const PAPIER := H.IVOIRE
+const ENCRE := H.IVOIRE
+const PALE := Color(H.PALE, 0.6)
+const ROUGE := H.ALERTE
 const HAUT := 52.0
 const LARGEUR := 450.0
 
@@ -44,7 +46,7 @@ func _ready() -> void:
 	var volet := Panel.new()
 	volet.position = Vector2(0, HAUT)
 	volet.size = Vector2(LARGEUR, 900 - HAUT)
-	volet.add_theme_stylebox_override("panel", _style(PAPIER, OR, 0, 0, 3, 0))
+	volet.add_theme_stylebox_override("panel", _style(Color(H.ARDOISE, 0.98), H.CUIVRE, 0, 0, 2, 0))
 	add_child(volet)
 	var boite := VBoxContainer.new()
 	boite.position = Vector2(18, 12)
@@ -195,8 +197,8 @@ func _creation() -> void:
 	champ_nom.text = T.nom_defaut
 	champ_nom.max_length = 40
 	champ_nom.add_theme_font_size_override("font_size", 18)
-	champ_nom.add_theme_stylebox_override("normal", _style(Color("fbf3df"), PALE, 1, 1, 1, 1))
-	champ_nom.add_theme_stylebox_override("focus", _style(Color("fbf3df"), OR, 2, 2, 2, 2))
+	champ_nom.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))
+	champ_nom.add_theme_stylebox_override("focus", _style(H.NUIT, OR, 1, 1, 1, 1))
 	champ_nom.add_theme_color_override("font_color", ENCRE)
 	champ_nom.add_theme_color_override("caret_color", ENCRE)
 	_champ(T.nom, champ_nom)
