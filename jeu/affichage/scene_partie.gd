@@ -120,6 +120,9 @@ func ouvrir_ecran(nom: String) -> void:
 		ecran.pilote = pilote
 	if ecran.has_signal("ferme"):
 		ecran.ferme.connect(_ecran_ferme.bind(ecran))
+	# Un écran peut en ouvrir un autre (le Menu ouvre Colonies, Nations…).
+	if ecran.has_signal("ouvrir"):
+		ecran.ouvrir.connect(ouvrir_ecran, CONNECT_DEFERRED)
 	calque.add_child(ecran)
 
 # Ferme l'écran ouvert, s'il y en a un.
