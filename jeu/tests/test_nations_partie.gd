@@ -117,7 +117,6 @@ func test_ordres_d_une_couronne() -> void:
 	egal(_ordre(p, "nations_visite", {"nation": "hur", "mode": "emissaire"}), "", "Émissaire de la couronne :")
 	egal(_ordre(p, "nations_traite", {"nation": "hur", "clause": "cadeaux", "or": 45}), Nations.TEXTES.cadeaux, "Montant :")
 	egal(_ordre(p, "nations_traite", {"nation": "hur", "clause": "cadeaux", "or": 60}), "", "Cadeaux :")
-	egal(_ordre(p, "nations_traite", {"nation": "hur", "clause": "monopole"}), Nations.TEXTES.sans_commerce_m, "Monopole sans commerce :")
 	egal(_ordre(p, "nations_traite", {"nation": "hur", "clause": "commerce"}), "", "Commerce :")
 	egal(_ordre(p, "nations_traite", {"nation": "hur", "clause": "monopole"}), "", "Monopole :")
 	egal(Nations.monopole(p.monde, "hur"), "fra", "Monopole tenu :")

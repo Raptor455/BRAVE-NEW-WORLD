@@ -95,7 +95,7 @@ func _griser_actes() -> void:
 		if maitre and not nations:
 			raison = {"guerre": "", "alliance": "", "commerce": T.pas_commerce, "ambassade": T.pas_ambassade}[a]
 		if nations:   # ordres aux nations : couronne ou compagnie, dans la fiche de la nation
-			raison = {"guerre": T.n_guerre, "alliance": "", "commerce": "", "ambassade": T.n_mission}[a]
+			raison = {"guerre": T.n_guerre, "alliance": "", "commerce": T.n_fourrures, "ambassade": T.n_mission}[a]
 			if raison == "" and choisie == "":
 				raison = T.n_choisir
 		if moi.joueur and (choisie == "" or choisie == moi.id) and raison in ["", T.pas_branche]:

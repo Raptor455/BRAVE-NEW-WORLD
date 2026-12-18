@@ -81,6 +81,7 @@ const T := {
 	"n_ordres": "Ouvre la fiche de la nation : émissaire, traités, cadeaux, cession, monopole.",
 	"n_guerre": "On ne déclare pas la guerre à une nation : elle naît de la tension sur leurs terres.",
 	"n_mission": "Les missions ne sont pas jouées.",
+	"n_fourrures": "Le monopole des fourrures se propose dans « Traité ».",
 	"faveur": "faveur %+d, %s",
 	"faveur_inconnue": "faveur —",
 	"faveur_aide": "Faveur de votre compagnie auprès de cette cour : elle s'affichera quand la diplomatie sera branchée.",

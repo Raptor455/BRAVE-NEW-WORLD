@@ -337,6 +337,10 @@ static func _traites_du_mois(monde, f: String, jour: int) -> void:
 			if k == "frontiere" and _etablis(monde, f, camp) > int(t[k].fb):
 				t.erase(k)
 				_rompre(monde, f, camp)
+			elif jour >= int(t[k].fin):
+				t.erase(k)
+				var r := reputation(monde, camp)
+				e.rep[camp] = R.reputation_apres_gain(r, 2.0 if Diplomatie.COURONNES.has(camp) else 3.0)
 			elif k == "cadeaux" and _printemps(monde, t[k]):
 				if Economie.caisse(monde, camp) >= float(t[k].or):
 					Economie.payer(monde, camp, float(t[k].or))
@@ -346,13 +350,11 @@ static func _traites_du_mois(monde, f: String, jour: int) -> void:
 					t.erase(k)
 					_avis(monde, camp, TEXTES.cadeaux_manques % _nom(f))
 					_rompre(monde, f, camp)
+			# Chaque printemps, deux partis : remplacent ceux de l'an passé s'ils sont tombés
+			# (la V250 en ajoutait sans limite ; ici une seule armée de guerriers par alliance).
 			elif k == "alliance" and jour + int(DUREES[k]) - int(t[k].fin) >= GUERRIERS_ALLIES.delai \
-					and _printemps(monde, t[k]) and not Troupes.armees(monde).has(str(t[k].get("armee", ""))):
+					and not Troupes.armees(monde).has(str(t[k].get("armee", ""))) and _printemps(monde, t[k]):
 				t[k]["armee"] = _guerriers_allies(monde, f, camp, GUERRIERS_ALLIES.printemps)
-			elif jour >= int(t[k].fin):
-				t.erase(k)
-				var r := reputation(monde, camp)
-				e.rep[camp] = R.reputation_apres_gain(r, 2.0 if Diplomatie.COURONNES.has(camp) else 3.0)
 		if t.is_empty():
 			e.traites.erase(cle)
 
@@ -394,6 +396,8 @@ static func _tension(monde, f: String, camp: String, tirer: Callable, jour: int)
 		if tirer.call() < R.chance_guerre_ouverte(att, k, _caractere(f), false):
 			e.armes[f][camp] = jour
 			e.attitude[f][camp] = minf(att, -60.0)
+			var t: Dictionary = e.traites.get(f + "|" + camp, {})
+			t.erase("monopole")   # en guerre, leur traite ne lui est plus réservée
 			_avis(monde, camp, TEXTES.armes % [_nom(f), _qui(camp)])
 
 static func _paix(monde, f: String, camp: String) -> void:
@@ -526,7 +530,7 @@ static func refus_traite(monde, camp: String, d: Dictionary) -> String:
 	if not fiches().has(f):
 		return TEXTES.inconnue
 	if camp == "":
-		return TEXTES.sans_compagnie
+		return TEXTES.sans_camp
 	if not DUREES.has(k):
 		return TEXTES.clause
 	if traite(monde, f, camp, k):
@@ -543,11 +547,12 @@ static func refus_traite(monde, camp: String, d: Dictionary) -> String:
 		return TEXTES.cede
 	if k == "cession" and traite(monde, f, camp, "frontiere"):
 		return TEXTES.cession_frontiere
-	if k == "monopole" and not traite(monde, f, camp, "commerce"):
+	if k == "monopole" and not (traite(monde, f, camp, "commerce") or _desire(f, "commerce") or _desire(f, "armes")):
 		return TEXTES.sans_commerce_m
 	var m := monopole(monde, f)
 	if k == "monopole" and m != "" and m != camp:
-		return TEXTES.monopole_pris % DT.le(m).capitalize() if Diplomatie.COURONNES.has(m) else TEXTES.monopole_pris % "Une compagnie"
+		var qui := DT.le(m) if Diplomatie.COURONNES.has(m) else "une compagnie"
+		return TEXTES.monopole_pris % (qui.left(1).to_upper() + qui.substr(1))
 	var a := attitude(monde, f, camp)
 	if a < ATTITUDE_REQUISE[k]:
 		return TEXTES.refus % [_nom(f), int(ATTITUDE_REQUISE[k]), int(round(a))]
@@ -575,6 +580,12 @@ static func signer(monde, camp: String, d: Dictionary) -> void:
 		t["an"] = _annee(monde)
 		var n: int = GUERRIERS_ALLIES.grande if guerriers(monde, f) > GUERRIERS_ALLIES.seuil_grande else GUERRIERS_ALLIES.signature
 		t["armee"] = _guerriers_allies(monde, f, camp, n)
+
+static func _desire(f: String, quoi: String) -> bool:
+	for w in fiches().get(f, {}).get("desirs", []):
+		if w is Dictionary and w.get("type", "") == quoi:
+			return true
+	return false
 
 static func _annee(monde) -> int:
 	return int(Temps.calendrier(Temps.jour(monde)).annee)
