@@ -52,7 +52,7 @@ Le réseau détaillé de la campagne en Europe (version V250 du projet Godot) : 
 | `pays` | Identifiant et nom des pays couverts. |
 | `regions_de_france` | Identifiant et nom des régions de France. |
 | `genres` | Légende des genres de lieux. |
-| `lieux` | `id`, `nom`, `lon`, `lat`, `pays`, `region` (France seulement), `province`, `genre` (`chef`, `ville`, `bourg`, `village`, `domaine`, `pont`), `bien` (production ou rivière), `fort` (niveau 0 à 3 ; absent pour la Normandie, la Picardie et l'Île-de-France, pas encore renseignées). |
+| `lieux` | `id`, `nom`, `lon`, `lat`, `pays`, `region` (France seulement), `province`, `genre` (`chef`, `ville`, `bourg`, `village`, `domaine`, `pont`), `bien` (production ou rivière), `fort` (niveau 0 à 3 ; en Normandie, Picardie et Île-de-France, les places fortes de niveau 1 de l'ancien moteur, `jeu/outils/controle190.cjs`). |
 | `routes` | Chaînes d'identifiants. Chaque paire voisine est une liaison dans les deux sens. Une liaison n'est pas une autorisation de marche. |
 
 Un `chef` est un lieu de `lieux.json`, avec le même identifiant : c'est la position de `lieux.json` qui fait foi pour lui.

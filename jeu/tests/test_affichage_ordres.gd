@@ -1,0 +1,113 @@
+extends "res://tests/cas.gd"
+
+# Sélection et ordres : la liste des armées du joueur, le projet de trajet
+# (lecture seule), la confirmation qui met en marche, la halte, et le panneau.
+
+const Pilote = preload("res://affichage/pilote.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Ordres = preload("res://affichage/lecture_ordres.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Calque = preload("res://affichage/calques/60_ordres.gd")
+const Pions = preload("res://affichage/pions.gd")
+const Panneau = preload("res://affichage/panneau_armees.gd")
+
+# Ce que le calque attend de la carte et de la scène, sans écran.
+class FauxTerrain extends RefCounted:
+	var centre := Vector2.ZERO
+	var zoom := 3.0
+	func ecran(p) -> Vector2:
+		return (p - centre) * zoom + Vector2(800, 450)
+	func carte(p: Vector2) -> Vector2:
+		return (p - Vector2(800, 450)) / zoom + centre
+	func situer(p, niveau: float) -> void:
+		centre = p
+		zoom = niveau
+
+class FausseScene extends RefCounted:
+	var pions := Pions.new()
+	var ecran = null
+
+func _partie() -> Dictionary:
+	var p := Pilote.new(1607)
+	p.demarrer()
+	var camp := Lecture.camp_du_joueur(p.partie.monde, p.joueur, p.mode)
+	return {"p": p, "camp": camp, "liste": Ordres.liste(p.partie.monde, camp)}
+
+func _calque(e: Dictionary) -> Calque:
+	var c := Calque.new()
+	c.pilote = e.p
+	c.terrain = FauxTerrain.new()
+	c.scene = FausseScene.new()
+	c.scene.pions.terrain = c.terrain
+	c.scene.pions.camp = e.camp
+	c.scene.pions.montrer(Lecture.pions(e.p.partie.monde))
+	c.terrain.situer(Lecture.lieu("amiens").p, 3.0)
+	return c
+
+func test_liste_du_joueur() -> void:
+	var e := _partie()
+	egal(e.liste.size(), 1, "Armées du joueur :")
+	if e.liste.size() == 1:
+		egal(e.liste[0].nom, "Compagnie de Picardie", "Nom :")
+		egal(e.liste[0].ou, "Amiens", "Lieu :")
+		verifier(e.liste[0].hommes > 0 and e.liste[0].vivres >= 0, "Effectif et jours de vivres lus")
+
+func test_projet_sans_ecriture_puis_confirmation() -> void:
+	var e := _partie()
+	var monde = e.p.partie.monde
+	var id: String = e.liste[0].id
+	var avant: Dictionary = e.p.partie.vers_dict()
+	# Un clic à côté de Paris (pas dessus) vise Paris.
+	var pr := Ordres.projet(monde, e.p.joueur, id, Lecture.lieu("paris").p + Vector2(8, 5), 30.0, false)
+	egal(e.p.partie.vers_dict(), avant, "État après l'aperçu :")
+	egal(pr.get("nom"), "Paris", "Destination :")
+	verifier(pr.km > 100.0 and pr.km < 200.0, "Distance Amiens-Paris plausible : %s" % pr.km)
+	egal(pr.jalons.size(), floori(pr.jours), "Un jalon par jour entier :")
+	verifier(pr.points.size() >= 2 and pr.points.back().distance_to(Lecture.lieu("paris").p) < 1e-3, "Le tracé finit à Paris")
+	verifier(pr.fatigue > 0 and pr.vivres < e.liste[0].vivres, "Fatigue et vivres projetés")
+	var vite := Ordres.projet(monde, e.p.joueur, id, Lecture.lieu("paris").p, 30.0, true)
+	verifier(vite.jours < pr.jours and vite.fatigue > pr.fatigue, "La marche forcée arrive plus tôt, plus fatiguée")
+	verifier(Ordres.projet(monde, e.p.joueur, id, Vector2(-3000, 0), 30.0, false).has("refus"), "Refus en plein océan")
+
+func test_clics_du_calque() -> void:
+	var e := _partie()
+	var monde = e.p.partie.monde
+	var id: String = e.liste[0].id
+	var c := _calque(e)
+	var ici: Vector2 = c.terrain.ecran(Lecture.lieu("amiens").p)
+	verifier(not c.clic(ici + Vector2(300, 0), false), "Clic gauche dans le vide laissé aux autres calques")
+	verifier(c.clic(ici, false), "Clic gauche sur l'armée pris")
+	egal(c.choisi(), id, "Armée choisie :")
+	verifier(c.clic(c.terrain.ecran(Lecture.lieu("paris").p), true), "Clic droit pris")
+	egal(c.projet.get("nom"), "Paris", "Projet :")
+	verifier(not Marche.en_marche(monde, id), "Rien n'est ordonné avant la confirmation")
+	c.agir("forcee")
+	verifier(c.projet.forcee, "Q bascule l'allure du projet")
+	c.agir("annuler")
+	verifier(c.projet.is_empty() and not Marche.en_marche(monde, id), "Échap annule sans ordre")
+	c.clic(c.terrain.ecran(Lecture.lieu("paris").p), true)
+	c.agir("confirmer")
+	verifier(Marche.en_marche(monde, id), "Entrée met l'armée en marche (ordre appliqué en pause)")
+	egal(Marche.destination(monde, id), "paris", "Destination :")
+	verifier(Ordres.route(monde, id).size() >= 2, "Route en cours tracée")
+	c.agir("halte")
+	verifier(not Marche.en_marche(monde, id), "H arrête l'armée")
+	c.scene.pions.free()
+	c.panneau.free()
+	c.free()
+
+func test_panneau() -> void:
+	var e := _partie()
+	var p := Panneau.new()
+	var recu := []
+	p.choisir.connect(func(id): recu.append(id))
+	p.action.connect(func(nom): recu.append(nom))
+	p.montrer(e.liste, "", {}, {})
+	verifier(p.zones.has("a:" + e.liste[0].id), "Une ligne par armée")
+	var r: Rect2 = p.zones["a:" + e.liste[0].id]
+	egal(p.cle_sous(r.get_center()), "a:" + e.liste[0].id, "Zone sous la souris :")
+	verifier(not p._has_point(Vector2(800, 300)), "Le panneau laisse passer les clics sur la carte")
+	p.cliquer(p.cle_sous(r.get_center()))
+	p.cliquer("confirmer")
+	egal(recu, [e.liste[0].id, "confirmer"], "Signaux :")
+	p.free()

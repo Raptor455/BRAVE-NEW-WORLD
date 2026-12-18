@@ -25,7 +25,7 @@ const T := {
 	"armees": "Armées",
 	"armees_aide": "État-major (F10) : bientôt",
 	"journal": "Journal",
-	"journal_aide": "Journal et dépêches (U) : bientôt",
+	"journal_aide": "Journal et dépêches (U)",
 	"menu_aide": "Menu (Échap) : sauvegarder, charger, colonies, nations, commerce, quitter",
 	"carte": "Carte",
 	"carte_aide": "Vues de carte (M) : bientôt",
