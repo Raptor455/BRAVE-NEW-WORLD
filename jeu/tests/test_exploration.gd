@@ -20,10 +20,10 @@ func test_disque_a_l_ouest_seulement() -> void:
 	var paris: Array = Carte.km(2.35, 48.86)
 	egal(Exploration.decouvrir(p.monde, "fra", paris[0], paris[1], 25.0), 0, "L'Europe n'est pas notée :")
 
-func test_les_lieux_tenus_decouvrent_au_dixieme_jour() -> void:
+func test_les_lieux_tenus_decouvrent_au_trentieme_jour() -> void:
 	var p := Partie.new(3)
 	var mexico := Carte.lieu("mexico")
-	while p.monde.DOMAINES["temps"].jour(p.monde) < 10.0:
+	while p.monde.DOMAINES["temps"].jour(p.monde) < 30.0:
 		p.pas()
 	verifier(Exploration.connue(p.monde, "esp", mexico.x, mexico.y), "Les abords de Mexico, tenue par l'Espagne")
 	verifier(not Exploration.connue(p.monde, "fra", mexico.x, mexico.y), "La France ne connaît pas Mexico")

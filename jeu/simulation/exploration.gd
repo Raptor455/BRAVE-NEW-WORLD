@@ -3,7 +3,7 @@ extends RefCounted
 # Domaine « exploration » : ce que chaque camp a reconnu de l'Amérique (bloc 124).
 # En 1607 on connaît l'Ancien Monde, les mers et les côtes de l'Atlantique
 # (carte de départ, donnees/exploration.png, lue par l'affichage). Chaque jour,
-# les armées et les flottes découvrent autour d'elles ; tous les dix jours, les
+# les armées et les flottes découvrent autour d'elles ; tous les trente jours, les
 # lieux tenus en font autant. Seul l'Ouest du méridien 25° O est noté : l'Europe
 # est connue de tous, et la sauvegarde reste petite.
 #
@@ -17,6 +17,7 @@ const CASE := 20.0
 const LARGEUR := 570
 const HAUTEUR := 735
 const OUEST := -25.0          # longitude au-delà de laquelle on note
+const X_OUEST := 8400.0       # x au-delà duquel on est partout à l'est de 25° O (calcul rapide)
 # Portées de découverte en km (EX_R du bloc 124).
 const PORTEE := {"armee": 25.0, "flotte": 35.0, "ville": 60.0, "par_taille": 10.0}
 
@@ -29,25 +30,42 @@ static func pas(monde) -> void:
 	var nations: Dictionary = monde.DOMAINES["nations"].fiches()
 	for id in monde.DOMAINES["troupes"].armees(monde):
 		var a: Dictionary = monde.DOMAINES["troupes"].armee(monde, id)
-		var p: Array = monde.DOMAINES["marche"].position(monde, id)
-		if not p.is_empty() and not nations.has(str(a.get("camp", ""))):
-			decouvrir(monde, str(a.camp), p[0], p[1], PORTEE.armee)
+		# Position à terre (une armée embarquée découvre avec sa flotte).
+		var p: Dictionary = monde.DOMAINES["marche"].armee(monde, id)
+		if p.has("x") and not nations.has(str(a.get("camp", ""))):
+			decouvrir(monde, str(a.camp), p.x, p.y, PORTEE.armee)
 	var flottes: Dictionary = monde.DOMAINES["mer"].flottes(monde)
 	for id in flottes:
 		decouvrir(monde, str(flottes[id].camp), flottes[id].x, flottes[id].y, PORTEE.flotte)
-	if int(Temps.jour(monde)) % 10 != 0:
+	if int(Temps.jour(monde)) % 30 != 0:
 		return
-	for id in Carte.ids():
-		var l := Carte.lieu(id)
-		if l.is_empty() or float(l.lon) > OUEST:
-			continue
-		var m: String = monde.DOMAINES["sieges"].maitre(monde, id)
-		if m != "" and not nations.has(m):
-			decouvrir(monde, m, l.x, l.y, PORTEE.ville + PORTEE.par_taille * float(l.get("taille", 0)))
+	for l in _lieux_de_l_ouest():
+		var m: String = monde.DOMAINES["sieges"].maitre(monde, l[0])
+		var r: float = PORTEE.ville + PORTEE.par_taille * l[3]
+		# Un lieu déjà reconnu tout autour (centre et quatre points cardinaux) est passé.
+		if m != "" and not nations.has(m) and not _autour(monde, m, l[1], l[2], r * 0.8):
+			decouvrir(monde, m, l[1], l[2], r)
+
+static func _autour(monde, camp: String, x: float, y: float, r: float) -> bool:
+	for d in [[0.0, 0.0], [r, 0.0], [-r, 0.0], [0.0, r], [0.0, -r]]:
+		if not connue(monde, camp, x + d[0], y + d[1]):
+			return false
+	return true
+
+static var _ouest := []
+
+# Lieux à l'ouest de 25° O : [id, x, y, taille], relevés une fois.
+static func _lieux_de_l_ouest() -> Array:
+	if _ouest.is_empty():
+		for id in Carte.ids():
+			var l := Carte.lieu(id)
+			if not l.is_empty() and float(l.lon) <= OUEST:
+				_ouest.append([id, float(l.x), float(l.y), float(l.get("taille", 0))])
+	return _ouest
 
 # Marque les cases d'un disque de rayon r km autour de (x, y). Rend le nombre de cases nouvelles.
 static func decouvrir(monde, camp: String, x: float, y: float, r: float) -> int:
-	if camp == "" or float(Carte.lon_lat(x, y)[0]) > OUEST:
+	if camp == "" or x > X_OUEST or float(Carte.lon_lat(x, y)[0]) > OUEST:
 		return 0
 	if not monde.etat.has("exploration"):
 		preparer(monde)      # sauvegarde d'avant l'exploration
