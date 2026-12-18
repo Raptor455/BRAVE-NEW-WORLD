@@ -1,8 +1,8 @@
 extends Node2D
 
-# Aide des touches, comme l'aide de l'ancien jeu : « ? » ou F1 ouvre une planche
-# des touches et des gestes par-dessus la carte ; la même touche, Échap ou un
-# clic la referment. Ne lit ni n'écrit l'état.
+# Aide des touches, comme l'aide de l'ancien jeu : « ? » ouvre une planche des
+# touches et des gestes par-dessus la carte ; la même touche, Échap ou un clic la
+# referment, Tab passe au livre de campagne (F1). Ne lit ni n'écrit l'état.
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_aide.gd").T
@@ -18,7 +18,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.keycode == KEY_F1 or e.unicode == "?".unicode_at(0) or (ouverte and e.keycode == KEY_ESCAPE):
+	if ouverte and e.keycode == KEY_TAB:
+		basculer(false)
+		var livre = get_parent().get_node_or_null("94_livre") if get_parent() != null else null
+		if livre != null:
+			livre.basculer(true)
+		_garder()
+	elif e.unicode == "?".unicode_at(0) or (ouverte and e.keycode == KEY_ESCAPE):
 		basculer(not ouverte if e.keycode != KEY_ESCAPE else false)
 		_garder()
 	elif ouverte:
