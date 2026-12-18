@@ -4,11 +4,14 @@ extends SceneTree
 # xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
 #   --path jeu --resolution 1600x900 -s res://tests/capture_ecran.gd -- \
 #   --ecran=diplomatie --sortie=/tmp/d.png [--geste=cour:esp] [--attente=10]
-# Gestes : onglet:<nom> (gouvernement), cour:<id>, nations, nation:<id> (diplomatie).
+# Gestes, séparés par des virgules : onglet:<nom> (gouvernement), cour:<id>,
+# nations, nation:<id>, acte:<guerre|alliance>, signer (diplomatie).
+# --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
 var _ecran := ""
 var _geste := ""
+var _couronne := ""
 var _attente := 10.0
 var _debut := 0
 var _scene: Node
@@ -22,6 +25,7 @@ func _initialize() -> void:
 			"--ecran": _ecran = v
 			"--geste": _geste = v
 			"--attente": _attente = float(v)
+			"--couronne": _couronne = v
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -31,18 +35,29 @@ func _process(_dt: float) -> bool:
 	if not _ouvert and t > _attente - 3.0:
 		_ouvert = true
 		_scene.fermer_ecran()
+		if _couronne != "":
+			_scene.pilote.mode = "couronne"
+			_scene.pilote.partie.monde.etat.diplomatie.maitres[_couronne] = _scene.pilote.joueur
 		var e: Control = load("res://affichage/ecrans/%s.tscn" % _ecran).instantiate()
 		e.pilote = _scene.pilote
 		_scene.ecran = e
 		_scene.calque.add_child(e)
-		var g := _geste.split(":")
-		match g[0]:
-			"onglet": e.choisir(g[1])
-			"cour": e._ouvrir_cour(g[1])
-			"nations": e.basculer()
-			"nation":
-				e.basculer()
-				e._ouvrir_nation(g[1])
+		for geste in _geste.split(","):
+			var g := geste.split(":")
+			match g[0]:
+				"onglet": e.choisir(g[1])
+				"cour": e._ouvrir_cour(g[1])
+				"nations": e.basculer()
+				"nation":
+					e.basculer()
+					e._ouvrir_nation(g[1])
+				"acte": e._acte(g[1])
+				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
+					for n in e.liste.get_children():
+						if n is Button and n.text == e.T.signer:
+							n.pressed.emit()
+					_scene.pilote.partie.pas()
+					e.fermer_detail()
 	if t < _attente:
 		return false
 	var image := root.get_viewport().get_texture().get_image()

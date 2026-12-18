@@ -139,6 +139,7 @@ func _montrer_rubrique(r: Dictionary) -> void:
 		var lib := _texte(18, PALE if l.grise else ENCRE)
 		lib.text = l.libelle
 		lib.custom_minimum_size = Vector2(190, 0)
+		lib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # en face de la première ligne d'une valeur sur plusieurs lignes
 		lib.mouse_filter = Control.MOUSE_FILTER_PASS
 		var val := _texte(18, PALE if l.grise else ENCRE)
 		val.text = l.texte

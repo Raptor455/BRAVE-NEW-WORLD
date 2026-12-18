@@ -171,6 +171,8 @@ func test_declaration_sans_motif() -> void:
 	var e: Dictionary = m.etat.diplomatie
 	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"}), "")
 	egal(e.reputation.fra, 35, "Réputation −15")
+	egal(D.cout_guerre_de(m, "fra", "ang").reputation, 15, "Coût lu par l'écran")
+	egal(D.cout_guerre_de(m, "hol", "por").texte, "motif reconnu, secourir la France", "Secours d'un allié")
 	egal(e.mefiance.fra, 1080, "Les cours se méfient trois ans")
 	verifier(D.en_guerre(e, "fra", "por"), "Le Portugal suit l'Espagne (même roi)")
 	egal(e.guerres[D.cle("fra", "por")].liee, D.cle("fra", "esp"), "Guerre liée")
@@ -218,7 +220,7 @@ func test_alliances() -> void:
 	egal(D.relation(e, "fra", "hol"), "paix", "Alliance rompue")
 	egal(_ordre(m, "proposer_alliance", "ia", {"par": "fra", "a": "esp"}), "")
 	egal(D.relation(e, "fra", "esp"), "paix", "L'Espagne, rivale, refuse")
-	egal(e.reponses.fra, "Hostile", "Son attitude")
+	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit hostile envers vous, pas assez pour s'allier", "Raison lisible")
 	egal(_ordre(m, "rompre_alliance", "ia", {"par": "esp", "avec": "por"}), "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient")
 	# Ennemi commun : la Suède et le Danemark en guerre, l'Angleterre aussi contre le Danemark.
 	D.declarer(e, "dan", "sue", "test", false)
@@ -270,3 +272,80 @@ func test_etat_sans_objet() -> void:
 	verifier(_seulement_donnees(e), "L'état ne garde que des nombres et des textes")
 	var relu = JSON.to_native(JSON.parse_string(JSON.stringify(JSON.from_native(e))))
 	verifier(relu == e, "L'état relu par la sauvegarde typée est identique")
+
+# ---------- temps 2 : branchée sur la date de la partie ----------
+
+const Partie = preload("res://simulation/partie.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+
+# Saute près d'une date (le temps est réglé à la main) puis joue des pas.
+func _jusqu_a(p, jour: float, pas_joues: int) -> void:
+	p.monde.etat.temps.jour = jour
+	p.jouer(pas_joues)
+
+func test_premier_pas_de_la_partie() -> void:
+	var p = Partie.new(3)
+	egal(p.monde.etat.diplomatie.jour, 0, "Le 1er mars 1607 avant le premier pas")
+	p.jouer(1)
+	egal(p.monde.etat.diplomatie.jour, 0, "Le 1er mars 1607 est traité")
+	egal(D.relation_de(p.monde, "fra", "hol"), "allie", "Alliance au départ")
+
+func test_la_date_fait_eclater_les_guerres() -> void:
+	var p = Partie.new(3)
+	p.jouer(1)
+	_jusqu_a(p, D.jour_de("1609-04-09") - 0.02, 3)
+	egal(p.monde.etat.diplomatie.noms_treves[D.cle("esp", "hol")], "trêve de Douze Ans", "Trêve signée à sa date")
+	egal(p.monde.etat.diplomatie.joues.size(), 2, "Clèves et la trêve, rattrapés dans l'ordre")
+	_jusqu_a(p, D.jour_de("1611-04-04") - 0.02, 3)
+	verifier(D.en_guerre_de(p.monde, "dan", "sue"), "Guerre de Kalmar")
+	var g := D.guerres_en_cours(p.monde)
+	egal(g.size(), 1, "Une guerre en cours (Juliers est finie)")
+	egal(g[0].nom_a, "le Danemark", "Le Danemark déclare")
+	egal(D.chronique(p.monde)[0], ["4 avril 1611", "Christian IV déclare la guerre à la Suède : c'est la guerre de Kalmar."], "Chronique")
+	_jusqu_a(p, D.jour_de("1615-12-30"), 2)
+	egal(D.guerres_en_cours(p.monde), [], "Paix générale fin 1615")
+
+func test_vue_pour_l_ia() -> void:
+	var p = Partie.new(3)
+	p.jouer(1)
+	p.monde.etat.diplomatie.maitres["fra"] = "joueur1"
+	var v := D.vue(p.monde)
+	egal(v.relations, {"esp|por": "allie", "fra|hol": "allie"}, "Relations")
+	egal(v.treves, {"esp|hol": D.jour_de("1609-04-09")}, "Trêves en cours")
+	egal(v.humains, ["fra"], "Couronnes jouées")
+	egal(v.depuis[D.cle("fra", "esp")], D.DEPUIS_TOUJOURS, "Paire jamais changée")
+	D.declarer(p.monde.etat.diplomatie, "dan", "sue", "test", false)
+	_jusqu_a(p, 10.5, 1)
+	egal(D.vue(p.monde).depuis[D.cle("dan", "sue")], 10, "Jours écoulés depuis la déclaration")
+
+func test_faveur_signalee() -> void:
+	var p = Partie.new(3)
+	p.jouer(1)
+	D.signaler_contrat(p.monde, "c1", "fra", 2)
+	D.signaler_action(p.monde, "c1", "esp")
+	var f := D.faveurs_de(p.monde, "c1")
+	egal(f.fra.n, 2, "Faveur de la France")
+	egal(f.fra.texte, "Estimée", "Niveau")
+	egal(f.esp.n, -2, "Rancune de l'Espagne")
+	egal(f.dan.texte, "Neutre", "Sans service")
+	var v := D.vue_compagnie(p.monde, "c1")
+	egal(v.faveur.size(), 7, "Sept couronnes à l'écran Compagnie")
+	egal(v.faveur["France"], 2, "Faveur de la France par son nom")
+	egal(v.faveur["Espagne"], -2, "Faveur de l'Espagne par son nom")
+
+func test_commande_par_la_partie_et_reprise() -> void:
+	var p = Partie.new(3)
+	p.jouer(1)
+	egal(p.soumettre(Commande.creer("declarer_guerre", "ia", p.monde.tick, {"par": "fra", "contre": "esp"})), "")
+	p.jouer(1)
+	egal(p.journal[-1].refus, "", "Commande appliquée")
+	verifier(D.en_guerre_de(p.monde, "fra", "esp"), "Guerre déclarée")
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	egal(r.get("refus", ""), "", "Reprise")
+	var q = r.partie
+	p.jouer(40)
+	q.jouer(40)
+	egal(q.monde.vers_dict(), p.monde.vers_dict(), "Même état après reprise")
+	var d: Dictionary = p.vers_dict()
+	d.monde.etat.diplomatie.erase("guerres")
+	verifier(Partie.new().charger(d) != "", "Sauvegarde incomplète refusée")

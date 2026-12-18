@@ -20,7 +20,7 @@ Rangées dans `guerres.json` (données lisibles, textes en français). Chaque é
 
 | Date | Événement | Effet |
 |---|---|---|
-| départ | cessez-le-feu d'avril 1607 | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1609 |
+| départ | suspension d'armes d'avril 1607 | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1609 |
 | 25 mars 1609 | succession de Clèves-Juliers | fait noté |
 | 9 avril 1609 | trêve de Douze Ans | trêve Espagne–Provinces-Unies jusqu'au 9 avril 1621 |
 | 14 mai 1610 | assassinat d'Henri IV | fait noté |
@@ -45,7 +45,7 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 
 ## Choix faits (petits, réversibles)
 
-- La trêve de Douze Ans finit à sa vraie date (9 avril 1621, jour 5 078) et non au 1er mars 1621 comme l'ancien jeu ; l'armistice de 1607 est une trêve à part jusqu'en 1609.
+- La trêve de Douze Ans finit à sa vraie date (9 avril 1621, jour 5 078) et non au 1er mars 1621 comme l'ancien jeu ; l'armistice de 1607 (« suspension d'armes », féminin pour les textes « la … ») est une trêve à part jusqu'en 1609.
 - Les motifs reconnus du temps 1 sont les motifs datés et le secours d'un allié en guerre. Les revendications, villes perdues et frontières viendront de l'IA et des sièges (temps 2).
 - L'ordinateur et le joueur passent par les mêmes commandes ; l'ordinateur signe « ia ». Les maîtres des couronnes (`maitres`) seront remplis par le mode couronne.
 - Les ligues, neutralités et embargos du bloc 171 ne sont pas portés (l'inventaire demande trois clauses au plus : à reprendre avec le mode couronne).
@@ -62,9 +62,14 @@ Décision de Baptiste du 16 décembre : la faveur monte avec les contrats rempli
 2. **Guerres de l'IA.** De 1607 à 1615, aucune guerre entre couronnes en dehors des événements historiques ; après 1615, l'IA reprend ses objectifs (bloc 161).
 3. **Histoire et couronnes jouées.** Les événements historiques épargnent une couronne jouée.
 
-## Temps 2
+## Temps 2 : branchement dans la partie
 
-Appeler `quotidien(etat, jour)` pour chaque jour franchi (domaine temps) ; forces réelles (troupes), villes et cessions (carte et sièges), versement de l'indemnité (économie), contrats qui alimentent la faveur (compagnie), revendications de l'IA.
+Fait (PR temps 2) :
+- `pas(monde)` traite chaque jour entier franchi par le domaine temps (qui joue avant) : guerres historiques à leur date, fin des trêves et de l'union, érosion de la faveur. Une sauvegarde sans diplomatie complète est refusée (`verifier_donnees`).
+- Lecture pour les autres domaines et les écrans : `relation_de`, `en_guerre_de`, `vue` (format de la vue de l'IA : relations, depuis = jours écoulés depuis le dernier changement, 100 000 pour une paire inchangée depuis 1607, trêves en cours, couronnes jouées, unions), `guerres_en_cours`, `faveurs_de`, `chronique`, et `vue_compagnie(monde, id)` pour l'écran Compagnie (ligne « Faveur des cours », par nom de pays).
+- Signalements : `signaler_contrat(monde, compagnie, couronne, gain)` pour le domaine compagnie, `signaler_action(monde, compagnie, contre)` pour la bataille et les sièges.
+
+Reste, à mesure que les domaines arrivent : forces réelles (troupes) et villes (carte, sièges) dans le jugement de la paix, indemnité versée et bornée par le trésor (économie), appel d'un allié joué et commande de Restauration (écran EG), revendications de l'IA dans les motifs.
 
 ## Références
 

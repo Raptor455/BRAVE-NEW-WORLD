@@ -10,13 +10,22 @@ extends RefCounted
 # et prouvées par jeu/tests/references/ravitaillement.json. Cahier : docs/regles/ravitaillement.md.
 # Une ration nourrit un régiment un jour. Saisons : "Printemps", "Été", "Automne", "Hiver".
 
+const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Couronne = preload("res://simulation/couronne.gd")
+const Marche = preload("res://simulation/marche.gd")
+
 # ---- Constantes ----
 const JOURS_DE_VIVRES := 20          # jours de vivres portés par régiment
 const COEF_BAGAGES := 1.75           # capacité multipliée avec les bagages
 const CONVOI_KM_JOUR := 18           # vitesse d'un convoi
 const CONVOI_CHARGE := 250           # rations au plus par convoi
 const LIGNE_KM := 260                # portée d'une ligne de ravitaillement
+const PART_RENDUE_PAR_LIGNE := 0.4  # une ligne ouverte rend 40 % des pertes d'usure du jour
 const PART_FOURRAGE := 0.7           # on fourrage en passant sous 70 % des vivres
+const REGAIN_CHEZ_SOI := 0.006       # part de l'effectif plein regagnée par jour au repos chez soi
+const REGAIN_GARNISON := 0.012
 const SEUIL_DISSOLUTION := 0.1       # un régiment sous 10 % de son effectif plein est dissous
 
 # Situations d'une armée pour la journée.
@@ -49,18 +58,180 @@ const TEXTES := {
 	"affamee": "%s n'a plus de vivres : l'armée fond. Fourragez, pillez ou rentrez sur vos terres.",
 	"dissoute": "%s s'est dissoute.",
 	"jours_de_vivres": "%d jours de vivres",
+	"deja_bagages": "L'armée a déjà ses bagages",
+	"deja_sans_bagages": "L'armée a déjà laissé ses bagages",
 	"ration": "Vivres : 1 ration par régiment et par jour, × 1,45 l'hiver",
 	"trains": {"rapide": "Train allégé", "normal": "Train ordinaire", "reserve": "Magasins mobiles"},
 	"villages": {"ferme": "Domaine", "village": "Village", "bourg": "Bourg"},
 }
 
-# ---- Contrat du domaine (branchement au temps 2) ----
+# ---- Temps 2 : état de la partie ----
+#
+# monde.etat["ravitaillement"] (nombres, textes et booléens seulement) :
+#   armees  id -> {vivres, bagages, affamee, pertes}
+#           vivres en rations ; pertes = hommes perdus d'usure au dernier relevé.
+#           Une armée inconnue (nouvelle levée) part pleine au relevé suivant.
+# Tout se joue au relevé quotidien (Temps.nouveau_jour), après les troupes.
 
 static func preparer(monde) -> void:
-	monde.etat["ravitaillement"] = {}
+	monde.etat["ravitaillement"] = {"armees": {}}
+	for id in Troupes.armees(monde):
+		_fiche(monde, id)
 
-static func pas(_monde) -> void:
-	pass
+static func pas(monde) -> void:
+	if not Temps.nouveau_jour(monde):
+		return
+	var fiches := _fiches(monde)
+	for id in fiches.keys():
+		if Troupes.armee(monde, id).is_empty():
+			fiches.erase(id)
+	var saison := Temps.saison(monde)
+	for id in Troupes.armees(monde).keys():
+		_journee(monde, id, saison)
+
+# Nouvelle armée : elle part pleine (sinon elle l'est au relevé suivant).
+static func preparer_armee(monde, id: String) -> void:
+	_fiche(monde, id)
+
+# Fiches de toutes les armées (tolère une partie sauvegardée avant ce branchement).
+static func _fiches(monde) -> Dictionary:
+	var e: Dictionary = monde.etat.get_or_add("ravitaillement", {})
+	return e.get_or_add("armees", {})
+
+# Fiche lue sans rien écrire : une armée sans fiche se lit pleine, avec bagages.
+static func _lire(monde, id: String) -> Dictionary:
+	var f: Dictionary = monde.etat.get("ravitaillement", {}).get("armees", {}).get(id, {})
+	if not f.is_empty():
+		return f
+	var n: int = Troupes.armee(monde, id).get("regiments", []).size()
+	return {"vivres": capacite(n, true), "bagages": true, "affamee": false, "pertes": 0.0}
+
+# Fiche de vivres d'une armée, créée pleine si elle manque (seulement depuis pas et les ordres).
+static func _fiche(monde, id: String) -> Dictionary:
+	var fiches := _fiches(monde)
+	if not fiches.has(id):
+		var n: int = Troupes.armee(monde, id).get("regiments", []).size()
+		fiches[id] = {"vivres": capacite(n, true), "bagages": true, "affamee": false, "pertes": 0.0}
+	return fiches[id]
+
+static func _journee(monde, id: String, saison: String) -> void:
+	var a := Troupes.armee(monde, id)
+	var f := _fiche(monde, id)
+	var n: int = a["regiments"].size()
+	var s := _situation(monde, a, id)
+	var locale := saison_locale(saison, s["latitude"])
+	var ration := Couronne.vivres(_train(monde, a["camp"]), locale == "Hiver")
+	var r := consommation_jour(n, f["bagages"], f["vivres"], s["situation"], s["route"], {}, ration)
+	f["vivres"] = r["vivres"]
+	f["affamee"] = r["affamee"]
+	# Au repos chez soi : les hommes rejoignent (0,6 % de l'effectif plein par jour, 1,2 % en garnison).
+	var chez_soi: bool = s["situation"] == CHEZ_SOI or s["situation"] == GARNISON
+	f["pertes"] = 0.0
+	if chez_soi:
+		if not s["en_marche"]:
+			Troupes.regagner(monde, id, REGAIN_GARNISON if s["situation"] == GARNISON else REGAIN_CHEZ_SOI)
+		return
+	# Usure : la saison du calendrier, comme l'ancien jeu (bloc 020).
+	var hommes := Troupes.effectif(monde, id)
+	var reste := usure_jour(hommes, hommes, false, s["en_marche"], false, s["situation"] == PAR_MER,
+		not r["affamee"], s["col"], saison, s["terrain"])
+	var pertes := maxf(0.0, hommes - reste) * multiplicateur_usure(s["en_marche"], s["allure"], false, s["fatigue"], false)
+	if _ligne_ouverte(monde, id):
+		pertes *= 1.0 - PART_RENDUE_PAR_LIGNE
+	f["pertes"] = pertes
+	if pertes > 0.0:
+		Troupes.pertes(monde, id, pertes)
+		if Troupes.armee(monde, id).is_empty():
+			_fiches(monde).erase(id)
+
+# Où en est l'armée, vu des autres domaines. La marche donne la position, le tronçon
+# en cours, la fatigue et l'allure ; en route, l'armée est chez elle si le dernier lieu
+# franchi est à son camp (en attendant le contrôle des provinces). Une armée de place
+# est en garnison. La mer et le camp fortifié viendront avec leurs domaines.
+static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
+	var m := Marche.armee(monde, id) if id != "" else {}
+	var lieu: String = a.get("lieu", "")
+	if not m.is_empty():
+		lieu = Marche.lieu(monde, id)
+		if lieu == "":
+			lieu = Marche.dernier_lieu(monde, id)
+	var situation := DEHORS
+	if a.get("place", false):
+		situation = GARNISON
+	elif Troupes.maitre(monde, lieu) == a["camp"]:
+		situation = CHEZ_SOI
+	var latitude := float(Carte.lieu(lieu).get("lat", 45.0))
+	var pos := Marche.position(monde, id) if id != "" else []
+	if pos.size() == 2:
+		latitude = float(Carte.lon_lat(pos[0], pos[1])[1])
+	var etapes: Array = m.get("etapes", [])
+	var route := String(etapes[0].get("type", "")) if not etapes.is_empty() else ""
+	return {"situation": situation, "latitude": latitude, "en_marche": not etapes.is_empty(),
+		"route": route, "col": route == "col", "terrain": "plaine",
+		"allure": "force" if m.get("allure", "") == "forcee" else "norm", "fatigue": float(m.get("fatigue", 0.0))}
+
+# Train de campagne du camp (mode pays) ; "" pour une compagnie ou une puissance sans gouvernement.
+# Le mode pays ne range pas encore ses royaumes dans la partie : en attendant, train vide.
+static func _train(_monde, _camp: String) -> String:
+	return ""
+
+# Ligne de ravitaillement ouverte au relevé de la veille (domaine « lignes », qui joue
+# après celui-ci). Appel protégé tant que lignes.gd n'a pas sa fonction.
+static func _ligne_ouverte(monde, id: String) -> bool:
+	var lignes = load("res://simulation/lignes.gd")
+	return lignes != null and lignes.has_method("ligne_ouverte") and bool(lignes.call("ligne_ouverte", monde, id))
+
+# ---- Écrit par les autres domaines ----
+
+# Vivres livrés (ligne, convoi) : ajoutés dans la limite de la capacité.
+# Rend les rations réellement prises ; le reste demeure chez l'expéditeur.
+static func recevoir(monde, id: String, rations: float) -> float:
+	var a := Troupes.armee(monde, id)
+	if a.is_empty() or rations <= 0.0:
+		return 0.0
+	var f := _fiche(monde, id)
+	var pris := clampf(capacite(a["regiments"].size(), f["bagages"]) - float(f["vivres"]), 0.0, rations)
+	f["vivres"] = float(f["vivres"]) + pris
+	return pris
+
+# ---- Lu par les autres domaines et l'affichage ----
+
+static func vivres(monde, id: String) -> float:
+	return float(_lire(monde, id)["vivres"]) if not Troupes.armee(monde, id).is_empty() else 0.0
+
+static func jours(monde, id: String) -> int:
+	return jours_de_vivres(Troupes.armee(monde, id).get("regiments", []).size(), vivres(monde, id))
+
+# Lu par les troupes (moral, mutinerie) : l'armée n'avait plus de vivres au dernier relevé.
+static func affamee(monde, id: String) -> bool:
+	return bool(_lire(monde, id)["affamee"])
+
+# Hommes perdus d'usure au dernier relevé (moral : pertes du jour).
+static func pertes_du_jour(monde, id: String) -> float:
+	return float(_lire(monde, id)["pertes"])
+
+static func bagages(monde, id: String) -> bool:
+	return bool(_lire(monde, id)["bagages"])
+
+# Pour l'écran Compagnie : jours de vivres de toutes les armées de la compagnie id.
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var rations := 0.0
+	var regiments := 0
+	for a_id in Troupes.armees(monde):
+		if Troupes.armee(monde, a_id)["camp"] != id:
+			continue
+		rations += vivres(monde, a_id)
+		regiments += Troupes.armee(monde, a_id)["regiments"].size()
+	if regiments == 0:
+		return {}
+	return {"vivres": jours_de_vivres(regiments, rations)}
+
+# Ordre « bagages » : prendre ou laisser le train de bagages. Sans bagages, l'armée
+# porte 20 jours au lieu de 35 ; les vivres en trop sont laissés sur place.
+static func changer_bagages(monde, id: String, avec: bool) -> void:
+	var f := _fiche(monde, id)
+	f["bagages"] = avec
+	f["vivres"] = minf(f["vivres"], capacite(Troupes.armee(monde, id)["regiments"].size(), avec))
 
 # ---- 1. Vivres portés ----
 

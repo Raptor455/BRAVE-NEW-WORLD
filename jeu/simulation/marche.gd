@@ -11,8 +11,14 @@ extends RefCounted
 # traits du général, position (x, y en km) et étapes restantes. Les fonctions
 # ci-dessous la lisent ; seule avancer() la modifie (position et étapes).
 #
-# État dans monde.etat["marche"] : branché au temps 2 (après temps, carte,
-# troupes).
+# Temps 2 (branchement) : monde.etat["marche"].armees, id d'armée (troupes) ->
+#   {x, y, lieu, dernier, etapes, allure, fatigue, bagages, etape_entamee}
+#   lieu : lieu où l'armée se tient ("" en route) ; dernier : dernier lieu
+#   franchi ; etapes : [{x, y, type, tf, detour, sommet, latitude, vers}].
+# monde.etat["marche"].en_route : ids triés des armées qui ont des étapes.
+# monde.etat["marche"].rencontres : paires [a, b] d'armées ennemies à moins de
+# RAYON_RENCONTRE km, relevées à chaque pas (pour la bataille).
+# Ordres : commandes/marcher.gd, halte.gd, marche_forcee.gd.
 
 # Vitesse de base par genre, en km par jour sur une piste de plaine (KSPEED).
 const VITESSE_GENRE := {
@@ -66,11 +72,347 @@ const SAISON_INVERSE := {
 	"Printemps": "Automne", "Été": "Hiver", "Automne": "Printemps", "Hiver": "Été",
 }
 
-static func preparer(monde) -> void:
-	monde.etat["marche"] = {}
+const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Regles = preload("res://simulation/troupes_regles.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 
-static func pas(_monde) -> void:
-	pass
+const RAYON_RENCONTRE := 6.0   # km, comme l'ancien jeu
+
+const TEXTES := {
+	"bloquee": "%s s'arrête : la neige ferme le passage.",
+	"inconnue": "Armée inconnue",
+	"pas_a_vous": "Cette armée n'est pas la vôtre",
+	"place": "Une garnison ne quitte pas ses murs",
+	"mutinee": "L'armée est mutinée : elle refuse d'avancer",
+	"lieu_inconnu": "Lieu inconnu : %s",
+	"deja_la": "L'armée y est déjà",
+	"sans_chemin": "Aucun chemin par terre vers %s",
+	"fermee": "La neige ferme le chemin vers %s",
+	"mal_formee": "Commande mal formée",
+}
+
+static func preparer(monde) -> void:
+	monde.etat["marche"] = {"armees": {}, "en_route": [], "rencontres": []}
+	_suivre_les_troupes(monde)
+
+# Une sauvegarde faite avant le branchement (état vide) repart avec les armées
+# à leur lieu de départ.
+static func verifier_donnees(monde) -> String:
+	var e = monde.etat.get("marche")
+	if not (e is Dictionary and e.get("armees") is Dictionary and e.get("en_route") is Array
+			and e.get("rencontres") is Array):
+		preparer(monde)
+	return ""
+
+# Un pas : avance de 1/64 de jour, puis fatigue au relevé quotidien, puis
+# rencontres. Le temps a déjà avancé la date.
+# Les rencontres sont relevées entre les armées qui ont bougé et toutes les
+# autres, et chaque jour entre toutes (une guerre peut éclater entre deux
+# armées arrêtées ou une paix être signée) : sinon la liste du pas précédent tient.
+static func pas(monde) -> void:
+	var etat: Dictionary = monde.etat["marche"]
+	var jour := Temps.nouveau_jour(monde)
+	if jour or not _a_jour(monde):
+		_suivre_les_troupes(monde)
+	if etat.en_route.is_empty() and not jour:
+		return
+	var saison := Temps.saison(monde)
+	var dt := 1.0 / Temps.PAS_PAR_JOUR
+	var bougees := []
+	for id in etat.en_route.duplicate():
+		var c: Dictionary = etat.armees[id]
+		if Troupes.arretee(monde, id):
+			continue
+		_avancer_armee(monde, id, c, dt, saison)
+		bougees.append(id)
+		if c.etapes.is_empty():
+			etat.en_route.erase(id)
+	if jour:
+		for id in etat.armees:
+			_fatigue_du_jour(monde, id, etat.armees[id], saison)
+		etat.rencontres = _rencontres(monde, [])
+	elif not bougees.is_empty():
+		etat.rencontres = _rencontres(monde, bougees)
+
+# ---- Lu par les autres domaines et l'affichage ----
+
+static func armee(monde, id: String) -> Dictionary:
+	return monde.etat["marche"].armees.get(id, {})
+
+# Entrée de marche d'une armée, ou celle qu'elle aura au pas suivant si elle
+# vient d'être levée (sans l'écrire dans l'état).
+static func _entree(monde, id: String) -> Dictionary:
+	var c := armee(monde, id)
+	if not c.is_empty():
+		return c
+	var a := Troupes.armee(monde, id)
+	return {} if a.is_empty() else _nouvelle(a.lieu)
+
+static func _nouvelle(l: String) -> Dictionary:
+	var f := Carte.lieu(l)
+	return {"x": float(f.get("x", 0.0)), "y": float(f.get("y", 0.0)), "lieu": l, "dernier": l,
+		"etapes": [], "allure": "", "fatigue": 0.0, "bagages": true, "etape_entamee": false}
+
+# Lieu où l'armée se tient, "" si elle est en route.
+static func lieu(monde, id: String) -> String:
+	return String(armee(monde, id).get("lieu", ""))
+
+# Dernier lieu atteint (lieu actuel à l'arrêt).
+static func dernier_lieu(monde, id: String) -> String:
+	return String(armee(monde, id).get("dernier", ""))
+
+static func position(monde, id: String) -> Array:
+	var c := armee(monde, id)
+	return [] if c.is_empty() else [c.x, c.y]
+
+static func en_marche(monde, id: String) -> bool:
+	return not armee(monde, id).get("etapes", []).is_empty()
+
+static func fatigue(monde, id: String) -> float:
+	return float(armee(monde, id).get("fatigue", 0.0))
+
+static func destination(monde, id: String) -> String:
+	var e: Array = armee(monde, id).get("etapes", [])
+	return "" if e.is_empty() else String(e.back().vers)
+
+static func rencontres(monde) -> Array:
+	return monde.etat["marche"].rencontres
+
+# Aperçu d'un trajet avant l'ordre : {lieux, km, jours, ferme} à la saison et
+# à l'allure du moment, ou {refus} si l'ordre serait refusé.
+static func apercu(monde, id: String, vers: String) -> Dictionary:
+	var r := _itineraire(monde, id, vers)
+	if r.has("refus"):
+		return r
+	var c := _entree(monde, id)
+	var col := _colonne(monde, id, c)
+	var saison := Temps.saison(monde)
+	var jours := 0.0
+	var ferme := false
+	for e in r.etapes:
+		var dx: float = e.x - r.x
+		var dy: float = e.y - r.y
+		r.x = e.x
+		r.y = e.y
+		jours += sqrt(dx * dx + dy * dy) * e.detour / vitesse_troncon(col, e.type, e.tf,
+			_terrain(e), saison)
+		if e.has("sommet") and not (e == r.etapes[0] and c.etape_entamee) \
+				and troncon_ferme(e.type, e.sommet, limite_des_neiges(e.latitude, saison)):
+			ferme = true
+	return {"lieux": r.lieux, "km": r.km, "jours": jours, "ferme": ferme}
+
+# ---- Ordres (appelés par commandes/) ----
+
+# Un refus ne change rien à l'état. Une armée levée pendant ce pas peut déjà
+# recevoir un ordre : l'exécution la place d'abord.
+static func refus_ordre(monde, joueur: String, id: String) -> String:
+	var a := Troupes.armee(monde, id)
+	if a.is_empty():
+		return TEXTES.inconnue
+	if not Troupes.commande_par(monde, joueur, a.camp):
+		return TEXTES.pas_a_vous
+	if a.place:
+		return TEXTES.place
+	return ""
+
+static func refus_marcher(monde, joueur: String, id: String, vers: String) -> String:
+	var r := refus_ordre(monde, joueur, id)
+	if r != "":
+		return r
+	if Troupes.arretee(monde, id):
+		return TEXTES.mutinee
+	var it := _itineraire(monde, id, vers)
+	if it.has("refus"):
+		return it.refus
+	var saison := Temps.saison(monde)
+	for e in it.etapes.slice(1 if _entree(monde, id).etape_entamee else 0):
+		if e.has("sommet") and troncon_ferme(e.type, e.sommet, limite_des_neiges(e.latitude, saison)):
+			return TEXTES.fermee % _nom(vers)
+	return ""
+
+static func marcher(monde, id: String, vers: String) -> void:
+	_suivre_les_troupes(monde)
+	var c := armee(monde, id)
+	var it := _itineraire(monde, id, vers)
+	c.etapes = it.etapes
+	c.lieu = ""
+	var en_route: Array = monde.etat["marche"].en_route
+	if not en_route.has(id):
+		en_route.append(id)
+		en_route.sort()
+
+# En plein tronçon, l'armée retient les deux bouts pour repartir du plus proche.
+static func halte(monde, id: String) -> void:
+	_suivre_les_troupes(monde)
+	var c := armee(monde, id)
+	if not c.etapes.is_empty() and c.lieu == "":
+		c.suivant = c.etapes[0].vers
+	c.etapes = []
+	c.etape_entamee = false
+	monde.etat["marche"].en_route.erase(id)
+
+static func marche_forcee(monde, id: String, oui: bool) -> void:
+	_suivre_les_troupes(monde)
+	armee(monde, id).allure = "forcee" if oui else ""
+
+# ---- Intérieur ----
+
+static func _a_jour(monde) -> bool:
+	var etat: Dictionary = monde.etat["marche"].armees
+	var toutes := Troupes.armees(monde)
+	if etat.size() != toutes.size():
+		return false
+	for id in monde.etat["marche"].en_route:
+		if not toutes.has(id):
+			return false
+	return true
+
+# Une entrée par armée des troupes, placée à son lieu ; les armées dissoutes
+# sont oubliées. Les armées nouvelles (levées) entrent au pas suivant leur levée.
+static func _suivre_les_troupes(monde) -> void:
+	var etat: Dictionary = monde.etat["marche"].armees
+	var toutes := Troupes.armees(monde)
+	for id in etat.keys():
+		if not toutes.has(id):
+			etat.erase(id)
+			monde.etat["marche"].en_route.erase(id)
+	monde.etat["marche"].rencontres = monde.etat["marche"].rencontres.filter(
+		func(r): return toutes.has(r[0]) and toutes.has(r[1]))
+	for id in toutes:
+		if etat.has(id):
+			continue
+		etat[id] = _nouvelle(toutes[id].lieu)
+
+static func _colonne(monde, id: String, c: Dictionary) -> Dictionary:
+	var genres := []
+	for u in Troupes.armee(monde, id).get("regiments", []):
+		var g = Regles.type_de(u.type).get("genre", "infanterie")
+		if not genres.has(g):
+			genres.append(g)
+	if genres.is_empty():
+		genres.append("infanterie")
+	return {"genres": genres, "bagages": c.bagages, "allure": c.allure, "fatigue": c.fatigue,
+		"etapes": c.etapes, "x": c.x, "y": c.y, "etape_entamee": c.etape_entamee}
+
+static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: String) -> void:
+	var col := _colonne(monde, id, c)
+	var avant: Array = c.etapes.duplicate()
+	var r := avancer(col, dt, saison)
+	c.x = col.x
+	c.y = col.y
+	c.etape_entamee = col.etape_entamee
+	var franchies: int = col.get("franchies", 0)
+	if franchies > 0:
+		c.dernier = avant[franchies - 1].vers
+	if r == "bloquee":
+		Troupes._avis(monde, Troupes.armee(monde, id).camp, TEXTES.bloquee % Troupes.armee(monde, id).nom)
+	# Arrêtée pile sur le dernier lieu atteint (arrivée, ou neige au pied d'un col) : elle s'y tient.
+	if r != "en_route" and (r == "arrivee" or franchies > 0 or c.lieu != ""):
+		c.lieu = c.dernier
+	c.erase("suivant")
+
+static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
+	var camp: String = Troupes.armee(monde, id).get("camp", "")
+	var marche: bool = not c.etapes.is_empty() and not Troupes.arretee(monde, id)
+	var halte := "campagne"
+	if c.lieu != "" and Troupes.maitre(monde, c.lieu) == camp:
+		halte = "ville_amie"
+	var sol_ami := Troupes.maitre(monde, c.dernier) == camp
+	c.fatigue = fatigue_jour(c.fatigue, marche, c.etapes[0].type if marche else "",
+		c.allure == "forcee", saison, sol_ami, halte)
+
+# Paires triées d'armées ennemies proches. seules : si non vide, ne regarde
+# que les paires où l'une au moins en fait partie.
+static func _rencontres(monde, seules: Array) -> Array:
+	var etat: Dictionary = monde.etat["marche"].armees
+	var ids := etat.keys()
+	ids.sort()
+	var paires := []
+	for i in ids.size():
+		var a: Dictionary = etat[ids[i]]
+		var ca: String = Troupes.armee(monde, ids[i]).get("camp", "")
+		var a_bouge := seules.is_empty() or seules.has(ids[i])
+		for j in range(i + 1, ids.size()):
+			if not a_bouge and not seules.has(ids[j]):
+				continue
+			var b: Dictionary = etat[ids[j]]
+			var dx: float = a.x - b.x
+			var dy: float = a.y - b.y
+			if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
+				continue
+			var cb: String = Troupes.armee(monde, ids[j]).get("camp", "")
+			if ca != cb and Diplomatie.en_guerre_de(monde, ca, cb):
+				paires.append([ids[i], ids[j]])
+	return paires
+
+# Étapes de la position actuelle jusqu'à « vers » : {etapes, lieux, km, x, y}
+# ou {refus}. En route, l'armée finit d'abord son tronçon en cours.
+static func _itineraire(monde, id: String, vers: String) -> Dictionary:
+	var c := _entree(monde, id)
+	if c.is_empty():
+		return {"refus": TEXTES.inconnue}
+	if Carte.lieu(vers).is_empty():
+		return {"refus": TEXTES.lieu_inconnu % vers}
+	var etapes := []
+	var depart: String = c.lieu
+	var km := 0.0
+	if depart == "":
+		if c.etapes.is_empty():
+			depart = _bout_le_plus_proche(c, vers)
+			etapes.append(_etape(Carte.lieu(depart), {"type": "hors", "tf": 1.0}, c.x, c.y, depart))
+		else:
+			var e: Dictionary = c.etapes[0].duplicate()
+			etapes.append(e)
+			depart = e.vers
+		km += sqrt(pow(etapes[0].x - c.x, 2) + pow(etapes[0].y - c.y, 2)) * etapes[0].detour
+	if depart == vers and etapes.is_empty():
+		return {"refus": TEXTES.deja_la}
+	var lieux := [depart]
+	if depart != vers:
+		var ch := Carte.chemin(depart, vers)
+		if ch.is_empty():
+			return {"refus": TEXTES.sans_chemin % _nom(vers)}
+		lieux = ch.lieux
+		km += ch.km
+		for i in ch.troncons.size():
+			var a := Carte.lieu(ch.lieux[i])
+			etapes.append(_etape(Carte.lieu(ch.lieux[i + 1]), ch.troncons[i], a.x, a.y, ch.lieux[i + 1]))
+	return {"etapes": etapes, "lieux": lieux, "km": km, "x": c.x, "y": c.y}
+
+# Arrêtée en rase campagne : repart par celui des deux bouts du tronçon
+# (dernier lieu, lieu suivant) qui fait le trajet le plus court.
+static func _bout_le_plus_proche(c: Dictionary, vers: String) -> String:
+	var meilleur: String = c.dernier
+	var court := INF
+	for bout in [c.dernier, String(c.get("suivant", ""))]:
+		if bout == "":
+			continue
+		var f := Carte.lieu(bout)
+		var d := sqrt(pow(f.x - c.x, 2) + pow(f.y - c.y, 2))
+		if bout != vers:
+			var ch := Carte.chemin(bout, vers)
+			d = INF if ch.is_empty() else d + float(ch.km)
+		if d < court:
+			court = d
+			meilleur = bout
+	return meilleur
+
+static func _etape(b: Dictionary, t: Dictionary, ax: float, ay: float, vers: String) -> Dictionary:
+	var droit := sqrt(pow(b.x - ax, 2) + pow(b.y - ay, 2))
+	var e := {"x": float(b.x), "y": float(b.y), "type": String(t.type), "tf": float(t.get("tf", 1.0)),
+		"detour": maxf(1.0, float(t.get("km", droit)) / droit) if droit > 1e-9 else 1.0, "vers": vers}
+	if t.has("sommet") and float(t.sommet) > 0.0:
+		e.sommet = float(t.sommet)
+		e.latitude = float(Carte.lon_lat((ax + b.x) / 2.0, (ay + b.y) / 2.0)[1])
+	return e
+
+static func _terrain(_e: Dictionary) -> String:
+	return "plaine"
+
+static func _nom(id: String) -> String:
+	return String(Carte.lieu(id).get("nom", id))
 
 # ---------------------------------------------------------------- vitesse
 
@@ -78,7 +420,7 @@ static func pas(_monde) -> void:
 static func vitesse_de_base(genres: Array) -> float:
 	var v := 99.0
 	for g in genres:
-		v = minf(v, VITESSE_GENRE[g])
+		v = minf(v, VITESSE_GENRE.get(g, 20.0))
 	return v
 
 # km par jour sur un tronçon. colonne : genres, bagages, allure (« forcee »
@@ -140,13 +482,15 @@ static func fatigue_jour(fatigue: float, en_marche: bool, type: String, forcee: 
 # ---------------------------------------------------------------- avance
 
 # Fait avancer la colonne de « duree » jours le long de ses étapes
-# ({x, y, type, tf, terrain, sommet, latitude}). La vitesse est recalculée au
+# ({x, y, type, tf, terrain, sommet, latitude, detour}). detour : longueur
+# du tronçon sur la ligne droite (1 par défaut). La vitesse est recalculée au
 # début de chaque morceau de tronçon, jamais au milieu. sonde(x, y), si elle
 # est donnée, rend ce qui dépend du point où se trouve la colonne : terrain
 # (marche hors route) et zone_fort_ennemi ; sinon l'étape porte son terrain.
 # À l'entrée d'une étape qui a un sommet, la neige peut la fermer : la colonne
 # s'arrête et perd ses étapes.
-# Rend « arrivee », « bloquee » (route fermée) ou « en_route ».
+# Rend « arrivee », « bloquee » (route fermée) ou « en_route ». Compte dans
+# colonne.franchies les étapes atteintes.
 static func avancer(colonne: Dictionary, duree: float, saison: String,
 		sonde := Callable()) -> String:
 	var etapes: Array = colonne.etapes
@@ -166,7 +510,7 @@ static func avancer(colonne: Dictionary, duree: float, saison: String,
 			colonne.zone_fort_ennemi = ici.get("zone_fort_ennemi", false)
 		var dx: float = e.x - colonne.x
 		var dy: float = e.y - colonne.y
-		var dist := sqrt(dx * dx + dy * dy)
+		var dist := sqrt(dx * dx + dy * dy) * float(e.get("detour", 1.0))
 		var besoin := dist / vitesse_troncon(colonne, e.type, e.get("tf", 1.0), terrain, saison)
 		if besoin <= reste:
 			colonne.x = e.x
@@ -174,6 +518,7 @@ static func avancer(colonne: Dictionary, duree: float, saison: String,
 			reste -= besoin
 			etapes.pop_front()
 			colonne.etape_entamee = false
+			colonne.franchies = int(colonne.get("franchies", 0)) + 1
 		else:
 			colonne.x += dx * reste / besoin
 			colonne.y += dy * reste / besoin
