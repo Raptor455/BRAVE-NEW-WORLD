@@ -13,7 +13,11 @@ extends RefCounted
 #   out    puissance -> {jour, raison, par} couronne d'un joueur hors de combat
 #   fin    {} ou {jour, raison, par, s: {puissance: {score, verdict}}} : la partie est jugée
 #   avis   [{jour, camp, texte}] derniers messages
-# Une fois jugée, la partie continue sans limite de date (comme « continuer » de l'ancien jeu).
+#   off    puissance -> jour où ses cinq buts tenus lui ont offert de conclure sur un triomphe
+#   suite  puissance -> jour où elle a choisi de poursuivre jusqu'en 1713
+#   libre  -1, ou le jour où le joueur a choisi de continuer sans échéance après la fin
+# Une fois jugée, la partie continue sans limite de date ; « libre » note seulement que le
+# joueur l'a choisi (l'écran de fin ne se rouvre plus), comme « continuer » de l'ancien jeu.
 
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
@@ -34,13 +38,17 @@ const TEXTES := {
 	"plus": "plus aucune ville",
 	"capitale": "capitale restée un an à l'ennemi",
 	"fin": "La paix d'Utrecht est signée : %d points sur 100.",
+	"offre": "Vos cinq buts sont atteints : vous pouvez conclure sur un triomphe ou poursuivre jusqu'en 1713.",
+	"triomphe": "La campagne est conclue sur un triomphe : %d points sur 100.",
+	"suite": "Vous poursuivez jusqu'à la paix d'Utrecht.",
+	"libre": "La partie continue au-delà de la paix, sans nouvelle échéance.",
 }
 
 static func preparer(monde) -> void:
 	monde.etat["buts"] = _neuf()
 
 static func _neuf() -> Dictionary:
-	return {"ok": {}, "h": [], "cap": {}, "out": {}, "fin": {}, "avis": []}
+	return {"ok": {}, "h": [], "cap": {}, "out": {}, "fin": {}, "avis": [], "off": {}, "suite": {}, "libre": -1}
 
 # Une sauvegarde d'avant les buts n'a pas cet état : il naît au premier pas.
 static func _e(monde) -> Dictionary:
@@ -127,6 +135,64 @@ static func avis(monde) -> Array:
 
 static func jours_restants(monde) -> int:
 	return maxi(0, FIN - floori(Temps.jour(monde)))
+
+# Prochain relevé mensuel des buts (le jour 0 de chaque mois de 30 jours), borné par 1713.
+static func prochain_releve(monde) -> int:
+	return mini(FIN, (floori(Temps.jour(monde)) / 30 + 1) * 30)
+
+# Offre de triomphe en attente pour p : cinq buts tenus à un relevé, ni conclue ni refusée.
+static func offre(monde, p: String) -> bool:
+	var e := _lu(monde)
+	return e.get("off", {}).has(p) and not e.get("suite", {}).has(p) and e.fin.is_empty()
+
+# Le joueur a choisi de continuer sans échéance après la fin (jour, ou -1).
+static func libre(monde) -> int:
+	return int(_lu(monde).get("libre", -1))
+
+# Repère historique de 1713 pour p (texte de buts.json).
+static func repere(p: String) -> String:
+	return str(donnees().puissances.get(p, {}).get("fin", ""))
+
+# Bilan de la puissance, comme l'ancien écran : lieux tenus (et en 1607), établissements
+# en Amérique, trésor, commerce sur douze mois, navires de guerre, nations liées.
+static func bilan(monde, p: String) -> Dictionary:
+	var origine := 0
+	for id in Carte.ids():
+		if maitre_1607(Carte.lieu(id)) == p:
+			origine += 1
+	return {"lieux": Carte.lieux_de(monde, p).size(), "origine": origine,
+		"amerique": etablissements(monde, p, "amerique"),
+		"or": roundi(float(Couronne.Economie.caisse(monde, p))) if Couronne.ROYAUMES.has(p) else 0,
+		"commerce": roundi(commerce(monde, p, false)), "navires": navires(monde, p), "traites": traites(monde, p)}
+
+# ---- Choix du joueur (commandes/buts.gd) ----
+
+# Refus du choix pour la couronne p : "" si possible.
+static func refus_choix(monde, p: String, choix: String) -> String:
+	var e := _lu(monde)
+	match choix:
+		"conclure", "poursuivre":
+			if not offre(monde, p):
+				return "Aucune offre de triomphe en attente"
+			# Un but perdu depuis l'offre : on ne conclut plus sur un triomphe.
+			return "" if choix == "poursuivre" or int(etat(monde, p).get("faits", 0)) == 5 else "Vos cinq buts ne sont plus tous tenus"
+		"libre":
+			# Comme l'ancien jeu : seulement après la paix ou un triomphe, pas après une défaite.
+			return "" if str(e.fin.get("raison", "")) in ["1713", "triomphe"] and libre(monde) < 0 else "La partie n'est pas jugée"
+	return "Choix inconnu : %s" % choix
+
+static func choisir(monde, p: String, choix: String) -> void:
+	var e := _e(monde)
+	var d := floori(Temps.jour(monde))
+	match choix:
+		"conclure":
+			finir(monde, d, "triomphe")
+		"poursuivre":
+			e.get_or_add("suite", {})[p] = d
+			_avis(monde, p, TEXTES.suite)
+		"libre":
+			e["libre"] = d
+			_avis(monde, p, TEXTES.libre)
 
 # ---- Mesures dans les autres domaines ----
 
@@ -238,6 +304,11 @@ static func mensuel(monde, d: int) -> void:
 				ok[b.id] = d
 				if d > 0 and jouee(monde, p):
 					_avis(monde, p, TEXTES.atteint % [b.nom, x.score])
+		# Cinq buts tenus avant la paix : la couronne d'un joueur peut conclure (une fois).
+		var off: Dictionary = e.get_or_add("off", {})
+		if x.faits == 5 and d > 0 and jouee(monde, p) and e.fin.is_empty() and not off.has(p) and _seul(monde):
+			off[p] = d
+			_avis(monde, p, TEXTES.offre)
 	capitales(monde, d)
 	if d > 0 and d % Temps.JOURS_PAR_AN == 0:
 		releve(monde, d)
@@ -271,6 +342,10 @@ static func capitales(monde, d: int) -> void:
 			if e.fin.is_empty() and Couronne.ROYAUMES.keys().all(func(q): return not jouee(monde, q) or e.out.has(q)):
 				finir(monde, d, raison, m)
 
+# Un seul joueur tient une couronne : l'offre de triomphe est réservée au jeu seul (ancien jeu).
+static func _seul(monde) -> bool:
+	return Couronne.ROYAUMES.keys().filter(func(q): return jouee(monde, q)).size() <= 1
+
 static func releve(monde, d: int) -> void:
 	var e := _e(monde)
 	var an := int(Temps.calendrier(d).annee)
@@ -292,10 +367,10 @@ static func finir(monde, d: int, raison: String, par := "") -> void:
 		s[p] = {"score": sc, "verdict": "defaite" if e.out.has(p) else Couronne.verdict(sc)}
 	e.fin = {"jour": d, "raison": raison, "par": par, "s": s}
 	releve(monde, d)
-	if raison == "1713":
+	if raison in ["1713", "triomphe"]:
 		for p in puissances():
 			if jouee(monde, p):
-				_avis(monde, p, TEXTES.fin % s[p].score)
+				_avis(monde, p, (TEXTES.fin if raison == "1713" else TEXTES.triomphe) % s[p].score)
 
 static func _avis(monde, camp: String, texte: String) -> void:
 	var a: Array = _e(monde).avis

@@ -91,3 +91,90 @@ func test_releve_annuel_et_sauvegarde() -> void:
 	egal(Buts.historique(n), Buts.historique(m), "Historique gardé :")
 	n.etat.erase("buts")
 	egal(Buts.fin(n), {}, "Une sauvegarde d'avant les buts repart d'un état neuf :")
+
+const Commande = preload("res://commandes/commande.gd")
+const Registre = preload("res://commandes/registre.gd")
+
+func _choix(m, joueur: String, p: String, choix: String) -> String:
+	return Registre.appliquer(m, Commande.creer("buts_choisir", joueur, m.tick, {"puissance": p, "choix": choix}))
+
+# Cinq buts tenus pour l'Espagne jouée : on force la mesure par les buts atteints.
+func _espagne_comblee(m) -> void:
+	m.etat.diplomatie.maitres["esp"] = "j1"
+	Buts._cache.clear()
+	var e := Buts.etat(m, "esp")
+	for b in e.buts:
+		b.part = 1.0
+	e.faits = 5
+
+func test_offre_de_triomphe_puis_conclure() -> void:
+	var m := _monde()
+	_espagne_comblee(m)
+	egal(_choix(m, "j1", "esp", "conclure"), "Aucune offre de triomphe en attente", "Pas d'offre avant un relevé :")
+	Buts.mensuel(m, 0)
+	verifier(not Buts.offre(m, "esp"), "Pas d'offre au jour 0")
+	Buts.mensuel(m, 30)
+	verifier(Buts.offre(m, "esp"), "Cinq buts tenus au relevé : offre de triomphe")
+	egal(_choix(m, "j2", "esp", "conclure"), "Cette couronne n'est pas la vôtre", "Seul son joueur conclut :")
+	egal(_choix(m, "j1", "esp", "conclure"), "", "Conclure :")
+	egal(Buts.fin(m).raison, "triomphe", "Partie jugée sur un triomphe :")
+	verifier(not Buts.offre(m, "esp"), "Plus d'offre après la fin")
+	egal(_choix(m, "j1", "esp", "libre"), "", "Continuer sans échéance :")
+	verifier(Buts.libre(m) >= 0, "Le choix de continuer est noté")
+	egal(_choix(m, "j1", "esp", "libre"), "La partie n'est pas jugée", "Une seule fois :")
+
+func test_poursuivre_jusqu_en_1713() -> void:
+	var m := _monde()
+	_espagne_comblee(m)
+	Buts.mensuel(m, 30)
+	egal(_choix(m, "j1", "esp", "poursuivre"), "", "Poursuivre :")
+	verifier(not Buts.offre(m, "esp"), "L'offre refusée ne revient pas")
+	egal(m.etat.buts.suite.has("esp"), true, "Le refus est noté :")
+	m.etat.buts.off.erase("esp")
+	Buts._cache.clear()
+	_espagne_comblee(m)
+	Buts.mensuel(m, 60)
+	verifier(Buts.offre(m, "esp") == false, "Ni au relevé suivant, même si l'offre est refaite")
+	verifier(Buts.fin(m).is_empty(), "La partie continue")
+	egal(_choix(m, "j1", "esp", "libre"), "La partie n'est pas jugée", "Pas de « continuer » avant la fin :")
+
+func test_offre_seulement_en_solo_et_buts_tenus() -> void:
+	var m := _monde()
+	_espagne_comblee(m)
+	m.etat.diplomatie.maitres["fra"] = "j2"
+	Buts.mensuel(m, 30)
+	verifier(not Buts.offre(m, "esp"), "Deux couronnes jouées : pas d'offre")
+	m.etat.diplomatie.maitres.erase("fra")
+	Buts.mensuel(m, 60)
+	verifier(Buts.offre(m, "esp"), "Seul : offre")
+	m.tick += 1
+	Buts._cache.clear()
+	egal(_choix(m, "j1", "esp", "conclure"), "Vos cinq buts ne sont plus tous tenus", "Un but perdu depuis l'offre :")
+
+func test_pas_de_suite_apres_une_defaite() -> void:
+	var m := _monde()
+	Buts.finir(m, 400, "capitale")
+	egal(_choix(m, "j1", "fra", "libre"), "La partie n'est pas jugée", "Pas de « continuer » après une défaite :")
+
+func test_couronne_de_l_ia_sans_offre() -> void:
+	var m := _monde()
+	_espagne_comblee(m)
+	m.etat.diplomatie.maitres.erase("esp")
+	Buts.mensuel(m, 30)
+	verifier(not Buts.offre(m, "esp"), "Pas d'offre à une couronne de l'ordinateur")
+
+func test_bilan_et_echeances() -> void:
+	var m := _monde()
+	var b := Buts.bilan(m, "fra")
+	egal(b.lieux, b.origine, "En 1607, la France tient ses lieux d'origine :")
+	verifier(b.lieux > 10, "La France tient des lieux : %d" % b.lieux)
+	verifier(b.or > 0, "Un trésor : %d" % b.or)
+	for k in ["amerique", "commerce", "navires", "traites"]:
+		verifier(b.has(k), "Bilan : " + k)
+	egal(Buts.prochain_releve(m), 30, "Premier relevé au 31 mars 1607 :")
+	verifier(Buts.repere("fra") != "", "Repère historique de 1713")
+	var ancien: Dictionary = m.etat.buts
+	ancien.erase("off")
+	ancien.erase("suite")
+	ancien.erase("libre")
+	verifier(not Buts.offre(m, "fra") and Buts.libre(m) == -1, "Sauvegarde sans ces clés lue sans erreur")
