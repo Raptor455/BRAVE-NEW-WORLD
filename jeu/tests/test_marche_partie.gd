@@ -229,3 +229,101 @@ func test_dans_un_col() -> void:
 	Marche.armee(p.monde, id).etapes = [{"x": 0.0, "y": 0.0, "type": "col", "vers": "paris"}]
 	egal(Marche.dans_un_col(p.monde, id), true, "Sur un col :")
 	egal(Marche.dans_un_col(p.monde, "a999"), false, "Armée inconnue :")
+
+# ---- Déplacement libre : marcher vers un point [x, y] de la carte ----
+
+# Un point de rase campagne en Picardie, loin de toute ville.
+func _champ() -> Array:
+	return Carte.km(2.6, 49.5)
+
+func test_de_la_ville_au_point_libre_et_retour() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	var but := _champ()
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "x": but[0], "y": but[1]}), "", "Ordre vers un point :")
+	egal(Marche.destination_point(p.monde, id), but, "Point visé :")
+	var types := {}
+	for e in Marche.armee(p.monde, id).etapes:
+		types[e.type] = true
+	verifier(types.size() > 1 and types.has("hors"), "Routes puis hors route (%s)" % str(types.keys()))
+	_jusqu_a_l_arrivee(p, id, 64 * 60)
+	egal(Marche.position(p.monde, id), but, "Arrivée au point :")
+	egal(Marche.lieu(p.monde, id), "", "En rase campagne :")
+	egal(Marche.en_marche(p.monde, id), false, "Arrêtée :")
+	var pres: String = Marche.dernier_lieu(p.monde, id)
+	verifier(pres != "paris" and sqrt(pow(Carte.lieu(pres).x - but[0], 2) + pow(Carte.lieu(pres).y - but[1], 2)) < 30.0,
+		"Dernier lieu = lieu voisin du camp (%s)" % pres)
+	# Sauvegardée en rase campagne, elle se recharge au même point et repart vers une ville.
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	egal(r.get("refus", ""), "", "Rechargement :")
+	var q: Partie = r.partie
+	egal(Marche.position(q.monde, id), but, "Position rechargée :")
+	for partie in [p, q]:
+		egal(_ordre(partie, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Du point à la ville :")
+		_jusqu_a_l_arrivee(partie, id, 64 * 60)
+		egal(Marche.lieu(partie.monde, id), "amiens", "Arrivée à Amiens :")
+	egal(Sauvegarde.en_texte(q), Sauvegarde.en_texte(p), "Même état après rechargement :")
+
+func test_tout_droit_quand_c_est_plus_court() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	var f := Carte.lieu("paris")
+	var but := [float(f.x) + 4.0, float(f.y) + 3.0]
+	var a := Marche.apercu(p.monde, id, but)
+	egal(a.points.size(), 2, "Une seule ligne droite :")
+	egal(a.km, 5.0, "Cinq kilomètres à travers champs :")
+	egal(a.points[1], but, "Fin du tracé :")
+	verifier(absf(a.jours - 5.0 / 8.5) < 1e-9, "Hors route avec bagages, 8,5 km par jour (%.3f j)" % a.jours)
+	egal(a.arrivee, Temps.jour(p.monde) + a.jours, "Jour d'arrivée :")
+	verifier(a.fatigue > 0.0 and a.vivres > 0, "Fatigue et vivres prévus")
+
+func test_refus_en_mer_et_point_mal_forme() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	var manche := Carte.km(-3.0, 49.8)
+	var avant := Sauvegarde.en_texte(p)
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, manche), Marche.TEXTES.en_mer, "En pleine Manche :")
+	egal(Marche.apercu(p.monde, id, manche).get("refus", ""), Marche.TEXTES.en_mer, "Aperçu en mer :")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, [-50000.0, 0.0]), Marche.TEXTES.en_mer, "Hors de la carte :")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, Carte.km(-71.5, 47.2)),
+		Marche.TEXTES.sans_chemin % Marche.TEXTES.ce_point, "Outre-mer, pas de chemin par terre :")
+	egal(Sauvegarde.en_texte(p), avant, "Un refus ne change rien :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "x": manche[0], "y": manche[1]}), Marche.TEXTES.en_mer, "Ordre en mer :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "x": 12.0}), Marche.TEXTES.mal_formee, "Point incomplet :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "x": "a", "y": 3.0}), Marche.TEXTES.mal_formee, "Point mal typé :")
+	var f := Carte.lieu("paris")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, [float(f.x), float(f.y) + 0.1]), Marche.TEXTES.deja_la, "Sur place :")
+
+func test_la_mer_ne_se_traverse_pas_en_ligne_droite() -> void:
+	var a := Carte.km(1.6, 50.3)    # côte picarde
+	var b := Carte.km(0.6, 50.9)    # côte du Sussex
+	egal(Marche.mer_entre(a[0], a[1], b[0], b[1]), true, "À travers la Manche :")
+	var c := _champ()
+	var f := Carte.lieu("paris")
+	egal(Marche.mer_entre(c[0], c[1], f.x, f.y, false, true), false, "En Île-de-France :")
+
+func test_quitter_la_route_en_chemin() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	p.jouer(64 * 2)
+	var pos := Marche.position(p.monde, id)
+	var but := [pos[0] + 3.0, pos[1]]
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "x": but[0], "y": but[1]}), "", "Quitter la route :")
+	egal(Marche.armee(p.monde, id).etapes.size(), 1, "Tout droit vers le point voisin :")
+	_jusqu_a_l_arrivee(p, id, 64 * 5)
+	egal(Marche.position(p.monde, id), but, "Arrivée à côté de la route :")
+	egal(Marche.fatigue(p.monde, id) >= 8.0, true, "Fatigue gardée :")
+
+func test_deux_ordres_sans_pas_entre_eux() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	Marche.marcher(p.monde, id, "amiens")
+	egal(Marche.lieu(p.monde, id), "paris", "Pas encore partie :")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "paris"), Marche.TEXTES.deja_la, "Contre-ordre vers la ville non quittée :")
+	var a := Marche.apercu(p.monde, id, "amiens")
+	egal(a.points[0] != a.points[1], true, "Pas d'étape de longueur nulle :")
+	p.pas()
+	egal(Marche.lieu(p.monde, id), "", "Partie :")

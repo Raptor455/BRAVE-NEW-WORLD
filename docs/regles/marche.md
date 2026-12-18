@@ -136,3 +136,16 @@ Il n'y a dans l'ancien jeu ni gué, ni bac, ni crue, ni temps de traversée : on
 1. **Bagages.** Avec bagages, l'infanterie fait 17 km/j au lieu de 20, mais porte 35 jours de vivres au lieu de 20. Proposé : les garder, c'est un vrai choix lisible.
 2. **Saison de la boue.** L'ancien jeu lit la saison du calendrier pour la boue, mais la saison locale pour la neige. Proposé : saison locale partout.
 3. **Fleuves.** Proposé : garder « on passe par un pont » pour le socle, et noter les gués et bacs comme idée pour les colonies (Saint-Laurent, Mississippi).
+
+## Déplacement libre (Godot, AF-3)
+
+Une armée va à un lieu ou à n'importe quel point de la carte (`marcher` avec `{armee, vers}` ou `{armee, x, y}` en km).
+
+- **Trajet** : hors route jusqu'à un lieu du réseau, les routes, puis hors route jusqu'au point. Autour d'un point libre, on essaie les quatre lieux les plus proches qu'on atteint sans traverser la mer. Si la ligne droite à travers champs coûte moins, l'armée la prend. Dans ce choix, 1 km hors route pèse 2 km de route.
+- **Entre deux lieux**, on suit toujours les routes, comme avant.
+- **Mer** : un point en mer est refusé ; une ligne droite qui passe par la mer n'est jamais prise (grille de mer de 12 km, celle des flottes). Près d'un lieu, la mer ne compte pas sur 18 km, pour les ports.
+- **Arrêt en rase campagne** : l'armée garde sa position, se sauvegarde, et repart de là. Elle se repose comme en campagne (−8 de fatigue par jour).
+- **En route**, un nouvel ordre laisse l'armée finir son tronçon ou le quitter à travers champs, selon le plus court.
+- **Aperçu** : distance, durée, jour d'arrivée, fatigue estimée à l'arrivée, jours de vivres portés, tracé point par point avec les jours cumulés.
+
+Pas encore dans la simulation, faute de données de relief et de fleuves : le terrain sous l'armée (tout compte comme plaine hors route), le plafond d'altitude hors route, les fleuves sans pont. On ne quitte ou rejoint une route qu'à un lieu, pas en son milieu.

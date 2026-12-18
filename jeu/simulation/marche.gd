@@ -77,6 +77,15 @@ const Carte = preload("res://simulation/carte.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Grille = preload("res://simulation/mer_grille.gd")
+
+# Déplacement libre : une armée va à un lieu ou à un point [x, y] en km.
+const ACCES_MAX := 4        # lieux essayés autour d'un point libre pour rejoindre les routes
+const ACCES_KM := 1500.0    # au-delà, pas de route à rejoindre
+const SONDE_KM := 6.0       # pas de la recherche de mer le long d'une ligne droite
+const ABORD_KM := 18.0      # autour d'un lieu, la mer ne compte pas (ports)
+const COUT_HORS := 2.0      # 1 km hors route pèse 2 km de route dans le choix du trajet
+const SUR_PLACE_KM := 0.5
 
 const RAYON_RENCONTRE := 6.0   # km, comme l'ancien jeu
 
@@ -92,6 +101,8 @@ const TEXTES := {
 	"fermee": "La neige ferme le chemin vers %s",
 	"mal_formee": "Commande mal formée",
 	"a_bord": "L'armée est à bord d'une flotte",
+	"en_mer": "Une armée ne marche pas sur la mer",
+	"ce_point": "ce point",
 }
 
 static func preparer(monde) -> void:
@@ -194,9 +205,13 @@ static func destination(monde, id: String) -> String:
 static func rencontres(monde) -> Array:
 	return monde.etat["marche"].rencontres
 
-# Aperçu d'un trajet avant l'ordre : {lieux, km, jours, ferme} à la saison et
-# à l'allure du moment, ou {refus} si l'ordre serait refusé.
-static func apercu(monde, id: String, vers: String) -> Dictionary:
+# Aperçu d'un trajet avant l'ordre, vers un lieu (identifiant) ou un point
+# libre ([x, y] en km), à la saison et à l'allure du moment :
+#   {lieux, km, jours, arrivee (jour de jeu), fatigue (à l'arrivée, estimée),
+#    vivres (jours de vivres portés), ferme (neige), points [[x, y]…] du tracé
+#    depuis l'armée, jours_points (jours cumulés à chaque point)}
+# ou {refus} si l'ordre serait refusé.
+static func apercu(monde, id: String, vers) -> Dictionary:
 	var r := _itineraire(monde, id, vers)
 	if r.has("refus"):
 		return r
@@ -204,18 +219,37 @@ static func apercu(monde, id: String, vers: String) -> Dictionary:
 	var col := _colonne(monde, id, c)
 	var saison := Temps.saison(monde)
 	var jours := 0.0
+	var fat: float = c.fatigue
 	var ferme := false
+	var points := [[c.x, c.y]]
+	var cumul := [0.0]
+	var x: float = c.x
+	var y: float = c.y
 	for e in r.etapes:
-		var dx: float = e.x - r.x
-		var dy: float = e.y - r.y
-		r.x = e.x
-		r.y = e.y
-		jours += sqrt(dx * dx + dy * dy) * e.detour / vitesse_troncon(col, e.type, e.tf,
+		var dx: float = e.x - x
+		var dy: float = e.y - y
+		x = e.x
+		y = e.y
+		var j: float = sqrt(dx * dx + dy * dy) * e.detour / vitesse_troncon(col, e.type, e.tf,
 			_terrain(e), saison)
+		jours += j
+		fat += j * ((FATIGUE_FORCEE if c.allure == "forcee" else FATIGUE_MARCHE) + FATIGUE_TRONCON.get(e.type, 0.0))
+		points.append([x, y])
+		cumul.append(jours)
 		if e.has("sommet") and not (e == r.etapes[0] and c.etape_entamee) \
 				and troncon_ferme(e.type, e.sommet, limite_des_neiges(e.latitude, saison)):
 			ferme = true
-	return {"lieux": r.lieux, "km": r.km, "jours": jours, "ferme": ferme}
+	var ravit = monde.DOMAINES.get("ravitaillement")
+	var vivres: int = ravit.jours(monde, id) if ravit != null and ravit.has_method("jours") \
+		and Troupes.armees(monde).has(id) else 0
+	return {"lieux": r.lieux, "km": r.km, "jours": jours, "arrivee": Temps.jour(monde) + jours,
+		"fatigue": clampf(fat, 0.0, 100.0), "vivres": vivres, "ferme": ferme,
+		"points": points, "jours_points": cumul}
+
+# Point [x, y] visé par l'armée en marche ([] à l'arrêt).
+static func destination_point(monde, id: String) -> Array:
+	var e: Array = armee(monde, id).get("etapes", [])
+	return [] if e.is_empty() else [e.back().x, e.back().y]
 
 # ---- Ordres (appelés par commandes/) ----
 
@@ -233,7 +267,7 @@ static func refus_ordre(monde, joueur: String, id: String) -> String:
 		return TEXTES.a_bord
 	return ""
 
-static func refus_marcher(monde, joueur: String, id: String, vers: String) -> String:
+static func refus_marcher(monde, joueur: String, id: String, vers) -> String:
 	var r := refus_ordre(monde, joueur, id)
 	if r != "":
 		return r
@@ -245,15 +279,15 @@ static func refus_marcher(monde, joueur: String, id: String, vers: String) -> St
 	var saison := Temps.saison(monde)
 	for e in it.etapes.slice(1 if _entree(monde, id).etape_entamee else 0):
 		if e.has("sommet") and troncon_ferme(e.type, e.sommet, limite_des_neiges(e.latitude, saison)):
-			return TEXTES.fermee % _nom(vers)
+			return TEXTES.fermee % _nom_de(vers)
 	return ""
 
-static func marcher(monde, id: String, vers: String) -> void:
+# vers : identifiant d'un lieu, ou point libre [x, y] en km.
+static func marcher(monde, id: String, vers) -> void:
 	_suivre_les_troupes(monde)
 	var c := armee(monde, id)
 	var it := _itineraire(monde, id, vers)
 	c.etapes = it.etapes
-	c.lieu = ""
 	var en_route: Array = monde.etat["marche"].en_route
 	if not en_route.has(id):
 		en_route.append(id)
@@ -339,12 +373,23 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 	c.y = col.y
 	c.etape_entamee = col.etape_entamee
 	var franchies: int = col.get("franchies", 0)
-	if franchies > 0:
-		c.dernier = avant[franchies - 1].vers
+	for i in franchies:
+		if avant[i].vers != "":
+			c.dernier = avant[i].vers
 	if r == "bloquee":
 		Troupes._avis(monde, Troupes.armee(monde, id).camp, TEXTES.bloquee % Troupes.armee(monde, id).nom)
 	# Arrêtée pile sur le dernier lieu atteint (arrivée, ou neige au pied d'un col) : elle s'y tient.
-	if r != "en_route" and (r == "arrivee" or franchies > 0 or c.lieu != ""):
+	# Arrivée à un point libre : elle campe en rase campagne (lieu ""), et son
+	# dernier lieu devient le lieu du réseau le plus proche, pour ceux qui lisent
+	# où elle est (troupes, lignes, repli).
+	if r == "en_route":
+		c.lieu = ""
+	elif franchies > 0 and avant[franchies - 1].vers == "":
+		c.lieu = ""
+		var pres := _acces(c.x, c.y)
+		if not pres.is_empty():
+			c.dernier = pres[0][1]
+	elif r == "arrivee" or franchies > 0 or c.lieu != "":
 		c.lieu = c.dernier
 	c.erase("suivant")
 
@@ -383,56 +428,201 @@ static func _rencontres(monde, seules: Array) -> Array:
 				paires.append([ids[i], ids[j]])
 	return paires
 
-# Étapes de la position actuelle jusqu'à « vers » : {etapes, lieux, km, x, y}
-# ou {refus}. En route, l'armée finit d'abord son tronçon en cours.
-static func _itineraire(monde, id: String, vers: String) -> Dictionary:
+static func _est_point(v) -> bool:
+	return v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int)
+
+# Vrai si la ligne droite passe par la mer. Près d'un bout qui est un lieu,
+# la mer ne compte pas : un port touche l'eau.
+static func mer_entre(ax: float, ay: float, bx: float, by: float, lieu_a := false, lieu_b := false) -> bool:
+	var d := sqrt(pow(bx - ax, 2) + pow(by - ay, 2))
+	var n := int(ceil(d / SONDE_KM))
+	for i in range(1, n):
+		var t := float(i) / n
+		if (lieu_a and t * d < ABORD_KM) or (lieu_b and (1.0 - t) * d < ABORD_KM):
+			continue
+		if Grille.en_mer(ax + (bx - ax) * t, ay + (by - ay) * t):
+			return true
+	return false
+
+# Lieux du réseau de routes : [[id, x, y]…], une fois pour toutes.
+static var _noeuds: Array = []
+
+static func _lieux_du_reseau() -> Array:
+	if _noeuds.is_empty():
+		for i in Carte.ids():
+			if not Carte.voisins(i).is_empty():
+				var f := Carte.lieu(i)
+				_noeuds.append([i, float(f.x), float(f.y)])
+	return _noeuds
+
+# Numéro du réseau (composante reliée par terre) de chaque lieu.
+static var _reseaux := {}
+
+static func _reseau(id: String) -> int:
+	if _reseaux.is_empty():
+		var n := 0
+		for depart in _lieux_du_reseau():
+			if _reseaux.has(depart[0]):
+				continue
+			n += 1
+			var pile := [depart[0]]
+			_reseaux[depart[0]] = n
+			while not pile.is_empty():
+				for v in Carte.voisins(pile.pop_back()):
+					if not _reseaux.has(v):
+						_reseaux[v] = n
+						pile.append(v)
+	return _reseaux.get(id, 0)
+
+# Chemins déjà cherchés (données fixes de la carte : rien ici ne va dans la sauvegarde).
+static var _chemins := {}
+
+static func _chemin(a: String, b: String) -> Dictionary:
+	var k := a + "|" + b
+	if not _chemins.has(k):
+		if _chemins.size() > 4000:
+			_chemins.clear()
+		_chemins[k] = Carte.chemin(a, b)
+	return _chemins[k]
+
+# Par où un point libre rejoint les routes : les lieux les plus proches que
+# l'on atteint sans traverser la mer, [[km, id]…] du plus près au plus loin.
+# « tenus » : lieux gardés d'office (les deux bouts du tronçon où l'armée s'est arrêtée).
+# « reseaux » : si non vide, seuls les lieux de ces réseaux comptent (ceux du départ).
+# « mouille » : le point lui-même touche l'eau (rivage), la mer ne compte pas à son abord.
+static func _acces(x: float, y: float, tenus: Array = [], reseaux: Array = [], mouille := false) -> Array:
+	var proches := []
+	for n in _lieux_du_reseau():
+		if not reseaux.is_empty() and not reseaux.has(_reseau(n[0])):
+			continue
+		var d := sqrt(pow(n[1] - x, 2) + pow(n[2] - y, 2))
+		if d <= ACCES_KM or tenus.has(n[0]):
+			proches.append([d, n[0]])
+	proches.sort()
+	var r := []
+	var libres := 0
+	for p in proches:
+		var f := Carte.lieu(p[1])
+		if tenus.has(p[1]):
+			r.append(p)
+		elif libres < ACCES_MAX and not mer_entre(x, y, f.x, f.y, mouille, true):
+			r.append(p)
+			libres += 1
+	return r
+
+static func _etape_hors(x: float, y: float, vers: String) -> Dictionary:
+	return {"x": x, "y": y, "type": "hors", "tf": 1.0, "detour": 1.0, "vers": vers}
+
+# Étapes de la position actuelle jusqu'à « vers » (lieu ou point [x, y]) :
+# {etapes, lieux, km, x, y} ou {refus}. Hors route jusqu'à un lieu du réseau,
+# les routes, puis hors route jusqu'au point ; ou tout droit à travers champs
+# si c'est plus court. La mer ne se traverse pas. Entre deux lieux, on suit
+# toujours les routes. En route, l'armée peut finir son tronçon ou le quitter.
+# Le dernier calcul est gardé : un ordre le demande deux fois (refus, puis exécution).
+static var _garde := {"cle": "", "trajet": {}}
+
+static func _itineraire(monde, id: String, vers) -> Dictionary:
 	var c := _entree(monde, id)
 	if c.is_empty():
 		return {"refus": TEXTES.inconnue}
-	if Carte.lieu(vers).is_empty():
-		return {"refus": TEXTES.lieu_inconnu % vers}
-	var etapes := []
-	var depart: String = c.lieu
-	var km := 0.0
-	if depart == "":
-		if c.etapes.is_empty():
-			depart = _bout_le_plus_proche(c, vers)
-			etapes.append(_etape(Carte.lieu(depart), {"type": "hors", "tf": 1.0}, c.x, c.y, depart))
-		else:
-			var e: Dictionary = c.etapes[0].duplicate()
-			etapes.append(e)
-			depart = e.vers
-		km += sqrt(pow(etapes[0].x - c.x, 2) + pow(etapes[0].y - c.y, 2)) * etapes[0].detour
-	if depart == vers and etapes.is_empty():
-		return {"refus": TEXTES.deja_la}
-	var lieux := [depart]
-	if depart != vers:
-		var ch := Carte.chemin(depart, vers)
-		if ch.is_empty():
-			return {"refus": TEXTES.sans_chemin % _nom(vers)}
-		lieux = ch.lieux
-		km += ch.km
-		for i in ch.troncons.size():
-			var a := Carte.lieu(ch.lieux[i])
-			etapes.append(_etape(Carte.lieu(ch.lieux[i + 1]), ch.troncons[i], a.x, a.y, ch.lieux[i + 1]))
-	return {"etapes": etapes, "lieux": lieux, "km": km, "x": c.x, "y": c.y}
+	var cle := var_to_str([vers, c])
+	if _garde.cle != cle:
+		_garde = {"cle": cle, "trajet": _chercher(c, vers)}
+	return _garde.trajet.duplicate(true)
 
-# Arrêtée en rase campagne : repart par celui des deux bouts du tronçon
-# (dernier lieu, lieu suivant) qui fait le trajet le plus court.
-static func _bout_le_plus_proche(c: Dictionary, vers: String) -> String:
-	var meilleur: String = c.dernier
-	var court := INF
-	for bout in [c.dernier, String(c.get("suivant", ""))]:
-		if bout == "":
+static func _chercher(c: Dictionary, vers) -> Dictionary:
+	var but := ""
+	var bx := 0.0
+	var by := 0.0
+	if vers is String:
+		var f := Carte.lieu(vers)
+		if f.is_empty():
+			return {"refus": TEXTES.lieu_inconnu % vers}
+		but = vers
+		bx = float(f.x)
+		by = float(f.y)
+		if c.lieu == vers:
+			return {"refus": TEXTES.deja_la}
+	elif _est_point(vers):
+		bx = float(vers[0])
+		by = float(vers[1])
+		if Grille.case(bx, by) < 0 or Grille.en_mer(bx, by):
+			return {"refus": TEXTES.en_mer}
+		if sqrt(pow(bx - c.x, 2) + pow(by - c.y, 2)) < SUR_PLACE_KM:
+			return {"refus": TEXTES.deja_la}
+	else:
+		return {"refus": TEXTES.mal_formee}
+	var mouille: bool = c.lieu == "" and Grille.en_mer(c.x, c.y)
+	# Départs : [coût, lieu, étapes pour y être, km réels].
+	var departs := []
+	if c.lieu != "":
+		departs.append([0.0, c.lieu, [], 0.0])
+	else:
+		if not c.etapes.is_empty() and c.etapes[0].vers != "" and c.etapes[0].type != "hors":
+			var e: Dictionary = c.etapes[0].duplicate()
+			var reste: float = sqrt(pow(e.x - c.x, 2) + pow(e.y - c.y, 2)) * e.detour
+			departs.append([reste, e.vers, [e], reste])
+		var tenus := [c.dernier, c.suivant] if c.get("suivant", "") != "" else []
+		for p in _acces(c.x, c.y, tenus, [], mouille):
+			var f := Carte.lieu(p[1])
+			departs.append([p[0] * COUT_HORS, p[1], [_etape_hors(float(f.x), float(f.y), p[1])], p[0]])
+	# Arrivées : [coût, lieu, étape finale ou rien, km réels].
+	var arrivees := []
+	if but != "":
+		arrivees.append([0.0, but, [], 0.0])
+	else:
+		var reseaux := []
+		for d in departs:
+			if not reseaux.has(_reseau(d[1])):
+				reseaux.append(_reseau(d[1]))
+		for p in _acces(bx, by, [], reseaux):
+			arrivees.append([p[0] * COUT_HORS, p[1], [_etape_hors(bx, by, "")], p[0]])
+	var paires := []
+	# Borne basse du coût : la route fait au moins 0,9 fois la ligne droite.
+	for d in departs:
+		for a in arrivees:
+			if _reseau(d[1]) == _reseau(a[1]):
+				paires.append([d[0] + a[0] + 0.9 * Carte.distance(d[1], a[1]), d[1], a[1], d, a])
+	paires.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and (p[1] < q[1] or (p[1] == q[1] and p[2] < q[2]))))
+	var meilleur := {}
+	var cout := INF
+	# Tout droit, à travers champs, quand un des deux bouts n'est pas un lieu.
+	if (c.lieu == "" or but == "") and not mer_entre(c.x, c.y, bx, by, c.lieu != "" or mouille, but != ""):
+		var droit := sqrt(pow(bx - c.x, 2) + pow(by - c.y, 2))
+		cout = droit * COUT_HORS
+		meilleur = {"etapes": [_etape_hors(bx, by, but)], "lieux": [but] if but != "" else [], "km": droit}
+	for p in paires:
+		if p[0] >= cout:
+			break
+		var d: Array = p[3]
+		var a: Array = p[4]
+		var etapes: Array = d[2].duplicate()
+		var lieux := [d[1]]
+		var km: float = d[3] + a[3]
+		var total: float = d[0] + a[0]
+		if d[1] != a[1]:
+			var ch := _chemin(d[1], a[1])
+			if ch.is_empty():
+				continue
+			total += float(ch.km)
+			if total >= cout:
+				continue
+			km += float(ch.km)
+			lieux = ch.lieux
+			for i in ch.troncons.size():
+				var f := Carte.lieu(ch.lieux[i])
+				etapes.append(_etape(Carte.lieu(ch.lieux[i + 1]), ch.troncons[i], f.x, f.y, ch.lieux[i + 1]))
+		elif total >= cout:
 			continue
-		var f := Carte.lieu(bout)
-		var d := sqrt(pow(f.x - c.x, 2) + pow(f.y - c.y, 2))
-		if bout != vers:
-			var ch := Carte.chemin(bout, vers)
-			d = INF if ch.is_empty() else d + float(ch.km)
-		if d < court:
-			court = d
-			meilleur = bout
+		etapes.append_array(a[2])
+		if etapes.is_empty():
+			continue
+		cout = total
+		meilleur = {"etapes": etapes, "lieux": lieux, "km": km}
+	if meilleur.is_empty():
+		return {"refus": TEXTES.sans_chemin % _nom_de(vers)}
+	meilleur.x = c.x
+	meilleur.y = c.y
 	return meilleur
 
 static func _etape(b: Dictionary, t: Dictionary, ax: float, ay: float, vers: String) -> Dictionary:
@@ -449,6 +639,9 @@ static func _terrain(_e: Dictionary) -> String:
 
 static func _nom(id: String) -> String:
 	return String(Carte.lieu(id).get("nom", id))
+
+static func _nom_de(vers) -> String:
+	return _nom(vers) if vers is String else TEXTES.ce_point
 
 # ---------------------------------------------------------------- vitesse
 
