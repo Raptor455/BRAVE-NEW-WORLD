@@ -29,3 +29,15 @@ func test_fenetres_presentes_seulement() -> void:
 		var existe := ResourceLoader.exists("res://affichage/ecrans/%s.tscn" % f[0])
 		verifier(existe or f[0] in ["colonies", "nations", "commerce", "marine", "batailles", "buts"], "Fenêtre connue : %s" % f[0])
 	menu.free()
+
+# En pause, un ordre s'applique tout de suite, sans faire avancer le temps.
+func test_ordre_en_pause_applique() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.demarrer()
+	verifier(pilote.horloge.en_pause, "La partie démarre en pause")
+	var tick: int = pilote.partie.monde.tick
+	var avant: int = pilote.partie.journal.size()
+	pilote.envoyer("recruter", {})
+	egal(pilote.partie.journal.size(), avant + 1, "Ordre au journal sans attendre :")
+	egal(pilote.partie.file.size(), 0, "File vide :")
+	egal(pilote.partie.monde.tick, tick, "Le temps n'a pas avancé :")
