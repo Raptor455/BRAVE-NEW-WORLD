@@ -80,13 +80,216 @@ const TEXTES := {
 	"succession": "%s prend la tête de la compagnie.",
 	"regence": "%s prend la tête de la compagnie, sous régence jusqu'à ses %d ans.",
 	"dissoute": "Sans héritier, la compagnie est dissoute.",
+	"fini": "Au camp, le chantier « %s » est achevé.",
+	"installe": "Camp installé à %s.",
+	"inconnu_membre": "Membre inconnu de la maison.",
+	"pas_de_sang": "Seul un parent par le sang peut hériter.",
+	"mineur": "L'héritier désigné doit avoir %d ans.",
+	"designe": "%s est désigné héritier.",
+	"personne": "Personne",
+	"sous_regence": " (sous régence)",
+	"sans_camp": "Aucun camp",
+	"en_chantier": "%s, encore %d jours",
 }
+
+# ---- Dans la partie (temps 2) ------------------------------------------------
+# monde.etat["camp"][id de compagnie] = {camp: {} sans camp, sinon camp_neuf(...),
+#   famille: famille_depart(...), graine: entier tiré une fois}. Les tirages du jour
+#   viennent d'un hachage (graine, jour, membre) : ils ne prennent rien au hasard
+#   commun, donc n'altèrent pas les autres domaines.
+
+const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Economie = preload("res://simulation/economie.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+
+const NOMS_DEPART := {"epouse": "Anne", "enfant": "Henri", "fratrie": "Charles"}
+const PRENOMS := {"h": ["Louis", "François", "Jacques", "Antoine", "Nicolas", "Pierre", "Philippe", "Claude"],
+	"f": ["Marie", "Catherine", "Madeleine", "Jeanne", "Marguerite", "Françoise", "Louise", "Élisabeth"]}
+const LIEN_TEXTE := {"chef": "chef", "epouse": "épouse", "enfant": "enfant", "fratrie": "frère ou sœur",
+	"neveu": "neveu ou nièce", "oncle": "oncle", "mere": "mère", "veuve": "veuve", "parent": "parent",
+	"ancien": "ancien chef"}
 
 static func preparer(monde) -> void:
 	monde.etat["camp"] = {}
 
-static func pas(_monde) -> void:
-	pass
+static func _compagnies(monde) -> Dictionary:
+	return monde.etat["compagnie"]["compagnies"]
+
+static func maison(monde, id: String) -> Dictionary:
+	return monde.etat["camp"].get(id, {})
+
+static func annee(monde) -> int:
+	return Temps.AN_DEPART + floori(Temps.jour(monde) / Temps.JOURS_PAR_AN)
+
+static func pas(monde) -> void:
+	if not Temps.nouveau_jour(monde):
+		return
+	var jour := int(Temps.jour(monde))
+	for id in _compagnies(monde):
+		if not monde.etat["camp"].has(id):
+			fonder(monde, id)
+		_journee(monde, id, jour)
+
+# La maison naît avec la compagnie : le chef est son capitaine, au même âge.
+static func fonder(monde, id: String) -> void:
+	var c: Dictionary = _compagnies(monde)[id]
+	var a := annee(monde)
+	var f := famille_depart(a, NOMS_DEPART.merged({"chef": str(c.get("capitaine", "Gabriel de Vaux"))}))
+	var age_chef := floori((Temps.jour(monde) - float(c.get("naissance", -FAMILLE_DEPART.chef * JOURS_PAR_AN))) / JOURS_PAR_AN)
+	f.membres.m1.naissance = a - age_chef
+	monde.etat["camp"][id] = {"camp": {}, "famille": f, "graine": monde.hasard.entier(1, 1000000)}
+
+static func _tirage(m: Dictionary, jour: int, quoi: String) -> float:
+	return float(hash([m.graine, jour, quoi]) & 0xFFFFFF) / float(0x1000000)
+
+static func _journee(monde, id: String, j: int) -> void:
+	var m: Dictionary = monde.etat["camp"][id]
+	if not m.camp.is_empty():
+		var avant: String = m.camp.chantier
+		m.camp = jour(m.camp)
+		if avant != "" and m.camp.chantier == "":
+			_noter(monde, id, TEXTES.fini % TEXTES.batiment[avant])
+		if j % 7 == 0:
+			_semaine(monde, id, j)
+	_famille(monde, id, j)
+
+static func _semaine(monde, id: String, jour: int) -> void:
+	var m: Dictionary = monde.etat["camp"][id]
+	var c: Dictionary = _compagnies(monde)[id]
+	var maitre := Troupes.maitre(monde, m.camp.lieu)
+	var guerre: bool = maitre != "" and not Diplomatie.ennemis(monde.etat["diplomatie"], maitre).is_empty()
+	var avant := Economie.caisse(monde, id)
+	var r := semaine(m.camp, {"or": avant, "garde": str(c.get("lieu", "")) == m.camp.lieu,
+		"guerre": guerre, "tirage": _tirage(m, jour, "pillage")})
+	Economie.payer(monde, id, avant - r.or)
+	m.camp = r.camp
+	if r.pille:
+		_noter(monde, id, TEXTES.pille)
+	if r.perdu != "":
+		_noter(monde, id, TEXTES.perdu % TEXTES.batiment[r.perdu])
+
+static func _famille(monde, id: String, jour: int) -> void:
+	var m: Dictionary = monde.etat["camp"][id]
+	var f: Dictionary = m.famille
+	var a := annee(monde)
+	if f.regence > 0 and a >= f.regence:
+		f.regence = 0
+		f.regent = ""
+	for mid in f.membres.keys():
+		var p: Dictionary = f.membres[mid]
+		if p.vivant != 1 or not mort_du_jour(age(p, a), _tirage(m, jour, mid)):
+			continue
+		_noter(monde, id, TEXTES.mort % p.nom)
+		if mid == f.chef:
+			_succession(monde, id)
+		else:
+			p.vivant = 0
+		f = m.famille
+	for mid in f.membres:
+		var p: Dictionary = f.membres[mid]
+		if p.vivant == 1 and p.lien == "epouse" and naissance_du_jour(age(p, a), _tirage(m, jour, "naissance")):
+			var sexe := "h" if _tirage(m, jour, "sexe") < 0.5 else "f"
+			var noms: Array = PRENOMS[sexe]
+			m.famille = naitre(f, a, sexe, noms[f.suivant % noms.size()])
+			_noter(monde, id, TEXTES.naissance)
+			break
+
+static func _succession(monde, id: String) -> void:
+	var m: Dictionary = monde.etat["camp"][id]
+	var c: Dictionary = _compagnies(monde)[id]
+	var armee := Troupes.armee(monde, str(c.get("armee", "")))
+	var r := succession(m.famille, annee(monde), {"renom": c.renom,
+		"moral": float(armee.get("moral", 0.0)), "officiers": c.officiers})
+	m.famille = r.famille
+	c.renom = r.renom
+	c.officiers = r.officiers
+	if not armee.is_empty():
+		armee.moral = r.moral
+	_noter(monde, id, r.texte)
+	if not r.dissoute:
+		var chef: Dictionary = r.famille.membres[r.famille.chef]
+		c.capitaine = chef.nom
+		c.naissance = (int(chef.naissance) - Temps.AN_DEPART) * JOURS_PAR_AN
+
+static func _noter(monde, id: String, texte: String) -> void:
+	var j: Array = _compagnies(monde)[id].journal
+	j.push_front([int(Temps.jour(monde)), texte])
+
+# Lieu où l'on peut installer le camp : la halte de la compagnie, hors des villes.
+static func type_lieu(lieu: String) -> String:
+	var l := Carte.lieu(lieu)
+	if l.is_empty():
+		return "campagne"
+	var g := str(l.get("genre", ""))
+	return "ville" if g == "ville" or (g == "v" and int(l.get("taille", 0)) >= 1) else "village"
+
+static func contexte(monde, id: String, lieu: String) -> Dictionary:
+	var maitre := Troupes.maitre(monde, lieu) if lieu != "" else ""
+	return {"a_camp": not maison(monde, id).get("camp", {}).is_empty(), "type_lieu": type_lieu(lieu),
+		"guerre": maitre != "" and not Diplomatie.ennemis(monde.etat["diplomatie"], maitre).is_empty(),
+		"or": Economie.caisse(monde, id)}
+
+# ---- Ordres (commandes/camp/*.gd) ----
+
+static func installer(monde, id: String, lieu: String) -> void:
+	Economie.payer(monde, id, INSTALLATION)
+	maison(monde, id).camp = camp_neuf(lieu)
+	_noter(monde, id, TEXTES.installe % Carte.lieu(lieu).get("nom", lieu))
+
+static func deplacer(monde, id: String, lieu: String) -> void:
+	Economie.payer(monde, id, INSTALLATION)
+	maison(monde, id).camp = demenager(maison(monde, id).camp, lieu)
+	_noter(monde, id, TEXTES.installe % Carte.lieu(lieu).get("nom", lieu))
+
+static func construire(monde, id: String, cle: String) -> void:
+	Economie.payer(monde, id, BATIMENTS[cle].prix)
+	maison(monde, id).camp = lancer_chantier(maison(monde, id).camp, cle)
+
+# Désigne l'héritier : un parent majeur de la maison (heritier() le préfère aux autres).
+static func refus_designation(monde, id: String, membre: String) -> String:
+	var f: Dictionary = maison(monde, id).get("famille", {})
+	var p: Dictionary = f.get("membres", {}).get(membre, {})
+	if p.is_empty() or p.vivant != 1 or membre == f.chef:
+		return TEXTES.inconnu_membre
+	if not (p.lien in ["enfant", "fratrie", "neveu", "oncle"]):
+		return TEXTES.pas_de_sang
+	if age(p, annee(monde)) < MAJORITE:
+		return TEXTES.mineur % MAJORITE
+	return ""
+
+static func designer(monde, id: String, membre: String) -> void:
+	maison(monde, id).famille.designe = membre
+	_noter(monde, id, TEXTES.designe % maison(monde, id).famille.membres[membre].nom)
+
+# ---- Écran Compagnie, rubrique Maison ----
+
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var m := maison(monde, id)
+	if m.is_empty():
+		return {}
+	var a := annee(monde)
+	var f: Dictionary = m.famille
+	var membres := []
+	for mid in f.membres:
+		var p: Dictionary = f.membres[mid]
+		if p.vivant == 1 and mid != f.chef:
+			membres.append("%s, %s, %d ans" % [p.nom, LIEN_TEXTE.get(p.lien, p.lien), age(p, a)])
+	var h := heritier(f, a)
+	var k: Dictionary = m.camp
+	var bat := []
+	for b in BATIMENTS:
+		if not k.is_empty() and k.batiments.has(b):
+			bat.append(TEXTES.batiment[b])
+	return {
+		"famille": membres,
+		"heritier": TEXTES.personne if h.id == "" else ("%s%s" % [f.membres[h.id].nom, TEXTES.sous_regence if h.regence else ""]),
+		"camp": TEXTES.sans_camp if k.is_empty() else Carte.lieu(k.lieu).get("nom", k.lieu),
+		"batiments": bat,
+		"chantier": "" if k.is_empty() or k.chantier == "" else TEXTES.en_chantier % [TEXTES.batiment[k.chantier], k.reste],
+		"entretien": 0 if k.is_empty() else entretien(k),
+	}
 
 # --- Camp ---------------------------------------------------------------------
 
