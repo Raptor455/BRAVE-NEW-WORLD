@@ -27,7 +27,7 @@ const T := {
 	"journal_aide": "Journal et dépêches (U) : bientôt",
 	"menu_aide": "Menu (Échap) : sauvegarder, charger, colonies, nations, commerce, quitter",
 	"carte": "Carte",
-	"carte_aide": "Vues de carte (M) : bientôt",
+	"carte_aide": "Vues de carte : relief, pays, routes, mesure, cadrages (M change le mode)",
 	"loupe": "Loupe",
 	"loupe_aide": "Chercher un lieu (Ctrl+F) : bientôt",
 	"moins_aide": "Dézoomer (−)",
