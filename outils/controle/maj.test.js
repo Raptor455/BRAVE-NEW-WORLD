@@ -139,18 +139,30 @@ test('Godot refuse les préversions, les archives ambiguës et toute autre empre
     const r=stableGodot();changer(r);assert.throws(()=>natif.publication(r));
   }
 });
-test('Godot lance directement les exécutables prévus et isole les commandes du duo',()=>{
+test('Godot lance directement le moteur prévu, sans Node ni variable de l’environnement',()=>{
   const racine=path.resolve('répertoire de test & espaces');
   const profil=path.join(racine,'parties');
-  const solo=natif.commande(racine,false,profil), duo=natif.commande(racine,true,profil);
+  const solo=natif.commande(racine,profil);
   assert.equal(solo.options.shell,false);
   assert.equal(solo.options.env.BNW_ARCHIVES_TEST,profil);
   assert.equal(solo.options.env.NODE_OPTIONS,undefined);
   assert.equal(solo.options.env.BNW_COOP,undefined);
   assert.equal(solo.binaire,path.join(racine,'Campagne','moteur','godot.exe'));
   assert.deepEqual(solo.args,['--path',path.join(racine,'Campagne')]);
-  assert.equal(duo.binaire,path.join(racine,'Campagne','moteur','node.exe'));
-  assert.deepEqual(duo.args,[path.join(racine,'Campagne','outils','synchro.cjs'),'--duo',solo.binaire,solo.options.cwd]);
+});
+test('un lot récent ne contient que Godot ; les anciens lots restent admis en secours',()=>{
+  const h=c=>c.repeat(64);
+  const godot='ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424';
+  const neuf={'Campagne/moteur/godot.exe':godot,'Campagne/project.godot':h('a'),
+    'Campagne/affichage/partie.tscn':h('b'),'Campagne/donnees/monde.json':h('c'),'Jouer.cmd':h('d')};
+  assert.equal(natif.contenuAdmis(neuf),true);
+  for(const intrus of ['Campagne/moteur/autre.dll','Campagne/outils/x.exe','Campagne/Jouer.cmd','Campagne/a.ps1'])
+    assert.equal(natif.contenuAdmis({...neuf,[intrus]:h('e')}),false,intrus);
+  assert.equal(natif.contenuAdmis({...neuf,'Campagne/moteur/godot.exe':h('f')}),false);
+  const ancien={'Campagne/moteur/godot.exe':godot,'Campagne/moteur/node.exe':'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825'};
+  for(const n of ['project.godot','campagne.tscn','campagne.gd','outils/synchro.cjs','moteur/monde/index.html','donnees/monde.json'])ancien['Campagne/'+n]=h('1');
+  assert.equal(natif.contenuAdmis(ancien),true);
+  assert.equal(natif.contenuAdmis({...ancien,'Campagne/moteur/node.exe':h('2')}),false);
 });
 test('un ZIP tronqué ou une annulation laisse les profils, la version active et les archives intacts',async t=>{
   const {dossier}=await banc(t);
@@ -178,11 +190,11 @@ test('un manifeste remplacé bloque le lancement, même si le dossier existe',as
   const {dossier}=await banc(t);
   const moteur=natif.godot({profil:dossier,ressources:dossier});
   const signal=new AbortController().signal;
-  await assert.rejects(moteur.preparer(false,signal,()=>{}),{raison:'absent'});
+  await assert.rejects(moteur.preparer(signal,()=>{}),{raison:'absent'});
   const copie=path.join(dossier,natif.edition.nom);
   await fs.mkdir(copie);
   await fs.writeFile(path.join(copie,'empreintes.json'),'{}');
-  await assert.rejects(moteur.preparer(true,signal,()=>{}),{raison:'invalide'});
+  await assert.rejects(moteur.preparer(signal,()=>{}),{raison:'invalide'});
 });
 
 function canalGodot(version='40.0.1'){

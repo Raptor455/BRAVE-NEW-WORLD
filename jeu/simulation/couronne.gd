@@ -2,25 +2,131 @@ extends RefCounted
 
 # Domaine « couronne » : le mode pays, où l'on joue directement une grande puissance.
 # Ce fichier appartient au chantier du même nom (voir STUDIO/CHANTIERS.md).
-# Son état vit dans monde.etat["couronne"].
 # Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
 #
-# Temps 1 : règles pures, sans état, prouvées par jeu/tests/references/couronne.json
+# Règles pures (plus bas), prouvées par jeu/tests/references/couronne.json
 # (cahier docs/regles/couronne.md). Un royaume a trois ordres (noblesse, clergé,
 # bourgeoisie) dont l'appui va de 0 à 100, une autorité, une stabilité et une
 # légitimité. Trois privilèges s'accordent ou se révoquent ; on peut aussi lever une
 # contribution ou réunir les États. Une fois par mois, les États se rapprochent de
 # leur équilibre. S'y ajoutent les charges d'empire, le train de campagne, les buts
 # nationaux et le score (données : donnees/1607/buts.json).
-# Le branchement (état par puissance, commandes, clôture du mois) vient au temps 2.
+#
+# monde.etat["couronne"] (textes, nombres, booléens, listes seulement) :
+#   royaumes  puissance -> royaume (forme de creer()), pour les sept couronnes
+#   budgets   puissance -> budget() du dernier mois clos {fisc, accord, frais, crise, net}
+# Le trésor est celui de l'économie (Economie.caisse, payer, encaisser).
+# Le joueur qui prend une couronne est noté dans monde.etat.diplomatie.maitres.
+#
+# Branché : clôture des États le jour où le temps ouvre un mois, après celle de
+# l'économie ; le solde fiscal entre au trésor (ou en sort) ; commandes
+# prendre_couronne et signer_acte. Pas encore lus : régiments hors du royaume
+# (frais de campagne comptés à zéro), disettes et fièvres des villes, charges
+# d'empire, ordre public des villes (à lire par l'économie), marchés et buts.
+
+const Temps = preload("res://simulation/temps.gd")
+const Economie = preload("res://simulation/economie.gd")
+
+const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
 
 static func preparer(monde) -> void:
-	monde.etat["couronne"] = {}
+	var royaumes := {}
+	for p in ROYAUMES:
+		royaumes[p] = creer(p, 0)
+	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}}
 
-static func pas(_monde) -> void:
-	pass
+# Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
+# aucun joueur n'avait encore pris de couronne.
+static func verifier_donnees(monde) -> String:
+	var e = monde.etat.get("couronne")
+	if not (e is Dictionary and e.get("royaumes") is Dictionary and e.get("budgets") is Dictionary
+			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
+		preparer(monde)
+	return ""
+
+static func pas(monde) -> void:
+	if Temps.nouveau_mois(monde):
+		cloture_du_mois(monde)
+
+# ---- Fonctions lues par les autres domaines et par l'affichage ----
+
+# Mois de la partie, mars 1607 = 0 (celui que le temps vient d'ouvrir à la clôture).
+static func mois(monde) -> int:
+	return floori(Temps.jour(monde) / Temps.JOURS_PAR_MOIS)
+
+static func royaume(monde, puissance: String) -> Dictionary:
+	return monde.etat["couronne"]["royaumes"].get(puissance, {})
+
+static func tresor(monde, puissance: String) -> int:
+	return int(Economie.caisse(monde, puissance))
+
+# Les décisions de ce mois pour une couronne (lignes de l'écran Gouvernement).
+static func decisions_du_mois(monde, puissance: String) -> Array:
+	var x := royaume(monde, puissance)
+	return [] if x.is_empty() else decisions(x, mois(monde), Economie.caisse(monde, puissance))
+
+static func maitre(monde, puissance: String) -> String:
+	return String(monde.etat["diplomatie"]["maitres"].get(puissance, IA))
+
+# Couronne que joue ce joueur, ou "".
+static func puissance_du_joueur(monde, joueur: String) -> String:
+	if joueur == "" or joueur == IA:
+		return ""
+	var m: Dictionary = monde.etat["diplomatie"]["maitres"]
+	for p in m:
+		if m[p] == joueur and ROYAUMES.has(p):
+			return p
+	return ""
+
+# Vrai si ce joueur parle au nom de cette couronne : son maître, ou l'ordinateur
+# (« ia » ou « ia:<couronne> ») quand aucun joueur ne la tient.
+static func commande_par(monde, joueur: String, puissance: String) -> bool:
+	if not ROYAUMES.has(puissance):
+		return false
+	var m := maitre(monde, puissance)
+	if m == IA:
+		return joueur == IA or joueur == "ia:" + puissance
+	return joueur == m
+
+# ---- Branchement : actes et clôture ----
+
+# Le joueur prend une couronne que personne ne tient (diplomatie comprise).
+static func prendre(monde, joueur: String, puissance: String) -> void:
+	monde.etat["diplomatie"]["maitres"][puissance] = joueur
+
+# Signe un acte (action de decisions() ou train_*) ; le coût ou la recette passe
+# par le trésor de l'économie. Rend "" ou le refus de la règle.
+static func signer_acte(monde, puissance: String, action: String) -> String:
+	var caisse := Economie.caisse(monde, puissance)
+	var r := signer(royaume(monde, puissance), action, mois(monde), caisse)
+	if r.refus != "":
+		return r.refus
+	monde.etat["couronne"]["royaumes"][puissance] = r.royaume
+	var ecart: float = r.tresor - caisse
+	if ecart > 0.0:
+		Economie.encaisser(monde, puissance, ecart)
+	elif ecart < 0.0:
+		Economie.payer(monde, puissance, -ecart)
+	return ""
+
+# Clôture des États, couronne par couronne : fin de régence échue, solde fiscal
+# du mois au trésor (une dette prend ce qui reste), puis cloture().
+static func cloture_du_mois(monde) -> void:
+	var e: Dictionary = monde.etat["couronne"]
+	var m := mois(monde)
+	for p in ROYAUMES:
+		var x: Dictionary = e["royaumes"][p]
+		if x.regence and x.regence <= m:
+			x.regence = 0
+		var b := budget(x)
+		if b.net > 0:
+			Economie.encaisser(monde, p, b.net)
+		elif b.net < 0:
+			Economie.payer(monde, p, minf(-b.net, Economie.caisse(monde, p)))
+		e["budgets"][p] = b
+		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
 
 # ---- Constantes de la règle ----
 

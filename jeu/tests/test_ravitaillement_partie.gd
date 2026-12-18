@@ -135,3 +135,16 @@ func test_en_marche_hors_de_ses_terres() -> void:
 	if s["situation"] == R.DEHORS:
 		verifier(R.vivres(p.monde, id) < R.capacite(4, true), "Elle a mangé en route")
 		verifier(R.pertes_du_jour(p.monde, id) > 0.0, "Usure en marche")
+
+func test_recevoir() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var n: int = Troupes.armee(p.monde, sully)["regiments"].size()
+	egal(R.recevoir(p.monde, sully, 10.0), 0.0, "Armée pleine : rien n'est pris :")
+	egal(_ordre(p, "bagages", "ia:fra", {"armee": sully, "avec": false}), "", "")
+	egal(_ordre(p, "bagages", "ia:fra", {"armee": sully, "avec": true}), "", "")
+	var avant := R.vivres(p.monde, sully)
+	verifier(avant < R.capacite(n, true), "Bagages repris à demi vides")
+	egal(R.recevoir(p.monde, sully, 1000.0), R.capacite(n, true) - avant, "Bornée à la capacité :")
+	egal(R.vivres(p.monde, sully), R.capacite(n, true), "Pleine après livraison :")
+	egal(R.recevoir(p.monde, "inconnue", 5.0), 0.0, "Armée inconnue :")

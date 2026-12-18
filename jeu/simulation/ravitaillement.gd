@@ -22,6 +22,7 @@ const COEF_BAGAGES := 1.75           # capacité multipliée avec les bagages
 const CONVOI_KM_JOUR := 18           # vitesse d'un convoi
 const CONVOI_CHARGE := 250           # rations au plus par convoi
 const LIGNE_KM := 260                # portée d'une ligne de ravitaillement
+const PART_RENDUE_PAR_LIGNE := 0.4  # une ligne ouverte rend 40 % des pertes d'usure du jour
 const PART_FOURRAGE := 0.7           # on fourrage en passant sous 70 % des vivres
 const REGAIN_CHEZ_SOI := 0.006       # part de l'effectif plein regagnée par jour au repos chez soi
 const REGAIN_GARNISON := 0.012
@@ -135,6 +136,8 @@ static func _journee(monde, id: String, saison: String) -> void:
 	var reste := usure_jour(hommes, hommes, false, s["en_marche"], false, s["situation"] == PAR_MER,
 		not r["affamee"], s["col"], saison, s["terrain"])
 	var pertes := maxf(0.0, hommes - reste) * multiplicateur_usure(s["en_marche"], s["allure"], false, s["fatigue"], false)
+	if _ligne_ouverte(monde, id):
+		pertes *= 1.0 - PART_RENDUE_PAR_LIGNE
 	f["pertes"] = pertes
 	if pertes > 0.0:
 		Troupes.pertes(monde, id, pertes)
@@ -171,6 +174,25 @@ static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
 # Le mode pays ne range pas encore ses royaumes dans la partie : en attendant, train vide.
 static func _train(_monde, _camp: String) -> String:
 	return ""
+
+# Ligne de ravitaillement ouverte au relevé de la veille (domaine « lignes », qui joue
+# après celui-ci). Appel protégé tant que lignes.gd n'a pas sa fonction.
+static func _ligne_ouverte(monde, id: String) -> bool:
+	var lignes = load("res://simulation/lignes.gd")
+	return lignes != null and lignes.has_method("ligne_ouverte") and bool(lignes.call("ligne_ouverte", monde, id))
+
+# ---- Écrit par les autres domaines ----
+
+# Vivres livrés (ligne, convoi) : ajoutés dans la limite de la capacité.
+# Rend les rations réellement prises ; le reste demeure chez l'expéditeur.
+static func recevoir(monde, id: String, rations: float) -> float:
+	var a := Troupes.armee(monde, id)
+	if a.is_empty() or rations <= 0.0:
+		return 0.0
+	var f := _fiche(monde, id)
+	var pris := clampf(capacite(a["regiments"].size(), f["bagages"]) - float(f["vivres"]), 0.0, rations)
+	f["vivres"] = float(f["vivres"]) + pris
+	return pris
 
 # ---- Lu par les autres domaines et l'affichage ----
 

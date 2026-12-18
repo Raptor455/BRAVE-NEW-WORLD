@@ -30,7 +30,6 @@
       </div>
       <div class="actions" id="campagne">
         <button class="principal" id="godot" disabled><svg viewBox="0 0 16 18" aria-hidden="true"><path class="plein" d="M2 1l12 8-12 8z"/></svg>Jouer en solo</button>
-        <button id="coop" aria-haspopup="dialog" title="Deux fenêtres sur ce PC ou salon privé sur le réseau local" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>À deux</button>
       </div>
       <div class="actions" id="installer" hidden>
         <button class="principal" id="obtenir">Télécharger Godot</button>
@@ -66,53 +65,6 @@
     <h3>Installation et réparation</h3>
     <p id="conseil">Télécharge la dernière édition stable ou choisis le ZIP d’origine de la V40.</p>
     <div class="actions"><button id="importer">Choisir le ZIP</button><button id="telecharger">Télécharger</button></div>
-  </dialog>
-  <dialog id="salon" aria-labelledby="titreSalon">
-    <button id="quitterSalon" aria-label="Fermer le salon">×</button>
-    <div class="millésime">Campagne de 1607 · Deux joueurs</div>
-    <h2 id="titreSalon">Jouer à deux</h2>
-    <nav id="choixSalon" aria-label="Type de partie">
-      <button id="nouveau" aria-pressed="true">Créer un salon</button>
-      <button id="rejoindre" aria-pressed="false">Rejoindre</button>
-      <button id="ici" aria-pressed="false">Sur ce PC</button>
-    </nav>
-    <section id="creation">
-      <p>Invite un partenaire sur le même réseau local. Tu règles le temps et gardes la sauvegarde.</p>
-      <div class="duo">
-        <label>Réseau de ce PC<select id="reseau"></select></label>
-        <label>Mode de jeu<select id="mode">
-          <option value="cours">Deux couronnes</option>
-          <option value="duo">France partagée</option>
-        </select></label>
-      </div>
-      <div class="duo" id="couronnes">
-        <label>Ta couronne<select id="hote"></select></label>
-        <label>Ton partenaire<select id="invite"></select></label>
-      </div>
-      <p id="partage" hidden>Vous dirigez la France ensemble. Ton partenaire commande le deuxième général.</p>
-      <button class="principal" id="creer" disabled>Créer l’invitation</button>
-    </section>
-    <section id="entree" hidden>
-      <p>Les deux PC doivent utiliser la même version de campagne sur le même réseau privé.</p>
-      <label for="saisie">Invitation de ton partenaire</label>
-      <input id="saisie" type="text" spellcheck="false" autocomplete="off" maxlength="128" placeholder="BNW-… ou code de Reseau.cmd">
-      <button class="principal" id="entrer" disabled>Rejoindre la partie</button>
-    </section>
-    <section id="local" hidden>
-      <p>Ouvre deux fenêtres sur cet ordinateur. Vous partagez la France et chacun commande ses généraux.</p>
-      <button class="principal" id="deux">Ouvrir deux fenêtres</button>
-    </section>
-    <section id="attente" hidden>
-      <p id="affectation"></p>
-      <label for="codeSalon">Code privé à usage unique</label>
-      <input id="codeSalon" readonly spellcheck="false" autocomplete="off">
-      <div class="actions">
-        <span id="delai"></span>
-        <button class="principal" id="copier">Copier le code</button>
-      </div>
-      <p>Garde cette fenêtre ouverte. La campagne démarrera dès que ton partenaire aura rejoint le salon.</p>
-    </section>
-    <div id="avis" role="status"></div>
   </dialog>
 </body>
 </html>

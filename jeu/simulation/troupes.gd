@@ -76,9 +76,13 @@ static func ou_est(monde, id: String) -> String:
 	var l: String = _marche(monde).dernier_lieu(monde, id)
 	return l if l != "" else String(armee(monde, id).get("lieu", ""))
 
-# La marche précharge ce script : on la lit par le monde pour éviter une boucle.
+# La marche et le ravitaillement préchargent ce script : on les lit par le monde
+# pour éviter une boucle. Les troupes jouent avant eux : valeurs du jour précédent.
 static func _marche(monde):
 	return monde.DOMAINES["marche"]
+
+static func _ravitaillement(monde):
+	return monde.DOMAINES["ravitaillement"]
 
 # Pour l'écran Compagnie (affichage/ecrans/compagnie_table.gd) : hommes et moral de
 # toutes les armées de la compagnie id. {} tant qu'elle n'a pas de troupe.
@@ -110,9 +114,9 @@ static func arretee(monde, id: String) -> bool:
 static func levee(monde, lieu: String) -> Dictionary:
 	return monde.etat["troupes"]["levees"].get(lieu, {})
 
-# Le maître d'un lieu. Données de 1607 en attendant l'état de la carte (fil K, temps 2).
-static func maitre(_monde, lieu: String) -> String:
-	return String(Carte.lieu(lieu).get("maitre", ""))
+# Le maître d'un lieu : tenu par le domaine des sièges (prises comprises).
+static func maitre(monde, lieu: String) -> String:
+	return monde.DOMAINES["sieges"].maitre(monde, lieu)
 
 # Qui peut donner des ordres à un camp : le joueur de sa compagnie, ou l'ordinateur
 # pour un camp qu'aucun joueur ne tient.
@@ -121,10 +125,11 @@ static func commande_par(monde, joueur: String, camp: String) -> bool:
 		return false
 	if joueur == "ia:" + camp:
 		return ordinateur(monde, camp)
-	return monde.compagnies.has(camp) and monde.compagnies[camp].joueur == joueur
+	var c: Dictionary = monde.DOMAINES["compagnie"].fiche(monde, camp)
+	return not c.is_empty() and c.joueur == joueur
 
 static func ordinateur(monde, camp: String) -> bool:
-	return not monde.compagnies.has(camp)
+	return monde.DOMAINES["compagnie"].fiche(monde, camp).is_empty()
 
 # ---- Appelées par les autres domaines (ravitaillement, bataille, économie) ----
 
@@ -185,6 +190,17 @@ static func solde_impayee(monde, camp: String) -> void:
 
 static func lancer_levee(monde, camp: String, lieu: String, type: String) -> void:
 	monde.etat["troupes"]["levees"][lieu] = {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+
+# Prime aux mutins (payée par la commande) : +20 de moral, fin de la mutinerie.
+static func cout_prime(monde, id: String) -> int:
+	return Regles.cout_donativum(armee(monde, id).get("regiments", []).size())
+
+static func verser_prime(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var c := cout_prime(monde, id)
+	a["moral"] = minf(100.0, float(a["moral"]) + 20.0)
+	a["mutinee"] = false
+	_avis(monde, a["camp"], Regles.TEXTES["donativum"] % [a["nom"], c])
 
 static func faire_un_exemple(monde, id: String) -> void:
 	var a := armee(monde, id)
@@ -273,8 +289,8 @@ static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dict
 	return {
 		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
 		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
-		"affamee": false, "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
-		"pertes_du_jour": 0.0, "hommes": 0.0,
+		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
+		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
 	}
 
 static func _sans_solde(monde, camp: String) -> bool:

@@ -1,21 +1,279 @@
 extends RefCounted
 
 # Domaine « economie » de la simulation. Ce fichier appartient au chantier du
-# même nom (voir STUDIO/CHANTIERS.md). Son état vit dans monde.etat["economie"].
-# Contrat appelé par monde.gd :
+# même nom (voir STUDIO/CHANTIERS.md). Contrat appelé par monde.gd :
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
 #
-# Temps 1 : règles pures, sans état, prouvées par jeu/tests/references/economie.json
+# Règles pures (plus bas) : prouvées par jeu/tests/references/economie.json
 # (cahier docs/regles/economie.md). Chaque puissance a un trésor ; une fois par
-# mois ses villes rapportent, ses troupes, généraux et navires coûtent.
+# mois ses villes rapportent, ses troupes et généraux coûtent.
 # L'impôt monte le revenu et baisse l'ordre public, qui fait varier le revenu.
+#
+# monde.etat["economie"] (textes, nombres, booléens, listes seulement) :
+#   tresors  camp -> or (puissances au départ ; une compagnie y entre à son premier encaissement)
+#   impots   puissance -> "bas", "norm" ou "haut"
+#   ordre    lieu -> ordre public (0 à 100) des villes tenues par une puissance
+#   maitres  lieu -> maître noté à la dernière clôture (pour voir les conquêtes)
+#   conquetes lieu -> jour de la conquête
+#   revoltes lieu -> jour de la dernière révolte (la ville ne rapporte rien pendant un mois)
+#   mouvements camp -> {entrees, sorties} hors budget du mois en cours (payer, encaisser)
+#   comptes  camp -> {recettes, depenses, solde, entrees, sorties} du dernier mois clos
+#   avis     [{jour, camp, texte}] derniers messages
+#
+# Branché : clôture le jour où le temps ouvre un mois. Impôt et ordre public
+# pour toutes les puissances (une seule règle, cahier « À trancher » 1).
+# Pas encore lus : position des armées (marche), guerres (diplomatie), flottes (mer),
+# bâtiments, blocus, razzias. Sans eux : « troupes en ville » = armée à soi dont le lieu
+# est la ville, et aucun ennemi tout près.
+
+const Donnees = preload("res://simulation/donnees.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+
+const AVIS_MAX := 50
+const ORDRE_APRES_CONQUETE := 35
 
 static func preparer(monde) -> void:
-	monde.etat["economie"] = {}
+	var e := {"tresors": {}, "impots": {}, "ordre": {}, "maitres": {}, "conquetes": {},
+		"revoltes": {}, "mouvements": {}, "comptes": {}, "avis": []}
+	var p: Dictionary = Donnees.lire("puissances")["puissances"]
+	for camp in p:
+		e["tresors"][camp] = float(p[camp]["tresor"])
+		e["impots"][camp] = IMPOT_PAR_DEFAUT
+	monde.etat["economie"] = e
+	for id in _villes(monde):
+		e["maitres"][id] = maitre(monde, id)
+		if p.has(e["maitres"][id]):
+			e["ordre"][id] = ordre_cible(_situation_ordre(monde, id))
 
-static func pas(_monde) -> void:
-	pass
+static func pas(monde) -> void:
+	if Temps.nouveau_jour(monde):
+		_conquetes_du_jour(monde)
+	if Temps.nouveau_mois(monde):
+		cloture_du_mois(monde)
+
+# ---- Fonctions lues par les autres domaines et par l'affichage ----
+
+static func caisse(monde, camp: String) -> float:
+	return float(monde.etat["economie"]["tresors"].get(camp, 0.0))
+
+# Prélève montant si la caisse le permet ; sinon ne prend rien et rend faux.
+static func payer(monde, camp: String, montant: float) -> bool:
+	if montant < 0.0 or caisse(monde, camp) < montant:
+		return false
+	monde.etat["economie"]["tresors"][camp] = caisse(monde, camp) - montant
+	_mouvement(monde, camp, "sorties", montant)
+	return true
+
+static func encaisser(monde, camp: String, montant: float) -> void:
+	if montant > 0.0:
+		monde.etat["economie"]["tresors"][camp] = caisse(monde, camp) + montant
+		_mouvement(monde, camp, "entrees", montant)
+
+# Tout or hors budget est compté dans les comptes du mois (cahier, « À trancher » 4).
+static func _mouvement(monde, camp: String, sens: String, montant: float) -> void:
+	var m: Dictionary = monde.etat["economie"]["mouvements"]
+	if not m.has(camp):
+		m[camp] = {"entrees": 0.0, "sorties": 0.0}
+	m[camp][sens] = float(m[camp][sens]) + montant
+
+static func impot(monde, camp: String) -> String:
+	return String(monde.etat["economie"]["impots"].get(camp, IMPOT_PAR_DEFAUT))
+
+static func fixer_impot(monde, camp: String, taux: String) -> void:
+	monde.etat["economie"]["impots"][camp] = taux
+
+# Ordre public d'une ville tenue par une puissance, -1 sinon.
+static func ordre(monde, lieu: String) -> int:
+	return int(monde.etat["economie"]["ordre"].get(lieu, -1))
+
+static func puissance(camp: String) -> bool:
+	return Donnees.lire("puissances")["puissances"].has(camp)
+
+# Recettes et dépenses du mois en cours, telles que la clôture les comptera.
+static func budget(monde, camp: String) -> Dictionary:
+	if not puissance(camp):
+		return {"recettes": 0, "depenses": 0, "solde": 0}
+	var revenus := []
+	for id in _lieux_de(monde, camp):
+		if _est_ville(id):
+			revenus.append(revenu_de_ville(_situation_revenu(monde, id, camp)))
+	var armees := []
+	var gages := []
+	for id in Troupes.armees(monde):
+		var a: Dictionary = Troupes.armee(monde, id)
+		if a["camp"] != camp:
+			continue
+		var prix := []
+		for r in a["regiments"]:
+			prix.append(float(Troupes.Regles.type_de(r["type"])["prix"]))
+		armees.append({"prix": prix, "garnison": a["place"]})
+		if String(a.get("general", "")) != "":
+			gages.append(gages_du_general(0))
+	var mult := float(Donnees.lire("puissances")["puissances"][camp].get("revenu_des_villes", 1.0))
+	return budget_du_mois(revenus, mult, armees, gages)
+
+# Ligne « Or » de l'écran Compagnie (contrat de affichage/ecrans/compagnie_table.gd).
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	return {"or": caisse(monde, id)}
+
+static func comptes(monde, camp: String) -> Dictionary:
+	return monde.etat["economie"]["comptes"].get(camp, {})
+
+# ---- Clôture du mois ----
+
+# Conquêtes du jour : l'ordre retombe à 35 et la conquête pèse un an.
+static func _conquetes_du_jour(monde) -> void:
+	var e: Dictionary = monde.etat["economie"]
+	var maitres: Dictionary = e["maitres"]
+	for id in _villes(monde):
+		var m := maitre(monde, id)
+		if m == maitres.get(id, m):
+			continue
+		maitres[id] = m
+		e["conquetes"][id] = int(Temps.jour(monde))
+		e["revoltes"].erase(id)
+		if puissance(m):
+			e["ordre"][id] = ORDRE_APRES_CONQUETE
+		else:
+			e["ordre"].erase(id)
+
+static func cloture_du_mois(monde) -> void:
+	var e: Dictionary = monde.etat["economie"]
+	var garnies := _villes_garnies(monde)
+	# Ordre public, troubles et révoltes, ville par ville dans l'ordre des données.
+	for id in _villes(monde):
+		var m := maitre(monde, id)
+		if not puissance(m):
+			continue
+		var s := _situation_ordre(monde, id, garnies)
+		var o := ordre_du_mois(e["ordre"].get(id), ordre_cible(s))
+		e["ordre"][id] = o
+		if o < SEUIL_TROUBLES and not s["troupes_proches"]:
+			var nom := String(Carte.lieu(id).get("nom", id))
+			if troubles(o, int(Carte.lieu(id).get("taille", 0)), false, monde.hasard.reel()):
+				_avis(monde, m, TEXTES["troubles"] % nom)
+			if o < SEUIL_REVOLTE and revolte(o, false, monde.hasard.reel()):
+				_revolte(monde, id, m, nom)
+	# Budget et trésor de chaque puissance.
+	for camp in Donnees.lire("puissances")["puissances"]:
+		var b := budget(monde, camp)
+		var c := cloture_du_tresor(caisse(monde, camp), b["recettes"], b["depenses"])
+		e["tresors"][camp] = c["tresor"]
+		var m: Dictionary = e["mouvements"].get(camp, {"entrees": 0.0, "sorties": 0.0})
+		e["comptes"][camp] = {"recettes": b["recettes"], "depenses": b["depenses"], "solde": b["solde"],
+			"entrees": m["entrees"], "sorties": m["sorties"]}
+		if c["solde_impayee"]:
+			Troupes.solde_impayee(monde, camp)
+			_avis(monde, camp, TEXTES["solde_impayee"])
+	# Les compagnies n'ont pas de clôture ici : leurs mouvements repartent aussi de zéro.
+	e["mouvements"] = {}
+
+# Une ville révoltée revient à son maître de 1607 s'il était autre ; son ordre est
+# alors inconnu (compté 60) jusqu'à la clôture suivante, comme dans l'ancien jeu.
+# Sinon (ville de 1607 du même maître) elle chasse ses officiers : elle ne rapporte
+# rien pendant un mois et son ordre reste où il est. L'ancien jeu la rendait libre,
+# mais une ville sans maître n'existe pas encore sur la carte.
+static func _revolte(monde, id: String, m: String, nom: String) -> void:
+	var e: Dictionary = monde.etat["economie"]
+	_avis(monde, m, TEXTES["revolte"] % nom)
+	var avant := String(Carte.lieu(id).get("maitre", ""))
+	if avant != "" and avant != m and _ceder(monde, id, avant) == "":
+		e["maitres"][id] = avant
+		e["conquetes"].erase(id)
+		e["ordre"].erase(id)
+	else:
+		e["revoltes"][id] = int(Temps.jour(monde))
+
+# ---- Situation d'une ville, lue dans les autres domaines ----
+
+# Maîtres des lieux : tenus par la carte (fil K, temps 2) quand elle les fournit ;
+# d'ici là, ceux de 1607 (lieux.json), et une ville ne change pas de main.
+static var _fonctions_de_la_carte := {}
+
+static func _carte_tient(nom: String) -> bool:
+	if _fonctions_de_la_carte.is_empty():
+		var carte: Script = Carte
+		for m in carte.get_script_method_list():
+			_fonctions_de_la_carte[m.name] = true
+	return _fonctions_de_la_carte.has(nom)
+
+static func maitre(monde, id: String) -> String:
+	if _carte_tient("proprietaire"):
+		var carte: Script = Carte
+		return String(carte.call("proprietaire", monde, id))
+	return String(Carte.lieu(id).get("maitre", ""))
+
+static func _lieux_de(monde, camp: String) -> Array:
+	var l := []
+	for id in _villes(monde):
+		if maitre(monde, id) == camp:
+			l.append(id)
+	return l
+
+static func _ceder(monde, id: String, m: String) -> String:
+	if _carte_tient("ceder"):
+		var carte: Script = Carte
+		return String(carte.call("ceder", monde, id, m))
+	return "La carte ne tient pas encore les maîtres des lieux"
+
+
+static var _liste_des_villes: Array = []
+
+# Les villes qui rapportent, dans l'ordre des données (calculées une fois : données figées).
+static func _villes(_monde) -> Array:
+	if _liste_des_villes.is_empty():
+		for id in Carte.ids():
+			if _est_ville(id):
+				_liste_des_villes.append(id)
+	return _liste_des_villes
+
+# Les lieux de lieux.json rapportent ; villages amérindiens, sites et localités non.
+static func _est_ville(id: String) -> bool:
+	var l := Carte.lieu(id)
+	return l.get("origine", "") == "lieux" and l.get("genre", "") != "n"
+
+static func _troupes_en_ville(monde, id: String, camp: String, garnies := {}) -> bool:
+	if garnies.is_empty():
+		garnies = _villes_garnies(monde)
+	return garnies.has(camp + "|" + id)
+
+# « camp|lieu » de chaque armée : une seule lecture des troupes par clôture.
+static func _villes_garnies(monde) -> Dictionary:
+	var g := {"": true}
+	for a in Troupes.armees(monde).values():
+		g[String(a["camp"]) + "|" + String(a["lieu"])] = true
+	return g
+
+static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
+	var m := maitre(monde, id)
+	var s := {"impot": impot(monde, m), "troupes_proches": _troupes_en_ville(monde, id, m, garnies),
+		"tresor_vide": caisse(monde, m) <= 0.0}
+	var e: Dictionary = monde.etat["economie"]
+	if e["conquetes"].has(id):
+		s["jours_depuis_conquete"] = int(Temps.jour(monde)) - int(e["conquetes"][id])
+	return s
+
+static func _situation_revenu(monde, id: String, camp: String) -> Dictionary:
+	var l := Carte.lieu(id)
+	var base := revenu_de_base(int(l.get("taille", 0)), bool(l.get("port", false)))
+	var r = monde.etat["economie"]["revoltes"].get(id)
+	if r != null and int(Temps.jour(monde)) - int(r) < JOURS_PAR_MOIS:
+		base = 0
+	var v := {"base": base,
+		"impot": impot(monde, camp)}
+	var o := ordre(monde, id)
+	if o >= 0:
+		v["ordre"] = o
+	return v
+
+static func _avis(monde, camp: String, texte: String) -> void:
+	var a: Array = monde.etat["economie"]["avis"]
+	a.append({"jour": int(Temps.jour(monde)), "camp": camp, "texte": texte})
+	while a.size() > AVIS_MAX:
+		a.pop_front()
 
 # ---- Constantes de la règle ----
 
@@ -68,7 +326,7 @@ const TEXTES := {
 	"impot_norm": "Ordinaire",
 	"impot_haut": "Lourd",
 	"troubles": "Troubles à %s : l'ordre public s'effondre.",
-	"revolte": "Révolte à %s ! La ville chasse vos officiers.",
+	"revolte": "Révolte à %s ! La ville chasse ses officiers.",
 	"solde_impayee": "La solde n'est pas payée : le moral des armées baisse.",
 }
 
@@ -193,6 +451,6 @@ static func budget_du_mois(revenus: Array, multiplicateur: float, armees: Array,
 
 # Le trésor ne descend pas sous zéro ; la solde est impayée s'il y tombe
 # alors que les dépenses dépassent les recettes.
-static func cloture_du_tresor(tresor: int, recettes: int, depenses: int) -> Dictionary:
-	var apres := maxi(0, tresor + recettes - depenses)
+static func cloture_du_tresor(tresor: float, recettes: int, depenses: int) -> Dictionary:
+	var apres := maxf(0.0, tresor + recettes - depenses)
 	return {"tresor": apres, "solde_impayee": apres == 0 and depenses > recettes}

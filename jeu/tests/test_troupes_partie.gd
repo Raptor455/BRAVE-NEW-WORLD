@@ -178,3 +178,42 @@ func test_levee_apres_le_depart() -> void:
 			recrues += 1
 	egal(recrues, 1, "Les recrues forment une armée à Paris :")
 	verifier(Troupes.ou_est(p.monde, sully) != "paris", "Sully n'est plus à Paris")
+
+# La faim relevée par le ravitaillement fait baisser le moral (−25 sur la cible).
+func test_faim_et_moral() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var spinola := _armee_de(p, "Ambrogio Spinola")
+	p.jouer(JOUR)
+	var f: Dictionary = p.monde.etat["ravitaillement"]["armees"][sully]
+	f["affamee"] = true
+	f["vivres"] = 0.0
+	var m0 := Troupes.moral(p.monde, sully)
+	p.jouer(JOUR)
+	egal(Troupes.moral(p.monde, sully), m0 - 2.0, "Sully affamé perd 2 points :")
+	verifier(Troupes.moral(p.monde, spinola) >= 70.0, "Spinola, nourri, reste au-dessus de 70")
+
+const Economie = preload("res://simulation/economie.gd")
+
+func test_levee_payee() -> void:
+	var p := Partie.new(1)
+	var avant := Economie.caisse(p.monde, "fra")
+	egal(_ordre(p, "lever_regiment", "ia:fra", {"camp": "fra", "lieu": "paris", "type": "piquiers"}), "", "Levée :")
+	egal(Economie.caisse(p.monde, "fra"), avant - 45.0, "45 or pour des piquiers :")
+	p.monde.etat["economie"]["tresors"]["fra"] = 10.0
+	egal(_ordre(p, "lever_regiment", "ia:fra", {"camp": "fra", "lieu": "lyon", "type": "piquiers"}), "Pas assez d'or : 45 or", "Caisse vide :")
+	verifier(Troupes.levee(p.monde, "lyon").is_empty(), "Pas de levée sans or")
+
+func test_verser_prime() -> void:
+	var p := Partie.new(1)
+	var sully := _armee_de(p, "Sully")
+	var a := Troupes.armee(p.monde, sully)
+	a["mutinee"] = true
+	a["moral"] = 15.0
+	p.monde.etat["economie"]["tresors"]["fra"] = 31.0
+	egal(_ordre(p, "verser_prime", "ia:fra", {"armee": sully}), "Pas assez d'or : 32 or", "8 régiments : 32 or :")
+	p.monde.etat["economie"]["tresors"]["fra"] = 100.0
+	egal(_ordre(p, "verser_prime", "ia:fra", {"armee": sully}), "", "Prime :")
+	egal(Economie.caisse(p.monde, "fra"), 68.0, "Caisse après la prime :")
+	verifier(not Troupes.arretee(p.monde, sully), "La mutinerie cesse")
+	verifier(Troupes.moral(p.monde, sully) >= 35.0 - 2.0, "Moral +20")

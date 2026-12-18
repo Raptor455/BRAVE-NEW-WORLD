@@ -106,7 +106,8 @@ Dans une ville amie, une fois par mois, si l'armée est fatiguée ou sous 65 de 
 
 - `jeu/simulation/troupes_regles.gd` garde les règles pures ; `jeu/simulation/troupes.gd` tient `monde.etat["troupes"]` (armées, levées, avis) et joue au relevé quotidien (`Temps.nouveau_jour`) : levées, moral, désertion, mutinerie (hasard de la partie).
 - Départ : les 24 armées de campagne de `puissances.json`, composées selon l'armée type de leur puissance quand rien n'est précisé. Les garnisons des villes viendront avec les sièges.
-- Ordres : `lever_regiment` {camp, lieu, type} et `faire_un_exemple` {armee}. Un camp obéit au joueur de sa compagnie, ou à l'ordinateur qui signe `ia:<camp>`.
+- Ordres : `lever_regiment` {camp, lieu, type} (prix payé dans la caisse du camp), `faire_un_exemple` {armee} et `verser_prime` {armee} (max(20, 4 par régiment) or). Un camp obéit au joueur de sa compagnie, ou à l'ordinateur qui signe `ia:<camp>`.
 - Pour les autres domaines : `armee(id)`, `armees()`, `effectif(id)`, `moral(id)`, `arretee(id)` (mutinée, ne marche pas), `pertes(id, n)`, `apres_bataille(vainqueurs, vaincus)`, `solde_impayee(camp)`.
 - Branché sur la marche : fatigue (`Marche.fatigue`), lieu actuel (`Troupes.ou_est`, dernier lieu atteint) pour « chez soi » et pour la levée, qui rejoint l'armée présente dans la ville.
-- En attente : la prime et les congés (caisse de l'économie), le prix des levées (économie), le maître des villes (état de la carte), col, vivres et camp fortifié dans le moral (marche, ravitaillement, camp). D'ici là ces entrées valent « non ».
+- Branché sur le ravitaillement : faim (−25) et pertes d'usure du jour (−8 au-delà de 1 % des hommes), lues au relevé précédent ; regain des hommes au repos par `regagner`.
+- En attente : les congés (ils baissent la fatigue, tenue par la marche), le maître des villes (état de la carte), col et camp fortifié dans le moral (marche, camp). D'ici là ces entrées valent « non ».
