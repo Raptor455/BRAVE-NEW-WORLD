@@ -9,7 +9,8 @@ const T := {
 	"par_mois": "Solde par mois : %+d or",
 	"tient": "La caisse tient au-delà de 90 jours.",
 	"sous_zero": "Caisse vide dans %d jours si rien ne change.",
-	"vide": "Caisse vide : la prochaine paie manquera.",
+	"vide": "Caisse à sec : rien ne couvre la dépense.",
+	"paie_manque": "La paie manquera dans %d jours si rien ne change.",
 	"note_compagnie": "Solde reconduite, hors primes de contrat et butin.",
 	"note_couronne": "Solde reconduit, hors achats et événements.",
 }

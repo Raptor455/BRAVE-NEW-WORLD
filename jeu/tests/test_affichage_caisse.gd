@@ -15,6 +15,16 @@ func test_trajectoire() -> void:
 	egal(t.par_mois, -60.0, "Solde par mois :")
 	egal(C.trajectoire(100.0, 1.0).sous_zero, -1, "Un trésor qui monte ne se vide pas :")
 	egal(C.verdict(C.trajectoire(500.0, -1.0)), C.TC.tient, "Plus de 90 jours :")
+	egal(C.trajectoire(-50.0, 2.0).sous_zero, 0, "Une caisse dans le rouge est à sec :")
+
+func test_paies_de_la_compagnie() -> void:
+	var t := C.paies(50.0, 100.0, 3)
+	egal(t.points, [50.0, 50.0, 50.0, 50.0], "Une paie non couverte ne prend rien :")
+	egal(t.sous_zero, 3, "Première paie manquée :")
+	var u := C.paies(250.0, 100.0, 3)
+	egal(u.points, [250.0, 50.0, 50.0, 50.0], "Deux paies couvertes, puis plus rien :")
+	egal(u.sous_zero, 17, "Troisième paie manquée au jour 17 :")
+	egal(C.verdict(C.paies(1000.0, 10.0, 7)), C.TC.tient, "Caisse qui tient :")
 
 func test_compagnie_et_couronne_sans_ecriture() -> void:
 	var p := Pilote.new(1607)

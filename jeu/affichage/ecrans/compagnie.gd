@@ -153,7 +153,6 @@ func _courbe() -> void:
 	t.text = Caisse.TC.titre
 	corps.add_child(t)
 	var courbe := Courbe.new()
-	p["compagnie"] = true
 	courbe.valeurs = p
 	corps.add_child(courbe)
 	var v := _texte(17, ROUGE if p.sous_zero >= 0 and p.sous_zero <= 90 else OR)
