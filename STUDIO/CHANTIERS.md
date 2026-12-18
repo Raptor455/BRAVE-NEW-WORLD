@@ -38,7 +38,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | Parité E1 · État-major, généraux, missions | `jeu/simulation/generaux.gd`, `jeu/donnees/etat_major/`, généraux et corps dans `troupes.gd`, `commandes/ia.gd` (missions), `affichage/ecrans/etat_major.*`, `affichage/portraits.gd`, calque des fronts | `claude/project-thread-9tx9uj` | Claude | en cours |
 | AF-4 suite · Clic droit vers un point libre (avec AF-3) | `jeu/affichage/lecture_ordres.gd`, `calques/60_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `jeu/tests/test_affichage_ordres.gd` | `claude/project-thread-ovaz2o` | Claude | en cours |
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
-| M2 · Combat naval, pirates, chantiers | `jeu/simulation/mer_combat*.gd`, `commandes/mer/` (nouvelles), `test_mer_combat*.gd`, `affichage/ecrans/rencontre_navale.*`, cahier et références `mer_combat` | `claude/project-thread-pyr3vd` | Claude | en cours |
+| M2 · Combat naval, pirates, chantiers | `jeu/simulation/mer_combat*.gd`, `mer.gd` (usure, chantiers), `commandes/mer/`, `affichage/calques/85_mer_combat.gd`, `lecture_mer_combat.gd`, `textes_mer_combat.gd`, `test_mer_combat*.gd`, cahier et références `mer_combat` | `claude/project-thread-pyr3vd` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
