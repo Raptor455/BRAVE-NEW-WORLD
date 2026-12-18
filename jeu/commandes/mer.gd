@@ -4,4 +4,8 @@ extends RefCounted
 # chaque type pointe vers un script qui déclare refus(monde, c) et executer(monde, c).
 
 const TYPES := {
+	"mer_naviguer": preload("res://commandes/mer/naviguer.gd"),
+	"mer_embarquer": preload("res://commandes/mer/embarquer.gd"),
+	"mer_debarquer": preload("res://commandes/mer/debarquer.gd"),
+	"mer_etablir_route": preload("res://commandes/mer/etablir_route.gd"),
 }
