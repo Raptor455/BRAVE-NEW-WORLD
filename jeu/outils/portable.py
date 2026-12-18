@@ -8,6 +8,10 @@ import json
 def fichiers(source, cible):
     shutil.copytree(source, cible, ignore=shutil.ignore_patterns("*.log", "__pycache__", ".links", "DEPENDENCIES_VALIDATED"))
 
+RACINE = ("project.godot", "calendrier.gd", "geographie.gd", "gravures.gd", "paysage.gd",
+          "relief.gdshader", "terrain.gd")
+
+
 def creer(args):
     src = Path(__file__).resolve().parents[1]
     out = args.destination.resolve()
@@ -28,17 +32,15 @@ def creer(args):
         cible = moteur / "monde" / nom
         cible.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, cible)
-    for modele in ("*.gd", "*.gdshader", "*.tscn", "project.godot", "parcours*.json"):
-        for f in src.glob(modele):
-            shutil.copyfile(f, projet / f.name)
+    # Seuls les scripts de la racine que la nouvelle partie charge encore ; l'ancienne
+    # campagne (campagne.tscn et ses scripts numérotés) reste dans le dépôt, hors paquet.
+    for nom in RACINE:
+        shutil.copyfile(src / nom, projet / nom)
     # Nouvelle architecture : simulation, commandes et affichage, avec leurs sous-dossiers.
     for dossier in ("simulation", "commandes", "affichage"):
         if (src / dossier).is_dir():
             shutil.copytree(src / dossier, projet / dossier,
                             ignore=shutil.ignore_patterns("*.md", "*.uid", "*.import"))
-    fichiers(src / "art_militaire", projet / "art_militaire")
-    (projet / "atlas").mkdir()
-    shutil.copyfile(src / "atlas" / "depart.json", projet / "atlas" / "depart.json")
     donnees = src / "donnees"
     index = json.loads((donnees / "reperes.json").read_text(encoding="utf8"))
     for n in index["cites"]:
