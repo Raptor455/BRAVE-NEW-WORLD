@@ -67,7 +67,10 @@ func _ready() -> void:
 	rafraichir()
 
 func _process(dt: float) -> void:
+	# Un écran de bataille ouvert sur une bataille en cours ralentit la campagne.
+	pilote.ralenti = is_instance_valid(ecran) and ecran.has_method("en_cours") and ecran.en_cours()
 	pilote.avancer(dt)
+	_nouvelles_batailles(pilote.partie.monde, Lecture.camp_du_joueur(pilote.partie.monde, pilote.joueur, pilote.mode))
 	terrain.avancer(dt)
 	rafraichir()
 
@@ -90,7 +93,6 @@ func rafraichir() -> void:
 		_pions_lus = t
 		pions.camp = camp
 		pions.montrer(Lecture.pions(monde))
-		_nouvelles_batailles(monde, camp)
 	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
 	var id := str(c.get("id", ""))
 	if id != _compagnie_vue:
@@ -132,13 +134,18 @@ func _nouvelles_batailles(monde, camp: String) -> void:
 		_batailles_vues[e.cle] = true
 		if camp != "" and camp in e.camps:
 			ouvrir_bataille(e.cle)
-		else:
-			interface.annoncer(T.bataille_ouverte % [e.lieu, Lecture.nom_du_camp(monde, e.camps[0]),
-				Lecture.nom_du_camp(monde, e.camps[1])], 6.0)
+			continue
+		var noms := [Lecture.nom_du_camp(monde, e.camps[0]), Lecture.nom_du_camp(monde, e.camps[1])]
+		interface.annoncer(T.bataille_ouverte % [e.lieu, noms[0], noms[1]] if e.lieu != ""
+			else T.bataille_ouverte_sans_lieu % noms, 6.0)
 
-# Ouvre l'écran de bataille sur la bataille « cle » (la dernière ouverte si vide).
+# Ouvre l'écran de bataille sur la bataille « cle » (la dernière ouverte si vide) ;
+# sans clé, un écran de bataille déjà ouvert se referme (B une seconde fois).
 func ouvrir_bataille(cle := "") -> void:
 	var toutes := Lecture.batailles(pilote.partie.monde)
+	if cle == "" and is_instance_valid(ecran) and ecran.has_method("en_cours"):
+		fermer_ecran()
+		return
 	if cle == "":
 		if toutes.is_empty():
 			return

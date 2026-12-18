@@ -4,14 +4,13 @@ extends Control
 # carrés, nord en haut. Il ne fait que lire l'instance (simulation/bataille.gd) ;
 # tant qu'il est ouvert sur une bataille en cours, le pilote ralentit la campagne
 # à un pas par seconde (dix secondes de bataille) pour qu'on puisse la suivre.
-# Les positions sont lissées entre deux pas. Fermer l'écran laisse la bataille
-# finir d'elle-même sur la carte.
+# La scène demande en_cours() à chaque image pour régler ce ralenti. Les positions
+# sont lissées entre deux pas. Fermer l'écran laisse la bataille finir d'elle-même.
 
 signal ferme
 
 const Lecture = preload("res://affichage/lecture.gd")
 const Types = preload("res://simulation/bataille_types.gd")
-const TB = preload("res://simulation/bataille_textes.gd")
 const T = preload("res://affichage/textes.gd").T
 const Interface = preload("res://affichage/interface.gd")
 
@@ -30,6 +29,7 @@ var pilote            # fourni par la scène
 var cle := ""         # bataille regardée (Lecture.cle_bataille)
 var _inst := {}       # dernière instance lue (gardée pour la montrer finie)
 var _issue := {}      # entrée du journal une fois la bataille finie
+var _suivie := false  # la bataille est encore en cours
 var _camps := ["", ""]
 var _lieu := ""
 var _couleurs := [[Color("255aab"), PAPIER], [Color("a13b33"), PAPIER]]
@@ -57,7 +57,7 @@ func _ready() -> void:
 	titre = _texte(24, OR, Vector2(20, 6))
 	sous_titre = _texte(18, PAPIER, Vector2(20, 38))
 	forces = _texte(17, PAPIER, Vector2(20, 62))
-	issue = _texte(30, OR, Vector2(0, 360))
+	issue = _texte(30, OR, Vector2(0, 100))
 	issue.size = Vector2(TAILLE.x, 60)
 	issue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	issue.add_theme_stylebox_override("normal", Interface._style(Color(CUIR, 0.85), OR, 0, 2, 0, 2))
@@ -76,11 +76,10 @@ func _ready() -> void:
 	add_child(fermer)
 	_lire()
 	_vue = _vue_cible
-	_ralentir()
 
-func _exit_tree() -> void:
-	if pilote != null:
-		pilote.ralenti = false
+# Vrai tant que la bataille regardée se joue encore : la scène ralentit alors la campagne.
+func en_cours() -> bool:
+	return _suivie
 
 func _fermer() -> void:
 	ferme.emit()
@@ -99,13 +98,7 @@ func _process(dt: float) -> void:
 	_lire()
 	_vue = Rect2(_vue.position.lerp(_vue_cible.position, minf(1.0, dt * 1.5)),
 		_vue.size.lerp(_vue_cible.size, minf(1.0, dt * 1.5)))
-	_ralentir()
 	queue_redraw()
-
-# La campagne ralentit tant que la bataille regardée n'est pas finie.
-func _ralentir() -> void:
-	if pilote != null:
-		pilote.ralenti = _issue.is_empty() and not _inst.is_empty()
 
 func _monde():
 	return pilote.partie.monde if pilote != null else null
@@ -122,6 +115,7 @@ func _lire() -> void:
 			_inst = e.inst
 			_camps = e.camps
 			_lieu = e.lieu
+	_suivie = trouvee
 	if not trouvee and _issue.is_empty() and not _inst.is_empty():
 		for j in Lecture.Bataille.journal(m):
 			if Lecture.cle_bataille(j) == cle:
@@ -163,7 +157,7 @@ func _cadrer(b: Dictionary) -> void:
 	for p in points:
 		if p.distance_to(centre) < ECART_MAX:
 			r = r.expand(p)
-	r = r.grow(120.0)
+	r = r.grow(160.0)
 	var haut_ecran := size.y - 92.0
 	var rapport := size.x / haut_ecran
 	var w := maxf(maxf(r.size.x, r.size.y * rapport), LARGEUR_MIN)
@@ -237,10 +231,10 @@ func _carre(u: Dictionary, a: float, k: float) -> void:
 	var ang := lerp_angle(float(p[2]), float(q[2]), a)
 	var c: Array = _couleurs[int(u.camp)]
 	var fond: Color = c[0]
-	var bord: Color = c[1]
+	var bord: Color = fond.darkened(0.55)
 	if u.deroute:
-		fond = Color(fond, 0.45)
-		bord = Color(bord, 0.5)
+		fond = fond.lerp(PAPIER, 0.55)
+		bord = Color(PAPIER, 0.9)
 	var genre: String = Types.TYPES.get(str(u.type), {}).get("genre", "inf")
 	var cote := maxf(SQ * k, 5.0)
 	var avant := Vector2.from_angle(ang)
@@ -265,3 +259,7 @@ func _echelle_dessin(k: float) -> void:
 	var o := Vector2(30, size.y - 30)
 	draw_line(o, o + Vector2(100.0 * k, 0), PAPIER, 3.0)
 	draw_string(get_theme_default_font(), o + Vector2(0, -8), T.bataille_echelle, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PAPIER)
+	# Nord en haut, rappelé par une flèche.
+	var n := Vector2(size.x - 40, size.y - 30)
+	draw_colored_polygon(PackedVector2Array([n + Vector2(0, -34), n + Vector2(-9, -12), n + Vector2(9, -12)]), PAPIER)
+	draw_string(get_theme_default_font(), n + Vector2(-6, 6), T.bataille_nord, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPIER)
