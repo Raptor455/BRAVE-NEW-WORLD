@@ -67,7 +67,7 @@ Zones de départ proposées en 1607 : Saint-Laurent, Terre-Neuve, Chesapeake, Fl
 État dans `monde.etat["commerce"]` : marché d'Europe, stocks des lieux d'Amérique, entrepôts d'Europe, comptoirs, convois, colonies fournies, recettes des douze derniers mois, flotte de l'argent, relations de traite, avis.
 
 - Chaque mois : marché (un tirage par marchandise), ateliers d'Europe, production et consommation des colonies (climat d'après la latitude, mines d'argent à moins de 160 km), traite des comptoirs, expéditions (l'intérieur vers son port en canots ou caravanes, les ports vers le plus grand port d'Europe de la puissance, cale de 400), flotte de l'argent en mars et en août.
-- Chaque jour : arrivées. Seule l'arrivée compte : la durée est fixée au départ (`Mer.duree_route` quand la mer l'offre, sinon 1,3 × la ligne droite), la perte est tirée à l'arrivée (`Mer.interception` quand la mer l'offre, sinon aucune). L'or des ventes passe par `Economie.encaisser`, celui de la traite par `Economie.payer`.
+- Chaque jour : arrivées. Seule l'arrivée compte : la durée est fixée au départ (`Mer.duree_route` sur une route maritime établie, `Mer.route_maritime`, sinon 1,3 × la ligne droite), la perte est tirée à l'arrivée (`Mer.interception` avec le camp du convoi, quand la mer l'offre, sinon aucune). L'or des ventes passe par `Economie.encaisser`, celui de la traite par `Economie.payer`.
 - La flotte du printemps 1607 est en mer dès le premier jour, à 55 % du trajet.
 - Commande `commerce_comptoir {lieu}` : 80 or, dans un lieu d'Amérique qu'on tient.
 - Lu par l'affichage : `Commerce.vue(monde, camp)` (recettes de l'année, convois en mer, comptoirs, entrepôt), `convois`, `avis`, `fournie`.

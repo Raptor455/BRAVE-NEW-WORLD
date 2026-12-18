@@ -708,7 +708,7 @@ static func _risque(monde, c: Dictionary, jour: float) -> float:
 		for g in c.cargaison:
 			charge += float(c.cargaison[g])
 		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), charge, jour,
-			monde.hasard.reel())), 0.0, 1.0)
+			monde.hasard.reel(), String(c.camp))), 0.0, 1.0)
 	return 0.0
 
 # ---- Outils ----
@@ -733,8 +733,11 @@ static func _partir(monde, e: Dictionary, camp: String, genre: String, de: Strin
 
 static func _duree_mer(monde, a: String, b: String, jour: float) -> float:
 	var mer: Script = Mer
-	if _mer_offre("duree_route"):
-		return ceil(float(mer.call("duree_route", monde, a, b, {}, jour)))
+	# Seulement sur une route maritime établie : un trajet cherché de port à port
+	# peut coûter plusieurs secondes (Pacifique par le cap Horn).
+	if _mer_offre("duree_route") and _mer_offre("route_maritime") and bool(mer.call("route_maritime", monde, a, b)):
+		var j := float(mer.call("duree_route", monde, a, b, {}, jour))
+		return ceilf(j) if is_finite(j) else 0.0
 	return 0.0
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
