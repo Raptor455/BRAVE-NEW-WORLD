@@ -12,6 +12,7 @@ extends RefCounted
 #   Couronne.puissance_du_joueur(monde, joueur) -> "" ou id (mode couronne)
 
 
+const Lecture = preload("res://affichage/lecture.gd")
 const DOSSIER := "res://donnees/1607/"
 # Europe pour le classement « Royaume » ou « Outre-mer » : regroupement
 # d'affichage, que remplacera le domaine de la colonisation (zones de contrôle).
@@ -132,13 +133,7 @@ static func flottes(puissance: String) -> Array:
 	return _fichier("puissances.json").get("flottes", []).filter(func(f): return f.puissance == puissance)
 
 static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
-	var toutes: Dictionary = monde.etat["compagnie"]["compagnies"]
-	for id in toutes:
-		if toutes[id].get("joueur", "") == joueur:
-			var c: Dictionary = toutes[id].duplicate(true)
-			c["id"] = id
-			return c
-	return {}
+	return Lecture.compagnie_du_joueur(monde, joueur)
 
 # Couronne montrée : celle que joue le joueur en mode couronne ; en mode
 # compagnie, celle du lieu où se tient sa compagnie (lecture seule).

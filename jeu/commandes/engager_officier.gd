@@ -5,7 +5,6 @@ extends RefCounted
 
 const Compagnie = preload("res://simulation/compagnie.gd")
 const Regles = preload("res://simulation/compagnie_regles.gd")
-const Marche = preload("res://simulation/marche.gd")
 const Temps = preload("res://simulation/temps.gd")
 
 static func refus(monde, c):
@@ -16,7 +15,7 @@ static func refus(monde, c):
 	if id == "":
 		return "Vous n'avez pas de compagnie"
 	var f := Compagnie.fiche(monde, id)
-	if Marche.lieu(monde, f.armee) == "":
+	if Compagnie.ici(monde, id) == "":
 		return "Faites halte dans une ville pour engager un officier"
 	if f.officiers.any(func(o): return o[0] == cle):
 		return "Cet officier sert déjà la compagnie"

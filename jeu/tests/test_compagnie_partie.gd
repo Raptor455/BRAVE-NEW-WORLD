@@ -26,6 +26,7 @@ func _partie() -> Array:
 
 func test_creation() -> void:
 	var x := _partie()
+	verifier(Compagnie.ici(x[0].monde, x[1]) == "amiens", "En halte à Amiens dès la levée")
 	var c := Compagnie.fiche(x[0].monde, x[1])
 	egal(Troupes.vue_compagnie(x[0].monde, x[1]).hommes, 36, "Hommes au départ :")
 	egal([c.or, c.renom, c.lieu], [85, 0, "amiens"], "Caisse, renom, lieu :")
@@ -97,3 +98,17 @@ func test_reprise_exacte() -> void:
 	p.jouer(10 * JOUR)
 	r.partie.jouer(10 * JOUR)
 	egal(r.partie.vers_dict(), p.vers_dict(), "Même partie après reprise :")
+
+func test_dispersion_puis_ralliement() -> void:
+	var x := _partie()
+	var p: Partie = x[0]
+	var c := Compagnie.fiche(p.monde, x[1])
+	_ordre(p, "signer_contrat", {"offre": "blé-dieppe"})
+	c.renom = 5
+	Troupes.armees(p.monde).erase(c.armee)
+	p.jouer(2 * JOUR)
+	egal(Troupes.vue_compagnie(p.monde, x[1]).get("hommes", 0), 18, "Dix-huit fidèles :")
+	egal([c.lieu, c.renom, c.contrat], ["amiens", 0, {}], "Au lieu de levée, sans renom ni contrat :")
+	var armee: String = c.armee
+	p.jouer(3 * JOUR)
+	egal(c.armee, armee, "La compagnie ralliée tient :")

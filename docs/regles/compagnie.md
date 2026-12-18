@@ -86,7 +86,7 @@ Validé par Baptiste (partie 5 de `STUDIO/INVENTAIRE.md`) : finance et politique
 
 Commandes : `creer_compagnie` (36 hommes au lieu choisi), `signer_contrat {offre}`, `rompre_contrat`, `recruter`, `engager_officier {officier}`, plus `marcher`, `halte` et `marche_forcee` de la marche. Lecture pour l'écran : `vue_compagnie(monde, id)`.
 
-Simplifications en attendant d'autres domaines : trésor des couronnes supposé à 500 (pas d'économie des couronnes), réserve de 500 hommes par ville (pas de population), un lot de grain dans chaque ville d'une couronne (pas de marché), garnison = une armée de la couronne présente dans la ville. Les effets d'un contrat sur les autres (moral du général +5, de la garnison +8, vivres de garde) et les commissions de 30 ou 90 jours restent à brancher. Le moral d'un impayé passe par la règle des troupes (`solde_impayee`).
+Simplifications en attendant d'autres domaines : trésor des couronnes supposé à 500 (pas d'économie des couronnes), réserve de 500 hommes par ville (pas de population), un lot de grain dans chaque ville d'une couronne (pas de marché), garnison = une armée de la couronne présente dans la ville. Les effets d'un contrat sur les autres (moral du général +5, de la garnison +8, vivres de garde) et les commissions de 30 ou 90 jours restent à brancher. Écarts assumés avec l'ancien jeu : le moral d'un impayé passe par la règle des troupes (`solde_impayee` : −10 et un mois sans solde, au lieu de −15) ; la troupe naît au moral de base des troupes (65, au lieu de 80) ; le ralliement donne 18 hommes au lieu de 12, car les troupes dissolvent un régiment sous 10 % de son plein. Le recrutement ne décompte pas encore la réserve des villes et se fait dans toute ville où l'on fait halte.
 
 ## Pour la suite
 

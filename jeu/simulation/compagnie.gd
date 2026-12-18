@@ -27,6 +27,9 @@ const VOISINS_KM := 300.0
 const GENERAUX_KM := 430.0
 const RESERVE_SUPPOSEE := 500.0   # hommes mobilisables d'une ville, en attendant la population
 const JOURNAL_MAX := 60
+# L'ancien jeu rallie 12 hommes ; les troupes dissolvent un régiment sous 10 % de son
+# plein (12 sur 120) : à 12, la moindre perte la disperserait de nouveau chaque jour.
+const RALLIEMENT_HOMMES := 18
 
 const TEXTES := {
 	"quartiers": "Quartiers à %s.",
@@ -39,12 +42,15 @@ const TEXTES := {
 	"recrues": "%s : %d volontaires rejoignent vos rangs.",
 	"officier": "%s rejoint la compagnie.",
 	"parti": "%s a quitté votre service.",
-	"disperse": "La compagnie est dispersée. Douze fidèles attendent à %s.",
+	"disperse": "La compagnie est dispersée. Quelques fidèles attendent à %s.",
 	"titre_ble": "Convoi de grain vers %s",
 	"titre_garde": "Garde à %s",
 	"titre_liaison": "Auprès de %s",
 	"titre_front": "Campagne avec %s",
 	"offre": "%s · %s · %d or · jusqu'au %s",
+	"libre": "Libre de tout engagement",
+	"service": "%d jours de service.",
+	"livrer": "Livrer un lot de grain.",
 }
 
 # ---- Partie neuve et sauvegarde ----
@@ -78,7 +84,9 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 static func _lever(monde, id: String, lieu: String, hommes: float) -> void:
 	var c := fiche(monde, id)
 	c.armee = Troupes.creer_armee(monde, id, c.nom, lieu, {TYPE: 1})
-	Troupes.pertes(monde, c.armee, Regles.EFFECTIF_MAX - hommes)
+	# Un millième d'homme de marge : 120 − 108 en réels tombe juste sous le seuil
+	# de dissolution des troupes (10 % de l'effectif plein).
+	Troupes.pertes(monde, c.armee, Regles.EFFECTIF_MAX - hommes - 0.001)
 
 # ---- Un pas : tout se joue au relevé quotidien ----
 
@@ -92,10 +100,10 @@ static func pas(monde) -> void:
 static func _journee(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
 	if Troupes.armee(monde, c.armee).is_empty():
-		# Dispersée : douze fidèles au lieu de levée, renom perdu (bloc 233, relever).
+		# Dispersée : quelques fidèles au lieu de levée, renom perdu (bloc 233, relever).
 		if not c.contrat.is_empty():
 			_regler(monde, id, false, Regles.TEXTES.objectif)
-		_lever(monde, id, c.origine, Regles.RALLIEMENT.hommes)
+		_lever(monde, id, c.origine, maxi(Regles.RALLIEMENT.hommes, RALLIEMENT_HOMMES))
 		c.renom = 0
 		_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
 	c.lieu = Troupes.ou_est(monde, c.armee)
@@ -164,7 +172,7 @@ static func offres(monde, id: String) -> Array:
 	var c := fiche(monde, id)
 	if c.is_empty() or Troupes.armee(monde, c.armee).is_empty():
 		return []
-	var ici := Marche.lieu(monde, c.armee)
+	var ici := ici(monde, id)
 	var ville = null
 	var voisins := []
 	var pays := Troupes.maitre(monde, ici) if ici != "" else ""
@@ -188,7 +196,6 @@ static func offres(monde, id: String) -> Array:
 	var tresors := {}
 	for k in Diplomatie.COURONNES:
 		tresors[k] = TRESOR_SUPPOSE
-	var bonus := Regles.bonus_prime(c.renom, 0, _a(c, "secretaire"))
 	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": 0,
 		"secretaire": _a(c, "secretaire"), "accompli": c.accompli, "ville": ville, "voisins": voisins,
 		"generaux": generaux, "tresors": tresors})
@@ -217,7 +224,15 @@ static func _distance(monde, a: String, b: String) -> float:
 		return INF
 	return sqrt(pow(p[0] - q[0], 2) + pow(p[1] - q[1], 2))
 
-# ---- Ordres (commandes/compagnie_ordres.gd) ----
+# Lieu où la compagnie fait halte ("" en route). Au pas de sa levée, la marche
+# ne la suit pas encore : elle est à son lieu de levée.
+static func ici(monde, id: String) -> String:
+	var a: String = fiche(monde, id).get("armee", "")
+	if Marche.position(monde, a).is_empty():
+		return Troupes.ou_est(monde, a)
+	return Marche.lieu(monde, a)
+
+# ---- Ordres (commandes/signer_contrat.gd, rompre_contrat.gd, recruter.gd, engager_officier.gd) ----
 
 static func signer(monde, id: String, cle: String) -> void:
 	var c := fiche(monde, id)
@@ -263,10 +278,10 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 	var j: Dictionary = c.contrat
 	return {
 		"officiers": c.officiers.map(func(o): return Regles.OFFICIERS[o[0]].role),
-		"contrat": "Libre de tout engagement" if j.is_empty() else "%s · %d or · jusqu'au %s" % [j.titre, j.prime, Temps.texte_date(j.fin)],
+		"contrat": TEXTES.libre if j.is_empty() else "%s · %d or · jusqu'au %s" % [j.titre, j.prime, Temps.texte_date(j.fin)],
 		"offres": [] if not j.is_empty() else offres(monde, id).map(func(o): return {"id": o.cle,
-			"texte": TEXTES.offre % [o.titre, "Guilde locale" if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
-			"aide": ("%d jours de service." % o.reste) if o.reste > 0 else "Livrer un lot de grain."}),
+			"texte": TEXTES.offre % [o.titre, Regles.TEXTES.guilde if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
+			"aide": (TEXTES.service % o.reste) if o.reste > 0 else TEXTES.livrer}),
 		"or": int(c.or),
 		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
