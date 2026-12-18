@@ -25,6 +25,7 @@ var portee := 0.0            # espacement des cercles, en km
 var anneaux: Array = []      # trois PackedVector2Array sur la carte
 var reperes: Array = []      # rectangles des repères « n km » posés à l'écran
 var _vue := []
+var _dessine := false        # le cartouche (et son ×) est à l'écran
 
 func _ready() -> void:
 	add_to_group("etapes_carte")
@@ -53,7 +54,8 @@ func basculer() -> String:
 	return ""
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E and not e.ctrl_pressed:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E and not e.ctrl_pressed \
+			and not (scene != null and is_instance_valid(scene.get("ecran"))):
 		var texte := basculer()
 		if texte != "" and scene != null and scene.get("interface") != null:
 			scene.interface.annoncer(texte)
@@ -61,7 +63,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # Le × du cartouche ferme les étapes.
 func clic(position: Vector2, droit: bool) -> bool:
-	if actif and not droit and FERMER.has_point(position):
+	if actif and _dessine and not droit and FERMER.has_point(position):
 		actif = false
 		queue_redraw()
 		return true
@@ -111,8 +113,10 @@ func _calque_villes() -> Node:
 
 func _draw() -> void:
 	reperes.clear()
+	_dessine = false
 	if not actif or terrain == null or not preparer():
 		return
+	_dessine = true
 	var gras := H.police("gras")
 	var titre := H.police("titre")
 	var trans := Transform2D(0, Vector2.ONE * terrain.zoom, 0, terrain.MILIEU - terrain.centre * terrain.zoom)

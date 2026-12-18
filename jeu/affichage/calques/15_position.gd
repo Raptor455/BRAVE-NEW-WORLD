@@ -12,7 +12,7 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes_outils.gd").T
 
-const CADRE := Rect2(30, 170, 340, 268)
+const CADRE := Rect2(22, 200, 340, 268)
 
 var terrain
 var pilote
@@ -21,6 +21,7 @@ var examen := {}          # {p, nom, pays, altitude, coords, genre}
 var panneau: Control
 var boutons := {}
 var _vue := []
+var _lu := 0
 
 func _exit_tree() -> void:
 	if is_instance_valid(panneau):
@@ -30,9 +31,15 @@ func _exit_tree() -> void:
 func clic(position: Vector2, droit: bool) -> bool:
 	if droit or terrain == null or terrain.get("geo") == null or not terrain.geo.disponibles:
 		return false
-	if scene != null and scene.get("pions") != null and scene.pions.pion_sous(position, scene.pions.camp) != "":
+	if scene != null and scene.get("pions") != null and scene.pions.pion_sous(position, "") != "":
 		return false
 	examiner(terrain.carte(position))
+	# Comme l'ancien jeu, l'armée choisie le reste (la fiche donne sa distance) :
+	# le calque des armées, qui l'a oubliée en voyant ce clic, la reprend.
+	if not examen.is_empty() and scene != null and scene.get("pions") != null and scene.pions.choisi != "":
+		for c in scene.get("calques"):
+			if c != self and c.get("choisi") is String and c.has_method("pion_sous"):
+				c.choisi = scene.pions.choisi
 	return not examen.is_empty()
 
 # Ce que la carte dit d'un point (sur la carte de terrain.gd).
@@ -90,6 +97,14 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	if terrain == null or examen.is_empty():
 		return
+	# Un seul écran à la fois : un écran ouvert ferme la fiche de position.
+	if scene != null and is_instance_valid(scene.get("ecran")):
+		fermer()
+		return
+	var t := Time.get_ticks_msec()
+	if is_instance_valid(panneau) and t >= _lu + 500:
+		_lu = t
+		panneau.queue_redraw()     # la distance à l'armée suit sa marche
 	var vue := [terrain.centre, terrain.zoom]
 	if vue != _vue:
 		_vue = vue
@@ -105,6 +120,8 @@ func _draw() -> void:
 
 func _ouvrir_panneau() -> void:
 	queue_redraw()
+	if scene != null and is_instance_valid(scene.get("ecran")):
+		scene.fermer_ecran()
 	if not is_instance_valid(panneau):
 		panneau = Control.new()
 		panneau.position = CADRE.position

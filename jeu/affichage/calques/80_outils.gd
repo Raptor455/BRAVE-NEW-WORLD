@@ -9,13 +9,14 @@ extends Node2D
 const H = preload("res://affichage/theme.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Sieges = preload("res://simulation/sieges.gd")
+const LL = preload("res://affichage/lecture_lieu.gd")
 const Donnees = preload("res://simulation/donnees.gd")
 const T = preload("res://affichage/textes_outils.gd").T
 
 const MODES := ["auto", "relief", "pays"]      # geo.politique -1, 0, 1
 const ECHELLE := Rect2(1236, 846, 246, 42)
 const BANDEAU := Rect2(539, 64, 522, 45)
-const LEGENDE := Rect2(40, 66, 372, 66)        # légende des altitudes (courbes, K), à gauche des dépêches
+const LEGENDE := Rect2(22, 128, 373, 66)       # légende des altitudes (K), sous le cartouche des étapes
 # Cadrages : centre sur la carte (km relatifs à Paris) et zoom.
 const CADRAGES := {"europe": [Vector2(0, 0), 0.5], "ameriques": [Vector2(-7300, 1350), 0.38]}
 
@@ -111,7 +112,9 @@ func capitale() -> String:
 	elif monde != null:
 		var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
 		if not c.is_empty():
-			camp = str(c.contrat.get("pays", "")) if not c.get("contrat", {}).is_empty() else Sieges.maitre(monde, str(c.get("origine", "")))
+			camp = LL.employeur(monde, str(c.id))
+			if camp == "":
+				camp = Sieges.maitre(monde, str(c.get("origine", "")))
 	var p: Dictionary = Donnees.lire("puissances").puissances
 	var id := str(p.get(camp, {}).get("capitale", "paris"))
 	return id if not Lecture.lieu(id).is_empty() else ""
@@ -149,6 +152,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_annoncer(action("routes"))
 	elif e.keycode == KEY_M:
 		_annoncer(action("vue"))
+	elif scene != null and is_instance_valid(scene.get("ecran")):
+		return      # les touches de carte suivantes attendent qu'on revienne à la carte
 	elif e.keycode == KEY_K:
 		_annoncer(action("courbes"))
 	elif e.keycode == KEY_D and not e.ctrl_pressed:
