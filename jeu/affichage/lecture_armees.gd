@@ -1,0 +1,66 @@
+extends RefCounted
+
+# Lecture de l'état pour le calque des armées (calques/40_armees.gd).
+# Rien ici n'écrit dans le monde : ces fonctions rendent des copies prêtes à dessiner.
+
+const Lecture = preload("res://affichage/lecture.gd")
+const Regles = preload("res://simulation/troupes_regles.gd")
+
+# Planches de figurines (art_militaire/) : préfixe par couronne, ivoire pour les autres camps.
+const PREFIXES := {"fra": "", "esp": "esp-", "ang": "ang-"}
+# Planche et allure de chaque genre d'unité ; l'artillerie suit sans figurine.
+const PLANCHES := {"cavalerie": "cuirassiers", "cavalerie légère": "legers", "infanterie": "infanterie", "tirailleurs": "infanterie"}
+const RANGS_MAX := 6
+
+# Armées de campagne et compagnies, celles du joueur en dernier (dessinées par-dessus) :
+# les pions de Lecture, plus { marche, vers (prochain point de route), lieu (id, "" en route),
+# rangs [planche…], prefixe, siege, bataille }.
+static func armees(monde, camp_du_joueur := "") -> Array:
+	var au_combat := {}
+	for inst in Lecture.Bataille.en_cours(monde):
+		for cote in inst.ids:
+			for aid in cote:
+				au_combat[str(aid)] = true
+	var autres := []
+	var miennes := []
+	for p in Lecture.pions(monde):
+		var etapes: Array = Lecture.Marche.armee(monde, p.id).get("etapes", []) if p.genre == "armee" else []
+		p.marche = not etapes.is_empty() and not Lecture.Troupes.arretee(monde, p.id)
+		p.vers = Lecture.depuis_km(etapes[0].x, etapes[0].y) if p.marche else p.p
+		p.lieu = Lecture.Marche.lieu(monde, p.id) if p.genre == "armee" else ""
+		p.rangs = rangs(Lecture.Troupes.armee(monde, p.id).get("regiments", [])) if p.genre == "armee" else ["infanterie"]
+		p.prefixe = PREFIXES.get(p.camp, "emp-")
+		var s: Dictionary = Lecture.Sieges.siege(monde, p.lieu) if p.lieu != "" else {}
+		p.siege = str(s.get("camp", "")) == p.camp
+		p.bataille = au_combat.has(p.id)
+		(miennes if p.camp == camp_du_joueur else autres).append(p)
+	return autres + miennes
+
+# Ordre de marche d'une armée : la cavalerie en tête, puis les gens de pied,
+# une planche par régiment, RANGS_MAX au plus.
+static func rangs(regiments: Array) -> Array:
+	var tete := []
+	var pied := []
+	for u in regiments:
+		var type := str(u.get("type", ""))
+		var planche: String = "piquiers" if type in ["piquiers", "tercio"] else str(PLANCHES.get(Regles.type_de(type).get("genre", "infanterie"), ""))
+		if planche in ["cuirassiers", "legers"]:
+			tete.append(planche)
+		elif planche != "":
+			pied.append(planche)
+	var r := (tete + pied).slice(0, RANGS_MAX)
+	return r if not r.is_empty() else ["infanterie"]
+
+# Flottes : celles de Lecture, plus « charge » (des troupes à bord, navire ventru).
+static func flottes(monde) -> Array:
+	var liste := Lecture.flottes(monde)
+	for f in liste:
+		f.charge = int(f.troupes) > 0
+	return liste
+
+# Déplacement sans à-coup : le point dessiné rejoint le point de la simulation à
+# la vitesse observée entre deux lectures. Un saut (embarquement, repli) est immédiat.
+static func glisser(vu: Vector2, cible: Vector2, allure: float, dt: float, saut := 40.0) -> Vector2:
+	if vu == Vector2.INF or vu.distance_to(cible) > saut:
+		return cible
+	return vu.move_toward(cible, maxf(allure, vu.distance_to(cible) * 2.0) * dt)

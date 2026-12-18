@@ -1,0 +1,100 @@
+extends Control
+
+# Volet droit de l'écran de bataille, repris de l'ancien (panneau, minicarte) :
+# la liste des régiments du camp suivi, avec effectif et moral, et la mini-carte
+# du champ. Il lit l'écran (ecran) et ne garde que les zones cliquables.
+
+const Dessin = preload("res://affichage/ecrans/bataille_dessin.gd")
+const Interface = preload("res://affichage/interface.gd")
+const T = preload("res://affichage/ecrans/textes_bataille.gd").T
+const R = preload("res://simulation/bataille_regles.gd")
+
+const NUIT := Color("0f222a")
+const CUIVRE := Color("c9a24a")
+const IVOIRE := Color("f1e2c0")
+const PALE := Color("8fa3a0")
+const LIGNES := 12
+const MINI_K := 0.086
+
+var ecran: Control
+var zones := {}        # clé -> Rect2 (régiments « g:<reg> », boutons)
+var survol := ""
+
+func cadre_mini() -> Rect2:
+	var t := Vector2(R.LARGEUR, R.HAUTEUR) * MINI_K
+	return Rect2(Vector2((size.x - t.x) / 2.0, size.y - t.y - 14.0), t)
+
+func cle_sous(p: Vector2) -> String:
+	for cle in zones:
+		if zones[cle].has_point(p):
+			return cle
+	return ""
+
+func _process(_dt: float) -> void:
+	survol = cle_sous(get_local_mouse_position())
+	queue_redraw()
+
+func mot(p: Vector2, s: String, corps: int, couleur: Color, alignement := HORIZONTAL_ALIGNMENT_LEFT, largeur := -1.0) -> void:
+	draw_string(get_theme_default_font(), p, s, alignement, largeur, corps, couleur)
+
+func _draw() -> void:
+	zones.clear()
+	draw_rect(Rect2(Vector2.ZERO, size), NUIT)
+	draw_line(Vector2.ZERO, Vector2(0, size.y), CUIVRE, 1.0)
+	if ecran == null or ecran.inst().is_empty():
+		return
+	var regs: Array = ecran.regs
+	mot(Vector2(18, 30), T.regiments_de % ecran.nom_du_camp(ecran.notre), 15, CUIVRE)
+	var hommes := 0.0
+	var moral := 0.0
+	var actifs := 0
+	for f in regs:
+		hommes += f.hommes
+		if f.actifs > 0:
+			moral += f.moral
+			actifs += 1
+	mot(Vector2(18, 56), T.ligne_total % [Interface.nombre(hommes), roundi(moral / maxi(1, actifs))], 16, IVOIRE)
+	var c: Array = ecran.couleurs(ecran.notre)
+	for i in mini(regs.size(), LIGNES):
+		var f: Dictionary = regs[i]
+		var r := Rect2(16, 70 + i * 34, size.x - 32, 31)
+		var cle := "g:%d" % f.reg
+		var choisi: bool = f.reg in ecran.selection
+		draw_rect(r, Color("255aab") if choisi else (Color("1f4350") if survol == cle or ecran.survol_reg == f.reg else Color("142d35")))
+		draw_rect(r, Dessin.OR if choisi else Color("3a5258"), false, 1.0)
+		Dessin.carre(self, r.position + Vector2(17, 15.5), -PI / 2.0, 17.0, f.genre, c[0], {"deroute": f.actifs == 0})
+		var teinte := PALE if f.actifs == 0 else IVOIRE
+		mot(r.position + Vector2(34, 21), f.nom, 15, teinte)
+		mot(r.position + Vector2(r.size.x - 122, 21), Interface.nombre(f.hommes), 15, CUIVRE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
+		# Jauge de moral, ou la mention de la déroute.
+		var j := Rect2(r.position + Vector2(r.size.x - 64, 11), Vector2(56, 9))
+		if f.actifs == 0:
+			mot(r.position + Vector2(r.size.x - 70, 21), T.en_deroute, 12, Color("ffc1ab"))
+		else:
+			draw_rect(j, Color("0a171c"))
+			var m := clampf(f.moral / 100.0, 0.0, 1.0)
+			draw_rect(Rect2(j.position, Vector2(j.size.x * m, j.size.y)), Color("c0553f").lerp(Color("7fb069"), m))
+			draw_rect(j, Color("3a5258"), false, 1.0)
+		zones[cle] = r
+	if regs.size() > LIGNES:
+		mot(Vector2(18, 70 + LIGNES * 34 + 20), T.autres % (regs.size() - LIGNES), 14, PALE)
+	_minicarte()
+
+func _minicarte() -> void:
+	var m := cadre_mini()
+	draw_rect(m, Color("6b7254"))
+	var b: Dictionary = ecran.inst().b
+	for f in b.terrain.forets:
+		draw_circle(m.position + Vector2(float(f.x), float(f.y)) * MINI_K, float(f.r) * MINI_K, Color("35552f"))
+	for q in b.terrain.collines:
+		draw_circle(m.position + Vector2(float(q.x), float(q.y)) * MINI_K, float(q.r) * MINI_K, Color(0.98, 0.93, 0.7, 0.28))
+	for u in b.carres:
+		if u.mort or u.sorti:
+			continue
+		var p := m.position + Vector2(float(u.x), float(u.y)) * MINI_K
+		if m.has_point(p):
+			draw_circle(p, 1.8, Dessin.OR if int(u.reg) in ecran.selection else ecran.couleurs(int(u.camp))[0].lightened(0.15))
+	var vue: Rect2 = ecran.vue()
+	draw_rect(Rect2(m.position + vue.position * MINI_K, vue.size * MINI_K).intersection(m), IVOIRE, false, 1.1)
+	draw_rect(m, CUIVRE, false, 1.0)
+	zones["mini"] = m
