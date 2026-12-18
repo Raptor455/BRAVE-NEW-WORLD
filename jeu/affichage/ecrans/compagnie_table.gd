@@ -7,7 +7,7 @@ extends RefCounted
 # fournit par une fonction statique de son script de simulation :
 #   vue_compagnie(monde, id) -> Dictionary   (clé -> valeur prête à montrer)
 # Tant qu'un domaine n'a pas cette fonction, sa ligne est grisée et dit pourquoi.
-# Domaine "" : la fiche de la compagnie (monde.compagnies, lue par Lecture).
+# Domaine "" : la fiche de la compagnie (etat.compagnie, lue par Lecture).
 
 const Monde = preload("res://simulation/monde.gd")
 const Lecture = preload("res://affichage/lecture.gd")
