@@ -32,7 +32,6 @@ const T := {
 	"suivre": "Suivre  ·  F",
 	"consigne": "Clic droit sur la carte : tracer un trajet",
 	"jalon": "J+%d",
-	"choisie": "%s choisie : clic droit sur la carte pour préparer un trajet",
 	"refus": "Ordre refusé : %s",
 	"en_route": "En route vers %s, arrivée vers le %s",
 	"halte_faite": "%s fait halte",

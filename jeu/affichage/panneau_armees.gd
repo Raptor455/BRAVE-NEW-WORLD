@@ -164,7 +164,8 @@ func _ordre(police: Font, a: Dictionary) -> void:
 	var ligne := Rect2(r.position.x + 18, r.position.y + 96, r.size.x - 36, 34)
 	draw_rect(ligne, MER)
 	draw_rect(ligne, OR, false, 1.0)
-	for i in 5:
+	# Une flotte n'a ni fatigue ni vivres de marche : trois colonnes seulement.
+	for i in (3 if projet.flotte else 5):
 		_mot(police, Vector2(x[i], r.position.y + 88), T.colonnes[i], 11, PALE)
 		_mot(police, Vector2(x[i], r.position.y + 119), valeurs[i], 16, tons[i])
 	if not projet.flotte:

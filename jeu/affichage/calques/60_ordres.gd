@@ -55,8 +55,6 @@ func choisir(id: String) -> void:
 	projet = {}
 	suivre = false
 	scene.pions.choisir(id)
-	if id != "":
-		_dire(T.choisie % _nom(id))
 
 # Clic proposé par la scène. Vrai : le calque l'a pris.
 func clic(position: Vector2, droit: bool) -> bool:
@@ -169,12 +167,12 @@ func _draw() -> void:
 	var monde = _monde()
 	var id := choisi()
 	if _survol != "" and _survol != id:
-		draw_arc(terrain.ecran(Ordres.position(monde, _survol)), 19, 0, TAU, 32, Color(1, 0.94, 0.8, 0.8), 2.0, true)
+		draw_arc(terrain.ecran(Ordres.position(monde, _survol)), 16, 0.7, TAU - 0.7, 32, Color(1, 0.94, 0.8, 0.8), 2.0, true)
 	if id == "":
 		return
 	var ici: Vector2 = terrain.ecran(Ordres.position(monde, id))
-	draw_arc(ici, 21, 0, TAU, 40, NUIT, 5.0, true)
-	draw_arc(ici, 21, 0, TAU, 40, OR, 2.5, true)
+	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, NUIT, 5.0, true)
+	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, OR, 2.5, true)
 	if projet.is_empty():
 		_tracer(Ordres.route(monde, id), OR)
 		return
@@ -190,8 +188,8 @@ func _draw() -> void:
 		draw_circle(s, 4.0, NUIT)
 		draw_circle(s, 2.4, MENTHE)
 		if (i + 1) % 5 == 0 and terrain.zoom >= 2.0:
-			_plaque(police, s + Vector2(0, -19), T.jalon % (i + 1))
-	_plaque(police, but + Vector2(0, -27), T.jalon % ceili(projet.jours))
+			_plaque(police, s + Vector2(0, 19), T.jalon % (i + 1))
+	_plaque(police, but + Vector2(0, 30), T.jalon % ceili(projet.jours))
 
 # Trait pointillé du trajet et cible à l'arrivée.
 func _tracer(points: Array, fil: Color) -> void:
@@ -201,8 +199,8 @@ func _tracer(points: Array, fil: Color) -> void:
 	for i in range(1, points.size()):
 		var q: Vector2 = terrain.ecran(points[i])
 		if Rect2(-50, -50, 1700, 1000).intersects(Rect2(p, q - p).abs().grow(2)):
-			draw_line(p, q, Color("091b25c0"), 5.0, true)
-			draw_dashed_line(p, q, fil, 2.3, 7.0, true, true)
+			draw_line(p, q, Color("091b25c0"), 6.0, true)
+			draw_dashed_line(p, q, fil, 3.0, 8.0, true, true)
 		p = q
 	draw_arc(p, 12, 0, TAU, 32, fil, 2.0, true)
 	draw_arc(p, 16, 0, TAU, 32, Color(fil, 0.52), 1.0, true)
