@@ -4,7 +4,7 @@ extends "res://tests/cas.gd"
 # l'ancien jeu : jeu/tests/references/nations.json (node outils/regles/nations.cjs).
 # Chaque cas fournit ses tirages au hasard, rendus dans l'ordre par _tireur().
 
-const Nations = preload("res://simulation/nations.gd")
+const Nations = preload("res://simulation/nations_regles.gd")
 const ECART := 1e-6
 
 var _ref: Dictionary = {}

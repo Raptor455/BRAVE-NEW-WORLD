@@ -184,12 +184,12 @@ static func armees_du_camp(monde, camp: String) -> Array:
 	return liste
 
 # Nouvelles qui concernent le camp, les plus récentes d'abord : [{jour, texte}].
-# Domaines lus : économie, troupes, sièges, batailles, journal de la compagnie.
+# Domaines lus : économie, troupes, nations, sièges, batailles, journal de la compagnie.
 static func nouvelles(monde, camp: String, combien := 60) -> Array:
 	var liste := []
 	if camp == "":
 		return liste
-	for d in ["economie", "troupes"]:
+	for d in ["economie", "troupes", "nations"]:
 		for n in monde.etat.get(d, {}).get("avis", []):
 			if str(n.get("camp", "")) == camp:
 				liste.append({"jour": float(n.jour), "texte": str(n.texte)})

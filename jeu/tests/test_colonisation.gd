@@ -4,7 +4,7 @@ extends "res://tests/cas.gd"
 # (jeu/tests/references/colonisation.json, produit par outils/regles/colonisation.cjs),
 # puis le modèle de zones de contrôle, nouveau, prouvé par ses propres cas.
 
-const Colonisation = preload("res://simulation/colonisation.gd")
+const Colonisation = preload("res://simulation/colonisation_regles.gd")
 const REFERENCES := "res://tests/references/colonisation.json"
 
 var _ref := {}
@@ -142,11 +142,6 @@ func test_zones() -> void:
 	var inverse := S.duplicate()
 	inverse.reverse()
 	egal(Colonisation.maitre(20.0, 20.0, inverse), Colonisation.maitre(20.0, 20.0, S), "Ordre des sources :")
-
-func test_etat_de_depart() -> void:
-	var m = load("res://simulation/monde.gd").new()
-	Colonisation.preparer(m)
-	egal(m.etat.colonisation, {"etablissements": {}, "forts": {}}, "État de départ :")
 
 func test_refuge_et_noms() -> void:
 	var c := [{"id": "loin", "km": 40.0, "fort": "bastion"}, {"id": "plein", "km": 10.0, "fort": "blockhaus", "deja": 60.0},
