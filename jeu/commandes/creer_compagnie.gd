@@ -1,6 +1,7 @@
 extends RefCounted
 
-# Création de la compagnie du joueur : nom, deux couleurs, lieu de départ.
+# Création de la compagnie du joueur : nom, deux couleurs, lieu de départ ;
+# en option le nom du capitaine et son âge (18 à 60 ans).
 # Première commande du mode compagnie ; sert aussi d'exemple de commande.
 # refus() vérifie les types avant tout : l'ordre peut venir d'un client non fiable.
 
@@ -25,10 +26,18 @@ static func refus(monde, c):
 		return "Il faut un lieu de départ"
 	if Carte.lieu(d.lieu).is_empty():
 		return "Lieu inconnu : %s" % d.lieu
+	var cap = d.get("capitaine", Compagnie.CAPITAINE)
+	if not (cap is String and cap.strip_edges().length() <= NOM_MAX):
+		return "Le nom du capitaine doit compter au plus %d lettres" % NOM_MAX
+	var age = d.get("age", Compagnie.AGE_CAPITAINE)
+	if not ((age is int or age is float) and age >= Compagnie.AGES[0] and age <= Compagnie.AGES[1]):
+		return "Le capitaine doit avoir de %d à %d ans" % Compagnie.AGES
 	if Compagnie.de_joueur(monde, c.joueur) != "":
 		return "Ce joueur a déjà une compagnie"
 	return ""
 
 static func executer(monde, c) -> void:
 	Compagnie.creer(monde, c.joueur, c.donnees.nom.strip_edges(),
-		[c.donnees.couleurs[0], c.donnees.couleurs[1]], c.donnees.lieu)
+		[c.donnees.couleurs[0], c.donnees.couleurs[1]], c.donnees.lieu,
+		c.donnees.get("capitaine", "").strip_edges() if c.donnees.get("capitaine", "").strip_edges() != "" else Compagnie.CAPITAINE,
+		int(c.donnees.get("age", Compagnie.AGE_CAPITAINE)))
