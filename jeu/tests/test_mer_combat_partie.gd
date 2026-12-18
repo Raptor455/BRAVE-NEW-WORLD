@@ -164,3 +164,20 @@ func test_paix_pendant_le_conseil() -> void:
 		p.pas()
 	egal(Combat.batailles(p.monde).size(), 0, "Pas de bataille après la paix :")
 	egal(Combat.rencontres(p.monde).size(), 0, "Rencontre close :")
+
+func test_usure_et_reparation() -> void:
+	var p := _partie()
+	var c := _point()
+	var a := _en_mer(p, "esp", {"galion": 5}, c[0], c[1])
+	var f := Mer.flotte(p.monde, a)
+	var v0 := Mer.vitesse(f, f.x, f.y, 1.0, 0.0, 3)
+	for i in Temps.PAS_PAR_JOUR * 31:
+		p.pas()
+	verifier(float(f.get("usure", 0.0)) >= 2.0, "Un mois au large use les navires : %s" % f.get("usure", 0.0))
+	verifier(Mer.vitesse(f, f.x, f.y, 1.0, 0.0, 3) < v0, "Navires usés plus lents")
+	verifier(_ordre(p, "mer_reparer", "ia:esp", {"flotte": a}) != "", "Pas de radoub en mer")
+	f.chemin = []
+	f.port = "cadix"
+	egal(_ordre(p, "mer_reparer", "ia:esp", {"flotte": a}), "", "Radoub à Cadix :")
+	egal(float(f.usure), 0.0, "Usure effacée :")
+	egal(Mer.prix_reparation(p.monde, a), 0, "Plus rien à payer :")

@@ -83,6 +83,9 @@ const TEXTES := {
 	"soif": "%s manque d'eau au large : %d navires abandonnés.",
 	"faim": "%s n'a plus de vivres : %d navires désarmés.",
 	"perdue": "%s a sombré.",
+	"neuve": "%s n'a pas besoin de réparation.",
+	"reparer_au_port": "On répare au mouillage d'un port à soi, à l'arrêt.",
+	"repare": "%s sort du radoub : %d or.",
 	"noyes": "%d hommes de %s périssent avec les navires.",
 }
 
@@ -133,6 +136,7 @@ static func pas(monde) -> void:
 	if Temps.nouveau_mois(monde):
 		for id in _ids(e.flottes):
 			_entretien(monde, id)
+			_user(monde, id)
 	if Temps.nouveau_jour(monde):
 		var armees: Dictionary = monde.DOMAINES["troupes"].armees(monde)
 		for id in _ids(e.flottes):
@@ -184,7 +188,7 @@ static func vitesse(f: Dictionary, x: float, y: float, hx: float, hy: float, moi
 	var cote := Grille.cote(x, y)
 	return Regles.ALLURE_LARGE * Regles.ratio(f.navires, NAVIRES) \
 		* Regles.multiplicateur(x, y, hx, hy, mois, cote) * Regles.multiplicateur_saison(mois) \
-		* (0.85 if f.mode == "cote" and cote else 1.0)
+		* (0.85 if f.mode == "cote" and cote else 1.0) * Regles.effet_usure(float(f.get("usure", 0.0)))
 
 static func _journee(monde, id: String) -> void:
 	var f := flotte(monde, id)
@@ -214,6 +218,53 @@ static func _entretien(monde, id: String) -> void:
 	var montant := floorf(Regles.entretien(f.navires, NAVIRES, f.port != "") + 0.5)
 	if montant > 0 and not monde.DOMAINES["economie"].payer(monde, f.camp, montant):
 		_avis(monde, f.camp, TEXTES.impayes % f.nom)
+
+# Usure du mois ; l'ordinateur répare au port ami s'il en a les moyens (120 or de marge).
+static func _user(monde, id: String) -> void:
+	var f := flotte(monde, id)
+	var tempete := false
+	for s in tempetes(monde):
+		if pow(f.x - s.x, 2) + pow(f.y - s.y, 2) < s.rayon * s.rayon:
+			tempete = true
+	f["usure"] = Regles.usure_du_mois(float(f.get("usure", 0.0)), f.port == "", tempete)
+	if Combat.humain(monde, f.camp) or float(f.usure) < 6.0 or refus_reparer_ici(monde, id) != "":
+		return
+	var prix := prix_reparation(monde, id)
+	if monde.DOMAINES["economie"].caisse(monde, f.camp) >= prix + 120 and monde.DOMAINES["economie"].payer(monde, f.camp, prix):
+		f.usure = 0.0
+
+static func prix_reparation(monde, id: String) -> int:
+	var f := flotte(monde, id)
+	var n := 0
+	for k in f.get("navires", {}):
+		n += int(f.navires[k])
+	return Regles.prix_reparation(n, float(f.get("usure", 0.0)))
+
+# Réparer : la flotte au mouillage d'un port tenu par son camp, à l'arrêt, usée.
+static func refus_reparer_ici(monde, id: String) -> String:
+	var f := flotte(monde, id)
+	if float(f.get("usure", 0.0)) <= 0.0:
+		return TEXTES.neuve % f.nom
+	if f.port == "" or _maitre(monde, f.port) != f.camp or not f.chemin.is_empty():
+		return TEXTES.reparer_au_port
+	return ""
+
+static func refus_reparer(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("flotte") is String:
+		return TEXTES.mal_formee
+	var r := refus_flotte(monde, joueur, d.flotte)
+	if r == "":
+		r = refus_reparer_ici(monde, d.flotte)
+	if r == "" and monde.DOMAINES["economie"].caisse(monde, flotte(monde, d.flotte).camp) < prix_reparation(monde, d.flotte):
+		r = TEXTES.pauvre % prix_reparation(monde, d.flotte)
+	return r
+
+static func reparer(monde, d: Dictionary) -> void:
+	var f := flotte(monde, d.flotte)
+	var prix := prix_reparation(monde, d.flotte)
+	if monde.DOMAINES["economie"].payer(monde, f.camp, prix):
+		f.usure = 0.0
+		_avis(monde, f.camp, TEXTES.repare % [f.nom, prix])
 
 static func _tempetes(monde, mois: int) -> void:
 	var e: Dictionary = monde.etat["mer"]

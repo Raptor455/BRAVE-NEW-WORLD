@@ -6,6 +6,8 @@ extends "res://affichage/ecrans/fenetre.gd"
 # (embarquer, débarquer) ; une dernière ligne arme des navires.
 
 const TV = preload("res://affichage/textes.gd").T
+const TM = preload("res://affichage/textes_mer_combat.gd").T
+const LectureMer = preload("res://affichage/lecture_mer_combat.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Revue = preload("res://affichage/lecture_revue.gd")
@@ -57,6 +59,14 @@ func _ouvrir_flotte(id: String) -> void:
 		return
 	var lignes := [[f.nom, "", null, OR, 20], TV.flotte_carte,
 		TV.flotte_vivres % [int(f.eau), int(f.vivres), Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	var cm := LectureMer.fiche(m, id)
+	if cm.amiral != "":
+		lignes.append(TM.fiche_amiral % [cm.amiral, LectureMer.rang(float(f.get("xp", 15.0)))])
+	var usure := int(f.get("usure", 0.0))
+	if usure > 0:
+		lignes.append(TM.usure % usure)
+		if Mer.refus_reparer(m, joueur(), {"flotte": id}) == "":
+			lignes.append([TM.reparer % Mer.prix_reparation(m, id), "", _ordre.bind("mer_reparer", {"flotte": id})])
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)

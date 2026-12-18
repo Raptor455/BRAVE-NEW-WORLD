@@ -11,4 +11,5 @@ const TYPES := {
 	"mer_acheter": preload("res://commandes/mer/acheter.gd"),
 	"mer_poursuivre": preload("res://commandes/mer/poursuivre.gd"),
 	"mer_rencontre": preload("res://commandes/mer/rencontre.gd"),
+	"mer_reparer": preload("res://commandes/mer/reparer.gd"),
 }
