@@ -7,8 +7,9 @@ extends "res://affichage/ecrans/fenetre.gd"
 
 const TV = preload("res://affichage/textes.gd").T
 const Lecture = preload("res://affichage/lecture.gd")
-const Regles = preload("res://simulation/troupes_regles.gd")
 const Interface = preload("res://affichage/interface.gd")
+const Revue = preload("res://affichage/lecture_revue.gd")
+const TR = preload("res://affichage/textes_revue.gd").T
 
 func construire() -> void:
 	onglets.visible = false
@@ -28,7 +29,7 @@ func montrer_liste() -> void:
 			hommes += g.hommes
 		ajouter([TV.garnisons % [garnisons.size(), Interface.nombre(hommes)], "", ouvrir_detail.bind(garnisons.map(func(g): return TV.armee_garnison % g.ou + " · " + TV.hommes % Interface.nombre(g.hommes)))])
 	for a in armees:
-		ajouter([TV.armee_ligne % [a.nom, Interface.nombre(a.hommes), a.moral], _ou(a), ouvrir_detail.bind(_detail_de(a))])
+		ajouter([TV.armee_ligne % [a.nom, Interface.nombre(a.hommes), a.moral], _ou(a), ouvrir_detail.bind(_detail_de(a, camp))])
 		ajouter([_ou(a), "", null, Color(ENCRE, 0.7), 15])
 	_flottes(camp, armees)
 
@@ -90,11 +91,12 @@ static func _ou(a: Dictionary) -> String:
 		return TV.armee_route % [a.ou, a.vers, a.fatigue]
 	return TV.armee_ou % a.ou
 
-static func _detail_de(a: Dictionary) -> Array:
+# Détail d'une armée : la revue des régiments, comme l'ancienne revue des troupes.
+static func _detail_de(a: Dictionary, camp := "") -> Array:
 	var lignes := [[a.nom, "", null, OR, 20], _ou(a)]
 	if a.general != "":
 		lignes.append(TV.armee_general % a.general)
-	for r in a.regiments:
-		var nom: String = str(Regles.type_de(str(r.type)).get("nom", r.type))
-		lignes.append(TV.regiment % [nom, Interface.nombre(r.hommes)])
+	var revue := Revue.revue(a.regiments, camp)
+	lignes.append(TR.regiments % [revue.rangs.size(), Interface.nombre(revue.total)])
+	lignes.append([{"dessin": "res://affichage/ecrans/revue_regiments.gd", "valeurs": revue}])
 	return lignes
