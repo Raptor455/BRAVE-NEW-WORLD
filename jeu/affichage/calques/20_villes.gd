@@ -39,7 +39,13 @@ func _init() -> void:
 	titre.font_names = PackedStringArray(["Georgia", "Liberation Serif", "serif"])
 	gras.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans"])
 	gras.font_weight = 600
-	add_to_group(Noms.GROUPE)
+
+# Les villes se dessinent sous les pions des armées tant que ceux-ci ne sont pas
+# eux-mêmes un calque (chantier AF-2, 40_armees.gd, chargé après celui-ci).
+func _ready() -> void:
+	var pions = _pions()
+	if pions is Node and pions.get_parent() == get_parent() and pions.get_index() < get_index():
+		get_parent().move_child.call_deferred(self, pions.get_index())
 
 func _monde():
 	return pilote.partie.monde if pilote != null else null

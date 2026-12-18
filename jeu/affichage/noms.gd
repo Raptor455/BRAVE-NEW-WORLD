@@ -4,11 +4,8 @@ extends Node2D
 # où poser sa plaque sans rien recouvrir. Le dessin est fait par le calque
 # affichage/calques/20_villes.gd, qui se sert de ces règles.
 #
-# La scène de partie crée encore ce nœud : tant qu'elle ne charge pas elle-même
-# les calques (chantier AF-0), il installe celui des villes à sa place.
-
-const CALQUE := "res://affichage/calques/20_villes.gd"
-const GROUPE := "calque_villes"
+# La scène de partie crée encore ce nœud (il ne dessine plus rien) ; le calque
+# est chargé par la scène avec les autres calques.
 
 # Zoom d'apparition : lieux de lieux.json par taille (0 à 3), autres lieux par dessin.
 # Sous 0,7 (Europe entière) seules les capitales restent.
@@ -42,22 +39,6 @@ class Obstacles:
 				if r.intersects(rect):
 					return false
 		return true
-
-func _ready() -> void:
-	_installer_le_calque.call_deferred()
-
-func _installer_le_calque() -> void:
-	if not is_inside_tree() or get_parent() == null:
-		return
-	# La scène a déjà son calque des villes (chargé par elle, chantier AF-0) : ne pas le doubler.
-	for frere in get_parent().get_children():
-		if frere.is_in_group(GROUPE):
-			return
-	var calque: Node2D = load(CALQUE).new()
-	calque.terrain = terrain
-	calque.scene = get_parent()
-	calque.pilote = get_parent().get("pilote")
-	add_sibling(calque)
 
 static func seuil(n: Dictionary) -> float:
 	if n.get("fonde", false):
