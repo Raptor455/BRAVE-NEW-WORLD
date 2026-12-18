@@ -2,7 +2,7 @@
 
 Règles pures de la partie, sans nœud de scène ni interface. Elles tournent sans affichage.
 
-- `monde.gd` : l'état complet (`vers_dict()` et `charger()`). Seules les commandes le changent. Chaque domaine (vague 2 : `temps`, `carte`, `troupes`, `marche`, `ravitaillement`, `economie`, `compagnie`, `bataille` ; vague 3 : `diplomatie`, `ia`, `mer`, `lignes`, `commerce`, `couronne`, `camp`, `colonisation`, `nations`, `sieges`) a son script `simulation/<domaine>.gd` avec `preparer(monde)` et `pas(monde)`, et range son état dans `monde.etat[domaine]`. `Monde.DOMAINES` fixe l'ordre des domaines à chaque pas.
+- `monde.gd` : l'état complet (`vers_dict()` et `charger()`). Seules les commandes le changent. Chaque domaine (vague 2 : `temps`, `carte`, `troupes`, `marche`, `ravitaillement`, `economie`, `compagnie`, `bataille` ; vague 3 : `diplomatie`, `ia`, `mer`, `lignes`, `commerce`, `couronne`, `camp`, `colonisation`, `nations`, `sieges` ; AF-10 : `exploration`) a son script `simulation/<domaine>.gd` avec `preparer(monde)` et `pas(monde)`, et range son état dans `monde.etat[domaine]`. `Monde.DOMAINES` fixe l'ordre des domaines à chaque pas.
 - `partie.gd` : la partie qui fait foi. `soumettre(commande)` met un ordre en file ou le refuse (périmé, inconnu) ; `pas()` applique les ordres du pas courant puis avance d'un pas. Un journal garde chaque ordre traité et son refus éventuel.
 - `horloge.gd` : temps réel avec pause et trois vitesses (×1, ×4, ×10) ; convertit les secondes réelles en pas fixes (64 pas par jour de jeu, valeurs tenues par `temps.gd`).
 - `hasard.gd` : seul hasard autorisé dans les règles, à graine, sauvegardé avec la partie.

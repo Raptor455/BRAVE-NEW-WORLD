@@ -7,6 +7,7 @@ extends Node2D
 # Ne redessine que si la vue, les pions ou les lieux changent.
 
 const Lieux = preload("res://affichage/lecture_lieux.gd")
+const Geo = preload("res://geographie.gd")
 const Noms = preload("res://affichage/noms.gd")
 
 const NUIT := Color("09171f")
@@ -63,7 +64,7 @@ func _process(_dt: float) -> void:
 	_occupe = occupants()
 	# Arrondi à 8 px : une figurine qui glisse ne fait pas trembler les plaques à chaque image.
 	var empreinte := _occupe.map(func(r: Rect2): return Rect2i((r.position / 8.0).floor(), (r.size / 8.0).ceil()))
-	var vue := [terrain.centre, terrain.zoom, _revision, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
+	var vue := [terrain.centre, terrain.zoom, _revision, terrain.get("geo").revision_frontieres if terrain.get("geo") != null else 0, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
@@ -105,6 +106,11 @@ func lieu_sous(point: Vector2) -> String:
 			return poses[i].n.id
 	return ""
 
+# Comme l'ancien jeu : un lieu dans l'inconnu (voile d'exploration) ne se dessine pas.
+func _connu(p: Vector2) -> bool:
+	var geo = terrain.get("geo")
+	return geo == null or not geo.disponibles or geo.revele(Geo.km(p))
+
 # Ce qui se voit à ce cadrage : [{n, p, etat, genre, dessin, plaque}], les lieux importants
 # d'abord. genre : « gravure », « point » (ville trop petite à ce zoom) ou « motif ».
 # Un dessin ou une plaque qui en recouvrirait un autre est omis (plaque = Rect2()).
@@ -125,7 +131,7 @@ func disposer() -> Array:
 			continue
 		var n: Dictionary = tous[i]
 		var p: Vector2 = terrain.ecran(n.p)
-		if not ECRAN.has_point(p):
+		if not ECRAN.has_point(p) or not _connu(n.p):
 			continue
 		var pose := {"n": n, "p": p, "etat": Lieux.etat(monde, n), "genre": "motif", "plaque": Rect2()}
 		if n.forme == "gravure":

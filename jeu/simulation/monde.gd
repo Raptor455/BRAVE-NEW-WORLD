@@ -34,6 +34,7 @@ const DOMAINES := {
 	"colonisation": preload("res://simulation/colonisation.gd"),
 	"nations": preload("res://simulation/nations.gd"),
 	"sieges": preload("res://simulation/sieges.gd"),
+	"exploration": preload("res://simulation/exploration.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
 }
 
