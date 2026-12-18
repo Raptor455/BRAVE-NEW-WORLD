@@ -51,9 +51,12 @@ static func _e(monde) -> Dictionary:
 static func pas(monde) -> void:
 	if Temps.nouveau_mois(monde):
 		mensuel(monde, floori(Temps.jour(monde)))
-	# Le 11 avril 1713 tombe en cours de mois : la paix se signe le jour même.
-	elif Temps.nouveau_jour(monde) and Temps.jour(monde) >= FIN and _e(monde).fin.is_empty():
-		finir(monde, floori(Temps.jour(monde)), "1713")
+	elif Temps.nouveau_jour(monde):
+		# La chute d'une capitale se note le jour même (l'ancien jeu la notait à la prise).
+		capitales(monde, floori(Temps.jour(monde)))
+		# Le 11 avril 1713 tombe en cours de mois : la paix se signe le jour même.
+		if Temps.jour(monde) >= FIN and _e(monde).fin.is_empty():
+			finir(monde, floori(Temps.jour(monde)), "1713")
 
 # ---- Lectures (pour l'écran Buts et les autres domaines) ----
 
@@ -69,8 +72,8 @@ static func jouee(monde, p: String) -> bool:
 # État des buts d'une puissance : {buts: [{id, nom, texte, part, mesure, points, jour}], score, faits}.
 static var _cache := {}
 static func etat(monde, p: String) -> Dictionary:
-	var d := floori(Temps.jour(monde))
-	var cle := "%d|%d|%s" % [monde.get_instance_id(), d, p]
+	# Clé : la partie et son pas (une sauvegarde rechargée change le pas ou l'objet).
+	var cle := "%d|%d|%s" % [monde.get_instance_id(), monde.tick, p]
 	if _cache.has(cle):
 		return _cache[cle]
 	if _cache.size() > 40:
@@ -134,7 +137,7 @@ static func mesure(monde, p: String, b: Dictionary) -> Dictionary:
 			return {"or": roundi(commerce(monde, p, false))}
 		"premier":
 			var autres := []
-			for q in puissances():
+			for q in Donnees.lire("puissances").puissances:
 				if q != p:
 					autres.append(roundi(commerce(monde, q, true)))
 			return {"or": roundi(commerce(monde, p, true)), "autres": autres}
@@ -225,7 +228,7 @@ static func mensuel(monde, d: int) -> void:
 		for b in x.buts:
 			if b.part >= 1.0 and not ok.has(b.id):
 				ok[b.id] = d
-				if d > 0:
+				if d > 0 and jouee(monde, p):
 					_avis(monde, p, TEXTES.atteint % [b.nom, x.score])
 	capitales(monde, d)
 	if d > 0 and d % Temps.JOURS_PAR_AN == 0:
@@ -237,7 +240,7 @@ static func mensuel(monde, d: int) -> void:
 # elle, un an pour la reprendre ; sans plus aucune ville, la couronne est hors de combat.
 static func capitales(monde, d: int) -> void:
 	var e := _e(monde)
-	for p in puissances():
+	for p in Couronne.ROYAUMES:
 		if not jouee(monde, p) or e.out.has(p):
 			continue
 		var cap := str(Donnees.lire("puissances").puissances.get(p, {}).get("capitale", ""))
@@ -256,8 +259,8 @@ static func capitales(monde, d: int) -> void:
 			var raison := "plus" if plus else "capitale"
 			e.out[p] = {"jour": d, "raison": raison, "par": m}
 			_avis(monde, p, TEXTES.hors % [Donnees.lire("puissances").puissances[p].nom, TEXTES[raison]])
-			# Plus aucune couronne de joueur debout : la partie est jugée.
-			if e.fin.is_empty() and puissances().all(func(q): return not jouee(monde, q) or e.out.has(q)):
+			# Plus aucune couronne de joueur debout : la partie est jugée (en solo, comme l'ancien jeu).
+			if e.fin.is_empty() and Couronne.ROYAUMES.keys().all(func(q): return not jouee(monde, q) or e.out.has(q)):
 				finir(monde, d, raison, m)
 
 static func releve(monde, d: int) -> void:
