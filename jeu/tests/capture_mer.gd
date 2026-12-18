@@ -5,7 +5,8 @@ extends SceneTree
 # la flotte du joueur donne la chasse (ordre mer_poursuivre), la rencontre ouvre le conseil.
 # xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
 #   --path jeu --resolution 1600x900 -s res://tests/capture_mer.gd -- \
-#   --sortie=/tmp/m.png --etape=poursuite|conseil|resultat [--choix=abord] [--zoom=6]
+#   --sortie=/tmp/m.png --etape=poursuite|conseil|resultat|chantier [--choix=abord] [--zoom=6]
+# chantier : fiche de Dieppe ouverte, chantier déplié, une commande de flûtes en cours.
 
 const Mer = preload("res://simulation/mer.gd")
 const Grille = preload("res://simulation/mer_grille.gd")
@@ -65,15 +66,24 @@ func _process(_dt: float) -> bool:
 		_scene.terrain.situer(Lecture.depuis_km(c[0] - 15.0, c[1]), _zoom)
 		_scene.pions.choisir(moi)
 		print("Poursuite : ", p.envoyer("mer_poursuivre", {"flotte": moi, "cible": eux}))
-		if _etape != "poursuite":
+		if _etape not in ["poursuite", "chantier"]:
 			p.choisir_vitesse(1)
 			p.horloge.en_pause = false
 		_fin = t + 3.0
 		set_meta("centre", Lecture.depuis_km(c[0] - 15.0, c[1]))
-	if _pret and t < 4.0 and has_meta("centre"):
+	if _pret and t < 3.0 and has_meta("centre"):
 		_scene.terrain.situer(get_meta("centre"), _zoom)
+	if _etape == "chantier" and _pret and t > 3.0 and not has_meta("fiche"):
+		set_meta("fiche", true)
+		p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"flute": 5}})
+		for c in _scene.calques:
+			if str(c.get_script().resource_path).ends_with("50_lieu.gd"):
+				var f = c.ouvrir("dieppe")
+				f.agir({"cle": "chantier"})
+		_scene.terrain.situer(Lecture.lieu("dieppe").p, 5.0)
+		_fin = t + 2.0
 	var k = _calque()
-	if _etape != "poursuite" and k != null:
+	if _etape not in ["poursuite", "chantier"] and k != null:
 		if k.panneau == null:
 			_fin = t + 3.0
 		elif _etape == "resultat" and k.rencontre != "":

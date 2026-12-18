@@ -75,8 +75,9 @@ static func verifier(monde) -> void:
 	for k in ["rencontres", "batailles"]:
 		if not e.get(k) is Array:
 			e[k] = []
-	if not e.get("contacts") is Dictionary:
-		e["contacts"] = {}
+	for k in ["contacts", "chantiers"]:
+		if not e.get(k) is Dictionary:
+			e[k] = {}
 
 static func _hachage(s: String) -> int:
 	var h := 0
@@ -122,7 +123,7 @@ static func hostiles(monde, a: String, b: String) -> bool:
 
 static func pas(monde) -> void:
 	var e: Dictionary = monde.etat["mer"]
-	if not e.has("contacts"):
+	if not e.has("chantiers"):
 		verifier(monde)
 	var fl: Dictionary = e.flottes
 	# Ordre d'insertion des flottes : le même sur toutes les machines et après rechargement.

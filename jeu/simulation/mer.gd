@@ -72,7 +72,10 @@ const TEXTES := {
 	"sans_navire": "Aucun navire demandé.",
 	"pauvre": "Il faut %d or.",
 	"impayes": "Les équipages de %s ne sont pas payés ce mois-ci.",
-	"achat": "%s : %d navires armés à %s pour %d or.",
+	"achat": "%s : %d navires sortent du chantier de %s.",
+	"commande": "Chantier de %s : commande payée %d or, livraison dans %d jours.",
+	"chantier_occupe": "Le chantier de %s est occupé (encore %d jours).",
+	"chantier_perdu": "%s est tombé : les navires en chantier sont perdus.",
 	"arrivee": "%s mouille à %s.",
 	"arrivee_mer": "%s est arrivée.",
 	"embarque": "%s embarque sur %s : départ possible dans %d heures.",
@@ -144,6 +147,7 @@ static func pas(monde) -> void:
 		for id in _ids(e.flottes):
 			_journee(monde, id)
 		_tempetes(monde, mois)
+		_livrer(monde)
 		for id in _ids(e.flottes):
 			if flotte(monde, id).navires.is_empty():
 				_sombrer(monde, id)
@@ -615,28 +619,64 @@ static func refus_acheter(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.sans_navire
 	if monde.DOMAINES["economie"].caisse(monde, camp) < prix(d.navires):
 		return TEXTES.pauvre % prix(d.navires)
+	if chantiers(monde).has(d.port):
+		return TEXTES.chantier_occupe % [_nom(d.port), int(ceil(float(chantiers(monde)[d.port].fin) - Temps.jour(monde)))]
 	return ""
+
+# Commande au chantier : payée comptant, les navires sortent de cale au bout du délai du
+# type le plus long (navires.json, chantier : jours), comme la V250 (S.fq, bloc 019).
+# Un chantier ne prend qu'une commande à la fois.
+static func delai_chantier(navires: Dictionary) -> int:
+	var t: Dictionary = Donnees.lire("navires").get("navires", {})
+	var j := 0
+	for k in navires:
+		if int(navires[k]) > 0:
+			j = maxi(j, int(t.get(k, {}).get("chantier", 0)))
+	return j
+
+static func chantiers(monde) -> Dictionary:
+	return monde.etat["mer"].get("chantiers", {})
 
 static func acheter(monde, joueur: String, d: Dictionary) -> void:
 	var camp := camp_du_joueur(monde, joueur)
 	var cout := prix(d.navires)
 	if not monde.DOMAINES["economie"].payer(monde, camp, cout):
 		return
-	var id := ""
-	for f in _ids(flottes(monde)):
-		if flotte(monde, f).camp == camp and flotte(monde, f).port == d.port and flotte(monde, f).chemin.is_empty():
-			id = f
-	var n := 0
-	if id == "":
-		var nom := "Flotte de %s" % _nom(d.port)
-		id = creer_flotte(monde, camp, nom, d.port, d.navires)
-	else:
-		for k in d.navires:
-			if int(d.navires[k]) > 0:
-				flotte(monde, id).navires[k] = int(flotte(monde, id).navires.get(k, 0)) + int(d.navires[k])
+	var n := {}
 	for k in d.navires:
-		n += int(d.navires[k])
-	_avis(monde, camp, TEXTES.achat % [flotte(monde, id).nom, n, _nom(d.port), cout])
+		if int(d.navires[k]) > 0:
+			n[k] = int(d.navires[k])
+	var jours := delai_chantier(n)
+	chantiers(monde)[d.port] = {"camp": camp, "navires": n, "fin": floorf(Temps.jour(monde)) + jours}
+	_avis(monde, camp, TEXTES.commande % [_nom(d.port), cout, jours])
+
+# Chaque jour : les navires finis rejoignent la flotte du camp qui mouille au port, ou en forment une.
+# Un port passé à l'ennemi garde les navires.
+static func _livrer(monde) -> void:
+	var c := chantiers(monde)
+	var jour := Temps.jour(monde)
+	for port in c.keys():
+		var q: Dictionary = c[port]
+		if jour < float(q.fin):
+			continue
+		c.erase(port)
+		var m := _maitre(monde, port)
+		if m != "" and m != q.camp and monde.DOMAINES["diplomatie"].en_guerre_de(monde, q.camp, m):
+			_avis(monde, q.camp, TEXTES.chantier_perdu % _nom(port))
+			continue
+		var id := ""
+		for f in _ids(flottes(monde)):
+			if flotte(monde, f).camp == q.camp and flotte(monde, f).port == port and flotte(monde, f).chemin.is_empty():
+				id = f
+		if id == "":
+			id = creer_flotte(monde, q.camp, "Flotte de %s" % _nom(port), port, q.navires)
+		else:
+			for k in q.navires:
+				flotte(monde, id).navires[k] = int(flotte(monde, id).navires.get(k, 0)) + int(q.navires[k])
+		var total := 0
+		for k in q.navires:
+			total += int(q.navires[k])
+		_avis(monde, q.camp, TEXTES.achat % [flotte(monde, id).nom, total, _nom(port)])
 
 static func refus_route(monde, joueur: String, d: Dictionary) -> String:
 	if not (d.get("a") is String and d.get("b") is String):

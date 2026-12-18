@@ -38,7 +38,9 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
-const ARMER := {"flute": "une flûte", "fregate": "une frégate", "galion": "un galion"}
+# Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
+const LOT := 5
+const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
 
 func _flottes(camp: String, armees: Array) -> void:
 	intertitre(TV.flottes_titre)
@@ -81,8 +83,9 @@ func _ouvrir_armer(camp: String) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
 	for port in Lecture.chantiers_proches(monde(), camp, 1):
 		for k in ARMER:
-			var d := {"port": port, "navires": {k: 1}}
-			lignes.append([TV.armer % [ARMER[k], Lecture.lieu(port).nom, Mer.prix(d.navires)], "", _ordre.bind("mer_acheter", d)])
+			var d := {"port": port, "navires": {k: LOT}}
+			lignes.append([TM.armer_lot % [LectureMer.navires_texte(d.navires), Lecture.lieu(port).nom, Mer.prix(d.navires),
+				Mer.delai_chantier(d.navires)], "", _ordre.bind("mer_acheter", d)])
 	ouvrir_detail(lignes)
 
 # Envoie l'ordre (appliqué au pas suivant, donc à la reprise si le jeu est en pause),

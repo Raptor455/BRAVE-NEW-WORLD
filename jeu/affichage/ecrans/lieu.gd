@@ -25,6 +25,7 @@ var _actes: HFlowContainer
 var _signature := ""
 var _signature_actes := ""
 var _attente := 0.0
+var _chantier := false   # lots du chantier dépliés
 
 func _ready() -> void:
 	position = Vector2(0, HAUT)
@@ -90,7 +91,7 @@ func rafraichir() -> void:
 	if _texte == null:
 		return
 	var sig := texte(fiche)
-	var actes := var_to_str(fiche.get("actions", []))
+	var actes := var_to_str(fiche.get("actions", [])) + str(_chantier)
 	if sig == _signature and actes == _signature_actes:
 		return
 	_signature = sig
@@ -102,6 +103,9 @@ func rafraichir() -> void:
 			b.queue_free()
 		for a in fiche.get("actions", []):
 			_actes.add_child(_bouton(a))
+			if a.cle == "chantier" and _chantier:
+				for lot in a.lots:
+					_actes.add_child(_bouton(lot))
 	if is_inside_tree():
 		_ajuster.call_deferred()
 
@@ -131,6 +135,8 @@ static func texte(f: Dictionary) -> String:
 		lignes.append([T.marche, T.marche_val % [f.marche.rations, f.marche.jour]])
 	if f.ordre >= 0:
 		lignes.append([T.ordre, T.ordre_val % f.ordre])
+	if f.has("en_chantier"):
+		lignes.append([T.chantier, T.en_chantier % f.en_chantier])
 	if not f.siege.is_empty():
 		lignes.append([T.siege, T.siege_val % [f.siege_nom, int(f.siege.get("jours", 0)), int(f.siege.get("besoin", 0))]])
 	for l in lignes:
@@ -148,7 +154,7 @@ static func texte(f: Dictionary) -> String:
 
 func _bouton(a: Dictionary) -> Button:
 	var b := Button.new()
-	b.text = T[a.cle] % a.n if a.has("n") else T[a.cle]
+	b.text = a.texte if a.has("texte") else T[a.cle] % a.n if a.has("n") else T[a.cle]
 	b.custom_minimum_size = Vector2(0, 38)
 	H.habiller(b, 15)
 	b.disabled = a.refus != ""
@@ -160,6 +166,11 @@ func _bouton(a: Dictionary) -> Button:
 func agir(a: Dictionary) -> String:
 	if a.cle == "contrats":
 		ouvrir.emit("gouvernement")
+		return ""
+	if a.cle == "chantier":
+		_chantier = not _chantier
+		_signature_actes = ""
+		rafraichir()
 		return ""
 	var r: String = pilote.essayer(a.type, a.donnees)
 	if scene != null and scene.get("interface") != null:

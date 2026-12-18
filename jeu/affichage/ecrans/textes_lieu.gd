@@ -39,4 +39,6 @@ const T := {
 	"ordre_donne": "Ordre donné : %s vers %s",
 	"refus": "Refusé : %s",
 	"fait": "Fait",
+	"chantier": "Chantier",
+	"en_chantier": "%s, encore %d j",
 }
