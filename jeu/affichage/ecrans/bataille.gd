@@ -18,6 +18,8 @@ const Interface = preload("res://affichage/interface.gd")
 const LectureBataille = preload("res://affichage/lecture_bataille.gd")
 const Dessin = preload("res://affichage/ecrans/bataille_dessin.gd")
 const Panneau = preload("res://affichage/ecrans/bataille_panneau.gd")
+const Commande = preload("res://affichage/ecrans/bataille_commande.gd")
+const Ordres = preload("res://simulation/bataille_ordres.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
 
 const HAUT := 52.0
@@ -54,6 +56,11 @@ var survol_reg := -1  # régiment sous la souris, des deux camps
 var _regs := [[], []]
 var _sol: Texture2D
 var panneau: Panneau
+var cmd: Commande
+var bouton_commandement: Button
+var conseil: Control        # conseil de combat, montré à l'ouverture
+var _pause_conseil := false   # le conseil a mis la partie en pause
+static var _conseils := {}      # batailles dont le conseil a déjà été tenu
 var titre: Label
 var sous_titre: Label
 var forces: Label
@@ -88,6 +95,13 @@ func _ready() -> void:
 	fermer.add_theme_color_override("font_color", PAPIER)
 	fermer.pressed.connect(_fermer)
 	add_child(fermer)
+	cmd = Commande.new(self)
+	bouton_commandement = fermer.duplicate()
+	bouton_commandement.position = Vector2(TAILLE.x - 540, 24)
+	bouton_commandement.custom_minimum_size = Vector2(270, 44)
+	bouton_commandement.pressed.connect(cmd.basculer_commandement)
+	bouton_commandement.visible = false
+	add_child(bouton_commandement)
 	_lire()
 	_vue = _vue_cible
 
@@ -111,6 +125,9 @@ func _process(dt: float) -> void:
 	_depuis += dt
 	_lire()
 	_survol()
+	cmd.avis_t -= dt
+	cmd.marque_t += dt
+	_boutons()
 	_vue = Rect2(_vue.position.lerp(_vue_cible.position, minf(1.0, dt * 1.5)),
 		_vue.size.lerp(_vue_cible.size, minf(1.0, dt * 1.5)))
 	queue_redraw()
@@ -206,6 +223,126 @@ static func _duree(s: float) -> String:
 	var t := roundi(s)
 	return T.bataille_duree % [t / 60, t % 60]
 
+# Fermer l'écran (bouton, Échap, B) sans rendre la main laisserait les régiments
+# sans ordres : l'IA reprend, et la pause du conseil est levée.
+func _exit_tree() -> void:
+	_fermer_conseil()
+	if commande_en_cours():
+		cmd.envoyer("commandement", {"mode": "auto"})
+
+# ---- Commandement ----
+
+func commande_en_cours() -> bool:
+	return joueur_camp >= 0 and _issue.is_empty() and _suivie and Ordres.commande(_inst, joueur_camp)
+
+func armee_du_joueur() -> String:
+	return str(_inst.ids[joueur_camp][0]) if joueur_camp >= 0 else ""
+
+func feu_choisi() -> String:
+	for u in _inst.b.carres:
+		if int(u.reg) in selection and str(u.feu) != "":
+			return str(u.feu)
+	return "roul"
+
+func metres(p: Vector2) -> Vector2:
+	var zone := _zone()
+	return _vue.position + (p - zone.position) / zone.size * _vue.size
+
+# Carré vivant d'un camp sous le point p (écran), -1 sinon.
+func carre_sous(p: Vector2, camp: int) -> int:
+	var limite := maxf(12.0, SQ * _echelle())
+	var choix := -1
+	var a := clampf(_depuis / _intervalle, 0.0, 1.0)
+	for u in _inst.b.carres:
+		if u.mort or u.sorti or int(u.camp) != camp:
+			continue
+		var d: float = _position(u, a)[0].distance_to(p)
+		if d < limite:
+			limite = d
+			choix = int(u.id)
+	return choix
+
+func reg_sous(p: Vector2, camp: int) -> int:
+	var c := carre_sous(p, camp)
+	return int(_inst.b.carres[c].reg) if c >= 0 and not _inst.b.carres[c].deroute else -1
+
+func regs_dans(r: Rect2) -> Array:
+	var liste := []
+	var a := clampf(_depuis / _intervalle, 0.0, 1.0)
+	for u in _inst.b.carres:
+		if int(u.camp) == notre and not (u.mort or u.sorti or u.deroute) and r.has_point(_position(u, a)[0]) and not int(u.reg) in liste:
+			liste.append(int(u.reg))
+	return liste
+
+func _gui_input(e: InputEvent) -> void:
+	if _zone().has_point(get_local_mouse_position()) or e is InputEventMouseButton and not e.pressed:
+		if cmd.souris(e):
+			accept_event()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and cmd.touche(e):
+		get_viewport().set_input_as_handled()
+
+# Le bouton du bandeau et le conseil de combat suivent l'état de la bataille.
+func _boutons() -> void:
+	var peut := joueur_camp >= 0 and _suivie and _issue.is_empty()
+	bouton_commandement.visible = peut
+	if peut:
+		var c := commande_en_cours()
+		bouton_commandement.text = TB.confier if c else TB.prendre
+		bouton_commandement.tooltip_text = TB.confier_aide if c else TB.prendre_aide
+	if peut and not _conseils.has(cle) and conseil == null:
+		_conseils[cle] = true
+		_ouvrir_conseil()
+	if conseil != null and (not peut or commande_en_cours()):
+		_fermer_conseil()
+	selection = selection.filter(func(r): return regs.any(func(f): return f.reg == r and f.actifs > 0))
+
+func _ouvrir_conseil() -> void:
+	_pause_conseil = not pilote.horloge.en_pause
+	if _pause_conseil:
+		pilote.basculer_pause()
+	conseil = Panel.new()
+	conseil.add_theme_stylebox_override("panel", Interface._style(CUIR, OR, 2, 2, 2, 2))
+	conseil.size = Vector2(640, 250)
+	conseil.position = _zone().get_center() - conseil.size / 2.0 - Vector2(0, BANDEAU)
+	add_child(conseil)
+	var e0 := LectureBataille.bilan(_inst, joueur_camp)
+	var e1 := LectureBataille.bilan(_inst, 1 - joueur_camp)
+	var lignes := [[TB.conseil, 15, OR], [TB.conseil_texte % [nom_du_camp(joueur_camp), nom_du_camp(1 - joueur_camp), _lieu], 20, PAPIER],
+		[TB.conseil_forces % [Interface.nombre(e0.engages), Interface.nombre(e1.engages)], 18, PAPIER], [TB.conseil_prendre, 14, PAPIER]]
+	for i in lignes.size():
+		var l := Label.new()
+		l.text = lignes[i][0]
+		l.position = Vector2(0, 18 + i * 36)
+		l.size = Vector2(conseil.size.x, 30)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", lignes[i][1])
+		l.add_theme_color_override("font_color", lignes[i][2])
+		conseil.add_child(l)
+	for i in 2:
+		var b := bouton_commandement.duplicate()
+		b.visible = true
+		b.text = TB.prendre if i == 0 else TB.laisser
+		b.size = Vector2(260, 44)
+		b.position = Vector2(50 + i * 280, 180)
+		b.pressed.connect(_choix_conseil.bind(i == 0))
+		conseil.add_child(b)
+
+func _choix_conseil(prendre: bool) -> void:
+	if prendre:
+		cmd.envoyer("commandement", {"mode": "joueur"})
+		cmd.tous()
+	_fermer_conseil()
+
+func _fermer_conseil() -> void:
+	if conseil != null:
+		conseil.queue_free()
+		conseil = null
+	if _pause_conseil and pilote.horloge.en_pause:
+		pilote.basculer_pause()
+	_pause_conseil = false
+
 # ---- Ce que lit le volet ----
 
 func inst() -> Dictionary:
@@ -284,9 +421,54 @@ func _draw() -> void:
 		if op > 0.01:
 			draw_circle(_ecran(Vector2(float(f.x), float(f.y))), float(f.r) * k, Color(0.92, 0.92, 0.9, op))
 	_etiquette(enseignes)
+	_ordres_visibles(a)
 	_echelle_dessin(k)
 	if not _issue.is_empty():
 		_rapport()
+
+# Les ordres des régiments choisis : un trait vers chaque but, une flèche
+# moyenne, le cercle du dernier clic ; le cadre de sélection ; l'avis du moment.
+func _ordres_visibles(a: float) -> void:
+	var debut := Vector2.ZERO
+	var fin := Vector2.ZERO
+	var n := 0
+	for u in _inst.b.carres:
+		if not int(u.reg) in selection or u.mort or u.ordre == null or int(u.camp) != notre:
+			continue
+		var o: Dictionary = u.ordre
+		var but: Vector2
+		if o.type == "marche":
+			but = _ecran(Vector2(float(o.x), float(o.y)))
+		elif int(o.cible) >= 0 and int(o.cible) < _inst.b.carres.size():
+			var c: Dictionary = _inst.b.carres[int(o.cible)]
+			but = _ecran(Vector2(float(c.x), float(c.y)))
+		else:
+			continue
+		var p: Vector2 = _position(u, a)[0]
+		draw_line(p, but, Color("ffe5a754"), 1.0, true)
+		debut += p
+		fin += but
+		n += 1
+	if n > 0:
+		debut /= n
+		fin /= n
+		draw_dashed_line(debut, fin, Color("fff0cdcf"), 2.3, 9.0)
+		if debut.distance_to(fin) > 18.0:
+			var dir := (fin - debut).normalized()
+			var q := fin - dir * 14.0
+			draw_colored_polygon(PackedVector2Array([fin, q + dir.orthogonal() * 6.0, q - dir.orthogonal() * 6.0]), PAPIER)
+	if cmd.marque_t < 0.9:
+		draw_arc(_ecran(cmd.marque), 11.0 + 15.0 * cmd.marque_t, 0.0, TAU, 36, PAPIER, 2.2, true)
+	if cmd.cadre:
+		var r := Rect2(cmd.cadre_debut, get_local_mouse_position() - cmd.cadre_debut).abs()
+		draw_rect(r, Color("d6f4f42d"))
+		draw_rect(r, PAPIER, false, 1.5)
+	var police := get_theme_default_font()
+	var bas := Vector2(_zone().get_center().x, size.y - 16)
+	if cmd.avis_t > 0.0:
+		draw_string(police, bas - Vector2(400, 26), cmd.avis, HORIZONTAL_ALIGNMENT_CENTER, 800, 18, OR)
+	if commande_en_cours():
+		draw_string(police, bas - Vector2(560, 0), TB.aide, HORIZONTAL_ALIGNMENT_CENTER, 1120, 14, Color(PAPIER, 0.8))
 
 # Nom et effectif du régiment survolé, au-dessus de son enseigne.
 func _etiquette(enseignes: Dictionary) -> void:

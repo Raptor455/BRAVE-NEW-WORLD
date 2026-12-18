@@ -4,4 +4,5 @@ extends RefCounted
 # chaque type pointe vers un script qui déclare refus(monde, c) et executer(monde, c).
 
 const TYPES := {
+	"ordonner_bataille": preload("res://commandes/ordonner_bataille.gd"),
 }

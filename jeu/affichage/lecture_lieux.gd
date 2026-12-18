@@ -1,0 +1,88 @@
+extends RefCounted
+
+# Lecture des lieux pour le calque des villes : ce qui se dessine (ville gravée,
+# bourg, village, passage, campement) et à qui est chaque lieu aujourd'hui.
+# Rien ici n'écrit dans le monde. Positions sur la carte de terrain.gd.
+
+const Carte = preload("res://simulation/carte.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Sieges = preload("res://simulation/sieges.gd")
+
+# Dessin d'un lieu de lieux.json qui n'est pas une ville (genres f, c, m, n).
+const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
+# Dessin d'un établissement fondé en cours de partie, par palier.
+const FORME_PALIER := {"ferme": "village", "village": "village", "bourg": "bourg", "ville": "ville"}
+
+static var _fixes := []
+
+# Lieux de 1607, du plus important au moindre :
+# [{id, nom, p, forme, majeur, taille, capitale, port, pays, fort, bien, rang}].
+# forme : « gravure » (ville dessinée avec ses clochers), sinon le motif de bourgs180.gd
+# (ville, bourg, village, pont, domaine) ou « nation » (campement amérindien).
+# Les sites de fondation ne sont pas des lieux tant que personne ne s'y installe.
+static func lieux_fixes() -> Array:
+	if not _fixes.is_empty():
+		return _fixes
+	for id in Carte.ids():
+		var l := Carte.lieu(id)
+		if str(l.origine) == "sites":
+			continue
+		var majeur: bool = str(l.origine) == "lieux"
+		var taille := int(l.get("taille", -1))
+		var genre := str(l.genre)
+		var n := {
+			"id": id, "nom": str(l.nom), "p": Lecture.vers_carte(l.lon, l.lat), "majeur": majeur,
+			"taille": taille, "capitale": taille == 3, "port": bool(l.get("port", false)),
+			"pays": str(l.get("maitre", l.get("pays", ""))), "bien": str(l.get("bien", "")),
+			"fort": bool(l.get("fort", false)) or genre == "f",
+		}
+		if majeur:
+			n["forme"] = "gravure" if genre == "v" and taille >= 1 else FORME_GENRE.get(genre, "bourg")
+			n["rang"] = 3 - taille
+		else:
+			n["forme"] = "ville" if genre == "chef" else genre
+			n["rang"] = 2 if n.forme == "ville" else 3
+		_fixes.append(n)
+	_fixes.sort_custom(func(a, b): return a.rang < b.rang)
+	return _fixes
+
+# Les lieux de 1607 et les établissements fondés depuis (colonisation).
+static func tous(monde) -> Array:
+	var fondes: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {}) if monde != null else {}
+	if fondes.is_empty():
+		return lieux_fixes()
+	var liste := lieux_fixes().duplicate()
+	# Les établissements fondés passent avec les villes (rang 2), avant les bourgs et villages.
+	var i := liste.size()
+	while i > 0 and liste[i - 1].rang > 2:
+		i -= 1
+	var ids := fondes.keys()
+	ids.sort()
+	for id in ids:
+		var v: Dictionary = fondes[id]
+		liste.insert(i, {
+			"id": id, "nom": str(v.nom), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
+			"taille": -1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
+			"bien": "", "fort": false, "forme": FORME_PALIER.get(str(v.get("palier", "")), "village"), "rang": 2,
+		})
+		i += 1
+	return liste
+
+# Ce qui change en cours de partie : {pays, siege, occupe}. Le pays est celui de 1607
+# tant que la place n'a pas été prise (domaine des sièges).
+static func etat(monde, n: Dictionary) -> Dictionary:
+	if monde == null or n.get("fonde", false):
+		return {"pays": n.pays, "siege": false, "occupe": false}
+	var pays := Sieges.maitre(monde, n.id)
+	if pays == "":
+		pays = n.pays
+	return {"pays": pays, "siege": monde.etat.get("sieges", {}).get("places", {}).has(n.id), "occupe": pays != n.pays}
+
+# Change quand un lieu change de mains, qu'un siège s'ouvre ou qu'un village est fondé.
+static func revision(monde) -> int:
+	var s: Dictionary = monde.etat.get("sieges", {})
+	var fondes := []
+	var e: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {})
+	for id in e:
+		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom")])
+	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])

@@ -23,6 +23,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Ordres = preload("res://simulation/bataille_ordres.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -88,6 +89,9 @@ static func pas(monde) -> void:
 		for aid in inst.ids[0] + inst.ids[1]:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
+		Ordres.relacher(inst, int(monde.tick))
+		if commandee(inst):
+			continue
 		if avancer(inst, PAS_PAR_TOUR):
 			e.en_cours.erase(inst)
 			conclure(monde, inst)
@@ -109,8 +113,37 @@ static func pas(monde) -> void:
 				Marche.halte(monde, aid)
 		e.en_cours.append(ouvrir(monde, [[paire[0]], [paire[1]]]))
 
+static func commandee(inst: Dictionary) -> bool:
+	return Ordres.commande(inst, 0) or Ordres.commande(inst, 1)
+
+# Pendant qu'un joueur commande une bataille, la campagne est arrêtée et seule
+# cette bataille avance, d'une seconde par appel (le pilote l'appelle au temps
+# réel). Rend vrai si une bataille commandée a avancé.
+static func pas_commandees(monde) -> bool:
+	var e: Dictionary = monde.etat["bataille"]
+	var vu := false
+	for inst in e.get("en_cours", []).duplicate():
+		if not commandee(inst):
+			continue
+		vu = true
+		inst["vu_tick"] = -1    # menée hors de la campagne : un pas de campagne la rend à l'IA
+		if avancer(inst, Ordres.PAS_COMMANDE):
+			e.en_cours.erase(inst)
+			conclure(monde, inst)
+	return vu
+
+static func une_commandee(monde) -> bool:
+	return en_cours(monde).any(func(i): return commandee(i))
+
 static func en_cours(monde) -> Array:
 	return monde.etat["bataille"].get("en_cours", [])
+
+# La bataille où se bat l'armée aid ({} sinon).
+static func de_l_armee(monde, aid: String) -> Dictionary:
+	for inst in en_cours(monde):
+		if aid in inst.ids[0] or aid in inst.ids[1]:
+			return inst
+	return {}
 
 static func engagee(monde, aid: String) -> bool:
 	for inst in en_cours(monde):
@@ -171,7 +204,8 @@ static func avancer(inst: Dictionary, n: int) -> bool:
 			break
 		if int(inst.n) % 10 == 0:
 			for camp in 2:
-				Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
+				if not Ordres.commande(inst, camp):
+					Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
 		Auto.P.pas(b, Auto.PAS)
 		inst.n = int(inst.n) + 1
 	_sans_cache(b)

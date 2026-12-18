@@ -35,7 +35,6 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
 | AF-4 · Sélection et ordres | `jeu/affichage/calques/60_ordres.gd`, `panneau_armees.gd`, `lecture_ordres.gd`, `textes_ordres.gd`, `jeu/tests/test_affichage_ordres.gd` | `claude/project-thread-ovaz2o` | Claude | en cours |
-| AF-2 · Armées vivantes et mouvement fluide | `jeu/affichage/calques/40_armees.gd`, `jeu/affichage/lecture_armees.gd`, `jeu/tests/test_affichage_armees.gd` | `claude/project-thread-dr8bds` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
