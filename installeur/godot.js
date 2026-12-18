@@ -17,6 +17,7 @@ const edition=Object.freeze({
   fichiers:3721
 });
 const depot='Raptor455/BRAVE-NEW-WORLD';
+// Marque écrite par Playwright dans les anciens lots (V40 à V250), ignorée à la vérification.
 const marque='Campagne/moteur/chromium/chromium_headless_shell-1243/DEPENDENCIES_VALIDATED';
 function exiger(ok,raison='invalide'){
   if(!ok)throw Object.assign(new Error(raison),{raison});
@@ -58,6 +59,22 @@ async function repertoire(d){
   const st=await fs.lstat(d);
   exiger(st.isDirectory() && !st.isSymbolicLink());
 }
+// Un lot hors V40 garde le moteur Godot connu. Les lots publiés jusqu'à la V250
+// emportent aussi Node (empreinte connue) et l'ancienne campagne : ils restent
+// acceptés comme versions de secours. Les suivants ne contiennent que Godot.
+const moteurGodot='ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424';
+const moteurNode='f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825';
+function contenuAdmis(liste){
+  const a=nom=>sha256.test(liste['Campagne/'+nom]??'');
+  if(liste['Campagne/moteur/godot.exe']!==moteurGodot)return false;
+  if(liste['Campagne/moteur/node.exe']!==undefined){
+    return liste['Campagne/moteur/node.exe']===moteurNode &&
+      ['project.godot','campagne.tscn','campagne.gd','outils/synchro.cjs','moteur/monde/index.html','donnees/monde.json'].every(a);
+  }
+  // Aucun autre exécutable que Godot ; seuls les .cmd à la racine du lot.
+  return ['project.godot','affichage/partie.tscn','donnees/monde.json'].every(a) &&
+    !Object.keys(liste).some(n=>n!=='Campagne/moteur/godot.exe' && /\.(exe|dll|com|scr|ps1|bat|cmd)$/i.test(n) && !/^[^/]+\.cmd$/.test(n));
+}
 async function verifier(racine,signal,progres=()=>{},attendu=socle){
   signal.throwIfAborted();
   await repertoire(racine);
@@ -71,13 +88,7 @@ async function verifier(racine,signal,progres=()=>{},attendu=socle){
   if(attendu.empreinte===edition.manifeste)exiger(total===edition.fichiers);
   else{
     exiger(total>0 && total<=12000);
-    for(const nom of ['project.godot','campagne.tscn','campagne.gd','outils/synchro.cjs',
-      'moteur/monde/index.html','donnees/monde.json','moteur/godot.exe','moteur/node.exe']){
-      exiger(sha256.test(liste['Campagne/'+nom]));
-    }
-    // Ce format n'autorise pas le remplacement des deux moteurs natifs.
-    exiger(liste['Campagne/moteur/godot.exe']==='ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424' &&
-      liste['Campagne/moteur/node.exe']==='f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825');
+    exiger(contenuAdmis(liste));
   }
   // Ne suivre aucune jonction. Refuser aussi une bibliothèque ou un réglage
   // supplémentaire qui changerait le comportement du moteur vérifié.
@@ -132,7 +143,7 @@ async function decompresser(fichier,sortie,signal){
     exiger(code===0,'extraction');
   }finally{signal.removeEventListener('abort',arreter);}
 }
-function commande(racine,duo,archives){
+function commande(racine,archives){
   const projet=path.join(racine,'Campagne'), moteur=path.join(projet,'moteur');
   const exe=path.join(moteur,'godot.exe');
   // Conserver le profil user:// de l'édition V40, et les exports en dehors du paquet.
@@ -140,17 +151,10 @@ function commande(racine,duo,archives){
   for(const k of Object.keys(env)){
     if(/^(BNW_|NODE_|ELECTRON_|GODOT_|PLAYWRIGHT_)/i.test(k))delete env[k];
   }
+  // Seuls les lots de secours d'avant la V251 ont un Chromium à cet endroit.
   env.PLAYWRIGHT_BROWSERS_PATH=path.join(moteur,'chromium');
   env.BNW_ARCHIVES_TEST=archives;
-  if(duo==='salon')return {
-    binaire:path.join(moteur,'node.exe'),args:[path.join(projet,'outils','passerelle.cjs'),'--salon119'],
-    options:{cwd:projet,env,windowsHide:true,shell:false,stdio:['ignore','ignore','ignore','ipc']}
-  };
-  return {
-    binaire:duo?path.join(moteur,'node.exe'):exe,
-    args:duo?[path.join(projet,'outils','synchro.cjs'),'--duo',exe,projet]:['--path',projet],
-    options:{cwd:projet,env,windowsHide:duo,shell:false,stdio:'ignore'}
-  };
+  return {binaire:exe,args:['--path',projet],options:{cwd:projet,env,windowsHide:false,shell:false,stdio:'ignore'}};
 }
 function godot({profil,ressources,fetcher=globalThis.fetch,incluse}){
   const stock=path.join(profil,'godot-v1'), index=path.join(stock,'actif.json');
@@ -290,7 +294,7 @@ function godot({profil,ressources,fetcher=globalThis.fetch,incluse}){
       await fs.rm(tmp,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
     }
   }
-  async function preparer(duo,signal,etat){
+  async function preparer(signal,etat){
     const {liste}=await etatLocal();
     exiger(liste.length,'absent');
     for(const [i,fiche] of liste.entries()){
@@ -300,15 +304,11 @@ function godot({profil,ressources,fetcher=globalThis.fetch,incluse}){
         signal.throwIfAborted();
         continue;
       }
-      if(duo==='salon'){
-        exiger(comparer(fiche.numero,'119.0.0')>=0,'versionSalon');
-        exiger((await fs.lstat(path.join(racine(fiche),'Campagne','outils','passerelle.cjs'))).isFile());
-      }
       if(i>0)await activer(fiche,liste[i+1],true,signal);
-      return commande(racine(fiche),duo,await dossier());
+      return commande(racine(fiche),await dossier());
     }
     exiger(false);
   }
   return {present:async()=>(await statut()).present,statut,installer,preparer,dossier,retour};
 }
-module.exports={godot,edition,verifier,publication,commande};
+module.exports={godot,edition,verifier,publication,commande,contenuAdmis};

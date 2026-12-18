@@ -7,7 +7,7 @@ import re
 import zipfile
 
 # À avancer indépendamment de Classique, uniquement si la campagne change.
-VERSION = "250.0.0"
+VERSION = "251.0.0"
 
 
 def empreinte(fichier):
@@ -27,8 +27,9 @@ def fabriquer(source, sortie, version):
         raise ValueError("Une partie privée ne peut pas être distribuée")
     if liste['Campagne/moteur/godot.exe'] != 'ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424':
         raise ValueError("Moteur Godot incompatible")
-    if liste['Campagne/moteur/node.exe'] != 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825':
-        raise ValueError("Version de Node incompatible")
+    if any(n != 'Campagne/moteur/godot.exe' and re.search(r'\.(exe|dll|com|scr|ps1|bat|cmd)$', n, re.I)
+           and not re.fullmatch(r'[^/]+\.cmd', n) for n in liste):
+        raise ValueError("Le lot ne doit contenir aucun autre exécutable que Godot")
     for nom, attendu in liste.items():
         fichier = source / nom
         if fichier.is_symlink() or fichier.stat().st_size >= 256 * 1024**2 or empreinte(fichier) != attendu:
