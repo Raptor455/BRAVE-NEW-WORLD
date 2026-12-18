@@ -179,6 +179,11 @@ static func position(monde, id: String) -> Array:
 static func en_marche(monde, id: String) -> bool:
 	return not armee(monde, id).get("etapes", []).is_empty()
 
+# Vrai si l'armée marche sur un col (moral −8 dans l'ancien jeu, bloc 031).
+static func dans_un_col(monde, id: String) -> bool:
+	var e: Array = armee(monde, id).get("etapes", [])
+	return not e.is_empty() and e[0].type == "col"
+
 static func fatigue(monde, id: String) -> float:
 	return float(armee(monde, id).get("fatigue", 0.0))
 
@@ -318,7 +323,12 @@ static func _colonne(monde, id: String, c: Dictionary) -> Dictionary:
 			genres.append(g)
 	if genres.is_empty():
 		genres.append("infanterie")
-	return {"genres": genres, "bagages": c.bagages, "allure": c.allure, "fatigue": c.fatigue,
+	# Les bagages se commandent dans le ravitaillement (lu par Monde.DOMAINES :
+	# ravitaillement.gd charge déjà marche.gd).
+	var ravit = monde.DOMAINES.get("ravitaillement")
+	var bag: bool = ravit.bagages(monde, id) if ravit != null and ravit.has_method("bagages") \
+		and Troupes.armees(monde).has(id) else c.bagages
+	return {"genres": genres, "bagages": bag, "allure": c.allure, "fatigue": c.fatigue,
 		"etapes": c.etapes, "x": c.x, "y": c.y, "etape_entamee": c.etape_entamee}
 
 static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: String) -> void:
