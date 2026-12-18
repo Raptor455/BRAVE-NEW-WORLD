@@ -25,6 +25,7 @@ var scene
 var cadrage := []        # [id, position sur la carte, corps], grands pays d'abord
 var zones_pays := {}     # id -> rectangle écrit, pour les tests et les autres calques
 var _vue := []
+var _ancres := {}        # [id, révision des frontières] -> point où écrire
 var _lu := 0             # dernier redessin pour suivre les armées qui bougent
 
 func _ready() -> void:
@@ -64,6 +65,36 @@ func _obstacles() -> Array:
 		o.append(Rect2(terrain.ecran(n.p) - Vector2(60, 34), Vector2(160, 70)))
 	return o
 
+# Le pays tient-il la province sous ce point ?
+func tient(id: String, p: Vector2) -> bool:
+	var g = terrain.geo
+	var prov: Dictionary = g.point(p)
+	return not prov.is_empty() and prov.province >= 0 and prov.province < g.proprietaires.size() and g.proprietaires[prov.province] == id
+
+# Point où écrire le nom : l'ancre si le pays la tient encore, sinon le point
+# le plus proche qu'il tient, cherché en anneaux jusqu'à 600 km (ancre dans un
+# lac comme en Suède, ou sur une côte découpée comme chez les Kalinagos).
+# Vector2.INF si le pays n'a plus rien autour. Gardé jusqu'au prochain changement de frontières.
+func ancre(id: String, depart: Vector2) -> Vector2:
+	var cle := [id, terrain.geo.revision_frontieres]
+	if _ancres.has(cle):
+		return _ancres[cle]
+	var trouve := Vector2.INF
+	if tient(id, depart):
+		trouve = depart
+	else:
+		for rayon in range(25, 625, 25):
+			for i in 16:
+				var q: Vector2 = depart + Vector2.from_angle(TAU * i / 16.0) * rayon
+				if tient(id, q):
+					trouve = q
+					break
+			if trouve != Vector2.INF:
+				break
+	if trouve != Vector2.INF:
+		_ancres[cle] = trouve
+	return trouve
+
 func _draw() -> void:
 	zones_pays.clear()
 	var g = terrain.geo if terrain != null else null
@@ -74,12 +105,11 @@ func _draw() -> void:
 	var alpha := smoothstep(0.16, 0.85, g.poids)
 	for ligne in cadrage:
 		var id: String = ligne[0]
-		var centre: Vector2 = ligne[1]
-		var p: Vector2 = terrain.ecran(centre)
-		if not VUE.has_point(p) or not g.references.pays.has(id):
+		if not g.references.pays.has(id):
 			continue
-		var prov: Dictionary = g.point(centre)
-		if prov.is_empty() or prov.province < 0 or prov.province >= g.proprietaires.size() or g.proprietaires[prov.province] != id:
+		var centre := ancre(id, ligne[1])
+		var p: Vector2 = terrain.ecran(centre)
+		if centre == Vector2.INF or not VUE.has_point(p):
 			continue
 		var corps: int = ligne[2]
 		if corps < 16 and terrain.zoom < 0.52 and id != "hol" and id != "sui":
