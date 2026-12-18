@@ -109,9 +109,24 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 | `echelle_des_hommes_mobilisables` | Multiplicateur des hommes mobilisables d’une ville, à la même échelle que les régiments (0,5 : moitié de l’ancienne mesure). |
 | `plafond_regiments_ia`, `plafond_en_guerre` | Régiments de campagne que l'ordinateur peut solder en paix, et multiplicateur en guerre. |
 
+## navires.json
+
+| Champ | Contenu |
+|---|---|
+| `navires` | Par identifiant (`vaisseau`, `galion`, `fregate`, `sloop`, `flute`) : `nom`, `un` (nom au singulier), `prix` (or par navire à la commande), `entretien` (or par mois et par navire, moitié au port), `chantier` (jours de construction). |
+
 ## Ce qui n'est pas ici
 
 - Les blocs 218 et 222 (chambres, couronnes) ne contiennent que des règles, hormis les libellés des liens de couronne. Elles relèvent de l'inventaire des mécaniques.
 - Les blocs 113 et 163 sont surtout des fonctions de branchement et de reprise des sauvegardes. En sont tirées : les liaisons de mer, la couleur et la règle des États neutres.
 - Deux commandants de départ espagnols, le comte de Fuentes et le comte de Benavente, ne figurent pas dans la liste `generaux` : c'est ainsi dans la source.
 - Les unités, les pirates et les textes de l'Antiquité sont écartés.
+
+## buts.json
+
+| Champ | Contenu |
+|---|---|
+| `fin` | Date de la paix d'Utrecht qui juge la partie (`1713-04-11`) et son jour dans l'ancien calendrier. |
+| `seuils` | Score minimal de chaque verdict (`triomphe`, `victoire`, `paix`, `defaite`), avec son titre et son texte. |
+| `zones` | Rectangles `[ouest, est, sud, nord]` en degrés, utilisés par les buts d'établissements. |
+| `puissances` | Par puissance jouable : `fin` (texte de l'écran de fin) et `buts`, cinq buts de 20 points : `id`, `nom`, `texte`, `sorte` (`etab`, `lieux`, `garder`, `commerce`, `premier`, `traites`, `flotte`) et selon la sorte `zone`, `quantite`, `part`, `lieux`, `nouveaux`. Règles : `simulation/couronne.gd`, cahier `docs/regles/couronne.md`. |

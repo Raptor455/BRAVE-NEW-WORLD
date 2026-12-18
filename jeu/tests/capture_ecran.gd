@@ -1,0 +1,68 @@
+extends SceneTree
+
+# Capture réelle d'un écran ouvert sur la scène de partie (sans écran : xvfb-run).
+# xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
+#   --path jeu --resolution 1600x900 -s res://tests/capture_ecran.gd -- \
+#   --ecran=diplomatie --sortie=/tmp/d.png [--geste=cour:esp] [--attente=10]
+# Gestes, séparés par des virgules : onglet:<nom> (gouvernement), cour:<id>,
+# nations, nation:<id>, acte:<guerre|alliance>, signer (diplomatie).
+# --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
+
+var _sortie := ""
+var _ecran := ""
+var _geste := ""
+var _couronne := ""
+var _attente := 10.0
+var _debut := 0
+var _scene: Node
+var _ouvert := false
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var v := a.get_slice("=", 1)
+		match a.get_slice("=", 0):
+			"--sortie": _sortie = v
+			"--ecran": _ecran = v
+			"--geste": _geste = v
+			"--attente": _attente = float(v)
+			"--couronne": _couronne = v
+	_scene = load("res://affichage/partie.tscn").instantiate()
+	root.add_child(_scene)
+	_debut = Time.get_ticks_msec()
+
+func _process(_dt: float) -> bool:
+	var t := (Time.get_ticks_msec() - _debut) / 1000.0
+	if not _ouvert and t > _attente - 3.0:
+		_ouvert = true
+		_scene.fermer_ecran()
+		if _couronne != "":
+			_scene.pilote.mode = "couronne"
+			_scene.pilote.partie.monde.etat.diplomatie.maitres[_couronne] = _scene.pilote.joueur
+		var e: Control = load("res://affichage/ecrans/%s.tscn" % _ecran).instantiate()
+		e.pilote = _scene.pilote
+		_scene.ecran = e
+		_scene.calque.add_child(e)
+		for geste in _geste.split(","):
+			var g := geste.split(":")
+			match g[0]:
+				"onglet": e.choisir(g[1])
+				"cour": e._ouvrir_cour(g[1])
+				"nations": e.basculer()
+				"nation":
+					e.basculer()
+					e._ouvrir_nation(g[1])
+				"acte": e._acte(g[1])
+				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
+					for n in e.liste.get_children():
+						if n is Button and n.text == e.T.signer:
+							n.pressed.emit()
+					_scene.pilote.partie.pas()
+					e.fermer_detail()
+	if t < _attente:
+		return false
+	var image := root.get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(_sortie.get_base_dir())
+	var erreur := image.save_png(_sortie)
+	print("CAPTURE %s" % _sortie if erreur == OK else "ÉCHEC capture %d" % erreur)
+	quit(0 if erreur == OK else 1)
+	return false

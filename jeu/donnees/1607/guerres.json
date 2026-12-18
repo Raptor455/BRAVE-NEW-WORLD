@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "sources": [
+  "src/campagne/166-diplomatie-europeenne.part (trêve de Douze Ans, Union ibérique jusqu'à l'hiver 1640)",
+  "Dates historiques : trêve d'Anvers (9 avril 1609), mort de Jean-Guillaume de Clèves-Juliers (25 mars 1609), assassinat d'Henri IV (14 mai 1610), siège de Juliers (juillet-septembre 1610), guerre de Kalmar (4 avril 1611 - paix de Knäred, 20 janvier 1613), traité de Xanten (12 novembre 1614), guerre de Montferrat (Espagne contre Savoie, septembre 1614 - paix d'Asti, 21 juin 1615).",
+  "Dates approchées (au mois près) : entrée en campagne à Juliers, invasion du Piémont par Hinojosa."
+ ],
+ "note": "Calendrier du jeu : mois de 30 jours. Un 31 tombe le 30. « camp_a » déclare la guerre à « camp_b ». « theatre » : lieux où la guerre se joue quand un État neutre y est mêlé.",
+ "depart": {
+  "treves": [
+   {"a": "esp", "b": "hol", "fin": "1609-04-09", "nom": "suspension d'armes d'avril 1607"}
+  ],
+  "unions": [
+   {"chef": "esp", "cadet": "por", "fin": "1640-12-01", "nom": "Union ibérique"}
+  ]
+ },
+ "evenements": [
+  {"id": "cleves_succession", "date": "1609-03-25", "type": "fait",
+   "texte": "Jean-Guillaume de Clèves-Juliers meurt sans héritier : Brandebourg et Neubourg se disputent ses duchés, l'empereur les fait saisir."},
+  {"id": "treve_douze_ans", "date": "1609-04-09", "type": "treve", "a": "esp", "b": "hol", "fin": "1621-04-09",
+   "nom": "trêve de Douze Ans", "texte": "À Anvers, l'Espagne et les Provinces-Unies signent la trêve de Douze Ans."},
+  {"id": "henri_iv_assassine", "date": "1610-05-14", "type": "fait",
+   "texte": "Henri IV est assassiné rue de la Ferronnerie. Marie de Médicis, régente, tient l'engagement de Juliers."},
+  {"id": "siege_juliers", "date": "1610-07-28", "type": "guerre", "camp_a": ["hol", "fra"], "camp_b": ["emp"],
+   "theatre": ["aixlachapelle", "cologne"], "motif": "succession de Clèves-Juliers",
+   "texte": "Maurice de Nassau, rejoint par un corps français, met le siège devant Juliers, tenue pour l'empereur."},
+  {"id": "prise_juliers", "date": "1610-09-01", "type": "paix", "camp_a": ["hol", "fra"], "camp_b": ["emp"],
+   "texte": "Juliers capitule : les princes possédants gardent les duchés."},
+  {"id": "guerre_kalmar", "date": "1611-04-04", "type": "guerre", "camp_a": ["dan"], "camp_b": ["sue"],
+   "motif": "la Laponie et les péages du Sund",
+   "texte": "Christian IV déclare la guerre à la Suède : c'est la guerre de Kalmar."},
+  {"id": "paix_knared", "date": "1613-01-20", "type": "paix", "camp_a": ["dan"], "camp_b": ["sue"],
+   "texte": "Paix de Knäred : la Suède rachètera Älvsborg pour un million de riksdalers."},
+  {"id": "guerre_montferrat", "date": "1614-09-01", "type": "guerre", "camp_a": ["esp"], "camp_b": ["sav"],
+   "theatre": ["asti", "verceil"], "motif": "succession de Montferrat",
+   "texte": "Le gouverneur de Milan entre en Piémont contre Charles-Emmanuel de Savoie, qui convoite le Montferrat."},
+  {"id": "xanten", "date": "1614-11-12", "type": "fait",
+   "texte": "Traité de Xanten : Clèves passe au Brandebourg, Juliers et Berg à Neubourg ; Espagnols et Hollandais gardent leurs garnisons."},
+  {"id": "paix_asti", "date": "1615-06-21", "type": "paix", "camp_a": ["esp"], "camp_b": ["sav"],
+   "texte": "Paix d'Asti : la Savoie désarme ; le sort du Montferrat est remis à l'arbitrage de l'empereur."}
+ ]
+}

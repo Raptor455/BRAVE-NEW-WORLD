@@ -1,12 +1,12 @@
 extends "res://tests/cas.gd"
 
 # Squelette de la simulation : déterminisme, sauvegarde complète,
-# commandes refusées sans effet, horloge à pas fixes avec pause.
+# commandes refusées sans effet (horloge : test_temps.gd).
 
 const Partie = preload("res://simulation/partie.gd")
 const Commande = preload("res://commandes/commande.gd")
 const Sauvegarde = preload("res://simulation/sauvegarde.gd")
-const Horloge = preload("res://simulation/horloge.gd")
+const Compagnie = preload("res://simulation/compagnie.gd")
 
 func _creation(joueur: String, tick: int, nom := "Compagnie de Picardie"):
 	return Commande.creer("creer_compagnie", joueur, tick,
@@ -29,7 +29,7 @@ func test_meme_graine_meme_partie() -> void:
 	var b := Partie.new(1607)
 	egal(_scenario(a, 0, 200), _scenario(b, 0, 200), "Tirages :")
 	egal(a.vers_dict(), b.vers_dict(), "État :")
-	egal(a.monde.compagnies.size(), 2, "Compagnies créées :")
+	egal(Compagnie.compagnies(a.monde).size(), 2, "Compagnies créées :")
 
 func test_sauvegarde_puis_reprise_identique() -> void:
 	var suivie := Partie.new(42)
@@ -73,21 +73,9 @@ func test_commande_invalide_sans_effet() -> void:
 	p.soumettre(_creation("j2", 0))
 	p.soumettre(_creation("j2", 0, "Deuxième"))
 	p.pas()
-	egal(p.monde.compagnies.size(), 1, "Une seule compagnie valable :")
+	egal(Compagnie.compagnies(p.monde).size(), 1, "Une seule compagnie valable :")
 	egal(p.journal.size(), 3, "Trois ordres traités :")
 	verifier(p.journal[0].refus != "" and p.journal[1].refus == "" and p.journal[2].refus != "", "Refus attendus")
-
-func test_horloge_pause_et_vitesses() -> void:
-	var h := Horloge.new()
-	egal(h.ecouler(1.0), 0, "En pause :")
-	h.en_pause = false
-	egal(h.ecouler(1.0), 24, "Vitesse 2, une seconde :")
-	h.choisir_vitesse(0)
-	egal(h.ecouler(1.0 / 6.0), 2, "Vitesse 1, un sixième de seconde :")
-	h.choisir_vitesse(9)
-	egal(h.vitesse, 4, "Vitesse bornée :")
-	egal(h.ecouler(60.0), Horloge.PAS_MAX_PAR_APPEL, "Gel rattrapé sans emballement :")
-	egal(Horloge.jour(48), 2.0, "48 pas :")
 
 func test_ordre_et_types_gardes_apres_reprise() -> void:
 	var p := Partie.new(3)
@@ -98,7 +86,7 @@ func test_ordre_et_types_gardes_apres_reprise() -> void:
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Rechargement : %s" % r.get("refus", ""))
 	if r.has("partie"):
-		egal(r.partie.monde.compagnies.keys(), p.monde.compagnies.keys(), "Ordre des compagnies :")
+		egal(Compagnie.compagnies(r.partie.monde).keys(), Compagnie.compagnies(p.monde).keys(), "Ordre des compagnies :")
 		egal(r.partie.vers_dict(), p.vers_dict(), "Entiers gardés :")
 
 func test_ordre_mal_forme_refuse() -> void:
@@ -106,7 +94,7 @@ func test_ordre_mal_forme_refuse() -> void:
 	p.soumettre(Commande.creer("creer_compagnie", "j1", 0, {"nom": 5, "couleurs": [1, 2], "lieu": "amiens"}))
 	p.soumettre(Commande.creer("creer_compagnie", "j2", 0, {"nom": "Bonne", "couleurs": [1, "#ffffff"], "lieu": "amiens"}))
 	p.pas()
-	egal(p.monde.compagnies.size(), 0, "Aucune compagnie :")
+	egal(Compagnie.compagnies(p.monde).size(), 0, "Aucune compagnie :")
 	verifier(p.journal.all(func(j): return j.refus != ""), "Deux refus")
 	var c := Commande.new()
 	verifier(c.charger({"type": "creer_compagnie"}) != "", "Commande incomplète refusée")
@@ -115,7 +103,7 @@ func test_joueur_fixe_par_la_partie() -> void:
 	var p := Partie.new(1)
 	p.soumettre(_creation("j_usurpe", 0), "j1")
 	p.pas()
-	egal(p.monde.compagnies.values()[0].joueur, "j1", "Joueur :")
+	egal(Compagnie.compagnies(p.monde).values()[0].joueur, "j1", "Joueur :")
 
 func test_types_et_domaines_gardes() -> void:
 	var p := Partie.new(5)

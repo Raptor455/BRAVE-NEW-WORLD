@@ -1,0 +1,79 @@
+extends "res://tests/cas.gd"
+
+# Écran Compagnie (affichage/ecrans/) : la création passe par une commande,
+# la table de lecture ne change pas l'état, et une ligne dont le domaine
+# n'est pas encore branché est grisée avec sa raison.
+
+const Pilote = preload("res://affichage/pilote.gd")
+const Table = preload("res://affichage/ecrans/compagnie_table.gd")
+const Ecran = preload("res://affichage/ecrans/compagnie.tscn")
+
+func test_table_quatre_rubriques() -> void:
+	var titres := []
+	for r in Table.RUBRIQUES:
+		titres.append(r.titre)
+	egal(titres, ["Troupe", "Contrats", "Caisse", "Renom"], "Rubriques :")
+
+func test_lieux_de_depart() -> void:
+	var lieux := Table.lieux_depart()
+	verifier(lieux.size() >= 10, "Trop peu de lieux de départ : %d" % lieux.size())
+	var ids := lieux.map(func(l): return l.id)
+	verifier(Table.LIEU_DEFAUT in ids, "Amiens absent des lieux de départ")
+	verifier(not ("lima" in ids), "Lima n'est pas en Europe")
+
+func test_sans_compagnie_rien_a_lire() -> void:
+	var p := Pilote.new(3)
+	p.demarrer(false)
+	var v := Table.lire(p.partie.monde, p.joueur)
+	verifier(v.compagnie.is_empty(), "Compagnie inattendue")
+	egal(v.rubriques.size(), 0, "Rubriques sans compagnie :")
+
+func test_lecture_sans_ecriture_et_grises() -> void:
+	var p := Pilote.new(4)
+	p.demarrer(false)
+	egal(p.lever_compagnie({"nom": "Bande noire", "couleurs": ["#1b1b1b", "#f2d16b"], "lieu": "milan"}), "", "Refus :")
+	var avant: Dictionary = p.partie.vers_dict()
+	var v := Table.lire(p.partie.monde, p.joueur)
+	egal(p.partie.vers_dict(), avant, "État après lecture :")
+	egal(v.compagnie.nom, "Bande noire", "Nom :")
+	egal(v.rubriques.size(), 4, "Rubriques :")
+	var lieu: Dictionary = v.rubriques[0].lignes[0]
+	egal([lieu.libelle, lieu.texte, lieu.grise], ["Lieu", "Milan", false], "Ligne du lieu :")
+	var grises := 0
+	for r in v.rubriques:
+		for l in r.lignes:
+			if l.grise:
+				grises += 1
+				egal(l.texte, Table.T.vide, "Valeur grisée de %s :" % l.libelle)
+				verifier(l.aide.begins_with("Pas encore en jeu"), "Raison absente pour %s" % l.libelle)
+	# Tous les domaines de l'écran fournissent vue_compagnie depuis le temps 2 de la compagnie.
+	egal(grises, 0, "Lignes grisées :")
+	var o: Dictionary = v.rubriques[1].offres
+	egal(o.titre, "Offres à Milan", "Titre des offres :")
+
+func test_formats() -> void:
+	egal(Table.formater(12, "or"), "12 or", "Or :")
+	egal(Table.formater(7, "jours"), "7 jours", "Jours :")
+	egal(Table.formater(null, "or"), "—", "Absent :")
+	egal(Table.formater(["Quartier-maître"], "liste"), "Quartier-maître", "Liste :")
+	egal(Table.formater({"France": 12, "Espagne": -3}, "par_pays"), "France +12\nEspagne -3", "Faveur :")
+
+func test_creation_par_le_formulaire() -> void:
+	var p := Pilote.new(5)
+	p.demarrer(false)
+	var e = Ecran.instantiate()
+	e.pilote = p
+	Engine.get_main_loop().root.add_child(e)
+	verifier(e.champ_nom != null, "Formulaire de création absent")
+	egal(e.onglets.size(), 4, "Onglets :")
+	e.champ_nom.text = "  "
+	verifier(e.lever_compagnie() != "", "Un nom vide doit être refusé")
+	e.champ_nom.text = "Compagnie du Dauphin"
+	e.choix_fond.select(2)
+	egal(e.lever_compagnie(), "", "Refus :")
+	var c: Dictionary = Table.lire(p.partie.monde, p.joueur).compagnie
+	egal(c.get("nom"), "Compagnie du Dauphin", "Compagnie levée :")
+	egal(c.get("couleurs"), ["#9b1c1c", "#f2d16b"], "Couleurs :")
+	egal(c.get("lieu"), "amiens", "Lieu par défaut :")
+	egal(e.titre.text, "Compagnie du Dauphin", "Titre du volet :")
+	e.free()
