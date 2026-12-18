@@ -3,6 +3,7 @@ extends "res://tests/cas.gd"
 # Fiche de position (calques/15_position.gd) : clic dans le vide sur la carte.
 
 const Position = preload("res://affichage/calques/15_position.gd")
+const Etapes = preload("res://affichage/calques/70_etapes.gd")
 const Carte = preload("res://terrain.gd")
 const Pilote = preload("res://affichage/pilote.gd")
 
@@ -35,6 +36,22 @@ func test_fiche_sans_ecriture() -> void:
 	egal(p.partie.vers_dict(), avant, "État inchangé :")
 	c.fermer()
 	verifier(c.examen.is_empty(), "Fiche fermée")
+	c.free()
+	t.fond.free()
+	t.free()
+
+func test_etapes_cercles() -> void:
+	egal(Etapes.intervalle(57.3), 50.0, "Cercles sous 57 km :")
+	egal(Etapes.intervalle(172.0 / 3.0), 50.0, "Zoom ×3 :")
+	egal(Etapes.intervalle(172.0 / 0.5), 200.0, "Zoom ×0,5 :")
+	var t := Carte.new()
+	var p := Pilote.new(1607)
+	p.demarrer()
+	var c = Etapes.new()
+	c.terrain = t
+	c.pilote = p
+	egal(c.basculer(), Etapes.T.etapes_sans_armee, "Sans armée choisie :")
+	verifier(not c.actif, "Étapes éteintes")
 	c.free()
 	t.fond.free()
 	t.free()
