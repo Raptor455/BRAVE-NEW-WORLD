@@ -30,7 +30,7 @@ var mode: String:
 	get:
 		return "couronne" if Couronne.puissance_du_joueur(partie.monde, joueur) != "" else "compagnie"
 	set(_v):
-		pass
+		push_error("pilote.mode se lit dans l'état : prendre une couronne (prendre_couronne)")
 
 func _init(g: int = 1607) -> void:
 	graine = g
@@ -42,6 +42,8 @@ func partie_engagee() -> bool:
 		or not Lecture.compagnie_du_joueur(partie.monde, joueur).is_empty()
 
 # Remplace la partie par une partie neuve de 1607, en pause (écran de départ).
+# Même graine : le scénario de 1607 repart à l'identique. En solo seulement :
+# une partie à plusieurs se remplacera par le serveur qui fait foi.
 func nouvelle_partie() -> void:
 	partie = Partie.new(graine)
 	horloge = Horloge.new()

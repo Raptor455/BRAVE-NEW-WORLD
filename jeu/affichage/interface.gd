@@ -29,6 +29,7 @@ var avis: Label
 var _fin_avis := 0.0
 var _clic_vitesse := -1.0   # abscisse du dernier clic dans le bouton des vitesses
 var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
+var _couronne := ""   # puissance jouée en mode pays, pour son écu
 var _actifs := {}   # boutons toujours actifs (pause, vitesse, zoom)
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
@@ -127,8 +128,9 @@ func _draw() -> void:
 func montrer(e: Dictionary) -> void:
 	if e.get("mode", mode) != mode:
 		changer_mode(str(e.mode))
+	_couronne = str(e.get("couronne", ""))
 	var c: Dictionary = e.compagnie
-	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", "")]
+	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", ""), _couronne]
 	if _vu.get("cle") != cle:
 		_vu["cle"] = cle
 		_styles(c, e.pause, e.vitesse, str(e.get("nom_du_camp", "")))
@@ -171,7 +173,8 @@ func _styles(c: Dictionary, pause: bool, vitesse: int, camp := "") -> void:
 	nom.text = (camp if camp != "" else T.sans_compagnie) if c.is_empty() else c.nom
 	nom.tooltip_text = nom.text
 	rang.text = T.rang_couronne if c.is_empty() and camp != "" else T.rang_compagnie
-	blason.icon = H.ecu(H.CASE, H.CUIVRE) if c.is_empty() else H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1]))
+	blason.icon = H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1])) if not c.is_empty() \
+		else H.blason(_couronne) if _couronne != "" else H.ecu(H.CASE, H.CUIVRE)
 	H.allumer(boutons.pause, pause)
 	boutons.pause.tooltip_text = T.pause_aide % (T.reprendre if pause else T.pause)
 	allure.text = T.en_pause if pause else T.en_marche

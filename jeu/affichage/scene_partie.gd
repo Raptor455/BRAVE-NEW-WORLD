@@ -29,7 +29,7 @@ var _appui := Vector2.INF   # où le bouton gauche a été pressé (un clic, pas
 var _pions_lus := -1000
 var _camp_vu := ""   # dernier camp du joueur (compagnie ou couronne) sur lequel la carte s'est centrée
 var _partie_vue = null   # partie affichée : une nouvelle partie ou un chargement remet la scène à zéro
-const ZOOM_COURONNE := 1.1
+const ZOOM_COURONNE := 3.0   # cadrage de la V250 sur la capitale (« Campagne ×3,0 »)
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
 var _batailles_vues := {}  # clés des batailles déjà annoncées
@@ -102,6 +102,7 @@ func rafraichir() -> void:
 		"vitesse": pilote.vitesse(),
 		"secondes_par_jour": pilote.secondes_par_jour(),
 		"mode": pilote.mode,
+		"couronne": camp if pilote.mode == "couronne" else "",
 	})
 	# L'avis du bas passe à droite du volet d'un écran ouvert.
 	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0

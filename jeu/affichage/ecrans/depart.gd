@@ -14,6 +14,8 @@ const H = preload("res://affichage/theme.gd")
 const TD = preload("res://affichage/textes_depart.gd")
 const T = TD.T
 const Depart = preload("res://simulation/depart.gd")
+const Donnees = preload("res://simulation/donnees.gd")
+const Lecture = preload("res://affichage/lecture.gd")
 
 const OR := H.OR
 const BORD := H.CUIVRE
@@ -45,11 +47,14 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if pilote != null:
 		var p: String = pilote.Couronne.puissance_du_joueur(pilote.partie.monde, pilote.joueur)
-		if TD.CAPITALES.has(p):
+		if TD.RANGS.has(p):
 			pays = p
 		elif pilote.partie_engagee():
 			mode = "capitaine"
 		difficulte = Depart.difficulte(pilote.partie.monde)
+
+static func puissance(k: String) -> Dictionary:
+	return Donnees.lire("puissances").get("puissances", {}).get(k, {})
 
 # ---- Choix ----
 
@@ -132,7 +137,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var choix := MODES.filter(func(m): return m != "quebec" or QUEBEC_PRET)
 		agir("mode:" + choix[posmod(choix.find(mode) + (-1 if e.shift_pressed else 1), choix.size())])
 	elif e.keycode in [KEY_UP, KEY_DOWN] and mode == "couronne":
-		var k := TD.CAPITALES.keys()
+		var k := TD.RANGS.keys()
 		agir("pays:" + k[posmod(k.find(pays) + (-1 if e.keycode == KEY_UP else 1), k.size())])
 	elif e.keycode in [KEY_LEFT, KEY_RIGHT]:
 		var k := Depart.NIVEAUX
@@ -210,7 +215,7 @@ func couronnes() -> void:
 	mot(154, 241, T.choisir, 360, 15, OR, "gras")
 	mot(494, 241, T.tresor, 90, 14, PALE, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
 	var i := 0
-	for k in TD.CAPITALES:
+	for k in TD.RANGS:
 		var cle: String = "pays:" + k
 		var r := Rect2(151, 257 + 87 * i, 447, 78)
 		var y := r.position.y
@@ -218,17 +223,17 @@ func couronnes() -> void:
 		boite(r, ACTIF if k == pays else FOND if cle == survol else NUIT, OR if k == pays or cle == survol else FILET)
 		if k == pays:
 			draw_rect(Rect2(r.position.x + 2, y + 7, 3, 64), OR)
-		draw_texture_rect(blason(k), Rect2(169, y + 9, 52, 59), false)
-		mot(236, y + 32, TD.NOMS[k], 226, 22, OR if k == pays else TEXTE, "titre")
+		draw_texture_rect(H.blason(k), Rect2(169, y + 9, 52, 59), false)
+		mot(236, y + 32, str(puissance(k).get("nom", k)), 226, 22, OR if k == pays else TEXTE, "titre")
 		mot(236, y + 58, TD.RANGS[k][0], 239, 16, PALE)
-		mot(479, y + 45, T.or % TD.RANGS[k][1], 96, 19, TEXTE, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
+		mot(479, y + 45, T.or % int(puissance(k).get("tresor", 0)), 96, 19, TEXTE, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
 		i += 1
 	gravure()
 	var ligne: Array = TD.RANGS[pays]
-	mot(660, 458, T.date % TD.CAPITALES[pays].to_upper(), 438, 14, OR, "gras")
-	mot(1091, 458, ligne[2], 349, 16, PALE, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
-	mot(659, 496, ligne[3], 777, 28, TEXTE, "titre")
-	paragraphe(660, 529, ligne[4], 775, 18)
+	mot(660, 458, T.date % str(Lecture.lieu(str(puissance(pays).get("capitale", ""))).get("nom", "")).to_upper(), 438, 14, OR, "gras")
+	mot(1091, 458, ligne[1], 349, 16, PALE, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
+	mot(659, 496, ligne[2], 777, 28, TEXTE, "titre")
+	paragraphe(660, 529, ligne[3], 775, 18)
 	choix_difficulte()
 
 func compagnie() -> void:
@@ -257,7 +262,7 @@ func choix_difficulte() -> void:
 
 func confirmation() -> void:
 	zones.clear()
-	var libelle: String = T.creer_capitaine if mode == "capitaine" else T.jouer % TD.NOMS[pays]
+	var libelle: String = T.creer_capitaine if mode == "capitaine" else T.jouer % str(puissance(pays).get("nom", pays))
 	mot(154, 756, T.question, 745, 21, OR, "titre")
 	mot(154, 785, T.detail, 763, 16, PALE)
 	bouton(Rect2(950, 742, 179, 50), "retour", T.annuler, false, 16)
@@ -299,31 +304,3 @@ static func illustration(fichier: String) -> Texture2D:
 				break
 	_images[fichier] = tex
 	return tex
-
-# Écus des cinq puissances, dessinés comme dans la V250.
-static func blason(cle: String) -> Texture2D:
-	var g = H.gravure()
-	if cle == "fra":
-		return g.ecu()
-	var id := "ecu79_" + cle
-	if g.images.has(id):
-		return g.images[id]
-	var motif := ""
-	var fond := "#a13630"
-	match cle:
-		"ang":
-			fond = "#f9ead0"
-			motif = '<path stroke="#ac222b" stroke-width="10" d="M32 12V62M10 33H54"/>'
-		"esp":
-			motif = '<path fill="#fed17a" d="M17 47V26H21V21H25V26H29V17H35V26H39V21H43V26H47V47Z"/><path fill="#7f2527" d="M27 47V39A5 5 0 0 1 37 39V47Z"/>'
-		"hol":
-			fond = "#da7a34"
-			motif = '<path fill="#fff2cb" d="M9 28H55V42H9Z"/><path fill="#224483" d="M10 42H54Q52 56 32 65Q12 56 10 42"/>'
-		"por":
-			fond = "#f8e9c9"
-			motif = '<path fill="none" stroke="#ab282c" stroke-width="5" d="M12 19Q24 19 32 13Q40 19 52 19L50 42Q49 54 32 62Q15 54 14 42Z"/>'
-			for p in ["32 24", "22 35", "32 35", "42 35", "32 46"]:
-				motif += '<path transform="translate(' + p + ')" fill="#163d79" d="M-4 -5H4V1Q4 4 0 5Q-4 4 -4 1Z"/>'
-	var corps := '<path fill="#102536" stroke="#edbd75" stroke-width="2" d="M5 12Q23 14 32 5Q41 14 59 12L57 43Q56 60 32 69Q8 60 7 43Z"/>'
-	corps += '<path fill="' + fond + '" stroke="#f7dc99" d="M9 16Q24 17 32 10Q40 17 55 16L53 43Q52 57 32 65Q12 57 11 43Z"/>'
-	return g.planche(id, 64, 72, corps + motif)

@@ -38,17 +38,15 @@ const T := {
 	"annuler": "Annuler   ·   Échap",
 	"jouer": "Jouer   ·   %s",
 	"creer_capitaine": "Créer le capitaine",
-	"debut_couronne": "Vous gouvernez %s. Espace lance le temps, G ouvre le Gouvernement, F1 l'aide.",
+	"debut_couronne": "%s : à vous de gouverner. Espace lance le temps, G ouvre le Gouvernement, F1 l'aide.",
 }
 
-# Registre initial du scénario 1607 (blocs 100 et 101) : souverain, trésor,
-# chef de guerre, titre et accroche, comme dans la V250.
+# Textes de la V250 pour chaque puissance : souverain, chef de guerre, titre et
+# accroche. Nom, capitale et trésor se lisent dans donnees/1607/puissances.json.
 const RANGS := {
-	"fra": ["Henri IV", 700, "Sully", "De l’Acadie au Saint-Laurent", "Consolidez les finances de la France. À Port-Royal, Champlain cherche un appui pour s’établir sur le Saint-Laurent."],
-	"ang": ["Jacques Ier", 600, "Horace Vere", "Les colons de Jamestown", "La paix de Londres laisse le champ libre en Virginie. Soutenez les colons de Jamestown et négociez avec les Powhatans."],
-	"esp": ["Philippe III", 900, "Ambrogio Spinola", "La trêve de Flandre", "Les convois d’argent des Indes financent votre empire. Profitez du cessez-le-feu avec les Provinces-Unies pour ménager le trésor."],
-	"hol": ["Maurice de Nassau", 800, "Maurice de Nassau", "Les marchands d’Amsterdam", "Négociez la paix avec l’Espagne ou gardez vos troupes en Flandre. En mer, ouvrez de nouveaux débouchés aux marchands."],
-	"por": ["Philippe II de Portugal", 450, "Cristóvão de Moura", "Les routes du sucre", "Sous le même roi que l’Espagne, Lisbonne conserve ses flottes et ses comptoirs. Protégez les cargaisons de sucre venues du Brésil."],
+	"fra": ["Henri IV", "Sully", "De l’Acadie au Saint-Laurent", "Consolidez les finances de la France. À Port-Royal, Champlain cherche un appui pour s’établir sur le Saint-Laurent."],
+	"ang": ["Jacques Ier", "Horace Vere", "Les colons de Jamestown", "La paix de Londres laisse le champ libre en Virginie. Soutenez les colons de Jamestown et négociez avec les Powhatans."],
+	"esp": ["Philippe III", "Ambrogio Spinola", "La trêve de Flandre", "Les convois d’argent des Indes financent votre empire. Profitez du cessez-le-feu avec les Provinces-Unies pour ménager le trésor."],
+	"hol": ["Maurice de Nassau", "Maurice de Nassau", "Les marchands d’Amsterdam", "Négociez la paix avec l’Espagne ou gardez vos troupes en Flandre. En mer, ouvrez de nouveaux débouchés aux marchands."],
+	"por": ["Philippe II de Portugal", "Cristóvão de Moura", "Les routes du sucre", "Sous le même roi que l’Espagne, Lisbonne conserve ses flottes et ses comptoirs. Protégez les cargaisons de sucre venues du Brésil."],
 }
-const NOMS := {"fra": "France", "ang": "Angleterre", "esp": "Espagne", "hol": "Provinces-Unies", "por": "Portugal"}
-const CAPITALES := {"fra": "paris", "ang": "londres", "esp": "madrid", "hol": "amsterdam", "por": "lisbonne"}

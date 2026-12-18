@@ -86,6 +86,35 @@ static func ecu(fond: Color, filet: Color) -> Texture2D:
 		return g.images[cle]
 	return g.planche(cle, 64, 72, '<path fill="#162539" stroke="#d9ac61" stroke-width="2" d="%s"/><path fill="#%s" stroke="#%s" stroke-width="3" d="%s"/><path fill="#00000030" d="M32 11Q40 17 54 17L52 43Q51 56 32 64Z"/>' % [ECU, fond.to_html(false), filet.to_html(false), ECU_DEDANS])
 
+# Écus des cinq puissances jouables, dessinés comme dans la V250 (depart.gd) ;
+# les autres camps reçoivent un écu neutre.
+static func blason(cle: String) -> Texture2D:
+	var g = gravure()
+	if cle == "fra":
+		return g.ecu()
+	var id := "ecu79_" + cle
+	if g.images.has(id):
+		return g.images[id]
+	var motif := ""
+	var fond := "#a13630"
+	match cle:
+		"ang":
+			fond = "#f9ead0"
+			motif = '<path stroke="#ac222b" stroke-width="10" d="M32 12V62M10 33H54"/>'
+		"esp":
+			motif = '<path fill="#fed17a" d="M17 47V26H21V21H25V26H29V17H35V26H39V21H43V26H47V47Z"/><path fill="#7f2527" d="M27 47V39A5 5 0 0 1 37 39V47Z"/>'
+		"hol":
+			fond = "#da7a34"
+			motif = '<path fill="#fff2cb" d="M9 28H55V42H9Z"/><path fill="#224483" d="M10 42H54Q52 56 32 65Q12 56 10 42"/>'
+		"por":
+			fond = "#f8e9c9"
+			motif = '<path fill="none" stroke="#ab282c" stroke-width="5" d="M12 19Q24 19 32 13Q40 19 52 19L50 42Q49 54 32 62Q15 54 14 42Z"/>'
+			for p in ["32 24", "22 35", "32 35", "42 35", "32 46"]:
+				motif += '<path transform="translate(' + p + ')" fill="#163d79" d="M-4 -5H4V1Q4 4 0 5Q-4 4 -4 1Z"/>'
+	var corps := '<path fill="#102536" stroke="#edbd75" stroke-width="2" d="M5 12Q23 14 32 5Q41 14 59 12L57 43Q56 60 32 69Q8 60 7 43Z"/>'
+	corps += '<path fill="' + fond + '" stroke="#f7dc99" d="M9 16Q24 17 32 10Q40 17 55 16L53 43Q52 57 32 65Q12 57 11 43Z"/>'
+	return g.planche(id, 64, 72, corps + motif)
+
 static func boussole() -> Texture2D:
 	return gravure().boussole()
 
