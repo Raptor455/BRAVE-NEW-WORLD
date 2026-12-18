@@ -29,7 +29,7 @@ const T := {
 	"carte": "Carte",
 	"carte_aide": "Vues de carte : relief, pays, routes, mesure, cadrages (M change le mode)",
 	"loupe": "Loupe",
-	"loupe_aide": "Chercher un lieu (Ctrl+F) : bientôt",
+	"loupe_aide": "Trouver un lieu (Ctrl+F)",
 	"moins_aide": "Dézoomer (−)",
 	"plus_aide": "Zoomer (+)",
 	"compagnie_creee": "Compagnie « %s » levée à %s",

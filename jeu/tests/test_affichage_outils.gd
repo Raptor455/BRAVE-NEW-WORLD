@@ -1,12 +1,29 @@
 extends "res://tests/cas.gd"
 
-# Outils de carte (AF-7) : mode de carte, routes, mesure et échelle
-# (calques/80_outils.gd), écran Vues.
+# Outils de carte (AF-7) : noms des pays (calques/30_pays.gd), mode de carte,
+# routes, mesure et échelle (calques/80_outils.gd), écrans Vues et Chercher.
 # Rien de tout cela ne touche l'état du jeu.
 
 const Outils = preload("res://affichage/calques/80_outils.gd")
+const Pays = preload("res://affichage/calques/30_pays.gd")
+const Chercher = preload("res://affichage/ecrans/chercher.gd")
 const Carte = preload("res://terrain.gd")
 const Pilote = preload("res://affichage/pilote.gd")
+
+func test_recherche_sans_accents() -> void:
+	egal(Chercher.simple("  Évreux "), "evreux", "Accents et casse :")
+	egal(Chercher.simple("Saint-Malo"), "saint malo", "Tiret :")
+	egal(Chercher.simple("Córdoba Logroño Cœur"), "cordoba logrono coeur", "Accents étrangers et ligature :")
+	var liste := Chercher.entrees()
+	verifier(liste.size() > 1000, "Lieux de 1607 et localités d'Europe attendus, %d trouvés" % liste.size())
+	var r := Chercher.chercher("evreux", liste)
+	egal(r.map(func(e): return e.nom).slice(0, 1), ["Évreux"], "Évreux trouvé par « evreux » :")
+	r = Chercher.chercher("pari", liste)
+	egal(r[0].nom if not r.is_empty() else "", "Paris", "Paris d'abord pour « pari » :")
+	r = Chercher.chercher("quebec", liste)
+	verifier(r.any(func(e): return e.nom == "Québec"), "Québec trouvé par « quebec »")
+	verifier(r.size() <= Chercher.MAX, "Au plus %d réponses" % Chercher.MAX)
+	egal(Chercher.chercher("   ", liste), [], "Rien sans texte :")
 
 func test_echelle_nommee() -> void:
 	egal(Outils.intervalle(73.0), 50.0, "Règle sous 73 km :")
@@ -54,3 +71,8 @@ func test_modes_routes_mesure_sans_ecriture() -> void:
 	o.free()
 	t.fond.free()
 	t.free()
+
+func test_noms_des_pays_ancres() -> void:
+	verifier(Pays.ANCRES.has("fra") and Pays.TAILLES.fra >= 20, "France en grandes lettres")
+	for id in Pays.ANCRES:
+		verifier(Pays.TAILLES.has(id), "Corps manquant : %s" % id)
