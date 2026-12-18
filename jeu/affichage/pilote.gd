@@ -7,6 +7,7 @@ extends RefCounted
 const Partie = preload("res://simulation/partie.gd")
 const Horloge = preload("res://simulation/horloge.gd")
 const Commande = preload("res://commandes/commande.gd")
+const Registre = preload("res://commandes/registre.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Temps = preload("res://simulation/temps.gd")
 
@@ -101,6 +102,17 @@ func envoyer(type: String, donnees: Dictionary) -> String:
 		dernier_refus = refus_recent()
 	return dernier_refus
 
+
+# Comme envoyer, mais rend tout de suite le refus que la règle opposerait
+# à cet ordre maintenant (lecture seule), sans attendre le pas suivant.
+func essayer(type: String, donnees: Dictionary) -> String:
+	var r = Registre.regle(type)
+	if r != null:
+		var avant = r.refus(partie.monde, Commande.creer(type, joueur, partie.monde.tick, donnees))
+		if avant == null or str(avant) != "":
+			dernier_refus = str(avant) if avant != null else "?"
+			return dernier_refus
+	return envoyer(type, donnees)
 
 # Refus du dernier ordre de ce joueur, ou "" s'il a été appliqué.
 func refus_recent() -> String:

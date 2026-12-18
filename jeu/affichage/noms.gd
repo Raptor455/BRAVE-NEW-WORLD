@@ -41,6 +41,8 @@ func _draw() -> void:
 		for z in pions.zones():
 			if z.has("boite"):
 				occupe.append(z.boite)
+		for b in pions.boites_mer():
+			occupe.append(b)
 	var ecran := Rect2(-80, -20, 1760, 940)
 	for n in Lecture.noms_de_lieux():
 		var r: int = n.rang

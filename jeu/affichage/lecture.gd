@@ -20,6 +20,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Sieges = preload("res://simulation/sieges.gd")
 const Bataille = preload("res://simulation/bataille.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const Mer = preload("res://simulation/mer.gd")
 const T = preload("res://affichage/textes.gd").T
 const CouronnesLecture = preload("res://affichage/ecrans/couronnes_lecture.gd")
 
@@ -134,7 +135,7 @@ static func pions(monde) -> Array:
 	ids.sort()
 	for id in ids:
 		var a: Dictionary = Troupes.armee(monde, id)
-		if a.get("place", false):
+		if a.get("place", false) or Mer.a_bord(monde, id) != "":
 			continue
 		var p := position_armee(monde, id)
 		if p == Vector2.INF:
@@ -248,3 +249,82 @@ static func _lieu_bataille(monde, inst: Dictionary) -> String:
 			if not l.is_empty():
 				return str(l.nom)
 	return ""
+
+# ---- Mer : flottes, tempêtes, ordres donnés sur la carte ----
+
+# Kilomètres de la simulation (Carte.km) vers la carte, et retour.
+static func depuis_km(x: float, y: float) -> Vector2:
+	var ll: Array = Carte.lon_lat(x, y)
+	return vers_carte(ll[0], ll[1])
+
+static func en_km(p: Vector2) -> Array:
+	return Carte.km(p.x / 90.0 + 2.35, 48.86 - p.y / 111.195)
+
+# Flottes à dessiner : [{id, camp, nom, p, navires, troupes, chemin, fond, bord}].
+# « chemin » : les points qui restent à parcourir, sur la carte.
+static func flottes(monde) -> Array:
+	var liste := []
+	var toutes: Dictionary = Mer.flottes(monde)
+	var ids := toutes.keys()
+	ids.sort()
+	for id in ids:
+		var f: Dictionary = toutes[id]
+		var n := 0
+		for k in f.navires:
+			n += int(f.navires[k])
+		var co := couleurs_du_camp(monde, str(f.camp))
+		var hommes := 0
+		for a in f.bord:
+			hommes += int(Troupes.effectif(monde, a))
+		liste.append({
+			"id": id, "camp": str(f.camp), "nom": str(f.nom), "p": depuis_km(f.x, f.y),
+			"navires": n, "troupes": hommes, "port": str(lieu(str(f.port)).get("nom", "")),
+			"vers": str(lieu(str(f.vers)).get("nom", "")),
+			"chemin": f.chemin.map(func(q): return depuis_km(q[0], q[1])),
+			"fond": co[0], "bord": co[1],
+		})
+	return liste
+
+# Tempêtes : [{p, r}], rayon en unités de la carte (environ un kilomètre).
+static func tempetes(monde) -> Array:
+	return Mer.tempetes(monde).map(func(t): return {"p": depuis_km(t.x, t.y), "r": float(t.rayon)})
+
+# Lieu le plus proche d'un point de la carte, à moins de « rayon » unités, "" sinon.
+# port : seulement les lieux où une flotte peut mouiller.
+static func lieu_proche(p: Vector2, rayon: float, port := false) -> String:
+	var meilleur := ""
+	for id in Carte.ids():
+		if port and Mer.Grille.mouillage(id).is_empty():
+			continue
+		var l := lieu(id)
+		if l.is_empty():
+			continue
+		var d: float = l.p.distance_to(p)
+		if d < rayon:
+			rayon = d
+			meilleur = id
+	return meilleur
+
+# Ce que vise un clic droit pour une flotte : un port proche, sinon le point en mer.
+static func but_en_mer(p: Vector2, rayon: float) -> Dictionary:
+	var port := lieu_proche(p, rayon, true)
+	if port != "":
+		return {"port": port}
+	var xy := en_km(p)
+	return {"x": xy[0], "y": xy[1]}
+
+# Ports à chantier les plus proches de la compagnie (ou du camp), pour armer des navires.
+static func chantiers_proches(monde, camp: String, combien := 2) -> Array:
+	var depuis := Vector2.INF
+	var c: Dictionary = compagnies(monde).get(camp, {})
+	if not c.is_empty():
+		depuis = lieu(str(c.get("lieu", ""))).get("p", Vector2.INF)
+	if depuis == Vector2.INF:
+		return []
+	var ports := []
+	for id in Carte.ids():
+		var l := Carte.lieu(id)
+		if bool(l.get("port", false)) and int(l.get("taille", 0)) >= 2 and not Mer.Grille.mouillage(id).is_empty():
+			ports.append([lieu(id).get("p", Vector2.INF).distance_to(depuis), id])
+	ports.sort()
+	return ports.slice(0, combien).map(func(x): return x[1])
