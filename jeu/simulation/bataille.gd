@@ -23,6 +23,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Ordres = preload("res://simulation/bataille_ordres.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -88,7 +89,9 @@ static func pas(monde) -> void:
 		for aid in inst.ids[0] + inst.ids[1]:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
-		if avancer(inst, PAS_PAR_TOUR):
+		# Une bataille commandée par le joueur avance au pas du regard (temps réel à ×1).
+		var n := Ordres.PAS_COMMANDE if Ordres.commande(inst, 0) or Ordres.commande(inst, 1) else PAS_PAR_TOUR
+		if avancer(inst, n):
 			e.en_cours.erase(inst)
 			conclure(monde, inst)
 	if not e.has("repos"):
@@ -111,6 +114,13 @@ static func pas(monde) -> void:
 
 static func en_cours(monde) -> Array:
 	return monde.etat["bataille"].get("en_cours", [])
+
+# La bataille où se bat l'armée aid ({} sinon).
+static func de_l_armee(monde, aid: String) -> Dictionary:
+	for inst in en_cours(monde):
+		if aid in inst.ids[0] or aid in inst.ids[1]:
+			return inst
+	return {}
 
 static func engagee(monde, aid: String) -> bool:
 	for inst in en_cours(monde):
@@ -171,7 +181,8 @@ static func avancer(inst: Dictionary, n: int) -> bool:
 			break
 		if int(inst.n) % 10 == 0:
 			for camp in 2:
-				Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
+				if not Ordres.commande(inst, camp):
+					Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
 		Auto.P.pas(b, Auto.PAS)
 		inst.n = int(inst.n) + 1
 	_sans_cache(b)

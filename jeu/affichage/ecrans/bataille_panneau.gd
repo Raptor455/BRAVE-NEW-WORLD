@@ -13,7 +13,8 @@ const NUIT := Color("0f222a")
 const CUIVRE := Color("c9a24a")
 const IVOIRE := Color("f1e2c0")
 const PALE := Color("8fa3a0")
-const LIGNES := 12
+const LIGNES := 8
+const Commande = preload("res://affichage/ecrans/bataille_commande.gd")
 const MINI_K := 0.086
 
 var ecran: Control
@@ -77,8 +78,34 @@ func _draw() -> void:
 			draw_rect(j, Color("3a5258"), false, 1.0)
 		zones[cle] = r
 	if regs.size() > LIGNES:
-		mot(Vector2(18, 70 + LIGNES * 34 + 20), T.autres % (regs.size() - LIGNES), 14, PALE)
+		mot(Vector2(18, 70 + LIGNES * 34 + 16), T.autres % (regs.size() - LIGNES), 14, PALE)
+	if ecran.commande_en_cours():
+		_ordres()
 	_minicarte()
+
+# Formations, postures et modes de feu : grisés sans sélection.
+func _ordres() -> void:
+	var y0 := 70.0 + LIGNES * 34 + 46
+	mot(Vector2(18, y0), T.ordres, 14, CUIVRE)
+	var vide: bool = ecran.selection.is_empty()
+	for i in Commande.BOUTONS.size():
+		var r := Rect2(16 + (i % 3) * 96, y0 + 10 + (i / 3) * 33, 92, 29)
+		var cle := "o:%d" % i
+		draw_rect(r, Color("0b1a20") if vide else (Color("1f4350") if survol == cle else Color("142d35")))
+		draw_rect(r, Color("3a5258"), false, 1.0)
+		mot(r.position + Vector2(0, 20), Commande.BOUTONS[i][2], 13, PALE if vide else IVOIRE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if not vide:
+			zones[cle] = r
+
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var cle := cle_sous(e.position)
+	if cle.begins_with("g:") and ecran.commande_en_cours():
+		ecran.cmd.choisir([cle.substr(2).to_int()], e.shift_pressed)
+	elif cle.begins_with("o:"):
+		ecran.cmd.bouton(cle.substr(2).to_int())
+	accept_event()
 
 func _minicarte() -> void:
 	var m := cadre_mini()
