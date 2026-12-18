@@ -37,9 +37,6 @@ func _ready() -> void:
 	if is_inside_tree():
 		get_window().theme = H.theme()
 
-func _exit_tree() -> void:
-	if get_window() != null and get_window().theme == H.theme():
-		get_window().theme = null
 	# Le décor est dessiné par _draw ; ces deux panneaux vides arrêtent les clics.
 	for r in [Rect2(0, 0, 1600, HAUT), ECRIN_CARTE]:
 		var arret := Panel.new()
@@ -94,6 +91,10 @@ func _exit_tree() -> void:
 	avis = _texte(17, H.IVOIRE, "texte", Rect2(20, 840, 900, 36))
 	avis.add_theme_stylebox_override("normal", H.boite(H.ARDOISE, H.CUIVRE, 5, true))
 	avis.visible = false
+
+func _exit_tree() -> void:
+	if get_window() != null and get_window().theme == H.theme():
+		get_window().theme = null
 
 # Décor de la barre (filets, cartouche de la date) et du coin de carte (écrin, boussole).
 func _draw() -> void:
