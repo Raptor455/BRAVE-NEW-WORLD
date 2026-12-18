@@ -31,11 +31,20 @@ func _rencontre() -> Array:
 					return [p, str(aid)]
 	return [p, ""]
 
+# Une seconde de bataille commandée, comme le pilote au temps réel : les ordres
+# du moment, puis la bataille seule, la campagne restant arrêtée.
+func _seconde(p) -> void:
+	p.partie.appliquer_file()
+	Bataille.pas_commandees(p.partie.monde)
+
 func _finir(p) -> Dictionary:
 	var m = p.partie.monde
 	var n := 0
 	while not Bataille.en_cours(m).is_empty() and n < 20000:
-		p.partie.pas()
+		if Bataille.une_commandee(m):
+			_seconde(p)
+		else:
+			p.partie.pas()
 		n += 1
 	return Bataille.journal(m)[-1]
 
@@ -67,22 +76,22 @@ func test_commandement_et_refus() -> void:
 	var esp := str(inst.ids[1 - camp][0])
 	verifier(p.essayer("ordonner_bataille", {"armee": esp, "ordre": "halte", "regs": _regs(inst, 1 - camp)}) == Ordres.Types.Textes.PAS_A_VOUS,
 		"On ne commande pas l'armée espagnole")
-	p.partie.pas()
+	_seconde(p)
 	var t0 := float(inst.b.temps)
-	p.partie.pas()
-	verifier(is_equal_approx(float(inst.b.temps) - t0, Ordres.PAS_COMMANDE * 0.1), "Bataille commandée : une seconde par pas")
+	var tick: int = m.tick
+	_seconde(p)
+	verifier(is_equal_approx(float(inst.b.temps) - t0, Ordres.PAS_COMMANDE * 0.1), "Bataille commandée : une seconde par appel")
+	egal(m.tick, tick, "La campagne est arrêtée pendant la bataille commandée :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "auto"}), "", "Confier à l'IA :")
-	p.partie.pas()
+	_seconde(p)
 	egal(str(inst.plans[camp]), "attaquer", "Plan rendu à l'IA :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"}), "", "Reprendre :")
-	p.partie.pas()
+	_seconde(p)
+	verifier(Ordres.commande(inst, camp), "Commandement repris")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "marche", "regs": regs}), Ordres.Types.Textes.ORDRE_INCONNU, "Marche sans but :")
-	# Sans ordre pendant deux minutes de bataille, l'IA reprend la main.
-	var n := 0
-	while Ordres.commande(inst, camp) and not Bataille.en_cours(m).is_empty() and n < 2000:
-		p.partie.pas()
-		n += 1
-	verifier(not Ordres.commande(inst, camp), "L'IA reprend une bataille laissée sans ordre")
+	# Si la campagne repart (écran fermé, partie rechargée), l'IA reprend la main.
+	p.partie.pas()
+	verifier(not Ordres.commande(inst, camp), "L'IA reprend dès que la campagne avance")
 
 func test_formations() -> void:
 	for f in Ordres.FORMES:

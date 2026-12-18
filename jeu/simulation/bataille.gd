@@ -89,10 +89,10 @@ static func pas(monde) -> void:
 		for aid in inst.ids[0] + inst.ids[1]:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
-		Ordres.relacher(inst)
-		# Une bataille commandée par le joueur avance au pas du regard (temps réel à ×1).
-		var n := Ordres.PAS_COMMANDE if Ordres.commande(inst, 0) or Ordres.commande(inst, 1) else PAS_PAR_TOUR
-		if avancer(inst, n):
+		Ordres.relacher(inst, int(monde.tick))
+		if commandee(inst):
+			continue
+		if avancer(inst, PAS_PAR_TOUR):
 			e.en_cours.erase(inst)
 			conclure(monde, inst)
 	if not e.has("repos"):
@@ -112,6 +112,28 @@ static func pas(monde) -> void:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
 		e.en_cours.append(ouvrir(monde, [[paire[0]], [paire[1]]]))
+
+static func commandee(inst: Dictionary) -> bool:
+	return Ordres.commande(inst, 0) or Ordres.commande(inst, 1)
+
+# Pendant qu'un joueur commande une bataille, la campagne est arrêtée et seule
+# cette bataille avance, d'une seconde par appel (le pilote l'appelle au temps
+# réel). Rend vrai si une bataille commandée a avancé.
+static func pas_commandees(monde) -> bool:
+	var e: Dictionary = monde.etat["bataille"]
+	var vu := false
+	for inst in e.get("en_cours", []).duplicate():
+		if not commandee(inst):
+			continue
+		vu = true
+		inst["vu_tick"] = -1    # menée hors de la campagne : un pas de campagne la rend à l'IA
+		if avancer(inst, Ordres.PAS_COMMANDE):
+			e.en_cours.erase(inst)
+			conclure(monde, inst)
+	return vu
+
+static func une_commandee(monde) -> bool:
+	return en_cours(monde).any(func(i): return commandee(i))
 
 static func en_cours(monde) -> Array:
 	return monde.etat["bataille"].get("en_cours", [])

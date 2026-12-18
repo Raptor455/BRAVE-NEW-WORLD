@@ -25,4 +25,5 @@ static func refus(monde, c):
 
 static func executer(monde, c) -> void:
 	var inst := Bataille.de_l_armee(monde, c.donnees.armee)
+	inst["vu_tick"] = int(monde.tick)
 	Ordres.executer(inst, Ordres.camp_de(inst, c.donnees.armee), c.donnees)
