@@ -16,7 +16,7 @@ extends RefCounted
 #   guerres     [{a, b, debut, pertes_a, pertes_b}] guerres entre nations
 #   epidemies   nation -> jour de la dernière vague
 #   visites     "nation|camp" -> jour du dernier émissaire ou de la dernière rencontre
-#   avis        [{jour, camp, texte}] dernières nouvelles (camp "" : toutes)
+#   avis        [{jour, camp, texte}] dernières nouvelles, 30 par camp
 
 const R = preload("res://simulation/nations_regles.gd")
 const Donnees = preload("res://simulation/donnees.gd")
@@ -30,9 +30,9 @@ const DT = preload("res://simulation/diplomatie_textes.gd")
 const RAYON_VILLAGES := 110.0     # terres sans contour : 110 km autour des villages (bloc 140)
 const RAYON_RAID := 320.0
 const RAYON_CONTACT := 300.0      # épidémies
-const AVIS_MAX := 40
+const AVIS_MAX := 30
 const CHANCE_RAID_GUERRE := 0.45
-const PAIX_APRES := 150           # jours de guerre avant qu'une couronne fasse la paix
+const PAIX_APRES := 150           # jours de guerre avant une paix possible
 const DUREES := {"commerce": 720, "frontiere": 1080, "alliance": 720}
 const ATTITUDE_REQUISE := {"commerce": 5.0, "frontiere": -20.0, "alliance": 40.0}
 const VISITES := {"emissaire": {"or": 60, "gain": 4.0}, "rencontre": {"or": 20, "gain": 8.0}}
@@ -277,11 +277,24 @@ static func _ajouter(monde, f: String, camp: String, v: float) -> void:
 static func _qui(camp: String) -> String:
 	return DT.le(camp) if Diplomatie.COURONNES.has(camp) else "vous"
 
+# Une nouvelle pour un camp ; AVIS_MAX gardées par camp.
 static func _avis(monde, camp: String, texte: String) -> void:
 	var e := _e(monde)
 	e.avis.append({"jour": int(Temps.jour(monde)), "camp": camp, "texte": texte})
-	if e.avis.size() > AVIS_MAX:
-		e.avis.pop_front()
+	var siennes: Array = e.avis.filter(func(n): return n.camp == camp)
+	if siennes.size() > AVIS_MAX:
+		e.avis.erase(siennes[0])
+
+# Une nouvelle d'une nation (épidémie, guerre entre nations) : pour chaque compagnie
+# qui l'a approchée ; les couronnes n'ont pas de journal.
+static func _avis_nation(monde, nations: Array, texte: String) -> void:
+	var camps := {}
+	for f in nations:
+		for c in _e(monde).attitude.get(f, {}):
+			if not Diplomatie.COURONNES.has(c):
+				camps[c] = true
+	for c in _ordre(camps):
+		_avis(monde, c, texte)
 
 static func _traites_du_mois(monde, f: String, jour: int) -> void:
 	var e := _e(monde)
@@ -327,8 +340,8 @@ static func _tension(monde, f: String, camp: String, tirer: Callable, jour: int)
 		if tirer.call() < CHANCE_RAID_GUERRE:
 			_raid(monde, f, camp, tirer, 1.0)
 		var depuis := jour - int(e.armes[f][camp])
-		var faible := guerriers(monde, f) < int(fiches()[f].get("population", 9000)) * 0.22 * 0.5
-		if Diplomatie.COURONNES.has(camp) and depuis >= PAIX_APRES and (att > PAIX_SEUIL or faible or tirer.call() < 0.04) \
+		var faible := guerriers(monde, f) < int(fiches()[f].get("population", 9000)) * _part(f) * 0.5
+		if depuis >= PAIX_APRES and (att > PAIX_SEUIL or faible or tirer.call() < 0.04) \
 				and tirer.call() < 0.2:
 			_paix(monde, f, camp)
 	elif p == 2:
@@ -386,7 +399,7 @@ static func _guerres_entre_nations(monde, tirer: Callable, jour: int) -> void:
 			guerriers(monde, w.a) + guerriers(monde, w.b))
 		if ch > 0 and tirer.call() < ch:
 			e.guerres.erase(w)
-			_avis(monde, "", TEXTES.paix_nations % [_nom(w.a), _nom(w.b)])
+			_avis_nation(monde, [w.a, w.b], TEXTES.paix_nations % [_nom(w.a), _nom(w.b)])
 	var F := fiches()
 	for f in _ordre(e.pop):
 		var n := 0
@@ -399,7 +412,7 @@ static func _guerres_entre_nations(monde, tirer: Callable, jour: int) -> void:
 				continue
 			if tirer.call() < 0.01 * R.BELLICOSITE.get(_caractere(f), 1.0):
 				e.guerres.append({"a": f, "b": g, "debut": jour, "pertes_a": 0, "pertes_b": 0})
-				_avis(monde, "", TEXTES.guerre_nations % [_nom(f), _nom(g)])
+				_avis_nation(monde, [f, g], TEXTES.guerre_nations % [_nom(f), _nom(g)])
 				break
 
 # Épidémies : les contacts européens apportent la maladie (bloc 144).
@@ -422,7 +435,7 @@ static func _epidemie(monde, f: String, tirer: Callable, jour: int) -> void:
 	if r.survient:
 		e.pop[f] = int(r.pop)
 		e.epidemies[f] = jour
-		_avis(monde, "", TEXTES.epidemie % [r.maladie, _nom(f), int(r.morts)])
+		_avis_nation(monde, [f], TEXTES.epidemie % [r.maladie, _nom(f), int(r.morts)])
 
 # ---- Ordres d'une compagnie (commandes/nations_*.gd) ----
 

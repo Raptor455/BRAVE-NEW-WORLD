@@ -51,6 +51,7 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 - Traités des couronnes de l'IA avec les nations (bloc 143, étape 4) et alliances militaires avec levée de guerriers : avec le fil IA.
 - Alliés qui rejoignent une guerre entre nations ; prise de villages entre nations.
 - Un écran des nations : `vue()` est prête, l'écran reste à faire (fil des écrans).
+- Raids contre une compagnie : ils visent les lieux tenus, et une compagnie n'en tient pas avant ses fondations (colonisation). D'ici là, une guerre contre une compagnie se règle par la paix au bout de 150 jours (comme pour une couronne) ou par une visite qui remonte l'attitude au-dessus de −40.
 
 ## Écarté ou remis à plus tard
 
@@ -64,4 +65,6 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 - Paix d'usure : l'ancien jeu tire d'abord, puis refuse la paix si l'une des nations est alliée d'une puissance contre l'autre. `chance_paix_usure` ne connaît pas l'alliance ; l'appelant du temps 2 tire, puis teste l'alliance, pour garder l'ordre des tirages.
 - Assaut : `bonus_foret(…, assaut)` doit recevoir vrai pour tout assaut, y compris sur le lieu d'indice 0 (l'ancien jeu teste `b.assault != null`).
 - Épidémie : une nation sans village ne tire rien. Quand les missions reviendront, l'ancien jeu tire une fois de plus après la vague (une chance sur deux de blâmer la mission, −8 d'attitude) : à ajouter à la suite de `epidemie`.
+- Nation « affaiblie » (paix plus facile avec une couronne) : moins de la moitié de ses guerriers de 1607, avec sa propre part de combattants (l'ancien jeu prenait 22 % pour toutes).
+- Nouvelles : 30 par camp ; épidémies et guerres entre nations vont aux compagnies qui ont approché l'une des nations.
 - `traite_commerce` compte ensemble les traités du joueur et ceux de l'IA (l'ancien jeu les tenait dans deux listes).

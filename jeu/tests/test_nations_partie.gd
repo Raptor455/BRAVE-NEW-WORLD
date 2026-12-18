@@ -60,12 +60,28 @@ func test_guerilla_puis_guerre() -> void:
 	e.base["pow|ang"] = -3
 	e.attitude.pow["ang"] = -30.0
 	egal(Nations.palier(p.monde, "pow", "ang"), 2, "Palier de départ :")
-	var tresor: float = p.monde.etat.economie.tresors.get("ang", 0.0)
 	_mois(p, 24)
 	verifier(Nations.attitude(p.monde, "pow", "ang") < -30.0, "La pression fâche les Powhatans")
-	verifier(e.avis.any(func(n): return n.camp == "ang"), "Raids ou guerre annoncés aux Anglais")
-	verifier(p.monde.etat.economie.tresors.get("ang", 0.0) != tresor or Nations.en_guerre_contre(p.monde, "pow", "ang"),
-		"Des raids ont coûté de l'or, ou la guerre est déclarée")
+	var raids: Array = e.avis.filter(func(n): return n.camp == "ang" and n.texte.begins_with("Raid sur Jamestown"))
+	verifier(not raids.is_empty(), "Raids de guérilla sur Jamestown")
+	verifier(raids.any(func(n): return not n.texte.ends_with(": 0 or perdus.")), "Les raids ont pris de l'or aux Anglais")
+	verifier(Nations.en_guerre_contre(p.monde, "pow", "ang"), "La guérilla a tourné à la guerre ouverte")
+
+# Ligne de frontière franchie : la nation lésée et les autres se fâchent, la parole
+# ne vaut plus ; un traité mené à son terme fait monter la réputation.
+func test_traites_rompus_ou_echus() -> void:
+	var p := Partie.new(2)
+	var e: Dictionary = p.monde.etat.nations
+	e.traites["pow|ang"] = {"frontiere": {"fin": 99999, "fb": -1}}
+	e.traites["hur|fra"] = {"commerce": {"fin": 1, "fb": 0}}
+	var avant := Nations.attitude(p.monde, "pow", "ang")
+	_mois(p, 1)
+	egal(e.traites.has("pow|ang"), false, "Frontière rompue :")
+	verifier(Nations.attitude(p.monde, "pow", "ang") <= avant - 20.0, "Les Powhatans se fâchent")
+	egal(Nations.reputation(p.monde, "ang"), 41.0, "Réputation anglaise :")
+	egal(Nations.attitude(p.monde, "hur", "ang"), -6.0, "Les autres nations l'apprennent :")
+	egal(e.traites.has("hur|fra"), false, "Commerce échu :")
+	egal(Nations.reputation(p.monde, "fra"), 52.0, "Réputation française :")
 
 func test_un_an_et_reprise() -> void:
 	var p := Partie.new(11)
