@@ -8,11 +8,14 @@ extends Node2D
 
 const H = preload("res://affichage/theme.gd")
 const Lecture = preload("res://affichage/lecture.gd")
+const Sieges = preload("res://simulation/sieges.gd")
+const Donnees = preload("res://simulation/donnees.gd")
 const T = preload("res://affichage/textes_outils.gd").T
 
 const MODES := ["auto", "relief", "pays"]      # geo.politique -1, 0, 1
 const ECHELLE := Rect2(1236, 846, 246, 42)
 const BANDEAU := Rect2(539, 64, 522, 45)
+const LEGENDE := Rect2(40, 66, 372, 66)        # légende des altitudes (courbes, K), à gauche des dépêches
 # Cadrages : centre sur la carte (km relatifs à Paris) et zoom.
 const CADRAGES := {"europe": [Vector2(0, 0), 0.5], "ameriques": [Vector2(-7300, 1350), 0.38]}
 
@@ -20,6 +23,7 @@ var terrain
 var pilote
 var scene
 var mesurer := false
+var courbes := false
 var bornes: Array[Vector2] = []     # points de mesure, sur la carte
 var repere := Vector2.INF            # lieu trouvé par la recherche, épinglé un moment
 var _fin_repere := 0
@@ -31,7 +35,7 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	if terrain == null:
 		return
-	var vue := [terrain.centre, terrain.zoom, mesurer, bornes.size()]
+	var vue := [terrain.centre, terrain.zoom, mesurer, bornes.size(), courbes]
 	# Pendant la mesure, le second point suit la souris.
 	if repere != Vector2.INF and Time.get_ticks_msec() > _fin_repere:
 		repere = Vector2.INF
@@ -46,7 +50,8 @@ func mode() -> String:
 func routes() -> bool:
 	return terrain.paysage.routes
 
-# Touches : M fait tourner le mode, V les routes, Échap referme la mesure.
+# Touches : M fait tourner le mode, V les routes, K les courbes, D la mesure,
+# P la capitale ; Échap referme la mesure.
 # Seule porte des écrans et des touches : rend le texte à annoncer, ou "".
 func action(cle: String) -> String:
 	match cle:
@@ -66,6 +71,23 @@ func action(cle: String) -> String:
 			mesurer = not mesurer
 			bornes.clear()
 			return T.mesure_debut if mesurer else ""
+		"courbes":
+			# Feuille topographique de l'ancien jeu (campagne.gd, « courbes ») :
+			# courbes de 100 m, maîtresses de 500 m, légende des altitudes.
+			courbes = not courbes
+			terrain.geo.mat.set_shader_parameter("courbes", courbes)
+			terrain.invalider_relief()
+			queue_redraw()
+			return T.courbes_oui if courbes else T.courbes_non
+		"capitale":
+			var id := capitale()
+			if id == "":
+				return ""
+			terrain.situer(Lecture.lieu(id).p, 3.0)
+			return T.rejoint % Lecture.lieu(id).nom
+		"region", "local":
+			# Comme pilote180.gd : zoom ×6, ou ×10 (×18 si on est déjà de près), au centre.
+			terrain.situer(terrain.centre, 6.0 if cle == "region" else (18.0 if terrain.zoom >= 8.0 else 10.0))
 		"europe", "ameriques":
 			terrain.situer(CADRAGES[cle][0], CADRAGES[cle][1])
 		"compagnie":
@@ -76,18 +98,42 @@ func action(cle: String) -> String:
 			terrain.situer(l.p, 3.0)
 	return ""
 
-# Centre la carte sur un point (recherche d'un lieu).
-# Le lieu reste épinglé six secondes.
-func situer(p: Vector2, zoom := 5.0) -> void:
+# Capitale du camp joué : la couronne, ou celle qui emploie la compagnie
+# (sans contrat, le maître du lieu de levée), sinon Paris.
+func capitale() -> String:
+	var monde = pilote.partie.monde if pilote != null else null
+	var camp := ""
+	if monde != null and pilote.mode == "couronne":
+		camp = Lecture.camp_du_joueur(monde, pilote.joueur, "couronne")
+	elif monde != null:
+		var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
+		if not c.is_empty():
+			camp = str(c.contrat.get("pays", "")) if not c.get("contrat", {}).is_empty() else Sieges.maitre(monde, str(c.get("origine", "")))
+	var p: Dictionary = Donnees.lire("puissances").puissances
+	var id := str(p.get(camp, {}).get("capitale", "paris"))
+	return id if not Lecture.lieu(id).is_empty() else ""
+
+# Centre la carte sur un point (recherche d'un lieu) et ouvre la fiche du lieu
+# si on la donne, comme cartographe.gd. Le lieu reste épinglé six secondes.
+func situer(p: Vector2, zoom := 5.0, lieu := "") -> void:
 	terrain.situer(p, zoom)
 	repere = p
 	_fin_repere = Time.get_ticks_msec() + 6000
 	queue_redraw()
+	if lieu != "" and scene != null:
+		for c in scene.get("calques"):
+			if c.has_method("ouvrir") and c.get("montre") != null:
+				c.ouvrir(lieu)
+				break
 
 # Contrat des calques : pendant la mesure, le clic gauche pose les bornes.
+# Le clic droit efface la mesure en cours (et ne part pas en ordre de marche).
 func clic(position: Vector2, droit: bool) -> bool:
-	if not mesurer or droit:
+	if not mesurer:
 		return false
+	if droit:
+		bornes.clear()
+		return true
 	if bornes.size() == 2:
 		bornes.clear()
 	bornes.append(terrain.carte(position))
@@ -100,6 +146,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		_annoncer(action("routes"))
 	elif e.keycode == KEY_M:
 		_annoncer(action("vue"))
+	elif e.keycode == KEY_K:
+		_annoncer(action("courbes"))
+	elif e.keycode == KEY_D and not e.ctrl_pressed:
+		# Touche D de l'ancien jeu (cartographe.gd) : la mesure.
+		_annoncer(action("mesurer"))
+	elif e.keycode == KEY_P and not e.ctrl_pressed:
+		_annoncer(action("capitale"))
 	elif e.keycode == KEY_ESCAPE and mesurer:
 		action("mesurer")
 	else:
@@ -154,6 +207,19 @@ func _draw() -> void:
 		draw_circle(r, 3, H.IVOIRE, true, -1, true)
 	if mesurer:
 		_mesure(gras)
+	if courbes:
+		_legende(gras)
+
+# Légende des altitudes, reprise d'etat_major.gd.
+func _legende(gras: Font) -> void:
+	draw_style_box(H.boite(H.NUIT, H.CUIVRE, 6, true), LEGENDE)
+	draw_string(gras, LEGENDE.position + Vector2(15, 22), T.legende if terrain.zoom >= 1.8 else T.legende_loin,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, H.OR)
+	for i in 4:
+		var x := LEGENDE.position.x + 16 + 88 * i
+		draw_rect(Rect2(x, LEGENDE.position.y + 36, 16, 13), Color(["b7c491", "dcbe7a", "ac7046", "f3e5c7"][i]))
+		draw_string(gras, Vector2(x + 22, LEGENDE.position.y + 48), ["0 m", "750 m", "2 000 m", "3 000 m"][i],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, H.IVOIRE)
 
 func _mesure(gras: Font) -> void:
 	var texte: String = T.mesure_premier

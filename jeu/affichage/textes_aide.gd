@@ -15,6 +15,9 @@ const T := {
 			["A", "Vue de l'Europe"],
 			["M", "Cartes et vues"],
 			["V", "Routes"],
+			["K", "Courbes de niveau"],
+			["D", "Mesurer une distance"],
+			["P", "Revenir à la capitale"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
@@ -28,7 +31,6 @@ const T := {
 		]],
 		["Les fenêtres", [
 			["G", "Compagnie ou gouvernement"],
-			["D", "Diplomatie"],
 			["N  F10", "Armées et revue des régiments"],
 			["U", "Journal et dépêches"],
 			["Échap", "Fermer, ou ouvrir le menu"],
