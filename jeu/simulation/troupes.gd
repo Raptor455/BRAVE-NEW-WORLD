@@ -190,6 +190,17 @@ static func solde_impayee(monde, camp: String) -> void:
 static func lancer_levee(monde, camp: String, lieu: String, type: String) -> void:
 	monde.etat["troupes"]["levees"][lieu] = {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
 
+# Prime aux mutins (payée par la commande) : +20 de moral, fin de la mutinerie.
+static func cout_prime(monde, id: String) -> int:
+	return Regles.cout_donativum(armee(monde, id).get("regiments", []).size())
+
+static func verser_prime(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var c := cout_prime(monde, id)
+	a["moral"] = minf(100.0, float(a["moral"]) + 20.0)
+	a["mutinee"] = false
+	_avis(monde, a["camp"], Regles.TEXTES["donativum"] % [a["nom"], c])
+
 static func faire_un_exemple(monde, id: String) -> void:
 	var a := armee(monde, id)
 	var r := Regles.decimation(a["moral"], a["regiments"])
