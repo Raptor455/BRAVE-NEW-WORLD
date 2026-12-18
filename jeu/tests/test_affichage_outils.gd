@@ -76,3 +76,24 @@ func test_noms_des_pays_ancres() -> void:
 	verifier(Pays.ANCRES.has("fra") and Pays.TAILLES.fra >= 20, "France en grandes lettres")
 	for id in Pays.ANCRES:
 		verifier(Pays.TAILLES.has(id), "Corps manquant : %s" % id)
+
+# Une ancre hors du pays (lac, côte, province voisine) se replace sur la terre
+# la plus proche qu'il tient : Kalinagos, Tupis, Calusas et Apalaches ont leur nom.
+func test_ancres_replacees_dans_le_pays() -> void:
+	var t := Carte.new()
+	t.geo._ready()     # la carte se lit sans entrer dans l'arbre
+	if not t.geo.disponibles:
+		t.fond.free()
+		t.free()
+		return
+	var c = Pays.new()
+	c.terrain = t
+	c._ready()
+	for l in c.cadrage:
+		var a: Vector2 = c.ancre(l[0], l[1])
+		verifier(a != Vector2.INF and c.tient(l[0], a), "Pas de place pour le nom de %s" % l[0])
+		verifier(a == Vector2.INF or a.distance_to(l[1]) <= 600.0, "Nom de %s trop loin de son ancre" % l[0])
+	verifier(c.cadrage.size() > 20, "Pays nommés : %d" % c.cadrage.size())
+	c.free()
+	t.fond.free()
+	t.free()
