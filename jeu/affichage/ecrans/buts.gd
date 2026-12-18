@@ -46,11 +46,10 @@ func montrer_liste() -> void:
 	var c := montree()
 	var v := LB.vue(monde(), c.id)
 	titre.text = TB.titre % v.nom
-	var e := LB.echeance(monde(), c.id)
-	boutons.echeances.text = e.onglet
+	boutons.echeances.text = LB.onglet(LB.cas(monde(), c.id))
 	match onglet:
 		"classement": _classement(c)
-		"echeances": _echeances(c, v, e)
+		"echeances": _echeances(c, v, LB.echeance(monde(), c.id))
 		_: _buts(c, v)
 
 func _buts(c: Dictionary, v: Dictionary) -> void:
@@ -62,7 +61,7 @@ func _buts(c: Dictionary, v: Dictionary) -> void:
 	var l := LB.classement(monde())
 	var rang: int = l.map(func(x): return x.p).find(v.p) + 1
 	ajouter([TB.rang % [v.buts.filter(func(b): return b.part >= 1.0).size(), rang, l.size()], "", null, Color(PAPIER, 0.85), 15])
-	ajouter([TB.seuils, "", null, Color(PAPIER, 0.7), 14])
+	ajouter([LB.seuils(), "", null, Color(PAPIER, 0.7), 14])
 	ajouter([TB.reste % v.reste if v.fin.is_empty() else TB.apres_fin, "", null, Color(PAPIER, 0.7), 15])
 	if v.chute != "":
 		ajouter([v.chute, "", null, ROUGE])
@@ -73,7 +72,7 @@ func _buts(c: Dictionary, v: Dictionary) -> void:
 	ajouter([{"dessin": DESSIN, "valeurs": {"genre": "buts", "buts": v.buts, "choisir": ouvrir_but.bind(c.id)}}])
 
 func _classement(c: Dictionary) -> void:
-	if rival == "":
+	if rival == "" or rival == c.id:
 		var l := LB.classement(monde())
 		rival = l[0].p if l[0].p != c.id or l.size() < 2 else l[1].p
 	ajouter([{"dessin": DESSIN, "valeurs": {"genre": "classement", "lignes": LB.classement(monde()), "moi": c.id,
@@ -115,7 +114,7 @@ func _echeances(c: Dictionary, v: Dictionary, e: Dictionary) -> void:
 	ajouter([{"dessin": DESSIN, "valeurs": {"genre": "bilan", "bilan": e.bilan}}])
 	intertitre(TB.conditions)
 	ajouter([e.conditions, "", null, PAPIER])
-	ajouter([TB.sous_45, "", null, Color(PAPIER, 0.6), 14])
+	ajouter([TB.sous_45 % LB.seuil_bas(), "", null, Color(PAPIER, 0.6), 14])
 
 # Détail d'un but : ce qu'il rapporte, comment il se compte, ses villes à situer.
 func ouvrir_but(i: int, p: String) -> void:

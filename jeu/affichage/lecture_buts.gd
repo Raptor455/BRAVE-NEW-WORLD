@@ -73,26 +73,24 @@ static func echeance(monde, p: String) -> Dictionary:
 	if v.is_empty():
 		return {}
 	var f: Dictionary = v.fin
+	var hors := Buts.hors(monde, p)
 	var cap_id := str(Donnees.lire("puissances").puissances.get(p, {}).get("capitale", ""))
 	var cap_nom := str(Buts.Carte.lieu(cap_id).get("nom", cap_id))
-	var cas := "utrecht"
-	if Buts.libre(monde) >= 0:
-		cas = "libre"
-	elif not f.is_empty():
-		cas = "fin"
-	elif Buts.offre(monde, p):
-		cas = "offre"
-	elif v.chute != "":
-		cas = "chute"
-	var r := {"cas": cas, "capitale": "", "capitale_nom": cap_nom, "repere": "", "ligne": ""}
-	r.onglet = T.verdict if cas == "fin" else (T.decision if cas == "offre" else T.echeances)
-	match cas:
-		"fin":
-			r.titre = v.titre_fin if v.titre_fin != "" else T.titres_echeance.fin
-			r.explication = T.explications[f.raison] % cap_nom if f.raison == "capitale" else T.explications.get(f.raison, "")
-			if f.raison == "1713":
+	var c := cas(monde, p)
+	var r := {"cas": c, "capitale": "", "capitale_nom": cap_nom, "repere": "", "ligne": "", "onglet": onglet(c)}
+	match c:
+		"fin", "hors":
+			# La raison de cette couronne : la sienne si elle est hors de combat, sinon celle de la partie.
+			var raison: String = str(hors.raison) if not hors.is_empty() else str(f.raison)
+			if hors.is_empty() and raison in ["capitale", "plus"]:
+				raison = "autre"
+			r.titre = v.titre_fin if v.titre_fin != "" and raison != "autre" else (T.fin_titres.get(raison, "") if raison != "1713" else "")
+			if r.titre == "":
+				r.titre = T.titres_echeance.fin
+			r.explication = T.explications[raison] % cap_nom if raison == "capitale" else T.explications.get(raison, "")
+			if raison == "1713":
 				r.repere = T.repere % Buts.repere(p)
-			r.ligne = T.archive % [Temps.texte_date(f.jour), v.titre, v.score]
+			r.ligne = T.archive % [Temps.texte_date(f.get("jour", hors.get("jour", 0))), v.titre, v.score]
 		"libre":
 			r.titre = T.titres_echeance.libre
 			r.explication = T.explications.libre
@@ -112,6 +110,33 @@ static func echeance(monde, p: String) -> Dictionary:
 	r.bilan = Buts.bilan(monde, p)
 	r.conditions = conditions(v)
 	return r
+
+# Cas des échéances, lecture légère (sans bilan) : fin, hors, libre, offre, chute ou utrecht.
+static func cas(monde, p: String) -> String:
+	if Buts.libre(monde) >= 0:
+		return "libre"
+	if not Buts.fin(monde).is_empty():
+		return "fin"
+	if not Buts.hors(monde, p).is_empty():
+		return "hors"
+	if Buts.offre(monde, p):
+		return "offre"
+	if Buts.chute(monde, p) >= 0:
+		return "chute"
+	return "utrecht"
+
+static func onglet(c: String) -> String:
+	return T.verdict if c in ["fin", "hors"] else (T.decision if c == "offre" else T.echeances)
+
+# Seuils des données, du plus bas au plus haut : « Paix honorable 45 pts · Victoire 70 · … ».
+static func seuils() -> String:
+	var l: Array = Buts.donnees().seuils.filter(func(x): return int(x.points) > 0)
+	l.sort_custom(func(a, b): return a.points < b.points)
+	return " · ".join(l.map(func(x): return "%s %d" % [x.titre, int(x.points)]))
+
+static func seuil_bas() -> int:
+	var l: Array = Buts.donnees().seuils.filter(func(x): return int(x.points) > 0).map(func(x): return int(x.points))
+	return l.min() if not l.is_empty() else 0
 
 # Prochain seuil à franchir, ou le verdict arrêté.
 static func conditions(v: Dictionary) -> String:

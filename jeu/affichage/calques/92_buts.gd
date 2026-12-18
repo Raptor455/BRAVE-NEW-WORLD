@@ -37,12 +37,14 @@ func _process(dt: float) -> void:
 	_attente = 0.5
 	var m = pilote.partie.monde
 	var c := L.couronne_montree(m, pilote.joueur, str(pilote.mode))
-	var e := LB.echeance(m, c.id)
-	if e.is_empty():
+	if Buts.etat(m, c.id).is_empty():
 		return
+	var e := {"cas": LB.cas(m, c.id)}
 	var cas := ""
 	if e.cas == "fin":
 		cas = "fin|%d" % int(Buts.fin(m).get("jour", 0))
+	elif e.cas == "hors" and c.joueur:
+		cas = "hors"
 	elif e.cas == "offre" and c.joueur:
 		cas = "offre"
 	if cas != "" and cas != _ouvert:

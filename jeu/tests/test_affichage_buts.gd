@@ -65,3 +65,22 @@ func test_dernier_mois_avant_utrecht() -> void:
 	egal(s.annonces.size(), 1, "Une seule annonce :")
 	c.free()
 	s.free()
+
+func test_offre_et_capitale() -> void:
+	var x := _calque()
+	var p = x[0]
+	var s = x[1]
+	var c = x[2]
+	var m = p.partie.monde
+	p.mode = "couronne"
+	m.etat.diplomatie.maitres["fra"] = p.joueur
+	m.etat.buts.cap["fra"] = 10
+	p.horloge.en_pause = false
+	c._process(1.0)
+	egal(s.annonces.size(), 1, "Capitale occupée annoncée :")
+	verifier(p.horloge.en_pause, "et le temps s'arrête")
+	m.etat.buts.off["fra"] = 30
+	c._process(1.0)
+	egal(s.ouverts, ["buts"], "L'offre ouvre l'écran d'office :")
+	c.free()
+	s.free()
