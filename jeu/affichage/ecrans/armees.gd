@@ -54,7 +54,7 @@ func _ouvrir_flotte(id: String) -> void:
 	if f.is_empty():
 		fermer_detail()
 		return
-	var lignes := [[f.nom, "", null, ROUGE, 20], TV.flotte_carte,
+	var lignes := [[f.nom, "", null, OR, 20], TV.flotte_carte,
 		TV.flotte_vivres % [int(f.eau), int(f.vivres), Mer.places_prises(m, id), Mer.capacite(m, id)]]
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
@@ -67,7 +67,7 @@ func _ouvrir_flotte(id: String) -> void:
 	ouvrir_detail(lignes)
 
 func _ouvrir_armer(camp: String) -> void:
-	var lignes := [[TV.armer_titre, "", null, ROUGE, 20]]
+	var lignes := [[TV.armer_titre, "", null, OR, 20]]
 	for port in Lecture.chantiers_proches(monde(), camp, 1):
 		for k in ARMER:
 			var d := {"port": port, "navires": {k: 1}}
@@ -91,7 +91,7 @@ static func _ou(a: Dictionary) -> String:
 	return TV.armee_ou % a.ou
 
 static func _detail_de(a: Dictionary) -> Array:
-	var lignes := [[a.nom, "", null, ROUGE, 20], _ou(a)]
+	var lignes := [[a.nom, "", null, OR, 20], _ou(a)]
 	if a.general != "":
 		lignes.append(TV.armee_general % a.general)
 	for r in a.regiments:

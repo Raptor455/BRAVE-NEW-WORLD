@@ -91,6 +91,27 @@ func test_onze_boutons() -> void:
 	egal(actifs, attendus, "Boutons branchés (les 4 de base et les écrans existants) :")
 	ecran.free()
 
+func test_habillage_et_vitesses() -> void:
+	var H = Interface.H
+	for cle in ["couronne", "batailles", "journal", "conseil", "gestion", "vue", "chercher", "pause", "plus", "moins"]:
+		verifier(H.signe(cle) != null, "Signe manquant : %s" % cle)
+	verifier(H.ecu(Color("203a8c"), Color("f2d16b")) != null, "Écu de la compagnie illisible")
+	var ecran := Interface.new()
+	ecran._ready()
+	var etat := {"compagnie": {}, "date": "1er mars 1607", "pause": true, "vitesse": 1, "secondes_par_jour": 1.0}
+	ecran.montrer(etat)
+	egal(ecran.allure.text, Interface.T.en_pause, "Allure en pause :")
+	egal(ecran.cases.size(), 3, "Vitesses visibles :")
+	egal(ecran.pas_de_vitesse(2 * 59.0 + 5), 2, "De ×1 à ×10 :")
+	egal(ecran.pas_de_vitesse(5.0), 0, "Clic sur la vitesse déjà choisie :")
+	egal(ecran.pas_de_vitesse(-1.0), 1, "Sans case visée, la vitesse suivante :")
+	etat.pause = false
+	etat.vitesse = 3
+	ecran.montrer(etat)
+	egal(ecran.allure.text, Interface.T.en_marche, "Allure en marche :")
+	egal(ecran.pas_de_vitesse(59.0 + 5), 2, "De ×10 à ×4 :")
+	ecran.free()
+
 func test_scene_se_charge() -> void:
 	var scene: PackedScene = load("res://affichage/partie.tscn")
 	verifier(scene != null and scene.can_instantiate(), "partie.tscn ne se charge pas")
