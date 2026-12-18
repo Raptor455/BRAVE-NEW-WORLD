@@ -33,6 +33,13 @@ func soumettre(c: Commande, joueur := "") -> String:
 
 # Joue un pas : applique les commandes prévues pour ce pas, puis avance.
 func pas() -> void:
+	appliquer_file()
+	monde.avancer()
+
+# Applique tout de suite les commandes prévues pour le pas courant, sans
+# avancer. Même résultat que de les laisser au prochain pas (elles passent
+# avant les règles du pas, dans l'ordre d'arrivée) : sert pendant la pause.
+func appliquer_file() -> void:
 	var restantes: Array = []
 	for c in file:
 		if c.tick == monde.tick:
@@ -40,7 +47,6 @@ func pas() -> void:
 		else:
 			restantes.append(c)
 	file = restantes
-	monde.avancer()
 
 func jouer(n: int) -> void:
 	for i in n:
