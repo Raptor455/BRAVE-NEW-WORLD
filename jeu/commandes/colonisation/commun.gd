@@ -15,6 +15,8 @@ static func refus_armee(monde, c) -> String:
 		return "Armée inconnue"
 	if not Troupes.commande_par(monde, c.joueur, a.camp):
 		return "Cette armée n'est pas la vôtre"
+	if monde.DOMAINES.has("mer") and monde.DOMAINES["mer"].a_bord(monde, d.armee) != "":
+		return "Débarquez l'armée d'abord"
 	var p: Array = monde.DOMAINES["marche"].position(monde, d.armee)
 	if p.is_empty() or monde.DOMAINES["marche"].en_marche(monde, d.armee):
 		return "Arrêtez la marche d'abord"

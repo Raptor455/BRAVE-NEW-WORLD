@@ -139,3 +139,27 @@ func test_guerre_avec_la_nation() -> void:
 	p.jouer(Temps.PAS_PAR_JOUR * 31)
 	verifier(v.pop < avant, "Le poste se vide : %f → %f" % [avant, v.pop])
 	verifier(v.exode, "Exode noté")
+
+# Une armée hollandaise embarque à Amsterdam, traverse l'Atlantique, débarque à la
+# Nouvelle-Amsterdam et y fonde un poste ; à bord, elle ne peut rien fonder.
+func test_traverser_et_fonder() -> void:
+	var Mer = load("res://simulation/mer.gd")
+	var p := Partie.new(5)
+	var a := Troupes.creer_armee(p.monde, "hol", "Colons", "amsterdam", {"piquiers": 1})
+	var f: String = Mer.creer_flotte(p.monde, "hol", "Flûtes de l'Hudson", "amsterdam", {"flute": 2})
+	p.pas()
+	egal(_ordre(p, "mer_embarquer", {"flotte": f, "armee": a}), "", "Embarquement :")
+	p.jouer(Temps.PAS_PAR_JOUR)
+	egal(_ordre(p, "mer_naviguer", {"flotte": f, "port": "nouvamsterdam"}), "", "Départ :")
+	var n := 0
+	while not Mer.flotte(p.monde, f).chemin.is_empty() and n < Temps.PAS_PAR_JOUR * 120:
+		p.pas()
+		n += 1
+	egal(Mer.flotte(p.monde, f).port, "nouvamsterdam", "Arrivée :")
+	egal(_ordre(p, "fonder", {"armee": a, "site": "nouvamsterdam"}), "Débarquez l'armée d'abord", "À bord :")
+	egal(_ordre(p, "mer_debarquer", {"flotte": f}), "", "Débarquement :")
+	p.pas()
+	var sites := Colonisation.sites_a_portee(p.monde, a)
+	verifier(sites.any(func(s): return s.id == "nouvamsterdam"), "Site à portée : %s" % str(sites))
+	egal(_ordre(p, "fonder", {"armee": a, "site": "nouvamsterdam"}), "", "Fondation :")
+	egal(Colonisation.etablissements(p.monde).size(), 1, "Un établissement :")
