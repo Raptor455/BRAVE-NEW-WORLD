@@ -9,4 +9,11 @@ const TYPES := {
 	"mer_debarquer": preload("res://commandes/mer/debarquer.gd"),
 	"mer_etablir_route": preload("res://commandes/mer/etablir_route.gd"),
 	"mer_acheter": preload("res://commandes/mer/acheter.gd"),
+	"mer_halte": preload("res://commandes/mer/halte.gd"),
+	"mer_mode": preload("res://commandes/mer/mode.gd"),
+	"mer_separer": preload("res://commandes/mer/separer.gd"),
+	"mer_reunir": preload("res://commandes/mer/reunir.gd"),
+	"mer_suivre": preload("res://commandes/mer/suivre.gd"),
+	"mer_abri": preload("res://commandes/mer/abri.gd"),
+	"mer_mission": preload("res://commandes/mer/mission.gd"),
 }

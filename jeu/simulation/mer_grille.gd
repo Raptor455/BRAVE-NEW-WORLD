@@ -85,6 +85,13 @@ static func mouillage(port: String) -> Array:
 	return centre(int(_mouillages[port])) if _mouillages.has(port) else []
 
 # Case de mer la plus proche d'un point (au plus rayon km), -1 sinon.
+# Ports qui ont un mouillage, triés.
+static func ports() -> Array:
+	_charger()
+	var r := _mouillages.keys()
+	r.sort()
+	return r
+
 static func mer_proche(x: float, y: float, rayon := 60.0) -> int:
 	_charger()
 	var c := case(x, y)

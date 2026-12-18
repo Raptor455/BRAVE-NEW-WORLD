@@ -385,6 +385,8 @@ const TEXTES := {
 	"navire": "Un navire marchand quitte %s pour %s (≈ %d or en Europe).",
 	"vente": "Arrivé à %s depuis %s : vendu %d or.",
 	"pris": "Un navire marchand %s → %s est perdu en mer : %d %% de la cargaison.",
+	"tempete": "Tempête sur un navire marchand %s → %s : une part de la cargaison passe par-dessus bord.",
+	"peage": "%s prélève le quart d'un convoi %s → %s (%d or).",
 	"flotte_part": "La flotte de l'argent appareille de %s : %d or de cargaison.",
 	"flotte_arrive": "La flotte de l'argent est entrée à %s : %d or.",
 	"flotte_retenue": "La flotte de l'argent ne peut pas appareiller : la cargaison attend.",
@@ -705,7 +707,17 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 					e.flotte.perdues += 1
 				_avis(monde, camp, TEXTES.pris % [Carte.lieu(c.de).nom, Carte.lieu(vers).nom, roundi(perte * 100.0)])
 				return
+	if c.genre == "mer" or c.genre == "flota":
+		if _tempete_en_route(monde, c):
+			tempete(c)
+			_avis(monde, camp, TEXTES.tempete % [Carte.lieu(c.de).nom, Carte.lieu(vers).nom])
 	if c.genre == "canot" or c.genre == "caravane":
+		for fort in _forts_ennemis_en_route(monde, c):
+			var prise := passer_fort(m, e.marche, c, fort.id)
+			if prise > 0.0:
+				_gagner(monde, e, fort.camp, prise)
+				_avis(monde, camp, TEXTES.peage % [fort.nom, Carte.lieu(c.de).nom,
+					Carte.lieu(vers).nom, roundi(prise)])
 		if Economie.maitre(monde, vers) == camp:
 			for g in c.cargaison:
 				ajouter(e.stocks.get_or_add(vers, {}), g, float(c.cargaison[g]))
@@ -739,6 +751,42 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 	var hiver := Temps.saison(monde) == "Hiver"
 	var b := _partir(monde, e, camp, "mer", vers, origine, {"manuf": r.retour}, 0.0, "", float(Carte.lieu(origine).lat), hiver)
 	b.retour = true
+
+# Pertes en route jugées à l'arrivée, sans tirage (bloc 131, comSea et comLand) : une tempête
+# visible sur la ligne de route du convoi lui coûte une part de sa cargaison ; un fort ennemi
+# à moins de FORT_KM de la piste prélève son péage.
+const FORT_KM := 8.0
+
+static func _points_de_route(c: Dictionary, n: int) -> Array:
+	var a := _xy(Carte.lieu(c.de))
+	var b := _xy(Carte.lieu(c.vers))
+	var pts := []
+	for i in n + 1:
+		pts.append([lerpf(a[0], b[0], float(i) / n), lerpf(a[1], b[1], float(i) / n)])
+	return pts
+
+static func _tempete_en_route(monde, c: Dictionary) -> bool:
+	for s in Mer.tempetes(monde):
+		for p in _points_de_route(c, 24):
+			if pow(p[0] - s.x, 2) + pow(p[1] - s.y, 2) < s.rayon * s.rayon:
+				return true
+	return false
+
+static func _forts_ennemis_en_route(monde, c: Dictionary) -> Array:
+	var r := []
+	var forts: Dictionary = monde.DOMAINES["colonisation"].forts(monde)
+	var ids := forts.keys()
+	ids.sort()
+	for id in ids:
+		var f: Dictionary = forts[id]
+		var camp := String(f.get("camp", ""))
+		if camp == "" or camp == c.camp or not monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, c.camp):
+			continue
+		for p in _points_de_route(c, 20):
+			if pow(p[0] - float(f.x), 2) + pow(p[1] - float(f.y), 2) < FORT_KM * FORT_KM:
+				r.append({"id": id, "camp": camp, "nom": String(f.get("nom", id))})
+				break
+	return r
 
 # Fraction perdue en route, tirée une fois à l'arrivée par le domaine « mer » s'il l'offre.
 static var _fonctions_mer := {}
