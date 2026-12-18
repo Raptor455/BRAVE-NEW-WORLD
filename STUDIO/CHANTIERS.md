@@ -36,6 +36,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
 | AF-10 · Ambiance de la carte | `jeu/affichage/calques/35_ambiance.gd`, `lecture_ambiance.gd`, `jeu/simulation/exploration.gd`, `test_exploration.gd`, `test_affichage_ambiance.gd` | `claude/project-thread-w61b31` | Claude | en relecture |
 | AF-4 suite · Clic droit vers un point libre (avec AF-3) | `jeu/affichage/lecture_ordres.gd`, `calques/60_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `jeu/tests/test_affichage_ordres.gd` | `claude/project-thread-ovaz2o` | Claude | en cours |
+| C1 · Carte vivante et outils (parité V250) | `jeu/affichage/calques/25_frontieres.gd`, `lecture_frontieres.gd`, `calques/30_pays.gd`, `calques/80_outils.gd`, `ecrans/vues.*`, `ecrans/atlas.*`, nouveaux calques 55/70 | `claude/project-thread-2ubbvf` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
