@@ -17,6 +17,7 @@ const ENCRE := Color("342319")
 const ROUGE := Color("b5382a")
 const TAILLE_MOTIF := {"ville": 36.0, "pont": 30.0, "bourg": 31.0, "village": 26.0, "domaine": 28.0, "nation": 52.0}
 const ECRAN := Rect2(-60, 0, 1720, 960)
+const PLAN_DE_VILLE := 8.0   # zoom où le plan de la ville (paysage.gd) remplace le point
 
 var terrain
 var pilote
@@ -112,7 +113,8 @@ func _connu(p: Vector2) -> bool:
 	return geo == null or not geo.disponibles or geo.revele(Geo.km(p))
 
 # Ce qui se voit à ce cadrage : [{n, p, etat, genre, dessin, plaque}], les lieux importants
-# d'abord. genre : « gravure », « point » (ville trop petite à ce zoom) ou « motif ».
+# d'abord. genre : « gravure », « point » (ville trop petite à ce zoom), « plan » (de près, le
+# paysage dessine le plan de la ville : rien que la plaque) ou « motif ».
 # Un dessin ou une plaque qui en recouvrirait un autre est omis (plaque = Rect2()).
 func disposer() -> Array:
 	var z: float = terrain.zoom
@@ -135,14 +137,18 @@ func disposer() -> Array:
 			continue
 		var pose := {"n": n, "p": p, "etat": Lieux.etat(monde, n), "genre": "motif", "plaque": Rect2()}
 		if n.forme == "gravure":
+			# Comme l'ancien jeu (villes.gd) : de près, la gravure s'efface devant le plan
+			# de la ville que dessine le paysage, et le point disparaît passé le zoom 8.
 			var large: float = (96.0 if n.capitale else (76.0 if n.taille >= 2 else 55.0)) * smoothstep(0.82, 2.45, z)
+			large *= 1.0 - smoothstep(6.0, 11.0, z)
 			pose.dessin = Rect2(p - Vector2(large * 0.5, large * 0.54), Vector2(large, large * 0.682))
 			pose.genre = "gravure"
 			if large <= 28.0 or not pris.possible(pose.dessin.grow(-3), false):
 				var r := 7.0 if n.capitale else 4.0
-				pose.genre = "point"
+				pose.genre = "point" if z < PLAN_DE_VILLE else "plan"
 				pose.dessin = Rect2(p - Vector2.ONE * (r + 2), Vector2.ONE * (r + 2) * 2)
-			pris.append(pose.dessin.grow(-2))
+			if pose.genre != "plan":
+				pris.append(pose.dessin.grow(-2))
 			if pose.etat.siege or pose.etat.occupe:
 				pris.append(Rect2(_coin(pose) - Vector2(10, 10), Vector2(20, 22)))
 		else:
@@ -168,7 +174,14 @@ func disposer() -> Array:
 			(28 if n.capitale else 24) if n.majeur else 23)
 		pose.plaque = Noms.placer(pose.p, pose.dessin, taille, pris)
 	# Un point sans nom ne dit rien : on ne le garde que pour une capitale.
-	return liste.filter(func(x): return x.genre != "point" or x.plaque.has_area() or x.n.capitale)
+	# Sous le plan d'une ville, seule sa plaque reste.
+	return liste.filter(_garder)
+
+func _garder(x: Dictionary) -> bool:
+	if x.genre == "gravure" or x.genre == "motif" or x.plaque.has_area() or x.n.capitale:
+		return true
+	# Une place assiégée ou prise garde son écusson d'alerte, même sans plaque.
+	return x.genre == "plan" and (x.etat.siege or x.etat.occupe)
 
 func _draw() -> void:
 	if terrain == null:
@@ -181,6 +194,8 @@ func _draw() -> void:
 			"gravure":
 				var vue: Dictionary = n if pose.etat.pays == n.pays else n.merged({"pays": pose.etat.pays}, true)
 				draw_texture_rect(gravure.ville(vue), pose.dessin, false)
+			"plan":
+				pass
 			"point":
 				var r: float = pose.dessin.size.x * 0.5 - 2.0
 				draw_circle(p, r + 2.0, NUIT, true, -1, true)
@@ -194,7 +209,7 @@ func _draw() -> void:
 					_campement(p, t)
 				else:
 					motifs.dessiner(self, p, n.forme, n.bien, t, false)
-		_ecusson(_coin(pose), n, pose.etat, pose.genre == "gravure")
+		_ecusson(_coin(pose), n, pose.etat, pose.genre == "gravure" or pose.genre == "plan")
 	for pose in poses:
 		if pose.plaque.has_area():
 			_plaque(pose.n, pose.plaque)
