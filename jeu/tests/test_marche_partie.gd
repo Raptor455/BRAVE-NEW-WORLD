@@ -334,7 +334,7 @@ func test_deux_ordres_sans_pas_entre_eux() -> void:
 # Distance d'un point au tracé dessiné du tronçon a–b (bouts compris).
 func _ecart_au_trace(x: float, y: float, a: String, b: String) -> float:
 	var t := Carte.troncon(a, b)
-	var pts := Marche._points_troncon(a, b, t)
+	var pts := Marche.points_troncon(a, b, t)
 	var d := INF
 	for i in range(1, pts.size()):
 		d = minf(d, Marche._distance_segment(x, y, pts[i - 1], pts[i]))
@@ -375,3 +375,19 @@ func test_demi_tour_par_la_route() -> void:
 	verifier(premiere.type != "hors", "Le demi-tour reprend la route, pas les champs (%s)" % premiere.type)
 	_jusqu_a_l_arrivee(p, id, 64 * 10)
 	egal(Marche.lieu(p.monde, id), depart, "Revenue :")
+
+func test_deux_demi_tours_restent_sur_la_route() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens"}), "", "Ordre :")
+	for _i in 64:
+		p.pas()
+	var depart: String = Marche.armee(p.monde, id).dernier
+	var plus_loin := Marche.prochain_lieu(p.monde, id)
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": depart}), "", "Demi-tour :")
+	for _i in 8:
+		p.pas()
+	egal(_ordre(p, "halte", "ia:fra", {"armee": id}), "", "Halte :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": plus_loin}), "", "Second demi-tour :")
+	var premiere: Dictionary = Marche.armee(p.monde, id).etapes[0]
+	verifier(premiere.type != "hors", "Le second demi-tour reprend la route (%s)" % premiere.type)

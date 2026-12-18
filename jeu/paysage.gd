@@ -94,11 +94,10 @@ func ajouter_ligne(lot: int,pts: PackedVector2Array,a:=-1,b:=-1):
 # que suivent les colonnes : dessinés comme des pistes (lot 7).
 func routes_ajoutees():
 	for t in Donnees.lire("routes").get("troncons",[]):
-		var f := Carte.lieu(t.a)
-		if t.reseau=="atlas" or t.type=="mer" or not geo.revele(Vector2(f.x,f.y)):
+		if t.reseau=="atlas" or t.type=="mer":
 			continue
 		var pts := PackedVector2Array()
-		for q in Marche._points_troncon(t.a,t.b,t):
+		for q in Marche.points_troncon(t.a,t.b,t):
 			pts.append(Lecture.depuis_km(q[0],q[1]))
 		ajouter_ligne(6 if t.type=="route" else 7,pts)
 

@@ -318,6 +318,8 @@ static func halte(monde, id: String) -> void:
 	var c := armee(monde, id)
 	if not c.etapes.is_empty() and c.lieu == "":
 		c.suivant = _prochain(c)
+		c.origine = _origine(c)
+		c.hors = _hors_route(c)
 	c.etapes = []
 	c.etape_entamee = false
 	monde.etat["marche"].en_route.erase(id)
@@ -397,6 +399,8 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 	elif r == "arrivee" or franchies > 0 or c.lieu != "":
 		c.lieu = c.dernier
 	c.erase("suivant")
+	c.erase("origine")
+	c.erase("hors")
 
 static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
 	var camp: String = Troupes.armee(monde, id).get("camp", "")
@@ -565,8 +569,9 @@ static func _chercher(c: Dictionary, vers) -> Dictionary:
 	else:
 		# Sur une route : la suivre jusqu'à l'un ou l'autre bout du tronçon.
 		var suivant := _prochain(c)
-		if suivant != "" and c.dernier != "":
-			departs.append_array(_sur_troncon(c.x, c.y, c.dernier, suivant))
+		var de := _origine(c)
+		if suivant != "" and de != "" and de != suivant and not _hors_route(c):
+			departs.append_array(_sur_troncon(c.x, c.y, de, suivant))
 		var tenus := [c.dernier, suivant] if suivant != "" else []
 		for p in _acces(c.x, c.y, tenus, [], mouille):
 			var f := Carte.lieu(p[1])
@@ -631,7 +636,7 @@ static func _chercher(c: Dictionary, vers) -> Dictionary:
 
 # Points du tracé d'un tronçon, de « de » vers « vers », bouts compris ([[x, y]…]).
 # Le tracé (« trace » de routes.json) est celui que la carte dessine ; sans tracé, la ligne droite.
-static func _points_troncon(de: String, vers: String, t: Dictionary) -> Array:
+static func points_troncon(de: String, vers: String, t: Dictionary) -> Array:
 	var fa := Carte.lieu(de)
 	var fb := Carte.lieu(vers)
 	var milieu := []
@@ -654,23 +659,27 @@ static func _longueur(pts: Array) -> float:
 # si bien que la durée de marche reste celle du tronçon. Le sommet (neige) est porté
 # par la première étape : la route se ferme à son entrée.
 static func _etapes_troncon(de: String, vers: String, t: Dictionary) -> Array:
-	var pts := _points_troncon(de, vers, t)
+	var pts := points_troncon(de, vers, t)
 	var long := _longueur(pts)
 	var detour := float(t.get("km", long)) / long if long > 1e-9 else 1.0
-	var etapes := _etapes_points(pts.slice(1), t, vers, detour)
+	var etapes := _etapes_points(pts.slice(1), t, de, vers, detour)
+	_sommet(etapes, t, pts)
+	return etapes
+
+# Le sommet (neige) va sur la première étape : la route se ferme à son entrée.
+static func _sommet(etapes: Array, t: Dictionary, pts: Array) -> void:
 	if t.has("sommet") and float(t.sommet) > 0.0 and not etapes.is_empty():
 		var a: Array = pts[0]
 		var b: Array = pts[-1]
 		etapes[0].sommet = float(t.sommet)
 		etapes[0].latitude = float(Carte.lon_lat((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)[1])
-	return etapes
 
-static func _etapes_points(pts: Array, t: Dictionary, vers: String, detour: float) -> Array:
+static func _etapes_points(pts: Array, t: Dictionary, de: String, vers: String, detour: float) -> Array:
 	var etapes := []
 	for i in pts.size():
 		etapes.append({"x": float(pts[i][0]), "y": float(pts[i][1]), "type": String(t.type),
 			"tf": float(t.get("tf", 1.0)), "detour": detour, "vers": vers if i == pts.size() - 1 else "",
-			"sur": vers})
+			"sur": vers, "de": de})
 	return etapes
 
 # Lieu au bout du tronçon que la colonne suit, "" hors route (ou arrêtée hors tronçon).
@@ -679,9 +688,18 @@ static func _prochain(c: Dictionary) -> String:
 	if etapes.is_empty():
 		return String(c.get("suivant", ""))
 	var e: Dictionary = etapes[0]
-	if e.type == "hors":
-		return ""
 	return String(e.get("sur", e.vers))
+
+# Autre bout du tronçon suivi (« de » des étapes, sinon le dernier lieu atteint).
+static func _origine(c: Dictionary) -> String:
+	var etapes: Array = c.get("etapes", [])
+	if etapes.is_empty():
+		return String(c.get("origine", c.get("dernier", "")))
+	return String(etapes[0].get("de", c.get("dernier", "")))
+
+static func _hors_route(c: Dictionary) -> bool:
+	var etapes: Array = c.get("etapes", [])
+	return bool(c.get("hors", false)) if etapes.is_empty() else etapes[0].type == "hors"
 
 # Départs le long du tronçon a–b depuis un point posé sur son tracé : vers a et
 # vers b, en suivant la route ([coût, lieu, étapes, km], comme dans _chercher).
@@ -689,7 +707,7 @@ static func _sur_troncon(x: float, y: float, a: String, b: String) -> Array:
 	var t := Carte.troncon(a, b)
 	if t.is_empty() or t.type == "mer":
 		return []
-	var pts := _points_troncon(a, b, t)
+	var pts := points_troncon(a, b, t)
 	var long := _longueur(pts)
 	var detour := float(t.get("km", long)) / long if long > 1e-9 else 1.0
 	# Segment du tracé le plus proche du point.
@@ -705,9 +723,11 @@ static func _sur_troncon(x: float, y: float, a: String, b: String) -> Array:
 	var vers_a: Array = pts.slice(0, k)
 	vers_a.reverse()
 	var r := []
-	for bout in [[b, vers_b], [a, vers_a]]:
-		var km := _longueur(ici + bout[1]) * detour
-		r.append([km, bout[0], _etapes_points(bout[1], t, bout[0], detour), km])
+	for bout in [[b, a, vers_b], [a, b, vers_a]]:
+		var km := _longueur(ici + bout[2]) * detour
+		var etapes := _etapes_points(bout[2], t, bout[1], bout[0], detour)
+		_sommet(etapes, t, pts)
+		r.append([km, bout[0], etapes, km])
 	return r
 
 static func _distance_segment(x: float, y: float, p: Array, q: Array) -> float:
