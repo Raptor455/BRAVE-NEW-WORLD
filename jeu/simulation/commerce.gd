@@ -357,7 +357,7 @@ static func flux(zones: Dictionary, pouvoirs: Dictionary) -> Dictionary:
 # État : marche {inonde, humeur} ; stocks {lieu: {g: q}} (lieux d'Amérique) ;
 # entrepots {camp: balles} ; comptoirs {lieu: {camp, jour}} ; convois [{id, camp, genre,
 # de, vers, origine, cargaison, depart, arrivee, escorte, retour}] ; fournies {lieu: jour} ;
-# recettes {camp: or du mois} ; annee {camp: [12 mois]} ; flotte {parties, perdues, retenue} ;
+# recettes {camp: or du mois} ; annee {camp: [12 mois]} ; argent {camp: [[jour, or]]} (flottes de l'argent) ; flotte {parties, perdues, retenue} ;
 # relations {nation: {camp: valeur}} tant que le domaine « nations » ne les tient pas ; avis.
 # Les convois ne bougent pas sur la carte : seule l'arrivée compte. Durée et risque viennent
 # du domaine « mer » quand il les offre (Mer.duree_route, Mer.interception), sinon de la
@@ -725,6 +725,11 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 	var r := arrivee_europe(m, e.marche, c.cargaison, taille, entrepot)
 	_gagner(monde, e, camp, r["or"])
 	if c.genre == "flota":
+		# Argent des Indes, compté à part pour les buts (« premier revenu hors argent »).
+		var ag: Array = e.get_or_add("argent", {}).get_or_add(camp, [])
+		ag.append([floor(Temps.jour(monde)), float(r["or"])])
+		while ag.size() > 12:
+			ag.pop_front()
 		_avis(monde, camp, TEXTES.flotte_arrive % [Carte.lieu(vers).nom, roundi(r["or"])])
 		return
 	_avis(monde, camp, TEXTES.vente % [Carte.lieu(vers).nom, Carte.lieu(c.de).nom, roundi(r["or"])])
@@ -795,6 +800,15 @@ static var _durees_mer := {}
 # Durée de Mer.duree_route sur les routes maritimes établies (trajet lissé gardé en cache par la mer) ;
 # 1,3 × la ligne droite ailleurs.
 const DUREE_PAR_LA_MER := true
+
+# Or des flottes de l'argent entrées dans les 360 derniers jours (lu par les buts).
+static func argent_an(monde, camp: String) -> float:
+	var depuis := Temps.jour(monde) - Temps.JOURS_PAR_AN
+	var t := 0.0
+	for a in _e(monde).get("argent", {}).get(camp, []):
+		if float(a[0]) > depuis:
+			t += float(a[1])
+	return t
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
 	if v <= 0.0:

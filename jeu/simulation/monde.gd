@@ -36,6 +36,7 @@ const DOMAINES := {
 	"sieges": preload("res://simulation/sieges.gd"),
 	"exploration": preload("res://simulation/exploration.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
+	"buts": preload("res://simulation/buts.gd"),
 }
 
 var tick := 0              # pas de temps écoulés depuis le départ
