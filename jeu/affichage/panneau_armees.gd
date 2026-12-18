@@ -73,6 +73,11 @@ func cle_sous(p: Vector2) -> String:
 			fond = cle
 	return fond
 
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_MOUSE_EXIT and _survol != "":
+		_survol = ""
+		queue_redraw()
+
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and cle_sous(e.position) != _survol:
 		_survol = cle_sous(e.position)

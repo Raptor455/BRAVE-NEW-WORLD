@@ -35,5 +35,6 @@ const T := {
 	"refus": "Ordre refusé : %s",
 	"en_route": "En route vers %s, arrivée vers le %s",
 	"halte_faite": "%s fait halte",
+	"choisir_d_abord": "Clic gauche sur une de vos armées ou flottes pour la choisir",
 	"aucun_lieu": "Aucune ville près d'ici : clic droit plus près d'une ville",
 }

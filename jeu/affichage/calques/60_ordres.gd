@@ -26,6 +26,9 @@ var suivre := false
 var _forcee_voulue := false
 var _survol := ""
 var _vu := []
+var _liste: Array = []      # armées et flottes du joueur, relues à chaque pas de la partie
+var _tick := -1             # pas de la partie et version des pions lus en dernier
+var _souris := Vector2.INF
 
 func _ready() -> void:
 	panneau.choisir.connect(choisir)
@@ -35,6 +38,11 @@ func _ready() -> void:
 		scene.calque.move_child(panneau, 0)   # sous la barre et les écrans
 	else:
 		add_child(panneau)
+
+# Le panneau vit dans la couche d'interface : il part avec le calque.
+func _exit_tree() -> void:
+	if is_instance_valid(panneau):
+		panneau.queue_free()
 
 func _monde():
 	return pilote.partie.monde
@@ -70,9 +78,13 @@ func clic(position: Vector2, droit: bool) -> bool:
 	var id := choisi()
 	if id == "":
 		# Une seule armée ou flotte au joueur : le clic droit la prend sans la choisir d'abord.
+		# Plusieurs : on demande de choisir, sans laisser la scène donner un ordre direct.
 		var miennes := Ordres.liste(_monde(), _camp())
-		if miennes.size() != 1:
+		if miennes.is_empty():
 			return false
+		if miennes.size() > 1:
+			_dire(T.choisir_d_abord)
+			return true
 		id = str(miennes[0].id)
 		scene.pions.choisir(id)
 	_forcee_voulue = Ordres.forcee(_monde(), id)
@@ -101,7 +113,7 @@ func agir(nom: String) -> void:
 				return
 			var r: String = pilote.essayer(projet.ordre, projet.donnees)
 			if r == "" and not flotte and projet.forcee != Ordres.forcee(_monde(), id):
-				pilote.essayer("marche_forcee", {"armee": id, "oui": projet.forcee})
+				r = pilote.essayer("marche_forcee", {"armee": id, "oui": projet.forcee})
 			_dire(T.refus % r if r != "" else T.en_route % [projet.nom, projet.arrivee])
 			projet = {}
 		"forcee":
@@ -137,12 +149,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		agir(nom)
 		get_viewport().set_input_as_handled()
 
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		_souris = e.position
+
 func _process(_dt: float) -> void:
 	if terrain == null or pilote == null or scene == null:
 		return
 	var monde = _monde()
 	var id := choisi()
-	var liste := Ordres.liste(monde, _camp())
+	# Liste et projet ne changent qu'avec la partie : on les relit à chaque pas, pas à chaque image.
+	# Une flotte armée ou une armée levée en pause ne fait pas avancer le pas : la liste des pions le dit.
+	var cle: int = monde.tick * 100000 + int(scene.pions.revision)
+	if cle != _tick:
+		_tick = cle
+		_liste = Ordres.liste(monde, _camp())
+		if not projet.is_empty() and id != "":
+			proposer(id, projet.cible)
+	var liste := _liste
 	if id != "" and not liste.any(func(a): return a.id == id):
 		scene.pions.choisir("")
 		projet = {}
@@ -151,14 +175,15 @@ func _process(_dt: float) -> void:
 		var p := Ordres.position(monde, id)
 		if p != Vector2.INF and p.distance_to(terrain.centre) > 0.01:
 			terrain.situer(p, terrain.zoom)
-	_survol = scene.pions.pion_sous(get_viewport().get_mouse_position(), _camp()) if _camp() != "" else ""
+	var vue := [terrain.centre, terrain.zoom, _souris, _tick]
+	if vue != _vu.slice(0, 4):
+		_survol = scene.pions.pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
 	panneau.visible = not is_instance_valid(scene.ecran)
 	panneau.montrer(liste, id, projet, {"suivre": suivre, "forcee": id != "" and Ordres.forcee(monde, id),
 		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
-	var route := Ordres.route(monde, id) if id != "" else []
-	var vu := [terrain.centre, terrain.zoom, id, _survol, projet, route]
+	var vu := vue + [id, _survol, projet]
 	if vu != _vu:
-		_vu = vu.duplicate(true)
+		_vu = vu
 		queue_redraw()
 
 func _draw() -> void:
@@ -174,7 +199,8 @@ func _draw() -> void:
 	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, NUIT, 5.0, true)
 	draw_arc(ici, 17, 0.7, TAU - 0.7, 40, OR, 2.5, true)
 	if projet.is_empty():
-		_tracer(Ordres.route(monde, id), OR)
+		if not Ordres.est_flotte(monde, id):
+			_tracer(Ordres.route(monde, id), OR)
 		return
 	_tracer(projet.points, MENTHE)
 	var police := ThemeDB.fallback_font
@@ -213,7 +239,7 @@ func _plaque(police: Font, c: Vector2, texte: String) -> void:
 	draw_string(police, Vector2(r.position.x + 6, c.y + 4), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MENTHE)
 
 func _nom(id: String) -> String:
-	for a in Ordres.liste(_monde(), _camp()):
+	for a in _liste:
 		if a.id == id:
 			return a.nom
 	return id
