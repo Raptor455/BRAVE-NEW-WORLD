@@ -99,7 +99,7 @@ static func budget(monde, camp: String) -> Dictionary:
 	var revenus := []
 	for id in _lieux_de(monde, camp):
 		if _est_ville(id):
-			revenus.append(revenu_de_ville(_situation_revenu(monde, id, camp)))
+			revenus.append(revenu_de_ville(_situation_revenu(monde, id, camp)) * part_versee(id))
 	var armees := []
 	var gages := []
 	for id in Troupes.armees(monde):
@@ -118,6 +118,15 @@ static func budget(monde, camp: String) -> Dictionary:
 # Ligne « Or » de l'écran Compagnie (contrat de affichage/ecrans/compagnie_table.gd).
 static func vue_compagnie(monde, id: String) -> Dictionary:
 	return {"or": caisse(monde, id)}
+
+# Part du revenu d'une ville versée au trésor de sa couronne. Outre-mer (à l'ouest de
+# la longitude des Amériques), le quart seulement : le reste paie sur place le
+# gouverneur, les presidios et les escortes. L'argent des mines arrive par la flotte
+# des Indes, avec le commerce, pas par l'impôt des villes. Écart voulu avec l'ancien
+# jeu, où l'Espagne touchait près de 1 300 or par mois dès 1607.
+static func part_versee(id: String) -> float:
+	var lon := float(Carte.lieu(id).get("lon", 0.0))
+	return PART_OUTRE_MER if lon < float(Donnees.lire("marchandises").get("longitude_des_ameriques", -25.0)) else 1.0
 
 static func comptes(monde, camp: String) -> Dictionary:
 	return monde.etat["economie"]["comptes"].get(camp, {})
@@ -293,6 +302,7 @@ const MARCHE_PAR_NIVEAU := 0.15      # revenu de la ville + 15 % par niveau
 const PORT_AMENAGE_PAR_NIVEAU := 2   # or par mois et par niveau, rien si bloquée
 const BLOCUS_RETENUE := 2            # le blocus ôte 2 or puis la moitié du reste
 const RAZZIA := 0.6
+const PART_OUTRE_MER := 0.25         # part du revenu d'une ville d'Amérique versée à la couronne
 const ENNEMI_PROCHE_REVENU := 0.7    # armée ennemie à moins de 30 km
 
 const ORDRE_INCONNU := 60
