@@ -9,6 +9,9 @@ extends Control
 
 const Table = preload("res://affichage/ecrans/compagnie_table.gd")
 const T = Table.T
+const Lecture = preload("res://affichage/lecture.gd")
+const Caisse = preload("res://affichage/lecture_caisse.gd")
+const Courbe = preload("res://affichage/ecrans/courbe_tresor.gd")
 
 # Habillage commun (theme.gd) : le texte est ivoire sur le bleu nuit du cabinet.
 const H = preload("res://affichage/theme.gd")
@@ -134,6 +137,30 @@ func rafraichir() -> void:
 			_montrer_rubrique(r)
 
 func _montrer_rubrique(r: Dictionary) -> void:
+	_lignes(r)
+	if r.cle == "caisse":
+		_courbe()
+
+# Sous la Caisse, le trésor à 90 jours comme dans l'ancien Conseil.
+func _courbe() -> void:
+	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
+	var p := Caisse.prevision(pilote.partie.monde, str(c.get("id", "")), true)
+	if p.is_empty():
+		return
+	corps.add_child(_filet())
+	var t := _texte(20, ENCRE)
+	t.add_theme_font_override("font", H.police("titre"))
+	t.text = Caisse.TC.titre
+	corps.add_child(t)
+	var courbe := Courbe.new()
+	p["compagnie"] = true
+	courbe.valeurs = p
+	corps.add_child(courbe)
+	var v := _texte(17, ROUGE if p.sous_zero >= 0 and p.sous_zero <= 90 else OR)
+	v.text = Caisse.verdict(p)
+	corps.add_child(v)
+
+func _lignes(r: Dictionary) -> void:
 	for l in r.lignes:
 		var ligne := HBoxContainer.new()
 		ligne.tooltip_text = l.aide

@@ -6,6 +6,7 @@ extends "res://affichage/ecrans/fenetre.gd"
 # En mode compagnie, il lit le royaume où se tient sa compagnie.
 
 const L = preload("res://affichage/ecrans/couronnes_lecture.gd")
+const Caisse = preload("res://affichage/lecture_caisse.gd")
 const ONGLETS := ["tresor", "royaume", "outre_mer"]
 
 var onglet := "tresor"
@@ -38,6 +39,11 @@ func _tresor(p: String, _cour: Dictionary) -> void:
 		ajouter([T.solde, T.solde_aide])
 	else:
 		ajouter([T.solde_du_mois % b.solde, T.recettes_charges % [b.recettes, b.depenses]])
+	var prevue := Caisse.prevision(monde(), p, false)
+	if not prevue.is_empty():
+		intertitre(Caisse.TC.titre)
+		ajouter([{"dessin": "res://affichage/ecrans/courbe_tresor.gd", "valeurs": prevue}])
+		ajouter([Caisse.verdict(prevue), "", null, ROUGE if prevue.sous_zero >= 0 and prevue.sous_zero <= 90 else OR])
 	intertitre(T.a_decider)
 	ajouter(T.rien_a_decider)
 	intertitre(T.finances)
