@@ -93,8 +93,13 @@ func secondes_par_jour() -> float:
 	return base / Horloge.VITESSES[horloge.vitesse]
 
 # Envoie un ordre du joueur pour le pas courant. Retourne "" ou le refus.
+# En pause, l'ordre s'applique tout de suite (comme dans EU4) : les écrans
+# le montrent sans attendre la reprise.
 func envoyer(type: String, donnees: Dictionary) -> String:
 	dernier_refus = partie.soumettre(Commande.creer(type, joueur, partie.monde.tick, donnees), joueur)
+	if dernier_refus == "" and horloge.en_pause:
+		partie.appliquer_file()
+		dernier_refus = refus_recent()
 	return dernier_refus
 
 
