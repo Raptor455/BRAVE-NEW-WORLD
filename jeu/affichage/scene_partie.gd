@@ -30,6 +30,8 @@ var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
 var _batailles_vues := {}  # clés des batailles déjà annoncées
+var calques: Array = []    # calques autonomes de res://affichage/calques, du dessous au dessus
+const DOSSIER_CALQUES := "res://affichage/calques"
 
 func _ready() -> void:
 	add_child(terrain)
@@ -48,6 +50,7 @@ func _ready() -> void:
 	add_child(noms)
 	pions.terrain = terrain
 	add_child(pions)
+	charger_calques(DOSSIER_CALQUES)
 	add_child(calque)
 	interface.mode = pilote.mode
 	calque.add_child(interface)
@@ -92,11 +95,13 @@ func rafraichir() -> void:
 	# L'avis du bas passe à droite du volet d'un écran ouvert.
 	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0
 	# Les pions se relisent quatre fois par seconde : la marche est lente à l'écran.
+	# Les pions se relisent à chaque image (marche sans à-coup) ; la mer quatre fois par seconde.
 	var t := Time.get_ticks_msec()
-	if t >= _pions_lus + 250 or camp != pions.camp:
+	var camp_change := camp != pions.camp
+	pions.camp = camp
+	pions.montrer(Lecture.pions(monde))
+	if t >= _pions_lus + 250 or camp_change:
 		_pions_lus = t
-		pions.camp = camp
-		pions.montrer(Lecture.pions(monde))
 		pions.montrer_mer(Lecture.flottes(monde), Lecture.tempetes(monde))
 	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
 	var id := str(c.get("id", ""))
@@ -215,6 +220,10 @@ func _unhandled_input(e: InputEvent) -> void:
 # ou une flotte du joueur (ou rien). Clic droit : l'envoyer là, une flotte vers
 # le port proche ou le point en mer, une armée vers le lieu proche.
 func cliquer(s: Vector2, droit: bool) -> void:
+	# Les calques voient le clic d'abord, celui du dessus en premier ; vrai = clic pris.
+	for i in range(calques.size() - 1, -1, -1):
+		if calques[i].has_method("clic") and calques[i].clic(s, droit) == true:
+			return
 	var monde = pilote.partie.monde
 	if not droit:
 		var sous := pions.pion_sous(s, pions.camp) if pions.camp != "" else ""
@@ -254,3 +263,29 @@ func _nom_pion(id: String) -> String:
 		if z.p.id == id:
 			return str(z.p.get("nom", id))
 	return id
+
+# Charge les calques autonomes : chaque script .gd du dossier, dans l'ordre
+# alphabétique (le dernier se dessine au-dessus), reçoit terrain, pilote et
+# scene s'il déclare ces variables. Contrat : affichage/calques/LISEZMOI.md.
+func charger_calques(dossier: String) -> void:
+	var noms_fichiers := []
+	for f in DirAccess.get_files_at(dossier):
+		var n := f.trim_suffix(".remap")
+		if n.ends_with(".gd") and not n in noms_fichiers:
+			noms_fichiers.append(n)
+	noms_fichiers.sort()
+	for n in noms_fichiers:
+		var script = load(dossier.path_join(n))
+		if not script is GDScript or not script.can_instantiate():
+			push_error("Calque illisible : %s" % n)
+			continue
+		var c = script.new()
+		if not c is Node:
+			push_error("Un calque doit être un nœud : %s" % n)
+			continue
+		c.name = n.get_basename()
+		for cle in ["terrain", "pilote", "scene"]:
+			if cle in c:
+				c.set(cle, self if cle == "scene" else get(cle))
+		add_child(c)
+		calques.append(c)
