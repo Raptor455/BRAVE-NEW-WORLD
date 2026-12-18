@@ -77,3 +77,11 @@ Recalage pour la carte de 1607 (205 lieux d'Amérique, bien plus que l'ancienne 
 Mesure après recalage (graine 3, sans joueur) : Espagne +3 900 or de commerce la première année, puis ~5 300 par an (pour ~15 400 de revenu ordinaire), Portugal ~600 ; au bout de trois ans, toutes les marchandises restent au-dessus de 70 % de leur prix de base (sucre 72 %, tabac 71 %). Le commerce coûte moins de 0,3 s par an de jeu.
 
 Pas encore branché : +20 % de revenu des colonies fournies (`fournie`, à lire par l'économie), relations de traite tenues par le domaine « nations » (ici une relation 0 par défaut), péage des forts et prises sur les pistes (colonisation), blocus, zones et routes commerciales (temps 3, avec les routes maritimes).
+
+## Parité V250 (chantier X1)
+
+- **Recettes par produit** : chaque vente en Europe est rangée par marchandise, au prorata de sa valeur au prix du jour de l'arrivée ; les marges sur les produits d'Europe livrés aux colonies vont sous « manuf ». Douze mois glissants (`produits`, `produits_an`), lus par `recettes_par_produit`.
+- **Expédier seul / maintenant** (bloc 132, `data-cmoff`, `data-cmexp`) : `commerce_expedier_seul {lieu, seul}` arrête ou reprend l'envoi mensuel d'un port (`manuels`) ; `commerce_expedier {lieu}` charge tout de suite le magasin d'un port, sans seuil, refusé par les glaces (hiver au nord de 45°), un navire déjà en route ou un magasin vide.
+- **Lectures pour l'écran** : `ports(monde, camp)` (valeur du magasin, envoi seul, refus) et `flotte(monde)` (flotte de l'argent en mer, retenue, arrivées et pertes).
+- **Traite** (bloc 141) : les villages d'une nation en guerre contre le camp ne commercent plus avec son comptoir ; les achats sont multipliés par `Nations.traite_de` (traité, monopole, population restante).
+- Les commandes de commerce partent au nom de la couronne que tient le joueur (`commandes/commerce/commun.gd`).

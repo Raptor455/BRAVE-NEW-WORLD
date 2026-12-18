@@ -87,3 +87,51 @@ func test_douze_mois_de_recettes() -> void:
 	var e: Dictionary = p.monde.etat["commerce"]
 	egal(e.annee["hol"].size(), 11, "Mois passés gardés pour une puissance sans colonie :")
 	egal(Commerce.vue(p.monde, "hol").recettes_an, 0.0, "Recettes des Provinces-Unies :")
+
+# Recettes rangées par marchandise : leur somme est celle des douze mois (V250, bloc 132).
+func test_recettes_par_produit() -> void:
+	var p := Partie.new(3)
+	p.jouer(200 * JOUR)
+	var r := Commerce.recettes_par_produit(p.monde, "esp")
+	verifier(not r.is_empty(), "Des recettes par produit : %s" % str(r))
+	var somme := 0.0
+	for g in r:
+		somme += float(r[g])
+	verifier(absf(somme - Commerce.vue(p.monde, "esp").recettes_an) < 1.0 + 0.05 * somme,
+		"Somme par produit %.1f contre total %.1f" % [somme, Commerce.vue(p.monde, "esp").recettes_an])
+
+# Un port qui n'expédie plus seul garde son magasin ; « Expédier maintenant » fait partir un navire.
+func test_expedier_seul_et_maintenant() -> void:
+	var p := Partie.new(5)
+	var ports := Commerce.ports(p.monde, "fra")
+	verifier(not ports.is_empty(), "Des ports français en Amérique")
+	var id: String = ports[0].lieu
+	egal(_ordre(p, "commerce_expedier_seul", "fra", {"lieu": id, "seul": false}), "", "Arrêter l'expédition seule :")
+	egal(_ordre(p, "commerce_expedier_seul", "esp", {"lieu": id, "seul": false}), Commerce.TEXTES.refus_maitre, "Port d'un autre :")
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": "paris"}), Commerce.TEXTES.refus_port, "Paris :")
+	p.jouer(100 * JOUR)
+	verifier(not Commerce.convois(p.monde).any(func(c): return c.de == id and c.genre == "mer" and not c.retour),
+		"Aucun navire parti seul de " + id)
+	var refus := Commerce.refus_expedier(p.monde, "fra", {"lieu": id})
+	if refus == Commerce.TEXTES.refus_glaces:
+		p.jouer(120 * JOUR)
+		refus = Commerce.refus_expedier(p.monde, "fra", {"lieu": id})
+	egal(refus, "", "Expédier possible :")
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": id}), "", "Expédier maintenant :")
+	verifier(Commerce.convois(p.monde).any(func(c): return c.de == id and c.genre == "mer"), "Navire parti de " + id)
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": id}), Commerce.TEXTES.refus_en_route, "Déjà en route :")
+
+func test_flotte_lue() -> void:
+	var p := Partie.new(2)
+	p.jouer(2 * JOUR)
+	var f := Commerce.flotte(p.monde)
+	verifier(f.espagne, "L'Espagne est en jeu")
+	egal(String(f.convoi.get("genre", "")), "flota", "Flotte en mer au départ :")
+
+# L'ordinateur ne donne pas d'ordre de commerce pour une couronne tenue par un joueur.
+func test_ordinateur_sans_couronne_jouee() -> void:
+	var p := Partie.new(3)
+	var d := {"lieu": "veracruz", "seul": false}
+	egal(_ordre(p, "commerce_expedier_seul", "ia:esp", d), "", "L'ordinateur tient l'Espagne :")
+	p.monde.etat.diplomatie.maitres["esp"] = "j1"
+	verifier(_ordre(p, "commerce_expedier_seul", "ia:esp", d) != "", "Refusé quand un joueur la tient")
