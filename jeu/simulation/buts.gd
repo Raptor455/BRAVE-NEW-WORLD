@@ -48,6 +48,10 @@ static func _e(monde) -> Dictionary:
 		monde.etat["buts"] = _neuf()
 	return monde.etat["buts"]
 
+# Même état pour une simple lecture, sans rien écrire (écrans).
+static func _lu(monde) -> Dictionary:
+	return monde.etat.get("buts", _neuf())
+
 static func pas(monde) -> void:
 	if Temps.nouveau_mois(monde):
 		mensuel(monde, floori(Temps.jour(monde)))
@@ -81,7 +85,7 @@ static func etat(monde, p: String) -> Dictionary:
 	var x: Dictionary = donnees().puissances.get(p, {})
 	if x.is_empty():
 		return {}
-	var ok: Dictionary = _e(monde).ok.get(p, {})
+	var ok: Dictionary = _lu(monde).ok.get(p, {})
 	var liste := []
 	var parts := []
 	for b in x.buts:
@@ -106,16 +110,20 @@ static func rang(monde) -> Array:
 	return r
 
 static func fin(monde) -> Dictionary:
-	return _e(monde).fin
+	return _lu(monde).fin
 
 static func historique(monde) -> Array:
-	return _e(monde).h
+	return _lu(monde).h
 
 static func chute(monde, p: String) -> int:
-	return int(_e(monde).cap.get(p, -1))
+	return int(_lu(monde).cap.get(p, -1))
+
+# Couronne hors de combat : {jour, raison, par}, vide sinon.
+static func hors(monde, p: String) -> Dictionary:
+	return _lu(monde).out.get(p, {})
 
 static func avis(monde) -> Array:
-	return _e(monde).avis
+	return _lu(monde).avis
 
 static func jours_restants(monde) -> int:
 	return maxi(0, FIN - floori(Temps.jour(monde)))

@@ -29,7 +29,9 @@ func montrer_liste() -> void:
 		return
 	var c := L.couronne_montree(monde(), joueur(), mode())
 	var v := LB.vue(monde(), c.id)
+	var sans_buts := ""
 	if v.is_empty():
+		sans_buts = TB.sans_buts % LB.nom(c.id)
 		c = {"id": "fra", "joueur": false}
 		v = LB.vue(monde(), "fra")
 	titre.text = TB.titre % v.nom
@@ -49,6 +51,8 @@ func montrer_liste() -> void:
 	ajouter([TB.reste % v.reste if v.fin.is_empty() else TB.apres_fin, "", null, Color(PAPIER, 0.7), 15])
 	if v.chute != "":
 		ajouter([v.chute, "", null, ROUGE])
-	if not c.joueur:
+	if sans_buts != "":
+		ajouter([sans_buts, "", null, Color(PAPIER, 0.7), 15])
+	elif not c.joueur:
 		ajouter([TB.lecture_seule, "", null, Color(PAPIER, 0.7), 15])
 	ajouter([{"dessin": DESSIN, "valeurs": {"genre": "buts", "buts": v.buts}}])
