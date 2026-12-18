@@ -6,6 +6,7 @@ extends RefCounted
 
 const Carte = preload("res://simulation/carte.gd")
 const Lecture = preload("res://affichage/lecture.gd")
+const Sieges = preload("res://simulation/sieges.gd")
 
 # Dessin d'un lieu de lieux.json qui n'est pas une ville (genres f, c, m, n).
 const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
@@ -51,25 +52,37 @@ static func tous(monde) -> Array:
 	if fondes.is_empty():
 		return lieux_fixes()
 	var liste := lieux_fixes().duplicate()
-	for id in fondes:
+	# Les établissements fondés passent avec les villes (rang 2), avant les bourgs et villages.
+	var i := liste.size()
+	while i > 0 and liste[i - 1].rang > 2:
+		i -= 1
+	var ids := fondes.keys()
+	ids.sort()
+	for id in ids:
 		var v: Dictionary = fondes[id]
-		liste.append({
+		liste.insert(i, {
 			"id": id, "nom": str(v.nom), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
 			"taille": -1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
 			"bien": "", "fort": false, "forme": FORME_PALIER.get(str(v.get("palier", "")), "village"), "rang": 2,
 		})
+		i += 1
 	return liste
 
 # Ce qui change en cours de partie : {pays, siege, occupe}. Le pays est celui de 1607
 # tant que la place n'a pas été prise (domaine des sièges).
 static func etat(monde, n: Dictionary) -> Dictionary:
-	var s: Dictionary = monde.etat.get("sieges", {}) if monde != null else {}
-	var pris = s.get("maitres", {}).get(n.id)
-	var pays: String = n.pays if pris == null else str(pris)
-	return {"pays": pays, "siege": s.get("places", {}).has(n.id), "occupe": pays != n.pays}
+	if monde == null or n.get("fonde", false):
+		return {"pays": n.pays, "siege": false, "occupe": false}
+	var pays := Sieges.maitre(monde, n.id)
+	if pays == "":
+		pays = n.pays
+	return {"pays": pays, "siege": monde.etat.get("sieges", {}).get("places", {}).has(n.id), "occupe": pays != n.pays}
 
 # Change quand un lieu change de mains, qu'un siège s'ouvre ou qu'un village est fondé.
 static func revision(monde) -> int:
 	var s: Dictionary = monde.etat.get("sieges", {})
-	return hash([s.get("maitres", {}), s.get("places", {}).keys(),
-		monde.etat.get("colonisation", {}).get("etablissements", {}).size()])
+	var fondes := []
+	var e: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {})
+	for id in e:
+		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom")])
+	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])

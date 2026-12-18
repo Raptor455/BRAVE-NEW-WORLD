@@ -30,8 +30,9 @@ var _vue := []
 var _revision := 0
 var _images := 0
 var _largeurs := {}
-var _lieux := []         # liste lue la dernière fois, et le zoom d'apparition de chacun
+var _lieux := []         # lieux lus, relus seulement quand la révision ou la partie change
 var _seuils := PackedFloat32Array()
+var _cle_lieux = null
 var _styles := {}
 
 func _init() -> void:
@@ -53,7 +54,8 @@ func _process(_dt: float) -> void:
 	if _images % 30 == 0 and _monde() != null:
 		_revision = Lieux.revision(_monde())
 	var pions = _pions()
-	var vue := [terrain.centre, terrain.zoom, pions.revision if pions != null else 0, _revision]
+	var vue := [terrain.centre, terrain.zoom, _revision, pilote.partie.get_instance_id() if pilote != null else 0,
+		pions.get("revision") if pions != null else null]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
@@ -78,10 +80,12 @@ func disposer() -> Array:
 	var pris := Noms.Obstacles.new()
 	pris.append_array(Noms.INTERDITS)
 	var liste := []
-	var tous := Lieux.tous(monde)
-	if not is_same(tous, _lieux):
-		_lieux = tous
-		_seuils = PackedFloat32Array(tous.map(Noms.seuil))
+	var cle := [_revision, monde.get_instance_id() if monde != null else 0]
+	if cle != _cle_lieux:
+		_cle_lieux = cle
+		_lieux = Lieux.tous(monde)
+		_seuils = PackedFloat32Array(_lieux.map(Noms.seuil))
+	var tous := _lieux
 	for i in tous.size():
 		if z < _seuils[i]:
 			continue
@@ -99,6 +103,8 @@ func disposer() -> Array:
 				pose.genre = "point"
 				pose.dessin = Rect2(p - Vector2.ONE * (r + 2), Vector2.ONE * (r + 2) * 2)
 			pris.append(pose.dessin.grow(-2))
+			if pose.etat.siege or pose.etat.occupe:
+				pris.append(Rect2(_coin(pose) - Vector2(10, 10), Vector2(20, 22)))
 		else:
 			var t: float = clampf(TAILLE_MOTIF[n.forme] * sqrt(z / 6.0), 16.0, 50.0)
 			pose.dessin = Rect2(p - Vector2.ONE * t * 0.46, Vector2.ONE * t * 0.92)
@@ -106,15 +112,16 @@ func disposer() -> Array:
 				continue
 			pris.append(pose.dessin.grow(1))
 			if n.fort or pose.etat.siege or pose.etat.occupe:
-				pris.append(Rect2(p + Vector2(t * 0.44, -t * 0.44) - Vector2(10, 10), Vector2(20, 22)))
+				pris.append(Rect2(_coin(pose) - Vector2(10, 10), Vector2(20, 22)))
 		liste.append(pose)
 	# Les armées se posent sur les lieux ; les plaques, elles, évitent pions et étiquettes.
 	var pions = _pions()
-	if pions != null:
+	if pions != null and pions.has_method("zones"):
 		for zone in pions.zones():
-			pris.append(zone.carre)
-			if zone.has("boite"):
-				pris.append(zone.boite)
+			for k in ["carre", "boite"]:
+				if zone.has(k):
+					pris.append(zone[k])
+	if pions != null and pions.has_method("boites_mer"):
 		pris.append_array(pions.boites_mer())
 	for pose in liste:
 		var n: Dictionary = pose.n
@@ -154,8 +161,7 @@ func _draw() -> void:
 					_campement(p, t)
 				else:
 					motifs.dessiner(self, p, n.forme, n.bien, t, false)
-		if pose.genre != "gravure":
-			_ecusson(p, n, pose.etat, pose.dessin.size.x / 0.92 if pose.genre == "motif" else 26.0)
+		_ecusson(_coin(pose), n, pose.etat, pose.genre == "gravure")
 	for pose in poses:
 		if pose.plaque.has_area():
 			_plaque(pose.n, pose.plaque)
@@ -195,12 +201,19 @@ func _mot(centre: Vector2, valeur: String, c: int, couleur: Color, filet := 0, p
 		draw_string_outline(police, a, valeur, HORIZONTAL_ALIGNMENT_LEFT, -1, c, filet, Color("0a1921dc"))
 	draw_string(police, a, valeur, HORIZONTAL_ALIGNMENT_LEFT, -1, c, couleur)
 
+# Coin haut droit du dessin d'un lieu, où se pose son écusson.
+func _coin(pose: Dictionary) -> Vector2:
+	if pose.genre == "gravure":
+		return pose.dessin.position + Vector2(pose.dessin.size.x * 0.82, pose.dessin.size.y * 0.2)
+	var t: float = pose.dessin.size.x / 0.92 if pose.genre == "motif" else 26.0
+	return pose.p + Vector2(t * 0.44, -t * 0.44)
+
 # Écusson en haut à droite du lieu : place forte (créneaux d'or), siège (!), place prise (×).
-func _ecusson(p: Vector2, n: Dictionary, etat: Dictionary, t: float) -> void:
+# Une ville gravée montre déjà ses remparts : elle ne porte l'écusson qu'en cas d'alerte.
+func _ecusson(q: Vector2, n: Dictionary, etat: Dictionary, gravee: bool) -> void:
 	var alerte: bool = etat.siege or etat.occupe
-	if not (alerte or n.fort):
+	if not alerte and (gravee or not n.fort):
 		return
-	var q := p + Vector2(t * 0.44, -t * 0.44)
 	var bord := ROUGE if alerte else OR
 	var forme := PackedVector2Array([q + Vector2(-9, -9), q + Vector2(9, -9), q + Vector2(9, 4), q + Vector2(0, 11),
 		q + Vector2(-9, 4), q + Vector2(-9, -9)])

@@ -21,8 +21,9 @@ func _lieu(id: String) -> Dictionary:
 			return n
 	return {}
 
-func _poses(zoom: float, centre := Vector2.ZERO) -> Array:
+func _poses(zoom: float, centre := Vector2.ZERO, pilote = null) -> Array:
 	var c: Node2D = Calque.new()
+	c.pilote = pilote
 	c.terrain = Camera.new()
 	c.terrain.zoom = zoom
 	c.terrain.centre = centre
@@ -98,3 +99,13 @@ func test_amerique() -> void:
 		return
 	var poses := _poses(3.0, mexico.p)
 	verifier(poses.any(func(x): return x.n.id == "mexico" and x.plaque.has_area()), "Mexico sans plaque")
+
+func test_siege_sur_une_ville_gravee() -> void:
+	var p := Pilote.new(3)
+	p.demarrer()
+	p.partie.monde.etat["sieges"]["places"]["rouen"] = {"camp": "esp"}
+	var rouen: Array = _poses(3.0, Vector2.ZERO, p).filter(func(x): return x.n.id == "rouen")
+	egal(rouen.size(), 1, "Rouen dessinée :")
+	if rouen.size() == 1:
+		egal(rouen[0].genre, "gravure", "Rouen gravée :")
+		egal(rouen[0].etat.siege, true, "Siège de Rouen lu :")

@@ -13,7 +13,7 @@ const GROUPE := "calque_villes"
 # Zoom d'apparition : lieux de lieux.json par taille (0 à 3), autres lieux par dessin.
 # Sous 0,7 (Europe entière) seules les capitales restent.
 const SEUIL_TAILLE := [2.2, 1.3, 0.7, 0.0]
-const SEUIL_FORME := {"ville": 1.55, "pont": 3.25, "bourg": 3.6, "village": 5.4, "domaine": 6.8, "nation": 2.2}
+const SEUIL_FORME := {"ville": 1.55, "pont": 3.25, "bourg": 3.6, "village": 5.4, "domaine": 6.8}
 const SEUIL_FONDE := 1.3
 # Zones de l'interface où l'on ne dessine pas : barre du haut, avis de pause, boutons de carte.
 const INTERDITS := [Rect2(0, 0, 1600, 62), Rect2(690, 0, 220, 95), Rect2(1480, 630, 120, 270)]
@@ -47,8 +47,12 @@ func _ready() -> void:
 	_installer_le_calque.call_deferred()
 
 func _installer_le_calque() -> void:
-	if not get_tree().get_nodes_in_group(GROUPE).is_empty():
+	if not is_inside_tree() or get_parent() == null:
 		return
+	# La scène a déjà son calque des villes (chargé par elle, chantier AF-0) : ne pas le doubler.
+	for frere in get_parent().get_children():
+		if frere.is_in_group(GROUPE):
+			return
 	var calque: Node2D = load(CALQUE).new()
 	calque.terrain = terrain
 	calque.scene = get_parent()
@@ -58,7 +62,7 @@ func _installer_le_calque() -> void:
 static func seuil(n: Dictionary) -> float:
 	if n.get("fonde", false):
 		return SEUIL_FONDE
-	return SEUIL_TAILLE[n.taille] if n.majeur else SEUIL_FORME.get(n.forme, 6.8)
+	return SEUIL_TAILLE[clampi(n.taille, 0, 3)] if n.majeur else SEUIL_FORME.get(n.forme, 6.8)
 
 # Le nom s'écrit un peu après le dessin pour les petits lieux, comme dans l'ancien jeu.
 static func nom_visible(n: Dictionary, zoom: float) -> bool:
