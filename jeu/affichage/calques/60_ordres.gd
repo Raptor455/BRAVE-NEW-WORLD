@@ -15,7 +15,8 @@ const T = preload("res://affichage/textes_ordres.gd").T
 const OR := Color("e9c184")
 const MENTHE := Color("a5f6db")
 const NUIT := Color("09171f")
-const RAYON_CLIC := 90.0      # en pixels : un clic droit « à côté » d'une ville la vise quand même
+const RAYON_CLIC := 90.0      # en pixels : un clic droit près d'un port y mène la flotte
+const RAYON_VILLE := 18.0     # en pixels : un clic droit sur une ville la vise, ailleurs c'est le point libre
 
 var terrain
 var pilote
@@ -93,7 +94,8 @@ func clic(position: Vector2, droit: bool) -> bool:
 
 # Prépare le trajet vers un point de la carte, sans rien ordonner encore.
 func proposer(id: String, p: Vector2) -> void:
-	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue)
+	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue,
+		RAYON_VILLE / terrain.zoom)
 	if projet.has("refus"):
 		_dire(T.refus % projet.refus)
 		projet = {}

@@ -16,6 +16,8 @@ const T := {
 	"ordre_de_marche": "ORDRE DE MARCHE    /    %s",
 	"ordre_de_route": "ORDRE DE ROUTE    /    %s",
 	"le_large": "le large",
+	"la_campagne": "la campagne",
+	"point_libre": "les environs de %s",
 	"colonnes": ["DISTANCE", "DURÉE", "ARRIVÉE ESTIMÉE", "FATIGUE", "VIVRES À L'ARRIVÉE"],
 	"km": "%s km",
 	"duree": "%s j",
@@ -36,5 +38,4 @@ const T := {
 	"en_route": "En route vers %s, arrivée vers le %s",
 	"halte_faite": "%s fait halte",
 	"choisir_d_abord": "Clic gauche sur une de vos armées ou flottes pour la choisir",
-	"aucun_lieu": "Aucune ville près d'ici : clic droit plus près d'une ville",
 }

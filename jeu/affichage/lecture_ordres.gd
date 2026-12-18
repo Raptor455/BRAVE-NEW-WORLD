@@ -22,8 +22,9 @@ static func liste(monde, camp: String) -> Array:
 	for a in Lecture.armees_du_camp(monde, camp):
 		if a.place or Mer.a_bord(monde, a.id) != "":
 			continue
+		var vers: String = a.vers if a.vers != "" or not Marche.en_marche(monde, a.id) else T.la_campagne
 		r.append({"id": a.id, "genre": "armee", "nom": str(compagnie.get("nom", a.nom)),
-			"hommes": a.hommes, "ou": a.ou, "vers": a.vers, "detail": T.regiments % a.regiments.size(),
+			"hommes": a.hommes, "ou": a.ou, "vers": vers, "detail": T.regiments % a.regiments.size(),
 			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1]})
 	for f in Lecture.flottes(monde):
 		if f.camp == camp:
@@ -51,10 +52,12 @@ static func route(monde, id: String) -> Array:
 	return [] if points.is_empty() else [position(monde, id)] + points
 
 # Projet de trajet vers le point « p » de la carte, pour le bandeau et le tracé :
+# une armée vise la ville à moins de « rayon_lieu » du point, sinon le point lui-même ;
 # {id, flotte, ordre, donnees, nom, points, jalons, km, jours, arrivee, fatigue, vivres, ferme, forcee}
-# ou {refus}. Une armée vise la ville la plus proche du point, une flotte le
-# port proche ou le point en mer. « allure_forcee » : l'allure voulue pour ce trajet.
-static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool) -> Dictionary:
+# ou {refus}. Une flotte vise le port proche ou le point en mer. « allure_forcee » : l'allure voulue pour ce trajet.
+static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool, rayon_lieu := -1.0) -> Dictionary:
+	if rayon_lieu < 0.0:
+		rayon_lieu = rayon
 	var r := {"id": id, "flotte": est_flotte(monde, id), "forcee": allure_forcee, "ferme": false,
 		"fatigue": -1, "vivres": -1}
 	var points := [position(monde, id)]
@@ -77,30 +80,33 @@ static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, 
 		for q in Mer.Grille.trajet(f.x, f.y, cible[0], cible[1]):
 			points.append(Lecture.depuis_km(q[0], q[1]))
 	else:
-		var vers := Lecture.lieu_proche(p, rayon)
-		if vers == "":
-			return {"refus": T.aucun_lieu}
+		# Une ville sous le clic est visée ; sinon le point libre de la carte (km).
+		var lieu := Lecture.lieu_proche(p, rayon_lieu)
+		var vers = lieu if lieu != "" else Lecture.en_km(p)
 		var refus := Marche.refus_marcher(monde, joueur, id, vers)
 		if refus != "":
 			return {"refus": refus}
 		var a := Marche.apercu(monde, id, vers)
+		if a.has("refus"):
+			return a
 		r.ordre = "marcher"
-		r.donnees = {"armee": id, "vers": vers}
-		r.nom = str(Lecture.lieu(vers).nom)
+		r.donnees = {"armee": id, "vers": lieu} if lieu != "" else {"armee": id, "x": vers[0], "y": vers[1]}
+		r.nom = str(Lecture.lieu(lieu).nom) if lieu != "" else T.point_libre % Lecture.lieu(_proche(p)).get("nom", "?")
 		r.km = float(a.km)
-		# L'aperçu est à l'allure du moment : on le ramène à l'allure voulue.
+		# L'aperçu est à l'allure du moment : on le ramène à l'allure voulue
+		# (durée ×1,25 ou ÷1,25, fatigue par jour de marche normale ou forcée).
+		var actuelle := forcee(monde, id)
 		var k := 1.0
-		if allure_forcee != forcee(monde, id):
+		if allure_forcee != actuelle:
 			k = 1.0 / Marche.MARCHE_FORCEE if allure_forcee else Marche.MARCHE_FORCEE
 		r.jours = float(a.jours) * k
+		var depart := Marche.fatigue(monde, id)
+		var ecart: float = (Marche.FATIGUE_FORCEE if allure_forcee else Marche.FATIGUE_MARCHE) \
+			- (Marche.FATIGUE_FORCEE if actuelle else Marche.FATIGUE_MARCHE)
+		r.fatigue = clampi(roundi(depart + (float(a.fatigue) - depart) * k + r.jours * ecart), 0, 100)
+		r.vivres = int(a.vivres) - ceili(r.jours)
 		r.ferme = bool(a.ferme)
-		var par_jour: float = Marche.FATIGUE_FORCEE if allure_forcee else Marche.FATIGUE_MARCHE
-		r.fatigue = mini(100, roundi(Marche.fatigue(monde, id) + r.jours * par_jour))
-		r.vivres = Ravitaillement.jours(monde, id) - ceili(r.jours)
-		for l in a.lieux:
-			var q: Vector2 = Lecture.lieu(l).get("p", Vector2.INF)
-			if q != Vector2.INF and q.distance_to(points.back()) > 1e-6:
-				points.append(q)
+		points = a.points.map(func(q): return Lecture.depuis_km(q[0], q[1]))
 	r.points = points
 	r.arrivee = Temps.texte_date(Temps.jour(monde) + r.jours)
 	r.jalons = jalons(points, r.jours)
@@ -123,3 +129,7 @@ static func jalons(points: Array, jours: float) -> Array:
 				break
 			reste -= d
 	return r
+
+# Lieu le plus proche d'un point, sans limite (pour nommer un point de campagne).
+static func _proche(p: Vector2) -> String:
+	return Lecture.lieu_proche(p, INF)
