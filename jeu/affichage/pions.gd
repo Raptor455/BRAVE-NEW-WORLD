@@ -12,12 +12,26 @@ const Interface = preload("res://affichage/interface.gd")
 
 var terrain        # terrain.gd, pour passer des positions de carte à l'écran
 var liste: Array = []
-var joueur := ""
+var camp := ""          # camp du joueur : ses pions sont plus grands, nommés et par-dessus
+var revision := 0       # change quand la liste change (le calque des noms s'y fie)
+var _vue := []
 
 func montrer(pions: Array) -> void:
 	# Les pions du joueur se dessinent en dernier, par-dessus les autres.
-	liste = pions.filter(func(p): return p.joueur != joueur) + pions.filter(func(p): return p.joueur == joueur)
-	queue_redraw()
+	var nouvelle := pions.filter(func(p): return p.camp != camp) + pions.filter(func(p): return p.camp == camp)
+	if nouvelle != liste:
+		liste = nouvelle
+		revision += 1
+		queue_redraw()
+
+# Ne redessiner que si la caméra a bougé.
+func _process(_dt: float) -> void:
+	if terrain == null:
+		return
+	var vue := [terrain.centre, terrain.zoom]
+	if vue != _vue:
+		_vue = vue
+		queue_redraw()
 
 # Ce que chaque pion occupe à l'écran : [{p, carre, texte, o}] (texte "" si non écrit).
 # Sert au dessin et au calque des noms, qui évite ces zones.
@@ -30,7 +44,7 @@ func zones() -> Array:
 		var s: Vector2 = terrain.ecran(p.p)
 		if not Rect2(-40, -40, 1680, 980).has_point(s):
 			continue
-		var a_moi: bool = p.joueur == joueur
+		var a_moi: bool = p.camp == camp
 		var cote := COTE + (4.0 if a_moi else 0.0)
 		var z := {"p": p, "carre": Rect2(s - Vector2(cote, cote) / 2.0, Vector2(cote, cote)), "texte": ""}
 		# Le nom des autres armées n'apparaît qu'en zoomant, pour garder la carte lisible.

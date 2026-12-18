@@ -90,7 +90,7 @@ static func camp_du_joueur(monde, joueur: String, mode := "compagnie") -> String
 static func tresor(monde, camp: String) -> Dictionary:
 	if camp == "":
 		return {}
-	return {"or": Economie.caisse(monde, camp), "comptes": Economie.comptes(monde, camp)}
+	return {"or": Economie.caisse(monde, camp), "comptes": Economie.comptes(monde, camp).duplicate()}
 
 # Couleurs [fond, bord] d'un camp : compagnie, puissance, État neutre ou nation.
 static func couleurs_du_camp(monde, camp: String) -> Array:

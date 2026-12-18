@@ -24,6 +24,7 @@ var pions := Pions.new()
 var noms := Noms.new()
 var interface := Interface.new()
 var _glisse := false
+var _pions_lus := -1000
 var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
@@ -43,7 +44,6 @@ func _ready() -> void:
 	noms.pions = pions
 	add_child(noms)
 	pions.terrain = terrain
-	pions.joueur = pilote.joueur
 	add_child(pions)
 	add_child(calque)
 	interface.mode = pilote.mode
@@ -73,15 +73,22 @@ func _process(dt: float) -> void:
 func rafraichir() -> void:
 	var monde = pilote.partie.monde
 	var c := Lecture.compagnie_du_joueur(monde, pilote.joueur)
+	var camp := Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)
 	interface.montrer({
 		"compagnie": c,
-		"tresor": Lecture.tresor(monde, Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)),
+		"tresor": Lecture.tresor(monde, camp),
+		"nom_du_camp": Lecture.nom_du_camp(monde, camp),
 		"date": Lecture.date(monde),
 		"pause": pilote.horloge.en_pause,
 		"vitesse": pilote.vitesse(),
 		"secondes_par_jour": pilote.secondes_par_jour(),
 	})
-	pions.montrer(Lecture.pions(monde))
+	# Les pions se relisent quatre fois par seconde : la marche est lente à l'écran.
+	var t := Time.get_ticks_msec()
+	if t >= _pions_lus + 250 or camp != pions.camp:
+		_pions_lus = t
+		pions.camp = camp
+		pions.montrer(Lecture.pions(monde))
 	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
 	var id := str(c.get("id", ""))
 	if id != _compagnie_vue:

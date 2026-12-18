@@ -19,8 +19,16 @@ const VUE := Rect2(0, 0, 1600, 900)
 var terrain
 var pions          # pions.gd : leurs étiquettes passent avant les noms
 
+var _vue := []
+var _largeurs := {}     # largeur de chaque nom à sa taille, mesurée une fois
+
 func _process(_dt: float) -> void:
-	queue_redraw()
+	if terrain == null:
+		return
+	var vue := [terrain.centre, terrain.zoom, pions.revision if pions != null else 0]
+	if vue != _vue:
+		_vue = vue
+		queue_redraw()
 
 func _draw() -> void:
 	if terrain == null:
@@ -42,7 +50,9 @@ func _draw() -> void:
 		if not ecran.has_point(s):
 			continue
 		var taille: int = TAILLE_RANG[r]
-		var largeur := police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		if not _largeurs.has(n.nom + str(taille)):
+			_largeurs[n.nom + str(taille)] = police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		var largeur: float = _largeurs[n.nom + str(taille)]
 		# Le nom s'écrit au-dessus du lieu, pour laisser le lieu au pion qui s'y tient.
 		var o := s + Vector2(-largeur / 2.0, -15.0)
 		var boite := Rect2(o - Vector2(2, taille * 0.85), Vector2(largeur + 4, taille))

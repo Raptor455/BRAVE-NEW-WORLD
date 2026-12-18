@@ -101,7 +101,7 @@ func montrer(e: Dictionary) -> void:
 		_vu["cle"] = cle
 		_styles(c, e.pause)
 	date.text = e.date
-	_tresor(e.get("tresor", {}), str(c.get("nom", "")))
+	_tresor(e.get("tresor", {}), str(e.get("nom_du_camp", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.text = "▸".repeat(e.vitesse)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
