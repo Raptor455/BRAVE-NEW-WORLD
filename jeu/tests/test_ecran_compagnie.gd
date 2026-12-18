@@ -121,8 +121,10 @@ func test_rallier_apres_dispersion() -> void:
 	p.lever_compagnie({"nom": "Les Loups", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens"})
 	var m = p.partie.monde
 	var c := Lecture.compagnie_du_joueur(m, p.joueur)
+	Lecture.Compagnie.fiche(m, c.id).renom = 5
 	Lecture.Troupes.armees(m).erase(c.armee)
 	var a := Table.actions(m, p.joueur, "troupe")
 	egal(a.map(func(x): return x.type), ["rallier"], "Seule action :")
 	egal(p.envoyer("rallier", {}), "", "Rallier :")
+	egal(Lecture.compagnie_du_joueur(m, p.joueur).renom, 0, "Renom perdu même ralliée avant le relevé :")
 	verifier(not Lecture.Troupes.armee(m, str(Lecture.compagnie_du_joueur(m, p.joueur).armee)).is_empty(), "Troupe ralliée")

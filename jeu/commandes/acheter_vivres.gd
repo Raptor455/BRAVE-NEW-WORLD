@@ -15,8 +15,8 @@ static func refus(monde, c):
 		return "Faites halte dans une ville pour acheter des vivres"
 	if Compagnie.vivres_achetables(monde, id) <= 0.0:
 		return "Les bagages sont pleins"
-	if Compagnie.Economie.caisse(monde, id) < Compagnie.VIVRES_PRIX:
-		return "Il faut %d or" % Compagnie.VIVRES_PRIX
+	if Compagnie.Economie.caisse(monde, id) < Compagnie.prix_vivres(monde, id):
+		return "Il faut %d or" % Compagnie.prix_vivres(monde, id)
 	return ""
 
 static func executer(monde, c) -> void:

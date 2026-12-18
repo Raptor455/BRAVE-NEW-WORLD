@@ -36,7 +36,7 @@ const RALLIEMENT_HOMMES := 18
 const CAPITAINE := "Gabriel de Vaux"
 const AGE_CAPITAINE := 30
 const AGES := [18, 60]
-const ANNEE := 360
+const ANNEE := Temps.JOURS_PAR_AN
 const VIVRES_JOURS := 7
 const VIVRES_PRIX := 7
 
@@ -118,12 +118,7 @@ static func _journee(monde, id: String, jour: int) -> void:
 	if dispersee(monde, id):
 		# Dispersée : le contrat échoue, le renom est perdu ; quelques fidèles attendent
 		# au lieu de levée que le joueur les rallie (bloc 233, relever / cfRally).
-		if c.armee != "":
-			if not c.contrat.is_empty():
-				_regler(monde, id, false, Regles.TEXTES.objectif)
-			c.armee = ""
-			c.renom = 0
-			_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
+		_disperser(monde, id)
 		return
 	c.lieu = Troupes.ou_est(monde, c.armee)
 	if jour % Regles.JOURS_PAIE == 0:
@@ -288,11 +283,23 @@ static func engager(monde, id: String, cle: String) -> void:
 	c.officiers.append([cle, float(Regles.FIDELITE_DEPART)])
 	_noter(monde, id, TEXTES.officier % Regles.OFFICIERS[cle].nom)
 
+# Sanctions de la dispersion, une seule fois : contrat échoué, renom perdu.
+static func _disperser(monde, id: String) -> void:
+	var c := fiche(monde, id)
+	if c.armee == "":
+		return
+	if not c.contrat.is_empty():
+		_regler(monde, id, false, Regles.TEXTES.objectif)
+	c.armee = ""
+	c.renom = 0
+	_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
+
 static func dispersee(monde, id: String) -> bool:
 	return Troupes.armee(monde, str(fiche(monde, id).get("armee", ""))).is_empty()
 
 # Rassemble les fidèles au lieu de levée (commandes/rallier.gd).
 static func rallier(monde, id: String) -> void:
+	_disperser(monde, id)   # ralliée avant le relevé du jour : la sanction tombe quand même
 	var c := fiche(monde, id)
 	var hommes := maxi(Regles.RALLIEMENT.hommes, RALLIEMENT_HOMMES)
 	_lever(monde, id, c.origine, hommes)
@@ -306,11 +313,19 @@ static func vivres_achetables(monde, id: String) -> float:
 	var place := Ravitaillement.capacite(n, Ravitaillement.bagages(monde, a)) - Ravitaillement.vivres(monde, a)
 	return clampf(place, 0.0, float(VIVRES_JOURS * n))
 
+# Prix d'un achat : 7 or pour 7 jours, au prorata de la place libre (1 or au moins).
+static func prix_vivres(monde, id: String) -> int:
+	var n: int = Troupes.armee(monde, str(fiche(monde, id).get("armee", ""))).get("regiments", []).size()
+	if n == 0:
+		return VIVRES_PRIX
+	return maxi(1, ceili(VIVRES_PRIX * vivres_achetables(monde, id) / float(VIVRES_JOURS * n) - 0.0001))
+
 static func acheter_vivres(monde, id: String) -> void:
 	var c := fiche(monde, id)
+	var prix := prix_vivres(monde, id)
 	Ravitaillement.recevoir(monde, c.armee, vivres_achetables(monde, id))
-	Economie.payer(monde, id, VIVRES_PRIX)
-	_noter(monde, id, TEXTES.vivres % [Carte.lieu(c.lieu).get("nom", c.lieu), VIVRES_PRIX])
+	Economie.payer(monde, id, prix)
+	_noter(monde, id, TEXTES.vivres % [Carte.lieu(c.lieu).get("nom", c.lieu), prix])
 
 # Lieu que vise le contrat en cours : la ville, ou celle où se tient le général ("" sans cible).
 static func objectif(monde, id: String) -> String:

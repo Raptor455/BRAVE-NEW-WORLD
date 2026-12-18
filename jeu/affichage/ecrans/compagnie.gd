@@ -185,7 +185,7 @@ func agir(a: Dictionary) -> String:
 		rafraichir()
 		return ""
 	_arme = ""
-	var r: String = pilote.envoyer(a.type, a.donnees)
+	var r: String = pilote.essayer(a.type, a.donnees)   # le refus de la règle tout de suite, même hors pause
 	_vu = null
 	rafraichir()
 	if refus != null and is_instance_valid(refus):
@@ -299,7 +299,7 @@ func _creation() -> void:
 	champ_nom.add_theme_color_override("caret_color", ENCRE)
 	_champ(T.nom, champ_nom)
 	champ_capitaine = LineEdit.new()
-	champ_capitaine.text = T.capitaine_defaut
+	champ_capitaine.text = Table.Compagnie.CAPITAINE
 	champ_capitaine.max_length = 40
 	champ_capitaine.add_theme_font_size_override("font_size", 18)
 	champ_capitaine.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))

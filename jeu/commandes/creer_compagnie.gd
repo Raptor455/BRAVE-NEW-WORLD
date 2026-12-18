@@ -27,10 +27,10 @@ static func refus(monde, c):
 	if Carte.lieu(d.lieu).is_empty():
 		return "Lieu inconnu : %s" % d.lieu
 	var cap = d.get("capitaine", Compagnie.CAPITAINE)
-	if not (cap is String and cap.strip_edges().length() <= NOM_MAX):
+	if not (cap is String and cap.length() <= NOM_MAX):
 		return "Le nom du capitaine doit compter au plus %d lettres" % NOM_MAX
 	var age = d.get("age", Compagnie.AGE_CAPITAINE)
-	if not ((age is int or age is float) and age >= Compagnie.AGES[0] and age <= Compagnie.AGES[1]):
+	if not ((age is int or (age is float and age == floorf(age))) and age >= Compagnie.AGES[0] and age <= Compagnie.AGES[1]):
 		return "Le capitaine doit avoir de %d à %d ans" % Compagnie.AGES
 	if Compagnie.de_joueur(monde, c.joueur) != "":
 		return "Ce joueur a déjà une compagnie"

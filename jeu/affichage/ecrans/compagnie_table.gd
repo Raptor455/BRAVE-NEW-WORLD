@@ -76,7 +76,6 @@ const T := {
 	"lever": "Lever la compagnie",
 	"refus": "Refusé : %s",
 	"capitaine": "Nom du capitaine",
-	"capitaine_defaut": "Gabriel de Vaux",
 	"age": "Âge au départ (18 à 60 ans)",
 	# Actions (ancien jeu, bloc 233 : Ma compagnie, Intendance, Ordre de mission)
 	"centrer": "Ma compagnie",
@@ -89,6 +88,7 @@ const T := {
 	"marcher": "Marcher vers l'objectif · %s",
 	"marcher_aide": "Ordre de marche vers le lieu du contrat ; le temps reprend.",
 	"sur_place": "La compagnie est sur l'objectif",
+	"en_route": "La compagnie marche déjà vers l'objectif",
 	"cible_perdue": "Cible perdue",
 	"trajet": "%d km · %d jours",
 	"rompre": "Rompre · −2 de renom",
@@ -176,7 +176,7 @@ static func actions(monde, joueur: String, rubrique: String) -> Array:
 			l.append(_action(monde, joueur, T.centrer, T.centrer_aide, "centrer", {"armee": c.armee}))
 			var n := Compagnie.recrues_possibles(monde, id)
 			l.append(_action(monde, joueur, T.recruter % [n, n], T.recruter_aide, "recruter"))
-			l.append(_action(monde, joueur, T.vivres % [Compagnie.VIVRES_JOURS, Compagnie.VIVRES_PRIX], T.vivres_aide, "acheter_vivres"))
+			l.append(_action(monde, joueur, T.vivres % [Compagnie.VIVRES_JOURS, Compagnie.prix_vivres(monde, id)], T.vivres_aide, "acheter_vivres"))
 			for k in Regles.OFFICIERS:
 				if c.officiers.any(func(o): return o[0] == k):
 					continue
@@ -194,6 +194,9 @@ static func actions(monde, joueur: String, rubrique: String) -> Array:
 			elif Compagnie.ici(monde, id) == vers:
 				a.texte = T.marcher % Lecture.lieu(vers).get("nom", vers)
 				a.refus = T.sur_place
+			elif Marche.en_marche(monde, c.armee) and Marche.destination(monde, c.armee) == vers:
+				a.texte = T.marcher % Lecture.lieu(vers).get("nom", vers)
+				a.refus = T.en_route
 			else:
 				var ap := Marche.apercu(monde, c.armee, vers)
 				if not ap.has("refus"):
