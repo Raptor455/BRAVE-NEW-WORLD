@@ -28,6 +28,7 @@ var _pions_lus := -1000
 var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
 var calque := CanvasLayer.new()
 var ecran: Node = null     # écran ouvert (gouvernement, diplomatie…), un seul à la fois
+var _batailles_vues := {}  # clés des batailles déjà annoncées
 
 func _ready() -> void:
 	add_child(terrain)
@@ -66,7 +67,10 @@ func _ready() -> void:
 	rafraichir()
 
 func _process(dt: float) -> void:
+	# Un écran de bataille ouvert sur une bataille en cours ralentit la campagne.
+	pilote.ralenti = is_instance_valid(ecran) and ecran.has_method("en_cours") and ecran.en_cours()
 	pilote.avancer(dt)
+	_nouvelles_batailles(pilote.partie.monde, Lecture.camp_du_joueur(pilote.partie.monde, pilote.joueur, pilote.mode))
 	terrain.avancer(dt)
 	rafraichir()
 
@@ -125,6 +129,37 @@ func ouvrir_ecran(nom: String) -> void:
 		ecran.ouvrir.connect(ouvrir_ecran, CONNECT_DEFERRED)
 	calque.add_child(ecran)
 
+# Une bataille qui s'ouvre : celle du joueur s'affiche, les autres s'annoncent (B).
+func _nouvelles_batailles(monde, camp: String) -> void:
+	for e in Lecture.batailles(monde):
+		if _batailles_vues.has(e.cle):
+			continue
+		_batailles_vues[e.cle] = true
+		if camp != "" and camp in e.camps:
+			ouvrir_bataille(e.cle)
+			continue
+		var noms := [Lecture.nom_du_camp(monde, e.camps[0]), Lecture.nom_du_camp(monde, e.camps[1])]
+		interface.annoncer(T.bataille_ouverte % [e.lieu, noms[0], noms[1]] if e.lieu != ""
+			else T.bataille_ouverte_sans_lieu % noms, 6.0)
+
+# Ouvre l'écran de bataille sur la bataille « cle » (la dernière ouverte si vide) ;
+# sans clé, un écran de bataille déjà ouvert se referme (B une seconde fois).
+func ouvrir_bataille(cle := "") -> void:
+	var toutes := Lecture.batailles(pilote.partie.monde)
+	if cle == "" and is_instance_valid(ecran) and ecran.has_method("en_cours"):
+		fermer_ecran()
+		return
+	if cle == "":
+		if toutes.is_empty():
+			return
+		cle = toutes.back().cle
+	fermer_ecran()
+	ecran = load(Interface.chemin_ecran("bataille")).instantiate()
+	ecran.pilote = pilote
+	ecran.cle = cle
+	ecran.ferme.connect(_ecran_ferme.bind(ecran))
+	calque.add_child(ecran)
+
 # Ferme l'écran ouvert, s'il y en a un.
 func fermer_ecran() -> void:
 	if is_instance_valid(ecran):
@@ -149,6 +184,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_D: agir("diplomatie")
 			KEY_F10, KEY_N: agir("armees")
 			KEY_U: agir("journal")
+			KEY_B: ouvrir_bataille()
 			KEY_M: agir("vues")
 			KEY_F: if e.ctrl_pressed: agir("chercher")
 			KEY_ESCAPE:
