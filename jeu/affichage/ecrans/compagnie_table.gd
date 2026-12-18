@@ -224,7 +224,8 @@ static func lire(monde, joueur: String) -> Dictionary:
 				"aide": (T.attend % DOMAINES.get(l.domaine, l.domaine)) if grise else l.aide,
 				"grise": grise,
 			})
-		if rub.has("offres"):
+		# Un contrat à la fois : avec un contrat en cours, l'ordre de mission remplace les offres.
+		if rub.has("offres") and c.get("contrat", {}).is_empty():
 			var o: Dictionary = rub.offres
 			if not vues.has(o.domaine):
 				vues[o.domaine] = _vue(o.domaine, monde, c.id)
