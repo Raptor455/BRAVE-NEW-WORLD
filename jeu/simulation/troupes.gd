@@ -144,6 +144,33 @@ static func pertes(monde, id: String, n: float) -> void:
 		u["hommes"] = float(u["hommes"]) * k
 	_nettoyer(monde, id)
 
+# Hommes rendus régiment par régiment après une bataille : restes = [[rang, type, restés, engagés]] ;
+# chaque régiment perd engagés − restés. Un régiment qui n'est plus au même rang
+# (dissous entre-temps) fait perdre sa part à l'armée au prorata.
+static func rendre_hommes(monde, id: String, restes: Array) -> void:
+	var a := armee(monde, id)
+	if a.is_empty():
+		return
+	var ailleurs := 0.0
+	for r in restes:
+		var k := int(r[0])
+		var perdu := maxf(0.0, float(r[3]) - float(r[2]))
+		if k >= 0 and k < a["regiments"].size() and a["regiments"][k]["type"] == r[1]:
+			a["regiments"][k]["hommes"] = maxf(0.0, float(a["regiments"][k]["hommes"]) - perdu)
+		else:
+			ailleurs += perdu
+	_nettoyer(monde, id)
+	if ailleurs > 0.0 and not armee(monde, id).is_empty():
+		pertes(monde, id, ailleurs)
+
+# Armée détruite d'un coup (vaincue sans refuge, garnison qui se rend).
+static func aneantir(monde, id: String, texte: String) -> void:
+	var a := armee(monde, id)
+	if a.is_empty():
+		return
+	_avis(monde, a["camp"], texte % a["nom"])
+	armees(monde).erase(id)
+
 # Hommes qui rejoignent au repos : chaque régiment regagne `part` de son effectif plein,
 # sans le dépasser (bloc 020 : 0,6 % par jour chez soi à l'arrêt, 1,2 % en garnison ;
 # la part est choisie par le ravitaillement).
