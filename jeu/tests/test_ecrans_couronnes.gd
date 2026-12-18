@@ -73,6 +73,10 @@ func test_lecture_situation_de_1607() -> void:
 	egal(L.relation(null, "fra", "hol"), "alliance", "France–Provinces-Unies :")
 	egal(L.relation(null, "hol", "esp"), "paix", "Cessez-le-feu de 1607 :")
 	egal(L.tresor(null, "fra"), {"or": 700, "depart": true}, "Trésor de la France :")
+	var monde = _pilote().partie.monde
+	egal(L.tresor(monde, "fra").depart, false, "Trésor lu dans l'économie :")
+	verifier(L.budget(monde, "fra").has("solde"), "Budget de la France absent")
+	egal(L.impot(monde, "fra"), "norm", "Impôt de départ :")
 	verifier(L.provinces("fra", true).size() >= 1, "Port-Royal absent de l'outre-mer français")
 	egal(L.faveur(null, "c1", "fra"), null, "Faveur avant la diplomatie :")
 
