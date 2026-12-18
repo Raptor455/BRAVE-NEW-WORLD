@@ -10,6 +10,7 @@ const Compagnie = preload("res://simulation/compagnie.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Economie = preload("res://simulation/economie.gd")
 const JOUR := Temps.PAS_PAR_JOUR
 
 func _ordre(p: Partie, type: String, donnees: Dictionary, joueur := "j1") -> String:
@@ -29,7 +30,7 @@ func test_creation() -> void:
 	verifier(Compagnie.ici(x[0].monde, x[1]) == "amiens", "En halte à Amiens dès la levée")
 	var c := Compagnie.fiche(x[0].monde, x[1])
 	egal(Troupes.vue_compagnie(x[0].monde, x[1]).hommes, 36, "Hommes au départ :")
-	egal([c.or, c.renom, c.lieu], [85, 0, "amiens"], "Caisse, renom, lieu :")
+	egal([Economie.caisse(x[0].monde, x[1]), c.renom, c.lieu], [85.0, 0, "amiens"], "Caisse, renom, lieu :")
 	egal(_ordre(x[0], "creer_compagnie", {"nom": "Autre", "couleurs": ["#000000", "#ffffff"], "lieu": "amiens"}),
 		"Ce joueur a déjà une compagnie", "")
 	egal(_ordre(x[0], "creer_compagnie", {"nom": "Autre", "couleurs": ["#000000", "#ffffff"], "lieu": "atlantide"}, "j2"),
@@ -40,12 +41,14 @@ func test_contrat_rempli() -> void:
 	var p: Partie = x[0]
 	var id: String = x[1]
 	var c := Compagnie.fiche(p.monde, id)
+	var tresor := Economie.caisse(p.monde, "fra")
 	egal(_ordre(p, "signer_contrat", {"offre": "blé-dieppe"}), "", "Signature :")
 	egal(c.contrat.get("cle", ""), "blé-dieppe", "Contrat en cours :")
+	egal(Economie.caisse(p.monde, "fra"), tresor - c.contrat.prime, "Prime réservée sur le trésor de la France :")
 	egal(_ordre(p, "signer_contrat", {"offre": "liaison-a1"}), "Un seul contrat à la fois", "")
 	egal(_ordre(p, "marcher", {"armee": c.armee, "vers": "dieppe"}), "", "Marche :")
 	var prime: int = c.contrat.prime
-	var avant: float = c.or
+	var avant := Economie.caisse(p.monde, id)
 	for i in 20:
 		p.jouer(JOUR)
 		if c.contrat.is_empty():
@@ -53,7 +56,8 @@ func test_contrat_rempli() -> void:
 	verifier(c.contrat.is_empty(), "Le convoi est livré en moins de 20 jours")
 	egal(c.lieu, "dieppe", "Arrivée :")
 	egal(c.renom, 2, "Renom :")
-	verifier(c.or >= avant + prime - 3 * 6, "Prime touchée, moins la solde (%s)" % c.or)
+	var apres := Economie.caisse(p.monde, id)
+	verifier(apres >= avant + prime - 3 * 6, "Prime touchée, moins la solde (%s)" % apres)
 	egal(c.appuis.get("fra", 0), 1, "Appui de la France :")
 	egal(p.monde.DOMAINES.diplomatie.faveur(p.monde.etat.diplomatie, id, "fra"), 1, "Faveur de la cour :")
 
@@ -66,9 +70,9 @@ func test_paie_recrues_officier_rupture() -> void:
 	egal(_ordre(p, "engager_officier", {"officier": "quartier"}), "Aucun poste libre : le renom en ouvre d'autres", "")
 	egal(_ordre(p, "recruter", {}), "", "Recrues :")
 	egal(Troupes.vue_compagnie(p.monde, id).hommes, 54, "Dix-huit volontaires :")
-	egal(c.or, 85 - 12 - 18, "Caisse après l'officier et les recrues :")
+	egal(Economie.caisse(p.monde, id), 55.0, "Caisse après l'officier et les recrues :")
 	p.jouer(8 * JOUR)
-	egal(c.or, 44.0, "Une semaine de solde (54 hommes, lieutenant) :")
+	egal(Economie.caisse(p.monde, id), 44.0, "Une semaine de solde (54 hommes, lieutenant) :")
 	egal(_ordre(p, "signer_contrat", {"offre": "liaison-a1"}), "", "Signature :")
 	egal(_ordre(p, "rompre_contrat", {}), "", "Rupture :")
 	egal([c.renom, c.officiers[0][1]], [0, 53.0 + 3.0], "Renom et fidélité après rupture :")
@@ -77,10 +81,9 @@ func test_paie_recrues_officier_rupture() -> void:
 func test_impaye() -> void:
 	var x := _partie()
 	var p: Partie = x[0]
-	var c := Compagnie.fiche(p.monde, x[1])
-	c.or = 2
+	Economie.payer(p.monde, x[1], 83)
 	p.jouer(8 * JOUR)
-	egal(c.or, 0.0, "Caisse vidée :")
+	egal(Economie.caisse(p.monde, x[1]), 0.0, "Caisse vidée :")
 	var h: int = Troupes.vue_compagnie(p.monde, x[1]).hommes
 	verifier(h <= 31 and h >= 28, "Désertions (36 × 0,85, plus celles des troupes) : %d" % h)
 

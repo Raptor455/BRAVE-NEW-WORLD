@@ -23,7 +23,7 @@ static func refus(monde, c):
 		return "Aucun poste libre : le renom en ouvre d'autres"
 	if f.attente > Temps.jour(monde):
 		return "Aucun officier ne se présente avant quelques jours"
-	if f.or < Regles.OFFICIERS[cle].prix:
+	if Compagnie.Economie.caisse(monde, id) < Regles.OFFICIERS[cle].prix:
 		return "Il faut %d or" % Regles.OFFICIERS[cle].prix
 	return ""
 

@@ -6,13 +6,13 @@ extends RefCounted
 #
 # monde.etat["compagnie"]["compagnies"] : id -> fiche (textes, nombres, listes) :
 #   nom, couleurs [fond, filet], lieu (là où elle se tient), joueur, origine (lieu de levée),
-#   armee (id dans les troupes), or, renom, experience, points, officiers [[clé, fidélité]],
+#   armee (id dans les troupes), renom, experience, points, officiers [[clé, fidélité]],
 #   attente (jour de réouverture du recrutement d'officiers), contrat ({} sans contrat),
 #   accompli {clé de contrat: jour}, appuis {couronne: n}, journal [[jour, texte]]
 #
 # Liens : l'armée vit dans les troupes (camp = id de la compagnie), sa position dans
-# la marche, les guerres dans la diplomatie. Le trésor des couronnes n'est pas encore
-# tenu : on suppose qu'elles peuvent payer (TRESOR_SUPPOSE).
+# la marche, les guerres dans la diplomatie, la caisse de la compagnie et le trésor
+# des couronnes dans l'économie (la prime est réservée à la signature).
 
 const Regles = preload("res://simulation/compagnie_regles.gd")
 const Troupes = preload("res://simulation/troupes.gd")
@@ -20,9 +20,9 @@ const Marche = preload("res://simulation/marche.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Economie = preload("res://simulation/economie.gd")
 
 const TYPE := "cfranche"
-const TRESOR_SUPPOSE := 500
 const VOISINS_KM := 300.0
 const GENERAUX_KM := 430.0
 const RESERVE_SUPPOSEE := 500.0   # hommes mobilisables d'une ville, en attendant la population
@@ -75,9 +75,10 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 	var id: String = monde.nouvel_id("c")
 	var d := Regles.DEPART
 	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
-		"origine": lieu, "armee": "", "or": d.or, "renom": d.renom, "experience": 0, "points": 1,
+		"origine": lieu, "armee": "", "renom": d.renom, "experience": 0, "points": 1,
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
 	_lever(monde, id, lieu, d.hommes)
+	Economie.encaisser(monde, id, d.or)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
 
@@ -114,17 +115,18 @@ static func _journee(monde, id: String, jour: int) -> void:
 
 static func _paie(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
-	var r := Regles.paie({"jour": jour, "or": c.or, "unites": [Troupes.effectif(monde, c.armee)],
+	var avant := Economie.caisse(monde, id)
+	var r := Regles.paie({"jour": jour, "or": avant, "unites": [Troupes.effectif(monde, c.armee)],
 		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers})
 	_officiers(monde, id, r.officiers, jour)
+	Economie.payer(monde, id, avant - r.or)
 	if r.paye:
-		_noter(monde, id, TEXTES.paie % int(c.or - r.or))
+		_noter(monde, id, TEXTES.paie % int(avant - r.or))
 	else:
 		# Désertions par la règle de la compagnie ; le moral passe par celle des troupes.
 		Troupes.pertes(monde, c.armee, Troupes.effectif(monde, c.armee) * (1.0 - Regles.IMPAYE_RESTE))
 		Troupes.solde_impayee(monde, id)
 		_noter(monde, id, TEXTES.impaye)
-	c.or = r.or
 
 static func _officiers(monde, id: String, nouveaux: Array, jour: int) -> void:
 	var c := fiche(monde, id)
@@ -152,8 +154,12 @@ static func _regler(monde, id: String, ok: bool, raison: String) -> void:
 	var c := fiche(monde, id)
 	var j: Dictionary = c.contrat
 	var r := Regles.reglement_local({"ok": ok, "jour": int(Temps.jour(monde)), "contrat": j, "renom": c.renom,
-		"appuis": c.appuis, "officiers": c.officiers, "or": c.or, "tresor": TRESOR_SUPPOSE, "grain": 0})
-	c.or = r.or
+		"appuis": c.appuis, "officiers": c.officiers, "or": 0, "tresor": 0, "grain": 0})
+	# La prime réservée à la signature va à la compagnie, ou revient à l'employeur.
+	if ok:
+		Economie.encaisser(monde, id, j.prime)
+	elif not j.prive:
+		Economie.encaisser(monde, j.pays, j.prime)
 	c.renom = r.renom
 	c.appuis = r.appuis
 	c.accompli[j.cle] = r.accompli[j.cle]
@@ -195,7 +201,7 @@ static func offres(monde, id: String) -> Array:
 	generaux.sort_custom(func(a, b): return a.distance < b.distance or (a.distance == b.distance and a.id < b.id))
 	var tresors := {}
 	for k in Diplomatie.COURONNES:
-		tresors[k] = TRESOR_SUPPOSE
+		tresors[k] = Economie.caisse(monde, k)
 	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": 0,
 		"secretaire": _a(c, "secretaire"), "accompli": c.accompli, "ville": ville, "voisins": voisins,
 		"generaux": generaux, "tresors": tresors})
@@ -238,6 +244,8 @@ static func signer(monde, id: String, cle: String) -> void:
 	var c := fiche(monde, id)
 	for o in offres(monde, id):
 		if o.cle == cle:
+			if not o.prive:
+				Economie.payer(monde, o.pays, o.prime)
 			c.contrat = o
 			_noter(monde, id, TEXTES.signe % [o.titre, o.prime])
 			return
@@ -251,14 +259,14 @@ static func recrues_possibles(monde, id: String) -> int:
 
 static func recruter(monde, id: String) -> void:
 	var c := fiche(monde, id)
-	var k := mini(recrues_possibles(monde, id), int(c.or))
+	var k := mini(recrues_possibles(monde, id), int(Economie.caisse(monde, id)))
 	Troupes.regagner(monde, c.armee, float(k) / Regles.EFFECTIF_MAX)
-	c.or -= k
+	Economie.payer(monde, id, k)
 	_noter(monde, id, TEXTES.recrues % [Carte.lieu(c.lieu).get("nom", c.lieu), k])
 
 static func engager(monde, id: String, cle: String) -> void:
 	var c := fiche(monde, id)
-	c.or -= Regles.OFFICIERS[cle].prix
+	Economie.payer(monde, id, Regles.OFFICIERS[cle].prix)
 	c.officiers.append([cle, float(Regles.FIDELITE_DEPART)])
 	_noter(monde, id, TEXTES.officier % Regles.OFFICIERS[cle].nom)
 
@@ -282,7 +290,6 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"offres": [] if not j.is_empty() else offres(monde, id).map(func(o): return {"id": o.cle,
 			"texte": TEXTES.offre % [o.titre, Regles.TEXTES.guilde if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
 			"aide": (TEXTES.service % o.reste) if o.reste > 0 else TEXTES.livrer}),
-		"or": int(c.or),
 		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
 		"renom": c.renom,

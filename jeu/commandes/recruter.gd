@@ -14,7 +14,7 @@ static func refus(monde, c):
 		return "Faites halte dans une ville pour recruter"
 	if Compagnie.recrues_possibles(monde, id) == 0:
 		return "La compagnie est au complet"
-	if f.or < 1:
+	if Compagnie.Economie.caisse(monde, id) < 1:
 		return "La caisse est vide"
 	return ""
 
