@@ -220,3 +220,12 @@ func test_neige_au_pied_du_col() -> void:
 	_jusqu_a_l_arrivee(p, id, 64 * 30)
 	egal(Marche.lieu(p.monde, id), "amiens", "Arrêtée dans la ville au pied du col :")
 	egal(Marche.dernier_lieu(p.monde, id), "amiens", "Dernier lieu :")
+
+func test_dans_un_col() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	egal(Marche.dans_un_col(p.monde, id), false, "À l'arrêt :")
+	Marche.armee(p.monde, id).etapes = [{"x": 0.0, "y": 0.0, "type": "col", "vers": "paris"}]
+	egal(Marche.dans_un_col(p.monde, id), true, "Sur un col :")
+	egal(Marche.dans_un_col(p.monde, "a999"), false, "Armée inconnue :")
