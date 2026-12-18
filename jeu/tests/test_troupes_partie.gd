@@ -217,3 +217,15 @@ func test_verser_prime() -> void:
 	egal(Economie.caisse(p.monde, "fra"), 68.0, "Caisse après la prime :")
 	verifier(not Troupes.arretee(p.monde, sully), "La mutinerie cesse")
 	verifier(Troupes.moral(p.monde, sully) >= 35.0 - 2.0, "Moral +20")
+
+# Mode pays : le joueur qui tient une couronne commande ses armées ; l'ordinateur ne les joue plus.
+func test_couronne_tenue_par_un_joueur() -> void:
+	var p := Partie.new(1)
+	egal(Troupes.ordinateur(p.monde, "fra"), true, "France à l'ordinateur au départ :")
+	verifier(not Troupes.commande_par(p.monde, "j1", "fra"), "j1 ne commande pas la France")
+	p.monde.etat.diplomatie.maitres["fra"] = "j1"
+	egal(Troupes.ordinateur(p.monde, "fra"), false, "France tenue par j1 :")
+	verifier(Troupes.commande_par(p.monde, "j1", "fra"), "j1 commande la France")
+	verifier(not Troupes.commande_par(p.monde, "ia:fra", "fra"), "L'ordinateur ne commande plus la France")
+	verifier(not Troupes.commande_par(p.monde, "j2", "fra"), "Un autre joueur non plus")
+	egal(_ordre(p, "lever_regiment", "j1", {"camp": "fra", "lieu": "paris", "type": "mousquet"}), "", "Levée à Paris :")

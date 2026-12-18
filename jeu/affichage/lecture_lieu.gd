@@ -87,6 +87,7 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 		"garnison_pleine": int(Sieges.garnison_pleine(site, maitre)),
 		"fort": int(l.get("fort", -1)) if l.has("fort") else -1,
 		"ordre": Economie.ordre(monde, site), "siege": Sieges.siege(monde, site).duplicate()}
+	f["jour"] = int(Temps.jour(monde))
 	f["siege_nom"] = Lecture.nom_du_camp(monde, str(f.siege.get("camp", ""))) if not f.siege.is_empty() else ""
 	var saison := Temps.saison_locale(Temps.saison(monde), float(l.get("lat", 45.0)))
 	f["marche"] = {"rations": int(Ravitaillement.depot_capacite(taille)),
@@ -95,7 +96,8 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	f["hostile"] = maitre != "" and pour != "" and pour != maitre \
 		and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 	_armee(monde, joueur, camp, f, armee_du_joueur(monde, camp, choisie))
-	if not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]:
+	f["siege_a_moi"] = not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]
+	if f.siege_a_moi:
 		_siege(monde, joueur, f)
 	_place(monde, joueur, camp, f, l)
 	return f
@@ -148,21 +150,22 @@ static func _siege(monde, joueur: String, f: Dictionary) -> void:
 	for k in Sieges.CHANTIERS:
 		travaux.append(_ordre(monde, joueur, "chantier_" + k, "siege_travaux", {"lieu": f.id, "chantier": k}))
 	f.actions.append(_menu("travaux", travaux))
-	var sorts := []
-	for k in Sieges.SORTS:
-		var a := _ordre(monde, joueur, "sort_" + k, "siege_sort", {"lieu": f.id, "sort": k})
-		if str(f.siege.get("sort", "")) == k:
-			a.refus = "-"
-		sorts.append(a)
-	f.actions.append(_menu("sort", sorts))
+	# Le sort se bascule d'un clic : piller ou épargner.
+	var autre := "piller" if str(f.siege.get("sort", "")) == "epargner" else "epargner"
+	f.actions.append(_ordre(monde, joueur, "sort_" + autre, "siege_sort", {"lieu": f.id, "sort": autre}))
 	f.actions.append(_ordre(monde, joueur, "lever", "siege_lever", {"lieu": f.id}))
 
 # Ce que la couronne fait dans une ville qu'elle tient : lever des régiments
 # (une file par ville, outils/commandement150.cjs:314-324) et tenir un dépôt de
 # vivres (couronnes.gd:448). Une compagnie ne lève pas et n'a pas de dépôt.
 static func _place(monde, joueur: String, camp: String, f: Dictionary, l: Dictionary) -> void:
+	# Levée et dépôt d'un autre camp ne se voient pas.
 	f["levee"] = Troupes.levee(monde, f.id).duplicate()
 	f["depot"] = Lignes.depot(monde, f.id).duplicate()
+	if str(f.levee.get("camp", "")) != camp:
+		f.levee = {}
+	if str(f.depot.get("camp", "")) != camp:
+		f.depot = {}
 	if str(f.depot.get("auto", "")) != "":
 		f.depot["auto_nom"] = str(Troupes.armee(monde, str(f.depot.auto)).get("nom", f.depot.auto))
 	if f.levee.has("type"):
@@ -178,9 +181,13 @@ static func _place(monde, joueur: String, camp: String, f: Dictionary, l: Dictio
 			types.append(a)
 		f.actions.append(_menu("lever_regiment", types))
 	if f.depot.is_empty():
-		f.actions.append(_ordre(monde, joueur, "depot", "lignes_depot", {"lieu": f.id}))
+		var d := _ordre(monde, joueur, "depot", "lignes_depot", {"lieu": f.id})
+		d["n"] = int(Lignes.DEPOT_PRIX)
+		f.actions.append(d)
 		return
-	f.actions.append(_ordre(monde, joueur, "acheter", "lignes_acheter", {"lieu": f.id}))
+	var achat := _ordre(monde, joueur, "acheter", "lignes_acheter", {"lieu": f.id})
+	achat["n"] = [int(Lignes.ACHAT_RATIONS), int(Lignes.ACHAT_PRIX)]
+	f.actions.append(achat)
 	if f.armee != "":
 		var c := _ordre(monde, joueur, "convoi", "lignes_convoi", {"lieu": f.id, "armee": f.armee})
 		c["n"] = f.armee_nom

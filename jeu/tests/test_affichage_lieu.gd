@@ -138,10 +138,9 @@ func test_conduite_du_siege() -> void:
 		"breche": false, "bombardement": 0.0, "negocie": -10, "sort": "epargner"}
 	var f := _fiche(p, "reims")
 	var cles: Array = f.actions.map(func(x): return x.cle)
-	for k in ["assaut", "negocier", "travaux", "sort", "lever"]:
+	for k in ["assaut", "negocier", "travaux", "sort_piller", "lever"]:
 		verifier(k in cles, "Action %s proposée (%s)" % [k, cles])
 	var travaux: Dictionary = f.actions[cles.find("travaux")]
 	egal(travaux.choix.size(), Sieges.CHANTIERS.size(), "Un choix par chantier :")
-	var sort: Dictionary = f.actions[cles.find("sort")]
-	egal(sort.choix.filter(func(x): return x.refus == "-").map(func(x): return x.donnees.sort), ["epargner"], "Sort déjà choisi grisé :")
+	egal(f.actions[cles.find("sort_piller")].donnees.sort, "piller", "Basculer vers le pillage :")
 	verifier(Fiche.texte(f).contains("clémence"), "La fiche dit le sort de la place")

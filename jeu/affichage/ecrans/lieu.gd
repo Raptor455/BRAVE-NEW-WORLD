@@ -143,9 +143,13 @@ static func texte(f: Dictionary) -> String:
 	if not f.siege.is_empty():
 		lignes.append([T.siege, T.siege_val % [f.siege_nom, int(f.siege.get("jours", 0)), int(f.siege.get("besoin", 0))]])
 		var travaux: Dictionary = f.siege.get("travaux", {})
-		if not travaux.is_empty():
-			lignes.append([T.siege_travaux, ", ".join(travaux.keys().map(func(k): return T["chantier_" + k]))])
-		lignes.append([T.siege_sort, T.sorts.get(str(f.siege.get("sort", "")), "—")])
+		if f.get("siege_a_moi", false):
+			if not travaux.is_empty():
+				lignes.append([T.siege_travaux, ", ".join(travaux.keys().map(func(k):
+					var nom: String = T.get("chantier_" + k, k)
+					var reste := int(travaux[k]) - int(f.get("jour", 0))
+					return T.travaux_jours % [nom, reste] if reste > 0 else T.travaux_pret % nom))])
+			lignes.append([T.siege_sort, T.sorts.get(str(f.siege.get("sort", "")), T.sans_objet)])
 	if f.get("levee", {}).has("type"):
 		lignes.append([T.levee, T.levee_val % [f.levee.nom, int(f.levee.get("jours", 0))]])
 	if not f.get("depot", {}).is_empty():
