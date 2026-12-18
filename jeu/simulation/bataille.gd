@@ -122,7 +122,7 @@ static func engagee(monde, aid: String) -> bool:
 # plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
 static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
-	var b := R.nouvelle(terrain, graine)
+	var b := R.nouvelle(terrain if not terrain.is_empty() else terrain_du_champ(graine), graine)
 	var regs := []             # [armée, [rangs des carrés]] pour chaque régiment
 	var engages := [0.0, 0.0]
 	for camp in 2:
@@ -143,6 +143,23 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 			engages[camp] += p.hommes
 	_sans_cache(b)
 	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
+
+# Terrain d'un champ de bataille, tiré de sa graine sans toucher au hasard de la
+# partie : une ou deux collines entre les lignes, deux ou trois bois sur les ailes.
+static func terrain_du_champ(graine: int) -> Dictionary:
+	var h := [graine & 0x7FFFFFFF]
+	var tirer := func() -> float:
+		h[0] = (h[0] * 1103515245 + 12345) & 0x7FFFFFFF
+		return h[0] / 2147483648.0
+	var t := {"collines": [], "forets": []}
+	for i in 1 + int(tirer.call() < 0.5):
+		t.collines.append({"x": roundf(1100.0 + tirer.call() * 1200.0), "y": roundf(820.0 + tirer.call() * 360.0),
+			"r": roundf(160.0 + tirer.call() * 100.0)})
+	for i in 2 + int(tirer.call() < 0.5):
+		var aile := -1.0 if i % 2 == 0 else 1.0
+		t.forets.append({"x": roundf(1700.0 + aile * (520.0 + tirer.call() * 320.0)), "y": roundf(650.0 + tirer.call() * 700.0),
+			"r": roundf(110.0 + tirer.call() * 80.0)})
+	return t
 
 # Avance la bataille de n pas au plus ; vrai quand elle est finie.
 static func avancer(inst: Dictionary, n: int) -> bool:

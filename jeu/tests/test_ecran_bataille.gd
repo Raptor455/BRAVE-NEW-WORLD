@@ -10,6 +10,7 @@ const Interface = preload("res://affichage/interface.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Bataille = preload("res://simulation/bataille.gd")
+const LectureBataille = preload("res://affichage/lecture_bataille.gd")
 
 func test_ecran_se_charge() -> void:
 	var scene: PackedScene = load(Interface.chemin_ecran("bataille"))
@@ -33,6 +34,19 @@ func test_bataille_de_la_compagnie_lue_et_ralentie() -> void:
 	verifier(camp in liste[0].camps, "La compagnie se bat")
 	egal(liste[0].lieu, "Amiens", "Lieu :")
 	var cle: String = liste[0].cle
+	# Le volet : le camp du joueur, ses régiments, le terrain du lieu.
+	var inst: Dictionary = liste[0].inst
+	var c := LectureBataille.camp_du_joueur(m, inst, p.joueur)
+	egal(liste[0].camps[c], camp, "Camp commandé par le joueur :")
+	var regs := LectureBataille.regiments(inst, 1 - c)
+	egal(regs.size(), 1, "Régiments espagnols :")
+	egal(regs[0].nom, "Tercio", "Nom du régiment :")
+	egal(regs[0].carres.size(), 10, "Carrés du tercio :")
+	verifier(regs[0].hommes > 1400.0 and regs[0].moral > 50.0, "Effectif et moral du tercio lus")
+	var b0 := LectureBataille.bilan(inst, 1 - c)
+	verifier(is_equal_approx(b0.engages, inst.engages[1 - c]), "Bilan : engagés")
+	verifier(not inst.b.terrain.collines.is_empty() and inst.b.terrain.forets.size() >= 2, "Le champ a ses collines et ses bois")
+	egal(Bataille.terrain_du_champ(77), Bataille.terrain_du_champ(77), "Même graine, même terrain :")
 	p.ralenti = true
 	p.basculer_pause()
 	p.choisir_vitesse(1)

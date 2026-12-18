@@ -1,0 +1,116 @@
+extends RefCounted
+
+# Dessin du champ de bataille, repris de l'ancien écran (jeu/bataille.gd : plaine,
+# carre, formations) : sol texturé, collines et bois du lieu, carrés avec leur
+# signe d'arme, enseigne de chaque régiment. Fonctions sans état : « c » est le
+# nœud qui dessine, les positions sont déjà en points d'écran sauf pour le sol.
+
+const R = preload("res://simulation/bataille_regles.gd")
+
+const MARGE := 500.0
+const IVOIRE := Color("f1e2c0")
+const OR := Color("ffdd78")
+const HAMPE := Color("29180e")
+
+# Sol : un bruit en taches de prés, de chaumes et de labours, fait une fois.
+static func sol(graine: int) -> NoiseTexture2D:
+	var bruit := FastNoiseLite.new()
+	bruit.seed = graine
+	bruit.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	bruit.frequency = 0.009
+	bruit.fractal_octaves = 4
+	var teintes := Gradient.new()
+	teintes.offsets = PackedFloat32Array([0.0, 0.3, 0.5, 0.68, 0.85, 1.0])
+	teintes.colors = PackedColorArray([Color("56683a"), Color("6f7d45"), Color("7f8a4c"), Color("949a58"), Color("a9a468"), Color("b9ad74")])
+	var t := NoiseTexture2D.new()
+	t.width = 640
+	t.height = 448
+	t.noise = bruit
+	t.color_ramp = teintes
+	return t
+
+# Le terrain, en mètres : à appeler sous draw_set_transform(origine, 0, échelle k).
+static func terrain(c: CanvasItem, texture: Texture2D, t: Dictionary, k: float) -> void:
+	var tout := Rect2(-MARGE, -MARGE, R.LARGEUR + 2.0 * MARGE, R.HAUTEUR + 2.0 * MARGE)
+	c.draw_rect(tout.grow(3000.0), Color("3d4a2c"))
+	c.draw_rect(tout, Color("6f7d45"))
+	if texture != null:
+		c.draw_texture_rect(texture, tout, false)
+	c.draw_rect(Rect2(0, 0, R.LARGEUR, R.HAUTEUR), Color("3c432b99"), false, 2.0 / k)
+	for q in t.get("collines", []):
+		var o := Vector2(float(q.x), float(q.y))
+		var r := float(q.r)
+		# Ombre au sud-est, lumière au nord-ouest, puis les hachures de la pente.
+		c.draw_circle(o + Vector2(r, r) * 0.05, r, Color(0.16, 0.14, 0.06, 0.13))
+		for i in 3:
+			c.draw_circle(o - Vector2(r, r) * 0.06 * i, r * (0.95 - 0.25 * i), Color(0.98, 0.93, 0.7, 0.07))
+		for i in 40:
+			var d := Vector2.from_angle(TAU * i / 40.0)
+			if d.x + d.y > 0.2:
+				c.draw_line(o + d * r * 0.9, o + d * r * 1.02, Color(0.2, 0.17, 0.08, 0.28), 1.4 / k)
+	for f in t.get("forets", []):
+		var o := Vector2(float(f.x), float(f.y))
+		var r := float(f.r)
+		c.draw_circle(o, r, Color(0.16, 0.26, 0.13, 0.55))
+		var n := clampi(int(r * r / 520.0), 12, 90)
+		for i in n:
+			# Semis régulier en spirale : toujours les mêmes arbres au même endroit.
+			var p := o + Vector2.from_angle(i * 2.39996) * r * 0.95 * sqrt((i + 0.5) / n)
+			c.draw_circle(p + Vector2(2, 3), 11.0, Color(0.09, 0.13, 0.07, 0.55))
+			c.draw_circle(p, 10.0, Color("35552f"))
+			c.draw_circle(p - Vector2(3, 3), 5.0, Color("4f7140"))
+
+# Un carré de 16 m (d points à l'écran), tourné vers ang. etat : choisi, montre
+# (survolé), deroute, melee. Signe d'arme : croix pour l'infanterie, barre pour la
+# cavalerie, disque pour le canon, trois points pour les tirailleurs.
+static func carre(c: CanvasItem, pos: Vector2, ang: float, d: float, genre: String, teinte: Color, etat: Dictionary) -> void:
+	var h := d * 0.5
+	var r := Rect2(-h, -h, d, d)
+	var clair := teinte.lerp(Color.WHITE, 0.6)
+	if etat.get("deroute", false):
+		teinte = teinte.lerp(Color("a3946d"), 0.75)
+	c.draw_set_transform(pos, ang + PI / 2.0)
+	c.draw_rect(r.grow(1.0), Color("281d14a8"))
+	c.draw_rect(r, teinte)
+	if d >= 10.0:
+		c.draw_rect(r, Color("102433"), false, 1.0)
+		var l := h * 0.73
+		var signe := Color("fff5dee0")
+		match genre:
+			"cav", "lcav":
+				c.draw_line(Vector2(-l, l), Vector2(l, -l), signe, maxf(1.4, d * 0.1), true)
+			"art":
+				c.draw_circle(Vector2.ZERO, l * 0.64, signe)
+			"skirm":
+				for i in 3:
+					c.draw_circle(Vector2((i - 1) * l * 0.8, 0), d * 0.07, signe)
+			_:
+				c.draw_line(Vector2(-l, l), Vector2(l, -l), signe, maxf(1.1, d * 0.07), true)
+				c.draw_line(Vector2(-l, -l), Vector2(l, l), signe, maxf(1.1, d * 0.07), true)
+	if etat.get("choisi", false) or etat.get("montre", false):
+		c.draw_rect(r, OR if etat.get("choisi", false) else IVOIRE, false, 1.6)
+	# Le front : un trait clair et une pointe du côté où le carré regarde.
+	c.draw_line(Vector2(-h, -h), Vector2(h, -h), clair, clampf(d * 0.1, 1.2, 4.0))
+	if d >= 14.0:
+		var m := clampf(d * 0.19, 2.0, 7.0)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(-m, -h + m), Vector2(0, -h), Vector2(m, -h + m)]),
+			IVOIRE if etat.get("choisi", false) else clair)
+	if etat.get("melee", false):
+		c.draw_circle(Vector2(0, -h), maxf(2.0, d * 0.12), Color("ff9358"))
+	c.draw_set_transform(Vector2.ZERO)
+
+# L'enseigne d'un régiment, plantée sur son carré le plus au nord : le champ
+# aux couleurs du camp, la croix à sa seconde couleur.
+static func enseigne(c: CanvasItem, ancre: Vector2, d: float, fond: Color, croix: Color) -> void:
+	var haut := ancre - Vector2(0, clampf(d * 1.1, 14.0, 34.0))
+	var k := clampf(d / 18.0, 0.7, 1.45)
+	c.draw_line(ancre, haut, HAMPE, 3.0, true)
+	c.draw_line(ancre, haut, OR, 1.0, true)
+	c.draw_set_transform(haut, 0.0, Vector2.ONE * k)
+	var drap := PackedVector2Array([Vector2.ZERO, Vector2(19, 2), Vector2(16, 7), Vector2(19, 13), Vector2(0, 11)])
+	c.draw_colored_polygon(drap, fond)
+	drap.append(Vector2.ZERO)
+	c.draw_polyline(drap, IVOIRE, 1.0, true)
+	c.draw_line(Vector2(3, 6), Vector2(13, 7), croix, 1.5, true)
+	c.draw_line(Vector2(8, 2), Vector2(8, 11), croix, 1.5, true)
+	c.draw_set_transform(Vector2.ZERO)
