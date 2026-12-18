@@ -162,6 +162,14 @@ func _ready():
 func revele(p: Vector2) -> bool:
 	return Rect2(0,0,11400,14700).has_point(p) and connu.get_pixel(floori(p.x/20.),floori(p.y/20.)).a>.5
 
+# Lève le voile d'exploration : tout le monde connu, sans masque.
+func tout_reveler():
+	var image := Image.create_empty(570,735,false,connu.get_format())
+	image.fill(Color(1,1,1,1))
+	connu=image
+	revision_frontieres += 1
+	texture("exploration",connu)
+
 # Le masque dépend du joueur et évolue avec les reconnaissances.
 func decouvrir(png: String):
 	var image := Image.new()
