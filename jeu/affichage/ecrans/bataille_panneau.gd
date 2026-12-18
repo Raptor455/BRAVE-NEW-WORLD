@@ -76,6 +76,8 @@ func _draw() -> void:
 			draw_rect(Rect2(j.position, Vector2(j.size.x * m, j.size.y)), Color("c0553f").lerp(Color("7fb069"), m))
 			draw_rect(j, Color("3a5258"), false, 1.0)
 		zones[cle] = r
+	if regs.size() > LIGNES:
+		mot(Vector2(18, 70 + LIGNES * 34 + 20), T.autres % (regs.size() - LIGNES), 14, PALE)
 	_minicarte()
 
 func _minicarte() -> void:

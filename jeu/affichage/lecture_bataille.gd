@@ -5,6 +5,7 @@ extends RefCounted
 
 const Types = preload("res://simulation/bataille_types.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
 
 # Camp (0 ou 1) que le joueur commande dans cette bataille, -1 s'il la regarde.
 static func camp_du_joueur(monde, inst: Dictionary, joueur: String) -> int:
@@ -42,7 +43,7 @@ static func regiments(inst: Dictionary, camp: int) -> Array:
 		liste.append(f)
 	for f in liste:
 		var nom := str(Types.Textes.NOMS.get(f.type, f.type))
-		f["nom"] = "%s %d" % [nom, f.rang] if par_type[f.type] > 1 else nom
+		f["nom"] = TB.numero % [nom, f.rang] if par_type[f.type] > 1 else nom
 	return liste
 
 # Bilan d'un camp, bataille en cours ou finie : {engages, restants, pertes, deroute}.

@@ -130,8 +130,10 @@ func _lire() -> void:
 			_inst = e.inst
 			_camps = e.camps
 			_lieu = e.lieu
-			joueur_camp = LectureBataille.camp_du_joueur(m, _inst, pilote.joueur)
-			notre = maxi(joueur_camp, 0)
+			# Lu une fois : une armée dissoute en cours de combat ne change pas de camp suivi.
+			if _regs[0].is_empty() and _regs[1].is_empty():
+				joueur_camp = LectureBataille.camp_du_joueur(m, _inst, pilote.joueur)
+				notre = maxi(joueur_camp, 0)
 	_suivie = trouvee
 	if not trouvee and _issue.is_empty() and not _inst.is_empty():
 		for j in Lecture.Bataille.journal(m):
@@ -225,10 +227,11 @@ func _survol() -> void:
 	if _inst.is_empty() or not _zone().has_point(p):
 		return
 	var limite := maxf(13.0, SQ * _echelle() * 1.5)
+	var a := clampf(_depuis / _intervalle, 0.0, 1.0)
 	for u in _inst.b.carres:
 		if u.mort or u.sorti:
 			continue
-		var d := _ecran(Vector2(float(u.x), float(u.y))).distance_to(p)
+		var d: float = _position(u, a)[0].distance_to(p)
 		if d < limite:
 			limite = d
 			survol_reg = int(u.reg)

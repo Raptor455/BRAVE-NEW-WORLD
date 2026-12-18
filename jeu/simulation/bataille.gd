@@ -145,7 +145,9 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
 
 # Terrain d'un champ de bataille, tiré de sa graine sans toucher au hasard de la
-# partie : une ou deux collines entre les lignes, deux ou trois bois sur les ailes.
+# partie : une ou deux collines au milieu du champ, entre les deux lignes (y 750
+# et 1250) sans en toucher aucune ; deux ou trois bois au-delà des ailes déployées
+# (dix régiments font 900 m de front). Aucun camp n'y gagne au départ.
 static func terrain_du_champ(graine: int) -> Dictionary:
 	var h := [graine & 0x7FFFFFFF]
 	var tirer := func() -> float:
@@ -153,11 +155,11 @@ static func terrain_du_champ(graine: int) -> Dictionary:
 		return h[0] / 2147483648.0
 	var t := {"collines": [], "forets": []}
 	for i in 1 + int(tirer.call() < 0.5):
-		t.collines.append({"x": roundf(1100.0 + tirer.call() * 1200.0), "y": roundf(820.0 + tirer.call() * 360.0),
-			"r": roundf(160.0 + tirer.call() * 100.0)})
+		t.collines.append({"x": roundf(1100.0 + tirer.call() * 1200.0), "y": roundf(970.0 + tirer.call() * 60.0),
+			"r": roundf(140.0 + tirer.call() * 60.0)})
 	for i in 2 + int(tirer.call() < 0.5):
 		var aile := -1.0 if i % 2 == 0 else 1.0
-		t.forets.append({"x": roundf(1700.0 + aile * (520.0 + tirer.call() * 320.0)), "y": roundf(650.0 + tirer.call() * 700.0),
+		t.forets.append({"x": roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0)), "y": roundf(650.0 + tirer.call() * 700.0),
 			"r": roundf(110.0 + tirer.call() * 80.0)})
 	return t
 
