@@ -64,7 +64,7 @@ const T := {
 	"bataille_nulle": "Issue indécise",
 	"bataille_fermer": "Retour à la carte",
 	"bataille_fermer_aide": "Revenir à la carte ; la bataille finit d'elle-même (Échap)",
-	"bataille_echelle": "100 m",
+	"bataille_echelle": "%s m",
 	"bataille_nord": "N",
 	"bataille_ouverte_sans_lieu": "Bataille : %s contre %s. Touche B pour la regarder.",
 	"bataille_ouverte": "Bataille près de %s : %s contre %s. Touche B pour la regarder.",

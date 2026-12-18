@@ -31,5 +31,10 @@ const T := {
 	"rien_choisi": "Choisissez d'abord un régiment.",
 	"groupe_pris": "Groupe %d enregistré.",
 	"groupe_libre": "Groupe %d libéré.",
+	"ensemble": "Vue d'ensemble",
+	"ensemble_aide": "Recadrer sur le gros des troupes (Origine)",
+	"suivre": "Suivre   F",
+	"suivre_aide": "La vue suit les régiments choisis (F)",
+	"aide_vue": "Molette pour zoomer   ·   Clic central pour déplacer   ·   Clic sur la mini-carte pour recentrer   ·   Origine pour la vue d'ensemble",
 	"rapport_suite": "Le résultat est appliqué à la campagne. Échap pour revenir à la carte.",
 }

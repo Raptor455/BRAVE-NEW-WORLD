@@ -101,8 +101,15 @@ func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var cle := cle_sous(e.position)
-	if cle.begins_with("g:") and ecran.commande_en_cours():
-		ecran.cmd.choisir([cle.substr(2).to_int()], e.shift_pressed)
+	if cle.begins_with("g:"):
+		# Choisir (si l'on commande) et recadrer sur le régiment, comme l'ancien écran.
+		var reg := cle.substr(2).to_int()
+		if ecran.commande_en_cours():
+			ecran.cmd.choisir([reg], e.shift_pressed)
+		ecran.viser_regiment(reg)
+	elif cle == "mini":
+		ecran.suivre = false
+		ecran.centrer((e.position - zones.mini.position) / MINI_K)
 	elif cle.begins_with("o:"):
 		ecran.cmd.bouton(cle.substr(2).to_int())
 	accept_event()

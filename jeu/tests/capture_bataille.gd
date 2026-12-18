@@ -24,6 +24,8 @@ var _scene: Node
 var _pret := false
 var _mode := ""
 var _ordre := false
+var _zoom := 0    # crans de molette donnés au centre du champ juste avant la capture
+var _suivre := false
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -34,6 +36,8 @@ func _initialize() -> void:
 			"--vitesse": _vitesse = int(v)
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
+			"--zoom": _zoom = int(v)
+			"--suivre": _suivre = true
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -67,6 +71,10 @@ func _process(_dt: float) -> bool:
 		e.cmd.marque = but
 		e.cmd.marque_t = 0.0
 		e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		if _suivre:
+			e.basculer_suivre()
+		for i in absi(_zoom):
+			e.zoomer(e._zone().get_center() + Vector2(150, -80), 1.26 if _zoom > 0 else 1.0 / 1.26)
 	if t > 120.0:
 		printerr("Aucune bataille ouverte")
 		quit(1)

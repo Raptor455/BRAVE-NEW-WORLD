@@ -8,6 +8,10 @@ extends Control
 # à un pas par seconde (dix secondes de bataille) pour qu'on puisse la suivre.
 # La scène demande en_cours() à chaque image pour régler ce ralenti. Les positions
 # sont lissées entre deux pas. Fermer l'écran laisse la bataille finir d'elle-même.
+# La vue est libre, comme dans l'ancien écran (bataille.gd : pointer, recentrer,
+# suivre) : cadrée sur le gros des troupes à l'ouverture et sur Origine, puis
+# molette ancrée sous la souris, clic central glissé, F pour suivre la sélection,
+# clic sur la mini-carte pour recentrer.
 
 signal ferme
 
@@ -21,6 +25,7 @@ const Panneau = preload("res://affichage/ecrans/bataille_panneau.gd")
 const Commande = preload("res://affichage/ecrans/bataille_commande.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
+const R = preload("res://simulation/bataille_regles.gd")
 
 const HAUT := 52.0
 const TAILLE := Vector2(1600, 900)
@@ -32,6 +37,11 @@ const VOLET := 316.0           # largeur du volet des régiments, à droite
 const SQ := 16.0
 const LARGEUR_MIN := 700.0     # mètres montrés au moins, en largeur
 const ECART_MAX := 600.0
+const BAS := 56.0              # barre du bas : vue d'ensemble, suivre, aide
+const ZOOM_MIN := 0.11         # pixels par mètre, comme l'ancien écran
+const ZOOM_MAX := 16.0
+const CRAN := 1.26             # un cran de molette
+const MARGE := 1100.0          # la vue peut sortir du champ de tant de mètres
 
 var pilote            # fourni par la scène
 var cle := ""         # bataille regardée (Lecture.cle_bataille)
@@ -48,6 +58,9 @@ var _depuis := 0.0
 var _intervalle := 1.0
 var _vue := Rect2(950, 600, 1500, 840)
 var _vue_cible := Rect2()
+var _cadree := false  # la vue a été cadrée une fois, ensuite elle est au joueur
+var suivre := false   # la vue suit les régiments choisis (F)
+var _glisse := false  # clic central enfoncé
 var notre := 0        # camp suivi dans le volet : celui du joueur, sinon le premier
 var joueur_camp := -1 # camp que le joueur commande ici, -1 s'il regarde
 var regs := []        # régiments du camp suivi (LectureBataille.regiments)
@@ -58,6 +71,7 @@ var _sol: Texture2D
 var panneau: Panneau
 var cmd: Commande
 var bouton_commandement: Button
+var bouton_suivre: Button
 var conseil: Control        # conseil de combat, montré à l'ouverture
 var _pause_conseil := false   # le conseil a mis la partie en pause
 static var _conseils := {}      # batailles dont le conseil a déjà été tenu
@@ -102,6 +116,8 @@ func _ready() -> void:
 	bouton_commandement.pressed.connect(cmd.basculer_commandement)
 	bouton_commandement.visible = false
 	add_child(bouton_commandement)
+	_bouton_bas(TB.ensemble, TB.ensemble_aide, 0, 180, ensemble)
+	bouton_suivre = _bouton_bas(TB.suivre, TB.suivre_aide, 1, 130, basculer_suivre)
 	_lire()
 	_vue = _vue_cible
 
@@ -112,6 +128,24 @@ func en_cours() -> bool:
 func _fermer() -> void:
 	ferme.emit()
 	queue_free()
+
+func _bouton_bas(texte: String, aide: String, rang: int, largeur: float, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = texte
+	b.tooltip_text = aide
+	b.toggle_mode = rang == 1
+	b.focus_mode = Control.FOCUS_NONE
+	b.position = Vector2(16 + rang * 194, size.y - BAS + 10)
+	b.custom_minimum_size = Vector2(largeur, 36)
+	b.add_theme_font_size_override("font_size", 16)
+	for etat in ["normal", "pressed", "hover", "hover_pressed"]:
+		var fond := Color("4a3220") if not etat.ends_with("pressed") else Color("7a5a2a")
+		b.add_theme_stylebox_override(etat, Interface._style(fond.lightened(0.15) if etat.begins_with("hover") else fond, OR, 1, 1, 1, 1))
+	b.add_theme_color_override("font_color", PAPIER)
+	b.add_theme_color_override("font_pressed_color", PAPIER)
+	b.pressed.connect(action)
+	add_child(b)
+	return b
 
 func _texte(taille: int, couleur: Color, p: Vector2) -> Label:
 	var l := Label.new()
@@ -128,6 +162,7 @@ func _process(dt: float) -> void:
 	cmd.avis_t -= dt
 	cmd.marque_t += dt
 	_boutons()
+	_suivre_selection(dt)
 	_vue = Rect2(_vue.position.lerp(_vue_cible.position, minf(1.0, dt * 1.5)),
 		_vue.size.lerp(_vue_cible.size, minf(1.0, dt * 1.5)))
 	queue_redraw()
@@ -172,7 +207,9 @@ func _lire() -> void:
 		_apres = {}
 		for u in b.carres:
 			_apres[int(u.id)] = [float(u.x), float(u.y), float(u.ang)]
-		_cadrer(b)
+		if not _cadree:
+			_cadree = true
+			_cadrer(b)
 		_regs = [LectureBataille.regiments(_inst, 0), LectureBataille.regiments(_inst, 1)]
 		regs = _regs[notre]
 	if _sol == null:
@@ -203,6 +240,75 @@ func _cadrer(b: Dictionary) -> void:
 	var w := maxf(maxf(r.size.x, r.size.y * rapport), LARGEUR_MIN)
 	var h := w / rapport
 	_vue_cible = Rect2(r.get_center() - Vector2(w, h) / 2.0, Vector2(w, h))
+
+# ---- Vue libre ----
+
+# Revient au cadrage d'ouverture (bouton « Vue d'ensemble », Origine).
+func ensemble() -> void:
+	suivre = false
+	if not _inst.is_empty():
+		_cadrer(_inst.b)
+
+# Zoom d'un facteur f, le point p de l'écran restant sous la souris.
+func zoomer(p: Vector2, f: float) -> void:
+	var ancre := metres(p)
+	var k := clampf(_echelle() * f, ZOOM_MIN, ZOOM_MAX)
+	var zone := _zone()
+	var t := zone.size / k
+	_viser(Rect2(ancre - (p - zone.position) / zone.size * t, t), true)
+
+# Glisse la vue de « d » pixels (clic central).
+func glisser(d: Vector2) -> void:
+	_viser(Rect2(_vue.position - d / _echelle(), _vue.size), true)
+
+# Centre la vue sur le point c (mètres), au zoom k s'il est donné.
+func centrer(c: Vector2, k := 0.0) -> void:
+	var t := _vue_cible.size if k <= 0.0 else _zone().size / clampf(k, ZOOM_MIN, ZOOM_MAX)
+	_viser(Rect2(c - t / 2.0, t), false)
+
+func _viser(r: Rect2, tout_de_suite: bool) -> void:
+	var c := r.get_center().clamp(Vector2(-MARGE, -MARGE), Vector2(R.LARGEUR + MARGE, R.HAUTEUR + MARGE))
+	_vue_cible = Rect2(c - r.size / 2.0, r.size)
+	if tout_de_suite:
+		_vue = _vue_cible
+
+# F : suivre les régiments choisis, ou cesser de les suivre.
+func basculer_suivre() -> void:
+	suivre = not suivre and not selection.is_empty()
+	if suivre:
+		centrer(_centre_choisi(), maxf(_echelle(), 1.2))
+
+# Le régiment cliqué dans la liste : la vue va sur lui (au zoom 0,6 au moins).
+func viser_regiment(reg: int) -> void:
+	for f in regs:
+		if f.reg == reg and f.actifs > 0:
+			var c := Vector2.ZERO
+			var n := 0
+			for u in _inst.b.carres:
+				if int(u.reg) == reg and not (u.mort or u.sorti or u.deroute):
+					c += Vector2(float(u.x), float(u.y))
+					n += 1
+			if n > 0:
+				suivre = false
+				centrer(c / n, maxf(_echelle(), 0.6))
+
+func _centre_choisi() -> Vector2:
+	var c := Vector2.ZERO
+	var n := 0
+	for u in _inst.b.carres:
+		if int(u.camp) == notre and int(u.reg) in selection and not (u.mort or u.sorti or u.deroute):
+			var q: Array = _apres.get(int(u.id), [float(u.x), float(u.y)])
+			c += Vector2(q[0], q[1])
+			n += 1
+	return c / n if n > 0 else _vue_cible.get_center()
+
+func _suivre_selection(_dt: float) -> void:
+	if suivre and selection.is_empty():
+		suivre = false
+	if suivre:
+		centrer(_centre_choisi())
+	if bouton_suivre != null:
+		bouton_suivre.set_pressed_no_signal(suivre)
 
 func _hommes(b: Dictionary, camp: int) -> int:
 	var n := 0.0
@@ -275,13 +381,39 @@ func regs_dans(r: Rect2) -> Array:
 	return liste
 
 func _gui_input(e: InputEvent) -> void:
-	if _zone().has_point(get_local_mouse_position()) or e is InputEventMouseButton and not e.pressed:
+	if _vue_souris(e):
+		accept_event()
+	elif _zone().has_point(get_local_mouse_position()) or e is InputEventMouseButton and not e.pressed:
 		if cmd.souris(e):
 			accept_event()
 
+# Molette et clic central : la vue, qu'on commande ou qu'on regarde.
+func _vue_souris(e: InputEvent) -> bool:
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_MIDDLE:
+			_glisse = e.pressed and _zone().has_point(e.position)
+			return true
+		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _zone().has_point(e.position):
+			var sens := 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+			zoomer(e.position, pow(CRAN, sens * (e.factor if e.factor > 0.0 else 1.0)))
+			suivre = false
+			return true
+	elif e is InputEventMouseMotion and _glisse:
+		suivre = false
+		glisser(e.relative)
+		return true
+	return false
+
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and cmd.touche(e):
-		get_viewport().set_input_as_handled()
+	if not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	if e.keycode == KEY_HOME:
+		ensemble()
+	elif e.keycode == KEY_F and not (e.ctrl_pressed or e.meta_pressed):
+		basculer_suivre()
+	elif not cmd.touche(e):
+		return
+	get_viewport().set_input_as_handled()
 
 # Le bouton du bandeau et le conseil de combat suivent l'état de la bataille.
 func _boutons() -> void:
@@ -376,7 +508,7 @@ func _survol() -> void:
 # ---- Dessin ----
 
 func _zone() -> Rect2:
-	return Rect2(0, BANDEAU, size.x - VOLET, size.y - BANDEAU)
+	return Rect2(0, BANDEAU, size.x - VOLET, size.y - BANDEAU - BAS)
 
 func _ecran(p: Vector2) -> Vector2:
 	var zone := _zone()
@@ -464,11 +596,15 @@ func _ordres_visibles(a: float) -> void:
 		draw_rect(r, Color("d6f4f42d"))
 		draw_rect(r, PAPIER, false, 1.5)
 	var police := get_theme_default_font()
-	var bas := Vector2(_zone().get_center().x, size.y - 16)
+	var zone := _zone()
 	if cmd.avis_t > 0.0:
-		draw_string(police, bas - Vector2(400, 26), cmd.avis, HORIZONTAL_ALIGNMENT_CENTER, 800, 18, OR)
-	if commande_en_cours():
-		draw_string(police, bas - Vector2(560, 0), TB.aide, HORIZONTAL_ALIGNMENT_CENTER, 1120, 14, Color(PAPIER, 0.8))
+		draw_string(police, Vector2(zone.get_center().x - 400, zone.end.y - 16), cmd.avis, HORIZONTAL_ALIGNMENT_CENTER, 800, 18, OR)
+	# Barre du bas (ses boutons sont des enfants, dessinés par-dessus).
+	draw_rect(Rect2(0, size.y - BAS, zone.size.x, BAS), CUIR)
+	draw_line(Vector2(0, size.y - BAS), Vector2(zone.size.x, size.y - BAS), OR, 2.0)
+	var x0 := 16.0 + 2 * 194.0
+	draw_string(police, Vector2(x0, size.y - BAS / 2.0 + 5), TB.aide if commande_en_cours() else TB.aide_vue,
+		HORIZONTAL_ALIGNMENT_LEFT, zone.size.x - x0 - 12, 14, Color(PAPIER, 0.8))
 
 # Nom et effectif du régiment survolé, au-dessus de son enseigne.
 func _etiquette(enseignes: Dictionary) -> void:
@@ -515,11 +651,25 @@ func _rapport() -> void:
 		draw_rect(Rect2(j0.position, Vector2(j0.size.x * (1.0 - pertes / maxf(engages, 1.0)), j0.size.y)), _couleurs[i][0].lightened(0.2))
 	draw_string(police, r.position + Vector2(0, r.size.y - 24), TB.rapport_suite, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, PAPIER)
 
+# Échelle graduée de 5 m à 1 000 m selon le zoom (ancien écran : legende).
+static func longueur_echelle(k: float) -> float:
+	var longueur := 5.0
+	for m in [5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0]:
+		if m * k < 170.0:
+			longueur = m
+	return longueur
+
 func _echelle_dessin(k: float) -> void:
-	var o := Vector2(30, size.y - 30)
-	draw_line(o, o + Vector2(100.0 * k, 0), PAPIER, 3.0)
-	draw_string(get_theme_default_font(), o + Vector2(0, -8), T.bataille_echelle, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PAPIER)
+	var bas := _zone().end.y
+	var o := Vector2(30, bas - 20)
+	var m := longueur_echelle(k)
+	var l := m * k
+	draw_rect(Rect2(o + Vector2(-12, -34), Vector2(l + 24, 46)), Color(CUIR, 0.8))
+	draw_line(o, o + Vector2(l, 0), PAPIER, 2.5)
+	for x in [0.0, l]:
+		draw_line(o + Vector2(x, -5), o + Vector2(x, 5), PAPIER, 2.0)
+	draw_string(get_theme_default_font(), o + Vector2(0, -12), T.bataille_echelle % Interface.nombre(m), HORIZONTAL_ALIGNMENT_CENTER, l, 14, PAPIER)
 	# Nord en haut, rappelé par une flèche.
-	var n := Vector2(size.x - VOLET - 40, size.y - 30)
+	var n := Vector2(size.x - VOLET - 40, bas - 20)
 	draw_colored_polygon(PackedVector2Array([n + Vector2(0, -34), n + Vector2(-9, -12), n + Vector2(9, -12)]), PAPIER)
 	draw_string(get_theme_default_font(), n + Vector2(-6, 6), T.bataille_nord, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPIER)
