@@ -89,6 +89,9 @@ func clic(position: Vector2, droit: bool) -> bool:
 		id = str(miennes[0].id)
 		scene.pions.choisir(id)
 	_forcee_voulue = Ordres.forcee(_monde(), id)
+	# Un écran ouvert (fiche de lieu, compagnie…) cacherait le bandeau et Entrée : on le ferme.
+	if is_instance_valid(scene.ecran):
+		scene.fermer_ecran()
 	proposer(id, terrain.carte(position))
 	return true
 
