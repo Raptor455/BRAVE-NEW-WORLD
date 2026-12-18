@@ -17,17 +17,25 @@ extends RefCounted
 # monde.etat["couronne"] (textes, nombres, booléens, listes seulement) :
 #   royaumes  puissance -> royaume (forme de creer()), pour les sept couronnes
 #   budgets   puissance -> budget() du dernier mois clos {fisc, accord, frais, crise, net}
+#   marches   registre des marchés de 1607 (couronne_marches.calcul), {} avant la
+#             première clôture ; ses choix (édit, priorité) et chantiers y restent.
 # Le trésor est celui de l'économie (Economie.caisse, payer, encaisser).
 # Le joueur qui prend une couronne est noté dans monde.etat.diplomatie.maitres.
 #
 # Branché : clôture des États le jour où le temps ouvre un mois, après celle de
 # l'économie ; le solde fiscal entre au trésor (ou en sort) ; commandes
-# prendre_couronne et signer_acte. Pas encore lus : régiments hors du royaume
+# prendre_couronne et signer_acte. Marchés (couronne_marches.gd) réglés à la même
+# clôture : droits, aides et ateliers au trésor ; la pénurie de chaque ville est lue
+# par l'économie à la clôture suivante (ordre public, revenu) ; commande decider_marche. Pas encore lus : régiments hors du royaume
 # (frais de campagne comptés à zéro), disettes et fièvres des villes, charges
 # d'empire, ordre public des villes (à lire par l'économie), marchés et buts.
 
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
+const Marches = preload("res://simulation/couronne_marches.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Sieges = preload("res://simulation/sieges.gd")
+const Donnees = preload("res://simulation/donnees.gd")
 
 const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
 
@@ -35,7 +43,7 @@ static func preparer(monde) -> void:
 	var royaumes := {}
 	for p in ROYAUMES:
 		royaumes[p] = creer(p, 0)
-	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}}
+	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}}
 
 # Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
 # aucun joueur n'avait encore pris de couronne.
@@ -44,6 +52,8 @@ static func verifier_donnees(monde) -> String:
 	if not (e is Dictionary and e.get("royaumes") is Dictionary and e.get("budgets") is Dictionary
 			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
 		preparer(monde)
+	elif not monde.etat["couronne"].get("marches") is Dictionary:
+		monde.etat["couronne"]["marches"] = {}
 	return ""
 
 static func pas(monde) -> void:
@@ -116,10 +126,12 @@ static func signer_acte(monde, puissance: String, action: String) -> String:
 static func cloture_du_mois(monde) -> void:
 	var e: Dictionary = monde.etat["couronne"]
 	var m := mois(monde)
+	_regler_marches(monde, m)
 	for p in ROYAUMES:
 		var x: Dictionary = e["royaumes"][p]
 		if x.regence and x.regence <= m:
 			x.regence = 0
+		x.disettes = int(e["marches"].get("pays", {}).get(p, {}).get("crises", 0))
 		var b := budget(x)
 		if b.net > 0:
 			Economie.encaisser(monde, p, b.net)
@@ -127,6 +139,124 @@ static func cloture_du_mois(monde) -> void:
 			Economie.payer(monde, p, minf(-b.net, Economie.caisse(monde, p)))
 		e["budgets"][p] = b
 		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
+
+# ---- Branchement : marchés de 1607 ----
+
+# Règlement des marchés à la clôture : le registre devient celui du mois ; droits
+# et redevances entrent au trésor, aides et entretien des ateliers en sortent.
+static func _regler_marches(monde, m: int) -> void:
+	var e: Dictionary = monde.etat["couronne"]
+	var R := Marches.calcul(m * Temps.JOURS_PAR_MOIS, villes_des_marches(monde), _liaisons(),
+		e.get("marches", {}), ROYAUMES.keys(), relations_des_marches(monde))
+	e["marches"] = R
+	for p in ROYAUMES:
+		var c := Marches.comptes(R.pays[p])
+		var net: int = c.recettes - c.charges
+		if net > 0:
+			Economie.encaisser(monde, p, net)
+		elif net < 0:
+			Economie.payer(monde, p, minf(-net, Economie.caisse(monde, p)))
+
+# Registre du dernier mois clos ({} avant la première clôture).
+static func marches(monde) -> Dictionary:
+	return monde.etat["couronne"].get("marches", {})
+
+# Choix en vigueur d'une couronne : {edit, priorite}.
+static func choix_des_marches(monde, puissance: String) -> Dictionary:
+	return Marches.choix(marches(monde), puissance)
+
+# Registre que rendrait la prochaine clôture si l'ordre était signé maintenant
+# (ordre {} : la politique en vigueur). Calcul à blanc, sans rien écrire.
+static func projet_des_marches(monde, puissance: String, ordre := {}) -> Dictionary:
+	var R := marches(monde)
+	var jour := (mois(monde) + 1) * Temps.JOURS_PAR_MOIS
+	if not ordre.is_empty():
+		var d := Marches.decider(R, puissance, ordre, jour - Temps.JOURS_PAR_MOIS, INF, _lieux_des_marches(monde), ROYAUMES.keys())
+		if d.refus != "":
+			return {}
+		R = d.registre
+	return Marches.calcul(jour, villes_des_marches(monde), _liaisons(), R, ROYAUMES.keys(), relations_des_marches(monde))
+
+# Refus de l'ordre ({action: edit|priorite|batir, …}), "" s'il passe.
+static func refus_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	return Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
+		Economie.caisse(monde, puissance), _lieux_des_marches(monde), ROYAUMES.keys()).refus
+
+# Signe l'ordre : nouveau registre ; un atelier se paie sur le trésor.
+static func decider_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	var caisse := Economie.caisse(monde, puissance)
+	var d := Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
+		caisse, _lieux_des_marches(monde), ROYAUMES.keys())
+	if d.refus != "":
+		return d.refus
+	monde.etat["couronne"]["marches"] = d.registre
+	if d.tresor < caisse:
+		Economie.payer(monde, puissance, caisse - d.tresor)
+	return ""
+
+# Les villes du calcul, dans l'ordre fixe des lieux. Terrain inconnu de la carte en
+# un point : plaine (comme la marche et la colonisation). Ni marché, ni port aménagé,
+# ni greniers bâtis, ni blocus tant que ces domaines ne les tiennent pas.
+static func villes_des_marches(monde) -> Array:
+	var amerique := float(Donnees.lire("marchandises").get("longitude_des_ameriques", -25.0))
+	var liste := []
+	for id in _ids_des_villes():
+		var l := Carte.lieu(id)
+		var maitre := Economie.maitre(monde, id)
+		if not ROYAUMES.has(maitre):
+			continue
+		liste.append({"id": id, "maitre": maitre, "origine": String(l.get("maitre", maitre)),
+			"taille": int(l.get("taille", 0)), "port": bool(l.get("port", false)), "terrain": "plaine",
+			"lon": float(l.lon), "lat": float(l.lat), "x": float(l.x), "y": float(l.y),
+			"col": String(l.get("genre", "")) in ["c", "m"], "amerique": float(l.lon) < amerique,
+			"siege": not Sieges.siege(monde, id).is_empty(), "blocus": false,
+			"marche": 0, "port_amenage": 0, "greniers": false})
+	return liste
+
+static func _lieux_des_marches(monde) -> Dictionary:
+	var d := {}
+	for v in villes_des_marches(monde):
+		d[v.id] = v
+	return d
+
+# Guerres et alliances entre les sept couronnes, lues dans la diplomatie.
+static func relations_des_marches(monde) -> Dictionary:
+	var r := {"guerres": [], "allies": []}
+	var rel: Dictionary = monde.etat.get("diplomatie", {}).get("relations", {})
+	var p := ROYAUMES.keys()
+	for i in p.size():
+		for j in i:
+			var k := String(p[j]) + "|" + String(p[i]) if p[j] < p[i] else String(p[i]) + "|" + String(p[j])
+			var v := String(rel.get(k, "paix"))
+			if v == "guerre":
+				r.guerres.append([p[j], p[i]])
+			elif v == "allie":
+				r.allies.append([p[j], p[i]])
+	return r
+
+static var _villes_cache: Array = []
+static var _liaisons_cache: Array = []
+
+# Les lieux de lieux.json qui peuvent tenir un marché (Europe, hors villages amérindiens).
+static func _ids_des_villes() -> Array:
+	if _villes_cache.is_empty():
+		for id in Carte.ids():
+			var l := Carte.lieu(id)
+			if l.origine == "lieux" and l.get("genre", "") != "n" and Marches.en_europe(
+					{"lon": l.lon, "lat": l.lat, "col": String(l.get("genre", "")) in ["c", "m"]}):
+				_villes_cache.append(id)
+	return _villes_cache
+
+# Les tronçons entre deux de ces villes : [a, b, km, type, fermée].
+static func _liaisons() -> Array:
+	if _liaisons_cache.is_empty():
+		var ids := {}
+		for id in _ids_des_villes():
+			ids[id] = true
+		for t in Donnees.lire("routes").get("troncons", []):
+			if ids.has(t.a) and ids.has(t.b):
+				_liaisons_cache.append([t.a, t.b, float(t.km), String(t.type), false])
+	return _liaisons_cache
 
 # ---- Constantes de la règle ----
 

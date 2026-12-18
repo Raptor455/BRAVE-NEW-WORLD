@@ -264,6 +264,20 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 						M[j * m + i] = M[i * m + j]
 	return {"D": D, "M": M, "m": m}
 
+# Le réseau ne change qu'avec les maîtres, les sièges, les blocus ou les guerres :
+# le dernier calculé est gardé (le calcul reste pur ; le registre ne change pas).
+static var _reseau_cle := []
+static var _reseau_garde := {}
+
+static func _reseau_retenu(V: Array, coords: Dictionary, liaisons: Array, relations: Dictionary) -> Dictionary:
+	var cle := [liaisons.hash(), relations.hash()]
+	for v in V:
+		cle.append([v.id, v.side, v.sousSiege, v.blocus, coords[v.id].x, coords[v.id].y, coords[v.id].port])
+	if cle != _reseau_cle:
+		_reseau_garde = reseau(V, coords, liaisons, relations)
+		_reseau_cle = cle
+	return _reseau_garde
+
 static func _bilan() -> Dictionary:
 	return {"droits": 0.0, "redevances": 0, "aide": 0.0, "entretien": 0, "entree": [0, 0, 0], "sortie": [0, 0, 0],
 		"besoin": [0, 0, 0], "stock": [0, 0, 0], "manque": [0, 0, 0], "prod": [0, 0, 0], "cours": [0, 0, 0],
@@ -356,7 +370,7 @@ static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary,
 		coords[v.id] = {"x": float(v.x), "y": float(v.y), "port": v.get("port", false)}
 		greniers[v.id] = v.get("greniers", false)
 	var V: Array = R.villes.values()
-	var routes := reseau(V, coords, liaisons, relations)
+	var routes := _reseau_retenu(V, coords, liaisons, relations)
 	for g in 3:
 		_repartir(R, V, routes, relations, g)
 	for v in V:

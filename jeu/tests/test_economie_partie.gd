@@ -10,6 +10,7 @@ const Economie = preload("res://simulation/economie.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Couronne = preload("res://simulation/couronne.gd")
 const MOIS := Temps.PAS_PAR_JOUR * Temps.JOURS_PAR_MOIS
 
 func _ordre(p: Partie, type: String, joueur: String, donnees: Dictionary) -> String:
@@ -45,7 +46,8 @@ func test_cloture_du_mois() -> void:
 	for k in b:
 		egal(c[k], b[k], "Comptes du mois, %s :" % k)
 	egal(c["entrees"], 0.0, "Rien hors budget :")
-	egal(Economie.caisse(p.monde, "fra"), 700.0 + b["solde"], "Trésor après un mois :")
+	var marches := Couronne.Marches.comptes(Couronne.marches(p.monde).pays.fra)
+	egal(Economie.caisse(p.monde, "fra"), 700.0 + b["solde"] + marches.recettes - marches.charges, "Trésor après un mois (marchés compris) :")
 
 func test_impot_par_commande() -> void:
 	var p := Partie.new(1)
@@ -139,7 +141,8 @@ func test_solde_impayee() -> void:
 		"lieu": "paris", "place": false, "moral": 65.0, "mutinee": false, "regiments": regiments}
 	verifier(Economie.payer(p.monde, "fra", 700.0), "Vider le trésor")
 	_jusqu_a_la_cloture(p)
-	egal(Economie.caisse(p.monde, "fra"), 0.0, "Trésor vide :")
+	var marches := Couronne.Marches.comptes(Couronne.marches(p.monde).pays.fra)
+	egal(Economie.caisse(p.monde, "fra"), float(maxi(0, marches.recettes - marches.charges)), "Trésor vide (droits des marchés seuls) :")
 	verifier(p.monde.etat["troupes"]["impayes"].has("fra"), "La solde des armées françaises est impayée")
 
 func test_un_an_et_reprise() -> void:

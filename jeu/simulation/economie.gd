@@ -99,7 +99,11 @@ static func budget(monde, camp: String) -> Dictionary:
 	var revenus := []
 	for id in _lieux_de(monde, camp):
 		if _est_ville(id):
-			revenus.append(revenu_de_ville(_situation_revenu(monde, id, camp)) * part_versee(id))
+			var r := revenu_de_ville(_situation_revenu(monde, id, camp))
+			var perte := int(_penurie(monde, id, camp).get("perte", 0))
+			if perte:
+				r = maxi(0, arrondi(r * (1 - perte / 100.0)))
+			revenus.append(r * part_versee(id))
 	var armees := []
 	var gages := []
 	for id in Troupes.armees(monde):
@@ -261,9 +265,18 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 	var s := {"impot": impot(monde, m), "troupes_proches": _troupes_en_ville(monde, id, m, garnies),
 		"tresor_vide": caisse(monde, m) <= 0.0}
 	var e: Dictionary = monde.etat["economie"]
+	var penurie := int(_penurie(monde, id, m).get("ordre", 0))
+	if penurie:
+		s["penurie"] = penurie
 	if e["conquetes"].has(id):
 		s["jours_depuis_conquete"] = int(Temps.jour(monde)) - int(e["conquetes"][id])
 	return s
+
+# Manque de la ville au dernier règlement des marchés (domaine couronne) :
+# {ordre, perte} quand la ville était déjà à ce maître, {} sinon.
+static func _penurie(monde, id: String, camp: String) -> Dictionary:
+	var v = monde.etat.get("couronne", {}).get("marches", {}).get("villes", {}).get(id)
+	return v if v is Dictionary and v.get("side") == camp else {}
 
 static func _situation_revenu(monde, id: String, camp: String) -> Dictionary:
 	var l := Carte.lieu(id)
@@ -394,6 +407,7 @@ static func ordre_cible(c: Dictionary) -> int:
 		o -= maxi(0, ORDRE_CONQUETE - mois * ORDRE_CONQUETE_PAR_MOIS)
 	if c.get("tresor_vide", false):
 		o += ORDRE_TRESOR_VIDE
+	o -= int(c.get("penurie", 0))
 	if c.get("ennemi_proche", false):
 		o += ORDRE_ENNEMI
 	return clampi(o, 0, 100)
