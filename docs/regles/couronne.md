@@ -115,6 +115,14 @@ Cinq buts de 20 points par puissance, comptés au prorata. La part d'un but se l
 
 Verdict : triomphe à 85, victoire à 70, paix honorable à 45, défaite en dessous.
 
+## 8. Dans la partie (temps 2)
+
+- État : `monde.etat.couronne.royaumes` (les sept couronnes, forme de `creer()`) et `budgets` (dernier mois clos). Le trésor est celui de l'économie.
+- Commandes : `prendre_couronne {puissance}` (une couronne sans maître, une seule par joueur ; le joueur est noté dans `monde.etat.diplomatie.maitres`) et `signer_acte {puissance, action}` (actions de la section 4 et `train_*`). L'ordinateur signe sous le nom `ia` ou `ia:<couronne>` tant qu'aucun joueur ne tient la couronne.
+- Clôture : le jour où le temps ouvre un mois, après l'économie. Pour chaque couronne : fin de la régence échue, solde fiscal du mois au trésor (une dette prend ce qui reste, jamais sous zéro), puis `cloture()`. Le mois compté est celui qui s'ouvre (mars 1607 = 0).
+- Lu par l'affichage : `puissance_du_joueur`, `royaume`, `decisions_du_mois`, `tresor`, `mois`.
+- Pas encore lus : régiments hors du royaume (frais de campagne à zéro), disettes et fièvres, charges d'empire, ordre public des villes (à lire par l'économie), vivres du train (à lire par le ravitaillement), marchés et buts.
+
 ## Choix faits
 
 - Les noms suivent le jeu : `stabilite` (ancien `paix`), `autorite` (ancien `pouvoir`), `privileges` (ancien `lois`), `contribution` (mois de la prochaine levée). Les actions s'appellent `privilege0`, `privilege1`, `privilege2`, `lever`, `convoquer`.
@@ -130,7 +138,7 @@ Verdict : triomphe à 85, victoire à 70, paix honorable à 45, défaite en dess
 | Population, disettes, refuge, secours, lazaret | 173 `habitants`, `interieur` | Temps 2, avec les villes |
 | Statut des villes d'outre-mer, foire, amnistie | 173 `outremer` | Avec la colonisation (fil COL) |
 | Réserve de vivres livrée à une armée | 173 `ravitailler` | Temps 2, avec le ravitaillement |
-| IA du gouvernement | 173 `ia` | Fil IA, par les mêmes commandes |
+| IA du gouvernement | 173 `ia` | Règle portée (`decisions_ia`) ; le fil IA émet les commandes `signer_acte` |
 
 ## Propositions adoptées
 
