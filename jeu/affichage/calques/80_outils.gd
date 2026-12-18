@@ -51,7 +51,7 @@ func routes() -> bool:
 	return terrain.paysage.routes
 
 # Touches : M fait tourner le mode, V les routes, K les courbes, D la mesure,
-# P la capitale ; Échap referme la mesure.
+# P la capitale (Paris pour la France), O Rouen, L Lyon ; Échap referme la mesure.
 # Seule porte des écrans et des touches : rend le texte à annoncer, ou "".
 func action(cle: String) -> String:
 	match cle:
@@ -85,6 +85,9 @@ func action(cle: String) -> String:
 				return ""
 			terrain.situer(Lecture.lieu(id).p, 3.0)
 			return T.rejoint % Lecture.lieu(id).nom
+		"paris", "rouen", "lyon":
+			# Cadrages de l'ancien jeu (campagne.gd, touches P, O, L).
+			terrain.situer(Lecture.lieu(cle).p, 3.0)
 		"region", "local":
 			# Comme pilote180.gd : zoom ×6, ou ×10 (×18 si on est déjà de près), au centre.
 			terrain.situer(terrain.centre, 6.0 if cle == "region" else (18.0 if terrain.zoom >= 8.0 else 10.0))
@@ -153,6 +156,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		_annoncer(action("mesurer"))
 	elif e.keycode == KEY_P and not e.ctrl_pressed:
 		_annoncer(action("capitale"))
+	elif e.keycode == KEY_O and not e.ctrl_pressed:
+		_annoncer(action("rouen"))
+	elif e.keycode == KEY_L and not e.ctrl_pressed:
+		_annoncer(action("lyon"))
 	elif e.keycode == KEY_ESCAPE and mesurer:
 		action("mesurer")
 	else:

@@ -17,7 +17,7 @@ const T := {
 			["V", "Routes"],
 			["K", "Courbes de niveau"],
 			["D", "Mesurer une distance"],
-			["P", "Revenir à la capitale"],
+			["P  O  L", "Capitale, Rouen, Lyon"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
