@@ -56,7 +56,8 @@ Constantes gardées : colons 200 hommes pour 60 or ; poste fondé par une armée
 - **Chaque mois** : grenier, disette ; revenu de chaque établissement versé à son camp (ferme 0,4, village 0,8, bourg 2, ville 4 et 2 de plus si port).
 - **Zones** : sources = lieux de 1607 en Amérique tenus par quelqu'un (rayon selon la taille : 300, 1 000, 4 000, 10 000 habitants supposés), établissements, forts.
 - **Commandes** (`commandes/colonisation/`) : `fonder {armee, site}` (armée arrêtée en Amérique, site de 1607 libre à 40 km au plus, 120 or), `livrer_vivres`, `accueillir`, `palissade {etablissement}`, `batir_fort {armee}` (blockhaus, puis palissade, puis bastion ; le matériel manquant ajoute un jour par unité).
-- **Limites** : on ne fonde que sur les 79 sites de 1607 (la carte ne sait pas encore dire terre, eau, terrain en un point quelconque) ; terrain supposé « plaine » ; pas de colons ni de traversée tant que la mer n'est pas branchée ; nations sans effet (fil NAT) ; pas d'écran (les établissements se lisent par `Colonisation.etablissements`, l'affichage viendra avec l'écran Colonies).
+- **Nations** : chaque établissement demande au domaine « nations » s'il est sur leurs terres (`nation_pour_colonie`) : guerre, cession, traité de commerce et pression entrent dans la croissance ; la guerre bloque vivres, accueil et palissade, et chaque mois chasse des habitants vers un village gardé par un fort à 45 km au plus. Une fondation sur leurs terres les fâche tout de suite (`signaler_fondation`).
+- **Limites** : on ne fonde que sur les 79 sites de 1607 (la carte ne sait pas encore dire terre, eau, terrain en un point quelconque) ; terrain supposé « plaine » ; pas de colons ni de traversée tant que la mer n'est pas branchée ;  pas d'écran (les établissements se lisent par `Colonisation.etablissements`, l'affichage viendra avec l'écran Colonies).
 
 ## Décidé par Baptiste
 

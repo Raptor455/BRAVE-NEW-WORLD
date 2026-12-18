@@ -223,3 +223,28 @@ static func date(monde) -> String:
 	if _a_fonction(temps, "texte_date"):
 		return temps.call("texte_date", Horloge.jour(monde.tick))
 	return Calendrier.date(Horloge.jour(monde.tick))
+
+# Batailles en cours : [{cle, camps: [c0, c1], lieu (nom), inst}], l'instance
+# étant lue telle quelle (l'écran de bataille ne l'écrit jamais).
+static func batailles(monde) -> Array:
+	var liste := []
+	for inst in Bataille.en_cours(monde):
+		liste.append({"cle": cle_bataille(inst), "camps": [_camp_armee(monde, inst.ids[0]),
+			_camp_armee(monde, inst.ids[1])], "lieu": _lieu_bataille(monde, inst), "inst": inst})
+	return liste
+
+# Une bataille se reconnaît à son jour d'ouverture et à ses armées, en cours comme au journal.
+static func cle_bataille(e: Dictionary) -> String:
+	var ids: Array = e.get("ids", e.get("armees", []))
+	return "%s|%s" % [str(float(e.jour)), str(ids)]
+
+static func _camp_armee(monde, ids: Array) -> String:
+	return str(Troupes.armee(monde, str(ids[0])).get("camp", "")) if not ids.is_empty() else ""
+
+static func _lieu_bataille(monde, inst: Dictionary) -> String:
+	for cote in inst.ids:
+		for aid in cote:
+			var l := lieu(Marche.dernier_lieu(monde, str(aid)))
+			if not l.is_empty():
+				return str(l.nom)
+	return ""

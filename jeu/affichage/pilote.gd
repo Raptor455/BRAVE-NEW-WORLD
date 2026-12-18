@@ -41,8 +41,23 @@ func lever_compagnie(donnees: Dictionary) -> String:
 		r = refus_recent()
 	return r
 
+# Pendant qu'on regarde une bataille en cours (écran de bataille), la campagne
+# ralentit : un pas par seconde à la vitesse 1, soit dix secondes de bataille.
+# La simulation reste la même, seule la cadence change.
+const SECONDES_PAR_PAS_VU := 1.0
+var ralenti := false
+var _reste_vu := 0.0
+
 # Avance la partie du temps réel écoulé. Retourne le nombre de pas joués.
 func avancer(secondes: float) -> int:
+	if ralenti:
+		if horloge.en_pause:
+			return 0
+		_reste_vu += secondes * Horloge.VITESSES[horloge.vitesse] / SECONDES_PAR_PAS_VU
+		var k := mini(floori(_reste_vu), 2)
+		_reste_vu = minf(_reste_vu - k, 1.0)
+		partie.jouer(k)
+		return k
 	var n := horloge.ecouler(secondes)
 	partie.jouer(n)
 	return n

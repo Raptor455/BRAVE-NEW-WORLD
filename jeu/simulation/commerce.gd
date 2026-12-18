@@ -94,11 +94,12 @@ static func ateliers(stock: float, tailles: Array, multiplicateur: float) -> flo
 		q += [0.5, 1.0, 2.0, 4.0][t] if t >= 0 and t < 4 else 0.0
 	return minf(600.0, dixieme(stock + q * multiplicateur))
 
-# ---- Marché d'Europe : marche = {inonde: {g: volume}, humeur: {g: ×}} ----
+# ---- Marché d'Europe : marche = {inonde: {g: volume}, humeur: {g: ×}, saturation: ×} ----
+# saturation multiplie le volume qui fait baisser les prix (1 dans l'ancien jeu).
 
 static func prix(m: Dictionary, marche: Dictionary, g: String, lot := 0.0) -> float:
 	var d: Dictionary = m["marchandises"][g]
-	var k := float(d.get("volume_de_saturation", 0))
+	var k := float(d.get("volume_de_saturation", 0)) * float(marche.get("saturation", 1.0))
 	if k <= 0.0:
 		return float(d["prix"])
 	return float(d["prix"]) * float(marche["humeur"].get(g, 1.0)) / (1.0 + (float(marche["inonde"].get(g, 0.0)) + lot / 2.0) / k)
@@ -374,6 +375,11 @@ const ENVOI_PORT := 10.0       # or de cargaison minimal pour qu'un port expédi
 const ENVOI_INTERIEUR := 4.0   # idem pour l'intérieur vers son port
 const PORT_KM := 900.0         # un lieu de l'intérieur expédie vers son port à moins de 900 km
 const ESCORTE_FLOTTE := 8
+# La carte de 1607 porte bien plus de colonies que l'ancienne (205 lieux d'Amérique) :
+# sans recalage, le sucre tombait à 23 % de son prix en un an et le commerce espagnol
+# dépassait la moitié du revenu ordinaire. Production des colonies × 0,4, marché × 6.
+const PRODUCTION_1607 := 0.4
+const SATURATION_1607 := 6.0
 const AVIS_MAX := 30
 const TEXTES := {
 	"navire": "Un navire marchand quitte %s pour %s (≈ %d or en Europe).",
@@ -394,7 +400,7 @@ static func preparer(monde) -> void:
 	monde.etat["commerce"] = _neuf()
 
 static func _neuf() -> Dictionary:
-	var e := {"marche": {"inonde": {}, "humeur": {}}, "stocks": {}, "entrepots": {}, "comptoirs": {},
+	var e := {"marche": {"inonde": {}, "humeur": {}, "saturation": SATURATION_1607}, "stocks": {}, "entrepots": {}, "comptoirs": {},
 		"convois": [], "fournies": {}, "recettes": {}, "annee": {}, "relations": {},
 		"flotte": {"parties": 0, "perdues": 0, "retenue": {}}, "prochain": 1, "avis": []}
 	for g in VENDUES:
@@ -411,6 +417,7 @@ static func _e(monde) -> Dictionary:
 		var n := _neuf()
 		for k in n:
 			e.get_or_add(k, n[k])
+	e.marche.get_or_add("saturation", SATURATION_1607)
 	return e
 
 static func pas(monde) -> void:
@@ -447,6 +454,21 @@ static func vue(monde, camp: String) -> Dictionary:
 		if e.comptoirs[l].camp == camp:
 			comptoirs.append(l)
 	return {"recettes_an": an, "convois": en_mer, "comptoirs": comptoirs, "entrepot": float(e.entrepots.get(camp, 0.0))}
+
+# Prix d'Europe du jour par marchandise vendue, et volume qui inonde le marché.
+static func marche(monde) -> Dictionary:
+	var e := _e(monde)
+	var m := Donnees.lire("marchandises")
+	var o := {}
+	for g in VENDUES:
+		o[g] = {"prix": prix(m, e.marche, g), "base": float(m.marchandises[g].prix), "inonde": float(e.marche.inonde.get(g, 0.0)),
+			"nom": String(m.marchandises[g].nom), "unite": String(m.marchandises[g].unite), "description": String(m.marchandises[g].description)}
+	return o
+
+# Lieux d'Amérique où le camp peut ouvrir un comptoir (sans comptoir), dans l'ordre de la carte.
+static func lieux_pour_comptoir(monde, camp: String) -> Array:
+	var e := _e(monde)
+	return _colonies(monde).filter(func(id): return Economie.maitre(monde, id) == camp and not e.comptoirs.has(id))
 
 static func convois(monde) -> Array:
 	return _e(monde)["convois"].duplicate(true)
@@ -504,7 +526,7 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		var c := climat_par_latitude(float(l.lat))
 		var p := production(m, int(l.taille), c.kg, c.bi, float(l.lat), bool(l.port), _km_mine(m, l))
 		for g in p:
-			ajouter(st, g, p[g])
+			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607))
 		if besoin(int(l.taille), st):
 			e.fournies[id] = floor(jour)
 	_traite(monde, e, m)
@@ -562,7 +584,11 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 # attend la flotte.
 static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -> void:
 	var hiver := Temps.saison(monde) == "Hiver"
-	var ports := colonies.filter(func(id): return bool(Carte.lieu(id).port))
+	# Ports d'Amérique par camp, relevés une fois pour le mois.
+	var ports := {}
+	for id in colonies:
+		if bool(Carte.lieu(id).port):
+			ports.get_or_add(Economie.maitre(monde, id), []).append(id)
 	for id in colonies:
 		var st: Dictionary = e.stocks.get(id, {})
 		var camp := Economie.maitre(monde, id)
@@ -578,7 +604,7 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -
 			continue
 		var l := Carte.lieu(id)
 		if not bool(l.port):
-			var port := _port_de(monde, l, camp, ports)
+			var port := _port_de(l, ports.get(camp, []))
 			if v < ENVOI_INTERIEUR or port == "":
 				continue
 			for g in exp:
@@ -707,7 +733,7 @@ static func _risque(monde, c: Dictionary, jour: float) -> float:
 		var charge := 0.0
 		for g in c.cargaison:
 			charge += float(c.cargaison[g])
-		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), charge, jour,
+		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), roundi(charge), jour,
 			monde.hasard.reel(), String(c.camp))), 0.0, 1.0)
 	return 0.0
 
@@ -735,10 +761,19 @@ static func _duree_mer(monde, a: String, b: String, jour: float) -> float:
 	var mer: Script = Mer
 	# Seulement sur une route maritime établie : un trajet cherché de port à port
 	# peut coûter plusieurs secondes (Pacifique par le cap Horn).
-	if _mer_offre("duree_route") and _mer_offre("route_maritime") and bool(mer.call("route_maritime", monde, a, b)):
-		var j := float(mer.call("duree_route", monde, a, b, {}, jour))
-		return ceilf(j) if is_finite(j) else 0.0
+	if DUREE_PAR_LA_MER and _mer_offre("duree_route") and _mer_offre("route_maritime") and bool(mer.call("route_maritime", monde, a, b)):
+		# Le trajet ne dépend que des ports et des vents du mois : calculé une fois par mois de l'année.
+		var cle := "%s|%s|%d" % [a, b, int(Temps.calendrier(jour).mois)]
+		if not _durees_mer.has(cle):
+			var j := float(mer.call("duree_route", monde, a, b, {}, jour))
+			_durees_mer[cle] = ceilf(j) if is_finite(j) else 0.0
+		return _durees_mer[cle]
 	return 0.0
+
+static var _durees_mer := {}
+# Coupé tant que Mer.duree_route refait son trajet A* à chaque appel (0,2 s par traversée) :
+# 1,3 × la ligne droite en attendant.
+const DUREE_PAR_LA_MER := false
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
 	if v <= 0.0:
@@ -783,16 +818,14 @@ static func _maison(monde, camp: String, de: Dictionary) -> String:
 			meilleur = id
 	return meilleur
 
-static func _port_de(monde, n: Dictionary, camp: String, ports: Array) -> String:
+static func _port_de(n: Dictionary, ports: Array) -> String:
 	var meilleur := ""
 	var dmin := PORT_KM
 	for id in ports:
-		var l := Carte.lieu(id)
-		if Economie.maitre(monde, id) == camp:
-			var d := _km(_xy(n), _xy(l))
-			if d < dmin:
-				dmin = d
-				meilleur = id
+		var d := _km(_xy(n), _xy(Carte.lieu(id)))
+		if d < dmin:
+			dmin = d
+			meilleur = id
 	return meilleur
 
 static func _km_mine(m: Dictionary, l: Dictionary) -> float:
