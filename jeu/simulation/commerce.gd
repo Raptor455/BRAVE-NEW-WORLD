@@ -94,11 +94,12 @@ static func ateliers(stock: float, tailles: Array, multiplicateur: float) -> flo
 		q += [0.5, 1.0, 2.0, 4.0][t] if t >= 0 and t < 4 else 0.0
 	return minf(600.0, dixieme(stock + q * multiplicateur))
 
-# ---- Marché d'Europe : marche = {inonde: {g: volume}, humeur: {g: ×}} ----
+# ---- Marché d'Europe : marche = {inonde: {g: volume}, humeur: {g: ×}, saturation: ×} ----
+# saturation multiplie le volume qui fait baisser les prix (1 dans l'ancien jeu).
 
 static func prix(m: Dictionary, marche: Dictionary, g: String, lot := 0.0) -> float:
 	var d: Dictionary = m["marchandises"][g]
-	var k := float(d.get("volume_de_saturation", 0))
+	var k := float(d.get("volume_de_saturation", 0)) * float(marche.get("saturation", 1.0))
 	if k <= 0.0:
 		return float(d["prix"])
 	return float(d["prix"]) * float(marche["humeur"].get(g, 1.0)) / (1.0 + (float(marche["inonde"].get(g, 0.0)) + lot / 2.0) / k)
@@ -374,6 +375,11 @@ const ENVOI_PORT := 10.0       # or de cargaison minimal pour qu'un port expédi
 const ENVOI_INTERIEUR := 4.0   # idem pour l'intérieur vers son port
 const PORT_KM := 900.0         # un lieu de l'intérieur expédie vers son port à moins de 900 km
 const ESCORTE_FLOTTE := 8
+# La carte de 1607 porte bien plus de colonies que l'ancienne (205 lieux d'Amérique) :
+# sans recalage, le sucre tombait à 23 % de son prix en un an et le commerce espagnol
+# dépassait la moitié du revenu ordinaire. Production des colonies × 0,4, marché × 6.
+const PRODUCTION_1607 := 0.4
+const SATURATION_1607 := 6.0
 const AVIS_MAX := 30
 const TEXTES := {
 	"navire": "Un navire marchand quitte %s pour %s (≈ %d or en Europe).",
@@ -394,7 +400,7 @@ static func preparer(monde) -> void:
 	monde.etat["commerce"] = _neuf()
 
 static func _neuf() -> Dictionary:
-	var e := {"marche": {"inonde": {}, "humeur": {}}, "stocks": {}, "entrepots": {}, "comptoirs": {},
+	var e := {"marche": {"inonde": {}, "humeur": {}, "saturation": SATURATION_1607}, "stocks": {}, "entrepots": {}, "comptoirs": {},
 		"convois": [], "fournies": {}, "recettes": {}, "annee": {}, "relations": {},
 		"flotte": {"parties": 0, "perdues": 0, "retenue": {}}, "prochain": 1, "avis": []}
 	for g in VENDUES:
@@ -411,6 +417,7 @@ static func _e(monde) -> Dictionary:
 		var n := _neuf()
 		for k in n:
 			e.get_or_add(k, n[k])
+	e.marche.get_or_add("saturation", SATURATION_1607)
 	return e
 
 static func pas(monde) -> void:
@@ -519,7 +526,7 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		var c := climat_par_latitude(float(l.lat))
 		var p := production(m, int(l.taille), c.kg, c.bi, float(l.lat), bool(l.port), _km_mine(m, l))
 		for g in p:
-			ajouter(st, g, p[g])
+			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607))
 		if besoin(int(l.taille), st):
 			e.fournies[id] = floor(jour)
 	_traite(monde, e, m)

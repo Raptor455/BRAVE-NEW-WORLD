@@ -72,6 +72,8 @@ Zones de départ proposées en 1607 : Saint-Laurent, Terre-Neuve, Chesapeake, Fl
 - Commande `commerce_comptoir {lieu}` : 80 or, dans un lieu d'Amérique qu'on tient.
 - Lu par l'affichage : `Commerce.vue(monde, camp)` (recettes de l'année, convois en mer, comptoirs, entrepôt), `convois`, `avis`, `fournie`.
 
-Mesure (graine 3, un an sans joueur) : Espagne +4 600 or de commerce pour environ 15 400 de revenu ordinaire, Portugal +600, Angleterre +100, France +60 ; trois flottes de l'argent ; le commerce coûte moins de 0,3 s par an de jeu.
+Recalage pour la carte de 1607 (205 lieux d'Amérique, bien plus que l'ancienne carte) : production des colonies × 0,4 (`PRODUCTION_1607`) et volume de saturation du marché × 6 (`SATURATION_1607`, rangé dans `marche.saturation`). Sans lui, le sucre tombait à 23 % de son prix en un an et le commerce espagnol montait à 11 600 or par an.
+
+Mesure après recalage (graine 3, sans joueur) : Espagne +3 900 or de commerce la première année, puis ~5 300 par an (pour ~15 400 de revenu ordinaire), Portugal ~600 ; au bout de trois ans, toutes les marchandises restent au-dessus de 70 % de leur prix de base (sucre 72 %, tabac 71 %). Le commerce coûte moins de 0,3 s par an de jeu.
 
 Pas encore branché : +20 % de revenu des colonies fournies (`fournie`, à lire par l'économie), relations de traite tenues par le domaine « nations » (ici une relation 0 par défaut), péage des forts et prises sur les pistes (colonisation), blocus, zones et routes commerciales (temps 3, avec les routes maritimes).
