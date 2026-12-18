@@ -5,9 +5,10 @@ extends SceneTree
 # la marche signale la rencontre, la bataille s'ouvre et l'écran s'affiche seul.
 # xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
 #   --path jeu --resolution 1600x900 -s res://tests/capture_bataille.gd -- \
-#   --sortie=/tmp/b.png [--apres=12] [--vitesse=3] [--conseil] [--commander]
+#   --sortie=/tmp/b.png [--apres=12] [--vitesse=3] [--conseil] [--placement] [--commander]
 # --conseil : capture le conseil de combat ; --commander : prend le commandement,
-# choisit trois régiments et les envoie au nord-est (sinon l'IA mène la bataille).
+# choisit trois régiments et les envoie au nord-est, vue rapprochée à la molette ;
+# --placement : prend le commandement et pose toute l'armée à l'ouest avant le combat.
 # La campagne file à --vitesse jusqu'à la bataille, puis la bataille se regarde
 # à la vitesse 1 ; la capture est prise --apres secondes après l'ouverture de l'écran.
 
@@ -34,6 +35,7 @@ func _initialize() -> void:
 			"--vitesse": _vitesse = int(v)
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
+			"--placement": _mode = "placement"
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -58,7 +60,13 @@ func _process(_dt: float) -> bool:
 		_ouverte = t
 		_scene.pilote.choisir_vitesse(1)
 	if _ouverte >= 0.0 and _mode != "conseil" and is_instance_valid(_scene.ecran) and _scene.ecran.conseil != null:
-		_scene.ecran._choix_conseil(_mode == "commander")
+		_scene.ecran._choix_conseil(_mode in ["commander", "placement"])
+		if _mode == "commander":
+			_scene.ecran.cmd.envoyer("lancer")
+		elif _mode == "placement":
+			var e = _scene.ecran
+			var z: Rect2 = e.Ordres.zone_de_placement(e.joueur_camp)
+			e.cmd.envoyer("placer", {"x": z.position.x + 700.0, "y": z.position.y + (250.0 if e.joueur_camp == 0 else 650.0), "forme": "deux_lignes"})
 	if _mode == "commander" and not _ordre and _ouverte >= 0.0 and t > _ouverte + 2.0:
 		_ordre = true
 		var e = _scene.ecran
@@ -67,6 +75,12 @@ func _process(_dt: float) -> bool:
 		e.cmd.marque = but
 		e.cmd.marque_t = 0.0
 		e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		for i in 3:
+			var m := InputEventMouseButton.new()
+			m.button_index = MOUSE_BUTTON_WHEEL_UP
+			m.pressed = true
+			m.position = e._zone().get_center() + Vector2(0, 140)
+			e._vue_libre(m)
 	if t > 120.0:
 		printerr("Aucune bataille ouverte")
 		quit(1)

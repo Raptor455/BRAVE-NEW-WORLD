@@ -59,6 +59,8 @@ var panneau: Panneau
 var cmd: Commande
 var bouton_commandement: Button
 var conseil: Control        # conseil de combat, montré à l'ouverture
+var _libre := false   # la vue ne suit plus la bataille (molette, clic central) ; F la rend
+var _glisse := false
 var _pause_conseil := false   # le conseil a mis la partie en pause
 static var _conseils := {}      # batailles dont le conseil a déjà été tenu
 var titre: Label
@@ -163,7 +165,8 @@ func _lire() -> void:
 	if _couleurs[0][0].is_equal_approx(_couleurs[1][0]):
 		_couleurs[1] = [Color("a13b33"), PAPIER]
 	var b: Dictionary = _inst.b
-	if float(b.temps) != _t_lu:
+	# Pendant le placement, le temps ne court pas mais les carrés bougent : relire à chaque image.
+	if float(b.temps) != _t_lu or Ordres.en_placement(_inst):
 		if _t_lu >= 0.0:
 			_intervalle = clampf(_depuis, 0.05, 2.0)
 		_t_lu = float(b.temps)
@@ -202,7 +205,8 @@ func _cadrer(b: Dictionary) -> void:
 	var rapport := zone.size.x / zone.size.y
 	var w := maxf(maxf(r.size.x, r.size.y * rapport), LARGEUR_MIN)
 	var h := w / rapport
-	_vue_cible = Rect2(r.get_center() - Vector2(w, h) / 2.0, Vector2(w, h))
+	if not _libre:
+		_vue_cible = Rect2(r.get_center() - Vector2(w, h) / 2.0, Vector2(w, h))
 
 func _hommes(b: Dictionary, camp: int) -> int:
 	var n := 0.0
@@ -215,6 +219,9 @@ func _textes(m, b: Dictionary) -> void:
 	var noms := [Lecture.nom_du_camp(m, _camps[0]), Lecture.nom_du_camp(m, _camps[1])]
 	titre.text = T.bataille_titre % _lieu if _lieu != "" else T.bataille_titre_sans_lieu
 	sous_titre.text = T.bataille_camps % [noms[0], noms[1], _duree(float(b.temps))]
+	var pays := str(b.terrain.get("pays", ""))
+	if TB.pays.has(pays):
+		sous_titre.text += "   ·   " + TB.pays[pays]
 	var eng: Array = _inst.get("engages", [0, 0])
 	forces.text = T.bataille_forces % [noms[0], Interface.nombre(_hommes(b, 0)), Interface.nombre(eng[0]),
 		noms[1], Interface.nombre(_hommes(b, 1)), Interface.nombre(eng[1])]
@@ -275,13 +282,48 @@ func regs_dans(r: Rect2) -> Array:
 	return liste
 
 func _gui_input(e: InputEvent) -> void:
+	if _vue_libre(e):
+		accept_event()
+		return
 	if _zone().has_point(get_local_mouse_position()) or e is InputEventMouseButton and not e.pressed:
 		if cmd.souris(e):
 			accept_event()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and cmd.touche(e):
+	if not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	if e.keycode == KEY_F and not e.ctrl_pressed:
+		_libre = false
+		_t_lu = -1.0
 		get_viewport().set_input_as_handled()
+	elif cmd.touche(e):
+		get_viewport().set_input_as_handled()
+
+func en_placement() -> bool:
+	return commande_en_cours() and Ordres.en_placement(_inst, joueur_camp)
+
+# Molette : zoom autour du point visé ; clic central tenu : la vue glisse.
+func _vue_libre(e: InputEvent) -> bool:
+	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if not e.pressed or not _zone().has_point(e.position):
+			return true
+		var k := 1.0 / 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.2
+		var w := clampf(_vue_cible.size.x * k, 220.0, 4800.0)
+		k = w / _vue_cible.size.x
+		var p := metres(e.position)
+		_vue_cible = Rect2(p + (_vue_cible.position - p) * k, _vue_cible.size * k)
+		_libre = true
+		return true
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE:
+		_glisse = e.pressed
+		return true
+	if e is InputEventMouseMotion and _glisse:
+		var d: Vector2 = e.relative / _zone().size * _vue.size
+		_vue_cible.position -= d
+		_vue.position -= d
+		_libre = true
+		return true
+	return false
 
 # Le bouton du bandeau et le conseil de combat suivent l'état de la bataille.
 func _boutons() -> void:
@@ -289,8 +331,8 @@ func _boutons() -> void:
 	bouton_commandement.visible = peut
 	if peut:
 		var c := commande_en_cours()
-		bouton_commandement.text = TB.confier if c else TB.prendre
-		bouton_commandement.tooltip_text = TB.confier_aide if c else TB.prendre_aide
+		bouton_commandement.text = TB.lancer if en_placement() else (TB.confier if c else TB.prendre)
+		bouton_commandement.tooltip_text = TB.lancer_aide if en_placement() else (TB.confier_aide if c else TB.prendre_aide)
 	if peut and not _conseils.has(cle) and conseil == null:
 		_conseils[cle] = true
 		_ouvrir_conseil()
@@ -400,6 +442,11 @@ func _draw() -> void:
 	draw_set_transform(_ecran(Vector2.ZERO), 0.0, Vector2.ONE * k)
 	Dessin.terrain(self, _sol, b.terrain, k)
 	draw_set_transform(Vector2.ZERO)
+	if en_placement():
+		var z := Ordres.zone_de_placement(joueur_camp)
+		var r := Rect2(_ecran(z.position), _ecran(z.end) - _ecran(z.position))
+		draw_rect(r, Color("f9ebc922"))
+		draw_rect(r, Color("faf2cbd0"), false, 2.0)
 	var a := clampf(_depuis / _intervalle, 0.0, 1.0)
 	var d := maxf(SQ * k * 0.96, 4.2)
 	var enseignes := {}    # régiment -> [point le plus au nord, camp]
@@ -467,8 +514,12 @@ func _ordres_visibles(a: float) -> void:
 	var bas := Vector2(_zone().get_center().x, size.y - 16)
 	if cmd.avis_t > 0.0:
 		draw_string(police, bas - Vector2(400, 26), cmd.avis, HORIZONTAL_ALIGNMENT_CENTER, 800, 18, OR)
-	if commande_en_cours():
+	if en_placement():
+		draw_string(police, bas - Vector2(560, 0), TB.placement, HORIZONTAL_ALIGNMENT_CENTER, 1120, 15, OR)
+	elif commande_en_cours():
 		draw_string(police, bas - Vector2(560, 0), TB.aide, HORIZONTAL_ALIGNMENT_CENTER, 1120, 14, Color(PAPIER, 0.8))
+	else:
+		draw_string(police, bas - Vector2(560, 0), TB.vue, HORIZONTAL_ALIGNMENT_CENTER, 1120, 14, Color(PAPIER, 0.7))
 
 # Nom et effectif du régiment survolé, au-dessus de son enseigne.
 func _etiquette(enseignes: Dictionary) -> void:

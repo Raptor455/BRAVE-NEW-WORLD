@@ -70,6 +70,31 @@ func test_commandement_et_refus() -> void:
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"}), "", "Prendre le commandement :")
 	p.partie.pas()
 	verifier(Ordres.commande(inst, camp), "Le camp du joueur est commandé")
+	# Avant le premier choc : placement, bataille arrêtée.
+	verifier(Ordres.en_placement(inst), "Commandement pris au début : placement")
+	var t_place := float(inst.b.temps)
+	_seconde(p)
+	egal(float(inst.b.temps), t_place, "Rien ne bouge pendant le placement :")
+	var z := Ordres.zone_de_placement(camp)
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": 1700.0, "y": 1000.0, "regs": regs}), Ordres.Types.Textes.HORS_ZONE, "Placer au milieu du champ :")
+	var but := Vector2(z.position.x + 400.0, z.get_center().y)
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": but.x, "y": but.y, "regs": regs}), "", "Placer :")
+	_seconde(p)
+	var dedans := true
+	for u in Ordres.carres_de(inst, camp, regs):
+		dedans = dedans and z.grow(20.0).has_point(Vector2(u.x, u.y)) and Vector2(u.x, u.y).distance_to(but) < 700.0
+	verifier(dedans, "Les régiments sont posés près du point, dans leur moitié")
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "lancer"}), "", "Lancer :")
+	_seconde(p)
+	verifier(not Ordres.en_placement(inst) and float(inst.b.temps) > t_place, "La bataille est lancée")
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": but.x, "y": but.y, "regs": regs}), Ordres.Types.Textes.PLACEMENT_FINI, "Placer après le début :")
+	# Rendre puis reprendre la main ne rouvre pas le placement.
+	p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "auto"})
+	_seconde(p)
+	p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"})
+	_seconde(p)
+	verifier(Ordres.commande(inst, camp) and not Ordres.en_placement(inst), "Le placement ne se rouvre pas")
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "placer", "x": [1], "y": 2.0, "regs": regs}), Ordres.Types.Textes.PLACEMENT_FINI, "Placer mal formé :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "feu", "mode": "salve", "regs": regs}), "", "Salve :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "attaque", "cible": inst.regs[0][1][0], "regs": regs}),
 		Ordres.Types.Textes.CIBLE if int(inst.b.carres[int(inst.regs[0][1][0])].camp) == camp else "", "Attaquer un ami :")
@@ -113,8 +138,33 @@ func test_un_ordre_change_l_issue() -> void:
 	var camp := Ordres.camp_de(inst, a)
 	p.essayer("ordonner_bataille", {"armee": a, "ordre": "commandement", "mode": "joueur"})
 	p.partie.pas()
+	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "lancer"}), "", "Lancer :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "feu", "mode": "hold", "regs": _regs(inst, camp)}), "", "Feu retenu :")
 	egal(p.essayer("ordonner_bataille", {"armee": a, "ordre": "halte", "regs": _regs(inst, camp)}), "", "Halte :")
 	var e2 := _finir(p)
 	verifier(int(e1.vainqueur) != int(e2.vainqueur) or absf(float(e1.pertes[1 - camp]) - float(e2.pertes[1 - camp])) > 300.0,
 		"L'ordre change l'issue : %s contre %s" % [str([e1.vainqueur, e1.pertes]), str([e2.vainqueur, e2.pertes])])
+
+# Le terrain vient du lieu : relief des passages, couvert du pays ; il ne
+# donne jamais l'avantage à un camp au départ.
+func test_terrain_du_lieu() -> void:
+	egal(Bataille.pays_du_lieu("quebec"), "foret", "Québec :")
+	egal(Bataille.pays_du_lieu("madrid"), "montagne", "Madrid :")
+	egal(Bataille.pays_du_lieu("paris"), "campagne", "Paris :")
+	egal(Bataille.pays_du_lieu("inconnu"), "campagne", "Lieu inconnu :")
+	verifier(Bataille.terrain_du_champ(5, "foret").forets.size() >= 8, "Forêt profonde : au moins huit bois")
+	verifier(Bataille.terrain_du_champ(5, "montagne").collines.size() >= 2, "Montagne : au moins deux collines")
+	var lignes := Rect2(1200.0, 650.0, 1000.0, 700.0)   # là où les deux armées se déploient
+	for pays in Bataille.PAYS:
+		for g in 30:
+			var t := Bataille.terrain_du_champ(g, pays)
+			for f in t.forets:
+				var c := Vector2(f.x, f.y)
+				verifier(c.distance_to(Vector2(clampf(c.x, lignes.position.x, lignes.end.x), clampf(c.y, lignes.position.y, lignes.end.y))) > float(f.r),
+					"%s, graine %d : un bois touche les lignes de départ" % [pays, g])
+			var miroir: bool = t.forets.all(func(f): return absf(float(f.y) - 1000.0) < 0.5 or t.forets.any(
+				func(g): return g.x == f.x and g.r == f.r and absf(float(g.y) + float(f.y) - 2000.0) < 0.5))
+			verifier(miroir, "%s, graine %d : les bois ne sont pas en miroir" % [pays, g])
+			for q in t.collines:
+				verifier(absf(float(q.y) - 750.0) > float(q.r) and absf(float(q.y) - 1250.0) > float(q.r),
+					"%s, graine %d : une colline touche une ligne de départ" % [pays, g])

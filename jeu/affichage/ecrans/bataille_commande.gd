@@ -54,8 +54,12 @@ func bouton(i: int) -> void:
 		_: envoyer(b[0])
 
 # Prendre ou rendre le commandement du camp du joueur.
+# Pendant le placement, le même bouton lance la bataille.
 func basculer_commandement() -> void:
-	envoyer("commandement", {"mode": "auto" if commande() else "joueur"})
+	if commande() and ecran.en_placement():
+		envoyer("lancer")
+	else:
+		envoyer("commandement", {"mode": "auto" if commande() else "joueur"})
 
 func choisir(regs: Array, ajouter: bool) -> void:
 	if not ajouter:
@@ -93,7 +97,9 @@ func souris(e: InputEvent) -> bool:
 			var cible: int = ecran.carre_sous(e.position, 1 - ecran.notre)
 			marque = ecran.metres(e.position)
 			marque_t = 0.0
-			if cible >= 0:
+			if ecran.en_placement():
+				envoyer("placer", {"x": marque.x, "y": marque.y})
+			elif cible >= 0:
 				envoyer("attaque", {"cible": cible})
 			else:
 				envoyer("marche", {"x": marque.x, "y": marque.y})

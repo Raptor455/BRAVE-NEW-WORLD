@@ -127,6 +127,8 @@ static func pas_commandees(monde) -> bool:
 			continue
 		vu = true
 		inst["vu_tick"] = -1    # menée hors de la campagne : un pas de campagne la rend à l'IA
+		if Ordres.en_placement(inst):
+			continue                # le joueur place ses régiments : rien ne bouge encore
 		if avancer(inst, Ordres.PAS_COMMANDE):
 			e.en_cours.erase(inst)
 			conclure(monde, inst)
@@ -155,7 +157,11 @@ static func engagee(monde, aid: String) -> bool:
 # plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
 static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
-	var b := R.nouvelle(terrain if not terrain.is_empty() else terrain_du_champ(graine), graine)
+	var lieu := Marche.dernier_lieu(monde, str(ids[0][0])) if not ids[0].is_empty() else ""
+	if terrain.is_empty():
+		terrain = terrain_du_champ(graine, pays_du_lieu(lieu))
+	var b := R.nouvelle(terrain, graine)
+	b.terrain["pays"] = str(terrain.get("pays", ""))
 	var regs := []             # [armée, [rangs des carrés]] pour chaque régiment
 	var engages := [0.0, 0.0]
 	for camp in 2:
@@ -175,26 +181,79 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 			regs.append([_armee_de(liste, p), carres])
 			engages[camp] += p.hommes
 	_sans_cache(b)
-	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
+	return {"jour": _jour(monde), "lieu": lieu, "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
 
 # Terrain d'un champ de bataille, tiré de sa graine sans toucher au hasard de la
-# partie : une ou deux collines au milieu du champ, entre les deux lignes (y 750
-# et 1250) sans en toucher aucune ; deux ou trois bois au-delà des ailes déployées
-# (dix régiments font 900 m de front). Aucun camp n'y gagne au départ.
-static func terrain_du_champ(graine: int) -> Dictionary:
+# partie et réglé par le lieu (« pays », voir pays_du_lieu) : une à trois collines
+# au milieu du champ, entre les deux lignes (y 750 et 1250) sans en toucher
+# aucune ; des bois au-delà des ailes déployées (dix régiments font 900 m de
+# front) et, en pays couvert, des paires de bois en miroir derrière les lignes.
+# Tout est placé pour qu'aucun camp n'y gagne au départ.
+static func terrain_du_champ(graine: int, pays := "") -> Dictionary:
 	var h := [graine & 0x7FFFFFFF]
 	var tirer := func() -> float:
 		h[0] = (h[0] * 1103515245 + 12345) & 0x7FFFFFFF
 		return h[0] / 2147483648.0
+	var f: Dictionary = PAYS.get(pays, PAYS.campagne)
 	var t := {"collines": [], "forets": []}
-	for i in 1 + int(tirer.call() < 0.5):
-		t.collines.append({"x": roundf(1100.0 + tirer.call() * 1200.0), "y": roundf(970.0 + tirer.call() * 60.0),
-			"r": roundf(140.0 + tirer.call() * 60.0)})
-	for i in 2 + int(tirer.call() < 0.5):
+	var nc: int = int(f.collines) + int(tirer.call() < 0.5)
+	for i in nc:
+		var x: float = 1100.0 + tirer.call() * 1200.0 if nc == 1 else 900.0 + (i + tirer.call() * 0.6) * 1600.0 / nc
+		t.collines.append({"x": roundf(x), "y": 1000.0,
+			"r": roundf(float(f.rayon) + tirer.call() * 60.0)})
+	# Bois des ailes : en miroir de part et d'autre du milieu (y 1000), comme les
+	# paires de l'arrière, pour que les deux moitiés du champ se valent.
+	for i in int(f.ailes) + int(tirer.call() < 0.5):
 		var aile := -1.0 if i % 2 == 0 else 1.0
-		t.forets.append({"x": roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0)), "y": roundf(650.0 + tirer.call() * 700.0),
-			"r": roundf(110.0 + tirer.call() * 80.0)})
+		var x: float = roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0))
+		var dy: float = roundf(tirer.call() * 350.0)
+		var r: float = roundf(float(f.bois) + tirer.call() * 80.0)
+		t.forets.append({"x": x, "y": 1000.0 - dy, "r": r})
+		if dy > 0.0:
+			t.forets.append({"x": x, "y": 1000.0 + dy, "r": r})
+	for i in int(f.paires):
+		var x: float = roundf(1100.0 + tirer.call() * 1200.0)
+		var dy: float = roundf(480.0 + tirer.call() * 300.0)   # au moins 230 m derrière chaque ligne
+		var r: float = roundf(float(f.bois) * 0.8 + tirer.call() * 40.0)
+		t.forets.append({"x": x, "y": 1000.0 - dy - 250.0, "r": r})
+		t.forets.append({"x": x, "y": 1000.0 + dy + 250.0, "r": r})
+	t["pays"] = pays if PAYS.has(pays) else "campagne"
 	return t
+
+# Pays d'un champ de bataille : collines (nombre au moins), rayon des collines,
+# bois sur les ailes, paires de bois derrière les lignes, rayon des bois.
+const PAYS := {
+	"campagne": {"collines": 1, "rayon": 140.0, "ailes": 2, "paires": 0, "bois": 110.0},
+	"bocage": {"collines": 1, "rayon": 130.0, "ailes": 3, "paires": 1, "bois": 120.0},
+	"montagne": {"collines": 2, "rayon": 150.0, "ailes": 2, "paires": 0, "bois": 100.0},
+	"foret": {"collines": 0, "rayon": 130.0, "ailes": 4, "paires": 2, "bois": 160.0},
+}
+
+# Le pays d'un lieu, lu sur la carte : le relief par l'altitude des passages
+# qui y mènent (tronçons de la carte), le couvert par la latitude, le continent
+# et la taille de la ville (une grande ville est entourée de champs).
+static func pays_du_lieu(id: String) -> String:
+	var l := Carte.lieu(id)
+	if l.is_empty():
+		return "campagne"
+	var sommets := []
+	for v in Carte.voisins(id):
+		var s := float(Carte.troncon(id, v).get("sommet", 0.0))
+		if s > 0.0:
+			sommets.append(s)
+	sommets.sort()
+	var relief: float = sommets[sommets.size() / 2] if not sommets.is_empty() else 0.0
+	if relief >= 900.0:
+		return "montagne"
+	var lon := float(l.get("lon", 0.0))
+	var lat := float(l.get("lat", 45.0))
+	var grande := int(l.get("taille", 1)) >= 3
+	if lon < -30.0:
+		# Les Amériques sont couvertes, sauf autour des grandes villes et dans la pampa.
+		return "campagne" if grande or lat < -30.0 else "foret"
+	if not grande and (lat > 52.0 or lon > 14.0 or relief >= 450.0):
+		return "bocage"
+	return "campagne"
 
 # Avance la bataille de n pas au plus ; vrai quand elle est finie.
 static func avancer(inst: Dictionary, n: int) -> bool:
