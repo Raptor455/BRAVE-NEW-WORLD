@@ -398,6 +398,25 @@ const TEXTES := {
 
 static func preparer(monde) -> void:
 	monde.etat["commerce"] = _neuf()
+	_chauffer_mer(monde)
+
+# Le premier trajet d'une paire de ports coûte 0,1 à 0,2 s (recherche et lissage, gardés ensuite
+# par la mer), puis 10 ms par mois : on paie les douze mois au chargement, pour les seules routes
+# des ports coloniaux vers leur port d'Europe, plutôt qu'en pleine partie. Ne touche pas l'état.
+static func _chauffer_mer(monde) -> void:
+	if not DUREE_PAR_LA_MER:
+		return
+	var jour := floorf(Temps.jour(monde))
+	for id in _colonies(monde):
+		var l := Carte.lieu(id)
+		if not bool(l.port):
+			continue
+		var maison := _maison(monde, Economie.maitre(monde, id), l)
+		if maison == "":
+			continue
+		for k in Temps.MOIS_PAR_AN:
+			_duree_mer(monde, id, maison, jour + k * Temps.JOURS_PAR_MOIS)
+			_duree_mer(monde, maison, id, jour + k * Temps.JOURS_PAR_MOIS)
 
 static func _neuf() -> Dictionary:
 	var e := {"marche": {"inonde": {}, "humeur": {}, "saturation": SATURATION_1607}, "stocks": {}, "entrepots": {}, "comptoirs": {},
@@ -765,15 +784,17 @@ static func _duree_mer(monde, a: String, b: String, jour: float) -> float:
 		# Le trajet ne dépend que des ports et des vents du mois : calculé une fois par mois de l'année.
 		var cle := "%s|%s|%d" % [a, b, int(Temps.calendrier(jour).mois)]
 		if not _durees_mer.has(cle):
-			var j := float(mer.call("duree_route", monde, a, b, {}, jour))
+			# Au premier jour du mois, quel que soit le jour du premier appel : même durée pour tous.
+			var debut := floorf(jour / Temps.JOURS_PAR_MOIS) * Temps.JOURS_PAR_MOIS
+			var j := float(mer.call("duree_route", monde, a, b, {}, debut))
 			_durees_mer[cle] = ceilf(j) if is_finite(j) else 0.0
 		return _durees_mer[cle]
 	return 0.0
 
 static var _durees_mer := {}
-# Coupé tant que Mer.duree_route refait son trajet A* à chaque appel (0,2 s par traversée) :
-# 1,3 × la ligne droite en attendant.
-const DUREE_PAR_LA_MER := false
+# Durée de Mer.duree_route sur les routes maritimes établies (trajet lissé gardé en cache par la mer) ;
+# 1,3 × la ligne droite ailleurs.
+const DUREE_PAR_LA_MER := true
 
 static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
 	if v <= 0.0:
