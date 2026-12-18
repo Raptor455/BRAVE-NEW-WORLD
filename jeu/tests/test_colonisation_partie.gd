@@ -116,3 +116,26 @@ func test_fort_pris_pendant_les_travaux() -> void:
 	Colonisation.forts(p.monde)[fid].camp = "ang"
 	p.jouer(Temps.PAS_PAR_JOUR * 40)
 	egal(Colonisation.forts(p.monde)[fid].niveau, "blockhaus", "Le fort pris n'est pas élevé :")
+
+# En guerre avec la nation dont il occupe les terres, un poste sans fort se vide chaque mois.
+func test_guerre_avec_la_nation() -> void:
+	var pa := _partie()
+	var p = pa[0]
+	var a: String = pa[1]
+	_ordre(p, "fonder", {"armee": a, "site": "fortorange"})
+	var id: String = Colonisation.etablissements(p.monde).keys()[0]
+	var v := Colonisation.etablissement(p.monde, id)
+	var f: String = p.monde.DOMAINES["nations"].nation_en(v.x, v.y)
+	verifier(f != "", "Fort Orange est sur les terres d'une nation")
+	if f == "":
+		return
+	var armes: Dictionary = p.monde.etat.nations.armes
+	if not armes.has(f):
+		armes[f] = {}
+	armes[f]["hol"] = 0
+	verifier(Colonisation.en_guerre(p.monde, id), "En guerre avec %s" % f)
+	egal(_ordre(p, "accueillir", {"etablissement": id}).begins_with("Impossible"), true, "Pas d'accueil en guerre :")
+	var avant: float = v.pop
+	p.jouer(Temps.PAS_PAR_JOUR * 31)
+	verifier(v.pop < avant, "Le poste se vide : %f → %f" % [avant, v.pop])
+	verifier(v.exode, "Exode noté")

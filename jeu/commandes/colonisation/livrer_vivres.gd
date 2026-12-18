@@ -11,6 +11,8 @@ static func refus(monde, c):
 	if r != "":
 		return r
 	var v := Colonisation.etablissement(monde, c.donnees.etablissement)
+	if Colonisation.en_guerre(monde, c.donnees.etablissement):
+		return "La guerre empêche les convois"
 	var b := Colonisation.budget(monde, c.donnees.etablissement)
 	if b.stock >= b.plafond:
 		return "Le grenier est plein"
