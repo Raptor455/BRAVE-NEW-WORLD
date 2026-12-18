@@ -12,6 +12,7 @@ const FICHIERS_LIEUX := ["res://donnees/1607/lieux.json", "res://donnees/1607/lo
 const Temps = preload("res://simulation/temps.gd")
 const Calendrier = preload("res://calendrier.gd")
 const Horloge = preload("res://simulation/horloge.gd")
+const Compagnie = preload("res://simulation/compagnie.gd")
 
 static var _lieux := {}
 
@@ -34,10 +35,10 @@ static func lieux() -> Dictionary:
 static func lieu(id: String) -> Dictionary:
 	return lieux().get(id, {})
 
-# Compagnies du monde : id -> {nom, couleurs, lieu, joueur}. Seul endroit
-# à changer quand le domaine compagnie les rangera dans etat.compagnie.
+# Compagnies du monde : id -> fiche (nom, couleurs, lieu, joueur…), tenues par
+# le domaine compagnie (etat.compagnie).
 static func compagnies(monde) -> Dictionary:
-	return monde.compagnies
+	return Compagnie.compagnies(monde)
 
 static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
 	var toutes := compagnies(monde)

@@ -5,4 +5,8 @@ extends RefCounted
 
 const TYPES := {
 	"creer_compagnie": preload("res://commandes/creer_compagnie.gd"),
+	"signer_contrat": preload("res://commandes/signer_contrat.gd"),
+	"rompre_contrat": preload("res://commandes/rompre_contrat.gd"),
+	"recruter": preload("res://commandes/recruter.gd"),
+	"engager_officier": preload("res://commandes/engager_officier.gd"),
 }

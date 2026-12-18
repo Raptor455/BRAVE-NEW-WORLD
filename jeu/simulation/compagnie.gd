@@ -1,347 +1,274 @@
 extends RefCounted
 
-# Domaine « compagnie » de la simulation : le mode principal du jeu.
-# Son état vit dans monde.etat["compagnie"] (dictionnaire sauvegardé avec la partie).
-# Contrat appelé par monde.gd :
-#   preparer(monde)  état de départ, au lancement d'une partie neuve
-#   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+# Domaine « compagnie » de la partie : la compagnie du joueur (mode principal).
+# Les règles pures sont dans compagnie_regles.gd ; ce script tient l'état,
+# le fait avancer chaque jour et répond à l'affichage.
 #
-# Temps 1 : les règles pures, portées de l'ancien jeu (blocs 186, 187, 188, 191, 233)
-# et prouvées par jeu/tests/references/compagnie.json. Cahier : docs/regles/compagnie.md.
-# Chaque règle prend un « contexte » (ce que la compagnie voit et possède) et rend
-# le résultat, sans rien écrire ailleurs. Le branchement (temps 2) lira ces règles.
+# monde.etat["compagnie"]["compagnies"] : id -> fiche (textes, nombres, listes) :
+#   nom, couleurs [fond, filet], lieu (là où elle se tient), joueur, origine (lieu de levée),
+#   armee (id dans les troupes), or, renom, experience, points, officiers [[clé, fidélité]],
+#   attente (jour de réouverture du recrutement d'officiers), contrat ({} sans contrat),
+#   accompli {clé de contrat: jour}, appuis {couronne: n}, journal [[jour, texte]]
+#
+# Liens : l'armée vit dans les troupes (camp = id de la compagnie), sa position dans
+# la marche, les guerres dans la diplomatie. Le trésor des couronnes n'est pas encore
+# tenu : on suppose qu'elles peuvent payer (TRESOR_SUPPOSE).
 
-# Compagnie neuve, puis ralliement des survivants après sa dispersion (bloc 233).
-const DEPART := {"hommes": 36, "or": 85, "vivres": 12, "moral": 80, "renom": 0}
-const RALLIEMENT := {"hommes": 12, "vivres": 7, "moral": 50, "renom": 0}
-# Une compagnie franche de 1607 (jeu/donnees/1607/effectifs.json, « cfranche »).
-const EFFECTIF_MAX := 120
+const Regles = preload("res://simulation/compagnie_regles.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 
-const JOURS_PAIE := 7
-const IMPAYE_MORAL := 15
-const IMPAYE_RESTE := 0.85        # part des hommes qui reste après un impayé
-const FIDELITE := {"paie": 3, "impaye": -30, "reussite": 5, "echec": -12, "commission": 10}
-const FIDELITE_DEPART := 65
-const ATTENTE_APRES_DEPART := 14  # jours sans recrutement d'officier après un départ
-const RENOM_CONTRAT := 2
-const RENOM_COMMISSION := 4
-const RETOUR_CONTRAT := 21        # jours avant qu'un contrat rempli soit proposé de nouveau
-const DELAI_APRES_RUPTURE := 30   # jours sans commission chez un employeur après un échec avec avance
-const LOT := 10                   # un lot de grain, en dixièmes
-
-# Un seul poste au départ, deux à 4 de renom, trois à 8 (bloc 188).
-const POSTES := [[8, 3], [4, 2], [0, 1]]
-const OFFICIERS := {
-	"quartier": {"nom": "Mathieu Delcourt", "role": "Quartier-maître", "prix": 10, "paie": 1,
-		"texte": "Sur la route, réduit de 25 % la consommation de vivres de votre troupe."},
-	"secretaire": {"nom": "Isabel de Mendoza", "role": "Secrétaire aux contrats", "prix": 15, "paie": 2,
-		"texte": "Négocie 6 or de plus pour chaque nouveau contrat."},
-	"lieutenant": {"nom": "Hendrik van Aelst", "role": "Lieutenant", "prix": 12, "paie": 2,
-		"texte": "Lève 18 volontaires à la fois au lieu de 12. Un jour de repos en ville rend 3 de moral."},
-}
-const QUARTIER_VIVRES := 0.25
-const SECRETAIRE_PRIME := 6
-const LIEUTENANT_RECRUES := 18
-const LIEUTENANT_REPOS := 3
-const RECRUES := 12
+const TYPE := "cfranche"
+const TRESOR_SUPPOSE := 500
+const VOISINS_KM := 300.0
+const GENERAUX_KM := 430.0
+const RESERVE_SUPPOSEE := 500.0   # hommes mobilisables d'une ville, en attendant la population
+const JOURNAL_MAX := 60
 
 const TEXTES := {
-	"blé": "Le convoi de %s",
-	"garde": "Service de garde à %s",
-	"liaison": "Auprès de %s",
-	"front": "Campagne de %s",
-	"commission": "Service de %s",
-	"guilde": "Guilde locale",
-	"delai": "Délai dépassé.",
-	"objectif": "Objectif perdu.",
-	"garnison": "Garnison dispersée.",
-	"paix": "La paix est signée.",
-	"soutien": "Le général a reçu votre soutien.",
-	"livre": "Un lot livré au marché.",
-	"renforcee": "Garnison renforcée.",
-	"absence": "Service interrompu : %d jours de présence sur 15.",
-	"achevee": "Commission achevée.",
-	"general": "Général indisponible.",
+	"quartiers": "Quartiers à %s.",
+	"signe": "%s : %d or réservés.",
+	"reussi": "%s : +%d or, +2 de renom. %s",
+	"echec": "%s : %s Prime rendue.",
+	"rompu": "Engagement rompu.",
+	"paie": "Solde versée : %d or.",
+	"impaye": "Solde impayée : désertions et baisse du moral.",
+	"recrues": "%s : %d volontaires rejoignent vos rangs.",
+	"officier": "%s rejoint la compagnie.",
+	"parti": "%s a quitté votre service.",
+	"disperse": "La compagnie est dispersée. Douze fidèles attendent à %s.",
+	"titre_ble": "Convoi de grain vers %s",
+	"titre_garde": "Garde à %s",
+	"titre_liaison": "Auprès de %s",
+	"titre_front": "Campagne avec %s",
+	"offre": "%s · %s · %d or · jusqu'au %s",
 }
 
+# ---- Partie neuve et sauvegarde ----
+
 static func preparer(monde) -> void:
-	monde.etat["compagnie"] = {}
+	monde.etat["compagnie"] = {"compagnies": {}}
 
-static func pas(_monde) -> void:
-	pass
+static func compagnies(monde) -> Dictionary:
+	return monde.etat["compagnie"]["compagnies"]
 
-# --- Solde, recrues, officiers --------------------------------------------------
+static func fiche(monde, id: String) -> Dictionary:
+	return compagnies(monde).get(id, {})
 
-static func paie_officier(cle: String) -> int:
-	return OFFICIERS[cle].paie if OFFICIERS.has(cle) else 0
+static func de_joueur(monde, joueur: String) -> String:
+	for id in compagnies(monde):
+		if compagnies(monde)[id].joueur == joueur:
+			return id
+	return ""
 
-# Or par semaine : un sixième de l'effectif (arrondi au-dessus), plus les officiers,
-# moins le talent de gestion du capitaine, au moins 1.
-static func solde_hebdomadaire(hommes: float, officiers: Array, gestion := 0) -> int:
-	var paie := 0
-	for o in officiers:
-		paie += paie_officier(o if o is String else o[0])
-	return maxi(1, ceili(roundf(hommes) / 6.0) + paie - gestion)
+# Crée la compagnie et sa troupe de 36 hommes (commandes/creer_compagnie.gd).
+static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String) -> String:
+	var id: String = monde.nouvel_id("c")
+	var d := Regles.DEPART
+	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
+		"origine": lieu, "armee": "", "or": d.or, "renom": d.renom, "experience": 0, "points": 1,
+		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
+	_lever(monde, id, lieu, d.hommes)
+	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
+	return id
 
-# Un jour de paie (multiple de 7). c : {jour, or, unites: [hommes…], moral, officiers: [[clé, fidélité]…]}.
-static func paie(c: Dictionary) -> Dictionary:
-	var r := {"or": c.or, "unites": c.unites.duplicate(), "moral": c.moral, "officiers": c.officiers.duplicate(true), "paye": true}
-	if int(c.jour) % JOURS_PAIE != 0:
-		return r
-	var hommes := 0.0
-	for u in c.unites:
-		hommes += u
-	var prix := solde_hebdomadaire(hommes, c.officiers, c.get("gestion", 0))
-	var verse := minf(c.or, prix)
-	r.or = c.or - verse
-	if verse < prix:
-		r.paye = false
-		r.officiers = fidelite(c.officiers, FIDELITE.impaye)
-		r.moral = maxf(0, c.moral - IMPAYE_MORAL)
-		r.unites = c.unites.map(func(u): return u * IMPAYE_RESTE)
+static func _lever(monde, id: String, lieu: String, hommes: float) -> void:
+	var c := fiche(monde, id)
+	c.armee = Troupes.creer_armee(monde, id, c.nom, lieu, {TYPE: 1})
+	Troupes.pertes(monde, c.armee, Regles.EFFECTIF_MAX - hommes)
+
+# ---- Un pas : tout se joue au relevé quotidien ----
+
+static func pas(monde) -> void:
+	if not Temps.nouveau_jour(monde):
+		return
+	var jour := int(Temps.jour(monde))
+	for id in compagnies(monde):
+		_journee(monde, id, jour)
+
+static func _journee(monde, id: String, jour: int) -> void:
+	var c := fiche(monde, id)
+	if Troupes.armee(monde, c.armee).is_empty():
+		# Dispersée : douze fidèles au lieu de levée, renom perdu (bloc 233, relever).
+		if not c.contrat.is_empty():
+			_regler(monde, id, false, Regles.TEXTES.objectif)
+		_lever(monde, id, c.origine, Regles.RALLIEMENT.hommes)
+		c.renom = 0
+		_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
+	c.lieu = Troupes.ou_est(monde, c.armee)
+	if jour % Regles.JOURS_PAIE == 0:
+		_paie(monde, id, jour)
+	if not c.contrat.is_empty():
+		_mission(monde, id, jour)
+
+static func _paie(monde, id: String, jour: int) -> void:
+	var c := fiche(monde, id)
+	var r := Regles.paie({"jour": jour, "or": c.or, "unites": [Troupes.effectif(monde, c.armee)],
+		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers})
+	_officiers(monde, id, r.officiers, jour)
+	if r.paye:
+		_noter(monde, id, TEXTES.paie % int(c.or - r.or))
 	else:
-		r.officiers = fidelite(c.officiers, FIDELITE.paie)
-	return r
+		# Désertions par la règle de la compagnie ; le moral passe par celle des troupes.
+		Troupes.pertes(monde, c.armee, Troupes.effectif(monde, c.armee) * (1.0 - Regles.IMPAYE_RESTE))
+		Troupes.solde_impayee(monde, id)
+		_noter(monde, id, TEXTES.impaye)
+	c.or = r.or
 
-# Volontaires levés en une fois dans une ville, à 1 or par homme. Comme dans l'ancien
-# jeu, le plafond porte sur la première unité de la compagnie (celle du capitaine).
-static func recrues(hommes_premiere_unite: float, reserve: float, lieutenant: bool) -> int:
-	var lot := LIEUTENANT_RECRUES if lieutenant else RECRUES
-	return maxi(0, floori(minf(minf(lot, reserve), EFFECTIF_MAX - hommes_premiere_unite)))
+static func _officiers(monde, id: String, nouveaux: Array, jour: int) -> void:
+	var c := fiche(monde, id)
+	for o in c.officiers:
+		if not nouveaux.any(func(n): return n[0] == o[0]):
+			c.attente = jour + Regles.ATTENTE_APRES_DEPART
+			_noter(monde, id, TEXTES.parti % Regles.OFFICIERS[o[0]].nom)
+	c.officiers = nouveaux
 
-static func postes(renom: int) -> int:
-	for p in POSTES:
-		if renom >= p[0]:
-			return p[1]
-	return 1
+static func _mission(monde, id: String, jour: int) -> void:
+	var c := fiche(monde, id)
+	var j: Dictionary = c.contrat
+	var ctx := {"jour": jour, "jour_paye": jour, "contrat": j, "lieu": Marche.lieu(monde, c.armee),
+		"en_marche": Marche.en_marche(monde, c.armee), "proprietaire": Troupes.maitre(monde, j.ville) if j.ville != "" else "",
+		"garnison": j.ville != "" and _garnison(monde, j.ville, j.pays), "distance_general": null,
+		"guerres": {j.pays: _ennemis(monde, j.pays)}, "vivres": 0.0, "unites": 0}
+	if j.general != "" and Troupes.armee(monde, j.general).get("camp", "") == j.pays:
+		ctx.distance_general = _distance(monde, c.armee, j.general)
+	var r := Regles.mission_locale(ctx)
+	j.reste = r.reste
+	if r.issue != "":
+		_regler(monde, id, r.issue == "reussi", r.raison)
 
-# officiers : [[clé, fidélité]…]. Plafond 100 ; à zéro ou moins, l'officier part.
-# Rend ceux qui restent ; partis() dit qui s'en va (le recrutement ferme alors
-# ATTENTE_APRES_DEPART jours).
-static func fidelite(officiers: Array, delta: float) -> Array:
-	var restent := []
-	for o in officiers:
-		var f := minf(100, o[1] + delta)
-		if f > 0:
-			restent.append([o[0], f])
-	return restent
+static func _regler(monde, id: String, ok: bool, raison: String) -> void:
+	var c := fiche(monde, id)
+	var j: Dictionary = c.contrat
+	var r := Regles.reglement_local({"ok": ok, "jour": int(Temps.jour(monde)), "contrat": j, "renom": c.renom,
+		"appuis": c.appuis, "officiers": c.officiers, "or": c.or, "tresor": TRESOR_SUPPOSE, "grain": 0})
+	c.or = r.or
+	c.renom = r.renom
+	c.appuis = r.appuis
+	c.accompli[j.cle] = r.accompli[j.cle]
+	var x := Regles.apprendre(c.experience, c.points, r.experience)
+	c.experience = x.experience
+	c.points = x.points
+	_officiers(monde, id, r.officiers, int(Temps.jour(monde)))
+	if not j.prive:
+		Diplomatie.signaler_contrat(monde, id, j.pays, 1 if ok else -1)
+	_noter(monde, id, (TEXTES.reussi % [j.titre, j.prime, raison]) if ok else (TEXTES.echec % [j.titre, raison]))
+	c.contrat = {}
 
-static func partis(officiers: Array, delta: float) -> Array:
-	return officiers.filter(func(o): return o[1] + delta <= 0).map(func(o): return o[0])
+# ---- Ce que la compagnie voit : offres du lieu et des généraux proches ----
 
-# Un point de talent tous les deux points d'expérience.
-static func apprendre(experience: int, points: int, gain: int) -> Dictionary:
-	var e := experience + gain
-	return {"experience": e, "points": points + e / 2 - experience / 2}
+static func offres(monde, id: String) -> Array:
+	var c := fiche(monde, id)
+	if c.is_empty() or Troupes.armee(monde, c.armee).is_empty():
+		return []
+	var ici := Marche.lieu(monde, c.armee)
+	var ville = null
+	var voisins := []
+	var pays := Troupes.maitre(monde, ici) if ici != "" else ""
+	if Diplomatie.COURONNES.has(pays):
+		ville = {"id": ici, "pays": pays, "grain": Regles.LOT, "garnison": _garnison(monde, ici, pays)}
+		var proches := Carte.voisins(ici).filter(func(v): return Troupes.maitre(monde, v) == pays \
+			and Carte.distance(ici, v) < VOISINS_KM)
+		proches.sort_custom(func(a, b): return Carte.distance(ici, a) < Carte.distance(ici, b))
+		for v in proches:
+			var a := Marche.apercu(monde, c.armee, v)
+			if not a.has("refus"):
+				voisins.append({"id": v, "jours": a.jours})
+	var generaux := []
+	for aid in Troupes.armees(monde):
+		var camp: String = Troupes.armee(monde, aid).camp
+		if Diplomatie.COURONNES.has(camp):
+			var d := _distance(monde, c.armee, aid)
+			if d < GENERAUX_KM:
+				generaux.append({"id": aid, "pays": camp, "distance": d, "en_guerre": not _ennemis(monde, camp).is_empty()})
+	generaux.sort_custom(func(a, b): return a.distance < b.distance or (a.distance == b.distance and a.id < b.id))
+	var tresors := {}
+	for k in Diplomatie.COURONNES:
+		tresors[k] = TRESOR_SUPPOSE
+	var bonus := Regles.bonus_prime(c.renom, 0, _a(c, "secretaire"))
+	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": 0,
+		"secretaire": _a(c, "secretaire"), "accompli": c.accompli, "ville": ville, "voisins": voisins,
+		"generaux": generaux, "tresors": tresors})
+	for o in liste:
+		var cible: String = Carte.lieu(o.ville).get("nom", o.ville) if o.general == "" \
+			else String(Troupes.armee(monde, o.general).get("nom", o.general))
+		o["titre"] = TEXTES["titre_" + ("ble" if o.type == "blé" else o.type)] % cible
+	return liste
 
-# --- Contrats locaux ------------------------------------------------------------
+static func _a(c: Dictionary, cle: String) -> bool:
+	return c.officiers.any(func(o): return o[0] == cle)
 
-# Bonus de négociation sur une prime de contrat local.
-static func bonus_prime(renom: int, cour: int, secretaire: bool) -> int:
-	return 2 * cour + mini(20, renom) + (SECRETAIRE_PRIME if secretaire else 0)
+static func _garnison(monde, lieu: String, pays: String) -> bool:
+	for aid in Troupes.armees(monde):
+		if Troupes.armee(monde, aid).camp == pays and Marche.lieu(monde, aid) == lieu:
+			return true
+	return false
 
-# Offres proposées à la compagnie. c : {jour, renom, cour, secretaire, accompli,
-# ville: {id, pays, grain, garnison} ou null, voisins: [{id, jours}], tresors,
-# generaux: [{id, pays, distance, en_guerre}]} (voir docs/regles/compagnie.md).
-static func offres_locales(c: Dictionary) -> Array:
-	var offres := []
-	var jour := int(c.jour)
-	var bonus := bonus_prime(c.renom, c.cour, c.secretaire)
-	var proposer := func(o: Dictionary) -> void:
-		o.cle = "%s-%s" % [o.type, o.general if o.general != "" else o.ville]
-		if c.accompli.get(o.cle, -1) > jour:
+static func _ennemis(monde, pays: String) -> Array:
+	return Diplomatie.ennemis(monde.etat["diplomatie"], pays)
+
+static func _distance(monde, a: String, b: String) -> float:
+	var p := Marche.position(monde, a)
+	var q := Marche.position(monde, b)
+	if p.is_empty() or q.is_empty():
+		return INF
+	return sqrt(pow(p[0] - q[0], 2) + pow(p[1] - q[1], 2))
+
+# ---- Ordres (commandes/compagnie_ordres.gd) ----
+
+static func signer(monde, id: String, cle: String) -> void:
+	var c := fiche(monde, id)
+	for o in offres(monde, id):
+		if o.cle == cle:
+			c.contrat = o
+			_noter(monde, id, TEXTES.signe % [o.titre, o.prime])
 			return
-		o.prime += bonus
-		if c.tresors.get(o.pays, 0) >= o.prime:
-			offres.append(o)
-		elif o.type == "blé":
-			o.prive = true
-			o.prime = 16
-			offres.append(o)
-	var v = c.ville
-	if v != null:
-		if v.grain >= LOT:
-			for b in c.voisins.slice(0, 5):
-				var jours := ceili(b.jours)
-				proposer.call(_offre("blé", v.pays, b.id, "", 22 + jours * 3, jour + jours + 6, 0, v.id))
-				if offres.size() > 0:
-					break
-		if v.garnison:
-			proposer.call(_offre("garde", v.pays, v.id, "", 23, jour + 10, 7))
-	var vus := []
-	for g in c.generaux:
-		if vus.has(g.pays) or c.tresors.get(g.pays, 0) <= 15 or g.distance >= 430:
-			continue
-		vus.append(g.pays)
-		var d: float = g.distance
-		var type := "front" if g.en_guerre else "liaison"
-		proposer.call(_offre(type, g.pays, "", g.id, 94 if g.en_guerre else 33 + floori(d / 10.0),
-			jour + 14 + ceili(d / 12.0), 7 if g.en_guerre else 3))
-		if vus.size() == 3:
-			break
-	return offres
 
-static func _offre(type: String, pays: String, ville: String, general: String, prime: int, fin: int, reste: int, depart := "") -> Dictionary:
-	return {"type": type, "pays": pays, "ville": ville, "general": general, "depart": depart,
-		"prime": prime, "fin": fin, "reste": reste, "prive": false, "cle": ""}
+static func rompre(monde, id: String) -> void:
+	_regler(monde, id, false, TEXTES.rompu)
 
-# Signature. c : {contrat, tresor (de l'employeur), grain (au départ), deja_engage, guerres}.
-# La prime est réservée sur le trésor de l'employeur ; un convoi emporte un lot.
-static func signature_locale(c: Dictionary) -> Dictionary:
+static func recrues_possibles(monde, id: String) -> int:
+	var c := fiche(monde, id)
+	return Regles.recrues(Troupes.effectif(monde, c.armee), RESERVE_SUPPOSEE, _a(c, "lieutenant"))
+
+static func recruter(monde, id: String) -> void:
+	var c := fiche(monde, id)
+	var k := mini(recrues_possibles(monde, id), int(c.or))
+	Troupes.regagner(monde, c.armee, float(k) / Regles.EFFECTIF_MAX)
+	c.or -= k
+	_noter(monde, id, TEXTES.recrues % [Carte.lieu(c.lieu).get("nom", c.lieu), k])
+
+static func engager(monde, id: String, cle: String) -> void:
+	var c := fiche(monde, id)
+	c.or -= Regles.OFFICIERS[cle].prix
+	c.officiers.append([cle, float(Regles.FIDELITE_DEPART)])
+	_noter(monde, id, TEXTES.officier % Regles.OFFICIERS[cle].nom)
+
+static func _noter(monde, id: String, texte: String) -> void:
+	var j: Array = fiche(monde, id).journal
+	j.push_front([int(Temps.jour(monde)), texte])
+	if j.size() > JOURNAL_MAX:
+		j.resize(JOURNAL_MAX)
+
+# ---- Écran Compagnie (affichage/ecrans/compagnie_table.gd) ----
+
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var c := fiche(monde, id)
+	if c.is_empty():
+		return {}
+	var jour := int(Temps.jour(monde))
 	var j: Dictionary = c.contrat
-	var prive: bool = j.get("prive", false)
-	var r := {"signe": false, "tresor": c.tresor, "grain": c.grain, "en_guerre_avec": []}
-	if c.deja_engage or (not prive and c.tresor < j.prime):
-		return r
-	if j.get("depart", "") != "":
-		if c.grain - LOT < 0:
-			return r
-		r.grain = c.grain - LOT
-	if not prive:
-		r.tresor = c.tresor - j.prime
-	if j.type == "front":
-		r.en_guerre_avec = c.guerres.get(j.pays, []).duplicate()
-	r.signe = true
-	return r
-
-# Règlement. c : {ok, jour, contrat, renom, appuis, officiers, or, tresor, grain (au départ)}.
-static func reglement_local(c: Dictionary) -> Dictionary:
-	var j: Dictionary = c.contrat
-	var prive: bool = j.get("prive", false)
-	var r := {"or": c.or, "tresor": c.tresor, "renom": c.renom, "appuis": c.appuis.duplicate(),
-		"accompli": {j.cle: int(c.jour) + RETOUR_CONTRAT}, "experience": 0, "grain": c.grain,
-		"officiers": fidelite(c.officiers, FIDELITE.reussite if c.ok else FIDELITE.echec)}
-	if c.ok:
-		r.or = c.or + j.prime
-		r.renom = c.renom + RENOM_CONTRAT
-		r.experience = 1
-		if not prive:
-			r.appuis[j.pays] = c.appuis.get(j.pays, 0) + 1
-	else:
-		if not prive:
-			r.tresor = c.tresor + j.prime
-		r.renom = maxi(0, c.renom - RENOM_CONTRAT)
-		if j.get("depart", "") != "":
-			r.grain = c.grain + LOT
-	return r
-
-# Un jour de mission (jour_paye = jour courant) ou l'arrivée dans une ville (jour_paye = 0).
-# c : {jour, jour_paye, contrat, lieu, en_marche, proprietaire (de la ville visée), garnison,
-# distance_general (null sans général), guerres, vivres, unites, moral_garnison, moral_general}.
-# Rend {issue: "" | "reussi" | "echec", raison, reste, vivres, moral_garnison, moral_general, grain_livre}.
-static func mission_locale(c: Dictionary) -> Dictionary:
-	var j: Dictionary = c.contrat
-	var r := {"issue": "", "raison": "", "reste": j.get("reste", 0), "vivres": c.vivres, "grain_livre": 0,
-		"moral_garnison": c.get("moral_garnison", 70), "moral_general": c.get("moral_general", 70)}
-	var general: bool = j.get("general", "") != ""
-	if (general and c.distance_general == null) or (not general and c.proprietaire != j.pays):
-		return _issue(r, false, TEXTES.objectif)
-	if int(c.jour) > j.fin:
-		return _issue(r, false, TEXTES.delai)
-	var jour_paye := int(c.jour_paye)
-	if general:
-		if j.type == "front" and c.guerres.get(j.pays, []).is_empty():
-			return _issue(r, true, TEXTES.paix)
-		if jour_paye != 0 and c.distance_general <= 15:
-			r.reste -= 1
-			if r.reste == 0:
-				r.moral_general = minf(100, r.moral_general + 5)
-				return _issue(r, true, TEXTES.soutien)
-	elif not c.en_marche and c.lieu == j.ville:
-		if j.type == "blé":
-			r.grain_livre = LOT
-			return _issue(r, true, TEXTES.livre)
-		if jour_paye != 0:
-			r.vivres = minf(c.get("vivres_max", INF), c.vivres + c.unites)
-			if not c.garnison:
-				return _issue(r, false, TEXTES.garnison)
-			r.reste -= 1
-			if r.reste == 0:
-				r.moral_garnison = minf(100, r.moral_garnison + 8)
-				return _issue(r, true, TEXTES.renforcee)
-	return r
-
-static func _issue(r: Dictionary, ok: bool, raison: String) -> Dictionary:
-	r.issue = "reussi" if ok else "echec"
-	r.raison = raison
-	return r
-
-# --- Commissions auprès d'un général (30 ou 90 jours, payées par quinzaine) -----
-
-# Taux de base d'une quinzaine.
-static func prix_commission(hommes: float, duree: int, renom: int, cour: int, secretaire: bool) -> int:
-	return ceili(roundf(hommes) / 6.0) * 2 + (16 if duree == 90 else 11) + 2 * cour \
-		+ (SECRETAIRE_PRIME if secretaire else 0) + mini(8, renom)
-
-# Termes : « fixe », « avance » (versée à la signature) ou « victoire » (bonus).
-# Un employeur qui vous doit 2 d'appui paie 4 de plus par quinzaine sur 90 jours.
-static func termes_commission(duree: int, base: int, choix: String, appui: int) -> Dictionary:
-	var nb := duree / 15.0
-	var prestige := appui >= 2 and duree == 90
-	var fixe := base + (4 if prestige else 0) - (4 if choix == "victoire" else 6 if choix == "avance" else 0)
-	var avance := 4 * nb if choix == "avance" else 0.0
-	var bonus := 9 * nb if choix == "victoire" else 0.0
-	return {"choix": choix, "prime": fixe * nb + avance + bonus, "quinzaine": fixe, "avance": avance,
-		"bonus": bonus, "prestige": prestige}
-
-# Signature. c : {jour, duree, choix, distance, or, tresor, hommes, renom, employeur_servi,
-# deja_engage (contrat ou commission en cours), delai (jour avant lequel l'employeur refuse),
-# appui, cour, secretaire}.
-static func signature_commission(c: Dictionary) -> Dictionary:
-	var r := {"signe": false, "or": c.or, "tresor": c.tresor, "commission": null}
-	var duree := int(c.duree)
-	if c.get("delai", 0) > c.jour or not ["fixe", "avance", "victoire"].has(c.choix) \
-			or not [30, 90].has(duree) or c.employeur_servi or c.get("deja_engage", false) or c.distance > 420:
-		return r
-	var base := prix_commission(c.hommes, duree, c.renom, c.get("cour", 0), c.get("secretaire", false))
-	var t := termes_commission(duree, base, c.choix, c.get("appui", 0))
-	if c.tresor < t.prime:
-		return r
-	r.signe = true
-	r.tresor = c.tresor - t.prime
-	r.or = c.or + t.avance
-	r.commission = {"prime": t.prime, "quinzaine": t.quinzaine, "avance": t.avance, "bonus": t.bonus,
-		"verse": t.avance, "debut": int(c.jour), "fin": int(c.jour) + duree}
-	return r
-
-# Un jour de commission. c : {jour, debut, fin, duree, presence, proche, prime, quinzaine, verse,
-# or, tresor, renom, vivres, unites, moral_general, avance, appuis, officiers, pays,
-# general_disponible (faux si le général est mort, embarqué, en garnison ou d'un autre camp)}.
-# La quinzaine est payée si la compagnie a passé au moins 10 jours sur 15 près du général.
-static func quinzaine_commission(c: Dictionary) -> Dictionary:
-	var r := {"en_cours": true, "presence": c.presence, "verse": c.verse, "or": c.or, "tresor": c.tresor,
-		"renom": c.renom, "vivres": c.vivres, "moral_general": c.moral_general, "appuis": c.get("appuis", {}).duplicate(),
-		"officiers": c.get("officiers", []).duplicate(true), "experience": 0, "delai": 0, "raison": ""}
-	if not c.get("general_disponible", true):
-		return _fin_commission(r, c, false, TEXTES.general)
-	if c.proche:
-		r.presence += 1
-		r.vivres = minf(c.get("vivres_max", INF), c.vivres + c.unites)
-	var jour := int(c.jour)
-	if jour <= c.debut or (jour - int(c.debut)) % 15 != 0:
-		return r
-	var present: int = r.presence
-	r.presence = 0
-	if present < 10:
-		return _fin_commission(r, c, false, TEXTES.absence % present)
-	r.or += c.quinzaine
-	r.verse += c.quinzaine
-	r.moral_general = minf(100, r.moral_general + 3)
-	if jour >= c.fin:
-		return _fin_commission(r, c, true, TEXTES.achevee)
-	return r
-
-# Fin d'une commission : le reste de la prime revient à l'employeur.
-static func _fin_commission(r: Dictionary, c: Dictionary, ok: bool, raison: String) -> Dictionary:
-	r.en_cours = false
-	r.raison = raison
-	r.tresor += c.prime - r.verse
-	if not ok and c.get("avance", 0) > 0:
-		r.delai = int(c.jour) + DELAI_APRES_RUPTURE
-	if ok:
-		var xp := 3 if int(c.duree) == 90 else 2
-		r.appuis[c.pays] = r.appuis.get(c.pays, 0) + xp
-		r.experience = xp
-	r.officiers = fidelite(r.officiers, FIDELITE.commission if ok else FIDELITE.echec)
-	r.renom = maxi(0, r.renom + (RENOM_COMMISSION if ok else -RENOM_CONTRAT))
-	return r
+	return {
+		"officiers": c.officiers.map(func(o): return Regles.OFFICIERS[o[0]].role),
+		"contrat": "Libre de tout engagement" if j.is_empty() else "%s · %d or · jusqu'au %s" % [j.titre, j.prime, Temps.texte_date(j.fin)],
+		"offres": [] if not j.is_empty() else offres(monde, id).map(func(o): return {"id": o.cle,
+			"texte": TEXTES.offre % [o.titre, "Guilde locale" if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
+			"aide": ("%d jours de service." % o.reste) if o.reste > 0 else "Livrer un lot de grain."}),
+		"or": int(c.or),
+		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
+		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
+		"renom": c.renom,
+	}

@@ -125,10 +125,11 @@ static func commande_par(monde, joueur: String, camp: String) -> bool:
 		return false
 	if joueur == "ia:" + camp:
 		return ordinateur(monde, camp)
-	return monde.compagnies.has(camp) and monde.compagnies[camp].joueur == joueur
+	var c: Dictionary = monde.DOMAINES["compagnie"].fiche(monde, camp)
+	return not c.is_empty() and c.joueur == joueur
 
 static func ordinateur(monde, camp: String) -> bool:
-	return not monde.compagnies.has(camp)
+	return monde.DOMAINES["compagnie"].fiche(monde, camp).is_empty()
 
 # ---- Appelées par les autres domaines (ravitaillement, bataille, économie) ----
 

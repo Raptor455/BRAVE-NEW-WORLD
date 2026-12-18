@@ -12,7 +12,7 @@ extends RefCounted
 # exactement, réels compris au bit près. La partie qui fait foi calcule seule,
 # les autres machines reçoivent l'état : pas besoin d'arithmétique entière.
 
-const SCHEMA := 2
+const SCHEMA := 3
 const Hasard = preload("res://simulation/hasard.gd")
 
 # Ordre fixe des domaines à chaque pas. Fichier tenu par l'intégration.
@@ -40,7 +40,6 @@ const DOMAINES := {
 var tick := 0              # pas de temps écoulés depuis le départ
 var hasard := Hasard.new()
 var prochain_id := 1       # identifiants stables, jamais réutilisés
-var compagnies := {}       # id -> {nom, couleurs: [texte, texte], lieu, joueur}
 var etat := {}             # domaine -> son état
 
 func _init(graine: int = 0) -> void:
@@ -67,7 +66,6 @@ func vers_dict() -> Dictionary:
 		"tick": tick,
 		"hasard": hasard.vers_dict(),
 		"prochain_id": prochain_id,
-		"compagnies": compagnies.duplicate(true),
 		"etat": etat.duplicate(true),
 	}
 
@@ -78,7 +76,6 @@ func charger(d: Dictionary) -> String:
 	tick = int(d.tick)
 	hasard.charger(d.hasard)
 	prochain_id = int(d.prochain_id)
-	compagnies = (d.compagnies as Dictionary).duplicate(true)
 	etat = (d.etat as Dictionary).duplicate(true)
 	# Un domaine peut refuser une sauvegarde faite avec d'autres données
 	# (par exemple une autre version des données de 1607).

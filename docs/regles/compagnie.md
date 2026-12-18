@@ -80,7 +80,15 @@ Appui par couronne (`appuis`), expérience du capitaine : un point de talent tou
 
 Validé par Baptiste (partie 5 de `STUDIO/INVENTAIRE.md`) : finance et politique privée (blocs 198 à 230 : actionnaires, bourse, banquiers, ambassades, ligues, mandats territoriaux, chartes), compagnie maritime, établissements (caserne, palais : les postes ne dépendent que du renom). Reportés : lieutenants détachés et succession (191, 215), compagnies rivales (196), lien durable avec une couronne (222), butin et vétérans (188). L'ancien écran « Contrats » devient des offres dans les villes et villages. Le passage d'une compagnie royale louée au rôle de capitaine (caisse de 68, bloc 233 `passation`) n'est pas porté : on crée sa compagnie au départ.
 
-## Pour le branchement (temps 2)
+## Dans la partie (temps 2)
+
+`jeu/simulation/compagnie.gd` tient `etat.compagnie.compagnies` (une fiche par compagnie, voir l'en-tête du script) ; les règles pures sont dans `compagnie_regles.gd`. La troupe est une armée des troupes (camp = id de la compagnie), sa position vient de la marche, les guerres de la diplomatie. Chaque jour : lieu à jour, paie les jours multiples de 7, mission du contrat, ralliement de 12 fidèles si l'armée a disparu.
+
+Commandes : `creer_compagnie` (36 hommes au lieu choisi), `signer_contrat {offre}`, `rompre_contrat`, `recruter`, `engager_officier {officier}`, plus `marcher`, `halte` et `marche_forcee` de la marche. Lecture pour l'écran : `vue_compagnie(monde, id)`.
+
+Simplifications en attendant d'autres domaines : trésor des couronnes supposé à 500 (pas d'économie des couronnes), réserve de 500 hommes par ville (pas de population), un lot de grain dans chaque ville d'une couronne (pas de marché), garnison = une armée de la couronne présente dans la ville. Les effets d'un contrat sur les autres (moral du général +5, de la garnison +8, vivres de garde) et les commissions de 30 ou 90 jours restent à brancher. Le moral d'un impayé passe par la règle des troupes (`solde_impayee`).
+
+## Pour la suite
 
 - Campagne (`front`) : l'ancien jeu recale chaque jour les guerres de la compagnie sur celles de l'employeur et la remet en paix au règlement. `signature_locale` ne rend que les guerres du jour de la signature ; le branchement devra refaire ce recalage chaque jour.
 - Départ d'un officier : `partis()` dit qui s'en va ; le branchement ferme le recrutement 14 jours (`ATTENTE_APRES_DEPART`).

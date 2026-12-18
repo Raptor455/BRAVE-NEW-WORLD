@@ -132,9 +132,10 @@ static func flottes(puissance: String) -> Array:
 	return _fichier("puissances.json").get("flottes", []).filter(func(f): return f.puissance == puissance)
 
 static func compagnie_du_joueur(monde, joueur: String) -> Dictionary:
-	for id in monde.compagnies:
-		if monde.compagnies[id].get("joueur", "") == joueur:
-			var c: Dictionary = monde.compagnies[id].duplicate(true)
+	var toutes: Dictionary = monde.etat["compagnie"]["compagnies"]
+	for id in toutes:
+		if toutes[id].get("joueur", "") == joueur:
+			var c: Dictionary = toutes[id].duplicate(true)
 			c["id"] = id
 			return c
 	return {}
