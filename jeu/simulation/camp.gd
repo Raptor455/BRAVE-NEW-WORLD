@@ -103,6 +103,10 @@ const Carte = preload("res://simulation/carte.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Compagnie = preload("res://simulation/compagnie.gd")
+const Regles = preload("res://simulation/compagnie_regles.gd")
+const DISPUTE_KM := 150.0         # une armée ennemie du maître à moins de 150 km : province disputée
 
 const NOMS_DEPART := {"epouse": "Anne", "enfant": "Henri", "fratrie": "Charles"}
 const PRENOMS := {"h": ["Louis", "François", "Jacques", "Antoine", "Nicolas", "Pierre", "Philippe", "Claude"],
@@ -140,6 +144,8 @@ static func fonder(monde, id: String) -> void:
 	var f := famille_depart(a, NOMS_DEPART.merged({"chef": str(c.get("capitaine", "Gabriel de Vaux"))}))
 	var age_chef := floori((Temps.jour(monde) - float(c.get("naissance", -FAMILLE_DEPART.chef * JOURS_PAR_AN))) / JOURS_PAR_AN)
 	f.membres.m1.naissance = a - age_chef
+	# La maison compte en années entières : l'écran Compagnie lit le même âge.
+	c.naissance = (a - age_chef - Temps.AN_DEPART) * JOURS_PAR_AN
 	monde.etat["camp"][id] = {"camp": {}, "famille": f, "graine": monde.hasard.entier(1, 1000000)}
 
 static func _tirage(m: Dictionary, jour: int, quoi: String) -> float:
@@ -158,12 +164,9 @@ static func _journee(monde, id: String, j: int) -> void:
 
 static func _semaine(monde, id: String, jour: int) -> void:
 	var m: Dictionary = monde.etat["camp"][id]
-	var c: Dictionary = _compagnies(monde)[id]
-	var maitre := Troupes.maitre(monde, m.camp.lieu)
-	var guerre: bool = maitre != "" and not Diplomatie.ennemis(monde.etat["diplomatie"], maitre).is_empty()
 	var avant := Economie.caisse(monde, id)
-	var r := semaine(m.camp, {"or": avant, "garde": str(c.get("lieu", "")) == m.camp.lieu,
-		"guerre": guerre, "tirage": _tirage(m, jour, "pillage")})
+	var r := semaine(m.camp, {"or": avant, "garde": Compagnie.ici(monde, id) == m.camp.lieu,
+		"guerre": disputee(monde, m.camp.lieu), "tirage": _tirage(m, jour, "pillage")})
 	Economie.payer(monde, id, avant - r.or)
 	m.camp = r.camp
 	if r.pille:
@@ -205,11 +208,16 @@ static func _succession(monde, id: String) -> void:
 		"moral": float(armee.get("moral", 0.0)), "officiers": c.officiers})
 	m.famille = r.famille
 	c.renom = r.renom
-	c.officiers = r.officiers
+	# Un officier dont la fidélité tombe à zéro s'en va, comme après un impayé.
+	Compagnie._officiers(monde, id, r.officiers.filter(func(o): return o[1] > 0), int(Temps.jour(monde)))
 	if not armee.is_empty():
 		armee.moral = r.moral
 	_noter(monde, id, r.texte)
-	if not r.dissoute:
+	if r.dissoute:
+		for mid in m.famille.membres:
+			if m.famille.membres[mid].lien == "epouse":
+				m.famille.membres[mid].lien = "veuve"   # plus de naissances dans une maison éteinte
+	else:
 		var chef: Dictionary = r.famille.membres[r.famille.chef]
 		c.capitaine = chef.nom
 		c.naissance = (int(chef.naissance) - Temps.AN_DEPART) * JOURS_PAR_AN
@@ -218,18 +226,35 @@ static func _noter(monde, id: String, texte: String) -> void:
 	var j: Array = _compagnies(monde)[id].journal
 	j.push_front([int(Temps.jour(monde)), texte])
 
-# Lieu où l'on peut installer le camp : la halte de la compagnie, hors des villes.
+# Lieu où l'on peut installer le camp : la halte de la compagnie, hors des villes et places fortes.
 static func type_lieu(lieu: String) -> String:
 	var l := Carte.lieu(lieu)
 	if l.is_empty():
 		return "campagne"
 	var g := str(l.get("genre", ""))
-	return "ville" if g == "ville" or (g == "v" and int(l.get("taille", 0)) >= 1) else "village"
+	return "ville" if g in ["ville", "f"] or (g == "v" and int(l.get("taille", 0)) >= 1) else "village"
+
+# Province disputée : le maître du lieu est en guerre et une armée ennemie se tient
+# à moins de DISPUTE_KM du lieu.
+static func disputee(monde, lieu: String) -> bool:
+	var maitre := Troupes.maitre(monde, lieu) if lieu != "" else ""
+	var l := Carte.lieu(lieu)
+	if maitre == "" or l.is_empty():
+		return false
+	var ennemis: Array = Diplomatie.ennemis(monde.etat["diplomatie"], maitre)
+	if ennemis.is_empty():
+		return false
+	for aid in Troupes.armees(monde):
+		if not (Troupes.armee(monde, aid).camp in ennemis):
+			continue
+		var p := Marche.position(monde, aid)
+		if not p.is_empty() and Vector2(p[0] - l.x, p[1] - l.y).length() < DISPUTE_KM:
+			return true
+	return false
 
 static func contexte(monde, id: String, lieu: String) -> Dictionary:
-	var maitre := Troupes.maitre(monde, lieu) if lieu != "" else ""
 	return {"a_camp": not maison(monde, id).get("camp", {}).is_empty(), "type_lieu": type_lieu(lieu),
-		"guerre": maitre != "" and not Diplomatie.ennemis(monde.etat["diplomatie"], maitre).is_empty(),
+		"guerre": disputee(monde, lieu),
 		"or": Economie.caisse(monde, id)}
 
 # ---- Ordres (commandes/camp/*.gd) ----
