@@ -10,6 +10,11 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Revue = preload("res://affichage/lecture_revue.gd")
 const TR = preload("res://affichage/textes_revue.gd").T
+const Fiche = preload("res://affichage/lecture_fiche_armee.gd")
+
+signal situer(id: String)   # « Voir sur la carte » : la scène centre l'armée
+
+var armee := ""             # armée dont la fiche est ouverte, "" sur la liste
 
 func construire() -> void:
 	onglets.visible = false
@@ -29,7 +34,7 @@ func montrer_liste() -> void:
 			hommes += g.hommes
 		ajouter([TV.garnisons % [garnisons.size(), Interface.nombre(hommes)], "", ouvrir_detail.bind(garnisons.map(func(g): return TV.armee_garnison % g.ou + " · " + TV.hommes % Interface.nombre(g.hommes)))])
 	for a in armees:
-		ajouter([TV.armee_ligne % [a.nom, Interface.nombre(a.hommes), a.moral], _ou(a), ouvrir_detail.bind(_detail_de(a, camp))])
+		ajouter([TV.armee_ligne % [a.nom, Interface.nombre(a.hommes), a.moral], _ou(a), ouvrir_armee.bind(a.id)])
 		ajouter([_ou(a), "", null, Color(ENCRE, 0.7), 15])
 	_flottes(camp, armees)
 
@@ -91,12 +96,76 @@ static func _ou(a: Dictionary) -> String:
 		return TV.armee_route % [a.ou, a.vers, a.fatigue]
 	return TV.armee_ou % a.ou
 
-# Détail d'une armée : la revue des régiments, comme l'ancienne revue des troupes.
-static func _detail_de(a: Dictionary, camp := "") -> Array:
-	var lignes := [[a.nom, "", null, OR, 20], _ou(a)]
+# Fiche d'une armée (touche I, second clic sur l'armée choisie, ou clic dans la
+# liste) : elle se relit deux fois par seconde tant qu'elle reste ouverte.
+func ouvrir_armee(id: String) -> void:
+	armee = id
+	var camp := Lecture.camp_du_joueur(monde(), joueur(), mode())
+	var a: Array = Lecture.armees_du_camp(monde(), camp).filter(func(x): return x.id == id)
+	if a.is_empty():
+		armee = ""
+		fermer_detail()
+		return
+	ouvrir_detail(_detail_de(a[0], camp, Fiche.fiche(monde(), joueur(), id)))
+
+func fermer_detail() -> void:
+	armee = ""
+	super.fermer_detail()
+
+func rafraichir() -> void:
+	if armee != "":
+		ouvrir_armee(armee)
+	else:
+		super.rafraichir()
+
+# Chef précédent ou suivant parmi les armées de campagne du camp (volet160.gd:70-74).
+func _voisine(pas: int) -> void:
+	var camp := Lecture.camp_du_joueur(monde(), joueur(), mode())
+	var ids: Array = Lecture.armees_du_camp(monde(), camp).filter(func(x): return not x.place).map(func(x): return x.id)
+	if ids.size() > 1:
+		ouvrir_armee(ids[posmod(ids.find(armee) + pas, ids.size())])
+
+func _agir_fiche(type: String, d: Dictionary) -> void:
+	var r: String = pilote.essayer(type, d) if pilote != null else ""
+	if r != "":
+		ouvrir_detail([[T.refuse % r, "", null, ROUGE]])
+
+# Fiche : chefs ‹ ›, où, général, allure de base ; allure et repos ; vivres et
+# discipline ; puis la revue des régiments avec la jauge de fatigue.
+func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
+	var lignes := [[a.nom, "", null, OR, 20],
+		[TR.precedente, "", _voisine.bind(-1)], [TR.suivante, "", _voisine.bind(1)],
+		[TR.situer, "", situer.emit.bind(a.id)], _ou(a)]
 	if a.general != "":
 		lignes.append(TV.armee_general % a.general)
+	if f.is_empty():
+		return lignes
+	lignes.append(TR.base % int(f.base))
+	lignes.append([TR.allure_titre, "", null, OR, 20])
+	var groupe := ["normale", "forcee", "halte"]
+	if not f.en_marche:
+		lignes.append([TR.repos % int(f.repos), "", null, Color(ENCRE, 0.7)])
+	for x in f.actions.filter(func(x): return x.cle in groupe):
+		lignes.append(_action(x, f))
+	lignes.append([TR.intendance_titre, "", null, OR, 20])
+	for x in f.actions.filter(func(x): return not x.cle in groupe):
+		lignes.append(_action(x, f))
 	var revue := Revue.revue(a.regiments, camp)
+	revue["fatigue"] = f.fatigue
+	revue["km_jour"] = f.km_jour
 	lignes.append(TR.regiments % [revue.rangs.size(), Interface.nombre(revue.total)])
 	lignes.append([{"dessin": "res://affichage/ecrans/revue_regiments.gd", "valeurs": revue}])
 	return lignes
+
+# Une action de la fiche : cliquable si la règle l'accepte, sinon grisée avec sa raison.
+func _action(x: Dictionary, f: Dictionary) -> Array:
+	var t: String = TR[x.cle]
+	if x.has("n"):
+		t = t % x.n
+	elif x.cle == "halte":
+		t = t % int(f.repos)
+	if x.actif:
+		return [TR.actif % t, "", null, OR]
+	if x.refus != "":
+		return [t, x.refus if x.refus not in ["-", "?"] else "", null, Color(ENCRE, 0.45)]
+	return [t, "", _agir_fiche.bind(x.type, x.donnees)]

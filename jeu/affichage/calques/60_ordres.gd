@@ -54,12 +54,14 @@ func _camp() -> String:
 func choisi() -> String:
 	return str(scene.pions.choisi) if scene != null else ""
 
-# Choisit une armée ou une flotte ; la choisir une seconde fois centre la carte sur elle.
+# Choisit une armée ou une flotte ; choisir une seconde fois une armée ouvre sa
+# fiche (campagne.gd:706-708), une flotte centre la carte sur elle.
 func choisir(id: String) -> void:
 	if id != "" and id == choisi():
-		var p := Ordres.position(_monde(), id)
-		if p != Vector2.INF:
-			terrain.situer(p, terrain.zoom)
+		if not Ordres.est_flotte(_monde(), id):
+			ouvrir_fiche(id)
+			return
+		situer(id)
 		return
 	projet = {}
 	suivre = false
@@ -104,6 +106,23 @@ func proposer(id: String, p: Vector2) -> void:
 		projet = {}
 	else:
 		projet.cible = p
+
+func situer(id: String) -> void:
+	var p := Ordres.position(_monde(), id)
+	if p != Vector2.INF:
+		terrain.situer(p, terrain.zoom)
+
+# Fiche de l'armée dans l'écran Armées (touche I, revue.gd et campagne.gd:449-456).
+func ouvrir_fiche(id: String) -> void:
+	var e = scene.ecran if is_instance_valid(scene.ecran) else null
+	if e == null or not e.has_method("ouvrir_armee"):
+		scene.ouvrir_ecran("armees")
+		e = scene.ecran if is_instance_valid(scene.ecran) else null
+	if e == null or not e.has_method("ouvrir_armee"):
+		return
+	if not e.situer.is_connected(situer):
+		e.situer.connect(situer)
+	e.ouvrir_armee(id)
 
 func agir(nom: String) -> void:
 	var id := choisi()
@@ -150,6 +169,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_Q: nom = "forcee"
 		KEY_H: nom = "halte"
 		KEY_F: nom = "suivre"
+		KEY_I:
+			if not Ordres.est_flotte(_monde(), choisi()):
+				ouvrir_fiche(choisi())
+				get_viewport().set_input_as_handled()
+				return
 	if nom != "":
 		agir(nom)
 		get_viewport().set_input_as_handled()
