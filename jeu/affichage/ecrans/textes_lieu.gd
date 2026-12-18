@@ -25,7 +25,7 @@ const T := {
 	"ordre_val": "%d / 100",
 	"siege": "Siège",
 	"siege_val": "%s · jour %d sur %d",
-	"distance": "%s · %d km, %d jours de marche",
+	"distance": "%s\n%d km · %d jours de marche",
 	"distance_ici": "%s est ici",
 	"distance_refus": "%s · %s",
 	"sans_armee": "Aucune armée à vous",

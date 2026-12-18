@@ -30,15 +30,19 @@ static func position(id: String) -> Vector2:
 			if c.has("lon") else Vector2.INF)
 	return _positions[id]
 
-# Lieu le plus proche d'un point de la carte, à moins de « rayon », "" sinon.
-static func proche(p: Vector2, rayon: float) -> String:
-	var meilleur := ""
-	for id in Carte.ids():
-		var d := position(id).distance_to(p)
-		if d < rayon:
-			rayon = d
-			meilleur = id
-	return meilleur
+# Établissement fondé désigné par son id (« cvN ») ou par le site où il a été fondé, {} sinon.
+static func etablissement(monde, id: String) -> Dictionary:
+	var e := Colonisation.etablissement(monde, id)
+	if not e.is_empty():
+		return e
+	for v in Colonisation.etablissements(monde).values():
+		if str(v.get("site", "")) == id:
+			return v
+	return {}
+
+# Site du catalogue (carte, marche, sièges) d'un lieu montré : celui d'un établissement fondé.
+static func site_de(monde, id: String) -> String:
+	return str(etablissement(monde, id).get("site", id))
 
 # Armée que la fiche mesure et fait marcher : celle de la compagnie, sinon
 # l'armée choisie sur la carte, sinon la seule armée du camp.
@@ -46,7 +50,7 @@ static func armee_du_joueur(monde, camp: String, choisie := "") -> String:
 	var c := Compagnie.fiche(monde, camp)
 	if not c.is_empty():
 		return str(c.get("armee", ""))
-	if choisie != "":
+	if choisie != "" and not Lecture.Troupes.armee(monde, choisie).is_empty():
 		return choisie
 	var miennes := Lecture.armees_du_camp(monde, camp)
 	return str(miennes[0].id) if miennes.size() == 1 else ""
@@ -62,20 +66,22 @@ static func employeur(monde, camp: String) -> String:
 # hostile, garnison, garnison_pleine, fort (-1 inconnu), marche {rations, jour, saison},
 # ordre (-1 sans), siege {}, armee, ici, km, jours, refus_marche, actions [{cle, texte, refus, type, donnees}]}.
 static func fiche(monde, joueur: String, camp: String, id: String, choisie := "") -> Dictionary:
-	var l := Carte.lieu(id)
+	var etab := etablissement(monde, id)
+	var site := str(etab.get("site", id))
+	var l := Carte.lieu(site)
 	if l.is_empty():
 		return {}
-	var maitre := Sieges.maitre(monde, id)
+	var maitre := str(etab.camp) if not etab.is_empty() else Sieges.maitre(monde, site)
 	var taille := int(l.get("taille", 0))
-	var etab := Colonisation.etablissement(monde, id)
-	var f := {"id": id, "nom": str(l.get("nom", id)), "province": str(l.get("province", l.get("region", ""))),
+	var f := {"id": site, "nom": str(etab.get("nom", l.get("nom", site))),
+		"province": str(l.get("province", l.get("region", ""))),
 		"maitre": maitre, "maitre_nom": Lecture.nom_du_camp(monde, maitre) if maitre != "" else "",
 		"a_moi": maitre != "" and maitre in [camp, employeur(monde, camp)],
 		"annee": int(l.get("annee", 0)), "port": bool(l.get("port", false)), "taille": taille,
-		"genre": _genre(l, etab), "garnison": int(Sieges.garnison(monde, id)),
-		"garnison_pleine": int(Sieges.garnison_pleine(id, maitre)),
+		"genre": _genre(l, etab), "garnison": int(Sieges.garnison(monde, site)),
+		"garnison_pleine": int(Sieges.garnison_pleine(site, maitre)),
 		"fort": int(l.get("fort", -1)) if l.has("fort") else -1,
-		"ordre": Economie.ordre(monde, id), "siege": Sieges.siege(monde, id).duplicate()}
+		"ordre": Economie.ordre(monde, site), "siege": Sieges.siege(monde, site).duplicate()}
 	f["siege_nom"] = Lecture.nom_du_camp(monde, str(f.siege.get("camp", ""))) if not f.siege.is_empty() else ""
 	var saison := Temps.saison_locale(Temps.saison(monde), float(l.get("lat", 45.0)))
 	f["marche"] = {"rations": int(Ravitaillement.depot_capacite(taille)),
@@ -91,12 +97,12 @@ static func _genre(l: Dictionary, etab: Dictionary) -> String:
 		return "etablissement"
 	if str(l.get("genre", "")) == "n":
 		return "nation"
-	if str(l.get("note", "")) == "capitale":
+	if int(l.get("taille", 0)) >= 3:
 		return "capitale"
+	if str(l.get("genre", "")) == "f":
+		return "fort"
 	if bool(l.get("port", false)):
 		return "port"
-	if str(l.get("localite", l.get("genre", ""))) == "fort":
-		return "fort"
 	return "ville" if int(l.get("taille", 0)) >= 2 else "bourg"
 
 # Distance et actions possibles pour l'armée du joueur.
@@ -123,13 +129,22 @@ static func _armee(monde, joueur: String, camp: String, f: Dictionary, armee: St
 	if comp and f.ici:
 		f.actions.append({"cle": "recruter", "n": Compagnie.recrues_possibles(monde, camp), "type": "recruter",
 			"donnees": {}, "refus": _refus(monde, joueur, "recruter", {})})
-		var offres := Compagnie.offres(monde, camp)
-		f.actions.append({"cle": "contrats", "n": offres.size(), "type": "", "donnees": {},
-			"refus": "" if not offres.is_empty() else "-"})
+		var n := nombre_d_offres(monde, camp)
+		f.actions.append({"cle": "contrats", "n": n, "type": "", "donnees": {}, "refus": "" if n > 0 else "-"})
 	if not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]:
 		for k in ["assaut", "lever"]:
 			var d := {"lieu": f.id}
 			f.actions.append({"cle": k, "type": "siege_" + k, "donnees": d, "refus": _refus(monde, joueur, "siege_" + k, d)})
+
+static var _offres := [null, "", -1, 0]
+
+# Offres de contrats sur place, relues une fois par jour de jeu (le calcul lance un
+# aperçu de marche par ville voisine).
+static func nombre_d_offres(monde, camp: String) -> int:
+	var jour := int(Temps.jour(monde))
+	if _offres[0] != monde.get_instance_id() or _offres[1] != camp or _offres[2] != jour:
+		_offres = [monde.get_instance_id(), camp, jour, Compagnie.offres(monde, camp).size()]
+	return _offres[3]
 
 # Refus que la règle opposerait à l'ordre maintenant, sans l'envoyer ("" = accepté).
 static func _refus(monde, joueur: String, type: String, donnees: Dictionary) -> String:

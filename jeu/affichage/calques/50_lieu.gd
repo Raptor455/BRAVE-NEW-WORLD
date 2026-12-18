@@ -6,6 +6,7 @@ extends Node2D
 # Contrat des calques : affichage/calques/LISEZMOI.md.
 
 const LL = preload("res://affichage/lecture_lieu.gd")
+const Lecture = preload("res://affichage/lecture.gd")
 const H = preload("res://affichage/theme.gd")
 const FICHE := "res://affichage/ecrans/lieu.tscn"
 const RAYON_PX := 16.0        # tolérance du clic quand le calque des villes ne dit rien
@@ -28,21 +29,25 @@ func clic(position: Vector2, droit: bool) -> bool:
 	if id == "":
 		return false
 	var t := Time.get_ticks_msec()
-	if _dernier[0] == id and t - int(_dernier[1]) < DOUBLE_MS:
-		terrain.situer(LL.position(id), maxf(terrain.zoom, ZOOM_CENTRE))
+	var q := LL.position(LL.site_de(pilote.partie.monde, id)) if pilote != null else Vector2.INF
+	if _dernier[0] == id and t - int(_dernier[1]) < DOUBLE_MS and q != Vector2.INF:
+		terrain.situer(q, maxf(terrain.zoom, ZOOM_CENTRE))
 	_dernier = [id, t]
 	ouvrir(id)
 	return true
 
-# Lieu sous un point de l'écran : celui que le calque des villes a dessiné là,
-# sinon le lieu le plus proche à quelques pixels.
+# Lieu sous un point de l'écran : celui que le calque des villes a dessiné là
+# (dessin ou plaque). Sans ce calque, le lieu de 1607 le plus proche à quelques pixels.
 func lieu_sous(position: Vector2) -> String:
-	for c in get_parent().get_children() if get_parent() != null else []:
-		if c != self and c.has_method("lieu_sous"):
-			var id: String = c.lieu_sous(position)
-			if id != "":
-				return id
-	return LL.proche(terrain.carte(position), RAYON_PX / terrain.zoom)
+	for c in _autres():
+		if c.has_method("lieu_sous"):
+			return c.lieu_sous(position)
+	return Lecture.lieu_proche(terrain.carte(position), RAYON_PX / terrain.zoom)
+
+func _autres() -> Array:
+	if scene != null and scene.get("calques") != null:
+		return scene.calques.filter(func(c): return c != self)
+	return []
 
 # Une armée ou une flotte du joueur sous le clic garde la priorité (la choisir) ;
 # celles des autres camps laissent voir la ville. La plaque du nom reste libre.
@@ -50,9 +55,9 @@ func _armee_sous(position: Vector2) -> bool:
 	if scene == null or scene.get("pions") == null or str(scene.pions.camp) == "":
 		return false
 	var camp := str(scene.pions.camp)
-	for c in scene.calques:
-		if c != self and c.has_method("pion_sous") and c.pion_sous(position, camp) != "":
-			return true
+	for c in _autres():
+		if c.has_method("pion_sous"):
+			return c.pion_sous(position, camp) != ""
 	return scene.pions.pion_sous(position, camp) != ""
 
 # Ouvre la fiche du lieu à la place de l'écran ouvert (un seul à la fois).
@@ -65,8 +70,6 @@ func ouvrir(id: String) -> Node:
 	e.pilote = pilote
 	e.scene = scene
 	e.lieu = id
-	if scene.get("pions") != null:
-		e.choisie = str(scene.pions.choisi)
 	e.ferme.connect(scene._ecran_ferme.bind(e))
 	e.ouvrir.connect(scene.ouvrir_ecran, CONNECT_DEFERRED)
 	scene.calque.add_child(e)
@@ -88,7 +91,7 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	if not _fiche_ouverte():
 		return
-	var q := LL.position(montre)
+	var q := LL.position(LL.site_de(pilote.partie.monde, montre)) if pilote != null else Vector2.INF
 	if q == Vector2.INF:
 		return
 	var p: Vector2 = terrain.ecran(q)

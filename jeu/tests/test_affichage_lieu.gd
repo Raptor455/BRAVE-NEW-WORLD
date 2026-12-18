@@ -61,13 +61,17 @@ func test_clic_ouvre_double_clic_centre() -> void:
 	s.pilote.demarrer()
 	s.charger_calques(Scene.DOSSIER_CALQUES)
 	var c = s.calques.filter(func(x): return str(x.name) == "50_lieu")[0]
+	var villes = s.calques.filter(func(x): return str(x.name) == "20_villes")[0]
 	s.terrain.situer(Lecture.lieu("paris").p + Vector2(50, 50), 3.0)
+	villes.poses = villes.disposer()   # sans écran, _draw ne passe pas
 	var ecran_paris: Vector2 = s.terrain.ecran(Lecture.lieu("paris").p)
 	egal(c.clic(ecran_paris, true), false, "Le clic droit reste aux ordres :")
 	egal(c.clic(ecran_paris, false), true, "Clic sur Paris pris :")
 	verifier(is_instance_valid(s.ecran) and s.ecran.lieu == "paris", "La fiche de Paris est ouverte")
 	c.clic(ecran_paris, false)
+	villes.poses = villes.disposer()
 	verifier(s.terrain.centre.distance_to(Lecture.lieu("paris").p) < 1.0, "Le double-clic centre Paris")
+	villes.poses = villes.disposer()
 	egal(c.clic(Vector2(5, 890), false), false, "Clic loin de toute ville laissé aux autres :")
 	if is_instance_valid(s.ecran):
 		s.ecran.free()
@@ -77,3 +81,16 @@ func test_clic_ouvre_double_clic_centre() -> void:
 		if is_instance_valid(n):
 			n.free()
 	s.free()
+
+func test_genres_et_etablissement() -> void:
+	var p := _partie()
+	egal(_fiche(p, "madrid").genre, "capitale", "Madrid, capitale de taille 3 :")
+	egal(_fiche(p, "londres").genre, "capitale", "Londres : capitale avant port :")
+	egal(_fiche(p, "ostende").genre, "fort", "Ostende, place forte (genre f) :")
+	var monde = p.partie.monde
+	var cv: String = load("res://simulation/colonisation.gd").fonder(monde, "fra", "quebec")
+	for id in ["quebec", cv]:
+		var f := _fiche(p, id)
+		egal(f.id, "quebec", "Site de l'établissement %s :" % id)
+		egal(f.maitre, "fra", "Fondé par la France (%s) :" % id)
+		egal(f.genre, "etablissement", "Genre (%s) :" % id)

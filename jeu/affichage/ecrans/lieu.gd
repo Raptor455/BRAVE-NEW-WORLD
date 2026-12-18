@@ -19,11 +19,11 @@ const LARGEUR := 380.0
 var pilote             # fourni par la scène
 var scene              # scène de partie, pour annoncer le résultat d'un ordre
 var lieu := ""         # id du lieu montré
-var choisie := ""      # armée choisie sur la carte (mode couronne)
 var fiche := {}        # dernière lecture
 var _texte: RichTextLabel
 var _actes: HFlowContainer
 var _signature := ""
+var _signature_actes := ""
 var _attente := 0.0
 
 func _ready() -> void:
@@ -85,16 +85,23 @@ func rafraichir() -> void:
 		return
 	var monde = pilote.partie.monde
 	var camp := Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)
+	var choisie := str(scene.pions.choisi) if scene != null and scene.get("pions") != null else ""
 	fiche = LL.fiche(monde, pilote.joueur, camp, lieu, choisie)
-	var sig := var_to_str(fiche)
-	if sig == _signature or _texte == null:
+	if _texte == null:
+		return
+	var sig := texte(fiche)
+	var actes := var_to_str(fiche.get("actions", []))
+	if sig == _signature and actes == _signature_actes:
 		return
 	_signature = sig
-	_texte.text = texte(fiche)
-	for b in _actes.get_children():
-		b.queue_free()
-	for a in fiche.get("actions", []):
-		_actes.add_child(_bouton(a))
+	_texte.text = sig
+	# Les boutons ne se refont que si les actions changent (pas à chaque km parcouru).
+	if actes != _signature_actes:
+		_signature_actes = actes
+		for b in _actes.get_children():
+			b.queue_free()
+		for a in fiche.get("actions", []):
+			_actes.add_child(_bouton(a))
 	if is_inside_tree():
 		_ajuster.call_deferred()
 
@@ -158,6 +165,6 @@ func agir(a: Dictionary) -> String:
 	if scene != null and scene.get("interface") != null:
 		scene.interface.annoncer(T.refus % r if r != "" else (T.ordre_donne % [fiche.armee_nom, fiche.nom]
 			if a.type == "marcher" else T.fait))
-	_signature = ""
+	_signature_actes = ""
 	rafraichir()
 	return r
