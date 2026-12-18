@@ -448,6 +448,21 @@ static func vue(monde, camp: String) -> Dictionary:
 			comptoirs.append(l)
 	return {"recettes_an": an, "convois": en_mer, "comptoirs": comptoirs, "entrepot": float(e.entrepots.get(camp, 0.0))}
 
+# Prix d'Europe du jour par marchandise vendue, et volume qui inonde le marché.
+static func marche(monde) -> Dictionary:
+	var e := _e(monde)
+	var m := Donnees.lire("marchandises")
+	var o := {}
+	for g in VENDUES:
+		o[g] = {"prix": prix(m, e.marche, g), "base": float(m.marchandises[g].prix), "inonde": float(e.marche.inonde.get(g, 0.0)),
+			"nom": String(m.marchandises[g].nom), "unite": String(m.marchandises[g].unite), "description": String(m.marchandises[g].description)}
+	return o
+
+# Lieux d'Amérique où le camp peut ouvrir un comptoir (sans comptoir), dans l'ordre de la carte.
+static func lieux_pour_comptoir(monde, camp: String) -> Array:
+	var e := _e(monde)
+	return _colonies(monde).filter(func(id): return Economie.maitre(monde, id) == camp and not e.comptoirs.has(id))
+
 static func convois(monde) -> Array:
 	return _e(monde)["convois"].duplicate(true)
 
