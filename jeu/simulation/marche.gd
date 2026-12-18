@@ -158,10 +158,15 @@ static func _nouvelle(l: String) -> Dictionary:
 
 # Lieu où l'armée se tient, "" si elle est en route.
 static func lieu(monde, id: String) -> String:
+	if _a_bord(monde, id):
+		return ""
 	return String(armee(monde, id).get("lieu", ""))
 
 # Dernier lieu atteint (lieu actuel à l'arrêt).
 static func dernier_lieu(monde, id: String) -> String:
+	var f: String = monde.DOMAINES["mer"].a_bord(monde, id)
+	if f != "":
+		return String(monde.DOMAINES["mer"].flotte(monde, f).port)
 	return String(armee(monde, id).get("dernier", ""))
 
 static func position(monde, id: String) -> Array:

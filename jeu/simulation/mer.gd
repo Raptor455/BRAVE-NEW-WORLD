@@ -58,6 +58,7 @@ const TEXTES := {
 	"pas_au_port": "L'armée doit attendre au port où mouille la flotte.",
 	"en_route": "L'armée est en route.",
 	"deja_a_bord": "Cette armée est déjà à bord.",
+	"garnison": "Une garnison ne quitte pas ses murs.",
 	"trop_lourde": "Pas assez de places : %d libres, il en faut %d.",
 	"vide": "Aucune troupe à bord.",
 	"sans_rivage": "Aucun lieu où débarquer à moins de %d km.",
@@ -120,6 +121,9 @@ static func pas(monde) -> void:
 		s.x += s.vx * dt
 		s.y += s.vy * dt
 	if Temps.nouveau_jour(monde):
+		var armees: Dictionary = monde.DOMAINES["troupes"].armees(monde)
+		for id in _ids(e.flottes):
+			e.flottes[id].bord = e.flottes[id].bord.filter(func(a): return armees.has(a))
 		for id in _ids(e.flottes):
 			_journee(monde, id)
 		_tempetes(monde, mois)
@@ -414,6 +418,8 @@ static func refus_embarquer(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.armee_inconnue
 	if not Troupes.commande_par(monde, joueur, a.camp):
 		return TEXTES.pas_a_vous
+	if a.get("place", false):
+		return TEXTES.garnison
 	if a_bord(monde, d.armee) != "":
 		return TEXTES.deja_a_bord
 	if Marche.en_marche(monde, d.armee):
@@ -456,7 +462,8 @@ static func refus_debarquer(monde, joueur: String, d: Dictionary) -> String:
 	var r := refus_flotte(monde, joueur, d.flotte)
 	if r != "":
 		return r
-	if flotte(monde, d.flotte).bord.is_empty():
+	var armees: Dictionary = monde.DOMAINES["troupes"].armees(monde)
+	if flotte(monde, d.flotte).bord.filter(func(a): return armees.has(a)).is_empty():
 		return TEXTES.vide
 	if rivage(monde, d.flotte) == "":
 		return TEXTES.sans_rivage % int(DEBARQUEMENT_KM)
@@ -468,6 +475,8 @@ static func debarquer(monde, d: Dictionary) -> void:
 	var Marche = monde.DOMAINES["marche"]
 	var n := 0
 	for a in f.bord:
+		if not monde.DOMAINES["troupes"].armees(monde).has(a):
+			continue
 		Marche.placer(monde, a, l)
 		n += monde.DOMAINES["troupes"].armee(monde, a).get("regiments", []).size()
 	f.bord = []

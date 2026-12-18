@@ -129,3 +129,15 @@ func test_interception_des_convois() -> void:
 	egal(Mer.interception(p.monde, "cadix", "veracruz", 0, 6, 0.0, 0.5), 0.0, "Convoi passé :")
 	egal(Mer.interception(p.monde, "brest", "larochelle", 0, 6, 0.0, 0.0), 0.0, "Aucune escadre en chasse :")
 	egal(Mer.interception(p.monde, "cadix", "veracruz", 0, 6, 0.0, 0.05, "esp"), 0.0, "Sa propre flotte ne prend pas le convoi :")
+
+func test_a_bord_hors_de_terre() -> void:
+	var p := Partie.new(4)
+	var id := _flotte(p, "fra")
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "brest", {"piquiers": 1})
+	p.pas()
+	egal(_ordre(p, "mer_embarquer", "ia:fra", {"flotte": id, "armee": a}), "", "Embarquement :")
+	p.jouer(64)
+	egal(_ordre(p, "mer_naviguer", "ia:fra", {"flotte": id, "port": "larochelle"}), "", "Départ :")
+	p.jouer(32)
+	egal(Marche.lieu(p.monde, a), "", "En mer, l'armée n'est à aucun lieu :")
+	egal(Marche.dernier_lieu(p.monde, a), "", "Ni au port quitté :")
