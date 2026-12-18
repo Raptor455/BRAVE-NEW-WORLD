@@ -9,6 +9,9 @@ extends "res://affichage/ecrans/fenetre.gd"
 # conditions, puis la signature envoie l'ordre du domaine de la diplomatie.
 
 const L = preload("res://affichage/ecrans/couronnes_lecture.gd")
+const EcranNations = preload("res://affichage/ecrans/nations.gd")
+
+signal ouvrir(nom: String)   # la scène ouvre un autre écran (Traité → fiche de la nation)
 const ACTES := ["guerre", "alliance", "commerce", "ambassade"]
 const ACTES_NATIONS := {"guerre": "guerre_n", "alliance": "traite", "commerce": "traite_n", "ambassade": "mission"}
 
@@ -91,11 +94,15 @@ func _griser_actes() -> void:
 		var raison := T.mode_pays if not moi.joueur else (T.pas_branche_n if nations else T.pas_branche)
 		if maitre and not nations:
 			raison = {"guerre": "", "alliance": "", "commerce": T.pas_commerce, "ambassade": T.pas_ambassade}[a]
+		if nations:   # ordres aux nations : couronne ou compagnie, dans la fiche de la nation
+			raison = {"guerre": T.n_guerre, "alliance": "", "commerce": "", "ambassade": T.n_mission}[a]
+			if raison == "" and choisie == "":
+				raison = T.n_choisir
 		if moi.joueur and (choisie == "" or choisie == moi.id) and raison in ["", T.pas_branche]:
 			raison = T.choisir_cour
 		griser(a, raison)
 		if raison == "":
-			boutons[a].tooltip_text = T[a + "_aide"]
+			boutons[a].tooltip_text = T.n_ordres if nations else T[a + "_aide"]
 	if not nations and moi.joueur and choisie != "" and L.relation(monde(), moi.id, choisie) == "guerre":
 		boutons.guerre.text = T.paix
 	if not nations and moi.joueur and choisie != "" and L.relation(monde(), moi.id, choisie) == "alliance":
@@ -103,6 +110,10 @@ func _griser_actes() -> void:
 
 # Conditions de l'acte, puis la signature (une ligne du détail).
 func _acte(a: String) -> void:
+	if nations:
+		EcranNations.demandee = choisie
+		ouvrir.emit("nations")
+		return
 	var moi: String = L.couronne_du_joueur(monde(), joueur())
 	var nom: String = L.cour(choisie).get("nom", choisie)
 	var rel := L.relation(monde(), moi, choisie)
