@@ -1,79 +1,71 @@
 extends Node2D
 
-# Noms des lieux sur la carte, à taille fixe à l'écran. Les plus importants
-# d'abord ; un nom qui chevaucherait un nom déjà écrit est omis. Plus on
-# zoome, plus les petits lieux apparaissent (capitales toujours écrites).
+# Plaques des noms de lieux : à quel zoom un lieu apparaît, la taille de son nom,
+# où poser sa plaque sans rien recouvrir. Le dessin est fait par le calque
+# affichage/calques/20_villes.gd, qui se sert de ces règles.
+#
+# La scène de partie crée encore ce nœud (il ne dessine plus rien) ; le calque
+# est chargé par la scène avec les autres calques.
 
-const Lecture = preload("res://affichage/lecture.gd")
-
-# Zoom à partir duquel chaque rang est écrit, taille du texte et point par rang.
-const ZOOM_RANG := [0.0, 0.9, 2.2, 5.0]
-const TAILLE_RANG := [19, 16, 14, 13]
-const ENCRE := Color(0.17, 0.12, 0.08)
-const HALO := Color(0.97, 0.92, 0.80, 0.85)
-
-# Zones de l'interface où l'on n'écrit pas : barre du haut, colonne des boutons de carte.
-const INTERDITS := [Rect2(0, 0, 1600, 60), Rect2(690, 0, 220, 95), Rect2(1480, 630, 120, 270)]
-const VUE := Rect2(0, 0, 1600, 900)
+# Zoom d'apparition : lieux de lieux.json par taille (0 à 3), autres lieux par dessin.
+# Sous 0,7 (Europe entière) seules les capitales restent.
+const SEUIL_TAILLE := [2.2, 1.3, 0.7, 0.0]
+const SEUIL_FORME := {"ville": 1.55, "pont": 3.25, "bourg": 3.6, "village": 5.4, "domaine": 6.8}
+const SEUIL_FONDE := 1.3
+# Zones de l'interface où l'on ne dessine pas : barre du haut, avis de pause, boutons de carte.
+const INTERDITS := [Rect2(0, 0, 1600, 62), Rect2(690, 0, 220, 95), Rect2(1480, 630, 120, 270)]
+const CADRE := Rect2(6, 62, 1588, 832)
+const ECART := 4.0   # entre un dessin et sa plaque ; en dessous, la plaque buterait sur son propre dessin
 
 var terrain
 var pions          # pions.gd : leurs étiquettes passent avant les noms
 
-var _vue := []
-var _largeurs := {}     # largeur de chaque nom à sa taille, mesurée une fois
+# Rectangles déjà pris à l'écran, rangés par bandes pour ne comparer que les voisins.
+class Obstacles:
+	var lignes := {}
+	func append(r: Rect2) -> void:
+		for y in range(floori(r.position.y / 48.0), floori(r.end.y / 48.0) + 1):
+			if not lignes.has(y):
+				lignes[y] = []
+			lignes[y].append(r)
+	func append_array(rectangles: Array) -> void:
+		for r in rectangles:
+			append(r)
+	func possible(rect: Rect2, dans_le_cadre := true) -> bool:
+		if dans_le_cadre and not CADRE.encloses(rect):
+			return false
+		for y in range(floori(rect.position.y / 48.0), floori(rect.end.y / 48.0) + 1):
+			for r in lignes.get(y, []):
+				if r.intersects(rect):
+					return false
+		return true
 
-func _process(_dt: float) -> void:
-	if terrain == null:
-		return
-	var vue := [terrain.centre, terrain.zoom, pions.revision if pions != null else 0]
-	if vue != _vue:
-		_vue = vue
-		queue_redraw()
+static func seuil(n: Dictionary) -> float:
+	if n.get("fonde", false):
+		return SEUIL_FONDE
+	return SEUIL_TAILLE[clampi(n.taille, 0, 3)] if n.majeur else SEUIL_FORME.get(n.forme, 6.8)
 
-func _draw() -> void:
-	if terrain == null:
-		return
-	var police := ThemeDB.fallback_font
-	var pris: Array[Rect2] = []          # noms déjà écrits (avec une marge)
-	var occupe: Array[Rect2] = []        # interface et étiquettes des pions (sans marge)
-	occupe.append_array(INTERDITS)
-	if pions != null:
-		for z in pions.zones():
-			if z.has("boite"):
-				occupe.append(z.boite)
-		for b in pions.boites_mer():
-			occupe.append(b)
-	var ecran := Rect2(-80, -20, 1760, 940)
-	for n in Lecture.noms_de_lieux():
-		var r: int = n.rang
-		if terrain.zoom < ZOOM_RANG[r]:
-			break
-		var s: Vector2 = terrain.ecran(n.p)
-		if not ecran.has_point(s):
-			continue
-		var taille: int = TAILLE_RANG[r]
-		if not _largeurs.has(n.nom + str(taille)):
-			_largeurs[n.nom + str(taille)] = police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-		var largeur: float = _largeurs[n.nom + str(taille)]
-		# Le nom s'écrit au-dessus du lieu, pour laisser le lieu au pion qui s'y tient.
-		var o := s + Vector2(-largeur / 2.0, -15.0)
-		var boite := Rect2(o - Vector2(2, taille * 0.85), Vector2(largeur + 4, taille))
-		if not VUE.encloses(boite):
-			continue
-		var libre := true
-		for b in pris:
-			if b.intersects(boite.grow(4.0)):
-				libre = false
-				break
-		for b in occupe:
-			if b.intersects(boite):
-				libre = false
-				break
-		if not libre:
-			continue
-		pris.append(boite)
-		if terrain.zoom < 4.0:
-			draw_circle(s, 3.5 if r == 0 else 2.5, ENCRE)
-		draw_string_outline(police, o, n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 4, HALO)
-		draw_string(police, o, n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, ENCRE)
+# Le nom s'écrit un peu après le dessin pour les petits lieux, comme dans l'ancien jeu.
+static func nom_visible(n: Dictionary, zoom: float) -> bool:
+	return n.majeur or n.get("fonde", false) or zoom >= seuil(n) * 1.15
 
+# Plaque claire pour les villes ; les bourgs et villages ont leur nom écrit sur la carte.
+static func sur_plaque(n: Dictionary) -> bool:
+	return n.majeur or n.forme == "ville" or n.get("fonde", false)
+
+static func corps(n: Dictionary) -> int:
+	if n.majeur:
+		return 21 if n.capitale else (17 if n.taille >= 2 else 15)
+	return 16 if n.forme == "ville" else 14
+
+# Place la plaque (largeur × hauteur) autour du dessin : dessous, à droite, à gauche,
+# dessus. Rend le premier emplacement libre et le réserve ; Rect2() s'il n'y en a pas.
+static func placer(p: Vector2, dessin: Rect2, taille: Vector2, pris: Obstacles) -> Rect2:
+	var m := taille * 0.5
+	for o in [Vector2(p.x - m.x, dessin.end.y + ECART), Vector2(dessin.end.x + ECART, p.y - m.y),
+			Vector2(dessin.position.x - ECART - taille.x, p.y - m.y), Vector2(p.x - m.x, dessin.position.y - ECART - taille.y)]:
+		var r := Rect2(o.round(), taille)
+		if pris.possible(r.grow(2)):
+			pris.append(r.grow(2))
+			return r
+	return Rect2()
