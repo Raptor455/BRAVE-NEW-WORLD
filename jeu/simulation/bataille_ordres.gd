@@ -21,7 +21,16 @@ const FRONT := 100.0            # écart entre deux régiments côte à côte (m
 const FORMES := ["ligne", "deux_lignes", "colonne", "croissant", "coin"]
 const TENUES := ["tenir", "pousser", "repli"]
 const FEUX := ["roul", "salve", "hold"]
-const ORDRES := ["marche", "attaque", "halte", "formation", "tenue", "feu", "herisson", "creuser", "caracole", "commandement"]
+const ORDRES := ["marche", "attaque", "halte", "formation", "tenue", "feu", "herisson", "creuser", "caracole", "commandement",
+	"placer", "lancer"]
+const PLACEMENT_MAX := 12.0     # secondes de bataille jusqu'où l'on peut encore placer ses régiments
+
+# Moitié du champ où un camp place ses régiments avant le combat (m).
+static func zone_de_placement(camp: int) -> Rect2:
+	return Rect2(300.0, 1050.0, 2800.0, 900.0) if camp == 0 else Rect2(300.0, 50.0, 2800.0, 900.0)
+
+static func en_placement(inst: Dictionary) -> bool:
+	return bool(inst.get("placement", false))
 
 # Le camp (0 ou 1) d'une armée dans la bataille, -1 si elle n'y est pas.
 static func camp_de(inst: Dictionary, armee: String) -> int:
@@ -56,7 +65,13 @@ static func refus(inst: Dictionary, camp: int, d: Dictionary) -> String:
 		return "" if str(d.get("mode", "")) in [JOUEUR, "auto"] else Types.Textes.ORDRE_INCONNU
 	if not commande(inst, camp):
 		return Types.Textes.PAS_COMMANDE
-	if o == "marche" and not ((d.get("x") is float or d.get("x") is int) and (d.get("y") is float or d.get("y") is int)):
+	if o in ["placer", "lancer"] and not en_placement(inst):
+		return Types.Textes.PLACEMENT_FINI
+	if o == "lancer":
+		return ""
+	if o == "placer" and not zone_de_placement(camp).has_point(Vector2(float(d.get("x", -1.0)), float(d.get("y", -1.0)))):
+		return Types.Textes.HORS_ZONE
+	if o in ["marche", "placer"] and not ((d.get("x") is float or d.get("x") is int) and (d.get("y") is float or d.get("y") is int)):
 		return Types.Textes.ORDRE_INCONNU
 	if carres_de(inst, camp, d.get("regs", [])).is_empty():
 		return Types.Textes.AUCUN_REGIMENT
@@ -84,12 +99,19 @@ static func executer(inst: Dictionary, camp: int, d: Dictionary) -> void:
 		inst["plans_ia"] = inst.plans.duplicate()
 	if o == "commandement":
 		inst.plans[camp] = JOUEUR if d.mode == JOUEUR else str(inst.plans_ia[camp])
+		# Pris avant le premier choc : on place d'abord ses régiments, bataille arrêtée.
+		inst["placement"] = d.mode == JOUEUR and float(b.temps) < PLACEMENT_MAX
+		return
+	if o == "lancer":
+		inst["placement"] = false
 		return
 	var regs: Array = d.get("regs", []).map(func(r): return int(r))
 	var carres := carres_de(inst, camp, regs)
 	match o:
 		"marche":
 			deplacer(b, carres, Vector2(float(d.x), float(d.y)), str(d.get("forme", "")))
+		"placer":
+			placer(b, carres, Vector2(float(d.x), float(d.y)), str(d.get("forme", "")), zone_de_placement(camp))
 		"formation":
 			deplacer(b, carres, _centre(carres), str(d.forme))
 		"attaque":
@@ -128,12 +150,34 @@ static func relacher(inst: Dictionary, tick: int) -> void:
 	for camp in 2:
 		if commande(inst, camp) and int(inst.get("vu_tick", -1)) != tick:
 			inst.plans[camp] = str(inst.get("plans_ia", ["attaquer", "attaquer"])[camp])
+			inst["placement"] = false
 
 # Mène les carrés vers « but » en formation : régiments côte à côte, face au
 # sens de la marche (ou à leur face actuelle s'ils reculent ou restent sur place).
 static func deplacer(b: Dictionary, carres: Array, but: Vector2, forme: String) -> void:
+	for c in cibles(carres, but, forme):
+		c[0].veut_h = false
+		c[0].veut_creuser = false
+		c[0].ordre = R.ordre_marche(c[1].x, c[1].y, c[2])
+
+# Avant le combat : pose les carrés à leur place, dans la zone du camp, face à l'ennemi.
+static func placer(b: Dictionary, carres: Array, but: Vector2, forme: String, zone: Rect2) -> void:
+	var face := -PI / 2.0 if carres.is_empty() or int(carres[0].camp) == 0 else PI / 2.0
+	for c in cibles(carres, but, forme, face):
+		var u: Dictionary = c[0]
+		u.x = clampf(c[1].x, zone.position.x, zone.end.x)
+		u.y = clampf(c[1].y, zone.position.y, zone.end.y)
+		u.ang = face
+		u.ordre = null
+	for i in 20:
+		R.separer(b)
+
+# [carré, place (Vector2), face (angle)] de chaque carré en formation autour de but.
+# ang : face imposée (placement), sinon le sens de la marche.
+static func cibles(carres: Array, but: Vector2, forme: String, ang = null) -> Array:
+	var liste := []
 	if carres.is_empty():
-		return
+		return liste
 	var par_reg := {}
 	for u in carres:
 		if not par_reg.has(int(u.reg)):
@@ -147,6 +191,8 @@ static func deplacer(b: Dictionary, carres: Array, but: Vector2, forme: String) 
 	var vers := but - centre
 	if vers.length() > 40.0 and vers.normalized().dot(face) > -0.3:
 		face = vers.normalized()
+	if ang != null:
+		face = Vector2.from_angle(float(ang))
 	var a := face.angle()
 	var flanc := face.orthogonal()   # vers la droite du front
 	# Garder l'ordre des régiments de gauche à droite pour qu'ils ne se croisent pas.
@@ -161,9 +207,8 @@ static func deplacer(b: Dictionary, carres: Array, but: Vector2, forme: String) 
 			var pl: Array = Types.places(str(u.type))[k] if k < Types.nombre_carres(str(u.type)) else [0, 0]
 			var cible := o + flanc * float(pl[0]) * R.SQ * 1.04 + face * float(pl[1]) * (R.SQ + 4.0)
 			cible = Vector2(clampf(cible.x, 30.0, R.LARGEUR - 30.0), clampf(cible.y, 30.0, R.HAUTEUR - 30.0))
-			u.veut_h = false
-			u.veut_creuser = false
-			u.ordre = R.ordre_marche(cible.x, cible.y, a)
+			liste.append([u, cible, a])
+	return liste
 
 # Place de chaque régiment dans la formation : x le long du front, y vers l'arrière (m).
 static func emplacements(forme: String, n: int) -> Array:

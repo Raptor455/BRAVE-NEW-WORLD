@@ -9,6 +9,8 @@ const PAS_COMMANDE := "Prenez d'abord le commandement de la bataille."
 const AUCUN_REGIMENT := "Aucun régiment en état de recevoir l'ordre."
 const CIBLE := "Cette cible n'est pas un ennemi en ligne."
 const ORDRE_INCONNU := "Ordre inconnu."
+const PLACEMENT_FINI := "La bataille a commencé : les régiments ne se placent plus."
+const HORS_ZONE := "Placez vos régiments dans votre moitié du champ."
 
 const NOMS := {
 	"piquiers": "Piquiers",
