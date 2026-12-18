@@ -96,7 +96,7 @@ func _classement() -> void:
 	var gras := H.police("gras")
 	var titre := H.police("titre")
 	var w := size.x
-	var xs: Array = [6.0, 26.0, w * 0.47, w * 0.62, w * 0.72]
+	var xs: Array = [6.0, 26.0, w * 0.44, w * 0.57, w * 0.68]
 	for c in 5:
 		draw_string(gras, Vector2(xs[c], 18), T.colonnes[c], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, H.OR)
 	for i in valeurs.lignes.size():
@@ -105,7 +105,8 @@ func _classement() -> void:
 		if r.p == valeurs.get("moi", ""):
 			draw_rect(Rect2(0, y, w, RANG_CLASSEMENT - 4), Color(H.OR, 0.1))
 		elif r.p == valeurs.get("rival", ""):
-			draw_rect(Rect2(0, y, w, RANG_CLASSEMENT - 4), Color(VERT, 0.1))
+			draw_rect(Rect2(0, y, w, RANG_CLASSEMENT - 4), Color(VERT, 0.18))
+			draw_rect(Rect2(0, y + 3, 3, RANG_CLASSEMENT - 10), VERT)
 		draw_line(Vector2(0, y + RANG_CLASSEMENT - 3), Vector2(w, y + RANG_CLASSEMENT - 3), H.TRAIT)
 		var b: float = y + 22
 		draw_string(gras, Vector2(xs[0], b), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, H.PALE)
