@@ -55,8 +55,8 @@ puis 40 % des pertes du jour de chaque régiment lui sont rendues
 
 Règle nouvelle, sans équivalent dans l'ancien jeu. Le convoi ne se promène pas sur la carte : il part avec sa charge, sa date d'arrivée est fixée par la durée du trajet, et il est **jugé à cette date** :
 
-- l'armée est chez elle, ravitaillée par mer, ou sa ligne part de ce dépôt : livraison ;
-- sa ligne est coupée, ou part d'une autre ville : les chariots sont pris, la charge est perdue ;
+- l'armée est chez elle (ou en garnison), ravitaillée par mer, ou reliée à une ville amie : livraison ;
+- sa ligne est coupée : les chariots sont pris, la charge est perdue ;
 - l'armée est embarquée : le convoi attend qu'elle débarque ;
 - l'armée a disparu : la charge rentre au dépôt (s'il existe encore).
 
@@ -101,10 +101,16 @@ Les références jouent six situations sur le vrai réseau de l'ancien jeu (Norm
 - **Lu par le ravitaillement** : `Lignes.ligne_ouverte(monde, id)`, qui rend 40 % des pertes du jour.
 - **Graphe** : les tronçons de terre de `Carte`, coût en jours = km / (facteur de route × état × boue de la saison), calculé une fois par saison. Les cols fermés par la neige ne sont pas retirés.
 - **Commandes** : `lignes_depot {lieu}` (30 or, 50 rations, bourg ou ville à soi), `lignes_acheter {lieu}` (10 or les 100 rations), `lignes_convoi {lieu, armee}`, `lignes_auto {lieu, armee}` (armée "" pour arrêter).
-- **Seule l'arrivée compte** : un convoi est livré si l'armée est chez elle ou reliée à une ville amie, quelle qu'elle soit ; il est perdu si sa ligne est coupée.
+- **Seule l'arrivée compte** : un convoi est livré si l'armée est chez elle ou reliée à une ville amie, quelle qu'elle soit ; il est perdu si sa ligne est coupée. Les envois d'office s'arrêtent tant que la ligne de l'armée est coupée.
+- **Le dépôt ne fournit que ce que l'armée peut porter** (l'ancien jeu retirait la ration même à une armée pleine).
+- **Entretien impayé** : les dépôts du camp ne produisent plus jusqu'au mois suivant.
+- **Avis** rangés par camp : chacun ne voit que ses dépôts, ses convois et ses lignes.
+- **Calcul** : maîtres et sièges relevés une fois par jour ; chaque armée relève sa ligne un jour sur deux, la moitié des armées chaque jour.
 
 ## Limites
 
 - Les armées d'une compagnie n'ont pas de ville à elles : leur ligne est coupée hors des terres de leur couronne (à revoir avec les contrats).
 - Le réseau des relais (lieux isolés, verrous) attend les sites secondaires des sièges : les règles sont prêtes, il n'est pas encore relevé dans la partie.
 - Ravitaillement par mer : attend le domaine « mer ».
+- La durée d'un convoi suit le plus court chemin en km (`Carte.chemin`), la ligne le plus court en jours : ils peuvent différer.
+- Choix fait : la livraison ne demande plus que la ligne parte du dépôt expéditeur (« seule l'arrivée compte » reste la règle).

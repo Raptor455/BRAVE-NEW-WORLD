@@ -79,7 +79,13 @@ func test_ligne_coupee_affame_et_convoi_perdu() -> void:
 	var c: Dictionary = L.convois_vers(p.monde, id)[0]
 	p.jouer(int(ceil(c.arrivee - Temps.jour(p.monde))) * JOUR + JOUR)
 	verifier(L.convois_vers(p.monde, id).is_empty(), "Le convoi a été jugé à son arrivée")
-	verifier(R.vivres(p.monde, id) < 20.0, "Ligne coupée : le convoi est pris, rien n'est livré (%.1f)" % R.vivres(p.monde, id))
+	verifier(L.avis(p.monde, "fra").any(func(x): return x.texte.begins_with("Un convoi de") and x.texte.contains("est pris")),
+		"Ligne coupée : le convoi est pris")
+	verifier(L.avis(p.monde, "esp").is_empty(), "L'Espagne ne voit pas les convois français")
+	verifier(R.vivres(p.monde, id) < 20.0, "Rien n'est livré (%.1f)" % R.vivres(p.monde, id))
+	_ordre(p, "lignes_auto", {"lieu": "bayonne", "armee": id})
+	p.jouer(2 * JOUR)
+	verifier(L.convois_vers(p.monde, id).is_empty(), "Pas d'envoi d'office vers une armée coupée")
 	p.jouer(10 * JOUR)
 	verifier(R.affamee(p.monde, id), "Sans ligne ni convoi, l'armée est affamée")
 
@@ -101,6 +107,29 @@ func test_ordres_refuses() -> void:
 	_ordre(p, "lignes_depot", {"lieu": "amiens"})
 	egal(_ordre(p, "lignes_depot", {"lieu": "amiens"}), L.TEXTES["deja_depot"], "Deux dépôts au même lieu :")
 	egal(_ordre(p, "lignes_convoi", {"lieu": "amiens", "armee": 3}), L.TEXTES["mal_formee"], "Convoi mal formé :")
+	egal(_ordre(p, "lignes_auto", {"lieu": "amiens"}), L.TEXTES["mal_formee"], "Envoi d'office mal formé :")
+	egal(_ordre(p, "lignes_depot", {"lieu": "bayonne"}, "ia:fra"), "", "Dépôt à Bayonne :")
+	var id := _armee(p, "bruxelles")
+	egal(_ordre(p, "lignes_convoi", {"lieu": "amiens", "armee": id}), L.TEXTES["rien_a_porter"], "Armée pleine :")
+	p.monde.etat["lignes"]["depots"]["amiens"]["vivres"] = 5.0
+	p.monde.etat["ravitaillement"]["armees"][id]["vivres"] = 0.0
+	egal(_ordre(p, "lignes_convoi", {"lieu": "amiens", "armee": id}), L.TEXTES["vide"], "Dépôt presque vide :")
+	p.monde.etat["lignes"]["depots"]["amiens"]["vivres"] = 600.0
+	egal(_ordre(p, "lignes_acheter", {"lieu": "amiens"}), L.TEXTES["plein"], "Dépôt plein :")
+	p.monde.etat["economie"]["tresors"]["fra"] = 5.0
+	egal(_ordre(p, "lignes_depot", {"lieu": "paris"}), L.TEXTES["tresor"], "Trésor vide :")
+
+func test_depot_ne_donne_que_ce_qui_manque() -> void:
+	var p := Partie.new(1)
+	var id := _armee(p, "bruxelles")
+	_ordre(p, "lignes_depot", {"lieu": "amiens"})
+	p.jouer(2 * JOUR)
+	var stock: float = L.depot(p.monde, "amiens").vivres
+	p.jouer(JOUR)
+	var plein := R.capacite(4, true)
+	verifier(absf(R.vivres(p.monde, id) - plein) < 1e-6, "L'armée reste pleine")
+	verifier(absf(L.depot(p.monde, "amiens").vivres - minf(600.0, stock + R.depot_production(2, "Printemps") - 4.0)) < 1e-6,
+		"Le dépôt ne fournit que les 4 rations mangées (%.2f)" % L.depot(p.monde, "amiens").vivres)
 
 func test_reprise_apres_sauvegarde() -> void:
 	var suivie := Partie.new(5)

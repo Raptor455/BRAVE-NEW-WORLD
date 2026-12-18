@@ -91,12 +91,18 @@ static func pas(monde) -> void:
 	for id in e.armees.keys():
 		if not armees.has(id):
 			e.armees.erase(id)
+	var tables := {}
+	var rang := 0
 	for id in armees.keys():
-		if int(jour) % 2 == 0 or not e.armees.has(id):
+		# Un jour sur deux, la moitié des armées : le calcul ne tombe pas tout sur le même pas.
+		rang += 1
+		if (int(jour) + rang) % 2 == 0 or not e.armees.has(id):
+			if tables.is_empty():
+				tables = _tables(monde, saison)
 			var avant := String(e.armees.get(id, {}).get("etat", ""))
-			e.armees[id] = ligne_de(monde, id, saison)
+			e.armees[id] = ligne_de(monde, id, saison, tables)
 			if avant == "ouverte" and e.armees[id].etat == "coupee":
-				_avis(monde, TEXTES["ligne_coupee"] % armees[id].nom)
+				_avis(monde, armees[id].camp, TEXTES["ligne_coupee"] % armees[id].nom)
 		_apport(monde, e, id)
 	_arrivees(monde, e, jour)
 	_envois_d_office(monde, e, jour, saison)
@@ -104,8 +110,12 @@ static func pas(monde) -> void:
 		var frais := {}
 		for lieu in e.depots:
 			frais[e.depots[lieu].camp] = frais.get(e.depots[lieu].camp, 0.0) + DEPOT_ENTRETIEN
+		# Entretien impayé : les dépôts du camp ne produisent plus jusqu'au mois suivant.
 		for camp in frais:
-			Economie.payer(monde, camp, minf(frais[camp], Economie.caisse(monde, camp)))
+			var paye := Economie.payer(monde, camp, frais[camp])
+			for lieu in e.depots:
+				if e.depots[lieu].camp == camp:
+					e.depots[lieu].impaye = not paye
 
 # ---- Lu par les autres domaines et l'affichage ----
 
@@ -127,16 +137,28 @@ static func convois_vers(monde, armee: String) -> Array:
 			r.append(c[k])
 	return r
 
-static func avis(monde) -> Array:
-	return _e(monde).avis
+# Messages d'un camp seulement : chacun ne voit que ses dépôts et ses convois.
+static func avis(monde, camp: String) -> Array:
+	return _e(monde).avis.filter(func(x): return x.camp == camp)
 
 # Ligne d'une armée aujourd'hui : {etat, depuis, km}.
-static func ligne_de(monde, id: String, saison: String) -> Dictionary:
+# Maîtres et sièges de tous les lieux, relevés une fois par jour pour toutes les armées.
+static func _tables(monde, saison: String) -> Dictionary:
+	var maitres := {}
+	var assieges := {}
+	for l in _graphe(saison).lieux:
+		maitres[l] = Troupes.maitre(monde, l)
+		var s := Sieges.siege(monde, l)
+		if not s.is_empty():
+			assieges[l] = String(s.camp)
+	return {"maitres": maitres, "assieges": assieges}
+
+static func ligne_de(monde, id: String, saison: String, tables := {}) -> Dictionary:
 	var a := Troupes.armee(monde, id)
 	if a.is_empty():
 		return {"etat": "aucune"}
 	if a.get("place", false):
-		return {"etat": "aucune"}
+		return {"etat": "chez_soi"}  # armée de place : en garnison, nourrie par sa ville
 	var lieu := Marche.lieu(monde, id)
 	var pos := Marche.position(monde, id)
 	var departs := []
@@ -155,16 +177,21 @@ static func ligne_de(monde, id: String, saison: String) -> Dictionary:
 	if Troupes.maitre(monde, lieu) == a.camp:
 		return {"etat": "chez_soi"}
 	var graphe := _graphe(saison)
+	if tables.is_empty():
+		tables = _tables(monde, saison)
 	var sources := {}
 	var hostiles := {}
+	var guerre := {}
 	for l in graphe.lieux:
-		var m := Troupes.maitre(monde, l)
+		var m: String = tables.maitres[l]
 		if m == a.camp:
-			var s := Sieges.siege(monde, l)
-			if (s.is_empty() or s.camp == a.camp) and _distance(graphe.lieux[l], pos) < LIGNE_KM:
+			if tables.assieges.get(l, a.camp) == a.camp and _distance(graphe.lieux[l], pos) < LIGNE_KM:
 				sources[l] = true
-		elif m != "" and Diplomatie.en_guerre_de(monde, a.camp, m):
-			hostiles[l] = true
+		elif m != "":
+			if not guerre.has(m):
+				guerre[m] = Diplomatie.en_guerre_de(monde, a.camp, m)
+			if guerre[m]:
+				hostiles[l] = true
 	var ennemis := []
 	for o in Troupes.armees(monde):
 		var b := Troupes.armee(monde, o)
@@ -196,7 +223,7 @@ static func creer_depot(monde, lieu: String) -> void:
 	var camp := Troupes.maitre(monde, lieu)
 	Economie.payer(monde, camp, DEPOT_PRIX)
 	_e(monde).depots[lieu] = {"camp": camp, "vivres": DEPOT_DEPART, "auto": ""}
-	_avis(monde, TEXTES["depot_cree"] % _nom(lieu))
+	_avis(monde, camp, TEXTES["depot_cree"] % _nom(lieu))
 
 # Ordre sur un dépôt existant : {lieu} et, selon l'ordre, {armee}.
 static func refus_ordre_depot(monde, joueur: String, d: Dictionary) -> String:
@@ -262,9 +289,9 @@ static func _depots_du_jour(monde, e: Dictionary, saison: String) -> void:
 		var dp: Dictionary = e.depots[lieu]
 		if Troupes.maitre(monde, lieu) != dp.camp:
 			e.depots.erase(lieu)
-			_avis(monde, TEXTES["depot_perdu"] % _nom(lieu))
+			_avis(monde, dp.camp, TEXTES["depot_perdu"] % _nom(lieu))
 			continue
-		if Sieges.siege(monde, lieu).is_empty():
+		if Sieges.siege(monde, lieu).is_empty() and not dp.get("impaye", false):
 			dp.vivres = minf(Ravitaillement.depot_capacite(_taille(lieu)),
 				dp.vivres + Ravitaillement.depot_production(_taille(lieu), saison))
 
@@ -277,9 +304,9 @@ static func _apport(monde, e: Dictionary, id: String) -> void:
 	var dp := depot(monde, l.depuis)
 	var stock = dp.vivres if not dp.is_empty() and dp.camp == Troupes.armee(monde, id).camp else null
 	var r := apport_de_la_ligne(n, Ravitaillement.vivres(monde, id), INF, stock)
-	Ravitaillement.recevoir(monde, id, r.vivres - Ravitaillement.vivres(monde, id))
-	if stock != null:
-		dp.vivres = r.stock
+	var pris := Ravitaillement.recevoir(monde, id, r.vivres - Ravitaillement.vivres(monde, id))
+	if stock != null and r.stock != stock:
+		dp.vivres -= pris  # le dépôt ne fournit que ce que l'armée peut porter
 
 static func _arrivees(monde, e: Dictionary, jour: float) -> void:
 	for k in e.convois.keys():
@@ -297,13 +324,13 @@ static func _arrivees(monde, e: Dictionary, jour: float) -> void:
 				var pris := Ravitaillement.recevoir(monde, c.armee, c.charge)
 				if c.charge - pris >= CONVOI_MINIMUM and not dp.is_empty():
 					dp.vivres = minf(cap, dp.vivres + c.charge - pris)
-				_avis(monde, TEXTES["convoi_livre"] % [roundi(pris), a.nom])
+				_avis(monde, c.camp, TEXTES["convoi_livre"] % [roundi(pris), a.nom])
 			PERDU:
-				_avis(monde, TEXTES["convoi_perdu"] % [roundi(c.charge), a.nom])
+				_avis(monde, c.camp, TEXTES["convoi_perdu"] % [roundi(c.charge), a.nom])
 			RENDU:
 				if not dp.is_empty():
 					dp.vivres = minf(cap, dp.vivres + c.charge)
-				_avis(monde, TEXTES["convoi_rendu"] % [roundi(c.charge), _nom(c.depot)])
+				_avis(monde, c.camp, TEXTES["convoi_rendu"] % [roundi(c.charge), _nom(c.depot)])
 		e.convois.erase(k)
 
 static func _envois_d_office(monde, e: Dictionary, jour: float, saison: String) -> void:
@@ -315,7 +342,7 @@ static func _envois_d_office(monde, e: Dictionary, jour: float, saison: String) 
 		if a.is_empty():
 			dp.auto = ""
 			continue
-		if not Sieges.siege(monde, lieu).is_empty():
+		if not Sieges.siege(monde, lieu).is_empty() or e.armees.get(dp.auto, {}).get("etat", "") == "coupee":
 			continue
 		var pos := Marche.position(monde, dp.auto)
 		var distance := _distance(pos, _xy(lieu)) if pos.size() == 2 else 0.0
@@ -334,7 +361,7 @@ static func _partir(monde, lieu: String, armee: String, demande: float, jour: fl
 	dp.vivres -= charge
 	_e(monde).convois[monde.nouvel_id("cv")] = {"camp": dp.camp, "depot": lieu, "armee": armee, "charge": charge,
 		"arrivee": jour + _trajet(lieu, _ou(monde, armee), saison)}
-	_avis(monde, TEXTES["convoi_parti"] % [roundi(charge), _nom(lieu)])
+	_avis(monde, dp.camp, TEXTES["convoi_parti"] % [roundi(charge), _nom(lieu)])
 
 # Jours de route d'un convoi entre deux lieux par la terre, -1 sans route.
 static func _trajet(a: String, b: String, saison: String) -> float:
@@ -399,9 +426,9 @@ static func _taille(lieu: String) -> int:
 static func _nom(lieu: String) -> String:
 	return String(Carte.lieu(lieu).get("nom", lieu))
 
-static func _avis(monde, texte: String) -> void:
+static func _avis(monde, camp: String, texte: String) -> void:
 	var a: Array = _e(monde).avis
-	a.append({"jour": Temps.jour(monde), "texte": texte})
+	a.append({"jour": Temps.jour(monde), "camp": camp, "texte": texte})
 	while a.size() > AVIS_MAX:
 		a.pop_front()
 
