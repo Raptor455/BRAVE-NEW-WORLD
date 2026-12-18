@@ -7,7 +7,8 @@ extends RefCounted
 # Les règles pures sont dans colonisation_regles.gd (cahier docs/regles/colonisation.md).
 #
 # monde.etat["colonisation"] (textes, nombres, booléens, listes seulement) :
-#   etablissements  id -> {nom, x, y, camp, ville, site, port, pop, palier, grain, famine, exode, jour}
+#   etablissements  id -> {nom, x, y, camp, ville, site, port, pop, palier, grain, famine, exode, jour,
+#                   accueil {mois, n} : réfugiés reçus ce mois-là, s'il en a reçu}
 #   forts           id -> {nom, x, y, camp, niveau, garnison, vivres, jour}
 #   chantiers       armée -> {niveau, depuis (id du fort élevé ou ""), x, y, reste, total, arret}
 #   avis            [{jour, camp, texte}] derniers messages
@@ -16,8 +17,10 @@ extends RefCounted
 # revenu au premier du mois (versé après la clôture de l'économie, qui passe avant :
 # il compte dans les mouvements du mois qui s'ouvre). Les zones de contrôle viennent des lieux tenus en Amérique
 # (données de 1607, maîtres tenus par les sièges), des établissements et des forts.
-# Pas encore lus : terrain et côte en un point (carte), terres et guerres des nations
-# (fil NAT, `nation` reste null), traversée (fil MER : une armée doit déjà être en Amérique).
+# Les nations (domaine « nations ») disent pour chaque établissement s'il est sur leurs
+# terres, en guerre, cédé ou en traité : croissance, grenier, exode et refuges en tiennent compte.
+# Pas encore lus : terrain et côte en un point (carte), traversée (fil MER : une armée
+# doit déjà être en Amérique).
 
 const Regles = preload("res://simulation/colonisation_regles.gd")
 const Carte = preload("res://simulation/carte.gd")
@@ -122,6 +125,18 @@ static func sources(monde) -> Array:
 static func zone(monde, x: float, y: float) -> Dictionary:
 	return Regles.maitre(x, y, sources(monde))
 
+# Ce que la nation dont l'établissement occupe les terres en pense : null hors de leurs terres,
+# sinon {guerre, fort, cession, commerce, pression} (domaine « nations », lu par le monde
+# pour éviter une boucle de préchargement).
+static func nation(monde, id: String):
+	var v := etablissement(monde, id)
+	var fort := _fort_pres(monde, v.x, v.y, Regles.ABRI, v.camp) != ""
+	return monde.DOMAINES["nations"].nation_pour_colonie(monde, v.camp, v.x, v.y, fort)
+
+static func en_guerre(monde, id: String) -> bool:
+	var n = nation(monde, id)
+	return n is Dictionary and n.guerre
+
 static func _tries(d: Dictionary) -> Array:
 	var k := d.keys()
 	k.sort()
@@ -217,6 +232,7 @@ static func fonder(monde, camp: String, site: String) -> String:
 		"site": site, "port": bool(s.get("port", false)), "pop": pop, "palier": Regles.palier(pop),
 		"grain": 2.0 * ceili(pop / 25.0), "famine": false, "exode": false, "jour": Temps.jour(monde)}
 	_noter(monde, camp, TEXTES.fonde % [s.nom, s.nom, int(pop)])
+	monde.DOMAINES["nations"].signaler_fondation(monde, camp, s.x, s.y)
 	return id
 
 static func budget(monde, id: String) -> Dictionary:
@@ -229,13 +245,16 @@ static func _contexte_grenier(monde, id: String) -> Dictionary:
 	var voisin := false
 	for u in _tries(etablissements(monde)):
 		var w: Dictionary = etablissements(monde)[u]
-		if u != id and w.camp == v.camp and w.palier != "ville" and w.pop >= 100 and _dist(w.x, w.y, v.x, v.y) < Regles.VOISIN:
+		if u != id and w.camp == v.camp and w.palier != "ville" and w.pop >= 100 and _dist(w.x, w.y, v.x, v.y) < Regles.VOISIN \
+				and not en_guerre(monde, u):
 			voisin = true
-	return {"hiver": Temps.saison_locale(Temps.saison(monde), lat) == "Hiver", "commerce": false, "voisin": voisin}
+	var n = nation(monde, id)
+	var commerce: bool = n is Dictionary and n.commerce and not n.guerre
+	return {"hiver": Temps.saison_locale(Temps.saison(monde), lat) == "Hiver", "commerce": commerce, "voisin": voisin}
 
 static func livrer_vivres(monde, id: String) -> bool:
 	var v := etablissement(monde, id)
-	var r := Regles.livrer_vivres(v, budget(monde, id), false, Economie.caisse(monde, v.camp))
+	var r := Regles.livrer_vivres(v, budget(monde, id), en_guerre(monde, id), Economie.caisse(monde, v.camp))
 	if not r.ok or not Economie.payer(monde, v.camp, Regles.cout_vivres(v.pop)):
 		return false
 	v.grain = r.grain
@@ -244,7 +263,7 @@ static func livrer_vivres(monde, id: String) -> bool:
 
 static func accueillir(monde, id: String) -> bool:
 	var v := etablissement(monde, id)
-	if not Regles.peut_accueillir(v, false, Economie.caisse(monde, v.camp)) or not Economie.payer(monde, v.camp, Regles.ACCUEIL.or):
+	if not Regles.peut_accueillir(v, en_guerre(monde, id), Economie.caisse(monde, v.camp)) or not Economie.payer(monde, v.camp, Regles.ACCUEIL.or):
 		return false
 	v.pop += Regles.ACCUEIL.pop
 	_palier(monde, v)
@@ -253,7 +272,7 @@ static func accueillir(monde, id: String) -> bool:
 static func raison_palissade(monde, id: String) -> String:
 	var v := etablissement(monde, id)
 	var fort_voisin := _fort_pres(monde, v.x, v.y, Regles.FORT_ECARTS.chantier) != "" or _chantier_pres(monde, v.x, v.y)
-	return Regles.raison_palissade(v, false, fort_voisin, Economie.caisse(monde, v.camp))
+	return Regles.raison_palissade(v, en_guerre(monde, id), fort_voisin, Economie.caisse(monde, v.camp))
 
 static func palissade(monde, id: String) -> String:
 	var v := etablissement(monde, id)
@@ -350,7 +369,7 @@ static func _croissance(monde) -> void:
 			if u != id and et[u].palier != "ville" and _dist(et[u].x, et[u].y, v.x, v.y) < VOISINS:
 				voisins += 1
 		var taux := Regles.taux_croissance({"terrain": "plaine", "latitude": Carte.lon_lat(v.x, v.y)[1],
-			"site": v.site != "", "cote": v.port, "voisins": voisins, "famine": v.famine, "atelier": false, "nation": null})
+			"site": v.site != "", "cote": v.port, "voisins": voisins, "famine": v.famine, "atelier": false, "nation": nation(monde, id)})
 		var menace := false
 		for a in _armees_pres(monde, v.x, v.y, MENACE):
 			menace = menace or _hostiles(monde, a.camp, v.camp)
@@ -424,18 +443,48 @@ static func _chantiers(monde) -> void:
 		else:
 			_nouveau_fort(monde, a.camp, c.x, c.y, c.niveau, a.get("nom", armee))
 
+# Village gardé de la même puissance, à 45 km au plus, qui a encore des places ce mois-ci.
+static func _refuge(monde, id: String, guerres: Dictionary, mois: int) -> Dictionary:
+	var et := etablissements(monde)
+	var v: Dictionary = et[id]
+	var candidats := []
+	for u in _tries(et):
+		var w: Dictionary = et[u]
+		if u == id or w.camp != v.camp or w.palier == "ville" or guerres.get(u, false):
+			continue
+		var f := _fort_pres(monde, w.x, w.y, Regles.ABRI, v.camp)
+		var acc: Dictionary = w.get("accueil", {})
+		candidats.append({"id": u, "km": _dist(w.x, w.y, v.x, v.y), "fort": forts(monde)[f].niveau if f != "" else "",
+			"deja": float(acc.get("n", 0.0)) if acc.get("mois", -1) == mois else 0.0})
+	return Regles.choisir_refuge(candidats)
+
 static func _mois(monde) -> void:
 	var et := etablissements(monde)
 	var ids := _tries(et)
 	var budgets := {}
+	var guerres := {}
 	for id in ids:
 		budgets[id] = budget(monde, id)
+		guerres[id] = en_guerre(monde, id)
+	var mois := int(Temps.jour(monde) / 30.0)
 	var revenus := {}
 	for id in ids:
 		var v: Dictionary = et[id]
 		if v.palier != "ville":
 			var fort := _fort_pres(monde, v.x, v.y, Regles.ABRI, v.camp) != ""
-			var r := Regles.bilan_mois(v, budgets[id], false, fort, -1.0)
+			var abri := {"id": "", "places": -1.0}
+			if guerres[id] and not fort:
+				abri = _refuge(monde, id, guerres, mois)
+			var r := Regles.bilan_mois(v, budgets[id], guerres[id], fort, abri.places)
+			if r.exode and r.accueillis > 0:
+				var u: Dictionary = et[abri.id]
+				u.pop += r.accueillis
+				var acc: Dictionary = u.get("accueil", {})
+				var deja: float = float(acc.get("n", 0.0)) if acc.get("mois", -1) == mois else 0.0
+				u.accueil = {"mois": mois, "n": deja + r.accueillis}
+				_palier(monde, u)
+			if r.exode and not v.exode:
+				_noter(monde, v.camp, TEXTES.exode % [v.nom, int(v.pop - r.pop)])
 			if r.famine and not v.famine:
 				_noter(monde, v.camp, TEXTES.disette % v.nom)
 			v.pop = r.pop
