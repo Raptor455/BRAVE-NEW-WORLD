@@ -34,6 +34,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-COM · Commerce, zones et routes | `commerce.gd` (simulation, commandes), `test_commerce.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
+| AF-10 · Ambiance de la carte | `jeu/affichage/calques/35_ambiance.gd`, `lecture_ambiance.gd`, `jeu/simulation/exploration.gd`, `test_exploration.gd`, `test_affichage_ambiance.gd` | `claude/project-thread-w61b31` | Claude | en relecture |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

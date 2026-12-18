@@ -6,6 +6,7 @@ const T := {
 	"carte_absente": "La carte de 1607 manque à cette copie.\nPréparez les données avec node outils/geographie.cjs puis node outils/terroirs.cjs.",
 	"sans_compagnie": "Aucune compagnie",
 	"tresor_inconnu": "— or",
+	"chariot_vivres": "%d vivres",
 	"tresor_aide": "Trésor : il s'affichera quand l'économie sera branchée.",
 	"date_aide": "Date de la partie. Un jour passe en %s s à cette vitesse.",
 	"pause": "Pause",
