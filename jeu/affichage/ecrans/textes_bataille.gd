@@ -32,7 +32,8 @@ const T := {
 	"groupe_pris": "Groupe %d enregistré.",
 	"groupe_libre": "Groupe %d libéré.",
 	"rapport_suite": "Le résultat est appliqué à la campagne. Entrée ou Échap pour revenir à la carte.",
-	"conseil_titre": "Bataille de %s",
+	"conseil_titre": "Bataille %s",
+	"bataille_rase": "Bataille en rase campagne",
 	"conseil_attaque": "Vos troupes attaquent. En face : %s. Terrain : %s.",
 	"conseil_defend": "%s attaque vos troupes. Terrain : %s.",
 	"conseil_presence": "Hommes en présence",
@@ -60,4 +61,21 @@ const T := {
 	"suite_rendue": "Battue, %s se rend.",
 	"suite_aneantie": "Sans refuge, %s est anéantie.",
 	"suite_retraite": "Retraite avant le combat.",
+	"registre": "Registre des combats",
+	"registre_en_cours": "En cours",
+	"registre_ligne_en_cours": "%s : %s contre %s",
+	"registre_archives": "Rapports",
+	"registre_vide": "Aucune bataille livrée pour l'instant.",
+	"registre_ouvrir": "Ouvrir le rapport",
+	"registre_vainqueur": "Victoire de %s",
+	"registre_nulle": "Sans vainqueur",
+	"registre_sans_lieu": "en rase campagne",
+	"plus_ancien": "‹ Plus ancien",
+	"plus_ancien_aide": "Rapport précédent (←)",
+	"plus_recent": "Plus récent ›",
+	"plus_recent_aide": "Rapport suivant (→)",
 }
+
+# « de Reims », « d'Amiens » : le complément du nom d'une bataille.
+static func de(nom: String) -> String:
+	return ("d'" if nom.length() > 0 and "AEIOUYÉÈÊÎÔH".contains(nom[0].to_upper()) else "de ") + nom

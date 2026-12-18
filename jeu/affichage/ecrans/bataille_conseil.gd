@@ -9,7 +9,8 @@ extends Panel
 
 const LectureBataille = preload("res://affichage/lecture_bataille.gd")
 const Interface = preload("res://affichage/interface.gd")
-const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
+const TextesB = preload("res://affichage/ecrans/textes_bataille.gd")
+const TB = TextesB.T
 
 const CUIR := Color("2a1c12")
 const OR := Color("c9a24a")
@@ -34,7 +35,7 @@ func _ready() -> void:
 	_c = LectureBataille.conseil(ecran._monde(), inst, moi)
 	var autre: String = ecran.nom_du_camp(1 - moi)
 	_ligne(TB.conseil, 15, OR, 14)
-	_ligne(TB.conseil_titre % ecran._lieu if ecran._lieu != "" else TB.conseil, 26, OR, 34)
+	_ligne(TB.conseil_titre % TextesB.de(ecran._lieu) if ecran._lieu != "" else TB.bataille_rase, 26, OR, 34)
 	_ligne(_c.date, 15, PAPIER, 70)
 	_ligne((TB.conseil_attaque % [autre, _c.nature]) if _c.attaque else (TB.conseil_defend % [autre, _c.nature]), 18, PAPIER, 94)
 	for i in 2:
