@@ -14,11 +14,16 @@ const T := {
 			["Molette  +  −", "Rapprocher, éloigner"],
 			["A", "Vue de l'Europe"],
 			["M", "Cartes et vues"],
+			["V", "Routes"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
 			["Clic", "Choisir armée ou flotte"],
-			["Clic droit", "L'envoyer là"],
+			["Clic droit", "Tracer la marche"],
+			["Entrée", "Confirmer la marche"],
+			["Q", "Marche forcée"],
+			["H", "Halte"],
+			["F", "Suivre l'armée"],
 			["B", "Bataille en cours"],
 		]],
 		["Les fenêtres", [

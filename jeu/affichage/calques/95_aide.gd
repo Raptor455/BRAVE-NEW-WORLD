@@ -6,7 +6,7 @@ extends Node2D
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_aide.gd").T
-const CADRE := Rect2(330, 150, 940, 560)
+const CADRE := Rect2(330, 92, 940, 610)
 
 var ouverte := false
 
@@ -49,9 +49,11 @@ func _draw() -> void:
 	draw_string(titre, CADRE.position + Vector2(40, 56), T.titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, H.IVOIRE)
 	H.filet(self, CADRE.position + Vector2(40, 76), CADRE.size.x - 80)
 	var colonnes: Array = T.colonnes
+	var hauts := [CADRE.position.y + 116, CADRE.position.y + 116]   # bas de chaque colonne
 	for i in colonnes.size():
 		var x: float = CADRE.position.x + 40 + (i % 2) * 450
-		var y: float = CADRE.position.y + 116 + int(i / 2.0) * 210
+		var y: float = hauts[i % 2]
+		hauts[i % 2] = y + 30 + colonnes[i][1].size() * 32 + 26
 		draw_string(gras, Vector2(x, y), str(colonnes[i][0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, H.OR)
 		for k in colonnes[i][1].size():
 			var l: Array = colonnes[i][1][k]
