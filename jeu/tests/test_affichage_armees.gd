@@ -81,12 +81,16 @@ func test_calque_suit_la_partie() -> void:
 	egal(c.vus[id].p, depart, "Le dessin ne saute pas à la lecture :")
 	verifier(c.vus[id].cible != depart, "La cible suit la simulation")
 	verifier(c.vus[id].allure > 0.0, "L'allure observée règle le glissement")
-	c.zones_clic = [[Rect2(0, 0, 50, 50), "x", "esp", "Autre"], [Rect2(10, 10, 50, 50), id, camp, "Moi"]]
+	c.zones_clic = [[Rect2(0, 0, 50, 50), "x", "esp", "Autre", true], [Rect2(10, 10, 50, 50), id, camp, "Moi", true],
+		[Rect2(100, 100, 20, 20), "c9", camp, "Compagnie sans armée", false]]
+	egal(c.pion_sous(Vector2(105, 105)), "", "Une compagnie sans armée ne se choisit pas :")
 	egal(c.pion_sous(Vector2(20, 20)), id, "La dernière dessinée est cliquée d'abord :")
 	egal(c.pion_sous(Vector2(5, 5), camp), "", "Seulement les armées du camp demandé :")
 	egal(c.clic(Vector2(20, 20), false), true, "Clic gauche sur son armée : pris par le calque :")
 	egal(c.choisi, id, "Armée choisie :")
 	egal(c.clic(Vector2(20, 20), true), false, "Clic droit laissé aux ordres :")
+	egal(c.clic(Vector2(300, 300), false), false, "Clic dans le vide laissé à la scène :")
+	egal(c.choisi, "", "Clic dans le vide : plus rien de choisi :")
 	c.free()
 
 func test_lot_windows_embarque_le_dessin() -> void:

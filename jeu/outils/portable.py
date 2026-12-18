@@ -42,6 +42,8 @@ def creer(args):
     for planche in sorted((src / "art_militaire").glob("*.png")):
         if planche.stem.split("-")[-1] in FIGURINES:
             shutil.copyfile(planche, projet / "art_militaire" / planche.name)
+    if len(list((projet / "art_militaire").iterdir())) < 4 * len(FIGURINES):
+        raise ValueError("Planches de figurines incomplètes dans art_militaire/")
     # Nouvelle architecture : simulation, commandes et affichage, avec leurs sous-dossiers.
     for dossier in ("simulation", "commandes", "affichage"):
         if (src / dossier).is_dir():
