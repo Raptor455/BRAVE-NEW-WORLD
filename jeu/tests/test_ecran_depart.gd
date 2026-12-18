@@ -81,3 +81,20 @@ func test_ancienne_sauvegarde_en_normal() -> void:
 	egal(pilote.envoyer("choisir_difficulte", {"niveau": "facile"}), "", "Choix accepté :")
 	egal(ReglesDepart.difficulte(pilote.partie.monde), "facile", "Difficulté posée :")
 	verifier(pilote.envoyer("choisir_difficulte", {"niveau": "extreme"}) != "", "Niveau inconnu refusé")
+
+# Difficulté (V250, DIFF.ai) : l'ordinateur perçoit −20 % en facile, +25 % en
+# difficile ; la couronne du joueur garde ses recettes.
+func test_difficulte_et_recettes() -> void:
+	const Economie = preload("res://simulation/economie.gd")
+	var pilote := Pilote.new(1607)
+	pilote.commencer("couronne", "fra", "normal")
+	var esp: int = Economie.budget(pilote.partie.monde, "esp").recettes
+	var fra: int = Economie.budget(pilote.partie.monde, "fra").recettes
+	verifier(esp > 0, "L'Espagne a des recettes")
+	pilote.envoyer("choisir_difficulte", {"niveau": "difficile"})
+	var esp_d: int = Economie.budget(pilote.partie.monde, "esp").recettes
+	verifier(absi(esp_d - roundi(esp * 1.25)) <= 1, "Difficile : %d contre %d" % [esp_d, esp])
+	egal(Economie.budget(pilote.partie.monde, "fra").recettes, fra, "France du joueur inchangée :")
+	pilote.envoyer("choisir_difficulte", {"niveau": "facile"})
+	var esp_f: int = Economie.budget(pilote.partie.monde, "esp").recettes
+	verifier(absi(esp_f - roundi(esp * 0.8)) <= 1, "Facile : %d contre %d" % [esp_f, esp])
