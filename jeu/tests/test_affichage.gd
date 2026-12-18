@@ -53,10 +53,14 @@ func test_lecture_sans_ecriture() -> void:
 	Lecture.date(p.partie.monde)
 	Lecture.compagnie_du_joueur(p.partie.monde, p.joueur)
 	egal(p.partie.vers_dict(), avant, "État après lecture :")
-	egal(pions.size(), 1, "Pions :")
-	if pions.size() == 1:
-		egal(pions[0].lieu, "Amiens", "Lieu du pion :")
-		verifier(pions[0].p.distance_to(Lecture.vers_carte(2.3, 49.89)) < 1e-3, "Position du pion à Amiens")
+	var miens := pions.filter(func(x): return x.joueur == p.joueur)
+	egal(miens.size(), 1, "Pions du joueur :")
+	if miens.size() == 1:
+		egal(miens[0].nom, "Compagnie de Picardie", "Nom du pion :")
+		verifier(miens[0].p.distance_to(Lecture.vers_carte(2.3, 49.89)) < 1e-3, "Position du pion à Amiens")
+	verifier(pions.size() > 10, "Les armées de 1607 manquent sur la carte : %d pions" % pions.size())
+	for x in pions:
+		verifier(x.genre != "armee" or not Lecture.Troupes.armee(p.partie.monde, x.id).get("place", false), "Garnison dessinée : %s" % x.id)
 
 func test_projection_comme_la_carte() -> void:
 	# Madrid dans reperes.json (fabriqué par geographie.cjs) : [-544.5, 938.486].
@@ -104,3 +108,34 @@ func test_levee_par_formulaire() -> void:
 	egal(p.lever_compagnie({"nom": "", "couleurs": ["#000000", "#ffffff"], "lieu": "paris"}) != "", true, "Nom vide refusé :")
 	egal(p.lever_compagnie({"nom": "Bande du Vexin", "couleurs": ["#7a1f1f", "#f2d16b"], "lieu": "paris"}), "", "Levée :")
 	egal(Lecture.compagnie_du_joueur(p.partie.monde, p.joueur).get("lieu"), "paris", "Compagnie appliquée en pause :")
+
+func test_barre_et_ecrans_lisent_l_etat() -> void:
+	var p := Pilote.new(9)
+	p.demarrer()
+	var m = p.partie.monde
+	var camp := Lecture.camp_du_joueur(m, p.joueur)
+	verifier(camp != "", "Camp du joueur introuvable")
+	var avant: Dictionary = p.partie.vers_dict()
+	var t := Lecture.tresor(m, camp)
+	egal(t.get("or"), Lecture.Economie.caisse(m, camp), "Or de la barre :")
+	var armees := Lecture.armees_du_camp(m, camp)
+	egal(armees.size(), 1, "Armées de la compagnie :")
+	if armees.size() == 1:
+		egal(armees[0].ou, "Amiens", "Lieu de l'armée :")
+	var n := Lecture.nouvelles(m, camp)
+	verifier(not n.is_empty(), "Journal vide après la levée")
+	for i in range(1, n.size()):
+		verifier(n[i - 1].jour >= n[i].jour, "Journal pas dans l'ordre")
+	egal(p.partie.vers_dict(), avant, "État après lecture :")
+	egal(Interface.nombre(1234567.4), "1\u202f234\u202f567", "Milliers :")
+	egal(Interface.nombre(-85.0), "-85", "Négatif :")
+
+func test_noms_de_lieux() -> void:
+	var noms := Lecture.noms_de_lieux()
+	verifier(noms.size() > 500, "Trop peu de noms : %d" % noms.size())
+	for i in range(1, noms.size()):
+		verifier(noms[i - 1].rang <= noms[i].rang, "Noms pas triés par rang")
+		if noms[i - 1].rang > noms[i].rang:
+			break
+	var paris := noms.filter(func(x): return x.nom == "Paris")
+	verifier(paris.size() == 1 and paris[0].rang == 0, "Paris doit être écrit à tout zoom")
