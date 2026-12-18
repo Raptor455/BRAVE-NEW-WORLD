@@ -24,6 +24,7 @@ var pions := Pions.new()
 var noms := Noms.new()
 var interface := Interface.new()
 var _glisse := false
+var _appui := Vector2.INF   # où le bouton gauche a été pressé (un clic, pas un glissé)
 var _pions_lus := -1000
 var _compagnie_vue := ""   # dernière compagnie du joueur sur laquelle la carte s'est centrée
 var calque := CanvasLayer.new()
@@ -87,12 +88,15 @@ func rafraichir() -> void:
 		"vitesse": pilote.vitesse(),
 		"secondes_par_jour": pilote.secondes_par_jour(),
 	})
+	# L'avis du bas passe à droite du volet d'un écran ouvert.
+	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0
 	# Les pions se relisent quatre fois par seconde : la marche est lente à l'écran.
 	var t := Time.get_ticks_msec()
 	if t >= _pions_lus + 250 or camp != pions.camp:
 		_pions_lus = t
 		pions.camp = camp
 		pions.montrer(Lecture.pions(monde))
+		pions.montrer_mer(Lecture.flottes(monde), Lecture.tempetes(monde))
 	# Centrer la carte sur la compagnie du joueur quand elle apparaît.
 	var id := str(c.get("id", ""))
 	if id != _compagnie_vue:
@@ -193,6 +197,39 @@ func _unhandled_input(e: InputEvent) -> void:
 		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_glisse = e.pressed
+		if e.pressed:
+			_appui = e.position
+		elif _appui.distance_to(e.position) < 6.0:
+			cliquer(e.position, false)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		cliquer(e.position, true)
 	elif e is InputEventMouseMotion and _glisse:
 		terrain.centre -= e.relative / terrain.zoom
 		terrain.ajuster()
+
+# Seul point d'entrée des clics sur la carte. Clic gauche : choisir une armée
+# ou une flotte du joueur (ou rien). Clic droit : l'envoyer là, une flotte vers
+# le port proche ou le point en mer, une armée vers le lieu proche.
+func cliquer(s: Vector2, droit: bool) -> void:
+	var monde = pilote.partie.monde
+	if not droit:
+		pions.choisir(pions.pion_sous(s, pions.camp) if pions.camp != "" else "")
+		return
+	var id := pions.choisi
+	if id == "":
+		return
+	var p := terrain.carte(s)
+	var rayon := 24.0 / terrain.zoom
+	var r := ""
+	var vers := ""
+	if not Lecture.Mer.flotte(monde, id).is_empty():
+		var but := Lecture.but_en_mer(p, rayon)
+		vers = Lecture.lieu(str(but.get("port", ""))).get("nom", T.en_mer)
+		r = pilote.essayer("mer_naviguer", but.merged({"flotte": id}))
+	else:
+		var l := Lecture.lieu_proche(p, rayon)
+		if l == "":
+			return
+		vers = Lecture.lieu(l).nom
+		r = pilote.essayer("marcher", {"armee": id, "vers": l})
+	interface.annoncer(T.refus % r if r != "" else T.ordre_donne % vers)

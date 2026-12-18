@@ -221,7 +221,7 @@ static func capacite(navires: Dictionary, types: Dictionary) -> int:
 			c += int(navires.get(k, 0)) * types[k].cap
 	return int(floor(c))
 
-# Or par jour ; moitié prix à l'abri du port.
+# Or par mois (navires.json, « entretien ») ; moitié prix à l'abri du port.
 static func entretien(navires: Dictionary, types: Dictionary, abri: bool) -> float:
 	var u := 0.0
 	for k in types:
