@@ -94,3 +94,54 @@ func test_genres_et_etablissement() -> void:
 		egal(f.id, "quebec", "Site de l'établissement %s :" % id)
 		egal(f.maitre, "fra", "Fondé par la France (%s) :" % id)
 		egal(f.genre, "etablissement", "Genre (%s) :" % id)
+
+# Mode pays (chantier O1) : la couronne lève un régiment et tient un dépôt depuis la fiche.
+func test_couronne_leve_et_tient_un_depot() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	monde.etat.diplomatie.maitres["fra"] = p.joueur
+	p.mode = "couronne"
+	verifier(not LL.Troupes.ordinateur(monde, "fra"), "La France tenue par le joueur n'est plus à l'ordinateur")
+	verifier(LL.Troupes.commande_par(monde, p.joueur, "fra"), "Le joueur commande la France")
+	var f := Fiche.new()
+	f.pilote = p
+	f.lieu = "paris"
+	f.rafraichir()
+	var cles: Array = f.actions().map(func(x): return x.cle)
+	verifier("lever_regiment" in cles and "depot" in cles, "Paris : lever et dépôt proposés (%s)" % [cles])
+	var lever: Dictionary = f.actions()[cles.find("lever_regiment")]
+	egal(f.agir(lever), "", "Ouvrir la liste des régiments :")
+	var types: Array = f.actions()
+	egal(types.size(), LL.types_levables("fra").size() + 1, "Un bouton par type, plus Retour :")
+	egal(types[0].refus, "", "Levée acceptée :")
+	egal(f.agir(types[0]), "", "Lever :")
+	p.partie.jouer(1)
+	egal(str(LL.Troupes.levee(monde, "paris").get("type", "")), types[0].donnees.type, "Levée en cours à Paris :")
+	egal(f.menu, "", "La liste se referme après l'ordre :")
+	f.rafraichir()
+	verifier(not f.actions().any(func(x): return x.cle == "lever_regiment"), "Une levée à la fois par ville")
+	var depot: Dictionary = f.actions().filter(func(x): return x.cle == "depot")[0]
+	egal(f.agir(depot), "", "Établir un dépôt :")
+	p.partie.jouer(1)
+	f.rafraichir()
+	verifier(not LL.Lignes.depot(monde, "paris").is_empty(), "Dépôt établi à Paris")
+	verifier(f.actions().any(func(x): return x.cle == "acheter"), "Acheter des rations proposé")
+	verifier(Fiche.texte(f.fiche).contains("rations"), "La fiche montre le dépôt")
+	f.free()
+
+# Un siège à soi : assaut, reddition, travaux (liste), sort (liste), lever.
+func test_conduite_du_siege() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	var camp := Lecture.camp_du_joueur(monde, p.joueur, p.mode)
+	Sieges._e(monde).places["reims"] = {"camp": camp, "jours": 2.0, "besoin": 15, "travaux": {},
+		"breche": false, "bombardement": 0.0, "negocie": -10, "sort": "epargner"}
+	var f := _fiche(p, "reims")
+	var cles: Array = f.actions.map(func(x): return x.cle)
+	for k in ["assaut", "negocier", "travaux", "sort", "lever"]:
+		verifier(k in cles, "Action %s proposée (%s)" % [k, cles])
+	var travaux: Dictionary = f.actions[cles.find("travaux")]
+	egal(travaux.choix.size(), Sieges.CHANTIERS.size(), "Un choix par chantier :")
+	var sort: Dictionary = f.actions[cles.find("sort")]
+	egal(sort.choix.filter(func(x): return x.refus == "-").map(func(x): return x.donnees.sort), ["epargner"], "Sort déjà choisi grisé :")
+	verifier(Fiche.texte(f).contains("clémence"), "La fiche dit le sort de la place")

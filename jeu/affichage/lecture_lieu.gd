@@ -14,6 +14,9 @@ const Marche = preload("res://simulation/marche.gd")
 const Ravitaillement = preload("res://simulation/ravitaillement.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Colonisation = preload("res://simulation/colonisation.gd")
+const Lignes = preload("res://simulation/lignes.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+const TRegles = preload("res://simulation/troupes_regles.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Commande = preload("res://commandes/commande.gd")
 const Registre = preload("res://commandes/registre.gd")
@@ -64,7 +67,9 @@ static func employeur(monde, camp: String) -> String:
 
 # Fiche prête à dessiner : {id, nom, genre, province, maitre, maitre_nom, a_moi,
 # hostile, garnison, garnison_pleine, fort (-1 inconnu), marche {rations, jour, saison},
-# ordre (-1 sans), siege {}, armee, ici, km, jours, refus_marche, actions [{cle, texte, refus, type, donnees}]}.
+# ordre (-1 sans), siege {}, levee {}, depot {}, armee, ici, km, jours, refus_marche,
+# actions [{cle, refus, type, donnees, n?, choix?}]}. Une action à « choix » ouvre
+# une liste d'actions (types de régiment, chantiers de siège, sort de la ville).
 static func fiche(monde, joueur: String, camp: String, id: String, choisie := "") -> Dictionary:
 	var etab := etablissement(monde, id)
 	var site := str(etab.get("site", id))
@@ -90,6 +95,7 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	f["hostile"] = maitre != "" and pour != "" and pour != maitre \
 		and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 	_armee(monde, joueur, camp, f, armee_du_joueur(monde, camp, choisie))
+	_place(monde, joueur, camp, f, l)
 	return f
 
 static func _genre(l: Dictionary, etab: Dictionary) -> String:
@@ -132,9 +138,70 @@ static func _armee(monde, joueur: String, camp: String, f: Dictionary, armee: St
 		var n := nombre_d_offres(monde, camp)
 		f.actions.append({"cle": "contrats", "n": n, "type": "", "donnees": {}, "refus": "" if n > 0 else "-"})
 	if not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]:
-		for k in ["assaut", "lever"]:
-			var d := {"lieu": f.id}
-			f.actions.append({"cle": k, "type": "siege_" + k, "donnees": d, "refus": _refus(monde, joueur, "siege_" + k, d)})
+		_siege(monde, joueur, f)
+
+# Conduite du siège (commandement150.cjs:367-370) : assaut, reddition, travaux, sort, lever.
+static func _siege(monde, joueur: String, f: Dictionary) -> void:
+	for k in ["assaut", "negocier"]:
+		f.actions.append(_ordre(monde, joueur, k, "siege_" + k, {"lieu": f.id}))
+	var travaux := []
+	for k in Sieges.CHANTIERS:
+		travaux.append(_ordre(monde, joueur, "chantier_" + k, "siege_travaux", {"lieu": f.id, "chantier": k}))
+	f.actions.append(_menu("travaux", travaux))
+	var sorts := []
+	for k in Sieges.SORTS:
+		var a := _ordre(monde, joueur, "sort_" + k, "siege_sort", {"lieu": f.id, "sort": k})
+		if str(f.siege.get("sort", "")) == k:
+			a.refus = "-"
+		sorts.append(a)
+	f.actions.append(_menu("sort", sorts))
+	f.actions.append(_ordre(monde, joueur, "lever", "siege_lever", {"lieu": f.id}))
+
+# Ce que la couronne fait dans une ville qu'elle tient : lever des régiments
+# (une file par ville, outils/commandement150.cjs:314-324) et tenir un dépôt de
+# vivres (couronnes.gd:448). Une compagnie ne lève pas et n'a pas de dépôt.
+static func _place(monde, joueur: String, camp: String, f: Dictionary, l: Dictionary) -> void:
+	f["levee"] = Troupes.levee(monde, f.id).duplicate()
+	f["depot"] = Lignes.depot(monde, f.id).duplicate()
+	if str(f.depot.get("auto", "")) != "":
+		f.depot["auto_nom"] = str(Troupes.armee(monde, str(f.depot.auto)).get("nom", f.depot.auto))
+	if f.levee.has("type"):
+		f.levee["nom"] = str(TRegles.type_de(str(f.levee.type)).get("nom", f.levee.type))
+	if not Compagnie.fiche(monde, camp).is_empty() or not f.a_moi or int(l.get("taille", 0)) < 1:
+		return
+	if f.levee.is_empty():
+		var types := []
+		for t in types_levables(camp):
+			var u := TRegles.type_de(t)
+			var a := _ordre(monde, joueur, "lever_type", "lever_regiment", {"camp": camp, "lieu": f.id, "type": t})
+			a["n"] = [u.nom, u.prix, u.jours_de_levee]
+			types.append(a)
+		f.actions.append(_menu("lever_regiment", types))
+	if f.depot.is_empty():
+		f.actions.append(_ordre(monde, joueur, "depot", "lignes_depot", {"lieu": f.id}))
+		return
+	f.actions.append(_ordre(monde, joueur, "acheter", "lignes_acheter", {"lieu": f.id}))
+	if f.armee != "":
+		var c := _ordre(monde, joueur, "convoi", "lignes_convoi", {"lieu": f.id, "armee": f.armee})
+		c["n"] = f.armee_nom
+		f.actions.append(c)
+		var auto: bool = str(f.depot.get("auto", "")) == f.armee
+		var o := _ordre(monde, joueur, "auto_non" if auto else "auto", "lignes_auto", {"lieu": f.id, "armee": "" if auto else f.armee})
+		o["n"] = f.armee_nom
+		f.actions.append(o)
+
+# Régiments qu'une couronne lève : ceux de son armée type (effectifs.json), la France à défaut.
+static func types_levables(camp: String) -> Array:
+	var types: Dictionary = TRegles.effectifs().get("armees_types", {})
+	return types.get(camp, types.get("fra", {})).get("composition", {}).keys()
+
+static func _ordre(monde, joueur: String, cle: String, type: String, d: Dictionary) -> Dictionary:
+	return {"cle": cle, "type": type, "donnees": d, "refus": _refus(monde, joueur, type, d)}
+
+# Une action qui ouvre une liste : grisée si aucun choix n'est possible.
+static func _menu(cle: String, choix: Array) -> Dictionary:
+	return {"cle": cle, "type": "", "donnees": {}, "choix": choix,
+		"refus": "" if choix.any(func(a): return a.refus == "") else "-"}
 
 static var _offres := [null, "", -1, 0]
 

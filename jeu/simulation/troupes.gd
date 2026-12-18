@@ -125,11 +125,19 @@ static func commande_par(monde, joueur: String, camp: String) -> bool:
 		return false
 	if joueur == "ia:" + camp:
 		return ordinateur(monde, camp)
+	# Une couronne tenue par un joueur (mode pays) : la diplomatie en garde le maître.
+	if _maitre_humain(monde, camp) == joueur:
+		return true
 	var c: Dictionary = monde.DOMAINES["compagnie"].fiche(monde, camp)
 	return not c.is_empty() and c.joueur == joueur
 
 static func ordinateur(monde, camp: String) -> bool:
-	return monde.DOMAINES["compagnie"].fiche(monde, camp).is_empty()
+	return monde.DOMAINES["compagnie"].fiche(monde, camp).is_empty() and _maitre_humain(monde, camp) == ""
+
+# Joueur qui tient cette couronne (mode pays), "" si c'est l'ordinateur.
+static func _maitre_humain(monde, camp: String) -> String:
+	var j := str(monde.etat.get("diplomatie", {}).get("maitres", {}).get(camp, ""))
+	return "" if j == "ia" else j
 
 # ---- Appelées par les autres domaines (ravitaillement, bataille, économie) ----
 
