@@ -9,4 +9,6 @@ const TYPES := {
 	"mer_debarquer": preload("res://commandes/mer/debarquer.gd"),
 	"mer_etablir_route": preload("res://commandes/mer/etablir_route.gd"),
 	"mer_acheter": preload("res://commandes/mer/acheter.gd"),
+	"mer_poursuivre": preload("res://commandes/mer/poursuivre.gd"),
+	"mer_rencontre": preload("res://commandes/mer/rencontre.gd"),
 }

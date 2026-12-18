@@ -20,6 +20,7 @@ const Grille = preload("res://simulation/mer_grille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const Combat = preload("res://simulation/mer_combat.gd")
 
 # Types de navires (table SHIP du bloc 019) : vitesse ancienne, places, entretien, guerre.
 const NAVIRES := {
@@ -92,11 +93,13 @@ static func preparer(monde) -> void:
 	for r in Donnees.lire("lieux").get("liaisons_maritimes", []):
 		if not Grille.mouillage(r[0]).is_empty() and not Grille.mouillage(r[1]).is_empty():
 			_ajouter_route(monde, String(r[0]), String(r[1]))
+	Combat.verifier(monde)
 
 static func verifier_donnees(monde) -> String:
 	var e = monde.etat.get("mer")
 	if not (e is Dictionary and e.get("flottes") is Dictionary):
 		preparer(monde)
+	Combat.verifier(monde)
 	return ""
 
 # Nouvelle flotte au mouillage d'un port ; rend son identifiant ("" sans mouillage).
@@ -140,6 +143,7 @@ static func pas(monde) -> void:
 		for id in _ids(e.flottes):
 			if flotte(monde, id).navires.is_empty():
 				_sombrer(monde, id)
+	Combat.pas(monde)
 
 static func _ids(d: Dictionary) -> Array:
 	var ids := d.keys()
@@ -253,8 +257,13 @@ static func _tempetes(monde, mois: int) -> void:
 # même part que les places disparues. Rend le nombre de navires perdus.
 static func couler(monde, id: String, fraction: float) -> int:
 	var f := flotte(monde, id)
+	return retirer(monde, id, Regles.pertes(f.navires, NAVIRES, fraction, func(): return monde.hasard.reel()))
+
+# Retire des navires {type: nombre} (tempête, bataille) ; les troupes à bord perdent la même
+# part que les places disparues. Rend le nombre de navires retirés.
+static func retirer(monde, id: String, perdus: Dictionary) -> int:
+	var f := flotte(monde, id)
 	var avant := Regles.capacite(f.navires, NAVIRES)
-	var perdus := Regles.pertes(f.navires, NAVIRES, fraction, func(): return monde.hasard.reel())
 	var total := 0
 	for k in perdus:
 		total += int(perdus[k])
@@ -378,6 +387,8 @@ static func refus_flotte(monde, joueur: String, id: String) -> String:
 		return TEXTES.pas_a_vous
 	if Temps.jour(monde) < f.pret:
 		return TEXTES.chaloupes
+	if Combat.engagee(monde, id):
+		return Combat.TEXTES.engagee % f.nom
 	return ""
 
 # But d'une navigation : {port} ou {x, y}. Rend {chemin, vers} ou {refus}.
@@ -412,6 +423,7 @@ static func naviguer(monde, d: Dictionary) -> void:
 	var b := _but(monde, d.flotte, d)
 	f.chemin = b.chemin
 	f.vers = b.vers
+	f["poursuite"] = ""
 	if d.get("mode") in ["large", "cote"]:
 		f.mode = d.mode
 
