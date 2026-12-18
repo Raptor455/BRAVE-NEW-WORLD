@@ -8,4 +8,5 @@ node_modules/
 /donnees/*
 !/donnees/1607/
 !/donnees/ia/
+!/donnees/etat_major/
 Archives/
