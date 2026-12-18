@@ -28,15 +28,13 @@ p{margin:4px 0 0;color:#cfddde;line-height:1.28}
 .actions{gap:12px}
 .ligne .actions{width:46%}
 .ligne button{height:54px}
-.ligne #coop{min-width:34%}
 svg{width:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex-shrink:0}
 .embleme{width:40px;color:var(--or);stroke-width:1.5}
 .plein{fill:currentColor;stroke:none}.contre{fill:#1d3033;stroke:none}.rond{fill:#0e202a}
 button{cursor:pointer;justify-content:center;gap:9px;border:1px solid #c6a877ab;color:var(--creme);border-radius:4px;
  padding:0 16px;height:46px;background:#19323b;font:500 18px 'Barlow Semi Condensed',sans-serif;white-space:nowrap}
 .actions button{flex:1}
-#coop,#zip{flex:none}
-#coop svg{width:22px;color:var(--or)}
+#zip{flex:none}
 .pays .embleme{width:48px;color:var(--or)}
 button:disabled{cursor:default;opacity:.54}
 button:focus-visible{outline:2px solid #fff4d9;outline-offset:4px}
@@ -71,25 +69,3 @@ dialog h2{font-size:26px;margin-right:30px}dialog p{font-size:17px;margin:5px 0 
 @media(max-width:880px){.pays{gap:10px}.pays .embleme{width:40px}.ligne .actions{gap:8px}.ligne button{height:48px}.principal{font-size:17px}.edition{font-size:14px}}
 #retour{margin-top:7px}dialog h3{margin-top:14px}
 
-#salon{width:min(650px,94vw);padding:23px 30px;background:linear-gradient(136deg,#183842,#0e222e 70%)}
-#salon .millésime{color:var(--or);font-size:14px;text-transform:uppercase;letter-spacing:.16em;margin-bottom:6px}
-#salon h2{font-size:30px}
-#quitterSalon{position:absolute;right:24px;top:20px;width:34px;height:34px;font-size:25px;padding:0}
-#choixSalon{display:flex;margin:13px 0 15px;border-bottom:1px solid #9aa49655}
-#choixSalon button{flex:1;border:0;border-radius:0;background:none;color:#c3d6d8;height:41px}
-#choixSalon button[aria-pressed=true]{box-shadow:inset 0 -2px var(--or);background:#ebc7890e;color:var(--or)}
-#choixSalon button:hover{background:#ffffff10}
-#salon label{display:block;min-width:0;color:var(--or);font-size:16px}
-#salon input,#salon select{display:block;width:100%;background:#091c25;border:1px solid #73939780;
- border-radius:4px;font:17px 'Barlow Semi Condensed',sans-serif;color:var(--creme);margin-top:5px;height:38px;padding:4px 10px}
-#salon input{font:16px Consolas,monospace;height:46px;user-select:text}
-#salon input:focus,#salon select:focus{outline:1px solid var(--or)}
-#salon .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
-#salon section>.principal{width:100%;margin-top:19px}
-#salon #attente{margin-top:15px;border-top:1px solid #9aa49655;padding-top:12px}
-#attente .actions{justify-content:space-between;margin-bottom:14px}
-#attente .principal{flex:none;min-width:45%}
-#delai{font-variant-numeric:tabular-nums;color:var(--or)}
-#avis{font-size:16px;margin-top:11px;color:#f5c581}
-#avis:empty{display:none}
-@media(max-height:550px){#salon{padding:16px 25px}#salon h2{font-size:24px}#choixSalon{margin:8px 0}#salon .duo{margin-top:7px}#salon section>.principal{margin-top:13px}}

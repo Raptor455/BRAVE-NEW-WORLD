@@ -160,7 +160,6 @@ def plan(fichiers: list[str], niveau: str) -> list[list[str]]:
         ajouter(sys.executable, "-B", "-m", "unittest", "discover", "-s", "outils/studio")
     if installeur:
         ajouter("node", "--test", WEB + "maj.test.js", WEB + "diagnostic.test.js")
-        ajouter("node", "--test", "installeur/salon.test.js")
 
     def touche(motif, sujets):
         return complet or any(re.search(motif, nom) for nom in sujets)

@@ -31,7 +31,6 @@ class Selection(unittest.TestCase):
     def test_installeur(self):
         controles = plan(["installeur/maj.js", "installeur/main.js", "VERSION.txt"], "lot")
         self.assertIn(["node", "--check", "installeur/main.js"], controles)
-        self.assertIn(["node", "--test", "installeur/salon.test.js"], controles)
         self.assertIn(["node", "--test", WEB + "maj.test.js", WEB + "diagnostic.test.js"], controles)
         self.assertFalse(any(c[0] == "godot-test" for c in controles))
 

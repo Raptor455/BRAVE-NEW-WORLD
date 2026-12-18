@@ -1,295 +1,31 @@
-BRAVE NEW WORLD    /    V130   •    ÉDITION D’ESSAI GODOT POUR WINDOWS
-France    •    1er mars 1607    •    Campagne hors ligne
+BRAVE NEW WORLD    •    ÉDITION GODOT POUR WINDOWS
+Compagnie franche    •    1er mars 1607    •    Hors ligne
 
-Extrayez tout le dossier, puis ouvrez Jouer.cmd. Conservez Campagne et
-Archives à côté du lanceur. La carte s’ouvre en pause à Paris. Laissez
-quelques secondes au moteur pour préparer les ordres. Aucun compte requis.
-F1 ouvre le livre illustré. Les flèches parcourent les six chapitres,
-Tab affiche les commandes. F2 ouvre le menu Partie.
+Extrayez tout le dossier, puis ouvrez Jouer.cmd. Gardez le dossier
+Campagne à côté. Aucun compte requis.
 
-LE CONSEIL DU ROYAUME    •    F8    •    Couronne en solo
+LA PARTIE
 
-La campagne passe en pause. Choisissez un dossier avec les onglets ou les
-flèches gauche et droite. La molette change de page. Sélectionnez une ligne,
-puis un ordre. Le deuxième clic sur le même ordre le signe. Échap annule
-la signature ou revient à la carte. « Guide du dossier » donne un conseil.
+Le jeu s'ouvre en pause sur le formulaire « Lever une compagnie » :
+un nom, deux couleurs pour l'enseigne et une ville où lever les hommes.
+La carte se centre ensuite sur votre compagnie.
 
-Marchés     Comparez six bassins. Affectez votre flotte civile à un seul
-            bassin et fondez une compagnie pour percevoir des dividendes.
-            Le monopole commence à 60 % et augmente les dividendes de moitié.
-Intendance  Les envois sont délégués par défaut. L’intendant utilise les
-            stocks accessibles à 12 jours de vivres, ou 18 en hiver.
-            « Prendre la main » suspend les prochains envois du chef.
-Conseil     Confiez une réforme par mois à l’intendant. Les dilemmes
-            signalés par « Décision · F8 » expirent à la clôture suivante.
+Espace       lancer ou suspendre le temps
+1, 2, 3      vitesses ×1, ×4, ×10
+G            votre compagnie (troupe, contrats, caisse, renom)
+D            diplomatie
+N ou F10     armées
+U            journal
+A            vue de l'Europe
++ et −       zoom (ou la molette) ; bouton gauche maintenu pour glisser
+Échap        fermer l'écran ouvert, ou le menu
 
-Les boutons en haut de ces trois onglets ouvrent le détail des échanges,
-des dépôts et des provinces. « Revenir à la synthèse » rétablit la vue
-stratégique. F8 est réservé aux couronnes en solo. Le mode capitaine
-reste accessible depuis le départ. Les chartes commerciales sont civiles.
+Cette édition ne contient que Godot : ni Node.js, ni navigateur.
+Le jeu à deux reviendra avec le multijoueur sur serveur.
 
-Trésor      Comparez les douze prochains mois. Vérifiez les intérêts et la
-            première clôture déficitaire avant de lever des fonds.
-Provinces   Essayez un taux local ou un projet de spécialisation. Consultez
-            la carte des places. Les projections dépendent des échanges.
-Convois     Choisissez la ville de départ et le chef. Vérifiez le manque de
-            rations, les stocks et les livraisons déjà en cours.
-Commerce    Sélectionnez un flux puis une cour. Comparez les droits prévus
-            et les effets d’un accord ou d’un embargo.
-Escadres    Comparez le cap et la marge d’autonomie. N ouvre la marine pour
-            donner un ordre de navigation après avoir quitté le conseil.
-Régiments   Choisissez une compagnie au repos. Exercice et récupération
-            affectent aussi l’armée qui l’accompagne.
-Ambassades  Envoyez une mission en temps de paix. Elle revient à la troisième
-            clôture si la paix tient. En guerre, examinez les termes de paix.
-Colonies    F4 puis Québec et F6 pour fonder un établissement. La vente de
-            vivres exige trois mois de stocks et un solde non déficitaire.
-            Un mandat de secours conserve cent or en caisse.
-
-Les comptes de F7, la diplomatie du conseil G et les archives F5/F9 restent
-accessibles. En coopération, F8 est réservé à la campagne solo.
-
-CHOISIR SA CAMPAGNE
-
-F4 ouvre les départs en solo. Choisissez la France, l’Angleterre, l’Espagne,
-les Provinces-Unies ou le Portugal et la difficulté. Pensez à archiver la
-partie en cours par F2 avant de la remplacer. F3 affiche les buts, le
-classement et les échéances. Cliquez sur une place connue pour la situer.
-
-Québec guidé démarre le 3 juillet 1608. F6 ouvre le journal de Champlain.
-Choisissez le chef, conduisez-le vers la côte de Beaupré et fondez le poste.
-Affrétez le convoi, négociez à Tadoussac et suivez vos réserves pendant
-l’hiver. La campagne française continue après le 1er mars 1609.
-
-Capitaine ouvre la création de votre compagnie. Choisissez son nom, son
-port et son entourage. F7 donne accès à la maison, à votre carrière, aux
-contrats et à l’intendance. En solo, les registres F7 suivent la sélection
-de la carte. Pour une couronne, ils permettent notamment de diviser une
-armée, gérer les villes et impôts, négocier et affréter des convois.
-Attendez le retour du formulaire après chaque choix. Une action validée
-reste engagée lorsque vous fermez le registre avec Échap.
-
-LES COMPTES ET LES COURS
-
-Avec une couronne, ouvrez F7 puis Comptes et impôts. Vous pouvez aussi
-ouvrir F1 puis Les impôts. Comparez les taux sans payer ni avancer le temps.
-Le solde inclut les échéances prévues à la prochaine clôture. Le revenu
-d’une ville est celui du taux choisi avec l’ordre actuel. La cible indique
-l’ordre vers lequel elle tendra. Cliquez sur Cible pour retrouver les villes
-fragiles. Sélectionnez une ville pour la situer ou ouvrir Ville et dépôt.
-Seule l’action Signer l’édit applique le nouveau taux.
-
-Le bas du livre sépare les ventes outre-mer, les droits de marché et les
-redevances des ateliers. Ces encaissements bruts couvrent au plus douze mois
-déjà réglés. Après une reprise V100, seuls les nouveaux règlements sont
-détaillés. Le premier mois ne comporte donc pas d’historique.
-
-Dans G puis Cours d’Europe, choisissez le Portugal. Comparez une neutralité
-de 24 et 60 mois. Un engagement plus long peut demander un don. Examinez
-les termes puis confirmez ou annulez. Le prix dépend de la situation.
-
-LIRE LA CARTE DU ROYAUME
-
-À Paris, le cavalier et les fantassins au pied du drapeau représentent
-les régiments de Sully. Les villes ont des vignettes et des noms cliquables.
-Les petits moulins et clochers signalent des bourgs à titre décoratif.
-
-Appuyez sur E pour comparer les distances à vol d’oiseau depuis le général
-sélectionné. Cliquez sur le nom de Rouen pour consulter sa fiche. Approcher
-affiche le plan détaillé. Vue régionale revient aux environs de la ville.
-Préparer l’ordre donne la distance par la route et l’arrivée estimée.
-Une deuxième pression sur E masque les distances.
-
-UN PREMIER ORDRE
-
-Sully commande 6 548 hommes à Paris. Faites un clic droit sur Rouen.
-Comparez la route directe et le détour par Amiens avec Tab. Appuyez sur
-Q pour simuler la marche forcée ou revenir à l’allure normale. Le choix
-s’applique en confirmant. Les points indiquent les journées de marche.
-Les dates tiennent compte de la fatigue prévue au départ. Les événements,
-les changements de terrain et la logistique peuvent modifier ces prévisions.
-Les vivres sont estimés sans ravitaillement.
-Entrée confirme, Échap annule. Une marche hors du royaume demande une
-seconde confirmation et peut avoir des conséquences diplomatiques.
-
-Espace lance ou suspend la campagne. Les touches 1, 2, 3 règlent les
-vitesses ×1, ×4, ×10. F suit le général. H arrête la colonne. Vous pouvez
-préparer un nouveau trajet en cours de marche. Pour coordonner deux
-armées, donnez aussi un ordre à Lesdiguières avant de libérer l’horloge.
-
-I ouvre la revue et annule un trajet en préparation. Cliquez sur un
-régiment pour voir ses effectifs et sa vitesse. Tab change de corps.
-La marche forcée augmente la vitesse de 25 % et l’usure de 50 %. La fatigue
-progresse plus vite, avec un ralentissement au-delà de 70. Une halte en
-pleine campagne permet d’établir un camp en un jour. L’allure est mémorisée
-jusqu’au prochain changement. Revenez à la carte pour préparer la marche.
-
-U ouvre le journal des marches. Filtrez sur le général sélectionné ou
-retrouvez une destination avec Carte. Demain et Dans sept jours font
-avancer le calendrier à ×10 puis suspendent la campagne au début du jour
-choisi. Une arrivée interrompt la marche. Espace annule le décompte.
-
-Dans U, cliquez sur une date ou sur une échéance avant de lancer le temps.
-Les flèches haut et bas changent le jour. Situer l’étape montre la position
-estimée au départ, jusqu’à 90 jours. Les mois du jeu durent 30 jours.
-
-Y ouvre les dépêches. Les quatre pauses sont facultatives. Choisissez de
-vous arrêter à la fin d’une levée, à la sortie des chantiers, à la clôture
-mensuelle ou quand une armée passe à sept jours de vivres ou moins. Les
-réglages valent pour la session. F5 conserve les 60 dernières dépêches.
-
-PARCOURIR LA CARTE
-
-K active le relief et les courbes de niveau espacées de 100 mètres.
-Utilisez L puis K pour lire le relief entre Lyon et Chambéry.
-
-Molette pour zoomer autour du pointeur, bouton central maintenu pour
-faire glisser la carte. Le nord reste en haut. Cliquez sur une province
-ou une ville pour l’identifier, deux fois pour vous y rendre. Ctrl + F
-recherche une ville, avec ou sans accents. A, P, O, L ouvrent l’Europe,
-Paris, Rouen et Lyon. M change le fond, V masque les routes. D mesure
-la distance directe entre deux points de la projection de campagne.
-Le bouton Pluie déclenche une averse de démonstration autour de Paris.
-J ouvre l’atlas de l’Atlantique et de l’Europe. Cliquez sur le plan général
-ou la loupe et zoomez à la molette. Entrée rejoint un lieu connu, y compris
-Port-Royal. Les découvertes sont propres à la puissance jouée.
-
-GOUVERNER ET LEVER DES TROUPES
-
-Au Conseil, comparez le projet d’édit au choix en vigueur. Les projections
-restent indicatives. Dans les marchés, recherchez une ville ou filtrez
-les réserves pour cibler une intervention.
-
-G ouvre le Conseil, avec le trésor, les marchés, les provinces, les
-crises et les cours d’Europe. Sélectionnez un acte pour lire ses effets
-avant de le signer. Essayez les moulins de Paris ou les édits du royaume.
-
-X ouvre les greniers du royaume. Cliquez sur un marché pour voir ses
-réserves prévues à la clôture. Les flèches gauche et droite changent de
-marché. Essayez un investissement, puis examinez le projet au Conseil.
-La carte seule ne dépense rien.
-
-G puis V ouvre le bilan des vivres. Cliquez sur Paris puis sur Moulins.
-Pour 60 or, comparez le nombre de jours de grain et le solde attendus
-au 1er avril. Cliquez sur Signer pour engager les travaux. À l’inverse,
-Échap vous permet de revenir sur votre projet. Dans le bilan, choisissez
-une armée en marche pour comparer les frais et l’autonomie des trains
-à stock constant. Une livraison ou un siège peut changer le résultat.
-
-Dans Cours d’Europe, choisissez une cour, puis Traités et commerce ou
-Alliances et conflits. Examinez les renforts possibles et les conséquences
-avant de décider. Entrée ouvre l’examen et Échap l’annule. Seul le clic
-sur l’acte de confirmation engage le royaume. Pour la paix, −100 demande
-une indemnité et +100 en offre une. Chaque pays garde les villes tenues.
-
-T ouvre le créateur de régiments. Choisissez le corps, la tenue et le
-drapeau, puis une ville de levée. Les recrues rejoignent le commandement
-présent ou forment une nouvelle armée. C permet de prendre une compagnie
-à son service pour 30 ou 90 jours. La proximité avec son général compte
-pour le paiement à la quinzaine.
-
-COMMANDER EN MER ET AU COMBAT
-
-Dans la marine, E compare les escales du royaume. Choisissez un port pour
-voir le cap dans le mode actuel. La durée estimée exclut les manœuvres au
-port. Les marges d’eau et de vivres supposent une traversée sans renouvellement.
-Le mode de navigation est un réglage immédiat de la flotte. Seule la
-confirmation du cap engage le nouveau voyage.
-
-Le registre des escadres peut être filtré par capacité et disponibilité.
-Comparez la distance, les places libres ou l’allure avant de choisir.
-Le registre des combats conserve les résultats des batailles jouées.
-
-N ouvre la marine. Choisissez une escadre, puis faites un clic droit sur
-la mer ou un port pour préparer le cap. Un clic gauche sur un port ouvre
-son chantier. Le cabotage, la haute mer et les transports de troupes ont
-des contraintes différentes. Entrée engage le déplacement.
-
-Dans Escadres, détachez les flûtes et choisissez leur escorte. Suivre
-rapproche deux flottes distantes de moins de 40 km. Un nouveau cap rompt
-le suivi. À moins de 12 km, les flûtes sans troupes peuvent ravitailler
-leur escorte. Réunir rassemble les escadres à l’arrêt à moins de 6 km.
-Cette commande conserve l’escadre choisie. F suit la flotte à l’écran.
-
-B ouvre le siège en cours ou, en l’absence de siège, les exercices de
-bataille. Les pertes d’un exercice restent dans l’exercice.
-Une rencontre de campagne engage les forces de la sauvegarde. Les pertes,
-la retraite et les prises sont appliquées au retour. Les petits carrés
-restent disponibles dans la vue tactique. La date et l’issue des
-rencontres spontanées varient d’une partie à l’autre.
-
-Pour essayer un siège dans une nouvelle partie, appuyez sur L, sélectionnez
-le fanion de Lesdiguières à Lyon, puis faites un clic droit sur Chambéry.
-Les deux confirmations engagent la France contre la Savoie. Appuyez sur 3
-pour avancer. À l’arrivée, B ouvre le siège. Choisissez d’attendre ou de
-donner l’assaut. La garnison peut rationner ses vivres et gagner du temps.
-
-Dans N, sélectionnez une escadre à Brest et ouvrez Grand large. Filtrez à
-2 000 km et plus et choisissez Port-Royal. Comparez l’estimation incluant
-vents et saisons à la réserve en cale. Changer de mode s’applique aussitôt.
-Échap annule l’aperçu. Confirmer le cap engage le voyage. En patrouille,
-vous pouvez détacher une partie d’une escadre pour un aller-retour.
-
-En bataille, Ctrl et un chiffre de 1 à 9 mémorisent un groupe. Le chiffre
-le rappelle et Maj permet de compléter la sélection. G, H, B et C activent
-les commandes spécialisées proposées aux unités. P parcourt les accès du
-siège dans la vue d’assaut.
-
-ENREGISTRER ET REPRENDRE
-
-F5 vérifie le nouveau point de reprise et conserve une copie de secours.
-Le profil BNW-Campagne-Godot-1607 est partagé entre éditions Godot.
-F2 permet de choisir la copie précédente. F9 recharge le dernier point ou
-propose le secours si le principal est absent ou invalide, après confirmation. R demande une
-confirmation avant de recommencer le 1er mars. Fermer la fenêtre quitte
-le jeu. Enregistrez votre partie avant de fermer.
-
-F2 permet de créer une archive datée dans Archives. Feuilletez vos
-archives pour reprendre une partie de cette édition, y compris celle
-qui précédait un import. Vérifiez la copie puis confirmez. Les exports
-gardent la campagne. Le journal de l’interface et les dépêches restent
-liés à F5.
-
-Pour vérifier une ancienne
-campagne, déposez une copie de confiance sous le nom Archives/Importer.json.
-Carte du monde de 1607 en solo, hors combat et avant la fin de partie. La vérification
-prend quelques dizaines de secondes, dans une session isolée. L’import
-confirmé enregistre la partie en cours dans un fichier Avant-import.
-Le jeu ne recherche aucune sauvegarde dans le navigateur ou le jeu installé.
-
-COOPÉRATION SUR UN SEUL PC
-
-Coop.cmd ouvre deux fenêtres, une pour Sully et une pour Lesdiguières.
-L’hôte contrôle le temps, le Conseil et le recrutement. Chacun donne ses
-ordres à son général pendant la pause. Fermer un poste suspend la partie.
-L’hôte peut alors utiliser F5 pour continuer plus tard en solo. Ce mode
-partage un seul royaume. Il ne permet pas de rejoindre un salon Internet.
-
-Couronnes.cmd ouvre deux postes, France et Angleterre. Les ordres sont
-propres à chaque pays et l’hôte garde l’horloge. Après la déconnexion de
-l’invité, l’hôte peut enregistrer avec F5 pour poursuivre en solo.
-
-RÉSEAU LOCAL EXPÉRIMENTAL
-
-Sur deux PC du même réseau local, utilisez la même édition. Ouvrez
-Reseau.cmd et choisissez le mode à héberger, puis l’adresse locale.
-Ne communiquez l’invitation de deux minutes qu’à votre partenaire. Sur
-le deuxième PC, ouvrez Reseau.cmd, choisissez 3 et collez l’invitation.
-Gardez les fenêtres de liaison ouvertes. Les vérifications de la V100 ont
-utilisé deux postes sur le même ordinateur. La connexion entre deux PC
-reste à confirmer. F3, F4, F6 et F7 sont réservés au solo.
-
-PÉRIMÈTRE ET CRÉDITS
-
-Cette édition de travail est indépendante de l’installation existante.
-Les exemples du livret initial suivent la France en mars 1607. Les détails
-agricoles sont plus riches en Europe. Godot affiche cartes et batailles.
-Le moteur des règles et les formulaires F7 utilisent le Chromium fourni,
-hors ligne. Seul le choix de Reseau.cmd prépare une liaison entre PC.
+CRÉDITS
 
 BRAVE NEW WORLD, Raptor455/BRAVE-NEW-WORLD, dossier jeu/.
-Godot 4.7.2 et Node.js 22.24.0, licences dans Campagne/moteur.
-Playwright 1.63.0, licences et avis dans Campagne/node_modules.
-Chromium Headless Shell 153, licence dans Campagne/moteur/chromium.
+Godot 4.7.2, licences dans Campagne/moteur.
 Sources cartographiques et attributions dans Campagne/moteur/Carte-sources.md.
-Les conditions des données liées aux marais limitent l’usage commercial.
+Les conditions des données liées aux marais limitent l'usage commercial.
