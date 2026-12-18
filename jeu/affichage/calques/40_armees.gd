@@ -1,0 +1,416 @@
+extends Node2D
+
+# Armées vivantes : le dessin de l'ancien jeu (armees.gd, etat_major.gd,
+# atlas_militaire.gd, voiles.gd) rebranché sur la partie en cours.
+# De loin, un losange au drapeau avec l'effectif ; de près, les figurines en
+# colonne le long de la route, le drapeau au vent, le cartouche nom et effectif,
+# les tentes à l'arrêt. Les flottes sont les navires gravés. Le calque lit
+# l'état (lecture_armees.gd), ne l'écrit jamais, et glisse entre deux pas.
+# Contrat des calques : la scène donne terrain, pilote, scene et propose les clics.
+
+const L = preload("res://affichage/lecture_armees.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Interface = preload("res://affichage/interface.gd")
+const Atlas = preload("res://atlas_militaire.gd")
+const T = preload("res://affichage/textes.gd").T
+const OR := Color("e9c184")
+const IVOIRE := Color("fff0cd")
+const CUIVRE := Color("ac8857")
+const NUIT := Color("111e2d")
+const ECRAN := Rect2(-120, -120, 1840, 1140)
+const ZOOM_FIGURINES := 1.6    # en dessous : losanges
+const ZOOM_NOMS := 2.0         # cartouche des autres camps
+const COURONNES := ["fra", "ang", "esp", "hol", "por"]   # enseignes gravées de l'ancien jeu
+
+var terrain
+var pilote
+var scene
+var camp := ""
+var choisi := ""
+var armees: Array = []
+var flottes: Array = []
+var tempetes: Array = []
+var vus := {}          # id -> {p, cible, allure, quand, trace, face} : ce qui est dessiné
+var zones_clic := []   # [Rect2, id, camp, nom], refait à chaque dessin
+var gravure := preload("res://gravures.gd").new()
+var voiles := preload("res://voiles.gd").new()
+var titre := SystemFont.new()
+var gras := SystemFont.new()
+var _planches := {}
+var _styles := {}
+var _pas := -1
+var _lu := -1000
+var _vue := []
+var _temps := 0.0      # horloge des drapeaux et des pas : arrêtée en pause
+var _image := 0
+
+func _ready() -> void:
+	titre.font_names = PackedStringArray(["Georgia", "Liberation Serif", "serif"])
+	gras.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans"])
+	gras.font_weight = 600
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+func _process(dt: float) -> void:
+	if terrain == null or pilote == null:
+		return
+	var anciens = scene.get("pions") if scene != null else null
+	if anciens != null:
+		anciens.visible = false      # les carrés de couleur laissent la place
+		choisi = anciens.choisi
+	var monde = pilote.partie.monde
+	var bouge := false
+	if monde.tick != _pas or Time.get_ticks_msec() >= _lu + 250:
+		bouge = lire(monde, Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode))
+	for id in vus:
+		var v: Dictionary = vus[id]
+		var p := L.glisser(v.p, v.cible, v.allure, dt)
+		if p == v.p:
+			continue
+		if absf(p.x - v.p.x) > 0.01:
+			v.face = 1 if p.x > v.p.x else -1
+		v.p = p
+		if v.trace.is_empty() or p.distance_to(v.trace.back()) > 0.08:
+			v.trace = (v.trace + [p]).slice(-120)
+		bouge = bouge or (p - v.vu).length() * terrain.zoom > 0.3
+	var coule: bool = not pilote.horloge.en_pause
+	if coule:
+		_temps += dt
+	_image += 1
+	var vue := [terrain.centre, terrain.zoom, choisi]
+	if bouge or vue != _vue or (coule and terrain.zoom >= ZOOM_FIGURINES and _image % 2 == 0):
+		_vue = vue
+		queue_redraw()
+
+# Relit l'état. Rend vrai si la liste à dessiner a changé (hors positions).
+func lire(monde, camp_du_joueur: String) -> bool:
+	var maintenant := Time.get_ticks_msec()
+	_pas = monde.tick
+	_lu = maintenant
+	camp = camp_du_joueur
+	var avant := [armees.size(), flottes.size(), tempetes]
+	armees = L.armees(monde, camp)
+	flottes = L.flottes(monde)
+	tempetes = Lecture.tempetes(monde)
+	var presents := {}
+	for a in armees + flottes:
+		presents[a.id] = true
+		var v: Dictionary = vus.get(a.id, {})
+		if v.is_empty():
+			# Une colonne déjà en route se déploie derrière sa tête dès la première image.
+			var recul: Vector2 = (a.p - (a.vers if a.has("marche") else a.p)).normalized() * 6.0
+			v = {"p": a.p, "vu": a.p, "cible": a.p, "allure": 0.0, "quand": maintenant, "face": -1 if recul.x > 0 else 1,
+				"trace": [a.p + recul, a.p] if recul != Vector2.ZERO else []}
+			vus[a.id] = v
+		elif a.p != v.cible:
+			v.allure = v.cible.distance_to(a.p) / maxf((maintenant - v.quand) / 1000.0, 0.016)
+			v.cible = a.p
+			v.quand = maintenant
+		elif not a.get("marche", true):
+			v.trace = []
+	for id in vus.keys():
+		if not presents.has(id):
+			vus.erase(id)
+	return avant != [armees.size(), flottes.size(), tempetes]
+
+# ---- Clics et zones ----
+
+# Armée ou flotte sous un point de l'écran, "" sinon ; les dernières dessinées d'abord.
+func pion_sous(s: Vector2, seulement_camp := "") -> String:
+	for i in range(zones_clic.size() - 1, -1, -1):
+		if zones_clic[i][0].has_point(s) and (seulement_camp == "" or zones_clic[i][2] == seulement_camp):
+			return zones_clic[i][1]
+	return ""
+
+# Rectangles occupés à l'écran (figurines, cartouches, navires), pour les noms de lieux.
+func zones() -> Array:
+	return zones_clic.map(func(z): return z[0])
+
+# Contrat des calques : un clic gauche sur une armée ou une flotte du joueur la choisit.
+func clic(position: Vector2, droit: bool) -> bool:
+	if droit or camp == "":
+		return false
+	var id := pion_sous(position, camp)
+	if id == "":
+		return false
+	choisi = id
+	if scene != null and scene.get("pions") != null:
+		scene.pions.choisir(id)
+		for z in zones_clic:
+			if z[1] == id:
+				scene.interface.annoncer(T.choisie % z[3])
+				break
+	queue_redraw()
+	return true
+
+# ---- Dessin ----
+
+func _draw() -> void:
+	zones_clic.clear()
+	if terrain == null:
+		return
+	var z: float = terrain.zoom
+	_mer(z)
+	var au_lieu := {}    # combien d'armées déjà dessinées à l'arrêt en chaque lieu
+	var cartouches := []  # dessinés après toutes les figurines, pour rester lisibles
+	for a in armees:
+		var v: Dictionary = vus[a.id]
+		v.vu = v.p
+		var s: Vector2 = terrain.ecran(v.p)
+		if not ECRAN.has_point(s):
+			continue
+		var a_moi: bool = a.camp == camp
+		var nombre: String = Interface.nombre(a.hommes) if a.has("hommes") else ""
+		if z < ZOOM_FIGURINES:
+			var nom: String = a.nom if (a_moi and z >= 0.7) else ""
+			_zone(_losange(s, _drapeau(a), nom, nombre if (a_moi or z >= 0.9) else "", a.id == choisi, a_moi), a)
+			_marques(a, s + Vector2(0, -27))
+			continue
+		var k := 1.0 if a_moi else 0.85
+		var haut: Vector2
+		if a.marche or v.p.distance_to(v.cible) > 0.05:
+			var e := clampf(0.5 + 0.017 * z, 0.55, 1.5) * k
+			_colonne(a, v, s, e, z)
+			haut = s + Vector2(0, -(44.0 + 72.0 * e))
+		else:
+			var n := int(au_lieu.get(a.lieu, 0))
+			au_lieu[a.lieu] = n + 1
+			# Aux portes du lieu : à droite, puis à gauche, puis un rang plus bas.
+			var e := clampf(0.84 + 0.018 * z, 0.85, 1.32) * k
+			var ancre := s + Vector2((1 - 2 * (n % 2)) * (maxf(34.0, z * 3.0) + 46.0 * e), 14.0 * e + 150.0 * e * (n / 2))
+			_garde(a, ancre, e, z)
+			haut = ancre + Vector2(8.0 * e, -104.0 * e)
+		if a.id == choisi:
+			for i in 4:
+				var angle := TAU * (i + 0.5) * 0.25
+				draw_arc(s, 15.0, angle - 0.28, angle + 0.28, 15, Color("451d0dbc"), 4.0, true)
+				draw_arc(s, 15.0, angle - 0.28, angle + 0.28, 15, Color("ffe097"), 1.9, true)
+		cartouches.append([haut, a, nombre, a_moi])
+	for c in cartouches:
+		if c[3] or z >= ZOOM_NOMS:
+			_zone(_cartouche(c[0], c[1], c[2], c[3]), c[1])
+		_marques(c[1], c[0] + Vector2(0, -30))
+
+func _zone(r: Rect2, a: Dictionary) -> void:
+	zones_clic.append([r, a.id, a.camp, a.nom])
+
+func _boite(r: Rect2, fond: Color, bord: Color, rayon := 4) -> void:
+	var cle := [fond, bord, rayon]
+	if not _styles.has(cle):
+		var st := StyleBoxFlat.new()
+		st.bg_color = fond
+		st.border_color = bord
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(rayon)
+		st.shadow_color = Color("02090d70")
+		st.shadow_size = 6
+		st.shadow_offset = Vector2(0, 2)
+		_styles[cle] = st
+	draw_style_box(_styles[cle], r)
+
+func _largeur(police: Font, texte: String, corps: int) -> float:
+	return police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x
+
+# Enseigne du camp : gravée pour les couronnes de l'ancien jeu, aux couleurs du camp sinon.
+func _drapeau(a: Dictionary) -> Texture2D:
+	if a.camp in COURONNES:
+		return gravure.enseigne(a.camp)
+	var cle := "enseigne_%s_%s" % [a.fond.to_html(false), a.bord.to_html(false)]
+	if gravure.images.has(cle):
+		return gravure.images[cle]
+	var contour := 'd="M2 2H93L81 24 93 46H2Z"'
+	return gravure.planche(cle, 96, 48, '<path fill="#%s" %s/><path fill="#%s" d="M22 3H31V20H82L80 24 82 28H31V45H22V28H3V20H22Z"/><path fill="none" stroke="#6a361e" stroke-width="3" %s/>'
+		% [a.fond.to_html(false), contour, a.bord.to_html(false), contour])
+
+# Drapeau au vent, en bandes à arêtes partagées (armees.gd, pavillon).
+func _pavillon(im: Texture2D, pos: Vector2, w: float, t: float) -> void:
+	var a := pos
+	var teinte := Color.WHITE
+	var h := Vector2(0, w * 0.5)
+	for i in 12:
+		var f := float(i + 1) / 12.0
+		var phase := f * TAU - t * 3.0
+		var b := pos + Vector2(f * w, 0.5 * w * f * (0.09 + 0.105 * sin(phase)))
+		var couleur := Color.WHITE.darkened(0.1 + 0.085 * cos(phase))
+		var u := float(i) / 12.0
+		draw_polygon(PackedVector2Array([a, b, b + h, a + h]), PackedColorArray([teinte, couleur, couleur, teinte]),
+			PackedVector2Array([Vector2(u, 0), Vector2(f, 0), Vector2(f, 1), Vector2(u, 1)]), im)
+		a = b
+		teinte = couleur
+
+# Losange au drapeau, nom et effectif (atlas_militaire.gd, pion). Rend la zone occupée.
+func _losange(f: Vector2, drapeau: Texture2D, nom: String, nombre: String, actif: bool, a_moi: bool) -> Rect2:
+	var bord := IVOIRE if actif else (OR if a_moi else CUIVRE)
+	var texte := _largeur(titre, nom, 16)
+	var chiffres := _largeur(gras, nombre, 15)
+	var largeur := 45.0 + chiffres + texte + (14.0 if texte > 0.0 else 0.0)
+	var k := 1.0 if a_moi else 0.8
+	var centre := f - Vector2((largeur - 23.0) * 0.5, 0) if nombre != "" else f
+	if nombre != "":
+		_boite(Rect2(centre + Vector2(3, -13), Vector2(largeur - 3.0, 26)), NUIT, bord, 3)
+	var coins := PackedVector2Array([centre + Vector2(-23, 0) * k, centre + Vector2(0, -20) * k, centre + Vector2(23, 0) * k, centre + Vector2(0, 20) * k])
+	draw_colored_polygon(coins, Color("204673") if actif else NUIT)
+	coins.append(coins[0])
+	draw_polyline(coins, bord, 2.0, true)
+	_pavillon(drapeau, centre - Vector2(13, 7) * k, 26.0 * k, 0.0)
+	if nom != "":
+		draw_string(titre, centre + Vector2(29, 5), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVOIRE)
+	if nombre != "":
+		draw_string(gras, centre + Vector2(largeur - chiffres - 9.0, 5), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR if a_moi else IVOIRE)
+	return Rect2(centre - Vector2(23, 20), Vector2(largeur + 23.0 if nombre != "" else 46.0, 40))
+
+# Cartouche bleu nuit : petit drapeau, nom, effectif (etat_major.gd, colonne).
+func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool) -> Rect2:
+	var w := maxf(150.0, _largeur(titre, a.nom, 17) + _largeur(gras, nombre, 15) + 78.0)
+	var r := Rect2(f - Vector2(w * 0.5, 17), Vector2(w, 34))
+	var bord := OR if (a_moi or a.id == choisi) else CUIVRE
+	draw_colored_polygon([f + Vector2(-9, 16), f + Vector2(9, 16), f + Vector2(0, 25)], bord)
+	_boite(r, NUIT, bord)
+	draw_line(r.position + Vector2(9, 6), r.position + Vector2(9, 29), OR, 1.6, true)
+	_pavillon(_drapeau(a), r.position + Vector2(10, 7), 32.0, 0.0)
+	draw_string(titre, r.position + Vector2(50, 23), a.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVOIRE)
+	draw_string(gras, Vector2(r.end.x - 12.0 - _largeur(gras, nombre, 15), f.y + 5.0), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR)
+	return r
+
+# Siège tenu (tour crénelée) ou bataille en cours (sabres croisés), au-dessus de l'armée.
+func _marques(a: Dictionary, p: Vector2) -> void:
+	if not (a.siege or a.bataille):
+		return
+	draw_circle(p, 12.0, Color("7a1f1c") if a.bataille else NUIT, true, -1, true)
+	draw_arc(p, 12.0, 0, TAU, 24, OR, 1.6, true)
+	if a.bataille:
+		draw_line(p + Vector2(-6, -6), p + Vector2(6, 6), IVOIRE, 2.0, true)
+		draw_line(p + Vector2(6, -6), p + Vector2(-6, 6), IVOIRE, 2.0, true)
+	else:
+		draw_rect(Rect2(p + Vector2(-5, -3), Vector2(10, 9)), IVOIRE)
+		for x in [-6, -1, 4]:
+			draw_rect(Rect2(p + Vector2(x, -7), Vector2(3, 4)), IVOIRE)
+
+# Planche de figurines de art_militaire/ (17 poses de 160 px, la dernière au repos).
+func _planche(prefixe: String, nom: String) -> Texture2D:
+	var cle := prefixe + nom
+	if not _planches.has(cle):
+		var im := Image.new()
+		var octets := FileAccess.get_file_as_bytes("res://art_militaire/%s.png" % cle)
+		if not octets.is_empty() and im.load_png_from_buffer(octets) == OK:
+			im.generate_mipmaps()
+			_planches[cle] = ImageTexture.create_from_image(im)
+		else:
+			_planches[cle] = null
+	return _planches[cle]
+
+func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, largeur: float, face: int) -> void:
+	var im := _planche(a.prefixe, nom)
+	draw_set_transform(pos, 0, Vector2(largeur / 80.0, largeur / 80.0 * 0.32))
+	draw_circle(Vector2(3, 2), 19, Color("26170990"), true, -1, true)
+	draw_set_transform(pos, 0, Vector2(face, 1))
+	if im != null:
+		# Les camps sans planche à eux portent la planche ivoire, teintée à leur couleur.
+		var teinte: Color = Color.WHITE if a.prefixe != "emp-" or a.camp == "emp" else a.fond.lerp(Color.WHITE, 0.62)
+		draw_texture_rect_region(im, Rect2(-largeur * 0.5, -largeur * 0.9, largeur, largeur), Rect2(pose * 160, ligne * 160, 160, 160), teinte)
+	else:
+		draw_rect(Rect2(-largeur * 0.12, -largeur * 0.5, largeur * 0.24, largeur * 0.5), a.fond)
+	draw_set_transform(Vector2.ZERO)
+
+# Colonne en marche : les rangs suivent la trace de la tête (armees.gd, colonne).
+func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -> void:
+	var a_moi: bool = a.camp == camp
+	var maximum := mini(a.rangs.size(), (3 if z < 5.0 else 6) if a_moi else (2 if z < 5.0 else 4))
+	var points := PackedVector2Array([tete])
+	var longueur := 0.0
+	for i in range(v.trace.size() - 2, -1, -1):
+		var q: Vector2 = terrain.ecran(v.trace[i])
+		var ecart := q.distance_to(points[-1])
+		if ecart > 0.05:
+			longueur += ecart
+			points.append(q)
+		if longueur > maximum * 86.0 * e:
+			break
+	var rangs := []
+	var segment := 0
+	var avance := 0.0
+	var direction := Vector2(v.face, 0)
+	for i in maximum:
+		var p := tete
+		while segment + 1 < points.size():
+			var d := points[segment].distance_to(points[segment + 1])
+			if avance <= d:
+				p = points[segment].lerp(points[segment + 1], avance / d)
+				direction = (points[segment] - points[segment + 1]).normalized()
+				break
+			segment += 1
+			avance -= d
+		if i > 0 and segment + 1 >= points.size():
+			break
+		var cheval: bool = a.rangs[i] in ["cuirassiers", "legers"]
+		var face := -1 if direction.x < 0 else 1
+		var n := (2 if z >= 5.0 else 1) if cheval else 3
+		for l in n:
+			var decalage := (l - (n - 1) * 0.5) * (38.0 if cheval else 20.0) * e
+			var pos := p + decalage * Vector2(-face * (0.66 + 0.38 * absf(direction.y)), 0.72 * absf(direction.x) + 0.12)
+			rangs.append([pos, a.rangs[i], (i + l) % 4, (int(_temps * (18 if cheval else 12)) + i * 3 + l) % 16, face])
+		avance += (67.0 if cheval else 48.0) * e
+	rangs.sort_custom(func(x, y): return x[0].y < y[0].y)
+	for r in rangs:
+		_figurine(a, r[1], r[2], r[3], r[0], 80.0 * e, r[4])
+	if a_moi or z < ZOOM_NOMS:
+		_zone(Rect2(tete - Vector2(40, 76) * e, Vector2(80, 84) * e), a)
+	if z >= 2.5:
+		var haut := tete + Vector2(23, -72) * e
+		draw_line(haut, tete + Vector2(23, -4) * e, OR, 2, true)
+		_pavillon(_drapeau(a), haut, 50.0 * e, _temps)
+
+# À l'arrêt : la hampe et son drapeau, une escorte, et les tentes du camp de près
+# (etat_major.gd, garde ; atlas_militaire.gd, camp).
+func _garde(a: Dictionary, ancre: Vector2, e: float, z: float) -> void:
+	if z >= 5.0:
+		Atlas.camp(self, ancre + Vector2(76, -5) * e, e, a.fond)
+	var hampe := ancre + Vector2(-14, -80) * e
+	draw_line(hampe, hampe + Vector2(0, 80) * e, Color("392315"), 3.0, true)
+	draw_line(hampe, hampe + Vector2(0, 80) * e, OR, 1.0, true)
+	_pavillon(_drapeau(a), hampe + Vector2(0, 3) * e, 46.0 * e, _temps)
+	var monte: Array = a.rangs.filter(func(r): return r in ["cuirassiers", "legers"])
+	var pied: Array = a.rangs.filter(func(r): return not r in ["cuirassiers", "legers"])
+	if not monte.is_empty():
+		_figurine(a, monte[0], 0, 16, ancre + Vector2(6, 0) * e, 80.0 * e, 1)
+	if not pied.is_empty():
+		for i in (3 if z >= 9.0 else 2):
+			_figurine(a, pied[0], i, 16, ancre + Vector2(-22 + 17 * i, 5 + 3 * i) * e, 65.0 * e, 1)
+	_zone(Rect2(ancre + Vector2(-39, -83) * e, Vector2(82, 98) * e), a)
+
+# Tempêtes, route de la flotte choisie, puis les navires gravés (voiles.gd), qui roulent sur la houle.
+func _mer(z: float) -> void:
+	for t in tempetes:
+		var r: float = maxf(t.r * z, 10.0)
+		var c: Vector2 = terrain.ecran(t.p)
+		draw_circle(c, r, Color(0.25, 0.27, 0.32, 0.35))
+		draw_arc(c, r, 0, TAU, 48, Color(0.85, 0.88, 0.92, 0.6), 2.0)
+		draw_arc(c, r * 0.55, 0.5, 4.5, 24, Color(0.85, 0.88, 0.92, 0.6), 2.0)
+	for f in flottes:
+		var v: Dictionary = vus[f.id]
+		v.vu = v.p
+		var s: Vector2 = terrain.ecran(v.p)
+		if f.id == choisi and not f.chemin.is_empty():
+			var pts := PackedVector2Array([s])
+			for q in f.chemin:
+				pts.append(terrain.ecran(q))
+			draw_polyline(pts, Color(0.08, 0.06, 0.04, 0.7), 4.0)
+			draw_polyline(pts, Color(0.95, 0.85, 0.55), 2.0)
+		if not ECRAN.has_point(s):
+			continue
+		var a_moi: bool = f.camp == camp
+		var w := clampf(30.0 + 7.0 * z, 34.0, 92.0) * (1.25 if a_moi else 1.0)
+		var houle := Vector2(0, 0.02 * w * sin(_temps * 1.4 + s.x * 0.05))
+		if f.id == choisi:
+			draw_arc(s, w * 0.6, 0, TAU, 32, Color("ffe097"), 2.0, true)
+		draw_set_transform(s + houle, 0, Vector2(v.face, 1))
+		draw_texture_rect(voiles.batiment(gravure, f.fond, f.charge), Rect2(-w * 0.5, -w * 0.5, w, w * 0.75), false)
+		draw_set_transform(Vector2.ZERO)
+		var zone := Rect2(s - Vector2(w, w) * 0.5, Vector2(w, w * 0.75))
+		if a_moi or z >= ZOOM_NOMS:
+			var texte: String = f.nom + (" · %d" % f.navires if a_moi else "")
+			var l := _largeur(gras, texte, 14) + 16.0
+			var r := Rect2(s + Vector2(-l * 0.5, w * 0.3), Vector2(l, 22))
+			_boite(r, NUIT, OR if a_moi else CUIVRE, 3)
+			draw_string(gras, r.position + Vector2(8, 16), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, IVOIRE)
+			zone = zone.merge(r)
+		zones_clic.append([zone, f.id, f.camp, f.nom])
