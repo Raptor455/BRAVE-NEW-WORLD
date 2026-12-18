@@ -8,8 +8,10 @@ import json
 def fichiers(source, cible):
     shutil.copytree(source, cible, ignore=shutil.ignore_patterns("*.log", "__pycache__", ".links", "DEPENDENCIES_VALIDATED"))
 
-RACINE = ("project.godot", "calendrier.gd", "geographie.gd", "gravures.gd", "paysage.gd",
-          "relief.gdshader", "terrain.gd")
+RACINE = ("project.godot", "atlas_militaire.gd", "calendrier.gd", "geographie.gd", "gravures.gd",
+          "paysage.gd", "relief.gdshader", "terrain.gd", "voiles.gd")
+# Planches de figurines que dessine le calque des armées (affichage/calques/40_armees.gd).
+FIGURINES = ("infanterie", "piquiers", "cuirassiers", "legers")
 
 
 def creer(args):
@@ -36,6 +38,12 @@ def creer(args):
     # campagne (campagne.tscn et ses scripts numérotés) reste dans le dépôt, hors paquet.
     for nom in RACINE:
         shutil.copyfile(src / nom, projet / nom)
+    (projet / "art_militaire").mkdir()
+    for planche in sorted((src / "art_militaire").glob("*.png")):
+        if planche.stem.split("-")[-1] in FIGURINES:
+            shutil.copyfile(planche, projet / "art_militaire" / planche.name)
+    if len(list((projet / "art_militaire").iterdir())) < 4 * len(FIGURINES):
+        raise ValueError("Planches de figurines incomplètes dans art_militaire/")
     # Nouvelle architecture : simulation, commandes et affichage, avec leurs sous-dossiers.
     for dossier in ("simulation", "commandes", "affichage"):
         if (src / dossier).is_dir():
