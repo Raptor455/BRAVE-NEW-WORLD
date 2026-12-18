@@ -55,3 +55,15 @@ func test_etapes_cercles() -> void:
 	c.free()
 	t.fond.free()
 	t.free()
+
+func test_atlas_loupe() -> void:
+	var a = preload("res://affichage/ecrans/atlas.gd").new()
+	a.viser(Vector2(-50, 20000))
+	egal(a.ici, Vector2(0, 14699), "Point visé ramené dans le monde :")
+	for i in 6:
+		a.echelle(1)
+	egal(a.niveau, 3, "Quatre grossissements au plus :")
+	a.echelle(-9)
+	egal(a.niveau, 0, "Et au moins :")
+	verifier(not a.accessible(), "Sans carte, rien n'est accessible")
+	a.free()

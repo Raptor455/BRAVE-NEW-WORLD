@@ -16,6 +16,7 @@ const T := {
 			["M", "Cartes et vues"],
 			["V", "Routes"],
 			["K", "Courbes de niveau"],
+			["J", "Atlas du monde connu"],
 			["D", "Mesurer une distance"],
 			["P  O  L", "Capitale, Rouen, Lyon"],
 			["Ctrl + F", "Chercher un lieu"],

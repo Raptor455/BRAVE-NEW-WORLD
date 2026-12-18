@@ -52,7 +52,7 @@ func routes() -> bool:
 	return terrain.paysage.routes
 
 # Touches : M fait tourner le mode, V les routes, K les courbes, D la mesure,
-# P la capitale (Paris pour la France), O Rouen, L Lyon ; Échap referme la mesure.
+# P la capitale (Paris pour la France), O Rouen, L Lyon, J l'Atlas ; Échap referme la mesure.
 # Seule porte des écrans et des touches : rend le texte à annoncer, ou "".
 func action(cle: String) -> String:
 	match cle:
@@ -154,6 +154,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_annoncer(action("vue"))
 	elif scene != null and is_instance_valid(scene.get("ecran")):
 		return      # les touches de carte suivantes attendent qu'on revienne à la carte
+	elif e.keycode == KEY_J:
+		if scene != null and scene.has_method("ouvrir_ecran"):
+			scene.ouvrir_ecran("atlas")
 	elif e.keycode == KEY_K:
 		_annoncer(action("courbes"))
 	elif e.keycode == KEY_D and not e.ctrl_pressed:
