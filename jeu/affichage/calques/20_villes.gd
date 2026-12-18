@@ -33,6 +33,7 @@ var _largeurs := {}
 var _lieux := []         # lieux lus, relus seulement quand la révision ou la partie change
 var _seuils := PackedFloat32Array()
 var _cle_lieux = null
+var _occupe := []        # rectangles des armées à l'écran, relus à chaque image
 var _styles := {}
 
 func _init() -> void:
@@ -59,12 +60,39 @@ func _process(_dt: float) -> void:
 	_images += 1
 	if _images % 30 == 0 and _monde() != null:
 		_revision = Lieux.revision(_monde())
-	var pions = _pions()
-	var vue := [terrain.centre, terrain.zoom, _revision, pilote.partie.get_instance_id() if pilote != null else 0,
-		pions.get("revision") if pions != null else null]
+	_occupe = occupants()
+	# Arrondi à 8 px : une figurine qui glisse ne fait pas trembler les plaques à chaque image.
+	var empreinte := _occupe.map(func(r: Rect2): return Rect2i((r.position / 8.0).floor(), (r.size / 8.0).ceil()))
+	var vue := [terrain.centre, terrain.zoom, _revision, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
+
+# Ce que les armées occupent à l'écran (figurines, cartouches, navires) : les plaques
+# des villes les évitent. Lu chez tout calque qui expose zones() (40_armees.gd), et chez
+# les anciens pions de la scène tant qu'ils sont visibles.
+func occupants() -> Array:
+	var sources := []
+	var pions = _pions()
+	if pions is CanvasItem and pions.visible:
+		sources.append(pions)
+	if scene != null and scene.get("calques") is Array:
+		for c in scene.calques:
+			if c != self and is_instance_valid(c) and (not c is CanvasItem or c.visible):
+				sources.append(c)
+	var liste := []
+	for source in sources:
+		if source.has_method("zones"):
+			for z in source.zones():
+				if z is Rect2:
+					liste.append(z)
+				elif z is Dictionary:
+					for k in ["carre", "boite"]:
+						if z.has(k):
+							liste.append(z[k])
+		if source.has_method("boites_mer"):
+			liste.append_array(source.boites_mer())
+	return liste
 
 # Le calque ne prend pas les clics : la fiche du lieu (chantier AF-5) demandera lieu_sous().
 func clic(_position: Vector2, _droit: bool) -> bool:
@@ -120,15 +148,8 @@ func disposer() -> Array:
 			if n.fort or pose.etat.siege or pose.etat.occupe:
 				pris.append(Rect2(_coin(pose) - Vector2(10, 10), Vector2(20, 22)))
 		liste.append(pose)
-	# Les armées se posent sur les lieux ; les plaques, elles, évitent pions et étiquettes.
-	var pions = _pions()
-	if pions != null and pions.has_method("zones"):
-		for zone in pions.zones():
-			for k in ["carre", "boite"]:
-				if zone.has(k):
-					pris.append(zone[k])
-	if pions != null and pions.has_method("boites_mer"):
-		pris.append_array(pions.boites_mer())
+	# Les armées se posent sur les lieux ; les plaques, elles, évitent figurines et cartouches.
+	pris.append_array(_occupe if is_inside_tree() else occupants())
 	for pose in liste:
 		var n: Dictionary = pose.n
 		if not Noms.nom_visible(n, z):
