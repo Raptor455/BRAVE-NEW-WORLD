@@ -35,7 +35,7 @@ const CHANCE_RAID_GUERRE := 0.45
 const PAIX_APRES := 150           # jours de guerre avant une paix possible
 const DUREES := {"commerce": 720, "frontiere": 1080, "alliance": 720}
 const ATTITUDE_REQUISE := {"commerce": 5.0, "frontiere": -20.0, "alliance": 40.0}
-const VISITES := {"emissaire": {"or": 60, "gain": 4.0}, "rencontre": {"or": 20, "gain": 8.0}}
+const VISITES := {"emissaire": {"or": 60, "gain": 4.0}, "rencontre": {"or": 0, "gain": 8.0}}
 const RENCONTRE_KM := 60.0
 const VISITE_DELAI := 30
 const PAIX_SEUIL := -40.0
@@ -155,6 +155,8 @@ static func nation_en(x: float, y: float) -> String:
 
 # Établissements d'un camp sur les terres d'une nation : ses lieux et ses fondations.
 static func _etablis(monde, f: String, camp: String) -> int:
+	if camp == "":
+		return 0
 	var t := _terre(f)
 	var k := 0
 	for p in t.proches:
