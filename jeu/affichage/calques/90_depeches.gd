@@ -26,10 +26,16 @@ var billets := []      # [{depeche, reste, suspendu}] le plus récent en haut
 var _vues := {}        # clés des dépêches déjà reçues
 var _pret := false     # au premier relevé, l'historique est tenu pour lu
 var _attente := 0.0
+var _partie = null     # partie lue : une partie chargée repart sans billet ni historique
 
 func _process(dt: float) -> void:
 	if pilote == null:
 		return
+	if pilote.partie != _partie:
+		_partie = pilote.partie
+		_vues.clear()
+		_pret = false
+		billets.clear()
 	var en_pause: bool = pilote.horloge.en_pause
 	var avant := billets.size()
 	if not en_pause:

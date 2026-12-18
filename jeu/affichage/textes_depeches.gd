@@ -15,6 +15,5 @@ const T := {
 	"pauses_note": "Choix rangé sur cet ordinateur, hors de la sauvegarde.",
 	"billet_tete": "%s · %s",
 	"billet_suspendu": "%s · %s · temps suspendu",
-	"billet_aide": "Clic : ouvrir le journal. Clic droit : écarter.",
 	"vide_rubrique": "Aucune dépêche dans cette rubrique.",
 }

@@ -36,6 +36,7 @@ func test_rubriques_sans_ecriture() -> void:
 		"Dépêches du camp, plus récentes d'abord, rangées :")
 
 func test_billet_et_pause() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://reglages_essai.cfg"))
 	Reglages.oublier("user://reglages_essai.cfg")
 	var p := _partie()
 	p.horloge.en_pause = false
