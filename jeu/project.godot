@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Brave New World • 1607 • Godot V240"
+config/name="Brave New World • 1607"
 config/version="251.0.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://affichage/partie.tscn"
