@@ -101,7 +101,7 @@ Fait (places, c'est-à-dire les lieux de `lieux.json`) :
 
 - **Maître des lieux** : `Sieges.maitre(monde, lieu)` (le maître de 1607, sauf prise). `Troupes.maitre` le lit, donc la marche, la bataille et les levées voient les prises.
 - **Garnisons de place** comme effectif dans `etat.sieges.garnisons`, pas comme armées (règle du bloc 101 : 4 compagnies dans une capitale, 2 dans une ville, 1 dans un bourg ou un fort ; compagnies de presidio pour l'Espagne ; guerriers chez les nations). Une garnison entamée se refait de 1,2 % par jour sans siège.
-- **Ouverture** : une armée à l'arrêt dans une place tenue par un pays en guerre avec son camp, sans armée de campagne ennemie sur place, ouvre le siège. Il se lève si l'armée repart ou si la paix est signée.
+- **Ouverture** : une armée à l'arrêt dans une place tenue par un pays en guerre avec son camp, sans armée de campagne ennemie sur place, ouvre le siège. Il se lève si l'armée repart ou si la paix est signée. Tant qu'une armée de campagne ennemie de l'assiégeant se tient sur place (secours), le siège attend et les ordres sont refusés : la bataille passe d'abord. Un ordre sans assiégeant sur place est refusé.
 - **Attendre** chaque jour selon `jour_de_place`, avec port, gel, contrevallation et batteries prêtes, canons de siège des armées présentes, brèche ; la mine prête se résout avec le hasard de la partie.
 - **Commandes** (joueur et ordinateur, mêmes ordres) : `siege_travaux {lieu, chantier}`, `siege_assaut {lieu}`, `siege_lever {lieu}`, `siege_negocier {lieu}` (tous les dix jours), `siege_sort {lieu, sort}` (piller ou épargner, épargner par défaut).
 - **Prise** : le maître change, la garnison repart de zéro, le butin du pillage s'ajoute à `etat.sieges.butins` pour l'économie.
@@ -109,6 +109,7 @@ Fait (places, c'est-à-dire les lieux de `lieux.json`) :
 Choix provisoires (temps 2) :
 
 - **Assaut contre une garnison** : sans bataille en instance (la garnison n'est pas une armée), la chance de rase campagne est la part des hommes de l'assaillant, corrigée par les murs et les machines prêtes. L'assaillant perd garnison × murs (la moitié s'il l'emporte) ; une garnison qui tient perd 20 %. À remplacer par une bataille contre la garnison quand le domaine `bataille` saura la jouer.
+- **Circonvallation** : pas encore proposée, faute d'effet branché (elle renforce l'assiégeant contre l'armée de secours dans la bataille).
 - **Chantiers sans matériel** : les machines ne coûtent que des jours (le matériel des armées n'existe pas encore). Pas de général poliorcète ni d'ingénieur avant les généraux.
 - Le moral +8 du pillage et l'opinion des peuples voisins attendent leurs domaines.
 

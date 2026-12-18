@@ -95,9 +95,30 @@ func test_assaut_sur_place_vide() -> void:
 
 func test_negocier_une_fois_tous_les_dix_jours() -> void:
 	var p: Partie = _essai()[0]
-	egal(_ordre(p, "siege_negocier", {"lieu": "lille"}), "", "Première offre :")
-	if not Sieges.siege(p.monde, "lille").is_empty():
-		egal(_ordre(p, "siege_negocier", {"lieu": "lille"}), Sieges.TEXTES["negocier_tot"], "Deuxième offre :")
+	p.monde.etat.sieges.places["lille"]["negocie"] = int(Temps.jour(p.monde)) - 3
+	egal(_ordre(p, "siege_negocier", {"lieu": "lille"}), Sieges.TEXTES["negocier_tot"], "Offre trop tôt :")
+	p.monde.etat.sieges.places["lille"]["negocie"] = int(Temps.jour(p.monde)) - 10
+	egal(_ordre(p, "siege_negocier", {"lieu": "lille"}), "", "Offre au dixième jour :")
+
+func test_ordres_refuses_sans_assiegeants() -> void:
+	var e := _essai()
+	var p: Partie = e[0]
+	egal(_ordre(p, "marcher", {"armee": e[1], "vers": "bruxelles"}), "", "Départ :")
+	egal(_ordre(p, "siege_assaut", {"lieu": "lille"}), Sieges.TEXTES["sans_assiegeants"], "Assaut sans armée :")
+
+func test_armee_de_secours_suspend_le_siege() -> void:
+	var p: Partie = _essai()[0]
+	var avant: float = Sieges.siege(p.monde, "lille")["jours"]
+	Troupes.creer_armee(p.monde, "esp", "Secours", "lille", {"piquiers": 1})
+	p.pas()
+	egal(_ordre(p, "siege_assaut", {"lieu": "lille"}), Sieges.TEXTES["secours"], "Assaut refusé :")
+	egal(Sieges.siege(p.monde, "lille").get("jours", avant), avant, "Siège suspendu le jour de l'arrivée :")
+
+func test_ancienne_sauvegarde_sans_etat() -> void:
+	var p := Partie.new(1)
+	p.monde.etat["sieges"] = {}
+	_jours(p, 1)
+	egal(Sieges.garnison(p.monde, "lille"), 480.0, "État refait :")
 
 func test_reprise_exacte_en_plein_siege() -> void:
 	var p: Partie = _essai()[0]

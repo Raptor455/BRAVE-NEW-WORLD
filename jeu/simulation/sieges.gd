@@ -30,7 +30,7 @@ const Temps = preload("res://simulation/temps.gd")
 const AVIS_MAX := 30
 const RECOUVRE := 0.012       # part de la garnison pleine regagnée par jour sans siège (bloc 020)
 const NEGOCIER_DELAI := 10
-const CHANTIERS := ["contrevallation", "circonvallation", "echelles", "gabions", "approches", "batteries", "mine"]
+const CHANTIERS := ["contrevallation", "echelles", "gabions", "approches", "batteries", "mine"]
 const SORTS := ["piller", "epargner"]
 
 const TEXTES := {
@@ -43,6 +43,8 @@ const TEXTES := {
 	"mine_impossible": "Une mine est déjà creusée, ou la brèche est ouverte",
 	"negocier_tot": "La garnison a refusé il y a moins de dix jours",
 	"sort_inconnu": "Choisir piller ou épargner",
+	"sans_assiegeants": "Plus aucune armée devant la place",
+	"secours": "Une armée ennemie tient la campagne devant la place",
 	"ouvert": "%s met le siège devant %s.",
 	"leve": "Le siège de %s est levé.",
 	"pris": "%s tombe aux mains de %s.",
@@ -62,7 +64,10 @@ static func preparer(monde) -> void:
 			garnisons[id] = h
 	monde.etat["sieges"] = {"maitres": {}, "garnisons": garnisons, "places": {}, "leves": {}, "butins": {}, "avis": [], "a_refaire": {}}
 
+# Une sauvegarde d'avant le temps 2 (état vide) repart des places de 1607.
 static func _e(monde) -> Dictionary:
+	if not monde.etat.get("sieges", {}).has("places"):
+		preparer(monde)
 	return monde.etat["sieges"]
 
 # ---- Lu par les autres domaines et l'affichage ----
@@ -89,7 +94,8 @@ static func garnison_pleine(lieu: String, pays: String) -> float:
 	if pays == "" or taille < 1:
 		return 0.0
 	var k := 4 if taille >= 3 else 2 if taille == 2 else 1
-	var compo := TRegles.composition("ind", k) if l.get("genre", "") == "n" else {"cpresidio" if pays == "esp" else "cgarn": k}
+	var nation: bool = l.get("genre", "") == "n" and pays == String(l.get("maitre", ""))
+	var compo := TRegles.composition("ind", k) if nation else {"cpresidio" if pays == "esp" else "cgarn": k}
 	var h := 0.0
 	for t in compo:
 		h += float(TRegles.type_de(t).get("hommes", 0)) * int(compo[t])
@@ -127,6 +133,16 @@ static func _presents(monde, lieu: String) -> Dictionary:
 			r[camp].append(aid)
 	return r
 
+# Une armée de campagne en guerre avec l'assiégeant se tient sur place : la bataille
+# passe d'abord, le siège attend.
+static func _secours(monde, lieu: String, camp: String) -> bool:
+	for c in _presents(monde, lieu):
+		if c != camp and Diplomatie.en_guerre_de(monde, c, camp):
+			for aid in _presents(monde, lieu)[c]:
+				if not Troupes.armee(monde, aid)["place"]:
+					return true
+	return false
+
 static func _hommes(monde, ids: Array) -> float:
 	var h := 0.0
 	for aid in ids:
@@ -144,10 +160,7 @@ static func _ouvrir(monde) -> void:
 		var camp := String(a["camp"])
 		if m == "" or m == camp or not Diplomatie.en_guerre_de(monde, camp, m):
 			continue
-		var campagne := false
-		for d in _presents(monde, lieu).get(m, []):
-			campagne = campagne or not Troupes.armee(monde, d)["place"]
-		if campagne:
+		if _secours(monde, lieu, camp):
 			continue
 		var taille := int(Carte.lieu(lieu).get("taille", 0))
 		e["a_refaire"][lieu] = true
@@ -163,6 +176,8 @@ static func _journee(monde, lieu: String) -> void:
 	if assiegeants.is_empty() or not Diplomatie.en_guerre_de(monde, s["camp"], m):
 		e["places"].erase(lieu)
 		_avis(monde, [s["camp"], m], TEXTES["leve"] % _nom(lieu))
+		return
+	if _secours(monde, lieu, s["camp"]):
 		return
 	var jour := int(Temps.jour(monde))
 	var l := Carte.lieu(lieu)
@@ -225,6 +240,10 @@ static func refus_ordre(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES["pas_de_siege"]
 	if not Troupes.commande_par(monde, joueur, s["camp"]):
 		return TEXTES["pas_a_vous"]
+	if _presents(monde, d["lieu"]).get(s["camp"], []).is_empty():
+		return TEXTES["sans_assiegeants"]
+	if _secours(monde, d["lieu"], s["camp"]):
+		return TEXTES["secours"]
 	return ""
 
 static func refus_travaux(monde, joueur: String, d: Dictionary) -> String:
