@@ -31,6 +31,10 @@ var cellules := []
 var candidats := {}
 var cites := []
 var vignettes := preload("res://gravures.gd").new()
+const Donnees = preload("res://simulation/donnees.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Lecture = preload("res://affichage/lecture.gd")
 
 func _ready():
 	carte=get_parent()
@@ -57,17 +61,8 @@ func _ready():
 				r.append(pts[k]+aval*.44)
 			r.append(pts[-1])
 			pts=r
-		var rectangle := Rect2(pts[0],Vector2.ZERO)
-		for p in pts:
-			rectangle=rectangle.expand(p)
-		rectangle=rectangle.grow(.6)
-		var id := lignes.size()
-		lignes.append([int(v[0]),rectangle,pts,int(v[1]),int(v[2])])
-		var a := Vector2i((rectangle.position/PAS).floor())
-		var b := Vector2i((rectangle.end/PAS).floor())
-		for i in range(a.x,b.x+1):
-			for j in range(a.y,b.y+1):
-				case_de(Vector2i(i,j)).l[int(v[0])].append(id)
+		ajouter_ligne(int(v[0]),pts,int(v[1]),int(v[2]))
+	routes_ajoutees()
 	for n in geo.references.cites:
 		cites.append([Vector2(n.p[0],n.p[1]),n.rayon*166./50.,int(n.i)])
 	for v in geo.references.villages:
@@ -80,6 +75,31 @@ func _ready():
 			gravures[cle]=ImageTexture.create_from_image(images[cle])
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(false)
+
+func ajouter_ligne(lot: int,pts: PackedVector2Array,a:=-1,b:=-1):
+	var rectangle := Rect2(pts[0],Vector2.ZERO)
+	for p in pts:
+		rectangle=rectangle.expand(p)
+	rectangle=rectangle.grow(.6)
+	var id := lignes.size()
+	lignes.append([lot,rectangle,pts,a,b])
+	var debut := Vector2i((rectangle.position/PAS).floor())
+	var fin := Vector2i((rectangle.end/PAS).floor())
+	for i in range(debut.x,fin.x+1):
+		for j in range(debut.y,fin.y+1):
+			case_de(Vector2i(i,j)).l[lot].append(id)
+
+# traces.json ne connaît que les routes de l'ancienne carte. Les liaisons du réseau
+# d'Europe et les grands chemins ajoutés viennent du tracé de routes.json, celui
+# que suivent les colonnes : dessinés comme des pistes (lot 7).
+func routes_ajoutees():
+	for t in Donnees.lire("routes").get("troncons",[]):
+		if t.reseau=="atlas" or t.type=="mer":
+			continue
+		var pts := PackedVector2Array()
+		for q in Marche.points_troncon(t.a,t.b,t):
+			pts.append(Lecture.depuis_km(q[0],q[1]))
+		ajouter_ligne(6 if t.type=="route" else 7,pts)
 
 static func decoder_gravures() -> Dictionary:
 	var images := {}
