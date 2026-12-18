@@ -44,6 +44,9 @@ func test_halte_et_mode() -> void:
 	verifier(not Mer.flotte(p.monde, id).chemin.is_empty(), "En route")
 	egal(_ordre(p, "mer_mode", "ia:fra", {"flotte": id, "mode": "cote"}), "", "Cabotage :")
 	egal(Mer.flotte(p.monde, id).mode, "cote", "Mode :")
+	var large := Mer.apercu(p.monde, {"flotte": id, "port": "quebec", "mode": "large"})
+	var cote := Mer.apercu(p.monde, {"flotte": id, "port": "quebec", "mode": "cote"})
+	verifier(cote.km > large.km, "Le cabotage longe les côtes : %d km contre %d" % [cote.km, large.km])
 	verifier(not Mer.flotte(p.monde, id).chemin.is_empty(), "Le cap reste après le changement de mode")
 	egal(_ordre(p, "mer_mode", "ia:fra", {"flotte": id, "mode": "vite"}), Ordres.TEXTES.mode, "Mode inconnu :")
 	egal(_ordre(p, "mer_halte", "ia:fra", {"flotte": id}), "", "Halte :")
@@ -68,7 +71,7 @@ func test_separer_suivre_reunir() -> void:
 	p.jouer(64 * 3)
 	var f := Mer.flotte(p.monde, id)
 	var c := Mer.flotte(p.monde, convoi)
-	verifier(Ordres._km(f, c) < 40.0, "Le convoi reste dans le sillage : %.0f km" % Ordres._km(f, c))
+	verifier(Ordres._km(f, c) < 80.0, "Le convoi, plus lent, reste dans le sillage : %.0f km" % Ordres._km(f, c))
 	var n := 0
 	while not f.chemin.is_empty() and n < 64 * 30:
 		p.pas()
@@ -103,6 +106,7 @@ func test_abri_demi_solde_et_couronnes() -> void:
 	egal(_ordre(p, "mer_naviguer", "ia:fra", {"flotte": id, "port": "larochelle"}), "", "Départ de l'abri :")
 	egal(Mer.flotte(p.monde, id).abri, false, "Réarmée en partant :")
 	egal(_ordre(p, "mer_abri", "ia:fra", {"flotte": id, "abri": true}), Ordres.TEXTES.abri_port, "À l'abri en mer :")
+	egal(_ordre(p, "mer_abri", "ia:fra", {"flotte": id, "abri": "oui"}), Mer.TEXTES.mal_formee, "Abri mal formé :")
 
 func test_blocus_et_forceurs() -> void:
 	var p := Partie.new(4)
@@ -145,7 +149,7 @@ func test_course_et_patrouille() -> void:
 	verifier(Economie.caisse(p.monde, "hol") > or0, "Butin versé")
 	# Patrouille : ses navires de guerre comptent comme escorte des convois des parages.
 	egal(_ordre(p, "mer_mission", "ia:fra", {"flotte": fra, "mission": "patrouille"}), "", "Patrouille :")
-	egal(Ordres.patrouille_pres(p.monde, "fra", Grille.mouillage("brest")[0], Grille.mouillage("brest")[1], 300.0), 2,
+	egal(Ordres.patrouille_pres(p.monde, "fra", [Grille.mouillage("brest"), Grille.mouillage("larochelle")], 300.0), 2,
 		"Navires en patrouille près de Brest :")
 
 func test_escales_et_marges() -> void:
@@ -173,3 +177,16 @@ func test_pertes_des_convois_en_route() -> void:
 	egal(Commerce._forts_ennemis_en_route(p.monde, piste).size(), 0, "Fort d'un pays en paix :")
 	_guerre(p, "fra", "ang")
 	egal(Commerce._forts_ennemis_en_route(p.monde, piste).size(), 1, "Fort ennemi sur la piste :")
+
+func test_blocus_cumule_contre_la_defense() -> void:
+	var p := Partie.new(7)
+	_guerre(p, "hol", "esp")
+	var a := Mer.creer_flotte(p.monde, "hol", "Première", "anvers", {"fregate": 5})
+	var b := Mer.creer_flotte(p.monde, "hol", "Seconde", "anvers", {"fregate": 5})
+	Mer.creer_flotte(p.monde, "esp", "Défense", "anvers", {"galion": 8})
+	for id in [a, b]:
+		Mer.flotte(p.monde, id).port = ""
+		Mer.flotte(p.monde, id).mission = "blocus"
+		Mer.flotte(p.monde, id).cible = "anvers"
+	Ordres.journee(p.monde)
+	verifier(p.monde.etat["mer"].blocus.has("anvers"), "Dix bloqueurs tiennent contre huit défenseurs")

@@ -79,12 +79,6 @@ static func cote(x: float, y: float) -> bool:
 				return true
 	return false
 
-# Mouillage d'un port : [x, y] de sa case de mer, [] si le port n'en a pas.
-static func mouillage(port: String) -> Array:
-	_charger()
-	return centre(int(_mouillages[port])) if _mouillages.has(port) else []
-
-# Case de mer la plus proche d'un point (au plus rayon km), -1 sinon.
 # Ports qui ont un mouillage, triés.
 static func ports() -> Array:
 	_charger()
@@ -92,6 +86,12 @@ static func ports() -> Array:
 	r.sort()
 	return r
 
+# Mouillage d'un port : [x, y] de sa case de mer, [] si le port n'en a pas.
+static func mouillage(port: String) -> Array:
+	_charger()
+	return centre(int(_mouillages[port])) if _mouillages.has(port) else []
+
+# Case de mer la plus proche d'un point (au plus rayon km), -1 sinon.
 static func mer_proche(x: float, y: float, rayon := 60.0) -> int:
 	_charger()
 	var c := case(x, y)
@@ -115,26 +115,30 @@ static func mer_proche(x: float, y: float, rayon := 60.0) -> int:
 
 # Trajet par mer de (x0, y0) à (x1, y1) : points [x, y] après le départ, le dernier
 # étant l'arrivée ; [] si aucune route. Les deux bouts doivent être en mer (ou tout près).
-static func trajet(x0: float, y0: float, x1: float, y1: float) -> Array:
+# cabotage : la route longe les côtes (le large coûte LARGE_CABOTAGE fois plus), pour faire
+# de l'eau en chemin (V250, marine.gd, mode « cote »).
+const LARGE_CABOTAGE := 1.6
+
+static func trajet(x0: float, y0: float, x1: float, y1: float, cabotage := false) -> Array:
 	_charger()
 	var s := mer_proche(x0, y0)
 	var t := mer_proche(x1, y1)
 	if s < 0 or t < 0:
 		return []
 	# Le lissage coûte plus que la recherche : on garde le trajet lissé, bouts compris.
-	var cle := "%d:%d:%s" % [s, t, var_to_bytes([x0, y0, x1, y1]).hex_encode()]
+	var cle := "%d:%d:%s%s" % [s, t, var_to_bytes([x0, y0, x1, y1]).hex_encode(), ":c" if cabotage else ""]
 	if not _deja.has(cle):
 		if _deja.size() > 400:
 			_deja.clear()
-		var cases := _astar(s, t)
+		var cases := _astar(s, t, cabotage)
 		var pts := [[x0, y0]]
 		for c in cases:
 			pts.append(centre(c))
 		pts.append([x1, y1])
-		_deja[cle] = [] if cases.is_empty() else _lisser(pts)
+		_deja[cle] = [] if cases.is_empty() else _lisser(pts, cabotage)
 	return _deja[cle].duplicate(true)
 
-static func _astar(s: int, t: int) -> Array:
+static func _astar(s: int, t: int, cabotage := false) -> Array:
 	_numero += 1
 	var num := _numero
 	_tk.clear()
@@ -165,7 +169,7 @@ static func _astar(s: int, t: int) -> Array:
 			var n := q * _l + p
 			if _mer[n] == 0 or _ferme[n] == num:
 				continue
-			var g := _g[k] + (diag if d >= 4 else 1.0)
+			var g := _g[k] + (diag if d >= 4 else 1.0) * (LARGE_CABOTAGE if cabotage and not _cote_case(p, q) else 1.0)
 			if _gen[n] != num or g < _g[n]:
 				_g[n] = g
 				_gen[n] = num
@@ -221,28 +225,39 @@ static func _tirer() -> int:
 	_tv[i] = v
 	return haut
 
-# Ligne droite entièrement en mer (vérifiée tous les 3 km) ?
-static func _a_vue(a: Array, b: Array) -> bool:
+static func _cote_case(i: int, j: int) -> bool:
+	for q in range(maxi(0, j - 1), mini(_h, j + 2)):
+		for p in range(maxi(0, i - 1), mini(_l, i + 2)):
+			if _mer[q * _l + p] == 0:
+				return true
+	return false
+
+# Ligne droite entièrement en mer (vérifiée tous les 3 km) ? En cabotage, elle reste
+# aussi le long de la côte, sauf sur un tronçon court.
+static func _a_vue(a: Array, b: Array, cabotage := false) -> bool:
 	var dx: float = b[0] - a[0]
 	var dy: float = b[1] - a[1]
-	var n := maxi(1, int(ceil(sqrt(dx * dx + dy * dy) / 3.0)))
+	var lg := sqrt(dx * dx + dy * dy)
+	var n := maxi(1, int(ceil(lg / 3.0)))
 	for i in range(1, n):
-		if not en_mer(a[0] + dx * i / n, a[1] + dy * i / n):
+		var x: float = a[0] + dx * i / n
+		var y: float = a[1] + dy * i / n
+		if not en_mer(x, y) or (cabotage and lg > 3.0 * _pas and not cote(x, y)):
 			return false
 	return true
 
 # Garde le point le plus loin visible depuis le précédent : peu de caps, pas d'escalier.
 # Le premier et le dernier tronçon (port ↔ mouillage) sont gardés tels quels.
-static func _lisser(pts: Array) -> Array:
+static func _lisser(pts: Array, cabotage := false) -> Array:
 	var r := [pts[1]]
 	var a := 1
 	while a < pts.size() - 2:
 		var b := a + 1
 		var pas := 1
-		while b + pas < pts.size() - 1 and _a_vue(pts[a], pts[b + pas]):
+		while b + pas < pts.size() - 1 and _a_vue(pts[a], pts[b + pas], cabotage):
 			b += pas
 			pas *= 2
-		while b + 1 < pts.size() - 1 and _a_vue(pts[a], pts[b + 1]):
+		while b + 1 < pts.size() - 1 and _a_vue(pts[a], pts[b + 1], cabotage):
 			b += 1
 		r.append(pts[b])
 		a = b

@@ -370,10 +370,8 @@ static func interception(monde, port_a: String, port_b: String, escorte: int, ch
 		return 0.0
 	# Les patrouilles du camp du convoi près des ports s'ajoutent à son escorte.
 	if camp != "":
-		for p in [port_a, port_b]:
-			var m := Grille.mouillage(p)
-			if not m.is_empty():
-				escorte += Ordres.patrouille_pres(monde, camp, m[0], m[1], CHASSE_KM)
+		var points := [Grille.mouillage(port_a), Grille.mouillage(port_b)].filter(func(m): return not m.is_empty())
+		escorte += Ordres.patrouille_pres(monde, camp, points, CHASSE_KM)
 		if not Regles.convoi_expose(escorte, charge):
 			return 0.0
 	var chasse := false
@@ -421,7 +419,8 @@ static func _but(monde, id: String, d: Dictionary) -> Dictionary:
 			return {"refus": TEXTES.pas_en_mer}
 	else:
 		return {"refus": TEXTES.mal_formee}
-	var ch := Grille.trajet(f.x, f.y, cible[0], cible[1])
+	var mode: String = d.mode if d.get("mode") in ["large", "cote"] else f.mode
+	var ch := Grille.trajet(f.x, f.y, cible[0], cible[1], mode == "cote")
 	if ch.is_empty():
 		return {"refus": TEXTES.sans_route}
 	return {"chemin": ch, "vers": vers}

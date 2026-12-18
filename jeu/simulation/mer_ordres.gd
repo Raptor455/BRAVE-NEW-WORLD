@@ -28,7 +28,6 @@ const COURSE_KM := 300.0     # côtes pillées : ports ennemis à cette distance
 const ESCALES := 8           # ports proposés comme escales
 
 const TEXTES := {
-	"en_route": "La flotte doit être à l'arrêt.",
 	"mode": "Mode inconnu.",
 	"separer_tout": "Il faut laisser au moins un navire.",
 	"separer_rien": "Aucun navire à détacher.",
@@ -79,7 +78,8 @@ static func suivre_pas(monde, f: Dictionary) -> void:
 			f.y = guide.y
 		return
 	if d < 60.0 or f.chemin.is_empty() or Temps.nouveau_jour(monde):
-		var ch: Array = [[guide.x, guide.y]] if d < 60.0 else Grille.trajet(f.x, f.y, guide.x, guide.y)
+		var ch: Array = [[guide.x, guide.y]] if d < 60.0 and Grille._a_vue([f.x, f.y], [guide.x, guide.y]) \
+			else Grille.trajet(f.x, f.y, guide.x, guide.y)
 		if not ch.is_empty():
 			f.chemin = ch
 			f.vers = ""
@@ -92,11 +92,23 @@ static func journee(monde) -> void:
 	e["course"] = {}
 	for id in _ids(e.flottes):
 		var f: Dictionary = e.flottes[id]
+		if f.get("abri", false) and (f.port == "" or not _port_ami(monde, f.camp, f.port)):
+			f.abri = false
 		match String(f.get("mission", "")):
 			"blocus":
 				_bloquer(monde, id, f)
 			"course":
 				_course(monde, id, f)
+	# Une flotte du maître du port, plus forte que tous les bloqueurs réunis, rompt le blocus (bloc 019).
+	for port in _ids(e.blocus):
+		var maitre := _maitre(monde, port)
+		var defense := 0
+		for g in _ids(e.flottes):
+			var o: Dictionary = e.flottes[g]
+			if o.camp == maitre and o.port == port and not o.get("abri", false):
+				defense += monde.DOMAINES["mer"].guerre(monde, g)
+		if defense > int(e.blocus[port].guerre):
+			e.blocus.erase(port)
 	for port in _ids(e.blocus):
 		_forceurs(monde, port, e.blocus[port])
 
@@ -111,17 +123,9 @@ static func _bloquer(monde, id: String, f: Dictionary) -> void:
 		return
 	if pow(f.x - m[0], 2) + pow(f.y - m[1], 2) > BLOCUS_KM * BLOCUS_KM or Mer.guerre(monde, id) < BLOCUS_GUERRE:
 		return
-	# Une flotte du maître du port, plus forte, rompt le blocus (bloc 019).
-	var defense := 0
-	for g in _ids(_flottes(monde)):
-		var o: Dictionary = _flottes(monde)[g]
-		if o.camp == maitre and o.port == port and not o.get("abri", false):
-			defense += Mer.guerre(monde, g)
 	var b: Dictionary = monde.etat["mer"].blocus.get_or_add(port, {"camp": f.camp, "guerre": 0, "force": -1})
 	if b.camp == f.camp:
 		b.guerre = int(b.guerre) + Mer.guerre(monde, id)
-	if defense > int(b.guerre):
-		monde.etat["mer"].blocus.erase(port)
 
 static func _forceurs(monde, port: String, b: Dictionary) -> void:
 	var h = monde.hasard
@@ -175,14 +179,19 @@ static func bloqueur(monde, port: String) -> String:
 static func pille(monde, port: String) -> bool:
 	return monde.etat["mer"].get("course", {}).has(port)
 
-# Navires de guerre en patrouille du camp à moins de km du point (escorte des convois).
-static func patrouille_pres(monde, camp: String, x: float, y: float, km: float) -> int:
+# Navires de guerre en patrouille du camp à moins de km de l'un des points [x, y]
+# (escorte des convois) ; chaque flotte n'est comptée qu'une fois.
+static func patrouille_pres(monde, camp: String, points: Array, km: float) -> int:
 	var Mer = monde.DOMAINES["mer"]
 	var n := 0
 	for id in _ids(_flottes(monde)):
 		var f: Dictionary = _flottes(monde)[id]
-		if f.camp == camp and f.get("mission", "") == "patrouille" and pow(f.x - x, 2) + pow(f.y - y, 2) < km * km:
-			n += Mer.guerre(monde, id)
+		if f.camp != camp or f.get("mission", "") != "patrouille":
+			continue
+		for p in points:
+			if pow(f.x - p[0], 2) + pow(f.y - p[1], 2) < km * km:
+				n += Mer.guerre(monde, id)
+				break
 	return n
 
 # Escales : ports amis (tenus par le camp, ou par un pays en paix avec lui), les plus proches,
@@ -238,7 +247,7 @@ static func mode(monde, d: Dictionary) -> void:
 	# Le cap en cours est recalculé selon le nouveau mode (V250 : le mode change dès le clic).
 	if not f.chemin.is_empty() and f.get("suit", "") == "":
 		var fin: Array = f.chemin.back()
-		var ch := Grille.trajet(f.x, f.y, fin[0], fin[1])
+		var ch := Grille.trajet(f.x, f.y, fin[0], fin[1], f.mode == "cote")
 		if not ch.is_empty():
 			f.chemin = ch
 
@@ -318,6 +327,8 @@ static func reunir(monde, d: Dictionary) -> void:
 	for k in ["eau", "cale", "vivres"]:
 		f[k] = mini(int(f[k]), int(g[k]))
 	f.pret = maxf(float(f.pret), float(g.pret))
+	if not f.bord.is_empty():
+		f.abri = false
 	if f.get("suit", "") == d.avec:
 		f.suit = ""
 	for id in Mer.flottes(monde):
@@ -354,8 +365,9 @@ static func suivre(monde, d: Dictionary) -> void:
 	var f := _f(monde, d.flotte)
 	var g := String(d.get("guide", ""))
 	f.suit = g
+	f.chemin = []
+	f.vers = ""
 	if g == "":
-		f.chemin = []
 		Mer._avis(monde, f.camp, TEXTES.rompt % f.nom)
 		return
 	f.abri = false
@@ -366,6 +378,8 @@ static func suivre(monde, d: Dictionary) -> void:
 # Abri : {flotte, abri: bool}. À l'abri, demi-solde ; la flotte ne guette ni ne protège.
 static func refus_abri(monde, joueur: String, d: Dictionary) -> String:
 	var r := _refus_base(monde, joueur, d)
+	if r == "" and not d.get("abri", true) is bool:
+		return monde.DOMAINES["mer"].TEXTES.mal_formee
 	if r != "" or not d.get("abri", true):
 		return r
 	var f := _f(monde, d.flotte)
@@ -426,7 +440,7 @@ static func mission(monde, d: Dictionary) -> void:
 	if m == "blocus":
 		f.suit = ""
 		var mm := Grille.mouillage(f.cible)
-		var ch := Grille.trajet(f.x, f.y, mm[0], mm[1])
+		var ch := Grille.trajet(f.x, f.y, mm[0], mm[1], f.mode == "cote")
 		f.chemin = ch if not ch.is_empty() else []
 		f.vers = ""
 		Mer._avis(monde, f.camp, TEXTES.blocus % [f.nom, _nom(f.cible)])
