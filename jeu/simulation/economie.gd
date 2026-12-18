@@ -31,6 +31,7 @@ const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Marches = preload("res://simulation/couronne_marches.gd")
 
 const AVIS_MAX := 50
 const ORDRE_APRES_CONQUETE := 35
@@ -100,9 +101,7 @@ static func budget(monde, camp: String) -> Dictionary:
 	for id in _lieux_de(monde, camp):
 		if _est_ville(id):
 			var r := revenu_de_ville(_situation_revenu(monde, id, camp))
-			var perte := int(_penurie(monde, id, camp).get("perte", 0))
-			if perte:
-				r = maxi(0, arrondi(r * (1 - perte / 100.0)))
+			r = Marches.revenu_apres_penurie(r, _penurie(monde, id, camp), camp)
 			revenus.append(r * part_versee(id))
 	var armees := []
 	var gages := []

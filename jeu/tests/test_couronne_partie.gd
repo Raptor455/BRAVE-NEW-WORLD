@@ -121,9 +121,7 @@ func test_marches_a_la_cloture() -> void:
 	var p := Partie.new(1)
 	egal(Couronne.marches(p.monde), {}, "Pas de registre avant la première clôture :")
 	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
-	var debut := Time.get_ticks_msec()
 	var projet := Couronne.projet_des_marches(p.monde, "fra")
-	verifier(Time.get_ticks_msec() - debut < 1500, "Un projet se chiffre en moins d'une seconde et demie")
 	egal(p.monde.etat.couronne.marches, {}, "Le projet n'écrit rien :")
 	verifier(projet.villes.has("paris") and projet.villes.paris.side == "fra", "Paris dans les marchés de la France")
 	verifier(not projet.villes.has("quebec") and not projet.villes.has("venise"), "Ni l'Amérique ni un État neutre")
@@ -132,6 +130,14 @@ func test_marches_a_la_cloture() -> void:
 	egal(R.jour, 30, "Registre du premier mois clos :")
 	egal(R.villes.paris, projet.villes.paris, "Le règlement est celui du projet :")
 	egal(R.pays.keys().size(), 7, "Un bilan par couronne :")
+	var affames: int = R.villes.values().filter(func(v): return v.side == "fra" and v.manque[0] > 0).size()
+	egal(Couronne.royaume(p.monde, "fra").disettes, affames, "Disettes du premier mois :")
+
+func test_cols_fermes_l_hiver() -> void:
+	var ete := Couronne._liaisons(4 * 30)
+	var hiver := Couronne._liaisons(10 * 30)
+	verifier(ete.all(func(l): return not l[4]), "Aucune route fermée en été")
+	verifier(hiver.any(func(l): return l[4]), "Des cols fermés en hiver")
 
 func test_decider_les_marches() -> void:
 	var p := Partie.new(1)

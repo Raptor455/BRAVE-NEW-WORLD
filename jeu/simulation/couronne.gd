@@ -19,6 +19,7 @@ extends RefCounted
 #   budgets   puissance -> budget() du dernier mois clos {fisc, accord, frais, crise, net}
 #   marches   registre des marchés de 1607 (couronne_marches.calcul), {} avant la
 #             première clôture ; ses choix (édit, priorité) et chantiers y restent.
+#   faim      lieu -> faim de la ville (1 à 6) ; disettes : puissance -> villes qui ont faim
 # Le trésor est celui de l'économie (Economie.caisse, payer, encaisser).
 # Le joueur qui prend une couronne est noté dans monde.etat.diplomatie.maitres.
 #
@@ -26,9 +27,10 @@ extends RefCounted
 # l'économie ; le solde fiscal entre au trésor (ou en sort) ; commandes
 # prendre_couronne et signer_acte. Marchés (couronne_marches.gd) réglés à la même
 # clôture : droits, aides et ateliers au trésor ; la pénurie de chaque ville est lue
-# par l'économie à la clôture suivante (ordre public, revenu) ; commande decider_marche. Pas encore lus : régiments hors du royaume
-# (frais de campagne comptés à zéro), disettes et fièvres des villes, charges
-# d'empire, ordre public des villes (à lire par l'économie), marchés et buts.
+# par l'économie à la clôture suivante (ordre public, revenu) ; la faim des villes
+# compte les disettes ; commande decider_marche. Pas encore lus : régiments hors du
+# royaume (frais de campagne comptés à zéro), fièvres, secours et lazarets, charges
+# d'empire et buts.
 
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
@@ -36,6 +38,7 @@ const Marches = preload("res://simulation/couronne_marches.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Sieges = preload("res://simulation/sieges.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const Marche = preload("res://simulation/marche.gd")
 
 const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
 
@@ -43,7 +46,7 @@ static func preparer(monde) -> void:
 	var royaumes := {}
 	for p in ROYAUMES:
 		royaumes[p] = creer(p, 0)
-	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}}
+	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}, "faim": {}, "disettes": {}}
 
 # Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
 # aucun joueur n'avait encore pris de couronne.
@@ -52,8 +55,10 @@ static func verifier_donnees(monde) -> String:
 	if not (e is Dictionary and e.get("royaumes") is Dictionary and e.get("budgets") is Dictionary
 			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
 		preparer(monde)
-	elif not monde.etat["couronne"].get("marches") is Dictionary:
-		monde.etat["couronne"]["marches"] = {}
+	else:
+		for cle in ["marches", "faim", "disettes"]:
+			if not e.get(cle) is Dictionary:
+				e[cle] = {}
 	return ""
 
 static func pas(monde) -> void:
@@ -131,7 +136,7 @@ static func cloture_du_mois(monde) -> void:
 		var x: Dictionary = e["royaumes"][p]
 		if x.regence and x.regence <= m:
 			x.regence = 0
-		x.disettes = int(e["marches"].get("pays", {}).get(p, {}).get("crises", 0))
+		x.disettes = int(e.get("disettes", {}).get(p, 0))
 		var b := budget(x)
 		if b.net > 0:
 			Economie.encaisser(monde, p, b.net)
@@ -146,9 +151,10 @@ static func cloture_du_mois(monde) -> void:
 # et redevances entrent au trésor, aides et entretien des ateliers en sortent.
 static func _regler_marches(monde, m: int) -> void:
 	var e: Dictionary = monde.etat["couronne"]
-	var R := Marches.calcul(m * Temps.JOURS_PAR_MOIS, villes_des_marches(monde), _liaisons(),
+	var R := Marches.calcul(m * Temps.JOURS_PAR_MOIS, villes_des_marches(monde), _liaisons(m * Temps.JOURS_PAR_MOIS),
 		e.get("marches", {}), ROYAUMES.keys(), relations_des_marches(monde))
 	e["marches"] = R
+	_faim(monde, R)
 	for p in ROYAUMES:
 		var c := Marches.comptes(R.pays[p])
 		var net: int = c.recettes - c.charges
@@ -175,7 +181,7 @@ static func projet_des_marches(monde, puissance: String, ordre := {}) -> Diction
 		if d.refus != "":
 			return {}
 		R = d.registre
-	return Marches.calcul(jour, villes_des_marches(monde), _liaisons(), R, ROYAUMES.keys(), relations_des_marches(monde))
+	return Marches.calcul(jour, villes_des_marches(monde), _liaisons(jour), R, ROYAUMES.keys(), relations_des_marches(monde))
 
 # Refus de l'ordre ({action: edit|priorite|batir, …}), "" s'il passe.
 static func refus_marche(monde, puissance: String, ordre: Dictionary) -> String:
@@ -247,16 +253,38 @@ static func _ids_des_villes() -> Array:
 				_villes_cache.append(id)
 	return _villes_cache
 
-# Les tronçons entre deux de ces villes : [a, b, km, type, fermée].
-static func _liaisons() -> Array:
+# Les tronçons entre deux de ces villes : [a, b, km, type, fermée]. Un col ou une
+# route de montagne sous la neige ce jour-là est fermé (même règle que la marche).
+static func _liaisons(jour: int) -> Array:
 	if _liaisons_cache.is_empty():
 		var ids := {}
 		for id in _ids_des_villes():
 			ids[id] = true
 		for t in Donnees.lire("routes").get("troncons", []):
 			if ids.has(t.a) and ids.has(t.b):
-				_liaisons_cache.append([t.a, t.b, float(t.km), String(t.type), false])
-	return _liaisons_cache
+				_liaisons_cache.append([t.a, t.b, float(t.km), String(t.type), float(t.get("sommet", 0.0)),
+					(float(Carte.lieu(t.a).lat) + float(Carte.lieu(t.b).lat)) / 2.0])
+	var saison := Temps.saison_du_jour(jour)
+	var liste := []
+	for t in _liaisons_cache:
+		liste.append([t[0], t[1], t[2], t[3], Marche.troncon_ferme(t[3], t[4], Marche.limite_des_neiges(t[5], saison))])
+	return liste
+
+# Faim des villes (bloc 173) : +1 par mois de manque de grains ou de siège, −2 sinon,
+# de 0 à 6 ; une couronne compte en disette ses villes d'Europe qui ont faim.
+static func _faim(monde, R: Dictionary) -> void:
+	var e: Dictionary = monde.etat["couronne"]
+	var faim: Dictionary = e.get("faim", {})
+	var nouvelle := {}
+	var disettes := {}
+	for v in R.villes.values():
+		var manque: bool = v.sousSiege or v.manque[0] > 0
+		var f := clampi(int(faim.get(v.id, 0)) + (1 if manque else -2), 0, 6)
+		if f > 0:
+			nouvelle[v.id] = f
+			disettes[v.side] = int(disettes.get(v.side, 0)) + 1
+	e["faim"] = nouvelle
+	e["disettes"] = disettes
 
 # ---- Constantes de la règle ----
 
