@@ -8,7 +8,8 @@ extends RefCounted
 # Fonctions lues, toutes statiques :
 #   Diplomatie : relation_de, guerres_en_cours, faveurs_de, chronique, cout_guerre,
 #     treve, date_echeance ; état monde.etat.diplomatie (maitres, reponses).
-#   Economie.tresor(monde, puissance) -> int (nom à confirmer au temps 2)
+#   Economie : caisse(monde, camp) -> écus, budget(monde, camp) -> {recettes,
+#     depenses, solde} du mois en cours, impot(monde, camp) -> "bas" | "norm" | "haut".
 #   Couronne.puissance_du_joueur(monde, joueur) -> "" ou id (mode couronne)
 
 
@@ -102,10 +103,19 @@ static func cout_guerre(monde, a: String, b: String) -> Dictionary:
 
 # {or, depart} : depart vaut true quand c'est le trésor de 1607 des données.
 static func tresor(monde, puissance: String) -> Dictionary:
-	var d := _domaine(monde, "economie", "tresor")
-	if d:
-		return {"or": int(d.call("tresor", monde, puissance)), "depart": false}
+	var d := _domaine(monde, "economie", "caisse")
+	if d and monde.etat.has("economie"):
+		return {"or": int(d.call("caisse", monde, puissance)), "depart": false}
 	return {"or": int(cour(puissance).get("tresor", 0)), "depart": true}
+
+# {recettes, depenses, solde} du mois en cours, ou {} sans le domaine de l'économie.
+static func budget(monde, puissance: String) -> Dictionary:
+	var d := _domaine(monde, "economie", "budget")
+	return d.call("budget", monde, puissance) if d and monde.etat.has("economie") else {}
+
+static func impot(monde, puissance: String) -> String:
+	var d := _domaine(monde, "economie", "impot")
+	return str(d.call("impot", monde, puissance)) if d and monde.etat.has("economie") else ""
 
 # Lieux tenus par une puissance, triés par taille puis par nom.
 static func provinces(puissance: String, outre_mer: bool) -> Array:
