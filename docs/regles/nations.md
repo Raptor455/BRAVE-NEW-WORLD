@@ -1,6 +1,6 @@
 # Nations amérindiennes
 
-Fil NAT de la vague 3 Godot. Temps 1 : règles pures dans `jeu/simulation/nations.gd`, prouvées par `jeu/tests/references/nations.json` (10 règles, 75 cas, `node outils/regles/nations.cjs`, `--verifier` pour contrôler). Test : `godot --headless --path jeu -s res://tests/lancer.gd -- --seulement=nations`.
+Fil NAT de la vague 3 Godot. Temps 1 : règles pures dans `jeu/simulation/nations_regles.gd`, prouvées par `jeu/tests/references/nations.json` (10 règles, 75 cas, `node outils/regles/nations.cjs`, `--verifier` pour contrôler). Test : `godot --headless --path jeu -s res://tests/lancer.gd -- --seulement=nations`.
 
 Les nations sont jouées par l'IA, jamais par un joueur. Données : `jeu/donnees/1607/nations.json` (33 nations : population, guerriers, caractère, désirs, rivaux, amis, guerres de 1607, attitudes, territoire) et `cultures.json` (noms de villages).
 
@@ -34,13 +34,23 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 
 **Adopté par Baptiste le 17 décembre 2026** : garder ces seuils, qui sont ceux de l'ancien jeu, et ajouter seulement le palier de guérilla entre les deux.
 
-## Temps 2 (après la colonisation, fil COL)
+## Temps 2 : branché dans la partie
 
-- `preparer` : population, attitudes de départ, guerres de 1607 et réputation (50) depuis `nations.json`. Seulement des nombres et des textes dans `monde.etat["nations"]`.
-- `pas` une fois par mois (le 15 comme l'ancien jeu) : pression, palier, raids, guerres entre nations, épidémies.
-- Commandes : envoyer un émissaire, rencontrer en personne (compagnie sur place), proposer un traité (commerce, cadeaux, ligne de frontière, cession, alliance), intégrer une nation alliée à une colonie. Les clauses du bloc 141 servent de base ; leur valeur n'est pas encore portée.
-- Commerce : la nation fournit des ressources (fourrures, vivres) aux colonies proches avec `traite` ; le branchement passe par le fil COM.
-- Terres : polygone `territoire` de la fiche, sinon 110 km autour des villages (bloc 140) ; à lire dans la carte du fil K.
+`jeu/simulation/nations.gd` tient l'état (`monde.etat["nations"]`, décrit en tête du script) ; test `jeu/tests/test_nations_partie.gd`.
+
+- **Départ** : population, attitudes et guerres de 1607 lues dans `nations.json` ; réputation 50 ; les établissements déjà sur leurs terres en 1607 (Jamestown, Concepción…) ne pressent pas.
+- **Terres** : contour `territoire` de la fiche, sinon 110 km autour des villages (bloc 140). Calculées une fois, hors de l'état.
+- **Chaque mois** : traités échus (+2 ou +3 de réputation) ou rompus (ligne franchie : −20, et les autres nations se fâchent) ; pression des colons ; palier de tension ; guérilla (30 %, demi-parti) ou guerre ouverte (45 % de raid par mois) ; paix des couronnes après 150 jours (bloc 143) ; guerres entre nations (raids, paix d'usure, rivaux qui s'attaquent) ; épidémies.
+- **Raids** : sur le lieu du camp le plus proche (moins de 320 km), garnison lue dans les sièges, butin pris au trésor par `Economie.payer`.
+- **Ordres d'une compagnie** : `nations_visite` {nation, mode} — émissaire (60 or, +4) ou rencontre en personne (compagnie à moins de 60 km d'un village, 20 or, +8), gain × (0,5 + réputation/100), une visite par mois ; en guerre, remonter au-dessus de −40 ramène la paix. `nations_traite` {nation, clause} — commerce (attitude 5), ligne de frontière (−20), alliance (40, après le commerce) ; +4 d'attitude à la signature.
+- **Pour les autres domaines** : `nation_pour_colonie(monde, camp, x, y, fort)` rend le dictionnaire « nation » de `Colonisation.taux_croissance` ; `signaler_fondation(monde, camp, x, y)` (−6 tout de suite) ; `traite_de(monde, nation, camp)` pour le commerce ; `vue(monde, camp)` pour un écran ; les nouvelles du camp vont au journal.
+- **Contrat avec la colonisation** : les fondations sont lues dans `monde.etat["colonisation"]["etablissements"]`, chaque entrée avec `camp`, `x`, `y` (km). Tant que la colonisation n'est pas branchée, seuls les lieux comptent.
+
+## Pas encore branché
+
+- Traités des couronnes de l'IA avec les nations (bloc 143, étape 4) et alliances militaires avec levée de guerriers : avec le fil IA.
+- Alliés qui rejoignent une guerre entre nations ; prise de villages entre nations.
+- Un écran des nations : `vue()` est prête, l'écran reste à faire (fil des écrans).
 
 ## Écarté ou remis à plus tard
 
