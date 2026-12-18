@@ -1,0 +1,156 @@
+extends "res://affichage/ecrans/fenetre.gd"
+
+# Écran Colonies (ouvert par le Menu) : vos établissements d'Amérique, vos forts, et
+# vos armées arrêtées en Amérique, qui peuvent fonder ou bâtir. Un seul bouton
+# permanent (✕) ; chaque ligne s'ouvre sur son détail, et les gestes y sont des lignes
+# qu'on clique (grisées par leur raison en infobulle quand elles ne peuvent agir).
+# Lit l'état par simulation/colonisation.gd, envoie les ordres par pilote.envoyer.
+
+const Colonisation = preload("res://simulation/colonisation.gd")
+const R = preload("res://simulation/colonisation_regles.gd")
+const Lecture = preload("res://affichage/lecture.gd")
+const Interface = preload("res://affichage/interface.gd")
+const Registre = preload("res://commandes/registre.gd")
+const Commande = preload("res://commandes/commande.gd")
+
+const TX := {
+	"titre": "Colonies",
+	"vos_colonies": "Vos établissements",
+	"vos_forts": "Vos forts",
+	"vos_armees": "Vos armées en Amérique",
+	"aucune": "Aucune colonie encore. Une armée arrêtée en Amérique peut fonder sur un site libre à 40 km au plus.",
+	"aucune_armee": "Aucune armée arrêtée en Amérique.",
+	"ligne": "%s · %s · %s hab.",
+	"fort": "%s · %s · garnison %s",
+	"armee": "%s · %s",
+	"detail": "%s · %s habitants",
+	"geste": "▸ %s",
+	"paliers": {"ferme": "ferme", "village": "village", "bourg": "bourg", "ville": "ville"},
+	"niveaux": {"blockhaus": "blockhaus", "palissade": "fort à palissade", "bastion": "fort bastionné"},
+	"grenier": "Grenier %d / %d · ce mois : récolte %d, apports %d, consommation %d",
+	"disette": "Disette : plus personne ne vient tant que le grenier est vide.",
+	"guerre": "En guerre avec la nation dont il occupe les terres : sans fort, il se vide chaque mois.",
+	"terres": "Sur les terres des %s : %s, %s.",
+	"cession": "cession obtenue",
+	"sans_cession": "sans cession",
+	"traite": "traité de commerce",
+	"sans_traite": "pas de traité",
+	"revenu": "Rapporte %s or par mois.",
+	"vivres": "Livrer des vivres · %d or",
+	"accueil": "Accueillir %d habitants · %d or",
+	"palissade": "Élever une palissade · %d or",
+	"fonder": "Fonder %s (%d km) · %d or",
+	"bâtir": "Bâtir un %s · %d or, %d jours",
+	"chantier": "Chantier : %s, encore %d jours",
+	"ordre": "Ordre donné.",
+	"refuse": "Ordre refusé : %s",
+	"aucun_site": "Aucun site libre à moins de 40 km.",
+}
+
+func construire() -> void:
+	onglets.visible = false
+	actes.visible = false
+
+func _camp() -> String:
+	return Lecture.camp_du_joueur(monde(), joueur(), mode())
+
+func montrer_liste() -> void:
+	titre.text = TX.titre
+	var m = monde()
+	if m == null:
+		return
+	var camp := _camp()
+	var et := Colonisation.etablissements(m)
+	var ids := et.keys()
+	ids.sort()
+	intertitre(TX.vos_colonies)
+	var aucune := true
+	for id in ids:
+		var v: Dictionary = et[id]
+		if v.camp != camp:
+			continue
+		aucune = false
+		var couleur := ROUGE if v.famine or v.exode else ENCRE
+		ajouter([TX.ligne % [v.nom, TX.paliers[v.palier], Interface.nombre(v.pop)], "", func(): ouvrir_detail(_detail_colonie(id)), couleur])
+	if aucune:
+		ajouter([TX.aucune, "", null, Color(ENCRE, 0.7), 16])
+	var forts := Colonisation.forts(m)
+	var fids := forts.keys()
+	fids.sort()
+	var titre_forts := false
+	for id in fids:
+		var f: Dictionary = forts[id]
+		if f.camp != camp:
+			continue
+		if not titre_forts:
+			intertitre(TX.vos_forts)
+			titre_forts = true
+		ajouter(TX.fort % [f.nom, TX.niveaux[f.niveau], Interface.nombre(f.garnison)])
+	intertitre(TX.vos_armees)
+	var armees := 0
+	for a in Lecture.armees_du_camp(m, camp):
+		var p: Array = m.DOMAINES["marche"].position(m, a.id)
+		if a.place or p.is_empty() or m.DOMAINES["marche"].en_marche(m, a.id) or not Colonisation.en_amerique(p[0], p[1]):
+			continue
+		armees += 1
+		ajouter([TX.armee % [a.nom, a.ou], "", func(): ouvrir_detail(_detail_armee(a))])
+	if armees == 0:
+		ajouter([TX.aucune_armee, "", null, Color(ENCRE, 0.7), 16])
+
+func _detail_colonie(id: String) -> Array:
+	var m = monde()
+	var v := Colonisation.etablissement(m, id)
+	var l := [[v.nom, "", null, ROUGE, 20], TX.detail % [TX.paliers[v.palier], Interface.nombre(v.pop)]]
+	var b := Colonisation.budget(m, id)
+	l.append(TX.grenier % [b.stock, b.plafond, b.recolte, b.apports, b.besoin])
+	if v.famine:
+		l.append([TX.disette, "", null, ROUGE])
+	var n = Colonisation.nation(m, id)
+	if n is Dictionary:
+		if n.guerre:
+			l.append([TX.guerre, "", null, ROUGE])
+		else:
+			var nat = m.DOMAINES["nations"]
+			var f: String = nat.nation_en(v.x, v.y)
+			l.append(TX.terres % [str(nat.fiches().get(f, {}).get("nom", f)), TX.cession if n.cession else TX.sans_cession, TX.traite if n.commerce else TX.sans_traite])
+	var rev := Colonisation.revenu_de(v)
+	l.append(TX.revenu % String.num(rev, 1).replace(".", ","))
+	if v.palier == "ville":
+		return l
+	var d := {"etablissement": id}
+	l.append(_geste(TX.vivres % R.cout_vivres(v.pop), "livrer_vivres", d))
+	l.append(_geste(TX.accueil % [R.ACCUEIL.pop, R.ACCUEIL.or], "accueillir", d))
+	l.append(_geste(TX.palissade % R.PALISSADE.or, "palissade", d))
+	return l
+
+func _detail_armee(a: Dictionary) -> Array:
+	var m = monde()
+	var l := [[a.nom, "", null, ROUGE, 20], a.ou]
+	var sites := Colonisation.sites_a_portee(m, a.id)
+	if sites.is_empty():
+		l.append([TX.aucun_site, "", null, Color(ENCRE, 0.7)])
+	for s in sites:
+		l.append(_geste(TX.fonder % [s.nom, roundi(s.km), R.POSTE.or], "fonder", {"armee": a.id, "site": s.id}))
+	var ch := Colonisation.chantier(m, a.id)
+	if not ch.is_empty():
+		l.append(TX.chantier % [TX.niveaux[ch.niveau], ch.reste])
+	else:
+		var p := Colonisation.chantier_possible(m, a.id)
+		if not p.is_empty():
+			var c := Colonisation.cout_chantier(m, a.id, p.niveau, p.depuis)
+			l.append(_geste(TX["bâtir"] % [TX.niveaux[p.niveau], c.or, c.jours], "batir_fort", {"armee": a.id}))
+	return l
+
+# Un geste : ligne cliquable qui envoie l'ordre, ou ligne grisée avec la raison du refus
+# (celle de la commande elle-même, telle que la partie la donnerait).
+func _geste(t: String, type: String, d: Dictionary) -> Array:
+	var raison = Registre.regle(type).refus(monde(), Commande.creer(type, joueur(), monde().tick, d))
+	if not raison is String or raison != "":
+		return [TX.geste % t, str(raison), null, Color(ENCRE, 0.45)]
+	return [TX.geste % t, "", _envoyer.bind(type, d), ROUGE]
+
+func _envoyer(type: String, d: Dictionary) -> void:
+	if pilote == null:
+		return
+	var refus: String = pilote.envoyer(type, d)
+	ouvrir_detail([[TX.ordre if refus == "" else TX.refuse % refus, "", null, ROUGE]])

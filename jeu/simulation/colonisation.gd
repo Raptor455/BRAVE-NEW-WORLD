@@ -76,6 +76,10 @@ static func _e(monde) -> Dictionary:
 static func etablissements(monde) -> Dictionary:
 	return _e(monde)["etablissements"]
 
+# Or rapporté chaque mois par un établissement (palier, +2 pour une ville portuaire).
+static func revenu_de(v: Dictionary) -> float:
+	return Regles.REVENU[v.palier] + (2.0 if v.palier == "ville" and v.port else 0.0)
+
 static func etablissement(monde, id: String) -> Dictionary:
 	return etablissements(monde).get(id, {})
 
@@ -492,6 +496,6 @@ static func _mois(monde) -> void:
 			v.famine = r.famine
 			v.exode = r.exode
 			_palier(monde, v)
-		revenus[v.camp] = float(revenus.get(v.camp, 0.0)) + Regles.REVENU[v.palier] + (2.0 if v.palier == "ville" and v.port else 0.0)
+		revenus[v.camp] = float(revenus.get(v.camp, 0.0)) + revenu_de(v)
 	for camp in _tries(revenus):
 		Economie.encaisser(monde, camp, revenus[camp])
