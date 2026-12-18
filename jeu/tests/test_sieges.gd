@@ -3,7 +3,7 @@ extends "res://tests/cas.gd"
 # Sièges et contrôle des provinces : les cas de référence de l'ancien jeu
 # (jeu/tests/references/sieges.json), rejoués sur simulation/sieges.gd, à 1e-6 près.
 
-const R = preload("res://simulation/sieges.gd")
+const R = preload("res://simulation/sieges_regles.gd")
 const ECART := 1e-6
 const MACHINES := {"lad": "echelles", "rams": "gabions", "tow": "approches", "cat": "batteries"}
 

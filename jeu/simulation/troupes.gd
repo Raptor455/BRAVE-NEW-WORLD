@@ -114,9 +114,9 @@ static func arretee(monde, id: String) -> bool:
 static func levee(monde, lieu: String) -> Dictionary:
 	return monde.etat["troupes"]["levees"].get(lieu, {})
 
-# Le maître d'un lieu. Données de 1607 en attendant l'état de la carte (fil K, temps 2).
-static func maitre(_monde, lieu: String) -> String:
-	return String(Carte.lieu(lieu).get("maitre", ""))
+# Le maître d'un lieu : tenu par le domaine des sièges (prises comprises).
+static func maitre(monde, lieu: String) -> String:
+	return monde.DOMAINES["sieges"].maitre(monde, lieu)
 
 # Qui peut donner des ordres à un camp : le joueur de sa compagnie, ou l'ordinateur
 # pour un camp qu'aucun joueur ne tient.
