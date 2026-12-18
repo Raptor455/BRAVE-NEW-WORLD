@@ -217,13 +217,22 @@ func _unhandled_input(e: InputEvent) -> void:
 func cliquer(s: Vector2, droit: bool) -> void:
 	var monde = pilote.partie.monde
 	if not droit:
-		pions.choisir(pions.pion_sous(s, pions.camp) if pions.camp != "" else "")
+		var sous := pions.pion_sous(s, pions.camp) if pions.camp != "" else ""
+		pions.choisir(sous)
+		if sous != "":
+			interface.annoncer(T.choisie % _nom_pion(sous))
 		return
 	var id := pions.choisi
 	if id == "":
-		return
+		# Une seule armée au joueur : le clic droit l'envoie sans la choisir d'abord.
+		var miennes: Array = Lecture.armees_du_camp(monde, pions.camp) if pions.camp != "" else []
+		if miennes.size() != 1:
+			interface.annoncer(T.choisir_d_abord)
+			return
+		id = str(miennes[0].id)
+		pions.choisir(id)
 	var p := terrain.carte(s)
-	var rayon := 24.0 / terrain.zoom
+	var rayon := 40.0 / terrain.zoom
 	var r := ""
 	var vers := ""
 	if not Lecture.Mer.flotte(monde, id).is_empty():
@@ -233,7 +242,15 @@ func cliquer(s: Vector2, droit: bool) -> void:
 	else:
 		var l := Lecture.lieu_proche(p, rayon)
 		if l == "":
+			interface.annoncer(T.aucun_lieu)
 			return
 		vers = Lecture.lieu(l).nom
 		r = pilote.essayer("marcher", {"armee": id, "vers": l})
 	interface.annoncer(T.refus % r if r != "" else T.ordre_donne % vers)
+
+# Nom affiché d'une armée ou d'une flotte du joueur.
+func _nom_pion(id: String) -> String:
+	for z in pions.zones():
+		if z.p.id == id:
+			return str(z.p.get("nom", id))
+	return id

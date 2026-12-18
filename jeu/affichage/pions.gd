@@ -102,7 +102,7 @@ func pion_sous(s: Vector2, seulement_camp := "") -> String:
 	if meilleur != "":
 		return meilleur
 	for z in zones():
-		if (seulement_camp == "" or z.p.camp == seulement_camp) and z.p.get("genre") == "armee" and z.carre.grow(4.0).has_point(s):
+		if (seulement_camp == "" or z.p.camp == seulement_camp) and z.p.get("genre") == "armee" and (z.carre.grow(8.0).has_point(s) or z.get("boite", Rect2()).has_point(s)):
 			meilleur = z.p.id
 	return meilleur
 
