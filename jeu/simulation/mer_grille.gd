@@ -21,7 +21,7 @@ static var _prec := PackedInt32Array()
 static var _gen := PackedInt32Array()
 static var _ferme := PackedInt32Array()
 static var _numero := 0
-static var _deja := {}   # trajets déjà cherchés, « départ:arrivée » -> cases (lecture seule)
+static var _deja := {}   # trajets déjà cherchés, « départ:arrivée:bouts » -> trajet lissé (copié à la sortie)
 # Tas binaire (les tableaux Packed se passent par copie : ils restent ici).
 static var _tk := PackedFloat64Array()
 static var _tv := PackedInt32Array()
@@ -114,19 +114,18 @@ static func trajet(x0: float, y0: float, x1: float, y1: float) -> Array:
 	var t := mer_proche(x1, y1)
 	if s < 0 or t < 0:
 		return []
-	var cle := "%d:%d" % [s, t]
+	# Le lissage coûte plus que la recherche : on garde le trajet lissé, bouts compris.
+	var cle := "%d:%d:%s" % [s, t, var_to_bytes([x0, y0, x1, y1]).hex_encode()]
 	if not _deja.has(cle):
-		if _deja.size() > 200:
+		if _deja.size() > 400:
 			_deja.clear()
-		_deja[cle] = _astar(s, t)
-	var cases: Array = _deja[cle]
-	if cases.is_empty():
-		return []
-	var pts := [[x0, y0]]
-	for c in cases:
-		pts.append(centre(c))
-	pts.append([x1, y1])
-	return _lisser(pts)
+		var cases := _astar(s, t)
+		var pts := [[x0, y0]]
+		for c in cases:
+			pts.append(centre(c))
+		pts.append([x1, y1])
+		_deja[cle] = [] if cases.is_empty() else _lisser(pts)
+	return _deja[cle].duplicate(true)
 
 static func _astar(s: int, t: int) -> Array:
 	_numero += 1
