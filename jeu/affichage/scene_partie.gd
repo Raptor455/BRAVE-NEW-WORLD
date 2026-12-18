@@ -36,6 +36,7 @@ func _ready() -> void:
 	if terrain.geo.disponibles:
 		# Le voile d'exploration attend le domaine de la vision : carte entière visible.
 		terrain.voile.visible = false
+		terrain.geo.tout_reveler()
 	else:
 		var erreur := Label.new()
 		erreur.text = T.carte_absente
