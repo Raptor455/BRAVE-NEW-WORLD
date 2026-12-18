@@ -11,6 +11,8 @@ const Carte = preload("res://simulation/carte.gd")
 
 # Maître d'un lieu aujourd'hui, ou "" s'il n'a pas changé depuis 1607 :
 # une place prise (domaine des sièges) ou un lieu cédé (traité, domaine carte).
+# Même ordre que lecture_lieux.gd (Sieges.maitre d'abord). Tant que sieges.gd n'écrit pas
+# aussi dans carte.proprietaires, une place prise puis cédée garde la couleur de la prise.
 static func maitre_actuel(monde, id: String) -> String:
 	if monde == null:
 		return ""
@@ -25,6 +27,8 @@ static func maitre_actuel(monde, id: String) -> String:
 # Liste des maîtres par numéro de province, à donner à geographie.frontieres().
 # base : maîtres de 1607 (reperes.json, proprietaires) ; cites : [{i, id, km}] ;
 # revele : Callable(Vector2 km) -> bool, ou un Callable vide pour tout montrer.
+# Comme l'ancien moteur (simulation.cjs, decouvrir ; synchro.cjs:189), une province est
+# connue si sa ville l'est : une côte reconnue dont la ville est inconnue reste vierge.
 static func liste(monde, base: Array, cites: Array, revele: Callable) -> Array:
 	var l := base.duplicate()
 	for n in cites:
