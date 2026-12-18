@@ -156,3 +156,14 @@ func test_un_an_et_reprise() -> void:
 	egal(b.monde.etat["economie"], a.monde.etat["economie"], "Même état de l'économie :")
 	for camp in ["fra", "esp", "ang", "hol", "por", "sue", "dan"]:
 		verifier(Economie.caisse(a.monde, camp) >= 0.0, "Trésor positif : " + camp)
+
+# Équilibre de départ : l'Espagne reste la plus riche, sans écraser les autres.
+func test_equilibre_de_1607() -> void:
+	var p := Partie.new(1)
+	egal(Economie.part_versee("lahavane"), Economie.PART_OUTRE_MER, "La Havane verse le quart :")
+	egal(Economie.part_versee("madrid"), 1.0, "Madrid verse tout :")
+	var esp: int = Economie.budget(p.monde, "esp")["solde"]
+	var fra: int = Economie.budget(p.monde, "fra")["solde"]
+	verifier(esp > fra, "L'Espagne gagne plus que la France (%d contre %d)" % [esp, fra])
+	verifier(esp < 3 * fra, "Mais moins du triple (%d contre %d)" % [esp, fra])
+	verifier(esp < 700, "Moins de 700 or par mois pour l'Espagne (%d)" % esp)

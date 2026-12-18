@@ -1,6 +1,6 @@
 # Colonisation : établissements, grenier, forts et zones de contrôle
 
-Cahier du fil COL (vague 3 Godot). Règles pures dans `jeu/simulation/colonisation.gd`, prouvées par `jeu/tests/test_colonisation.gd` sur `jeu/tests/references/colonisation.json` (9 règles, 149 cas, `node outils/regles/colonisation.cjs [--verifier]`). Sources : blocs 121 (villages), 123 (forts), 160 (établissements unifiés) de `src/campagne`, gelés. Le modèle de zones est nouveau (décision du 16 décembre) : il n'a pas de référence et se prouve par ses propres cas.
+Cahier du fil COL (vague 3 Godot). Règles pures dans `jeu/simulation/colonisation_regles.gd`, branchées dans la partie par `jeu/simulation/colonisation.gd`, prouvées par `jeu/tests/test_colonisation.gd` sur `jeu/tests/references/colonisation.json` (9 règles, 149 cas, `node outils/regles/colonisation.cjs [--verifier]`). Sources : blocs 121 (villages), 123 (forts), 160 (établissements unifiés) de `src/campagne`, gelés. Le modèle de zones est nouveau (décision du 16 décembre) : il n'a pas de référence et se prouve par ses propres cas.
 
 ## Le nouveau modèle : des zones de contrôle, pas de régions fixes outre-mer
 
@@ -49,9 +49,14 @@ Constantes gardées : colons 200 hommes pour 60 or ; poste fondé par une armée
 - Le voile d'exploration (bloc 124) et l'IA coloniale (bloc 125) : au temps 2, avec MER et IA.
 - La reprise des anciennes communautés (etMigrate) : pas de reprise des anciennes sauvegardes (décision du 17 décembre).
 
-## Temps 2 (après MER et K)
+## Branchement dans la partie (temps 2)
 
-Commandes `fonder`, `lever_colons`, `livrer_vivres`, `accueillir`, `palissade`, `batir_fort` ; croissance au relevé quotidien et bilan au premier du mois ; zones lues par la carte (dessin) et par les nations ; navire acheté par la compagnie pour traverser (fil MER).
+- **État** : `etat.colonisation = {etablissements, forts, chantiers, avis}` (voir l'en-tête de `colonisation.gd`).
+- **Chaque jour** : chantiers de forts (arrêtés si l'armée bouge, suspendus si un ennemi est à 8 km), un jour de chaque fort (vivres des établissements amis à 40 km, siège par les armées ennemies arrêtées à 2 km), croissance de chaque établissement (menace : armée ennemie à 15 km).
+- **Chaque mois** : grenier, disette ; revenu de chaque établissement versé à son camp (ferme 0,4, village 0,8, bourg 2, ville 4 et 2 de plus si port).
+- **Zones** : sources = lieux de 1607 en Amérique tenus par quelqu'un (rayon selon la taille : 300, 1 000, 4 000, 10 000 habitants supposés), établissements, forts.
+- **Commandes** (`commandes/colonisation/`) : `fonder {armee, site}` (armée arrêtée en Amérique, site de 1607 libre à 40 km au plus, 120 or), `livrer_vivres`, `accueillir`, `palissade {etablissement}`, `batir_fort {armee}` (blockhaus, puis palissade, puis bastion ; le matériel manquant ajoute un jour par unité).
+- **Limites** : on ne fonde que sur les 79 sites de 1607 (la carte ne sait pas encore dire terre, eau, terrain en un point quelconque) ; terrain supposé « plaine » ; pas de colons ni de traversée tant que la mer n'est pas branchée ; nations sans effet (fil NAT) ; pas d'écran (les établissements se lisent par `Colonisation.etablissements`, l'affichage viendra avec l'écran Colonies).
 
 ## Décidé par Baptiste
 
