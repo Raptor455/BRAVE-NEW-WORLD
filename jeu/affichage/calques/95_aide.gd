@@ -11,12 +11,22 @@ const CADRE := Rect2(330, 150, 940, 560)
 var ouverte := false
 
 func _unhandled_input(e: InputEvent) -> void:
+	# Ouverte, la planche garde la molette et les touches : la carte ne bouge pas dessous.
+	if ouverte and (e is InputEventKey or (e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN])):
+		if not (e is InputEventKey and e.pressed and not e.echo):
+			_garder()
+			return
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if e.keycode == KEY_F1 or e.unicode == "?".unicode_at(0) or (ouverte and e.keycode == KEY_ESCAPE):
 		basculer(not ouverte if e.keycode != KEY_ESCAPE else false)
-		if is_inside_tree():
-			get_viewport().set_input_as_handled()
+		_garder()
+	elif ouverte:
+		_garder()
+
+func _garder() -> void:
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
 
 func basculer(v: bool) -> void:
 	ouverte = v
