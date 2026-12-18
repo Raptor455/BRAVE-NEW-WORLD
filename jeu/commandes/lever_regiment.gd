@@ -2,10 +2,11 @@ extends RefCounted
 
 # Lever un régiment dans une ville que l'on tient : {camp, lieu, type}.
 # Une levée à la fois par ville ; le régiment paraît au bout du délai de son genre.
-# Le prix sera prélevé par l'économie quand sa caisse sera branchée (fil E, temps 2).
+# Le prix se paie à la commande, dans la caisse du camp.
 
 const Troupes = preload("res://simulation/troupes.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
+const Economie = preload("res://simulation/economie.gd")
 
 static func refus(monde, c):
 	var d: Dictionary = c.donnees
@@ -24,7 +25,10 @@ static func refus(monde, c):
 		return "On ne lève des troupes que dans une ville que l'on tient"
 	if not Troupes.levee(monde, d.lieu).is_empty():
 		return "Une levée est déjà en cours dans cette ville"
+	if Economie.caisse(monde, d.camp) < t["prix"]:
+		return "Pas assez d'or : %d or" % t["prix"]
 	return ""
 
 static func executer(monde, c) -> void:
+	Economie.payer(monde, c.donnees.camp, Regles.type_de(c.donnees.type)["prix"])
 	Troupes.lancer_levee(monde, c.donnees.camp, c.donnees.lieu, c.donnees.type)
