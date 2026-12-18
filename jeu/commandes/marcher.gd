@@ -1,7 +1,8 @@
 extends RefCounted
 
-# Mettre une armée en marche vers un lieu : {armee, vers}. Le chemin est le plus
-# court par terre ; il est refusé si la neige le ferme déjà, ou si l'armée se bat.
+# Mettre une armée en marche vers un lieu : {armee, vers}, ou vers un point libre
+# de la carte : {armee, x, y} en km. Le chemin est le plus court par terre ; il est
+# refusé en mer, si la neige le ferme déjà, ou si l'armée se bat.
 
 const Marche = preload("res://simulation/marche.gd")
 const Bataille = preload("res://simulation/bataille.gd")
@@ -9,12 +10,20 @@ const TextesBataille = preload("res://simulation/bataille_textes.gd")
 
 static func refus(monde, c):
 	var d: Dictionary = c.donnees
-	if not (d.get("armee") is String and d.get("vers") is String):
+	var vers = _vers(d)
+	if not d.get("armee") is String or vers == null:
 		return Marche.TEXTES.mal_formee
-	var r = Marche.refus_marcher(monde, c.joueur, d.armee, d.vers)
+	var r = Marche.refus_marcher(monde, c.joueur, d.armee, vers)
 	if r == "" and Bataille.engagee(monde, d.armee):
 		return TextesBataille.ENGAGEE
 	return r
 
 static func executer(monde, c) -> void:
-	Marche.marcher(monde, c.donnees.armee, c.donnees.vers)
+	Marche.marcher(monde, c.donnees.armee, _vers(c.donnees))
+
+# Le lieu visé, le point [x, y], ou null si la commande ne dit ni l'un ni l'autre.
+static func _vers(d: Dictionary):
+	if d.get("vers") is String:
+		return d.vers
+	var p := [d.get("x"), d.get("y")]
+	return [float(p[0]), float(p[1])] if Marche._est_point(p) else null
