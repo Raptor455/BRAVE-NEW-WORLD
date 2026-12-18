@@ -495,3 +495,120 @@ func test_deroute_generale() -> void:
 			depart += R.T(u).hommes_carre
 			perdus += R.T(u).hommes_carre - u.hommes
 	verifier(perdus < depart * 0.7, "Pertes du vaincu sous 70 %% (%.0f sur %.0f)" % [perdus, depart])
+
+# ---------- rencontre de campagne ----------
+
+const Monde = preload("res://simulation/monde.gd")
+const Bataille = preload("res://simulation/bataille.gd")
+const Troupes = preload("res://simulation/troupes.gd")
+
+# Une rencontre se résout sans écran et rend ses suites aux troupes : pertes
+# retirées des deux armées, vainqueur noté au journal, sauvegarde intacte.
+func test_rencontre_de_campagne() -> void:
+	var m := Monde.new(3)
+	var a := Troupes._creer(m, "fra", "Armée de Picardie", "", "amiens", false, 70.0, {"mousquet": 2, "piquiers": 1, "cuirass": 1})
+	var e := Troupes._creer(m, "esp", "Armée des Flandres", "", "arras", false, 70.0, {"tercio": 1, "chevleg": 1})
+	var h0 := [Troupes.effectif(m, a), Troupes.effectif(m, e)]
+	var r := Bataille.resoudre_rencontre(m, [[a], [e]])
+	verifier(r.vainqueur in [0, 1], "La rencontre a un vainqueur")
+	egal(r.camps, ["fra", "esp"], "Camps :")
+	_comparer(r.engages, h0, "engagés")
+	for c in 2:
+		var aid: String = [a, e][c]
+		var reste := Troupes.effectif(m, aid)
+		verifier(r.pertes[c] > 0.0, "Le camp %d a des pertes" % c)
+		verifier(reste < h0[c] - r.pertes[c] + 1.0, "Les pertes du camp %d sont rendues aux troupes (%.0f restent)" % [c, reste])
+	egal(Bataille.journal(m).size(), 1, "Batailles au journal :")
+	var v := Troupes.moral(m, [a, e][r.vainqueur])
+	var p := Troupes.moral(m, [a, e][1 - r.vainqueur])
+	verifier(Troupes.armee(m, [a, e][1 - r.vainqueur]).is_empty() or v > p, "Le vainqueur garde un meilleur moral (%.1f contre %.1f)" % [v, p])
+	verifier(JSON.from_native(m.vers_dict()) is Dictionary, "La partie se sauvegarde encore")
+
+func test_deploiement() -> void:
+	var regs := []
+	for t in ["cuirass", "mousquet", "piquiers", "mousquet", "chevleg", "canleg"]:
+		regs.append({"type": t, "hommes": 1000.0})
+	var p := Bataille.deploiement(regs, 0)
+	egal(p.size(), 6, "Régiments placés :")
+	egal(p[0].type, "cuirass", "Aile gauche :")
+	egal(p[4].type, "chevleg", "Aile droite :")
+	egal(p[5].type, "canleg", "Artillerie :")
+	verifier(p[5].y < p[1].y, "L'artillerie du camp 0 est devant la ligne (au nord)")
+
+# ---------- bataille ouverte par la marche ----------
+
+const Partie = preload("res://simulation/partie.gd")
+const Sauvegarde = preload("res://simulation/sauvegarde.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Marche = preload("res://simulation/marche.gd")
+const TextesBataille = preload("res://simulation/bataille_textes.gd")
+const Commande = preload("res://commandes/commande.gd")
+
+# Deux armées ennemies dans la même ville : la bataille s'ouvre d'elle-même,
+# avance pendant que la campagne continue, se sauvegarde en cours de route,
+# puis rend ses suites aux troupes et va au journal.
+func test_bataille_ouverte_par_la_marche() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.en_cours(p.monde).is_empty() and n < 64 * 2:
+		p.pas()
+		n += 1
+	egal(Bataille.en_cours(p.monde).size(), 1, "Bataille ouverte :")
+	verifier(Bataille.engagee(p.monde, a) and Bataille.engagee(p.monde, e), "Les deux armées sont engagées")
+	p.jouer(3)
+	# reprise exacte au milieu de la bataille
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(r.has("partie"), "La partie se recharge en pleine bataille : %s" % r.get("refus", ""))
+	if not r.has("partie"):
+		return
+	var q: Partie = r.partie
+	n = 0
+	while not Bataille.en_cours(p.monde).is_empty() and n < 64:
+		p.pas()
+		q.pas()
+		n += 1
+	verifier(Bataille.en_cours(p.monde).is_empty(), "La bataille finit en moins d'un jour de campagne")
+	egal(Bataille.journal(p.monde).size(), 1, "Batailles au journal :")
+	egal(Sauvegarde.en_texte(q), Sauvegarde.en_texte(p), "Même partie après rechargement :")
+	verifier(Troupes.effectif(p.monde, a) < 2400.0 or Troupes.armee(p.monde, a).is_empty(), "L'armée française a des pertes")
+
+# Le vaincu se replie vers un lieu voisin : la même rencontre ne recommence pas sur place.
+func test_repli_du_vaincu() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.journal(p.monde).is_empty() and n < 64 * 3:
+		p.pas()
+		n += 1
+	var j: Array = Bataille.journal(p.monde)
+	egal(j.size(), 1, "Bataille jouée :")
+	if j.is_empty() or j[0].vainqueur < 0:
+		return
+	var vaincu: String = [a, e][1 - int(j[0].vainqueur)]
+	if Troupes.armee(p.monde, vaincu).is_empty():
+		return
+	p.jouer(64 * 6)
+	verifier(Marche.dernier_lieu(p.monde, vaincu) != "amiens", "Le vaincu a quitté Amiens")
+	egal(Bataille.journal(p.monde).size(), 1, "Pas de nouvelle bataille en six jours :")
+
+# Une armée engagée dans une bataille ne reçoit pas d'ordre de marche.
+func test_pas_de_marche_pendant_la_bataille() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "amiens", {"mousquet": 1, "piquiers": 1})
+	Troupes.creer_armee(p.monde, "esp", "Essai", "amiens", {"tercio": 1})
+	var n := 0
+	while Bataille.en_cours(p.monde).is_empty() and n < 64:
+		p.pas()
+		n += 1
+	verifier(Bataille.engagee(p.monde, a), "Bataille ouverte")
+	var r := p.soumettre(Commande.creer("marcher", "ia:fra", p.monde.tick, {"armee": a, "vers": "paris"}))
+	if r == "":
+		p.pas()
+		r = p.journal.back()["refus"]
+	egal(r, TextesBataille.ENGAGEE, "Ordre refusé :")

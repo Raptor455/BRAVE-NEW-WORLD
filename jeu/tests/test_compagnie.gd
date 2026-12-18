@@ -3,7 +3,7 @@ extends "res://tests/cas.gd"
 # Règles du mode compagnie, comparées aux valeurs de l'ancien jeu
 # (jeu/tests/references/compagnie.json, produit par outils/regles/compagnie.cjs).
 
-const Compagnie = preload("res://simulation/compagnie.gd")
+const Compagnie = preload("res://simulation/compagnie_regles.gd")
 const REFERENCES := "res://tests/references/compagnie.json"
 
 var _ref := {}

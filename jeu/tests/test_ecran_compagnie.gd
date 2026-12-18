@@ -46,7 +46,8 @@ func test_lecture_sans_ecriture_et_grises() -> void:
 				grises += 1
 				egal(l.texte, Table.T.vide, "Valeur grisée de %s :" % l.libelle)
 				verifier(l.aide.begins_with("Pas encore en jeu"), "Raison absente pour %s" % l.libelle)
-	verifier(grises > 0, "Aucune ligne grisée : un domaine fournit-il déjà vue_compagnie ? Adapter ce test.")
+	# Tous les domaines de l'écran fournissent vue_compagnie depuis le temps 2 de la compagnie.
+	egal(grises, 0, "Lignes grisées :")
 	var o: Dictionary = v.rubriques[1].offres
 	egal(o.titre, "Offres à Milan", "Titre des offres :")
 
