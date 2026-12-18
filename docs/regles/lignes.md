@@ -55,8 +55,8 @@ puis 40 % des pertes du jour de chaque régiment lui sont rendues
 
 Règle nouvelle, sans équivalent dans l'ancien jeu. Le convoi ne se promène pas sur la carte : il part avec sa charge, sa date d'arrivée est fixée par la durée du trajet, et il est **jugé à cette date** :
 
-- l'armée est chez elle, ravitaillée par mer, ou sa ligne part de ce dépôt : livraison ;
-- sa ligne est coupée, ou part d'une autre ville : les chariots sont pris, la charge est perdue ;
+- l'armée est chez elle (ou en garnison), ravitaillée par mer, ou reliée à une ville amie : livraison ;
+- sa ligne est coupée : les chariots sont pris, la charge est perdue ;
 - l'armée est embarquée : le convoi attend qu'elle débarque ;
 - l'armée a disparu : la charge rentre au dépôt (s'il existe encore).
 
@@ -94,9 +94,23 @@ Les références jouent six situations sur le vrai réseau de l'ancien jeu (Norm
 - Réseau de hubs à trois niveaux (bloc 080), interception au contact (bloc 032), armées de l'IA qui foncent sur un convoi proche (à reprendre par le fil IA comme mission « couper les lignes »).
 - Vivres rendus aux armées près des lieux reliés selon le profil de la province (`controle190`, fin de `jour`) : il dépend des provinces et revient au fil des sièges.
 
-## Temps 2 (branchement)
+## Branchement dans la partie (temps 2)
 
-- État dans `monde.etat["lignes"]` : dépôts `{ville: {vivres, auto}}`, convois `{id: {depot, armee, charge, arrivee}}`, ligne de chaque armée. Nombres et chaînes seulement.
-- Graphe : `Carte.voisins` et les coûts en jours du domaine « marche » ; capacité et production des dépôts : `Ravitaillement.depot_capacite` et `depot_production`.
-- Commandes : créer un dépôt (30 or, 50 rations), acheter 100 rations (10 or), envoyer un convoi, envois d'office vers une armée. Entretien 2 or par mois.
-- Sources et lieux fermés du réseau des relais : domaine « sièges ».
+- **État** `monde.etat["lignes"]` : `armees` (ligne de chaque armée : état, source, km), `depots` (camp, vivres, armée ravitaillée d'office), `convois` (dépôt, armée, charge, jour d'arrivée), `avis`. Nombres et textes seulement.
+- **Chaque jour**, après le ravitaillement : production des dépôts (sauf assiégés ; un dépôt dont la ville change de maître est perdu), ligne de chaque armée relevée un jour sur deux, apport de la ligne (`Ravitaillement.recevoir`), convois arrivés jugés, envois d'office. Entretien de 2 or par dépôt au début du mois.
+- **Lu par le ravitaillement** : `Lignes.ligne_ouverte(monde, id)`, qui rend 40 % des pertes du jour.
+- **Graphe** : les tronçons de terre de `Carte`, coût en jours = km / (facteur de route × état × boue de la saison), calculé une fois par saison. Les cols fermés par la neige ne sont pas retirés.
+- **Commandes** : `lignes_depot {lieu}` (30 or, 50 rations, bourg ou ville à soi), `lignes_acheter {lieu}` (10 or les 100 rations), `lignes_convoi {lieu, armee}`, `lignes_auto {lieu, armee}` (armée "" pour arrêter).
+- **Seule l'arrivée compte** : un convoi est livré si l'armée est chez elle ou reliée à une ville amie, quelle qu'elle soit ; il est perdu si sa ligne est coupée. Les envois d'office s'arrêtent tant que la ligne de l'armée est coupée.
+- **Le dépôt ne fournit que ce que l'armée peut porter** (l'ancien jeu retirait la ration même à une armée pleine).
+- **Entretien impayé** : les dépôts du camp ne produisent plus jusqu'au mois suivant.
+- **Avis** rangés par camp : chacun ne voit que ses dépôts, ses convois et ses lignes.
+- **Calcul** : maîtres et sièges relevés une fois par jour ; chaque armée relève sa ligne un jour sur deux, la moitié des armées chaque jour.
+
+## Limites
+
+- Les armées d'une compagnie n'ont pas de ville à elles : leur ligne est coupée hors des terres de leur couronne (à revoir avec les contrats).
+- Le réseau des relais (lieux isolés, verrous) attend les sites secondaires des sièges : les règles sont prêtes, il n'est pas encore relevé dans la partie.
+- Ravitaillement par mer : attend le domaine « mer ».
+- La durée d'un convoi suit le plus court chemin en km (`Carte.chemin`), la ligne le plus court en jours : ils peuvent différer.
+- Choix fait : la livraison ne demande plus que la ligne parte du dépôt expéditeur (« seule l'arrivée compte » reste la règle).
