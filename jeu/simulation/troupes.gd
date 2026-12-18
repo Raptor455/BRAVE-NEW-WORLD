@@ -1,282 +1,304 @@
 extends RefCounted
 
-# Domaine « troupes » : régiments Pike & Shot aux effectifs de 1607, levées,
-# moral, désertion, mutinerie. Cahier : docs/regles/troupes.md ; références :
-# tests/references/troupes.json (outils/regles/troupes.cjs).
-# Son état vit dans monde.etat["troupes"] (branchement au temps 2).
-# Contrat appelé par monde.gd :
-#   preparer(monde)  état de départ, au lancement d'une partie neuve
-#   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
+# Domaine « troupes » de la partie : armées, régiments, moral, levées.
+# Les règles pures sont dans troupes_regles.gd (prouvées sur l'ancien jeu) ;
+# ce script tient l'état, le fait avancer chaque jour et répond aux autres domaines.
 #
-# Les règles ci-dessous sont des fonctions pures : données en entrée, résultat
-# en sortie, sans lire ni écrire l'état. Le moral va de 0 à 100 ; les hommes
-# sont des réels (les pertes au jour le jour ne tombent pas juste).
+# monde.etat["troupes"] (seulement des textes, nombres, booléens, listes) :
+#   armees  id -> {camp, nom, general, lieu, place, moral, mutinee, regiments: [{type, hommes}]}
+#           « lieu » est le lieu de départ ou de levée ; la position en route est tenue par la marche.
+#           « place » : garnison permanente d'une ville (ne quitte pas ses murs).
+#   levees  lieu -> {camp, type, jours}   une levée à la fois par ville
+#   avis    [{jour, camp, texte}]          derniers messages, pour le journal du joueur
+#   impayes camp -> jour de la dernière solde impayée (vaut un mois)
+#
+# Un camp est une puissance (« fra »), une nation (« hur ») ou une compagnie (« c1 »).
+# Le joueur commande la compagnie dont il est le joueur ; l'ordinateur signe ses
+# ordres « ia:<camp> ». Les puissances ne sont pas encore tenues par un joueur.
 
-const EFFECTIFS := "res://donnees/1607/effectifs.json"
+const Regles = preload("res://simulation/troupes_regles.gd")
+const Donnees = preload("res://simulation/donnees.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
 
-# Jours de levée selon le genre (bloc 002, TRAIN).
-const JOURS_DE_LEVEE := {
-	"infanterie": 20, "tirailleurs": 15, "cavalerie": 25, "cavalerie légère": 20, "artillerie": 45,
-}
-
-const MORAL_DE_BASE := 65.0
-const MORAL_DESERTION := 35.0     # en dessous, des hommes désertent chaque jour
-const MORAL_MUTINERIE := 20.0     # en dessous, sans solde ou sans pain, risque de mutinerie
-const MORAL_FIN_MUTINERIE := 40.0 # au-dessus, la mutinerie s'éteint
-const RISQUE_MUTINERIE := 0.08    # par jour
-const PART_DISSOLUTION := 0.1     # un régiment sous 10 % de son effectif plein est dissous
+const AVIS_MAX := 50
 
 const TEXTES := {
-	"desertion": "%s : le moral est au plus bas, %d hommes ont déserté ces dix derniers jours.",
-	"mutinerie": "Mutinerie dans %s ! Sans solde ni pain, les soldats refusent d'avancer. Payez une prime ou faites un exemple.",
-	"fin_mutinerie": "%s : la mutinerie s'éteint d'elle-même.",
-	"donativum": "%s : une prime de %d or apaise les mutins (moral +20).",
-	"decimation": "%s : les meneurs sont tirés au sort et mis à mort devant l'armée. La peur rétablit l'ordre (−10 % d'hommes, moral +15).",
-	"dissoute": "%s s'est dissoute.",
+	"recrues": "Recrues de %s",
+	"levee": "%s : un régiment de %s est prêt.",
+	"levee_perdue": "La levée de %s est perdue : la ville est tombée.",
 }
 
-static var _effectifs := {}
+# ---- Partie neuve ----
 
 static func preparer(monde) -> void:
-	monde.etat["troupes"] = {}
+	var t := {"armees": {}, "levees": {}, "avis": [], "impayes": {}}
+	monde.etat["troupes"] = t
+	# armées de campagne de 1607 (puissances.json), selon l'armée type si rien n'est précisé
+	for a in Donnees.lire("puissances")["armees"]:
+		var compo: Dictionary = a.get("composition", Regles.composition(a["puissance"], int(a["regiments"])))
+		_creer(monde, a["puissance"], a["general"], a["general"], a["lieu"], false,
+			float(a.get("moral", Regles.MORAL_DE_BASE)), compo)
+	# Les garnisons des villes (compagnies de place) arrivent avec les sièges : 288 armées
+	# immobiles coûteraient ici plus d'un demi-seconde par an de jeu pour un moral qui ne bouge pas.
 
-static func pas(_monde) -> void:
-	pass
+static func _creer(monde, camp: String, nom: String, general: String, lieu: String, place: bool,
+		moral: float, composition: Dictionary) -> String:
+	var regiments := []
+	for type in composition:
+		for i in int(composition[type]):
+			regiments.append({"type": type, "hommes": float(Regles.type_de(type)["hommes"])})
+	var id: String = monde.nouvel_id("a")
+	monde.etat["troupes"]["armees"][id] = {"camp": camp, "nom": nom, "general": general, "lieu": lieu,
+		"place": place, "moral": moral, "mutinee": false, "regiments": regiments}
+	return id
 
-# ---- Types de troupe ----
+# ---- Fonctions lues par les autres domaines et par l'affichage ----
 
-static func effectifs() -> Dictionary:
-	if _effectifs.is_empty():
-		var texte := FileAccess.get_file_as_string(EFFECTIFS)
-		var donnees = JSON.parse_string(texte)
-		assert(donnees is Dictionary, "Effectifs illisibles : " + EFFECTIFS)
-		_effectifs = donnees
-	return _effectifs
+static func armees(monde) -> Dictionary:
+	return monde.etat["troupes"]["armees"]
 
-# {nom, hommes, prix, genre, garnison, jours_de_levee}, ou {} si le type est inconnu.
-static func type_de(t: String) -> Dictionary:
-	var u: Dictionary = effectifs()["unites"].get(t, {})
-	if u.is_empty():
+static func armee(monde, id: String) -> Dictionary:
+	return armees(monde).get(id, {})
+
+static func effectif(monde, id: String) -> float:
+	var h := 0.0
+	for u in armee(monde, id).get("regiments", []):
+		h += float(u["hommes"])
+	return h
+
+static func moral(monde, id: String) -> float:
+	return float(armee(monde, id).get("moral", 0.0))
+
+# Lieu où se trouve l'armée, ou le dernier qu'elle a atteint si elle est en route
+# (marche) ; son lieu de départ tant que la marche ne la suit pas encore.
+static func ou_est(monde, id: String) -> String:
+	var l: String = _marche(monde).dernier_lieu(monde, id)
+	return l if l != "" else String(armee(monde, id).get("lieu", ""))
+
+# La marche et le ravitaillement préchargent ce script : on les lit par le monde
+# pour éviter une boucle. Les troupes jouent avant eux : valeurs du jour précédent.
+static func _marche(monde):
+	return monde.DOMAINES["marche"]
+
+static func _ravitaillement(monde):
+	return monde.DOMAINES["ravitaillement"]
+
+# Pour l'écran Compagnie (affichage/ecrans/compagnie_table.gd) : hommes et moral de
+# toutes les armées de la compagnie id. {} tant qu'elle n'a pas de troupe.
+static func vue_compagnie(monde, id: String) -> Dictionary:
+	var hommes := 0.0
+	var poids := 0.0
+	var trouve := false
+	for aid in armees(monde):
+		var a := armee(monde, aid)
+		if a["camp"] != id:
+			continue
+		trouve = true
+		var h := effectif(monde, aid)
+		hommes += h
+		poids += h * float(a["moral"])
+	if not trouve:
 		return {}
+	return {"hommes": int(round(hommes)), "moral": int(round(poids / hommes)) if hommes > 0.0 else 0}
+
+# Nouvelle armée (pour la compagnie du joueur, ou un contingent) : composition {type: nombre}.
+# Rend son identifiant.
+static func creer_armee(monde, camp: String, nom: String, lieu: String, composition: Dictionary) -> String:
+	return _creer(monde, camp, nom, "", lieu, false, Regles.MORAL_DE_BASE, composition)
+
+# Une armée mutinée refuse d'avancer : la marche doit la laisser sur place.
+static func arretee(monde, id: String) -> bool:
+	return bool(armee(monde, id).get("mutinee", false))
+
+static func levee(monde, lieu: String) -> Dictionary:
+	return monde.etat["troupes"]["levees"].get(lieu, {})
+
+# Le maître d'un lieu. Données de 1607 en attendant l'état de la carte (fil K, temps 2).
+static func maitre(_monde, lieu: String) -> String:
+	return String(Carte.lieu(lieu).get("maitre", ""))
+
+# Qui peut donner des ordres à un camp : le joueur de sa compagnie, ou l'ordinateur
+# pour un camp qu'aucun joueur ne tient.
+static func commande_par(monde, joueur: String, camp: String) -> bool:
+	if camp == "":
+		return false
+	if joueur == "ia:" + camp:
+		return ordinateur(monde, camp)
+	return monde.compagnies.has(camp) and monde.compagnies[camp].joueur == joueur
+
+static func ordinateur(monde, camp: String) -> bool:
+	return not monde.compagnies.has(camp)
+
+# ---- Appelées par les autres domaines (ravitaillement, bataille, économie) ----
+
+# Retire n hommes, au prorata des régiments ; dissout les régiments trop faibles, puis l'armée vide.
+static func pertes(monde, id: String, n: float) -> void:
+	var a := armee(monde, id)
+	var total := effectif(monde, id)
+	if a.is_empty() or total <= 0.0 or n <= 0.0:
+		return
+	var k := maxf(0.0, 1.0 - n / total)
+	for u in a["regiments"]:
+		u["hommes"] = float(u["hommes"]) * k
+	_nettoyer(monde, id)
+
+# Hommes qui rejoignent au repos : chaque régiment regagne `part` de son effectif plein,
+# sans le dépasser (bloc 020 : 0,6 % par jour chez soi à l'arrêt, 1,2 % en garnison ;
+# la part est choisie par le ravitaillement).
+static func regagner(monde, id: String, part: float) -> void:
+	for u in armee(monde, id).get("regiments", []):
+		var plein := float(Regles.type_de(u["type"])["hommes"])
+		u["hommes"] = minf(plein, float(u["hommes"]) + plein * part)
+
+# Suites d'une bataille : moral des deux camps, repli du vaincu (général prudent : plus tard).
+static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
+	var camp_v := String(armee(monde, vainqueurs[0]).get("camp", "")) if not vainqueurs.is_empty() else ""
+	var camp_p := String(armee(monde, vaincus[0]).get("camp", "")) if not vaincus.is_empty() else ""
+	for id in armees(monde).keys():
+		var a := armee(monde, id)
+		var role := ""
+		if id in vainqueurs:
+			role = "vainqueur"
+		elif id in vaincus:
+			role = "vaincu"
+		elif a["camp"] == camp_v:
+			role = "camp_vainqueur"
+		elif a["camp"] == camp_p:
+			role = "camp_vaincu"
+		a["moral"] = Regles.moral_apres_bataille(a["moral"], role)
+	for id in vaincus:
+		var a := armee(monde, id)
+		if a.is_empty():
+			continue
+		var r := Regles.repli(a["moral"], a["regiments"])
+		a["regiments"] = r["regiments"]
+		a["moral"] = r["moral"]
+		_nettoyer(monde, id)
+
+# Clôture du mois sans solde : −10 de moral dans toutes les armées du camp, qui
+# comptent sans solde (risque de mutinerie) pendant le mois qui suit.
+static func solde_impayee(monde, camp: String) -> void:
+	monde.etat["troupes"]["impayes"][camp] = Temps.jour(monde)
+	for id in armees(monde):
+		var a := armee(monde, id)
+		if a["camp"] == camp:
+			a["moral"] = Regles.moral_solde_impayee(a["moral"])
+
+# ---- Ordres (commandes/lever_regiment.gd, commandes/faire_un_exemple.gd) ----
+
+static func lancer_levee(monde, camp: String, lieu: String, type: String) -> void:
+	monde.etat["troupes"]["levees"][lieu] = {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+
+static func faire_un_exemple(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var r := Regles.decimation(a["moral"], a["regiments"])
+	a["moral"] = r["moral"]
+	a["regiments"] = r["regiments"]
+	a["mutinee"] = false
+	_avis(monde, a["camp"], Regles.TEXTES["decimation"] % a["nom"])
+	_nettoyer(monde, id)
+
+# ---- Un pas de temps : tout se joue au relevé quotidien ----
+
+static func pas(monde) -> void:
+	if not Temps.nouveau_jour(monde):
+		return
+	_levees_du_jour(monde)
+	var jour := int(Temps.jour(monde))
+	var saison := Temps.saison(monde)
+	for id in armees(monde).keys():
+		_journee(monde, id, jour, saison)
+
+static func _levees_du_jour(monde) -> void:
+	var levees: Dictionary = monde.etat["troupes"]["levees"]
+	for lieu in levees.keys():
+		var q: Dictionary = levees[lieu]
+		var r := Regles.avancer_levee(q["jours"], maitre(monde, lieu) == q["camp"])
+		q["jours"] = r["jours_restants"]
+		if not r["finie"]:
+			continue
+		levees.erase(lieu)
+		var nom_lieu := String(Carte.lieu(lieu).get("nom", lieu))
+		if not r["levee"]:
+			_avis(monde, q["camp"], TEXTES["levee_perdue"] % nom_lieu)
+			continue
+		var regiment := {"type": q["type"], "hommes": float(Regles.type_de(q["type"])["hommes"])}
+		var cible := _armee_sur_place(monde, q["camp"], lieu)
+		if cible == "":
+			cible = _creer(monde, q["camp"], TEXTES["recrues"] % nom_lieu, "", lieu, false, Regles.MORAL_DE_BASE, {})
+		var a := armee(monde, cible)
+		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), Regles.MORAL_DE_BASE, regiment["hommes"])
+		a["regiments"].append(regiment)
+		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, Regles.type_de(q["type"])["nom"]])
+
+# Première armée de campagne du camp levée ou partie de ce lieu (la marche dira plus tard où elle est).
+static func _armee_sur_place(monde, camp: String, lieu: String) -> String:
+	for id in armees(monde):
+		var a := armee(monde, id)
+		if a["camp"] == camp and _marche(monde).lieu(monde, id) == lieu and not a["place"]:
+			return id
+	return ""
+
+static func _journee(monde, id: String, jour: int, saison: String) -> void:
+	var a := armee(monde, id)
+	var s := _situation(monde, id, a, saison)
+	a["moral"] = Regles.moral_du_jour(a["moral"], Regles.moral_cible(s))
+	# Au-dessus de 35, ni désertion ni mutinerie : rien d'autre à faire (une armée mutinée
+	# se calme dès 40 et doit encore passer par la règle).
+	if a["moral"] >= Regles.MORAL_DESERTION and not a["mutinee"]:
+		return
+	var avant := effectif(monde, id)
+	var hommes := []
+	for u in a["regiments"]:
+		hommes.append(u["hommes"])
+	hommes = Regles.desertion(a["moral"], false, hommes)
+	if not a["place"]:
+		var ordi := ordinateur(monde, a["camp"])
+		var m := Regles.mutinerie_du_jour({"moral": a["moral"], "mutinee": a["mutinee"], "joueur": not ordi,
+			"ordinateur": ordi, "affamee": s["affamee"], "solde_impayee": s["solde_impayee"], "hommes": hommes},
+			func() -> float: return monde.hasard.reel())
+		a["moral"] = m["moral"]
+		a["mutinee"] = m["mutinee"]
+		hommes = m["hommes"]
+		if m["message"] != "":
+			_avis(monde, a["camp"], Regles.TEXTES[m["message"]] % a["nom"])
+	for i in hommes.size():
+		a["regiments"][i]["hommes"] = hommes[i]
+	var partis := avant - effectif(monde, id)
+	if Regles.prevenir_desertion(partis, jour) and not ordinateur(monde, a["camp"]):
+		_avis(monde, a["camp"], Regles.TEXTES["desertion"] % [a["nom"], int(round(partis * 10))])
+	_nettoyer(monde, id)
+
+# Ce que les autres domaines savent de l'armée. En attendant leur branchement
+# (marche : fatigue, col, position ; ravitaillement : vivres ; économie : solde ;
+# camp : camp fortifié), l'armée est comptée chez elle si son lieu est à son camp.
+static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dictionary:
 	return {
-		"nom": u["nom"], "hommes": int(u["hommes"]), "prix": int(u["cout"]), "genre": u["genre"],
-		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE[u["genre"]]),
+		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
+		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
+		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
+		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
 	}
 
-# Un régiment tombé sous 10 % de son effectif plein est dissous.
-static func garde(t: String, hommes: float) -> bool:
-	return hommes >= float(type_de(t)["hommes"]) * PART_DISSOLUTION
+static func _sans_solde(monde, camp: String) -> bool:
+	var impayes: Dictionary = monde.etat["troupes"]["impayes"]
+	return impayes.has(camp) and Temps.jour(monde) - float(impayes[camp]) < Temps.JOURS_PAR_MOIS
 
-# Plafond de régiments de campagne de l'ordinateur (moitié en plus en guerre) ; -1 = sans plafond.
-static func plafond_ordinateur(puissance: String, en_guerre: bool) -> int:
-	var p: int = int(effectifs()["plafond_regiments_ia"].get(puissance, 0))
-	if p <= 0:
-		return -1
-	return int(round(p * (float(effectifs()["plafond_en_guerre"]) if en_guerre else 1.0)))
+# Dissout les régiments sous 10 % de leur effectif plein, puis l'armée vide.
+static func _nettoyer(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var gardes := []
+	for u in a["regiments"]:
+		if Regles.garde(u["type"], u["hommes"]):
+			gardes.append(u)
+	a["regiments"] = gardes
+	if gardes.is_empty():
+		_avis(monde, a["camp"], Regles.TEXTES["dissoute"] % a["nom"])
+		armees(monde).erase(id)
 
-# ---- Levée en ville ----
-
-# Un jour de file : {jours_restants, finie, levee}. Le régiment paraît le jour où la
-# file tombe à zéro, si la ville est encore tenue ; sinon la levée est perdue.
-static func avancer_levee(jours_restants: int, ville_tenue: bool) -> Dictionary:
-	var reste := jours_restants - 1
-	var finie := reste <= 0
-	return {"jours_restants": maxi(reste, 0), "finie": finie, "levee": finie and ville_tenue}
-
-# ---- Moral du jour ----
-
-# s : {etoiles (-1 sans général), traits (du général), fatigue, camp, chez_soi,
-#      garnison (armée de campagne à l'abri en ville), armee_de_place (garnison
-#      permanente d'une ville), affamee, solde_impayee, saison, col, pertes_du_jour, hommes}
-static func moral_cible(s: Dictionary) -> float:
-	var etoiles: int = s.get("etoiles", -1)
-	var traits: Array = s.get("traits", []) if etoiles >= 0 else []
-	var chez_soi: bool = s.get("chez_soi", false)
-	var place: bool = s.get("armee_de_place", false)
-	var c := MORAL_DE_BASE
-	c -= 10.0 if float(s.get("fatigue", 0.0)) > 60.0 else 0.0
-	c += 4.0 if s.get("camp", false) else 0.0
-	c += 3.0 * etoiles if etoiles >= 0 else -5.0
-	c += 12.0 if "aime" in traits else 0.0
-	c -= 12.0 if "impop" in traits else 0.0
-	c += 5.0 if chez_soi else 0.0
-	c += 5.0 if s.get("garnison", false) else 0.0
-	c -= 25.0 if s.get("affamee", false) and not place else 0.0
-	c -= 15.0 if s.get("solde_impayee", false) else 0.0
-	c -= 10.0 if not chez_soi and s.get("saison", "") == "Hiver" else 0.0
-	c -= 8.0 if s.get("col", false) else 0.0
-	c -= 8.0 if float(s.get("pertes_du_jour", 0.0)) > float(s.get("hommes", 0.0)) * 0.01 else 0.0
-	if place:
-		c = maxf(c, 55.0)
-	return clampf(c, 5.0, 95.0)
-
-# Le moral va vers sa cible d'au plus deux points par jour.
-static func moral_du_jour(moral: float, cible: float) -> float:
-	return moral + clampf(cible - moral, -2.0, 2.0)
-
-# ---- Désertion ----
-
-# Hommes de chaque régiment après un jour de désertion (aucune à 35 de moral et au-dessus).
-static func desertion(moral: float, aime: bool, hommes: Array) -> Array:
-	if moral >= MORAL_DESERTION:
-		return hommes.duplicate()
-	var k := (MORAL_DESERTION - moral) * 0.0004
-	if aime:
-		k *= 0.5
-	var apres := []
-	for h in hommes:
-		apres.append(float(h) - float(h) * k)
-	return apres
-
-# Le joueur est prévenu tous les dix jours, si au moins vingt hommes sont partis ce jour-là.
-static func prevenir_desertion(partis: float, jour: int) -> bool:
-	return partis >= 20.0 and jour % 10 == 0
-
-# ---- Mutinerie ----
-
-# a : {moral, mutinee, joueur (le joueur de ce poste), ordinateur, affamee, solde_impayee, hommes}.
-# Les armées de place et les flottes ne se mutinent pas : ne pas les passer ici.
-# tirer() rend un réel de [0, 1) (le hasard de la partie).
-# Rend {moral, mutinee, arretee, hommes, pause, message} (message : clé de TEXTES ou "").
-static func mutinerie_du_jour(a: Dictionary, tirer: Callable) -> Dictionary:
-	var m: float = a["moral"]
-	var r := {"moral": m, "mutinee": a["mutinee"], "arretee": false, "hommes": a["hommes"].duplicate(),
-		"pause": false, "message": ""}
-	if a["mutinee"]:
-		if m > MORAL_FIN_MUTINERIE:
-			r["mutinee"] = false
-			r["message"] = "fin_mutinerie" if a["joueur"] else ""
-		else:
-			r["arretee"] = true
-			r["moral"] = maxf(0.0, m - 0.3)
-			r["hommes"] = _fois(r["hommes"], 0.997)
-		return r
-	var sans_solde_ni_pain: bool = a["solde_impayee"] or a["affamee"]
-	if m < MORAL_MUTINERIE and sans_solde_ni_pain and tirer.call() < RISQUE_MUTINERIE:
-		r["mutinee"] = true
-		r["arretee"] = true
-		if a["joueur"]:
-			r["message"] = "mutinerie"
-			r["pause"] = true
-		elif a.get("ordinateur", false) and tirer.call() < 0.5:
-			# l'ordinateur fait un exemple une fois sur deux
-			r["hommes"] = _fois(r["hommes"], 0.9)
-			r["mutinee"] = false
-			r["moral"] = m + 15.0
-	return r
-
-# Prime aux mutins : max(20, 4 par régiment) or.
-static func cout_donativum(regiments: int) -> int:
-	return maxi(20, regiments * 4)
-
-# {or, moral, mutinee} après la prime ; rien ne change si le trésor ne suffit pas.
-static func donativum(regiments: int, tresor: float, moral: float) -> Dictionary:
-	var c := cout_donativum(regiments)
-	if tresor < c:
-		return {"or": tresor, "moral": moral, "mutinee": true}
-	return {"or": tresor - c, "moral": minf(100.0, moral + 20.0), "mutinee": false}
-
-# Décimation (« faire un exemple ») : regiments [{type, hommes}] ; rend {moral, regiments,
-# mutinee, perd_aime} sans les régiments dissous. Un général aimé perd ce trait.
-static func decimation(moral: float, regiments: Array) -> Dictionary:
-	return {"moral": minf(100.0, moral + 15.0), "regiments": _dissoudre(regiments, 0.9), "mutinee": false, "perd_aime": true}
-
-# ---- Suites d'une bataille ----
-
-# Rôle : "vainqueur", "vaincu", "camp_vainqueur" (autres armées du camp), "camp_vaincu", "" (tiers).
-static func moral_apres_bataille(moral: float, role: String) -> float:
-	match role:
-		"vainqueur":
-			return minf(100.0, moral + 18.0)
-		"vaincu":
-			return maxf(0.0, moral - 25.0)
-		"camp_vainqueur":
-			return minf(100.0, moral + 3.0)
-		"camp_vaincu":
-			return maxf(0.0, moral - 4.0)
-	return moral
-
-# Repli du vaincu : −8 % d'hommes (−3 % avec un général prudent, la dissolution se
-# jugeant sur les −8 %), −8 de moral, encore −5 % d'hommes sous 30.
-# regiments : [{type, hommes}] ; rend {moral, regiments} sans les régiments dissous.
-static func repli(moral: float, regiments: Array, prudent := false) -> Dictionary:
-	var r := []
-	for u in regiments:
-		var h0: float = float(u["hommes"])
-		var h := h0 * 0.92
-		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": minf(h0, h / 0.92 * 0.97) if prudent else h})
-	var m := maxf(0.0, moral - 8.0)
-	if m < 30.0:
-		r = _dissoudre(r, 0.95)
-	return {"moral": m, "regiments": r}
-
-# Moral d'une armée qui reçoit un régiment : moyenne pondérée par les hommes.
-static func moral_apres_renfort(moral_armee: float, hommes_armee: float, moral_regiment: float, hommes_regiment: float) -> float:
-	var total := hommes_armee + hommes_regiment
-	if total <= 0.0:
-		return moral_armee
-	return (moral_armee * hommes_armee + moral_regiment * hommes_regiment) / total
-
-# Solde impayée à la clôture du mois : −10 de moral dans toutes les armées du camp.
-static func moral_solde_impayee(moral: float) -> float:
-	return maxf(0.0, moral - 10.0)
-
-# ---- Armée type ----
-
-# n régiments répartis selon les poids de l'armée type de la puissance (restes les plus
-# forts d'abord, à égalité dans l'ordre de la table). Rend {type: nombre}, {} sans armée type.
-static func composition(puissance: String, n: int) -> Dictionary:
-	var poids: Dictionary = effectifs()["armees_types"].get(puissance, {}).get("composition", {})
-	var total := 0.0
-	for t in poids:
-		total += float(poids[t])
-	if total <= 0.0:
-		return {}
-	var parts := []
-	var reste := n
-	var i := 0
-	for t in poids:
-		var x := n * float(poids[t]) / total
-		parts.append({"type": t, "nombre": int(floor(x)), "reste": x - floor(x), "rang": i})
-		reste -= int(floor(x))
-		i += 1
-	var ordre := parts.duplicate()
-	ordre.sort_custom(func(a, b): return a["reste"] > b["reste"] or (a["reste"] == b["reste"] and a["rang"] < b["rang"]))
-	for p in ordre:
-		if reste <= 0:
-			break
-		p["nombre"] += 1
-		reste -= 1
-	var r := {}
-	for p in parts:
-		if p["nombre"] > 0:
-			r[p["type"]] = p["nombre"]
-	return r
-
-# ---- Congés ----
-
-# Dans une ville amie, une fois par mois : 20 or, −12 de fatigue, +5 de moral.
-const COUT_CONGES := 20
-
-static func conges_possibles(fatigue: float, moral: float, tresor: float, deja_ce_mois: bool) -> bool:
-	return not deja_ce_mois and (fatigue > 0.0 or moral < 65.0) and tresor >= COUT_CONGES
-
-static func conges(fatigue: float, moral: float, tresor: float) -> Dictionary:
-	return {"fatigue": maxf(0.0, fatigue - 12.0), "moral": minf(100.0, moral + 5.0), "or": tresor - COUT_CONGES}
-
-# ---- Outils ----
-
-static func _fois(hommes: Array, k: float) -> Array:
-	var r := []
-	for h in hommes:
-		r.append(float(h) * k)
-	return r
-
-static func _dissoudre(regiments: Array, k: float) -> Array:
-	var r := []
-	for u in regiments:
-		var h: float = float(u["hommes"]) * k
-		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": h})
-	return r
+static func _avis(monde, camp: String, texte: String) -> void:
+	var avis: Array = monde.etat["troupes"]["avis"]
+	avis.append({"jour": Temps.jour(monde), "camp": camp, "texte": texte})
+	while avis.size() > AVIS_MAX:
+		avis.pop_front()
