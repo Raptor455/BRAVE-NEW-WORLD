@@ -18,12 +18,9 @@ const PARIS_ROUEN_ROUTE := 119.9
 # comme dans l'ancien atlas : on ne les rejoint que par la mer. Chaque ensemble est
 # désigné par son plus petit identifiant, avec son nombre de lieux.
 const ISOLES_EUROPE := {
-	"alvsborg": 60,     # Scandinavie et Sjælland (pas de passage des Belts)
 	"athboy250": 11,    # Irlande
-	"bauska250": 10,    # Livonie (aucun lieu en Lituanie pour la rejoindre)
 	"ceuta": 6,         # côte de Barbarie
 	"messine": 2,       # Sicile
-	"abo": 1,           # Finlande
 	"bastia": 1,        # Corse
 	"cagliari": 1,      # Sardaigne
 	"funchal": 1,       # Madère
@@ -114,6 +111,35 @@ func test_chemin_deterministe_et_symetrique() -> void:
 	verifier(absf(retour.km - aller.km) < 1e-9, "Aller %f, retour %f" % [aller.km, retour.km])
 	egal(Carte.chemin("paris", "paris").km, 0.0, "Chemin vers soi :")
 	egal(Carte.chemin("paris", "inconnu"), {}, "Lieu inconnu :")
+
+# Grands chemins ajoutés en complément de l'ancienne carte (outils/donnees/routes.cjs).
+func test_nord_relie_par_terre() -> void:
+	for paire in [["paris", "stockholm"], ["paris", "abo"], ["dantzig", "riga"], ["reval", "abo"], ["copenhague", "hambourg"]]:
+		verifier(not Carte.chemin(paire[0], paire[1]).is_empty(), "%s–%s introuvable par terre" % paire)
+	var t := Carte.troncon("hambourg", "slagelse250")
+	verifier(float(t.km) > 300.0 and float(t.km) < 450.0, "Hambourg–Slagelse par le Jutland : %f km" % float(t.km))
+
+# Chaque route de terre porte son tracé dessiné, qui part de a et finit à b.
+func test_traces_des_routes() -> void:
+	var sans := 0
+	for id in Carte.ids():
+		for v in Carte.voisins(id):
+			var t := Carte.troncon(id, v)
+			if t.a != id:
+				continue
+			var tr: Array = t.get("trace", [])
+			egal(tr.size() % 2, 0, "Tracé %s–%s en couples :" % [t.a, t.b])
+			if tr.is_empty():
+				sans += 1
+				continue
+			var a := Carte.lieu(t.a)
+			var b := Carte.lieu(t.b)
+			var long := sqrt(pow(tr[0] - a.x, 2) + pow(tr[1] - a.y, 2)) + sqrt(pow(tr[-2] - b.x, 2) + pow(tr[-1] - b.y, 2))
+			for i in range(2, tr.size(), 2):
+				long += sqrt(pow(tr[i] - tr[i - 2], 2) + pow(tr[i + 1] - tr[i - 1], 2))
+			verifier(long <= float(t.km) * 1.05 + 1.0 and long >= float(t.km) * 0.85 - 1.0,
+				"Tracé %s–%s : %f km pour %f" % [t.a, t.b, long, float(t.km)])
+	verifier(sans < 100, "%d routes sans tracé" % sans)
 
 func test_amerique_seulement_par_mer() -> void:
 	egal(Carte.chemin("paris", "quebec"), {}, "Paris–Québec à pied :")
