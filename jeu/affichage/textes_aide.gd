@@ -24,7 +24,7 @@ const T := {
 			["Q", "Marche forcée"],
 			["H", "Halte"],
 			["F", "Suivre l'armée"],
-			["I", "Fiche de l'armée choisie"],
+			["I", "Revue des troupes"],
 			["B", "Bataille en cours"],
 		]],
 		["Les fenêtres", [

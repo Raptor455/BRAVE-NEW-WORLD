@@ -70,3 +70,24 @@ func test_ecran_fiche_et_voisines() -> void:
 	e.fermer_detail()
 	egal(e.armee, "", "Retour à la liste :")
 	e.free()
+
+# Revue plein écran (touche I) : filtres par corps, parcours des rangs, allures.
+func test_revue_plein_ecran() -> void:
+	var p := _france()
+	var id := _armee(p)
+	var r = load("res://affichage/ecrans/revue.gd").new()
+	r.pilote = p
+	r.armee = id
+	r._ready()
+	egal(r.index, 0, "Premier rang en parade :")
+	var cheval: Array = r.groupe(2)
+	verifier(not cheval.is_empty(), "Sully a de la cavalerie")
+	r.agir("corps:2")
+	egal(r.index, cheval[0], "Filtre à cheval : premier cavalier :")
+	r.agir("bas")
+	egal(r.index, cheval[mini(1, cheval.size() - 1)], "↓ : rang suivant du corps :")
+	egal(r.agir("forcee"), "", "Marche forcée depuis la revue :")
+	p.partie.jouer(1)
+	r.relire()
+	egal(r.u.forcee, true, "Allure forcée lue :")
+	r.free()

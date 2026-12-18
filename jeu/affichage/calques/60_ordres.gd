@@ -112,7 +112,7 @@ func situer(id: String) -> void:
 	if p != Vector2.INF:
 		terrain.situer(p, terrain.zoom)
 
-# Fiche de l'armée dans l'écran Armées (touche I, revue.gd et campagne.gd:449-456).
+# Fiche de l'armée dans l'écran Armées (second clic sur l'armée choisie).
 func ouvrir_fiche(id: String) -> void:
 	var e = scene.ecran if is_instance_valid(scene.ecran) else null
 	if e == null or not e.has_method("ouvrir_armee"):
@@ -123,6 +123,16 @@ func ouvrir_fiche(id: String) -> void:
 	if not e.situer.is_connected(situer):
 		e.situer.connect(situer)
 	e.ouvrir_armee(id)
+
+# Revue des troupes plein écran (touche I, revue.gd et campagne.gd:449-456).
+func ouvrir_revue(id: String) -> void:
+	scene.fermer_ecran()
+	var e = preload("res://affichage/ecrans/revue.tscn").instantiate()
+	e.pilote = pilote
+	e.armee = id
+	scene.ecran = e
+	e.ferme.connect(scene._ecran_ferme.bind(e))
+	scene.calque.add_child(e)
 
 func agir(nom: String) -> void:
 	var id := choisi()
@@ -171,7 +181,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F: nom = "suivre"
 		KEY_I:
 			if not Ordres.est_flotte(_monde(), choisi()):
-				ouvrir_fiche(choisi())
+				ouvrir_revue(choisi())
 				get_viewport().set_input_as_handled()
 				return
 	if nom != "":
