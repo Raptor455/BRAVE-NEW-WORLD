@@ -48,6 +48,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
 | T3 · Atelier des régiments et levées sur modèle (parité V250) | `jeu/simulation/atelier.gd`, `jeu/commandes/atelier_modele.gd`, `lever_modele.gd`, `jeu/donnees/atelier/`, `outils/donnees/atelier.cjs`, `jeu/affichage/ecrans/atelier*`, `affichage/drapeau.gd`, `test_atelier*.gd` ; levée sur modèle dans `simulation/troupes.gd` | `claude/project-thread-cyeyfh` | Claude | en cours |
+| T2 · Registres (F7) et Couronne (F8) (parité V250) | `jeu/affichage/ecrans/couronne.*`, `textes_dossiers.gd`, `registres.gd`, `service.gd` (acte nommer) | `claude/project-thread-xwb2mh` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
