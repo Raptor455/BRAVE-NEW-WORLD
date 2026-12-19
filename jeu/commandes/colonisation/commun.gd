@@ -15,7 +15,11 @@ static func camp(monde, joueur: String) -> String:
 	var p := Couronne.puissance_du_joueur(monde, joueur)
 	if p != "":
 		return p
-	return joueur.substr(3) if joueur.begins_with("ia:") else ""
+	if not joueur.begins_with("ia:"):
+		return ""
+	var c := joueur.substr(3)
+	# L'ordinateur n'agit que pour une couronne qu'aucun joueur ne tient.
+	return c if Couronne.maitre(monde, c) == Couronne.IA else ""
 
 # Refus pour un ordre donné à une armée : "" si l'armée est au joueur, arrêtée, en Amérique.
 static func refus_armee(monde, c) -> String:

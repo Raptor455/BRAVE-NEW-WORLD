@@ -8,12 +8,15 @@ const Troupes = preload("res://simulation/troupes.gd")
 
 static func refus(monde, c):
 	var d: Dictionary = c.donnees
-	if not d.get("armee") is String or not d.get("oui") is bool:
-		return "Commande mal formée"
-	var a := Troupes.armee(monde, d.armee)
-	if a.is_empty():
+	if not d.get("oui") is bool:
+		return Colonisation.TEXTES.mal_formee
+	if d.oui:   # partir : arrêtés, à terre, en Amérique, comme tout ordre d'armée
+		var r := Commun.refus_armee(monde, c)
+		if r != "":
+			return r
+	elif not d.get("armee") is String or Troupes.armee(monde, d.armee).is_empty():
 		return "Armée inconnue"
-	if not Commun.commande(monde, c.joueur, a.camp):
+	elif not Commun.commande(monde, c.joueur, Troupes.armee(monde, d.armee).camp):
 		return "Cette armée n'est pas la vôtre"
 	return Colonisation.refus_explorer(monde, d.armee)
 

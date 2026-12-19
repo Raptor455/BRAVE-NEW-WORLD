@@ -320,3 +320,16 @@ func test_statut_des_possessions() -> void:
 	# l'ordinateur ne gère pas ce statut
 	var por: String = P.villes(p.monde, "por")[0].id
 	verifier(not p.monde.etat.colonisation.possessions.has(por), "Couronne jouée seulement")
+
+func test_sans_combat_ni_bataille() -> void:
+	var p := Partie.new(3)
+	var e := Troupes.creer_armee(p.monde, "fra", "Explorateurs", "paris", {"explorateurs": 1})
+	var a := Troupes.creer_armee(p.monde, "hol", "Colons", "fortorange", {"colons": 1})
+	var b := Troupes.creer_armee(p.monde, "esp", "Colons", "fortorange", {"colons": 1})
+	Diplomatie.declarer(p.monde.etat.diplomatie, "esp", "hol", "essai")
+	p.pas()
+	egal(Registre.appliquer(p.monde, Commande.creer("explorer", "ia:fra", p.monde.tick, {"armee": e, "oui": true})),
+		"Rejoignez les terres américaines", "Pas d'exploration en Europe :")
+	p.jouer(Temps.PAS_PAR_JOUR * 2)
+	verifier(Troupes.armees(p.monde).has(a) and Troupes.armees(p.monde).has(b), "Deux troupes sans combat s'ignorent")
+	verifier(p.monde.etat.bataille.en_cours.is_empty(), "Aucune bataille")

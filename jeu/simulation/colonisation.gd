@@ -57,6 +57,7 @@ const TEXTES := {
 	"refus_mandat_guerre": "Aucun mandat pendant un conflit local",
 	"chantier_abandonne": "Chantier du fort abandonné.",
 	"refus_chantier": "Aucun chantier en cours",
+	"mal_formee": "Commande mal formée",
 	"decouverte": "Découverte : %s. %s (+%d or)",
 	"plus_d_inconnu": "%s ne trouvent plus de chemin vers l'inconnu : ils attendent vos ordres.",
 	"refus_port": "Seul un port de votre couronne lève des colons",
@@ -373,7 +374,6 @@ static func raison_chantier(monde, armee: String) -> String:
 
 static func pas(monde) -> void:
 	if Temps.nouveau_jour(monde):
-		_disperser(monde)
 		_explorer(monde)
 		if int(Temps.jour(monde)) % 5 == 0:
 			_decouvertes(monde)
@@ -549,7 +549,6 @@ static func _mois(monde) -> void:
 # ennemie à moins de 5 km, ils se dispersent, avant toute bataille.
 
 const TYPES_SANS_COMBAT := ["colons", "explorateurs"]
-const SURPRISE := 5.0
 const REJOINDRE := 3.0
 const PAS_EXPLORATION := [60.0, 110.0, 170.0, 230.0]
 const DONNEES := "res://donnees/colonisation/colonisation.json"
@@ -576,7 +575,7 @@ static func refus_lever(monde, camp: String, d: Dictionary) -> String:
 	var lieu = d.get("lieu")
 	var type = d.get("type")
 	if not (lieu is String and type is String) or Carte.lieu(lieu).is_empty():
-		return "Commande mal formée"
+		return TEXTES.mal_formee
 	if not type in TYPES_SANS_COMBAT:
 		return TEXTES.refus_type
 	var l := Carte.lieu(lieu)
@@ -697,33 +696,20 @@ static func _supprimer(monde, armee: String) -> void:
 	Troupes.armees(monde).erase(armee)
 	_complet(monde).explorateurs.erase(armee)
 
-# Surpris par une armée ennemie (une vraie troupe) : dispersés avant la bataille.
-static func _disperser(monde) -> void:
-	var ids := _tries(Troupes.armees(monde))
-	if not ids.any(func(id): return sans_combat(monde, id)):
-		return
-	var civils := []
-	var camps := {}
-	for id in ids:
-		if sans_combat(monde, id):
-			var p := _position(monde, id)
-			if not p.is_empty():
-				civils.append({"id": id, "camp": Troupes.armee(monde, id).camp, "x": p[0], "y": p[1]})
-				camps[civils[-1].camp] = true
-	var troupes := []
-	for id in ids:
-		var c: String = Troupes.armee(monde, id).camp
-		if sans_combat(monde, id) or not camps.keys().any(func(k): return _hostiles(monde, k, c)):
-			continue
-		var p := _position(monde, id)
-		if not p.is_empty():
-			troupes.append({"id": id, "camp": c, "x": p[0], "y": p[1]})
-	for c in civils:
-		for b in troupes:
-			if _dist(c.x, c.y, b.x, b.y) < SURPRISE and _hostiles(monde, c.camp, b.camp):
-				_noter(monde, c.camp, TEXTES.disperses % [Troupes.armee(monde, c.id).nom, roundi(Troupes.effectif(monde, c.id))])
-				_supprimer(monde, c.id)
-				break
+# Rencontre signalée par la marche (bataille.gd) : une troupe sans combat n'en livre
+# jamais ; face à une vraie troupe ennemie elle se disperse, deux troupes sans combat
+# s'ignorent. Rend vrai si la rencontre est réglée ainsi (pas de bataille).
+static func rencontre_sans_combat(monde, a: String, b: String) -> bool:
+	var ca := sans_combat(monde, a)
+	var cb := sans_combat(monde, b)
+	if not ca and not cb:
+		return false
+	if ca != cb:
+		var civ := a if ca else b
+		var x := Troupes.armee(monde, civ)
+		_noter(monde, x.camp, TEXTES.disperses % [x.nom, roundi(Troupes.effectif(monde, civ))])
+		_supprimer(monde, civ)
+	return true
 
 # Ordre « Explorer » : la troupe part seule vers l'inconnu le plus proche, par étapes.
 static func refus_explorer(monde, armee: String) -> String:
