@@ -23,6 +23,7 @@ const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Generaux = preload("res://simulation/generaux.gd")
+const EtatMajor = preload("res://simulation/etat_major.gd")
 
 const AVIS_MAX := 50
 
@@ -261,6 +262,7 @@ static func pas(monde) -> void:
 	var saison := Temps.saison(monde)
 	for id in armees(monde).keys():
 		_journee(monde, id, jour, saison)
+	EtatMajor.revue_ordinateur(monde, jour)
 	Generaux.jour(monde, jour, func(camp: String) -> bool: return not ordinateur(monde, camp))
 
 static func _levees_du_jour(monde) -> void:
