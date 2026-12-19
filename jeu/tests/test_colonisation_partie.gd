@@ -95,13 +95,13 @@ func test_sauvegarde_exacte() -> void:
 
 func test_etat_de_depart_et_ancienne_sauvegarde() -> void:
 	var p := Partie.new(3)
-	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}}, "État de départ :")
+	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}}, "État de départ :")
 	# sauvegarde d'avant le branchement : les clés manquantes sont complétées
 	p.monde.etat.colonisation = {"etablissements": {}, "forts": {}}
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Ancienne sauvegarde relue : %s" % r.get("refus", ""))
 	if r.has("partie"):
-		egal(r.partie.monde.etat.colonisation.keys().size(), 6, "Clés complétées :")
+		egal(r.partie.monde.etat.colonisation.keys().size(), 8, "Clés complétées :")
 		r.partie.jouer(Temps.PAS_PAR_JOUR * 2)
 
 func test_fort_pris_pendant_les_travaux() -> void:
@@ -224,3 +224,67 @@ func test_colons_surpris_disperses() -> void:
 	Diplomatie.declarer(p.monde.etat.diplomatie, "esp", "hol", "essai")
 	p.jouer(Temps.PAS_PAR_JOUR + 1)
 	verifier(not Troupes.armees(p.monde).has(a), "Colons dispersés par l'ennemi")
+
+# Mandats, abandon de chantier, dépôt et vision des forts, IA de colonisation (chantier X1).
+func _village(p, camp := "hol") -> String:
+	var a := Troupes.creer_armee(p.monde, camp, "Colons", "fortorange", {"colons": 1})
+	p.pas()
+	Colonisation.fonder_colons(p.monde, a)
+	return Colonisation.etablissements(p.monde).keys()[0]
+
+func test_mandats_du_gouverneur() -> void:
+	var p := Partie.new(3)
+	var id := _village(p)
+	var v := Colonisation.etablissement(p.monde, id)
+	egal(_ordre(p, "mandat", {"etablissement": id, "mode": "pillage"}), "Commande mal formée", "Mode inconnu :")
+	egal(_ordre(p, "mandat", {"etablissement": id, "mode": "export"}), "", "Mandat donné :")
+	egal(Colonisation.mandat(p.monde, id).mode, "export", "Mode noté :")
+	var b := Colonisation.budget(p.monde, id)
+	v.grain = float(b.plafond)
+	var caisse := Economie.caisse(p.monde, "hol")
+	Colonisation._mandats(p.monde)
+	verifier(Colonisation.mandat(p.monde, id).ventes > 0, "Surplus vendus")
+	verifier(Economie.caisse(p.monde, "hol") > caisse, "L'or rentre")
+	egal(v.grain, float(b.plafond) - b.besoin, "Un mois de vivres vendu :")
+	egal(_ordre(p, "mandat", {"etablissement": id, "mode": "secours"}), "", "Secours :")
+	v.grain = 0.0
+	Colonisation._mandats(p.monde)
+	verifier(v.grain > 0.0 and Colonisation.mandat(p.monde, id).depenses > 0, "Vivres achetés : %s" % str(Colonisation.mandat(p.monde, id)))
+
+func test_abandon_depot_et_vision_du_fort() -> void:
+	var pa := _partie()
+	var p = pa[0]
+	var a: String = pa[1]
+	egal(_ordre(p, "abandonner_chantier", {"armee": a}), Colonisation.TEXTES.refus_chantier, "Pas de chantier :")
+	egal(_ordre(p, "batir_fort", {"armee": a}), "", "Chantier :")
+	egal(_ordre(p, "abandonner_chantier", {"armee": a}), "", "Abandon :")
+	verifier(Colonisation.chantier(p.monde, a).is_empty(), "Plus de chantier")
+	var pos: Array = p.monde.DOMAINES["marche"].position(p.monde, a)
+	var f := Colonisation._nouveau_fort(p.monde, "hol", pos[0] + 1.0, pos[1], "palissade", "")
+	var Rv = p.monde.DOMAINES["ravitaillement"]
+	Rv._fiche(p.monde, a)["vivres"] = 0.0
+	var avant: float = Colonisation.forts(p.monde)[f].vivres
+	Colonisation._depots(p.monde)
+	verifier(Rv.vivres(p.monde, a) > 0.0, "L'armée se ravitaille au fort")
+	verifier(Colonisation.forts(p.monde)[f].vivres < avant, "Le fort donne ses vivres")
+	var Ex = p.monde.DOMAINES["exploration"]
+	var vues: int = Ex.cases(p.monde, "hol").size()
+	Colonisation._nouveau_fort(p.monde, "hol", pos[0], pos[1] + 120.0, "bastion", "")
+	Colonisation._depots(p.monde)
+	verifier(Ex.cases(p.monde, "hol").size() > vues, "Un fort isolé voit alentour")
+	egal(Colonisation.fort_qui_controle(p.monde, pos[0], pos[1], "hol"), "", "Pas d'effet sur son camp :")
+	egal(Colonisation.defense_fort(p.monde, pos[0], pos[1], "hol"), 1.5, "Défense près du fort :")
+
+func test_ia_de_colonisation() -> void:
+	var p := Partie.new(3)
+	p.jouer(Temps.PAS_PAR_JOUR * 400)
+	var levees := 0
+	for id in Troupes.armees(p.monde):
+		if Colonisation.sans_combat(p.monde, id):
+			levees += 1
+	var et := Colonisation.etablissements(p.monde)
+	var camps := {}
+	for id in et:
+		camps[et[id].camp] = true
+	verifier(levees + et.size() > 0, "L'ordinateur colonise : %d troupes, %d établissements %s" % [levees, et.size(), str(camps.keys())])
+	verifier(camps.has("ang"), "Les Anglais fondent en Virginie : %s" % str(camps.keys()))

@@ -54,6 +54,12 @@ const TX := {
 	"rejoindre": "Les colons rejoignent %s",
 	"explorer": "Explorer seuls : %s",
 	"oui_non": ["non", "oui"],
+	"mandat": "Mandat : %s · ventes %d or, aides %d or",
+	"modes": {"libre": "gestion directe", "secours": "garantir les réserves", "export": "vendre les surplus"},
+	"mandat_secours": "Garantir les réserves (achats sous 2 mois, garde 100 or)",
+	"mandat_export": "Vendre les surplus (1 mois de vivres dès 3 en réserve)",
+	"mandat_libre": "Révoquer le mandat",
+	"abandon": "Abandonner le chantier (l'or n'est pas rendu)",
 	"decouvertes": "Découvertes : %d sur %d",
 	"decouverte": "%s · %s",
 }
@@ -158,6 +164,11 @@ func _detail_colonie(id: String) -> Array:
 	l.append(_geste(TX.vivres % R.cout_vivres(v.pop), "livrer_vivres", d))
 	l.append(_geste(TX.accueil % [R.ACCUEIL.pop, R.ACCUEIL.or], "accueillir", d))
 	l.append(_geste(TX.palissade % R.PALISSADE.or, "palissade", d))
+	var md := Colonisation.mandat(m, id)
+	l.append(TX.mandat % [TX.modes[md.mode], md.ventes, md.depenses])
+	for k in ["secours", "export"]:
+		var mode: String = "libre" if md.mode == k else k
+		l.append(_geste(TX["mandat_" + mode], "mandat", {"etablissement": id, "mode": mode}))
 	return l
 
 func _detail_armee(a: Dictionary) -> Array:
@@ -182,6 +193,7 @@ func _detail_armee(a: Dictionary) -> Array:
 	var ch := Colonisation.chantier(m, a.id)
 	if not ch.is_empty():
 		l.append(TX.chantier % [TX.niveaux[ch.niveau], ch.reste])
+		l.append(_geste(TX.abandon, "abandonner_chantier", {"armee": a.id}))
 	else:
 		var p := Colonisation.chantier_possible(m, a.id)
 		if not p.is_empty():

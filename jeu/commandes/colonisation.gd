@@ -13,4 +13,6 @@ const TYPES := {
 	"fonder_colons": preload("res://commandes/colonisation/fonder_colons.gd"),
 	"rejoindre": preload("res://commandes/colonisation/rejoindre.gd"),
 	"explorer": preload("res://commandes/colonisation/explorer.gd"),
+	"mandat": preload("res://commandes/colonisation/mandat.gd"),
+	"abandonner_chantier": preload("res://commandes/colonisation/abandonner_chantier.gd"),
 }
