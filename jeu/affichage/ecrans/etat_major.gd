@@ -27,6 +27,7 @@ var onglet := "regiments"
 const ONGLETS := ["regiments", "officiers", "transferts", "recruter", "missions", "service"]
 
 func construire() -> void:
+	agrandissable = true   # F11 comme le volet de la V250
 	# Deux rangées de trois onglets, comme les rubriques de la V250.
 	var grille := GridContainer.new()
 	grille.columns = 3
