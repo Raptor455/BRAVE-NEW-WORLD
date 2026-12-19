@@ -449,8 +449,29 @@ func _ouvrir_lieu(v: Dictionary) -> void:
 		if _p in Tresor.COURONNES:
 			for a in Tresor.actes_locaux(profil, m, Economie.caisse(monde(), _p), true):
 				_ligne_tresor(a.nom, a.texte, a.action, v.id, lignes)
+	_batiments(v, lignes)
 	lignes.append([T.voir_carte, "", _voir.bind(v), OR])
 	ouvrir_detail(lignes)
+
+# Bâtiments de la ville : niveaux, chantier en cours, et Bâtir pour la couronne jouée.
+func _batiments(v: Dictionary, lignes: Array) -> void:
+	var B := Couronne.Batiments
+	var offres := Couronne.offres_de_batiments(monde(), _p, v.id)
+	var faits := offres.filter(func(o): return o.niveau > 0).map(func(o): return o.nom + (" %d" % o.niveau if o.niveau > 1 else ""))
+	lignes.append([T.batiments_titre, "", null, OR, 20])
+	lignes.append(", ".join(faits) if not faits.is_empty() else T.sans_batiment)
+	var ch := Couronne.chantier_de_batiment(monde(), v.id)
+	if not ch.is_empty():
+		lignes.append(B.TEXTES.travaux % [B.TEXTES.noms[ch.cle].to_lower(), ch.reste])
+	if not _signable:
+		return
+	for o in offres:
+		if o.refus == B.TEXTES.refus_max:
+			continue
+		var nom: String = B.TEXTES.batir % [o.nom, B.TEXTES.niveau % (o.niveau + 1) if o.niveau else "", o.cout, o.jours]
+		lignes.append([nom if o.refus == "" else T.acte_refus % [nom, o.refus], o.effet,
+			_proposer.bind([[nom, "", null, OR, 20], v.nom, o.effet], o.cout, "batir_en_ville",
+			{"puissance": _p, "lieu": v.id, "batiment": o.cle}, o.refus), ENCRE if o.refus == "" else Color(ENCRE, 0.5)])
 
 # Fiche civile d'une ville d'Europe : celle de la règle, ou celle qu'elle bâtirait
 # (avant la première clôture, ou ville prise qui garde habitants, faim et fièvre).

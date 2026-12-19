@@ -205,6 +205,9 @@ const T := {
 	"province_titre": "Actes de la province",
 	"colonie": "%s · %s · contestation %d",
 	"independante": "%s · indépendante",
+	# Bâtiments des villes (FE-53)
+	"batiments_titre": "Bâtiments",
+	"sans_batiment": "Aucun bâtiment.",
 }
 
 # Cours d'Europe (fiche, paix, traités, ambassade), libellés de la V250.

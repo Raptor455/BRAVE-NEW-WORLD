@@ -45,6 +45,7 @@ const Donnees = preload("res://simulation/donnees.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Provinces = preload("res://simulation/couronne_provinces.gd")
+const Batiments = preload("res://simulation/couronne_batiments.gd")
 const Maison = preload("res://simulation/couronne_maison.gd")
 const Tresor = preload("res://simulation/couronne_tresor.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
@@ -57,7 +58,7 @@ static func preparer(monde) -> void:
 	for p in ROYAUMES:
 		royaumes[p] = creer(p, 0)
 	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}, "faim": {}, "disettes": {},
-		"villes": {}, "avis": [], "tresor": {}}
+		"villes": {}, "avis": [], "tresor": {}, "batiments": {}, "travaux": {}}
 
 # Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
 # aucun joueur n'avait encore pris de couronne.
@@ -67,7 +68,7 @@ static func verifier_donnees(monde) -> String:
 			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
 		preparer(monde)
 	else:
-		for cle in ["marches", "faim", "disettes", "villes", "tresor"]:
+		for cle in ["marches", "faim", "disettes", "villes", "tresor", "batiments", "travaux"]:
 			if not e.get(cle) is Dictionary:
 				e[cle] = {}
 		if not e.get("avis") is Array:
@@ -163,6 +164,7 @@ static func signer_acte(monde, puissance: String, action: String) -> String:
 static func cloture_du_mois(monde) -> void:
 	var e: Dictionary = monde.etat["couronne"]
 	var m := mois(monde)
+	_achever_batiments(monde)
 	_regler_marches(monde, m)
 	for p in ROYAUMES:
 		var x: Dictionary = e["royaumes"][p]
@@ -191,6 +193,7 @@ static func cloture_du_mois(monde) -> void:
 		if maitre(monde, p) == IA:
 			_ia_maison(monde, p)
 			_ia_des_villes(monde, p)
+			_ia_batiments(monde, p, m)
 
 # ---- Branchement : marchés de 1607 ----
 
@@ -304,9 +307,10 @@ static func chantier(monde, lieu: String) -> Dictionary:
 		"acheve": int(c.fin) <= mois(monde) * Temps.JOURS_PAR_MOIS}
 
 # Les villes du calcul, dans l'ordre fixe des lieux. Terrain inconnu de la carte en
-# un point : plaine (comme la marche et la colonisation). Ni marché, ni port aménagé,
-# ni greniers bâtis, ni blocus tant que ces domaines ne les tiennent pas.
+# un point : plaine (comme la marche et la colonisation). Marché, port marchand et
+# greniers bâtis (couronne_batiments.gd) ; blocus des flottes ennemies (mer_ordres.gd).
 static func villes_des_marches(monde) -> Array:
+	var MerOrdres = monde.DOMAINES["mer"].Ordres
 	var amerique := float(Donnees.lire("marchandises").get("longitude_des_ameriques", -25.0))
 	var liste := []
 	for id in _ids_des_villes():
@@ -318,8 +322,10 @@ static func villes_des_marches(monde) -> Array:
 			"taille": int(l.get("taille", 0)), "port": bool(l.get("port", false)), "terrain": "plaine",
 			"lon": float(l.lon), "lat": float(l.lat), "x": float(l.x), "y": float(l.y),
 			"col": String(l.get("genre", "")) in ["c", "m"], "amerique": float(l.lon) < amerique,
-			"siege": not Sieges.siege(monde, id).is_empty(), "blocus": false,
-			"marche": 0, "port_amenage": 0, "greniers": false})
+			"siege": not Sieges.siege(monde, id).is_empty(),
+			"blocus": bool(l.get("port", false)) and MerOrdres.bloque(monde, id),
+			"marche": Batiments.niveau(monde, id, "marche"), "port_amenage": Batiments.niveau(monde, id, "port"),
+			"greniers": Batiments.niveau(monde, id, "greniers") > 0})
 	return liste
 
 static func _lieux_des_marches(monde) -> Dictionary:
@@ -674,6 +680,58 @@ static func _ville_civile(monde, lieu: String) -> Dictionary:
 		return {}
 	return {"id": lieu, "maitre": p, "taille": int(Carte.lieu(lieu).get("taille", 0)),
 		"siege": not Sieges.siege(monde, lieu).is_empty(), "page": "province"}
+
+# ---- Branchement : bâtiments des villes (couronne_batiments.gd) ----
+
+# Chantiers achevés rangés dans les niveaux, avec leur avis ; ceux d'une ville prise
+# sont abandonnés (ancien ecoDaily).
+static func _achever_batiments(monde) -> void:
+	var e := Batiments._etat(monde)
+	var maitres := {}
+	for lieu in e.travaux:
+		maitres[lieu] = Economie.maitre(monde, lieu)
+	for f in Batiments.achever(e, floori(Temps.jour(monde)), maitres):
+		_avis(monde, f[0], Batiments.TEXTES.acheve % [Batiments.TEXTES.noms[f[2]],
+			Batiments.TEXTES.niveau % f[3] if f[3] > 1 else "", String(Carte.lieu(f[1]).get("nom", f[1]))])
+
+static func offres_de_batiments(monde, p: String, lieu: String) -> Array:
+	return Batiments.offres(Batiments._etat(monde), lieu, p, Economie.maitre(monde, lieu),
+		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
+
+static func chantier_de_batiment(monde, lieu: String) -> Dictionary:
+	return Batiments.chantier(Batiments._etat(monde), lieu, floori(Temps.jour(monde)))
+
+static func refus_batir(monde, p: String, lieu: String, k: String) -> String:
+	if Carte.lieu(lieu).is_empty():
+		return Batiments.TEXTES.refus_lieu
+	return Batiments.refus_de(Batiments._etat(monde), lieu, k, p, Economie.maitre(monde, lieu),
+		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
+
+# Ouvre un chantier payé sur la caisse : "" ou le refus.
+static func batir(monde, p: String, lieu: String, k: String) -> String:
+	var r := refus_batir(monde, p, lieu, k)
+	if r != "":
+		return r
+	Economie.payer(monde, p, Batiments.commencer(Batiments._etat(monde), lieu, k, p, floori(Temps.jour(monde))))
+	return ""
+
+# L'IA riche agrandit le marché d'une de ses villes, sans chantier (ancien ecoMonthly :
+# quatre fois sur dix, marché ou remparts à pile ou face, la ville au hasard ; ici le
+# marché un mois sur cinq, la ville par le rang, les remparts n'étant pas portés).
+static func _ia_batiments(monde, p: String, m: int) -> void:
+	if Economie.caisse(monde, p) <= Batiments.IA_RESERVE or (m + p.length()) % 5 != 0:
+		return
+	var villes := Carte.lieux_de(monde, p).filter(func(id): return _est_civile(id) and int(Carte.lieu(id).get("taille", 0)) >= 1)
+	if villes.is_empty():
+		return
+	var id: String = villes[(m * 7) % villes.size()]
+	var e := Batiments._etat(monde)
+	var l := Batiments.niveau_de(e, id, "marche", floori(Temps.jour(monde)))
+	if l >= int(Batiments.BATIMENTS.marche.max):
+		return
+	Economie.payer(monde, p, Batiments.BATIMENTS.marche.cout[l])
+	var b: Dictionary = e.batiments.get_or_add(id, {})
+	b["marche"] = int(b.get("marche", 0)) + 1
 
 static func _fiche_ou_neuve(monde, v: Dictionary) -> Dictionary:
 	return Provinces.fiche(monde.etat["couronne"].get("villes", {}).get(v.id), v.taille, v.maitre)

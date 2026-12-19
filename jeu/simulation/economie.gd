@@ -32,6 +32,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Provinces = preload("res://simulation/couronne_provinces.gd")
 const Tresor = preload("res://simulation/couronne_tresor.gd")
+const Batiments = preload("res://simulation/couronne_batiments.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
 const Depart = preload("res://simulation/depart.gd")
@@ -280,6 +281,9 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 	var m := maitre(monde, id)
 	var s := {"impot": impot(monde, m), "troupes_proches": _troupes_en_ville(monde, id, m, garnies),
 		"tresor_vide": caisse(monde, m) <= 0.0}
+	# Greniers et église bâtis (couronne_batiments.gd).
+	s["greniers"] = Batiments.niveau(monde, id, "greniers") > 0
+	s["eglise"] = Batiments.niveau(monde, id, "temple")
 	var e: Dictionary = monde.etat["economie"]
 	var penurie := int(_penurie(monde, id, m).get("ordre", 0))
 	# Faim, fièvre et soulèvement de la ville (fiche civile du domaine couronne).
@@ -316,6 +320,9 @@ static func _situation_revenu(monde, id: String, camp: String) -> Dictionary:
 		base = 0
 	var v := {"base": base,
 		"impot": impot(monde, camp)}
+	# Marché et port marchand bâtis (couronne_batiments.gd).
+	v["marche"] = Batiments.niveau(monde, id, "marche")
+	v["port_amenage"] = Batiments.niveau(monde, id, "port")
 	# Blocus et course des flottes ennemies (mer_ordres.gd) : revenu côtier réduit.
 	var MerOrdres = monde.DOMAINES["mer"].Ordres
 	if bool(l.get("port", false)):
