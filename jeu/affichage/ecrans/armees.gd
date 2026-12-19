@@ -42,7 +42,7 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
-const Fiche = preload("res://affichage/fiche_flotte.gd")
+const FicheFlotte = preload("res://affichage/fiche_flotte.gd")
 const ARMER := {"flute": "une flûte", "fregate": "une frégate", "galion": "un galion"}
 
 func _flottes(camp: String, armees: Array) -> void:
@@ -63,10 +63,10 @@ func _ouvrir_flotte(id: String) -> void:
 		fermer_detail()
 		return
 	# Fiche de la V250 : état, vent, réserves, ordres, missions, escales (fiche_flotte.gd).
-	var fiche := Fiche.lignes(m, joueur(), id, _ordre, {"titre": OR})
+	var fiche := FicheFlotte.lignes(m, joueur(), id, _ordre, {"titre": OR})
 	# La planche porte le nom, l'eau et les vivres : on garde les places et le geste.
-	var lignes := fiche.slice(1, 1 + Fiche.ENTETE) + [TV.flotte_carte,
-		Fiche.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	var lignes := fiche.slice(1, 1 + FicheFlotte.ENTETE) + [TV.flotte_carte,
+		FicheFlotte.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)
@@ -75,7 +75,7 @@ func _ouvrir_flotte(id: String) -> void:
 	for a in Lecture.armees_du_camp(m, str(f.camp)):
 		if Mer.refus_embarquer(m, joueur(), {"flotte": id, "armee": a.id}) == "":
 			lignes.append([TV.embarquer % a.nom, "", _ordre.bind("mer_embarquer", {"flotte": id, "armee": a.id})])
-	ouvrir_detail(lignes + fiche.slice(1 + Fiche.ENTETE))
+	ouvrir_detail(lignes + fiche.slice(1 + FicheFlotte.ENTETE))
 
 func _ouvrir_armer(camp: String) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
