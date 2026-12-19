@@ -144,6 +144,13 @@ static func fonder(monde, id: String) -> void:
 	var f := famille_depart(a, NOMS_DEPART.merged({"chef": str(c.get("capitaine", "Gabriel de Vaux"))}))
 	var age_chef := floori((Temps.jour(monde) - float(c.get("naissance", -FAMILLE_DEPART.chef * JOURS_PAR_AN))) / JOURS_PAR_AN)
 	f.membres.m1.naissance = a - age_chef
+	# Situation familiale choisie à la création (bloc 199) : sans enfant, ou trois enfants.
+	match int(c.get("enfants", 1)):
+		0:
+			f.membres.erase("m3")
+		3:
+			f.membres.m3.naissance = a - 16
+			f = naitre(naitre(f, a - 13, "f", "Madeleine"), a - 9, "h", "Louis")
 	# La maison compte en années entières : l'écran Compagnie lit le même âge.
 	c.naissance = (a - age_chef - Temps.AN_DEPART) * JOURS_PAR_AN
 	monde.etat["camp"][id] = {"camp": {}, "famille": f, "graine": monde.hasard.entier(1, 1000000)}

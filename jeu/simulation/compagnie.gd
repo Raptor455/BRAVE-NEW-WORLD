@@ -37,6 +37,17 @@ const CAPITAINE := "Gabriel de Vaux"
 const AGE_CAPITAINE := 30
 const AGES := [18, 60]
 const ANNEE := Temps.JOURS_PAR_AN
+# Maison du capitaine (bloc 195, maisons5 ; bloc 199, création) : nom, devise, origine.
+# Origines gardées, adaptées aux règles portées ; « Aventurier colonial » (rang de
+# navigation) et « Héritier ruiné » (titre et dette) attendent leurs règles.
+const MAISON := "de Vaux"
+const DEVISE := "Tenir parole"
+const ORIGINES := [
+	["Soldat de fortune", "Deux points d'expérience au départ."],
+	["Petite noblesse", "Un appui à la cour du lieu de départ."],
+	["Maison marchande", "20 or de plus dans la caisse."],
+	["Famille exilée", "Deux appuis en France, ou en Angleterre si l'on part de France ; aucun au pays de départ."],
+]
 const VIVRES_JOURS := 7
 const VIVRES_PRIX := 7
 
@@ -55,6 +66,8 @@ const TEXTES := {
 	"ralliee": "%d fidèles se rassemblent à %s.",
 	"vivres": "Ravitaillement à %s : %d or.",
 	"capitaine": "%s, %d ans",
+	"maison": "Maison %s · « %s » · %s",
+	"faits": "%d victoires · %d défaites · %d places prises",
 	"titre_ble": "Convoi de grain vers %s",
 	"titre_garde": "Garde à %s",
 	"titre_liaison": "Auprès de %s",
@@ -84,19 +97,54 @@ static func de_joueur(monde, joueur: String) -> String:
 
 # Crée la compagnie et sa troupe de 36 hommes (commandes/creer_compagnie.gd).
 # Le capitaine (bloc 233, cfPatron, cfAge) : son nom et son jour de naissance.
+# maison : {nom, devise, origine (indice dans ORIGINES), enfants (0, 1 ou 3)}, tout facultatif.
 static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String,
-		capitaine := CAPITAINE, age := AGE_CAPITAINE) -> String:
+		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}) -> String:
 	var id: String = monde.nouvel_id("c")
 	var d := Regles.DEPART
 	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
 		"capitaine": capitaine, "naissance": int(Temps.jour(monde)) - age * ANNEE,
+		"maison": str(maison.get("nom", MAISON)), "devise": str(maison.get("devise", DEVISE)),
+		"souche": int(maison.get("origine", 0)), "enfants": int(maison.get("enfants", 1)),
+		"victoires": 0, "defaites": 0, "prises": 0,
 		"origine": lieu, "armee": "", "renom": d.renom, "experience": 0, "points": 1,
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
 	_lever(monde, id, lieu, d.hommes)
 	Economie.encaisser(monde, id, d.or)
+	_origine(monde, id, maison)
 	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
+
+static func _origine(monde, id: String, maison: Dictionary) -> void:
+	var c := fiche(monde, id)
+	var pays := Troupes.maitre(monde, c.lieu)
+	match int(maison.get("origine", 0)):
+		0:
+			var x := Regles.apprendre(c.experience, c.points, 2)
+			c.experience = x.experience
+			c.points = x.points
+		1:
+			if Diplomatie.COURONNES.has(pays):
+				c.appuis[pays] = 1
+		2:
+			Economie.encaisser(monde, id, 20)
+		3:
+			c.appuis["ang" if pays == "fra" else "fra"] = 2
+
+# Faits d'armes (bloc 188, carrière) : appelés par la bataille et les sièges.
+static func noter_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
+	for id in compagnies(monde):
+		var c := fiche(monde, id)
+		if c.armee in vainqueurs:
+			c["victoires"] = int(c.get("victoires", 0)) + 1
+		elif c.armee in vaincus:
+			c["defaites"] = int(c.get("defaites", 0)) + 1
+
+static func noter_prise(monde, lieu: String) -> void:
+	for id in compagnies(monde):
+		if not dispersee(monde, id) and ici(monde, id) == lieu:
+			fiche(monde, id)["prises"] = int(fiche(monde, id).get("prises", 0)) + 1
 
 static func _lever(monde, id: String, lieu: String, hommes: float) -> void:
 	var c := fiche(monde, id)
@@ -361,6 +409,8 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
 		"renom": c.renom,
 		"capitaine": TEXTES.capitaine % [c.get("capitaine", CAPITAINE), age_capitaine(monde, id)],
+		"maison": TEXTES.maison % [c.get("maison", MAISON), c.get("devise", DEVISE), ORIGINES[int(c.get("souche", 0))][0]],
+		"faits": TEXTES.faits % [int(c.get("victoires", 0)), int(c.get("defaites", 0)), int(c.get("prises", 0))],
 	}
 
 static func age_capitaine(monde, id: String) -> int:
