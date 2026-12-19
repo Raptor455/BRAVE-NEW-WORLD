@@ -24,6 +24,8 @@ const Carte = preload("res://simulation/carte.gd")
 const Donnees = preload("res://simulation/donnees.gd")
 const Combat = preload("res://simulation/mer_combat.gd")
 const Ordres = preload("res://simulation/mer_ordres.gd")
+const Pirates = preload("res://simulation/pirates.gd")
+const CombatRegles = preload("res://simulation/mer_combat_regles.gd")
 
 # Types de navires (table SHIP du bloc 019) : vitesse ancienne, places, entretien, guerre.
 const NAVIRES := {
@@ -158,6 +160,7 @@ static func pas(monde) -> void:
 		for id in _ids(e.flottes):
 			if flotte(monde, id).navires.is_empty():
 				_sombrer(monde, id)
+	Pirates.pas(monde)
 	Combat.pas(monde)
 
 static func _ids(d: Dictionary) -> Array:
@@ -431,6 +434,17 @@ static func duree_route(monde, port_a: String, port_b: String, navires: Dictiona
 # sous le risque, il fixe aussi la part perdue.
 static func interception(monde, port_a: String, port_b: String, escorte: int, charge: int, _jour: float,
 		tirage: float, camp := "") -> float:
+	# Pirates qui guettent la route : le même tirage décide, puis sert, recalé, aux escadres.
+	var ma := Grille.mouillage(port_a)
+	var mb := Grille.mouillage(port_b)
+	if not ma.is_empty() and not mb.is_empty() and not Pirates.bandes(monde).is_empty():
+		var bd := Pirates.guetteur(monde, ma, mb)
+		if bd != "":
+			var p := CombatRegles.risque_convoi_pirates(escorte, int(Pirates.bande(monde, bd).n))
+			if tirage < p:
+				Pirates.convoi_pris(monde, bd, camp)
+				return 0.5
+			tirage = (tirage - p) / (1.0 - p)
 	if not Regles.convoi_expose(escorte, charge):
 		return 0.0
 	# Les patrouilles du camp du convoi près des ports s'ajoutent à son escorte.

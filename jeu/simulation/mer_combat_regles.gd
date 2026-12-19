@@ -202,3 +202,46 @@ static func rapport(force_moi: float, force_eux: float) -> String:
 	var r := force_moi / (s if s != 0.0 else 1.0)
 	return "nettement favorable" if r > 0.62 else "favorable" if r > 0.53 else "équilibré" if r > 0.47 \
 		else "défavorable" if r > 0.38 else "très défavorable"
+
+# ---- Pirates : bandes et repaires (bloc 064 ; sites de l'Atlantique du bloc 130) ----
+
+const PIRATES_PORTEE := 320.0      # km : une bande chasse et pille à cette distance de son repaire
+const PIRATES_VUE_PROIE := 220.0   # km : une bande voit un marchand ou une flotte chargée
+const BUTIN_CONVOI := 20           # butin d'une bande qui prend un convoi (choix : l'arrivée seule compte)
+
+# Navires d'une nouvelle bande : 6 à 10, plus 2 par année de partie (6 au plus). t : entier 0..4.
+static func taille_bande(t: int, jours: float) -> int:
+	return 6 + t + mini(6, int(floor(jours / 360.0)) * 2)
+
+# Bandes en mer à la fois pour un repaire : une, deux après 300 jours.
+static func bandes_max(jours: float) -> int:
+	return 2 if jours > 300.0 else 1
+
+# Une flotte menace-t-elle une bande ? (au moins 3 navires de guerre, force > 0,8 × la bande)
+static func menace(guerre_flotte: float, force_flotte: float, force_bande: float) -> bool:
+	return guerre_flotte >= 3.0 and force_flotte > force_bande * 0.8
+
+# Une flotte chargée est-elle une proie ? (force < 0,7 × la bande)
+static func proie(force_flotte: float, force_bande: float) -> bool:
+	return force_flotte <= force_bande * 0.7
+
+# Risque qu'une bande prenne un convoi qui passe : 5 % s'il est escorté d'au moins la moitié
+# de ses navires, 30 % sinon ; la flotte de l'argent n'est attaquée que par 12 navires ou plus.
+static func risque_convoi_pirates(escorte: int, n: int, flotte_argent := false) -> float:
+	if n < 3 or (flotte_argent and n < 12):
+		return 0.0
+	if flotte_argent:
+		return 0.04
+	return 0.05 if escorte >= n / 2.0 else 0.3
+
+# Butin d'une journée de pillage autour d'un port : 4 + 3 par taille de la ville.
+static func butin_pillage(taille: int) -> int:
+	return 4 + taille * 3
+
+# Défenseurs d'un repaire assailli : garnison et bandes au mouillage, × 1,3 (palissade).
+static func defense_repaire(garnison: int, au_repaire: int) -> int:
+	return roundi((garnison + au_repaire) * 1.3)
+
+# Or pris dans un repaire brûlé : son butin plus 40.
+static func butin_repaire(butin: int) -> int:
+	return butin + 40
