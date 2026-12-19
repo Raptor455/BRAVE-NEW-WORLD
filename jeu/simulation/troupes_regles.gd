@@ -29,6 +29,10 @@ const TEXTES := {
 	"donativum": "%s : une prime de %d or apaise les mutins (moral +20).",
 	"decimation": "%s : on fait un exemple, les meneurs sont passés par les armes devant la troupe. La peur rétablit l'ordre (−10 %% d'hommes, moral +15).",
 	"dissoute": "%s s'est dissoute.",
+	"conges_ville": "Les congés se donnent dans une ville amie",
+	"conges_deja": "Des congés ont déjà été accordés ce mois-ci",
+	"conges_inutiles": "L'armée est reposée",
+	"or": "Pas assez d'or : %d or",
 }
 
 
