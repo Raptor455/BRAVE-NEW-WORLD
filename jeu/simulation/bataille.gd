@@ -232,8 +232,8 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 
 # Ce que l'armée emporte de la campagne dans la bataille (bloc 044, battleMods) :
 # moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque), général
-# (étoiles et traits ; ×0,92 de moral sans général). Le camp retranché, les chevrons
-# et les rivalités restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
+# (étoiles et traits ; ×0,92 de moral sans général ; rival à moins de 6 km). Le camp
+# retranché et les chevrons restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
 static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	var a := Troupes.armee(monde, aid)
 	var mo := (0.75 + 0.5 * float(a.get("moral", TroupesRegles.MORAL_DE_BASE)) / 100.0) \
@@ -271,6 +271,10 @@ static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 				mo *= 1.08
 			if Generaux.a_trait(g, "impop"):
 				mo *= 0.92
+			# un chef rival à moins de 6 km : les deux se gênent (rivalMul, bloc 056)
+			var rv := Generaux.rival_proche(monde, aid)
+			if not rv.is_empty():
+				at *= float(rv.k)
 	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
 	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
 

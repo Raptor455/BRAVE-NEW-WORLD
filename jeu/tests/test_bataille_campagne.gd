@@ -222,3 +222,18 @@ func test_sortie_de_la_garnison() -> void:
 		verifier(S.garnison(p.monde, "reims") > 0.0, "Victorieuse, la garnison est rentrée")
 	else:
 		egal(j.replis.values().has("rendue"), true, "Vaincue, la garnison s'est rendue :")
+
+# Deux chefs rivaux côte à côte se gênent : l'attaque baisse.
+func test_rivalite() -> void:
+	var p := _partie()
+	var G = load("res://simulation/generaux.gd")
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 1})
+	var b := Troupes.creer_armee(p.monde, "fra", "Voisine", "reims", {"mousquet": 1})
+	p.pas()
+	for x in [[a, ["fouge"]], [b, ["prud"]]]:
+		var gid: String = G.creer(p.monde, "fra", "Essai")
+		G.general(p.monde, gid)["traits"] = x[1]
+		G.general(p.monde, gid)["xp"] = 0
+		Troupes.armee(p.monde, x[0])["chef"] = gid
+	var m := Bataille.modificateurs(p.monde, a, 0)
+	egal(m.a, 0.952, "Fougueux (+12 %) gêné par un prudent (×0,85) :")
