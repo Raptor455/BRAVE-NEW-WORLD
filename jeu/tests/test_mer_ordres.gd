@@ -158,6 +158,12 @@ func test_escales_et_marges() -> void:
 	var e := Ordres.escales(p.monde, id)
 	verifier(e.size() >= 3, "Escales : %d" % e.size())
 	verifier(e.all(func(x): return x.port != "brest" and x.cote > 0 and x.large > 0), "Escales hors du port de départ")
+	# Grand large : seulement les ports amis à 2 000 km et plus (Amérique, Afrique…).
+	var f: Dictionary = Mer.flotte(p.monde, id)
+	var loin := Ordres.escales(p.monde, id, 2000.0, 3)
+	verifier(not loin.is_empty() and loin.size() <= 3, "Escales du grand large : %d" % loin.size())
+	verifier(loin.all(func(x): return Vector2(Grille.mouillage(x.port)[0] - f.x, Grille.mouillage(x.port)[1] - f.y).length() >= 2000.0),
+		"Toutes à 2 000 km et plus")
 	var a := Mer.apercu(p.monde, {"flotte": id, "port": "quebec"})
 	verifier(a.has("marge_cale") and a.has("marge_vivres"), "Marges de la traversée")
 	egal(a.marge_cale, 100 - int(a.jours), "Marge de cale :")

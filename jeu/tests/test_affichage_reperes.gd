@@ -66,3 +66,22 @@ func test_reperes() -> void:
 	verifier(ch.any(func(x): return x.id == flottes.keys()[0] and absf(x.reste - 0.5) < 0.01), "Chaloupes au travail : %s" % [ch])
 	var etranger := "zzz" if f.camp != "zzz" else "yyy"
 	egal(L.chaloupes(monde, [etranger], []).filter(func(x): return x.id == flottes.keys()[0]).size(), 0, "Hors de vue, pas de chaloupes :")
+
+# Chantier d'une ville (CA-27) et phase d'une province (AR-138), lus pour la carte.
+func test_chantier_et_phase() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	const Lieux = preload("res://affichage/lecture_lieux.gd")
+	const LP = preload("res://affichage/lecture_provinces.gd")
+	egal(Lieux.travaux(monde), {}, "Pas de travaux au départ :")
+	if not monde.etat.couronne.has("marches"):
+		monde.etat.couronne["marches"] = {}
+	var m: Dictionary = monde.etat.couronne.marches
+	if not m.has("chantiers"):
+		m["chantiers"] = {}
+	m.chantiers["rouen"] = {"g": 2, "fin": 999999}
+	egal(Lieux.travaux(monde).get("rouen", {}), {"texte": "Chantier · Tissages", "grue": true}, "Chantier en cours :")
+	m.chantiers["rouen"].fin = 0
+	egal(Lieux.travaux(monde).get("rouen", {}), {"texte": "Tissages", "grue": false}, "Ouvrage achevé :")
+	m.chantiers.erase("rouen")
+	egal(LP.registre(monde, "Amiénois").get("phase", ""), "sure", "Phase de l'Amiénois en 1607 :")

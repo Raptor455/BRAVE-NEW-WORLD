@@ -33,6 +33,7 @@ const T := {
 	"bloquer": "Bloquer %s",
 	"fin_mission": "Fin de mission",
 	"escales": "Escales",
+	"grand_large": "Grand large · 2 000 km et plus",
 	"escale": "%s · %d j de cabotage · %d j de haute mer",
 	"routes": "Routes maritimes",
 	"etablir": "Établir une route %s – %s",

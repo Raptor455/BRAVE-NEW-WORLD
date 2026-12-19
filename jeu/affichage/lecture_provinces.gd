@@ -188,7 +188,9 @@ static func registre(monde, province: String) -> Dictionary:
 		ids.append(s[0])
 	var reseau := Controle.reseau(monde, info.souverain, ids)
 	var v := Controle.vue_province(monde, province)
-	var r := {"part": v.part, "sieges": v.sieges, "disputee": v.disputee, "isoles": 0, "lieux": []}
+	# phase : sûre, contestée, occupée ou conquise (FRONTS220.md, V219-V220) ; perte : or perdu par mois.
+	var r := {"part": v.part, "sieges": v.sieges, "disputee": v.disputee, "isoles": 0, "lieux": [],
+		"phase": str(v.get("phase", "sure")), "perte": int(v.get("perte", 0))}
 	var noms_genres: Dictionary = Donnees.lire("localites").get("genres", {})
 	for id in ids:
 		var f := Controle.fiche(id)
