@@ -35,9 +35,12 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
 | AF-10 · Ambiance de la carte | `jeu/affichage/calques/35_ambiance.gd`, `lecture_ambiance.gd`, `jeu/simulation/exploration.gd`, `test_exploration.gd`, `test_affichage_ambiance.gd` | `claude/project-thread-w61b31` | Claude | en relecture |
+| Parité E1 · État-major, généraux, missions | `jeu/simulation/generaux.gd`, `jeu/donnees/etat_major/`, généraux et corps dans `troupes.gd`, `commandes/ia.gd` (missions), `affichage/ecrans/etat_major.*`, `affichage/portraits.gd`, calque des fronts | `claude/project-thread-9tx9uj` | Claude | en cours |
 | AF-4 suite · Clic droit vers un point libre (avec AF-3) | `jeu/affichage/lecture_ordres.gd`, `calques/60_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `jeu/tests/test_affichage_ordres.gd` | `claude/project-thread-ovaz2o` | Claude | en cours |
 | X1 · Parité V250 : colonies, convois, nations pour les couronnes | `nations.gd`, `commerce.gd`, `colonisation.gd` (simulation, commandes), `ecrans/nations.*`, `commerce.*`, `colonies.*`, leurs tests | `claude/project-thread-syvouh` | Claude | en cours |
+| K1 · Compagnie qui agit, camp et famille | `jeu/affichage/ecrans/compagnie*.gd`, `jeu/simulation/compagnie.gd`, `camp.gd`, leurs commandes et tests | `claude/project-thread-lmyuc9` | Claude | en cours |
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
+| C1 · Carte vivante et outils (parité V250) | `jeu/affichage/calques/25_frontieres.gd`, `lecture_frontieres.gd`, `calques/30_pays.gd`, `calques/80_outils.gd`, `ecrans/vues.*`, `ecrans/atlas.*`, calques 15_position et 70_etapes | `claude/project-thread-2ubbvf` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
