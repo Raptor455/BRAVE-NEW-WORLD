@@ -67,15 +67,42 @@ func test_la_paix_rend_le_site() -> void:
 	_jours(p, 1)
 	egal(Controle.pays_de(p.monde, "valognes"), "fra", "Rendu à la paix :")
 	egal(p.monde.etat.controle.sites.has("valognes"), false, "Plus d'écart gardé :")
+	egal(Carte.proprietaire(p.monde, "valognes"), "fra", "La carte suit la paix :")
+	verifier(Controle.avis(p.monde).back().texte.contains("revient à France"), "Avis de la paix")
 
 func test_pertes_du_souverain() -> void:
 	var p := _essai()
 	_jours(p, 3)
+	egal(Controle.pays_de(p.monde, "valognes"), "ang", "Valognes anglaise :")
+	# Un bourg occupé coûte 1 or par mois : à 29 trentièmes, le jour suivant prélève 1 or.
+	p.monde.etat.controle.dettes["fra"] = 29
 	var avant := Economie.caisse(p.monde, "fra")
-	var dette := int(p.monde.etat.controle.dettes.get("fra", 0))
-	_jours(p, 30)
-	verifier(dette > 0 or int(p.monde.etat.controle.dettes.get("fra", 0)) > 0 or Economie.caisse(p.monde, "fra") != avant,
-		"La France paie l'occupation")
+	_jours(p, 1)
+	egal(Economie.caisse(p.monde, "fra"), avant - 1.0, "Un or prélevé :")
+	egal(int(p.monde.etat.controle.dettes.get("fra", 0)), 0, "Dette remise à zéro :")
+
+func test_messages_avec_le_nom_du_pays() -> void:
+	var p := _essai()
+	_jours(p, 3)
+	verifier(Controle.avis(p.monde).back().texte.ends_with("Angleterre."), "Nom de la nation dans l'avis : %s" % Controle.avis(p.monde).back().texte)
+
+func test_appui_garde_pendant_le_siege() -> void:
+	# Un fort français investi garde l'appui de son fort voisin tant que le chemin tient.
+	var p := Partie.new(5)
+	var lieu := ""
+	var r := Controle.reseau(p.monde, "fra")
+	for id in r:
+		if r[id].appui != "" and Controle.fiche(id).fort:
+			lieu = id
+			break
+	verifier(lieu != "", "Un fort français appuyé existe")
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "ang")] = "guerre"
+	Troupes.creer_armee(p.monde, "ang", "Essai", lieu, {"piquiers": 1})
+	_jours(p, 2)
+	var s := Controle.site(p.monde, lieu)
+	egal(s.attaque, "ang", "Investi :")
+	verifier(not s.get("liaison", []).is_empty(), "Chemin d'appui gardé")
+	egal(Controle.vue_site(p.monde, lieu).appui >= 50, true, "Appui de 50 pendant le siège :")
 
 func test_ordres_de_place() -> void:
 	var p := Partie.new(1)

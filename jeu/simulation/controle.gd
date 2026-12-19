@@ -49,7 +49,6 @@ static var _sites := {}        # id -> {id, nom, pays, province, region, genre, 
 static var _ordre: Array = []  # ids des sites secondaires, ordre du fichier
 static var _pays := {}         # pays -> {sites: [{id, chef, fort}], voisins: {id: [ids]}}
 static var _provinces := {}    # province -> [ids, chefs compris]
-static var _grille := {}       # case de 16 km -> [ids secondaires]
 
 static func _catalogue() -> void:
 	if not _sites.is_empty():
@@ -74,10 +73,6 @@ static func _catalogue() -> void:
 		_provinces[l.province].append(l.id)
 		if not chef:
 			_ordre.append(l.id)
-			var k := _case(s.x, s.y)
-			if not _grille.has(k):
-				_grille[k] = []
-			_grille[k].append(l.id)
 	for chaine in d.get("routes", []):
 		for i in range(1, chaine.size()):
 			var a: Dictionary = _sites[chaine[i - 1]]
@@ -88,9 +83,6 @@ static func _catalogue() -> void:
 			if not b.id in v[a.id]:
 				v[a.id].append(b.id)
 				v[b.id].append(a.id)
-
-static func _case(x: float, y: float) -> String:
-	return "%d/%d" % [floori(x / C.RAYON_INFLUENCE), floori(y / C.RAYON_INFLUENCE)]
 
 static func fiche(id: String) -> Dictionary:
 	_catalogue()
@@ -178,8 +170,8 @@ static func vue_site(monde, id: String, reseau_pays := {}) -> Dictionary:
 	if f.chef:
 		return v
 	var s := site(monde, id)
-	var points := _points(monde, f)
-	var appui := C.appui(info.get("appui", "") != "", points, s.pays == f.pays)
+	var points := _points(monde, f, _armees(monde))
+	var appui := C.appui(_fort_relie(s, info, r), points, s.pays == f.pays)
 	v.merge({"niveau": s.niveau, "reserve": s.reserve, "jours": s.jours, "appui": appui,
 		"garnison": R.garnison(f.genre, s) + appui, "duree": R.duree(f.genre, s, f.pays, v.relie),
 		"cout": R.prix_amelioration(int(s.niveau)) if f.fort else 0, "influence": clampi(points, -3, 3)})
@@ -226,8 +218,18 @@ static func pas(monde) -> void:
 	var guerre := func(a, b): return Diplomatie.en_guerre_de(monde, a, b)
 	# La paix rend les sites occupés et lève les investissements sans guerre.
 	for id in e["sites"].keys():
-		_ecrire(monde, id, R.apres_paix(e["sites"][id], guerre, fiche(id).pays))
+		var f := fiche(id)
+		var s: Dictionary = e["sites"][id]
+		var r := R.apres_paix(s, guerre, f.pays)
+		# levé aussi quand l'assaillant n'est plus en guerre avec le souverain (V240)
+		if r.attaque != "" and r.attaque != f.pays and not guerre.call(r.attaque, f.pays):
+			r["attaque"] = ""
+			r["jours"] = 0
+			r["coupe"] = false
+		_suivre(monde, f, s, r, true)
+		_ecrire(monde, id, _sans_liaison(r))
 	var forces := _forces(monde)
+	var armees := _armees(monde)
 	var reseaux := {}
 	for id in forces:
 		var f := fiche(id)
@@ -235,10 +237,13 @@ static func pas(monde) -> void:
 			reseaux[f.pays] = reseau(monde, f.pays)
 		var s := site(monde, id)
 		var info: Dictionary = reseaux[f.pays].get(id, {})
-		var appui := C.appui(info.get("appui", "") != "", _points(monde, f), s.pays == f.pays)
+		var appui := C.appui(_fort_relie(s, info, reseaux[f.pays]), _points(monde, f, armees), s.pays == f.pays)
 		var r := R.jour_de_site(f.genre, s, forces[id], guerre, f.pays, appui, info.get("relie", false))
+		# à l'investissement d'un fort du souverain, le chemin vers son fort d'appui est gardé
+		if r.attaque != "" and s.attaque != r.attaque and f.fort and s.pays == f.pays:
+			r["liaison"] = info.get("rempart", [])
 		_suivre(monde, f, s, r)
-		_ecrire(monde, id, r)
+		_ecrire(monde, id, _sans_liaison(r))
 	# investissements sans armée devant : deux jours perdus par jour
 	for id in e["sites"].keys():
 		if forces.has(id) or e["sites"][id]["attaque"] == "":
@@ -247,8 +252,26 @@ static func pas(monde) -> void:
 		var s: Dictionary = e["sites"][id]
 		var r := R.jour_de_site(f.genre, s, {}, guerre, f.pays, 0, true)
 		_suivre(monde, f, s, r)
-		_ecrire(monde, id, r)
-	_fronts_et_pertes(monde)
+		_ecrire(monde, id, _sans_liaison(r))
+	_fronts_et_pertes(monde, armees)
+
+# Appui du fort voisin : par le réseau du jour, ou pendant un siège par le chemin gardé
+# à l'investissement, tant que tous ses lieux restent reliés.
+static func _fort_relie(s: Dictionary, info: Dictionary, r: Dictionary) -> bool:
+	if s.attaque == "":
+		return info.get("appui", "") != ""
+	var l: Array = s.get("liaison", [])
+	if l.is_empty():
+		return false
+	for id in l:
+		if not r.get(id, {}).get("relie", false):
+			return false
+	return true
+
+static func _sans_liaison(s: Dictionary) -> Dictionary:
+	if s.attaque == "" and s.has("liaison"):
+		s.erase("liaison")
+	return s
 
 # Armées de campagne à l'arrêt sur un site secondaire, hommes par camp.
 static func _forces(monde) -> Dictionary:
@@ -268,29 +291,40 @@ static func _forces(monde) -> Dictionary:
 		r[l][a.camp] = float(r[l].get(a.camp, 0.0)) + Troupes.effectif(monde, aid)
 	return r
 
-# Présence autour d'un site (16 km) : amie moins ennemie, 1 à 3 points par armée.
-static func _points(monde, f: Dictionary) -> int:
-	var p := 0
+# Armées de campagne de 100 hommes et plus, relevées une fois par jour : [camp, x, y, points].
+static func _armees(monde) -> Array:
+	var l := []
 	for aid in Troupes.armees(monde):
 		var a := Troupes.armee(monde, aid)
 		if a.place or a.get("mutinee", false):
 			continue
-		var camp: String = a.camp
-		if camp != f.pays and not Diplomatie.en_guerre_de(monde, camp, f.pays):
-			continue
+		var pts := C.points_armee(Troupes.effectif(monde, aid))
 		var pos := Marche.position(monde, aid)
-		if pos.is_empty() or pow(pos[0] - f.x, 2) + pow(pos[1] - f.y, 2) > C.RAYON_INFLUENCE * C.RAYON_INFLUENCE:
+		if pts > 0 and not pos.is_empty():
+			l.append([String(a.camp), float(pos[0]), float(pos[1]), pts])
+	return l
+
+# Présence autour d'un site (16 km) : amie moins ennemie, 1 à 3 points par armée.
+static func _points(monde, f: Dictionary, armees: Array) -> int:
+	var p := 0
+	var r2 := C.RAYON_INFLUENCE * C.RAYON_INFLUENCE
+	for a in armees:
+		if pow(a[1] - f.x, 2) + pow(a[2] - f.y, 2) > r2:
 			continue
-		p += (1 if camp == f.pays else -1) * C.points_armee(Troupes.effectif(monde, aid))
+		if a[0] == f.pays:
+			p += a[3]
+		elif Diplomatie.en_guerre_de(monde, a[0], f.pays):
+			p -= a[3]
 	return p
 
-static func _suivre(monde, f: Dictionary, avant: Dictionary, apres: Dictionary) -> void:
+static func _suivre(monde, f: Dictionary, avant: Dictionary, apres: Dictionary, paix := false) -> void:
 	if apres.pays != avant.pays:
 		Carte.ceder(monde, f.id, apres.pays)
-		var t: String = TEXTES["libere"] % f.nom if apres.pays == f.pays else TEXTES["pris"] % [f.nom, apres.pays]
+		var t: String = TEXTES["paix"] % [f.nom, nom_pays(f.pays)] if paix else TEXTES["libere"] % f.nom \
+			if apres.pays == f.pays else TEXTES["pris"] % [f.nom, nom_pays(apres.pays)]
 		_avis(monde, [apres.pays, avant.pays], t)
 	elif apres.attaque != "" and apres.attaque != avant.attaque:
-		_avis(monde, [apres.attaque, avant.pays], TEXTES["investi" if f.fort else "occupation"] % [f.nom, apres.attaque])
+		_avis(monde, [apres.attaque, avant.pays], TEXTES["investi" if f.fort else "occupation"] % [f.nom, nom_pays(apres.attaque)])
 	elif apres.attaque == "" and avant.attaque != "":
 		_avis(monde, [avant.attaque, avant.pays], TEXTES["leve"] % f.nom)
 
@@ -303,7 +337,10 @@ static func _ecrire(monde, id: String, s: Dictionary) -> void:
 	else:
 		sites[id] = s
 
-static func _fronts_et_pertes(monde) -> void:
+static func nom_pays(code: String) -> String:
+	return String(Donnees.lire("localites").get("pays", {}).get(code, code))
+
+static func _fronts_et_pertes(monde, armees: Array) -> void:
 	var e := _e(monde)
 	var jour := int(Temps.jour(monde))
 	var pertes := {}
@@ -316,7 +353,7 @@ static func _fronts_et_pertes(monde) -> void:
 		var points := 0
 		for id in sites_de(province):
 			if not fiche(id).chef:
-				points += _points(monde, fiche(id))
+				points += _points(monde, fiche(id), armees)
 		q = C.jour_de_front(q, v.disputee, int(v.surcout), points, jour)
 		if q == C.front_initial():
 			e["fronts"].erase(province)
