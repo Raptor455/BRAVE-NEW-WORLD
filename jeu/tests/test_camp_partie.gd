@@ -75,3 +75,37 @@ func test_famille_sur_trois_ans() -> void:
 	var f: Dictionary = Camp.maison(p.monde, x[1]).famille
 	verifier(f.membres.has(f.chef) and f.membres[f.chef].vivant == 1, "Un chef vivant")
 	verifier(f.membres.size() >= 4, "Membres : %d" % f.membres.size())
+
+func _avec_maison(maison: Dictionary, age := 30) -> Array:
+	var p := Partie.new(1607)
+	egal(_ordre(p, "creer_compagnie", {"nom": "Les Loups", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens",
+		"age": age, "maison": maison}), "", "Création :")
+	return [p, Compagnie.de_joueur(p.monde, "j1")]
+
+func test_origines_et_situation_familiale() -> void:
+	var x := _avec_maison({"origine": 2, "enfants": 0, "nom": "de Rohan", "devise": "Potius mori"})
+	egal(Economie.caisse(x[0].monde, x[1]), 105.0, "Maison marchande : 20 or de plus :")
+	var v := Compagnie.vue_compagnie(x[0].monde, x[1])
+	egal(v.maison, "Maison de Rohan · « Potius mori » · Maison marchande", "Maison :")
+	egal(Camp.maison(x[0].monde, x[1]).famille.membres.size(), 3, "Sans enfant : chef, épouse, frère :")
+	x = _avec_maison({"origine": 3, "enfants": 3}, 30)
+	var c := Compagnie.fiche(x[0].monde, x[1])
+	egal(c.appuis, {"ang": 2}, "Famille exilée partie de France :")
+	egal(Compagnie.age_capitaine(x[0].monde, x[1]), 42, "Trois enfants : 42 ans au moins :")
+	var f: Dictionary = Camp.maison(x[0].monde, x[1]).famille
+	egal(f.membres.size(), 6, "Trois enfants :")
+	egal(Camp.heritier(f, Camp.annee(x[0].monde)).id, "m3", "Le fils de 16 ans hérite :")
+	egal(Camp.age(f.membres.m2, Camp.annee(x[0].monde)), 36, "L'épouse a 36 ans :")
+	x = _avec_maison({"origine": 0})
+	egal(Compagnie.fiche(x[0].monde, x[1]).experience, 2, "Soldat de fortune :")
+	egal(_ordre(Partie.new(1607), "creer_compagnie", {"nom": "L", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens",
+		"maison": {"origine": 9}}), "Origine inconnue", "Origine inconnue :")
+
+func test_faits_d_armes() -> void:
+	var x := _partie()
+	var c := Compagnie.fiche(x[0].monde, x[1])
+	Compagnie.noter_bataille(x[0].monde, [c.armee], ["autre"])
+	Compagnie.noter_bataille(x[0].monde, ["autre"], [c.armee])
+	Compagnie.noter_prise(x[0].monde, "amiens", "esp")
+	Compagnie.noter_prise(x[0].monde, "amiens", x[1])
+	egal(Compagnie.vue_compagnie(x[0].monde, x[1]).faits, "1 victoires · 1 défaites · 1 places prises", "Faits :")
