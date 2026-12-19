@@ -20,6 +20,7 @@ var pilote             # fourni par la scène
 var scene              # scène de partie, pour annoncer le résultat d'un ordre
 var lieu := ""         # id du lieu montré
 var fiche := {}        # dernière lecture
+var ligne := false     # « Ligne » : chemin de ravitaillement et fronts (calque 45_fronts)
 var _texte: RichTextLabel
 var _actes: HFlowContainer
 var _signature := ""
@@ -88,6 +89,10 @@ func rafraichir() -> void:
 	var camp := Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)
 	var choisie := str(scene.pions.choisi) if scene != null and scene.get("pions") != null else ""
 	fiche = LL.fiche(monde, pilote.joueur, camp, lieu, choisie)
+	if not fiche.get("a_moi", false):
+		ligne = false
+	else:
+		fiche["actions"] = fiche.get("actions", []) + [{"cle": "ligne_fermer" if ligne else "ligne", "refus": ""}]
 	if _texte == null:
 		return
 	var sig := texte(fiche)
@@ -183,6 +188,11 @@ func _bouton(a: Dictionary) -> Button:
 
 # Une action de la fiche : un ordre par le pilote, ou l'écran Compagnie pour les contrats.
 func agir(a: Dictionary) -> String:
+	if a.cle in ["ligne", "ligne_fermer"]:
+		ligne = not ligne
+		_signature_actes = ""
+		rafraichir()
+		return ""
 	if a.cle == "contrats":
 		ouvrir.emit("gouvernement")
 		return ""

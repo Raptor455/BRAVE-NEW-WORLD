@@ -12,13 +12,17 @@ extends RefCounted
 # ci-dessous la lisent ; seule avancer() la modifie (position et étapes).
 #
 # Temps 2 (branchement) : monde.etat["marche"].armees, id d'armée (troupes) ->
-#   {x, y, lieu, dernier, etapes, allure, fatigue, bagages, etape_entamee}
+#   {x, y, lieu, dernier, etapes, allure, fatigue, bagages, etape_entamee,
+#    ordre ("" en colonne, "ag", "nuit"), camp ("", "travaux", "pret"), camp_pret (jour),
+#    embuscade, refus, ordre_ia (ordre posé par l'ordinateur, qu'il peut changer)}
+#   (ces six dernières : marche_ordres.gd ; absentes d'une vieille sauvegarde, lues avec get)
 #   lieu : lieu où l'armée se tient ("" en route) ; dernier : dernier lieu
 #   franchi ; etapes : [{x, y, type, tf, detour, sommet, latitude, vers}].
 # monde.etat["marche"].en_route : ids triés des armées qui ont des étapes.
 # monde.etat["marche"].rencontres : paires [a, b] d'armées ennemies à moins de
 # RAYON_RENCONTRE km, relevées à chaque pas (pour la bataille).
-# Ordres : commandes/marcher.gd, halte.gd, marche_forcee.gd.
+# Ordres : commandes/marcher.gd, halte.gd, marche_forcee.gd ; camp, ordre de
+# marche, embuscade et refus de bataille : simulation/marche_ordres.gd.
 
 # Vitesse de base par genre, en km par jour sur une piste de plaine (KSPEED).
 const VITESSE_GENRE := {
@@ -54,6 +58,10 @@ const MARCHE_FORCEE := 1.25
 const FATIGUE_LENTE := 0.85
 const GENERAL := {"march": 1.12, "lent": 0.9, "age": 0.9}
 const ZONE_FORT_ENNEMI := 0.6
+# Ordre de marche (bloc 046) : avant-garde et arrière-garde, ou marche de nuit.
+const ORDRE_VITESSE := {"ag": 0.92, "nuit": 1.2}
+const FATIGUE_NUIT := 5.0         # en plus, chaque jour de marche de nuit (bloc 050)
+const CAMP_TRAVAUX := 1.0         # jours de travaux avant que le camp fortifié soit prêt
 
 # Fatigue gagnée par jour de marche, perdue par jour de halte.
 const FATIGUE_MARCHE := 4.0
@@ -167,7 +175,8 @@ static func _entree(monde, id: String) -> Dictionary:
 static func _nouvelle(l: String) -> Dictionary:
 	var f := Carte.lieu(l)
 	return {"x": float(f.get("x", 0.0)), "y": float(f.get("y", 0.0)), "lieu": l, "dernier": l,
-		"etapes": [], "allure": "", "fatigue": 0.0, "bagages": true, "etape_entamee": false}
+		"etapes": [], "allure": "", "fatigue": 0.0, "bagages": true, "etape_entamee": false,
+		"ordre": "", "camp": "", "camp_pret": 0.0, "embuscade": false, "refus": false}
 
 # Lieu où l'armée se tient, "" si elle est en route.
 static func lieu(monde, id: String) -> String:
@@ -240,7 +249,8 @@ static func apercu(monde, id: String, vers, via := "") -> Dictionary:
 		var j: float = sqrt(dx * dx + dy * dy) * e.detour / vitesse_troncon(col, e.type, e.tf,
 			_terrain(e), saison)
 		jours += j
-		fat += j * ((FATIGUE_FORCEE if c.allure == "forcee" else FATIGUE_MARCHE) + FATIGUE_TRONCON.get(e.type, 0.0))
+		fat += j * ((FATIGUE_FORCEE if c.allure == "forcee" else FATIGUE_MARCHE) + FATIGUE_TRONCON.get(e.type, 0.0)
+			+ (FATIGUE_NUIT if c.get("ordre", "") == "nuit" else 0.0))
 		points.append([x, y])
 		cumul.append(jours)
 		if e.has("sommet") and not (e == r.etapes[0] and c.etape_entamee) \
@@ -298,6 +308,7 @@ static func marcher(monde, id: String, vers, via := "") -> void:
 	var c := armee(monde, id)
 	var it := _itineraire(monde, id, vers, via)
 	c.etapes = it.etapes
+	lever_le_camp(c)
 	_noter(monde, id, "depart", str(c.lieu if c.lieu != "" else c.get("dernier", "")),
 		str(vers) if vers is String else "", float(it.get("km", 0.0)))
 	var en_route: Array = monde.etat["marche"].en_route
@@ -337,7 +348,11 @@ static func placer(monde, id: String, l: String) -> void:
 	var etat: Dictionary = monde.etat["marche"]
 	if not etat.armees.has(id):
 		return
+	var avant: Dictionary = etat.armees[id]
 	etat.armees[id] = _nouvelle(l)
+	for k in ["ordre", "ordre_ia", "refus"]:     # les ordres du général survivent à la traversée
+		if avant.has(k):
+			etat.armees[id][k] = avant[k]
 	etat.en_route.erase(id)
 
 static func halte(monde, id: String) -> void:
@@ -398,7 +413,7 @@ static func _colonne(monde, id: String, c: Dictionary) -> Dictionary:
 	var ravit = monde.DOMAINES.get("ravitaillement")
 	var bag: bool = ravit.bagages(monde, id) if ravit != null and ravit.has_method("bagages") \
 		and Troupes.armees(monde).has(id) else c.bagages
-	return {"genres": genres, "bagages": bag, "allure": c.allure, "fatigue": c.fatigue,
+	return {"genres": genres, "bagages": bag, "allure": c.allure, "fatigue": c.fatigue, "ordre": c.get("ordre", ""),
 		"etapes": c.etapes, "x": c.x, "y": c.y, "etape_entamee": c.etape_entamee}
 
 static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: String) -> void:
@@ -435,40 +450,86 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 	c.erase("origine")
 	c.erase("hors")
 
+# Camp fortifié (bloc 033) : un départ l'abandonne ; un jour de travaux, puis il est prêt.
 static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
 	var camp: String = Troupes.armee(monde, id).get("camp", "")
 	var marche: bool = not c.etapes.is_empty() and not Troupes.arretee(monde, id)
+	if not c.etapes.is_empty() or _a_bord(monde, id):
+		lever_le_camp(c)
+	elif c.get("camp", "") == "travaux" and Temps.jour(monde) >= float(c.get("camp_pret", 0)):
+		c.camp = "pret"
 	var halte := "campagne"
-	if c.lieu != "" and Troupes.maitre(monde, c.lieu) == camp:
+	if c.get("camp", "") == "pret":
+		halte = "camp"
+	elif c.lieu != "" and Troupes.maitre(monde, c.lieu) == camp:
 		halte = "ville_amie"
+	elif c.get("camp", "") == "travaux":
+		halte = "camp_travaux"
 	var sol_ami := Troupes.maitre(monde, c.dernier) == camp
+	if Troupes.ordinateur(monde, camp) and not Troupes.armee(monde, id).get("place", false) \
+			and not _a_bord(monde, id):
+		_ordres_de_l_ia(monde, c, not c.etapes.is_empty(), sol_ami)
 	c.fatigue = fatigue_jour(c.fatigue, marche, c.etapes[0].type if marche else "",
-		c.allure == "forcee", saison, sol_ami, halte)
+		c.allure == "forcee", saison, sol_ami, halte, c.get("ordre", "") == "nuit")
+
+# L'ordinateur marche avec une avant-garde hors de ses terres (sauf ordre donné) et campe à l'arrêt
+# hors de ses villes, sauf devant une place assiégée (blocs 033 et 050).
+static func _ordres_de_l_ia(monde, c: Dictionary, marche: bool, sol_ami: bool) -> void:
+	if c.get("ordre", "") == "" or c.get("ordre_ia", false):   # un ordre donné par commande reste
+		c["ordre"] = "ag" if marche and not sol_ami else ""
+		c["ordre_ia"] = true
+	var assiege: bool = c.lieu != "" and not monde.DOMAINES["sieges"].siege(monde, c.lieu).is_empty()
+	if not marche and c.get("camp", "") == "" and not sol_ami and not assiege:
+		c["camp"] = "travaux"
+		c["camp_pret"] = Temps.jour(monde) + CAMP_TRAVAUX
+
+# Une armée qui se met en route quitte son camp et sort de son embuscade.
+static func lever_le_camp(c: Dictionary) -> void:
+	c["camp"] = ""
+	c["embuscade"] = false
 
 # Paires triées d'armées ennemies proches. seules : si non vide, ne regarde
 # que les paires où l'une au moins en fait partie.
 static func _rencontres(monde, seules: Array) -> Array:
 	var etat: Dictionary = monde.etat["marche"].armees
-	var ids := etat.keys()
+	# Armées à bord relevées une fois : la mer les porte, elles ne rencontrent personne.
+	var bord := {}
+	var mer = monde.DOMAINES.get("mer")
+	if mer != null and monde.etat.has("mer"):
+		for f in mer.flottes(monde).values():
+			for a in f.get("bord", []):
+				bord[a] = true
+	var ids := etat.keys().filter(func(i): return not bord.has(i))
 	ids.sort()
+	var camps := {}
+	for id in ids:
+		camps[id] = String(Troupes.armee(monde, id).get("camp", ""))
 	var paires := []
-	ids = ids.filter(func(i): return not _a_bord(monde, i))
-	for i in ids.size():
-		var a: Dictionary = etat[ids[i]]
-		var ca: String = Troupes.armee(monde, ids[i]).get("camp", "")
-		var a_bouge := seules.is_empty() or seules.has(ids[i])
-		for j in range(i + 1, ids.size()):
-			if not a_bouge and not seules.has(ids[j]):
-				continue
-			var b: Dictionary = etat[ids[j]]
-			var dx: float = a.x - b.x
-			var dy: float = a.y - b.y
-			if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
-				continue
-			var cb: String = Troupes.armee(monde, ids[j]).get("camp", "")
-			if ca != cb and Diplomatie.en_guerre_de(monde, ca, cb):
-				paires.append([ids[i], ids[j]])
+	if seules.is_empty():
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				_paire(monde, etat, camps, ids[i], ids[j], paires)
+		return paires
+	# Seules les armées qui ont bougé sont comparées aux autres (une paire de
+	# deux armées qui ont bougé n'est vue qu'une fois).
+	var bougees := {}
+	for id in seules:
+		if camps.has(id):
+			bougees[id] = true
+	for s in bougees:
+		for o in ids:
+			if o != s and not (bougees.has(o) and o < s):
+				_paire(monde, etat, camps, s if s < o else o, o if s < o else s, paires)
+	paires.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	return paires
+
+static func _paire(monde, etat: Dictionary, camps: Dictionary, a: String, b: String, paires: Array) -> void:
+	var dx: float = etat[a].x - etat[b].x
+	var dy: float = etat[a].y - etat[b].y
+	if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
+		return
+	if camps[a] != camps[b] and Diplomatie.en_guerre_de(monde, camps[a], camps[b]):
+		paires.append([a, b])
 
 static func _est_point(v) -> bool:
 	return v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int)
@@ -839,6 +900,7 @@ static func vitesse_troncon(colonne: Dictionary, type: String, tf: float,
 		v *= FATIGUE_LENTE
 	if traits.has("age"):
 		v *= GENERAL.age
+	v *= ORDRE_VITESSE.get(colonne.get("ordre", ""), 1.0)
 	if colonne.get("zone_fort_ennemi", false):
 		v *= ZONE_FORT_ENNEMI
 	return v
@@ -848,10 +910,12 @@ static func vitesse_troncon(colonne: Dictionary, type: String, tf: float,
 # Fatigue après un jour, entre 0 et 100. type : tronçon en cours si la
 # colonne marche ; halte : clé de REPOS si elle est arrêtée.
 static func fatigue_jour(fatigue: float, en_marche: bool, type: String, forcee: bool,
-		saison: String, sol_ami: bool, halte: String) -> float:
+		saison: String, sol_ami: bool, halte: String, nuit := false) -> float:
 	var f := fatigue
 	if en_marche:
 		f += FATIGUE_FORCEE if forcee else FATIGUE_MARCHE
+		if nuit:
+			f += FATIGUE_NUIT
 		f += FATIGUE_TRONCON.get(type, 0.0)
 		if saison == "Hiver" and not sol_ami:
 			f += FATIGUE_HIVER_HORS_DE_SES_TERRES
