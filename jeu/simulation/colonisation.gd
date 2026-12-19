@@ -43,6 +43,9 @@ const TEXTES := {
 	"fonde": "%s fondé sur le site de %s : %d habitants.",
 	"palier": "%s est maintenant un %s (%d habitants).",
 	"ville": "%s compte %d habitants : c'est une ville.",
+	"promue": "%s entre sur la carte : la ville lève, commerce et se défend%s.",
+	"promue_port": ", et son port s'ouvre",
+	"note_promue": "bourg colonial devenu ville",
 	"disette": "%s manque de vivres : des habitants partent.",
 	"exode": "%s : la guerre chasse %d habitants.",
 	"fort": "%s achevé : %s.",
@@ -127,7 +130,18 @@ static func en_amerique(x: float, y: float) -> bool:
 
 # Lieux de 1607 en Amérique (sans les sites à fonder ni les villages amérindiens), triés.
 static var _lieux_amerique: Array = []
+static var _generation_carte := 0
+
+# Un lieu né en cours de partie (bourg promu ville) refait les listes gardées.
+static func _carte_a_change() -> void:
+	if _generation_carte != Carte.generation():
+		_generation_carte = Carte.generation()
+		_lieux_amerique = []
+		_ports = []
+		_ports_amerique = []
+
 static func lieux_amerique() -> Array:
+	_carte_a_change()
 	if _lieux_amerique.is_empty():
 		for id in Carte.ids():
 			var l := Carte.lieu(id)
@@ -384,6 +398,7 @@ static func raison_chantier(monde, armee: String) -> String:
 static func pas(monde) -> void:
 	if Temps.nouveau_jour(monde):
 		_explorer(monde)
+		IA.jour(monde)
 		if int(Temps.jour(monde)) % 5 == 0:
 			_decouvertes(monde)
 		_depots(monde)
@@ -407,6 +422,58 @@ static func _palier(monde, v: Dictionary) -> void:
 		v.palier = k
 		if monte:
 			_noter(monde, v.camp, TEXTES.ville % [v.nom, int(v.pop)] if k == "ville" else TEXTES.palier % [v.nom, k, int(v.pop)])
+		if k == "ville":
+			_promouvoir(monde, v)
+
+# Bourg devenu ville (V250, bloc 122 coPromote) : un vrai lieu naît sur la carte, « co_<id> »,
+# tenu par la couronne, avec ses pistes vers les deux ou trois lieux les plus proches que
+# l'on rejoint par terre (600 km pour la première, 300 pour les autres). Il lève, se prend,
+# rapporte et se rejoint comme une ville de 1607. Pas de lieu si une ville ou un bourg de
+# la carte est à moins de 15 km (ni le site de fondation ni un village amérindien ne comptent).
+const PISTES_MAX := 3
+const PISTE_KM := [600.0, 300.0]
+const PISTE_DETOUR := 1.12
+const PISTE_TF := 0.75
+
+static func _promouvoir(monde, v: Dictionary) -> void:
+	if v.has("lieu"):
+		return
+	var et := etablissements(monde)
+	var id := ""
+	for u in et:
+		if is_same(et[u], v):
+			id = u
+	if id == "":
+		return
+	var proches := []
+	for lid in Carte.ids():
+		var l := Carte.lieu(lid)
+		if l.origine == "sites":
+			continue
+		var d := _dist(l.x, l.y, v.x, v.y)
+		if d < Regles.DISTANCE_MIN and l.get("genre", "") != "n":
+			v.lieu = ""
+			return
+		if d <= PISTE_KM[0] and not Carte.voisins(lid).is_empty():
+			proches.append([d, lid])
+	proches.sort()
+	var lieu := "co_" + id
+	var troncons := []
+	for p in proches:
+		if troncons.size() >= PISTES_MAX or p[0] > PISTE_KM[mini(troncons.size(), 1)]:
+			break
+		var l := Carte.lieu(p[1])
+		if not monde.DOMAINES["marche"].mer_entre(v.x, v.y, l.x, l.y, true, true):
+			troncons.append({"a": p[1], "b": lieu, "km": snappedf(p[0] * PISTE_DETOUR, 0.001), "type": "piste",
+				"tf": PISTE_TF, "reseau": "colonie"})
+	var ll := Carte.lon_lat(v.x, v.y)
+	var fiche := {"id": lieu, "nom": v.nom, "lon": ll[0], "lat": ll[1], "maitre": v.camp, "taille": 1,
+		"port": bool(v.get("port", false)) and monde.DOMAINES["mer"].Grille.mer_proche(v.x, v.y, 12.0) >= 0, "genre": "v", "fondation": 1607 + int(Temps.jour(monde) / 360.0),
+		"note": TEXTES.note_promue}
+	v.lieu = ""
+	if Carte.ajouter_lieu(monde, fiche, troncons) == "":
+		v.lieu = lieu
+		_noter(monde, v.camp, TEXTES.promue % [v.nom, TEXTES.promue_port if fiche.port else ""])
 
 static func _croissance(monde) -> void:
 	var et := etablissements(monde)
@@ -549,7 +616,10 @@ static func _mois(monde) -> void:
 			v.famine = r.famine
 			v.exode = r.exode
 			_palier(monde, v)
-		revenus[v.camp] = float(revenus.get(v.camp, 0.0)) + revenu_de(v)
+		elif not v.has("lieu"):   # ville d'une partie d'avant les lieux nés en cours de partie
+			_promouvoir(monde, v)
+		if str(v.get("lieu", "")) == "":   # une ville promue rapporte comme un lieu de la carte (économie)
+			revenus[v.camp] = float(revenus.get(v.camp, 0.0)) + revenu_de(v)
 	for camp in _tries(revenus):
 		Economie.encaisser(monde, camp, revenus[camp])
 
@@ -815,6 +885,7 @@ static func ports_de_levee(monde, camp: String, amerique_seule := false) -> Arra
 
 # Les mêmes listes pour toutes les couronnes, en un seul passage sur les ports.
 static func ports_par_camp(monde, amerique_seule := false) -> Dictionary:
+	_carte_a_change()
 	if _ports.is_empty():
 		_ports = Carte.ids().filter(func(id): return bool(Carte.lieu(id).get("port", false)))
 		_ports_amerique = _ports.filter(func(id): return en_amerique(Carte.lieu(id).x, Carte.lieu(id).y))

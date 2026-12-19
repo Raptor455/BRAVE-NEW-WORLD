@@ -126,7 +126,12 @@ static func _ordre(d: Dictionary) -> Array:
 
 static var _terres := {}   # nation -> {poly: PackedVector2Array, villages: [[x, y]], proches: [[lieu, km]]}
 
+static var _generation_carte := 0
+
 static func _terre(f: String) -> Dictionary:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_terres = {}
 	if _terres.is_empty():
 		_construire()
 	return _terres.get(f, {})

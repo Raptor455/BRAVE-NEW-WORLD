@@ -283,7 +283,41 @@ static func regard(monde, D, a: String, b: String) -> Dictionary:
 	var t = traite(e, a, b)
 	return D.regard_cour(a, b, {"relation": D.relation(e, a, b), "forces": {a: force(monde, a), b: force(monde, b)},
 		"objectifs": monde.etat.get("ia", {}).get("obj", {}), "traite": "" if t == null else ("neutre" if t.neutre else "simple"),
-		"ferme": ferme(e, a, b), "expansion": 0.0, "flux": {}, "besoins": [], "souvenirs": souvenirs(e, a, b)})
+		"ferme": ferme(e, a, b), "expansion": 0.0, "flux": co(e).get("flux", {}).get(a, {}),
+		"besoins": _pays_du_marche(monde, a).get("besoin", []), "souvenirs": souvenirs(e, a, b)})
+
+# Registre des marchés du dernier mois clos (couronne.marches), {} avant le premier.
+static func _marches(monde) -> Dictionary:
+	return monde.etat.get("couronne", {}).get("marches", {})
+
+static func _pays_du_marche(monde, s: String) -> Dictionary:
+	return _marches(monde).get("pays", {}).get(s, {})
+
+# Flux entre pays (variations du bloc 171) : dixièmes de lots reçus de chaque pays,
+# lissés (×0,67 par mois), lus une fois par registre des marchés.
+static func _variations(monde) -> void:
+	var c := co(monde.etat.diplomatie)
+	var R := _marches(monde)
+	if not R.has("jour") or int(c.get("flux_jour", -1)) == int(R.jour):
+		return
+	c["flux_jour"] = int(R.jour)
+	var flux: Dictionary = c.get("flux", {})
+	for a in flux.keys():
+		for b in flux[a].keys():
+			flux[a][b] = float(flux[a][b]) * 0.67
+			if flux[a][b] < 0.05:
+				flux[a].erase(b)
+		if flux[a].is_empty():
+			flux.erase(a)
+	for l in R.get("liens", []):
+		var a: String = R.get("villes", {}).get(l[1], {}).get("side", "")
+		var b: String = R.get("villes", {}).get(l[0], {}).get("side", "")
+		if a == "" or b == "" or a == b:
+			continue
+		if not flux.has(a):
+			flux[a] = {}
+		flux[a][b] = float(flux[a].get(b, 0.0)) + float(l[3])
+	c["flux"] = flux
 
 # Entrée d'impossible() et d'evaluer() pour a qui propose c à b.
 static func contexte(monde, D, a: String, b: String, c) -> Dictionary:
@@ -296,7 +330,19 @@ static func contexte(monde, D, a: String, b: String, c) -> Dictionary:
 	return {"a": a, "b": b, "c": c, "jour": e.jour, "guerre": D.en_guerre(e, a, b), "allie": D.relation(e, a, b) == "allie",
 		"union": e.unions.has(cle(a, b)), "embargo": ferme(e, a, b), "traite": traite(e, a, b) != null,
 		"or": {a: or_de(monde, a), b: or_de(monde, b)}, "debiteurs": deb, "defauts": co(e).defauts,
-		"regard": r, "marche": null, "temperament": co(e).temperament.get(b, 0)}
+		"regard": r, "marche": _marche_de(monde, b), "temperament": co(e).temperament.get(b, 0)}
+
+# Bien dont une couronne demande des livraisons (strategie du bloc 171) : le grain si
+# ses réserves manquent, sinon la priorité de son profil. Joueur et ordinateur.
+static func bien_a_demander(monde, s: String) -> int:
+	var m = _marche_de(monde, s)
+	return 0 if m == null or float(m.stock[0]) / maxf(1.0, float(m.besoin[0])) < 1 else int(profil(s)[3])
+
+const LOTS_DEMANDES := 10   # dixièmes : un lot par mois quand le joueur demande des livraisons
+
+static func _marche_de(monde, s: String):
+	var m := _pays_du_marche(monde, s)
+	return null if m.is_empty() else {"stock": m.stock, "besoin": m.besoin, "manque": m.get("manque", [0, 0, 0])}
 
 # ---------- traités ----------
 
@@ -532,6 +578,7 @@ static func mois(monde, D) -> void:
 		c.ligues[k] = c.ligues[k].filter(func(s): return P.has(s) and not neutre(e, s, k) and D.relation(e, s, k) != "allie")
 		if c.ligues[k].is_empty() or not P.has(k):
 			c.ligues.erase(k)
+	_variations(monde)
 	_reglements(monde, D, d)
 	for k in c.ambassades.keys():
 		if d < int(c.ambassades[k]):
@@ -587,8 +634,8 @@ static func _reglements(monde, D, d: int) -> void:
 			rompre(e, D, t.a, t.b, T.TR_ECHEANCE, false)
 
 # Ligues, embargos et audiences d'une cour de l'ordinateur (strategie du bloc 171).
-# Sans marchés branchés, dépendance et exposition valent 0 : pas de livraisons
-# proposées sur pénurie, et l'accord commercial ne vient que des cours « ports ».
+# Dépendance et exposition viennent des flux des marchés ; une pénurie fait demander
+# des livraisons au pays qui a du surplus.
 static func _strategie(monde, D, a: String, d: int, P: Array) -> void:
 	var e: Dictionary = monde.etat.diplomatie
 	var cotes := {}
@@ -614,6 +661,8 @@ static func _strategie(monde, D, a: String, d: int, P: Array) -> void:
 	if charge.call(a) >= plafond.call(a):
 		return
 	var candidats := []
+	var Ma = _marche_de(monde, a)
+	var g := bien_a_demander(monde, a)
 	for b in cotes:
 		var v: Dictionary = cotes[b]
 		var humain: bool = D.joue_par_un_joueur(e, b)
@@ -627,18 +676,28 @@ static func _strategie(monde, D, a: String, d: int, P: Array) -> void:
 		var rival: String = p[2]
 		var secours: bool = rival != "" and b != rival and D.en_guerre(e, b, rival) and not D.en_guerre(e, a, rival) \
 			and or_de(monde, a) > 500
+		var Mb = _marche_de(monde, b)
+		if Mb == null and not _marches(monde).is_empty():
+			continue
+		var dispo: float = 0.0 if Mb == null else float(Mb.stock[g]) / maxf(1.0, float(Mb.besoin[g]))
+		var penurie: bool = Ma != null and (int(Ma.manque[g]) > 0 or float(Ma.stock[g]) < float(Ma.besoin[g]) * 0.8)
 		var c := base()
 		if secours:
 			c.aide = 4
+		if penurie and dispo > 1:
+			c.bien = g
+			c.lots = 2
 		if p[3] == 1 and v.confiance > 48:
 			c.ports = true
-		if not secours and v.dependance < 12 and not c.ports:
+		if not secours and not c.lots and v.dependance < 12 and not c.ports:
 			continue
-		if not secours:
+		if not secours and not penurie:
 			c.mois = 24
-		if not secours and v.exposition < 2 and v.opinion < 5:
+		if not secours and not c.lots and v.exposition < 2 and v.opinion < 5:
 			continue
-		candidats.append({"note": v.opinion + (75 if secours else 0) + mini(25, v.exposition), "b": b, "c": c})
+		var note: int = v.opinion + (75 if secours else 0) + (35 if c.lots else 0) + mini(25, v.exposition) \
+			+ (20 if c.lots and not v.dependance else 0)
+		candidats.append({"note": note, "b": b, "c": c})
 	candidats.sort_custom(func(x, y): return x.note > y.note)
 	for x in candidats:
 		if proposer(monde, D, a, x.b, x.c) == "":

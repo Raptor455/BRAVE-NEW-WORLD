@@ -229,6 +229,8 @@ static func dans_zone(zone: String, lon: float, lat: float) -> bool:
 
 # Maître d'un lieu au printemps 1607 (comme Carte.preparer).
 static func maitre_1607(f: Dictionary) -> String:
+	if f.get("nouveau", false):   # lieu né en cours de partie (carte.gd)
+		return ""
 	return str(f.get("maitre", "")) if f.get("origine") == "lieux" else (str(f.get("pays", "")) if f.get("origine") == "localites" else "")
 
 # Établissements d'une puissance dans une zone : lieux tenus (hors ceux de 1607 si « neuf »)

@@ -68,6 +68,7 @@ const PERDU := "perdu"          # armée coupée de toute ville amie à l'arriv�
 const RENDU := "rendu"          # armée disparue : la charge rentre au dépôt
 const ATTEND := "attend"        # armée embarquée ou en garnison : le convoi attend
 
+static var _generation_carte := 0
 static var _graphes := {}       # saison -> graphe des routes de terre (coûts en jours), calculé une fois
 
 static func preparer(monde) -> void:
@@ -383,6 +384,9 @@ static func _facteur(t: Dictionary, saison: String) -> float:
 
 # Routes de terre pour les lignes, coûts en jours de marche à vitesse 1.
 static func _graphe(saison: String) -> Dictionary:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_graphes = {}
 	if _graphes.has(saison):
 		return _graphes[saison]
 	var lieux := {}
