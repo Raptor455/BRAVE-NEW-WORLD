@@ -1,9 +1,9 @@
 extends RefCounted
 
-# Aide des touches (touche ? ou F1), regroupée pour la traduction.
+# Aide des touches (touche ?), regroupée pour la traduction.
 const T := {
 	"titre": "Touches et gestes",
-	"pied": "? ou F1 pour fermer · un clic ferme aussi",
+	"pied": "? pour fermer · un clic ferme aussi · Tab : livre de campagne",
 	"colonnes": [
 		["Le temps", [
 			["Espace", "Pause ou reprise"],
@@ -15,6 +15,10 @@ const T := {
 			["A", "Vue de l'Europe"],
 			["M", "Cartes et vues"],
 			["V", "Routes"],
+			["K", "Courbes de niveau"],
+			["J", "Atlas du monde connu"],
+			["R", "Mesurer une distance"],
+			["P", "Revenir à la capitale"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
@@ -24,6 +28,7 @@ const T := {
 			["Q", "Marche forcée"],
 			["H", "Halte"],
 			["F", "Suivre l'armée"],
+			["E", "Étapes autour de l'armée"],
 			["B", "Bataille en cours"],
 		]],
 		["Les fenêtres", [
@@ -31,6 +36,9 @@ const T := {
 			["D", "Diplomatie"],
 			["N  F10", "Armées et revue des régiments"],
 			["U", "Journal et dépêches"],
+			["F3", "Buts et échéances"],
+			["F1", "Livre de campagne"],
+			["?", "Cette planche"],
 			["Échap", "Fermer, ou ouvrir le menu"],
 		]],
 	],

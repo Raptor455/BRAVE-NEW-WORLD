@@ -10,4 +10,11 @@ const TYPES := {
 	"proposer_paix": preload("res://commandes/diplomatie/proposer_paix.gd"),
 	"proposer_alliance": preload("res://commandes/diplomatie/proposer_alliance.gd"),
 	"rompre_alliance": preload("res://commandes/diplomatie/rompre_alliance.gd"),
+	"repondre_proposition": preload("res://commandes/diplomatie/repondre_proposition.gd"),
+	"proposer_traite": preload("res://commandes/diplomatie/proposer_traite.gd"),
+	"repondre_traite": preload("res://commandes/diplomatie/repondre_traite.gd"),
+	"denoncer_traite": preload("res://commandes/diplomatie/denoncer_traite.gd"),
+	"embargo": preload("res://commandes/diplomatie/embargo.gd"),
+	"ambassade": preload("res://commandes/diplomatie/ambassade.gd"),
+	"ligue": preload("res://commandes/diplomatie/ligue.gd"),
 }
