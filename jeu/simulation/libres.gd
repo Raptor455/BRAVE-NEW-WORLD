@@ -1,0 +1,382 @@
+extends RefCounted
+
+# Domaine « libres » : les compagnies libres de 1607 (bandes) et les commissions
+# que les couronnes leur signent (bloc 186, service-libre ; écran V250 armees.gd,
+# mode « compagnies »).
+#
+# Le marché s'ouvre à la première consultation (bouton Compagnies, ou création d'une
+# compagnie de joueur) : jusque-là, l'ordre de bataille de 1607 reste celui du scénario.
+# Chaque bande est une armée d'une compagnie franche, camp « bande<i> », neutre.
+# Une couronne finance une seule commission à la fois : 30 ou 90 jours auprès d'un de
+# ses généraux. Le trésor réserve toute la prime à la signature ; la bande la touche par
+# quinzaine si elle s'est tenue 10 jours sur 15 à 15 km ou moins du général.
+#
+# monde.etat["libres"] :
+#   ouvert (bool), bandes {camp: {index, nom, couleur, origine, armee, renom, libre, halte}},
+#   commissions [{bande, nom, pays, general, titre, duree, debut, fin, prime, quinzaine,
+#   verse, presence, jours [bool], cible}], bulletin [[jour, texte]], dernier (jour relevé)
+
+const Troupes = preload("res://simulation/troupes.gd")
+const Marche = preload("res://simulation/marche.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Economie = preload("res://simulation/economie.gd")
+const Ravitaillement = preload("res://simulation/ravitaillement.gd")
+
+const TYPE := "cfranche"
+const DUREES := [30, 90]
+const GENERAUX_KM := 420.0
+const PRESENCE_KM := 15.0
+const PRESENCE_JOURS := 10
+const QUINZAINE := 15
+const MORAL_GENERAL := 3.0
+const IA_KM := 125.0          # une couronne de l'ordinateur engage une bande à moins de 125 km
+const IA_MARGE := 40          # … si son trésor garde 40 or après la prime de 30 jours
+const MORAL_BANDE := 78.0
+const BULLETIN_MAX := 30
+
+# [nom, base, seconde ville, hommes, couleur] (profils du bloc 186)
+const PROFILS := [
+	["Les Renards de l'Escaut", "anvers", "bruxelles", 74, "#bd8043"],
+	["Les Gardes de Zélande", "middelbourg", "rotterdam", 86, "#51979c"],
+	["La Maison du Lys", "lille", "paris", 68, "#6885bc"],
+	["Les Loups du Pô", "milan", "genes", 104, "#9682b3"],
+	["Les Frères du Tage", "lisbonne", "porto", 82, "#82a375"],
+	["La Rose du Nord", "londres", "bristol", 92, "#c25c5b"],
+	["Les Nefs du Ponant", "brest", "nantes", 46, "#627c94"],
+	["Les Pèlerins de Castille", "madrid", "valladolid", 71, "#b26956"],
+	["La Maison de la Meuse", "rotterdam", "amsterdam", 40, "#578e93"],
+	["Les Meuniers de Picardie", "amiens", "rouen", 62, "#8080a9"],
+	["Les Pionniers de Bahia", "salvador", "ilheus", 34, "#aa7b44"],
+	["Les Aigles de Sicile", "palerme", "naples", 55, "#aa6951"],
+	["Les Fils de la Tamise", "bristol", "plymouth", 42, "#957093"],
+	["La Nouvelle Aquitaine", "bordeaux", "larochelle", 44, "#537eac"],
+	["Les Cavaliers de Grenade", "granada", "malaga", 70, "#997642"],
+	["Les Sucriers du Brésil", "olinda", "recife", 32, "#679568"],
+	["Les Acadiens libres", "portroyal", "portroyal", 32, "#b27b6f"],
+	["Les Frères des Antilles", "lahavane", "santiagocuba", 38, "#a99056"],
+	["Les Gardes du Nord", "york", "hull", 53, "#78949d"],
+	["Le Guet du Rhône", "lyon", "marseille", 65, "#837ea2"],
+]
+
+const TEXTES := {
+	"engagement": "Engagement auprès de %s · %d j.",
+	"titre": "Service de %s",
+	"achevee": "Commission achevée.",
+	"interrompu": "Service interrompu · %d jours de présence sur 15.",
+	"rompu": "Contrat rompu.",
+	"dissoute": "Compagnie dissoute.",
+	"indisponible": "Général indisponible.",
+	"comptes": "%s %d or versés, %d rendus au trésor.",
+	"disperse": "La troupe se disperse.",
+	# refus
+	"ferme": "Ouvrez d'abord le marché des compagnies",
+	"bande": "Compagnie inconnue",
+	"occupee": "Cette compagnie sert déjà",
+	"general": "Choisissez un de vos généraux",
+	"loin": "Le général est à plus de 420 km",
+	"une": "Une commission à la fois",
+	"duree": "Durée de 30 ou 90 jours",
+	"fonds": "Fonds insuffisants",
+	"aucune": "La commission a déjà pris fin",
+	"pays": "Vous ne tenez pas de couronne",
+}
+
+# ---- Partie neuve et sauvegarde ----
+
+static func preparer(monde) -> void:
+	monde.etat["libres"] = _vide()
+
+static func _vide() -> Dictionary:
+	return {"ouvert": false, "bandes": {}, "commissions": [], "bulletin": [], "dernier": 0}
+
+# Sauvegarde faite avant ce domaine : marché fermé.
+static func verifier_donnees(monde) -> String:
+	if not monde.etat.has("libres"):
+		monde.etat["libres"] = _vide()
+	return ""
+
+static func _e(monde) -> Dictionary:
+	return monde.etat["libres"]
+
+static func ouvert(monde) -> bool:
+	return bool(_e(monde).ouvert)
+
+# Ouvre le marché : les vingt bandes de 1607 entrent en campagne (demarrer, bloc 186).
+static func ouvrir(monde) -> void:
+	var e := _e(monde)
+	if e.ouvert:
+		return
+	e.ouvert = true
+	var jour := int(Temps.jour(monde))
+	e.dernier = jour
+	for i in PROFILS.size():
+		var p: Array = PROFILS[i]
+		if Carte.lieu(p[1]).is_empty():
+			continue
+		var camp := "bande%d" % i
+		var aid := Troupes.creer_armee(monde, camp, p[0], p[1], {TYPE: 1})
+		var a := Troupes.armee(monde, aid)
+		a.regiments[0].hommes = float(p[3])
+		a.moral = MORAL_BANDE
+		Economie.encaisser(monde, camp, 95 if i >= 6 else 60)
+		e.bandes[camp] = {"index": i, "nom": p[0], "couleur": p[4], "origine": p[1], "armee": aid,
+			"renom": 0, "libre": jour + 3 + i, "halte": jour + 1}
+
+# ---- Lecture ----
+
+static func bandes(monde) -> Dictionary:
+	return _e(monde).bandes
+
+static func bande(monde, camp: String) -> Dictionary:
+	return bandes(monde).get(camp, {})
+
+static func est_bande(camp: String) -> bool:
+	return camp.begins_with("bande")
+
+static func hommes(monde, camp: String) -> int:
+	return int(round(Troupes.effectif(monde, bande(monde, camp).get("armee", ""))))
+
+static func commissions(monde) -> Array:
+	return _e(monde).commissions
+
+static func bulletin(monde) -> Array:
+	return _e(monde).bulletin
+
+static func emploi(monde, camp: String) -> Dictionary:
+	for j in commissions(monde):
+		if j.bande == camp:
+			return j
+	return {}
+
+static func commission_de(monde, pays: String) -> Dictionary:
+	for j in commissions(monde):
+		if j.pays == pays:
+			return j
+	return {}
+
+# Solde d'une bande par semaine (bloc 233 : un or par six hommes).
+static func solde(monde, camp: String) -> int:
+	return int(ceil(hommes(monde, camp) / 6.0))
+
+# Prix par quinzaine (prix, bloc 186) et prime totale (termes « fixe », bloc 188).
+static func prix(monde, camp: String, duree: int) -> int:
+	return int(ceil(hommes(monde, camp) / 6.0)) * 2 + (16 if duree == 90 else 11) \
+		+ mini(8, int(bande(monde, camp).get("renom", 0)))
+
+static func prime(monde, camp: String, duree: int) -> int:
+	return prix(monde, camp, duree) * (duree / QUINZAINE)
+
+# Un général de couronne peut employer une bande (chef, bloc 186).
+static func est_general(monde, aid: String) -> bool:
+	var a := Troupes.armee(monde, aid)
+	return not a.is_empty() and not a.place and Diplomatie.COURONNES.has(a.camp) \
+		and not bool(a.get("louee", false)) and Marche.position(monde, aid).size() == 2
+
+static func distance(monde, a: String, b: String) -> float:
+	var p := Marche.position(monde, a)
+	var q := Marche.position(monde, b)
+	if p.size() != 2 or q.size() != 2:
+		return INF
+	return sqrt(pow(p[0] - q[0], 2) + pow(p[1] - q[1], 2))
+
+# Généraux à 420 km au plus d'une bande, les plus proches d'abord (en guerre : 100 km de moins).
+static func generaux(monde, camp: String, pays := "") -> Array:
+	var b := bande(monde, camp)
+	var r := []
+	for aid in Troupes.armees(monde):
+		if (pays == "" or Troupes.armee(monde, aid).camp == pays) and est_general(monde, aid):
+			var d := distance(monde, b.armee, aid)
+			if d <= GENERAUX_KM:
+				r.append([d - (100.0 if not _ennemis(monde, Troupes.armee(monde, aid).camp).is_empty() else 0.0), aid])
+	r.sort()
+	return r.map(func(x): return x[1])
+
+static func _ennemis(monde, pays: String) -> Array:
+	return Diplomatie.ennemis(monde.etat["diplomatie"], pays)
+
+# Offres vues par une couronne : bandes libres près d'au moins un de ses généraux.
+# [{bande, nom, couleur, hommes, lieu, km, general, prime30, prime90}], les plus proches d'abord.
+static func offres(monde, pays: String) -> Array:
+	var r := []
+	for camp in bandes(monde):
+		var b := bande(monde, camp)
+		if not emploi(monde, camp).is_empty() or Troupes.armee(monde, b.armee).is_empty():
+			continue
+		var g := generaux(monde, camp, pays)
+		if g.is_empty():
+			continue
+		r.append({"bande": camp, "nom": b.nom, "couleur": b.couleur, "hommes": hommes(monde, camp),
+			"lieu": Troupes.ou_est(monde, b.armee), "km": int(round(distance(monde, b.armee, g[0]))),
+			"general": g[0], "prime30": prime(monde, camp, 30), "prime90": prime(monde, camp, 90)})
+	r.sort_custom(func(x, y): return x.km < y.km or (x.km == y.km and x.bande < y.bande))
+	return r
+
+# ---- Signer, finir ----
+
+static func refus_signer(monde, camp: String, general: String, duree: int) -> String:
+	if not ouvert(monde):
+		return TEXTES.ferme
+	var b := bande(monde, camp)
+	if b.is_empty() or Troupes.armee(monde, b.armee).is_empty():
+		return TEXTES.bande
+	if not emploi(monde, camp).is_empty():
+		return TEXTES.occupee
+	if not DUREES.has(duree):
+		return TEXTES.duree
+	if not est_general(monde, general):
+		return TEXTES.general
+	var pays: String = Troupes.armee(monde, general).camp
+	if not commission_de(monde, pays).is_empty():
+		return TEXTES.une
+	if distance(monde, b.armee, general) > GENERAUX_KM:
+		return TEXTES.loin
+	if Economie.caisse(monde, pays) < prime(monde, camp, duree):
+		return TEXTES.fonds
+	return ""
+
+static func signer(monde, camp: String, general: String, duree: int) -> void:
+	var b := bande(monde, camp)
+	var g := Troupes.armee(monde, general)
+	var jour := int(Temps.jour(monde))
+	var j := {"bande": camp, "nom": b.nom, "pays": g.camp, "general": general,
+		"titre": TEXTES.titre % g.nom, "duree": duree, "debut": jour, "fin": jour + duree,
+		"prime": prime(monde, camp, duree), "quinzaine": prix(monde, camp, duree),
+		"verse": 0, "presence": 0, "jours": [], "cible": ""}
+	Economie.payer(monde, g.camp, j.prime)
+	commissions(monde).append(j)
+	_publier(monde, b.nom, TEXTES.engagement % [g.nom, duree])
+	_suivre(monde, j)
+
+static func fin(monde, camp: String, ok: bool, motif: String) -> void:
+	var j := emploi(monde, camp)
+	if j.is_empty():
+		return
+	var reste: int = int(j.prime) - int(j.verse)
+	Economie.encaisser(monde, j.pays, reste)
+	commissions(monde).erase(j)
+	var b := bande(monde, camp)
+	if not b.is_empty():
+		var jour := int(Temps.jour(monde))
+		b.libre = jour + 7
+		b.halte = jour + 2
+		if ok:
+			b.renom = int(b.renom) + 2
+	_publier(monde, j.nom, TEXTES.comptes % [motif, int(j.verse), reste])
+
+static func _publier(monde, nom: String, texte: String) -> void:
+	var l: Array = bulletin(monde)
+	l.push_front([int(Temps.jour(monde)), nom + " · " + texte])
+	if l.size() > BULLETIN_MAX:
+		l.resize(BULLETIN_MAX)
+
+# La bande marche vers son général s'il a bougé (suivre, bloc 186).
+static func _suivre(monde, j: Dictionary) -> void:
+	var b := bande(monde, j.bande)
+	if distance(monde, b.armee, j.general) <= 6.0:
+		return
+	var vers = Marche.lieu(monde, j.general)
+	if vers == "":
+		vers = Marche.position(monde, j.general)
+	var cle := str(vers)
+	if cle == j.cible and Marche.en_marche(monde, b.armee):
+		return
+	if Marche.apercu(monde, b.armee, vers).has("refus"):
+		return
+	Marche.marcher(monde, b.armee, vers)
+	j.cible = cle
+
+# ---- Un pas : tout se joue au relevé quotidien ----
+
+static func pas(monde) -> void:
+	var e := _e(monde)
+	if not e.ouvert or not Temps.nouveau_jour(monde):
+		return
+	var jour := int(Temps.jour(monde))
+	if int(e.dernier) >= jour:
+		return
+	e.dernier = jour
+	for j in commissions(monde).duplicate():
+		_service(monde, j, jour)
+	for camp in bandes(monde).keys():
+		_itineraire(monde, camp, jour)
+
+static func _service(monde, j: Dictionary, jour: int) -> void:
+	var b := bande(monde, j.bande)
+	var aid: String = b.get("armee", "")
+	if b.is_empty() or Troupes.armee(monde, aid).is_empty():
+		fin(monde, j.bande, false, TEXTES.dissoute)
+		return
+	if not est_general(monde, j.general) or Troupes.armee(monde, j.general).camp != j.pays:
+		fin(monde, j.bande, false, TEXTES.indisponible)
+		return
+	_suivre(monde, j)
+	var proche := distance(monde, aid, j.general) <= PRESENCE_KM
+	j.jours.append(proche)
+	if proche:
+		j.presence = int(j.presence) + 1
+		Ravitaillement.recevoir(monde, aid, 1.0)   # rations fournies par le général
+	if jour <= int(j.debut) or (jour - int(j.debut)) % QUINZAINE != 0:
+		return
+	var present := int(j.presence)
+	j.presence = 0
+	j.jours = []
+	if present < PRESENCE_JOURS:
+		fin(monde, j.bande, false, TEXTES.interrompu % present)
+		return
+	Economie.encaisser(monde, j.bande, j.quinzaine)
+	j.verse = int(j.verse) + int(j.quinzaine)
+	var g := Troupes.armee(monde, j.general)
+	g.moral = minf(100.0, float(g.moral) + MORAL_GENERAL)
+	if jour >= int(j.fin):
+		fin(monde, j.bande, true, TEXTES.achevee)
+
+# Vie d'une bande libre (itineraire, bloc 186) : solde chaque semaine, vivres en ville,
+# engagement par une couronne de l'ordinateur, sinon va-et-vient entre ses deux villes.
+static func _itineraire(monde, camp: String, jour: int) -> void:
+	var b := bande(monde, camp)
+	var aid: String = b.armee
+	if Troupes.armee(monde, aid).is_empty():
+		return
+	if jour % 7 == 0:
+		var s := solde(monde, camp)
+		if Economie.caisse(monde, camp) < s:
+			Troupes.pertes(monde, aid, Troupes.effectif(monde, aid) * 0.1)
+			var a := Troupes.armee(monde, aid)
+			if a.is_empty():
+				_publier(monde, b.nom, TEXTES.disperse)
+				return
+			a.moral = maxf(0.0, float(a.moral) - 6.0)
+		Economie.payer(monde, camp, minf(s, Economie.caisse(monde, camp)))
+	if not emploi(monde, camp).is_empty():
+		return
+	var ville := Marche.lieu(monde, aid)
+	if ville != "" and not Carte.lieu(ville).is_empty() and Ravitaillement.jours(monde, aid) < 10 \
+			and Economie.caisse(monde, camp) >= 4:
+		Ravitaillement.recevoir(monde, aid, 10.0)
+		Economie.payer(monde, camp, 4)
+	if jour >= int(b.libre) and _engager_par_l_ia(monde, camp):
+		return
+	if Marche.en_marche(monde, aid) or jour < int(b.halte):
+		return
+	var p: Array = PROFILS[int(b.index)]
+	var vers: String = p[2] if ville == p[1] else p[1]
+	if vers == ville:
+		b.halte = jour + 5
+		return
+	var ap := Marche.apercu(monde, aid, vers)
+	b.halte = jour + 5 + (0 if ap.has("refus") else int(ap.get("jours", 0)))
+	if not ap.has("refus"):
+		Marche.marcher(monde, aid, vers)
+
+static func _engager_par_l_ia(monde, camp: String) -> bool:
+	var b := bande(monde, camp)
+	for g in generaux(monde, camp):
+		var pays: String = Troupes.armee(monde, g).camp
+		if not Troupes.ordinateur(monde, pays) or distance(monde, b.armee, g) >= IA_KM:
+			continue
+		if commission_de(monde, pays).is_empty() and Economie.caisse(monde, pays) >= prime(monde, camp, 30) + IA_MARGE:
+			signer(monde, camp, g, 30)
+			return true
+	return false

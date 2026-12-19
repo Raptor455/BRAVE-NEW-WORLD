@@ -122,6 +122,7 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 	Economie.encaisser(monde, id, d.or)
 	_origine(monde, id, maison)
 	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
+	monde.DOMAINES["libres"].ouvrir(monde)   # le capitaine rencontre les bandes dès sa création (bloc 186)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
 
