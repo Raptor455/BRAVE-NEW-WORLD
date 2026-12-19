@@ -69,10 +69,20 @@ static func part(monde, id: String) -> float:
 	return k * (1.15 if f.foire > 0 and f.foire >= _mois_courant(monde) else 1.0)
 
 # Villes d'Amérique d'une couronne : [{id, nom, fiche}], les plus contestées d'abord.
+# Lieux d'Amérique (la carte ne change pas en cours de partie).
+static var _amerique: Array = []
+
+static func _lieux_amerique() -> Array:
+	if _amerique.is_empty():
+		for id in Carte.ids():
+			if en_amerique(id):
+				_amerique.append(id)
+	return _amerique
+
 static func villes(monde, camp: String) -> Array:
 	var o := []
-	for id in Carte.ids():
-		if en_amerique(id) and Economie.maitre(monde, id) == camp:
+	for id in _lieux_amerique():
+		if Economie.maitre(monde, id) == camp:
 			o.append({"id": id, "nom": str(Carte.lieu(id).nom), "fiche": fiche(monde, id)})
 	o.sort_custom(func(a, b):
 		var ra: int = a.fiche.liberte + 100 * int(a.fiche.rupture > 0)
@@ -86,10 +96,14 @@ static func mois(monde) -> void:
 	var e: Dictionary = monde.etat.diplomatie
 	var m := _mois_courant(monde)
 	for camp in Diplomatie.COURONNES:
-		var joue := Diplomatie.joue_par_un_joueur(e, camp)
-		for v in villes(monde, camp):
-			if joue or _etat(monde).has(v.id):
+		if Diplomatie.joue_par_un_joueur(e, camp):
+			for v in villes(monde, camp):
 				_mois_ville(monde, camp, v.id, m)
+	# villes suivies d'une couronne rendue à l'ordinateur
+	for id in _etat(monde).keys():
+		var camp: String = Economie.maitre(monde, id)
+		if camp != "" and Diplomatie.COURONNES.has(camp) and not Diplomatie.joue_par_un_joueur(e, camp):
+			_mois_ville(monde, camp, id, m)
 
 static func _mois_ville(monde, camp: String, id: String, m: int) -> void:
 	var f := fiche(monde, id)

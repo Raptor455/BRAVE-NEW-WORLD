@@ -798,19 +798,30 @@ static func decouvertes(monde) -> Array:
 # Ports où la couronne peut lever : [{id, nom, amerique, taille}], ceux d'Amérique
 # d'abord, les plus grands en tête.
 static var _ports: Array = []
-static func ports_de_levee(monde, camp: String) -> Array:
+static var _ports_amerique: Array = []
+static func ports_de_levee(monde, camp: String, amerique_seule := false) -> Array:
+	return ports_par_camp(monde, amerique_seule).get(camp, [])
+
+# Les mêmes listes pour toutes les couronnes, en un seul passage sur les ports.
+static func ports_par_camp(monde, amerique_seule := false) -> Dictionary:
 	if _ports.is_empty():
 		_ports = Carte.ids().filter(func(id): return bool(Carte.lieu(id).get("port", false)))
-	var o := []
-	for id in _ports:
+		_ports_amerique = _ports.filter(func(id): return en_amerique(Carte.lieu(id).x, Carte.lieu(id).y))
+	var par := {}
+	for id in (_ports_amerique if amerique_seule else _ports):
+		var camp: String = Troupes.maitre(monde, id)
+		if camp == "":
+			continue
 		var l := Carte.lieu(id)
-		if Troupes.maitre(monde, id) == camp:
-			o.append({"id": id, "nom": str(l.nom), "amerique": en_amerique(l.x, l.y), "taille": int(l.get("taille", 0))})
-	o.sort_custom(func(a, b):
-		if a.amerique != b.amerique:
-			return a.amerique
-		return a.taille > b.taille if a.taille != b.taille else a.nom < b.nom)
-	return o
+		if not par.has(camp):
+			par[camp] = []
+		par[camp].append({"id": id, "nom": str(l.nom), "amerique": en_amerique(l.x, l.y), "taille": int(l.get("taille", 0))})
+	for camp in par:
+		par[camp].sort_custom(func(a, b):
+			if a.amerique != b.amerique:
+				return a.amerique
+			return a.taille > b.taille if a.taille != b.taille else a.nom < b.nom)
+	return par
 
 # ---- Mandats du gouverneur, effets des forts, abandon de chantier (V250, chantier X1) ----
 

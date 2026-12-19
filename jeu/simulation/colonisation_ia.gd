@@ -32,10 +32,11 @@ static func mois(monde) -> void:
 			if not par_camp.has(c):
 				par_camp[c] = []
 			par_camp[c].append(id)
+	var ports_amerique := Colonisation.ports_par_camp(monde, true)
 	for camp in Diplomatie.COURONNES:
 		if Diplomatie.joue_par_un_joueur(e, camp):
 			continue
-		var ports := Colonisation.ports_de_levee(monde, camp).filter(func(p): return p.amerique)
+		var ports: Array = ports_amerique.get(camp, [])
 		var villages := _villages(monde, camp)
 		if ports.is_empty() and villages.is_empty():
 			continue
@@ -104,18 +105,31 @@ static func _site(monde, camp: String, armee: String, p: Array = []) -> Dictiona
 	var pris := {}
 	for v in Colonisation.etablissements(monde).values():
 		pris[v.site] = true
-	var meilleur := {}
-	var bd := SITE_MAX
-	for sid in Carte.ids():
-		var l := Carte.lieu(sid)
-		if l.origine != "sites" or pris.has(sid):
+	# du plus proche au plus loin : on ne juge (chemin compris) que jusqu'au premier possible
+	var proches := []
+	for i in _sites().size():
+		var sid: String = _sites()[i]
+		if pris.has(sid):
 			continue
+		var l := Carte.lieu(sid)
 		var d := Vector2(l.x - p[0], l.y - p[1]).length()
-		if d < bd and Colonisation.raison_fonder(monde, camp, sid) == "" \
+		if d < SITE_MAX:
+			proches.append([d, i, sid])
+	proches.sort()
+	for c in proches:
+		var l := Carte.lieu(c[2])
+		if Colonisation.raison_fonder(monde, camp, c[2]) == "" \
 				and (armee == "" or not monde.DOMAINES["marche"].apercu(monde, armee, [l.x, l.y]).has("refus")):
-			bd = d
-			meilleur = {"id": sid, "x": l.x, "y": l.y}
-	return meilleur
+			return {"id": c[2], "x": l.x, "y": l.y}
+	return {}
+
+# Sites de 1607 (la carte ne change pas en cours de partie).
+static var _liste_sites: Array = []
+
+static func _sites() -> Array:
+	if _liste_sites.is_empty():
+		_liste_sites = Carte.ids().filter(func(id): return Carte.lieu(id).origine == "sites")
+	return _liste_sites
 
 static func _lever(monde, camp: String, ports: Array, n_colons: int, n_explo: int, n_villages: int) -> void:
 	if ports.is_empty():
