@@ -29,7 +29,7 @@ func _ready() -> void:
 	var y := 50.0
 	for rubrique in [[T.mode, ["auto", "relief", "pays"]], [T.outils, ["routes", "mesurer", "courbes"]],
 			[T.cadrages, ["ameriques", "compagnie", "capitale"]], [T.zoom, ["region", "local"]],
-			[T.royaume, ["provinces", "fronts"]]]:
+			[T.royaume, ["pays_vue", "provinces", "fronts"]]]:
 		var l := Label.new()
 		l.text = rubrique[0]
 		l.position = Vector2(16, y)
@@ -74,9 +74,9 @@ func _agir(cle: String) -> void:
 	if o == null:
 		return
 	var texte: String
-	if cle in ["provinces", "fronts"]:
+	if cle in ["pays_vue", "provinces", "fronts"]:
 		var p := get_tree().get_first_node_in_group("provinces_carte")
-		texte = p.action(cle) if p != null else ""
+		texte = p.action("pays" if cle == "pays_vue" else cle) if p != null else ""
 	else:
 		texte = o.action(cle)
 	o._annoncer(texte)
@@ -99,8 +99,9 @@ func rafraichir() -> void:
 	H.allumer(boutons.courbes, o.courbes)
 	var p := get_tree().get_first_node_in_group("provinces_carte")
 	if p != null:
-		H.allumer(boutons.provinces, p.actif and not p.fronts)
-		H.allumer(boutons.fronts, p.actif and p.fronts)
+		H.allumer(boutons.pays_vue, p.actif and p.vue == "pays")
+		H.allumer(boutons.provinces, p.actif and p.vue == "provinces")
+		H.allumer(boutons.fronts, p.actif and p.vue == "fronts")
 
 func _process(dt: float) -> void:
 	_attente += dt
