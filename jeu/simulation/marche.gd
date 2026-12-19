@@ -487,26 +487,44 @@ static func lever_le_camp(c: Dictionary) -> void:
 # que les paires où l'une au moins en fait partie.
 static func _rencontres(monde, seules: Array) -> Array:
 	var etat: Dictionary = monde.etat["marche"].armees
-	var ids := etat.keys()
+	# Armées à bord relevées une fois : la mer les porte, elles ne rencontrent personne.
+	var bord := {}
+	var mer = monde.DOMAINES.get("mer")
+	if mer != null and monde.etat.has("mer"):
+		for f in mer.flottes(monde).values():
+			for a in f.get("bord", []):
+				bord[a] = true
+	var ids := etat.keys().filter(func(i): return not bord.has(i))
 	ids.sort()
+	var camps := {}
+	for id in ids:
+		camps[id] = String(Troupes.armee(monde, id).get("camp", ""))
 	var paires := []
-	ids = ids.filter(func(i): return not _a_bord(monde, i))
-	for i in ids.size():
-		var a: Dictionary = etat[ids[i]]
-		var ca: String = Troupes.armee(monde, ids[i]).get("camp", "")
-		var a_bouge := seules.is_empty() or seules.has(ids[i])
-		for j in range(i + 1, ids.size()):
-			if not a_bouge and not seules.has(ids[j]):
-				continue
-			var b: Dictionary = etat[ids[j]]
-			var dx: float = a.x - b.x
-			var dy: float = a.y - b.y
-			if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
-				continue
-			var cb: String = Troupes.armee(monde, ids[j]).get("camp", "")
-			if ca != cb and Diplomatie.en_guerre_de(monde, ca, cb):
-				paires.append([ids[i], ids[j]])
+	if seules.is_empty():
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				_paire(monde, etat, camps, ids[i], ids[j], paires)
+		return paires
+	# Seules les armées qui ont bougé sont comparées aux autres (une paire de
+	# deux armées qui ont bougé n'est vue qu'une fois).
+	var bougees := {}
+	for id in seules:
+		if camps.has(id):
+			bougees[id] = true
+	for s in bougees:
+		for o in ids:
+			if o != s and not (bougees.has(o) and o < s):
+				_paire(monde, etat, camps, s if s < o else o, o if s < o else s, paires)
+	paires.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	return paires
+
+static func _paire(monde, etat: Dictionary, camps: Dictionary, a: String, b: String, paires: Array) -> void:
+	var dx: float = etat[a].x - etat[b].x
+	var dy: float = etat[a].y - etat[b].y
+	if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
+		return
+	if camps[a] != camps[b] and Diplomatie.en_guerre_de(monde, camps[a], camps[b]):
+		paires.append([a, b])
 
 static func _est_point(v) -> bool:
 	return v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int)
