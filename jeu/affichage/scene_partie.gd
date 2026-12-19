@@ -141,7 +141,8 @@ func ouvrir_ecran(nom: String) -> void:
 
 # État-major (F10) ou missions (W) de l'armée choisie sur la carte (V250).
 func etat_major(onglet: String) -> void:
-	ouvrir_ecran("etat_major")
+	if not (is_instance_valid(ecran) and ecran.has_method("choisir") and "armee" in ecran):
+		ouvrir_ecran("etat_major")
 	if is_instance_valid(ecran) and ecran.has_method("choisir"):
 		if pions.choisi != "":
 			ecran.armee = pions.choisi

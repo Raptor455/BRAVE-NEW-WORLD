@@ -22,7 +22,7 @@ const T := {
 	"jaloux": "jaloux",
 	"promis": "grade promis avant le %s",
 	"second_nommer": "Nommer %s second (%s)",
-	"second_recruter": "Recruter un second · 70 or",
+	"second_recruter": "Recruter un second · %d or",
 	"repartir_eq": "Répartir à force égale",
 	"repartir_armes": "Répartir par spécialité",
 	"repartir_chef": "Tout au corps du chef",

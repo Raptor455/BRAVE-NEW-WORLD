@@ -101,13 +101,13 @@ func _corps(m, a: Dictionary) -> void:
 	for c in corps.slice(1):
 		var g := Generaux.general(m, c.general)
 		ajouter([E.corps_ligne % [EtatMajor.nom_corps(c.k), g.nom, "★".repeat(Generaux.etoiles(g)),
-			c.regiments.size(), _humeur(g)], E.jalousie_aide, ouvrir_detail.bind(_detail_corps(m, c.k))])
+			c.regiments.size(), _humeur(g)], E.jalousie_aide, _ouvrir.bind("corps", c.k)])
 	if corps.size() <= EtatMajor.MAX_SECONDS:
 		for gid in Generaux.libres(m, a.camp, Marche.lieu(m, armee)):
 			var g := Generaux.general(m, gid)
 			ajouter([E.second_nommer % [g.nom, ", ".join(g.traits.map(func(k): return Generaux.trait_nom(k)))], "",
 				_ordre.bind("etat_major", {"armee": armee, "acte": "second", "general": gid})])
-		ajouter([E.second_recruter, "", _ordre.bind("etat_major", {"armee": armee, "acte": "second", "general": ""})])
+		ajouter([E.second_recruter % EtatMajor.PRIX_SECOND, "", _ordre.bind("etat_major", {"armee": armee, "acte": "second", "general": ""})])
 	if corps.size() > 1:
 		for mode_ in ["eq", "armes", "chef"]:
 			ajouter([E["repartir_" + mode_], E.repartir_aide, _ordre.bind("etat_major", {"armee": armee, "acte": "repartir", "mode": mode_})])
@@ -119,6 +119,18 @@ static func _humeur(g: Dictionary) -> String:
 	if int(g.promesse) >= 0:
 		h += " · " + E.promis % Lecture.Temps.texte_date(float(g.promesse))
 	return h
+
+# Détail préparé au clic. La signature de l'armée (régiments, seconds) est gardée :
+# si elle change avant l'ordre, les indices ne valent plus et l'ordre n'est pas envoyé.
+var _signature_armee := ""
+
+func _sig() -> String:
+	var a := Troupes.armee(monde(), armee)
+	return "%s|%d|%s" % [armee, a.get("regiments", []).size(), str(a.get("seconds", []))]
+
+func _ouvrir(genre: String, n: int) -> void:
+	_signature_armee = _sig()
+	ouvrir_detail(_detail_corps(monde(), n) if genre == "corps" else _detail_regiment(monde(), n))
 
 func _detail_corps(m, k: int) -> Array:
 	var a := Troupes.armee(m, armee)
@@ -136,7 +148,7 @@ func _regiments(m, a: Dictionary) -> void:
 		var u: Dictionary = a.regiments[i]
 		ajouter([E.regiment_ligne % [E.garde if u.get("garde", false) else "", Regles.type_de(u.type).get("nom", u.type),
 			Interface.nombre(int(u.hommes)), EtatMajor.nom_corps(int(u.get("corps", 0)))], "",
-			ouvrir_detail.bind(_detail_regiment(m, i))])
+			_ouvrir.bind("regiment", i)])
 
 func _detail_regiment(m, i: int) -> Array:
 	var a := Troupes.armee(m, armee)
@@ -223,6 +235,10 @@ func _regions_proches(m, n: int) -> Array:
 	return noms.slice(0, n).map(func(x): return x[1])
 
 func _ordre(type: String, d: Dictionary) -> void:
+	if _detail and _signature_armee != "" and _signature_armee != _sig():
+		fermer_detail()
+		return
+	_signature_armee = ""
 	var r: String = pilote.essayer(type, d) if pilote != null else ""
 	if r != "":
 		ouvrir_detail([[E.refuse % r, "", null, ROUGE]])
