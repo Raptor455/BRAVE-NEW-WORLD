@@ -58,9 +58,11 @@ func nouvel_id(prefixe: String) -> String:
 	return id
 
 # Domaines qui n'agissent qu'au relevé quotidien (ou mensuel) : leur pas ne fait rien
-# les 63 autres pas du jour, on ne l'appelle donc pas (test_simulation le vérifie).
-# « depart » et « carte » n'ont rien à faire à chaque pas.
-const QUOTIDIENS := ["depart", "carte", "troupes", "ravitaillement", "lignes", "economie", "commerce",
+# les 63 autres pas du jour, on ne l'appelle donc pas (test_simulation le vérifie pour
+# l'état ; un domaine qui tient aussi un cache hors de l'état, comme « carte » qui
+# synchronise ses lieux nouveaux à chaque pas, ne va pas dans cette liste).
+# « depart » n'a rien à faire à chaque pas.
+const QUOTIDIENS := ["depart", "troupes", "ravitaillement", "lignes", "economie", "commerce",
 	"couronne", "compagnie", "camp", "colonisation", "nations", "sieges", "controle", "exploration", "buts", "ia"]
 
 # Scripts des domaines dans l'ordre fixe, hors « temps » qui joue toujours en premier
