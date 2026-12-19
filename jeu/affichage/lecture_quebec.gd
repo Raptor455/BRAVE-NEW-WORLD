@@ -35,18 +35,20 @@ static func situation(monde, joueur: String) -> Dictionary:
 		"compagnons": Quebec.compagnons(monde), "chef": a, "habitants": roundi(float(v.get("pop", 0.0))),
 		"nom": str(v.get("nom", "")), "grains": floori(float(v.get("grain", 0.0))), "famine": bool(v.get("famine", false)),
 		"livre": int(e.liv) > 0, "convoi": int(e.cv) > 0, "glaces": int(e.gl) > 0, "partage": int(e.inn),
-		"bilan": e.get("bilan", []), "actions": [], "attente": "", "conseil": ""}
+		"bilan": e.get("bilan", []), "actions": [], "attente": "", "conseil": "", "conseil_or": 0, "part": 0}
 	var proposer := func(id: String, type: String, donnees: Dictionary, cout := 0) -> String:
 		var r := refus(monde, joueur, type, donnees)
 		if r == "":
 			g.actions.append({"id": id, "nom": T["a_" + id], "cout": cout, "type": type, "donnees": donnees})
 		return r
+	g.conseil_or = Quebec.CADEAUX
+	g.part = int(Quebec.PART)
 	if g.fin:
 		g.conseil = T.fin
 	elif a == "":
 		g.conseil = T.sans_champlain
 	elif g.partage == 1:
-		g.conseil = T.c_innus
+		g.conseil = T.c_innus % int(Quebec.PART)
 		proposer.call("don", "quebec_innus", {"donner": true})
 		proposer.call("refus", "quebec_innus", {"donner": false})
 	elif g.etape == 0:
@@ -69,8 +71,8 @@ static func situation(monde, joueur: String) -> Dictionary:
 		var r: String = proposer.call("convoi", "commerce_affreter", d, int(devis.get("or", 0)))
 		g.conseil = r if r != "" else T.c_convoi
 	elif g.etape == 3:
-		var r: String = proposer.call("offrir", "nations_traite", {"nation": "inn", "clause": "cadeaux", "or": 30}, 30)
-		g.conseil = T.c_traite if r == "" else r
+		var r: String = proposer.call("offrir", "nations_traite", {"nation": "inn", "clause": "cadeaux", "or": Quebec.CADEAUX}, Quebec.CADEAUX)
+		g.conseil = T.c_traite % Quebec.CADEAUX if r == "" else r
 	else:
 		if Quebec.en_route(monde):
 			g.conseil = T.c_marche

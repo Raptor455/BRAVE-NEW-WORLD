@@ -112,6 +112,7 @@ func commencer() -> void:
 			return
 		fermer()
 		ouvrir.emit("guide")
+		pilote.set_meta("quebec_depart", true)   # le journal centre la carte sur Québec
 		return
 	var r: String = pilote.commencer("couronne" if mode == "couronne" else "compagnie", pays, difficulte)
 	if r != "":

@@ -14,15 +14,21 @@ const SANS_CONFIRMATION := ["choisir", "marcher", "rentrer"]
 const ZOOM_QUEBEC := 6.0
 
 var guide := {}
-var choix := ""          # décision à confirmer, « guide:<i> »
+var choix := ""          # id de la décision à confirmer
 var _attente := 0.0
+var depart := false      # ouvert juste après « Commencer à Québec » : centrer sur Québec
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if pilote != null and pilote.has_meta("quebec_depart"):
+		depart = true
+		pilote.remove_meta("quebec_depart")
 	relire()
-	# Après la scène, qui centre d'abord sur Paris la couronne qu'on vient de prendre.
+	if not depart:
+		return
+	# Au départ seulement : après la scène, qui centre d'abord sur Paris la couronne prise.
 	for i in 2:
 		await get_tree().process_frame
 	var s = _scene()
@@ -39,9 +45,21 @@ func _scene():
 
 func relire() -> void:
 	guide = LQ.situation(pilote.partie.monde, pilote.joueur) if pilote != null else {}
-	if choix != "" and choix.get_slice(":", 1).to_int() >= guide.get("actions", []).size():
+	if choix != "" and action(choix).is_empty():
 		choix = ""
+	if message != "" and guide.get("etape", -1) != _etape_message:
+		message = ""
+	_etape_message = guide.get("etape", -1)
 	queue_redraw()
+
+var _etape_message := -1
+
+# La décision d'id donné parmi celles proposées maintenant, {} si elle a disparu.
+func action(id: String) -> Dictionary:
+	for a in guide.get("actions", []):
+		if a.id == id:
+			return a
+	return {}
 
 func _process(dt: float) -> void:
 	_attente -= dt
@@ -68,12 +86,13 @@ func agir(cle: String) -> void:
 		if a.id in SANS_CONFIRMATION:
 			executer(a)
 		else:
-			choix = cle
+			choix = a.id
 			queue_redraw()
 	elif cle == "valider" and choix != "":
-		var a: Dictionary = guide.actions[choix.get_slice(":", 1).to_int()]
+		var a := action(choix)
 		choix = ""
-		executer(a)
+		if not a.is_empty():
+			executer(a)
 
 func executer(a: Dictionary) -> void:
 	message = pilote.essayer(a.type, a.donnees)
@@ -156,10 +175,10 @@ func decisions() -> void:
 		bouton(Rect2(1114 - 345 * (actions.size() - i - 1), 742, 331, 50), "guide:" + str(i), libelle, i == 0, 16)
 
 func confirmation_guide() -> void:
-	var a: Dictionary = guide.actions[choix.get_slice(":", 1).to_int()]
+	var a := action(choix)
 	var or_ := int(Economie.caisse(pilote.partie.monde, "fra"))
 	var detail: String = TQ.tresor % [or_, or_ - int(a.cout)] if a.cout and a.id != "offrir" \
-		else TQ.detail_offrir if a.id == "offrir" else TQ.detail_don if a.id == "don" else TQ.confirmer
+		else TQ.detail_offrir % guide.conseil_or if a.id == "offrir" else TQ.detail_don % guide.part if a.id == "don" else TQ.confirmer
 	mot(154, 756, TQ.question % a.nom, 745, 21, OR, "titre")
 	mot(154, 785, detail, 763, 16, PALE)
 	bouton(Rect2(950, 742, 179, 50), "retour", TQ.annuler, false, 16)
