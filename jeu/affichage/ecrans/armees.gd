@@ -16,6 +16,8 @@ signal situer(id: String)   # « Voir sur la carte » : la scène centre l'armé
 
 var armee := ""             # armée dont la fiche est ouverte, "" sur la liste
 var _refus := ""            # dernier ordre refusé, montré en tête de la fiche
+var filtre_flottes := "toutes"
+var tri_distance := false
 
 func construire() -> void:
 	onglets.visible = false
@@ -47,12 +49,36 @@ const ARMER := {"flute": "une flûte", "fregate": "une frégate", "galion": "un 
 
 func _flottes(camp: String, armees: Array) -> void:
 	intertitre(TV.flottes_titre)
-	var miennes := Lecture.flottes(monde()).filter(func(f): return f.camp == camp)
+	var m = monde()
+	var miennes := Lecture.flottes(m).filter(func(f): return f.camp == camp)
 	if miennes.is_empty():
 		ajouter(TV.flottes_vide)
+	# Registre des escadres de la V250 (marine.gd 822-925) : filtres et tri.
+	var cap: Vector2 = Lecture.lieu(str(Lecture.Donnees.lire("puissances").get("puissances", {}).get(camp, {}).get("capitale", ""))).get("p", Vector2.INF)
+	if miennes.size() <= 1:
+		filtre_flottes = "toutes"
+	else:
+		for k in TV.filtres_flottes:
+			if k != filtre_flottes:
+				ajouter([TV.filtres_flottes[k], "", func(): filtre_flottes = k; rafraichir(), Color(ENCRE, 0.7), 15])
+		if cap != Vector2.INF:   # une compagnie n'a pas de capitale
+			ajouter([TV.tri_flottes[0 if tri_distance else 1], "", func(): tri_distance = not tri_distance; rafraichir(), Color(ENCRE, 0.7), 15])
+	var vues := []
 	for f in miennes:
+		var brut: Dictionary = Mer.flotte(m, f.id)
+		var libres: int = Mer.capacite(m, f.id) - Mer.places_prises(m, f.id)
+		if (filtre_flottes == "places" and libres <= 0) or (filtre_flottes == "escortes" and Mer.guerre(m, f.id) == 0) \
+				or (filtre_flottes == "suivies" and str(brut.get("suit", "")) == ""):
+			continue
+		vues.append([f, libres, f.p.distance_to(cap) if cap != Vector2.INF else 0.0])
+	if not miennes.is_empty() and vues.is_empty():
+		ajouter([TV.flottes_filtre_vide, "", null, Color(ENCRE, 0.7), 15])
+	if tri_distance and cap != Vector2.INF:
+		vues.sort_custom(func(a, b): return a[2] < b[2])
+	for v in vues:
+		var f: Dictionary = v[0]
 		var ou: String = TV.flotte_port % f.port if f.port != "" else (TV.flotte_route % f.vers if f.vers != "" else TV.flotte_large)
-		ajouter([TV.flotte_ligne % [f.nom, f.navires, ou], TV.flotte_carte, _ouvrir_flotte.bind(f.id)])
+		ajouter([TV.flotte_ligne % [f.nom, f.navires, ou] + TV.flotte_libres % v[1], TV.flotte_carte, _ouvrir_flotte.bind(f.id)])
 	if camp != "" and not Lecture.chantiers_proches(monde(), camp).is_empty():
 		ajouter([TV.armer_titre, "", _ouvrir_armer.bind(camp)])
 
