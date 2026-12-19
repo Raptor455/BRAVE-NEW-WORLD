@@ -36,7 +36,7 @@ const JOURNAL := 12
 const VEILLE_KM := 40.0
 
 const ACTES := ["exercer", "citer", "prioriser", "mobiliser", "deleguer", "premiere",
-	"mission", "conges", "doctrine"]
+	"mission", "conges", "doctrine", "nommer"]
 const MISSIONS := ["veille", "repos", "initiative", "direct"]
 const DOCTRINES := ["pays", "elan", "ligne", "libre"]
 const TRADITIONS := {"fra": "Maison du roi", "ang": "Expéditions", "esp": "Tercios",
@@ -61,6 +61,7 @@ const TEXTES := {
 	"victoire": "Victoire près de %s",
 	"defaite": "Défaite près de %s",
 	"exerce": "Exercice · %d XP",
+	"nomme": "Prend le nom de « %s »",
 	"cite": "Cité à l'ordre après %d victoire(s)",
 	"prioritaire": "Renforts prioritaires",
 	"rang": "Retour au rang normal",
@@ -224,7 +225,7 @@ static func refus(monde, id: String, d: Dictionary) -> String:
 		return TEXTES["mal_formee"]
 	var i := int(d.get("regiment", -1))
 	var u: Dictionary = a["regiments"][i] if i >= 0 and i < a["regiments"].size() else {}
-	if acte in ["exercer", "citer", "prioriser"] and u.is_empty():
+	if acte in ["exercer", "citer", "prioriser", "nommer"] and u.is_empty():
 		return TEXTES["regiment"]
 	var camp: String = a["camp"]
 	var l: Dictionary = u.get("livret", {})
@@ -262,6 +263,10 @@ static func refus(monde, id: String, d: Dictionary) -> String:
 				return TEXTES["base"]
 			if not Regles.conges_possibles(_fatigue(monde, id), a["moral"], _caisse(monde, camp), int(a.get("conges", -1)) == mois(monde)):
 				return TEXTES["conges"] if _caisse(monde, camp) >= Regles.COUT_CONGES else TEXTES["tresor"] % Regles.COUT_CONGES
+		"nommer":   # nom de tradition (V250, livre des régiments) ; "" rend le nom d'origine
+			var n = d.get("valeur", "")
+			if not n is String or n.length() > 40:
+				return TEXTES["mal_formee"]
 		"doctrine":
 			var k: String = d.get("valeur", "")
 			if not k in doctrines_de(camp):
@@ -317,6 +322,12 @@ static func executer(monde, id: String, d: Dictionary) -> void:
 			_changer_fatigue(monde, id, r["fatigue"] - _fatigue(monde, id))
 			a["moral"] = r["moral"]
 			a["conges"] = mois(monde)
+		"nommer":
+			if d.get("valeur", "") == "":
+				u.erase("tradition")
+			else:
+				u["tradition"] = d["valeur"]
+				noter(monde, u, TEXTES["nomme"] % d["valeur"])
 		"doctrine":
 			eco.payer(monde, camp, PRIX_DOCTRINE)
 			var p := _politique(monde, camp)
