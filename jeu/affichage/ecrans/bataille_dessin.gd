@@ -5,6 +5,7 @@ extends RefCounted
 # signe d'arme, enseigne de chaque régiment. Fonctions sans état : « c » est le
 # nœud qui dessine, les positions sont déjà en points d'écran sauf pour le sol.
 
+const Drapeau = preload("res://affichage/drapeau.gd")
 const R = preload("res://simulation/bataille_regles.gd")
 const Murs = preload("res://simulation/bataille_murs.gd")
 
@@ -214,13 +215,20 @@ static func carre(c: CanvasItem, pos: Vector2, ang: float, d: float, genre: Stri
 	c.draw_set_transform(Vector2.ZERO)
 
 # L'enseigne d'un régiment, plantée sur son carré le plus au nord : le champ
-# aux couleurs du camp, la croix à sa seconde couleur.
-static func enseigne(c: CanvasItem, ancre: Vector2, d: float, fond: Color, croix: Color) -> void:
+# aux couleurs du camp, la croix à sa seconde couleur ; le drapeau de l'atelier
+# pour un régiment levé sur un modèle (ancien jeu, bataille.gd pavillons).
+static func enseigne(c: CanvasItem, ancre: Vector2, d: float, fond: Color, croix: Color, tenue := {}) -> void:
 	var haut := ancre - Vector2(0, clampf(d * 1.1, 14.0, 34.0))
 	var k := clampf(d / 18.0, 0.7, 1.45)
 	c.draw_line(ancre, haut, HAMPE, 3.0, true)
 	c.draw_line(ancre, haut, OR, 1.0, true)
 	c.draw_set_transform(haut, 0.0, Vector2.ONE * k)
+	var tex: Texture2D = Drapeau.texture(tenue) if not tenue.is_empty() else null
+	if tex != null:
+		c.draw_texture_rect(tex, Rect2(0, 0, 22, 13), false)
+		c.draw_rect(Rect2(0, 0, 22, 13), IVOIRE, false, 1.0)
+		c.draw_set_transform(Vector2.ZERO)
+		return
 	var drap := PackedVector2Array([Vector2.ZERO, Vector2(19, 2), Vector2(16, 7), Vector2(19, 13), Vector2(0, 11)])
 	c.draw_colored_polygon(drap, fond)
 	drap.append(Vector2.ZERO)

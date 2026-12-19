@@ -16,6 +16,7 @@ const ROYAUME := [
 	["COMMANDEMENT"], ["Armée sélectionnée", "etat_major", "Régiments, ordres, intendance de l'armée choisie (F10)"],
 	["Généraux", "etat_major", "Chefs, traits et commandements"],
 	["Armées et flottes", "armees", "Régiments, garnisons, escadres (N)"],
+	["Atelier des régiments", "atelier", "Uniformes, drapeaux, levées sur modèle (T)"],
 	["Couronne", "couronne", "Les huit dossiers du royaume (F8)"],
 	["ATLANTIQUE"], ["Reconnaître le site", "colonies", "Sites libres à portée d'une armée en Amérique"],
 	["Établissements", "colonies", "Colonies, forts et villages d'Amérique"],

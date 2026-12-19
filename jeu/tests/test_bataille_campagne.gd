@@ -41,7 +41,7 @@ func test_attaquant_et_voisines() -> void:
 	egal(inst.ids[1].size(), 2, "Défenseurs (l'armée et sa voisine) :")
 	verifier(e1 in inst.ids[1] and e2 in inst.ids[1], "Les deux armées espagnoles se battent")
 	egal(inst.plans, ["attaquer", "tenir"], "Plans :")
-	egal(inst.regs[0].size(), 4, "Chaque régiment garde son rang et son type :")
+	egal(inst.regs[0].size(), 5, "Chaque régiment garde son rang, son type et son modèle d'atelier :")
 
 # Une armée épuisée et démoralisée entre dans la bataille plus faible.
 func test_moral_et_fatigue() -> void:

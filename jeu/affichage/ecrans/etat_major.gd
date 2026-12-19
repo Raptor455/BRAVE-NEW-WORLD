@@ -23,6 +23,7 @@ const LL = preload("res://affichage/lecture_lieu.gd")
 
 var armee := ""      # armée montrée ; la première du joueur par défaut
 var onglet := "regiments"
+var cibles_visibles := false   # pendant qu'on glisse un régiment
 const ONGLETS := ["regiments", "officiers", "transferts", "recruter", "missions", "service"]
 
 func construire() -> void:
@@ -56,6 +57,14 @@ func choisir(o: String) -> void:
 	for k in ONGLETS:
 		boutons[k].button_pressed = k == o
 	fermer_detail()
+
+# ← → changent de rubrique (commandement150.gd, entree).
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_LEFT, KEY_RIGHT]:
+		choisir(ONGLETS[posmod(ONGLETS.find(onglet) + (1 if e.keycode == KEY_RIGHT else -1), ONGLETS.size())])
+		get_viewport().set_input_as_handled()
+		return
+	super(e)
 
 func _changer(pas: int) -> void:
 	var l := _miennes()
@@ -161,7 +170,31 @@ func _regiments(m, a: Dictionary) -> void:
 		var u: Dictionary = a.regiments[i]
 		ajouter([E.regiment_ligne_xp % [E.garde if u.get("garde", false) else "", str(u.get("tradition", Regles.type_de(u.type).get("nom", u.type))),
 			Interface.nombre(int(u.hommes)), EtatMajor.nom_corps(int(u.get("corps", 0))), E.chevrons[Service.chevrons(u)]], "",
-			_ouvrir.bind("regiment", i)])
+			_ouvrir.bind("regiment", i), ENCRE, 17, {"glisser": {"armee": armee, "regiment": i}}])
+	# Où déposer un régiment glissé, montré pendant le glisser : un autre corps, une
+	# armée voisine (commandement150.gd:69-107).
+	if not cibles_visibles:
+		return
+	var cibles := []
+	for k in EtatMajor.seconds(a).size() + 1:
+		cibles.append([E.deposer % EtatMajor.nom_corps(k),
+			func(d): _ordre("etat_major", {"armee": armee, "acte": "corps", "regiment": d.regiment, "corps": k}),
+			func(d): return _glisse(d) and int(Troupes.armee(monde(), armee).regiments[d.regiment].get("corps", 0)) != k])
+	for b in _voisines(m):
+		cibles.append([E.deposer % Troupes.armee(m, b).nom,
+			func(d): _ordre("etat_major", {"armee": armee, "acte": "ceder", "vers": b, "regiment": d.regiment}), _glisse])
+	intertitre(E.glisser_titre)
+	for c in cibles:
+		ajouter([c[0], E.glisser_aide, null, Color(ENCRE, 0.8), 16, {"deposer": c[1], "accepte": c[2]}])
+
+# Un régiment de l'armée montrée, pris dans sa liste.
+func _glisse(d: Dictionary) -> bool:
+	return d.get("armee", "") == armee and int(d.get("regiment", -1)) in range(Troupes.armee(monde(), armee).get("regiments", []).size())
+
+func _notification(quoi: int) -> void:
+	if quoi in [NOTIFICATION_DRAG_BEGIN, NOTIFICATION_DRAG_END]:
+		cibles_visibles = quoi == NOTIFICATION_DRAG_BEGIN and get_viewport().gui_get_drag_data() is Dictionary
+		rafraichir()
 
 func _detail_regiment(m, i: int) -> Array:
 	var a := Troupes.armee(m, armee)

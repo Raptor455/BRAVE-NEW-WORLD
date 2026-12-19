@@ -5,6 +5,7 @@ extends Control
 # du champ. Il lit l'écran (ecran) et ne garde que les zones cliquables.
 
 const Dessin = preload("res://affichage/ecrans/bataille_dessin.gd")
+const Drapeau = preload("res://affichage/drapeau.gd")
 const Interface = preload("res://affichage/interface.gd")
 const T = preload("res://affichage/ecrans/textes_bataille.gd").T
 const R = preload("res://simulation/bataille_regles.gd")
@@ -63,7 +64,12 @@ func _draw() -> void:
 		var choisi: bool = f.reg in ecran.selection
 		draw_rect(r, Color("255aab") if choisi else (Color("1f4350") if survol == cle or ecran.survol_reg == f.reg else Color("142d35")))
 		draw_rect(r, Dessin.OR if choisi else Color("3a5258"), false, 1.0)
-		Dessin.carre(self, r.position + Vector2(17, 15.5), -PI / 2.0, 17.0, f.genre, c[0], {"deroute": f.actifs == 0})
+		var tex: Texture2D = Drapeau.texture(ecran.tenues[f.reg]) if ecran.tenues.has(f.reg) else null
+		if tex != null:
+			# Le drapeau de l'atelier à la place du carré (ancien jeu, bataille.gd:1117).
+			draw_texture_rect(tex, Rect2(r.position + Vector2(5, 9.5), Vector2(24, 12)), false, Color(1, 1, 1, 0.5 if f.actifs == 0 else 1.0))
+		else:
+			Dessin.carre(self, r.position + Vector2(17, 15.5), -PI / 2.0, 17.0, f.genre, c[0], {"deroute": f.actifs == 0})
 		var teinte := PALE if f.actifs == 0 else IVOIRE
 		mot(r.position + Vector2(34, 21), f.nom, 15, teinte)
 		mot(r.position + Vector2(r.size.x - 122, 21), Interface.nombre(f.hommes), 15, CUIVRE, HORIZONTAL_ALIGNMENT_RIGHT, 50)

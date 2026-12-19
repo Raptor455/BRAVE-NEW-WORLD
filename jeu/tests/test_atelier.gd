@@ -27,7 +27,7 @@ func test_donnees() -> void:
 		egal(d["patrons"][pays].size(), 8, "Patrons de " + pays + " :")
 	egal(d["patrons"]["fra"][0]["name"], "Gardes françaises", "Premier patron :")
 	egal(d["patrons"]["fra"][0]["embleme"], "lys", "Lys des gardes :")
-	egal(Atelier.corps_du_camp("fra"), ["piquiers", "mousquet", "cuirass", "chevleg", "dragons", "canleg", "canlourd"], "Corps de la France :")
+	egal(Atelier.corps_du_camp("fra"), ["mousquet", "piquiers", "cuirass", "dragons", "chevleg", "canleg", "canlourd"], "Corps de la France :")
 
 func test_normaliser() -> void:
 	var t := Atelier.normaliser("cuirass", {"veste": "#ABCDEF", "bas": "rouge", "coiffe": "chapeau", "initiales": "h4<x>yz",
