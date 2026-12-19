@@ -60,9 +60,9 @@ const TEXTES := {
 	"butin": " Butin : %d or.",
 	"pillage": "Les %s %s pillent les côtes autour de %s : %d or perdus.",
 	"convoi": "Les %s %s ont pris un convoi : les survivants signalent %d sloops.",
-	"brule": "%s : le repaire de %s brûle. %s est pris, %d or de butin. La mer est sûre pour deux ans.",
+	"brule": "%s : le repaire %s brûle. %s est pris, %d or de butin. La mer est sûre pour deux ans.",
 	"brule_autre": "Le repaire des %s à %s a brûlé.",
-	"assaut_echec": "L'assaut de %s sur %s échoue : %d navires perdus.",
+	"assaut_echec": "%s échoue devant le repaire %s : %d navires perdus.",
 	"nouveaux": "On parle de nouveaux %s : un certain %s a rassemblé des sloops.",
 	"chasse": "%s a repéré des %s : elle leur donne la chasse.",
 	"debarque": "%s débarque et donne l'assaut",
@@ -615,7 +615,7 @@ static func bruler(monde, g: String, camp: String, comment: String) -> void:
 	for id in _ids(bandes(monde)):
 		if bandes(monde)[id].groupe == g:
 			retirer_bande(monde, id)
-	_avis(monde, camp, TEXTES.brule % [comment, r.site, r.chef, o])
+	_avis(monde, camp, TEXTES.brule % [comment, _de(r.site), r.chef, o])
 	for c in r.connu:
 		if c != camp:
 			_avis(monde, c, TEXTES.brule_autre % [GROUPES[g].nom, r.site])
@@ -653,7 +653,7 @@ static func assaut(monde, f_id: String, tactique := "") -> Dictionary:
 		bruler(monde, g, f.camp, TEXTES.force_crique % f.nom)
 	else:
 		r.garnison = maxi(4, n - int(pp.total_coules))
-		_avis(monde, f.camp, TEXTES.assaut_echec % [f.nom, r.site, pf.total_coules + pf.total_pris])
+		_avis(monde, f.camp, TEXTES.assaut_echec % [f.nom, _de(r.site), pf.total_coules + pf.total_pris])
 	var sortie := {"a_gagne": res.a_gagne, "repaire": g, "pertes": pf.total_coules + pf.total_pris}
 	if Mer.flotte(monde, f_id).navires.is_empty():
 		Mer._sombrer(monde, f_id)
