@@ -2,7 +2,7 @@ extends "res://tests/cas.gd"
 
 # Calque des armées vivantes (affichage/calques/40_armees.gd) : la lecture ne
 # change jamais l'état, la colonne se range cavalerie en tête, le dessin glisse
-# d'un pas à l'autre sans saut ni recul, et le lot Windows embarque ses planches.
+# d'un pas à l'autre sans arrêt, saut ni recul, et le lot Windows embarque ses planches.
 
 const Pilote = preload("res://affichage/pilote.gd")
 const Lecture = preload("res://affichage/lecture.gd")
@@ -54,18 +54,33 @@ func test_ordre_de_la_colonne() -> void:
 	egal(L.rangs(beaucoup).size(), L.RANGS_MAX, "Rangs dessinés au plus :")
 	egal(L.rangs([]), ["infanterie"], "Armée sans régiment connu :")
 
-func test_glisser_sans_saut_ni_recul() -> void:
+func test_marche_sans_arret_ni_saut() -> void:
+	# Pas toutes les 0,28 s (×1), une image toutes les 1/60 s : le dessin avance à
+	# chaque image, sans saut, sans recul, et sans s'arrêter entre deux pas.
+	var duree := 0.0
+	var de := Vector2.ZERO
+	var cible := Vector2.ZERO
 	var vu := Vector2.ZERO
-	var cible := Vector2(3, 4)
-	var reste := vu.distance_to(cible)
+	var quand := 0.0
+	var arrets := 0
 	for i in 600:
-		var suivant := L.glisser(vu, cible, 2.0, 1.0 / 60.0)
+		var t := i / 60.0
+		var simulation := Vector2(floorf(t / 0.28) * 0.35, 0)
+		if simulation != cible:
+			duree = L.duree_suivante(duree, t - quand)
+			de = vu
+			cible = simulation
+			quand = t
+		var suivant := L.entre(de, cible, t - quand, duree)
 		verifier(suivant.distance_to(vu) < 0.5, "Saut à l'image %d" % i)
-		verifier(suivant.distance_to(cible) <= reste, "Recul à l'image %d" % i)
-		reste = suivant.distance_to(cible)
+		verifier(suivant.x >= vu.x, "Recul à l'image %d" % i)
+		if i > 60 and suivant == vu:
+			arrets += 1
 		vu = suivant
-	egal(vu, cible, "Arrivée sur le point de la simulation :")
-	egal(L.glisser(Vector2.ZERO, Vector2(500, 0), 2.0, 0.016), Vector2(500, 0), "Embarquement ou repli : placement immédiat :")
+	# Au plus une image immobile par pas (l’ancien glissement restait immobile la moitié du temps).
+	verifier(arrets <= 540 / 16, "La colonne s'arrête entre deux pas (%d images immobiles)" % arrets)
+	egal(L.entre(Vector2(1, 1), Vector2(3, 1), 5.0, 0.3), Vector2(3, 1), "Arrivée sur le point de la simulation :")
+	egal(L.entre(Vector2.ZERO, Vector2(500, 0), 0.0, 0.3), Vector2(500, 0), "Embarquement ou repli : placement immédiat :")
 
 func test_calque_suit_la_partie() -> void:
 	var p := _partie()
@@ -80,7 +95,7 @@ func test_calque_suit_la_partie() -> void:
 	c.lire(p.partie.monde, camp)
 	egal(c.vus[id].p, depart, "Le dessin ne saute pas à la lecture :")
 	verifier(c.vus[id].cible != depart, "La cible suit la simulation")
-	verifier(c.vus[id].allure > 0.0, "L'allure observée règle le glissement")
+	verifier(c.vus[id].duree > 0.0, "L'intervalle observé règle le glissement")
 	c.zones_clic = [[Rect2(0, 0, 50, 50), "x", "esp", "Autre", true], [Rect2(10, 10, 50, 50), id, camp, "Moi", true],
 		[Rect2(100, 100, 20, 20), "c9", camp, "Compagnie sans armée", false]]
 	egal(c.pion_sous(Vector2(105, 105)), "", "Une compagnie sans armée ne se choisit pas :")
