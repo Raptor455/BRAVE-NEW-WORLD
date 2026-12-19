@@ -60,8 +60,11 @@ static func niveau_de(e: Dictionary, lieu: String, k: String, jour: int, maitre:
 	return n
 
 static func niveau(monde, lieu: String, k: String) -> int:
-	var c = monde.etat.get("couronne", {})
-	return niveau_de(c, lieu, k, _jour(monde), Carte.proprietaire(monde, lieu)) if c is Dictionary else 0
+	var c: Dictionary = monde.etat.get("couronne", {})
+	var t = c.get("travaux", {}).get(lieu)
+	if t == null:   # le cas courant, lu chaque jour par l'économie : sans chantier
+		return int(c.get("batiments", {}).get(lieu, {}).get(k, 0))
+	return niveau_de(c, lieu, k, _jour(monde), Carte.proprietaire(monde, lieu))
 
 # Refus de bâtir k à lieu ("" s'il passe). maitre : maître de la ville ; port : la ville a un port.
 static func refus_de(e: Dictionary, lieu: String, k: String, camp: String, maitre: String, port: bool,

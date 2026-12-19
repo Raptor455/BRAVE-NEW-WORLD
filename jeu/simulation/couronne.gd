@@ -166,10 +166,14 @@ static func cloture_du_mois(monde) -> void:
 	var m := mois(monde)
 	_achever_batiments(monde)
 	_regler_marches(monde, m)
+	var commun := _fronde_commune(monde)
+	var vivantes := {}
+	for camp in monde.etat["carte"]["proprietaires"].values():
+		vivantes[camp] = true
 	for p in ROYAUMES:
 		var x: Dictionary = e["royaumes"][p]
 		# Une couronne sans ville n'a plus de maison ni de fronde (ancien clore()).
-		var vivante := not Carte.lieux_de(monde, p).is_empty()
+		var vivante: bool = vivantes.has(p)
 		if vivante:
 			var s := Maison.succession(x, m, p, _garantie_tenue(monde, p, x.alliance), _noms_des_couronnes())
 			_suites(monde, p, s)
@@ -186,7 +190,7 @@ static func cloture_du_mois(monde) -> void:
 		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
 		if not vivante:
 			continue
-		var f := Maison.intrigues(e["royaumes"][p], m, _villes_de_la_fronde(monde, p))
+		var f := Maison.intrigues(e["royaumes"][p], m, _villes_de_la_fronde(monde, p, commun))
 		_suites(monde, p, f)
 		if f.perdue != "":
 			Economie.soulever(monde, f.perdue, p)
@@ -512,19 +516,27 @@ static func _suites(monde, p: String, r: Dictionary) -> void:
 
 # Les villes d'Europe de la couronne pour la fronde : rang, siège, capitale, et
 # « tenue » si une armée de campagne à l'arrêt y stationne (ancien mobilisation()).
-static func _villes_de_la_fronde(monde, p: String) -> Array:
+# commun : ce que _fronde_commune rend, calculé une fois pour toutes les couronnes du mois.
+static func _villes_de_la_fronde(monde, p: String, commun := {}) -> Array:
+	if commun.is_empty():
+		commun = _fronde_commune(monde)
+	var tenues: Dictionary = commun.tenues.get(p, {})
+	var capitale := String(Donnees.lire("puissances").puissances.get(p, {}).get("capitale", ""))
+	var liste := []
+	for v in commun.villes.get(p, []):
+		liste.append({"id": v.id, "nom": v.nom, "taille": v.taille, "i": v.i, "siege": v.siege,
+			"capitale": v.id == capitale, "tenue": tenues.has(v.id)})
+	return liste
+
+# Lieux où stationne une armée de campagne à l'arrêt, par camp, et villes des couronnes.
+static func _fronde_commune(monde) -> Dictionary:
 	var tenues := {}
 	var M = monde.DOMAINES["marche"]
 	for id in Troupes.armees(monde):
 		var a: Dictionary = Troupes.armee(monde, id)
-		if a.camp == p and not a.get("place", false) and not M.en_marche(monde, id):
-			tenues[M.lieu(monde, id)] = true
-	var capitale := String(Donnees.lire("puissances").puissances.get(p, {}).get("capitale", ""))
-	var liste := []
-	for v in _villes_des_couronnes(monde, {}).get(p, []):
-		liste.append({"id": v.id, "nom": v.nom, "taille": v.taille, "i": v.i, "siege": v.siege,
-			"capitale": v.id == capitale, "tenue": tenues.has(v.id)})
-	return liste
+		if ROYAUMES.has(a.camp) and not a.get("place", false) and not M.en_marche(monde, id):
+			tenues.get_or_add(a.camp, {})[M.lieu(monde, id)] = true
+	return {"tenues": tenues, "villes": _villes_des_couronnes(monde, {})}
 
 # Actes de maison et de renseignements pour la couronne de p (rubriques maison, agents).
 static func actes_de_la_maison(monde, p: String, page: String, id := "") -> Array:
