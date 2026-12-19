@@ -31,6 +31,7 @@ const Diplomatie = preload("res://simulation/diplomatie.gd")
 const TroupesRegles = preload("res://simulation/troupes_regles.gd")
 const Depart = preload("res://simulation/depart.gd")
 const Generaux = preload("res://simulation/generaux.gd")
+const MarcheOrdres = preload("res://simulation/marche_ordres.gd")
 const Service = preload("res://simulation/service.gd")
 const TextesRepli = preload("res://simulation/bataille_textes.gd")
 
@@ -127,10 +128,48 @@ static func pas(monde) -> void:
 		var def: String = paire[1] if att == paire[0] else paire[0]
 		var plans := ["attaquer", "attaquer" if Marche.en_marche(monde, def) else "tenir"]
 		var defs := [def] + voisines(monde, def, [att])
+		if _derobade(monde, att, defs):
+			continue
+		# surprise lue avant la halte : elle dépend de qui marchait (embuscade, avant-garde, nuit)
+		var surprise := MarcheOrdres.surprise(monde, [att], defs)
 		for aid in [att] + defs:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
-		e.en_cours.append(ouvrir(monde, [[att], defs], plans))
+		e.en_cours.append(ouvrir(monde, [[att], defs], plans, {}, surprise))
+
+# Armées qui refusent la bataille (marche_ordres.gd, refuseTry du bloc 050) : elles
+# tentent de se dérober. Réussie, elles reculent et personne ne peut engager la
+# paire pendant quelques jours (repos) ; manquée, la bataille s'engage. Vrai si dérobée.
+const REPIT_DEROBADE := 3
+static func _derobade(monde, att: String, defs: Array) -> bool:
+	var p := MarcheOrdres.chance_de_derobade(monde, [att], defs, _part_cavalerie.bind(monde))
+	if p <= 0.0:
+		return false
+	var g := Generaux.chef_de(monde, defs[0])
+	if not g.is_empty() and Generaux.a_trait(g, "prud"):
+		p = minf(0.9, p + 0.1)
+	var reussi: bool = monde.hasard.reel() < p
+	var de := Marche.position(monde, att)
+	for aid in defs:
+		MarcheOrdres.se_derober(monde, aid, de, reussi)
+	if reussi:
+		var repos: Dictionary = monde.etat["bataille"].repos
+		for aid in defs:
+			repos[aid] = _jour(monde) + REPIT_DEROBADE
+		repos[att] = _jour(monde) + REPIT_DEROBADE - 1
+	return reussi
+
+# Part de la cavalerie dans les hommes des armées (0 à 1).
+static func _part_cavalerie(ids: Array, monde) -> float:
+	var tout := 0.0
+	var cav := 0.0
+	for aid in ids:
+		for u in Troupes.armee(monde, aid).get("regiments", []):
+			var h := float(u.get("hommes", 0))
+			tout += h
+			if String(TroupesRegles.type_de(String(u.type)).get("genre", "")).begins_with("cavalerie"):
+				cav += h
+	return cav / tout if tout > 0.0 else 0.0
 
 const RAYON := 6.0          # km : les armées d'un camp si proches se battent ensemble
 
@@ -196,7 +235,10 @@ static func engagee(monde, aid: String) -> bool:
 
 # Ouvre la bataille des armées ids[0] (camp 0) contre ids[1] (camp 1).
 # plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
-static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
+# surprise : rapport de force dû à l'embuscade ou à la marche de nuit (> 1 pour
+# l'attaquant), porté sur le moral de départ et l'attaque : ×√s pour l'un, ÷√s
+# pour l'autre (battleMods du bloc 044).
+static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
 	var lieu := Marche.dernier_lieu(monde, ids[1][0]) if not ids[1].is_empty() else ""
 	var pos := Marche.position(monde, ids[1][0]) if not ids[1].is_empty() else []
@@ -228,8 +270,10 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 				b.carres[i].hommes *= k
 				b.carres[i].engages = b.carres[i].hommes
 				b.carres[i].recharge = R.hasard(b) * 1.5
-				b.carres[i].moral *= float(u.mod.m)
+				var q := sqrt(surprise) if camp == 0 else 1.0 / sqrt(surprise)
+				b.carres[i].moral *= float(u.mod.m) * q
 				var md: Dictionary = u.mod.duplicate()
+				md.a = roundf(float(md.a) * q * 1000.0) / 1000.0
 				if float(md.cav) != 1.0 and Types.TYPES[p.type].genre in ["cav", "lcav"]:
 					md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
 				md.erase("cav")
@@ -315,6 +359,9 @@ static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 				mo *= 1.08
 			if Generaux.a_trait(g, "impop"):
 				mo *= 0.92
+	# camp fortifié prêt : +15 % en défense (marche_ordres.gd)
+	if camp == 1:
+		de *= MarcheOrdres.defense(monde, aid)
 	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
 	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
 
@@ -509,6 +556,11 @@ static func _un_seul_joueur(monde) -> bool:
 # repli ou perte du vaincu, entrée au journal (rendue).
 static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue: String) -> Dictionary:
 	var ids: Array = inst.ids
+	# la bataille découvre les embuscades (applyResult, bloc 050)
+	for aid in ids[0] + ids[1]:
+		var c := Marche.armee(monde, aid)
+		if not c.is_empty():
+			c["embuscade"] = false
 	var pertes := [0.0, 0.0]
 	var par_armee := {}
 	var noms := [[], []]
