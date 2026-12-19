@@ -541,10 +541,11 @@ static func _missions(monde) -> void:
 	var fl: Dictionary = Mer.flottes(monde)
 	for f_id in _ids(fl):
 		var f: Dictionary = fl[f_id]
-		if f.port != "" or not f.bord.is_empty() or String(f.get("poursuite", "")) != "" or Combat.engagee(monde, f_id):
+		var chasse := String(f.get("mission", "")) == "chasse"
+		if (f.port != "" and not chasse) or f.get("abri", false) or not f.bord.is_empty() or String(f.get("poursuite", "")) != "" or Combat.engagee(monde, f_id):
 			continue
 		if Combat.humain(monde, f.camp):
-			if String(f.get("mission", "")) != "chasse":
+			if not chasse:
 				continue
 			var proche := ""
 			var court := 220.0 * 220.0

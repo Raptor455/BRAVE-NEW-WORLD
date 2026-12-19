@@ -136,6 +136,19 @@ func test_poursuite_d_une_bande() -> void:
 	egal(_ordre(p, "mer_poursuivre", "joueur", {"flotte": f, "cible": b}), "", "Chasse acceptée :")
 	egal(Mer.flotte(p.monde, f).poursuite, b, "La flotte poursuit la bande :")
 
+# Mission « chasse » donnée depuis la fiche de flotte : au jour suivant, la flotte prend en
+# chasse la bande la plus proche.
+func test_mission_de_chasse() -> void:
+	var p := _partie("ang")
+	var c := _large(p, "sal")
+	var f := _en_mer(p, "ang", {"fregate": 4}, c[0], c[1])
+	var b := _bande(p, "sal", 8, c[0] + 60.0, c[1])
+	egal(_ordre(p, "mer_mission", "joueur", {"flotte": f, "mission": "chasse"}), "", "Mission de chasse acceptée :")
+	egal(Mer.flotte(p.monde, f).mission, "chasse", "Mission notée :")
+	for i in Temps.PAS_PAR_JOUR + 1:
+		p.pas()
+	egal(String(Mer.flotte(p.monde, f).get("poursuite", "")), b, "La flotte en chasse poursuit la bande :")
+
 func test_assaut_du_repaire() -> void:
 	var p := _partie("ang")
 	var r: Dictionary = Pirates.repaires(p.monde)["sal"]

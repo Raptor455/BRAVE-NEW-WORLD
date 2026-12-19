@@ -70,6 +70,8 @@ static func lignes(monde, joueur: String, id: String, ordre: Callable, couleurs 
 		bouton.call(TM.patrouiller, "mer_mission", {"flotte": id, "mission": "patrouille"})
 	if f.get("mission", "") != "course":
 		bouton.call(TM.course, "mer_mission", {"flotte": id, "mission": "course"})
+	if f.get("mission", "") != "chasse":
+		bouton.call(TM.chasser, "mer_mission", {"flotte": id, "mission": "chasse"})
 	for port in _ports_ennemis(monde, f):
 		if not (f.get("mission", "") == "blocus" and f.get("cible", "") == port):
 			bouton.call(TM.bloquer % _nom(port), "mer_mission", {"flotte": id, "mission": "blocus", "port": port})
