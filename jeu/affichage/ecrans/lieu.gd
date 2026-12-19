@@ -153,6 +153,8 @@ static func texte(f: Dictionary) -> String:
 		lignes.append([T.marche, T.marche_val % [f.marche.rations, f.marche.jour]])
 	if f.ordre >= 0:
 		lignes.append([T.ordre, T.ordre_val % f.ordre])
+	if f.has("en_chantier"):
+		lignes.append([T.chantier, T.en_chantier % f.en_chantier])
 	if not f.siege.is_empty():
 		lignes.append([T.siege, T.siege_val % [f.siege_nom, int(f.siege.get("jours", 0)), int(f.siege.get("besoin", 0))]])
 		var travaux: Dictionary = f.siege.get("travaux", {})
@@ -184,7 +186,7 @@ static func texte(f: Dictionary) -> String:
 
 func _bouton(a: Dictionary) -> Button:
 	var b := Button.new()
-	b.text = T[a.cle] % a.n if a.has("n") else T[a.cle]
+	b.text = a.texte if a.has("texte") else T[a.cle] % a.n if a.has("n") else T[a.cle]
 	if a.cle == "retour":
 		b.text = T.retour
 	b.custom_minimum_size = Vector2(0, 38)

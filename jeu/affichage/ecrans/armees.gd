@@ -6,6 +6,8 @@ extends "res://affichage/ecrans/fenetre.gd"
 # (embarquer, débarquer) ; une dernière ligne arme des navires.
 
 const TV = preload("res://affichage/textes.gd").T
+const TM = preload("res://affichage/textes_mer_combat.gd").T
+const LectureMer = preload("res://affichage/lecture_mer_combat.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Revue = preload("res://affichage/lecture_revue.gd")
@@ -15,6 +17,7 @@ const Fiche = preload("res://affichage/lecture_fiche_armee.gd")
 signal situer(id: String)   # « Voir sur la carte » : la scène centre l'armée
 
 var armee := ""             # armée dont la fiche est ouverte, "" sur la liste
+var _avis := false         # avis de passation ouvert : la relecture ne le remplace pas
 var _refus := ""            # dernier ordre refusé, montré en tête de la fiche
 var filtre_flottes := "toutes"
 var tri_distance := false
@@ -44,8 +47,10 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
+# Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
+const LOT := 5
+const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
 const FicheFlotte = preload("res://affichage/fiche_flotte.gd")
-const ARMER := {"flute": "une flûte", "fregate": "une frégate", "galion": "un galion"}
 
 func _flottes(camp: String, armees: Array) -> void:
 	intertitre(TV.flottes_titre)
@@ -97,6 +102,14 @@ func _ouvrir_flotte(id: String) -> void:
 	# La planche porte le nom, l'eau et les vivres : on garde les places et le geste.
 	var lignes := fiche.slice(1, 1 + FicheFlotte.ENTETE) + [TV.flotte_carte,
 		FicheFlotte.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	var cm := LectureMer.fiche(m, id)
+	if cm.amiral != "":
+		lignes.append(TM.fiche_amiral % [cm.amiral, LectureMer.rang(float(f.get("xp", 15.0)))])
+	var usure := int(f.get("usure", 0.0))
+	if usure > 0:
+		lignes.append(TM.usure % usure)
+		if Mer.refus_reparer(m, joueur(), {"flotte": id}) == "":
+			lignes.append([TM.reparer % Mer.prix_reparation(m, id), "", _ordre.bind("mer_reparer", {"flotte": id})])
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)
@@ -115,8 +128,9 @@ func ouvrir_chantier(ports: Array) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
 	for port in ports:
 		for k in ARMER:
-			var d := {"port": port, "navires": {k: 1}}
-			lignes.append([TV.armer % [ARMER[k], Lecture.lieu(port).nom, Mer.prix(d.navires)], "", _ordre.bind("mer_acheter", d)])
+			var d := {"port": port, "navires": {k: LOT}}
+			lignes.append([TM.armer_lot % [LectureMer.navires_texte(d.navires), Lecture.lieu(port).nom, Mer.prix(d.navires),
+				Mer.delai_chantier(d.navires)], "", _ordre.bind("mer_acheter", d)])
 	ouvrir_detail(lignes)
 
 # Envoie l'ordre (appliqué au pas suivant, donc à la reprise si le jeu est en pause),
@@ -151,9 +165,12 @@ func ouvrir_armee(id: String) -> void:
 
 func fermer_detail() -> void:
 	armee = ""
+	_avis = false
 	super.fermer_detail()
 
 func rafraichir() -> void:
+	if _avis:
+		return
 	if armee != "":
 		ouvrir_armee(armee)
 	else:
@@ -167,6 +184,7 @@ func _voisine(pas: int) -> void:
 		ouvrir_armee(ids[posmod(ids.find(armee) + pas, ids.size())])
 
 func _agir_fiche(type: String, d: Dictionary) -> void:
+	_avis = false
 	_refus = pilote.essayer(type, d) if pilote != null else ""
 	ouvrir_armee(armee)
 
@@ -182,6 +200,9 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 		lignes.append(TV.armee_general % a.general)
 	if f.is_empty():
 		return lignes
+	# Comme le ruban V250 en tête du volet d'armée (bloc 233) : compagnie louée.
+	for x in f.actions.filter(func(x): return x.cle in ["louer", "passation"]):
+		lignes.append(_action(x, f))
 	lignes.append(TR.base % int(f.base))
 	lignes.append([TR.allure_titre, "", null, OR, 20])
 	var groupe := ["normale", "forcee", "halte"]
@@ -192,7 +213,7 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 	# Camp, ordre de marche, embuscade et refus de la bataille (A3).
 	lignes.append_array(preload("res://affichage/lecture_marche_ordres.gd").lignes(monde(), joueur(), a.id, _agir_fiche))
 	lignes.append([TR.intendance_titre, "", null, OR, 20])
-	for x in f.actions.filter(func(x): return not x.cle in groupe):
+	for x in f.actions.filter(func(x): return not x.cle in groupe + ["louer", "passation"]):
 		lignes.append(_action(x, f))
 	var revue := Revue.revue(a.regiments, camp)
 	revue["id"] = a.id
@@ -213,4 +234,15 @@ func _action(x: Dictionary, f: Dictionary) -> Array:
 		return [TR.actif % t, "", null, OR]
 	if x.refus != "":
 		return [t, x.refus if x.refus not in ["-", "?"] else "", null, Color(ENCRE, 0.45)]
+	if x.cle == "passation":   # définitif : un écran d'avis d'abord (passation, bloc 233)
+		return [t, "", _avis_passation.bind(x.donnees)]
 	return [t, "", _agir_fiche.bind(x.type, x.donnees)]
+
+func _avis_passation(d: Dictionary) -> void:
+	_avis = true
+	ouvrir_detail([[TR.passation_avis, "", null, OR], [TR.passation_oui, "", _agir_fiche.bind("incarner_capitaine", d)],
+		[TR.passation_non, "", _annuler_avis]])
+
+func _annuler_avis() -> void:
+	_avis = false
+	ouvrir_armee(armee)

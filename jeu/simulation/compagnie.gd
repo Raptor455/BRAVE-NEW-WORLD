@@ -51,6 +51,7 @@ const ORIGINES := [
 	["Aventurier colonial", "Un rang en Navigation."],
 	["Héritier ruiné", "Titre local et dette de 30 or à échéance de 90 jours."],
 ]
+const LOUAGE_CAISSE := 68   # « Les 68 or versés à l'engagement constituent votre caisse » (bloc 233)
 const DETTE := {"or": 30, "jours": 90, "relance": 30}
 const VIVRES_JOURS := 7
 const VIVRES_PRIX := 7
@@ -107,8 +108,10 @@ static func de_joueur(monde, joueur: String) -> String:
 # Crée la compagnie et sa troupe de 36 hommes (commandes/creer_compagnie.gd).
 # Le capitaine (bloc 233, cfPatron, cfAge) : son nom et son jour de naissance.
 # maison : {nom, devise, origine (indice dans ORIGINES), enfants (0, 1 ou 3)}, tout facultatif.
+# armee : une compagnie louée par une couronne dont le joueur prend la tête (passation,
+# bloc 233) : elle garde ses hommes et sa caisse est la prime de son engagement.
 static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String,
-		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}) -> String:
+		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}, armee := "") -> String:
 	var id: String = monde.nouvel_id("c")
 	var d := Regles.DEPART
 	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
@@ -118,10 +121,18 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 		"victoires": 0, "defaites": 0, "prises": 0,
 		"origine": lieu, "armee": "", "renom": d.renom, "experience": 0, "points": 1,
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
-	_lever(monde, id, lieu, d.hommes)
-	Economie.encaisser(monde, id, d.or)
+	if armee != "":
+		var a := Troupes.armee(monde, armee)
+		a.camp = id
+		a.erase("louee")
+		compagnies(monde)[id].armee = armee
+		Economie.encaisser(monde, id, LOUAGE_CAISSE)
+	else:
+		_lever(monde, id, lieu, d.hommes)
+		Economie.encaisser(monde, id, d.or)
 	_origine(monde, id, maison)
 	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
+	monde.DOMAINES["libres"].ouvrir(monde)   # le capitaine rencontre les bandes dès sa création (bloc 186)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
 

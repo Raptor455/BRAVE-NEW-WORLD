@@ -13,7 +13,7 @@ const SIGNES := {"guerre": "batailles", "troupes": "compagnies", "tresor": "cons
 # Domaine qui écrit l'avis -> rubrique.
 const SOURCES := {"sieges": "guerre", "troupes": "troupes", "lignes": "troupes",
 	"economie": "tresor", "commerce": "tresor", "nations": "affaires", "colonisation": "affaires", "buts": "affaires",
-	"couronne": "affaires"}
+	"couronne": "affaires", "quebec": "affaires"}
 # Journal de la compagnie : rubrique de chaque modèle de texte ; les autres vont aux Affaires.
 const Compagnie = preload("res://simulation/compagnie.gd")
 const DE_LA_COMPAGNIE := {"paie": "tresor", "impaye": "tresor", "recrues": "troupes", "officier": "troupes",
