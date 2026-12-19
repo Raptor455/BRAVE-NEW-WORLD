@@ -32,6 +32,7 @@ const PAR_DOMAINE := [
 	preload("res://commandes/controle.gd"),
 	preload("res://commandes/bataille.gd"),
 	preload("res://commandes/buts.gd"),
+	preload("res://commandes/quebec.gd"),
 ]
 
 static func regle(type: String):
