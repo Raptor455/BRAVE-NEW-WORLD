@@ -200,10 +200,11 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 		idx[V[i].id] = i
 		if coords[V[i].id].port and not V[i].blocus and not V[i].sousSiege:
 			ports.append(i)
-	var dist := []
+	# Tableaux typés : mêmes réels double précision, lecture bien plus rapide.
+	var dist := PackedFloat64Array()
 	dist.resize(m * m)
 	dist.fill(INF)
-	var mer := []
+	var mer := PackedInt32Array()
 	mer.resize(m * m)
 	mer.fill(0)
 	for i in m:
@@ -251,32 +252,47 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 		for b in a:
 			if V[a].side == V[b].side or is_inf(dist[a * m + b]):
 				continue
+			var ab: float = dist[a * m + b]
+			var bm := b * m
+			var vers: Array = groupes[V[b].side]
 			for i in groupes[V[a].side]:
-				var l: float = nat[i * m + a] + dist[a * m + b]
+				var im: int = i * m
+				var l: float = nat[im + a] + ab
 				if is_inf(l):
 					continue
-				for j in groupes[V[b].side]:
-					var d: float = l + nat[b * m + j]
-					if d < D[i * m + j]:
-						D[i * m + j] = d
+				for j in vers:
+					var d: float = l + nat[bm + j]
+					if d < D[im + j]:
+						D[im + j] = d
 						D[j * m + i] = d
-						M[i * m + j] = eau[i * m + a] | mer[a * m + b] | eau[b * m + j]
-						M[j * m + i] = M[i * m + j]
+						M[im + j] = eau[im + a] | mer[a * m + b] | eau[bm + j]
+						M[j * m + i] = M[im + j]
 	return {"D": D, "M": M, "m": m}
 
 # Le réseau ne change qu'avec les maîtres, les sièges, les blocus ou les guerres :
 # le dernier calculé est gardé (le calcul reste pur ; le registre ne change pas).
-static var _reseau_cle := []
-static var _reseau_garde := {}
+static var _reseaux := {}     # clé -> réseau ; quelques états (saisons, guerres) gardés
+static var _ordre_reseaux := []
 
 static func _reseau_retenu(V: Array, coords: Dictionary, liaisons: Array, relations: Dictionary) -> Dictionary:
-	var cle := [liaisons.hash(), relations.hash()]
+	var ids := {}
+	var cle := [relations.hash()]
 	for v in V:
+		ids[v.id] = true
 		cle.append([v.id, v.side, v.sousSiege, v.blocus, coords[v.id].x, coords[v.id].y, coords[v.id].port])
-	if cle != _reseau_cle:
-		_reseau_garde = reseau(V, coords, liaisons, relations)
-		_reseau_cle = cle
-	return _reseau_garde
+	for e in liaisons:
+		if ids.has(e[0]) and ids.has(e[1]):
+			cle.append(e)
+	var h := cle.hash()
+	var garde = _reseaux.get(h)
+	if garde is Array and garde[0] == cle:
+		return garde[1]
+	var r := reseau(V, coords, liaisons, relations)
+	_reseaux[h] = [cle, r]
+	_ordre_reseaux.append(h)
+	if _ordre_reseaux.size() > 6:
+		_reseaux.erase(_ordre_reseaux.pop_front())
+	return r
 
 static func _bilan() -> Dictionary:
 	return {"droits": 0.0, "redevances": 0, "aide": 0.0, "entretien": 0, "entree": [0, 0, 0], "sortie": [0, 0, 0],
@@ -284,53 +300,67 @@ static func _bilan() -> Dictionary:
 		"historique": [], "crises": 0}
 
 static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Dictionary, g: int) -> void:
-	var D: Array = routes.D
-	var M: Array = routes.M
+	var D: PackedFloat64Array = routes.D
+	var M: PackedInt32Array = routes.M
 	var m: int = routes.m
-	var cible := func(v: Dictionary) -> int: return v.besoin[g] + v.cible[g]
+	# Choix et alliances lus une fois : ils ne changent pas pendant le règlement.
+	var ch := {}
+	var allie := {}
+	for v in V:
+		if not ch.has(v.side):
+			ch[v.side] = choix(R, v.side)
+	for a in ch:
+		for b in ch:
+			allie[a + "|" + b] = _allies(relations, a, b)
 	var vendeurs := []
 	var clients := []
 	for i in m:
 		var v: Dictionary = V[i]
 		if v.sousSiege:
 			continue
-		if v.stock[g] > cible.call(v):
+		var c: int = v.besoin[g] + v.cible[g]
+		if v.stock[g] > c:
 			vendeurs.append(i)
-		elif v.stock[g] < cible.call(v):
+		elif v.stock[g] < c:
 			clients.append(i)
 	# Les besoins du mois passent avant les réserves ; la priorité royale départage.
-	var rang := func(i: int) -> float:
+	var rang := {}
+	for i in clients:
 		var v: Dictionary = V[i]
-		return float(v.stock[g]) / v.besoin[g] - (0.6 if choix(R, v.side).priorite == v.id else 0.0)
-	clients.sort_custom(func(a, b): return rang.call(a) < rang.call(b) or (rang.call(a) == rang.call(b) and a < b))
+		rang[i] = float(v.stock[g]) / v.besoin[g] - (0.6 if ch[v.side].priorite == v.id else 0.0)
+	clients.sort_custom(func(a, b): return rang[a] < rang[b] or (rang[a] == rang[b] and a < b))
 	for phase in [0, 2]:
 		var vital: bool = phase == 0
 		for i in clients:
 			var v: Dictionary = V[i]
-			var c := choix(R, v.side)
-			var reste: int = mini(v.capacite[g] - v.recu[g], (v.besoin[g] if vital else cible.call(v)) - v.stock[g])
+			var c: Dictionary = ch[v.side]
+			var im: int = i * m
+			var reste: int = mini(v.capacite[g] - v.recu[g], (v.besoin[g] if vital else v.besoin[g] + v.cible[g]) - v.stock[g])
 			if reste <= 0:
 				continue
+			var plafond := 0.0
+			if not vital:
+				plafond = prix(g, v.stock[g] - v.besoin[g], v.besoin[g]) * (1.38 if c.edit == "reserve" and g == 0 else 1.0)
 			var options := []
 			for j in vendeurs:
 				var u: Dictionary = V[j]
-				var d: float = D[i * m + j]
+				var d: float = D[im + j]
 				var externe: bool = u.side != v.side
-				if u.stock[g] <= cible.call(u) or is_inf(d):
+				if u.stock[g] <= u.besoin[g] + u.cible[g] or is_inf(d):
 					continue
-				var mode: String = choix(R, u.side).edit
+				var mode: String = ch[u.side].edit
 				if externe and g == 0 and mode == "reserve":
 					continue
 				var cout := prix(g, u.stock[g] - u.besoin[g], u.besoin[g])
-				var frais := 1 + minf(0.6, d / 3000) + ((0.04 if _allies(relations, u.side, v.side) else 0.14) if externe else 0.0)
+				var frais := 1 + minf(0.6, d / 3000) + ((0.04 if allie[u.side + "|" + v.side] else 0.14) if externe else 0.0)
 				var offre := arrondi(cout * frais)
-				if not vital and offre > prix(g, v.stock[g] - v.besoin[g], v.besoin[g]) * (1.38 if c.edit == "reserve" and g == 0 else 1.0):
+				if not vital and offre > plafond:
 					continue
 				options.append({"j": j, "offre": offre, "note": offre * (0.83 if externe and mode == "foire" else 1.0)})
 			options.sort_custom(func(a, b): return a.note < b.note or (a.note == b.note and a.j < b.j))
 			for o in options:
 				var u: Dictionary = V[o.j]
-				var q: int = mini(reste, mini(u.stock[g] - cible.call(u), u.capacite[g] - u.vendu[g]))
+				var q: int = mini(reste, mini(u.stock[g] - (u.besoin[g] + u.cible[g]), u.capacite[g] - u.vendu[g]))
 				if q <= 0:
 					continue
 				v.stock[g] += q
@@ -344,11 +374,11 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 					var pb: Dictionary = R.pays[v.side]
 					pa.sortie[g] += q
 					pb.entree[g] += q
-					pa.droits += montant * 1 * (0.10 if choix(R, u.side).edit == "foire" else 0.16)
+					pa.droits += montant * 1 * (0.10 if ch[u.side].edit == "foire" else 0.16)
 					pb.droits += montant * 0.04
 				if g == 0 and c.edit == "reserve":
 					R.pays[v.side].aide += montant * 0.32
-				R.liens.append([u.id, v.id, g, q, o.offre, M[i * m + o.j]])
+				R.liens.append([u.id, v.id, g, q, o.offre, M[im + o.j]])
 				if reste == 0:
 					break
 
