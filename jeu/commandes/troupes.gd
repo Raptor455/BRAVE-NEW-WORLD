@@ -10,6 +10,7 @@ const TYPES := {
 	"accorder_conges": preload("res://commandes/accorder_conges.gd"),
 	"etat_major": preload("res://commandes/etat_major.gd"),
 	"service": preload("res://commandes/service.gd"),
+	"garnison": preload("res://commandes/garnison.gd"),
 	"atelier_modele": preload("res://commandes/atelier_modele.gd"),
 	"lever_modele": preload("res://commandes/lever_modele.gd"),
 }

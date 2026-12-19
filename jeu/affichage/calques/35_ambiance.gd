@@ -95,7 +95,8 @@ func _voile(monde) -> void:
 	if _base != null and not camps.is_empty():
 		_exploration(monde)
 	# Les places ne changent de maître qu'au jour le jour : les relire une fois par jour.
-	var jour := floori(L.Temps.jour(monde))
+	# (les patrouilles levées ou rappelées comptent aussi : garnison.gd)
+	var jour := hash([floori(L.Temps.jour(monde)), monde.etat["troupes"].get("patrouilles", {})])
 	if jour != _jour_lieux or camps != _camps_lieux:
 		_jour_lieux = jour
 		_camps_lieux = camps.duplicate()
