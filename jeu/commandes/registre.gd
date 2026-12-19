@@ -10,6 +10,7 @@ extends RefCounted
 
 # Un fichier de commandes par domaine : chaque chantier n'édite que le sien.
 const PAR_DOMAINE := [
+	preload("res://commandes/depart.gd"),
 	preload("res://commandes/temps.gd"),
 	preload("res://commandes/carte.gd"),
 	preload("res://commandes/diplomatie.gd"),
