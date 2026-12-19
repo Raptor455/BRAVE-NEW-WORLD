@@ -95,13 +95,13 @@ func test_sauvegarde_exacte() -> void:
 
 func test_etat_de_depart_et_ancienne_sauvegarde() -> void:
 	var p := Partie.new(3)
-	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}}, "État de départ :")
+	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}, "possessions": {}}, "État de départ :")
 	# sauvegarde d'avant le branchement : les clés manquantes sont complétées
 	p.monde.etat.colonisation = {"etablissements": {}, "forts": {}}
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Ancienne sauvegarde relue : %s" % r.get("refus", ""))
 	if r.has("partie"):
-		egal(r.partie.monde.etat.colonisation.keys().size(), 8, "Clés complétées :")
+		egal(r.partie.monde.etat.colonisation.keys().size(), 9, "Clés complétées :")
 		r.partie.jouer(Temps.PAS_PAR_JOUR * 2)
 
 func test_fort_pris_pendant_les_travaux() -> void:
@@ -288,3 +288,35 @@ func test_ia_de_colonisation() -> void:
 		camps[et[id].camp] = true
 	verifier(levees + et.size() > 0, "L'ordinateur colonise : %d troupes, %d établissements %s" % [levees, et.size(), str(camps.keys())])
 	verifier(camps.has("ang"), "Les Anglais fondent en Virginie : %s" % str(camps.keys()))
+
+# Statut des possessions d'Amérique (blocs 173 et 174).
+func test_statut_des_possessions() -> void:
+	var p := Partie.new(3)
+	p.monde.etat.diplomatie.maitres["esp"] = "j1"
+	var ordre := func(d): return Registre.appliquer(p.monde, Commande.creer("possession", "j1", p.monde.tick, d))
+	var P = Colonisation.Possessions
+	egal(ordre.call({"lieu": "madrid", "acte": "foire"}), P.TEXTES.refus_lieu, "Pas en Amérique :")
+	egal(ordre.call({"lieu": "veracruz", "acte": "direct"}), P.TEXTES.refus_statut, "Déjà un gouverneur :")
+	egal(ordre.call({"lieu": "veracruz", "acte": "amnistie"}), P.TEXTES.refus_amnistie, "Pas de soulèvement :")
+	egal(P.part(p.monde, "veracruz"), 1.0, "Part ordinaire :")
+	egal(ordre.call({"lieu": "veracruz", "acte": "compagnie"}), "", "Compagnie à privilège :")
+	egal(P.part(p.monde, "veracruz"), 1.2, "Envois +20 % :")
+	var f: Dictionary = p.monde.etat.colonisation.possessions["veracruz"]
+	f.liberte = 84
+	P.mois(p.monde)
+	verifier(P.fiche(p.monde, "veracruz").rupture > 0, "Soulèvement à 85")
+	egal(P.part(p.monde, "veracruz"), 0.0, "Les envois cessent :")
+	egal(ordre.call({"lieu": "veracruz", "acte": "amnistie"}), "", "Amnistie :")
+	var g := P.fiche(p.monde, "veracruz")
+	egal([g.statut, g.liberte, g.rupture], ["assemblee", 40, 0], "Assemblée, contestation 40 :")
+	egal(ordre.call({"lieu": "veracruz", "acte": "foire"}), "", "Foire franche :")
+	egal(P.fiche(p.monde, "veracruz").liberte, 28, "Contestation −12 :")
+	# soulèvement laissé à lui-même : sécession trois mois plus tard
+	p.monde.etat.colonisation.possessions["veracruz"].liberte = 99
+	p.monde.etat.colonisation.possessions["veracruz"].statut = "compagnie"
+	p.jouer(Temps.PAS_PAR_JOUR * 30 * 5)
+	verifier(P.fiche(p.monde, "veracruz").independante, "Sécession : %s" % str(P.fiche(p.monde, "veracruz")))
+	egal(ordre.call({"lieu": "veracruz", "acte": "foire"}), P.TEXTES.refus_independante, "Plus d'acte :")
+	# l'ordinateur ne gère pas ce statut
+	var por: String = P.villes(p.monde, "por")[0].id
+	verifier(not p.monde.etat.colonisation.possessions.has(por), "Couronne jouée seulement")

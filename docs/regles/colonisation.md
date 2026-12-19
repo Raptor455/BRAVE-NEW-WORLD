@@ -72,3 +72,11 @@ Le 17 décembre 2026 à 13 h 57 : « c'est très bien, adopte ». Le modèle de 
 - **Explorer** (`explorer {armee, oui}`) : les explorateurs voient à 60 km (25 pour une armée) et marchent seuls, d'étape en étape, vers l'inconnu le plus proche (60 à 230 km) ; ils s'arrêtent quand il n'y en a plus.
 - **Découvertes nommées** : 27 lieux du bloc 124 (Niagara, Grand Canyon…) ; la première couronne qui les voit reçoit 25 or et un avis. État : `etat.colonisation.decouvertes`, `explorateurs`.
 - **Écran Colonies** : « Lever des colons ou des explorateurs » (les quatre plus grands ports d’Amérique, puis ceux d’Europe pour les colons), gestes des troupes sans combat, liste des découvertes.
+
+## Mandats, forts, IA, possessions (parité V250, chantier X1)
+
+- **Mandats du gouverneur** (`mandat {etablissement, mode}`) : « secours » achète des vivres quand la réserve passe sous deux mois, en gardant 100 or ; « export » vend un mois de vivres dès trois en réserve, sans déficit ; rien pendant un conflit local.
+- **Chantier** : `abandonner_chantier {armee}` (l'or payé n'est pas rendu).
+- **Forts** : chaque jour un fort voit autour de lui (12, 14, 18 km) et ravitaille les armées amies à 4 km (dépôt). `fort_qui_controle` (8 km) et `defense_fort` (× 1,25 à × 2) sont prêts pour la marche et la bataille, qui ne les lisent pas encore.
+- **IA de colonisation** (`colonisation_ia.gd`, au mois, couronnes de l'ordinateur) : colons qui fondent, rejoignent ou marchent vers un site libre à 120 km, levée dans le plus grand port d'Amérique s'il a un site à portée, secours du village affamé, blockhaus près des établissements. Ses explorateurs sont coupés tant que la marche recalcule les rencontres à chaque pas.
+- **Possessions d'Amérique** (`possessions.gd`, couronnes jouées) : institution (Gouverneur, Assemblée locale, Compagnie à privilège), contestation de 0 à 100, soulèvement à 85, trois mois avant la sécession (la ville cesse ses envois et perd sa garnison ; la carte n'a pas encore de maître « indépendant », la ville reste dessinée à la couronne). Actes `possession {lieu, acte}` : institution, foire franche, amnistie. La part exportable (0,8, 1,2, × 1,15 pendant une foire) s'applique aux navires de la ville vers l'Europe. Écran Colonies, « Vos villes d'Amérique ».

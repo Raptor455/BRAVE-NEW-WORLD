@@ -11,6 +11,7 @@ extends RefCounted
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
 
+const Possessions = preload("res://simulation/possessions.gd")
 const VENDUES := ["four", "sucre", "tabac", "argent", "morue", "bois"]
 const VITESSE := {"mer": 85.0, "flota": 75.0, "canot": 30.0, "caravane": 20.0}
 const COUT_COMPTOIR := 80.0
@@ -766,7 +767,7 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array, s
 			if float(st.get(g, 0.0)) >= 0.5:
 				exp[g] = floor(float(st[g]) * 10.0) / 10.0
 				v += exp[g] * prix(m, e.marche, g)
-		if v <= 0.0 or _en_route(e, id, camp):
+		if v <= 0.0 or _en_route(e, id, camp) or Possessions.part(monde, id) <= 0.0:
 			continue
 		var l := Carte.lieu(id)
 		if not bool(l.port):
@@ -793,6 +794,13 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array, s
 				exp.erase(g)
 		for g in exp:
 			ajouter(st, g, -exp[g])
+		# Institution de la ville (possessions) : la colonie garde ou envoie davantage.
+		var part := Possessions.part(monde, id)
+		if part != 1.0:
+			for g in exp.keys():
+				exp[g] = floor(exp[g] * part * 10.0) / 10.0
+				if exp[g] <= 0.0:
+					exp.erase(g)
 		_partir(monde, e, camp, "mer", id, maison, exp, 0.0, id, float(l.lat), hiver)
 		_avis(monde, camp, TEXTES.navire % [l.nom, Carte.lieu(maison).nom, roundi(valeur(m, e.marche, exp))])
 

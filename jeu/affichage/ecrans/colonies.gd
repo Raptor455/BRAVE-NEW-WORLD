@@ -7,6 +7,7 @@ extends "res://affichage/ecrans/fenetre.gd"
 # Lit l'état par simulation/colonisation.gd, envoie les ordres par pilote.envoyer.
 
 const Colonisation = preload("res://simulation/colonisation.gd")
+const Possessions = preload("res://simulation/possessions.gd")
 const R = preload("res://simulation/colonisation_regles.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
@@ -60,6 +61,16 @@ const TX := {
 	"mandat_export": "Vendre les surplus (1 mois de vivres dès 3 en réserve)",
 	"mandat_libre": "Révoquer le mandat",
 	"abandon": "Abandonner le chantier (l'or n'est pas rendu)",
+	"vos_villes": "Vos villes d'Amérique",
+	"ville": "%s · %s · contestation %d",
+	"ville_rupture": "%s · soulèvement, sécession le %s",
+	"ville_independante": "%s · indépendante",
+	"institution": "Institution : %s · production exportable %d %%",
+	"contestation": "Contestation %d / 100. À 85, les envois cessent : trois mois pour redescendre sous 70 ou signer l'amnistie.",
+	"actes": {"direct": "Gouverneur · %d or", "assemblee": "Assemblée locale · %d or", "compagnie": "Compagnie à privilège · %d or",
+		"foire": "Foire franche · %d or", "amnistie": "Signer l'amnistie · %d or"},
+	"effets": "Assemblée : contestation −22 puis −4 par mois, envois −20 %. Compagnie : envois +20 %, contestation +5 par mois. Foire franche : contestation −12 puis −4 par mois, envois +15 % trois mois. Amnistie : arrête la révolte et installe une assemblée.",
+	"autres_villes": "… et %d autres villes",
 	"decouvertes": "Découvertes : %d sur %d",
 	"decouverte": "%s · %s",
 }
@@ -116,6 +127,18 @@ func montrer_liste() -> void:
 		ajouter([TX.aucune_armee, "", null, Color(ENCRE, 0.7), 16])
 	if mode() == "couronne":
 		ajouter([TX.geste % TX.lever, "", func(): ouvrir_detail(_detail_lever()), ROUGE])
+		var villes := Possessions.villes(m, camp)
+		if not villes.is_empty():
+			intertitre(TX.vos_villes)
+		for v in villes.slice(0, 8):
+			var f: Dictionary = v.fiche
+			var t: String = TX.ville_independante % v.nom if f.independante else \
+				TX.ville_rupture % [v.nom, m.DOMAINES["temps"].texte_date(f.rupture * 30.0)] if f.rupture > 0 else \
+				TX.ville % [v.nom, Possessions.STATUTS[f.statut], f.liberte]
+			var id: String = v.id
+			ajouter([t, "", func(): ouvrir_detail(_detail_ville(id)), ROUGE if f.rupture > 0 or f.liberte >= 65 else ENCRE])
+		if villes.size() > 8:
+			ajouter([TX.autres_villes % (villes.size() - 8), "", null, Color(ENCRE, 0.7), 16])
 	var dec := Colonisation.decouvertes(m)
 	var nb: int = Colonisation.donnees().decouvertes.size()
 	ajouter([TX.decouvertes % [dec.size(), nb], "", func(): ouvrir_detail(_detail_decouvertes()) if not dec.is_empty() else null])
@@ -132,6 +155,16 @@ func _detail_lever() -> Array:
 		l.append(_geste(TX.lever_explo % p.nom, "lever", {"lieu": p.id, "type": "explorateurs"}))
 	for p in ports.filter(func(p): return not p.amerique).slice(0, 6 - amerique.size()):
 		l.append(_geste(TX.lever_colons % p.nom, "lever", {"lieu": p.id, "type": "colons"}))
+	return l
+
+func _detail_ville(id: String) -> Array:
+	var m = monde()
+	var f := Possessions.fiche(m, id)
+	var l := [[str(m.DOMAINES["carte"].lieu(id).nom), "", null, ROUGE, 20],
+		TX.institution % [Possessions.STATUTS[f.statut], roundi(Possessions.part(m, id) * 100.0)],
+		[TX.contestation % f.liberte, "", null, ENCRE, 16], [TX.effets, "", null, Color(ENCRE, 0.7), 16]]
+	for k in ["direct", "assemblee", "compagnie", "foire", "amnistie"]:
+		l.append(_geste(TX.actes[k] % Possessions.COUTS[k], "possession", {"lieu": id, "acte": k}))
 	return l
 
 func _detail_decouvertes() -> Array:

@@ -30,6 +30,7 @@ const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const IA = preload("res://simulation/colonisation_ia.gd")
+const Possessions = preload("res://simulation/possessions.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 const AMERIQUE_LON := -25.0       # à l'ouest : l'Amérique (bloc 120, coAmer)
@@ -70,14 +71,14 @@ const TEXTES := {
 }
 const NIVEAU_NOM := {"blockhaus": "blockhaus", "palissade": "fort à palissade", "bastion": "fort bastionné"}
 
-const ETAT_DE_DEPART := {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}}
+const ETAT_DE_DEPART := {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}, "possessions": {}}
 
 static func preparer(monde) -> void:
 	monde.etat["colonisation"] = ETAT_DE_DEPART.duplicate(true)
 
 static func _complet(monde) -> Dictionary:
 	var e: Dictionary = monde.etat["colonisation"]
-	for k in ["decouvertes", "explorateurs", "mandats", "ia"]:
+	for k in ["decouvertes", "explorateurs", "mandats", "ia", "possessions"]:
 		if not e.has(k):
 			e[k] = {}
 	return e
@@ -384,6 +385,7 @@ static func pas(monde) -> void:
 		_mois(monde)
 		_mandats(monde)
 		IA.mois(monde)
+		Possessions.mois(monde)
 
 static func _palier(monde, v: Dictionary) -> void:
 	if v.palier == "ville":
