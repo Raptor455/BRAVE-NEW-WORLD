@@ -76,4 +76,6 @@ Un membre majeur de la famille, autre que le chef et l'héritier désigné, pour
 
 Commandes : `installer_camp`, `demenager_camp` (à la halte de la compagnie, hors des villes), `construire {batiment}`, `designer_heritier {membre}`. Rubrique « Maison » de l'écran Compagnie : famille, héritier, camp, bâtiments, chantier, entretien, et les boutons.
 
-Pas encore branchés : effets du grenier (vivres), de l'infirmerie (blessés guéris), du terrain d'exercice (expérience) et du logis (talents) ; mort en bataille ; dissolution sans héritier (notée au journal seulement).
+Branchés (T10, `_au_camp`) : chaque jour où la compagnie fait halte au lieu de son camp, elle mange un jour de vivres au grenier avant ses vivres portés, puis range au grenier ce qu'elle porte au-delà de **7 jours** (choix de ce chantier : la règle ne disait pas comment le grenier se remplit) ; chaque semaine complète de halte au camp avec un terrain d'exercice donne 1 d'expérience (`xp`) à chaque régiment, jusqu'à 3. La rubrique Maison montre les jours de vivres du grenier.
+
+Pas encore branchés : effets de l'infirmerie (blessés guéris) et du logis (talents) ; mort en bataille ; dissolution sans héritier (notée au journal seulement).

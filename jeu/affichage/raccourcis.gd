@@ -21,7 +21,7 @@ const ENTREES := {
 	"revue": ["État", "I", "ecran", "armees", "« Ordres d'armée »"],
 	"journal": ["Journal", "U", "ecran", "journal", "« Journal et buts »"],
 	"vivres": ["Vivres", "X", "ecran", "vivres", "« Gouvernement et marchés »"],
-	"compagnies": ["Compagnies", "C", "scene", "compagnies", "« Compagnie louée et passation »"],
+	"compagnies": ["Compagnies", "C", "scene", "compagnies", ""],
 	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
 	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
@@ -69,8 +69,8 @@ static func chemin(cle: String, mode: String) -> String:
 # Vrai si l'entrée mène quelque part dans cette copie du jeu.
 static func disponible(cle: String, mode: String) -> bool:
 	var e := entree(cle)
-	if cle == "compagnies":
-		return mode == "compagnie"   # louer une compagnie en couronne : à venir
+	if cle == "compagnies":   # Contrats en capitaine, compagnies libres en couronne
+		return mode == "compagnie" or ResourceLoader.exists("res://affichage/ecrans/compagnies.tscn")
 	return e[2] != "ecran" or ResourceLoader.exists(chemin(cle, mode))
 
 static func aide(cle: String, mode: String) -> String:
