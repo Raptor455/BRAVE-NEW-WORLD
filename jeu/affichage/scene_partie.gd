@@ -236,8 +236,11 @@ func batailles() -> void:
 	else:
 		ouvrir_ecran("batailles")
 
-# C en capitaine : l'écran Compagnie, rubrique Contrats (« Contrats · C » de la V250).
+# C : en couronne l'écran Compagnies ; en capitaine l'écran Compagnie, rubrique Contrats (« Contrats · C » de la V250).
 func contrats() -> void:
+	if pilote.mode != "compagnie":   # Compagnies · C en couronne : les compagnies libres (T10)
+		ouvrir_ecran("compagnies")
+		return
 	if not (is_instance_valid(ecran) and ecran.scene_file_path == Interface.chemin_ecran("gouvernement", pilote.mode)):
 		ouvrir_ecran("gouvernement")
 	if is_instance_valid(ecran) and ecran.has_method("choisir"):
