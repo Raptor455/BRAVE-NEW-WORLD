@@ -293,3 +293,26 @@ func test_difficulte() -> void:
 	_presque(pd / (1.0 - pd), r0 / 0.88, "Difficile, joueur défenseur : cote de l'attaquant ÷0,88 :")
 	p.monde.etat.diplomatie.maitres["fra"] = "j2"
 	_presque(Bataille.chances(p.monde, inst), p0, "À deux joueurs, la difficulté ne joue pas :")
+
+# Chevrons (+5 % d'attaque, +4 % de moral chacun) et doctrine du camp, régiment par régiment.
+func _mod_du_regiment(inst: Dictionary, k: int) -> Dictionary:
+	return inst.b.carres[int(inst.regs[k][1][0])].mod
+
+func test_chevrons_et_doctrine() -> void:
+	var p := _partie()
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 2})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	Troupes.armee(p.monde, a)["regiments"][0]["xp"] = 12
+	var base := Bataille.ouvrir(p.monde, [[a], [e]])
+	var v0 := _mod_du_regiment(base, 0)
+	var v1 := _mod_du_regiment(base, 1)
+	egal(base.regs[0][2], 0, "Premier régiment suivi :")
+	_presque(float(v0.a) / float(v1.a), 1.15, "Trois chevrons : +15 % d'attaque :")
+	verifier(absf(float(v0.m) / float(v1.m) - 1.12) < 0.002, "Trois chevrons : +12 % de moral (%s contre %s)" % [str(v0.m), str(v1.m)])
+	_presque(Bataille.veterans(p.monde, [a]), 1.075, "vetMul, deux régiments égaux dont un à trois chevrons :")
+	Troupes.armee(p.monde, a)["regiments"][0]["xp"] = 0
+	p.monde.etat["troupes"].get_or_add("service", {})["fra"] = {"reserve": 0, "doctrine": "elan", "reforme": -1, "mois": -1, "numero": 0}
+	var el := Bataille.ouvrir(p.monde, [[a], [e]])
+	var d1 := _mod_du_regiment(el, 1)
+	verifier(absf(float(d1.a) / float(v1.a) - 1.05) < 0.002, "Élan : +5 % d'attaque (%s)" % str(d1.a))
+	verifier(absf(float(d1.d) / float(v1.d) - 0.97) < 0.002, "Élan : −3 % de défense (%s)" % str(d1.d))
