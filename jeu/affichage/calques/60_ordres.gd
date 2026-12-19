@@ -178,7 +178,8 @@ func agir(nom: String) -> void:
 			var r: String = pilote.essayer(projet.ordre, projet.donnees)
 			if r == "" and not flotte and projet.forcee != Ordres.forcee(_monde(), id):
 				r = pilote.essayer("marche_forcee", {"armee": id, "oui": projet.forcee})
-			_dire(T.refus % r if r != "" else T.en_route % [projet.nom, projet.arrivee])
+			_dire(T.refus % r if r != "" else T.en_route % [projet.nom, projet.arrivee]
+				+ (T.espace_pour_lancer if pilote.horloge.en_pause else ""))
 			projet = {}
 		"forcee":
 			if flotte:
