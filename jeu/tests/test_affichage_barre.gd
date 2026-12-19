@@ -47,8 +47,12 @@ func test_contrats_et_compagnies() -> void:
 func test_barre_de_la_flotte() -> void:
 	var p := Panneau.new()
 	var cles := func(a): return p.ordres_directs(a).map(func(b): return b[0])
+	p.etat = {"chantier": "brest"}
 	egal(cles.call({"genre": "flotte", "marche": false, "ou": "Brest"}),
-		["suivre", "escadres", "grand_large", "chantier", "pause"], "Flotte au port :")
+		["suivre", "escadres", "grand_large", "chantier", "pause"], "Flotte au port à chantier :")
+	p.etat = {}
+	egal(cles.call({"genre": "flotte", "marche": false, "ou": "Port-Royal"}),
+		["suivre", "escadres", "grand_large", "pause"], "Port sans chantier :")
 	egal(cles.call({"genre": "flotte", "marche": true, "ou": ""}),
 		["suivre", "escadres", "grand_large", "halte", "pause"], "Flotte en route :")
 	p.etat = {"capitale": "Paris"}

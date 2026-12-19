@@ -274,7 +274,7 @@ func ordres_directs(a: Dictionary) -> Array:
 		boutons.append(["grand_large", T.grand_large, false, 120.0])
 		if a.get("marche", false):
 			boutons.append(["halte", T.halte_flotte, false, 120.0])
-		elif str(a.get("ou", "")) != "":
+		elif str(etat.get("chantier", "")) != "":
 			boutons.append(["chantier", T.chantier, false, 110.0])
 		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 150.0])
 		return boutons

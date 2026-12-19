@@ -197,6 +197,7 @@ func _rangees_selon_mode() -> void:
 func changer_mode(m: String) -> void:
 	mode = m
 	_vu.clear()
+	alertes = []   # le texte des rangées est remis à zéro : l'alerte se repose au prochain montrer()
 	for cle in boutons:
 		boutons[cle].disabled = not (_actifs.get(cle, false) or ResourceLoader.exists(chemin_ecran(cle, mode)))
 	_rangees_selon_mode()
@@ -231,7 +232,7 @@ func _alerte(a: Array) -> void:
 static func rang_du_camp(couronne: String) -> String:
 	if couronne == "":
 		return T.rang_compagnie
-	return T.rang_republique if couronne == "hol" else T.rang_couronne
+	return T.rang_republique if couronne in preload("res://simulation/couronne.gd").REPUBLIQUES else T.rang_couronne
 
 # 12345.6 -> « 12 346 » (espace fine insécable entre les milliers).
 static func nombre(v) -> String:

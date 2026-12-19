@@ -30,7 +30,8 @@ func _process(_dt: float) -> void:
 		return
 	var monde = pilote.partie.monde
 	var choisi: String = str(scene.pions.choisi) if scene != null and scene.get("pions") != null else ""
-	var cle := [Pauses.cible, pilote.horloge.en_pause, choisi, monde.tick]
+	# Relu une fois par jour de la partie : l'aperçu d'itinéraire coûte.
+	var cle := [Pauses.cible, pilote.horloge.en_pause, choisi, floori(Temps.jour(monde))]
 	if cle != _lu:
 		_lu = cle
 		lire(monde, choisi)

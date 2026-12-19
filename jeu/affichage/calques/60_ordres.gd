@@ -131,9 +131,9 @@ func proposer(id: String, p: Vector2, via := "", relire := false) -> void:
 	else:
 		projet.cible = p
 
-# Ville de « Préparer la marche vers… » pour une armée à l'arrêt (V250 : Paris, ou
-# Rouen depuis Paris) : la capitale du camp, ou celle du pays du contrat d'une
-# compagnie ; rien si l'armée y est déjà ou marche.
+# Ville de « Préparer la marche vers… » pour une armée à l'arrêt (V250 : Paris) :
+# la capitale du camp, ou celle du pays du contrat d'une compagnie ; rien si
+# l'armée y est déjà ou marche.
 func vers_capitale(id: String) -> String:
 	var monde = _monde()
 	if id == "" or Ordres.est_flotte(monde, id) or Lecture.Marche.en_marche(monde, id):
@@ -146,6 +146,15 @@ func vers_capitale(id: String) -> String:
 	if cap == "" or Lecture.lieu(cap).is_empty() or Lecture.Troupes.ou_est(monde, id) == cap:
 		return ""
 	return cap
+
+# Port où la flotte choisie mouille, s'il a un chantier où le joueur peut armer ("" sinon).
+func chantier_ici(id: String) -> String:
+	if id == "" or not Ordres.est_flotte(_monde(), id):
+		return ""
+	var port := str(Lecture.Mer.flotte(_monde(), id).get("port", ""))
+	if port == "" or Lecture.Mer.refus_acheter(_monde(), pilote.joueur, {"port": port, "navires": {"flute": 1}}) != "":
+		return ""
+	return port
 
 func situer(id: String) -> void:
 	var p := Ordres.position(_monde(), id)
@@ -226,8 +235,8 @@ func agir(nom: String) -> void:
 				proposer(id, Lecture.lieu(cap).p)
 		"escadres":
 			scene.ouvrir_ecran("armees")
-			if is_instance_valid(scene.ecran) and scene.ecran.has_method("_ouvrir_flotte"):
-				scene.ecran._ouvrir_flotte(id)
+			if is_instance_valid(scene.ecran) and scene.ecran.has_method("ouvrir_flotte"):
+				scene.ecran.ouvrir_flotte(id)
 		"grand_large":
 			var pf := Ordres.position(_monde(), id)
 			if pf != Vector2.INF:
@@ -236,7 +245,7 @@ func agir(nom: String) -> void:
 		"chantier":
 			# Chantier du port : « Armer des navires » de l'écran Armées (marine.gd:440).
 			scene.ouvrir_ecran("armees")
-			var port := str(Lecture.Mer.flotte(_monde(), id).get("port", ""))
+			var port := chantier_ici(id)
 			if port != "" and is_instance_valid(scene.ecran) and scene.ecran.has_method("ouvrir_chantier"):
 				scene.ecran.ouvrir_chantier([port])
 		"pause":
@@ -310,7 +319,7 @@ func _process(_dt: float) -> void:
 		_survol = _pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
 	panneau.visible = not is_instance_valid(scene.ecran)
 	panneau.montrer(liste, id, projet, {"suivre": suivre, "avertissement": avertissement, "forcee": id != "" and Ordres.forcee(monde, id),
-		"pause": pilote.horloge.en_pause, "capitale": Lecture.lieu(vers_capitale(id)).get("nom", "") if id != "" else "",
+		"pause": pilote.horloge.en_pause, "chantier": chantier_ici(id), "capitale": Lecture.lieu(vers_capitale(id)).get("nom", "") if id != "" else "",
 		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
 	var vu := vue + [id, _survol, projet]
 	if vu != _vu:

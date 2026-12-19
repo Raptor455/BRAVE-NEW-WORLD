@@ -56,6 +56,10 @@ func _flottes(camp: String, armees: Array) -> void:
 	if camp != "" and not Lecture.chantiers_proches(monde(), camp).is_empty():
 		ajouter([TV.armer_titre, "", _ouvrir_armer.bind(camp)])
 
+# Fiche d'une flotte (bouton « Escadres » de la barre de la flotte).
+func ouvrir_flotte(id: String) -> void:
+	_ouvrir_flotte(id)
+
 func _ouvrir_flotte(id: String) -> void:
 	var m = monde()
 	var f: Dictionary = Mer.flotte(m, id)
