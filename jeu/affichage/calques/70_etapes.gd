@@ -12,8 +12,8 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes_outils.gd").T
 
-const CARTOUCHE := Rect2(22, 66, 373, 56)
-const FERMER := Rect2(348, 78, 32, 32)
+const CARTOUCHE := Rect2(22, 104, 373, 56)      # sous les rangées d'entrées de la barre
+const FERMER := Rect2(348, 116, 32, 32)
 const CADRE := Rect2(6, 62, 1588, 832)
 
 var terrain
@@ -52,14 +52,6 @@ func basculer() -> String:
 	actif = not actif
 	queue_redraw()
 	return ""
-
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E and not e.ctrl_pressed \
-			and not (scene != null and is_instance_valid(scene.get("ecran"))):
-		var texte := basculer()
-		if texte != "" and scene != null and scene.get("interface") != null:
-			scene.interface.annoncer(texte)
-		get_viewport().set_input_as_handled()
 
 # Le × du cartouche ferme les étapes.
 func clic(position: Vector2, droit: bool) -> bool:
@@ -120,7 +112,7 @@ func _draw() -> void:
 	var gras := H.police("gras")
 	var titre := H.police("titre")
 	var trans := Transform2D(0, Vector2.ONE * terrain.zoom, 0, terrain.MILIEU - terrain.centre * terrain.zoom)
-	var libres: Array = [Rect2(0, 0, 1600, 82), CARTOUCHE.grow(4), Rect2(1170, 646, 430, 254), Rect2(8, 657, 401, 240)]
+	var libres: Array = [Rect2(0, 0, 1600, 100), CARTOUCHE.grow(4), Rect2(1170, 646, 430, 254), Rect2(8, 657, 401, 240)]
 	for i in anneaux.size():
 		var ligne: PackedVector2Array = trans * anneaux[i]
 		draw_polyline(ligne, Color("27352f8c"), 3.0, true)

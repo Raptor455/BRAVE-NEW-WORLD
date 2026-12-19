@@ -25,9 +25,9 @@ const ENTREES := {
 	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
 	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
-	"etapes": ["Étapes", "E", "ecran", "etapes", "« Carte vivante »"],
+	"etapes": ["Étapes", "E", "outil", "etapes", ""],
 	"batailles": ["Batailles", "B", "scene", "batailles", ""],
-	"relief": ["Relief", "K", "outil", "relief", ""],
+	"relief": ["Relief", "K", "outil", "courbes", ""],
 	"mesure": ["Mesure", "R", "outil", "mesurer", ""],
 	"aide": ["?", "?", "scene", "aide", ""],
 }
