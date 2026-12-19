@@ -8,6 +8,7 @@ extends SceneTree
 # nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
 # guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
 # rencontres:<n>, rapport:<rang> (batailles : registre des combats) ;
+# garnison:<acte> (État-major : entrer, sortir, patrouille, rappeler).
 # edit:<cle>, ville:<id>, lieu:<id>, faim:<id>:<n>, fin (gouvernement).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
@@ -71,6 +72,10 @@ func _process(_dt: float) -> bool:
 						load("res://simulation/bataille.gd").resoudre_rencontre(m, [[a], [x]], ["attaquer", "tenir"])
 					e.rafraichir()
 				"rapport": e.ouvrir(int(g[1]))
+				"garnison":   # garnison:<acte> pour l'armée montrée par l'État-major (entrer, patrouille…)
+					print(_scene.pilote.essayer("garnison", {"armee": e.armee, "acte": g[1]}))
+					_scene.pilote.partie.pas()
+					e.choisir(e.onglet)
 				"edit": e._projet_edit(g[1])        # gouvernement : comparer un édit
 				"ville": e._ouvrir_ville(g[1])      # gouvernement : fiche d'une ville des marchés
 				"lieu":   # gouvernement : fiche d'une ville du royaume

@@ -90,7 +90,9 @@ func test_regence_et_dette() -> void:
 	# La dette du mois sort après la clôture de l'économie : elle prend ce qui reste.
 	var sorti: float = p.monde.etat.economie.mouvements.get("ang", {}).get("sorties", 0.0)
 	var caisse := Economie.caisse(p.monde, "ang")
-	verifier(sorti == 8.0 or (caisse == 0.0 and sorti < 8.0), "Dette payée : %s sorti, %s en caisse" % [sorti, caisse])
+	# Les armées en garnison sont à demi-solde (garnison.gd) : le mois peut finir en excédent,
+	# la sortie compte alors la solde en plus des 8 de la dette.
+	verifier(sorti >= 8.0 or (caisse == 0.0 and sorti < 8.0), "Dette payée : %s sorti, %s en caisse" % [sorti, caisse])
 
 func test_sauvegarde_d_avant_le_branchement() -> void:
 	var a := Partie.new(2)

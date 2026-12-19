@@ -634,7 +634,9 @@ static func _paire(monde, etat: Dictionary, camps: Dictionary, a: String, b: Str
 	if dx * dx + dy * dy >= RAYON_RENCONTRE * RAYON_RENCONTRE:
 		return
 	if camps[a] != camps[b] and Diplomatie.en_guerre_de(monde, camps[a], camps[b]):
-		paires.append([a, b])
+		# Une armée en garnison est à l'abri des murs : un ennemi l'assiège, il ne la rencontre pas.
+		if not Troupes.Garnison.abritee(monde, a) and not Troupes.Garnison.abritee(monde, b):
+			paires.append([a, b])
 
 static func _est_point(v) -> bool:
 	return v is Array and v.size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int)

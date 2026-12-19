@@ -120,7 +120,7 @@ static func budget(monde, camp: String) -> Dictionary:
 		var prix := []
 		for r in a["regiments"]:
 			prix.append(float(Troupes.Regles.type_de(r["type"])["prix"]))
-		armees.append({"prix": prix, "garnison": a["place"]})
+		armees.append({"prix": prix, "garnison": a["place"] or Troupes.Garnison.en_garnison(monde, id)})
 		if String(a.get("general", "")) != "":
 			gages.append(gages_du_general(0))
 	var mult := float(Donnees.lire("puissances")["puissances"][camp].get("revenu_des_villes", 1.0))

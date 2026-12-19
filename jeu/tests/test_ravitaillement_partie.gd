@@ -70,6 +70,7 @@ func test_hors_de_ses_terres_l_armee_fond() -> void:
 func test_regain_chez_soi() -> void:
 	var p := Partie.new(1)
 	var sully := _armee_de(p, "Sully")
+	Troupes.armee(p.monde, sully).erase("garnison")   # chez soi, hors des murs (1,2 % en garnison)
 	var plein := Troupes.effectif(p.monde, sully)
 	Troupes.pertes(p.monde, sully, plein * 0.1)
 	var avant := Troupes.effectif(p.monde, sully)
