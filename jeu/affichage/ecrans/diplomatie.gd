@@ -196,8 +196,8 @@ func _commerce(moi: String, nom: String) -> Array:
 	elif t != null:
 		var f := L.fiche_cour(monde(), moi, choisie)
 		for x in f.lignes:
-			if x[0] in [C.traite_en_cours, C.reglement]:
-				lignes.append(["%s : %s" % [x[0], x[1]], "", null, ENCRE])
+			if x[0] in [C.traite_en_cours, C.reglement] or String(x[0]).begins_with(C.livraison_recue.get_slice("%", 0)):
+				lignes.append(["%s : %s" % [x[0], x[1]], "", null, ROUGE if x[2] and x[0] not in [C.traite_en_cours, C.reglement] else ENCRE])
 		lignes.append([C.denoncer, C.denoncer_aide, _signer.bind("denoncer_traite", {"par": moi, "avec": choisie}), ROUGE])
 	else:
 		lignes.append([C.duree % _mois, "", _changer_duree])

@@ -87,7 +87,8 @@ func test_mois_de_marche() -> void:
 			avant = registres.get(w.mois_precedent, {})
 			verifier(not avant.is_empty(), c.nom + " : mois précédent introuvable")
 		var R := Marches.calcul(int(w.jour), villes, w.get("liaisons", []), avant, PUISSANCES,
-			{"guerres": w.get("guerres", []), "allies": w.get("allies", []), "embargos": w.get("embargos", [])})
+			{"guerres": w.get("guerres", []), "allies": w.get("allies", []), "embargos": w.get("embargos", []),
+			"traites": w.get("traites", {})})
 		registres[c.nom] = R
 		for id in c.attendu.villes:
 			_comparer(R.villes.get(id), c.attendu.villes[id], "%s · %s" % [c.nom, id])
@@ -95,6 +96,7 @@ func test_mois_de_marche() -> void:
 			_comparer(R.pays.get(s), c.attendu.pays[s], "%s · %s" % [c.nom, s])
 		_comparer(R.liens, c.attendu.liens, c.nom + " · échanges")
 		_comparer(R.choix, c.attendu.choix, c.nom + " · choix")
+		_comparer(R.contrats, c.attendu.contrats, c.nom + " · livraisons des traités")
 		egal(R.villes.size(), c.attendu.villes.size(), c.nom + " : villes réglées")
 
 func test_decisions() -> void:

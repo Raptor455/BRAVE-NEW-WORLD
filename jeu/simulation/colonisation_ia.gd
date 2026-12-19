@@ -12,15 +12,17 @@ const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Regles = preload("res://simulation/colonisation_regles.gd")
+const Grille = preload("res://simulation/mer_grille.gd")
 
 const SITE_MAX := 120.0
 const EXPLO_DELAI := 720
 const FORT_PRES := 30.0
 const FORT_ECART := 25.0
 const SANS_SITE := 180
-# Explorateurs de l'ordinateur : coupés. Même après le correctif des rencontres, une troupe
-# toujours en marche coûte encore environ 1 s de calcul par an de partie sans écran
-# (marche, lignes), et le test d'un an doit tenir en 3 s.
+# Explorateurs de l'ordinateur en troupe sur la carte : coupés. Même après le correctif des
+# rencontres, une troupe toujours en marche coûte encore environ 1 s de calcul par an de
+# partie sans écran (marche, lignes), et le test d'un an doit tenir en 3 s. L'ordinateur
+# explore à la place avec un éclaireur sans troupe (plus bas, « jour »).
 const EXPLORATEURS := false
 
 static func mois(monde) -> void:
@@ -148,9 +150,63 @@ static func _lever(monde, camp: String, ports: Array, n_colons: int, n_explo: in
 			Colonisation.lever(monde, camp, d)
 		return
 	d.type = "explorateurs"
-	if EXPLORATEURS and g >= 350 and n_explo == 0 and jour >= int(ia.get(camp + ":explo", 0)) and Colonisation.refus_lever(monde, camp, d) == "":
-		Colonisation.lever(monde, camp, d)
-		ia[camp + ":explo"] = jour + EXPLO_DELAI
+	if g >= 350 and n_explo == 0 and not ia.has(camp + ":eclaireur") and jour >= int(ia.get(camp + ":explo", 0)) \
+			and Colonisation.refus_lever(monde, camp, d) == "":
+		if EXPLORATEURS:
+			Colonisation.lever(monde, camp, d)
+			ia[camp + ":explo"] = jour + EXPLO_DELAI
+		elif Economie.payer(monde, camp, float(Troupes.Regles.type_de("explorateurs").prix)):
+			ia[camp + ":explo"] = jour + EXPLO_DELAI
+			var l := Carte.lieu(d.lieu)
+			ia[camp + ":eclaireur"] = {"x": float(l.x), "y": float(l.y), "pret": jour}
+
+# ---- Explorateurs de l'ordinateur, sans troupe sur la carte (V250, bloc 125) ----
+# Une troupe toujours en marche coûte cher à suivre ; l'ordinateur explore donc par sauts :
+# tous les cinq jours, son éclaireur va vers l'inconnu le plus proche (60 ou 110 km, sinon
+# 170 ou 230 km), par terre seulement, au pas des civils (20 km par jour), et voit à 60 km
+# au milieu et au bout du saut. Plus d'inconnu à sa portée : il rentre ; un autre part au
+# plus tôt deux ans après le premier. Sans hasard.
+const ECLAIREUR_PAS := 5
+const ECLAIREUR_KM_JOUR := 20.0
+
+static func jour(monde) -> void:
+	var jour_ := int(Temps.jour(monde))
+	if jour_ % ECLAIREUR_PAS != 0:
+		return
+	var ia: Dictionary = monde.etat.colonisation.ia
+	for camp in Diplomatie.COURONNES:
+		var cle: String = camp + ":eclaireur"
+		if not ia.has(cle) or jour_ < int(ia[cle].pret):
+			continue
+		if Diplomatie.joue_par_un_joueur(monde.etat.diplomatie, camp):
+			ia.erase(cle)
+			continue
+		var e: Dictionary = ia[cle]
+		var but := saut_d_eclaireur(monde, camp, e.x, e.y, jour_)
+		if but.is_empty():
+			ia.erase(cle)
+			continue
+		var Ex = monde.DOMAINES["exploration"]
+		var vue: float = Ex.PORTEE.explorateurs
+		Ex.decouvrir(monde, camp, (e.x + but[0]) * 0.5, (e.y + but[1]) * 0.5, vue)
+		Ex.decouvrir(monde, camp, but[0], but[1], vue)
+		var km := Vector2(but[0] - e.x, but[1] - e.y).length()
+		ia[cle] = {"x": but[0], "y": but[1], "pret": jour_ + maxi(ECLAIREUR_PAS, ceili(km / ECLAIREUR_KM_JOUR))}
+
+# Le point inconnu le plus proche que l'éclaireur atteint par terre, [x, y], ou [].
+static func saut_d_eclaireur(monde, camp: String, x: float, y: float, jour_: int) -> Array:
+	var Ex = monde.DOMAINES["exploration"]
+	var Ma = monde.DOMAINES["marche"]
+	for r in Colonisation.PAS_EXPLORATION:
+		for q in 24:
+			var an := (q + float((jour_ * 7 + camp.hash()) % 24) * 0.9 / 24.0) / 24.0 * TAU
+			var bx: float = x + cos(an) * r
+			var by: float = y + sin(an) * r
+			if Ex.connue(monde, camp, bx, by) or not Colonisation.en_amerique(bx, by) or Grille.en_mer(bx, by):
+				continue
+			if not Ma.mer_entre(x, y, bx, by, true, false):
+				return [bx, by]
+	return []
 
 # Une armée de campagne arrêtée à 30 km d'un établissement sans fort à 25 km bâtit un blockhaus.
 static func _fort(monde, camp: String, armee: String, villages: Array) -> void:
