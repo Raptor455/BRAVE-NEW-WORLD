@@ -34,7 +34,9 @@ const T := {
 		["Les fenêtres", [
 			["G", "Compagnie ou gouvernement"],
 			["D", "Diplomatie"],
-			["N  F10", "Armées et revue des régiments"],
+			["N", "Armées et revue des régiments"],
+			["F10", "État-major : régiments, officiers, transferts, recrues"],
+			["W", "Missions du général"],
 			["U", "Journal et dépêches"],
 			["F3", "Buts et échéances"],
 			["F1", "Livre de campagne"],

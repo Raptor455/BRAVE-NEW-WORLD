@@ -23,7 +23,7 @@ const T := {
 	"diplomatie": "Diplomatie",
 	"diplomatie_aide": "Diplomatie (D) : bientôt",
 	"armees": "Armées",
-	"armees_aide": "État-major (F10) : bientôt",
+	"armees_aide": "Armées (N) ; État-major de l'armée choisie : F10",
 	"journal": "Journal",
 	"journal_aide": "Journal et dépêches (U)",
 	"menu_aide": "Menu (Échap) : sauvegarder, charger, colonies, nations, commerce, quitter",
