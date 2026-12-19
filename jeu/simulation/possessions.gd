@@ -50,7 +50,9 @@ static func en_amerique(id: String) -> bool:
 # Fiche d'une ville (copie) ; valeurs de départ si elle n'a encore rien vécu.
 static func fiche(monde, id: String) -> Dictionary:
 	var f: Dictionary = _etat(monde).get(id, {})
-	return {"statut": f.get("statut", "direct"), "liberte": int(f.get("liberte", DEPART)), "rupture": int(f.get("rupture", 0)),
+	if f.get("camp", "") != Economie.maitre(monde, id):
+		f = {}   # ville prise : le nouveau maître repart de l'institution ordinaire
+	return {"camp": Economie.maitre(monde, id), "statut": f.get("statut", "direct"), "liberte": int(f.get("liberte", DEPART)), "rupture": int(f.get("rupture", 0)),
 		"foire": int(f.get("foire", 0)), "independante": bool(f.get("independante", false))}
 
 static func _ecrire(monde, id: String, f: Dictionary) -> void:
@@ -58,7 +60,7 @@ static func _ecrire(monde, id: String, f: Dictionary) -> void:
 
 # Part de la production exportable que la couronne tire de la ville (1 hors statut).
 static func part(monde, id: String) -> float:
-	if not _etat(monde).has(id):
+	if not _etat(monde).has(id) or _etat(monde)[id].get("camp", "") != Economie.maitre(monde, id):
 		return 1.0
 	var f := fiche(monde, id)
 	if f.independante or f.rupture > 0:
@@ -78,15 +80,16 @@ static func villes(monde, camp: String) -> Array:
 		return ra > rb if ra != rb else a.nom < b.nom)
 	return o
 
-# Au mois, pour les couronnes tenues par un joueur.
+# Au mois, pour les couronnes tenues par un joueur, et pour les villes déjà suivies
+# d'une couronne rendue à l'ordinateur (un soulèvement en cours va à son terme).
 static func mois(monde) -> void:
 	var e: Dictionary = monde.etat.diplomatie
 	var m := _mois_courant(monde)
 	for camp in Diplomatie.COURONNES:
-		if not Diplomatie.joue_par_un_joueur(e, camp):
-			continue
+		var joue := Diplomatie.joue_par_un_joueur(e, camp)
 		for v in villes(monde, camp):
-			_mois_ville(monde, camp, v.id, m)
+			if joue or _etat(monde).has(v.id):
+				_mois_ville(monde, camp, v.id, m)
 
 static func _mois_ville(monde, camp: String, id: String, m: int) -> void:
 	var f := fiche(monde, id)

@@ -579,7 +579,8 @@ static func refus_lever(monde, camp: String, d: Dictionary) -> String:
 	if not type in TYPES_SANS_COMBAT:
 		return TEXTES.refus_type
 	var l := Carte.lieu(lieu)
-	if not Diplomatie.COURONNES.has(camp) or Troupes.maitre(monde, lieu) != camp or not bool(l.get("port", false)):
+	if not Diplomatie.COURONNES.has(camp) or Troupes.maitre(monde, lieu) != camp or not bool(l.get("port", false)) \
+			or Possessions.fiche(monde, lieu).independante:
 		return TEXTES.refus_port
 	if type == "explorateurs" and not en_amerique(l.x, l.y):
 		return TEXTES.refus_amerique_explo
@@ -863,7 +864,8 @@ static func _depots(monde) -> void:
 	var Rv = monde.DOMAINES["ravitaillement"]
 	for id in _tries(fo):
 		var f: Dictionary = fo[id]
-		Ex.decouvrir(monde, f.camp, f.x, f.y, float(Regles.FORTS[f.niveau].vue))
+		if int(Temps.jour(monde)) % 10 == 0:   # le fort ne bouge pas : sa vue se refait tous les dix jours
+			Ex.decouvrir(monde, f.camp, f.x, f.y, float(Regles.FORTS[f.niveau].vue))
 		for a in _armees_pres(monde, f.x, f.y, DEPOT):
 			if f.vivres <= 1.0 or a.camp != f.camp or sans_combat(monde, a.id):
 				continue

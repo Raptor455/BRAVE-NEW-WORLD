@@ -318,6 +318,9 @@ func test_statut_des_possessions() -> void:
 	verifier(P.fiche(p.monde, "veracruz").independante, "Sécession : %s" % str(P.fiche(p.monde, "veracruz")))
 	egal(ordre.call({"lieu": "veracruz", "acte": "foire"}), P.TEXTES.refus_independante, "Plus d'acte :")
 	# l'ordinateur ne gère pas ce statut
+	egal(ordre.call({"lieu": "veracruz", "acte": "foire"}), P.TEXTES.refus_independante, "Toujours indépendante :")
+	p.monde.DOMAINES["carte"].ceder(p.monde, "veracruz", "fra")
+	egal(P.part(p.monde, "veracruz"), 1.0, "Ville prise : le nouveau maître repart à zéro :")
 	var por: String = P.villes(p.monde, "por")[0].id
 	verifier(not p.monde.etat.colonisation.possessions.has(por), "Couronne jouée seulement")
 

@@ -401,6 +401,7 @@ const TEXTES := {
 	"refus_glaces": "Port pris par les glaces jusqu'au printemps",
 	"refus_en_route": "Un navire de ce port est déjà en route",
 	"refus_vide": "Le magasin est vide",
+	"refus_soulevement": "La ville soulevée n'envoie plus rien",
 	"refus_sans_port": "Aucun port d'Europe pour recevoir le navire",
 }
 
@@ -578,6 +579,8 @@ static func refus_expedier(monde, camp: String, d: Dictionary) -> String:
 		return TEXTES.refus_en_route
 	if _maison(monde, camp, l) == "":
 		return TEXTES.refus_sans_port
+	if Possessions.part(monde, d.lieu) <= 0.0:
+		return TEXTES.refus_soulevement
 	var st: Dictionary = e.stocks.get(d.lieu, {})
 	var m := Donnees.lire("marchandises")
 	for g in VENDUES:
@@ -679,8 +682,9 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		var st: Dictionary = e.stocks.get_or_add(id, {})
 		var c := climat_par_latitude(float(l.lat))
 		var p := production(m, int(l.taille), c.kg, c.bi, float(l.lat), bool(l.port), _km_mine(m, l))
+		var part := Possessions.part(monde, id)   # institution de la ville (possessions)
 		for g in p:
-			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607))
+			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607 * part))
 		if besoin(int(l.taille), st):
 			e.fournies[id] = floor(jour)
 	_traite(monde, e, m)
@@ -794,13 +798,6 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array, s
 				exp.erase(g)
 		for g in exp:
 			ajouter(st, g, -exp[g])
-		# Institution de la ville (possessions) : la colonie garde ou envoie davantage.
-		var part := Possessions.part(monde, id)
-		if part != 1.0:
-			for g in exp.keys():
-				exp[g] = floor(exp[g] * part * 10.0) / 10.0
-				if exp[g] <= 0.0:
-					exp.erase(g)
 		_partir(monde, e, camp, "mer", id, maison, exp, 0.0, id, float(l.lat), hiver)
 		_avis(monde, camp, TEXTES.navire % [l.nom, Carte.lieu(maison).nom, roundi(valeur(m, e.marche, exp))])
 

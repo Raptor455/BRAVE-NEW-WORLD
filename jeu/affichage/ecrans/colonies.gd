@@ -164,6 +164,8 @@ func _detail_ville(id: String) -> Array:
 		TX.institution % [Possessions.STATUTS[f.statut], roundi(Possessions.part(m, id) * 100.0)],
 		[TX.contestation % f.liberte, "", null, ENCRE, 16], [TX.effets, "", null, Color(ENCRE, 0.7), 16]]
 	for k in ["direct", "assemblee", "compagnie", "foire", "amnistie"]:
+		if k == f.statut or (k == "amnistie" and f.rupture == 0):
+			continue   # seuls les gestes possibles
 		l.append(_geste(TX.actes[k] % Possessions.COUTS[k], "possession", {"lieu": id, "acte": k}))
 	return l
 

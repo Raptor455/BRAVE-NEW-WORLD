@@ -53,7 +53,8 @@ static func mois(monde) -> void:
 		for id in colons:
 			_colons(monde, camp, id)
 		for id in explorateurs:
-			if not Colonisation.explore(monde, id) and not monde.DOMAINES["marche"].en_marche(monde, id):
+			if not Colonisation.explore(monde, id) and not monde.DOMAINES["marche"].en_marche(monde, id) \
+					and monde.DOMAINES["mer"].a_bord(monde, id) == "":
 				Colonisation.explorer(monde, id, true)
 		_lever(monde, camp, ports, colons.size(), explorateurs.size(), villages.size())
 
