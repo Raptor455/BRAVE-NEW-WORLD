@@ -139,6 +139,7 @@ func test_liste_et_bandeau_v250() -> void:
 	var a: Dictionary = e.liste[0]
 	verifier(str(a.planche).begins_with("emp-"), "Le médaillon porte la figurine du premier rang : %s" % a.planche)
 	egal(a.marche, false, "À l'arrêt au départ :")
+	verifier(str(a.chef) != "" and str(a.chef) != a.nom, "Le bandeau montre le portrait du capitaine : %s" % a.chef)
 	var c := _calque(e)
 	c.terrain.situer(Vector2.ZERO, 1.0)
 	c.choisir_dans_liste(a.id)

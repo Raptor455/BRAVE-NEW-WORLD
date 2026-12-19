@@ -11,6 +11,7 @@ signal action(nom: String)   # confirmer, annuler, forcee, halte, suivre, etat, 
 const T = preload("res://affichage/textes_ordres.gd").T
 const Interface = preload("res://affichage/interface.gd")
 const Revue = preload("res://affichage/ecrans/revue_regiments.gd")
+const Portraits = preload("res://affichage/portraits.gd")
 
 const NUIT := Color("09171f")
 const FOND := Color("0d202afa")
@@ -207,9 +208,16 @@ func _consigne(police: Font, a: Dictionary) -> void:
 	_mot(police, Vector2(r.get_center().x - minf(l, r.size.x - 40) / 2.0, r.position.y + 29), texte, 16, IVOIRE, r.size.x - 40)
 	var boutons := ordres_directs(a)
 	var x := r.position.x + 14.0
+	# Portrait gravé du chef (portraits120.gd de l'ancien jeu), en médaillon à gauche.
+	var im: Texture2D = Portraits.texture(str(a.chef), str(a.get("pays", ""))) if str(a.get("chef", "")) != "" else null
+	if im != null:
+		var c := r.position + Vector2(48, 47)
+		draw_circle(c, 33, Color("ac8857"))
+		draw_texture_rect(im, Rect2(c - Vector2(31, 31), Vector2(62, 62)), false)
+		x += 80.0
 	for b in boutons:
 		_bouton(police, Rect2(x, r.position.y + 44, b[3], 38), b[0], b[1], b[2], 13)
-		x += b[3] + 8.0
+		x += b[3] + 6.0
 
 func consigne(a: Dictionary) -> String:
 	return T.consigne_marche % a.vers if a.get("marche", false) and a.vers != "" else T.consigne % a.nom
@@ -217,14 +225,14 @@ func consigne(a: Dictionary) -> String:
 # [clé, texte, allumé, largeur] des ordres directs de l'armée ou de la flotte choisie.
 func ordres_directs(a: Dictionary) -> Array:
 	var forcee := bool(etat.get("forcee", false))
-	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false)), 120.0]]
+	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false)), 110.0]]
 	if a.genre == "armee":
-		boutons.append(["etat", T.etat, forcee, 112.0])
+		boutons.append(["etat", T.etat, forcee, 100.0])
 	if a.get("marche", false):
 		if a.genre == "armee":
-			boutons.append(["halte", T.halte, false, 112.0])
-			boutons.append(["forcee", T.normale if forcee else T.forcee, false, 168.0])
-		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 196.0])
+			boutons.append(["halte", T.halte, false, 100.0])
+			boutons.append(["forcee", T.normale if forcee else T.forcee, false, 160.0])
+		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 150.0])
 	return boutons
 
 func _cadre(r: Rect2, cle: String) -> void:

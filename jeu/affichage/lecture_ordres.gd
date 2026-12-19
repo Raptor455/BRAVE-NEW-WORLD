@@ -13,8 +13,9 @@ const T = preload("res://affichage/textes_ordres.gd").T
 const Armees = preload("res://affichage/lecture_armees.gd")
 
 # Armées de campagne puis flottes du camp :
-# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord, planche, marche}] (vivres -1 : inconnu ;
-# planche : la figurine du premier rang, préfixe compris, comme sur la carte).
+# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord, planche, marche, chef, pays}] (vivres -1 : inconnu ;
+# planche : la figurine du premier rang, préfixe compris, comme sur la carte ;
+# chef : le général, ou le capitaine d'une compagnie, dont le bandeau montre le portrait).
 static func liste(monde, camp: String) -> Array:
 	var r := []
 	if camp == "":
@@ -29,7 +30,8 @@ static func liste(monde, camp: String) -> Array:
 			"hommes": a.hommes, "ou": a.ou, "vers": vers, "detail": T.regiments % a.regiments.size(),
 			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1],
 			"planche": str(Armees.PREFIXES.get(camp, "emp-")) + str(Armees.rangs(a.regiments)[0]),
-			"marche": Marche.en_marche(monde, a.id)})
+			"marche": Marche.en_marche(monde, a.id), "pays": camp,
+			"chef": str(compagnie.get("capitaine", "")) if not compagnie.is_empty() else (a.general if a.general != "" else a.nom)})
 	for f in Lecture.flottes(monde):
 		if f.camp == camp:
 			r.append({"id": f.id, "genre": "flotte", "nom": f.nom, "hommes": f.troupes,
