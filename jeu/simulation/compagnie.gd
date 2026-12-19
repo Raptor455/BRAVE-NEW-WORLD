@@ -21,6 +21,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Economie = preload("res://simulation/economie.gd")
+const Ravitaillement = preload("res://simulation/ravitaillement.gd")
 
 const TYPE := "cfranche"
 const VOISINS_KM := 300.0
@@ -30,6 +31,25 @@ const JOURNAL_MAX := 60
 # L'ancien jeu rallie 12 hommes ; les troupes dissolvent un régiment sous 10 % de son
 # plein (12 sur 120) : à 12, la moindre perte la disperserait de nouveau chaque jour.
 const RALLIEMENT_HOMMES := 18
+# Intendance (bloc 233, cfBuy) : 7 jours de vivres par régiment, au prix des
+# provisions locales de l'ancien jeu, tant que les bagages en ont la place.
+const CAPITAINE := "Gabriel de Vaux"
+const AGE_CAPITAINE := 30
+const AGES := [18, 60]
+const ANNEE := Temps.JOURS_PAR_AN
+# Maison du capitaine (bloc 195, maisons5 ; bloc 199, création) : nom, devise, origine.
+# Origines gardées, adaptées aux règles portées ; « Aventurier colonial » (rang de
+# navigation) et « Héritier ruiné » (titre et dette) attendent leurs règles.
+const MAISON := "de Vaux"
+const DEVISE := "Tenir parole"
+const ORIGINES := [
+	["Soldat de fortune", "Deux points d'expérience au départ."],
+	["Petite noblesse", "Un appui à la cour du lieu de départ."],
+	["Maison marchande", "20 or de plus dans la caisse."],
+	["Famille exilée", "Deux appuis en France, ou en Angleterre si l'on part de France ; aucun au pays de départ."],
+]
+const VIVRES_JOURS := 7
+const VIVRES_PRIX := 7
 
 const TEXTES := {
 	"quartiers": "Quartiers à %s.",
@@ -43,6 +63,11 @@ const TEXTES := {
 	"officier": "%s rejoint la compagnie.",
 	"parti": "%s a quitté votre service.",
 	"disperse": "La compagnie est dispersée. Quelques fidèles attendent à %s.",
+	"ralliee": "%d fidèles se rassemblent à %s.",
+	"vivres": "Ravitaillement à %s : %d or.",
+	"capitaine": "%s, %d ans",
+	"maison": "Maison %s · « %s » · %s",
+	"faits": "%d victoires · %d défaites · %d places prises",
 	"titre_ble": "Convoi de grain vers %s",
 	"titre_garde": "Garde à %s",
 	"titre_liaison": "Auprès de %s",
@@ -71,16 +96,57 @@ static func de_joueur(monde, joueur: String) -> String:
 	return ""
 
 # Crée la compagnie et sa troupe de 36 hommes (commandes/creer_compagnie.gd).
-static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String) -> String:
+# Le capitaine (bloc 233, cfPatron, cfAge) : son nom et son jour de naissance.
+# maison : {nom, devise, origine (indice dans ORIGINES), enfants (0, 1 ou 3)}, tout facultatif.
+static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String,
+		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}) -> String:
 	var id: String = monde.nouvel_id("c")
 	var d := Regles.DEPART
 	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
+		"capitaine": capitaine, "naissance": int(Temps.jour(monde)) - age * ANNEE,
+		"maison": str(maison.get("nom", MAISON)), "devise": str(maison.get("devise", DEVISE)),
+		"souche": int(maison.get("origine", 0)), "enfants": int(maison.get("enfants", 1)),
+		"victoires": 0, "defaites": 0, "prises": 0,
 		"origine": lieu, "armee": "", "renom": d.renom, "experience": 0, "points": 1,
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
 	_lever(monde, id, lieu, d.hommes)
 	Economie.encaisser(monde, id, d.or)
+	_origine(monde, id, maison)
+	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
+
+static func _origine(monde, id: String, maison: Dictionary) -> void:
+	var c := fiche(monde, id)
+	var pays := Troupes.maitre(monde, c.lieu)
+	match int(maison.get("origine", 0)):
+		0:
+			var x := Regles.apprendre(c.experience, c.points, 2)
+			c.experience = x.experience
+			c.points = x.points
+		1:
+			if Diplomatie.COURONNES.has(pays):
+				c.appuis[pays] = 1
+		2:
+			Economie.encaisser(monde, id, 20)
+		3:
+			c.appuis["ang" if pays == "fra" else "fra"] = 2
+
+# Faits d'armes (bloc 188, carrière) : appelés par la bataille et les sièges.
+static func noter_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
+	for id in compagnies(monde):
+		var c := fiche(monde, id)
+		if c.armee in vainqueurs:
+			c["victoires"] = int(c.get("victoires", 0)) + 1
+		elif c.armee in vaincus:
+			c["defaites"] = int(c.get("defaites", 0)) + 1
+
+# Une place prise par camp : comptée aux compagnies de ce camp, ou sous contrat avec lui, présentes.
+static func noter_prise(monde, lieu: String, camp: String) -> void:
+	for id in compagnies(monde):
+		var du_camp: bool = id == camp or str(fiche(monde, id).contrat.get("pays", "")) == camp
+		if du_camp and not dispersee(monde, id) and ici(monde, id) == lieu:
+			fiche(monde, id)["prises"] = int(fiche(monde, id).get("prises", 0)) + 1
 
 static func _lever(monde, id: String, lieu: String, hommes: float) -> void:
 	var c := fiche(monde, id)
@@ -100,13 +166,11 @@ static func pas(monde) -> void:
 
 static func _journee(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
-	if Troupes.armee(monde, c.armee).is_empty():
-		# Dispersée : quelques fidèles au lieu de levée, renom perdu (bloc 233, relever).
-		if not c.contrat.is_empty():
-			_regler(monde, id, false, Regles.TEXTES.objectif)
-		_lever(monde, id, c.origine, maxi(Regles.RALLIEMENT.hommes, RALLIEMENT_HOMMES))
-		c.renom = 0
-		_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
+	if dispersee(monde, id):
+		# Dispersée : le contrat échoue, le renom est perdu ; quelques fidèles attendent
+		# au lieu de levée que le joueur les rallie (bloc 233, relever / cfRally).
+		_disperser(monde, id)
+		return
 	c.lieu = Troupes.ou_est(monde, c.armee)
 	if jour % Regles.JOURS_PAIE == 0:
 		_paie(monde, id, jour)
@@ -270,6 +334,59 @@ static func engager(monde, id: String, cle: String) -> void:
 	c.officiers.append([cle, float(Regles.FIDELITE_DEPART)])
 	_noter(monde, id, TEXTES.officier % Regles.OFFICIERS[cle].nom)
 
+# Sanctions de la dispersion, une seule fois : contrat échoué, renom perdu.
+static func _disperser(monde, id: String) -> void:
+	var c := fiche(monde, id)
+	if c.armee == "":
+		return
+	if not c.contrat.is_empty():
+		_regler(monde, id, false, Regles.TEXTES.objectif)
+	c.armee = ""
+	c.renom = 0
+	_noter(monde, id, TEXTES.disperse % Carte.lieu(c.origine).get("nom", c.origine))
+
+static func dispersee(monde, id: String) -> bool:
+	return Troupes.armee(monde, str(fiche(monde, id).get("armee", ""))).is_empty()
+
+# Rassemble les fidèles au lieu de levée (commandes/rallier.gd).
+static func rallier(monde, id: String) -> void:
+	_disperser(monde, id)   # ralliée avant le relevé du jour : la sanction tombe quand même
+	var c := fiche(monde, id)
+	var hommes := maxi(Regles.RALLIEMENT.hommes, RALLIEMENT_HOMMES)
+	_lever(monde, id, c.origine, hommes)
+	c.lieu = c.origine
+	_noter(monde, id, TEXTES.ralliee % [hommes, Carte.lieu(c.origine).get("nom", c.origine)])
+
+# Rations qu'un achat ajouterait aux bagages (0 : plus de place).
+static func vivres_achetables(monde, id: String) -> float:
+	var a: String = fiche(monde, id).get("armee", "")
+	var n: int = Troupes.armee(monde, a).get("regiments", []).size()
+	var place := Ravitaillement.capacite(n, Ravitaillement.bagages(monde, a)) - Ravitaillement.vivres(monde, a)
+	return clampf(place, 0.0, float(VIVRES_JOURS * n))
+
+# Prix d'un achat : 7 or pour 7 jours, au prorata de la place libre (1 or au moins).
+static func prix_vivres(monde, id: String) -> int:
+	var n: int = Troupes.armee(monde, str(fiche(monde, id).get("armee", ""))).get("regiments", []).size()
+	if n == 0:
+		return VIVRES_PRIX
+	return maxi(1, ceili(VIVRES_PRIX * vivres_achetables(monde, id) / float(VIVRES_JOURS * n) - 0.0001))
+
+static func acheter_vivres(monde, id: String) -> void:
+	var c := fiche(monde, id)
+	var prix := prix_vivres(monde, id)
+	Ravitaillement.recevoir(monde, c.armee, vivres_achetables(monde, id))
+	Economie.payer(monde, id, prix)
+	_noter(monde, id, TEXTES.vivres % [Carte.lieu(c.lieu).get("nom", c.lieu), prix])
+
+# Lieu que vise le contrat en cours : la ville, ou celle où se tient le général ("" sans cible).
+static func objectif(monde, id: String) -> String:
+	var j: Dictionary = fiche(monde, id).get("contrat", {})
+	if j.is_empty():
+		return ""
+	if j.general == "":
+		return j.ville
+	return Troupes.ou_est(monde, j.general) if not Troupes.armee(monde, j.general).is_empty() else ""
+
 static func _noter(monde, id: String, texte: String) -> void:
 	var j: Array = fiche(monde, id).journal
 	j.push_front([int(Temps.jour(monde)), texte])
@@ -293,4 +410,11 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
 		"renom": c.renom,
+		"capitaine": TEXTES.capitaine % [c.get("capitaine", CAPITAINE), age_capitaine(monde, id)],
+		"maison": TEXTES.maison % [c.get("maison", MAISON), c.get("devise", DEVISE), ORIGINES[int(c.get("souche", 0))][0]],
+		"faits": TEXTES.faits % [int(c.get("victoires", 0)), int(c.get("defaites", 0)), int(c.get("prises", 0))],
 	}
+
+static func age_capitaine(monde, id: String) -> int:
+	var c := fiche(monde, id)
+	return floori((Temps.jour(monde) - float(c.get("naissance", -AGE_CAPITAINE * ANNEE))) / ANNEE)

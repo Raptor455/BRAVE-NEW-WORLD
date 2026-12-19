@@ -47,6 +47,14 @@ static func appliquer_ecran() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if jeu("plein_ecran")
 		else DisplayServer.WINDOW_MODE_WINDOWED)
 
+# Drapeaux du joueur (par exemple le livre déjà ouvert au premier lancement).
+static func drapeau(cle: String) -> bool:
+	return bool(_lire().get_value("drapeaux", cle, false))
+
+static func lever(cle: String) -> void:
+	_lire().set_value("drapeaux", cle, true)
+	_cfg.save(fichier)
+
 # Pour les tests : relire depuis un autre fichier.
 static func oublier(autre := "user://reglages.cfg") -> void:
 	fichier = autre

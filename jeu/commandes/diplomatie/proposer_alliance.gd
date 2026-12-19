@@ -16,6 +16,8 @@ static func refus(monde, c):
 		return T.DEJA_ALLIES
 	if rel == "guerre":
 		return T.EN_GUERRE_AVEC
+	if D.Cours.neutre(monde.etat.diplomatie, c.donnees.par, c.donnees.a):
+		return T.NEUTRALITE
 	return ""
 
 static func executer(monde, c) -> void:
@@ -23,8 +25,11 @@ static func executer(monde, c) -> void:
 	var a: String = c.donnees.par
 	var b: String = c.donnees.a
 	C.marquer_delai(e, a, b)
-	var regard := D.regard_cour(b, a, {"relation": D.relation(e, a, b), "forces": {a: 1, b: 1},
-		"traite": "", "ferme": false, "expansion": 0.0})
+	if D.joue_par_un_joueur(e, b):
+		D.Cours.proposer_au_joueur(e, a, b, "allie")
+		e.reponses[a] = T.PROPOSITION_ENVOYEE
+		return
+	var regard := D.Cours.regard(monde, D, b, a)
 	if D.accepte_alliance(e, b, a, regard):
 		D.allier(e, a, b)
 		e.reponses[a] = ""

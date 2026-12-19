@@ -139,6 +139,15 @@ func ouvrir_ecran(nom: String) -> void:
 		ecran.ouvrir.connect(ouvrir_ecran, CONNECT_DEFERRED)
 	calque.add_child(ecran)
 
+# État-major (F10) ou missions (W) de l'armée choisie sur la carte (V250).
+func etat_major(onglet: String) -> void:
+	if not (is_instance_valid(ecran) and ecran.has_method("choisir") and "armee" in ecran):
+		ouvrir_ecran("etat_major")
+	if is_instance_valid(ecran) and ecran.has_method("choisir"):
+		if pions.choisi != "":
+			ecran.armee = pions.choisi
+		ecran.choisir(onglet)
+
 # Une bataille qui s'ouvre : celle du joueur s'affiche, les autres s'annoncent (B).
 func _nouvelles_batailles(monde, camp: String) -> void:
 	for e in Lecture.batailles(monde):
@@ -192,7 +201,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_A: agir("europe")
 			KEY_G: agir("gouvernement")
 			KEY_D: agir("diplomatie")
-			KEY_F10, KEY_N: agir("armees")
+			KEY_N: agir("armees")
+			KEY_F10: etat_major("regiments")
+			KEY_W: etat_major("missions")
 			KEY_U: agir("journal")
 			KEY_B: ouvrir_bataille()
 			KEY_M: agir("vues")
@@ -203,7 +214,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				else:
 					agir("menu")
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		terrain.pointer(e.position, 1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+		# Pas de 1,25 par cran, modulé par le pavé tactile (factor), comme l'ancien jeu.
+		var crans: float = e.factor if e.factor > 0.0 else 1.0
+		terrain.pointer(e.position, pow(1.25, crans if e.button_index == MOUSE_BUTTON_WHEEL_UP else -crans))
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE:
+		_glisse = e.pressed     # le bouton central glisse la carte, sans jamais cliquer
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_glisse = e.pressed
 		if e.pressed:
