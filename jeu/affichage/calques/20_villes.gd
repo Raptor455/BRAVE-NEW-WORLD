@@ -9,6 +9,7 @@ extends Node2D
 const Lieux = preload("res://affichage/lecture_lieux.gd")
 const Geo = preload("res://geographie.gd")
 const Noms = preload("res://affichage/noms.gd")
+const Terrain = preload("res://terrain.gd")
 
 const NUIT := Color("09171f")
 const OR := Color("e9c184")
@@ -18,6 +19,8 @@ const ROUGE := Color("b5382a")
 const TAILLE_MOTIF := {"ville": 36.0, "pont": 30.0, "bourg": 31.0, "village": 26.0, "domaine": 28.0, "nation": 52.0}
 const ECRAN := Rect2(-60, 0, 1720, 960)
 const PLAN_DE_VILLE := 8.0   # zoom où le plan de la ville (paysage.gd) remplace le point
+const POLITIQUE := 0.7       # au-delà de ce poids du mode Pays, villes en points et plaques sombres
+const SURVOL := 19.0         # en pixels : la souris à cette distance d'une ville la surligne
 
 var terrain
 var pilote
@@ -37,6 +40,15 @@ var _seuils := PackedFloat32Array()
 var _cle_lieux = null
 var _occupe := []        # rectangles des armées à l'écran, relus à chaque image
 var _styles := {}
+var pays_joueur := ""    # ses villes ont la plaque de parchemin et le point bleu de France
+var vise := ""           # lieu visé par l'ordre en préparation ou ouvert en fiche : plaque surlignée, posée d'abord
+var survol := ""         # lieu sous la souris : plaque surlignée
+var _souris := Vector2.INF
+var _partie := 0
+var _jours_de_siege := 0
+var _points := PackedVector2Array()   # position de chaque lieu sur la carte, dans l'ordre de _lieux
+var _fenetre := Rect2()               # cadre élargi déjà parcouru (comme villes.cadrer de l'ancien jeu)
+var _proches := PackedInt32Array()    # lieux dans _fenetre : on ne parcourt plus tout l'Atlantique
 
 func _init() -> void:
 	titre.font_names = PackedStringArray(["Georgia", "Liberation Serif", "serif"])
@@ -60,12 +72,21 @@ func _process(_dt: float) -> void:
 	if terrain == null:
 		return
 	_images += 1
-	if _images % 30 == 0 and _monde() != null:
+	var partie: int = pilote.partie.get_instance_id() if pilote != null else 0
+	if (_images % 30 == 0 or partie != _partie) and _monde() != null:
+		_partie = partie
 		_revision = Lieux.revision(_monde())
+		_jours_de_siege = Lieux.jours_de_siege(_monde())
+		pays_joueur = Lieux.pays_du_joueur(_monde(), pilote.joueur, pilote.mode)
+	vise = _vise()
+	var souris := get_local_mouse_position()
+	if souris != _souris:
+		_souris = souris
+		survol = _survole(souris)
 	_occupe = occupants()
 	# Arrondi à 8 px : une figurine qui glisse ne fait pas trembler les plaques à chaque image.
 	var empreinte := _occupe.map(func(r: Rect2): return Rect2i((r.position / 8.0).floor(), (r.size / 8.0).ceil()))
-	var vue := [terrain.centre, terrain.zoom, _revision, terrain.get("geo").revision_frontieres if terrain.get("geo") != null else 0, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
+	var vue := [terrain.centre, terrain.zoom, _revision, _jours_de_siege, pays_joueur, vise, survol, _politique(), terrain.get("geo").revision_frontieres if terrain.get("geo") != null else 0, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
@@ -95,6 +116,30 @@ func occupants() -> Array:
 		if source.has_method("boites_mer"):
 			liste.append_array(source.boites_mer())
 	return liste
+
+func _politique() -> bool:
+	return terrain.get("geo") != null and terrain.geo.poids > POLITIQUE
+
+# Lieu de l'ordre de marche en préparation (calque des ordres), sinon de la fiche ouverte.
+func _vise() -> String:
+	if scene == null:
+		return ""
+	if scene.get("calques") is Array:
+		for c in scene.calques:
+			if is_instance_valid(c) and c.get("projet") is Dictionary and c.projet.get("donnees", {}).get("vers") is String:
+				return c.projet.donnees.vers
+	var e = scene.get("ecran")
+	return str(e.get("lieu")) if is_instance_valid(e) and e.get("lieu") is String else ""
+
+# Ville sous la souris : son dessin ou sa plaque, ou son point à moins de SURVOL pixels.
+func _survole(point: Vector2) -> String:
+	var id := lieu_sous(point)
+	if id != "":
+		return id
+	for pose in poses:
+		if pose.p.distance_to(point) < SURVOL and Noms.sur_plaque(pose.n):
+			return pose.n.id
+	return ""
 
 # Le calque ne prend pas les clics : la fiche du lieu (chantier AF-5) demandera lieu_sous().
 func clic(_position: Vector2, _droit: bool) -> bool:
@@ -127,16 +172,34 @@ func disposer() -> Array:
 		_cle_lieux = cle
 		_lieux = Lieux.tous(monde)
 		_seuils = PackedFloat32Array(_lieux.map(Noms.seuil))
+		_points = PackedVector2Array(_lieux.map(func(n): return Terrain.vec(n.p)))
+		_fenetre = Rect2()
 	var tous := _lieux
-	for i in tous.size():
+	var politique := _politique()
+	# Ordre de l'ancien jeu (villes.gd) : capitales et ville visée, puis grandes villes,
+	# puis celles du joueur, puis les autres ; bourgs et villages ensuite, dans leur ordre.
+	var rangs := []
+	for i in _fenetre_de(z):
 		if z < _seuils[i]:
 			continue
 		var n: Dictionary = tous[i]
 		var p: Vector2 = terrain.ecran(n.p)
 		if not ECRAN.has_point(p) or not _connu(n.p):
 			continue
+		rangs.append([_priorite(n, monde) * 100000 + i, p])
+	rangs.sort_custom(func(a, b): return a[0] < b[0])
+	for rang in rangs:
+		var n: Dictionary = tous[rang[0] % 100000]
+		var p: Vector2 = rang[1]
 		var pose := {"n": n, "p": p, "etat": Lieux.etat(monde, n), "genre": "motif", "plaque": Rect2()}
-		if n.forme == "gravure":
+		if politique and n.forme == "gravure":
+			var r0 := 7.0 if n.capitale else 4.0
+			pose.genre = "point"
+			pose.dessin = Rect2(p - Vector2.ONE * (r0 + 2), Vector2.ONE * (r0 + 2) * 2)
+			pris.append(pose.dessin.grow(-2))
+			if pose.etat.siege or pose.etat.occupe:
+				pris.append(Rect2(_coin(pose) - Vector2(10, 10), Vector2(20, 22)))
+		elif n.forme == "gravure":
 			# Comme l'ancien jeu (villes.gd) : de près, la gravure s'efface devant le plan
 			# de la ville que dessine le paysage, et le point disparaît passé le zoom 8.
 			var large: float = (96.0 if n.capitale else (76.0 if n.taille >= 2 else 55.0)) * smoothstep(0.82, 2.45, z)
@@ -177,6 +240,29 @@ func disposer() -> Array:
 	# Sous le plan d'une ville, seule sa plaque reste.
 	return liste.filter(_garder)
 
+# Lieux à moins d'un écran de marge du cadre. La liste n'est refaite que quand
+# la vue sort de la fenêtre déjà parcourue, ou que le zoom la rend trop large.
+func _fenetre_de(z: float) -> PackedInt32Array:
+	var demi := Vector2(860.0, 480.0) / z
+	var champ := Rect2(terrain.centre - demi, demi * 2.0)
+	if _fenetre.encloses(champ) and _fenetre.size.x < champ.size.x * 3.0:
+		return _proches
+	_fenetre = champ.grow(190.0 / z)
+	_proches = PackedInt32Array()
+	for i in _points.size():
+		if _fenetre.has_point(_points[i]):
+			_proches.append(i)
+	return _proches
+
+func _priorite(n: Dictionary, monde) -> int:
+	if n.id == vise or (n.majeur and n.capitale):
+		return 0
+	if not n.majeur:
+		return 4
+	if n.taille >= 2:
+		return 1
+	return 2 if pays_joueur != "" and Lieux.etat(monde, n).pays == pays_joueur else 3
+
 func _garder(x: Dictionary) -> bool:
 	if x.genre == "gravure" or x.genre == "motif" or x.plaque.has_area() or x.n.capitale:
 		return true
@@ -187,6 +273,7 @@ func _draw() -> void:
 	if terrain == null:
 		return
 	poses = disposer()
+	_souris = Vector2.INF   # le survol se relit sur ce qui vient d'être dessiné
 	for pose in poses:
 		var n: Dictionary = pose.n
 		var p: Vector2 = pose.p
@@ -200,7 +287,7 @@ func _draw() -> void:
 				var r: float = pose.dessin.size.x * 0.5 - 2.0
 				draw_circle(p, r + 2.0, NUIT, true, -1, true)
 				draw_circle(p, r + 1.0, OR, true, -1, true)
-				draw_circle(p, r, Color("5a2f25"), true, -1, true)
+				draw_circle(p, r, _couleur_du_point(pose.etat.pays), true, -1, true)
 				if n.capitale:
 					draw_circle(p, 3.0, IVOIRE, true, -1, true)
 			_:
@@ -210,27 +297,60 @@ func _draw() -> void:
 				else:
 					motifs.dessiner(self, p, n.forme, n.bien, t, false)
 		_ecusson(_coin(pose), n, pose.etat, pose.genre == "gravure" or pose.genre == "plan")
+		if pose.etat.siege and pose.genre != "plan":
+			_avance(p, maxf(13.0, pose.dessin.size.x * 0.52), pose.etat.avance)
+	var politique := _politique()
 	for pose in poses:
 		if pose.plaque.has_area():
-			_plaque(pose.n, pose.plaque)
+			_plaque(pose.n, pose.plaque, pose.etat.pays, politique)
 
-# Plaque claire à filet brun ; celle d'une capitale est bleu nuit et or, avec sa couronne.
-func _plaque(n: Dictionary, r: Rect2) -> void:
+# Point d'une ville sans la place pour sa gravure : bleu de France pour le joueur,
+# la couleur assombrie du pays pour les autres (villes.gd de l'ancien jeu).
+func _couleur_du_point(pays: String) -> Color:
+	if pays != "" and pays == pays_joueur:
+		return Color("224479")
+	var geo = terrain.get("geo")
+	var c: Color = geo.couleurs.get(pays, Color("8f6356")) if geo != null else Color("8f6356")
+	return c.darkened(0.39)
+
+# Plaques de l'ancien jeu : parchemin pour les villes du joueur, ardoise sombre pour les
+# étrangères, bleu nuit et or pour les capitales étrangères ; surlignée au survol et pour
+# la ville visée ; sombre et translucide en mode Pays.
+func _plaque(n: Dictionary, r: Rect2, pays: String, politique: bool) -> void:
 	var c := Noms.corps(n)
 	var centre := r.get_center() + Vector2(0, c * 0.34)
 	if not Noms.sur_plaque(n):
 		_mot(centre, n.nom, c, Color("ffefc6"), 3)
 		return
-	_boite(r, Color("192638f4") if n.capitale else Color("f5dfabf2"), Color("e8bf73") if n.capitale else Color("60401f"))
-	if not n.capitale:
+	var active: bool = n.id == vise or n.id == survol
+	var sol := Color("192638f4") if n.capitale else Color("192824df")
+	var filet := Color("e8bf73") if n.capitale else Color("9a875780")
+	if politique and n.majeur:
+		sol = Color("152029cd")
+	if active:
+		sol = Color("163e4b")
+		filet = Color("ffdf8c")
+	# Les bourgs nommés gardent le parchemin de l'ancien jeu (lieux180.gd), quel que soit leur pays.
+	var parchemin: bool = not active and (not n.majeur or (pays != "" and pays == pays_joueur and not politique))
+	if parchemin:
+		sol = Color("f5dfab")
+		filet = Color("60401f")
+	_boite(r, sol, filet)
+	if parchemin:
 		draw_line(r.position + Vector2(3, 2), Vector2(r.end.x - 3, r.position.y + 2), Color("fff5cf"), 1.0)
 		draw_line(Vector2(r.position.x + 3, r.end.y - 3), r.end - Vector2(3, 3), Color("b88949"), 1.0)
 	if n.majeur and (n.port or n.capitale):
 		var signe: Texture2D = gravure.signe("couronne" if n.capitale else "marine")
 		draw_texture_rect(signe, Rect2(r.position + Vector2(6, r.size.y * 0.5 - 8), Vector2(16, 16)), false,
-			OR if n.capitale else Color("80401d"))
+			Color("80401d") if parchemin else OR)
 		centre.x += 10
-	_mot(centre, n.nom, c, IVOIRE if n.capitale else Color("2a241e"))
+	_mot(centre, n.nom, c, Color("2a241e") if parchemin else IVOIRE)
+
+# Avancée d'un siège en cours : arc rouge autour de la place (places190.gd).
+func _avance(p: Vector2, r: float, part: float) -> void:
+	draw_arc(p, r, -PI / 2, 1.5 * PI, 40, ENCRE, 4.0, true)
+	if part > 0.0:
+		draw_arc(p, r, -PI / 2, TAU * part - PI / 2, 40, ROUGE, 3.0, true)
 
 func _boite(r: Rect2, fond: Color, bord: Color) -> void:
 	var cle := [fond, bord]
@@ -274,6 +394,12 @@ func _ecusson(q: Vector2, n: Dictionary, etat: Dictionary, gravee: bool) -> void
 	for x in [-5, -1, 3]:
 		draw_rect(Rect2(q + Vector2(x, -5), Vector2(2, 4)), bord)
 	draw_rect(Rect2(q + Vector2(-1, 1), Vector2(2, 4)), ENCRE)
+	# Niveau de la place (I à III), en perles sous l'écusson comme dans l'ancien jeu.
+	var niveau: int = maxi(1, int(n.get("niveau", 1)))
+	for i in niveau:
+		var o := q + Vector2((i - (niveau - 1) * 0.5) * 5.0, 13.0)
+		draw_circle(o, 2.6, ENCRE)
+		draw_circle(o, 1.6, bord)
 
 # Village amérindien : deux maisons longues derrière leur palissade.
 func _campement(p: Vector2, t: float) -> void:

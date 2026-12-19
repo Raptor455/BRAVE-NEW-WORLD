@@ -35,6 +35,7 @@ static func lieux_fixes() -> Array:
 			"taille": taille, "capitale": taille == 3, "port": bool(l.get("port", false)),
 			"pays": str(l.get("maitre", l.get("pays", ""))), "bien": str(l.get("bien", "")),
 			"fort": bool(l.get("fort", false)) or genre == "f",
+			"niveau": clampi(int(l.get("fort", 1 if genre == "f" else 0)), 0, 3),
 		}
 		if majeur:
 			n["forme"] = "gravure" if genre == "v" and taille >= 1 else FORME_GENRE.get(genre, "bourg")
@@ -63,20 +64,39 @@ static func tous(monde) -> Array:
 		liste.insert(i, {
 			"id": id, "nom": str(v.nom), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
 			"taille": -1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
-			"bien": "", "fort": false, "forme": FORME_PALIER.get(str(v.get("palier", "")), "village"), "rang": 2,
+			"bien": "", "fort": false, "niveau": 0, "forme": FORME_PALIER.get(str(v.get("palier", "")), "village"), "rang": 2,
 		})
 		i += 1
 	return liste
 
-# Ce qui change en cours de partie : {pays, siege, occupe}. Le pays est celui de 1607
-# tant que la place n'a pas été prise (domaine des sièges).
+# Ce qui change en cours de partie : {pays, siege, occupe, avance}. Le pays est celui de 1607
+# tant que la place n'a pas été prise (domaine des sièges) ; avance : part du siège faite (0 à 1).
 static func etat(monde, n: Dictionary) -> Dictionary:
 	if monde == null or n.get("fonde", false):
-		return {"pays": n.pays, "siege": false, "occupe": false}
+		return {"pays": n.pays, "siege": false, "occupe": false, "avance": 0.0}
 	var pays := Sieges.maitre(monde, n.id)
 	if pays == "":
 		pays = n.pays
-	return {"pays": pays, "siege": monde.etat.get("sieges", {}).get("places", {}).has(n.id), "occupe": pays != n.pays}
+	var s: Dictionary = monde.etat.get("sieges", {}).get("places", {}).get(n.id, {})
+	var avance := clampf(float(s.get("jours", 0.0)) / maxf(float(s.get("besoin", 1.0)), 1.0), 0.0, 1.0)
+	return {"pays": pays, "siege": not s.is_empty(), "occupe": pays != n.pays, "avance": avance}
+
+# Pays dont les villes ont la plaque de parchemin : la couronne du joueur ; en compagnie,
+# la couronne qui l'emploie sous contrat, sinon le maître de son lieu de levée.
+static func pays_du_joueur(monde, joueur: String, mode: String) -> String:
+	if monde == null:
+		return ""
+	if mode == "couronne":
+		return Lecture.camp_du_joueur(monde, joueur, mode)
+	var c := Lecture.compagnie_du_joueur(monde, joueur)
+	if c.is_empty():
+		return ""
+	if not c.get("contrat", {}).is_empty():
+		return str(c.contrat.get("pays", ""))
+	var origine := str(c.get("origine", ""))
+	var maitre := Sieges.maitre(monde, origine)
+	var l := Carte.lieu(origine)
+	return maitre if maitre != "" else str(l.get("maitre", l.get("pays", "")))
 
 # Change quand un lieu change de mains, qu'un siège s'ouvre ou qu'un village est fondé.
 static func revision(monde) -> int:
@@ -86,3 +106,11 @@ static func revision(monde) -> int:
 	for id in e:
 		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom")])
 	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])
+
+# Change chaque jour de siège : de quoi redessiner l'arc d'avancée sans relire les lieux.
+static func jours_de_siege(monde) -> int:
+	var places: Dictionary = monde.etat.get("sieges", {}).get("places", {})
+	var jours := []
+	for id in places:
+		jours.append([id, int(places[id].get("jours", 0.0))])
+	return hash(jours)

@@ -2,7 +2,7 @@ extends Control
 
 # Écran « Compagnie » : un volet de 450 px à gauche, la carte reste jouable à droite.
 # Sans compagnie, il montre la création (nom, couleurs, lieu). Avec, quatre
-# rubriques décrites par compagnie_table.gd : Troupe, Contrats, Caisse, Renom.
+# rubriques décrites par compagnie_table.gd : Troupe, Contrats, Caisse, Renom, Maison.
 # Il lit l'état par la table et agit par le pilote ; il n'écrit jamais l'état.
 # Ouvert par le blason de la barre (touche G) en mode compagnie ; la scène le ferme
 # sur Échap, le bouton ✕ émet « ferme » puis le libère.
@@ -42,6 +42,11 @@ var choix_filet: OptionButton
 var choix_lieu: OptionButton
 var champ_capitaine: LineEdit
 var champ_age: SpinBox
+var champ_maison: LineEdit
+var champ_devise: LineEdit
+var choix_origine: OptionButton
+var choix_famille: OptionButton
+var aide_origine: Label
 var _arme := ""                 # action à confirmer d'un second clic (Rompre)
 var refus: Label
 var _lieux := []
@@ -79,10 +84,12 @@ func _ready() -> void:
 	boite.add_child(_filet())
 
 	var barre := HBoxContainer.new()
-	barre.add_theme_constant_override("separation", 6)
+	barre.add_theme_constant_override("separation", 4)
 	boite.add_child(barre)
 	for r in Table.RUBRIQUES:
-		var b := _bouton(r.titre, "", Vector2(98, 38))
+		var b := _bouton(r.titre, "", Vector2(0, 38))
+		H.habiller(b, 14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(choisir.bind(r.cle))
 		barre.add_child(b)
 		onglets[r.cle] = b
@@ -289,34 +296,35 @@ func _creation() -> void:
 	aide.text = T.creation_aide
 	aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	corps.add_child(aide)
-	champ_nom = LineEdit.new()
-	champ_nom.text = T.nom_defaut
-	champ_nom.max_length = 40
-	champ_nom.add_theme_font_size_override("font_size", 18)
-	champ_nom.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))
-	champ_nom.add_theme_stylebox_override("focus", _style(H.NUIT, OR, 1, 1, 1, 1))
-	champ_nom.add_theme_color_override("font_color", ENCRE)
-	champ_nom.add_theme_color_override("caret_color", ENCRE)
+	champ_nom = _ligne(T.nom_defaut, 40)
 	_champ(T.nom, champ_nom)
-	champ_capitaine = LineEdit.new()
-	champ_capitaine.text = Table.Compagnie.CAPITAINE
-	champ_capitaine.max_length = 40
-	champ_capitaine.add_theme_font_size_override("font_size", 18)
-	champ_capitaine.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))
-	champ_capitaine.add_theme_stylebox_override("focus", _style(H.NUIT, OR, 1, 1, 1, 1))
-	champ_capitaine.add_theme_color_override("font_color", ENCRE)
-	champ_capitaine.add_theme_color_override("caret_color", ENCRE)
-	_champ(T.capitaine, champ_capitaine)
+	champ_capitaine = _ligne(Table.Compagnie.CAPITAINE, 40)
 	champ_age = SpinBox.new()
 	champ_age.min_value = 18
 	champ_age.max_value = 60
 	champ_age.value = 30
 	champ_age.get_line_edit().add_theme_font_size_override("font_size", 18)
-	_champ(T.age, champ_age)
+	_paire(T.capitaine, champ_capitaine, T.age, champ_age)
+	champ_maison = _ligne(Table.Compagnie.MAISON, 26)
+	champ_devise = _ligne(Table.Compagnie.DEVISE, 32)
+	_paire(T.maison_nom, champ_maison, T.devise, champ_devise)
+	choix_origine = OptionButton.new()
+	choix_origine.add_theme_font_size_override("font_size", 16)
+	for o in Table.Compagnie.ORIGINES:
+		choix_origine.add_item(o[0])
+	choix_famille = OptionButton.new()
+	choix_famille.add_theme_font_size_override("font_size", 16)
+	for f in T.familles:
+		choix_famille.add_item(f[0])
+	_paire(T.origine, choix_origine, T.famille_depart, choix_famille)
+	aide_origine = _texte(15, PALE)
+	aide_origine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	aide_origine.text = Table.Compagnie.ORIGINES[0][1]
+	choix_origine.item_selected.connect(func(i): aide_origine.text = Table.Compagnie.ORIGINES[i][1])
+	corps.add_child(aide_origine)
 	choix_fond = _choix_couleur(0)
-	_champ(T.fond, choix_fond)
 	choix_filet = _choix_couleur(1)
-	_champ(T.filet, choix_filet)
+	_paire(T.fond, choix_fond, T.filet, choix_filet)
 	choix_lieu = OptionButton.new()
 	choix_lieu.add_theme_font_size_override("font_size", 18)
 	_lieux = Table.lieux_depart()
@@ -340,6 +348,8 @@ func lever_compagnie() -> String:
 		"lieu": _lieux[choix_lieu.selected].id if choix_lieu.selected >= 0 else "",
 		"capitaine": champ_capitaine.text,
 		"age": int(champ_age.value),
+		"maison": {"nom": champ_maison.text, "devise": champ_devise.text,
+			"origine": choix_origine.selected, "enfants": T.familles[choix_famille.selected][1]},
 	}
 	var r: String = pilote.lever_compagnie(donnees)
 	refus.text = "" if r == "" else T.refus % r
@@ -358,6 +368,35 @@ func _choix_couleur(defaut: int) -> OptionButton:
 		o.add_icon_item(ImageTexture.create_from_image(img), k[0])
 	o.select(defaut)
 	return o
+
+func _ligne(texte: String, longueur: int) -> LineEdit:
+	var l := LineEdit.new()
+	l.text = texte
+	l.max_length = longueur
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))
+	l.add_theme_stylebox_override("focus", _style(H.NUIT, OR, 1, 1, 1, 1))
+	l.add_theme_color_override("font_color", ENCRE)
+	l.add_theme_color_override("caret_color", ENCRE)
+	return l
+
+# Deux champs côte à côte, pour que la création tienne dans le volet.
+func _paire(l1: String, c1: Control, l2: String, c2: Control) -> void:
+	var rang := HBoxContainer.new()
+	rang.add_theme_constant_override("separation", 10)
+	for x in [[l1, c1], [l2, c2]]:
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l := _texte(16, PALE)
+		l.text = x[0]
+		col.add_child(l)
+		x[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if x[1] is OptionButton:   # le texte du choix ne doit pas élargir le volet
+			x[1].fit_to_longest_item = false
+			x[1].clip_text = true
+		col.add_child(x[1])
+		rang.add_child(col)
+	corps.add_child(rang)
 
 func _champ(libelle: String, champ: Control) -> void:
 	var l := _texte(16, PALE)
