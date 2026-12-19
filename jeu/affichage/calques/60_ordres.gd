@@ -11,6 +11,7 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Ordres = preload("res://affichage/lecture_ordres.gd")
 const Panneau = preload("res://affichage/panneau_armees.gd")
 const T = preload("res://affichage/textes_ordres.gd").T
+const Geo = preload("res://geographie.gd")
 
 const OR := Color("e9c184")
 const MENTHE := Color("a5f6db")
@@ -108,13 +109,33 @@ func clic(position: Vector2, droit: bool) -> bool:
 	# Un écran ouvert (fiche de lieu, compagnie…) cacherait le bandeau et Entrée : on le ferme.
 	if is_instance_valid(scene.ecran):
 		scene.fermer_ecran()
-	proposer(id, terrain.carte(position))
+	proposer(id, _vise(position))
 	return true
+
+# Point visé par un clic droit : un lieu dessiné par le calque des villes (bourg, hameau,
+# col, ville, ou sa plaque de nom) est visé en son centre, nommé (campagne.gd:719-723) ;
+# sinon le point de la carte sous le clic.
+func _vise(position: Vector2) -> Vector2:
+	if scene != null and scene.get("calques") != null:
+		for c in scene.calques:
+			if c != self and c.get("poses") != null and c.has_method("lieu_sous"):
+				var l: Dictionary = Lecture.lieu(c.lieu_sous(position))
+				if not l.is_empty():
+					return l.p
+	return terrain.carte(position)
 
 # Prépare le trajet vers un point de la carte, sans rien ordonner encore ; le temps
 # s'arrête pendant qu'on le prépare (campagne.gd:323). « via » : ville étape.
 # « relire » : même cible et même allure (pas de la partie) : la variante déjà trouvée est gardée.
 func proposer(id: String, p: Vector2, via := "", relire := false) -> void:
+	# Un point libre dans l'inconnu se refuse, comme l'ancien jeu (itineraires.cjs:157-158) :
+	# le voile d'exploration (geo.revele) tient la carte de départ et les reconnaissances.
+	var geo = terrain.get("geo")
+	if not Ordres.est_flotte(_monde(), id) and geo != null and geo.disponibles and not geo.revele(Geo.km(p)) \
+			and Lecture.lieu_proche(p, RAYON_VILLE / terrain.zoom) == "":
+		_dire(T.refus % T.hors_zone_connue)
+		projet = {}
+		return
 	if projet.is_empty() and not pilote.horloge.en_pause:
 		pilote.basculer_pause()
 	if not relire:
