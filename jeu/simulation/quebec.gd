@@ -42,6 +42,8 @@ const BEAUPRE := [-71.1, 46.95]   # côte de Beaupré (V250 : -70.85, 47.05, en 
 const ARRIVEE_KM := 5.0    # Champlain est arrivé à moins de 5 km de Beaupré
 const VILLAGES_KM := 180.0 # villages de Québec : à 180 km au plus
 const NATIONS := ["inn", "alg", "hur"]
+const CADEAUX := 30       # or du traité proposé aux Innus chaque printemps
+const PART := 3.0         # unités de grain demandées par les Innus affamés
 const FIN_DU_GUIDE := 5
 # Le fleuve reconnu de Tadoussac à Québec (voyages de 1603 et de 1608) : lon, lat, rayon en km.
 const FLEUVE := [[-71.21, 46.81, 90.0], [-70.6, 47.2, 70.0], [-70.1, 47.7, 70.0], [-69.72, 48.14, 80.0]]
@@ -262,7 +264,7 @@ static func repondre_aux_innus(monde, donner: bool) -> void:
 	var a := float(att.inn.get(CAMP, 0.0))
 	if donner and r != "":
 		var v := Colonisation.etablissement(monde, r)
-		v.grain = float(v.grain) - 3.0
+		v.grain = float(v.grain) - PART
 		att.inn[CAMP] = minf(100.0, a + 12.0)
 		e.inn = 2
 		_noter(monde, TEXTES.faim_don % v.nom)
@@ -272,7 +274,7 @@ static func repondre_aux_innus(monde, donner: bool) -> void:
 
 static func _grenier_garni(monde) -> String:
 	var best := ""
-	var g := 2.999
+	var g := PART - 0.001
 	for id in villages(monde):
 		var v := Colonisation.etablissement(monde, id)
 		if float(v.grain) > g:
