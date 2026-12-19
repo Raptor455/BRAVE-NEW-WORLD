@@ -5,6 +5,7 @@ extends RefCounted
 
 const Types = preload("res://simulation/bataille_types.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Atelier = preload("res://simulation/atelier.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
 
 # Camp (0 ou 1) que le joueur commande dans cette bataille, -1 s'il la regarde.
@@ -14,6 +15,26 @@ static func camp_du_joueur(monde, inst: Dictionary, joueur: String) -> int:
 			if Troupes.commande_par(monde, joueur, str(Troupes.armee(monde, str(aid)).get("camp", ""))):
 				return camp
 	return -1
+
+# Tenue (et drapeau) des régiments levés sur un modèle de l'atelier : premier carré -> tenue.
+static func tenues(monde, inst: Dictionary) -> Dictionary:
+	var r := {}
+	if monde == null:
+		return r
+	for reg in inst.get("regs", []):
+		if reg.size() < 3 or reg[1].is_empty():
+			continue
+		var u := {}
+		if reg.size() > 4:   # modèle noté à l'ouverture de la bataille
+			u = {"modele": reg[4]} if str(reg[4]) != "" else {}
+		else:                # bataille d'une sauvegarde plus ancienne : le régiment d'aujourd'hui
+			var regiments: Array = Troupes.armee(monde, str(reg[0])).get("regiments", [])
+			var k := int(reg[2])
+			u = regiments[k] if k >= 0 and k < regiments.size() else {}
+		var t := Atelier.tenue_du_regiment(monde, u)
+		if not t.is_empty():
+			r[int(reg[1][0])] = t
+	return r
 
 # Régiments d'un camp : [{reg, nom, type, genre, carres, hommes, engages, moral, actifs}].
 # reg est le numéro du premier carré ; moral est la moyenne des carrés en ligne.

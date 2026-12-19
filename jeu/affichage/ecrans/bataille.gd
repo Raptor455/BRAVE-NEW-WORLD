@@ -60,6 +60,7 @@ var regs := []        # régiments du camp suivi (LectureBataille.regiments)
 var selection := []   # régiments choisis (numéro « reg »)
 var survol_reg := -1  # régiment sous la souris, des deux camps
 var _regs := [[], []]
+var tenues := {}       # premier carré d'un régiment de l'atelier -> sa tenue (drapeau)
 var _sol: Texture2D
 var panneau: Panneau
 var cmd: Commande
@@ -180,6 +181,7 @@ func _lire() -> void:
 			_apres[int(u.id)] = [float(u.x), float(u.y), float(u.ang)]
 		_cadrer(b)
 		_regs = [LectureBataille.regiments(_inst, 0), LectureBataille.regiments(_inst, 1)]
+		tenues = LectureBataille.tenues(m, _inst)
 		regs = _regs[notre]
 	if _sol == null:
 		_sol = Dessin.sol(hash(cle))
@@ -426,8 +428,9 @@ func _draw() -> void:
 		if not u.deroute and (not enseignes.has(reg) or pa[0].y < enseignes[reg][0].y):
 			enseignes[reg] = [pa[0], int(u.camp)]
 	if d >= 9.0:
-		for e in enseignes.values():
-			Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1])
+		for reg in enseignes:
+			var e: Array = enseignes[reg]
+			Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1], tenues.get(reg, {}))
 	for f in b.fumee:
 		var vie := maxf(float(f.vie), 0.01)
 		var op := clampf(float(f.a) * (1.0 - float(f.t) / vie), 0.0, 1.0) * 0.45

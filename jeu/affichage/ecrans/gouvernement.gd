@@ -13,6 +13,13 @@ const Caisse = preload("res://affichage/lecture_caisse.gd")
 const Couronne = preload("res://simulation/couronne.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
 const Economie = preload("res://simulation/economie.gd")
+const Possessions = preload("res://simulation/possessions.gd")
+const Temps = preload("res://simulation/temps.gd")
+const Maison = Couronne.Maison
+const Tresor = Couronne.Tresor
+const Provinces = Couronne.Provinces
+const Interface = preload("res://affichage/interface.gd")
+const ALERTE_COLONIE := 65   # contestation marquée en rouge, comme l'écran Colonies
 const ONGLETS := ["tresor", "marches", "etats", "royaume"]
 const NOMS := {"tresor": "tresor", "marches": "marches", "etats": "etats_onglet", "royaume": "royaume"}
 
@@ -94,6 +101,54 @@ func _tresor(p: String, _cour: Dictionary) -> void:
 		ajouter([T.regime % [T.impots[r.cle], r.solde, T.en_vigueur if r.en_vigueur else ""], _effet_impot(r.cle),
 			_projet_impot.bind(r), OR if r.en_vigueur else ENCRE])
 	_pale(T.conseil_tresor)
+	_dette(p)
+
+# Mois de partie (0 = mars 1607) en « avril 1609 ».
+func _date(m: int) -> String:
+	var t := Temps.MOIS_DEPART + m
+	return "%s %d" % [Temps.MOIS[posmod(t, 12)], 1607 + floori(t / 12.0)]
+
+func _dette(p: String) -> void:
+	if Couronne.royaume(monde(), p).is_empty() or not p in Tresor.COURONNES:
+		return
+	var d := Couronne.comptes_du_tresor(monde(), p)
+	intertitre(T.dette_titre)
+	if d.dette.is_empty():
+		ajouter(T.sans_dette)
+	else:
+		ajouter([T.dette % [d.dette.solde, d.dette.mensuel] + (T.dette_retard % d.dette.retard if d.dette.retard else ""),
+			"", null, ROUGE if d.dette.retard else ENCRE])
+	ajouter([d.projection.risque if d.projection.risque != "" else T.faillite_sauve, "", null,
+		ROUGE if d.projection.risque != "" else ENCRE])
+	for e in d.emprunts:
+		_ligne_tresor(e.nom, e.texte, e.id, "")
+	if not d.dette.is_empty():
+		_ligne_tresor(Tresor.TEXTES.solder, Tresor.TEXTES.solder_texte % d.dette.solde, "solder", "")
+	_pale(T.conseil_dette)
+
+# Ligne d'un acte du trésor, grisée et suivie de son refus s'il ne passe pas.
+func _ligne_tresor(nom: String, texte: String, action: String, lieu: String, dans := []) -> void:
+	var refus := Couronne.refus_acte_du_tresor(monde(), _p, action, lieu)
+	var l := [nom if refus == "" else T.acte_refus % [nom, refus], texte,
+		_projet_tresor.bind(nom if lieu == "" else nom + " · " + L.nom_lieu(lieu), texte, action, lieu),
+		OR if refus == "" else Color(ENCRE, 0.5)]
+	if dans is Array and lieu != "":
+		dans.append(l)
+	else:
+		ajouter(l)
+
+func _projet_tresor(nom: String, texte: String, action: String, lieu: String) -> void:
+	var cout := 0
+	if action in ["court", "long"]:
+		for e in Couronne.comptes_du_tresor(monde(), _p).emprunts:
+			if e.id == action:
+				cout = -int(e.capital)   # l'emprunt verse son capital
+	elif action == "solder":
+		cout = int(Couronne.comptes_du_tresor(monde(), _p).dette.get("solde", 0))
+	elif action == "commerce":
+		cout = Tresor.COMMERCE_COUT
+	_proposer([[nom, "", null, OR, 20], texte], cout, "acte_du_tresor", {"puissance": _p, "action": action, "lieu": lieu},
+		Couronne.refus_acte_du_tresor(monde(), _p, action, lieu))
 
 func _basculer_convois() -> void:
 	avec_convois = not avec_convois
@@ -250,6 +305,58 @@ func _etats(p: String, _cour: Dictionary) -> void:
 		ajouter([T.train_ligne % [Couronne.TEXTES.trains[r.cle], r.frais, ("%.2f" % r.vivres).replace(".", ","),
 			T.en_vigueur if r.en_vigueur else ""], r.refus, _projet_train.bind(r), OR if r.en_vigueur else ENCRE])
 	_pale(T.conseil_etats)
+	_succession(p, x)
+	_fronde(p, x)
+
+func _succession(p: String, x: Dictionary) -> void:
+	intertitre(T.succession_titre)
+	ajouter(T.releve % _date(int(x.releve)))
+	var soutien: int = x.ordres[2] if x.candidat == "cadet" else x.ordres[0]
+	var garantie := T.garantie % Maison.GARANTIE if x.alliance != "" else ""
+	var total: int = x.legitimite + soutien + (Maison.GARANTIE if x.alliance != "" else 0)
+	ajouter([T.succession_ligne % [x.legitimite, soutien, garantie, Maison.SOUTIEN_REQUIS], "", null,
+		ROUGE if x.candidat == "" or total < Maison.SOUTIEN_REQUIS else ENCRE])
+	if x.candidat != "":
+		ajouter(T.candidat % T.candidats[x.candidat])
+	else:
+		ajouter([T.sans_candidat, "", null, ROUGE])
+	if x.alliance != "":
+		ajouter(T.garante % [L.cour(x.alliance).get("nom", x.alliance), x.dot])
+	var liste := Couronne.actes_de_la_maison(monde(), p, "maison")
+	for b in Couronne.partenaires(monde(), p):
+		for a in Couronne.actes_de_la_maison(monde(), p, "maison", b):
+			if a.action == "noces":
+				a.id = b
+				liste.insert(2, a)
+	for a in liste:
+		_ligne_acte(a, "maison")
+
+func _fronde(p: String, x: Dictionary) -> void:
+	intertitre(T.fronde_titre)
+	var i := Couronne.Maison.indices(x, Couronne.mois(monde()))
+	ajouter([T.complot % [i.source, i.texte], "", null, ROUGE if Maison.en_guerre(x) else ENCRE])
+	if Maison.en_guerre(x):
+		var noms := []
+		for id in x.guerre.villes:
+			noms.append(L.nom_lieu(id))
+		ajouter([T.guerre_civile % [", ".join(noms), x.guerre.force, _date(int(x.guerre.fin))], "", null, ROUGE])
+	elif int(x.treve) > Couronne.mois(monde()):
+		ajouter(T.treve % _date(int(x.treve)))
+	var liste := []
+	for o in ["", "0", "1", "2"]:
+		for a in Couronne.actes_de_la_maison(monde(), p, "agents", o):
+			if (o == "") == (a.action in ["espion", "paix"]):
+				a.id = o
+				liste.append(a)
+	for a in liste:
+		_ligne_acte(a, "agents")
+	_pale(T.conseil_fronde)
+
+func _ligne_acte(a: Dictionary, page: String) -> void:
+	var t: String = a.nom if a.refus == "" else T.acte_refus % [a.nom, a.refus]
+	ajouter([t, a.effet, _proposer.bind([[a.nom, "", null, OR, 20], a.effet], int(a.cout), "acte_de_la_maison",
+		{"puissance": _p, "page": page, "id": a.get("id", ""), "action": a.action}, a.refus),
+		ENCRE if a.refus == "" else Color(ENCRE, 0.5)])
 
 func _projet_acte(d: Dictionary) -> void:
 	_proposer([[d.nom, "", null, OR, 20], d.effet], int(d.cout), "signer_acte",
@@ -288,8 +395,10 @@ func _royaume(p: String, cour: Dictionary) -> void:
 				ajouter([T.suivantes, "", func(): page += 1; rafraichir(), Color(ENCRE, 0.7), 15])
 		for v in villes.slice(page * PAR_PAGE, (page + 1) * PAR_PAGE):
 			var o: String = T.ordre_inconnu if v.ordre < 0 else str(v.ordre)
-			ajouter([T.ville_royaume % [v.nom, o, v.cible, v.revenu], "", _ouvrir_lieu.bind(v),
-				ROUGE if v.ordre >= 0 and v.ordre < Economie.SEUIL_TROUBLES else ENCRE])
+			var z := _fiche(v)
+			var marques: String = (T.faim % z.faim if int(z.get("faim", 0)) else "") + (T.fievre if int(z.get("fievre", 0)) else "")
+			ajouter([T.ville_royaume % [v.nom, o, v.cible, v.revenu] + marques, "", _ouvrir_lieu.bind(v),
+				ROUGE if (v.ordre >= 0 and v.ordre < Economie.SEUIL_TROUBLES) or marques != "" else ENCRE])
 		_pale(T.conseil_royaume % [Economie.SEUIL_TROUBLES, Economie.SEUIL_REVOLTE])
 	else:
 		var villes := L.provinces(p, false)
@@ -297,7 +406,7 @@ func _royaume(p: String, cour: Dictionary) -> void:
 		_lieux(villes)
 	var colonies := L.provinces(p, true)
 	intertitre(T.colonies % colonies.size())
-	_lieux(colonies)
+	_lieux(colonies, G.domaine_present(monde()))
 	var flottes := L.flottes(p)
 	intertitre(T.flottes % flottes.size())
 	for f in flottes:
@@ -308,24 +417,91 @@ func _royaume(p: String, cour: Dictionary) -> void:
 		ajouter(T.navires % [f.nom, L.nom_lieu(f.port), ", ".join(navires)])
 
 func _ouvrir_lieu(v: Dictionary) -> void:
-	ouvrir_detail([[v.nom, "", null, OR, 20], T.ville_royaume % [v.nom, str(v.ordre) if v.ordre >= 0 else T.ordre_inconnu,
-		v.cible, v.revenu], [T.voir_carte, "", _voir.bind(v), OR]])
+	var lignes := [[v.nom, "", null, OR, 20], T.ville_royaume % [v.nom, str(v.ordre) if v.ordre >= 0 else T.ordre_inconnu,
+		v.cible, v.revenu]]
+	var z := _fiche(v)
+	var m := Couronne.mois(monde())
+	var actes := Couronne.actes_de_ville(monde(), v.id)
+	if not z.is_empty():
+		lignes.append(T.habitants % [Interface.nombre(z.pop), z.entrees, z.sorties, z.deces])
+		if int(z.faim):
+			lignes.append([T.disette % z.faim, "", null, ROUGE])
+		if int(z.fievre):
+			lignes.append([T.epidemie % z.fievre, "", null, ROUGE])
+		if int(z.secours) > m:
+			lignes.append(T.secours_jusqu % _date(int(z.secours)))
+		if int(z.lazaret) > m:
+			lignes.append(T.lazaret_jusqu % _date(int(z.lazaret)))
+		if Couronne.royaume(monde(), _p).get("accueil", "") == v.id:
+			lignes.append(T.refuge_ici)
+	var profil := Couronne.profil_local(monde(), v.id)
+	var civile := not actes.is_empty()
+	if civile and _p in Tresor.COURONNES:
+		var trouble := not Couronne._ville_active(monde(), v.id)
+		lignes.append(T.prosperite % [Tresor.prosperite(maxf(0, v.ordre), int(z.get("pop", 0)), v.revenu, trouble),
+			Tresor.TEXTES.fiscalites[int(profil.get("taux", 0)) + 1], T.comptoir if profil.get("commerce", false) else ""])
+	if _signable and civile:
+		lignes.append([T.province_titre, "", null, OR, 20])
+		for a in actes:
+			lignes.append([a.nom if a.refus == "" else T.acte_refus % [a.nom, a.refus], a.effet,
+				_proposer.bind([[a.nom, "", null, OR, 20], v.nom, a.effet], int(a.cout), "acte_de_ville",
+				{"puissance": _p, "lieu": v.id, "action": a.action}, a.refus), ENCRE if a.refus == "" else Color(ENCRE, 0.5)])
+		if _p in Tresor.COURONNES:
+			for a in Tresor.actes_locaux(profil, m, Economie.caisse(monde(), _p), true):
+				_ligne_tresor(a.nom, a.texte, a.action, v.id, lignes)
+	_batiments(v, lignes)
+	lignes.append([T.voir_carte, "", _voir.bind(v), OR])
+	ouvrir_detail(lignes)
+
+# Bâtiments de la ville : niveaux, chantier en cours, et Bâtir pour la couronne jouée.
+func _batiments(v: Dictionary, lignes: Array) -> void:
+	var B := Couronne.Batiments
+	var offres := Couronne.offres_de_batiments(monde(), _p, v.id)
+	var faits := offres.filter(func(o): return o.niveau > 0).map(func(o): return o.nom + (" %d" % o.niveau if o.niveau > 1 else ""))
+	lignes.append([T.batiments_titre, "", null, OR, 20])
+	lignes.append(", ".join(faits) if not faits.is_empty() else T.sans_batiment)
+	var ch := Couronne.chantier_de_batiment(monde(), v.id)
+	if not ch.is_empty():
+		lignes.append(B.TEXTES.travaux % [B.TEXTES.noms[ch.cle].to_lower(), ch.reste])
+	if not _signable:
+		return
+	for o in offres:
+		if o.refus == B.TEXTES.refus_max:
+			continue
+		var nom: String = B.TEXTES.batir % [o.nom, B.TEXTES.niveau % (o.niveau + 1) if o.niveau else "", o.cout, o.jours]
+		lignes.append([nom if o.refus == "" else T.acte_refus % [nom, o.refus], o.effet,
+			_proposer.bind([[nom, "", null, OR, 20], v.nom, o.effet], o.cout, "batir_en_ville",
+			{"puissance": _p, "lieu": v.id, "batiment": o.cle}, o.refus), ENCRE if o.refus == "" else Color(ENCRE, 0.5)])
+
+# Fiche civile d'une ville d'Europe : celle de la règle, ou celle qu'elle bâtirait
+# (avant la première clôture, ou ville prise qui garde habitants, faim et fièvre).
+func _fiche(v: Dictionary) -> Dictionary:
+	var z := Couronne.fiche_de_ville(monde(), v.id)
+	if z.is_empty() and Couronne._est_civile(v.id):
+		z = Provinces.fiche(monde().etat["couronne"].get("villes", {}).get(v.id), v.taille, _p)
+	return z
 
 func _voir(v: Dictionary) -> void:
 	var o := get_tree().get_first_node_in_group("outils_carte") if is_inside_tree() else null
 	if o != null:
 		o.situer(L.Lecture.vers_carte(v.lon, v.lat), 5.0)
 
-func _lieux(lieux: Array) -> void:
+func _lieux(lieux: Array, outre_mer := false) -> void:
 	for l in lieux:
 		var detail := T.lieu_detail % [l.nom, L.nature(l), T.port if l.port else ""]
-		ajouter([l.nom, str(l.get("note", "")), ouvrir_detail.bind([detail, str(l.get("note", ""))])])
+		var nom: String = l.nom
+		var rouge := false
+		if outre_mer and Possessions.en_amerique(l.id):
+			var f := Possessions.fiche(monde(), l.id)
+			nom = T.independante % l.nom if f.independante else T.colonie % [l.nom, Possessions.STATUTS[f.statut], f.liberte]
+			rouge = f.rupture > 0 or f.liberte >= ALERTE_COLONIE
+		ajouter([nom, str(l.get("note", "")), ouvrir_detail.bind([detail, str(l.get("note", ""))]), ROUGE if rouge else ENCRE])
 
 # ---- Signature : projet, coût, trésor avant et après, Signer ----
 
 func _proposer(lignes: Array, cout: int, type: String, donnees: Dictionary, refus: String) -> void:
 	var avant := int(L.tresor(monde(), _p).or)
-	lignes.append(T.cout % cout if cout else T.sans_cout)
+	lignes.append(T.cout % cout if cout > 0 else T.sans_cout)
 	lignes.append(T.tresor_avant_apres % [avant, avant - cout])
 	if not _signable:
 		lignes.append([T.lecture_seule, "", null, Color(ENCRE, 0.7)])

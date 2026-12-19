@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "domaine": "batiments",
+ "source": "Ancien jeu navigateur BRAVE NEW WORLD, src/campagne (gelé)",
+ "genere_par": "node outils/regles/batiments.cjs",
+ "regles": {
+  "constantes": {
+   "origine": "057 BLD",
+   "mode": "code",
+   "note": "Plafond, coût et durée de chaque niveau ; port : il faut un port.",
+   "cas": [
+    {"nom":"BLD","entree":{},"attendu":{"mar":{"max":3,"cout":[60,120,200],"jours":[30,45,60],"port":false},"port":{"max":2,"cout":[80,160],"jours":[40,60],"port":true},"gre":{"max":1,"cout":[60],"jours":[30],"port":false},"tem":{"max":2,"cout":[50,120],"jours":[30,50],"port":false}}}
+   ]
+  },
+  "travaux": {
+   "origine": "057 build, ecoDaily",
+   "mode": "code",
+   "note": "Un chantier à la fois par ville, payé au départ, achevé quand sa durée est écoulée ; or, niveaux et jours restants après chaque étape.",
+   "cas": [
+    {"nom":"marche_trois_niveaux","entree":{"or":1000,"etapes":[["batir","paris","mar"],["batir","paris","mar"],["jours",29],["jours",1],["batir","paris","mar"],["jours",45],["batir","paris","mar"],["jours",60],["batir","paris","mar"]]},"attendu":[{"or":940,"bld":{},"bq":{"paris":{"k":"mar","d":30}}},{"or":940,"bld":{},"bq":{"paris":{"k":"mar","d":30}}},{"or":940,"bld":{},"bq":{"paris":{"k":"mar","d":1}}},{"or":940,"bld":{"paris":{"mar":1}},"bq":{}},{"or":820,"bld":{"paris":{"mar":1}},"bq":{"paris":{"k":"mar","d":45}}},{"or":820,"bld":{"paris":{"mar":2}},"bq":{}},{"or":620,"bld":{"paris":{"mar":2}},"bq":{"paris":{"k":"mar","d":60}}},{"or":620,"bld":{"paris":{"mar":3}},"bq":{}},{"or":620,"bld":{"paris":{"mar":3}},"bq":{}}]},
+    {"nom":"port_et_greniers","entree":{"or":400,"etapes":[["batir","paris","port"],["batir","rouen","port"],["batir","paris","gre"],["jours",40],["batir","rouen","port"],["batir","rouen","gre"],["jours",30],["batir","paris","gre"]]},"attendu":[{"or":400,"bld":{},"bq":{}},{"or":320,"bld":{},"bq":{"rouen":{"k":"port","d":40}}},{"or":260,"bld":{},"bq":{"rouen":{"k":"port","d":40},"paris":{"k":"gre","d":30}}},{"or":260,"bld":{"paris":{"gre":1},"rouen":{"port":1}},"bq":{}},{"or":100,"bld":{"paris":{"gre":1},"rouen":{"port":1}},"bq":{"rouen":{"k":"port","d":60}}},{"or":100,"bld":{"paris":{"gre":1},"rouen":{"port":1}},"bq":{"rouen":{"k":"port","d":60}}},{"or":100,"bld":{"paris":{"gre":1},"rouen":{"port":1}},"bq":{"rouen":{"k":"port","d":30}}},{"or":100,"bld":{"paris":{"gre":1},"rouen":{"port":1}},"bq":{"rouen":{"k":"port","d":30}}}]},
+    {"nom":"tresor_et_maitre","entree":{"or":70,"etapes":[["batir","paris","mur"],["batir","paris","tem"],["batir","lyon","mar"],["jours",30],["batir","rouen","tem"],["batir","paris","tem"]]},"attendu":[{"or":70,"bld":{},"bq":{}},{"or":20,"bld":{},"bq":{"paris":{"k":"tem","d":30}}},{"or":20,"bld":{},"bq":{"paris":{"k":"tem","d":30}}},{"or":20,"bld":{"paris":{"tem":1}},"bq":{}},{"or":20,"bld":{"paris":{"tem":1}},"bq":{}},{"or":20,"bld":{"paris":{"tem":1}},"bq":{}}]}
+   ]
+  }
+ }
+}

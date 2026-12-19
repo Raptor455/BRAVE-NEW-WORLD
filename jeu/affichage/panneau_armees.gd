@@ -52,7 +52,14 @@ func montrer(l: Array, c: String, p: Dictionary, e: Dictionary) -> void:
 		zones = {}
 		for ligne in _lignes():
 			zones["a:" + str(ligne[0].id)] = ligne[1]
+		if etat.get("atelier", false) and not liste.is_empty():
+			zones["atelier"] = _bouton_atelier()
 		queue_redraw()
+
+# « + Régiment · T » en tête de liste (etat_major.gd:496).
+func _bouton_atelier() -> Rect2:
+	var h := 44.0 + LIGNE * _lignes().size()
+	return Rect2(204, BAS - h + 8, 142, 28)
 
 # Les armées de la page et leur cadre : [[armée, Rect2]].
 func _lignes() -> Array:
@@ -109,8 +116,15 @@ func _draw() -> void:
 	var r := Rect2(20, BAS - h, 384, h)
 	_cadre(r, "fond_liste")
 	_mot(police, Vector2(38, r.position.y + 28), str(etat.get("titre", T.armees)), 19, IVOIRE)
+	# « + Régiment · T » ouvre l'atelier en tête de liste ; « › » passe à la page suivante (etat_major.gd:496).
+	var atelier: bool = etat.get("atelier", false)
+	if atelier:
+		_bouton(police, _bouton_atelier(), "atelier", T.regiment_atelier, false, 14)
 	if liste.size() > PAR_PAGE:
-		_bouton(police, Rect2(274, r.position.y + 7, 118, 28), "page", T.autres, false)
+		if atelier:
+			_bouton(police, Rect2(350, r.position.y + 8, 42, 28), "page", T.autres_court, false)
+		else:
+			_bouton(police, Rect2(274, r.position.y + 7, 118, 28), "page", T.autres, false)
 	for l in vues:
 		_ligne(police, l[0], l[1])
 	var elu := {}

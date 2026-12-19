@@ -38,11 +38,11 @@ static func donnees() -> Dictionary:
 
 # ---- Règles pures ----
 
-# Corps qu'une couronne recrute (son armée type), dans l'ordre de l'atelier V250.
+# Corps qu'une couronne recrute (son armée type), dans l'ordre de son armée type (psPool).
 static func corps_du_camp(camp: String) -> Array:
 	var types: Dictionary = Regles.effectifs().get("armees_types", {})
 	var compo: Dictionary = types.get(camp, types.get("fra", {})).get("composition", {})
-	return donnees()["corps"].keys().filter(func(t): return compo.has(t))
+	return compo.keys().filter(func(t): return donnees()["corps"].has(t))
 
 static func _couleur(v, defaut: String) -> String:
 	var s := str(v) if v is String else ""

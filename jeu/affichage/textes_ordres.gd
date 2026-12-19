@@ -5,7 +5,9 @@ extends RefCounted
 const T := {
 	"armees": "Ma compagnie",
 	"armees_couronne": "Armées et flottes",
+	"regiment_atelier": "+  Régiment  ·  T",
 	"autres": "Suivantes  ›",
+	"autres_court": "›",
 	"a": "À %s",
 	"vers": "Vers %s",
 	"en_campagne": "En campagne",
