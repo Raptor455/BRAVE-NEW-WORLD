@@ -14,7 +14,8 @@ extends RefCounted
 # Temps 2 (branchement) : monde.etat["marche"].armees, id d'armée (troupes) ->
 #   {x, y, lieu, dernier, etapes, allure, fatigue, bagages, etape_entamee,
 #    ordre ("" en colonne, "ag", "nuit"), camp ("", "travaux", "pret"), camp_pret (jour),
-#    embuscade, refus, ordre_ia (ordre posé par l'ordinateur, qu'il peut changer)}
+#    embuscade, refus, ordre_ia (ordre posé par l'ordinateur, qu'il peut changer),
+#    eclaireurs {pret, vus, points}, veille}
 #   (ces six dernières : marche_ordres.gd ; absentes d'une vieille sauvegarde, lues avec get)
 #   lieu : lieu où l'armée se tient ("" en route) ; dernier : dernier lieu
 #   franchi ; etapes : [{x, y, type, tf, detour, sommet, latitude, vers}].
@@ -466,6 +467,8 @@ static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -
 	elif c.get("camp", "") == "travaux":
 		halte = "camp_travaux"
 	var sol_ami := Troupes.maitre(monde, c.dernier) == camp
+	if c.get("veille", false):
+		load("res://simulation/marche_ordres.gd").veille_du_jour(monde, id)
 	if Troupes.ordinateur(monde, camp) and not Troupes.armee(monde, id).get("place", false) \
 			and not _a_bord(monde, id):
 		_ordres_de_l_ia(monde, c, not c.etapes.is_empty(), sol_ami)

@@ -18,6 +18,8 @@ const Marche = preload("res://simulation/marche.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Grille = preload("res://simulation/mer_grille.gd")
 
 const ORDRES := ["", "ag", "nuit"]
 # Embuscade (ambushMul, bloc 046) : force de la colonne surprise divisée par…
@@ -45,7 +47,24 @@ const TEXTES := {
 	"embuscade": "%s se cache et tend une embuscade.",
 	"derobee": "%s refuse la bataille et se dérobe (fatigue +20).",
 	"rattrapee": "%s tente de se dérober, mais l'ennemi la rattrape : la bataille s'engage.",
+	"eclaireurs_delai": "Prochaine reconnaissance dans %d jours",
+	"eclaireurs": "%s envoie ses patrouilles d'éclaireurs dans toutes les directions.",
+	"repere": "Éclaireurs : %s et %d régiments près de %s !",
+	"interceptee": "Une patrouille d'éclaireurs de %s est interceptée par %s.",
 }
+
+# Éclaireurs (sendScouts, bloc 035 ; commandement150 de la V250) : quatre
+# patrouilles, une par quart d'horizon, poussent à 45, 85 puis 125 km. Ce qu'elles
+# voient (15 km autour de chaque point) est reconnu, et chaque armée ennemie
+# repérée fait une dépêche ; une patrouille qui tombe sur l'ennemi est
+# interceptée une fois sur deux et s'arrête là. Douze jours entre deux sorties ;
+# les points reconnus restent visibles huit jours (vision de l'affichage).
+# La mission « Surveiller les environs » les renvoie dès qu'elles sont prêtes.
+const ECLAIREURS_DELAI := 12.0
+const ECLAIREURS_VUE := 8.0          # jours où les points reconnus restent vus
+const ECLAIREURS_KM := [45.0, 85.0, 125.0]
+const ECLAIREURS_PORTEE := 15.0      # km vus autour de chaque point (SCOUT_VIS)
+const ECLAIREURS_RISQUE := 0.5
 
 # ---- Lu par l'affichage et la bataille ----
 
@@ -181,6 +200,83 @@ static func refuser_bataille(monde, id: String, oui: bool) -> void:
 	c["refus"] = oui
 	if oui:
 		c["embuscade"] = false
+
+# ---- Éclaireurs ----
+
+# Jour où les éclaireurs seront de nouveau prêts (0 : prêts).
+static func eclaireurs_prets(monde, id: String) -> float:
+	return float(Marche.armee(monde, id).get("eclaireurs", {}).get("pret", 0.0))
+
+static func surveille(monde, id: String) -> bool:
+	return bool(Marche.armee(monde, id).get("veille", false))
+
+# Points reconnus encore vus par le camp : [[x, y]…] (lus par l'affichage).
+static func reperes(monde, id: String) -> Array:
+	var e: Dictionary = Marche.armee(monde, id).get("eclaireurs", {})
+	return e.get("points", []) if Temps.jour(monde) < float(e.get("vus", 0.0)) else []
+
+static func refus_eclaireurs(monde, joueur: String, id: String) -> String:
+	var r := Marche.refus_ordre(monde, joueur, id)
+	if r != "":
+		return r
+	var reste := eclaireurs_prets(monde, id) - Temps.jour(monde)
+	return TEXTES.eclaireurs_delai % ceili(reste) if reste > 0.0 else ""
+
+static func envoyer_eclaireurs(monde, id: String) -> void:
+	var c := _entree(monde, id)
+	var a := Troupes.armee(monde, id)
+	var camp_id := String(a.get("camp", ""))
+	var jour := Temps.jour(monde)
+	var points := []
+	var vus := {}
+	var depart: float = monde.hasard.reel() * TAU
+	Troupes._avis(monde, camp_id, TEXTES.eclaireurs % a.nom)
+	for k in 4:
+		var angle: float = depart + k * PI / 2.0
+		for km in ECLAIREURS_KM:
+			var x: float = float(c.x) + cos(angle) * km
+			var y: float = float(c.y) + sin(angle) * km
+			if Grille.en_mer(x, y):
+				continue
+			points.append([x, y])
+			monde.DOMAINES["exploration"].decouvrir(monde, camp_id, x, y, ECLAIREURS_PORTEE)
+			var ennemi := _ennemi_pres(monde, camp_id, x, y, vus)
+			if ennemi == "":
+				continue
+			var e := Troupes.armee(monde, ennemi)
+			Troupes._avis(monde, camp_id, TEXTES.repere % [e.nom, e.get("regiments", []).size(), _pres_de(x, y)])
+			if monde.hasard.reel() < ECLAIREURS_RISQUE:
+				Troupes._avis(monde, camp_id, TEXTES.interceptee % [a.nom, e.nom])
+				break
+	c["eclaireurs"] = {"pret": jour + ECLAIREURS_DELAI, "vus": jour + ECLAIREURS_VUE, "points": points}
+
+static func surveiller(monde, id: String, oui: bool) -> void:
+	_entree(monde, id)["veille"] = oui
+
+# Appelé chaque jour par la marche : la mission « Surveiller les environs ».
+static func veille_du_jour(monde, id: String) -> void:
+	if surveille(monde, id) and eclaireurs_prets(monde, id) <= Temps.jour(monde) \
+			and not Troupes.arretee(monde, id) and monde.DOMAINES["mer"].a_bord(monde, id) == "":
+		envoyer_eclaireurs(monde, id)
+
+# Première armée ennemie (en guerre, hors garnison) à portée du point, pas encore vue.
+static func _ennemi_pres(monde, camp_id: String, x: float, y: float, vus: Dictionary) -> String:
+	var ids := Troupes.armees(monde).keys()
+	ids.sort()
+	for o in ids:
+		var e := Troupes.armee(monde, o)
+		if vus.has(o) or bool(e.get("place", false)) or String(e.get("camp", "")) == camp_id \
+				or not Diplomatie.en_guerre_de(monde, camp_id, String(e.get("camp", ""))):
+			continue
+		var q := Marche.position(monde, o)
+		if not q.is_empty() and Vector2(q[0] - x, q[1] - y).length() <= ECLAIREURS_PORTEE:
+			vus[o] = true
+			return o
+	return ""
+
+static func _pres_de(x: float, y: float) -> String:
+	var l: Array = Marche._acces(x, y)
+	return String(Carte.lieu(l[0][1]).get("nom", l[0][1])) if not l.is_empty() else "?"
 
 # ---- Terrain couvert ----
 

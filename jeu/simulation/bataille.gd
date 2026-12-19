@@ -231,7 +231,8 @@ static func engagee(monde, aid: String) -> bool:
 # Ouvre la bataille des armées ids[0] (camp 0) contre ids[1] (camp 1).
 # plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
 # surprise : rapport de force dû à l'embuscade ou à la marche de nuit (> 1 pour
-# l'attaquant), porté sur le moral de départ : ×√s pour l'un, ÷√s pour l'autre.
+# l'attaquant), porté sur le moral de départ et l'attaque : ×√s pour l'un, ÷√s
+# pour l'autre (battleMods du bloc 044).
 static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
 	var lieu := Marche.dernier_lieu(monde, ids[1][0]) if not ids[1].is_empty() else ""
@@ -259,8 +260,10 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 				b.carres[i].hommes *= k
 				b.carres[i].engages = b.carres[i].hommes
 				b.carres[i].recharge = R.hasard(b) * 1.5
-				b.carres[i].moral *= float(u.mod.m) * (sqrt(surprise) if camp == 0 else 1.0 / sqrt(surprise))
+				var q := sqrt(surprise) if camp == 0 else 1.0 / sqrt(surprise)
+				b.carres[i].moral *= float(u.mod.m) * q
 				var md: Dictionary = u.mod.duplicate()
+				md.a = roundf(float(md.a) * q * 1000.0) / 1000.0
 				if float(md.cav) != 1.0 and Types.TYPES[p.type].genre in ["cav", "lcav"]:
 					md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
 				md.erase("cav")

@@ -23,6 +23,12 @@ const T := {
 	"embuscade_aide": "L'armée se cache (forêt, montagne, marais, col) : une colonne ennemie qui tombe dessus combat à ×1/1,35 (×1/1,5 de nuit, ×1/1,1 si elle a une avant-garde). Annulée dès qu'elle bouge.",
 	"embuscade_non": "Embuscade : possible seulement à l'arrêt en forêt, en montagne, dans un marais ou près d'un col.",
 	"refus": "Refuser la bataille",
+	"eclaireurs": "Envoyer les éclaireurs   ·   départ immédiat",
+	"eclaireurs_aide": "Quatre patrouilles poussent jusqu'à 125 km et signalent l'ennemi ; une sur deux est interceptée si elle tombe dessus. Douze jours entre deux sorties.",
+	"eclaireurs_non": "Éclaireurs : %s.",
+	"veille": "Surveiller les environs",
+	"veille_on": "Surveille les environs   ·   révoquer",
+	"veille_aide": "Mission : les éclaireurs repartent d'eux-mêmes dès qu'ils sont prêts.",
 	"refus_on": "Refuse la bataille   ·   y renoncer",
 	"refus_aide": "Si l'ennemi l'attaque, l'armée tente de se dérober (≈65 %, mieux avec de la cavalerie, moins si elle est épuisée) : fatigue +20, et elle recule de 25 km.",
 }

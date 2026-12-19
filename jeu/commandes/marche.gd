@@ -11,4 +11,6 @@ const TYPES := {
 	"ordre_de_marche": preload("res://commandes/ordre_de_marche.gd"),
 	"embuscade": preload("res://commandes/embuscade.gd"),
 	"refuser_bataille": preload("res://commandes/refuser_bataille.gd"),
+	"eclaireurs": preload("res://commandes/eclaireurs.gd"),
+	"surveiller": preload("res://commandes/surveiller.gd"),
 }

@@ -167,6 +167,7 @@ func test_surprise_et_camp_dans_la_bataille() -> void:
 	var r0 := _moral(juste, 0) / _moral(juste, 1)
 	var r1 := _moral(surpris, 0) / _moral(surpris, 1)
 	verifier(absf(r1 / r0 - 1.0 / 1.35) < 1e-3, "Moral de départ : rapport %.3f au lieu de 1/1,35" % (r1 / r0))
+	verifier(absf(float(surpris.b.carres[0].mod.a) / float(juste.b.carres[0].mod.a) - sqrt(1.0 / 1.35)) < 2e-3, "Attaque de l'attaquant surpris ×√(1/1,35)")
 	egal(Bataille.modificateurs(p.monde, d, 1).d, 1.0, "Sans camp :")
 	Marche.armee(p.monde, d).camp = "pret"
 	egal(Bataille.modificateurs(p.monde, d, 1).d, 1.15, "Camp fortifié en défense :")
@@ -200,3 +201,31 @@ func test_la_bataille_decouvre_l_embuscade() -> void:
 	var inst := Bataille.ouvrir(p.monde, [[a], [d]])
 	Bataille.suites(p.monde, inst, Bataille.restes(inst), 1, "")
 	verifier(not Ordres.embuscade(p.monde, d), "Embuscade levée après la bataille")
+
+# ---- Éclaireurs ----
+
+func test_eclaireurs_reperent_l_ennemi() -> void:
+	var p := Partie.new(1)
+	_guerre(p)
+	var a := _essai(p, "amiens")
+	# une armée espagnole à 45-125 km dans chaque direction n'échappe pas aux quatre patrouilles
+	var proches := []
+	for l in ["abbeville", "peronne", "beauvais", "doullens"]:
+		proches.append(_essai(p, l, "esp"))
+	var avis_avant: int = p.monde.etat.troupes.get("avis", []).size()
+	egal(_ordre(p, "eclaireurs", "ia:fra", {"armee": a}), "", "Départ :")
+	verifier(not Ordres.reperes(p.monde, a).is_empty(), "Points reconnus")
+	verifier(p.monde.etat.troupes.get("avis", []).size() > avis_avant, "Dépêches des éclaireurs")
+	egal(_ordre(p, "eclaireurs", "ia:fra", {"armee": a}), Ordres.TEXTES.eclaireurs_delai % 12, "Douze jours d'attente :")
+	p.jouer(64 * 9)
+	egal(Ordres.reperes(p.monde, a), [], "Les points ne sont plus vus après huit jours :")
+
+func test_surveiller_les_environs() -> void:
+	var p := Partie.new(1)
+	var a := _essai(p, "amiens")
+	egal(_ordre(p, "surveiller", "ia:fra", {"armee": a, "oui": true}), "", "Mission :")
+	p.jouer(64 * 2)
+	verifier(Ordres.eclaireurs_prets(p.monde, a) > 0.0, "Les éclaireurs sont partis d'eux-mêmes")
+	var premier := Ordres.eclaireurs_prets(p.monde, a)
+	p.jouer(64 * 13)
+	verifier(Ordres.eclaireurs_prets(p.monde, a) > premier, "Et repartent une fois prêts")
