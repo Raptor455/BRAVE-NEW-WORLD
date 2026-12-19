@@ -70,8 +70,6 @@ func test_modes_routes_mesure_sans_ecriture() -> void:
 	verifier(t.zoom == 3.0 and t.centre.distance_to(Vector2(-4.5, -115)) < 20.0, "Cadrage sur la compagnie à Amiens : %s" % t.centre)
 	o.action("capitale")
 	verifier(t.zoom == 3.0 and t.centre.distance_to(Vector2.ZERO) < 5.0, "Touche P : Paris, capitale de la couronne qui tient Amiens : %s" % t.centre)
-	o.action("lyon")
-	verifier(t.centre.distance_to(Vector2((4.84 - 2.35) * 90.0, (48.86 - 45.76) * 111.195)) < 30.0, "Cadrage Lyon : %s" % t.centre)
 	o.action("region")
 	egal(t.zoom, 6.0, "Région :")
 	o.action("local")

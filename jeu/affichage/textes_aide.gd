@@ -17,8 +17,8 @@ const T := {
 			["V", "Routes"],
 			["K", "Courbes de niveau"],
 			["J", "Atlas du monde connu"],
-			["D", "Mesurer une distance"],
-			["P  O  L", "Capitale, Rouen, Lyon"],
+			["R", "Mesurer une distance"],
+			["P", "Revenir à la capitale"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
@@ -33,6 +33,7 @@ const T := {
 		]],
 		["Les fenêtres", [
 			["G", "Compagnie ou gouvernement"],
+			["D", "Diplomatie"],
 			["N  F10", "Armées et revue des régiments"],
 			["U", "Journal et dépêches"],
 			["Échap", "Fermer, ou ouvrir le menu"],

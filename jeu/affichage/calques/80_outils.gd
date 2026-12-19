@@ -51,8 +51,9 @@ func mode() -> String:
 func routes() -> bool:
 	return terrain.paysage.routes
 
-# Touches : M fait tourner le mode, V les routes, K les courbes, D la mesure,
-# P la capitale (Paris pour la France), O Rouen, L Lyon, J l'Atlas ; Échap referme la mesure.
+# Touches : M fait tourner le mode, V les routes, K les courbes, R la mesure (règle),
+# P la capitale, J l'Atlas ; Échap referme la mesure. Paris, Rouen, Lyon (P, O, L)
+# ont été retirés par Baptiste le 17/12 : P mène à la capitale du camp joué.
 # Seule porte des écrans et des touches : rend le texte à annoncer, ou "".
 func action(cle: String) -> String:
 	match cle:
@@ -86,9 +87,6 @@ func action(cle: String) -> String:
 				return ""
 			terrain.situer(Lecture.lieu(id).p, 3.0)
 			return T.rejoint % Lecture.lieu(id).nom
-		"paris", "rouen", "lyon":
-			# Cadrages de l'ancien jeu (campagne.gd, touches P, O, L).
-			terrain.situer(Lecture.lieu(cle).p, 3.0)
 		"region", "local":
 			# Comme pilote180.gd : zoom ×6, ou ×10 (×18 si on est déjà de près), au centre.
 			terrain.situer(terrain.centre, 6.0 if cle == "region" else (18.0 if terrain.zoom >= 8.0 else 10.0))
@@ -159,15 +157,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			scene.ouvrir_ecran("atlas")
 	elif e.keycode == KEY_K:
 		_annoncer(action("courbes"))
-	elif e.keycode == KEY_D and not e.ctrl_pressed:
-		# Touche D de l'ancien jeu (cartographe.gd) : la mesure.
+	elif e.keycode == KEY_R and not e.ctrl_pressed:
+		# La règle. L'ancien jeu mesurait sur D, que Baptiste a donnée à la Diplomatie (17/12).
 		_annoncer(action("mesurer"))
 	elif e.keycode == KEY_P and not e.ctrl_pressed:
 		_annoncer(action("capitale"))
-	elif e.keycode == KEY_O and not e.ctrl_pressed:
-		_annoncer(action("rouen"))
-	elif e.keycode == KEY_L and not e.ctrl_pressed:
-		_annoncer(action("lyon"))
 	elif e.keycode == KEY_ESCAPE and mesurer:
 		action("mesurer")
 	else:
