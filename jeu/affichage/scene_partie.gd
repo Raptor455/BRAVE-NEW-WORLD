@@ -139,6 +139,15 @@ func ouvrir_ecran(nom: String) -> void:
 		ecran.ouvrir.connect(ouvrir_ecran, CONNECT_DEFERRED)
 	calque.add_child(ecran)
 
+# État-major (F10) ou missions (W) de l'armée choisie sur la carte (V250).
+func etat_major(onglet: String) -> void:
+	if not (is_instance_valid(ecran) and ecran.has_method("choisir") and "armee" in ecran):
+		ouvrir_ecran("etat_major")
+	if is_instance_valid(ecran) and ecran.has_method("choisir"):
+		if pions.choisi != "":
+			ecran.armee = pions.choisi
+		ecran.choisir(onglet)
+
 # Une bataille qui s'ouvre : celle du joueur s'affiche, les autres s'annoncent (B).
 func _nouvelles_batailles(monde, camp: String) -> void:
 	for e in Lecture.batailles(monde):
@@ -192,7 +201,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_A: agir("europe")
 			KEY_G: agir("gouvernement")
 			KEY_D: agir("diplomatie")
-			KEY_F10, KEY_N: agir("armees")
+			KEY_N: agir("armees")
+			KEY_F10: etat_major("regiments")
+			KEY_W: etat_major("missions")
 			KEY_U: agir("journal")
 			KEY_B: ouvrir_bataille()
 			KEY_M: agir("vues")

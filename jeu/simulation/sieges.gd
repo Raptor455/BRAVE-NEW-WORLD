@@ -231,6 +231,7 @@ static func _prendre(monde, lieu: String, camp: String, sort: String) -> void:
 	else:
 		e["maitres"][lieu] = camp
 	e["garnisons"][lieu] = 0.0
+	monde.DOMAINES["compagnie"].noter_prise(monde, lieu, camp)  # faits d'armes d'une compagnie présente
 	_avis(monde, [camp, avant], TEXTES["pris"] % [_nom(lieu), camp])
 	if sort == "piller":
 		var b := R.butin(int(Carte.lieu(lieu).get("taille", 0)))

@@ -443,6 +443,7 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 			Troupes.rendre_hommes(monde, aid, par_armee[aid])
 	if vainqueur >= 0 and issue != "retraite":
 		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
+		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
 	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
 	var repos: Dictionary = monde.etat["bataille"].get("repos", {})
 	for camp in 2:
