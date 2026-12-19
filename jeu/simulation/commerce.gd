@@ -692,6 +692,7 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607 * part))
 		if besoin(int(l.taille), st):
 			e.fournies[id] = floor(jour)
+	_ia_comptoirs(monde, e, colonies)
 	_traite(monde, e, m)
 	_expeditions(monde, e, m, colonies)
 	_flotte(monde, e, jour, false, colonies)
@@ -708,6 +709,69 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		if a.size() > 11:
 			a.pop_front()
 	e.produits = {}
+
+# IA (V250, bloc 131 comAI) : chaque mois, une couronne de l'ordinateur ouvre un comptoir dans
+# sa ville d'Amérique la mieux entourée de nations amies (somme des relations × (taille + 1)
+# des villages à 320 km), s'il lui reste 200 or après les 80 du comptoir, au plus un comptoir
+# plus un par trois villes d'Amérique. Relation : (attitude + 50) / 100 bornée à 0 et 1,2 ;
+# -1 en guerre. Sans hasard.
+static func _ia_comptoirs(monde, e: Dictionary, colonies: Array) -> void:
+	if e.get("sans_ia_comptoirs", false):   # coupé par un test
+		return
+	var par_camp := {}
+	for id in colonies:
+		par_camp.get_or_add(Economie.maitre(monde, id), []).append(id)
+	var villages := []
+	for camp in _tries(par_camp):
+		if not monde.DOMAINES["troupes"].ordinateur(monde, camp) or Economie.caisse(monde, camp) < COUT_COMPTOIR + 200.0:
+			continue
+		var miens: Array = par_camp[camp]
+		var ouverts := 0
+		for l in e.comptoirs:
+			if e.comptoirs[l].camp == camp:
+				ouverts += 1
+		if ouverts >= 1 + miens.size() / 3:
+			continue
+		if villages.is_empty():
+			villages = _villages_amerindiens()
+		var meilleur := ""
+		var valeur := 0.0
+		for id in miens:
+			if e.comptoirs.has(id):
+				continue
+			var p := _xy(Carte.lieu(id))
+			var v := 0.0
+			for w in villages:
+				if absf(p[0] - w[0]) < RAYON_TRAITE and absf(p[1] - w[1]) < RAYON_TRAITE \
+						and _km(p, [w[0], w[1]]) < RAYON_TRAITE:
+					v += _relation(monde, w[2], camp) * (w[3] + 1)
+			if v > valeur:
+				valeur = v
+				meilleur = id
+		if meilleur != "" and valeur > 0.5:
+			ouvrir_comptoir(monde, camp, meilleur)
+
+static func _relation(monde, nation: String, camp: String) -> float:
+	if Nations.en_guerre_contre(monde, nation, camp):
+		return -1.0
+	return clampf((Nations.attitude(monde, nation, camp) + 50.0) / 100.0, 0.0, 1.2)
+
+# Villages amérindiens d'Amérique : [[x, y, nation, taille]…], relevés une fois.
+static var _villages_n := []
+
+static func _villages_amerindiens() -> Array:
+	if _villages_n.is_empty():
+		for id in Carte.ids():
+			var v := Carte.lieu(id)
+			if v.get("genre", "") == "n" and _amerique(v) and String(v.get("maitre", "")) != "":
+				var q := _xy(v)
+				_villages_n.append([float(q[0]), float(q[1]), String(v.maitre), int(v.get("taille", 0))])
+	return _villages_n
+
+static func _tries(d: Dictionary) -> Array:
+	var k := d.keys()
+	k.sort()
+	return k
 
 static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 	if e.comptoirs.is_empty():
@@ -1099,7 +1163,14 @@ static func _en_route(e: Dictionary, id: String, camp: String) -> bool:
 	return e.convois.any(func(c): return c.camp == camp and c.de == id and not c.retour)
 
 # Lieux d'Amérique tenus par une puissance européenne (villes, forts, comptoirs, missions).
+static var _generation_carte := 0
+
 static func _colonies(monde) -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_amerique_ids = []
+		_positions = {}
+		_mines = {}
 	if _amerique_ids.is_empty():
 		for id in Carte.ids():
 			var x := Carte.lieu(id)

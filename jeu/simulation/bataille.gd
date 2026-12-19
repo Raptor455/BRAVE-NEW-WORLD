@@ -362,6 +362,11 @@ static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	# camp fortifié prêt : +15 % en défense (marche_ordres.gd)
 	if camp == 1:
 		de *= MarcheOrdres.defense(monde, aid)
+		# fort des colonies à 3 km : × 1,25 à × 2 (V250, bloc 123, terrainDef)
+		var co = monde.DOMAINES.get("colonisation")
+		var p: Array = Marche.position(monde, aid)
+		if co != null and not p.is_empty() and not co.forts(monde).is_empty():
+			de *= co.defense_fort(monde, p[0], p[1], str(a.get("camp", "")))
 	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
 	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
 
