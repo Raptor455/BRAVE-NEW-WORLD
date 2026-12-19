@@ -134,7 +134,6 @@ func test_variante_et_frontiere() -> void:
 	var e := _partie()
 	var p: Pilote = e.p
 	p.partie.monde.etat.diplomatie.maitres["fra"] = p.joueur
-	p.mode = "couronne"
 	e.camp = "fra"
 	var c := _calque(e)
 	c._liste = Ordres.liste(p.partie.monde, "fra")
