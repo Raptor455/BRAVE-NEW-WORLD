@@ -11,7 +11,7 @@ const Portraits = preload("res://affichage/portraits.gd")
 
 class FauxPilote:
 	var partie
-	var joueur := "ia:fra"
+	var joueur := "j1"
 	var mode := "couronne"
 	func essayer(type: String, donnees: Dictionary) -> String:
 		var r: String = partie.soumettre(Commande.creer(type, joueur, partie.monde.tick, donnees), joueur)
@@ -23,7 +23,7 @@ class FauxPilote:
 func _pilote():
 	var p := FauxPilote.new()
 	p.partie = Partie.new(1607)
-	p.partie.monde.etat.diplomatie.maitres["fra"] = "ia:fra"
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
 	return p
 
 func _textes(e: Control) -> String:

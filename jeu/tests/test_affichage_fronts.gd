@@ -36,8 +36,8 @@ func test_bouton_ligne() -> void:
 	var p := Pilote.new(1607)
 	p.demarrer()
 	p.mode = "couronne"
-	p.joueur = "ia:fra"
-	p.partie.monde.etat.diplomatie.maitres["fra"] = "ia:fra"
+	p.joueur = "j1"
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
 	var e: Control = load("res://affichage/ecrans/lieu.tscn").instantiate()
 	e.pilote = p
 	e.lieu = "amiens"
