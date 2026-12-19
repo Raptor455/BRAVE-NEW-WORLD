@@ -216,6 +216,12 @@ static func manque(u: Dictionary) -> int:
 static func _deficit(u: Dictionary) -> int:
 	return maxi(0, floori(float(Regles.type_de(u["type"]).get("hommes", 0)) - float(u["hommes"])))
 
+# Nom de tradition proposé par le livre des régiments (V250, expeditions116) :
+# « 1er de Sully », « 3e de Lesdiguières » (chef de l'armée, sinon son nom).
+static func nom_de_tradition(a: Dictionary, i: int) -> String:
+	var chef := str(a.get("general", ""))
+	return "%d%s de %s" % [i + 1, "er" if i == 0 else "e", chef if chef != "" else str(a.get("nom", ""))]
+
 # ---- Ordres ----
 
 static func refus(monde, id: String, d: Dictionary) -> String:
@@ -263,9 +269,8 @@ static func refus(monde, id: String, d: Dictionary) -> String:
 				return TEXTES["base"]
 			if not Regles.conges_possibles(_fatigue(monde, id), a["moral"], _caisse(monde, camp), int(a.get("conges", -1)) == mois(monde)):
 				return TEXTES["conges"] if _caisse(monde, camp) >= Regles.COUT_CONGES else TEXTES["tresor"] % Regles.COUT_CONGES
-		"nommer":   # nom de tradition (V250, livre des régiments) ; "" rend le nom d'origine
-			var n = d.get("valeur", "")
-			if not n is String or n.length() > 40:
+		"nommer":   # valeur "tradition" ou "origine" (V250, livre des régiments)
+			if not d.get("valeur", "") in ["tradition", "origine"]:
 				return TEXTES["mal_formee"]
 		"doctrine":
 			var k: String = d.get("valeur", "")
@@ -323,11 +328,11 @@ static func executer(monde, id: String, d: Dictionary) -> void:
 			a["moral"] = r["moral"]
 			a["conges"] = mois(monde)
 		"nommer":
-			if d.get("valeur", "") == "":
+			if d["valeur"] == "origine":
 				u.erase("tradition")
 			else:
-				u["tradition"] = d["valeur"]
-				noter(monde, u, TEXTES["nomme"] % d["valeur"])
+				u["tradition"] = nom_de_tradition(a, i)
+				noter(monde, u, TEXTES["nomme"] % u["tradition"])
 		"doctrine":
 			eco.payer(monde, camp, PRIX_DOCTRINE)
 			var p := _politique(monde, camp)

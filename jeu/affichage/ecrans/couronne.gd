@@ -160,13 +160,17 @@ func _regiments(m) -> void:
 		for i in a.regiments.size():
 			var u: Dictionary = a.regiments[i]
 			ajouter([TD.regiment % [_nom(u, i), a.nom, _n(float(u.get("hommes", 0))), TD.chevrons[Service.chevrons(u)]],
-				"", _ouvrir_regiment.bind(a.id, i)])
+				"", _lire_regiment.bind(a.id, i)])
 
 func _nom(u: Dictionary, i: int) -> String:
 	if u.has("tradition"):
 		return str(u.tradition)
 	var nom := str(Regles.type_de(str(u.get("type", ""))).get("nom", u.get("type", "")))
 	return "%s %02d" % [nom, i + 1]
+
+func _lire_regiment(armee: String, i: int) -> void:
+	_avis = ""
+	_ouvrir_regiment(armee, i)
 
 func _ouvrir_regiment(armee: String, i: int) -> void:
 	var m = monde()
@@ -182,12 +186,10 @@ func _ouvrir_regiment(armee: String, i: int) -> void:
 	lignes.append(TD.armee % [a.nom, int(Lecture.Troupes.moral(m, armee)), int(Lecture.Marche.fatigue(m, armee))])
 	if _avis != "":
 		lignes.append([_avis, "", null, OR])
-	var chef := str(a.get("general", "")) if str(a.get("general", "")) != "" else str(a.nom)
-	var surnom: String = TD.tradition % [str(i + 1) + TD.rang[0 if i == 0 else 1], chef]
 	if u.has("tradition"):
-		lignes.append(_acte(armee, i, {"acte": "nommer", "regiment": i, "valeur": ""}, TD.origine))
+		lignes.append(_acte(armee, i, {"acte": "nommer", "regiment": i, "valeur": "origine"}, TD.origine))
 	else:
-		lignes.append(_acte(armee, i, {"acte": "nommer", "regiment": i, "valeur": surnom}, TD.nommer % surnom))
+		lignes.append(_acte(armee, i, {"acte": "nommer", "regiment": i, "valeur": "tradition"}, TD.nommer % Service.nom_de_tradition(a, i)))
 	lignes.append(_acte(armee, i, {"acte": "exercer", "regiment": i}, TD.exercer % Service.PRIX_EXERCICE))
 	lignes.append(_acte(armee, i, {"acte": "conges"}, TD.conges % Regles.COUT_CONGES))
 	for t in l.get("journal", []):

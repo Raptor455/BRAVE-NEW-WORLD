@@ -62,8 +62,6 @@ const T := {
 	"conges": "Repos de l'armée · %d or (fatigue et moral)",
 	"refus": "Refusé : %s",
 	"fait": "Ordre enregistré.",
-	"tradition": "%s de %s",
-	"rang": ["er", "e"],
 	# Ambassades
 	"guerres": "Guerres : %d",
 	"traites": "Traités en cours : %d",
