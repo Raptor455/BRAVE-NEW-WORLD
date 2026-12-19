@@ -274,6 +274,13 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 		Murs.batir(ter, int(l.get("taille", 0)), graine, float(assaut.get("rempart", assaut.k)), bool(assaut.get("breche", false)), bool(assaut.get("echelles", false)))
 	var b := R.nouvelle(ter, graine)
 	if du_monde:
+		# doctrine de chaque camp pour le plan de l'IA (Auto.DOCTRINES)
+		var docs := []
+		for c in 2:
+			var cs := _camp(monde, ids[c]) if not ids[c].is_empty() else ""
+			var dk := Service.doctrine(monde, cs) if cs != "" else "libre"
+			docs.append(cs if dk == "pays" and Auto.DOCTRINES.has(cs) else dk)
+		b["doctrines"] = docs
 		b["vue"] = true
 		b["brume"] = _brume(monde, ter, l, graine)
 	var inst := {"jour": _jour(monde), "ids": [[], []], "plans": plans.duplicate(), "regs": [], "engages": [0.0, 0.0],

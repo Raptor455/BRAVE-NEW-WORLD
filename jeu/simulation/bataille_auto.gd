@@ -62,6 +62,24 @@ const IA_DEF := 0.75
 const IA_PATIENCE := 90.0
 const IA_CHARGE := 100.0
 const IA_AVANCE := 40.0
+# Doctrines (table DOC du bloc 027, transposée aux doctrines de 1607 du service des
+# régiments) : rapport de forces pour attaquer / tenir, patience (s), distance de charge (m).
+# « pays » prend la façon de se battre de la couronne.
+const DOCTRINES := {
+	"libre": {"att": IA_ATT, "def": IA_DEF, "patience": IA_PATIENCE, "charge": IA_CHARGE},
+	"elan": {"att": 1.1, "def": 0.6, "patience": 60.0, "charge": 150.0},
+	"ligne": {"att": 1.4, "def": 0.8, "patience": 120.0, "charge": 80.0},
+	"esp": {"att": 1.1, "def": 0.6, "patience": 60.0, "charge": 100.0},
+	"fra": {"att": 1.2, "def": 0.7, "patience": 75.0, "charge": 120.0},
+	"hol": {"att": 1.5, "def": 0.9, "patience": 150.0, "charge": 80.0},
+}
+const ECRAN := 95.0          # m devant la ligne, pour les tirailleurs
+const ECRAN_REPLI := 120.0   # l'ennemi (170 m s'il est à cheval) : ils se replient derrière les ailes
+
+static func doctrine(b: Dictionary, camp: int) -> Dictionary:
+	var d: Array = b.get("doctrines", [])
+	var k := String(d[camp]) if camp < d.size() else "libre"
+	return DOCTRINES.get(k, DOCTRINES.libre)
 
 static func force(u: Dictionary) -> float:
 	var t := R.T(u)
@@ -127,6 +145,8 @@ static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
 			var a := Vector2(u.x, u.y).dot(sens)
 			tete = maxf(tete, a)
 			queue = minf(queue, a)
+	var doc := doctrine(b, camp)
+	var ecran := {} if b.terrain.has("murs") else _ecran(b, miens, ennemis, cm, sens, contact)
 	var engager_reserve: bool = contact and b.temps - float(s.contact) > 120.0
 	for u in miens:
 		if u.get("reserve", false) and (_usee_devant(b, camp) or _proche(u, ennemis, 200.0) != null):
@@ -151,13 +171,18 @@ static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
 		if t.cavalerie:
 			_aile(b, u, t, miens, ennemis, cav_e, s.plan)
 			continue
+		if t.genre == "skirm" and ecran.has(u.reg):
+			var q: Vector2 = ecran[u.reg]
+			if Vector2(q.x - u.x, q.y - u.y).length() > 12.0:
+				u.ordre = R.ordre_marche(q.x, q.y, atan2(sens.y, sens.x))
+			continue
 		if s.plan == "tenir":
-			if d < IA_CHARGE * 0.8 and not R.peut_herisson(u):
+			if d < float(doc.charge) * 0.8 and not R.peut_herisson(u):
 				u.ordre = R.ordre_attaque(n.id, false)
 			elif u.ordre != null and u.ordre.type == "attaque":
 				u.ordre = null
 			continue
-		if t.genre == "skirm" or d < IA_CHARGE:
+		if t.genre == "skirm" or d < float(doc.charge):
 			u.ordre = R.ordre_attaque(n.id, t.piques and d < 120.0)
 			continue
 		# au pas du plus lent : un carré trop en avance attend les autres
@@ -166,6 +191,57 @@ static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
 			continue
 		var but := Vector2(u.x, u.y) + sens * minf(d, 200.0)
 		u.ordre = R.ordre_marche(but.x, but.y, atan2(sens.y, sens.x))
+
+# Tirailleurs en écran (bloc 027) : à 95 m devant le centre de la ligne ; quand
+# l'ennemi approche (120 m, 170 m à cheval), derrière les ailes ; une fois la
+# ligne engagée, sur les flancs, d'où ils tirent. Rend {reg: point}.
+static func _ecran(b: Dictionary, miens: Array, ennemis: Array, cm: Vector2, f: Vector2, contact: bool) -> Dictionary:
+	var ligne := miens.filter(func(u): return R.T(u).genre == "inf")
+	var regs := []
+	var par_reg := {}
+	for u in miens:
+		if R.T(u).genre == "skirm":
+			if not par_reg.has(u.reg):
+				par_reg[u.reg] = []
+				regs.append(u.reg)
+			par_reg[u.reg].append(u)
+	if regs.is_empty() or ligne.is_empty():
+		return {}
+	var a := _centre(ligne)
+	var rx := Vector2(-f.y, f.x)
+	var lw := 0.0
+	for u in ligne:
+		lw = maxf(lw, absf(Vector2(u.x, u.y).dot(rx) - a.dot(rx)) * 2.0)
+	regs.sort_custom(func(x, y): return _centre(par_reg[x]).dot(rx) < _centre(par_reg[y]).dot(rx))
+	var st: Dictionary = b.ia[miens[0].camp].get_or_add("ecran", {})
+	var r := {}
+	var n := regs.size()
+	for j in n:
+		var reg = regs[j]
+		var c := _centre(par_reg[reg])
+		var o: float = (float(j) / (n - 1) - 0.5) * maxf(lw, n * 90.0) if n > 1 else 0.0
+		var sd := -1.0 if o < 0.0 else 1.0
+		var proche := 1.0e9
+		var cav := false
+		for e in ennemis:
+			if R.T(e).genre == "skirm":
+				continue
+			var d := c.distance_to(Vector2(e.x, e.y))
+			if d < proche:
+				proche = d
+				cav = R.T(e).cavalerie
+		var etat := String(st.get(str(reg), "ecran"))
+		var lat := lw / 2.0 + 20.0 + absf(o) * 0.15
+		if proche < (170.0 if cav else ECRAN_REPLI) or etat == "repli" and not contact and proche < 260.0:
+			etat = "repli"
+			r[reg] = a - f * 75.0 + rx * sd * lat
+		elif contact or etat == "repli":
+			etat = "flanc"
+			r[reg] = a + f * 25.0 + rx * sd * (lw / 2.0 + 90.0)
+		else:
+			r[reg] = a + f * ECRAN + rx * o
+		st[str(reg)] = etat
+	return r
 
 static func _choisir(b: Dictionary, camp: int, miens: Array, ennemis: Array, cm: Vector2, ce: Vector2, indice: String, s: Dictionary) -> String:
 	var fm := 0.0
@@ -183,10 +259,11 @@ static func _choisir(b: Dictionary, camp: int, miens: Array, ennemis: Array, cm:
 	if haut * 2 > miens.size():
 		terrain = true
 	var plan := "attaquer"
-	if r < IA_DEF or (terrain or indice == "tenir") and r < IA_ATT or Chefs.en_route(b, camp) and r < IA_ATT * 1.2:
+	var doc := doctrine(b, camp)
+	if r < float(doc.def) or (terrain or indice == "tenir") and r < float(doc.att) or Chefs.en_route(b, camp) and r < float(doc.att) * 1.2:
 		plan = "tenir"
 	# l'ennemi ne vient pas : au bout de la patience, on marche sur lui
-	if plan == "tenir" and float(s.contact) < 0.0 and b.temps > IA_PATIENCE and r >= IA_DEF and not Chefs.en_route(b, camp):
+	if plan == "tenir" and float(s.contact) < 0.0 and b.temps > float(doc.patience) and r >= float(doc.def) and not Chefs.en_route(b, camp):
 		plan = "attaquer"
 	# l'assaut d'une place : la garnison tient ses murs, l'assaillant monte
 	if b.terrain.has("murs"):
