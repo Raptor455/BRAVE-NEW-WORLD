@@ -222,3 +222,97 @@ func test_sortie_de_la_garnison() -> void:
 		verifier(S.garnison(p.monde, "reims") > 0.0, "Victorieuse, la garnison est rentrée")
 	else:
 		egal(j.replis.values().has("rendue"), true, "Vaincue, la garnison s'est rendue :")
+
+# Deux chefs rivaux côte à côte se gênent : l'attaque baisse.
+func test_rivalite() -> void:
+	var p := _partie()
+	var G = load("res://simulation/generaux.gd")
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 1})
+	var b := Troupes.creer_armee(p.monde, "fra", "Voisine", "reims", {"mousquet": 1})
+	p.pas()
+	for x in [[a, ["fouge"]], [b, ["prud"]]]:
+		var gid: String = G.creer(p.monde, "fra", "Essai")
+		G.general(p.monde, gid)["traits"] = x[1]
+		G.general(p.monde, gid)["xp"] = 0
+		Troupes.armee(p.monde, x[0])["chef"] = gid
+	egal(Bataille.modificateurs(p.monde, a, 0).a, 1.12, "Hors bataille commune, pas de gêne :")
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	var seule := Bataille.ouvrir(p.monde, [[a], [e]])
+	egal(seule.b.carres[0].mod.a, 1.12, "La voisine ne combat pas : pas de gêne :")
+	var ens := Bataille.ouvrir(p.monde, [[a, b], [e]])
+	var vus := {}
+	for c in ens.b.carres:
+		if int(c.camp) == 0:
+			vus[c.mod.a] = true
+	verifier(vus.has(0.952) and vus.has(0.85), "Ensemble : fougueux 1,12 × 0,85 et prudent × 0,85 (%s)" % str(vus.keys()))
+	var pr := Bataille.chances(p.monde, ens)
+	var chef_b: String = Troupes.armee(p.monde, b)["chef"]
+	Troupes.armee(p.monde, b)["chef"] = ""
+	var pn := Bataille.chances(p.monde, ens)
+	Troupes.armee(p.monde, b)["chef"] = chef_b
+	verifier(absf(sqrt(pr / (1.0 - pr)) - 0.85 * sqrt(pn / (1.0 - pn))) < 1e-9, "Chances sans bataille jouée : rivalité comptée (%.3f contre %.3f)" % [pr, pn])
+	# trois chefs à 4, 2 et 2 étoiles : seuls les deux premiers comptent, écart 2, pas de gêne
+	var c3 := Troupes.creer_armee(p.monde, "fra", "Troisième", "reims", {"mousquet": 1})
+	var gid3: String = G.creer(p.monde, "fra", "Essai")
+	Troupes.armee(p.monde, c3)["chef"] = gid3
+	G.general(p.monde, gid3)["traits"] = []
+	G.general(p.monde, gid3)["xp"] = G.XP_ETOILE[4]
+	G.general(p.monde, Troupes.armee(p.monde, a)["chef"])["xp"] = G.XP_ETOILE[2]
+	G.general(p.monde, Troupes.armee(p.monde, b)["chef"])["xp"] = G.XP_ETOILE[2]
+	egal(Bataille.rivalite_du_camp(p.monde, [a, b, c3]), 1.0, "4, 2 et 2 étoiles : pas de rivalité :")
+	egal(Bataille.rivalite_du_camp(p.monde, [a, b]), 0.85, "Les deux à 2 étoiles seuls : rivaux :")
+
+# Difficulté (DIFF.bat de la V250) : la cote du camp du joueur ×1,18 en facile,
+# ×0,88 en difficile ; rien entre ordinateurs ni à plusieurs joueurs.
+func _presque(a: float, b: float, m: String) -> void:
+	verifier(absf(a - b) < 1e-9, "%s %f contre %f" % [m, a, b])
+
+func test_difficulte() -> void:
+	var p := _partie()
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 2})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	var inst := Bataille.ouvrir(p.monde, [[a], [e]])
+	var p0 := Bataille.chances(p.monde, inst)
+	var Depart = preload("res://simulation/depart.gd")
+	Depart.choisir(p.monde, "facile")
+	_presque(Bataille.chances(p.monde, inst), p0, "Entre ordinateurs, la difficulté ne joue pas :")
+	if not p.monde.etat.has("diplomatie"):
+		p.monde.etat["diplomatie"] = {}
+	if not p.monde.etat.diplomatie.has("maitres"):
+		p.monde.etat.diplomatie["maitres"] = {}
+	p.monde.etat.diplomatie.maitres["fra"] = "j1"
+	var r0 := p0 / (1.0 - p0)
+	var pf := Bataille.chances(p.monde, inst)
+	_presque(pf / (1.0 - pf), r0 * 1.18, "Facile, joueur attaquant : cote ×1,18 :")
+	Depart.choisir(p.monde, "difficile")
+	var pd := Bataille.chances(p.monde, inst)
+	_presque(pd / (1.0 - pd), r0 * 0.88, "Difficile : cote ×0,88 :")
+	p.monde.etat.diplomatie.maitres.erase("fra")
+	p.monde.etat.diplomatie.maitres["esp"] = "j1"
+	pd = Bataille.chances(p.monde, inst)
+	_presque(pd / (1.0 - pd), r0 / 0.88, "Difficile, joueur défenseur : cote de l'attaquant ÷0,88 :")
+	p.monde.etat.diplomatie.maitres["fra"] = "j2"
+	_presque(Bataille.chances(p.monde, inst), p0, "À deux joueurs, la difficulté ne joue pas :")
+
+# Chevrons (+5 % d'attaque, +4 % de moral chacun) et doctrine du camp, régiment par régiment.
+func _mod_du_regiment(inst: Dictionary, k: int) -> Dictionary:
+	return inst.b.carres[int(inst.regs[k][1][0])].mod
+
+func test_chevrons_et_doctrine() -> void:
+	var p := _partie()
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 2})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	Troupes.armee(p.monde, a)["regiments"][0]["xp"] = 12
+	var base := Bataille.ouvrir(p.monde, [[a], [e]])
+	var v0 := _mod_du_regiment(base, 0)
+	var v1 := _mod_du_regiment(base, 1)
+	egal(base.regs[0][2], 0, "Premier régiment suivi :")
+	_presque(float(v0.a) / float(v1.a), 1.15, "Trois chevrons : +15 % d'attaque :")
+	verifier(absf(float(v0.m) / float(v1.m) - 1.12) < 0.002, "Trois chevrons : +12 %% de moral (%s contre %s)" % [str(v0.m), str(v1.m)])
+	_presque(Bataille.veterans(p.monde, [a]), 1.075, "vetMul, deux régiments égaux dont un à trois chevrons :")
+	Troupes.armee(p.monde, a)["regiments"][0]["xp"] = 0
+	p.monde.etat["troupes"].get_or_add("service", {})["fra"] = {"reserve": 0, "doctrine": "elan", "reforme": -1, "mois": -1, "numero": 0}
+	var el := Bataille.ouvrir(p.monde, [[a], [e]])
+	var d1 := _mod_du_regiment(el, 1)
+	verifier(absf(float(d1.a) / float(v1.a) - 1.05) < 0.002, "Élan : +5 %% d'attaque (%s)" % str(d1.a))
+	verifier(absf(float(d1.d) / float(v1.d) - 0.97) < 0.002, "Élan : −3 %% de défense (%s)" % str(d1.d))
