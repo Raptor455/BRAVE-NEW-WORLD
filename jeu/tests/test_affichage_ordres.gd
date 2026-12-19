@@ -26,6 +26,9 @@ class FauxTerrain extends RefCounted:
 class FausseScene extends RefCounted:
 	var pions := Pions.new()
 	var ecran = null
+	var onglet := ""
+	func etat_major(o: String) -> void:
+		onglet = o
 
 func _partie() -> Dictionary:
 	var p := Pilote.new(1607)
@@ -78,6 +81,8 @@ func test_clics_du_calque() -> void:
 	verifier(not c.clic(ici + Vector2(300, 0), false), "Clic gauche dans le vide laissé aux autres calques")
 	verifier(c.clic(ici, false), "Clic gauche sur l'armée pris")
 	egal(c.choisi(), id, "Armée choisie :")
+	c.choisir(id)
+	egal(c.scene.onglet, "regiments", "Second clic : l'État-major de l'armée (V250, major160) :")
 	verifier(c.clic(c.terrain.ecran(Lecture.lieu("paris").p), true), "Clic droit pris")
 	egal(c.projet.get("nom"), "Paris", "Projet :")
 	verifier(not Marche.en_marche(monde, id), "Rien n'est ordonné avant la confirmation")
