@@ -40,6 +40,9 @@ var champ_nom: LineEdit
 var choix_fond: OptionButton
 var choix_filet: OptionButton
 var choix_lieu: OptionButton
+var champ_capitaine: LineEdit
+var champ_age: SpinBox
+var _arme := ""                 # action à confirmer d'un second clic (Rompre)
 var refus: Label
 var _lieux := []
 
@@ -102,6 +105,7 @@ func fermer_ecran() -> void:
 
 func choisir(cle: String) -> void:
 	rubrique = cle
+	_arme = ""
 	_vu = null
 	rafraichir()
 
@@ -109,7 +113,8 @@ func rafraichir() -> void:
 	if pilote == null:
 		return
 	var vue := Table.lire(pilote.partie.monde, pilote.joueur)
-	var cle := [vue, rubrique]
+	var actions := Table.actions(pilote.partie.monde, pilote.joueur, rubrique)
+	var cle := [vue, rubrique, actions, _arme]
 	if cle == _vu:
 		return
 	var creation_ouverte := champ_nom != null and is_instance_valid(champ_nom)
@@ -129,12 +134,77 @@ func rafraichir() -> void:
 	champ_nom = null
 	titre.text = c.nom
 	blason.add_theme_stylebox_override("panel", _ecu(Color(c.couleurs[0]), Color(c.couleurs[1])))
+	var dispersee: bool = actions.size() == 1 and actions[0].type == "rallier"
 	for k in onglets:
 		var actif: bool = k == rubrique
 		H.allumer(onglets[k], actif)
+		onglets[k].visible = not dispersee
+	if dispersee:
+		_ralliement(actions[0])
+		return
 	for r in vue.rubriques:
 		if r.cle == rubrique:
 			_montrer_rubrique(r)
+	_actions(actions)
+
+# Compagnie dispersée : tout l'écran sert à rallier les survivants (bloc 233, relever).
+func _ralliement(a: Dictionary) -> void:
+	var t := _texte(22, ENCRE)
+	t.add_theme_font_override("font", H.police("titre"))
+	t.text = T.dispersee
+	corps.add_child(t)
+	var p := _texte(17, ENCRE)
+	p.text = a.aide
+	p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	corps.add_child(p)
+	_actions([a])
+
+# Boutons d'action sous les lignes ; un refus grise le bouton et s'explique en infobulle.
+func _actions(liste: Array) -> void:
+	if liste.is_empty():
+		return
+	corps.add_child(_filet())
+	for a in liste:
+		var arme: bool = a.confirmer != "" and _arme == a.type
+		var b := _bouton(a.confirmer if arme else a.texte, a.aide if a.refus == "" else a.refus, Vector2(0, 38))
+		b.disabled = a.refus != ""
+		b.pressed.connect(agir.bind(a))
+		corps.add_child(b)
+	refus = _texte(16, ROUGE)
+	refus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	corps.add_child(refus)
+
+# Exécute une action de l'écran. Rompre demande un second clic.
+func agir(a: Dictionary) -> String:
+	if a.type == "centrer":
+		centrer()
+		return ""
+	if a.confirmer != "" and _arme != a.type:
+		_arme = a.type
+		_vu = null
+		rafraichir()
+		return ""
+	_arme = ""
+	var r: String = pilote.essayer(a.type, a.donnees)   # le refus de la règle tout de suite, même hors pause
+	_vu = null
+	rafraichir()
+	if refus != null and is_instance_valid(refus):
+		refus.text = "" if r == "" else T.refus % r
+	if r == "" and a.type == "marcher":
+		# Comme l'ancien « Marcher vers l'objectif » : le temps reprend, la carte revient.
+		if pilote.horloge.en_pause:
+			pilote.basculer_pause()
+		centrer()
+		fermer_ecran()
+	return r
+
+# Ma compagnie : recentre la carte sur la troupe (bloc 233, cfFind).
+func centrer() -> void:
+	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
+	var p := Lecture.Marche.position(pilote.partie.monde, str(c.get("armee", "")))
+	var o := get_tree().get_first_node_in_group("outils_carte") if is_inside_tree() else null
+	if o != null and not p.is_empty():
+		o.situer(Lecture.depuis_km(p[0], p[1]), 5.0)
 
 func _montrer_rubrique(r: Dictionary) -> void:
 	_lignes(r)
@@ -228,6 +298,21 @@ func _creation() -> void:
 	champ_nom.add_theme_color_override("font_color", ENCRE)
 	champ_nom.add_theme_color_override("caret_color", ENCRE)
 	_champ(T.nom, champ_nom)
+	champ_capitaine = LineEdit.new()
+	champ_capitaine.text = Table.Compagnie.CAPITAINE
+	champ_capitaine.max_length = 40
+	champ_capitaine.add_theme_font_size_override("font_size", 18)
+	champ_capitaine.add_theme_stylebox_override("normal", _style(H.NUIT, H.TRAIT, 1, 1, 1, 1))
+	champ_capitaine.add_theme_stylebox_override("focus", _style(H.NUIT, OR, 1, 1, 1, 1))
+	champ_capitaine.add_theme_color_override("font_color", ENCRE)
+	champ_capitaine.add_theme_color_override("caret_color", ENCRE)
+	_champ(T.capitaine, champ_capitaine)
+	champ_age = SpinBox.new()
+	champ_age.min_value = 18
+	champ_age.max_value = 60
+	champ_age.value = 30
+	champ_age.get_line_edit().add_theme_font_size_override("font_size", 18)
+	_champ(T.age, champ_age)
 	choix_fond = _choix_couleur(0)
 	_champ(T.fond, choix_fond)
 	choix_filet = _choix_couleur(1)
@@ -253,6 +338,8 @@ func lever_compagnie() -> String:
 		"nom": champ_nom.text,
 		"couleurs": [Table.COULEURS[choix_fond.selected][1], Table.COULEURS[choix_filet.selected][1]],
 		"lieu": _lieux[choix_lieu.selected].id if choix_lieu.selected >= 0 else "",
+		"capitaine": champ_capitaine.text,
+		"age": int(champ_age.value),
 	}
 	var r: String = pilote.lever_compagnie(donnees)
 	refus.text = "" if r == "" else T.refus % r
