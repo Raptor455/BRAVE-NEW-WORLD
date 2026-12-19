@@ -4,7 +4,8 @@ extends RefCounted
 # Actes (simulation/service.gd) : exercer, citer, prioriser (regiment) ;
 # mobiliser (100 hommes de réserve, 25 or), deleguer (renforts), premiere ;
 # mission (valeur : veille, repos, initiative, direct) ; conges ;
-# doctrine (valeur : pays, elan, ligne, libre).
+# doctrine (valeur : pays, elan, ligne, libre) ;
+# nommer (regiment, valeur : tradition ou origine).
 
 const Troupes = preload("res://simulation/troupes.gd")
 const Service = preload("res://simulation/service.gd")

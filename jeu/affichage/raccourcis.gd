@@ -14,7 +14,7 @@ const ENTREES := {
 	"buts": ["Buts", "F3", "ecran", "buts", "« Journal et buts »"],
 	"depart": ["Départ", "F4", "ecran", "depart", ""],
 	"registres": ["Registres", "F7", "ecran", "registres", "« Journal et buts »"],
-	"couronne": ["Couronne", "F8", "ecran", "gouvernement", "« Gouvernement et marchés »"],
+	"couronne": ["Couronne", "F8", "ecran", "couronne", "« Registres et Couronne »"],
 	"gouvernement": ["Gouvernement", "G", "ecran", "gouvernement", "« Gouvernement et marchés »"],
 	"diplomatie": ["Diplomatie", "D", "ecran", "diplomatie", "« Diplomatie européenne »"],
 	"armees": ["Armées", "N", "ecran", "armees", "« Ordres d'armée »"],
