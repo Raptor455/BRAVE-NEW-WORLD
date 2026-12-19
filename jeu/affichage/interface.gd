@@ -9,6 +9,7 @@ extends Control
 signal action(nom: String)
 
 const Textes = preload("res://affichage/textes.gd")
+const Raccourcis = preload("res://affichage/raccourcis.gd")
 const T = Textes.T
 
 const H = preload("res://affichage/theme.gd")
@@ -22,6 +23,8 @@ var blason: Button
 var nom: Label
 var rang: Label
 var tresor: Label
+var conseil: Button     # case du trésor, cliquable comme l'écu
+var case_conseil: Label  # « CONSEIL · G » ou « MAISON · G », au-dessus de l'or
 var date: Label
 var allure: Label        # « En pause » ou « En marche »
 var cases := []          # les trois vitesses, toujours visibles
@@ -29,6 +32,9 @@ var avis: Label
 var _fin_avis := 0.0
 var _clic_vitesse := -1.0   # abscisse du dernier clic dans le bouton des vitesses
 var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
+var rangees := {}   # entrées des deux rangées d'outils de la V250, sous la barre
+var _couronne := ""   # puissance jouée en mode pays, pour son écu
+var _actifs := {}   # boutons toujours actifs (pause, vitesse, zoom)
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
 func _ready() -> void:
@@ -52,6 +58,10 @@ func _ready() -> void:
 	for c in ["icon_normal_color", "icon_pressed_color", "icon_disabled_color"]:
 		blason.add_theme_color_override(c, Color.WHITE)
 	blason.add_theme_color_override("icon_hover_color", Color(1.25, 1.25, 1.25))
+	blason.draw.connect(func():
+		if not alertes.is_empty():
+			H.losange(blason, Vector2(39, 8), H.NUIT, 8.0)
+			H.losange(blason, Vector2(39, 8), H.ALERTE, 5.5))
 	nom = _texte(20, H.IVOIRE, "titre", Rect2(58, 5, 236, 28))
 	nom.clip_text = true
 	nom.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -62,9 +72,18 @@ func _ready() -> void:
 	date = _texte(21, H.IVOIRE, "titre", Rect2(702, 19, 196, 30))
 	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	date.mouse_filter = Control.MOUSE_FILTER_PASS
-	tresor = _texte(19, H.OR, "titre", Rect2(972, 8, 190, 36))
-	tresor.tooltip_text = T.tresor_aide
-	tresor.mouse_filter = Control.MOUSE_FILTER_PASS
+	# Case « CONSEIL · G » (« MAISON · G » en capitaine) avec l'or : un clic ouvre le
+	# Gouvernement ou la Compagnie, comme la case de la V250 (etat_major.gd:454-458).
+	# Même action que l'écu (G) : hors de la liste des 11 boutons de la maquette.
+	conseil = _bouton("gouvernement", "", T.tresor_aide, false, Rect2(934, 6, 234, 40))
+	for etat in ["normal", "hover", "pressed", "disabled"]:
+		conseil.add_theme_stylebox_override(etat, StyleBoxEmpty.new() if etat != "hover" else H.boite(Color(1, 1, 1, 0.06), H.TRAIT))
+	conseil.disabled = false
+	boutons["gouvernement"] = blason
+	case_conseil = _texte(11, H.PALE, "gras", Rect2(972, 6, 190, 16))
+	case_conseil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tresor = _texte(18, H.OR, "titre", Rect2(972, 20, 190, 26))
+	tresor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	allure = _texte(17, H.OR, "italique", Rect2(1180, 8, 122, 36))
 	allure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bouton("pause", "", T.pause_aide % T.pause, true, Rect2(1308, 8, 46, 36), "pause")
@@ -87,6 +106,9 @@ func _ready() -> void:
 			["moins", "", T.moins_aide, true, "moins"], ["plus", "", T.plus_aide, true, "plus"]]:
 		_bouton(b[0], b[1], b[2], b[3], Rect2(ECRIN_CARTE.position.x + 8, y, 86, 40), b[4])
 		y += 46
+
+	_rangee(Raccourcis.RANGEE_PARTIE, Rect2(8, HAUT + 6, 760, 30), BoxContainer.ALIGNMENT_BEGIN)
+	_rangee(Raccourcis.RANGEE_CARTE, Rect2(1000, HAUT + 6, 592, 30), BoxContainer.ALIGNMENT_END)
 
 	avis = _texte(17, H.IVOIRE, "texte", Rect2(20, 840, 900, 36))
 	avis.add_theme_stylebox_override("normal", H.boite(H.ARDOISE, H.CUIVRE, 5, true))
@@ -124,25 +146,93 @@ func _draw() -> void:
 
 # Met la barre à jour. « etat » vient de la scène : compagnie, date, pause, vitesse.
 func montrer(e: Dictionary) -> void:
+	if e.get("mode", mode) != mode:
+		changer_mode(str(e.mode))
+	_couronne = str(e.get("couronne", ""))
 	var c: Dictionary = e.compagnie
-	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", "")]
+	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", ""), _couronne]
 	if _vu.get("cle") != cle:
 		_vu["cle"] = cle
 		_styles(c, e.pause, e.vitesse, str(e.get("nom_du_camp", "")))
 	date.text = e.date
+	_alerte(e.get("alertes", []))
+	if rangees.has("buts"):
+		var sc := int(e.get("score", -1))
+		rangees.buts.text = Raccourcis.libelle("buts") if sc < 0 else T.buts_score % sc
 	_tresor(e.get("tresor", {}), str(e.get("nom_du_camp", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
 
+# Rangée d'entrées de la V250 (« Départ · F4 »…). Une entrée qui n'existe pas
+# encore reste visible, pâle : un clic dit quel chantier l'apporte.
+func _rangee(cles: Array, r: Rect2, alignement: int) -> void:
+	var boite := HBoxContainer.new()
+	boite.position = r.position
+	boite.size = r.size
+	boite.alignment = alignement
+	boite.add_theme_constant_override("separation", 4)
+	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(boite)
+	for cle in cles:
+		var b := Button.new()
+		b.text = Raccourcis.libelle(cle)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(34, r.size.y)
+		H.habiller(b, 13)
+		b.pressed.connect(_agir.bind(cle))
+		boite.add_child(b)
+		rangees[cle] = b
+	_rangees_selon_mode()
+
+func _rangees_selon_mode() -> void:
+	for cle in rangees:
+		var b: Button = rangees[cle]
+		var ici := Raccourcis.disponible(cle, mode)
+		b.modulate = Color.WHITE if ici else Color(1, 1, 1, 0.5)
+		b.text = Raccourcis.libelle(cle, mode)
+		b.tooltip_text = Raccourcis.aide(cle, mode)
+
+# Le joueur passe de la compagnie à la couronne (ou l'inverse) : les boutons
+# s'allument selon les écrans de ce mode (G = Compagnie ou Gouvernement).
+func changer_mode(m: String) -> void:
+	mode = m
+	_vu.clear()
+	alertes = []   # le texte des rangées est remis à zéro : l'alerte se repose au prochain montrer()
+	for cle in boutons:
+		boutons[cle].disabled = not (_actifs.get(cle, false) or ResourceLoader.exists(chemin_ecran(cle, mode)))
+	_rangees_selon_mode()
+
 func _tresor(t: Dictionary, qui: String) -> void:
+	var b := conseil
 	if t.is_empty():
 		tresor.text = T.tresor_inconnu
-		tresor.tooltip_text = T.tresor_aide
+		b.tooltip_text = T.tresor_aide
 		return
 	tresor.text = T.tresor % nombre(t.or)
 	var m: Dictionary = t.get("comptes", {})
-	tresor.tooltip_text = T.tresor_sans_mois % qui if m.is_empty() else \
-		T.tresor_mois % [qui, nombre(m.get("recettes", 0)), nombre(m.get("depenses", 0)), nombre(m.get("solde", 0))]
+	b.tooltip_text = (T.tresor_sans_mois % qui if m.is_empty() else \
+		T.tresor_mois % [qui, nombre(m.get("recettes", 0)), nombre(m.get("depenses", 0)), nombre(m.get("solde", 0))]) \
+		+ "\n" + T.tresor_aide
+
+# Décision attendue (V250 : « Décision · F8 » allumé) : losange sur l'écu et rangée Couronne.
+var alertes: Array = []
+func _alerte(a: Array) -> void:
+	if a == alertes:
+		return
+	alertes = a.duplicate()
+	blason.queue_redraw()
+	if rangees.has("couronne"):
+		var b: Button = rangees.couronne
+		b.text = T.decision if not a.is_empty() else Raccourcis.libelle("couronne")
+		H.allumer(b, not a.is_empty())
+		b.tooltip_text = Raccourcis.aide("couronne", mode) if a.is_empty() else \
+			T.decision_aide % ", ".join(a.map(func(k): return T.onglets.get(k, k)))
+
+# Rang sous le nom, comme la V250 : CAPITAINE, ou ROYAUME / RÉPUBLIQUE pour une couronne.
+static func rang_du_camp(couronne: String) -> String:
+	if couronne == "":
+		return T.rang_compagnie
+	return T.rang_republique if couronne in preload("res://simulation/couronne.gd").REPUBLIQUES else T.rang_couronne
 
 # 12345.6 -> « 12 346 » (espace fine insécable entre les milliers).
 static func nombre(v) -> String:
@@ -159,8 +249,10 @@ func _styles(c: Dictionary, pause: bool, vitesse: int, camp := "") -> void:
 	# et le nom de la couronne jouée s'il y en a une.
 	nom.text = (camp if camp != "" else T.sans_compagnie) if c.is_empty() else c.nom
 	nom.tooltip_text = nom.text
-	rang.text = T.rang_couronne if c.is_empty() and camp != "" else T.rang_compagnie
-	blason.icon = H.ecu(H.CASE, H.CUIVRE) if c.is_empty() else H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1]))
+	rang.text = rang_du_camp(_couronne if mode == "couronne" else "")
+	case_conseil.text = T.maison if mode == "compagnie" else T.conseil
+	blason.icon = H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1])) if not c.is_empty() \
+		else H.blason(_couronne) if _couronne != "" else H.ecu(H.CASE, H.CUIVRE)
 	H.allumer(boutons.pause, pause)
 	boutons.pause.tooltip_text = T.pause_aide % (T.reprendre if pause else T.pause)
 	allure.text = T.en_pause if pause else T.en_marche
@@ -215,6 +307,7 @@ func _bouton(cle: String, texte: String, aide: String, actif: bool, r: Rect2, si
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_NONE
 	# Un bouton d'écran s'allume dès que la scène de l'écran existe.
+	_actifs[cle] = actif
 	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle, mode)))
 	H.habiller(b, 15, signe)
 	if texte == "":

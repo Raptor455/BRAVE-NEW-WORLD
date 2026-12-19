@@ -30,7 +30,12 @@ extends RefCounted
 const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Provinces = preload("res://simulation/couronne_provinces.gd")
+const Tresor = preload("res://simulation/couronne_tresor.gd")
+const Batiments = preload("res://simulation/couronne_batiments.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Marches = preload("res://simulation/couronne_marches.gd")
+const Depart = preload("res://simulation/depart.gd")
 
 const AVIS_MAX := 50
 const ORDRE_APRES_CONQUETE := 35
@@ -99,7 +104,13 @@ static func budget(monde, camp: String) -> Dictionary:
 	var revenus := []
 	for id in _lieux_de(monde, camp):
 		if _est_ville(id):
-			revenus.append(revenu_de_ville(_situation_revenu(monde, id, camp)) * part_versee(id))
+			var sr := _situation_revenu(monde, id, camp)
+			var r := revenu_de_ville(sr)
+			# Fiscalité locale et comptoir de la couronne (couronne_tresor.gd).
+			r = Tresor.recette_locale(r, _profil_local(monde, id, camp), not (sr.get("bloquee", false)
+				or sr.get("razziee", false) or not monde.DOMAINES["sieges"].siege(monde, id).is_empty()))
+			r = Marches.revenu_apres_penurie(r, _penurie(monde, id, camp), camp)
+			revenus.append(r * part_versee(id))
 	var armees := []
 	var gages := []
 	for id in Troupes.armees(monde):
@@ -113,7 +124,8 @@ static func budget(monde, camp: String) -> Dictionary:
 		if String(a.get("general", "")) != "":
 			gages.append(gages_du_general(0))
 	var mult := float(Donnees.lire("puissances")["puissances"][camp].get("revenu_des_villes", 1.0))
-	return budget_du_mois(revenus, mult, armees, gages)
+	mult *= Depart.coef_revenus(monde, camp)
+	return budget_du_mois(revenus, mult, armees, gages, monde.DOMAINES["mer"].solde_des_flottes(monde, camp))
 
 # Ligne « Or » de l'écran Compagnie (contrat de affichage/ecrans/compagnie_table.gd).
 static func vue_compagnie(monde, id: String) -> Dictionary:
@@ -185,6 +197,10 @@ static func cloture_du_mois(monde) -> void:
 # Sinon (ville de 1607 du même maître) elle chasse ses officiers : elle ne rapporte
 # rien pendant un mois et son ordre reste où il est. L'ancien jeu la rendait libre,
 # mais une ville sans maître n'existe pas encore sur la carte.
+# Une ville se soulève sur ordre d'un autre domaine (fin d'une guerre civile).
+static func soulever(monde, id: String, camp: String) -> void:
+	_revolte(monde, id, camp, String(Carte.lieu(id).get("nom", id)))
+
 static func _revolte(monde, id: String, m: String, nom: String) -> void:
 	var e: Dictionary = monde.etat["economie"]
 	_avis(monde, m, TEXTES["revolte"] % nom)
@@ -232,7 +248,12 @@ static func _ceder(monde, id: String, m: String) -> String:
 static var _liste_des_villes: Array = []
 
 # Les villes qui rapportent, dans l'ordre des données (calculées une fois : données figées).
+static var _generation_carte := 0
+
 static func _villes(_monde) -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_liste_des_villes = []
 	if _liste_des_villes.is_empty():
 		for id in Carte.ids():
 			if _est_ville(id):
@@ -260,10 +281,36 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 	var m := maitre(monde, id)
 	var s := {"impot": impot(monde, m), "troupes_proches": _troupes_en_ville(monde, id, m, garnies),
 		"tresor_vide": caisse(monde, m) <= 0.0}
+	# Greniers et église bâtis (couronne_batiments.gd).
+	s["greniers"] = Batiments.niveau(monde, id, "greniers") > 0
+	s["eglise"] = Batiments.niveau(monde, id, "temple")
 	var e: Dictionary = monde.etat["economie"]
+	var penurie := int(_penurie(monde, id, m).get("ordre", 0))
+	# Faim, fièvre et soulèvement de la ville (fiche civile du domaine couronne).
+	var z = monde.etat.get("couronne", {}).get("villes", {}).get(id)
+	if z is Dictionary and z.get("maitre", "") == m:
+		penurie += Provinces.malus_d_ordre(z)
+	penurie -= Tresor.ordre_local(_profil_local(monde, id, m))
+	# Ville qui refuse l'impôt pendant une guerre civile (couronne_maison.gd) : −20.
+	var g = monde.etat.get("couronne", {}).get("royaumes", {}).get(m, {}).get("guerre", {})
+	if g is Dictionary and id in g.get("villes", []):
+		penurie += 20
+	if penurie:
+		s["penurie"] = penurie
 	if e["conquetes"].has(id):
 		s["jours_depuis_conquete"] = int(Temps.jour(monde)) - int(e["conquetes"][id])
 	return s
+
+# Manque de la ville au dernier règlement des marchés (domaine couronne) :
+# {ordre, perte} quand la ville était déjà à ce maître, {} sinon.
+# Réglages de la ville par sa couronne (fiscalité, comptoir), {} sinon.
+static func _profil_local(monde, id: String, camp: String) -> Dictionary:
+	var c = monde.etat.get("couronne", {}).get("tresor", {}).get(camp)
+	return c.get("local", {}).get(id, {}) if c is Dictionary else {}
+
+static func _penurie(monde, id: String, camp: String) -> Dictionary:
+	var v = monde.etat.get("couronne", {}).get("marches", {}).get("villes", {}).get(id)
+	return v if v is Dictionary and v.get("side") == camp else {}
 
 static func _situation_revenu(monde, id: String, camp: String) -> Dictionary:
 	var l := Carte.lieu(id)
@@ -273,6 +320,14 @@ static func _situation_revenu(monde, id: String, camp: String) -> Dictionary:
 		base = 0
 	var v := {"base": base,
 		"impot": impot(monde, camp)}
+	# Marché et port marchand bâtis (couronne_batiments.gd).
+	v["marche"] = Batiments.niveau(monde, id, "marche")
+	v["port_amenage"] = Batiments.niveau(monde, id, "port")
+	# Blocus et course des flottes ennemies (mer_ordres.gd) : revenu côtier réduit.
+	var MerOrdres = monde.DOMAINES["mer"].Ordres
+	if bool(l.get("port", false)):
+		v["bloquee"] = MerOrdres.bloque(monde, id)
+		v["razziee"] = MerOrdres.pille(monde, id)
 	var o := ordre(monde, id)
 	if o >= 0:
 		v["ordre"] = o
@@ -394,6 +449,7 @@ static func ordre_cible(c: Dictionary) -> int:
 		o -= maxi(0, ORDRE_CONQUETE - mois * ORDRE_CONQUETE_PAR_MOIS)
 	if c.get("tresor_vide", false):
 		o += ORDRE_TRESOR_VIDE
+	o -= int(c.get("penurie", 0))
 	if c.get("ennemi_proche", false):
 		o += ORDRE_ENNEMI
 	return clampi(o, 0, 100)

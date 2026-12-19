@@ -10,12 +10,15 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Économie simple | [economie.md](economie.md) | `outils/regles/economie.cjs` | `jeu/tests/references/economie.json` (123 cas) |
 | Mode pays (couronne) | [couronne.md](couronne.md) | `outils/regles/couronne.cjs` | `jeu/tests/references/couronne.json` (12 règles, 143 cas) |
 | Marchés de 1607 (mode pays) | [marches.md](marches.md) | `outils/regles/marches.cjs` | `jeu/tests/references/marches.json` (82 cas) |
+| Habitants, succession, fronde, trésor (mode pays) | [royaume.md](royaume.md) | `outils/regles/royaume.cjs` | `jeu/tests/references/royaume.json` (140 cas) |
+| Bâtiments des villes (mode pays) | [batiments.md](batiments.md) | `outils/regles/batiments.cjs` | `jeu/tests/references/batiments.json` (4 cas) |
 | Mode compagnie | [compagnie.md](compagnie.md) | `outils/regles/compagnie.cjs` | `jeu/tests/references/compagnie.json` (102 cas) |
 | Commerce | [commerce.md](commerce.md) | `outils/regles/commerce.cjs` | `jeu/tests/references/commerce.json` (330 cas) |
 | Nations amérindiennes | [nations.md](nations.md) | `outils/regles/nations.cjs` | `jeu/tests/references/nations.json` (75 cas) |
 | Mer, flottes et traversées | [mer.md](mer.md) | `outils/regles/mer.cjs` | `jeu/tests/references/mer.json` (369 cas) |
 | Troupes : effectifs, levées, moral, désertion, mutinerie | [troupes.md](troupes.md) | `outils/regles/troupes.cjs` | `jeu/tests/references/troupes.json` (177 cas) |
 | Sièges et contrôle des provinces | [sieges.md](sieges.md) | `outils/regles/sieges.cjs` | `jeu/tests/references/sieges.json` (178 cas) |
+| Contrôle des provinces (réseau, front, pertes) | [controle.md](controle.md) | `outils/regles/controle.cjs` | `jeu/tests/references/controle.json` (30 cas) |
 | IA des couronnes et missions des généraux | [ia.md](ia.md) | `outils/regles/ia.cjs` | `jeu/tests/references/ia.json` (386 cas) |
 | Colonisation | [colonisation.md](colonisation.md) | `outils/regles/colonisation.cjs` | `jeu/tests/references/colonisation.json` (149 cas) |
 

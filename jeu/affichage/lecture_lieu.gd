@@ -16,8 +16,14 @@ const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Colonisation = preload("res://simulation/colonisation.gd")
 const Lignes = preload("res://simulation/lignes.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Controle = preload("res://simulation/controle.gd")
+const SRegles = preload("res://simulation/sieges_regles.gd")
 const TRegles = preload("res://simulation/troupes_regles.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Mer = preload("res://simulation/mer.gd")
+const LectureMer = preload("res://affichage/lecture_mer_combat.gd")
+const LOT := 5
+const LOTS := ["flute", "sloop", "fregate", "galion", "vaisseau"]
 const Commande = preload("res://commandes/commande.gd")
 const Registre = preload("res://commandes/registre.gd")
 
@@ -77,6 +83,8 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	if l.is_empty():
 		return {}
 	var maitre := str(etab.camp) if not etab.is_empty() else Sieges.maitre(monde, site)
+	if maitre == "" and etab.is_empty() and str(Controle.fiche(site).get("genre", "")) == "fort":
+		maitre = Controle.pays_de(monde, site) # place forte secondaire du réseau de contrôle
 	var taille := int(l.get("taille", 0))
 	var f := {"id": site, "nom": str(etab.get("nom", l.get("nom", site))),
 		"province": str(l.get("province", l.get("region", ""))),
@@ -96,11 +104,32 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	f["hostile"] = maitre != "" and pour != "" and pour != maitre \
 		and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 	_armee(monde, joueur, camp, f, armee_du_joueur(monde, camp, choisie))
+	_chantier(monde, joueur, camp, f, taille)
 	f["siege_a_moi"] = not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]
 	if f.siege_a_moi:
 		_siege(monde, joueur, f)
 	_place(monde, joueur, camp, f, l)
+	_fort(monde, joueur, camp, f)
 	return f
+
+# Chantier naval d'un port (V250 : clic sur un port, son chantier) : la commande en cours
+# du joueur, et l'action « Chantier » avec un lot de 5 navires de chaque type.
+static func _chantier(monde, joueur: String, camp: String, f: Dictionary, taille: int) -> void:
+	if camp == "" or not f.port or taille < 1 or Mer.Grille.mouillage(f.id).is_empty():
+		return
+	var q: Dictionary = Mer.chantiers(monde).get(f.id, {})
+	if not q.is_empty() and q.camp == camp:
+		f["en_chantier"] = [LectureMer.navires_texte(q.navires), maxi(0, ceili(float(q.fin) - Temps.jour(monde)))]
+	var lots := []
+	for k in LOTS if taille >= 2 else ["flute"]:
+		var d := {"port": f.id, "navires": {k: LOT}}
+		var r := _refus(monde, joueur, "mer_acheter", d)
+		lots.append({"cle": "lot", "texte": LectureMer.T.armer_lot % [LectureMer.navires_texte(d.navires), f.nom,
+			Mer.prix(d.navires), Mer.delai_chantier(d.navires)], "type": "mer_acheter", "donnees": d, "refus": r})
+	if not f.has("actions"):
+		f["actions"] = []
+	# Toujours dépliable : les lots refusés disent pourquoi (or, port occupé…).
+	f.actions.append({"cle": "chantier", "type": "", "donnees": {}, "refus": "", "choix": lots})
 
 static func _genre(l: Dictionary, etab: Dictionary) -> String:
 	if not etab.is_empty():
@@ -196,6 +225,53 @@ static func _place(monde, joueur: String, camp: String, f: Dictionary, l: Dictio
 		var o := _ordre(monde, joueur, "auto_non" if auto else "auto", "lignes_auto", {"lieu": f.id, "armee": "" if auto else f.armee})
 		o["n"] = f.armee_nom
 		f.actions.append(o)
+
+# Place secondaire fortifiée (places190.gd:210-233) : sa garnison, sa réserve, et pour
+# son pays la réserve (10 or, retirée sans remboursement) et l'amélioration du fort,
+# confirmée par un second clic. Les villes de campagne restent aux sièges.
+static func _fort(monde, joueur: String, camp: String, f: Dictionary) -> void:
+	var v := Controle.vue_site(monde, f.id)
+	if str(v.get("genre", "")) != "fort":
+		return
+	var niveau := int(v.niveau)
+	f.fort = niveau
+	if f.genre == "bourg":
+		f.genre = "fort"
+	# Réserve, garnison et jours de résistance ne se lisent que chez soi (places190.gd:226).
+	if not f.a_moi:
+		return
+	var s := Controle.site(monde, f.id)
+	var sans := s.duplicate()
+	sans["reserve"] = false
+	var avec := s.duplicate()
+	avec["reserve"] = true
+	var renfort := SRegles.garnison("fort", avec) - SRegles.garnison("fort", sans)
+	f["place"] = {"niveau": niveau, "reserve": bool(v.reserve), "renfort": renfort, "duree": int(v.duree), "cout": int(v.cout)}
+	f.garnison = int(v.garnison)
+	f.garnison_pleine = 0
+	var pays := str(v.pays)
+	# Ordres pour qui parle au nom du pays (la couronne) ; une compagnie n'en voit pas.
+	if str(v.attaque) != "" or not Controle._parle_pour(monde, joueur, pays):
+		return
+	var d := {"pays": pays, "lieu": f.id}
+	var reserve := _ordre(monde, joueur, "retirer_reserve" if v.reserve else "reserve", "place_ordre",
+		d.merged({"action": "retirer" if v.reserve else "renforcer"}))
+	if not v.reserve:
+		reserve["n"] = int(SRegles.PRIX_RESERVE)
+	f.actions.append(reserve)
+	if int(v.cout) > 0:
+		var n := [ROMAIN[mini(niveau + 1, 3)], int(v.cout)]
+		var oui := _ordre(monde, joueur, "ameliorer_oui", "place_ordre", d.merged({"action": "ameliorer"}))
+		# Ce que les travaux ajoutent, lu dans la règle (garnison et jours de présence).
+		var apres := s.duplicate()
+		apres["niveau"] = niveau + 1
+		oui["n"] = n + [SRegles.garnison("fort", apres) - SRegles.garnison("fort", s),
+			SRegles.duree("fort", apres, pays) - SRegles.duree("fort", s, pays)]
+		var menu := _menu("ameliorer", [oui])
+		menu["n"] = n
+		f.actions.append(menu)
+
+const ROMAIN := ["0", "I", "II", "III"]
 
 # Régiments qu'une couronne lève : ceux de son armée type (effectifs.json), la France à défaut.
 static func types_levables(camp: String) -> Array:

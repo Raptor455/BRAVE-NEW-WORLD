@@ -11,6 +11,8 @@ extends RefCounted
 #     pret : jour où les chaloupes ont fini (embarquement, débarquement).
 #   routes : routes maritimes établies, paires [a, b] de ports triées.
 #   tempetes : [{x, y, rayon, vx, vy, jours}], visibles et en mouvement.
+#   blocus, course : ports bloqués et côtes pillées du jour (mer_ordres.gd, qui tient
+#   aussi les champs suit, abri, mission et cible des flottes).
 # Les flottes vont où l'on clique sur la mer (décision de Baptiste du 17 décembre),
 # à l'allure que leur donnent le vent du mois, les courants et la saison.
 # Les autres domaines sont lus par monde.DOMAINES (troupes et marche lisent la mer).
@@ -20,6 +22,10 @@ const Grille = preload("res://simulation/mer_grille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const Combat = preload("res://simulation/mer_combat.gd")
+const Ordres = preload("res://simulation/mer_ordres.gd")
+const Pirates = preload("res://simulation/pirates.gd")
+const CombatRegles = preload("res://simulation/mer_combat_regles.gd")
 
 # Types de navires (table SHIP du bloc 019) : vitesse ancienne, places, entretien, guerre.
 const NAVIRES := {
@@ -67,11 +73,15 @@ const TEXTES := {
 	"deja_route": "Cette route maritime existe déjà.",
 	"pas_de_port": "%s n'est pas un port.",
 	"sans_chantier": "%s n'a pas de chantier naval.",
+	"petit_chantier": "%s n'arme que des flûtes (chantier de navires de charge).",
 	"port_ennemi": "%s est aux mains d'un ennemi.",
 	"sans_navire": "Aucun navire demandé.",
 	"pauvre": "Il faut %d or.",
 	"impayes": "Les équipages de %s ne sont pas payés ce mois-ci.",
-	"achat": "%s : %d navires armés à %s pour %d or.",
+	"achat": "%s : %d navires sortent du chantier de %s.",
+	"commande": "Chantier de %s : commande payée %d or, livraison dans %d jours.",
+	"chantier_occupe": "Le chantier de %s est occupé (encore %d jours).",
+	"chantier_perdu": "%s est tombé : les navires en chantier sont perdus.",
 	"arrivee": "%s mouille à %s.",
 	"arrivee_mer": "%s est arrivée.",
 	"embarque": "%s embarque sur %s : départ possible dans %d heures.",
@@ -82,6 +92,9 @@ const TEXTES := {
 	"soif": "%s manque d'eau au large : %d navires abandonnés.",
 	"faim": "%s n'a plus de vivres : %d navires désarmés.",
 	"perdue": "%s a sombré.",
+	"neuve": "%s n'a pas besoin de réparation.",
+	"reparer_au_port": "On répare au mouillage d'un port à soi, à l'arrêt.",
+	"repare": "%s sort du radoub : %d or.",
 	"noyes": "%d hommes de %s périssent avec les navires.",
 }
 
@@ -92,11 +105,13 @@ static func preparer(monde) -> void:
 	for r in Donnees.lire("lieux").get("liaisons_maritimes", []):
 		if not Grille.mouillage(r[0]).is_empty() and not Grille.mouillage(r[1]).is_empty():
 			_ajouter_route(monde, String(r[0]), String(r[1]))
+	Combat.verifier(monde)
 
 static func verifier_donnees(monde) -> String:
 	var e = monde.etat.get("mer")
 	if not (e is Dictionary and e.get("flottes") is Dictionary):
 		preparer(monde)
+	Combat.verifier(monde)
 	return ""
 
 # Nouvelle flotte au mouillage d'un port ; rend son identifiant ("" sans mouillage).
@@ -122,6 +137,8 @@ static func pas(monde) -> void:
 	var mois := int(Temps.calendrier(Temps.jour(monde)).mois) - 1
 	for id in _ids(e.flottes):
 		var f: Dictionary = e.flottes[id]
+		if f.get("suit", "") != "" and Temps.jour(monde) >= f.pret:
+			Ordres.suivre_pas(monde, f)
 		if not f.chemin.is_empty() and Temps.jour(monde) >= f.pret:
 			_naviguer(monde, f, dt, mois)
 	for s in e.tempetes:
@@ -130,6 +147,7 @@ static func pas(monde) -> void:
 	if Temps.nouveau_mois(monde):
 		for id in _ids(e.flottes):
 			_entretien(monde, id)
+			_user(monde, id)
 	if Temps.nouveau_jour(monde):
 		var armees: Dictionary = monde.DOMAINES["troupes"].armees(monde)
 		for id in _ids(e.flottes):
@@ -137,9 +155,13 @@ static func pas(monde) -> void:
 		for id in _ids(e.flottes):
 			_journee(monde, id)
 		_tempetes(monde, mois)
+		_livrer(monde)
+		Ordres.journee(monde)
 		for id in _ids(e.flottes):
 			if flotte(monde, id).navires.is_empty():
 				_sombrer(monde, id)
+	Pirates.pas(monde)
+	Combat.pas(monde)
 
 static func _ids(d: Dictionary) -> Array:
 	var ids := d.keys()
@@ -167,7 +189,7 @@ static func _naviguer(monde, f: Dictionary, dt: float, mois: int) -> void:
 			f.x += dx * budget / besoin
 			f.y += dy * budget / besoin
 			budget = 0.0
-	if f.chemin.is_empty():
+	if f.chemin.is_empty() and f.get("suit", "") == "":
 		if f.vers != "":
 			f.port = f.vers
 			_avis(monde, f.camp, TEXTES.arrivee % [f.nom, _nom(f.port)])
@@ -180,7 +202,7 @@ static func vitesse(f: Dictionary, x: float, y: float, hx: float, hy: float, moi
 	var cote := Grille.cote(x, y)
 	return Regles.ALLURE_LARGE * Regles.ratio(f.navires, NAVIRES) \
 		* Regles.multiplicateur(x, y, hx, hy, mois, cote) * Regles.multiplicateur_saison(mois) \
-		* (0.85 if f.mode == "cote" and cote else 1.0)
+		* (0.85 if f.mode == "cote" and cote else 1.0) * Regles.effet_usure(float(f.get("usure", 0.0)))
 
 static func _journee(monde, id: String) -> void:
 	var f := flotte(monde, id)
@@ -200,16 +222,63 @@ static func _journee(monde, id: String) -> void:
 			_avis(monde, f.camp, (TEXTES.soif if f.eau < 0 else TEXTES.faim) % [f.nom, n])
 
 # Solde des équipages des compagnies, chaque mois, arrondie (or par navire et par mois,
-# moitié au port). Les couronnes la paieront dans leur budget (Economie.budget_du_mois,
-# paramètre navires, à brancher par le domaine économie). Caisse trop maigre : rien n'est payé,
+# moitié pour une flotte mise à l'abri, comme dans la V250). Les couronnes la paient dans
+# leur budget (Economie.budget, solde_des_flottes ci-dessous). Caisse trop maigre : rien n'est payé,
 # un avis le dit (pas encore de désertion des équipages).
 static func _entretien(monde, id: String) -> void:
 	var f := flotte(monde, id)
 	if monde.DOMAINES["economie"].puissance(f.camp):
 		return
-	var montant := floorf(Regles.entretien(f.navires, NAVIRES, f.port != "") + 0.5)
+	var montant := floorf(Regles.entretien(f.navires, NAVIRES, f.get("abri", false)) + 0.5)
 	if montant > 0 and not monde.DOMAINES["economie"].payer(monde, f.camp, montant):
 		_avis(monde, f.camp, TEXTES.impayes % f.nom)
+
+# Usure du mois ; l'ordinateur répare au port ami s'il en a les moyens (120 or de marge).
+static func _user(monde, id: String) -> void:
+	var f := flotte(monde, id)
+	var tempete := false
+	for s in tempetes(monde):
+		if pow(f.x - s.x, 2) + pow(f.y - s.y, 2) < s.rayon * s.rayon:
+			tempete = true
+	f["usure"] = Regles.usure_du_mois(float(f.get("usure", 0.0)), f.port == "", tempete)
+	if Combat.humain(monde, f.camp) or float(f.usure) < 6.0 or refus_reparer_ici(monde, id) != "":
+		return
+	var prix := prix_reparation(monde, id)
+	if monde.DOMAINES["economie"].caisse(monde, f.camp) >= prix + 120 and monde.DOMAINES["economie"].payer(monde, f.camp, prix):
+		f.usure = 0.0
+
+static func prix_reparation(monde, id: String) -> int:
+	var f := flotte(monde, id)
+	var n := 0
+	for k in f.get("navires", {}):
+		n += int(f.navires[k])
+	return Regles.prix_reparation(n, float(f.get("usure", 0.0)))
+
+# Réparer : la flotte au mouillage d'un port tenu par son camp, à l'arrêt, usée.
+static func refus_reparer_ici(monde, id: String) -> String:
+	var f := flotte(monde, id)
+	if float(f.get("usure", 0.0)) <= 0.0:
+		return TEXTES.neuve % f.nom
+	if f.port == "" or _maitre(monde, f.port) != f.camp or not f.chemin.is_empty():
+		return TEXTES.reparer_au_port
+	return ""
+
+static func refus_reparer(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("flotte") is String:
+		return TEXTES.mal_formee
+	var r := refus_flotte(monde, joueur, d.flotte)
+	if r == "":
+		r = refus_reparer_ici(monde, d.flotte)
+	if r == "" and monde.DOMAINES["economie"].caisse(monde, flotte(monde, d.flotte).camp) < prix_reparation(monde, d.flotte):
+		r = TEXTES.pauvre % prix_reparation(monde, d.flotte)
+	return r
+
+static func reparer(monde, d: Dictionary) -> void:
+	var f := flotte(monde, d.flotte)
+	var prix := prix_reparation(monde, d.flotte)
+	if monde.DOMAINES["economie"].payer(monde, f.camp, prix):
+		f.usure = 0.0
+		_avis(monde, f.camp, TEXTES.repare % [f.nom, prix])
 
 static func _tempetes(monde, mois: int) -> void:
 	var e: Dictionary = monde.etat["mer"]
@@ -253,8 +322,13 @@ static func _tempetes(monde, mois: int) -> void:
 # même part que les places disparues. Rend le nombre de navires perdus.
 static func couler(monde, id: String, fraction: float) -> int:
 	var f := flotte(monde, id)
+	return retirer(monde, id, Regles.pertes(f.navires, NAVIRES, fraction, func(): return monde.hasard.reel()))
+
+# Retire des navires {type: nombre} (tempête, bataille) ; les troupes à bord perdent la même
+# part que les places disparues. Rend le nombre de navires retirés.
+static func retirer(monde, id: String, perdus: Dictionary) -> int:
+	var f := flotte(monde, id)
 	var avant := Regles.capacite(f.navires, NAVIRES)
-	var perdus := Regles.pertes(f.navires, NAVIRES, fraction, func(): return monde.hasard.reel())
 	var total := 0
 	for k in perdus:
 		total += int(perdus[k])
@@ -282,6 +356,15 @@ static func _sombrer(monde, id: String) -> void:
 	monde.etat["mer"].flottes.erase(id)
 
 # ---- Lu par les autres domaines et l'affichage ----
+
+# Solde mensuelle des flottes d'un camp (or, non arrondie).
+static func solde_des_flottes(monde, camp: String) -> float:
+	var s := 0.0
+	for id in _ids(flottes(monde)):
+		var f := flotte(monde, id)
+		if f.camp == camp:
+			s += Regles.entretien(f.navires, NAVIRES, f.get("abri", false))
+	return s
 
 static func flottes(monde) -> Dictionary:
 	return monde.etat["mer"].flottes
@@ -350,20 +433,39 @@ static func duree_route(monde, port_a: String, port_b: String, navires: Dictiona
 # d'un ennemi de ce camp ; sinon toute escadre). Un seul tirage, donné par l'appelant :
 # sous le risque, il fixe aussi la part perdue.
 static func interception(monde, port_a: String, port_b: String, escorte: int, charge: int, _jour: float,
-		tirage: float, camp := "") -> float:
+		tirage: float, camp := "", flotte_argent := false) -> float:
+	# Pirates qui guettent la route : le même tirage décide, puis sert, recalé, aux escadres.
+	var ma := Grille.mouillage(port_a)
+	var mb := Grille.mouillage(port_b)
+	if not ma.is_empty() and not mb.is_empty() and not Pirates.bandes(monde).is_empty():
+		var bd := Pirates.guetteur(monde, ma, mb)
+		if bd != "":
+			var p := CombatRegles.risque_convoi_pirates(escorte, int(Pirates.bande(monde, bd).n), flotte_argent)
+			if tirage < p:
+				Pirates.convoi_pris(monde, bd, camp)
+				return 0.5
+			tirage = (tirage - p) / (1.0 - p)
 	if not Regles.convoi_expose(escorte, charge):
 		return 0.0
+	# Les patrouilles du camp du convoi près des ports s'ajoutent à son escorte.
+	if camp != "":
+		var points := [Grille.mouillage(port_a), Grille.mouillage(port_b)].filter(func(m): return not m.is_empty())
+		escorte += Ordres.patrouille_pres(monde, camp, points, CHASSE_KM)
+		if not Regles.convoi_expose(escorte, charge):
+			return 0.0
 	var chasse := false
+	var patrouille := false
 	for id in _ids(flottes(monde)):
 		var f := flotte(monde, id)
-		if guerre(monde, id) < 8 or f.camp == camp \
+		if guerre(monde, id) < 8 or f.camp == camp or f.get("abri", false) \
 				or (camp != "" and not monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, f.camp)):
 			continue
 		for p in [port_a, port_b]:
 			var m := Grille.mouillage(p)
 			if not m.is_empty() and pow(f.x - m[0], 2) + pow(f.y - m[1], 2) < CHASSE_KM * CHASSE_KM:
 				chasse = true
-	var risque := Regles.risque_convoi(escorte, charge, false) if chasse else 0.0
+				patrouille = patrouille or f.get("mission", "") in ["patrouille", "course"]
+	var risque := Regles.risque_convoi(escorte, charge, patrouille) if chasse else 0.0
 	if tirage >= risque:
 		return 0.0
 	return Regles.fraction_convoi(tirage / risque)
@@ -378,6 +480,8 @@ static func refus_flotte(monde, joueur: String, id: String) -> String:
 		return TEXTES.pas_a_vous
 	if Temps.jour(monde) < f.pret:
 		return TEXTES.chaloupes
+	if Combat.engagee(monde, id):
+		return Combat.TEXTES.engagee % f.nom
 	return ""
 
 # But d'une navigation : {port} ou {x, y}. Rend {chemin, vers} ou {refus}.
@@ -396,7 +500,8 @@ static func _but(monde, id: String, d: Dictionary) -> Dictionary:
 			return {"refus": TEXTES.pas_en_mer}
 	else:
 		return {"refus": TEXTES.mal_formee}
-	var ch := Grille.trajet(f.x, f.y, cible[0], cible[1])
+	var mode: String = d.mode if d.get("mode") in ["large", "cote"] else f.mode
+	var ch := Grille.trajet(f.x, f.y, cible[0], cible[1], mode == "cote")
 	if ch.is_empty():
 		return {"refus": TEXTES.sans_route}
 	return {"chemin": ch, "vers": vers}
@@ -412,6 +517,11 @@ static func naviguer(monde, d: Dictionary) -> void:
 	var b := _but(monde, d.flotte, d)
 	f.chemin = b.chemin
 	f.vers = b.vers
+	f["poursuite"] = ""
+	f.suit = ""
+	f.abri = false
+	if f.get("mission", "") == "blocus":
+		f.mission = ""
 	if d.get("mode") in ["large", "cote"]:
 		f.mode = d.mode
 
@@ -423,8 +533,18 @@ static func apercu(monde, d: Dictionary) -> Dictionary:
 		return b
 	var f := flotte(monde, d.flotte)
 	var pts: Array = [[f.x, f.y]] + b.chemin
-	return Regles.traversee(f.navires, NAVIRES, f.mode, pts, Temps.jour(monde),
+	var mode: String = d.mode if d.get("mode") in ["large", "cote"] else f.mode
+	var r := Regles.traversee(f.navires, NAVIRES, mode, pts, Temps.jour(monde),
 		func(x, y): return Grille.cote(x, y))
+	# Marges à l'arrivée si tout le trajet se fait au large (V250, haute_mer.gd) :
+	# la cale nourrit l'équipage au large ; sans cale, l'eau et les vivres.
+	r.marge_cale = int(f.cale) - int(r.jours) if int(f.cale) > 0 else 0
+	r.marge_eau = int(f.eau) - int(r.jours)
+	# Tant que la cale dure, les vivres sont remis au plein chaque jour (Regles.journee).
+	r.marge_vivres = Regles.VIVRES - maxi(0, int(r.jours) - int(f.cale)) if int(f.cale) > 0 \
+		else int(f.vivres) - int(r.jours)
+	r.cale = int(f.cale) > 0
+	return r
 
 static func refus_embarquer(monde, joueur: String, d: Dictionary) -> String:
 	if not (d.get("flotte") is String and d.get("armee") is String):
@@ -457,6 +577,7 @@ static func embarquer(monde, d: Dictionary) -> void:
 	var f := flotte(monde, d.flotte)
 	var Troupes = monde.DOMAINES["troupes"]
 	f.bord.append(d.armee)
+	f.abri = false
 	var n: int = Troupes.armee(monde, d.armee).regiments.size()
 	var duree := Regles.duree_embarquement(n)
 	f.pret = maxf(f.pret, Temps.jour(monde)) + duree
@@ -508,7 +629,8 @@ static func debarquer(monde, d: Dictionary) -> void:
 	f.pret = maxf(f.pret, Temps.jour(monde)) + duree
 	_avis(monde, f.camp, TEXTES.debarque % [f.nom, _nom(l), maxi(1, roundi(duree * 24))])
 
-# Armer des navires dans un port à chantier (taille 2 ou plus) qui n'est pas ennemi :
+# Armer des navires dans un port qui n'est pas ennemi (taille 2 ou plus : tous les types ;
+# taille 1 : flûtes seulement) :
 # {port, navires {type: nombre}}. Ils rejoignent la flotte du camp qui y mouille, ou en forment une.
 static func prix(navires: Dictionary) -> int:
 	var t: Dictionary = Donnees.lire("navires").get("navires", {})
@@ -537,8 +659,13 @@ static func refus_acheter(monde, joueur: String, d: Dictionary) -> String:
 	var l := Carte.lieu(d.port)
 	if not bool(l.get("port", false)):
 		return TEXTES.pas_de_port % _nom(d.port)
-	if int(l.get("taille", 0)) < 2 or Grille.mouillage(d.port).is_empty():
+	if Grille.mouillage(d.port).is_empty():
 		return TEXTES.sans_chantier % _nom(d.port)
+	# Petit port (taille 1) : un chantier de navires de charge seulement (isYard du bloc 019).
+	if int(l.get("taille", 0)) < 2:
+		for k in d.navires:
+			if k != "flute" and int(d.navires[k]) > 0:
+				return TEXTES.petit_chantier % _nom(d.port)
 	var m := _maitre(monde, d.port)
 	if m != "" and m != camp and monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, m):
 		return TEXTES.port_ennemi % _nom(d.port)
@@ -552,28 +679,64 @@ static func refus_acheter(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.sans_navire
 	if monde.DOMAINES["economie"].caisse(monde, camp) < prix(d.navires):
 		return TEXTES.pauvre % prix(d.navires)
+	if chantiers(monde).has(d.port):
+		return TEXTES.chantier_occupe % [_nom(d.port), int(ceil(float(chantiers(monde)[d.port].fin) - Temps.jour(monde)))]
 	return ""
+
+# Commande au chantier : payée comptant, les navires sortent de cale au bout du délai du
+# type le plus long (navires.json, chantier : jours), comme la V250 (S.fq, bloc 019).
+# Un chantier ne prend qu'une commande à la fois.
+static func delai_chantier(navires: Dictionary) -> int:
+	var t: Dictionary = Donnees.lire("navires").get("navires", {})
+	var j := 0
+	for k in navires:
+		if int(navires[k]) > 0:
+			j = maxi(j, int(t.get(k, {}).get("chantier", 0)))
+	return j
+
+static func chantiers(monde) -> Dictionary:
+	return monde.etat["mer"].get("chantiers", {})
 
 static func acheter(monde, joueur: String, d: Dictionary) -> void:
 	var camp := camp_du_joueur(monde, joueur)
 	var cout := prix(d.navires)
 	if not monde.DOMAINES["economie"].payer(monde, camp, cout):
 		return
-	var id := ""
-	for f in _ids(flottes(monde)):
-		if flotte(monde, f).camp == camp and flotte(monde, f).port == d.port and flotte(monde, f).chemin.is_empty():
-			id = f
-	var n := 0
-	if id == "":
-		var nom := "Flotte de %s" % _nom(d.port)
-		id = creer_flotte(monde, camp, nom, d.port, d.navires)
-	else:
-		for k in d.navires:
-			if int(d.navires[k]) > 0:
-				flotte(monde, id).navires[k] = int(flotte(monde, id).navires.get(k, 0)) + int(d.navires[k])
+	var n := {}
 	for k in d.navires:
-		n += int(d.navires[k])
-	_avis(monde, camp, TEXTES.achat % [flotte(monde, id).nom, n, _nom(d.port), cout])
+		if int(d.navires[k]) > 0:
+			n[k] = int(d.navires[k])
+	var jours := delai_chantier(n)
+	chantiers(monde)[d.port] = {"camp": camp, "navires": n, "fin": floorf(Temps.jour(monde)) + jours}
+	_avis(monde, camp, TEXTES.commande % [_nom(d.port), cout, jours])
+
+# Chaque jour : les navires finis rejoignent la flotte du camp qui mouille au port, ou en forment une.
+# Un port passé à l'ennemi garde les navires.
+static func _livrer(monde) -> void:
+	var c := chantiers(monde)
+	var jour := Temps.jour(monde)
+	for port in c.keys():
+		var q: Dictionary = c[port]
+		if jour < float(q.fin):
+			continue
+		c.erase(port)
+		var m := _maitre(monde, port)
+		if m != "" and m != q.camp and monde.DOMAINES["diplomatie"].en_guerre_de(monde, q.camp, m):
+			_avis(monde, q.camp, TEXTES.chantier_perdu % _nom(port))
+			continue
+		var id := ""
+		for f in _ids(flottes(monde)):
+			if flotte(monde, f).camp == q.camp and flotte(monde, f).port == port and flotte(monde, f).chemin.is_empty():
+				id = f
+		if id == "":
+			id = creer_flotte(monde, q.camp, "Flotte de %s" % _nom(port), port, q.navires)
+		else:
+			for k in q.navires:
+				flotte(monde, id).navires[k] = int(flotte(monde, id).navires.get(k, 0)) + int(q.navires[k])
+		var total := 0
+		for k in q.navires:
+			total += int(q.navires[k])
+		_avis(monde, q.camp, TEXTES.achat % [flotte(monde, id).nom, total, _nom(port)])
 
 static func refus_route(monde, joueur: String, d: Dictionary) -> String:
 	if not (d.get("a") is String and d.get("b") is String):

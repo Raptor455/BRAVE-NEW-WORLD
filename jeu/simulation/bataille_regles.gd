@@ -10,6 +10,7 @@ extends RefCounted
 # Un carré est désigné par son rang dans b.carres (jamais retiré, marqué mort).
 
 const Types = preload("res://simulation/bataille_types.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
 
 const RUN := 1.55          # vitesse en courant
 const CAS := 0.42          # pertes au corps à corps
@@ -36,6 +37,10 @@ static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = 
 		"hasard": graine & 0xFFFFFFFF, "tirage": tirage, "_mel": -1, "_proj": null,
 		"generale": {"active": deroute_generale, "camp": -1, "t": 0.0},
 	}
+	# terrain tiré de la campagne (bataille_champ.gd) : absent des batailles d'essai
+	for k in ["riviere", "marais", "relief", "chemins", "murs"]:
+		if terrain.has(k):
+			b.terrain[k] = terrain[k]
 	var a := hasard(b) * PI * 2.0
 	var s := 1.5 + hasard(b) * 2.0
 	b.vent = {"x": cos(a) * s, "y": sin(a) * s}
@@ -71,6 +76,20 @@ static func charger(d: Dictionary) -> Dictionary:
 				p[k] = int(p[k])
 	for f in b.forts:
 		f.camp = int(f.camp)
+	for o in b.get("chefs", []):
+		o.camp = int(o.camp)
+		o.carre = int(o.carre)
+		o.st = int(o.st)
+		o.carres = o.carres.map(func(i): return int(i))
+	for r in b.get("attente", []):
+		r.camp = int(r.camp)
+		for rg in r.regs:
+			rg.k = int(rg.k)
+	for a in b.get("annonces", []):
+		a.camp = int(a.camp)
+	for e in b.get("entres", []):
+		e[1] = e[1].map(func(i): return int(i))
+		e[2] = int(e[2])
 	return b
 
 const ENTIERS_CARRE := ["id", "camp", "reg", "contacts_avant", "chantier", "fort", "carac_cible", "contacts_choc", "soutien"]
@@ -154,6 +173,13 @@ static func _carre_neuf(b: Dictionary, camp: int, type: String, role: String, x:
 static func T(u: Dictionary) -> Dictionary:
 	var t = Types._cache.get(u.tk)
 	return t if t != null else Types.carre(u.type, u.role)
+
+# Multiplicateur venu de la campagne (bataille.gd : moral et fatigue de l'armée) :
+# u.mod = {a: attaque en mêlée, d: défense, m: moral plein, s: vitesse} ; 1 sans lui
+# (batailles d'essai). Comme l'ancien jeu (bloc 010), le tir n'en dépend pas.
+static func md(u: Dictionary, k: String) -> float:
+	var m = u.get("mod")
+	return 1.0 if m == null else float(m.get(k, 1.0))
 
 # ---------- géométrie ----------
 
@@ -299,7 +325,7 @@ static func k_cohesion(b: Dictionary, e: Dictionary) -> float:
 	return k
 
 static func k_defense(e: Dictionary) -> float:
-	var k: float = 1.0 - 0.2 * e.fatigue
+	var k: float = (1.0 - 0.2 * e.fatigue) * md(e, "d")
 	if T(e).doctrine == "defense" and e.contacts.size() > 0 and not e.bouge and not e.deroute:
 		k *= 1.15
 	return k
@@ -312,6 +338,8 @@ static func pertes(b: Dictionary, e: Dictionary, x: float) -> void:
 	var t := T(e)
 	if x > 0.0 and t.ps and e.deroute:
 		x *= FUITE
+	if x > 0.0 and b.terrain.has("relief"):
+		x *= Champ.k_pertes(b, e)
 	if x > 0.0:
 		if b._mel >= 0 and b._mel != e.id and b.carres[b._mel].camp != e.camp:
 			x *= k_melee(b, b.carres[b._mel], e)
@@ -420,7 +448,7 @@ static func melee(b: Dictionary, u: Dictionary, dt: float) -> void:
 		return
 	var avant: int = b._mel
 	b._mel = u.id
-	var att: float = t.attaque * (1.0 - 0.3 * u.fatigue) if u.fatigue != 0.0 else t.attaque
+	var att: float = (t.attaque * (1.0 - 0.3 * u.fatigue) if u.fatigue != 0.0 else t.attaque) * md(u, "a")
 	var n: int = u.contacts.size()
 	var charge: float = u.elan_k if u.elan > 0.0 else 1.0
 	for i in u.contacts:
@@ -537,7 +565,7 @@ static func choisir_cible(b: Dictionary, u: Dictionary, r: Dictionary):
 		if e.camp == u.camp or e.mort:
 			continue
 		var d := dist(u, e) - SQ / 3.0
-		if d > r.portee or _cache(b, e, d):
+		if d > r.portee or _cache(b, e, d) or not Champ.vu(b, e):
 			continue
 		var melee_amie := false
 		for i in e.contacts:

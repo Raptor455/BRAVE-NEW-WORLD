@@ -65,7 +65,20 @@ static func besoins(v: Dictionary) -> Array:
 	return [[20, 32, 50, 78][i], [9, 14, 21, 33][i] + (5 if v.get("port", false) else 0), [8, 13, 21, 34][i]]
 
 # Les spécialisations tiennent au lieu (puissance d'origine) et restent après une conquête.
+static var _profils := {}
+
 static func profil(v: Dictionary) -> Array:
+	var cle := "%s|%s|%s|%s|%s|%s|%s" % [v.get("id", ""), v.get("origine"), v.get("maitre", ""), v.taille,
+		v.get("terrain", "plaine"), v.lat, v.get("port", false)]
+	var garde = _profils.get(cle)
+	if garde == null:
+		garde = _profil(v)
+		if _profils.size() > 4000:
+			_profils.clear()
+		_profils[cle] = garde
+	return garde
+
+static func _profil(v: Dictionary) -> Array:
 	var f := str(v.get("origine") if v.get("origine") is String else v.get("maitre", ""))
 	var k := _taille(v)
 	var terrain: String = v.get("terrain", "plaine")
@@ -119,8 +132,20 @@ static func bruit(x: float, y: float) -> float:
 	return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 
 # Les terroirs voisins partagent le même aléa pendant trois clôtures.
+static var _rendements := {}
+
 static func rendement(lon: float, lat: float, jour: int) -> float:
 	var trimestre := int(floor((jour - 1) / 90.0))
+	var cle := Vector3(lon, lat, trimestre)
+	var garde = _rendements.get(cle)
+	if garde == null:
+		garde = _rendement(lon, lat, trimestre)
+		if _rendements.size() > 4000:
+			_rendements.clear()
+		_rendements[cle] = garde
+	return garde
+
+static func _rendement(lon: float, lat: float, trimestre: int) -> float:
 	var meteo := bruit(lon / 6 + trimestre * 47, lat / 5 - trimestre * 11)
 	if meteo < 0.31:
 		return 0.55 + 0.45 * meteo / 0.31
@@ -157,12 +182,13 @@ static func choix(registre: Dictionary, puissance: String) -> Dictionary:
 	var p = c.get("priorite")
 	return {"edit": c.get("edit") if c.get("edit") in EDITS else "libre", "priorite": p if p is String and p != "" else null}
 
-static func _preparer(v: Dictionary, jour: int, avant: Dictionary) -> Dictionary:
+static func _preparer(v: Dictionary, jour: int, avant: Dictionary, c := {}) -> Dictionary:
 	var id: String = v.id
 	var fab := fabrication(v, jour, avant.get("chantiers", {}).get(id, {}))
 	var ancien = avant.get("villes", {}).get(id)
 	var depart: Array = ancien.stock.duplicate() if ancien is Dictionary else ouverture(v)
-	var c := choix(avant, v.maitre)
+	if c.is_empty():
+		c = choix(avant, v.maitre)
 	var prio: bool = c.priorite == id
 	var stock := []
 	var cible := []
@@ -200,16 +226,34 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 		idx[V[i].id] = i
 		if coords[V[i].id].port and not V[i].blocus and not V[i].sousSiege:
 			ports.append(i)
-	var dist := []
+	# Tableaux typés : mêmes réels double précision, lecture bien plus rapide.
+	var dist := PackedFloat64Array()
 	dist.resize(m * m)
 	dist.fill(INF)
-	var mer := []
+	var mer := PackedInt32Array()
 	mer.resize(m * m)
 	mer.fill(0)
 	for i in m:
 		dist[i * m + i] = 0.0
+	# Fermetures (guerre, embargo) lues une fois par couple de couronnes.
+	var noms := []
+	var cote := PackedInt32Array()
+	for v in V:
+		var k: int = noms.find(v.side)
+		if k < 0:
+			k = noms.size()
+			noms.append(v.side)
+		cote.append(k)
+	var nn := noms.size()
+	var ferme := PackedByteArray()
+	for a in noms:
+		for b in noms:
+			ferme.append(1 if _ferme(relations, a, b) else 0)
+	var assiege := PackedByteArray()
+	for v in V:
+		assiege.append(1 if v.sousSiege else 0)
 	var relier := func(i: int, j: int, km: float, eau: int) -> void:
-		if km >= dist[i * m + j] or V[i].sousSiege or V[j].sousSiege or _ferme(relations, V[i].side, V[j].side):
+		if km >= dist[i * m + j] or assiege[i] or assiege[j] or ferme[cote[i] * nn + cote[j]]:
 			return
 		dist[i * m + j] = km
 		dist[j * m + i] = km
@@ -220,13 +264,26 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 		if not (idx.has(e[0]) and idx.has(e[1])) or type == "mer" or type == "detroit" or (e.size() > 4 and e[4]):
 			continue
 		relier.call(idx[e[0]], idx[e[1]], float(e[2]) * (1.4 if type == "piste" else 1.0), 0)
+	var px := PackedFloat64Array()
+	var py := PackedFloat64Array()
+	for i in ports:
+		px.append(coords[V[i].id].x)
+		py.append(coords[V[i].id].y)
 	for k in ports.size():
+		var i: int = ports[k]
 		for l in k:
-			var a: Dictionary = coords[V[ports[k]].id]
-			var b: Dictionary = coords[V[ports[l]].id]
-			var dx: float = a.x - b.x
-			var dy: float = a.y - b.y
-			relier.call(ports[k], ports[l], 110 + 0.57 * sqrt(dx * dx + dy * dy), 1)
+			var j: int = ports[l]
+			if assiege[i] or assiege[j] or ferme[cote[i] * nn + cote[j]]:
+				continue
+			var dx: float = px[k] - px[l]
+			var dy: float = py[k] - py[l]
+			var km: float = 110 + 0.57 * sqrt(dx * dx + dy * dy)
+			if km >= dist[i * m + j]:
+				continue
+			dist[i * m + j] = km
+			dist[j * m + i] = km
+			mer[i * m + j] = 1
+			mer[j * m + i] = 1
 	var nat := dist.duplicate()
 	var eau := mer.duplicate()
 	var groupes := {}
@@ -247,22 +304,88 @@ static func reseau(V: Array, coords: Dictionary, liaisons: Array, relations: Dic
 						eau[i * m + j] = eau[i * m + k] | eau[k * m + j]
 	var D := nat.duplicate()
 	var M := eau.duplicate()
-	for a in m:
-		for b in a:
-			if V[a].side == V[b].side or is_inf(dist[a * m + b]):
+	# Un seul passage de frontière : pour chaque couple de couronnes, d'abord le meilleur
+	# chemin de i jusqu'à chaque ville frontière b d'en face (T), puis de b jusqu'à j.
+	var cotes: Array = groupes.keys()
+	for x in cotes.size():
+		for y in range(x + 1, cotes.size()):
+			var A: Array = groupes[cotes[x]]
+			var B: Array = groupes[cotes[y]]
+			var ba := PackedInt32Array()     # bords reliés directement : a, rang de b, distance
+			var bk := PackedInt32Array()
+			var bd := PackedFloat64Array()
+			var bouts := PackedInt32Array()  # villes b touchées, sans doublon
+			for a in A:
+				for b in B:
+					var ab: float = dist[a * m + b]
+					if is_inf(ab):
+						continue
+					var k := bouts.find(b)
+					if k < 0:
+						k = bouts.size()
+						bouts.append(b)
+					ba.append(a)
+					bk.append(k)
+					bd.append(ab)
+			if ba.is_empty():
 				continue
-			for i in groupes[V[a].side]:
-				var l: float = nat[i * m + a] + dist[a * m + b]
-				if is_inf(l):
-					continue
-				for j in groupes[V[b].side]:
-					var d: float = l + nat[b * m + j]
-					if d < D[i * m + j]:
-						D[i * m + j] = d
-						D[j * m + i] = d
-						M[i * m + j] = eau[i * m + a] | mer[a * m + b] | eau[b * m + j]
-						M[j * m + i] = M[i * m + j]
+			var nb := bouts.size()
+			var ne := ba.size()
+			var T := PackedFloat64Array()
+			T.resize(nb)
+			var par := PackedInt32Array()
+			par.resize(nb)
+			for i in A:
+				var im: int = i * m
+				T.fill(INF)
+				for t in ne:
+					var l: float = nat[im + ba[t]] + bd[t]
+					var k: int = bk[t]
+					if l < T[k]:
+						T[k] = l
+						par[k] = ba[t]
+				for j in B:
+					var best: float = D[im + j]
+					var kb := -1
+					for k in nb:
+						var d: float = T[k] + nat[bouts[k] * m + j]
+						if d < best:
+							best = d
+							kb = k
+					if kb < 0:
+						continue
+					var a: int = par[kb]
+					var b: int = bouts[kb]
+					D[im + j] = best
+					D[j * m + i] = best
+					M[im + j] = eau[im + a] | mer[a * m + b] | eau[b * m + j]
+					M[j * m + i] = M[im + j]
 	return {"D": D, "M": M, "m": m}
+
+# Le réseau ne change qu'avec les maîtres, les sièges, les blocus ou les guerres :
+# le dernier calculé est gardé (le calcul reste pur ; le registre ne change pas).
+static var _reseaux := {}     # clé -> réseau ; quelques états (saisons, guerres) gardés
+static var _ordre_reseaux := []
+
+static func _reseau_retenu(V: Array, coords: Dictionary, liaisons: Array, relations: Dictionary) -> Dictionary:
+	var ids := {}
+	var cle := [relations.hash()]
+	for v in V:
+		ids[v.id] = true
+		cle.append([v.id, v.side, v.sousSiege, v.blocus, coords[v.id].x, coords[v.id].y, coords[v.id].port])
+	for e in liaisons:
+		if ids.has(e[0]) and ids.has(e[1]):
+			cle.append(e)
+	var h := cle.hash()
+	var garde = _reseaux.get(h)
+	if garde is Array and garde[0] == cle:
+		return garde[1]
+	var r := reseau(V, coords, liaisons, relations)
+	_reseaux[h] = [cle, r]
+	_ordre_reseaux.append(h)
+	if _ordre_reseaux.size() > 6:
+		_reseaux.erase(_ordre_reseaux.pop_front())
+	return r
 
 static func _bilan() -> Dictionary:
 	return {"droits": 0.0, "redevances": 0, "aide": 0.0, "entretien": 0, "entree": [0, 0, 0], "sortie": [0, 0, 0],
@@ -270,93 +393,200 @@ static func _bilan() -> Dictionary:
 		"historique": [], "crises": 0}
 
 static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Dictionary, g: int) -> void:
-	var D: Array = routes.D
-	var M: Array = routes.M
+	var D: PackedFloat64Array = routes.D
+	var M: PackedInt32Array = routes.M
 	var m: int = routes.m
-	var cible := func(v: Dictionary) -> int: return v.besoin[g] + v.cible[g]
+	# Choix et alliances lus une fois : ils ne changent pas pendant le règlement.
+	var ch := {}
+	var allie := {}
+	for v in V:
+		if not ch.has(v.side):
+			ch[v.side] = choix(R, v.side)
+	for a in ch:
+		for b in ch:
+			allie[a + "|" + b] = _allies(relations, a, b)
+	# Copies locales du bien g (tableaux typés), recopiées dans les villes à la fin.
+	var stock := PackedInt32Array()
+	var besoin := PackedInt32Array()
+	var cible := PackedInt32Array()
+	var cap := PackedInt32Array()
+	var vendu := PackedInt32Array()
+	var recu := PackedInt32Array()
+	var cout := PackedInt32Array()      # prix du vendeur, refait après chaque vente
+	for v in V:
+		stock.append(v.stock[g])
+		besoin.append(v.besoin[g])
+		cible.append(v.besoin[g] + v.cible[g])
+		cap.append(v.capacite[g])
+		vendu.append(v.vendu[g])
+		recu.append(v.recu[g])
+		cout.append(prix(g, v.stock[g] - v.besoin[g], v.besoin[g]))
 	var vendeurs := []
 	var clients := []
 	for i in m:
-		var v: Dictionary = V[i]
-		if v.sousSiege:
+		if V[i].sousSiege:
 			continue
-		if v.stock[g] > cible.call(v):
+		if stock[i] > cible[i]:
 			vendeurs.append(i)
-		elif v.stock[g] < cible.call(v):
+		elif stock[i] < cible[i]:
 			clients.append(i)
 	# Les besoins du mois passent avant les réserves ; la priorité royale départage.
-	var rang := func(i: int) -> float:
+	var rang := {}
+	for i in clients:
 		var v: Dictionary = V[i]
-		return float(v.stock[g]) / v.besoin[g] - (0.6 if choix(R, v.side).priorite == v.id else 0.0)
-	clients.sort_custom(func(a, b): return rang.call(a) < rang.call(b) or (rang.call(a) == rang.call(b) and a < b))
-	for phase in [0, 2]:
+		rang[i] = float(stock[i]) / besoin[i] - (0.6 if ch[v.side].priorite == v.id else 0.0)
+	clients.sort_custom(func(a, b): return rang[a] < rang[b] or (rang[a] == rang[b] and a < b))
+	# Côtés en entiers : alliances et édits lus dans des tableaux, pas des chaînes.
+	var cotes: Array = ch.keys()
+	var nc := cotes.size()
+	var cote := PackedInt32Array()
+	for v in V:
+		cote.append(cotes.find(v.side))
+	var reserve := PackedByteArray()
+	var foire := PackedByteArray()
+	var frais_ext := PackedFloat64Array()
+	for a in cotes:
+		reserve.append(1 if ch[a].edit == "reserve" else 0)
+		foire.append(1 if ch[a].edit == "foire" else 0)
+	# Traités entre deux côtés (bloc 171) : accord commercial, livraisons promises à t.a.
+	var traites: Dictionary = relations.get("traites", {})
+	var commerce := PackedByteArray()
+	var promis := {}      # côté acheteur * nc + côté vendeur -> [clé, lots]
+	var contrats := false
+	for a in cotes:
+		for b in cotes:
+			var t = traites.get(a + "|" + b if a < b else b + "|" + a) if a != b else null
+			commerce.append(1 if t != null and t.get("commerce", false) else 0)
+			frais_ext.append(0.02 if t != null and t.get("commerce", false) else 0.04 if allie[a + "|" + b] else 0.14)
+			if t != null and int(t.get("bien", -1)) == g and t.a == a:
+				promis[cotes.find(a) * nc + cotes.find(b)] = [a + "|" + b if a < b else b + "|" + a, int(t.lots)]
+	for t in traites.values():
+		contrats = contrats or int(t.get("bien", -1)) == g
+	var contrat := PackedByteArray()
+	var note := PackedFloat64Array()
+	var offres := PackedInt32Array()
+	var qui := PackedInt32Array()
+	var pris := PackedByteArray()
+	# Après les besoins vitaux, les livraisons des traités passent avant les réserves ordinaires.
+	for phase in ([0, 1, 2] if contrats else [0, 2]):
 		var vital: bool = phase == 0
 		for i in clients:
 			var v: Dictionary = V[i]
-			var c := choix(R, v.side)
-			var reste: int = mini(v.capacite[g] - v.recu[g], (v.besoin[g] if vital else cible.call(v)) - v.stock[g])
+			var ci: int = cote[i]
+			var im: int = i * m
+			var reste: int = mini(cap[i] - recu[i], (besoin[i] if vital else cible[i]) - stock[i])
 			if reste <= 0:
 				continue
-			var options := []
+			var plafond := 0.0
+			if not vital:
+				plafond = prix(g, stock[i] - besoin[i], besoin[i]) * (1.38 if reserve[ci] and g == 0 else 1.0)
+			note.resize(0)
+			offres.resize(0)
+			qui.resize(0)
+			contrat.resize(0)
 			for j in vendeurs:
-				var u: Dictionary = V[j]
-				var d: float = D[i * m + j]
-				var externe: bool = u.side != v.side
-				if u.stock[g] <= cible.call(u) or is_inf(d):
+				var d: float = D[im + j]
+				if stock[j] <= cible[j] or is_inf(d):
 					continue
-				var mode: String = choix(R, u.side).edit
-				if externe and g == 0 and mode == "reserve":
+				var cj: int = cote[j]
+				var externe: bool = cj != ci
+				if externe and g == 0 and reserve[cj]:
 					continue
-				var cout := prix(g, u.stock[g] - u.besoin[g], u.besoin[g])
-				var frais := 1 + minf(0.6, d / 3000) + ((0.04 if _allies(relations, u.side, v.side) else 0.14) if externe else 0.0)
-				var offre := arrondi(cout * frais)
-				if not vital and offre > prix(g, v.stock[g] - v.besoin[g], v.besoin[g]) * (1.38 if c.edit == "reserve" and g == 0 else 1.0):
+				var promesse: bool = phase == 1 and externe and promis.has(ci * nc + cj)
+				if phase == 1 and not promesse:
 					continue
-				options.append({"j": j, "offre": offre, "note": offre * (0.83 if externe and mode == "foire" else 1.0)})
-			options.sort_custom(func(a, b): return a.note < b.note or (a.note == b.note and a.j < b.j))
-			for o in options:
-				var u: Dictionary = V[o.j]
-				var q: int = mini(reste, mini(u.stock[g] - cible.call(u), u.capacite[g] - u.vendu[g]))
+				var frais := 1 + minf(0.6, d / 3000) + (frais_ext[cj * nc + ci] if externe else 0.0)
+				var offre := int(floor(cout[j] * frais + 0.5))
+				if not vital and not promesse and offre > plafond:
+					continue
+				var accord: bool = externe and commerce[cj * nc + ci]
+				note.append(offre * (0.9 if accord else 1.0) * (0.83 if externe and foire[cj] else 1.0))
+				offres.append(offre)
+				qui.append(j)
+				contrat.append(1 if promesse else 0)
+			# Meilleure offre d'abord (à égalité, la ville la plus haut rangée) : choix pas à pas,
+			# car quelques offres suffisent presque toujours.
+			var n := note.size()
+			pris.resize(n)
+			pris.fill(0)
+			for _k in n:
+				var o := -1
+				for t in n:
+					if pris[t]:
+						continue
+					if o < 0 or note[t] < note[o] or (note[t] == note[o] and qui[t] < qui[o]):
+						o = t
+				pris[o] = 1
+				var j: int = qui[o]
+				var q: int = mini(reste, mini(stock[j] - cible[j], cap[j] - vendu[j]))
+				var cle_promis := ""
+				if contrat[o]:
+					var pr: Array = promis[ci * nc + cote[j]]
+					cle_promis = pr[0]
+					q = mini(q, int(pr[1]) - int(R.contrats.get(cle_promis, 0)))
 				if q <= 0:
 					continue
-				v.stock[g] += q
-				v.recu[g] += q
-				u.stock[g] -= q
-				u.vendu[g] += q
+				if cle_promis != "":
+					R.contrats[cle_promis] = int(R.contrats.get(cle_promis, 0)) + q
+				var u: Dictionary = V[j]
+				stock[i] += q
+				recu[i] += q
+				stock[j] -= q
+				vendu[j] += q
+				cout[j] = prix(g, stock[j] - besoin[j], besoin[j])
 				reste -= q
-				var montant: float = q * o.offre / 1000.0
-				if u.side != v.side:
+				var montant: float = q * offres[o] / 1000.0
+				if cote[j] != ci:
 					var pa: Dictionary = R.pays[u.side]
 					var pb: Dictionary = R.pays[v.side]
 					pa.sortie[g] += q
 					pb.entree[g] += q
-					pa.droits += montant * 1 * (0.10 if choix(R, u.side).edit == "foire" else 0.16)
-					pb.droits += montant * 0.04
-				if g == 0 and c.edit == "reserve":
+					var accord: bool = commerce[cote[j] * nc + ci]
+					pa.droits += montant * (0.5 if accord else 1.0) * (0.10 if foire[cote[j]] else 0.16)
+					pb.droits += montant * (0.02 if accord else 0.04)
+				if g == 0 and reserve[ci]:
 					R.pays[v.side].aide += montant * 0.32
-				R.liens.append([u.id, v.id, g, q, o.offre, M[i * m + o.j]])
+				R.liens.append([u.id, v.id, g, q, offres[o], M[im + j]])
 				if reste == 0:
 					break
+	for i in m:
+		var v: Dictionary = V[i]
+		v.stock[g] = stock[i]
+		v.vendu[g] = vendu[i]
+		v.recu[g] = recu[i]
 
 # Règlement d'un mois clos au jour donné. villes : liste de villes (voir en tête),
 # avant : registre du mois précédent ({} au départ), puissances : couronnes qui ont un marché.
-# relations : {guerres: [[a, b]], allies: [[a, b]]}. Rend le nouveau registre.
+# relations : {guerres: [[a, b]], allies: [[a, b]], embargos: [[a, b]], traites: {"a|b": {a, b, commerce,
+# bien, lots, fin}}} ; t.b livre jusqu'à lots dixièmes du bien à t.a. Rend le nouveau registre,
+# dont contrats {"a|b": dixièmes livrés au titre du traité}.
 static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary, puissances: Array,
 		relations: Dictionary) -> Dictionary:
-	var R := {"jour": jour, "villes": {}, "pays": {}, "liens": [],
+	var R := {"jour": jour, "villes": {}, "pays": {}, "liens": [], "contrats": {},
 		"choix": avant.get("choix", {}).duplicate(true), "chantiers": avant.get("chantiers", {}).duplicate(true)}
 	for s in puissances:
 		R.pays[s] = _bilan()
 	var coords := {}
 	var greniers := {}
+	var anciens_choix := {}
 	for v in villes:
 		if not en_europe(v) or not v.maitre in puissances:
 			continue
-		R.villes[v.id] = _preparer(v, jour, avant)
+		if not anciens_choix.has(v.maitre):
+			anciens_choix[v.maitre] = choix(avant, v.maitre)
+		R.villes[v.id] = _preparer(v, jour, avant, anciens_choix[v.maitre])
 		coords[v.id] = {"x": float(v.x), "y": float(v.y), "port": v.get("port", false)}
 		greniers[v.id] = v.get("greniers", false)
 	var V: Array = R.villes.values()
-	var routes := reseau(V, coords, liaisons, relations)
+	var routes := _reseau_retenu(V, coords, liaisons, relations)
+	# Traités en vigueur ce mois (clé « a|b » triée) ; un traité échu ne livre plus.
+	var en_vigueur := {}
+	for k in relations.get("traites", {}):
+		var t: Dictionary = relations.traites[k]
+		if jour <= int(t.get("fin", jour)):
+			en_vigueur[k] = t
+	relations = relations.duplicate()
+	relations["traites"] = en_vigueur
 	for g in 3:
 		_repartir(R, V, routes, relations, g)
 	for v in V:
@@ -374,8 +604,10 @@ static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary,
 			v.manque[i] = manque
 			v.prix[i] = prix(i, v.stock[i], v.besoin[i], manque)
 			b.cours[i] += v.prix[i] * v.besoin[i]
-			for cle in ["besoin", "manque", "prod", "stock"]:
-				b[cle][i] += v[cle][i]
+			b.besoin[i] += v.besoin[i]
+			b.manque[i] += manque
+			b.prod[i] += v.prod[i]
+			b.stock[i] += v.stock[i]
 		var taux := []
 		for i in 3:
 			taux.append(float(v.manque[i]) / v.besoin[i])

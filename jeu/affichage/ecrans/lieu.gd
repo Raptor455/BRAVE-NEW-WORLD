@@ -20,6 +20,7 @@ var pilote             # fourni par la scène
 var scene              # scène de partie, pour annoncer le résultat d'un ordre
 var lieu := ""         # id du lieu montré
 var fiche := {}        # dernière lecture
+var ligne := false     # « Ligne » : chemin de ravitaillement et fronts (calque 45_fronts)
 var _texte: RichTextLabel
 var _actes: HFlowContainer
 var _signature := ""
@@ -88,6 +89,10 @@ func rafraichir() -> void:
 	var camp := Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)
 	var choisie := str(scene.pions.choisi) if scene != null and scene.get("pions") != null else ""
 	fiche = LL.fiche(monde, pilote.joueur, camp, lieu, choisie)
+	if not fiche.get("a_moi", false):
+		ligne = false
+	else:
+		fiche["actions"] = fiche.get("actions", []) + [{"cle": "ligne_fermer" if ligne else "ligne", "refus": ""}]
 	if _texte == null:
 		return
 	var sig := texte(fiche)
@@ -133,13 +138,23 @@ static func texte(f: Dictionary) -> String:
 		qui = T.en_guerre % qui
 	s += "%s%s%s[/color]\n" % [pale, (f.province + "  ·  ") if f.province != "" else "", qui]
 	var lignes := []
-	lignes.append([T.garnison, T.garnison_val % [f.garnison, f.garnison_pleine] if f.garnison > 0 else T.garnison_vide])
+	lignes.append([T.garnison, T.garnison_vide if f.garnison <= 0 else T.garnison_seule % f.garnison
+		if f.garnison_pleine <= 0 else T.garnison_val % [f.garnison, f.garnison_pleine]])
 	if f.fort >= 0:
-		lignes.append([T.fort_niveau, T.fort_val[clampi(f.fort, 0, 3)]])
+		var niveau: String = T.fort_val[clampi(f.fort, 0, 3)]
+		if f.has("place") and int(f.place.cout) == 0:
+			niveau += "  ·  " + T.place_max
+		lignes.append([T.fort_niveau, niveau])
+	if f.has("place"):
+		if f.place.reserve:
+			lignes.append([T.place_reserve, T.place_reserve_val % int(f.place.renfort)])
+		lignes.append([T.place_tient, T.place_tient_val % int(f.place.duree)])
 	if not f.marche.is_empty() and f.maitre != "":
 		lignes.append([T.marche, T.marche_val % [f.marche.rations, f.marche.jour]])
 	if f.ordre >= 0:
 		lignes.append([T.ordre, T.ordre_val % f.ordre])
+	if f.has("en_chantier"):
+		lignes.append([T.chantier, T.en_chantier % f.en_chantier])
 	if not f.siege.is_empty():
 		lignes.append([T.siege, T.siege_val % [f.siege_nom, int(f.siege.get("jours", 0)), int(f.siege.get("besoin", 0))]])
 		var travaux: Dictionary = f.siege.get("travaux", {})
@@ -171,7 +186,7 @@ static func texte(f: Dictionary) -> String:
 
 func _bouton(a: Dictionary) -> Button:
 	var b := Button.new()
-	b.text = T[a.cle] % a.n if a.has("n") else T[a.cle]
+	b.text = a.texte if a.has("texte") else T[a.cle] % a.n if a.has("n") else T[a.cle]
 	if a.cle == "retour":
 		b.text = T.retour
 	b.custom_minimum_size = Vector2(0, 38)
@@ -183,6 +198,11 @@ func _bouton(a: Dictionary) -> Button:
 
 # Une action de la fiche : un ordre par le pilote, ou l'écran Compagnie pour les contrats.
 func agir(a: Dictionary) -> String:
+	if a.cle in ["ligne", "ligne_fermer"]:
+		ligne = not ligne
+		_signature_actes = ""
+		rafraichir()
+		return ""
 	if a.cle == "contrats":
 		ouvrir.emit("gouvernement")
 		return ""

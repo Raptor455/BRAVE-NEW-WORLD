@@ -5,8 +5,10 @@ extends "res://tests/cas.gd"
 
 const Pilote = preload("res://affichage/pilote.gd")
 const Menu = preload("res://affichage/ecrans/menu.tscn")
+const Archives = preload("res://affichage/archives.gd")
 
 func test_sauver_puis_charger() -> void:
+	Archives.utiliser("user://essai_menu")
 	var pilote := Pilote.new(1607)
 	pilote.demarrer()
 	pilote.partie.jouer(64)
@@ -18,10 +20,21 @@ func test_sauver_puis_charger() -> void:
 	menu.sauvegarder()
 	pilote.partie.jouer(64)
 	verifier(pilote.partie.monde.tick > tick, "La partie avance après la sauvegarde")
-	menu.charger()
+	pilote.horloge.en_pause = false
+	menu.demander_reprise()
+	egal(pilote.partie.monde.tick, tick + 64, "Rien ne change avant la confirmation :")
+	menu._charger(Archives.point(), true)
 	egal(pilote.partie.monde.tick, tick, "Pas après chargement :")
+	verifier(pilote.horloge.en_pause, "Le chargement met le temps en pause")
+	menu.archiver()
+	egal(Archives.archives().size(), 1, "Une archive datée :")
+	egal(Archives.resume(Archives.archives()[0]).pas, tick, "Résumé de l'archive :")
+	menu.feuilleter(0)
 	menu.queue_free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(menu.CHEMIN))
+	for c in Archives.archives():
+		Archives.supprimer(c)
+	Archives.supprimer(Archives.point())
+	Archives.utiliser("user://sauvegardes")
 
 func test_fenetres_presentes_seulement() -> void:
 	var menu = Menu.instantiate()

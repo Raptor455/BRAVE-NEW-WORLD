@@ -28,6 +28,12 @@ const Commande = preload("res://affichage/ecrans/bataille_commande.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
 const R = preload("res://simulation/bataille_regles.gd")
+const Conseil = preload("res://affichage/ecrans/bataille_conseil.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
+const Carte = preload("res://simulation/carte.gd")
+
+var _voile: ImageTexture
 
 const HAUT := 52.0
 const TAILLE := Vector2(1600, 900)
@@ -69,6 +75,7 @@ var regs := []        # régiments du camp suivi (LectureBataille.regiments)
 var selection := []   # régiments choisis (numéro « reg »)
 var survol_reg := -1  # régiment sous la souris, des deux camps
 var _regs := [[], []]
+var tenues := {}       # premier carré d'un régiment de l'atelier -> sa tenue (drapeau)
 var _sol: Texture2D
 var panneau: Panneau
 var cmd: Commande
@@ -231,6 +238,7 @@ func _lire() -> void:
 		if not _cadree:
 			_cadree = _cadrer(b)
 		_regs = [LectureBataille.regiments(_inst, 0), LectureBataille.regiments(_inst, 1)]
+		tenues = LectureBataille.tenues(m, _inst)
 		regs = _regs[notre]
 	if _sol == null:
 		_sol = Dessin.sol(hash(cle))
@@ -254,6 +262,10 @@ func _cadrer(b: Dictionary) -> bool:
 	for p in points:
 		if p.distance_to(centre) < ECART_MAX:
 			r = r.expand(p)
+	if b.terrain.has("murs"):
+		# l'assaut : la ville entière reste dans le cadre, centre compris
+		var m: Dictionary = b.terrain.murs
+		r = r.expand(Vector2(float(m.cx), float(m.cy) - (Murs.FACE - float(m.cy)) * 0.9))
 	r = r.grow(160.0)
 	var zone := _zone()
 	var rapport := zone.size.x / zone.size.y
@@ -364,8 +376,14 @@ func commande_en_cours() -> bool:
 func placement() -> bool:
 	return commande_en_cours() and Ordres.placement(_inst, joueur_camp)
 
+# La première armée du camp que le joueur commande (une voisine alliée peut précéder).
 func armee_du_joueur() -> String:
-	return str(_inst.ids[joueur_camp][0]) if joueur_camp >= 0 else ""
+	if joueur_camp < 0:
+		return ""
+	for aid in _inst.ids[joueur_camp]:
+		if LectureBataille.Troupes.commande_par(_monde(), pilote.joueur, str(LectureBataille.Troupes.armee(_monde(), str(aid)).get("camp", ""))):
+			return str(aid)
+	return str(_inst.ids[joueur_camp][0])
 
 func feu_choisi() -> String:
 	for u in _inst.b.carres:
@@ -427,6 +445,11 @@ func _vue_souris(e: InputEvent) -> bool:
 	return false
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and not _issue.is_empty() \
+			and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_fermer()
+		return
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if e.keycode == KEY_HOME:
@@ -471,40 +494,32 @@ func _ouvrir_conseil() -> void:
 	_pause_conseil = not pilote.horloge.en_pause
 	if _pause_conseil:
 		pilote.basculer_pause()
-	conseil = Panel.new()
-	conseil.add_theme_stylebox_override("panel", Interface._style(CUIR, OR, 2, 2, 2, 2))
-	conseil.size = Vector2(640, 250)
-	conseil.position = _zone().get_center() - conseil.size / 2.0 - Vector2(0, BANDEAU)
+	conseil = Conseil.new(self, joueur_camp)
 	add_child(conseil)
-	var e0 := LectureBataille.bilan(_inst, joueur_camp)
-	var e1 := LectureBataille.bilan(_inst, 1 - joueur_camp)
-	var lignes := [[TB.conseil, 15, OR], [TB.conseil_texte % [nom_du_camp(joueur_camp), nom_du_camp(1 - joueur_camp), _lieu], 20, PAPIER],
-		[TB.conseil_forces % [Interface.nombre(e0.engages), Interface.nombre(e1.engages)], 18, PAPIER], [TB.conseil_prendre, 14, PAPIER]]
-	for i in lignes.size():
-		var l := Label.new()
-		l.text = lignes[i][0]
-		l.position = Vector2(0, 18 + i * 36)
-		l.size = Vector2(conseil.size.x, 30)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", lignes[i][1])
-		l.add_theme_color_override("font_color", lignes[i][2])
-		conseil.add_child(l)
-	for i in 2:
-		var b := bouton_commandement.duplicate()
-		b.visible = true
-		b.text = TB.prendre if i == 0 else TB.laisser
-		b.size = Vector2(260, 44)
-		b.position = Vector2(50 + i * 280, 180)
-		b.pressed.connect(_choix_conseil.bind(i == 0))
-		conseil.add_child(b)
+	conseil.position = _zone().get_center() - conseil.size / 2.0
+	conseil.choix.connect(_choix_conseil)
 
-func _choix_conseil(prendre: bool) -> void:
-	if prendre:
-		cmd.envoyer("commandement", {"mode": "joueur"})
-		cmd.tous()
-		# Bataille pas encore commencée : la pause reste pour le placement, jusqu'à « Lancer ».
-		if float(_inst.b.temps) <= 0.0:
-			_pause_conseil = false
+# « livrer » : le joueur commande ; « laisser » : l'IA mène sous ses yeux ;
+# « auto » et « retraite » tranchent la bataille aussitôt (commande trancher_bataille).
+func _choix_conseil(quoi: String) -> void:
+	if quoi == "registre":
+		# le registre s'ouvre par-dessus ; le conseil reste ouvert dessous
+		var r = load("res://affichage/ecrans/batailles.tscn").instantiate()
+		r.pilote = pilote
+		add_child(r)
+		return
+	match quoi:
+		"livrer":
+			cmd.envoyer("commandement", {"mode": "joueur"})
+			cmd.tous()
+			# Bataille pas encore commencée : la pause reste pour le placement, jusqu'à « Lancer ».
+			if float(_inst.b.temps) <= 0.0:
+				_pause_conseil = false
+		"auto", "retraite":
+			var r: String = pilote.essayer("trancher_bataille", {"armee": armee_du_joueur(), "issue": quoi})
+			if r != "":
+				cmd.dire(r)
+				return    # refusé : le conseil reste ouvert pour un autre choix
 	_fermer_conseil()
 
 func _fermer_conseil() -> void:
@@ -578,7 +593,7 @@ func _draw() -> void:
 	var d := maxf(SQ * k * 0.96, 4.2)
 	var enseignes := {}    # régiment -> [point le plus au nord, camp]
 	for u in b.carres:
-		if u.mort or u.sorti:
+		if u.mort or u.sorti or _cache(b, u):
 			continue
 		var pa := _position(u, a)
 		var reg := int(u.reg)
@@ -587,13 +602,19 @@ func _draw() -> void:
 		if not u.deroute and (not enseignes.has(reg) or pa[0].y < enseignes[reg][0].y):
 			enseignes[reg] = [pa[0], int(u.camp)]
 	if d >= 9.0:
-		for e in enseignes.values():
-			Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1])
+		for reg in enseignes:
+			var e: Array = enseignes[reg]
+			Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1], tenues.get(reg, {}))
 	for f in b.fumee:
 		var vie := maxf(float(f.vie), 0.01)
 		var op := clampf(float(f.a) * (1.0 - float(f.t) / vie), 0.0, 1.0) * 0.45
 		if op > 0.01:
 			draw_circle(_ecran(Vector2(float(f.x), float(f.y))), float(f.r) * k, Color(0.92, 0.92, 0.9, op))
+	_chefs(b, a, d)
+	if b.get("brume", false):
+		_brume(b, a)
+	_annonce(b)
+	_place(b)
 	_etiquette(enseignes)
 	_ordres_visibles(a)
 	_echelle_dessin(k)
@@ -704,7 +725,7 @@ func _rapport() -> void:
 	var police := get_theme_default_font()
 	var zone := _zone()
 	draw_rect(zone, Color(0.02, 0.08, 0.11, 0.6))
-	var r := Rect2(zone.get_center() - Vector2(380, 190), Vector2(760, 360))
+	var r := Rect2(zone.get_center() - Vector2(380, 220), Vector2(760, 430))
 	draw_rect(r, CUIR)
 	draw_rect(r, OR, false, 2.0)
 	var v := int(_issue.vainqueur)
@@ -714,22 +735,127 @@ func _rapport() -> void:
 		mot = TB.victoire if v == joueur_camp else TB.defaite
 	draw_string(police, r.position + Vector2(0, 34), TB.rapport, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, OR)
 	draw_string(police, r.position + Vector2(0, 82), mot, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 38, PAPIER)
-	draw_string(police, r.position + Vector2(0, 112), TB.rapport_duree % _duree(float(_issue.duree)), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, PAPIER)
+	var sous: String = TB.rapport_duree % _duree(float(_issue.duree))
+	if str(_issue.get("issue", "")) == "auto":
+		sous = TB.auto
+	elif str(_issue.get("issue", "")) == "retraite" and v >= 0:
+		sous = TB.suite_retraite
+		mot = TB.retraite_de % noms[1 - v]
+	draw_string(police, r.position + Vector2(0, 112), sous, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, PAPIER)
 	for i in 2:
 		var o := r.position + Vector2(40 + i * 360, 150)
 		var engages := float(_issue.engages[i])
 		var pertes := minf(float(_issue.pertes[i]), engages)
 		draw_rect(Rect2(o + Vector2(0, -14), Vector2(16, 16)), _couleurs[i][0])
 		draw_string(police, o + Vector2(26, 0), noms[i], HORIZONTAL_ALIGNMENT_LEFT, 290, 20, OR)
-		var lignes := [[TB.engages, engages], [TB.pertes, pertes], [TB.restants, engages - pertes]]
-		for j in 3:
+		var lignes := [[TB.engages, Interface.nombre(engages)], [TB.pertes, Interface.nombre(pertes)],
+			[TB.restants, Interface.nombre(engages - pertes)]]
+		# Retour en campagne : ce que l'armée garde après le repli et les régiments dissous (registre V250).
+		if _issue.has("retour"):
+			var ret := float(_issue.retour[i])
+			lignes.append([TB.retour, TB.retour_part % [Interface.nombre(ret), roundi(100.0 * ret / maxf(engages, 1.0))]])
+		for j in lignes.size():
 			draw_string(police, o + Vector2(0, 36 + j * 30), lignes[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, PAPIER)
-			draw_string(police, o + Vector2(160, 36 + j * 30), Interface.nombre(lignes[j][1]), HORIZONTAL_ALIGNMENT_RIGHT, 150, 17, PAPIER)
+			draw_string(police, o + Vector2(160, 36 + j * 30), lignes[j][1], HORIZONTAL_ALIGNMENT_RIGHT, 150, 17, PAPIER)
 		# Jauge : la part des hommes encore debout.
-		var j0 := Rect2(o + Vector2(0, 112), Vector2(310, 10))
+		var j0 := Rect2(o + Vector2(0, 142), Vector2(310, 10))
 		draw_rect(j0, Color("0a171c"))
 		draw_rect(Rect2(j0.position, Vector2(j0.size.x * (1.0 - pertes / maxf(engages, 1.0)), j0.size.y)), _couleurs[i][0].lightened(0.2))
+	var suite := LectureBataille.consequences(_monde(), _issue)
+	if suite != "":
+		draw_multiline_string(police, r.position + Vector2(40, r.size.y - 76), suite, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 15, 2, OR)
 	draw_string(police, r.position + Vector2(0, r.size.y - 24), TB.rapport_suite, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, PAPIER)
+
+# Un ennemi que nos régiments ne voient pas (bois, brume) n'est pas dessiné.
+func _cache(b: Dictionary, u: Dictionary) -> bool:
+	return joueur_camp >= 0 and int(u.camp) != joueur_camp and b.get("vue", false) and not bool(u.get("vu", true))
+
+# Le général chevauche avec un régiment : une étoile et son nom au-dessus.
+func _chefs(b: Dictionary, a: float, d: float) -> void:
+	if d < 6.0:
+		return
+	var police := get_theme_default_font()
+	for o in b.get("chefs", []):
+		var u: Dictionary = b.carres[int(o.carre)]
+		if o.tombe or u.mort or _cache(b, u):
+			continue
+		var p: Vector2 = _position(u, a)[0] - Vector2(0, d * 1.6 + 10)
+		var s := "★ " + str(o.nom) if d >= 9.0 else "★"
+		var l := police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_rect(Rect2(p - Vector2(l / 2.0 + 4, 13), Vector2(l + 8, 17)), Color(CUIR, 0.75))
+		draw_string(police, p - Vector2(l / 2.0, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, OR if bool(o.chef) else PAPIER)
+
+# Voile de brume : blanc laiteux, éclairci autour de nos régiments (280 m). Une petite
+# image d'opacité, étirée en douceur sur le champ.
+func _brume(b: Dictionary, a: float) -> void:
+	var zone := _zone()
+	var miens := []
+	for u in b.carres:
+		if not u.mort and not u.sorti and (joueur_camp < 0 or int(u.camp) == notre):
+			miens.append(_position(u, a)[0])
+	var r := Champ.VUE_BRUME * _echelle()
+	var n := Vector2i(48, 30)
+	var cel := zone.size / Vector2(n - Vector2i.ONE)
+	var img := Image.create(n.x, n.y, false, Image.FORMAT_RGBA8)
+	for j in n.y:
+		for i in n.x:
+			var c := zone.position + cel * Vector2(i, j)
+			var dm := 1.0e12
+			for p in miens:
+				dm = minf(dm, c.distance_squared_to(p))
+			var k := clampf((sqrt(dm) - r * 0.35) / (r * 0.75), 0.0, 1.0)
+			img.set_pixel(i, j, Color(0.87, 0.88, 0.85, 0.74 * k))
+	if _voile == null:
+		_voile = ImageTexture.create_from_image(img)
+	else:
+		_voile.update(img)
+	draw_texture_rect(_voile, zone, false)
+
+# L'annonce du moment (renforts, chef tombé, embuscade) : cinq secondes de bataille.
+func _annonce(b: Dictionary) -> void:
+	var an: Array = b.get("annonces", [])
+	if an.is_empty() or float(b.temps) - float(an.back().t) > 5.0:
+		return
+	var x: Dictionary = an.back()
+	var notre_camp := int(x.camp) == notre
+	var s := ""
+	match str(x.k):
+		"renforts": s = (TB.annonce_renforts if notre_camp else TB.annonce_renforts_ennemis) % str(x.quoi)
+		"chef_tue": s = TB.annonce_chef_tue % str(x.quoi)
+		"chef_fuit": s = TB.annonce_chef_fuit % str(x.quoi)
+		"surprise": s = TB.annonce_surprise_nous if notre_camp else (TB.annonce_surprise_bois if str(x.quoi) == "bois" else TB.annonce_surprise_brume)
+		"murs_porte": s = TB.annonce_porte_nous if notre_camp else TB.annonce_porte_ennemi
+		"murs_acces": s = TB.annonce_acces
+		"murs_rempart": s = TB.annonce_rempart_nous if notre_camp else TB.annonce_rempart_ennemi
+		"murs_echelle": s = TB.annonce_echelle_ennemi if notre_camp else TB.annonce_echelle_nous
+		"murs_prise": s = TB.annonce_prise % _nom_place()
+	if s == "":
+		return
+	var police := get_theme_default_font()
+	var l := police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	var p := Vector2(_zone().get_center().x - l / 2.0, _zone().position.y + 46)
+	draw_rect(Rect2(p - Vector2(18, 26), Vector2(l + 36, 38)), Color(0.08, 0.07, 0.05, 0.9))
+	draw_rect(Rect2(p - Vector2(18, 26), Vector2(l + 36, 38)), Color(OR, 0.5), false, 1.0)
+	draw_string(police, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPIER if notre_camp else Color("f0b090"))
+
+func _nom_place() -> String:
+	return str(Carte.lieu(str(_inst.get("lieu", ""))).get("nom", ""))
+
+# L'assaut d'une place : le centre tenu (60 s) et les portes, sous le bandeau.
+func _place(b: Dictionary) -> void:
+	if not b.terrain.has("murs") or not _issue.is_empty():
+		return
+	var m: Dictionary = b.terrain.murs
+	var ouvertes := 0
+	for g in m.portes:
+		if g.genre == "breche" or bool(g.ouverte):
+			ouvertes += 1
+	var s := TB.place_etat % [_nom_place(), roundi(100.0 * float(m.cap) / Murs.CENTRE), ouvertes, m.portes.size()]
+	var police := get_theme_default_font()
+	var l := police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var p := Vector2(_zone().get_center().x - l / 2.0, _zone().end.y - 24)
+	draw_rect(Rect2(p - Vector2(12, 18), Vector2(l + 24, 26)), Color(0.08, 0.07, 0.05, 0.8))
+	draw_string(police, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, PAPIER)
 
 # Échelle graduée de 5 m à 1 000 m selon le zoom (ancien écran : legende).
 static func longueur_echelle(k: float) -> float:
@@ -749,7 +875,10 @@ func _echelle_dessin(k: float) -> void:
 	for x in [0.0, l]:
 		draw_line(o + Vector2(x, -5), o + Vector2(x, 5), PAPIER, 2.0)
 	draw_string(get_theme_default_font(), o + Vector2(0, -12), T.bataille_echelle % Interface.nombre(m), HORIZONTAL_ALIGNMENT_CENTER, l, 14, PAPIER)
-	# Nord en haut, rappelé par une flèche.
-	var n := Vector2(size.x - VOLET - 40, bas - 20)
-	draw_colored_polygon(PackedVector2Array([n + Vector2(0, -34), n + Vector2(-9, -12), n + Vector2(9, -12)]), PAPIER)
-	draw_string(get_theme_default_font(), n + Vector2(-6, 6), T.bataille_nord, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPIER)
+	# Le champ est tourné vers l'ennemi (l'attaquant vient du bas) : la flèche montre le vrai nord.
+	var av: Array = _inst.get("avant", [0.0, -1.0]) if not _inst.is_empty() else [0.0, -1.0]
+	var dn := Vector2(-float(av[0]), float(av[1])).normalized()
+	var n := Vector2(size.x - VOLET - 40, bas - 30)
+	var cote := dn.orthogonal()
+	draw_colored_polygon(PackedVector2Array([n + dn * 20.0, n - dn * 4.0 + cote * 9.0, n - dn * 4.0 - cote * 9.0]), PAPIER)
+	draw_string(get_theme_default_font(), n - dn * 22.0 + Vector2(-6, 6), T.bataille_nord, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPIER)

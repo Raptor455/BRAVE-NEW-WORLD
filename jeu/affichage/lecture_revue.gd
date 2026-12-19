@@ -7,6 +7,7 @@ extends RefCounted
 const Regles = preload("res://simulation/troupes_regles.gd")
 const LA = preload("res://affichage/lecture_armees.gd")
 const FAMILLES := ["pied", "cheval", "artillerie"]
+const Fiche = preload("res://affichage/lecture_fiche_armee.gd")
 
 static func famille(type: String) -> String:
 	var genre := str(Regles.type_de(type).get("genre", "infanterie"))
@@ -28,3 +29,24 @@ static func revue(regiments: Array, camp: String) -> Dictionary:
 	for f in corps:
 		total += corps[f]
 	return {"prefixe": LA.PREFIXES.get(camp, "emp-"), "rangs": rangs, "corps": corps, "total": total}
+
+# Revue plein écran d'une armée (jeu/revue.gd, dessiner) : la revue des régiments plus
+# l'en-tête (nom, où, effectif, moral, vivres) et la fiche (fatigue, allure, repos).
+# {} si l'armée n'existe plus.
+static func complete(monde, joueur: String, id: String) -> Dictionary:
+	var a := LA.Lecture.Troupes.armee(monde, id)
+	if a.is_empty():
+		return {}
+	var f := Fiche.fiche(monde, joueur, id)
+	var r := revue(a.regiments, str(a.camp))
+	for i in r.rangs.size():
+		r.rangs[i]["kmj"] = f.km_jour[i] if i < f.km_jour.size() else 0.0
+	var vers := LA.Lecture.Marche.destination(monde, id)
+	r.merge({"id": id, "camp": str(a.camp), "nom": str(a.nom), "hommes": r.total,
+		"moral": int(LA.Lecture.Troupes.moral(monde, id)),
+		"vivres": Fiche.Ravitaillement.jours(monde, id), "fatigue": f.fatigue, "forcee": f.forcee,
+		"en_marche": f.en_marche, "repos": int(f.repos), "camp_fortifie": f.camp, "camp_possible": f.camp_possible, "base": f.base,
+		"ou": str(LA.Lecture.lieu(LA.Lecture.Troupes.ou_est(monde, id)).get("nom", "")),
+		"vers": str(LA.Lecture.lieu(vers).get("nom", "")) if vers != "" else "",
+		"date": LA.Lecture.Temps.date_texte(monde)})
+	return r

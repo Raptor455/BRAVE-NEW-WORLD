@@ -7,11 +7,15 @@ extends RefCounted
 const Carte = preload("res://simulation/carte.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Sieges = preload("res://simulation/sieges.gd")
+const Couronne = preload("res://simulation/couronne.gd")
 
 # Dessin d'un lieu de lieux.json qui n'est pas une ville (genres f, c, m, n).
 const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
 # Dessin d'un établissement fondé en cours de partie, par palier.
 const FORME_PALIER := {"ferme": "village", "village": "village", "bourg": "bourg", "ville": "ville"}
+
+const TEXTE_POSTE := "%s · %d hab."
+const TEXTE_CHANTIER := "Chantier · %s"
 
 static var _fixes := []
 
@@ -25,7 +29,7 @@ static func lieux_fixes() -> Array:
 		return _fixes
 	for id in Carte.ids():
 		var l := Carte.lieu(id)
-		if str(l.origine) == "sites":
+		if str(l.origine) == "sites" or l.get("nouveau", false):   # né en cours de partie : voir tous()
 			continue
 		var majeur: bool = str(l.origine) == "lieux"
 		var taille := int(l.get("taille", -1))
@@ -49,6 +53,8 @@ static func lieux_fixes() -> Array:
 
 # Les lieux de 1607 et les établissements fondés depuis (colonisation).
 static func tous(monde) -> Array:
+	if monde != null:
+		Carte.synchroniser(monde)
 	var fondes: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {}) if monde != null else {}
 	if fondes.is_empty():
 		return lieux_fixes()
@@ -61,8 +67,16 @@ static func tous(monde) -> Array:
 	ids.sort()
 	for id in ids:
 		var v: Dictionary = fondes[id]
+		if str(v.get("lieu", "")) != "":
+			# Bourg devenu ville : un lieu de la carte (fiche de lieu, siège, levées), sous son nom.
+			liste.insert(i, {"id": str(v.lieu), "nom": str(v.nom), "pop": int(v.get("pop", 0)), "p": Lecture.depuis_km(v.x, v.y),
+				"majeur": true, "taille": 1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
+				"bien": "", "fort": false, "niveau": 0, "forme": "ville", "rang": 2})
+			i += 1
+			continue
 		liste.insert(i, {
-			"id": id, "nom": str(v.nom), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
+			# Comme les postes de l'ancien jeu (etat_major.gd, expeditions) : « nom · n hab. ».
+			"id": id, "nom": TEXTE_POSTE % [str(v.nom), int(v.get("pop", 0))], "pop": int(v.get("pop", 0)), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
 			"taille": -1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
 			"bien": "", "fort": false, "niveau": 0, "forme": FORME_PALIER.get(str(v.get("palier", "")), "village"), "rang": 2,
 		})
@@ -104,7 +118,7 @@ static func revision(monde) -> int:
 	var fondes := []
 	var e: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {})
 	for id in e:
-		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom")])
+		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom"), int(e[id].get("pop", 0)), e[id].get("lieu")])
 	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])
 
 # Change chaque jour de siège : de quoi redessiner l'arc d'avancée sans relire les lieux.
@@ -114,3 +128,15 @@ static func jours_de_siege(monde) -> int:
 	for id in places:
 		jours.append([id, int(places[id].get("jours", 0.0))])
 	return hash(jours)
+
+# Travaux des villes (couronne, chantiers des marchés) : {lieu: {texte, grue}}. En cours,
+# « Chantier · ouvrage » et la grue sur la gravure ; achevés, le nom de l'ouvrage (villes.gd:156-164).
+static func travaux(monde) -> Dictionary:
+	var r := {}
+	if monde == null or not monde.etat.has("couronne"):
+		return r
+	for id in Couronne.marches(monde).get("chantiers", {}):
+		var c := Couronne.chantier(monde, str(id))
+		if not c.is_empty():
+			r[str(id)] = {"texte": str(c.nom) if c.acheve else TEXTE_CHANTIER % c.nom, "grue": not c.acheve}
+	return r

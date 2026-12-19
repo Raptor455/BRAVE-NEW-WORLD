@@ -17,6 +17,7 @@ const Hasard = preload("res://simulation/hasard.gd")
 
 # Ordre fixe des domaines à chaque pas. Fichier tenu par l'intégration.
 const DOMAINES := {
+	"depart": preload("res://simulation/depart.gd"),
 	"temps": preload("res://simulation/temps.gd"),
 	"carte": preload("res://simulation/carte.gd"),
 	"diplomatie": preload("res://simulation/diplomatie.gd"),
@@ -30,13 +31,16 @@ const DOMAINES := {
 	"commerce": preload("res://simulation/commerce.gd"),
 	"couronne": preload("res://simulation/couronne.gd"),
 	"compagnie": preload("res://simulation/compagnie.gd"),
+	"libres": preload("res://simulation/libres.gd"),
 	"camp": preload("res://simulation/camp.gd"),
 	"colonisation": preload("res://simulation/colonisation.gd"),
 	"nations": preload("res://simulation/nations.gd"),
 	"sieges": preload("res://simulation/sieges.gd"),
+	"controle": preload("res://simulation/controle.gd"),
 	"exploration": preload("res://simulation/exploration.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
 	"buts": preload("res://simulation/buts.gd"),
+	"quebec": preload("res://simulation/quebec.gd"),
 }
 
 var tick := 0              # pas de temps écoulés depuis le départ

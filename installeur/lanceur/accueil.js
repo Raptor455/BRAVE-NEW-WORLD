@@ -67,7 +67,7 @@ bnw.ecouter(g=>{
     installe:'Godot '+version(g.numero)+' est prêt à jouer',
     ouverture:'Ouverture de la campagne…',
     jeu:'Partie en cours',
-    retour:g.pause?'Version de secours · Mises à jour en pause':'Partie fermée · F9 pour reprendre en solo',
+    retour:g.pause?'Version de secours · Mises à jour en pause':'Partie fermée · F9 en jeu pour reprendre',
     erreur:g.raison==='reseau' && g.present?'Hors ligne · Ta campagne reste disponible':erreurs[g.raison]||'Opération impossible.'
   };
   $('natif').textContent=textes[g.phase];

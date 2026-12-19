@@ -507,7 +507,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 func test_rencontre_de_campagne() -> void:
 	var m := Monde.new(3)
 	var a := Troupes._creer(m, "fra", "Armée de Picardie", "", "amiens", false, 70.0, {"mousquet": 2, "piquiers": 1, "cuirass": 1})
-	var e := Troupes._creer(m, "esp", "Armée des Flandres", "", "arras", false, 70.0, {"tercio": 1, "chevleg": 1})
+	var e := Troupes._creer(m, "esp", "Armée des Flandres", "", "arras240", false, 70.0, {"tercio": 1, "chevleg": 1})
 	var h0 := [Troupes.effectif(m, a), Troupes.effectif(m, e)]
 	var r := Bataille.resoudre_rencontre(m, [[a], [e]])
 	verifier(r.vainqueur in [0, 1], "La rencontre a un vainqueur")

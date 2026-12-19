@@ -29,6 +29,10 @@ var onglets: HBoxContainer
 var actes: HBoxContainer
 var liste: VBoxContainer
 var _filet: Control
+var _colonne: VBoxContainer
+var agrandissable := false   # F11 agrandit ou réduit le volet (Couronne, État-major, comme la V250)
+var grand := false
+const GRAND := 1000.0
 var _detail := false
 var _prevues := []     # lignes préparées par montrer_liste(), posées si elles changent
 var _signature := ""
@@ -38,6 +42,7 @@ func _ready() -> void:
 	position = Vector2(0, HAUT)
 	size = Vector2(LARGEUR, 900 - HAUT)
 	var colonne := VBoxContainer.new()
+	_colonne = colonne
 	colonne.position = Vector2(18, 16)
 	colonne.size = Vector2(LARGEUR - 36, size.y - 34)
 	colonne.add_theme_constant_override("separation", 8)
@@ -96,6 +101,20 @@ func _process(dt: float) -> void:
 	if _attente >= 0.5:
 		_attente = 0.0
 		rafraichir()
+
+# F11 sur un volet agrandissable : passe à 1 000 px de large et revient ;
+# ailleurs, F11 garde le plein écran (calque du temps).
+func _unhandled_key_input(e: InputEvent) -> void:
+	if agrandissable and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F11:
+		agrandir(not grand)
+		get_viewport().set_input_as_handled()
+
+func agrandir(oui: bool) -> void:
+	grand = oui
+	var w := GRAND if oui else LARGEUR
+	size.x = w
+	_colonne.size.x = w - 36
+	queue_redraw()
 
 func _input(e: InputEvent) -> void:
 	if _detail and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
@@ -159,12 +178,16 @@ func _creer(l) -> void:
 		var b := Button.new()
 		b.text = d[0]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # une ligne longue passe à la ligne, la fenêtre garde sa largeur
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_color_override("font_color", d[3] if d.size() > 3 else ENCRE)
 		b.add_theme_color_override("font_hover_color", OR)
 		b.add_theme_stylebox_override("hover", H.boite(H.MER, H.TRAIT))
 		b.add_theme_font_size_override("font_size", 17)
+		b.clip_text = true      # une ligne trop longue ne pousse pas l'écran hors du cadre
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.pressed.connect(a)
 		c = b
 	else:
@@ -175,6 +198,8 @@ func _creer(l) -> void:
 		c = t
 	c.tooltip_text = d[1] if d.size() > 1 else ""
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if d.size() > 5 and d[5] is Dictionary:
+		_glissable(c, d[5])
 	if d.size() > 4:
 		c.add_theme_font_size_override("font_size", d[4])
 		if d[4] >= 20:      # intertitres : la police des titres, un peu d'air au-dessus
@@ -184,6 +209,21 @@ func _creer(l) -> void:
 			air.content_margin_left = 4
 			c.add_theme_stylebox_override("normal", air)
 	liste.add_child(c)
+
+# Glisser-déposer (commandement150.gd, entree) : {"glisser": données} sur la ligne
+# qu'on prend, {"deposer": Callable(données), "accepte": Callable(données) -> bool} sur
+# celle qui la reçoit.
+func _glissable(c: Control, g: Dictionary) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.set_drag_forwarding(func(_p):
+		if not g.has("glisser"):
+			return null
+		var apercu := texte(15, OR)
+		apercu.text = c.get("text")
+		c.set_drag_preview(apercu)
+		return g.glisser,
+		func(_p, donnees): return g.has("deposer") and donnees is Dictionary and (not g.has("accepte") or g.accepte.call(donnees)),
+		func(_p, donnees): g.deposer.call(donnees))
 
 # Bouton permanent : compté, grisé avec sa raison en infobulle quand il ne peut agir.
 func bouton(cle: String, t: String, aide: String, taille: Vector2, a: Callable) -> Button:

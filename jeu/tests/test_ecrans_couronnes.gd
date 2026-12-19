@@ -1,6 +1,6 @@
 extends "res://tests/cas.gd"
 
-# Écrans Gouvernement (4 boutons) et Diplomatie (6 boutons) : le compte de
+# Écrans Gouvernement (5 boutons : quatre onglets et Fermer) et Diplomatie (6 boutons) : le compte de
 # la maquette, chaque bouton gardé branché ou grisé avec sa raison, et
 # l'état de la partie inchangé par la lecture.
 
@@ -38,13 +38,13 @@ func _boutons_sans_raison(e: Control) -> Array:
 			sans.append(cle)
 	return sans
 
-func test_gouvernement_quatre_boutons() -> void:
+func test_gouvernement_cinq_boutons() -> void:
 	var p = _pilote()
 	var avant: Dictionary = p.partie.monde.vers_dict()
 	var e := _ouvrir("gouvernement", p)
-	egal(e.compte_boutons(), 4, "Boutons :")
+	egal(e.compte_boutons(), 5, "Boutons :")
 	verifier(e.titre.text.contains("France"), "Amiens est français : %s" % e.titre.text)
-	for o in ["tresor", "royaume", "outre_mer"]:
+	for o in ["tresor", "marches", "etats", "royaume"]:
 		e.choisir(o)
 		verifier(e.liste.get_child_count() > 2, "Onglet %s vide" % o)
 	e.choisir("royaume")
@@ -165,4 +165,48 @@ func test_cours_d_europe_completes() -> void:
 	verifier(t.filter(func(x): return x.contains("la cour accepterait") or x.contains("la cour refuserait")).size() >= 8,
 		"Table des indemnités avec l'avis de la cour : %s" % [t])
 	verifier(t.any(func(x): return x.begins_with("Nous versons 600 or")), "Indemnité jusqu'au plafond du trésor (700 − 60 d'ambassade)")
+func _ligne(e: Control, debut: String) -> Button:
+	for n in e.liste.get_children():
+		if n is Button and n.text.begins_with(debut):
+			return n
+	return null
+
+func _texte_liste(e: Control) -> String:
+	return "\n".join(e.liste.get_children().map(func(n): return n.text if n is Label or n is Button else ""))
+
+func test_gouvernement_du_pays_signe() -> void:
+	var p = _pilote("couronne")
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
+	var e := _ouvrir("gouvernement", p)
+	var t := _texte_liste(e)
+	for attendu in ["Stabilité", "Prochaine clôture", "Douanes des marchés", "Impôt lourd"]:
+		verifier(t.contains(attendu), "Trésor sans « %s »" % attendu)
+	e.choisir("marches")
+	t = _texte_liste(e)
+	for attendu in ["Libre circulation", "Réserves royales", "Foires franches", "Grains ", "Rouen"]:
+		verifier(t.contains(attendu), "Marchés sans « %s »" % attendu)
+	_ligne(e, "Réserves royales").pressed.emit()
+	verifier(_texte_liste(e).contains("Projet :") and _texte_liste(e).contains("En vigueur :"), "Édit sans comparaison")
+	_signer(e)
+	p.partie.pas()
+	egal(p.partie.monde.DOMAINES.couronne.choix_des_marches(p.partie.monde, "fra").edit, "reserve", "Édit signé :")
+	e.fermer_detail()
+	_ligne(e, "Rouen").pressed.emit()
+	verifier(_texte_liste(e).contains("Ville suivante") or _texte_liste(e).contains("Ville précédente"), "Fiche de ville sans ‹ ›")
+	_ligne(e, "Donner la priorité").pressed.emit()
+	_signer(e)
+	p.partie.pas()
+	egal(p.partie.monde.DOMAINES.couronne.choix_des_marches(p.partie.monde, "fra").priorite, "rouen", "Priorité à Rouen :")
+	e.fermer_detail()
+	e.choisir("etats")
+	t = _texte_liste(e)
+	for attendu in ["Noblesse", "Réunir les États", "Magasins mobiles"]:
+		verifier(t.contains(attendu), "États sans « %s »" % attendu)
+	_ligne(e, "Réunir les États").pressed.emit()
+	_signer(e)
+	p.partie.pas()
+	verifier(p.partie.monde.etat.couronne.royaumes.fra.actes.has("etats"), "États non réunis")
+	e.choisir("royaume")
+	verifier(_texte_liste(e).contains("Paris · ordre"), "Royaume sans ordre public des villes")
+	egal(_boutons_sans_raison(e), [], "Grisés sans raison :")
 	e.free()

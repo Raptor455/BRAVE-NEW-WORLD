@@ -24,6 +24,8 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Generaux = preload("res://simulation/generaux.gd")
 const EtatMajor = preload("res://simulation/etat_major.gd")
+const Service = preload("res://simulation/service.gd")
+const Atelier = preload("res://simulation/atelier.gd")
 
 const AVIS_MAX := 50
 
@@ -44,6 +46,7 @@ static func preparer(monde) -> void:
 		_creer(monde, a["puissance"], a["general"], a["general"], a["lieu"], false,
 			float(a.get("moral", Regles.MORAL_DE_BASE)), compo)
 	Generaux.preparer(monde)
+	Service.preparer(monde)
 	# Les garnisons des villes (compagnies de place) arrivent avec les sièges : 288 armées
 	# immobiles coûteraient ici plus d'un demi-seconde par an de jeu pour un moral qui ne bouge pas.
 
@@ -61,6 +64,7 @@ static func _creer(monde, camp: String, nom: String, general: String, lieu: Stri
 # Sauvegarde faite avant le registre des généraux : on le crée au chargement.
 static func verifier_donnees(monde) -> String:
 	Generaux.preparer(monde)
+	monde.etat["troupes"].get_or_add("service", {})
 	return ""
 
 # ---- Fonctions lues par les autres domaines et par l'affichage ----
@@ -162,6 +166,33 @@ static func pertes(monde, id: String, n: float) -> void:
 		u["hommes"] = float(u["hommes"]) * k
 	_nettoyer(monde, id)
 
+# Hommes rendus régiment par régiment après une bataille : restes = [[rang, type, restés, engagés]] ;
+# chaque régiment perd engagés − restés. Un régiment qui n'est plus au même rang
+# (dissous entre-temps) fait perdre sa part à l'armée au prorata.
+static func rendre_hommes(monde, id: String, restes: Array) -> void:
+	var a := armee(monde, id)
+	if a.is_empty():
+		return
+	var ailleurs := 0.0
+	for r in restes:
+		var k := int(r[0])
+		var perdu := maxf(0.0, float(r[3]) - float(r[2]))
+		if k >= 0 and k < a["regiments"].size() and a["regiments"][k]["type"] == r[1]:
+			a["regiments"][k]["hommes"] = maxf(0.0, float(a["regiments"][k]["hommes"]) - perdu)
+		else:
+			ailleurs += perdu
+	_nettoyer(monde, id)
+	if ailleurs > 0.0 and not armee(monde, id).is_empty():
+		pertes(monde, id, ailleurs)
+
+# Armée détruite d'un coup (vaincue sans refuge, garnison qui se rend).
+static func aneantir(monde, id: String, texte: String) -> void:
+	var a := armee(monde, id)
+	if a.is_empty():
+		return
+	_avis(monde, a["camp"], texte % a["nom"])
+	armees(monde).erase(id)
+
 # Hommes qui rejoignent au repos : chaque régiment regagne `part` de son effectif plein,
 # sans le dépasser (bloc 020 : 0,6 % par jour chez soi à l'arrêt, 1,2 % en garnison ;
 # la part est choisie par le ravitaillement).
@@ -186,6 +217,7 @@ static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 		elif a["camp"] == camp_p:
 			role = "camp_vaincu"
 		a["moral"] = Regles.moral_apres_bataille(a["moral"], role)
+	Service.apres_bataille(monde, vainqueurs, vaincus)
 	var chefs := {}
 	for id in vaincus:
 		chefs[id] = String(armee(monde, id).get("chef", ""))
@@ -210,8 +242,14 @@ static func solde_impayee(monde, camp: String) -> void:
 
 # ---- Ordres (commandes/lever_regiment.gd, commandes/faire_un_exemple.gd) ----
 
-static func lancer_levee(monde, camp: String, lieu: String, type: String) -> void:
-	monde.etat["troupes"]["levees"][lieu] = {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+# Avec un modèle de l'atelier (commandes/lever_modele.gd), le délai suit son instruction
+# et le régiment paraît avec le modèle (tenue, drapeau) et son moral de départ.
+static func lancer_levee(monde, camp: String, lieu: String, type: String, modele := "") -> void:
+	var q := {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+	if modele != "":
+		q["modele"] = modele
+		q["jours"] = Atelier.stats(Atelier.modele(monde, modele)).jours
+	monde.etat["troupes"]["levees"][lieu] = q
 
 # Prime aux mutins (payée par la commande) : +20 de moral, fin de la mutinerie.
 static func cout_prime(monde, id: String) -> int:
@@ -223,6 +261,42 @@ static func verser_prime(monde, id: String) -> void:
 	a["moral"] = minf(100.0, float(a["moral"]) + 20.0)
 	a["mutinee"] = false
 	_avis(monde, a["camp"], Regles.TEXTES["donativum"] % [a["nom"], c])
+
+# Congés (règle Regles.conges) : l'armée doit se tenir dans une ville de son camp.
+static func refus_conges(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("armee") is String:
+		return "Commande mal formée"
+	var a := armee(monde, d.armee)
+	if a.is_empty():
+		return "Armée inconnue"
+	if not commande_par(monde, joueur, a.camp):
+		return "Cette armée n'est pas la vôtre"
+	var marche: Dictionary = monde.DOMAINES["marche"].armee(monde, d.armee)
+	var l := str(marche.get("lieu", ""))
+	if l == "" or maitre(monde, l) != a.camp:
+		return Regles.TEXTES["conges_ville"]
+	var tresor: float = monde.DOMAINES["economie"].caisse(monde, a.camp)
+	var deja: bool = a.get("conges", -1) == _mois(monde)
+	if Regles.conges_possibles(float(marche.get("fatigue", 0.0)), float(a.moral), tresor, deja):
+		return ""
+	if deja:
+		return Regles.TEXTES["conges_deja"]
+	if tresor < Regles.COUT_CONGES:
+		return Regles.TEXTES["or"] % Regles.COUT_CONGES
+	return Regles.TEXTES["conges_inutiles"]
+
+static func accorder_conges(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var marche: Dictionary = monde.DOMAINES["marche"].armee(monde, id)
+	var r := Regles.conges(float(marche.get("fatigue", 0.0)), float(a.moral), 0.0)
+	monde.DOMAINES["economie"].payer(monde, a.camp, Regles.COUT_CONGES)
+	marche["fatigue"] = r.fatigue
+	a["moral"] = r.moral
+	a["conges"] = _mois(monde)
+
+static func _mois(monde) -> int:
+	var c: Dictionary = Temps.calendrier(Temps.jour(monde))
+	return int(c.annee) * 12 + int(c.mois)
 
 static func faire_un_exemple(monde, id: String) -> void:
 	var a := armee(monde, id)
@@ -245,6 +319,8 @@ static func pas(monde) -> void:
 		_journee(monde, id, jour, saison)
 	EtatMajor.revue_ordinateur(monde, jour)
 	Generaux.jour(monde, jour, func(camp: String) -> bool: return not ordinateur(monde, camp))
+	if Temps.nouveau_mois(monde):
+		Service.mensuel(monde, func(camp: String) -> bool: return not ordinateur(monde, camp))
 
 static func _levees_du_jour(monde) -> void:
 	var levees: Dictionary = monde.etat["troupes"]["levees"]
@@ -260,13 +336,22 @@ static func _levees_du_jour(monde) -> void:
 			_avis(monde, q["camp"], TEXTES["levee_perdue"] % nom_lieu)
 			continue
 		var regiment := {"type": q["type"], "hommes": float(Regles.type_de(q["type"])["hommes"])}
+		var moral_recrues := Regles.MORAL_DE_BASE
+		var nom_corps: String = Regles.type_de(q["type"])["nom"]
+		if q.has("modele"):
+			var m := Atelier.modele(monde, q["modele"])
+			regiment["modele"] = q["modele"]
+			moral_recrues = Atelier.stats(m).get("moral_depart", moral_recrues)
+			nom_corps = str(m.get("name", nom_corps))
 		var cible := _armee_sur_place(monde, q["camp"], lieu)
 		if cible == "":
-			cible = _creer(monde, q["camp"], TEXTES["recrues"] % nom_lieu, "", lieu, false, Regles.MORAL_DE_BASE, {})
+			cible = _creer(monde, q["camp"], TEXTES["recrues"] % nom_lieu, "", lieu, false, moral_recrues, {})
 		var a := armee(monde, cible)
-		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), Regles.MORAL_DE_BASE, regiment["hommes"])
+		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), moral_recrues, regiment["hommes"])
 		a["regiments"].append(regiment)
-		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, Regles.type_de(q["type"])["nom"]])
+		if not ordinateur(monde, q["camp"]):
+			Service.inscrire(monde, a, regiment, lieu)
+		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, nom_corps])
 
 # Première armée de campagne du camp levée ou partie de ce lieu (la marche dira plus tard où elle est).
 static func _armee_sur_place(monde, camp: String, lieu: String) -> String:

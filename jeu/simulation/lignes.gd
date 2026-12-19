@@ -68,6 +68,7 @@ const PERDU := "perdu"          # armée coupée de toute ville amie à l'arriv�
 const RENDU := "rendu"          # armée disparue : la charge rentre au dépôt
 const ATTEND := "attend"        # armée embarquée ou en garnison : le convoi attend
 
+static var _generation_carte := 0
 static var _graphes := {}       # saison -> graphe des routes de terre (coûts en jours), calculé une fois
 
 static func preparer(monde) -> void:
@@ -173,6 +174,8 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 		pos = _xy(lieu)
 	if Troupes.maitre(monde, lieu) == a.camp:
 		return {"etat": "chez_soi"}
+	if String(a.camp).begins_with("bande"):   # compagnie libre (libres.gd) : aucune ville à elle
+		return {"etat": "coupee"}
 	var graphe := _graphe(saison)
 	if tables.is_empty():
 		tables.merge(_tables(monde, saison))  # relevé une fois, partagé par les armées du jour
@@ -189,6 +192,10 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 				guerre[m] = Diplomatie.en_guerre_de(monde, a.camp, m)
 			if guerre[m]:
 				hostiles[l] = true
+	# Sans ville source du camp à portée (compagnies, bandes), chercher_ligne rendrait
+	# « coupée » après un parcours du graphe entier : on le rend tout de suite.
+	if sources.is_empty():
+		return {"etat": "coupee"}
 	var ennemis := []
 	for o in Troupes.armees(monde):
 		var b := Troupes.armee(monde, o)
@@ -382,6 +389,9 @@ static func _facteur(t: Dictionary, saison: String) -> float:
 
 # Routes de terre pour les lignes, coûts en jours de marche à vitesse 1.
 static func _graphe(saison: String) -> Dictionary:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_graphes = {}
 	if _graphes.has(saison):
 		return _graphes[saison]
 	var lieux := {}
@@ -464,6 +474,9 @@ static func _dijkstra(lieux: Dictionary, voisins: Dictionary, departs: Array) ->
 	var km := {}
 	var tas := []
 	for d in departs:
+		# Un lieu inconnu de la carte (identifiant périmé d'une sauvegarde ou d'un test) n'est pas un départ.
+		if not rang.has(d[0]):
+			continue
 		if not dist.has(d[0]) or d[1] < dist[d[0]]:
 			dist[d[0]] = float(d[1])
 			_empiler(tas, [dist[d[0]], rang[d[0]], d[0]])

@@ -22,6 +22,7 @@ const Temps = preload("res://simulation/temps.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Ravitaillement = preload("res://simulation/ravitaillement.gd")
+const Marches = preload("res://simulation/couronne_marches.gd")
 
 const TYPE := "cfranche"
 const VOISINS_KM := 300.0
@@ -31,15 +32,15 @@ const JOURNAL_MAX := 60
 # L'ancien jeu rallie 12 hommes ; les troupes dissolvent un régiment sous 10 % de son
 # plein (12 sur 120) : à 12, la moindre perte la disperserait de nouveau chaque jour.
 const RALLIEMENT_HOMMES := 18
-# Intendance (bloc 233, cfBuy) : 7 jours de vivres par régiment, au prix des
-# provisions locales de l'ancien jeu, tant que les bagages en ont la place.
+# Intendance (bloc 233, cfBuy) : 7 jours de vivres par régiment, au prix du grain
+# du marché de la ville (bloc 169 : prix d'un lot ÷ 50), sinon des provisions locales.
 const CAPITAINE := "Gabriel de Vaux"
 const AGE_CAPITAINE := 30
 const AGES := [18, 60]
 const ANNEE := Temps.JOURS_PAR_AN
 # Maison du capitaine (bloc 195, maisons5 ; bloc 199, création) : nom, devise, origine.
-# Origines gardées, adaptées aux règles portées ; « Aventurier colonial » (rang de
-# navigation) et « Héritier ruiné » (titre et dette) attendent leurs règles.
+# Les six origines de l'ancien jeu. Le rang de navigation est noté (talents.mer) ; ses
+# effets de l'ancien jeu (flotte privée, chartes) ont été écartés avec la compagnie maritime.
 const MAISON := "de Vaux"
 const DEVISE := "Tenir parole"
 const ORIGINES := [
@@ -47,7 +48,11 @@ const ORIGINES := [
 	["Petite noblesse", "Un appui à la cour du lieu de départ."],
 	["Maison marchande", "20 or de plus dans la caisse."],
 	["Famille exilée", "Deux appuis en France, ou en Angleterre si l'on part de France ; aucun au pays de départ."],
+	["Aventurier colonial", "Un rang en Navigation."],
+	["Héritier ruiné", "Titre local et dette de 30 or à échéance de 90 jours."],
 ]
+const LOUAGE_CAISSE := 68   # « Les 68 or versés à l'engagement constituent votre caisse » (bloc 233)
+const DETTE := {"or": 30, "jours": 90, "relance": 30}
 const VIVRES_JOURS := 7
 const VIVRES_PRIX := 7
 
@@ -68,6 +73,16 @@ const TEXTES := {
 	"capitaine": "%s, %d ans",
 	"maison": "Maison %s · « %s » · %s",
 	"faits": "%d victoires · %d défaites · %d places prises",
+	"dette_soldee": "La dette familiale est soldée.",
+	"dette_impayee": "Dette impayée : perte de renom.",
+	"titre": "Titre local : %s",
+	"dette": "Dette : %d or avant le %s",
+	"navigation": "Navigation %d",
+	"carriere": "Expérience %d · %d point(s) à placer · Gestion %d · Cour %d · Navigation %d",
+	"point": "%s gagne %d point(s) de talent.",
+	"talent_inconnu": "Talent inconnu",
+	"sans_point": "Aucun point de talent à placer",
+	"talent_max": "Talent au plus haut (2)",
 	"titre_ble": "Convoi de grain vers %s",
 	"titre_garde": "Garde à %s",
 	"titre_liaison": "Auprès de %s",
@@ -98,8 +113,10 @@ static func de_joueur(monde, joueur: String) -> String:
 # Crée la compagnie et sa troupe de 36 hommes (commandes/creer_compagnie.gd).
 # Le capitaine (bloc 233, cfPatron, cfAge) : son nom et son jour de naissance.
 # maison : {nom, devise, origine (indice dans ORIGINES), enfants (0, 1 ou 3)}, tout facultatif.
+# armee : une compagnie louée par une couronne dont le joueur prend la tête (passation,
+# bloc 233) : elle garde ses hommes et sa caisse est la prime de son engagement.
 static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: String,
-		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}) -> String:
+		capitaine := CAPITAINE, age := AGE_CAPITAINE, maison := {}, armee := "") -> String:
 	var id: String = monde.nouvel_id("c")
 	var d := Regles.DEPART
 	compagnies(monde)[id] = {"nom": nom, "couleurs": couleurs.duplicate(), "lieu": lieu, "joueur": joueur,
@@ -109,10 +126,18 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 		"victoires": 0, "defaites": 0, "prises": 0,
 		"origine": lieu, "armee": "", "renom": d.renom, "experience": 0, "points": 1,
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
-	_lever(monde, id, lieu, d.hommes)
-	Economie.encaisser(monde, id, d.or)
+	if armee != "":
+		var a := Troupes.armee(monde, armee)
+		a.camp = id
+		a.erase("louee")
+		compagnies(monde)[id].armee = armee
+		Economie.encaisser(monde, id, LOUAGE_CAISSE)
+	else:
+		_lever(monde, id, lieu, d.hommes)
+		Economie.encaisser(monde, id, d.or)
 	_origine(monde, id, maison)
 	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
+	monde.DOMAINES["libres"].ouvrir(monde)   # le capitaine rencontre les bandes dès sa création (bloc 186)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
 
@@ -131,6 +156,29 @@ static func _origine(monde, id: String, maison: Dictionary) -> void:
 			Economie.encaisser(monde, id, 20)
 		3:
 			c.appuis["ang" if pays == "fra" else "fra"] = 2
+		4:
+			c["talents"] = {"mer": 1}
+		5:
+			c["titre"] = pays
+			c["dette"] = {"or": DETTE.or, "fin": int(Temps.jour(monde)) + DETTE.jours}
+
+# Dette de l'héritier ruiné (bloc 195) : à l'échéance, payée sur la caisse ; ce qui
+# manque est relancé 30 jours plus tard, avec 1 de renom perdu.
+static func _dette(monde, id: String, jour: int) -> void:
+	var c := fiche(monde, id)
+	var d: Dictionary = c.get("dette", {})
+	if d.is_empty() or jour < int(d.fin):
+		return
+	var q := minf(float(d.or), maxf(0.0, Economie.caisse(monde, id)))
+	Economie.payer(monde, id, q)
+	d.or = float(d.or) - q
+	if d.or <= 0.0:
+		c.erase("dette")
+		_noter(monde, id, TEXTES.dette_soldee)
+	else:
+		d.fin = jour + DETTE.relance
+		c.renom = maxi(0, c.renom - 1)
+		_noter(monde, id, TEXTES.dette_impayee)
 
 # Faits d'armes (bloc 188, carrière) : appelés par la bataille et les sièges.
 static func noter_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
@@ -166,12 +214,17 @@ static func pas(monde) -> void:
 
 static func _journee(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
+	# Un an de plus : un point d'expérience au capitaine (capitaines, bloc 191).
+	var nee := int(c.get("naissance", -AGE_CAPITAINE * ANNEE))
+	if jour > nee and (jour - nee) % ANNEE == 0:
+		_apprendre(monde, id, 1)
 	if dispersee(monde, id):
 		# Dispersée : le contrat échoue, le renom est perdu ; quelques fidèles attendent
 		# au lieu de levée que le joueur les rallie (bloc 233, relever / cfRally).
 		_disperser(monde, id)
 		return
 	c.lieu = Troupes.ou_est(monde, c.armee)
+	_dette(monde, id, jour)
 	if jour % Regles.JOURS_PAIE == 0:
 		_paie(monde, id, jour)
 	if not c.contrat.is_empty():
@@ -181,7 +234,7 @@ static func _paie(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
 	var avant := Economie.caisse(monde, id)
 	var r := Regles.paie({"jour": jour, "or": avant, "unites": [Troupes.effectif(monde, c.armee)],
-		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers})
+		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers, "gestion": talent(c, "gestion")})
 	_officiers(monde, id, r.officiers, jour)
 	Economie.payer(monde, id, avant - r.or)
 	if r.paye:
@@ -227,9 +280,7 @@ static func _regler(monde, id: String, ok: bool, raison: String) -> void:
 	c.renom = r.renom
 	c.appuis = r.appuis
 	c.accompli[j.cle] = r.accompli[j.cle]
-	var x := Regles.apprendre(c.experience, c.points, r.experience)
-	c.experience = x.experience
-	c.points = x.points
+	_apprendre(monde, id, r.experience)
 	_officiers(monde, id, r.officiers, int(Temps.jour(monde)))
 	if not j.prive:
 		Diplomatie.signaler_contrat(monde, id, j.pays, 1 if ok else -1)
@@ -266,7 +317,7 @@ static func offres(monde, id: String) -> Array:
 	var tresors := {}
 	for k in Diplomatie.COURONNES:
 		tresors[k] = Economie.caisse(monde, k)
-	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": 0,
+	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": talent(c, "cour"),
 		"secretaire": _a(c, "secretaire"), "accompli": c.accompli, "ville": ville, "voisins": voisins,
 		"generaux": generaux, "tresors": tresors})
 	for o in liste:
@@ -274,6 +325,42 @@ static func offres(monde, id: String) -> Array:
 			else String(Troupes.armee(monde, o.general).get("nom", o.general))
 		o["titre"] = TEXTES["titre_" + ("ble" if o.type == "blé" else o.type)] % cible
 	return liste
+
+# ---- Carrière du capitaine (bloc 191, capitaines) : expérience, points, talents ----
+
+# La navigation (talents.mer, origine « Aventurier colonial ») reste notée mais ne s'apprend
+# pas : sans flotte privée, elle n'a pas d'effet (docs/regles/compagnie.md).
+const TALENTS := ["gestion", "cour"]
+const TALENT_MAX := 2
+
+static func talent(c: Dictionary, k: String) -> int:
+	return int(c.get("talents", {}).get(k, 0))
+
+static func _apprendre(monde, id: String, gain: int) -> void:
+	var c := fiche(monde, id)
+	var avant := int(c.points)
+	var x := Regles.apprendre(int(c.experience), int(c.points), gain)
+	c.experience = x.experience
+	c.points = x.points
+	if int(c.points) > avant:
+		_noter(monde, id, TEXTES.point % [c.get("capitaine", CAPITAINE), int(c.points) - avant])
+
+static func refus_talent(monde, id: String, k: String) -> String:
+	var c := fiche(monde, id)
+	if not TALENTS.has(k):
+		return TEXTES.talent_inconnu
+	if int(c.points) < 1:
+		return TEXTES.sans_point
+	if talent(c, k) >= TALENT_MAX:
+		return TEXTES.talent_max
+	return ""
+
+static func apprendre_talent(monde, id: String, k: String) -> void:
+	var c := fiche(monde, id)
+	if not c.has("talents"):
+		c["talents"] = {}
+	c.talents[k] = talent(c, k) + 1
+	c.points = int(c.points) - 1
 
 static func _a(c: Dictionary, cle: String) -> bool:
 	return c.officiers.any(func(o): return o[0] == cle)
@@ -364,12 +451,25 @@ static func vivres_achetables(monde, id: String) -> float:
 	var place := Ravitaillement.capacite(n, Ravitaillement.bagages(monde, a)) - Ravitaillement.vivres(monde, a)
 	return clampf(place, 0.0, float(VIVRES_JOURS * n))
 
-# Prix d'un achat : 7 or pour 7 jours, au prorata de la place libre (1 or au moins).
+# Prix de 7 jours au marché d'une ville d'Europe tenue par une couronne : le prix du
+# grain d'un lot ÷ 50, arrondi au-dessus (bloc 233, grain()). Les marchés ne vivent pas
+# encore dans la partie : stock d'ouverture et besoin de la ville (bloc 169).
+static func prix_marche(monde, lieu: String) -> int:
+	var l := Carte.lieu(lieu)
+	if l.is_empty() or not Diplomatie.COURONNES.has(Troupes.maitre(monde, lieu)) \
+			or str(l.get("genre", "")) != "v" or not Marches.en_europe(l):
+		return VIVRES_PRIX
+	var v := {"id": lieu, "taille": l.get("taille", 0), "port": l.get("port", false), "lat": l.lat, "lon": l.lon,
+		"maitre": str(l.get("maitre", "")), "terrain": str(l.get("terrain", "plaine"))}
+	return ceili(Marches.prix(0, Marches.ouverture(v)[0], Marches.besoins(v)[0]) / 50.0)
+
+# Prix d'un achat : celui de 7 jours, au prorata de la place libre (1 or au moins).
 static func prix_vivres(monde, id: String) -> int:
 	var n: int = Troupes.armee(monde, str(fiche(monde, id).get("armee", ""))).get("regiments", []).size()
+	var plein := prix_marche(monde, ici(monde, id))
 	if n == 0:
-		return VIVRES_PRIX
-	return maxi(1, ceili(VIVRES_PRIX * vivres_achetables(monde, id) / float(VIVRES_JOURS * n) - 0.0001))
+		return plein
+	return maxi(1, ceili(plein * vivres_achetables(monde, id) / float(VIVRES_JOURS * n) - 0.0001))
 
 static func acheter_vivres(monde, id: String) -> void:
 	var c := fiche(monde, id)
@@ -407,13 +507,25 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"offres": [] if not j.is_empty() else offres(monde, id).map(func(o): return {"id": o.cle,
 			"texte": TEXTES.offre % [o.titre, Regles.TEXTES.guilde if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
 			"aide": (TEXTES.service % o.reste) if o.reste > 0 else TEXTES.livrer}),
-		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
+		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers, talent(c, "gestion")),
+		"carriere": TEXTES.carriere % [int(c.experience), int(c.points), talent(c, "gestion"), talent(c, "cour"), talent(c, "mer")],
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
 		"renom": c.renom,
 		"capitaine": TEXTES.capitaine % [c.get("capitaine", CAPITAINE), age_capitaine(monde, id)],
-		"maison": TEXTES.maison % [c.get("maison", MAISON), c.get("devise", DEVISE), ORIGINES[int(c.get("souche", 0))][0]],
+		"maison": " · ".join(PackedStringArray([TEXTES.maison % [c.get("maison", MAISON), c.get("devise", DEVISE),
+			ORIGINES[int(c.get("souche", 0))][0]]] + _distinctions(c))),
 		"faits": TEXTES.faits % [int(c.get("victoires", 0)), int(c.get("defaites", 0)), int(c.get("prises", 0))],
 	}
+
+static func _distinctions(c: Dictionary) -> Array:
+	var r := []
+	if str(c.get("titre", "")) != "":
+		r.append(TEXTES.titre % Diplomatie.T.le(c.titre))
+	if int(c.get("talents", {}).get("mer", 0)) > 0:
+		r.append(TEXTES.navigation % int(c.talents.mer))
+	if not c.get("dette", {}).is_empty():
+		r.append(TEXTES.dette % [ceili(float(c.dette.or)), Temps.texte_date(c.dette.fin)])
+	return r
 
 static func age_capitaine(monde, id: String) -> int:
 	var c := fiche(monde, id)

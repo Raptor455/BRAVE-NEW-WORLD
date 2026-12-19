@@ -10,6 +10,7 @@ extends RefCounted
 
 # Un fichier de commandes par domaine : chaque chantier n'édite que le sien.
 const PAR_DOMAINE := [
+	preload("res://commandes/depart.gd"),
 	preload("res://commandes/temps.gd"),
 	preload("res://commandes/carte.gd"),
 	preload("res://commandes/diplomatie.gd"),
@@ -23,12 +24,15 @@ const PAR_DOMAINE := [
 	preload("res://commandes/commerce.gd"),
 	preload("res://commandes/couronne.gd"),
 	preload("res://commandes/compagnie.gd"),
+	preload("res://commandes/libres.gd"),
 	preload("res://commandes/camp.gd"),
 	preload("res://commandes/colonisation.gd"),
 	preload("res://commandes/nations.gd"),
 	preload("res://commandes/sieges.gd"),
+	preload("res://commandes/controle.gd"),
 	preload("res://commandes/bataille.gd"),
 	preload("res://commandes/buts.gd"),
+	preload("res://commandes/quebec.gd"),
 ]
 
 static func regle(type: String):
@@ -43,6 +47,7 @@ static func connait(type: String) -> bool:
 # Vérifie puis exécute. Retourne "" si appliquée, sinon la raison du refus ;
 # un ordre refusé ne change rien à l'état.
 static func appliquer(monde, c) -> String:
+	monde.DOMAINES["carte"].synchroniser(monde)   # lieux nés en cours de partie (carte.gd)
 	var r = regle(c.type)
 	if r == null:
 		return "Commande inconnue : %s" % c.type

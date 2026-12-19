@@ -19,7 +19,7 @@ const HAUTEUR := 735
 const OUEST := -25.0          # longitude au-delà de laquelle on note
 const X_OUEST := 8400.0       # x au-delà duquel on est partout à l'est de 25° O (calcul rapide)
 # Portées de découverte en km (EX_R du bloc 124).
-const PORTEE := {"armee": 25.0, "flotte": 35.0, "ville": 60.0, "par_taille": 10.0}
+const PORTEE := {"armee": 25.0, "explorateurs": 60.0, "flotte": 35.0, "ville": 60.0, "par_taille": 10.0}
 
 static func preparer(monde) -> void:
 	monde.etat["exploration"] = {}
@@ -33,7 +33,8 @@ static func pas(monde) -> void:
 		# Position à terre (une armée embarquée découvre avec sa flotte).
 		var p: Dictionary = monde.DOMAINES["marche"].armee(monde, id)
 		if p.has("x") and not nations.has(str(a.get("camp", ""))):
-			decouvrir(monde, str(a.camp), p.x, p.y, PORTEE.armee)
+			var r: float = PORTEE.explorateurs if a.get("regiments", []).any(func(u): return u.type == "explorateurs") else PORTEE.armee
+			decouvrir(monde, str(a.camp), p.x, p.y, r)
 	var flottes: Dictionary = monde.DOMAINES["mer"].flottes(monde)
 	for id in flottes:
 		decouvrir(monde, str(flottes[id].camp), flottes[id].x, flottes[id].y, PORTEE.flotte)
@@ -55,7 +56,12 @@ static func _autour(monde, camp: String, x: float, y: float, r: float) -> bool:
 static var _ouest := []
 
 # Lieux à l'ouest de 25° O : [id, x, y, taille], relevés une fois.
+static var _generation_carte := 0
+
 static func _lieux_de_l_ouest() -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_ouest = []
 	if _ouest.is_empty():
 		for id in Carte.ids():
 			var l := Carte.lieu(id)

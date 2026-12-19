@@ -378,3 +378,19 @@ static func tentative_forceur(siege: bool) -> float:
 
 static func prise_forceur(bloqueurs: int, tempete: bool) -> float:
 	return minf(0.92, (0.35 + bloqueurs / 40.0) * (0.6 if tempete else 1.0))
+
+# Usure des navires (expéditions, outils/expeditions116.cjs) : de 0 à 30 points, +2 par mois
+# passé au large, +10 dans une tempête ; chaque point retire 1 % de vitesse. Réparation au
+# port ami : 1 or par navire et par tranche de 10 points (arrondi au-dessus).
+const USURE_MAX := 30.0
+
+static func usure_du_mois(usure: float, au_large: bool, tempete: bool) -> float:
+	if not au_large:
+		return usure
+	return minf(USURE_MAX, usure + (10.0 if tempete else 2.0))
+
+static func effet_usure(usure: float) -> float:
+	return 1.0 - clampf(usure, 0.0, USURE_MAX) / 100.0
+
+static func prix_reparation(navires: int, usure: float) -> int:
+	return int(ceil(navires * clampf(usure, 0.0, USURE_MAX) / 10.0))

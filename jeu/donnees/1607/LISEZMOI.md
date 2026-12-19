@@ -115,6 +115,14 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 |---|---|
 | `navires` | Par identifiant (`vaisseau`, `galion`, `fregate`, `sloop`, `flute`) : `nom`, `un` (nom au singulier), `prix` (or par navire à la commande), `entretien` (or par mois et par navire, moitié au port), `chantier` (jours de construction). |
 
+## ponts.json
+
+Les ponts des routes de l'atlas, là où elles franchissent un fleuve ou un bras de mer étroit (bloc 013, `buildBridges`). Fabriqué par `outils/donnees/ponts.cjs` (`--verifier` pour contrôler) à partir du réseau que l'ancien jeu calcule lui-même, `donnees/provinces55.json` (sorti par `outils/geographie.cjs`). La règle des ponts coupés est dans `simulation/ponts.gd`.
+
+| Champ | Contenu |
+|---|---|
+| `ponts` | `id` (celui de l'ancien jeu, `a-b-n`, aussi dans `terroirs.json`), `a`, `b` (le tronçon de `routes.json`), `x`, `y` (position en km, comme les tracés), `riviere` (nom du fleuve), `route` (type du tronçon), `mer` (vrai pour un bras de mer). |
+
 ## Ce qui n'est pas ici
 
 - Les blocs 218 et 222 (chambres, couronnes) ne contiennent que des règles, hormis les libellés des liens de couronne. Elles relèvent de l'inventaire des mécaniques.
@@ -130,3 +138,13 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 | `seuils` | Score minimal de chaque verdict (`triomphe`, `victoire`, `paix`, `defaite`), avec son titre et son texte. |
 | `zones` | Rectangles `[ouest, est, sud, nord]` en degrés, utilisés par les buts d'établissements. |
 | `puissances` | Par puissance jouable : `fin` (texte de l'écran de fin) et `buts`, cinq buts de 20 points : `id`, `nom`, `texte`, `sorte` (`etab`, `lieux`, `garder`, `commerce`, `premier`, `traites`, `flotte`) et selon la sorte `zone`, `quantite`, `part`, `lieux`, `nouveaux`. Règles : `simulation/couronne.gd`, cahier `docs/regles/couronne.md`. |
+
+## fleuves.json
+
+Les cours d'eau des champs de bataille. Fabriqué par `python3 outils/donnees/fleuves.py` (vérifié par `--verifier`) à partir de `carte/monde/fleuves.json`, le tracé des fleuves de la carte du monde (Natural Earth, domaine public) : on ne garde que les morceaux qui passent à moins de 6 km d'une route ou d'un lieu.
+
+| Champ | Contenu |
+|---|---|
+| `fleuves` | Morceaux de cours d'eau : `n` (nom, parfois vide), `o` (ordre : 1 grand fleuve, 5 ruisseau), `p` (points `x, y` à plat, en km, projection de `simulation/carte.gd`). |
+
+`simulation/bataille_champ.gd` en tire le cours d'eau qui traverse le champ, avec ses gués et ses ponts (bloc 078 de l'ancien jeu).

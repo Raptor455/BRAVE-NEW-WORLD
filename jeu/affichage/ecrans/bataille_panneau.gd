@@ -6,6 +6,7 @@ extends Control
 # champ. Il lit l'écran (ecran) et ne garde que les zones cliquables.
 
 const Dessin = preload("res://affichage/ecrans/bataille_dessin.gd")
+const Drapeau = preload("res://affichage/drapeau.gd")
 const Interface = preload("res://affichage/interface.gd")
 const T = preload("res://affichage/ecrans/textes_bataille.gd").T
 const R = preload("res://simulation/bataille_regles.gd")
@@ -74,7 +75,12 @@ func _draw() -> void:
 		var choisi: bool = f.reg in ecran.selection
 		draw_rect(r, Color("255aab") if choisi else (Color("1f4350") if survol == cle or ecran.survol_reg == f.reg else Color("142d35")))
 		draw_rect(r, Dessin.OR if choisi else Color("3a5258"), false, 1.0)
-		Dessin.carre(self, r.position + Vector2(17, 13.5), -PI / 2.0, 16.0, f.genre, c[0], {"deroute": f.actifs == 0})
+		var tex: Texture2D = Drapeau.texture(ecran.tenues[f.reg]) if ecran.tenues.has(f.reg) else null
+		if tex != null:
+			# Le drapeau de l'atelier à la place du carré (ancien jeu, bataille.gd:1117).
+			draw_texture_rect(tex, Rect2(r.position + Vector2(5, 7.5), Vector2(24, 12)), false, Color(1, 1, 1, 0.5 if f.actifs == 0 else 1.0))
+		else:
+			Dessin.carre(self, r.position + Vector2(17, 13.5), -PI / 2.0, 16.0, f.genre, c[0], {"deroute": f.actifs == 0})
 		var teinte := PALE if f.actifs == 0 else IVOIRE
 		mot(r.position + Vector2(34, 19), f.nom, 15, teinte)
 		mot(r.position + Vector2(r.size.x - 122, 19), Interface.nombre(f.hommes), 15, CUIVRE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
@@ -172,8 +178,23 @@ func _minicarte() -> void:
 		draw_circle(m.position + Vector2(float(f.x), float(f.y)) * MINI_K, float(f.r) * MINI_K, Color("35552f"))
 	for q in b.terrain.collines:
 		draw_circle(m.position + Vector2(float(q.x), float(q.y)) * MINI_K, float(q.r) * MINI_K, Color(0.98, 0.93, 0.7, 0.28))
+	var riv: Dictionary = b.terrain.get("riviere", {})
+	if not riv.is_empty():
+		var pts := PackedVector2Array()
+		for q in riv.pts:
+			pts.append(m.position + Vector2(float(q[0]), float(q[1])) * MINI_K)
+		var cadre := PackedVector2Array([m.position, Vector2(m.end.x, m.position.y), m.end, Vector2(m.position.x, m.end.y)])
+		for morceau in Geometry2D.intersect_polyline_with_polygon(pts, cadre):
+			draw_polyline(morceau, Color("3f6f86"), maxf(1.5, float(riv.hw) * 2.0 * MINI_K))
+	if b.terrain.has("murs"):
+		var mp := PackedVector2Array()
+		for q in b.terrain.murs.pts:
+			mp.append(m.position + Vector2(float(q[0]), float(q[1])) * MINI_K)
+		draw_colored_polygon(mp, Color("b3a07e"))
+		mp.append(mp[0])
+		draw_polyline(mp, Color("4a4238"), 1.5)
 	for u in b.carres:
-		if u.mort or u.sorti:
+		if u.mort or u.sorti or ecran._cache(b, u):
 			continue
 		var p := m.position + Vector2(float(u.x), float(u.y)) * MINI_K
 		if m.has_point(p):
