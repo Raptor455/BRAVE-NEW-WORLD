@@ -9,6 +9,7 @@ extends Node2D
 # Contrat des calques : la scène donne terrain, pilote, scene et propose les clics.
 
 const L = preload("res://affichage/lecture_armees.gd")
+const LA = preload("res://affichage/lecture_ambiance.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Atlas = preload("res://atlas_militaire.gd")
@@ -49,6 +50,8 @@ var _vue := []
 var _temps := 0.0      # horloge des drapeaux et des pas : arrêtée en pause
 var _image := 0
 var _empreinte := 0
+var _vue_lieux := []   # sources de vision des places amies, relues une fois par jour
+var _vue_cle := []
 
 func _ready() -> void:
 	titre.font_names = PackedStringArray(["Georgia", "Liberation Serif", "serif"])
@@ -99,8 +102,14 @@ func lire(monde, camp_du_joueur: String) -> bool:
 	_pas = monde.tick
 	_lu = maintenant
 	camp = camp_du_joueur
-	# Comme l'ancien jeu : les armées et flottes des autres camps ne se voient pas dans l'inconnu.
-	armees = L.armees(monde, camp).filter(_connue)
+	# Comme l'ancien jeu : les armées des autres camps ne se voient que dans le champ de vision
+	# (« ? » dans la bande où on les aperçoit), les flottes pas dans l'inconnu.
+	var amis := LA.camps_amis(monde, camp)
+	var cle := [floori(LA.Temps.jour(monde)), amis]
+	if cle != _vue_cle:
+		_vue_cle = cle
+		_vue_lieux = L.en_km(LA.sources_lieux(monde, amis))
+	armees = L.vues(L.armees(monde, camp), amis, L.en_km(LA.sources_mobiles(monde, amis)) + _vue_lieux)
 	flottes = L.flottes(monde).filter(_connue)
 	L.identifier(monde, camp, flottes)
 	tempetes = Lecture.tempetes(monde)
@@ -124,7 +133,7 @@ func lire(monde, camp_du_joueur: String) -> bool:
 	for id in vus.keys():
 		if not presents.has(id):
 			vus.erase(id)
-	var empreinte := hash([camp, armees.map(func(a): return [a.id, a.get("hommes", 0), a.nom, a.marche, a.siege, a.bataille]),
+	var empreinte := hash([camp, armees.map(func(a): return [a.id, a.get("hommes", 0), a.nom, a.marche, a.siege, a.bataille, a.get("incertain", false)]),
 		flottes.map(func(f): return [f.id, f.navires, f.charge, f.chemin.size(), f.vue, f.hostile]), tempetes])
 	var change := empreinte != _empreinte
 	_empreinte = empreinte
@@ -182,6 +191,11 @@ func _draw() -> void:
 			continue
 		if a.compagnie:
 			_pastille(a, s, z)
+			continue
+		if a.get("incertain", false):
+			# Aperçue au loin : ni effectif ni enseigne (etat_major.gd:367).
+			draw_circle(s, 8, NUIT, true, -1, true)
+			draw_string(gras, s + Vector2(-_largeur(gras, "?", 14) * 0.5, 5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, OR)
 			continue
 		var a_moi: bool = a.camp == camp
 		var nombre: String = Interface.nombre(a.hommes) if a.has("hommes") else ""

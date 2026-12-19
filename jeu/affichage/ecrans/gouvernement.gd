@@ -21,14 +21,31 @@ var critere := "tous"
 var par_nom := false
 var _p := ""          # couronne montrée
 var _signable := false
+var avec_convois := true      # courbe du trésor : convois en route comptés (V250)
+var recherche := ""           # Ctrl+F dans les villes des marchés
+var tri_royaume := "revenu"
+var page := 0
+var sens := "tous"            # filtre des échanges
+const PAR_PAGE := 12
+var _champ: LineEdit
 
 func construire() -> void:
 	for o in ONGLETS:
 		onglets.add_child(bouton(o, T[NOMS[o]], T[o + "_aide"], Vector2(96, 36), choisir.bind(o)))
+	_champ = LineEdit.new()
+	_champ.placeholder_text = T.chercher
+	_champ.custom_minimum_size = Vector2(LARGEUR - 36, 34)
+	_champ.text_changed.connect(func(t): recherche = t; rafraichir())
+	actes.add_child(_champ)
 	actes.visible = false
 
 func choisir(o: String) -> void:
 	onglet = o
+	page = 0
+	if o != "marches":   # la recherche ne survit pas au champ caché
+		actes.visible = false
+		recherche = ""
+		_champ.text = ""
 	fermer_detail()
 
 func montrer_liste() -> void:
@@ -61,10 +78,14 @@ func _tresor(p: String, _cour: Dictionary) -> void:
 	ajouter(T.pouvoir % [e.stabilite, e.visee, e.autorite, e.legitimite])
 	var c := G.prochaine_cloture(monde())
 	ajouter(T.cloture % [c.texte, c.jours])
-	var prevue := Caisse.trajectoire(float(e.or), e.solde / 30.0)
+	var prevue := G.trajectoire(monde(), p, avec_convois)
 	intertitre(Caisse.TC.titre)
 	ajouter([{"dessin": "res://affichage/ecrans/courbe_tresor.gd", "valeurs": prevue}])
 	ajouter([Caisse.verdict(prevue), "", null, ROUGE if prevue.sous_zero >= 0 and prevue.sous_zero <= 90 else OR])
+	var attendus: int = G.convois_attendus(monde(), p)[3]
+	ajouter([(T.convois_inclus if avec_convois else T.hors_convois) % attendus, T.bascule_convois, _basculer_convois,
+		Color(ENCRE, 0.7), 15])
+	ajouter([T.encaissements % ", ".join(G.encaissements(monde(), p).map(func(x): return str(x))), T.encaissements_aide])
 	intertitre(T.comptes)
 	for l in G.comptes(monde(), p):
 		ajouter([T.poste % [T.postes[l[0]], l[1]], "", null, ROUGE if l[1] < 0 else ENCRE])
@@ -73,6 +94,10 @@ func _tresor(p: String, _cour: Dictionary) -> void:
 		ajouter([T.regime % [T.impots[r.cle], r.solde, T.en_vigueur if r.en_vigueur else ""], _effet_impot(r.cle),
 			_projet_impot.bind(r), OR if r.en_vigueur else ENCRE])
 	_pale(T.conseil_tresor)
+
+func _basculer_convois() -> void:
+	avec_convois = not avec_convois
+	rafraichir()
 
 func _effet_impot(cle: String) -> String:
 	var i: Dictionary = Economie.IMPOTS[cle]
@@ -108,7 +133,11 @@ func _marches(p: String, _cour: Dictionary) -> void:
 			continue
 		ajouter([T.lot % [Marches.TEXTES.biens[i], _prix(b.cours), _lots(b.prod), _lots(b.besoin), _lots(b.stock),
 			T.lot_manque % _lots(b.manque) if b.manque else ""], "", null, ROUGE if b.manque else ENCRE])
+	var ech := G.echanges(monde(), p, true)
+	ajouter([T.echanges % ech.size(), T.echanges_dernier % G.echanges(monde(), p, false).size(), _ouvrir_echanges])
 	var villes := G.villes(monde(), p, critere, par_nom)
+	if recherche != "":
+		villes = villes.filter(func(v): return v.nom.to_lower().contains(recherche.to_lower()))
 	intertitre(T.villes_marches % villes.size())
 	for k in T.criteres:
 		if k != critere:
@@ -117,6 +146,18 @@ func _marches(p: String, _cour: Dictionary) -> void:
 	for v in villes:
 		ajouter([_ligne_ville(v), "", _ouvrir_ville.bind(v.id), ROUGE if v.manque[0] or v.siege else ENCRE])
 	_pale(T.conseil_marches)
+
+func _ouvrir_echanges() -> void:
+	var lignes := [[T.echanges % G.echanges(monde(), _p, true).size(), T.echanges_dernier % G.echanges(monde(), _p, false).size(), null, OR, 20]]
+	for k in T.sens:
+		if k != sens:
+			lignes.append([T.sens[k], "", func(): sens = k; _ouvrir_echanges(), Color(ENCRE, 0.7), 15])
+	var liste := G.echanges(monde(), _p, true, sens)
+	if liste.is_empty():
+		lignes.append(T.aucun_echange)
+	for x in liste.slice(0, 30):
+		lignes.append(T.echange % [x.de, x.vers, Marches.TEXTES.biens[x.bien], _lots(roundi(x.lots * 10.0)), roundi(x.valeur)])
+	ouvrir_detail(lignes)
 
 func _ligne_ville(v: Dictionary) -> String:
 	var ch := ""
@@ -230,8 +271,22 @@ func _royaume(p: String, cour: Dictionary) -> void:
 	ajouter(T.capitale % capitale)
 	if G.domaine_present(monde()):
 		var villes := G.villes_du_royaume(monde(), p)
+		if tri_royaume == "nom":
+			villes.sort_custom(func(a, b): return a.nom < b.nom)
+		elif tri_royaume == "ordre":
+			villes.sort_custom(func(a, b): return [a.ordre, a.nom] < [b.ordre, b.nom])
 		intertitre(T.villes_royaume % villes.size())
-		for v in villes:
+		for k in T.tris_royaume:
+			if k != tri_royaume:
+				ajouter([T.tris_royaume[k], "", func(): tri_royaume = k; page = 0; rafraichir(), Color(ENCRE, 0.7), 15])
+		page = clampi(page, 0, maxi(0, ceili(villes.size() / float(PAR_PAGE)) - 1))
+		if villes.size() > PAR_PAGE:
+			ajouter([T.page % [page * PAR_PAGE + 1, mini(villes.size(), (page + 1) * PAR_PAGE), villes.size()], "", null, Color(ENCRE, 0.7), 15])
+			if page > 0:
+				ajouter([T.precedentes, "", func(): page -= 1; rafraichir(), Color(ENCRE, 0.7), 15])
+			if (page + 1) * PAR_PAGE < villes.size():
+				ajouter([T.suivantes, "", func(): page += 1; rafraichir(), Color(ENCRE, 0.7), 15])
+		for v in villes.slice(page * PAR_PAGE, (page + 1) * PAR_PAGE):
 			var o: String = T.ordre_inconnu if v.ordre < 0 else str(v.ordre)
 			ajouter([T.ville_royaume % [v.nom, o, v.cible, v.revenu], "", _ouvrir_lieu.bind(v),
 				ROUGE if v.ordre >= 0 and v.ordre < Economie.SEUIL_TROUBLES else ENCRE])
@@ -285,6 +340,12 @@ func _signer(type: String, donnees: Dictionary) -> void:
 	ouvrir_detail([[T.signe if refus == "" else T.refuse % refus, "", null, OR if refus == "" else ROUGE]])
 
 func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F and e.ctrl_pressed:
+		choisir("marches")
+		actes.visible = true
+		_champ.grab_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER, KEY_KP_ENTER] and _detail:
 		for n in liste.get_children():
 			if n is Button and n.text == T.signer:
