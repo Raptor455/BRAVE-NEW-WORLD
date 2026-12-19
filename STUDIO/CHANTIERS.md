@@ -4,6 +4,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
+| T1 · Toutes les touches et la barre (parité V250) | `raccourcis.gd`, `panneau_armees.gd` (barre de flotte), `calques/86_prevision.gd`, `test_affichage_barre.gd` ; retouches dans `interface.gd`, `scene_partie.gd` (P1 fini, PR 209), `60_ordres.gd`, `ecrans/menu.gd`, `ecrans/armees.gd`, textes | `claude/project-thread-w245bd` | Claude | en cours |
 | P1 · Départ, mode pays, barres d'outils (parité V250) | `jeu/affichage/ecrans/depart.*`, `textes_depart.gd`, `simulation/depart.gd` ; tient `pilote.gd`, `interface.gd`, `scene_partie.gd`, `simulation/monde.gd`, `project.godot` pendant la vague Parité | `claude/project-thread-x7hkqw` | Claude | en cours |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
@@ -47,6 +48,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
 | A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
+| T12 · Colonies : restes (parité V250) | comptoirs de l'IA (`commerce.gd`), bourg promu lieu (`carte.gd` : lieux nés en cours de partie), forts lus par `marche.gd` et `bataille.gd`, éclaireurs de l'IA (`colonisation_ia.gd`), `test_colonies_restes.gd` | `claude/project-thread-f4673f` | Claude | en relecture |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

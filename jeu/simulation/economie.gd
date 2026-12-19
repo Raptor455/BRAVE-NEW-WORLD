@@ -237,7 +237,12 @@ static func _ceder(monde, id: String, m: String) -> String:
 static var _liste_des_villes: Array = []
 
 # Les villes qui rapportent, dans l'ordre des données (calculées une fois : données figées).
+static var _generation_carte := 0
+
 static func _villes(_monde) -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_liste_des_villes = []
 	if _liste_des_villes.is_empty():
 		for id in Carte.ids():
 			if _est_ville(id):

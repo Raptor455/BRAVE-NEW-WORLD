@@ -108,6 +108,14 @@ func _charger(chemin: String, avec_secours: bool) -> void:
 	_message = r.refus if r.refus != "" else (TM.charge_secours if r.secours else TM.charge)
 	rafraichir()
 
+# Maj+R sur la carte (R de la V250, campagne.gd:642-645) : la même question que le Menu.
+func demander_depart() -> void:
+	if Archives.depart == "":
+		_message = TM.depart_absent
+		rafraichir()
+		return
+	confirmer(TM.q_depart, _reprendre_depart)
+
 func _reprendre_depart() -> void:
 	if pilote != null:
 		var r := Archives.reprendre_depart(pilote)
