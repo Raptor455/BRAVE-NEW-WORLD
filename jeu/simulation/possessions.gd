@@ -72,7 +72,12 @@ static func part(monde, id: String) -> float:
 # Lieux d'Amérique (la carte ne change pas en cours de partie).
 static var _amerique: Array = []
 
+static var _generation_carte := 0
+
 static func _lieux_amerique() -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_amerique = []
 	if _amerique.is_empty():
 		for id in Carte.ids():
 			if en_amerique(id):

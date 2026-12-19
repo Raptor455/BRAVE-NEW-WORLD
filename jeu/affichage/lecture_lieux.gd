@@ -27,7 +27,7 @@ static func lieux_fixes() -> Array:
 		return _fixes
 	for id in Carte.ids():
 		var l := Carte.lieu(id)
-		if str(l.origine) == "sites":
+		if str(l.origine) == "sites" or l.get("nouveau", false):   # né en cours de partie : voir tous()
 			continue
 		var majeur: bool = str(l.origine) == "lieux"
 		var taille := int(l.get("taille", -1))
@@ -51,6 +51,8 @@ static func lieux_fixes() -> Array:
 
 # Les lieux de 1607 et les établissements fondés depuis (colonisation).
 static func tous(monde) -> Array:
+	if monde != null:
+		Carte.synchroniser(monde)
 	var fondes: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {}) if monde != null else {}
 	if fondes.is_empty():
 		return lieux_fixes()
@@ -63,6 +65,13 @@ static func tous(monde) -> Array:
 	ids.sort()
 	for id in ids:
 		var v: Dictionary = fondes[id]
+		if str(v.get("lieu", "")) != "":
+			# Bourg devenu ville : un lieu de la carte (fiche de lieu, siège, levées), sous son nom.
+			liste.insert(i, {"id": str(v.lieu), "nom": str(v.nom), "pop": int(v.get("pop", 0)), "p": Lecture.depuis_km(v.x, v.y),
+				"majeur": true, "taille": 1, "capitale": false, "port": bool(v.get("port", false)), "pays": str(v.camp),
+				"bien": "", "fort": false, "niveau": 0, "forme": "ville", "rang": 2})
+			i += 1
+			continue
 		liste.insert(i, {
 			# Comme les postes de l'ancien jeu (etat_major.gd, expeditions) : « nom · n hab. ».
 			"id": id, "nom": TEXTE_POSTE % [str(v.nom), int(v.get("pop", 0))], "pop": int(v.get("pop", 0)), "p": Lecture.depuis_km(v.x, v.y), "majeur": false, "fonde": true,
@@ -107,7 +116,7 @@ static func revision(monde) -> int:
 	var fondes := []
 	var e: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {})
 	for id in e:
-		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom"), int(e[id].get("pop", 0))])
+		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom"), int(e[id].get("pop", 0)), e[id].get("lieu")])
 	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])
 
 # Change chaque jour de siège : de quoi redessiner l'arc d'avancée sans relire les lieux.

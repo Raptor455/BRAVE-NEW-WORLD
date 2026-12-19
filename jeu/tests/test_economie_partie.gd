@@ -38,6 +38,9 @@ func test_depart_de_1607() -> void:
 
 func test_cloture_du_mois() -> void:
 	var p := Partie.new(1)
+	# Clôture sans dépense hors budget : on coupe pour ce test le comptoir que l'ordinateur
+	# ouvrirait en Acadie le premier mois (80 or, commerce._ia_comptoirs).
+	p.monde.etat.commerce["sans_ia_comptoirs"] = true
 	var b := Economie.budget(p.monde, "fra")
 	verifier(b["recettes"] > 0 and b["depenses"] > 0, "Budget de la France : %s" % str(b))
 	_jusqu_a_la_cloture(p)
