@@ -76,7 +76,7 @@ func test_journal_filtre() -> void:
 	for n in j.liste.get_children():
 		textes.append(n.text)
 	verifier("Solde versée" in textes and not "Siège levé" in textes, "Le filtre Trésor ne montre que le trésor : %s" % [textes])
-	verifier(j.compte_boutons() <= 8, "Peu de boutons (filtres, Pauses, Chronique, ✕) : %d" % j.compte_boutons())
+	verifier(j.compte_boutons() <= 8, "Peu de boutons (filtres, Pauses, Registres, ✕) : %d" % j.compte_boutons())
 	j.free()
 
 func test_journal_de_la_compagnie_range() -> void:

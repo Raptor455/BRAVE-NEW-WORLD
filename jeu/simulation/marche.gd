@@ -422,7 +422,9 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 			c.dernier = pres[0][1]
 	elif r == "arrivee" or franchies > 0 or c.lieu != "":
 		c.lieu = c.dernier
-	if r == "arrivee":
+	if r == "bloquee":
+		_noter(monde, id, "halte", "", str(c.lieu if c.lieu != "" else c.get("dernier", "")))
+	elif r == "arrivee":
 		_noter(monde, id, "arrivee", "", str(c.lieu if c.lieu != "" else c.get("dernier", "")))
 	c.erase("suivant")
 	c.erase("origine")

@@ -35,13 +35,14 @@ func camp() -> String:
 
 func montrer_liste() -> void:
 	titre.text = TV.journal_titre
-	var toutes := Depeches.depeches(monde(), camp())
+	var c := camp()
+	var toutes := Depeches.depeches(monde(), c)
 	var liste := toutes.filter(func(d): return filtre == "" or d.rubrique == filtre)
 	if liste.is_empty():
 		ajouter(TV.journal_vide if toutes.is_empty() else TD.vide_rubrique)
 	for d in liste:
 		ajouter([TD.billet_tete % [Depeches.date(d), TD.rubriques[d.rubrique]], "", null, OR, 14])
-		_depeche(d.texte, camp())
+		_depeche(d.texte, c)
 
 # Une dépêche : cliquable si elle nomme une armée du camp ou un lieu.
 func _depeche(texte_: String, c: String, lignes = null) -> void:
