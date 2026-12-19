@@ -368,6 +368,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Mer = preload("res://simulation/mer.gd")
+const Nations = preload("res://simulation/nations.gd")   # traité, monopole et guerre (bloc 141)
 
 const DETOUR_MER := 1.3        # route de mer ≈ 1,3 × la ligne droite, sans le domaine « mer »
 const CALE := 400.0            # unités par navire marchand
@@ -584,7 +585,11 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 			var c := climat_par_latitude(float(v.lat))
 			if String(v.get("maitre", "")) == "":
 				continue
-			voisins.append({"village": v.id, "nation": String(v.get("maitre", "")), "taille": int(v.taille), "km": km,
+			var nation := String(v.get("maitre", ""))
+			if Nations.en_guerre_contre(monde, nation, camp):
+				continue
+			voisins.append({"village": v.id, "nation": nation, "taille": int(v.taille), "km": km,
+				"bon": Nations.traite_de(monde, nation, camp),
 				"aptitudes": {"four": aptitude("four", c.kg, c.bi, float(v.lat), false),
 					"tabac": aptitude("tabac", c.kg, c.bi, float(v.lat), false)}})
 		liste.append({"puissance": camp, "stock": e.stocks.get_or_add(id, {}), "voisins": voisins})
