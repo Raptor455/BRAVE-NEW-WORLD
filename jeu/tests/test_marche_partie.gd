@@ -391,3 +391,18 @@ func test_deux_demi_tours_restent_sur_la_route() -> void:
 	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": plus_loin}), "", "Second demi-tour :")
 	var premiere: Dictionary = Marche.armee(p.monde, id).etapes[0]
 	verifier(premiere.type != "hors", "Le second demi-tour reprend la route (%s)" % premiere.type)
+
+# Marche par une ville étape (« Via X », itineraires.cjs:181-240).
+func test_marche_par_une_etape() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	var direct := Marche.apercu(p.monde, id, "amiens")
+	var via := Marche.apercu(p.monde, id, "amiens", "rouen")
+	verifier(via.lieux.has("rouen"), "Le trajet passe par Rouen : %s" % [via.lieux])
+	verifier(via.km > direct.km, "Plus long par Rouen : %d > %d km" % [via.km, direct.km])
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "amiens", "amiens"), Marche.TEXTES.etape, "Étape = destination :")
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, "amiens", "madrid"), Marche.TEXTES.etape, "Étape étrangère :")
+	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens", "via": "rouen"}), "", "Ordre par Rouen :")
+	_jusqu_a_l_arrivee(p, id, 64 * 90)
+	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée à Amiens :")

@@ -9,6 +9,8 @@ const Marche = preload("res://simulation/marche.gd")
 const Mer = preload("res://simulation/mer.gd")
 const Ravitaillement = preload("res://simulation/ravitaillement.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 const T = preload("res://affichage/textes_ordres.gd").T
 
 # Armées de campagne puis flottes du camp :
@@ -53,9 +55,10 @@ static func route(monde, id: String) -> Array:
 
 # Projet de trajet vers le point « p » de la carte, pour le bandeau et le tracé :
 # une armée vise la ville à moins de « rayon_lieu » du point, sinon le point lui-même ;
-# {id, flotte, ordre, donnees, nom, points, jalons, km, jours, arrivee, fatigue, vivres, ferme, forcee}
-# ou {refus}. Une flotte vise le port proche ou le point en mer. « allure_forcee » : l'allure voulue pour ce trajet.
-static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool, rayon_lieu := -1.0) -> Dictionary:
+# {id, flotte, ordre, donnees, nom, points, jalons, km, jours, arrivee, fatigue, vivres, ferme, forcee,
+# via, via_nom, ligne (km à vol d'oiseau), lente, etranger, pays, hostile, comparaison?} ou {refus}.
+# « via » : ville étape ; « comparaison » : le même trajet par une autre ville du pays. Une flotte vise le port proche ou le point en mer. « allure_forcee » : l'allure voulue pour ce trajet.
+static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool, rayon_lieu := -1.0, via := "") -> Dictionary:
 	if rayon_lieu < 0.0:
 		rayon_lieu = rayon
 	var r := {"id": id, "flotte": est_flotte(monde, id), "forcee": allure_forcee, "ferme": false,
@@ -83,34 +86,90 @@ static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, 
 		# Une ville sous le clic est visée ; sinon le point libre de la carte (km).
 		var lieu := Lecture.lieu_proche(p, rayon_lieu)
 		var vers = lieu if lieu != "" else Lecture.en_km(p)
-		var refus := Marche.refus_marcher(monde, joueur, id, vers)
-		if refus != "":
-			return {"refus": refus}
-		var a := Marche.apercu(monde, id, vers)
-		if a.has("refus"):
-			return a
+		var plan := _plan(monde, joueur, id, vers, via, allure_forcee)
+		if plan.has("refus"):
+			return {"refus": plan.refus}
+		r.merge(plan, true)
 		r.ordre = "marcher"
 		r.donnees = {"armee": id, "vers": lieu} if lieu != "" else {"armee": id, "x": vers[0], "y": vers[1]}
+		if via != "":
+			r.donnees["via"] = via
 		r.nom = str(Lecture.lieu(lieu).nom) if lieu != "" else T.point_libre % Lecture.lieu(_proche(p)).get("nom", "?")
-		r.km = float(a.km)
-		# L'aperçu est à l'allure du moment : on le ramène à l'allure voulue
-		# (durée ×1,25 ou ÷1,25, fatigue par jour de marche normale ou forcée).
-		var actuelle := forcee(monde, id)
-		var k := 1.0
-		if allure_forcee != actuelle:
-			k = 1.0 / Marche.MARCHE_FORCEE if allure_forcee else Marche.MARCHE_FORCEE
-		r.jours = float(a.jours) * k
-		var depart := Marche.fatigue(monde, id)
-		var ecart: float = (Marche.FATIGUE_FORCEE if allure_forcee else Marche.FATIGUE_MARCHE) \
-			- (Marche.FATIGUE_FORCEE if actuelle else Marche.FATIGUE_MARCHE)
-		r.fatigue = clampi(roundi(depart + (float(a.fatigue) - depart) * k + r.jours * ecart), 0, 100)
-		r.vivres = int(a.vivres) - ceili(r.jours)
-		r.ferme = bool(a.ferme)
-		points = a.points.map(func(q): return Lecture.depuis_km(q[0], q[1]))
+		points = plan.points
+		# À vol d'oiseau, et la frontière (outils/itineraires.cjs:163-166) : hors de ses
+		# terres, la marche demande une seconde confirmation.
+		var de := Marche.position(monde, id)
+		var xy: Array = [float(Carte.lieu(lieu).x), float(Carte.lieu(lieu).y)] if lieu != "" else vers
+		r.ligne = Vector2(de[0], de[1]).distance_to(Vector2(xy[0], xy[1])) if de.size() == 2 else r.km
+		r.lente = r.fatigue > Marche.SEUIL_FATIGUE_LENTE
+		# Une compagnie se rapporte à la couronne de son contrat ; sans contrat, rien n'est étranger.
+		var camp := str(Lecture.Troupes.armee(monde, id).get("camp", ""))
+		var pour := camp
+		if not Lecture.Compagnie.fiche(monde, camp).is_empty():
+			pour = str(Lecture.Compagnie.fiche(monde, camp).get("contrat", {}).get("pays", ""))
+		var maitre := Lecture.Troupes.maitre(monde, lieu) if lieu != "" else ""
+		r.etranger = maitre != "" and pour != "" and maitre != pour
+		r.pays = Lecture.nom_du_camp(monde, maitre) if r.etranger else ""
+		r.hostile = r.etranger and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
+		# Un autre axe par une ville de son pays, pour comparer (itineraires.cjs:216-230).
+		if via != "":
+			var direct := _plan(monde, joueur, id, vers, "", allure_forcee)
+			if not direct.has("refus"):
+				direct.arrivee = Temps.texte_date(Temps.jour(monde) + direct.jours)
+				r.comparaison = direct
+		elif lieu != "" and not r.etranger:
+			var autre := variante(monde, joueur, id, lieu, camp, plan.lieux, allure_forcee)
+			if not autre.is_empty():
+				autre.arrivee = Temps.texte_date(Temps.jour(monde) + autre.jours)
+				r.comparaison = autre
 	r.points = points
 	r.arrivee = Temps.texte_date(Temps.jour(monde) + r.jours)
 	r.jalons = jalons(points, r.jours)
 	return r
+
+# Trajet d'une armée vers « vers », par « via » s'il y en a une, ramené à l'allure voulue :
+# {via, via_nom, km, jours, fatigue, vivres, ferme, points, lieux} ou {refus}.
+static func _plan(monde, joueur: String, id: String, vers, via: String, allure_forcee: bool) -> Dictionary:
+	var refus := Marche.refus_marcher(monde, joueur, id, vers, via)
+	if refus != "":
+		return {"refus": refus}
+	var a := Marche.apercu(monde, id, vers, via)
+	if a.has("refus"):
+		return a
+	# L'aperçu est à l'allure du moment : on le ramène à l'allure voulue
+	# (durée ×1,25 ou ÷1,25, fatigue par jour de marche normale ou forcée).
+	var actuelle := forcee(monde, id)
+	var k := 1.0
+	if allure_forcee != actuelle:
+		k = 1.0 / Marche.MARCHE_FORCEE if allure_forcee else Marche.MARCHE_FORCEE
+	var jours := float(a.jours) * k
+	var depart := Marche.fatigue(monde, id)
+	var ecart: float = (Marche.FATIGUE_FORCEE if allure_forcee else Marche.FATIGUE_MARCHE) \
+		- (Marche.FATIGUE_FORCEE if actuelle else Marche.FATIGUE_MARCHE)
+	return {"via": via, "via_nom": str(Lecture.lieu(via).get("nom", via)) if via != "" else "",
+		"km": float(a.km), "jours": jours, "lieux": a.lieux, "ferme": bool(a.ferme),
+		"fatigue": clampi(roundi(depart + (float(a.fatigue) - depart) * k + jours * ecart), 0, 100),
+		"vivres": int(a.vivres) - ceili(jours), "points": a.points.map(func(q): return Lecture.depuis_km(q[0], q[1]))}
+
+# Le même trajet par la ville de son pays la plus proche de l'axe, hors des villes
+# déjà traversées ; {} si aucune des quatre premières ne mène au but.
+static func variante(monde, joueur: String, id: String, vers: String, camp: String, traversees: Array, allure_forcee: bool) -> Dictionary:
+	var de := Marche.position(monde, id)
+	var b := Carte.lieu(vers)
+	if de.size() != 2 or b.is_empty():
+		return {}
+	var candidats := []
+	for l in Carte.ids():
+		var f := Carte.lieu(l)
+		if int(f.get("taille", 0)) < 1 or l == vers or l in traversees or Lecture.Troupes.maitre(monde, l) != camp:
+			continue
+		candidats.append([Vector2(de[0], de[1]).distance_to(Vector2(f.x, f.y)) + Vector2(b.x, b.y).distance_to(Vector2(f.x, f.y)), l])
+	candidats.sort()
+	for c in candidats.slice(0, 4):
+		var plan := _plan(monde, joueur, id, vers, c[1], allure_forcee)
+		if not plan.has("refus"):
+			return plan
+	return {}
 
 # Un point par jour de trajet le long du tracé, à allure supposée régulière.
 static func jalons(points: Array, jours: float) -> Array:
