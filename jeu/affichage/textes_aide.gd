@@ -15,6 +15,10 @@ const T := {
 			["A", "Vue de l'Europe"],
 			["M", "Cartes et vues"],
 			["V", "Routes"],
+			["K", "Courbes de niveau"],
+			["J", "Atlas du monde connu"],
+			["R", "Mesurer une distance"],
+			["P", "Revenir à la capitale"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
 		["Les armées", [
@@ -24,6 +28,7 @@ const T := {
 			["Q", "Marche forcée"],
 			["H", "Halte"],
 			["F", "Suivre l'armée"],
+			["E", "Étapes autour de l'armée"],
 			["B", "Bataille en cours"],
 		]],
 		["Les fenêtres", [
