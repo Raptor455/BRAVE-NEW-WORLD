@@ -24,6 +24,7 @@ const PAR_DOMAINE := [
 	preload("res://commandes/commerce.gd"),
 	preload("res://commandes/couronne.gd"),
 	preload("res://commandes/compagnie.gd"),
+	preload("res://commandes/libres.gd"),
 	preload("res://commandes/camp.gd"),
 	preload("res://commandes/colonisation.gd"),
 	preload("res://commandes/nations.gd"),
