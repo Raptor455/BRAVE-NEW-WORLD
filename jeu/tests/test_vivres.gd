@@ -47,3 +47,25 @@ func test_ecran_et_fiche() -> void:
 	e.fermer_detail()
 	egal(e.marche, "", "Fermer la fiche la retire :")
 	e.queue_free()
+
+# Écusson des places (calque 20_villes, V250 places190.fanion) : niveau du jour et réserve posée.
+const Lieux = preload("res://affichage/lecture_lieux.gd")
+const Controle = preload("res://simulation/controle.gd")
+
+func test_ecusson_niveau_et_reserve() -> void:
+	var p := Partie.new(1)
+	Controle.preparer(p.monde)
+	var n := {}
+	for x in Lieux.lieux_fixes():
+		if x.fort and not Controle.site(p.monde, x.id).is_empty():
+			n = x
+			break
+	verifier(not n.is_empty(), "Une place forte secondaire existe")
+	var avant := Lieux.revision(p.monde)
+	var s := Controle.site(p.monde, n.id).duplicate()
+	s.niveau = 3
+	s.reserve = true
+	p.monde.etat.controle.sites[n.id] = s
+	var e := Lieux.etat(p.monde, n)
+	egal([e.niveau, e.reserve], [3, true], "Niveau et réserve lus dans le contrôle :")
+	verifier(Lieux.revision(p.monde) != avant, "L'écusson se redessine quand la place change")

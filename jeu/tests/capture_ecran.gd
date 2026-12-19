@@ -78,6 +78,14 @@ func _process(_dt: float) -> bool:
 					e.choisir(e.onglet)
 				"defiler":   # defiler:<px> fait défiler la liste de la fenêtre
 					e.set_meta("defiler", int(g[1]))
+				"marche": e.choisir_marche(g[1])   # greniers (X) : fiche d'un marché
+				"place":   # place:<site>-<niveau>-<réserve 0/1> posée sans commande (écusson)
+					var q := g[1].split("-")
+					var m = _scene.pilote.partie.monde
+					var site: Dictionary = load("res://simulation/controle.gd").site(m, q[0]).duplicate()
+					site.niveau = int(q[1])
+					site.reserve = q[2] == "1"
+					m.etat.controle.sites[q[0]] = site
 				"edit": e._projet_edit(g[1])        # gouvernement : comparer un édit
 				"ville": e._ouvrir_ville(g[1])      # gouvernement : fiche d'une ville des marchés
 				"lieu":   # gouvernement : fiche d'une ville du royaume

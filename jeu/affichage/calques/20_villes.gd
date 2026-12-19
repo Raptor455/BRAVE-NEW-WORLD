@@ -16,6 +16,7 @@ const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
 const ENCRE := Color("342319")
 const ROUGE := Color("b5382a")
+const BLEU := Color("92d7d1")   # réserve posée (V250 : places190 BLEU)
 const TAILLE_MOTIF := {"ville": 36.0, "pont": 30.0, "bourg": 31.0, "village": 26.0, "domaine": 28.0, "nation": 52.0}
 const ECRAN := Rect2(-60, 0, 1720, 960)
 const PLAN_DE_VILLE := 8.0   # zoom où le plan de la ville (paysage.gd) remplace le point
@@ -395,13 +396,14 @@ func _coin(pose: Dictionary) -> Vector2:
 	var t: float = pose.dessin.size.x / 0.92 if pose.genre == "motif" else 26.0
 	return pose.p + Vector2(t * 0.44, -t * 0.44)
 
-# Écusson en haut à droite du lieu : place forte (créneaux d'or), siège (!), place prise (×).
+# Écusson en haut à droite du lieu : place forte (créneaux d'or, bord bleu si une réserve
+# y est posée, perles du niveau du jour), siège (!), place prise (×).
 # Une ville gravée montre déjà ses remparts : elle ne porte l'écusson qu'en cas d'alerte.
 func _ecusson(q: Vector2, n: Dictionary, etat: Dictionary, gravee: bool) -> void:
 	var alerte: bool = etat.siege or etat.occupe
 	if not alerte and (gravee or not n.fort):
 		return
-	var bord := ROUGE if alerte else OR
+	var bord := ROUGE if alerte else (BLEU if etat.get("reserve", false) else OR)
 	var forme := PackedVector2Array([q + Vector2(-9, -9), q + Vector2(9, -9), q + Vector2(9, 4), q + Vector2(0, 11),
 		q + Vector2(-9, 4), q + Vector2(-9, -9)])
 	draw_colored_polygon(forme, Color("d9482f") if alerte else ENCRE)
@@ -414,7 +416,7 @@ func _ecusson(q: Vector2, n: Dictionary, etat: Dictionary, gravee: bool) -> void
 		draw_rect(Rect2(q + Vector2(x, -5), Vector2(2, 4)), bord)
 	draw_rect(Rect2(q + Vector2(-1, 1), Vector2(2, 4)), ENCRE)
 	# Niveau de la place (I à III), en perles sous l'écusson comme dans l'ancien jeu.
-	var niveau: int = maxi(1, int(n.get("niveau", 1)))
+	var niveau: int = maxi(1, int(etat.get("niveau", n.get("niveau", 1))))
 	for i in niveau:
 		var o := q + Vector2((i - (niveau - 1) * 0.5) * 5.0, 13.0)
 		draw_circle(o, 2.6, ENCRE)
