@@ -7,7 +7,9 @@ extends RefCounted
 # Matériel (bois, fer, cordes, outils) porté par les chariots : dans l'armée,
 # « materiel » (entier). Capacité : 20 + 4 par régiment avec les bagages, 4 + 1
 # par régiment sans. On l'achète dans une ville de son camp, au calme : 25 or les
-# 10 unités. Devant une place, les machines d'un joueur se paient en matériel,
+# 10 unités. Dotation de départ (V250 : gen0) : 20 avec les bagages, 2 sans, tant
+# que l'armée n'a rien dépensé ni acheté ; le matériel ne dépasse jamais la capacité
+# (laisser ses bagages en fait perdre). Devant une place, les machines d'un joueur se paient en matériel,
 # pris dans les armées assiégeantes (échelles 6, gabions 12, approches 30,
 # batteries 20, sieges_regles.MACHINES) ; l'ordinateur ne paie pas, comme avant.
 # Pas encore porté : coupe du bois, arsenal, ponts du génie (la marche ne connaît
@@ -24,14 +26,27 @@ const TEXTES := {
 	"plein": "Les chariots sont pleins (%d)",
 	"tresor": "Trésor insuffisant : %d or",
 	"manque": "Matériel insuffisant : %d sur %d",
+	"pas_la_votre": "Cette armée n'est pas la vôtre",
 	"achat": "%s achète du matériel à %s (−%d or).",
 }
 
 static func _T(monde):
 	return monde.DOMAINES["troupes"]
 
+const DOTATION := 20
+const DOTATION_SANS_BAGAGES := 2
+
 static func materiel(monde, id: String) -> int:
-	return int(_T(monde).armee(monde, id).get("materiel", 0))
+	var a: Dictionary = _T(monde).armee(monde, id)
+	if a.is_empty():
+		return 0
+	var bagages: bool = monde.DOMAINES["ravitaillement"].bagages(monde, id)
+	var m: int = int(a["materiel"]) if a.has("materiel") else (DOTATION if bagages else DOTATION_SANS_BAGAGES)
+	return mini(m, capacite(monde, id))
+
+# Unités qu'apporte le prochain achat (le lot entier se paie, comme avant).
+static func achat(monde, id: String) -> int:
+	return mini(LOT, capacite(monde, id) - materiel(monde, id))
 
 static func capacite(monde, id: String) -> int:
 	var n: int = _T(monde).armee(monde, id).get("regiments", []).size()
@@ -44,7 +59,7 @@ static func refus_achat(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.mal_formee
 	var a: Dictionary = _T(monde).armee(monde, d.armee)
 	if a.is_empty() or a.place or not _T(monde).commande_par(monde, joueur, a.camp):
-		return "Cette armée n'est pas la vôtre"
+		return TEXTES.pas_la_votre
 	if not _T(monde).Service.base(monde, d.armee):
 		return TEXTES.base
 	if materiel(monde, d.armee) + 1 > capacite(monde, d.armee):

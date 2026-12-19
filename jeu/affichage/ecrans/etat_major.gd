@@ -347,7 +347,7 @@ func _service(m, a: Dictionary) -> void:
 	intertitre(E.genie_titre)
 	ajouter([E.genie_etat % [Genie.materiel(m, armee), Genie.capacite(m, armee)], E.genie_aide, null, OR, 15])
 	if Genie.materiel(m, armee) < Genie.capacite(m, armee):
-		ajouter([E.genie_acheter % [Genie.PRIX, Genie.LOT], E.genie_aide, _ordre.bind("genie", {"armee": armee})])
+		ajouter([E.genie_acheter % [Genie.PRIX, Genie.achat(m, armee)], E.genie_aide, _ordre.bind("genie", {"armee": armee})])
 	_intendance(m, a)
 	intertitre(E.reserve_titre)
 	var manque := 0
@@ -399,7 +399,7 @@ func _intendance(m, a: Dictionary) -> void:
 	ajouter([E.intendance_train % [Couronne.TEXTES.trains[x.train], Couronne.frais_de_campagne(x, d[0], d[1])],
 		E.intendance_aide, null, OR, 15])
 	var jours: int = m.DOMAINES["ravitaillement"].jours(m, armee)
-	ajouter([E.intendance_vivres % [jours, floori(jours / Couronne.vivres(x.train, Lecture.Temps.saison(m) == "Hiver"))], E.intendance_aide])
+	ajouter([E.intendance_vivres % [jours, floori(jours / Couronne.vivres(x.train, Intendance.en_hiver(m, armee)))], E.intendance_aide])
 	var l := Intendance.livraison(m, a.camp)
 	if not l.is_empty():
 		ajouter([E.intendance_livraison % Troupes.armee(m, String(l.armee)).get("nom", "?"), E.intendance_preparer_aide])

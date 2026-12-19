@@ -27,6 +27,7 @@ const TEXTES := {
 	"en_cours": "Livraison déjà en cours",
 	"tresor": "Trésor insuffisant : %d or",
 	"livree": "%s reçoit le ravitaillement préparé : %d jours de vivres.",
+	"pas_la_votre": "Cette armée n'est pas la vôtre",
 	"perdue": "Le ravitaillement préparé pour %s est perdu.",
 }
 
@@ -44,6 +45,14 @@ static func livraison(monde, camp: String) -> Dictionary:
 
 static func cout_livraison(monde, id: String) -> int:
 	return LIVRAISON_BASE + LIVRAISON_PAR_REGIMENT * int(_T(monde).armee(monde, id).get("regiments", []).size())
+
+# L'armée est-elle dans l'hiver de son lieu (saison locale, comme la consommation) ?
+static func en_hiver(monde, id: String) -> bool:
+	var a: Dictionary = _T(monde).armee(monde, id)
+	if a.is_empty():
+		return false
+	var s: Dictionary = _R(monde)._situation(monde, a, id)
+	return _R(monde).saison_locale(Temps.saison(monde), s.latitude) == "Hiver"
 
 # Régiments de la couronne en campagne hors de ses terres, et ceux d'entre eux qui
 # sont en hiver : [dehors, en_hiver] (frais de campagne de la clôture).
@@ -71,7 +80,7 @@ static func refus(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES.mal_formee
 	var a: Dictionary = _T(monde).armee(monde, d.armee)
 	if a.is_empty() or a.place or not _T(monde).commande_par(monde, joueur, a.camp):
-		return "Cette armée n'est pas la vôtre"
+		return TEXTES.pas_la_votre
 	if monde.DOMAINES["couronne"].royaume(monde, a.camp).is_empty():
 		return TEXTES.pas_couronne
 	if not livraison(monde, a.camp).is_empty():
@@ -84,7 +93,7 @@ static func refus(monde, joueur: String, d: Dictionary) -> String:
 static func preparer_livraison(monde, id: String) -> void:
 	var a: Dictionary = _T(monde).armee(monde, id)
 	monde.DOMAINES["economie"].payer(monde, a.camp, cout_livraison(monde, id))
-	monde.etat["ravitaillement"].get_or_add("livraisons", {})[a.camp] = {"armee": id, "mois": _mois(monde)}
+	monde.etat["ravitaillement"].get_or_add("livraisons", {})[a.camp] = {"armee": id, "nom": a.nom, "mois": _mois(monde)}
 
 # ---- Clôture du mois (Ravitaillement.pas) ----
 
@@ -93,13 +102,12 @@ static func mensuel(monde) -> void:
 	for camp in l.keys():
 		if int(l[camp].mois) >= _mois(monde):
 			continue
-		var id := String(l[camp].armee)
+		var l_c: Dictionary = l[camp]
+		var id := String(l_c.armee)
 		l.erase(camp)
 		var a: Dictionary = _T(monde).armee(monde, id)
-		if a.is_empty():
-			continue
-		if _perdue(monde, id):
-			_T(monde)._avis(monde, camp, TEXTES.perdue % a.nom)
+		if a.is_empty() or _perdue(monde, id):
+			_T(monde)._avis(monde, camp, TEXTES.perdue % String(a.get("nom", l_c.get("nom", id))))
 			continue
 		var n: int = a.regiments.size()
 		var pris: float = _R(monde).recevoir(monde, id, float(LIVRAISON_JOURS * n))

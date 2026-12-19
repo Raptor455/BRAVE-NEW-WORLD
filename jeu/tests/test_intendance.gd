@@ -58,7 +58,7 @@ func test_livraison() -> void:
 	_jusqu_a_la_cloture(p)
 	verifier(Intendance.livraison(p.monde, "fra").is_empty(), "Livrée à la clôture")
 	verifier(Ravitaillement.vivres(p.monde, s) >= 9.0 * n, "Dix jours de vivres reçus (moins ceux du jour)")
-	egal(_ordre(p, "livraison", {"armee": s}, "ia:esp"), "Cette armée n'est pas la vôtre", "Pas pour un autre :")
+	egal(_ordre(p, "livraison", {"armee": s}, "ia:esp"), Intendance.TEXTES.pas_la_votre, "Pas pour un autre :")
 
 func test_livraison_perdue_en_siege() -> void:
 	var p := Partie.new(1)

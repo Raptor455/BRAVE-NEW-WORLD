@@ -37,13 +37,21 @@ func test_capacite_et_achat() -> void:
 	var s := _sully(p)
 	var n: int = Troupes.armee(p.monde, s).regiments.size()
 	egal(Genie.capacite(p.monde, s), 20 + 4 * n, "Avec les bagages, 20 + 4 par régiment :")
+	egal(Genie.materiel(p.monde, s), Genie.DOTATION, "Dotation de départ avec les bagages :")
 	var tresor := Economie.caisse(p.monde, "fra")
 	egal(_ordre(p, "genie", {"armee": s}), "", "Acheter :")
-	egal(Genie.materiel(p.monde, s), 10, "10 unités :")
+	egal(Genie.materiel(p.monde, s), Genie.DOTATION + 10, "10 unités de plus :")
 	egal(Economie.caisse(p.monde, "fra"), tresor - 25.0, "25 or :")
 	Troupes.armee(p.monde, s)["materiel"] = Genie.capacite(p.monde, s)
 	egal(_ordre(p, "genie", {"armee": s}), Genie.TEXTES.plein % Genie.capacite(p.monde, s), "Chariots pleins :")
-	egal(_ordre(p, "genie", {"armee": s}, "j2"), "Cette armée n'est pas la vôtre", "Pas l'armée d'un autre :")
+	egal(_ordre(p, "genie", {"armee": s}, "j2"), Genie.TEXTES.pas_la_votre, "Pas l'armée d'un autre :")
+
+func test_plafond_sans_bagages() -> void:
+	var p := Partie.new(1)
+	var s := _sully(p)
+	Troupes.armee(p.monde, s)["materiel"] = 60
+	p.monde.etat.ravitaillement.armees[s]["bagages"] = false
+	egal(Genie.materiel(p.monde, s), Genie.capacite(p.monde, s), "Sans bagages, le matériel en trop est perdu :")
 
 func test_hors_de_ses_villes() -> void:
 	var p := Partie.new(1)
@@ -60,6 +68,7 @@ func test_machines_en_materiel() -> void:
 	var e := Troupes.creer_armee(p.monde, "fra", "Essai", "lille", {"piquiers": 2})
 	_jours(p, 1)
 	egal(Sieges.siege(p.monde, "lille").get("camp"), "fra", "Siège ouvert :")
+	Troupes.armee(p.monde, e)["materiel"] = 0
 	egal(_ordre(p, "siege_travaux", {"lieu": "lille", "chantier": "gabions"}), Genie.TEXTES.manque % [0, 12], "Gabions sans matériel :")
 	egal(_ordre(p, "siege_travaux", {"lieu": "lille", "chantier": "contrevallation"}), "", "Les lignes ne coûtent pas de matériel :")
 	Troupes.armee(p.monde, e)["materiel"] = 15

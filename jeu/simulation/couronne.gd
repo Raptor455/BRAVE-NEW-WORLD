@@ -33,8 +33,9 @@ extends RefCounted
 # clôture : droits, aides et ateliers au trésor ; la pénurie de chaque ville est lue
 # par l'économie à la clôture suivante (ordre public, revenu) ; la faim des villes
 # compte les disettes ; commande decider_marche. Habitants des villes (disette, fièvre,
-# refuge, soupes, lazaret) clos après les marchés ; commande acte_de_ville. Pas encore lus : régiments hors du royaume
-# (frais de campagne comptés à zéro), charges d'empire et buts.
+# refuge, soupes, lazaret) clos après les marchés ; commande acte_de_ville. Frais de
+# campagne des régiments hors du royaume selon le train (Intendance.dehors). Pas encore
+# lus : charges d'empire et buts.
 
 const Intendance = preload("res://simulation/intendance.gd")
 const Temps = preload("res://simulation/temps.gd")
