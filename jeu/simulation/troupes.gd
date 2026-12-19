@@ -224,6 +224,42 @@ static func verser_prime(monde, id: String) -> void:
 	a["mutinee"] = false
 	_avis(monde, a["camp"], Regles.TEXTES["donativum"] % [a["nom"], c])
 
+# Congés (règle Regles.conges) : l'armée doit se tenir dans une ville de son camp.
+static func refus_conges(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("armee") is String:
+		return "Commande mal formée"
+	var a := armee(monde, d.armee)
+	if a.is_empty():
+		return "Armée inconnue"
+	if not commande_par(monde, joueur, a.camp):
+		return "Cette armée n'est pas la vôtre"
+	var marche: Dictionary = monde.DOMAINES["marche"].armee(monde, d.armee)
+	var l := str(marche.get("lieu", ""))
+	if l == "" or maitre(monde, l) != a.camp:
+		return Regles.TEXTES["conges_ville"]
+	var tresor: float = monde.DOMAINES["economie"].caisse(monde, a.camp)
+	var deja: bool = a.get("conges", -1) == _mois(monde)
+	if Regles.conges_possibles(float(marche.get("fatigue", 0.0)), float(a.moral), tresor, deja):
+		return ""
+	if deja:
+		return Regles.TEXTES["conges_deja"]
+	if tresor < Regles.COUT_CONGES:
+		return Regles.TEXTES["or"] % Regles.COUT_CONGES
+	return Regles.TEXTES["conges_inutiles"]
+
+static func accorder_conges(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var marche: Dictionary = monde.DOMAINES["marche"].armee(monde, id)
+	var r := Regles.conges(float(marche.get("fatigue", 0.0)), float(a.moral), 0.0)
+	monde.DOMAINES["economie"].payer(monde, a.camp, Regles.COUT_CONGES)
+	marche["fatigue"] = r.fatigue
+	a["moral"] = r.moral
+	a["conges"] = _mois(monde)
+
+static func _mois(monde) -> int:
+	var c: Dictionary = Temps.calendrier(Temps.jour(monde))
+	return int(c.annee) * 12 + int(c.mois)
+
 static func faire_un_exemple(monde, id: String) -> void:
 	var a := armee(monde, id)
 	var r := Regles.decimation(a["moral"], a["regiments"])

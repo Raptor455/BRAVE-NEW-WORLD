@@ -10,6 +10,7 @@ const Commande = preload("res://commandes/commande.gd")
 const Registre = preload("res://commandes/registre.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Couronne = preload("res://simulation/couronne.gd")
 
 # Compagnie levée au lancement, en attendant l'écran de création.
 const COMPAGNIE_DE_DEPART := {
@@ -22,10 +23,44 @@ var partie: Partie
 var horloge := Horloge.new()
 var joueur := "j1"
 var dernier_refus := ""
-var mode := "compagnie"   # ce que commande le joueur : « compagnie » ou « couronne »
+var graine := 1607
+# Ce que commande le joueur : « couronne » s'il tient une couronne, sinon
+# « compagnie ». Tiré de l'état, il suit une sauvegarde rechargée.
+var mode: String:
+	get:
+		return "couronne" if Couronne.puissance_du_joueur(partie.monde, joueur) != "" else "compagnie"
+	set(_v):
+		push_error("pilote.mode se lit dans l'état : prendre une couronne (prendre_couronne)")
 
-func _init(graine: int = 1607) -> void:
+func _init(g: int = 1607) -> void:
+	graine = g
 	partie = Partie.new(graine)
+
+# Vrai si la partie a commencé : temps écoulé, compagnie levée ou couronne prise.
+func partie_engagee() -> bool:
+	return partie.monde.tick > 0 or mode == "couronne" \
+		or not Lecture.compagnie_du_joueur(partie.monde, joueur).is_empty()
+
+# Remplace la partie par une partie neuve de 1607, en pause (écran de départ).
+# Même graine : le scénario de 1607 repart à l'identique. En solo seulement :
+# une partie à plusieurs se remplacera par le serveur qui fait foi.
+func nouvelle_partie() -> void:
+	partie = Partie.new(graine)
+	horloge = Horloge.new()
+	dernier_refus = ""
+	ralenti = false
+	_reste_vu = 0.0
+
+# Départ choisi à l'écran de départ : « couronne » (prend la puissance) ou
+# « compagnie » (le formulaire lèvera la compagnie), puis la difficulté.
+# Retourne "" ou le refus.
+func commencer(choix_mode: String, puissance: String, difficulte: String) -> String:
+	var r := ""
+	if choix_mode == "couronne":
+		r = envoyer("prendre_couronne", {"puissance": puissance})
+	if r == "":
+		r = envoyer("choisir_difficulte", {"niveau": difficulte})
+	return r
 
 # Lance la partie. Sans écran de création, lève d'office la compagnie de
 # départ. L'horloge reste en pause.

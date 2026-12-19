@@ -161,6 +161,7 @@ func _creer(l) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_color_override("font_color", d[3] if d.size() > 3 else ENCRE)
 		b.add_theme_color_override("font_hover_color", OR)
 		b.add_theme_stylebox_override("hover", H.boite(H.MER, H.TRAIT))
