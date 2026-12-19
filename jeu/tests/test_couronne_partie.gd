@@ -173,3 +173,25 @@ func test_penurie_lue_par_l_economie() -> void:
 	egal(s.get("penurie"), 9, "Rouen manque de grains :")
 	egal(Economie._situation_ordre(p.monde, "madrid").get("penurie", 0), 0, "Madrid n'est pas à la France :")
 	verifier(Economie.budget(p.monde, "fra").recettes < avant, "La pénurie de Rouen coûte du revenu")
+
+func test_embargo_ferme_les_marches() -> void:
+	var p := Partie.new(1)
+	egal(Couronne.relations_des_marches(p.monde).embargos, [], "Pas d'embargo en 1607 :")
+	if not p.monde.etat.diplomatie.has("cours"):
+		p.monde.etat.diplomatie["cours"] = {"embargos": {}}
+	p.monde.etat.diplomatie.cours.embargos["esp>hol"] = 0
+	egal(Couronne.relations_des_marches(p.monde).embargos, [["esp", "hol"]], "Embargo de l'Espagne :")
+	verifier(Couronne.Marches._ferme(Couronne.relations_des_marches(p.monde), "hol", "esp"), "La route est fermée dans les deux sens")
+
+func test_grain_et_chantier_lus_par_les_autres() -> void:
+	var p := Partie.new(1)
+	var g := Couronne.grain(p.monde, "rouen")
+	verifier(g.q > 10 and g.prix > 0, "Grain de Rouen avant la clôture : %s" % str(g))
+	egal(Couronne.grain(p.monde, "quebec"), {}, "Québec hors des marchés :")
+	verifier(Couronne.prendre_grain(p.monde, "rouen", 10), "Acheter un lot à Rouen")
+	egal(Couronne.grain(p.monde, "rouen").q, g.q - 10, "Le lot sort du stock :")
+	verifier(not Couronne.prendre_grain(p.monde, "rouen", 100000), "Pas plus que le stock")
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	_ordre(p, "decider_marche", "j1", {"puissance": "fra", "ordre": {"action": "batir", "id": "rouen", "g": 0}})
+	egal(Couronne.chantier(p.monde, "rouen").nom, "Moulins", "Chantier lu :")
+	verifier(not Couronne.chantier(p.monde, "rouen").acheve, "Pas encore achevé")
