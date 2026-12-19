@@ -117,6 +117,8 @@ static func pas(monde) -> void:
 		var c1 := String(Troupes.armee(monde, paire[1]).get("camp", ""))
 		if c0 == "" or c1 == "" or c0 == c1:
 			continue
+		if monde.DOMAINES.has("colonisation") and monde.DOMAINES["colonisation"].rencontre_sans_combat(monde, paire[0], paire[1]):
+			continue   # colons ou explorateurs : dispersés, sans bataille
 		# l'attaquant est l'armée qui marchait (la première si les deux marchent, ou aucune) ;
 		# le défenseur se bat avec les armées de son camp à moins de RAYON km
 		var m0 := Marche.en_marche(monde, paire[0])
@@ -146,7 +148,8 @@ static func voisines(monde, aid: String, sauf: Array) -> Array:
 	ids.sort()
 	for o in ids:
 		if o == aid or o in sauf or String(Troupes.armee(monde, o).get("camp", "")) != camp or not libre(monde, o) \
-				or monde.DOMAINES["mer"].a_bord(monde, o) != "":
+				or monde.DOMAINES["mer"].a_bord(monde, o) != "" \
+				or (monde.DOMAINES.has("colonisation") and monde.DOMAINES["colonisation"].sans_combat(monde, o)):
 			continue
 		var q := Marche.position(monde, o)
 		if not q.is_empty() and Vector2(q[0] - p[0], q[1] - p[1]).length() < RAYON:

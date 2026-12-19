@@ -11,6 +11,7 @@ extends RefCounted
 #   preparer(monde)  état de départ, au lancement d'une partie neuve
 #   pas(monde)       un pas de temps, dans l'ordre de Monde.DOMAINES
 
+const Possessions = preload("res://simulation/possessions.gd")
 const VENDUES := ["four", "sucre", "tabac", "argent", "morue", "bois"]
 const VITESSE := {"mer": 85.0, "flota": 75.0, "canot": 30.0, "caravane": 20.0}
 const COUT_COMPTOIR := 80.0
@@ -405,6 +406,7 @@ const TEXTES := {
 	"refus_glaces": "Port pris par les glaces jusqu'au printemps",
 	"refus_en_route": "Un navire de ce port est déjà en route",
 	"refus_vide": "Le magasin est vide",
+	"refus_soulevement": "La ville soulevée n'envoie plus rien",
 	"refus_sans_port": "Aucun port d'Europe pour recevoir le navire",
 }
 
@@ -582,6 +584,8 @@ static func refus_expedier(monde, camp: String, d: Dictionary) -> String:
 		return TEXTES.refus_en_route
 	if _maison(monde, camp, l) == "":
 		return TEXTES.refus_sans_port
+	if Possessions.part(monde, d.lieu) <= 0.0:
+		return TEXTES.refus_soulevement
 	var st: Dictionary = e.stocks.get(d.lieu, {})
 	var m := Donnees.lire("marchandises")
 	for g in VENDUES:
@@ -683,8 +687,9 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		var st: Dictionary = e.stocks.get_or_add(id, {})
 		var c := climat_par_latitude(float(l.lat))
 		var p := production(m, int(l.taille), c.kg, c.bi, float(l.lat), bool(l.port), _km_mine(m, l))
+		var part := Possessions.part(monde, id)   # institution de la ville (possessions)
 		for g in p:
-			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607))
+			ajouter(st, g, dixieme(p[g] * PRODUCTION_1607 * part))
 		if besoin(int(l.taille), st):
 			e.fournies[id] = floor(jour)
 	_traite(monde, e, m)
@@ -771,7 +776,7 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array, s
 			if float(st.get(g, 0.0)) >= 0.5:
 				exp[g] = floor(float(st[g]) * 10.0) / 10.0
 				v += exp[g] * prix(m, e.marche, g)
-		if v <= 0.0 or _en_route(e, id, camp):
+		if v <= 0.0 or _en_route(e, id, camp) or Possessions.part(monde, id) <= 0.0:
 			continue
 		var l := Carte.lieu(id)
 		if not bool(l.port):
