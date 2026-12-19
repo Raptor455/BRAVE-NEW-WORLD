@@ -235,8 +235,32 @@ func test_rivalite() -> void:
 		G.general(p.monde, gid)["traits"] = x[1]
 		G.general(p.monde, gid)["xp"] = 0
 		Troupes.armee(p.monde, x[0])["chef"] = gid
-	var m := Bataille.modificateurs(p.monde, a, 0)
-	egal(m.a, 0.952, "Fougueux (+12 %) gêné par un prudent (×0,85) :")
+	egal(Bataille.modificateurs(p.monde, a, 0).a, 1.12, "Hors bataille commune, pas de gêne :")
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	var seule := Bataille.ouvrir(p.monde, [[a], [e]])
+	egal(seule.b.carres[0].mod.a, 1.12, "La voisine ne combat pas : pas de gêne :")
+	var ens := Bataille.ouvrir(p.monde, [[a, b], [e]])
+	var vus := {}
+	for c in ens.b.carres:
+		if int(c.camp) == 0:
+			vus[c.mod.a] = true
+	verifier(vus.has(0.952) and vus.has(0.85), "Ensemble : fougueux 1,12 × 0,85 et prudent × 0,85 (%s)" % str(vus.keys()))
+	var pr := Bataille.chances(p.monde, ens)
+	var chef_b: String = Troupes.armee(p.monde, b)["chef"]
+	Troupes.armee(p.monde, b)["chef"] = ""
+	var pn := Bataille.chances(p.monde, ens)
+	Troupes.armee(p.monde, b)["chef"] = chef_b
+	verifier(absf(sqrt(pr / (1.0 - pr)) - 0.85 * sqrt(pn / (1.0 - pn))) < 1e-9, "Chances sans bataille jouée : rivalité comptée (%.3f contre %.3f)" % [pr, pn])
+	# trois chefs à 4, 2 et 2 étoiles : seuls les deux premiers comptent, écart 2, pas de gêne
+	var c3 := Troupes.creer_armee(p.monde, "fra", "Troisième", "reims", {"mousquet": 1})
+	var gid3: String = G.creer(p.monde, "fra", "Essai")
+	Troupes.armee(p.monde, c3)["chef"] = gid3
+	G.general(p.monde, gid3)["traits"] = []
+	G.general(p.monde, gid3)["xp"] = G.XP_ETOILE[4]
+	G.general(p.monde, Troupes.armee(p.monde, a)["chef"])["xp"] = G.XP_ETOILE[2]
+	G.general(p.monde, Troupes.armee(p.monde, b)["chef"])["xp"] = G.XP_ETOILE[2]
+	egal(Bataille.rivalite_du_camp(p.monde, [a, b, c3]), 1.0, "4, 2 et 2 étoiles : pas de rivalité :")
+	egal(Bataille.rivalite_du_camp(p.monde, [a, b]), 0.85, "Les deux à 2 étoiles seuls : rivaux :")
 
 # Difficulté (DIFF.bat de la V250) : la cote du camp du joueur ×1,18 en facile,
 # ×0,88 en difficile ; rien entre ordinateurs ni à plusieurs joueurs.

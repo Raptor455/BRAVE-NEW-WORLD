@@ -204,9 +204,11 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	var engages := [0.0, 0.0]
 	for camp in 2:
 		var liste := []
+		var riv := rivalite_du_camp(monde, ids[camp])
 		for aid in ids[camp]:
 			var rg: Array = Troupes.armee(monde, aid).get("regiments", [])
 			var mod := modificateurs(monde, aid, camp)
+			mod.a = roundf(float(mod.a) * riv * 1000.0) / 1000.0
 			for k in rg.size():
 				liste.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k, "mod": mod})
 		for p in deploiement(liste, camp):
@@ -235,6 +237,26 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 # moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque), général
 # (étoiles et traits ; ×0,92 de moral sans général ; rival à moins de 6 km). Le camp
 # retranché et les chevrons restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
+# Rivalité dans un camp (rivalOf/rivalMul de la V250, blocs 048 et 044) : les deux
+# chefs les mieux étoilés des armées engagées (hors places) ; s'ils sont rivaux,
+# l'attaque de tout le camp est multipliée par 0,9 (0,85 entre un fougueux ou
+# téméraire et un prudent).
+static func rivalite_du_camp(monde, ids_camp: Array) -> float:
+	var gs := []
+	for aid in ids_camp:
+		if bool(Troupes.armee(monde, aid).get("place", false)):
+			continue
+		var g := Generaux.chef_de(monde, aid)
+		if not g.is_empty():
+			gs.append(g)
+	if gs.size() < 2:
+		return 1.0
+	# tri stable par étoiles décroissantes, comme Array.sort de JavaScript
+	var o := range(gs.size())
+	o.sort_custom(func(i, j): return Generaux.etoiles(gs[i]) > Generaux.etoiles(gs[j]) \
+		or (Generaux.etoiles(gs[i]) == Generaux.etoiles(gs[j]) and i < j))
+	return Generaux.rivalite(gs[o[0]], gs[o[1]])
+
 static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	var a := Troupes.armee(monde, aid)
 	var mo := (0.75 + 0.5 * float(a.get("moral", TroupesRegles.MORAL_DE_BASE)) / 100.0) \
@@ -272,10 +294,6 @@ static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 				mo *= 1.08
 			if Generaux.a_trait(g, "impop"):
 				mo *= 0.92
-			# un chef rival à moins de 6 km : les deux se gênent (rivalMul, bloc 056)
-			var rv := Generaux.rival_proche(monde, aid)
-			if not rv.is_empty():
-				at *= float(rv.k)
 	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
 	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
 
@@ -418,6 +436,10 @@ static func chances(monde, inst: Dictionary) -> float:
 	f[1] *= {"montagne": 1.2, "foret": 1.1, "marais": 1.05}.get(nat, 1.0)
 	if bool(inst.get("en_ville", false)):
 		f[1] *= 1.15
+	# rivalité des chefs de chaque camp (odds du bloc 050 : r *= rivalMul(att) / rivalMul(def))
+	var ids: Array = inst.get("ids", [[], []])
+	f[0] *= rivalite_du_camp(monde, ids[0])
+	f[1] *= rivalite_du_camp(monde, ids[1])
 	var s: float = f[0] * f[0] + f[1] * f[1]
 	var p: float = 0.5 if s <= 0.0 else f[0] * f[0] / s
 	var k := facteur_difficulte(monde, inst)
