@@ -25,6 +25,7 @@ var _actes: HFlowContainer
 var _signature := ""
 var _signature_actes := ""
 var _attente := 0.0
+var menu := ""         # action à choix ouverte (lever un régiment, travaux, sort), "" sinon
 
 func _ready() -> void:
 	position = Vector2(0, HAUT)
@@ -90,7 +91,7 @@ func rafraichir() -> void:
 	if _texte == null:
 		return
 	var sig := texte(fiche)
-	var actes := var_to_str(fiche.get("actions", []))
+	var actes := var_to_str(actions())
 	if sig == _signature and actes == _signature_actes:
 		return
 	_signature = sig
@@ -100,10 +101,18 @@ func rafraichir() -> void:
 		_signature_actes = actes
 		for b in _actes.get_children():
 			b.queue_free()
-		for a in fiche.get("actions", []):
+		for a in actions():
 			_actes.add_child(_bouton(a))
 	if is_inside_tree():
 		_ajuster.call_deferred()
+
+# Boutons montrés : ceux de la fiche, ou les choix de l'action ouverte et « Retour ».
+func actions() -> Array:
+	for a in fiche.get("actions", []):
+		if a.cle == menu and a.has("choix"):
+			return a.choix + [{"cle": "retour", "type": "", "donnees": {}, "refus": ""}]
+	menu = ""
+	return fiche.get("actions", [])
 
 # La hauteur de l'écrin suit le contenu.
 func _ajuster() -> void:
@@ -133,6 +142,20 @@ static func texte(f: Dictionary) -> String:
 		lignes.append([T.ordre, T.ordre_val % f.ordre])
 	if not f.siege.is_empty():
 		lignes.append([T.siege, T.siege_val % [f.siege_nom, int(f.siege.get("jours", 0)), int(f.siege.get("besoin", 0))]])
+		var travaux: Dictionary = f.siege.get("travaux", {})
+		if f.get("siege_a_moi", false):
+			if not travaux.is_empty():
+				lignes.append([T.siege_travaux, ", ".join(travaux.keys().map(func(k):
+					var nom: String = T.get("chantier_" + k, k)
+					var reste := int(travaux[k]) - int(f.get("jour", 0))
+					return T.travaux_jours % [nom, reste] if reste > 0 else T.travaux_pret % nom))])
+			lignes.append([T.siege_sort, T.sorts.get(str(f.siege.get("sort", "")), T.sans_objet)])
+	if f.get("levee", {}).has("type"):
+		lignes.append([T.levee, T.levee_val % [f.levee.nom, int(f.levee.get("jours", 0))]])
+	if not f.get("depot", {}).is_empty():
+		var auto := str(f.depot.get("auto", ""))
+		lignes.append([T.depot_titre, T.depot_auto % [int(f.depot.vivres), f.depot.get("auto_nom", auto)]
+			if auto != "" else T.depot_val % int(f.depot.vivres)])
 	for l in lignes:
 		s += "\n%s%s[/color]   %s" % [pale, l[0], l[1]]
 	s += "\n\n" + or_
@@ -149,6 +172,8 @@ static func texte(f: Dictionary) -> String:
 func _bouton(a: Dictionary) -> Button:
 	var b := Button.new()
 	b.text = T[a.cle] % a.n if a.has("n") else T[a.cle]
+	if a.cle == "retour":
+		b.text = T.retour
 	b.custom_minimum_size = Vector2(0, 38)
 	H.habiller(b, 15)
 	b.disabled = a.refus != ""
@@ -161,10 +186,17 @@ func agir(a: Dictionary) -> String:
 	if a.cle == "contrats":
 		ouvrir.emit("gouvernement")
 		return ""
+	if a.has("choix") or a.cle == "retour":
+		menu = a.cle if a.has("choix") else ""
+		_signature_actes = ""
+		_signature = ""
+		rafraichir()
+		return ""
 	var r: String = pilote.essayer(a.type, a.donnees)
 	if scene != null and scene.get("interface") != null:
 		scene.interface.annoncer(T.refus % r if r != "" else (T.ordre_donne % [fiche.armee_nom, fiche.nom]
 			if a.type == "marcher" else T.fait))
+	menu = ""
 	_signature_actes = ""
 	rafraichir()
 	return r
