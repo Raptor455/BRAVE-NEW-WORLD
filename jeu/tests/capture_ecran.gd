@@ -5,7 +5,8 @@ extends SceneTree
 #   --path jeu --resolution 1600x900 -s res://tests/capture_ecran.gd -- \
 #   --ecran=diplomatie --sortie=/tmp/d.png [--geste=cour:esp] [--attente=10]
 # Gestes, séparés par des virgules : onglet:<nom> (gouvernement), cour:<id>,
-# nations, nation:<id>, acte:<guerre|alliance>, signer (diplomatie).
+# nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
+# guerre:<a>-<b>, appel:<a>-<b> (diplomatie).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
@@ -47,6 +48,12 @@ func _process(_dt: float) -> bool:
 			match g[0]:
 				"onglet": e.choisir(g[1])
 				"cour": e._ouvrir_cour(g[1])
+				"guerre":   # guerre:<a>-<b> posée sans commande, pour montrer la paix
+					var ab := g[1].split("-")
+					_scene.pilote.partie.monde.DOMAINES.diplomatie.declarer(_scene.pilote.partie.monde.etat.diplomatie, ab[0], ab[1], "essai", false)
+				"appel":   # appel:<attaquant>-<allié attaqué> : l'allié appelle la couronne jouée
+					var ab := g[1].split("-")
+					_scene.pilote.partie.monde.DOMAINES.diplomatie.declarer(_scene.pilote.partie.monde.etat.diplomatie, ab[0], ab[1], "essai")
 				"nations": e.basculer()
 				"nation":
 					e.basculer()

@@ -21,3 +21,6 @@ static func refus(monde, c, autre: String, avec_delai := false) -> String:
 
 static func marquer_delai(e: Dictionary, a: String, b: String) -> void:
 	e.delais[D.cle(a, b)] = e.jour + D.DELAI
+
+static func _entier(v) -> bool:
+	return (v is int) or (v is float and v == floorf(v))

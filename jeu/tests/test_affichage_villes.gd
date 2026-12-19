@@ -52,12 +52,12 @@ func test_lecture_sans_ecriture_et_place_prise() -> void:
 	var monde = p.partie.monde
 	var avant: Dictionary = p.partie.vers_dict()
 	var rouen := _lieu("rouen")
-	egal(Lieux.etat(monde, rouen), {"pays": "fra", "siege": false, "occupe": false}, "Rouen en 1607 :")
+	egal(Lieux.etat(monde, rouen), {"pays": "fra", "siege": false, "occupe": false, "avance": 0.0}, "Rouen en 1607 :")
 	Lieux.tous(monde)
 	var revision := Lieux.revision(monde)
 	egal(p.partie.vers_dict(), avant, "État après lecture :")
 	monde.etat["sieges"]["maitres"]["rouen"] = "esp"
-	egal(Lieux.etat(monde, rouen), {"pays": "esp", "siege": false, "occupe": true}, "Rouen prise :")
+	egal(Lieux.etat(monde, rouen), {"pays": "esp", "siege": false, "occupe": true, "avance": 0.0}, "Rouen prise :")
 	verifier(Lieux.revision(monde) != revision, "La prise de Rouen ne redessine pas la carte")
 
 func test_etablissement_fonde() -> void:
@@ -156,3 +156,76 @@ func test_places_fortes_du_nord() -> void:
 	for id in ["caen", "evreux", "mantes", "peronne"]:
 		egal(_lieu(id).get("fort"), true, "%s place forte :" % id)
 	egal(_lieu("lisieux").get("fort"), false, "Lisieux place forte :")
+
+# Ancien jeu (villes.gd) : villes du joueur en parchemin et point bleu, ordre de placement,
+# mode Pays en points, fenêtre glissante.
+class Geo:
+	var poids := 0.0
+	var couleurs := {"esp": Color("c8a040")}
+	var disponibles := false
+
+class CameraGeo:
+	extends Camera
+	var geo := Geo.new()
+
+func _calque(zoom: float, centre: Vector2, poids := 0.0) -> Node2D:
+	var c: Node2D = Calque.new()
+	c.terrain = CameraGeo.new()
+	c.terrain.zoom = zoom
+	c.terrain.centre = centre
+	c.terrain.geo.poids = poids
+	return c
+
+func test_pays_du_joueur() -> void:
+	var p := Pilote.new(3)
+	p.demarrer()
+	var pays := Lieux.pays_du_joueur(p.partie.monde, p.joueur, p.mode)
+	verifier(pays in ["fra", "esp", "ang", "hol"], "Pays du joueur inattendu : %s" % pays)
+	p.lever_compagnie(p.COMPAGNIE_DE_DEPART)
+	var toutes: Dictionary = p.partie.monde.etat["compagnie"]["compagnies"]
+	for id in toutes:
+		if toutes[id].joueur == p.joueur:
+			egal(Lieux.pays_du_joueur(p.partie.monde, p.joueur, p.mode), "fra", "Compagnie levée à Amiens :")
+			toutes[id].contrat = {"pays": "esp"}
+			egal(Lieux.pays_du_joueur(p.partie.monde, p.joueur, p.mode), "esp", "Sous contrat espagnol :")
+	egal(Lieux.pays_du_joueur(null, "", "compagnie"), "", "Sans partie :")
+
+func test_ordre_couleurs_et_plaques() -> void:
+	var c := _calque(3.0, Vector2.ZERO)
+	c.pays_joueur = "fra"
+	var amiens := _lieu("amiens")
+	var ville := {"id": "x", "majeur": true, "capitale": false, "taille": 1, "pays": "fra", "fonde": true}
+	egal(c._priorite(ville, null), 2, "Petite ville du joueur :")
+	egal(c._priorite(ville.merged({"pays": "esp"}, true), null), 3, "Petite ville étrangère :")
+	egal(c._priorite(ville.merged({"taille": 2, "pays": "esp"}, true), null), 1, "Grande ville étrangère :")
+	egal(c._priorite(ville.merged({"majeur": false}, true), null), 4, "Bourg :")
+	egal(c._priorite(_lieu("paris"), null), 0, "Paris capitale :")
+	c.vise = "amiens"
+	egal(c._priorite(amiens, null), 0, "Amiens visée :")
+	egal(c._couleur_du_point("fra"), Color("224479"), "Point du joueur :")
+	egal(c._couleur_du_point("esp"), Color("c8a040").darkened(0.39), "Point espagnol :")
+	c.free()
+
+func test_mode_pays() -> void:
+	var paris := _lieu("paris")
+	var c := _calque(3.0, paris.p, 0.8)
+	var poses: Array = c.disposer()
+	verifier(poses.size() > 5, "Trop peu de lieux en mode Pays")
+	for pose in poses:
+		verifier(pose.genre != "gravure", "%s gravée en mode Pays" % pose.n.nom)
+	c.free()
+
+func test_fenetre_glissante() -> void:
+	var paris := _lieu("paris")
+	var c := _calque(3.0, paris.p)
+	var ids := func(poses: Array): return poses.map(func(x): return x.n.id)
+	c.disposer()
+	var avant: int = c._proches.size()
+	verifier(avant > 0 and avant < Lieux.lieux_fixes().size() / 2, "Fenêtre trop large : %d lieux" % avant)
+	# Un petit déplacement reste dans la fenêtre ; le résultat est celui d'un calque neuf.
+	c.terrain.centre += Vector2(20, 10)
+	var glisse: Array = ids.call(c.disposer())
+	var neuf := _calque(3.0, c.terrain.centre)
+	egal(glisse, ids.call(neuf.disposer()), "Après glissement :")
+	c.free()
+	neuf.free()

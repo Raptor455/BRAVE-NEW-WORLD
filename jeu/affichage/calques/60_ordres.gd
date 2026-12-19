@@ -217,6 +217,11 @@ func _unhandled_input(e: InputEvent) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_souris = e.position
+		# Glisser la carte arrête le suivi, comme la molette.
+		if suivre and e.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_MIDDLE) and e.relative.length() > 2.0:
+			suivre = false
+	elif suivre and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		suivre = false
 
 func _process(_dt: float) -> void:
 	if terrain == null or pilote == null or scene == null:
@@ -243,8 +248,10 @@ func _process(_dt: float) -> void:
 			suivre = false
 		else:
 			var p := _position_dessinee(id)
+			# Suivre garde le zoom libre (campagne.gd, centrer_suivi) : on recentre sans viser de zoom.
 			if p != Vector2.INF and p.distance_to(terrain.centre) > 0.01:
-				terrain.situer(p, terrain.zoom)
+				terrain.centre = p
+				terrain.ajuster()
 			_centre_suivi = terrain.centre
 	var vue := [terrain.centre, terrain.zoom, _souris, _tick]
 	if vue != _vu.slice(0, 4):

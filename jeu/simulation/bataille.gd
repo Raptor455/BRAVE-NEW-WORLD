@@ -239,6 +239,7 @@ static func conclure(monde, inst: Dictionary) -> Dictionary:
 	var vainqueur: int = -1 if b.fin == null else int(b.fin.vainqueur)
 	if vainqueur >= 0:
 		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
+		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
 	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
 	var repos: Dictionary = monde.etat["bataille"].get("repos", {})
 	for camp in 2:
