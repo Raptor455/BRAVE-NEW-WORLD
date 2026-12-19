@@ -9,6 +9,8 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Mer = preload("res://simulation/mer.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Fiche = preload("res://affichage/fiche_flotte.gd")
+const TM = preload("res://affichage/textes_mer.gd").T
 
 func _pilote() -> Pilote:
 	var p := Pilote.new(5)
@@ -70,3 +72,44 @@ func test_solde_des_equipages_chaque_mois() -> void:
 		p.partie.pas()
 		n += 1
 	verifier(Economie.caisse(m, camp) < avant, "Solde non payée : %s puis %s" % [avant, Economie.caisse(m, camp)])
+
+# Fiche de flotte de la V250 : vent, réserves, ordres, missions, escales ; un clic envoie l'ordre.
+func test_fiche_de_flotte() -> void:
+	var p := _pilote()
+	var m = p.partie.monde
+	var camp := Lecture.camp_du_joueur(m, p.joueur)
+	p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"fregate": 2, "flute": 2}})
+	p.partie.pas()
+	var id := ""
+	for f in Mer.flottes(m):
+		if Mer.flotte(m, f).camp == camp:
+			id = f
+	var envoyes := []
+	var ordre := func(type: String, d: Dictionary) -> void:
+		envoyes.append([type, d])
+	var avant: Dictionary = p.partie.vers_dict()
+	var lignes := Fiche.lignes(m, p.joueur, id, ordre)
+	egal(p.partie.vers_dict(), avant, "État après lecture :")
+	var textes := lignes.map(func(l): return str(l[0]) if l is Array else str(l))
+	verifier(textes.any(func(t): return t.begins_with("Vent ")), "Vent du jour : %s" % str(textes))
+	for t in [TM.cabotage, TM.detacher_flutes % 2, TM.abri, TM.patrouiller, TM.escales]:
+		verifier(textes.has(t), "Ligne « %s » absente : %s" % [t, str(textes)])
+	verifier(not textes.has(TM.course), "Course refusée à deux frégates")
+	var escale = lignes.filter(func(l): return l is Array and l.size() > 2 and l[2] is Callable and str(l[0]).contains("j de cabotage"))
+	verifier(not escale.is_empty(), "Escales cliquables")
+	if not escale.is_empty():
+		escale[0][2].call()
+		egal(envoyes.back()[0], "mer_naviguer", "Clic sur une escale :")
+
+func test_calque_de_mer() -> void:
+	var p := _pilote()
+	var c = load("res://affichage/calques/38_mer.gd").new()
+	c.pilote = p
+	c.terrain = load("res://terrain.gd").new()
+	c.lire(p.partie.monde)
+	verifier(c._routes.size() > 0, "Routes maritimes tracées : %d" % c._routes.size())
+	verifier(c._zones.size() > 0, "Zones de colonisation : %d" % c._zones.size())
+	verifier(c._flottes.size() >= 8, "Flottes : %d" % c._flottes.size())
+	if c.terrain is Node:
+		c.terrain.free()
+	c.free()

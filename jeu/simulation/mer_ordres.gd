@@ -25,7 +25,7 @@ const BLOCUS_KM := 20.0      # bloqueurs à moins de 20 km du mouillage (bloc 06
 const BLOCUS_GUERRE := 5     # navires de guerre pour tenir un blocus
 const COURSE_GUERRE := 5     # navires de guerre pour faire la course (bloc 064)
 const COURSE_KM := 300.0     # côtes pillées : ports ennemis à cette distance
-const ESCALES := 8           # ports proposés comme escales
+const ESCALES := 5           # ports proposés comme escales
 
 const TEXTES := {
 	"mode": "Mode inconnu.",

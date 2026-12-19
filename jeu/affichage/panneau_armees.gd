@@ -167,12 +167,17 @@ func _ordre(police: Font, a: Dictionary) -> void:
 		T.fatigue % f if f >= 0 else T.sans_objet, T.jours % projet.vivres if not projet.flotte else T.sans_objet]
 	var tons := [IVOIRE, IVOIRE, PALE, ROUGE if f > 70 else (OR if f >= 45 else MENTHE),
 		ROUGE if projet.vivres < 0 and not projet.flotte else MENTHE]
+	# Une flotte : marges de cale (ou d'eau) et de vivres si tout le trajet se fait au large.
+	if projet.flotte and projet.has("marge"):
+		valeurs[3] = T.marge % projet.marge
+		valeurs[4] = T.marge % projet.marge_vivres
+		tons[3] = ROUGE if projet.marge < 0 else MENTHE
+		tons[4] = ROUGE if projet.marge_vivres < 0 else MENTHE
 	var ligne := Rect2(r.position.x + 18, r.position.y + 96, r.size.x - 36, 34)
 	draw_rect(ligne, MER)
 	draw_rect(ligne, OR, false, 1.0)
-	# Une flotte n'a ni fatigue ni vivres de marche : trois colonnes seulement.
-	for i in (3 if projet.flotte else 5):
-		_mot(police, Vector2(x[i], r.position.y + 88), T.colonnes[i], 11, PALE)
+	for i in 5:
+		_mot(police, Vector2(x[i], r.position.y + 88), (T.colonnes_flotte if projet.flotte else T.colonnes)[i], 11, PALE)
 		_mot(police, Vector2(x[i], r.position.y + 119), valeurs[i], 16, tons[i])
 	if not projet.flotte:
 		_mot(police, Vector2(r.position.x + 30, r.position.y + 150), T.col_ferme if projet.ferme else T.note, 13,

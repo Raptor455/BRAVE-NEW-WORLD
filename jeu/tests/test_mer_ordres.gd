@@ -161,6 +161,7 @@ func test_escales_et_marges() -> void:
 	var a := Mer.apercu(p.monde, {"flotte": id, "port": "quebec"})
 	verifier(a.has("marge_cale") and a.has("marge_vivres"), "Marges de la traversée")
 	egal(a.marge_cale, 100 - int(a.jours), "Marge de cale :")
+	egal(a.marge_vivres, 20, "Vivres au plein tant que la cale dure :")
 
 func test_pertes_des_convois_en_route() -> void:
 	var p := Partie.new(6)

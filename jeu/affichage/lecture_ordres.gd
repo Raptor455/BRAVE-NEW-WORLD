@@ -77,7 +77,11 @@ static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, 
 		r.jours = float(a.jours)
 		var f := Mer.flotte(monde, id)
 		var cible: Array = Mer.Grille.mouillage(but.port) if but.has("port") else [but.x, but.y]
-		for q in Mer.Grille.trajet(f.x, f.y, cible[0], cible[1]):
+		# Marges du large seulement : en cabotage, l'eau se renouvelle le long des côtes.
+		if f.mode == "large":
+			r.marge = int(a.marge_cale) if a.cale else int(a.marge_eau)
+			r.marge_vivres = int(a.marge_vivres)
+		for q in Mer.Grille.trajet(f.x, f.y, cible[0], cible[1], f.mode == "cote"):
 			points.append(Lecture.depuis_km(q[0], q[1]))
 	else:
 		# Une ville sous le clic est visée ; sinon le point libre de la carte (km).

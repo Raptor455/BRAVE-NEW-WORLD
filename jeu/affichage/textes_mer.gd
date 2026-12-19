@@ -1,0 +1,38 @@
+extends RefCounted
+
+# Textes de la fiche de flotte (fiche_flotte.gd), regroupés pour la traduction.
+
+const T := {
+	"etat_port": "Au mouillage · %s",
+	"etat_abri": "À l'abri · %s · demi-solde",
+	"etat_route": "Vers %s",
+	"etat_large": "Au large",
+	"etat_cap": "Cap au large",
+	"etat_suit": "Dans le sillage de %s",
+	"missions": {"patrouille": "Patrouille", "course": "Guerre de course", "blocus": "Blocus de %s"},
+	"mode": {"cote": "Cabotage : le long des côtes, l'eau se renouvelle.", "large": "Haute mer : au plus court, surveillez l'eau et les tempêtes."},
+	"vent": "Vent %s, %s",
+	"vent_de": ["d'est", "de nord-est", "du nord", "de nord-ouest", "d'ouest", "de sud-ouest", "du sud", "de sud-est"],
+	"vent_force": ["faible", "modéré", "frais", "fort"],
+	"ordres": "Ordres",
+	"cabotage": "Passer en cabotage",
+	"haute_mer": "Passer en haute mer",
+	"halte": "Faire halte",
+	"rompre": "Rompre le suivi",
+	"suivre": "Suivre %s",
+	"reunir": "Réunir avec %s",
+	"detacher_flutes": "Détacher les %d flûtes (convoi)",
+	"detacher_moitie": "Détacher la moitié de l'escadre",
+	"abri": "Mettre à l'abri (demi-solde)",
+	"rearmer": "Réarmer",
+	"missions_titre": "Missions",
+	"patrouiller": "Patrouiller (protège les convois des parages)",
+	"course": "Guerre de course (butin, côtes ennemies pillées)",
+	"bloquer": "Bloquer %s",
+	"fin_mission": "Fin de mission",
+	"escales": "Escales",
+	"escale": "%s · %d j de cabotage · %d j de haute mer",
+	"routes": "Routes maritimes",
+	"etablir": "Établir une route %s – %s",
+	"cale": "Cale : %d j de haute mer",
+}

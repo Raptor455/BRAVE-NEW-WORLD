@@ -411,7 +411,7 @@ func _garde(a: Dictionary, ancre: Vector2, e: float, z: float) -> void:
 			_figurine(a, pied[0], i, 16, ancre + Vector2(-22 + 17 * i, 5 + 3 * i) * e, 65.0 * e, 1)
 	_zone(Rect2(ancre + Vector2(-39, -83) * e, Vector2(82, 98) * e), a)
 
-# Tempêtes, route de la flotte choisie, puis les navires gravés (voiles.gd), qui roulent sur la houle.
+# Tempêtes, puis les navires gravés (voiles.gd), qui roulent sur la houle.
 func _mer(z: float) -> void:
 	for t in tempetes:
 		var r: float = maxf(t.r * z, 10.0)
@@ -423,12 +423,7 @@ func _mer(z: float) -> void:
 		var v: Dictionary = vus[f.id]
 		v.vu = v.p
 		var s: Vector2 = terrain.ecran(v.p)
-		if f.id == choisi and not f.chemin.is_empty():
-			var pts := PackedVector2Array([s])
-			for q in f.chemin:
-				pts.append(terrain.ecran(q))
-			draw_polyline(pts, Color(0.08, 0.06, 0.04, 0.7), 4.0)
-			draw_polyline(pts, Color(0.95, 0.85, 0.55), 2.0)
+		# Le cap en pointillé, le sillage et l'ombre sont dessinés dessous, par 38_mer.gd.
 		if not ECRAN.has_point(s):
 			continue
 		var a_moi: bool = f.camp == camp

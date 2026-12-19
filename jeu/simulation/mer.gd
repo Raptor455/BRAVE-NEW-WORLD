@@ -458,7 +458,9 @@ static func apercu(monde, d: Dictionary) -> Dictionary:
 	# la cale nourrit l'équipage au large ; sans cale, l'eau et les vivres.
 	r.marge_cale = int(f.cale) - int(r.jours) if int(f.cale) > 0 else 0
 	r.marge_eau = int(f.eau) - int(r.jours)
-	r.marge_vivres = int(f.vivres) - int(r.jours)
+	# Tant que la cale dure, les vivres sont remis au plein chaque jour (Regles.journee).
+	r.marge_vivres = Regles.VIVRES - maxi(0, int(r.jours) - int(f.cale)) if int(f.cale) > 0 \
+		else int(f.vivres) - int(r.jours)
 	r.cale = int(f.cale) > 0
 	return r
 

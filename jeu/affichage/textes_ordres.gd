@@ -19,6 +19,9 @@ const T := {
 	"la_campagne": "la campagne",
 	"point_libre": "les environs de %s",
 	"colonnes": ["DISTANCE", "DURÉE", "ARRIVÉE ESTIMÉE", "FATIGUE", "VIVRES À L'ARRIVÉE"],
+	# Flotte (V250, haute_mer.gd) : marges si tout le trajet se fait au large.
+	"colonnes_flotte": ["DISTANCE", "DURÉE", "ARRIVÉE ESTIMÉE", "CALE AU LARGE", "VIVRES À L'ARRIVÉE"],
+	"marge": "%+d j",
 	"km": "%s km",
 	"duree": "%s j",
 	"fatigue": "%d / 100",
