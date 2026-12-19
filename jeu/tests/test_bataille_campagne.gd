@@ -308,11 +308,11 @@ func test_chevrons_et_doctrine() -> void:
 	var v1 := _mod_du_regiment(base, 1)
 	egal(base.regs[0][2], 0, "Premier régiment suivi :")
 	_presque(float(v0.a) / float(v1.a), 1.15, "Trois chevrons : +15 % d'attaque :")
-	verifier(absf(float(v0.m) / float(v1.m) - 1.12) < 0.002, "Trois chevrons : +12 % de moral (%s contre %s)" % [str(v0.m), str(v1.m)])
+	verifier(absf(float(v0.m) / float(v1.m) - 1.12) < 0.002, "Trois chevrons : +12 %% de moral (%s contre %s)" % [str(v0.m), str(v1.m)])
 	_presque(Bataille.veterans(p.monde, [a]), 1.075, "vetMul, deux régiments égaux dont un à trois chevrons :")
 	Troupes.armee(p.monde, a)["regiments"][0]["xp"] = 0
 	p.monde.etat["troupes"].get_or_add("service", {})["fra"] = {"reserve": 0, "doctrine": "elan", "reforme": -1, "mois": -1, "numero": 0}
 	var el := Bataille.ouvrir(p.monde, [[a], [e]])
 	var d1 := _mod_du_regiment(el, 1)
-	verifier(absf(float(d1.a) / float(v1.a) - 1.05) < 0.002, "Élan : +5 % d'attaque (%s)" % str(d1.a))
-	verifier(absf(float(d1.d) / float(v1.d) - 0.97) < 0.002, "Élan : −3 % de défense (%s)" % str(d1.d))
+	verifier(absf(float(d1.a) / float(v1.a) - 1.05) < 0.002, "Élan : +5 %% d'attaque (%s)" % str(d1.a))
+	verifier(absf(float(d1.d) / float(v1.d) - 0.97) < 0.002, "Élan : −3 %% de défense (%s)" % str(d1.d))
