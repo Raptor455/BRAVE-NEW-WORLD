@@ -174,6 +174,8 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 		pos = _xy(lieu)
 	if Troupes.maitre(monde, lieu) == a.camp:
 		return {"etat": "chez_soi"}
+	if String(a.camp).begins_with("bande"):   # compagnie libre (libres.gd) : aucune ville à elle
+		return {"etat": "coupee"}
 	var graphe := _graphe(saison)
 	if tables.is_empty():
 		tables.merge(_tables(monde, saison))  # relevé une fois, partagé par les armées du jour
@@ -190,6 +192,10 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 				guerre[m] = Diplomatie.en_guerre_de(monde, a.camp, m)
 			if guerre[m]:
 				hostiles[l] = true
+	# Sans ville source du camp à portée (compagnies, bandes), chercher_ligne rendrait
+	# « coupée » après un parcours du graphe entier : on le rend tout de suite.
+	if sources.is_empty():
+		return {"etat": "coupee"}
 	var ennemis := []
 	for o in Troupes.armees(monde):
 		var b := Troupes.armee(monde, o)

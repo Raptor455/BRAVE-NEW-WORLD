@@ -31,6 +31,7 @@ const DOMAINES := {
 	"commerce": preload("res://simulation/commerce.gd"),
 	"couronne": preload("res://simulation/couronne.gd"),
 	"compagnie": preload("res://simulation/compagnie.gd"),
+	"libres": preload("res://simulation/libres.gd"),
 	"camp": preload("res://simulation/camp.gd"),
 	"colonisation": preload("res://simulation/colonisation.gd"),
 	"nations": preload("res://simulation/nations.gd"),

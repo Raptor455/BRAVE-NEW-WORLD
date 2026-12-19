@@ -85,7 +85,14 @@ static func verifier_donnees(monde) -> String:
 static func relation_de(monde, a: String, b: String) -> String:
 	return relation(monde.etat["diplomatie"], a, b)
 
+# Une compagnie libre en service partage les guerres de son employeur (rapports, bloc 186).
 static func en_guerre_de(monde, a: String, b: String) -> bool:
+	if a.begins_with("bande") or b.begins_with("bande"):
+		var L = monde.DOMAINES["libres"]
+		a = L.camp_de_guerre(monde, a)
+		b = L.camp_de_guerre(monde, b)
+		if a == "" or b == "" or a == b:
+			return false
 	return en_guerre(monde.etat["diplomatie"], a, b)
 
 # Ce que l'IA lit (voir la vue de ia.gd) : relations autres que la paix, jours
