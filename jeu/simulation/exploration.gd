@@ -56,7 +56,12 @@ static func _autour(monde, camp: String, x: float, y: float, r: float) -> bool:
 static var _ouest := []
 
 # Lieux à l'ouest de 25° O : [id, x, y, taille], relevés une fois.
+static var _generation_carte := 0
+
 static func _lieux_de_l_ouest() -> Array:
+	if _generation_carte != Carte.generation():   # une ville est née en cours de partie
+		_generation_carte = Carte.generation()
+		_ouest = []
 	if _ouest.is_empty():
 		for id in Carte.ids():
 			var l := Carte.lieu(id)

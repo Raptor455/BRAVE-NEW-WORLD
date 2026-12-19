@@ -5,8 +5,8 @@
 const {ligne, monde, publier, regle, copie} = require('./ancien.cjs');
 
 const N = [], NI = {}, EDGES = [];
-const E = {bat: {}, guerre: [], allies: [], or: {}};
-const S = {day: 0, gold: E.or};
+const E = {bat: {}, guerre: [], allies: [], or: {}, traites: {}};
+const S = {day: 0, gold: E.or, cours23: {traites: E.traites}};
 const marches = ligne('169', 'const marches22=(()=>{', 372)
   .replace('return {actif,', 'return {profil,fabrication,preparer,reseau,actif,');
 const ev = monde({
@@ -17,7 +17,11 @@ const ev = monde({
   edgeClosed: e => !!e.ferme,
   atWar: (a, b) => E.guerre.some(([x, y]) => (x === a && y === b) || (x === b && y === a)),
   relOf: (a, b) => (E.allies.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) ? 'allie' : 'paix'),
-  cours23: {ferme: () => false, traite: () => null},
+  // Traités de la cour (bloc 171) : clé « a|b » triée, livraisons de lots et accord commercial.
+  cours23: {ferme: () => false, traite: (a, b, d) => {
+    const t = E.traites[a < b ? a + '|' + b : b + '|' + a];
+    return t && d <= t.fin ? t : null;
+  }},
   log: () => {}, ME: () => 'fra',
   // Accroches que le bloc enveloppe à la fin ; sans effet ici.
   townIncome: () => 0, ordParts: () => [], income: () => ({inc: 0, up: 0}),
@@ -40,6 +44,8 @@ function poser(w) {
   });
   for (const [a, b, km, type, ferme] of w.liaisons || []) EDGES.push({a: NI[a], b: NI[b], km, type: type || 'route', ferme: !!ferme});
   E.bat = w.batiments || {}; E.guerre = w.guerres || []; E.allies = w.allies || [];
+  for (const k in E.traites) delete E.traites[k];
+  Object.assign(E.traites, w.traites || {});
   S.siege = {}; for (const id of w.sieges || []) S.siege[id] = 1;
   S.block = {}; for (const [id, side] of w.blocus || []) S.block[id] = {side};
   for (const k of ['fra', 'esp', 'hol']) E.or[k] = 500;
@@ -102,7 +108,7 @@ function m(nom, w, jour = 30, avant = null, nomAvant = null) {
   const vv = {}, pp = {};
   for (const id in R.villes) vv[id] = vueVille(R.villes[id]);
   for (const s in R.pays) if (Object.values(R.villes).some(v => v.side === s)) pp[s] = vuePays(R.pays[s]);
-  mois.push({nom, entree: {...w, jour, mois_precedent: nomAvant}, attendu: {villes: vv, pays: pp, liens: R.liens, choix: R.choix}});
+  mois.push({nom, entree: {...w, jour, mois_precedent: nomAvant}, attendu: {villes: vv, pays: pp, liens: R.liens, choix: R.choix, contrats: R.contrats}});
   return R;
 }
 const FR = [lieu('paris', 'fra', 3, 2.35, 48.86), lieu('chartres', 'fra', 1, 1.49, 48.45), lieu('orleans', 'fra', 2, 1.9, 47.9),
@@ -131,6 +137,14 @@ m('France et Espagne alliées', {lieux: FL, liaisons: RF, allies: [['fra', 'esp'
 m('Espagne en réserves royales, Provinces-Unies en foires', {lieux: FL, liaisons: RF,
   choix: {esp: {edit: 'reserve', priorite: null}, hol: {edit: 'foire', priorite: null}}}, 210);
 m('Anvers bloquée : plus de cabotage', {lieux: FL, liaisons: RF, blocus: [['anvers', 'hol']]}, 210);
+// Traités (bloc 171) : t.b livre des lots à t.a ; accord commercial.
+const LIVRER = {a: 'esp', b: 'fra', commerce: false, bien: 0, lots: 6, fin: 400};
+m('Livraisons de grain de la France à l’Espagne', {lieux: FL, liaisons: RF, traites: {'esp|fra': LIVRER}}, 300);
+m('Livraisons de grain de la France à l’Espagne, quota large', {lieux: FL, liaisons: RF, traites: {'esp|fra': {...LIVRER, lots: 20}}}, 210);
+m('Livraisons de bois de l’Espagne aux Provinces-Unies', {lieux: FL, liaisons: RF, traites: {'esp|hol': {...LIVRER, a: 'hol', b: 'esp', bien: 1, lots: 3}}}, 210);
+m('Accord commercial entre France et Espagne', {lieux: FL, liaisons: RF, traites: {'esp|fra': {...LIVRER, commerce: true, bien: -1, lots: 0}}}, 210);
+m('Accord commercial entre France et Espagne, hiver', {lieux: FL, liaisons: RF, traites: {'esp|fra': {...LIVRER, commerce: true, bien: -1, lots: 0}}}, 300);
+m('Traité échu : plus de livraisons', {lieux: FL, liaisons: RF, traites: {'esp|fra': {...LIVRER, fin: 200}}}, 300);
 m('Ports aménagés', {lieux: FL, liaisons: RF, batiments: {anvers: {port: 2, mar: 1}, amsterdam: {port: 1}}}, 120);
 
 // ---- 5. Décisions des marchés ----

@@ -159,6 +159,7 @@ func _creer(l) -> void:
 		var b := Button.new()
 		b.text = d[0]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # une ligne longue passe à la ligne, la fenêtre garde sa largeur
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
