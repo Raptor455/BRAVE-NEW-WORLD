@@ -29,6 +29,9 @@ const T := {
 	"permuter": "Permuter  ·  Tab",
 	"confirmer_risque": "Confirmer le risque  ·  Entrée",
 	"revue": "Revue  ·  I",
+	# Flotte (V250, haute_mer.gd) : marges si tout le trajet se fait au large.
+	"colonnes_marges": ["CALE AU LARGE", "VIVRES"],
+	"marge": "%+d j",
 	"km": "%s km",
 	"duree": "%s j",
 	"fatigue": "%d / 100",
@@ -50,6 +53,7 @@ const T := {
 	"jalon": "J+%d",
 	"refus": "Ordre refusé : %s",
 	"en_route": "En route vers %s, arrivée vers le %s",
+	"espace_pour_lancer": "   ·   Espace pour lancer",
 	"halte_faite": "%s fait halte",
 	"choisir_d_abord": "Clic gauche sur une de vos armées ou flottes pour la choisir",
 }

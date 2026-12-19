@@ -189,7 +189,7 @@ static func _journee(monde, lieu: String) -> void:
 	var jour := int(Temps.jour(monde))
 	var l := Carte.lieu(lieu)
 	var g := garnison(monde, lieu)
-	var o := {"port": bool(l.get("port", false)), "garnison": g, "taille": int(l.get("taille", 0)),
+	var o := {"port": bool(l.get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu), "garnison": g, "taille": int(l.get("taille", 0)),
 		"gel": R.gel(g, _hommes(monde, assiegeants)), "canons": _canons(monde, assiegeants),
 		"contrevallation": _pret(s, "contrevallation", jour), "batteries": _pret(s, "batteries", jour),
 		"bombardement": s["bombardement"], "breche": s["breche"]}
@@ -305,7 +305,8 @@ static func negocier(monde, lieu: String) -> void:
 	var s := siege(monde, lieu)
 	var att := _hommes(monde, _presents(monde, lieu).get(s["camp"], []))
 	var p := R.chance_de_reddition(s["jours"], s["besoin"], {"ecrasant": att > 3.0 * garnison(monde, lieu),
-		"port": bool(Carte.lieu(lieu).get("port", false)), "breche": s["breche"],
+		"port": bool(Carte.lieu(lieu).get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu),
+		"breche": s["breche"],
 		"contrevallation": _pret(s, "contrevallation", int(Temps.jour(monde)))})
 	s["negocie"] = int(Temps.jour(monde))
 	if monde.hasard.reel() < p:

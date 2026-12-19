@@ -65,6 +65,54 @@ static func flottes(monde) -> Array:
 		f.charge = int(f.troupes) > 0
 	return liste
 
+# Flottes des autres camps (V250, marine.cjs) : nommées seulement à portée de vue d'une
+# flotte, d'une armée ou d'un port du camp (« voiles inconnues » sinon) ; hostiles si leur
+# pavillon est en guerre avec le camp. Ajoute « vue » et « hostile » à chaque flotte.
+const VUE_KM := 120.0
+
+static var _yeux := []
+static var _yeux_cle := []
+
+static func identifier(monde, camp: String, flottes_: Array) -> void:
+	var Mer = monde.DOMAINES["mer"]
+	if camp == "" or flottes_.all(func(f): return f.camp == camp):
+		for f in flottes_:
+			f.hostile = false
+			f.vue = true
+		return
+	var cle := [monde.tick, camp]
+	if cle != _yeux_cle:
+		_yeux_cle = cle
+		_yeux = _points_de_vue(monde, camp)
+	var yeux := _yeux
+	for f in flottes_:
+		var e: Dictionary = Mer.flotte(monde, f.id)
+		f.hostile = f.camp != camp and monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, f.camp)
+		f.vue = f.camp == camp
+		var q := Vector2(e.get("x", 0.0), e.get("y", 0.0))
+		for y in yeux:
+			if not f.vue and q.distance_squared_to(y) < VUE_KM * VUE_KM:
+				f.vue = true
+
+static func _points_de_vue(monde, camp: String) -> Array:
+	var Mer = monde.DOMAINES["mer"]
+	var yeux := []
+	for id in Mer.flottes(monde):
+		var f: Dictionary = Mer.flotte(monde, id)
+		if f.camp == camp:
+			yeux.append(Vector2(f.x, f.y))
+	var Marche = monde.DOMAINES["marche"]
+	for id in monde.DOMAINES["troupes"].armees(monde):
+		if monde.DOMAINES["troupes"].armee(monde, id).camp == camp:
+			var p: Array = Marche.position(monde, id)
+			if p.size() == 2:
+				yeux.append(Vector2(p[0], p[1]))
+	for port in Mer.Grille.ports():
+		if monde.DOMAINES["sieges"].maitre(monde, port) == camp:
+			var m: Array = Mer.Grille.mouillage(port)
+			yeux.append(Vector2(m[0], m[1]))
+	return yeux
+
 # Déplacement sans à-coup (position_dessinee de l'ancien jeu) : le point dessiné
 # part de là où il était à la dernière lecture et rejoint le point de la simulation
 # en « duree » secondes, l'intervalle observé entre deux pas. Il ne s'arrête donc
