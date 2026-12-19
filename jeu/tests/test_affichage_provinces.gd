@@ -37,3 +37,33 @@ func test_disputes_et_fronts() -> void:
 	verifier(LP.revision(p.monde) != r0, "La révision change")
 	_jours(p, 2)
 	egal(LP.alertes(p.monde, "fra")[0].texte, "tenu par Angleterre", "Valognes tenue :")
+
+func test_atlas_pays() -> void:
+	var l := LP.pays()
+	egal(l[0], "fra", "La France d'abord :")
+	verifier(l.size() >= 5, "Plusieurs pays dans l'atlas")
+	var fr := LP.provinces_du_pays("fra")
+	verifier("Cotentin" in fr and not "Tamise" in fr, "Provinces de France")
+	var p := Partie.new(5)
+	var b := LP.bilan_pays(p.monde, "fra")
+	egal([b.provinces, b.isoles, b.sieges, b.disputee], [fr.size(), 0, 0, false], "Bilan de 1607 :")
+	verifier(b.lieux > 100, "La France compte ses lieux")
+
+func test_registre_province() -> void:
+	var p := Partie.new(5)
+	var r := LP.registre(p.monde, "Cotentin")
+	egal([r.part, r.sieges, r.disputee, r.isoles], [100, 0, false, 0], "Cotentin en 1607 :")
+	var noms := []
+	for l in r.lieux:
+		noms.append(l.id)
+		verifier(not l.danger, "Rien en danger : " + l.id)
+	verifier("valognes" in noms, "Valognes au registre")
+	verifier(LP.prioritaire(p.monde, "Cotentin") in noms, "Lieu prioritaire du Cotentin")
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "ang")] = "guerre"
+	Troupes.creer_armee(p.monde, "ang", "Essai", "valognes", {"piquiers": 1})
+	_jours(p, 1)
+	r = LP.registre(p.monde, "Cotentin")
+	var v: Dictionary = r.lieux[noms.find("valognes")]
+	egal([v.etat, v.danger, r.disputee], ["Attaque", true, true], "Valognes (bourg) attaquée au registre :")
+	egal(LP.prioritaire(p.monde, "Cotentin"), "valognes", "Valognes devient prioritaire :")
+	egal(LP.bilan_pays(p.monde, "fra").sieges, 1, "Un siège en France :")

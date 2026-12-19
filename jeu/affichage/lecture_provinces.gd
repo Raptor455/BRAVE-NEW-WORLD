@@ -102,3 +102,135 @@ static func revision(monde) -> int:
 	for id in sites:
 		cle.append([id, sites[id].get("pays", ""), sites[id].get("attaque", "")])
 	return hash([cle, s.get("maitres", {}), s.get("places", {}).keys()])
+
+# ---- Vue Pays et registre des provinces (europe240.gd) ----
+
+const NIVEAUX := ["", "I", "II", "III"]
+static var _types := {}  # id -> genre de localites.json (ville, bourg, pont…)
+
+# Ordre de l'atlas de la V250 (atlas240.gd), puis les pays que le réseau ajouterait.
+const ORDRE := ["fra", "ang", "esp", "por", "hol", "sue", "dan", "emp", "pol", "sav", "vni", "sui", "pap", "tos"]
+static var _liste_pays := []
+static var _par_pays := {}
+static var _total := Vector2i(-1, -1)
+
+# Pays du réseau et leurs provinces : ne dépendent que des données, lus une fois.
+# Les listes rendues sont partagées : ne pas les modifier.
+static func pays() -> Array:
+	if _liste_pays.is_empty():
+		for nom in provinces():
+			var c: String = _infos[nom].souverain
+			if not _par_pays.has(c):
+				_par_pays[c] = []
+				_liste_pays.append(c)
+			_par_pays[c].append(nom)
+		_liste_pays.sort_custom(func(a, b): return (ORDRE.find(a) if a in ORDRE else 99) < (ORDRE.find(b) if b in ORDRE else 99))
+	return _liste_pays
+
+static func provinces_du_pays(code: String) -> Array:
+	pays()
+	return _par_pays.get(code, [])
+
+# Lieux et liaisons locales du réseau, pour l'en-tête de l'atlas.
+static func reseau_total() -> Vector2i:
+	if _total.x < 0:
+		Controle._catalogue()
+		var lieux := 0
+		var liaisons := 0
+		for c in Controle._pays:
+			lieux += Controle._pays[c].sites.size()
+			for id in Controle._pays[c].voisins:
+				liaisons += Controle._pays[c].voisins[id].size()
+		_total = Vector2i(lieux, liaisons / 2)
+	return _total
+
+# Liste des provinces d'un pays pour l'atlas : part tenue, disputée, nombre de lieux.
+static func liste_du_pays(monde, code: String) -> Array:
+	var l := []
+	for nom in provinces_du_pays(code):
+		var v: Dictionary = Controle.vue_province(monde, nom) if monde != null else {}
+		l.append({"nom": nom, "part": v.get("part", 100), "disputee": v.get("disputee", false),
+			"lieux": _infos[nom].sites.size()})
+	return l
+
+# Bilan d'un pays : lieux, isolés (tenus, libres, coupés de leurs lignes), sièges, disputé.
+static func bilan_pays(monde, code: String) -> Dictionary:
+	var r := {"lieux": 0, "isoles": 0, "sieges": 0, "disputee": false, "provinces": 0}
+	var reseau := Controle.reseau(monde, code) if monde != null else {}
+	for nom in provinces_du_pays(code):
+		r.provinces += 1
+		for s in _infos[nom].sites:
+			var id: String = s[0]
+			r.lieux += 1
+			if monde == null:
+				continue
+			var att := Controle.attaque_de(monde, id)
+			var tenu := Controle.pays_de(monde, id)
+			if att != "":
+				r.sieges += 1
+			if att != "" or tenu != code:
+				r.disputee = true
+			elif not reseau.get(id, {}).get("relie", true):
+				r.isoles += 1
+	return r
+
+# Registre d'une province : une ligne par lieu, avec son genre et sa situation
+# (Siège, Attaque, Occupé, Isolé, « n en aval » s'il coupe n lieux en fermant, Appui).
+static func registre(monde, province: String) -> Dictionary:
+	if _types.is_empty():
+		for l in Donnees.lire("localites").get("lieux", []):
+			_types[l.id] = l.genre
+	var info: Dictionary = provinces().get(province, {})
+	if info.is_empty() or monde == null:
+		return {}
+	var ids := []
+	for s in info.sites:
+		ids.append(s[0])
+	var reseau := Controle.reseau(monde, info.souverain, ids)
+	var v := Controle.vue_province(monde, province)
+	var r := {"part": v.part, "sieges": v.sieges, "disputee": v.disputee, "isoles": 0, "lieux": []}
+	var noms_genres: Dictionary = Donnees.lire("localites").get("genres", {})
+	for id in ids:
+		var f := Controle.fiche(id)
+		var s := Controle.vue_site(monde, id, reseau)
+		var statut: String = T.fort % NIVEAUX[int(s.get("niveau", 0))] if f.fort else \
+			(T.chef_lieu if f.chef else String(noms_genres.get(_types.get(id, ""), "")))
+		var etat: String = T.relie
+		var danger := true
+		if s.attaque != "":
+			etat = T.siege if f.fort or f.chef else T.attaque
+		elif s.pays != f.pays:
+			etat = T.occupe
+		elif not s.relie:
+			etat = T.isole
+			r.isoles += 1
+		else:
+			danger = false
+			if int(s.impact) > 0:
+				etat = T.en_aval % int(s.impact)
+			elif reseau.get(id, {}).get("appui", "") != "":
+				etat = T.appui
+		r.lieux.append({"id": id, "nom": f.nom, "statut": statut, "etat": etat, "danger": danger, "fort": f.fort})
+	return r
+
+# Lieu à montrer pour une province : celui qui rouvrirait le plus de lieux, puis un lieu
+# pris ou assiégé, puis le fort le plus haut (europe240.gd, prioritaire).
+static func prioritaire(monde, province: String) -> String:
+	var info: Dictionary = provinces().get(province, {})
+	if info.is_empty():
+		return ""
+	var ids := []
+	for s in info.sites:
+		ids.append(s[0])
+	if monde == null:
+		return ids[0]
+	var reseau := Controle.reseau(monde, info.souverain, ids)
+	var cible: String = ids[0]
+	var meilleur := -1
+	for id in ids:
+		var s := Controle.vue_site(monde, id, reseau)
+		var score := 100 * int(s.priorite) + 20 * int(s.attaque != "" or s.pays != info.souverain) + int(s.get("niveau", 0))
+		if score > meilleur:
+			cible = id
+			meilleur = score
+	return cible
