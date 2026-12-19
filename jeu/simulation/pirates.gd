@@ -34,9 +34,9 @@ const ASSAUT_NAVIRES := 6
 const REPAIRE_ABSENT := 720     # jours de mer sûre après un repaire brûlé
 const VU_JOURS := 40
 const RECALCUL := 10            # pas entre deux caps d'une bande en chasse
-const IA_KM := 60.0
+const IA_KM := 60.0             # l'ordinateur chasse les bandes plus faibles à cette distance
 const TOUR := 2                 # pas entre deux mouvements des bandes
-const LENT := 8                 # idem pour une bande loin de toute flotte en mer             # l'ordinateur chasse les bandes plus faibles à cette distance
+const LENT := 8                 # idem pour une bande loin de toute flotte en mer
 
 const GROUPES := {
 	"ant": {"nom": "flibustiers des Antilles", "court": "Flibustiers",
@@ -80,11 +80,15 @@ static func etat(monde) -> Dictionary:
 		e["pirates"] = {"repaires": {}, "bandes": {}, "vus": {}, "prochaine": {}, "proches": {}}
 	return e.pirates
 
+# Lecture sans effet (affichage, autres domaines) : l'état n'est créé que par le pas.
+static func _lire(monde) -> Dictionary:
+	return monde.etat["mer"].get("pirates", {})
+
 static func repaires(monde) -> Dictionary:
-	return etat(monde).repaires
+	return _lire(monde).get("repaires", {})
 
 static func bandes(monde) -> Dictionary:
-	return etat(monde).bandes
+	return _lire(monde).get("bandes", {})
 
 static func bande(monde, id: String) -> Dictionary:
 	return bandes(monde).get(id, {})
@@ -97,7 +101,7 @@ static func connu(monde, groupe: String, camp: String) -> bool:
 	return not r.is_empty() and r.connu.has(camp)
 
 static func vus(monde, camp: String) -> Dictionary:
-	return etat(monde).vus.get(camp, {})
+	return _lire(monde).get("vus", {}).get(camp, {})
 
 static func _h(monde, cle: String):
 	var s := 0
@@ -167,6 +171,7 @@ static func _nouvelle_bande(monde, groupe: String) -> void:
 
 static func retirer_bande(monde, id: String) -> void:
 	bandes(monde).erase(id)
+	etat(monde).proches.erase(id)
 	for c in etat(monde).vus:
 		etat(monde).vus[c].erase(id)
 
@@ -631,7 +636,7 @@ static func bruler(monde, g: String, camp: String, comment: String) -> void:
 			_avis(monde, c, TEXTES.brule_autre % [GROUPES[g].nom, r.site])
 
 static func refus_assaut(monde, f: Dictionary) -> String:
-	if repaire_proche(monde, f) == "":
+	if f.port != "" or repaire_proche(monde, f) == "":
 		return TEXTES.pas_de_repaire
 	if R.guerre(f.navires) < ASSAUT_NAVIRES:
 		return TEXTES.trop_peu % ASSAUT_NAVIRES
@@ -662,7 +667,9 @@ static func assaut(monde, f_id: String, tactique := "") -> Dictionary:
 	if res.a_gagne:
 		bruler(monde, g, f.camp, TEXTES.force_crique % f.nom)
 	else:
-		r.garnison = maxi(4, n - int(pp.total_coules))
+		# Les défenseurs perdus sont pris sur la garnison (la V250 y versait toute la défense,
+		# palissade et bandes comprises : le repaire grossissait à chaque assaut manqué).
+		r.garnison = maxi(4, int(r.garnison) - int(pp.total_coules))
 		_avis(monde, f.camp, TEXTES.assaut_echec % [f.nom, _de(r.site), pf.total_coules + pf.total_pris])
 	var sortie := {"a_gagne": res.a_gagne, "repaire": g, "pertes": pf.total_coules + pf.total_pris}
 	if Mer.flotte(monde, f_id).navires.is_empty():

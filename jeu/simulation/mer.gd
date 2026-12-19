@@ -433,14 +433,14 @@ static func duree_route(monde, port_a: String, port_b: String, navires: Dictiona
 # d'un ennemi de ce camp ; sinon toute escadre). Un seul tirage, donné par l'appelant :
 # sous le risque, il fixe aussi la part perdue.
 static func interception(monde, port_a: String, port_b: String, escorte: int, charge: int, _jour: float,
-		tirage: float, camp := "") -> float:
+		tirage: float, camp := "", flotte_argent := false) -> float:
 	# Pirates qui guettent la route : le même tirage décide, puis sert, recalé, aux escadres.
 	var ma := Grille.mouillage(port_a)
 	var mb := Grille.mouillage(port_b)
 	if not ma.is_empty() and not mb.is_empty() and not Pirates.bandes(monde).is_empty():
 		var bd := Pirates.guetteur(monde, ma, mb)
 		if bd != "":
-			var p := CombatRegles.risque_convoi_pirates(escorte, int(Pirates.bande(monde, bd).n))
+			var p := CombatRegles.risque_convoi_pirates(escorte, int(Pirates.bande(monde, bd).n), flotte_argent)
 			if tirage < p:
 				Pirates.convoi_pris(monde, bd, camp)
 				return 0.5

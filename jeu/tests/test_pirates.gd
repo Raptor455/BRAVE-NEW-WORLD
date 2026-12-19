@@ -209,3 +209,19 @@ func test_regles_des_bandes() -> void:
 	egal(R.risque_convoi_pirates(8, 10, true), 0.0, "Flotte de l'argent : il faut 12 sloops :")
 	egal(R.defense_repaire(6, 10), 21, "Défense d'un repaire :")
 	egal(R.butin_pillage(3), 13, "Pillage :")
+
+func test_flotte_de_l_argent_et_assaut_manque() -> void:
+	var p := _partie("ang")
+	var a := Grille.mouillage("brest")
+	var z := Grille.mouillage("plymouth")
+	_bande(p, "sal", 8, (a[0] + z[0]) / 2.0, (a[1] + z[1]) / 2.0)
+	egal(Mer.interception(p.monde, "brest", "plymouth", 8, 40, 0.0, 0.01, "esp", true), 0.0,
+		"La flotte de l'argent ne craint pas 8 sloops :")
+	var r: Dictionary = Pirates.repaires(p.monde)["sal"]
+	for id in Pirates.bandes(p.monde).keys():
+		Pirates.retirer_bande(p.monde, id)
+	r.connu["ang"] = true
+	r.garnison = 20
+	var f := _en_mer(p, "ang", {"sloop": 6}, r.ax, r.ay)
+	egal(_ordre(p, "mer_assaut", "joueur", {"flotte": f}), "", "Assaut tenté :")
+	verifier(r.mort or int(r.garnison) <= 20, "Un assaut manqué n'ajoute pas de défenseurs : %d" % r.garnison)

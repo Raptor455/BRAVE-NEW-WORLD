@@ -1095,7 +1095,7 @@ static func _risque(monde, c: Dictionary, jour: float) -> float:
 		for g in c.cargaison:
 			charge += float(c.cargaison[g])
 		return clampf(float(mer.call("interception", monde, c.de, c.vers, int(c.get("escorte", 0)), roundi(charge), jour,
-			monde.hasard.reel(), String(c.camp))), 0.0, 1.0)
+			monde.hasard.reel(), String(c.camp), c.genre == "flota")), 0.0, 1.0)
 	return 0.0
 
 # ---- Outils ----
