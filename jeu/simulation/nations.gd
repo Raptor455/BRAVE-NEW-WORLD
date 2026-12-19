@@ -240,6 +240,10 @@ static func monopole(monde, f: String) -> String:
 			return cle.substr(f.length() + 1)
 	return ""
 
+# Réputation commune gagnée hors traité (foire du convoi de l'Atlantique).
+static func gagner_reputation(monde, camp: String, k: float) -> void:
+	_e(monde).rep[camp] = R.reputation_apres_gain(reputation(monde, camp), k)
+
 static func guerriers(monde, f: String) -> int:
 	return R.guerriers(int(_e(monde).pop.get(f, 0)), _part(f))
 

@@ -39,6 +39,7 @@ func montrer_liste() -> void:
 		ajouter(TC.entrepot % roundi(v.entrepot))
 		_produits(camp)
 		_flotte(camp)
+		_atlantique(camp)
 		_ports(camp)
 	if not _couronne():
 		_couronnes()
@@ -60,6 +61,64 @@ func _produits(camp: String) -> void:
 	for g in gs:
 		var nom: String = TC.manuf if g == "manuf" else String(m[g].nom) if m.has(g) else g
 		ajouter([TC.produit % [nom, roundi(r[g])], TC.produit_aide])
+
+const Atlantique = preload("res://simulation/atlantique.gd")
+const Colonisation = preload("res://simulation/colonisation.gd")
+var escorte := false   # choix du formulaire d'affrètement (pas de l'état du jeu)
+
+func _atlantique(camp: String) -> void:
+	var ps := Commerce.ports_atlantique(monde(), camp)
+	if ps.is_empty():
+		return
+	intertitre(TC.atlantique)
+	var alertes := []
+	for c in Commerce.convois(monde()):
+		if c.camp == camp and c.has("attente"):
+			alertes.append(TC.atl_suspendu % [_lieu(c.vers), maxi(0, Atlantique.ATTENTE - floori(Temps.jour(monde()) - float(c.attente)))])
+	var et := Colonisation.etablissements(monde())
+	for id in et:
+		if et[id].camp == camp and et[id].palier != "ville" and not Colonisation.en_guerre(monde(), id):
+			var b := Colonisation.budget(monde(), id)
+			if float(b.manque) > 0.0:
+				alertes.append(TC.atl_disette % [et[id].nom, ceili(float(b.manque))])
+	for a in alertes.slice(0, 3):
+		ajouter([a, TC.atl_alertes, null, ROUGE])
+	if alertes.size() > 3:
+		ajouter([TC.atl_autres % (alertes.size() - 3), TC.atl_alertes, null, ROUGE])
+	# Les ports qui ont des villages autour d'abord, puis les plus grands.
+	var tri := ps.map(func(id): return [Atlantique.proches(monde(), camp, id).villages.size(), int(Carte.lieu(id).taille), id])
+	tri.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else (a[1] > b[1] if a[1] != b[1] else a[2] < b[2]))
+	for t in tri.slice(0, 3):
+		ajouter([TC.affreter % _lieu(t[2]), TC.affreter_aide, _affreter.bind(t[2])])
+
+func _affreter(vers: String) -> void:
+	var camp := _camp()
+	var loc := Atlantique.proches(monde(), camp, vers)
+	var actifs := 0
+	for id in loc.villages:
+		var a: Dictionary = Colonisation.etablissement(monde(), id).get("atelier", {})
+		actifs += 1 if not a.is_empty() and float(a.fin) > Temps.jour(monde()) else 0
+	var st: float = float(monde().etat.get("commerce", {}).get("stocks", {}).get(vers, {}).get("manuf", 0.0))
+	var de := Commerce.depart_atlantique(monde(), camp, vers)
+	var lignes := [[TC.atl_titre % _lieu(vers), "", null, ROUGE, 20],
+		TC.atl_local % [loc.villages.size(), actifs, ("%.1f" % st).replace(".", ",")]]
+	if de != "":
+		lignes.append(TC.atl_depart % [_lieu(de), Temps.texte_date(Temps.jour(monde()) + 45.0)])
+	lignes.append([TC.atl_escorte_oui if escorte else TC.atl_escorte_non, TC.atl_escorte_aide, _basculer_escorte.bind(vers)])
+	for k in ["secours", "atelier", "foire"]:
+		var d := {"vers": vers, "mission": k, "escorte": escorte}
+		var dv := Commerce.devis_atlantique(monde(), camp, d)
+		var t: String = TC.atl_mission % [Atlantique.MISSIONS[k].nom, int(dv.or)]
+		var aide: String = Atlantique.MISSIONS[k].texte + (TC.atl_stock % int(dv.stock) if int(dv.stock) > 0 else "")
+		if dv.erreur == "":
+			lignes.append([t, aide, _envoyer.bind("commerce_affreter", d)])
+		else:
+			lignes.append([t, dv.erreur, null, Color(ENCRE, 0.45)])
+	ouvrir_detail(lignes)
+
+func _basculer_escorte(vers: String) -> void:
+	escorte = not escorte
+	_affreter(vers)
 
 func _ports(camp: String) -> void:
 	var ps := Commerce.ports(monde(), camp)

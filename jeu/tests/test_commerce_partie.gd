@@ -135,3 +135,39 @@ func test_ordinateur_sans_couronne_jouee() -> void:
 	egal(_ordre(p, "commerce_expedier_seul", "ia:esp", d), "", "L'ordinateur tient l'Espagne :")
 	p.monde.etat.diplomatie.maitres["esp"] = "j1"
 	verifier(_ordre(p, "commerce_expedier_seul", "ia:esp", d) != "", "Refusé quand un joueur la tient")
+# Convoi de l'Atlantique (bloc 153) : devis, refus, départ, livraison aux greniers
+# d'un village fondé près du port, délai de 90 jours.
+func test_convoi_de_l_atlantique() -> void:
+	var p := Partie.new(6)
+	var ports := Commerce.ports_atlantique(p.monde, "fra")
+	verifier(not ports.is_empty(), "Des ports français en Amérique")
+	var vers: String = ports[0]
+	for id in ports:
+		if float(preload("res://simulation/carte.gd").lieu(id).lat) < 45.0:
+			vers = id
+	var l: Dictionary = preload("res://simulation/carte.gd").lieu(vers)
+	p.monde.etat.colonisation.etablissements["et1"] = {"nom": "Village témoin", "x": l.x + 20.0, "y": l.y, "camp": "fra",
+		"ville": vers, "site": "", "port": false, "pop": 200.0, "palier": "village", "grain": 0.0, "famine": true,
+		"exode": false, "jour": 0}
+	var d := {"vers": vers, "mission": "secours", "escorte": true}
+	var dv := Commerce.devis_atlantique(p.monde, "fra", d)
+	egal(dv.or, 26 + 18 + (12 - dv.stock) * 2, "Devis :")
+	egal(_ordre(p, "commerce_affreter", "fra", {"vers": "paris", "mission": "secours", "escorte": false}), Commerce.TEXTES.refus_port, "Paris :")
+	egal(_ordre(p, "commerce_affreter", "fra", {"vers": vers, "mission": "pillage", "escorte": false}), Commerce.Atlantique.TEXTES.indisponible, "Mission inconnue :")
+	if dv.erreur == Commerce.Atlantique.TEXTES.glaces:
+		p.jouer(120 * JOUR)
+	egal(_ordre(p, "commerce_affreter", "fra", d), "", "Affréter :")
+	var c: Array = Commerce.convois(p.monde).filter(func(x): return x.has("charte"))
+	egal(c.size(), 1, "Convoi affrété en mer :")
+	verifier(Commerce.devis_atlantique(p.monde, "fra", d).erreur != "", "Second affrètement refusé")
+	p.jouer((int(c[0].arrivee - Temps.jour(p.monde)) + 2) * JOUR)
+	var v: Dictionary = p.monde.etat.colonisation.etablissements["et1"]
+	verifier(float(v.grain) > 0.0 or Commerce.avis(p.monde, "fra").any(func(a): return a.texte.contains("perdu")),
+		"Vivres livrés au village (ou convoi perdu) : grain %s" % str(v.grain))
+
+func test_atelier_fait_croitre() -> void:
+	var Regles = preload("res://simulation/colonisation_regles.gd")
+	var base := {"terrain": "plaine", "latitude": 40.0, "site": false, "cote": false, "voisins": 0, "famine": false, "atelier": false, "nation": null}
+	var avec := base.duplicate()
+	avec.atelier = true
+	verifier(absf(Regles.taux_croissance(avec) - Regles.taux_croissance(base) - 0.12) < 0.0001, "Ateliers : +12 points")
