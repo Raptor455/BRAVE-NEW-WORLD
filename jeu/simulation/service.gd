@@ -208,6 +208,10 @@ static func base(monde, id: String) -> bool:
 static func _caisse(monde, camp: String) -> float:
 	return monde.DOMAINES["economie"].caisse(monde, camp)
 
+# Hommes qui manquent à un régiment (lu aussi par l'affichage).
+static func manque(u: Dictionary) -> int:
+	return _deficit(u)
+
 static func _deficit(u: Dictionary) -> int:
 	return maxi(0, floori(float(Regles.type_de(u["type"]).get("hommes", 0)) - float(u["hommes"])))
 

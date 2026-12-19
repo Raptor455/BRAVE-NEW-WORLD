@@ -12,15 +12,21 @@ func test_amiens_tombe() -> void:
 	var p := Partie.new(1)
 	var avant: Dictionary = p.monde.vers_dict()
 	var r := LF.resume(p.monde, "fra")
-	egal([r.alertes.size(), r.isoles], [0, 0], "En 1607, ni conflit ni lieu isolé :")
+	var isoles: int = r.isoles
+	egal(r.alertes.size(), 0, "En 1607, aucun conflit :")
 	verifier(r.relies > 400, "Relais reliés : %d" % r.relies)
 	verifier(not r.sensibles.is_empty(), "Des relais à protéger")
 	egal(p.monde.vers_dict(), avant, "État après lecture :")
 	p.monde.etat.carte.proprietaires["amiens"] = "esp"
 	p.monde.tick += 1
 	r = LF.resume(p.monde, "fra")
-	egal(r.alertes, ["amiens"], "Amiens en conflit :")
-	verifier(r.isoles >= 2, "Des lieux isolés derrière Amiens : %d" % r.isoles)
+	egal(r.alertes, [], "Amiens cédée en paix n'est pas un front :")
+	var D = p.monde.DOMAINES["diplomatie"]
+	p.monde.etat.diplomatie.relations[D.cle("fra", "esp")] = "guerre"
+	p.monde.tick += 1
+	r = LF.resume(p.monde, "fra")
+	egal(r.alertes, ["amiens"], "Amiens prise par l'ennemi :")
+	verifier(r.isoles >= isoles + 2, "Des lieux isolés derrière Amiens : %d" % r.isoles)
 	var infos := LF.reseau(p.monde, "fra")
 	verifier(infos["amiens"].priorite >= 2, "Amiens à reconnecter en priorité")
 	verifier(infos["rouen"].relie and infos["rouen"].front, "Rouen reste reliée, sur le front")
@@ -43,4 +49,6 @@ func test_bouton_ligne() -> void:
 	verifier(e.ligne, "Ligne montrée")
 	verifier("ligne_fermer" in e.fiche.actions.map(func(x): return x.cle), "Puis masquée par le même bouton")
 	e.free()
-	verifier(load("res://affichage/calques/45_fronts.gd").new() is Node2D, "Calque des fronts chargé")
+	var c = load("res://affichage/calques/45_fronts.gd").new()
+	verifier(c is Node2D and not c.fronts_montres(), "Calque des fronts chargé, rien à montrer sans écran")
+	c.free()

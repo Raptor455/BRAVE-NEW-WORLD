@@ -44,7 +44,7 @@ const T := {
 	"liaisons_titre": "Armées voisines",
 	"rejoindre": "Rejoindre %s · le corps reprend sa place",
 	"reunir": "Réunir %s · son chef devient second",
-	"mission_titre": "Mission · W",
+	"mission_titre": "Mission du général",
 	"mission_aucune": "Ordres directs. Confier une mission au général :",
 	"mission_en_cours": "%s · %s",
 	"mission_etat": "%s · %s",

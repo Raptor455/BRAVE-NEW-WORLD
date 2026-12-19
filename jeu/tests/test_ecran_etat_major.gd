@@ -55,7 +55,7 @@ func test_ecran_de_sully() -> void:
 	e._ouvrir("regiment", 0)
 	e._ordre("service", {"armee": e.armee, "acte": "exercer", "regiment": 0})
 	e.rafraichir()
-	verifier(_textes(e).contains("˄") or Troupes.armee(p.partie.monde, e.armee).regiments[0].get("xp", 0) == 1.0, "Exercice fait")
+	egal(Troupes.armee(p.partie.monde, e.armee).regiments[0].get("xp", 0), 1.0, "Exercice fait :")
 	e._changer(1)
 	verifier(not e.titre.text.begins_with("Sully"), "Chef suivant")
 	e.free()

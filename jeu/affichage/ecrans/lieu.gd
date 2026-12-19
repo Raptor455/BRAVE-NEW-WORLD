@@ -89,7 +89,9 @@ func rafraichir() -> void:
 	var camp := Lecture.camp_du_joueur(monde, pilote.joueur, pilote.mode)
 	var choisie := str(scene.pions.choisi) if scene != null and scene.get("pions") != null else ""
 	fiche = LL.fiche(monde, pilote.joueur, camp, lieu, choisie)
-	if fiche.get("a_moi", false):
+	if not fiche.get("a_moi", false):
+		ligne = false
+	else:
 		fiche["actions"] = fiche.get("actions", []) + [{"cle": "ligne_fermer" if ligne else "ligne", "refus": ""}]
 	if _texte == null:
 		return

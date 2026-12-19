@@ -49,8 +49,9 @@ func _process(_dt: float) -> void:
 	if terrain == null:
 		return
 	var m = pilote.partie.monde if pilote != null and pilote.get("partie") != null else null
+	var actif := m != null and (fronts_montres() or lieu_montre() != "")
 	var vue := [terrain.centre, terrain.zoom, lieu_montre(), ligne_montree(), fronts_montres(),
-		m.tick if m != null and (fronts_montres() or lieu_montre() != "") else 0]
+		LF.version(m, _camp()) if actif else []]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
@@ -60,7 +61,7 @@ func _p(id: String) -> Vector2:
 	return terrain.ecran(q) if q != Vector2.INF else Vector2.INF
 
 func _draw() -> void:
-	if terrain == null or pilote == null:
+	if terrain == null or pilote == null or not (fronts_montres() or lieu_montre() != ""):
 		return
 	var m = pilote.partie.monde
 	var camp := _camp()

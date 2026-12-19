@@ -18,13 +18,14 @@ static var _cache := {}
 static func pays_du_joueur(monde, joueur: String, mode: String) -> String:
 	return LL.employeur(monde, Lecture.camp_du_joueur(monde, joueur, mode))
 
-# Lieux du pays : ceux de 1607 (pays) et ceux qu'il tient aujourd'hui, sauf les sites à fonder.
+# Lieux du pays : ceux qu'il tient aujourd'hui, et ceux de 1607 qu'un ennemi en guerre
+# occupe (un lieu cédé par traité n'est plus un front). Sans les sites à fonder.
 static func _lieux(monde, camp: String) -> Array:
 	var r := []
+	var D = monde.DOMAINES["diplomatie"]
 	for id in Carte.ids():
-		var l := Carte.lieu(id)
 		var m := Carte.proprietaire(monde, id)
-		if m != "" and (l.get("pays", "") == camp or m == camp):
+		if m == camp or (m != "" and Carte.lieu(id).get("pays", "") == camp and D.en_guerre_de(monde, camp, m)):
 			r.append(id)
 	return r
 
@@ -65,11 +66,17 @@ static func reseau(monde, camp: String) -> Dictionary:
 	for id in infos:
 		infos[id]["ferme"] = fermes.has(id) and not attaques.has(id)
 		infos[id]["attaque"] = attaques.get(id, "")
-	_cache = {"vite": vite, "cle": cle, "infos": infos}
+	_cache = {"vite": vite, "cle": cle, "infos": infos, "coupures": _coupures(infos)}
 	return infos
 
+# Clé du dernier calcul (jour et maîtres) : le calque ne redessine que si elle change.
+static func version(monde, camp: String) -> Array:
+	reseau(monde, camp)
+	return _cache.get("cle", [])
+
 static func _empreinte(monde) -> int:
-	return hash([monde.etat["carte"]["proprietaires"], monde.etat.get("sieges", {}).get("places", {}).keys()])
+	return hash([monde.etat["carte"]["proprietaires"], monde.etat.get("sieges", {}).get("places", {}).keys(),
+		monde.etat["diplomatie"]["relations"]])
 
 # Ce que montre le volet : alertes (occupés, assiégés, par priorité), relais
 # sensibles (par lieux exposés), lieux coupés, et les comptes.
@@ -78,8 +85,6 @@ static func resume(monde, camp: String) -> Dictionary:
 	var r := {"alertes": [], "sensibles": [], "coupes": [], "relies": 0, "isoles": 0}
 	for id in infos:
 		var d: Dictionary = infos[id]
-		if Carte.lieu(id).get("pays", "") != camp:
-			continue
 		if d.ferme or d.attaque != "":
 			r.alertes.append(id)
 		elif d.relie:
@@ -95,7 +100,10 @@ static func resume(monde, camp: String) -> Dictionary:
 
 # Paires de lieux voisins de part et d'autre d'un front (l'un fermé, l'autre non).
 static func coupures(monde, camp: String) -> Array:
-	var infos := reseau(monde, camp)
+	reseau(monde, camp)
+	return _cache.get("coupures", [])
+
+static func _coupures(infos: Dictionary) -> Array:
 	var r := []
 	for id in infos:
 		var d: Dictionary = infos[id]

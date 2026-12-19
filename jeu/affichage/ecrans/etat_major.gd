@@ -26,13 +26,21 @@ var onglet := "regiments"
 const ONGLETS := ["regiments", "officiers", "transferts", "recruter", "missions", "service"]
 
 func construire() -> void:
+	# Deux rangées de trois onglets, comme les rubriques de la V250.
+	var grille := GridContainer.new()
+	grille.columns = 3
+	grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grille.add_theme_constant_override("h_separation", 6)
+	grille.add_theme_constant_override("v_separation", 6)
+	onglets.add_child(grille)
 	for o in ONGLETS:
-		var b := bouton(o, E["onglet_" + o], E["onglet_" + o + "_aide"], Vector2(0, 34), choisir.bind(o))
-		b.add_theme_font_size_override("font_size", 13)
+		var b := bouton(o, E["onglet_" + o], E["onglet_" + o + "_aide"], Vector2(0, 30), choisir.bind(o))
+		b.add_theme_font_size_override("font_size", 14)
+		b.clip_text = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.toggle_mode = true
 		b.button_pressed = o == onglet
-		onglets.add_child(b)
+		grille.add_child(b)
 	actes.add_child(bouton("precedent", E.precedent, E.precedent_aide, Vector2(48, 36), _changer.bind(-1)))
 	actes.add_child(bouton("suivant", E.suivant, E.suivant_aide, Vector2(48, 36), _changer.bind(1)))
 
@@ -227,9 +235,9 @@ func _detail_levee(ville: String, nom: String) -> Array:
 	return lignes
 
 func _mission(m) -> void:
-	intertitre(E.mission_titre)
 	var mi := Missions.mission(m, armee)
 	_fronts(m, mi.is_empty())
+	intertitre(E.mission_titre)
 	if not mi.is_empty():
 		ajouter(E.mission_en_cours % [Missions.NOMS.get(mi.action, mi.action), mi.region])
 		ajouter([E.mission_etat % [mi.etat, Lecture.lieu(mi.cible).get("nom", mi.raison)], "", null, OR, 17])
@@ -267,7 +275,7 @@ func _fronts(m, libre: bool) -> void:
 const VERT_FRONT := Color("83e4cb")
 
 func _voir(id: String) -> void:
-	var sc = get_parent().get_parent() if get_parent() != null else null
+	var sc = get_tree().current_scene if is_inside_tree() else null
 	var q := LL.position(id)
 	if sc != null and sc.get("terrain") != null and q != Vector2.INF:
 		sc.terrain.situer(q, maxf(sc.terrain.zoom, 6.0))
@@ -300,7 +308,7 @@ func _service(m, a: Dictionary) -> void:
 	intertitre(E.reserve_titre)
 	var manque := 0
 	for u in a.regiments:
-		manque += Service._deficit(u)
+		manque += Service.manque(u)
 	ajouter([E.reserve % [int(Service.politique(m, a.camp).get("reserve", 0)), Service.plafond(m), manque],
 		E.reserve_aide % (Service.RENFORT_PAR_RANG * Service.rang(m))])
 	ajouter([E.mobiliser % Service.PRIX_MOBILISER, "", o.call({"acte": "mobiliser"})])
