@@ -312,22 +312,36 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 	for a in ch:
 		for b in ch:
 			allie[a + "|" + b] = _allies(relations, a, b)
+	# Copies locales du bien g (tableaux typés), recopiées dans les villes à la fin.
+	var stock := PackedInt32Array()
+	var besoin := PackedInt32Array()
+	var cible := PackedInt32Array()
+	var cap := PackedInt32Array()
+	var vendu := PackedInt32Array()
+	var recu := PackedInt32Array()
+	var cout := PackedInt32Array()      # prix du vendeur, refait après chaque vente
+	for v in V:
+		stock.append(v.stock[g])
+		besoin.append(v.besoin[g])
+		cible.append(v.besoin[g] + v.cible[g])
+		cap.append(v.capacite[g])
+		vendu.append(v.vendu[g])
+		recu.append(v.recu[g])
+		cout.append(prix(g, v.stock[g] - v.besoin[g], v.besoin[g]))
 	var vendeurs := []
 	var clients := []
 	for i in m:
-		var v: Dictionary = V[i]
-		if v.sousSiege:
+		if V[i].sousSiege:
 			continue
-		var c: int = v.besoin[g] + v.cible[g]
-		if v.stock[g] > c:
+		if stock[i] > cible[i]:
 			vendeurs.append(i)
-		elif v.stock[g] < c:
+		elif stock[i] < cible[i]:
 			clients.append(i)
 	# Les besoins du mois passent avant les réserves ; la priorité royale départage.
 	var rang := {}
 	for i in clients:
 		var v: Dictionary = V[i]
-		rang[i] = float(v.stock[g]) / v.besoin[g] - (0.6 if ch[v.side].priorite == v.id else 0.0)
+		rang[i] = float(stock[i]) / besoin[i] - (0.6 if ch[v.side].priorite == v.id else 0.0)
 	clients.sort_custom(func(a, b): return rang[a] < rang[b] or (rang[a] == rang[b] and a < b))
 	for phase in [0, 2]:
 		var vital: bool = phase == 0
@@ -335,40 +349,41 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 			var v: Dictionary = V[i]
 			var c: Dictionary = ch[v.side]
 			var im: int = i * m
-			var reste: int = mini(v.capacite[g] - v.recu[g], (v.besoin[g] if vital else v.besoin[g] + v.cible[g]) - v.stock[g])
+			var reste: int = mini(cap[i] - recu[i], (besoin[i] if vital else cible[i]) - stock[i])
 			if reste <= 0:
 				continue
 			var plafond := 0.0
 			if not vital:
-				plafond = prix(g, v.stock[g] - v.besoin[g], v.besoin[g]) * (1.38 if c.edit == "reserve" and g == 0 else 1.0)
+				plafond = prix(g, stock[i] - besoin[i], besoin[i]) * (1.38 if c.edit == "reserve" and g == 0 else 1.0)
 			var options := []
 			for j in vendeurs:
-				var u: Dictionary = V[j]
 				var d: float = D[im + j]
-				var externe: bool = u.side != v.side
-				if u.stock[g] <= u.besoin[g] + u.cible[g] or is_inf(d):
+				if stock[j] <= cible[j] or is_inf(d):
 					continue
+				var u: Dictionary = V[j]
+				var externe: bool = u.side != v.side
 				var mode: String = ch[u.side].edit
 				if externe and g == 0 and mode == "reserve":
 					continue
-				var cout := prix(g, u.stock[g] - u.besoin[g], u.besoin[g])
 				var frais := 1 + minf(0.6, d / 3000) + ((0.04 if allie[u.side + "|" + v.side] else 0.14) if externe else 0.0)
-				var offre := arrondi(cout * frais)
+				var offre := arrondi(cout[j] * frais)
 				if not vital and offre > plafond:
 					continue
-				options.append({"j": j, "offre": offre, "note": offre * (0.83 if externe and mode == "foire" else 1.0)})
-			options.sort_custom(func(a, b): return a.note < b.note or (a.note == b.note and a.j < b.j))
+				options.append([offre * (0.83 if externe and mode == "foire" else 1.0), j, offre])
+			options.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 			for o in options:
-				var u: Dictionary = V[o.j]
-				var q: int = mini(reste, mini(u.stock[g] - (u.besoin[g] + u.cible[g]), u.capacite[g] - u.vendu[g]))
+				var j: int = o[1]
+				var q: int = mini(reste, mini(stock[j] - cible[j], cap[j] - vendu[j]))
 				if q <= 0:
 					continue
-				v.stock[g] += q
-				v.recu[g] += q
-				u.stock[g] -= q
-				u.vendu[g] += q
+				var u: Dictionary = V[j]
+				stock[i] += q
+				recu[i] += q
+				stock[j] -= q
+				vendu[j] += q
+				cout[j] = prix(g, stock[j] - besoin[j], besoin[j])
 				reste -= q
-				var montant: float = q * o.offre / 1000.0
+				var montant: float = q * o[2] / 1000.0
 				if u.side != v.side:
 					var pa: Dictionary = R.pays[u.side]
 					var pb: Dictionary = R.pays[v.side]
@@ -378,9 +393,14 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 					pb.droits += montant * 0.04
 				if g == 0 and c.edit == "reserve":
 					R.pays[v.side].aide += montant * 0.32
-				R.liens.append([u.id, v.id, g, q, o.offre, M[im + o.j]])
+				R.liens.append([u.id, v.id, g, q, o[2], M[im + j]])
 				if reste == 0:
 					break
+	for i in m:
+		var v: Dictionary = V[i]
+		v.stock[g] = stock[i]
+		v.vendu[g] = vendu[i]
+		v.recu[g] = recu[i]
 
 # Règlement d'un mois clos au jour donné. villes : liste de villes (voir en tête),
 # avant : registre du mois précédent ({} au départ), puissances : couronnes qui ont un marché.
