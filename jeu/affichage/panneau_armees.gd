@@ -6,7 +6,7 @@ extends Control
 # Il ne lit que ce qu'on lui montre et n'agit que par ses deux signaux.
 
 signal choisir(id: String)
-signal action(nom: String)   # confirmer, annuler, forcee, halte, suivre, etat, pause, page
+signal action(nom: String)   # confirmer, annuler, variante, forcee, halte, suivre, revue, pause, page
 
 const T = preload("res://affichage/textes_ordres.gd").T
 const Interface = preload("res://affichage/interface.gd")
@@ -165,9 +165,13 @@ func _figurine(a: Dictionary, pied: Vector2, largeur: float, ombre := Vector2.IN
 	draw_texture_rect_region(im, Rect2(pied.x - largeur * 0.5, pied.y - largeur * 0.9, largeur, largeur), Rect2(16 * 160, 0, 160, 160))
 	return true
 
-# Bandeau « Ordre de marche » : où, combien de temps, dans quel état on arrive.
+# Bandeau « Ordre de marche » (etat_major.gd:571-618) : où, à vol d'oiseau, puis une
+# ligne par itinéraire (direct ou « Via X », et la variante à comparer) avec distance,
+# durée, arrivée, fatigue en barre et vivres ; hors de ses terres, l'avertissement.
 func _ordre(police: Font, a: Dictionary) -> void:
-	var r := Rect2(416, BAS - 216, 760, 216)
+	var avec: bool = projet.has("comparaison")
+	var h := 300.0 if not projet.flotte else 216.0
+	var r := Rect2(416, BAS - h, 760, h)
 	_cadre(r, "fond_ordre")
 	# La figurine du chef, comme l'ancien bandeau ; la voile pour une flotte.
 	if not _figurine(a, r.position + Vector2(44, 66), 58.0):
@@ -178,25 +182,50 @@ func _ordre(police: Font, a: Dictionary) -> void:
 	if not projet.flotte:
 		_bouton(police, Rect2(r.end.x - 252, r.position.y + 18, 234, 40), "forcee",
 			T.forcee if projet.forcee else T.normale, projet.forcee)
-	var x := [r.position.x + 30, r.position.x + 150, r.position.x + 250, r.position.x + 450, r.position.x + 580]
-	var f: int = projet.fatigue
-	var valeurs := [T.km % _decimal(projet.km), T.duree % _decimal(projet.jours), projet.arrivee,
-		T.fatigue % f if f >= 0 else T.sans_objet, T.jours % projet.vivres if not projet.flotte else T.sans_objet]
-	var tons := [IVOIRE, IVOIRE, PALE, ROUGE if f > 70 else (OR if f >= 45 else MENTHE),
-		ROUGE if projet.vivres < 0 and not projet.flotte else MENTHE]
-	var ligne := Rect2(r.position.x + 18, r.position.y + 96, r.size.x - 36, 34)
-	draw_rect(ligne, MER)
-	draw_rect(ligne, OR, false, 1.0)
-	# Une flotte n'a ni fatigue ni vivres de marche : trois colonnes seulement.
-	for i in (3 if projet.flotte else 5):
-		_mot(police, Vector2(x[i], r.position.y + 88), T.colonnes[i], 11, PALE)
-		_mot(police, Vector2(x[i], r.position.y + 119), valeurs[i], 16, tons[i])
-	if not projet.flotte:
-		_mot(police, Vector2(r.position.x + 30, r.position.y + 150), T.col_ferme if projet.ferme else T.note, 13,
-			ROUGE if projet.ferme else PALE)
-	_bouton(police, Rect2(r.position.x + 18, r.end.y - 54, 200, 42), "annuler", T.annuler, false)
-	_bouton(police, Rect2(r.position.x + 228, r.end.y - 54, r.size.x - 246, 42), "confirmer",
-		T.confirmer_route if projet.flotte else T.confirmer, true)
+		var note: String = T.vol_oiseau % _decimal(projet.get("ligne", projet.km)) + "     ·     " + \
+			(T.ralentie if projet.get("lente", false) else (T.col_ferme if projet.ferme else T.note))
+		_mot(police, r.position + Vector2(30, 92), note, 14, OR if projet.get("lente", false) else (ROUGE if projet.ferme else PALE))
+	var y0 := r.position.y + (124.0 if not projet.flotte else 96.0)
+	var x := [r.position.x + 50, r.position.x + 225, r.position.x + 320, r.position.x + 400, r.position.x + 560, r.position.x + 660]
+	var n := 6 if not projet.flotte else 4
+	var titres: Array = T.colonnes if not projet.flotte else T.colonnes_mer
+	for i in n:
+		_mot(police, Vector2(x[i], y0), titres[i], 11, PALE)
+	for j in (2 if avec else 1):
+		var plan: Dictionary = projet.comparaison if j else projet
+		var ligne := Rect2(r.position.x + 30, y0 + 10 + 46 * j, r.size.x - 60, 40)
+		if j:
+			zones["variante"] = ligne
+		draw_rect(ligne, MER if not j or _survol == "variante" else NUIT)
+		draw_rect(ligne, OR if not j else TRAIT, false, 1.0)
+		var yt := ligne.position.y + 26
+		if not projet.flotte:
+			draw_circle(Vector2(ligne.position.x + 12, ligne.position.y + 20), 6, MENTHE if not j else OR, not j, -1.0 if not j else 1.3, true)
+		var via: String = T.via % plan.via_nom if str(plan.get("via", "")) != "" else T.direct
+		var f: int = plan.get("fatigue", -1)
+		var ton := ROUGE if f > 70 else (OR if f >= 45 else MENTHE)
+		var valeurs := [via, T.km % _decimal(plan.km), T.duree % _decimal(plan.jours), plan.arrivee,
+			T.fatigue % f, T.jours % plan.vivres] if not projet.flotte else [T.direct, T.km % _decimal(plan.km),
+			T.duree % _decimal(plan.jours), plan.arrivee]
+		for i in n:
+			if i == 4 and not projet.flotte:
+				_mot(police, Vector2(x[i], yt - 4), valeurs[i], 14, ton)
+				draw_rect(Rect2(x[i], yt + 3, 61, 3), Color("536665"))
+				draw_rect(Rect2(x[i], yt + 3, 0.61 * clampf(f, 0, 100), 3), ton)
+			else:
+				_mot(police, Vector2(x[i], yt), valeurs[i], 15, (IVOIRE if not j else PALE) if i < 4 else
+					(MENTHE if plan.vivres >= 0 else ROUGE), 170 if i == 0 else -1.0)
+	if projet.get("etranger", false):
+		var risque: String = projet.pays + "   ·   " + (T.ennemi if projet.hostile else T.risque)
+		_mot(police, Vector2(r.position.x + 30, r.end.y - 66), risque, 15, ROUGE)
+	var bas := Rect2(r.position.x + 18, r.end.y - 54, 200, 42)
+	_bouton(police, bas, "annuler", T.annuler, false)
+	var x2 := bas.end.x + 10
+	if avec:
+		_bouton(police, Rect2(x2, bas.position.y, 180, 42), "variante", T.permuter, false)
+		x2 += 190
+	var confirmer: String = T.confirmer_route if projet.flotte else (T.confirmer_risque if etat.get("avertissement", false) else T.confirmer)
+	_bouton(police, Rect2(x2, bas.position.y, r.end.x - 18 - x2, 42), "confirmer", confirmer, true)
 
 # Sans projet : rappel du geste (où va l'armée), puis ses ordres directs, comme
 # l'ancien bandeau (etat_major.gd) : Suivre, État ; en marche, Halte, allure et Pause.
@@ -227,7 +256,7 @@ func ordres_directs(a: Dictionary) -> Array:
 	var forcee := bool(etat.get("forcee", false))
 	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false)), 110.0]]
 	if a.genre == "armee":
-		boutons.append(["etat", T.etat, forcee, 100.0])
+		boutons.append(["revue", T.etat, forcee, 100.0])
 	if a.get("marche", false):
 		if a.genre == "armee":
 			boutons.append(["halte", T.halte, false, 100.0])

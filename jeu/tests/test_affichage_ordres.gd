@@ -147,17 +147,57 @@ func test_liste_et_bandeau_v250() -> void:
 	egal(c.terrain.zoom, 3.0, "Premier clic : carte centrée au zoom 3 au moins :")
 	verifier(c.terrain.centre.distance_to(Ordres.position(e.p.partie.monde, a.id)) < 1e-3, "Premier clic : carte centrée sur l'armée")
 	c.choisir_dans_liste(a.id)
-	egal(c.scene.ouverts, ["armees"], "Second clic : l'état de l'armée s'ouvre :")
+	egal(c.scene.ouverts, ["armees"], "Second clic : la fiche de l'armée s'ouvre :")
 	var p := Panneau.new()
 	egal(p.consigne(a), "Compagnie de Picardie   ·   Clic droit sur la carte pour préparer un trajet", "Consigne à l'arrêt :")
-	egal(p.ordres_directs(a).map(func(b): return b[0]), ["suivre", "etat"], "À l'arrêt : Suivre et État :")
+	egal(p.ordres_directs(a).map(func(b): return b[0]), ["suivre", "revue"], "À l'arrêt : Suivre et État :")
 	var marche := a.merged({"marche": true, "vers": "Paris"}, true)
 	egal(p.consigne(marche), "Vers Paris   ·   Clic droit pour changer de cap", "Consigne en marche :")
-	egal(p.ordres_directs(marche).map(func(b): return b[0]), ["suivre", "etat", "halte", "forcee", "pause"], "En marche : Halte, allure et Pause :")
+	egal(p.ordres_directs(marche).map(func(b): return b[0]), ["suivre", "revue", "halte", "forcee", "pause"], "En marche : Halte, allure et Pause :")
 	p.etat = {"pause": true, "forcee": true}
 	var b: Array = p.ordres_directs(marche)
 	egal([b[1][2], b[4][1]], [true, "Reprendre  ·  Espace"], "État allumé en marche forcée, Reprendre en pause :")
 	p.free()
+	c.scene.pions.free()
+	c.panneau.free()
+	c.free()
+
+# Bandeau V250 (O1) : pause à la préparation, second itinéraire par une ville du pays
+# (Tab permute), frontière confirmée deux fois.
+func test_variante_et_frontiere() -> void:
+	var e := _partie()
+	var p: Pilote = e.p
+	p.partie.monde.etat.diplomatie.maitres["fra"] = p.joueur
+	p.mode = "couronne"
+	e.camp = "fra"
+	var c := _calque(e)
+	c._liste = Ordres.liste(p.partie.monde, "fra")
+	var sully: String = Lecture.armees_du_camp(p.partie.monde, "fra").filter(func(a): return not a.place)[0].id
+	c.scene.pions.choisir(sully)
+	if not p.horloge.en_pause:
+		p.basculer_pause()
+	p.basculer_pause()
+	c.proposer(sully, Lecture.lieu("lyon").p)
+	verifier(p.horloge.en_pause, "Préparer un trajet met le jeu en pause")
+	verifier(c.projet.has("comparaison"), "Second itinéraire proposé")
+	verifier(c.projet.ligne > 0 and c.projet.ligne < c.projet.km, "Distance à vol d'oiseau plus courte que la route")
+	var via: String = c.projet.comparaison.via
+	verifier(via != "", "La variante passe par une ville")
+	c.agir("variante")
+	egal(c.projet.via, via, "Tab : la variante devient le trajet :")
+	egal(c.projet.comparaison.via, "", "et le trajet direct la comparaison :")
+	c.agir("confirmer")
+	egal(Marche.armee(p.partie.monde, sully).etapes.is_empty(), false, "En marche par l'étape")
+	c.agir("annuler")
+	c.proposer(sully, Lecture.lieu("lille").p)
+	verifier(c.projet.get("etranger", false), "Lille est hors du royaume")
+	c.agir("confirmer")
+	verifier(c.avertissement and not c.projet.is_empty(), "Première Entrée : avertissement")
+	c.proposer(sully, Lecture.lieu("lille").p)
+	verifier(not c.avertissement, "Nouvelle cible : l'avertissement repart de zéro")
+	c.agir("confirmer")
+	c.agir("confirmer")
+	egal(Marche.destination(p.partie.monde, sully), "lille", "Seconde Entrée : en marche vers Lille :")
 	c.scene.pions.free()
 	c.panneau.free()
 	c.free()

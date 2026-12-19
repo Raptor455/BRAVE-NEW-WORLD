@@ -29,6 +29,10 @@ const TEXTES := {
 	"donativum": "%s : une prime de %d or apaise les mutins (moral +20).",
 	"decimation": "%s : on fait un exemple, les meneurs sont passés par les armes devant la troupe. La peur rétablit l'ordre (−10 %% d'hommes, moral +15).",
 	"dissoute": "%s s'est dissoute.",
+	"conges_ville": "Les congés se donnent dans une ville amie",
+	"conges_deja": "Des congés ont déjà été accordés ce mois-ci",
+	"conges_inutiles": "L'armée est reposée",
+	"or": "Pas assez d'or : %d or",
 }
 
 
@@ -189,7 +193,7 @@ static func repli(moral: float, regiments: Array, prudent := false) -> Dictionar
 		var h0: float = float(u["hommes"])
 		var h := h0 * 0.92
 		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": minf(h0, h / 0.92 * 0.97) if prudent else h})
+			r.append(_avec_hommes(u, minf(h0, h / 0.92 * 0.97) if prudent else h))
 	var m := maxf(0.0, moral - 8.0)
 	if m < 30.0:
 		r = _dissoudre(r, 0.95)
@@ -262,5 +266,11 @@ static func _dissoudre(regiments: Array, k: float) -> Array:
 	for u in regiments:
 		var h: float = float(u["hommes"]) * k
 		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": h})
+			r.append(_avec_hommes(u, h))
 	return r
+
+# Copie du régiment avec d'autres effectifs : corps, garde, expérience et livret suivent.
+static func _avec_hommes(u: Dictionary, h: float) -> Dictionary:
+	var c := u.duplicate(true)
+	c["hommes"] = h
+	return c

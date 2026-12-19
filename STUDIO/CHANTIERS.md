@@ -4,6 +4,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
+| P1 · Départ, mode pays, barres d'outils (parité V250) | `jeu/affichage/ecrans/depart.*`, `textes_depart.gd`, `simulation/depart.gd` ; tient `pilote.gd`, `interface.gd`, `scene_partie.gd`, `simulation/monde.gd`, `project.godot` pendant la vague Parité | `claude/project-thread-x7hkqw` | Claude | en cours |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
 | D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |
@@ -37,12 +38,13 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | AF-10 · Ambiance de la carte | `jeu/affichage/calques/35_ambiance.gd`, `lecture_ambiance.gd`, `jeu/simulation/exploration.gd`, `test_exploration.gd`, `test_affichage_ambiance.gd` | `claude/project-thread-w61b31` | Claude | en relecture |
 | Parité E1 · État-major, généraux, missions | `jeu/simulation/generaux.gd`, `jeu/donnees/etat_major/`, généraux et corps dans `troupes.gd`, `commandes/ia.gd` (missions), `affichage/ecrans/etat_major.*`, `affichage/portraits.gd`, calque des fronts | `claude/project-thread-9tx9uj` | Claude | en cours |
 | AF-4 suite · Clic droit vers un point libre (avec AF-3) | `jeu/affichage/lecture_ordres.gd`, `calques/60_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `jeu/tests/test_affichage_ordres.gd` | `claude/project-thread-ovaz2o` | Claude | en cours |
-| Parité V2 · Villes fidèles et survol | `jeu/affichage/calques/20_villes.gd`, `jeu/affichage/lecture_lieux.gd`, `jeu/tests/test_affichage_villes.gd` | `claude/project-thread-o6hao4` | Claude | en fusion |
 | O1 · Ordres d'armée complets (parité V250) | `simulation/troupes.gd` (commande_par, congés, avec V2-Tr), `calques/60_ordres.gd`, `lecture_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `lecture_lieu.gd`, `ecrans/lieu.gd`, `ecrans/armees.*`, `revue_regiments.gd` | `claude/project-thread-64osxo` | Claude | en cours |
 | K1 · Compagnie qui agit, camp et famille | `jeu/affichage/ecrans/compagnie*.gd`, `jeu/simulation/compagnie.gd`, `camp.gd`, leurs commandes et tests | `claude/project-thread-lmyuc9` | Claude | en cours |
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
 | A2 · Pions et liste fidèles (parité V250) | `jeu/affichage/calques/40_armees.gd`, `lecture_armees.gd`, `panneau_armees.gd`, `calques/60_ordres.gd`, `lecture_ordres.gd`, `textes_ordres.gd`, `ecrans/armees.gd` | `claude/project-thread-wymjzb` | Claude | en relecture |
+| A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | C1 · Carte vivante et outils (parité V250) | `jeu/affichage/calques/25_frontieres.gd`, `lecture_frontieres.gd`, `calques/30_pays.gd`, `calques/80_outils.gd`, `ecrans/vues.*`, `ecrans/atlas.*`, calques 15_position et 70_etapes | `claude/project-thread-2ubbvf` | Claude | en cours |
+| Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 
