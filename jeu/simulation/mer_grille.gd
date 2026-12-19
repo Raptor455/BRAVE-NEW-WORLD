@@ -89,7 +89,14 @@ static func ports() -> Array:
 # Mouillage d'un port : [x, y] de sa case de mer, [] si le port n'en a pas.
 static func mouillage(port: String) -> Array:
 	_charger()
-	return centre(int(_mouillages[port])) if _mouillages.has(port) else []
+	if _mouillages.has(port):
+		return centre(int(_mouillages[port]))
+	# Port né en cours de partie (bourg colonial promu, carte.gd) : la case de mer à 12 km au plus.
+	var l: Dictionary = load("res://simulation/carte.gd").lieu(port)
+	if l.get("nouveau", false) and l.get("port", false):
+		var k := mer_proche(float(l.x), float(l.y), 12.0)
+		return centre(k) if k >= 0 else []
+	return []
 
 # Case de mer la plus proche d'un point (au plus rayon km), -1 sinon.
 static func mer_proche(x: float, y: float, rayon := 60.0) -> int:

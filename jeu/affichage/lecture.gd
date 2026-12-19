@@ -48,7 +48,13 @@ static func lieux() -> Dictionary:
 	return _lieux
 
 static func lieu(id: String) -> Dictionary:
-	return lieux().get(id, {})
+	var l: Dictionary = lieux().get(id, {})
+	if l.is_empty():
+		# ville née en cours de partie (bourg colonial promu, carte.gd)
+		var c := Carte.lieu(id)
+		if c.get("nouveau", false):
+			return {"nom": c.nom, "p": vers_carte(float(c.lon), float(c.lat))}
+	return l
 
 # Compagnies du monde : id -> fiche (nom, couleurs, lieu, joueur…), tenues par
 # le domaine compagnie (etat.compagnie).

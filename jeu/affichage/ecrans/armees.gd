@@ -56,6 +56,10 @@ func _flottes(camp: String, armees: Array) -> void:
 	if camp != "" and not Lecture.chantiers_proches(monde(), camp).is_empty():
 		ajouter([TV.armer_titre, "", _ouvrir_armer.bind(camp)])
 
+# Fiche d'une flotte (bouton « Escadres » de la barre de la flotte).
+func ouvrir_flotte(id: String) -> void:
+	_ouvrir_flotte(id)
+
 func _ouvrir_flotte(id: String) -> void:
 	var m = monde()
 	var f: Dictionary = Mer.flotte(m, id)
@@ -78,8 +82,12 @@ func _ouvrir_flotte(id: String) -> void:
 	ouvrir_detail(lignes + fiche.slice(1 + FicheFlotte.ENTETE))
 
 func _ouvrir_armer(camp: String) -> void:
+	ouvrir_chantier(Lecture.chantiers_proches(monde(), camp, 1))
+
+# Chantier d'un ou plusieurs ports : armer des navires (bouton « Chantier » de la flotte).
+func ouvrir_chantier(ports: Array) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
-	for port in Lecture.chantiers_proches(monde(), camp, 1):
+	for port in ports:
 		for k in ARMER:
 			var d := {"port": port, "navires": {k: 1}}
 			lignes.append([TV.armer % [ARMER[k], Lecture.lieu(port).nom, Mer.prix(d.navires)], "", _ordre.bind("mer_acheter", d)])
