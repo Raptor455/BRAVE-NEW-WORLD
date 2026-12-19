@@ -12,9 +12,12 @@ const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const T = preload("res://affichage/textes_ordres.gd").T
+const Armees = preload("res://affichage/lecture_armees.gd")
 
 # Armées de campagne puis flottes du camp :
-# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord}] (vivres -1 : inconnu).
+# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord, planche, marche, chef, pays}] (vivres -1 : inconnu ;
+# planche : la figurine du premier rang, préfixe compris, comme sur la carte ;
+# chef : le général, ou le capitaine d'une compagnie, dont le bandeau montre le portrait).
 static func liste(monde, camp: String) -> Array:
 	var r := []
 	if camp == "":
@@ -27,12 +30,15 @@ static func liste(monde, camp: String) -> Array:
 		var vers: String = a.vers if a.vers != "" or not Marche.en_marche(monde, a.id) else T.la_campagne
 		r.append({"id": a.id, "genre": "armee", "nom": str(compagnie.get("nom", a.nom)),
 			"hommes": a.hommes, "ou": a.ou, "vers": vers, "detail": T.regiments % a.regiments.size(),
-			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1]})
+			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1],
+			"planche": str(Armees.PREFIXES.get(camp, "emp-")) + str(Armees.rangs(a.regiments)[0]),
+			"marche": Marche.en_marche(monde, a.id), "pays": camp,
+			"chef": str(compagnie.get("capitaine", "")) if not compagnie.is_empty() else (a.general if a.general != "" else a.nom)})
 	for f in Lecture.flottes(monde):
 		if f.camp == camp:
 			r.append({"id": f.id, "genre": "flotte", "nom": f.nom, "hommes": f.troupes,
 				"ou": f.port, "vers": f.vers, "detail": T.navires % f.navires, "vivres": -1,
-				"fond": f.fond, "bord": f.bord})
+				"fond": f.fond, "bord": f.bord, "planche": "", "marche": not f.get("chemin", []).is_empty()})
 	return r
 
 static func est_flotte(monde, id: String) -> bool:
@@ -81,7 +87,11 @@ static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, 
 		r.jours = float(a.jours)
 		var f := Mer.flotte(monde, id)
 		var cible: Array = Mer.Grille.mouillage(but.port) if but.has("port") else [but.x, but.y]
-		for q in Mer.Grille.trajet(f.x, f.y, cible[0], cible[1]):
+		# Marges du large seulement : en cabotage, l'eau se renouvelle le long des côtes.
+		if f.mode == "large":
+			r.marge = int(a.marge_cale) if a.cale else int(a.marge_eau)
+			r.marge_vivres = int(a.marge_vivres)
+		for q in Mer.Grille.trajet(f.x, f.y, cible[0], cible[1], f.mode == "cote"):
 			points.append(Lecture.depuis_km(q[0], q[1]))
 	else:
 		# Une ville sous le clic est visée ; sinon le point libre de la carte (km).

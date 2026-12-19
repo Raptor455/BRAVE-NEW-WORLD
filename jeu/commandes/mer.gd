@@ -12,4 +12,11 @@ const TYPES := {
 	"mer_poursuivre": preload("res://commandes/mer/poursuivre.gd"),
 	"mer_rencontre": preload("res://commandes/mer/rencontre.gd"),
 	"mer_reparer": preload("res://commandes/mer/reparer.gd"),
+	"mer_halte": preload("res://commandes/mer/halte.gd"),
+	"mer_mode": preload("res://commandes/mer/mode.gd"),
+	"mer_separer": preload("res://commandes/mer/separer.gd"),
+	"mer_reunir": preload("res://commandes/mer/reunir.gd"),
+	"mer_suivre": preload("res://commandes/mer/suivre.gd"),
+	"mer_abri": preload("res://commandes/mer/abri.gd"),
+	"mer_mission": preload("res://commandes/mer/mission.gd"),
 }

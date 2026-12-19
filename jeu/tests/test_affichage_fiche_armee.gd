@@ -14,7 +14,6 @@ func _france() -> Pilote:
 	var p := Pilote.new(1607)
 	p.demarrer()
 	p.partie.monde.etat.diplomatie.maitres["fra"] = p.joueur
-	p.mode = "couronne"
 	return p
 
 func _armee(p: Pilote) -> String:

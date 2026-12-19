@@ -1,0 +1,332 @@
+{
+ "version": 1,
+ "sources": [
+  "src/campagne/121-colonisation-villages.part (CO_NOMS)",
+  "src/campagne/124-colonisation-exploration.part (CO_DECOUV)"
+ ],
+ "noms": {
+  "fra": [
+   "Beauport",
+   "Charlesbourg",
+   "Sillery",
+   "Lachine",
+   "Boucherville",
+   "Sorel",
+   "Chambly",
+   "Repentigny",
+   "Batiscan",
+   "Champlain",
+   "Lévis",
+   "Beaupré",
+   "Saint-Ours",
+   "Verchères",
+   "Contrecœur",
+   "Lotbinière",
+   "Kamouraska",
+   "Bécancour",
+   "Nicolet",
+   "Longueuil",
+   "Saint-Sulpice",
+   "Lavaltrie",
+   "Berthier",
+   "Maskinongé",
+   "Yamachiche",
+   "Portneuf",
+   "Deschambault",
+   "Saint-Augustin",
+   "Sainte-Anne",
+   "Saint-Joachim"
+  ],
+  "ang": [
+   "Hampton",
+   "Dorchester",
+   "Windsor",
+   "Wethersfield",
+   "Newport",
+   "Ipswich",
+   "Concord",
+   "Springfield",
+   "Stamford",
+   "Greenwich",
+   "Henrico",
+   "Charles City",
+   "Elizabeth City",
+   "Warwick",
+   "Exeter",
+   "Dover",
+   "Newbury",
+   "Andover",
+   "Medford",
+   "Cambridge",
+   "Duxbury",
+   "Marshfield",
+   "Barnstable",
+   "Yarmouth",
+   "Roxbury",
+   "Watertown",
+   "Sudbury",
+   "Dedham",
+   "Lynn",
+   "Hingham"
+  ],
+  "hol": [
+   "Breuckelen",
+   "Haarlem",
+   "Vlissingen",
+   "Wiltwijck",
+   "Schenectade",
+   "Bergen",
+   "Midwout",
+   "Amersfoort",
+   "Rensselaerswijck",
+   "Pavonia",
+   "Swaanendael",
+   "Esopus",
+   "Nieuw-Utrecht",
+   "Boswijck",
+   "Hoboken"
+  ],
+  "esp": [
+   "San Mateo",
+   "Santa Elena",
+   "San Miguel",
+   "Santa Lucía",
+   "San Juan",
+   "Santo Tomás",
+   "San Felipe",
+   "Santa Rosa",
+   "San Luis",
+   "Santa Bárbara",
+   "San José",
+   "La Concepción",
+   "San Marcos",
+   "Santa Catalina",
+   "San Pedro"
+  ],
+  "por": [
+   "São Vicente",
+   "Santos",
+   "Olinda",
+   "Ilhéus",
+   "Porto Seguro",
+   "Vitória",
+   "Cabo Frio",
+   "Paraíba",
+   "Natal",
+   "Itamaracá",
+   "Santa Cruz",
+   "Cananéia",
+   "Iguape",
+   "Paranaguá",
+   "Igaraçu"
+  ],
+  "sue": [
+   "Nya Göteborg",
+   "Upland",
+   "Finlandia",
+   "Nya Vasa",
+   "Mölndal",
+   "Nya Stockholm",
+   "Kristinehamn"
+  ],
+  "dan": [
+   "Christianshavn",
+   "Ny Bergen",
+   "Nyborg",
+   "Frederiksberg",
+   "Ny Aalborg"
+  ]
+ },
+ "decouvertes": [
+  {
+   "id": "champlain",
+   "nom": "Lac Champlain",
+   "lon": -73.3,
+   "lat": 44.5,
+   "texte": "Un long lac entre deux chaînes de montagnes, chemin de guerre des Iroquois vers le Saint-Laurent."
+  },
+  {
+   "id": "ontario",
+   "nom": "Lac Ontario",
+   "lon": -77.8,
+   "lat": 43.6,
+   "texte": "Une mer d'eau douce à l'ouest du Saint-Laurent."
+  },
+  {
+   "id": "erie",
+   "nom": "Lac Érié",
+   "lon": -81.2,
+   "lat": 42.2,
+   "texte": "Un grand lac peu profond, bordé de forêts."
+  },
+  {
+   "id": "huron",
+   "nom": "Lac Huron",
+   "lon": -82.4,
+   "lat": 44.8,
+   "texte": "La mer douce des Hurons."
+  },
+  {
+   "id": "michigan",
+   "nom": "Lac Michigan",
+   "lon": -87.0,
+   "lat": 44.0,
+   "texte": "Un lac immense qui s'enfonce vers le sud, vers les prairies."
+  },
+  {
+   "id": "superieur",
+   "nom": "Lac Supérieur",
+   "lon": -87.5,
+   "lat": 47.7,
+   "texte": "Le plus grand des lacs, au cœur du pays des fourrures."
+  },
+  {
+   "id": "niagara",
+   "nom": "Chutes du Niagara",
+   "lon": -79.07,
+   "lat": 43.08,
+   "texte": "Une chute d'eau prodigieuse entre deux lacs : il faut porter les canots."
+  },
+  {
+   "id": "nipissing",
+   "nom": "Lac Nipissing",
+   "lon": -79.9,
+   "lat": 46.3,
+   "texte": "La halte des canots sur la route des Outaouais vers les Grands Lacs."
+  },
+  {
+   "id": "saintjean",
+   "nom": "Lac Saint-Jean",
+   "lon": -72.0,
+   "lat": 48.6,
+   "texte": "Un grand lac au bout du Saguenay, en pays innu."
+  },
+  {
+   "id": "winnipeg",
+   "nom": "Lac Winnipeg",
+   "lon": -97.6,
+   "lat": 52.5,
+   "texte": "Un lac sans fin aux portes des plaines du Nord-Ouest."
+  },
+  {
+   "id": "hudson",
+   "nom": "Baie d’Hudson",
+   "lon": -85.0,
+   "lat": 59.0,
+   "texte": "Une mer intérieure glacée : le passage vers la Chine ?"
+  },
+  {
+   "id": "fhudson",
+   "nom": "Fleuve Hudson",
+   "lon": -73.95,
+   "lat": 42.0,
+   "texte": "Un fleuve large et profond, remonté par les navires jusqu'au pays des Mohawks."
+  },
+  {
+   "id": "mississippi",
+   "nom": "Fleuve Mississippi",
+   "lon": -91.1,
+   "lat": 33.0,
+   "texte": "Le Père des eaux, qui coule vers le golfe du Mexique."
+  },
+  {
+   "id": "ohio",
+   "nom": "Rivière Ohio",
+   "lon": -84.5,
+   "lat": 39.1,
+   "texte": "La Belle Rivière, entre les Appalaches et le Mississippi."
+  },
+  {
+   "id": "missouri",
+   "nom": "Rivière Missouri",
+   "lon": -100.4,
+   "lat": 44.4,
+   "texte": "Une rivière boueuse qui monte vers l'ouest inconnu."
+  },
+  {
+   "id": "stantoine",
+   "nom": "Chutes Saint-Antoine",
+   "lon": -93.26,
+   "lat": 44.98,
+   "texte": "Les chutes du haut Mississippi, au pays des Sioux."
+  },
+  {
+   "id": "appalaches",
+   "nom": "Monts Appalaches",
+   "lon": -80.5,
+   "lat": 37.5,
+   "texte": "De longues crêtes boisées qui ferment la côte vers l'ouest."
+  },
+  {
+   "id": "rocheuses",
+   "nom": "Montagnes Rocheuses",
+   "lon": -105.7,
+   "lat": 40.3,
+   "texte": "Des montagnes enneigées qui barrent le continent."
+  },
+  {
+   "id": "canyon",
+   "nom": "Grand Canyon",
+   "lon": -112.1,
+   "lat": 36.1,
+   "texte": "Une gorge vertigineuse creusée par le Colorado."
+  },
+  {
+   "id": "plaines",
+   "nom": "Grandes Plaines",
+   "lon": -100.0,
+   "lat": 41.0,
+   "texte": "Une mer d'herbe parcourue par les bisons."
+  },
+  {
+   "id": "amazone",
+   "nom": "Fleuve Amazone",
+   "lon": -60.0,
+   "lat": -3.1,
+   "texte": "Le plus grand fleuve du monde, dans une forêt sans fin."
+  },
+  {
+   "id": "orenoque",
+   "nom": "Fleuve Orénoque",
+   "lon": -66.0,
+   "lat": 7.6,
+   "texte": "Le fleuve de l'Eldorado."
+  },
+  {
+   "id": "titicaca",
+   "nom": "Lac Titicaca",
+   "lon": -69.4,
+   "lat": -15.9,
+   "texte": "Un lac à près de 4 000 mètres, berceau des Incas."
+  },
+  {
+   "id": "potosi",
+   "nom": "Cerro Rico de Potosí",
+   "lon": -65.75,
+   "lat": -19.62,
+   "texte": "La montagne d'argent qui finance l'Espagne."
+  },
+  {
+   "id": "iguacu",
+   "nom": "Chutes d’Iguaçu",
+   "lon": -54.44,
+   "lat": -25.69,
+   "texte": "Des centaines de cascades dans la forêt guarani."
+  },
+  {
+   "id": "pantanal",
+   "nom": "Pantanal",
+   "lon": -56.9,
+   "lat": -17.6,
+   "texte": "Une immense plaine inondée au cœur du continent."
+  },
+  {
+   "id": "aconcagua",
+   "nom": "Aconcagua",
+   "lon": -70.0,
+   "lat": -32.65,
+   "texte": "Le plus haut sommet des Andes."
+  }
+ ],
+ "prime_decouverte": 25
+}

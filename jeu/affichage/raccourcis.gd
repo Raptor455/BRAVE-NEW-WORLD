@@ -14,20 +14,20 @@ const ENTREES := {
 	"buts": ["Buts", "F3", "ecran", "buts", "« Journal et buts »"],
 	"depart": ["Départ", "F4", "ecran", "depart", ""],
 	"registres": ["Registres", "F7", "ecran", "registres", "« Journal et buts »"],
-	"couronne": ["Couronne", "F8", "ecran", "gouvernement", "« Gouvernement et marchés »"],
+	"couronne": ["Couronne", "F8", "ecran", "couronne", "« Registres et Couronne »"],
 	"gouvernement": ["Gouvernement", "G", "ecran", "gouvernement", "« Gouvernement et marchés »"],
 	"diplomatie": ["Diplomatie", "D", "ecran", "diplomatie", "« Diplomatie européenne »"],
 	"armees": ["Armées", "N", "ecran", "armees", "« Ordres d'armée »"],
 	"revue": ["État", "I", "ecran", "armees", "« Ordres d'armée »"],
 	"journal": ["Journal", "U", "ecran", "journal", "« Journal et buts »"],
 	"vivres": ["Vivres", "X", "ecran", "vivres", "« Gouvernement et marchés »"],
-	"compagnies": ["Compagnies", "C", "ecran", "compagnies", "« Atelier et levées »"],
+	"compagnies": ["Compagnies", "C", "scene", "compagnies", "« Compagnie louée et passation »"],
 	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
 	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
-	"etapes": ["Étapes", "E", "ecran", "etapes", "« Carte vivante »"],
+	"etapes": ["Étapes", "E", "outil", "etapes", ""],
 	"batailles": ["Batailles", "B", "scene", "batailles", ""],
-	"relief": ["Relief", "K", "outil", "relief", ""],
+	"relief": ["Relief", "K", "outil", "courbes", ""],
 	"mesure": ["Mesure", "R", "outil", "mesurer", ""],
 	"aide": ["?", "?", "scene", "aide", ""],
 }
@@ -47,14 +47,17 @@ const T := {
 	"libelle": "%s · %s",
 	"a_venir": "%s (%s) : arrive avec le chantier %s",
 	"ouvrir": "%s (%s)",
+	"contrats": "Contrats",
 }
 
 static func entree(cle: String) -> Array:
 	return ENTREES.get(cle, [cle, "", "ecran", cle, ""])
 
-static func libelle(cle: String) -> String:
+# « Compagnies · C » en couronne devient « Contrats · C » en capitaine (V250).
+static func libelle(cle: String, mode := "") -> String:
 	var e := entree(cle)
-	return e[0] if e[1] == "" or e[0] == "?" else T.libelle % [e[0], e[1]]
+	var nom: String = T.contrats if cle == "compagnies" and mode == "compagnie" else e[0]
+	return nom if e[1] == "" or e[0] == "?" else T.libelle % [nom, e[1]]
 
 # Chemin de la scène d'un écran, selon le mode (G et F8 : Compagnie en capitaine).
 static func chemin(cle: String, mode: String) -> String:
@@ -66,10 +69,12 @@ static func chemin(cle: String, mode: String) -> String:
 # Vrai si l'entrée mène quelque part dans cette copie du jeu.
 static func disponible(cle: String, mode: String) -> bool:
 	var e := entree(cle)
+	if cle == "compagnies":
+		return mode == "compagnie"   # louer une compagnie en couronne : à venir
 	return e[2] != "ecran" or ResourceLoader.exists(chemin(cle, mode))
 
 static func aide(cle: String, mode: String) -> String:
 	var e := entree(cle)
 	if disponible(cle, mode) or e[4] == "":
-		return T.ouvrir % [e[0], e[1]]
+		return T.ouvrir % [T.contrats if cle == "compagnies" and mode == "compagnie" else e[0], e[1]]
 	return T.a_venir % [e[0], e[1], e[4]]

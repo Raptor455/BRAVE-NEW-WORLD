@@ -26,6 +26,14 @@ class FauxTerrain extends RefCounted:
 class FausseScene extends RefCounted:
 	var pions := Pions.new()
 	var ecran = null
+	var onglet := ""
+	func etat_major(o: String) -> void:
+		onglet = o
+	var ouverts := []
+	func ouvrir_ecran(nom: String) -> void:
+		ouverts.append(nom)
+	func agir(nom: String) -> void:
+		ouverts.append(nom)
 
 func _partie() -> Dictionary:
 	var p := Pilote.new(1607)
@@ -78,6 +86,8 @@ func test_clics_du_calque() -> void:
 	verifier(not c.clic(ici + Vector2(300, 0), false), "Clic gauche dans le vide laissé aux autres calques")
 	verifier(c.clic(ici, false), "Clic gauche sur l'armée pris")
 	egal(c.choisi(), id, "Armée choisie :")
+	c.choisir(id)
+	egal(c.scene.onglet, "regiments", "Second clic : l'État-major de l'armée (V250, major160) :")
 	verifier(c.clic(c.terrain.ecran(Lecture.lieu("paris").p), true), "Clic droit pris")
 	egal(c.projet.get("nom"), "Paris", "Projet :")
 	verifier(not Marche.en_marche(monde, id), "Rien n'est ordonné avant la confirmation")
@@ -128,13 +138,41 @@ func test_point_libre() -> void:
 	verifier(Marche.en_marche(monde, id), "En marche vers le point")
 	egal(Ordres.liste(monde, e.camp)[0].vers, "la campagne", "Destination affichée :")
 
+# Liste, médaillon et bandeau comme l'ancien jeu (parité V250, AR-37, 43, 46, 47).
+func test_liste_et_bandeau_v250() -> void:
+	var e := _partie()
+	var a: Dictionary = e.liste[0]
+	verifier(str(a.planche).begins_with("emp-"), "Le médaillon porte la figurine du premier rang : %s" % a.planche)
+	egal(a.marche, false, "À l'arrêt au départ :")
+	verifier(str(a.chef) != "" and str(a.chef) != a.nom, "Le bandeau montre le portrait du capitaine : %s" % a.chef)
+	var c := _calque(e)
+	c.terrain.situer(Vector2.ZERO, 1.0)
+	c.choisir_dans_liste(a.id)
+	egal(c.choisi(), a.id, "Premier clic sur la ligne : armée choisie :")
+	egal(c.terrain.zoom, 3.0, "Premier clic : carte centrée au zoom 3 au moins :")
+	verifier(c.terrain.centre.distance_to(Ordres.position(e.p.partie.monde, a.id)) < 1e-3, "Premier clic : carte centrée sur l'armée")
+	c.choisir_dans_liste(a.id)
+	egal(c.scene.onglet, "regiments", "Second clic : l'État-major de l'armée s'ouvre (campagne.gd:524-527) :")
+	var p := Panneau.new()
+	egal(p.consigne(a), "Compagnie de Picardie   ·   Clic droit sur la carte pour préparer un trajet", "Consigne à l'arrêt :")
+	egal(p.ordres_directs(a).map(func(b): return b[0]), ["suivre", "revue"], "À l'arrêt : Suivre et État :")
+	var marche := a.merged({"marche": true, "vers": "Paris"}, true)
+	egal(p.consigne(marche), "Vers Paris   ·   Clic droit pour changer de cap", "Consigne en marche :")
+	egal(p.ordres_directs(marche).map(func(b): return b[0]), ["suivre", "revue", "halte", "forcee", "pause"], "En marche : Halte, allure et Pause :")
+	p.etat = {"pause": true, "forcee": true}
+	var b: Array = p.ordres_directs(marche)
+	egal([b[1][2], b[4][1]], [true, "Reprendre  ·  Espace"], "État allumé en marche forcée, Reprendre en pause :")
+	p.free()
+	c.scene.pions.free()
+	c.panneau.free()
+	c.free()
+
 # Bandeau V250 (O1) : pause à la préparation, second itinéraire par une ville du pays
 # (Tab permute), frontière confirmée deux fois.
 func test_variante_et_frontiere() -> void:
 	var e := _partie()
 	var p: Pilote = e.p
 	p.partie.monde.etat.diplomatie.maitres["fra"] = p.joueur
-	p.mode = "couronne"
 	e.camp = "fra"
 	var c := _calque(e)
 	c._liste = Ordres.liste(p.partie.monde, "fra")

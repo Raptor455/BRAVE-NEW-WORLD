@@ -8,4 +8,5 @@ extends RefCounted
 const TYPES := {
 	"prendre_couronne": preload("res://commandes/couronne/prendre_couronne.gd"),
 	"signer_acte": preload("res://commandes/couronne/signer_acte.gd"),
+	"decider_marche": preload("res://commandes/couronne/decider_marche.gd"),
 }

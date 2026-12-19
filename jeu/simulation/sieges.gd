@@ -54,6 +54,12 @@ const TEXTES := {
 	"assaut_repousse": "L'assaut sur %s est repoussé.",
 	"breche": "Une brèche est ouverte dans les murs de %s.",
 	"mine_perdue": "Les assiégés de %s ont trouvé la mine.",
+	"sortie": "La garnison de %s tente une sortie contre les assiégeants !",
+	"sortie_nom": "Garnison de %s",
+	"sortie_rentree": "La garnison de %s rentre dans ses murs.",
+	"pas_garnison": "La place n'a plus de garnison",
+	"pas_votre_place": "Cette place n'est pas la vôtre",
+	"deja_sortie": "La garnison est déjà sortie",
 }
 
 static func preparer(monde) -> void:
@@ -111,6 +117,7 @@ static func pas(monde) -> void:
 		if Marche.lieu(monde, aid) != e["leves"][aid]:
 			e["leves"].erase(aid)
 	_ouvrir(monde)
+	_rentrer(monde)
 	for lieu in e["places"].keys():
 		_journee(monde, lieu)
 	# seules les garnisons entamées (siège, assaut, prise) se refont
@@ -182,7 +189,7 @@ static func _journee(monde, lieu: String) -> void:
 	var jour := int(Temps.jour(monde))
 	var l := Carte.lieu(lieu)
 	var g := garnison(monde, lieu)
-	var o := {"port": bool(l.get("port", false)), "garnison": g, "taille": int(l.get("taille", 0)),
+	var o := {"port": bool(l.get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu), "garnison": g, "taille": int(l.get("taille", 0)),
 		"gel": R.gel(g, _hommes(monde, assiegeants)), "canons": _canons(monde, assiegeants),
 		"contrevallation": _pret(s, "contrevallation", jour), "batteries": _pret(s, "batteries", jour),
 		"bombardement": s["bombardement"], "breche": s["breche"]}
@@ -298,7 +305,8 @@ static func negocier(monde, lieu: String) -> void:
 	var s := siege(monde, lieu)
 	var att := _hommes(monde, _presents(monde, lieu).get(s["camp"], []))
 	var p := R.chance_de_reddition(s["jours"], s["besoin"], {"ecrasant": att > 3.0 * garnison(monde, lieu),
-		"port": bool(Carte.lieu(lieu).get("port", false)), "breche": s["breche"],
+		"port": bool(Carte.lieu(lieu).get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu),
+		"breche": s["breche"],
 		"contrevallation": _pret(s, "contrevallation", int(Temps.jour(monde)))})
 	s["negocie"] = int(Temps.jour(monde))
 	if monde.hasard.reel() < p:
@@ -348,3 +356,62 @@ static func _avis(monde, camps: Array, texte: String) -> void:
 	a.append({"jour": int(Temps.jour(monde)), "camps": camps, "texte": texte})
 	if a.size() > AVIS_MAX:
 		a.pop_front()
+
+# ---- Sortie de la garnison (bloc 043, sortie) ----
+# La garnison sort en armée de place (compagnies de garnison) et attaque les
+# assiégeants : la bataille se livre comme une autre. Vaincue, elle se rend (la
+# place n'a plus de garnison) ; victorieuse, elle rentre le lendemain avec ses survivants.
+
+static func refus_sortie(monde, joueur: String, d: Dictionary) -> String:
+	if not d.get("lieu") is String:
+		return TEXTES["mal_formee"]
+	var s := siege(monde, d["lieu"])
+	if s.is_empty():
+		return TEXTES["pas_de_siege"]
+	if not Troupes.commande_par(monde, joueur, maitre(monde, d["lieu"])):
+		return TEXTES["pas_votre_place"]
+	if garnison(monde, d["lieu"]) < 1.0:
+		return TEXTES["pas_garnison"]
+	if _presents(monde, d["lieu"]).get(s["camp"], []).is_empty():
+		return TEXTES["sans_assiegeants"]
+	if _sortie_de(monde, d["lieu"]) != "":
+		return TEXTES["deja_sortie"]
+	return ""
+
+static func sortie(monde, lieu: String) -> void:
+	var s := siege(monde, lieu)
+	var m := maitre(monde, lieu)
+	var g := garnison(monde, lieu)
+	var assiegeants: Array = _presents(monde, lieu).get(s["camp"], []).filter(
+		func(aid): return not monde.DOMAINES["bataille"].engagee(monde, aid))
+	if assiegeants.is_empty() or g < 1.0:
+		return
+	var plein := float(TRegles.type_de("cgarn").get("hommes", 240))
+	var n := int(ceil(g / plein))
+	var aid := Troupes._creer(monde, m, TEXTES["sortie_nom"] % _nom(lieu), "", lieu, true, TRegles.MORAL_DE_BASE, {"cgarn": n})
+	var a := Troupes.armee(monde, aid)
+	for u in a["regiments"]:
+		u["hommes"] = g / n
+	a["sortie"] = lieu
+	_e(monde)["garnisons"][lieu] = 0.0
+	_e(monde)["a_refaire"][lieu] = true
+	_avis(monde, [s["camp"], m], TEXTES["sortie"] % _nom(lieu))
+	var B = monde.DOMAINES["bataille"]
+	B.en_cours(monde).append(B.ouvrir(monde, [[aid], assiegeants], ["attaquer", "tenir"]))
+
+static func _sortie_de(monde, lieu: String) -> String:
+	for aid in Troupes.armees(monde):
+		if String(Troupes.armee(monde, aid).get("sortie", "")) == lieu:
+			return aid
+	return ""
+
+# La garnison sortie et revenue de sa bataille rentre dans ses murs.
+static func _rentrer(monde) -> void:
+	for aid in Troupes.armees(monde).keys():
+		var a := Troupes.armee(monde, aid)
+		var lieu := String(a.get("sortie", ""))
+		if lieu == "" or monde.DOMAINES["bataille"].engagee(monde, aid):
+			continue
+		_e(monde)["garnisons"][lieu] = garnison(monde, lieu) + Troupes.effectif(monde, aid)
+		Troupes.armees(monde).erase(aid)
+		_avis(monde, [String(a["camp"])], TEXTES["sortie_rentree"] % _nom(lieu))

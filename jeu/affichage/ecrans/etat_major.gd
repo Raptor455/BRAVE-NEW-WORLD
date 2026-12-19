@@ -17,19 +17,30 @@ const EtatMajor = preload("res://simulation/etat_major.gd")
 const Missions = preload("res://simulation/missions.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Marche = preload("res://simulation/marche.gd")
+const Service = preload("res://simulation/service.gd")
+const LF = preload("res://affichage/lecture_fronts.gd")
+const LL = preload("res://affichage/lecture_lieu.gd")
 
 var armee := ""      # armée montrée ; la première du joueur par défaut
 var onglet := "regiments"
-const ONGLETS := ["regiments", "officiers", "transferts", "recruter", "missions"]
+const ONGLETS := ["regiments", "officiers", "transferts", "recruter", "missions", "service"]
 
 func construire() -> void:
+	# Deux rangées de trois onglets, comme les rubriques de la V250.
+	var grille := GridContainer.new()
+	grille.columns = 3
+	grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grille.add_theme_constant_override("h_separation", 6)
+	grille.add_theme_constant_override("v_separation", 6)
+	onglets.add_child(grille)
 	for o in ONGLETS:
-		var b := bouton(o, E["onglet_" + o], E["onglet_" + o + "_aide"], Vector2(0, 34), choisir.bind(o))
-		b.add_theme_font_size_override("font_size", 13)
+		var b := bouton(o, E["onglet_" + o], E["onglet_" + o + "_aide"], Vector2(0, 30), choisir.bind(o))
+		b.add_theme_font_size_override("font_size", 14)
+		b.clip_text = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.toggle_mode = true
 		b.button_pressed = o == onglet
-		onglets.add_child(b)
+		grille.add_child(b)
 	actes.add_child(bouton("precedent", E.precedent, E.precedent_aide, Vector2(48, 36), _changer.bind(-1)))
 	actes.add_child(bouton("suivant", E.suivant, E.suivant_aide, Vector2(48, 36), _changer.bind(1)))
 
@@ -72,6 +83,7 @@ func montrer_liste() -> void:
 		"transferts": _liaisons(m, a)
 		"recruter": _recruter(m, a)
 		"missions": _mission(m)
+		"service": _service(m, a)
 
 func _tete(m, a: Dictionary) -> void:
 	var g := Generaux.chef_de(m, armee)
@@ -146,14 +158,28 @@ func _regiments(m, a: Dictionary) -> void:
 	intertitre(E.regiments_titre)
 	for i in a.regiments.size():
 		var u: Dictionary = a.regiments[i]
-		ajouter([E.regiment_ligne % [E.garde if u.get("garde", false) else "", Regles.type_de(u.type).get("nom", u.type),
-			Interface.nombre(int(u.hommes)), EtatMajor.nom_corps(int(u.get("corps", 0)))], "",
+		ajouter([E.regiment_ligne_xp % [E.garde if u.get("garde", false) else "", str(u.get("tradition", Regles.type_de(u.type).get("nom", u.type))),
+			Interface.nombre(int(u.hommes)), EtatMajor.nom_corps(int(u.get("corps", 0))), E.chevrons[Service.chevrons(u)]], "",
 			_ouvrir.bind("regiment", i)])
 
 func _detail_regiment(m, i: int) -> Array:
 	var a := Troupes.armee(m, armee)
 	var u: Dictionary = a.regiments[i]
-	var lignes := [[Regles.type_de(u.type).get("nom", u.type), "", null, OR, 20]]
+	var l: Dictionary = u.get("livret", {})
+	var nom: String = str(u.get("tradition", Regles.type_de(u.type).get("nom", u.type)))
+	var lignes := [[E.livret_titre % [nom, int(l.numero)] if l.has("numero") else nom, "", null, OR, 20],
+		[E.livret_etat % [int(u.get("xp", 0)), int(u.get("victoires", 0)), int(u.get("batailles", 0)),
+			E.prioritaire if l.get("priorite", false) else "", E.cite if l.has("citation") else ""], E.livret_aide]]
+	var origine: String = l.get("origine", "")
+	lignes.append(E.livret_origine % (Lecture.lieu(origine).get("nom", origine) + " · " + Service.TEXTES[Service.ecole(a.camp, origine)]) if origine != "" else E.livret_sans_origine)
+	for ligne in l.get("journal", []).slice(0, 4):
+		lignes.append([ligne, "", null, Color(ENCRE, 0.75), 14])
+	if float(u.get("xp", 0)) < Service.XP_EXERCICE_MAX:
+		lignes.append([E.exercer % Service.PRIX_EXERCICE, "", _ordre.bind("service", {"armee": armee, "acte": "exercer", "regiment": i})])
+	if Service.chevrons(u) >= 1 and int(u.get("victoires", 0)) >= 1 and not l.has("citation"):
+		lignes.append([E.citer, "", _ordre.bind("service", {"armee": armee, "acte": "citer", "regiment": i})])
+	lignes.append([E.deprioriser if l.get("priorite", false) else E.prioriser, "",
+		_ordre.bind("service", {"armee": armee, "acte": "prioriser", "regiment": i})])
 	for k in EtatMajor.seconds(a).size() + 1:
 		if k != int(u.get("corps", 0)):
 			lignes.append([E.vers_corps % EtatMajor.nom_corps(k).to_lower(), "",
@@ -209,8 +235,9 @@ func _detail_levee(ville: String, nom: String) -> Array:
 	return lignes
 
 func _mission(m) -> void:
-	intertitre(E.mission_titre)
 	var mi := Missions.mission(m, armee)
+	_fronts(m, mi.is_empty())
+	intertitre(E.mission_titre)
 	if not mi.is_empty():
 		ajouter(E.mission_en_cours % [Missions.NOMS.get(mi.action, mi.action), mi.region])
 		ajouter([E.mission_etat % [mi.etat, Lecture.lieu(mi.cible).get("nom", mi.raison)], "", null, OR, 17])
@@ -221,6 +248,37 @@ func _mission(m) -> void:
 		for action in Missions.ACTIONS_JOUEUR:
 			ajouter([E.region % [Missions.NOMS[action], region], "",
 				_ordre.bind("confier_mission", {"armee": armee, "action": action, "region": region})])
+
+# Volet Fronts (V250 fronts220) : en conflit, les lieux perdus ou assiégés par priorité ;
+# au calme, les relais dont la prise isolerait le plus de lieux. Un clic centre la carte.
+func _fronts(m, libre: bool) -> void:
+	var pays := LF.pays_du_joueur(m, joueur(), mode())
+	var r := LF.resume(m, pays)
+	var infos := LF.reseau(m, pays)
+	if infos.is_empty():
+		return
+	var calme: bool = r.alertes.is_empty()
+	intertitre(E.fronts_calmes if calme else E.fronts_actifs)
+	ajouter([E.fronts_comptes % [r.relies, r.isoles, r.alertes.size()], E.fronts_aide, null, VERT_FRONT if calme else ROUGE, 15])
+	for id in (r.sensibles if calme else r.alertes).slice(0, 4):
+		var d: Dictionary = infos[id]
+		var l := Lecture.Carte.lieu(id)
+		var etat: String = E.front_aval % d.impact if calme else (E.front_reconnecter % d.priorite if d.priorite > 0
+			else (E.front_siege if d.attaque != "" else E.front_occupe))
+		ajouter([E.front_ligne % [l.get("nom", id), l.get("province", ""), etat], "", _voir.bind(id)])
+	for id in r.alertes if libre else []:
+		var region := Missions.region_de(id)
+		if infos[id].priorite > 0 and region != "":
+			ajouter([E.front_reouvrir % region, "", _ordre.bind("confier_mission", {"armee": armee, "action": "rouvrir", "region": region})])
+			break
+
+const VERT_FRONT := Color("83e4cb")
+
+func _voir(id: String) -> void:
+	var sc = get_tree().current_scene if is_inside_tree() else null
+	var q := LL.position(id)
+	if sc != null and sc.get("terrain") != null and q != Vector2.INF:
+		sc.terrain.situer(q, maxf(sc.terrain.zoom, 6.0))
 
 # Les régions les plus proches de l'armée (la sienne d'abord).
 func _regions_proches(m, n: int) -> Array:
@@ -233,6 +291,37 @@ func _regions_proches(m, n: int) -> Array:
 		noms.append([Vector2(p[0] - c[0], p[1] - c[1]).length(), r.nom])
 	noms.sort()
 	return noms.slice(0, n).map(func(x): return x[1])
+
+# Mission de service, congés, réserve et renforts, doctrine du royaume.
+func _service(m, a: Dictionary) -> void:
+	var o := func(d: Dictionary) -> Callable:
+		d["armee"] = armee
+		return _ordre.bind("service", d)
+	intertitre(E.service_titre)
+	var actuel: String = a.get("service", "direct")
+	ajouter([E.service_en_vigueur % E.service_noms[actuel], String(a.get("rapport", "")), null, OR, 16])
+	for k in Service.MISSIONS:
+		if k != actuel:
+			ajouter([E["service_" + k], "", o.call({"acte": "mission", "valeur": k})])
+	ajouter([E.discipline % [int(Marche.fatigue(m, armee)), int(a.moral)], ""])
+	ajouter([E.conges % Regles.COUT_CONGES, "", o.call({"acte": "conges"})])
+	intertitre(E.reserve_titre)
+	var manque := 0
+	for u in a.regiments:
+		manque += Service.manque(u)
+	ajouter([E.reserve % [int(Service.politique(m, a.camp).get("reserve", 0)), Service.plafond(m), manque],
+		E.reserve_aide % (Service.RENFORT_PAR_RANG * Service.rang(m))])
+	ajouter([E.mobiliser % Service.PRIX_MOBILISER, "", o.call({"acte": "mobiliser"})])
+	ajouter([E.suspendre if a.get("renforts", false) else E.deleguer, "", o.call({"acte": "deleguer"})])
+	if a.get("renforts", false):
+		ajouter([E.retirer_premiere if a.get("prioritaire", false) else E.premiere, "", o.call({"acte": "premiere"})])
+	intertitre(E.doctrine_titre)
+	var d := Service.doctrine(m, a.camp)
+	for k in Service.doctrines_de(a.camp):
+		var nom: String = Service.TRADITIONS.get(a.camp, "") if k == "pays" else E.doctrine_noms[k]
+		var effet: String = E.doctrine_effets[a.camp if k == "pays" else k]
+		ajouter([E.doctrine_ligne % [E.en_vigueur if k == d else "", nom, effet], E.doctrine_aide % Service.PRIX_DOCTRINE,
+			null if k == d else o.call({"acte": "doctrine", "valeur": k})])
 
 func _ordre(type: String, d: Dictionary) -> void:
 	if _detail and _signature_armee != "" and _signature_armee != _sig():

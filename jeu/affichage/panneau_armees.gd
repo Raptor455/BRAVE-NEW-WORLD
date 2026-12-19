@@ -6,10 +6,13 @@ extends Control
 # Il ne lit que ce qu'on lui montre et n'agit que par ses deux signaux.
 
 signal choisir(id: String)
-signal action(nom: String)   # confirmer, annuler, variante, forcee, halte, suivre, revue, page
+signal action(nom: String)   # confirmer, annuler, variante, forcee, halte, suivre, revue, pause, page,
+                             # capitale, escadres, grand_large, chantier
 
 const T = preload("res://affichage/textes_ordres.gd").T
 const Interface = preload("res://affichage/interface.gd")
+const Revue = preload("res://affichage/ecrans/revue_regiments.gd")
+const Portraits = preload("res://affichage/portraits.gd")
 
 const NUIT := Color("09171f")
 const FOND := Color("0d202afa")
@@ -27,7 +30,7 @@ const PAR_PAGE := 4
 var liste: Array = []
 var choisi := ""
 var projet := {}
-var etat := {}              # {forcee, suivre, titre}
+var etat := {}              # {forcee, suivre, pause, titre}
 var page := 0
 var zones := {}             # clé -> Rect2, refait à chaque dessin
 var _survol := ""
@@ -139,16 +142,29 @@ func _ligne(police: Font, a: Dictionary, r: Rect2) -> void:
 		_mot(police, Vector2(r.end.x - 10 - police.get_string_size(v, 0, -1, 14).x, r.position.y + 46), v, 14,
 			ROUGE if a.vivres < 10 else Color("d6d9ab"))
 
-# Médaillon aux couleurs du camp : l'écu d'une armée, la voile d'une flotte.
+# Médaillon : la figurine en uniforme du premier rang, comme sur la carte
+# (etat_major.gd, figurine) ; la voile d'une flotte aux couleurs du camp.
 func _medaillon(c: Vector2, a: Dictionary, actif: bool) -> void:
 	draw_circle(c, 24, Color("a9814b") if actif else Color("68593e"))
 	draw_circle(c, 22, Color("e5c892") if actif else Color("bba887"))
+	if _figurine(a, c + Vector2(0, 21), 54.0, c):
+		return
 	var forme := PackedVector2Array([c + Vector2(-11, -12), c + Vector2(11, -12), c + Vector2(11, 3), c + Vector2(0, 14), c + Vector2(-11, 3)])
 	if a.genre == "flotte":
 		forme = PackedVector2Array([c + Vector2(-2, -15), c + Vector2(12, 5), c + Vector2(-2, 5)])
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-13, 7), c + Vector2(13, 7), c + Vector2(8, 14), c + Vector2(-8, 14)]), a.bord)
 	draw_colored_polygon(forme, a.fond)
 	draw_polyline(forme + PackedVector2Array([forme[0]]), a.bord, 2.0)
+
+# Figurine au repos du premier rang, les pieds en « pied ». Rend faux sans planche.
+func _figurine(a: Dictionary, pied: Vector2, largeur: float, ombre := Vector2.INF) -> bool:
+	var im: Texture2D = Revue.planche(str(a.get("planche", ""))) if str(a.get("planche", "")) != "" else null
+	if im == null:
+		return false
+	if ombre != Vector2.INF:
+		draw_circle(ombre + Vector2(0, 4), 18, Color("79503849"))
+	draw_texture_rect_region(im, Rect2(pied.x - largeur * 0.5, pied.y - largeur * 0.9, largeur, largeur), Rect2(16 * 160, 0, 160, 160))
+	return true
 
 # Bandeau « Ordre de marche » (etat_major.gd:571-618) : où, à vol d'oiseau, puis une
 # ligne par itinéraire (direct ou « Via X », et la variante à comparer) avec distance,
@@ -158,7 +174,9 @@ func _ordre(police: Font, a: Dictionary) -> void:
 	var h := 300.0 if not projet.flotte else 216.0
 	var r := Rect2(416, BAS - h, 760, h)
 	_cadre(r, "fond_ordre")
-	_medaillon(r.position + Vector2(42, 44), a, true)
+	# La figurine du chef, comme l'ancien bandeau ; la voile pour une flotte.
+	if not _figurine(a, r.position + Vector2(44, 66), 58.0):
+		_medaillon(r.position + Vector2(42, 44), a, true)
 	_mot(police, r.position + Vector2(80, 30), (T.ordre_de_route if projet.flotte else T.ordre_de_marche) % a.nom.to_upper(), 12, OR)
 	var but: String = T.vers % projet.nom
 	_mot(police, r.position + Vector2(80, 60), but, 24 if police.get_string_size(but, 0, -1, 24).x <= 420 else 19, IVOIRE, 420)
@@ -170,8 +188,10 @@ func _ordre(police: Font, a: Dictionary) -> void:
 		_mot(police, r.position + Vector2(30, 92), note, 14, OR if projet.get("lente", false) else (ROUGE if projet.ferme else PALE))
 	var y0 := r.position.y + (124.0 if not projet.flotte else 96.0)
 	var x := [r.position.x + 50, r.position.x + 225, r.position.x + 320, r.position.x + 400, r.position.x + 560, r.position.x + 660]
-	var n := 6 if not projet.flotte else 4
-	var titres: Array = T.colonnes if not projet.flotte else T.colonnes_mer
+	# Une flotte : marges de cale (ou d'eau) et de vivres si tout le trajet se fait au large.
+	var marges: bool = projet.flotte and projet.has("marge")
+	var n := 6 if not projet.flotte or marges else 4
+	var titres: Array = T.colonnes if not projet.flotte else T.colonnes_mer + (T.colonnes_marges if marges else [])
 	for i in n:
 		_mot(police, Vector2(x[i], y0), titres[i], 11, PALE)
 	for j in (2 if avec else 1):
@@ -190,14 +210,18 @@ func _ordre(police: Font, a: Dictionary) -> void:
 		var valeurs := [via, T.km % _decimal(plan.km), T.duree % _decimal(plan.jours), plan.arrivee,
 			T.fatigue % f, T.jours % plan.vivres] if not projet.flotte else [T.direct, T.km % _decimal(plan.km),
 			T.duree % _decimal(plan.jours), plan.arrivee]
+		if projet.flotte and marges:
+			valeurs += [T.marge % int(plan.get("marge", projet.marge)), T.marge % int(plan.get("marge_vivres", projet.marge_vivres))]
 		for i in n:
 			if i == 4 and not projet.flotte:
 				_mot(police, Vector2(x[i], yt - 4), valeurs[i], 14, ton)
 				draw_rect(Rect2(x[i], yt + 3, 61, 3), Color("536665"))
 				draw_rect(Rect2(x[i], yt + 3, 0.61 * clampf(f, 0, 100), 3), ton)
 			else:
+				var bon: bool = (plan.get("marge" if i == 4 else "marge_vivres", projet.get("marge", 0)) >= 0) if projet.flotte \
+					else plan.vivres >= 0
 				_mot(police, Vector2(x[i], yt), valeurs[i], 15, (IVOIRE if not j else PALE) if i < 4 else
-					(MENTHE if plan.vivres >= 0 else ROUGE), 170 if i == 0 else -1.0)
+					(MENTHE if bon else ROUGE), 170 if i == 0 else -1.0)
 	if projet.get("etranger", false):
 		var risque: String = projet.pays + "   ·   " + (T.ennemi if projet.hostile else T.risque)
 		_mot(police, Vector2(r.position.x + 30, r.end.y - 66), risque, 15, ROUGE)
@@ -210,20 +234,56 @@ func _ordre(police: Font, a: Dictionary) -> void:
 	var confirmer: String = T.confirmer_route if projet.flotte else (T.confirmer_risque if etat.get("avertissement", false) else T.confirmer)
 	_bouton(police, Rect2(x2, bas.position.y, r.end.x - 18 - x2, 42), "confirmer", confirmer, true)
 
-# Sans projet : rappel du geste, et les trois ordres directs de l'armée choisie.
+# Sans projet : rappel du geste (où va l'armée), puis ses ordres directs, comme
+# l'ancien bandeau (etat_major.gd) : Suivre, État ; en marche, Halte, allure et Pause.
 func _consigne(police: Font, a: Dictionary) -> void:
-	var r := Rect2(416, BAS - 62, 760, 62)
+	var r := Rect2(416, BAS - 95, 760, 95)
 	_cadre(r, "fond_ordre")
-	var x := r.end.x - 12.0
-	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false))]]
-	if a.genre == "armee":
-		boutons.append(["revue", T.revue, false])
-		boutons.append(["forcee", T.forcee, bool(etat.get("forcee", false))])
-		boutons.append(["halte", T.halte, false])
+	var texte := consigne(a)
+	var l := police.get_string_size(texte, 0, -1, 16).x
+	_mot(police, Vector2(r.get_center().x - minf(l, r.size.x - 40) / 2.0, r.position.y + 29), texte, 16, IVOIRE, r.size.x - 40)
+	var boutons := ordres_directs(a)
+	var x := r.position.x + 14.0
+	# Portrait gravé du chef (portraits120.gd de l'ancien jeu), en médaillon à gauche.
+	var im: Texture2D = Portraits.texture(str(a.chef), str(a.get("pays", ""))) if str(a.get("chef", "")) != "" else null
+	if im != null:
+		var c := r.position + Vector2(48, 47)
+		draw_circle(c, 33, Color("ac8857"))
+		draw_texture_rect(im, Rect2(c - Vector2(31, 31), Vector2(62, 62)), false)
+		x += 80.0
 	for b in boutons:
-		x -= 128.0
-		_bouton(police, Rect2(x, r.position.y + 12, 122, 38), b[0], b[1], b[2], 13)
-	_mot(police, r.position + Vector2(18, 37), T.consigne, 15, PALE, x - r.position.x - 30)
+		_bouton(police, Rect2(x, r.position.y + 44, b[3], 38), b[0], b[1], b[2], 13)
+		x += b[3] + 6.0
+
+func consigne(a: Dictionary) -> String:
+	return T.consigne_marche % a.vers if a.get("marche", false) and a.vers != "" else T.consigne % a.nom
+
+# [clé, texte, allumé, largeur] des ordres directs de l'armée ou de la flotte choisie.
+func ordres_directs(a: Dictionary) -> Array:
+	var forcee := bool(etat.get("forcee", false))
+	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false)), 110.0]]
+	if a.genre == "armee":
+		boutons.append(["revue", T.etat, forcee, 100.0])
+		# À l'arrêt : « Préparer la marche vers Paris › » (etat_major.gd:554-557).
+		if not a.get("marche", false) and str(etat.get("capitale", "")) != "":
+			boutons.append(["capitale", T.vers_capitale % etat.capitale, false, 230.0])
+	else:
+		# Barre de la flotte de la V250 (marine.gd:615-630) : Escadres, Grand large,
+		# puis Halte en route ou Chantier au port, et Pause.
+		boutons.append(["escadres", T.escadres, false, 100.0])
+		boutons.append(["grand_large", T.grand_large, false, 120.0])
+		if a.get("marche", false):
+			boutons.append(["halte", T.halte_flotte, false, 120.0])
+		elif str(etat.get("chantier", "")) != "":
+			boutons.append(["chantier", T.chantier, false, 110.0])
+		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 150.0])
+		return boutons
+	if a.get("marche", false):
+		if a.genre == "armee":
+			boutons.append(["halte", T.halte, false, 100.0])
+			boutons.append(["forcee", T.normale if forcee else T.forcee, false, 160.0])
+		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 150.0])
+	return boutons
 
 func _cadre(r: Rect2, cle: String) -> void:
 	zones[cle] = r

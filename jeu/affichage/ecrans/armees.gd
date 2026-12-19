@@ -47,6 +47,7 @@ const Mer = preload("res://simulation/mer.gd")
 # Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
 const LOT := 5
 const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
+const FicheFlotte = preload("res://affichage/fiche_flotte.gd")
 
 func _flottes(camp: String, armees: Array) -> void:
 	intertitre(TV.flottes_titre)
@@ -59,14 +60,21 @@ func _flottes(camp: String, armees: Array) -> void:
 	if camp != "" and not Lecture.chantiers_proches(monde(), camp).is_empty():
 		ajouter([TV.armer_titre, "", _ouvrir_armer.bind(camp)])
 
+# Fiche d'une flotte (bouton « Escadres » de la barre de la flotte).
+func ouvrir_flotte(id: String) -> void:
+	_ouvrir_flotte(id)
+
 func _ouvrir_flotte(id: String) -> void:
 	var m = monde()
 	var f: Dictionary = Mer.flotte(m, id)
 	if f.is_empty():
 		fermer_detail()
 		return
-	var lignes := [[f.nom, "", null, OR, 20], TV.flotte_carte,
-		TV.flotte_vivres % [int(f.eau), int(f.vivres), Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	# Fiche de la V250 : état, vent, réserves, ordres, missions, escales (fiche_flotte.gd).
+	var fiche := FicheFlotte.lignes(m, joueur(), id, _ordre, {"titre": OR})
+	# La planche porte le nom, l'eau et les vivres : on garde les places et le geste.
+	var lignes := fiche.slice(1, 1 + FicheFlotte.ENTETE) + [TV.flotte_carte,
+		FicheFlotte.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
 	var cm := LectureMer.fiche(m, id)
 	if cm.amiral != "":
 		lignes.append(TM.fiche_amiral % [cm.amiral, LectureMer.rang(float(f.get("xp", 15.0)))])
@@ -83,11 +91,15 @@ func _ouvrir_flotte(id: String) -> void:
 	for a in Lecture.armees_du_camp(m, str(f.camp)):
 		if Mer.refus_embarquer(m, joueur(), {"flotte": id, "armee": a.id}) == "":
 			lignes.append([TV.embarquer % a.nom, "", _ordre.bind("mer_embarquer", {"flotte": id, "armee": a.id})])
-	ouvrir_detail(lignes)
+	ouvrir_detail(lignes + fiche.slice(1 + FicheFlotte.ENTETE))
 
 func _ouvrir_armer(camp: String) -> void:
+	ouvrir_chantier(Lecture.chantiers_proches(monde(), camp, 1))
+
+# Chantier d'un ou plusieurs ports : armer des navires (bouton « Chantier » de la flotte).
+func ouvrir_chantier(ports: Array) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
-	for port in Lecture.chantiers_proches(monde(), camp, 1):
+	for port in ports:
 		for k in ARMER:
 			var d := {"port": port, "navires": {k: LOT}}
 			lignes.append([TM.armer_lot % [LectureMer.navires_texte(d.navires), Lecture.lieu(port).nom, Mer.prix(d.navires),
@@ -164,6 +176,8 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 		lignes.append([TR.repos % int(f.repos), "", null, Color(ENCRE, 0.7)])
 	for x in f.actions.filter(func(x): return x.cle in groupe):
 		lignes.append(_action(x, f))
+	# Camp, ordre de marche, embuscade et refus de la bataille (A3).
+	lignes.append_array(preload("res://affichage/lecture_marche_ordres.gd").lignes(monde(), joueur(), a.id, _agir_fiche))
 	lignes.append([TR.intendance_titre, "", null, OR, 20])
 	for x in f.actions.filter(func(x): return not x.cle in groupe):
 		lignes.append(_action(x, f))

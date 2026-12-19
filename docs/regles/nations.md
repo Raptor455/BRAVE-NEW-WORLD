@@ -43,14 +43,16 @@ Demandée par la décision du 16 décembre : s'installer trop près sans accord 
 - **Chaque mois** : traités échus (+2 ou +3 de réputation) ou rompus (ligne franchie : −20, et les autres nations se fâchent) ; pression des colons ; palier de tension ; guérilla (30 %, demi-parti) ou guerre ouverte (45 % de raid par mois) ; paix des couronnes après 150 jours (bloc 143) ; guerres entre nations (raids, paix d'usure, rivaux qui s'attaquent) ; épidémies.
 - **Raids** : sur le lieu du camp le plus proche (moins de 320 km), garnison lue dans les sièges, butin pris au trésor par `Economie.payer`.
 - **Ordres d'une compagnie** : `nations_visite` {nation, mode} — émissaire (60 or, +4) ou rencontre en personne (compagnie à moins de 60 km d'un village, sans frais, +8), gain × (0,5 + réputation/100), une visite par mois ; en guerre, remonter au-dessus de −40 ramène la paix. `nations_traite` {nation, clause} — commerce (attitude 5), ligne de frontière (−20), alliance (40, après le commerce) ; +4 d'attitude à la signature.
+- **Ordres d'une couronne** (parité V250, chantier X1) : en mode pays, les mêmes ordres partent au nom de la couronne du joueur (`commandes/nations_commun.gd`) ; la rencontre en personne se fait avec une de ses armées à moins de 60 km.
+- **Clauses du bloc 141** : `cadeaux` {or : 30, 60, 100 ou 150} (attitude −60, remis chaque avril : +3, sinon parole rompue) ; `cession` (attitude 30, pas pendant une ligne de frontière ; plus de pression des colons) ; `monopole` (attitude 25, après le commerce, un seul camp par nation : `traite_de` rend 0 aux autres, qui n'achètent plus à ses villages) ; `alliance` : 2 partis de guerriers (3 si la nation a plus de 2 500 guerriers) au village principal tout de suite, puis 2 chaque avril si l'armée a disparu, la nation perd 120 habitants par parti.
+- **IA des couronnes** (bloc 143, `indAiPowers`) : en février, mai, août et novembre, une couronne de l'ordinateur voisine d'une nation en paix ou en méfiance fait un geste par nation : émissaire si l'attitude est sous 35 (trésor > 250, un tous les six mois), sinon cession (attitude ≥ 30, trésor > 200) ou ligne de frontière si ses colons pressent, sinon commerce, sinon alliance si elle est en guerre en Europe. Sans tirage, avec les mêmes refus que le joueur.
+- **Commerce** : la traite d'un comptoir saute les nations en guerre contre son camp et multiplie les achats par `traite_de` (×1,5 avec traité ou monopole, 0 si un autre tient le monopole, population restante).
 - **Pour les autres domaines** : `nation_pour_colonie(monde, camp, x, y, fort)` rend le dictionnaire « nation » de `Colonisation.taux_croissance` ; `signaler_fondation(monde, camp, x, y)` (−6 tout de suite) ; `traite_de(monde, nation, camp)` pour le commerce ; `vue(monde, camp)` pour un écran ; les nouvelles du camp vont au journal.
 - **Contrat avec la colonisation** : les fondations sont lues dans `monde.etat["colonisation"]["etablissements"]`, chaque entrée avec `camp`, `x`, `y` (km). Tant que la colonisation n'est pas branchée, seuls les lieux comptent.
 
 ## Pas encore branché
 
-- Traités des couronnes de l'IA avec les nations (bloc 143, étape 4) et alliances militaires avec levée de guerriers : avec le fil IA.
 - Alliés qui rejoignent une guerre entre nations ; prise de villages entre nations.
-- Un écran des nations : `vue()` est prête, l'écran reste à faire (fil des écrans).
 - Raids contre une compagnie : ils visent les lieux tenus, et une compagnie n'en tient pas avant ses fondations (colonisation). D'ici là, une guerre contre une compagnie se règle par la paix au bout de 150 jours (comme pour une couronne) ou par une visite qui remonte l'attitude au-dessus de −40.
 
 ## Écarté ou remis à plus tard

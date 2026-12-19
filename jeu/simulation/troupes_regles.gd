@@ -42,13 +42,23 @@ static func effectifs() -> Dictionary:
 	return Donnees.lire("effectifs")
 
 # {nom, hommes, prix, genre, garnison, jours_de_levee}, ou {} si le type est inconnu.
+# Troupes sans combat de la colonisation (bloc 120 de la V250) : levées dans un port,
+# elles ne se battent pas ; surprises par l'ennemi, elles se dispersent.
+const SANS_COMBAT := {
+	"colons": {"nom": "Colons", "hommes": 200, "cout": 60, "genre": "civils"},
+	"explorateurs": {"nom": "Explorateurs", "hommes": 40, "cout": 40, "genre": "civils"},
+}
+
+static func sans_combat(t: String) -> bool:
+	return SANS_COMBAT.has(t)
+
 static func type_de(t: String) -> Dictionary:
-	var u: Dictionary = effectifs()["unites"].get(t, {})
+	var u: Dictionary = effectifs()["unites"].get(t, SANS_COMBAT.get(t, {}))
 	if u.is_empty():
 		return {}
 	return {
 		"nom": u["nom"], "hommes": int(u["hommes"]), "prix": int(u["cout"]), "genre": u["genre"],
-		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE[u["genre"]]),
+		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE.get(u["genre"], 0)),
 	}
 
 # Un régiment tombé sous 10 % de son effectif plein est dissous.
@@ -193,7 +203,7 @@ static func repli(moral: float, regiments: Array, prudent := false) -> Dictionar
 		var h0: float = float(u["hommes"])
 		var h := h0 * 0.92
 		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": minf(h0, h / 0.92 * 0.97) if prudent else h})
+			r.append(_avec_hommes(u, minf(h0, h / 0.92 * 0.97) if prudent else h))
 	var m := maxf(0.0, moral - 8.0)
 	if m < 30.0:
 		r = _dissoudre(r, 0.95)
@@ -266,5 +276,11 @@ static func _dissoudre(regiments: Array, k: float) -> Array:
 	for u in regiments:
 		var h: float = float(u["hommes"]) * k
 		if garde(u["type"], h):
-			r.append({"type": u["type"], "hommes": h})
+			r.append(_avec_hommes(u, h))
 	return r
+
+# Copie du régiment avec d'autres effectifs : corps, garde, expérience et livret suivent.
+static func _avec_hommes(u: Dictionary, h: float) -> Dictionary:
+	var c := u.duplicate(true)
+	c["hommes"] = h
+	return c
