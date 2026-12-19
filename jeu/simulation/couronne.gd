@@ -215,6 +215,52 @@ static func decider_marche(monde, puissance: String, ordre: Dictionary) -> Strin
 		Economie.payer(monde, puissance, caisse - d.tresor)
 	return ""
 
+# Grain d'une ville des marchés (bloc 233, grain()) : {q (dixièmes de lot), prix de
+# 7 jours de vivres} au registre du mois, ou au stock d'ouverture avant la première
+# clôture ; {} hors des marchés.
+static func grain(monde, lieu: String) -> Dictionary:
+	var v := _ville_du_registre(monde, lieu)
+	if v.is_empty():
+		return {}
+	return {"q": int(v.stock[0]), "prix": ceili(Marches.prix(0, v.stock[0], v.besoin[0]) / 50.0)}
+
+# Retire des lots de grain d'une ville (un achat de vivres prend 10, soit un lot).
+# Rend faux, sans rien changer, si la ville n'en a pas assez.
+static func prendre_grain(monde, lieu: String, lots: int) -> bool:
+	var v := _ville_du_registre(monde, lieu)
+	if v.is_empty() or int(v.stock[0]) < lots:
+		return false
+	var R: Dictionary = monde.etat["couronne"]["marches"]
+	if not R.has("villes"):
+		R["villes"] = {}
+	v.stock[0] = int(v.stock[0]) - lots
+	if v.has("prix"):
+		v.prix[0] = Marches.prix(0, v.stock[0], v.besoin[0])
+	R.villes[lieu] = v
+	var b = R.get("pays", {}).get(v.side)
+	if b is Dictionary:
+		b.stock[0] = int(b.stock[0]) - lots
+	return true
+
+static func _ville_du_registre(monde, lieu: String) -> Dictionary:
+	var v = marches(monde).get("villes", {}).get(lieu)
+	if v is Dictionary:
+		return v
+	for c in villes_des_marches(monde):
+		if c.id == lieu:
+			if not Marches.en_europe(c):
+				return {}
+			return {"id": lieu, "side": c.maitre, "besoin": Marches.besoins(c), "stock": Marches.ouverture(c)}
+	return {}
+
+# Atelier en chantier ou achevé dans une ville : {g, fin, nom, acheve} ou {}.
+static func chantier(monde, lieu: String) -> Dictionary:
+	var c = marches(monde).get("chantiers", {}).get(lieu)
+	if not c is Dictionary:
+		return {}
+	return {"g": int(c.g), "fin": int(c.fin), "nom": Marches.TEXTES.travaux[int(c.g)],
+		"acheve": int(c.fin) <= mois(monde) * Temps.JOURS_PAR_MOIS}
+
 # Les villes du calcul, dans l'ordre fixe des lieux. Terrain inconnu de la carte en
 # un point : plaine (comme la marche et la colonisation). Ni marché, ni port aménagé,
 # ni greniers bâtis, ni blocus tant que ces domaines ne les tiennent pas.
@@ -240,10 +286,17 @@ static func _lieux_des_marches(monde) -> Dictionary:
 		d[v.id] = v
 	return d
 
-# Guerres et alliances entre les sept couronnes, lues dans la diplomatie.
+# Guerres, alliances et embargos entre les sept couronnes, lus dans la diplomatie
+# (embargos de diplomatie_cours : « a>b », dans un sens ou l'autre la route est fermée).
 static func relations_des_marches(monde) -> Dictionary:
-	var r := {"guerres": [], "allies": []}
+	var r := {"guerres": [], "allies": [], "embargos": []}
 	var rel: Dictionary = monde.etat.get("diplomatie", {}).get("relations", {})
+	var embargos: Dictionary = monde.etat.get("diplomatie", {}).get("cours", {}).get("embargos", {})
+	for k in embargos:
+		var ab := String(k).split(">")
+		if ab.size() == 2 and ROYAUMES.has(ab[0]) and ROYAUMES.has(ab[1]):
+			r.embargos.append([ab[0], ab[1]])
+	r.embargos.sort()
 	var p := ROYAUMES.keys()
 	for i in p.size():
 		for j in i:
