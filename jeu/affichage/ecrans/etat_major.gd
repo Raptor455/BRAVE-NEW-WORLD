@@ -18,6 +18,8 @@ const Missions = preload("res://simulation/missions.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Service = preload("res://simulation/service.gd")
+const LF = preload("res://affichage/lecture_fronts.gd")
+const LL = preload("res://affichage/lecture_lieu.gd")
 
 var armee := ""      # armée montrée ; la première du joueur par défaut
 var onglet := "regiments"
@@ -227,6 +229,7 @@ func _detail_levee(ville: String, nom: String) -> Array:
 func _mission(m) -> void:
 	intertitre(E.mission_titre)
 	var mi := Missions.mission(m, armee)
+	_fronts(m, mi.is_empty())
 	if not mi.is_empty():
 		ajouter(E.mission_en_cours % [Missions.NOMS.get(mi.action, mi.action), mi.region])
 		ajouter([E.mission_etat % [mi.etat, Lecture.lieu(mi.cible).get("nom", mi.raison)], "", null, OR, 17])
@@ -237,6 +240,37 @@ func _mission(m) -> void:
 		for action in Missions.ACTIONS_JOUEUR:
 			ajouter([E.region % [Missions.NOMS[action], region], "",
 				_ordre.bind("confier_mission", {"armee": armee, "action": action, "region": region})])
+
+# Volet Fronts (V250 fronts220) : en conflit, les lieux perdus ou assiégés par priorité ;
+# au calme, les relais dont la prise isolerait le plus de lieux. Un clic centre la carte.
+func _fronts(m, libre: bool) -> void:
+	var pays := LF.pays_du_joueur(m, joueur(), mode())
+	var r := LF.resume(m, pays)
+	var infos := LF.reseau(m, pays)
+	if infos.is_empty():
+		return
+	var calme: bool = r.alertes.is_empty()
+	intertitre(E.fronts_calmes if calme else E.fronts_actifs)
+	ajouter([E.fronts_comptes % [r.relies, r.isoles, r.alertes.size()], E.fronts_aide, null, VERT_FRONT if calme else ROUGE, 15])
+	for id in (r.sensibles if calme else r.alertes).slice(0, 4):
+		var d: Dictionary = infos[id]
+		var l := Lecture.Carte.lieu(id)
+		var etat: String = E.front_aval % d.impact if calme else (E.front_reconnecter % d.priorite if d.priorite > 0
+			else (E.front_siege if d.attaque != "" else E.front_occupe))
+		ajouter([E.front_ligne % [l.get("nom", id), l.get("province", ""), etat], "", _voir.bind(id)])
+	for id in r.alertes if libre else []:
+		var region := Missions.region_de(id)
+		if infos[id].priorite > 0 and region != "":
+			ajouter([E.front_reouvrir % region, "", _ordre.bind("confier_mission", {"armee": armee, "action": "rouvrir", "region": region})])
+			break
+
+const VERT_FRONT := Color("83e4cb")
+
+func _voir(id: String) -> void:
+	var sc = get_parent().get_parent() if get_parent() != null else null
+	var q := LL.position(id)
+	if sc != null and sc.get("terrain") != null and q != Vector2.INF:
+		sc.terrain.situer(q, maxf(sc.terrain.zoom, 6.0))
 
 # Les régions les plus proches de l'armée (la sienne d'abord).
 func _regions_proches(m, n: int) -> Array:
