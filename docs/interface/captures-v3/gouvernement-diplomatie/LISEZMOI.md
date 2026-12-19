@@ -7,7 +7,7 @@ Captures en jeu (Godot 4.7.2, 1600 × 900, scène de partie de la PR 108, compag
 
 Refaire : données de carte prêtes (voir la skill `capture-en-jeu`), puis
 `xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 --path jeu --resolution 1600x900 -s res://tests/capture_ecran.gd -- --ecran=diplomatie --geste=cour:esp --sortie=/tmp/d.png --attente=12`
-(gestes : `onglet:tresor|royaume|outre_mer`, `cour:<id>`, `nations`, `nation:<id>`), puis JPEG qualité 80.
+(gestes : `onglet:tresor|marches|etats|royaume`, `edit:<cle>`, `ville:<id>`, `cour:<id>`, `nations`, `nation:<id>`), puis JPEG qualité 80.
 
 - `diplomatie-avec-domaine.jpg` : même écran avec le domaine de la diplomatie de la PR 121 fusionné en local (avec les PR 108 et 109). La guerre de Kalmar et les faveurs (+4 France, −3 Espagne) ont été posées par le script de capture pour l'image : le temps 1 du domaine ne fait pas encore avancer les guerres.
 
