@@ -70,13 +70,13 @@ func test_chantier_dans_la_fiche_du_port() -> void:
 	egal(ch.size(), 1, "Action Chantier à Dieppe :")
 	if ch.is_empty():
 		return
-	egal(ch[0].lots.size(), 5, "Cinq types de navires :")
-	egal(ch[0].lots[0].donnees, {"port": "dieppe", "navires": {"flute": 5}}, "Lot de 5 flûtes :")
-	var r := p.soumettre(Commande.creer("mer_acheter", "ia:fra", p.monde.tick, ch[0].lots[0].donnees))
+	egal(ch[0].choix.size(), 5, "Cinq types de navires :")
+	egal(ch[0].choix[0].donnees, {"port": "dieppe", "navires": {"flute": 5}}, "Lot de 5 flûtes :")
+	var r := p.soumettre(Commande.creer("mer_acheter", "ia:fra", p.monde.tick, ch[0].choix[0].donnees))
 	egal(r, "", "Commande :")
 	p.pas()
 	f = LL.fiche(p.monde, "ia:fra", "fra", "dieppe")
 	verifier(f.has("en_chantier"), "Commande en cours affichée")
-	verifier(f.actions.filter(func(a): return a.cle == "chantier")[0].lots[1].refus != "", "Chantier occupé")
+	verifier(f.actions.filter(func(a): return a.cle == "chantier")[0].choix[1].refus != "", "Chantier occupé")
 	egal(LL.fiche(p.monde, "ia:fra", "fra", "paris").get("actions", []).filter(func(a): return a.cle == "chantier").size(), 0,
 		"Pas de chantier à Paris :")

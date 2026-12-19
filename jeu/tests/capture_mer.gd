@@ -79,7 +79,7 @@ func _process(_dt: float) -> bool:
 		for c in _scene.calques:
 			if str(c.get_script().resource_path).ends_with("50_lieu.gd"):
 				var f = c.ouvrir("dieppe")
-				f.agir({"cle": "chantier"})
+				f.agir({"cle": "chantier", "choix": []})
 		_scene.terrain.situer(Lecture.lieu("dieppe").p, 5.0)
 		_fin = t + 2.0
 	var k = _calque()
