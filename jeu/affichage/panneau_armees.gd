@@ -6,7 +6,8 @@ extends Control
 # Il ne lit que ce qu'on lui montre et n'agit que par ses deux signaux.
 
 signal choisir(id: String)
-signal action(nom: String)   # confirmer, annuler, variante, forcee, halte, suivre, revue, pause, page
+signal action(nom: String)   # confirmer, annuler, variante, forcee, halte, suivre, revue, pause, page,
+                             # capitale, escadres, grand_large, chantier
 
 const T = preload("res://affichage/textes_ordres.gd").T
 const Interface = preload("res://affichage/interface.gd")
@@ -263,6 +264,20 @@ func ordres_directs(a: Dictionary) -> Array:
 	var boutons := [["suivre", T.suivre, bool(etat.get("suivre", false)), 110.0]]
 	if a.genre == "armee":
 		boutons.append(["revue", T.etat, forcee, 100.0])
+		# À l'arrêt : « Préparer la marche vers Paris › » (etat_major.gd:554-557).
+		if not a.get("marche", false) and str(etat.get("capitale", "")) != "":
+			boutons.append(["capitale", T.vers_capitale % etat.capitale, false, 230.0])
+	else:
+		# Barre de la flotte de la V250 (marine.gd:615-630) : Escadres, Grand large,
+		# puis Halte en route ou Chantier au port, et Pause.
+		boutons.append(["escadres", T.escadres, false, 100.0])
+		boutons.append(["grand_large", T.grand_large, false, 120.0])
+		if a.get("marche", false):
+			boutons.append(["halte", T.halte_flotte, false, 120.0])
+		elif str(a.get("ou", "")) != "":
+			boutons.append(["chantier", T.chantier, false, 110.0])
+		boutons.append(["pause", T.reprendre if etat.get("pause", false) else T.pause, true, 150.0])
+		return boutons
 	if a.get("marche", false):
 		if a.genre == "armee":
 			boutons.append(["halte", T.halte, false, 100.0])

@@ -105,6 +105,7 @@ func rafraichir() -> void:
 		"secondes_par_jour": pilote.secondes_par_jour(),
 		"mode": pilote.mode,
 		"couronne": camp if pilote.mode == "couronne" else "",
+		"score": _score(monde, camp),
 	})
 	# L'avis du bas passe à droite du volet d'un écran ouvert.
 	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0
@@ -130,6 +131,12 @@ func rafraichir() -> void:
 			var l := Lecture.lieu(str(c.get("lieu", "")))
 			if not l.is_empty():
 				terrain.situer(l.p, ZOOM_DEPART)
+
+# Score des buts de la couronne jouée (« Buts 3 · F3 » de la V250), -1 en capitaine.
+func _score(monde, camp: String) -> int:
+	if pilote.mode != "couronne":
+		return -1
+	return int(preload("res://simulation/buts.gd").etat(monde, camp).get("score", -1))
 
 # Compagnie dispersée (plus d'armée) : le temps s'arrête, comme dans la V250.
 var _armee_compagnie := ""
@@ -178,7 +185,8 @@ func _entree(nom: String) -> void:
 					interface.annoncer(avis)
 		"scene":
 			match e[3]:
-				"batailles": ouvrir_bataille()
+				"batailles": batailles()
+				"compagnies": contrats()
 				"missions": etat_major("missions")
 				"aide":
 					for c in calques:
@@ -202,6 +210,28 @@ func ouvrir_ecran(nom: String) -> void:
 	if ecran.has_signal("ouvrir"):
 		ecran.ouvrir.connect(ouvrir_ecran, CONNECT_DEFERRED)
 	calque.add_child(ecran)
+
+# B : la bataille en cours s'il y en a (B la referme), sinon le registre des
+# batailles passées, comme le bouton « Batailles · B » de la V250.
+func batailles() -> void:
+	if not Lecture.batailles(pilote.partie.monde).is_empty() or (is_instance_valid(ecran) and ecran.has_method("en_cours")):
+		ouvrir_bataille()
+	else:
+		ouvrir_ecran("batailles")
+
+# C en capitaine : l'écran Compagnie, rubrique Contrats (« Contrats · C » de la V250).
+func contrats() -> void:
+	if not (is_instance_valid(ecran) and ecran.scene_file_path == Interface.chemin_ecran("gouvernement", pilote.mode)):
+		ouvrir_ecran("gouvernement")
+	if is_instance_valid(ecran) and ecran.has_method("choisir"):
+		ecran.choisir("contrats")
+
+# Maj+R : revenir au départ de la session, après confirmation (Menu).
+func revenir_au_depart() -> void:
+	if not (is_instance_valid(ecran) and ecran.has_method("demander_depart")):
+		ouvrir_ecran("menu")
+	if is_instance_valid(ecran) and ecran.has_method("demander_depart"):
+		ecran.demander_depart()
 
 # État-major (F10) ou missions (W) de l'armée choisie sur la carte (V250).
 func etat_major(onglet: String) -> void:
@@ -266,6 +296,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F10: etat_major("regiments")
 			KEY_M: agir("vues")
 			KEY_F: if e.ctrl_pressed: agir("chercher")
+			KEY_R when e.shift_pressed: revenir_au_depart()
 			KEY_ESCAPE:
 				if is_instance_valid(ecran):
 					fermer_ecran()

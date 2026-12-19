@@ -9,6 +9,8 @@ const T := {
 	"mois": "Début du mois · %s",
 	"date_atteinte": "Date atteinte · %s",
 	"espace": " · Espace pour reprendre",
+	"pause_prevue": "Pause prévue le %s",
+	"prevision": "Prévision   ·   %s",
 	"auto": "Sauvegarde automatique du mois faite.",
 	"auto_echec": "Sauvegarde automatique impossible.",
 	"enregistre": "Partie enregistrée · F9 pour la reprendre",
