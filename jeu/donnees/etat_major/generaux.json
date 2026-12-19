@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "sources": [
+    "Traits et expérience des chefs de 1607 : choix de jeu d'après leurs carrières (V250 tirait ces traits au hasard, bloc 031 mkGen). À valider par Baptiste.",
+    "Sully, grand maître de l'artillerie ; Lesdiguières, connétable invaincu ; Spinola, preneur d'Ostende (1604) ; Maurice de Nassau, réformateur de l'infanterie et preneur de villes ; Fuentes, vétéran de Philippe II, né en 1525."
+  ],
+  "traits": {
+    "tact": {"nom": "Tacticien", "effet": "+8 % de force au combat"},
+    "fouge": {"nom": "Fougueux", "effet": "+12 % en attaque, −5 % en défense"},
+    "prud": {"nom": "Prudent", "effet": "+12 % en défense, retraites moins coûteuses"},
+    "cav": {"nom": "Cavalier", "effet": "cavalerie +25 % au combat"},
+    "march": {"nom": "Grand marcheur", "effet": "+12 % de vitesse"},
+    "inten": {"nom": "Bon intendant", "effet": "vivres consommés −30 %"},
+    "aime": {"nom": "Aimé des troupes", "effet": "moral +12, désertions réduites de moitié"},
+    "dur": {"nom": "Endurci", "effet": "usure (froid, faim, cols) −35 %"},
+    "polio": {"nom": "Preneur de villes", "effet": "sièges 35 % plus rapides"},
+    "lent": {"nom": "Lent", "effet": "−10 % de vitesse", "negatif": true},
+    "impop": {"nom": "Impopulaire", "effet": "moral −12", "negatif": true},
+    "tem": {"nom": "Téméraire", "effet": "+6 % en attaque, −10 % en défense", "negatif": true},
+    "avide": {"nom": "Avide", "effet": "coûte 6 or de plus par mois", "negatif": true},
+    "age": {"nom": "Vieillissant", "effet": "−10 % de vitesse ; +5 % en défense", "negatif": true}
+  },
+  "chefs": {
+    "Sully": {"traits": ["polio", "inten"], "xp": 7},
+    "Lesdiguières": {"traits": ["tact", "dur", "age"], "xp": 18},
+    "Champlain": {"traits": ["march"], "xp": 0},
+    "Horace Vere": {"traits": ["prud", "dur"], "xp": 7},
+    "Chichester": {"traits": ["dur", "impop"], "xp": 3},
+    "John Smith": {"traits": ["march", "fouge"], "xp": 0},
+    "Ambrogio Spinola": {"traits": ["polio", "tact", "inten"], "xp": 12},
+    "Luis de Velasco": {"traits": ["cav"], "xp": 7},
+    "Pedro de Toledo": {"traits": ["prud"], "xp": 3},
+    "Comte de Fuentes": {"traits": ["tact", "age"], "xp": 12},
+    "Comte de Benavente": {"traits": ["inten"], "xp": 0},
+    "Pedro Valdés": {"traits": ["prud"], "xp": 3},
+    "Pedro de Ibarra": {"traits": ["prud"], "xp": 0},
+    "Juan de Mendoza": {"traits": ["inten"], "xp": 0},
+    "Maurice de Nassau": {"traits": ["tact", "polio", "prud"], "xp": 18},
+    "Ernest-Casimir de Nassau": {"traits": ["fouge"], "xp": 3},
+    "Frédéric-Henri": {"traits": ["polio"], "xp": 3},
+    "Cristóvão de Moura": {"traits": ["inten", "lent"], "xp": 0},
+    "Diogo Botelho": {"traits": ["prud"], "xp": 0},
+    "Jerónimo de Albuquerque": {"traits": ["march"], "xp": 3},
+    "Jacob De la Gardie": {"traits": ["tact"], "xp": 3},
+    "Evert Horn": {"traits": ["fouge", "cav"], "xp": 3},
+    "Christian IV": {"traits": ["fouge", "tem"], "xp": 3},
+    "Gert Rantzau": {"traits": ["prud"], "xp": 3},
+    "Bassompierre": {"traits": ["cav"], "xp": 3},
+    "Guillaume-Louis de Nassau": {"traits": ["tact", "aime"], "xp": 7},
+    "Gonzalo de Córdoba": {"traits": ["cav", "fouge"], "xp": 0},
+    "Carlos Coloma": {"traits": ["dur"], "xp": 3}
+  }
+}

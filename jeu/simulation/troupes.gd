@@ -11,6 +11,8 @@ extends RefCounted
 #   levees  lieu -> {camp, type, jours}   une levée à la fois par ville
 #   avis    [{jour, camp, texte}]          derniers messages, pour le journal du joueur
 #   impayes camp -> jour de la dernière solde impayée (vaut un mois)
+#   generaux, prochain_general : registre des généraux (generaux.gd) ; chaque armée
+#           de campagne y renvoie par « chef », ses seconds par « seconds ».
 #
 # Un camp est une puissance (« fra »), une nation (« hur ») ou une compagnie (« c1 »).
 # Le joueur commande la compagnie dont il est le joueur ; l'ordinateur signe ses
@@ -20,6 +22,8 @@ const Regles = preload("res://simulation/troupes_regles.gd")
 const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Generaux = preload("res://simulation/generaux.gd")
+const EtatMajor = preload("res://simulation/etat_major.gd")
 
 const AVIS_MAX := 50
 
@@ -39,6 +43,7 @@ static func preparer(monde) -> void:
 		var compo: Dictionary = a.get("composition", Regles.composition(a["puissance"], int(a["regiments"])))
 		_creer(monde, a["puissance"], a["general"], a["general"], a["lieu"], false,
 			float(a.get("moral", Regles.MORAL_DE_BASE)), compo)
+	Generaux.preparer(monde)
 	# Les garnisons des villes (compagnies de place) arrivent avec les sièges : 288 armées
 	# immobiles coûteraient ici plus d'un demi-seconde par an de jeu pour un moral qui ne bouge pas.
 
@@ -52,6 +57,11 @@ static func _creer(monde, camp: String, nom: String, general: String, lieu: Stri
 	monde.etat["troupes"]["armees"][id] = {"camp": camp, "nom": nom, "general": general, "lieu": lieu,
 		"place": place, "moral": moral, "mutinee": false, "regiments": regiments}
 	return id
+
+# Sauvegarde faite avant le registre des généraux : on le crée au chargement.
+static func verifier_donnees(monde) -> String:
+	Generaux.preparer(monde)
+	return ""
 
 # ---- Fonctions lues par les autres domaines et par l'affichage ----
 
@@ -168,6 +178,9 @@ static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 		elif a["camp"] == camp_p:
 			role = "camp_vaincu"
 		a["moral"] = Regles.moral_apres_bataille(a["moral"], role)
+	var chefs := {}
+	for id in vaincus:
+		chefs[id] = String(armee(monde, id).get("chef", ""))
 	for id in vaincus:
 		var a := armee(monde, id)
 		if a.is_empty():
@@ -176,6 +189,7 @@ static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 		a["regiments"] = r["regiments"]
 		a["moral"] = r["moral"]
 		_nettoyer(monde, id)
+	Generaux.apres_bataille(monde, vainqueurs, vaincus, vaincus.filter(func(id): return not armees(monde).has(id)).map(func(id): return chefs[id]))
 
 # Clôture du mois sans solde : −10 de moral dans toutes les armées du camp, qui
 # comptent sans solde (risque de mutinerie) pendant le mois qui suit.
@@ -221,6 +235,8 @@ static func pas(monde) -> void:
 	var saison := Temps.saison(monde)
 	for id in armees(monde).keys():
 		_journee(monde, id, jour, saison)
+	EtatMajor.revue_ordinateur(monde, jour)
+	Generaux.jour(monde, jour, func(camp: String) -> bool: return not ordinateur(monde, camp))
 
 static func _levees_du_jour(monde) -> void:
 	var levees: Dictionary = monde.etat["troupes"]["levees"]
@@ -286,8 +302,10 @@ static func _journee(monde, id: String, jour: int, saison: String) -> void:
 # (marche : fatigue, col, position ; ravitaillement : vivres ; économie : solde ;
 # camp : camp fortifié), l'armée est comptée chez elle si son lieu est à son camp.
 static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dictionary:
+	var g := Generaux.chef_de(monde, id)
 	return {
-		"etoiles": 0 if a["general"] != "" else -1, "traits": [], "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
+		"etoiles": Generaux.etoiles(g) if not g.is_empty() else (0 if a["general"] != "" else -1),
+		"traits": g.get("traits", []), "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
 		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
 		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
 		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
@@ -307,7 +325,37 @@ static func _nettoyer(monde, id: String) -> void:
 	a["regiments"] = gardes
 	if gardes.is_empty():
 		_avis(monde, a["camp"], Regles.TEXTES["dissoute"] % a["nom"])
+		_liberer_etat_major(monde, id)
 		armees(monde).erase(id)
+
+# L'armée disparaît : son chef et ses seconds attendent au lieu où elle était.
+static func _liberer_etat_major(monde, id: String) -> void:
+	var a := armee(monde, id)
+	var lieu := ou_est(monde, id)
+	for gid in [String(a.get("chef", ""))] + Array(a.get("seconds", [])):
+		var g := Generaux.general(monde, gid)
+		if not g.is_empty():
+			g["armee"] = ""
+			g["second_de"] = ""
+			g["lieu"] = lieu
+
+# Un second quitte l'armée : ses régiments reviennent au corps du chef, les corps
+# suivants prennent un rang de moins ; il attend au lieu où se tient l'armée.
+static func retirer_second(monde, id: String, gid: String) -> void:
+	var a := armee(monde, id)
+	var k: int = a.get("seconds", []).find(gid) + 1
+	if k == 0:
+		return
+	a["seconds"].remove_at(k - 1)
+	for u in a["regiments"]:
+		var c := int(u.get("corps", 0))
+		if c == k:
+			u["corps"] = 0
+		elif c > k:
+			u["corps"] = c - 1
+	var g := Generaux.general(monde, gid)
+	g["second_de"] = ""
+	g["lieu"] = ou_est(monde, id)
 
 static func _avis(monde, camp: String, texte: String) -> void:
 	var avis: Array = monde.etat["troupes"]["avis"]
