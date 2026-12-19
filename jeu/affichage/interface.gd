@@ -9,6 +9,7 @@ extends Control
 signal action(nom: String)
 
 const Textes = preload("res://affichage/textes.gd")
+const Raccourcis = preload("res://affichage/raccourcis.gd")
 const T = Textes.T
 
 const H = preload("res://affichage/theme.gd")
@@ -29,6 +30,9 @@ var avis: Label
 var _fin_avis := 0.0
 var _clic_vitesse := -1.0   # abscisse du dernier clic dans le bouton des vitesses
 var mode := "compagnie"   # donné par la scène avant l'ajout à l'arbre
+var rangees := {}   # entrées des deux rangées d'outils de la V250, sous la barre
+var _couronne := ""   # puissance jouée en mode pays, pour son écu
+var _actifs := {}   # boutons toujours actifs (pause, vitesse, zoom)
 var _vu := {}       # dernier état montré : on ne refait les styles qu'au changement
 
 func _ready() -> void:
@@ -88,6 +92,9 @@ func _ready() -> void:
 		_bouton(b[0], b[1], b[2], b[3], Rect2(ECRIN_CARTE.position.x + 8, y, 86, 40), b[4])
 		y += 46
 
+	_rangee(Raccourcis.RANGEE_PARTIE, Rect2(8, HAUT + 6, 760, 30), BoxContainer.ALIGNMENT_BEGIN)
+	_rangee(Raccourcis.RANGEE_CARTE, Rect2(1000, HAUT + 6, 592, 30), BoxContainer.ALIGNMENT_END)
+
 	avis = _texte(17, H.IVOIRE, "texte", Rect2(20, 840, 900, 36))
 	avis.add_theme_stylebox_override("normal", H.boite(H.ARDOISE, H.CUIVRE, 5, true))
 	avis.visible = false
@@ -124,8 +131,11 @@ func _draw() -> void:
 
 # Met la barre à jour. « etat » vient de la scène : compagnie, date, pause, vitesse.
 func montrer(e: Dictionary) -> void:
+	if e.get("mode", mode) != mode:
+		changer_mode(str(e.mode))
+	_couronne = str(e.get("couronne", ""))
 	var c: Dictionary = e.compagnie
-	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", "")]
+	var cle := [c.get("nom"), c.get("couleurs"), e.pause, e.vitesse, e.get("nom_du_camp", ""), _couronne]
 	if _vu.get("cle") != cle:
 		_vu["cle"] = cle
 		_styles(c, e.pause, e.vitesse, str(e.get("nom_du_camp", "")))
@@ -133,6 +143,43 @@ func montrer(e: Dictionary) -> void:
 	_tresor(e.get("tresor", {}), str(e.get("nom_du_camp", "")))
 	date.tooltip_text = T.date_aide % String.num(e.secondes_par_jour, 2)
 	boutons.vitesse.tooltip_text = T.vitesse_aide % e.vitesse
+
+# Rangée d'entrées de la V250 (« Départ · F4 »…). Une entrée qui n'existe pas
+# encore reste visible, pâle : un clic dit quel chantier l'apporte.
+func _rangee(cles: Array, r: Rect2, alignement: int) -> void:
+	var boite := HBoxContainer.new()
+	boite.position = r.position
+	boite.size = r.size
+	boite.alignment = alignement
+	boite.add_theme_constant_override("separation", 4)
+	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(boite)
+	for cle in cles:
+		var b := Button.new()
+		b.text = Raccourcis.libelle(cle)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(34, r.size.y)
+		H.habiller(b, 13)
+		b.pressed.connect(_agir.bind(cle))
+		boite.add_child(b)
+		rangees[cle] = b
+	_rangees_selon_mode()
+
+func _rangees_selon_mode() -> void:
+	for cle in rangees:
+		var b: Button = rangees[cle]
+		var ici := Raccourcis.disponible(cle, mode)
+		b.modulate = Color.WHITE if ici else Color(1, 1, 1, 0.5)
+		b.tooltip_text = Raccourcis.aide(cle, mode)
+
+# Le joueur passe de la compagnie à la couronne (ou l'inverse) : les boutons
+# s'allument selon les écrans de ce mode (G = Compagnie ou Gouvernement).
+func changer_mode(m: String) -> void:
+	mode = m
+	_vu.clear()
+	for cle in boutons:
+		boutons[cle].disabled = not (_actifs.get(cle, false) or ResourceLoader.exists(chemin_ecran(cle, mode)))
+	_rangees_selon_mode()
 
 func _tresor(t: Dictionary, qui: String) -> void:
 	if t.is_empty():
@@ -160,7 +207,8 @@ func _styles(c: Dictionary, pause: bool, vitesse: int, camp := "") -> void:
 	nom.text = (camp if camp != "" else T.sans_compagnie) if c.is_empty() else c.nom
 	nom.tooltip_text = nom.text
 	rang.text = T.rang_couronne if c.is_empty() and camp != "" else T.rang_compagnie
-	blason.icon = H.ecu(H.CASE, H.CUIVRE) if c.is_empty() else H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1]))
+	blason.icon = H.ecu(Color(c.couleurs[0]), Color(c.couleurs[1])) if not c.is_empty() \
+		else H.blason(_couronne) if _couronne != "" else H.ecu(H.CASE, H.CUIVRE)
 	H.allumer(boutons.pause, pause)
 	boutons.pause.tooltip_text = T.pause_aide % (T.reprendre if pause else T.pause)
 	allure.text = T.en_pause if pause else T.en_marche
@@ -215,6 +263,7 @@ func _bouton(cle: String, texte: String, aide: String, actif: bool, r: Rect2, si
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_NONE
 	# Un bouton d'écran s'allume dès que la scène de l'écran existe.
+	_actifs[cle] = actif
 	b.disabled = not (actif or ResourceLoader.exists(chemin_ecran(cle, mode)))
 	H.habiller(b, 15, signe)
 	if texte == "":

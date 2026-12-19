@@ -37,7 +37,6 @@ func _process(_dt: float) -> bool:
 		_ouvert = true
 		_scene.fermer_ecran()
 		if _couronne != "":
-			_scene.pilote.mode = "couronne"
 			_scene.pilote.partie.monde.etat.diplomatie.maitres[_couronne] = _scene.pilote.joueur
 		var e: Control = load("res://affichage/ecrans/%s.tscn" % _ecran).instantiate()
 		e.pilote = _scene.pilote

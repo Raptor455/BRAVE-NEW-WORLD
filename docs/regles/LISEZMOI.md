@@ -16,6 +16,7 @@ Ces cahiers décrivent les règles de campagne à porter dans Godot (`jeu/simula
 | Mer, flottes et traversées | [mer.md](mer.md) | `outils/regles/mer.cjs` | `jeu/tests/references/mer.json` (369 cas) |
 | Troupes : effectifs, levées, moral, désertion, mutinerie | [troupes.md](troupes.md) | `outils/regles/troupes.cjs` | `jeu/tests/references/troupes.json` (177 cas) |
 | Sièges et contrôle des provinces | [sieges.md](sieges.md) | `outils/regles/sieges.cjs` | `jeu/tests/references/sieges.json` (178 cas) |
+| Contrôle des provinces (réseau, front, pertes) | [controle.md](controle.md) | `outils/regles/controle.cjs` | `jeu/tests/references/controle.json` (30 cas) |
 | IA des couronnes et missions des généraux | [ia.md](ia.md) | `outils/regles/ia.cjs` | `jeu/tests/references/ia.json` (386 cas) |
 | Colonisation | [colonisation.md](colonisation.md) | `outils/regles/colonisation.cjs` | `jeu/tests/references/colonisation.json` (149 cas) |
 
