@@ -11,7 +11,9 @@ const ECART := 1e-6
 
 # Couches écartées par le cahier (docs/regles/marche.md, « Écarté ») :
 # leurs cas de référence ne sont pas rejoués.
-const ECARTES := ["ordre avant-garde", "ordre de nuit"]
+# Les ordres avant-garde et nuit sont rejoués depuis le rétablissement du camp
+# et des ordres de marche (marche_ordres.gd).
+const ECARTES := []
 
 # Défaut de l'ancien jeu corrigé (cahier, partie 4) : au sud, le plafond hors
 # route prend la saison locale. Valeurs attendues après correction, à -33°.
@@ -54,6 +56,7 @@ func _colonne(e: Dictionary) -> Dictionary:
 		"repit": e.get("apres_bataille", false),
 		"traits": e.get("traits", []),
 		"zone_fort_ennemi": e.get("zone_de_fort_ennemi", false),
+		"ordre": e.get("ordre", ""),
 	}
 
 func test_references_chargees() -> void:
@@ -72,7 +75,7 @@ func test_vitesse_troncon() -> void:
 		_proche(Marche.vitesse_troncon(_colonne(e), e.type, e.tf, e.terrain, e.saison),
 			c.attendu, c.nom)
 		joues += 1
-	egal(joues, 42, "Cas de vitesse joués :")
+	egal(joues, 44, "Cas de vitesse joués :")
 
 func test_fatigue_quotidienne() -> void:
 	for c in _cas("fatigue_quotidienne"):

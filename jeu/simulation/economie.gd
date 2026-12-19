@@ -31,6 +31,7 @@ const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const Depart = preload("res://simulation/depart.gd")
 
 const AVIS_MAX := 50
 const ORDRE_APRES_CONQUETE := 35
@@ -113,6 +114,7 @@ static func budget(monde, camp: String) -> Dictionary:
 		if String(a.get("general", "")) != "":
 			gages.append(gages_du_general(0))
 	var mult := float(Donnees.lire("puissances")["puissances"][camp].get("revenu_des_villes", 1.0))
+	mult *= Depart.coef_revenus(monde, camp)
 	return budget_du_mois(revenus, mult, armees, gages, monde.DOMAINES["mer"].solde_des_flottes(monde, camp))
 
 # Ligne « Or » de l'écran Compagnie (contrat de affichage/ecrans/compagnie_table.gd).

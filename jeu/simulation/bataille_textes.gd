@@ -9,6 +9,10 @@ const PAS_COMMANDE := "Prenez d'abord le commandement de la bataille."
 const AUCUN_REGIMENT := "Aucun régiment en état de recevoir l'ordre."
 const CIBLE := "Cette cible n'est pas un ennemi en ligne."
 const ORDRE_INCONNU := "Ordre inconnu."
+const RENDUE := "Battue, %s se rend."
+const ANEANTIE := "Sans refuge, %s est anéantie."
+const AUTRE_JOUEUR := "Un autre joueur commande l'autre camp : la bataille se livre."
+const ISSUE_INCONNUE := "Issue inconnue : « auto » ou « retraite »."
 
 const NOMS := {
 	"piquiers": "Piquiers",
