@@ -79,8 +79,8 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	if l.is_empty():
 		return {}
 	var maitre := str(etab.camp) if not etab.is_empty() else Sieges.maitre(monde, site)
-	if maitre == "" and etab.is_empty():
-		maitre = Controle.pays_de(monde, site) # place secondaire du réseau de contrôle
+	if maitre == "" and etab.is_empty() and str(Controle.fiche(site).get("genre", "")) == "fort":
+		maitre = Controle.pays_de(monde, site) # place forte secondaire du réseau de contrôle
 	var taille := int(l.get("taille", 0))
 	var f := {"id": site, "nom": str(etab.get("nom", l.get("nom", site))),
 		"province": str(l.get("province", l.get("region", ""))),
@@ -210,14 +210,24 @@ static func _fort(monde, joueur: String, camp: String, f: Dictionary) -> void:
 	if str(v.get("genre", "")) != "fort":
 		return
 	var niveau := int(v.niveau)
-	f["place"] = {"niveau": niveau, "reserve": bool(v.reserve), "duree": int(v.duree), "cout": int(v.cout)}
 	f.fort = niveau
-	f.garnison = int(v.garnison)
-	f.garnison_pleine = f.garnison
 	if f.genre == "bourg":
 		f.genre = "fort"
+	# Réserve, garnison et jours de résistance ne se lisent que chez soi (places190.gd:226).
+	if not f.a_moi:
+		return
+	var s := Controle.site(monde, f.id)
+	var sans := s.duplicate()
+	sans["reserve"] = false
+	var avec := s.duplicate()
+	avec["reserve"] = true
+	var renfort := SRegles.garnison("fort", avec) - SRegles.garnison("fort", sans)
+	f["place"] = {"niveau": niveau, "reserve": bool(v.reserve), "renfort": renfort, "duree": int(v.duree), "cout": int(v.cout)}
+	f.garnison = int(v.garnison)
+	f.garnison_pleine = 0
 	var pays := str(v.pays)
-	if str(v.attaque) != "" or not pays in [camp, employeur(monde, camp)]:
+	# Ordres pour qui parle au nom du pays (la couronne) ; une compagnie n'en voit pas.
+	if str(v.attaque) != "" or not Controle._parle_pour(monde, joueur, pays):
 		return
 	var d := {"pays": pays, "lieu": f.id}
 	var reserve := _ordre(monde, joueur, "retirer_reserve" if v.reserve else "reserve", "place_ordre",
@@ -229,7 +239,6 @@ static func _fort(monde, joueur: String, camp: String, f: Dictionary) -> void:
 		var n := [ROMAIN[mini(niveau + 1, 3)], int(v.cout)]
 		var oui := _ordre(monde, joueur, "ameliorer_oui", "place_ordre", d.merged({"action": "ameliorer"}))
 		# Ce que les travaux ajoutent, lu dans la règle (garnison et jours de présence).
-		var s := Controle.site(monde, f.id)
 		var apres := s.duplicate()
 		apres["niveau"] = niveau + 1
 		oui["n"] = n + [SRegles.garnison("fort", apres) - SRegles.garnison("fort", s),

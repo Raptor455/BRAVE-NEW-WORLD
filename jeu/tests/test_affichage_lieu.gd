@@ -182,3 +182,24 @@ func test_place_forte_reserve_et_travaux() -> void:
 	monde.etat.diplomatie.maitres.erase("fra")
 	f.rafraichir()
 	verifier(not f.actions().any(func(x): return x.cle in ["reserve", "ameliorer"]), "Sans la couronne, pas d'ordre de place")
+
+# Le fort d'un autre pays ne dit ni sa réserve ni ses jours de résistance.
+func test_fort_etranger_discret() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	monde.etat.diplomatie.maitres["fra"] = p.joueur
+	var esp := ""
+	for id in LL.Controle._sites:
+		var s: Dictionary = LL.Controle._sites[id]
+		if s.fort and s.pays != "fra":
+			esp = id
+			break
+	verifier(esp != "", "Un fort étranger existe")
+	var f := Fiche.new()
+	f.pilote = p
+	f.lieu = esp
+	f.rafraichir()
+	if f.fiche.is_empty():
+		return
+	verifier(not f.fiche.has("place"), "Rien sur la réserve d'un fort étranger (%s)" % esp)
+	verifier(not Fiche.texte(f.fiche).contains("Tient"), "Pas de jours de résistance chez l'adversaire")
