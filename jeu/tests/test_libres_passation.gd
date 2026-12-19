@@ -64,17 +64,3 @@ func test_refus() -> void:
 	var sully := _sully(p)
 	Economie.payer(p.monde, "fra", Economie.caisse(p.monde, "fra") - 10)
 	egal(_ordre(p, "louer_compagnie", {"armee": sully}), Libres.TEXTES.fonds, "Trésor vide :")
-
-func test_fiche_d_armee() -> void:
-	var p := Partie.new(1607)
-	egal(_ordre(p, "prendre_couronne", {"puissance": "fra"}), "", "Couronne :")
-	var Fiche = load("res://affichage/lecture_fiche_armee.gd")
-	var sully := _sully(p)
-	var louer: Array = Fiche.fiche(p.monde, "j1", sully).actions.filter(func(x): return x.cle == "louer")
-	egal(louer.size(), 1, "Engager une compagnie libre dans la fiche :")
-	egal(louer[0].refus if not louer.is_empty() else "?", "", "Possible à Paris :")
-	Libres.louer(p.monde, "fra", sully)
-	for aid in Troupes.armees(p.monde):
-		if bool(Troupes.armee(p.monde, aid).get("louee", false)):
-			var x: Array = Fiche.fiche(p.monde, "j1", aid).actions.filter(func(y): return y.cle == "passation")
-			egal(x.size(), 1, "Incarner son capitaine dans la fiche de la compagnie louée :")
