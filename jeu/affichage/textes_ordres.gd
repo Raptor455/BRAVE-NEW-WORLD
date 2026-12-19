@@ -53,6 +53,7 @@ const T := {
 	"jalon": "J+%d",
 	"refus": "Ordre refusé : %s",
 	"en_route": "En route vers %s, arrivée vers le %s",
+	"espace_pour_lancer": "   ·   Espace pour lancer",
 	"halte_faite": "%s fait halte",
 	"choisir_d_abord": "Clic gauche sur une de vos armées ou flottes pour la choisir",
 }

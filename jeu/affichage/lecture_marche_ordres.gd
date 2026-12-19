@@ -42,4 +42,12 @@ static func lignes(monde, joueur: String, id: String, envoyer: Callable) -> Arra
 		l.append([T.embuscade_non, "", null, Color(H.PALE, 0.8), 14])
 	var r := Ordres.refuse(monde, id)
 	l.append([T.refus_on if r else T.refus, T.refus_aide, envoyer.bind("refuser_bataille", {"armee": id, "oui": not r})])
+	# Éclaireurs : partir maintenant, ou mission « Surveiller les environs » (commandement150).
+	var delai := Ordres.refus_eclaireurs(monde, joueur, id)
+	if delai == "":
+		l.append([T.eclaireurs, T.eclaireurs_aide, envoyer.bind("eclaireurs", d)])
+	else:
+		l.append([T.eclaireurs_non % delai, "", null, Color(H.PALE, 0.8), 14])
+	var v := Ordres.surveille(monde, id)
+	l.append([T.veille_on if v else T.veille, T.veille_aide, envoyer.bind("surveiller", {"armee": id, "oui": not v})])
 	return l

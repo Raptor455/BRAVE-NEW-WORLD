@@ -100,7 +100,6 @@ func test_couronne_leve_et_tient_un_depot() -> void:
 	var p := _partie()
 	var monde = p.partie.monde
 	monde.etat.diplomatie.maitres["fra"] = p.joueur
-	p.mode = "couronne"
 	verifier(not LL.Troupes.ordinateur(monde, "fra"), "La France tenue par le joueur n'est plus à l'ordinateur")
 	verifier(LL.Troupes.commande_par(monde, p.joueur, "fra"), "Le joueur commande la France")
 	var f := Fiche.new()
@@ -144,3 +143,63 @@ func test_conduite_du_siege() -> void:
 	egal(travaux.choix.size(), Sieges.CHANTIERS.size(), "Un choix par chantier :")
 	egal(f.actions[cles.find("sort_piller")].donnees.sort, "piller", "Basculer vers le pillage :")
 	verifier(Fiche.texte(f).contains("clémence"), "La fiche dit le sort de la place")
+
+# AR-116 et AR-117 : réserve de garnison et amélioration du fort d'une place secondaire.
+func test_place_forte_reserve_et_travaux() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	monde.etat.diplomatie.maitres["fra"] = p.joueur
+	var f := Fiche.new()
+	f.pilote = p
+	f.lieu = "vernon"
+	f.rafraichir()
+	verifier(f.fiche.has("place"), "Vernon est une place forte")
+	var avant := int(f.fiche.garnison)
+	var cles: Array = f.actions().map(func(x): return x.cle)
+	verifier("reserve" in cles and "ameliorer" in cles, "Réserve et travaux proposés (%s)" % [cles])
+	var caisse := float(LL.Economie.caisse(monde, "fra"))
+	egal(f.agir(f.actions()[cles.find("reserve")]), "", "Poser la réserve :")
+	p.partie.jouer(1)
+	f.rafraichir()
+	verifier(f.fiche.place.reserve, "Réserve posée")
+	egal(int(f.fiche.garnison), avant + 100, "La réserve renforce la garnison :")
+	verifier(Fiche.texte(f.fiche).contains("Réserve"), "La fiche montre la réserve")
+	verifier(f.actions().any(func(x): return x.cle == "retirer_reserve"), "Retirer la réserve proposé")
+	# Les travaux demandent une confirmation : le premier clic n'ordonne rien.
+	var ameliorer: Dictionary = f.actions().filter(func(x): return x.cle == "ameliorer")[0]
+	egal(f.agir(ameliorer), "", "Ouvrir la confirmation :")
+	egal(int(LL.Controle.site(monde, "vernon").niveau), 1, "Rien n'est fait avant de confirmer :")
+	var oui: Dictionary = f.actions()[0]
+	egal(oui.cle, "ameliorer_oui", "Confirmer, puis Retour :")
+	verifier(f._bouton(oui).text.contains("+100 h, +4 j"), "Effet des travaux lu dans la règle : %s" % f._bouton(oui).text)
+	egal(f.agir(oui), "", "Confirmer les travaux :")
+	p.partie.jouer(1)
+	f.rafraichir()
+	egal(int(f.fiche.place.niveau), 2, "Fort au niveau II :")
+	verifier(float(LL.Economie.caisse(monde, "fra")) < caisse, "Réserve et travaux payés")
+	# Le fort d'un autre pays ne propose rien.
+	f.lieu = "cherbourg"
+	monde.etat.diplomatie.maitres.erase("fra")
+	f.rafraichir()
+	verifier(not f.actions().any(func(x): return x.cle in ["reserve", "ameliorer"]), "Sans la couronne, pas d'ordre de place")
+
+# Le fort d'un autre pays ne dit ni sa réserve ni ses jours de résistance.
+func test_fort_etranger_discret() -> void:
+	var p := _partie()
+	var monde = p.partie.monde
+	monde.etat.diplomatie.maitres["fra"] = p.joueur
+	var esp := ""
+	for id in LL.Controle._sites:
+		var s: Dictionary = LL.Controle._sites[id]
+		if s.fort and s.pays != "fra":
+			esp = id
+			break
+	verifier(esp != "", "Un fort étranger existe")
+	var f := Fiche.new()
+	f.pilote = p
+	f.lieu = esp
+	f.rafraichir()
+	if f.fiche.is_empty():
+		return
+	verifier(not f.fiche.has("place"), "Rien sur la réserve d'un fort étranger (%s)" % esp)
+	verifier(not Fiche.texte(f.fiche).contains("Tient"), "Pas de jours de résistance chez l'adversaire")

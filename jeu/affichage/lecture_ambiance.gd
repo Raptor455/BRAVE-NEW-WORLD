@@ -14,6 +14,7 @@ const Lignes = preload("res://simulation/lignes.gd")
 const Exploration = preload("res://simulation/exploration.gd")
 const Compagnie = preload("res://simulation/compagnie.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
+const MarcheOrdres = preload("res://simulation/marche_ordres.gd")
 
 # Portées de vision en km (VIS du bloc 018) ; au-delà de la portée, une bande
 # de 40 % où l'on aperçoit encore (VIS.band).
@@ -53,6 +54,9 @@ static func sources_mobiles(monde, camps: Array) -> Array:
 			if str(Regles.type_de(str(u.type)).get("genre", "")).begins_with("cavalerie"):
 				cav += 1
 		_source(r, p[0], p[1], VUE.cavalerie if cav >= 2 else VUE.armee)
+		# points reconnus par ses éclaireurs, vus quelques jours (marche_ordres.gd)
+		for q in MarcheOrdres.reperes(monde, id):
+			_source(r, q[0], q[1], MarcheOrdres.ECLAIREURS_PORTEE)
 	var flottes: Dictionary = Mer.flottes(monde)
 	for id in flottes:
 		if camps.has(str(flottes[id].camp)):

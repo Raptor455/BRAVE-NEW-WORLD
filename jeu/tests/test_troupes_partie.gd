@@ -160,7 +160,9 @@ func test_un_an_sans_ecran() -> void:
 		p.jouer(360 * JOUR)
 		var d := (Time.get_ticks_usec() - debut) / 1000000.0
 		if essai == 0:
-			egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
+			# colons et explorateurs levés par l'ordinateur (colonisation) ne comptent pas
+			var armees := Troupes.armees(p.monde).keys().filter(func(id): return not p.monde.DOMAINES["colonisation"].sans_combat(p.monde, id))
+			egal(armees.size(), 24, "Les armées tiennent un an :")
 		# Le meilleur des deux essais, chacun rapporté à l'étalon mesuré aussitôt après.
 		var e := _etalon()
 		if essai == 0 or d / e < duree / etalon:

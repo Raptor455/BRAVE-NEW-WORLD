@@ -12,6 +12,8 @@ extends RefCounted
 #   forts           id -> {nom, x, y, camp, niveau, garnison, vivres, jour}
 #   chantiers       armée -> {niveau, depuis (id du fort élevé ou ""), x, y, reste, total, arret}
 #   avis            [{jour, camp, texte}] derniers messages
+#   decouvertes     id -> {camp, jour} : découvertes nommées, au premier camp qui les voit
+#   explorateurs    armée -> jour du dernier ordre : explorateurs partis seuls vers l'inconnu
 #
 # Branché : croissance, forts et chantiers au relevé quotidien ; grenier, disette et
 # revenu au premier du mois (versé après la clôture de l'économie, qui passe avant :
@@ -27,6 +29,8 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Troupes = preload("res://simulation/troupes.gd")
+const IA = preload("res://simulation/colonisation_ia.gd")
+const Possessions = preload("res://simulation/possessions.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 const AMERIQUE_LON := -25.0       # à l'ouest : l'Amérique (bloc 120, coAmer)
@@ -45,14 +49,40 @@ const TEXTES := {
 	"brule": "%s est pris et brûlé.",
 	"pris": "%s capitule.",
 	"chantier_arrete": "Le chantier du fort est abandonné.",
+	"colons_prets": "%s prêts à %s.",
+	"fonde_colons": "Vos colons fondent %s%s, près de %s : %d habitants.",
+	"site_favorable": " (site favorable)",
+	"rejoint": "%d colons s'installent à %s (%d habitants).",
+	"disperses": "%s, surpris par l'ennemi, se dispersent : %d hommes perdus.",
+	"refus_mandat_guerre": "Aucun mandat pendant un conflit local",
+	"chantier_abandonne": "Chantier du fort abandonné.",
+	"refus_chantier": "Aucun chantier en cours",
+	"mal_formee": "Commande mal formée",
+	"decouverte": "Découverte : %s. %s (+%d or)",
+	"plus_d_inconnu": "%s ne trouvent plus de chemin vers l'inconnu : ils attendent vos ordres.",
+	"refus_port": "Seul un port de votre couronne lève des colons",
+	"refus_amerique_explo": "Les explorateurs se lèvent dans un port d'Amérique",
+	"refus_type": "Type inconnu (colons ou explorateurs)",
+	"refus_or": "Il faut %d or",
+	"refus_colons": "Il faut des colons dans cette troupe",
+	"refus_explorateurs": "Il faut des explorateurs dans cette troupe",
+	"refus_village": "Aucun village de votre couronne à moins de 3 km",
+	"refus_ici": "On ne peut pas fonder ici : %s",
 	"nom_fort": "Fort %s",
 }
 const NIVEAU_NOM := {"blockhaus": "blockhaus", "palissade": "fort à palissade", "bastion": "fort bastionné"}
 
-const ETAT_DE_DEPART := {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": []}
+const ETAT_DE_DEPART := {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}, "mandats": {}, "ia": {}, "possessions": {}}
 
 static func preparer(monde) -> void:
 	monde.etat["colonisation"] = ETAT_DE_DEPART.duplicate(true)
+
+static func _complet(monde) -> Dictionary:
+	var e: Dictionary = monde.etat["colonisation"]
+	for k in ["decouvertes", "explorateurs", "mandats", "ia", "possessions"]:
+		if not e.has(k):
+			e[k] = {}
+	return e
 
 # Une sauvegarde d'avant le branchement n'a que {etablissements, forts} (ou rien) :
 # on complète les clés manquantes, vides, au rechargement.
@@ -344,11 +374,18 @@ static func raison_chantier(monde, armee: String) -> String:
 
 static func pas(monde) -> void:
 	if Temps.nouveau_jour(monde):
+		_explorer(monde)
+		if int(Temps.jour(monde)) % 5 == 0:
+			_decouvertes(monde)
+		_depots(monde)
 		_chantiers(monde)
 		_forts(monde)
 		_croissance(monde)
 	if Temps.nouveau_mois(monde):
 		_mois(monde)
+		_mandats(monde)
+		IA.mois(monde)
+		Possessions.mois(monde)
 
 static func _palier(monde, v: Dictionary) -> void:
 	if v.palier == "ville":
@@ -504,3 +541,366 @@ static func _mois(monde) -> void:
 		revenus[v.camp] = float(revenus.get(v.camp, 0.0)) + revenu_de(v)
 	for camp in _tries(revenus):
 		Economie.encaisser(monde, camp, revenus[camp])
+
+# ---- Colons et explorateurs (V250, blocs 120, 121 et 124) ----
+# Troupes sans combat levées dans un port (troupes_regles.SANS_COMBAT) : les colons fondent
+# un village n'importe où (règle des 15 km, zones) ou rejoignent un village à 3 km ; les
+# explorateurs voient plus loin et peuvent partir seuls vers l'inconnu. Surpris par une armée
+# ennemie à moins de 5 km, ils se dispersent, avant toute bataille.
+
+const TYPES_SANS_COMBAT := ["colons", "explorateurs"]
+const REJOINDRE := 3.0
+const PAS_EXPLORATION := [60.0, 110.0, 170.0, 230.0]
+const DONNEES := "res://donnees/colonisation/colonisation.json"
+static var _donnees := {}
+
+static func donnees() -> Dictionary:
+	if _donnees.is_empty():
+		var lu = JSON.parse_string(FileAccess.get_file_as_string(DONNEES))
+		_donnees = lu if lu is Dictionary else {"noms": {}, "decouvertes": [], "prime_decouverte": 25}
+		for d in _donnees.decouvertes:
+			var p := Carte.km(float(d.lon), float(d.lat))
+			d["x"] = p[0]
+			d["y"] = p[1]
+	return _donnees
+
+static func regiments(monde, armee: String, type: String) -> Array:
+	return Troupes.armee(monde, armee).get("regiments", []).filter(func(r): return r.type == type)
+
+static func sans_combat(monde, armee: String) -> bool:
+	var r: Array = Troupes.armee(monde, armee).get("regiments", [])
+	return not r.is_empty() and r.all(func(u): return u.type in TYPES_SANS_COMBAT)
+
+static func refus_lever(monde, camp: String, d: Dictionary) -> String:
+	var lieu = d.get("lieu")
+	var type = d.get("type")
+	if not (lieu is String and type is String) or Carte.lieu(lieu).is_empty():
+		return TEXTES.mal_formee
+	if not type in TYPES_SANS_COMBAT:
+		return TEXTES.refus_type
+	var l := Carte.lieu(lieu)
+	if not Diplomatie.COURONNES.has(camp) or Troupes.maitre(monde, lieu) != camp or not bool(l.get("port", false)) \
+			or Possessions.fiche(monde, lieu).independante:
+		return TEXTES.refus_port
+	if type == "explorateurs" and not en_amerique(l.x, l.y):
+		return TEXTES.refus_amerique_explo
+	var prix := int(Troupes.Regles.type_de(type).prix)
+	if Economie.caisse(monde, camp) < prix:
+		return TEXTES.refus_or % prix
+	return ""
+
+static func lever(monde, camp: String, d: Dictionary) -> String:
+	var t := Troupes.Regles.type_de(d.type)
+	if not Economie.payer(monde, camp, float(t.prix)):
+		return ""
+	var nom: String = "%s de %s" % [t.nom, Carte.lieu(d.lieu).nom]
+	var id := Troupes.creer_armee(monde, camp, nom, d.lieu, {d.type: 1})
+	_noter(monde, camp, TEXTES.colons_prets % [t.nom, Carte.lieu(d.lieu).nom])
+	return id
+
+# Où fonder avec des colons : le site libre le plus proche à 4 km, sinon là où ils sont.
+static func _ou_fonder(monde, armee: String) -> Dictionary:
+	var p := _position(monde, armee)
+	if p.is_empty():
+		return {}
+	for s in sites_a_portee(monde, armee):
+		if s.km <= 4.0:
+			var l := Carte.lieu(s.id)
+			return {"x": l.x, "y": l.y, "site": s.id}
+	return {"x": p[0], "y": p[1], "site": ""}
+
+static func raison_fonder_colons(monde, armee: String) -> String:
+	if regiments(monde, armee, "colons").is_empty():
+		return TEXTES.refus_colons
+	var o := _ou_fonder(monde, armee)
+	if o.is_empty():
+		return TEXTES.refus_colons
+	var camp: String = Troupes.armee(monde, armee).camp
+	if o.site != "":
+		var r := raison_fonder(monde, camp, o.site)
+		return "" if r == "" else TEXTES.refus_ici % r
+	var lieux := []
+	for id in lieux_amerique():
+		var l := Carte.lieu(id)
+		lieux.append({"id": id, "nom": l.nom, "km": _dist(l.x, l.y, o.x, o.y)})
+	var villages := []
+	for id in _tries(etablissements(monde)):
+		var v: Dictionary = etablissements(monde)[id]
+		villages.append({"nom": v.nom, "km": _dist(v.x, v.y, o.x, o.y)})
+	var r := Regles.raison_terrain(lieux, villages, "", false, "plaine", 0.0)
+	if r == "":
+		r = Regles.fondation_en_zone(o.x, o.y, camp, sources(monde)).raison
+	return "" if r == "" else TEXTES.refus_ici % r
+
+static func _nom_colonie(monde, camp: String, ville: String) -> String:
+	var pris := {}
+	for id in etablissements(monde):
+		pris[etablissements(monde)[id].nom] = true
+	for id in Carte.ids():
+		pris[str(Carte.lieu(id).get("nom", ""))] = true
+	for n in donnees().noms.get(camp, []):
+		if not pris.has(n):
+			return n
+	var b := str(Carte.lieu(ville).get("nom", "Colonie"))
+	for pre in ["Nouveau-", "Petit-", "Haut-", "Bas-", "Port-"]:
+		if not pris.has(pre + b):
+			return pre + b
+	return "%s %d" % [b, etablissements(monde).size() + 1]
+
+# Un régiment de colons devient une ferme (ses hommes, +150 sur un site favorable).
+static func fonder_colons(monde, armee: String) -> String:
+	var a := Troupes.armee(monde, armee)
+	var u: Dictionary = regiments(monde, armee, "colons")[0]
+	var o := _ou_fonder(monde, armee)
+	var camp: String = a.camp
+	var z := Regles.fondation_en_zone(o.x, o.y, camp, sources(monde))
+	var ville: String = z.ville
+	var nom := str(Carte.lieu(o.site).nom) if o.site != "" else _nom_colonie(monde, camp, ville)
+	var pop: float = roundf(float(u.hommes)) + (Regles.BONUS_SITE if o.site != "" else 0)
+	var id: String = monde.nouvel_id("cv")
+	etablissements(monde)[id] = {"nom": nom, "x": o.x, "y": o.y, "camp": camp, "ville": ville if ville != "" else id,
+		"site": o.site, "port": bool(Carte.lieu(o.site).get("port", false)) if o.site != "" else false, "pop": pop,
+		"palier": Regles.palier(pop), "grain": 2.0 * ceili(pop / 25.0), "famine": false, "exode": false, "jour": Temps.jour(monde)}
+	_retirer_regiment(monde, armee, u)
+	_noter(monde, camp, TEXTES.fonde_colons % [nom, TEXTES.site_favorable if o.site != "" else "",
+		str(Carte.lieu(ville).get("nom", nom)), int(pop)])
+	monde.DOMAINES["nations"].signaler_fondation(monde, camp, o.x, o.y)
+	return id
+
+static func village_a_rejoindre(monde, armee: String) -> String:
+	var p := _position(monde, armee)
+	if p.is_empty() or regiments(monde, armee, "colons").is_empty():
+		return ""
+	var camp: String = Troupes.armee(monde, armee).camp
+	for id in _tries(etablissements(monde)):
+		var v: Dictionary = etablissements(monde)[id]
+		if v.camp == camp and v.palier != "ville" and _dist(v.x, v.y, p[0], p[1]) < REJOINDRE:
+			return id
+	return ""
+
+static func rejoindre(monde, armee: String) -> void:
+	var id := village_a_rejoindre(monde, armee)
+	var u: Dictionary = regiments(monde, armee, "colons")[0]
+	var v := etablissement(monde, id)
+	v.pop += roundf(float(u.hommes))
+	_palier(monde, v)
+	_retirer_regiment(monde, armee, u)
+	_noter(monde, v.camp, TEXTES.rejoint % [int(u.hommes), v.nom, int(v.pop)])
+
+static func _retirer_regiment(monde, armee: String, u: Dictionary) -> void:
+	var a := Troupes.armee(monde, armee)
+	a.regiments.erase(u)
+	if a.regiments.is_empty():
+		_supprimer(monde, armee)
+
+static func _supprimer(monde, armee: String) -> void:
+	Troupes.armees(monde).erase(armee)
+	_complet(monde).explorateurs.erase(armee)
+
+# Rencontre signalée par la marche (bataille.gd) : une troupe sans combat n'en livre
+# jamais ; face à une vraie troupe ennemie elle se disperse, deux troupes sans combat
+# s'ignorent. Rend vrai si la rencontre est réglée ainsi (pas de bataille).
+static func rencontre_sans_combat(monde, a: String, b: String) -> bool:
+	var ca := sans_combat(monde, a)
+	var cb := sans_combat(monde, b)
+	if not ca and not cb:
+		return false
+	if ca != cb:
+		var civ := a if ca else b
+		var x := Troupes.armee(monde, civ)
+		_noter(monde, x.camp, TEXTES.disperses % [x.nom, roundi(Troupes.effectif(monde, civ))])
+		_supprimer(monde, civ)
+	return true
+
+# Ordre « Explorer » : la troupe part seule vers l'inconnu le plus proche, par étapes.
+static func refus_explorer(monde, armee: String) -> String:
+	return TEXTES.refus_explorateurs if regiments(monde, armee, "explorateurs").is_empty() else ""
+
+static func explorer(monde, armee: String, oui: bool) -> void:
+	if oui:
+		_complet(monde).explorateurs[armee] = -1
+		_etape_exploration(monde, armee)
+	else:
+		_complet(monde).explorateurs.erase(armee)
+
+static func explore(monde, armee: String) -> bool:
+	return _complet(monde).explorateurs.has(armee)
+
+static func _explorer(monde) -> void:
+	var e := _complet(monde)
+	for id in _tries(e.explorateurs):
+		if not Troupes.armees(monde).has(id):
+			e.explorateurs.erase(id)
+		elif not _en_marche(monde, id):
+			_etape_exploration(monde, id)
+
+static func _etape_exploration(monde, armee: String) -> void:
+	var p := _position(monde, armee)
+	var a := Troupes.armee(monde, armee)
+	if p.is_empty():
+		return
+	var Ex = monde.DOMAINES["exploration"]
+	var Ma = monde.DOMAINES["marche"]
+	var jour := int(Temps.jour(monde))
+	# D'abord un lieu inconnu par les routes (la marche libre coûte bien plus cher à suivre).
+	var lieux := []
+	for id in lieux_amerique():
+		var l := Carte.lieu(id)
+		var d := _dist(l.x, l.y, p[0], p[1])
+		if d > 2.0 and d <= PAS_EXPLORATION[-1] and not Ex.connue(monde, a.camp, l.x, l.y):
+			lieux.append([d, id])
+	lieux.sort()
+	for e in lieux.slice(0, 6):
+		if not Ma.apercu(monde, armee, e[1]).has("refus"):
+			Ma.marcher(monde, armee, e[1])
+			_complet(monde).explorateurs[armee] = jour
+			return
+	for r in PAS_EXPLORATION:
+		for q in 24:
+			var an := (q + float((jour * 7 + armee.hash()) % 24) * 0.9 / 24.0) / 24.0 * TAU
+			var x: float = p[0] + cos(an) * r
+			var y: float = p[1] + sin(an) * r
+			if Ex.connue(monde, a.camp, x, y) or not en_amerique(x, y):
+				continue
+			if not Ma.apercu(monde, armee, [x, y]).has("refus"):
+				Ma.marcher(monde, armee, [x, y])
+				_complet(monde).explorateurs[armee] = jour
+				return
+	_complet(monde).explorateurs.erase(armee)
+	_noter(monde, a.camp, TEXTES.plus_d_inconnu % a.nom)
+
+# Découvertes nommées (CO_DECOUV) : au premier camp qui voit le lieu, 25 or et l'avis.
+static func _decouvertes(monde) -> void:
+	var e := _complet(monde)
+	var Ex = monde.DOMAINES["exploration"]
+	var camps := Diplomatie.COURONNES.duplicate()
+	for d in donnees().decouvertes:
+		if e.decouvertes.has(d.id):
+			continue
+		for c in camps:
+			if Ex.connue(monde, c, d.x, d.y):
+				e.decouvertes[d.id] = {"camp": c, "jour": int(Temps.jour(monde))}
+				var prime := int(donnees().get("prime_decouverte", 25))
+				Economie.encaisser(monde, c, float(prime))
+				_noter(monde, c, TEXTES.decouverte % [d.nom, d.texte, prime])
+				break
+
+# Découvertes faites : [{id, nom, x, y, camp, jour}], pour l'écran et la carte.
+static func decouvertes(monde) -> Array:
+	var e := _complet(monde)
+	var o := []
+	for d in donnees().decouvertes:
+		if e.decouvertes.has(d.id):
+			o.append({"id": d.id, "nom": d.nom, "x": d.x, "y": d.y, "texte": d.texte,
+				"camp": e.decouvertes[d.id].camp, "jour": e.decouvertes[d.id].jour})
+	return o
+
+# Ports où la couronne peut lever : [{id, nom, amerique, taille}], ceux d'Amérique
+# d'abord, les plus grands en tête.
+static var _ports: Array = []
+static var _ports_amerique: Array = []
+static func ports_de_levee(monde, camp: String, amerique_seule := false) -> Array:
+	return ports_par_camp(monde, amerique_seule).get(camp, [])
+
+# Les mêmes listes pour toutes les couronnes, en un seul passage sur les ports.
+static func ports_par_camp(monde, amerique_seule := false) -> Dictionary:
+	if _ports.is_empty():
+		_ports = Carte.ids().filter(func(id): return bool(Carte.lieu(id).get("port", false)))
+		_ports_amerique = _ports.filter(func(id): return en_amerique(Carte.lieu(id).x, Carte.lieu(id).y))
+	var par := {}
+	for id in (_ports_amerique if amerique_seule else _ports):
+		var camp: String = Troupes.maitre(monde, id)
+		if camp == "":
+			continue
+		var l := Carte.lieu(id)
+		if not par.has(camp):
+			par[camp] = []
+		par[camp].append({"id": id, "nom": str(l.nom), "amerique": en_amerique(l.x, l.y), "taille": int(l.get("taille", 0))})
+	for camp in par:
+		par[camp].sort_custom(func(a, b):
+			if a.amerique != b.amerique:
+				return a.amerique
+			return a.taille > b.taille if a.taille != b.taille else a.nom < b.nom)
+	return par
+
+# ---- Mandats du gouverneur, effets des forts, abandon de chantier (V250, chantier X1) ----
+
+const MANDATS := ["libre", "secours", "export"]
+const MANDAT_RESERVE := 100.0
+const DEPOT := 4.0
+
+# Mandat d'un établissement : {mode, ventes, depenses}. « libre » : gestion directe.
+static func mandat(monde, id: String) -> Dictionary:
+	return _complet(monde).mandats.get(id, {"mode": "libre", "ventes": 0, "depenses": 0}).duplicate()
+
+static func raison_mandat(monde, id: String, mode: String) -> String:
+	if not mode in MANDATS:
+		return "Commande mal formée"
+	if mode != "libre" and en_guerre(monde, id):
+		return TEXTES.refus_mandat_guerre
+	return ""
+
+static func donner_mandat(monde, id: String, mode: String) -> void:
+	var m := mandat(monde, id)
+	m.mode = mode
+	_complet(monde).mandats[id] = m
+
+# Au mois : « secours » achète des vivres sous deux mois de réserve en gardant 100 or ;
+# « export » vend un mois de vivres dès trois en réserve, sans déficit. Rien pendant un conflit.
+static func _mandats(monde) -> void:
+	var ms: Dictionary = _complet(monde).mandats
+	for id in _tries(ms):
+		var v := etablissement(monde, id)
+		var m: Dictionary = ms[id]
+		if v.is_empty() or v.palier == "ville":
+			ms.erase(id)
+			continue
+		if m.mode == "libre" or en_guerre(monde, id):
+			continue
+		var b := budget(monde, id)
+		if m.mode == "secours" and b.stock < b.besoin * 2:
+			var cout := float(Regles.cout_vivres(v.pop))
+			if Economie.caisse(monde, v.camp) >= MANDAT_RESERVE + cout and livrer_vivres(monde, id):
+				m.depenses = int(m.depenses) + int(cout)
+		elif m.mode == "export" and not v.famine and b.stock >= 3 * b.besoin and b.solde >= 0:
+			v.grain = b.stock - b.besoin
+			var gain := maxi(1, b.besoin / 2)
+			Economie.encaisser(monde, v.camp, float(gain))
+			m.ventes = int(m.ventes) + gain
+
+# Chaque jour, un fort voit autour de lui et ravitaille les armées amies à 4 km (dépôt).
+static func _depots(monde) -> void:
+	var fo := forts(monde)
+	var Ex = monde.DOMAINES["exploration"]
+	var Rv = monde.DOMAINES["ravitaillement"]
+	for id in _tries(fo):
+		var f: Dictionary = fo[id]
+		if int(Temps.jour(monde)) % 10 == 0:   # le fort ne bouge pas : sa vue se refait tous les dix jours
+			Ex.decouvrir(monde, f.camp, f.x, f.y, float(Regles.FORTS[f.niveau].vue))
+		for a in _armees_pres(monde, f.x, f.y, DEPOT):
+			if f.vivres <= 1.0 or a.camp != f.camp or sans_combat(monde, a.id):
+				continue
+			var n: int = Troupes.armee(monde, a.id).get("regiments", []).size()
+			var pris: float = Rv.recevoir(monde, a.id, minf(f.vivres * 4.0, n * 4.0))
+			f.vivres -= pris / 4.0
+
+# Fort hostile qui tient les abords (8 km) d'un point pour ce camp : son id, ou "".
+# Lu par la marche quand elle voudra ralentir l'ennemi (V250 : vitesse × 0,6).
+static func fort_qui_controle(monde, x: float, y: float, camp: String) -> String:
+	var fo := forts(monde)
+	for id in _tries(fo):
+		var f: Dictionary = fo[id]
+		if f.garnison > 0 and _hostiles(monde, f.camp, camp) and _dist(f.x, f.y, x, y) < Regles.FORT_ECARTS.controle:
+			return id
+	return ""
+
+# Défense d'un camp qui livre bataille à 3 km de son fort (V250 : × 1,25 à × 2). 1 sinon.
+static func defense_fort(monde, x: float, y: float, camp: String) -> float:
+	var id := _fort_pres(monde, x, y, Regles.FORT_ECARTS.secours, camp)
+	return float(Regles.FORTS[forts(monde)[id].niveau].defense) if id != "" else 1.0
+
+static func abandonner_chantier(monde, armee: String) -> void:
+	var ch: Dictionary = _e(monde)["chantiers"]
+	if ch.has(armee):
+		_noter(monde, Troupes.armee(monde, armee).camp, TEXTES.chantier_abandonne)
+		ch.erase(armee)

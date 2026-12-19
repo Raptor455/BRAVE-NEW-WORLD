@@ -26,6 +26,9 @@ class FauxTerrain extends RefCounted:
 class FausseScene extends RefCounted:
 	var pions := Pions.new()
 	var ecran = null
+	var onglet := ""
+	func etat_major(o: String) -> void:
+		onglet = o
 	var ouverts := []
 	func ouvrir_ecran(nom: String) -> void:
 		ouverts.append(nom)
@@ -83,6 +86,8 @@ func test_clics_du_calque() -> void:
 	verifier(not c.clic(ici + Vector2(300, 0), false), "Clic gauche dans le vide laissé aux autres calques")
 	verifier(c.clic(ici, false), "Clic gauche sur l'armée pris")
 	egal(c.choisi(), id, "Armée choisie :")
+	c.choisir(id)
+	egal(c.scene.onglet, "regiments", "Second clic : l'État-major de l'armée (V250, major160) :")
 	verifier(c.clic(c.terrain.ecran(Lecture.lieu("paris").p), true), "Clic droit pris")
 	egal(c.projet.get("nom"), "Paris", "Projet :")
 	verifier(not Marche.en_marche(monde, id), "Rien n'est ordonné avant la confirmation")
@@ -147,7 +152,7 @@ func test_liste_et_bandeau_v250() -> void:
 	egal(c.terrain.zoom, 3.0, "Premier clic : carte centrée au zoom 3 au moins :")
 	verifier(c.terrain.centre.distance_to(Ordres.position(e.p.partie.monde, a.id)) < 1e-3, "Premier clic : carte centrée sur l'armée")
 	c.choisir_dans_liste(a.id)
-	egal(c.scene.ouverts, ["armees"], "Second clic : la fiche de l'armée s'ouvre :")
+	egal(c.scene.onglet, "regiments", "Second clic : l'État-major de l'armée s'ouvre (campagne.gd:524-527) :")
 	var p := Panneau.new()
 	egal(p.consigne(a), "Compagnie de Picardie   ·   Clic droit sur la carte pour préparer un trajet", "Consigne à l'arrêt :")
 	egal(p.ordres_directs(a).map(func(b): return b[0]), ["suivre", "revue"], "À l'arrêt : Suivre et État :")
@@ -168,7 +173,6 @@ func test_variante_et_frontiere() -> void:
 	var e := _partie()
 	var p: Pilote = e.p
 	p.partie.monde.etat.diplomatie.maitres["fra"] = p.joueur
-	p.mode = "couronne"
 	e.camp = "fra"
 	var c := _calque(e)
 	c._liste = Ordres.liste(p.partie.monde, "fra")
