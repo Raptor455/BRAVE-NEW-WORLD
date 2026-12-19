@@ -24,6 +24,14 @@ static func basculer_pause(rubrique: String) -> void:
 	_lire().set_value("pauses", rubrique, not pause(rubrique))
 	_cfg.save(fichier)
 
+# Drapeaux du joueur (par exemple le livre déjà ouvert au premier lancement).
+static func drapeau(cle: String) -> bool:
+	return bool(_lire().get_value("drapeaux", cle, false))
+
+static func lever(cle: String) -> void:
+	_lire().set_value("drapeaux", cle, true)
+	_cfg.save(fichier)
+
 # Pour les tests : relire depuis un autre fichier.
 static func oublier(autre := "user://reglages.cfg") -> void:
 	fichier = autre

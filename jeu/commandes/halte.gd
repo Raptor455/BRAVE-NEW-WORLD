@@ -10,4 +10,5 @@ static func refus(monde, c):
 	return Marche.refus_ordre(monde, c.joueur, c.donnees.armee)
 
 static func executer(monde, c) -> void:
+	monde.DOMAINES["ia"].Missions.ordre_manuel(monde, c.donnees.armee)
 	Marche.halte(monde, c.donnees.armee)
