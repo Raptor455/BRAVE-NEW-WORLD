@@ -14,10 +14,12 @@ const Interface = preload("res://affichage/interface.gd")
 const Atlas = preload("res://atlas_militaire.gd")
 const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes.gd").T
+const TM = preload("res://affichage/textes_mer.gd").T
 const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
 const CUIVRE := Color("ac8857")
 const NUIT := Color("111e2d")
+const ROUGE_HOSTILE := Color("d0503c")
 const PALE := Color("bfd1cc")
 const ECRAN := Rect2(-120, -120, 1840, 1140)
 const ZOOM_FIGURINES := 1.6    # en dessous : losanges (à l'arrêt)
@@ -100,6 +102,7 @@ func lire(monde, camp_du_joueur: String) -> bool:
 	# Comme l'ancien jeu : les armées et flottes des autres camps ne se voient pas dans l'inconnu.
 	armees = L.armees(monde, camp).filter(_connue)
 	flottes = L.flottes(monde).filter(_connue)
+	L.identifier(monde, camp, flottes)
 	tempetes = Lecture.tempetes(monde)
 	var presents := {}
 	for a in armees + flottes:
@@ -122,7 +125,7 @@ func lire(monde, camp_du_joueur: String) -> bool:
 		if not presents.has(id):
 			vus.erase(id)
 	var empreinte := hash([camp, armees.map(func(a): return [a.id, a.get("hommes", 0), a.nom, a.marche, a.siege, a.bataille]),
-		flottes.map(func(f): return [f.id, f.navires, f.charge, f.chemin.size()]), tempetes])
+		flottes.map(func(f): return [f.id, f.navires, f.charge, f.chemin.size(), f.vue, f.hostile]), tempetes])
 	var change := empreinte != _empreinte
 	_empreinte = empreinte
 	return change
@@ -514,7 +517,7 @@ func _garde(a: Dictionary, s: Vector2, f: Vector2, e: float, z: float, obstacles
 	_zone(Rect2(ancre + Vector2(-39, -83) * e, Vector2(82, 98) * e), a)
 	return place
 
-# Tempêtes, route de la flotte choisie, puis les navires gravés (voiles.gd), qui roulent sur la houle.
+# Tempêtes, puis les navires gravés (voiles.gd), qui roulent sur la houle.
 func _mer(z: float) -> void:
 	for t in tempetes:
 		var r: float = maxf(t.r * z, 10.0)
@@ -526,12 +529,7 @@ func _mer(z: float) -> void:
 		var v: Dictionary = vus[f.id]
 		v.vu = v.p
 		var s: Vector2 = terrain.ecran(v.p)
-		if f.id == choisi and not f.chemin.is_empty():
-			var pts := PackedVector2Array([s])
-			for q in f.chemin:
-				pts.append(terrain.ecran(q))
-			draw_polyline(pts, Color(0.08, 0.06, 0.04, 0.7), 4.0)
-			draw_polyline(pts, Color(0.95, 0.85, 0.55), 2.0)
+		# Le cap en pointillé, le sillage et l'ombre sont dessinés dessous, par 38_mer.gd.
 		if not ECRAN.has_point(s):
 			continue
 		var a_moi: bool = f.camp == camp
@@ -543,11 +541,13 @@ func _mer(z: float) -> void:
 		draw_texture_rect(voiles.batiment(gravure, f.fond, f.charge), Rect2(-w * 0.5, -w * 0.5, w, w * 0.75), false)
 		draw_set_transform(Vector2.ZERO)
 		var zone := Rect2(s - Vector2(w, w) * 0.5, Vector2(w, w * 0.75))
-		if a_moi or z >= ZOOM_NOMS:
-			var texte: String = f.nom + (" · %d" % f.navires if a_moi else "")
+		var ennemie: bool = f.get("hostile", false) and f.get("vue", true)
+		if a_moi or z >= ZOOM_NOMS or ennemie:
+			# Loin des yeux du camp : « Voiles inconnues » ; une flotte ennemie a le liseré rouge.
+			var texte: String = f.nom + (" · %d" % f.navires if a_moi else "") if f.get("vue", true) else TM.voiles_inconnues
 			var l := _largeur(titre, texte, 15) + 18.0
 			var r := Rect2(s + Vector2(-l * 0.5, w * 0.3), Vector2(l, 24))
-			_boite(r, NUIT, OR if a_moi else CUIVRE)
+			_boite(r, NUIT, OR if a_moi else (ROUGE_HOSTILE if ennemie else CUIVRE))
 			draw_string(titre, r.position + Vector2(9, 17), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVOIRE)
 			zone = zone.merge(r)
-		zones_clic.append([zone, f.id, f.camp, f.nom, true])
+		zones_clic.append([zone, f.id, f.camp, f.nom if f.get("vue", true) else TM.voiles_inconnues, true])

@@ -202,6 +202,13 @@ static func traite(monde, f: String, camp: String, clause: String) -> bool:
 static func en_guerre_contre(monde, f: String, camp: String) -> bool:
 	return _e(monde).armes.get(f, {}).has(camp)
 
+# Une nation au moins est-elle en guerre contre le camp ?
+static func en_guerre_avec(monde, camp: String) -> bool:
+	for f in _e(monde).armes:
+		if _e(monde).armes[f].has(camp):
+			return true
+	return false
+
 static func pression(monde, f: String, camp: String) -> int:
 	var e := _e(monde)
 	if e.cessions.has(f + "|" + camp):
@@ -301,6 +308,10 @@ static func _part(f: String) -> float:
 
 static func _caractere(f: String) -> String:
 	return str(fiches().get(f, {}).get("caractere", "prudent"))
+
+# Nom affiché d'une nation (lu par le commerce pour ses avis).
+static func nom_de(f: String) -> String:
+	return _nom(f)
 
 static func _nom(f: String) -> String:
 	return str(fiches().get(f, {}).get("nom", f))
