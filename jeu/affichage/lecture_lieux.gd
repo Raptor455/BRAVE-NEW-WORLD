@@ -8,6 +8,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Sieges = preload("res://simulation/sieges.gd")
 const Couronne = preload("res://simulation/couronne.gd")
+const Controle = preload("res://simulation/controle.gd")
 
 # Dessin d'un lieu de lieux.json qui n'est pas une ville (genres f, c, m, n).
 const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
@@ -93,7 +94,12 @@ static func etat(monde, n: Dictionary) -> Dictionary:
 		pays = n.pays
 	var s: Dictionary = monde.etat.get("sieges", {}).get("places", {}).get(n.id, {})
 	var avance := clampf(float(s.get("jours", 0.0)) / maxf(float(s.get("besoin", 1.0)), 1.0), 0.0, 1.0)
-	return {"pays": pays, "siege": not s.is_empty(), "occupe": pays != n.pays, "avance": avance}
+	var e := {"pays": pays, "siege": not s.is_empty(), "occupe": pays != n.pays, "avance": avance}
+	# Place forte secondaire : niveau du jour (améliorations) et réserve posée (V250 : renfort).
+	var site := Controle.site(monde, n.id) if n.get("fort", false) and monde.etat.has("controle") else {}
+	if not site.is_empty():
+		e.merge({"niveau": int(site.niveau), "reserve": bool(site.reserve)})
+	return e
 
 # Pays dont les villes ont la plaque de parchemin : la couronne du joueur ; en compagnie,
 # la couronne qui l'emploie sous contrat, sinon le maître de son lieu de levée.
@@ -119,7 +125,11 @@ static func revision(monde) -> int:
 	var e: Dictionary = monde.etat.get("colonisation", {}).get("etablissements", {})
 	for id in e:
 		fondes.append([id, e[id].get("palier"), e[id].get("camp"), e[id].get("nom"), int(e[id].get("pop", 0)), e[id].get("lieu")])
-	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes])
+	var forts := []
+	var sites: Dictionary = monde.etat.get("controle", {}).get("sites", {})
+	for id in sites:
+		forts.append([id, sites[id].get("niveau"), sites[id].get("reserve")])
+	return hash([s.get("maitres", {}), s.get("places", {}).keys(), fondes, forts])
 
 # Change chaque jour de siège : de quoi redessiner l'arc d'avancée sans relire les lieux.
 static func jours_de_siege(monde) -> int:
