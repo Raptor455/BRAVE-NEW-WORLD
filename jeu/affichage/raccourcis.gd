@@ -13,6 +13,7 @@ const ENTREES := {
 	"menu": ["Partie", "F2", "ecran", "menu", ""],
 	"buts": ["Buts", "F3", "ecran", "buts", "« Journal et buts »"],
 	"depart": ["Départ", "F4", "ecran", "depart", ""],
+	"guide": ["Québec", "F6", "ecran", "guide", ""],
 	"registres": ["Registres", "F7", "ecran", "registres", "« Journal et buts »"],
 	"couronne": ["Couronne", "F8", "ecran", "couronne", "« Registres et Couronne »"],
 	"gouvernement": ["Gouvernement", "G", "ecran", "gouvernement", "« Gouvernement et marchés »"],
@@ -33,7 +34,7 @@ const ENTREES := {
 }
 
 const TOUCHES := {
-	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F7: "registres", KEY_F8: "couronne",
+	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F6: "guide", KEY_F7: "registres", KEY_F8: "couronne",
 	KEY_G: "gouvernement", KEY_D: "diplomatie", KEY_N: "armees", KEY_I: "revue",
 	KEY_U: "journal", KEY_X: "vivres", KEY_C: "compagnies", KEY_T: "atelier", KEY_W: "missions",
 	KEY_J: "atlas", KEY_E: "etapes", KEY_B: "batailles", KEY_K: "relief", KEY_R: "mesure",
