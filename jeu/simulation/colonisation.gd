@@ -373,13 +373,18 @@ static func _croissance(monde) -> void:
 			if u != id and et[u].palier != "ville" and _dist(et[u].x, et[u].y, v.x, v.y) < VOISINS:
 				voisins += 1
 		var taux := Regles.taux_croissance({"terrain": "plaine", "latitude": Carte.lon_lat(v.x, v.y)[1],
-			"site": v.site != "", "cote": v.port, "voisins": voisins, "famine": v.famine, "atelier": false, "nation": nation(monde, id)})
+			"site": v.site != "", "cote": v.port, "voisins": voisins, "famine": v.famine, "atelier": _atelier(monde, v), "nation": nation(monde, id)})
 		var menace := false
 		for a in _armees_pres(monde, v.x, v.y, MENACE):
 			menace = menace or _hostiles(monde, a.camp, v.camp)
 		var r := Regles.croissance_jour(v.pop, v.palier, taux, menace, false)
 		v.pop = r.pop
 		_palier(monde, v)
+
+# Outils livrés par un convoi de l'Atlantique (mission Ateliers) : +12 points tant qu'ils durent.
+static func _atelier(monde, v: Dictionary) -> bool:
+	var a: Dictionary = v.get("atelier", {})
+	return not a.is_empty() and a.camp == v.camp and Temps.jour(monde) < float(a.fin)
 
 static func _forts(monde) -> void:
 	var fo := forts(monde)
