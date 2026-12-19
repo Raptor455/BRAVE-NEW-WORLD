@@ -773,27 +773,36 @@ static func _points_de_route(c: Dictionary, n: int) -> Array:
 		pts.append([lerpf(a[0], b[0], float(i) / n), lerpf(a[1], b[1], float(i) / n)])
 	return pts
 
+# Distance au carré du point (x, y) au segment de route du convoi.
+static func _d2_route(c: Dictionary, x: float, y: float) -> float:
+	var a := _xy(Carte.lieu(c.de))
+	var b := _xy(Carte.lieu(c.vers))
+	var p := Geometry2D.get_closest_point_to_segment(Vector2(x, y), Vector2(a[0], a[1]), Vector2(b[0], b[1]))
+	return p.distance_squared_to(Vector2(x, y))
+
 static func _tempete_en_route(monde, c: Dictionary) -> bool:
 	for s in Mer.tempetes(monde):
-		for p in _points_de_route(c, 24):
-			if pow(p[0] - s.x, 2) + pow(p[1] - s.y, 2) < s.rayon * s.rayon:
-				return true
+		if _d2_route(c, s.x, s.y) < s.rayon * s.rayon:
+			return true
 	return false
 
 static func _forts_ennemis_en_route(monde, c: Dictionary) -> Array:
 	var r := []
 	var forts: Dictionary = monde.DOMAINES["colonisation"].forts(monde)
+	if forts.is_empty():
+		return r
 	var ids := forts.keys()
 	ids.sort()
+	var guerre := {}
 	for id in ids:
 		var f: Dictionary = forts[id]
 		var camp := String(f.get("camp", ""))
-		if camp == "" or camp == c.camp or not monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, c.camp):
+		if camp == "" or camp == c.camp:
 			continue
-		for p in _points_de_route(c, 20):
-			if pow(p[0] - float(f.x), 2) + pow(p[1] - float(f.y), 2) < FORT_KM * FORT_KM:
-				r.append({"id": id, "camp": camp, "nom": String(f.get("nom", id))})
-				break
+		if not guerre.has(camp):
+			guerre[camp] = monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, c.camp)
+		if guerre[camp] and _d2_route(c, float(f.x), float(f.y)) < FORT_KM * FORT_KM:
+			r.append({"id": id, "camp": camp, "nom": String(f.get("nom", id))})
 	return r
 
 # Embuscade d'une nation en guerre contre le camp, sur les terres qu'elle tient le long de la
@@ -803,6 +812,8 @@ const EMBUSCADE_JOUR := 0.03
 
 static func _embuscade(monde, c: Dictionary) -> String:
 	var Nations = monde.DOMAINES["nations"]
+	if not Nations.en_guerre_avec(monde, c.camp):
+		return ""
 	var pts := _points_de_route(c, 10)
 	var part := {}      # nation -> part de la piste sur ses terres
 	for p in pts:

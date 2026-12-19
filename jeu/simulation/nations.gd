@@ -182,6 +182,13 @@ static func traite(monde, f: String, camp: String, clause: String) -> bool:
 static func en_guerre_contre(monde, f: String, camp: String) -> bool:
 	return _e(monde).armes.get(f, {}).has(camp)
 
+# Une nation au moins est-elle en guerre contre le camp ?
+static func en_guerre_avec(monde, camp: String) -> bool:
+	for f in _e(monde).armes:
+		if _e(monde).armes[f].has(camp):
+			return true
+	return false
+
 static func pression(monde, f: String, camp: String) -> int:
 	var e := _e(monde)
 	if e.cessions.has(f + "|" + camp):
