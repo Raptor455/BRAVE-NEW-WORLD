@@ -49,7 +49,7 @@ func test_ordre_de_la_colonne() -> void:
 	var r := L.rangs([{"type": "piquiers"}, {"type": "canleg"}, {"type": "mousquet"}, {"type": "cuirass"}, {"type": "dragons"}])
 	egal(r, ["cuirassiers", "legers", "piquiers", "infanterie"], "Cavalerie en tête, artillerie sans figurine :")
 	var beaucoup := []
-	for i in 20:
+	for i in 50:
 		beaucoup.append({"type": "tercio"})
 	egal(L.rangs(beaucoup).size(), L.RANGS_MAX, "Rangs dessinés au plus :")
 	egal(L.rangs([]), ["infanterie"], "Armée sans régiment connu :")
@@ -115,3 +115,19 @@ func test_lot_windows_embarque_le_dessin() -> void:
 	for prefixe in ["", "esp-", "ang-", "emp-"]:
 		for planche in L.PLANCHES.values() + ["piquiers"]:
 			verifier(FileAccess.file_exists("res://art_militaire/%s%s.png" % [prefixe, planche]), "Planche absente : %s%s" % [prefixe, planche])
+
+# Pions comme l'ancien jeu (parité V250, AR-09, 14).
+func test_cartouche_et_compagnies_v250() -> void:
+	egal(Calque._fanion(Vector2(100, 500), 1.0, false), Vector2(100, 456), "Hors d'un lieu : 44 px au-dessus :")
+	verifier(Calque._fanion(Vector2(100, 500), 3.0, true).y < 430.0, "Sur une ville au zoom 3, le cartouche monte au-dessus de sa gravure")
+	egal(Calque._fanion(Vector2(100, 500), 20.0, true), Vector2(100, 500 - (20.0 * 1.96 + 36.0)), "De très près, il suit le zoom :")
+	var p := _partie()
+	var compagnie: Dictionary = _a_moi(p)
+	egal(compagnie.compagnie, false, "Sa propre compagnie n'est pas une pastille :")
+	egal(compagnie.taille, 2, "Taille d'Amiens lue pour placer la garde :")
+	var monde = p.partie.monde
+	var vue: Dictionary = L.armees(monde, "fra").filter(func(a): return a.id == compagnie.id)[0]
+	egal([vue.compagnie, vue.recrue], [true, false], "Vue d'une couronne : compagnie libre, sans contrat :")
+	Lecture.compagnies(monde)[compagnie.camp]["contrat"] = {"pays": "fra"}
+	vue = L.armees(monde, "fra").filter(func(a): return a.id == compagnie.id)[0]
+	egal(vue.recrue, true, "Sous contrat avec la couronne : pastille dorée et nommée :")

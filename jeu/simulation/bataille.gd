@@ -29,7 +29,9 @@ const Carte = preload("res://simulation/carte.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const TroupesRegles = preload("res://simulation/troupes_regles.gd")
+const Depart = preload("res://simulation/depart.gd")
 const Generaux = preload("res://simulation/generaux.gd")
+const Service = preload("res://simulation/service.gd")
 const TextesRepli = preload("res://simulation/bataille_textes.gd")
 
 const JOURNAL_MAX := 30
@@ -206,11 +208,16 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	var engages := [0.0, 0.0]
 	for camp in 2:
 		var liste := []
+		var riv := rivalite_du_camp(monde, ids[camp])
 		for aid in ids[camp]:
 			var rg: Array = Troupes.armee(monde, aid).get("regiments", [])
 			var mod := modificateurs(monde, aid, camp)
+			mod.a = float(mod.a) * riv
+			var cs := _camp(monde, [aid])
+			var etranger := lieu != "" and Troupes.maitre(monde, lieu) != cs
 			for k in rg.size():
-				liste.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k, "mod": mod})
+				liste.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k,
+					"mod": _mod_regiment(monde, mod, rg[k], cs, camp == 1, etranger)})
 		for p in deploiement(liste, camp):
 			var carres := R.regiment(b, camp, p.type, p.x, p.y)
 			var u: Dictionary = p.src
@@ -233,10 +240,44 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages,
 		"n": 0, "b": b, "lieu": lieu, "nature": nature, "en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
 
+# Par régiment (bloc 044) : chevrons (+5 % d'attaque, +4 % de moral chacun, bloc 047)
+# et doctrine du camp (Service.modificateurs). Arrondi au millième.
+static func _mod_regiment(monde, mod: Dictionary, u: Dictionary, camp: String, defense: bool, etranger: bool) -> Dictionary:
+	var m := mod.duplicate()
+	var c := Service.chevrons(u)
+	var doc := Service.modificateurs(monde, camp, String(TroupesRegles.type_de(String(u.get("type", ""))).get("genre", "")), defense, etranger)
+	m.a = float(m.a) * (1.0 + 0.05 * c) * float(doc.a)
+	m.d = float(m.d) * float(doc.d)
+	m.m = float(m.m) * (1.0 + 0.04 * c) * float(doc.m)
+	for k in ["a", "d", "m"]:
+		m[k] = roundf(float(m[k]) * 1000.0) / 1000.0
+	return m
+
+# Rivalité dans un camp (rivalOf/rivalMul de la V250, blocs 048 et 044) : les deux
+# chefs les mieux étoilés des armées engagées (hors places) ; s'ils sont rivaux,
+# l'attaque de tout le camp est multipliée par 0,9 (0,85 entre un fougueux ou
+# téméraire et un prudent).
+static func rivalite_du_camp(monde, ids_camp: Array) -> float:
+	var gs := []
+	for aid in ids_camp:
+		if bool(Troupes.armee(monde, aid).get("place", false)):
+			continue
+		var g := Generaux.chef_de(monde, aid)
+		if not g.is_empty():
+			gs.append(g)
+	if gs.size() < 2:
+		return 1.0
+	# tri stable par étoiles décroissantes, comme Array.sort de JavaScript
+	var o := range(gs.size())
+	o.sort_custom(func(i, j): return Generaux.etoiles(gs[i]) > Generaux.etoiles(gs[j]) \
+		or (Generaux.etoiles(gs[i]) == Generaux.etoiles(gs[j]) and i < j))
+	return Generaux.rivalite(gs[o[0]], gs[o[1]])
+
 # Ce que l'armée emporte de la campagne dans la bataille (bloc 044, battleMods) :
 # moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque), général
-# (étoiles et traits ; ×0,92 de moral sans général). Le camp retranché, les chevrons
-# et les rivalités restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
+# (étoiles et traits ; ×0,92 de moral sans général). La rivalité, les chevrons et la
+# doctrine s'ajoutent dans ouvrir(). Le camp retranché reste à porter.
+# Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
 static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	var a := Troupes.armee(monde, aid)
 	var mo := (0.75 + 0.5 * float(a.get("moral", TroupesRegles.MORAL_DE_BASE)) / 100.0) \
@@ -416,8 +457,53 @@ static func chances(monde, inst: Dictionary) -> float:
 	f[1] *= {"montagne": 1.2, "foret": 1.1, "marais": 1.05}.get(nat, 1.0)
 	if bool(inst.get("en_ville", false)):
 		f[1] *= 1.15
+	# rivalité et vétérans de chaque camp (odds du bloc 050 : r *= vetMul(att) / vetMul(def), idem rivalMul)
+	var ids: Array = inst.get("ids", [[], []])
+	f[0] *= rivalite_du_camp(monde, ids[0]) * veterans(monde, ids[0])
+	f[1] *= rivalite_du_camp(monde, ids[1]) * veterans(monde, ids[1])
 	var s: float = f[0] * f[0] + f[1] * f[1]
-	return 0.5 if s <= 0.0 else f[0] * f[0] / s
+	var p: float = 0.5 if s <= 0.0 else f[0] * f[0] / s
+	var k := facteur_difficulte(monde, inst)
+	if k != 1.0 and p > 0.0 and p < 1.0:
+		var r: float = p / (1.0 - p) * k
+		p = r / (1.0 + r)
+	return p
+
+# Difficulté en bataille (DIFF.bat de la V250, bloc 058) : la cote du camp du
+# joueur est multipliée par 1,18 en facile et 0,88 en difficile, seulement en
+# partie à un joueur. Rend le facteur sur la cote de l'attaquant (camp 0).
+const DIFFICULTE_BATAILLE := {"facile": 1.18, "normal": 1.0, "difficile": 0.88}
+
+static func facteur_difficulte(monde, inst: Dictionary) -> float:
+	var k := float(DIFFICULTE_BATAILLE.get(Depart.difficulte(monde), 1.0))
+	if k == 1.0 or not _un_seul_joueur(monde):
+		return 1.0
+	var ids: Array = inst.get("ids", [[], []])
+	if not Troupes.ordinateur(monde, _camp(monde, ids[0])):
+		return k
+	if not Troupes.ordinateur(monde, _camp(monde, ids[1])):
+		return 1.0 / k
+	return 1.0
+
+# Moyenne des chevrons pondérée par les hommes (vetMul, bloc 047) : 1 + 5 % par chevron.
+static func veterans(monde, ids_camp: Array) -> float:
+	var w := 0.0
+	var t := 0.0
+	for aid in ids_camp:
+		for u in Troupes.armee(monde, aid).get("regiments", []):
+			w += float(u.hommes)
+			t += float(u.hommes) * (1.0 + 0.05 * Service.chevrons(u))
+	return t / w if w > 0.0 else 1.0
+
+static func _un_seul_joueur(monde) -> bool:
+	var j := {}
+	for f in monde.etat.get("compagnie", {}).get("compagnies", {}).values():
+		j[str(f.get("joueur", ""))] = true
+	var m: Dictionary = monde.etat.get("diplomatie", {}).get("maitres", {})
+	for c in m:
+		if str(m[c]) != "ia":
+			j[str(m[c])] = true
+	return j.size() <= 1
 
 # Suites d'une bataille finie : hommes rendus régiment par régiment, moral, repos,
 # repli ou perte du vaincu, entrée au journal (rendue).
