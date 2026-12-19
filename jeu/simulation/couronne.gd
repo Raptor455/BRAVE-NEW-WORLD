@@ -49,6 +49,7 @@ const Maison = preload("res://simulation/couronne_maison.gd")
 const Tresor = preload("res://simulation/couronne_tresor.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 
+const AVIS_MAX := 18   # le registre du Conseil de la V250 gardait 18 décisions
 const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
 
 static func preparer(monde) -> void:
@@ -136,10 +137,19 @@ static func prendre(monde, joueur: String, puissance: String) -> void:
 # par le trésor de l'économie. Rend "" ou le refus de la règle.
 static func signer_acte(monde, puissance: String, action: String) -> String:
 	var caisse := Economie.caisse(monde, puissance)
+	var nom := String(TEXTES.trains.get(action.trim_prefix("train_"), action))
+	for d in decisions(royaume(monde, puissance), mois(monde), caisse):
+		if d.get("action", "") == action:
+			nom = String(d.get("nom", nom))
 	var r := signer(royaume(monde, puissance), action, mois(monde), caisse)
 	if r.refus != "":
 		return r.refus
 	monde.etat["couronne"]["royaumes"][puissance] = r.royaume
+	# Registre du Conseil (V250) : l'acte signé paraît dans les Affaires du Journal.
+	var avis: Array = monde.etat["couronne"].get_or_add("avis", [])
+	avis.push_front({"jour": Temps.jour(monde), "camp": puissance, "texte": TEXTES.acte_signe % nom})
+	if avis.size() > AVIS_MAX:
+		avis.resize(AVIS_MAX)
 	var ecart: float = r.tresor - caisse
 	if ecart > 0.0:
 		Economie.encaisser(monde, puissance, ecart)
@@ -668,13 +678,12 @@ static func _ville_civile(monde, lieu: String) -> Dictionary:
 static func _fiche_ou_neuve(monde, v: Dictionary) -> Dictionary:
 	return Provinces.fiche(monde.etat["couronne"].get("villes", {}).get(v.id), v.taille, v.maitre)
 
-const AVIS_MAX := 40
-
+# Un avis au registre du Conseil (le plus récent en tête, AVIS_MAX au plus).
 static func _avis(monde, camp: String, texte: String) -> void:
 	var a: Array = monde.etat["couronne"].get_or_add("avis", [])
-	a.append({"jour": int(Temps.jour(monde)), "camp": camp, "texte": texte})
-	while a.size() > AVIS_MAX:
-		a.pop_front()
+	a.push_front({"jour": int(Temps.jour(monde)), "camp": camp, "texte": texte})
+	if a.size() > AVIS_MAX:
+		a.resize(AVIS_MAX)
 
 # ---- Constantes de la règle ----
 
@@ -743,6 +752,7 @@ const TEXTES := {
 	"convoquer_effet": "Appui de chaque ordre +6 · stabilité +5 · autorité −3.",
 	"trains": {"normal": "Train ordinaire", "rapide": "Alléger le train", "reserve": "Magasins mobiles"},
 	"refus_deja": "Un acte déjà signé ce mois dans cette rubrique.",
+	"acte_signe": "Conseil : %s, acte signé.",
 	"refus_tresor": "Trésor insuffisant.",
 	"refus_revision": "Révision dans %d mois.",
 	"refus_autorite": "Autorité insuffisante.",

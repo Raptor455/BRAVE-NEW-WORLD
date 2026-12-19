@@ -45,11 +45,14 @@ func test_armer_une_flute_a_dieppe() -> void:
 	verifier(prix > 0, "Prix d'une flûte")
 	egal(p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"flute": 1}}), "", "Ordre :")
 	p.partie.pas()
+	egal(Economie.caisse(m, camp), avant - prix, "Payée comptant :")
+	egal(Lecture.flottes(m).filter(func(f): return f.camp == camp).size(), 0, "Rien avant la fin du chantier :")
+	verifier(_refus(p, {"port": "dieppe", "navires": {"sloop": 1}}) != "", "Un chantier, une commande à la fois")
+	p.partie.jouer(Mer.delai_chantier({"flute": 1}) * Temps.PAS_PAR_JOUR + 1)
 	var miennes := Lecture.flottes(m).filter(func(f): return f.camp == camp)
 	egal(miennes.size(), 1, "Flotte de la compagnie :")
 	if miennes.size() == 1:
 		egal(miennes[0].port, "Dieppe", "Mouillage :")
-	egal(Economie.caisse(m, camp), avant - prix, "Payée comptant :")
 	verifier(_refus(p, {"port": "amiens", "navires": {"flute": 1}}) != "", "Amiens n'est pas un port")
 	verifier(_refus(p, {"port": "dieppe", "navires": {"vaisseau": 999}}) != "", "Trop cher")
 
@@ -65,7 +68,7 @@ func test_solde_des_equipages_chaque_mois() -> void:
 	var m = p.partie.monde
 	var camp := Lecture.camp_du_joueur(m, p.joueur)
 	p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"fregate": 10}})
-	p.partie.pas()
+	p.partie.jouer(Mer.delai_chantier({"fregate": 10}) * Temps.PAS_PAR_JOUR + 1)
 	var avant := Economie.caisse(m, camp)
 	var n := 0
 	while not Temps.nouveau_mois(m) and n < 40 * Temps.PAS_PAR_JOUR:
@@ -79,11 +82,15 @@ func test_fiche_de_flotte() -> void:
 	var m = p.partie.monde
 	var camp := Lecture.camp_du_joueur(m, p.joueur)
 	p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"fregate": 2, "flute": 2}})
-	p.partie.pas()
+	# Le chantier livre au bout de son délai (navires.json « chantier »).
 	var id := ""
-	for f in Mer.flottes(m):
-		if Mer.flotte(m, f).camp == camp:
-			id = f
+	for i in 64 * 70:
+		p.partie.pas()
+		for f in Mer.flottes(m):
+			if Mer.flotte(m, f).camp == camp:
+				id = f
+		if id != "":
+			break
 	var envoyes := []
 	var ordre := func(type: String, d: Dictionary) -> void:
 		envoyes.append([type, d])

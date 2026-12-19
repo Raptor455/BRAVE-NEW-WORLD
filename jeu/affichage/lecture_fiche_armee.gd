@@ -54,6 +54,12 @@ static func fiche(monde, joueur: String, id: String) -> Dictionary:
 		x.append(_ordre(monde, joueur, "exemple", "faire_un_exemple", {"armee": id}))
 	else:
 		x.append(_ordre(monde, joueur, "conges", "accorder_conges", {"armee": id}))
+	# Compagnie louée (bloc 233) : la couronne en engage une ; la compagnie louée peut
+	# devenir celle du joueur (« Incarner son capitaine », en deux clics).
+	if bool(a.get("louee", false)):
+		x.append(_ordre(monde, joueur, "passation", "incarner_capitaine", {"armee": id}))
+	elif preload("res://simulation/diplomatie.gd").COURONNES.has(str(a.camp)) and not a.place:
+		x.append(_ordre(monde, joueur, "louer", "louer_compagnie", {"armee": id}))
 	for d in depots_proches(monde, str(a.camp), id):
 		var c := _ordre(monde, joueur, "convoi", "lignes_convoi", {"lieu": d.lieu, "armee": id})
 		c["n"] = [d.nom, d.vivres]
