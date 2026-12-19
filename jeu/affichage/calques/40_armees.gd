@@ -170,7 +170,7 @@ func _draw() -> void:
 	var au_lieu := {}     # combien d'armées déjà dessinées à l'arrêt en chaque lieu
 	var cartouches := []  # dessinés après toutes les figurines, pour rester lisibles
 	var gardes := []      # gardes aux portes, posées après les colonnes
-	var anneau := []      # celui de l'armée choisie, par-dessus ses figurines
+	var anneau := []      # celui de l'armée choisie, par-dessus les colonnes
 	for a in armees:
 		var v: Dictionary = vus[a.id]
 		v.vu = v.p
@@ -210,10 +210,13 @@ func _draw() -> void:
 			var e := clampf(0.5 + 0.017 * z, 0.55, 1.5) * k
 			_colonne(a, v, s, e, z)
 			f = s + Vector2(0, -(44.0 + 72.0 * e) - 42.0 * n)
-		elif a.lieu != "" and (a.id == choisi or z >= 2.5) and n == 0:
+		elif a.lieu != "" and (a.id == choisi or (z >= 2.5 and n == 0)):
 			# La garde aux portes : pour l'armée choisie, ou de près (etat_major.gd:399).
 			gardes.append([a, s, f, clampf(0.84 + 0.018 * z, 0.85, 1.32) * k])
-		cartouches.append([f, a, nombre, a_moi, f.y > s.y])
+		elif not a_moi and z < ZOOM_NOMS:
+			# Sans garde ni cartouche, l'armée d'un autre camp garde son fanion (etat_major.gd:362).
+			_fanion_seul(a, s)
+		cartouches.append([f, a, nombre, a_moi])
 	if not anneau.is_empty():
 		_anneau(anneau[0], anneau[1], z, anneau[2])
 	var obstacles := _obstacles()
@@ -223,7 +226,7 @@ func _draw() -> void:
 			obstacles.append(r)
 	for c in cartouches:
 		if c[3] or z >= ZOOM_NOMS:
-			_zone(_cartouche(c[0], c[1], c[2], c[3], c[4]), c[1])
+			_zone(_cartouche(c[0], c[1], c[2], c[3]), c[1])
 		_marques(c[1], c[0] + Vector2(0, -30))
 
 # Hauteur du cartouche au-dessus de l'armée (etat_major.gd, fanion) : plus haut sur
@@ -246,6 +249,15 @@ func _anneau(a: Dictionary, s: Vector2, z: float, en_route: bool) -> void:
 		var angle := TAU * (i + 0.5) * 0.25
 		draw_arc(s, rayon, angle - 0.28, angle + 0.28, 15, Color("451d0dbc"), 4.0, true)
 		draw_arc(s, rayon, angle - 0.28, angle + 0.28, 15, Color("ffe097"), 1.9, true)
+
+# Fanion d'une armée d'un autre camp : un point, une hampe et son enseigne.
+func _fanion_seul(a: Dictionary, p: Vector2) -> void:
+	draw_circle(p, 5, NUIT, true, -1, true)
+	draw_circle(p, 3, OR, true, -1, true)
+	draw_line(p, p - Vector2(0, 24), NUIT, 3, true)
+	draw_line(p, p - Vector2(0, 24), OR, 1, true)
+	draw_texture_rect(_drapeau(a), Rect2(p - Vector2(0, 23), Vector2(28, 14)), false)
+	_zone(Rect2(p - Vector2(6, 25), Vector2(36, 31)), a)
 
 # Compagnie libre : pastille « C », dorée et nommée sous contrat avec le joueur (etat_major.gd:349).
 func _pastille(a: Dictionary, s: Vector2, z: float) -> void:
@@ -345,12 +357,11 @@ func _losange(f: Vector2, drapeau: Texture2D, nom: String, nombre: String, actif
 	return Rect2(centre - Vector2(23, 20), Vector2(largeur + 23.0 if nombre != "" else 46.0, 40))
 
 # Cartouche bleu nuit : petit drapeau, nom, effectif (etat_major.gd, colonne).
-func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool, dessous := false) -> Rect2:
+func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool) -> Rect2:
 	var w := maxf(150.0, _largeur(titre, a.nom, 17) + _largeur(gras, nombre, 15) + 78.0)
 	var r := Rect2(f - Vector2(w * 0.5, 17), Vector2(w, 34))
 	var bord := OR if (a_moi or a.id == choisi) else CUIVRE
-	var sens := -1.0 if dessous else 1.0
-	draw_colored_polygon([f + Vector2(-9, 16 * sens), f + Vector2(9, 16 * sens), f + Vector2(0, 25 * sens)], bord)
+	draw_colored_polygon([f + Vector2(-9, 16), f + Vector2(9, 16), f + Vector2(0, 25)], bord)
 	_boite(r, NUIT, bord)
 	draw_line(r.position + Vector2(9, 6), r.position + Vector2(9, 29), OR, 1.6, true)
 	_pavillon(_drapeau(a), r.position + Vector2(10, 7), 32.0, 0.0)

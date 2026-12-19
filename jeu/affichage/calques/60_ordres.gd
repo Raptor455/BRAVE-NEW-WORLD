@@ -55,12 +55,12 @@ func choisi() -> String:
 	return str(scene.pions.choisi) if scene != null else ""
 
 # Une ligne de la liste, comme l'ancien jeu (campagne.gd, selection) : le premier clic
-# choisit et centre la carte (zoom 3 au moins), le second ouvre l'état de l'armée.
+# choisit et centre la carte (zoom 3 au moins), le second recentre et ouvre l'état de l'armée.
 func choisir_dans_liste(id: String) -> void:
 	if id != "" and id == choisi():
 		agir("etat")
-		return
-	choisir(id)
+	else:
+		choisir(id)
 	var p := Ordres.position(_monde(), id)
 	if p != Vector2.INF:
 		terrain.situer(p, maxf(3.0, terrain.zoom))
