@@ -5,10 +5,13 @@ extends RefCounted
 # suites sont rendues aux troupes (pertes, moral du vainqueur et du vaincu).
 #
 # monde.etat["bataille"] (nombres, textes, listes seulement) :
-#   journal  [{jour, camps: [a, b], armees: [[ids], [ids]], vainqueur (0, 1 ou -1),
-#              duree (s), engages: [h0, h1], pertes: [p0, p1]}]   dernières batailles
+#   journal  [{jour, camps: [a, b], armees: [[ids], [ids]], noms: [[noms], [noms]], vainqueur (0, 1 ou -1),
+#              duree (s), engages: [h0, h1], pertes: [p0, p1], retour: [h0, h1], lieu, nature,
+#              issue ("" livrée, « auto » résolue d'un coup, « retraite »), replis {id: lieu, « aneantie », « rendue »}}]
 #
-#   en_cours [{jour, ids, plans, regs, engages, n, b}]   batailles ouvertes, état complet
+#   en_cours [{jour, ids, plans, regs, engages, n, b, lieu, nature}]   batailles ouvertes, état complet
+#            ids[0] est l'attaquant (l'armée qui marchait), ids[1] le défenseur et ses voisines ;
+#            regs : [armée, [carrés], rang du régiment dans l'armée, type]
 #   repos    id d'armée -> jour où elle peut de nouveau être attaquée (vaincus)
 #
 # Quand la marche signale deux armées ennemies proches (Marche.rencontres), une
@@ -24,6 +27,10 @@ const Temps = preload("res://simulation/temps.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+const TroupesRegles = preload("res://simulation/troupes_regles.gd")
+const Generaux = preload("res://simulation/generaux.gd")
+const TextesRepli = preload("res://simulation/bataille_textes.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -66,10 +73,10 @@ static func deploiement(regiments: Array, camp: int) -> Array:
 		var rang := i / PAR_LIGNE
 		var dans := mini(PAR_LIGNE, ligne.size() - rang * PAR_LIGNE)
 		var k := i % PAR_LIGNE
-		places.append({"type": ligne[i].type, "hommes": ligne[i].hommes,
+		places.append({"type": ligne[i].type, "hommes": ligne[i].hommes, "src": ligne[i],
 			"x": 1700.0 + (k - (dans - 1) / 2.0) * FRONT, "y": LIGNE_Y[camp] + sens * 140.0 * rang})
 	for i in art.size():
-		places.append({"type": art[i].type, "hommes": art[i].hommes,
+		places.append({"type": art[i].type, "hommes": art[i].hommes, "src": art[i],
 			"x": 1700.0 + (i - (art.size() - 1) / 2.0) * FRONT, "y": LIGNE_Y[camp] - sens * 50.0})
 	return places
 
@@ -102,16 +109,47 @@ static func pas(monde) -> void:
 		if int(e.repos[aid]) <= jour:
 			e.repos.erase(aid)
 	for paire in Marche.rencontres(monde):
-		if engagee(monde, paire[0]) or engagee(monde, paire[1]) or e.repos.has(paire[0]) or e.repos.has(paire[1]):
+		if not libre(monde, paire[0]) or not libre(monde, paire[1]):
 			continue
 		var c0 := String(Troupes.armee(monde, paire[0]).get("camp", ""))
 		var c1 := String(Troupes.armee(monde, paire[1]).get("camp", ""))
 		if c0 == "" or c1 == "" or c0 == c1:
 			continue
-		for aid in paire:
+		# l'attaquant est l'armée qui marchait (la première si les deux marchent, ou aucune) ;
+		# le défenseur se bat avec les armées de son camp à moins de RAYON km
+		var m0 := Marche.en_marche(monde, paire[0])
+		var m1 := Marche.en_marche(monde, paire[1])
+		var att: String = paire[0] if m0 or not m1 else paire[1]
+		var def: String = paire[1] if att == paire[0] else paire[0]
+		var plans := ["attaquer", "attaquer" if Marche.en_marche(monde, def) else "tenir"]
+		var defs := [def] + voisines(monde, def, [att])
+		for aid in [att] + defs:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
-		e.en_cours.append(ouvrir(monde, [[paire[0]], [paire[1]]]))
+		e.en_cours.append(ouvrir(monde, [[att], defs], plans))
+
+const RAYON := 6.0          # km : les armées d'un camp si proches se battent ensemble
+
+static func libre(monde, aid: String) -> bool:
+	return not engagee(monde, aid) and not monde.etat["bataille"].get("repos", {}).has(aid)
+
+# Armées du camp de `aid` à moins de RAYON km, libres, dans l'ordre des identifiants.
+static func voisines(monde, aid: String, sauf: Array) -> Array:
+	var camp := String(Troupes.armee(monde, aid).get("camp", ""))
+	var p := Marche.position(monde, aid)
+	var r := []
+	if p.is_empty():
+		return r
+	var ids := Troupes.armees(monde).keys()
+	ids.sort()
+	for o in ids:
+		if o == aid or o in sauf or String(Troupes.armee(monde, o).get("camp", "")) != camp or not libre(monde, o) \
+				or monde.DOMAINES["mer"].a_bord(monde, o) != "":
+			continue
+		var q := Marche.position(monde, o)
+		if not q.is_empty() and Vector2(q[0] - p[0], q[1] - p[1]).length() < RAYON:
+			r.append(o)
+	return r
 
 static func commandee(inst: Dictionary) -> bool:
 	return Ordres.commande(inst, 0) or Ordres.commande(inst, 1)
@@ -155,16 +193,24 @@ static func engagee(monde, aid: String) -> bool:
 # plans : « attaquer » ou « tenir » pour chaque camp. Rend l'instance (sauvegardable).
 static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
-	var b := R.nouvelle(terrain if not terrain.is_empty() else terrain_du_champ(graine), graine)
-	var regs := []             # [armée, [rangs des carrés]] pour chaque régiment
+	var lieu := Marche.dernier_lieu(monde, ids[1][0]) if not ids[1].is_empty() else ""
+	var pos := Marche.position(monde, ids[1][0]) if not ids[1].is_empty() else []
+	var l := Carte.lieu(lieu)
+	var pres := not pos.is_empty() and not l.is_empty() and Vector2(pos[0] - float(l.x), pos[1] - float(l.y)).length() < 4.0
+	var nature := nature_du_lieu(lieu)
+	var b := R.nouvelle(terrain if not terrain.is_empty() else terrain_du_champ(graine, nature), graine)
+	var regs := []             # [armée, [rangs des carrés], rang du régiment, type] pour chaque régiment
 	var engages := [0.0, 0.0]
 	for camp in 2:
 		var liste := []
 		for aid in ids[camp]:
-			for u in Troupes.armee(monde, aid).get("regiments", []):
-				liste.append({"type": u["type"], "hommes": float(u["hommes"]), "armee": aid})
+			var rg: Array = Troupes.armee(monde, aid).get("regiments", [])
+			var mod := modificateurs(monde, aid, camp)
+			for k in rg.size():
+				liste.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k, "mod": mod})
 		for p in deploiement(liste, camp):
 			var carres := R.regiment(b, camp, p.type, p.x, p.y)
+			var u: Dictionary = p.src
 			# un régiment incomplet : chaque carré garde sa part des hommes présents
 			var plein := float(Types.hommes_regiment(p.type))
 			var k := clampf(p.hommes / plein, 0.0, 1.0) if plein > 0.0 else 0.0
@@ -172,16 +218,91 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 				b.carres[i].hommes *= k
 				b.carres[i].engages = b.carres[i].hommes
 				b.carres[i].recharge = R.hasard(b) * 1.5
-			regs.append([_armee_de(liste, p), carres])
+				b.carres[i].moral *= float(u.mod.m)
+				var md: Dictionary = u.mod.duplicate()
+				if float(md.cav) != 1.0 and Types.TYPES[p.type].genre in ["cav", "lcav"]:
+					md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
+				md.erase("cav")
+				b.carres[i]["mod"] = md
+			regs.append([u.armee, carres, u.k, p.type])
 			engages[camp] += p.hommes
 	_sans_cache(b)
-	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages, "n": 0, "b": b}
+	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages,
+		"n": 0, "b": b, "lieu": lieu, "nature": nature, "en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
 
-# Terrain d'un champ de bataille, tiré de sa graine sans toucher au hasard de la
-# partie : une ou deux collines au milieu du champ, entre les deux lignes (y 750
-# et 1250) sans en toucher aucune ; deux ou trois bois au-delà des ailes déployées
-# (dix régiments font 900 m de front). Aucun camp n'y gagne au départ.
-static func terrain_du_champ(graine: int) -> Dictionary:
+# Ce que l'armée emporte de la campagne dans la bataille (bloc 044, battleMods) :
+# moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque), général
+# (étoiles et traits ; ×0,92 de moral sans général). Le camp retranché, les chevrons
+# et les rivalités restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
+static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
+	var a := Troupes.armee(monde, aid)
+	var mo := (0.75 + 0.5 * float(a.get("moral", TroupesRegles.MORAL_DE_BASE)) / 100.0) \
+		/ (0.75 + 0.5 * TroupesRegles.MORAL_DE_BASE / 100.0)
+	var at := 1.0
+	var de := 1.0
+	var sp := 1.0
+	var fat := Marche.fatigue(monde, aid)
+	if fat > 20.0:
+		sp *= 1.0 - 0.4 * (fat - 20.0) / 80.0
+		at *= 1.0 - 0.2 * (fat - 20.0) / 80.0
+	# le général : étoiles et traits (une garnison n'en a pas besoin)
+	var cav := 1.0
+	if not bool(a.get("place", false)):
+		var g := Generaux.chef_de(monde, aid)
+		if g.is_empty():
+			mo *= 0.92
+		else:
+			var st := Generaux.etoiles(g)
+			at *= 1.0 + 0.04 * st
+			mo *= 1.0 + 0.03 * st
+			if Generaux.a_trait(g, "tact"):
+				at *= 1.08
+			if Generaux.a_trait(g, "fouge"):
+				if camp == 0: at *= 1.12
+				else: de *= 0.95
+			if Generaux.a_trait(g, "prud") and camp == 1:
+				de *= 1.12
+			if Generaux.a_trait(g, "tem"):
+				if camp == 0: at *= 1.06
+				else: de *= 0.9
+			if Generaux.a_trait(g, "cav"):
+				cav = 1.25
+			if Generaux.a_trait(g, "aime"):
+				mo *= 1.08
+			if Generaux.a_trait(g, "impop"):
+				mo *= 0.92
+	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
+	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
+
+# Nature du pays autour d'un lieu, lue sur ses routes (routes.json : tf = facteur de
+# terrain moyen du tronçon, sommet = altitude la plus haute) : « montagne » (routes
+# lentes qui passent 1 000 m), « marais » (routes très lentes en plaine basse),
+# « foret » (routes lentes, ou Amérique du Nord), sinon « plaine ».
+static func nature_du_lieu(lieu: String) -> String:
+	if lieu == "":
+		return "plaine"
+	var tf := 0.0
+	var n := 0
+	var haut := 0.0
+	for v in Carte.voisins(lieu):
+		var t := Carte.troncon(lieu, v)
+		tf += float(t.get("tf", 1.0))
+		haut = maxf(haut, float(t.get("sommet", 0.0)))
+		n += 1
+	tf = tf / n if n > 0 else 1.0
+	if tf < 0.85 and haut >= 1000.0:
+		return "montagne"
+	if tf < 0.7 and haut < 200.0:
+		return "marais"
+	var l := Carte.lieu(lieu)
+	if tf < 0.85 or float(l.get("lon", 0.0)) < -30.0 and float(l.get("lat", 0.0)) > 25.0:
+		return "foret"
+	return "plaine"
+
+# Selon la nature du lieu : en forêt, deux bois de plus, dont un de chaque côté
+# au milieu du champ ; en montagne, une colline de plus et plus larges ; au marais,
+# pas de colline (le marais lui-même n'est pas encore dessiné sur le champ).
+static func terrain_du_champ(graine: int, nature := "plaine") -> Dictionary:
 	var h := [graine & 0x7FFFFFFF]
 	var tirer := func() -> float:
 		h[0] = (h[0] * 1103515245 + 12345) & 0x7FFFFFFF
@@ -194,6 +315,18 @@ static func terrain_du_champ(graine: int) -> Dictionary:
 		var aile := -1.0 if i % 2 == 0 else 1.0
 		t.forets.append({"x": roundf(1700.0 + aile * (900.0 + tirer.call() * 300.0)), "y": roundf(650.0 + tirer.call() * 700.0),
 			"r": roundf(110.0 + tirer.call() * 80.0)})
+	match nature:
+		"foret":
+			for aile in [-1.0, 1.0]:
+				t.forets.append({"x": roundf(1700.0 + aile * (450.0 + tirer.call() * 250.0)), "y": roundf(940.0 + tirer.call() * 120.0),
+					"r": roundf(120.0 + tirer.call() * 60.0)})
+		"montagne":
+			for q in t.collines:
+				q.r = roundf(q.r * 1.4)
+			t.collines.append({"x": roundf(1100.0 + tirer.call() * 1200.0), "y": roundf(970.0 + tirer.call() * 60.0),
+				"r": roundf(180.0 + tirer.call() * 80.0)})
+		"marais":
+			t.collines = []
 	return t
 
 # Avance la bataille de n pas au plus ; vrai quand elle est finie.
@@ -220,24 +353,95 @@ static func _sans_cache(b: Dictionary) -> void:
 # Rend pertes et moral aux troupes, note la bataille au journal ; rend l'entrée.
 static func conclure(monde, inst: Dictionary) -> Dictionary:
 	var b: Dictionary = inst.b
+	var vainqueur: int = -1 if b.fin == null else int(b.fin.vainqueur)
+	return suites(monde, inst, restes(inst), vainqueur, "")
+
+# Hommes encore présents dans chaque régiment de inst.regs (un carré sorti du champ revient).
+static func restes(inst: Dictionary) -> Array:
+	var r := []
+	for reg in inst.regs:
+		var h := 0.0
+		for i in reg[1]:
+			h += float(inst.b.carres[int(i)].hommes)
+		r.append(h)
+	return r
+
+# Résolution immédiate depuis le conseil (bloc 023, autoResolve) : le sort est tiré
+# d'après les chances ; le vainqueur perd 8 à 33 % selon son avance, le vaincu 35 à 65 %,
+# chaque régiment au hasard autour de ces parts (jamais plus de 95 %).
+static func resoudre_vite(monde, inst: Dictionary) -> Dictionary:
+	en_cours(monde).erase(inst)
+	var p := chances(monde, inst)
+	var gagne_att: bool = monde.hasard.reel() < p
+	var ratio := p if gagne_att else 1.0 - p
+	var wl := 0.08 + 0.25 * (1.0 - ratio)
+	var ll: float = 0.35 + 0.3 * monde.hasard.reel()
+	var avant := restes(inst)
+	var r := []
+	for k in inst.regs.size():
+		var camp := int(inst.b.carres[int(inst.regs[k][1][0])].camp)
+		var l: float = wl if (camp == 0) == gagne_att else ll
+		r.append(roundf(avant[k] * (1.0 - minf(0.95, l * (0.7 + monde.hasard.reel() * 0.6)))))
+	return suites(monde, inst, r, 0 if gagne_att else 1, "auto")
+
+# Retraite d'un camp depuis le conseil (bloc 027, bFlee) : l'attaquant qui renonce
+# perd 3 % de ses hommes, le défenseur qui rompt 15 % ; il se replie, sans autre bataille.
+const RETRAITE_ATT := 0.97
+const RETRAITE_DEF := 0.85
+
+static func retraite(monde, inst: Dictionary, camp: int) -> Dictionary:
+	en_cours(monde).erase(inst)
+	var r := restes(inst)
+	for k in inst.regs.size():
+		if int(inst.b.carres[int(inst.regs[k][1][0])].camp) == camp:
+			r[k] = r[k] * (RETRAITE_ATT if camp == 0 else RETRAITE_DEF)
+	return suites(monde, inst, r, 1 - camp, "retraite")
+
+# Chances de l'attaquant (camp 0), comme l'ancien jeu (odds, bloc 023) : force =
+# somme des régiments au prix de leur type, à proportion de leurs hommes ; le défenseur
+# compte ×1,2 en montagne, ×1,1 en forêt, ×1,05 au marais, ×1,15 dans une ville
+# (à moins de 4 km d'un lieu de taille 2 ou plus).
+static func chances(monde, inst: Dictionary) -> float:
+	var f := [0.0, 0.0]
+	var h := restes(inst)
+	for k in inst.regs.size():
+		var t: Dictionary = TroupesRegles.type_de(String(inst.regs[k][3]) if inst.regs[k].size() > 3 else "")
+		if t.is_empty() or int(t.hommes) <= 0:
+			continue
+		f[int(inst.b.carres[int(inst.regs[k][1][0])].camp)] += h[k] / float(t.hommes) * float(t.prix)
+	var nat := String(inst.get("nature", "plaine"))
+	f[1] *= {"montagne": 1.2, "foret": 1.1, "marais": 1.05}.get(nat, 1.0)
+	if bool(inst.get("en_ville", false)):
+		f[1] *= 1.15
+	var s: float = f[0] * f[0] + f[1] * f[1]
+	return 0.5 if s <= 0.0 else f[0] * f[0] / s
+
+# Suites d'une bataille finie : hommes rendus régiment par régiment, moral, repos,
+# repli ou perte du vaincu, entrée au journal (rendue).
+static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue: String) -> Dictionary:
 	var ids: Array = inst.ids
-	# pertes par armée : hommes engagés moins hommes restants (un carré sorti du champ revient)
 	var pertes := [0.0, 0.0]
 	var par_armee := {}
-	for r in inst.regs:
-		var perdu := 0.0
+	var noms := [[], []]
+	for camp in 2:
+		for aid in ids[camp]:
+			noms[camp].append(String(Troupes.armee(monde, aid).get("nom", "")))
+	var camps := [_camp(monde, ids[0]), _camp(monde, ids[1])]
+	for k in inst.regs.size():
+		var reg: Array = inst.regs[k]
+		var eng := 0.0
 		var camp := -1
-		for i in r[1]:
-			var u: Dictionary = b.carres[int(i)]
-			perdu += u.engages - u.hommes
-			camp = int(u.camp)
-		par_armee[r[0]] = par_armee.get(r[0], 0.0) + perdu
-		if camp >= 0:
-			pertes[camp] += perdu
+		for i in reg[1]:
+			eng += float(inst.b.carres[int(i)].engages)
+			camp = int(inst.b.carres[int(i)].camp)
+		pertes[camp] += maxf(0.0, eng - reste[k])
+		if not par_armee.has(reg[0]):
+			par_armee[reg[0]] = []
+		par_armee[reg[0]].append([int(reg[2]) if reg.size() > 2 else -1, String(reg[3]) if reg.size() > 3 else "", reste[k], eng])
 	for aid in par_armee:
-		Troupes.pertes(monde, aid, par_armee[aid])
-	var vainqueur: int = -1 if b.fin == null else int(b.fin.vainqueur)
-	if vainqueur >= 0:
+		if aid != "":
+			Troupes.rendre_hommes(monde, aid, par_armee[aid])
+	if vainqueur >= 0 and issue != "retraite":
 		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
 		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
 	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
@@ -247,12 +451,17 @@ static func conclure(monde, inst: Dictionary) -> Dictionary:
 			for aid in ids[camp]:
 				repos[aid] = _jour(monde) + REPOS
 	monde.etat["bataille"]["repos"] = repos
-	# le vaincu se replie vers un lieu voisin, de préférence à lui
+	var replis := {}
 	if vainqueur >= 0:
 		for aid in _restantes(monde, ids[1 - vainqueur]):
-			_repli(monde, aid, _camp(monde, ids[vainqueur]))
-	var e := {"jour": inst.jour, "camps": [_camp(monde, ids[0]), _camp(monde, ids[1])], "armees": ids.duplicate(true),
-		"vainqueur": vainqueur, "duree": b.temps, "engages": inst.engages, "pertes": pertes}
+			replis[aid] = _repli(monde, aid, issue == "retraite")
+	var retour := [0.0, 0.0]
+	for camp in 2:
+		for aid in ids[camp]:
+			retour[camp] += Troupes.effectif(monde, aid)
+	var e := {"jour": inst.jour, "camps": camps, "armees": ids.duplicate(true), "noms": noms,
+		"vainqueur": vainqueur, "duree": inst.b.temps, "engages": inst.engages, "pertes": pertes, "retour": retour,
+		"lieu": String(inst.get("lieu", "")), "nature": String(inst.get("nature", "plaine")), "issue": issue, "replis": replis}
 	var j: Array = journal(monde)
 	j.append(e)
 	if j.size() > JOURNAL_MAX:
@@ -266,33 +475,67 @@ static func resoudre_rencontre(monde, ids: Array, plans: Array = ["attaquer", "a
 		pass
 	return conclure(monde, inst)
 
-# Repli vers le premier lieu voisin praticable, de préférence tenu par son camp
-# et pas par le vainqueur (voisins dans l'ordre de la carte : déterministe).
-static func _repli(monde, aid: String, vainqueur: String) -> void:
-	var camp := String(Troupes.armee(monde, aid).get("camp", ""))
+# Repli du vaincu (bloc 023, retreat) : une garnison battue se rend ; une armée marche
+# vers son lieu le plus proche par la route (le sien, ou à défaut un lieu d'un maître qui
+# ne lui fait pas la guerre) sans armée ennemie à moins de 8 km ; sans refuge, elle est
+# anéantie. Les hommes perdus en route (−8 %) sont comptés par Troupes.apres_bataille
+# après une bataille livrée, ici après une retraite.
+# Rend le lieu choisi, « rendue » ou « aneantie ».
+const SANS_ENNEMI := 8.0
+
+static func _repli(monde, aid: String, retraite := false) -> String:
+	var a := Troupes.armee(monde, aid)
+	if bool(a.get("place", false)):
+		Troupes.aneantir(monde, aid, TextesRepli.RENDUE)
+		return "rendue"
 	var depuis := Marche.dernier_lieu(monde, aid)
 	if depuis == "":
-		return
-	var choix := ""
-	for rang in 2:
-		for v in Carte.voisins(depuis):
-			var m := Troupes.maitre(monde, v)
-			if rang == 0 and m != camp or m == vainqueur:
-				continue
-			if Marche.apercu(monde, aid, v).has("refus"):
-				continue
-			choix = v
-			break
-		if choix != "":
-			break
-	if choix != "":
+		return ""
+	var choix := refuge(monde, aid, depuis)
+	if choix == "":
+		Troupes.aneantir(monde, aid, TextesRepli.ANEANTIE)
+		return "aneantie"
+	if retraite:
+		# hors bataille livrée, Troupes.apres_bataille n'a pas compté la route
+		Troupes.pertes(monde, aid, Troupes.effectif(monde, aid) * 0.08)
+		if Troupes.armee(monde, aid).is_empty():
+			return "aneantie"
+	if choix != depuis:
 		Marche.marcher(monde, aid, choix)
+	return choix
 
-static func _armee_de(liste: Array, p: Dictionary) -> String:
-	for u in liste:
-		if u.type == p.type and u.hommes == p.hommes and not u.get("pris", false):
-			u["pris"] = true
-			return u.armee
+# Le lieu de repli le plus proche par la route terrestre ("" s'il n'y en a pas).
+static func refuge(monde, aid: String, depuis: String) -> String:
+	var camp := String(Troupes.armee(monde, aid).get("camp", ""))
+	var siens := Carte.ids().any(func(x): return Troupes.maitre(monde, x) == camp)
+	var ennemis := []
+	for o in Troupes.armees(monde):
+		var c := String(Troupes.armee(monde, o).get("camp", ""))
+		if c != camp and Diplomatie.en_guerre_de(monde, camp, c):
+			var q := Marche.position(monde, o)
+			if not q.is_empty():
+				ennemis.append(Vector2(q[0], q[1]))
+	var dist := {depuis: 0.0}
+	var fait := {}
+	var tas := [[0.0, depuis]]
+	while not tas.is_empty():
+		var u: String = Carte._extraire(tas)[1]
+		if fait.has(u):
+			continue
+		fait[u] = true
+		var m := Troupes.maitre(monde, u)
+		var accueille := m == camp if siens else (m != "" and not Diplomatie.en_guerre_de(monde, camp, m))
+		if accueille:
+			var l := Carte.lieu(u)
+			var p := Vector2(float(l.get("x", 0.0)), float(l.get("y", 0.0)))
+			if not ennemis.any(func(x): return x.distance_to(p) < SANS_ENNEMI) \
+					and (u == depuis or not Marche.apercu(monde, aid, u).has("refus")):
+				return u
+		for v in Carte.voisins(u):
+			var d: float = dist[u] + float(Carte.troncon(u, v).get("km", 1.0))
+			if not dist.has(v) or d < dist[v]:
+				dist[v] = d
+				Carte._inserer(tas, [d, v])
 	return ""
 
 static func _restantes(monde, ids: Array) -> Array:

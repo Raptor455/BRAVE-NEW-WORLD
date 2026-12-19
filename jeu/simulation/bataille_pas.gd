@@ -64,13 +64,13 @@ static func pas(b: Dictionary, dt: float) -> void:
 				var veut := atan2(o.y - u.y, o.x - u.x)
 				if absf(R.ecart_angle(veut, atan2(e.y - u.y, e.x - u.x))) > 1.6:
 					tourner(b, u, veut, t.rotation, dt)
-					u.x += cos(veut) * t.vitesse * 0.5 * dt
-					u.y += sin(veut) * t.vitesse * 0.5 * dt
+					u.x += cos(veut) * t.vitesse * R.md(u, "s") * 0.5 * dt
+					u.y += sin(veut) * t.vitesse * R.md(u, "s") * 0.5 * dt
 					u.moral -= 2.0 * dt
 		else:
 			_marcher(b, u, dt)
 			if u.sous_feu <= 0.0:
-				u.moral = minf(t.moral, u.moral + 0.8 * dt)
+				u.moral = minf(t.moral * R.md(u, "m"), u.moral + 0.8 * dt)
 		u.a_bouge = u.bouge
 		R.tirer(b, u, dt)
 		u.prof = R.SQ * (0.45 + 0.55 * R.frac(u))
@@ -180,7 +180,7 @@ static func tourner(b: Dictionary, u: Dictionary, cible: float, vit: float, dt: 
 
 static func _accel(u: Dictionary, cible: float, d: float, frein: bool, dt: float) -> void:
 	var t := R.T(u)
-	var a: float = t.vitesse / (2.0 if t.cavalerie else (0.8 if t.genre == "skirm" else 1.2))
+	var a: float = t.vitesse * R.md(u, "s") / (2.0 if t.cavalerie else (0.8 if t.genre == "skirm" else 1.2))
 	if frein:
 		cible = minf(cible, sqrt(2.0 * a * 1.4 * maxf(0.0, d - 2.0)) + 2.5)
 	u.v += clampf(cible - u.v, -a * 1.6 * dt, a * dt)
@@ -268,7 +268,7 @@ static func _marcher_base(b: Dictionary, u: Dictionary, t: Dictionary, dt: float
 	var diff := absf(R.ecart_angle(veut, u.ang))
 	var court: bool = o.get("course", false)
 	u.courait = court
-	var sp: float = t.vitesse * (R.RUN if court else 1.0) * (0.55 if R.en_foret(b, u) else 1.0) * (0.85 if R.sur_colline(b, u) else 1.0)
+	var sp: float = t.vitesse * R.md(u, "s") * (R.RUN if court else 1.0) * (0.55 if R.en_foret(b, u) else 1.0) * (0.85 if R.sur_colline(b, u) else 1.0)
 	if o.type == "marche" and diff > 2.3 and d < 160.0 and not t.cavalerie:
 		_accel(u, sp * 0.45, d, true, dt)
 		var st := minf(u.v * dt, d)
@@ -332,7 +332,7 @@ static func _fuir(b: Dictionary, u: Dictionary, dt: float, ennemis: Array) -> vo
 			u.fuite_droit = true
 	if u.fuite_droit:
 		tourner(b, u, atan2(ay, ax), t.rotation * 0.6, dt)
-		var sp: float = t.vitesse * R.RUN * 1.1
+		var sp: float = t.vitesse * R.md(u, "s") * R.RUN * 1.1
 		u.x += cos(u.ang) * sp * dt
 		u.y += sin(u.ang) * sp * dt
 		u.bouge = true
@@ -340,7 +340,7 @@ static func _fuir(b: Dictionary, u: Dictionary, dt: float, ennemis: Array) -> vo
 	if not u.rallie and u.fuite_t > 14.0 and nd > 420.0 and R.frac(u) > 0.3:
 		u.deroute = false
 		u.rallie = true
-		u.moral = t.moral * 0.4
+		u.moral = t.moral * R.md(u, "m") * 0.4
 		u.ang = -PI / 2.0 if u.camp == 0 else PI / 2.0
 		u.cap_fuite = null
 		u.fuite_droit = false
@@ -478,7 +478,7 @@ static func _forces(b: Dictionary, camp: int) -> Dictionary:
 		m0 += u.engages
 		if not u.mort and not u.deroute:
 			m += u.hommes
-			mo += maxf(0.0, u.moral) / t.moral
+			mo += maxf(0.0, u.moral) / (t.moral * R.md(u, "m"))
 			n += 1
 	return {"f": m / m0 if m0 > 0.0 else 0.0, "m": m, "mo": mo / n if n > 0 else 0.0, "n": n}
 
