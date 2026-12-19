@@ -236,7 +236,10 @@ static func maitre_1607(f: Dictionary) -> String:
 static func etablissements(monde, p: String, zone: String, neuf := false) -> int:
 	var k := 0
 	var comptes := {}
-	for id in Carte.lieux_de(monde, p):
+	var proprietaires: Dictionary = monde.etat["carte"]["proprietaires"]
+	for id in proprietaires:   # un compte : l'ordre des lieux n'importe pas, pas besoin de trier
+		if proprietaires[id] != p:
+			continue
 		var f := Carte.lieu(id)
 		if neuf and maitre_1607(f) == p:
 			continue

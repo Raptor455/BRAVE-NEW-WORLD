@@ -382,12 +382,16 @@ static func _journee(monde, id: String, jour: int, saison: String) -> void:
 # camp : camp fortifié), l'armée est comptée chez elle si son lieu est à son camp.
 static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dictionary:
 	var g := Generaux.chef_de(monde, id)
+	var vivres: Dictionary = _ravitaillement(monde)._lire(monde, id)   # une lecture pour affamée et pertes
+	var hommes := 0.0
+	for u in a["regiments"]:
+		hommes += float(u["hommes"])
 	return {
 		"etoiles": Generaux.etoiles(g) if not g.is_empty() else (0 if a["general"] != "" else -1),
 		"traits": g.get("traits", []), "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
 		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
-		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
-		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
+		"affamee": bool(vivres["affamee"]), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
+		"pertes_du_jour": float(vivres["pertes"]), "hommes": hommes,
 	}
 
 static func _sans_solde(monde, camp: String) -> bool:

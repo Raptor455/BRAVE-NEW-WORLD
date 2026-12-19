@@ -157,13 +157,14 @@ static func ligne_de(monde, id: String, saison: String, tables := {}) -> Diction
 		return {"etat": "aucune"}
 	if a.get("place", false):
 		return {"etat": "chez_soi"}  # armée de place : en garnison, nourrie par sa ville
-	var lieu := Marche.lieu(monde, id)
-	var pos := Marche.position(monde, id)
+	var ou := Marche.ou(monde, id)   # lieu, dernier lieu et position en une lecture
+	var lieu: String = ou.lieu
+	var pos: Array = ou.pos
 	var departs := []
 	if lieu != "":
 		departs.append([lieu, 0.0])
 	else:
-		lieu = Marche.dernier_lieu(monde, id)
+		lieu = ou.dernier
 		if lieu == "":
 			lieu = String(a.get("lieu", ""))
 		for l in [lieu, Marche.prochain_lieu(monde, id)]:

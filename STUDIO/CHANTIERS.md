@@ -4,6 +4,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
+| T13 · Performance de la simulation (parité V250) | accélérations sans changer les résultats dans `jeu/simulation/*` (petites retouches), `jeu/tests/cadence.gd` | `claude/project-thread-t0fb9k` | Claude | en cours |
 | P1 · Départ, mode pays, barres d'outils (parité V250) | `jeu/affichage/ecrans/depart.*`, `textes_depart.gd`, `simulation/depart.gd` ; tient `pilote.gd`, `interface.gd`, `scene_partie.gd`, `simulation/monde.gd`, `project.godot` pendant la vague Parité | `claude/project-thread-x7hkqw` | Claude | en cours |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |

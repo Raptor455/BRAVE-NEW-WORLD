@@ -77,18 +77,8 @@ func test_caisse() -> void:
 	_jusqu_a_la_cloture(p)
 	egal(Economie.comptes(p.monde, "fra")["sorties"], 200.0, "Le paiement figure dans les comptes du mois :")
 
-# Conquêtes et révoltes qui rendent une ville : il faut que la carte tienne les
-# maîtres des lieux (fil K, temps 2). D'ici là ces tests ne vérifient que le refus.
-func _carte_cede(p: Partie) -> bool:
-	if Economie._carte_tient("ceder"):
-		return true
-	verifier(Economie._ceder(p.monde, "amiens", "esp") != "", "Sans la carte, une cession est refusée")
-	return false
-
 func test_conquete() -> void:
 	var p := Partie.new(1)
-	if not _carte_cede(p):
-		return
 	egal(Economie._ceder(p.monde, "amiens", "esp"), "", "Amiens cédée :")
 	p.jouer(Temps.PAS_PAR_JOUR)
 	egal(Economie.ordre(p.monde, "amiens"), 35, "Conquête vue au relevé du jour :")
@@ -110,8 +100,6 @@ func _jusqu_a_la_revolte(p: Partie, lieu: String) -> bool:
 
 func test_revolte_d_une_ville_conquise() -> void:
 	var p := Partie.new(5)
-	if not _carte_cede(p):
-		return
 	Economie._ceder(p.monde, "amiens", "esp")
 	verifier(_jusqu_a_la_revolte(p, "amiens"), "Amiens finit par se révolter")
 	egal(Economie.maitre(p.monde, "amiens"), "fra", "Amiens revient à la France :")

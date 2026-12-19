@@ -142,8 +142,9 @@ static func comptes(monde, camp: String) -> Dictionary:
 static func _conquetes_du_jour(monde) -> void:
 	var e: Dictionary = monde.etat["economie"]
 	var maitres: Dictionary = e["maitres"]
+	var proprietaires: Dictionary = monde.etat["carte"]["proprietaires"]
 	for id in _villes(monde):
-		var m := maitre(monde, id)
+		var m: String = proprietaires.get(id, "")
 		if m == maitres.get(id, m):
 			continue
 		maitres[id] = m
@@ -205,20 +206,9 @@ static func _revolte(monde, id: String, m: String, nom: String) -> void:
 
 # Maîtres des lieux : tenus par la carte (fil K, temps 2) quand elle les fournit ;
 # d'ici là, ceux de 1607 (lieux.json), et une ville ne change pas de main.
-static var _fonctions_de_la_carte := {}
-
-static func _carte_tient(nom: String) -> bool:
-	if _fonctions_de_la_carte.is_empty():
-		var carte: Script = Carte
-		for m in carte.get_script_method_list():
-			_fonctions_de_la_carte[m.name] = true
-	return _fonctions_de_la_carte.has(nom)
 
 static func maitre(monde, id: String) -> String:
-	if _carte_tient("proprietaire"):
-		var carte: Script = Carte
-		return String(carte.call("proprietaire", monde, id))
-	return String(Carte.lieu(id).get("maitre", ""))
+	return monde.etat["carte"]["proprietaires"].get(id, "")
 
 static func _lieux_de(monde, camp: String) -> Array:
 	var l := []
@@ -228,10 +218,7 @@ static func _lieux_de(monde, camp: String) -> Array:
 	return l
 
 static func _ceder(monde, id: String, m: String) -> String:
-	if _carte_tient("ceder"):
-		var carte: Script = Carte
-		return String(carte.call("ceder", monde, id, m))
-	return "La carte ne tient pas encore les maîtres des lieux"
+	return Carte.ceder(monde, id, m)
 
 
 static var _liste_des_villes: Array = []
