@@ -33,6 +33,7 @@ var gras := SystemFont.new()
 var poses := []          # dernière disposition dessinée, voir disposer()
 var _vue := []
 var _revision := 0
+var travaux := {}         # lieu -> {texte, grue} (Lieux.travaux), relu avec la révision
 var _images := 0
 var _largeurs := {}
 var _lieux := []         # lieux lus, relus seulement quand la révision ou la partie change
@@ -77,6 +78,7 @@ func _process(_dt: float) -> void:
 		_partie = partie
 		_revision = Lieux.revision(_monde())
 		_jours_de_siege = Lieux.jours_de_siege(_monde())
+		travaux = Lieux.travaux(_monde())
 		pays_joueur = Lieux.pays_du_joueur(_monde(), pilote.joueur, pilote.mode)
 	vise = _vise()
 	var souris := get_local_mouse_position()
@@ -86,7 +88,7 @@ func _process(_dt: float) -> void:
 	_occupe = occupants()
 	# Arrondi à 8 px : une figurine qui glisse ne fait pas trembler les plaques à chaque image.
 	var empreinte := _occupe.map(func(r: Rect2): return Rect2i((r.position / 8.0).floor(), (r.size / 8.0).ceil()))
-	var vue := [terrain.centre, terrain.zoom, _revision, _jours_de_siege, pays_joueur, vise, survol, _politique(), terrain.get("geo").revision_frontieres if terrain.get("geo") != null else 0, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
+	var vue := [terrain.centre, terrain.zoom, _revision, _jours_de_siege, travaux, pays_joueur, vise, survol, _politique(), terrain.get("geo").revision_frontieres if terrain.get("geo") != null else 0, pilote.partie.get_instance_id() if pilote != null else 0, empreinte]
 	if vue != _vue:
 		_vue = vue
 		queue_redraw()
@@ -235,6 +237,11 @@ func disposer() -> Array:
 		var signe: bool = n.majeur and (n.port or n.capitale)
 		var taille := Vector2(_largeurs[n.nom + str(c)] + (20 if n.majeur else 15) + (20 if signe else 0),
 			(28 if n.capitale else 24) if n.majeur else 23)
+		# Travaux d'une ville du joueur : une seconde ligne sous le nom (villes.gd:211-214).
+		var atelier := _atelier(n, pose.etat.pays, z)
+		if atelier != "":
+			taille.y += 19
+			taille.x = maxf(taille.x, gras.get_string_size(atelier, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18)
 		pose.plaque = Noms.placer(pose.p, pose.dessin, taille, pris)
 	# Un point sans nom ne dit rien : on ne le garde que pour une capitale.
 	# Sous le plan d'une ville, seule sa plaque reste.
@@ -281,6 +288,9 @@ func _draw() -> void:
 			"gravure":
 				var vue: Dictionary = n if pose.etat.pays == n.pays else n.merged({"pays": pose.etat.pays}, true)
 				draw_texture_rect(gravure.ville(vue), pose.dessin, false)
+				if travaux.get(n.id, {}).get("grue", false):
+					var large: float = pose.dessin.size.x
+					draw_texture_rect(gravure.chantier(), Rect2(pose.dessin.position + Vector2(large * 0.01, 0), Vector2.ONE * large * 0.46), false)
 			"plan":
 				pass
 			"point":
@@ -316,11 +326,18 @@ func _couleur_du_point(pays: String) -> Color:
 # Plaques de l'ancien jeu : parchemin pour les villes du joueur, ardoise sombre pour les
 # étrangères, bleu nuit et or pour les capitales étrangères ; surlignée au survol et pour
 # la ville visée ; sombre et translucide en mode Pays.
+# Ligne des travaux sous le nom d'une ville du joueur, de près (villes.gd:211), "" sinon.
+func _atelier(n: Dictionary, pays: String, z: float) -> String:
+	if z < 1.35 or pays == "" or pays != pays_joueur or _politique() or not travaux.has(n.id):
+		return ""
+	return str(travaux[n.id].texte)
+
 func _plaque(n: Dictionary, r: Rect2, pays: String, politique: bool) -> void:
 	var c := Noms.corps(n)
-	var centre := r.get_center() + Vector2(0, c * 0.34)
+	var atelier := _atelier(n, pays, terrain.zoom)
+	var centre := r.get_center() + Vector2(0, c * 0.34 - (9.5 if atelier != "" else 0.0))
 	if not Noms.sur_plaque(n):
-		_mot(centre, n.nom, c, Color("ffefc6"), 3)
+		_mot(r.get_center() + Vector2(0, c * 0.34), n.nom, c, Color("ffefc6"), 3)
 		return
 	var active: bool = n.id == vise or n.id == survol
 	var sol := Color("192638f4") if n.capitale else Color("192824df")
@@ -341,10 +358,12 @@ func _plaque(n: Dictionary, r: Rect2, pays: String, politique: bool) -> void:
 		draw_line(Vector2(r.position.x + 3, r.end.y - 3), r.end - Vector2(3, 3), Color("b88949"), 1.0)
 	if n.majeur and (n.port or n.capitale):
 		var signe: Texture2D = gravure.signe("couronne" if n.capitale else "marine")
-		draw_texture_rect(signe, Rect2(r.position + Vector2(6, r.size.y * 0.5 - 8), Vector2(16, 16)), false,
+		draw_texture_rect(signe, Rect2(r.position + Vector2(6, (r.size.y - (19.0 if atelier != "" else 0.0)) * 0.5 - 8), Vector2(16, 16)), false,
 			Color("80401d") if parchemin else OR)
 		centre.x += 10
 	_mot(centre, n.nom, c, Color("2a241e") if parchemin else IVOIRE)
+	if atelier != "":
+		_mot(Vector2(r.get_center().x, r.end.y - 7), atelier, 13, Color("73301e") if parchemin else OR, 0, gras)
 
 # Avancée d'un siège en cours : arc rouge autour de la place (places190.gd).
 func _avance(p: Vector2, r: float, part: float) -> void:

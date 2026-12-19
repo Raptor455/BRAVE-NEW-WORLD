@@ -11,6 +11,8 @@ extends RefCounted
 
 const R = preload("res://simulation/bataille_regles.gd")
 const P = preload("res://simulation/bataille_pas.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
+const Chefs = preload("res://simulation/bataille_chefs.gd")
 
 const PAS := 0.1
 const DUREE_MAX := 900.0
@@ -38,6 +40,216 @@ static func ordres(b: Dictionary, camp: int, plan: String, debut: bool) -> void:
 				n = e
 		var t := R.T(u)
 		u.ordre = R.ordre_attaque(n.id, t.cavalerie and not t.dragons or t.piques and d < 120.0)
+
+# ---------------------------------------------------------------- plan de bataille
+# Plan de l'IA des batailles de campagne (bloc 027, version resserrée) :
+#   - plan : elle compare les forces qu'elle voit, le terrain (colline, cours d'eau
+#     entre les armées) et les renforts attendus, et choisit d'attaquer ou de tenir ;
+#     si l'ennemi ne vient pas (90 s sans contact), elle finit par marcher sur lui ;
+#   - ligne : l'infanterie avance en ligne au pas du plus lent (un carré en avance de
+#     plus de 40 m attend), puis charge à 100 m ; un régiment d'infanterie sur quatre
+#     reste en réserve 150 m en arrière et entre quand un régiment de tête s'use, que
+#     l'ennemi approche ou après deux minutes de mêlée ;
+#   - ailes : la cavalerie attaque la cavalerie ennemie si elle est au moins aussi
+#     forte, sinon garde le flanc et contre-charge à 250 m ; sans cavalerie en face,
+#     elle tombe sur les régiments ennemis engagés (flanc, dos) ;
+#   - hérisson : piquiers et tercios le forment quand une cavalerie charge à 120 m ;
+#   - brume : seuls comptent les ennemis vus ; sans rien en vue, on avance prudemment
+#     vers le milieu du champ.
+# indice : « tenir » pour un défenseur qui attendait, « attaquer » sinon.
+const IA_ATT := 1.3
+const IA_DEF := 0.75
+const IA_PATIENCE := 90.0
+const IA_CHARGE := 100.0
+const IA_AVANCE := 40.0
+
+static func force(u: Dictionary) -> float:
+	var t := R.T(u)
+	var tir: float = float(t.tir.degats) * 0.5 if t.tir != null else 0.0
+	return float(u.hommes) * (float(t.attaque) + tir) * (1.0 + (float(t.charge) - 1.0) * 0.25) * sqrt(float(t.defense)) \
+		* (0.4 + 0.6 * maxf(0.0, float(u.moral)) / float(t.moral))
+
+static func _centre(liste: Array) -> Vector2:
+	var c := Vector2.ZERO
+	for u in liste:
+		c += Vector2(u.x, u.y)
+	return c / maxf(1.0, liste.size())
+
+static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
+	var miens := []
+	var ennemis := []
+	for u in b.carres:
+		if u.mort or u.deroute:
+			continue
+		if u.camp == camp:
+			miens.append(u)
+		elif Champ.vu(b, u):
+			ennemis.append(u)
+	if miens.is_empty():
+		return
+	if not b.has("ia"):
+		b["ia"] = [{}, {}]
+	var s: Dictionary = b.ia[camp]
+	if s.is_empty():
+		s.merge({"plan": "", "t": -99.0, "contact": -1.0, "reserve": false})
+		_reserve(b, camp, miens)
+		s.reserve = true
+	var contact := miens.any(func(u): return not u.contacts.is_empty())
+	if contact and float(s.contact) < 0.0:
+		s.contact = b.temps
+	if ennemis.is_empty():
+		if b.terrain.has("murs") and camp == int(b.terrain.murs.def):
+			return     # la garnison ne quitte pas ses murs pour chercher l'ennemi dans la brume
+		# rien en vue (brume) : on avance prudemment vers le milieu
+		for u in miens:
+			if R.T(u).genre == "art" or not u.contacts.is_empty() or u.get("reserve", false) \
+					or u.ordre != null and u.ordre.type == "attaque" and not b.carres[u.ordre.cible].mort:
+				continue
+			var cible_y: float = u.y + (60.0 if camp == 1 else -60.0)
+			if camp == 1 and u.y < Champ.CY - 100.0 or camp == 0 and u.y > Champ.CY + 100.0:
+				u.ordre = R.ordre_marche(u.x, cible_y, PI / 2.0 if camp == 1 else -PI / 2.0)
+		return
+	var cm := _centre(miens)
+	var ce := _centre(ennemis)
+	if s.plan == "" or b.temps - float(s.t) >= 10.0:
+		s.plan = _choisir(b, camp, miens, ennemis, cm, ce, indice, s)
+		s.t = b.temps
+	var cav_e := ennemis.filter(func(e): return R.T(e).cavalerie)
+	var dmin := 1.0e9
+	for e in ennemis:
+		dmin = minf(dmin, Vector2(e.x, e.y).distance_to(cm))
+	# la ligne : position de la tête dans le sens de l'attaque
+	var sens := (ce - cm).normalized()
+	var tete := -1.0e9
+	var queue := 1.0e9
+	for u in miens:
+		if R.T(u).genre == "inf" and not u.get("reserve", false) and u.contacts.is_empty():
+			var a := Vector2(u.x, u.y).dot(sens)
+			tete = maxf(tete, a)
+			queue = minf(queue, a)
+	var engager_reserve: bool = contact and b.temps - float(s.contact) > 120.0
+	for u in miens:
+		if u.get("reserve", false) and (_usee_devant(b, camp) or _proche(u, ennemis, 200.0) != null):
+			engager_reserve = true
+	for u in miens:
+		var t := R.T(u)
+		if R.peut_herisson(u):
+			var c = _proche(u, cav_e, 120.0)
+			if c != null and c.bouge:
+				R.fixer_herisson(u, true)
+				continue
+			elif u.veut_h and _proche(u, cav_e, 220.0) == null and s.plan == "attaquer":
+				R.fixer_herisson(u, false)
+		if t.genre == "art" or not u.contacts.is_empty():
+			continue
+		if u.get("reserve", false):
+			if not engager_reserve:
+				continue
+			u.erase("reserve")
+		var n = _proche(u, ennemis, 1.0e9)
+		var d := Vector2(n.x - u.x, n.y - u.y).length()
+		if t.cavalerie:
+			_aile(b, u, t, miens, ennemis, cav_e, s.plan)
+			continue
+		if s.plan == "tenir":
+			if d < IA_CHARGE * 0.8 and not R.peut_herisson(u):
+				u.ordre = R.ordre_attaque(n.id, false)
+			elif u.ordre != null and u.ordre.type == "attaque":
+				u.ordre = null
+			continue
+		if t.genre == "skirm" or d < IA_CHARGE:
+			u.ordre = R.ordre_attaque(n.id, t.piques and d < 120.0)
+			continue
+		# au pas du plus lent : un carré trop en avance attend les autres
+		if Vector2(u.x, u.y).dot(sens) > queue + IA_AVANCE and tete - queue > IA_AVANCE:
+			u.ordre = null
+			continue
+		var but := Vector2(u.x, u.y) + sens * minf(d, 200.0)
+		u.ordre = R.ordre_marche(but.x, but.y, atan2(sens.y, sens.x))
+
+static func _choisir(b: Dictionary, camp: int, miens: Array, ennemis: Array, cm: Vector2, ce: Vector2, indice: String, s: Dictionary) -> String:
+	var fm := 0.0
+	var fe := 0.0
+	for u in miens:
+		fm += force(u)
+	for e in ennemis:
+		fe += force(e)
+	var r := fm / maxf(1.0, fe)
+	var terrain := false
+	var riv: Dictionary = b.terrain.get("riviere", {})
+	if not riv.is_empty() and Champ._coupe(riv.pts, cm.x, cm.y, ce.x, ce.y):
+		terrain = true
+	var haut := miens.filter(func(u): return R.sur_colline(b, u)).size()
+	if haut * 2 > miens.size():
+		terrain = true
+	var plan := "attaquer"
+	if r < IA_DEF or (terrain or indice == "tenir") and r < IA_ATT or Chefs.en_route(b, camp) and r < IA_ATT * 1.2:
+		plan = "tenir"
+	# l'ennemi ne vient pas : au bout de la patience, on marche sur lui
+	if plan == "tenir" and float(s.contact) < 0.0 and b.temps > IA_PATIENCE and r >= IA_DEF and not Chefs.en_route(b, camp):
+		plan = "attaquer"
+	# l'assaut d'une place : la garnison tient ses murs, l'assaillant monte
+	if b.terrain.has("murs"):
+		plan = "tenir" if camp == int(b.terrain.murs.def) else "attaquer"
+	return plan
+
+# Un régiment d'infanterie sur quatre (le dernier de chaque groupe) recule de 150 m.
+static func _reserve(b: Dictionary, camp: int, miens: Array) -> void:
+	var regs := []
+	for u in miens:
+		if R.T(u).genre == "inf" and not regs.has(u.reg):
+			regs.append(u.reg)
+	if regs.size() < 4:
+		return
+	var recul := 150.0 if camp == 0 else -150.0
+	for k in range(3, regs.size(), 4):
+		for u in miens:
+			if u.reg == regs[k]:
+				u["reserve"] = true
+				u.ordre = R.ordre_marche(u.x, u.y + recul, u.ang)
+
+static func _usee_devant(b: Dictionary, camp: int) -> bool:
+	for u in b.carres:
+		if u.camp == camp and not u.get("reserve", false) and R.T(u).genre == "inf" and (u.deroute or not u.mort and R.frac(u) < 0.35):
+			return true
+	return false
+
+static func _proche(u: Dictionary, liste: Array, rayon: float):
+	var m = null
+	var md := rayon
+	for e in liste:
+		var d := Vector2(e.x - u.x, e.y - u.y).length()
+		if d < md:
+			md = d
+			m = e
+	return m
+
+static func _aile(b: Dictionary, u: Dictionary, t: Dictionary, miens: Array, ennemis: Array, cav_e: Array, plan: String) -> void:
+	var mes_cav := 0.0
+	for m in miens:
+		if R.T(m).cavalerie:
+			mes_cav += force(m)
+	var leur_cav := 0.0
+	for e in cav_e:
+		leur_cav += force(e)
+	var proche = _proche(u, ennemis, 250.0)
+	if not cav_e.is_empty() and mes_cav < leur_cav and not t.dragons:
+		# plus faible : garder le flanc, contre-charger ce qui approche
+		if proche != null:
+			u.ordre = R.ordre_attaque(proche.id, true)
+		elif u.ordre != null and u.ordre.type == "attaque":
+			u.ordre = null
+		return
+	if plan == "tenir" and proche == null:
+		return
+	var cible = null
+	if not cav_e.is_empty():
+		cible = _proche(u, cav_e, 1.0e9)
+	else:
+		var engages := ennemis.filter(func(e): return not e.contacts.is_empty())
+		cible = _proche(u, engages if not engages.is_empty() else ennemis, 1.0e9)
+	if cible != null:
+		u.ordre = R.ordre_attaque(cible.id, not t.dragons)
 
 # Déploie les armées et joue jusqu'à la fin. armees : pour chaque camp, une liste
 # de régiments {type, x, y}. plans : un plan par camp. Rend la bataille finie.

@@ -74,7 +74,7 @@ Si le général disparaît (mort, embarqué, en garnison ou passé à un autre c
 
 ## 7. Carrière (blocs 188, 191)
 
-Appui par couronne (`appuis`), expérience du capitaine : un point de talent tous les deux points d'expérience. Talents gardés : `cour` (primes) et `gestion` (solde), deux niveaux au plus.
+Appui par couronne (`appuis`), expérience du capitaine : un point de talent tous les deux points d'expérience. Talents gardés : `cour` (primes, +2 or par rang) et `gestion` (solde, −1 or par rang), deux niveaux au plus, placés par la commande `apprendre_talent` (rubrique Renom, boutons visibles seulement avec un point à placer). Le capitaine gagne aussi 1 point d'expérience par an (bloc 191, même dispersé).
 
 ## Écarté
 

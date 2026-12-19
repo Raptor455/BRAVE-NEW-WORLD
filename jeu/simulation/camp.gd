@@ -65,6 +65,7 @@ const FAMILLE_DEPART := {"chef": 30, "epouse": 22, "enfant": 6, "fratrie": 25}
 const TEXTES := {
 	"batiment": {"grenier": "Grenier", "infirmerie": "Infirmerie", "exercice": "Terrain d'exercice",
 		"palissade": "Palissade", "logis": "Logis du capitaine"},
+	"grenier_plein": "Grenier · %d jours de vivres",
 	"deja": "La compagnie a déjà un camp.",
 	"ville": "On n'installe pas un camp dans une ville.",
 	"guerre": "La province est disputée par une guerre.",
@@ -166,9 +167,40 @@ static func _journee(monde, id: String, j: int) -> void:
 		m.camp = jour(m.camp)
 		if avant != "" and m.camp.chantier == "":
 			_noter(monde, id, TEXTES.fini % TEXTES.batiment[avant])
+		_au_camp(monde, id, j)
 		if j % 7 == 0:
 			_semaine(monde, id, j)
 	_famille(monde, id, j)
+
+# La compagnie fait halte à son camp : elle mange au grenier avant ses vivres portés et y
+# dépose ce qu'elle porte au-delà de 7 jours ; une semaine complète au camp avec un terrain
+# d'exercice donne 1 d'expérience à ses régiments, jusqu'à 3.
+const PORTES_GARDES := 7.0
+
+static func _au_camp(monde, id: String, j: int) -> void:
+	var m: Dictionary = monde.etat["camp"][id]
+	var aid: String = _compagnies(monde)[id].get("armee", "")
+	var a := Troupes.armee(monde, aid)
+	if a.is_empty() or Compagnie.ici(monde, id) != m.camp.lieu:
+		m.camp["presence"] = 0
+		return
+	m.camp["presence"] = int(m.camp.get("presence", 0)) + 1
+	var R = monde.DOMAINES["ravitaillement"]
+	var n := float(a.regiments.size())
+	if actif(m.camp, "grenier"):
+		var r := manger_au_camp(m.camp, 1.0)   # un jour de vivres, en jours
+		m.camp = r.camp
+		R.recevoir(monde, aid, (1.0 - r.a_prendre) * n)   # rations : jours × régiments
+		var surplus: float = R.vivres(monde, aid) - PORTES_GARDES * n
+		if surplus > 0.0:
+			var d := deposer_vivres(m.camp, surplus / n)
+			m.camp = d.camp
+			R.retirer(monde, aid, (surplus / n - d.portes) * n)
+	if int(m.camp.presence) % 7 == 0:
+		for u in a.regiments:
+			var x := exercice(int(u.get("xp", 0)), m.camp)
+			if x > int(u.get("xp", 0)):
+				u["xp"] = float(x)
 
 static func _semaine(monde, id: String, jour: int) -> void:
 	var m: Dictionary = monde.etat["camp"][id]
@@ -316,7 +348,7 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 	var bat := []
 	for b in BATIMENTS:
 		if not k.is_empty() and k.batiments.has(b):
-			bat.append(TEXTES.batiment[b])
+			bat.append(TEXTES.grenier_plein % int(k.vivres) if b == "grenier" else TEXTES.batiment[b])
 	return {
 		"famille": membres,
 		"heritier": TEXTES.personne if h.id == "" else ("%s%s" % [f.membres[h.id].nom, TEXTES.sous_regence if h.regence else ""]),
