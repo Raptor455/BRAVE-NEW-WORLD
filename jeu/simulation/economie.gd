@@ -30,6 +30,7 @@ extends RefCounted
 const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Provinces = preload("res://simulation/couronne_provinces.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
 const Depart = preload("res://simulation/depart.gd")
@@ -267,6 +268,10 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 		"tresor_vide": caisse(monde, m) <= 0.0}
 	var e: Dictionary = monde.etat["economie"]
 	var penurie := int(_penurie(monde, id, m).get("ordre", 0))
+	# Faim, fièvre et soulèvement de la ville (fiche civile du domaine couronne).
+	var z = monde.etat.get("couronne", {}).get("villes", {}).get(id)
+	if z is Dictionary and z.get("maitre", "") == m:
+		penurie += Provinces.malus_d_ordre(z)
 	if penurie:
 		s["penurie"] = penurie
 	if e["conquetes"].has(id):
