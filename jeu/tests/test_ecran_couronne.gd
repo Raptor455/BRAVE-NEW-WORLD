@@ -76,3 +76,15 @@ func test_nom_de_tradition() -> void:
 		var u: Dictionary = Troupes.armee(m, id).regiments[0]
 		verifier(str(u.get("tradition", "")).begins_with("1er de "), "Nom : %s" % str(u.get("tradition", "")))
 	e.queue_free()
+
+func test_f11_agrandit_le_volet() -> void:
+	var e := _ouvrir(_pilote())
+	var avant: float = e.size.x
+	var k := InputEventKey.new()
+	k.keycode = KEY_F11
+	k.pressed = true
+	e._unhandled_key_input(k)
+	verifier(e.grand and e.size.x > avant, "Volet agrandi : %s" % e.size.x)
+	e._unhandled_key_input(k)
+	egal(e.size.x, avant, "Volet réduit :")
+	e.queue_free()
