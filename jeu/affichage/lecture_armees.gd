@@ -6,6 +6,7 @@ extends RefCounted
 const Lecture = preload("res://affichage/lecture.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Ambiance = preload("res://affichage/lecture_ambiance.gd")
 
 # Planches de figurines (art_militaire/) : préfixe par couronne, ivoire pour les autres camps.
 const PREFIXES := {"fra": "", "esp": "esp-", "ang": "ang-"}
@@ -42,6 +43,44 @@ static func armees(monde, camp_du_joueur := "") -> Array:
 			and str(compagnies[p.camp].get("contrat", {}).get("pays", "")) == camp_du_joueur
 		(miennes if p.camp == camp_du_joueur else autres).append(p)
 	return autres + miennes
+
+# Champ de vision du joueur (bloc 018, visOfArmy) : 2 vue, 1 aperçue au loin (dans la
+# bande au-delà de la portée), 0 cachée. Distances en km, comme l'ancien jeu.
+# sources : [{k (Vector2 km), r, R}], voir en_km().
+static func niveau_vu(k: Vector2, sources: Array) -> int:
+	var n := 0
+	for s in sources:
+		var d: float = k.distance_to(s.k)
+		if d <= float(s.r):
+			return 2
+		if d < float(s.R):
+			n = 1
+	return n
+
+# Sources de vision de lecture_ambiance.gd ({p carte, r, R}) ramenées en km.
+static func en_km(sources: Array) -> Array:
+	return sources.map(func(s): return {"k": _km(s.p), "r": s.r, "R": s.R})
+
+static func _km(p: Vector2) -> Vector2:
+	var q := Lecture.en_km(p)
+	return Vector2(q[0], q[1])
+
+# Armées que le joueur voit : les siennes et celles de ses alliés de vue (camps_amis) et les
+# compagnies libres toujours ; les autres seulement dans son champ de vision, marquées
+# « incertain » quand elles ne sont qu'aperçues (un « ? » sur la carte, etat_major.gd:363).
+# Sans camp (spectateur), toutes. sources : en km (en_km).
+static func vues(liste: Array, amis: Array, sources: Array) -> Array:
+	if amis.is_empty():
+		return liste
+	var r := []
+	for a in liste:
+		if not (amis.has(a.camp) or a.compagnie):
+			var n := niveau_vu(_km(a.p), sources)
+			if n == 0:
+				continue
+			a.incertain = n == 1
+		r.append(a)
+	return r
 
 # Ordre de marche d'une armée : la cavalerie en tête, puis les gens de pied,
 # une planche par régiment, RANGS_MAX au plus.
