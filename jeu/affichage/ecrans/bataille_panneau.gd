@@ -115,8 +115,16 @@ func _minicarte() -> void:
 		draw_circle(m.position + Vector2(float(f.x), float(f.y)) * MINI_K, float(f.r) * MINI_K, Color("35552f"))
 	for q in b.terrain.collines:
 		draw_circle(m.position + Vector2(float(q.x), float(q.y)) * MINI_K, float(q.r) * MINI_K, Color(0.98, 0.93, 0.7, 0.28))
+	var riv: Dictionary = b.terrain.get("riviere", {})
+	if not riv.is_empty():
+		var pts := PackedVector2Array()
+		for q in riv.pts:
+			pts.append(m.position + Vector2(float(q[0]), float(q[1])) * MINI_K)
+		var cadre := PackedVector2Array([m.position, Vector2(m.end.x, m.position.y), m.end, Vector2(m.position.x, m.end.y)])
+		for morceau in Geometry2D.intersect_polyline_with_polygon(pts, cadre):
+			draw_polyline(morceau, Color("3f6f86"), maxf(1.5, float(riv.hw) * 2.0 * MINI_K))
 	for u in b.carres:
-		if u.mort or u.sorti:
+		if u.mort or u.sorti or ecran._cache(b, u):
 			continue
 		var p := m.position + Vector2(float(u.x), float(u.y)) * MINI_K
 		if m.has_point(p):

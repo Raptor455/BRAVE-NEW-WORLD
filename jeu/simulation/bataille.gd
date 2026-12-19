@@ -258,7 +258,8 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	if terrain.is_empty():
 		ter = terrain_du_champ(graine, nature)
 		if du_monde:
-			Champ.garnir(ter, centre, avant, graine, nature)
+			Champ.garnir(ter, centre, avant, graine, nature, not l.is_empty() and int(l.get("taille", 0)) >= 2 \
+				and Vector2(float(centre[0]) - float(l.x), float(centre[1]) - float(l.y)).length() < 2.0)
 	var b := R.nouvelle(ter, graine)
 	if du_monde:
 		b["vue"] = true
@@ -426,6 +427,7 @@ static func _rejoindre(monde, inst: Dictionary) -> void:
 		var c := String(Troupes.armee(monde, aid).get("camp", ""))
 		var camp := camps.find(c)
 		if camp < 0 or not libre(monde, aid) or monde.DOMAINES["mer"].a_bord(monde, aid) != "" \
+				or bool(Troupes.armee(monde, aid).get("place", false)) \
 				or Troupes.armee(monde, aid).get("regiments", []).is_empty() \
 				or (monde.DOMAINES.has("colonisation") and monde.DOMAINES["colonisation"].sans_combat(monde, aid)):
 			continue
@@ -790,6 +792,9 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 	for aid in par_armee:
 		if aid != "":
 			Troupes.rendre_hommes(monde, aid, par_armee[aid])
+	if vainqueur >= 0 and issue != "retraite":
+		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
+		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
 	# chaîne de commandement : un général dont le carré est tombé est tué, celui
 	# dont le carré a fui est blessé (gf / gw du bloc 012)
 	var chefs := Chefs.bilan(inst.b)
@@ -798,9 +803,6 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 			Generaux.tuer(monde, gid)
 	for gid in chefs.fuis:
 		Generaux.blesser(monde, gid)
-	if vainqueur >= 0 and issue != "retraite":
-		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
-		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
 	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
 	var repos: Dictionary = monde.etat["bataille"].get("repos", {})
 	for camp in 2:

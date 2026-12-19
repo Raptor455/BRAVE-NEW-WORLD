@@ -100,9 +100,10 @@ static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
 	if ennemis.is_empty():
 		# rien en vue (brume) : on avance prudemment vers le milieu
 		for u in miens:
-			if R.T(u).genre == "art" or not u.contacts.is_empty() or u.get("reserve", false):
+			if R.T(u).genre == "art" or not u.contacts.is_empty() or u.get("reserve", false) \
+					or u.ordre != null and u.ordre.type == "attaque" and not b.carres[u.ordre.cible].mort:
 				continue
-			var cible_y := lerpf(u.y, Champ.CY, 0.0) + (60.0 if camp == 1 else -60.0)
+			var cible_y: float = u.y + (60.0 if camp == 1 else -60.0)
 			if camp == 1 and u.y < Champ.CY - 100.0 or camp == 0 and u.y > Champ.CY + 100.0:
 				u.ordre = R.ordre_marche(u.x, cible_y, PI / 2.0 if camp == 1 else -PI / 2.0)
 		return

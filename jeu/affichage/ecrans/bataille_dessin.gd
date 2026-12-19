@@ -37,6 +37,7 @@ static func terrain(c: CanvasItem, texture: Texture2D, t: Dictionary, k: float) 
 	if texture != null:
 		c.draw_texture_rect(texture, tout, false)
 	c.draw_rect(Rect2(0, 0, R.LARGEUR, R.HAUTEUR), Color("3c432b99"), false, 2.0 / k)
+	eaux(c, t, k)
 	for q in t.get("collines", []):
 		var o := Vector2(float(q.x), float(q.y))
 		var r := float(q.r)
@@ -59,6 +60,58 @@ static func terrain(c: CanvasItem, texture: Texture2D, t: Dictionary, k: float) 
 			c.draw_circle(p + Vector2(2, 3), 11.0, Color(0.09, 0.13, 0.07, 0.55))
 			c.draw_circle(p, 10.0, Color("35552f"))
 			c.draw_circle(p - Vector2(3, 3), 5.0, Color("4f7140"))
+
+# Chemins de la carte, marais, cours d'eau, gués et ponts (bataille_champ.gd), en mètres.
+static func eaux(c: CanvasItem, t: Dictionary, k: float) -> void:
+	for ch in t.get("chemins", []):
+		var q: Array = ch.p
+		var pts := PackedVector2Array()
+		for i in range(0, q.size(), 2):
+			pts.append(Vector2(float(q[i]), float(q[i + 1])))
+		if pts.size() >= 2:
+			c.draw_polyline(pts, Color("8a7650"), 11.0 if ch.gros else 7.0)
+			c.draw_polyline(pts, Color("bba77a"), 7.0 if ch.gros else 4.0)
+	for m in t.get("marais", []):
+		var o := Vector2(float(m.x), float(m.y))
+		var r := float(m.r)
+		c.draw_circle(o, r, Color(0.36, 0.42, 0.3, 0.55))
+		for i in 26:
+			# touffes de joncs et flaques, toujours au même endroit
+			var p := o + Vector2.from_angle(i * 2.39996) * r * 0.9 * sqrt((i + 0.5) / 26.0)
+			if i % 3 == 0:
+				c.draw_circle(p, 13.0, Color(0.42, 0.55, 0.6, 0.55))
+			else:
+				for j in 3:
+					c.draw_line(p + Vector2(j * 4 - 4, 0), p + Vector2(j * 5 - 5, -14), Color("2f3d22"), 1.6)
+	var riv: Dictionary = t.get("riviere", {})
+	if riv.is_empty():
+		return
+	var pts := PackedVector2Array()
+	for q in riv.pts:
+		pts.append(Vector2(float(q[0]), float(q[1])))
+	var hw := float(riv.hw)
+	c.draw_polyline(pts, Color("5d5434"), hw * 2.0 + 10.0)
+	c.draw_polyline(pts, Color("3f6f86"), hw * 2.0)
+	c.draw_polyline(pts, Color("5f93a8"), hw * 1.1)
+	for g in riv.passages:
+		var o := Vector2(float(g.x), float(g.y))
+		var u := Vector2.from_angle(float(g.a))
+		var n := u.orthogonal()
+		var w := float(g.w)
+		var l := hw + 30.0
+		if g.k == "pont":
+			var coin := [o - u * w / 2.0 - n * l, o + u * w / 2.0 - n * l, o + u * w / 2.0 + n * l, o - u * w / 2.0 + n * l]
+			c.draw_colored_polygon(PackedVector2Array(coin), Color("8b6a44"))
+			c.draw_line(coin[0], coin[3], Color("3a2815"), 3.0)
+			c.draw_line(coin[1], coin[2], Color("3a2815"), 3.0)
+		else:
+			var pts_g := PackedVector2Array()
+			for i in 24:
+				var a := TAU * i / 24.0
+				pts_g.append(o + u * cos(a) * w / 2.0 + n * sin(a) * l)
+			c.draw_colored_polygon(pts_g, Color(0.87, 0.81, 0.62, 0.85))
+			pts_g.append(pts_g[0])
+			c.draw_polyline(pts_g, Color(0.27, 0.2, 0.11, 0.75), 2.0 / k)
 
 # Un carré de 16 m (d points à l'écran), tourné vers ang. etat : choisi, montre
 # (survolé), deroute, melee. Signe d'arme : croix pour l'infanterie, barre pour la

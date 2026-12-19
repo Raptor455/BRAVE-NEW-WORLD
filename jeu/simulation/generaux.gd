@@ -241,7 +241,7 @@ static func blesser(monde, gid: String) -> void:
 	var g := general(monde, gid)
 	if g.is_empty() or g["mort"] or blessure(monde, g) > 0:
 		return
-	var j := BLESSURE_JOURS[0] + int(tirage(monde, "%s/%dw" % [gid, int(g["xp"])]) * (BLESSURE_JOURS[1] - BLESSURE_JOURS[0]))
+	var j := BLESSURE_JOURS[0] + int(tirage(monde, "%s/%d/%dw" % [gid, int(g["xp"]), int(monde.DOMAINES["temps"].jour(monde))]) * (BLESSURE_JOURS[1] - BLESSURE_JOURS[0]))
 	g["blessure"] = floorf(monde.DOMAINES["temps"].jour(monde)) + j
 	_avis(monde, g, TEXTES["blesse"] % [g["nom"], j])
 

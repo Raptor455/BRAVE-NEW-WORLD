@@ -250,7 +250,7 @@ static func _marcher(b: Dictionary, u: Dictionary, dt: float) -> void:
 	if t.foret and u.bouge and R.en_foret(b, u):
 		u.x = x0 + (u.x - x0) * 1.6
 		u.y = y0 + (u.y - y0) * 1.6
-	if b.terrain.size() > 2:
+	if b.terrain.has("relief"):
 		Champ.ralentir(b, u, x0, y0)
 
 # Le trajet droit coupe l'eau : marcher vers le passage (bloc 023, route). Le

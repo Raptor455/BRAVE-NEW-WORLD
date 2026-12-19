@@ -15,9 +15,9 @@ const TB = TextesB.T
 const CUIR := Color("2a1c12")
 const OR := Color("c9a24a")
 const PAPIER := Color("f1e2c0")
-const TAILLE := Vector2(820, 540)
+const TAILLE := Vector2(820, 600)
 
-signal choix(quoi: String)   # « livrer », « laisser », « auto », « retraite »
+signal choix(quoi: String)   # « livrer », « laisser », « auto », « retraite », « registre »
 
 var ecran                    # l'écran de bataille (inst(), couleurs(), nom_du_camp())
 var moi := 0
@@ -49,22 +49,39 @@ func _ready() -> void:
 	_apercu = Control.new()
 	_apercu.position = Vector2(570, 130)
 	_apercu.size = Vector2(220, 160)
+	_apercu.clip_contents = true
 	_apercu.draw.connect(_dessiner_apercu)
 	add_child(_apercu)
 	_texte(TB.conseil_terrain, 13, OR, Vector2(570, 292), 220)
+	# reconnaissance : cours d'eau, marais, temps, renforts en route
+	var reco: Array = _c.get("reco", [])
+	if not reco.is_empty():
+		var l := _texte("\n".join(reco.slice(0, 5)), 12, PAPIER.darkened(0.1), Vector2(30, 318), TAILLE.x - 60)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# le registre des combats, un clic plus loin (bouton_registre de la V250)
+	var reg := LinkButton.new()
+	reg.text = TB.registre
+	reg.tooltip_text = TB.registre_aide
+	reg.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	reg.add_theme_color_override("font_color", OR)
+	reg.add_theme_font_size_override("font_size", 13)
+	reg.position = Vector2(TAILLE.x - 190, 16)
+	reg.focus_mode = Control.FOCUS_NONE
+	reg.pressed.connect(func(): choix.emit("registre"))
+	add_child(reg)
 	var barre := Control.new()
-	barre.position = Vector2(30, 340)
+	barre.position = Vector2(30, 400)
 	barre.size = Vector2(TAILLE.x - 60, 40)
 	barre.draw.connect(_dessiner_jauge.bind(barre))
 	add_child(barre)
-	_ligne(TB.conseil_chances % _c.chances, 18, PAPIER, 390)
+	_ligne(TB.conseil_chances % _c.chances, 18, PAPIER, 450)
 	var boutons := [["livrer", TB.livrer, TB.livrer_aide], ["laisser", TB.laisser, TB.laisser_aide],
 		["auto", TB.auto, TB.auto_aide], ["retraite", TB.renoncer if _c.attaque else TB.retraite,
 		TB.retraite_aide % roundi(100.0 * (1.0 - (LectureBataille.Bataille.RETRAITE_ATT if _c.attaque else LectureBataille.Bataille.RETRAITE_DEF)))]]
 	var rang := HBoxContainer.new()
 	rang.add_theme_constant_override("separation", 8)
 	rang.alignment = BoxContainer.ALIGNMENT_CENTER
-	rang.position = Vector2(10, 430)
+	rang.position = Vector2(10, 490)
 	rang.size = Vector2(TAILLE.x - 20, 42)
 	add_child(rang)
 	for i in boutons.size():
@@ -79,7 +96,7 @@ func _ready() -> void:
 		b.tooltip_text = boutons[i][2]
 		b.pressed.connect(func(): choix.emit(boutons[i][0]))
 		rang.add_child(b)
-	_ligne(TB.conseil_suites, 13, PAPIER.darkened(0.15), 488)
+	_ligne(TB.conseil_suites, 13, PAPIER.darkened(0.15), 548)
 
 func _ligne(t: String, taille: int, couleur: Color, y: float) -> void:
 	var l := _texte(t, taille, couleur, Vector2(0, y), TAILLE.x)
@@ -127,8 +144,18 @@ func _dessiner_apercu() -> void:
 		_apercu.draw_circle(o + Vector2(float(q.x), float(q.y)) * k, float(q.r) * k, Color("a39462"))
 	for f in b.terrain.forets:
 		_apercu.draw_circle(o + Vector2(float(f.x), float(f.y)) * k, float(f.r) * k, Color("3f5a2c"))
+	for m in b.terrain.get("marais", []):
+		_apercu.draw_circle(o + Vector2(float(m.x), float(m.y)) * k, float(m.r) * k, Color("5f6e58"))
+	var riv: Dictionary = b.terrain.get("riviere", {})
+	if not riv.is_empty():
+		var pts := PackedVector2Array()
+		for q in riv.pts:
+			pts.append(o + Vector2(float(q[0]), float(q[1])) * k)
+		_apercu.draw_polyline(pts, Color("3f6f86"), maxf(2.0, float(riv.hw) * 2.0 * k))
+		for g in riv.passages:
+			_apercu.draw_circle(o + Vector2(float(g.x), float(g.y)) * k, 2.5, Color("e6d8a8") if g.k == "gue" else Color("8b6a44"))
 	for u in b.carres:
-		if u.mort:
+		if u.mort or ecran._cache(b, u):
 			continue
 		var p: Vector2 = o + Vector2(float(u.x), float(u.y)) * k
 		_apercu.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), ecran.couleurs(int(u.camp))[0])

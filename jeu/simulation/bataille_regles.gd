@@ -338,7 +338,7 @@ static func pertes(b: Dictionary, e: Dictionary, x: float) -> void:
 	var t := T(e)
 	if x > 0.0 and t.ps and e.deroute:
 		x *= FUITE
-	if x > 0.0 and b.terrain.size() > 2:
+	if x > 0.0 and b.terrain.has("relief"):
 		x *= Champ.k_pertes(b, e)
 	if x > 0.0:
 		if b._mel >= 0 and b._mel != e.id and b.carres[b._mel].camp != e.camp:

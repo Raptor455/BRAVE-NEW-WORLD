@@ -63,13 +63,16 @@ static func _charger_index() -> void:
 
 # Ajoute au terrain le cours d'eau, ses passages, les marais et les chemins.
 # centre, avant : repère du champ (km) ; graine : méandres et gués ; nature :
-# celle du lieu (pas de marais en montagne).
-static func garnir(t: Dictionary, centre: Array, avant: Array, graine: int, nature: String) -> void:
+# celle du lieu (pas de marais en montagne) ; ville : la bataille se livre sous une
+# ville (taille 2 et plus), qui a son pont sur le cours d'eau qui la touche.
+static func garnir(t: Dictionary, centre: Array, avant: Array, graine: int, nature: String, ville := false) -> void:
 	t["relief"] = true
 	t["chemins"] = _chemins(centre, avant)
 	var riv := _riviere(centre, avant, graine)
 	if not riv.is_empty():
 		riv["passages"] = _passages(riv, t.chemins, centre, graine)
+		if ville:
+			_pont_de_ville(riv)
 		t["riviere"] = riv
 	t["marais"] = _marais(t, graine, nature)
 
@@ -241,6 +244,23 @@ static func _passages(riv: Dictionary, chemins: Array, centre: Array, graine: in
 		var a := atan2(p[i + 1][1] - p[i - 1][1], p[i + 1][0] - p[i - 1][0])
 		res.append({"x": x, "y": y, "a": snappedf(a, 0.001), "k": "gue", "w": 70.0 if hw > 40.0 else 100.0 if hw > 25.0 else 120.0})
 	return res
+
+# Le pont de la ville : au point du cours le plus proche du centre, s'il passe à
+# moins de 1 200 m ; il remplace un gué trop proche.
+static func _pont_de_ville(riv: Dictionary) -> void:
+	var p: Array = riv.pts
+	var best := -1
+	var bd := 1200.0
+	for i in range(1, p.size() - 1):
+		var d := Vector2(p[i][0] - CX, p[i][1] - CY).length()
+		if d < bd:
+			bd = d
+			best = i
+	if best < 0 or riv.passages.any(func(o): return o.k == "pont" and Vector2(o.x - p[best][0], o.y - p[best][1]).length() < 600.0):
+		return
+	riv.passages = riv.passages.filter(func(o): return Vector2(o.x - p[best][0], o.y - p[best][1]).length() >= 400.0)
+	var a := atan2(p[best + 1][1] - p[best - 1][1], p[best + 1][0] - p[best - 1][0])
+	riv.passages.append({"x": float(p[best][0]), "y": float(p[best][1]), "a": snappedf(a, 0.001), "k": "pont", "w": 14.0})
 
 static func _ville_proche(c: Dictionary, _x: Array, _centre: Array) -> bool:
 	for id in [c.a, c.b]:

@@ -40,6 +40,9 @@ func test_fleuve_de_la_carte() -> void:
 		return
 	verifier(String(t.riviere.nom).contains("Loire"), "C'est la Loire : " + String(t.riviere.nom))
 	verifier(t.riviere.passages.size() >= 2, "Au moins deux passages : " + str(t.riviere.passages))
+	var tv := {"collines": [], "forets": []}
+	Champ.garnir(tv, [float(l.x), float(l.y)], [0.0, -1.0], 5, "plaine", true)
+	verifier(tv.riviere.passages.any(func(c): return c.k == "pont"), "La ville a son pont")
 	verifier(not t.chemins.is_empty(), "Les routes de la carte traversent le champ")
 	# une grande route qui franchit l'eau : un pont ; une piste : un gué
 	var riv: Dictionary = _champ_a_gue().riviere
@@ -258,4 +261,4 @@ func test_reprise() -> void:
 	var ecart := 0.0
 	for i in b.carres.size():
 		ecart = maxf(ecart, absf(float(b.carres[i].x) - float(copie.carres[i].x)) + absf(float(b.carres[i].hommes) - float(copie.carres[i].hommes)))
-	verifier(ecart < 0.5, "Même suite après reprise (écart %.4f)" % ecart)
+	verifier(ecart < 0.001, "Même suite après reprise (écart %.4f)" % ecart)
