@@ -35,26 +35,46 @@ static func utiliser(autre: String) -> void:
 	dossier = autre
 	_resumes.clear()
 
-static func enregistrer(pilote, chemin := "") -> Error:
-	return Sauvegarde.ecrire(pilote.partie, chemin if chemin != "" else point())
+# « terrain » (la carte) : sa vue est gardée à côté, pour y revenir au
+# chargement comme la V250. Elle n'entre pas dans l'état de la partie.
+static func enregistrer(pilote, chemin := "", terrain = null) -> Error:
+	chemin = chemin if chemin != "" else point()
+	var e := Sauvegarde.ecrire(pilote.partie, chemin)
+	if e == OK and terrain != null:
+		var c := _vues()
+		c.set_value("vues", chemin.get_file(), [terrain.centre.x, terrain.centre.y, terrain.zoom])
+		c.save(dossier.path_join("vues.cfg"))
+	return e
+
+static func _vues() -> ConfigFile:
+	var c := ConfigFile.new()
+	c.load(dossier.path_join("vues.cfg"))
+	return c
+
+# Remet la carte sur la vue gardée avec cette copie, s'il y en a une.
+static func remettre_vue(chemin: String, terrain) -> void:
+	var v = _vues().get_value("vues", chemin.get_file().trim_suffix(Sauvegarde.SECOURS), null)
+	if terrain != null and v is Array and v.size() == 3:
+		terrain.situer(Vector2(v[0], v[1]), float(v[2]))
 
 # Archive datée par l'heure réelle : les plus récentes se trient d'abord.
-static func archiver(pilote) -> Error:
+static func archiver(pilote, terrain = null) -> Error:
 	var nom := Time.get_datetime_string_from_system(false, false).replace(":", "-").replace("T", "_")
 	var chemin := dossier_archives().path_join(nom + ".json")
 	var n := 2
 	while FileAccess.file_exists(chemin):
 		chemin = dossier_archives().path_join("%s_%d.json" % [nom, n])
 		n += 1
-	return enregistrer(pilote, chemin)
+	return enregistrer(pilote, chemin, terrain)
 
 # Charge la copie dans le pilote et met le temps en pause.
 # Retourne "" ou le refus ; « secours » dit si la copie de secours a servi.
-static func charger(pilote, chemin: String, avec_secours := true) -> Dictionary:
+static func charger(pilote, chemin: String, avec_secours := true, terrain = null) -> Dictionary:
 	var r := Sauvegarde.lire_avec_secours(chemin) if avec_secours else Sauvegarde.lire(chemin)
 	if not r.has("partie"):
 		return {"refus": str(r.refus)}
 	_installer(pilote, r.partie)
+	remettre_vue(chemin, terrain)
 	return {"refus": "", "secours": r.get("secours", false)}
 
 # Le mode (compagnie ou couronne) reste celui de la session : la barre de la

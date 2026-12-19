@@ -59,3 +59,21 @@ func test_archives_et_depart() -> void:
 	egal(p.partie.monde.tick, depart, "Pas du départ :")
 	Archives.depart = ""
 	_vider()
+
+class FausseCarte:
+	var centre := Vector2(120, -40)
+	var zoom := 5.0
+	func situer(p, niveau: float) -> void:
+		centre = p
+		zoom = niveau
+
+func test_vue_gardee() -> void:
+	Archives.utiliser("user://essai_sauvegardes")
+	var p := _pilote()
+	var carte := FausseCarte.new()
+	egal(Archives.enregistrer(p, "", carte), OK, "Enregistrement avec la vue :")
+	carte.situer(Vector2.ZERO, 1.0)
+	Archives.charger(p, Archives.point(), true, carte)
+	egal([carte.centre, carte.zoom], [Vector2(120, -40), 5.0], "La carte revient à la vue gardée :")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://essai_sauvegardes/vues.cfg"))
+	_vider()

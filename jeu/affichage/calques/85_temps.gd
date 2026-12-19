@@ -77,7 +77,7 @@ func _process(dt: float) -> void:
 	_attente = RELEVE
 	for a in arrets(monde, camp):
 		if a.get("mois", false) and Reglages.jeu("sauvegarde_auto"):
-			var e := Archives.enregistrer(pilote, Archives.automatique())
+			var e := Archives.enregistrer(pilote, Archives.automatique(), terrain)
 			_annoncer(T.auto if e == OK else T.auto_echec, 4.0)
 		if a.pause:
 			_suspendre(a.texte)
@@ -142,7 +142,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		pilote.choisir_vitesse(k - (KEY_KP_0 if k >= KEY_KP_0 else KEY_0))
 		pilote.horloge.en_pause = false
 	elif k == KEY_F5:
-		var r := Archives.enregistrer(pilote)
+		var r := Archives.enregistrer(pilote, "", terrain)
 		_annoncer(T.enregistre if r == OK else T.echec % error_string(r), 4.0)
 	elif k == KEY_F9:
 		if scene == null:

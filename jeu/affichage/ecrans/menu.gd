@@ -67,6 +67,15 @@ func montrer_liste() -> void:
 	ajouter([TM.version % str(ProjectSettings.get_setting("application/config/version", "")), "", null, Color(PAPIER, 0.55), 14])
 
 # Court (date et camp) pour les lignes du point de reprise ; avec l'or pour les archives.
+# La carte de la scène de partie, pour garder et rendre sa vue.
+func _terrain():
+	var n := get_parent()
+	while n != null:
+		if n.get("terrain") != null:
+			return n.terrain
+		n = n.get_parent()
+	return null
+
 static func _resume(r: Dictionary, court := false) -> String:
 	if not r.get("lisible", false):
 		return TM.illisible
@@ -80,7 +89,7 @@ func confirmer(question: String, action: Callable) -> void:
 func sauvegarder() -> void:
 	if pilote == null:
 		return
-	var e := Archives.enregistrer(pilote)
+	var e := Archives.enregistrer(pilote, "", _terrain())
 	_message = TM.sauve if e == OK else TM.echec % error_string(e)
 	rafraichir()
 
@@ -94,7 +103,7 @@ func demander_reprise() -> void:
 func _charger(chemin: String, avec_secours: bool) -> void:
 	if pilote == null:
 		return
-	var r := Archives.charger(pilote, chemin, avec_secours)
+	var r := Archives.charger(pilote, chemin, avec_secours, _terrain())
 	_message = r.refus if r.refus != "" else (TM.charge_secours if r.secours else TM.charge)
 	rafraichir()
 
@@ -107,7 +116,7 @@ func _reprendre_depart() -> void:
 func archiver() -> void:
 	if pilote == null:
 		return
-	var e := Archives.archiver(pilote)
+	var e := Archives.archiver(pilote, _terrain())
 	_message = TM.archive if e == OK else TM.echec % error_string(e)
 	rafraichir()
 
@@ -157,7 +166,7 @@ func demander_quitter() -> void:
 		[TM.quitter_sans, "", func(): get_tree().quit()]])
 
 func _sauver_et_quitter() -> void:
-	var e := Archives.enregistrer(pilote) if pilote != null else OK
+	var e := Archives.enregistrer(pilote, "", _terrain()) if pilote != null else OK
 	if e != OK:
 		fermer_detail()
 		_message = TM.echec % error_string(e)
