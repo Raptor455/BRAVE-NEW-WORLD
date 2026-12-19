@@ -155,6 +155,13 @@ static func T(u: Dictionary) -> Dictionary:
 	var t = Types._cache.get(u.tk)
 	return t if t != null else Types.carre(u.type, u.role)
 
+# Multiplicateur venu de la campagne (bataille.gd : moral et fatigue de l'armée) :
+# u.mod = {a: attaque en mêlée, d: défense, m: moral plein, s: vitesse} ; 1 sans lui
+# (batailles d'essai). Comme l'ancien jeu (bloc 010), le tir n'en dépend pas.
+static func md(u: Dictionary, k: String) -> float:
+	var m = u.get("mod")
+	return 1.0 if m == null else float(m.get(k, 1.0))
+
 # ---------- géométrie ----------
 
 static func ecart_angle(a: float, c: float) -> float:
@@ -299,7 +306,7 @@ static func k_cohesion(b: Dictionary, e: Dictionary) -> float:
 	return k
 
 static func k_defense(e: Dictionary) -> float:
-	var k: float = 1.0 - 0.2 * e.fatigue
+	var k: float = (1.0 - 0.2 * e.fatigue) * md(e, "d")
 	if T(e).doctrine == "defense" and e.contacts.size() > 0 and not e.bouge and not e.deroute:
 		k *= 1.15
 	return k
@@ -420,7 +427,7 @@ static func melee(b: Dictionary, u: Dictionary, dt: float) -> void:
 		return
 	var avant: int = b._mel
 	b._mel = u.id
-	var att: float = t.attaque * (1.0 - 0.3 * u.fatigue) if u.fatigue != 0.0 else t.attaque
+	var att: float = (t.attaque * (1.0 - 0.3 * u.fatigue) if u.fatigue != 0.0 else t.attaque) * md(u, "a")
 	var n: int = u.contacts.size()
 	var charge: float = u.elan_k if u.elan > 0.0 else 1.0
 	for i in u.contacts:

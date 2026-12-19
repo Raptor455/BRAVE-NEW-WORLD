@@ -15,8 +15,8 @@ const T = preload("res://affichage/textes_outils.gd").T
 
 const MODES := ["auto", "relief", "pays"]      # geo.politique -1, 0, 1
 const ECHELLE := Rect2(1236, 846, 246, 42)
-const BANDEAU := Rect2(539, 64, 522, 45)
-const LEGENDE := Rect2(22, 128, 373, 66)       # légende des altitudes (K), sous le cartouche des étapes
+const BANDEAU := Rect2(539, 100, 522, 45)
+const LEGENDE := Rect2(22, 166, 373, 66)       # légende des altitudes (K), sous le cartouche des étapes
 # Cadrages : centre sur la carte (km relatifs à Paris) et zoom.
 const CADRAGES := {"europe": [Vector2(0, 0), 0.5], "ameriques": [Vector2(-7300, 1350), 0.38]}
 
@@ -51,8 +51,8 @@ func mode() -> String:
 func routes() -> bool:
 	return terrain.paysage.routes
 
-# Touches : M fait tourner le mode, V les routes, K les courbes, R la mesure (règle),
-# P la capitale, J l'Atlas ; Échap referme la mesure. Paris, Rouen, Lyon (P, O, L)
+# Touches : M fait tourner le mode, V les routes, P la capitale ; Échap referme la mesure.
+# K (courbes), R (mesure), J (Atlas) et E (Étapes) passent par la table raccourcis.gd. Paris, Rouen, Lyon (P, O, L)
 # ont été retirés par Baptiste le 17/12 : P mène à la capitale du camp joué.
 # Seule porte des écrans et des touches : rend le texte à annoncer, ou "".
 func action(cle: String) -> String:
@@ -81,6 +81,10 @@ func action(cle: String) -> String:
 			terrain.invalider_relief()
 			queue_redraw()
 			return T.courbes_oui if courbes else T.courbes_non
+		"etapes":
+			# Les cercles sont tenus par le calque 70_etapes (groupe « etapes_carte »).
+			var e := get_tree().get_first_node_in_group("etapes_carte") if is_inside_tree() else null
+			return e.basculer() if e != null else ""
 		"capitale":
 			var id := capitale()
 			if id == "":
@@ -152,14 +156,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		_annoncer(action("vue"))
 	elif scene != null and is_instance_valid(scene.get("ecran")):
 		return      # les touches de carte suivantes attendent qu'on revienne à la carte
-	elif e.keycode == KEY_J:
-		if scene != null and scene.has_method("ouvrir_ecran"):
-			scene.ouvrir_ecran("atlas")
-	elif e.keycode == KEY_K:
-		_annoncer(action("courbes"))
-	elif e.keycode == KEY_R and not e.ctrl_pressed:
-		# La règle. L'ancien jeu mesurait sur D, que Baptiste a donnée à la Diplomatie (17/12).
-		_annoncer(action("mesurer"))
 	elif e.keycode == KEY_P and not e.ctrl_pressed:
 		_annoncer(action("capitale"))
 	elif e.keycode == KEY_ESCAPE and mesurer:

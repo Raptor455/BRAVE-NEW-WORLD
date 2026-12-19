@@ -139,9 +139,13 @@ func test_acheter_des_vivres() -> void:
 	egal(_ordre(p, "acheter_vivres", {}), "Les bagages sont pleins", "Bagages pleins au départ :")
 	Compagnie.Ravitaillement._fiche(p.monde, c.armee)["vivres"] = 10.0
 	var or_avant := Economie.caisse(p.monde, x[1])
+	var prix := Compagnie.prix_vivres(p.monde, x[1])
+	egal(prix, Compagnie.prix_marche(p.monde, "amiens"), "Prix plein (place pour 7 jours) :")
+	verifier(prix >= 3 and prix <= 12, "Prix du grain à Amiens : %d" % prix)
 	egal(_ordre(p, "acheter_vivres", {}), "", "Achat :")
 	verifier(Compagnie.Ravitaillement.vivres(p.monde, c.armee) >= 16.0, "Sept jours de vivres en plus")
-	egal(Economie.caisse(p.monde, x[1]), or_avant - Compagnie.VIVRES_PRIX, "Or :")
+	egal(Economie.caisse(p.monde, x[1]), or_avant - prix, "Or :")
+	egal(Compagnie.prix_marche(p.monde, "quebec"), Compagnie.VIVRES_PRIX, "Hors des marchés d'Europe : provisions locales :")
 
 func test_objectif_du_contrat() -> void:
 	var x := _partie()

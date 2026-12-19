@@ -9,4 +9,5 @@ const TYPES := {
 	"verser_prime": preload("res://commandes/verser_prime.gd"),
 	"accorder_conges": preload("res://commandes/accorder_conges.gd"),
 	"etat_major": preload("res://commandes/etat_major.gd"),
+	"service": preload("res://commandes/service.gd"),
 }
