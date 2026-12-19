@@ -139,7 +139,7 @@ func rejoindre(i: int) -> void:
 		return
 	var o := get_tree().get_first_node_in_group("outils_carte")
 	if o != null:
-		o.situer(reponses[i].p, 5.0)
+		o.situer(reponses[i].p, 5.0, str(reponses[i].get("id", "")))
 		o._annoncer(T.rejoint % reponses[i].nom)
 	ferme.emit()
 	queue_free()
