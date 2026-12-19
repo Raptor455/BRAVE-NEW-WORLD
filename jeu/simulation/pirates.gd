@@ -178,11 +178,14 @@ static func retirer_bande(monde, id: String) -> void:
 # ---- Un pas ----
 
 static func pas(monde) -> void:
+	var jour_neuf := Temps.nouveau_jour(monde)
+	if not jour_neuf and monde.tick % TOUR != 0:
+		return
 	var e := etat(monde)
 	if e.repaires.is_empty():
 		verifier(monde)
 	var Combat = monde.DOMAINES["mer"].Combat
-	if Temps.nouveau_jour(monde):
+	if jour_neuf:
 		_journee(monde)
 	# Les bandes bougent et se heurtent aux flottes un pas sur deux (deux pas d'un coup) :
 	# 3,4 km par tour, moins que la portée d'une rencontre (5 km). Une bande qu'aucune flotte
@@ -367,7 +370,7 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 	if r.is_empty():
 		retirer_bande(monde, id)
 		return
-	var h = _h(monde, id)
+	var h = null  # tiré à la première demande : même suite, moins de calcul
 	var Mer = monde.DOMAINES["mer"]
 	var fl: Dictionary = Mer.flottes(monde)
 	var chez_soi := au_repaire(monde, b)
@@ -375,6 +378,7 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 		if int(b.butin) > 0:
 			r.butin = int(r.butin) + int(b.butin)
 			b.butin = 0
+		h = _h(monde, id)
 		if int(b.n) < 18 and h.reel() < 0.06:
 			b.n = int(b.n) + 1
 		b.mode = "home"
@@ -385,7 +389,7 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 			return
 	var fb := force(b)
 	var menace := false
-	for f_id in _ids(fl):
+	for f_id in fl:
 		var f: Dictionary = fl[f_id]
 		if f.port == "" and pow(f.x - b.x, 2) + pow(f.y - b.y, 2) < FUITE_KM * FUITE_KM \
 				and R.menace(R.guerre(f.navires), Mer.Combat._force(monde, f_id), fb):
@@ -421,6 +425,8 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 			b.mode = "rove"
 		else:
 			return
+	if h == null:
+		h = _h(monde, id)
 	if b.mode == "hunt" and b.cible.has("flotte") and h.reel() < 0.8:
 		var f: Dictionary = fl.get(b.cible.flotte, {})
 		if not f.is_empty() and f.port == "":
@@ -428,7 +434,7 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 	# Une proie : flotte chargée et faible ; sinon piller une côte ; sinon rôder.
 	var meilleur := ""
 	var court := INF
-	for f_id in _ids(fl):
+	for f_id in fl:
 		var f: Dictionary = fl[f_id]
 		if f.port != "" or (f.bord.is_empty() and int(f.navires.get("flute", 0)) == 0):
 			continue
@@ -454,14 +460,23 @@ static func _jour_de_bande(monde, id: String, hiver: bool) -> void:
 				b.cible = {"port": l, "jours": 0}
 				return
 	if b.chemin.is_empty():
+		# Un but en vue d'abord (ligne droite) ; la recherche de route, coûteuse, en dernier.
+		var loin := []
 		for _essai in 8:
-			var a := h.reel() * TAU
-			var d := 40.0 + h.reel() * 160.0
+			var a: float = h.reel() * TAU
+			var d: float = 40.0 + h.reel() * 160.0
 			var x: float = r.ax + cos(a) * d
 			var y: float = r.ay + sin(a) * d
-			if Grille.en_mer(x, y) and _aller(b, x, y):
+			if not Grille.en_mer(x, y):
+				continue
+			if Grille._a_vue([b.x, b.y], [x, y]):
+				b.chemin = [[x, y]]
 				b.mode = "rove"
-				break
+				return
+			if loin.is_empty():
+				loin = [x, y]
+		if not loin.is_empty() and _aller(b, loin[0], loin[1]):
+			b.mode = "rove"
 
 static var _ports := {}
 
@@ -509,7 +524,7 @@ static func _vigies(monde) -> void:
 	var e := etat(monde)
 	var fl: Dictionary = monde.DOMAINES["mer"].flottes(monde)
 	var v2 := VUE_KM * VUE_KM
-	for f_id in _ids(fl):
+	for f_id in fl:
 		var f: Dictionary = fl[f_id]
 		var camp: String = f.camp
 		for g in e.repaires:
