@@ -1,15 +1,32 @@
 extends RefCounted
 
-# Aide des touches (touche ?), regroupée pour la traduction.
+# Aide des touches (touche ?), regroupée pour la traduction. Chaque groupe :
+# [titre, colonne (0, 1 ou 2), [[touche, geste]…]]. Touches de la V250 (raccourcis.gd).
 const T := {
 	"titre": "Touches et gestes",
-	"pied": "? pour fermer · un clic ferme aussi · Tab : livre de campagne",
+	"pied": "? pour fermer · un clic ferme aussi · Tab : livre de campagne · une touche grisée dans la barre attend son écran",
 	"colonnes": [
-		["Le temps", [
+		["Le temps", 0, [
 			["Espace", "Pause ou reprise"],
 			["1  2  3", "Vitesse ×1, ×4, ×10"],
 		]],
-		["La carte", [
+		["Les armées", 0, [
+			["Clic", "Choisir armée ou flotte"],
+			["Clic droit", "Tracer la marche"],
+			["Entrée", "Confirmer la marche"],
+			["Q", "Marche forcée"],
+			["H", "Halte"],
+			["F", "Suivre l'armée"],
+			["E", "Étapes autour de l'armée"],
+			["B", "Batailles"],
+		]],
+		["La partie", 0, [
+			["F2", "Partie : sauver, charger"],
+			["F4", "Départ : pays, difficulté"],
+			["F7", "Registres"],
+			["F8", "Couronne"],
+		]],
+		["La carte", 1, [
 			["Glisser", "Déplacer la carte"],
 			["Molette  +  −", "Rapprocher, éloigner"],
 			["A", "Vue de l'Europe"],
@@ -21,27 +38,23 @@ const T := {
 			["P", "Revenir à la capitale"],
 			["Ctrl + F", "Chercher un lieu"],
 		]],
-		["Les armées", [
-			["Clic", "Choisir armée ou flotte"],
-			["Clic droit", "Tracer la marche"],
-			["Entrée", "Confirmer la marche"],
-			["Q", "Marche forcée"],
-			["H", "Halte"],
-			["F", "Suivre l'armée"],
-			["E", "Étapes autour de l'armée"],
-			["B", "Bataille en cours"],
-		]],
-		["Les fenêtres", [
-			["G", "Compagnie ou gouvernement"],
-			["D", "Diplomatie"],
-			["N", "Armées et revue des régiments"],
-			["F10", "État-major : régiments, officiers, transferts, recrues"],
-			["W", "Missions du général"],
-			["U", "Journal et dépêches"],
+		["L'aide", 1, [
 			["F3", "Buts et échéances"],
 			["F1", "Livre de campagne"],
 			["?", "Cette planche"],
 			["Échap", "Fermer, ou ouvrir le menu"],
+		]],
+		["Les fenêtres", 2, [
+			["G", "Compagnie ou gouvernement"],
+			["D", "Diplomatie"],
+			["N", "Armées"],
+			["I", "État des armées"],
+			["F10", "État-major : régiments, transferts"],
+			["W", "Missions du général"],
+			["X", "Vivres"],
+			["C", "Compagnies"],
+			["T", "Atelier"],
+			["U", "Journal et dépêches"],
 		]],
 	],
 }

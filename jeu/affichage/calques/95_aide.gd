@@ -6,7 +6,8 @@ extends Node2D
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_aide.gd").T
-const CADRE := Rect2(330, 92, 940, 610)
+const CADRE := Rect2(150, 96, 1300, 624)
+const RANG := 26.0
 
 var ouverte := false
 
@@ -24,7 +25,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if livre != null:
 			livre.basculer(true)
 		_garder()
-	elif e.unicode == "?".unicode_at(0) or (ouverte and e.keycode == KEY_ESCAPE):
+	elif e.unicode == "?".unicode_at(0) or e.keycode == KEY_QUESTION or (ouverte and e.keycode == KEY_ESCAPE):
 		basculer(not ouverte if e.keycode != KEY_ESCAPE else false)
 		_garder()
 	elif ouverte:
@@ -54,18 +55,19 @@ func _draw() -> void:
 	var texte := H.police("texte")
 	draw_string(titre, CADRE.position + Vector2(40, 56), T.titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, H.IVOIRE)
 	H.filet(self, CADRE.position + Vector2(40, 76), CADRE.size.x - 80)
-	var colonnes: Array = T.colonnes
-	var hauts := [CADRE.position.y + 116, CADRE.position.y + 116]   # bas de chaque colonne
-	for i in colonnes.size():
-		var x: float = CADRE.position.x + 40 + (i % 2) * 450
-		var y: float = hauts[i % 2]
-		hauts[i % 2] = y + 30 + colonnes[i][1].size() * 32 + 26
-		draw_string(gras, Vector2(x, y), str(colonnes[i][0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, H.OR)
-		for k in colonnes[i][1].size():
-			var l: Array = colonnes[i][1][k]
-			var ly: float = y + 30 + k * 32
-			var large := gras.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 18
-			draw_style_box(H.boite(H.CASE, H.TRAIT, 4), Rect2(x, ly - 19, maxf(large, 40), 26))
-			draw_string(gras, Vector2(x + 9, ly), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, H.OR)
-			draw_string(texte, Vector2(x + 150, ly), l[1], HORIZONTAL_ALIGNMENT_LEFT, 270, 17, H.IVOIRE)
+	# Trois colonnes ; chaque groupe dit la sienne.
+	var hauts := [CADRE.position.y + 112, CADRE.position.y + 112, CADRE.position.y + 112]
+	for g in T.colonnes:
+		var col: int = g[1]
+		var x: float = CADRE.position.x + 40 + col * 420
+		var y: float = hauts[col]
+		hauts[col] = y + 28 + g[2].size() * RANG + 18
+		draw_string(gras, Vector2(x, y), str(g[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, H.OR)
+		for k in g[2].size():
+			var l: Array = g[2][k]
+			var ly: float = y + 28 + k * RANG
+			var large := gras.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16
+			draw_style_box(H.boite(H.CASE, H.TRAIT, 4), Rect2(x, ly - 17, maxf(large, 36), 23))
+			draw_string(gras, Vector2(x + 8, ly), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, H.OR)
+			draw_string(texte, Vector2(x + 134, ly), l[1], HORIZONTAL_ALIGNMENT_LEFT, 270, 16, H.IVOIRE)
 	draw_string(texte, Vector2(CADRE.position.x + 40, CADRE.end.y - 30), T.pied, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, H.PALE)
