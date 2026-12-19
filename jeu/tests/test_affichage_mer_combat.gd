@@ -43,7 +43,7 @@ func test_conseil_et_resultat() -> void:
 	verifier(c.moi.amiral != "" and c.moi.allure.ends_with("km par jour"), "Amiral et allure : %s, %s" % [c.moi.amiral, c.moi.allure])
 	verifier(c.ma_fuite >= 5 and c.ma_fuite <= 92, "Chance de fuite : %d" % c.ma_fuite)
 	egal(LM.rencontres(p.monde).size(), 1, "Marque sur la carte :")
-	var ordre := Commande.creer("mer_rencontre", "ia:hol", p.monde.tick, {"rencontre": c.id, "choix": "canon"})
+	var ordre := Commande.creer("mer_rencontre", "joueur", p.monde.tick, {"rencontre": c.id, "choix": "canon"})
 	egal(p.soumettre(ordre), "", "Ordre :")
 	p.pas()
 	var res := LM.resultat(p.monde, c.id, "hol")
@@ -56,7 +56,7 @@ func test_poursuites() -> void:
 	var p: Partie = r[0]
 	var ids: Array = r[1]
 	Mer.flotte(p.monde, ids[1]).x += 60.0
-	p.soumettre(Commande.creer("mer_poursuivre", "ia:hol", p.monde.tick, {"flotte": ids[1], "cible": ids[0]}))
+	p.soumettre(Commande.creer("mer_poursuivre", "joueur", p.monde.tick, {"flotte": ids[1], "cible": ids[0]}))
 	p.pas()
 	egal(LM.poursuites(p.monde, "hol").size(), 1, "Ligne de poursuite :")
 	egal(LM.poursuites(p.monde, "esp").size(), 0, "Pas pour l'autre camp :")

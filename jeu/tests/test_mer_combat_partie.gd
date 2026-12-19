@@ -85,10 +85,10 @@ func test_conseil_du_joueur() -> void:
 	egal(Combat.rencontres(p.monde).size(), 1, "Rencontre en attente :")
 	egal(Combat.batailles(p.monde).size(), 0, "Rien n'est jugé avant la réponse :")
 	verifier(Combat.engagee(p.monde, b), "Flotte du joueur engagée")
-	verifier(_ordre(p, "mer_naviguer", "ia:hol", {"flotte": b, "port": "amsterdam"}) != "", "Pas d'autre ordre pendant le conseil")
+	verifier(_ordre(p, "mer_naviguer", "joueur", {"flotte": b, "port": "amsterdam"}) != "", "Pas d'autre ordre pendant le conseil")
 	var rid: String = Combat.rencontres(p.monde)[0].id
 	verifier(_ordre(p, "mer_rencontre", "ia:esp", {"rencontre": rid, "choix": "canon"}) != "", "Un autre camp ne répond pas")
-	egal(_ordre(p, "mer_rencontre", "ia:hol", {"rencontre": rid, "choix": "abord"}), "", "Réponse :")
+	egal(_ordre(p, "mer_rencontre", "joueur", {"rencontre": rid, "choix": "abord"}), "", "Réponse :")
 	egal(Combat.rencontres(p.monde).size(), 0, "Rencontre jugée :")
 	var j := Combat.batailles(p.monde)
 	egal(j.size(), 1, "Journal :")
@@ -112,8 +112,8 @@ func test_poursuite() -> void:
 	var c := _point()
 	var a := _en_mer(p, "esp", {"galion": 2}, c[0], c[1])
 	var b := _en_mer(p, "hol", {"fregate": 6}, c[0] + 40.0, c[1])
-	verifier(_ordre(p, "mer_poursuivre", "ia:hol", {"flotte": b, "cible": "inconnue"}) != "", "Cible inconnue refusée")
-	egal(_ordre(p, "mer_poursuivre", "ia:hol", {"flotte": b, "cible": a}), "", "Ordre de poursuite :")
+	verifier(_ordre(p, "mer_poursuivre", "joueur", {"flotte": b, "cible": "inconnue"}) != "", "Cible inconnue refusée")
+	egal(_ordre(p, "mer_poursuivre", "joueur", {"flotte": b, "cible": a}), "", "Ordre de poursuite :")
 	egal(Mer.flotte(p.monde, b).poursuite, a, "Cible notée :")
 	var n := 0
 	while Combat.rencontres(p.monde).is_empty() and Combat.batailles(p.monde).is_empty() and n < Temps.PAS_PAR_JOUR * 3:
@@ -124,7 +124,7 @@ func test_poursuite() -> void:
 	var e: Dictionary = p.monde.etat["diplomatie"]
 	e.relations[Diplomatie.cle("esp", "hol")] = "paix"
 	var d := _en_mer(p, "esp", {"sloop": 1}, c[0] + 80.0, c[1])
-	verifier(_ordre(p, "mer_poursuivre", "ia:hol", {"flotte": b, "cible": d}) != "", "Pas de poursuite en paix")
+	verifier(_ordre(p, "mer_poursuivre", "joueur", {"flotte": b, "cible": d}) != "", "Pas de poursuite en paix")
 
 func test_sauvegarde_avec_rencontre() -> void:
 	var p := _partie("hol")
@@ -148,7 +148,7 @@ func test_pas_de_conseil_en_boucle() -> void:
 	_en_mer(p, "hol", {"fregate": 3}, c[0] + 1.0, c[1])
 	p.pas()
 	var rid: String = Combat.rencontres(p.monde)[0].id
-	egal(_ordre(p, "mer_rencontre", "ia:hol", {"rencontre": rid, "choix": "fuir"}), "", "Se dérober :")
+	egal(_ordre(p, "mer_rencontre", "joueur", {"rencontre": rid, "choix": "fuir"}), "", "Se dérober :")
 	for i in Temps.PAS_PAR_JOUR / 2:
 		p.pas()
 	egal(Combat.rencontres(p.monde).size(), 0, "Pas de nouveau conseil aussitôt :")
