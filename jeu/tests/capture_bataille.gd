@@ -25,6 +25,10 @@ var _scene: Node
 var _pret := false
 var _mode := ""
 var _ordre := false
+var _zoom := 0    # crans de molette donnés au centre du champ juste avant la capture
+var _suivre := false
+var _forme := ""      # formation donnée à toute l'armée (placement si la bataille n'est pas lancée)
+var _groupe := false   # enregistre la sélection en groupe 1 et met les piquiers en hérisson
 var _lieu := "reims"
 var _brume := false
 var _renfort := false
@@ -42,6 +46,10 @@ func _initialize() -> void:
 			"--vitesse": _vitesse = int(v)
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
+			"--zoom": _zoom = int(v)
+			"--suivre": _suivre = true
+			"--groupe": _groupe = true
+			"--forme": _forme = v
 			"--trancher": _mode = v
 			"--lieu": _lieu = v
 			"--brume": _brume = true
@@ -126,7 +134,21 @@ func _process(_dt: float) -> bool:
 		var but: Vector2 = e.metres(e._zone().get_center()) + Vector2(260, -220)
 		e.cmd.marque = but
 		e.cmd.marque_t = 0.0
-		e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		if _forme == "":
+			e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		if _forme != "":
+			e.cmd.tous()
+			e.cmd.envoyer("formation", {"forme": _forme})
+			e.cmd.choisir(e.regs.slice(0, 3).map(func(f): return f.reg), false)
+		if _suivre:
+			e.basculer_suivre()
+		if _groupe:
+			e.cmd.groupe(1, true, false)
+			e.cmd.choisir(e.regs.slice(3, 5).map(func(f): return f.reg), false)
+			e.cmd.envoyer("herisson")
+			e.cmd.groupe(2, true, false)
+		for i in absi(_zoom):
+			e.zoomer(e._zone().get_center() + Vector2(150, -80), 1.26 if _zoom > 0 else 1.0 / 1.26)
 	if t > 120.0:
 		printerr("Aucune bataille ouverte")
 		quit(1)

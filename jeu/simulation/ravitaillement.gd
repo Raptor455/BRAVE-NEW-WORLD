@@ -156,7 +156,7 @@ static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
 		if lieu == "":
 			lieu = Marche.dernier_lieu(monde, id)
 	var situation := DEHORS
-	if a.get("place", false):
+	if a.get("place", false) or (id != "" and Troupes.Garnison.en_garnison(monde, id)):
 		situation = GARNISON
 	elif Troupes.maitre(monde, lieu) == a["camp"]:
 		situation = CHEZ_SOI

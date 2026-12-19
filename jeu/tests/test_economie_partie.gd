@@ -172,4 +172,5 @@ func test_equilibre_de_1607() -> void:
 	var fra: int = Economie.budget(p.monde, "fra")["solde"]
 	verifier(esp > fra, "L'Espagne gagne plus que la France (%d contre %d)" % [esp, fra])
 	verifier(esp < 3 * fra, "Mais moins du triple (%d contre %d)" % [esp, fra])
-	verifier(esp < 700, "Moins de 700 or par mois pour l'Espagne (%d)" % esp)
+	# 750 : depuis 1607, les armées tenues dans leurs villes sont en garnison, à demi-solde (V250, garnison.gd)
+	verifier(esp < 750, "Moins de 750 or par mois pour l'Espagne (%d)" % esp)
