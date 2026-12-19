@@ -71,6 +71,7 @@ const TEXTES := {
 	"deja_route": "Cette route maritime existe déjà.",
 	"pas_de_port": "%s n'est pas un port.",
 	"sans_chantier": "%s n'a pas de chantier naval.",
+	"petit_chantier": "%s n'arme que des flûtes (chantier de navires de charge).",
 	"port_ennemi": "%s est aux mains d'un ennemi.",
 	"sans_navire": "Aucun navire demandé.",
 	"pauvre": "Il faut %d or.",
@@ -614,7 +615,8 @@ static func debarquer(monde, d: Dictionary) -> void:
 	f.pret = maxf(f.pret, Temps.jour(monde)) + duree
 	_avis(monde, f.camp, TEXTES.debarque % [f.nom, _nom(l), maxi(1, roundi(duree * 24))])
 
-# Armer des navires dans un port à chantier (taille 2 ou plus) qui n'est pas ennemi :
+# Armer des navires dans un port qui n'est pas ennemi (taille 2 ou plus : tous les types ;
+# taille 1 : flûtes seulement) :
 # {port, navires {type: nombre}}. Ils rejoignent la flotte du camp qui y mouille, ou en forment une.
 static func prix(navires: Dictionary) -> int:
 	var t: Dictionary = Donnees.lire("navires").get("navires", {})
@@ -643,8 +645,13 @@ static func refus_acheter(monde, joueur: String, d: Dictionary) -> String:
 	var l := Carte.lieu(d.port)
 	if not bool(l.get("port", false)):
 		return TEXTES.pas_de_port % _nom(d.port)
-	if int(l.get("taille", 0)) < 2 or Grille.mouillage(d.port).is_empty():
+	if Grille.mouillage(d.port).is_empty():
 		return TEXTES.sans_chantier % _nom(d.port)
+	# Petit port (taille 1) : un chantier de navires de charge seulement (isYard du bloc 019).
+	if int(l.get("taille", 0)) < 2:
+		for k in d.navires:
+			if k != "flute" and int(d.navires[k]) > 0:
+				return TEXTES.petit_chantier % _nom(d.port)
 	var m := _maitre(monde, d.port)
 	if m != "" and m != camp and monde.DOMAINES["diplomatie"].en_guerre_de(monde, camp, m):
 		return TEXTES.port_ennemi % _nom(d.port)

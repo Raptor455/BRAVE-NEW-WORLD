@@ -82,11 +82,15 @@ func test_fiche_de_flotte() -> void:
 	var m = p.partie.monde
 	var camp := Lecture.camp_du_joueur(m, p.joueur)
 	p.envoyer("mer_acheter", {"port": "dieppe", "navires": {"fregate": 2, "flute": 2}})
-	p.partie.pas()
+	# Le chantier livre au bout de son délai (navires.json « chantier »).
 	var id := ""
-	for f in Mer.flottes(m):
-		if Mer.flotte(m, f).camp == camp:
-			id = f
+	for i in 64 * 70:
+		p.partie.pas()
+		for f in Mer.flottes(m):
+			if Mer.flotte(m, f).camp == camp:
+				id = f
+		if id != "":
+			break
 	var envoyes := []
 	var ordre := func(type: String, d: Dictionary) -> void:
 		envoyes.append([type, d])

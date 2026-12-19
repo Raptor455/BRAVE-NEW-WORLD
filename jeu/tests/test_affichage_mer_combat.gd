@@ -80,3 +80,15 @@ func test_chantier_dans_la_fiche_du_port() -> void:
 	verifier(f.actions.filter(func(a): return a.cle == "chantier")[0].choix[1].refus != "", "Chantier occupé")
 	egal(LL.fiche(p.monde, "ia:fra", "fra", "paris").get("actions", []).filter(func(a): return a.cle == "chantier").size(), 0,
 		"Pas de chantier à Paris :")
+
+# Brest (taille 1 en 1607) : un chantier de flûtes seulement, comme les petits ports de la V250.
+func test_petit_chantier_a_brest() -> void:
+	var p := Partie.new(5)
+	var LL = load("res://affichage/lecture_lieu.gd")
+	var ch: Array = LL.fiche(p.monde, "ia:fra", "fra", "brest").get("actions", []).filter(func(a): return a.cle == "chantier")
+	egal(ch.size(), 1, "Action Chantier à Brest :")
+	if not ch.is_empty():
+		egal(ch[0].choix.size(), 1, "Des flûtes seulement :")
+		egal(ch[0].choix[0].refus, "", "Lot de flûtes possible :")
+	verifier(Mer.refus_acheter(p.monde, "ia:fra", {"port": "brest", "navires": {"fregate": 5}}).contains("flûtes"),
+		"Pas de frégates à Brest")

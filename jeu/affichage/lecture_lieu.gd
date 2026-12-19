@@ -115,13 +115,13 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 # Chantier naval d'un port (V250 : clic sur un port, son chantier) : la commande en cours
 # du joueur, et l'action « Chantier » avec un lot de 5 navires de chaque type.
 static func _chantier(monde, joueur: String, camp: String, f: Dictionary, taille: int) -> void:
-	if camp == "" or not f.port or taille < 2 or Mer.Grille.mouillage(f.id).is_empty():
+	if camp == "" or not f.port or taille < 1 or Mer.Grille.mouillage(f.id).is_empty():
 		return
 	var q: Dictionary = Mer.chantiers(monde).get(f.id, {})
 	if not q.is_empty() and q.camp == camp:
 		f["en_chantier"] = [LectureMer.navires_texte(q.navires), maxi(0, ceili(float(q.fin) - Temps.jour(monde)))]
 	var lots := []
-	for k in LOTS:
+	for k in LOTS if taille >= 2 else ["flute"]:
 		var d := {"port": f.id, "navires": {k: LOT}}
 		var r := _refus(monde, joueur, "mer_acheter", d)
 		lots.append({"cle": "lot", "texte": LectureMer.T.armer_lot % [LectureMer.navires_texte(d.navires), f.nom,
