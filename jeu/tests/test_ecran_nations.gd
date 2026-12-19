@@ -59,3 +59,22 @@ func test_ordre_envoye() -> void:
 	var id: String = p.partie.monde.etat.compagnie.compagnies.keys()[0]
 	egal(Nations.attitude(p.partie.monde, "hur", id), 8.0, "Rencontre faite :")
 	e.free()
+
+# Mode pays : les ordres s'ouvrent à la couronne du joueur (cadeaux, cession, monopole).
+func test_ordres_de_la_couronne() -> void:
+	var p := FauxPilote.new()
+	p.partie = Partie.new(1607)
+	p.mode = "couronne"
+	p.envoyer("prendre_couronne", {"puissance": "fra"})
+	p.partie.pas()
+	var e := _ouvrir(p)
+	e._ouvrir("mik")
+	var t := _textes(e)
+	verifier(t.any(func(x): return x.begins_with("Offrir des cadeaux chaque printemps : 60 or")), "Cadeaux proposés")
+	verifier(t.any(func(x): return x.begins_with("Proposer le monopole")), "Monopole proposé")
+	var b: Array = e.liste.get_children().filter(func(n): return n is Button and n.text.begins_with("Offrir des cadeaux chaque printemps : 30"))
+	egal(b.size(), 1, "Cadeaux cliquables :")
+	b[0].pressed.emit()
+	p.partie.pas()
+	verifier(Nations.traite(p.partie.monde, "mik", "fra", "cadeaux"), "Cadeaux promis par la France")
+	e.free()
