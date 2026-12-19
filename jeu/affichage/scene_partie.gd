@@ -169,7 +169,7 @@ func _entree(nom: String) -> void:
 				"batailles": ouvrir_bataille()
 				"aide":
 					for c in calques:
-						if c.has_method("basculer") and "ouverte" in c:
+						if c.name == "95_aide":
 							c.basculer(not c.ouverte)
 
 # Ouvre l'écran affichage/ecrans/<nom>.tscn, un seul à la fois ;

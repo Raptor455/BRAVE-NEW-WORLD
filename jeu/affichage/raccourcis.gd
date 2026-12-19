@@ -29,7 +29,7 @@ const ENTREES := {
 	"batailles": ["Batailles", "B", "scene", "batailles", ""],
 	"relief": ["Relief", "K", "outil", "relief", ""],
 	"mesure": ["Mesure", "D", "outil", "mesurer", ""],
-	"aide": ["?", "F1", "scene", "aide", ""],
+	"aide": ["?", "?", "scene", "aide", ""],
 }
 
 const TOUCHES := {

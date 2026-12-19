@@ -38,7 +38,7 @@ const T := {
 	"annuler": "Annuler   ·   Échap",
 	"jouer": "Jouer   ·   %s",
 	"creer_capitaine": "Créer le capitaine",
-	"debut_couronne": "%s : à vous de gouverner. Espace lance le temps, G ouvre le Gouvernement, F1 l'aide.",
+	"debut_couronne": "%s : à vous de gouverner. Espace lance le temps, G ouvre le Gouvernement, ? les touches.",
 }
 
 # Textes de la V250 pour chaque puissance : souverain, chef de guerre, titre et
