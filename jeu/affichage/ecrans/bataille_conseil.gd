@@ -43,8 +43,9 @@ func _ready() -> void:
 		var cp: Dictionary = _c.camps[i]
 		_texte(ecran.nom_du_camp(moi if i == 0 else 1 - moi), 19, ecran.couleurs(moi if i == 0 else 1 - moi)[0].lightened(0.35), Vector2(x, 130), 250)
 		_texte(", ".join(cp.armees), 14, PAPIER.darkened(0.2), Vector2(x, 156), 250)
+		_texte(cp.chef, 13, OR, Vector2(x, 176), 250)
 		var compo: Array = cp.compo
-		_texte("\n".join(compo.slice(0, 7)), 15, PAPIER, Vector2(x, 182), 250)
+		_texte("\n".join(compo.slice(0, 6)), 15, PAPIER, Vector2(x, 200), 250)
 	_apercu = Control.new()
 	_apercu.position = Vector2(570, 130)
 	_apercu.size = Vector2(220, 160)

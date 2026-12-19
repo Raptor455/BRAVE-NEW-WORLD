@@ -63,6 +63,7 @@ static func bilan(inst: Dictionary, camp: int) -> Dictionary:
 const Bataille = preload("res://simulation/bataille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Generaux = preload("res://simulation/generaux.gd")
 
 # Ce que montre le conseil de combat (bloc 027, openBattle) pour le camp `moi`
 # (0 ou 1) : {date, attaque (vrai si moi attaque), nature, chances (mot), part (0-1),
@@ -87,9 +88,36 @@ static func conseil(monde, inst: Dictionary, moi: int) -> Dictionary:
 				ordre.append(nom)
 			n[nom] = int(n.get(nom, 0)) + 1
 		camps.append({"armees": noms, "compo": ordre.map(func(x): return TB.compo % [n[x], x]),
-			"hommes": bilan(inst, c).restants})
+			"hommes": bilan(inst, c).restants, "chef": _resume(monde, inst.ids[c])})
 	return {"date": Temps.texte_date(float(inst.jour)), "attaque": moi == 0, "chances": mot, "part": part,
 		"nature": str(TB.natures.get(str(inst.get("nature", "plaine")), "")), "camps": camps}
+
+# Qui commande et dans quel état (bloc 044, sideSummary) : « Nom ★★ (traits) · moral 62 · fatigue 40 % ».
+static func _resume(monde, ids: Array) -> String:
+	var tete := ""
+	var gros := -1.0
+	var hommes := 0.0
+	var moral := 0.0
+	var fatigue := 0.0
+	for aid in ids:
+		var h := Troupes.effectif(monde, str(aid))
+		hommes += h
+		moral += Troupes.moral(monde, str(aid)) * h
+		fatigue = maxf(fatigue, Bataille.Marche.fatigue(monde, str(aid)))
+		if h > gros:
+			gros = h
+			tete = str(aid)
+	if tete == "":
+		return ""
+	var g := Generaux.chef_de(monde, tete)
+	var t := TB.sans_general
+	if not g.is_empty():
+		var traits: Array = g.get("traits", []).map(func(k): return Generaux.trait_nom(k))
+		t = "%s %s%s" % [g.nom, "★".repeat(Generaux.etoiles(g)), "" if traits.is_empty() else " (" + ", ".join(traits) + ")"]
+	t += TB.resume_moral % roundi(moral / maxf(hommes, 1.0))
+	if fatigue > 20.0:
+		t += TB.resume_fatigue % roundi(fatigue)
+	return t
 
 # Phrase de suite d'une bataille finie (bloc 023 et registre) : replis, redditions, anéantissements.
 static func consequences(monde, e: Dictionary) -> String:

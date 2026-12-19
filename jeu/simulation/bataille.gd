@@ -29,6 +29,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const TroupesRegles = preload("res://simulation/troupes_regles.gd")
+const Generaux = preload("res://simulation/generaux.gd")
 const TextesRepli = preload("res://simulation/bataille_textes.gd")
 
 const JOURNAL_MAX := 30
@@ -218,7 +219,11 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 				b.carres[i].engages = b.carres[i].hommes
 				b.carres[i].recharge = R.hasard(b) * 1.5
 				b.carres[i].moral *= float(u.mod.m)
-				b.carres[i]["mod"] = u.mod.duplicate()
+				var md: Dictionary = u.mod.duplicate()
+				if float(md.cav) != 1.0 and Types.TYPES[p.type].genre in ["cav", "lcav"]:
+					md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
+				md.erase("cav")
+				b.carres[i]["mod"] = md
 			regs.append([u.armee, carres, u.k, p.type])
 			engages[camp] += p.hommes
 	_sans_cache(b)
@@ -226,8 +231,9 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 		"n": 0, "b": b, "lieu": lieu, "nature": nature, "en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
 
 # Ce que l'armée emporte de la campagne dans la bataille (bloc 044, battleMods) :
-# moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque). Le général,
-# le camp retranché et les chevrons viendront avec l'état-major. Rend {a, d, m, s}.
+# moral de l'armée (×1 à 65), fatigue au-delà de 20 (vitesse et attaque), général
+# (étoiles et traits ; ×0,92 de moral sans général). Le camp retranché, les chevrons
+# et les rivalités restent à porter. Rend {a, d, m, s, cav} (cav : attaque de la cavalerie).
 static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	var a := Troupes.armee(monde, aid)
 	var mo := (0.75 + 0.5 * float(a.get("moral", TroupesRegles.MORAL_DE_BASE)) / 100.0) \
@@ -239,8 +245,34 @@ static func modificateurs(monde, aid: String, camp: int) -> Dictionary:
 	if fat > 20.0:
 		sp *= 1.0 - 0.4 * (fat - 20.0) / 80.0
 		at *= 1.0 - 0.2 * (fat - 20.0) / 80.0
+	# le général : étoiles et traits (une garnison n'en a pas besoin)
+	var cav := 1.0
+	if not bool(a.get("place", false)):
+		var g := Generaux.chef_de(monde, aid)
+		if g.is_empty():
+			mo *= 0.92
+		else:
+			var st := Generaux.etoiles(g)
+			at *= 1.0 + 0.04 * st
+			mo *= 1.0 + 0.03 * st
+			if Generaux.a_trait(g, "tact"):
+				at *= 1.08
+			if Generaux.a_trait(g, "fouge"):
+				if camp == 0: at *= 1.12
+				else: de *= 0.95
+			if Generaux.a_trait(g, "prud") and camp == 1:
+				de *= 1.12
+			if Generaux.a_trait(g, "tem"):
+				if camp == 0: at *= 1.06
+				else: de *= 0.9
+			if Generaux.a_trait(g, "cav"):
+				cav = 1.25
+			if Generaux.a_trait(g, "aime"):
+				mo *= 1.08
+			if Generaux.a_trait(g, "impop"):
+				mo *= 0.92
 	var r := func(v: float) -> float: return roundf(v * 1000.0) / 1000.0
-	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp)}
+	return {"a": r.call(at), "d": r.call(de), "m": r.call(mo), "s": r.call(sp), "cav": cav}
 
 # Nature du pays autour d'un lieu, lue sur ses routes (routes.json : tf = facteur de
 # terrain moyen du tronçon, sommet = altitude la plus haute) : « montagne » (routes

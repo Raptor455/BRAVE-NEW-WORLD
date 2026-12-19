@@ -48,7 +48,15 @@ func test_moral_et_fatigue() -> void:
 	var p := _partie()
 	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 1})
 	var m0 := Bataille.modificateurs(p.monde, a, 0)
-	egal(m0, {"a": 1.0, "d": 1.0, "m": 1.0, "s": 1.0}, "Armée fraîche au moral de base :")
+	egal(m0, {"a": 1.0, "d": 1.0, "m": 0.92, "s": 1.0, "cav": 1.0}, "Armée fraîche sans général :")
+	var gid: String = load("res://simulation/generaux.gd").creer(p.monde, "fra", "Essai")
+	var g: Dictionary = load("res://simulation/generaux.gd").general(p.monde, gid)
+	g["xp"] = 7
+	g["traits"] = ["cav", "prud"]
+	Troupes.armee(p.monde, a)["chef"] = gid
+	egal(Bataille.modificateurs(p.monde, a, 1), {"a": 1.08, "d": 1.12, "m": 1.06, "s": 1.0, "cav": 1.25},
+		"Général deux étoiles, cavalier et prudent, en défense :")
+	Troupes.armee(p.monde, a)["chef"] = ""
 	p.pas()
 	Troupes.armee(p.monde, a)["moral"] = 20.0
 	Marche.armee(p.monde, a)["fatigue"] = 60.0
