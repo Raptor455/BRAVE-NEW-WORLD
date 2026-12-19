@@ -18,9 +18,9 @@ const EXPLO_DELAI := 720
 const FORT_PRES := 30.0
 const FORT_ECART := 25.0
 const SANS_SITE := 180
-# Explorateurs de l'ordinateur : coupés tant que la marche recalcule toutes les rencontres
-# à chaque pas où une armée bouge (Marche._rencontres, ~0,3 ms) : un explorateur toujours
-# en route coûterait six secondes par an de partie sans écran.
+# Explorateurs de l'ordinateur : coupés. Même après le correctif des rencontres, une troupe
+# toujours en marche coûte encore environ 1 s de calcul par an de partie sans écran
+# (marche, lignes), et le test d'un an doit tenir en 3 s.
 const EXPLORATEURS := false
 
 static func mois(monde) -> void:

@@ -139,7 +139,9 @@ func test_un_an_sans_ecran() -> void:
 	var debut := Time.get_ticks_msec()
 	p.jouer(360 * JOUR)
 	var duree := (Time.get_ticks_msec() - debut) / 1000.0
-	egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
+	# colons et explorateurs levés par l'ordinateur (colonisation) ne comptent pas
+	var armees := Troupes.armees(p.monde).keys().filter(func(id): return not p.monde.DOMAINES["colonisation"].sans_combat(p.monde, id))
+	egal(armees.size(), 24, "Les armées tiennent un an :")
 	verifier(duree < 3.0, "Un an de jeu en %.2f s (le temps vise une seconde pour toute la partie)" % duree)
 
 func test_vue_compagnie() -> void:
