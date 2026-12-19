@@ -188,6 +188,19 @@ static func lieu(monde, id: String) -> String:
 		return ""
 	return String(armee(monde, id).get("lieu", ""))
 
+# Lieu, dernier lieu et position en une lecture (une seule recherche à bord) :
+# les mêmes valeurs que lieu(), dernier_lieu() et position(), pour les relevés quotidiens.
+static func ou(monde, id: String) -> Dictionary:
+	var mer = monde.DOMAINES["mer"]
+	var f: String = mer.a_bord(monde, id)
+	if f != "":
+		var fl: Dictionary = mer.flotte(monde, f)
+		return {"lieu": "", "dernier": String(fl.port), "pos": [fl.x, fl.y]}
+	var c: Dictionary = monde.etat["marche"].armees.get(id, {})
+	if c.is_empty():
+		return {"lieu": "", "dernier": "", "pos": []}
+	return {"lieu": String(c.get("lieu", "")), "dernier": String(c.get("dernier", "")), "pos": [c.x, c.y]}
+
 # Dernier lieu atteint (lieu actuel à l'arrêt).
 static func dernier_lieu(monde, id: String) -> String:
 	var f: String = monde.DOMAINES["mer"].a_bord(monde, id)
@@ -517,9 +530,11 @@ static func _sonde_des_forts(monde, id: String) -> Callable:
 
 # Camp fortifié (bloc 033) : un départ l'abandonne ; un jour de travaux, puis il est prêt.
 static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
-	var camp: String = Troupes.armee(monde, id).get("camp", "")
-	var marche: bool = not c.etapes.is_empty() and not Troupes.arretee(monde, id)
-	if not c.etapes.is_empty() or _a_bord(monde, id):
+	var a := Troupes.armee(monde, id)
+	var camp: String = a.get("camp", "")
+	var marche: bool = not c.etapes.is_empty() and not bool(a.get("mutinee", false))
+	var bord := _a_bord(monde, id)
+	if not c.etapes.is_empty() or bord:
 		lever_le_camp(c)
 	elif c.get("camp", "") == "travaux" and Temps.jour(monde) >= float(c.get("camp_pret", 0)):
 		c.camp = "pret"
@@ -534,7 +549,7 @@ static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -
 	if c.get("veille", false):
 		load("res://simulation/marche_ordres.gd").veille_du_jour(monde, id)
 	if Troupes.ordinateur(monde, camp) and not Troupes.armee(monde, id).get("place", false) \
-			and not _a_bord(monde, id):
+			and not bord:
 		_ordres_de_l_ia(monde, c, not c.etapes.is_empty(), sol_ami)
 	c.fatigue = fatigue_jour(c.fatigue, marche, c.etapes[0].type if marche else "",
 		c.allure == "forcee", saison, sol_ami, halte, c.get("ordre", "") == "nuit")
@@ -566,16 +581,33 @@ static func _rencontres(monde, seules: Array) -> Array:
 		for f in mer.flottes(monde).values():
 			for a in f.get("bord", []):
 				bord[a] = true
-	var ids := etat.keys().filter(func(i): return not bord.has(i))
+	var ids := []
+	for i in etat:
+		if not bord.has(i):
+			ids.append(i)
 	ids.sort()
 	var camps := {}
+	var troupes := Troupes.armees(monde)
 	for id in ids:
-		camps[id] = String(Troupes.armee(monde, id).get("camp", ""))
+		camps[id] = String(troupes.get(id, {}).get("camp", ""))
 	var paires := []
 	if seules.is_empty():
-		for i in ids.size():
-			for j in range(i + 1, ids.size()):
-				_paire(monde, etat, camps, ids[i], ids[j], paires)
+		# Toutes les paires : positions lues une fois, la distance d'abord (la guerre ensuite).
+		var n := ids.size()
+		var xs := PackedFloat64Array()
+		var ys := PackedFloat64Array()
+		xs.resize(n)
+		ys.resize(n)
+		for i in n:
+			xs[i] = etat[ids[i]].x
+			ys[i] = etat[ids[i]].y
+		var r2 := RAYON_RENCONTRE * RAYON_RENCONTRE
+		for i in n:
+			for j in range(i + 1, n):
+				var dx := xs[i] - xs[j]
+				var dy := ys[i] - ys[j]
+				if dx * dx + dy * dy < r2:
+					_paire(monde, etat, camps, ids[i], ids[j], paires)
 		return paires
 	# Seules les armées qui ont bougé sont comparées aux autres (une paire de
 	# deux armées qui ont bougé n'est vue qu'une fois).
@@ -583,10 +615,16 @@ static func _rencontres(monde, seules: Array) -> Array:
 	for id in seules:
 		if camps.has(id):
 			bougees[id] = true
+	var r2 := RAYON_RENCONTRE * RAYON_RENCONTRE
 	for s in bougees:
+		var sx: float = etat[s].x
+		var sy: float = etat[s].y
 		for o in ids:
 			if o != s and not (bougees.has(o) and o < s):
-				_paire(monde, etat, camps, s if s < o else o, o if s < o else s, paires)
+				var dx: float = sx - etat[o].x
+				var dy: float = sy - etat[o].y
+				if dx * dx + dy * dy < r2:   # trop loin : _paire ne la retiendrait pas
+					_paire(monde, etat, camps, s if s < o else o, o if s < o else s, paires)
 	paires.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	return paires
 

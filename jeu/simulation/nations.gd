@@ -185,9 +185,10 @@ static func _etablis(monde, f: String, camp: String) -> int:
 	var t := _terre(f)
 	var k := 0
 	for p in t.proches:
-		var l := Carte.lieu(p[0])
-		if Sieges.maitre(monde, p[0]) == camp and _sur(t, l.x, l.y):
-			k += 1
+		if Sieges.maitre(monde, p[0]) == camp:
+			var l := Carte.lieu(p[0])
+			if _sur(t, l.x, l.y):
+				k += 1
 	for et in monde.etat.get("colonisation", {}).get("etablissements", {}).values():
 		if et is Dictionary and str(et.get("camp", "")) == camp and _sur(t, float(et.get("x", 0)), float(et.get("y", 0))):
 			k += 1
@@ -220,8 +221,9 @@ static func pression(monde, f: String, camp: String) -> int:
 		return 0
 	return maxi(0, _etablis(monde, f, camp) - int(e.base.get(f + "|" + camp, 0)))
 
-static func palier(monde, f: String, camp: String) -> int:
-	return R.palier_tension(attitude(monde, f, camp), pression(monde, f, camp), _accord(monde, f, camp),
+# k : pression déjà relevée pendant ce calcul (-1 : la relever).
+static func palier(monde, f: String, camp: String, k := -1) -> int:
+	return R.palier_tension(attitude(monde, f, camp), k if k >= 0 else pression(monde, f, camp), _accord(monde, f, camp),
 		en_guerre_contre(monde, f, camp))
 
 # Pour la colonisation (taux_croissance) : null hors des terres d'une nation.
@@ -400,7 +402,7 @@ static func _tension(monde, f: String, camp: String, tirer: Callable, jour: int)
 		for w in fiches()[f].get("desirs", []):
 			terres = terres or w.get("type", "") == "terres"
 		_ajouter(monde, f, camp, -R.pression_colons(k, terres))
-	var p := palier(monde, f, camp)
+	var p := palier(monde, f, camp, k)   # l'attitude a pu changer, pas la pression
 	var att := attitude(monde, f, camp)
 	if p == 3:
 		if tirer.call() < CHANCE_RAID_GUERRE:

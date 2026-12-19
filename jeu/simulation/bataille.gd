@@ -113,10 +113,11 @@ static func pas(monde) -> void:
 			conclure(monde, inst)
 	if not e.has("repos"):
 		e["repos"] = {}
-	var jour := _jour(monde)
-	for aid in e.repos.keys():
-		if int(e.repos[aid]) <= jour:
-			e.repos.erase(aid)
+	if not e.repos.is_empty():
+		var jour := _jour(monde)
+		for aid in e.repos.keys():
+			if int(e.repos[aid]) <= jour:
+				e.repos.erase(aid)
 	for paire in Marche.rencontres(monde):
 		if not libre(monde, paire[0]) or not libre(monde, paire[1]):
 			continue

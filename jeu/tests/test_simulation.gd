@@ -136,3 +136,15 @@ func test_reels_exacts_au_bit_pres() -> void:
 			if not (relus[i] is float) or var_to_bytes(relus[i]) != var_to_bytes(reels[i]):
 				ecarts += 1
 		egal(ecarts, 0, "Réels différents après rechargement :")
+
+# Les domaines rangés dans Monde.QUOTIDIENS ne sont pas appelés hors du relevé quotidien :
+# leur pas ne doit rien changer à un pas qui n'ouvre pas de jour (sinon les retirer de la liste).
+func test_domaines_quotidiens_sans_effet_entre_deux_jours() -> void:
+	var p := Partie.new(3)
+	p.jouer(45 * 64 + 7)   # un milieu de journée, armées levées et en route
+	var m = p.monde
+	verifier(not m.etat["temps"].nouveau_jour, "Pas ordinaire attendu")
+	for d in m.QUOTIDIENS:
+		var avant := var_to_str(m.vers_dict())
+		m.DOMAINES[d].pas(m)
+		egal(var_to_str(m.vers_dict()) == avant, true, "Le domaine %s agit hors du relevé quotidien :" % d)

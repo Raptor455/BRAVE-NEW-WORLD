@@ -32,12 +32,14 @@ static func pas(monde) -> void:
 		var a: Dictionary = monde.DOMAINES["troupes"].armee(monde, id)
 		# Position à terre (une armée embarquée découvre avec sa flotte).
 		var p: Dictionary = monde.DOMAINES["marche"].armee(monde, id)
-		if p.has("x") and not nations.has(str(a.get("camp", ""))):
+		# (à l'est de X_OUEST, decouvrir() ne fait rien : on ne cherche pas la portée)
+		if p.has("x") and p.x <= X_OUEST and not nations.has(str(a.get("camp", ""))):
 			var r: float = PORTEE.explorateurs if a.get("regiments", []).any(func(u): return u.type == "explorateurs") else PORTEE.armee
 			decouvrir(monde, str(a.camp), p.x, p.y, r)
 	var flottes: Dictionary = monde.DOMAINES["mer"].flottes(monde)
 	for id in flottes:
-		decouvrir(monde, str(flottes[id].camp), flottes[id].x, flottes[id].y, PORTEE.flotte)
+		if flottes[id].x <= X_OUEST:
+			decouvrir(monde, str(flottes[id].camp), flottes[id].x, flottes[id].y, PORTEE.flotte)
 	if int(Temps.jour(monde)) % 30 != 0:
 		return
 	for l in _lieux_de_l_ouest():

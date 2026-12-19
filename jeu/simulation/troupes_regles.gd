@@ -52,14 +52,23 @@ const SANS_COMBAT := {
 static func sans_combat(t: String) -> bool:
 	return SANS_COMBAT.has(t)
 
+static var _types := {}
+
 static func type_de(t: String) -> Dictionary:
+	var fiche = _types.get(t)
+	if fiche != null:
+		return fiche
 	var u: Dictionary = effectifs()["unites"].get(t, SANS_COMBAT.get(t, {}))
 	if u.is_empty():
 		return {}
-	return {
+	# Les données sont figées : la fiche se calcule une fois par type, en lecture seule.
+	fiche = {
 		"nom": u["nom"], "hommes": int(u["hommes"]), "prix": int(u["cout"]), "genre": u["genre"],
 		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE.get(u["genre"], 0)),
 	}
+	fiche.make_read_only()
+	_types[t] = fiche
+	return fiche
 
 # Un régiment tombé sous 10 % de son effectif plein est dissous.
 static func garde(t: String, hommes: float) -> bool:

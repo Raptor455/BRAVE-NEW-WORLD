@@ -229,8 +229,9 @@ static func pas(monde) -> void:
 			r["coupe"] = false
 		_suivre(monde, f, s, r, true)
 		_ecrire(monde, id, _sans_liaison(r))
-	var forces := _forces(monde)
-	var armees := _armees(monde)
+	var releve := _releve(monde)
+	var forces: Dictionary = releve[0]
+	var armees: Array = releve[1]
 	var reseaux := {}
 	for id in forces:
 		var f := fiche(id)
@@ -274,36 +275,34 @@ static func _sans_liaison(s: Dictionary) -> Dictionary:
 		s.erase("liaison")
 	return s
 
-# Armées de campagne à l'arrêt sur un site secondaire, hommes par camp.
-static func _forces(monde) -> Dictionary:
-	var r := {}
+# Relevé du jour en une passe sur les armées de campagne : [forces, armées].
+# forces : armées à l'arrêt sur un site secondaire, hommes par camp ({lieu: {camp: hommes}}).
+# armées : celles de 100 hommes et plus, [camp, x, y, points].
+static func _releve(monde) -> Array:
+	var forces := {}
+	var liste := []
 	for aid in Troupes.armees(monde):
 		var a := Troupes.armee(monde, aid)
 		if a.place or a.get("mutinee", false):
 			continue
-		var l := Marche.lieu(monde, aid)
-		if l == "" or Marche.en_marche(monde, aid):
-			continue
-		var f := fiche(l)
-		if f.is_empty() or f.chef:
-			continue
-		if not r.has(l):
-			r[l] = {}
-		r[l][a.camp] = float(r[l].get(a.camp, 0.0)) + Troupes.effectif(monde, aid)
-	return r
-
-# Armées de campagne de 100 hommes et plus, relevées une fois par jour : [camp, x, y, points].
-static func _armees(monde) -> Array:
-	var l := []
-	for aid in Troupes.armees(monde):
-		var a := Troupes.armee(monde, aid)
-		if a.place or a.get("mutinee", false):
-			continue
-		var pts := C.points_armee(Troupes.effectif(monde, aid))
-		var pos := Marche.position(monde, aid)
+		var hommes := Troupes.effectif(monde, aid)
+		var ou := Marche.ou(monde, aid)
+		var l: String = ou.lieu
+		if l != "" and not Marche.en_marche(monde, aid):
+			var f := fiche(l)
+			if not f.is_empty() and not f.chef:
+				if not forces.has(l):
+					forces[l] = {}
+				forces[l][a.camp] = float(forces[l].get(a.camp, 0.0)) + hommes
+		var pts := C.points_armee(hommes)
+		var pos: Array = ou.pos
 		if pts > 0 and not pos.is_empty():
-			l.append([String(a.camp), float(pos[0]), float(pos[1]), pts])
-	return l
+			liste.append([String(a.camp), float(pos[0]), float(pos[1]), pts])
+	return [forces, liste]
+
+# Armées de campagne de 100 hommes et plus : [camp, x, y, points].
+static func _armees(monde) -> Array:
+	return _releve(monde)[1]
 
 # Présence autour d'un site (16 km) : amie moins ennemie, 1 à 3 points par armée.
 static func _points(monde, f: Dictionary, armees: Array) -> int:

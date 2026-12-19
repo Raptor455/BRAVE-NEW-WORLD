@@ -44,6 +44,10 @@ static func calendrier(jour: float) -> Dictionary:
 		"saison": saison_du_mois(mois + 1),
 	}
 
+# Mois du jour, de 0 (janvier) à 11 : calendrier(jour).mois - 1, sans construire la fiche.
+static func mois_de(jour: float) -> int:
+	return posmod(floori(float(floori(jour)) / JOURS_PAR_MOIS) + MOIS_DEPART, MOIS_PAR_AN)
+
 # Saison du calendrier (hémisphère nord) pour un mois de 1 à 12.
 # Mars à mai, juin à août, septembre à novembre, décembre à février.
 static func saison_du_mois(mois: int) -> String:
@@ -95,11 +99,16 @@ static func verifier_donnees(monde) -> String:
 	return ""
 
 static func pas(monde) -> void:
+	# Comme avancer(t.jour, 1/64), sans construire les listes : ce pas revient 64 fois par jour.
 	var t: Dictionary = monde.etat["temps"]
-	var o := avancer(t.jour, 1.0 / PAS_PAR_JOUR)
-	t.jour = o.jour
-	t.nouveau_jour = not o.quotidiens.is_empty()
-	t.nouveau_mois = not o.clotures.is_empty()
+	var avant: float = t.jour
+	var apres := avant + 1.0 / PAS_PAR_JOUR
+	var mois := false
+	for d in range(floori(avant) + 1, floori(apres) + 1):
+		mois = mois or d % JOURS_PAR_MOIS == 0
+	t.jour = apres
+	t.nouveau_jour = floori(apres) > floori(avant)
+	t.nouveau_mois = mois
 
 # Fonctions lues par les autres domaines et par l'affichage.
 static func jour(monde) -> float:

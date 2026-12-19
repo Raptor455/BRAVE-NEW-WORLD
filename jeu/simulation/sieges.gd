@@ -82,7 +82,8 @@ static func _e(monde) -> Dictionary:
 
 # Le pays qui tient un lieu : celui de 1607, sauf s'il a été pris depuis.
 static func maitre(monde, lieu: String) -> String:
-	var m = monde.etat.get("sieges", {}).get("maitres", {}).get(lieu)
+	var e = monde.etat.get("sieges")
+	var m = e["maitres"].get(lieu) if e != null and e.has("maitres") else null
 	return String(Carte.lieu(lieu).get("maitre", "")) if m == null else String(m)
 
 static func garnison(monde, lieu: String) -> float:
@@ -162,8 +163,10 @@ static func _ouvrir(monde) -> void:
 	var e := _e(monde)
 	for aid in Troupes.armees(monde):
 		var a := Troupes.armee(monde, aid)
+		if a["place"]:
+			continue
 		var lieu := Marche.lieu(monde, aid)
-		if a["place"] or lieu == "" or e["places"].has(lieu) or e["leves"].get(aid, "") == lieu:
+		if lieu == "" or e["places"].has(lieu) or e["leves"].get(aid, "") == lieu:
 			continue
 		var m := maitre(monde, lieu)
 		var camp := String(a["camp"])

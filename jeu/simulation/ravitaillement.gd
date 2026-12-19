@@ -149,19 +149,21 @@ static func _journee(monde, id: String, saison: String) -> void:
 # franchi est à son camp (en attendant le contrôle des provinces). Une armée de place
 # est en garnison. La mer et le camp fortifié viendront avec leurs domaines.
 static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
-	var m := Marche.armee(monde, id) if id != "" else {}
+	var m := {}
 	var lieu: String = a.get("lieu", "")
-	if not m.is_empty():
-		lieu = Marche.lieu(monde, id)
-		if lieu == "":
-			lieu = Marche.dernier_lieu(monde, id)
+	var pos := []
+	if id != "":
+		m = Marche.armee(monde, id)
+		var ou := Marche.ou(monde, id)   # lieu, dernier lieu et position en une lecture
+		pos = ou.pos
+		if not m.is_empty():
+			lieu = ou.lieu if ou.lieu != "" else ou.dernier
 	var situation := DEHORS
 	if a.get("place", false) or (id != "" and Troupes.Garnison.en_garnison(monde, id)):
 		situation = GARNISON
 	elif Troupes.maitre(monde, lieu) == a["camp"]:
 		situation = CHEZ_SOI
 	var latitude := float(Carte.lieu(lieu).get("lat", 45.0))
-	var pos := Marche.position(monde, id) if id != "" else []
 	if pos.size() == 2:
 		latitude = float(Carte.lon_lat(pos[0], pos[1])[1])
 	var etapes: Array = m.get("etapes", [])
@@ -178,8 +180,8 @@ static func _train(_monde, _camp: String) -> String:
 # Ligne de ravitaillement ouverte au relevé de la veille (domaine « lignes », qui joue
 # après celui-ci). Appel protégé tant que lignes.gd n'a pas sa fonction.
 static func _ligne_ouverte(monde, id: String) -> bool:
-	var lignes = load("res://simulation/lignes.gd")
-	return lignes != null and lignes.has_method("ligne_ouverte") and bool(lignes.call("ligne_ouverte", monde, id))
+	var lignes = monde.DOMAINES.get("lignes")
+	return lignes != null and bool(lignes.ligne_ouverte(monde, id))
 
 # ---- Écrit par les autres domaines ----
 
