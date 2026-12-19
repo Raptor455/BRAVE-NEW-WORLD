@@ -166,6 +166,8 @@ func _creer(l) -> void:
 		b.add_theme_color_override("font_hover_color", OR)
 		b.add_theme_stylebox_override("hover", H.boite(H.MER, H.TRAIT))
 		b.add_theme_font_size_override("font_size", 17)
+		b.clip_text = true      # une ligne trop longue ne pousse pas l'écran hors du cadre
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.pressed.connect(a)
 		c = b
 	else:
