@@ -141,9 +141,11 @@ static func noter_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 		elif c.armee in vaincus:
 			c["defaites"] = int(c.get("defaites", 0)) + 1
 
-static func noter_prise(monde, lieu: String) -> void:
+# Une place prise par camp : comptée aux compagnies de ce camp, ou sous contrat avec lui, présentes.
+static func noter_prise(monde, lieu: String, camp: String) -> void:
 	for id in compagnies(monde):
-		if not dispersee(monde, id) and ici(monde, id) == lieu:
+		var du_camp: bool = id == camp or str(fiche(monde, id).contrat.get("pays", "")) == camp
+		if du_camp and not dispersee(monde, id) and ici(monde, id) == lieu:
 			fiche(monde, id)["prises"] = int(fiche(monde, id).get("prises", 0)) + 1
 
 static func _lever(monde, id: String, lieu: String, hommes: float) -> void:

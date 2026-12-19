@@ -150,6 +150,7 @@ static func fonder(monde, id: String) -> void:
 			f.membres.erase("m3")
 		3:
 			f.membres.m3.naissance = a - 16
+			f.membres.m2.naissance = a - 36   # l'épouse vieillit avec la famille
 			f = naitre(naitre(f, a - 13, "f", "Madeleine"), a - 9, "h", "Louis")
 	# La maison compte en années entières : l'écran Compagnie lit le même âge.
 	c.naissance = (a - age_chef - Temps.AN_DEPART) * JOURS_PAR_AN

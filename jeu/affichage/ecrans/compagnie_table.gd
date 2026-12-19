@@ -100,7 +100,7 @@ const T := {
 	"devise": "Devise",
 	"origine": "Origine",
 	"famille_depart": "Situation familiale",
-	"familles": [["Sans enfant", 0], ["Trois enfants · 42 ans au moins", 3]],
+	"familles": [["Un fils de 6 ans", 1], ["Sans enfant", 0], ["Trois enfants · 42 ans au moins", 3]],
 	# Actions (ancien jeu, bloc 233 : Ma compagnie, Intendance, Ordre de mission)
 	"centrer": "Ma compagnie",
 	"centrer_aide": "Recentrer la carte sur la troupe.",

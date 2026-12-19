@@ -95,6 +95,7 @@ func test_origines_et_situation_familiale() -> void:
 	var f: Dictionary = Camp.maison(x[0].monde, x[1]).famille
 	egal(f.membres.size(), 6, "Trois enfants :")
 	egal(Camp.heritier(f, Camp.annee(x[0].monde)).id, "m3", "Le fils de 16 ans hérite :")
+	egal(Camp.age(f.membres.m2, Camp.annee(x[0].monde)), 36, "L'épouse a 36 ans :")
 	x = _avec_maison({"origine": 0})
 	egal(Compagnie.fiche(x[0].monde, x[1]).experience, 2, "Soldat de fortune :")
 	egal(_ordre(Partie.new(1607), "creer_compagnie", {"nom": "L", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens",
@@ -105,5 +106,6 @@ func test_faits_d_armes() -> void:
 	var c := Compagnie.fiche(x[0].monde, x[1])
 	Compagnie.noter_bataille(x[0].monde, [c.armee], ["autre"])
 	Compagnie.noter_bataille(x[0].monde, ["autre"], [c.armee])
-	Compagnie.noter_prise(x[0].monde, "amiens")
+	Compagnie.noter_prise(x[0].monde, "amiens", "esp")
+	Compagnie.noter_prise(x[0].monde, "amiens", x[1])
 	egal(Compagnie.vue_compagnie(x[0].monde, x[1]).faits, "1 victoires · 1 défaites · 1 places prises", "Faits :")
