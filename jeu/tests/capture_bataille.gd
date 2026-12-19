@@ -6,7 +6,8 @@ extends SceneTree
 # xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver opengl3 \
 #   --path jeu --resolution 1600x900 -s res://tests/capture_bataille.gd -- \
 #   --sortie=/tmp/b.png [--apres=12] [--vitesse=3] [--conseil] [--commander]
-# --conseil : capture le conseil de combat ; --commander : prend le commandement,
+# --trancher=auto|retraite : choisit la résolution automatique ou la retraite au conseil
+# (la capture montre le rapport) ; --conseil : capture le conseil de combat ; --commander : prend le commandement,
 # choisit trois régiments et les envoie au nord-est (sinon l'IA mène la bataille).
 # La campagne file à --vitesse jusqu'à la bataille, puis la bataille se regarde
 # à la vitesse 1 ; la capture est prise --apres secondes après l'ouverture de l'écran.
@@ -34,6 +35,7 @@ func _initialize() -> void:
 			"--vitesse": _vitesse = int(v)
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
+			"--trancher": _mode = v
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -58,7 +60,7 @@ func _process(_dt: float) -> bool:
 		_ouverte = t
 		_scene.pilote.choisir_vitesse(1)
 	if _ouverte >= 0.0 and _mode != "conseil" and is_instance_valid(_scene.ecran) and _scene.ecran.conseil != null:
-		_scene.ecran._choix_conseil(_mode == "commander")
+		_scene.ecran._choix_conseil({"commander": "livrer", "auto": "auto", "retraite": "retraite"}.get(_mode, "laisser"))
 	if _mode == "commander" and not _ordre and _ouverte >= 0.0 and t > _ouverte + 2.0:
 		_ordre = true
 		var e = _scene.ecran

@@ -4,6 +4,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
+| P1 · Départ, mode pays, barres d'outils (parité V250) | `jeu/affichage/ecrans/depart.*`, `textes_depart.gd`, `simulation/depart.gd` ; tient `pilote.gd`, `interface.gd`, `scene_partie.gd`, `simulation/monde.gd`, `project.godot` pendant la vague Parité | `claude/project-thread-x7hkqw` | Claude | en cours |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
 | D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |
@@ -31,6 +32,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | V3-MER · Flottes et navigation | `mer.gd` (simulation, commandes), `test_mer.gd`, cahier et références `mer` | `claude/*` | Claude | à faire |
 | V3-COL · Colonisation par zones | `colonisation.gd` (simulation, commandes), `test_colonisation.gd`, cahier et références | `claude/*` | Claude | à faire |
 | AF-8 · Bataille commandée | `jeu/affichage/ecrans/bataille*.gd`, `textes_bataille.gd`, `jeu/affichage/lecture_bataille.gd`, `jeu/commandes/bataille*.gd`, `jeu/simulation/bataille.gd` et `bataille_ordres.gd`, `test_ecran_bataille.gd` | `claude/project-thread-57auga` | Claude | en cours |
+| B2 · Bataille dans la campagne (parité V250) | `jeu/simulation/bataille.gd` (rencontre, suites, repli), `bataille_regles.gd`/`bataille_pas.gd` (multiplicateurs `mod`), `jeu/commandes/trancher_bataille.gd`, `test_bataille_campagne.gd`, puis le conseil et le registre des combats | `claude/project-thread-t6a73n` | Claude | en cours |
 | V3-COM · Commerce, zones et routes | `commerce.gd` (simulation, commandes), `test_commerce.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-NAT · Nations amérindiennes | `nations.gd` (simulation, commandes), `test_nations.gd`, cahier et références | `claude/*` | Claude | à faire |
 | V3-CO · Mode pays | `couronne.gd` (simulation, commandes), `test_couronne.gd`, cahier et références | `claude/*` | Claude | à faire |
@@ -41,7 +43,9 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | O1 · Ordres d'armée complets (parité V250) | `simulation/troupes.gd` (commande_par, congés, avec V2-Tr), `calques/60_ordres.gd`, `lecture_ordres.gd`, `panneau_armees.gd`, `textes_ordres.gd`, `lecture_lieu.gd`, `ecrans/lieu.gd`, `ecrans/armees.*`, `revue_regiments.gd` | `claude/project-thread-64osxo` | Claude | en cours |
 | K1 · Compagnie qui agit, camp et famille | `jeu/affichage/ecrans/compagnie*.gd`, `jeu/simulation/compagnie.gd`, `camp.gd`, leurs commandes et tests | `claude/project-thread-lmyuc9` | Claude | en cours |
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
+| A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | C1 · Carte vivante et outils (parité V250) | `jeu/affichage/calques/25_frontieres.gd`, `lecture_frontieres.gd`, `calques/30_pays.gd`, `calques/80_outils.gd`, `ecrans/vues.*`, `ecrans/atlas.*`, calques 15_position et 70_etapes | `claude/project-thread-2ubbvf` | Claude | en cours |
+| Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

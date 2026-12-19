@@ -109,3 +109,22 @@ func test_faits_d_armes() -> void:
 	Compagnie.noter_prise(x[0].monde, "amiens", "esp")
 	Compagnie.noter_prise(x[0].monde, "amiens", x[1])
 	egal(Compagnie.vue_compagnie(x[0].monde, x[1]).faits, "1 victoires · 1 défaites · 1 places prises", "Faits :")
+
+func test_aventurier_et_heritier_ruine() -> void:
+	var x := _avec_maison({"origine": 4})
+	var c := Compagnie.fiche(x[0].monde, x[1])
+	egal(c.talents, {"mer": 1}, "Aventurier colonial :")
+	verifier(Compagnie.vue_compagnie(x[0].monde, x[1]).maison.ends_with("Navigation 1"), "Navigation affichée")
+	x = _avec_maison({"origine": 5})
+	var p: Partie = x[0]
+	c = Compagnie.fiche(p.monde, x[1])
+	egal([c.titre, c.dette.or], ["fra", 30], "Héritier ruiné :")
+	Economie.payer(p.monde, x[1], Economie.caisse(p.monde, x[1]) - 10)
+	c.dette.fin = int(Temps.jour(p.monde)) + 1
+	c.renom = 3
+	p.jouer(2 * JOUR)
+	egal([c.dette.or, c.renom], [20.0, 2], "Dette en partie payée, renom perdu :")
+	Economie.encaisser(p.monde, x[1], 100)
+	c.dette.fin = int(Temps.jour(p.monde)) + 1
+	p.jouer(2 * JOUR)
+	verifier(not c.has("dette"), "Dette soldée")

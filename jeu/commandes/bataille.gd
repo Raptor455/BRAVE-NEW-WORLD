@@ -5,4 +5,5 @@ extends RefCounted
 
 const TYPES := {
 	"ordonner_bataille": preload("res://commandes/ordonner_bataille.gd"),
+	"trancher_bataille": preload("res://commandes/trancher_bataille.gd"),
 }
