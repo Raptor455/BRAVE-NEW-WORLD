@@ -78,7 +78,8 @@ func test_commission_complete() -> void:
 	p.jouer(16 * JOUR)
 	j = Libres.commission_de(p.monde, "fra")
 	egal(int(j.get("verse", -1)), int(j.get("quinzaine", 0)), "Première quinzaine versée :")
-	verifier(Economie.caisse(p.monde, o.bande) > caisse - 15, "La bande touche sa quinzaine")
+	var soldes := 3 * Libres.solde(p.monde, o.bande)
+	verifier(Economie.caisse(p.monde, o.bande) >= caisse + int(j.get("quinzaine", 0)) - soldes - 0.01, "La bande touche sa quinzaine")
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Rechargement")
 	if r.has("partie"):
@@ -109,6 +110,20 @@ func test_ordinateur_engage() -> void:
 	var p := Partie.new(1607)
 	Libres.ouvrir(p.monde)
 	p.jouer(45 * JOUR)
-	verifier(not Libres.bulletin(p.monde).is_empty(), "Les couronnes de l'ordinateur signent")
+	verifier(Libres.bulletin(p.monde).any(func(l): return String(l[1]).contains("Engagement")), "Les couronnes de l'ordinateur signent")
 	for j in Libres.commissions(p.monde):
 		verifier(Troupes.ordinateur(p.monde, j.pays), "Signée par l'ordinateur")
+
+func test_guerres_de_l_employeur() -> void:
+	var p := _pays()
+	Libres.ouvrir(p.monde)
+	p.pas()
+	var o: Dictionary = Libres.offres(p.monde, "fra")[0]
+	var D = p.monde.DOMAINES["diplomatie"]
+	D.declarer(p.monde.etat["diplomatie"], "fra", "esp", "essai")
+	verifier(not D.en_guerre_de(p.monde, o.bande, "esp"), "Neutre sans commission")
+	Libres.signer(p.monde, o.bande, o.general, 30)
+	verifier(D.en_guerre_de(p.monde, o.bande, "esp"), "En guerre contre l'ennemi de l'employeur")
+	verifier(not D.en_guerre_de(p.monde, o.bande, "fra"), "En paix avec l'employeur")
+	Libres.fin(p.monde, o.bande, false, Libres.TEXTES.rompu)
+	verifier(not D.en_guerre_de(p.monde, o.bande, "esp"), "Neutre après la commission")

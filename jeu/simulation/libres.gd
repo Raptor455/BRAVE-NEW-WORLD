@@ -150,6 +150,12 @@ static func emploi(monde, camp: String) -> Dictionary:
 			return j
 	return {}
 
+# Camp dont une bande partage les guerres : son employeur, ou "" (neutre) sans commission.
+static func camp_de_guerre(monde, camp: String) -> String:
+	if not est_bande(camp):
+		return camp
+	return String(emploi(monde, camp).get("pays", ""))
+
 static func commission_de(monde, pays: String) -> Dictionary:
 	for j in commissions(monde):
 		if j.pays == pays:
@@ -174,9 +180,18 @@ static func est_general(monde, aid: String) -> bool:
 	return not a.is_empty() and not a.place and Diplomatie.COURONNES.has(a.camp) \
 		and not bool(a.get("louee", false)) and Marche.position(monde, aid).size() == 2
 
+# Position en km ; une armée tout juste levée (pas encore suivie par la marche) est à son lieu.
+static func position(monde, aid: String) -> Array:
+	var p := Marche.position(monde, aid)
+	if p.is_empty() and not Troupes.armee(monde, aid).is_empty():
+		var l := Carte.lieu(Troupes.ou_est(monde, aid))
+		if not l.is_empty():
+			return [float(l.x), float(l.y)]
+	return p
+
 static func distance(monde, a: String, b: String) -> float:
-	var p := Marche.position(monde, a)
-	var q := Marche.position(monde, b)
+	var p := position(monde, a)
+	var q := position(monde, b)
 	if p.size() != 2 or q.size() != 2:
 		return INF
 	return sqrt(pow(p[0] - q[0], 2) + pow(p[1] - q[1], 2))
@@ -245,6 +260,7 @@ static func signer(monde, camp: String, general: String, duree: int) -> void:
 		"prime": prime(monde, camp, duree), "quinzaine": prix(monde, camp, duree),
 		"verse": 0, "presence": 0, "jours": [], "cible": ""}
 	Economie.payer(monde, g.camp, j.prime)
+	Marche.halte(monde, b.armee)   # la bande quitte sa route pour rejoindre le général
 	commissions(monde).append(j)
 	_publier(monde, b.nom, TEXTES.engagement % [g.nom, duree])
 	_suivre(monde, j)
@@ -259,6 +275,8 @@ static func fin(monde, camp: String, ok: bool, motif: String) -> void:
 	var b := bande(monde, camp)
 	if not b.is_empty():
 		var jour := int(Temps.jour(monde))
+		if not Troupes.armee(monde, b.armee).is_empty():
+			Marche.halte(monde, b.armee)
 		b.libre = jour + 7
 		b.halte = jour + 2
 		if ok:
@@ -358,17 +376,24 @@ static func _itineraire(monde, camp: String, jour: int) -> void:
 		Economie.payer(monde, camp, 4)
 	if jour >= int(b.libre) and _engager_par_l_ia(monde, camp):
 		return
-	if Marche.en_marche(monde, aid) or jour < int(b.halte):
+	if Marche.en_marche(monde, aid):
+		return
+	if bool(b.get("route", false)):   # arrivée : trois jours de halte (arrive, bloc 186)
+		b.route = false
+		b.halte = jour + 3
+	if jour < int(b.halte):
 		return
 	var p: Array = PROFILS[int(b.index)]
 	var vers: String = p[2] if ville == p[1] else p[1]
-	if vers == ville:
-		b.halte = jour + 5
-		return
-	var ap := Marche.apercu(monde, aid, vers)
-	b.halte = jour + 5 + (0 if ap.has("refus") else int(ap.get("jours", 0)))
-	if not ap.has("refus"):
+	if vers == ville:   # une seule ville : le lieu voisin le plus proche du même maître
+		var m := Troupes.maitre(monde, ville)
+		var v := Carte.voisins(ville).filter(func(x): return Troupes.maitre(monde, x) == m)
+		v.sort_custom(func(x, y): return Carte.distance(ville, x) < Carte.distance(ville, y))
+		vers = v[0] if not v.is_empty() else ""
+	b.halte = jour + 5
+	if vers != "" and not Marche.apercu(monde, aid, vers).has("refus"):
 		Marche.marcher(monde, aid, vers)
+		b.route = true
 
 static func _engager_par_l_ia(monde, camp: String) -> bool:
 	var b := bande(monde, camp)
