@@ -235,6 +235,16 @@ static func tuer(monde, gid: String) -> void:
 	a["general"] = general(monde, n)["nom"]
 	_avis(monde, g, TEXTES["remplace"] % [a["general"], a["nom"]])
 
+# Le carré du général a fui pendant la bataille (chaîne de commandement, bloc 012) :
+# il est blessé, sauf s'il l'est déjà.
+static func blesser(monde, gid: String) -> void:
+	var g := general(monde, gid)
+	if g.is_empty() or g["mort"] or blessure(monde, g) > 0:
+		return
+	var j := BLESSURE_JOURS[0] + int(tirage(monde, "%s/%d/%dw" % [gid, int(g["xp"]), int(monde.DOMAINES["temps"].jour(monde))]) * (BLESSURE_JOURS[1] - BLESSURE_JOURS[0]))
+	g["blessure"] = floorf(monde.DOMAINES["temps"].jour(monde)) + j
+	_avis(monde, g, TEXTES["blesse"] % [g["nom"], j])
+
 # Suites d'une bataille pour les chefs (bloc 031 l. 113-114, bloc 053) :
 # expérience, blessures, morts. detruits : chefs des armées vaincues disparues.
 static func apres_bataille(monde, vainqueurs: Array, vaincus: Array, detruits: Array) -> void:

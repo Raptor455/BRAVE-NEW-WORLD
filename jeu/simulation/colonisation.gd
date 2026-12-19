@@ -55,6 +55,7 @@ const TEXTES := {
 	"colons_prets": "%s prêts à %s.",
 	"fonde_colons": "Vos colons fondent %s%s, près de %s : %d habitants.",
 	"site_favorable": " (site favorable)",
+	"fonde_poste": "Poste de %s fondé : %d habitants.",
 	"rejoint": "%d colons s'installent à %s (%d habitants).",
 	"disperses": "%s, surpris par l'ennemi, se dispersent : %d hommes perdus.",
 	"refus_mandat_guerre": "Aucun mandat pendant un conflit local",
@@ -700,18 +701,36 @@ static func raison_fonder_colons(monde, armee: String) -> String:
 	if o.site != "":
 		var r := raison_fonder(monde, camp, o.site)
 		return "" if r == "" else TEXTES.refus_ici % r
+	var r := raison_ici(monde, camp, o.x, o.y)
+	return "" if r == "" else TEXTES.refus_ici % r
+
+# Raison du refus de fonder en un point hors des sites (distances, zones), "" si c'est possible.
+static func raison_ici(monde, camp: String, x: float, y: float) -> String:
 	var lieux := []
 	for id in lieux_amerique():
 		var l := Carte.lieu(id)
-		lieux.append({"id": id, "nom": l.nom, "km": _dist(l.x, l.y, o.x, o.y)})
+		lieux.append({"id": id, "nom": l.nom, "km": _dist(l.x, l.y, x, y)})
 	var villages := []
 	for id in _tries(etablissements(monde)):
 		var v: Dictionary = etablissements(monde)[id]
-		villages.append({"nom": v.nom, "km": _dist(v.x, v.y, o.x, o.y)})
+		villages.append({"nom": v.nom, "km": _dist(v.x, v.y, x, y)})
 	var r := Regles.raison_terrain(lieux, villages, "", false, "plaine", 0.0)
 	if r == "":
-		r = Regles.fondation_en_zone(o.x, o.y, camp, sources(monde)).raison
-	return "" if r == "" else TEXTES.refus_ici % r
+		r = Regles.fondation_en_zone(x, y, camp, sources(monde)).raison
+	return r
+
+# Poste fondé par une armée en un point hors des sites (etFound du bloc 160) : 60 habitants.
+# L'or est payé par l'appelant. Rend l'id de l'établissement.
+static func fonder_poste(monde, camp: String, x: float, y: float, nom: String) -> String:
+	var z := Regles.fondation_en_zone(x, y, camp, sources(monde))
+	var id: String = monde.nouvel_id("cv")
+	var pop: float = Regles.POSTE.pop
+	etablissements(monde)[id] = {"nom": nom, "x": x, "y": y, "camp": camp, "ville": z.ville if z.ville != "" else id,
+		"site": "", "port": false, "pop": pop, "palier": Regles.palier(pop),
+		"grain": 2.0 * ceili(pop / 25.0), "famine": false, "exode": false, "jour": Temps.jour(monde)}
+	_noter(monde, camp, TEXTES.fonde_poste % [nom, int(pop)])
+	monde.DOMAINES["nations"].signaler_fondation(monde, camp, x, y)
+	return id
 
 static func _nom_colonie(monde, camp: String, ville: String) -> String:
 	var pris := {}

@@ -10,6 +10,7 @@ extends RefCounted
 # Un carré est désigné par son rang dans b.carres (jamais retiré, marqué mort).
 
 const Types = preload("res://simulation/bataille_types.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
 
 const RUN := 1.55          # vitesse en courant
 const CAS := 0.42          # pertes au corps à corps
@@ -36,6 +37,10 @@ static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = 
 		"hasard": graine & 0xFFFFFFFF, "tirage": tirage, "_mel": -1, "_proj": null,
 		"generale": {"active": deroute_generale, "camp": -1, "t": 0.0},
 	}
+	# terrain tiré de la campagne (bataille_champ.gd) : absent des batailles d'essai
+	for k in ["riviere", "marais", "relief", "chemins", "murs"]:
+		if terrain.has(k):
+			b.terrain[k] = terrain[k]
 	var a := hasard(b) * PI * 2.0
 	var s := 1.5 + hasard(b) * 2.0
 	b.vent = {"x": cos(a) * s, "y": sin(a) * s}
@@ -71,6 +76,20 @@ static func charger(d: Dictionary) -> Dictionary:
 				p[k] = int(p[k])
 	for f in b.forts:
 		f.camp = int(f.camp)
+	for o in b.get("chefs", []):
+		o.camp = int(o.camp)
+		o.carre = int(o.carre)
+		o.st = int(o.st)
+		o.carres = o.carres.map(func(i): return int(i))
+	for r in b.get("attente", []):
+		r.camp = int(r.camp)
+		for rg in r.regs:
+			rg.k = int(rg.k)
+	for a in b.get("annonces", []):
+		a.camp = int(a.camp)
+	for e in b.get("entres", []):
+		e[1] = e[1].map(func(i): return int(i))
+		e[2] = int(e[2])
 	return b
 
 const ENTIERS_CARRE := ["id", "camp", "reg", "contacts_avant", "chantier", "fort", "carac_cible", "contacts_choc", "soutien"]
@@ -319,6 +338,8 @@ static func pertes(b: Dictionary, e: Dictionary, x: float) -> void:
 	var t := T(e)
 	if x > 0.0 and t.ps and e.deroute:
 		x *= FUITE
+	if x > 0.0 and b.terrain.has("relief"):
+		x *= Champ.k_pertes(b, e)
 	if x > 0.0:
 		if b._mel >= 0 and b._mel != e.id and b.carres[b._mel].camp != e.camp:
 			x *= k_melee(b, b.carres[b._mel], e)
@@ -544,7 +565,7 @@ static func choisir_cible(b: Dictionary, u: Dictionary, r: Dictionary):
 		if e.camp == u.camp or e.mort:
 			continue
 		var d := dist(u, e) - SQ / 3.0
-		if d > r.portee or _cache(b, e, d):
+		if d > r.portee or _cache(b, e, d) or not Champ.vu(b, e):
 			continue
 		var melee_amie := false
 		for i in e.contacts:

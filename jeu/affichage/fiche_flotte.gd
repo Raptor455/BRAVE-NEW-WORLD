@@ -16,6 +16,7 @@ const TM = preload("res://affichage/textes_mer.gd").T
 
 const BLOCUS_KM := 800.0     # ports ennemis proposés au blocus
 const PROPOSES := 3
+const GRAND_LARGE_KM := 2000.0
 
 # Lignes de la fiche ([texte, aide, action, couleur, taille], comme fenetre.gd) : le titre,
 # puis ENTETE lignes d'état, puis les ordres.
@@ -70,6 +71,8 @@ static func lignes(monde, joueur: String, id: String, ordre: Callable, couleurs 
 		bouton.call(TM.patrouiller, "mer_mission", {"flotte": id, "mission": "patrouille"})
 	if f.get("mission", "") != "course":
 		bouton.call(TM.course, "mer_mission", {"flotte": id, "mission": "course"})
+	if f.get("mission", "") != "chasse":
+		bouton.call(TM.chasser, "mer_mission", {"flotte": id, "mission": "chasse"})
 	for port in _ports_ennemis(monde, f):
 		if not (f.get("mission", "") == "blocus" and f.get("cible", "") == port):
 			bouton.call(TM.bloquer % _nom(port), "mer_mission", {"flotte": id, "mission": "blocus", "port": port})
@@ -80,6 +83,14 @@ static func lignes(monde, joueur: String, id: String, ordre: Callable, couleurs 
 	if not escales.is_empty():
 		r.append([TM.escales, "", null, titre, 18])
 		for e in escales:
+			r.append([TM.escale % [e.nom, int(e.cote), int(e.large)], "", ordre.bind("mer_naviguer", {"flotte": id, "port": e.port})])
+	# Grand large (haute_mer.gd, filtre « 2 000 km et plus ») : les ports amis lointains.
+	var deja := escales.map(func(e): return e.port)
+	var lointaines := Ordres.escales(monde, id, GRAND_LARGE_KM, PROPOSES + deja.size()).filter(
+		func(e): return not deja.has(e.port)).slice(0, PROPOSES)
+	if not lointaines.is_empty():
+		r.append([TM.grand_large, "", null, titre, 18])
+		for e in lointaines:
 			r.append([TM.escale % [e.nom, int(e.cote), int(e.large)], "", ordre.bind("mer_naviguer", {"flotte": id, "port": e.port})])
 	if f.port != "":
 		var routes := []

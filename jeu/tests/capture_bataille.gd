@@ -25,6 +25,12 @@ var _scene: Node
 var _pret := false
 var _mode := ""
 var _ordre := false
+var _lieu := "reims"
+var _brume := false
+var _renfort := false
+var _fait := false
+var _generaux := false
+var _assaut := ""
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -36,6 +42,11 @@ func _initialize() -> void:
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
 			"--trancher": _mode = v
+			"--lieu": _lieu = v
+			"--brume": _brume = true
+			"--renfort": _renfort = true
+			"--generaux": _generaux = true
+			"--assaut": _assaut = v
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -52,15 +63,56 @@ func _process(_dt: float) -> bool:
 		var c := Lecture.compagnie_du_joueur(m, p.joueur)
 		var camp := str(c.get("id", ""))
 		m.etat.diplomatie.relations[Diplomatie.cle(camp, "esp")] = "guerre"
-		Troupes.creer_armee(m, camp, "Essai", "reims", {"mousquet": 2, "piquiers": 2, "cuirass": 1, "canleg": 1})
-		Troupes.creer_armee(m, "esp", "Essai", "reims", {"tercio": 2, "chevleg": 1, "arquebuse": 1})
+		if _assaut != "":
+			# --assaut=lille : la compagnie assiège une place espagnole et donne l'assaut dès le lendemain
+			Troupes.creer_armee(m, camp, "Essai", _assaut, {"mousquet": 3, "piquiers": 3, "enfants": 2, "cuirass": 1})
+			p.choisir_vitesse(_vitesse)
+			p.horloge.en_pause = false
+			return false
+		var a0 := Troupes.creer_armee(m, camp, "Essai", _lieu, {"mousquet": 2, "piquiers": 2, "cuirass": 1, "canleg": 1})
+		var a1 := Troupes.creer_armee(m, "esp", "Essai", _lieu, {"tercio": 2, "chevleg": 1, "arquebuse": 1})
+		# --generaux : un chef à la tête de chaque armée (étoile sur le champ)
+		if _generaux:
+			var G = load("res://simulation/generaux.gd")
+			for x in [[a0, camp, "Biron"], [a1, "esp", "Spinola"]]:
+				var gid: String = G.creer(m, x[1], x[2])
+				G.general(m, gid)["armee"] = x[0]
+				G.general(m, gid)["xp"] = 7
+				Troupes.armee(m, x[0])["chef"] = gid
+				Troupes.armee(m, x[0])["general"] = x[2]
 		p.choisir_vitesse(_vitesse)
 		p.horloge.en_pause = false
+	if _assaut != "" and _pret and _ouverte < 0.0 and Lecture.Bataille.en_cours(_scene.pilote.partie.monde).is_empty():
+		var S = load("res://simulation/sieges.gd")
+		var m = _scene.pilote.partie.monde
+		if not S.siege(m, _assaut).is_empty():
+			S.assaut(m, _assaut)
 	if _ouverte < 0.0 and is_instance_valid(_scene.ecran) and _scene.ecran.scene_file_path.ends_with("bataille.tscn"):
 		_ouverte = t
 		_scene.pilote.choisir_vitesse(1)
+	# --brume : la brume du matin sur le champ ; --renfort : une armée amie arrive à 3 km (entre en cours de bataille)
+	if _ouverte >= 0.0 and not _fait:
+		_fait = true
+		var m = _scene.pilote.partie.monde
+		var inst: Dictionary = Lecture.Bataille.en_cours(m)[0] if not Lecture.Bataille.en_cours(m).is_empty() else {}
+		if not inst.is_empty():
+			if _brume:
+				inst.b["brume"] = true
+			if _renfort:
+				var camp := str(Troupes.armee(m, str(inst.ids[0][0])).get("camp", ""))
+				var r := Troupes.creer_armee(m, camp, "Renfort", _lieu, {"cuirass": 2, "mousquet": 2})
+				Lecture.Bataille._mettre_en_attente(m, inst, r, 0, 2.9)
+				inst.ids[0].append(r)
+				inst.b.attente.back().x = 3100.0
+				inst.b.attente.back().y = 1500.0
+				inst.b.attente.back().dx = 0.8
+				inst.b.attente.back().dy = 0.6
 	if _ouverte >= 0.0 and _mode != "conseil" and is_instance_valid(_scene.ecran) and _scene.ecran.conseil != null:
 		_scene.ecran._choix_conseil({"commander": "livrer", "auto": "auto", "retraite": "retraite"}.get(_mode, "laisser"))
+	# la dépêche du siège met la partie en pause : on la relance pour regarder l'assaut
+	if _assaut != "" and _mode != "conseil" and _ouverte >= 0.0 and is_instance_valid(_scene.ecran) \
+			and _scene.ecran.conseil == null and _scene.pilote.horloge.en_pause:
+		_scene.pilote.basculer_pause()
 	if _mode == "commander" and not _ordre and _ouverte >= 0.0 and t > _ouverte + 2.0:
 		_ordre = true
 		var e = _scene.ecran

@@ -8,7 +8,7 @@ extends SceneTree
 # nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
 # guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
 # rencontres:<n>, rapport:<rang> (batailles : registre des combats) ;
-# edit:<cle>, ville:<id> (gouvernement).
+# edit:<cle>, ville:<id>, lieu:<id>, faim:<id>:<n>, fin (gouvernement).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
@@ -19,6 +19,7 @@ var _attente := 10.0
 var _debut := 0
 var _scene: Node
 var _ouvert := false
+var _fin: Node = null
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -72,12 +73,26 @@ func _process(_dt: float) -> bool:
 				"rapport": e.ouvrir(int(g[1]))
 				"edit": e._projet_edit(g[1])        # gouvernement : comparer un édit
 				"ville": e._ouvrir_ville(g[1])      # gouvernement : fiche d'une ville des marchés
+				"lieu":   # gouvernement : fiche d'une ville du royaume
+					for v in e.G.villes_du_royaume(_scene.pilote.partie.monde, e._p):
+						if v.id == g[1]:
+							e._ouvrir_lieu(v)
+				"faim":   # faim:<ville>:<n> : disette posée sans commande, pour montrer la fiche
+					var C = load("res://simulation/couronne.gd")
+					var mo = _scene.pilote.partie.monde
+					mo.etat.couronne.get_or_add("villes", {})[g[1]] = C.Provinces.fiche(null, int(C.Carte.lieu(g[1]).get("taille", 0)), C.Economie.maitre(mo, g[1]))
+					mo.etat.couronne.villes[g[1]].faim = int(g[2])
+					mo.etat.couronne.villes[g[1]].fievre = 1
+					e.rafraichir()
+				"fin": _fin = e.liste.get_parent()   # fait défiler la liste jusqu'en bas
 				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
 					for n in e.liste.get_children():
 						if n is Button and n.text == e.T.signer:
 							n.pressed.emit()
 					_scene.pilote.partie.pas()
 					e.fermer_detail()
+	if _fin is ScrollContainer:
+		_fin.scroll_vertical = 100000
 	if t < _attente:
 		return false
 	var image := root.get_viewport().get_texture().get_image()

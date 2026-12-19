@@ -11,4 +11,5 @@ const TYPES := {
 	"engager_officier": preload("res://commandes/engager_officier.gd"),
 	"rallier": preload("res://commandes/rallier.gd"),
 	"acheter_vivres": preload("res://commandes/acheter_vivres.gd"),
+	"apprendre_talent": preload("res://commandes/apprendre_talent.gd"),
 }

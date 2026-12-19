@@ -6,7 +6,7 @@ extends RefCounted
 #
 # Champs ajoutés à une flotte (lus avec .get, absents des anciennes parties) :
 #   suit : flotte guide ("" sinon) ; abri : désarmée au port ; mission : "" | patrouille |
-#   course | blocus ; cible : port bloqué.
+#   course | blocus | chasse (aux pirates, menée par pirates.gd) ; cible : port bloqué.
 # monde.etat["mer"] reçoit chaque jour :
 #   blocus : {port: {camp, guerre, force (jour où un forceur est passé)}} ;
 #   course : {port: camp qui pille ses côtes}.
@@ -18,7 +18,7 @@ const Grille = preload("res://simulation/mer_grille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 
-const MISSIONS := ["patrouille", "course", "blocus"]
+const MISSIONS := ["patrouille", "course", "blocus", "chasse"]
 const REUNION_KM := 12.0     # deux escadres plus proches que cela peuvent se réunir (V250)
 const SUIVI_KM := 3.0        # la flotte qui suit reste dans le sillage de son guide
 const BLOCUS_KM := 20.0      # bloqueurs à moins de 20 km du mouillage (bloc 066)
@@ -52,6 +52,7 @@ const TEXTES := {
 	"patrouille": "%s patrouille et protège les convois des parages.",
 	"course": "%s part en course contre les marchands ennemis.",
 	"blocus": "%s fait voile pour bloquer %s.",
+	"chasse": "%s part en chasse des pirates.",
 	"fin": "%s rentre de mission.",
 	"butin": "%s : prises sur les marchands ennemis, %d or.",
 	"bloque": "Le port de %s est bloqué par %s.",
@@ -196,7 +197,9 @@ static func patrouille_pres(monde, camp: String, points: Array, km: float) -> in
 
 # Escales : ports amis (tenus par le camp, ou par un pays en paix avec lui), les plus proches,
 # avec les jours de cabotage et de haute mer à l'allure du moment. [{port, nom, cote, large}].
-static func escales(monde, id: String) -> Array:
+# loin_km : seulement les ports à cette distance ou plus (filtre « 2 000 km et plus » de la
+# carte du Grand large, haute_mer.gd) ; n : combien en proposer.
+static func escales(monde, id: String, loin_km := 0.0, n := ESCALES) -> Array:
 	var Mer = monde.DOMAINES["mer"]
 	var f: Dictionary = _flottes(monde).get(id, {})
 	if f.is_empty():
@@ -207,10 +210,12 @@ static func escales(monde, id: String) -> Array:
 		if port == f.port or (maitre != f.camp and (maitre == "" or monde.DOMAINES["diplomatie"].en_guerre_de(monde, f.camp, maitre))):
 			continue
 		var m := Grille.mouillage(port)
-		proches.append([pow(f.x - m[0], 2) + pow(f.y - m[1], 2), port])
+		var d2 := pow(f.x - m[0], 2) + pow(f.y - m[1], 2)
+		if d2 >= loin_km * loin_km:
+			proches.append([d2, port])
 	proches.sort()
 	var r := []
-	for p in proches.slice(0, ESCALES):
+	for p in proches.slice(0, n):
 		var a: Dictionary = Mer.apercu(monde, {"flotte": id, "port": p[1]})
 		if a.has("refus"):
 			continue

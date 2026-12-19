@@ -432,8 +432,11 @@ func _atlas() -> void:
 		_texte(o + Vector2(0, 36), T.province_de % LP.Controle.nom_pays(code).to_upper(), 13, H.OR)
 		_texte(o + Vector2(0, 70), province, 20, H.IVOIRE, "titre", 220)
 		_bouton(Rect2(cadre.position + Vector2(cadre.size.x - 132, 46), Vector2(112, 30)), T.retour_pays, "pays:" + code)
-		_texte(o + Vector2(0, 96), T.controle_n % [d.get("part", 100), d.get("isoles", 0), d.get("sieges", 0)], 14,
-			rouge if d.get("disputee", false) else vert)
+		# Phase de la province (FRONTS220.md : sûre, contestée, occupée, conquise) et l'or perdu par mois.
+		var ligne: String = T.phase_controle % [T.phases.get(d.get("phase", "sure"), ""), d.get("part", 100), d.get("isoles", 0), d.get("sieges", 0)]
+		if int(d.get("perte", 0)) > 0:
+			ligne += T.phase_perte % int(d.perte)
+		_texte(o + Vector2(0, 96), ligne, 14, rouge if d.get("disputee", false) else vert, "gras", cadre.size.x - 44)
 		for i in d.get("lieux", []).size():
 			var l: Dictionary = d.lieux[i]
 			var r := Rect2(o + Vector2(0, 108 + 32 * i), Vector2(cadre.size.x - 44, 29))

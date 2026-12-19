@@ -17,6 +17,7 @@ const Fiche = preload("res://affichage/lecture_fiche_armee.gd")
 signal situer(id: String)   # « Voir sur la carte » : la scène centre l'armée
 
 var armee := ""             # armée dont la fiche est ouverte, "" sur la liste
+var _avis := false         # avis de passation ouvert : la relecture ne le remplace pas
 var _refus := ""            # dernier ordre refusé, montré en tête de la fiche
 var filtre_flottes := "toutes"
 var tri_distance := false
@@ -46,6 +47,7 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
+const Pirates = preload("res://simulation/pirates.gd")
 # Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
 const LOT := 5
 const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
@@ -109,6 +111,12 @@ func _ouvrir_flotte(id: String) -> void:
 		lignes.append(TM.usure % usure)
 		if Mer.refus_reparer(m, joueur(), {"flotte": id}) == "":
 			lignes.append([TM.reparer % Mer.prix_reparation(m, id), "", _ordre.bind("mer_reparer", {"flotte": id})])
+	var rp := Pirates.repaire_proche(m, f)
+	if rp != "":
+		var refus := Pirates.refus_assaut(m, f)
+		lignes.append([TM.assaut % Pirates._de(Pirates.repaires(m)[rp].site),
+			refus if refus != "" else TM.assaut_aide % Pirates.defense(m, rp),
+			_ordre.bind("mer_assaut", {"flotte": id}) if refus == "" else null])
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)
@@ -164,9 +172,12 @@ func ouvrir_armee(id: String) -> void:
 
 func fermer_detail() -> void:
 	armee = ""
+	_avis = false
 	super.fermer_detail()
 
 func rafraichir() -> void:
+	if _avis:
+		return
 	if armee != "":
 		ouvrir_armee(armee)
 	else:
@@ -180,6 +191,7 @@ func _voisine(pas: int) -> void:
 		ouvrir_armee(ids[posmod(ids.find(armee) + pas, ids.size())])
 
 func _agir_fiche(type: String, d: Dictionary) -> void:
+	_avis = false
 	_refus = pilote.essayer(type, d) if pilote != null else ""
 	ouvrir_armee(armee)
 
@@ -195,6 +207,9 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 		lignes.append(TV.armee_general % a.general)
 	if f.is_empty():
 		return lignes
+	# Comme le ruban V250 en tête du volet d'armée (bloc 233) : compagnie louée.
+	for x in f.actions.filter(func(x): return x.cle in ["louer", "passation"]):
+		lignes.append(_action(x, f))
 	lignes.append(TR.base % int(f.base))
 	lignes.append([TR.allure_titre, "", null, OR, 20])
 	var groupe := ["normale", "forcee", "halte"]
@@ -205,7 +220,7 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 	# Camp, ordre de marche, embuscade et refus de la bataille (A3).
 	lignes.append_array(preload("res://affichage/lecture_marche_ordres.gd").lignes(monde(), joueur(), a.id, _agir_fiche))
 	lignes.append([TR.intendance_titre, "", null, OR, 20])
-	for x in f.actions.filter(func(x): return not x.cle in groupe):
+	for x in f.actions.filter(func(x): return not x.cle in groupe + ["louer", "passation"]):
 		lignes.append(_action(x, f))
 	var revue := Revue.revue(a.regiments, camp)
 	revue["id"] = a.id
@@ -226,4 +241,15 @@ func _action(x: Dictionary, f: Dictionary) -> Array:
 		return [TR.actif % t, "", null, OR]
 	if x.refus != "":
 		return [t, x.refus if x.refus not in ["-", "?"] else "", null, Color(ENCRE, 0.45)]
+	if x.cle == "passation":   # définitif : un écran d'avis d'abord (passation, bloc 233)
+		return [t, "", _avis_passation.bind(x.donnees)]
 	return [t, "", _agir_fiche.bind(x.type, x.donnees)]
+
+func _avis_passation(d: Dictionary) -> void:
+	_avis = true
+	ouvrir_detail([[TR.passation_avis, "", null, OR], [TR.passation_oui, "", _agir_fiche.bind("incarner_capitaine", d)],
+		[TR.passation_non, "", _annuler_avis]])
+
+func _annuler_avis() -> void:
+	_avis = false
+	ouvrir_armee(armee)

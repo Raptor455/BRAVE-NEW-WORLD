@@ -19,7 +19,11 @@ extends RefCounted
 #   budgets   puissance -> budget() du dernier mois clos {fisc, accord, frais, crise, net}
 #   marches   registre des marchés de 1607 (couronne_marches.calcul), {} avant la
 #             première clôture ; ses choix (édit, priorité) et chantiers y restent.
+#   villes    lieu -> fiche civile (couronne_provinces.gd) : habitants, faim, fièvre,
+#             soupes, lazaret (villes d'Europe)
 #   faim      lieu -> faim de la ville (1 à 6) ; disettes : puissance -> villes qui ont faim
+#   avis      [{jour, camp, texte}] : refuge, succession, fronde, impayés (Journal, Affaires)
+#   tresor    puissance -> {dette, local} (couronne_tresor.gd) : emprunt, fiscalité locale
 # Le trésor est celui de l'économie (Economie.caisse, payer, encaisser).
 # Le joueur qui prend une couronne est noté dans monde.etat.diplomatie.maitres.
 #
@@ -28,9 +32,9 @@ extends RefCounted
 # prendre_couronne et signer_acte. Marchés (couronne_marches.gd) réglés à la même
 # clôture : droits, aides et ateliers au trésor ; la pénurie de chaque ville est lue
 # par l'économie à la clôture suivante (ordre public, revenu) ; la faim des villes
-# compte les disettes ; commande decider_marche. Pas encore lus : régiments hors du
-# royaume (frais de campagne comptés à zéro), fièvres, secours et lazarets, charges
-# d'empire et buts.
+# compte les disettes ; commande decider_marche. Habitants des villes (disette, fièvre,
+# refuge, soupes, lazaret) clos après les marchés ; commande acte_de_ville. Pas encore lus : régiments hors du royaume
+# (frais de campagne comptés à zéro), charges d'empire et buts.
 
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
@@ -38,7 +42,13 @@ const Marches = preload("res://simulation/couronne_marches.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Sieges = preload("res://simulation/sieges.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const Troupes = preload("res://simulation/troupes.gd")
 const Marche = preload("res://simulation/marche.gd")
+const Provinces = preload("res://simulation/couronne_provinces.gd")
+const Batiments = preload("res://simulation/couronne_batiments.gd")
+const Maison = preload("res://simulation/couronne_maison.gd")
+const Tresor = preload("res://simulation/couronne_tresor.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 const AVIS_MAX := 18   # le registre du Conseil de la V250 gardait 18 décisions
 const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
@@ -47,7 +57,8 @@ static func preparer(monde) -> void:
 	var royaumes := {}
 	for p in ROYAUMES:
 		royaumes[p] = creer(p, 0)
-	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}, "faim": {}, "disettes": {}}
+	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}, "faim": {}, "disettes": {},
+		"villes": {}, "avis": [], "tresor": {}, "batiments": {}, "travaux": {}}
 
 # Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
 # aucun joueur n'avait encore pris de couronne.
@@ -57,9 +68,20 @@ static func verifier_donnees(monde) -> String:
 			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
 		preparer(monde)
 	else:
-		for cle in ["marches", "faim", "disettes"]:
+		for cle in ["marches", "faim", "disettes", "villes", "tresor", "batiments", "travaux"]:
 			if not e.get(cle) is Dictionary:
 				e[cle] = {}
+		if not e.get("avis") is Array:
+			e["avis"] = []
+		# Champs ajoutés aux royaumes depuis : valeurs de départ. Une relève déjà passée
+		# (elle n'avançait pas avant la règle de succession) est reportée d'un an.
+		for p in ROYAUMES:
+			var neuf := creer(p, 0)
+			for k in neuf:
+				if not e.royaumes[p].has(k):
+					e.royaumes[p][k] = neuf[k]
+			if int(e.royaumes[p].releve) <= mois(monde):
+				e.royaumes[p].releve = mois(monde) + 12
 	return ""
 
 static func pas(monde) -> void:
@@ -136,16 +158,27 @@ static func signer_acte(monde, puissance: String, action: String) -> String:
 		Economie.payer(monde, puissance, -ecart)
 	return ""
 
-# Clôture des États, couronne par couronne : fin de régence échue, solde fiscal
-# du mois au trésor (une dette prend ce qui reste), puis cloture().
+# Clôture des États, couronne par couronne, dans l'ordre de l'ancien jeu : succession
+# (garantie, régence, relève), solde fiscal du mois au trésor (une dette prend ce qui
+# reste), cloture() des États, complot et guerre civile, puis les actes de l'ordinateur.
 static func cloture_du_mois(monde) -> void:
 	var e: Dictionary = monde.etat["couronne"]
 	var m := mois(monde)
+	_achever_batiments(monde)
 	_regler_marches(monde, m)
+	var commun := _fronde_commune(monde)
+	var vivantes := {}
+	for camp in monde.etat["carte"]["proprietaires"].values():
+		vivantes[camp] = true
 	for p in ROYAUMES:
 		var x: Dictionary = e["royaumes"][p]
-		if x.regence and x.regence <= m:
-			x.regence = 0
+		# Une couronne sans ville n'a plus de maison ni de fronde (ancien clore()).
+		var vivante: bool = vivantes.has(p)
+		if vivante:
+			var s := Maison.succession(x, m, p, _garantie_tenue(monde, p, x.alliance), _noms_des_couronnes())
+			_suites(monde, p, s)
+			if s.or > 0:
+				Economie.encaisser(monde, p, s.or)
 		x.disettes = int(e.get("disettes", {}).get(p, 0))
 		var b := budget(x)
 		if b.net > 0:
@@ -153,7 +186,18 @@ static func cloture_du_mois(monde) -> void:
 		elif b.net < 0:
 			Economie.payer(monde, p, minf(-b.net, Economie.caisse(monde, p)))
 		e["budgets"][p] = b
+		_echeance(monde, p, m)
 		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
+		if not vivante:
+			continue
+		var f := Maison.intrigues(e["royaumes"][p], m, _villes_de_la_fronde(monde, p, commun))
+		_suites(monde, p, f)
+		if f.perdue != "":
+			Economie.soulever(monde, f.perdue, p)
+		if maitre(monde, p) == IA:
+			_ia_maison(monde, p)
+			_ia_des_villes(monde, p)
+			_ia_batiments(monde, p, m)
 
 # ---- Branchement : marchés de 1607 ----
 
@@ -170,7 +214,7 @@ static func _regler_marches(monde, m: int) -> void:
 	for k in traites:
 		if int(traites[k].get("lots", 0)) > 0 and R.jour <= int(traites[k].get("fin", 0)):
 			traites[k]["livre"] = int(R.contrats.get(k, 0))
-	_faim(monde, R)
+	_habitants(monde, R, m)
 	for p in ROYAUMES:
 		var c := Marches.comptes(R.pays[p])
 		var net: int = c.recettes - c.charges
@@ -201,11 +245,15 @@ static func projet_des_marches(monde, puissance: String, ordre := {}) -> Diction
 
 # Refus de l'ordre ({action: edit|priorite|batir, …}), "" s'il passe.
 static func refus_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	if ordre.get("action") == "batir" and profil_local(monde, String(ordre.get("id", ""))).get("commerce", false):
+		return Tresor.TEXTES.refus_specialite
 	return Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
 		Economie.caisse(monde, puissance), _lieux_des_marches(monde), ROYAUMES.keys()).refus
 
 # Signe l'ordre : nouveau registre ; un atelier se paie sur le trésor.
 static func decider_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	if ordre.get("action") == "batir" and profil_local(monde, String(ordre.get("id", ""))).get("commerce", false):
+		return Tresor.TEXTES.refus_specialite
 	var caisse := Economie.caisse(monde, puissance)
 	var d := Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
 		caisse, _lieux_des_marches(monde), ROYAUMES.keys())
@@ -263,9 +311,10 @@ static func chantier(monde, lieu: String) -> Dictionary:
 		"acheve": int(c.fin) <= mois(monde) * Temps.JOURS_PAR_MOIS}
 
 # Les villes du calcul, dans l'ordre fixe des lieux. Terrain inconnu de la carte en
-# un point : plaine (comme la marche et la colonisation). Ni marché, ni port aménagé,
-# ni greniers bâtis, ni blocus tant que ces domaines ne les tiennent pas.
+# un point : plaine (comme la marche et la colonisation). Marché, port marchand et
+# greniers bâtis (couronne_batiments.gd) ; blocus des flottes ennemies (mer_ordres.gd).
 static func villes_des_marches(monde) -> Array:
+	var MerOrdres = monde.DOMAINES["mer"].Ordres
 	var amerique := float(Donnees.lire("marchandises").get("longitude_des_ameriques", -25.0))
 	var liste := []
 	for id in _ids_des_villes():
@@ -277,8 +326,10 @@ static func villes_des_marches(monde) -> Array:
 			"taille": int(l.get("taille", 0)), "port": bool(l.get("port", false)), "terrain": "plaine",
 			"lon": float(l.lon), "lat": float(l.lat), "x": float(l.x), "y": float(l.y),
 			"col": String(l.get("genre", "")) in ["c", "m"], "amerique": float(l.lon) < amerique,
-			"siege": not Sieges.siege(monde, id).is_empty(), "blocus": false,
-			"marche": 0, "port_amenage": 0, "greniers": false})
+			"siege": not Sieges.siege(monde, id).is_empty(),
+			"blocus": bool(l.get("port", false)) and MerOrdres.bloque(monde, id),
+			"marche": Batiments.niveau(monde, id, "marche"), "port_amenage": Batiments.niveau(monde, id, "port"),
+			"greniers": Batiments.niveau(monde, id, "greniers") > 0})
 	return liste
 
 static func _lieux_des_marches(monde) -> Dictionary:
@@ -350,21 +401,360 @@ static func _liaisons(jour: int) -> Array:
 		_liaisons_saison[saison] = liste
 	return _liaisons_saison[saison]
 
-# Faim des villes (bloc 173) : +1 par mois de manque de grains ou de siège, −2 sinon,
-# de 0 à 6 ; une couronne compte en disette ses villes d'Europe qui ont faim.
-static func _faim(monde, R: Dictionary) -> void:
+# ---- Branchement : trésor royal et provinces (couronne_tresor.gd) ----
+
+static func _compte(monde, p: String) -> Dictionary:
+	var t: Dictionary = monde.etat["couronne"].get_or_add("tresor", {})
+	if not t.has(p):
+		t[p] = {"dette": {}, "local": {}}
+	return t[p]
+
+# Échéance de l'emprunt à la clôture : prise sur le trésor, l'impayé est reporté.
+static func _echeance(monde, p: String, m: int) -> void:
+	var c = monde.etat["couronne"].get("tresor", {}).get(p)
+	if not c is Dictionary or c.get("dette", {}).is_empty():
+		return
+	var r := Tresor.echeance(c.dette, m, Economie.caisse(monde, p))
+	if r.verse > 0:
+		Economie.payer(monde, p, r.verse)
+	c.dette = r.dette
+	if r.avis != "":
+		_avis(monde, p, r.avis)
+
+# Le trésor de la couronne pour l'écran : recettes et charges du mois, dette,
+# emprunts proposés, projection sur douze mois.
+static func comptes_du_tresor(monde, p: String) -> Dictionary:
+	var b := Economie.budget(monde, p)
+	var c = monde.etat["couronne"].get("tresor", {}).get(p, {})
+	var dette: Dictionary = c.get("dette", {}) if c is Dictionary else {}
+	var recettes := float(b.recettes)
+	var charges := float(b.depenses)
+	return {"recettes": recettes, "charges": charges, "dette": dette, "emprunts": Tresor.emprunts(recettes),
+		"projection": Tresor.projection(Economie.caisse(monde, p), recettes, charges, dette, mois(monde))}
+
+# Réglages d'une ville par sa couronne ({} sinon) : {taux, reforme, commerce}.
+static func profil_local(monde, lieu: String) -> Dictionary:
+	var p := Economie.maitre(monde, lieu)
+	var c = monde.etat["couronne"].get("tresor", {}).get(p)
+	return c.local.get(lieu, {}) if c is Dictionary and c.has("local") else {}
+
+static func _ville_active(monde, lieu: String) -> bool:
+	var MerOrdres = monde.DOMAINES["mer"].Ordres
+	return Sieges.siege(monde, lieu).is_empty() and not MerOrdres.bloque(monde, lieu) and not MerOrdres.pille(monde, lieu)
+
+# Actes du trésor : action court, long ou solder ; taux ou commerce avec un lieu.
+static func refus_acte_du_tresor(monde, p: String, action: String, lieu := "") -> String:
+	return _acte_du_tresor(monde, p, action, lieu, false)
+
+static func signer_acte_du_tresor(monde, p: String, action: String, lieu := "") -> String:
+	return _acte_du_tresor(monde, p, action, lieu, true)
+
+static func _acte_du_tresor(monde, p: String, action: String, lieu: String, faire: bool) -> String:
+	if not p in Tresor.COURONNES:
+		return Tresor.TEXTES.refus_inconnue
+	var caisse := Economie.caisse(monde, p)
+	var m := mois(monde)
+	var r: Dictionary
+	var dette: Dictionary = monde.etat["couronne"].get("tresor", {}).get(p, {}).get("dette", {})
+	if action == "solder":
+		r = Tresor.solder(dette, caisse)
+	elif action in ["court", "long"]:
+		r = Tresor.emprunter(dette, action, float(Economie.budget(monde, p).recettes), m, caisse)
+	elif action in ["taux", "commerce"]:
+		if Economie.maitre(monde, lieu) != p or not _est_civile(lieu):
+			return Tresor.TEXTES.refus_inconnue
+		if action == "commerce" and (not lieu in _ids_des_villes() or marches(monde).get("chantiers", {}).has(lieu)):
+			return Tresor.TEXTES.refus_specialite
+		r = Tresor.signer_local(profil_local(monde, lieu), action, m, caisse, _ville_active(monde, lieu))
+	else:
+		return Tresor.TEXTES.refus_inconnue
+	if r.refus != "" or not faire:
+		return r.refus
+	var c := _compte(monde, p)
+	if action == "solder":
+		c.dette = {}
+	elif r.has("dette"):
+		c.dette = r.dette
+	if r.has("profil"):
+		c.local[lieu] = r.profil
+	var ecart: float = r.tresor - caisse
+	if ecart > 0.0:
+		Economie.encaisser(monde, p, ecart)
+	elif ecart < 0.0:
+		Economie.payer(monde, p, -ecart)
+	return ""
+
+# ---- Branchement : maison et fronde (couronne_maison.gd) ----
+
+# La couronne garante tient encore : alliée ou liée par un traité, sans guerre, et
+# toujours maîtresse de villes (ancien union()).
+static func _garantie_tenue(monde, p: String, b: String) -> bool:
+	if b == "" or b == p or not ROYAUMES.has(b):
+		return false
+	var d: Dictionary = monde.etat["diplomatie"]
+	if Diplomatie.relation(d, p, b) == "guerre" or Carte.lieux_de(monde, b).is_empty():
+		return false
+	return Diplomatie.relation(d, p, b) == "allie" or Diplomatie.Cours.traite(d, p, b) != null
+
+# Les couronnes qui peuvent garantir la succession de p (rubrique Succession).
+static func partenaires(monde, p: String) -> Array:
+	return ROYAUMES.keys().filter(func(b): return _garantie_tenue(monde, p, b))
+
+static func _noms_des_couronnes() -> Dictionary:
+	var n := {}
+	var d: Dictionary = Donnees.lire("puissances").puissances
+	for p in ROYAUMES:
+		n[p] = String(d.get(p, {}).get("nom", p))
+	return n
+
+# Avis et souvenirs rendus par une règle de la maison.
+static func _suites(monde, p: String, r: Dictionary) -> void:
+	for t in r.get("notes", []):
+		_avis(monde, p, t)
+	for s in r.get("souvenirs", []):
+		Diplomatie.Cours.souvenir(monde.etat["diplomatie"], s[0], s[1], s[2], s[3], s[4], s[5])
+
+# Les villes d'Europe de la couronne pour la fronde : rang, siège, capitale, et
+# « tenue » si une armée de campagne à l'arrêt y stationne (ancien mobilisation()).
+# commun : ce que _fronde_commune rend, calculé une fois pour toutes les couronnes du mois.
+static func _villes_de_la_fronde(monde, p: String, commun := {}) -> Array:
+	if commun.is_empty():
+		commun = _fronde_commune(monde)
+	var tenues: Dictionary = commun.tenues.get(p, {})
+	var capitale := String(Donnees.lire("puissances").puissances.get(p, {}).get("capitale", ""))
+	var liste := []
+	for v in commun.villes.get(p, []):
+		liste.append({"id": v.id, "nom": v.nom, "taille": v.taille, "i": v.i, "siege": v.siege,
+			"capitale": v.id == capitale, "tenue": tenues.has(v.id)})
+	return liste
+
+# Lieux où stationne une armée de campagne à l'arrêt, par camp, et villes des couronnes.
+static func _fronde_commune(monde) -> Dictionary:
+	var tenues := {}
+	var M = monde.DOMAINES["marche"]
+	for id in Troupes.armees(monde):
+		var a: Dictionary = Troupes.armee(monde, id)
+		if ROYAUMES.has(a.camp) and not a.get("place", false) and not M.en_marche(monde, id):
+			tenues.get_or_add(a.camp, {})[M.lieu(monde, id)] = true
+	return {"tenues": tenues, "villes": _villes_des_couronnes(monde, {})}
+
+# Actes de maison et de renseignements pour la couronne de p (rubriques maison, agents).
+static func actes_de_la_maison(monde, p: String, page: String, id := "") -> Array:
+	return Maison.actes(royaume(monde, p), page, id, mois(monde), Economie.caisse(monde, p), p,
+		_garantie_tenue(monde, p, id), _noms_des_couronnes())
+
+static func refus_acte_de_la_maison(monde, p: String, page: String, id: String, action: String) -> String:
+	if royaume(monde, p).is_empty():
+		return Maison.TEXTES.refus_inconnue
+	return Maison.signer(royaume(monde, p), page, id, action, mois(monde), Economie.caisse(monde, p), p,
+		_garantie_tenue(monde, p, id), _noms_des_couronnes()).refus
+
+# Signe un acte de la maison ou des renseignements : "" ou le refus.
+static func signer_acte_de_la_maison(monde, p: String, page: String, id: String, action: String) -> String:
+	if royaume(monde, p).is_empty():
+		return Maison.TEXTES.refus_inconnue
+	var caisse := Economie.caisse(monde, p)
+	var r := Maison.signer(royaume(monde, p), page, id, action, mois(monde), caisse, p,
+		_garantie_tenue(monde, p, id), _noms_des_couronnes())
+	if r.refus != "":
+		return r.refus
+	monde.etat["couronne"]["royaumes"][p] = r.royaume
+	Economie.payer(monde, p, caisse - r.tresor)
+	_suites(monde, p, r)
+	return ""
+
+# L'ordinateur : renseignements puis maison, comme l'ancien ia().
+static func _ia_maison(monde, p: String) -> void:
+	for etape in 2:
+		var c := Maison.choix_ia(royaume(monde, p), mois(monde), Economie.caisse(monde, p), etape)
+		if not c.is_empty():
+			signer_acte_de_la_maison(monde, p, c[0], c[2], c[1])
+
+# ---- Branchement : habitants des provinces (couronne_provinces.gd) ----
+
+# Clôture des villes de chaque couronne, après les marchés : faim (manque de grains
+# au marché du mois ou siège), fièvre, décès, départs vers le refuge. Le registre
+# devient monde.etat.couronne.villes ; faim et disettes en sont tirées pour les
+# autres lectures. Une fiche d'une ville passée hors des couronnes reste au registre.
+# Les villes d'Amérique (contestation) relèvent de possessions.gd.
+static func _habitants(monde, R: Dictionary, m: int) -> void:
 	var e: Dictionary = monde.etat["couronne"]
-	var faim: Dictionary = e.get("faim", {})
-	var nouvelle := {}
+	var groupes := _villes_des_couronnes(monde, R)
+	var registre: Dictionary = e.get("villes", {})
+	var villes := registre.duplicate()
+	var faim := {}
 	var disettes := {}
-	for v in R.villes.values():
-		var manque: bool = v.sousSiege or v.manque[0] > 0
-		var f := clampi(int(faim.get(v.id, 0)) + (1 if manque else -2), 0, 6)
-		if f > 0:
-			nouvelle[v.id] = f
-			disettes[v.side] = int(disettes.get(v.side, 0)) + 1
-	e["faim"] = nouvelle
+	for p in ROYAUMES:
+		var x: Dictionary = e["royaumes"][p]
+		var h := Provinces.habitants(x, groupes.get(p, []), registre, m)
+		if h.note != "":
+			_avis(monde, p, h.note)
+		for id in h.villes:
+			villes[id] = h.villes[id]
+			if h.villes[id].faim > 0:
+				faim[id] = h.villes[id].faim
+		disettes[p] = x.disettes
+	e["villes"] = villes
+	e["faim"] = faim
 	e["disettes"] = disettes
+
+# Les villes d'Europe de chaque couronne, dans l'ordre fixe des lieux : {id, nom,
+# taille, port, i (rang parmi les lieux de lieux.json, comme l'ancien jeu), manque,
+# siege, maitre}.
+static func _villes_des_couronnes(monde, R: Dictionary) -> Dictionary:
+	var groupes := {}
+	for c in _ids_civils():
+		var id: String = c[0]
+		var p := Economie.maitre(monde, id)
+		if not ROYAUMES.has(p):
+			continue
+		var l := Carte.lieu(id)
+		var siege := not Sieges.siege(monde, id).is_empty()
+		var rv = R.get("villes", {}).get(id)
+		groupes.get_or_add(p, []).append({"id": id, "nom": String(l.get("nom", id)), "taille": int(l.get("taille", 0)),
+			"port": bool(l.get("port", false)), "i": c[1], "siege": siege, "maitre": p,
+			"manque": siege or (rv is Dictionary and rv.get("side") == p and int(rv.manque[0]) > 0)})
+	return groupes
+
+static var _civils_cache: Array = []
+
+# Les villes d'Europe de lieux.json qui ont des habitants (ni village amérindien, ni
+# colonie fondée), avec leur rang parmi tous les lieux de lieux.json : [[lieu, rang]].
+static func _ids_civils() -> Array:
+	if _civils_cache.is_empty():
+		var amerique := float(Donnees.lire("marchandises").get("longitude_des_ameriques", -25.0))
+		var rang := 0
+		for id in Carte.ids():
+			var l := Carte.lieu(id)
+			if l.origine != "lieux":
+				continue
+			if not String(l.get("genre", "")) in ["n", "c", "m"] and float(l.lon) >= amerique:
+				_civils_cache.append([id, rang])
+			rang += 1
+	return _civils_cache
+
+static func _est_civile(lieu: String) -> bool:
+	return _ids_civils().any(func(c): return c[0] == lieu)
+
+# Fiche civile d'une ville tenue par une couronne ({} sinon), lue par l'affichage.
+static func fiche_de_ville(monde, lieu: String) -> Dictionary:
+	var z = monde.etat["couronne"].get("villes", {}).get(lieu)
+	return z if z is Dictionary and z.get("maitre", "") == Economie.maitre(monde, lieu) else {}
+
+# Les actes d'une ville d'Europe pour sa couronne (rubrique Provinces).
+static func actes_de_ville(monde, lieu: String) -> Array:
+	var v := _ville_civile(monde, lieu)
+	if v.is_empty():
+		return []
+	var p: String = v.maitre
+	return Provinces.actes(royaume(monde, p), _fiche_ou_neuve(monde, v), v, v.page, mois(monde), Economie.caisse(monde, p))
+
+# Refus d'un acte de ville ("" s'il passe), sans rien changer.
+static func refus_acte_de_ville(monde, lieu: String, action: String) -> String:
+	var v := _ville_civile(monde, lieu)
+	if v.is_empty():
+		return Provinces.TEXTES.refus_inconnue
+	var p: String = v.maitre
+	return Provinces.signer(royaume(monde, p), _fiche_ou_neuve(monde, v), v, v.page, action, mois(monde),
+		Economie.caisse(monde, p)).refus
+
+# Signe un acte de ville : "" ou le refus de la règle.
+static func signer_acte_de_ville(monde, lieu: String, action: String) -> String:
+	var v := _ville_civile(monde, lieu)
+	if v.is_empty():
+		return Provinces.TEXTES.refus_inconnue
+	var p: String = v.maitre
+	var caisse := Economie.caisse(monde, p)
+	var r := Provinces.signer(royaume(monde, p), _fiche_ou_neuve(monde, v), v, v.page, action, mois(monde), caisse)
+	if r.refus != "":
+		return r.refus
+	var e: Dictionary = monde.etat["couronne"]
+	e["royaumes"][p] = r.royaume
+	e["villes"][lieu] = r.fiche
+	Economie.payer(monde, p, caisse - r.tresor)
+	return ""
+
+# Une couronne de l'ordinateur (ancien ia(), bloc 173) : au-delà de 60 or, des soupes
+# pour sa première ville affamée (faim 2 ou plus).
+static func _ia_des_villes(monde, p: String) -> void:
+	if Economie.caisse(monde, p) <= 60:
+		return
+	var villes: Dictionary = monde.etat["couronne"].get("villes", {})
+	for c in _ids_civils():
+		var z = villes.get(c[0])
+		if z is Dictionary and z.get("maitre", "") == p and int(z.faim) >= 2:
+			signer_acte_de_ville(monde, c[0], "ble")
+			return
+
+static func _ville_civile(monde, lieu: String) -> Dictionary:
+	var p := Economie.maitre(monde, lieu)
+	if not ROYAUMES.has(p) or not _est_civile(lieu):
+		return {}
+	return {"id": lieu, "maitre": p, "taille": int(Carte.lieu(lieu).get("taille", 0)),
+		"siege": not Sieges.siege(monde, lieu).is_empty(), "page": "province"}
+
+# ---- Branchement : bâtiments des villes (couronne_batiments.gd) ----
+
+# Chantiers achevés rangés dans les niveaux, avec leur avis ; ceux d'une ville prise
+# sont abandonnés (ancien ecoDaily).
+static func _achever_batiments(monde) -> void:
+	var e := Batiments._etat(monde)
+	var maitres := {}
+	for lieu in e.travaux:
+		maitres[lieu] = Economie.maitre(monde, lieu)
+	for f in Batiments.achever(e, floori(Temps.jour(monde)), maitres):
+		_avis(monde, f[0], Batiments.TEXTES.acheve % [Batiments.TEXTES.noms[f[2]],
+			Batiments.TEXTES.niveau % f[3] if f[3] > 1 else "", String(Carte.lieu(f[1]).get("nom", f[1]))])
+
+static func offres_de_batiments(monde, p: String, lieu: String) -> Array:
+	return Batiments.offres(monde.etat["couronne"], lieu, p, Economie.maitre(monde, lieu),
+		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
+
+static func chantier_de_batiment(monde, lieu: String) -> Dictionary:
+	return Batiments.chantier(monde.etat["couronne"], lieu, floori(Temps.jour(monde)), Economie.maitre(monde, lieu))
+
+static func refus_batir(monde, p: String, lieu: String, k: String) -> String:
+	if Carte.lieu(lieu).is_empty():
+		return Batiments.TEXTES.refus_lieu
+	return Batiments.refus_de(monde.etat["couronne"], lieu, k, p, Economie.maitre(monde, lieu),
+		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
+
+# Ouvre un chantier payé sur la caisse : "" ou le refus.
+static func batir(monde, p: String, lieu: String, k: String) -> String:
+	var r := refus_batir(monde, p, lieu, k)
+	if r != "":
+		return r
+	_achever_batiments(monde)   # un chantier achevé ce mois garde son avis
+	Economie.payer(monde, p, Batiments.commencer(Batiments._etat(monde), lieu, k, p, floori(Temps.jour(monde))))
+	return ""
+
+# L'IA riche agrandit le marché d'une de ses villes, sans chantier (ancien ecoMonthly :
+# quatre fois sur dix, marché ou remparts à pile ou face, la ville au hasard ; ici le
+# marché un mois sur cinq, la ville par le rang, les remparts n'étant pas portés).
+static func _ia_batiments(monde, p: String, m: int) -> void:
+	if Economie.caisse(monde, p) <= Batiments.IA_RESERVE or (m + p.length()) % 5 != 0:
+		return
+	var villes := Carte.lieux_de(monde, p).filter(func(id): return _est_civile(id) and int(Carte.lieu(id).get("taille", 0)) >= 1)
+	if villes.is_empty():
+		return
+	var id: String = villes[(m * 7) % villes.size()]
+	var e := Batiments._etat(monde)
+	var l := Batiments.niveau_de(e, id, "marche", floori(Temps.jour(monde)), p)
+	if l >= int(Batiments.BATIMENTS.marche.max):
+		return
+	Economie.payer(monde, p, Batiments.BATIMENTS.marche.cout[l])
+	var b: Dictionary = e.batiments.get_or_add(id, {})
+	b["marche"] = int(b.get("marche", 0)) + 1
+
+static func _fiche_ou_neuve(monde, v: Dictionary) -> Dictionary:
+	return Provinces.fiche(monde.etat["couronne"].get("villes", {}).get(v.id), v.taille, v.maitre)
+
+# Un avis au registre du Conseil (le plus récent en tête, AVIS_MAX au plus).
+static func _avis(monde, camp: String, texte: String) -> void:
+	var a: Array = monde.etat["couronne"].get_or_add("avis", [])
+	a.push_front({"jour": int(Temps.jour(monde)), "camp": camp, "texte": texte})
+	if a.size() > AVIS_MAX:
+		a.resize(AVIS_MAX)
 
 # ---- Constantes de la règle ----
 
@@ -478,6 +868,19 @@ static func creer(puissance: String, mois := 0) -> Dictionary:
 		"guerre_civile": false,
 		"disettes": 0,                  # villes en disette ce mois
 		"malades": 0,                   # villes en proie à la fièvre ce mois
+		"accueil": "",                  # ville refuge désignée ("" : automatique)
+		"flux": 0,                      # habitants déplacés vers le refuge ce mois
+		"pertes": 0,                    # décès de faim et de fièvre ce mois
+		"mandat": 1,                    # succession (couronne_maison.gd)
+		"candidat": "",                 # "", direct, cadet
+		"alliance": "",                 # couronne garante de la succession
+		"dot": 0,
+		"complot": 0,                   # fronde des ordres, 0 à 100
+		"meneur": 0,                    # ordre le plus hostile
+		"enquete": {},                  # {m, ordre, valeur} de la dernière enquête
+		"guerre": {},                   # {ordre, villes, force, fin} pendant une guerre civile
+		"treve": 0,                     # mois de fin de la trêve après une guerre civile
+		"choc": 0,                      # mois avant qu'une sécession ébranle encore la stabilité
 		"releve": mois + (48 if puissance in REPUBLIQUES else 96),
 	}
 

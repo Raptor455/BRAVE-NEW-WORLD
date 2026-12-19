@@ -52,6 +52,26 @@ func test_ecran_de_sully() -> void:
 	e.rafraichir()
 	verifier(_textes(e).contains("Ier corps · Bassompierre"), "Le second paraît")
 	e.choisir("regiments")
+	verifier(not _textes(e).contains("Glisser un régiment vers"), "Cibles cachées hors du glisser")
+	e.cibles_visibles = true
+	e.rafraichir()
+	# Glisser le premier régiment sur « → Ier corps » (commandement150.gd).
+	var cibles: Array = e._prevues.filter(func(l): return l is Array and l.size() > 5 and l[5].has("deposer"))
+	verifier(_textes(e).contains("Glisser un régiment vers"), "Cibles du glisser-déposer")
+	var vers_ier: Array = cibles.filter(func(l): return l[0].contains("Ier corps"))
+	verifier(not vers_ier.is_empty(), "Cible du Ier corps")
+	var pris := {"armee": e.armee, "regiment": 0}
+	if not vers_ier.is_empty():
+		verifier(vers_ier[0][5].accepte.call(pris), "Le Ier corps accepte le régiment")
+		verifier(not cibles[0][5].accepte.call(pris), "Son corps actuel le refuse")
+		vers_ier[0][5].deposer.call(pris)
+	egal(int(Troupes.armee(p.partie.monde, e.armee).regiments[0].get("corps", 0)), 1, "Régiment déposé au Ier corps :")
+	var fleche := InputEventKey.new()
+	fleche.keycode = KEY_RIGHT
+	fleche.pressed = true
+	e._unhandled_key_input(fleche)
+	egal(e.onglet, "officiers", "→ passe à la rubrique suivante :")
+	e.choisir("regiments")
 	e._ouvrir("regiment", 0)
 	e._ordre("service", {"armee": e.armee, "acte": "exercer", "regiment": 0})
 	e.rafraichir()

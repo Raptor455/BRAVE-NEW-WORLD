@@ -31,6 +31,7 @@ const DOMAINES := {
 	"commerce": preload("res://simulation/commerce.gd"),
 	"couronne": preload("res://simulation/couronne.gd"),
 	"compagnie": preload("res://simulation/compagnie.gd"),
+	"libres": preload("res://simulation/libres.gd"),
 	"camp": preload("res://simulation/camp.gd"),
 	"colonisation": preload("res://simulation/colonisation.gd"),
 	"nations": preload("res://simulation/nations.gd"),
@@ -39,6 +40,7 @@ const DOMAINES := {
 	"exploration": preload("res://simulation/exploration.gd"),
 	"bataille": preload("res://simulation/bataille.gd"),
 	"buts": preload("res://simulation/buts.gd"),
+	"quebec": preload("res://simulation/quebec.gd"),
 }
 
 var tick := 0              # pas de temps écoulés depuis le départ

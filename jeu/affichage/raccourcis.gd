@@ -13,6 +13,7 @@ const ENTREES := {
 	"menu": ["Partie", "F2", "ecran", "menu", ""],
 	"buts": ["Buts", "F3", "ecran", "buts", "« Journal et buts »"],
 	"depart": ["Départ", "F4", "ecran", "depart", ""],
+	"guide": ["Québec", "F6", "ecran", "guide", ""],
 	"registres": ["Registres", "F7", "ecran", "registres", "« Journal et buts »"],
 	"couronne": ["Couronne", "F8", "ecran", "couronne", "« Registres et Couronne »"],
 	"gouvernement": ["Gouvernement", "G", "ecran", "gouvernement", "« Gouvernement et marchés »"],
@@ -21,8 +22,8 @@ const ENTREES := {
 	"revue": ["État", "I", "ecran", "armees", "« Ordres d'armée »"],
 	"journal": ["Journal", "U", "ecran", "journal", "« Journal et buts »"],
 	"vivres": ["Vivres", "X", "ecran", "vivres", "« Gouvernement et marchés »"],
-	"compagnies": ["Compagnies", "C", "scene", "compagnies", "« Compagnie louée et passation »"],
-	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
+	"compagnies": ["Compagnies", "C", "scene", "compagnies", ""],
+	"atelier": ["Atelier", "T", "ecran", "atelier", "« Carrière du capitaine »"],
 	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
 	"etapes": ["Étapes", "E", "outil", "etapes", ""],
@@ -33,7 +34,7 @@ const ENTREES := {
 }
 
 const TOUCHES := {
-	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F7: "registres", KEY_F8: "couronne",
+	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F6: "guide", KEY_F7: "registres", KEY_F8: "couronne",
 	KEY_G: "gouvernement", KEY_D: "diplomatie", KEY_N: "armees", KEY_I: "revue",
 	KEY_U: "journal", KEY_X: "vivres", KEY_C: "compagnies", KEY_T: "atelier", KEY_W: "missions",
 	KEY_J: "atlas", KEY_E: "etapes", KEY_B: "batailles", KEY_K: "relief", KEY_R: "mesure",
@@ -69,8 +70,10 @@ static func chemin(cle: String, mode: String) -> String:
 # Vrai si l'entrée mène quelque part dans cette copie du jeu.
 static func disponible(cle: String, mode: String) -> bool:
 	var e := entree(cle)
-	if cle == "compagnies":
-		return mode == "compagnie"   # louer une compagnie en couronne : à venir
+	if cle == "compagnies":   # Contrats en capitaine, compagnies libres en couronne
+		return mode == "compagnie" or ResourceLoader.exists("res://affichage/ecrans/compagnies.tscn")
+	if cle == "atelier" and mode == "compagnie":
+		return false   # T du capitaine : sa carrière (FE-123), pas l'atelier de la couronne
 	return e[2] != "ecran" or ResourceLoader.exists(chemin(cle, mode))
 
 static func aide(cle: String, mode: String) -> String:

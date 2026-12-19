@@ -40,8 +40,7 @@ func test_case_du_conseil() -> void:
 
 func test_contrats_et_compagnies() -> void:
 	verifier(R.disponible("compagnies", "compagnie"), "C ouvre les contrats en capitaine")
-	verifier(not R.disponible("compagnies", "couronne"), "Louer une compagnie en couronne : à venir")
-	verifier(R.aide("compagnies", "couronne").contains("Compagnie louée"), "L'aide dit qui l'apporte")
+	verifier(R.disponible("compagnies", "couronne"), "C ouvre les compagnies libres en couronne")
 	egal(R.libelle("compagnies", "couronne"), "Compagnies · C", "C en couronne :")
 
 func test_barre_de_la_flotte() -> void:

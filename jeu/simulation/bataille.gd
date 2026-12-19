@@ -17,7 +17,8 @@ extends RefCounted
 # Quand la marche signale deux armées ennemies proches (Marche.rencontres), une
 # bataille s'ouvre en instance séparée : elle a son état et son pas, avance un
 # peu à chaque pas de campagne pendant que la campagne continue, puis rend ses
-# suites aux troupes. Les renforts en route viendront ensuite.
+# suites aux troupes. Les armées qui arrivent à portée la rejoignent en renfort
+# (bataille_chefs.gd) ; le champ vient de la carte (bataille_champ.gd).
 
 const R = preload("res://simulation/bataille_regles.gd")
 const Auto = preload("res://simulation/bataille_auto.gd")
@@ -34,6 +35,10 @@ const Generaux = preload("res://simulation/generaux.gd")
 const MarcheOrdres = preload("res://simulation/marche_ordres.gd")
 const Service = preload("res://simulation/service.gd")
 const TextesRepli = preload("res://simulation/bataille_textes.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
+const NationsRegles = preload("res://simulation/nations_regles.gd")
+const Chefs = preload("res://simulation/bataille_chefs.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -100,6 +105,7 @@ static func pas(monde) -> void:
 			if Marche.en_marche(monde, aid):
 				Marche.halte(monde, aid)
 		Ordres.relacher(inst, int(monde.tick))
+		_rejoindre(monde, inst)
 		if commandee(inst):
 			continue
 		if avancer(inst, PAS_PAR_TOUR):
@@ -239,51 +245,265 @@ static func engagee(monde, aid: String) -> bool:
 # surprise : rapport de force dû à l'embuscade ou à la marche de nuit (> 1 pour
 # l'attaquant), porté sur le moral de départ et l'attaque : ×√s pour l'un, ÷√s
 # pour l'autre (battleMods du bloc 044).
-static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0) -> Dictionary:
+# assaut : {lieu, k (défense ×murs), rempart (pertes ÷ sur le rempart), breche, echelles} pour l'assaut d'une place joué
+# sur le champ (bataille_murs.gd) ; la place est le lieu du défenseur.
+static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0, assaut: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
 	var lieu := Marche.dernier_lieu(monde, ids[1][0]) if not ids[1].is_empty() else ""
+	if assaut.has("lieu"):
+		lieu = String(assaut.lieu)
 	var pos := Marche.position(monde, ids[1][0]) if not ids[1].is_empty() else []
 	var l := Carte.lieu(lieu)
 	var pres := not pos.is_empty() and not l.is_empty() and Vector2(pos[0] - float(l.x), pos[1] - float(l.y)).length() < 4.0
 	var nature := nature_du_lieu(lieu)
-	var b := R.nouvelle(terrain if not terrain.is_empty() else terrain_du_champ(graine, nature), graine)
-	var regs := []             # [armée, [rangs des carrés], rang du régiment, type] pour chaque régiment
-	var engages := [0.0, 0.0]
+	# repère du champ : centré sur le défenseur, l'attaquant vient du sud
+	var centre := pos if not pos.is_empty() else ([float(l.x), float(l.y)] if not l.is_empty() else [])
+	var avant := _sens_de_l_attaque(monde, ids, centre)
+	var ter := terrain
+	var du_monde := terrain.is_empty() and not centre.is_empty()
+	if terrain.is_empty():
+		ter = terrain_du_champ(graine, nature)
+		if du_monde:
+			Champ.garnir(ter, centre, avant, graine, nature, not l.is_empty() and int(l.get("taille", 0)) >= 2 \
+				and Vector2(float(centre[0]) - float(l.x), float(centre[1]) - float(l.y)).length() < 2.0)
+	if not assaut.is_empty():
+		# la carte de la place prend le champ : ni cours d'eau ni marais
+		ter.erase("riviere")
+		ter.erase("marais")
+		ter["relief"] = true
+		Murs.batir(ter, int(l.get("taille", 0)), graine, float(assaut.get("rempart", assaut.k)), bool(assaut.get("breche", false)), bool(assaut.get("echelles", false)))
+	var b := R.nouvelle(ter, graine)
+	if du_monde:
+		b["vue"] = true
+		b["brume"] = _brume(monde, ter, l, graine)
+	var inst := {"jour": _jour(monde), "ids": [[], []], "plans": plans.duplicate(), "regs": [], "engages": [0.0, 0.0],
+		"n": 0, "b": b, "lieu": lieu, "nature": nature, "centre": centre, "avant": avant, "surprise": surprise,
+		"en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
+	if not assaut.is_empty():
+		inst["assaut"] = {"lieu": lieu, "k": float(assaut.k)}
+	var chefs := []
 	for camp in 2:
 		var liste := []
 		var riv := rivalite_du_camp(monde, ids[camp])
+		inst.riv = inst.get("riv", [1.0, 1.0])
+		inst.riv[camp] = riv
 		for aid in ids[camp]:
-			var rg: Array = Troupes.armee(monde, aid).get("regiments", [])
-			var mod := modificateurs(monde, aid, camp)
-			mod.a = float(mod.a) * riv
-			var cs := _camp(monde, [aid])
-			var etranger := lieu != "" and Troupes.maitre(monde, lieu) != cs
-			for k in rg.size():
-				liste.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k,
-					"mod": _mod_regiment(monde, mod, rg[k], cs, camp == 1, etranger)})
+			inst.ids[camp].append(aid)
+			var d := _distance(monde, aid, centre)
+			if du_monde and d > RENFORT_PRES and aid != ids[camp][0]:
+				_mettre_en_attente(monde, inst, aid, camp, d)
+				continue
+			liste.append_array(_regiments_de(monde, inst, aid, camp))
 		for p in deploiement(liste, camp):
-			var carres := R.regiment(b, camp, p.type, p.x, p.y)
 			var u: Dictionary = p.src
-			# un régiment incomplet : chaque carré garde sa part des hommes présents
-			var plein := float(Types.hommes_regiment(p.type))
-			var k := clampf(p.hommes / plein, 0.0, 1.0) if plein > 0.0 else 0.0
-			for i in carres:
-				b.carres[i].hommes *= k
-				b.carres[i].engages = b.carres[i].hommes
-				b.carres[i].recharge = R.hasard(b) * 1.5
-				var q := sqrt(surprise) if camp == 0 else 1.0 / sqrt(surprise)
-				b.carres[i].moral *= float(u.mod.m) * q
-				var md: Dictionary = u.mod.duplicate()
-				md.a = roundf(float(md.a) * q * 1000.0) / 1000.0
-				if float(md.cav) != 1.0 and Types.TYPES[p.type].genre in ["cav", "lcav"]:
-					md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
-				md.erase("cav")
-				b.carres[i]["mod"] = md
-			regs.append([u.armee, carres, u.k, p.type])
-			engages[camp] += p.hommes
+			var carres := _poser(b, camp, p.type, p.x, p.y, null, p.hommes, u.mod, surprise)
+			inst.regs.append([u.armee, carres, u.k, p.type, u.modele])   # modèle de l'atelier : son drapeau en bataille
+			inst.engages[camp] += p.hommes
+	if b.terrain.has("murs"):
+		Murs.poster(b)
+	if du_monde:
+		Chefs.installer(b, _generaux(monde, inst, inst.regs))
 	_sans_cache(b)
-	return {"jour": _jour(monde), "ids": ids.duplicate(true), "plans": plans.duplicate(), "regs": regs, "engages": engages,
-		"n": 0, "b": b, "lieu": lieu, "nature": nature, "en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
+	return inst
+
+# Un régiment posé sur le champ : chaque carré garde sa part des hommes présents,
+# le multiplicateur de son armée (u.mod) et la surprise (×√s pour le camp 0).
+static func _poser(b: Dictionary, camp: int, type: String, x: float, y: float, ang, hommes: float, mod: Dictionary, surprise: float) -> Array:
+	var carres := R.regiment(b, camp, type, x, y, ang)
+	var plein := float(Types.hommes_regiment(type))
+	var k := clampf(hommes / plein, 0.0, 1.0) if plein > 0.0 else 0.0
+	var q := sqrt(surprise) if camp == 0 else 1.0 / sqrt(surprise)
+	for i in carres:
+		var c: Dictionary = b.carres[i]
+		c.hommes *= k
+		c.engages = c.hommes
+		c.recharge = R.hasard(b) * 1.5
+		c.moral *= float(mod.m) * q
+		var md: Dictionary = mod.duplicate()
+		md.a = roundf(float(md.a) * q * 1000.0) / 1000.0
+		if float(md.get("cav", 1.0)) != 1.0 and Types.TYPES[type].genre in ["cav", "lcav"]:
+			md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
+		md.erase("cav")
+		c["mod"] = md
+	return carres
+
+# Régiments d'une armée prêts à poser : {type, hommes, armee, k, mod}.
+static func _regiments_de(monde, inst: Dictionary, aid: String, camp: int) -> Array:
+	var r := []
+	var rg: Array = Troupes.armee(monde, aid).get("regiments", [])
+	var mod := modificateurs(monde, aid, camp)
+	mod.a = float(mod.a) * float(inst.get("riv", [1.0, 1.0])[camp])
+	if camp == 1:
+		mod.d = roundf(float(mod.d) * lignes_du_siege(monde, inst, aid) * 1000.0) / 1000.0
+		if inst.has("assaut"):
+			# derrière les remparts : défense ×murs, moral +25 % (battleMods, bloc 044)
+			mod.d = roundf(float(mod.d) * float(inst.assaut.k) * 1000.0) / 1000.0
+			mod.m = roundf(float(mod.m) * Murs.MORAL * 1000.0) / 1000.0
+	var cs := _camp(monde, [aid])
+	var lieu := String(inst.get("lieu", ""))
+	var etranger := lieu != "" and Troupes.maitre(monde, lieu) != cs
+	for k in rg.size():
+		r.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k, "modele": str(rg[k].get("modele", "")),
+			"mod": _mod_regiment(monde, mod, rg[k], cs, camp == 1, etranger)})
+	return r
+
+# Généraux des armées présentes (chaîne de commandement) : le chef du camp est le
+# mieux étoilé (le premier à égalité).
+static func _generaux(monde, inst: Dictionary, regs: Array) -> Array:
+	var par := {}
+	var ordre := []
+	for reg in regs:
+		var aid := String(reg[0])
+		if not par.has(aid):
+			par[aid] = []
+			ordre.append(aid)
+		par[aid].append_array(reg[1])
+	var r := []
+	var meilleur := [-1, -1]
+	for aid in ordre:
+		var camp := 0 if aid in inst.ids[0] else 1
+		if bool(Troupes.armee(monde, aid).get("place", false)):
+			continue
+		var g := Generaux.chef_de(monde, aid)
+		if g.is_empty():
+			continue
+		var st := Generaux.etoiles(g)
+		r.append({"camp": camp, "carres": par[aid], "st": st, "chef": false, "nom": String(g.get("nom", "")), "gid": String(Troupes.armee(monde, aid).get("chef", ""))})
+		if meilleur[camp] < 0 or st > int(r[meilleur[camp]].st):
+			meilleur[camp] = r.size() - 1
+	for camp in 2:
+		if meilleur[camp] >= 0:
+			r[meilleur[camp]].chef = true
+	return r
+
+# Lignes de siège (battleMods du bloc 044) : des assiégeants attaqués par la
+# garnison sortie se défendent ×1,15 derrière leur contrevallation ; attaqués par
+# une armée de secours, ×1,2 derrière leur circonvallation.
+static func lignes_du_siege(monde, inst: Dictionary, aid: String) -> float:
+	var lieu := String(inst.get("lieu", ""))
+	if lieu == "" or not monde.DOMAINES.has("sieges"):
+		return 1.0
+	var s: Dictionary = monde.DOMAINES["sieges"].siege(monde, lieu)
+	if s.is_empty() or String(s.get("camp", "")) != _camp(monde, [aid]) or inst.ids[0].is_empty():
+		return 1.0
+	var tr: Dictionary = s.get("travaux", {})
+	var jour := _jour(monde)
+	var pret := func(k: String) -> bool: return tr.has(k) and int(tr[k]) <= jour
+	if String(Troupes.armee(monde, inst.ids[0][0]).get("sortie", "")) == lieu:
+		return 1.15 if pret.call("contrevallation") else 1.0
+	return 1.2 if pret.call("circonvallation") else 1.0
+
+# Part des guerriers amérindiens dans les hommes d'un camp (bonus des bois, bloc 145).
+static func part_guerriers(monde, ids_camp: Array) -> float:
+	var t := 0.0
+	var g := 0.0
+	for aid in ids_camp:
+		for u in Troupes.armee(monde, aid).get("regiments", []):
+			t += float(u.hommes)
+			if String(u.type) in ["guerriers", "tireurs"]:
+				g += float(u.hommes)
+	return g / t if t > 0.0 else 0.0
+
+# ---- Renforts (bloc 069 « Échelle des batailles », bloc 074) ----
+# Une armée de l'un des camps à moins de RENFORT_KM du champ le rejoint ; au-delà de
+# RENFORT_PRES km, elle entre par le bord qui fait face à sa position réelle,
+# 30 s + 45 s par km au-delà de 2,5 km plus tard (secondes de bataille).
+const RENFORT_KM := 10.0
+const RENFORT_PRES := 2.5
+
+static func _distance(monde, aid: String, centre: Array) -> float:
+	var p := Marche.position(monde, aid)
+	if p.is_empty() or centre.is_empty():
+		return 0.0
+	return Vector2(p[0] - centre[0], p[1] - centre[1]).length()
+
+static func _mettre_en_attente(monde, inst: Dictionary, aid: String, camp: int, d: float) -> void:
+	var b: Dictionary = inst.b
+	var regs := _regiments_de(monde, inst, aid, camp)
+	for rg in regs:
+		var md: Dictionary = rg.mod.duplicate()
+		if float(md.get("cav", 1.0)) != 1.0 and Types.TYPES.has(rg.type) and Types.TYPES[rg.type].genre in ["cav", "lcav"]:
+			md.a = roundf(float(md.a) * float(md.cav) * 1000.0) / 1000.0
+		md.erase("cav")
+		rg.mod = md
+		rg.erase("armee")
+	var p := Marche.position(monde, aid)
+	var f := Champ.vers_champ(p, inst.centre, inst.avant) if not p.is_empty() else [Champ.CX, R.HAUTEUR]
+	var a := Troupes.armee(monde, aid)
+	var g := {}
+	var gen := Generaux.chef_de(monde, aid)
+	if not gen.is_empty() and not bool(a.get("place", false)):
+		g = {"st": Generaux.etoiles(gen), "nom": String(gen.get("nom", "")), "gid": String(a.get("chef", ""))}
+	Chefs.attendre(b, camp, b.temps + roundf(30.0 + maxf(0.0, d - RENFORT_PRES) * 45.0), f[0], f[1], aid, String(a.get("nom", "")), regs, g)
+
+# Armées libres des deux camps qui arrivent à portée d'une bataille en cours.
+static func _rejoindre(monde, inst: Dictionary) -> void:
+	if inst.get("centre", []).is_empty() or not inst.b.get("vue", false):
+		return
+	var camps := [_camp(monde, inst.ids[0]), _camp(monde, inst.ids[1])]
+	var ids := Troupes.armees(monde).keys()
+	ids.sort()
+	for aid in ids:
+		var c := String(Troupes.armee(monde, aid).get("camp", ""))
+		var camp := camps.find(c)
+		if camp < 0 or not libre(monde, aid) or monde.DOMAINES["mer"].a_bord(monde, aid) != "" \
+				or bool(Troupes.armee(monde, aid).get("place", false)) \
+				or Troupes.armee(monde, aid).get("regiments", []).is_empty() \
+				or (monde.DOMAINES.has("colonisation") and monde.DOMAINES["colonisation"].sans_combat(monde, aid)):
+			continue
+		var d := _distance(monde, aid, inst.centre)
+		if d > RENFORT_KM:
+			continue
+		inst.ids[camp].append(aid)
+		if Marche.en_marche(monde, aid):
+			Marche.halte(monde, aid)
+		_mettre_en_attente(monde, inst, aid, camp, d)
+
+# Régiments entrés sur le champ depuis le dernier appel : reportés dans inst.regs.
+static func _relever_entres(inst: Dictionary) -> void:
+	var b: Dictionary = inst.b
+	var e: Array = b.get("entres", [])
+	if e.is_empty():
+		return
+	for reg in e:
+		inst.regs.append(reg)
+		var h := 0.0
+		for i in reg[1]:
+			h += float(b.carres[int(i)].engages)
+		inst.engages[int(b.carres[int(reg[1][0])].camp)] += h
+	b.entres = []
+
+# Armées restées en route à la fin : elles ne se sont pas battues.
+static func _retirer_absents(inst: Dictionary) -> void:
+	for r in inst.b.get("attente", []):
+		for camp in 2:
+			inst.ids[camp].erase(String(r.armee))
+	inst.b["attente"] = []
+
+# Sens de l'attaque sur la carte (km, unitaire) : de l'attaquant vers le défenseur ;
+# à défaut, l'attaquant vient du sud.
+static func _sens_de_l_attaque(monde, ids: Array, centre: Array) -> Array:
+	if not ids[0].is_empty() and not centre.is_empty():
+		var p := Marche.position(monde, ids[0][0])
+		if not p.is_empty():
+			var v := Vector2(centre[0] - p[0], centre[1] - p[1])
+			if v.length() > 0.05:
+				v = v.normalized()
+				return [v.x, v.y]
+	return [0.0, -1.0]
+
+# Brume du matin (bloc 071) : selon la saison vécue sur place (printemps 20 %,
+# été 6 %, automne 30 %, hiver 22 %), ×1,9 près d'un cours d'eau, ×1,4 sur la côte,
+# au plus 60 %. Tirée dans le hasard de la bataille (graine).
+static func _brume(monde, ter: Dictionary, l: Dictionary, graine: int) -> bool:
+	var s := Temps.saison_locale(Temps.saison(monde), float(l.get("lat", 45.0)))
+	var p: float = {"Printemps": 0.2, "Été": 0.06, "Automne": 0.3, "Hiver": 0.22}.get(s, 0.15)
+	if ter.has("riviere"):
+		p *= 1.9
+	elif bool(l.get("port", false)):
+		p *= 1.4
+	p = minf(0.6, p)
+	return Champ._hache(graine, 71) < p
 
 # Par régiment (bloc 044) : chevrons (+5 % d'attaque, +4 % de moral chacun, bloc 047)
 # et doctrine du camp (Service.modificateurs). Arrondi au millième.
@@ -434,10 +654,16 @@ static func avancer(inst: Dictionary, n: int) -> bool:
 			break
 		if int(inst.n) % 10 == 0:
 			for camp in 2:
-				if not Ordres.commande(inst, camp):
+				if Ordres.commande(inst, camp):
+					continue
+				if b.get("vue", false):
+					Auto.ordres_ia(b, camp, inst.plans[camp])     # plan de bataille (bloc 027)
+				else:
 					Auto.ordres(b, camp, inst.plans[camp], inst.n == 0)
 		Auto.P.pas(b, Auto.PAS)
 		inst.n = int(inst.n) + 1
+		if b.has("entres"):
+			_relever_entres(inst)
 	_sans_cache(b)
 	return b.fin != null or b.temps >= Auto.DUREE_MAX
 
@@ -514,8 +740,12 @@ static func chances(monde, inst: Dictionary) -> float:
 	var ids: Array = inst.get("ids", [[], []])
 	f[0] *= rivalite_du_camp(monde, ids[0]) * veterans(monde, ids[0])
 	f[1] *= rivalite_du_camp(monde, ids[1]) * veterans(monde, ids[1])
+	if inst.has("assaut"):
+		f[1] *= float(inst.assaut.k)     # derrière ses murs (la résolution d'un coup les compte aussi)
 	var s: float = f[0] * f[0] + f[1] * f[1]
 	var p: float = 0.5 if s <= 0.0 else f[0] * f[0] / s
+	# guerriers amérindiens sous les arbres et au marais (bonus_foret, bloc 145)
+	p = NationsRegles.bonus_foret(p, nat, part_guerriers(monde, ids[0]), part_guerriers(monde, ids[1]))
 	var k := facteur_difficulte(monde, inst)
 	if k != 1.0 and p > 0.0 and p < 1.0:
 		var r: float = p / (1.0 - p) * k
@@ -561,6 +791,7 @@ static func _un_seul_joueur(monde) -> bool:
 # Suites d'une bataille finie : hommes rendus régiment par régiment, moral, repos,
 # repli ou perte du vaincu, entrée au journal (rendue).
 static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue: String) -> Dictionary:
+	_retirer_absents(inst)
 	var ids: Array = inst.ids
 	# la bataille découvre les embuscades (applyResult, bloc 050)
 	for aid in ids[0] + ids[1]:
@@ -591,6 +822,14 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 	if vainqueur >= 0 and issue != "retraite":
 		Troupes.apres_bataille(monde, _restantes(monde, ids[vainqueur]), _restantes(monde, ids[1 - vainqueur]))
 		monde.DOMAINES["compagnie"].noter_bataille(monde, ids[vainqueur], ids[1 - vainqueur])  # faits d'armes
+	# chaîne de commandement : un général dont le carré est tombé est tué, celui
+	# dont le carré a fui est blessé (gf / gw du bloc 012)
+	var chefs := Chefs.bilan(inst.b)
+	for gid in chefs.tues:
+		if not Generaux.general(monde, gid).is_empty() and not Generaux.general(monde, gid).get("mort", false):
+			Generaux.tuer(monde, gid)
+	for gid in chefs.fuis:
+		Generaux.blesser(monde, gid)
 	# le vaincu (ou les deux, sans vainqueur) ne peut être rattrapé avant REPOS jours
 	var repos: Dictionary = monde.etat["bataille"].get("repos", {})
 	for camp in 2:
@@ -602,6 +841,9 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 	if vainqueur >= 0:
 		for aid in _restantes(monde, ids[1 - vainqueur]):
 			replis[aid] = _repli(monde, aid, issue == "retraite")
+	if inst.has("assaut") and monde.DOMAINES.has("sieges"):
+		# la garnison qui se retire rend la place
+		monde.DOMAINES["sieges"].apres_assaut(monde, String(inst.assaut.lieu), vainqueur == 0)
 	var retour := [0.0, 0.0]
 	for camp in 2:
 		for aid in ids[camp]:

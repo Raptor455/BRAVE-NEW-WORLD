@@ -38,12 +38,16 @@ func test_capitaine_ouvre_le_formulaire() -> void:
 	egal(pilote.mode, "compagnie", "Mode capitaine :")
 	egal(ouverts, ["gouvernement"], "Écran ouvert ensuite :")
 
-func test_quebec_grise() -> void:
-	var e = _ecran(Pilote.new(1607))
+func test_quebec_guide() -> void:
+	var pilote := Pilote.new(1607)
+	pilote.horloge.en_pause = true
+	var e = _ecran(pilote)
 	e.agir("mode:quebec")
-	egal(e.mode, "couronne", "Québec guidé reste fermé :")
-	verifier(e.message != "", "Un avis dit qui l'apporte")
-	e.free()
+	egal(e.mode, "quebec", "Québec guidé s'ouvre :")
+	e.agir("commencer")
+	egal(pilote.mode, "couronne", "Le joueur tient la France :")
+	verifier(pilote.partie.monde.etat.quebec.get("actif", false), "Partie guidée en cours")
+	verifier(pilote.partie.monde.tick > 0, "Un pas joué : Champlain a sa place")
 
 func test_nouvelle_partie_apres_confirmation() -> void:
 	var pilote := Pilote.new(1607)
