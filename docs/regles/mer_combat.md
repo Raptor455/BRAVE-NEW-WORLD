@@ -49,3 +49,29 @@ Les pirates attaquent leur proie, ou une flotte qui a moins de 0,7 de leur force
 Le vainqueur prend 60 % du butin des cales et 3 or par navire pris. Une bande réduite à moins de 3 navires
 est anéantie : tout son butin et 25 or de plus. Des pirates vainqueurs ajoutent à leurs cales 4 or par navire pris plus 10, et 6 par flûte et 3 par navire lourd pris.
 Un amiral corsaire touche 50 % d'or de plus.
+
+## Pirates de l'Atlantique (simulation/pirates.gd)
+
+Trois groupes du bloc 130, chacun avec un repaire tiré parmi cinq sites historiques : flibustiers des Antilles
+(la Tortue, l'île à Vache, Port Royal, la Providence, New Providence), forbans de Terre-Neuve (Harbour Grace,
+Ferryland, Plaisance, l'anse aux Meadows, cap Ray), corsaires de Salé (Salé, la Mamora, Larache, Agadir, Azemmour).
+Chaque repaire lâche une bande (deux après 300 jours), jamais l'hiver, au plus une tous les 90 jours :
+6 à 10 sloops, plus 2 par année de partie (6 au plus). Une bande rôde à moins de 320 km de son repaire,
+chasse une flotte chargée plus faible (moins de 0,7 de sa force), pille un port trois jours (4 + 3 × taille
+de la ville par jour), fuit une flotte de guerre plus forte (plus de 0,8 de sa force, à moins de 40 km),
+rentre l'hiver, chargée (45 or) ou affaiblie (moins de 5 sloops). Au repaire, elle verse son butin et se
+renforce (6 % par jour). La garnison du repaire monte de 1 (3 % par jour, 20 au plus).
+
+Une flotte à moins de 80 km voit les bandes et repère le repaire ; une bande suivie qui rentre le trahit.
+Un repaire connu se prend par une flotte d'au moins 6 navires de guerre au mouillage (défense : garnison et
+bandes au mouillage, × 1,3), ou brûle quand une armée de 2 régiments au moins débarque à moins de 25 km :
+butin du repaire + 40 or, bandes dispersées, mer sûre deux ans puis nouveau repaire ailleurs.
+
+Convois : une bande à moins de 60 km de la route prend un convoi 30 fois sur 100 (5 s'il est escorté d'au
+moins la moitié de ses navires), et en garde la moitié ; la flotte de l'argent n'est attaquée que par
+12 sloops ou plus, 4 fois sur 100. Le même tirage sert ensuite aux escadres ennemies, recalé.
+
+Écarts voulus : l'arrivée seule compte pour les convois (pas de marchands qui bougent), le butin d'un
+convoi est fixe (20 or), le pillage est pris dans la caisse du maître du port, les primes d'estime des
+nations voisines ne sont pas portées, un assaut manqué retire ses pertes de la garnison (la V250 y versait
+toute la défense). Les bandes bougent un pas sur deux, un sur huit loin de toute flotte en mer.
