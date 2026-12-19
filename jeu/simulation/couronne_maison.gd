@@ -60,7 +60,6 @@ const TEXTES := {
 	"assemblees": "Des assemblées clandestines se réunissent. Consultez les renseignements.",
 	"guerre": "Guerre civile · %s refusent l’impôt. Six mois pour rétablir la paix.",
 	"fin_conflit": "Le conflit intérieur prend fin. Douze mois de trêve.",
-	"secession": "%s proclame son indépendance. Le trésor et la garnison perdent la place.",
 	"delegation": "La délégation reçue ne menait pas la fronde.",
 	"enquete": "Enquête · %s %d", "enquete_texte": "%s · %d/100",
 	"guerre_source": "Guerre civile", "guerre_texte": "Soulèvement déclaré · %s",
@@ -189,8 +188,7 @@ static func _secession(x: Dictionary, m: int, v: Dictionary, r: Dictionary) -> v
 	if int(x.get("choc", 0)) <= m:
 		x.stabilite = borne(x.stabilite - 4)
 		x.choc = m + 3
-	r.perdue = v.id
-	r.notes.append(TEXTES.secession % String(v.get("nom", v.id)))
+	r.perdue = v.id   # couronne.gd la soulève (révolte de l'économie, qui en fait l'avis)
 
 # ---- 3. Renseignements ----
 

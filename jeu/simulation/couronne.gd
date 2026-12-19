@@ -71,12 +71,15 @@ static func verifier_donnees(monde) -> String:
 				e[cle] = {}
 		if not e.get("avis") is Array:
 			e["avis"] = []
-		# Champs ajoutés aux royaumes depuis : valeurs de départ.
+		# Champs ajoutés aux royaumes depuis : valeurs de départ. Une relève déjà passée
+		# (elle n'avançait pas avant la règle de succession) est reportée d'un an.
 		for p in ROYAUMES:
 			var neuf := creer(p, 0)
 			for k in neuf:
 				if not e.royaumes[p].has(k):
 					e.royaumes[p][k] = neuf[k]
+			if int(e.royaumes[p].releve) <= mois(monde):
+				e.royaumes[p].releve = mois(monde) + 12
 	return ""
 
 static func pas(monde) -> void:
@@ -153,10 +156,13 @@ static func cloture_du_mois(monde) -> void:
 	_regler_marches(monde, m)
 	for p in ROYAUMES:
 		var x: Dictionary = e["royaumes"][p]
-		var s := Maison.succession(x, m, p, _garantie_tenue(monde, p, x.alliance), _noms_des_couronnes())
-		_suites(monde, p, s)
-		if s.or > 0:
-			Economie.encaisser(monde, p, s.or)
+		# Une couronne sans ville n'a plus de maison ni de fronde (ancien clore()).
+		var vivante := not Carte.lieux_de(monde, p).is_empty()
+		if vivante:
+			var s := Maison.succession(x, m, p, _garantie_tenue(monde, p, x.alliance), _noms_des_couronnes())
+			_suites(monde, p, s)
+			if s.or > 0:
+				Economie.encaisser(monde, p, s.or)
 		x.disettes = int(e.get("disettes", {}).get(p, 0))
 		var b := budget(x)
 		if b.net > 0:
@@ -166,10 +172,12 @@ static func cloture_du_mois(monde) -> void:
 		e["budgets"][p] = b
 		_echeance(monde, p, m)
 		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
+		if not vivante:
+			continue
 		var f := Maison.intrigues(e["royaumes"][p], m, _villes_de_la_fronde(monde, p))
 		_suites(monde, p, f)
 		if f.perdue != "":
-			Economie._revolte(monde, f.perdue, p, String(Carte.lieu(f.perdue).get("nom", f.perdue)))
+			Economie.soulever(monde, f.perdue, p)
 		if maitre(monde, p) == IA:
 			_ia_maison(monde, p)
 			_ia_des_villes(monde, p)
@@ -214,11 +222,15 @@ static func projet_des_marches(monde, puissance: String, ordre := {}) -> Diction
 
 # Refus de l'ordre ({action: edit|priorite|batir, …}), "" s'il passe.
 static func refus_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	if ordre.get("action") == "batir" and profil_local(monde, String(ordre.get("id", ""))).get("commerce", false):
+		return Tresor.TEXTES.refus_specialite
 	return Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
 		Economie.caisse(monde, puissance), _lieux_des_marches(monde), ROYAUMES.keys()).refus
 
 # Signe l'ordre : nouveau registre ; un atelier se paie sur le trésor.
 static func decider_marche(monde, puissance: String, ordre: Dictionary) -> String:
+	if ordre.get("action") == "batir" and profil_local(monde, String(ordre.get("id", ""))).get("commerce", false):
+		return Tresor.TEXTES.refus_specialite
 	var caisse := Economie.caisse(monde, puissance)
 	var d := Marches.decider(marches(monde), puissance, ordre, mois(monde) * Temps.JOURS_PAR_MOIS,
 		caisse, _lieux_des_marches(monde), ROYAUMES.keys())
@@ -364,6 +376,8 @@ static func _acte_du_tresor(monde, p: String, action: String, lieu: String, fair
 	elif action in ["taux", "commerce"]:
 		if Economie.maitre(monde, lieu) != p or not _est_civile(lieu):
 			return Tresor.TEXTES.refus_inconnue
+		if action == "commerce" and (not lieu in _ids_des_villes() or marches(monde).get("chantiers", {}).has(lieu)):
+			return Tresor.TEXTES.refus_specialite
 		r = Tresor.signer_local(profil_local(monde, lieu), action, m, caisse, _ville_active(monde, lieu))
 	else:
 		return Tresor.TEXTES.refus_inconnue

@@ -196,6 +196,10 @@ static func cloture_du_mois(monde) -> void:
 # Sinon (ville de 1607 du même maître) elle chasse ses officiers : elle ne rapporte
 # rien pendant un mois et son ordre reste où il est. L'ancien jeu la rendait libre,
 # mais une ville sans maître n'existe pas encore sur la carte.
+# Une ville se soulève sur ordre d'un autre domaine (fin d'une guerre civile).
+static func soulever(monde, id: String, camp: String) -> void:
+	_revolte(monde, id, camp, String(Carte.lieu(id).get("nom", id)))
+
 static func _revolte(monde, id: String, m: String, nom: String) -> void:
 	var e: Dictionary = monde.etat["economie"]
 	_avis(monde, m, TEXTES["revolte"] % nom)

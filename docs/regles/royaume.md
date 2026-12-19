@@ -72,6 +72,8 @@ C'est la fronde des trois ordres, pas la couche « agents et ruses » retirée.
 
 ## Écarts avec l'ancien jeu
 
-- **Sécession** : une ville perdue à la fin d'une guerre civile chasse ses officiers (pas de revenu pendant un mois) ou revient à son maître de 1607, comme une révolte de l'économie. La carte n'a pas de maître « indépendant ».
+- **Sécession** : une ville perdue à la fin d'une guerre civile se soulève comme une révolte de l'économie (même avis) : elle chasse ses officiers (pas de revenu pendant un mois) ou revient à son maître de 1607. La carte n'a pas de maître « indépendant ».
+- **Trésor** : la projection ne compte pas encore les paiements des traités (subsides, remboursements) ; un impayé donne un avis mais ne met pas la partie en pause.
+- **Comptoir** : une seule spécialité par ville de marché, comptoir ou atelier (refus des deux côtés).
 - **Recrues** : l'ancien jeu ôtait ou ajoutait une recrue par dix habitants. Godot n'a pas encore de réservoir de recrues par ville : la règle rend ce nombre, que personne ne lit.
 - **Marchés** : les facteurs de besoin et de production selon les habitants (`Provinces.facteurs`) sont portés mais pas encore lus par `couronne_marches.gd`.

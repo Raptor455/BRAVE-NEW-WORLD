@@ -130,10 +130,10 @@ func test_complot_puis_guerre_civile() -> void:
 	verifier(x.guerre_civile and x.guerre.villes.size() == 3, "Trois villes refusent l'impôt")
 	verifier(not "paris" in x.guerre.villes, "Jamais la capitale")
 	var ville: String = x.guerre.villes[0]
-	var rebelle := Economie.ordre_cible(Economie._situation_ordre(p.monde, ville))
+	var rebelle := int(Economie._situation_ordre(p.monde, ville).get("penurie", 0))
 	egal(_ordre(p, "acte_de_la_maison", "j1", {"puissance": "fra", "page": "agents", "id": "", "action": "paix"}), "", "Paix générale :")
-	var apaisee := Economie.ordre_cible(Economie._situation_ordre(p.monde, ville))
-	verifier(apaisee - rebelle == 20 or rebelle == 0, "Ville rebelle : −20 à l'ordre visé (%d puis %d)" % [rebelle, apaisee])
+	var apaisee := int(Economie._situation_ordre(p.monde, ville).get("penurie", 0))
+	egal(rebelle - apaisee, 20, "Ville rebelle : −20 à l'ordre visé :")
 	x = Couronne.royaume(p.monde, "fra")
 	verifier(not x.guerre_civile and x.treve > 0, "Trêve après la paix")
 
@@ -179,3 +179,19 @@ func test_fiscalite_forte_a_lyon() -> void:
 		Couronne.Tresor.TEXTES.refus_reforme, "Une réforme par mois :")
 	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "commerce", "lieu": "lyon"}), "", "Comptoir à Lyon :")
 	verifier(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "taux", "lieu": "madrid"}) != "", "Pas à Madrid")
+
+func test_comptoir_ou_atelier() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "commerce", "lieu": "lyon"}), "", "Comptoir à Lyon :")
+	egal(Couronne.refus_marche(p.monde, "fra", {"action": "batir", "id": "lyon", "g": 0}),
+		Couronne.Tresor.TEXTES.refus_specialite, "Pas d'atelier en plus du comptoir :")
+
+func test_releve_passee_reportee_au_chargement() -> void:
+	var p := Partie.new(1)
+	_jusqu_a_la_cloture(p)
+	p.monde.etat.couronne.royaumes.fra.releve = 0
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(not r.has("refus"), "Reprise")
+	if not r.has("refus"):
+		egal(Couronne.royaume(r.partie.monde, "fra").releve, 13, "Relève reportée d'un an :")

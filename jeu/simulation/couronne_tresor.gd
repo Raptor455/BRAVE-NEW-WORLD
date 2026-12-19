@@ -36,6 +36,7 @@ const TEXTES := {
 	"refus_dette": "Un seul emprunt à la fois.", "refus_sans_dette": "Aucune dette.",
 	"refus_entravee": "Trésor insuffisant ou ville entravée.", "refus_commerce": "Comptoir déjà ouvert.",
 	"refus_inconnue": "Décision inconnue.",
+	"refus_specialite": "Une seule spécialité par ville de marché : comptoir ou atelier.",
 }
 
 static func arrondi(x: float) -> int:
