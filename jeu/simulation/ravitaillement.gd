@@ -194,6 +194,13 @@ static func recevoir(monde, id: String, rations: float) -> float:
 	f["vivres"] = float(f["vivres"]) + pris
 	return pris
 
+# Vivres déposés ailleurs (grenier du camp) : retirés des vivres portés.
+static func retirer(monde, id: String, rations: float) -> void:
+	if Troupes.armee(monde, id).is_empty() or rations <= 0.0:
+		return
+	var f := _fiche(monde, id)
+	f["vivres"] = maxf(0.0, float(f["vivres"]) - rations)
+
 # ---- Lu par les autres domaines et l'affichage ----
 
 static func vivres(monde, id: String) -> float:

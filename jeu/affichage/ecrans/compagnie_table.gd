@@ -51,6 +51,8 @@ const RUBRIQUES := [
 			"aide": "Monte avec les contrats remplis. Ouvre des postes d'officiers et de meilleures primes."},
 		{"cle": "faveur", "libelle": "Faveur des cours", "domaine": "diplomatie", "format": "par_pays",
 			"aide": "Faveur de chaque royaume : contrats remplis et services rendus, même sans contrat."},
+		{"cle": "carriere", "libelle": "Carrière du capitaine", "domaine": "compagnie", "format": "texte",
+			"aide": "Un point de talent tous les deux points d'expérience : un par an, d'autres par contrat rempli."},
 		{"cle": "faits", "libelle": "Faits d'armes", "domaine": "compagnie", "format": "texte",
 			"aide": "Batailles gagnées et perdues par la troupe, places prises en sa présence."},
 	]},
@@ -116,6 +118,11 @@ const T := {
 	"cible_perdue": "Cible perdue",
 	"trajet": "%d km · %d jours",
 	"rompre": "Rompre · −2 de renom",
+	"talent": "Apprendre : %s (%d / %d)",
+	"talent_gestion": "Gestion",
+	"talent_cour": "Cour",
+	"talent_gestion_aide": "Chaque rang retire 1 or à la solde de la semaine.",
+	"talent_cour_aide": "Chaque rang ajoute 2 or aux primes des contrats.",
 	"rompre_aide": "La prime revient à l'employeur ; les officiers perdent confiance.",
 	"confirmer": "Confirmer : rompre le contrat",
 	"dispersee": "Rallier les survivants",
@@ -234,6 +241,12 @@ static func actions(monde, joueur: String, rubrique: String) -> Array:
 					a.texte = T.marcher % (T.trajet % [roundi(float(ap.km)), ceili(float(ap.jours))])
 			l.append(a)
 			l.append(_action(monde, joueur, T.rompre, T.rompre_aide, "rompre_contrat", {}, T.confirmer))
+		"renom":
+			if int(Compagnie.fiche(monde, id).get("points", 0)) < 1:
+				return l
+			for k in Compagnie.TALENTS:
+				l.append(_action(monde, joueur, T.talent % [T["talent_" + k], Compagnie.talent(c, k), Compagnie.TALENT_MAX],
+					T["talent_" + k + "_aide"], "apprendre_talent", {"talent": k}))
 		"maison":
 			var m := Camp.maison(monde, id)
 			if m.is_empty():

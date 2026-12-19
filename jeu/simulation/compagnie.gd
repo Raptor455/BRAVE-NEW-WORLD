@@ -78,6 +78,11 @@ const TEXTES := {
 	"titre": "Titre local : %s",
 	"dette": "Dette : %d or avant le %s",
 	"navigation": "Navigation %d",
+	"carriere": "Expérience %d · %d point(s) à placer · Gestion %d · Cour %d · Navigation %d",
+	"point": "%s gagne %d point(s) de talent.",
+	"talent_inconnu": "Talent inconnu",
+	"sans_point": "Aucun point de talent à placer",
+	"talent_max": "Talent au plus haut (2)",
 	"titre_ble": "Convoi de grain vers %s",
 	"titre_garde": "Garde à %s",
 	"titre_liaison": "Auprès de %s",
@@ -209,6 +214,10 @@ static func pas(monde) -> void:
 
 static func _journee(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
+	# Un an de plus : un point d'expérience au capitaine (capitaines, bloc 191).
+	var nee := int(c.get("naissance", -AGE_CAPITAINE * ANNEE))
+	if jour > nee and (jour - nee) % ANNEE == 0:
+		_apprendre(monde, id, 1)
 	if dispersee(monde, id):
 		# Dispersée : le contrat échoue, le renom est perdu ; quelques fidèles attendent
 		# au lieu de levée que le joueur les rallie (bloc 233, relever / cfRally).
@@ -225,7 +234,7 @@ static func _paie(monde, id: String, jour: int) -> void:
 	var c := fiche(monde, id)
 	var avant := Economie.caisse(monde, id)
 	var r := Regles.paie({"jour": jour, "or": avant, "unites": [Troupes.effectif(monde, c.armee)],
-		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers})
+		"moral": Troupes.moral(monde, c.armee), "officiers": c.officiers, "gestion": talent(c, "gestion")})
 	_officiers(monde, id, r.officiers, jour)
 	Economie.payer(monde, id, avant - r.or)
 	if r.paye:
@@ -271,9 +280,7 @@ static func _regler(monde, id: String, ok: bool, raison: String) -> void:
 	c.renom = r.renom
 	c.appuis = r.appuis
 	c.accompli[j.cle] = r.accompli[j.cle]
-	var x := Regles.apprendre(c.experience, c.points, r.experience)
-	c.experience = x.experience
-	c.points = x.points
+	_apprendre(monde, id, r.experience)
 	_officiers(monde, id, r.officiers, int(Temps.jour(monde)))
 	if not j.prive:
 		Diplomatie.signaler_contrat(monde, id, j.pays, 1 if ok else -1)
@@ -310,7 +317,7 @@ static func offres(monde, id: String) -> Array:
 	var tresors := {}
 	for k in Diplomatie.COURONNES:
 		tresors[k] = Economie.caisse(monde, k)
-	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": 0,
+	var liste := Regles.offres_locales({"jour": int(Temps.jour(monde)), "renom": c.renom, "cour": talent(c, "cour"),
 		"secretaire": _a(c, "secretaire"), "accompli": c.accompli, "ville": ville, "voisins": voisins,
 		"generaux": generaux, "tresors": tresors})
 	for o in liste:
@@ -318,6 +325,42 @@ static func offres(monde, id: String) -> Array:
 			else String(Troupes.armee(monde, o.general).get("nom", o.general))
 		o["titre"] = TEXTES["titre_" + ("ble" if o.type == "blé" else o.type)] % cible
 	return liste
+
+# ---- Carrière du capitaine (bloc 191, capitaines) : expérience, points, talents ----
+
+# La navigation (talents.mer, origine « Aventurier colonial ») reste notée mais ne s'apprend
+# pas : sans flotte privée, elle n'a pas d'effet (docs/regles/compagnie.md).
+const TALENTS := ["gestion", "cour"]
+const TALENT_MAX := 2
+
+static func talent(c: Dictionary, k: String) -> int:
+	return int(c.get("talents", {}).get(k, 0))
+
+static func _apprendre(monde, id: String, gain: int) -> void:
+	var c := fiche(monde, id)
+	var avant := int(c.points)
+	var x := Regles.apprendre(int(c.experience), int(c.points), gain)
+	c.experience = x.experience
+	c.points = x.points
+	if int(c.points) > avant:
+		_noter(monde, id, TEXTES.point % [c.get("capitaine", CAPITAINE), int(c.points) - avant])
+
+static func refus_talent(monde, id: String, k: String) -> String:
+	var c := fiche(monde, id)
+	if not TALENTS.has(k):
+		return TEXTES.talent_inconnu
+	if int(c.points) < 1:
+		return TEXTES.sans_point
+	if talent(c, k) >= TALENT_MAX:
+		return TEXTES.talent_max
+	return ""
+
+static func apprendre_talent(monde, id: String, k: String) -> void:
+	var c := fiche(monde, id)
+	if not c.has("talents"):
+		c["talents"] = {}
+	c.talents[k] = talent(c, k) + 1
+	c.points = int(c.points) - 1
 
 static func _a(c: Dictionary, cle: String) -> bool:
 	return c.officiers.any(func(o): return o[0] == cle)
@@ -464,7 +507,8 @@ static func vue_compagnie(monde, id: String) -> Dictionary:
 		"offres": [] if not j.is_empty() else offres(monde, id).map(func(o): return {"id": o.cle,
 			"texte": TEXTES.offre % [o.titre, Regles.TEXTES.guilde if o.prive else Diplomatie.T.le(o.pays), o.prime, Temps.texte_date(o.fin)],
 			"aide": (TEXTES.service % o.reste) if o.reste > 0 else TEXTES.livrer}),
-		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers),
+		"solde": Regles.solde_hebdomadaire(Troupes.effectif(monde, c.armee), c.officiers, talent(c, "gestion")),
+		"carriere": TEXTES.carriere % [int(c.experience), int(c.points), talent(c, "gestion"), talent(c, "cour"), talent(c, "mer")],
 		"paie": Regles.JOURS_PAIE - jour % Regles.JOURS_PAIE,
 		"renom": c.renom,
 		"capitaine": TEXTES.capitaine % [c.get("capitaine", CAPITAINE), age_capitaine(monde, id)],

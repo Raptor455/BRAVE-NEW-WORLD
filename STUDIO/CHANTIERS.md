@@ -4,9 +4,10 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 
 | Chantier | Domaine et fichiers tenus | Branche | Qui | État |
 |---|---|---|---|---|
-| T10 · Compagnie louée et passation (parité V250) | `jeu/simulation/libres.gd`, `jeu/commandes/libres*`, `jeu/affichage/ecrans/compagnies.*`, `textes_libres.gd` | `claude/project-thread-ybcpit` | Claude | en cours |
+| T10 · Compagnie louée et passation (parité V250) | `jeu/simulation/libres.gd`, `jeu/commandes/libres*`, `jeu/affichage/ecrans/compagnies.*`, `textes_libres.gd` | `claude/project-thread-ybcpit` | Claude | fini |
 | T1 · Toutes les touches et la barre (parité V250) | `raccourcis.gd`, `panneau_armees.gd` (barre de flotte), `calques/86_prevision.gd`, `test_affichage_barre.gd` ; retouches dans `interface.gd`, `scene_partie.gd` (P1 fini, PR 209), `60_ordres.gd`, `ecrans/menu.gd`, `ecrans/armees.gd`, textes | `claude/project-thread-w245bd` | Claude | en cours |
 | P1 · Départ, mode pays, barres d'outils (parité V250) | `jeu/affichage/ecrans/depart.*`, `textes_depart.gd`, `simulation/depart.gd` ; tient `pilote.gd`, `interface.gd`, `scene_partie.gd`, `simulation/monde.gd`, `project.godot` pendant la vague Parité | `claude/project-thread-x7hkqw` | Claude | en cours |
+| T8 · Règles absentes du royaume (parité V250) | `jeu/simulation/couronne_provinces.gd`, `couronne_maison.gd`, `couronne_tresor.gd` (nouveaux), branchement dans `couronne.gd`, `jeu/commandes/couronne/`, cahier et références `royaume`, onglets du Gouvernement après G1 | `claude/project-thread-7c5qcy` | Claude | en cours |
 | B · Inventaire des mécaniques | `STUDIO/INVENTAIRE.md` | `claude/*` | Claude | à faire |
 | C · Données 1607 lisibles | `outils/donnees/`, `jeu/donnees/1607/` | `claude/*` | Claude | à faire |
 | D · Règles du socle : cahier et références | `docs/regles/`, `outils/regles/`, `jeu/tests/references/` (sauf `bataille*`) | `claude/*` | Claude | à faire |

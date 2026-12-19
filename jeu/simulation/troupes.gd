@@ -28,6 +28,7 @@ const Generaux = preload("res://simulation/generaux.gd")
 const EtatMajor = preload("res://simulation/etat_major.gd")
 const Service = preload("res://simulation/service.gd")
 const Garnison = preload("res://simulation/garnison.gd")
+const Atelier = preload("res://simulation/atelier.gd")
 
 const AVIS_MAX := 50
 
@@ -245,8 +246,14 @@ static func solde_impayee(monde, camp: String) -> void:
 
 # ---- Ordres (commandes/lever_regiment.gd, commandes/faire_un_exemple.gd) ----
 
-static func lancer_levee(monde, camp: String, lieu: String, type: String) -> void:
-	monde.etat["troupes"]["levees"][lieu] = {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+# Avec un modèle de l'atelier (commandes/lever_modele.gd), le délai suit son instruction
+# et le régiment paraît avec le modèle (tenue, drapeau) et son moral de départ.
+static func lancer_levee(monde, camp: String, lieu: String, type: String, modele := "") -> void:
+	var q := {"camp": camp, "type": type, "jours": Regles.type_de(type)["jours_de_levee"]}
+	if modele != "":
+		q["modele"] = modele
+		q["jours"] = Atelier.stats(Atelier.modele(monde, modele)).jours
+	monde.etat["troupes"]["levees"][lieu] = q
 
 # Prime aux mutins (payée par la commande) : +20 de moral, fin de la mutinerie.
 static func cout_prime(monde, id: String) -> int:
@@ -334,15 +341,22 @@ static func _levees_du_jour(monde) -> void:
 			_avis(monde, q["camp"], TEXTES["levee_perdue"] % nom_lieu)
 			continue
 		var regiment := {"type": q["type"], "hommes": float(Regles.type_de(q["type"])["hommes"])}
+		var moral_recrues := Regles.MORAL_DE_BASE
+		var nom_corps: String = Regles.type_de(q["type"])["nom"]
+		if q.has("modele"):
+			var m := Atelier.modele(monde, q["modele"])
+			regiment["modele"] = q["modele"]
+			moral_recrues = Atelier.stats(m).get("moral_depart", moral_recrues)
+			nom_corps = str(m.get("name", nom_corps))
 		var cible := _armee_sur_place(monde, q["camp"], lieu)
 		if cible == "":
-			cible = _creer(monde, q["camp"], TEXTES["recrues"] % nom_lieu, "", lieu, false, Regles.MORAL_DE_BASE, {})
+			cible = _creer(monde, q["camp"], TEXTES["recrues"] % nom_lieu, "", lieu, false, moral_recrues, {})
 		var a := armee(monde, cible)
-		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), Regles.MORAL_DE_BASE, regiment["hommes"])
+		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), moral_recrues, regiment["hommes"])
 		a["regiments"].append(regiment)
 		if not ordinateur(monde, q["camp"]):
 			Service.inscrire(monde, a, regiment, lieu)
-		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, Regles.type_de(q["type"])["nom"]])
+		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, nom_corps])
 
 # Première armée de campagne du camp levée ou partie de ce lieu (la marche dira plus tard où elle est).
 static func _armee_sur_place(monde, camp: String, lieu: String) -> String:

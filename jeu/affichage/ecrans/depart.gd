@@ -28,7 +28,9 @@ const BLEU := Color("0d2530")
 const ACTIF := Color("204756")
 const FOND := Color("102c3a")
 const MODES := ["couronne", "quebec", "capitaine"]
-const QUEBEC_PRET := false   # Québec guidé revient avec son chantier (Q1)
+const QUEBEC_PRET := true
+const VERT := Color("93d9b4")
+const TQ = preload("res://affichage/textes_quebec.gd").T
 
 var pilote                 # fourni par la scène avant l'ouverture
 var mode := "couronne"
@@ -100,6 +102,18 @@ func commencer() -> void:
 		return
 	if pilote.partie_engagee():
 		pilote.nouvelle_partie()
+	if mode == "quebec":
+		var rq: String = pilote.envoyer("quebec_commencer", {})
+		if rq == "":
+			pilote.partie.pas()   # Champlain prend sa place sur la carte, même en pause
+		if rq != "":
+			message = rq
+			queue_redraw()
+			return
+		fermer()
+		ouvrir.emit("guide")
+		pilote.set_meta("quebec_depart", true)   # le journal centre la carte sur Québec
+		return
 	var r: String = pilote.commencer("couronne" if mode == "couronne" else "compagnie", pays, difficulte)
 	if r != "":
 		message = r
@@ -200,6 +214,8 @@ func _draw() -> void:
 	draw_line(Vector2(626, 221), Vector2(626, 686), FILET)
 	if mode == "couronne":
 		couronnes()
+	elif mode == "quebec":
+		quebec_depart()
 	else:
 		compagnie()
 	filet(151, 710, 1296)
@@ -207,9 +223,64 @@ func _draw() -> void:
 		confirmation()
 		return
 	bouton(Rect2(151, 742, 236, 50), "retour", T.retour, false, 16)
-	var aide: String = T.aide_couronne if mode == "couronne" else T.aide_capitaine
+	var aide: String = T.aide_couronne if mode == "couronne" else TQ.aide_tab if mode == "quebec" else T.aide_capitaine
 	centre(787, 773, message if message != "" else aide, 697, 16, SAUMON if message != "" else PALE, "texte")
 	bouton(Rect2(1175, 742, 270, 50), "commencer", T.creer if mode == "capitaine" else T.commencer, true, 18)
+
+# Québec guidé, comme la V250 : les cinq étapes, le schéma du fleuve et l'accroche.
+func quebec_depart() -> void:
+	etapes_quebec(-1)
+	fleuve(-1)
+	mot(660, 460, TQ.date_depart, 744, 15, OR, "gras")
+	mot(659, 503, TQ.titre_depart, 773, 30, TEXTE, "titre")
+	paragraphe(660, 541, TQ.texte_depart, 755, 18)
+	filet(659, 597, 785)
+	paragraphe(660, 634, TQ.aide_depart, 755, 17)
+
+func etapes_quebec(etape: int) -> void:
+	mot(154, 241, TQ.cinq, 365, 15, OR, "gras")
+	if etape >= 0:
+		mot(485, 241, TQ.sur_cinq % mini(5, etape + 1), 96, 16, OR, "gras", HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in 5:
+		var y := 295 + 84 * i
+		var c := VERT if i < etape else OR if i == etape else PALE
+		if i == etape:
+			boite(Rect2(150, y - 33, 448, 78), ACTIF, BORD)
+		if i < 4:
+			draw_line(Vector2(188, y + 20), Vector2(188, y + 69), FILET)
+		draw_circle(Vector2(188, y + 4), 18, NUIT)
+		draw_arc(Vector2(188, y + 4), 18, 0, TAU, 40, c, 1.2, true)
+		centre(188, y + 10, "✓" if i < etape else str(i + 1), 32, 16, c)
+		mot(222, y, TQ.etapes[i], 361, 18, c if i <= etape else TEXTE, "gras")
+		mot(222, y + 26, TQ.sous_titres[i], 361, 16, PALE)
+
+# Carte schématique des étapes, indépendante du champ de vision (V250).
+func fleuve(etape: int) -> void:
+	boite(Rect2(656, 221, 788, 203), Color("254844"), BORD, 1)
+	var rive := PackedVector2Array([Vector2(657, 382), Vector2(761, 355), Vector2(813, 316), Vector2(861, 328), Vector2(928, 306),
+		Vector2(970, 313), Vector2(1090, 265), Vector2(1187, 261), Vector2(1233, 222), Vector2(1443, 222), Vector2(1443, 391),
+		Vector2(1371, 369), Vector2(1282, 379), Vector2(1216, 355), Vector2(1131, 338), Vector2(1040, 372), Vector2(903, 384),
+		Vector2(829, 352), Vector2(780, 386), Vector2(692, 423), Vector2(657, 423)])
+	draw_colored_polygon(rive, Color("163449"))
+	draw_polyline(rive.slice(0, 9), OR, 1.6, true)
+	draw_polyline(rive.slice(10), BORD, 1.5, true)
+	for i in 13:
+		var x := 1072 + (i * 63) % 354
+		var y := 305 + (i * 11) % 27
+		draw_line(Vector2(x, y), Vector2(x + 11, y - 3), Color("9baea958"), 1, true)
+	draw_dashed_line(Vector2(819, 333), Vector2(1216, 284), OR, 1.5, 6)
+	var places := [[813, 320], [935, 308], [1172, 261]]
+	for i in 3:
+		var pos := Vector2(places[i][0], places[i][1])
+		draw_circle(pos, 8, NUIT, true, -1, true)
+		draw_circle(pos, 5, OR, true, -1, true)
+		centre(pos.x, pos.y - 17, TQ.lieux[i], 126, 17, TEXTE, "titre")
+	draw_texture_rect(H.boussole(), Rect2(1332, 234, 82, 82), false)
+	mot(681, 250, TQ.schema[0], 265, 13, OR, "gras")
+	mot(829, 406, TQ.schema[1], 367, 15, PALE)
+	mot(1248, 344, TQ.schema[2], 176, 17, TEXTE, "titre")
+	if etape >= 2:
+		draw_texture_rect(H.signe("marine"), Rect2(1096, 294, 32, 32), false, VERT)
 
 func couronnes() -> void:
 	mot(154, 241, T.choisir, 360, 15, OR, "gras")
@@ -262,7 +333,8 @@ func choix_difficulte() -> void:
 
 func confirmation() -> void:
 	zones.clear()
-	var libelle: String = T.creer_capitaine if mode == "capitaine" else T.jouer % str(puissance(pays).get("nom", pays))
+	var libelle: String = T.creer_capitaine if mode == "capitaine" else TQ.commencer if mode == "quebec" \
+		else T.jouer % str(puissance(pays).get("nom", pays))
 	mot(154, 756, T.question, 745, 21, OR, "titre")
 	mot(154, 785, T.detail, 763, 16, PALE)
 	bouton(Rect2(950, 742, 179, 50), "retour", T.annuler, false, 16)

@@ -7,6 +7,9 @@ extends RefCounted
 # choc contre les piques, retranchements.
 
 const R = preload("res://simulation/bataille_regles.gd")
+const Champ = preload("res://simulation/bataille_champ.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
+const Chefs = preload("res://simulation/bataille_chefs.gd")
 
 const HER_T := 4.0
 const DIG_T := 38.0
@@ -16,6 +19,8 @@ const BORD_N := 20.0
 const BORD_S := R.HAUTEUR - 20.0
 
 static func pas(b: Dictionary, dt: float) -> void:
+	if b.has("attente"):
+		Chefs.entrer(b)
 	var cs: Array = b.carres
 	for u in cs:
 		if not u.mort and u.veut_carac and R.T(u).cavalerie and R.T(u).tir != null:
@@ -29,6 +34,11 @@ static func pas(b: Dictionary, dt: float) -> void:
 		u.contacts_avant = u.contacts.size()
 		u.contacts = []
 	_contacts(vifs)
+	var champ: bool = b.terrain.has("riviere") or not b.terrain.get("marais", []).is_empty() or b.terrain.has("murs")
+	var avant := {}
+	if champ:
+		for u in vifs:
+			avant[u.id] = [u.x, u.y]
 	for u in vifs:
 		var t := R.T(u)
 		if u.contacts_avant == 0 and not u.contacts.is_empty() and u.a_bouge and t.charge > 1.0 and not u.deroute:
@@ -36,6 +46,7 @@ static func pas(b: Dictionary, dt: float) -> void:
 			u.elan_k = t.charge if u.courait else 1.0 + (t.charge - 1.0) * 0.4
 		u.elan = maxf(0.0, u.elan - dt)
 		u.sous_feu = maxf(0.0, u.sous_feu - dt)
+	Champ.surprendre(b)
 	for u in vifs:
 		if not u.mort:
 			R.melee(b, u, dt)
@@ -85,6 +96,14 @@ static func pas(b: Dictionary, dt: float) -> void:
 		else:
 			restants.append(p)
 	b.projectiles = restants
+	if champ:
+		Champ.apres_pas(b, avant, dt)
+		if b.terrain.has("murs"):
+			Murs.apres_pas(b, avant, dt)
+	if b.get("vue", false):
+		Champ.voir(b, dt)
+	if not b.get("chefs", []).is_empty():
+		Chefs.pas(b, dt)
 	_fin(b)
 	R.separer(b)
 	if b.generale.active:
@@ -227,10 +246,72 @@ static func _marcher(b: Dictionary, u: Dictionary, dt: float) -> void:
 			return
 	var x0: float = u.x
 	var y0: float = u.y
+	if b.terrain.has("murs") and o != null and not u.deroute and _par_la_porte(b, u, t, dt):
+		Champ.ralentir(b, u, x0, y0)
+		return
+	if b.terrain.has("riviere") and o != null and _par_le_passage(b, u, t, dt):
+		Champ.ralentir(b, u, x0, y0)
+		return
 	_marcher_base(b, u, t, dt)
 	if t.foret and u.bouge and R.en_foret(b, u):
 		u.x = x0 + (u.x - x0) * 1.6
 		u.y = y0 + (u.y - y0) * 1.6
+	if b.terrain.has("relief"):
+		Champ.ralentir(b, u, x0, y0)
+
+# Le trajet droit coupe l'eau : marcher vers le passage (bloc 023, route). Le
+# détour est recalculé chaque seconde (toutes les 4 s pendant qu'on le suit).
+# Vrai si le pas a été fait ici.
+static func _par_le_passage(b: Dictionary, u: Dictionary, t: Dictionary, dt: float) -> bool:
+	var o: Dictionary = u.ordre
+	var tx: float
+	var ty: float
+	if o.type == "attaque":
+		var c: Dictionary = b.carres[o.cible]
+		if c.mort:
+			return false
+		tx = c.x
+		ty = c.y
+	else:
+		tx = o.x
+		ty = o.y
+	var w = u.get("detour")
+	if w == null or b.temps - float(u.get("detour_t", -99.0)) > (4.0 if w is Array and not w.is_empty() else 1.2):
+		w = Champ.detour(b, u, tx, ty)
+		u["detour"] = w
+		u["detour_t"] = b.temps
+	if w == null:
+		return false
+	if w.is_empty():
+		# aucun passage : on attend sur la rive
+		_arret(u)
+		return true
+	var p: Array = w[0]
+	if Vector2(p[0] - u.x, p[1] - u.y).length() < 18.0:
+		w.pop_front()
+		if w.is_empty():
+			u["detour"] = null
+			return false
+		p = w[0]
+	u.ordre = R.ordre_marche(p[0], p[1], null, o.get("course", false))
+	_marcher_base(b, u, t, dt)
+	u.ordre = o
+	return true
+
+# Le trajet droit coupe l'enceinte : marcher vers la porte ou la brèche.
+static func _par_la_porte(b: Dictionary, u: Dictionary, t: Dictionary, dt: float) -> bool:
+	var o: Dictionary = u.ordre
+	var tx: float = o.x if o.type != "attaque" else b.carres[o.cible].x
+	var ty: float = o.y if o.type != "attaque" else b.carres[o.cible].y
+	if o.type == "attaque" and b.carres[o.cible].mort:
+		return false
+	var p := Murs.par_la_porte(b, u, tx, ty)
+	if p.is_empty():
+		return false
+	u.ordre = R.ordre_marche(p[0], p[1], null, o.get("course", false))
+	_marcher_base(b, u, t, dt)
+	u.ordre = o
+	return true
 
 static func _marcher_base(b: Dictionary, u: Dictionary, t: Dictionary, dt: float) -> void:
 	u.bouge = false
@@ -434,6 +515,8 @@ static func _en_etat(b: Dictionary, camp: int) -> bool:
 static func _fin(b: Dictionary) -> void:
 	if b.fin != null:
 		return
+	if not b.get("attente", []).is_empty():
+		Chefs.entrer(b)     # un camp sans personne debout appelle ses renforts
 	var g: Dictionary = b.generale
 	if g.active and g.t > 0.0 and b.temps < g.t + POURSUITE:
 		var fuyards := false
@@ -491,7 +574,7 @@ static func _deroute_generale(b: Dictionary) -> void:
 			var o: Dictionary = e[1 - s]
 			if a.n == 0 or o.n == 0:
 				continue
-			if (a.f < FIN_F or a.f < FIN_FM and a.mo < FIN_M) and a.m < o.m * 1.15:
+			if (a.f < FIN_F or a.f < FIN_FM and a.mo < FIN_M) and a.m < o.m * 1.15 and not Chefs.en_route(b, s):
 				g.camp = s
 				g.t = b.temps
 				for u in b.carres:

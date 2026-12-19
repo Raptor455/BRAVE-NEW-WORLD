@@ -160,7 +160,8 @@ static func troncon(a: String, b: String) -> Dictionary:
 # Plus court chemin en km : {lieux: [a, …, b], km, troncons: [tronçons dans l'ordre]}.
 # {} si b est hors d'atteinte. Sans mer par défaut, comme l'ancien jeu.
 # Déterministe : à distance égale, le lieu d'identifiant le plus petit passe d'abord.
-static func chemin(a: String, b: String, par_mer := false) -> Dictionary:
+# « fermes » : tronçons à éviter (ponts coupés), clés « a|b » du plus petit au plus grand.
+static func chemin(a: String, b: String, par_mer := false, fermes := {}) -> Dictionary:
 	_construire()
 	if not _lieux.has(a) or not _lieux.has(b):
 		return {}
@@ -178,6 +179,8 @@ static func chemin(a: String, b: String, par_mer := false) -> Dictionary:
 		for k in _voisins.get(u, []):
 			var t: Dictionary = _troncons[k]
 			if t.type == "mer" and not par_mer:
+				continue
+			if not fermes.is_empty() and fermes.has(t.a + "|" + t.b if t.a < t.b else t.b + "|" + t.a):
 				continue
 			var v: String = t.b if t.a == u else t.a
 			var d: float = dist[u] + float(t.km)
