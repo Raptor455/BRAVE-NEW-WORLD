@@ -45,4 +45,7 @@ const T := {
 	"jours": "%d j",
 	"navires": {"vaisseau": ["vaisseau", "vaisseaux"], "galion": ["galion", "galions"], "fregate": ["frégate", "frégates"],
 		"sloop": ["sloop", "sloops"], "flute": ["flûte", "flûtes"]},
+	"convoi_en_mer": "%s   ·   %d %%",
+	"embarquement": "Embarquement · %d %%",
+	"debarquement": "Débarquement · %d %%",
 }
