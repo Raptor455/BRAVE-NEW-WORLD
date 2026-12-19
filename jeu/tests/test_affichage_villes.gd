@@ -65,9 +65,13 @@ func test_etablissement_fonde() -> void:
 	p.demarrer()
 	var monde = p.partie.monde
 	monde.etat["colonisation"]["etablissements"]["cv1"] = {"nom": "Québec", "x": 10.0, "y": 20.0, "camp": "fra",
-		"port": true, "palier": "village"}
+		"port": true, "palier": "village", "pop": 84}
 	var q: Array = Lieux.tous(monde).filter(func(n): return n.id == "cv1")
 	egal(q.size(), 1, "Établissement fondé sur la carte :")
+	egal(q[0].nom, "Québec · 84 hab.", "Population sur la plaque, comme les postes de l'ancien jeu :")
+	var avant := Lieux.revision(monde)
+	monde.etat["colonisation"]["etablissements"]["cv1"]["pop"] = 90
+	verifier(Lieux.revision(monde) != avant, "La plaque suit la population")
 	egal(Noms.seuil(q[0]), Noms.SEUIL_FONDE, "Seuil d'un village fondé :")
 	verifier(Noms.sur_plaque(q[0]), "Un village fondé a sa plaque")
 
