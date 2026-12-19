@@ -35,7 +35,8 @@ const REPAIRE_ABSENT := 720     # jours de mer sûre après un repaire brûlé
 const VU_JOURS := 40
 const RECALCUL := 10            # pas entre deux caps d'une bande en chasse
 const IA_KM := 60.0
-const TOUR := 2                 # pas entre deux mouvements des bandes             # l'ordinateur chasse les bandes plus faibles à cette distance
+const TOUR := 2                 # pas entre deux mouvements des bandes
+const LENT := 8                 # idem pour une bande loin de toute flotte en mer             # l'ordinateur chasse les bandes plus faibles à cette distance
 
 const GROUPES := {
 	"ant": {"nom": "flibustiers des Antilles", "court": "Flibustiers",
@@ -179,8 +180,20 @@ static func pas(monde) -> void:
 	if Temps.nouveau_jour(monde):
 		_journee(monde)
 	# Les bandes bougent et se heurtent aux flottes un pas sur deux (deux pas d'un coup) :
-	# 3,4 km par tour, moins que la portée d'une rencontre (5 km).
+	# 3,4 km par tour, moins que la portée d'une rencontre (5 km). Une bande qu'aucune flotte
+	# en mer ne peut toucher aujourd'hui (proches vide) ne bouge qu'un pas sur LENT.
 	if e.bandes.is_empty() or monde.tick % TOUR != 0:
+		return
+	var proches: Dictionary = e.get("proches", {})
+	if proches.size() != e.bandes.size():
+		_noter_proches(monde)
+		proches = e.proches
+	var tous_lents := true
+	for id in proches:
+		if not proches[id].is_empty():
+			tous_lents = false
+			break
+	if tous_lents and monde.tick % LENT != 0:
 		return
 	var dt := float(TOUR) / Temps.PAS_PAR_JOUR
 	var v := R.allure_pirates(Temps.saison(monde)) * dt
@@ -191,7 +204,8 @@ static func pas(monde) -> void:
 		engages[r.b] = true
 	for id in e.bandes:
 		var b: Dictionary = e.bandes[id]
-		if engages.has(id):
+		var lent: bool = proches.get(id, []).is_empty()
+		if engages.has(id) or (lent and monde.tick % LENT != 0):
 			continue
 		if b.mode == "hunt" and b.cible.has("flotte") and monde.tick >= int(b.cap):
 			var f: Dictionary = fl.get(b.cible.flotte, {})
@@ -201,19 +215,15 @@ static func pas(monde) -> void:
 			else:
 				b.cap = monde.tick + RECALCUL
 				_aller(b, f.x, f.y)
-		_avancer(b, v)
+		_avancer(b, v * (float(LENT) / TOUR if lent else 1.0))
 	# Rencontres des bandes avec les flottes en mer : la distance d'abord.
 	# Ordre d'insertion (le même partout et après rechargement), comme pour les flottes.
 	# Seules les flottes à moins de PROCHES_KM au début du jour peuvent toucher la bande ce jour-là.
-	var proches: Dictionary = e.get("proches", {})
 	var c2 := R.CONTACT_KM * R.CONTACT_KM
 	for id in e.bandes.keys():
 		if not e.bandes.has(id):
 			continue
 		var b: Dictionary = e.bandes[id]
-		if not proches.has(id):
-			_noter_proches(monde)
-			proches = e.proches
 		for f_id in proches.get(id, []):
 			if not (fl.has(f_id) and e.bandes.has(id)):
 				continue
