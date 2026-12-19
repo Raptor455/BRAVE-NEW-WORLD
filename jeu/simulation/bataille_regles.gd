@@ -389,6 +389,22 @@ static func deroute(b: Dictionary, u: Dictionary) -> void:
 	for o in pres:
 		if not o.deroute:
 			o.moral += 8.0 * (1.0 - 1.0 / 10.0)
+	if u.has("leg"):
+		_legende_plie(b, u)
+
+# Un régiment légendaire qui plie ébranle ses voisins (bloc 019) : −6 de moral
+# partagé entre ses carrés, à 260 m ; annonce quand la moitié de ses carrés a plié.
+static func _legende_plie(b: Dictionary, u: Dictionary) -> void:
+	var siens: Array = b.carres.filter(func(o): return o.reg == u.reg)
+	var k := 1.0 / maxf(1.0, siens.size())
+	for o in b.carres:
+		if o.reg != u.reg and o.camp == u.camp and not o.mort and not o.deroute and dist(o, u) < 260.0:
+			o.moral -= 6.0 * k
+	var plies: int = siens.filter(func(o): return o.deroute or o.mort).size()
+	if plies * 2 >= siens.size() and not u.leg.get("plie", false):
+		for o in siens:
+			o.leg["plie"] = true
+		Champ.annoncer(b, "legende", u.camp, String(u.leg.n))
 
 static func choc_moral(b: Dictionary, e: Dictionary, m: float) -> void:
 	if e.mort or e.deroute or not (m > 0.0):

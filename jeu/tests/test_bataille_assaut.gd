@@ -198,3 +198,40 @@ func test_retraite_de_la_garnison() -> void:
 		return
 	Bataille.retraite(p.monde, en[0], 1)
 	egal(Sieges.maitre(p.monde, "lille"), "fra", "Lille rendue :")
+
+# Prisonniers : la garnison survivante d'une place prise est capturée, le registre le dit.
+func test_prisonniers() -> void:
+	var e := _essai({"piquiers": 6, "mousquet": 6})
+	var p: Partie = e[0]
+	_finir(p)
+	var j: Dictionary = Bataille.journal(p.monde).back()
+	verifier(j.has("assaut"), "Le registre note l'assaut")
+	if j.has("assaut") and bool(j.assaut.prise):
+		verifier(float(j.assaut.prisonniers) >= 0.0, "Prisonniers comptés : %s" % str(j.assaut.prisonniers))
+
+# Opinion des peuples voisins (shiftOpinion) : +6 au vainqueur, −4 au vaincu,
+# pour une nation neutre à moins de 300 km.
+func test_opinion_des_voisins() -> void:
+	var p := Partie.new(1)
+	var N = p.monde.DOMAINES["nations"]
+	var e: Dictionary = p.monde.etat.nations
+	var f := ""
+	var camps := []
+	for g in e.attitude:
+		var cs: Array = e.attitude[g].keys().filter(func(c): return not N.en_guerre_contre(p.monde, g, c))
+		if cs.size() >= 2:
+			f = g
+			camps = cs
+			break
+	verifier(f != "", "Une nation neutre envers deux camps")
+	if f == "":
+		return
+	var v: Array = N._terre(f).villages[0]
+	var a0 := N.attitude(p.monde, f, camps[0])
+	var a1 := N.attitude(p.monde, f, camps[1])
+	N.opinion_apres(p.monde, float(v[0]), float(v[1]), camps[0], camps[1])
+	_proche(N.attitude(p.monde, f, camps[0]), minf(100.0, a0 + 6.0), "Vainqueur :")
+	_proche(N.attitude(p.monde, f, camps[1]), maxf(-100.0, a1 - 4.0), "Vaincu :")
+	var b0 := N.attitude(p.monde, f, camps[0])
+	N.opinion_apres(p.monde, float(v[0]) + 2000.0, float(v[1]), camps[0], camps[1])
+	_proche(N.attitude(p.monde, f, camps[0]), b0, "Trop loin, rien :")

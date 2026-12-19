@@ -23,7 +23,9 @@ static func revue(regiments: Array, camp: String) -> Dictionary:
 		var f := famille(type)
 		var hommes := roundi(float(r.get("hommes", 0)))
 		corps[f] += hommes
-		rangs.append({"nom": str(t.get("nom", type)), "hommes": hommes, "plein": int(t.get("hommes", hommes)),
+		# un régiment légendaire passe en revue sous son surnom (bloc 072)
+		var leg := str(r.get("lg", {}).get("leg", {}).get("n", ""))
+		rangs.append({"nom": leg if leg != "" else str(t.get("nom", type)), "legende": leg != "", "hommes": hommes, "plein": int(t.get("hommes", hommes)),
 			"famille": f, "planche": "" if f == "artillerie" else LA.rangs([r])[0]})
 	var total := 0
 	for f in corps:

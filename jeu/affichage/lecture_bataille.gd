@@ -44,6 +44,10 @@ static func regiments(inst: Dictionary, camp: int) -> Array:
 	for f in liste:
 		var nom := str(Types.Textes.NOMS.get(f.type, f.type))
 		f["nom"] = TB.numero % [nom, f.rang] if par_type[f.type] > 1 else nom
+		var leg: Dictionary = b.carres[int(f.reg)].get("leg", {})
+		if not leg.is_empty():
+			f["nom"] = str(leg.n)     # régiment légendaire : son surnom
+			f["leg"] = int(leg.c)
 	return liste
 
 # Bilan d'un camp, bataille en cours ou finie : {engages, restants, pertes, deroute}.
@@ -179,4 +183,8 @@ static func consequences(monde, e: Dictionary) -> String:
 			_: r.append(TB.suite_repli % [nom, str(Carte.lieu(v).get("nom", v))])
 	if str(e.get("issue", "")) == "retraite":
 		r.push_front(TB.suite_retraite)
+	var a: Dictionary = e.get("assaut", {})
+	if not a.is_empty():
+		var place := str(Carte.lieu(str(e.get("lieu", ""))).get("nom", ""))
+		r = [TB.suite_prise % [place, roundi(float(a.get("prisonniers", 0)))] if bool(a.get("prise", false)) else TB.suite_tenue % place]
 	return " ".join(r)

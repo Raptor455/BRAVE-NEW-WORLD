@@ -235,6 +235,14 @@ static func _prendre(monde, lieu: String, camp: String, sort: String) -> void:
 	e["garnisons"][lieu] = 0.0
 	monde.DOMAINES["compagnie"].noter_prise(monde, lieu, camp)  # faits d'armes d'une compagnie présente
 	_avis(monde, [camp, avant], TEXTES["pris"] % [_nom(lieu), camp])
+	# les peuples voisins : la clémence rassure, le sac se paie deux fois (bloc 050)
+	if monde.DOMAINES.has("nations") and avant != "":
+		var l := Carte.lieu(lieu)
+		for k in (2 if sort == "piller" else 1):
+			if sort == "piller":
+				monde.DOMAINES["nations"].opinion_apres(monde, float(l.x), float(l.y), avant, camp)
+			else:
+				monde.DOMAINES["nations"].opinion_apres(monde, float(l.x), float(l.y), camp, avant)
 	if sort == "piller":
 		var b := R.butin(int(Carte.lieu(lieu).get("taille", 0)))
 		e["butins"][camp] = int(e["butins"].get(camp, 0)) + int(b["or"])

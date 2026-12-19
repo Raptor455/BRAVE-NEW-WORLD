@@ -31,6 +31,7 @@ var _renfort := false
 var _fait := false
 var _generaux := false
 var _assaut := ""
+var _legende := false
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -47,6 +48,7 @@ func _initialize() -> void:
 			"--renfort": _renfort = true
 			"--generaux": _generaux = true
 			"--assaut": _assaut = v
+			"--legende": _legende = true
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -71,6 +73,10 @@ func _process(_dt: float) -> bool:
 			return false
 		var a0 := Troupes.creer_armee(m, camp, "Essai", _lieu, {"mousquet": 2, "piquiers": 2, "cuirass": 1, "canleg": 1})
 		var a1 := Troupes.creer_armee(m, "esp", "Essai", _lieu, {"tercio": 2, "chevleg": 1, "arquebuse": 1})
+		# --legende : le premier régiment de chaque armée est légendaire (surnom et étendard)
+		if _legende:
+			for x in [[a0, "Les Vieilles Bandes de Reims", 0], [a1, "Les Lions d'Anvers", 5]]:
+				Troupes.armee(m, x[0]).regiments[1]["lg"] = {"b": 4, "v": 3, "k": 2500.0, "x": 0, "hf": [], "leg": {"n": x[1], "c": x[2], "em": 1, "d": 0}}
 		# --generaux : un chef à la tête de chaque armée (étoile sur le champ)
 		if _generaux:
 			var G = load("res://simulation/generaux.gd")
