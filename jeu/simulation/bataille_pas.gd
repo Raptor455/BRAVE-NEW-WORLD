@@ -29,6 +29,11 @@ static func pas(b: Dictionary, dt: float) -> void:
 		u.contacts_avant = u.contacts.size()
 		u.contacts = []
 	_contacts(vifs)
+	# Tenir : un carré au contact, sans ordre de marche, ne se laisse pas repousser.
+	var tenus := []
+	for u in vifs:
+		if u.tenue == "tenir" and not u.deroute and not u.contacts.is_empty() and not (u.ordre != null and u.ordre.type == "marche"):
+			tenus.append([u, u.x, u.y])
 	for u in vifs:
 		var t := R.T(u)
 		if u.contacts_avant == 0 and not u.contacts.is_empty() and u.a_bouge and t.charge > 1.0 and not u.deroute:
@@ -77,6 +82,7 @@ static func pas(b: Dictionary, dt: float) -> void:
 		u.x = maxf(R.SQ / 3.0, minf(R.LARGEUR - 20.0, u.x))
 		if not u.deroute:
 			u.y = clampf(u.y, BORD_N, BORD_S)
+	_tenues(b, vifs, tenus, dt)
 	var restants := []
 	for p in b.projectiles:
 		p.t += dt
@@ -91,6 +97,62 @@ static func pas(b: Dictionary, dt: float) -> void:
 		_deroute_generale(b)
 	_fatigue(b, dt)
 	_apres(b, dt)
+
+# ---------- postures (Tenir, Pousser, Repli) ----------
+
+# Mouvements propres aux postures, repris de l'ancien moteur (013, « ordres de
+# combat ») : Pousser avance au contact à 13 % de la vitesse et fait reculer
+# l'ennemi en face (dont le moral s'use), sauf s'il tient ; Repli recule à 40 %
+# face à l'ennemi, qui suit s'il ne tient pas, et use le moral du régiment.
+static func _tenues(b: Dictionary, vifs: Array, tenus: Array, dt: float) -> void:
+	var cs: Array = b.carres
+	for h in tenus:
+		var u: Dictionary = h[0]
+		if not u.mort and not u.deroute:
+			u.x = h[1]
+			u.y = h[2]
+	for u in vifs:
+		if u.mort or u.deroute or u.tenue == "":
+			continue
+		if u.tenue == "tenir":
+			var o = u.ordre
+			if o != null and o.type == "attaque" and not int(o.cible) in u.contacts and R.dist(cs[int(o.cible)], u) > 60.0:
+				u.ordre = null
+			continue
+		if u.contacts.is_empty():
+			continue
+		var dir := Vector2.from_angle(float(u.ang))
+		if u.tenue == "pousser":
+			if u.contacts.any(func(i): return cs[i].tenue == "tenir" and not cs[i].deroute):
+				continue
+			var v: float = R.T(u).vitesse * 0.13 * dt
+			u.x += dir.x * v
+			u.y += dir.y * v
+			for i in u.contacts:
+				var e: Dictionary = cs[i]
+				if e.mort or e.deroute:
+					continue
+				if (e.x - u.x) * dir.x + (e.y - u.y) * dir.y > 0.0:
+					var k := 0.5 if e.tenue == "pousser" else 1.0
+					e.x = clampf(e.x + dir.x * v * k, R.SQ / 3.0, R.LARGEUR - 20.0)
+					e.y = clampf(e.y + dir.y * v * k, BORD_N, BORD_S)
+				e.moral -= 0.7 * dt
+				if e.moral <= 0.0:
+					R.deroute(b, e)
+		elif u.tenue == "repli":
+			var v: float = R.T(u).vitesse * 0.4 * dt
+			u.x -= dir.x * v
+			u.y -= dir.y * v
+			u.moral -= 0.2 * dt
+			for i in u.contacts:
+				var e: Dictionary = cs[i]
+				if e.mort or e.deroute or e.tenue == "tenir":
+					continue
+				if (e.x - u.x) * dir.x + (e.y - u.y) * dir.y > 0.0:
+					e.x -= dir.x * v
+					e.y -= dir.y * v
+		u.x = clampf(u.x, R.SQ / 3.0, R.LARGEUR - 20.0)
+		u.y = clampf(u.y, BORD_N, BORD_S)
 
 # ---------- contacts ----------
 

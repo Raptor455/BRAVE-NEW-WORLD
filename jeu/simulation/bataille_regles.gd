@@ -836,8 +836,11 @@ static func fixer_herisson(u: Dictionary, oui: bool) -> bool:
 		u.veut_creuser = false
 	return true
 
+static func peut_creuser(u: Dictionary) -> bool:
+	return T(u).genre in ["inf", "art", "skirm"]
+
 static func creuser(u: Dictionary) -> bool:
-	if u.mort or u.deroute or not T(u).genre in ["inf", "art", "skirm"]:
+	if u.mort or u.deroute or not peut_creuser(u):
 		return false
 	u.veut_creuser = true
 	u.ordre = null

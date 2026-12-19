@@ -46,6 +46,8 @@ func lever_compagnie(donnees: Dictionary) -> String:
 # ralentit : un pas par seconde à la vitesse 1, soit dix secondes de bataille.
 # La simulation reste la même, seule la cadence change.
 const SECONDES_PAR_PAS_VU := 1.0
+# Vitesses d'une bataille commandée (secondes de bataille par seconde), comme l'ancien écran.
+const VITESSES_BATAILLE := [1.0, 8.0, 40.0]
 const Bataille = preload("res://simulation/bataille.gd")
 var ralenti := false
 var _reste_vu := 0.0
@@ -58,9 +60,9 @@ func avancer(secondes: float) -> int:
 		# Bataille commandée par le joueur : la campagne s'arrête, seule la
 		# bataille avance, une seconde de bataille par seconde à ×1.
 		if Bataille.une_commandee(partie.monde):
-			_reste_vu += secondes * Horloge.VITESSES[horloge.vitesse]
-			var s := mini(floori(_reste_vu), 4)
-			_reste_vu = minf(_reste_vu - s, 1.0)
+			_reste_vu += secondes * VITESSES_BATAILLE[vitesse() - 1]
+			var s := mini(floori(_reste_vu), 10)   # ×40 tient à 60 images/s ; pas de gel après un à-coup
+			_reste_vu = minf(_reste_vu - s, 10.0)
 			for i in s:
 				partie.appliquer_file()
 				Bataille.pas_commandees(partie.monde)
