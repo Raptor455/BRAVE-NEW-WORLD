@@ -31,6 +31,12 @@ static func fiche(monde, joueur: String, id: String) -> Dictionary:
 	f["lente"] = f.fatigue > Marche.SEUIL_FATIGUE_LENTE
 	var ici := Marche.lieu(monde, id)
 	f["repos"] = Marche.REPOS.ville_amie if ici != "" and Troupes.maitre(monde, ici) == str(a.camp) else Marche.REPOS.campagne
+	# Camp fortifié (marche_ordres.gd) : 6 pendant les travaux, 15 une fois prêt.
+	match str(m.get("camp", "")):
+		"pret": f["repos"] = Marche.REPOS.camp
+		"travaux": f["repos"] = Marche.REPOS.camp_travaux
+	f["camp"] = str(m.get("camp", ""))
+	f["camp_possible"] = preload("res://simulation/marche_ordres.gd").refus_camper(monde, joueur, id) == ""
 	var x: Array = f.actions
 	x.append(_ordre(monde, joueur, "normale", "marche_forcee", {"armee": id, "oui": false}, not f.forcee))
 	x.append(_ordre(monde, joueur, "forcee", "marche_forcee", {"armee": id, "oui": true}, f.forcee))
