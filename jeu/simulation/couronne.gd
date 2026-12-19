@@ -36,6 +36,7 @@ extends RefCounted
 # refuge, soupes, lazaret) clos après les marchés ; commande acte_de_ville. Pas encore lus : régiments hors du royaume
 # (frais de campagne comptés à zéro), charges d'empire et buts.
 
+const Intendance = preload("res://simulation/intendance.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
@@ -180,7 +181,9 @@ static func cloture_du_mois(monde) -> void:
 			if s.or > 0:
 				Economie.encaisser(monde, p, s.or)
 		x.disettes = int(e.get("disettes", {}).get(p, 0))
-		var b := budget(x)
+		# frais du train : régiments en campagne hors du royaume (intendance.gd)
+		var d := Intendance.dehors(monde, p)
+		var b := budget(x, d[0], d[1])
 		if b.net > 0:
 			Economie.encaisser(monde, p, b.net)
 		elif b.net < 0:

@@ -20,6 +20,8 @@ const Marche = preload("res://simulation/marche.gd")
 const Service = preload("res://simulation/service.gd")
 const Garnison = preload("res://simulation/garnison.gd")
 const Genie = preload("res://simulation/genie.gd")
+const Intendance = preload("res://simulation/intendance.gd")
+const Couronne = preload("res://simulation/couronne.gd")
 const LF = preload("res://affichage/lecture_fronts.gd")
 const LL = preload("res://affichage/lecture_lieu.gd")
 
@@ -346,6 +348,7 @@ func _service(m, a: Dictionary) -> void:
 	ajouter([E.genie_etat % [Genie.materiel(m, armee), Genie.capacite(m, armee)], E.genie_aide, null, OR, 15])
 	if Genie.materiel(m, armee) < Genie.capacite(m, armee):
 		ajouter([E.genie_acheter % [Genie.PRIX, Genie.LOT], E.genie_aide, _ordre.bind("genie", {"armee": armee})])
+	_intendance(m, a)
 	intertitre(E.reserve_titre)
 	var manque := 0
 	for u in a.regiments:
@@ -385,6 +388,24 @@ func _garnison(m, a: Dictionary) -> void:
 		ajouter([E.patrouille_lever % [Garnison.PRIX_PATROUILLE, Garnison.PRIX_PATROUILLE], E.patrouille_aide, g.call("patrouille")])
 	if n > 0:
 		ajouter([E.patrouille_rappeler, "", g.call("rappeler")])
+
+# Intendance d'une couronne (rubrique du Conseil de la V250) : train, frais, autonomie, livraison.
+func _intendance(m, a: Dictionary) -> void:
+	var x := Couronne.royaume(m, a.camp)
+	if x.is_empty():
+		return
+	intertitre(E.intendance_titre)
+	var d := Intendance.dehors(m, a.camp)
+	ajouter([E.intendance_train % [Couronne.TEXTES.trains[x.train], Couronne.frais_de_campagne(x, d[0], d[1])],
+		E.intendance_aide, null, OR, 15])
+	var jours: int = m.DOMAINES["ravitaillement"].jours(m, armee)
+	ajouter([E.intendance_vivres % [jours, floori(jours / Couronne.vivres(x.train, Lecture.Temps.saison(m) == "Hiver"))], E.intendance_aide])
+	var l := Intendance.livraison(m, a.camp)
+	if not l.is_empty():
+		ajouter([E.intendance_livraison % Troupes.armee(m, String(l.armee)).get("nom", "?"), E.intendance_preparer_aide])
+	else:
+		ajouter([E.intendance_preparer % Intendance.cout_livraison(m, armee), E.intendance_preparer_aide,
+			_ordre.bind("livraison", {"armee": armee})])
 
 func _ordre(type: String, d: Dictionary) -> void:
 	if _detail and _signature_armee != "" and _signature_armee != _sig():
