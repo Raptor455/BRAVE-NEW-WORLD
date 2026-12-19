@@ -25,7 +25,7 @@ func test_absente_dit_qui_l_apporte() -> void:
 			verifier(R.entree(cle)[4] != "", "Entrée absente sans chantier : %s" % cle)
 			verifier(R.aide(cle, "couronne").contains(R.entree(cle)[4]), "Aide de %s" % cle)
 	verifier(R.disponible("depart", "compagnie"), "Départ disponible")
-	egal(R.chemin("couronne", "couronne"), "res://affichage/ecrans/gouvernement.tscn", "F8 en pays :")
+	egal(R.chemin("couronne", "couronne"), "res://affichage/ecrans/couronne.tscn", "F8 en pays :")
 	egal(R.chemin("gouvernement", "compagnie"), "res://affichage/ecrans/compagnie.tscn", "G en capitaine :")
 
 func test_rangees_posees() -> void:

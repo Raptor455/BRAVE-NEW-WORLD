@@ -158,7 +158,7 @@ func _regiments(m, a: Dictionary) -> void:
 	intertitre(E.regiments_titre)
 	for i in a.regiments.size():
 		var u: Dictionary = a.regiments[i]
-		ajouter([E.regiment_ligne_xp % [E.garde if u.get("garde", false) else "", Regles.type_de(u.type).get("nom", u.type),
+		ajouter([E.regiment_ligne_xp % [E.garde if u.get("garde", false) else "", str(u.get("tradition", Regles.type_de(u.type).get("nom", u.type))),
 			Interface.nombre(int(u.hommes)), EtatMajor.nom_corps(int(u.get("corps", 0))), E.chevrons[Service.chevrons(u)]], "",
 			_ouvrir.bind("regiment", i)])
 
@@ -166,7 +166,7 @@ func _detail_regiment(m, i: int) -> Array:
 	var a := Troupes.armee(m, armee)
 	var u: Dictionary = a.regiments[i]
 	var l: Dictionary = u.get("livret", {})
-	var nom: String = Regles.type_de(u.type).get("nom", u.type)
+	var nom: String = str(u.get("tradition", Regles.type_de(u.type).get("nom", u.type)))
 	var lignes := [[E.livret_titre % [nom, int(l.numero)] if l.has("numero") else nom, "", null, OR, 20],
 		[E.livret_etat % [int(u.get("xp", 0)), int(u.get("victoires", 0)), int(u.get("batailles", 0)),
 			E.prioritaire if l.get("priorite", false) else "", E.cite if l.has("citation") else ""], E.livret_aide]]
