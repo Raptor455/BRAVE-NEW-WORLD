@@ -110,8 +110,42 @@ func test_dispersion_puis_ralliement() -> void:
 	c.renom = 5
 	Troupes.armees(p.monde).erase(c.armee)
 	p.jouer(2 * JOUR)
+	verifier(Compagnie.dispersee(p.monde, x[1]), "Dispersée tant que le joueur ne rallie pas")
+	egal([c.renom, c.contrat], [0, {}], "Sans renom ni contrat :")
+	egal(_ordre(p, "recruter", {}), "Faites halte dans une ville pour recruter", "Recruter dispersé :")
+	egal(_ordre(p, "rallier", {}), "", "Rallier :")
 	egal(Troupes.vue_compagnie(p.monde, x[1]).get("hommes", 0), 18, "Dix-huit fidèles :")
-	egal([c.lieu, c.renom, c.contrat], ["amiens", 0, {}], "Au lieu de levée, sans renom ni contrat :")
+	egal(c.lieu, "amiens", "Au lieu de levée :")
+	egal(_ordre(p, "rallier", {}), "La compagnie n'est pas dispersée", "Rallier deux fois :")
 	var armee: String = c.armee
 	p.jouer(3 * JOUR)
 	egal(c.armee, armee, "La compagnie ralliée tient :")
+
+func test_capitaine_et_age() -> void:
+	var p := Partie.new(1607)
+	egal(_ordre(p, "creer_compagnie", {"nom": "Les Loups", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens",
+		"capitaine": "Jean de Gassion", "age": 17}), "Le capitaine doit avoir de 18 à 60 ans", "Trop jeune :")
+	egal(_ordre(p, "creer_compagnie", {"nom": "Les Loups", "couleurs": ["#1f3a8a", "#f2d16b"], "lieu": "amiens",
+		"capitaine": "Jean de Gassion", "age": 42}), "", "Création :")
+	var id := Compagnie.de_joueur(p.monde, "j1")
+	egal(Compagnie.vue_compagnie(p.monde, id).capitaine, "Jean de Gassion, 42 ans", "Capitaine :")
+	p.jouer(Compagnie.ANNEE * JOUR)
+	egal(Compagnie.age_capitaine(p.monde, id), 43, "Un an plus tard :")
+
+func test_acheter_des_vivres() -> void:
+	var x := _partie()
+	var p: Partie = x[0]
+	var c := Compagnie.fiche(p.monde, x[1])
+	egal(_ordre(p, "acheter_vivres", {}), "Les bagages sont pleins", "Bagages pleins au départ :")
+	Compagnie.Ravitaillement._fiche(p.monde, c.armee)["vivres"] = 10.0
+	var or_avant := Economie.caisse(p.monde, x[1])
+	egal(_ordre(p, "acheter_vivres", {}), "", "Achat :")
+	verifier(Compagnie.Ravitaillement.vivres(p.monde, c.armee) >= 16.0, "Sept jours de vivres en plus")
+	egal(Economie.caisse(p.monde, x[1]), or_avant - Compagnie.VIVRES_PRIX, "Or :")
+
+func test_objectif_du_contrat() -> void:
+	var x := _partie()
+	var p: Partie = x[0]
+	egal(Compagnie.objectif(p.monde, x[1]), "", "Sans contrat :")
+	_ordre(p, "signer_contrat", {"offre": "blé-dieppe"})
+	egal(Compagnie.objectif(p.monde, x[1]), "dieppe", "Convoi vers Dieppe :")
