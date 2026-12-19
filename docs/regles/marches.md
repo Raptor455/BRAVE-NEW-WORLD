@@ -56,6 +56,17 @@ L'aléa est un bruit de valeur sur la longitude et la latitude, le même pour le
 | Priorité | Une ville de la couronne ; un second ordre la retire |
 | Atelier | Moulins (60 or), scierie (55), tissages (75) ; achevé à la clôture suivante ; un seul chantier par ville ; pas en ville assiégée |
 
+## Branchement dans la partie (fil G1, décembre 2026)
+
+- Le domaine « couronne » règle les marchés à chaque clôture de mois (`Couronne.cloture_du_mois`), pour les sept couronnes, avec le jour `30 × mois`. Le registre est gardé dans `monde.etat.couronne.marches` et passe dans la sauvegarde ; l'édit, la priorité et les chantiers y restent d'un mois à l'autre.
+- Droits et redevances entrent au trésor, aides et entretien des ateliers en sortent, le jour même mais après la clôture de l'économie : un trésor vidé par la solde est payé avant d'encaisser les droits (l'ancien jeu les comptait dans le même revenu, avant la solde impayée). Écart d'ordre, de quelques écus par mois.
+- Faim des villes (bloc 173, `interieur`) : +1 par mois de manque de grains ou de siège, −2 sinon, de 0 à 6 ; les villes qui ont faim font les `disettes` du royaume (stabilité visée). Secours et lazarets ne sont pas encore portés.
+- Cols et routes de montagne fermés par la neige (même règle que la marche, `troncon_ferme`) coupent le commerce par terre ce mois-là.
+- La pénurie d'une ville (ordre et perte de revenu) est lue par l'économie : elle baisse la cible d'ordre public et le revenu de la ville. L'économie clôt avant la couronne : l'effet porte sur le mois suivant (l'ancien jeu réglait les marchés juste avant les revenus).
+- Commande `decider_marche {puissance, ordre}` ; `Couronne.projet_des_marches(monde, puissance, ordre)` chiffre la prochaine clôture à blanc, sans rien écrire (comparaison des édits).
+- Villes : lieux de `lieux.json` en Europe tenus par une des sept couronnes ; liaisons : tronçons de `routes.json` entre deux de ces villes. Terrain inconnu de la carte en un point : plaine. Ni marché, ni port aménagé, ni greniers bâtis, ni blocus tant que ces domaines ne les tiennent pas.
+- Le réseau des distances (le plus long du calcul) est gardé tant que maîtres, sièges, blocus et guerres ne changent pas : une clôture coûte alors environ 25 ms au lieu de 110.
+
 ## Pas encore porté
 
 - **Contrats de commerce entre couronnes** (bloc 171, `cours23`) : la phase des contrats et le rabais des traités viendront avec la diplomatie.
