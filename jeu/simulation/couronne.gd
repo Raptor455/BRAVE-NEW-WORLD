@@ -154,6 +154,12 @@ static func _regler_marches(monde, m: int) -> void:
 	var R := Marches.calcul(m * Temps.JOURS_PAR_MOIS, villes_des_marches(monde), _liaisons(m * Temps.JOURS_PAR_MOIS),
 		e.get("marches", {}), ROYAUMES.keys(), relations_des_marches(monde))
 	e["marches"] = R
+	# Livraisons servies ce mois au titre des traités de la cour (t.livre, bloc 171).
+	# Écrit ici et non dans Cours._reglements : la diplomatie joue avant la couronne.
+	var traites: Dictionary = monde.etat.get("diplomatie", {}).get("cours", {}).get("traites", {})
+	for k in traites:
+		if int(traites[k].get("lots", 0)) > 0 and R.jour <= int(traites[k].get("fin", 0)):
+			traites[k]["livre"] = int(R.contrats.get(k, 0))
 	_faim(monde, R)
 	for p in ROYAUMES:
 		var c := Marches.comptes(R.pays[p])
@@ -282,6 +288,14 @@ static func relations_des_marches(monde) -> Dictionary:
 		if ab.size() == 2 and ROYAUMES.has(ab[0]) and ROYAUMES.has(ab[1]):
 			r.embargos.append([ab[0], ab[1]])
 	r.embargos.sort()
+	# Traités de la cour (accord commercial, livraisons) ; le calcul écarte ceux qui sont échus.
+	r["traites"] = {}
+	var traites: Dictionary = monde.etat.get("diplomatie", {}).get("cours", {}).get("traites", {})
+	for k in traites:
+		var t: Dictionary = traites[k]
+		if ROYAUMES.has(t.get("a", "")) and ROYAUMES.has(t.get("b", "")):
+			r.traites[k] = {"a": t.a, "b": t.b, "commerce": bool(t.get("commerce", false)),
+				"bien": int(t.get("bien", -1)), "lots": int(t.get("lots", 0)), "fin": int(t.get("fin", 0))}
 	var p := ROYAUMES.keys()
 	for i in p.size():
 		for j in i:
