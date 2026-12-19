@@ -125,7 +125,8 @@ static func pays_de(monde, id: String) -> String:
 		return ""
 	return String(monde.DOMAINES["sieges"].maitre(monde, id)) if f.chef else String(site(monde, id)["pays"])
 
-static func _attaque(monde, id: String) -> String:
+# Qui assiège un lieu du réseau aujourd'hui ("" si personne).
+static func attaque_de(monde, id: String) -> String:
 	var f := fiche(id)
 	if f.chef:
 		return String(monde.DOMAINES["sieges"].siege(monde, id).get("camp", ""))
@@ -153,7 +154,7 @@ static func reseau(monde, pays: String, mesurer: Array = []) -> Dictionary:
 	var g: Dictionary = _pays.get(pays, {"sites": [], "voisins": {}})
 	var fermes := {}
 	for s in g.sites:
-		if pays_de(monde, s.id) != pays or _attaque(monde, s.id) != "":
+		if pays_de(monde, s.id) != pays or attaque_de(monde, s.id) != "":
 			fermes[s.id] = true
 	return C.reseau(g.sites, g.voisins, fermes, mesurer)
 
@@ -165,7 +166,7 @@ static func vue_site(monde, id: String, reseau_pays := {}) -> Dictionary:
 	var r: Dictionary = reseau_pays if not reseau_pays.is_empty() else reseau(monde, f.pays, [id])
 	var info: Dictionary = r.get(id, {})
 	var v := {"id": id, "nom": f.nom, "genre": f.genre, "souverain": f.pays, "province": f.province,
-		"pays": pays_de(monde, id), "attaque": _attaque(monde, id), "relie": info.get("relie", false),
+		"pays": pays_de(monde, id), "attaque": attaque_de(monde, id), "relie": info.get("relie", false),
 		"front": info.get("front", false), "priorite": info.get("priorite", 0), "impact": info.get("impact", 0)}
 	if f.chef:
 		return v
@@ -190,7 +191,7 @@ static func vue_province(monde, province: String) -> Dictionary:
 	for id in ids:
 		var f := fiche(id)
 		var p := pays_de(monde, id)
-		var att := _attaque(monde, id)
+		var att := attaque_de(monde, id)
 		liste.append({"poids": f.poids, "pays": p, "place": f.chef or f.fort, "siege": att != ""})
 		if p != souverain:
 			occupes += 1

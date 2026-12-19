@@ -9,7 +9,7 @@ signal ferme
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_outils.gd").T
-const CADRE := Rect2(1160, 518, 322, 322)
+const CADRE := Rect2(1160, 452, 322, 388)
 
 var pilote
 var boutons := {}
@@ -28,7 +28,8 @@ func _ready() -> void:
 	_bouton("fermer", "✕", T.fermer_aide, Rect2(CADRE.size.x - 42, 10, 30, 30))
 	var y := 50.0
 	for rubrique in [[T.mode, ["auto", "relief", "pays"]], [T.outils, ["routes", "mesurer", "courbes"]],
-			[T.cadrages, ["ameriques", "compagnie", "capitale"]], [T.zoom, ["region", "local"]]]:
+			[T.cadrages, ["ameriques", "compagnie", "capitale"]], [T.zoom, ["region", "local"]],
+			[T.royaume, ["provinces", "fronts"]]]:
 		var l := Label.new()
 		l.text = rubrique[0]
 		l.position = Vector2(16, y)
@@ -72,7 +73,12 @@ func _agir(cle: String) -> void:
 	var o := outils()
 	if o == null:
 		return
-	var texte: String = o.action(cle)
+	var texte: String
+	if cle in ["provinces", "fronts"]:
+		var p := get_tree().get_first_node_in_group("provinces_carte")
+		texte = p.action(cle) if p != null else ""
+	else:
+		texte = o.action(cle)
 	o._annoncer(texte)
 	# La mesure se fait sur la carte : le cartouche s'efface pour la laisser libre.
 	if cle == "mesurer" and o.mesurer:
@@ -91,6 +97,10 @@ func rafraichir() -> void:
 	H.allumer(boutons.routes, o.routes())
 	H.allumer(boutons.mesurer, o.mesurer)
 	H.allumer(boutons.courbes, o.courbes)
+	var p := get_tree().get_first_node_in_group("provinces_carte")
+	if p != null:
+		H.allumer(boutons.provinces, p.actif and not p.fronts)
+		H.allumer(boutons.fronts, p.actif and p.fronts)
 
 func _process(dt: float) -> void:
 	_attente += dt
