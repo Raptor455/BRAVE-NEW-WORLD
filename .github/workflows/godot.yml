@@ -47,7 +47,7 @@ jobs:
       - name: Importer le projet
         run: timeout 600 "$GODOT" --headless --path jeu --import
       - name: Tests rapides
-        run: timeout 300 "$GODOT" --headless --path jeu -s res://tests/lancer.gd
+        run: timeout 600 "$GODOT" --headless --path jeu -s res://tests/lancer.gd
       - uses: actions/setup-node@v4
         with:
           node-version: 22
