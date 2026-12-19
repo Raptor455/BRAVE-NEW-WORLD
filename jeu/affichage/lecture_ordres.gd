@@ -58,7 +58,8 @@ static func route(monde, id: String) -> Array:
 # {id, flotte, ordre, donnees, nom, points, jalons, km, jours, arrivee, fatigue, vivres, ferme, forcee,
 # via, via_nom, ligne (km à vol d'oiseau), lente, etranger, pays, hostile, comparaison?} ou {refus}.
 # « via » : ville étape ; « comparaison » : le même trajet par une autre ville du pays. Une flotte vise le port proche ou le point en mer. « allure_forcee » : l'allure voulue pour ce trajet.
-static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool, rayon_lieu := -1.0, via := "") -> Dictionary:
+static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, allure_forcee: bool, rayon_lieu := -1.0,
+		via := "", avec_variante := true) -> Dictionary:
 	if rayon_lieu < 0.0:
 		rayon_lieu = rayon
 	var r := {"id": id, "flotte": est_flotte(monde, id), "forcee": allure_forcee, "ferme": false,
@@ -112,13 +113,15 @@ static func projet(monde, joueur: String, id: String, p: Vector2, rayon: float, 
 		r.pays = Lecture.nom_du_camp(monde, maitre) if r.etranger else ""
 		r.hostile = r.etranger and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 		# Un autre axe par une ville de son pays, pour comparer (itineraires.cjs:216-230).
-		if via != "":
+		if not avec_variante:
+			pass
+		elif via != "":
 			var direct := _plan(monde, joueur, id, vers, "", allure_forcee)
 			if not direct.has("refus"):
 				direct.arrivee = Temps.texte_date(Temps.jour(monde) + direct.jours)
 				r.comparaison = direct
 		elif lieu != "" and not r.etranger:
-			var autre := variante(monde, joueur, id, lieu, camp, plan.lieux, allure_forcee)
+			var autre := variante(monde, joueur, id, lieu, pour, plan.lieux, allure_forcee)
 			if not autre.is_empty():
 				autre.arrivee = Temps.texte_date(Temps.jour(monde) + autre.jours)
 				r.comparaison = autre

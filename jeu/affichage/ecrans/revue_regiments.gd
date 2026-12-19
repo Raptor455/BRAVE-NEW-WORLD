@@ -5,8 +5,8 @@ extends Control
 # son numéro, sa figurine en uniforme, son nom et son effectif sur le plein.
 # Reçoit « valeurs » = lecture_revue.revue(), plus fatigue et km_jour si la fiche
 # d'armée les donne (jauge à repère 70, allure de chaque régiment). Comme
-# revue.gd:24-131 : un clic sur un corps (ou Tab, Maj+Tab) filtre les rangs, un
-# clic sur un rang (ou ↑ ↓) le fait défiler en parade, grande figurine en tête.
+# revue.gd:24-131 : un clic sur un corps filtre les rangs, un
+# clic sur un rang le met en parade, grande figurine en tête (au clavier : revue plein écran, I).
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_revue.gd").T
@@ -23,9 +23,11 @@ static var _planches := {}
 static var vue := {"filtre": "", "choisi": -1}
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _ready() -> void:
+	if vue.get("armee", "") != valeurs.get("id", ""):
+		vue = {"armee": valeurs.get("id", ""), "filtre": "", "choisi": -1}
 	_mesurer()
 
 func _mesurer() -> void:
@@ -59,12 +61,9 @@ func _changer() -> void:
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed):
 		return
-	match e.button_index:
-		MOUSE_BUTTON_WHEEL_UP: parcourir(-1)
-		MOUSE_BUTTON_WHEEL_DOWN: parcourir(1)
-		MOUSE_BUTTON_LEFT: cliquer(e.position)
-		_: return
-	accept_event()
+	if e.button_index == MOUSE_BUTTON_LEFT:
+		cliquer(e.position)
+		accept_event()
 
 # Clic dans la tête : le corps visé (le même une seconde fois : tous) ; sur un rang : la parade.
 func cliquer(p: Vector2) -> void:
@@ -80,16 +79,6 @@ func cliquer(p: Vector2) -> void:
 				break
 			y += h
 	_changer()
-
-func _unhandled_key_input(e: InputEvent) -> void:
-	if not (is_visible_in_tree() and e.pressed):
-		return
-	match e.keycode:
-		KEY_TAB: filtrer(-1 if e.shift_pressed else 1)
-		KEY_UP, KEY_PAGEUP: parcourir(-1)
-		KEY_DOWN, KEY_PAGEDOWN: parcourir(1)
-		_: return
-	get_viewport().set_input_as_handled()
 
 func _draw() -> void:
 	var gras := H.police("gras")

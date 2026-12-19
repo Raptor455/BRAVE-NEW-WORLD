@@ -406,3 +406,10 @@ func test_marche_par_une_etape() -> void:
 	egal(_ordre(p, "marcher", "ia:fra", {"armee": id, "vers": "amiens", "via": "rouen"}), "", "Ordre par Rouen :")
 	_jusqu_a_l_arrivee(p, id, 64 * 90)
 	egal(Marche.lieu(p.monde, id), "amiens", "Arrivée à Amiens :")
+
+# Une étape avec un point libre pour but est refusée sans erreur.
+func test_etape_vers_un_point_libre() -> void:
+	var p := Partie.new(1)
+	var id := _essai(p)
+	p.pas()
+	egal(Marche.refus_marcher(p.monde, "ia:fra", id, [5000.0, 5000.0], "rouen"), Marche.TEXTES.etape, "Point libre et étape :")

@@ -102,13 +102,17 @@ func clic(position: Vector2, droit: bool) -> bool:
 
 # Prépare le trajet vers un point de la carte, sans rien ordonner encore ; le temps
 # s'arrête pendant qu'on le prépare (campagne.gd:323). « via » : ville étape.
-func proposer(id: String, p: Vector2, via := "") -> void:
-	if projet.is_empty():
+# « relire » : même cible et même allure (pas de la partie) : la variante déjà trouvée est gardée.
+func proposer(id: String, p: Vector2, via := "", relire := false) -> void:
+	if projet.is_empty() and not pilote.horloge.en_pause:
+		pilote.basculer_pause()
+	if not relire:
 		avertissement = false
-		if not pilote.horloge.en_pause:
-			pilote.basculer_pause()
+	var avant := projet
 	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue,
-		RAYON_VILLE / terrain.zoom, via)
+		RAYON_VILLE / terrain.zoom, via, not relire)
+	if relire and avant.has("comparaison") and not projet.has("refus") and not projet.has("comparaison"):
+		projet.comparaison = avant.comparaison
 	if projet.has("refus"):
 		_dire(T.refus % projet.refus)
 		projet = {}
@@ -134,13 +138,14 @@ func ouvrir_fiche(id: String) -> void:
 
 # Revue des troupes plein écran (touche I, revue.gd et campagne.gd:449-456).
 func ouvrir_revue(id: String) -> void:
-	scene.fermer_ecran()
-	var e = preload("res://affichage/ecrans/revue.tscn").instantiate()
-	e.pilote = pilote
-	e.armee = id
-	scene.ecran = e
-	e.ferme.connect(scene._ecran_ferme.bind(e))
-	scene.calque.add_child(e)
+	if id == "":
+		return
+	if is_instance_valid(scene.ecran) and "armee" in scene.ecran and scene.ecran.has_method("relire"):
+		scene.fermer_ecran()
+	scene.ouvrir_ecran("revue")
+	if is_instance_valid(scene.ecran) and scene.ecran.has_method("relire"):
+		scene.ecran.armee = id
+		scene.ecran.relire()
 
 func agir(nom: String) -> void:
 	var id := choisi()
@@ -176,7 +181,7 @@ func agir(nom: String) -> void:
 					_dire(T.refus % r)
 			else:
 				_forcee_voulue = not _forcee_voulue
-				proposer(id, projet.cible)
+				proposer(id, projet.cible, str(projet.get("via", "")))
 		"halte":
 			if flotte:
 				return
@@ -201,7 +206,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_H: nom = "halte"
 		KEY_F: nom = "suivre"
 		KEY_I:
-			if not Ordres.est_flotte(_monde(), choisi()):
+			if choisi() != "" and not Ordres.est_flotte(_monde(), choisi()):
 				ouvrir_revue(choisi())
 				get_viewport().set_input_as_handled()
 				return
@@ -225,7 +230,7 @@ func _process(_dt: float) -> void:
 		_tick = cle
 		_liste = Ordres.liste(monde, _camp())
 		if not projet.is_empty() and id != "":
-			proposer(id, projet.cible)
+			proposer(id, projet.cible, str(projet.get("via", "")), true)
 	var liste := _liste
 	if id != "" and not liste.any(func(a): return a.id == id):
 		scene.pions.choisir("")

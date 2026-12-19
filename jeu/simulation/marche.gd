@@ -280,7 +280,8 @@ static func refus_marcher(monde, joueur: String, id: String, vers, via := "") ->
 		return r
 	if Troupes.arretee(monde, id):
 		return TEXTES.mutinee
-	if via != "" and (Carte.lieu(via).is_empty() or via == vers or Troupes.maitre(monde, via) != Troupes.armee(monde, id).camp):
+	if via != "" and (not vers is String or Carte.lieu(via).is_empty() or via == vers
+			or Troupes.maitre(monde, via) != _pays_de(monde, Troupes.armee(monde, id).camp)):
 		return TEXTES.etape
 	var it := _itineraire(monde, id, vers, via)
 	if it.has("refus"):
@@ -543,6 +544,11 @@ static func _itineraire(monde, id: String, vers, via := "") -> Dictionary:
 	if _garde.cle != cle:
 		_garde = {"cle": cle, "trajet": _chercher(c, vers) if via == "" else _par_etape(c, via, vers)}
 	return _garde.trajet.duplicate(true)
+
+# Pays dont une armée parcourt les villes : le sien, ou celui du contrat pour une compagnie.
+static func _pays_de(monde, camp: String) -> String:
+	var c: Dictionary = monde.DOMAINES["compagnie"].fiche(monde, camp)
+	return camp if c.is_empty() else str(c.get("contrat", {}).get("pays", ""))
 
 static func _par_etape(c: Dictionary, via: String, vers) -> Dictionary:
 	var a := _chercher(c, via)

@@ -13,7 +13,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Commande = preload("res://commandes/commande.gd")
 const Registre = preload("res://commandes/registre.gd")
-const DEPOTS_MONTRES := 3
+const DEPOTS_MONTRES := 1
 
 # {id, fatigue, lente (au-dessus de 70), forcee, en_marche, bagages, mutinee, repos
 # (fatigue perdue par jour de halte ici), base (km/j du plus lent), km_jour [par

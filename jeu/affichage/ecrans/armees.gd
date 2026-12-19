@@ -15,6 +15,7 @@ const Fiche = preload("res://affichage/lecture_fiche_armee.gd")
 signal situer(id: String)   # « Voir sur la carte » : la scène centre l'armée
 
 var armee := ""             # armée dont la fiche est ouverte, "" sur la liste
+var _refus := ""            # dernier ordre refusé, montré en tête de la fiche
 
 func construire() -> void:
 	onglets.visible = false
@@ -99,6 +100,8 @@ static func _ou(a: Dictionary) -> String:
 # Fiche d'une armée (touche I, second clic sur l'armée choisie, ou clic dans la
 # liste) : elle se relit deux fois par seconde tant qu'elle reste ouverte.
 func ouvrir_armee(id: String) -> void:
+	if id != armee:
+		_refus = ""
 	armee = id
 	var camp := Lecture.camp_du_joueur(monde(), joueur(), mode())
 	var a: Array = Lecture.armees_du_camp(monde(), camp).filter(func(x): return x.id == id)
@@ -126,9 +129,8 @@ func _voisine(pas: int) -> void:
 		ouvrir_armee(ids[posmod(ids.find(armee) + pas, ids.size())])
 
 func _agir_fiche(type: String, d: Dictionary) -> void:
-	var r: String = pilote.essayer(type, d) if pilote != null else ""
-	if r != "":
-		ouvrir_detail([[T.refuse % r, "", null, ROUGE]])
+	_refus = pilote.essayer(type, d) if pilote != null else ""
+	ouvrir_armee(armee)
 
 # Fiche : chefs ‹ ›, où, général, allure de base ; allure et repos ; vivres et
 # discipline ; puis la revue des régiments avec la jauge de fatigue.
@@ -136,6 +138,8 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 	var lignes := [[a.nom, "", null, OR, 20],
 		[TR.precedente, "", _voisine.bind(-1)], [TR.suivante, "", _voisine.bind(1)],
 		[TR.situer, "", situer.emit.bind(a.id)], _ou(a)]
+	if _refus != "":
+		lignes.insert(1, [T.refuse % _refus, "", null, ROUGE])
 	if a.general != "":
 		lignes.append(TV.armee_general % a.general)
 	if f.is_empty():
@@ -151,6 +155,7 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 	for x in f.actions.filter(func(x): return not x.cle in groupe):
 		lignes.append(_action(x, f))
 	var revue := Revue.revue(a.regiments, camp)
+	revue["id"] = a.id
 	revue["fatigue"] = f.fatigue
 	revue["km_jour"] = f.km_jour
 	lignes.append(TR.regiments % [revue.rangs.size(), Interface.nombre(revue.total)])

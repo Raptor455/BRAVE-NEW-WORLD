@@ -235,14 +235,16 @@ static func refus_conges(monde, joueur: String, d: Dictionary) -> String:
 	var marche: Dictionary = monde.DOMAINES["marche"].armee(monde, d.armee)
 	var l := str(marche.get("lieu", ""))
 	if l == "" or maitre(monde, l) != a.camp:
-		return "Les congés se donnent dans une ville amie"
-	if a.get("conges", -1) == _mois(monde):
-		return "Des congés ont déjà été accordés ce mois-ci"
-	if float(marche.get("fatigue", 0.0)) <= 0.0 and float(a.moral) >= 65.0:
-		return "L'armée est reposée"
-	if monde.DOMAINES["economie"].caisse(monde, a.camp) < Regles.COUT_CONGES:
-		return "Pas assez d'or : %d or" % Regles.COUT_CONGES
-	return ""
+		return Regles.TEXTES["conges_ville"]
+	var tresor: float = monde.DOMAINES["economie"].caisse(monde, a.camp)
+	var deja: bool = a.get("conges", -1) == _mois(monde)
+	if Regles.conges_possibles(float(marche.get("fatigue", 0.0)), float(a.moral), tresor, deja):
+		return ""
+	if deja:
+		return Regles.TEXTES["conges_deja"]
+	if tresor < Regles.COUT_CONGES:
+		return Regles.TEXTES["or"] % Regles.COUT_CONGES
+	return Regles.TEXTES["conges_inutiles"]
 
 static func accorder_conges(monde, id: String) -> void:
 	var a := armee(monde, id)

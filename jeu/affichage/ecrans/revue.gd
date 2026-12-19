@@ -32,7 +32,6 @@ var _gravure := preload("res://gravures.gd").new()
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	size = Vector2(1600, 900)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	relire()
 

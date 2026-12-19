@@ -22,7 +22,7 @@ const T := {
 	"laisser_bagages": "Laisser les bagages · 20 jours de vivres au lieu de 35, marche plus vive",
 	"prendre_bagages": "Prendre les bagages · 35 jours de vivres, marche ×0,85",
 	"prime": "Verser une prime · %d or, +20 de moral, fin de la mutinerie",
-	"exemple": "Faire un exemple · −10 %% d'hommes, +15 de moral, fin de la mutinerie",
+	"exemple": "Faire un exemple · −10 % d'hommes, +15 de moral, fin de la mutinerie",
 	"conges": "Accorder des congés · 20 or, −12 de fatigue, +5 de moral, une fois par mois",
 	"convoi": "Convoi depuis %s · %d rations en dépôt",
 	"auto": "Ravitailler d'office depuis %s",
@@ -55,5 +55,4 @@ const T := {
 	"revue_col_km": "KM / JOUR",
 	"revue_allure_base": "Allure de base du régiment le plus lent, avant terrain et fatigue.",
 	"revue_touches": "Tab   ·   Filtrer les corps        ↑  ↓   ·   Parcourir les rangs",
-	"refus": "%s  (%s)",
 }
