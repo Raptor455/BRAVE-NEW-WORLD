@@ -138,3 +138,13 @@ Les ponts des routes de l'atlas, là où elles franchissent un fleuve ou un bras
 | `seuils` | Score minimal de chaque verdict (`triomphe`, `victoire`, `paix`, `defaite`), avec son titre et son texte. |
 | `zones` | Rectangles `[ouest, est, sud, nord]` en degrés, utilisés par les buts d'établissements. |
 | `puissances` | Par puissance jouable : `fin` (texte de l'écran de fin) et `buts`, cinq buts de 20 points : `id`, `nom`, `texte`, `sorte` (`etab`, `lieux`, `garder`, `commerce`, `premier`, `traites`, `flotte`) et selon la sorte `zone`, `quantite`, `part`, `lieux`, `nouveaux`. Règles : `simulation/couronne.gd`, cahier `docs/regles/couronne.md`. |
+
+## fleuves.json
+
+Les cours d'eau des champs de bataille. Fabriqué par `python3 outils/donnees/fleuves.py` (vérifié par `--verifier`) à partir de `carte/monde/fleuves.json`, le tracé des fleuves de la carte du monde (Natural Earth, domaine public) : on ne garde que les morceaux qui passent à moins de 6 km d'une route ou d'un lieu.
+
+| Champ | Contenu |
+|---|---|
+| `fleuves` | Morceaux de cours d'eau : `n` (nom, parfois vide), `o` (ordre : 1 grand fleuve, 5 ruisseau), `p` (points `x, y` à plat, en km, projection de `simulation/carte.gd`). |
+
+`simulation/bataille_champ.gd` en tire le cours d'eau qui traverse le champ, avec ses gués et ses ponts (bloc 078 de l'ancien jeu).
