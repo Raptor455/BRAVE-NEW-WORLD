@@ -58,6 +58,10 @@ func _ready() -> void:
 	for c in ["icon_normal_color", "icon_pressed_color", "icon_disabled_color"]:
 		blason.add_theme_color_override(c, Color.WHITE)
 	blason.add_theme_color_override("icon_hover_color", Color(1.25, 1.25, 1.25))
+	blason.draw.connect(func():
+		if not alertes.is_empty():
+			H.losange(blason, Vector2(39, 8), H.NUIT, 8.0)
+			H.losange(blason, Vector2(39, 8), H.ALERTE, 5.5))
 	nom = _texte(20, H.IVOIRE, "titre", Rect2(58, 5, 236, 28))
 	nom.clip_text = true
 	nom.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -151,6 +155,7 @@ func montrer(e: Dictionary) -> void:
 		_vu["cle"] = cle
 		_styles(c, e.pause, e.vitesse, str(e.get("nom_du_camp", "")))
 	date.text = e.date
+	_alerte(e.get("alertes", []))
 	if rangees.has("buts"):
 		var sc := int(e.get("score", -1))
 		rangees.buts.text = Raccourcis.libelle("buts") if sc < 0 else T.buts_score % sc
@@ -207,6 +212,20 @@ func _tresor(t: Dictionary, qui: String) -> void:
 	b.tooltip_text = (T.tresor_sans_mois % qui if m.is_empty() else \
 		T.tresor_mois % [qui, nombre(m.get("recettes", 0)), nombre(m.get("depenses", 0)), nombre(m.get("solde", 0))]) \
 		+ "\n" + T.tresor_aide
+
+# Décision attendue (V250 : « Décision · F8 » allumé) : losange sur l'écu et rangée Couronne.
+var alertes: Array = []
+func _alerte(a: Array) -> void:
+	if a == alertes:
+		return
+	alertes = a.duplicate()
+	blason.queue_redraw()
+	if rangees.has("couronne"):
+		var b: Button = rangees.couronne
+		b.text = T.decision if not a.is_empty() else Raccourcis.libelle("couronne")
+		H.allumer(b, not a.is_empty())
+		b.tooltip_text = Raccourcis.aide("couronne", mode) if a.is_empty() else \
+			T.decision_aide % ", ".join(a.map(func(k): return T.onglets.get(k, k)))
 
 # Rang sous le nom, comme la V250 : CAPITAINE, ou ROYAUME / RÉPUBLIQUE pour une couronne.
 static func rang_du_camp(couronne: String) -> String:

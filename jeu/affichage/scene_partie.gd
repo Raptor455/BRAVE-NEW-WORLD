@@ -106,6 +106,7 @@ func rafraichir() -> void:
 		"mode": pilote.mode,
 		"couronne": camp if pilote.mode == "couronne" else "",
 		"score": _score(monde, camp),
+		"alertes": _alertes(monde, camp),
 	})
 	# L'avis du bas passe à droite du volet d'un écran ouvert.
 	interface.avis.position.x = 470.0 if is_instance_valid(ecran) else 20.0
@@ -137,6 +138,17 @@ func _score(monde, camp: String) -> int:
 	if pilote.mode != "couronne":
 		return -1
 	return int(preload("res://simulation/buts.gd").etat(monde, camp).get("score", -1))
+
+# Onglets du Gouvernement qui attendent le joueur (losange sur l'écu, « Décision · F8 »),
+# relus une fois par pas de la partie.
+var _alertes_lues := [-1, "", []]
+func _alertes(monde, camp: String) -> Array:
+	if pilote.mode != "couronne":
+		return []
+	if _alertes_lues[0] != monde.tick or _alertes_lues[1] != camp:
+		var a: Dictionary = preload("res://affichage/ecrans/lecture_gouvernement.gd").alertes(monde, camp)
+		_alertes_lues = [monde.tick, camp, a.keys().filter(func(k): return a[k])]
+	return _alertes_lues[2]
 
 # Compagnie dispersée (plus d'armée) : le temps s'arrête, comme dans la V250.
 var _armee_compagnie := ""

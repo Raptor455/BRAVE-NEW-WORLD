@@ -74,3 +74,13 @@ func test_prevision_le_long_du_trajet() -> void:
 	verifier(depart != Vector2.INF and fin != Vector2.INF, "Repère trouvé")
 	verifier(fin.distance_to(Lecture.lieu("rouen").p) < 30.0, "Au-delà de l'arrivée, le repère est à Rouen")
 	verifier(milieu.distance_to(depart) > 0.0, "Un jour plus tard, l'armée a avancé")
+
+func test_decision_attendue() -> void:
+	var i := Interface.new()
+	i._ready()
+	i._alerte(["tresor", "etats"])
+	egal(i.rangees.couronne.text, "Décision · F8", "Rangée en alerte :")
+	verifier(i.rangees.couronne.tooltip_text.contains("Trésor, États"), "L'aide nomme les onglets")
+	i._alerte([])
+	egal(i.rangees.couronne.text, "Couronne · F8", "Sans alerte :")
+	i.free()
