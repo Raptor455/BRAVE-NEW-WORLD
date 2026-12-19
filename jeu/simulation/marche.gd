@@ -103,6 +103,8 @@ const TEXTES := {
 	"a_bord": "L'armée est à bord d'une flotte",
 	"en_mer": "Une armée ne marche pas sur la mer",
 	"ce_point": "ce point",
+	"etape": "Choisissez pour étape une autre ville de votre pays",
+	"etape_fermee": "Cette étape est inaccessible",
 }
 
 static func preparer(monde) -> void:
@@ -216,8 +218,8 @@ static func rencontres(monde) -> Array:
 #    vivres (jours de vivres portés), ferme (neige), points [[x, y]…] du tracé
 #    depuis l'armée, jours_points (jours cumulés à chaque point)}
 # ou {refus} si l'ordre serait refusé.
-static func apercu(monde, id: String, vers) -> Dictionary:
-	var r := _itineraire(monde, id, vers)
+static func apercu(monde, id: String, vers, via := "") -> Dictionary:
+	var r := _itineraire(monde, id, vers, via)
 	if r.has("refus"):
 		return r
 	var c := _entree(monde, id)
@@ -272,13 +274,16 @@ static func refus_ordre(monde, joueur: String, id: String) -> String:
 		return TEXTES.a_bord
 	return ""
 
-static func refus_marcher(monde, joueur: String, id: String, vers) -> String:
+static func refus_marcher(monde, joueur: String, id: String, vers, via := "") -> String:
 	var r := refus_ordre(monde, joueur, id)
 	if r != "":
 		return r
 	if Troupes.arretee(monde, id):
 		return TEXTES.mutinee
-	var it := _itineraire(monde, id, vers)
+	if via != "" and (not vers is String or Carte.lieu(via).is_empty() or via == vers
+			or Troupes.maitre(monde, via) != _pays_de(monde, Troupes.armee(monde, id).camp)):
+		return TEXTES.etape
+	var it := _itineraire(monde, id, vers, via)
 	if it.has("refus"):
 		return it.refus
 	var saison := Temps.saison(monde)
@@ -288,10 +293,10 @@ static func refus_marcher(monde, joueur: String, id: String, vers) -> String:
 	return ""
 
 # vers : identifiant d'un lieu, ou point libre [x, y] en km.
-static func marcher(monde, id: String, vers) -> void:
+static func marcher(monde, id: String, vers, via := "") -> void:
 	_suivre_les_troupes(monde)
 	var c := armee(monde, id)
-	var it := _itineraire(monde, id, vers)
+	var it := _itineraire(monde, id, vers, via)
 	c.etapes = it.etapes
 	_noter(monde, id, "depart", str(c.lieu if c.lieu != "" else c.get("dernier", "")),
 		str(vers) if vers is String else "", float(it.get("km", 0.0)))
@@ -558,14 +563,29 @@ static func _etape_hors(x: float, y: float, vers: String) -> Dictionary:
 # Le dernier calcul est gardé : un ordre le demande deux fois (refus, puis exécution).
 static var _garde := {"cle": "", "trajet": {}}
 
-static func _itineraire(monde, id: String, vers) -> Dictionary:
+# « via » : une ville étape (outils/itineraires.cjs:181-240), le trajet passe par elle.
+static func _itineraire(monde, id: String, vers, via := "") -> Dictionary:
 	var c := _entree(monde, id)
 	if c.is_empty():
 		return {"refus": TEXTES.inconnue}
-	var cle := var_to_str([vers, c])
+	var cle := var_to_str([vers, via, c])
 	if _garde.cle != cle:
-		_garde = {"cle": cle, "trajet": _chercher(c, vers)}
+		_garde = {"cle": cle, "trajet": _chercher(c, vers) if via == "" else _par_etape(c, via, vers)}
 	return _garde.trajet.duplicate(true)
+
+# Pays dont une armée parcourt les villes : le sien, ou celui du contrat pour une compagnie.
+static func _pays_de(monde, camp: String) -> String:
+	var c: Dictionary = monde.DOMAINES["compagnie"].fiche(monde, camp)
+	return camp if c.is_empty() else str(c.get("contrat", {}).get("pays", ""))
+
+static func _par_etape(c: Dictionary, via: String, vers) -> Dictionary:
+	var a := _chercher(c, via)
+	if a.has("refus"):
+		return {"refus": TEXTES.etape_fermee}
+	var b := _chercher(_nouvelle(via), vers)
+	if b.has("refus"):
+		return b
+	return {"etapes": a.etapes + b.etapes, "lieux": a.lieux + b.lieux.slice(1), "km": a.km + b.km, "x": c.x, "y": c.y}
 
 static func _chercher(c: Dictionary, vers) -> Dictionary:
 	var but := ""
