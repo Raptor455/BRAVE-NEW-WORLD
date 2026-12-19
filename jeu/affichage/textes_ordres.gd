@@ -58,6 +58,7 @@ const T := {
 	"reprendre": "Reprendre  ·  Espace",
 	"jalon": "J+%d",
 	"refus": "Ordre refusé : %s",
+	"hors_zone_connue": "cette destination est hors de la zone connue",
 	"en_route": "En route vers %s, arrivée vers le %s",
 	"espace_pour_lancer": "   ·   Espace pour lancer",
 	"halte_faite": "%s fait halte",

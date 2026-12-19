@@ -20,6 +20,10 @@ const Controle = preload("res://simulation/controle.gd")
 const SRegles = preload("res://simulation/sieges_regles.gd")
 const TRegles = preload("res://simulation/troupes_regles.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Mer = preload("res://simulation/mer.gd")
+const LectureMer = preload("res://affichage/lecture_mer_combat.gd")
+const LOT := 5
+const LOTS := ["flute", "sloop", "fregate", "galion", "vaisseau"]
 const Commande = preload("res://commandes/commande.gd")
 const Registre = preload("res://commandes/registre.gd")
 
@@ -100,12 +104,32 @@ static func fiche(monde, joueur: String, camp: String, id: String, choisie := ""
 	f["hostile"] = maitre != "" and pour != "" and pour != maitre \
 		and Diplomatie.COURONNES.has(pour) and Diplomatie.en_guerre_de(monde, pour, maitre)
 	_armee(monde, joueur, camp, f, armee_du_joueur(monde, camp, choisie))
+	_chantier(monde, joueur, camp, f, taille)
 	f["siege_a_moi"] = not f.siege.is_empty() and str(f.siege.get("camp", "")) in [camp, employeur(monde, camp)]
 	if f.siege_a_moi:
 		_siege(monde, joueur, f)
 	_place(monde, joueur, camp, f, l)
 	_fort(monde, joueur, camp, f)
 	return f
+
+# Chantier naval d'un port (V250 : clic sur un port, son chantier) : la commande en cours
+# du joueur, et l'action « Chantier » avec un lot de 5 navires de chaque type.
+static func _chantier(monde, joueur: String, camp: String, f: Dictionary, taille: int) -> void:
+	if camp == "" or not f.port or taille < 1 or Mer.Grille.mouillage(f.id).is_empty():
+		return
+	var q: Dictionary = Mer.chantiers(monde).get(f.id, {})
+	if not q.is_empty() and q.camp == camp:
+		f["en_chantier"] = [LectureMer.navires_texte(q.navires), maxi(0, ceili(float(q.fin) - Temps.jour(monde)))]
+	var lots := []
+	for k in LOTS if taille >= 2 else ["flute"]:
+		var d := {"port": f.id, "navires": {k: LOT}}
+		var r := _refus(monde, joueur, "mer_acheter", d)
+		lots.append({"cle": "lot", "texte": LectureMer.T.armer_lot % [LectureMer.navires_texte(d.navires), f.nom,
+			Mer.prix(d.navires), Mer.delai_chantier(d.navires)], "type": "mer_acheter", "donnees": d, "refus": r})
+	if not f.has("actions"):
+		f["actions"] = []
+	# Toujours dépliable : les lots refusés disent pourquoi (or, port occupé…).
+	f.actions.append({"cle": "chantier", "type": "", "donnees": {}, "refus": "", "choix": lots})
 
 static func _genre(l: Dictionary, etab: Dictionary) -> String:
 	if not etab.is_empty():
