@@ -31,7 +31,7 @@ const sortie = {
   sources: ['src/campagne/003-atelier-unites-composees-par-le-joueur.part (WS1607, WS_DRILL, WS_SERIES, WS_PATRONS, WS_LIVREES, wsPSDesign)',
     'src/commun/figurines-1607.part (motifs1607, armes1607, sceaux1607)',
     'Repères visuels du Rijksmuseum : Moreelse, quartier III (1616), pavillon bourguignon (1570-1630). Interprétations graphiques, sans uniforme réglementaire en 1607.'],
-  // corps : [dotation, tenue, rôle, moral de référence]
+  // corps : dotation, tenue, rôle (le moral de référence de la V250 suit une autre échelle : non repris)
   corps: Object.fromEntries(Object.entries(r.WS1607).map(([k, v]) => [k, { dotation: v[0], tenue: v[1], role: v[2] }])),
   // instruction : nom, multiplicateur du prix, multiplicateur du délai, moral ajouté
   instruction: Object.fromEntries(Object.entries(r.WS_DRILL).map(([k, v]) => [k, { nom: v[0], prix: v[1], delai: v[2], moral: v[3] }])),

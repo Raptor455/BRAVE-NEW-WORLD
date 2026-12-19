@@ -75,10 +75,23 @@ func test_registre_et_levee() -> void:
 	egal(avant - Economie.caisse(p.monde, "fra"), 74.0, "Prix des vétérans :")
 	egal(int(Troupes.levee(p.monde, "amiens").jours), 30, "Délai des vétérans :")
 	egal(_ordre(p, "lever_modele", {"camp": "fra", "lieu": "amiens", "modele": id}), Atelier.TEXTES["deja"], "Seconde levée :")
+	egal(_ordre(p, "atelier_modele", {"camp": "fra", "tenue": brouillon}), Atelier.TEXTES["nom"], "Nom déjà pris :")
+	# Remplacer le modèle pendant la levée : la levée garde la tenue et l'instruction payées.
+	var levee_seule := brouillon.duplicate()
+	levee_seule.train = "levee"
+	levee_seule.name = "Bleus refaits"
+	egal(_ordre(p, "atelier_modele", {"camp": "fra", "id": id, "tenue": levee_seule}), "", "Remplacement :")
+	egal(Atelier.modeles(p.monde, "fra").size(), 1, "Un seul modèle en service :")
+	verifier(Atelier.modeles(p.monde, "fra")[0].id != id, "Nouvel id après remplacement")
+	egal(_ordre(p, "atelier_modele", {"camp": "fra", "id": id, "tenue": brouillon}), Atelier.TEXTES["inconnu"], "Modèle déjà remplacé :")
+	id = Atelier.modeles(p.monde, "fra")[0].id
+	var ancien: String = Troupes.levee(p.monde, "amiens").modele
+	egal(Atelier.modele(p.monde, ancien).train, "vet", "La levée garde les vétérans :")
 	# Le modèle retiré reste porté par la levée en cours.
 	egal(_ordre(p, "atelier_modele", {"camp": "fra", "id": id, "retirer": true}), "", "Retrait :")
 	egal(Atelier.modeles(p.monde, "fra").size(), 0, "Registre vide :")
 	egal(_ordre(p, "lever_modele", {"camp": "fra", "lieu": "rouen", "modele": id}), Atelier.TEXTES["inconnu"], "Modèle retiré :")
+	egal(_ordre(p, "atelier_modele", {"camp": "fra", "id": id, "tenue": brouillon}), Atelier.TEXTES["inconnu"], "Pas de retour d'un modèle retiré :")
 	# Reprise exacte après sauvegarde, puis le régiment paraît avec son modèle.
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(not r.has("refus"), "Sauvegarde relue : %s" % str(r.get("refus", "")))
@@ -88,6 +101,6 @@ func test_registre_et_levee() -> void:
 	var trouve := {}
 	for aid in Troupes.armees(q.monde):
 		for u in Troupes.armee(q.monde, aid).regiments:
-			if str(u.get("modele", "")) == id:
+			if str(u.get("modele", "")) == ancien:
 				trouve = u
 	egal(str(Atelier.tenue_du_regiment(q.monde, trouve).get("name", "")), "Bleus de Picardie", "Régiment levé avec son modèle :")

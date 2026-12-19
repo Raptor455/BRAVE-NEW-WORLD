@@ -19,6 +19,7 @@ const TEXTES := {
 	"compagnie": "Cet atelier est réservé aux armées d'une Couronne",
 	"corps": "Ce corps ne peut être levé ici",
 	"inconnu": "Modèle introuvable",
+	"nom": "Un autre modèle porte déjà ce nom",
 	"plein": "Le registre des modèles est plein",
 	"ville": "Cette ville ne peut pas lever ce modèle",
 	"ville_requise": "Un bourg ne fournit ni cavalerie ni vétérans : il faut une ville",
@@ -139,16 +140,26 @@ static func refus_modele(camp: String, tenue: Dictionary) -> String:
 		return TEXTES["corps"]
 	return ""
 
-# Enregistre (ou remplace, si l'id est donné) un modèle : rend son id.
+# Nom donné à une tenue : le sien, ou celui du corps.
+static func nom_de(t: Dictionary) -> String:
+	var n := str(t.get("name", "")).strip_edges()
+	return n if n != "" else str(Regles.type_de(str(t.get("base", ""))).get("nom", t.get("base", "")))
+
+# Un autre modèle en service du camp porte-t-il déjà ce nom ?
+static func nom_pris(monde, camp: String, nom: String, sauf := "") -> bool:
+	return modeles(monde, camp).any(func(m): return m.id != sauf and str(m.tenue.name) == nom)
+
+# Enregistre un modèle et rend son id. Remplacer (id donné) retire l'ancien et en crée
+# un nouveau : les régiments levés et les levées en cours gardent la tenue payée (V250).
 static func enregistrer(monde, camp: String, brouillon: Dictionary, id := "") -> String:
 	var t := normaliser(str(brouillon.base), brouillon)
-	if t.name == "":
-		t.name = str(Regles.type_de(t.base).get("nom", t.base))
+	t.name = nom_de(t)
 	t["camp"] = camp
-	if id == "":
-		id = monde.nouvel_id("m")
-	_registre(monde)[id] = t
-	return id
+	if id != "":
+		retirer(monde, id)
+	var nouveau: String = monde.nouvel_id("m")
+	_registre(monde)[nouveau] = t
+	return nouveau
 
 # Retire un modèle du registre ; les régiments levés et les levées en cours le gardent.
 static func retirer(monde, id: String) -> void:

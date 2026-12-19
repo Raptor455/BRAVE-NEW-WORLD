@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Atelier des régiments : enregistrer un modèle {camp, tenue, id?} (id : remplacer ce modèle)
-# ou le retirer du registre {camp, id, retirer: true}. Réservé aux couronnes.
+# (remplacer : l'ancien est retiré, un nouvel id est créé) ou le retirer du registre {camp, id, retirer: true}. Réservé aux couronnes.
 
 const Troupes = preload("res://simulation/troupes.gd")
 const Atelier = preload("res://simulation/atelier.gd")
@@ -16,7 +16,8 @@ static func refus(monde, c):
 	if not Compagnie.fiche(monde, d.camp).is_empty():
 		return Atelier.TEXTES["compagnie"]
 	var id: String = d.get("id", "")
-	if id != "" and str(Atelier.modele(monde, id).get("camp", "")) != d.camp:
+	var m := Atelier.modele(monde, id) if id != "" else {}
+	if id != "" and (str(m.get("camp", "")) != d.camp or m.get("retire", false)):
 		return Atelier.TEXTES["inconnu"]
 	if d.get("retirer", false):
 		return "" if id != "" else Atelier.TEXTES["inconnu"]
@@ -24,6 +25,8 @@ static func refus(monde, c):
 		return "Commande mal formée"
 	if id == "" and Atelier.modeles(monde, d.camp).size() >= Atelier.MODELES_MAX:
 		return Atelier.TEXTES["plein"]
+	if Atelier.nom_pris(monde, d.camp, Atelier.nom_de(d.tenue), id):
+		return Atelier.TEXTES["nom"]
 	return Atelier.refus_modele(d.camp, d.tenue)
 
 static func executer(monde, c) -> void:
