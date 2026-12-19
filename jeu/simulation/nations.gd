@@ -10,7 +10,8 @@ extends RefCounted
 #   rep         camp -> réputation commune auprès de toutes les nations (50 au départ)
 #   base        "nation|camp" -> établissements déjà sur leurs terres en 1607 (sans pression)
 #   traites     "nation|camp" -> {clause: {fin, ...}} : commerce, frontiere (fb = établissements
-#               à la signature), alliance
+#               à la signature), alliance (an : année des derniers guerriers), cadeaux (or, an :
+#               année du dernier paiement), monopole (un seul camp à la fois par nation)
 #   cessions    "nation|camp" -> jour de la cession
 #   armes       nation -> {camp: jour} guerre ouverte contre ce camp
 #   guerres     [{a, b, debut, pertes_a, pertes_b}] guerres entre nations
@@ -25,6 +26,7 @@ const Temps = preload("res://simulation/temps.gd")
 const Sieges = preload("res://simulation/sieges.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
+const Troupes = preload("res://simulation/troupes.gd")
 const DT = preload("res://simulation/diplomatie_textes.gd")
 
 const RAYON_VILLAGES := 110.0     # terres sans contour : 110 km autour des villages (bloc 140)
@@ -33,8 +35,15 @@ const RAYON_CONTACT := 300.0      # épidémies
 const AVIS_MAX := 30
 const CHANCE_RAID_GUERRE := 0.45
 const PAIX_APRES := 150           # jours de guerre avant une paix possible
-const DUREES := {"commerce": 720, "frontiere": 1080, "alliance": 720}
-const ATTITUDE_REQUISE := {"commerce": 5.0, "frontiere": -20.0, "alliance": 40.0}
+const DUREES := {"commerce": 720, "frontiere": 1080, "alliance": 720, "cadeaux": 1080, "cession": 0, "monopole": 720}
+const ATTITUDE_REQUISE := {"commerce": 5.0, "frontiere": -20.0, "alliance": 40.0, "cadeaux": -60.0, "cession": 30.0,
+	"monopole": 25.0}
+const CLAUSES := ["commerce", "frontiere", "alliance", "cadeaux", "cession", "monopole"]
+const CADEAUX := [30, 60, 100, 150]   # or remis chaque printemps (bloc 141)
+const AVRIL := 4                      # mois des cadeaux et des guerriers alliés (1 = janvier)
+const CADEAUX_GAIN := 3.0             # attitude gagnée à chaque printemps payé
+const GUERRIERS_ALLIES := {"signature": 2, "grande": 3, "seuil_grande": 2500, "printemps": 2, "delai": 60}
+const PERTE_PAR_PARTI := 120          # habitants retirés à la nation par parti de guerre (300 × 0,4)
 const VISITES := {"emissaire": {"or": 60, "gain": 4.0}, "rencontre": {"or": 0, "gain": 8.0}}
 const RENCONTRE_KM := 60.0
 const VISITE_DELAI := 30
@@ -47,8 +56,14 @@ const TEXTES := {
 	"inconnue": "Nation inconnue",
 	"sans_compagnie": "Il faut une compagnie",
 	"trop_tot": "Ils vous ont reçu il y a moins d'un mois",
-	"trop_loin": "Votre compagnie doit être à moins de 60 km d'un de leurs villages",
+	"trop_loin": "Votre compagnie ou une de vos armées doit être à moins de 60 km d'un de leurs villages",
 	"or": "Il faut %d or",
+	"sans_camp": "Il faut une compagnie ou une couronne",
+	"cadeaux": "Montant inconnu (30, 60, 100 ou 150 or)",
+	"cede": "Ils vous ont déjà cédé des terres",
+	"cession_frontiere": "Une ligne de frontière court : pas de cession pendant ce traité",
+	"monopole_pris": "%s tient déjà le monopole de leur traite",
+	"sans_commerce_m": "Le monopole suppose d'abord un traité de commerce",
 	"clause": "Clause inconnue",
 	"deja": "Ce traité court déjà",
 	"guerre": "Ils sont en guerre contre vous",
@@ -57,7 +72,12 @@ const TEXTES := {
 	"visite": "%s : bon accueil, attitude %+d.",
 	"paix": "%s : la paix est faite avec %s.",
 	"signe": "%s : traité signé avec %s, %s.",
-	"clauses": {"commerce": "un traité de commerce", "frontiere": "une ligne de frontière", "alliance": "une alliance"},
+	"clauses": {"commerce": "un traité de commerce", "frontiere": "une ligne de frontière", "alliance": "une alliance",
+		"cadeaux": "des cadeaux chaque printemps", "cession": "une cession de terres", "monopole": "le monopole de la traite"},
+	"cadeaux_remis": "Cadeaux du printemps remis : %s, %d or.",
+	"cadeaux_manques": "Les cadeaux du printemps ne sont pas venus (%s) : parole rompue.",
+	"guerriers": "%s : %d partis de guerre vous rejoignent à %s.",
+	"nom_guerriers": "Guerriers %s",
 	"guerilla": "Raid sur %s (%s) : %d or perdus.",
 	"repousse": "La garnison de %s repousse un raid (%s).",
 	"armes": "%s : la nation prend les armes contre %s.",
@@ -216,8 +236,20 @@ static func signaler_fondation(monde, camp: String, x: float, y: float) -> void:
 # Pour le commerce : multiplicateur des achats de la nation à ce camp.
 static func traite_de(monde, f: String, camp: String) -> float:
 	var e := _e(monde)
-	return R.traite(camp, traite(monde, f, camp, "commerce") or traite(monde, f, camp, "alliance"), "",
+	return R.traite(camp, traite(monde, f, camp, "commerce") or traite(monde, f, camp, "alliance"), monopole(monde, f),
 		int(e.pop.get(f, 1)), int(e.pop0.get(f, 1)))
+
+# Le camp qui tient le monopole de la traite de cette nation, ou "".
+static func monopole(monde, f: String) -> String:
+	var e := _e(monde)
+	for cle in _ordre(e.traites):
+		if cle.begins_with(f + "|") and e.traites[cle].has("monopole"):
+			return cle.substr(f.length() + 1)
+	return ""
+
+# Réputation commune gagnée hors traité (foire du convoi de l'Atlantique).
+static func gagner_reputation(monde, camp: String, k: float) -> void:
+	_e(monde).rep[camp] = R.reputation_apres_gain(reputation(monde, camp), k)
 
 static func guerriers(monde, f: String) -> int:
 	return R.guerriers(int(_e(monde).pop.get(f, 0)), _part(f))
@@ -235,7 +267,8 @@ static func vue(monde, camp: String) -> Array:
 		var p := palier(monde, f, camp)
 		L.append({"id": f, "nom": str(F[f].get("nom", f)), "pop": int(e.pop[f]), "guerriers": guerriers(monde, f),
 			"attitude": int(round(attitude(monde, f, camp))), "palier": R.PALIERS[p], "pression": pression(monde, f, camp),
-			"traites": e.traites.get(f + "|" + camp, {}).keys(), "reputation": R.texte_reputation(reputation(monde, camp))})
+			"traites": e.traites.get(f + "|" + camp, {}).keys() + (["cession"] if e.cessions.has(f + "|" + camp) else []),
+			"monopole": monopole(monde, f), "reputation": R.texte_reputation(reputation(monde, camp))})
 	return L
 
 # ---- Un mois ----
@@ -253,6 +286,7 @@ static func pas(monde) -> void:
 	_guerres_entre_nations(monde, tirer, jour)
 	for f in _ordre(e.pop):
 		_epidemie(monde, f, tirer, jour)
+	_ia_couronnes(monde)
 
 # Les camps qui comptent pour une nation : les couronnes, et ceux qui l'ont approchée.
 static func _camps(e: Dictionary, f: String) -> Array:
@@ -322,6 +356,20 @@ static func _traites_du_mois(monde, f: String, jour: int) -> void:
 				t.erase(k)
 				var r := reputation(monde, camp)
 				e.rep[camp] = R.reputation_apres_gain(r, 2.0 if Diplomatie.COURONNES.has(camp) else 3.0)
+			elif k == "cadeaux" and _printemps(monde, t[k]):
+				if Economie.caisse(monde, camp) >= float(t[k].or):
+					Economie.payer(monde, camp, float(t[k].or))
+					_ajouter(monde, f, camp, CADEAUX_GAIN)
+					_avis(monde, camp, TEXTES.cadeaux_remis % [_nom(f), int(t[k].or)])
+				else:
+					t.erase(k)
+					_avis(monde, camp, TEXTES.cadeaux_manques % _nom(f))
+					_rompre(monde, f, camp)
+			# Chaque printemps, deux partis : remplacent ceux de l'an passé s'ils sont tombés
+			# (la V250 en ajoutait sans limite ; ici une seule armée de guerriers par alliance).
+			elif k == "alliance" and jour + int(DUREES[k]) - int(t[k].fin) >= GUERRIERS_ALLIES.delai \
+					and not Troupes.armees(monde).has(str(t[k].get("armee", ""))) and _printemps(monde, t[k]):
+				t[k]["armee"] = _guerriers_allies(monde, f, camp, GUERRIERS_ALLIES.printemps)
 		if t.is_empty():
 			e.traites.erase(cle)
 
@@ -363,6 +411,8 @@ static func _tension(monde, f: String, camp: String, tirer: Callable, jour: int)
 		if tirer.call() < R.chance_guerre_ouverte(att, k, _caractere(f), false):
 			e.armes[f][camp] = jour
 			e.attitude[f][camp] = minf(att, -60.0)
+			var t: Dictionary = e.traites.get(f + "|" + camp, {})
+			t.erase("monopole")   # en guerre, leur traite ne lui est plus réservée
 			_avis(monde, camp, TEXTES.armes % [_nom(f), _qui(camp)])
 
 static func _paix(monde, f: String, camp: String) -> void:
@@ -450,9 +500,10 @@ static func _epidemie(monde, f: String, tirer: Callable, jour: int) -> void:
 		e.epidemies[f] = jour
 		_avis_nation(monde, [f], TEXTES.epidemie % [r.maladie, _nom(f), int(r.morts)])
 
-# ---- Ordres d'une compagnie (commandes/nations_*.gd) ----
+# ---- Ordres d'une compagnie ou d'une couronne (commandes/nations_*.gd) ----
 
-static func refus_visite(monde, camp: String, d: Dictionary, ici: String) -> String:
+# ici : le lieu de la compagnie, ou la liste des lieux des armées d'une couronne.
+static func refus_visite(monde, camp: String, d: Dictionary, ici) -> String:
 	var f := str(d.get("nation", ""))
 	var mode := str(d.get("mode", ""))
 	if not VISITES.has(mode):
@@ -460,13 +511,16 @@ static func refus_visite(monde, camp: String, d: Dictionary, ici: String) -> Str
 	if not fiches().has(f):
 		return TEXTES.inconnue
 	if camp == "":
-		return TEXTES.sans_compagnie
+		return TEXTES.sans_camp
 	var v = _e(monde).visites.get(f + "|" + camp)
 	if v != null and int(Temps.jour(monde)) - int(v) < VISITE_DELAI:
 		return TEXTES.trop_tot
 	if mode == "rencontre":
-		var l := Carte.lieu(ici)
-		if l.is_empty() or _au_plus_pres(_terre(f).villages, l.x, l.y) > RENCONTRE_KM:
+		var pres := false
+		for id in (ici if ici is Array else [ici]):
+			var l := Carte.lieu(str(id))
+			pres = pres or (not l.is_empty() and _au_plus_pres(_terre(f).villages, l.x, l.y) <= RENCONTRE_KM)
+		if not pres:
 			return TEXTES.trop_loin
 	if Economie.caisse(monde, camp) < VISITES[mode].or:
 		return TEXTES["or"] % VISITES[mode].or
@@ -491,7 +545,7 @@ static func refus_traite(monde, camp: String, d: Dictionary) -> String:
 	if not fiches().has(f):
 		return TEXTES.inconnue
 	if camp == "":
-		return TEXTES.sans_compagnie
+		return TEXTES.sans_camp
 	if not DUREES.has(k):
 		return TEXTES.clause
 	if traite(monde, f, camp, k):
@@ -500,6 +554,20 @@ static func refus_traite(monde, camp: String, d: Dictionary) -> String:
 		return TEXTES.guerre
 	if k == "alliance" and not traite(monde, f, camp, "commerce"):
 		return TEXTES.sans_commerce
+	if k == "cadeaux" and not int(d.get("or", 0)) in CADEAUX:
+		return TEXTES.cadeaux
+	if k == "cadeaux" and Economie.caisse(monde, camp) < int(d.get("or", 0)):
+		return TEXTES["or"] % int(d.get("or", 0))
+	if k == "cession" and _e(monde).cessions.has(f + "|" + camp):
+		return TEXTES.cede
+	if k == "cession" and traite(monde, f, camp, "frontiere"):
+		return TEXTES.cession_frontiere
+	if k == "monopole" and not (traite(monde, f, camp, "commerce") or _desire(f, "commerce") or _desire(f, "armes")):
+		return TEXTES.sans_commerce_m
+	var m := monopole(monde, f)
+	if k == "monopole" and m != "" and m != camp:
+		var qui := DT.le(m) if Diplomatie.COURONNES.has(m) else "une compagnie"
+		return TEXTES.monopole_pris % (qui.left(1).to_upper() + qui.substr(1))
 	var a := attitude(monde, f, camp)
 	if a < ATTITUDE_REQUISE[k]:
 		return TEXTES.refus % [_nom(f), int(ATTITUDE_REQUISE[k]), int(round(a))]
@@ -510,8 +578,111 @@ static func signer(monde, camp: String, d: Dictionary) -> void:
 	var k := str(d.clause)
 	var e := _e(monde)
 	var cle := f + "|" + camp
-	if not e.traites.has(cle):
-		e.traites[cle] = {}
-	e.traites[cle][k] = {"fin": int(Temps.jour(monde)) + int(DUREES[k]), "fb": _etablis(monde, f, camp)}
+	var jour := int(Temps.jour(monde))
 	_ajouter(monde, f, camp, 4.0)
 	_avis(monde, camp, TEXTES.signe % [_nom(f), _qui(camp), TEXTES.clauses[k]])
+	if k == "cession":
+		e.cessions[cle] = jour
+		return
+	if not e.traites.has(cle):
+		e.traites[cle] = {}
+	var t := {"fin": jour + int(DUREES[k]), "fb": _etablis(monde, f, camp)}
+	if k == "cadeaux":
+		t["or"] = int(d.get("or", 0))
+		t["an"] = -1
+	e.traites[cle][k] = t
+	if k == "alliance":
+		t["an"] = _annee(monde)
+		var n: int = GUERRIERS_ALLIES.grande if guerriers(monde, f) > GUERRIERS_ALLIES.seuil_grande else GUERRIERS_ALLIES.signature
+		t["armee"] = _guerriers_allies(monde, f, camp, n)
+
+static func _desire(f: String, quoi: String) -> bool:
+	for w in fiches().get(f, {}).get("desirs", []):
+		if w is Dictionary and w.get("type", "") == quoi:
+			return true
+	return false
+
+static func _annee(monde) -> int:
+	return int(Temps.calendrier(Temps.jour(monde)).annee)
+
+# Vrai une fois par an, au mois d'avril (et note l'année dans la clause).
+static func _printemps(monde, t: Dictionary) -> bool:
+	var c := Temps.calendrier(Temps.jour(monde))
+	if int(c.mois) != AVRIL or int(t.get("an", -1)) == int(c.annee):
+		return false
+	t["an"] = int(c.annee)
+	return true
+
+# Partis de guerre alliés (bloc 141, indArmy) : une armée du camp au village principal
+# de la nation, deux guerriers pour un tireur ; la nation perd des hommes. Rend l'armée.
+static func _guerriers_allies(monde, f: String, camp: String, n: int) -> String:
+	var lieu := str(fiches()[f].get("capitale", ""))
+	if Carte.lieu(lieu).is_empty() or not monde.etat.has("troupes"):
+		return ""
+	var compo := {"guerriers": 0, "tireurs": 0}
+	for j in n:
+		compo["tireurs" if j % 3 == 2 else "guerriers"] += 1
+	if compo.tireurs == 0:
+		compo.erase("tireurs")
+	var nom: String = TEXTES.nom_guerriers % _nom(f).replace("Les ", "").replace("les ", "")
+	var id := Troupes.creer_armee(monde, camp, nom, lieu, compo)
+	var e := _e(monde)
+	e.pop[f] = maxi(R.POPULATION_PLANCHER, int(e.pop[f]) - n * PERTE_PAR_PARTI)
+	_avis(monde, camp, TEXTES.guerriers % [_nom(f), n, str(Carte.lieu(lieu).get("nom", lieu))])
+	return id
+
+# ---- IA des couronnes envers les nations (bloc 143, indAiPowers) ----
+# Une fois par saison, une couronne de l'ordinateur voisine d'une nation en paix ou en méfiance
+# fait au plus un geste par nation : émissaire si l'attitude est basse, traité de commerce,
+# cession ou ligne de frontière si ses colons pressent, alliance si elle est en guerre en
+# Europe. Mêmes règles que le joueur (refus_visite, refus_traite) ; aucun tirage.
+const IA_EMISSAIRE := {"attitude": 35.0, "or": 250.0, "delai": 180}
+const IA_CESSION := {"attitude": 30.0, "or": 200.0}
+
+const IA_MOIS := [2, 5, 8, 11]   # un geste par saison : février, mai, août, novembre
+
+static func _ia_couronnes(monde) -> void:
+	if not int(Temps.calendrier(Temps.jour(monde)).mois) in IA_MOIS:
+		return
+	var e := _e(monde)
+	var maitres: Dictionary = monde.etat.get("diplomatie", {}).get("maitres", {})
+	for c in Diplomatie.COURONNES:
+		if str(maitres.get(c, Diplomatie.IA)) != Diplomatie.IA:
+			continue
+		for f in _ordre(e.pop):
+			if palier(monde, f, c) >= 2 or not _voisine(monde, f, c):
+				continue
+			_ia_geste(monde, f, c)
+
+static func _voisine(monde, f: String, camp: String) -> bool:
+	for p in _terre(f).proches:
+		if Sieges.maitre(monde, p[0]) == camp:
+			return true
+	return false
+
+static func _ia_geste(monde, f: String, c: String) -> void:
+	var e := _e(monde)
+	var a := attitude(monde, f, c)
+	var g := Economie.caisse(monde, c)
+	var v = e.visites.get(f + "|" + c)
+	var jour := int(Temps.jour(monde))
+	var d := {"nation": f, "mode": "emissaire"}
+	if a < IA_EMISSAIRE.attitude and g > IA_EMISSAIRE.or and (v == null or jour - int(v) >= IA_EMISSAIRE.delai) \
+			and refus_visite(monde, c, d, []) == "":
+		visiter(monde, c, d)
+		return
+	var k := ""
+	if pression(monde, f, c) > 0:
+		k = "cession" if a >= IA_CESSION.attitude and g > IA_CESSION.or else "frontiere"
+	if k == "" or refus_traite(monde, c, {"nation": f, "clause": k}) != "":
+		k = "commerce"
+	if refus_traite(monde, c, {"nation": f, "clause": k}) != "" and _en_guerre_en_europe(monde, c):
+		k = "alliance"
+	if refus_traite(monde, c, {"nation": f, "clause": k}) == "":
+		signer(monde, c, {"nation": f, "clause": k})
+
+static func _en_guerre_en_europe(monde, c: String) -> bool:
+	for autre in Diplomatie.COURONNES:
+		if autre != c and Diplomatie.en_guerre_de(monde, c, autre):
+			return true
+	return false

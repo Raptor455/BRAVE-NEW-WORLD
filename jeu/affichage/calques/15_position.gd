@@ -12,7 +12,7 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes_outils.gd").T
 
-const CADRE := Rect2(22, 200, 340, 268)
+const CADRE := Rect2(22, 240, 340, 268)
 
 var terrain
 var pilote

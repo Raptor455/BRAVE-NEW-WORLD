@@ -368,6 +368,8 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Mer = preload("res://simulation/mer.gd")
+const Nations = preload("res://simulation/nations.gd")   # traité, monopole et guerre (bloc 141)
+const Atlantique = preload("res://simulation/atlantique.gd")   # convoi de l'Atlantique (bloc 153)
 
 const DETOUR_MER := 1.3        # route de mer ≈ 1,3 × la ligne droite, sans le domaine « mer »
 const CALE := 400.0            # unités par navire marchand
@@ -399,6 +401,11 @@ const TEXTES := {
 	"refus_amerique": "Les comptoirs s'ouvrent en Amérique",
 	"refus_deja": "Il y a déjà un comptoir ici",
 	"refus_or": "Il faut %d or",
+	"refus_port": "Seul un port d'Amérique expédie vers l'Europe",
+	"refus_glaces": "Port pris par les glaces jusqu'au printemps",
+	"refus_en_route": "Un navire de ce port est déjà en route",
+	"refus_vide": "Le magasin est vide",
+	"refus_sans_port": "Aucun port d'Europe pour recevoir le navire",
 }
 
 static func preparer(monde) -> void:
@@ -425,7 +432,7 @@ static func _chauffer_mer(monde) -> void:
 
 static func _neuf() -> Dictionary:
 	var e := {"marche": {"inonde": {}, "humeur": {}, "saturation": SATURATION_1607}, "stocks": {}, "entrepots": {}, "comptoirs": {},
-		"convois": [], "fournies": {}, "recettes": {}, "annee": {}, "relations": {},
+		"convois": [], "fournies": {}, "recettes": {}, "annee": {}, "relations": {}, "produits": {}, "produits_an": {}, "manuels": {}, "chartes": {},
 		"flotte": {"parties": 0, "perdues": 0, "retenue": {}}, "prochain": 1, "avis": []}
 	for g in VENDUES:
 		e.marche.inonde[g] = 0.0
@@ -442,6 +449,8 @@ static func _e(monde) -> Dictionary:
 		for k in n:
 			e.get_or_add(k, n[k])
 	e.marche.get_or_add("saturation", SATURATION_1607)
+	for k in ["produits", "produits_an", "manuels", "chartes"]:
+		e.get_or_add(k, {})
 	return e
 
 static func pas(monde) -> void:
@@ -496,6 +505,131 @@ static func lieux_pour_comptoir(monde, camp: String) -> Array:
 
 static func convois(monde) -> Array:
 	return _e(monde)["convois"].duplicate(true)
+
+# Recettes des douze derniers mois par marchandise ({g: or}, « manuf » : marges sur les
+# produits d'Europe livrés aux colonies), les plus fortes d'abord dans l'écran.
+static func recettes_par_produit(monde, camp: String) -> Dictionary:
+	var e := _e(monde)
+	var o := {}
+	for d in e.produits_an.get(camp, []) + [e.produits.get(camp, {})]:
+		for g in d:
+			o[g] = dixieme(float(o.get(g, 0.0)) + float(d[g]))
+	return o
+
+# Ports d'Amérique du camp : magasin, valeur en Europe, expédition automatique ou non,
+# raison d'un départ impossible tout de suite (glaces, navire déjà en route, cale vide).
+static func ports(monde, camp: String) -> Array:
+	var e := _e(monde)
+	var m := Donnees.lire("marchandises")
+	var hiver := Temps.saison(monde) == "Hiver"
+	var o := []
+	for id in _colonies(monde):
+		var l := Carte.lieu(id)
+		if not bool(l.port) or Economie.maitre(monde, id) != camp:
+			continue
+		var st: Dictionary = e.stocks.get(id, {})
+		var v := 0.0
+		for g in VENDUES:
+			if not (g == "argent" and camp == "esp"):
+				v += float(st.get(g, 0.0)) * prix(m, e.marche, g)
+		o.append({"lieu": id, "valeur": dixieme(v), "seul": e.manuels.get(id, "") != camp,
+			"refus": refus_expedier(monde, camp, {"lieu": id})})
+	return o
+
+# La flotte de l'argent : en mer (convoi), retenue au port, arrivées et pertes.
+static func flotte(monde) -> Dictionary:
+	var e := _e(monde)
+	var o: Dictionary = e.flotte.duplicate(true)
+	o["convoi"] = {}
+	for c in e.convois:
+		if c.genre == "flota":
+			o["convoi"] = c.duplicate(true)
+	o["mois"] = MOIS_FLOTTE.duplicate()
+	o["espagne"] = _puissances().has("esp")
+	return o
+
+# ---- Commandes : expédier seul (case) et expédier maintenant ({lieu}) ----
+
+static func _refus_port(monde, camp: String, d: Dictionary) -> String:
+	if not d.get("lieu") is String or Carte.lieu(d.lieu).is_empty():
+		return TEXTES.refus_lieu
+	var l := Carte.lieu(d.lieu)
+	if Economie.maitre(monde, d.lieu) != camp:
+		return TEXTES.refus_maitre
+	if not _amerique(l) or not bool(l.port):
+		return TEXTES.refus_port
+	return ""
+
+static func refus_seul(monde, camp: String, d: Dictionary) -> String:
+	var r := _refus_port(monde, camp, d)
+	return r if r != "" or d.get("seul") is bool else TEXTES.refus_lieu
+
+static func expedier_seul(monde, d: Dictionary, camp := "") -> void:
+	if bool(d.seul):
+		_e(monde).manuels.erase(d.lieu)
+	else:
+		_e(monde).manuels[d.lieu] = camp
+
+static func refus_expedier(monde, camp: String, d: Dictionary) -> String:
+	var r := _refus_port(monde, camp, d)
+	if r != "":
+		return r
+	var e := _e(monde)
+	var l := Carte.lieu(d.lieu)
+	if Temps.saison(monde) == "Hiver" and float(l.lat) >= 45.0:
+		return TEXTES.refus_glaces
+	if _en_route(e, d.lieu, camp):
+		return TEXTES.refus_en_route
+	if _maison(monde, camp, l) == "":
+		return TEXTES.refus_sans_port
+	var st: Dictionary = e.stocks.get(d.lieu, {})
+	var m := Donnees.lire("marchandises")
+	for g in VENDUES:
+		if not (g == "argent" and camp == "esp") and float(st.get(g, 0.0)) >= 0.5 and prix(m, e.marche, g) > 0.0:
+			return ""
+	return TEXTES.refus_vide
+
+# ---- Commande : affréter un convoi de l'Atlantique {vers, mission, escorte} (bloc 153) ----
+# Le départ est le port d'Europe du camp le plus proche (le plus grand) de la destination.
+
+static func depart_atlantique(monde, camp: String, vers: String) -> String:
+	return _maison(monde, camp, Carte.lieu(vers))
+
+# Ports d'Amérique du camp où envoyer un convoi.
+static func ports_atlantique(monde, camp: String) -> Array:
+	return _colonies(monde).filter(func(id): return bool(Carte.lieu(id).port) and Economie.maitre(monde, id) == camp)
+
+static func devis_atlantique(monde, camp: String, d: Dictionary) -> Dictionary:
+	var vers = d.get("vers")
+	if not (vers is String and d.get("mission") is String and d.get("escorte") is bool) or Carte.lieu(vers).is_empty():
+		return {"or": 0, "stock": 0, "erreur": TEXTES.refus_lieu}
+	if Economie.maitre(monde, vers) != camp or not _amerique(Carte.lieu(vers)) or not bool(Carte.lieu(vers).port):
+		return {"or": 0, "stock": 0, "erreur": TEXTES.refus_port}
+	var de := depart_atlantique(monde, camp, vers)
+	if de == "":
+		return {"or": 0, "stock": 0, "erreur": Atlantique.TEXTES.indisponible}
+	return Atlantique.devis(monde, _e(monde), camp, de, vers, d.mission, d.escorte)
+
+static func affreter(monde, camp: String, d: Dictionary) -> void:
+	var dv := devis_atlantique(monde, camp, d)
+	if dv.erreur != "" or not Economie.payer(monde, camp, float(dv.or)):
+		return
+	var e := _e(monde)
+	var de := depart_atlantique(monde, camp, d.vers)
+	var hiver := Temps.saison(monde) == "Hiver"
+	var c := _partir(monde, e, camp, "mer", de, d.vers, {"manuf": float(Atlantique.BALLES)}, 0.0, "",
+		float(Carte.lieu(d.vers).lat), hiver)
+	c.retour = true
+	c.escorte = Atlantique.ESCORTE.vaisseaux if d.escorte else 0
+	c["charte"] = {"k": d.mission, "f": Atlantique.partenaire(monde, camp, d.vers) if d.mission == "foire" else ""}
+	e.entrepots[camp] = maxf(0.0, float(e.entrepots.get(camp, 0.0)) - dv.stock)
+	e.chartes.get_or_add(camp, {})[d.vers] = floor(Temps.jour(monde)) + Atlantique.DELAI
+	_avis(monde, camp, Atlantique.TEXTES.part % [Atlantique.MISSIONS[d.mission].nom, Carte.lieu(de).nom, Carte.lieu(d.vers).nom,
+		Atlantique.BALLES, int(dv.or)])
+
+static func expedier(monde, d: Dictionary) -> void:
+	var e := _e(monde)
+	_expeditions(monde, e, Donnees.lire("marchandises"), [d.lieu], d.lieu)
 
 static func avis(monde, camp: String) -> Array:
 	return _e(monde)["avis"].filter(func(a): return a.camp == camp).duplicate(true)
@@ -563,6 +697,12 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 		if a.size() > 11:
 			a.pop_front()
 	e.recettes = {}
+	for camp in e.produits:
+		var a: Array = e.produits_an.get_or_add(camp, [])
+		a.append(e.produits[camp])
+		if a.size() > 11:
+			a.pop_front()
+	e.produits = {}
 
 static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 	if e.comptoirs.is_empty():
@@ -589,7 +729,11 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 			var c := climat_par_latitude(float(v.lat))
 			if String(v.get("maitre", "")) == "":
 				continue
-			voisins.append({"village": v.id, "nation": String(v.get("maitre", "")), "taille": int(v.taille), "km": km,
+			var nation := String(v.get("maitre", ""))
+			if Nations.en_guerre_contre(monde, nation, camp):
+				continue
+			voisins.append({"village": v.id, "nation": nation, "taille": int(v.taille), "km": km,
+				"bon": Nations.traite_de(monde, nation, camp),
 				"aptitudes": {"four": aptitude("four", c.kg, c.bi, float(v.lat), false),
 					"tabac": aptitude("tabac", c.kg, c.bi, float(v.lat), false)}})
 		liste.append({"puissance": camp, "stock": e.stocks.get_or_add(id, {}), "voisins": voisins})
@@ -606,7 +750,8 @@ static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 
 # Des lieux de l'intérieur vers leur port, des ports vers l'Europe. L'argent espagnol
 # attend la flotte.
-static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -> void:
+# seul : un port que le joueur fait partir tout de suite (« Expédier maintenant »), sans seuil.
+static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array, seul := "") -> void:
 	var hiver := Temps.saison(monde) == "Hiver"
 	# Ports d'Amérique par camp, relevés une fois pour le mois.
 	var ports := {}
@@ -614,6 +759,8 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -
 		if bool(Carte.lieu(id).port):
 			ports.get_or_add(Economie.maitre(monde, id), []).append(id)
 	for id in colonies:
+		if seul != "" and id != seul:
+			continue
 		var st: Dictionary = e.stocks.get(id, {})
 		var camp := Economie.maitre(monde, id)
 		var exp := {}
@@ -636,7 +783,9 @@ static func _expeditions(monde, e: Dictionary, m: Dictionary, colonies: Array) -
 			var genre := "canot" if float(l.lat) >= 36.0 else "caravane"
 			_partir(monde, e, camp, genre, id, port, exp, _km(_xy(l), _xy(Carte.lieu(port))), "", float(l.lat), hiver)
 			continue
-		if v < ENVOI_PORT or (hiver and float(l.lat) >= 45.0):
+		if seul == "" and (v < ENVOI_PORT or e.manuels.get(id, "") == camp):
+			continue
+		if hiver and float(l.lat) >= 45.0:
 			continue
 		var maison := _maison(monde, camp, l)
 		if maison == "":
@@ -695,6 +844,11 @@ static func _arrivees(monde, e: Dictionary, jour: float) -> void:
 		(arrives if float(c.arrivee) <= jour else restent).append(c)
 	e.convois = restent
 	for c in arrives:
+		if c.has("charte"):
+			if _risque_charte(monde, e, c, jour) and Atlantique.livrer(monde, e, c, jour):
+				c.arrivee = floor(jour) + 1.0   # au large, débarquement suspendu
+				e.convois.append(c)
+			continue
 		_arriver(monde, e, m, c, jour)
 
 static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: float) -> void:
@@ -732,7 +886,9 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 		return
 	if c.get("retour", false):
 		if Economie.maitre(monde, vers) == camp:
-			_gagner(monde, e, camp, arrivee_colonie(m, e.stocks.get_or_add(vers, {}), float(c.cargaison.get("manuf", 0.0))))
+			var v := arrivee_colonie(m, e.stocks.get_or_add(vers, {}), float(c.cargaison.get("manuf", 0.0)))
+			_gagner(monde, e, camp, v)
+			_par_produit(e, camp, "manuf", v)
 		return
 	# En Europe : vente au marché, puis retour vers la colonie avec des produits d'Europe.
 	if Economie.maitre(monde, vers) != camp:
@@ -742,8 +898,17 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 	var origine := String(c.get("origine", ""))
 	var taille := int(Carte.lieu(origine).get("taille", 0)) if origine != "" else 0
 	var entrepot := {"manuf": float(e.entrepots.get(camp, 0.0))}
+	var parts := {}
+	var total := 0.0
+	for g in c.cargaison:
+		if g in VENDUES:
+			parts[g] = float(c.cargaison[g]) * prix(m, e.marche, g)
+			total += parts[g]
 	var r := arrivee_europe(m, e.marche, c.cargaison, taille, entrepot)
 	_gagner(monde, e, camp, r["or"])
+	for g in parts:
+		if total > 0.0:
+			_par_produit(e, camp, g, float(r["or"]) * parts[g] / total)
 	if c.genre == "flota":
 		# Argent des Indes, compté à part pour les buts (« premier revenu hors argent »).
 		var ag: Array = e.get_or_add("argent", {}).get_or_add(camp, [])
@@ -840,6 +1005,20 @@ static func _mer_offre(nom: String) -> bool:
 			_fonctions_mer[f.name] = true
 	return _fonctions_mer.has(nom)
 
+# Pertes en mer d'un convoi affrété (une fois, à la première arrivée) ; faux s'il est perdu.
+static func _risque_charte(monde, e: Dictionary, c: Dictionary, jour: float) -> bool:
+	if c.has("attente"):
+		return true
+	var perte := _risque(monde, c, jour)
+	if perte <= 0.0:
+		return true
+	for g in c.cargaison:
+		c.cargaison[g] = dixieme(float(c.cargaison[g]) * (1.0 - perte))
+	if perte >= 1.0:
+		_avis(monde, c.camp, TEXTES.pris % [Carte.lieu(c.de).nom, Carte.lieu(c.vers).nom, roundi(perte * 100.0)])
+		return false
+	return true
+
 static func _risque(monde, c: Dictionary, jour: float) -> float:
 	var mer: Script = Mer
 	if _mer_offre("interception"):
@@ -904,6 +1083,12 @@ static func _gagner(monde, e: Dictionary, camp: String, v: float) -> void:
 		return
 	Economie.encaisser(monde, camp, v)
 	e.recettes[camp] = float(e.recettes.get(camp, 0.0)) + v
+
+static func _par_produit(e: Dictionary, camp: String, g: String, v: float) -> void:
+	if v <= 0.0:
+		return
+	var d: Dictionary = e.produits.get_or_add(camp, {})
+	d[g] = dixieme(float(d.get(g, 0.0)) + v)
 
 static func _en_route(e: Dictionary, id: String, camp: String) -> bool:
 	return e.convois.any(func(c): return c.camp == camp and c.de == id and not c.retour)

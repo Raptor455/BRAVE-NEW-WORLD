@@ -87,3 +87,87 @@ func test_douze_mois_de_recettes() -> void:
 	var e: Dictionary = p.monde.etat["commerce"]
 	egal(e.annee["hol"].size(), 11, "Mois passés gardés pour une puissance sans colonie :")
 	egal(Commerce.vue(p.monde, "hol").recettes_an, 0.0, "Recettes des Provinces-Unies :")
+
+# Recettes rangées par marchandise : leur somme est celle des douze mois (V250, bloc 132).
+func test_recettes_par_produit() -> void:
+	var p := Partie.new(3)
+	p.jouer(200 * JOUR)
+	var r := Commerce.recettes_par_produit(p.monde, "esp")
+	verifier(not r.is_empty(), "Des recettes par produit : %s" % str(r))
+	var somme := 0.0
+	for g in r:
+		somme += float(r[g])
+	verifier(absf(somme - Commerce.vue(p.monde, "esp").recettes_an) < 1.0 + 0.05 * somme,
+		"Somme par produit %.1f contre total %.1f" % [somme, Commerce.vue(p.monde, "esp").recettes_an])
+
+# Un port qui n'expédie plus seul garde son magasin ; « Expédier maintenant » fait partir un navire.
+func test_expedier_seul_et_maintenant() -> void:
+	var p := Partie.new(5)
+	var ports := Commerce.ports(p.monde, "fra")
+	verifier(not ports.is_empty(), "Des ports français en Amérique")
+	var id: String = ports[0].lieu
+	egal(_ordre(p, "commerce_expedier_seul", "fra", {"lieu": id, "seul": false}), "", "Arrêter l'expédition seule :")
+	egal(_ordre(p, "commerce_expedier_seul", "esp", {"lieu": id, "seul": false}), Commerce.TEXTES.refus_maitre, "Port d'un autre :")
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": "paris"}), Commerce.TEXTES.refus_port, "Paris :")
+	p.jouer(100 * JOUR)
+	verifier(not Commerce.convois(p.monde).any(func(c): return c.de == id and c.genre == "mer" and not c.retour),
+		"Aucun navire parti seul de " + id)
+	var refus := Commerce.refus_expedier(p.monde, "fra", {"lieu": id})
+	if refus == Commerce.TEXTES.refus_glaces:
+		p.jouer(120 * JOUR)
+		refus = Commerce.refus_expedier(p.monde, "fra", {"lieu": id})
+	egal(refus, "", "Expédier possible :")
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": id}), "", "Expédier maintenant :")
+	verifier(Commerce.convois(p.monde).any(func(c): return c.de == id and c.genre == "mer"), "Navire parti de " + id)
+	egal(_ordre(p, "commerce_expedier", "fra", {"lieu": id}), Commerce.TEXTES.refus_en_route, "Déjà en route :")
+
+func test_flotte_lue() -> void:
+	var p := Partie.new(2)
+	p.jouer(2 * JOUR)
+	var f := Commerce.flotte(p.monde)
+	verifier(f.espagne, "L'Espagne est en jeu")
+	egal(String(f.convoi.get("genre", "")), "flota", "Flotte en mer au départ :")
+
+# L'ordinateur ne donne pas d'ordre de commerce pour une couronne tenue par un joueur.
+func test_ordinateur_sans_couronne_jouee() -> void:
+	var p := Partie.new(3)
+	var d := {"lieu": "veracruz", "seul": false}
+	egal(_ordre(p, "commerce_expedier_seul", "ia:esp", d), "", "L'ordinateur tient l'Espagne :")
+	p.monde.etat.diplomatie.maitres["esp"] = "j1"
+	verifier(_ordre(p, "commerce_expedier_seul", "ia:esp", d) != "", "Refusé quand un joueur la tient")
+# Convoi de l'Atlantique (bloc 153) : devis, refus, départ, livraison aux greniers
+# d'un village fondé près du port, délai de 90 jours.
+func test_convoi_de_l_atlantique() -> void:
+	var p := Partie.new(6)
+	var ports := Commerce.ports_atlantique(p.monde, "fra")
+	verifier(not ports.is_empty(), "Des ports français en Amérique")
+	var vers: String = ports[0]
+	for id in ports:
+		if float(preload("res://simulation/carte.gd").lieu(id).lat) < 45.0:
+			vers = id
+	var l: Dictionary = preload("res://simulation/carte.gd").lieu(vers)
+	p.monde.etat.colonisation.etablissements["et1"] = {"nom": "Village témoin", "x": l.x + 20.0, "y": l.y, "camp": "fra",
+		"ville": vers, "site": "", "port": false, "pop": 200.0, "palier": "village", "grain": 0.0, "famine": true,
+		"exode": false, "jour": 0}
+	var d := {"vers": vers, "mission": "secours", "escorte": true}
+	var dv := Commerce.devis_atlantique(p.monde, "fra", d)
+	egal(dv.or, 26 + 18 + (12 - dv.stock) * 2, "Devis :")
+	egal(_ordre(p, "commerce_affreter", "fra", {"vers": "paris", "mission": "secours", "escorte": false}), Commerce.TEXTES.refus_port, "Paris :")
+	egal(_ordre(p, "commerce_affreter", "fra", {"vers": vers, "mission": "pillage", "escorte": false}), Commerce.Atlantique.TEXTES.indisponible, "Mission inconnue :")
+	if dv.erreur == Commerce.Atlantique.TEXTES.glaces:
+		p.jouer(120 * JOUR)
+	egal(_ordre(p, "commerce_affreter", "fra", d), "", "Affréter :")
+	var c: Array = Commerce.convois(p.monde).filter(func(x): return x.has("charte"))
+	egal(c.size(), 1, "Convoi affrété en mer :")
+	verifier(Commerce.devis_atlantique(p.monde, "fra", d).erreur != "", "Second affrètement refusé")
+	p.jouer((int(c[0].arrivee - Temps.jour(p.monde)) + 2) * JOUR)
+	var v: Dictionary = p.monde.etat.colonisation.etablissements["et1"]
+	verifier(float(v.grain) > 0.0 or Commerce.avis(p.monde, "fra").any(func(a): return a.texte.contains("perdu")),
+		"Vivres livrés au village (ou convoi perdu) : grain %s" % str(v.grain))
+
+func test_atelier_fait_croitre() -> void:
+	var Regles = preload("res://simulation/colonisation_regles.gd")
+	var base := {"terrain": "plaine", "latitude": 40.0, "site": false, "cote": false, "voisins": 0, "famine": false, "atelier": false, "nation": null}
+	var avec := base.duplicate()
+	avec.atelier = true
+	verifier(absf(Regles.taux_croissance(avec) - Regles.taux_croissance(base) - 0.12) < 0.0001, "Ateliers : +12 points")

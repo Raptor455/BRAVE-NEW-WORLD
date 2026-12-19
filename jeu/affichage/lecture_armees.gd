@@ -5,17 +5,20 @@ extends RefCounted
 
 const Lecture = preload("res://affichage/lecture.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
+const Carte = preload("res://simulation/carte.gd")
 
 # Planches de figurines (art_militaire/) : préfixe par couronne, ivoire pour les autres camps.
 const PREFIXES := {"fra": "", "esp": "esp-", "ang": "ang-"}
 # Planche et allure de chaque genre d'unité ; l'artillerie suit sans figurine.
 const PLANCHES := {"cavalerie": "cuirassiers", "cavalerie légère": "legers", "infanterie": "infanterie", "tirailleurs": "infanterie"}
-const RANGS_MAX := 6
+const RANGS_MAX := 40         # comme l'ancien jeu : 3 rangs de loin, 6 de près, 40 de très près
 
 # Armées de campagne et compagnies, celles du joueur en dernier (dessinées par-dessus) :
 # les pions de Lecture, plus { marche, vers (prochain point de route), lieu (id, "" en route),
-# rangs [planche…], prefixe, siege, bataille }.
+# taille (de la ville où elle se tient), rangs [planche…], prefixe, siege, bataille, compagnie (une compagnie libre, pas
+# celle du joueur : pastille « C »), recrue (sous contrat avec le camp du joueur) }.
 static func armees(monde, camp_du_joueur := "") -> Array:
+	var compagnies := Lecture.compagnies(monde)
 	var au_combat := {}
 	for inst in Lecture.Bataille.en_cours(monde):
 		for cote in inst.ids:
@@ -28,11 +31,15 @@ static func armees(monde, camp_du_joueur := "") -> Array:
 		p.marche = not etapes.is_empty() and not Lecture.Troupes.arretee(monde, p.id)
 		p.vers = Lecture.depuis_km(etapes[0].x, etapes[0].y) if p.marche else p.p
 		p.lieu = Lecture.Marche.lieu(monde, p.id) if p.genre == "armee" else ""
+		p.taille = maxi(0, int(Carte.lieu(p.lieu).get("taille", 0))) if p.lieu != "" else 0
 		p.rangs = rangs(Lecture.Troupes.armee(monde, p.id).get("regiments", [])) if p.genre == "armee" else ["infanterie"]
 		p.prefixe = PREFIXES.get(p.camp, "emp-")
 		var s: Dictionary = Lecture.Sieges.siege(monde, p.lieu) if p.lieu != "" else {}
 		p.siege = str(s.get("camp", "")) == p.camp
 		p.bataille = au_combat.has(p.id)
+		p.compagnie = compagnies.has(p.camp) and p.camp != camp_du_joueur
+		p.recrue = p.compagnie and camp_du_joueur != "" \
+			and str(compagnies[p.camp].get("contrat", {}).get("pays", "")) == camp_du_joueur
 		(miennes if p.camp == camp_du_joueur else autres).append(p)
 	return autres + miennes
 
