@@ -98,3 +98,17 @@ func test_difficulte_et_recettes() -> void:
 	pilote.envoyer("choisir_difficulte", {"niveau": "facile"})
 	var esp_f: int = Economie.budget(pilote.partie.monde, "esp").recettes
 	verifier(absi(esp_f - roundi(esp * 0.8)) <= 1, "Facile : %d contre %d" % [esp_f, esp])
+
+# Compagnie dispersée : le temps s'arrête (V250).
+func test_pause_a_la_dispersion() -> void:
+	var scene = load("res://affichage/scene_partie.gd").new()
+	scene.interface._ready()
+	scene.pilote.demarrer()
+	scene._veiller_dispersion()
+	scene.pilote.horloge.en_pause = false
+	var c: Dictionary = scene.Lecture.compagnie_du_joueur(scene.pilote.partie.monde, scene.pilote.joueur)
+	scene.pilote.partie.monde.etat["compagnie"]["compagnies"][c.id]["armee"] = ""
+	scene._veiller_dispersion()
+	verifier(scene.pilote.horloge.en_pause, "Pause quand la compagnie se disperse")
+	scene.interface.free()
+	scene.free()

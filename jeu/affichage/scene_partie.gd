@@ -86,6 +86,7 @@ func _process(dt: float) -> void:
 	# Un écran de bataille ouvert sur une bataille en cours ralentit la campagne.
 	pilote.ralenti = is_instance_valid(ecran) and ecran.has_method("en_cours") and ecran.en_cours()
 	pilote.avancer(dt)
+	_veiller_dispersion()
 	_nouvelles_batailles(pilote.partie.monde, Lecture.camp_du_joueur(pilote.partie.monde, pilote.joueur, pilote.mode))
 	terrain.avancer(dt)
 	rafraichir()
@@ -130,12 +131,23 @@ func rafraichir() -> void:
 			if not l.is_empty():
 				terrain.situer(l.p, ZOOM_DEPART)
 
+# Compagnie dispersée (plus d'armée) : le temps s'arrête, comme dans la V250.
+var _armee_compagnie := ""
+func _veiller_dispersion() -> void:
+	var c := Lecture.compagnie_du_joueur(pilote.partie.monde, pilote.joueur)
+	var a := str(c.get("armee", ""))
+	if _armee_compagnie != "" and a == "" and not c.is_empty():
+		pilote.horloge.en_pause = true
+		interface.annoncer(T.compagnie_dispersee, 8.0)
+	_armee_compagnie = a
+
 # Nouvelle partie (écran de départ) ou partie chargée : on oublie ce qui
 # venait de l'ancienne (batailles annoncées, armée choisie, camp centré).
 func _partie_changee() -> void:
 	_partie_vue = pilote.partie
 	_batailles_vues.clear()
 	_camp_vu = ""
+	_armee_compagnie = ""
 	pions.choisir("")
 
 func agir(nom: String) -> void:

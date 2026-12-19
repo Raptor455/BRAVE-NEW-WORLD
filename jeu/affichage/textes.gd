@@ -70,6 +70,7 @@ const T := {
 	"bataille_ouverte": "Bataille près de %s : %s contre %s. Touche B pour la regarder.",
 	"en_mer": "la haute mer",
 	"ordre_donne": "En route vers %s",
+	"compagnie_dispersee": "Votre compagnie est dispersée. Temps arrêté : ralliez les fidèles depuis l'écran Compagnie (G).",
 	"espace_pour_lancer": "   ·   Espace pour lancer",
 	"choisie": "%s choisie : clic droit sur la carte pour tracer un trajet",
 	"choisir_d_abord": "Clic gauche sur une de vos armées pour la choisir",
