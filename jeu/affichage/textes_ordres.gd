@@ -29,6 +29,9 @@ const T := {
 	"permuter": "Permuter  ·  Tab",
 	"confirmer_risque": "Confirmer le risque  ·  Entrée",
 	"revue": "Revue  ·  I",
+	# Flotte (V250, haute_mer.gd) : marges si tout le trajet se fait au large.
+	"colonnes_marges": ["CALE AU LARGE", "VIVRES"],
+	"marge": "%+d j",
 	"km": "%s km",
 	"duree": "%s j",
 	"fatigue": "%d / 100",

@@ -187,8 +187,10 @@ func _ordre(police: Font, a: Dictionary) -> void:
 		_mot(police, r.position + Vector2(30, 92), note, 14, OR if projet.get("lente", false) else (ROUGE if projet.ferme else PALE))
 	var y0 := r.position.y + (124.0 if not projet.flotte else 96.0)
 	var x := [r.position.x + 50, r.position.x + 225, r.position.x + 320, r.position.x + 400, r.position.x + 560, r.position.x + 660]
-	var n := 6 if not projet.flotte else 4
-	var titres: Array = T.colonnes if not projet.flotte else T.colonnes_mer
+	# Une flotte : marges de cale (ou d'eau) et de vivres si tout le trajet se fait au large.
+	var marges: bool = projet.flotte and projet.has("marge")
+	var n := 6 if not projet.flotte or marges else 4
+	var titres: Array = T.colonnes if not projet.flotte else T.colonnes_mer + (T.colonnes_marges if marges else [])
 	for i in n:
 		_mot(police, Vector2(x[i], y0), titres[i], 11, PALE)
 	for j in (2 if avec else 1):
@@ -207,14 +209,18 @@ func _ordre(police: Font, a: Dictionary) -> void:
 		var valeurs := [via, T.km % _decimal(plan.km), T.duree % _decimal(plan.jours), plan.arrivee,
 			T.fatigue % f, T.jours % plan.vivres] if not projet.flotte else [T.direct, T.km % _decimal(plan.km),
 			T.duree % _decimal(plan.jours), plan.arrivee]
+		if projet.flotte and marges:
+			valeurs += [T.marge % int(plan.get("marge", projet.marge)), T.marge % int(plan.get("marge_vivres", projet.marge_vivres))]
 		for i in n:
 			if i == 4 and not projet.flotte:
 				_mot(police, Vector2(x[i], yt - 4), valeurs[i], 14, ton)
 				draw_rect(Rect2(x[i], yt + 3, 61, 3), Color("536665"))
 				draw_rect(Rect2(x[i], yt + 3, 0.61 * clampf(f, 0, 100), 3), ton)
 			else:
+				var bon: bool = (plan.get("marge" if i == 4 else "marge_vivres", projet.get("marge", 0)) >= 0) if projet.flotte \
+					else plan.vivres >= 0
 				_mot(police, Vector2(x[i], yt), valeurs[i], 15, (IVOIRE if not j else PALE) if i < 4 else
-					(MENTHE if plan.vivres >= 0 else ROUGE), 170 if i == 0 else -1.0)
+					(MENTHE if bon else ROUGE), 170 if i == 0 else -1.0)
 	if projet.get("etranger", false):
 		var risque: String = projet.pays + "   ·   " + (T.ennemi if projet.hostile else T.risque)
 		_mot(police, Vector2(r.position.x + 30, r.end.y - 66), risque, 15, ROUGE)
