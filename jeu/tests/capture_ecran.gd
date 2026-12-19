@@ -6,7 +6,8 @@ extends SceneTree
 #   --ecran=diplomatie --sortie=/tmp/d.png [--geste=cour:esp] [--attente=10]
 # Gestes, séparés par des virgules : onglet:<nom> (gouvernement), cour:<id>,
 # nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
-# guerre:<a>-<b>, appel:<a>-<b> (diplomatie).
+# guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
+# rencontres:<n>, rapport:<rang> (batailles : registre des combats).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
@@ -37,7 +38,6 @@ func _process(_dt: float) -> bool:
 		_ouvert = true
 		_scene.fermer_ecran()
 		if _couronne != "":
-			_scene.pilote.mode = "couronne"
 			_scene.pilote.partie.monde.etat.diplomatie.maitres[_couronne] = _scene.pilote.joueur
 		var e: Control = load("res://affichage/ecrans/%s.tscn" % _ecran).instantiate()
 		e.pilote = _scene.pilote
@@ -59,6 +59,16 @@ func _process(_dt: float) -> bool:
 					e.basculer()
 					e._ouvrir_nation(g[1])
 				"acte": e._acte(g[1])
+				"rencontres":   # joue n batailles à Reims, France contre Espagne (registre des combats)
+					var m = _scene.pilote.partie.monde
+					var Tr = load("res://simulation/troupes.gd")
+					for k in int(g[1]):
+						var a: String = Tr.creer_armee(m, "fra", "Armée de Champagne", "reims", {"mousquet": 2, "piquiers": 1, "cuirass": 1})
+						var x: String = Tr.creer_armee(m, "esp", "Tercio de Lombardie", "reims", {"tercio": 2})
+						_scene.pilote.partie.pas()
+						load("res://simulation/bataille.gd").resoudre_rencontre(m, [[a], [x]], ["attaquer", "tenir"])
+					e.rafraichir()
+				"rapport": e.ouvrir(int(g[1]))
 				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
 					for n in e.liste.get_children():
 						if n is Button and n.text == e.T.signer:

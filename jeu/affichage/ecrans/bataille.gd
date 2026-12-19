@@ -21,6 +21,7 @@ const Panneau = preload("res://affichage/ecrans/bataille_panneau.gd")
 const Commande = preload("res://affichage/ecrans/bataille_commande.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
+const Conseil = preload("res://affichage/ecrans/bataille_conseil.gd")
 
 const HAUT := 52.0
 const TAILLE := Vector2(1600, 900)
@@ -235,8 +236,14 @@ func _exit_tree() -> void:
 func commande_en_cours() -> bool:
 	return joueur_camp >= 0 and _issue.is_empty() and _suivie and Ordres.commande(_inst, joueur_camp)
 
+# La première armée du camp que le joueur commande (une voisine alliée peut précéder).
 func armee_du_joueur() -> String:
-	return str(_inst.ids[joueur_camp][0]) if joueur_camp >= 0 else ""
+	if joueur_camp < 0:
+		return ""
+	for aid in _inst.ids[joueur_camp]:
+		if LectureBataille.Troupes.commande_par(_monde(), pilote.joueur, str(LectureBataille.Troupes.armee(_monde(), str(aid)).get("camp", ""))):
+			return str(aid)
+	return str(_inst.ids[joueur_camp][0])
 
 func feu_choisi() -> String:
 	for u in _inst.b.carres:
@@ -280,6 +287,11 @@ func _gui_input(e: InputEvent) -> void:
 			accept_event()
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and not _issue.is_empty() \
+			and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_fermer()
+		return
 	if e is InputEventKey and e.pressed and not e.echo and cmd.touche(e):
 		get_viewport().set_input_as_handled()
 
@@ -302,37 +314,23 @@ func _ouvrir_conseil() -> void:
 	_pause_conseil = not pilote.horloge.en_pause
 	if _pause_conseil:
 		pilote.basculer_pause()
-	conseil = Panel.new()
-	conseil.add_theme_stylebox_override("panel", Interface._style(CUIR, OR, 2, 2, 2, 2))
-	conseil.size = Vector2(640, 250)
-	conseil.position = _zone().get_center() - conseil.size / 2.0 - Vector2(0, BANDEAU)
+	conseil = Conseil.new(self, joueur_camp)
 	add_child(conseil)
-	var e0 := LectureBataille.bilan(_inst, joueur_camp)
-	var e1 := LectureBataille.bilan(_inst, 1 - joueur_camp)
-	var lignes := [[TB.conseil, 15, OR], [TB.conseil_texte % [nom_du_camp(joueur_camp), nom_du_camp(1 - joueur_camp), _lieu], 20, PAPIER],
-		[TB.conseil_forces % [Interface.nombre(e0.engages), Interface.nombre(e1.engages)], 18, PAPIER], [TB.conseil_prendre, 14, PAPIER]]
-	for i in lignes.size():
-		var l := Label.new()
-		l.text = lignes[i][0]
-		l.position = Vector2(0, 18 + i * 36)
-		l.size = Vector2(conseil.size.x, 30)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", lignes[i][1])
-		l.add_theme_color_override("font_color", lignes[i][2])
-		conseil.add_child(l)
-	for i in 2:
-		var b := bouton_commandement.duplicate()
-		b.visible = true
-		b.text = TB.prendre if i == 0 else TB.laisser
-		b.size = Vector2(260, 44)
-		b.position = Vector2(50 + i * 280, 180)
-		b.pressed.connect(_choix_conseil.bind(i == 0))
-		conseil.add_child(b)
+	conseil.position = _zone().get_center() - conseil.size / 2.0
+	conseil.choix.connect(_choix_conseil)
 
-func _choix_conseil(prendre: bool) -> void:
-	if prendre:
-		cmd.envoyer("commandement", {"mode": "joueur"})
-		cmd.tous()
+# « livrer » : le joueur commande ; « laisser » : l'IA mène sous ses yeux ;
+# « auto » et « retraite » tranchent la bataille aussitôt (commande trancher_bataille).
+func _choix_conseil(quoi: String) -> void:
+	match quoi:
+		"livrer":
+			cmd.envoyer("commandement", {"mode": "joueur"})
+			cmd.tous()
+		"auto", "retraite":
+			var r: String = pilote.essayer("trancher_bataille", {"armee": armee_du_joueur(), "issue": quoi})
+			if r != "":
+				cmd.dire(r)
+				return    # refusé : le conseil reste ouvert pour un autre choix
 	_fermer_conseil()
 
 func _fermer_conseil() -> void:
@@ -488,7 +486,7 @@ func _rapport() -> void:
 	var police := get_theme_default_font()
 	var zone := _zone()
 	draw_rect(zone, Color(0.02, 0.08, 0.11, 0.6))
-	var r := Rect2(zone.get_center() - Vector2(380, 190), Vector2(760, 360))
+	var r := Rect2(zone.get_center() - Vector2(380, 220), Vector2(760, 430))
 	draw_rect(r, CUIR)
 	draw_rect(r, OR, false, 2.0)
 	var v := int(_issue.vainqueur)
@@ -498,21 +496,35 @@ func _rapport() -> void:
 		mot = TB.victoire if v == joueur_camp else TB.defaite
 	draw_string(police, r.position + Vector2(0, 34), TB.rapport, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, OR)
 	draw_string(police, r.position + Vector2(0, 82), mot, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 38, PAPIER)
-	draw_string(police, r.position + Vector2(0, 112), TB.rapport_duree % _duree(float(_issue.duree)), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, PAPIER)
+	var sous: String = TB.rapport_duree % _duree(float(_issue.duree))
+	if str(_issue.get("issue", "")) == "auto":
+		sous = TB.auto
+	elif str(_issue.get("issue", "")) == "retraite" and v >= 0:
+		sous = TB.suite_retraite
+		mot = TB.retraite_de % noms[1 - v]
+	draw_string(police, r.position + Vector2(0, 112), sous, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, PAPIER)
 	for i in 2:
 		var o := r.position + Vector2(40 + i * 360, 150)
 		var engages := float(_issue.engages[i])
 		var pertes := minf(float(_issue.pertes[i]), engages)
 		draw_rect(Rect2(o + Vector2(0, -14), Vector2(16, 16)), _couleurs[i][0])
 		draw_string(police, o + Vector2(26, 0), noms[i], HORIZONTAL_ALIGNMENT_LEFT, 290, 20, OR)
-		var lignes := [[TB.engages, engages], [TB.pertes, pertes], [TB.restants, engages - pertes]]
-		for j in 3:
+		var lignes := [[TB.engages, Interface.nombre(engages)], [TB.pertes, Interface.nombre(pertes)],
+			[TB.restants, Interface.nombre(engages - pertes)]]
+		# Retour en campagne : ce que l'armée garde après le repli et les régiments dissous (registre V250).
+		if _issue.has("retour"):
+			var ret := float(_issue.retour[i])
+			lignes.append([TB.retour, TB.retour_part % [Interface.nombre(ret), roundi(100.0 * ret / maxf(engages, 1.0))]])
+		for j in lignes.size():
 			draw_string(police, o + Vector2(0, 36 + j * 30), lignes[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, PAPIER)
-			draw_string(police, o + Vector2(160, 36 + j * 30), Interface.nombre(lignes[j][1]), HORIZONTAL_ALIGNMENT_RIGHT, 150, 17, PAPIER)
+			draw_string(police, o + Vector2(160, 36 + j * 30), lignes[j][1], HORIZONTAL_ALIGNMENT_RIGHT, 150, 17, PAPIER)
 		# Jauge : la part des hommes encore debout.
-		var j0 := Rect2(o + Vector2(0, 112), Vector2(310, 10))
+		var j0 := Rect2(o + Vector2(0, 142), Vector2(310, 10))
 		draw_rect(j0, Color("0a171c"))
 		draw_rect(Rect2(j0.position, Vector2(j0.size.x * (1.0 - pertes / maxf(engages, 1.0)), j0.size.y)), _couleurs[i][0].lightened(0.2))
+	var suite := LectureBataille.consequences(_monde(), _issue)
+	if suite != "":
+		draw_multiline_string(police, r.position + Vector2(40, r.size.y - 76), suite, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 15, 2, OR)
 	draw_string(police, r.position + Vector2(0, r.size.y - 24), TB.rapport_suite, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, PAPIER)
 
 func _echelle_dessin(k: float) -> void:

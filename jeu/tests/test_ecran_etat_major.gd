@@ -1,7 +1,7 @@
 extends "res://tests/cas.gd"
 
-# Écran État-major (F10) : portrait du chef et cinq onglets comme la V250 ;
-# huit boutons permanents (✕, onglets, ‹ ›) ; la lecture ne change pas l'état ; les ordres passent
+# Écran État-major (F10) : portrait du chef et six onglets comme la V250 ;
+# neuf boutons permanents (✕, onglets, ‹ ›) ; la lecture ne change pas l'état ; les ordres passent
 # par les commandes.
 
 const Partie = preload("res://simulation/partie.gd")
@@ -11,7 +11,7 @@ const Portraits = preload("res://affichage/portraits.gd")
 
 class FauxPilote:
 	var partie
-	var joueur := "joueur"
+	var joueur := "j1"
 	var mode := "couronne"
 	func essayer(type: String, donnees: Dictionary) -> String:
 		var r: String = partie.soumettre(Commande.creer(type, joueur, partie.monde.tick, donnees), joueur)
@@ -23,7 +23,7 @@ class FauxPilote:
 func _pilote():
 	var p := FauxPilote.new()
 	p.partie = Partie.new(1607)
-	p.partie.monde.etat.diplomatie.maitres["fra"] = "joueur"
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
 	return p
 
 func _textes(e: Control) -> String:
@@ -39,10 +39,10 @@ func test_ecran_de_sully() -> void:
 	var e: Control = load("res://affichage/ecrans/etat_major.tscn").instantiate()
 	e.pilote = p
 	Engine.get_main_loop().root.add_child(e)
-	egal(e.compte_boutons(), 8, "Boutons permanents (✕, cinq onglets, ‹ ›) :")
+	egal(e.compte_boutons(), 9, "Boutons permanents (✕, six onglets, ‹ ›) :")
 	verifier(e.titre.text.begins_with("Sully"), "Titre : %s" % e.titre.text)
 	var attendus := {"regiments": "Mousquetaires", "officiers": "Recruter un second", "transferts": "Aucune armée amie",
-		"recruter": "Paris · file libre", "missions": "Défendre · Île-de-France"}
+		"recruter": "Paris · file libre", "missions": "Défendre · Île-de-France", "service": "Mobiliser 100 hommes"}
 	for o in attendus:
 		e.choisir(o)
 		verifier(_textes(e).contains(attendus[o]), "Onglet %s : %s absent" % [o, attendus[o]])
@@ -51,6 +51,11 @@ func test_ecran_de_sully() -> void:
 	e._ordre("etat_major", {"armee": e.armee, "acte": "second", "general": ""})
 	e.rafraichir()
 	verifier(_textes(e).contains("Ier corps · Bassompierre"), "Le second paraît")
+	e.choisir("regiments")
+	e._ouvrir("regiment", 0)
+	e._ordre("service", {"armee": e.armee, "acte": "exercer", "regiment": 0})
+	e.rafraichir()
+	egal(Troupes.armee(p.partie.monde, e.armee).regiments[0].get("xp", 0), 1.0, "Exercice fait :")
 	e._changer(1)
 	verifier(not e.titre.text.begins_with("Sully"), "Chef suivant")
 	e.free()

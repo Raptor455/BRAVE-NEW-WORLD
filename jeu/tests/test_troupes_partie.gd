@@ -45,7 +45,7 @@ func test_armees_de_1607() -> void:
 		types[u["type"]] = types.get(u["type"], 0) + 1
 	egal(types, Troupes.Regles.composition("fra", 8), "Armée de Sully, selon l'armée type de la France :")
 	var champlain := Troupes.armee(p.monde, _armee_de(p, "Champlain"))
-	egal(champlain["regiments"], [{"type": "cfranche", "hommes": 120.0}], "Champlain :")
+	egal(champlain["regiments"].map(func(u): return [u["type"], u["hommes"]]), [["cfranche", 120.0]], "Champlain :")
 
 func test_levee_a_paris() -> void:
 	var p := Partie.new(1)

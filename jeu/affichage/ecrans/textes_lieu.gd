@@ -68,4 +68,6 @@ const T := {
 	"ordre_donne": "Ordre donné : %s vers %s",
 	"refus": "Refusé : %s",
 	"fait": "Fait",
+	"ligne": "Ligne",
+	"ligne_fermer": "Masquer la ligne",
 }
