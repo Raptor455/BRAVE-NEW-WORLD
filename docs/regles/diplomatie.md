@@ -69,7 +69,25 @@ Fait (PR temps 2) :
 - Lecture pour les autres domaines et les écrans : `relation_de`, `en_guerre_de`, `vue` (format de la vue de l'IA : relations, depuis = jours écoulés depuis le dernier changement, 100 000 pour une paire inchangée depuis 1607, trêves en cours, couronnes jouées, unions), `guerres_en_cours`, `faveurs_de`, `chronique`, et `vue_compagnie(monde, id)` pour l'écran Compagnie (ligne « Faveur des cours », par nom de pays).
 - Signalements : `signaler_contrat(monde, compagnie, couronne, gain)` pour le domaine compagnie, `signaler_action(monde, compagnie, contre)` pour la bataille et les sièges.
 
-Reste, à mesure que les domaines arrivent : forces réelles (troupes) et villes (carte, sièges) dans le jugement de la paix, indemnité versée et bornée par le trésor (économie), appel d'un allié joué et commande de Restauration (écran EG), revendications de l'IA dans les motifs.
+Fait depuis (rattrapage V250, D1) : forces réelles et villes en jeu dans le jugement de la paix, indemnité versée et bornée par la caisse, villes cédées, appel d'un allié joué. Reste : commande de Restauration, revendications de l'IA dans les motifs.
+
+## Paix négociée (bloc 166 : deVilles, deSigner)
+
+- `villes_en_jeu(monde, a, b)` : villes que l'un tient et que l'autre tenait en 1607, revendications de la table de l'IA dont l'année est échue, buts de guerre de l'IA ; jamais une capitale.
+- `contexte_paix` remplit `juge_paix` : forces (`force` : régiments au prix de leur type au prorata des hommes, plus 60 × (1 + taille) par ville tenue, comme `pwForce`), villes, buts, ennemis, union.
+- `proposer_paix {par, contre, or, villes {ville: couronne}}` : l'ordinateur juge ; une couronne jouée reçoit une proposition. `signer_paix` cède les villes par la carte et verse l'indemnité dans la limite de la caisse. `plafond_indemnite` : par centaines, 0 à 1 000, dans la caisse (table de l'écran V250).
+
+## Cours d'Europe (bloc 171, `diplomatie_cours.gd`)
+
+État dans `monde.etat.diplomatie.cours` (refait au premier pas d'une partie qui ne l'a pas).
+- **Traités** : clauses `base()` (12 mois, commerce) ; durées 6, 12, 24, 60 mois ; ports, neutralité, marchandise et lots, don (≤ 1 000), subsides (≤ 30/mois), prêt ou emprunt (≤ 500, dette +10 %). `impossible`, `evaluer` portés tels quels (références `cours.json`, 57 cas). L'ordinateur signe aussitôt s'il accepte ; une couronne jouée reçoit une offre de 30 jours (accepter, refuser, retirer). Chaque clôture règle subsides et mensualités ; trois retards ou une dette à l'échéance = défaut, crédit suspendu cinq ans. Dénoncer : le débiteur rembourse le solde, audience dans 90 jours. La guerre rompt le traité. La neutralité interdit guerre et alliance.
+- **Embargo** : décrété ou levé ; aucun traité tant qu'il dure ; souvenir −14/−9.
+- **Ligues défensives** : rejoindre si la cour visée menace (danger ≥ 45) et qu'on est en paix sans trêve ni neutralité avec elle ; les membres secourent celui qu'elle attaque.
+- **Ambassade** : 60 or, retour à la troisième clôture, souvenir +12/+8 pendant trois ans ; la guerre l'interrompt.
+- **Souvenirs** : guerre, alliance, rupture, paix, embargo, traités, secours ; ils entrent dans le regard de la cour (`regard_cour`).
+- **L'ordinateur** chaque mois : ligues et embargos selon la menace, une audience par trimestre (subsides contre le rival d'un voisin, ports pour une cour maritime, accord de 24 mois sinon) ; paix quand la guerre tourne mal (forces < 60 % depuis six mois), alliance contre un ennemi commun (bloc 021). Vers une couronne jouée : une proposition (relance après quatre mois). Entre couronnes de l'ordinateur : seulement après 1615.
+- **Appel d'un allié** : l'allié joué de l'attaqué reçoit un appel de 30 jours ; y répondre l'engage dans une guerre liée ; refuser rompt l'alliance, coûte 5 de réputation et un souvenir −22/−30.
+- Non porté : les livraisons de marchandises (lots) ne sont pas encore jugées sur les marchés (domaine des marchés non branché) ; la clause existe et se signe.
 
 ## Références
 
@@ -79,3 +97,10 @@ node outils/regles/diplomatie.cjs --verifier
 ```
 
 Cinq règles, 68 cas, toutes en mode `code` : date d'une échéance, coût d'une guerre, renforts, jugement d'une paix, regard d'une cour.
+
+```
+node outils/regles/cours.cjs                 # jeu/tests/references/cours.json (bloc 171)
+node outils/regles/cours.cjs --verifier
+```
+
+Quatre règles, 57 cas : clauses, impossibilités, jugement d'une proposition, dette d'un prêt. Partie jouée : `tests/test_cours.gd`.

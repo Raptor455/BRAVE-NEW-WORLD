@@ -304,10 +304,32 @@ static func marcher(monde, id: String, vers) -> void:
 	var it := _itineraire(monde, id, vers)
 	c.etapes = it.etapes
 	lever_le_camp(c)
+	_noter(monde, id, "depart", str(c.lieu if c.lieu != "" else c.get("dernier", "")),
+		str(vers) if vers is String else "", float(it.get("km", 0.0)))
 	var en_route: Array = monde.etat["marche"].en_route
 	if not en_route.has(id):
 		en_route.append(id)
 		en_route.sort()
+
+# Journal des marches, comme le registre de l'ancien jeu (jeu/registre.gd) : départs,
+# haltes et arrivées de chaque armée, par camp, les plus récents à la fin.
+# etat.marche.journal : camp -> [{jour, armee, nom, nature, de, vers, hommes, km}].
+const JOURNAL_MAX := 40
+
+static func _noter(monde, id: String, nature: String, de: String, vers: String, km := 0.0) -> void:
+	var a := Troupes.armee(monde, id)
+	if a.is_empty():
+		return
+	var j: Dictionary = monde.etat["marche"].get_or_add("journal", {})
+	var l: Array = j.get_or_add(str(a.camp), [])
+	l.append({"jour": floori(Temps.jour(monde)), "armee": id, "nom": str(a.get("nom", id)), "nature": nature,
+		"de": de, "vers": vers, "hommes": roundi(Troupes.effectif(monde, id)), "km": roundi(km)})
+	while l.size() > JOURNAL_MAX:
+		l.pop_front()
+
+# Lecture du journal des marches d'un camp (sans rien écrire).
+static func journal(monde, camp: String) -> Array:
+	return monde.etat.get("marche", {}).get("journal", {}).get(camp, [])
 
 # En plein tronçon, l'armée retient les deux bouts pour repartir du plus proche.
 # Une armée à bord ne marche pas et ne rencontre personne : la mer (domaine « mer »)
@@ -331,6 +353,8 @@ static func placer(monde, id: String, l: String) -> void:
 static func halte(monde, id: String) -> void:
 	_suivre_les_troupes(monde)
 	var c := armee(monde, id)
+	if not c.etapes.is_empty():
+		_noter(monde, id, "halte", "", str(c.lieu if c.lieu != "" else c.get("dernier", "")))
 	if not c.etapes.is_empty() and c.lieu == "":
 		c.suivant = _prochain(c)
 		c.origine = _origine(c)
@@ -413,6 +437,10 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 			c.dernier = pres[0][1]
 	elif r == "arrivee" or franchies > 0 or c.lieu != "":
 		c.lieu = c.dernier
+	if r == "bloquee":
+		_noter(monde, id, "halte", "", str(c.lieu if c.lieu != "" else c.get("dernier", "")))
+	elif r == "arrivee":
+		_noter(monde, id, "arrivee", "", str(c.lieu if c.lieu != "" else c.get("dernier", "")))
 	c.erase("suivant")
 	c.erase("origine")
 	c.erase("hors")

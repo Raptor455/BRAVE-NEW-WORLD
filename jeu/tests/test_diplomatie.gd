@@ -169,9 +169,14 @@ func _ordre(m, type: String, joueur: String, donnees: Dictionary) -> String:
 func test_declaration_sans_motif() -> void:
 	var m = _monde()
 	var e: Dictionary = m.etat.diplomatie
+	egal(D.cout_guerre_de(m, "fra", "esp").texte, "motif faible, litige de frontière", "Frontière commune en Flandre")
+	egal(D.cout_guerre_de(m, "fra", "sue").texte, "aucun motif ni frontière commune", "Pas de frontière avec la Suède")
+	e.reputation.fra = 50
 	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"}), "")
-	egal(e.reputation.fra, 35, "Réputation −15")
-	egal(D.cout_guerre_de(m, "fra", "ang").reputation, 15, "Coût lu par l'écran")
+	egal(e.reputation.fra, 45, "Réputation −5 (motif faible)")
+	egal(D.cout_guerre_de(m, "fra", "sue").reputation, 15, "Coût lu par l'écran")
+	egal(_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "sue"}), "")
+	egal(e.reputation.fra, 30, "Réputation −15 sans motif")
 	egal(D.cout_guerre_de(m, "hol", "por").texte, "motif reconnu, secourir la France", "Secours d'un allié")
 	egal(e.mefiance.fra, 1080, "Les cours se méfient trois ans")
 	verifier(D.en_guerre(e, "fra", "por"), "Le Portugal suit l'Espagne (même roi)")
@@ -193,14 +198,27 @@ func test_paix_proposee() -> void:
 	_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "esp"})
 	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "")
 	verifier(D.en_guerre(e, "fra", "esp"), "Paix blanche refusée tout de suite")
-	egal(e.reponses.fra, "On ne traite pas sans raison", "Raison du refus")
+	egal(e.reponses.fra, "Ils se croient les plus forts, On ne traite pas sans raison", "Raisons du refus : forces réelles")
 	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "Une démarche par mois : attendez encore")
 	e.jour = 720
-	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp"}), "")
-	verifier(not D.en_guerre(e, "fra", "esp"), "Paix après deux ans")
+	var or_fra: float = m.etat.economie.tresors.fra
+	var or_esp: float = m.etat.economie.tresors.esp
+	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "esp", "or": 500}), "")
+	verifier(not D.en_guerre(e, "fra", "esp"), "Paix après deux ans, 500 or offerts")
+	egal(m.etat.economie.tresors.fra, or_fra - 500, "L'indemnité quitte le trésor français")
+	egal(m.etat.economie.tresors.esp, or_esp + 500, "… et entre au trésor espagnol")
 	verifier(not D.en_guerre(e, "fra", "por"), "Paix liée avec le Portugal")
 	egal(D.treve(e, "fra", "esp"), 720 + D.TREVE, "Trêve de cinq ans")
 	egal(e.traites[0][1], "Paix entre la France et le Portugal", "Dernier traité")
+
+func test_paix_blanche_au_plus_faible() -> void:
+	var m = _monde()
+	var e: Dictionary = m.etat.diplomatie
+	_ordre(m, "declarer_guerre", "ia", {"par": "fra", "contre": "dan"})
+	e.jour = 720
+	egal(_ordre(m, "proposer_paix", "ia", {"par": "fra", "contre": "dan"}), "")
+	verifier(not D.en_guerre(e, "fra", "dan"), "Le Danemark, plus faible, accepte la paix blanche après deux ans")
+	egal(e.traites[0][1], "Paix entre la France et le Danemark : chacun garde ce qu'il tient", "Termes notés")
 
 func test_refus_des_commandes() -> void:
 	var m = _monde()
@@ -220,7 +238,7 @@ func test_alliances() -> void:
 	egal(D.relation(e, "fra", "hol"), "paix", "Alliance rompue")
 	egal(_ordre(m, "proposer_alliance", "ia", {"par": "fra", "a": "esp"}), "")
 	egal(D.relation(e, "fra", "esp"), "paix", "L'Espagne, rivale, refuse")
-	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit hostile envers vous, pas assez pour s'allier", "Raison lisible")
+	egal(e.reponses.fra, "Refus : la cour (l'Espagne) se dit méfiante envers vous, pas assez pour s'allier", "Raison lisible")
 	egal(_ordre(m, "rompre_alliance", "ia", {"par": "esp", "avec": "por"}), "Les deux couronnes ont le même roi : pas de rupture tant que l'union tient")
 	# Ennemi commun : la Suède et le Danemark en guerre, l'Angleterre aussi contre le Danemark.
 	D.declarer(e, "dan", "sue", "test", false)
