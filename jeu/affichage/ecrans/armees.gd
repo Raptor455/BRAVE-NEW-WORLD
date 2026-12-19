@@ -151,6 +151,8 @@ func _detail_de(a: Dictionary, camp: String, f: Dictionary) -> Array:
 		lignes.append([TR.repos % int(f.repos), "", null, Color(ENCRE, 0.7)])
 	for x in f.actions.filter(func(x): return x.cle in groupe):
 		lignes.append(_action(x, f))
+	# Camp, ordre de marche, embuscade et refus de la bataille (A3).
+	lignes.append_array(preload("res://affichage/lecture_marche_ordres.gd").lignes(monde(), joueur(), a.id, _agir_fiche))
 	lignes.append([TR.intendance_titre, "", null, OR, 20])
 	for x in f.actions.filter(func(x): return not x.cle in groupe):
 		lignes.append(_action(x, f))

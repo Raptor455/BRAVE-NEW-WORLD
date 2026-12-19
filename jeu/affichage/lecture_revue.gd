@@ -45,7 +45,7 @@ static func complete(monde, joueur: String, id: String) -> Dictionary:
 	r.merge({"id": id, "camp": str(a.camp), "nom": str(a.nom), "hommes": r.total,
 		"moral": int(LA.Lecture.Troupes.moral(monde, id)),
 		"vivres": Fiche.Ravitaillement.jours(monde, id), "fatigue": f.fatigue, "forcee": f.forcee,
-		"en_marche": f.en_marche, "repos": int(f.repos), "base": f.base,
+		"en_marche": f.en_marche, "repos": int(f.repos), "camp_fortifie": f.camp, "camp_possible": f.camp_possible, "base": f.base,
 		"ou": str(LA.Lecture.lieu(LA.Lecture.Troupes.ou_est(monde, id)).get("nom", "")),
 		"vers": str(LA.Lecture.lieu(vers).get("nom", "")) if vers != "" else "",
 		"date": LA.Lecture.Temps.date_texte(monde)})

@@ -12,6 +12,7 @@ signal ferme
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_revue.gd").T
 const LR = preload("res://affichage/lecture_revue.gd")
+const TC = preload("res://affichage/textes_marche_ordres.gd").T
 const Grille = preload("res://affichage/ecrans/revue_regiments.gd")
 const PAGE := 8
 const COULEURS := [Color("f1c376"), Color("f7d999"), Color("9bdec6"), Color("dba3a1")]
@@ -122,6 +123,10 @@ func agir(cle: String) -> String:
 	elif cle == "retour":
 		fermer()
 		return ""
+	elif cle == "camp" and pilote != null:
+		var r: String = pilote.essayer("camper", {"armee": armee})
+		relire()
+		return r
 	elif cle in ["normale", "forcee", "halte"] and pilote != null:
 		var r: String = pilote.essayer("halte", {"armee": armee}) if cle == "halte" \
 			else pilote.essayer("marche_forcee", {"armee": armee, "oui": cle == "forcee"})
@@ -176,9 +181,14 @@ func _draw() -> void:
 	H.filet(self, Vector2(856, 630), 530)
 	_mot(gras, Vector2(856, 660), T.revue_repos_titre, 14, H.OR)
 	var repos: String = T.revue_repos_marche if u.en_marche else T.revue_repos % u.repos
+	if not u.en_marche:     # camp fortifié (revue.gd de la V250)
+		repos = {"travaux": TC.repos_travaux, "pret": TC.repos_pret}.get(u.get("camp_fortifie", ""),
+			TC.repos_possible if u.get("camp_possible", false) else repos)
 	draw_multiline_string(H.police("texte"), Vector2(856, 692), repos, HORIZONTAL_ALIGNMENT_LEFT, 525, 17, 3, H.IVOIRE)
 	if u.en_marche:
 		_bouton(Rect2(856, 757, 255, 54), "halte", T.revue_halte, false, 16)
+	elif u.get("camp_possible", false):
+		_bouton(Rect2(856, 757, 255, 54), "camp", TC.camp, false, 16)
 	_bouton(Rect2(1123, 757, 263, 54), "retour", T.revue_retour, true, 16)
 
 # Rangs de la page, filtres des corps, part de l'effectif (revue.gd, tableau).
