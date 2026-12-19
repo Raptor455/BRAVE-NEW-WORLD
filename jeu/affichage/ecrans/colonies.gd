@@ -45,6 +45,17 @@ const TX := {
 	"ordre": "Ordre donné.",
 	"refuse": "Ordre refusé : %s",
 	"aucun_site": "Aucun site libre à moins de 40 km.",
+	"lever": "Lever des colons ou des explorateurs",
+	"lever_titre": "Lever au port",
+	"lever_aide": "Colons : %d hommes, %d or. Explorateurs : %d hommes, %d or, en Amérique seulement.",
+	"lever_colons": "Colons à %s",
+	"lever_explo": "Explorateurs à %s",
+	"fonder_ici": "Fonder une ferme ici avec les colons",
+	"rejoindre": "Les colons rejoignent %s",
+	"explorer": "Explorer seuls : %s",
+	"oui_non": ["non", "oui"],
+	"decouvertes": "Découvertes : %d sur %d",
+	"decouverte": "%s · %s",
 }
 
 func construire() -> void:
@@ -90,12 +101,38 @@ func montrer_liste() -> void:
 	var armees := 0
 	for a in Lecture.armees_du_camp(m, camp):
 		var p: Array = m.DOMAINES["marche"].position(m, a.id)
-		if a.place or p.is_empty() or m.DOMAINES["marche"].en_marche(m, a.id) or not Colonisation.en_amerique(p[0], p[1]):
+		var en_marche: bool = m.DOMAINES["marche"].en_marche(m, a.id) and not Colonisation.explore(m, a.id)
+		if a.place or p.is_empty() or en_marche or not Colonisation.en_amerique(p[0], p[1]):
 			continue
 		armees += 1
 		ajouter([TX.armee % [a.nom, a.ou], "", func(): ouvrir_detail(_detail_armee(a))])
 	if armees == 0:
 		ajouter([TX.aucune_armee, "", null, Color(ENCRE, 0.7), 16])
+	if mode() == "couronne":
+		ajouter([TX.geste % TX.lever, "", func(): ouvrir_detail(_detail_lever()), ROUGE])
+	var dec := Colonisation.decouvertes(m)
+	var nb: int = Colonisation.donnees().decouvertes.size()
+	ajouter([TX.decouvertes % [dec.size(), nb], "", func(): ouvrir_detail(_detail_decouvertes()) if not dec.is_empty() else null])
+
+func _detail_lever() -> Array:
+	var T = Colonisation.Troupes.Regles
+	var c: Dictionary = T.type_de("colons")
+	var e: Dictionary = T.type_de("explorateurs")
+	var l := [[TX.lever_titre, "", null, ROUGE, 20], [TX.lever_aide % [c.hommes, c.prix, e.hommes, e.prix], "", null, Color(ENCRE, 0.7), 16]]
+	var ports := Colonisation.ports_de_levee(monde(), _camp())
+	var amerique := ports.filter(func(p): return p.amerique).slice(0, 4)
+	for p in amerique:
+		l.append(_geste(TX.lever_colons % p.nom, "lever", {"lieu": p.id, "type": "colons"}))
+		l.append(_geste(TX.lever_explo % p.nom, "lever", {"lieu": p.id, "type": "explorateurs"}))
+	for p in ports.filter(func(p): return not p.amerique).slice(0, 6 - amerique.size()):
+		l.append(_geste(TX.lever_colons % p.nom, "lever", {"lieu": p.id, "type": "colons"}))
+	return l
+
+func _detail_decouvertes() -> Array:
+	var l := [[TX.decouvertes % [Colonisation.decouvertes(monde()).size(), Colonisation.donnees().decouvertes.size()], "", null, ROUGE, 20]]
+	for d in Colonisation.decouvertes(monde()):
+		l.append([TX.decouverte % [d.nom, Lecture.nom_du_camp(monde(), d.camp)], d.texte])
+	return l
 
 func _detail_colonie(id: String) -> Array:
 	var m = monde()
@@ -126,6 +163,17 @@ func _detail_colonie(id: String) -> Array:
 func _detail_armee(a: Dictionary) -> Array:
 	var m = monde()
 	var l := [[a.nom, "", null, ROUGE, 20], a.ou]
+	var d := {"armee": a.id}
+	if not Colonisation.regiments(m, a.id, "colons").is_empty():
+		l.append(_geste(TX.fonder_ici, "fonder_colons", d))
+		var v := Colonisation.village_a_rejoindre(m, a.id)
+		if v != "":
+			l.append(_geste(TX.rejoindre % Colonisation.etablissement(m, v).nom, "rejoindre", d))
+	if not Colonisation.regiments(m, a.id, "explorateurs").is_empty():
+		var oui := Colonisation.explore(m, a.id)
+		l.append(_geste(TX.explorer % TX.oui_non[int(oui)], "explorer", {"armee": a.id, "oui": not oui}))
+	if Colonisation.sans_combat(m, a.id):
+		return l
 	var sites := Colonisation.sites_a_portee(m, a.id)
 	if sites.is_empty():
 		l.append([TX.aucun_site, "", null, Color(ENCRE, 0.7)])

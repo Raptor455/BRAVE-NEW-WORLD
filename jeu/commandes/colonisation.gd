@@ -9,4 +9,8 @@ const TYPES := {
 	"accueillir": preload("res://commandes/colonisation/accueillir.gd"),
 	"palissade": preload("res://commandes/colonisation/palissade.gd"),
 	"batir_fort": preload("res://commandes/colonisation/batir_fort.gd"),
+	"lever": preload("res://commandes/colonisation/lever.gd"),
+	"fonder_colons": preload("res://commandes/colonisation/fonder_colons.gd"),
+	"rejoindre": preload("res://commandes/colonisation/rejoindre.gd"),
+	"explorer": preload("res://commandes/colonisation/explorer.gd"),
 }

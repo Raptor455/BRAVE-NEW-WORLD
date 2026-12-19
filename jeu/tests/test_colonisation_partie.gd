@@ -11,6 +11,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Economie = preload("res://simulation/economie.gd")
 const Colonisation = preload("res://simulation/colonisation.gd")
 const Temps = preload("res://simulation/temps.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 # Une armée hollandaise (jouée par l'ordinateur) chez les Mohawks, à 15 km du site de Fort Orange.
 func _partie() -> Array:
@@ -94,13 +95,13 @@ func test_sauvegarde_exacte() -> void:
 
 func test_etat_de_depart_et_ancienne_sauvegarde() -> void:
 	var p := Partie.new(3)
-	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": []}, "État de départ :")
+	egal(p.monde.etat.colonisation, {"etablissements": {}, "forts": {}, "chantiers": {}, "avis": [], "decouvertes": {}, "explorateurs": {}}, "État de départ :")
 	# sauvegarde d'avant le branchement : les clés manquantes sont complétées
 	p.monde.etat.colonisation = {"etablissements": {}, "forts": {}}
 	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
 	verifier(r.has("partie"), "Ancienne sauvegarde relue : %s" % r.get("refus", ""))
 	if r.has("partie"):
-		egal(r.partie.monde.etat.colonisation.keys().size(), 4, "Clés complétées :")
+		egal(r.partie.monde.etat.colonisation.keys().size(), 6, "Clés complétées :")
 		r.partie.jouer(Temps.PAS_PAR_JOUR * 2)
 
 func test_fort_pris_pendant_les_travaux() -> void:
@@ -163,3 +164,63 @@ func test_traverser_et_fonder() -> void:
 	verifier(sites.any(func(s): return s.id == "nouvamsterdam"), "Site à portée : %s" % str(sites))
 	egal(_ordre(p, "fonder", {"armee": a, "site": "nouvamsterdam"}), "", "Fondation :")
 	egal(Colonisation.etablissements(p.monde).size(), 1, "Un établissement :")
+
+# Colons, explorateurs, découvertes (blocs 121 et 124), chantier X1.
+func test_lever_des_colons_au_port() -> void:
+	var p := Partie.new(3)
+	var ordre := func(d): return Registre.appliquer(p.monde, Commande.creer("lever", "ia:esp", p.monde.tick, d))
+	egal(ordre.call({"lieu": "veracruz", "type": "mousquet"}), Colonisation.TEXTES.refus_type, "Type refusé :")
+	egal(ordre.call({"lieu": "madrid", "type": "colons"}), Colonisation.TEXTES.refus_port, "Pas un port :")
+	var caisse := Economie.caisse(p.monde, "esp")
+	egal(ordre.call({"lieu": "veracruz", "type": "colons"}), "", "Colons levés :")
+	egal(Economie.caisse(p.monde, "esp"), caisse - 60.0, "60 or payés :")
+	egal(ordre.call({"lieu": "veracruz", "type": "explorateurs"}), "", "Explorateurs levés :")
+	var n := 0
+	for id in Troupes.armees(p.monde):
+		if Colonisation.sans_combat(p.monde, id) and Troupes.armee(p.monde, id).camp == "esp":
+			n += 1
+	egal(n, 2, "Deux troupes sans combat :")
+	var ports := Colonisation.ports_de_levee(p.monde, "esp")
+	verifier(ports.size() > 2 and ports[0].amerique, "Ports d'Amérique d'abord : %s" % str(ports.slice(0, 3)))
+
+func test_colons_fondent_puis_rejoignent() -> void:
+	var p := Partie.new(3)
+	var a := Troupes.creer_armee(p.monde, "hol", "Colons", "fortorange", {"colons": 1})
+	var b := Troupes.creer_armee(p.monde, "hol", "Colons", "fortorange", {"colons": 1})
+	p.pas()
+	egal(_ordre(p, "rejoindre", {"armee": a}), Colonisation.TEXTES.refus_village, "Aucun village à rejoindre :")
+	egal(_ordre(p, "fonder_colons", {"armee": a}), "", "Les colons fondent :")
+	var ids := Colonisation.etablissements(p.monde).keys()
+	egal(ids.size(), 1, "Un établissement :")
+	var v := Colonisation.etablissement(p.monde, ids[0])
+	egal(v.nom, "Fort Orange", "Fondé sur le site :")
+	egal(v.pop, 350.0, "200 colons + 150 sur le site :")
+	verifier(not Troupes.armees(p.monde).has(a), "Les colons sont devenus le village")
+	egal(_ordre(p, "rejoindre", {"armee": b}), "", "Les seconds rejoignent :")
+	egal(v.pop, 550.0, "Le village grossit :")
+	egal(_ordre(p, "fonder_colons", {"armee": a}), "Armée inconnue", "Plus d'armée :")
+
+func test_explorateurs_et_decouvertes() -> void:
+	var pa := _partie()
+	var p = pa[0]
+	var e := Troupes.creer_armee(p.monde, "hol", "Explorateurs", "monemin", {"explorateurs": 1})
+	p.pas()
+	egal(_ordre(p, "explorer", {"armee": pa[1], "oui": true}), Colonisation.TEXTES.refus_explorateurs, "Une armée n'explore pas :")
+	var Ex = p.monde.DOMAINES["exploration"]
+	var avant: int = Ex.cases(p.monde, "hol").size()
+	egal(_ordre(p, "explorer", {"armee": e, "oui": true}), "", "Exploration lancée :")
+	verifier(Colonisation.explore(p.monde, e), "Ils explorent")
+	p.jouer(Temps.PAS_PAR_JOUR * 60)
+	verifier(Ex.cases(p.monde, "hol").size() > avant + 5, "Des terres découvertes : %d → %d" % [avant, Ex.cases(p.monde, "hol").size()])
+	var dec := Colonisation.decouvertes(p.monde)
+	verifier(dec.size() > 0, "Des découvertes nommées : %d" % dec.size())
+	egal(_ordre(p, "explorer", {"armee": e, "oui": false}), "", "Arrêt :")
+	verifier(not Colonisation.explore(p.monde, e), "Ils n'explorent plus")
+
+func test_colons_surpris_disperses() -> void:
+	var p := Partie.new(3)
+	var a := Troupes.creer_armee(p.monde, "hol", "Colons", "fortorange", {"colons": 1})
+	Troupes.creer_armee(p.monde, "esp", "Tercio", "fortorange", {"piquiers": 1})
+	Diplomatie.declarer(p.monde.etat.diplomatie, "esp", "hol", "essai")
+	p.jouer(Temps.PAS_PAR_JOUR + 1)
+	verifier(not Troupes.armees(p.monde).has(a), "Colons dispersés par l'ennemi")

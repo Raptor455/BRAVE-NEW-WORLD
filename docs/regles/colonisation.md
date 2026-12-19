@@ -62,3 +62,13 @@ Constantes gardées : colons 200 hommes pour 60 or ; poste fondé par une armée
 ## Décidé par Baptiste
 
 Le 17 décembre 2026 à 13 h 57 : « c'est très bien, adopte ». Le modèle de zones ci-dessus (rayon 10 km + 0,5 √habitants, forts 12/16/24 km, zone contestée à moins de 5 km d'écart) et la fondation hors de toute zone sont adoptés.
+
+## Colons, explorateurs, découvertes (parité V250, chantier X1)
+
+- **Lever** (`lever {lieu, type}`) : une couronne lève dans un de ses ports des **colons** (200 hommes, 60 or) ou des **explorateurs** (40 hommes, 40 or, ports d'Amérique seulement). Ce sont des troupes sans combat (`TroupesRegles.SANS_COMBAT`).
+- **Fonder** (`fonder_colons {armee}`) : un régiment de colons devient une ferme de ses hommes, sur le site de 1607 libre à 4 km (+150 habitants), sinon là où il se tient (mêmes règles de terrain et de zone que le poste). Nom pris dans la liste de la puissance (bloc 121, `donnees/colonisation/colonisation.json`).
+- **Rejoindre** (`rejoindre {armee}`) : des colons à 3 km d'un village de leur camp s'y installent.
+- **Surprise** : une troupe sans combat à 5 km d'une armée ennemie est dispersée.
+- **Explorer** (`explorer {armee, oui}`) : les explorateurs voient à 60 km (25 pour une armée) et marchent seuls, d'étape en étape, vers l'inconnu le plus proche (60 à 230 km) ; ils s'arrêtent quand il n'y en a plus.
+- **Découvertes nommées** : 27 lieux du bloc 124 (Niagara, Grand Canyon…) ; la première couronne qui les voit reçoit 25 or et un avis. État : `etat.colonisation.decouvertes`, `explorateurs`.
+- **Écran Colonies** : « Lever des colons ou des explorateurs » (les quatre plus grands ports d’Amérique, puis ceux d’Europe pour les colons), gestes des troupes sans combat, liste des découvertes.

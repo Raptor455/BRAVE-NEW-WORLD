@@ -42,13 +42,23 @@ static func effectifs() -> Dictionary:
 	return Donnees.lire("effectifs")
 
 # {nom, hommes, prix, genre, garnison, jours_de_levee}, ou {} si le type est inconnu.
+# Troupes sans combat de la colonisation (bloc 120 de la V250) : levées dans un port,
+# elles ne se battent pas ; surprises par l'ennemi, elles se dispersent.
+const SANS_COMBAT := {
+	"colons": {"nom": "Colons", "hommes": 200, "cout": 60, "genre": "civils"},
+	"explorateurs": {"nom": "Explorateurs", "hommes": 40, "cout": 40, "genre": "civils"},
+}
+
+static func sans_combat(t: String) -> bool:
+	return SANS_COMBAT.has(t)
+
 static func type_de(t: String) -> Dictionary:
-	var u: Dictionary = effectifs()["unites"].get(t, {})
+	var u: Dictionary = effectifs()["unites"].get(t, SANS_COMBAT.get(t, {}))
 	if u.is_empty():
 		return {}
 	return {
 		"nom": u["nom"], "hommes": int(u["hommes"]), "prix": int(u["cout"]), "genre": u["genre"],
-		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE[u["genre"]]),
+		"garnison": bool(u.get("garnison", false)), "jours_de_levee": int(JOURS_DE_LEVEE.get(u["genre"], 0)),
 	}
 
 # Un régiment tombé sous 10 % de son effectif plein est dissous.
