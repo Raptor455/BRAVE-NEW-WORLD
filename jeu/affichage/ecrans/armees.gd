@@ -6,6 +6,8 @@ extends "res://affichage/ecrans/fenetre.gd"
 # (embarquer, débarquer) ; une dernière ligne arme des navires.
 
 const TV = preload("res://affichage/textes.gd").T
+const TM = preload("res://affichage/textes_mer_combat.gd").T
+const LectureMer = preload("res://affichage/lecture_mer_combat.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Revue = preload("res://affichage/lecture_revue.gd")
@@ -44,8 +46,10 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
+# Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
+const LOT := 5
+const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
 const FicheFlotte = preload("res://affichage/fiche_flotte.gd")
-const ARMER := {"flute": "une flûte", "fregate": "une frégate", "galion": "un galion"}
 
 func _flottes(camp: String, armees: Array) -> void:
 	intertitre(TV.flottes_titre)
@@ -97,6 +101,14 @@ func _ouvrir_flotte(id: String) -> void:
 	# La planche porte le nom, l'eau et les vivres : on garde les places et le geste.
 	var lignes := fiche.slice(1, 1 + FicheFlotte.ENTETE) + [TV.flotte_carte,
 		FicheFlotte.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	var cm := LectureMer.fiche(m, id)
+	if cm.amiral != "":
+		lignes.append(TM.fiche_amiral % [cm.amiral, LectureMer.rang(float(f.get("xp", 15.0)))])
+	var usure := int(f.get("usure", 0.0))
+	if usure > 0:
+		lignes.append(TM.usure % usure)
+		if Mer.refus_reparer(m, joueur(), {"flotte": id}) == "":
+			lignes.append([TM.reparer % Mer.prix_reparation(m, id), "", _ordre.bind("mer_reparer", {"flotte": id})])
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)
@@ -115,8 +127,9 @@ func ouvrir_chantier(ports: Array) -> void:
 	var lignes := [[TV.armer_titre, "", null, OR, 20]]
 	for port in ports:
 		for k in ARMER:
-			var d := {"port": port, "navires": {k: 1}}
-			lignes.append([TV.armer % [ARMER[k], Lecture.lieu(port).nom, Mer.prix(d.navires)], "", _ordre.bind("mer_acheter", d)])
+			var d := {"port": port, "navires": {k: LOT}}
+			lignes.append([TM.armer_lot % [LectureMer.navires_texte(d.navires), Lecture.lieu(port).nom, Mer.prix(d.navires),
+				Mer.delai_chantier(d.navires)], "", _ordre.bind("mer_acheter", d)])
 	ouvrir_detail(lignes)
 
 # Envoie l'ordre (appliqué au pas suivant, donc à la reprise si le jeu est en pause),
