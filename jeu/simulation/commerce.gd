@@ -386,6 +386,9 @@ const TEXTES := {
 	"vente": "Arrivé à %s depuis %s : vendu %d or.",
 	"pris": "Un navire marchand %s → %s est perdu en mer : %d %% de la cargaison.",
 	"tempete": "Tempête sur un navire marchand %s → %s : une part de la cargaison passe par-dessus bord.",
+	"embuscade": "Des guerriers %s tendent une embuscade aux %s %s → %s : la cargaison est perdue.",
+	"canots": "canots",
+	"caravanes": "caravanes",
 	"peage": "%s prélève le quart d'un convoi %s → %s (%d or).",
 	"flotte_part": "La flotte de l'argent appareille de %s : %d or de cargaison.",
 	"flotte_arrive": "La flotte de l'argent est entrée à %s : %d or.",
@@ -718,6 +721,11 @@ static func _arriver(monde, e: Dictionary, m: Dictionary, c: Dictionary, jour: f
 				_gagner(monde, e, fort.camp, prise)
 				_avis(monde, camp, TEXTES.peage % [fort.nom, Carte.lieu(c.de).nom,
 					Carte.lieu(vers).nom, roundi(prise)])
+		var embuscade := _embuscade(monde, c)
+		if embuscade != "":
+			_avis(monde, camp, TEXTES.embuscade % [monde.DOMAINES["nations"].nom_de(embuscade),
+				TEXTES.canots if c.genre == "canot" else TEXTES.caravanes, Carte.lieu(c.de).nom, Carte.lieu(vers).nom])
+			return
 		if Economie.maitre(monde, vers) == camp:
 			for g in c.cargaison:
 				ajouter(e.stocks.get_or_add(vers, {}), g, float(c.cargaison[g]))
@@ -787,6 +795,28 @@ static func _forts_ennemis_en_route(monde, c: Dictionary) -> Array:
 				r.append({"id": id, "camp": camp, "nom": String(f.get("nom", id))})
 				break
 	return r
+
+# Embuscade d'une nation en guerre contre le camp, sur les terres qu'elle tient le long de la
+# piste (bloc 131, comLand : 3 % par jour de route passé sur ses terres). Sans tirage du monde :
+# un nombre fixé par le convoi et la nation, pour ne pas changer le hasard des parties sans guerre.
+const EMBUSCADE_JOUR := 0.03
+
+static func _embuscade(monde, c: Dictionary) -> String:
+	var Nations = monde.DOMAINES["nations"]
+	var pts := _points_de_route(c, 10)
+	var part := {}      # nation -> part de la piste sur ses terres
+	for p in pts:
+		var f: String = Nations.nation_en(p[0], p[1])
+		if f != "" and Nations.en_guerre_contre(monde, f, c.camp):
+			part[f] = float(part.get(f, 0.0)) + 1.0 / pts.size()
+	var ids := part.keys()
+	ids.sort()
+	for f in ids:
+		var jours := maxf(1.0, float(c.arrivee) - float(c.depart)) * float(part[f])
+		var risque := 1.0 - pow(1.0 - EMBUSCADE_JOUR, jours)
+		if float(absi(hash(str(c.id) + f)) % 10000) / 10000.0 < risque:
+			return f
+	return ""
 
 # Fraction perdue en route, tirée une fois à l'arrivée par le domaine « mer » s'il l'offre.
 static var _fonctions_mer := {}

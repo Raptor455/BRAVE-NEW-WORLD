@@ -13,6 +13,7 @@ const Mer = preload("res://simulation/mer.gd")
 const Grille = preload("res://simulation/mer_grille.gd")
 const CRegles = preload("res://simulation/colonisation_regles.gd")
 const Geo = preload("res://geographie.gd")
+const TM = preload("res://affichage/textes_mer.gd").T
 
 const SABLE := Color("e8cf98")
 const TURQUOISE := Color("7fe3d6")
@@ -107,7 +108,9 @@ func lire(monde) -> void:
 		if f.camp != camp and not connu.call(Lecture.depuis_km(f.x, f.y)):
 			continue
 		_forts.append({"p": Lecture.depuis_km(f.x, f.y), "niveau": str(f.get("niveau", "blockhaus")),
-			"fond": Lecture.couleurs_du_camp(monde, str(f.camp))[0], "nom": str(f.get("nom", ""))})
+			"fond": Lecture.couleurs_du_camp(monde, str(f.camp))[0], "nom": str(f.get("nom", "")),
+			"fiche": TM.fort % [str(f.get("nom", "")), Colonisation.NIVEAU_NOM.get(str(f.get("niveau", "")), ""),
+				_nom_camp(monde, str(f.camp)), int(f.get("garnison", 0)), int(f.get("vivres", 0))]})
 	_blocus = []
 	for port in monde.etat["mer"].get("blocus", {}):
 		var m := Grille.mouillage(port)
@@ -125,6 +128,23 @@ func lire(monde) -> void:
 		var chemin: Array = f.chemin.map(func(q): return Lecture.depuis_km(q[0], q[1]))
 		_flottes.append({"id": id, "p": p, "chemin": chemin, "suit": str(f.get("suit", "")), "a_moi": a_moi,
 			"port": str(f.port) != ""})
+
+static func _nom_camp(monde, camp: String) -> String:
+	var c: Dictionary = Lecture.compagnies(monde).get(camp, {})
+	if not c.is_empty():
+		return str(c.get("nom", camp))
+	return str(preload("res://simulation/donnees.gd").lire("puissances").get("puissances", {}).get(camp, {}).get("nom", camp))
+
+# Clic gauche sur un fort : sa fiche (niveau, pavillon, garnison, vivres) en annonce.
+func clic(s: Vector2, droit: bool) -> bool:
+	if droit or terrain == null:
+		return false
+	for fo in _forts:
+		if terrain.ecran(fo.p).distance_to(s) < 14.0:
+			if scene != null and "interface" in scene:
+				scene.interface.annoncer(fo.fiche, 6.0)
+			return false     # la scène traite aussi le clic (choix ou désélection)
+	return false
 
 # Position dessinée par le calque des navires (il glisse entre deux pas), sinon celle de l'état.
 func _vu(f: Dictionary) -> Vector2:

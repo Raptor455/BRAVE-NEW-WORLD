@@ -26,7 +26,8 @@ static func lignes(monde, joueur: String, id: String, ordre: Callable, couleurs 
 	if f.is_empty():
 		return []
 	var titre: Color = couleurs.get("titre", Color("e9c184"))
-	var r := [[f.nom, "", null, titre, 20], etat(monde, f), vent(monde, f)]
+	var r := [[f.nom, "", null, titre, 20], [{"dessin": "res://affichage/ecrans/planche_flotte.gd", "valeurs": planche(monde, id)}],
+		vent(monde, f)]
 	r.append(TM.cale % int(f.cale))
 	r.append(TM.mode[f.mode])
 	var ok := func(type: String, d: Dictionary) -> bool:
@@ -90,6 +91,27 @@ static func lignes(monde, joueur: String, id: String, ordre: Callable, couleurs 
 			r.append([TM.routes, "", null, titre, 18])
 			r.append_array(routes)
 	return r
+
+# Valeurs de la planche de l'amirauté (planche_flotte.gd).
+static func planche(monde, id: String) -> Dictionary:
+	var f := Mer.flotte(monde, id)
+	var n := 0
+	var parts := []
+	for k in Mer.NAVIRES:
+		var v := int(f.navires.get(k, 0))
+		if v > 0:
+			n += v
+			parts.append("%d %s" % [v, TM.navires[k][0 if v == 1 else 1]])
+	var cap := Vector2(1, 0)
+	if not f.chemin.is_empty():
+		cap = Vector2(float(f.chemin[0][0]) - f.x, float(f.chemin[0][1]) - f.y).normalized()
+		if cap == Vector2.ZERO:
+			cap = Vector2(1, 0)
+	var mois := int(Temps.calendrier(Temps.jour(monde)).mois) - 1
+	var couleur: Color = preload("res://affichage/lecture.gd").couleurs_du_camp(monde, str(f.camp))[0]
+	return {"nom": f.nom, "ou": etat(monde, f), "composition": "  ·  ".join(parts), "nombre": n,
+		"flutes": int(f.navires.get("flute", 0)), "couleur": couleur, "eau": int(f.eau), "vivres": int(f.vivres),
+		"allure": roundi(Mer.vitesse(f, f.x, f.y, cap.x, cap.y, mois))}
 
 static func etat(monde, f: Dictionary) -> String:
 	var t: String = TM.etat_large

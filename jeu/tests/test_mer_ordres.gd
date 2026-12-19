@@ -191,3 +191,24 @@ func test_blocus_cumule_contre_la_defense() -> void:
 		Mer.flotte(p.monde, id).cible = "anvers"
 	Ordres.journee(p.monde)
 	verifier(p.monde.etat["mer"].blocus.has("anvers"), "Dix bloqueurs tiennent contre huit défenseurs")
+
+func test_embuscade_sur_les_pistes() -> void:
+	var p := Partie.new(8)
+	var Commerce = p.monde.DOMAINES["commerce"]
+	var Nations = p.monde.DOMAINES["nations"]
+	var piste := {"id": "cv1", "camp": "fra", "de": "quebec", "vers": "tadoussac", "genre": "canot", "depart": 0.0, "arrivee": 400.0}
+	egal(Commerce._embuscade(p.monde, piste), "", "En paix, pas d'embuscade :")
+	var terres := ""
+	for q in Commerce._points_de_route(piste, 10):
+		if terres == "":
+			terres = Nations.nation_en(q[0], q[1])
+	verifier(terres != "", "La piste passe sur les terres d'une nation")
+	Nations._e(p.monde).armes[terres] = {"fra": true}
+	egal(Commerce._embuscade(p.monde, piste), terres, "En guerre, 400 jours de piste :")
+	piste.arrivee = 1.0
+	var prises := 0
+	for i in 200:
+		piste.id = "cv%d" % i
+		if Commerce._embuscade(p.monde, piste) != "":
+			prises += 1
+	verifier(prises < 20, "Un jour de piste : embuscade rare (%d sur 200)" % prises)

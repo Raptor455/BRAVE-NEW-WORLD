@@ -268,6 +268,10 @@ static func _part(f: String) -> float:
 static func _caractere(f: String) -> String:
 	return str(fiches().get(f, {}).get("caractere", "prudent"))
 
+# Nom affiché d'une nation (lu par le commerce pour ses avis).
+static func nom_de(f: String) -> String:
+	return _nom(f)
+
 static func _nom(f: String) -> String:
 	return str(fiches().get(f, {}).get("nom", f))
 

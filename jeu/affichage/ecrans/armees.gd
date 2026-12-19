@@ -58,8 +58,9 @@ func _ouvrir_flotte(id: String) -> void:
 		return
 	# Fiche de la V250 : état, vent, réserves, ordres, missions, escales (fiche_flotte.gd).
 	var fiche := Fiche.lignes(m, joueur(), id, _ordre, {"titre": OR})
-	var lignes := fiche.slice(0, 1 + Fiche.ENTETE) + [TV.flotte_carte,
-		TV.flotte_vivres % [int(f.eau), int(f.vivres), Mer.places_prises(m, id), Mer.capacite(m, id)]]
+	# La planche porte le nom, l'eau et les vivres : on garde les places et le geste.
+	var lignes := fiche.slice(1, 1 + Fiche.ENTETE) + [TV.flotte_carte,
+		Fiche.TM.places % [Mer.places_prises(m, id), Mer.capacite(m, id)]]
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)

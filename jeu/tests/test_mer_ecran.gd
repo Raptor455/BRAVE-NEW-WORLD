@@ -113,3 +113,43 @@ func test_calque_de_mer() -> void:
 	if c.terrain is Node:
 		c.terrain.free()
 	c.free()
+
+func test_planche_et_voiles_inconnues() -> void:
+	var p := _pilote()
+	var m = p.partie.monde
+	var id := ""
+	for f in Mer.flottes(m):
+		if Mer.flotte(m, f).nom == "Escadre du Ponant":
+			id = f
+	var v := Fiche.planche(m, id)
+	egal(v.composition, "2 frégates  ·  3 flûtes", "Composition :")
+	egal([v.nombre, v.flutes, v.eau, v.vivres], [5, 3, 8, 20], "Navires et réserves :")
+	verifier(v.allure > 50, "Allure : %d km/j" % v.allure)
+	var L = load("res://affichage/lecture_armees.gd")
+	var liste: Array = L.flottes(m)
+	L.identifier(m, "fra", liste)
+	var vues := {}
+	for f in liste:
+		vues[f.nom] = f.vue
+	egal(vues["Escadre du Ponant"], true, "Sa propre flotte :")
+	egal(vues["Armada de Barlovento"], false, "Voiles inconnues à La Havane :")
+	p.partie.monde.etat["diplomatie"].relations[load("res://simulation/diplomatie.gd").cle("fra", "esp")] = "guerre"
+	L.identifier(m, "fra", liste)
+	verifier(liste.filter(func(f): return f.camp == "esp").all(func(f): return f.hostile), "Flottes espagnoles hostiles en guerre")
+
+func test_fiche_de_fort_au_clic() -> void:
+	var p := _pilote()
+	var m = p.partie.monde
+	m.DOMAINES["colonisation"].forts(m)["ft_essai"] = {"nom": "Fort d'essai", "x": 100.0, "y": 100.0, "camp": "fra",
+		"niveau": "palissade", "garnison": 120.0, "vivres": 30.0}
+	var c = load("res://affichage/calques/38_mer.gd").new()
+	c.pilote = p
+	c.terrain = load("res://terrain.gd").new()
+	c.lire(m)
+	var fo = c._forts.filter(func(x): return x.nom == "Fort d'essai")
+	egal(fo.size(), 1, "Fort lu :")
+	if fo.size() == 1:
+		verifier(fo[0].fiche.contains("garnison 120") and fo[0].fiche.contains("palissade"), "Fiche : %s" % fo[0].fiche)
+	if c.terrain is Node:
+		c.terrain.free()
+	c.free()
