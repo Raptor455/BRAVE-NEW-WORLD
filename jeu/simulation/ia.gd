@@ -28,14 +28,19 @@ const AVIS := 90         # jours entre la revendication et la guerre
 const CIRCONSTANCE := 0.04   # chance mensuelle d'une revendication de circonstance
 const JOURNAL_MAX := 300
 
+const Missions = preload("res://simulation/missions.gd")
+
 static func preparer(monde) -> void:
 	# obj : objectif de chaque puissance ; g : buts de chaque guerre (clé "a|b") ;
 	# tr : fin des trêves ; j : villes prises [jour, ville, de, à] ;
 	# missions : mission de chaque armée confiée à un général.
 	monde.etat["ia"] = {"obj": {}, "g": {}, "tr": {}, "j": [], "missions": {}}
 
-static func pas(_monde) -> void:
-	pass  # Branché au temps 2, quand diplomatie, marche et troupes le seront.
+# Les missions confiées aux généraux jouent au relevé quotidien (missions.gd).
+# Le reste de l'IA des couronnes sera branché au temps 2.
+static func pas(monde) -> void:
+	if monde.DOMAINES["temps"].nouveau_jour(monde):
+		monde.DOMAINES["ia"].Missions.jour(monde)
 
 static var _table = null
 
