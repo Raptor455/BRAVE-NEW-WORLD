@@ -11,6 +11,7 @@ const H = preload("res://affichage/theme.gd")
 const LL = preload("res://affichage/lecture_lieu.gd")
 const LV = preload("res://affichage/lecture_vivres.gd")
 const Temps = preload("res://simulation/temps.gd")
+const TV = preload("res://affichage/ecrans/textes_vivres.gd").T
 
 const NUIT := Color("102633")
 const FOND := Color("0c1c27f0")
@@ -153,7 +154,7 @@ func _draw() -> void:
 		var r: Rect2 = etiquettes[v.id]
 		draw_style_box(H.boite(Color("274755") if ici else FOND, H.OR if ici else CADRE), r)
 		draw_string(titre, r.position + Vector2(8, 19), v.nom, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 52, 15, H.IVOIRE)
-		draw_string(gras, r.position + Vector2(r.size.x - 44, 18), "%d j" % v.jours, HORIZONTAL_ALIGNMENT_RIGHT, 38, 14, ton)
+		draw_string(gras, r.position + Vector2(r.size.x - 44, 18), TV.jours % v.jours, HORIZONTAL_ALIGNMENT_RIGHT, 38, 14, ton)
 		_zones[v.id + "#"] = r
 
 # Contrat des calques : un clic sur une pastille ou une étiquette ouvre la fiche du marché.

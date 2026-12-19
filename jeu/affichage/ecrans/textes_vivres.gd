@@ -10,6 +10,7 @@ const T := {
 	"marches": "Marchés, du plus menacé au mieux pourvu",
 	"ligne": "%s%s · %s",
 	"jours": "%d j",
+	"tranches": ["0", "< 15", "15-30", "30-60", "≥ 60"],
 	"siege": " · assiégée",
 	"priorite": "★ ",
 	"histogramme": "Jours de grains à la clôture",

@@ -4,7 +4,7 @@ extends "res://affichage/ecrans/fenetre.gd"
 # de la V250 : les marchés de la couronne du plus menacé au mieux pourvu, leurs jours
 # de grains à la clôture en trois tons (pénurie, moins de 30 jours, 30 jours ou plus),
 # l'histogramme des réserves et les vivres des armées en campagne. Le calque
-# 33_greniers pose les mêmes pastilles sur la carte tant que l'écran est ouvert.
+# 55_greniers pose les mêmes pastilles sur la carte tant que l'écran est ouvert.
 # Lit lecture_vivres.gd ; la seule commande est la priorité d'une ville (decider_marche).
 
 signal ouvrir(nom: String)
@@ -14,7 +14,7 @@ const LV = preload("res://affichage/lecture_vivres.gd")
 const L = preload("res://affichage/ecrans/couronnes_lecture.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
 
-var greniers := true   # lu par le calque 33_greniers
+var greniers := true   # lu par le calque 55_greniers
 var marche := ""       # marché dont la fiche est ouverte, "" sinon
 var _p := ""
 var _signable := false

@@ -13,8 +13,8 @@ const SEUIL := 30
 const PENURIE := Color("ff947a")
 const FRAGILE := Color("ffcd7f")
 const BON := Color("a4e3bf")
-# Tranches de l'histogramme : [borne haute exclue, libellé].
-const TRANCHES := [[1, "0"], [15, "< 15"], [30, "15-30"], [60, "30-60"], [1 << 30, "≥ 60"]]
+# Tranches de l'histogramme : bornes hautes exclues (libellés dans textes_vivres).
+const TRANCHES := [1, 15, 30, 60, 1 << 30]
 
 static func etat_de(v: Dictionary) -> String:
 	if float(v.manque[0]) > 0.0:
@@ -45,7 +45,7 @@ static func bilan(liste: Array) -> Dictionary:
 		if v.etat == "penurie":
 			b.penuries += 1
 		for i in TRANCHES.size():
-			if int(v.jours) < TRANCHES[i][0]:
+			if int(v.jours) < TRANCHES[i]:
 				b.tranches[i] += 1
 				break
 	return b

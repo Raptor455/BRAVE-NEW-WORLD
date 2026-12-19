@@ -30,6 +30,6 @@ func _draw() -> void:
 		var x := 4 + i * large
 		draw_rect(Rect2(x + 6, bas - h, large - 12, h), TONS[i])
 		draw_string(gras, Vector2(x, bas - h - 4), str(n[i]), HORIZONTAL_ALIGNMENT_CENTER, large, 14, H.IVOIRE)
-		draw_string(texte, Vector2(x, bas + 18), "%s j" % LV.TRANCHES[i][1], HORIZONTAL_ALIGNMENT_CENTER, large, 13,
+		draw_string(texte, Vector2(x, bas + 18), TV.jours.replace("%d", TV.tranches[i]), HORIZONTAL_ALIGNMENT_CENTER, large, 13,
 			Color(H.IVOIRE, 0.7))
 	draw_line(Vector2(4, bas), Vector2(size.x - 4, bas), H.TRAIT)
