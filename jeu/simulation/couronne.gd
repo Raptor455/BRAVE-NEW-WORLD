@@ -242,6 +242,7 @@ static func relations_des_marches(monde) -> Dictionary:
 
 static var _villes_cache: Array = []
 static var _liaisons_cache: Array = []
+static var _liaisons_saison := {}     # saison -> liaisons (avec les cols fermés), à ne pas modifier
 
 # Les lieux de lieux.json qui peuvent tenir un marché (Europe, hors villages amérindiens).
 static func _ids_des_villes() -> Array:
@@ -265,10 +266,12 @@ static func _liaisons(jour: int) -> Array:
 				_liaisons_cache.append([t.a, t.b, float(t.km), String(t.type), float(t.get("sommet", 0.0)),
 					(float(Carte.lieu(t.a).lat) + float(Carte.lieu(t.b).lat)) / 2.0])
 	var saison := Temps.saison_du_jour(jour)
-	var liste := []
-	for t in _liaisons_cache:
-		liste.append([t[0], t[1], t[2], t[3], Marche.troncon_ferme(t[3], t[4], Marche.limite_des_neiges(t[5], saison))])
-	return liste
+	if not _liaisons_saison.has(saison):
+		var liste := []
+		for t in _liaisons_cache:
+			liste.append([t[0], t[1], t[2], t[3], Marche.troncon_ferme(t[3], t[4], Marche.limite_des_neiges(t[5], saison))])
+		_liaisons_saison[saison] = liste
+	return _liaisons_saison[saison]
 
 # Faim des villes (bloc 173) : +1 par mois de manque de grains ou de siège, −2 sinon,
 # de 0 à 6 ; une couronne compte en disette ses villes d'Europe qui ont faim.
