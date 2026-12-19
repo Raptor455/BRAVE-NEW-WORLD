@@ -58,9 +58,18 @@ static func flottes(monde) -> Array:
 		f.charge = int(f.troupes) > 0
 	return liste
 
-# Déplacement sans à-coup : le point dessiné rejoint le point de la simulation à
-# la vitesse observée entre deux lectures. Un saut (embarquement, repli) est immédiat.
-static func glisser(vu: Vector2, cible: Vector2, allure: float, dt: float, saut := 40.0) -> Vector2:
-	if vu == Vector2.INF or vu.distance_to(cible) > saut:
+# Déplacement sans à-coup (position_dessinee de l'ancien jeu) : le point dessiné
+# part de là où il était à la dernière lecture et rejoint le point de la simulation
+# en « duree » secondes, l'intervalle observé entre deux pas. Il ne s'arrête donc
+# plus entre deux pas. Un saut (embarquement, repli) est immédiat.
+static func entre(de: Vector2, cible: Vector2, ecoule: float, duree: float, saut := 40.0) -> Vector2:
+	if de == Vector2.INF or de.distance_to(cible) > saut:
 		return cible
-	return vu.move_toward(cible, maxf(allure, vu.distance_to(cible) * 2.0) * dt)
+	return de.lerp(cible, clampf(ecoule / maxf(duree, 0.001), 0.0, 1.0))
+
+# Intervalle prévu jusqu'au prochain pas : moyenne glissante des intervalles observés.
+# Après une pause ou une halte (intervalle bien plus long), on repart de la mesure.
+static func duree_suivante(avant: float, observe: float) -> float:
+	if avant <= 0.0 or observe > 2.0 * avant:
+		return clampf(observe, 0.05, 0.6) if observe <= 0.6 else 0.3
+	return clampf(lerpf(avant, observe, 0.5), 0.05, 0.6)

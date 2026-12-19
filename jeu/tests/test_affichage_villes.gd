@@ -92,6 +92,20 @@ func test_plaques_sans_chevauchement() -> void:
 				verifier(false, "Plaques superposées : %s et %s" % [poses[i].n.nom, poses[j].n.nom])
 		verifier(not poses[i].plaque.has_area() or Noms.CADRE.encloses(poses[i].plaque), "Plaque hors cadre : %s" % poses[i].n.nom)
 
+# De près, la gravure cède la place au plan de la ville (paysage.gd) : plus de gravure ni
+# de point, la plaque seule reste.
+func test_gravure_effacee_de_pres() -> void:
+	var paris := _lieu("paris")
+	for zoom in [12.0, 20.0]:
+		var poses := _poses(zoom, paris.p)
+		verifier(poses.any(func(x): return x.n.id == "paris" and x.genre == "plan" and x.plaque.has_area()),
+			"Paris sans sa plaque au zoom %s" % zoom)
+		for pose in poses:
+			if pose.n.get("forme") == "gravure":
+				egal(pose.genre, "plan", "%s au zoom %s :" % [pose.n.nom, zoom])
+	var proche: Array = _poses(5.0, paris.p).filter(func(x): return x.n.id == "paris")
+	verifier(proche.size() == 1 and proche[0].genre == "gravure", "Paris encore gravée au zoom 5")
+
 func test_amerique() -> void:
 	var mexico := _lieu("mexico")
 	verifier(not mexico.is_empty(), "Mexico absent des lieux")
