@@ -24,6 +24,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Generaux = preload("res://simulation/generaux.gd")
 const EtatMajor = preload("res://simulation/etat_major.gd")
+const Service = preload("res://simulation/service.gd")
 
 const AVIS_MAX := 50
 
@@ -44,6 +45,7 @@ static func preparer(monde) -> void:
 		_creer(monde, a["puissance"], a["general"], a["general"], a["lieu"], false,
 			float(a.get("moral", Regles.MORAL_DE_BASE)), compo)
 	Generaux.preparer(monde)
+	Service.preparer(monde)
 	# Les garnisons des villes (compagnies de place) arrivent avec les sièges : 288 armées
 	# immobiles coûteraient ici plus d'un demi-seconde par an de jeu pour un moral qui ne bouge pas.
 
@@ -61,6 +63,7 @@ static func _creer(monde, camp: String, nom: String, general: String, lieu: Stri
 # Sauvegarde faite avant le registre des généraux : on le crée au chargement.
 static func verifier_donnees(monde) -> String:
 	Generaux.preparer(monde)
+	monde.etat["troupes"].get_or_add("service", {})
 	return ""
 
 # ---- Fonctions lues par les autres domaines et par l'affichage ----
@@ -186,6 +189,7 @@ static func apres_bataille(monde, vainqueurs: Array, vaincus: Array) -> void:
 		elif a["camp"] == camp_p:
 			role = "camp_vaincu"
 		a["moral"] = Regles.moral_apres_bataille(a["moral"], role)
+	Service.apres_bataille(monde, vainqueurs, vaincus)
 	var chefs := {}
 	for id in vaincus:
 		chefs[id] = String(armee(monde, id).get("chef", ""))
@@ -245,6 +249,8 @@ static func pas(monde) -> void:
 		_journee(monde, id, jour, saison)
 	EtatMajor.revue_ordinateur(monde, jour)
 	Generaux.jour(monde, jour, func(camp: String) -> bool: return not ordinateur(monde, camp))
+	if Temps.nouveau_mois(monde):
+		Service.mensuel(monde, func(camp: String) -> bool: return not ordinateur(monde, camp))
 
 static func _levees_du_jour(monde) -> void:
 	var levees: Dictionary = monde.etat["troupes"]["levees"]
@@ -266,6 +272,8 @@ static func _levees_du_jour(monde) -> void:
 		var a := armee(monde, cible)
 		a["moral"] = Regles.moral_apres_renfort(a["moral"], effectif(monde, cible), Regles.MORAL_DE_BASE, regiment["hommes"])
 		a["regiments"].append(regiment)
+		if not ordinateur(monde, q["camp"]):
+			Service.inscrire(monde, a, regiment, lieu)
 		_avis(monde, q["camp"], TEXTES["levee"] % [nom_lieu, Regles.type_de(q["type"])["nom"]])
 
 # Première armée de campagne du camp levée ou partie de ce lieu (la marche dira plus tard où elle est).
