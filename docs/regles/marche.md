@@ -121,7 +121,7 @@ Une armée qui arrive sur un tronçon fermé s'arrête et le jeu se met en pause
 | Couche | Bloc | Proposé |
 |---|---|---|
 | Huit couches empilées sur la vitesse | 016 à 123 | **Une seule fonction**, avec les multiplicateurs listés plus haut dans cet ordre |
-| Ordres de marche avant-garde et nuit (vitesse, embuscades) | 046, 050 | Garder pour plus tard ; ce n'est pas le socle. La fatigue de nuit (+5) vit dans le bloc 050 |
+| Ordres de marche avant-garde et nuit (vitesse, embuscades) | 046, 050 | **Rétablis** (parité V250, AR-74→76) dans `simulation/marche_ordres.gd` : avant-garde ×0,92, nuit ×1,2 et +5 de fatigue par jour, camp fortifié (1 jour de travaux à 6, puis 15), embuscade en terrain couvert (tronçons de montagne ou de marais à 12 km, faute de terrain sous un point), refus de la bataille |
 | Allure prudente, remise à zéro chaque soir | 032, 033 | Abandonner : deux allures suffisent (normale, forcée) |
 | Fourrageurs, raids, éclaireurs (30 et 40 km/j) | 035 | Hors socle (détachements) |
 | Levée du camp (vitesse presque nulle) | 042 | Remplacer par un état « lève le camp » d'une demi-journée |

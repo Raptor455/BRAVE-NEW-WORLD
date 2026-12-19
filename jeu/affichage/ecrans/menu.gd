@@ -22,6 +22,7 @@ const FENETRES := [
 	["marine", "Marine", "Flottes, ports, embarquer et débarquer."],
 	["batailles", "Batailles", "Batailles en cours et passées."],
 	["buts", "Buts", "Objectifs et score."],
+	["depart", "Nouvelle partie", "Jouer une puissance ou un capitaine, choisir la difficulté (F4)."],
 ]
 
 var _message := ""
