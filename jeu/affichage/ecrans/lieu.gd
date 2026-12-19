@@ -138,9 +138,17 @@ static func texte(f: Dictionary) -> String:
 		qui = T.en_guerre % qui
 	s += "%s%s%s[/color]\n" % [pale, (f.province + "  ·  ") if f.province != "" else "", qui]
 	var lignes := []
-	lignes.append([T.garnison, T.garnison_val % [f.garnison, f.garnison_pleine] if f.garnison > 0 else T.garnison_vide])
+	lignes.append([T.garnison, T.garnison_vide if f.garnison <= 0 else T.garnison_seule % f.garnison
+		if f.garnison_pleine <= 0 else T.garnison_val % [f.garnison, f.garnison_pleine]])
 	if f.fort >= 0:
-		lignes.append([T.fort_niveau, T.fort_val[clampi(f.fort, 0, 3)]])
+		var niveau: String = T.fort_val[clampi(f.fort, 0, 3)]
+		if f.has("place") and int(f.place.cout) == 0:
+			niveau += "  ·  " + T.place_max
+		lignes.append([T.fort_niveau, niveau])
+	if f.has("place"):
+		if f.place.reserve:
+			lignes.append([T.place_reserve, T.place_reserve_val % int(f.place.renfort)])
+		lignes.append([T.place_tient, T.place_tient_val % int(f.place.duree)])
 	if not f.marche.is_empty() and f.maitre != "":
 		lignes.append([T.marche, T.marche_val % [f.marche.rations, f.marche.jour]])
 	if f.ordre >= 0:

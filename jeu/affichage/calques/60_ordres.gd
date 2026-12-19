@@ -58,19 +58,22 @@ func choisi() -> String:
 	return str(scene.pions.choisi) if scene != null else ""
 
 # Une ligne de la liste, comme l'ancien jeu (campagne.gd, selection) : le premier clic
-# choisit et centre la carte (zoom 3 au moins), le second recentre et ouvre la fiche.
+# choisit et centre la carte (zoom 3 au moins), le second recentre et ouvre l'État-major.
 func choisir_dans_liste(id: String) -> void:
 	choisir(id)
 	var p := Ordres.position(_monde(), id)
 	if p != Vector2.INF:
 		terrain.situer(p, maxf(3.0, terrain.zoom))
 
-# Choisit une armée ou une flotte ; choisir une seconde fois une armée ouvre sa
-# fiche (campagne.gd:706-708), une flotte centre la carte sur elle.
+# Choisit une armée ou une flotte ; choisir une seconde fois une armée ouvre son
+# État-major (campagne.gd:706-708, « major160 »), une flotte centre la carte sur elle.
 func choisir(id: String) -> void:
 	if id != "" and id == choisi():
 		if not Ordres.est_flotte(_monde(), id):
-			ouvrir_fiche(id)
+			if scene.has_method("etat_major"):
+				scene.etat_major("regiments")
+			else:
+				ouvrir_fiche(id)
 			return
 		situer(id)
 		return
