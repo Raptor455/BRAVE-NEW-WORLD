@@ -375,11 +375,22 @@ static func marche_forcee(monde, id: String, oui: bool) -> void:
 
 # ---- Intérieur ----
 
+static var _vu_id := -1
+static var _vu_etat = null
+
 static func _a_jour(monde) -> bool:
 	var etat: Dictionary = monde.etat["marche"].armees
 	var toutes := Troupes.armees(monde)
 	if etat.size() != toutes.size():
 		return false
+	# Même nombre ne suffit pas : une armée dissoute (colons qui fondent) et une levée le même
+	# jour. Revu seulement quand un identifiant a été donné depuis le dernier relevé.
+	if monde.prochain_id != _vu_id or not is_same(etat, _vu_etat):
+		for id in toutes:
+			if not etat.has(id):
+				return false
+		_vu_id = monde.prochain_id
+		_vu_etat = etat
 	for id in monde.etat["marche"].en_route:
 		if not toutes.has(id):
 			return false
@@ -420,7 +431,7 @@ static func _colonne(monde, id: String, c: Dictionary) -> Dictionary:
 static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: String) -> void:
 	var col := _colonne(monde, id, c)
 	var avant: Array = c.etapes.duplicate()
-	var r := avancer(col, dt, saison)
+	var r := avancer(col, dt, saison, _sonde_des_forts(monde, id))
 	c.x = col.x
 	c.y = col.y
 	c.etape_entamee = col.etape_entamee
@@ -450,6 +461,16 @@ static func _avancer_armee(monde, id: String, c: Dictionary, dt: float, saison: 
 	c.erase("suivant")
 	c.erase("origine")
 	c.erase("hors")
+
+# Forts des colonies (V250, bloc 123 coFortCtl) : à 8 km d'un fort ennemi garni, la colonne
+# marche à × 0,6. Sans fort sur la carte, pas de sonde (rien à calculer).
+static func _sonde_des_forts(monde, id: String) -> Callable:
+	var co = monde.DOMAINES.get("colonisation")
+	if co == null or co.forts(monde).is_empty():
+		return Callable()
+	var camp: String = Troupes.armee(monde, id).get("camp", "")
+	return func(x: float, y: float) -> Dictionary:
+		return {"zone_fort_ennemi": co.fort_qui_controle(monde, x, y, camp) != ""}
 
 # Camp fortifié (bloc 033) : un départ l'abandonne ; un jour de travaux, puis il est prêt.
 static func _fatigue_du_jour(monde, id: String, c: Dictionary, saison: String) -> void:
@@ -553,7 +574,19 @@ static func mer_entre(ax: float, ay: float, bx: float, by: float, lieu_a := fals
 # Lieux du réseau de routes : [[id, x, y]…], une fois pour toutes.
 static var _noeuds: Array = []
 
+static var _generation_carte := 0
+
+# Un lieu né en cours de partie (Carte.generation) refait les listes gardées.
+static func _carte_a_change() -> void:
+	if _generation_carte != Carte.generation():
+		_generation_carte = Carte.generation()
+		_noeuds = []
+		_reseaux = {}
+		_chemins = {}
+		_garde = {"cle": "", "trajet": {}}
+
 static func _lieux_du_reseau() -> Array:
+	_carte_a_change()
 	if _noeuds.is_empty():
 		for i in Carte.ids():
 			if not Carte.voisins(i).is_empty():
@@ -565,6 +598,7 @@ static func _lieux_du_reseau() -> Array:
 static var _reseaux := {}
 
 static func _reseau(id: String) -> int:
+	_carte_a_change()
 	if _reseaux.is_empty():
 		var n := 0
 		for depart in _lieux_du_reseau():
@@ -585,6 +619,7 @@ static var _chemins := {}
 
 static func _chemin(a: String, b: String) -> Dictionary:
 	var k := a + "|" + b
+	_carte_a_change()
 	if not _chemins.has(k):
 		if _chemins.size() > 4000:
 			_chemins.clear()
@@ -633,6 +668,7 @@ static func _itineraire(monde, id: String, vers, via := "") -> Dictionary:
 	if c.is_empty():
 		return {"refus": TEXTES.inconnue}
 	var cle := var_to_str([vers, via, c])
+	_carte_a_change()
 	if _garde.cle != cle:
 		_garde = {"cle": cle, "trajet": _chercher(c, vers) if via == "" else _par_etape(c, via, vers)}
 	return _garde.trajet.duplicate(true)

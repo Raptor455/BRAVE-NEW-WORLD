@@ -45,6 +45,7 @@ static func connait(type: String) -> bool:
 # Vérifie puis exécute. Retourne "" si appliquée, sinon la raison du refus ;
 # un ordre refusé ne change rien à l'état.
 static func appliquer(monde, c) -> String:
+	monde.DOMAINES["carte"].synchroniser(monde)   # lieux nés en cours de partie (carte.gd)
 	var r = regle(c.type)
 	if r == null:
 		return "Commande inconnue : %s" % c.type

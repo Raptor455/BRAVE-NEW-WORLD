@@ -448,14 +448,27 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 	for a in cotes:
 		reserve.append(1 if ch[a].edit == "reserve" else 0)
 		foire.append(1 if ch[a].edit == "foire" else 0)
+	# Traités entre deux côtés (bloc 171) : accord commercial, livraisons promises à t.a.
+	var traites: Dictionary = relations.get("traites", {})
+	var commerce := PackedByteArray()
+	var promis := {}      # côté acheteur * nc + côté vendeur -> [clé, lots]
+	var contrats := false
 	for a in cotes:
 		for b in cotes:
-			frais_ext.append(0.04 if allie[a + "|" + b] else 0.14)
+			var t = traites.get(a + "|" + b if a < b else b + "|" + a) if a != b else null
+			commerce.append(1 if t != null and t.get("commerce", false) else 0)
+			frais_ext.append(0.02 if t != null and t.get("commerce", false) else 0.04 if allie[a + "|" + b] else 0.14)
+			if t != null and int(t.get("bien", -1)) == g and t.a == a:
+				promis[cotes.find(a) * nc + cotes.find(b)] = [a + "|" + b if a < b else b + "|" + a, int(t.lots)]
+	for t in traites.values():
+		contrats = contrats or int(t.get("bien", -1)) == g
+	var contrat := PackedByteArray()
 	var note := PackedFloat64Array()
 	var offres := PackedInt32Array()
 	var qui := PackedInt32Array()
 	var pris := PackedByteArray()
-	for phase in [0, 2]:
+	# Après les besoins vitaux, les livraisons des traités passent avant les réserves ordinaires.
+	for phase in ([0, 1, 2] if contrats else [0, 2]):
 		var vital: bool = phase == 0
 		for i in clients:
 			var v: Dictionary = V[i]
@@ -470,6 +483,7 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 			note.resize(0)
 			offres.resize(0)
 			qui.resize(0)
+			contrat.resize(0)
 			for j in vendeurs:
 				var d: float = D[im + j]
 				if stock[j] <= cible[j] or is_inf(d):
@@ -478,13 +492,18 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 				var externe: bool = cj != ci
 				if externe and g == 0 and reserve[cj]:
 					continue
+				var promesse: bool = phase == 1 and externe and promis.has(ci * nc + cj)
+				if phase == 1 and not promesse:
+					continue
 				var frais := 1 + minf(0.6, d / 3000) + (frais_ext[cj * nc + ci] if externe else 0.0)
 				var offre := int(floor(cout[j] * frais + 0.5))
-				if not vital and offre > plafond:
+				if not vital and not promesse and offre > plafond:
 					continue
-				note.append(offre * (0.83 if externe and foire[cj] else 1.0))
+				var accord: bool = externe and commerce[cj * nc + ci]
+				note.append(offre * (0.9 if accord else 1.0) * (0.83 if externe and foire[cj] else 1.0))
 				offres.append(offre)
 				qui.append(j)
+				contrat.append(1 if promesse else 0)
 			# Meilleure offre d'abord (à égalité, la ville la plus haut rangée) : choix pas à pas,
 			# car quelques offres suffisent presque toujours.
 			var n := note.size()
@@ -500,8 +519,15 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 				pris[o] = 1
 				var j: int = qui[o]
 				var q: int = mini(reste, mini(stock[j] - cible[j], cap[j] - vendu[j]))
+				var cle_promis := ""
+				if contrat[o]:
+					var pr: Array = promis[ci * nc + cote[j]]
+					cle_promis = pr[0]
+					q = mini(q, int(pr[1]) - int(R.contrats.get(cle_promis, 0)))
 				if q <= 0:
 					continue
+				if cle_promis != "":
+					R.contrats[cle_promis] = int(R.contrats.get(cle_promis, 0)) + q
 				var u: Dictionary = V[j]
 				stock[i] += q
 				recu[i] += q
@@ -515,8 +541,9 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 					var pb: Dictionary = R.pays[v.side]
 					pa.sortie[g] += q
 					pb.entree[g] += q
-					pa.droits += montant * 1 * (0.10 if foire[cote[j]] else 0.16)
-					pb.droits += montant * 0.04
+					var accord: bool = commerce[cote[j] * nc + ci]
+					pa.droits += montant * (0.5 if accord else 1.0) * (0.10 if foire[cote[j]] else 0.16)
+					pb.droits += montant * (0.02 if accord else 0.04)
 				if g == 0 and reserve[ci]:
 					R.pays[v.side].aide += montant * 0.32
 				R.liens.append([u.id, v.id, g, q, offres[o], M[im + j]])
@@ -530,10 +557,12 @@ static func _repartir(R: Dictionary, V: Array, routes: Dictionary, relations: Di
 
 # Règlement d'un mois clos au jour donné. villes : liste de villes (voir en tête),
 # avant : registre du mois précédent ({} au départ), puissances : couronnes qui ont un marché.
-# relations : {guerres: [[a, b]], allies: [[a, b]]}. Rend le nouveau registre.
+# relations : {guerres: [[a, b]], allies: [[a, b]], embargos: [[a, b]], traites: {"a|b": {a, b, commerce,
+# bien, lots, fin}}} ; t.b livre jusqu'à lots dixièmes du bien à t.a. Rend le nouveau registre,
+# dont contrats {"a|b": dixièmes livrés au titre du traité}.
 static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary, puissances: Array,
 		relations: Dictionary) -> Dictionary:
-	var R := {"jour": jour, "villes": {}, "pays": {}, "liens": [],
+	var R := {"jour": jour, "villes": {}, "pays": {}, "liens": [], "contrats": {},
 		"choix": avant.get("choix", {}).duplicate(true), "chantiers": avant.get("chantiers", {}).duplicate(true)}
 	for s in puissances:
 		R.pays[s] = _bilan()
@@ -550,6 +579,14 @@ static func calcul(jour: int, villes: Array, liaisons: Array, avant: Dictionary,
 		greniers[v.id] = v.get("greniers", false)
 	var V: Array = R.villes.values()
 	var routes := _reseau_retenu(V, coords, liaisons, relations)
+	# Traités en vigueur ce mois (clé « a|b » triée) ; un traité échu ne livre plus.
+	var en_vigueur := {}
+	for k in relations.get("traites", {}):
+		var t: Dictionary = relations.traites[k]
+		if jour <= int(t.get("fin", jour)):
+			en_vigueur[k] = t
+	relations = relations.duplicate()
+	relations["traites"] = en_vigueur
 	for g in 3:
 		_repartir(R, V, routes, relations, g)
 	for v in V:

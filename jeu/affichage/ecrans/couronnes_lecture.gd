@@ -199,6 +199,10 @@ static func fiche_cour(monde, f: String, b: String) -> Dictionary:
 		var rg := Cours.reglement(t)
 		var net: int = (1 if t.a == f else -1) * ((-1 if t.emprunt else 1) * rg.du - rg.aide)
 		L.append([TC.reglement, "%s or" % _signe(net), net < 0])
+		if int(t.get("lots", 0)) > 0:
+			var vers: String = TC.livraison_recue if t.a == f else TC.livraison_due
+			L.append([vers % TC.biens[int(t.bien)], TC.livraison % [_lot(int(t.get("livre", 0))), _lot(int(t.lots))],
+				int(t.get("livre", 0)) < int(t.lots)])
 	if not guerre:
 		var ren: Array = Dip.renforts(e, f, b)
 		L.append([TC.renforts, ", ".join(ren.map(func(x): return cour(x).get("nom", x))) if not ren.is_empty() else TC.aucun, not ren.is_empty()])
@@ -279,7 +283,26 @@ static func traites_possibles(monde, f: String, b: String, mois: int) -> Array:
 			raison = Dip.T.TR_REFUSE
 		var cout := TC.don % c.don if c.don else TC.sans_frais
 		r.append({"clauses": c, "texte": TC["traite_" + k] % mois + " · " + cout, "aide": TC["traite_" + k + "_aide"], "raison": raison})
+	# Livraisons prioritaires (bloc 172) : un lot par mois, bien choisi par la même règle que l'ordinateur.
+	if Cours._marche_de(monde, f) != null:
+		var g := Cours.bien_a_demander(monde, f)
+		var c := Cours.base()
+		c.mois = mois
+		c.bien = g
+		c.lots = Cours.LOTS_DEMANDES
+		var j := Cours.evaluer(Cours.contexte(monde, Dip, f, b, c))
+		if not humain and int(j.get("plus", 0)) > 0:
+			c.don = int(j.plus)
+			j = Cours.evaluer(Cours.contexte(monde, Dip, f, b, c))
+		var raison: String = j.get("erreur", "") if not humain else Cours.impossible(Cours.contexte(monde, Dip, f, b, c))
+		if raison == "" and not humain and not j.ok:
+			raison = Dip.T.TR_REFUSE
+		var cout := TC.don % c.don if c.don else TC.sans_frais
+		r.append({"clauses": c, "texte": TC.traite_lots % [TC.biens[g], mois] + " · " + cout, "aide": TC.traite_lots_aide, "raison": raison})
 	return r
+
+static func _lot(n: int) -> String:
+	return str(n / 10) if n % 10 == 0 else ("%.1f" % (n / 10.0)).replace(".", ",")
 
 # Offre de traité en attente entre f et b : {id, recue, texte} ou {}.
 static func offre_traite(monde, f: String, b: String) -> Dictionary:
@@ -291,6 +314,7 @@ static func offre_traite(monde, f: String, b: String) -> Dictionary:
 			for k in ["commerce", "ports", "neutre"]:
 				if c[k]:
 					termes.append(TC["clause_" + k])
+			if c.lots: termes.append(TC.clause_lots % [_lot(int(c.lots)), TC.biens[int(c.bien)]])
 			if c.don: termes.append(TC.don % c.don)
 			if c.aide: termes.append(TC.aide_mois % c.aide)
 			if c.pret: termes.append((TC.emprunt if c.emprunt else TC.pret) % c.pret)
