@@ -73,6 +73,7 @@ static func viser(monde, id: String, vers) -> void:
 	var a: Dictionary = _T(monde).armee(monde, id)
 	if a.is_empty():
 		return
+	a.erase("garnison")   # un ordre de marche fait quitter la garnison
 	if vers is String and not _T(monde).ordinateur(monde, a.camp) and _T(monde).maitre(monde, vers) == a.camp:
 		a["garnison_vers"] = vers
 	else:
@@ -199,11 +200,13 @@ static func _retirer(monde, lieu: String) -> void:
 # ---- Relevé quotidien (appelé par Troupes.pas) ----
 
 static func jour(monde) -> void:
-	# Une garnison quittée (marche, ville perdue) ne compte plus.
+	# Une garnison quittée (embarquement, ville cédée) ne compte plus : relevé chaque
+	# semaine, l'ordre de marche et la place prise l'effacent tout de suite.
+	var nettoyer := int(Temps.jour(monde)) % 7 == 0
 	var armees: Dictionary = _T(monde).armees(monde)
 	for id in armees:
 		var a: Dictionary = armees[id]
-		if a.has("garnison") and lieu_de_garnison(monde, id) == "":
+		if nettoyer and a.has("garnison") and lieu_de_garnison(monde, id) == "":
 			a.erase("garnison")
 		if a.has("garnison_vers") and not _M(monde).en_marche(monde, id):
 			var l := String(a.garnison_vers)

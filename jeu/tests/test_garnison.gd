@@ -138,6 +138,12 @@ func test_assaut_contre_l_armee_enfermee() -> void:
 	_jours(p, 1)
 	var avant := Troupes.effectif(p.monde, s)
 	egal(_ordre(p, "siege_assaut", {"lieu": "paris"}, "ia:esp"), "", "Assaut :")
+	var B = p.monde.DOMAINES["bataille"]
+	verifier(B.engagee(p.monde, s), "L'armée enfermée tient les murs dans la bataille d'assaut")
+	for k in 10:
+		if not B.engagee(p.monde, s):
+			break
+		_jours(p, 1)
 	egal(Sieges.maitre(p.monde, "paris"), "fra", "Un régiment ne prend pas Paris défendu par Sully :")
 	verifier(Troupes.effectif(p.monde, s) < avant, "L'armée enfermée a combattu aux murs")
 

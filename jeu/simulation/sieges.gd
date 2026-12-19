@@ -385,9 +385,14 @@ static func _assaut_sur_le_champ(monde, lieu: String, s: Dictionary, ids: Array,
 	for m in ["gabions", "approches"]:
 		if _pret(s, m, jour) and taille >= int(R.MACHINES[m].get("taille_min", 0)):
 			kr *= float(R.MACHINES[m]["murs"])
-	var aid := _garnison_en_armes(monde, lieu, g)
+	# Les armées entrées en garnison tiennent les murs à côté des compagnies de la place.
+	var defense: Array = Troupes.Garnison.enfermees(monde, lieu).filter(func(d): return not B.engagee(monde, d))
+	if garnison(monde, lieu) >= 1.0:
+		defense.push_front(_garnison_en_armes(monde, lieu, garnison(monde, lieu)))
+	if defense.is_empty():
+		return false
 	_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["assaut"] % _nom(lieu))
-	B.en_cours(monde).append(B.ouvrir(monde, [libres, [aid]], ["attaquer", "tenir"], {}, 1.0,
+	B.en_cours(monde).append(B.ouvrir(monde, [libres, defense], ["attaquer", "tenir"], {}, 1.0,
 		{"lieu": lieu, "k": k, "rempart": maxf(1.0, kr), "breche": s["breche"], "echelles": _pret(s, "echelles", jour)}))
 	return true
 
