@@ -10,4 +10,5 @@ const TYPES := {
 	"siege_lever": preload("res://commandes/siege_lever.gd"),
 	"siege_negocier": preload("res://commandes/siege_negocier.gd"),
 	"siege_sort": preload("res://commandes/siege_sort.gd"),
+	"siege_sortie": preload("res://commandes/siege_sortie.gd"),
 }

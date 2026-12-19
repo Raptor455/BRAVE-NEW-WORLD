@@ -193,3 +193,32 @@ func test_registre_entree_ancienne() -> void:
 	e.feuilleter(1)
 	egal(e.rang, 0, "Un seul rapport : on reste dessus :")
 	e.queue_free()
+
+# Sortie de la garnison : elle livre bataille aux assiégeants, puis rentre ou se rend.
+func test_sortie_de_la_garnison() -> void:
+	var p := _partie()
+	var S = p.monde.DOMAINES["sieges"]
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"mousquet": 1})
+	var n := 0
+	while S.siege(p.monde, "reims").is_empty() and n < 64 * 3:
+		p.pas()
+		n += 1
+	verifier(not S.siege(p.monde, "reims").is_empty(), "Reims est assiégée")
+	var g0: float = S.garnison(p.monde, "reims")
+	verifier(g0 > 0.0, "Reims a une garnison (%.0f)" % g0)
+	var r := p.soumettre(Commande.creer("siege_sortie", "ia:fra", p.monde.tick, {"lieu": "reims"}))
+	egal(r, "", "Sortie acceptée :")
+	p.pas()
+	egal(Bataille.en_cours(p.monde).size(), 1, "La sortie ouvre une bataille :")
+	egal(S.garnison(p.monde, "reims"), 0.0, "La garnison est hors des murs :")
+	n = 0
+	while (not Bataille.en_cours(p.monde).is_empty() or S._sortie_de(p.monde, "reims") != "") and n < 64 * 4:
+		p.pas()
+		n += 1
+	verifier(Bataille.en_cours(p.monde).is_empty(), "La bataille est finie")
+	egal(S._sortie_de(p.monde, "reims"), "", "Plus d'armée de sortie :")
+	var j: Dictionary = Bataille.journal(p.monde).back()
+	if int(j.vainqueur) == 0:
+		verifier(S.garnison(p.monde, "reims") > 0.0, "Victorieuse, la garnison est rentrée")
+	else:
+		egal(j.replis.values().has("rendue"), true, "Vaincue, la garnison s'est rendue :")
