@@ -15,6 +15,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Couronne = preload("res://simulation/couronne.gd")
 const Marche = preload("res://simulation/marche.gd")
+const Intendance = preload("res://simulation/intendance.gd")
 
 # ---- Constantes ----
 const JOURS_DE_VIVRES := 20          # jours de vivres portés par régiment
@@ -85,6 +86,8 @@ static func pas(monde) -> void:
 	for id in fiches.keys():
 		if Troupes.armee(monde, id).is_empty():
 			fiches.erase(id)
+	if Temps.nouveau_mois(monde):
+		Intendance.mensuel(monde)   # ravitaillements préparés au Gouvernement
 	var saison := Temps.saison(monde)
 	for id in Troupes.armees(monde).keys():
 		_journee(monde, id, saison)
@@ -172,10 +175,12 @@ static func _situation(monde, a: Dictionary, id := "") -> Dictionary:
 		"route": route, "col": route == "col", "terrain": "plaine",
 		"allure": "force" if m.get("allure", "") == "forcee" else "norm", "fatigue": float(m.get("fatigue", 0.0))}
 
-# Train de campagne du camp (mode pays) ; "" pour une compagnie ou une puissance sans gouvernement.
-# Le mode pays ne range pas encore ses royaumes dans la partie : en attendant, train vide.
-static func _train(_monde, _camp: String) -> String:
-	return ""
+# Train de campagne du camp, signé au Gouvernement (couronne.gd) ; "" pour une
+# compagnie ou une puissance sans gouvernement.
+static func _train(monde, camp: String) -> String:
+	if not monde.etat.has("couronne"):
+		return ""
+	return String(Couronne.royaume(monde, camp).get("train", ""))
 
 # Ligne de ravitaillement ouverte au relevé de la veille (domaine « lignes », qui joue
 # après celui-ci). Appel protégé tant que lignes.gd n'a pas sa fonction.

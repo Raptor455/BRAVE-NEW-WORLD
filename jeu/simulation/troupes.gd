@@ -7,6 +7,7 @@ extends RefCounted
 # monde.etat["troupes"] (seulement des textes, nombres, booléens, listes) :
 #   armees  id -> {camp, nom, general, lieu, place, moral, mutinee, regiments: [{type, hommes}]}
 #           « garnison » (lieu) : armée de campagne entrée en garnison (garnison.gd)
+#           « materiel » : matériel du génie porté par les chariots (genie.gd)
 #           « lieu » est le lieu de départ ou de levée ; la position en route est tenue par la marche.
 #           « place » : garnison permanente d'une ville (ne quitte pas ses murs).
 #   levees  lieu -> {camp, type, jours}   une levée à la fois par ville
@@ -29,6 +30,7 @@ const EtatMajor = preload("res://simulation/etat_major.gd")
 const Service = preload("res://simulation/service.gd")
 const Garnison = preload("res://simulation/garnison.gd")
 const Atelier = preload("res://simulation/atelier.gd")
+const Genie = preload("res://simulation/genie.gd")
 
 const AVIS_MAX := 50
 

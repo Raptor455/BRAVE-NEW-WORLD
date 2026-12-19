@@ -8,7 +8,7 @@ extends SceneTree
 # nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
 # guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
 # rencontres:<n>, rapport:<rang> (batailles : registre des combats) ;
-# garnison:<acte> (État-major : entrer, sortir, patrouille, rappeler).
+# garnison:<acte> (État-major : entrer, sortir, patrouille, rappeler), defiler:<px>.
 # edit:<cle>, ville:<id>, lieu:<id>, faim:<id>:<n>, fin (gouvernement).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
@@ -76,6 +76,8 @@ func _process(_dt: float) -> bool:
 					print(_scene.pilote.essayer("garnison", {"armee": e.armee, "acte": g[1]}))
 					_scene.pilote.partie.pas()
 					e.choisir(e.onglet)
+				"defiler":   # defiler:<px> fait défiler la liste de la fenêtre
+					e.set_meta("defiler", int(g[1]))
 				"edit": e._projet_edit(g[1])        # gouvernement : comparer un édit
 				"ville": e._ouvrir_ville(g[1])      # gouvernement : fiche d'une ville des marchés
 				"lieu":   # gouvernement : fiche d'une ville du royaume
@@ -98,6 +100,8 @@ func _process(_dt: float) -> bool:
 					e.fermer_detail()
 	if _fin is ScrollContainer:
 		_fin.scroll_vertical = 100000
+	if _ouvert and _scene.ecran != null and _scene.ecran.has_meta("defiler"):
+		_scene.ecran.liste.get_parent().scroll_vertical = int(_scene.ecran.get_meta("defiler"))
 	if t < _attente:
 		return false
 	var image := root.get_viewport().get_texture().get_image()

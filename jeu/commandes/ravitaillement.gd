@@ -5,4 +5,5 @@ extends RefCounted
 
 const TYPES := {
 	"bagages": preload("res://commandes/ravitaillement/bagages.gd"),
+	"livraison": preload("res://commandes/ravitaillement/livraison.gd"),
 }
