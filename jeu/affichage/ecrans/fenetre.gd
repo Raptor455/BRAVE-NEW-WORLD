@@ -198,6 +198,8 @@ func _creer(l) -> void:
 		c = t
 	c.tooltip_text = d[1] if d.size() > 1 else ""
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if d.size() > 5 and d[5] is Dictionary:
+		_glissable(c, d[5])
 	if d.size() > 4:
 		c.add_theme_font_size_override("font_size", d[4])
 		if d[4] >= 20:      # intertitres : la police des titres, un peu d'air au-dessus
@@ -207,6 +209,21 @@ func _creer(l) -> void:
 			air.content_margin_left = 4
 			c.add_theme_stylebox_override("normal", air)
 	liste.add_child(c)
+
+# Glisser-déposer (commandement150.gd, entree) : {"glisser": données} sur la ligne
+# qu'on prend, {"deposer": Callable(données), "accepte": Callable(données) -> bool} sur
+# celle qui la reçoit.
+func _glissable(c: Control, g: Dictionary) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.set_drag_forwarding(func(_p):
+		if not g.has("glisser"):
+			return null
+		var apercu := texte(15, OR)
+		apercu.text = c.get("text")
+		c.set_drag_preview(apercu)
+		return g.glisser,
+		func(_p, donnees): return g.has("deposer") and donnees is Dictionary and (not g.has("accepte") or g.accepte.call(donnees)),
+		func(_p, donnees): g.deposer.call(donnees))
 
 # Bouton permanent : compté, grisé avec sa raison en infobulle quand il ne peut agir.
 func bouton(cle: String, t: String, aide: String, taille: Vector2, a: Callable) -> Button:
