@@ -16,6 +16,8 @@ static func refus(monde, c):
 		return T.DEJA_EN_GUERRE
 	if e.unions.has(D.cle(c.donnees.par, c.donnees.contre)):
 		return T.MEME_ROI
+	if D.Cours.neutre(e, c.donnees.par, c.donnees.contre):
+		return T.NEUTRALITE
 	return ""
 
 static func executer(monde, c) -> void:
