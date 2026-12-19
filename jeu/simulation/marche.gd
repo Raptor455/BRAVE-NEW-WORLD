@@ -87,6 +87,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const Grille = preload("res://simulation/mer_grille.gd")
+const Ponts = preload("res://simulation/ponts.gd")
 
 # Déplacement libre : une armée va à un lieu ou à un point [x, y] en km.
 const ACCES_MAX := 4        # lieux essayés autour d'un point libre pour rejoindre les routes
@@ -139,6 +140,8 @@ static func pas(monde) -> void:
 	var jour := Temps.nouveau_jour(monde)
 	if jour or not _a_jour(monde):
 		_suivre_les_troupes(monde)
+	if jour:
+		_ponts_du_jour(monde, etat)
 	if etat.en_route.is_empty() and not jour:
 		return
 	var saison := Temps.saison(monde)
@@ -309,6 +312,7 @@ static func marcher(monde, id: String, vers, via := "") -> void:
 	var c := armee(monde, id)
 	var it := _itineraire(monde, id, vers, via)
 	c.etapes = it.etapes
+	_arreter_devant_les_ponts(monde, id, c)
 	lever_le_camp(c)
 	_noter(monde, id, "depart", str(c.lieu if c.lieu != "" else c.get("dernier", "")),
 		str(vers) if vers is String else "", float(it.get("km", 0.0)))
@@ -340,6 +344,45 @@ static func journal(monde, camp: String) -> Array:
 # En plein tronçon, l'armée retient les deux bouts pour repartir du plus proche.
 # Une armée à bord ne marche pas et ne rencontre personne : la mer (domaine « mer »)
 # la porte, puis la remet à terre par placer().
+# Ponts (simulation/ponts.gd) : chantiers, gens du pays, ponts coupés devant l'ennemi,
+# puis les colonnes qui allaient passer un pont coupé s'arrêtent devant.
+static func _ponts_du_jour(monde, etat: Dictionary) -> void:
+	var positions := {}
+	for id in etat.armees:
+		var c: Dictionary = etat.armees[id]
+		if c.has("x") and not _a_bord(monde, id):
+			positions[id] = [float(c.x), float(c.y)]
+	Ponts.jour(monde, positions, etat.en_route)
+	for id in etat.en_route:
+		if positions.has(id):
+			var c: Dictionary = etat.armees[id]
+			Ponts.devant(monde, id, float(c.x), float(c.y), c.etapes)
+	if not Ponts.coupes(monde).is_empty():
+		for id in etat.en_route.duplicate():
+			_arreter_devant_les_ponts(monde, id, etat.armees[id])
+
+static func _arreter_devant_les_ponts(monde, id: String, c: Dictionary) -> void:
+	var b := Ponts.barrage(monde, float(c.x), float(c.y), c.etapes)
+	if b.is_empty():
+		return
+	var i: int = b[0]
+	var e: Dictionary = c.etapes[i]
+	var avant: Array = [float(c.x), float(c.y)] if i == 0 else [float(c.etapes[i - 1].x), float(c.etapes[i - 1].y)]
+	var arret := Ponts.devant_le_pont(b[1], avant[0], avant[1])
+	var etapes: Array = c.etapes.slice(0, i)
+	if i > 0 or absf(arret[0] - c.x) + absf(arret[1] - c.y) > 0.01:
+		var fin := e.duplicate()
+		fin.x = arret[0]
+		fin.y = arret[1]
+		fin.vers = ""
+		fin.erase("sommet")
+		etapes.append(fin)
+	c.etapes = etapes
+	var a := Troupes.armee(monde, id)
+	Troupes._avis(monde, String(a.get("camp", "")), Ponts.TEXTES.arret % [a.get("nom", id), Ponts.nom(b[1])])
+	if etapes.is_empty():
+		monde.etat["marche"].en_route.erase(id)
+
 static func _a_bord(monde, id: String) -> bool:
 	return monde.DOMAINES["mer"].a_bord(monde, id) != ""
 
@@ -623,7 +666,7 @@ static func _chemin(a: String, b: String) -> Dictionary:
 	if not _chemins.has(k):
 		if _chemins.size() > 4000:
 			_chemins.clear()
-		_chemins[k] = Carte.chemin(a, b)
+		_chemins[k] = Carte.chemin(a, b, false, _fermes)
 	return _chemins[k]
 
 # Par où un point libre rejoint les routes : les lieux les plus proches que
@@ -661,13 +704,21 @@ static func _etape_hors(x: float, y: float, vers: String) -> Dictionary:
 # toujours les routes. En route, l'armée peut finir son tronçon ou le quitter.
 # Le dernier calcul est gardé : un ordre le demande deux fois (refus, puis exécution).
 static var _garde := {"cle": "", "trajet": {}}
+# Ponts coupés au moment du calcul : tronçons évités et ponts à ne pas franchir.
+static var _fermes := {}
+static var _ponts_coupes := []
 
 # « via » : une ville étape (outils/itineraires.cjs:181-240), le trajet passe par elle.
 static func _itineraire(monde, id: String, vers, via := "") -> Dictionary:
 	var c := _entree(monde, id)
 	if c.is_empty():
 		return {"refus": TEXTES.inconnue}
-	var cle := var_to_str([vers, via, c])
+	var fermes := Ponts.troncons_coupes(monde)
+	if fermes != _fermes:
+		_fermes = fermes
+		_chemins = {}
+	_ponts_coupes = Ponts.liste_coupes(monde)
+	var cle := var_to_str([vers, via, c, Ponts.coupes(monde).keys()])
 	_carte_a_change()
 	if _garde.cle != cle:
 		_garde = {"cle": cle, "trajet": _chercher(c, vers) if via == "" else _par_etape(c, via, vers)}
@@ -773,6 +824,8 @@ static func _chercher(c: Dictionary, vers) -> Dictionary:
 			continue
 		etapes.append_array(a[2])
 		if etapes.is_empty():
+			continue
+		if not _ponts_coupes.is_empty() and not Ponts.parmi(_ponts_coupes, c.x, c.y, etapes).is_empty():
 			continue
 		cout = total
 		meilleur = {"etapes": etapes, "lieux": lieux, "km": km}

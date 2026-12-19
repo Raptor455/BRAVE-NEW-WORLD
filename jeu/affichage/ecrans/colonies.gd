@@ -13,6 +13,9 @@ const Lecture = preload("res://affichage/lecture.gd")
 const Interface = preload("res://affichage/interface.gd")
 const Registre = preload("res://commandes/registre.gd")
 const Commande = preload("res://commandes/commande.gd")
+const IA = preload("res://simulation/colonisation_ia.gd")
+const Nations = preload("res://simulation/nations.gd")
+const Marche = preload("res://simulation/marche.gd")
 
 const TX := {
 	"titre": "Colonies",
@@ -46,6 +49,15 @@ const TX := {
 	"ordre": "Ordre donné.",
 	"refuse": "Ordre refusé : %s",
 	"aucun_site": "Aucun site libre à moins de 40 km.",
+	"reconnaitre": "Reconnaissance : %s · %s",
+	"terres_de": "terres des %s",
+	"sans_nation": "aucune nation",
+	"zone_de": "zone %s",
+	"zone_contestee": "zone disputée",
+	"hors_zone": "hors des zones",
+	"nation_etat": {"guerre": "en guerre avec vous", "cession": "cession obtenue", "commerce": "traité de commerce"},
+	"meilleur_site": "Aller au meilleur site : %s (%d km)",
+	"aucun_meilleur": "Aucun site où fonder à moins de %d km.",
 	"lever": "Lever des colons ou des explorateurs",
 	"lever_titre": "Lever au port",
 	"lever_aide": "Colons : %d hommes, %d or. Explorateurs : %d hommes, %d or, en Amérique seulement.",
@@ -220,9 +232,21 @@ func _detail_armee(a: Dictionary) -> Array:
 		l.append(_geste(TX.explorer % TX.oui_non[int(oui)], "explorer", {"armee": a.id, "oui": not oui}))
 	if Colonisation.sans_combat(m, a.id):
 		return l
+	var vu := _reconnaissance(m, a)
+	if vu != "":
+		l.append([vu, "", null, Color(ENCRE, 0.7)])
 	var sites := Colonisation.sites_a_portee(m, a.id)
 	if sites.is_empty():
 		l.append([TX.aucun_site, "", null, Color(ENCRE, 0.7)])
+		# Comme l'ancien jeu (bloc 126, coBest) : le site libre le plus proche où fonder.
+		var b := IA.meilleur_site(m, _camp_de(m, a.id), a.id)
+		if b.is_empty():
+			l.append([TX.aucun_meilleur % roundi(IA.SITE_MAX), "", null, Color(ENCRE, 0.7)])
+		else:
+			var p := Marche.position(m, a.id)
+			var km := Vector2(b.x - p[0], b.y - p[1]).length() if p.size() == 2 else 0.0
+			l.append(_geste(TX.meilleur_site % [str(Lecture.lieu(b.id).get("nom", b.id)), roundi(km)], "marcher",
+				{"armee": a.id, "x": b.x, "y": b.y}))
 	for s in sites:
 		l.append(_geste(TX.fonder % [s.nom, roundi(s.km), R.POSTE.or], "fonder", {"armee": a.id, "site": s.id}))
 	var ch := Colonisation.chantier(m, a.id)
@@ -235,6 +259,32 @@ func _detail_armee(a: Dictionary) -> Array:
 			var c := Colonisation.cout_chantier(m, a.id, p.niveau, p.depuis)
 			l.append(_geste(TX["bâtir"] % [TX.niveaux[p.niveau], c.or, c.jours], "batir_fort", {"armee": a.id}))
 	return l
+
+# Reconnaître le site où se tient l'armée (bloc 160, etScout) : la nation dont ce sont les
+# terres et ce qu'elle pense du camp, la zone de colonisation qui le couvre.
+func _reconnaissance(m, a: Dictionary) -> String:
+	var p := Marche.position(m, a.id)
+	if p.size() != 2:
+		return ""
+	var f := Nations.nation_en(p[0], p[1])
+	var nation: String = TX.sans_nation
+	if f != "":
+		nation = TX.terres_de % Nations.nom_de(f)
+		var v = Nations.nation_pour_colonie(m, _camp_de(m, a.id), p[0], p[1])
+		for k in ["guerre", "cession", "commerce"]:
+			if v is Dictionary and v.get(k, false):
+				nation += " (" + TX.nation_etat[k] + ")"
+				break
+	var z := Colonisation.zone(m, p[0], p[1])
+	var zone: String = TX.hors_zone
+	if z.contestee:
+		zone = TX.zone_contestee
+	elif z.puissance != "":
+		zone = TX.zone_de % Lecture.nom_du_camp(m, z.puissance)
+	return TX.reconnaitre % [nation, zone]
+
+func _camp_de(m, armee: String) -> String:
+	return str(m.DOMAINES["troupes"].armee(m, armee).get("camp", ""))
 
 # Un geste : ligne cliquable qui envoie l'ordre, ou ligne grisée avec la raison du refus
 # (celle de la commande elle-même, telle que la partie la donnerait).

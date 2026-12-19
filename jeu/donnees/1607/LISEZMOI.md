@@ -115,6 +115,14 @@ L'aptitude d'un lieu à produire selon son climat est une règle, pas une donné
 |---|---|
 | `navires` | Par identifiant (`vaisseau`, `galion`, `fregate`, `sloop`, `flute`) : `nom`, `un` (nom au singulier), `prix` (or par navire à la commande), `entretien` (or par mois et par navire, moitié au port), `chantier` (jours de construction). |
 
+## ponts.json
+
+Les ponts des routes de l'atlas, là où elles franchissent un fleuve ou un bras de mer étroit (bloc 013, `buildBridges`). Fabriqué par `outils/donnees/ponts.cjs` (`--verifier` pour contrôler) à partir du réseau que l'ancien jeu calcule lui-même, `donnees/provinces55.json` (sorti par `outils/geographie.cjs`). La règle des ponts coupés est dans `simulation/ponts.gd`.
+
+| Champ | Contenu |
+|---|---|
+| `ponts` | `id` (celui de l'ancien jeu, `a-b-n`, aussi dans `terroirs.json`), `a`, `b` (le tronçon de `routes.json`), `x`, `y` (position en km, comme les tracés), `riviere` (nom du fleuve), `route` (type du tronçon), `mer` (vrai pour un bras de mer). |
+
 ## Ce qui n'est pas ici
 
 - Les blocs 218 et 222 (chambres, couronnes) ne contiennent que des règles, hormis les libellés des liens de couronne. Elles relèvent de l'inventaire des mécaniques.

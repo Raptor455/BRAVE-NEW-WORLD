@@ -7,6 +7,7 @@ extends RefCounted
 const Carte = preload("res://simulation/carte.gd")
 const Lecture = preload("res://affichage/lecture.gd")
 const Sieges = preload("res://simulation/sieges.gd")
+const Couronne = preload("res://simulation/couronne.gd")
 
 # Dessin d'un lieu de lieux.json qui n'est pas une ville (genres f, c, m, n).
 const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
@@ -14,6 +15,7 @@ const FORME_GENRE := {"f": "ville", "c": "village", "m": "bourg", "n": "nation"}
 const FORME_PALIER := {"ferme": "village", "village": "village", "bourg": "bourg", "ville": "ville"}
 
 const TEXTE_POSTE := "%s · %d hab."
+const TEXTE_CHANTIER := "Chantier · %s"
 
 static var _fixes := []
 
@@ -126,3 +128,15 @@ static func jours_de_siege(monde) -> int:
 	for id in places:
 		jours.append([id, int(places[id].get("jours", 0.0))])
 	return hash(jours)
+
+# Travaux des villes (couronne, chantiers des marchés) : {lieu: {texte, grue}}. En cours,
+# « Chantier · ouvrage » et la grue sur la gravure ; achevés, le nom de l'ouvrage (villes.gd:156-164).
+static func travaux(monde) -> Dictionary:
+	var r := {}
+	if monde == null or not monde.etat.has("couronne"):
+		return r
+	for id in Couronne.marches(monde).get("chantiers", {}):
+		var c := Couronne.chantier(monde, str(id))
+		if not c.is_empty():
+			r[str(id)] = {"texte": str(c.nom) if c.acheve else TEXTE_CHANTIER % c.nom, "grue": not c.acheve}
+	return r

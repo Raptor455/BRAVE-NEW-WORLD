@@ -99,6 +99,10 @@ static func _colons(monde, camp: String, id: String) -> void:
 		Ma.marcher(monde, id, [s.x, s.y])
 
 # Le site de 1607 libre le plus proche (400 km), où la couronne peut fonder.
+# Le site libre le plus proche où fonder (lu aussi par l'écran des colonies), {} au-delà de SITE_MAX.
+static func meilleur_site(monde, camp: String, armee: String) -> Dictionary:
+	return _site(monde, camp, armee)
+
 static func _site(monde, camp: String, armee: String, p: Array = []) -> Dictionary:
 	if armee != "":
 		p = monde.DOMAINES["marche"].position(monde, armee)
