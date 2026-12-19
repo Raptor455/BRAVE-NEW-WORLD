@@ -2,7 +2,7 @@ extends Control
 
 # Écran « Compagnie » : un volet de 450 px à gauche, la carte reste jouable à droite.
 # Sans compagnie, il montre la création (nom, couleurs, lieu). Avec, quatre
-# rubriques décrites par compagnie_table.gd : Troupe, Contrats, Caisse, Renom.
+# rubriques décrites par compagnie_table.gd : Troupe, Contrats, Caisse, Renom, Maison.
 # Il lit l'état par la table et agit par le pilote ; il n'écrit jamais l'état.
 # Ouvert par le blason de la barre (touche G) en mode compagnie ; la scène le ferme
 # sur Échap, le bouton ✕ émet « ferme » puis le libère.
@@ -79,10 +79,12 @@ func _ready() -> void:
 	boite.add_child(_filet())
 
 	var barre := HBoxContainer.new()
-	barre.add_theme_constant_override("separation", 6)
+	barre.add_theme_constant_override("separation", 4)
 	boite.add_child(barre)
 	for r in Table.RUBRIQUES:
-		var b := _bouton(r.titre, "", Vector2(98, 38))
+		var b := _bouton(r.titre, "", Vector2(0, 38))
+		H.habiller(b, 14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(choisir.bind(r.cle))
 		barre.add_child(b)
 		onglets[r.cle] = b

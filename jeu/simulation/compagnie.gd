@@ -94,6 +94,7 @@ static func creer(monde, joueur: String, nom: String, couleurs: Array, lieu: Str
 		"officiers": [], "attente": 0, "contrat": {}, "accompli": {}, "appuis": {}, "journal": []}
 	_lever(monde, id, lieu, d.hommes)
 	Economie.encaisser(monde, id, d.or)
+	monde.DOMAINES["camp"].fonder(monde, id)   # la maison du capitaine (camp, famille)
 	_noter(monde, id, TEXTES.quartiers % Carte.lieu(lieu).get("nom", lieu))
 	return id
 
