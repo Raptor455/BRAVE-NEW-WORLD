@@ -140,3 +140,63 @@ func test_l_ordinateur_campe_hors_de_ses_terres() -> void:
 	var chez_soi := _essai(p, "paris")
 	_jusqu_au_jour(p)
 	egal(Ordres.camp(p.monde, chez_soi), "", "Pas de camp dans ses villes :")
+
+# ---- Lus par la bataille ----
+
+const Bataille = preload("res://simulation/bataille.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
+
+func _guerre(p: Partie) -> void:
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+
+func _moral(inst: Dictionary, camp: int) -> float:
+	var m := 0.0
+	var n := 0
+	for c in inst.b.carres:
+		if int(c.camp) == camp:
+			m += float(c.moral)
+			n += 1
+	return m / maxf(1, n)
+
+func test_surprise_et_camp_dans_la_bataille() -> void:
+	var p := Partie.new(1)
+	var a := _essai(p, "paris")
+	var d := _essai(p, "amiens", "esp")
+	var juste := Bataille.ouvrir(p.monde, [[a], [d]])
+	var surpris := Bataille.ouvrir(p.monde, [[a], [d]], ["attaquer", "attaquer"], {}, 1.0 / 1.35)
+	var r0 := _moral(juste, 0) / _moral(juste, 1)
+	var r1 := _moral(surpris, 0) / _moral(surpris, 1)
+	verifier(absf(r1 / r0 - 1.0 / 1.35) < 1e-3, "Moral de départ : rapport %.3f au lieu de 1/1,35" % (r1 / r0))
+	egal(Bataille.modificateurs(p.monde, d, 1).d, 1.0, "Sans camp :")
+	Marche.armee(p.monde, d).camp = "pret"
+	egal(Bataille.modificateurs(p.monde, d, 1).d, 1.15, "Camp fortifié en défense :")
+	egal(Bataille.modificateurs(p.monde, d, 0).d, 1.0, "Pas en attaque :")
+
+func test_derobade_ou_bataille() -> void:
+	for graine in [1, 2, 3, 4, 5, 6]:
+		var p := Partie.new(graine)
+		_guerre(p)
+		var d := _essai(p, "amiens", "esp")
+		var a := _essai(p, "paris")
+		Marche.armee(p.monde, d).refus = true
+		p.soumettre(Commande.creer("marcher", "ia:fra", p.monde.tick, {"armee": a, "vers": "amiens"}))
+		var n := 0
+		while n < 64 * 30 and Bataille.en_cours(p.monde).is_empty() and Marche.fatigue(p.monde, d) < 8.0:
+			p.pas()
+			n += 1
+		verifier(not Ordres.refuse(p.monde, d), "Graine %d : le refus est consommé" % graine)
+		if Bataille.en_cours(p.monde).is_empty():
+			verifier(Marche.fatigue(p.monde, d) >= 20.0 and Marche.en_marche(p.monde, d), "Graine %d : dérobée, elle recule" % graine)
+			verifier(not Bataille.libre(p.monde, d), "Graine %d : répit après la dérobade" % graine)
+		else:
+			verifier(Marche.fatigue(p.monde, d) >= 8.0, "Graine %d : rattrapée (fatigue +8)" % graine)
+
+func test_la_bataille_decouvre_l_embuscade() -> void:
+	var p := Partie.new(1)
+	_guerre(p)
+	var a := _essai(p, "paris")
+	var d := _essai(p, "amiens", "esp")
+	Marche.armee(p.monde, d).embuscade = true
+	var inst := Bataille.ouvrir(p.monde, [[a], [d]])
+	Bataille.suites(p.monde, inst, Bataille.restes(inst), 1, "")
+	verifier(not Ordres.embuscade(p.monde, d), "Embuscade levée après la bataille")
