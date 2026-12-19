@@ -695,16 +695,16 @@ static func _achever_batiments(monde) -> void:
 			Batiments.TEXTES.niveau % f[3] if f[3] > 1 else "", String(Carte.lieu(f[1]).get("nom", f[1]))])
 
 static func offres_de_batiments(monde, p: String, lieu: String) -> Array:
-	return Batiments.offres(Batiments._etat(monde), lieu, p, Economie.maitre(monde, lieu),
+	return Batiments.offres(monde.etat["couronne"], lieu, p, Economie.maitre(monde, lieu),
 		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
 
 static func chantier_de_batiment(monde, lieu: String) -> Dictionary:
-	return Batiments.chantier(Batiments._etat(monde), lieu, floori(Temps.jour(monde)))
+	return Batiments.chantier(monde.etat["couronne"], lieu, floori(Temps.jour(monde)), Economie.maitre(monde, lieu))
 
 static func refus_batir(monde, p: String, lieu: String, k: String) -> String:
 	if Carte.lieu(lieu).is_empty():
 		return Batiments.TEXTES.refus_lieu
-	return Batiments.refus_de(Batiments._etat(monde), lieu, k, p, Economie.maitre(monde, lieu),
+	return Batiments.refus_de(monde.etat["couronne"], lieu, k, p, Economie.maitre(monde, lieu),
 		bool(Carte.lieu(lieu).get("port", false)), Economie.caisse(monde, p), floori(Temps.jour(monde)))
 
 # Ouvre un chantier payé sur la caisse : "" ou le refus.
@@ -712,6 +712,7 @@ static func batir(monde, p: String, lieu: String, k: String) -> String:
 	var r := refus_batir(monde, p, lieu, k)
 	if r != "":
 		return r
+	_achever_batiments(monde)   # un chantier achevé ce mois garde son avis
 	Economie.payer(monde, p, Batiments.commencer(Batiments._etat(monde), lieu, k, p, floori(Temps.jour(monde))))
 	return ""
 
@@ -726,7 +727,7 @@ static func _ia_batiments(monde, p: String, m: int) -> void:
 		return
 	var id: String = villes[(m * 7) % villes.size()]
 	var e := Batiments._etat(monde)
-	var l := Batiments.niveau_de(e, id, "marche", floori(Temps.jour(monde)))
+	var l := Batiments.niveau_de(e, id, "marche", floori(Temps.jour(monde)), p)
 	if l >= int(Batiments.BATIMENTS.marche.max):
 		return
 	Economie.payer(monde, p, Batiments.BATIMENTS.marche.cout[l])

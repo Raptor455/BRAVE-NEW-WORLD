@@ -8,6 +8,7 @@ extends RefCounted
 # Voir docs/regles/batiments.md.
 
 const Temps = preload("res://simulation/temps.gd")
+const Carte = preload("res://simulation/carte.gd")
 
 const BATIMENTS := {
 	"marche": {"ancien": "mar", "max": 3, "cout": [60, 120, 200], "jours": [30, 45, 60], "port": false},
@@ -42,17 +43,25 @@ static func _etat(monde) -> Dictionary:
 static func _jour(monde) -> int:
 	return floori(Temps.jour(monde))
 
-# Niveau d'un bâtiment, un chantier achevé compté dès son dernier jour.
-static func niveau_de(e: Dictionary, lieu: String, k: String, jour: int) -> int:
-	var n := int(e.get("batiments", {}).get(lieu, {}).get(k, 0))
+# Le chantier de lieu s'il est bien formé et tenu par le maître actuel ({} sinon :
+# une ville prise abandonne le chantier de l'ancien maître, ancien capture()).
+static func _travaux(e: Dictionary, lieu: String, maitre: String) -> Dictionary:
 	var t = e.get("travaux", {}).get(lieu)
-	if t is Dictionary and t.cle == k and int(t.fin) <= jour:
+	if t is Dictionary and BATIMENTS.has(t.get("cle")) and t.get("camp") == maitre:
+		return t
+	return {}
+
+# Niveau d'un bâtiment, un chantier achevé compté dès son dernier jour.
+static func niveau_de(e: Dictionary, lieu: String, k: String, jour: int, maitre: String) -> int:
+	var n := int(e.get("batiments", {}).get(lieu, {}).get(k, 0))
+	var t := _travaux(e, lieu, maitre)
+	if not t.is_empty() and t.cle == k and int(t.fin) <= jour:
 		n += 1
 	return n
 
 static func niveau(monde, lieu: String, k: String) -> int:
 	var c = monde.etat.get("couronne", {})
-	return niveau_de(c, lieu, k, _jour(monde)) if c is Dictionary else 0
+	return niveau_de(c, lieu, k, _jour(monde), Carte.proprietaire(monde, lieu)) if c is Dictionary else 0
 
 # Refus de bâtir k à lieu ("" s'il passe). maitre : maître de la ville ; port : la ville a un port.
 static func refus_de(e: Dictionary, lieu: String, k: String, camp: String, maitre: String, port: bool,
@@ -60,11 +69,11 @@ static func refus_de(e: Dictionary, lieu: String, k: String, camp: String, maitr
 	if not BATIMENTS.has(k):
 		return TEXTES.refus_inconnu
 	var b: Dictionary = BATIMENTS[k]
-	var l := niveau_de(e, lieu, k, jour)
-	var t = e.get("travaux", {}).get(lieu)
+	var l := niveau_de(e, lieu, k, jour, maitre)
+	var t := _travaux(e, lieu, maitre)
 	if maitre != camp:
 		return TEXTES.refus_lieu
-	if t is Dictionary and int(t.fin) > jour:
+	if not t.is_empty() and int(t.fin) > jour:
 		return TEXTES.refus_travaux
 	if l >= int(b.max):
 		return TEXTES.refus_max
@@ -76,9 +85,12 @@ static func refus_de(e: Dictionary, lieu: String, k: String, camp: String, maitr
 
 # Ouvre le chantier : rend le coût payé (le refus est vérifié avant).
 static func commencer(e: Dictionary, lieu: String, k: String, camp: String, jour: int) -> int:
-	achever(e, jour, {})
 	var b: Dictionary = BATIMENTS[k]
-	var l := niveau_de(e, lieu, k, jour)
+	var l := niveau_de(e, lieu, k, jour, camp)
+	var t := _travaux(e, lieu, camp)
+	if not t.is_empty():   # chantier achevé du même maître : rangé avant le suivant
+		var n: Dictionary = e.batiments.get_or_add(lieu, {})
+		n[t.cle] = int(n.get(t.cle, 0)) + 1
 	e.travaux[lieu] = {"cle": k, "fin": jour + int(b.jours[l]), "camp": camp}
 	return int(b.cout[l])
 
@@ -88,8 +100,10 @@ static func commencer(e: Dictionary, lieu: String, k: String, camp: String, jour
 static func achever(e: Dictionary, jour: int, maitres: Dictionary) -> Array:
 	var faits := []
 	for lieu in e.travaux.keys():
-		var t: Dictionary = e.travaux[lieu]
-		if maitres.has(lieu) and maitres[lieu] != t.camp:
+		var t = e.travaux[lieu]
+		if not (t is Dictionary and BATIMENTS.has(t.get("cle")) and t.has("fin") and t.has("camp")):
+			e.travaux.erase(lieu)   # entrée illisible d'une sauvegarde
+		elif maitres.has(lieu) and maitres[lieu] != t.camp:
 			e.travaux.erase(lieu)
 		elif int(t.fin) <= jour:
 			var b: Dictionary = e.batiments.get_or_add(lieu, {})
@@ -106,7 +120,7 @@ static func offres(e: Dictionary, lieu: String, camp: String, maitre: String, po
 		var b: Dictionary = BATIMENTS[k]
 		if b.port and not port:
 			continue
-		var l := niveau_de(e, lieu, k, jour)
+		var l := niveau_de(e, lieu, k, jour, maitre)
 		var plein := l >= int(b.max)
 		liste.append({"cle": k, "nom": TEXTES.noms[k], "niveau": l, "cout": 0 if plein else int(b.cout[l]),
 			"jours": 0 if plein else int(b.jours[l]), "effet": TEXTES.effets[k],
@@ -114,8 +128,8 @@ static func offres(e: Dictionary, lieu: String, camp: String, maitre: String, po
 	return liste
 
 # Le chantier en cours à lieu : {cle, reste (jours)} ou {}.
-static func chantier(e: Dictionary, lieu: String, jour: int) -> Dictionary:
-	var t = e.get("travaux", {}).get(lieu)
-	if t is Dictionary and int(t.fin) > jour:
+static func chantier(e: Dictionary, lieu: String, jour: int, maitre: String) -> Dictionary:
+	var t := _travaux(e, lieu, maitre)
+	if not t.is_empty() and int(t.fin) > jour:
 		return {"cle": t.cle, "reste": int(t.fin) - jour}
 	return {}

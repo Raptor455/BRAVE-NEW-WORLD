@@ -118,10 +118,16 @@ func test_blocus_lu_par_les_marches() -> void:
 func test_ville_prise_abandonne_le_chantier() -> void:
 	var p := Partie.new(1)
 	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	p.jouer(Temps.PAS_PAR_JOUR * 2)
 	egal(_ordre(p, "batir_en_ville", "j1", {"puissance": "fra", "lieu": "lyon", "batiment": "temple"}), "", "Église à Lyon :")
-	p.monde.etat["couronne"]["travaux"]["lyon"]["camp"] = "esp"   # comme si la ville avait changé de maître
+	p.jouer(Temps.PAS_PAR_JOUR * 30)   # achevée après la clôture du mois, pas encore rangée
+	egal(Batiments.niveau(p.monde, "lyon", "temple"), 1, "Église achevée :")
+	Couronne.Carte.ceder(p.monde, "lyon", "esp")
+	egal(Batiments.niveau(p.monde, "lyon", "temple"), 0, "Le nouveau maître n'hérite pas du chantier :")
+	egal(Couronne.refus_batir(p.monde, "esp", "lyon", "marche"), "", "Il peut bâtir aussitôt :")
+	egal(Couronne.chantier_de_batiment(p.monde, "lyon"), {}, "Plus de travaux affichés :")
 	_cloture(p)
-	verifier(not p.monde.etat["couronne"]["travaux"].has("lyon"), "Chantier abandonné")
+	verifier(not p.monde.etat["couronne"]["travaux"].has("lyon"), "Chantier abandonné à la clôture")
 	egal(Batiments.niveau(p.monde, "lyon", "temple"), 0, "Rien d'achevé :")
 
 func test_l_ia_agrandit_ses_marches() -> void:
