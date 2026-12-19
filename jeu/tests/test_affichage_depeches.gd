@@ -76,10 +76,50 @@ func test_journal_filtre() -> void:
 	for n in j.liste.get_children():
 		textes.append(n.text)
 	verifier("Solde versée" in textes and not "Siège levé" in textes, "Le filtre Trésor ne montre que le trésor : %s" % [textes])
-	verifier(j.compte_boutons() <= 7, "Peu de boutons : %d" % j.compte_boutons())
+	verifier(j.compte_boutons() <= 8, "Peu de boutons (filtres, Pauses, Chronique, ✕) : %d" % j.compte_boutons())
 	j.free()
 
 func test_journal_de_la_compagnie_range() -> void:
 	egal(D.rubrique_compagnie("Solde versée : 6 or."), "tresor", "Solde :")
 	egal(D.rubrique_compagnie("Amiens : 4 volontaires rejoignent vos rangs."), "troupes", "Recrues :")
 	egal(D.rubrique_compagnie("Escorter un convoi : 40 or réservés."), "affaires", "Contrat :")
+
+func test_chronique_cible_et_echeances() -> void:
+	var p := _partie()
+	var m = p.partie.monde
+	var avant: Dictionary = p.partie.vers_dict()
+	m.etat.diplomatie.traites.push_front([4.0, "Trêve entre l'Espagne et les Provinces-Unies."])
+	var c := D.chronique(m)
+	egal(c.size(), 1, "Un traité dans la chronique :")
+	egal(D.cible(m, "", "Le siège de Rouen est levé.").get("lieu"), "rouen", "Le lieu nommé est trouvé :")
+	egal(D.cible(m, "", "Rien de nommé ici."), {}, "Sans lieu, pas de cible :")
+	var a: Array = Lecture.armees_du_camp(m, _camp(p))
+	if not a.is_empty():
+		egal(D.cible(m, _camp(p), "%s quitte la ville." % a[0].nom).get("armee"), str(a[0].id), "L'armée nommée est trouvée :")
+	D.echeances(m, _camp(p))
+	m.etat.diplomatie.traites.pop_front()
+	egal(p.partie.vers_dict(), avant, "État après lecture :")
+
+const Marche = preload("res://simulation/marche.gd")
+const Monde = preload("res://simulation/monde.gd")
+
+func test_journal_des_marches() -> void:
+	var p := _partie()
+	var m = p.partie.monde
+	var a: Array = Lecture.armees_du_camp(m, _camp(p))
+	verifier(not a.is_empty(), "Une armée au joueur")
+	var id := str(a[0].id)
+	egal(p.essayer("marcher", {"armee": id, "vers": "beauvais"}), "", "Ordre de marche :")
+	var l := D.marches(m, _camp(p))
+	egal(l.size(), 1, "Un départ noté :")
+	verifier(l[0].texte.contains("Beauvais"), "Vers Beauvais : " + l[0].texte)
+	p.horloge.en_pause = false
+	for i in 40:
+		p.partie.jouer(64)
+		if not Marche.en_marche(m, id):
+			break
+	l = D.marches(m, _camp(p))
+	egal(l[0].tete.contains("Arrivée"), true, "Arrivée notée : " + l[0].tete)
+	var n := Monde.new(1607)
+	egal(n.charger(m.vers_dict()), "", "Rechargement :")
+	egal(Marche.journal(n, _camp(p)).size(), 2, "Journal gardé dans la sauvegarde :")
