@@ -4,7 +4,7 @@ extends Node2D
 # du joueur : elle est choisie (anneau, panneau du bas). Clic droit sur la carte :
 # le trajet se trace avec ses étapes « J+n » et le bandeau « Ordre de marche »
 # attend Entrée (confirmer) ou Échap (annuler). Q : marche forcée, H : halte,
-# F : suivre. Le calque lit l'état et n'agit que par pilote.essayer.
+# F : suivre, I : état de l'armée. Le calque lit l'état et n'agit que par pilote.essayer.
 # Contrat des calques : la scène donne terrain, pilote, scene et propose les clics à clic().
 
 const Lecture = preload("res://affichage/lecture.gd")
@@ -32,7 +32,7 @@ var _tick := -1             # pas de la partie et version des pions lus en derni
 var _souris := Vector2.INF
 
 func _ready() -> void:
-	panneau.choisir.connect(choisir)
+	panneau.choisir.connect(choisir_dans_liste)
 	panneau.action.connect(agir)
 	if scene != null and "calque" in scene:
 		scene.calque.add_child(panneau)
@@ -53,6 +53,17 @@ func _camp() -> String:
 
 func choisi() -> String:
 	return str(scene.pions.choisi) if scene != null else ""
+
+# Une ligne de la liste, comme l'ancien jeu (campagne.gd, selection) : le premier clic
+# choisit et centre la carte (zoom 3 au moins), le second ouvre l'état de l'armée.
+func choisir_dans_liste(id: String) -> void:
+	if id != "" and id == choisi():
+		agir("etat")
+		return
+	choisir(id)
+	var p := Ordres.position(_monde(), id)
+	if p != Vector2.INF:
+		terrain.situer(p, maxf(3.0, terrain.zoom))
 
 # Choisit une armée ou une flotte ; la choisir une seconde fois centre la carte sur elle.
 func choisir(id: String) -> void:
@@ -138,6 +149,17 @@ func agir(nom: String) -> void:
 			_dire(T.refus % r if r != "" else T.halte_faite % _nom(id))
 		"suivre":
 			suivre = not suivre
+		"pause":
+			scene.agir("pause")
+		"etat":
+			# L'état de l'armée : sa revue dans l'écran Armées (l'ancienne fiche, touche I).
+			if flotte:
+				return
+			projet = {}
+			if not (is_instance_valid(scene.ecran) and scene.ecran.has_method("montrer_armee")):
+				scene.ouvrir_ecran("armees")
+			if is_instance_valid(scene.ecran) and scene.ecran.has_method("montrer_armee"):
+				scene.ecran.montrer_armee(id)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or e.ctrl_pressed or choisi() == "" \
@@ -150,6 +172,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_Q: nom = "forcee"
 		KEY_H: nom = "halte"
 		KEY_F: nom = "suivre"
+		KEY_I: nom = "etat"
 	if nom != "":
 		agir(nom)
 		get_viewport().set_input_as_handled()
@@ -185,6 +208,7 @@ func _process(_dt: float) -> void:
 		_survol = _pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
 	panneau.visible = not is_instance_valid(scene.ecran)
 	panneau.montrer(liste, id, projet, {"suivre": suivre, "forcee": id != "" and Ordres.forcee(monde, id),
+		"pause": pilote.horloge.en_pause,
 		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
 	var vu := vue + [id, _survol, projet]
 	if vu != _vu:

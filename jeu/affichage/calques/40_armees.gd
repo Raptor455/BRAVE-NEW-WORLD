@@ -18,6 +18,7 @@ const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
 const CUIVRE := Color("ac8857")
 const NUIT := Color("111e2d")
+const PALE := Color("bfd1cc")
 const ECRAN := Rect2(-120, -120, 1840, 1140)
 const ZOOM_FIGURINES := 1.6    # en dessous : losanges (à l'arrêt)
 const ZOOM_COLONNES := 0.7     # dès ce zoom, une armée en marche montre aussi sa colonne, comme l'ancien jeu
@@ -166,52 +167,114 @@ func _draw() -> void:
 		return
 	var z: float = terrain.zoom
 	_mer(z)
-	var au_lieu := {}    # combien d'armées déjà dessinées à l'arrêt en chaque lieu
+	var au_lieu := {}     # combien d'armées déjà dessinées à l'arrêt en chaque lieu
 	var cartouches := []  # dessinés après toutes les figurines, pour rester lisibles
+	var gardes := []      # gardes aux portes, posées après les colonnes
+	var anneau := []      # celui de l'armée choisie, par-dessus ses figurines
 	for a in armees:
 		var v: Dictionary = vus[a.id]
 		v.vu = v.p
 		var s: Vector2 = terrain.ecran(v.p)
 		if not ECRAN.has_point(s):
 			continue
+		if a.compagnie:
+			_pastille(a, s, z)
+			continue
 		var a_moi: bool = a.camp == camp
 		var nombre: String = Interface.nombre(a.hommes) if a.has("hommes") else ""
 		var en_route: bool = a.marche or v.p.distance_to(v.cible) > 0.05
+		var cle: String = a.lieu if a.lieu != "" and not en_route else a.id
+		var n := int(au_lieu.get(cle, 0))
+		au_lieu[cle] = n + 1
+		if a.id == choisi:
+			anneau = [a, s, en_route]
+		# Cartouche ou losange au-dessus du lieu (etat_major.gd, fanion) ; au dézoom,
+		# la seconde armée d'un même lieu passe dessous ; les suivantes s'empilent.
+		var f := _fanion(s, z, a.lieu != "" and not en_route)
+		if n == 1 and z < 0.7:
+			f = s + Vector2(0, 29)
+		elif n > 0:
+			f.y -= 42.0 * n
 		if z < ZOOM_FIGURINES:
 			if en_route and z >= ZOOM_COLONNES:
 				# De loin, la colonne marche sous son losange (etat_major.gd, fanion).
 				var petite := lerpf(0.36, 0.55, inverse_lerp(ZOOM_COLONNES, ZOOM_FIGURINES, z)) * (1.0 if a_moi else 0.85)
 				_colonne(a, v, s, petite, z)
-				s += Vector2(0, -maxf(44.0, 36.0 + 72.0 * petite))
+				f = s + Vector2(0, -maxf(44.0, 36.0 + 72.0 * petite) - 42.0 * n)
 			var nom: String = a.nom if (a_moi and z >= 0.7) else ""
-			_zone(_losange(s, _drapeau(a), nom, nombre if (a_moi or z >= 0.9) else "", a.id == choisi, a_moi), a)
-			_marques(a, s + Vector2(0, -27))
+			_zone(_losange(f, _drapeau(a), nom, nombre if (a_moi or z >= 0.9) else "", a.id == choisi, a_moi), a)
+			_marques(a, f + Vector2(0, -27))
 			continue
 		var k := 1.0 if a_moi else 0.85
-		var haut: Vector2
 		if en_route:
 			var e := clampf(0.5 + 0.017 * z, 0.55, 1.5) * k
 			_colonne(a, v, s, e, z)
-			haut = s + Vector2(0, -(44.0 + 72.0 * e))
-		else:
-			var cle: String = a.lieu if a.lieu != "" else a.id
-			var n := int(au_lieu.get(cle, 0))
-			au_lieu[cle] = n + 1
-			# Aux portes du lieu : à droite, puis à gauche, puis un rang plus bas.
-			var e := clampf(0.84 + 0.018 * z, 0.85, 1.32) * k
-			var ancre := s + Vector2((1 - 2 * (n % 2)) * (maxf(34.0, z * 3.0) + 46.0 * e), 14.0 * e + 150.0 * e * (n / 2))
-			_garde(a, ancre, e, z)
-			haut = ancre + Vector2(8.0 * e, -104.0 * e)
-		if a.id == choisi:
-			for i in 4:
-				var angle := TAU * (i + 0.5) * 0.25
-				draw_arc(s, 15.0, angle - 0.28, angle + 0.28, 15, Color("451d0dbc"), 4.0, true)
-				draw_arc(s, 15.0, angle - 0.28, angle + 0.28, 15, Color("ffe097"), 1.9, true)
-		cartouches.append([haut, a, nombre, a_moi])
+			f = s + Vector2(0, -(44.0 + 72.0 * e) - 42.0 * n)
+		elif a.lieu != "" and (a.id == choisi or z >= 2.5) and n == 0:
+			# La garde aux portes : pour l'armée choisie, ou de près (etat_major.gd:399).
+			gardes.append([a, s, f, clampf(0.84 + 0.018 * z, 0.85, 1.32) * k])
+		cartouches.append([f, a, nombre, a_moi, f.y > s.y])
+	if not anneau.is_empty():
+		_anneau(anneau[0], anneau[1], z, anneau[2])
+	var obstacles := _obstacles()
+	for g in gardes:
+		var r := _garde(g[0], g[1], g[2], g[3], z, obstacles)
+		if r.has_area():
+			obstacles.append(r)
 	for c in cartouches:
 		if c[3] or z >= ZOOM_NOMS:
-			_zone(_cartouche(c[0], c[1], c[2], c[3]), c[1])
+			_zone(_cartouche(c[0], c[1], c[2], c[3], c[4]), c[1])
 		_marques(c[1], c[0] + Vector2(0, -30))
+
+# Hauteur du cartouche au-dessus de l'armée (etat_major.gd, fanion) : plus haut sur
+# une ville au zoom moyen, pour ne pas couvrir sa gravure ; 44 px hors d'un lieu.
+static func _fanion(s: Vector2, z: float, dans_un_lieu: bool) -> Vector2:
+	if not dans_un_lieu:
+		return s + Vector2(0, -44)
+	var haut := 40.0 + 38.0 * smoothstep(0.82, 2.45, z) * (1.0 - smoothstep(6.0, 11.0, z))
+	return s + Vector2(0, -maxf(haut, z * 1.96 + 36.0))
+
+# Anneau de l'armée choisie, en quatre arcs dorés (etat_major.gd:370) : le rayon suit
+# le zoom et la taille de la ville ; montré au dézoom, en marche ou de très près.
+func _anneau(a: Dictionary, s: Vector2, z: float, en_route: bool) -> void:
+	if not (z < ZOOM_FIGURINES or en_route or z >= 9.0):
+		return
+	var rayon := maxf(13.0, minf(z * 2.4, 33.0))
+	if not en_route and a.lieu != "":
+		rayon = maxf(rayon, z * (a.taille * 0.55 + 0.55))
+	for i in 4:
+		var angle := TAU * (i + 0.5) * 0.25
+		draw_arc(s, rayon, angle - 0.28, angle + 0.28, 15, Color("451d0dbc"), 4.0, true)
+		draw_arc(s, rayon, angle - 0.28, angle + 0.28, 15, Color("ffe097"), 1.9, true)
+
+# Compagnie libre : pastille « C », dorée et nommée sous contrat avec le joueur (etat_major.gd:349).
+func _pastille(a: Dictionary, s: Vector2, z: float) -> void:
+	if z < 0.7:
+		return
+	var q := s + Vector2(29, -23)
+	var ton := OR if a.recrue else PALE
+	draw_line(s, q, CUIVRE, 1.0, true)
+	draw_circle(q, 10.0, NUIT, true, -1, true)
+	draw_arc(q, 10.0, 0, TAU, 20, ton, 1.6, true)
+	draw_string(titre, q + Vector2(-_largeur(titre, "C", 13) * 0.5, 5), "C", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ton)
+	var r := Rect2(q - Vector2(11, 11), Vector2(22, 22))
+	if a.recrue:
+		var l := _largeur(gras, a.nom, 14)
+		draw_string_outline(gras, q + Vector2(-l * 0.5, -16), a.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, NUIT)
+		draw_string(gras, q + Vector2(-l * 0.5, -16), a.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, OR)
+		r = r.merge(Rect2(q + Vector2(-l * 0.5, -30), Vector2(l, 16)))
+	zones_clic.append([r, a.id, a.camp, a.nom, false])
+
+# Ce que la garde ne doit pas couvrir : la gravure et la plaque de chaque ville dessinée.
+func _obstacles() -> Array:
+	var r := []
+	for c in scene.get("calques") if scene != null and scene.get("calques") is Array else []:
+		if is_instance_valid(c) and c != self and c.get("poses") is Array:
+			for pose in c.poses:
+				for cle in ["dessin", "plaque"]:
+					if pose.get(cle) is Rect2 and pose[cle].has_area():
+						r.append(pose[cle])
+	return r
 
 func _zone(r: Rect2, a: Dictionary) -> void:
 	zones_clic.append([r, a.id, a.camp, a.nom, a.get("genre", "armee") != "compagnie"])
@@ -282,11 +345,12 @@ func _losange(f: Vector2, drapeau: Texture2D, nom: String, nombre: String, actif
 	return Rect2(centre - Vector2(23, 20), Vector2(largeur + 23.0 if nombre != "" else 46.0, 40))
 
 # Cartouche bleu nuit : petit drapeau, nom, effectif (etat_major.gd, colonne).
-func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool) -> Rect2:
+func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool, dessous := false) -> Rect2:
 	var w := maxf(150.0, _largeur(titre, a.nom, 17) + _largeur(gras, nombre, 15) + 78.0)
 	var r := Rect2(f - Vector2(w * 0.5, 17), Vector2(w, 34))
 	var bord := OR if (a_moi or a.id == choisi) else CUIVRE
-	draw_colored_polygon([f + Vector2(-9, 16), f + Vector2(9, 16), f + Vector2(0, 25)], bord)
+	var sens := -1.0 if dessous else 1.0
+	draw_colored_polygon([f + Vector2(-9, 16 * sens), f + Vector2(9, 16 * sens), f + Vector2(0, 25 * sens)], bord)
 	_boite(r, NUIT, bord)
 	draw_line(r.position + Vector2(9, 6), r.position + Vector2(9, 29), OR, 1.6, true)
 	_pavillon(_drapeau(a), r.position + Vector2(10, 7), 32.0, 0.0)
@@ -327,10 +391,13 @@ func _planche(prefixe: String, nom: String) -> Texture2D:
 			_planches[cle] = null
 	return _planches[cle]
 
-func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, largeur: float, face: int) -> void:
+func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, largeur: float, face: int, actif := false) -> void:
 	var im := _planche(a.prefixe, nom)
 	draw_set_transform(pos, 0, Vector2(largeur / 80.0, largeur / 80.0 * 0.32))
 	draw_circle(Vector2(3, 2), 19, Color("26170990"), true, -1, true)
+	if actif:
+		# Demi-anneau doré sous chaque rang de l'armée choisie (armees.gd:380).
+		draw_arc(Vector2.ZERO, 18, 0, PI, 12, OR, 2.0, true)
 	draw_set_transform(pos, 0, Vector2(face, 1))
 	if im != null:
 		# Les camps sans planche à eux portent la planche ivoire, teintée à leur couleur.
@@ -342,7 +409,8 @@ func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, 
 # Colonne en marche : les rangs suivent la trace de la tête (armees.gd, colonne).
 func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -> void:
 	var a_moi: bool = a.camp == camp
-	var maximum := mini(a.rangs.size(), (3 if z < 5.0 else 6) if a_moi else (2 if z < 5.0 else 4))
+	# Comme l'ancien jeu (armees.gd:322) : 3 rangs de loin, 6 de près, 40 de très près.
+	var maximum := mini(a.rangs.size(), (3 if z < 5.0 else (6 if z < 14.0 else 40)) if a_moi else (2 if z < 5.0 else 4))
 	var points := PackedVector2Array([tete])
 	var longueur := 0.0
 	for i in range(v.trace.size() - 2, -1, -1):
@@ -385,7 +453,7 @@ func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -
 		avance += (67.0 if cheval else 48.0) * e
 	rangs.sort_custom(func(x, y): return x[0].y < y[0].y)
 	for r in rangs:
-		_figurine(a, r[1], r[2], r[3], r[0], 80.0 * e, r[4])
+		_figurine(a, r[1], r[2], r[3], r[0], 80.0 * e, r[4], a.id == choisi)
 	if a_moi or z < ZOOM_NOMS:
 		_zone(Rect2(tete - Vector2(40, 76) * e, Vector2(80, 84) * e), a)
 	if z >= 2.5:
@@ -393,23 +461,47 @@ func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -
 		draw_line(haut, tete + Vector2(23, -4) * e, OR, 2, true)
 		_pavillon(_drapeau(a), haut, 50.0 * e, _temps)
 
-# À l'arrêt : la hampe et son drapeau, une escorte, et les tentes du camp de près
-# (etat_major.gd, garde ; atlas_militaire.gd, camp).
-func _garde(a: Dictionary, ancre: Vector2, e: float, z: float) -> void:
-	if z >= 5.0:
-		Atlas.camp(self, ancre + Vector2(76, -5) * e, e, a.fond)
-	var hampe := ancre + Vector2(-14, -80) * e
+# À l'arrêt dans un lieu : la hampe et son drapeau, un cavalier, deux ou trois
+# fantassins, aux portes, à droite ou à gauche selon la place libre pour ne masquer
+# ni le nom ni la gravure de la ville ; le camp de très près (etat_major.gd, garde).
+# Rend la place prise (Rect2() si aucune n'est libre : pas de garde, comme l'ancien jeu).
+func _garde(a: Dictionary, s: Vector2, f: Vector2, e: float, z: float, obstacles: Array) -> Rect2:
+	var ecart := maxf(49.0, z * (a.taille * 0.55 + 0.55))
+	var ancre := Vector2.INF
+	var sens := 1
+	var place := Rect2()
+	for face in [1, -1]:
+		var q := s + Vector2(face * (ecart + 39.0 * e), maxf(15.0 * e, 86.0 * e - absf(f.y - s.y) + 22.0))
+		var r := Rect2(q + Vector2(-39, -83) * e, Vector2(82, 98) * e)
+		if z >= 9.0:
+			r = r.expand(q + Vector2(face * 117.0, 0) * e)
+		if Rect2(6, 81, 1588, 811).encloses(r) and not obstacles.any(func(o): return o.intersects(r)):
+			ancre = q
+			sens = face
+			place = r
+			break
+	if ancre == Vector2.INF:
+		return Rect2()
+	if z >= 9.0:
+		Atlas.camp(self, ancre + Vector2(76 * sens, -5) * e, e, a.fond)
+	else:
+		draw_set_transform(ancre + Vector2(0, 4) * e, 0, Vector2(1.0, 0.28) * e)
+		draw_circle(Vector2.ZERO, 39, Color("39241477"), true, -1, true)
+		draw_set_transform(Vector2.ZERO)
+	var hampe := ancre + Vector2(-14 * sens, -80) * e
 	draw_line(hampe, hampe + Vector2(0, 80) * e, Color("392315"), 3.0, true)
 	draw_line(hampe, hampe + Vector2(0, 80) * e, OR, 1.0, true)
-	_pavillon(_drapeau(a), hampe + Vector2(0, 3) * e, 46.0 * e, _temps)
+	draw_circle(hampe, 2.5, OR, true, -1, true)
+	_pavillon(_drapeau(a), hampe + Vector2(-42 if sens < 0 else 0, 3) * e, 46.0 * e, _temps)
 	var monte: Array = a.rangs.filter(func(r): return r in ["cuirassiers", "legers"])
 	var pied: Array = a.rangs.filter(func(r): return not r in ["cuirassiers", "legers"])
 	if not monte.is_empty():
-		_figurine(a, monte[0], 0, 16, ancre + Vector2(6, 0) * e, 80.0 * e, 1)
+		_figurine(a, monte[0], 0, 0, ancre + Vector2(6 * sens, 0) * e, 80.0 * e, sens)
 	if not pied.is_empty():
 		for i in (3 if z >= 9.0 else 2):
-			_figurine(a, pied[0], i, 16, ancre + Vector2(-22 + 17 * i, 5 + 3 * i) * e, 65.0 * e, 1)
+			_figurine(a, pied[0], 0, 0, ancre + Vector2((-22 + 17 * i) * sens, 5 + 3 * i) * e, 65.0 * e, sens)
 	_zone(Rect2(ancre + Vector2(-39, -83) * e, Vector2(82, 98) * e), a)
+	return place
 
 # Tempêtes, route de la flotte choisie, puis les navires gravés (voiles.gd), qui roulent sur la houle.
 func _mer(z: float) -> void:

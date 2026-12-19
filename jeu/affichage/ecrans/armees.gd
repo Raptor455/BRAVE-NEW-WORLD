@@ -33,6 +33,13 @@ func montrer_liste() -> void:
 		ajouter([_ou(a), "", null, Color(ENCRE, 0.7), 15])
 	_flottes(camp, armees)
 
+# Ouvre tout de suite la revue d'une armée du joueur (touche I, bouton État du bandeau).
+func montrer_armee(id: String) -> void:
+	var camp := Lecture.camp_du_joueur(monde(), joueur(), mode())
+	for a in Lecture.armees_du_camp(monde(), camp):
+		if a.id == id:
+			ouvrir_detail(_detail_de(a, camp))
+
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")

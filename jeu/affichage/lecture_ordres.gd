@@ -10,9 +10,11 @@ const Mer = preload("res://simulation/mer.gd")
 const Ravitaillement = preload("res://simulation/ravitaillement.gd")
 const Temps = preload("res://simulation/temps.gd")
 const T = preload("res://affichage/textes_ordres.gd").T
+const Armees = preload("res://affichage/lecture_armees.gd")
 
 # Armées de campagne puis flottes du camp :
-# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord}] (vivres -1 : inconnu).
+# [{id, genre, nom, hommes, ou, vers, detail, vivres, fond, bord, planche, marche}] (vivres -1 : inconnu ;
+# planche : la figurine du premier rang, préfixe compris, comme sur la carte).
 static func liste(monde, camp: String) -> Array:
 	var r := []
 	if camp == "":
@@ -25,12 +27,14 @@ static func liste(monde, camp: String) -> Array:
 		var vers: String = a.vers if a.vers != "" or not Marche.en_marche(monde, a.id) else T.la_campagne
 		r.append({"id": a.id, "genre": "armee", "nom": str(compagnie.get("nom", a.nom)),
 			"hommes": a.hommes, "ou": a.ou, "vers": vers, "detail": T.regiments % a.regiments.size(),
-			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1]})
+			"vivres": Ravitaillement.jours(monde, a.id), "fond": co[0], "bord": co[1],
+			"planche": str(Armees.PREFIXES.get(camp, "emp-")) + str(Armees.rangs(a.regiments)[0]),
+			"marche": Marche.en_marche(monde, a.id)})
 	for f in Lecture.flottes(monde):
 		if f.camp == camp:
 			r.append({"id": f.id, "genre": "flotte", "nom": f.nom, "hommes": f.troupes,
 				"ou": f.port, "vers": f.vers, "detail": T.navires % f.navires, "vivres": -1,
-				"fond": f.fond, "bord": f.bord})
+				"fond": f.fond, "bord": f.bord, "planche": "", "marche": not f.get("chemin", []).is_empty()})
 	return r
 
 static func est_flotte(monde, id: String) -> bool:

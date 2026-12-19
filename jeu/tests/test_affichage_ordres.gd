@@ -26,6 +26,11 @@ class FauxTerrain extends RefCounted:
 class FausseScene extends RefCounted:
 	var pions := Pions.new()
 	var ecran = null
+	var ouverts := []
+	func ouvrir_ecran(nom: String) -> void:
+		ouverts.append(nom)
+	func agir(nom: String) -> void:
+		ouverts.append(nom)
 
 func _partie() -> Dictionary:
 	var p := Pilote.new(1607)
@@ -127,3 +132,31 @@ func test_point_libre() -> void:
 	egal(e.p.essayer(pr.ordre, pr.donnees), "", "Refus :")
 	verifier(Marche.en_marche(monde, id), "En marche vers le point")
 	egal(Ordres.liste(monde, e.camp)[0].vers, "la campagne", "Destination affichée :")
+
+# Liste, médaillon et bandeau comme l'ancien jeu (parité V250, AR-37, 43, 46, 47).
+func test_liste_et_bandeau_v250() -> void:
+	var e := _partie()
+	var a: Dictionary = e.liste[0]
+	verifier(str(a.planche).begins_with("emp-"), "Le médaillon porte la figurine du premier rang : %s" % a.planche)
+	egal(a.marche, false, "À l'arrêt au départ :")
+	var c := _calque(e)
+	c.terrain.situer(Vector2.ZERO, 1.0)
+	c.choisir_dans_liste(a.id)
+	egal(c.choisi(), a.id, "Premier clic sur la ligne : armée choisie :")
+	egal(c.terrain.zoom, 3.0, "Premier clic : carte centrée au zoom 3 au moins :")
+	verifier(c.terrain.centre.distance_to(Ordres.position(e.p.partie.monde, a.id)) < 1e-3, "Premier clic : carte centrée sur l'armée")
+	c.choisir_dans_liste(a.id)
+	egal(c.scene.ouverts, ["armees"], "Second clic : l'état de l'armée s'ouvre :")
+	var p := Panneau.new()
+	egal(p.consigne(a), "Compagnie de Picardie   ·   Clic droit sur la carte pour préparer un trajet", "Consigne à l'arrêt :")
+	egal(p.ordres_directs(a).map(func(b): return b[0]), ["suivre", "etat"], "À l'arrêt : Suivre et État :")
+	var marche := a.merged({"marche": true, "vers": "Paris"}, true)
+	egal(p.consigne(marche), "Vers Paris   ·   Clic droit pour changer de cap", "Consigne en marche :")
+	egal(p.ordres_directs(marche).map(func(b): return b[0]), ["suivre", "etat", "halte", "forcee", "pause"], "En marche : Halte, allure et Pause :")
+	p.etat = {"pause": true, "forcee": true}
+	var b: Array = p.ordres_directs(marche)
+	egal([b[1][2], b[4][1]], [true, "Reprendre  ·  Espace"], "État allumé en marche forcée, Reprendre en pause :")
+	p.free()
+	c.scene.pions.free()
+	c.panneau.free()
+	c.free()
