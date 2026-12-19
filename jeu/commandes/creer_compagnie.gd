@@ -32,6 +32,17 @@ static func refus(monde, c):
 	var age = d.get("age", Compagnie.AGE_CAPITAINE)
 	if not ((age is int or (age is float and age == floorf(age))) and age >= Compagnie.AGES[0] and age <= Compagnie.AGES[1]):
 		return "Le capitaine doit avoir de %d à %d ans" % Compagnie.AGES
+	var m = d.get("maison", {})
+	if not m is Dictionary:
+		return "Commande mal formée"
+	for k in [["nom", 26], ["devise", 32]]:
+		if m.has(k[0]) and not (m[k[0]] is String and m[k[0]].length() <= k[1]):
+			return "Nom de maison ou devise trop long"
+	var o = m.get("origine", 0)
+	if not ((o is int or (o is float and o == floorf(o))) and o >= 0 and o < Compagnie.ORIGINES.size()):
+		return "Origine inconnue"
+	if not (m.get("enfants", 1) in [0, 1, 3, 0.0, 1.0, 3.0]):
+		return "Situation familiale inconnue"
 	if Compagnie.de_joueur(monde, c.joueur) != "":
 		return "Ce joueur a déjà une compagnie"
 	return ""
@@ -40,4 +51,16 @@ static func executer(monde, c) -> void:
 	Compagnie.creer(monde, c.joueur, c.donnees.nom.strip_edges(),
 		[c.donnees.couleurs[0], c.donnees.couleurs[1]], c.donnees.lieu,
 		c.donnees.get("capitaine", "").strip_edges() if c.donnees.get("capitaine", "").strip_edges() != "" else Compagnie.CAPITAINE,
-		int(c.donnees.get("age", Compagnie.AGE_CAPITAINE)))
+		_age(c.donnees), _maison(c.donnees.get("maison", {})))
+
+# Trois enfants : le capitaine a 42 ans au moins (bloc 233).
+static func _age(d: Dictionary) -> int:
+	var a := int(d.get("age", Compagnie.AGE_CAPITAINE))
+	return maxi(42, a) if int(d.get("maison", {}).get("enfants", 1)) == 3 else a
+
+static func _maison(m: Dictionary) -> Dictionary:
+	var r := {"origine": int(m.get("origine", 0)), "enfants": int(m.get("enfants", 1))}
+	for k in ["nom", "devise"]:
+		if str(m.get(k, "")).strip_edges() != "":
+			r[k] = str(m[k]).strip_edges()
+	return r
