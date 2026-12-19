@@ -23,7 +23,7 @@ const ENTREES := {
 	"vivres": ["Vivres", "X", "ecran", "vivres", "« Gouvernement et marchés »"],
 	"compagnies": ["Compagnies", "C", "ecran", "compagnies", "« Atelier et levées »"],
 	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
-	"missions": ["Missions", "W", "ecran", "missions", "« État-major »"],
+	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
 	"etapes": ["Étapes", "E", "ecran", "etapes", "« Carte vivante »"],
 	"batailles": ["Batailles", "B", "scene", "batailles", ""],
@@ -34,7 +34,7 @@ const ENTREES := {
 
 const TOUCHES := {
 	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F7: "registres", KEY_F8: "couronne",
-	KEY_G: "gouvernement", KEY_D: "diplomatie", KEY_N: "armees", KEY_F10: "armees", KEY_I: "revue",
+	KEY_G: "gouvernement", KEY_D: "diplomatie", KEY_N: "armees", KEY_I: "revue",
 	KEY_U: "journal", KEY_X: "vivres", KEY_C: "compagnies", KEY_T: "atelier", KEY_W: "missions",
 	KEY_J: "atlas", KEY_E: "etapes", KEY_B: "batailles", KEY_K: "relief", KEY_R: "mesure",
 }

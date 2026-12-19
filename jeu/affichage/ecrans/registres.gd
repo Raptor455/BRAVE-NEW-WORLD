@@ -14,7 +14,7 @@ const TR := {"titre": "Registres", "titre_maison": "Registres de la compagnie", 
 # [intertitre] ou [libellé, entrée de raccourcis.gd ou écran, aide]
 const ROYAUME := [
 	["COMMANDEMENT"], ["Armées et flottes", "armees", "Régiments, généraux, escadres (N)"],
-	["Généraux et missions", "missions", "Confier une mission à un second (W)"],
+	["État-major et missions", "etat_major", "Régiments, généraux, missions (F10, W)"],
 	["ATLANTIQUE"], ["Établissements", "colonies", "Colonies, forts et villages d'Amérique"],
 	["Commerce maritime", "commerce", "Zones, routes et convois"],
 	["Vivres et greniers", "vivres", "Greniers et marchés (X)"],
