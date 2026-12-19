@@ -42,9 +42,10 @@ const EMBLEMES := 8
 const TEXTES := {
 	"promu": "Le régiment %s de %s devient légendaire : %s. Il reçoit son étendard (+8 %% au combat, moral +20 %% sur le terrain).",
 	"perdu": "%s sont anéantis : leur étendard est perdu.",
-	"pris": "L'étendard des %s ennemis est pris.",
-	"victoire": "Victoire %s (%d)",
-	"defaite": "Défaite %s (%d)",
+	"pris": "L'étendard des %s est pris !",
+	"promu_ennemi": "L'ennemi a ses héros : un régiment de %s devient légendaire, %s.",
+	"victoire": "Victoire%s (%d)",
+	"defaite": "Défaite%s (%d)",
 	"tues": " : %d ennemis tués",
 	"surprise": " — contre toute attente",
 }
@@ -74,10 +75,13 @@ static func bonus(monde, ids_camp: Array) -> float:
 	return s / w if w > 0.0 else 1.0
 
 # Bilan d'une bataille, régiment par régiment, avant que les hommes ne soient
-# rendus aux armées. regs : inst.regs ; eng / reste : hommes engagés et restants
-# de chaque entrée ; camps : camp de chaque entrée (0 ou 1) ; vainqueur : 0, 1 ou −1 ;
-# p : chances de l'attaquant ; lieu : où l'on s'est battu.
-static func apres_bataille(monde, regs: Array, eng: Array, reste: Array, camps: Array, vainqueur: int, p: float, lieu: String) -> void:
+# rendus aux armées. eng / reste : hommes engagés et restants de chaque entrée de
+# inst.regs ; camps : camp de chaque entrée (0 ou 1) ; vainqueur : 0, 1 ou −1.
+# Lit inst.p (chances de l'attaquant au départ), inst.lieu, inst.centre, inst.ids.
+static func apres_bataille(monde, inst: Dictionary, eng: Array, reste: Array, camps: Array, vainqueur: int) -> void:
+	var regs: Array = inst.regs
+	var p := float(inst.get("p", 0.5))
+	var lieu := String(inst.get("lieu", ""))
 	var pertes := [0.0, 0.0]
 	var force := [0.0, 0.0]
 	var poids := []
@@ -89,19 +93,19 @@ static func apres_bataille(monde, regs: Array, eng: Array, reste: Array, camps: 
 	var surprise := vainqueur == 0 and p < 0.35 or vainqueur == 1 and p > 0.65
 	var jour := int(Temps.jour(monde))
 	var an := int(Temps.calendrier(jour)["annee"])
-	var nom_lieu := String(Carte.lieu(lieu).get("nom", lieu))
 	for i in regs.size():
 		var aid := String(regs[i][0])
 		var k := int(regs[i][2])
 		var a := Troupes.armee(monde, aid)
-		if aid == "" or a.is_empty() or k < 0 or k >= a.regiments.size():
+		if aid == "" or a.is_empty() or k < 0 or k >= a.regiments.size() \
+				or String(a.regiments[k].get("type", "")) != String(regs[i][3]):
 			continue
 		var u: Dictionary = a.regiments[k]
 		var c: int = camps[i]
 		var gagne := c == vainqueur
 		if float(reste[i]) < 1.0:
 			if legendaire(u):
-				_etendard_perdu(monde, u, a, lieu, vainqueur)
+				etendard_perdu(monde, inst, surnom(u), String(a.camp), c)
 			continue
 		var tues: float = pertes[1 - c] * poids[i] / force[c] if force[c] > 0.0 else 0.0
 		var g: Dictionary = u.get_or_add("lg", {"b": 0, "v": 0, "k": 0.0, "x": 0, "hf": []})
@@ -114,18 +118,36 @@ static func apres_bataille(monde, regs: Array, eng: Array, reste: Array, camps: 
 		g.k = float(g.k) + tues
 		var plein := float(TRegles.type_de(String(u.get("type", ""))).get("hommes", 300))
 		if gagne or tues >= maxf(150.0, plein * 0.4):
-			var hf := (TEXTES.victoire if gagne else TEXTES.defaite) % [_de(nom_lieu), an]
-			if tues >= 1.0:
-				hf += TEXTES.tues % roundi(tues)
-			if gagne and surprise:
-				hf += TEXTES.surprise
-			g.hf.append(hf)
+			# haut fait gardé en données, rédigé à la lecture (haut_fait)
+			g.hf.append({"g": gagne, "l": lieu, "an": an, "k": roundi(tues), "s": gagne and surprise})
 			while g.hf.size() > HAUTS_FAITS:
 				g.hf.pop_front()
 		if not etait and int(g.v) >= VICTOIRES and gloire(u) >= GLOIRE:
-			_promouvoir(monde, u, a, lieu, jour, i)
+			_promouvoir(monde, inst, u, a, c, jour, i)
 
-static func _promouvoir(monde, u: Dictionary, a: Dictionary, lieu: String, jour: int, i: int) -> void:
+# Les régiments légendaires d'armées qui vont disparaître (repli impossible,
+# garnison rendue) : [[surnom, camp, côté]] relevés avant les replis.
+static func a_perdre(monde, inst: Dictionary, camp_vaincu: int) -> Array:
+	var r := []
+	for aid in inst.ids[camp_vaincu]:
+		var a := Troupes.armee(monde, aid)
+		for u in a.get("regiments", []):
+			if legendaire(u):
+				r.append([aid, surnom(u), String(a.camp)])
+	return r
+
+# Un haut fait en clair : « Victoire de Corbie (1607) : 1 200 ennemis tués — contre toute attente ».
+static func haut_fait(h: Dictionary) -> String:
+	var ou := _de(String(Carte.lieu(String(h.get("l", ""))).get("nom", "")))
+	var t := (TEXTES.victoire if bool(h.get("g", false)) else TEXTES.defaite) % [(" " + ou) if ou != "" else "", int(h.get("an", 0))]
+	if int(h.get("k", 0)) >= 1:
+		t += TEXTES.tues % int(h.k)
+	if bool(h.get("s", false)):
+		t += TEXTES.surprise
+	return t
+
+static func _promouvoir(monde, inst: Dictionary, u: Dictionary, a: Dictionary, c: int, jour: int, i: int) -> void:
+	var lieu := String(inst.get("lieu", ""))
 	var genre := String(TRegles.type_de(String(u.get("type", ""))).get("genre", "inf"))
 	var noms: Array = SURNOMS.get(genre, SURNOMS.inf)
 	var pris := {}
@@ -144,25 +166,48 @@ static func _promouvoir(monde, u: Dictionary, a: Dictionary, lieu: String, jour:
 	if n == "":
 		n = "Les %s %d" % [noms[0], pris.size() + 1]
 	u.lg["leg"] = {"n": n, "c": _hache(jour, lieu, i * 7 + 31) % COULEURS.size(),
-		"em": _hache(jour, lieu, i * 7 + 53) % EMBLEMES, "d": jour}
-	Troupes._avis(monde, String(a.camp), TEXTES.promu % [_nom_regiment(u), String(a.get("nom", "")), n])
+		"em": 1 + _hache(jour, lieu, i * 7 + 53) % (EMBLEMES - 1), "d": jour}
+	var texte: String = TEXTES.promu % [_nom_regiment(u), String(a.get("nom", "")), n]
+	Troupes._avis(monde, String(a.camp), texte)
+	# l'adversaire qui l'a vu à l'œuvre l'apprend aussi
+	for cs in _camps_de(monde, inst.ids[1 - c]):
+		if cs != String(a.camp):
+			Troupes._avis(monde, cs, TEXTES.promu_ennemi % [String(a.get("nom", "")), n])
 
-static func _etendard_perdu(monde, u: Dictionary, a: Dictionary, lieu: String, vainqueur: int) -> void:
-	var camp := String(a.camp)
-	Troupes._avis(monde, camp, TEXTES.perdu % surnom(u))
-	var l := Carte.lieu(lieu)
-	if l.is_empty():
+# Étendard perdu : son camp le sait, le vainqueur l'a pris ; à moins de 30 km du
+# champ, les armées de son camp perdent 8 de moral, celles qui l'ont battu en gagnent 8.
+static func etendard_perdu(monde, inst: Dictionary, nom: String, camp: String, cote: int) -> void:
+	Troupes._avis(monde, camp, TEXTES.perdu % nom)
+	var vainqueurs: Array = inst.ids[1 - cote]
+	for cs in _camps_de(monde, vainqueurs):
+		Troupes._avis(monde, cs, TEXTES.pris % nom)
+	var centre: Array = inst.get("centre", [])
+	if centre.size() != 2:
 		return
 	for aid in Troupes.armees(monde):
 		var x := Troupes.armee(monde, aid)
+		var d := 0.0
+		if String(x.camp) == camp:
+			d = -ETENDARD
+		elif aid in vainqueurs:
+			d = ETENDARD
+		else:
+			continue
 		var pos: Array = monde.DOMAINES["marche"].position(monde, aid)
 		if pos.is_empty():
 			var ou := Carte.lieu(Troupes.ou_est(monde, aid))
 			pos = [] if ou.is_empty() else [float(ou.x), float(ou.y)]
-		if pos.is_empty() or Vector2(pos[0] - float(l.x), pos[1] - float(l.y)).length() > ETENDARD_KM:
+		if pos.is_empty() or Vector2(pos[0] - float(centre[0]), pos[1] - float(centre[1])).length() > ETENDARD_KM:
 			continue
-		var d := -ETENDARD if String(x.camp) == camp else (ETENDARD if vainqueur >= 0 else 0.0)
 		x["moral"] = clampf(float(x.get("moral", TRegles.MORAL_DE_BASE)) + d, 0.0, 100.0)
+
+static func _camps_de(monde, ids: Array) -> Array:
+	var r := []
+	for aid in ids:
+		var cs := String(Troupes.armee(monde, aid).get("camp", ""))
+		if cs != "" and not cs in r:
+			r.append(cs)
+	return r
 
 static func _nom_regiment(u: Dictionary) -> String:
 	var l: Dictionary = u.get("livret", {})

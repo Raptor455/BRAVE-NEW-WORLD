@@ -9,15 +9,21 @@ const Partie = preload("res://simulation/partie.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Bataille = preload("res://simulation/bataille.gd")
 const R = preload("res://simulation/bataille_regles.gd")
+const Carte = preload("res://simulation/carte.gd")
+const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 func _armee(p: Partie, camp := "fra", lieu := "amiens") -> String:
 	return Troupes.creer_armee(p.monde, camp, "Essai", lieu, {"mousquet": 2})
 
 # Deux victoires écrasantes : le premier régiment devient légendaire.
+func _inst(regs: Array, ids: Array) -> Dictionary:
+	var l := Carte.lieu("corbie")
+	return {"regs": regs, "p": 0.5, "lieu": "corbie", "centre": [float(l.x), float(l.y)], "ids": ids}
+
 func _victoires(p: Partie, a: String, n: int) -> void:
 	var regs := [[a, [], 0, "mousquet"], [a, [], 1, "mousquet"], ["", [], 0, "piquiers"]]
 	for i in n:
-		Legendes.apres_bataille(p.monde, regs, [1200.0, 1200.0, 4000.0], [1150.0, 1150.0, 0.0], [0, 0, 1], 0, 0.5, "corbie")
+		Legendes.apres_bataille(p.monde, _inst(regs, [[a], []]), [1200.0, 1200.0, 4000.0], [1150.0, 1150.0, 0.0], [0, 0, 1], 0)
 
 func test_promotion() -> void:
 	var p := Partie.new(1)
@@ -34,7 +40,7 @@ func test_promotion() -> void:
 	var v: Dictionary = Troupes.armee(p.monde, a).regiments[1]
 	verifier(Legendes.surnom(v) != Legendes.surnom(u), "Deux surnoms différents")
 	verifier(p.monde.etat.troupes.avis.any(func(x): return str(x.texte).contains(Legendes.surnom(u))), "La nouvelle est annoncée")
-	verifier(u.lg.hf.size() == 2 and str(u.lg.hf[0]).begins_with("Victoire de Corbie"), "Hauts faits : %s" % str(u.lg.hf))
+	verifier(u.lg.hf.size() == 2 and Legendes.haut_fait(u.lg.hf[0]).begins_with("Victoire de Corbie (1607) : 2"), "Hauts faits : %s" % Legendes.haut_fait(u.lg.hf[0]))
 
 func test_bonus_et_moral() -> void:
 	var p := Partie.new(1)
@@ -55,7 +61,7 @@ func test_etendard_perdu() -> void:
 	var b := _armee(p, "fra", "corbie")
 	_victoires(p, a, 2)
 	var m0 := float(Troupes.armee(p.monde, b).moral)
-	Legendes.apres_bataille(p.monde, [[a, [], 0, "mousquet"], ["", [], 0, "piquiers"]], [1200.0, 4000.0], [0.0, 3000.0], [0, 1], 1, 0.5, "corbie")
+	Legendes.apres_bataille(p.monde, _inst([[a, [], 0, "mousquet"], ["", [], 0, "piquiers"]], [[a, b], []]), [1200.0, 4000.0], [0.0, 3000.0], [0, 1], 1)
 	verifier(absf(float(Troupes.armee(p.monde, b).moral) - (m0 - 8.0)) < 1e-6, "−8 de moral à l'armée voisine")
 
 # Sur le champ, sa déroute ébranle les voisins et s'annonce.
@@ -70,3 +76,21 @@ func test_deroute_sur_le_champ() -> void:
 		R.deroute(b, b.carres[i])
 	verifier(b.carres[v[0]].moral < m0 - 1.0, "Les voisins vacillent")
 	verifier(b.get("annonces", []).any(func(x): return x.k == "legende"), "Annonce : ils plient")
+
+# Une vraie bataille de la partie tient le compte ; une retraite au conseil, non.
+func test_dans_la_partie() -> void:
+	var p := Partie.new(1)
+	p.monde.etat.diplomatie.relations[Diplomatie.cle("fra", "esp")] = "guerre"
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 4, "piquiers": 4})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	var n := 0
+	while Bataille.journal(p.monde).is_empty() and n < 64 * 3:
+		p.pas()
+		n += 1
+	verifier(not Bataille.journal(p.monde).is_empty(), "La bataille se livre")
+	var lg: Dictionary = Troupes.armee(p.monde, a).regiments[0].get("lg", {})
+	egal(int(lg.get("b", 0)), 1, "Une bataille au compte :")
+	var b := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 1})
+	var inst := Bataille.ouvrir(p.monde, [[b], [Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"mousquet": 1})]])
+	Bataille.retraite(p.monde, inst, 1)
+	egal(int(Troupes.armee(p.monde, b).regiments[0].get("lg", {}).get("b", 0)), 0, "Une retraite ne compte pas :")

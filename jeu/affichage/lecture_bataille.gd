@@ -186,5 +186,8 @@ static func consequences(monde, e: Dictionary) -> String:
 	var a: Dictionary = e.get("assaut", {})
 	if not a.is_empty():
 		var place := str(Carte.lieu(str(e.get("lieu", ""))).get("nom", ""))
-		r = [TB.suite_prise % [place, roundi(float(a.get("prisonniers", 0)))] if bool(a.get("prise", false)) else TB.suite_tenue % place]
+		# la garnison rendue est dite par les prisonniers ; les autres replis restent
+		var nom_g := str(e.noms[1][0]) if e.has("noms") and not e.noms[1].is_empty() else ""
+		r = r.filter(func(t): return nom_g == "" or not str(t).contains(nom_g))
+		r.push_front(TB.suite_prise % [place, roundi(float(a.get("prisonniers", 0)))] if bool(a.get("prise", false)) else TB.suite_tenue % place)
 	return " ".join(r)

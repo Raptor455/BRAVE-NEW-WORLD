@@ -191,6 +191,8 @@ static func _arrive(b: Dictionary, r: Dictionary) -> void:
 			if not md.is_empty():
 				u.moral *= float(md.get("m", 1.0))
 				u["mod"] = md.duplicate()
+			if rg.has("leg"):
+				u["leg"] = rg.leg.duplicate()     # régiment légendaire : surnom et étendard
 			u.ordre = R.ordre_marche(u.x - float(r.dx) * 220.0, u.y - float(r.dy) * 220.0, ang)
 		b.entres.append([String(r.armee), carres, int(rg.k), String(rg.type)])
 		tous.append_array(carres)

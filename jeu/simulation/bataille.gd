@@ -829,7 +829,11 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 			par_armee[reg[0]] = []
 		par_armee[reg[0]].append([int(reg[2]) if reg.size() > 2 else -1, String(reg[3]) if reg.size() > 3 else "", reste[k], eng])
 	# régiments légendaires : batailles, victoires, ennemis tués, étendards (bloc 072)
-	Legendes.apres_bataille(monde, inst.regs, engs, reste, camps_regs, vainqueur, float(inst.get("p", 0.5)), String(inst.get("lieu", "")))
+	var legendes_vaincues := []
+	if issue != "retraite":
+		Legendes.apres_bataille(monde, inst, engs, reste, camps_regs, vainqueur)
+		if vainqueur >= 0:
+			legendes_vaincues = Legendes.a_perdre(monde, inst, 1 - vainqueur)
 	for aid in par_armee:
 		if aid != "":
 			Troupes.rendre_hommes(monde, aid, par_armee[aid])
@@ -855,8 +859,12 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 	if vainqueur >= 0:
 		for aid in _restantes(monde, ids[1 - vainqueur]):
 			replis[aid] = _repli(monde, aid, issue == "retraite")
-	# l'opinion des peuples voisins (shiftOpinion, bloc 023)
-	if vainqueur >= 0 and monde.DOMAINES.has("nations") and inst.get("centre", []).size() == 2:
+	# une armée vaincue anéantie ou rendue perd les étendards de ses légendaires
+	for x in legendes_vaincues:
+		if String(replis.get(x[0], "")) in ["aneantie", "rendue"]:
+			Legendes.etendard_perdu(monde, inst, x[1], x[2], 1 - vainqueur)
+	# l'opinion des peuples voisins (shiftOpinion, bloc 023), pas pour une retraite
+	if issue != "retraite" and vainqueur >= 0 and monde.DOMAINES.has("nations") and inst.get("centre", []).size() == 2:
 		monde.DOMAINES["nations"].opinion_apres(monde, float(inst.centre[0]), float(inst.centre[1]), camps[vainqueur], camps[1 - vainqueur])
 	if inst.has("assaut") and monde.DOMAINES.has("sieges"):
 		# la garnison qui se retire rend la place
@@ -870,19 +878,23 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 		"lieu": String(inst.get("lieu", "")), "nature": String(inst.get("nature", "plaine")), "issue": issue, "replis": replis}
 	if inst.has("assaut"):
 		# prisonniers (registre de la V250) : la garnison survivante d'une place prise est capturée
-		e["assaut"] = {"prise": vainqueur == 0, "prisonniers": roundf(_survivants(inst, 1)) if vainqueur == 0 else 0.0}
+		e["assaut"] = {"prise": vainqueur == 0, "prisonniers": roundf(_survivants(inst, String(ids[1][0]) if not ids[1].is_empty() else "")) if vainqueur == 0 else 0.0}
 	var j: Array = journal(monde)
 	j.append(e)
 	if j.size() > JOURNAL_MAX:
 		j.pop_front()
 	return e
 
-# Hommes encore debout d'un camp sur le champ (en déroute compris).
-static func _survivants(inst: Dictionary, camp: int) -> float:
+# Hommes encore sur le champ (en déroute compris) d'une armée : la garnison d'un assaut.
+static func _survivants(inst: Dictionary, aid: String) -> float:
 	var n := 0.0
-	for u in inst.b.carres:
-		if int(u.camp) == camp and not u.mort:
-			n += float(u.hommes)
+	for reg in inst.regs:
+		if String(reg[0]) != aid:
+			continue
+		for i in reg[1]:
+			var u: Dictionary = inst.b.carres[int(i)]
+			if not u.mort:
+				n += float(u.hommes)
 	return n
 
 # Joue d'un bloc la rencontre des armées ids[0] contre ids[1] et rend ses suites.

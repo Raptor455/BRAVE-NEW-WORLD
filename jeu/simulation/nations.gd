@@ -241,6 +241,8 @@ static func signaler_fondation(monde, camp: String, x: float, y: float) -> void:
 # L'opinion des peuples voisins (shiftOpinion, bloc 021) : une victoire ou une
 # place prise à moins de 300 km des villages d'une nation qui n'est ni en guerre
 # ni alliée avec l'un des deux camps : +6 pour le vainqueur, −4 pour le vaincu.
+# (La V250 exigeait une nation neutre envers tous ; ici les nations ont des
+# traités par camp, on regarde donc les deux camps de la bataille.)
 # Appelée par la bataille (victoire) et les sièges (prise, deux fois pour un sac).
 const OPINION_KM := 300.0
 const OPINION := [6.0, -4.0]
