@@ -464,7 +464,7 @@ static func _dijkstra(lieux: Dictionary, voisins: Dictionary, departs: Array) ->
 	var km := {}
 	var tas := []
 	for d in departs:
-		# Une armée posée sur un lieu hors du réseau de routes n'a pas de départ par là.
+		# Un lieu inconnu de la carte (identifiant périmé d'une sauvegarde ou d'un test) n'est pas un départ.
 		if not rang.has(d[0]):
 			continue
 		if not dist.has(d[0]) or d[1] < dist[d[0]]:

@@ -111,7 +111,7 @@ func test_egalite_de_cout() -> void:
 	var r := Lignes.chercher_ligne("", graphe, [0.0, 1.0], [["x", 0.0]], sources, {}, {})
 	egal(r["depuis"], "v39", "première ville de la liste")
 
-# Une armée posée sur un lieu absent du réseau (« arras ») : pas de plantage, la ligne est coupée.
+# Une armée posée sur un lieu inconnu de la carte (« arras » au lieu de « arras240 ») : pas de plantage, la ligne est coupée.
 func test_depart_hors_du_reseau() -> void:
 	var lieux := {"a": [0.0, 0.0], "b": [10.0, 0.0]}
 	var graphe := {"lieux": lieux, "voisins": Lignes.voisins_depuis_troncons([["a", "b", 10.0, 0.5]])}

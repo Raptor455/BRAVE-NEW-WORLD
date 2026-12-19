@@ -135,10 +135,11 @@ func test_faire_un_exemple() -> void:
 	egal(_ordre(p, "faire_un_exemple", "ia:esp", {"armee": sully}), "Cette armée n'est pas la vôtre", "")
 
 # Un an de jeu doit tenir en 3 s sur la machine de référence. Sur une machine plus lente ou
-# chargée (CI), la limite suit un étalon de calcul mesuré juste à côté : le test relève une
-# règle devenue plus lente, pas une machine occupée.
+# chargée (CI), la limite suit un étalon de calcul mesuré juste après, sans jamais dépasser
+# le double : le test relève une règle devenue plus lente, pas une machine occupée.
 const AN_MAX := 3.0
 const ETALON_REFERENCE := 0.048
+const ETALON_PLAFOND := 2.0
 
 func _etalon() -> float:
 	var debut := Time.get_ticks_usec()
@@ -150,21 +151,25 @@ func _etalon() -> float:
 	return (Time.get_ticks_usec() - debut) / 1000000.0
 
 func test_un_an_sans_ecran() -> void:
+	_etalon()  # à froid, le premier passage est plus lent : il ne compte pas
 	var duree := INF
-	var limite := AN_MAX
+	var etalon := INF
 	for essai in 2:
-		var avant := _etalon()
 		var p := Partie.new(3)
 		var debut := Time.get_ticks_usec()
 		p.jouer(360 * JOUR)
 		var d := (Time.get_ticks_usec() - debut) / 1000000.0
 		if essai == 0:
 			egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
-		limite = AN_MAX * maxf(1.0, maxf(avant, _etalon()) / ETALON_REFERENCE)
-		duree = d
-		if duree < limite:
+		# Le meilleur des deux essais, chacun rapporté à l'étalon mesuré aussitôt après.
+		var e := _etalon()
+		if essai == 0 or d / e < duree / etalon:
+			duree = d
+			etalon = e
+		if duree < AN_MAX:
 			break
-	verifier(duree < limite, "Un an de jeu en %.2f s pour %.2f s permises (le temps vise une seconde pour toute la partie)" % [duree, limite])
+	var limite := AN_MAX * clampf(etalon / ETALON_REFERENCE, 1.0, ETALON_PLAFOND)
+	verifier(duree < limite, "Un an de jeu en %.2f s pour %.2f s permises, étalon %.3f s (le temps vise une seconde pour toute la partie)" % [duree, limite, etalon])
 
 func test_vue_compagnie() -> void:
 	var p := Partie.new(1)
