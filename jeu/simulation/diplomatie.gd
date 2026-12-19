@@ -20,11 +20,13 @@ extends RefCounted
 #   traites     [[jour, texte]]                les 12 derniers
 #   reponses    {couronne: texte}              dernière réponse reçue à une démarche
 #   joues       {id d'événement: jour}         événements historiques passés
+#   cours       traités, embargos, ligues, ambassades, souvenirs, propositions (diplomatie_cours.gd)
 #   jour        dernier jour traité (0 au départ, le 1er mars 1607)
 
 const Donnees = preload("res://simulation/donnees.gd")
 const Temps = preload("res://simulation/temps.gd")
 const T = preload("res://simulation/diplomatie_textes.gd")
+const Cours = preload("res://simulation/diplomatie_cours.gd")
 
 const COURONNES := ["fra", "esp", "ang", "hol", "por", "sue", "dan"]
 const IA := "ia"
@@ -57,8 +59,16 @@ static func pas(monde) -> void:
 	var e: Dictionary = monde.etat["diplomatie"]
 	var j := floori(Temps.jour(monde))
 	e.jour = int(e.jour)
+	Cours.co(e)
+	Cours.regler_dettes(monde)
 	while e.jour < j:
 		quotidien(e, e.jour + 1)
+		if e.jour % 30 == 0:
+			Cours.mois(monde, _moi())
+			Cours.regler_dettes(monde)
+
+static func _moi() -> Script:
+	return load("res://simulation/diplomatie.gd")
 
 # Refuse une sauvegarde dont l'état de la diplomatie est incomplet.
 static func verifier_donnees(monde) -> String:
@@ -66,7 +76,7 @@ static func verifier_donnees(monde) -> String:
 	if not (e is Dictionary and (e.get("jour") is int or e.get("jour") is float)):
 		return "Sauvegarde sans diplomatie lisible"
 	for k in etat_de_depart():
-		if not e.has(k):
+		if not e.has(k) and k != "cours":   # absente des parties d'avant les traités : refaite au pas
 			return "Sauvegarde sans diplomatie lisible (%s)" % k
 	return ""
 
@@ -135,7 +145,44 @@ static func motifs(e: Dictionary, s: String, o: String) -> Array:
 # Lu par la commande declarer_guerre et par l'écran de diplomatie.
 static func cout_guerre_de(monde, a: String, b: String) -> Dictionary:
 	var e: Dictionary = monde.etat["diplomatie"]
-	return cout_guerre(relation(e, a, b), treve(e, a, b), e.noms_treves.get(cle(a, b), ""), motifs(e, a, b))
+	return cout_guerre(relation(e, a, b), treve(e, a, b), e.noms_treves.get(cle(a, b), ""), motifs_de(monde, a, b))
+
+# Motifs de s contre o avec la carte (deMotifs, bloc 166) : revendications de la
+# table de l'IA (année échue), villes de 1607 à reprendre, motifs du domaine,
+# puis le motif faible d'une frontière commune (villes d'Europe à 350 km au plus).
+static func motifs_de(monde, s: String, o: String) -> Array:
+	var e: Dictionary = monde.etat.diplomatie
+	if not monde.etat.has("carte"):
+		return motifs(e, s, o)
+	var L := []
+	var an := 1607 + floori(e.jour / 360.0)
+	var tenues := _villes_d_europe(monde, o)
+	for r in load(IA_SCRIPT).revendications().get(s, []):
+		if r.f == o and an >= int(r.an) and r.c.any(func(id): return tenues.has(id)):
+			L.append({"fort": true, "texte": T.REVENDICATION % r.n})
+	var perdues := tenues.filter(func(id): return Cours.Carte.lieu(id).get("maitre", "") == s)
+	if not perdues.is_empty():
+		L.append({"fort": true, "texte": T.REPRENDRE % ", ".join(perdues.slice(0, 3).map(func(id): return Cours.Carte.lieu(id).nom))})
+	L.append_array(motifs(e, s, o))
+	if _voisins(monde, s, o, tenues):
+		L.append({"fort": false, "texte": T.FRONTIERE})
+	return L
+
+static func _villes_d_europe(monde, s: String) -> Array:
+	return Cours.Carte.lieux_de(monde, s).filter(func(id):
+		var l := Cours.Carte.lieu(id)
+		return l.get("origine", "") == "lieux" and l.get("genre", "") != "n" \
+			and float(l.lon) > -25.0 and float(l.lon) < 45.0 and float(l.lat) > 34.0 and float(l.lat) < 72.0)
+
+static func _voisins(monde, s: String, o: String, de_o: Array) -> bool:
+	var p: Dictionary = Donnees.lire("puissances").get("puissances", {})
+	var de_s := _villes_d_europe(monde, s)
+	for x in [[de_s, de_o, o], [de_o, de_s, s]]:
+		var cap: String = p.get(x[2], {}).get("capitale", "")
+		for n in x[1]:
+			if n != cap and x[0].any(func(m): return Cours.Carte.distance(m, n) <= 350.0):
+				return true
+	return false
 
 # Pour l'écran Compagnie (contrat de compagnie_table.gd) : faveur auprès de
 # chaque couronne, par nom de pays.
@@ -161,7 +208,7 @@ static func signaler_action(monde, compagnie: String, contre: String) -> void:
 static func etat_de_depart() -> Dictionary:
 	var e := {"relations": {}, "depuis": {}, "treves": {}, "noms_treves": {}, "unions": {}, "guerres": {},
 		"mefiance": {}, "motifs": [], "reputation": {}, "maitres": {}, "delais": {}, "faveur": {},
-		"traites": [], "reponses": {}, "joues": {}, "jour": 0}
+		"traites": [], "reponses": {}, "joues": {}, "jour": 0, "cours": Cours.etat_de_depart()}
 	for p in Donnees.lire("puissances").get("relations", []):
 		if p.etat == "alliance":
 			e.relations[cle(p.a, p.b)] = "allie"
@@ -362,7 +409,7 @@ static func declarer(e: Dictionary, a: String, b: String, motif: String, suivre 
 	if e.unions.has(cle(a, b)):
 		return T.MEME_ROI
 	var k := cle(a, b)
-	_changer(e, a, b, "guerre")
+	_changer(e, a, b, "guerre", liee != "")
 	e.treves.erase(k)
 	e.noms_treves.erase(k)
 	e.guerres[k] = {"par": a, "motif": motif, "debut": e.jour, "liee": liee, "theatre": theatre.duplicate()}
@@ -375,7 +422,24 @@ static func declarer(e: Dictionary, a: String, b: String, motif: String, suivre 
 	for x in amis:
 		if not en_guerre(e, x, a):
 			declarer(e, x, a, T.SECOURIR % T.le(b), false, k)
+	_appels(e, a, b, pa, k)
 	return ""
+
+# Les alliés joués de l'attaqué reçoivent un appel (30 jours pour répondre) ;
+# les membres d'une ligue contre l'agresseur le secourent aussi (bloc 166).
+static func _appels(e: Dictionary, a: String, b: String, pa: String, k: String) -> void:
+	var ligue := Cours.defendre(e, _moi(), a, b)
+	var pb := partenaire(e, b)
+	for x in COURONNES:
+		var pacte: bool = ligue.has(x) and relation(e, x, b) != "allie"
+		if not (relation(e, x, b) == "allie" or pacte) or x in [a, pa, pb] or en_guerre(e, x, a) \
+				or relation(e, x, a) == "allie" or Cours.neutre(e, x, a):
+			continue
+		if joue_par_un_joueur(e, x):
+			Cours.proposer_au_joueur(e, b, x, "appel", a, pacte)
+		elif pacte and not treve(e, x, a) and ennemis(e, x).filter(func(y): return COURONNES.has(y)).is_empty():
+			if declarer(e, x, a, T.SECOURIR % T.le(b), false, k) == "":
+				Cours.souvenir(e, b, x, T.SV_SECOURS, 20, 20, 3600)
 
 # Paix entre a et b : trêve de cinq ans, et paix générale des guerres liées
 # entre couronnes de l'ordinateur (dePaixLiee).
@@ -396,6 +460,92 @@ static func faire_paix(e: Dictionary, a: String, b: String, texte := "") -> void
 			if uni or not (joue_par_un_joueur(e, p[0]) or joue_par_un_joueur(e, p[1])):
 				faire_paix(e, p[0], p[1])
 
+# ---------- paix négociée (bloc 166 : deVilles, deSigner) ----------
+
+const IA_SCRIPT := "res://simulation/ia.gd"
+
+# Villes dont on peut parler entre a et b : celles que l'un tient et que l'autre
+# tenait en 1607, celles qu'il revendique (table de l'IA, année échue) et les
+# buts de guerre de l'IA ; jamais une capitale. [{id, nom, h, o0, taille, pourquoi}]
+static func villes_en_jeu(monde, a: String, b: String) -> Array:
+	var e: Dictionary = monde.etat.diplomatie
+	if not monde.etat.has("carte"):
+		return []
+	var caps := {}
+	var p: Dictionary = Donnees.lire("puissances").get("puissances", {})
+	for s in [a, b]:
+		caps[str(p.get(s, {}).get("capitale", ""))] = true
+	var an := 1607 + floori(e.jour / 360.0)
+	var rev: Dictionary = load(IA_SCRIPT).revendications()
+	var g: Dictionary = monde.etat.get("ia", {}).get("g", {}).get(cle(a, b), {})
+	var L := {}
+	for s in [a, b]:
+		var o: String = b if s == a else a
+		for id in Cours.Carte.lieux_de(monde, o):
+			var l := Cours.Carte.lieu(id)
+			if l.get("maitre", "") == s and not caps.has(id):
+				L[id] = "prise"
+		for r in rev.get(s, []):
+			if r.f == o and an >= int(r.an):
+				for id in r.c:
+					if Cours.Carte.proprietaire(monde, id) == o and not caps.has(id) and not L.has(id):
+						L[id] = "revendication"
+		for id in (g.get("ba", []) if g.get("a", "") == s else g.get("bb", [])):
+			if Cours.Carte.proprietaire(monde, id) == o and not caps.has(id) and not L.has(id):
+				L[id] = "but"
+	var r := []
+	for id in L:
+		var l := Cours.Carte.lieu(id)
+		r.append({"id": id, "nom": l.get("nom", id), "h": Cours.Carte.proprietaire(monde, id), "o0": l.get("maitre", ""),
+			"taille": int(l.get("taille", 0)), "pourquoi": L[id]})
+	r.sort_custom(func(x, y): return x.nom < y.nom)
+	return r
+
+# Entrée de juge_paix pour l'ordinateur s qui reçoit les termes de « de ».
+static func contexte_paix(monde, s: String, de: String, termes: Dictionary) -> Dictionary:
+	var e: Dictionary = monde.etat.diplomatie
+	var k := cle(s, de)
+	var g: Dictionary = e.guerres.get(k, {})
+	var ig: Dictionary = monde.etat.get("ia", {}).get("g", {}).get(k, {})
+	var par: String = g.get("par", de)
+	var autre: String = s if par == de else de
+	var pa := partenaire(e, de)
+	return {"jour": e.jour, "depuis": e.jour - e.depuis.get(k, e.jour),
+		"forces": {s: Cours.force(monde, s), de: Cours.force(monde, de)}, "villes": villes_en_jeu(monde, s, de),
+		"termes": {"c": termes.get("c", {}), "or": termes.get("or", 0)},
+		"guerre": {"a": par, "b": autre, "d0": g.get("debut", e.jour),
+			"ba": ig.get("ba", []) if ig.get("a", par) == par else ig.get("bb", []),
+			"bb": ig.get("bb", []) if ig.get("a", par) == par else ig.get("ba", [])},
+		"ennemis_de_s": ennemis(e, s).filter(func(x): return COURONNES.has(x)), "union": [de, pa] if pa != "" else []}
+
+# Indemnité qu'une couronne peut verser : par centaines, de 0 à 1 000, dans sa caisse.
+static func plafond_indemnite(monde, s: String) -> int:
+	return clampi(floori(Cours.or_de(monde, s) / 100.0) * 100, 0, INDEMNITE_MAX)
+
+# Applique une paix : villes cédées, indemnité versée (bornée par la caisse), trêve.
+# termes {c {ville: couronne qui la reçoit}, or (> 0 : a verse)}. Rend le texte des termes.
+static func signer_paix(monde, a: String, b: String, termes: Dictionary) -> String:
+	var e: Dictionary = monde.etat.diplomatie
+	if not en_guerre(e, a, b):
+		return ""
+	var ok := {}
+	for v in villes_en_jeu(monde, a, b):
+		ok[v.id] = v
+	var morceaux := []
+	var c: Dictionary = termes.get("c", {})
+	for id in c:
+		if ok.has(id) and c[id] in [a, b] and c[id] != ok[id].h and Cours.Carte.ceder(monde, id, c[id]) == "":
+			morceaux.append(T.CEDEE % [ok[id].nom, T.le(c[id])])
+	var gold := int(termes.get("or", 0))
+	if gold != 0:
+		var payeur: String = a if gold > 0 else b
+		var verse := Cours.transfert(monde, payeur, b if gold > 0 else a, absi(gold))
+		if verse:
+			morceaux.append(T.INDEMNITE_VERSEE % [T.le(payeur), verse])
+	var texte := ", ".join(morceaux) if not morceaux.is_empty() else T.CHACUN_GARDE
+	faire_paix(e, a, b, texte)
+	return texte
+
 static func allier(e: Dictionary, a: String, b: String) -> void:
 	_changer(e, a, b, "allie")
 
@@ -403,13 +553,16 @@ static func rompre(e: Dictionary, a: String, b: String) -> void:
 	if relation(e, a, b) == "allie" and not e.unions.has(cle(a, b)):
 		_changer(e, a, b, "paix")
 
-static func _changer(e: Dictionary, a: String, b: String, v: String) -> void:
+static func _changer(e: Dictionary, a: String, b: String, v: String, lie := false) -> void:
 	var k := cle(a, b)
+	var avant := relation(e, a, b)
 	if v == "paix":
 		e.relations.erase(k)
 	else:
 		e.relations[k] = v
 	e.depuis[k] = e.jour
+	if avant != v:
+		Cours.changement(e, _moi(), a, b, v, avant, lie)
 
 static func _noter(e: Dictionary, texte: String) -> void:
 	e.traites.push_front([e.jour, texte])

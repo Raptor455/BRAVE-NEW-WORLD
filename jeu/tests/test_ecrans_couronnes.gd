@@ -109,7 +109,7 @@ func test_mode_couronne_signe_guerre_puis_alliance() -> void:
 	var e := _ouvrir("diplomatie", p)
 	e._ouvrir_cour("esp")
 	verifier(not e.boutons.guerre.disabled and not e.boutons.alliance.disabled, "Actes grisés pour le roi de France")
-	verifier(e.boutons.commerce.disabled and e.boutons.commerce.tooltip_text != "", "Commerce sans raison")
+	verifier(not e.boutons.commerce.disabled and not e.boutons.ambassade.disabled, "Commerce et Ambassade ouverts au roi de France")
 	e._acte("guerre")
 	_signer(e)
 	p.partie.pas()
@@ -131,4 +131,38 @@ func test_mode_couronne_signe_guerre_puis_alliance() -> void:
 	p.partie.pas()
 	e.fermer_detail()
 	egal(e.liste.get_child(7).text.begins_with(e.T.refuse.left(14)), true, "Second envoi dans le mois non refusé : %s" % e.liste.get_child(7).text)
+	e.free()
+
+
+func _textes(e) -> Array:
+	return e.liste.get_children().map(func(n): return n.text)
+
+func test_cours_d_europe_completes() -> void:
+	var p = _pilote("couronne")
+	p.partie.monde.etat.diplomatie.maitres["fra"] = "j1"
+	var e := _ouvrir("diplomatie", p)
+	e._ouvrir_cour("ang")
+	var t := _textes(e)
+	for cle in ["Confiance", "Menace perçue", "Notre réputation", "Forces · nous / eux", "Trêve", "Traité en cours", "Renforts adverses", "Échanges"]:
+		verifier(t.any(func(x): return x.begins_with(cle + " : ")), "Fiche de cour sans « %s »" % cle)
+	e._acte("commerce")
+	t = _textes(e)
+	verifier(t.any(func(x): return x.begins_with("Accord commercial, 12 mois")), "Accord commercial proposé : %s" % [t])
+	verifier(t.any(func(x): return x.begins_with("Décréter un embargo")), "Embargo proposé")
+	e._acte("ambassade")
+	t = _textes(e)
+	verifier(t.any(func(x): return x.begins_with("Envoyer un ambassadeur")), "Ambassade proposée")
+	for n in e.liste.get_children():
+		if n is Button and n.text.begins_with("Envoyer un ambassadeur"):
+			n.pressed.emit()
+	p.partie.pas()
+	verifier(p.partie.monde.etat.diplomatie.cours.ambassades.has("fra>ang"), "Ambassade partie")
+	p.partie.monde.DOMAINES.diplomatie.declarer(p.partie.monde.etat.diplomatie, "fra", "esp", "essai", false)
+	e.fermer_detail()
+	e._ouvrir_cour("esp")
+	e._acte("guerre")
+	t = _textes(e)
+	verifier(t.filter(func(x): return x.contains("la cour accepterait") or x.contains("la cour refuserait")).size() >= 8,
+		"Table des indemnités avec l'avis de la cour : %s" % [t])
+	verifier(t.any(func(x): return x.begins_with("Nous versons 600 or")), "Indemnité jusqu'au plafond du trésor (700 − 60 d'ambassade)")
 	e.free()

@@ -67,9 +67,13 @@ Un membre majeur de la famille, autre que le chef et l'héritier désigné, pour
 - **Pas de références de l'ancien jeu** : rien de comparable n'existait. Le test prouve chaque règle sur des cas écrits à la main et vérifie, sur 2 000 tirages, que la mort du chef reste rare.
 - **Les fils d'abord** (décision de Baptiste, 17 décembre) : dans chaque rang de la succession, l'aîné des fils passe avant l'aînée des filles. Le chef peut quand même désigner une fille.
 - **Un niveau par bâtiment**, cinq bâtiments, comme le verdict « bâtiments de ville » de l'inventaire.
-- **Le temps** compte en jours (le fil T donne le jour du pas). Les tirages quotidiens prennent un réel entre 0 et 1 fourni par `monde.hasard`, jamais le hasard du moteur.
+- **Le temps** compte en jours (le fil T donne le jour du pas). Les tirages quotidiens sont un réel entre 0 et 1 tiré d'un hachage (graine de la maison, jour, membre), jamais le hasard du moteur ; la graine est prise une fois à `monde.hasard` à la fondation (voir Temps 2).
 - **État** : seulement des nombres, des textes, des listes et des dictionnaires ; un bâtiment construit vaut 1.
 
-## Temps 2 (branchement)
+## Temps 2 (branchement, fait)
 
-Quand les domaines compagnie (C) et économie (E) sont branchés : état `monde.etat.camp` par compagnie (`camp`, `famille`), commandes `installer_camp`, `demenager_camp`, `construire`, `designer_heritier`, pas quotidien (chantier, morts, naissances, régence) et hebdomadaire (entretien, pillage, exercice), caisse lue et payée par l'économie, rubrique du camp dans l'écran Compagnie (fil EC).
+`monde.etat.camp[id de compagnie] = {camp, famille, graine}`. La maison naît avec la compagnie (`fonder`, appelé par `Compagnie.creer`) : le chef est le capitaine, à l'âge choisi à la création ; épouse Anne 22 ans, fils Henri 6 ans, frère Charles 25 ans. Chaque jour : chantier, morts (chef : succession, le capitaine de la compagnie change de nom et d'âge, renom, moral et fidélité des officiers baissent), naissances, fin de régence. Chaque semaine (jour multiple de 7) : entretien pris dans la caisse, pillage si la province est disputée (maître du lieu en guerre et armée ennemie à moins de 150 km) et que la compagnie n'y fait pas halte. Les places fortes comptent comme des villes. Après une succession, un officier dont la fidélité tombe à 0 s'en va. Les tirages sont un hachage de (graine, jour, membre) : la graine est tirée une fois du hasard commun, à la fondation (seul décalage pour les autres domaines).
+
+Commandes : `installer_camp`, `demenager_camp` (à la halte de la compagnie, hors des villes), `construire {batiment}`, `designer_heritier {membre}`. Rubrique « Maison » de l'écran Compagnie : famille, héritier, camp, bâtiments, chantier, entretien, et les boutons.
+
+Pas encore branchés : effets du grenier (vivres), de l'infirmerie (blessés guéris), du terrain d'exercice (expérience) et du logis (talents) ; mort en bataille ; dissolution sans héritier (notée au journal seulement).

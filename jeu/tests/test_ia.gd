@@ -128,21 +128,28 @@ func _ordre(m, type: String, joueur: String, donnees: Dictionary) -> String:
 		r.executer(m, c)
 	return refus
 
+func _sully(m) -> String:
+	for id in m.etat.troupes.armees:
+		if m.etat.troupes.armees[id].general == "Sully":
+			return id
+	return ""
+
 func test_confier_et_reprendre() -> void:
 	var m = _monde()
-	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "piller", "region": "caux"}), "Objectif de campagne inconnu")
-	egal(_ordre(m, "confier_mission", "j1", {"armee": 3}), "Commande mal formée")
-	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "seine", "region": "caux"}), "Objectif de campagne inconnu")
-	egal(_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "defendre", "region": "caux"}), "")
-	egal(m.etat.ia.missions.a1.action, "defendre")
-	egal(_ordre(m, "confier_mission", "j2", {"armee": "a1", "action": "reprendre", "region": "caux"}), "Commandement indisponible")
-	egal(_ordre(m, "reprendre_commandement", "j2", {"armee": "a1"}), "Aucune mission à suspendre")
-	egal(_ordre(m, "reprendre_commandement", "j1", {"armee": "a1"}), "")
-	verifier(not m.etat.ia.missions.has("a1"), "la mission reste après reprise")
+	var a := _sully(m)
+	egal(_ordre(m, "confier_mission", "ia:fra", {"armee": a, "action": "piller", "region": "Normandie"}), "Objectif de campagne inconnu")
+	egal(_ordre(m, "confier_mission", "ia:fra", {"armee": 3}), "Commande mal formée")
+	egal(_ordre(m, "confier_mission", "ia:fra", {"armee": a, "action": "defendre", "region": "caux"}), "Objectif de campagne inconnu")
+	egal(_ordre(m, "confier_mission", "ia:fra", {"armee": a, "action": "defendre", "region": "Normandie"}), "")
+	egal(m.etat.ia.missions[a].action, "defendre")
+	egal(_ordre(m, "confier_mission", "ia:esp", {"armee": a, "action": "reprendre", "region": "Normandie"}), "Commandement indisponible")
+	egal(_ordre(m, "reprendre_commandement", "ia:esp", {"armee": a}), "Aucune mission à suspendre")
+	egal(_ordre(m, "reprendre_commandement", "ia:fra", {"armee": a}), "")
+	verifier(not m.etat.ia.missions.has(a), "la mission reste après reprise")
 
 func test_etat_sauvegarde() -> void:
 	var m = _monde()
-	_ordre(m, "confier_mission", "j1", {"armee": "a1", "action": "rouvrir", "region": "caux"})
+	_ordre(m, "confier_mission", "ia:fra", {"armee": _sully(m), "action": "rouvrir", "region": "Normandie"})
 	var copie = Monde.new(7)
 	egal(copie.charger(JSON.parse_string(JSON.stringify(m.vers_dict()))), "")
 	verifier(_pareil(copie.etat.ia, m.etat.ia), "l'état de l'IA ne survit pas à la sauvegarde")
