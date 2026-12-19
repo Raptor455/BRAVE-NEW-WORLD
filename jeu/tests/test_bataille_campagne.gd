@@ -237,3 +237,35 @@ func test_rivalite() -> void:
 		Troupes.armee(p.monde, x[0])["chef"] = gid
 	var m := Bataille.modificateurs(p.monde, a, 0)
 	egal(m.a, 0.952, "Fougueux (+12 %) gêné par un prudent (×0,85) :")
+
+# Difficulté (DIFF.bat de la V250) : la cote du camp du joueur ×1,18 en facile,
+# ×0,88 en difficile ; rien entre ordinateurs ni à plusieurs joueurs.
+func _presque(a: float, b: float, m: String) -> void:
+	verifier(absf(a - b) < 1e-9, "%s %f contre %f" % [m, a, b])
+
+func test_difficulte() -> void:
+	var p := _partie()
+	var a := Troupes.creer_armee(p.monde, "fra", "Essai", "reims", {"mousquet": 2})
+	var e := Troupes.creer_armee(p.monde, "esp", "Essai", "reims", {"tercio": 1})
+	var inst := Bataille.ouvrir(p.monde, [[a], [e]])
+	var p0 := Bataille.chances(p.monde, inst)
+	var Depart = preload("res://simulation/depart.gd")
+	Depart.choisir(p.monde, "facile")
+	_presque(Bataille.chances(p.monde, inst), p0, "Entre ordinateurs, la difficulté ne joue pas :")
+	if not p.monde.etat.has("diplomatie"):
+		p.monde.etat["diplomatie"] = {}
+	if not p.monde.etat.diplomatie.has("maitres"):
+		p.monde.etat.diplomatie["maitres"] = {}
+	p.monde.etat.diplomatie.maitres["fra"] = "j1"
+	var r0 := p0 / (1.0 - p0)
+	var pf := Bataille.chances(p.monde, inst)
+	_presque(pf / (1.0 - pf), r0 * 1.18, "Facile, joueur attaquant : cote ×1,18 :")
+	Depart.choisir(p.monde, "difficile")
+	var pd := Bataille.chances(p.monde, inst)
+	_presque(pd / (1.0 - pd), r0 * 0.88, "Difficile : cote ×0,88 :")
+	p.monde.etat.diplomatie.maitres.erase("fra")
+	p.monde.etat.diplomatie.maitres["esp"] = "j1"
+	pd = Bataille.chances(p.monde, inst)
+	_presque(pd / (1.0 - pd), r0 / 0.88, "Difficile, joueur défenseur : cote de l'attaquant ÷0,88 :")
+	p.monde.etat.diplomatie.maitres["fra"] = "j2"
+	_presque(Bataille.chances(p.monde, inst), p0, "À deux joueurs, la difficulté ne joue pas :")

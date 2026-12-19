@@ -29,6 +29,7 @@ const Carte = preload("res://simulation/carte.gd")
 const Ordres = preload("res://simulation/bataille_ordres.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 const TroupesRegles = preload("res://simulation/troupes_regles.gd")
+const Depart = preload("res://simulation/depart.gd")
 const Generaux = preload("res://simulation/generaux.gd")
 const TextesRepli = preload("res://simulation/bataille_textes.gd")
 
@@ -418,7 +419,38 @@ static func chances(monde, inst: Dictionary) -> float:
 	if bool(inst.get("en_ville", false)):
 		f[1] *= 1.15
 	var s: float = f[0] * f[0] + f[1] * f[1]
-	return 0.5 if s <= 0.0 else f[0] * f[0] / s
+	var p: float = 0.5 if s <= 0.0 else f[0] * f[0] / s
+	var k := facteur_difficulte(monde, inst)
+	if k != 1.0 and p > 0.0 and p < 1.0:
+		var r: float = p / (1.0 - p) * k
+		p = r / (1.0 + r)
+	return p
+
+# Difficulté en bataille (DIFF.bat de la V250, bloc 058) : la cote du camp du
+# joueur est multipliée par 1,18 en facile et 0,88 en difficile, seulement en
+# partie à un joueur. Rend le facteur sur la cote de l'attaquant (camp 0).
+const DIFFICULTE_BATAILLE := {"facile": 1.18, "normal": 1.0, "difficile": 0.88}
+
+static func facteur_difficulte(monde, inst: Dictionary) -> float:
+	var k := float(DIFFICULTE_BATAILLE.get(Depart.difficulte(monde), 1.0))
+	if k == 1.0 or not _un_seul_joueur(monde):
+		return 1.0
+	var ids: Array = inst.get("ids", [[], []])
+	if not Troupes.ordinateur(monde, _camp(monde, ids[0])):
+		return k
+	if not Troupes.ordinateur(monde, _camp(monde, ids[1])):
+		return 1.0 / k
+	return 1.0
+
+static func _un_seul_joueur(monde) -> bool:
+	var j := {}
+	for f in monde.etat.get("compagnie", {}).get("compagnies", {}).values():
+		j[str(f.get("joueur", ""))] = true
+	var m: Dictionary = monde.etat.get("diplomatie", {}).get("maitres", {})
+	for c in m:
+		if str(m[c]) != "ia":
+			j[str(m[c])] = true
+	return j.size() <= 1
 
 # Suites d'une bataille finie : hommes rendus régiment par régiment, moral, repos,
 # repli ou perte du vaincu, entrée au journal (rendue).
