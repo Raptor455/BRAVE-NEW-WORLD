@@ -123,7 +123,7 @@ func test_conseil_du_joueur_contre_pirates() -> void:
 	if rs.is_empty():
 		return
 	verifier(rs[0].init == b, "Les pirates engagent")
-	egal(_ordre(p, "mer_rencontre", "ia:ang", {"rencontre": rs[0].id, "choix": "fuir"}), "", "Ordre de fuir accepté :")
+	egal(_ordre(p, "mer_rencontre", "joueur", {"rencontre": rs[0].id, "choix": "fuir"}), "", "Ordre de fuir accepté :")
 	egal(Combat.rencontres(p.monde).size(), 0, "Rencontre jugée :")
 	verifier(Combat.batailles(p.monde).size() == 1, "Issue notée")
 	verifier(Mer.flottes(p.monde).has(f) or Combat.batailles(p.monde)[0].vainqueur == 0, "Flotte encore là ou battue")
@@ -133,7 +133,7 @@ func test_poursuite_d_une_bande() -> void:
 	var c := _large(p, "sal")
 	var f := _en_mer(p, "ang", {"fregate": 4}, c[0], c[1])
 	var b := _bande(p, "sal", 8, c[0] + 30.0, c[1])
-	egal(_ordre(p, "mer_poursuivre", "ia:ang", {"flotte": f, "cible": b}), "", "Chasse acceptée :")
+	egal(_ordre(p, "mer_poursuivre", "joueur", {"flotte": f, "cible": b}), "", "Chasse acceptée :")
 	egal(Mer.flotte(p.monde, f).poursuite, b, "La flotte poursuit la bande :")
 
 func test_assaut_du_repaire() -> void:
@@ -143,11 +143,11 @@ func test_assaut_du_repaire() -> void:
 	for id in Pirates.bandes(p.monde).keys():
 		Pirates.retirer_bande(p.monde, id)
 	r.connu.erase("ang")
-	verifier(_ordre(p, "mer_assaut", "ia:ang", {"flotte": f}) != "", "Repaire inconnu : refus")
+	verifier(_ordre(p, "mer_assaut", "joueur", {"flotte": f}) != "", "Repaire inconnu : refus")
 	r.connu["ang"] = true
 	var caisse: float = p.monde.DOMAINES["economie"].caisse(p.monde, "ang")
 	var butin: int = r.butin
-	egal(_ordre(p, "mer_assaut", "ia:ang", {"flotte": f}), "", "Assaut accepté :")
+	egal(_ordre(p, "mer_assaut", "joueur", {"flotte": f}), "", "Assaut accepté :")
 	verifier(r.mort, "Seize navires contre une garnison de %d : le repaire brûle" % r.garnison)
 	if r.mort:
 		verifier(p.monde.DOMAINES["economie"].caisse(p.monde, "ang") >= caisse + butin + 40 - 1.0, "Butin du repaire")
