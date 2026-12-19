@@ -12,17 +12,29 @@ const E = {cap: null, notes: []};
 const S = {day: 0, gold: {}, armies: [], own: {}};
 const N = [], NI = {};
 const conseil = ligne('173', 'const conseil30=(()=>{', 445)
-  .replace('return {actif,', 'return {interieur,population,habitants,creer,registre,peuples,actif,');
+  .replace('return {actif,', 'return {interieur,population,habitants,succession,intrigues,indices,faible,creer,registre,peuples,actif,');
 const ev = monde({
-  S, N, NI, E, MP: {role: null}, MONTHS: ['mars'], territoryDirty: false,
+  S, N, NI, E, MP: {role: null}, territoryDirty: false,
   bnwOn: () => true, sidesList: () => PUISSANCES, mpdOn: () => false, isHuman: () => true,
   log: t => E.notes.push(t), ME: () => 'fra', ownerN: i => (N[i] ? N[i].o : 'fra'), capOf: () => E.cap,
   comAmer: n => !!(n && n.amer), popMax: () => 1000, MONDE: true,
-  seasonAt: () => 'Printemps', atWar: () => false, relOf: () => 'paix', iaVilles: () => [],
-  sideName: f => f, cours23: {traite: () => null, souvenir: () => {}},
-}, [ligne('016', 'const AN0='), ligne('016', 'function cal(d)'), conseil]);
+  seasonAt: () => 'Printemps', atWar: (a, b) => (E.guerres || []).includes(b), relOf: (a, b) => (E.allies || []).includes(b) ? 'allie' : 'paix',
+  iaVilles: () => ['x'], sideName: f => f,
+  cours23: {traite: (a, b) => (E.traites || []).includes(b) ? {} : null, souvenir: (a, b, nom, op, foi, duree) => E.souvenirs.push([a, b, nom, op, foi, duree])},
+}, [ligne('016', 'const MONTHS='), ligne('016', 'const AN0='), ligne('016', 'function cal(d)'), conseil]);
 const C = ev('conseil30');
 
+// Un royaume posé par un cas : celui de la puissance au mois 0, puis les changements.
+const CHAMPS = {stabilite: 'paix', autorite: 'pouvoir', regence: 'crise'};
+function royaumePose(p, e) {
+  const x = C.creer(p, 0);
+  for (const [k, v] of Object.entries(e.royaume || {})) x[CHAMPS[k] || k] = Array.isArray(v) ? [...v] : (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+  x.journal = [];
+  return x;
+}
+const vueMaison = x => ({ordres: x.ordres, autorite: x.pouvoir, stabilite: x.paix, legitimite: x.legitimite, regence: x.crise,
+  candidat: x.candidat, alliance: x.alliance, dot: x.dot, mandat: x.mandat, releve: x.releve, complot: x.complot,
+  meneur: x.meneur, treve: x.treve, guerre: x.guerre, enquete: x.enquete, note: x.journal[0]?.texte || ''});
 // Une ville : {id, size, port, i, amer}. z : sa fiche du registre civil.
 function poser(villes) {
   N.length = 0;
@@ -167,6 +179,122 @@ vl('population au double : besoin ×1,2', {mois: 2, z: {pop: 7200, lazaret: 4, s
 vl('population au quart : besoin ×0,8', {z: {pop: 900}});
 vl('fiche d’un autre maître : ignorée', {z: {maitre: 'esp', faim: 4}});
 
+// ---- 5. Succession et régence ----
+const succession = [];
+function su(nom, e) {
+  const p = e.puissance || 'fra', m = e.mois || 0;
+  S.gold = {[p]: e.tresor ?? 300};
+  E.allies = e.allies || []; E.traites = e.traites || []; E.guerres = e.guerres || []; E.souvenirs = [];
+  const x = royaumePose(p, e);
+  C.succession(p, x, m);
+  succession.push({nom, entree: e, attendu: {...vueMaison(x), tresor: S.gold[p], souvenirs: E.souvenirs}});
+}
+su('rien à faire', {mois: 10});
+su('un an avant la relève', {mois: 84});
+su('relève sans candidat : régence', {mois: 96});
+su('ligne directe soutenue', {mois: 96, royaume: {candidat: 'direct', legitimite: 55, ordres: [54, 51, 47]}});
+su('ligne directe à 104 points : régence', {mois: 96, royaume: {candidat: 'direct', legitimite: 50, ordres: [54, 51, 47]}});
+su('branche cadette par la bourgeoisie', {mois: 96, royaume: {candidat: 'cadet', legitimite: 60, ordres: [30, 51, 47]}});
+su('garantie familiale et héritage', {mois: 96, allies: ['esp'], royaume: {candidat: 'direct', legitimite: 40, alliance: 'esp', dot: 75}});
+su('garantie rompue par la guerre', {mois: 50, guerres: ['esp'], allies: ['esp'], royaume: {alliance: 'esp', dot: 75, legitimite: 60}});
+su('garantie tenue par un traité', {mois: 50, traites: ['ang'], royaume: {alliance: 'ang', dot: 75}});
+su('garantie sans alliance ni traité : rompue', {mois: 50, royaume: {alliance: 'ang', dot: 75, legitimite: 10}});
+su('fin de la régence', {mois: 40, royaume: {regence: 40, legitimite: 20}});
+su('régence en cours', {mois: 39, royaume: {regence: 40, legitimite: 20}});
+su('Provinces-Unies : relève tous les quatre ans', {puissance: 'hol', mois: 48, royaume: {candidat: 'cadet', legitimite: 50}});
+su('après une relève réussie, mandat 2', {mois: 180, royaume: {releve: 180, mandat: 2, candidat: 'direct', legitimite: 70}});
+
+// ---- 6. Complot et guerre civile ----
+const intrigues = [];
+function ig(nom, e) {
+  const p = 'fra', m = e.mois || 0;
+  poser(e.villes || []);
+  S.day = 30 * m; S.siege = {}; S.armies = [];
+  for (const v of e.villes || []) {
+    if (v.siege) S.siege[v.id] = 1;
+    if (v.tenue) S.armies.push({side: p, units: [{}], legs: [], at: NI[v.id]});
+  }
+  E.cap = e.capitale != null ? NI[e.capitale] : null;
+  S.own = {}; for (const v of e.villes || []) S.own[v.id] = p;
+  S.gold = {[p]: 300};
+  const x = royaumePose(p, e);
+  S.conseil30 = {v: 1, dernier: -1, pays: {[p]: x}, villes: {}};
+  for (const n of N.filter(Boolean)) S.conseil30.villes[n.id] = fichePosee(n);
+  C.intrigues(p, x, N.filter(Boolean), m);
+  intrigues.push({nom, entree: e, attendu: {...vueMaison(x), perdues: Object.keys(S.own).filter(id => S.own[id] === null)}});
+}
+const trois = [{id: 'a', taille: 1}, {id: 'b', taille: 3}, {id: 'c', taille: 2}, {id: 'd', taille: 2}];
+ig('royaume calme : complot −3', {royaume: {complot: 10}});
+ig('complot ne descend pas sous 0', {royaume: {complot: 2}});
+ig('stabilité basse et ordre faible : +11', {royaume: {complot: 20, stabilite: 30, ordres: [54, 30, 47]}});
+ig('régence, disettes, autorité forte : +11', {royaume: {complot: 50, regence: 9, disettes: 3, autorite: 80}});
+ig('complot franchit 60 : avis', {royaume: {complot: 55, stabilite: 30}});
+ig('complot à 90 : guerre civile', {villes: trois, royaume: {complot: 85, stabilite: 30}});
+ig('guerre civile : villes tenues en dernier', {villes: [{id: 'a', taille: 3, tenue: true}, {id: 'b', taille: 1}, {id: 'c', taille: 2}, {id: 'd', taille: 2, siege: true}, {id: 'e', taille: 3}], capitale: 'e', royaume: {complot: 95, ordres: [20, 51, 47]}});
+ig('complot à 90 pendant la trêve', {mois: 5, villes: trois, royaume: {complot: 95, treve: 8}});
+ig('complot à 90 sans ville', {villes: [], royaume: {complot: 95}});
+ig('guerre : force −12 par ville tenue', {mois: 2, villes: [{id: 'a', taille: 1, tenue: true}, {id: 'b', taille: 1}], royaume: {stabilite: 30, guerre: {ordre: 1, villes: ['a', 'b'], force: 72, fin: 6}}});
+ig('guerre : stabilité 50, −6', {mois: 2, villes: trois, royaume: {stabilite: 55, guerre: {ordre: 1, villes: ['a', 'b'], force: 40, fin: 6}}});
+ig('guerre : aucune ville tenue, stabilité basse, +4', {mois: 2, villes: trois, royaume: {stabilite: 30, guerre: {ordre: 0, villes: ['a', 'b'], force: 60, fin: 6}}});
+ig('guerre : force à zéro, paix et trêve', {mois: 3, villes: [{id: 'a', taille: 1, tenue: true}], royaume: {stabilite: 60, guerre: {ordre: 0, villes: ['a'], force: 10, fin: 6}}});
+ig('guerre : les villes perdues sortent de la liste', {mois: 3, villes: [{id: 'b', taille: 1}], royaume: {stabilite: 30, guerre: {ordre: 0, villes: ['a', 'b'], force: 50, fin: 6}}});
+ig('guerre : échéance, une ville non tenue fait sécession', {mois: 6, villes: [{id: 'a', taille: 1, tenue: true}, {id: 'b', taille: 1}], royaume: {stabilite: 30, autorite: 60, guerre: {ordre: 2, villes: ['a', 'b'], force: 70, fin: 6}}});
+ig('guerre : échéance, toutes tenues', {mois: 6, villes: [{id: 'a', taille: 1, tenue: true}, {id: 'b', taille: 1, tenue: true}], royaume: {stabilite: 30, guerre: {ordre: 2, villes: ['a', 'b'], force: 99, fin: 6}}});
+
+// ---- 7. Renseignements : rumeurs et enquête ----
+const indices = [];
+function ind(nom, e) {
+  const x = royaumePose('fra', e);
+  indices.push({nom, entree: e, attendu: C.indices(x, e.mois || 0)});
+}
+ind('rumeurs, complot 0', {});
+ind('rumeurs, complot 55, mois 7', {mois: 7, royaume: {complot: 55}});
+ind('rumeurs, complot 100, mandat 2', {mois: 3, royaume: {complot: 100, mandat: 2}});
+ind('enquête de moins de trois mois', {mois: 5, royaume: {complot: 70, enquete: {m: 3, ordre: 1, valeur: 64}}});
+ind('enquête trop ancienne', {mois: 6, royaume: {complot: 70, enquete: {m: 3, ordre: 1, valeur: 64}}});
+ind('guerre civile déclarée', {royaume: {guerre: {ordre: 2, villes: [], force: 50, fin: 9}}});
+
+// ---- 8. Actes de la maison et des renseignements ----
+const actesMaison = [];
+function am(nom, page, action, e) {
+  const p = e.puissance || 'fra', m = e.mois || 0, id = e.id || '';
+  S.day = 30 * m; S.gold = {[p]: e.tresor ?? 300};
+  E.allies = e.allies || []; E.traites = []; E.guerres = []; E.souvenirs = [];
+  const x = royaumePose(p, e);
+  if (e.acte_ce_mois) x.actes[page] = m;
+  S.conseil30 = {v: 1, dernier: -1, pays: {[p]: x}, villes: {}};
+  const choix = C.choix(p, x, page, id, m);
+  const k = choix.find(a => a.k === action);
+  const signe = C.decider(p, {page, id, action, m});
+  actesMaison.push({nom, entree: {page, action, ...e}, attendu: {actions: choix.map(a => a.k), nom: k ? k.nom : null,
+    cout: k ? k.cout : null, refus: k ? k.raison : null, signe, tresor: S.gold[p], souvenirs: E.souvenirs, ...vueMaison(x)}});
+}
+am('investir la ligne directe', 'maison', 'direct', {mois: 80});
+am('branche cadette', 'maison', 'cadet', {mois: 80, royaume: {legitimite: 95}});
+am('candidature déjà déclarée', 'maison', 'direct', {royaume: {candidat: 'direct'}});
+am('Provinces-Unies : candidat des villes', 'maison', 'cadet', {puissance: 'hol'});
+am('mariage avec un allié', 'maison', 'noces', {id: 'esp', allies: ['esp']});
+am('pacte de famille hollandais', 'maison', 'noces', {puissance: 'hol', id: 'ang', allies: ['ang']});
+am('famille déjà liée', 'maison', 'noces', {id: 'esp', allies: ['esp'], royaume: {alliance: 'ang'}});
+am('mariage sans alliance : pas proposé', 'maison', 'noces', {id: 'esp'});
+am('recueillir les serments', 'maison', 'serment', {royaume: {legitimite: 95}});
+am('serments à 100 de légitimité', 'maison', 'serment', {royaume: {legitimite: 100}});
+am('serments sans autorité', 'maison', 'serment', {royaume: {autorite: 1}});
+am('négocier la fin de la régence', 'maison', 'regence', {mois: 10, royaume: {regence: 15, legitimite: 30}});
+am('pas de régence : pas proposé', 'maison', 'regence', {});
+am('régence sans le trésor', 'maison', 'regence', {tresor: 49, royaume: {regence: 15}});
+am('un acte déjà signé ce mois', 'maison', 'serment', {mois: 2, acte_ce_mois: true});
+am('recouper les dépêches', 'agents', 'espion', {mois: 4, royaume: {complot: 66, ordres: [54, 30, 47]}});
+am('parlementer avec le meneur', 'agents', 'parler', {id: '1', royaume: {complot: 66, ordres: [54, 30, 47]}});
+am('parlementer avec un autre ordre', 'agents', 'parler', {id: '0', royaume: {complot: 66, ordres: [54, 30, 47]}});
+am('parlementer en guerre civile', 'agents', 'parler', {id: '2', royaume: {ordres: [54, 51, 20], guerre: {ordre: 2, villes: ['a'], force: 20, fin: 9}}});
+am('écarter les bons chefs', 'agents', 'forcer', {id: '1', royaume: {complot: 66, ordres: [54, 30, 47]}});
+am('écarter les mauvais chefs', 'agents', 'forcer', {id: '2', royaume: {complot: 66, ordres: [54, 30, 47]}});
+am('écarter pendant la guerre civile', 'agents', 'forcer', {id: '0', royaume: {guerre: {ordre: 0, villes: [], force: 50, fin: 9}}});
+am('paix générale', 'agents', 'paix', {mois: 7, royaume: {guerre: {ordre: 0, villes: ['a'], force: 50, fin: 9}}});
+am('paix sans le trésor', 'agents', 'paix', {tresor: 79, royaume: {guerre: {ordre: 0, villes: [], force: 50, fin: 9}}});
+am('renseignements sans ordre choisi', 'agents', 'parler', {royaume: {complot: 66}});
+
 publier('royaume', {
   ville_a_la_cloture: regle(['173-gouvernement-1607 : interieur, population'], 'code',
     'Une ville d’Europe à la clôture du mois. ville = {taille 0-3, port, i (rang dans les lieux)}, manque = grains manquants au dernier marché, z = fiche civile (pop, faim 0-6, fievre en mois, secours et lazaret = mois de fin). recrues = réservoir de recrues après la clôture (1 000 au plus, 800 au départ), null s’il n’a pas bougé.', interieur),
@@ -174,6 +302,14 @@ publier('royaume', {
     'Toutes les villes d’une couronne à la clôture, dans l’ordre des lieux : villes en disette ou malades, pertes, et familles qui partent vers le refuge (60 places, 240 dans le refuge désigné).', habitants),
   actes_des_provinces: regle(['173-gouvernement-1607 : choix (rubrique Provinces), decider'], 'code',
     'Actes d’une ville d’Europe : refuge, soupes, lazaret. Trésor 300 sauf mention.', actes),
+  succession: regle(['173-gouvernement-1607 : succession, union'], 'code',
+    'La maison à la clôture du mois : garantie familiale (alliance ou traité, sans guerre), fin de régence, relève du pouvoir (légitimité + appui de la noblesse ou de la bourgeoisie + 12 de garantie ≥ 105). allies, traites, guerres = couronnes liées à la France.', succession),
+  complot_et_guerre_civile: regle(['173-gouvernement-1607 : intrigues, mobilisation, solder, secession'], 'code',
+    'Complot (0 à 100) et guerre civile à la clôture. villes = villes d’Europe dans l’ordre des lieux ; tenue = une armée immobile y stationne. perdues = villes passées à l’indépendance.', intrigues),
+  renseignements: regle(['173-gouvernement-1607 : indices'], 'code',
+    'Ce que le joueur sait du complot : une rumeur bruitée par tranches de 20, une enquête datée de moins de trois mois, ou la guerre déclarée.', indices),
+  actes_de_la_maison: regle(['173-gouvernement-1607 : choix (rubriques Succession et Renseignements), decider'], 'code',
+    'Candidat, mariage, serments, fin de régence ; enquête, parlementer, écarter les chefs, paix générale. id = couronne partenaire ou ordre (0, 1, 2). Trésor 300 sauf mention.', actesMaison),
   ordre_et_production: regle(['173-gouvernement-1607 : ordre, facteurs'], 'code',
     'Points d’ordre public d’une ville (stabilité, faim, fièvre, guerre civile) et facteurs de besoin et de production pour les marchés.', local),
 });

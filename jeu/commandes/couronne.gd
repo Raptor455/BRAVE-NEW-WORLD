@@ -10,4 +10,5 @@ const TYPES := {
 	"signer_acte": preload("res://commandes/couronne/signer_acte.gd"),
 	"decider_marche": preload("res://commandes/couronne/decider_marche.gd"),
 	"acte_de_ville": preload("res://commandes/couronne/acte_de_ville.gd"),
+	"acte_de_la_maison": preload("res://commandes/couronne/acte_de_la_maison.gd"),
 }

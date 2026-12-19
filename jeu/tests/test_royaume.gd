@@ -44,7 +44,12 @@ func _pareil(o, a) -> bool:
 	if a is String or a is bool:
 		return typeof(o) == typeof(a) and o == a
 	if a is Array:
-		return o is Array and o == a
+		if not (o is Array and o.size() == a.size()):
+			return false
+		for i in a.size():
+			if not _pareil(o[i], a[i]):
+				return false
+		return true
 	return (o is int or o is float) and absf(float(o) - a) <= ECART
 
 func _comparer(obtenu: Dictionary, attendu: Dictionary, nom: String) -> void:
@@ -154,3 +159,96 @@ func test_ordre_et_production() -> void:
 			z = f if f.maitre == "fra" else null
 		var ordre := Couronne.ordre_public(x, e.get("guerre_villes", false)) - Provinces.malus_d_ordre(z)
 		_comparer({"ordre": ordre, "facteurs": Provinces.facteurs(z, 1, 30.0 * m)}, c.attendu, c.nom)
+
+# ---- Maison et fronde (couronne_maison.gd) ----
+
+const Maison = preload("res://simulation/couronne_maison.gd")
+
+# Le royaume posé par un cas (royaumePose dans royaume.cjs).
+func _maison(p: String, e: Dictionary) -> Dictionary:
+	var x := Couronne.creer(p, 0)
+	var r: Dictionary = e.get("royaume", {})
+	for k in r:
+		var v = r[k]
+		if v is Array:
+			x[k] = v.map(func(n): return int(n))
+		elif v is Dictionary:
+			x[k] = _entiers(v)
+		elif v is float:
+			x[k] = int(v)
+		else:
+			x[k] = v
+	if x.guerre is Dictionary and not x.guerre.is_empty():
+		x.guerre_civile = true
+	return x
+
+func _entiers(d: Dictionary) -> Dictionary:
+	var r := {}
+	for k in d:
+		r[k] = int(d[k]) if d[k] is float else (d[k].duplicate() if d[k] is Array else d[k])
+	return r
+
+func _vue_maison(x: Dictionary) -> Dictionary:
+	return {"ordres": x.ordres, "autorite": x.autorite, "stabilite": x.stabilite, "legitimite": x.legitimite,
+		"regence": x.regence, "candidat": x.candidat, "alliance": x.alliance, "dot": x.dot, "mandat": x.mandat,
+		"releve": x.releve, "complot": x.complot, "meneur": x.meneur, "treve": x.treve,
+		"guerre": null if x.guerre.is_empty() else x.guerre, "enquete": null if x.enquete.is_empty() else x.enquete}
+
+func test_succession() -> void:
+	for c in _cas("succession"):
+		var e: Dictionary = c.entree
+		var p: String = e.get("puissance", "fra")
+		var x := _maison(p, e)
+		var a: String = x.alliance
+		var tenue: bool = a != "" and not a in e.get("guerres", []) and (a in e.get("allies", []) or a in e.get("traites", []))
+		var r := Maison.succession(x, int(e.get("mois", 0)), p, tenue)
+		var obtenu := _vue_maison(x)
+		obtenu.merge({"note": r.notes[0] if r.notes.size() else "", "tresor": float(e.get("tresor", 300)) + r.or,
+			"souvenirs": r.souvenirs})
+		_comparer(obtenu, c.attendu, c.nom)
+
+func test_complot_et_guerre_civile() -> void:
+	for c in _cas("complot_et_guerre_civile"):
+		var e: Dictionary = c.entree
+		var x := _maison("fra", e)
+		var villes := []
+		var liste: Array = e.get("villes", [])
+		for k in liste.size():
+			var v: Dictionary = liste[k]
+			villes.append({"id": v.id, "taille": int(v.get("taille", 1)), "i": k, "siege": v.get("siege", false),
+				"tenue": v.get("tenue", false), "capitale": v.id == e.get("capitale", "")})
+		var r := Maison.intrigues(x, int(e.get("mois", 0)), villes)
+		var obtenu := _vue_maison(x)
+		obtenu.merge({"note": r.notes[-1] if r.notes.size() else "", "perdues": [r.perdue] if r.perdue != "" else []})
+		_comparer(obtenu, c.attendu, c.nom)
+		egal(x.guerre_civile, not x.guerre.is_empty(), c.nom + " : guerre_civile suit la guerre")
+
+func test_renseignements() -> void:
+	for c in _cas("renseignements"):
+		var e: Dictionary = c.entree
+		_comparer(Maison.indices(_maison("fra", e), int(e.get("mois", 0))), c.attendu, c.nom)
+
+func test_actes_de_la_maison() -> void:
+	for c in _cas("actes_de_la_maison"):
+		var e: Dictionary = c.entree
+		var p: String = e.get("puissance", "fra")
+		var m := int(e.get("mois", 0))
+		var tresor := float(e.get("tresor", 300))
+		var id: String = e.get("id", "")
+		var x := _maison(p, e)
+		if e.get("acte_ce_mois", false):
+			x.actes[e.page] = m
+		var partenaire: bool = id in e.get("allies", [])
+		var liste := Maison.actes(x, e.page, id, m, tresor, p, partenaire)
+		var k := {}
+		for a in liste:
+			if a.action == e.action:
+				k = a
+		var r := Maison.signer(x, e.page, id, e.action, m, tresor, p, partenaire)
+		var apres: Dictionary = r.get("royaume", x)
+		var obtenu := _vue_maison(apres)
+		obtenu.merge({"actions": liste.map(func(a): return a.action), "nom": k.get("nom"), "cout": k.get("cout"),
+			"refus": k.get("refus"), "signe": r.refus == "", "tresor": r.get("tresor", tresor),
+			"souvenirs": r.get("souvenirs", [])})
+		var attendu := _sans(c.attendu, ["note"])
+		_comparer(obtenu, attendu, c.nom)

@@ -272,6 +272,10 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 	var z = monde.etat.get("couronne", {}).get("villes", {}).get(id)
 	if z is Dictionary and z.get("maitre", "") == m:
 		penurie += Provinces.malus_d_ordre(z)
+	# Ville qui refuse l'impôt pendant une guerre civile (couronne_maison.gd) : −20.
+	var g = monde.etat.get("couronne", {}).get("royaumes", {}).get(m, {}).get("guerre", {})
+	if g is Dictionary and id in g.get("villes", []):
+		penurie += 20
 	if penurie:
 		s["penurie"] = penurie
 	if e["conquetes"].has(id):

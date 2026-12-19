@@ -71,7 +71,9 @@ func test_cloture_du_mois() -> void:
 	var b := Couronne.budget(x)
 	egal(p.monde.etat.couronne.budgets.fra, b, "Budget de la couronne :")
 	egal(Economie.comptes(p.monde, "fra").get("entrees", 0.0), 0.0, "Comptes de l'économie clos avant :")
-	egal(Couronne.royaume(p.monde, "fra"), Couronne.cloture("fra", x, 1, Economie.caisse(p.monde, "fra")), "Royaume après la clôture :")
+	var attendu := Couronne.cloture("fra", x, 1, Economie.caisse(p.monde, "fra"))
+	attendu.meneur = Couronne.Maison.faible(attendu)   # la fronde note l'ordre le plus hostile
+	egal(Couronne.royaume(p.monde, "fra"), attendu, "Royaume après la clôture :")
 	var avant := Economie.caisse(p.monde, "fra")
 	_jusqu_a_la_cloture(p)
 	verifier(Economie.caisse(p.monde, "fra") != avant, "Le trésor bouge chaque mois")
