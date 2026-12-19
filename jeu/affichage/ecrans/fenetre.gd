@@ -29,6 +29,10 @@ var onglets: HBoxContainer
 var actes: HBoxContainer
 var liste: VBoxContainer
 var _filet: Control
+var _colonne: VBoxContainer
+var agrandissable := false   # F11 agrandit ou réduit le volet (Couronne, État-major, comme la V250)
+var grand := false
+const GRAND := 1000.0
 var _detail := false
 var _prevues := []     # lignes préparées par montrer_liste(), posées si elles changent
 var _signature := ""
@@ -38,6 +42,7 @@ func _ready() -> void:
 	position = Vector2(0, HAUT)
 	size = Vector2(LARGEUR, 900 - HAUT)
 	var colonne := VBoxContainer.new()
+	_colonne = colonne
 	colonne.position = Vector2(18, 16)
 	colonne.size = Vector2(LARGEUR - 36, size.y - 34)
 	colonne.add_theme_constant_override("separation", 8)
@@ -96,6 +101,20 @@ func _process(dt: float) -> void:
 	if _attente >= 0.5:
 		_attente = 0.0
 		rafraichir()
+
+# F11 sur un volet agrandissable : passe à 1 000 px de large et revient ;
+# ailleurs, F11 garde le plein écran (calque du temps).
+func _unhandled_key_input(e: InputEvent) -> void:
+	if agrandissable and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F11:
+		agrandir(not grand)
+		get_viewport().set_input_as_handled()
+
+func agrandir(oui: bool) -> void:
+	grand = oui
+	var w := GRAND if oui else LARGEUR
+	size.x = w
+	_colonne.size.x = w - 36
+	queue_redraw()
 
 func _input(e: InputEvent) -> void:
 	if _detail and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
