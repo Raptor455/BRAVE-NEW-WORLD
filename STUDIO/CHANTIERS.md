@@ -49,8 +49,8 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
 | T9 · Québec guidé 1608 (parité V250) | `jeu/simulation/quebec.gd`, `jeu/commandes/quebec*`, `test_quebec.gd`, puis `affichage/ecrans/guide.*`, `lecture_quebec.gd`, `textes_quebec.gd`, `calques/96_guide.gd`, mode Québec de `ecrans/depart.gd` ; ajout léger dans `colonisation.gd` (`fonder_poste`, `raison_ici`) | `claude/project-thread-m1xte5` | Claude | en cours |
+| T11 · Finitions de carte et de pions (parité V250) | `calques/48_reperes.gd`, `lecture_reperes.gd`, vision des armées dans `lecture_armees.gd`/`40_armees.gd`, clic droit sur un lieu dans `60_ordres.gd`, chantiers dans `20_villes.gd`/`lecture_lieux.gd`, `test_affichage_reperes.gd` | `claude/project-thread-di1tzg` | Claude | en cours |
 | T12 · Colonies : restes (parité V250) | comptoirs de l'IA (`commerce.gd`), bourg promu lieu (`carte.gd` : lieux nés en cours de partie), forts lus par `marche.gd` et `bataille.gd`, éclaireurs de l'IA (`colonisation_ia.gd`), `test_colonies_restes.gd` | `claude/project-thread-f4673f` | Claude | en relecture |
-| T2 · Registres (F7) et Couronne (F8) (parité V250) | `jeu/affichage/ecrans/couronne.*`, `textes_dossiers.gd`, `registres.gd`, `service.gd` (acte nommer) | `claude/project-thread-xwb2mh` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

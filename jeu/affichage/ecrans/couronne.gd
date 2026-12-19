@@ -30,6 +30,7 @@ var _p := ""          # couronne montrée
 var _avis := ""       # réponse au dernier ordre du livre des régiments
 
 func construire() -> void:
+	agrandissable = true
 	actes.visible = false
 	var rangs := VBoxContainer.new()
 	rangs.add_theme_constant_override("separation", 4)
@@ -50,6 +51,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_LEFT, KEY_RIGHT]:
 		choisir(dossier + (1 if e.keycode == KEY_RIGHT else -1))
 		get_viewport().set_input_as_handled()
+		return
+	super(e)   # F11 : agrandir ou réduire le volet
 
 func montrer_liste() -> void:
 	var m = monde()

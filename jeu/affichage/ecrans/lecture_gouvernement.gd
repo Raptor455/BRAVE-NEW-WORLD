@@ -205,3 +205,87 @@ static func villes_du_royaume(monde, p: String) -> Array:
 			"lon": float(l.lon), "lat": float(l.lat)})
 	liste.sort_custom(func(a, b): return [-a.revenu, a.nom] < [-b.revenu, b.nom])
 	return liste
+
+# ---- Registres du Conseil (V250 : conseil.gd 697-700 et 1342-1360, comptes.gd 63-70) ----
+
+const Commerce = preload("res://simulation/commerce.gd")
+
+# Encaissements du commerce, mois par mois : les mois clos puis le mois en cours.
+static func encaissements(monde, p: String, combien := 6) -> Array:
+	var e: Dictionary = monde.etat.get("commerce", {})
+	var mois: Array = e.get("annee", {}).get(p, []).duplicate()
+	mois.append(float(e.get("recettes", {}).get(p, 0.0)))
+	return mois.slice(-combien).map(func(x): return roundi(float(x)))
+
+# Or que rapporteront les convois en route, à leur arrivée : [[jours d'ici là, or]].
+# Comme commerce.gd (_arriver) : les ventes en Europe au cours du jour, le retour
+# vers une colonie à la marge des produits d'Europe ; canots et caravanes
+# remplissent les stocks sans payer le trésor.
+static func arrivees(monde, p: String) -> Array:
+	var prix := Commerce.marche(monde)
+	var m := Commerce.Donnees.lire("marchandises")
+	var j := Temps.jour(monde)
+	var r := []
+	for c in Commerce.convois(monde):
+		if c.camp != p or not c.genre in ["mer", "flota"]:
+			continue
+		var v := 0.0
+		if c.get("retour", false):
+			v = float(c.cargaison.get("manuf", 0.0)) * float(m.marchandises.manuf.prix) * Commerce.MARGE_PRODUITS
+		else:
+			for g in c.cargaison:
+				v += float(c.cargaison[g]) * (float(prix[g].prix) if prix.has(g) else 0.0)
+		r.append([maxf(0.0, float(c.arrivee) - j), v])
+	return r
+
+# Le même or, cumulé aux relevés de la courbe : [0, J+30, J+60, J+90].
+static func convois_attendus(monde, p: String) -> Array:
+	var r := [0.0, 0.0, 0.0, 0.0]
+	for a in arrivees(monde, p):
+		for k in range(1, 4):
+			if a[0] <= 30.0 * k:
+				r[k] += a[1]
+	return r.map(func(x): return roundi(x))
+
+# La trajectoire du trésor, convois inclus ou non (bascule de la V250).
+static func trajectoire(monde, p: String, avec_convois: bool) -> Dictionary:
+	const Caisse = preload("res://affichage/lecture_caisse.gd")
+	var e := entete(monde, p)
+	var par_jour: float = e.solde / 30.0
+	var t := Caisse.trajectoire(float(e.or), par_jour)
+	var liste := arrivees(monde, p) if avec_convois else []
+	if liste.is_empty():
+		return t
+	var plus := convois_attendus(monde, p)
+	for k in 4:
+		t.points[k] += plus[k]
+	# Jour exact du passage sous zéro, chaque convoi payé à son arrivée.
+	t.sous_zero = -1
+	for d in 91:
+		var caisse: float = float(e.or) + par_jour * d
+		for a in liste:
+			if a[0] <= d:
+				caisse += a[1]
+		if caisse < 0.0:
+			t.sous_zero = d
+			break
+	return t
+
+# Échanges des marchés : [{de, vers, bien, lots, valeur, sens}] du dernier
+# règlement ou du prochain (prévision) ; sens : interieur, entree, sortie.
+static func echanges(monde, p: String, prevision: bool, filtre := "tous") -> Array:
+	var R: Dictionary = projet(monde, p) if prevision else Couronne.marches(monde)
+	var V: Dictionary = R.get("villes", {})
+	var liste := []
+	for l in R.get("liens", []):
+		var a = V.get(l[0])
+		var b = V.get(l[1])
+		if a == null or b == null or (a.side != p and b.side != p):
+			continue
+		var sens := "interieur" if a.side == b.side else ("sortie" if a.side == p else "entree")
+		if filtre != "tous" and filtre != sens:
+			continue
+		liste.append({"de": String(Carte.lieu(l[0]).get("nom", l[0])), "vers": String(Carte.lieu(l[1]).get("nom", l[1])),
+			"bien": int(l[2]), "lots": float(l[3]) / 10.0, "valeur": float(l[3]) * float(l[4]) / 1000.0, "sens": sens})
+	liste.sort_custom(func(x, y): return x.valeur > y.valeur)
+	return liste
