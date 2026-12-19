@@ -15,6 +15,8 @@ const Interface = preload("res://affichage/interface.gd")
 const Atlas = preload("res://atlas_militaire.gd")
 const Geo = preload("res://geographie.gd")
 const T = preload("res://affichage/textes.gd").T
+const Tenues = preload("res://affichage/tenues.gd")
+const Drapeau = preload("res://affichage/drapeau.gd")
 const TM = preload("res://affichage/textes_mer.gd").T
 const OR := Color("e9c184")
 const IVOIRE := Color("fff0cd")
@@ -50,6 +52,13 @@ var _vue := []
 var _temps := 0.0      # horloge des drapeaux et des pas : arrêtée en pause
 var _image := 0
 var _empreinte := 0
+var _teintes: Node2D    # toutes les figurines, celles de l'atelier teintes (tenue_carte.gdshader)
+var _a_teindre := []    # figurines dans l'ordre du dessin : [texture, région, pos, largeur, face, couleur]
+var _rangs := {}        # tenue « veste|bas|galon » -> rang dans la palette (gardé d'un dessin à l'autre)
+var _palette_faite := 0
+var _dessus: Node2D     # losanges, cartouches et marques, au-dessus des figurines teintes
+var _au_dessus := []    # leur dessin, différé
+var toile: CanvasItem = self   # où dessinent _losange, _cartouche, _boite, _pavillon, _marques
 var _vue_lieux := []   # sources de vision des places amies, relues une fois par jour
 var _vue_cle := []
 
@@ -58,6 +67,14 @@ func _ready() -> void:
 	gras.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans"])
 	gras.font_weight = 600
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_teintes = Node2D.new()
+	_teintes.material = ShaderMaterial.new()
+	_teintes.material.shader = preload("res://affichage/tenue_carte.gdshader")
+	_teintes.draw.connect(_dessiner_teintes)
+	add_child(_teintes)
+	_dessus = Node2D.new()
+	_dessus.draw.connect(_dessiner_dessus)
+	add_child(_dessus)
 
 func _process(dt: float) -> void:
 	if terrain == null or pilote == null:
@@ -175,6 +192,11 @@ func clic(position: Vector2, droit: bool) -> bool:
 
 func _draw() -> void:
 	zones_clic.clear()
+	_a_teindre.clear()
+	_au_dessus.clear()
+	if _teintes != null:
+		_teintes.queue_redraw()
+		_dessus.queue_redraw()
 	if terrain == null:
 		return
 	var z: float = terrain.zoom
@@ -219,8 +241,10 @@ func _draw() -> void:
 				_colonne(a, v, s, petite, z)
 				f = s + Vector2(0, -maxf(44.0, 36.0 + 72.0 * petite) - 42.0 * n)
 			var nom: String = a.nom if (a_moi and z >= 0.7) else ""
-			_zone(_losange(f, _drapeau(a), nom, nombre if (a_moi or z >= 0.9) else "", a.id == choisi, a_moi), a)
-			_marques(a, f + Vector2(0, -27))
+			var chiffre: String = nombre if (a_moi or z >= 0.9) else ""
+			_au_dessus.append(func():
+				_zone(_losange(f, _drapeau(a), nom, chiffre, a.id == choisi, a_moi), a)
+				_marques(a, f + Vector2(0, -27)))
 			continue
 		var k := 1.0 if a_moi else 0.85
 		if en_route:
@@ -242,9 +266,17 @@ func _draw() -> void:
 		if r.has_area():
 			obstacles.append(r)
 	for c in cartouches:
-		if c[3] or z >= ZOOM_NOMS:
-			_zone(_cartouche(c[0], c[1], c[2], c[3]), c[1])
-		_marques(c[1], c[0] + Vector2(0, -30))
+		_au_dessus.append(func():
+			if c[3] or z >= ZOOM_NOMS:
+				_zone(_cartouche(c[0], c[1], c[2], c[3]), c[1])
+			_marques(c[1], c[0] + Vector2(0, -30)))
+
+# Losanges, cartouches et marques par-dessus les figurines teintes.
+func _dessiner_dessus() -> void:
+	toile = _dessus
+	for f in _au_dessus:
+		f.call()
+	toile = self
 
 # Hauteur du cartouche au-dessus de l'armée (etat_major.gd, fanion) : plus haut sur
 # une ville au zoom moyen, pour ne pas couvrir sa gravure ; 44 px hors d'un lieu.
@@ -320,7 +352,7 @@ func _boite(r: Rect2, fond: Color, bord: Color, rayon := 4) -> void:
 		st.shadow_size = 6
 		st.shadow_offset = Vector2(0, 2)
 		_styles[cle] = st
-	draw_style_box(_styles[cle], r)
+	toile.draw_style_box(_styles[cle], r)
 
 func _largeur(police: Font, texte: String, corps: int) -> float:
 	return police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x
@@ -347,7 +379,7 @@ func _pavillon(im: Texture2D, pos: Vector2, w: float, t: float) -> void:
 		var b := pos + Vector2(f * w, 0.5 * w * f * (0.09 + 0.105 * sin(phase)))
 		var couleur := Color.WHITE.darkened(0.1 + 0.085 * cos(phase))
 		var u := float(i) / 12.0
-		draw_polygon(PackedVector2Array([a, b, b + h, a + h]), PackedColorArray([teinte, couleur, couleur, teinte]),
+		toile.draw_polygon(PackedVector2Array([a, b, b + h, a + h]), PackedColorArray([teinte, couleur, couleur, teinte]),
 			PackedVector2Array([Vector2(u, 0), Vector2(f, 0), Vector2(f, 1), Vector2(u, 1)]), im)
 		a = b
 		teinte = couleur
@@ -363,14 +395,14 @@ func _losange(f: Vector2, drapeau: Texture2D, nom: String, nombre: String, actif
 	if nombre != "":
 		_boite(Rect2(centre + Vector2(3, -13), Vector2(largeur - 3.0, 26)), NUIT, bord, 3)
 	var coins := PackedVector2Array([centre + Vector2(-23, 0) * k, centre + Vector2(0, -20) * k, centre + Vector2(23, 0) * k, centre + Vector2(0, 20) * k])
-	draw_colored_polygon(coins, Color("204673") if actif else NUIT)
+	toile.draw_colored_polygon(coins, Color("204673") if actif else NUIT)
 	coins.append(coins[0])
-	draw_polyline(coins, bord, 2.0, true)
+	toile.draw_polyline(coins, bord, 2.0, true)
 	_pavillon(drapeau, centre - Vector2(13, 7) * k, 26.0 * k, 0.0)
 	if nom != "":
-		draw_string(titre, centre + Vector2(29, 5), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVOIRE)
+		toile.draw_string(titre, centre + Vector2(29, 5), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVOIRE)
 	if nombre != "":
-		draw_string(gras, centre + Vector2(largeur - chiffres - 9.0, 5), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR if a_moi else IVOIRE)
+		toile.draw_string(gras, centre + Vector2(largeur - chiffres - 9.0, 5), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR if a_moi else IVOIRE)
 	return Rect2(centre - Vector2(23, 20), Vector2(largeur + 23.0 if nombre != "" else 46.0, 40))
 
 # Cartouche bleu nuit : petit drapeau, nom, effectif (etat_major.gd, colonne).
@@ -378,33 +410,33 @@ func _cartouche(f: Vector2, a: Dictionary, nombre: String, a_moi: bool) -> Rect2
 	var w := maxf(150.0, _largeur(titre, a.nom, 17) + _largeur(gras, nombre, 15) + 78.0)
 	var r := Rect2(f - Vector2(w * 0.5, 17), Vector2(w, 34))
 	var bord := OR if (a_moi or a.id == choisi) else CUIVRE
-	draw_colored_polygon([f + Vector2(-9, 16), f + Vector2(9, 16), f + Vector2(0, 25)], bord)
+	toile.draw_colored_polygon([f + Vector2(-9, 16), f + Vector2(9, 16), f + Vector2(0, 25)], bord)
 	_boite(r, NUIT, bord)
-	draw_line(r.position + Vector2(9, 6), r.position + Vector2(9, 29), OR, 1.6, true)
+	toile.draw_line(r.position + Vector2(9, 6), r.position + Vector2(9, 29), OR, 1.6, true)
 	_pavillon(_drapeau(a), r.position + Vector2(10, 7), 32.0, 0.0)
-	draw_string(titre, r.position + Vector2(50, 23), a.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVOIRE)
-	draw_string(gras, Vector2(r.end.x - 12.0 - _largeur(gras, nombre, 15), f.y + 5.0), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR)
+	toile.draw_string(titre, r.position + Vector2(50, 23), a.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVOIRE)
+	toile.draw_string(gras, Vector2(r.end.x - 12.0 - _largeur(gras, nombre, 15), f.y + 5.0), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, OR)
 	return r
 
 # Siège tenu (tour crénelée) ou bataille en cours (sabres croisés), au-dessus de l'armée.
 func _marques(a: Dictionary, p: Vector2) -> void:
 	if not (a.siege or a.bataille):
 		return
-	draw_circle(p, 14.0, Color("7a1f1c") if a.bataille else NUIT, true, -1, true)
-	draw_arc(p, 14.0, 0, TAU, 28, OR, 1.6, true)
+	toile.draw_circle(p, 14.0, Color("7a1f1c") if a.bataille else NUIT, true, -1, true)
+	toile.draw_arc(p, 14.0, 0, TAU, 28, OR, 1.6, true)
 	if a.bataille:
 		for sens in [-1.0, 1.0]:
 			var pointe := p + Vector2(-7.5 * sens, -8.5)
 			var garde := p + Vector2(3.5 * sens, 3.0)
 			var d := (garde - pointe).normalized()
-			draw_line(pointe, garde, IVOIRE, 2.4, true)
-			draw_line(garde - d.orthogonal() * 4.0, garde + d.orthogonal() * 4.0, OR, 2.2, true)
-			draw_line(garde, garde + d * 4.0, OR, 2.6, true)
-			draw_circle(garde + d * 5.0, 1.6, OR, true, -1, true)
+			toile.draw_line(pointe, garde, IVOIRE, 2.4, true)
+			toile.draw_line(garde - d.orthogonal() * 4.0, garde + d.orthogonal() * 4.0, OR, 2.2, true)
+			toile.draw_line(garde, garde + d * 4.0, OR, 2.6, true)
+			toile.draw_circle(garde + d * 5.0, 1.6, OR, true, -1, true)
 	else:
-		draw_rect(Rect2(p + Vector2(-5, -3), Vector2(10, 9)), IVOIRE)
+		toile.draw_rect(Rect2(p + Vector2(-5, -3), Vector2(10, 9)), IVOIRE)
 		for x in [-6, -1, 4]:
-			draw_rect(Rect2(p + Vector2(x, -7), Vector2(3, 4)), IVOIRE)
+			toile.draw_rect(Rect2(p + Vector2(x, -7), Vector2(3, 4)), IVOIRE)
 
 # Planche de figurines de art_militaire/ (17 poses de 160 px, la dernière au repos).
 func _planche(prefixe: String, nom: String) -> Texture2D:
@@ -419,20 +451,60 @@ func _planche(prefixe: String, nom: String) -> Texture2D:
 			_planches[cle] = null
 	return _planches[cle]
 
-func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, largeur: float, face: int, actif := false) -> void:
+func _figurine(a: Dictionary, nom: String, ligne: int, pose: int, pos: Vector2, largeur: float, face: int, actif := false, tenue := {}) -> void:
 	var im := _planche(a.prefixe, nom)
 	draw_set_transform(pos, 0, Vector2(largeur / 80.0, largeur / 80.0 * 0.32))
 	draw_circle(Vector2(3, 2), 19, Color("26170990"), true, -1, true)
 	if actif:
 		# Demi-anneau doré sous chaque rang de l'armée choisie (armees.gd:380).
 		draw_arc(Vector2.ZERO, 18, 0, PI, 12, OR, 2.0, true)
-	draw_set_transform(pos, 0, Vector2(face, 1))
-	if im != null:
-		# Les camps sans planche à eux portent la planche ivoire, teintée à leur couleur.
-		draw_texture_rect_region(im, Rect2(-largeur * 0.5, -largeur * 0.9, largeur, largeur), Rect2(pose * 160, ligne * 160, 160, 160))
-	else:
-		draw_rect(Rect2(-largeur * 0.12, -largeur * 0.5, largeur * 0.24, largeur * 0.5), a.fond)
 	draw_set_transform(Vector2.ZERO)
+	# Les figurines passent toutes par le nœud des tenues, dans l'ordre du tri, pour que les
+	# régiments de l'atelier (teints) et les autres se recouvrent comme sur le terrain.
+	var region := Rect2(pose * 160, ligne * 160, 160, 160)
+	var teinte := Tenues.empilee("carte-" + nom) if not tenue.is_empty() else null
+	if teinte != null:
+		var cle := "%s|%s|%s" % [tenue.veste, tenue.bas, tenue.passement]
+		if not _rangs.has(cle) and _rangs.size() < 255:
+			_rangs[cle] = _rangs.size()
+		_a_teindre.append([teinte, region, pos, largeur, face, Color(int(_rangs.get(cle, 0)) / 255.0, 0, 0, 1)])
+	elif im != null:
+		# Les camps sans planche à eux portent la planche ivoire, teintée à leur couleur.
+		_a_teindre.append([im, region, pos, largeur, face, Color.WHITE])
+	else:
+		draw_set_transform(pos, 0, Vector2(face, 1))
+		draw_rect(Rect2(-largeur * 0.12, -largeur * 0.5, largeur * 0.24, largeur * 0.5), a.fond)
+		draw_set_transform(Vector2.ZERO)
+
+func _tenue(a: Dictionary, i: int) -> Dictionary:
+	var t: Array = a.get("tenues", [])
+	return t[i] if i < t.size() else {}
+
+# Drapeau porté en tête : celui du premier régiment de l'atelier (V250, armees.gd:383),
+# sinon l'enseigne du camp.
+func _enseigne(a: Dictionary) -> Texture2D:
+	var t: Dictionary = a.get("enseigne", {})
+	var tex: Texture2D = Drapeau.texture(t) if not t.is_empty() else null
+	return tex if tex != null else _drapeau(a)
+
+# Figurines teintes, sur le nœud des tenues (palette refaite si les tenues changent).
+func _dessiner_teintes() -> void:
+	if _a_teindre.is_empty():
+		return
+	if _rangs.size() != _palette_faite:
+		_palette_faite = _rangs.size()
+		var liste := []
+		liste.resize(_rangs.size())
+		for c in _rangs:
+			var p: PackedStringArray = c.split("|")
+			liste[_rangs[c]] = {"veste": p[0], "bas": p[1], "passement": p[2]}
+		_teintes.material.set_shader_parameter("palette", Tenues.palette(liste))
+		_teintes.material.set_shader_parameter("tenues", float(liste.size()))
+	for f in _a_teindre:
+		var largeur: float = f[3]
+		_teintes.draw_set_transform(f[2], 0, Vector2(f[4], 1))
+		_teintes.draw_texture_rect_region(f[0], Rect2(-largeur * 0.5, -largeur * 0.9, largeur, largeur), f[1], f[5])
+	_teintes.draw_set_transform(Vector2.ZERO)
 
 # Colonne en marche : les rangs suivent la trace de la tête (armees.gd, colonne).
 func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -> void:
@@ -477,17 +549,19 @@ func _colonne(a: Dictionary, v: Dictionary, tete: Vector2, e: float, z: float) -
 		for l in n:
 			var decalage := (l - (n - 1) * 0.5) * (38.0 if cheval else 20.0) * e
 			var pos := p + decalage * Vector2(-face * (0.66 + 0.38 * absf(direction.y)), 0.72 * absf(direction.x) + 0.12)
-			rangs.append([pos, a.rangs[i], (i + l) % 4, (int(_temps * (18 if cheval else 12)) + i * 3 + l) % 16, face])
+			rangs.append([pos, a.rangs[i], (i + l) % 4, (int(_temps * (18 if cheval else 12)) + i * 3 + l) % 16, face, _tenue(a, i)])
 		avance += (67.0 if cheval else 48.0) * e
 	rangs.sort_custom(func(x, y): return x[0].y < y[0].y)
 	for r in rangs:
-		_figurine(a, r[1], r[2], r[3], r[0], 80.0 * e, r[4], a.id == choisi)
+		_figurine(a, r[1], r[2], r[3], r[0], 80.0 * e, r[4], a.id == choisi, r[5])
 	if a_moi or z < ZOOM_NOMS:
 		_zone(Rect2(tete - Vector2(40, 76) * e, Vector2(80, 84) * e), a)
 	if z >= 2.5:
 		var haut := tete + Vector2(23, -72) * e
-		draw_line(haut, tete + Vector2(23, -4) * e, OR, 2, true)
-		_pavillon(_drapeau(a), haut, 50.0 * e, _temps)
+		var drapeau := _enseigne(a)
+		_au_dessus.append(func():
+			toile.draw_line(haut, tete + Vector2(23, -4) * e, OR, 2, true)
+			_pavillon(drapeau, haut, 50.0 * e, _temps))
 
 # À l'arrêt dans un lieu : la hampe et son drapeau, un cavalier, deux ou trois
 # fantassins, aux portes, à droite ou à gauche selon la place libre pour ne masquer
@@ -517,17 +591,19 @@ func _garde(a: Dictionary, s: Vector2, f: Vector2, e: float, z: float, obstacles
 		draw_circle(Vector2.ZERO, 39, Color("39241477"), true, -1, true)
 		draw_set_transform(Vector2.ZERO)
 	var hampe := ancre + Vector2(-14 * sens, -80) * e
-	draw_line(hampe, hampe + Vector2(0, 80) * e, Color("392315"), 3.0, true)
-	draw_line(hampe, hampe + Vector2(0, 80) * e, OR, 1.0, true)
-	draw_circle(hampe, 2.5, OR, true, -1, true)
-	_pavillon(_drapeau(a), hampe + Vector2(-42 if sens < 0 else 0, 3) * e, 46.0 * e, _temps)
-	var monte: Array = a.rangs.filter(func(r): return r in ["cuirassiers", "legers"])
-	var pied: Array = a.rangs.filter(func(r): return not r in ["cuirassiers", "legers"])
+	var drapeau := _enseigne(a)
+	_au_dessus.append(func():   # au-dessus des figurines, sous les cartouches posés ensuite
+		toile.draw_line(hampe, hampe + Vector2(0, 80) * e, Color("392315"), 3.0, true)
+		toile.draw_line(hampe, hampe + Vector2(0, 80) * e, OR, 1.0, true)
+		toile.draw_circle(hampe, 2.5, OR, true, -1, true)
+		_pavillon(drapeau, hampe + Vector2(-42 if sens < 0 else 0, 3) * e, 46.0 * e, _temps))
+	var monte := range(a.rangs.size()).filter(func(i): return a.rangs[i] in ["cuirassiers", "legers"])
+	var pied := range(a.rangs.size()).filter(func(i): return not a.rangs[i] in ["cuirassiers", "legers"])
 	if not monte.is_empty():
-		_figurine(a, monte[0], 0, 0, ancre + Vector2(6 * sens, 0) * e, 80.0 * e, sens)
+		_figurine(a, a.rangs[monte[0]], 0, 0, ancre + Vector2(6 * sens, 0) * e, 80.0 * e, sens, false, _tenue(a, monte[0]))
 	if not pied.is_empty():
 		for i in (3 if z >= 9.0 else 2):
-			_figurine(a, pied[0], 0, 0, ancre + Vector2((-22 + 17 * i) * sens, 5 + 3 * i) * e, 65.0 * e, sens)
+			_figurine(a, a.rangs[pied[0]], 0, 0, ancre + Vector2((-22 + 17 * i) * sens, 5 + 3 * i) * e, 65.0 * e, sens, false, _tenue(a, pied[0]))
 	_zone(Rect2(ancre + Vector2(-39, -83) * e, Vector2(82, 98) * e), a)
 	return place
 

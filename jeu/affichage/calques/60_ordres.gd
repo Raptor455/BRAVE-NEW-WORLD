@@ -206,6 +206,9 @@ func ouvrir_revue(id: String) -> void:
 		scene.ecran.relire()
 
 func agir(nom: String) -> void:
+	if nom == "atelier":
+		scene.ouvrir_ecran("atelier")
+		return
 	var id := choisi()
 	if id == "":
 		return
@@ -341,7 +344,7 @@ func _process(_dt: float) -> void:
 	panneau.visible = not is_instance_valid(scene.ecran)
 	panneau.montrer(liste, id, projet, {"suivre": suivre, "avertissement": avertissement, "forcee": id != "" and Ordres.forcee(monde, id),
 		"pause": pilote.horloge.en_pause, "chantier": chantier_ici(id), "capitale": Lecture.lieu(vers_capitale(id)).get("nom", "") if id != "" else "",
-		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
+		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne, "atelier": pilote.mode != "compagnie"})
 	var vu := vue + [id, _survol, projet]
 	if vu != _vu:
 		_vu = vu

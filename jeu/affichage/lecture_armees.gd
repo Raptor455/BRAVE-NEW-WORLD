@@ -6,6 +6,7 @@ extends RefCounted
 const Lecture = preload("res://affichage/lecture.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Atelier = preload("res://simulation/atelier.gd")
 const Ambiance = preload("res://affichage/lecture_ambiance.gd")
 
 # Planches de figurines (art_militaire/) : préfixe par couronne, ivoire pour les autres camps.
@@ -16,7 +17,8 @@ const RANGS_MAX := 40         # comme l'ancien jeu : 3 rangs de loin, 6 de près
 
 # Armées de campagne et compagnies, celles du joueur en dernier (dessinées par-dessus) :
 # les pions de Lecture, plus { marche, vers (prochain point de route), lieu (id, "" en route),
-# taille (de la ville où elle se tient), rangs [planche…], prefixe, siege, bataille, compagnie (une compagnie libre, pas
+# taille (de la ville où elle se tient), rangs [planche…], tenues [tenue de l'atelier ou {}, alignées sur rangs],
+# enseigne (tenue du premier régiment sur modèle, ou {}), prefixe, siege, bataille, compagnie (une compagnie libre, pas
 # celle du joueur : pastille « C »), recrue (sous contrat avec le camp du joueur) }.
 static func armees(monde, camp_du_joueur := "") -> Array:
 	var compagnies := Lecture.compagnies(monde)
@@ -33,7 +35,10 @@ static func armees(monde, camp_du_joueur := "") -> Array:
 		p.vers = Lecture.depuis_km(etapes[0].x, etapes[0].y) if p.marche else p.p
 		p.lieu = Lecture.Marche.lieu(monde, p.id) if p.genre == "armee" else ""
 		p.taille = maxi(0, int(Carte.lieu(p.lieu).get("taille", 0))) if p.lieu != "" else 0
-		p.rangs = rangs(Lecture.Troupes.armee(monde, p.id).get("regiments", [])) if p.genre == "armee" else ["infanterie"]
+		var regs: Array = Lecture.Troupes.armee(monde, p.id).get("regiments", []) if p.genre == "armee" else []
+		p.rangs = rangs(regs) if p.genre == "armee" else ["infanterie"]
+		p.tenues = tenues(monde, regs)
+		p.enseigne = enseigne(monde, regs)
 		p.prefixe = PREFIXES.get(p.camp, "emp-")
 		var s: Dictionary = Lecture.Sieges.siege(monde, p.lieu) if p.lieu != "" else {}
 		p.siege = str(s.get("camp", "")) == p.camp
@@ -85,17 +90,33 @@ static func vues(liste: Array, amis: Array, sources: Array) -> Array:
 # Ordre de marche d'une armée : la cavalerie en tête, puis les gens de pied,
 # une planche par régiment, RANGS_MAX au plus.
 static func rangs(regiments: Array) -> Array:
+	var r := _ordre(regiments).map(func(x): return x[0])
+	return r if not r.is_empty() else ["infanterie"]
+
+# [planche, régiment] dans l'ordre de marche.
+static func _ordre(regiments: Array) -> Array:
 	var tete := []
 	var pied := []
 	for u in regiments:
 		var type := str(u.get("type", ""))
 		var planche: String = "piquiers" if type in ["piquiers", "tercio"] else str(PLANCHES.get(Regles.type_de(type).get("genre", "infanterie"), ""))
 		if planche in ["cuirassiers", "legers"]:
-			tete.append(planche)
+			tete.append([planche, u])
 		elif planche != "":
-			pied.append(planche)
-	var r := (tete + pied).slice(0, RANGS_MAX)
-	return r if not r.is_empty() else ["infanterie"]
+			pied.append([planche, u])
+	return (tete + pied).slice(0, RANGS_MAX)
+
+# Tenue de l'atelier de chaque rang ({} : celle de la couronne), alignée sur rangs().
+static func tenues(monde, regiments: Array) -> Array:
+	return _ordre(regiments).map(func(x): return Atelier.tenue_du_regiment(monde, x[1]))
+
+# Enseigne portée en tête de colonne : celle du premier régiment levé sur modèle, ou {}.
+static func enseigne(monde, regiments: Array) -> Dictionary:
+	for x in _ordre(regiments):
+		var t := Atelier.tenue_du_regiment(monde, x[1])
+		if not t.is_empty():
+			return t
+	return {}
 
 # Flottes : celles de Lecture, plus « charge » (des troupes à bord, navire ventru).
 static func flottes(monde) -> Array:
