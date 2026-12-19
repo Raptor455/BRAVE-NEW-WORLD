@@ -24,6 +24,7 @@ const Exploration = preload("res://simulation/exploration.gd")
 const Mer = preload("res://simulation/mer.gd")
 const Couronne = preload("res://simulation/couronne.gd")
 const Depart = preload("res://simulation/depart.gd")
+const Atlantique = preload("res://simulation/atlantique.gd")
 
 const CAMP := "fra"
 const D0 := 482            # 3 juillet 1608 (jour 0 = 1er mars 1607)
@@ -32,6 +33,10 @@ const MAL := 675           # mal de terre, janvier-février 1609
 const FAIM := 705          # les Innus affamés, février 1609
 const PRINTEMPS := 720     # 1er mars 1609
 const HOMMES := 28
+# Les compagnons forment un régiment d'explorateurs (40 hommes pleins, dissous sous 4) :
+# les 8 survivants de l'hiver le plus dur le gardent, à l'échelle historique (la V250
+# multipliait par 30 pour échapper à la dissolution).
+const TYPE := "explorateurs"
 const QUEBEC := "quebec"
 const BEAUPRE := [-71.1, 46.95]   # côte de Beaupré (V250 : -70.85, 47.05, en eau sur la grille de main)
 const ARRIVEE_KM := 5.0    # Champlain est arrivé à moins de 5 km de Beaupré
@@ -80,11 +85,13 @@ static func _e(monde) -> Dictionary:
 		monde.etat["quebec"] = {}
 	return monde.etat["quebec"]
 
-static func actif(monde) -> bool:
-	return bool(_e(monde).get("actif", false))
-
+# Lecture sans écriture (une sauvegarde d'avant ce domaine n'a pas la clé).
 static func etat(monde) -> Dictionary:
-	return _e(monde)
+	var e = monde.etat.get("quebec", {})
+	return e if e is Dictionary else {}
+
+static func actif(monde) -> bool:
+	return bool(etat(monde).get("actif", false))
 
 static func _noter(monde, texte: String) -> void:
 	var a: Array = _e(monde).get_or_add("avis", [])
@@ -95,11 +102,16 @@ static func _noter(monde, texte: String) -> void:
 # ---- Lectures ----
 
 static func champlain(monde) -> String:
-	var id := str(_e(monde).get("armee", ""))
+	var id := str(etat(monde).get("armee", ""))
 	return id if not Troupes.armee(monde, id).is_empty() else ""
 
+# Les compagnons : les explorateurs de Champlain (une levée qui le rejoint n'en fait pas partie).
 static func compagnons(monde) -> int:
-	return roundi(Troupes.effectif(monde, champlain(monde)))
+	var h := 0.0
+	for u in Troupes.armee(monde, champlain(monde)).get("regiments", []):
+		if u.type == TYPE:
+			h += float(u.hommes)
+	return roundi(h)
 
 static func beaupre() -> Array:
 	return Carte.km(BEAUPRE[0], BEAUPRE[1])
@@ -108,7 +120,7 @@ static func beaupre() -> Array:
 # (sans l'Habitation elle-même), du plus ancien au plus récent.
 static func villages(monde) -> Array:
 	var q := Carte.lieu(QUEBEC)
-	var e := _e(monde)
+	var e := etat(monde)
 	var r := []
 	var et := Colonisation.etablissements(monde)
 	var ids := et.keys()
@@ -124,7 +136,7 @@ static func villages(monde) -> Array:
 static func traite(monde) -> String:
 	var nations = monde.DOMAINES["nations"]
 	for f in NATIONS:
-		for clause in ["cadeaux", "commerce", "alliance"]:
+		for clause in nations.CLAUSES:
 			if nations.traite(monde, f, CAMP, clause):
 				return f
 	return ""
@@ -153,7 +165,7 @@ static func en_route(monde) -> bool:
 static func raison_fonder(monde) -> String:
 	if not actif(monde):
 		return TEXTES.refus_guide
-	if int(_e(monde).etape) != 1:
+	if int(etat(monde).get("etape", 0)) != 1:
 		return TEXTES.refus_etape
 	var a := champlain(monde)
 	if a == "":
@@ -197,6 +209,7 @@ static func mettre_en_place(monde, joueur: String) -> void:
 	var v := Colonisation.etablissement(monde, hab)
 	v.pop = float(HOMMES)
 	v.palier = Colonisation.Regles.palier(v.pop)
+	v.grain = 2.0 * ceili(v.pop / 25.0)
 	Colonisation.avis(monde).pop_back()
 	# Champlain : l'armée de Port-Royal passe à Québec, vingt-huit compagnons.
 	var a := ""
@@ -208,10 +221,10 @@ static func mettre_en_place(monde, joueur: String) -> void:
 			a = id
 			break
 	if a == "":
-		a = Troupes.creer_armee(monde, CAMP, "Champlain", QUEBEC, {"cfranche": 1})
+		a = Troupes.creer_armee(monde, CAMP, "Champlain", QUEBEC, {TYPE: 1})
 	var t: Dictionary = Troupes.armee(monde, a)
 	t.lieu = QUEBEC
-	t.regiments = [{"type": "cfranche", "hommes": float(HOMMES)}]
+	t.regiments = [{"type": TYPE, "hommes": float(HOMMES)}]
 	monde.etat["marche"].armees.erase(a)
 	monde.etat["marche"].en_route.erase(a)
 	monde.etat.get("ravitaillement", {}).get("armees", {}).erase(a)
@@ -284,6 +297,8 @@ static func pas(monde) -> void:
 		_noter(monde, TEXTES.glaces_sans if e.cv and not e.liv else TEXTES.glaces)
 	if d >= MAL and not e.sc:
 		_mal_de_terre(monde)
+	if d >= PRINTEMPS and int(e.inn) == 1:
+		repondre_aux_innus(monde, false)   # sans réponse au printemps : les Innus sont repartis
 	if d >= FAIM and not e.inn:
 		if _grenier_garni(monde) == "" or not monde.etat["nations"].get("attitude", {}).has("inn"):
 			repondre_aux_innus(monde, false)
@@ -297,9 +312,11 @@ static func _rangs(monde) -> void:
 	var a := champlain(monde)
 	if a == "":
 		return
-	var h := float(_e(monde).h)
+	var reste := float(_e(monde).h)
 	for u in Troupes.armee(monde, a).regiments:
-		u.hommes = minf(float(u.hommes), h)
+		if u.type == TYPE:
+			u.hommes = minf(float(u.hommes), reste)
+			reste -= float(u.hommes)
 
 # Le mal de terre (scorbut) : vingt des vingt-huit hommes sont morts cet hiver-là.
 # Des vivres frais venus de France en sauvent la moitié.
@@ -317,14 +334,12 @@ static func _suivre_convoi(monde) -> void:
 	var e := _e(monde)
 	var en_mer := false
 	for c in monde.DOMAINES["commerce"].convois(monde):
-		var charte = c.get("charte", {})
-		if c.get("camp", "") == CAMP and c.get("vers", "") == QUEBEC and charte is Dictionary \
-				and str(charte.get("k", "")) == "secours":
+		if c.get("camp", "") == CAMP and c.get("vers", "") == QUEBEC and c.get("charte", {}) is Dictionary:
 			en_mer = true
 	if en_mer and not e.cv:
 		e.cv = floori(Temps.jour(monde))
 	if e.convoi and not en_mer and not e.liv:
-		var nom := str(Carte.lieu(QUEBEC).nom) + " · "
+		var nom := (Atlantique.TEXTES.livre % [str(Carte.lieu(QUEBEC).nom), ""]).strip_edges()
 		var av: Array = monde.DOMAINES["commerce"].avis(monde, CAMP)
 		for i in range(av.size() - 1, -1, -1):
 			var t := str(av[i].get("texte", ""))

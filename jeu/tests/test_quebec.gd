@@ -133,3 +133,27 @@ func test_sauvegarde() -> void:
 	q.jouer(Temps.PAS_PAR_JOUR * 5)
 	egal(Quebec.etat(q.monde), Quebec.etat(p.monde), "Même état du guide :")
 	egal(q.monde.vers_dict(), p.monde.vers_dict(), "Même monde :")
+
+# Une levée qui rejoint Champlain à Québec ne compte pas parmi les compagnons et n'est pas rognée.
+func test_levee_a_quebec() -> void:
+	var p := _partie()
+	var m = p.monde
+	var a := Quebec.champlain(m)
+	Troupes.armee(m, a).regiments.append({"type": "cfranche", "hommes": 100.0})
+	m.etat.temps.jour = float(Quebec.MAL) - 1.0 / Temps.PAS_PAR_JOUR
+	p.pas()
+	egal(Quebec.compagnons(m), 8, "Compagnons seuls :")
+	verifier(float(Troupes.armee(m, a).regiments[1].hommes) >= 100.0, "Levée intacte")
+
+# Les Innus laissés sans réponse au printemps repartent (refus, −8).
+func test_innus_sans_reponse() -> void:
+	var p := _partie()
+	var m = p.monde
+	var v := Colonisation.fonder_poste(m, "fra", Quebec.beaupre()[0], Quebec.beaupre()[1], "Beaupré")
+	Colonisation.etablissement(m, v).grain = 10.0
+	m.etat.temps.jour = float(Quebec.FAIM) - 1.0 / Temps.PAS_PAR_JOUR
+	p.pas()
+	egal(int(Quebec.etat(m).inn), 1, "Question posée :")
+	m.etat.temps.jour = float(Quebec.PRINTEMPS) - 1.0 / Temps.PAS_PAR_JOUR
+	p.pas()
+	egal(int(Quebec.etat(m).inn), 3, "Repartis sans réponse :")
