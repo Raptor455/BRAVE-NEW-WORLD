@@ -15,7 +15,7 @@ extends RefCounted
 # et entre à son heure par le bord qui fait face à sa position réelle, en
 # colonnes de quatre régiments, puis marche 220 m vers le champ.
 #   b.attente : [{camp, t, x, y, dx, dy, armee, nom, regs: [{type, hommes, k, mod}]}]
-#   b.entres  : [[armée, [carrés], rang, type]] régiments entrés, que bataille.gd
+#   b.entres  : [[armée, [carrés], rang, type, modèle]] régiments entrés, que bataille.gd
 #               reporte dans inst.regs
 
 const R = preload("res://simulation/bataille_regles.gd")
@@ -194,7 +194,7 @@ static func _arrive(b: Dictionary, r: Dictionary) -> void:
 			if rg.has("leg"):
 				u["leg"] = rg.leg.duplicate()     # régiment légendaire : surnom et étendard
 			u.ordre = R.ordre_marche(u.x - float(r.dx) * 220.0, u.y - float(r.dy) * 220.0, ang)
-		b.entres.append([String(r.armee), carres, int(rg.k), String(rg.type)])
+		b.entres.append([String(r.armee), carres, int(rg.k), String(rg.type), str(rg.get("modele", ""))])
 		tous.append_array(carres)
 	var g: Dictionary = r.get("general", {})
 	if not g.is_empty():

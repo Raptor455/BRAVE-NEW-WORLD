@@ -120,6 +120,10 @@ func test_panneau() -> void:
 	p.cliquer(p.cle_sous(r.get_center()))
 	p.cliquer("confirmer")
 	egal(recu, [e.liste[0].id, "confirmer"], "Signaux :")
+	verifier(not p.zones.has("atelier"), "Pas d'atelier sans la couronne")
+	p.montrer(e.liste, "", {}, {"atelier": true})
+	p.cliquer(p.cle_sous(p.zones["atelier"].get_center()))
+	egal(recu.back(), "atelier", "« + Régiment · T » ouvre l'atelier :")
 	p.free()
 
 func test_point_libre() -> void:

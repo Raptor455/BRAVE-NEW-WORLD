@@ -10,6 +10,8 @@ const Commerce = preload("res://simulation/commerce.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Donnees = preload("res://simulation/donnees.gd")
+const LP = preload("res://affichage/lecture_pirates.gd")
+const TM = preload("res://affichage/textes_mer_combat.gd").T
 
 func construire() -> void:
 	onglets.visible = false
@@ -49,6 +51,7 @@ func montrer_liste() -> void:
 		_convois(camp)
 	else:
 		_routes("")
+	_pirates(camp)
 
 func _produits(camp: String) -> void:
 	intertitre(TC.produits)
@@ -163,6 +166,16 @@ func _envoyer(type: String, d: Dictionary) -> void:
 	if pilote != null:
 		pilote.envoyer(type, d)
 	fermer_detail()
+
+# Pirates et corsaires (bloc 132) : état de chaque groupe, clic pour voir sur la carte.
+func _pirates(camp: String) -> void:
+	intertitre(TM.pirates_titre)
+	for g in LP.groupes(monde(), camp):
+		var ligne: String = TM.voir % [g.nom, g.etat]
+		if g.p == null:
+			ajouter(ligne)
+		else:
+			ajouter([ligne, TM.voir_aide, _voir.bind(g.p)])
 
 # Centre la carte (outils de carte) sans fermer l'écran.
 func _voir(p: Vector2) -> void:

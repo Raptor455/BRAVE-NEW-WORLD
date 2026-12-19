@@ -61,6 +61,7 @@ var regs := []        # régiments du camp suivi (LectureBataille.regiments)
 var selection := []   # régiments choisis (numéro « reg »)
 var survol_reg := -1  # régiment sous la souris, des deux camps
 var _regs := [[], []]
+var tenues := {}       # premier carré d'un régiment de l'atelier -> sa tenue (drapeau)
 var _sol: Texture2D
 var panneau: Panneau
 var cmd: Commande
@@ -181,6 +182,7 @@ func _lire() -> void:
 			_apres[int(u.id)] = [float(u.x), float(u.y), float(u.ang)]
 		_cadrer(b)
 		_regs = [LectureBataille.regiments(_inst, 0), LectureBataille.regiments(_inst, 1)]
+		tenues = LectureBataille.tenues(m, _inst)
 		regs = _regs[notre]
 	if _sol == null:
 		_sol = Dessin.sol(hash(cle))
@@ -427,11 +429,12 @@ func _draw() -> void:
 		if not u.deroute and (not enseignes.has(reg) or pa[0].y < enseignes[reg][0].y):
 			enseignes[reg] = [pa[0], int(u.camp), u.get("leg", {})]
 	if d >= 9.0:
-		for e in enseignes.values():
+		for reg in enseignes:
+			var e: Array = enseignes[reg]
 			if not e[2].is_empty():
 				# l'étendard d'un régiment légendaire : ses couleurs et son surnom (bloc 019)
 				var cl: Array = Legendes.COULEURS[int(e[2].c) % Legendes.COULEURS.size()]
-				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d * 1.5, Color(cl[0]), Color(cl[1]))
+				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d * 1.5, Color(cl[0]), Color(cl[1]), tenues.get(reg, {}))
 				var police := get_theme_default_font()
 				var nom := str(e[2].n)
 				var l := police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
@@ -439,7 +442,7 @@ func _draw() -> void:
 				draw_rect(Rect2(pn - Vector2(4, 12), Vector2(l + 8, 16)), Color(CUIR, 0.7))
 				draw_string(police, pn, nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e8c46a"))
 			else:
-				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1])
+				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1], tenues.get(reg, {}))
 	for f in b.fumee:
 		var vie := maxf(float(f.vie), 0.01)
 		var op := clampf(float(f.a) * (1.0 - float(f.t) / vie), 0.0, 1.0) * 0.45

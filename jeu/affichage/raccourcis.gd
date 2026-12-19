@@ -23,7 +23,7 @@ const ENTREES := {
 	"journal": ["Journal", "U", "ecran", "journal", "« Journal et buts »"],
 	"vivres": ["Vivres", "X", "ecran", "vivres", "« Gouvernement et marchés »"],
 	"compagnies": ["Compagnies", "C", "scene", "compagnies", ""],
-	"atelier": ["Atelier", "T", "ecran", "atelier", "« État-major »"],
+	"atelier": ["Atelier", "T", "ecran", "atelier", "« Carrière du capitaine »"],
 	"missions": ["Missions", "W", "scene", "missions", ""],
 	"atlas": ["Atlas", "J", "ecran", "atlas", "« Carte vivante »"],
 	"etapes": ["Étapes", "E", "outil", "etapes", ""],
@@ -72,6 +72,8 @@ static func disponible(cle: String, mode: String) -> bool:
 	var e := entree(cle)
 	if cle == "compagnies":   # Contrats en capitaine, compagnies libres en couronne
 		return mode == "compagnie" or ResourceLoader.exists("res://affichage/ecrans/compagnies.tscn")
+	if cle == "atelier" and mode == "compagnie":
+		return false   # T du capitaine : sa carrière (FE-123), pas l'atelier de la couronne
 	return e[2] != "ecran" or ResourceLoader.exists(chemin(cle, mode))
 
 static func aide(cle: String, mode: String) -> String:

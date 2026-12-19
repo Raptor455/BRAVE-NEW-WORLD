@@ -307,7 +307,7 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 			if u.has("leg"):
 				for i in carres:
 					b.carres[i]["leg"] = u.leg
-			inst.regs.append([u.armee, carres, u.k, p.type])
+			inst.regs.append([u.armee, carres, u.k, p.type, u.modele])   # modèle de l'atelier : son drapeau en bataille
 			inst.engages[camp] += p.hommes
 	inst["p"] = chances(monde, inst)    # chances au départ (victoire contre toute attente)
 	if b.terrain.has("murs"):
@@ -354,7 +354,7 @@ static func _regiments_de(monde, inst: Dictionary, aid: String, camp: int) -> Ar
 	var lieu := String(inst.get("lieu", ""))
 	var etranger := lieu != "" and Troupes.maitre(monde, lieu) != cs
 	for k in rg.size():
-		r.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k,
+		r.append({"type": rg[k]["type"], "hommes": float(rg[k]["hommes"]), "armee": aid, "k": k, "modele": str(rg[k].get("modele", "")),
 			"mod": _mod_regiment(monde, mod, rg[k], cs, camp == 1, etranger)})
 		if Legendes.legendaire(rg[k]):
 			r.back()["leg"] = {"n": Legendes.surnom(rg[k]), "c": int(rg[k].lg.leg.c)}

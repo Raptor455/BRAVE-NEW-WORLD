@@ -25,6 +25,11 @@ static func rang(xp: float) -> String:
 
 # Fiche d'une flotte au conseil : {nom, navires, allure, amiral, equipages, troupes}.
 static func fiche(monde, id: String) -> Dictionary:
+	if Combat.Pirates.est_bande(id):
+		var b: Dictionary = Combat._p(monde, id)
+		return {"nom": b.nom, "navires": navires_texte({"sloop": int(b.n)}),
+			"allure": T.km_jour % roundi(Combat.allure(monde, id)), "amiral": "", "equipages": "", "troupes": false,
+			"camp": "pirates"}
 	var f := Mer.flotte(monde, id)
 	var am: Dictionary = f.get("amiral", {})
 	var q := String(am.get("qualite", ""))
@@ -38,20 +43,20 @@ static func conseil(monde, camp: String) -> Dictionary:
 	if camp == "":
 		return {}
 	for r in Combat.rencontres(monde):
-		var fa := Mer.flotte(monde, r.a)
-		var fb := Mer.flotte(monde, r.b)
+		var fa := Combat._p(monde, r.a)
+		var fb := Combat._p(monde, r.b)
 		if fa.is_empty() or fb.is_empty() or (fa.camp != camp and fb.camp != camp):
 			continue
 		var moi: String = r.a if fa.camp == camp else r.b
 		var eux: String = r.b if moi == r.a else r.a
 		var init: bool = r.init == moi
-		var fm := Mer.flotte(monde, moi)
+		var fm := Combat._p(monde, moi)
 		var tempete := false
 		for s in Mer.tempetes(monde):
 			if pow(fm.x - s.x, 2) + pow(fm.y - s.y, 2) < pow(s.rayon + 20.0, 2):
 				tempete = true
-		var intro: String = T.intro_moi % [fm.nom, Mer.flotte(monde, eux).nom, r.zone] if init \
-			else T.intro_eux % [Mer.flotte(monde, eux).nom, fm.nom, r.zone]
+		var intro: String = T.intro_moi % [fm.nom, Combat._p(monde, eux).nom, r.zone] if init \
+			else T.intro_eux % [Combat._p(monde, eux).nom, fm.nom, r.zone]
 		return {"id": r.id, "moi": fiche(monde, moi), "eux": fiche(monde, eux), "intro": intro, "init": init,
 			"tempete": tempete, "rapport": R.rapport(Combat._force(monde, moi), Combat._force(monde, eux)),
 			"ma_fuite": roundi(Combat.chance_derobade(monde, moi, eux) * 100.0),
@@ -86,7 +91,7 @@ static func poursuites(monde, camp: String) -> Array:
 		var f := Mer.flotte(monde, id)
 		if f.camp != camp or String(f.get("poursuite", "")) == "":
 			continue
-		var c := Mer.flotte(monde, f.poursuite)
+		var c := Combat._p(monde, f.poursuite)
 		if not c.is_empty():
 			r.append({"de": Lecture.depuis_km(f.x, f.y), "vers": Lecture.depuis_km(c.x, c.y)})
 	return r

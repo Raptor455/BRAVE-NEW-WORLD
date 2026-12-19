@@ -1,6 +1,7 @@
 extends RefCounted
 
-# Donner la chasse à une flotte ennemie en mer : {flotte, cible} ; cible "" met fin à la poursuite.
+# Donner la chasse à une flotte ennemie ou à une bande de pirates en mer : {flotte, cible} ;
+# cible "" met fin à la poursuite.
 
 const Mer = preload("res://simulation/mer.gd")
 const Combat = preload("res://simulation/mer_combat.gd")
@@ -13,7 +14,7 @@ static func refus(monde, c):
 	if r != "" or d.cible == "":
 		return r
 	var f := Mer.flotte(monde, d.flotte)
-	var g := Mer.flotte(monde, d.cible)
+	var g := Combat._p(monde, d.cible)
 	if g.is_empty():
 		return Mer.TEXTES.inconnue
 	if not Combat.hostiles(monde, f.camp, g.camp):
@@ -28,4 +29,4 @@ static func executer(monde, c) -> void:
 	if c.donnees.cible == "":
 		f.chemin = []
 	else:
-		Mer._avis(monde, f.camp, Combat.TEXTES.chasse % [f.nom, Mer.flotte(monde, c.donnees.cible).nom])
+		Mer._avis(monde, f.camp, Combat.TEXTES.chasse % [f.nom, Combat._p(monde, c.donnees.cible).nom])
