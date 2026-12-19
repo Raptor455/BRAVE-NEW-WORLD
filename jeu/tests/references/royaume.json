@@ -50,35 +50,10 @@
     {"nom":"fiche d’un autre maître : repart de la taille","entree":{"villes":[{"id":"a","taille":1,"z":{"maitre":"esp","pop":900,"faim":3,"fievre":1}},{"id":"b","taille":2}]},"attendu":{"flux":0,"pertes":0,"malades":0,"disettes":1,"accueil":"","note":"","villes":{"a":{"pop":900,"faim":1,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":20,"rupture":0,"statut":"direct","maitre":"fra"},"b":{"pop":9800,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":20,"rupture":0,"statut":"direct","maitre":"fra"}}}}
    ]
   },
-  "outre_mer": {
-   "origine": ["173-gouvernement-1607 : outremer, secession"],
-   "mode": "code",
-   "note": "Une ville d’Amérique à la clôture. fourni = jour de la dernière livraison de biens européens (absente : jamais). À 85 de contestation, soulèvement ; trois mois plus tard, sécession sauf siège ou capitale.",
-   "cas": [
-    {"nom":"ville ravitaillée : contestation −2, croissance","entree":{"mois":3,"fourni":80,"z":{"liberte":30}},"attendu":{"pop":3614,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":28,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"pas d’arrivage, contestation basse : +1","entree":{"mois":1,"z":{"liberte":40}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":41,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"pas d’arrivage, contestation haute : stable","entree":{"mois":1,"z":{"liberte":60}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":60,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"arrivage trop ancien (45 jours)","entree":{"mois":2,"fourni":15,"z":{"liberte":40}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":41,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"compagnie à privilège : +5","entree":{"mois":1,"fourni":20,"z":{"statut":"compagnie","liberte":40}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":43,"rupture":0,"statut":"compagnie","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"assemblée : −4 et croissance","entree":{"mois":3,"z":{"statut":"assemblee","liberte":40}},"attendu":{"pop":3614,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":37,"rupture":0,"statut":"assemblee","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"foire franche : −4","entree":{"mois":2,"z":{"liberte":50,"foire":4}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":47,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"siège : +4","entree":{"mois":1,"siege":true,"z":{"liberte":30}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":35,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"régence et stabilité basse : +2 un mois sur trois","entree":{"mois":2,"stabilite":30,"regence":9,"z":{"liberte":52}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":55,"rupture":0,"statut":"direct","maitre":"fra","stabilite":30,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"guerre civile, autre mois : rien de plus","entree":{"mois":3,"stabilite":30,"guerre_civile":true,"z":{"liberte":52}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":53,"rupture":0,"statut":"direct","maitre":"fra","stabilite":30,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"gouverneur et calme : retour −1","entree":{"mois":1,"fourni":20,"z":{"liberte":70}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":67,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"soulèvement à 85","entree":{"mois":5,"z":{"liberte":84,"statut":"compagnie"}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":89,"rupture":8,"statut":"compagnie","maitre":"fra","stabilite":62,"choc":0,"note":"Soulèvement à q ! Trois mois pour négocier avant la sécession.","perdue":false,"armees":2}},
-    {"nom":"révolte apaisée sous 70","entree":{"mois":6,"fourni":170,"z":{"liberte":71,"rupture":8,"foire":9}},"attendu":{"pop":3578,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":64,"rupture":0,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"q reprend ses expéditions.","perdue":false,"armees":2}},
-    {"nom":"sécession à l’échéance","entree":{"mois":8,"z":{"liberte":90,"rupture":8}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":89,"rupture":8,"statut":"direct","maitre":null,"stabilite":58,"choc":11,"note":"q proclame son indépendance. Le trésor et la garnison perdent la place.","perdue":true,"armees":1}},
-    {"nom":"sécession : le choc ne revient pas avant trois mois","entree":{"mois":8,"choc":10,"z":{"liberte":90,"rupture":8}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":89,"rupture":8,"statut":"direct","maitre":null,"stabilite":62,"choc":10,"note":"q proclame son indépendance. Le trésor et la garnison perdent la place.","perdue":true,"armees":1}},
-    {"nom":"échéance pendant un siège : pas de sécession","entree":{"mois":8,"siege":true,"z":{"liberte":90,"rupture":8}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":93,"rupture":8,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"la capitale ne fait pas sécession","entree":{"mois":8,"capitale":true,"z":{"liberte":90,"rupture":8}},"attendu":{"pop":3600,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":89,"rupture":8,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}},
-    {"nom":"ville en rupture : les habitants partent","entree":{"mois":9,"z":{"liberte":95,"rupture":12,"pop":4000}},"attendu":{"pop":3960,"faim":0,"fievre":0,"entrees":0,"sorties":0,"deces":0,"liberte":94,"rupture":12,"statut":"direct","maitre":"fra","stabilite":62,"choc":0,"note":"","perdue":false,"armees":2}}
-   ]
-  },
   "actes_des_provinces": {
-   "origine": ["173-gouvernement-1607 : choix (rubriques Provinces et Outre-mer), decider"],
+   "origine": ["173-gouvernement-1607 : choix (rubrique Provinces), decider"],
    "mode": "code",
-   "note": "Actes d’une ville : refuge, soupes, lazaret (Europe) ; institution, foire franche, amnistie (Amérique). Trésor 300 sauf mention.",
+   "note": "Actes d’une ville d’Europe : refuge, soupes, lazaret. Trésor 300 sauf mention.",
    "cas": [
     {"nom":"ouvrir un refuge","entree":{"page":"province","action":"accueil","mois":2},"attendu":{"actions":["accueil","ble","soins"],"cout":12,"refus":"","signe":true,"tresor":288,"accueil":"a","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
     {"nom":"refuge déjà désigné","entree":{"page":"province","action":"accueil","accueil":"a"},"attendu":{"actions":["accueil","ble","soins"],"cout":12,"refus":"Refuge désigné.","signe":false,"tresor":300,"accueil":"a","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
@@ -91,37 +66,24 @@
     {"nom":"lazaret : dîme des hospices","entree":{"page":"province","action":"soins","lois":[0,1,0]},"attendu":{"actions":["accueil","ble","soins"],"cout":12,"refus":"","signe":true,"tresor":288,"accueil":"","autorite":62,"secours":0,"lazaret":3,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
     {"nom":"lazaret déjà ouvert","entree":{"page":"province","action":"soins","mois":2,"z":{"lazaret":3}},"attendu":{"actions":["accueil","ble","soins"],"cout":24,"refus":"Lazaret en service.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":3,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
     {"nom":"lazaret sans le trésor","entree":{"page":"province","action":"soins","tresor":23},"attendu":{"actions":["accueil","ble","soins"],"cout":24,"refus":"Trésor insuffisant.","signe":false,"tresor":23,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"un acte déjà signé ce mois","entree":{"page":"province","action":"ble","mois":1,"acte_ce_mois":true},"attendu":{"actions":["accueil","ble","soins"],"cout":18,"refus":"Un acte déjà signé ce mois dans cette rubrique.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"confier à une assemblée","entree":{"page":"colonie","action":"assemblee","mois":3,"z":{"liberte":60}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":24,"refus":"","signe":true,"tresor":276,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"assemblee","liberte":38,"rupture":0,"foire":0}},
-    {"nom":"compagnie à privilège","entree":{"page":"colonie","action":"compagnie"},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":10,"refus":"","signe":true,"tresor":290,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"compagnie","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"revenir au gouverneur","entree":{"page":"colonie","action":"direct","z":{"statut":"compagnie"}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":10,"refus":"","signe":true,"tresor":290,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"institution actuelle","entree":{"page":"colonie","action":"direct"},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":10,"refus":"Institution actuelle.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"foire franche","entree":{"page":"colonie","action":"foire","mois":5,"z":{"liberte":50}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":25,"refus":"","signe":true,"tresor":275,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":38,"rupture":0,"foire":8}},
-    {"nom":"foire en cours","entree":{"page":"colonie","action":"foire","mois":5,"z":{"foire":7}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":25,"refus":"Foire en cours.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":7}},
-    {"nom":"amnistie pendant un soulèvement","entree":{"page":"colonie","action":"amnistie","mois":6,"z":{"liberte":88,"rupture":8}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":45,"refus":"","signe":true,"tresor":255,"accueil":"","autorite":57,"secours":0,"lazaret":0,"statut":"assemblee","liberte":40,"rupture":0,"foire":0}},
-    {"nom":"amnistie sans soulèvement","entree":{"page":"colonie","action":"amnistie"},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":45,"refus":"Aucun soulèvement.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}},
-    {"nom":"amnistie sans le trésor","entree":{"page":"colonie","action":"amnistie","tresor":44,"z":{"rupture":8,"liberte":90}},"attendu":{"actions":["direct","assemblee","compagnie","foire","amnistie"],"cout":45,"refus":"Trésor insuffisant.","signe":false,"tresor":44,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":90,"rupture":8,"foire":0}},
-    {"nom":"page colonie pour une ville d’Europe","entree":{"page":"colonie","action":"foire","ville":{"amerique":false}},"attendu":{"actions":[],"cout":null,"refus":null,"signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}}
+    {"nom":"un acte déjà signé ce mois","entree":{"page":"province","action":"ble","mois":1,"acte_ce_mois":true},"attendu":{"actions":["accueil","ble","soins"],"cout":18,"refus":"Un acte déjà signé ce mois dans cette rubrique.","signe":false,"tresor":300,"accueil":"","autorite":62,"secours":0,"lazaret":0,"statut":"direct","liberte":20,"rupture":0,"foire":0}}
    ]
   },
   "ordre_et_production": {
-   "origine": ["173-gouvernement-1607 : ordre, facteurs, part"],
+   "origine": ["173-gouvernement-1607 : ordre, facteurs"],
    "mode": "code",
-   "note": "Points d’ordre public d’une ville (stabilité, faim, fièvre, soulèvement, guerre civile), facteurs de besoin et de production pour les marchés, part exportable outre-mer.",
+   "note": "Points d’ordre public d’une ville (stabilité, faim, fièvre, guerre civile) et facteurs de besoin et de production pour les marchés.",
    "cas": [
-    {"nom":"ville sans fiche, stabilité 62","entree":{},"attendu":{"ordre":0,"part":1,"facteurs":null}},
-    {"nom":"stabilité 95 : +7","entree":{"stabilite":95},"attendu":{"ordre":7,"part":1,"facteurs":null}},
-    {"nom":"stabilité 0 : −10 (borne)","entree":{"stabilite":0},"attendu":{"ordre":-10,"part":1,"facteurs":null}},
-    {"nom":"faim 2 : −5","entree":{"z":{"faim":2}},"attendu":{"ordre":-5,"part":1,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
-    {"nom":"faim 1 : rien","entree":{"z":{"faim":1}},"attendu":{"ordre":0,"part":1,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
-    {"nom":"fièvre : −4, production −18 %","entree":{"z":{"fievre":2}},"attendu":{"ordre":-4,"part":1,"facteurs":{"besoin":1,"production":0.738,"aide":true}}},
-    {"nom":"rupture : −15, rien n’est exporté","entree":{"amerique":true,"z":{"rupture":9,"liberte":90}},"attendu":{"ordre":-15,"part":0,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
-    {"nom":"ville tenue par la guerre civile : −20","entree":{"guerre_villes":true},"attendu":{"ordre":-20,"part":1,"facteurs":null}},
-    {"nom":"population au double : besoin ×1,2","entree":{"mois":2,"z":{"pop":7200,"lazaret":4,"secours":2}},"attendu":{"ordre":0,"part":1,"facteurs":{"besoin":1.2,"production":0.9900000000000001,"aide":true}}},
-    {"nom":"population au quart : besoin ×0,8","entree":{"z":{"pop":900}},"attendu":{"ordre":0,"part":1,"facteurs":{"besoin":0.8,"production":0.81,"aide":true}}},
-    {"nom":"assemblée : part ×0,8","entree":{"amerique":true,"z":{"statut":"assemblee"}},"attendu":{"ordre":0,"part":0.8,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
-    {"nom":"compagnie et foire : part ×1,2 ×1,15","entree":{"mois":3,"amerique":true,"z":{"statut":"compagnie","foire":3}},"attendu":{"ordre":0,"part":1.38,"facteurs":{"besoin":1,"production":1,"aide":false}}},
-    {"nom":"fiche d’un autre maître : ignorée","entree":{"z":{"maitre":"esp","faim":4}},"attendu":{"ordre":0,"part":1,"facteurs":null}}
+    {"nom":"ville sans fiche, stabilité 62","entree":{},"attendu":{"ordre":0,"facteurs":null}},
+    {"nom":"stabilité 95 : +7","entree":{"stabilite":95},"attendu":{"ordre":7,"facteurs":null}},
+    {"nom":"stabilité 0 : −10 (borne)","entree":{"stabilite":0},"attendu":{"ordre":-10,"facteurs":null}},
+    {"nom":"faim 2 : −5","entree":{"z":{"faim":2}},"attendu":{"ordre":-5,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
+    {"nom":"faim 1 : rien","entree":{"z":{"faim":1}},"attendu":{"ordre":0,"facteurs":{"besoin":1,"production":0.9,"aide":true}}},
+    {"nom":"fièvre : −4, production −18 %","entree":{"z":{"fievre":2}},"attendu":{"ordre":-4,"facteurs":{"besoin":1,"production":0.738,"aide":true}}},
+    {"nom":"ville tenue par la guerre civile : −20","entree":{"guerre_villes":true},"attendu":{"ordre":-20,"facteurs":null}},
+    {"nom":"population au double : besoin ×1,2","entree":{"mois":2,"z":{"pop":7200,"lazaret":4,"secours":2}},"attendu":{"ordre":0,"facteurs":{"besoin":1.2,"production":0.9900000000000001,"aide":true}}},
+    {"nom":"population au quart : besoin ×0,8","entree":{"z":{"pop":900}},"attendu":{"ordre":0,"facteurs":{"besoin":0.8,"production":0.81,"aide":true}}},
+    {"nom":"fiche d’un autre maître : ignorée","entree":{"z":{"maitre":"esp","faim":4}},"attendu":{"ordre":0,"facteurs":null}}
    ]
   }
  }

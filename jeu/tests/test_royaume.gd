@@ -1,6 +1,6 @@
 extends "res://tests/cas.gd"
 
-# Habitants des provinces et outre-mer (couronne_provinces.gd) contre les cas de
+# Habitants des provinces (couronne_provinces.gd) contre les cas de
 # référence de l'ancien jeu : jeu/tests/references/royaume.json
 # (node outils/regles/royaume.cjs). Une ville part de la fiche neuve de sa taille.
 
@@ -53,9 +53,17 @@ func _comparer(obtenu: Dictionary, attendu: Dictionary, nom: String) -> void:
 
 func _vue(z: Dictionary) -> Dictionary:
 	var v := {}
-	for k in ["pop", "faim", "fievre", "entrees", "sorties", "deces", "liberte", "rupture", "statut", "maitre"]:
+	for k in ["pop", "faim", "fievre", "entrees", "sorties", "deces", "maitre"]:
 		v[k] = z[k]
 	return v
+
+# Les champs d'outre-mer de la fiche de l'ancien jeu (liberte, statut…) sont tenus par
+# possessions.gd : on ne les compare pas ici.
+func _sans(d: Dictionary, cles: Array) -> Dictionary:
+	var r := d.duplicate()
+	for k in cles:
+		r.erase(k)
+	return r
 
 func _recrues(n: int):
 	return null if n == 0 else clampi(RECRUES_DEPART + n, 0, RECRUES_MAX)
@@ -70,7 +78,7 @@ func test_ville_a_la_cloture() -> void:
 			"manque": e.get("manque", false) or e.get("siege", false)}, int(e.get("mois", 0)))
 		var obtenu := _vue(z)
 		obtenu.merge({"trouble": r.trouble, "recrues": _recrues(r.recrues)})
-		_comparer(obtenu, c.attendu, c.nom)
+		_comparer(obtenu, _sans(c.attendu, ["liberte", "rupture", "statut"]), c.nom)
 
 func _villes(liste: Array) -> Array:
 	var villes := []
@@ -80,6 +88,12 @@ func _villes(liste: Array) -> Array:
 			"manque": v.get("manque", false) or v.get("siege", false), "siege": v.get("siege", false),
 			"amerique": v.get("amerique", false), "maitre": "fra"})
 	return villes
+
+func _sans_outre_mer(a: Dictionary) -> Dictionary:
+	var r := a.duplicate(true)
+	for id in r.villes:
+		r.villes[id] = _sans(r.villes[id], ["liberte", "rupture", "statut"])
+	return r
 
 func test_habitants_des_provinces() -> void:
 	for c in _cas("habitants_des_provinces"):
@@ -96,29 +110,8 @@ func test_habitants_des_provinces() -> void:
 		for id in r.villes:
 			villes[id] = _vue(r.villes[id])
 		_comparer({"flux": x.flux, "pertes": x.pertes, "malades": x.malades, "disettes": x.disettes,
-			"accueil": x.accueil, "note": r.note, "villes": villes}, c.attendu, c.nom)
+			"accueil": x.accueil, "note": r.note, "villes": villes}, _sans_outre_mer(c.attendu), c.nom)
 		egal(fiches, avant, c.nom + " : le registre d'entrée n'est pas modifié")
-
-func test_outre_mer() -> void:
-	for c in _cas("outre_mer"):
-		var e: Dictionary = c.entree
-		var m := int(e.get("mois", 0))
-		var x := Couronne.creer("fra", 0)
-		if e.has("stabilite"):
-			x.stabilite = int(e.stabilite)
-		x.regence = int(e.get("regence", 0))
-		x.guerre_civile = e.get("guerre_civile", false)
-		x["choc"] = int(e.get("choc", 0))
-		var fiches := {"q": _fiche(1, e.get("z"))}
-		var v := {"id": "q", "taille": 1, "i": 4, "fourni": float(e.get("fourni", -1)),
-			"siege": e.get("siege", false), "capitale": e.get("capitale", false)}
-		var r := Provinces.outre_mer(x, [v], fiches, m, 30.0 * m)
-		var obtenu := _vue(fiches.q)
-		obtenu.merge({"stabilite": x.stabilite, "choc": x.choc, "note": r.notes[0] if r.notes.size() else "",
-			"perdue": r.secessions.has("q"),
-			# La garnison de la ville perdue est retirée par couronne.gd (une des deux armées du cas).
-			"armees": 1 if r.secessions.has("q") else 2})
-		_comparer(obtenu, c.attendu, c.nom)
 
 func test_actes_des_provinces() -> void:
 	for c in _cas("actes_des_provinces"):
@@ -133,10 +126,8 @@ func test_actes_des_provinces() -> void:
 		if e.get("acte_ce_mois", false):
 			x.actes[page] = m
 		var z := _fiche(2, e.get("z"))
-		var amerique: bool = e.get("ville", {}).get("amerique", page == "colonie")
 		var v := {"id": "a", "siege": e.get("siege", false)}
-		# Une ville d'Europe n'a pas d'actes d'outre-mer, et l'inverse (couronne.gd choisit la page).
-		var liste: Array = Provinces.actes(x, z, v, page, m, tresor) if amerique == (page == "colonie") else []
+		var liste: Array = Provinces.actes(x, z, v, page, m, tresor)
 		var k := {}
 		for a in liste:
 			if a.action == e.action:
@@ -146,8 +137,8 @@ func test_actes_des_provinces() -> void:
 		var f: Dictionary = r.get("fiche", z)
 		_comparer({"actions": liste.map(func(a): return a.action), "cout": k.get("cout"),
 			"refus": k.get("refus"), "signe": r.refus == "", "tresor": r.get("tresor", tresor),
-			"accueil": apres.accueil, "autorite": apres.autorite, "secours": f.secours, "lazaret": f.lazaret,
-			"statut": f.statut, "liberte": f.liberte, "rupture": f.rupture, "foire": f.foire}, c.attendu, c.nom)
+			"accueil": apres.accueil, "autorite": apres.autorite, "secours": f.secours, "lazaret": f.lazaret},
+			_sans(c.attendu, ["statut", "liberte", "rupture", "foire"]), c.nom)
 	egal(Provinces.signer(Couronne.creer("fra"), Provinces.fiche(null, 1, "fra"), {"id": "a"}, "province", "danser", 0, 300.0).refus,
 		Provinces.TEXTES.refus_inconnue, "acte inconnu")
 
@@ -162,5 +153,4 @@ func test_ordre_et_production() -> void:
 			var f := _fiche(1, e.z)
 			z = f if f.maitre == "fra" else null
 		var ordre := Couronne.ordre_public(x, e.get("guerre_villes", false)) - Provinces.malus_d_ordre(z)
-		_comparer({"ordre": ordre, "part": Provinces.part(z, m), "facteurs": Provinces.facteurs(z, 1, 30.0 * m)},
-			c.attendu, c.nom)
+		_comparer({"ordre": ordre, "facteurs": Provinces.facteurs(z, 1, 30.0 * m)}, c.attendu, c.nom)

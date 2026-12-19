@@ -1,8 +1,8 @@
 extends "res://tests/cas.gd"
 
-# Habitants des provinces et outre-mer branchés dans la partie : fiches civiles à la
+# Habitants des provinces branchés dans la partie : fiches civiles à la
 # première clôture, actes de ville par commande, faim qui pèse sur l'ordre public,
-# soulèvement et sécession d'une ville d'Amérique, reprise après sauvegarde.
+# soupes de l'ordinateur, reprise après sauvegarde.
 
 const Partie = preload("res://simulation/partie.gd")
 const Commande = preload("res://commandes/commande.gd")
@@ -33,19 +33,21 @@ func test_fiches_a_la_premiere_cloture() -> void:
 	var paris := Couronne.fiche_de_ville(p.monde, "paris")
 	egal(paris.get("maitre"), "fra", "Fiche de Paris :")
 	verifier(int(paris.get("pop", 0)) >= Provinces.peuples(3) * 0.25, "Habitants de Paris comptés")
-	egal(Couronne.fiche_de_ville(p.monde, "lima").get("statut"), "direct", "Lima a un gouverneur :")
-	verifier(int(Couronne.fiche_de_ville(p.monde, "lima").get("liberte", 0)) > 0, "Contestation de Lima comptée")
+	egal(Couronne.fiche_de_ville(p.monde, "lima"), {}, "Lima relève de l'outre-mer (possessions) :")
 	egal(Couronne.actes_de_ville(p.monde, "paris").map(func(a): return a.action), ["accueil", "ble", "soins"], "Actes d'une ville d'Europe :")
-	egal(Couronne.actes_de_ville(p.monde, "lima").map(func(a): return a.action),
-		["direct", "assemblee", "compagnie", "foire", "amnistie"], "Actes d'une ville d'Amérique :")
+	egal(Couronne.actes_de_ville(p.monde, "lima"), [], "Pas d'acte de province en Amérique :")
 	egal(Couronne.actes_de_ville(p.monde, "venise"), [], "Une ville neutre n'a pas d'actes :")
 
-func test_l_ordinateur_apaise_ses_colonies() -> void:
+func test_l_ordinateur_nourrit_ses_villes() -> void:
 	var p := Partie.new(1)
 	_jusqu_a_la_cloture(p)
-	p.monde.etat.couronne.villes["lima"].liberte = 80
+	p.monde.etat.couronne.villes["lyon"].faim = 6   # 4 après la clôture
+	p.monde.etat.couronne.villes["lyon"].secours = 0
+	var avant := Economie.caisse(p.monde, "fra")
 	_jusqu_a_la_cloture(p)
-	egal(Couronne.fiche_de_ville(p.monde, "lima").statut, "assemblee", "Assemblée à Lima signée par l'ordinateur :")
+	var z := Couronne.fiche_de_ville(p.monde, "lyon")
+	egal(z.secours, Couronne.mois(p.monde) + 3, "Soupes à Lyon signées par l'ordinateur :")
+	verifier(avant > 60, "La France avait de quoi payer")
 
 func test_actes_de_ville_par_commande() -> void:
 	var p := Partie.new(1)
@@ -77,28 +79,6 @@ func test_faim_et_ordre_public() -> void:
 	z.fievre = 0
 	var cible_saine := Economie.ordre_cible(Economie._situation_ordre(p.monde, "lyon"))
 	egal(cible_saine - cible_avant, mini(9, cible_saine), "Faim et fièvre : −9 à l'ordre visé :")
-
-func test_soulevement_et_secession() -> void:
-	var p := Partie.new(1)
-	# Un joueur tient l'Espagne : l'ordinateur ne signerait pas l'assemblée à sa place.
-	_ordre(p, "prendre_couronne", "j1", {"puissance": "esp"})
-	_jusqu_a_la_cloture(p)
-	var z: Dictionary = p.monde.etat.couronne.villes["lima"]
-	z.liberte = 90
-	z.statut = "compagnie"
-	var stab := int(Couronne.royaume(p.monde, "esp").stabilite)
-	_jusqu_a_la_cloture(p)
-	z = p.monde.etat.couronne.villes["lima"]
-	verifier(int(z.rupture) > 0, "Lima se soulève")
-	var avis: Array = p.monde.etat.couronne.avis
-	verifier(avis.any(func(a): return a.camp == "esp" and String(a.texte).begins_with("Soulèvement à Lima")), "Avis du soulèvement")
-	egal(Provinces.part(z, Couronne.mois(p.monde)), 0.0, "Plus rien n'est exporté :")
-	for i in 3:
-		_jusqu_a_la_cloture(p)
-	z = p.monde.etat.couronne.villes["lima"]
-	verifier(z.get("independante", false), "Lima proclame son indépendance")
-	verifier(avis.any(func(a): return String(a.texte).begins_with("Lima proclame")), "Avis de la sécession")
-	verifier(int(Couronne.royaume(p.monde, "esp").stabilite) < stab + 3, "Stabilité ébranlée")
 
 func test_reprise_apres_sauvegarde() -> void:
 	var p := Partie.new(3)
