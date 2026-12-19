@@ -6,11 +6,13 @@ extends RefCounted
 #
 # monde.etat["troupes"] (seulement des textes, nombres, booléens, listes) :
 #   armees  id -> {camp, nom, general, lieu, place, moral, mutinee, regiments: [{type, hommes}]}
+#           « garnison » (lieu) : armée de campagne entrée en garnison (garnison.gd)
 #           « lieu » est le lieu de départ ou de levée ; la position en route est tenue par la marche.
 #           « place » : garnison permanente d'une ville (ne quitte pas ses murs).
 #   levees  lieu -> {camp, type, jours}   une levée à la fois par ville
 #   avis    [{jour, camp, texte}]          derniers messages, pour le journal du joueur
 #   impayes camp -> jour de la dernière solde impayée (vaut un mois)
+#   patrouilles lieu -> {camp, n}         patrouilles des villes (garnison.gd)
 #   generaux, prochain_general : registre des généraux (generaux.gd) ; chaque armée
 #           de campagne y renvoie par « chef », ses seconds par « seconds ».
 #
@@ -25,6 +27,7 @@ const Temps = preload("res://simulation/temps.gd")
 const Generaux = preload("res://simulation/generaux.gd")
 const EtatMajor = preload("res://simulation/etat_major.gd")
 const Service = preload("res://simulation/service.gd")
+const Garnison = preload("res://simulation/garnison.gd")
 
 const AVIS_MAX := 50
 
@@ -46,6 +49,7 @@ static func preparer(monde) -> void:
 			float(a.get("moral", Regles.MORAL_DE_BASE)), compo)
 	Generaux.preparer(monde)
 	Service.preparer(monde)
+	Garnison.preparer(monde)
 	# Les garnisons des villes (compagnies de place) arrivent avec les sièges : 288 armées
 	# immobiles coûteraient ici plus d'un demi-seconde par an de jeu pour un moral qui ne bouge pas.
 
@@ -308,6 +312,7 @@ static func pas(monde) -> void:
 	_levees_du_jour(monde)
 	var jour := int(Temps.jour(monde))
 	var saison := Temps.saison(monde)
+	Garnison.jour(monde)
 	for id in armees(monde).keys():
 		_journee(monde, id, jour, saison)
 	EtatMajor.revue_ordinateur(monde, jour)
@@ -385,7 +390,7 @@ static func _situation(monde, id: String, a: Dictionary, saison: String) -> Dict
 	return {
 		"etoiles": Generaux.etoiles(g) if not g.is_empty() else (0 if a["general"] != "" else -1),
 		"traits": g.get("traits", []), "fatigue": _marche(monde).fatigue(monde, id), "camp": false,
-		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": false, "armee_de_place": a["place"],
+		"chez_soi": maitre(monde, ou_est(monde, id)) == a["camp"], "garnison": Garnison.en_garnison(monde, id), "armee_de_place": a["place"],
 		"affamee": _ravitaillement(monde).affamee(monde, id), "solde_impayee": _sans_solde(monde, a["camp"]), "saison": saison, "col": false,
 		"pertes_du_jour": _ravitaillement(monde).pertes_du_jour(monde, id), "hommes": effectif(monde, id),
 	}

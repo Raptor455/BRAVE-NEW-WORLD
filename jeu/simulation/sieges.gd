@@ -146,7 +146,7 @@ static func _secours(monde, lieu: String, camp: String) -> bool:
 	for c in _presents(monde, lieu):
 		if c != camp and Diplomatie.en_guerre_de(monde, c, camp):
 			for aid in _presents(monde, lieu)[c]:
-				if not Troupes.armee(monde, aid)["place"]:
+				if not Troupes.armee(monde, aid)["place"] and not Troupes.Garnison.en_garnison(monde, aid):
 					return true
 	return false
 
@@ -189,8 +189,15 @@ static func _journee(monde, lieu: String) -> void:
 	var jour := int(Temps.jour(monde))
 	var l := Carte.lieu(lieu)
 	var g := garnison(monde, lieu)
+	# Une armée enfermée plus forte que l'assiégeant ne se laisse pas affamer (bloc 043) ;
+	# sinon ses vivres s'épuisent et elle fond de 1 % par jour.
+	var dedans := Troupes.Garnison.enfermees(monde, lieu)
+	var gel := R.gel(g + _hommes(monde, dedans), _hommes(monde, assiegeants))
+	if not gel:
+		for aid in dedans:
+			Troupes.pertes(monde, aid, Troupes.effectif(monde, aid) * 0.01)
 	var o := {"port": bool(l.get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu), "garnison": g, "taille": int(l.get("taille", 0)),
-		"gel": R.gel(g, _hommes(monde, assiegeants)), "canons": _canons(monde, assiegeants),
+		"gel": gel, "canons": _canons(monde, assiegeants),
 		"contrevallation": _pret(s, "contrevallation", jour), "batteries": _pret(s, "batteries", jour),
 		"bombardement": s["bombardement"], "breche": s["breche"]}
 	var r := R.jour_de_place(s["jours"], s["besoin"], o)
@@ -231,6 +238,7 @@ static func _prendre(monde, lieu: String, camp: String, sort: String) -> void:
 	else:
 		e["maitres"][lieu] = camp
 	e["garnisons"][lieu] = 0.0
+	Troupes.Garnison.place_prise(monde, lieu, avant, sort == "negocier")
 	monde.DOMAINES["compagnie"].noter_prise(monde, lieu, camp)  # faits d'armes d'une compagnie présente
 	_avis(monde, [camp, avant], TEXTES["pris"] % [_nom(lieu), camp])
 	if sort == "piller":
@@ -304,7 +312,7 @@ static func refus_negocier(monde, joueur: String, d: Dictionary) -> String:
 static func negocier(monde, lieu: String) -> void:
 	var s := siege(monde, lieu)
 	var att := _hommes(monde, _presents(monde, lieu).get(s["camp"], []))
-	var p := R.chance_de_reddition(s["jours"], s["besoin"], {"ecrasant": att > 3.0 * garnison(monde, lieu),
+	var p := R.chance_de_reddition(s["jours"], s["besoin"], {"ecrasant": att > 3.0 * (garnison(monde, lieu) + _hommes(monde, Troupes.Garnison.enfermees(monde, lieu))),
 		"port": bool(Carte.lieu(lieu).get("port", false)), "blocus": monde.DOMAINES["mer"].Ordres.bloque(monde, lieu),
 		"breche": s["breche"],
 		"contrevallation": _pret(s, "contrevallation", int(Temps.jour(monde)))})
@@ -324,7 +332,9 @@ static func assaut(monde, lieu: String) -> void:
 	var s := siege(monde, lieu)
 	var ids: Array = _presents(monde, lieu).get(s["camp"], [])
 	var taille := int(Carte.lieu(lieu).get("taille", 0))
-	var g := garnison(monde, lieu)
+	# Les armées entrées en garnison défendent les murs avec la garnison de place (bloc 045).
+	var dedans := Troupes.Garnison.enfermees(monde, lieu)
+	var g := garnison(monde, lieu) + _hommes(monde, dedans)
 	if g <= 0.0:
 		for aid in ids:
 			var perte := 0.0
@@ -345,7 +355,9 @@ static func assaut(monde, lieu: String) -> void:
 	if gagne:
 		_prendre(monde, lieu, s["camp"], s["sort"])
 	else:
-		_e(monde)["garnisons"][lieu] = g * 0.8
+		_e(monde)["garnisons"][lieu] = garnison(monde, lieu) * 0.8
+		for aid in dedans:
+			Troupes.pertes(monde, aid, Troupes.effectif(monde, aid) * 0.2)
 		_avis(monde, [s["camp"], maitre(monde, lieu)], TEXTES["assaut_repousse"] % _nom(lieu))
 
 static func _nom(lieu: String) -> String:

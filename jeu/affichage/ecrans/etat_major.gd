@@ -18,6 +18,7 @@ const Missions = preload("res://simulation/missions.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Service = preload("res://simulation/service.gd")
+const Garnison = preload("res://simulation/garnison.gd")
 const LF = preload("res://affichage/lecture_fronts.gd")
 const LL = preload("res://affichage/lecture_lieu.gd")
 
@@ -305,6 +306,7 @@ func _service(m, a: Dictionary) -> void:
 			ajouter([E["service_" + k], "", o.call({"acte": "mission", "valeur": k})])
 	ajouter([E.discipline % [int(Marche.fatigue(m, armee)), int(a.moral)], ""])
 	ajouter([E.conges % Regles.COUT_CONGES, "", o.call({"acte": "conges"})])
+	_garnison(m, a)
 	intertitre(E.reserve_titre)
 	var manque := 0
 	for u in a.regiments:
@@ -322,6 +324,28 @@ func _service(m, a: Dictionary) -> void:
 		var effet: String = E.doctrine_effets[a.camp if k == "pays" else k]
 		ajouter([E.doctrine_ligne % [E.en_vigueur if k == d else "", nom, effet], E.doctrine_aide % Service.PRIX_DOCTRINE,
 			null if k == d else o.call({"acte": "doctrine", "valeur": k})])
+
+# Garnison et patrouilles (volet « place » du service de la V250).
+func _garnison(m, a: Dictionary) -> void:
+	var g := func(acte: String) -> Callable: return _ordre.bind("garnison", {"armee": armee, "acte": acte})
+	intertitre(E.garnison_titre)
+	var lieu: String = Marche.lieu(m, armee)
+	if not Service.base(m, armee) and not Garnison.en_garnison(m, armee):
+		ajouter([E.garnison_campagne, E.garnison_aide])
+		return
+	var p := Garnison.patrouilles(m, lieu)
+	var n := int(p.get("n", 0)) if String(p.get("camp", "")) == a.camp else 0
+	var dedans := Garnison.en_garnison(m, armee)
+	ajouter([E.garnison_etat % [Lecture.lieu(lieu).get("nom", lieu), E.garnison_dedans if dedans else E.garnison_dehors,
+		n, Garnison.patrouilles_max(lieu)], E.garnison_aide, null, OR, 15])
+	if dedans:
+		ajouter([E.garnison_sortir, "", g.call("sortir")])
+	else:
+		ajouter([E.garnison_entrer % Lecture.lieu(lieu).get("nom", lieu), E.garnison_aide, g.call("entrer")])
+	if n < Garnison.patrouilles_max(lieu) and Service.base(m, armee):
+		ajouter([E.patrouille_lever % [Garnison.PRIX_PATROUILLE, Garnison.PRIX_PATROUILLE], E.patrouille_aide, g.call("patrouille")])
+	if n > 0:
+		ajouter([E.patrouille_rappeler, "", g.call("rappeler")])
 
 func _ordre(type: String, d: Dictionary) -> void:
 	if _detail and _signature_armee != "" and _signature_armee != _sig():

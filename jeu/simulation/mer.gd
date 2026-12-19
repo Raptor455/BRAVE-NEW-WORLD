@@ -495,6 +495,7 @@ static func embarquer(monde, d: Dictionary) -> void:
 	var f := flotte(monde, d.flotte)
 	var Troupes = monde.DOMAINES["troupes"]
 	f.bord.append(d.armee)
+	Troupes.armee(monde, d.armee).erase("garnison")   # embarquer, c'est quitter la garnison
 	f.abri = false
 	var n: int = Troupes.armee(monde, d.armee).regiments.size()
 	var duree := Regles.duree_embarquement(n)

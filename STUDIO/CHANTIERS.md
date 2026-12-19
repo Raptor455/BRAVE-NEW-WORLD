@@ -47,6 +47,7 @@ Ce tableau dit qui travaille sur quoi. Chaque session, Claude ou Codex, le lit *
 | J1 · Journal, livre, buts et fin de partie (parité V250) | `jeu/simulation/buts.gd`, `jeu/commandes/buts*`, `jeu/affichage/ecrans/buts*`, `journal.*`, `lecture_buts.gd`, `lecture_depeches.gd`, `textes_buts.gd`, `textes_aide.gd`, `calques/9*.gd`, `ecrans/livre.*` | `claude/project-thread-a47u3c` | Claude | en cours |
 | A3 · Camp et ordres de marche (parité V250) | `jeu/simulation/marche_ordres.gd`, `jeu/commandes/camper.gd`, `ordre_de_marche.gd`, `embuscade.gd`, `refuser_bataille.gd`, `test_marche_ordres.gd` ; touches légères dans `simulation/marche.gd` | `claude/project-thread-xaiy2m` | Claude | en cours |
 | Parité R2 · Contrôle des provinces, puis modes de carte (C2) | `jeu/simulation/controle*.gd`, `commandes/controle.gd`, `place_ordre.gd`, `province_secours.gd`, `test_controle*.gd`, cahier et références `controle` | `claude/project-thread-dsdnfe` | Claude | en cours |
+| Parité T4 · Garnisons, patrouilles, génie, intendance des armées, bilan des vivres | `jeu/simulation/garnison.gd`, `genie.gd`, `commandes/garnison.gd`, onglet Service de `ecrans/etat_major.gd`, `test_garnison.gd` | `claude/project-thread-1dj30w` | Claude | en cours |
 
 États possibles : à faire, en cours, en relecture, en fusion, fini (la ligne est alors retirée).
 

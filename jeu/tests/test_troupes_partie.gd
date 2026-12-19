@@ -79,11 +79,12 @@ func test_moral_du_jour() -> void:
 	var sully := _armee_de(p, "Sully")
 	var spinola := _armee_de(p, "Ambrogio Spinola")
 	p.jouer(JOUR)
-	# Sully (2 étoiles) chez lui : cible 70 + 2 × 3 = 76 ; Spinola (3 étoiles) à 78 monte vers 79.
+	# Sully (2 étoiles) en garnison à Paris dès le départ (garnison.gd) : cible 70 + 2 × 3 + 5 = 81 ;
+	# Spinola (3 étoiles), en garnison à Bruxelles, part de 78 et monte.
 	egal(Troupes.moral(p.monde, sully), 67.0, "Sully après un jour :")
-	egal(Troupes.moral(p.monde, spinola), 79.0, "Spinola après un jour :")
+	egal(Troupes.moral(p.monde, spinola), 80.0, "Spinola après un jour :")
 	p.jouer(10 * JOUR)
-	egal(Troupes.moral(p.monde, sully), 76.0, "Sully après onze jours :")
+	egal(Troupes.moral(p.monde, sully), 81.0, "Sully après onze jours :")
 
 func test_pertes_et_dissolution() -> void:
 	var p := Partie.new(1)

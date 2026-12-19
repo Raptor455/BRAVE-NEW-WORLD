@@ -7,7 +7,8 @@ extends SceneTree
 # Gestes, séparés par des virgules : onglet:<nom> (gouvernement), cour:<id>,
 # nations, nation:<id>, acte:<guerre|alliance|commerce|ambassade>, signer,
 # guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
-# rencontres:<n>, rapport:<rang> (batailles : registre des combats).
+# rencontres:<n>, rapport:<rang> (batailles : registre des combats) ;
+# garnison:<acte> (État-major : entrer, sortir, patrouille, rappeler).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
@@ -69,6 +70,10 @@ func _process(_dt: float) -> bool:
 						load("res://simulation/bataille.gd").resoudre_rencontre(m, [[a], [x]], ["attaquer", "tenir"])
 					e.rafraichir()
 				"rapport": e.ouvrir(int(g[1]))
+				"garnison":   # garnison:<acte> pour l'armée montrée par l'État-major (entrer, patrouille…)
+					print(_scene.pilote.essayer("garnison", {"armee": e.armee, "acte": g[1]}))
+					_scene.pilote.partie.pas()
+					e.choisir(e.onglet)
 				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
 					for n in e.liste.get_children():
 						if n is Button and n.text == e.T.signer:

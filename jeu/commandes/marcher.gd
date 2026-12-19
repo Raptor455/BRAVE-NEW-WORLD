@@ -24,6 +24,7 @@ static func refus(monde, c):
 static func executer(monde, c) -> void:
 	monde.DOMAINES["ia"].Missions.ordre_manuel(monde, c.donnees.armee)
 	Marche.marcher(monde, c.donnees.armee, _vers(c.donnees), str(c.donnees.get("via", "")))
+	monde.DOMAINES["troupes"].Garnison.viser(monde, c.donnees.armee, _vers(c.donnees))
 
 # Le lieu visé, le point [x, y], ou null si la commande ne dit ni l'un ni l'autre.
 static func _vers(d: Dictionary):

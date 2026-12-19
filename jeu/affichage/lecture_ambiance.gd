@@ -15,6 +15,7 @@ const Exploration = preload("res://simulation/exploration.gd")
 const Compagnie = preload("res://simulation/compagnie.gd")
 const Regles = preload("res://simulation/troupes_regles.gd")
 const MarcheOrdres = preload("res://simulation/marche_ordres.gd")
+const Garnison = preload("res://simulation/garnison.gd")
 
 # Portées de vision en km (VIS du bloc 018) ; au-delà de la portée, une bande
 # de 40 % où l'on aperçoit encore (VIS.band).
@@ -63,13 +64,18 @@ static func sources_mobiles(monde, camps: Array) -> Array:
 			_source(r, flottes[id].x, flottes[id].y, VUE.flotte)
 	return r
 
-# Lieux tenus par les camps amis.
+# Lieux tenus par les camps amis, et leurs patrouilles (garnison.gd).
 static func sources_lieux(monde, camps: Array) -> Array:
 	var r := []
 	for id in Carte.ids():
 		if camps.has(Sieges.maitre(monde, id)):
 			var l := Carte.lieu(id)
 			_source(r, l.x, l.y, VUE.ville + float(l.get("taille", 0)))
+	var pat: Dictionary = monde.etat["troupes"].get("patrouilles", {})
+	for id in pat:
+		if camps.has(str(pat[id].camp)):
+			for q in Garnison.positions(monde, id):
+				_source(r, q[0], q[1], Garnison.PATROUILLE_VUE)
 	return r
 
 static func _source(r: Array, x: float, y: float, portee: float) -> void:
