@@ -93,3 +93,105 @@ func test_reprise_apres_sauvegarde() -> void:
 	_jusqu_a_la_cloture(p)
 	_jusqu_a_la_cloture(r.partie)
 	egal(r.partie.monde.etat.couronne.villes, p.monde.etat.couronne.villes, "Même clôture après reprise :")
+
+# ---- Maison et fronde ----
+
+func test_releve_contestee_puis_regence() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	var x: Dictionary = p.monde.etat.couronne.royaumes.fra
+	x.releve = 1
+	_jusqu_a_la_cloture(p)
+	x = Couronne.royaume(p.monde, "fra")
+	egal(x.regence, 13, "Relève sans candidat : un an de régence :")
+	egal(x.mandat, 2, "Nouveau mandat :")
+	verifier(p.monde.etat.couronne.avis.any(func(a): return a.camp == "fra" and String(a.texte).begins_with("Succession contestée")), "Avis de la succession")
+	egal(_ordre(p, "acte_de_la_maison", "j1", {"puissance": "fra", "page": "maison", "id": "", "action": "regence"}), "", "Fin de régence négociée :")
+	egal(Couronne.royaume(p.monde, "fra").regence, 0, "Régence close :")
+
+func test_releve_reconnue_avec_garantie() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	egal(_ordre(p, "acte_de_la_maison", "j1", {"puissance": "fra", "page": "maison", "id": "", "action": "direct"}), "", "Ligne directe :")
+	var x: Dictionary = p.monde.etat.couronne.royaumes.fra
+	x.releve = 1
+	_jusqu_a_la_cloture(p)
+	x = Couronne.royaume(p.monde, "fra")
+	egal(x.regence, 0, "Relève reconnue, pas de régence :")
+	egal(x.legitimite, 58, "Légitimité après la relève :")
+
+func test_complot_puis_guerre_civile() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	var x: Dictionary = p.monde.etat.couronne.royaumes.fra
+	x.complot = 95
+	_jusqu_a_la_cloture(p)
+	x = Couronne.royaume(p.monde, "fra")
+	verifier(x.guerre_civile and x.guerre.villes.size() == 3, "Trois villes refusent l'impôt")
+	verifier(not "paris" in x.guerre.villes, "Jamais la capitale")
+	var ville: String = x.guerre.villes[0]
+	var rebelle := int(Economie._situation_ordre(p.monde, ville).get("penurie", 0))
+	egal(_ordre(p, "acte_de_la_maison", "j1", {"puissance": "fra", "page": "agents", "id": "", "action": "paix"}), "", "Paix générale :")
+	var apaisee := int(Economie._situation_ordre(p.monde, ville).get("penurie", 0))
+	egal(rebelle - apaisee, 20, "Ville rebelle : −20 à l'ordre visé :")
+	x = Couronne.royaume(p.monde, "fra")
+	verifier(not x.guerre_civile and x.treve > 0, "Trêve après la paix")
+
+func test_l_ordinateur_parlemente() -> void:
+	var p := Partie.new(1)
+	var x: Dictionary = p.monde.etat.couronne.royaumes.esp
+	x.complot = 50
+	var avant := Economie.caisse(p.monde, "esp")
+	_jusqu_a_la_cloture(p)
+	x = Couronne.royaume(p.monde, "esp")
+	verifier(x.complot < 50, "L'Espagne a parlementé (complot %d)" % x.complot)
+	verifier(Economie.caisse(p.monde, "esp") != avant, "L'Espagne a payé")
+
+# ---- Trésor royal et provinces ----
+
+func test_emprunt_echeance_et_solde() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	var t := Couronne.comptes_du_tresor(p.monde, "fra")
+	egal(t.emprunts.size(), 2, "Deux emprunts proposés :")
+	egal(t.projection.serie.size(), 12, "Projection sur douze mois :")
+	var avant := Economie.caisse(p.monde, "fra")
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "court"}), "", "Emprunt court :")
+	egal(Economie.caisse(p.monde, "fra"), avant + t.emprunts[0].capital, "Capital reçu :")
+	verifier(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "long"}) != "", "Un seul emprunt à la fois")
+	var dette: Dictionary = p.monde.etat.couronne.tresor.fra.dette
+	_jusqu_a_la_cloture(p)
+	egal(p.monde.etat.couronne.tresor.fra.dette.solde, dette.solde - dette.mensuel, "Une mensualité versée :")
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "solder"}), "", "Dette soldée :")
+	egal(p.monde.etat.couronne.tresor.fra.dette, {}, "Plus de dette :")
+	verifier(_ordre(p, "acte_du_tresor", "j1", {"puissance": "sue", "action": "court"}) != "", "Pas pour la Suède")
+
+func test_fiscalite_forte_a_lyon() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	var recettes := float(Economie.budget(p.monde, "fra").recettes)
+	var ordre := Economie.ordre_cible(Economie._situation_ordre(p.monde, "lyon"))
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "taux", "lieu": "lyon"}), "", "Fiscalité forte à Lyon :")
+	egal(Couronne.profil_local(p.monde, "lyon").taux, 1, "Cran noté :")
+	verifier(float(Economie.budget(p.monde, "fra").recettes) > recettes, "Les recettes montent")
+	egal(Economie.ordre_cible(Economie._situation_ordre(p.monde, "lyon")), maxi(0, ordre - 12), "Ordre visé −12 :")
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "taux", "lieu": "lyon"}),
+		Couronne.Tresor.TEXTES.refus_reforme, "Une réforme par mois :")
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "commerce", "lieu": "lyon"}), "", "Comptoir à Lyon :")
+	verifier(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "taux", "lieu": "madrid"}) != "", "Pas à Madrid")
+
+func test_comptoir_ou_atelier() -> void:
+	var p := Partie.new(1)
+	_ordre(p, "prendre_couronne", "j1", {"puissance": "fra"})
+	egal(_ordre(p, "acte_du_tresor", "j1", {"puissance": "fra", "action": "commerce", "lieu": "lyon"}), "", "Comptoir à Lyon :")
+	egal(Couronne.refus_marche(p.monde, "fra", {"action": "batir", "id": "lyon", "g": 0}),
+		Couronne.Tresor.TEXTES.refus_specialite, "Pas d'atelier en plus du comptoir :")
+
+func test_releve_passee_reportee_au_chargement() -> void:
+	var p := Partie.new(1)
+	_jusqu_a_la_cloture(p)
+	p.monde.etat.couronne.royaumes.fra.releve = 0
+	var r := Sauvegarde.depuis_texte(Sauvegarde.en_texte(p))
+	verifier(not r.has("refus"), "Reprise")
+	if not r.has("refus"):
+		egal(Couronne.royaume(r.partie.monde, "fra").releve, 13, "Relève reportée d'un an :")

@@ -119,8 +119,13 @@ static func _mois_ville(monde, camp: String, id: String, m: int) -> void:
 	var foire: bool = f.foire > 0 and f.foire >= m
 	var changement: int = 5 if f.statut == "compagnie" else -4 if f.statut == "assemblee" else 0
 	var isolement: int = -2 if fourni else 1 if f.liberte < 50 + absi(id.hash()) % 11 else 0
-	var retour: int = 1 if f.statut == "direct" and f.liberte >= 61 else 0
-	var tensions: int = changement + isolement + (4 if siege else 0) - (4 if foire else 0) - retour
+	# Une régence ou une guerre civile divise le gouvernement (royaume du domaine couronne).
+	var x: Dictionary = monde.etat.get("couronne", {}).get("royaumes", {}).get(camp, {})
+	var divise: bool = int(x.get("regence", 0)) != 0 or bool(x.get("guerre_civile", false))
+	var calme: bool = not divise and int(x.get("stabilite", 62)) >= 40
+	var crise: bool = divise and int(x.get("stabilite", 62)) < 40 and (m + absi(id.hash())) % 3 == 0
+	var retour: int = 1 if f.statut == "direct" and f.liberte >= 61 and calme else 0
+	var tensions: int = changement + isolement + (2 if crise else 0) + (4 if siege else 0) - (4 if foire else 0) - retour
 	f.liberte = clampi(f.liberte + tensions, 0, 100)
 	if f.rupture > 0 and f.liberte < APAISEMENT:
 		f.rupture = 0
