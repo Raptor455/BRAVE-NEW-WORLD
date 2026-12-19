@@ -170,3 +170,18 @@ func test_lecture_conseil_et_suites() -> void:
 	var j := Bataille.retraite(p.monde, inst, 1)
 	var s: String = LB.consequences(p.monde, j)
 	verifier(s.contains("Retraite") and s.contains("Tercio de Naples"), "Suites : " + s)
+
+# Le registre lit aussi une entrée ancienne (sans lieu, noms, retour, issue ni replis).
+func test_registre_entree_ancienne() -> void:
+	var p := _partie()
+	Bataille.journal(p.monde).append({"jour": 3.0, "camps": ["fra", "esp"], "armees": [["a1"], ["a2"]],
+		"vainqueur": 1, "duree": 95.0, "engages": [3000.0, 2500.0], "pertes": [900.0, 300.0]})
+	var e = load("res://affichage/ecrans/batailles.tscn").instantiate()
+	e.pilote = {"partie": {"monde": p.monde}, "joueur": "", "mode": "compagnie"}
+	Engine.get_main_loop().root.add_child(e)
+	e.ouvrir(0)
+	egal(e.rang, 0, "Rapport ouvert :")
+	verifier(e.liste.get_child_count() > 4, "Le rapport ancien s'affiche")
+	e.feuilleter(1)
+	egal(e.rang, 0, "Un seul rapport : on reste dessus :")
+	e.queue_free()

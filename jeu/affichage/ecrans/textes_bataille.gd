@@ -47,7 +47,7 @@ const T := {
 	"laisser_aide": "Regarder la bataille, menée par l'état-major",
 	"renoncer": "Renoncer et se replier",
 	"retraite": "Battre en retraite",
-	"retraite_aide": "Se replier tout de suite : vous perdez des hommes (3 % en attaque, 15 % en défense, puis la route)",
+	"retraite_aide": "Se replier tout de suite : vous perdez %d %% de vos hommes, puis la route",
 	"compo": "%d × %s",
 	"chances_tres_bonnes": "très favorables",
 	"chances_bonnes": "favorables",
@@ -67,7 +67,8 @@ const T := {
 	"registre_archives": "Rapports",
 	"registre_vide": "Aucune bataille livrée pour l'instant.",
 	"registre_ouvrir": "Ouvrir le rapport",
-	"registre_vainqueur": "Victoire de %s",
+	"registre_vainqueur": "Victoire %s",
+	"retraite_de": "Retraite : %s",
 	"registre_nulle": "Sans vainqueur",
 	"registre_sans_lieu": "en rase campagne",
 	"plus_ancien": "‹ Plus ancien",
@@ -78,4 +79,4 @@ const T := {
 
 # « de Reims », « d'Amiens » : le complément du nom d'une bataille.
 static func de(nom: String) -> String:
-	return ("d'" if nom.length() > 0 and "AEIOUYÉÈÊÎÔH".contains(nom[0].to_upper()) else "de ") + nom
+	return ("d'" if nom.length() > 0 and "AEIOUYÉÈÊÎÔ".contains(nom[0].to_upper()) else "de ") + nom

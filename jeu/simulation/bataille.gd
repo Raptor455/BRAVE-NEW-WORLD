@@ -354,12 +354,15 @@ static func resoudre_vite(monde, inst: Dictionary) -> Dictionary:
 
 # Retraite d'un camp depuis le conseil (bloc 027, bFlee) : l'attaquant qui renonce
 # perd 3 % de ses hommes, le défenseur qui rompt 15 % ; il se replie, sans autre bataille.
+const RETRAITE_ATT := 0.97
+const RETRAITE_DEF := 0.85
+
 static func retraite(monde, inst: Dictionary, camp: int) -> Dictionary:
 	en_cours(monde).erase(inst)
 	var r := restes(inst)
 	for k in inst.regs.size():
 		if int(inst.b.carres[int(inst.regs[k][1][0])].camp) == camp:
-			r[k] = r[k] * (0.97 if camp == 0 else 0.85)
+			r[k] = r[k] * (RETRAITE_ATT if camp == 0 else RETRAITE_DEF)
 	return suites(monde, inst, r, 1 - camp, "retraite")
 
 # Chances de l'attaquant (camp 0), comme l'ancien jeu (odds, bloc 023) : force =

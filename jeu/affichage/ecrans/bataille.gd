@@ -236,8 +236,14 @@ func _exit_tree() -> void:
 func commande_en_cours() -> bool:
 	return joueur_camp >= 0 and _issue.is_empty() and _suivie and Ordres.commande(_inst, joueur_camp)
 
+# La première armée du camp que le joueur commande (une voisine alliée peut précéder).
 func armee_du_joueur() -> String:
-	return str(_inst.ids[joueur_camp][0]) if joueur_camp >= 0 else ""
+	if joueur_camp < 0:
+		return ""
+	for aid in _inst.ids[joueur_camp]:
+		if LectureBataille.Troupes.commande_par(_monde(), pilote.joueur, str(LectureBataille.Troupes.armee(_monde(), str(aid)).get("camp", ""))):
+			return str(aid)
+	return str(_inst.ids[joueur_camp][0])
 
 func feu_choisi() -> String:
 	for u in _inst.b.carres:
@@ -324,6 +330,7 @@ func _choix_conseil(quoi: String) -> void:
 			var r: String = pilote.essayer("trancher_bataille", {"armee": armee_du_joueur(), "issue": quoi})
 			if r != "":
 				cmd.dire(r)
+				return    # refusé : le conseil reste ouvert pour un autre choix
 	_fermer_conseil()
 
 func _fermer_conseil() -> void:
@@ -492,6 +499,9 @@ func _rapport() -> void:
 	var sous: String = TB.rapport_duree % _duree(float(_issue.duree))
 	if str(_issue.get("issue", "")) == "auto":
 		sous = TB.auto
+	elif str(_issue.get("issue", "")) == "retraite" and v >= 0:
+		sous = TB.suite_retraite
+		mot = TB.retraite_de % noms[1 - v]
 	draw_string(police, r.position + Vector2(0, 112), sous, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, PAPIER)
 	for i in 2:
 		var o := r.position + Vector2(40 + i * 360, 150)

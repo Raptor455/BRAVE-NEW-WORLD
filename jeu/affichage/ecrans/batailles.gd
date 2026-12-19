@@ -12,8 +12,10 @@ const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const TB_ = preload("res://affichage/ecrans/textes_bataille.gd")
 const TR = TB_.T
+const TA = preload("res://affichage/textes.gd").T
 
 var rang := -1          # rapport ouvert (0 = le plus récent), -1 = la liste
+var ouvert := ""        # clé du rapport ouvert : le rang suit les batailles qui s'ajoutent
 var compte: Label
 
 func construire() -> void:
@@ -40,6 +42,7 @@ func montrer_liste() -> void:
 		intertitre(TR.registre_en_cours)
 		for e in encours:
 			ajouter(TR.registre_ligne_en_cours % [e.lieu, Lecture.nom_du_camp(monde(), e.camps[0]), Lecture.nom_du_camp(monde(), e.camps[1])])
+	_actes()
 	intertitre(TR.registre_archives)
 	var r := rapports()
 	if r.is_empty():
@@ -49,7 +52,7 @@ func montrer_liste() -> void:
 
 func _resume(e: Dictionary) -> String:
 	var v := int(e.vainqueur)
-	var qui: String = TR.registre_nulle if v < 0 else TR.registre_vainqueur % Lecture.nom_du_camp(monde(), str(e.camps[v]))
+	var qui: String = TR.registre_nulle if v < 0 else TR.registre_vainqueur % TB_.de(Lecture.nom_du_camp(monde(), str(e.camps[v])))
 	return "%s · %s · %s" % [Temps.texte_date(float(e.jour)), _lieu(e), qui]
 
 func _lieu(e: Dictionary) -> String:
@@ -61,16 +64,17 @@ func ouvrir(i: int) -> void:
 	if i < 0 or i >= r.size():
 		return
 	rang = i
+	ouvert = Lecture.cle_bataille(r[i])
 	var e: Dictionary = r[i]
 	var l := str(e.get("lieu", ""))
 	var t: String = TR.conseil_titre % TB_.de(_lieu(e)) if l != "" else TR.bataille_rase
 	var lignes := [[t, "", null, OR, 22], Temps.texte_date(float(e.jour))]
 	var v := int(e.vainqueur)
-	lignes.append([TR.registre_nulle if v < 0 else TR.registre_vainqueur % Lecture.nom_du_camp(monde(), str(e.camps[v])), "", null, OR])
-	if str(e.get("issue", "")) == "auto":
-		lignes.append(TR.auto)
-	else:
-		lignes.append(TR.rapport_duree % "%d min %02d s" % [int(e.duree) / 60, int(e.duree) % 60])
+	lignes.append([TR.registre_nulle if v < 0 else TR.registre_vainqueur % TB_.de(Lecture.nom_du_camp(monde(), str(e.camps[v]))), "", null, OR])
+	match str(e.get("issue", "")):
+		"auto": lignes.append(TR.auto)
+		"retraite": lignes.append(TR.suite_retraite)
+		_: lignes.append(TR.rapport_duree % (TA.bataille_duree % [int(e.duree) / 60, int(e.duree) % 60]))
 	for c in 2:
 		var nom := Lecture.nom_du_camp(monde(), str(e.camps[c]))
 		var noms: Array = e.get("noms", [[], []])[c]
@@ -88,6 +92,7 @@ func ouvrir(i: int) -> void:
 
 func fermer_detail() -> void:
 	rang = -1
+	ouvert = ""
 	super.fermer_detail()
 	_actes()
 
@@ -95,14 +100,18 @@ func feuilleter(pas: int) -> void:
 	var n := rapports().size()
 	if n == 0:
 		return
-	ouvrir(clampi((0 if rang < 0 else rang + pas), 0, n - 1))
+	if rang < 0:
+		return
+	var r := rapports()
+	var ici := r.map(func(x): return Lecture.cle_bataille(x)).find(ouvert)
+	ouvrir(clampi((rang if ici < 0 else ici) + pas, 0, n - 1))
 
 func _actes() -> void:
 	if compte == null:
 		return
 	var n := rapports().size() if monde() != null else 0
-	actes.visible = n > 0
-	compte.text = "%d / %d" % [rang + 1, n] if rang >= 0 else "%d" % n
+	actes.visible = rang >= 0
+	compte.text = "%d / %d" % [rang + 1, n]
 	boutons.ancien.disabled = rang >= n - 1
 	boutons.recent.disabled = rang <= 0
 

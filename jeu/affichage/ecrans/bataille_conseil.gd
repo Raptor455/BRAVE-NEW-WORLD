@@ -58,7 +58,8 @@ func _ready() -> void:
 	add_child(barre)
 	_ligne(TB.conseil_chances % _c.chances, 18, PAPIER, 390)
 	var boutons := [["livrer", TB.livrer, TB.livrer_aide], ["laisser", TB.laisser, TB.laisser_aide],
-		["auto", TB.auto, TB.auto_aide], ["retraite", TB.renoncer if _c.attaque else TB.retraite, TB.retraite_aide]]
+		["auto", TB.auto, TB.auto_aide], ["retraite", TB.renoncer if _c.attaque else TB.retraite,
+		TB.retraite_aide % roundi(100.0 * (1.0 - (LectureBataille.Bataille.RETRAITE_ATT if _c.attaque else LectureBataille.Bataille.RETRAITE_DEF)))]]
 	var rang := HBoxContainer.new()
 	rang.add_theme_constant_override("separation", 8)
 	rang.alignment = BoxContainer.ALIGNMENT_CENTER
