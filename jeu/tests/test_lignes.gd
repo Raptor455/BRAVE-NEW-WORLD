@@ -111,6 +111,15 @@ func test_egalite_de_cout() -> void:
 	var r := Lignes.chercher_ligne("", graphe, [0.0, 1.0], [["x", 0.0]], sources, {}, {})
 	egal(r["depuis"], "v39", "première ville de la liste")
 
+# Une armée posée sur un lieu absent du réseau (« arras ») : pas de plantage, la ligne est coupée.
+func test_depart_hors_du_reseau() -> void:
+	var lieux := {"a": [0.0, 0.0], "b": [10.0, 0.0]}
+	var graphe := {"lieux": lieux, "voisins": Lignes.voisins_depuis_troncons([["a", "b", 10.0, 0.5]])}
+	var r := Lignes.chercher_ligne("", graphe, [5.0, 3.0], [["arras", 0.0]], {"a": true}, {}, {})
+	egal(r["etat"], "coupee", "Départ inconnu du réseau :")
+	r = Lignes.chercher_ligne("", graphe, [5.0, 3.0], [["arras", 0.0], ["b", 0.2]], {"a": true}, {}, {})
+	egal(r["etat"], "ouverte", "Un autre départ connu suffit :")
+
 func test_relais() -> void:
 	var net: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/references/lignes-reseau.json"))
 	var ordre := []

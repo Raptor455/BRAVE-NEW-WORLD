@@ -134,13 +134,37 @@ func test_faire_un_exemple() -> void:
 	verifier(Troupes.moral(p.monde, sully) >= 30.0, "Moral +15")
 	egal(_ordre(p, "faire_un_exemple", "ia:esp", {"armee": sully}), "Cette armée n'est pas la vôtre", "")
 
+# Un an de jeu doit tenir en 3 s sur la machine de référence. Sur une machine plus lente ou
+# chargée (CI), la limite suit un étalon de calcul mesuré juste à côté : le test relève une
+# règle devenue plus lente, pas une machine occupée.
+const AN_MAX := 3.0
+const ETALON_REFERENCE := 0.048
+
+func _etalon() -> float:
+	var debut := Time.get_ticks_usec()
+	var d := {}
+	var s := 0.0
+	for i in 400000:
+		d[i & 1023] = float(i) * 0.5
+		s += float(d.get((i * 7) & 1023, 0.0))
+	return (Time.get_ticks_usec() - debut) / 1000000.0
+
 func test_un_an_sans_ecran() -> void:
-	var p := Partie.new(3)
-	var debut := Time.get_ticks_msec()
-	p.jouer(360 * JOUR)
-	var duree := (Time.get_ticks_msec() - debut) / 1000.0
-	egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
-	verifier(duree < 3.0, "Un an de jeu en %.2f s (le temps vise une seconde pour toute la partie)" % duree)
+	var duree := INF
+	var limite := AN_MAX
+	for essai in 2:
+		var avant := _etalon()
+		var p := Partie.new(3)
+		var debut := Time.get_ticks_usec()
+		p.jouer(360 * JOUR)
+		var d := (Time.get_ticks_usec() - debut) / 1000000.0
+		if essai == 0:
+			egal(Troupes.armees(p.monde).size(), 24, "Les armées tiennent un an :")
+		limite = AN_MAX * maxf(1.0, maxf(avant, _etalon()) / ETALON_REFERENCE)
+		duree = d
+		if duree < limite:
+			break
+	verifier(duree < limite, "Un an de jeu en %.2f s pour %.2f s permises (le temps vise une seconde pour toute la partie)" % [duree, limite])
 
 func test_vue_compagnie() -> void:
 	var p := Partie.new(1)

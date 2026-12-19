@@ -464,6 +464,9 @@ static func _dijkstra(lieux: Dictionary, voisins: Dictionary, departs: Array) ->
 	var km := {}
 	var tas := []
 	for d in departs:
+		# Une armée posée sur un lieu hors du réseau de routes n'a pas de départ par là.
+		if not rang.has(d[0]):
+			continue
 		if not dist.has(d[0]) or d[1] < dist[d[0]]:
 			dist[d[0]] = float(d[1])
 			_empiler(tas, [dist[d[0]], rang[d[0]], d[0]])
