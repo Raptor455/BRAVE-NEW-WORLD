@@ -16,7 +16,7 @@ const ENTREES := {
 	"registres": ["Registres", "F7", "ecran", "registres", "« Journal et buts »"],
 	"couronne": ["Couronne", "F8", "ecran", "gouvernement", "« Gouvernement et marchés »"],
 	"gouvernement": ["Gouvernement", "G", "ecran", "gouvernement", "« Gouvernement et marchés »"],
-	"diplomatie": ["Diplomatie", "P", "ecran", "diplomatie", "« Diplomatie européenne »"],
+	"diplomatie": ["Diplomatie", "D", "ecran", "diplomatie", "« Diplomatie européenne »"],
 	"armees": ["Armées", "N", "ecran", "armees", "« Ordres d'armée »"],
 	"revue": ["État", "I", "ecran", "armees", "« Ordres d'armée »"],
 	"journal": ["Journal", "U", "ecran", "journal", "« Journal et buts »"],
@@ -28,15 +28,15 @@ const ENTREES := {
 	"etapes": ["Étapes", "E", "ecran", "etapes", "« Carte vivante »"],
 	"batailles": ["Batailles", "B", "scene", "batailles", ""],
 	"relief": ["Relief", "K", "outil", "relief", ""],
-	"mesure": ["Mesure", "D", "outil", "mesurer", ""],
+	"mesure": ["Mesure", "R", "outil", "mesurer", ""],
 	"aide": ["?", "?", "scene", "aide", ""],
 }
 
 const TOUCHES := {
 	KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F7: "registres", KEY_F8: "couronne",
-	KEY_G: "gouvernement", KEY_P: "diplomatie", KEY_N: "armees", KEY_F10: "armees", KEY_I: "revue",
+	KEY_G: "gouvernement", KEY_D: "diplomatie", KEY_N: "armees", KEY_F10: "armees", KEY_I: "revue",
 	KEY_U: "journal", KEY_X: "vivres", KEY_C: "compagnies", KEY_T: "atelier", KEY_W: "missions",
-	KEY_J: "atlas", KEY_E: "etapes", KEY_B: "batailles", KEY_K: "relief", KEY_D: "mesure",
+	KEY_J: "atlas", KEY_E: "etapes", KEY_B: "batailles", KEY_K: "relief", KEY_R: "mesure",
 }
 
 # Rangées sous la barre, comme la V250 : à gauche la partie, à droite la carte.

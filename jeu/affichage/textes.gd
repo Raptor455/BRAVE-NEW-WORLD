@@ -21,7 +21,7 @@ const T := {
 	"rang_couronne": "COURONNE",
 	"blason_aide": "Gouvernement, ou Compagnie en capitaine (G)",
 	"diplomatie": "Diplomatie",
-	"diplomatie_aide": "Diplomatie (P)",
+	"diplomatie_aide": "Diplomatie (D)",
 	"armees": "Armées",
 	"armees_aide": "Armées et flottes (N)",
 	"journal": "Journal",

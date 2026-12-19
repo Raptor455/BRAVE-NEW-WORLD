@@ -19,7 +19,7 @@ const ROYAUME := [
 	["Commerce maritime", "commerce", "Zones, routes et convois"],
 	["Vivres et greniers", "vivres", "Greniers et marchés (X)"],
 	["GOUVERNEMENT"], ["Comptes et impôts", "gouvernement", "Trésor, États, édits (G)"],
-	["Traités des cours", "diplomatie", "Relations, guerres et paix (P)"],
+	["Traités des cours", "diplomatie", "Relations, guerres et paix (D)"],
 	["Peuples et nations", "nations", "Nations amérindiennes"],
 	["ARCHIVES"], ["Journal de campagne", "journal", "Dépêches et chronique (U)"],
 	["Buts et score", "buts", "Objectifs de la puissance (F3)"],

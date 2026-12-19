@@ -15,7 +15,7 @@ func test_touches_connues() -> void:
 func test_touches_de_la_v250() -> void:
 	var attendues := {KEY_F2: "menu", KEY_F3: "buts", KEY_F4: "depart", KEY_F7: "registres",
 		KEY_F8: "couronne", KEY_U: "journal", KEY_X: "vivres", KEY_K: "relief", KEY_J: "atlas",
-		KEY_C: "compagnies", KEY_I: "revue", KEY_T: "atelier", KEY_W: "missions", KEY_D: "mesure"}
+		KEY_C: "compagnies", KEY_I: "revue", KEY_T: "atelier", KEY_W: "missions", KEY_D: "diplomatie", KEY_R: "mesure"}
 	for k in attendues:
 		egal(R.TOUCHES.get(k), attendues[k], "Touche %s :" % OS.get_keycode_string(k))
 
