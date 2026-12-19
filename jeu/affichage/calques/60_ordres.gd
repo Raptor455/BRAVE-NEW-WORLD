@@ -15,6 +15,7 @@ const T = preload("res://affichage/textes_ordres.gd").T
 const OR := Color("e9c184")
 const MENTHE := Color("a5f6db")
 const NUIT := Color("09171f")
+const AMBRE := Color("f0a95b")
 const RAYON_CLIC := 90.0      # en pixels : un clic droit près d'un port y mène la flotte
 const RAYON_VILLE := 18.0     # en pixels : un clic droit sur une ville la vise, ailleurs c'est le point libre
 
@@ -24,6 +25,8 @@ var scene
 var panneau := Panneau.new()
 var projet := {}
 var suivre := false
+var avertissement := false   # trajet hors de ses terres : Entrée une seconde fois confirme le risque
+var _centre_suivi := Vector2.INF
 var _forcee_voulue := false
 var _survol := ""
 var _vu := []
@@ -54,12 +57,14 @@ func _camp() -> String:
 func choisi() -> String:
 	return str(scene.pions.choisi) if scene != null else ""
 
-# Choisit une armée ou une flotte ; la choisir une seconde fois centre la carte sur elle.
+# Choisit une armée ou une flotte ; choisir une seconde fois une armée ouvre sa
+# fiche (campagne.gd:706-708), une flotte centre la carte sur elle.
 func choisir(id: String) -> void:
 	if id != "" and id == choisi():
-		var p := Ordres.position(_monde(), id)
-		if p != Vector2.INF:
-			terrain.situer(p, terrain.zoom)
+		if not Ordres.est_flotte(_monde(), id):
+			ouvrir_fiche(id)
+			return
+		situer(id)
 		return
 	projet = {}
 	suivre = false
@@ -95,15 +100,52 @@ func clic(position: Vector2, droit: bool) -> bool:
 	proposer(id, terrain.carte(position))
 	return true
 
-# Prépare le trajet vers un point de la carte, sans rien ordonner encore.
-func proposer(id: String, p: Vector2) -> void:
+# Prépare le trajet vers un point de la carte, sans rien ordonner encore ; le temps
+# s'arrête pendant qu'on le prépare (campagne.gd:323). « via » : ville étape.
+# « relire » : même cible et même allure (pas de la partie) : la variante déjà trouvée est gardée.
+func proposer(id: String, p: Vector2, via := "", relire := false) -> void:
+	if projet.is_empty() and not pilote.horloge.en_pause:
+		pilote.basculer_pause()
+	if not relire:
+		avertissement = false
+	var avant := projet
 	projet = Ordres.projet(_monde(), pilote.joueur, id, p, RAYON_CLIC / terrain.zoom, _forcee_voulue,
-		RAYON_VILLE / terrain.zoom)
+		RAYON_VILLE / terrain.zoom, via, not relire)
+	if relire and avant.has("comparaison") and not projet.has("refus") and not projet.has("comparaison"):
+		projet.comparaison = avant.comparaison
 	if projet.has("refus"):
 		_dire(T.refus % projet.refus)
 		projet = {}
 	else:
 		projet.cible = p
+
+func situer(id: String) -> void:
+	var p := Ordres.position(_monde(), id)
+	if p != Vector2.INF:
+		terrain.situer(p, terrain.zoom)
+
+# Fiche de l'armée dans l'écran Armées (second clic sur l'armée choisie).
+func ouvrir_fiche(id: String) -> void:
+	var e = scene.ecran if is_instance_valid(scene.ecran) else null
+	if e == null or not e.has_method("ouvrir_armee"):
+		scene.ouvrir_ecran("armees")
+		e = scene.ecran if is_instance_valid(scene.ecran) else null
+	if e == null or not e.has_method("ouvrir_armee"):
+		return
+	if not e.situer.is_connected(situer):
+		e.situer.connect(situer)
+	e.ouvrir_armee(id)
+
+# Revue des troupes plein écran (touche I, revue.gd et campagne.gd:449-456).
+func ouvrir_revue(id: String) -> void:
+	if id == "":
+		return
+	if is_instance_valid(scene.ecran) and "armee" in scene.ecran and scene.ecran.has_method("relire"):
+		scene.fermer_ecran()
+	scene.ouvrir_ecran("revue")
+	if is_instance_valid(scene.ecran) and scene.ecran.has_method("relire"):
+		scene.ecran.armee = id
+		scene.ecran.relire()
 
 func agir(nom: String) -> void:
 	var id := choisi()
@@ -113,8 +155,17 @@ func agir(nom: String) -> void:
 	match nom:
 		"annuler":
 			projet = {}
+		"revue":
+			if not flotte:
+				ouvrir_revue(id)
+		"variante":
+			if projet.has("comparaison"):
+				proposer(id, projet.cible, str(projet.comparaison.via))
 		"confirmer":
 			if projet.is_empty():
+				return
+			if projet.get("etranger", false) and not avertissement:
+				avertissement = true
 				return
 			var r: String = pilote.essayer(projet.ordre, projet.donnees)
 			if r == "" and not flotte and projet.forcee != Ordres.forcee(_monde(), id):
@@ -130,7 +181,7 @@ func agir(nom: String) -> void:
 					_dire(T.refus % r)
 			else:
 				_forcee_voulue = not _forcee_voulue
-				proposer(id, projet.cible)
+				proposer(id, projet.cible, str(projet.get("via", "")))
 		"halte":
 			if flotte:
 				return
@@ -138,6 +189,9 @@ func agir(nom: String) -> void:
 			_dire(T.refus % r if r != "" else T.halte_faite % _nom(id))
 		"suivre":
 			suivre = not suivre
+			_centre_suivi = Vector2.INF
+			if suivre and terrain.zoom < 3.0:
+				terrain.situer(terrain.centre, 3.0)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or e.ctrl_pressed or choisi() == "" \
@@ -146,10 +200,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	var nom := ""
 	match e.keycode:
 		KEY_ENTER, KEY_KP_ENTER: nom = "confirmer" if not projet.is_empty() else ""
-		KEY_ESCAPE: nom = "annuler" if not projet.is_empty() else ""
+		KEY_ESCAPE: nom = "annuler" if not projet.is_empty() else ("suivre" if suivre else "")
+		KEY_TAB: nom = "variante" if projet.has("comparaison") else ""
 		KEY_Q: nom = "forcee"
 		KEY_H: nom = "halte"
 		KEY_F: nom = "suivre"
+		KEY_I:
+			if choisi() != "" and not Ordres.est_flotte(_monde(), choisi()):
+				ouvrir_revue(choisi())
+				get_viewport().set_input_as_handled()
+				return
 	if nom != "":
 		agir(nom)
 		get_viewport().set_input_as_handled()
@@ -175,23 +235,29 @@ func _process(_dt: float) -> void:
 		_tick = cle
 		_liste = Ordres.liste(monde, _camp())
 		if not projet.is_empty() and id != "":
-			proposer(id, projet.cible)
+			proposer(id, projet.cible, str(projet.get("via", "")), true)
 	var liste := _liste
 	if id != "" and not liste.any(func(a): return a.id == id):
 		scene.pions.choisir("")
 		projet = {}
 		id = ""
+	# Suivre la position dessinée ; un glissement ou la molette (la carte a bougé
+	# sans nous) rendent la main (campagne.gd:293-298).
 	if suivre and id != "":
-		var p := Ordres.position(monde, id)
-		# Suivre garde le zoom libre (campagne.gd, centrer_suivi) : on recentre sans viser de zoom.
-		if p != Vector2.INF and p.distance_to(terrain.centre) > 0.01:
-			terrain.centre = p
-			terrain.ajuster()
+		if _centre_suivi != Vector2.INF and terrain.centre.distance_to(_centre_suivi) > 0.01:
+			suivre = false
+		else:
+			var p := _position_dessinee(id)
+			# Suivre garde le zoom libre (campagne.gd, centrer_suivi) : on recentre sans viser de zoom.
+			if p != Vector2.INF and p.distance_to(terrain.centre) > 0.01:
+				terrain.centre = p
+				terrain.ajuster()
+			_centre_suivi = terrain.centre
 	var vue := [terrain.centre, terrain.zoom, _souris, _tick]
 	if vue != _vu.slice(0, 4):
 		_survol = _pion_sous(_souris, _camp()) if _camp() != "" and _souris != Vector2.INF else ""
 	panneau.visible = not is_instance_valid(scene.ecran)
-	panneau.montrer(liste, id, projet, {"suivre": suivre, "forcee": id != "" and Ordres.forcee(monde, id),
+	panneau.montrer(liste, id, projet, {"suivre": suivre, "avertissement": avertissement, "forcee": id != "" and Ordres.forcee(monde, id),
 		"titre": T.armees if pilote.mode == "compagnie" else T.armees_couronne})
 	var vu := vue + [id, _survol, projet]
 	if vu != _vu:
@@ -205,6 +271,10 @@ func _draw() -> void:
 	var id := choisi()
 	if _survol != "" and _survol != id and not _figurines():
 		draw_arc(terrain.ecran(Ordres.position(monde, _survol)), 16, 0.7, TAU - 0.7, 32, Color(1, 0.94, 0.8, 0.8), 2.0, true)
+	# Routes en cours de toutes ses armées, en pointillé doré (etat_major.gd:227-231).
+	for a in _liste:
+		if a.genre == "armee" and (a.id != id or projet.is_empty()):
+			_tracer(Ordres.route(monde, a.id), OR if a.id == id else Color(OR, 0.6))
 	if id == "":
 		return
 	# Un calque d'armées dessinées (figurines) montre lui-même l'armée choisie.
@@ -213,9 +283,9 @@ func _draw() -> void:
 		draw_arc(ici, 17, 0.7, TAU - 0.7, 40, NUIT, 5.0, true)
 		draw_arc(ici, 17, 0.7, TAU - 0.7, 40, OR, 2.5, true)
 	if projet.is_empty():
-		if not Ordres.est_flotte(monde, id):
-			_tracer(Ordres.route(monde, id), OR)
 		return
+	if projet.has("comparaison"):
+		_tracer(projet.comparaison.points, AMBRE)
 	_tracer(projet.points, MENTHE)
 	var police := ThemeDB.fallback_font
 	var derniere := Vector2.INF
@@ -251,6 +321,13 @@ func _plaque(police: Font, c: Vector2, texte: String) -> void:
 	draw_rect(r, NUIT)
 	draw_rect(r, MENTHE, false, 1.0)
 	draw_string(police, Vector2(r.position.x + 6, c.y + 4), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MENTHE)
+
+# Où le calque des armées dessine la colonne (elle glisse entre deux pas), sinon la simulation.
+func _position_dessinee(id: String) -> Vector2:
+	var c = _calque_armees()
+	if c != null and "vus" in c and c.vus.has(id):
+		return c.vus[id].p
+	return Ordres.position(_monde(), id)
 
 func _nom(id: String) -> String:
 	for a in _liste:
