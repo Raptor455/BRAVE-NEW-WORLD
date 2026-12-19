@@ -9,6 +9,7 @@ extends SceneTree
 # guerre:<a>-<b>, appel:<a>-<b> (diplomatie) ;
 # rencontres:<n>, rapport:<rang> (batailles : registre des combats) ;
 # garnison:<acte> (État-major : entrer, sortir, patrouille, rappeler).
+# edit:<cle>, ville:<id> (gouvernement).
 # --couronne=<id> : le joueur tient la diplomatie de cette couronne (mode couronne).
 
 var _sortie := ""
@@ -74,6 +75,8 @@ func _process(_dt: float) -> bool:
 					print(_scene.pilote.essayer("garnison", {"armee": e.armee, "acte": g[1]}))
 					_scene.pilote.partie.pas()
 					e.choisir(e.onglet)
+				"edit": e._projet_edit(g[1])        # gouvernement : comparer un édit
+				"ville": e._ouvrir_ville(g[1])      # gouvernement : fiche d'une ville des marchés
 				"signer":   # signe l'acte ouvert, joue un pas, revient à la liste
 					for n in e.liste.get_children():
 						if n is Button and n.text == e.T.signer:
