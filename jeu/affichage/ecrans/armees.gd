@@ -47,6 +47,7 @@ func montrer_liste() -> void:
 # ---- Flottes ----
 
 const Mer = preload("res://simulation/mer.gd")
+const Pirates = preload("res://simulation/pirates.gd")
 # Commandes au chantier : un lot de 5 navires d'un type (BATCH de la V250).
 const LOT := 5
 const ARMER := ["flute", "sloop", "fregate", "galion", "vaisseau"]
@@ -110,6 +111,12 @@ func _ouvrir_flotte(id: String) -> void:
 		lignes.append(TM.usure % usure)
 		if Mer.refus_reparer(m, joueur(), {"flotte": id}) == "":
 			lignes.append([TM.reparer % Mer.prix_reparation(m, id), "", _ordre.bind("mer_reparer", {"flotte": id})])
+	var rp := Pirates.repaire_proche(m, f)
+	if rp != "":
+		var refus := Pirates.refus_assaut(m, f)
+		lignes.append([TM.assaut % Pirates._de(Pirates.repaires(m)[rp].site),
+			refus if refus != "" else TM.assaut_aide % Pirates.defense(m, rp),
+			_ordre.bind("mer_assaut", {"flotte": id}) if refus == "" else null])
 	if not f.bord.is_empty():
 		lignes.append(TV.flotte_bord % ", ".join(f.bord.map(func(a): return str(Lecture.Troupes.armee(m, a).get("nom", a)))))
 		var rive := Mer.rivage(m, id)

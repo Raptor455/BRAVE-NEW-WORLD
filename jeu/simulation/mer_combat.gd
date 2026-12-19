@@ -22,6 +22,7 @@ const Grille = preload("res://simulation/mer_grille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Hasard = preload("res://simulation/hasard.gd")
+const Pirates = preload("res://simulation/pirates.gd")
 
 const XP_DEPART := 15.0
 const DELAI_DECISION := 1.0       # jours laissés au joueur pour répondre au conseil
@@ -50,6 +51,8 @@ const AMIRAUX := {
 		"le capitaine Ducasse", "le capitaine Le Moyne"],
 }
 const QUALITES := ["man", "aud", "pru", "nav", "cor"]
+
+const TEXTES_PIRATES := Pirates.TEXTES
 
 const TEXTES := {
 	"bataille": "Bataille navale %s : %s l'emporte sur %s (%d navires coulés, %d pris ; le vainqueur en perd %d).",
@@ -109,14 +112,24 @@ static func engagee(monde, id: String) -> bool:
 			return true
 	return false
 
+# Flotte ou bande de pirates ("pb…").
+static func _p(monde, id: String) -> Dictionary:
+	return Pirates.bande(monde, id) if Pirates.est_bande(id) else monde.DOMAINES["mer"].flotte(monde, id)
+
+static func _avis(monde, camp: String, texte: String) -> void:
+	if camp != "" and camp != Pirates.CAMP:
+		monde.DOMAINES["mer"]._avis(monde, camp, texte)
+
 static func humain(monde, camp: String) -> bool:
-	if camp == "":
+	if camp == "" or camp == Pirates.CAMP:
 		return false
 	if not monde.DOMAINES["troupes"].ordinateur(monde, camp):
 		return true
 	return monde.DOMAINES["diplomatie"].joue_par_un_joueur(monde.etat["diplomatie"], camp)
 
 static func hostiles(monde, a: String, b: String) -> bool:
+	if a == Pirates.CAMP or b == Pirates.CAMP:
+		return a != b
 	return a != b and monde.DOMAINES["diplomatie"].en_guerre_de(monde, a, b)
 
 # ---- Un pas (après la navigation) ----
@@ -178,13 +191,15 @@ static func poursuivre(monde, id: String, cible: String) -> void:
 	f.poursuite = cible
 	f.perdue_de_vue = 0.0
 	f["prochain_cap"] = 0
+	if Pirates.est_bande(cible):
+		Pirates.signaler(monde, id, cible)
 	if cible != "":
 		_poursuivre(monde, id)
 
 static func _poursuivre(monde, id: String) -> void:
 	var Mer = monde.DOMAINES["mer"]
 	var f: Dictionary = Mer.flotte(monde, id)
-	var c: Dictionary = Mer.flotte(monde, String(f.poursuite))
+	var c: Dictionary = _p(monde, String(f.poursuite))
 	var jour := Temps.jour(monde)
 	if c.is_empty() or c.port != "" or not hostiles(monde, f.camp, c.camp):
 		f.poursuite = ""
@@ -193,11 +208,11 @@ static func _poursuivre(monde, id: String) -> void:
 	if d > PORTEE_VUE:
 		if float(f.perdue_de_vue) == 0.0:
 			f.perdue_de_vue = jour
-			Mer._avis(monde, f.camp, TEXTES.perdue_de_vue % [f.nom, c.nom])
+			_avis(monde, f.camp, TEXTES.perdue_de_vue % [f.nom, c.nom])
 		if jour - float(f.perdue_de_vue) > 2.0:
 			f.poursuite = ""
 			f.chemin = []
-			Mer._avis(monde, f.camp, TEXTES.abandon % f.nom)
+			_avis(monde, f.camp, TEXTES.abandon % f.nom)
 		return
 	f.perdue_de_vue = 0.0
 	if monde.tick < int(f.get("prochain_cap", 0)):
@@ -236,6 +251,8 @@ static func _regiments(monde, id: String) -> int:
 	return n
 
 static func _force(monde, id: String) -> float:
+	if Pirates.est_bande(id):
+		return Pirates.force(Pirates.bande(monde, id))
 	var f: Dictionary = monde.DOMAINES["mer"].flotte(monde, id)
 	return R.force(f.navires, _regiments(monde, id), float(f.get("xp", XP_DEPART)))
 
@@ -249,22 +266,27 @@ static func _dans_tempete(monde, f: Dictionary, marge: float) -> bool:
 	return false
 
 static func allure(monde, id: String) -> float:
+	if Pirates.est_bande(id):
+		return R.allure_pirates(Temps.saison(monde))
 	var Mer = monde.DOMAINES["mer"]
 	var f: Dictionary = Mer.flotte(monde, id)
 	return R.allure(f.navires, Mer.NAVIRES, f.mode == "cote", Temps.saison(monde), _qualite(f),
 		_dans_tempete(monde, f, 0.0))
 
 static func chance_derobade(monde, fuyard: String, poursuivant: String) -> float:
-	var Mer = monde.DOMAINES["mer"]
-	var f: Dictionary = Mer.flotte(monde, fuyard)
+	var f: Dictionary = _p(monde, fuyard)
 	return R.chance_derobade(allure(monde, fuyard), allure(monde, poursuivant), _dans_tempete(monde, f, 20.0),
-		_qualite(f), _qualite(Mer.flotte(monde, poursuivant)))
+		_qualite(f), _qualite(_p(monde, poursuivant)))
 
 static func _veut(monde, id: String, autre: String) -> bool:
+	if Pirates.est_bande(id):
+		var b := Pirates.bande(monde, id)
+		return R.pirates_veulent(String(b.cible.get("flotte", "")) == autre, b.mode == "flee", _force(monde, id),
+			_force(monde, autre))
 	var f: Dictionary = monde.DOMAINES["mer"].flotte(monde, id)
 	return R.veut({"chasse": f.poursuite == autre, "bord": not f.bord.is_empty(), "guerre": R.guerre(f.navires),
 		"humain": humain(monde, f.camp), "mission": String(f.get("mission", "")), "force": _force(monde, id)},
-		{"pirates": false, "force": _force(monde, autre)})
+		{"pirates": Pirates.est_bande(autre), "force": _force(monde, autre)})
 
 static func _cle(a: String, b: String) -> String:
 	return a + "|" + b if a < b else b + "|" + a
@@ -282,8 +304,8 @@ static func _contact(monde, a: String, b: String) -> void:
 	var init := a if wa else b
 	var autre := b if wa else a
 	var Mer = monde.DOMAINES["mer"]
-	var fi: Dictionary = Mer.flotte(monde, init)
-	var fa: Dictionary = Mer.flotte(monde, autre)
+	var fi: Dictionary = _p(monde, init)
+	var fa: Dictionary = _p(monde, autre)
 	var x: float = (fi.x + fa.x) / 2.0
 	var y: float = (fi.y + fa.y) / 2.0
 	if humain(monde, fi.camp) or humain(monde, fa.camp):
@@ -295,7 +317,7 @@ static func _contact(monde, a: String, b: String) -> void:
 		for f in [fi, fa]:
 			if humain(monde, f.camp):
 				var o: Dictionary = fa if f == fi else fi
-				Mer._avis(monde, f.camp, TEXTES.rencontre % [f.nom, o.nom, r.zone])
+				_avis(monde, f.camp, TEXTES.rencontre % [f.nom, o.nom, r.zone])
 		return
 	_juger(monde, init, autre, wb if wa else wa, "", "", "")
 
@@ -309,17 +331,17 @@ static func decider(monde, rid: String, choix: String, camp := "") -> Dictionary
 	if r.is_empty():
 		return {}
 	rencontres(monde).erase(r)
-	var Mer = monde.DOMAINES["mer"]
-	if Mer.flotte(monde, r.init).is_empty() or Mer.flotte(monde, r.b if r.init == r.a else r.a).is_empty():
-		return {}
 	var autre: String = r.b if r.init == r.a else r.a
+	var fi := _p(monde, r.init)
+	var fa := _p(monde, autre)
+	if fi.is_empty() or fa.is_empty():
+		return {}
 	# Paix signée ou flotte rentrée au port pendant l'attente : plus de bataille.
-	if not hostiles(monde, Mer.flotte(monde, r.init).camp, Mer.flotte(monde, autre).camp) \
-			or Mer.flotte(monde, r.init).port != "" or Mer.flotte(monde, autre).port != "":
+	if not hostiles(monde, fi.camp, fa.camp) or fi.port != "" or fa.port != "":
 		return {}
 	var moi := ""
 	if camp != "":
-		moi = r.init if Mer.flotte(monde, r.init).camp == camp else autre
+		moi = r.init if fi.camp == camp else autre
 	var t_init := choix if moi == r.init else ""
 	var t_autre := choix if moi == autre else ""
 	return _juger(monde, r.init, autre, bool(r.autre_veut), t_init, t_autre, rid)
@@ -330,33 +352,39 @@ static func _juger(monde, init: String, autre: String, autre_veut: bool, t_init:
 		rid: String) -> Dictionary:
 	var Mer = monde.DOMAINES["mer"]
 	var h = Hasard.new(_hachage("%d|%s|%s" % [monde.tick, init, autre]))
-	var fi: Dictionary = Mer.flotte(monde, init)
-	var fa: Dictionary = Mer.flotte(monde, autre)
+	var fi: Dictionary = _p(monde, init)
+	var fa: Dictionary = _p(monde, autre)
 	# Celui qui a engagé choisit de laisser filer.
 	if t_init == "fuir":
-		Mer._avis(monde, fi.camp, TEXTES.laisse_filer % [fi.nom, fa.nom])
+		_avis(monde, fi.camp, TEXTES.laisse_filer % [fi.nom, fa.nom])
 		fi.poursuite = ""
 		return _noter(monde, rid, init, autre, -1, [{}, {}], ["", ""], TEXTES.laisse_filer % [fi.nom, fa.nom])
 	if t_autre == "fuir":
 		if h.reel() < chance_derobade(monde, autre, init):
 			return _derobade(monde, rid, autre, init)
-		Mer._avis(monde, fa.camp, TEXTES.echec_derobade % fa.nom)
+		_avis(monde, fa.camp, TEXTES.echec_derobade % fa.nom)
 		t_autre = "prudent"
 	elif not autre_veut and t_autre == "" and h.reel() < chance_derobade(monde, autre, init):
 		return _derobade(monde, rid, autre, init)
-	var ti := t_init if t_init in R.TACTIQUES else R.tactique_ia(fi.navires)
-	var ta := t_autre if t_autre in R.TACTIQUES else R.tactique_ia(fa.navires)
+	var ti := t_init if t_init in R.TACTIQUES else _tactique(init, fi)
+	var ta := t_autre if t_autre in R.TACTIQUES else _tactique(autre, fa)
 	return _bataille(monde, rid, init, autre, ti, ta, h)
+
+static func _tactique(id: String, f: Dictionary) -> String:
+	return "abord" if Pirates.est_bande(id) else R.tactique_ia(f.navires)
 
 static func _derobade(monde, rid: String, fuyard: String, poursuivant: String) -> Dictionary:
 	var Mer = monde.DOMAINES["mer"]
-	var f: Dictionary = Mer.flotte(monde, fuyard)
-	var p: Dictionary = Mer.flotte(monde, poursuivant)
+	var f: Dictionary = _p(monde, fuyard)
+	var p: Dictionary = _p(monde, poursuivant)
 	var texte: String = TEXTES.derobade % [f.nom, p.nom, Mer._zone(f.x, f.y)]
 	for c in [f.camp, p.camp]:
-		Mer._avis(monde, c, texte)
-	p.poursuite = ""
-	if humain(monde, f.camp):
+		_avis(monde, c, texte)
+	if not Pirates.est_bande(poursuivant):
+		p.poursuite = ""
+	if Pirates.est_bande(fuyard):
+		Pirates.rentrer(monde, f, "flee")
+	elif humain(monde, f.camp):
 		f.chemin = []
 	else:
 		_rentrer(monde, fuyard)
@@ -365,45 +393,98 @@ static func _derobade(monde, rid: String, fuyard: String, poursuivant: String) -
 
 static func _bataille(monde, rid: String, a: String, b: String, ta: String, tb: String, h) -> Dictionary:
 	var Mer = monde.DOMAINES["mer"]
-	var fa: Dictionary = Mer.flotte(monde, a)
-	var fb: Dictionary = Mer.flotte(monde, b)
+	var fa: Dictionary = _p(monde, a)
+	var fb: Dictionary = _p(monde, b)
 	var qa := _qualite(fa)
 	var qb := _qualite(fb)
-	var r := R.combat(_force(monde, a), _force(monde, b),
-		R.multiplicateur(fa.navires, ta, not fa.bord.is_empty(), qa),
-		R.multiplicateur(fb.navires, tb, not fb.bord.is_empty(), qb), ta, tb, h.reel(), h.reel(), qa, qb)
+	var r := R.combat(_force(monde, a), _force(monde, b), _mul(monde, a, ta), _mul(monde, b, tb), ta, tb,
+		h.reel(), h.reel(), qa, qb)
 	var v: String = a if r.a_gagne else b
 	var l: String = b if r.a_gagne else a
-	var fv: Dictionary = Mer.flotte(monde, v)
-	var fl: Dictionary = Mer.flotte(monde, l)
-	var tirer := func(): return h.reel()
-	var pl := R.pertes(fl.navires, Mer.NAVIRES, r.perte_vaincu, r.prises, tirer)
-	var pv := R.pertes(fv.navires, Mer.NAVIRES, r.perte_vainqueur, r.prises_vainqueur, tirer)
-	Mer.retirer(monde, l, _somme(pl))
-	Mer.retirer(monde, v, _somme(pv))
+	var fv: Dictionary = fa if r.a_gagne else fb
+	var fl: Dictionary = fb if r.a_gagne else fa
+	var pl := _pertes(monde, l, r.perte_vaincu, r.prises, h)
+	var pv := _pertes(monde, v, r.perte_vainqueur, r.prises_vainqueur, h)
+	_retirer(monde, l, pl)
+	_retirer(monde, v, pv)
 	# Les prises rejoignent l'autre camp.
-	_ajouter(fv, pl.pris)
-	_ajouter(fl, pv.pris)
+	_prendre(monde, v, pl)
+	_prendre(monde, l, pv)
 	var x: float = (fa.x + fb.x) / 2.0
 	var y: float = (fa.y + fb.y) / 2.0
 	var texte: String = TEXTES.bataille % [Mer._zone(x, y), fv.nom, fl.nom, pl.total_coules, pl.total_pris,
 		pv.total_coules + pv.total_pris]
+	var aneantie := false
+	if Pirates.est_bande(l):
+		# Butin des cales des pirates battus ; une bande de moins de 3 navires est anéantie.
+		var s := R.butin_sur_pirates(int(fl.butin), int(pl.total_pris), int(fl.n))
+		fl.butin = s.reste
+		var o := R.or_corsaire(int(s["or"]), _qualite(fv))
+		if o > 0 and not Pirates.est_bande(v):
+			monde.DOMAINES["economie"].encaisser(monde, fv.camp, o)
+			texte += TEXTES_PIRATES.butin % o
+		if s.aneantie:
+			aneantie = true
+			texte += TEXTES_PIRATES.aneantie % fl.nom
+			var rep: Dictionary = Pirates.repaires(monde).get(fl.groupe, {})
+			if not rep.is_empty() and not rep.mort and not rep.connu.has(fv.camp) and h.reel() < 0.6:
+				rep.connu[fv.camp] = true
+				texte += TEXTES_PIRATES.aveux % rep.site
+		else:
+			Pirates.rentrer(monde, fl, "flee")
+	if Pirates.est_bande(v):
+		fv.butin = int(fv.butin) + R.butin_victoire_pirates(int(pl.total_pris))
+		fv.cible = {}
 	for id in [a, b]:
-		var f: Dictionary = Mer.flotte(monde, id)
-		f.xp = R.experience_apres(float(f.get("xp", XP_DEPART)), id == v)
-		f.poursuite = ""
+		if not Pirates.est_bande(id):
+			var f: Dictionary = _p(monde, id)
+			f.xp = R.experience_apres(float(f.get("xp", XP_DEPART)), id == v)
+			f.poursuite = ""
 	for c in [fa.camp, fb.camp]:
-		Mer._avis(monde, c, texte)
-	if humain(monde, fl.camp):
+		_avis(monde, c, texte)
+	if Pirates.est_bande(l):
+		pass
+	elif humain(monde, fl.camp):
 		fl.chemin = []
 	elif not fl.navires.is_empty():
 		_rentrer(monde, l)
 	var pertes := [pv, pl] if v == a else [pl, pv]
 	var res := _noter(monde, rid, a, b, 0 if v == a else 1, pertes, [ta, tb], texte)
 	for id in [a, b]:
-		if Mer.flotte(monde, id).navires.is_empty():
+		if Pirates.est_bande(id):
+			if (id == l and aneantie) or int(_p(monde, id).get("n", 0)) <= 0:
+				Pirates.retirer_bande(monde, id)
+		elif Mer.flotte(monde, id).navires.is_empty():
 			Mer._sombrer(monde, id)
 	return res
+
+static func _mul(monde, id: String, t: String) -> float:
+	if Pirates.est_bande(id):
+		return R.multiplicateur_pirates(t)
+	var f: Dictionary = _p(monde, id)
+	return R.multiplicateur(f.navires, t, not f.bord.is_empty(), _qualite(f))
+
+static func _pertes(monde, id: String, fraction: float, part_prise: float, h) -> Dictionary:
+	var f: Dictionary = _p(monde, id)
+	if Pirates.est_bande(id):
+		return R.pertes_pirates(int(f.n), fraction, part_prise, h.reel())
+	return R.pertes(f.navires, monde.DOMAINES["mer"].NAVIRES, fraction, part_prise, func(): return h.reel())
+
+static func _retirer(monde, id: String, p: Dictionary) -> void:
+	if Pirates.est_bande(id):
+		var b: Dictionary = _p(monde, id)
+		b.n = maxi(0, int(b.n) - int(p.total_coules) - int(p.total_pris))
+	else:
+		monde.DOMAINES["mer"].retirer(monde, id, _somme(p))
+
+# id prend les navires pris p.pris : des sloops de plus pour une bande, et du butin.
+static func _prendre(monde, id: String, p: Dictionary) -> void:
+	var f: Dictionary = _p(monde, id)
+	if Pirates.est_bande(id):
+		f.n = int(f.n) + int(p.total_pris)
+		f.butin = int(f.butin) + R.butin_pirates(p.pris)
+	else:
+		_ajouter(f, p.pris)
 
 static func _somme(p: Dictionary) -> Dictionary:
 	var s := {}
@@ -441,8 +522,8 @@ static func _rentrer(monde, id: String) -> void:
 static func _noter(monde, rid: String, a: String, b: String, vainqueur: int, pertes: Array, tactiques: Array,
 		texte: String) -> Dictionary:
 	var Mer = monde.DOMAINES["mer"]
-	var fa: Dictionary = Mer.flotte(monde, a)
-	var fb: Dictionary = Mer.flotte(monde, b)
+	var fa: Dictionary = _p(monde, a)
+	var fb: Dictionary = _p(monde, b)
 	var x: float = (fa.x + fb.x) / 2.0
 	var y: float = (fa.y + fb.y) / 2.0
 	var p := []

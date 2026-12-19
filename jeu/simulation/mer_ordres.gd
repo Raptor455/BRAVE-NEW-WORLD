@@ -6,7 +6,7 @@ extends RefCounted
 #
 # Champs ajoutés à une flotte (lus avec .get, absents des anciennes parties) :
 #   suit : flotte guide ("" sinon) ; abri : désarmée au port ; mission : "" | patrouille |
-#   course | blocus ; cible : port bloqué.
+#   course | blocus | chasse (aux pirates, menée par pirates.gd) ; cible : port bloqué.
 # monde.etat["mer"] reçoit chaque jour :
 #   blocus : {port: {camp, guerre, force (jour où un forceur est passé)}} ;
 #   course : {port: camp qui pille ses côtes}.
@@ -18,7 +18,7 @@ const Grille = preload("res://simulation/mer_grille.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Carte = preload("res://simulation/carte.gd")
 
-const MISSIONS := ["patrouille", "course", "blocus"]
+const MISSIONS := ["patrouille", "course", "blocus", "chasse"]
 const REUNION_KM := 12.0     # deux escadres plus proches que cela peuvent se réunir (V250)
 const SUIVI_KM := 3.0        # la flotte qui suit reste dans le sillage de son guide
 const BLOCUS_KM := 20.0      # bloqueurs à moins de 20 km du mouillage (bloc 066)
@@ -52,6 +52,7 @@ const TEXTES := {
 	"patrouille": "%s patrouille et protège les convois des parages.",
 	"course": "%s part en course contre les marchands ennemis.",
 	"blocus": "%s fait voile pour bloquer %s.",
+	"chasse": "%s part en chasse des pirates.",
 	"fin": "%s rentre de mission.",
 	"butin": "%s : prises sur les marchands ennemis, %d or.",
 	"bloque": "Le port de %s est bloqué par %s.",
