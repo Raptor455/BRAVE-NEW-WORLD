@@ -13,4 +13,5 @@ const TYPES := {
 	"garnison": preload("res://commandes/garnison.gd"),
 	"atelier_modele": preload("res://commandes/atelier_modele.gd"),
 	"lever_modele": preload("res://commandes/lever_modele.gd"),
+	"genie": preload("res://commandes/genie.gd"),
 }

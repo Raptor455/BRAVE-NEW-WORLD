@@ -19,6 +19,7 @@ const Regles = preload("res://simulation/troupes_regles.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Service = preload("res://simulation/service.gd")
 const Garnison = preload("res://simulation/garnison.gd")
+const Genie = preload("res://simulation/genie.gd")
 const LF = preload("res://affichage/lecture_fronts.gd")
 const LL = preload("res://affichage/lecture_lieu.gd")
 
@@ -341,6 +342,10 @@ func _service(m, a: Dictionary) -> void:
 	ajouter([E.discipline % [int(Marche.fatigue(m, armee)), int(a.moral)], ""])
 	ajouter([E.conges % Regles.COUT_CONGES, "", o.call({"acte": "conges"})])
 	_garnison(m, a)
+	intertitre(E.genie_titre)
+	ajouter([E.genie_etat % [Genie.materiel(m, armee), Genie.capacite(m, armee)], E.genie_aide, null, OR, 15])
+	if Genie.materiel(m, armee) < Genie.capacite(m, armee):
+		ajouter([E.genie_acheter % [Genie.PRIX, Genie.LOT], E.genie_aide, _ordre.bind("genie", {"armee": armee})])
 	intertitre(E.reserve_titre)
 	var manque := 0
 	for u in a.regiments:

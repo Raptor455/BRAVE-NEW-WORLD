@@ -280,6 +280,10 @@ static func refus_travaux(monde, joueur: String, d: Dictionary) -> String:
 		return TEXTES["approches_bourgade"]
 	if k == "mine" and s["breche"]:
 		return TEXTES["mine_impossible"]
+	# Les machines d'un joueur se paient en matériel du génie (genie.gd, bloc 075)
+	if R.MACHINES.has(k):
+		return Troupes.Genie.refus_machine(monde, s["camp"], _presents(monde, d["lieu"]).get(s["camp"], []),
+			int(R.MACHINES[k]["materiel"]))
 	return ""
 
 static func lancer_travaux(monde, lieu: String, chantier: String) -> void:
@@ -294,6 +298,8 @@ static func lancer_travaux(monde, lieu: String, chantier: String) -> void:
 		jours = R.duree_lignes(chantier, regiments)
 	else:
 		jours = R.chantier_machine(chantier, regiments)["jours"]
+		Troupes.Genie.payer_machine(monde, s["camp"], _presents(monde, lieu).get(s["camp"], []),
+			int(R.MACHINES[chantier]["materiel"]))
 	s["travaux"][chantier] = int(Temps.jour(monde)) + jours
 
 static func lever(monde, lieu: String) -> void:
