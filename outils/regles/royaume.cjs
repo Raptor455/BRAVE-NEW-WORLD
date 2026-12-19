@@ -295,6 +295,83 @@ am('paix générale', 'agents', 'paix', {mois: 7, royaume: {guerre: {ordre: 0, v
 am('paix sans le trésor', 'agents', 'paix', {tresor: 79, royaume: {guerre: {ordre: 0, villes: [], force: 50, fin: 9}}});
 am('renseignements sans ordre choisi', 'agents', 'parler', {royaume: {complot: 66}});
 
+// ---- 9. Trésor royal et provinces (intendance de la V250 Godot, jeu/outils/intendance113.cjs) ----
+// Ce fichier n'est pas dans src/ : c'est le pont de la V250 entre Godot et le moteur.
+// On l'évalue tel quel, avec les marchés (marches22) réduits aux comptes du cas.
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const T = {S: {day: 0, gold: {}, intendance113: {}}, log: [], marche: {}, own: {}, recettes: {}};
+const ctxT = vm.createContext({
+  Math, JSON, Object, Array, Number, String, Map, module: {}, window: {},
+  get S() { return T.S; },
+  ME: () => 'fra', log: t => T.log.push(t), ownerN: i => T.own[i] || 'fra', capOf: () => 0,
+  townIncome: n => T.recettes[n.id] ?? n.brut, ordParts: () => [['Base', 50]], ordTarget: () => 50,
+  N: [], MONTHS: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  cal: d => { const t = 2 + Math.floor(d / 30); return {mo: ((t % 12) + 12) % 12, year: 1607 + Math.floor(t / 12)}; },
+  marches22: {compte: () => ({I: {inc: T.marche.inc, up: T.marche.up}}), calcul: () => ({}), moisSuivant: () => 0, present: () => ({}),
+    lieu: () => true, prixTravaux: [60, 55, 75], decider: () => false, chantiers: {}},
+  cours23: {echeancier: () => 0}, conseil30: {local: n => ({pop: n.pop || 3600})},
+  NAVQ: [], MP: {role: null}, ruinLoss: () => 0,
+});
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../../jeu/outils/intendance113.cjs'), 'utf8') +
+  '\n;installer();', ctxT, {filename: 'intendance113.cjs'});
+const W = vm.runInContext('window', ctxT);
+const Nt = vm.runInContext('N', ctxT);
+function monTresor(e) {
+  T.S = {day: 30 * (e.mois || 0), gold: {fra: e.tresor ?? 300}, intendance113: e.compte ? {fra: JSON.parse(JSON.stringify(e.compte))} : {}};
+  T.marche = {inc: e.recettes ?? 60, up: e.charges ?? 45};
+  T.log = [];
+}
+const emprunts = [];
+function em(nom, e) {
+  monTresor(e);
+  const r = W.intendance113(111, e.action ? {action: e.action} : {});
+  const b = T.S.intendance113.fra;
+  emprunts.push({nom, entree: e, attendu: {actions: r.actions.map(a => a.id), textes: r.actions.map(a => a.nom + ' · ' + a.texte),
+    serie: r.serie, message: r.message, tresor: T.S.gold.fra, dette: b?.dette || null}});
+}
+em('recettes 60 : deux emprunts proposés', {});
+em('recettes 10 : la tranche minimale de 40', {recettes: 10, charges: 8});
+em('recettes 130 : tranches de 40', {recettes: 130, charges: 100});
+em('emprunt court', {action: 'court', mois: 3});
+em('emprunt long', {action: 'long', mois: 3, recettes: 100});
+em('dette en cours : solder seulement', {compte: {local: {}, dette: {capital: 40, interets: 2, solde: 30, mensuel: 7, retard: 0, dernier: 2}}, mois: 3});
+em('solder la dette', {action: 'solder', compte: {local: {}, dette: {capital: 40, interets: 2, solde: 30, mensuel: 7, retard: 0, dernier: 2}}, mois: 3});
+em('solder sans le trésor', {action: 'solder', tresor: 29, compte: {local: {}, dette: {capital: 40, interets: 2, solde: 30, mensuel: 7, retard: 0, dernier: 2}}, mois: 3});
+em('trésor qui s’épuise : risque de faillite', {tresor: 50, recettes: 40, charges: 60});
+em('impayé : message', {compte: {local: {}, dette: {capital: 80, interets: 8, solde: 60, mensuel: 15, retard: 9, dernier: 3}}, mois: 3, tresor: 20, recettes: 30, charges: 35});
+
+const echeances = [];
+function ec(nom, e) {
+  monTresor(e);
+  W.mois113();
+  echeances.push({nom, entree: e, attendu: {tresor: T.S.gold.fra, dette: T.S.intendance113.fra?.dette || null, avis: T.log[0] || ''}});
+}
+const dette = (o) => ({local: {}, dette: Object.assign({capital: 80, interets: 8, solde: 88, mensuel: 8, retard: 0, dernier: 0}, o)});
+ec('une mensualité versée', {mois: 1, compte: dette({})});
+ec('même mois : rien', {mois: 0, compte: dette({})});
+ec('deux mois de retard de clôture', {mois: 2, compte: dette({})});
+ec('trésor insuffisant : impayé reporté', {mois: 1, tresor: 5.7, compte: dette({})});
+ec('trésor négatif : rien versé', {mois: 1, tresor: -3, compte: dette({})});
+ec('impayé ancien plus la mensualité', {mois: 4, compte: dette({retard: 6, dernier: 3, solde: 30})});
+ec('dernière échéance : dette éteinte', {mois: 6, compte: dette({solde: 5, dernier: 5})});
+
+const locales = [];
+function lo(nom, e) {
+  T.S = {day: 30 * (e.mois || 0), gold: {fra: e.tresor ?? 300}, intendance113: {fra: {local: e.local ? {a: {...e.local}} : {}}}};
+  T.S.block = e.blocus ? {a: 1} : {}; T.S.siege = e.siege ? {a: 1} : {};
+  const n = {id: 'a', i: 0, brut: e.brut ?? 10};
+  locales.push({nom, entree: e, attendu: {recette: vm.runInContext('townIncome', ctxT)(n),
+    ordre: vm.runInContext('ordParts', ctxT)(n).filter(x => x[0] === 'Fiscalité locale').map(x => x[1])[0] ?? 0}});
+}
+lo('fiscalité normale', {});
+lo('fiscalité forte : +20 %, ordre −12', {local: {taux: 1}});
+lo('fiscalité allégée : −20 %, ordre +12', {local: {taux: -1}, brut: 9});
+lo('comptoir de commerce : +20 %', {local: {taux: 0, commerce: true}, brut: 7});
+lo('commerce et fiscalité forte', {local: {taux: 1, commerce: true}, brut: 13});
+lo('commerce pendant un blocus : sans bonus', {local: {taux: 0, commerce: true}, blocus: true});
+lo('commerce pendant un siège : sans bonus', {local: {taux: -1, commerce: true}, siege: true, brut: 3});
+lo('recette nulle', {local: {taux: 1}, brut: 0});
+
 publier('royaume', {
   ville_a_la_cloture: regle(['173-gouvernement-1607 : interieur, population'], 'code',
     'Une ville d’Europe à la clôture du mois. ville = {taille 0-3, port, i (rang dans les lieux)}, manque = grains manquants au dernier marché, z = fiche civile (pop, faim 0-6, fievre en mois, secours et lazaret = mois de fin). recrues = réservoir de recrues après la clôture (1 000 au plus, 800 au départ), null s’il n’a pas bougé.', interieur),
@@ -310,6 +387,12 @@ publier('royaume', {
     'Ce que le joueur sait du complot : une rumeur bruitée par tranches de 20, une enquête datée de moins de trois mois, ou la guerre déclarée.', indices),
   actes_de_la_maison: regle(['173-gouvernement-1607 : choix (rubriques Succession et Renseignements), decider'], 'code',
     'Candidat, mariage, serments, fin de régence ; enquête, parlementer, écarter les chefs, paix générale. id = couronne partenaire ou ordre (0, 1, 2). Trésor 300 sauf mention.', actesMaison),
+  emprunts: regle(['jeu/outils/intendance113.cjs (V250 Godot) : Trésor royal (111)'], 'code',
+    'Emprunts proposés (barème par tranches de 40 des recettes du mois : court 5 % sur 6 mois, long double à 10 % sur 12), projection du trésor sur douze mois, risque de faillite, solder la dette. recettes et charges = comptes du prochain mois.', emprunts),
+  echeances_de_la_dette: regle(['jeu/outils/intendance113.cjs (V250 Godot) : mois113'], 'code',
+    'Une échéance par mois : mensualités dues depuis la dernière plus l’impayé, prises sur le trésor entier ; le reste est reporté.', echeances),
+  fiscalite_locale: regle(['jeu/outils/intendance113.cjs (V250 Godot) : townIncome, ordParts'], 'code',
+    'Recette d’une ville selon sa fiscalité (−1 allégée, 0 normale, 1 forte) et son comptoir de commerce, et points d’ordre visé. brut = recette sans ces réglages.', locales),
   ordre_et_production: regle(['173-gouvernement-1607 : ordre, facteurs'], 'code',
     'Points d’ordre public d’une ville (stabilité, faim, fièvre, guerre civile) et facteurs de besoin et de production pour les marchés.', local),
 });

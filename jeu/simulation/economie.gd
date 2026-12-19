@@ -31,6 +31,7 @@ const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
 const Temps = preload("res://simulation/temps.gd")
 const Provinces = preload("res://simulation/couronne_provinces.gd")
+const Tresor = preload("res://simulation/couronne_tresor.gd")
 const Troupes = preload("res://simulation/troupes.gd")
 const Marches = preload("res://simulation/couronne_marches.gd")
 const Depart = preload("res://simulation/depart.gd")
@@ -102,7 +103,11 @@ static func budget(monde, camp: String) -> Dictionary:
 	var revenus := []
 	for id in _lieux_de(monde, camp):
 		if _est_ville(id):
-			var r := revenu_de_ville(_situation_revenu(monde, id, camp))
+			var sr := _situation_revenu(monde, id, camp)
+			var r := revenu_de_ville(sr)
+			# Fiscalité locale et comptoir de la couronne (couronne_tresor.gd).
+			r = Tresor.recette_locale(r, _profil_local(monde, id, camp), not (sr.get("bloquee", false)
+				or sr.get("razziee", false) or not monde.DOMAINES["sieges"].siege(monde, id).is_empty()))
 			r = Marches.revenu_apres_penurie(r, _penurie(monde, id, camp), camp)
 			revenus.append(r * part_versee(id))
 	var armees := []
@@ -272,6 +277,7 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 	var z = monde.etat.get("couronne", {}).get("villes", {}).get(id)
 	if z is Dictionary and z.get("maitre", "") == m:
 		penurie += Provinces.malus_d_ordre(z)
+	penurie -= Tresor.ordre_local(_profil_local(monde, id, m))
 	# Ville qui refuse l'impôt pendant une guerre civile (couronne_maison.gd) : −20.
 	var g = monde.etat.get("couronne", {}).get("royaumes", {}).get(m, {}).get("guerre", {})
 	if g is Dictionary and id in g.get("villes", []):
@@ -284,6 +290,11 @@ static func _situation_ordre(monde, id: String, garnies := {}) -> Dictionary:
 
 # Manque de la ville au dernier règlement des marchés (domaine couronne) :
 # {ordre, perte} quand la ville était déjà à ce maître, {} sinon.
+# Réglages de la ville par sa couronne (fiscalité, comptoir), {} sinon.
+static func _profil_local(monde, id: String, camp: String) -> Dictionary:
+	var c = monde.etat.get("couronne", {}).get("tresor", {}).get(camp)
+	return c.get("local", {}).get(id, {}) if c is Dictionary else {}
+
 static func _penurie(monde, id: String, camp: String) -> Dictionary:
 	var v = monde.etat.get("couronne", {}).get("marches", {}).get("villes", {}).get(id)
 	return v if v is Dictionary and v.get("side") == camp else {}

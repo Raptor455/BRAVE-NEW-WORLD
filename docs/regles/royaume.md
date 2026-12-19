@@ -1,6 +1,6 @@
 # Règles du royaume (mode pays) : habitants, succession, fronde
 
-Cahier du fil T8 (rattrapage de la V250, lignes FE-57, FE-61 et FE-62 de la grille). L'outre-mer (FE-59 : institution, contestation, foire franche, soulèvement, sécession) est déjà porté par le chantier X1 dans `jeu/simulation/possessions.gd`. Références : `jeu/tests/references/royaume.json`, produites par `node outils/regles/royaume.cjs`, qui exécute tel quel le gouvernement de 1607 (bloc `173-gouvernement-1607`, `conseil30`). Règles : `jeu/simulation/couronne_provinces.gd` (habitants), `couronne_maison.gd` (succession et fronde). Branchement : `jeu/simulation/couronne.gd`. Tests : `jeu/tests/test_royaume.gd` (cas de référence), `test_royaume_partie.gd` (dans la partie).
+Cahier du fil T8 (rattrapage de la V250, lignes FE-57, FE-61, FE-62, FE-69 et FE-71 de la grille). L'outre-mer (FE-59 : institution, contestation, foire franche, soulèvement, sécession) est déjà porté par le chantier X1 dans `jeu/simulation/possessions.gd`. Références : `jeu/tests/references/royaume.json`, produites par `node outils/regles/royaume.cjs`, qui exécute tel quel le gouvernement de 1607 (bloc `173-gouvernement-1607`, `conseil30`). Règles : `jeu/simulation/couronne_provinces.gd` (habitants), `couronne_maison.gd` (succession et fronde), `couronne_tresor.gd` (emprunt, fiscalité locale). L'intendance du trésor vient de la V250 Godot (`jeu/outils/intendance113.cjs`), évaluée telle quelle. Branchement : `jeu/simulation/couronne.gd`. Tests : `jeu/tests/test_royaume.gd` (cas de référence), `test_royaume_partie.gd` (dans la partie).
 
 ## Fiche civile d'une ville
 
@@ -55,6 +55,20 @@ C'est la fronde des trois ordres, pas la couche « agents et ruses » retirée.
 - **Renseignements** : sans enquête, on ne connaît le complot que par une rumeur, par tranches de 20 et bruitée. « Recouper les dépêches » (10 or) donne l'ordre le plus hostile et la valeur exacte pendant trois mois. « Parlementer » (18 or) : appui +10, et si c'est le meneur, complot −30 (force rebelle −24). « Écarter les chefs » (8 or, hors guerre) : appui −12, complot −45 si la cible est juste, sinon +25 et stabilité −10.
 - L'ordinateur paie la paix au-delà de 140 or, parlemente avec le meneur au-delà de 50 or quand le complot passe 42, négocie la fin de la régence au-delà de 120 or, investit un candidat un an avant la relève et recueille les serments six mois avant si la légitimité est sous 70.
 - Une régence ou une guerre civile sous 40 de stabilité attise aussi la contestation outre-mer (`possessions.gd`).
+
+## 6. Trésor royal (France, Angleterre, Espagne, Provinces-Unies, Portugal)
+
+- **Emprunt** : un seul à la fois, à intérêts fixes. Base = 40 × (recettes du mois / 40, arrondi, au moins 1). Court : la base à 5 % sur 6 mois ; long : le double à 10 % sur 12 mois. Mensualité = total à rendre / durée, arrondie au-dessus.
+- **Échéance** à chaque clôture : les mensualités dues depuis la dernière plus l'impayé, prises sur tout le trésor ; ce qui manque est reporté (avis « Échéance impayée »).
+- **Solder la dette** : verser le reste d'un coup.
+- **Projection** : trésor à la fin de chacun des douze prochains mois au solde ordinaire, échéances comprises ; « Risque de faillite dès … » au premier mois sous zéro.
+
+## 7. Provinces : fiscalité locale et commerce
+
+- Fiscalité d'une ville, un cran par mois : allégée (recette −20 %, ordre visé +12), normale, forte (recette +20 %, ordre visé −12).
+- **Comptoir de commerce** (50 or) : recette +20 % hors blocus, siège et razzia.
+- Les **travaux** (moulins, tissages) sont les ateliers des marchés (`decider_marche`, action `batir`).
+- **Prospérité** affichée : ordre × 0,4 + habitants / 800 (30 au plus) + recette × 1,5 (30 au plus), −20 en siège, pillage ou occupation récente.
 
 ## Écarts avec l'ancien jeu
 

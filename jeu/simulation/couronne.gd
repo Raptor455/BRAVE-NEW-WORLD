@@ -22,7 +22,8 @@ extends RefCounted
 #   villes    lieu -> fiche civile (couronne_provinces.gd) : habitants, faim, fièvre,
 #             soupes, lazaret (villes d'Europe)
 #   faim      lieu -> faim de la ville (1 à 6) ; disettes : puissance -> villes qui ont faim
-#   avis      [{jour, camp, texte}] : familles accueillies au refuge (Journal, Affaires)
+#   avis      [{jour, camp, texte}] : refuge, succession, fronde, impayés (Journal, Affaires)
+#   tresor    puissance -> {dette, local} (couronne_tresor.gd) : emprunt, fiscalité locale
 # Le trésor est celui de l'économie (Economie.caisse, payer, encaisser).
 # Le joueur qui prend une couronne est noté dans monde.etat.diplomatie.maitres.
 #
@@ -45,6 +46,7 @@ const Troupes = preload("res://simulation/troupes.gd")
 const Marche = preload("res://simulation/marche.gd")
 const Provinces = preload("res://simulation/couronne_provinces.gd")
 const Maison = preload("res://simulation/couronne_maison.gd")
+const Tresor = preload("res://simulation/couronne_tresor.gd")
 const Diplomatie = preload("res://simulation/diplomatie.gd")
 
 const IA := "ia"   # maître d'une couronne sans joueur, comme dans la diplomatie
@@ -54,7 +56,7 @@ static func preparer(monde) -> void:
 	for p in ROYAUMES:
 		royaumes[p] = creer(p, 0)
 	monde.etat["couronne"] = {"royaumes": royaumes, "budgets": {}, "marches": {}, "faim": {}, "disettes": {},
-		"villes": {}, "avis": []}
+		"villes": {}, "avis": [], "tresor": {}}
 
 # Une sauvegarde faite avant le branchement (état vide) repart des royaumes de 1607 :
 # aucun joueur n'avait encore pris de couronne.
@@ -64,7 +66,7 @@ static func verifier_donnees(monde) -> String:
 			and ROYAUMES.keys().all(func(p): return e.royaumes.get(p) is Dictionary)):
 		preparer(monde)
 	else:
-		for cle in ["marches", "faim", "disettes", "villes"]:
+		for cle in ["marches", "faim", "disettes", "villes", "tresor"]:
 			if not e.get(cle) is Dictionary:
 				e[cle] = {}
 		if not e.get("avis") is Array:
@@ -162,6 +164,7 @@ static func cloture_du_mois(monde) -> void:
 		elif b.net < 0:
 			Economie.payer(monde, p, minf(-b.net, Economie.caisse(monde, p)))
 		e["budgets"][p] = b
+		_echeance(monde, p, m)
 		e["royaumes"][p] = cloture(p, x, m, Economie.caisse(monde, p))
 		var f := Maison.intrigues(e["royaumes"][p], m, _villes_de_la_fronde(monde, p))
 		_suites(monde, p, f)
@@ -298,6 +301,87 @@ static func _liaisons(jour: int) -> Array:
 			liste.append([t[0], t[1], t[2], t[3], Marche.troncon_ferme(t[3], t[4], Marche.limite_des_neiges(t[5], saison))])
 		_liaisons_saison[saison] = liste
 	return _liaisons_saison[saison]
+
+# ---- Branchement : trésor royal et provinces (couronne_tresor.gd) ----
+
+static func _compte(monde, p: String) -> Dictionary:
+	var t: Dictionary = monde.etat["couronne"].get_or_add("tresor", {})
+	if not t.has(p):
+		t[p] = {"dette": {}, "local": {}}
+	return t[p]
+
+# Échéance de l'emprunt à la clôture : prise sur le trésor, l'impayé est reporté.
+static func _echeance(monde, p: String, m: int) -> void:
+	var c = monde.etat["couronne"].get("tresor", {}).get(p)
+	if not c is Dictionary or c.get("dette", {}).is_empty():
+		return
+	var r := Tresor.echeance(c.dette, m, Economie.caisse(monde, p))
+	if r.verse > 0:
+		Economie.payer(monde, p, r.verse)
+	c.dette = r.dette
+	if r.avis != "":
+		_avis(monde, p, r.avis)
+
+# Le trésor de la couronne pour l'écran : recettes et charges du mois, dette,
+# emprunts proposés, projection sur douze mois.
+static func comptes_du_tresor(monde, p: String) -> Dictionary:
+	var b := Economie.budget(monde, p)
+	var c = monde.etat["couronne"].get("tresor", {}).get(p, {})
+	var dette: Dictionary = c.get("dette", {}) if c is Dictionary else {}
+	var recettes := float(b.recettes)
+	var charges := float(b.depenses)
+	return {"recettes": recettes, "charges": charges, "dette": dette, "emprunts": Tresor.emprunts(recettes),
+		"projection": Tresor.projection(Economie.caisse(monde, p), recettes, charges, dette, mois(monde))}
+
+# Réglages d'une ville par sa couronne ({} sinon) : {taux, reforme, commerce}.
+static func profil_local(monde, lieu: String) -> Dictionary:
+	var p := Economie.maitre(monde, lieu)
+	var c = monde.etat["couronne"].get("tresor", {}).get(p)
+	return c.local.get(lieu, {}) if c is Dictionary and c.has("local") else {}
+
+static func _ville_active(monde, lieu: String) -> bool:
+	var MerOrdres = monde.DOMAINES["mer"].Ordres
+	return Sieges.siege(monde, lieu).is_empty() and not MerOrdres.bloque(monde, lieu) and not MerOrdres.pille(monde, lieu)
+
+# Actes du trésor : action court, long ou solder ; taux ou commerce avec un lieu.
+static func refus_acte_du_tresor(monde, p: String, action: String, lieu := "") -> String:
+	return _acte_du_tresor(monde, p, action, lieu, false)
+
+static func signer_acte_du_tresor(monde, p: String, action: String, lieu := "") -> String:
+	return _acte_du_tresor(monde, p, action, lieu, true)
+
+static func _acte_du_tresor(monde, p: String, action: String, lieu: String, faire: bool) -> String:
+	if not p in Tresor.COURONNES:
+		return Tresor.TEXTES.refus_inconnue
+	var caisse := Economie.caisse(monde, p)
+	var m := mois(monde)
+	var r: Dictionary
+	var dette: Dictionary = monde.etat["couronne"].get("tresor", {}).get(p, {}).get("dette", {})
+	if action == "solder":
+		r = Tresor.solder(dette, caisse)
+	elif action in ["court", "long"]:
+		r = Tresor.emprunter(dette, action, float(Economie.budget(monde, p).recettes), m, caisse)
+	elif action in ["taux", "commerce"]:
+		if Economie.maitre(monde, lieu) != p or not _est_civile(lieu):
+			return Tresor.TEXTES.refus_inconnue
+		r = Tresor.signer_local(profil_local(monde, lieu), action, m, caisse, _ville_active(monde, lieu))
+	else:
+		return Tresor.TEXTES.refus_inconnue
+	if r.refus != "" or not faire:
+		return r.refus
+	var c := _compte(monde, p)
+	if action == "solder":
+		c.dette = {}
+	elif r.has("dette"):
+		c.dette = r.dette
+	if r.has("profil"):
+		c.local[lieu] = r.profil
+	var ecart: float = r.tresor - caisse
+	if ecart > 0.0:
+		Economie.encaisser(monde, p, ecart)
+	elif ecart < 0.0:
+		Economie.payer(monde, p, -ecart)
+	return ""
 
 # ---- Branchement : maison et fronde (couronne_maison.gd) ----
 

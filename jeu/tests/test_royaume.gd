@@ -252,3 +252,66 @@ func test_actes_de_la_maison() -> void:
 			"souvenirs": r.get("souvenirs", [])})
 		var attendu := _sans(c.attendu, ["note"])
 		_comparer(obtenu, attendu, c.nom)
+
+# ---- Trésor royal et provinces (couronne_tresor.gd) ----
+
+const Tresor = preload("res://simulation/couronne_tresor.gd")
+
+func _dette(e: Dictionary) -> Dictionary:
+	var d = e.get("compte", {}).get("dette")
+	return _entiers(d) if d is Dictionary else {}
+
+func test_emprunts() -> void:
+	for c in _cas("emprunts"):
+		var e: Dictionary = c.entree
+		var m := int(e.get("mois", 0))
+		var tresor := float(e.get("tresor", 300))
+		var recettes := float(e.get("recettes", 60))
+		var charges := float(e.get("charges", 45))
+		var dette := _dette(e)
+		var message := ""
+		var action: String = e.get("action", "")
+		if action == "solder":
+			var r := Tresor.solder(dette, tresor)
+			message = r.refus if r.refus != "" else r.message
+			if r.refus == "":
+				tresor = r.tresor
+				dette = {}
+		elif action != "":
+			var r := Tresor.emprunter(dette, action, recettes, m, tresor)
+			message = r.message
+			tresor = r.tresor
+			dette = r.dette
+		var p := Tresor.projection(tresor, recettes, charges, dette, m)
+		var textes := []
+		if dette.is_empty():
+			textes = Tresor.emprunts(recettes).map(func(x): return x.nom + " · " + x.texte)
+		else:
+			textes = [Tresor.TEXTES.solder + " · " + Tresor.TEXTES.solder_texte % dette.solde]
+		_comparer({"actions": ["solder"] if not dette.is_empty() else ["court", "long"], "textes": textes,
+			"serie": p.serie, "message": message if action != "" else p.message, "tresor": tresor,
+			"dette": null if dette.is_empty() else dette}, c.attendu, c.nom)
+
+func test_echeances_de_la_dette() -> void:
+	for c in _cas("echeances_de_la_dette"):
+		var e: Dictionary = c.entree
+		var tresor := float(e.get("tresor", 300))
+		var r := Tresor.echeance(_dette(e), int(e.get("mois", 0)), tresor)
+		_comparer({"tresor": tresor - r.verse, "dette": null if r.dette.is_empty() else r.dette, "avis": r.avis},
+			c.attendu, c.nom)
+
+func test_fiscalite_locale() -> void:
+	for c in _cas("fiscalite_locale"):
+		var e: Dictionary = c.entree
+		var profil: Dictionary = e.get("local", {})
+		var actif: bool = not e.get("blocus", false) and not e.get("siege", false)
+		_comparer({"recette": Tresor.recette_locale(float(e.get("brut", 10)), profil, actif),
+			"ordre": Tresor.ordre_local(profil)}, c.attendu, c.nom)
+	# Actes : la fiscalité tourne d'un cran par mois ; le comptoir coûte 50 or.
+	var r := Tresor.signer_local({}, "taux", 3, 100.0, true)
+	egal(r.profil.taux, 1, "Normale → forte :")
+	egal(Tresor.signer_local(r.profil, "taux", 3, 100.0, true).refus, Tresor.TEXTES.refus_reforme, "Une réforme par mois :")
+	egal(Tresor.signer_local(r.profil, "taux", 4, 100.0, true).profil.taux, -1, "Forte → allégée :")
+	egal(Tresor.signer_local({}, "commerce", 3, 100.0, true).tresor, 50.0, "Comptoir payé :")
+	egal(Tresor.signer_local({}, "commerce", 3, 100.0, false).refus, Tresor.TEXTES.refus_entravee, "Ville entravée :")
+	egal(Tresor.signer_local({"commerce": true}, "commerce", 3, 100.0, true).refus, Tresor.TEXTES.refus_commerce, "Comptoir déjà ouvert :")
