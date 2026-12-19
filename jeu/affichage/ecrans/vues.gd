@@ -9,7 +9,7 @@ signal ferme
 
 const H = preload("res://affichage/theme.gd")
 const T = preload("res://affichage/textes_outils.gd").T
-const CADRE := Rect2(1160, 584, 322, 256)
+const CADRE := Rect2(1160, 518, 322, 322)
 
 var pilote
 var boutons := {}
@@ -27,8 +27,8 @@ func _ready() -> void:
 	add_child(titre)
 	_bouton("fermer", "✕", T.fermer_aide, Rect2(CADRE.size.x - 42, 10, 30, 30))
 	var y := 50.0
-	for rubrique in [[T.mode, ["auto", "relief", "pays"]], [T.outils, ["routes", "mesurer"]],
-			[T.cadrages, ["ameriques", "compagnie"]]]:
+	for rubrique in [[T.mode, ["auto", "relief", "pays"]], [T.outils, ["routes", "mesurer", "courbes"]],
+			[T.cadrages, ["ameriques", "compagnie", "capitale"]], [T.zoom, ["region", "local"]]]:
 		var l := Label.new()
 		l.text = rubrique[0]
 		l.position = Vector2(16, y)
@@ -90,6 +90,7 @@ func rafraichir() -> void:
 		H.allumer(boutons[c], o.mode() == c)
 	H.allumer(boutons.routes, o.routes())
 	H.allumer(boutons.mesurer, o.mesurer)
+	H.allumer(boutons.courbes, o.courbes)
 
 func _process(dt: float) -> void:
 	_attente += dt

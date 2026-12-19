@@ -13,7 +13,7 @@ func test_table_quatre_rubriques() -> void:
 	var titres := []
 	for r in Table.RUBRIQUES:
 		titres.append(r.titre)
-	egal(titres, ["Troupe", "Contrats", "Caisse", "Renom"], "Rubriques :")
+	egal(titres, ["Troupe", "Contrats", "Caisse", "Renom", "Maison"], "Rubriques :")
 
 func test_lieux_de_depart() -> void:
 	var lieux := Table.lieux_depart()
@@ -37,7 +37,7 @@ func test_lecture_sans_ecriture_et_grises() -> void:
 	var v := Table.lire(p.partie.monde, p.joueur)
 	egal(p.partie.vers_dict(), avant, "État après lecture :")
 	egal(v.compagnie.nom, "Bande noire", "Nom :")
-	egal(v.rubriques.size(), 4, "Rubriques :")
+	egal(v.rubriques.size(), 5, "Rubriques :")
 	var lieu: Dictionary = v.rubriques[0].lignes[0]
 	egal([lieu.libelle, lieu.texte, lieu.grise], ["Lieu", "Milan", false], "Ligne du lieu :")
 	var grises := 0
@@ -66,7 +66,7 @@ func test_creation_par_le_formulaire() -> void:
 	e.pilote = p
 	Engine.get_main_loop().root.add_child(e)
 	verifier(e.champ_nom != null, "Formulaire de création absent")
-	egal(e.onglets.size(), 4, "Onglets :")
+	egal(e.onglets.size(), 5, "Onglets :")
 	e.champ_nom.text = "  "
 	verifier(e.lever_compagnie() != "", "Un nom vide doit être refusé")
 	e.champ_nom.text = "Compagnie du Dauphin"

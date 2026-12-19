@@ -161,3 +161,138 @@ static func couronne_montree(monde, joueur: String, mode := "compagnie") -> Dict
 		if l.id == lieu and cours().has(l.maitre):
 			return {"id": l.maitre, "joueur": a_moi}
 	return {"id": "fra", "joueur": a_moi}   # aucune compagnie placée : la France de 1607
+
+# ---------- Cours d'Europe (fiche d'une cour vue par la couronne jouée) ----------
+
+const Dip = preload("res://simulation/diplomatie.gd")
+const Cours = preload("res://simulation/diplomatie_cours.gd")
+const Temps = preload("res://simulation/temps.gd")
+const TC = preload("res://affichage/ecrans/textes_couronnes.gd").C
+
+static func date(jour: int) -> String:
+	return Temps.texte_date(jour)
+
+static func _signe(n: float) -> String:
+	return ("+%d" if n > 0 else "%d") % roundi(n)
+
+# Fiche de la cour b pour la couronne f : {titre, sous, lignes [[libellé, valeur, alerte]], note}.
+static func fiche_cour(monde, f: String, b: String) -> Dictionary:
+	var e: Dictionary = monde.etat.diplomatie
+	var r := Cours.regard(monde, Dip, b, f)
+	var p := Cours.profil(b)
+	var t = Cours.traite(e, f, b)
+	var guerre := Dip.en_guerre(e, f, b)
+	var rep := int(e.reputation.get(f, Dip.REPUTATION))
+	var etat: String = TC.etats_cour[relation(monde, f, b)]
+	var L := [
+		[TC.relation, etat, guerre],
+		[TC.confiance, "%d / 100" % r.confiance, r.confiance < 35],
+		[TC.menace, "%d / 100" % r.danger, r.danger >= 55],
+		[TC.opinion, _signe(r.opinion), r.opinion < 0],
+		[TC.reputation, "%d / 100" % rep, rep < 30],
+		[TC.forces, "%s / %s" % [_nombre(Cours.force(monde, f)), _nombre(Cours.force(monde, b))], false],
+		[TC.treve, TC.jusqu_au % date(Dip.treve(e, f, b)) if Dip.treve(e, f, b) else TC.aucune, false],
+		[TC.traite_en_cours, TC.jusqu_au % date(t.fin) if t != null else TC.aucun, false],
+		[TC.echanges, TC.embargo if Cours.ferme(e, f, b) else TC.guerre if guerre else TC.ouverts, Cours.ferme(e, f, b) or guerre],
+	]
+	if t != null:
+		var rg := Cours.reglement(t)
+		var net: int = (1 if t.a == f else -1) * ((-1 if t.emprunt else 1) * rg.du - rg.aide)
+		L.append([TC.reglement, "%s or" % _signe(net), net < 0])
+	if not guerre:
+		var ren: Array = Dip.renforts(e, f, b)
+		L.append([TC.renforts, ", ".join(ren.map(func(x): return cour(x).get("nom", x))) if not ren.is_empty() else TC.aucun, not ren.is_empty()])
+	else:
+		var v := Dip.villes_en_jeu(monde, f, b)
+		L.append([TC.nos_villes, ", ".join(v.filter(func(x): return x.h == b).map(func(x): return x.nom)) if v.any(func(x): return x.h == b) else TC.aucune, false])
+		L.append([TC.leurs_villes, ", ".join(v.filter(func(x): return x.h == f).map(func(x): return x.nom)) if v.any(func(x): return x.h == f) else TC.aucune, false])
+	var notes := []
+	var mef: int = e.mefiance.get(f, 0)
+	if mef > e.jour:
+		notes.append(TC.mefiance % date(mef))
+	if Cours.ligue_contre(e, b).has(f):
+		notes.append(TC.dans_ligue % Cours.ligue_contre(e, b).size())
+	if Cours.co(e).ambassades.has(f + ">" + b):
+		notes.append(TC.ambassade_route % date(Cours.co(e).ambassades[f + ">" + b]))
+	for s in Cours.souvenirs(e, b, f).slice(0, 2):
+		notes.append(TC.souvenir % [s.nom, _signe(s.op)])
+	if guerre and e.guerres.has(Dip.cle(f, b)):
+		notes.append(TC.origine % e.guerres[Dip.cle(f, b)].motif)
+	elif not guerre:
+		var c := Dip.cout_guerre_de(monde, f, b)
+		notes.append(TC.si_guerre % c.texte)
+	return {"titre": "%s · %s" % [r.attitude, p[0]], "sous": p[1] + ".", "lignes": L, "notes": notes}
+
+static func _nombre(x: float) -> String:
+	var s := str(roundi(x))
+	var r := ""
+	for i in s.length():
+		if i > 0 and (s.length() - i) % 3 == 0:
+			r += " "
+		r += s[i]
+	return r
+
+# Propositions reçues de b (paix, alliance, appel) : [{id, texte}].
+static func propositions(monde, f: String, b: String) -> Array:
+	var e: Dictionary = monde.etat.diplomatie
+	return Cours.propositions_pour(e, f).filter(func(p): return p.de == b).map(func(p):
+		var x: String = TC["prop_" + p.k] % ([Dip.T.le(p.vs)] if p.k == "appel" else [])
+		return {"id": int(p.id), "texte": x + " " + TC.repondre_avant % date(p.fin)})
+
+# Table des paix possibles avec l'avis de la cour avant signature : [{or, villes, texte, accepte}].
+static func paix_possibles(monde, f: String, b: String) -> Array:
+	var r := []
+	var humain: bool = Dip.joue_par_un_joueur(monde.etat.diplomatie, b)
+	var gold := -Dip.plafond_indemnite(monde, b)
+	while gold <= Dip.plafond_indemnite(monde, f):
+		r.append(_paix(monde, f, b, gold, {}, humain))
+		gold += 100
+	for v in Dip.villes_en_jeu(monde, f, b):
+		var c := {v.id: f if v.h == b else b}
+		var o := _paix(monde, f, b, 0, c, humain)
+		o.texte = (TC.reclamer if v.h == b else TC.rendre) % v.nom + " · " + o.avis
+		r.append(o)
+	return r
+
+static func _paix(monde, f: String, b: String, gold: int, villes: Dictionary, humain: bool) -> Dictionary:
+	var j := Dip.juge_paix(b, f, Dip.contexte_paix(monde, b, f, {"c": villes, "or": gold}))
+	var avis: String = TC.avis_joueur if humain else (TC.accepterait if j.accepte else TC.refuserait)
+	var montant: String = TC.nous_versons % gold if gold > 0 else TC.nous_recevons % -gold if gold < 0 else TC.sans_indemnite
+	return {"or": gold, "villes": villes, "accepte": j.accepte or humain, "avis": avis, "texte": montant + " · " + avis}
+
+# Traités proposables à b pour une durée : [{nom, clauses, texte, raison}] ; le don
+# qui ferait accepter l'ordinateur est ajouté comme dans la V250.
+static func traites_possibles(monde, f: String, b: String, mois: int) -> Array:
+	var r := []
+	var humain: bool = Dip.joue_par_un_joueur(monde.etat.diplomatie, b)
+	for k in ["commerce", "ports", "neutre"]:
+		var c := Cours.base()
+		c.mois = mois
+		if k != "commerce":
+			c[k] = true
+		var j := Cours.evaluer(Cours.contexte(monde, Dip, f, b, c))
+		if not humain and int(j.get("plus", 0)) > 0:
+			c.don = int(j.plus)
+			j = Cours.evaluer(Cours.contexte(monde, Dip, f, b, c))
+		var raison: String = j.get("erreur", "") if not humain else Cours.impossible(Cours.contexte(monde, Dip, f, b, c))
+		if raison == "" and not humain and not j.ok:
+			raison = Dip.T.TR_REFUSE
+		var cout := TC.don % c.don if c.don else TC.sans_frais
+		r.append({"clauses": c, "texte": TC["traite_" + k] % mois + " · " + cout, "aide": TC["traite_" + k + "_aide"], "raison": raison})
+	return r
+
+# Offre de traité en attente entre f et b : {id, recue, texte} ou {}.
+static func offre_traite(monde, f: String, b: String) -> Dictionary:
+	var e: Dictionary = monde.etat.diplomatie
+	for o in Cours.co(e).offres:
+		if Dip.cle(o.a, o.b) == Dip.cle(f, b) and o.fin > e.jour:
+			var c: Dictionary = o.c
+			var termes := [TC.mois % c.mois]
+			for k in ["commerce", "ports", "neutre"]:
+				if c[k]:
+					termes.append(TC["clause_" + k])
+			if c.don: termes.append(TC.don % c.don)
+			if c.aide: termes.append(TC.aide_mois % c.aide)
+			if c.pret: termes.append((TC.emprunt if c.emprunt else TC.pret) % c.pret)
+			return {"id": int(o.id), "recue": o.b == f, "texte": " · ".join(termes) + " · " + TC.repondre_avant % date(o.fin)}
+	return {}
