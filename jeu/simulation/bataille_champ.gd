@@ -24,6 +24,7 @@ extends RefCounted
 const R = preload("res://simulation/bataille_regles.gd")
 const Donnees = preload("res://simulation/donnees.gd")
 const Carte = preload("res://simulation/carte.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
 
 const CX := 1700.0
 const CY := 1000.0
@@ -415,6 +416,8 @@ static func k_pertes(b: Dictionary, e: Dictionary) -> float:
 		if a.camp != e.camp:
 			var dh := hauteur(b, a.x, a.y) - hauteur(b, e.x, e.y)
 			k *= 1.0 + clampf(dh / 180.0, -0.12, 0.18)
+	if t.has("murs"):
+		k *= Murs.k_pertes(b, e)
 	return k
 
 # ---------------------------------------------------------------- déplacements

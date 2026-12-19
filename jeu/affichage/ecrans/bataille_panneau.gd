@@ -123,6 +123,13 @@ func _minicarte() -> void:
 		var cadre := PackedVector2Array([m.position, Vector2(m.end.x, m.position.y), m.end, Vector2(m.position.x, m.end.y)])
 		for morceau in Geometry2D.intersect_polyline_with_polygon(pts, cadre):
 			draw_polyline(morceau, Color("3f6f86"), maxf(1.5, float(riv.hw) * 2.0 * MINI_K))
+	if b.terrain.has("murs"):
+		var mp := PackedVector2Array()
+		for q in b.terrain.murs.pts:
+			mp.append(m.position + Vector2(float(q[0]), float(q[1])) * MINI_K)
+		draw_colored_polygon(mp, Color("b3a07e"))
+		mp.append(mp[0])
+		draw_polyline(mp, Color("4a4238"), 1.5)
 	for u in b.carres:
 		if u.mort or u.sorti or ecran._cache(b, u):
 			continue

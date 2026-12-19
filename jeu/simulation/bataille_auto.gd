@@ -98,6 +98,8 @@ static func ordres_ia(b: Dictionary, camp: int, indice: String) -> void:
 	if contact and float(s.contact) < 0.0:
 		s.contact = b.temps
 	if ennemis.is_empty():
+		if b.terrain.has("murs") and camp == int(b.terrain.murs.def):
+			return     # la garnison ne quitte pas ses murs pour chercher l'ennemi dans la brume
 		# rien en vue (brume) : on avance prudemment vers le milieu
 		for u in miens:
 			if R.T(u).genre == "art" or not u.contacts.is_empty() or u.get("reserve", false) \
@@ -186,6 +188,9 @@ static func _choisir(b: Dictionary, camp: int, miens: Array, ennemis: Array, cm:
 	# l'ennemi ne vient pas : au bout de la patience, on marche sur lui
 	if plan == "tenir" and float(s.contact) < 0.0 and b.temps > IA_PATIENCE and r >= IA_DEF and not Chefs.en_route(b, camp):
 		plan = "attaquer"
+	# l'assaut d'une place : la garnison tient ses murs, l'assaillant monte
+	if b.terrain.has("murs"):
+		plan = "tenir" if camp == int(b.terrain.murs.def) else "attaquer"
 	return plan
 
 # Un régiment d'infanterie sur quatre (le dernier de chaque groupe) recule de 150 m.

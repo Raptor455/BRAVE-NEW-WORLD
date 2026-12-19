@@ -115,6 +115,12 @@ static func reconnaissance(inst: Dictionary, moi: int) -> Array:
 		var nom := str(riv.get("nom", ""))
 		nom = nom.substr(0, 1).to_upper() + nom.substr(1) if nom != "" else TB.reco_cours
 		r.append(TB.reco_eau % [nom, ", ".join(parts) if not parts.is_empty() else TB.reco_sans_passage])
+	if b.terrain.has("murs"):
+		var m: Dictionary = b.terrain.murs
+		var nom := str(Carte.lieu(str(inst.get("lieu", ""))).get("nom", ""))
+		r.append((TB.reco_assaut_def if int(m.def) == moi else TB.reco_assaut_att) % [nom, ("%.2f" % float(m.k)).replace(".", ",")])
+		if m.portes.any(func(g): return g.genre == "breche"):
+			r.append(TB.reco_breche)
 	if not b.terrain.get("marais", []).is_empty():
 		r.append(TB.reco_marais)
 	if b.get("vue", false):

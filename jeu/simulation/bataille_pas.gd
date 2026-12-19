@@ -8,6 +8,7 @@ extends RefCounted
 
 const R = preload("res://simulation/bataille_regles.gd")
 const Champ = preload("res://simulation/bataille_champ.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
 const Chefs = preload("res://simulation/bataille_chefs.gd")
 
 const HER_T := 4.0
@@ -33,7 +34,7 @@ static func pas(b: Dictionary, dt: float) -> void:
 		u.contacts_avant = u.contacts.size()
 		u.contacts = []
 	_contacts(vifs)
-	var champ: bool = b.terrain.has("riviere") or not b.terrain.get("marais", []).is_empty()
+	var champ: bool = b.terrain.has("riviere") or not b.terrain.get("marais", []).is_empty() or b.terrain.has("murs")
 	var avant := {}
 	if champ:
 		for u in vifs:
@@ -97,6 +98,8 @@ static func pas(b: Dictionary, dt: float) -> void:
 	b.projectiles = restants
 	if champ:
 		Champ.apres_pas(b, avant, dt)
+		if b.terrain.has("murs"):
+			Murs.apres_pas(b, avant, dt)
 	if b.get("vue", false):
 		Champ.voir(b, dt)
 	if not b.get("chefs", []).is_empty():
@@ -243,6 +246,9 @@ static func _marcher(b: Dictionary, u: Dictionary, dt: float) -> void:
 			return
 	var x0: float = u.x
 	var y0: float = u.y
+	if b.terrain.has("murs") and o != null and not u.deroute and _par_la_porte(b, u, t, dt):
+		Champ.ralentir(b, u, x0, y0)
+		return
 	if b.terrain.has("riviere") and o != null and _par_le_passage(b, u, t, dt):
 		Champ.ralentir(b, u, x0, y0)
 		return
@@ -287,6 +293,21 @@ static func _par_le_passage(b: Dictionary, u: Dictionary, t: Dictionary, dt: flo
 			u["detour"] = null
 			return false
 		p = w[0]
+	u.ordre = R.ordre_marche(p[0], p[1], null, o.get("course", false))
+	_marcher_base(b, u, t, dt)
+	u.ordre = o
+	return true
+
+# Le trajet droit coupe l'enceinte : marcher vers la porte ou la brèche.
+static func _par_la_porte(b: Dictionary, u: Dictionary, t: Dictionary, dt: float) -> bool:
+	var o: Dictionary = u.ordre
+	var tx: float = o.x if o.type != "attaque" else b.carres[o.cible].x
+	var ty: float = o.y if o.type != "attaque" else b.carres[o.cible].y
+	if o.type == "attaque" and b.carres[o.cible].mort:
+		return false
+	var p := Murs.par_la_porte(b, u, tx, ty)
+	if p.is_empty():
+		return false
 	u.ordre = R.ordre_marche(p[0], p[1], null, o.get("course", false))
 	_marcher_base(b, u, t, dt)
 	u.ordre = o

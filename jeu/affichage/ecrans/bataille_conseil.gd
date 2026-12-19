@@ -111,6 +111,7 @@ func _texte(t: String, taille: int, couleur: Color, p: Vector2, largeur: float) 
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", couleur)
 	add_child(l)
+	l.size = Vector2(largeur, l.size.y)
 	return l
 
 # « Hommes en présence » : deux nombres et une jauge partagée à la couleur des camps.
@@ -154,6 +155,13 @@ func _dessiner_apercu() -> void:
 		_apercu.draw_polyline(pts, Color("3f6f86"), maxf(2.0, float(riv.hw) * 2.0 * k))
 		for g in riv.passages:
 			_apercu.draw_circle(o + Vector2(float(g.x), float(g.y)) * k, 2.5, Color("e6d8a8") if g.k == "gue" else Color("8b6a44"))
+	if b.terrain.has("murs"):
+		var mp := PackedVector2Array()
+		for q in b.terrain.murs.pts:
+			mp.append(o + Vector2(float(q[0]), float(q[1])) * k)
+		_apercu.draw_colored_polygon(mp, Color("b3a07e"))
+		mp.append(mp[0])
+		_apercu.draw_polyline(mp, Color("4a4238"), 2.0)
 	for u in b.carres:
 		if u.mort or ecran._cache(b, u):
 			continue

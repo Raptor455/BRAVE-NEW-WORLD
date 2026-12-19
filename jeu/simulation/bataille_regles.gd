@@ -38,7 +38,7 @@ static func nouvelle(terrain: Dictionary = {}, graine: int = 1, tirage: float = 
 		"generale": {"active": deroute_generale, "camp": -1, "t": 0.0},
 	}
 	# terrain tiré de la campagne (bataille_champ.gd) : absent des batailles d'essai
-	for k in ["riviere", "marais", "relief", "chemins"]:
+	for k in ["riviere", "marais", "relief", "chemins", "murs"]:
 		if terrain.has(k):
 			b.terrain[k] = terrain[k]
 	var a := hasard(b) * PI * 2.0

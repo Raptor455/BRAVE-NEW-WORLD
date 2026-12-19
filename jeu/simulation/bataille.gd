@@ -38,6 +38,7 @@ const TextesRepli = preload("res://simulation/bataille_textes.gd")
 const Champ = preload("res://simulation/bataille_champ.gd")
 const NationsRegles = preload("res://simulation/nations_regles.gd")
 const Chefs = preload("res://simulation/bataille_chefs.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
 
 const JOURNAL_MAX := 30
 const FRONT := 100.0        # écart entre deux régiments d'une même ligne (m)
@@ -243,9 +244,13 @@ static func engagee(monde, aid: String) -> bool:
 # surprise : rapport de force dû à l'embuscade ou à la marche de nuit (> 1 pour
 # l'attaquant), porté sur le moral de départ et l'attaque : ×√s pour l'un, ÷√s
 # pour l'autre (battleMods du bloc 044).
-static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0) -> Dictionary:
+# assaut : {lieu, k (défense ×murs), rempart (pertes ÷ sur le rempart), breche, echelles} pour l'assaut d'une place joué
+# sur le champ (bataille_murs.gd) ; la place est le lieu du défenseur.
+static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], terrain: Dictionary = {}, surprise := 1.0, assaut: Dictionary = {}) -> Dictionary:
 	var graine: int = monde.hasard.entier(1, 0x7FFFFFFF)
 	var lieu := Marche.dernier_lieu(monde, ids[1][0]) if not ids[1].is_empty() else ""
+	if assaut.has("lieu"):
+		lieu = String(assaut.lieu)
 	var pos := Marche.position(monde, ids[1][0]) if not ids[1].is_empty() else []
 	var l := Carte.lieu(lieu)
 	var pres := not pos.is_empty() and not l.is_empty() and Vector2(pos[0] - float(l.x), pos[1] - float(l.y)).length() < 4.0
@@ -260,6 +265,12 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 		if du_monde:
 			Champ.garnir(ter, centre, avant, graine, nature, not l.is_empty() and int(l.get("taille", 0)) >= 2 \
 				and Vector2(float(centre[0]) - float(l.x), float(centre[1]) - float(l.y)).length() < 2.0)
+	if not assaut.is_empty():
+		# la carte de la place prend le champ : ni cours d'eau ni marais
+		ter.erase("riviere")
+		ter.erase("marais")
+		ter["relief"] = true
+		Murs.batir(ter, int(l.get("taille", 0)), graine, float(assaut.get("rempart", assaut.k)), bool(assaut.get("breche", false)), bool(assaut.get("echelles", false)))
 	var b := R.nouvelle(ter, graine)
 	if du_monde:
 		b["vue"] = true
@@ -267,6 +278,8 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 	var inst := {"jour": _jour(monde), "ids": [[], []], "plans": plans.duplicate(), "regs": [], "engages": [0.0, 0.0],
 		"n": 0, "b": b, "lieu": lieu, "nature": nature, "centre": centre, "avant": avant, "surprise": surprise,
 		"en_ville": pres and (int(l.get("taille", 0)) >= 2 or String(l.get("genre", "")) in ["v", "ville"])}
+	if not assaut.is_empty():
+		inst["assaut"] = {"lieu": lieu, "k": float(assaut.k)}
 	var chefs := []
 	for camp in 2:
 		var liste := []
@@ -285,6 +298,8 @@ static func ouvrir(monde, ids: Array, plans: Array = ["attaquer", "attaquer"], t
 			var carres := _poser(b, camp, p.type, p.x, p.y, null, p.hommes, u.mod, surprise)
 			inst.regs.append([u.armee, carres, u.k, p.type])
 			inst.engages[camp] += p.hommes
+	if b.terrain.has("murs"):
+		Murs.poster(b)
 	if du_monde:
 		Chefs.installer(b, _generaux(monde, inst, inst.regs))
 	_sans_cache(b)
@@ -319,6 +334,10 @@ static func _regiments_de(monde, inst: Dictionary, aid: String, camp: int) -> Ar
 	mod.a = float(mod.a) * float(inst.get("riv", [1.0, 1.0])[camp])
 	if camp == 1:
 		mod.d = roundf(float(mod.d) * lignes_du_siege(monde, inst, aid) * 1000.0) / 1000.0
+		if inst.has("assaut"):
+			# derrière les remparts : défense ×murs, moral +25 % (battleMods, bloc 044)
+			mod.d = roundf(float(mod.d) * float(inst.assaut.k) * 1000.0) / 1000.0
+			mod.m = roundf(float(mod.m) * Murs.MORAL * 1000.0) / 1000.0
 	var cs := _camp(monde, [aid])
 	var lieu := String(inst.get("lieu", ""))
 	var etranger := lieu != "" and Troupes.maitre(monde, lieu) != cs
@@ -715,6 +734,8 @@ static func chances(monde, inst: Dictionary) -> float:
 	var ids: Array = inst.get("ids", [[], []])
 	f[0] *= rivalite_du_camp(monde, ids[0]) * veterans(monde, ids[0])
 	f[1] *= rivalite_du_camp(monde, ids[1]) * veterans(monde, ids[1])
+	if inst.has("assaut"):
+		f[1] *= float(inst.assaut.k)     # derrière ses murs (la résolution d'un coup les compte aussi)
 	var s: float = f[0] * f[0] + f[1] * f[1]
 	var p: float = 0.5 if s <= 0.0 else f[0] * f[0] / s
 	# guerriers amérindiens sous les arbres et au marais (bonus_foret, bloc 145)
@@ -814,6 +835,9 @@ static func suites(monde, inst: Dictionary, reste: Array, vainqueur: int, issue:
 	if vainqueur >= 0:
 		for aid in _restantes(monde, ids[1 - vainqueur]):
 			replis[aid] = _repli(monde, aid, issue == "retraite")
+	if inst.has("assaut") and monde.DOMAINES.has("sieges"):
+		# la garnison qui se retire rend la place
+		monde.DOMAINES["sieges"].apres_assaut(monde, String(inst.assaut.lieu), vainqueur == 0)
 	var retour := [0.0, 0.0]
 	for camp in 2:
 		for aid in ids[camp]:

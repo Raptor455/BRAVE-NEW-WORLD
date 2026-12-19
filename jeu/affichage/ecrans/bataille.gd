@@ -23,6 +23,8 @@ const Ordres = preload("res://simulation/bataille_ordres.gd")
 const TB = preload("res://affichage/ecrans/textes_bataille.gd").T
 const Conseil = preload("res://affichage/ecrans/bataille_conseil.gd")
 const Champ = preload("res://simulation/bataille_champ.gd")
+const Murs = preload("res://simulation/bataille_murs.gd")
+const Carte = preload("res://simulation/carte.gd")
 
 var _voile: ImageTexture
 
@@ -201,6 +203,10 @@ func _cadrer(b: Dictionary) -> void:
 	for p in points:
 		if p.distance_to(centre) < ECART_MAX:
 			r = r.expand(p)
+	if b.terrain.has("murs"):
+		# l'assaut : la ville entière reste dans le cadre, centre compris
+		var m: Dictionary = b.terrain.murs
+		r = r.expand(Vector2(float(m.cx), float(m.cy) - (Murs.FACE - float(m.cy)) * 0.9))
 	r = r.grow(160.0)
 	var zone := _zone()
 	var rapport := zone.size.x / zone.size.y
@@ -431,6 +437,7 @@ func _draw() -> void:
 	if b.get("brume", false):
 		_brume(b, a)
 	_annonce(b)
+	_place(b)
 	_etiquette(enseignes)
 	_ordres_visibles(a)
 	_echelle_dessin(k)
@@ -598,6 +605,11 @@ func _annonce(b: Dictionary) -> void:
 		"chef_tue": s = TB.annonce_chef_tue % str(x.quoi)
 		"chef_fuit": s = TB.annonce_chef_fuit % str(x.quoi)
 		"surprise": s = TB.annonce_surprise_nous if notre_camp else (TB.annonce_surprise_bois if str(x.quoi) == "bois" else TB.annonce_surprise_brume)
+		"murs_porte": s = TB.annonce_porte_nous if notre_camp else TB.annonce_porte_ennemi
+		"murs_acces": s = TB.annonce_acces
+		"murs_rempart": s = TB.annonce_rempart_nous if notre_camp else TB.annonce_rempart_ennemi
+		"murs_echelle": s = TB.annonce_echelle_ennemi if notre_camp else TB.annonce_echelle_nous
+		"murs_prise": s = TB.annonce_prise % _nom_place()
 	if s == "":
 		return
 	var police := get_theme_default_font()
@@ -606,6 +618,25 @@ func _annonce(b: Dictionary) -> void:
 	draw_rect(Rect2(p - Vector2(18, 26), Vector2(l + 36, 38)), Color(0.08, 0.07, 0.05, 0.9))
 	draw_rect(Rect2(p - Vector2(18, 26), Vector2(l + 36, 38)), Color(OR, 0.5), false, 1.0)
 	draw_string(police, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPIER if notre_camp else Color("f0b090"))
+
+func _nom_place() -> String:
+	return str(Carte.lieu(str(_inst.get("lieu", ""))).get("nom", ""))
+
+# L'assaut d'une place : le centre tenu (60 s) et les portes, sous le bandeau.
+func _place(b: Dictionary) -> void:
+	if not b.terrain.has("murs") or not _issue.is_empty():
+		return
+	var m: Dictionary = b.terrain.murs
+	var ouvertes := 0
+	for g in m.portes:
+		if g.genre == "breche" or bool(g.ouverte):
+			ouvertes += 1
+	var s := TB.place_etat % [_nom_place(), roundi(100.0 * float(m.cap) / Murs.CENTRE), ouvertes, m.portes.size()]
+	var police := get_theme_default_font()
+	var l := police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var p := Vector2(_zone().get_center().x - l / 2.0, _zone().end.y - 24)
+	draw_rect(Rect2(p - Vector2(12, 18), Vector2(l + 24, 26)), Color(0.08, 0.07, 0.05, 0.8))
+	draw_string(police, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, PAPIER)
 
 func _echelle_dessin(k: float) -> void:
 	var o := Vector2(30, size.y - 30)

@@ -30,6 +30,7 @@ var _brume := false
 var _renfort := false
 var _fait := false
 var _generaux := false
+var _assaut := ""
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -45,6 +46,7 @@ func _initialize() -> void:
 			"--brume": _brume = true
 			"--renfort": _renfort = true
 			"--generaux": _generaux = true
+			"--assaut": _assaut = v
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -61,6 +63,12 @@ func _process(_dt: float) -> bool:
 		var c := Lecture.compagnie_du_joueur(m, p.joueur)
 		var camp := str(c.get("id", ""))
 		m.etat.diplomatie.relations[Diplomatie.cle(camp, "esp")] = "guerre"
+		if _assaut != "":
+			# --assaut=lille : la compagnie assiège une place espagnole et donne l'assaut dès le lendemain
+			Troupes.creer_armee(m, camp, "Essai", _assaut, {"mousquet": 3, "piquiers": 3, "enfants": 2, "cuirass": 1})
+			p.choisir_vitesse(_vitesse)
+			p.horloge.en_pause = false
+			return false
 		var a0 := Troupes.creer_armee(m, camp, "Essai", _lieu, {"mousquet": 2, "piquiers": 2, "cuirass": 1, "canleg": 1})
 		var a1 := Troupes.creer_armee(m, "esp", "Essai", _lieu, {"tercio": 2, "chevleg": 1, "arquebuse": 1})
 		# --generaux : un chef à la tête de chaque armée (étoile sur le champ)
@@ -74,6 +82,11 @@ func _process(_dt: float) -> bool:
 				Troupes.armee(m, x[0])["general"] = x[2]
 		p.choisir_vitesse(_vitesse)
 		p.horloge.en_pause = false
+	if _assaut != "" and _pret and _ouverte < 0.0 and Lecture.Bataille.en_cours(_scene.pilote.partie.monde).is_empty():
+		var S = load("res://simulation/sieges.gd")
+		var m = _scene.pilote.partie.monde
+		if not S.siege(m, _assaut).is_empty():
+			S.assaut(m, _assaut)
 	if _ouverte < 0.0 and is_instance_valid(_scene.ecran) and _scene.ecran.scene_file_path.ends_with("bataille.tscn"):
 		_ouverte = t
 		_scene.pilote.choisir_vitesse(1)
@@ -96,6 +109,10 @@ func _process(_dt: float) -> bool:
 				inst.b.attente.back().dy = 0.6
 	if _ouverte >= 0.0 and _mode != "conseil" and is_instance_valid(_scene.ecran) and _scene.ecran.conseil != null:
 		_scene.ecran._choix_conseil({"commander": "livrer", "auto": "auto", "retraite": "retraite"}.get(_mode, "laisser"))
+	# la dépêche du siège met la partie en pause : on la relance pour regarder l'assaut
+	if _assaut != "" and _mode != "conseil" and _ouverte >= 0.0 and is_instance_valid(_scene.ecran) \
+			and _scene.ecran.conseil == null and _scene.pilote.horloge.en_pause:
+		_scene.pilote.basculer_pause()
 	if _mode == "commander" and not _ordre and _ouverte >= 0.0 and t > _ouverte + 2.0:
 		_ordre = true
 		var e = _scene.ecran
