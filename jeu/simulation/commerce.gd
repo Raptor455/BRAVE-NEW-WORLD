@@ -673,11 +673,15 @@ static func _mois(monde, e: Dictionary, jour: float) -> void:
 	marche_mensuel(e.marche, tirages)
 	# Ateliers d'Europe.
 	var tailles := {}
-	for id in Carte.ids():
-		var l := Carte.lieu(id)
+	if _villes_europe.is_empty():
+		for id in Carte.ids():
+			var l := Carte.lieu(id)
+			if l.get("genre", "v") == "v" and not _amerique(l):
+				_villes_europe.append(id)
+	for id in _villes_europe:
 		var camp := Economie.maitre(monde, id)
-		if e.entrepots.has(camp) and l.get("genre", "v") == "v" and not _amerique(l):
-			tailles.get_or_add(camp, []).append(int(l.taille))
+		if e.entrepots.has(camp):
+			tailles.get_or_add(camp, []).append(int(Carte.lieu(id).taille))
 	for camp in e.entrepots:
 		e.entrepots[camp] = ateliers(float(e.entrepots[camp]), tailles.get(camp, []), 1.0)
 	# Colonies : production et consommation.
@@ -776,11 +780,12 @@ static func _tries(d: Dictionary) -> Array:
 static func _traite(monde, e: Dictionary, m: Dictionary) -> void:
 	if e.comptoirs.is_empty():
 		return
-	var villages := []
-	for id in Carte.ids():
-		var l := Carte.lieu(id)
-		if l.get("genre", "") == "n" and _amerique(l):
-			villages.append(l)
+	if _villages_amerique.is_empty():
+		for id in Carte.ids():
+			var l := Carte.lieu(id)
+			if l.get("genre", "") == "n" and _amerique(l):
+				_villages_amerique.append(l)
+	var villages := _villages_amerique
 	var liste := []
 	var tresors := {}
 	for id in e.comptoirs:
@@ -1230,6 +1235,8 @@ static var _positions := {}
 static var _mines := {}
 static var _ports_europe := []
 static var _amerique_ids := []
+static var _villes_europe := []        # villes d'Europe qui ont des ateliers, dans l'ordre des données
+static var _villages_amerique := []    # villages amérindiens, dans l'ordre des données
 
 static func _xy(l: Dictionary) -> Array:
 	var id := String(l.get("id", ""))

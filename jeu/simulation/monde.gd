@@ -59,11 +59,32 @@ func nouvel_id(prefixe: String) -> String:
 	prochain_id += 1
 	return id
 
-# Un pas de temps. Les règles portées (marche, vivres, économie…)
-# s'appelleront ici, dans un ordre fixe.
+# Domaines qui n'agissent qu'au relevé quotidien (ou mensuel) : leur pas ne fait rien
+# les 63 autres pas du jour, on ne l'appelle donc pas (test_simulation le vérifie pour
+# l'état ; un domaine qui tient aussi un cache hors de l'état, comme « carte » qui
+# synchronise ses lieux nouveaux à chaque pas, ne va pas dans cette liste).
+# « depart » n'a rien à faire à chaque pas.
+const QUOTIDIENS := ["depart", "troupes", "ravitaillement", "lignes", "economie", "commerce",
+	"couronne", "compagnie", "camp", "colonisation", "nations", "sieges", "controle", "exploration", "buts", "ia"]
+
+# Scripts des domaines dans l'ordre fixe, hors « temps » qui joue toujours en premier
+# (seul « depart », qui ne fait rien à chaque pas, le précède dans DOMAINES).
+static var _tous: Array = []
+static var _chaque_pas: Array = []
+
+# Un pas de temps : le temps avance la date et dit si ce pas ouvre un jour,
+# puis chaque domaine joue, dans l'ordre fixe.
 func avancer() -> void:
-	for d in DOMAINES:
-		DOMAINES[d].pas(self)
+	if _tous.is_empty():
+		for d in DOMAINES:
+			if d == "temps":
+				continue
+			_tous.append(DOMAINES[d])
+			if not QUOTIDIENS.has(d):
+				_chaque_pas.append(DOMAINES[d])
+	DOMAINES["temps"].pas(self)
+	for s in (_tous if etat["temps"].nouveau_jour else _chaque_pas):
+		s.pas(self)
 	tick += 1
 
 func vers_dict() -> Dictionary:

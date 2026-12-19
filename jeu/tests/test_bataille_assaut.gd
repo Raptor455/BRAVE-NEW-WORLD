@@ -133,7 +133,7 @@ func _finir(p) -> void:
 		n += 1
 
 func test_assaut_dans_la_partie() -> void:
-	var e := _essai({"piquiers": 6, "mousquet": 6})
+	var e := _essai({"piquiers": 3, "mousquet": 3})
 	var p: Partie = e[0]
 	egal(e[2], "", "Assaut ordonné :")
 	var en: Array = Bataille.en_cours(p.monde)
@@ -152,10 +152,17 @@ func test_assaut_dans_la_partie() -> void:
 	if not r.has("partie"):
 		return
 	var copie: Partie = r.partie
+	# les deux copies avancent du même pas (une seule va au bout : la suite tient en CI)
+	for k in 8:
+		p.pas()
+		copie.pas()
+	egal(Sauvegarde.en_texte(copie), Sauvegarde.en_texte(p), "Même assaut après reprise :")
 	_finir(p)
-	_finir(copie)
-	egal(Sieges.maitre(copie.monde, "lille"), Sieges.maitre(p.monde, "lille"), "Même issue après reprise :")
 	var j: Dictionary = Bataille.journal(p.monde).back()
+	# prisonniers : la garnison survivante d'une place prise est capturée, le registre le dit
+	verifier(j.has("assaut"), "Le registre note l'assaut")
+	if j.has("assaut") and bool(j.assaut.prise):
+		verifier(float(j.assaut.prisonniers) >= 0.0, "Prisonniers comptés : %s" % str(j.assaut.prisonniers))
 	if int(j.vainqueur) == 0:
 		egal(Sieges.maitre(p.monde, "lille"), "fra", "La place tombe :")
 	else:
@@ -176,25 +183,51 @@ func test_assaut_repousse() -> void:
 	verifier(Sieges.garnison(p.monde, "lille") > 0.0, "La garnison rentre dans ses murs")
 
 # Pendant l'assaut, la garnison est hors de ses murs : un second assaut est refusé
-# (sinon il prendrait la place vide pour rien).
-func test_second_assaut_refuse() -> void:
-	var e := _essai({"piquiers": 2})
-	var p: Partie = e[0]
-	verifier(not Bataille.en_cours(p.monde).is_empty(), "La bataille d'assaut s'ouvre")
-	var r := p.soumettre(Commande.creer("siege_assaut", "ia:fra", p.monde.tick, {"lieu": "lille"}))
-	if r == "":
-		p.pas()
-		r = p.journal.back()["refus"]
-	egal(r, Sieges.TEXTES["aux_prises"], "Second assaut :")
-	egal(Sieges.maitre(p.monde, "lille"), "esp", "La place n'est pas prise pour rien :")
-
-# La garnison qui se retire rend la place.
-func test_retraite_de_la_garnison() -> void:
+# (sinon il prendrait la place vide pour rien). Puis la garnison qui se retire
+# rend la place. (Une seule bataille pour les deux cas : la suite tient en CI.)
+func test_second_assaut_puis_retraite() -> void:
 	var e := _essai({"piquiers": 2})
 	var p: Partie = e[0]
 	var en: Array = Bataille.en_cours(p.monde)
 	if en.is_empty():
 		verifier(false, "La bataille d'assaut s'ouvre")
 		return
+	var r := p.soumettre(Commande.creer("siege_assaut", "ia:fra", p.monde.tick, {"lieu": "lille"}))
+	if r == "":
+		p.pas()
+		r = p.journal.back()["refus"]
+	egal(r, Sieges.TEXTES["aux_prises"], "Second assaut :")
+	egal(Sieges.maitre(p.monde, "lille"), "esp", "La place n'est pas prise pour rien :")
+	en = Bataille.en_cours(p.monde)
+	if en.is_empty():
+		verifier(false, "La bataille d'assaut dure encore")
+		return
 	Bataille.retraite(p.monde, en[0], 1)
 	egal(Sieges.maitre(p.monde, "lille"), "fra", "Lille rendue :")
+
+# Opinion des peuples voisins (shiftOpinion) : +6 au vainqueur, −4 au vaincu,
+# pour une nation neutre à moins de 300 km.
+func test_opinion_des_voisins() -> void:
+	var p := Partie.new(1)
+	var N = p.monde.DOMAINES["nations"]
+	var e: Dictionary = p.monde.etat.nations
+	var f := ""
+	var camps := []
+	for g in e.attitude:
+		var cs: Array = e.attitude[g].keys().filter(func(c): return not N.en_guerre_contre(p.monde, g, c))
+		if cs.size() >= 2:
+			f = g
+			camps = cs
+			break
+	verifier(f != "", "Une nation neutre envers deux camps")
+	if f == "":
+		return
+	var v: Array = N._terre(f).villages[0]
+	var a0 := N.attitude(p.monde, f, camps[0])
+	var a1 := N.attitude(p.monde, f, camps[1])
+	N.opinion_apres(p.monde, float(v[0]), float(v[1]), camps[0], camps[1])
+	_proche(N.attitude(p.monde, f, camps[0]), minf(100.0, a0 + 6.0), "Vainqueur :")
+	_proche(N.attitude(p.monde, f, camps[1]), maxf(-100.0, a1 - 4.0), "Vaincu :")
+	var b0 := N.attitude(p.monde, f, camps[0])
+	N.opinion_apres(p.monde, float(v[0]) + 2000.0, float(v[1]), camps[0], camps[1])
+	_proche(N.attitude(p.monde, f, camps[0]), b0, "Trop loin, rien :")

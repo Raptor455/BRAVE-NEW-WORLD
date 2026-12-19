@@ -85,7 +85,12 @@ func _executer() -> void:
 			cas += 1
 			objet.echecs.clear()
 			_releve.vider()
+			var t0 := Time.get_ticks_msec()
 			objet.call(methode)
+			# les cas lents sont signalés : la suite doit tenir dans la limite de la CI
+			var t := (Time.get_ticks_msec() - t0) / 1000.0
+			if t > 3.0:
+				print("LENT %s › %s : %.1f s" % [nom, methode, t])
 			for e in objet.echecs:
 				echecs.append("%s › %s : %s" % [nom, methode, e])
 			for e in _releve.vider():

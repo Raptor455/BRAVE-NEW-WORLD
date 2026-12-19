@@ -204,17 +204,26 @@ static func _hostiles(monde, a: String, b: String) -> bool:
 	return a != b and Diplomatie.en_guerre_de(monde, a, b)
 
 # Armées (id, camp, position) à moins de d km de (x, y), arrêtées seulement si arretees.
-static func _armees_pres(monde, x: float, y: float, d: float, arretees := false) -> Array:
+# releve : positions déjà relevées par _releve_armees (pour une boucle où les armées ne bougent pas).
+static func _armees_pres(monde, x: float, y: float, d: float, arretees := false, releve = null) -> Array:
 	var r := []
+	for q in (releve if releve != null else _releve_armees(monde)):
+		if arretees and q[3]:
+			continue
+		if _dist(q[1], q[2], x, y) < d:
+			r.append({"id": q[0], "camp": q[4]})
+	return r
+
+# [id, x, y, en marche, camp] des armées qui ont une position, triées par id.
+static func _releve_armees(monde) -> Array:
+	var l := []
 	var ids := Troupes.armees(monde).keys()
 	ids.sort()
 	for id in ids:
 		var p := _position(monde, id)
-		if p.is_empty() or (arretees and _en_marche(monde, id)):
-			continue
-		if _dist(p[0], p[1], x, y) < d:
-			r.append({"id": id, "camp": Troupes.armee(monde, id).camp})
-	return r
+		if not p.is_empty():
+			l.append([id, p[0], p[1], _en_marche(monde, id), Troupes.armee(monde, id).camp])
+	return l
 
 static func _fort_pres(monde, x: float, y: float, d: float, camp := "") -> String:
 	var meilleur := ""
@@ -469,6 +478,7 @@ static func _promouvoir(monde, v: Dictionary) -> void:
 
 static func _croissance(monde) -> void:
 	var et := etablissements(monde)
+	var releve := _releve_armees(monde)   # les armées ne bougent pas pendant la croissance
 	for id in _tries(et):
 		var v: Dictionary = et[id]
 		if v.palier == "ville":
@@ -480,7 +490,7 @@ static func _croissance(monde) -> void:
 		var taux := Regles.taux_croissance({"terrain": "plaine", "latitude": Carte.lon_lat(v.x, v.y)[1],
 			"site": v.site != "", "cote": v.port, "voisins": voisins, "famine": v.famine, "atelier": _atelier(monde, v), "nation": nation(monde, id)})
 		var menace := false
-		for a in _armees_pres(monde, v.x, v.y, MENACE):
+		for a in _armees_pres(monde, v.x, v.y, MENACE, false, releve):
 			menace = menace or _hostiles(monde, a.camp, v.camp)
 		var r := Regles.croissance_jour(v.pop, v.palier, taux, menace, false)
 		v.pop = r.pop
@@ -493,6 +503,7 @@ static func _atelier(monde, v: Dictionary) -> bool:
 
 static func _forts(monde) -> void:
 	var fo := forts(monde)
+	var releve := _releve_armees(monde)   # les armées ne bougent pas pendant le relevé des forts
 	for id in _tries(fo):
 		var f: Dictionary = fo[id]
 		var villages := []
@@ -503,10 +514,10 @@ static func _forts(monde) -> void:
 		var assiegeants := 0.0
 		var ennemi := ""
 		var secours := false
-		for a in _armees_pres(monde, f.x, f.y, Regles.FORT_ECARTS.secours, true):
+		for a in _armees_pres(monde, f.x, f.y, Regles.FORT_ECARTS.secours, true, releve):
 			if a.camp == f.camp:
 				secours = true
-		for a in _armees_pres(monde, f.x, f.y, Regles.FORT_ECARTS.siege, true):
+		for a in _armees_pres(monde, f.x, f.y, Regles.FORT_ECARTS.siege, true, releve):
 			if _hostiles(monde, a.camp, f.camp):
 				assiegeants += Troupes.effectif(monde, a.id)
 				if ennemi == "":

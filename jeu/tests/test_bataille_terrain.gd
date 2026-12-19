@@ -262,3 +262,39 @@ func test_reprise() -> void:
 	for i in b.carres.size():
 		ecart = maxf(ecart, absf(float(b.carres[i].x) - float(copie.carres[i].x)) + absf(float(b.carres[i].hommes) - float(copie.carres[i].hommes)))
 	verifier(ecart < 0.001, "Même suite après reprise (écart %.4f)" % ecart)
+
+# Doctrines : à forces un peu supérieures (×1,2) sur une colline, la doctrine
+# « ligne » tient, « élan » attaque.
+func test_doctrines() -> void:
+	for x in [["ligne", "tenir"], ["elan", "attaquer"]]:
+		var b := R.nouvelle({}, 3, 0.5)
+		b["vue"] = true
+		b["doctrines"] = ["libre", x[0]]
+		for i in 6:
+			R.regiment(b, 1, "mousquet", 1450.0 + i * 100.0, 750.0)
+		for i in 5:
+			R.regiment(b, 0, "mousquet", 1500.0 + i * 100.0, 1250.0)
+		Champ.voir(b, 0.1)
+		Auto.ordres_ia(b, 1, "tenir")
+		egal(b.ia[1].plan, x[1], "Doctrine %s :" % x[0])
+
+# Tirailleurs en écran : devant la ligne, puis derrière les ailes quand l'ennemi approche.
+func test_ecran_de_tirailleurs() -> void:
+	var b := R.nouvelle({}, 3, 0.5)
+	b["vue"] = true
+	for i in 4:
+		R.regiment(b, 1, "mousquet", 1550.0 + i * 100.0, 750.0)
+	var t: Array = R.regiment(b, 1, "enfants", 1700.0, 700.0)
+	var e: Array = R.regiment(b, 0, "mousquet", 1700.0, 1400.0)
+	Champ.voir(b, 0.1)
+	Auto.ordres_ia(b, 1, "attaquer")
+	var o = b.carres[t[0]].ordre
+	verifier(o != null and o.type == "marche" and o.y > 800.0, "Les tirailleurs passent devant la ligne")
+	for i in t:
+		b.carres[i].y = 845.0     # arrivés devant la ligne
+	for i in e:
+		b.carres[i].y = 940.0
+	Champ.voir(b, 0.1)
+	Auto.ordres_ia(b, 1, "attaquer")
+	o = b.carres[t[0]].ordre
+	verifier(o != null and o.type == "marche" and o.y < 750.0, "L'ennemi approche : ils se replient derrière")

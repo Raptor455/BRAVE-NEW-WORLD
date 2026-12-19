@@ -64,3 +64,60 @@ func test_bataille_de_la_compagnie_lue_et_ralentie() -> void:
 	for j in Bataille.journal(m):
 		trouvee = trouvee or Lecture.cle_bataille(j) == cle
 	verifier(trouvee, "La bataille finie se retrouve au journal par sa clé")
+
+# Vue libre (BA-42, 46, 47, 51) : l'échelle suit le zoom, la molette garde le
+# point sous la souris, le glissé et la mini-carte déplacent la vue.
+func test_vue_libre() -> void:
+	var E = load("res://affichage/ecrans/bataille.gd")
+	egal(E.longueur_echelle(0.11), 1000.0, "Échelle très loin :")
+	egal(E.longueur_echelle(0.85), 100.0, "Échelle à l'ouverture :")
+	egal(E.longueur_echelle(16.0), 10.0, "Échelle tout près :")
+	var e: Control = load(Interface.chemin_ecran("bataille")).instantiate()
+	Engine.get_main_loop().root.add_child(e)
+	e._vue = Rect2(900, 600, 1500, 840)
+	e._vue_cible = e._vue
+	var p := Vector2(300, 400)
+	var avant: Vector2 = e.metres(p)
+	e.zoomer(p, 1.26)
+	verifier(e.metres(p).distance_to(avant) < 0.01, "La molette garde le point sous la souris")
+	verifier(is_equal_approx(e._echelle(), e._zone().size.x / 1500.0 * 1.26), "Un cran = ×1,26")
+	for i in 40:
+		e.zoomer(p, 1.26)
+	verifier(e._echelle() <= 16.0001, "Zoom borné à 16 px/m")
+	e.zoomer(p, 0.0001)
+	verifier(e._echelle() >= 0.1099, "Zoom borné à 0,11 px/m")
+	var c: Vector2 = e._vue.get_center()
+	e.glisser(Vector2(100, 0))
+	verifier(e._vue.get_center().x < c.x, "Glisser vers la droite montre la gauche")
+	e.centrer(Vector2(1200, 900))
+	verifier(e._vue_cible.get_center().distance_to(Vector2(1200, 900)) < 0.01, "Clic sur la mini-carte : vue centrée")
+	e.free()
+
+# B1 : ordres spéciaux filtrés et avancement, groupes et leurs avis.
+func test_barre_et_groupes() -> void:
+	var Barre = load("res://affichage/ecrans/bataille_barre.gd")
+	var TB = load("res://affichage/ecrans/textes_bataille.gd")
+	var cuir := {"type": "cuirass", "tk": "", "role": "", "feu": "", "veut_h": false, "veut_creuser": false, "veut_carac": false, "herisson": 0.0, "creuse": 0.0}
+	var pique := {"type": "piquiers", "tk": "", "role": "", "feu": "", "veut_h": true, "veut_creuser": false, "veut_carac": false, "herisson": 0.6, "creuse": 0.0}
+	egal(Barre.concernes([cuir], "h").size(), 0, "Pas de hérisson pour des cuirassiers :")
+	egal(Barre.concernes([cuir, pique], "h").size(), 1, "Hérisson pour les piquiers :")
+	egal(Barre.etat_manoeuvre([pique], TB.MANOEUVRES[3]), ["Hérisson   60 %", true], "Avancement du hérisson :")
+	pique.veut_creuser = true
+	pique.creuse = 1.0
+	egal(Barre.etat_manoeuvre([pique], TB.MANOEUVRES[4]), [TB.T.retranches, true], "Travaux finis :")
+	var e: Control = load(Interface.chemin_ecran("bataille")).instantiate()
+	Engine.get_main_loop().root.add_child(e)
+	e.regs = [{"reg": 0, "actifs": 4}, {"reg": 4, "actifs": 0}]
+	e.cmd.groupe(5, false, false)
+	egal(e.cmd.avis, TB.T.groupe_vide % [5, 5], "Groupe libre :")
+	e.selection = [0, 4]
+	e.cmd.groupe(5, true, false)
+	egal(e.cmd.groupes[5], [0, 4], "Groupe enregistré :")
+	e.selection = []
+	e.cmd.groupe(5, false, false)
+	egal(e.selection, [0], "Rappel : seuls les régiments disponibles :")
+	egal(e.cmd.avis, TB.T.groupe_rappele % 5, "Avis du rappel :")
+	e.regs = [{"reg": 0, "actifs": 0}]
+	e.cmd.groupe(5, false, false)
+	egal(e.cmd.avis, TB.T.groupe_indispo % [5, 5], "Groupe indisponible :")
+	e.free()

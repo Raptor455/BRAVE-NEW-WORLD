@@ -567,7 +567,7 @@ static func mois(monde, D) -> void:
 		return
 	c.dernier = d
 	_forces = {}
-	var P: Array = D.COURONNES.filter(func(s): return not monde.etat.has("carte") or not Carte.lieux_de(monde, s).is_empty())
+	var P: Array = D.COURONNES.filter(func(s): return not monde.etat.has("carte") or Carte.tient_un_lieu(monde, s))
 	c.offres = c.offres.filter(func(x): return x.fin > d and not D.en_guerre(e, x.a, x.b))
 	c.propositions = c.propositions.filter(func(x): return x.fin > d)
 	for k in c.memoire.keys():
@@ -602,6 +602,8 @@ static func mois(monde, D) -> void:
 # Remboursements dus par un débiteur fautif, puis règlement de chaque traité.
 static func regler_dettes(monde) -> void:
 	var c := co(monde.etat.diplomatie)
+	if not c.has("a_regler"):   # le plus souvent : rien à régler (appelé à chaque pas)
+		return
 	for r in c.get("a_regler", []):
 		if transfert(monde, r.de, r.a, int(r.n)) < int(r.n):
 			c.defauts[r.de] = int(monde.etat.diplomatie.jour) + DEFAUT

@@ -52,6 +52,14 @@ static func lieux_de(monde, maitre: String) -> Array:
 	liste.sort()
 	return liste
 
+# Vrai si le maître tient au moins un lieu (sans dresser ni trier la liste).
+static func tient_un_lieu(monde, maitre: String) -> bool:
+	var p: Dictionary = monde.etat["carte"]["proprietaires"]
+	for id in p:
+		if p[id] == maitre:
+			return true
+	return false
+
 # Nature d'un maître : « puissance », « etat » (État neutre d'Europe), « nation »
 # (nation amérindienne), ou "" si inconnu.
 static func genre_de_maitre(maitre: String) -> String:

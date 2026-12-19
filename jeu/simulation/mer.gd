@@ -134,12 +134,19 @@ static func creer_flotte(monde, camp: String, nom: String, port: String, navires
 static func pas(monde) -> void:
 	var e: Dictionary = monde.etat["mer"]
 	var dt := 1.0 / Temps.PAS_PAR_JOUR
-	var mois := int(Temps.calendrier(Temps.jour(monde)).mois) - 1
-	for id in _ids(e.flottes):
+	var jour := Temps.jour(monde)
+	var mois := Temps.mois_de(jour)
+	# Le plus souvent, aucune flotte ne suit ni ne navigue : rien à trier.
+	var actives := false
+	for f in e.flottes.values():
+		if not f.chemin.is_empty() or (f.has("suit") and f.suit != ""):
+			actives = true
+			break
+	for id in (_ids(e.flottes) if actives else []):
 		var f: Dictionary = e.flottes[id]
-		if f.get("suit", "") != "" and Temps.jour(monde) >= f.pret:
+		if f.get("suit", "") != "" and jour >= f.pret:
 			Ordres.suivre_pas(monde, f)
-		if not f.chemin.is_empty() and Temps.jour(monde) >= f.pret:
+		if not f.chemin.is_empty() and jour >= f.pret:
 			_naviguer(monde, f, dt, mois)
 	for s in e.tempetes:
 		s.x += s.vx * dt
@@ -383,8 +390,9 @@ static func route_maritime(monde, a: String, b: String) -> bool:
 
 # Flotte qui porte l'armée, "" si elle est à terre.
 static func a_bord(monde, armee: String) -> String:
-	for id in flottes(monde):
-		if flottes(monde)[id].bord.has(armee):
+	var fl: Dictionary = monde.etat["mer"].flottes
+	for id in fl:
+		if fl[id].bord.has(armee):
 			return id
 	return ""
 

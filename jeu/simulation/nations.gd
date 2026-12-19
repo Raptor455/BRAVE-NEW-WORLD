@@ -185,9 +185,10 @@ static func _etablis(monde, f: String, camp: String) -> int:
 	var t := _terre(f)
 	var k := 0
 	for p in t.proches:
-		var l := Carte.lieu(p[0])
-		if Sieges.maitre(monde, p[0]) == camp and _sur(t, l.x, l.y):
-			k += 1
+		if Sieges.maitre(monde, p[0]) == camp:
+			var l := Carte.lieu(p[0])
+			if _sur(t, l.x, l.y):
+				k += 1
 	for et in monde.etat.get("colonisation", {}).get("etablissements", {}).values():
 		if et is Dictionary and str(et.get("camp", "")) == camp and _sur(t, float(et.get("x", 0)), float(et.get("y", 0))):
 			k += 1
@@ -220,8 +221,9 @@ static func pression(monde, f: String, camp: String) -> int:
 		return 0
 	return maxi(0, _etablis(monde, f, camp) - int(e.base.get(f + "|" + camp, 0)))
 
-static func palier(monde, f: String, camp: String) -> int:
-	return R.palier_tension(attitude(monde, f, camp), pression(monde, f, camp), _accord(monde, f, camp),
+# k : pression déjà relevée pendant ce calcul (-1 : la relever).
+static func palier(monde, f: String, camp: String, k := -1) -> int:
+	return R.palier_tension(attitude(monde, f, camp), k if k >= 0 else pression(monde, f, camp), _accord(monde, f, camp),
 		en_guerre_contre(monde, f, camp))
 
 # Pour la colonisation (taux_croissance) : null hors des terres d'une nation.
@@ -237,6 +239,33 @@ static func signaler_fondation(monde, camp: String, x: float, y: float) -> void:
 	var f := nation_en(x, y)
 	if f != "" and not _e(monde).cessions.has(f + "|" + camp):
 		_ajouter(monde, f, camp, FONDATION)
+
+# L'opinion des peuples voisins (shiftOpinion, bloc 021) : une victoire ou une
+# place prise à moins de 300 km des villages d'une nation qui n'est ni en guerre
+# ni alliée avec l'un des deux camps : +6 pour le vainqueur, −4 pour le vaincu.
+# (La V250 exigeait une nation neutre envers tous ; ici les nations ont des
+# traités par camp, on regarde donc les deux camps de la bataille.)
+# Appelée par la bataille (victoire) et les sièges (prise, deux fois pour un sac).
+const OPINION_KM := 300.0
+const OPINION := [6.0, -4.0]
+
+static func opinion_apres(monde, x: float, y: float, vainqueur: String, vaincu: String) -> void:
+	if vainqueur == "" or vaincu == "" or vainqueur == vaincu:
+		return
+	var e := _e(monde)
+	for f in _ordre(fiches()):
+		if _au_plus_pres(_terre(f).villages, x, y) >= OPINION_KM and not _sur(_terre(f), x, y):
+			continue
+		var neutre := true
+		for c in [vainqueur, vaincu]:
+			if en_guerre_contre(monde, f, c) or traite(monde, f, c, "alliance"):
+				neutre = false
+		if not neutre or not e.attitude.has(f):
+			continue
+		if e.attitude[f].has(vainqueur):
+			_ajouter(monde, f, vainqueur, OPINION[0])
+		if e.attitude[f].has(vaincu):
+			_ajouter(monde, f, vaincu, OPINION[1])
 
 # Pour le commerce : multiplicateur des achats de la nation à ce camp.
 static func traite_de(monde, f: String, camp: String) -> float:
@@ -400,7 +429,7 @@ static func _tension(monde, f: String, camp: String, tirer: Callable, jour: int)
 		for w in fiches()[f].get("desirs", []):
 			terres = terres or w.get("type", "") == "terres"
 		_ajouter(monde, f, camp, -R.pression_colons(k, terres))
-	var p := palier(monde, f, camp)
+	var p := palier(monde, f, camp, k)   # l'attitude a pu changer, pas la pression
 	var att := attitude(monde, f, camp)
 	if p == 3:
 		if tirer.call() < CHANCE_RAID_GUERRE:

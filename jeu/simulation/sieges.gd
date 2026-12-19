@@ -82,7 +82,8 @@ static func _e(monde) -> Dictionary:
 
 # Le pays qui tient un lieu : celui de 1607, sauf s'il a été pris depuis.
 static func maitre(monde, lieu: String) -> String:
-	var m = monde.etat.get("sieges", {}).get("maitres", {}).get(lieu)
+	var e = monde.etat.get("sieges")
+	var m = e["maitres"].get(lieu) if e != null and e.has("maitres") else null
 	return String(Carte.lieu(lieu).get("maitre", "")) if m == null else String(m)
 
 static func garnison(monde, lieu: String) -> float:
@@ -162,8 +163,10 @@ static func _ouvrir(monde) -> void:
 	var e := _e(monde)
 	for aid in Troupes.armees(monde):
 		var a := Troupes.armee(monde, aid)
+		if a["place"]:
+			continue
 		var lieu := Marche.lieu(monde, aid)
-		if a["place"] or lieu == "" or e["places"].has(lieu) or e["leves"].get(aid, "") == lieu:
+		if lieu == "" or e["places"].has(lieu) or e["leves"].get(aid, "") == lieu:
 			continue
 		var m := maitre(monde, lieu)
 		var camp := String(a["camp"])
@@ -243,6 +246,14 @@ static func _prendre(monde, lieu: String, camp: String, sort: String) -> void:
 	Troupes.Garnison.place_prise(monde, lieu, avant, sort == "negocier")
 	monde.DOMAINES["compagnie"].noter_prise(monde, lieu, camp)  # faits d'armes d'une compagnie présente
 	_avis(monde, [camp, avant], TEXTES["pris"] % [_nom(lieu), camp])
+	# les peuples voisins : la clémence rassure, le sac se paie deux fois (bloc 050)
+	if monde.DOMAINES.has("nations") and avant != "":
+		var l := Carte.lieu(lieu)
+		for k in (2 if sort == "piller" else 1):
+			if sort == "piller":
+				monde.DOMAINES["nations"].opinion_apres(monde, float(l.x), float(l.y), avant, camp)
+			else:
+				monde.DOMAINES["nations"].opinion_apres(monde, float(l.x), float(l.y), camp, avant)
 	if sort == "piller":
 		var b := R.butin(int(Carte.lieu(lieu).get("taille", 0)))
 		e["butins"][camp] = int(e["butins"].get(camp, 0)) + int(b["or"])

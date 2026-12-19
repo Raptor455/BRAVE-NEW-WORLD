@@ -25,12 +25,17 @@ var _scene: Node
 var _pret := false
 var _mode := ""
 var _ordre := false
+var _zoom := 0    # crans de molette donnés au centre du champ juste avant la capture
+var _suivre := false
+var _forme := ""      # formation donnée à toute l'armée (placement si la bataille n'est pas lancée)
+var _groupe := false   # enregistre la sélection en groupe 1 et met les piquiers en hérisson
 var _lieu := "reims"
 var _brume := false
 var _renfort := false
 var _fait := false
 var _generaux := false
 var _assaut := ""
+var _legende := false
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -41,12 +46,17 @@ func _initialize() -> void:
 			"--vitesse": _vitesse = int(v)
 			"--conseil": _mode = "conseil"
 			"--commander": _mode = "commander"
+			"--zoom": _zoom = int(v)
+			"--suivre": _suivre = true
+			"--groupe": _groupe = true
+			"--forme": _forme = v
 			"--trancher": _mode = v
 			"--lieu": _lieu = v
 			"--brume": _brume = true
 			"--renfort": _renfort = true
 			"--generaux": _generaux = true
 			"--assaut": _assaut = v
+			"--legende": _legende = true
 	_scene = load("res://affichage/partie.tscn").instantiate()
 	root.add_child(_scene)
 	_debut = Time.get_ticks_msec()
@@ -71,6 +81,10 @@ func _process(_dt: float) -> bool:
 			return false
 		var a0 := Troupes.creer_armee(m, camp, "Essai", _lieu, {"mousquet": 2, "piquiers": 2, "cuirass": 1, "canleg": 1})
 		var a1 := Troupes.creer_armee(m, "esp", "Essai", _lieu, {"tercio": 2, "chevleg": 1, "arquebuse": 1})
+		# --legende : le premier régiment de chaque armée est légendaire (surnom et étendard)
+		if _legende:
+			for x in [[a0, "Les Vieilles Bandes de Reims", 0], [a1, "Les Lions d'Anvers", 5]]:
+				Troupes.armee(m, x[0]).regiments[1]["lg"] = {"b": 4, "v": 3, "k": 2500.0, "x": 0, "hf": [], "leg": {"n": x[1], "c": x[2], "em": 1, "d": 0}}
 		# --generaux : un chef à la tête de chaque armée (étoile sur le champ)
 		if _generaux:
 			var G = load("res://simulation/generaux.gd")
@@ -120,7 +134,21 @@ func _process(_dt: float) -> bool:
 		var but: Vector2 = e.metres(e._zone().get_center()) + Vector2(260, -220)
 		e.cmd.marque = but
 		e.cmd.marque_t = 0.0
-		e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		if _forme == "":
+			e.cmd.envoyer("marche", {"x": but.x, "y": but.y})
+		if _forme != "":
+			e.cmd.tous()
+			e.cmd.envoyer("formation", {"forme": _forme})
+			e.cmd.choisir(e.regs.slice(0, 3).map(func(f): return f.reg), false)
+		if _suivre:
+			e.basculer_suivre()
+		if _groupe:
+			e.cmd.groupe(1, true, false)
+			e.cmd.choisir(e.regs.slice(3, 5).map(func(f): return f.reg), false)
+			e.cmd.envoyer("herisson")
+			e.cmd.groupe(2, true, false)
+		for i in absi(_zoom):
+			e.zoomer(e._zone().get_center() + Vector2(150, -80), 1.26 if _zoom > 0 else 1.0 / 1.26)
 	if t > 120.0:
 		printerr("Aucune bataille ouverte")
 		quit(1)
