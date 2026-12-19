@@ -240,6 +240,33 @@ static func signaler_fondation(monde, camp: String, x: float, y: float) -> void:
 	if f != "" and not _e(monde).cessions.has(f + "|" + camp):
 		_ajouter(monde, f, camp, FONDATION)
 
+# L'opinion des peuples voisins (shiftOpinion, bloc 021) : une victoire ou une
+# place prise à moins de 300 km des villages d'une nation qui n'est ni en guerre
+# ni alliée avec l'un des deux camps : +6 pour le vainqueur, −4 pour le vaincu.
+# (La V250 exigeait une nation neutre envers tous ; ici les nations ont des
+# traités par camp, on regarde donc les deux camps de la bataille.)
+# Appelée par la bataille (victoire) et les sièges (prise, deux fois pour un sac).
+const OPINION_KM := 300.0
+const OPINION := [6.0, -4.0]
+
+static func opinion_apres(monde, x: float, y: float, vainqueur: String, vaincu: String) -> void:
+	if vainqueur == "" or vaincu == "" or vainqueur == vaincu:
+		return
+	var e := _e(monde)
+	for f in _ordre(fiches()):
+		if _au_plus_pres(_terre(f).villages, x, y) >= OPINION_KM and not _sur(_terre(f), x, y):
+			continue
+		var neutre := true
+		for c in [vainqueur, vaincu]:
+			if en_guerre_contre(monde, f, c) or traite(monde, f, c, "alliance"):
+				neutre = false
+		if not neutre or not e.attitude.has(f):
+			continue
+		if e.attitude[f].has(vainqueur):
+			_ajouter(monde, f, vainqueur, OPINION[0])
+		if e.attitude[f].has(vaincu):
+			_ajouter(monde, f, vaincu, OPINION[1])
+
 # Pour le commerce : multiplicateur des achats de la nation à ce camp.
 static func traite_de(monde, f: String, camp: String) -> float:
 	var e := _e(monde)

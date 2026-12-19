@@ -31,6 +31,7 @@ const R = preload("res://simulation/bataille_regles.gd")
 const Conseil = preload("res://affichage/ecrans/bataille_conseil.gd")
 const Champ = preload("res://simulation/bataille_champ.gd")
 const Murs = preload("res://simulation/bataille_murs.gd")
+const Legendes = preload("res://simulation/legendes.gd")
 const Carte = preload("res://simulation/carte.gd")
 
 var _voile: ImageTexture
@@ -600,11 +601,22 @@ func _draw() -> void:
 		Dessin.carre(self, pa[0], pa[1], d, str(Types.TYPES.get(str(u.type), {}).get("genre", "inf")), _couleurs[int(u.camp)][0],
 			{"deroute": u.deroute, "melee": not u.contacts.is_empty(), "choisi": int(u.camp) == notre and reg in selection, "montre": reg == survol_reg})
 		if not u.deroute and (not enseignes.has(reg) or pa[0].y < enseignes[reg][0].y):
-			enseignes[reg] = [pa[0], int(u.camp)]
+			enseignes[reg] = [pa[0], int(u.camp), u.get("leg", {})]
 	if d >= 9.0:
 		for reg in enseignes:
 			var e: Array = enseignes[reg]
-			Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1], tenues.get(reg, {}))
+			if not e[2].is_empty():
+				# l'étendard d'un régiment légendaire : ses couleurs et son surnom (bloc 019)
+				var cl: Array = Legendes.COULEURS[int(e[2].c) % Legendes.COULEURS.size()]
+				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d * 1.5, Color(cl[0]), Color(cl[1]), tenues.get(reg, {}))
+				var police := get_theme_default_font()
+				var nom := str(e[2].n)
+				var l := police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+				var pn: Vector2 = e[0] - Vector2(l / 2.0, d * 0.45 + clampf(d * 1.65, 14.0, 50.0) + 4.0)
+				draw_rect(Rect2(pn - Vector2(4, 12), Vector2(l + 8, 16)), Color(CUIR, 0.7))
+				draw_string(police, pn, nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e8c46a"))
+			else:
+				Dessin.enseigne(self, e[0] - Vector2(0, d * 0.45), d, _couleurs[e[1]][0], _couleurs[e[1]][1], tenues.get(reg, {}))
 	for f in b.fumee:
 		var vie := maxf(float(f.vie), 0.01)
 		var op := clampf(float(f.a) * (1.0 - float(f.t) / vie), 0.0, 1.0) * 0.45
@@ -824,6 +836,7 @@ func _annonce(b: Dictionary) -> void:
 		"chef_tue": s = TB.annonce_chef_tue % str(x.quoi)
 		"chef_fuit": s = TB.annonce_chef_fuit % str(x.quoi)
 		"surprise": s = TB.annonce_surprise_nous if notre_camp else (TB.annonce_surprise_bois if str(x.quoi) == "bois" else TB.annonce_surprise_brume)
+		"legende": s = (TB.annonce_legende_nous if notre_camp else TB.annonce_legende_eux) % str(x.quoi)
 		"murs_porte": s = TB.annonce_porte_nous if notre_camp else TB.annonce_porte_ennemi
 		"murs_acces": s = TB.annonce_acces
 		"murs_rempart": s = TB.annonce_rempart_nous if notre_camp else TB.annonce_rempart_ennemi

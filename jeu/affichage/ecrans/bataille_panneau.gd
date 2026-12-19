@@ -48,6 +48,17 @@ func _process(_dt: float) -> void:
 func mot(p: Vector2, s: String, corps: int, couleur: Color, alignement := HORIZONTAL_ALIGNMENT_LEFT, largeur := -1.0) -> void:
 	draw_string(get_theme_default_font(), p, s, alignement, largeur, corps, couleur)
 
+# Le nom d'un régiment dans sa ligne : un surnom de légende trop long passe en
+# plus petit, puis s'abrège.
+func _nom_court(p: Vector2, s: String, largeur: float, couleur: Color) -> void:
+	var police := get_theme_default_font()
+	var corps := 15
+	while corps > 11 and police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x > largeur:
+		corps -= 1
+	while s.length() > 4 and police.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x > largeur:
+		s = s.substr(0, s.length() - 2) + "…"
+	mot(p, s, corps, couleur)
+
 func _draw() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO, size), NUIT)
@@ -82,7 +93,7 @@ func _draw() -> void:
 		else:
 			Dessin.carre(self, r.position + Vector2(17, 13.5), -PI / 2.0, 16.0, f.genre, c[0], {"deroute": f.actifs == 0})
 		var teinte := PALE if f.actifs == 0 else IVOIRE
-		mot(r.position + Vector2(34, 19), f.nom, 15, teinte)
+		_nom_court(r.position + Vector2(34, 19), f.nom, r.size.x - 34 - 128, Color("e8c46a") if f.has("leg") and f.actifs > 0 else teinte)
 		mot(r.position + Vector2(r.size.x - 122, 19), Interface.nombre(f.hommes), 15, CUIVRE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
 		# Jauge de moral, ou la mention de la déroute.
 		var j := Rect2(r.position + Vector2(r.size.x - 64, 9), Vector2(56, 9))
